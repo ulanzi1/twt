@@ -4,6 +4,8 @@
 > [`2026-12-19-615`](../../.decision-log.md#decision-2026-12-19-615) item 10. BigDev sends it; only then is it
 > "shown to the Panel". Until a dated *"sent"* line is added below by BigDev's word, ⛔ nothing here has reached
 > the trustees.
+>
+> ⭐ **2026-12-19 — SENT by BigDev** (*"note sent"*; the channel and the time are ⛔ recorded). It went out as committed in `515758bc` (unchanged since), with the draft consent pair as committed there — including the two gaps flagged to BigDev before sending (the form's 45–60 min vs `-026` Q10.1's ≥60-min assistive-tech session; a time stipend the note does ⛔ ask about) and a Hindi draft with ⛔ non-author review. ⏳ Awaiting the Panel's ruling — ⛔ ruled.
 
 ## §0 — The gate
 

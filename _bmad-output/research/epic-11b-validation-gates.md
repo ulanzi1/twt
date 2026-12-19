@@ -299,6 +299,8 @@ in Row 74 `notes`, ⛔ planned ([[feedback_gap_analysis_observational]]).
 | Row 74 (h) | ≥ 1 VI / low-vision member-class participant | BigDev | ⏳ OPEN (needs Q-P1) |
 | Row 74 (k) | the P0-2c synthesis consumed | Story 0.10 Tasks 7–11 | ⏳ OPEN |
 
+**2026-12-19 — Q-P1 SENT** by BigDev (*"note sent"*; channel and time ⛔ recorded) — the note as committed in `515758bc`. Rows 73 (c)(d) and 74 (h) stay ⏳ OPEN until the Panel rules and the sessions run. ⚠ The S4 disclosure question (`deferred-work.md` `11b.8-D9`) is a SEPARATE Panel question, ⛔ drafted, ⛔ sent.
+
 ---
 
 ## §9 — The AI-11a-3 revisit outcome (checklist family 13 mechanization)

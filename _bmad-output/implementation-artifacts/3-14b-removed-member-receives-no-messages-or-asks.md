@@ -737,6 +737,17 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
   the rebase / ledger-letter collision recorded. One question for BigDev at LANDING (not now): should `3.14b-D1` / `3.14b-D2` get Row 66 legs?
 - 2026-12-20 — BigDev answered it now: *"yes"* — roster Row 66 legs (i) (`3.14b-D1`) and (j) (`3.14b-D2`) ADDED, each OPEN; dated lines on both
   items; AC10 and the triggers table now say Row 66 stays OPEN on (e), (i), (j) after landing. Ledger `2026-12-20f`. Story v1.10.
+- 2026-12-20 — `bmad-dev-story 3.14b` (BigDev: *"rebase first"*): `git fetch origin`; branch REBASED onto `origin/main` `23466be5` (11 commits
+  behind, all Story 11b.5c; 17 branch commits, records only). Conflicts only in the newest-first ledgers: `sprint-status.yaml` (one hunk,
+  branch-then-main) and `.decision-log.md` (`-618` placed above main's `-617` with the `---` separator); `deferred-work.md` merged cleanly.
+  Verified: the sorted `-U0` changed-line set of all seven files equal before and after; `-613` and `-618` byte-identical to the backup,
+  `-617` / `-616` byte-identical to main; `sprint-status.yaml` parses (348 rows, `3-14b` in-progress). Backup
+  `backup/3-14b-pre-rebase-2026-12-20`. `-617` note 13 (the 11b.5c memorial, "Surfaces this story does NOT change") is now on this branch.
+  **SHA map (the rebase of 2026-12-20; records above cite the LEFT column, the 2026-12-19 map's right column included):**
+  `9681a6ca`→`fabd39c6` · `8d7d52c1`→`708b6a4c` · `5a63d4ec`→`a7ce9129` (`-613`) · `99c82d41`→`72588b59` · `a59b5a98`→`ab0b06e6` (the note) ·
+  `7a83aaae`→`38f85e1e` · `6180e8e2`→`286384aa` · `8a3a097c`→`d8b2a71d` (the SENT line) · `93e3d301`→`adc9508c` · `5d9a4e08`→`4bf4be4e` (`-618`) ·
+  `bcb79462`→`24423ea8` · `f8667a63`→`1e4148f9` (`-618`'s dated line) · `648738ad`→`84f8e3b8` · `06f2d1ba`→`04dda894` · `7ed52d9e`→`58a9fa50` ·
+  `3b7bb789`→`9b66359f` · `0a2e3854`→`9d79e844`.
 
 ### File List
 

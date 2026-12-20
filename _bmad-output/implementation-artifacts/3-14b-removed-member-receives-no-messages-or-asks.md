@@ -288,7 +288,7 @@ what a DPDP export says — each by applying an existing ruled rule (`-399` call
      the list: `data-export/assemble.ts` `hiddenWhileOpen` (~:504-506 — `-334` call 1, `-335` call 1: an open ask hidden from the list exports
      `ended`, no name) gains the namer's removal while the ask was open (the `otherClaimFiledWhileOpen` shape, decided by the removal event's date
      against `asked_at` + 30 days). Read `-334` / `-335` call 1 first; if that shape does not fit, record the departure BY NAME in `-613` and ask
-     BigDev. A new field on the domain export ROW only — ⛔ a new export key ([[project_data_export_sections_strict_parsed]]);
+     BigDev. ⭐ 2026-12-20 (code review R1-D1, BigDev: *"1"*): the departure is RECORDED — built as "removed AS OF `LEAST(asked_at + 30 days, now)`", ⛔ the removal event's date, and read the same for the EXPORTER themself (R1-P1); see `-613`'s dated line of that day. This paragraph's "removal event's date" is the superseded reading. A new field on the domain export ROW only — ⛔ a new export key ([[project_data_export_sections_strict_parsed]]);
    - (DL7 (A)) `namedUnavailableSql(k, m)` (~:136-143, a disjunction) gains ``OR NOT ${notRemovedSql(sql`${k}.pariwar_id`, sql`${k}.named_member_id`)}``
      (the `k`-side columns, like the death disjunct): an accepted link to a person since removed reads `unavailable` and drives the home prompt's
      `replaceNeeded`, exactly as withdrawn / reported dead do (⛔ a new label — `unavailable` is the ONE word for all three). It reaches ALL FOUR
@@ -588,6 +588,12 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
         'member.moderation.restored')` (`event_type` is `text` — no cast, so the PG 16.16 leakproof trap does not apply).
   - [x] 6.4 The N1 fence (`erasure-and-death-report-fence.test.ts`) passes UNEDITED; the domain UNIT suite passes (the barrel import cycle); `typecheck` in
         domain, jobs, api; lint per package cwd ([[project_eslint_config_per_package_cwd]]).
+        ⭐ RESULT (recorded by code review R1-P3, 2026-12-20; re-run after the round-2 patches the same day — the 2026-12-20 build run recorded none; the N1 fence
+        and `ci:local` 42/44 under 6.1 / 6.5 are the earlier evidence): `erasure-and-death-report-fence.test.ts` 26/26 UNEDITED + `moderation-removed-fence.test.ts`
+        12/12 (run once, after round 1; no API file changed since); domain UNIT suite (`vitest run --exclude 'tests/integration/**'`, `DATABASE_URL` unset) 257 files,
+        4828 passed, 2 skipped, BOTH times; `typecheck` rc 0 in `packages/domain`, `apps/jobs`, `apps/api` after round 1 and in `packages/domain` again after round 2
+        (the only package the patches touch); `eslint` rc 0 on every file the patches touched, all in `packages/domain` (the api and jobs files were linted after round 1
+        only, ⛔ changed since). Live DB (`twt-3-14b-pg` :5491): the 13 integration files around the patches 211 passed.
   - [x] 6.5 (RUN 2026-12-20 at `9f445cb9`'s tree on a FRESH `twt-3-14b-pg`: 42/44 — two reds, both outside this story's files, both green alone; see Completion Notes) `ci:local` on a fresh dedicated container (`postgres:16.16-alpine`; known machine-load reds: [[index_ci_and_db_tests]]); the friction-budget gate
         may need a "Story 3.14b disposition" block ([[project_friction_budget_baseline_ratchet]]). GitHub `ci.yml` on the PR tip is the judge;
         `code-escrow-mirror` is red on every push ([[project_code_escrow_mirror_red_on_every_push]]).
@@ -596,6 +602,82 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
   - [ ] 7.1 First push with an explicit refspec (`git push -u origin story/<key>:refs/heads/story/<key>` — no upstream; [[project_story_branch_upstream_is_main]]);
         PR; land by fast-forward (`scripts/land.sh <PR>`, dry run first — [[feedback_land_prs_by_fast_forward]]).
   - [ ] 7.2 Records AT landing only (AC10 "Landing only").
+
+### Review Findings
+
+Code review round 1 — 2026-12-20 (`bmad-code-review 3.14b`, code paths only: `git diff 23466be5..HEAD -- apps packages scripts`, 36 files, +1854 / −58),
+reviewed tip `e414b8992`. All three layers completed (Blind Hunter 17 raw, Edge Case Hunter 6 raw, Acceptance Auditor 6 raw + the AI-6-5 family
+verdicts). After de-duplication and reading the code at each location: **1 decision-needed, 3 patch, 2 defer, 16 dismissed.** No AC is violated in
+the BUILT behaviour; the six readers all call the one predicate, a suspended member is unchanged on every one, and every `-613` DL / `-618` answer is
+built as ruled. Family verdicts (Auditor): 1, 2, 3, 6, 12 covered by test / construction; 4, 5, 7, 8, 13 untouched; 11 matches the Policy-meaning
+sentence; **9 — one gap (R1-P1, the removed reader's export); 10 — two closure-wording gaps (R1-P3).** Panel-routing gate (template §0) applied: nothing
+here is the Panel's — R1-D1 is the story's own AC6 "ask BigDev" clause, and R1-P1 applies an author-ruled rule (`-334` / `-335` call 1 — author-commits, NOT Trustee-ratified — and `-399` call 2 for the nominee export) to a second side.
+Dismissals worth knowing (each traced, not assumed): the `nominee_link`-purpose match, the lists a removed member still reads, the exits and the
+nominee marking are `-613` DL3 / DL10 as ruled; an already-texted ping to a since-removed neighbour is DL6 A as ruled (no replacement is specified; it
+waits like a neighbour who never replies); an open `asked` row to a since-removed named person stays `asked` until its lapse exactly as for a
+withdrawn or reported-dead named person (DL7 is about ACCEPTED links); the submitted-retry now reads `no_longer_open` first — still an error either way
+and identical to the window check above it; the per-row `events_log` subquery's cost is the EXPLAIN-at-10k in Debug Log 6.3.
+
+- [x] [Review][Patch][Medium] R1-D1 (RESOLVED 2026-12-20, BigDev: "1" = option (a), accept the as-of reading; now a patch: the dated line in `-613` committed ALONE first, then the restore-before-day-30 leg) — The export's `hiddenWhileOpen` was built as "removed AS OF the window's end (or now while open)", a departure from AC6's
+  "the removal event's date", and `-613` does not name it. AC6 says: *if that shape does not fit, record the departure BY NAME in `-613` and ask BigDev.* The
+  code (`known-people.ts` `getKnownPeopleForExport`: `notRemovedSql(..., { asOf: LEAST(k.asked_at + window, kp_now.at) })`; `removed.ts` gains the `asOf`
+  option) reads a restore before day 30 as "the ask is back in the app, so the export names it" — the departure is sound but exists only in the Debug Log
+  (Task 4) and Completion Notes "For BigDev (a)"; `.decision-log.md` `-613` has no `asOf` / `hiddenWhileOpen` text (the Auditor grepped), and no leg pins the
+  restore case that justifies it (`data-export.spec.ts` has removed-while-open, removed-after-the-lapse, suspended). BigDev's, ⛔ the Panel's (an engineering
+  reading of a window under `-334` / `-335` call 1 — nothing a person is newly owed). **(a) Accept it (recommended):** one dated line in `-613` naming the
+  as-of reading and why (governance entry committed ALONE, before any further code), plus one restore-before-day-30 leg in `data-export.spec.ts` that
+  fails if the as-of is replaced by the removal event's date; cost: the export of a restored member's ask differs from the AC's literal text, recorded.
+  **(b) Rebuild to the AC's literal "the removal event's date":** cost: an ask a restore brought back in the app is exported as `ended` — the export hides
+  what the app shows; plus a rewrite of `getKnownPeopleForExport`, the `asOf` option and three legs. R1-P1 follows whichever is chosen (same instant).
+- [x] [Review][Patch][Medium] R1-P1 — A REMOVED reader's own DPDP export still names the namers of the open asks the app now hides from them (family 9 gap;
+  Completion Notes "For BigDev (b)"). `listRequestsNamingMe` hides every still-open request naming a removed reader (`known-people.ts`, the
+  `named_member_id` conjunct), but `getKnownPeopleForExport` computes `otherRemovedWhileOpen` for the OTHER member only, so `hiddenWhileOpen`
+  (`assemble.ts` ~:504-506) is false for the reader's own removal and the row exports as `asked` WITH the namer's name — the export reveals what the list
+  withheld, against `-334` / `-335` call 1 ("the export follows the list"), and the nominee export (DL9 A) DOES follow its list, so one member's two exports
+  follow different rules. Fix: add the reader-side flag (the same `notRemovedSql` read as of the same instant on `named_member_id`, folded into
+  `hiddenWhileOpen` for `namedBy` rows) + a `data-export.spec.ts` leg (removed reader, open ask → `ended`, no namer name; suspended reader control) with a
+  mutant. [`packages/domain/src/member/known-people.ts` ~:909-935, `packages/domain/src/data-export/assemble.ts` ~:504-506, `packages/domain/tests/integration/data-export/data-export.spec.ts`]
+- [x] [Review][Patch][Low] R1-P2 — Four comments are now false or garbled (AC9: "comments that are now false corrected"). (1) `nominee/member-links.ts` ~:371,
+  `nomineeLinkAnswererSql` — "so a member who could be MARKED can always answer" is contradicted two lines below by the DELIBERATE text (a removed member can
+  be marked and cannot answer); (2) `claim/peer-mesh-request.ts` ~:169-170 — "a future conjunct of the gate crashes the send — a test pins that the five labels
+  cover today's predicate" now sits above the paragraph saying a removed neighbour matches none of the five and is the fallback's SECOND meaning; reword to say
+  what the test pins now; (3) `claim/peer-mesh-reply.ts` ~:206-209 — the `inWindow` JSDoc reads "AND the neighbour is ⛔ removed" (inverted: it is true only when
+  NOT removed), and `readPeerRequest` / `lockForWrite` say "repeats the check under the locks" while the moderation writer takes none of those locks (the
+  unlocked-writer residual is recorded in `removed.ts`'s header — point to it); (4) `claim/peer-mesh-read.ts` ~:507-512 — the "⚠ Recorded, ⛔ changed:" sentence now
+  carries the 3.14b exception mid-sentence and no longer parses; split it. Comment-only, no behaviour change.
+- [x] [Review][Patch][Low] R1-P3 — Two closure-wording gaps in the story record (family 10). (1) Completion Notes say "each leg has a suspended control seeded as an
+  EVENT"; there is none on the news `state` arm (AC2 e, f) or the survey geo path (the AC did not ask for one) — read "each reader's main leg", or add the two
+  controls; (2) Task 6.4 (domain unit suite, `typecheck` in domain / jobs / api, lint per package cwd) is ticked `[x]` with no recorded result — record the
+  commands and their results (or cite the `ci:local` 42/44 jobs that ran them, by job name).
+- [x] [Review][Defer] R1-W1 — The comment stripper in the new fence (`moderation-removed-fence.test.ts:33`) opens a "comment" at any `/*`, including inside a string
+  literal such as `'packages/*/src'`, and swallows code up to the next `*/`, so a planted terminate copy after such a string would not be counted; it also scans only
+  `.ts/.tsx/.js/.mjs` under `*/src` (a SQL migration or view spelling the literal is outside it). [`apps/api/tests/unit/moderation-removed-fence.test.ts:33`] — deferred,
+  pre-existing: the same one-line `stripComments` is copied in four sibling fences (`family-account-reach-fence`, `known-people-number-fence`,
+  `erasure-and-death-report-fence`, plus `missed-cycle-non-aggravation`'s variant); the real tree has no hit it hides today (grepped: the only spellings are the
+  allow-listed files); the fence header already says "a TEXTUAL tripwire". A shared string-aware helper is the fix, once, for all of them
+  ([[feedback_no_premature_package]]: a second consumer exists, so this is now extractable).
+- [x] [Review][Defer] R1-W2 — A news / survey push already queued before a member is removed is still delivered: the removed predicate chooses the AUDIENCE at
+  resolve time; nothing rechecks at send (`channels/dispatch.ts` is "the single suppression boundary" and suppresses no delivery already addressed). Same posture
+  as 3.14a's death conjunct (landed) and `-618` Q3 A ("only the pushes stop"); a removal in the minutes between publish and the per-member send still gets the
+  push. [`packages/domain/src/news-blog/audience.ts:139,216`, `packages/domain/src/surveys/read.ts:318,359`] — deferred, pre-existing design: a send-time recheck is a
+  dispatch-boundary change shared with the death guard, not this story's six readers.
+
+**Patches applied 2026-12-20 (BigDev: "1" — apply every patch; all UNCOMMITTED at the time of writing):**
+- R1-D1 — `.decision-log.md` `-613`: a dated line (as-of reading named as the AC6 departure; the reader side; what it does not cover). Governance FIRST — commit it ALONE before the code. The restore leg: `known-people.spec.ts` "the as-of reading" (domain) + the `data-export.spec.ts` Namer E case.
+- R1-P1 — `known-people.ts` (`selfRemovedWhileOpen` on `KnownPeopleExportRow`, SQL `self_not_removed_while_open` read as of the same `openEnd`, true only on a row naming the exporter), `assemble.ts` (`hiddenWhileOpen`); legs: `known-people.spec.ts` "the export row, other side", `data-export.spec.ts` (reader removed / restored / suspended / removed-after-lapse + namer restored). Mutants, each actually RUN and RED: M1 drop `|| l.selfRemovedWhileOpen` — the export leg; M2 as-of ignores a restore (the event-date reading) — both as-of legs AND the export leg; M3 `selfRemovedWhileOpen` true on a `named` row — the row-level leg; M4 `openEnd = now` only — the existing `otherRemovedWhileOpen` leg, the row leg and both export legs. The three source files restored from copies after each (diff verified).
+- R1-P2 — four comments (`member-links.ts`, `peer-mesh-request.ts`, `peer-mesh-reply.ts` ×2, `peer-mesh-read.ts` — the 3.14b exception is now its own bullet). Comment-only.
+- R1-P3 — the Completion Notes sentence corrected in place; Task 6.4's result recorded (above).
+- Not run: `ci:local` after the patches (the two reds recorded under 6.5 stand; GitHub `ci.yml` on the PR tip is the judge); the API integration suites (no API file changed in the patches).
+
+**Code review round 2 — 2026-12-20** (`bmad-code-review 3.14b` re-run over the round-1 patch diff: `git diff HEAD -- apps packages scripts` at `e414b8992`, 8 files, +144/−14, plus the `-613` dated line; all three layers completed). 0 decision-needed, 6 patch, 0 defer, 12 dismissed. BigDev: *"apply all the findings"*, all applied the same day, UNCOMMITTED. Verified before applying: the `removed.ts` header records the WRITER's race, not a reader's check-then-write window — the comment pointed at the wrong residual.
+- [x] [Review][Patch][Medium] R2-P1 — The as-of legs were VACUOUS for an open request (Blind; Edge #5): with `asOf = now` an as-of read equals a plain read, so deleting the `asOf` option left the "as-of reading" legs green. Added the closed-window legs — removed IN the window and restored only AFTER it closed ⇒ `ended`, for the other member AND the exporter (`known-people.spec.ts` "…on a CLOSED window"; `data-export.spec.ts` cases G, H) — plus F (removed in the window, never restored, now lapsed) and I (a removed reader's ACCEPTED link keeps its name and state). Mutants RUN and RED: the export's `asOf` dropped (M5 other side, M5b reader side — the closed-window legs, ⛔ the open ones); `hiddenWhileOpen` without the answered/state guard (M6 — case I and two older legs); without `lapsed` (M7 — case F and two older legs); `selfRemovedWhileOpen` on a `named` row (M3). [`packages/domain/tests/integration/member/known-people.spec.ts`, `packages/domain/tests/integration/data-export/data-export.spec.ts`]
+- [x] [Review][Patch][Low] R2-P2 — The export leg seeded inside the case loop under `enterAppScope` (Auditor F8; `_helpers.ts` says seed BEFORE entering scope) and asserted `state != 'ended'`. Rewritten: seed every case, enter scope once, then export per case; each case pins its exact state (`asked` / `lapsed` / `accepted` / `ended` + `respondedAt: null`). Seen GREEN before any mutant (11/11, 42/42).
+- [x] [Review][Patch][Low] R2-P3 — `peer-mesh-reply.ts`: the "unlocked-writer residual is recorded in `removed.ts`'s header" pointer was wrong (Blind, Auditor F5) — the header records the writer's terminate-after-restore race. Reworded to say what is true (a termination committing after the check and before the save is not excluded) and to cite `-613` item 8 (d) and the header for the writer's own race. [`packages/domain/src/claim/peer-mesh-reply.ts`]
+- [x] [Review][Patch][Low] R2-P4 — `peer-mesh-read.ts`: "the last conjunct below" was brittle (Blind) — now "a conjunct below"; `removed.ts`: the `opts.asOf` JSDoc named only the namer (Auditor F6) — now the other member or the exporter.
+- [x] [Review][Patch][Low] R2-P5 — The `-613` dated line (uncommitted, edited in place): says "author-commits, NOT Trustee-ratified" and cites `-399` call 2 for the nominee export (Auditor F1, F4); states the SHAPE in full — `asked` / `lapsed` and never answered, `ended` stays `ended`, accepted / declined and the exporter's own `named` rows unchanged (F2); the legs counted by what they pin (F3).
+- [x] [Review][Patch][Low] R2-P6 — Story record: the Review Findings preamble said "ratified rule" for two author-commits (F1); AC6 carries a pointer that its "removal event's date" is the superseded reading (F7); Task 6.4's RESULT line corrected — eslint scope was all `packages/domain` for the patches, and what ran when is stated (F9). F10 (the commit order — the `-613` line ALONE before the code) is kept as the plan below.
+
+Dismissed in round 2, each traced: a removal at exactly `asked_at + 30 days` counts as "while open" (`<=`) — a same-microsecond tie, unreachable in practice; `occurred_at` vs `event_version` disagreeing inside the as-of read — needs two concurrent uncommitted writers on ONE member's stream, the writer's recorded unlocked race (`-613` item 8 (d)); a NULL flag fails open — `COALESCE(…) <> constant` cannot be NULL and the member id is a typed non-null parameter, so a throw would be dead code with no leg that could reach it; the flag computed on every row — a small correlated read capped by a member's links, and gating it in SQL would leave the `!asNamer` guard and mutant M3 equivalent; the `::uuid` cast asymmetry (a nit; `other` and `k.pariwar_id` are uuid columns); the export withholding the namer's name from a removed reader as "a legal / DPDP-access choice" — it is the author's own `-334` / `-335` call 1 applied to the second side, ⛔ a new disclosure, and the nominee export (`-399` call 2, DL9 A) already reads the same (recorded in the `-613` line); test-title length, mixed clocks (the sibling legs do the same), the `inWindow` JSDoc and the nominee-export claim (both verified in round 1); a removed reader whose namer is also removed or claim-filed, and a `named`-list JSON leg (low; the row leg pins `named`).
 
 ## Dev Notes
 
@@ -817,8 +899,8 @@ the match is capped (1,000 numbers, 3 a day). The partial index in Task 6.3 stay
   items; AC10 and the triggers table now say Row 66 stays OPEN on (e), (i), (j) after landing. Ledger `2026-12-20f`. Story v1.10.
 - 2026-12-20 — **Tasks 1–6 BUILT** (`bmad-dev-story 3.14b`; commits `1c709ae2` predicate, `172c8989` news / surveys, `36dd2f60` renewal,
   `a8d598db` known people / nominee links, `b788443b` peer mesh, `9f445cb9` fence — each a code commit; mutant tables in the Debug Log).
-  ONE predicate (`member/moderation/removed.ts`) read by all six readers; a SUSPENDED member unchanged on every one (each leg has a suspended
-  control seeded as an EVENT); a restore ends it. No migration, route, contract, copy key, flag or mobile change.
+  ONE predicate (`member/moderation/removed.ts`) read by all six readers; a SUSPENDED member unchanged on every one (each reader's main leg has a suspended
+  control seeded as an EVENT — ⚠ CORRECTED by code review R1-P3, 2026-12-20: the news `state` arm (AC2 e, f) and the survey geo path carry none; the AC did not ask for one); a restore ends it. No migration, route, contract, copy key, flag or mobile change.
   **`ci:local` (fresh container, at the tree of `9f445cb9`): 42 of 44 green; 2 RED — ⛔ "green":** (1) `test (unit)` —
   `@twt/channels` P0 determinism gate timed out at 91 s under full-suite load (`packages/channels` is untouched here; the dedicated
   `channels-determinism` job in the same run passed; alone: 3/3); (2) `integration-tests` — `breach-register.spec.ts` "trust-wide … as a
@@ -900,3 +982,5 @@ Tests:
 | 2026-12-20 | v1.9 | Re-validated (`bmad-create-story validate 3.14b`) against `origin/main` `23466be5`: three read-only verifiers (code cites; new senders since `d57ef856`; governance); spot-checked by hand; all applied on BigDev's "apply all findings". No missed reader. Changed: AC5 / Task 3.2 / patterns to the `getLogger()` payload and the `captureLogs()` leg (Story 14.7a); DL4 (B), Project Structure, Task 0.1 — the next migration is `0241` (`0238`–`0240` taken); AC6 `campaign` `null`; AC4 leg (f) + Task 3.3 + the binding mutant (family 3); the `-618` ruling carried through "The rule", the Policy meaning, the DL heading, AC10 and the triggers table (Row 66 (c) read MET per `-618` item 4; (h) / Row 67 (g) already MET; Row 66 then OPEN on (e) only; the `3.14b-D1` / `-D2` leg question for BigDev at landing); AC10's "Not decided here" gains `-613` 8(f); the 11b.5c memorial (`-617` note 13, on main) and 3.19a's fee card in "Surfaces this story does NOT change"; AC9 DELIBERATE notes (family 9); cites moved (server.ts, registry.ts, `getNomineeLinksForExport`, the denylist line); traps — the console ban, the log fence, the rebase and the ledger-letter collisions; File List completed. Outside the story: dated lines on `epics.md` (the `-618` ruling), `deferred-work.md` (`3.14b-D2` names the memorial and 3.19a's card; the section header's "⛔ SENT" is stale) and roster Row 66 (the pre-rebase SHA map). Ledger `2026-12-20e`. Then a fresh-context review of the patch diff (0 HIGH, 4 MEDIUM, 7 LOW), all applied: the `-617` quote made verbatim, the epics line dated the day it was written, the surfaces heading's sources, the binding mutant's legs, the `_captured-logs.ts` path, duplicate cites aligned, the DL5 contingency marked not taken, the rebase order, the DL paragraph kept and a dated RULED line appended. No DL answer changed; Status stays in-progress. |
 | 2026-12-20 | v1.10 | BigDev: *"yes"* — `3.14b-D1` / `3.14b-D2` become roster Row 66 legs (i) / (j), each OPEN (this story meets neither); AC10's landing line and the triggers table updated (Row 66 OPEN on (e), (i), (j) after landing); dated lines on both items; ledger `2026-12-20f`. No AC scope, Task or DL change. |
 | 2026-12-20 | v1.11 | `bmad-dev-story 3.14b` (BigDev: *"rebase first"*): branch rebased onto `origin/main` `23466be5` (SHA map in the Completion Notes; records only). Tasks 1–6 built and ticked — the ONE predicate and its six readers, the fence, the mutant proofs, EXPLAIN at 10k; `ci:local` 42/44 with two reds outside the story's files, each green alone (recorded, ⛔ called green). Status → review. Task 7 open (after code review). No AC, DL or Task text changed. |
+| 2026-12-20 | v1.12 | `bmad-code-review 3.14b` (code paths only, `23466be5..e414b8992`): 1 decision (R1-D1 → BigDev "1", accept the as-of export reading), 3 patches, 2 deferrals (`3.14b-CR1-W1` / `-W2`), 16 dismissed; all four patches applied (R1-D1 `-613` dated line + restore leg; R1-P1 the removed reader's export, 4 mutants RED; R1-P2 four comments; R1-P3 the closure wording + Task 6.4's result). No AC, DL or Task text changed. Uncommitted. |
+| 2026-12-20 | v1.13 | `bmad-code-review 3.14b` ROUND 2 over the round-1 patch diff (3 layers): 0 decisions, 6 patches (R2-P1..P6), 0 defers, 12 dismissed; BigDev: "apply all the findings" — all applied: the as-of legs made non-vacuous (closed-window legs, lapsed and accepted cases, 5 more mutants RED), the export leg restructured, four comments, the `-613` dated line and the story record corrected. No AC, DL or Task text changed (AC6 gains a pointer). Uncommitted. |

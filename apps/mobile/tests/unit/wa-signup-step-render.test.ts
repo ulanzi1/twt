@@ -779,8 +779,13 @@ describe.each(['ios', 'android'])('AC8 — accessible (Platform.OS = %s)', (os) 
     fireEvent.click(cont())
     const line = await screen.findByRole('alert')
     expect(line).toHaveAttribute('aria-live', 'assertive')
-    const spoken = mock.announce.mock.calls.filter(([text]) => text === words['waSignup.request_failed'])
-    expect(spoken).toHaveLength(os === 'ios' ? 1 : 0)
+    // ⚠ `findByRole` resolves when the line is IN THE DOM; `AnnouncedText` speaks from a `useEffect` that runs after it, so counting the
+    // calls at once raced a loaded runner (CI: `expected [] to have a length of 1`). iOS WAITS for its one call; then both platforms
+    // let the screen settle and count again, so a second (or, on Android, any) call is still caught.
+    const spoken = () => mock.announce.mock.calls.filter(([text]) => text === words['waSignup.request_failed'])
+    if (os === 'ios') await waitFor(() => expect(spoken()).toHaveLength(1))
+    await settle()
+    expect(spoken()).toHaveLength(os === 'ios' ? 1 : 0)
   })
 })
 

@@ -8,7 +8,7 @@
 // refusal leg starts from a 200 with the memorial.
 // Live DB only — skips when DATABASE_URL is unset. Fresh Pariwar per world (⛔ never PARIWAR_A).
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { MEMORIAL_TAKEDOWN_KINSHIP_REMOVAL_STEP_UP_CONTEXT } from '@twt/contracts';
 import { encryption, ids, member as memberDomain, memorial } from '@twt/domain';
@@ -106,17 +106,30 @@ describe.skipIf(!hasDatabase)('Story 11b.5c — the memorial on the members’ a
   const viewerFor = (w: World, app: TestApp) => (app === t ? w.viewer : memberToken(app, randomUUID(), w.pariwarId));
   const memberRead = (w: World, app: TestApp = t, token = viewerFor(w, app)) => memberInject(app, 'GET', MEMORIAL(w.driveToken), { token });
   /**
-   * The photo route fails closed on its version marker (`-617` note 15), so the helper sends `?v=` by default: the marker the
-   * memorial read returns NOW (the owner's viewer, on the switch-ON app), else the LAST ONE seen for that world — a leg that
-   * hides the memorial (switch off, v3, left out…) still sends a once-valid marker, so its 404 is the rule under test and ⛔ not
-   * the missing marker. An explicit `query` (even `''`) is sent as given; `token: null` ⇒ ⛔ no bearer at all.
+   * The photo route fails closed on its version marker (`-617` note 15), so the helper sends `?v=` by default — and the marker it
+   * sends must be one the route would ACCEPT if the rule under test did not refuse, else a 404 leg passes on the missing / wrong
+   * marker and ⛔ proves nothing (code review round 2, 2026-12-20). In order: (1) the marker the memorial read returns NOW (the
+   * owner's viewer, switch-ON app); (2) the LAST one seen for that world (a leg that then hides the memorial — switch off, v3,
+   * take-down — still sends a once-valid marker); (3) the marker the route would compute for the world's NEWEST photo-bearing
+   * version, from the database (a world whose photo was left out, or whose version is still under review, never had a read return
+   * one); (4) a well-formed dummy when the world holds no photo at all (nothing could be served, so the 404 is structural).
+   * An explicit `query` (even `''`) is sent as given; `token: null` ⇒ ⛔ no bearer at all.
    */
   const lastMarker = new WeakMap<World, string>();
   async function currentMarker(w: World): Promise<string> {
     const fresh = (await memberRead(w)).body?.photoVersion as string | null | undefined;
     if (typeof fresh === 'string') lastMarker.set(w, fresh);
-    const marker = lastMarker.get(w);
-    return marker === undefined ? '' : `?v=${marker}`;
+    let marker = lastMarker.get(w);
+    if (marker === undefined) {
+      const [row] = await rows<{ submission_id: string; photo_object_key: string }>(
+        t,
+        `SELECT submission_id, photo_object_key FROM memorial_submissions WHERE pool_id = $1 AND photo_object_key IS NOT NULL ORDER BY created_at DESC LIMIT 1`,
+        [w.poolId],
+      );
+      marker =
+        row === undefined ? '0'.repeat(16) : createHash('sha256').update(`${row.submission_id}\n${row.photo_object_key}`).digest('hex').slice(0, 16);
+    }
+    return `?v=${marker}`;
   }
   const memberPhoto = async (w: World, app: TestApp = t, token: string | null = viewerFor(w, app), driveToken = w.driveToken, query?: string) =>
     app.app.inject({
@@ -482,6 +495,8 @@ describe.skipIf(!hasDatabase)('Story 11b.5c — the memorial on the members’ a
       await decide(w, id);
       expect((await memberPhoto(w)).statusCode).toBe(200);
       expect((await memberPhoto(w, t, null)).statusCode).toBe(401);
+      // `-617` note 15 (b): a malformed query is a 400 BEFORE the session guard — with no bearer too (⛔ not 401); a well-formed one with no bearer is the 401 above.
+      expect((await memberPhoto(w, t, null, w.driveToken, '?v=not-hex')).statusCode).toBe(400);
       expectEmpty404(await memberPhoto(w, t, w.viewer, '\u0000'));
       expectEmpty404(await t.app.inject({ method: 'GET', url: '/api/v1/member/drive-detail/%00/memorial-photo', headers: { authorization: `Bearer ${w.viewer}` } }));
       expectEmpty404(await memberPhoto(w, t, memberToken(t, randomUUID(), randomUUID())));
@@ -662,7 +677,8 @@ describe.skipIf(!hasDatabase)('Story 11b.5c — the memorial on the members’ a
     it('the memorial switch off: a bearer-less photo request is still 401 (the session runs first)', async () => {
       const w = await world();
       expect((await memberPhoto(w, off, null)).statusCode).toBe(401);
-      expectEmpty404(await memberPhoto(w, off));
+      // ⚠ ⛔ No 404 assertion here: this world holds no memorial, so its 404 would be the same with the switch ON. The switch's own
+      // photo proof is AC1 (xi) — a 200 control, then the empty 404 through `off`.
     });
   });
 });

@@ -78,6 +78,10 @@ export {
   type AppealOutcome,
 } from './appeal-vocabulary.js';
 
+// Story 3.14b — "removed" (moderation status `terminated`), the ONE predicate (`2026-12-19-613` DL1 A). ⚠ Inside
+// `packages/domain` every reader imports it by RELATIVE path (`…/member/moderation/removed.js`), ⛔ this barrel.
+export { notRemovedSql, isMemberRemoved } from './removed.js';
+
 export {
   type ModerationOverlayEventInput,
   type ModerationOverlay,

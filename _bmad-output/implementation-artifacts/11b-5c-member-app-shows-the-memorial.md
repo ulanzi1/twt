@@ -29,7 +29,7 @@ Other stories' letters are cited qualified (`11b.5a KL10`, `11b.5b KR5`, `11b.4a
 
 # Story 11b.5c: The Members' App Drive Screen Shows the Family Memorial
 
-Status: review
+Status: done
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
@@ -727,3 +727,4 @@ RECORDS: `.decision-log.md` (`-617`, `4673a9ab`; dated notes 11–14, `6338a72f`
 | 2026-12-19 | 1.2 | Task 0.2: BigDev answered MC1–MC10, every recommendation chosen (MC5 (b) read as applying `-160` cl.4(e) + `-432` R1 A as written ⇒ ⛔ no Panel question; MC4 (a-rate) 10/min on the photo route; MC10 (a) no audit line). Answers recorded verbatim under the Build-decisions heading. Task 0.1 (fetch, STOPs, numbers, Niyamavali re-run) and Task 1 (the author-commit entry, `-617` or next free) remain the dev's. Ledger `2026-12-19t`. |
 | 2026-12-19 | 1.3 | Task 0.1 run, all STOPs clean (`origin/main` unmoved at `e47e1242`); Task 1: Decision `2026-12-19-617` committed ALONE as `4673a9ab`. Next: Task 2 (the registry flag). Ledger `2026-12-19u`. |
 | 2026-12-20 | 1.4 | Dev (`bmad-dev-story 11b.5c`): Tasks 2–9 built and recorded. Second validation (`bmad-create-story validate 11b.5c` over story + code; four verifiers; 15 consolidated findings, ALL applied — the photo's `?v=` version marker (`-617` dated notes 11–14, `6338a72f`), 17 new test legs, story corrections incl. MC1/MC4's unreachable 400, AC11's device legs, Task 8's version-replacement check). Code `fba555e0`. `ci:local` 44 / 44 on the first run. Emulator pass: legs 1–4 PASS, font 2.0 PARTIAL (Hindi headings clipped — `11b.5c-DEV-D1`), TalkBack not run (`-568`). Numbers re-taken: next decision `-619`. Row in-progress → review; ledger `2026-12-20a`. |
+| 2026-12-20 | 1.5 | LANDED on `main` by fast-forward (PR #407, `e47e1242a..23466be50`, `scripts/land.sh 407`); `ci.yml` on the PR tip 44 / 44 on the first attempt; `main`'s run attempt 1 RED (test: apps/mobile field-worker-people-render.test.ts, Story 13.3f - the page still showed Loading when the assertion ran; a file this branch does not touch, a diff read and not a root cause, recorded 11b.5c-CF1; 43/44), re-ran only that job: attempt 2 GREEN 44/44. Review rounds 1 and 2 recorded under Review Findings. Landing-time records (AC11) written: Row 41 (r) MET, Rows 73 (f) / 74 (j) annotated (stay OPEN), the 11b-5b-landing item discharged, RD9 dispositioned. Row review → done. Ledger `2026-12-20e`. |

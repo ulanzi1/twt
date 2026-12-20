@@ -902,4 +902,70 @@ describe.skipIf(!hasDatabase)('Story 3.14b — known people and a REMOVED member
     expect(by(removedLate)?.state).toBe('lapsed');
     expect(by(suspended)?.otherRemovedWhileOpen).toBe(false);
   });
+
+  it('⭐ the export row, other side (code review R1-P1) — selfRemovedWhileOpen: the EXPORTER removed while the ask was open ⇒ true; removed only after it lapsed ⇒ false; restored before day 30 ⇒ false; suspended ⇒ false; never on a row the exporter NAMED', async () => {
+    const { tx, client } = getTx();
+    const p = freshPariwar();
+    const namer = await memberWithIndex(p, idx());
+    const namer2 = await memberWithIndex(p, idx());
+    const removedOpen = await memberWithIndex(p, idx());
+    const removedLate = await memberWithIndex(p, idx());
+    const restored = await memberWithIndex(p, idx());
+    const suspended = await memberWithIndex(p, idx());
+    await seedLink(client, { pariwarId: p, namer, named: removedOpen, askedAgoDays: 2 });
+    await seedLink(client, { pariwarId: p, namer, named: removedLate, askedAgoDays: 40 }); // lapsed at day 30
+    await seedLink(client, { pariwarId: p, namer, named: restored, askedAgoDays: 10 });
+    await seedLink(client, { pariwarId: p, namer: namer2, named: suspended, askedAgoDays: 2 }); // ⚠ three live links a namer (I6) — a second namer
+    await seedLink(client, { pariwarId: p, namer: removedOpen, named: namer, askedAgoDays: 2 }); // removedOpen NAMED someone
+    await moderate(client, p, removedOpen, [SUSPEND, TERMINATE], 1);
+    await moderate(client, p, removedLate, [SUSPEND, TERMINATE], 5); // terminated 5 days ago — AFTER the window closed
+    await moderate(client, p, restored, [TERMINATE], 5);
+    await moderate(client, p, restored, [RESTORE], 3); // restored while the ask was still open
+    await moderate(client, p, suspended, [SUSPEND], 1);
+    await enterAppScope(client, p);
+    const read = (m: string) => getKnownPeopleForExport(tx, { pariwarId: p, memberId: m as never });
+    const open = await read(removedOpen);
+    expect(open.namedBy.find((l) => l.otherMemberId === namer)?.selfRemovedWhileOpen).toBe(true);
+    expect(open.named.find((l) => l.otherMemberId === namer)?.selfRemovedWhileOpen).toBe(false);
+    const late = await read(removedLate);
+    expect(late.namedBy[0]?.selfRemovedWhileOpen).toBe(false);
+    expect(late.namedBy[0]?.state).toBe('lapsed');
+    expect((await read(restored)).namedBy[0]?.selfRemovedWhileOpen).toBe(false);
+    expect((await read(suspended)).namedBy[0]?.selfRemovedWhileOpen).toBe(false);
+  });
+
+  it('⭐ the as-of reading (`-613` dated line 2026-12-20, R1-D1) — a NAMER removed and then RESTORED before day 30 is not `otherRemovedWhileOpen` (the app lists the ask again; an event-date reading would say true)', async () => {
+    const { tx, client } = getTx();
+    const p = freshPariwar();
+    const me = await memberWithIndex(p, idx());
+    const namer = await memberWithIndex(p, idx());
+    await seedLink(client, { pariwarId: p, namer, named: me, askedAgoDays: 10 });
+    await moderate(client, p, namer, [TERMINATE], 5);
+    await moderate(client, p, namer, [RESTORE], 3);
+    await enterAppScope(client, p);
+    const out = await getKnownPeopleForExport(tx, { pariwarId: p, memberId: me });
+    expect(out.namedBy[0]?.otherRemovedWhileOpen).toBe(false);
+    expect(out.namedBy[0]?.state).toBe('asked');
+  });
+
+  it('⭐ the as-of reading on a CLOSED window (R1-D1; the open-window leg above cannot tell it from a read at now) — removed IN the window and restored only AFTER it closed ⇒ true, for the other member AND for the exporter', async () => {
+    const { tx, client } = getTx();
+    const p = freshPariwar();
+    const me = await memberWithIndex(p, idx());
+    const namer = await memberWithIndex(p, idx());
+    const reader = await memberWithIndex(p, idx());
+    const namer2 = await memberWithIndex(p, idx());
+    await seedLink(client, { pariwarId: p, namer, named: me, askedAgoDays: 40 }); // the window closed 10 days ago
+    await seedLink(client, { pariwarId: p, namer: namer2, named: reader, askedAgoDays: 40 });
+    await moderate(client, p, namer, [TERMINATE], 35); // 5 days after the ask — inside the window
+    await moderate(client, p, namer, [RESTORE], 2); // after it closed
+    await moderate(client, p, reader, [TERMINATE], 35);
+    await moderate(client, p, reader, [RESTORE], 2);
+    await enterAppScope(client, p);
+    const other = await getKnownPeopleForExport(tx, { pariwarId: p, memberId: me });
+    expect(other.namedBy[0]?.otherRemovedWhileOpen).toBe(true);
+    expect(other.namedBy[0]?.state).toBe('lapsed');
+    const self = await getKnownPeopleForExport(tx, { pariwarId: p, memberId: reader });
+    expect(self.namedBy[0]?.selfRemovedWhileOpen).toBe(true);
+  });
 });

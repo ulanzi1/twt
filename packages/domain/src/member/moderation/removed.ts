@@ -51,7 +51,8 @@ import { MODERATION_ACTION_EVENT_TYPES, MODERATION_EVENT_TYPES } from './status.
  *
  * `opts.asOf` (an SQL timestamptz expression) reads the SAME rule AS OF an instant — only events with `occurred_at <= asOf` —
  * for the one reader that must know whether a member was removed at a past moment: the DPDP export's known-people
- * `hiddenWhileOpen` (Story 3.14b AC6 — was the namer removed when the request stopped being open?). Absent ⇒ now.
+ * `hiddenWhileOpen` (Story 3.14b AC6 — was the OTHER member, or (code review R1-P1) the exporter themself, removed when the request
+ * stopped being open?). Absent ⇒ now.
  */
 export function notRemovedSql(pariwarId: SQL, memberId: SQL, opts: { readonly asOf?: SQL } = {}): SQL {
   const moderationTypes = sql.join(

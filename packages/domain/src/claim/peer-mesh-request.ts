@@ -166,8 +166,8 @@ export type PeerMeshRequestEligibility =
  * for this death (`-340` call 2, `-341`) ⇒ `peer_filed_for_this_death`; ⭐ Story 6.36d (ND5 (a)) signs in with one of the
  * deceased's nominee numbers, or was MARKED as one (Story 6.36e NE7) (`peerMeshNomineeMatchSql` — the gate's OWN fragment, ⛔
  * re-composed) ⇒ `peer_is_nominee` (REUSED — ⛔ a new label); none
- * matched (or ⛔ member row) ⇒ `peer_not_eligible` (a future conjunct of the gate ⛔ crashes the send — a test pins that the five
- * labels cover today's predicate). `nomineeMatch` is REQUIRED (ND4) — from `peerMeshNomineeMatch`.
+ * matched (or ⛔ member row) ⇒ `peer_not_eligible` (the fallback's FIRST meaning — no such member row; its SECOND, Story 3.14b's removed
+ * neighbour, is below; the label-coverage test pins the five labels AND both). `nomineeMatch` is REQUIRED (ND4) — from `peerMeshNomineeMatch`.
  * ⭐ Story 3.14b (`2026-12-19-613` DL4 A) — the fallback's SECOND meaning: a REMOVED neighbour (moderation status `terminated`,
  * the gate's `notRemovedSql` conjunct) matches none of the five labels and reads `peer_not_eligible` — the existing replaceable
  * reason, so the next person of the group is asked; ⛔ a new label (the District Admin sees the code — a removal is ⛔ disclosed

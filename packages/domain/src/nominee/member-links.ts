@@ -368,7 +368,8 @@ export async function listNomineeLinksForDeclarer(
 
 /**
  * Who may read and answer the requests naming them (NE6, V13): an `active` or `active-in-grace` member (`m`) whom ⛔ claim (in
- * any state) names as the deceased — the target side of 6.36b's rule, so a member who could be MARKED can always answer.
+ * any state) names as the deceased — the target side of 6.36b's rule, so (before Story 3.14b) a member who could be MARKED could always
+ * answer. ⚠ That is NO LONGER true for a REMOVED member: they can still be marked and can no longer answer (DELIBERATE, below).
  * ⭐ Story 3.14b (AC7; `2026-12-12-584` Q3 A — *"A removed member … cannot … answer nominee-link requests"*; `2026-12-19-613`
  * DL9 A): AND ⛔ REMOVED (the ONE predicate, `member/moderation/removed.ts` — moderation status `terminated`; a SUSPENDED
  * member is unchanged). IN PLACE, so all three users follow: the routes' gate ({@link isNomineeLinkAnswerer}), the domain

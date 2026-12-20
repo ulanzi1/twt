@@ -503,8 +503,13 @@ export async function assembleMemberExportWithPolicy(
   // `ended` to `lapsed` told a reported death apart from a removal across two exports (fix-diff review round 3).
   // ⭐ Story 3.14b (AC6; `-334` / `-335` call 1 applied): the SAME for a request whose namer was REMOVED (moderation status
   // `terminated`) when it stopped being open — the app hides it (`listRequestsNamingMe`), so it reads `ended`, ⛔ name.
+  // ⭐ Story 3.14b (code review R1-P1; `-613` dated line 2026-12-20): the same when the READER (this member) was removed when it
+  // stopped being open — the app hides every still-open request naming a removed reader, so the export follows that list too
+  // (the nominee export already does, `-613` DL9 A). ⛔ A new disclosure rule: `-334` / `-335` call 1 applied to the second side.
   const hiddenWhileOpen = (l: KnownPeopleExportRow) =>
-    (l.state === 'asked' || l.state === 'lapsed') && l.respondedAt === null && (l.otherClaimFiledWhileOpen || l.otherRemovedWhileOpen);
+    (l.state === 'asked' || l.state === 'lapsed') &&
+    l.respondedAt === null &&
+    (l.otherClaimFiledWhileOpen || l.otherRemovedWhileOpen || l.selfRemovedWhileOpen);
   const leftMyListNotByMe = (l: KnownPeopleExportRow) => l.state === 'removed' || l.state === 'erased' || hiddenWhileOpen(l);
   // ⚠ ONE row at a time: each name is a `client.select` on the export's ONE scoped client, and concurrent queries on one
   // pg client are deprecated (pg@9 removes them) — `Promise.all` here issued them together (fix-diff review round 2).

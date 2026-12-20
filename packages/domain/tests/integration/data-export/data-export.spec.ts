@@ -497,6 +497,81 @@ describe.skipIf(!hasDatabase)('data_exports store + assemble — RLS + cascade +
     }
   });
 
+  it('⭐ Story 3.14b (code review R1-P1 / R1-D1, `-613` dated line 2026-12-20) — the export reads "removed" AS OF the instant the request stopped being open, for the READER as for the namer: removed in that window ⇒ `ended`, no name; restored before it closed, suspended, removed only after it lapsed, or an ANSWERED link ⇒ the name stays', async () => {
+    const { tx, client } = getTx();
+    const { kms, kekRef } = fakeKms();
+    const pid = randomUUID();
+    const encName = async (v: string) =>
+      serializeEnvelope(await encryptTier1(Buffer.from(v, 'utf-8'), { pariwarId: pid, fieldClass: 'member_kyc' }, kms, kekRef));
+    const withName = async (name: string) => {
+      const id = await seedMember(tx, pid, { state: 'active' });
+      await tx.insert(schema.memberKycProfiles).values({
+        memberId: toMemberId(id),
+        pariwarId: pid as never,
+        nameCiphertext: await encName(name),
+        dobCiphertext: await encName('1980-01-01'),
+        verificationStrength: 'aadhaar_kyc',
+        source: 'digilocker',
+      });
+      return id;
+    };
+    const moderate = async (memberId: string, eventType: string, agoDays: number) => {
+      await client.query(
+        `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id, occurred_at)
+         SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3,
+                clock_timestamp() - make_interval(secs => $4::double precision * 86400)
+           FROM events_log WHERE stream_id = $1`,
+        [memberId, eventType, pid, agoDays],
+      );
+    };
+    const day = 86_400_000;
+    const now = Date.now();
+    const SUSPEND = 'member.moderation.suspended';
+    const TERMINATE = 'member.moderation.terminated';
+    const RESTORE = 'member.moderation.restored';
+    type Mod = readonly (readonly [string, number])[];
+    // The request window is 30 days from `askedAgo`; "in the window" = the moderation is LESS than 30 days after the ask.
+    const cases: readonly {
+      name: string; askedAgo: number; respondedAgo?: number; reader: Mod; namer: Mod;
+      expect: 'hidden' | 'asked' | 'lapsed' | 'accepted'; why: string;
+    }[] = [
+      { name: 'A', askedAgo: 2 * day, reader: [[SUSPEND, 2], [TERMINATE, 1]], namer: [], expect: 'hidden', why: 'a removed reader, request open' },
+      { name: 'B', askedAgo: 10 * day, reader: [[TERMINATE, 5], [RESTORE, 3]], namer: [], expect: 'asked', why: 'a reader restored before the window closed' },
+      { name: 'C', askedAgo: 3 * day, reader: [[SUSPEND, 1]], namer: [], expect: 'asked', why: 'a suspended reader' },
+      { name: 'D', askedAgo: 40 * day, reader: [[SUSPEND, 6], [TERMINATE, 5]], namer: [], expect: 'lapsed', why: 'a reader removed only AFTER the request lapsed' },
+      { name: 'E', askedAgo: 10 * day, reader: [], namer: [[TERMINATE, 5], [RESTORE, 3]], expect: 'asked', why: 'a namer removed then restored before the window closed (as-of, ⛔ the removal date)' },
+      { name: 'F', askedAgo: 40 * day, reader: [[TERMINATE, 35]], namer: [], expect: 'hidden', why: 'a reader removed IN the window, never restored, request now lapsed' },
+      { name: 'G', askedAgo: 40 * day, reader: [[TERMINATE, 35], [RESTORE, 2]], namer: [], expect: 'hidden', why: 'a reader removed in the window and restored only AFTER it closed — as of the window end they were removed (a read at now would show it)' },
+      { name: 'H', askedAgo: 40 * day, reader: [], namer: [[TERMINATE, 35], [RESTORE, 2]], expect: 'hidden', why: 'the same for a NAMER' },
+      { name: 'I', askedAgo: 10 * day, respondedAgo: 9 * day, reader: [[SUSPEND, 2], [TERMINATE, 1]], namer: [], expect: 'accepted', why: 'a removed reader\'s ACCEPTED link stays (withdrawable, DL10 A)' },
+    ];
+    const readers = new Map<string, (typeof cases)[number]>();
+    for (const c of cases) {
+      const reader = await withName(`Reader ${c.name}`);
+      const namer = await withName(`Namer ${c.name}`);
+      const accepted = c.respondedAgo !== undefined;
+      await client.query(
+        `INSERT INTO member_known_people (pariwar_id, namer_member_id, named_member_id, found_by, state, asked_at, responded_at)
+         VALUES ($1, $2, $3, 'typed', $4, $5, $6)`,
+        [pid, namer, reader, accepted ? 'accepted' : 'asked', new Date(now - c.askedAgo), accepted ? new Date(now - c.respondedAgo!) : null],
+      );
+      for (const [t, d] of c.reader) await moderate(reader, t, d);
+      for (const [t, d] of c.namer) await moderate(namer, t, d);
+      readers.set(reader, c);
+    }
+    await enterAppScope(client, pid);
+    const shown = await import('../../../src/notifications/pool-identity.js');
+    const mode = await (await import('../../../src/kyc/presentation-policy.js')).resolvePublicNamePresentationMode(tx, pid as never);
+    for (const [reader, c] of readers) {
+      const sections = await assembleMemberExport(tx, { kms, kekRef }, { exportId: randomUUID(), memberId: toMemberId(reader), pariwarId: pid as never, now: NOW });
+      const kp = (sections['profile.json'] as { knownPeople: { namedBy: { name: string | null; state: string; respondedAt: string | null; endedAt: string | null }[] } }).knownPeople;
+      expect(kp.namedBy, c.why).toHaveLength(1);
+      const row = kp.namedBy[0]!;
+      if (c.expect === 'hidden') expect(row, c.why).toMatchObject({ state: 'ended', name: null, respondedAt: null, endedAt: null });
+      else expect(row, c.why).toMatchObject({ state: c.expect, name: shown.resolveMemberFacingDeceasedName(mode, `Namer ${c.name}`) });
+    }
+  });
+
   it('assemble: a WITHDRAWN member still produces a valid payload (export up to withdrawal point)', async () => {
     const { tx, client } = getTx();
     const { kms, kekRef } = fakeKms();

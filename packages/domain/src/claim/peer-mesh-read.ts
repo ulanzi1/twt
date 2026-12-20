@@ -505,11 +505,11 @@ export function standingReportNamesSql(pariwarId: SQL, memberId: SQL): SQL {
  *     A nominee who signed up on ANOTHER number is ⛔ found (ND8 — the data-model gap BigDev accepted) —
  *   · ⭐ Story 6.36e (`2026-10-24-397` NE7, narrowing ND8 in part) — UNLESS the deceased MARKED them on those versions: ⛔
  *     anyone in `x.nomineeMatch.memberIds`, whatever they answered (`-396` Q1 A).
- * ⚠ Recorded, ⛔ changed: a member under a moderation SUSPENSION stays eligible (6.27a F3) — ⛔ a REMOVED member
- * (`terminated`) — Story 3.14b, `2026-12-12-584` item 3, which supersedes AI-7-2 for this reader BY NAME: the ONE "removed"
- * predicate (`member/moderation/removed.ts` `notRemovedSql`) is a conjunct below, so selection, send, replacement and the
- * WhatsApp reminder's recheck all skip a removed member (a removed neighbour at send reads the replaceable fallback
- * `peer_not_eligible` — `-613` DL4 A); a relative is ⛔ excluded
+ *   · ⭐ Story 3.14b (`2026-12-12-584` item 3, which supersedes AI-7-2 for this reader BY NAME) — UNLESS the member is REMOVED
+ *     (moderation status `terminated`): the ONE "removed" predicate (`member/moderation/removed.ts` `notRemovedSql`) is a
+ *     conjunct below, so selection, send, replacement and the WhatsApp reminder's recheck all skip a removed member (a removed
+ *     neighbour at send reads the replaceable fallback `peer_not_eligible` — `-613` DL4 A). A SUSPENDED member is unchanged.
+ * ⚠ Recorded, ⛔ changed: a member under a moderation SUSPENSION stays eligible (6.27a F3); a relative is ⛔ excluded
  * (no family-link data — the deferred item stays open) — ⭐ 2026-10-23 (`-386`): NARROWED — a relative who is a declared
  * nominee, matched by number, is now excluded; other relatives stay eligible.
  */

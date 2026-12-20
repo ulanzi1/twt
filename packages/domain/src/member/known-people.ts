@@ -889,6 +889,14 @@ export interface KnownPeopleExportRow {
    * window closed brings it back, as it does in the app). The ONE predicate, read as of that instant (⛔ a copy).
    */
   readonly otherRemovedWhileOpen: boolean;
+  /**
+   * ⭐ Story 3.14b (code review R1-P1; `-613` dated line 2026-12-20) — the EXPORTING member was themself REMOVED when a request
+   * naming them stopped being open (the same instant as {@link otherRemovedWhileOpen}). The app hides every still-open request
+   * naming a removed reader (`listRequestsNamingMe`), so the export follows the list (`-334` / `-335` call 1): it reads `ended`, ⛔
+   * the namer's name. Only ever true on a row that NAMES the exporter (the `namedBy` side); false on a `named` row — the namer's
+   * own list is not hidden by their removal.
+   */
+  readonly selfRemovedWhileOpen: boolean;
   readonly state: KnownPeopleLinkState;
   readonly foundBy: KnownPeopleFoundBy;
   readonly askedAt: Date;
@@ -909,15 +917,23 @@ export async function getKnownPeopleForExport(
   const window = sql`make_interval(days => ${KNOWN_PEOPLE_ANSWER_WINDOW_DAYS}::int)`;
   const stale = sql`(k.state = 'asked' AND k.asked_at + ${window} <= kp_now.at)`;
   const other = sql`CASE WHEN k.namer_member_id = ${input.memberId} THEN k.named_member_id ELSE k.namer_member_id END`;
+  // The instant the request stopped being open: its window's end, or now while it is still open (R1-D1 — read as of, ⛔ the removal's date).
+  const openEnd = sql`LEAST(k.asked_at + ${window}, kp_now.at)`;
   const r = await db.execute<
-    LinkRow & { found_by: KnownPeopleFoundBy; other_claim_filed_while_open: boolean | null; other_not_removed_while_open: boolean | null }
+    LinkRow & {
+      found_by: KnownPeopleFoundBy;
+      other_claim_filed_while_open: boolean | null;
+      other_not_removed_while_open: boolean | null;
+      self_not_removed_while_open: boolean | null;
+    }
   >(sql`
     SELECT k.link_id, k.namer_member_id, k.named_member_id, k.found_by, k.asked_at, k.responded_at,
            CASE WHEN ${stale} THEN 'lapsed' ELSE k.state END AS state,
            CASE WHEN ${stale} THEN k.asked_at + ${window} ELSE k.ended_at END AS ended_at,
            (SELECT min(kp_c.created_at) FROM claims kp_c WHERE kp_c.pariwar_id = k.pariwar_id AND kp_c.deceased_member_id = ${other})
              < k.asked_at + ${window} AS other_claim_filed_while_open,
-           ${notRemovedSql(sql`k.pariwar_id`, other, { asOf: sql`LEAST(k.asked_at + ${window}, kp_now.at)` })} AS other_not_removed_while_open
+           ${notRemovedSql(sql`k.pariwar_id`, other, { asOf: openEnd })} AS other_not_removed_while_open,
+           ${notRemovedSql(sql`k.pariwar_id`, sql`${input.memberId}::uuid`, { asOf: openEnd })} AS self_not_removed_while_open
       FROM member_known_people k CROSS JOIN ${ONE_INSTANT}
      WHERE k.pariwar_id = ${input.pariwarId} AND (k.namer_member_id = ${input.memberId} OR k.named_member_id = ${input.memberId})
      ORDER BY k.asked_at, k.link_id`);
@@ -930,6 +946,7 @@ export async function getKnownPeopleForExport(
       otherMemberId: toMemberId(asNamer ? row.named_member_id : row.namer_member_id),
       otherClaimFiledWhileOpen: row.other_claim_filed_while_open === true,
       otherRemovedWhileOpen: row.other_not_removed_while_open === false,
+      selfRemovedWhileOpen: !asNamer && row.self_not_removed_while_open === false,
       state: row.state,
       foundBy: row.found_by,
       askedAt: asDate(row.asked_at),

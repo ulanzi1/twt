@@ -206,7 +206,7 @@ function visible(row: PeerRequestRow | null, memberId: MemberId): row is PeerReq
 export interface PeerRequestView extends PeerRequestRow {
   /** In the answer window AND ⛔ not submitted. */
   readonly open: boolean;
-  /** The claim is in the answer window AND ⭐ the neighbour is ⛔ removed (Story 3.14b, DL6 A — see {@link readPeerRequest}). */
+  /** The claim is in the answer window AND ⭐ the neighbour is NOT removed (Story 3.14b, DL6 A — a removed neighbour reads FALSE; see {@link readPeerRequest}). */
   readonly inWindow: boolean;
 }
 
@@ -215,8 +215,10 @@ export interface PeerRequestView extends PeerRequestRow {
  * `memberId` = the session member (the member routes) or the neighbour on the phone (the helpline's path `:memberId`).
  * ⭐ Story 3.14b (DL6 A) — for a REMOVED neighbour (moderation status `terminated`) `inWindow` (and so `open`) reads FALSE:
  * the detail route and the save's pre-lock step key on it, so both answer the existing 409 `peer_request.no_longer_open`
- * (⛔ never why) BEFORE any KMS encrypt; `lockForWrite` repeats the check under the locks. Answers saved before the removal
- * stay (a signal staff already hold).
+ * (⛔ never why) BEFORE any KMS encrypt; `lockForWrite` repeats the check AFTER taking the claim lock (⚠ a re-check, ⛔ an atomic one:
+ * the moderation writer takes none of these locks, so a termination committing after the check and before the answer is saved is
+ * not excluded — the same unlocked writer `-613` item 8 (d) and `moderation/removed.ts`'s header record for its own race).
+ * Answers saved before the removal stay (a signal staff already hold).
  */
 export async function readPeerRequest(
   db: Db,

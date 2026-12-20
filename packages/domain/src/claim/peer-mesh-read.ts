@@ -39,6 +39,7 @@ import {
   type PeerMeshSelectionId,
   type WorkplaceId,
 } from '../ids/index.js';
+import { notRemovedSql } from '../member/moderation/removed.js';
 import { eventsLog } from '../schema/events_log.js';
 import { members } from '../schema/members.js';
 import { memberPostings } from '../schema/member_postings.js';
@@ -504,7 +505,11 @@ export function standingReportNamesSql(pariwarId: SQL, memberId: SQL): SQL {
  *     A nominee who signed up on ANOTHER number is ⛔ found (ND8 — the data-model gap BigDev accepted) —
  *   · ⭐ Story 6.36e (`2026-10-24-397` NE7, narrowing ND8 in part) — UNLESS the deceased MARKED them on those versions: ⛔
  *     anyone in `x.nomineeMatch.memberIds`, whatever they answered (`-396` Q1 A).
- * ⚠ Recorded, ⛔ changed: a member under a moderation SUSPENSION stays eligible (6.27a F3); a relative is ⛔ excluded
+ * ⚠ Recorded, ⛔ changed: a member under a moderation SUSPENSION stays eligible (6.27a F3) — ⛔ a REMOVED member
+ * (`terminated`) — Story 3.14b, `2026-12-12-584` item 3, which supersedes AI-7-2 for this reader BY NAME: the ONE "removed"
+ * predicate (`member/moderation/removed.ts` `notRemovedSql`) is a conjunct below, so selection, send, replacement and the
+ * WhatsApp reminder's recheck all skip a removed member (a removed neighbour at send reads the replaceable fallback
+ * `peer_not_eligible` — `-613` DL4 A); a relative is ⛔ excluded
  * (no family-link data — the deferred item stays open) — ⭐ 2026-10-23 (`-386`): NARROWED — a relative who is a declared
  * nominee, matched by number, is now excluded; other relatives stay eligible.
  */
@@ -523,7 +528,8 @@ export function peerMeshEligibleMemberSql(m: SQL, x: PeerMeshEligibilityExclusio
            WHERE pm_ia.pariwar_id = ${m}.pariwar_id
              AND pm_ia.deceased_member_id = ${x.deceasedMemberId}
              AND pm_ia.claimant_actor_id = ${m}.member_id)
-    AND NOT ${peerMeshNomineeMatchSql(m, x.nomineeMatch)})`;
+    AND NOT ${peerMeshNomineeMatchSql(m, x.nomineeMatch)}
+    AND ${notRemovedSql(sql`${m}.pariwar_id`, sql`${m}.member_id`)})`;
 }
 
 // ── The snapshot reads (AC5) ───────────────────────────────────────────────────────────────────────────────────────────

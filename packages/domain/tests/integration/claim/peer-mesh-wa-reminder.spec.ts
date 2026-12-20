@@ -399,6 +399,28 @@ describe.skipIf(!hasDatabase)('Story 6.31 — the WhatsApp reminder, the domain 
     }
   });
 
+  it('⭐ Story 3.14b (AC8) — a neighbour REMOVED since the text ⇒ `skipped_recipient_ineligible` (FINISHED); a SUSPENDED one ⇒ begun', async () => {
+    const moderate = async (pid: string, m: string, eventTypes: readonly string[]) =>
+      asSuperuser(getTx().client, async () => {
+        for (const eventType of eventTypes) {
+          await getTx().client.query(
+            `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+             SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3 FROM events_log WHERE stream_id = $1`,
+            [m, eventType, pid],
+          );
+        }
+      });
+    const removed = await seedReminder();
+    await moderate(removed.pid, removed.pings[0]!.memberId, ['member.moderation.suspended', 'member.moderation.terminated']);
+    await enterAppScope(getTx().client, removed.pid);
+    expect(await begin(removed)).toEqual({ kind: 'skipped', outcome: 'skipped_recipient_ineligible' });
+    expect(await only(removed)).toMatchObject({ send_outcome: 'skipped_recipient_ineligible', send_started_at: null });
+    const suspended = await seedReminder();
+    await moderate(suspended.pid, suspended.pings[0]!.memberId, ['member.moderation.suspended']);
+    await enterAppScope(getTx().client, suspended.pid);
+    expect((await begin(suspended)).kind).toBe('begun');
+  });
+
   it('M6 — Story 6.36d: a neighbour signing in with one of the deceased\'s nominee numbers ⇒ `skipped_recipient_ineligible` (FINISHED); ANOTHER neighbour without it ⇒ begun', async () => {
     const nominee = await seedReminder();
     const index = await loginIndexOf(nominee.pings[0]!.memberId);

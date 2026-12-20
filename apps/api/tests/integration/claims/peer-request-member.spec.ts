@@ -424,4 +424,31 @@ describe.skipIf(!hasDatabase)('Story 6.27a — the neighbours\' member routes (:
     expect((res.body['error'] as Json)['code']).toBe('peer_request.no_longer_open');
     expect((await call('GET', `${base(p)}?limit=5`, tok)).body['items']).toEqual([]);
   });
+
+  it('⭐ Story 3.14b (AC8; DL6 A) — a neighbour REMOVED after the text: ⛔ listed; the detail, a save and Submit ⇒ 409 no_longer_open; a SUSPENDED one is served', async () => {
+    const moderate = async (pool: { query: (q: string, v: unknown[]) => Promise<unknown> }, pariwarId: string, m: string, eventTypes: readonly string[]) => {
+      for (const eventType of eventTypes) {
+        await pool.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+           SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3 FROM events_log WHERE stream_id = $1`,
+          [m, eventType, pariwarId],
+        );
+      }
+    };
+    const p = randomUUID();
+    const m = await seedMember(p);
+    const r = await seedRequest(p, m);
+    const tok = token(m, p);
+    expect((await put(p, tok, r.pingId, 'has_died', { codes: ['died'] })).status).toBe(200); // saved BEFORE the removal
+    await moderate(t.pool, p, m, ['member.moderation.suspended', 'member.moderation.terminated']);
+    expect((await call('GET', `${base(p)}?limit=5`, tok)).body['items']).toEqual([]);
+    for (const res of [await call('GET', `${base(p)}/${r.pingId}`, tok), await put(p, tok, r.pingId, 'how_known', { codes: ['other'] }), await submit(p, tok, r.pingId)]) {
+      expect(res.status).toBe(409);
+      expect((res.body['error'] as Json)['code']).toBe('peer_request.no_longer_open');
+    }
+    const s = await seedMember(p);
+    const rs = await seedRequest(p, s);
+    await moderate(t.pool, p, s, ['member.moderation.suspended']);
+    expect((await call('GET', `${base(p)}/${rs.pingId}`, token(s, p))).status).toBe(200);
+  });
 });

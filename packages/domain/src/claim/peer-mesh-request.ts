@@ -168,6 +168,10 @@ export type PeerMeshRequestEligibility =
  * re-composed) ⇒ `peer_is_nominee` (REUSED — ⛔ a new label); none
  * matched (or ⛔ member row) ⇒ `peer_not_eligible` (a future conjunct of the gate ⛔ crashes the send — a test pins that the five
  * labels cover today's predicate). `nomineeMatch` is REQUIRED (ND4) — from `peerMeshNomineeMatch`.
+ * ⭐ Story 3.14b (`2026-12-19-613` DL4 A) — the fallback's SECOND meaning: a REMOVED neighbour (moderation status `terminated`,
+ * the gate's `notRemovedSql` conjunct) matches none of the five labels and reads `peer_not_eligible` — the existing replaceable
+ * reason, so the next person of the group is asked; ⛔ a new label (the District Admin sees the code — a removal is ⛔ disclosed
+ * on an unrelated death claim).
  */
 export async function readPeerMeshRequestEligibility(
   db: Db,

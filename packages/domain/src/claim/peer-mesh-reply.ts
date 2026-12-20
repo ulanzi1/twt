@@ -48,6 +48,7 @@ import {
   type PeerMeshAnswerSavedVia,
 } from '../schema/claim_peer_mesh_replies.js';
 import { claimPeerMeshSelections } from '../schema/claim_peer_mesh_selections.js';
+import { isMemberRemoved, notRemovedSql } from '../member/moderation/removed.js';
 import { claims } from '../schema/claims.js';
 import { answerWindowSql, isClaimInAnswerWindow } from './answer-window.js';
 import { isActorOwnVisitPending } from './approver-own-visit.js';
@@ -205,12 +206,17 @@ function visible(row: PeerRequestRow | null, memberId: MemberId): row is PeerReq
 export interface PeerRequestView extends PeerRequestRow {
   /** In the answer window AND ⛔ not submitted. */
   readonly open: boolean;
+  /** The claim is in the answer window AND ⭐ the neighbour is ⛔ removed (Story 3.14b, DL6 A — see {@link readPeerRequest}). */
   readonly inWindow: boolean;
 }
 
 /**
  * One request as its owner sees it — or `PeerRequestNotFoundError` (⛔ yours / unknown / another Pariwar / ⛔ texted).
  * `memberId` = the session member (the member routes) or the neighbour on the phone (the helpline's path `:memberId`).
+ * ⭐ Story 3.14b (DL6 A) — for a REMOVED neighbour (moderation status `terminated`) `inWindow` (and so `open`) reads FALSE:
+ * the detail route and the save's pre-lock step key on it, so both answer the existing 409 `peer_request.no_longer_open`
+ * (⛔ never why) BEFORE any KMS encrypt; `lockForWrite` repeats the check under the locks. Answers saved before the removal
+ * stay (a signal staff already hold).
  */
 export async function readPeerRequest(
   db: Db,
@@ -220,7 +226,8 @@ export async function readPeerRequest(
 ): Promise<PeerRequestView> {
   const row = await readPeerRequestRow(db, pariwarId, pingId);
   if (!visible(row, memberId)) throw new PeerRequestNotFoundError();
-  const inWindow = await isClaimInAnswerWindow(db, pariwarId, row.claimCaseId, row.claimState);
+  const inWindow =
+    (await isClaimInAnswerWindow(db, pariwarId, row.claimCaseId, row.claimState)) && !(await isMemberRemoved(db, pariwarId, memberId));
   return { ...row, inWindow, open: inWindow && row.reply?.submittedAt == null };
 }
 
@@ -235,6 +242,8 @@ export interface OpenPeerRequestRow {
  * The member's OPEN requests (PM11): TEXTED (`send_outcome = 'accepted'`) AND ⛔ submitted AND the claim in the answer
  * window (`answerWindowSql` — ⛔ never a hand-composed copy). Newest first; `clampLimit` (cap 5). ⭐ DARK until 6.27c texts
  * anyone. The helpline's list is the same read for the member on the phone.
+ * ⭐ Story 3.14b (`2026-12-19-613` DL6 A — the MATCH of `-584` Q3 A against its rejected option B): ⛔ for a REMOVED member
+ * (moderation status `terminated` — the ONE predicate): an ask sent before the removal is no longer listed.
  */
 export async function listOpenPeerRequestsForMember(
   db: Db,
@@ -254,6 +263,7 @@ export async function listOpenPeerRequestsForMember(
        AND p.send_outcome = 'accepted'
        AND r.submitted_at IS NULL
        AND ${answerWindowSql('c')}
+       AND ${notRemovedSql(sql`p.pariwar_id`, sql`p.member_id`)}
      ORDER BY COALESCE(p.send_updated_at, p.claimed_at) DESC NULLS LAST, p.ping_id
      LIMIT ${n}`);
   return rows.map((r) => ({
@@ -407,6 +417,8 @@ async function lockForWrite(db: Db, pariwarId: PariwarId, pingId: PeerMeshPingId
   const claimRow = await lockClaimCase(db, pariwarId, pre.claimCaseId);
   if (!claimRow) throw new PeerRequestNotFoundError();
   if (!(await isClaimInAnswerWindow(db, pariwarId, pre.claimCaseId, claimRow.currentState))) throw new PeerRequestNoLongerOpenError();
+  // ⭐ Story 3.14b (DL6 A) — a REMOVED neighbour's reply is refused, the SAME error (⛔ a new one, ⛔ not-found: the ask was theirs).
+  if (await isMemberRemoved(db, pariwarId, memberId)) throw new PeerRequestNoLongerOpenError();
   await db.select({ pingId: claimPeerMeshPings.pingId }).from(claimPeerMeshPings).where(eq(claimPeerMeshPings.pingId, pingId)).for('update');
   const replies = await db
     .select()

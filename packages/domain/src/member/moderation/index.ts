@@ -19,8 +19,10 @@
 // `is_valid`). **Canonical amendment record:** `apps/jobs/src/assignable-roster.ts`'s doc block on
 // `isMemberAssignable` — read that, not a second copy of the rationale, here.
 //
-// Do NOT add a moderation predicate to `assignable-roster.ts`, `peer-mesh-read.ts`, the niyamavali
-// `member_state_in` operator, or any `TERMINAL_STATES` Set — that would fork the AI-7-2 invariant
+// Do NOT add a moderation predicate to `assignable-roster.ts`, the niyamavali
+// `member_state_in` operator, or any `TERMINAL_STATES` Set (⭐ `peer-mesh-read.ts` EXCEPTED for termination only —
+// `2026-12-12-584` item 3 superseded AI-7-2 for the death-ask reader by name; Story 3.14b reads `removed.ts` there; a
+// suspended member stays eligible) — that would fork the AI-7-2 invariant
 // ([[project_assignability_predicate_is_isvalid_only]]) into N places. The invariant survives Story
 // 10.17 precisely BECAUSE the new field is pre-derived here and read as ONE field there.
 

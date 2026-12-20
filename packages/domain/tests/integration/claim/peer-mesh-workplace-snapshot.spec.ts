@@ -253,6 +253,17 @@ const ids = (s: PeerMeshGroupedSnapshot, group?: string) =>
   s.candidates.filter((c) => group === undefined || c.group === group).map((c) => c.memberId).sort();
 const sorted = (...ms: string[]) => [...ms].sort();
 
+/** Story 3.14b — legal moderation events on the member's own stream, tagged `p` (as the superuser). */
+async function moderate(p: string, m: string, eventTypes: readonly string[]): Promise<void> {
+  for (const eventType of eventTypes) {
+    await getTx().client.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+       SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3 FROM events_log WHERE stream_id = $1`,
+      [m, eventType, p],
+    );
+  }
+}
+
 function rank(anchorClaimCaseId: string, s: PeerMeshGroupedSnapshot) {
   const metric = resolvePeerMeshMetric('workplace_named_v1');
   if (metric.kind !== 'grouped') throw new Error('grouped');
@@ -572,6 +583,34 @@ describe.skipIf(!hasDatabase)('Story 6.36 — the workplace_named_v1 snapshot (A
     });
   });
 
+  describe('⭐ Story 3.14b (AC8) — a REMOVED member is never selected; the Pariwar binding as the superuser', () => {
+    it('the NAMED group: an accepted link to a removed person ⇒ absent; to a suspended or restored one ⇒ present', async () => {
+      const w = await world();
+      const dead = await member(w.p);
+      const removedNamed = await member(w.p);
+      const suspendedNamed = await member(w.p);
+      const restoredNamed = await member(w.p);
+      for (const named of [removedNamed, suspendedNamed, restoredNamed]) await link(w.p, dead, named, 'accepted', { asked: 100, responded: 99 });
+      await moderate(w.p, removedNamed, ['member.moderation.suspended', 'member.moderation.terminated']);
+      await moderate(w.p, suspendedNamed, ['member.moderation.suspended']);
+      await moderate(w.p, restoredNamed, ['member.moderation.suspended', 'member.moderation.terminated', 'member.moderation.restored']);
+      await fileClaim(w.p, dead, { claimant: null });
+      expect(ids(await snapshot(w.p, dead))).toEqual(sorted(suspendedNamed, restoredNamed));
+    });
+
+    it('the WORKPLACE group, as the superuser (the jobs posture): a termination tagged ANOTHER Pariwar does not remove a colleague', async () => {
+      const w = await world();
+      const other = await world();
+      const dead = await member(w.p);
+      await post(w.p, dead, { workplace: w.A, at: before(900) });
+      const subject = await colleague(w.p, w.A);
+      await moderate(other.p, subject, ['member.moderation.suspended', 'member.moderation.terminated']);
+      await fileClaim(w.p, dead, { claimant: null });
+      // ⛔ `enterAppScope` — the superuser sees the other Pariwar's events; only the predicate's own binding keeps them out.
+      expect(ids(await snapshot(w.p, dead))).toEqual([subject]);
+    });
+  });
+
   describe('SW23 — the ONE eligibility predicate (AC6)', () => {
     it('each exclusion: not active (incl. renewal grace), named by a claim (any state), ⛔ identity row, the claimant; a suspension stays eligible', async () => {
       const { tx } = getTx();
@@ -590,7 +629,14 @@ describe.skipIf(!hasDatabase)('Story 6.36 — the workplace_named_v1 snapshot (A
         actorDisplay: 'Seed Trustee',
         actedAt: before(5),
       });
+      // ⭐ Story 3.14b — the suspension EVENT too: the action row alone is INERT for the "removed" predicate (it reads events), so
+      // without it this control could not catch a predicate that also excluded a suspended member.
+      await moderate(w.p, suspended, ['member.moderation.suspended']);
       const excluded: string[] = [];
+      // ⭐ Story 3.14b (AC8; `-584` item 3 — AI-7-2 superseded for this reader by name) — a REMOVED colleague is excluded.
+      const removed = await colleague(w.p, w.A);
+      await moderate(w.p, removed, ['member.moderation.suspended', 'member.moderation.terminated']);
+      excluded.push(removed);
       for (const state of ['pending-kyc', 'pending-fee', 'pending-valid', 'lock-in', 'active-in-grace', 'lapsed-unpaid', 'withdrawn', 'anonymized'] as const) {
         excluded.push(await colleague(w.p, w.A, { state }));
       }

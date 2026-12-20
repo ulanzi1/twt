@@ -427,6 +427,60 @@ describe.skipIf(!hasDatabase)('Story 6.27a — the neighbours\' reply writer', {
     });
   });
 
+  describe('⭐ Story 3.14b (AC8; `-613` DL6 A) — an ask sent BEFORE the removal: hidden, closed, refused; saved answers stay', () => {
+    /** Legal moderation events on the member's own stream (as the superuser — call BEFORE `enterAppScope`). */
+    async function moderate(client: Client, pid: string, m: string, eventTypes: readonly string[]): Promise<void> {
+      for (const eventType of eventTypes) {
+        await client.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+           SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3 FROM events_log WHERE stream_id = $1`,
+          [m, eventType, pid],
+        );
+      }
+    }
+
+    it('a REMOVED neighbour: ⛔ listed, the view closed (inWindow false), save and submit refused on the member AND helpline paths; the answer saved before stays', async () => {
+      const { client } = getTx();
+      const r = await requestAt(client, 'verification_in_progress');
+      await enterAppScope(client, r.pid);
+      await save(client, r, 'has_died', { codes: ['died'] }); // saved BEFORE the removal
+      const liveAnswers = async () => {
+        const view = await readPeerRequest(bindScopedDb(client), r.pid, r.pingId, r.neighbour);
+        return view.reply === null ? 0 : (await readLivePeerAnswers(bindScopedDb(client), r.pid, view.reply.replyId)).length;
+      };
+      expect(await liveAnswers()).toBe(1);
+      await client.query('RESET ROLE');
+      await moderate(client, r.pid, r.neighbour, ['member.moderation.suspended', 'member.moderation.terminated']);
+      await enterAppScope(client, r.pid);
+
+      const db = bindScopedDb(client);
+      expect((await listOpenPeerRequestsForMember(db, r.pid, r.neighbour, 50)).map((x) => x.pingId)).not.toContain(r.pingId);
+      expect(await readPeerRequest(db, r.pid, r.pingId, r.neighbour)).toMatchObject({ open: false, inWindow: false });
+      await expect(save(client, r, 'how_known', { codes: ['other'] })).rejects.toBeInstanceOf(PeerRequestNoLongerOpenError);
+      await expect(save(client, r, 'how_known', { codes: ['other'] }, { via: 'helpline' })).rejects.toBeInstanceOf(PeerRequestNoLongerOpenError);
+      await expect(submitPeerReply(client, { pariwarId: r.pid, pingId: r.pingId, memberId: r.neighbour })).rejects.toBeInstanceOf(PeerRequestNoLongerOpenError);
+      // ⛔ deleted — a signal staff already hold.
+      expect(await liveAnswers()).toBe(1);
+      // The OTHER neighbour of the same claim is unaffected (the member binding).
+      expect((await listOpenPeerRequestsForMember(db, r.pid, r.other, 50)).map((x) => x.pingId)).toEqual([r.otherPingId]);
+    });
+
+    it('a SUSPENDED neighbour is unchanged (listed, open, a save accepted); a RESTORED one is open again', async () => {
+      const { client } = getTx();
+      const suspended = await requestAt(client, 'verification_in_progress');
+      const restored = await requestAt(client, 'verification_in_progress');
+      await moderate(client, suspended.pid, suspended.neighbour, ['member.moderation.suspended']);
+      await moderate(client, restored.pid, restored.neighbour, ['member.moderation.suspended', 'member.moderation.terminated', 'member.moderation.restored']);
+      await enterAppScope(client, PARIWAR_A);
+      const db = bindScopedDb(client);
+      for (const r of [suspended, restored]) {
+        expect((await listOpenPeerRequestsForMember(db, r.pid, r.neighbour, 50)).map((x) => x.pingId)).toEqual([r.pingId]);
+        expect(await readPeerRequest(db, r.pid, r.pingId, r.neighbour)).toMatchObject({ open: true, inWindow: true });
+        await save(client, r, 'has_died', { codes: ['died'] });
+      }
+    });
+  });
+
   describe("the member's open list (PM11)", () => {
     it('ONLY texted, ⛔ submitted, in-window requests; clamped', async () => {
       const { client } = getTx();

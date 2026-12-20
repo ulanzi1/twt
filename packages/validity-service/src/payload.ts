@@ -58,8 +58,10 @@ import type {
 //   · Claim eligibility runs the HUMAN R5/R8 ladder and never reads `is_valid`.
 //   · The niyamavali engine PRODUCES inputs to this payload; it never reads `is_valid` either.
 //
-// ⚠ DO NOT add a moderation predicate to `assignable-roster.ts`, `peer-mesh-read.ts`, the niyamavali
-// `member_state_in` operator, or any of the five `TERMINAL_STATES` Sets. Forking the check into N
+// ⚠ DO NOT add a moderation predicate to `assignable-roster.ts`, the niyamavali
+// `member_state_in` operator, or any of the five `TERMINAL_STATES` Sets. ⭐ `peer-mesh-read.ts` EXCEPTED for
+// termination only — `2026-12-12-584` item 3 (Trustee-ratified) superseded this invariant for the death-ask reader
+// by name (Story 3.14b); a SUSPENDED member stays eligible there. Forking the check into N
 // places is exactly what the AI-7-2 invariant was frozen to prevent, and a reviewer is instructed to
 // treat any subfield read OTHER THAN `is_assignable` on the roster path as a finding.
 // [[project_assignability_predicate_is_isvalid_only]]

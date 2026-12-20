@@ -337,4 +337,35 @@ describe.skipIf(!hasDatabase)('Story 6.27a — the helpline records a neighbour\
     const again = await op.client.inject({ method: 'PUT', headers: idem(), url: putUrl(p, m, r.pingId, 'how_known'), payload: { value: { codes: ['other'] } } });
     expect(again.statusCode).toBe(409);
   });
+
+  it('⭐ Story 3.14b (AC8; DL6 A) — recording a neighbour REMOVED after the text: ⛔ listed; the PUT and the submit ⇒ 409 no_longer_open; a SUSPENDED one is recorded', async () => {
+    const moderate = async (pool: { query: (q: string, v: unknown[]) => Promise<unknown> }, pariwarId: string, m: string, eventTypes: readonly string[]) => {
+      for (const eventType of eventTypes) {
+        await pool.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+           SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3 FROM events_log WHERE stream_id = $1`,
+          [m, eventType, pariwarId],
+        );
+      }
+    };
+    const p = randomUUID();
+    const m = randomUUID();
+    const r = await seedRequest(p, m);
+    await moderate(td.pool, p, m, ['member.moderation.suspended', 'member.moderation.terminated']);
+    const op = await operator(p);
+    const list = await op.client.inject({ method: 'GET', url: listUrl(p, m) });
+    expect(list.statusCode).toBe(200);
+    expect(JSON.stringify(list.json())).not.toContain(r.pingId);
+    const put = await op.client.inject({ method: 'PUT', headers: idem(), url: putUrl(p, m, r.pingId, 'has_died'), payload: { value: { codes: ['died'] } } });
+    expect(put.statusCode).toBe(409);
+    expect(put.json<{ error: { code: string } }>().error.code).toBe('peer_request.no_longer_open');
+    const sub = await op.client.inject({ method: 'POST', headers: idem(), url: submitUrl(p, m, r.pingId) });
+    expect(sub.statusCode).toBe(409);
+    expect(sub.json<{ error: { code: string } }>().error.code).toBe('peer_request.no_longer_open');
+    const s = randomUUID();
+    const rs = await seedRequest(p, s);
+    await moderate(td.pool, p, s, ['member.moderation.suspended']);
+    const ok = await op.client.inject({ method: 'PUT', headers: idem(), url: putUrl(p, s, rs.pingId, 'has_died'), payload: { value: { codes: ['died'] } } });
+    expect(ok.statusCode).toBe(200);
+  });
 });

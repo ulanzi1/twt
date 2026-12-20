@@ -7,7 +7,8 @@
 //   · AC3 — the window per state × routed (`isStateInAnswerWindow` is the oracle — ⛔ re-composed): out ⇒ `skipped_superseded`;
 //   · R3 / R4 / R2 — each peer reason labelled and replaced ONCE from the STORED ranking, in order (a replacement of a
 //     replacement too); `name_*` and `superseded:*` ⛔ replaced; a NULL ranking / ⛔ one left ⇒ ⛔ replacement; live pings never
-//     exceed the original count; the five labels cover today's predicate;
+//     exceed the original count; the five labels cover every conjunct of today's predicate but one — ⭐ Story 3.14b: a REMOVED
+//     neighbour (moderation status `terminated`) reads the fallback `peer_not_eligible` (its SECOND meaning, `-613` DL4 A);
 //   · the re-claimed row (`-297` §2 / `-298` A) — a window or peer failure ⇒ `error` + `exhausted:recheck_*`, ⛔ replaced; a name
 //     fault keeps its reason; R6 on a first attempt ⇒ replaced, on a re-claim ⇒ ⛔ (R5, `-343`);
 //   · the reads — the due pings, the locale, the by-link answer (R14), the sweep's due claims (R16), park / give-up (RN2 / RN3);
@@ -370,6 +371,17 @@ describe.skipIf(!hasDatabase)('Story 6.27c — the neighbours\' text (domain, li
     expect((await pingRow(s.pings[0]!.pingId)).link_code).toBe(first.linkCode);
   }
 
+  /** Story 3.14b — legal moderation events on the member's own stream (as the superuser — the caller has RESET ROLE). */
+  async function moderate(pid: string, m: string, eventTypes: readonly string[]): Promise<void> {
+    for (const eventType of eventTypes) {
+      await getTx().client.query(
+        `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+         SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3 FROM events_log WHERE stream_id = $1`,
+        [m, eventType, pid],
+      );
+    }
+  }
+
   describe('R3 / R4 / R2 — the exclusions and the replacement', () => {
     /** As the superuser: make the selected member `m` fail the gate for `reason`. */
     async function exclude(s: Seeded, m: MemberId, reason: (typeof PEER_MESH_REQUEST_REPLACEABLE_REASONS)[number]): Promise<void> {
@@ -395,14 +407,15 @@ describe.skipIf(!hasDatabase)('Story 6.27c — the neighbours\' text (domain, li
           s.nominees.push(await loginIndexOf(m));
           break;
         case 'peer_not_eligible':
-          // ⛔ plantable: the five specific labels cover every conjunct of today's predicate (asserted below) — this arm is a
-          // no-op, and the `it.each` below filters it out.
+          // ⭐ Story 3.14b (DL4 A) — the fallback's SECOND meaning: a REMOVED neighbour (suspend THEN terminate EVENTS — a lone
+          // `terminated` is inert; an action row alone is invisible to the predicate). No specific label covers it.
+          await moderate(s.pid, m, ['member.moderation.suspended', 'member.moderation.terminated']);
           break;
       }
       await enterAppScope(client, s.pid);
     }
 
-    it.each(PEER_MESH_REQUEST_REPLACEABLE_REASONS.filter((r) => r !== 'peer_not_eligible'))(
+    it.each(PEER_MESH_REQUEST_REPLACEABLE_REASONS)(
       '`%s` ⇒ `no_target:<reason>` ⛔ alarm-worthy, and ONE replacement — the ranking\'s NEXT member, the selection\'s source',
       async (reason) => {
         const s = await seedRequestClaim();
@@ -466,8 +479,8 @@ describe.skipIf(!hasDatabase)('Story 6.27c — the neighbours\' text (domain, li
       expect(await pingsOf(s.selectionId)).toHaveLength(s.pings.length);
     });
 
-    it('⭐ R4 — the five labels cover today\'s predicate: every way the gate fails gets a specific reason (⛔ `peer_not_eligible`)', async () => {
-      const s = await seedRequestClaim({ ranked: 7 });
+    it('⭐ R4 — the five labels cover every conjunct but one; ⭐ Story 3.14b — a REMOVED neighbour reads the fallback `peer_not_eligible` (its second meaning); suspended / restored stay eligible', async () => {
+      const s = await seedRequestClaim({ ranked: 10 });
       const db = bindScopedDb(getTx().client);
       const cases: [MemberId, (typeof PEER_MESH_REQUEST_REPLACEABLE_REASONS)[number]][] = [
         [s.ranked[0]!, 'peer_not_active'],
@@ -493,7 +506,17 @@ describe.skipIf(!hasDatabase)('Story 6.27c — the neighbours\' text (domain, li
         expect(await read(m), reason).toEqual({ eligible: false, reason });
       }
       expect(await read(s.ranked[6]!)).toEqual({ eligible: true });
-      // ⛔ member row ⇒ the fallback label (the only way to reach it today)
+      // ⭐ Story 3.14b (DL4 A) — a REMOVED neighbour: the gate fails on the removed conjunct, no specific label matches ⇒ the
+      // fallback; a SUSPENDED one (6.27a F3) and a RESTORED one stay eligible.
+      await exclude(s, s.ranked[7]!, 'peer_not_eligible');
+      await client.query('RESET ROLE');
+      await moderate(s.pid, s.ranked[8]!, ['member.moderation.suspended']);
+      await moderate(s.pid, s.ranked[9]!, ['member.moderation.suspended', 'member.moderation.terminated', 'member.moderation.restored']);
+      await enterAppScope(client, s.pid);
+      expect(await read(s.ranked[7]!)).toEqual({ eligible: false, reason: 'peer_not_eligible' });
+      expect(await read(s.ranked[8]!)).toEqual({ eligible: true });
+      expect(await read(s.ranked[9]!)).toEqual({ eligible: true });
+      // ⛔ member row ⇒ the fallback label too (its FIRST meaning)
       expect(await read(toMemberId(randomUUID()))).toEqual({
         eligible: false,
         reason: 'peer_not_eligible',

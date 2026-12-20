@@ -292,4 +292,25 @@ describe.skipIf(!hasDatabase)('Story 6.27c — the by-link resolver (:5433)', { 
     expect(logLines.some((l) => l.includes('PeerRequestByLinkReadError') && l.includes('57014'))).toBe(true);
     for (const line of logLines) expect(line).not.toContain(r.pingCode);
   });
+
+  it('⭐ Story 3.14b (AC8; DL6 A) — a ping of a neighbour REMOVED after the text still resolves by link; its detail answers 409 `peer_request.no_longer_open`', async () => {
+    const moderate = async (pool: { query: (q: string, v: unknown[]) => Promise<unknown> }, pariwarId: string, m: string, eventTypes: readonly string[]) => {
+      for (const eventType of eventTypes) {
+        await pool.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+           SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3 FROM events_log WHERE stream_id = $1`,
+          [m, eventType, pariwarId],
+        );
+      }
+    };
+    const p = randomUUID();
+    const m = await seedMember(t, p);
+    const r = await seedRequest(t, p, m);
+    const tok = token(t, m, p);
+    await moderate(t.pool, p, m, ['member.moderation.suspended', 'member.moderation.terminated']);
+    expect(await byLink(t, p, r.pingCode, tok)).toEqual({ status: 200, body: { pingId: r.pingId } });
+    const detail = await call(t, 'GET', `${base(p)}/${r.pingId}`, tok);
+    expect(detail.status).toBe(409);
+    expect((detail.body['error'] as Json)['code']).toBe('peer_request.no_longer_open');
+  });
 });

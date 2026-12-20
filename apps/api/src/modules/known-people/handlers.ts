@@ -9,6 +9,11 @@
 //   0. the caller may use the feature (`isKnownPeopleCaller` — `active`, ⛔ named by a claim as the deceased:
 //      `2026-10-15-333` call 1) — checked BEFORE the claim, so a replay is delivered ONLY to a caller who still may (⛔ an
 //      old success to a member who has since left `active` — review 2026-10-15 R6); ONE 403 otherwise;
+//      ⭐ Story 3.14b (AC6; `2026-12-19-613` DL10 A) — the gate is PER ROUTE: ask and answer (they reach another person) take
+//      `isKnownPeopleUser` (AND ⛔ removed — moderation status `terminated`); remove and withdraw (the two EXITS) keep
+//      `isKnownPeopleCaller` — DELIBERATE (Story 3.14b, -613 DL10): an exit reaches no one, and refusing a consent exit would
+//      be the Panel's; look again once `termination_access_block` is on. The two list reads keep it too (the app reaches the
+//      exits only through them). Contact matching gates inside the domain, split by `purpose` (DL3 A);
 //   1. the `Idempotency-Key` claim (a replay returns the ORIGINAL status + body);
 //   2. the COUNTERS in a short transaction — BEFORE any HMAC (a refused request costs ⛔ no KMS call); a caller who may ⛔
 //      use it is refused here with ONE 403 (`known_people.not_available` — ⛔ which state, ⛔ why);
@@ -117,16 +122,20 @@ export function createKnownPeopleHandlers(deps: AppDeps) {
    * the same honest answer. ⭐ The caller check comes FIRST: the stored result is delivered ONLY to a caller who still may
    * — with it inside `run` alone, a member who had left `active` got the old success back for an unexpired key instead of
    * the ONE 403 (review 2026-10-15 R6). `present` turns what was stored into the reply (a name resolved now — P4).
+   * ⭐ Story 3.14b (DL10 A) — `gate` per route: `'user'` (`isKnownPeopleUser` — ask, answer: a REMOVED member is refused, a
+   * replay included) or `'caller'` (`isKnownPeopleCaller` — remove, withdraw: the exits stay open). Order unchanged (#76 (a)).
    */
   async function idempotent<B>(
     request: FastifyRequest,
     reply: FastifyReply,
     route: string,
+    gate: 'user' | 'caller',
     run: () => Promise<StoredResult<B>>,
     present: (stored: StoredResult<B>) => Promise<B> = async (stored) => stored.body,
   ): Promise<B> {
     const { memberId, pariwarId } = memberCtx(request);
-    if (!(await inScope(pariwarId, (tx) => memberDomain.isKnownPeopleCaller(tx, pariwarId, memberId)))) throw refusal('not_available');
+    const allowed = gate === 'user' ? memberDomain.isKnownPeopleUser : memberDomain.isKnownPeopleCaller;
+    if (!(await inScope(pariwarId, (tx) => allowed(tx, pariwarId, memberId)))) throw refusal('not_available');
     const key = `known_people.${route}:${pariwarId}:${memberId}:${requireIdempotencyKey(request)}`;
     const claim = await idempotencyStore.claim(key, IDEMPOTENCY_TTL_SECONDS);
     if (claim === 'already_claimed') {
@@ -164,7 +173,8 @@ export function createKnownPeopleHandlers(deps: AppDeps) {
         numbers: body.numbers,
         enc,
         inScope: (fn) => inScope(pariwarId, fn),
-        // Story 6.36e (NE3, V12) — the KMS line's purpose only (`contact_match_nominee`); the SAME counters.
+        // Story 6.36e (NE3, V12) — the KMS line's purpose (`contact_match_nominee`); the SAME counters. ⭐ Story 3.14b (DL3 A): it
+        // also picks the gate and the target predicate (a `known_people` match leaves a removed member out on both sides).
         purpose: body.purpose,
       });
       if (result.kind === 'refused') throw refusal(result.reason);
@@ -179,7 +189,7 @@ export function createKnownPeopleHandlers(deps: AppDeps) {
     async ask(request: FastifyRequest, reply: FastifyReply): Promise<KnownPersonAskResponse> {
       const { memberId, pariwarId } = memberCtx(request);
       const { mobile, foundBy } = request.body as KnownPersonAskRequest;
-      return idempotent<KnownPersonAskResponse>(request, reply, 'ask', async () => {
+      return idempotent<KnownPersonAskResponse>(request, reply, 'ask', 'user', async () => {
         try {
           await inScope(pariwarId, async (tx) => {
             const charged = await memberDomain.chargeKnownPersonAsk(tx, { pariwarId, memberId });
@@ -239,6 +249,7 @@ export function createKnownPeopleHandlers(deps: AppDeps) {
       const { memberId, pariwarId } = memberCtx(request);
       const historyLimit = (request.query as KnownPeopleListQuery).limit;
       const { mine, read } = await inScope(pariwarId, async (tx) => {
+        // DELIBERATE (Story 3.14b, -613 DL10): the caller gate, ⛔ the user gate — a removed member keeps their list (the way to Remove).
         if (!(await memberDomain.isKnownPeopleCaller(tx, pariwarId, memberId))) throw refusal('not_available');
         const mine = await memberDomain.listMyKnownPeople(tx, { pariwarId, namerMemberId: memberId, historyLimit });
         const named = mine.items.flatMap((i) => (i.namedMemberId === null ? [] : [i.namedMemberId]));
@@ -259,7 +270,8 @@ export function createKnownPeopleHandlers(deps: AppDeps) {
     /**
      * GET /api/v1/member/known-people/prompts — Story 6.36c (AC5): which reminder cards the home can show, in ONE read. ⭐ RV2 —
      * the ONE route here that answers 200 to ANY member session: the workplace flags are for whoever the posting route serves,
-     * and every people flag is gated INSIDE the read by `knownPeopleCallerSql` (false for anyone else — ⛔ a 403). A read —
+     * and every people flag is gated INSIDE the read by `knownPeopleUserSql` (Story 3.14b — the caller AND ⛔ removed; false for
+     * anyone else — ⛔ a 403). A read —
      * ⛔ an audit line, ⛔ a name, ⛔ a count of people.
      */
     async prompts(request: FastifyRequest): Promise<KnownPeoplePromptsResponse> {
@@ -280,7 +292,7 @@ export function createKnownPeopleHandlers(deps: AppDeps) {
     async remove(request: FastifyRequest, reply: FastifyReply): Promise<KnownPeopleWriteResponse> {
       const { memberId, pariwarId } = memberCtx(request);
       const linkId = ids.knownPersonLinkId((request.params as { linkId: string }).linkId);
-      return idempotent<KnownPeopleWriteResponse>(request, reply, 'remove', async () => {
+      return idempotent<KnownPeopleWriteResponse>(request, reply, 'remove', 'caller', async () => {
         const r = await inScope(pariwarId, (tx) => memberDomain.removeKnownPerson(tx, { pariwarId, namerMemberId: memberId, linkId }));
         if (r.kind === 'refused') throw refusal(r.reason);
         emitAuthAudit(deps, request, 'member_known_people.removed', { resourceLocator: `member:${r.namedMemberId.toLowerCase()}` });
@@ -301,6 +313,8 @@ export function createKnownPeopleHandlers(deps: AppDeps) {
       let fetched: { page: memberDomain.RequestsNamingMePage; read: Awaited<ReturnType<typeof readNameCiphertexts>> };
       try {
         fetched = await inScope(pariwarId, async (tx) => {
+          // DELIBERATE (Story 3.14b, -613 DL10): the caller gate — a removed member keeps this list (the way to Withdraw); the
+          // domain hides the still-open asks naming them (they can no longer answer them).
           if (!(await memberDomain.isKnownPeopleCaller(tx, pariwarId, memberId))) throw refusal('not_available');
           const page = await memberDomain.listRequestsNamingMe(tx, { pariwarId, namedMemberId: memberId, limit: q.limit, cursor: q.cursor });
           return { page, read: await readNameCiphertexts(tx, pariwarId, page.items.map((r) => r.namerMemberId)) };
@@ -328,7 +342,7 @@ export function createKnownPeopleHandlers(deps: AppDeps) {
       const { memberId, pariwarId } = memberCtx(request);
       const linkId = ids.knownPersonLinkId((request.params as { linkId: string }).linkId);
       const { answer } = request.body as KnownPeopleAnswerRequest;
-      return idempotent<KnownPeopleWriteResponse>(request, reply, 'answer', async () => {
+      return idempotent<KnownPeopleWriteResponse>(request, reply, 'answer', 'user', async () => {
         const r = await inScope(pariwarId, (tx) => memberDomain.answerKnownPersonRequest(tx, { pariwarId, namedMemberId: memberId, linkId, answer }));
         if (r.kind === 'refused') throw refusal(r.reason);
         emitAuthAudit(deps, request, answer === 'accept' ? 'member_known_people.accepted' : 'member_known_people.declined', {
@@ -343,7 +357,7 @@ export function createKnownPeopleHandlers(deps: AppDeps) {
     async withdraw(request: FastifyRequest, reply: FastifyReply): Promise<KnownPeopleWriteResponse> {
       const { memberId, pariwarId } = memberCtx(request);
       const linkId = ids.knownPersonLinkId((request.params as { linkId: string }).linkId);
-      return idempotent<KnownPeopleWriteResponse>(request, reply, 'withdraw', async () => {
+      return idempotent<KnownPeopleWriteResponse>(request, reply, 'withdraw', 'caller', async () => {
         const r = await inScope(pariwarId, (tx) => memberDomain.withdrawKnownPerson(tx, { pariwarId, namedMemberId: memberId, linkId }));
         if (r.kind === 'refused') throw refusal(r.reason);
         emitAuthAudit(deps, request, 'member_known_people.withdrawn', { resourceLocator: `member:${r.namerMemberId.toLowerCase()}` });

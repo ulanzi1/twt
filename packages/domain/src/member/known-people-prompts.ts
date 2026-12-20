@@ -8,6 +8,9 @@
 //   (ii) every PEOPLE-WHO-KNOW-ME flag (`canNamePeople`, `transferReview`, `replaceNeeded`, `campaign`) — ONLY for
 //        `knownPeopleCallerSql` (`active` AND ⛔ named by a claim; `-333` call 1). ⛔ A bare `active` check (a claim-named
 //        member would get a card whose screen answers 403).
+//        ⭐ Story 3.14b (AC6; `-584` Q3 A): read through `knownPeopleUserSql` (the caller AND ⛔ removed — moderation status
+//        `terminated`): a REMOVED member gets none of the four (every one invites them to reach another person). The
+//        workplace flags do not depend on it.
 // ⛔ No flag depends on whether OTHER members are at a workplace (SW16 (2) — ⛔ a disclosure). `replaceNeeded` is ONE
 // boolean for a named person who left the Trust and one reported dead (`namedUnavailableSql` reads both the SAME) — ⛔ a
 // name, ⛔ a count, ⛔ why. ONE clock per question: the DB's (`clock_timestamp()`, `IST_TODAY`).
@@ -20,7 +23,7 @@ import type { Db } from '../db.js';
 import { knownPeopleCampaignId, workplaceId as toWorkplaceId, workplaceRequestId as toWorkplaceRequestId } from '../ids/index.js';
 import type { KnownPeopleCampaignId, MemberId, PariwarId, WorkplaceId, WorkplaceRequestId } from '../ids/index.js';
 import { liveCampaignSql } from './known-people-campaigns.js';
-import { KNOWN_PEOPLE_MAX_LIVE, knownPeopleCallerSql, liveKnownPersonSql, namedUnavailableSql } from './known-people.js';
+import { KNOWN_PEOPLE_MAX_LIVE, knownPeopleUserSql, liveKnownPersonSql, namedUnavailableSql } from './known-people.js';
 import { MEMBER_POSTING_TERMINAL_STATES } from './posting.js';
 import { staleSuggestionSql } from './workplace.js';
 
@@ -91,7 +94,7 @@ export async function readKnownPeoplePrompts(db: Db, pariwarId: PariwarId, membe
     asked_since_campaign: boolean;
   }>(sql`
     WITH me AS (
-      SELECT m.state NOT IN (${terminal}) AS posting_ok, ${knownPeopleCallerSql(sql`m`)} AS caller
+      SELECT m.state NOT IN (${terminal}) AS posting_ok, ${knownPeopleUserSql(sql`m`)} AS caller
         FROM members m WHERE m.pariwar_id = ${pariwarId} AND m.member_id = ${memberId}
     ),
     latest AS (

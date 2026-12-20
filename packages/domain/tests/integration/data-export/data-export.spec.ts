@@ -435,6 +435,68 @@ describe.skipIf(!hasDatabase)('data_exports store + assemble — RLS + cascade +
     }
   });
 
+  it('⭐ Story 3.14b (AC6; `-334` / `-335` call 1 applied) — an open request whose namer was REMOVED while it was open reads `ended`, ⛔ name; removed only after it lapsed ⇒ `lapsed` with the name; a SUSPENDED namer ⇒ unchanged', async () => {
+    const { tx, client } = getTx();
+    const { kms, kekRef } = fakeKms();
+    const pid = randomUUID();
+    const encName = async (v: string) =>
+      serializeEnvelope(await encryptTier1(Buffer.from(v, 'utf-8'), { pariwarId: pid, fieldClass: 'member_kyc' }, kms, kekRef));
+    const withName = async (name: string) => {
+      const id = await seedMember(tx, pid, { state: 'active' });
+      await tx.insert(schema.memberKycProfiles).values({
+        memberId: toMemberId(id),
+        pariwarId: pid as never,
+        nameCiphertext: await encName(name),
+        dobCiphertext: await encName('1980-01-01'),
+        verificationStrength: 'aadhaar_kyc',
+        source: 'digilocker',
+      });
+      return id;
+    };
+    const moderate = async (memberId: string, eventTypes: readonly string[], agoDays: number) => {
+      for (const eventType of eventTypes) {
+        await client.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id, occurred_at)
+           SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3,
+                  clock_timestamp() - make_interval(secs => $4::double precision * 86400)
+             FROM events_log WHERE stream_id = $1`,
+          [memberId, eventType, pid, agoDays],
+        );
+      }
+    };
+    const day = 86_400_000;
+    const now = Date.now();
+    const me = await withName('Asha Devi');
+    const cases = [
+      { name: 'Removed Open', askedAgo: 2 * day, moderation: ['member.moderation.suspended', 'member.moderation.terminated'], modAgoDays: 1, expect: 'hidden' },
+      { name: 'Removed Late', askedAgo: 40 * day, moderation: ['member.moderation.suspended', 'member.moderation.terminated'], modAgoDays: 5, expect: 'lapsed' },
+      // ⚠ every case has a DISTINCT `asked_at` — the exported rows are matched back to their case by it.
+      { name: 'Suspended Open', askedAgo: 3 * day, moderation: ['member.moderation.suspended'], modAgoDays: 1, expect: 'asked' },
+    ] as const;
+    const asked = new Map<string, (typeof cases)[number]>();
+    for (const c of cases) {
+      const namer = await withName(c.name);
+      const askedAt = new Date(now - c.askedAgo);
+      asked.set(askedAt.toISOString(), c);
+      await client.query(
+        `INSERT INTO member_known_people (pariwar_id, namer_member_id, named_member_id, found_by, state, asked_at) VALUES ($1, $2, $3, 'typed', 'asked', $4)`,
+        [pid, namer, me, askedAt],
+      );
+      await moderate(namer, c.moderation, c.modAgoDays);
+    }
+    await enterAppScope(client, pid);
+    const sections = await assembleMemberExport(tx, { kms, kekRef }, { exportId: randomUUID(), memberId: toMemberId(me), pariwarId: pid as never, now: NOW });
+    const kp = (sections['profile.json'] as { knownPeople: { namedBy: { name: string | null; state: string; askedAt: string; endedAt: string | null }[] } }).knownPeople;
+    const shown = await import('../../../src/notifications/pool-identity.js');
+    const mode = await (await import('../../../src/kyc/presentation-policy.js')).resolvePublicNamePresentationMode(tx, pid as never);
+    expect(kp.namedBy).toHaveLength(cases.length);
+    for (const row of kp.namedBy) {
+      const c = asked.get(row.askedAt)!;
+      if (c.expect === 'hidden') expect(row, c.name).toMatchObject({ state: 'ended', name: null, endedAt: null });
+      else expect(row, c.name).toMatchObject({ state: c.expect, name: shown.resolveMemberFacingDeceasedName(mode, c.name) });
+    }
+  });
+
   it('assemble: a WITHDRAWN member still produces a valid payload (export up to withdrawal point)', async () => {
     const { tx, client } = getTx();
     const { kms, kekRef } = fakeKms();

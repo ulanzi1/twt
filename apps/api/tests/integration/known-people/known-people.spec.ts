@@ -18,7 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
 import { KNOWN_PEOPLE_ERROR_CODES as CODES } from '@twt/contracts';
-import { encryption, kyc as kycDomain, notifications, withPariwarScope, ids } from '@twt/domain';
+import { encryption, kyc as kycDomain, member, notifications, withPariwarScope, ids } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { kmsEventToAuditInput } from '../../../src/audit/audit-log-sink.js';
@@ -517,6 +517,90 @@ describe.skipIf(!hasDatabase)('Story 6.36b — people who know me (member routes
     const noKey = await call('POST', `${BASE}/${linkId}/remove`, { tok, key: null });
     expect(noKey.status).toBe(403);
     expect(code(noKey)).toBe(CODES.notAvailable);
+  });
+
+  /** Story 3.14b — legal moderation events (suspend THEN terminate) on the member's own stream, committed. */
+  async function moderate(pariwarId: string, memberId: string, eventTypes: readonly string[]): Promise<void> {
+    for (const eventType of eventTypes) {
+      await t.pool.query(
+        `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+         SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3 FROM events_log WHERE stream_id = $1`,
+        [memberId, eventType, pariwarId],
+      );
+    }
+  }
+
+  it('⭐ Story 3.14b (AC6; DL10 A) — a REMOVED member: ask / answer / a known_people match ⇒ the ONE 403 (a replay too); the lists 200, the exits succeed, the prompts 200 with the people flags false; a nominee_link match still served; a SUSPENDED member unchanged', async () => {
+    const p = randomUUID();
+    const me = await seed(p, { mobile: nextMobile(), name: 'Asha Devi' });
+    const target = nextMobile();
+    const targetId = await seed(p, { mobile: target, name: 'Meena Kumari' });
+    const asker = await seed(p, { mobile: nextMobile(), name: 'Kamla Devi' });
+    const keeper = await seed(p, { mobile: nextMobile(), name: 'Sunita Rani' });
+    const tok = token(me, p);
+    await seedCardStates(p, me);
+    // The links: an open ask TO me (from `asker`), an ACCEPTED link naming me (from `keeper` — withdrawable), and my own ask.
+    const openToMe = randomUUID();
+    const acceptedByMe = randomUUID();
+    const answeredBefore = randomUUID();
+    const asker2 = await seed(p, { mobile: nextMobile(), name: 'Pushpa Devi' });
+    await t.pool.query(
+      `INSERT INTO member_known_people (link_id, pariwar_id, namer_member_id, named_member_id, found_by, state, asked_at, responded_at)
+       VALUES ($1, $3, $4, $5, 'typed', 'asked', now() - interval '1 day', NULL),
+              ($2, $3, $6, $5, 'typed', 'accepted', now() - interval '3 days', now() - interval '2 days'),
+              ($7, $3, $8, $5, 'typed', 'asked', now() - interval '1 day', NULL)`,
+      [openToMe, acceptedByMe, p, asker, me, keeper, answeredBefore, asker2],
+    );
+    // Before the removal: served (the positive control), and a completed ask whose key is replayed below.
+    expect((await call('GET', `${BASE}/prompts`, { tok })).body).toMatchObject(ALL_THREE);
+    const askKey = randomUUID();
+    const asked = await call('POST', BASE, { tok, key: askKey, payload: { mobile: target, foundBy: 'typed' } });
+    expect(asked.status).toBe(201);
+    const myLink = (asked.body['link'] as { linkId: string }).linkId;
+    // …and a completed ANSWER (a decline) whose key is replayed below — the answer route's own envelope gate.
+    const answerKey = randomUUID();
+    expect((await call('POST', `${BASE}/requests/${answeredBefore}/answer`, { tok, key: answerKey, payload: { answer: 'decline' } })).status).toBe(200);
+
+    await moderate(p, me, ['member.moderation.suspended', 'member.moderation.terminated']);
+    expect(await withPariwarScope(t.pool, p, (db) => member.moderation.isMemberRemoved(db, ids.pariwarId(p), ids.memberId(me)))).toBe(true);
+
+    const refused = [
+      await call('POST', BASE, { tok, key: askKey, payload: { mobile: target, foundBy: 'typed' } }), // the REPLAY (#76 (a))
+      await call('POST', `${BASE}/requests/${answeredBefore}/answer`, { tok, key: answerKey, payload: { answer: 'decline' } }), // a REPLAY
+      await call('POST', BASE, { tok, payload: { mobile: target, foundBy: 'typed' } }),
+      await call('POST', `${BASE}/requests/${openToMe}/answer`, { tok, payload: { answer: 'accept' } }),
+      await call('POST', `${BASE}/contact-matches`, { tok, payload: { numbers: [`+91${target}`] } }),
+      await call('POST', `${BASE}/contact-matches`, { tok, payload: { numbers: [`+91${target}`], purpose: 'known_people' } }),
+    ];
+    for (const r of refused) {
+      expect(r.status).toBe(403);
+      expect(code(r)).toBe(CODES.notAvailable);
+    }
+    // DL3 A — the nominee find is still served (the same endpoint, `purpose: 'nominee_link'`).
+    const nomineeFind = await call('POST', `${BASE}/contact-matches`, { tok, payload: { numbers: [`+91${target}`], purpose: 'nominee_link' } });
+    expect(nomineeFind.status).toBe(200);
+    expect(nomineeFind.body).toEqual({ matched: [0] });
+    // DL10 A — the two lists answer 200; the requests list hides the still-open ask naming me, keeps the accepted one.
+    expect((await call('GET', BASE, { tok })).status).toBe(200);
+    const requests = await call('GET', `${BASE}/requests`, { tok });
+    expect(requests.status).toBe(200);
+    expect((requests.body['items'] as { linkId: string }[]).map((i) => i.linkId)).toEqual([acceptedByMe]);
+    // …the two exits succeed.
+    expect(await call('POST', `${BASE}/${myLink}/remove`, { tok })).toMatchObject({ status: 200, body: { linkId: myLink, state: 'removed' } });
+    expect(await call('POST', `${BASE}/requests/${acceptedByMe}/withdraw`, { tok })).toMatchObject({
+      status: 200,
+      body: { linkId: acceptedByMe, state: 'withdrawn' },
+    });
+    // The prompts: 200, the people flags false, campaign null.
+    const prompts = await call('GET', `${BASE}/prompts`, { tok });
+    expect(prompts.status).toBe(200);
+    expect(prompts.body).toMatchObject({ canNamePeople: false, transferReview: false, replaceNeeded: false, campaign: null });
+
+    // A SUSPENDED member: unchanged — asks and is asked.
+    const suspended = await seed(p, { mobile: nextMobile(), name: 'Rekha Kumari' });
+    await moderate(p, suspended, ['member.moderation.suspended']);
+    expect((await call('POST', BASE, { tok: token(suspended, p), payload: { mobile: target, foundBy: 'typed' } })).status).toBe(201);
+    void targetId;
   });
 
   it('review R2 — the namer\'s list: every live link listed and counted, whatever `limit` and the ended history', async () => {

@@ -23,6 +23,7 @@ import { and, eq, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db.js';
 import { memberId as toMemberId, nomineeLinkId, nomineeVersionId, type MemberId, type NomineeLinkId, type NomineeVersionId, type PariwarId } from '../ids/index.js';
 import { chargeMemberCounter, isKnownPeopleCaller, knownPersonEligibleSql, namedByClaimSql } from '../member/known-people.js';
+import { notRemovedSql } from '../member/moderation/removed.js';
 import { clampLimit } from '../pagination.js';
 import type { MemberNomineeVersionRow } from '../schema/member_nominee_versions.js';
 import {
@@ -368,9 +369,17 @@ export async function listNomineeLinksForDeclarer(
 /**
  * Who may read and answer the requests naming them (NE6, V13): an `active` or `active-in-grace` member (`m`) whom ⛔ claim (in
  * any state) names as the deceased — the target side of 6.36b's rule, so a member who could be MARKED can always answer.
+ * ⭐ Story 3.14b (AC7; `2026-12-12-584` Q3 A — *"A removed member … cannot … answer nominee-link requests"*; `2026-12-19-613`
+ * DL9 A): AND ⛔ REMOVED (the ONE predicate, `member/moderation/removed.ts` — moderation status `terminated`; a SUSPENDED
+ * member is unchanged). IN PLACE, so all three users follow: the routes' gate ({@link isNomineeLinkAnswerer}), the domain
+ * answer, and the DPDP export's `listed` column ({@link getNomineeLinksForExport} — the export follows the app, `-399` call 2).
+ * DELIBERATE (Story 3.14b, -613 DL3): a removed member can still be MARKED (the target resolve keeps `knownPersonEligibleSql`)
+ * — the request then waits, unanswerable; and a request from a since-removed DECLARER stays listed and answerable (the ruling
+ * names answering only). Look again on a Panel ruling on nominee marking by or of a removed member.
  */
 export function nomineeLinkAnswererSql(m: SQL): SQL {
-  return sql`(${m}.state IN ('active', 'active-in-grace') AND NOT ${namedByClaimSql(sql`${m}.pariwar_id`, sql`${m}.member_id`)})`;
+  return sql`(${m}.state IN ('active', 'active-in-grace') AND NOT ${namedByClaimSql(sql`${m}.pariwar_id`, sql`${m}.member_id`)}
+    AND ${notRemovedSql(sql`${m}.pariwar_id`, sql`${m}.member_id`)})`;
 }
 
 /** {@link nomineeLinkAnswererSql} for one member — the routes' ONE gate. */
@@ -611,8 +620,9 @@ export async function getNomineeLinksForExport(
   input: { pariwarId: PariwarId; memberId: MemberId },
 ): Promise<{ marked: NomineeLinkExportRow[]; namedBy: NomineeLinkExportRow[] }> {
   // `listed` is the app's rule for the request list, ONE more time: a live link, its declarer ⛔ named by a claim, and the READER still
-  // an answerer (`active` / `active-in-grace`, ⛔ named by a claim). A lapsed reader's live marks therefore read `ended` here, with no
-  // name, until they renew (`-399` call 2's principal clause, read literally) — see {@link shapeNomineeLinkExport}.
+  // an answerer (`active` / `active-in-grace`, ⛔ named by a claim; ⭐ ⛔ removed — Story 3.14b, DL9 A). A lapsed or removed reader's
+  // live marks therefore read `ended` here, with no name, until they renew or are restored (`-399` call 2's principal clause, read
+  // literally) — see {@link shapeNomineeLinkExport}.
   const r = await db.execute<{
     link_id: string;
     carried_from_link_id: string | null;

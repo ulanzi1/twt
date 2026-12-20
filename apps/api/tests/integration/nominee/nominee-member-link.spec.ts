@@ -659,6 +659,50 @@ describe.skipIf(!hasDatabase)('Story 6.36e — a nominee who is also a member (m
     expect(yes).toMatchObject({ status: 200, body: { linkId, answer: 'confirmed' } });
   });
 
+  it('⭐ Story 3.14b (AC7; DL9 A / DL3 A) — a REMOVED marked member: GET /requests and the answer ⇒ the ONE 403; the mark itself still resolves; a SUSPENDED one is unchanged; a restore re-admits', async () => {
+    const moderate = async (pariwarId: string, memberId: string, eventTypes: readonly string[]) => {
+      for (const eventType of eventTypes) {
+        await t.pool.query(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+           SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3 FROM events_log WHERE stream_id = $1`,
+          [memberId, eventType, pariwarId],
+        );
+      }
+    };
+    const p = randomUUID();
+    const d = await declarer(p);
+    await member(p, { id: d, mobile: nextMobile(), name: 'Declarer Devi' });
+    const removedMobile = nextMobile();
+    const suspendedMobile = nextMobile();
+    const b = await member(p, { mobile: removedMobile, name: 'Meena Kumari' });
+    const c = await member(p, { mobile: suspendedMobile, name: 'Rekha Kumari' });
+    await moderate(p, b, ['member.moderation.suspended', 'member.moderation.terminated']);
+    await moderate(p, c, ['member.moderation.suspended']);
+    // DL3 A — a removed member can still be MARKED (the resolve is unchanged): the save succeeds and the link is live.
+    expect((await call('POST', LIFE_EVENTS, { tok: token(d, p), payload: body(mark(removedMobile), mark(suspendedMobile)) })).status).toBe(200);
+    const rows = await live(d);
+    // Rank 1 marks `b`, rank 2 marks `c` (the body's order).
+    const linkTo = (memberId: string) => rows.find((r) => Number(r.rank) === (memberId === b ? 1 : 2))!.link_id;
+    const tokB = token(b, p);
+    for (const r of [
+      await call('GET', REQUESTS, { tok: tokB }),
+      await call('POST', `${REQUESTS}/${linkTo(b)}/answer`, { tok: tokB, payload: { answer: 'yes' }, key: randomUUID() }),
+    ]) {
+      expect(r.status).toBe(403);
+      expect(code(r)).toBe(CODES.notAvailable);
+    }
+    const tokC = token(c, p);
+    expect((await call('GET', REQUESTS, { tok: tokC })).body).toMatchObject({ items: [{ linkId: linkTo(c), answer: null }] });
+    expect(await call('POST', `${REQUESTS}/${linkTo(c)}/answer`, { tok: tokC, payload: { answer: 'yes' }, key: randomUUID() })).toMatchObject({ status: 200 });
+    // A restore ends the removal: the request is listed and answerable again.
+    await moderate(p, b, ['member.moderation.restored']);
+    expect((await call('GET', REQUESTS, { tok: tokB })).body).toMatchObject({ items: [{ linkId: linkTo(b), answer: null }] });
+    expect(await call('POST', `${REQUESTS}/${linkTo(b)}/answer`, { tok: tokB, payload: { answer: 'yes' }, key: randomUUID() })).toMatchObject({
+      status: 200,
+      body: { answer: 'confirmed' },
+    });
+  });
+
   it('family 2 — TWO connections: two answers to one link ⇒ exactly one 200 and one 409, ONE answer written; two concurrent saves of one mark ⇒ one live link', async () => {
     const p = randomUUID();
     const d = await declarer(p);

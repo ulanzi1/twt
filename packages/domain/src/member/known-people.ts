@@ -6,6 +6,14 @@
 //   · the ONE eligibility predicate for matching AND asking (`knownPersonEligibleSql`) — ⛔ the selection's (6.36 SW23
 //     adds the identity row and the claimant): two named functions so neither drifts into the other; and the ONE caller
 //     predicate (`knownPeopleCallerSql` — `active`, ⛔ named by a claim as the deceased; `-333` call 1);
+//   · ⭐ Story 3.14b (`2026-12-12-584` Q3 A — *"A removed member … cannot use "people who know me""* — and the build note's
+//     "(both sides)"; `2026-12-19-613` DL3 A / DL7 A / DL10 A): TWO known-people-only compositions add the ONE "removed"
+//     predicate (`moderation/removed.ts` — moderation status `terminated`; a SUSPENDED member is unchanged):
+//     `knownPeopleUserSql` / `isKnownPeopleUser` gate every act that REACHES ANOTHER PERSON (ask, the ask charge, answer, a
+//     `known_people`-purpose match, the home prompts), and `knownPersonAskableSql` keeps a removed person from being matched
+//     or asked. The two ORIGINAL predicates stay as they are: nominee links import them (DL3), and the member's own lists and
+//     the two exits (remove, withdraw) keep `isKnownPeopleCaller` (DL10). An ask a now-removed namer sent is hidden and
+//     unanswerable (the death shape), and an accepted link to a person since removed reads `unavailable` (DL7);
 //   · the counters (IST days; charged in a short transaction BEFORE any HMAC — a refused request costs ⛔ no KMS call);
 //   · matching: the positions of the caller's numbers that are an eligible member of the CALLER'S Pariwar — ⛔ an id, ⛔ a
 //     name, ⛔ a count beyond the positions; ⛔ nothing written but the counters;
@@ -28,6 +36,7 @@ import { mobileBlindIndexMany, normalizeMobile } from '../encryption/member-fiel
 import type { FieldCryptoDeps } from '../encryption/field-classes.js';
 import { knownPersonLinkId, memberId as toMemberId, type KnownPersonLinkId, type MemberId, type PariwarId } from '../ids/index.js';
 import { memberKnownPeople, type KnownPeopleFoundBy, type KnownPeopleLinkState } from '../schema/member_known_people.js';
+import { notRemovedSql } from './moderation/removed.js';
 import type { MemberDailyCounter } from '../schema/member_daily_counters.js';
 
 // ── The rules (6.36a SW10 / SW12) ────────────────────────────────────────────────────────────────────────────────────
@@ -104,11 +113,24 @@ export function namedByClaimSql(pariwarId: SQL, memberId: SQL): SQL {
  * withdrawn, pending and erased (`anonymized`) members stay out — the directory omits each, so its absence tells nothing
  * new; erasure RETAINS the blind index, so this join is what keeps an erased member out (SF9). ⚠ ⛔ NOT the selection's
  * predicate (6.36 SW23 — `active` only, plus the identity row and the claimant) — keep them two.
+ * ⭐ Story 3.14b: the KNOWN-PEOPLE match and ask read {@link knownPersonAskableSql} (this AND not removed). This original is
+ * what nominee links resolve a MARK through (`nominee/member-links.ts`) and what a `nominee_link`-purpose match reads.
+ * DELIBERATE (Story 3.14b, -613 DL3): a removed member can still be FOUND and MARKED as a nominee — the ruling names
+ * nominee-link ANSWERING only. Look again on a Panel ruling on nominee marking by or of a removed member.
  */
 export function knownPersonEligibleSql(m: SQL, callerMemberId: MemberId): SQL {
   return sql`(${m}.state IN ('active', 'active-in-grace')
     AND ${m}.member_id <> ${callerMemberId}
     AND NOT ${namedByClaimSql(sql`${m}.pariwar_id`, sql`${m}.member_id`)})`;
+}
+
+/**
+ * ⭐ Story 3.14b (AC6; `-584` Q3 A "(both sides)", `-613` DL3 A) — who may be MATCHED or ASKED for "people who know me":
+ * {@link knownPersonEligibleSql} AND ⛔ removed (`moderation/removed.ts`). ONE answer for a removed person — absent from a
+ * match, `not_a_member` to an ask — as for any ineligible number. A suspended member is unchanged.
+ */
+export function knownPersonAskableSql(m: SQL, callerMemberId: MemberId): SQL {
+  return sql`(${knownPersonEligibleSql(m, callerMemberId)} AND ${notRemovedSql(sql`${m}.pariwar_id`, sql`${m}.member_id`)})`;
 }
 
 /**
@@ -125,7 +147,13 @@ export function knownPeopleCallerSql(m: SQL): SQL {
   return sql`(${m}.state = 'active' AND NOT ${namedByClaimSql(sql`${m}.pariwar_id`, sql`${m}.member_id`)})`;
 }
 
-/** {@link knownPeopleCallerSql} for one member — every route's ONE gate (ONE 403 for anyone else). */
+/**
+ * {@link knownPeopleCallerSql} for one member — the gate of the member's OWN lists and the two EXITS (remove, withdraw), and of
+ * nominee links' declarer charge (ONE 403 for anyone else). DELIBERATE (Story 3.14b, -613 DL10): a REMOVED member keeps their
+ * lists and both exits — an exit reaches no one, and refusing a consent exit would be the Panel's (template §0); the app
+ * reaches the exits only through the lists. Look again once `termination_access_block` is on (a removed member then cannot
+ * sign in). Every act that reaches another person reads {@link isKnownPeopleUser}.
+ */
 export async function isKnownPeopleCaller(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<boolean> {
   const r = await db.execute<{ ok: boolean }>(
     sql`SELECT true AS ok FROM members m WHERE m.pariwar_id = ${pariwarId} AND m.member_id = ${memberId} AND ${knownPeopleCallerSql(sql`m`)}`,
@@ -134,12 +162,32 @@ export async function isKnownPeopleCaller(db: Db, pariwarId: PariwarId, memberId
 }
 
 /**
+ * ⭐ Story 3.14b (AC6; `-584` Q3 A — *"A removed member … cannot use "people who know me""*; `-613` DL3 A / DL10 A) — who may
+ * use the feature to REACH ANOTHER PERSON (ask, the ask charge, answer, a `known_people`-purpose match, the home prompts):
+ * {@link knownPeopleCallerSql} AND ⛔ removed (`moderation/removed.ts`). A suspended member is unchanged.
+ */
+export function knownPeopleUserSql(m: SQL): SQL {
+  return sql`(${knownPeopleCallerSql(m)} AND ${notRemovedSql(sql`${m}.pariwar_id`, sql`${m}.member_id`)})`;
+}
+
+/** {@link knownPeopleUserSql} for one member — the gate of every act that reaches another person (the ONE 403 otherwise). */
+export async function isKnownPeopleUser(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<boolean> {
+  const r = await db.execute<{ ok: boolean }>(
+    sql`SELECT true AS ok FROM members m WHERE m.pariwar_id = ${pariwarId} AND m.member_id = ${memberId} AND ${knownPeopleUserSql(sql`m`)}`,
+  );
+  return r.rows.length === 1;
+}
+
+/**
  * The ONE `unavailable` condition (6.36a SW14; AC7): an ACCEPTED link whose named person (`m`, the link `k`) has withdrawn
  * from the Trust or had a claim filed for their death — the two read the SAME. ⛔ Never a late renewal. ⭐ EXPORTED by
  * Story 6.36c — the home prompts' `replaceNeeded` reads it (ONE definition).
+ * ⭐ Story 3.14b (AC6; `-613` DL7 A, RULED by `2026-12-19-618` Q2 A — *"No longer available"* and an invitation to name someone
+ * else): a named person since REMOVED (`moderation/removed.ts`) reads the SAME — ⛔ a new label, ⛔ why. A suspended one does not.
  */
 export function namedUnavailableSql(k: SQL, m: SQL): SQL {
-  return sql`(${m}.state = 'withdrawn' OR ${namedByClaimSql(sql`${k}.pariwar_id`, sql`${k}.named_member_id`)})`;
+  return sql`(${m}.state = 'withdrawn' OR ${namedByClaimSql(sql`${k}.pariwar_id`, sql`${k}.named_member_id`)}
+    OR NOT ${notRemovedSql(sql`${k}.pariwar_id`, sql`${k}.named_member_id`)})`;
 }
 
 /**
@@ -200,13 +248,17 @@ export type KnownPeopleRefusal = 'not_available' | 'daily_limit' | 'monthly_limi
  * was (the caller rolls the transaction back). Order: the caller may use the feature (`isKnownPeopleCaller` — `active`, ⛔
  * named by a claim; ⛔ a counter is charged for anyone else) → the request counter (3 a day) → the namer's lock, then the rolling 30-day numbers sum (2,000) →
  * the Pariwar's numbers (100,000 a day). `numbers` is the count of DISTINCT normalised numbers (each costs one HMAC).
+ * ⭐ Story 3.14b (DL3 A — the purpose split): a `known_people` match is gated by {@link isKnownPeopleUser} (a removed member is
+ * refused); a `nominee_link` match keeps {@link isKnownPeopleCaller} — DELIBERATE (Story 3.14b, -613 DL3): a removed declarer
+ * can still FIND a nominee; look again on a Panel ruling on nominee marking by a removed member. The COUNTERS stay shared.
  */
 export async function chargeContactMatch(
   db: Db,
-  input: { pariwarId: PariwarId; memberId: MemberId; numbers: number },
+  input: { pariwarId: PariwarId; memberId: MemberId; numbers: number; purpose?: ContactMatchPurpose | undefined },
 ): Promise<{ ok: true } | { ok: false; reason: KnownPeopleRefusal }> {
   const { pariwarId, memberId, numbers } = input;
-  if (!(await isKnownPeopleCaller(db, pariwarId, memberId))) return { ok: false, reason: 'not_available' };
+  const gate = input.purpose === 'nominee_link' ? isKnownPeopleCaller : isKnownPeopleUser;
+  if (!(await gate(db, pariwarId, memberId))) return { ok: false, reason: 'not_available' };
   if (!(await chargeMemberCounter(db, pariwarId, memberId, 'contact_match_requests', 1, CONTACT_MATCH_REQUESTS_PER_DAY))) {
     return { ok: false, reason: 'daily_limit' };
   }
@@ -222,12 +274,12 @@ export async function chargeContactMatch(
   return { ok: true };
 }
 
-/** Charge an ask (10 a day) — a short scoped transaction BEFORE the HMAC. The caller may use the feature (`isKnownPeopleCaller`). */
+/** Charge an ask (10 a day) — a short scoped transaction BEFORE the HMAC. The caller may use the feature to reach another person (`isKnownPeopleUser` — Story 3.14b). */
 export async function chargeKnownPersonAsk(
   db: Db,
   input: { pariwarId: PariwarId; memberId: MemberId },
 ): Promise<{ ok: true } | { ok: false; reason: 'not_available' | 'daily_limit' }> {
-  if (!(await isKnownPeopleCaller(db, input.pariwarId, input.memberId))) return { ok: false, reason: 'not_available' };
+  if (!(await isKnownPeopleUser(db, input.pariwarId, input.memberId))) return { ok: false, reason: 'not_available' };
   if (!(await chargeMemberCounter(db, input.pariwarId, input.memberId, 'known_people_ask', 1, KNOWN_PEOPLE_ASKS_PER_DAY))) {
     return { ok: false, reason: 'daily_limit' };
   }
@@ -282,12 +334,23 @@ export async function contactMatchIndexes(
  * ONE query, inside the CALLER'S scope (RLS + the explicit `pariwar_id` — ⛔ the `servicePool` pre-scope lookup, which
  * crosses Pariwars, SF9 / I5): which of `indexes` belong to an ELIGIBLE member of the caller's Pariwar. Returns the
  * submitted POSITIONS that matched, ascending — ⛔ an id, ⛔ a name. Writes ⛔ nothing.
+ * ⭐ Story 3.14b (DL3 A — the purpose split): a `known_people` match reads {@link knownPersonAskableSql} (a removed person is
+ * never matched); a `nominee_link` match keeps {@link knownPersonEligibleSql} (DELIBERATE — -613 DL3: a removed target is
+ * still found for MARKING).
  */
 export async function matchedContactPositions(
   db: Db,
-  input: { pariwarId: PariwarId; callerMemberId: MemberId; normalised: NormalisedContactNumbers; indexes: readonly string[] },
+  input: {
+    pariwarId: PariwarId;
+    callerMemberId: MemberId;
+    normalised: NormalisedContactNumbers;
+    indexes: readonly string[];
+    purpose?: ContactMatchPurpose | undefined;
+  },
 ): Promise<number[]> {
   const { pariwarId, callerMemberId, normalised, indexes } = input;
+  const eligible =
+    input.purpose === 'nominee_link' ? knownPersonEligibleSql(sql`m`, callerMemberId) : knownPersonAskableSql(sql`m`, callerMemberId);
   if (indexes.length !== normalised.distinct.length) throw new Error('matchedContactPositions: one index per distinct number');
   if (indexes.length === 0) return [];
   const r = await db.execute<{ idx: string }>(sql`
@@ -296,7 +359,7 @@ export async function matchedContactPositions(
       JOIN members m ON m.member_id = mi.member_id AND m.pariwar_id = mi.pariwar_id
      WHERE mi.pariwar_id = ${pariwarId}
        AND mi.mobile_blind_index = ANY(${sql.param([...indexes])}::text[])
-       AND ${knownPersonEligibleSql(sql`m`, callerMemberId)}`);
+       AND ${eligible}`);
   const hit = new Set(r.rows.map((row) => row.idx));
   const out: number[] = [];
   indexes.forEach((idx, d) => {
@@ -334,14 +397,18 @@ export async function matchContactNumbers(input: {
   numbers: readonly string[];
   enc: FieldCryptoDeps;
   inScope: InScope;
-  /** Story 6.36e — the audit purpose only (⛔ the counters). Absent ⇒ `known_people`. */
+  /**
+   * Story 6.36e — the audit purpose (⛔ the counters — they stay shared). ⭐ Story 3.14b (DL3 A): it now ALSO picks the gate and
+   * the target predicate — `known_people` excludes a removed member on both sides; `nominee_link` keeps the originals.
+   * Absent ⇒ `known_people`.
+   */
   purpose?: ContactMatchPurpose | undefined;
 }): Promise<MatchContactNumbersResult> {
-  const { pariwarId, callerMemberId, numbers, enc, inScope } = input;
+  const { pariwarId, callerMemberId, numbers, enc, inScope, purpose } = input;
   const normalised = normaliseContactNumbers(numbers);
   try {
     await inScope(async (db) => {
-      const charged = await chargeContactMatch(db, { pariwarId, memberId: callerMemberId, numbers: normalised.distinct.length });
+      const charged = await chargeContactMatch(db, { pariwarId, memberId: callerMemberId, numbers: normalised.distinct.length, purpose });
       // THROW so the scope ROLLS BACK — a refused request leaves every counter as it was.
       if (!charged.ok) throw new KnownPeopleChargeRefused(charged.reason);
     });
@@ -350,7 +417,7 @@ export async function matchContactNumbers(input: {
     throw err;
   }
   const indexes = await contactMatchIndexes(normalised, enc, pariwarId, input.purpose);
-  const positions = await inScope((db) => matchedContactPositions(db, { pariwarId, callerMemberId, normalised, indexes }));
+  const positions = await inScope((db) => matchedContactPositions(db, { pariwarId, callerMemberId, normalised, indexes, purpose }));
   return { kind: 'matched', positions, submitted: numbers.length, checked: normalised.distinct.length };
 }
 
@@ -426,7 +493,7 @@ export async function askKnownPerson(
   input: { pariwarId: PariwarId; namerMemberId: MemberId; namedIndex: string | null; foundBy: KnownPeopleFoundBy },
 ): Promise<AskKnownPersonResult> {
   const { pariwarId, namerMemberId, namedIndex, foundBy } = input;
-  if (!(await isKnownPeopleCaller(db, pariwarId, namerMemberId))) return { kind: 'refused', reason: 'not_available' };
+  if (!(await isKnownPeopleUser(db, pariwarId, namerMemberId))) return { kind: 'refused', reason: 'not_available' };
   await lockKnownPeopleNamer(db, namerMemberId);
   await lapseStaleKnownPeopleRequests(db, { pariwarId, memberId: namerMemberId, as: 'namer' });
 
@@ -451,7 +518,7 @@ export async function askKnownPerson(
   if (liveRow) return { kind: 'existing', link: toLink(liveRow), label: liveRow.label };
 
   const eligible = await db.execute(sql`
-    SELECT 1 FROM members m WHERE m.pariwar_id = ${pariwarId} AND m.member_id = ${named} AND ${knownPersonEligibleSql(sql`m`, namerMemberId)}`);
+    SELECT 1 FROM members m WHERE m.pariwar_id = ${pariwarId} AND m.member_id = ${named} AND ${knownPersonAskableSql(sql`m`, namerMemberId)}`);
   if (eligible.rows.length === 0) return { kind: 'refused', reason: 'not_a_member' };
 
   const cooldown = await db.execute(sql`
@@ -638,6 +705,10 @@ function decodeRequestsCursor(cursor: string): { open: boolean; askedAt: string;
  * ⭐ An OPEN request whose NAMER a claim names (their death has been reported) is ⛔ shown — it would tell the member
  * *"[Name] will see your answer."* — while an ACCEPTED one stays, so the member can still withdraw it (a withdrawal counts
  * whenever it happens — SW17 / SW20; `2026-10-15-333` call 1). It leaves the list as a removal would (SW14 (4)).
+ * ⭐ Story 3.14b (AC6; `-584` Q3 A "(both sides)"): the SAME for an open request whose NAMER is since REMOVED (moderation
+ * status `terminated`) — and, for a REMOVED reader, every still-open request naming them is hidden too (they can no longer
+ * answer it); ACCEPTED ones stay (withdrawable — DELIBERATE, Story 3.14b, -613 DL10; look again once `termination_access_block`
+ * is on). A suspended member on either side is unchanged.
  * A malformed `cursor` ⇒ `KnownPeopleCursorInvalidError`. A read.
  */
 export async function listRequestsNamingMe(
@@ -663,7 +734,9 @@ export async function listRequestsNamingMe(
      WHERE pariwar_id = ${input.pariwarId} AND named_member_id = ${input.namedMemberId}
        AND (state = 'accepted'
          OR (state = 'asked' AND asked_at + make_interval(days => ${KNOWN_PEOPLE_ANSWER_WINDOW_DAYS}::int) > clock_timestamp()
-             AND NOT ${namedByClaimSql(sql`member_known_people.pariwar_id`, sql`member_known_people.namer_member_id`)}))
+             AND NOT ${namedByClaimSql(sql`member_known_people.pariwar_id`, sql`member_known_people.namer_member_id`)}
+             AND ${notRemovedSql(sql`member_known_people.pariwar_id`, sql`member_known_people.namer_member_id`)}
+             AND ${notRemovedSql(sql`member_known_people.pariwar_id`, sql`member_known_people.named_member_id`)}))
        ${after}
      ORDER BY (state = 'asked') DESC, asked_at DESC, link_id DESC
      LIMIT ${limit + 1}`);
@@ -695,7 +768,8 @@ function done(row: LinkRow): KnownPersonWriteResult {
 /**
  * The named member answers: `accept` ⇒ `accepted`, `decline` ⇒ `declined` (both dated by the DB clock). A request past
  * `asked_at` + 30 days (lapsed, recorded or ⛔ not), already answered, or whose NAMER a claim names (it is ⛔ listed —
- * `2026-10-15-333` call 1) ⇒ `request_closed`; ⛔ the member's ⇒ `not_found`. An accept is live → live and is ⛔ never
+ * `2026-10-15-333` call 1) or whose NAMER is since REMOVED (Story 3.14b — the same shape) ⇒ `request_closed`; ⛔ the
+ * member's ⇒ `not_found`. A REMOVED answerer ⇒ `not_available` (`isKnownPeopleUser`). An accept is live → live and is ⛔ never
  * refused by the cap. ⭐ ONE instant (`kp_now.at` — {@link ONE_INSTANT}): the
  * WHERE's window test and the SET's dates read the SAME value, so an answer at the boundary can ⛔ pass the WHERE and
  * then trip 0162's `answer_window_check` (a 23514 — a 500, ⛔ `request_closed`), and a decline's `responded_at` and
@@ -706,7 +780,7 @@ export async function answerKnownPersonRequest(
   input: { pariwarId: PariwarId; namedMemberId: MemberId; linkId: KnownPersonLinkId; answer: 'accept' | 'decline' },
 ): Promise<KnownPersonWriteResult> {
   const { pariwarId, namedMemberId, linkId, answer } = input;
-  if (!(await isKnownPeopleCaller(db, pariwarId, namedMemberId))) return { kind: 'refused', reason: 'not_available' };
+  if (!(await isKnownPeopleUser(db, pariwarId, namedMemberId))) return { kind: 'refused', reason: 'not_available' };
   const set =
     answer === 'accept'
       ? sql`state = 'accepted', responded_at = kp_now.at`
@@ -717,6 +791,7 @@ export async function answerKnownPersonRequest(
      WHERE pariwar_id = ${pariwarId} AND link_id = ${linkId} AND named_member_id = ${namedMemberId}
        AND state = 'asked' AND asked_at + make_interval(days => ${KNOWN_PEOPLE_ANSWER_WINDOW_DAYS}::int) > kp_now.at
        AND NOT ${namedByClaimSql(sql`member_known_people.pariwar_id`, sql`member_known_people.namer_member_id`)}
+       AND ${notRemovedSql(sql`member_known_people.pariwar_id`, sql`member_known_people.namer_member_id`)}
     RETURNING member_known_people.*`);
   if (r.rows[0]) return done(r.rows[0]);
   const exists = await db.execute(sql`
@@ -730,6 +805,8 @@ export async function answerKnownPersonRequest(
  * The namer removes a LIVE link (`asked` within 30 days, or `accepted` — `unavailable` included) ⇒ `removed`. The named
  * member gets ⛔ no message (the link leaves their list — recorded, 6.36a SW14 (4)). Under the namer's lock. Anything
  * else (ended, stale, ⛔ the namer's) ⇒ `not_found`.
+ * DELIBERATE (Story 3.14b, -613 DL10): gated by `isKnownPeopleCaller`, so a REMOVED namer can still remove — an exit reaches
+ * no one. Look again once `termination_access_block` is on.
  */
 export async function removeKnownPerson(
   db: Db,
@@ -746,7 +823,11 @@ export async function removeKnownPerson(
   return r.rows[0] ? done(r.rows[0]) : { kind: 'refused', reason: 'not_found' };
 }
 
-/** The named member withdraws an ACCEPTED link ⇒ `withdrawn` (the namer then sees *"Not accepted"*). Else `not_found`. */
+/**
+ * The named member withdraws an ACCEPTED link ⇒ `withdrawn` (the namer then sees *"Not accepted"*). Else `not_found`.
+ * DELIBERATE (Story 3.14b, -613 DL10): gated by `isKnownPeopleCaller`, so a REMOVED member can still withdraw their consent —
+ * refusing a consent exit would be the Panel's. Look again once `termination_access_block` is on.
+ */
 export async function withdrawKnownPerson(
   db: Db,
   input: { pariwarId: PariwarId; namedMemberId: MemberId; linkId: KnownPersonLinkId },
@@ -801,6 +882,13 @@ export interface KnownPeopleExportRow {
    * 1). Computed in SQL with the SAME interval as every other window test (⛔ a millisecond JS reimplementation).
    */
   readonly otherClaimFiledWhileOpen: boolean;
+  /**
+   * ⭐ Story 3.14b (AC6) — the OTHER member was REMOVED (moderation status `terminated`) when the request stopped being open:
+   * as of `asked_at` + 30 days, or now while it is still open. The app hides an open request whose namer is removed, so the
+   * export follows the list (`2026-10-15-334` / `-335` call 1 — the `otherClaimFiledWhileOpen` shape; a restore before the
+   * window closed brings it back, as it does in the app). The ONE predicate, read as of that instant (⛔ a copy).
+   */
+  readonly otherRemovedWhileOpen: boolean;
   readonly state: KnownPeopleLinkState;
   readonly foundBy: KnownPeopleFoundBy;
   readonly askedAt: Date;
@@ -821,12 +909,15 @@ export async function getKnownPeopleForExport(
   const window = sql`make_interval(days => ${KNOWN_PEOPLE_ANSWER_WINDOW_DAYS}::int)`;
   const stale = sql`(k.state = 'asked' AND k.asked_at + ${window} <= kp_now.at)`;
   const other = sql`CASE WHEN k.namer_member_id = ${input.memberId} THEN k.named_member_id ELSE k.namer_member_id END`;
-  const r = await db.execute<LinkRow & { found_by: KnownPeopleFoundBy; other_claim_filed_while_open: boolean | null }>(sql`
+  const r = await db.execute<
+    LinkRow & { found_by: KnownPeopleFoundBy; other_claim_filed_while_open: boolean | null; other_not_removed_while_open: boolean | null }
+  >(sql`
     SELECT k.link_id, k.namer_member_id, k.named_member_id, k.found_by, k.asked_at, k.responded_at,
            CASE WHEN ${stale} THEN 'lapsed' ELSE k.state END AS state,
            CASE WHEN ${stale} THEN k.asked_at + ${window} ELSE k.ended_at END AS ended_at,
            (SELECT min(kp_c.created_at) FROM claims kp_c WHERE kp_c.pariwar_id = k.pariwar_id AND kp_c.deceased_member_id = ${other})
-             < k.asked_at + ${window} AS other_claim_filed_while_open
+             < k.asked_at + ${window} AS other_claim_filed_while_open,
+           ${notRemovedSql(sql`k.pariwar_id`, other, { asOf: sql`LEAST(k.asked_at + ${window}, kp_now.at)` })} AS other_not_removed_while_open
       FROM member_known_people k CROSS JOIN ${ONE_INSTANT}
      WHERE k.pariwar_id = ${input.pariwarId} AND (k.namer_member_id = ${input.memberId} OR k.named_member_id = ${input.memberId})
      ORDER BY k.asked_at, k.link_id`);
@@ -838,6 +929,7 @@ export async function getKnownPeopleForExport(
       linkId: knownPersonLinkId(row.link_id),
       otherMemberId: toMemberId(asNamer ? row.named_member_id : row.namer_member_id),
       otherClaimFiledWhileOpen: row.other_claim_filed_while_open === true,
+      otherRemovedWhileOpen: row.other_not_removed_while_open === false,
       state: row.state,
       foundBy: row.found_by,
       askedAt: asDate(row.asked_at),

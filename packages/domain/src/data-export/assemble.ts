@@ -501,8 +501,10 @@ export async function assembleMemberExportWithPolicy(
   // `asked_at` + 30 days) was hidden then (`-333` call 1) — it reads `ended` for good, recorded `lapsed` or ⛔; one that
   // had lapsed before any claim stays `lapsed`, like any lapse. ⛔ Decided by the export's date: a day-30 switch from
   // `ended` to `lapsed` told a reported death apart from a removal across two exports (fix-diff review round 3).
+  // ⭐ Story 3.14b (AC6; `-334` / `-335` call 1 applied): the SAME for a request whose namer was REMOVED (moderation status
+  // `terminated`) when it stopped being open — the app hides it (`listRequestsNamingMe`), so it reads `ended`, ⛔ name.
   const hiddenWhileOpen = (l: KnownPeopleExportRow) =>
-    (l.state === 'asked' || l.state === 'lapsed') && l.respondedAt === null && l.otherClaimFiledWhileOpen;
+    (l.state === 'asked' || l.state === 'lapsed') && l.respondedAt === null && (l.otherClaimFiledWhileOpen || l.otherRemovedWhileOpen);
   const leftMyListNotByMe = (l: KnownPeopleExportRow) => l.state === 'removed' || l.state === 'erased' || hiddenWhileOpen(l);
   // ⚠ ONE row at a time: each name is a `client.select` on the export's ONE scoped client, and concurrent queries on one
   // pg client are deprecated (pg@9 removes them) — `Promise.all` here issued them together (fix-diff review round 2).

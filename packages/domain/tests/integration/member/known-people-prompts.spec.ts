@@ -345,3 +345,60 @@ describe.skipIf(!hasDatabase)('Story 6.36c — the home prompts (live DB)', { ti
     expect(await prompts(list, lone)).toEqual(await prompts(list, withColleagues));
   });
 });
+
+// ── Story 3.14b (AC6) — a REMOVED member (moderation status `terminated`) gets ⛔ people card; a removed NAMED person ⇒
+// `replaceNeeded`. Moderation is seeded as LEGAL raw events (suspend THEN terminate), as the superuser; a SUSPENDED member on
+// either side is unchanged (seeded as an EVENT — an action row alone is inert for the predicate).
+
+const SUSPEND = 'member.moderation.suspended';
+const TERMINATE = 'member.moderation.terminated';
+
+async function moderate(client: Client, pariwarId: string, memberId: string, eventTypes: readonly string[]): Promise<void> {
+  for (const eventType of eventTypes) {
+    await client.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+       SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3 FROM events_log WHERE stream_id = $1`,
+      [memberId, eventType, pariwarId],
+    );
+  }
+}
+
+describe.skipIf(!hasDatabase)('Story 3.14b — the home prompts and a removed member (AC6)', { timeout: 20000 }, () => {
+  setupLiveDb();
+
+  it('a REMOVED `active` member: the four people flags false (campaign null), the workplace flags as anyone’s; a SUSPENDED one unchanged', async () => {
+    const { client } = getTx();
+    const list = await seedWorkplaceList(client, LIST);
+    await campaign(client, list.pariwarId, 0, 5);
+    const seed = async (moderation: readonly string[]) => {
+      const m = await member(list.pariwarId);
+      await posting(client, list.pariwarId, m, { workplaceId: list.ids['W1']!, agoDays: 400 });
+      await posting(client, list.pariwarId, m, { workplaceId: list.ids['W2']!, agoDays: 1 });
+      await link(client, list.pariwarId, m, await member(list.pariwarId, 'withdrawn'), 'accepted');
+      await moderate(client, list.pariwarId, m, moderation);
+      return m;
+    };
+    const removed = await seed([SUSPEND, TERMINATE]);
+    const suspended = await seed([SUSPEND]);
+    expect(await prompts(list, removed)).toEqual({ ...NONE, hasWorkplace: true });
+    const s = await prompts(list, suspended);
+    expect(s).toMatchObject({ hasWorkplace: true, transferReview: true, replaceNeeded: true, canNamePeople: true });
+    expect(s.campaign).not.toBeNull();
+  });
+
+  it('replaceNeeded: an ACCEPTED link to a person since REMOVED ⇒ true; to a SUSPENDED one ⇒ false', async () => {
+    const { client } = getTx();
+    const list = await seedWorkplaceList(client, LIST);
+    const namerA = await member(list.pariwarId);
+    const removedNamed = await member(list.pariwarId);
+    await link(client, list.pariwarId, namerA, removedNamed, 'accepted');
+    await moderate(client, list.pariwarId, removedNamed, [SUSPEND, TERMINATE]);
+    expect(await prompts(list, namerA)).toEqual({ ...NONE, noWorkplace: true, canNamePeople: true, replaceNeeded: true });
+
+    const namerB = await member(list.pariwarId);
+    const suspendedNamed = await member(list.pariwarId);
+    await link(client, list.pariwarId, namerB, suspendedNamed, 'accepted');
+    await moderate(client, list.pariwarId, suspendedNamed, [SUSPEND]);
+    expect((await prompts(list, namerB)).replaceNeeded).toBe(false);
+  });
+});

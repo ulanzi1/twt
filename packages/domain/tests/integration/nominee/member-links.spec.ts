@@ -24,6 +24,7 @@ import {
   chargeNomineeLinkResolve,
   eraseNomineeLinks,
   getNomineeLinksForExport,
+  isNomineeLinkAnswerer,
   listNomineeLinkRequests,
   listNomineeLinksForDeclarer,
   listNomineeLinksOfVersions,
@@ -493,5 +494,71 @@ describe.skipIf(!hasDatabase)('Story 6.36e — the nominee member link, the doma
       expect(carried).toMatchObject({ state: 'live', rank: 2, answer: 'confirmed', carried_from_link_id: original })
       expect(carried['asked_at']).toEqual((await row(original))['asked_at']) // the date they were first asked travels with the answer;
     });
+  });
+});
+
+// ── Story 3.14b (AC7; `-584` Q3 A — *"cannot … answer nominee-link requests"*; `-613` DL9 A / DL3 A) — a REMOVED marked member ──
+// `nomineeLinkAnswererSql` gains the ONE "removed" predicate IN PLACE: the routes' gate, the domain answer and the export's
+// `listed` follow. Marking is unchanged (DL3 A): a removed member is still resolved for a mark. Moderation is seeded as LEGAL
+// raw events (suspend THEN terminate) as the owner; a SUSPENDED member is unchanged; a restore ends it.
+
+async function moderate(p: string, memberId: string, eventTypes: readonly string[]): Promise<void> {
+  await asOwner(p, async () => {
+    for (const eventType of eventTypes) {
+      await getTx().client.query(
+        `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+         SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3 FROM events_log WHERE stream_id = $1`,
+        [memberId, eventType, p],
+      );
+    }
+  });
+}
+
+describe.skipIf(!hasDatabase)('Story 3.14b — nominee-link answering and a REMOVED member (AC7)', { timeout: 30000 }, () => {
+  setupLiveDb();
+
+  it('a removed marked member: ⛔ an answerer, the answer refused, the export reads the live mark `ended` with ⛔ name; a restore brings both back', async () => {
+    const { p, a, b } = await scene();
+    const { tx } = getTx();
+    const saved = await save(p, a, [mark(b)]);
+    if (saved.kind !== 'applied') throw new Error(saved.reason);
+    const linkId = saved.applied.asked[0]!.linkId;
+    await moderate(p, b, ['member.moderation.suspended', 'member.moderation.terminated']);
+
+    expect(await isNomineeLinkAnswerer(tx, p, b)).toBe(false);
+    expect(await answerNomineeLinkRequest(tx, { pariwarId: p, nomineeMemberId: b, linkId, answer: 'confirmed' })).toEqual({
+      kind: 'refused',
+      reason: 'not_available',
+    });
+    expect((await getNomineeLinksForExport(tx, { pariwarId: p, memberId: b })).namedBy.map((m) => [m.state, m.nameSeen])).toEqual([['ended', false]]);
+    expect((await row(linkId))['state']).toBe('live'); // the link itself is untouched — only the reader decides
+
+    await moderate(p, b, ['member.moderation.restored']);
+    expect(await isNomineeLinkAnswerer(tx, p, b)).toBe(true);
+    expect((await getNomineeLinksForExport(tx, { pariwarId: p, memberId: b })).namedBy.map((m) => [m.state, m.nameSeen])).toEqual([['live', true]]);
+    expect(await answerNomineeLinkRequest(tx, { pariwarId: p, nomineeMemberId: b, linkId, answer: 'confirmed' })).toMatchObject({ kind: 'done' });
+  });
+
+  it('a SUSPENDED marked member is unchanged: an answerer, listed in the export, the answer accepted', async () => {
+    const { p, a, b } = await scene();
+    const { tx } = getTx();
+    const saved = await save(p, a, [mark(b)]);
+    if (saved.kind !== 'applied') throw new Error(saved.reason);
+    await moderate(p, b, ['member.moderation.suspended']);
+    expect(await isNomineeLinkAnswerer(tx, p, b)).toBe(true);
+    expect((await getNomineeLinksForExport(tx, { pariwarId: p, memberId: b })).namedBy.map((m) => [m.state, m.nameSeen])).toEqual([['live', true]]);
+    expect(await answerNomineeLinkRequest(tx, { pariwarId: p, nomineeMemberId: b, linkId: saved.applied.asked[0]!.linkId, answer: 'not_me' })).toMatchObject({
+      kind: 'done',
+    });
+  });
+
+  it('DL3 A — a removed member is still RESOLVED for a mark (marking unchanged), and a removed declarer still passes the resolve charge', async () => {
+    const { p, a, b, bIndex } = await scene();
+    const { tx } = getTx();
+    await moderate(p, b, ['member.moderation.suspended', 'member.moderation.terminated']);
+    await moderate(p, a, ['member.moderation.suspended', 'member.moderation.terminated']);
+    const got = await resolveNomineeLinkTargets(tx, { pariwarId: p, declarerMemberId: a, indexes: [bIndex] });
+    expect(got.get(bIndex)).toBe(b);
+    expect(await chargeNomineeLinkResolve(tx, { pariwarId: p, memberId: a, marks: 1 })).toEqual({ ok: true });
   });
 });

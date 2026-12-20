@@ -48,18 +48,23 @@ import { MODERATION_ACTION_EVENT_TYPES, MODERATION_EVENT_TYPES } from './status.
  *
  * A member never moderated has no such event ⇒ `COALESCE(…, 'none')` ⇒ TRUE. Raw SQL, ⛔ a Drizzle correlated subquery
  * ([[project_epic6_drizzle_correlated_subquery_bug]]).
+ *
+ * `opts.asOf` (an SQL timestamptz expression) reads the SAME rule AS OF an instant — only events with `occurred_at <= asOf` —
+ * for the one reader that must know whether a member was removed at a past moment: the DPDP export's known-people
+ * `hiddenWhileOpen` (Story 3.14b AC6 — was the namer removed when the request stopped being open?). Absent ⇒ now.
  */
-export function notRemovedSql(pariwarId: SQL, memberId: SQL): SQL {
+export function notRemovedSql(pariwarId: SQL, memberId: SQL, opts: { readonly asOf?: SQL } = {}): SQL {
   const moderationTypes = sql.join(
     MODERATION_EVENT_TYPES.map((t) => sql`${t}`),
     sql`, `,
   );
+  const asOf = opts.asOf === undefined ? sql`` : sql` AND rm_e.occurred_at <= ${opts.asOf}`;
   return sql`(COALESCE((
       SELECT rm_e.event_type
         FROM events_log rm_e
        WHERE rm_e.pariwar_id = ${pariwarId}
          AND rm_e.stream_id = ${memberId}
-         AND rm_e.event_type IN (${moderationTypes})
+         AND rm_e.event_type IN (${moderationTypes})${asOf}
        ORDER BY rm_e.event_version DESC
        LIMIT 1), 'none') <> ${MODERATION_ACTION_EVENT_TYPES.terminate})`;
 }

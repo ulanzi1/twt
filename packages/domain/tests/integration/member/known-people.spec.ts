@@ -28,6 +28,7 @@ import {
   eraseKnownPeopleLinks,
   getKnownPeopleForExport,
   isKnownPeopleCaller,
+  isKnownPeopleUser,
   knownPersonLiveLabel,
   listMyKnownPeople,
   listRequestsNamingMe,
@@ -704,5 +705,201 @@ describe.skipIf(!hasDatabase)('Story 6.36b — known people (domain)', { timeout
       );
       expect(rows[0]).toEqual({ state: 'declined', same: true, after: true });
     });
+  });
+});
+
+// ── Story 3.14b (AC6; `-584` Q3 A, `-613` DL3 A / DL7 A / DL10 A) — "people who know me" and a REMOVED member, both sides ──
+// "Removed" = the ONE predicate (`member/moderation/removed.ts` — moderation status `terminated`). Moderation is seeded as LEGAL
+// raw events (suspend THEN terminate), as the superuser, before `enterAppScope`; every removed fixture's pre-check is asserted;
+// a SUSPENDED control (seeded as an EVENT) is unchanged on each leg.
+
+const SUSPEND = 'member.moderation.suspended';
+const TERMINATE = 'member.moderation.terminated';
+const RESTORE = 'member.moderation.restored';
+
+async function moderate(client: Client, pariwarId: string, memberId: string, eventTypes: readonly string[], agoDays = 0): Promise<void> {
+  for (const eventType of eventTypes) {
+    await client.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id, occurred_at)
+       SELECT $1, $2, '{"reason_code":"conduct"}'::jsonb, COALESCE(max(event_version), 0) + 1, NULL, $3,
+              clock_timestamp() - make_interval(secs => $4::double precision * 86400)
+         FROM events_log WHERE stream_id = $1`,
+      [memberId, eventType, pariwarId, agoDays],
+    );
+  }
+}
+
+describe.skipIf(!hasDatabase)('Story 3.14b — known people and a REMOVED member (AC6)', { timeout: 20000 }, () => {
+  setupLiveDb();
+
+  it('the gates: a removed member is ⛔ a user (ask charge, a known_people match charge, ask, answer ⇒ not_available, ⛔ counter); still a caller; a suspended one is both', async () => {
+    const { tx, client } = getTx();
+    const p = freshPariwar();
+    const removed = await memberWithIndex(p, idx());
+    const suspended = await memberWithIndex(p, idx());
+    const target = await memberWithIndex(p, idx());
+    const iTarget = idx();
+    await client.query(`UPDATE member_identities SET mobile_blind_index = $2 WHERE member_id = $1`, [target, iTarget]);
+    const link = await seedLink(client, { pariwarId: p, namer: target, named: removed });
+    await moderate(client, p, removed, [SUSPEND, TERMINATE]);
+    await moderate(client, p, suspended, [SUSPEND]);
+    await enterAppScope(client, p);
+
+    expect(await isKnownPeopleUser(tx, p, removed)).toBe(false);
+    expect(await isKnownPeopleCaller(tx, p, removed)).toBe(true); // DL10 — the lists and exits stay open
+    expect(await isKnownPeopleUser(tx, p, suspended)).toBe(true);
+    expect(await chargeKnownPersonAsk(tx, { pariwarId: p, memberId: removed })).toEqual({ ok: false, reason: 'not_available' });
+    expect(await chargeContactMatch(tx, { pariwarId: p, memberId: removed, numbers: 5 })).toEqual({ ok: false, reason: 'not_available' });
+    expect(await chargeContactMatch(tx, { pariwarId: p, memberId: removed, numbers: 5, purpose: 'known_people' })).toEqual({
+      ok: false,
+      reason: 'not_available',
+    });
+    expect((await client.query(`SELECT 1 FROM member_daily_counters WHERE member_id = $1`, [removed])).rows).toHaveLength(0);
+    expect(await askKnownPerson(tx, { pariwarId: p, namerMemberId: removed, namedIndex: iTarget, foundBy: 'contacts' })).toEqual({
+      kind: 'refused',
+      reason: 'not_available',
+    });
+    expect(await answerKnownPersonRequest(tx, { pariwarId: p, namedMemberId: removed, linkId: link, answer: 'accept' })).toEqual({
+      kind: 'refused',
+      reason: 'not_available',
+    });
+    // The suspended control: the same acts succeed.
+    expect(await chargeKnownPersonAsk(tx, { pariwarId: p, memberId: suspended })).toEqual({ ok: true });
+    expect(await chargeContactMatch(tx, { pariwarId: p, memberId: suspended, numbers: 5 })).toEqual({ ok: true });
+    expect((await askKnownPerson(tx, { pariwarId: p, namerMemberId: suspended, namedIndex: iTarget, foundBy: 'contacts' })).kind).toBe('created');
+  });
+
+  it('DL3 A — the purpose split: a nominee_link match by a removed declarer is charged; a removed TARGET is matched for nominee_link, ⛔ for known_people', async () => {
+    const { tx, client } = getTx();
+    const p = freshPariwar();
+    const [iCaller, iRemoved, iSuspended, iPlain] = [idx(), idx(), idx(), idx()];
+    const caller = await memberWithIndex(p, iCaller);
+    const removedTarget = await memberWithIndex(p, iRemoved);
+    const suspendedTarget = await memberWithIndex(p, iSuspended);
+    await memberWithIndex(p, iPlain);
+    const removedDeclarer = await memberWithIndex(p, idx());
+    await moderate(client, p, removedTarget, [SUSPEND, TERMINATE]);
+    await moderate(client, p, suspendedTarget, [SUSPEND]);
+    await moderate(client, p, removedDeclarer, [SUSPEND, TERMINATE]);
+    await enterAppScope(client, p);
+
+    expect(await chargeContactMatch(tx, { pariwarId: p, memberId: removedDeclarer, numbers: 5, purpose: 'nominee_link' })).toEqual({ ok: true });
+    const submitted = [iRemoved, iSuspended, iPlain];
+    const normalised = { distinct: submitted, positions: submitted.map((_, i) => [i]) };
+    const forKnownPeople = await matchedContactPositions(tx, { pariwarId: p, callerMemberId: caller, normalised, indexes: submitted });
+    const forNominee = await matchedContactPositions(tx, { pariwarId: p, callerMemberId: caller, normalised, indexes: submitted, purpose: 'nominee_link' });
+    expect(forKnownPeople).toEqual([1, 2]); // the removed target absent; the suspended one matched
+    expect(forNominee).toEqual([0, 1, 2]); // DL3 A — a removed member is still found for MARKING
+    // …and refused as an ask target — the ONE `not_a_member` answer.
+    expect(await askKnownPerson(tx, { pariwarId: p, namerMemberId: caller, namedIndex: iRemoved, foundBy: 'contacts' })).toEqual({
+      kind: 'refused',
+      reason: 'not_a_member',
+    });
+  });
+
+  it('DL10 A — the exits: a removed namer can REMOVE, a removed named member can WITHDRAW', async () => {
+    const { tx, client } = getTx();
+    const p = freshPariwar();
+    const removed = await memberWithIndex(p, idx());
+    const other = await memberWithIndex(p, idx());
+    const mine = await seedLink(client, { pariwarId: p, namer: removed, named: other, state: 'accepted', askedAgoDays: 3, respondedAgoDays: 2 });
+    const theirs = await seedLink(client, { pariwarId: p, namer: other, named: removed, state: 'accepted', askedAgoDays: 3, respondedAgoDays: 2 });
+    await moderate(client, p, removed, [SUSPEND, TERMINATE]);
+    await enterAppScope(client, p);
+    expect(await removeKnownPerson(tx, { pariwarId: p, namerMemberId: removed, linkId: mine })).toMatchObject({ kind: 'done', state: 'removed' });
+    expect(await withdrawKnownPerson(tx, { pariwarId: p, namedMemberId: removed, linkId: theirs })).toMatchObject({ kind: 'done', state: 'withdrawn' });
+  });
+
+  it('both sides of a pending ask: a namer since REMOVED ⇒ hidden + request_closed; a REMOVED reader ⇒ open asks hidden, accepted kept; suspended unchanged', async () => {
+    const { tx, client } = getTx();
+    const p = freshPariwar();
+    const me = await memberWithIndex(p, idx());
+    const removedNamer = await memberWithIndex(p, idx());
+    const suspendedNamer = await memberWithIndex(p, idx());
+    const fromRemoved = await seedLink(client, { pariwarId: p, namer: removedNamer, named: me });
+    const fromSuspended = await seedLink(client, { pariwarId: p, namer: suspendedNamer, named: me });
+    const reader = await memberWithIndex(p, idx());
+    const a = await memberWithIndex(p, idx());
+    const b = await memberWithIndex(p, idx());
+    const openToReader = await seedLink(client, { pariwarId: p, namer: a, named: reader });
+    const acceptedByReader = await seedLink(client, { pariwarId: p, namer: b, named: reader, state: 'accepted', askedAgoDays: 3, respondedAgoDays: 2 });
+    await moderate(client, p, removedNamer, [SUSPEND, TERMINATE]);
+    await moderate(client, p, suspendedNamer, [SUSPEND]);
+    await moderate(client, p, reader, [SUSPEND, TERMINATE]);
+    await enterAppScope(client, p);
+
+    const mine = await listRequestsNamingMe(tx, { pariwarId: p, namedMemberId: me });
+    expect(mine.items.map((i) => i.linkId)).toEqual([fromSuspended]);
+    expect(await answerKnownPersonRequest(tx, { pariwarId: p, namedMemberId: me, linkId: fromRemoved, answer: 'accept' })).toEqual({
+      kind: 'refused',
+      reason: 'request_closed',
+    });
+    expect((await answerKnownPersonRequest(tx, { pariwarId: p, namedMemberId: me, linkId: fromSuspended, answer: 'accept' })).kind).toBe('done');
+
+    const readers = await listRequestsNamingMe(tx, { pariwarId: p, namedMemberId: reader });
+    expect(readers.items.map((i) => i.linkId)).toEqual([acceptedByReader]);
+    expect(readers.items.map((i) => i.linkId)).not.toContain(openToReader);
+  });
+
+  it('DL7 A — an ACCEPTED link to a person since REMOVED reads `unavailable` on the ask replay, the live label and the list; a suspended one stays `accepted`', async () => {
+    const { tx, client } = getTx();
+    const p = freshPariwar();
+    const namer = await memberWithIndex(p, idx());
+    const iRemoved = idx();
+    const iSuspended = idx();
+    const removed = await memberWithIndex(p, iRemoved);
+    const suspended = await memberWithIndex(p, iSuspended);
+    const toRemoved = await seedLink(client, { pariwarId: p, namer, named: removed, state: 'accepted', askedAgoDays: 3, respondedAgoDays: 2 });
+    const toSuspended = await seedLink(client, { pariwarId: p, namer, named: suspended, state: 'accepted', askedAgoDays: 3, respondedAgoDays: 2 });
+    await moderate(client, p, removed, [SUSPEND, TERMINATE]);
+    await moderate(client, p, suspended, [SUSPEND]);
+    await enterAppScope(client, p);
+
+    expect(await askKnownPerson(tx, { pariwarId: p, namerMemberId: namer, namedIndex: iRemoved, foundBy: 'contacts' })).toMatchObject({
+      kind: 'existing',
+      label: 'unavailable',
+    });
+    expect(await askKnownPerson(tx, { pariwarId: p, namerMemberId: namer, namedIndex: iSuspended, foundBy: 'contacts' })).toMatchObject({
+      kind: 'existing',
+      label: 'accepted',
+    });
+    expect(await knownPersonLiveLabel(tx, { pariwarId: p, namerMemberId: namer, linkId: toRemoved })).toBe('unavailable');
+    expect(await knownPersonLiveLabel(tx, { pariwarId: p, namerMemberId: namer, linkId: toSuspended })).toBe('accepted');
+    const list = await listMyKnownPeople(tx, { pariwarId: p, namerMemberId: namer });
+    const label = (id: string) => list.items.find((i) => i.linkId === id)?.label;
+    expect(label(toRemoved)).toBe('unavailable');
+    expect(label(toSuspended)).toBe('accepted');
+    expect(list.items.find((i) => i.linkId === toRemoved)?.namedMemberId).toBeNull(); // ⛔ a name
+  });
+
+  it('a restore ends it: terminated then RESTORED ⇒ a user again, matched and askable', async () => {
+    const { tx, client } = getTx();
+    const p = freshPariwar();
+    const restored = await memberWithIndex(p, idx());
+    await moderate(client, p, restored, [SUSPEND, TERMINATE, RESTORE]);
+    await enterAppScope(client, p);
+    expect(await isKnownPeopleUser(tx, p, restored)).toBe(true);
+  });
+
+  it('the export row: otherRemovedWhileOpen — removed while the ask was open ⇒ true; removed only after it lapsed ⇒ false; suspended ⇒ false', async () => {
+    const { tx, client } = getTx();
+    const p = freshPariwar();
+    const me = await memberWithIndex(p, idx());
+    const removedNow = await memberWithIndex(p, idx());
+    const removedLate = await memberWithIndex(p, idx());
+    const suspended = await memberWithIndex(p, idx());
+    await seedLink(client, { pariwarId: p, namer: removedNow, named: me, askedAgoDays: 1 });
+    await seedLink(client, { pariwarId: p, namer: removedLate, named: me, askedAgoDays: 40 }); // lapsed at day 30
+    await seedLink(client, { pariwarId: p, namer: suspended, named: me, askedAgoDays: 1 });
+    await moderate(client, p, removedNow, [SUSPEND, TERMINATE]);
+    await moderate(client, p, removedLate, [SUSPEND, TERMINATE], 5); // terminated 5 days ago — AFTER the window closed
+    await moderate(client, p, suspended, [SUSPEND]);
+    await enterAppScope(client, p);
+    const out = await getKnownPeopleForExport(tx, { pariwarId: p, memberId: me });
+    const by = (m: string) => out.namedBy.find((l) => l.otherMemberId === m);
+    expect(by(removedNow)?.otherRemovedWhileOpen).toBe(true);
+    expect(by(removedLate)?.otherRemovedWhileOpen).toBe(false);
+    expect(by(removedLate)?.state).toBe('lapsed');
+    expect(by(suspended)?.otherRemovedWhileOpen).toBe(false);
   });
 });

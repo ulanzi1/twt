@@ -5528,12 +5528,14 @@ registry.registerPath({
     '`Cache-Control: private, max-age=300`. Limited to 10 requests a minute per member. Every refusal other than a missing session or ' +
     'the rate limit — the switch off, the publication switch off, an unknown or non-visible drive, another ' +
     'Pariwar, an earlier permission, no shown memorial, the photo left out, an erased member, a missing object, a storage fault, an ' +
-    'image that cannot be re-encoded — is the same empty 404. The route decrypts nothing. Requires a member session.',
+    'image that cannot be re-encoded — is the same empty 404, and so is a missing or out-of-date `v`: the address must carry the ' +
+    'version marker the memorial read returned (`photoVersion`), and the route refuses any other, so a photo is never served at ' +
+    'an earlier version’s address. The route decrypts nothing. Requires a member session.',
   tags: ['memorial'],
   request: { params: MemberDriveMemorialParamsSchema, query: MemberDriveMemorialPhotoQuerySchema },
   responses: {
     200: { description: 'The photo', content: { 'image/jpeg': { schema: { type: 'string', format: 'binary' } } } },
-    400: errorResponse('Invalid query — `v` that is not the 16-hex version marker, or any other query parameter (`v` itself is ignored)'),
+    400: errorResponse('Invalid query — `v` that is not the 16-hex version marker, or any other query parameter (checked before the session, so a request with no bearer and a malformed query is a 400, not a 401)'),
     401: errorResponse('Authentication required'),
     404: { description: 'Not found (empty body; a token over 100 characters is the router’s own JSON 404)' },
     429: errorResponse('Too many requests — 10 a minute per member'),

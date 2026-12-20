@@ -194,15 +194,19 @@ export async function readMembersAppMemorial(
 /**
  * ⭐ Story 11b.5c (MC4) — the members' app PHOTO route's narrow read: `readPublicMemorialPhotoTarget`'s shape with the drive
  * detail's visible predicate and the MC2 flag on the SHOWN version. ⛔ No decrypt. `null` for every refusal (⇒ the one empty 404).
+ * It ALSO returns the shown version's `submissionId` (`-617` dated note 15): the route recomputes the photo's version marker from
+ * it + the object key and refuses a `?v=` that is not that marker — so a photo is ⛔ never served at the address of an earlier
+ * version. (Same two values `readMembersAppMemorial`'s version carries; the public target's shape is ⛔ unchanged.)
  */
 export async function readMembersAppMemorialPhotoTarget(
   db: Db,
   pariwarId: PariwarId,
   driveToken: string,
-): Promise<{ readonly objectKey: string; readonly mime: MemorialPhotoMime } | null> {
+): Promise<{ readonly objectKey: string; readonly mime: MemorialPhotoMime; readonly submissionId: string } | null> {
   const poolId = await membersAppVisiblePoolId(db, pariwarId, driveToken);
   if (poolId === null) return null;
   const shown = shownMemorialLink(await readMemorialChain(db, { pariwarId, poolId }));
   if (shown === null || !memorialVersionNamesMembersApp(shown.submission.authorisationCopyVersion)) return null;
-  return shownPhotoOfLiveDeceased(db, pariwarId, shown);
+  const photo = await shownPhotoOfLiveDeceased(db, pariwarId, shown);
+  return photo === null ? null : { ...photo, submissionId: shown.submission.submissionId };
 }

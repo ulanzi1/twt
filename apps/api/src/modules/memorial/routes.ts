@@ -114,7 +114,7 @@ export function registerMemorialRoutes(app: FastifyInstance, deps: AppDeps): voi
   r.get(
     '/api/v1/member/drive-detail/:driveToken/memorial-photo',
     {
-      // `?v=` — the version marker the app adds (`-617` note 11); the handler ignores it.
+      // `?v=` — the version marker the app adds (`-617` notes 11 + 15); the handler REFUSES (the empty 404) a missing or stale one.
       schema: { params: MemberDriveMemorialParams, querystring: MemberDriveMemorialPhotoQuery, tags: [MEMORIAL_TAG] },
       config: { rateLimit: membersAppPhotoRate },
       preHandler: [memberSession],

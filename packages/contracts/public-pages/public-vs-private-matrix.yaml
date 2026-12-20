@@ -1370,7 +1370,9 @@ surfaces:
             ⛔ `sahyog-vivran` ONLY among public surfaces — the permission text names *"this member's Sahyog Vivran page,
             which anyone with its link can read"* ⇒ ⛔ not In Memoriam (11b.6), ⛔ not `/sahyog`. (2026-12-19, Story 11b.5c) ⭐ ALSO the members' app drive screen, beside the dead member's name — `2026-10-31-428` item 1 (the rider) and `2026-10-31-432` R1 A: for memorials sent under a permission that names the app (v4+) ONLY, the SAME version, kept in step (the same per-Pariwar publication switch); a native screen, ⛔ not a public web surface, so it adds ⛔ no surface to this matrix.
             (Until 2026-12-19 this read *"⛔ not the member app's drive detail"* — superseded by `-428`'s rider as `-432` R1 A
-            read it.) Taken down at the nominee's request it leaves ⛔ no trace on either (`-393` M1).
+            read it.) Taken down at the nominee's request it leaves ⛔ no trace on the public page and ⛔ none in what the app is told
+            (`-393` M1). ⚠ A photo a member's phone has ALREADY drawn may stay in the phone's image cache until the system clears it —
+            a RECORDED COST of the app surface (Story 11b.5c; ⛔ no server-side remedy: the app cannot evict another pipeline's cache).
       - id: family_memorial_photo
         tier: public
         pii_tier: 1

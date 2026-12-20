@@ -76,7 +76,7 @@ describe('MemberDriveMemorialParams (Story 11b.5c, MC1) — the drive-detail par
   });
 });
 
-describe('MemberDriveMemorialPhotoQuery (Story 11b.5c, `-617` note 11) — the ignored version marker', () => {
+describe('MemberDriveMemorialPhotoQuery (Story 11b.5c, `-617` notes 11 + 15) — the version marker (an absent one is the route\'s 404, not a 400)', () => {
   it('accepts no query or a 16-hex `v`; ⛔ anything else', () => {
     expect(MemberDriveMemorialPhotoQuery.parse({})).toEqual({});
     expect(MemberDriveMemorialPhotoQuery.parse({ v: V })).toEqual({ v: V });

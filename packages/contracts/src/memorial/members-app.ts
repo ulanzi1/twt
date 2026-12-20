@@ -51,8 +51,10 @@ export const MemberDriveMemorialResponse = z
 export type MemberDriveMemorialResponse = z.output<typeof MemberDriveMemorialResponse>;
 
 /**
- * The photo route's query: an optional `v` (the marker above), which the route IGNORES — it only makes the address differ per
- * version. `.strict()` — any other query parameter is a 400 (a shape rejection that tells nothing about any drive).
+ * The photo route's query: `v` (the marker above). Declared optional so that its ABSENCE is the route's own empty 404 — like a
+ * STALE marker (`2026-12-19-617` dated note 15: the route recomputes the marker and refuses any other). `.strict()` — a malformed
+ * `v` or any other query parameter is a 400 (a shape rejection that tells nothing about any drive; Fastify validates it BEFORE the
+ * session guard, so a bearer-less malformed request is 400, ⛔ not 401).
  */
 export const MemberDriveMemorialPhotoQuery = z
   .object({

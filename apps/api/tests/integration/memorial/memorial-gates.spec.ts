@@ -49,7 +49,12 @@ describe.skipIf(!hasDatabase)('memorial — AC19: dark until Row 41 closes (the 
     expect(t.stepUpDelivery.deliveries).toHaveLength(0);
   });
 
-  it('Story 11b.5c — the members’ app routes: the read → `{familyMemorial: null}` (⛔ a 404), the photo → the empty 404; a bearer-less read is still 401', async () => {
+  // ⚠ WHAT THIS LEG PROVES (code review 2026-12-20): that the two routes exist and answer their dark SHAPES with the surface dark —
+  // the read `200` with the null bytes (⛔ a 404), the photo the empty 404 — and that the session guard runs first. It does ⛔ NOT
+  // prove the memorial SWITCH produced them: this world holds no memorial (the Send is dark), so a switch-ON app answers the same
+  // for a drive with none. The switch's own proof is `members-app.spec.ts` AC1 (xi) — a seeded memorial that is 200 with a
+  // control, then `null` / 404 through a SECOND app with the switch off — and a mutant (the switch lines removed) turns THAT RED.
+  it('Story 11b.5c — the members’ app routes answer their dark shapes: the read → `{familyMemorial: null}` (⛔ a 404), the photo → the empty 404; a bearer-less read is still 401', async () => {
     const w = await seedMemorialWorld(t);
     const [p] = await rows<{ public_token: string }>(t, `SELECT public_token FROM pools WHERE pool_id = $1`, [w.poolId]);
     const base = `/api/v1/member/drive-detail/${p!.public_token}`;

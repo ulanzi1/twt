@@ -105,9 +105,25 @@ describe.skipIf(!hasDatabase)('Story 11b.5c — the memorial on the members’ a
   /** The viewer's bearer for `app` — each app signs with its OWN ephemeral keys, so the switch-off app needs its own token. */
   const viewerFor = (w: World, app: TestApp) => (app === t ? w.viewer : memberToken(app, randomUUID(), w.pariwarId));
   const memberRead = (w: World, app: TestApp = t, token = viewerFor(w, app)) => memberInject(app, 'GET', MEMORIAL(w.driveToken), { token });
-  /** `token: null` ⇒ ⛔ no bearer at all. */
-  const memberPhoto = (w: World, app: TestApp = t, token: string | null = viewerFor(w, app), driveToken = w.driveToken, query = '') =>
-    app.app.inject({ method: 'GET', url: `${PHOTO(driveToken)}${query}`, headers: token === null ? {} : { authorization: `Bearer ${token}` } });
+  /**
+   * The photo route fails closed on its version marker (`-617` note 15), so the helper sends `?v=` by default: the marker the
+   * memorial read returns NOW (the owner's viewer, on the switch-ON app), else the LAST ONE seen for that world — a leg that
+   * hides the memorial (switch off, v3, left out…) still sends a once-valid marker, so its 404 is the rule under test and ⛔ not
+   * the missing marker. An explicit `query` (even `''`) is sent as given; `token: null` ⇒ ⛔ no bearer at all.
+   */
+  const lastMarker = new WeakMap<World, string>();
+  async function currentMarker(w: World): Promise<string> {
+    const fresh = (await memberRead(w)).body?.photoVersion as string | null | undefined;
+    if (typeof fresh === 'string') lastMarker.set(w, fresh);
+    const marker = lastMarker.get(w);
+    return marker === undefined ? '' : `?v=${marker}`;
+  }
+  const memberPhoto = async (w: World, app: TestApp = t, token: string | null = viewerFor(w, app), driveToken = w.driveToken, query?: string) =>
+    app.app.inject({
+      method: 'GET',
+      url: `${PHOTO(driveToken)}${query ?? (await currentMarker(w))}`,
+      headers: token === null ? {} : { authorization: `Bearer ${token}` },
+    });
   const publicPhoto = (w: World) => t.app.inject({ method: 'GET', url: `${PUBLIC_PAGE(w)}/memorial-photo` });
   async function publicMemorial(w: World, app: TestApp = t): Promise<unknown> {
     const r = await app.app.inject({ method: 'GET', url: PUBLIC_PAGE(w) });
@@ -488,7 +504,7 @@ describe.skipIf(!hasDatabase)('Story 11b.5c — the memorial on the members’ a
 
   // ── The verifier legs (validation 2026-12-20) ────────────────────────────────────────────────────────────────────────────
   describe('`-617` note 11 — the photo address carries the shown version', () => {
-    it('the marker is stable for one version, changes when a newer version with another photo is approved, and is ⛔ never the id or the key; the route ignores `?v=` and refuses a malformed one', async () => {
+    it('the marker is stable for one version, changes when a newer version with another photo is approved, and is ⛔ never the id or the key; the route serves only the marker it would compute NOW (note 15) and refuses a malformed one', async () => {
       const w = await world();
       const a = await sendVersion(w, [...sendFields({ body: BODY, altText: ALT }), photoPart()]);
       await decide(w, a, withOmission);
@@ -506,11 +522,31 @@ describe.skipIf(!hasDatabase)('Story 11b.5c — the memorial on the members’ a
       // A Trust withdraw-approval of the newer version falls back to the older one ⇒ its marker comes back.
       await withdrawApproval(w, second);
       expect((await memberRead(w)).body.photoVersion).toBe(first);
-      // The route ignores the marker's value (any well-formed one serves the shown photo) and refuses a malformed one.
+      // Note 15 — the route serves the photo only at the marker it would compute now (the shown version's), the empty 404 otherwise.
       expect((await memberPhoto(w, t, w.viewer, w.driveToken, `?v=${first}`)).statusCode).toBe(200);
-      expect((await memberPhoto(w, t, w.viewer, w.driveToken, '?v=0000000000000000')).statusCode).toBe(200);
+      expectEmpty404(await memberPhoto(w, t, w.viewer, w.driveToken, '?v=0000000000000000'));
+      expectEmpty404(await memberPhoto(w, t, w.viewer, w.driveToken, `?v=${next}`));
+      expectEmpty404(await memberPhoto(w, t, w.viewer, w.driveToken, ''));
+      // A malformed `v`, or any other parameter, is a 400 (a shape rejection, ⛔ not the 404).
       expect((await memberPhoto(w, t, w.viewer, w.driveToken, '?v=not-hex')).statusCode).toBe(400);
       expect((await memberPhoto(w, t, w.viewer, w.driveToken, '?x=1')).statusCode).toBe(400);
+    });
+
+    it('note 15 — the race: a version change between the read and the photo request ⇒ the OLD marker is refused (⛔ the new bytes never sit at the old address); a withdraw-approval brings the old marker back and it serves again', async () => {
+      const w = await world();
+      const a = await sendVersion(w, [...sendFields({ body: BODY, altText: ALT }), photoPart()]);
+      await decide(w, a, withOmission);
+      const first = (await memberRead(w)).body.photoVersion as string;
+      expect((await memberPhoto(w, t, w.viewer, w.driveToken, `?v=${first}`)).statusCode).toBe(200); // the control
+      const b = await sendVersion(w, [...sendFields({ body: 'नया।', altText: ALT }), photoPart()]);
+      await decide(w, b);
+      // The app's read said `first`; the Trust approved B; the photo request now arrives at the old address.
+      expectEmpty404(await memberPhoto(w, t, w.viewer, w.driveToken, `?v=${first}`));
+      const next = (await memberRead(w)).body.photoVersion as string;
+      expect((await memberPhoto(w, t, w.viewer, w.driveToken, `?v=${next}`)).statusCode).toBe(200);
+      await withdrawApproval(w, b);
+      expectEmpty404(await memberPhoto(w, t, w.viewer, w.driveToken, `?v=${next}`));
+      expect((await memberPhoto(w, t, w.viewer, w.driveToken, `?v=${first}`)).statusCode).toBe(200);
     });
 
     it('words only ⇒ `photoVersion: null` beside the memorial', async () => {

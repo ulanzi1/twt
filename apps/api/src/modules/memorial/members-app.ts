@@ -15,7 +15,9 @@
 // byte, an unknown token, a `spawned` pool, another Pariwar's drive — exactly the drive detail's own 404 set, so it reveals
 // nothing new); `200 {familyMemorial: null}`, byte-identical, for every hidden memorial (the memorial switch off, ⛔ no shown
 // version, an earlier permission, the publication switch off, a take-down, an erased member, a bad envelope, nothing left).
-// The photo route answers ONE empty 404 for every refusal (⛔ never JSON — an image request).
+// The photo route answers ONE empty 404 for every refusal (⛔ never JSON — an image request) — a missing or stale `?v=` marker
+// included (`-617` note 15). The ONE departure: a malformed / extra query is `400` — Fastify validates the query BEFORE the session
+// guard (so a bearer-less malformed request is 400, ⛔ not 401, and skips the limit hook); it names nothing about any drive.
 //
 // ⚠ MC10 — A NAMED DEPARTURE FROM MA11: every other AUTHENTICATED memorial read that decrypts writes one read line
 // (`memorial.member.read` / `.review.read` / `.takedown.read`). This one writes ⛔ none: the content is exactly what the
@@ -27,7 +29,7 @@
 
 import { createHash } from 'node:crypto';
 
-import type { MemberDriveMemorialParams, MemberDriveMemorialResponse } from '@twt/contracts';
+import type { MemberDriveMemorialParams, MemberDriveMemorialPhotoQuery, MemberDriveMemorialResponse } from '@twt/contracts';
 import { ids, memorial, member as memberDomain } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
@@ -43,13 +45,14 @@ import { memorialNotFound } from './handlers.js';
 const NO_MEMORIAL: MemberDriveMemorialResponse = { familyMemorial: null, photoVersion: null };
 
 /**
- * `2026-12-19-617` dated note 11 — the shown photo's opaque version marker: 16 hex of a SHA-256 over the shown version and its
- * stored object (⛔ either one on the wire). The app puts it in the photo address, so Android's image pipeline (which caches by
- * address, whatever `Cache-Control` says) can ⛔ never redraw an earlier version's photo after the photo shown changed.
+ * `2026-12-19-617` dated notes 11 + 15 — the shown photo's opaque version marker: 16 hex of a SHA-256 over the shown version and
+ * its stored object (⛔ either one on the wire). The app puts it in the photo address, so Android's image pipeline (which caches
+ * by address, whatever `Cache-Control` says) can ⛔ never redraw an earlier version's photo after the photo shown changed — and
+ * the photo route REFUSES an address whose marker is ⛔ not the one it would compute now (note 15), so a version change between
+ * the read and the photo request can ⛔ never put the NEW photo's bytes at the OLD address.
  */
-function photoVersionOf(shown: memorial.PublicMemorialVersion): string | null {
-  if (shown.photo === null) return null;
-  return createHash('sha256').update(`${shown.submissionId}\n${shown.photo.objectKey}`).digest('hex').slice(0, 16);
+function photoVersionOf(submissionId: string, objectKey: string): string {
+  return createHash('sha256').update(`${submissionId}\n${objectKey}`).digest('hex').slice(0, 16);
 }
 
 export function createMembersAppMemorialHandlers(deps: AppDeps) {
@@ -97,14 +100,16 @@ export function createMembersAppMemorialHandlers(deps: AppDeps) {
         surface: 'members-app',
       });
       if (familyMemorial === null) return NO_MEMORIAL;
-      return { familyMemorial, photoVersion: familyMemorial.photo === null ? null : photoVersionOf(shown) };
+      const photoVersion =
+        familyMemorial.photo === null || shown.photo === null ? null : photoVersionOf(shown.submissionId, shown.photo.objectKey);
+      return { familyMemorial, photoVersion };
     },
 
     /**
      * GET …/drive-detail/:driveToken/memorial-photo — MC4. DECRYPT-FREE (like the public photo route), so it can ⛔ not know that
      * the read dropped the memorial for a bad envelope — the app asks for it only when the read returned a photo. EVERY refusal
-     * is the same empty 404; the read is wrapped so a throw (a NUL that slipped through, a DB fault) is that 404 too — ⛔ never the
-     * public route's bare `try/finally`. `Cache-Control: private` — a shared cache must ⛔ never key a member route.
+     * is the same empty 404 — a missing or stale `?v=` marker too (note 15); the read is wrapped so a throw (a NUL that slipped
+     * through, a DB fault) is that 404 too — ⛔ never the public route's bare `try/finally`. `Cache-Control: private` — a shared cache must ⛔ never key a member route.
      */
     async memorialPhoto(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
       const pariwarIdStr = memberPariwar(request);
@@ -114,7 +119,7 @@ export function createMembersAppMemorialHandlers(deps: AppDeps) {
       if (driveToken.includes('\u0000')) return refuse();
       const pariwarId = ids.pariwarId(pariwarIdStr);
 
-      let target: { readonly objectKey: string; readonly mime: string } | null = null;
+      let target: { readonly objectKey: string; readonly mime: string; readonly submissionId: string } | null = null;
       try {
         const scopeTx = await openScopeTx(deps, pariwarIdStr);
         let ok = false;
@@ -130,6 +135,11 @@ export function createMembersAppMemorialHandlers(deps: AppDeps) {
         return refuse();
       }
       if (target === null) return refuse();
+      // `-617` note 15 — FAIL CLOSED on the version marker: the address must name the photo shown NOW. An absent `v` (a hand-made
+      // request) or a stale one (the Trust changed the shown version between the app's read and this request) is the same empty
+      // 404 — so the new photo's bytes are ⛔ never cached by the phone at the old version's address.
+      const { v } = request.query as MemberDriveMemorialPhotoQuery;
+      if (v === undefined || v !== photoVersionOf(target.submissionId, target.objectKey)) return refuse();
 
       let stored: Uint8Array | null;
       try {

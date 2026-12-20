@@ -205,7 +205,8 @@ describe.skipIf(!hasDatabase)('Story 11b.5c — the members’ app memorial read
       await enterAppScope(client, d4.pariwarId);
       const pub4 = await readPublicMemorialPhotoTarget(tx, d4.pariwarId, d4.driveToken);
       expect(pub4).toMatchObject({ mime: 'image/jpeg' });
-      expect(await readMembersAppMemorialPhotoTarget(tx, d4.pariwarId, d4.driveToken)).toEqual(pub4);
+      // Note 15 — the members' target is the public one PLUS the shown version's submission id (the marker's input).
+      expect(await readMembersAppMemorialPhotoTarget(tx, d4.pariwarId, d4.driveToken)).toEqual({ ...pub4, submissionId: d4.versions[0] });
       expect(await readPublicMemorialPhotoTarget(tx, d3.pariwarId, d3.driveToken)).toMatchObject({ mime: 'image/jpeg' });
       expect(await readMembersAppMemorialPhotoTarget(tx, d3.pariwarId, d3.driveToken)).toBeNull();
     });

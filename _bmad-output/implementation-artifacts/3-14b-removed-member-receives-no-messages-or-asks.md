@@ -13,7 +13,14 @@ Status: in-progress
      filter (row `3-14b`)"*) name the row. The scope lives in decision `2026-12-12-584` item 3 (Trustee-ratified, Q3 A), the 3.14 note's Q3,
      `-587` item 9 (order: after 3.19 — MET: row `3-19` is done, landed 2026-12-13, PR #393; its rewritten tick is on `main`), `-589` (3.14a's coordination),
      the `sprint-status.yaml` comment block above row `3-14b-…` (cite by row block, never by line number), `deferred-work.md` `3.14-N5` and
-     roster Row 66 leg (c). Task 0.6 adds the missing `epics.md` block (3.14a's Task 0.6 precedent). -->
+     roster Row 66 leg (c). Task 0.6 adds the missing `epics.md` block (3.14a's Task 0.6 precedent) — DONE 2026-12-19, `epics.md` ~:2185.
+     Code facts below were traced at `d57ef856` and RE-TRACED on `origin/main` `23466be5` (2026-12-20): ~95 cites still hold; the moved and
+     changed ones are corrected in place. -->
+
+<!-- ⭐ STATUS AT A GLANCE (for the dev agent): Task 0 is COMPLETE. DL1–DL10 are ANSWERED (all A, `-613`); the three Panel confirms
+     (DL5, DL7, DL8) are RULED — `2026-12-19-618`, Q1 A / Q2 A / Q3 A, every answer what this story builds. ⛔ re-ask, re-route or
+     re-record any of it. Next: Task 1. Wording below that still reads "PROPOSED", "confirm" or "routed, unanswered" describes what
+     Task 0 did; the ruling is `-618`. -->
 
 ## Story
 
@@ -46,9 +53,9 @@ which selects by `members.state`, reaches a removed member exactly as it reaches
 |---|---|---|---|
 | 1 | News dispatch | `packages/domain/src/news-blog/audience.ts` `resolveAudienceMemberIds` — `members-all` arm (~:117-124), `state` arm (~:181-198); 3.14a's death conjunct ends each `and(…)` (~:122, ~:197); doc ~:99-102 *"Row `3-14b` adds a sibling conjunct."* Called by `apps/jobs/src/scheduler/news-publish.ts` (~:193) | `active` / `active-in-grace`, no standing death report |
 | 2 | Survey dispatch | `packages/domain/src/surveys/read.ts` `resolveSurveyAudienceMemberIds` — fast path (~:295-308, death conjunct ~:304), geo path (~:325-345, ~:343); "ONE AUTHORITY" header ~:247-265 (*"its own conjunct in BOTH queries below, never a rule inside the predicate"*) | the same |
-| 3 | Renewal reminders (3.8, rewritten by 3.19, guarded by 3.14a) | `packages/domain/src/member/renewal-scheduler.ts` `runRenewalLifecycleTick` — step (b) `const deathReported = await lockAndReadDeathReport(…)` (~:406); step (3) offset loop (~:465-482), the 3.14a guard (~:470-473) before `remindersDue.push` (~:474); `RenewalTickResult.deathReported` (~:116-123: *"row `3-14b` adds its own exclusion, ⛔ to this list"*). Jobs glue `apps/jobs/src/member-renewal-lifecycle.ts` (info line ~:236-254, return object ~:290-303) | every due member on `P + 30 / 60 / 75 / 89`, where the fee is required |
-| 4 | "People who know me" (6.36 family; live, unflagged — `apps/api/src/server.ts` ~:331-333) | `packages/domain/src/member/known-people.ts` — USER side `knownPeopleCallerSql` (~:124-126) via `isKnownPeopleCaller` (~:129-134), every route's ONE gate (`askKnownPerson` ~:429, `answerKnownPersonRequest` ~:709, `removeKnownPerson` ~:739, `withdrawKnownPerson` ~:755, `chargeContactMatch` ~:209, `chargeKnownPersonAsk` ~:230; the API envelope `apps/api/src/modules/known-people/handlers.ts` ~:129, ~:242, ~:304; prompts `known-people-prompts.ts` ~:94); ASKED side `knownPersonEligibleSql` (~:108-112: `matchedContactPositions` ~:299, the ask check ~:453-455); asks already sent by a now-ineligible namer hidden (`listRequestsNamingMe` ~:663-666) and refused (the answer UPDATE ~:714-720) | user: `active`, not named by any claim; asked: `active` / `active-in-grace`, not named, not the caller |
-| 5 | Nominee-link answering (6.36b/e) | `packages/domain/src/nominee/member-links.ts` `nomineeLinkAnswererSql` (~:372-374) via `isNomineeLinkAnswerer` (~:377-382) — the domain answer gate (`answerNomineeLinkRequest` ~:494-511, gate ~:499) and the API envelope (`apps/api/src/modules/nominee-links/handlers.ts` ~:92, ~:152-153, ~:180); `listNomineeLinkRequests` (~:444-482) itself has NO gate. ⚠ A THIRD user of the SQL: the DPDP data export's `listed` column — `getNomineeLinksForExport` (~:625-632) ← `data-export/assemble.ts` ~:456, served off-portal to a terminated member (Story 10.21) — DL9 | `active` / `active-in-grace`, not named by any claim |
+| 3 | Renewal reminders (3.8, rewritten by 3.19, guarded by 3.14a) | `packages/domain/src/member/renewal-scheduler.ts` `runRenewalLifecycleTick` — step (b) `const deathReported = await lockAndReadDeathReport(…)` (~:406); step (3) offset loop (~:465-482), the 3.14a guard (~:470-473) before `remindersDue.push` (~:474); `RenewalTickResult.deathReported` (~:116-123: *"row `3-14b` adds its own exclusion, ⛔ to this list"*). Jobs glue `apps/jobs/src/member-renewal-lifecycle.ts` (the `getLogger().info` payload ~:236-255, return object ~:291-304) | every due member on `P + 30 / 60 / 75 / 89`, where the fee is required |
+| 4 | "People who know me" (6.36 family; live, unflagged — `apps/api/src/server.ts` ~:378, `registerKnownPeopleModule`; nominee links ~:384) | `packages/domain/src/member/known-people.ts` — USER side `knownPeopleCallerSql` (~:124-126) via `isKnownPeopleCaller` (~:129-134), every route's ONE gate (`askKnownPerson` ~:429, `answerKnownPersonRequest` ~:709, `removeKnownPerson` ~:739, `withdrawKnownPerson` ~:755, `chargeContactMatch` ~:209, `chargeKnownPersonAsk` ~:230; the API envelope `apps/api/src/modules/known-people/handlers.ts` ~:129, ~:242, ~:304; prompts `known-people-prompts.ts` ~:94); ASKED side `knownPersonEligibleSql` (~:108-112: `matchedContactPositions` ~:299, the ask check ~:453-455); asks already sent by a now-ineligible namer hidden (`listRequestsNamingMe` ~:663-666) and refused (the answer UPDATE ~:714-720) | user: `active`, not named by any claim; asked: `active` / `active-in-grace`, not named, not the caller |
+| 5 | Nominee-link answering (6.36b/e) | `packages/domain/src/nominee/member-links.ts` `nomineeLinkAnswererSql` (~:372-374) via `isNomineeLinkAnswerer` (~:377-382) — the domain answer gate (`answerNomineeLinkRequest` ~:494-511, gate ~:499) and the API envelope (`apps/api/src/modules/nominee-links/handlers.ts` ~:92, ~:152-153, ~:180); `listNomineeLinkRequests` (~:444-482) itself has NO gate. ⚠ A THIRD user of the SQL: the DPDP data export's `listed` column — `getNomineeLinksForExport` (~:609-632) ← `data-export/assemble.ts` ~:456, served off-portal to a terminated member (Story 10.21) — DL9 | `active` / `active-in-grace`, not named by any claim |
 | 6 | Peer-mesh death asks (6.27c) | `packages/domain/src/claim/peer-mesh-read.ts` `peerMeshEligibleMemberSql` (~:511-527; doc ~:507 *"a member under a moderation SUSPENSION stays eligible (6.27a F3)"*) — read at SELECTION (`getPeerMeshWorkplaceSnapshot` ~:626, `getPeerMeshNamedSnapshot` ~:671), at SEND (`claim/peer-mesh-request.ts` `readPeerMeshRequestEligibility` ~:172-212, from `beginPeerMeshRequest` ~:433-448), at REPLACEMENT (`insertPeerMeshReplacementPing` ~:242) and at the WhatsApp reminder's recheck (`claim/peer-mesh-wa-reminder.ts` ~:381) | `active`, no standing report, an identity row, not the deceased / a filer / a nominee |
 
 Readers 1, 2 and 6 run in `apps/jobs` on the BYPASSRLS service login ([[feedback_story_validate_footguns]] #83 (b)); readers 4 and 5 run in
@@ -64,7 +71,7 @@ walk (`-128` rungs; `-130`: production only, `super_admin`, after a staging rehe
 flag is `off`. Termination
 revokes the member's refresh tokens (`member-moderation/handlers.ts` ~:432), but a fresh OTP login gets a normal session; and even with the flag
 on, an access JWT issued before the termination lives up to `MEMBER_ACCESS_TTL_MS` (15 min, `apps/api/src/config.ts` ~:422; *"there is no
-denylist"*, ~:105). The Niyamavali says so in terms — §8.4a (~:216): *"authenticated access is ended by a control that is **built but not enabled**;
+denylist"* — `member-auth.handlers.ts` ~:105, `member-auth.repo.ts` ~:446). The Niyamavali says so in terms — §8.4a (~:216): *"authenticated access is ended by a control that is **built but not enabled**;
 until it is enabled, a terminated member retains portal access."* So at `d57ef856` EVERY reader above — user sides and asked sides alike — bites on
 every removed member, and a removed member who signs in can still pay and still reads the in-app surfaces this story does not change ("Surfaces this
 story does NOT change", DL8). §8.4's *"ending all membership privileges and authenticated member access"* is the rule; its access half is not yet
@@ -134,9 +141,10 @@ its words):
   status is `terminated` (a restoration ends it). It applies to ANY such member, ⛔ only one whose lock-in ended."* — consistent with `-581`'s ruled
   *"a member under the Trust's termination overlay"*, and widening the question as put (*"during their lock-in"*) to option A's unqualified *"A removed
   member"*; the AI-7-2 supersession for `peer-mesh-read.ts` only; and the build note *"the 3.8 renewal steps"* (DL5).
-- **OUR reading — "is not sent news, surveys" means the PUSHES** (news and survey dispatch). The in-app news feed, the open-survey list and the
-  Home cards are unchanged for a removed member who signs in (they can, today — above). ⚠ Reading "sent" as pushes only narrows option A's bold
-  *"A removed member gets none of them"* — DL8 (a non-blocking Panel confirm; `3.14b-D2`).
+- **The Panel's reading (`2026-12-19-618` Q3 A — first ours, `-613` item 3 (b), now RULED) — "is not sent news, surveys" means the PUSHES** (news
+  and survey dispatch). As put and ratified: *"Only the pushes stop. The news feed, the survey list and the fee cards inside the app stay as they are
+  until the sign-in switch is turned on."* `-618`'s gloss on the member sentence: *"under Q3 A, "get" means what the Trust sends to the phone."* The
+  gap stays recorded as `3.14b-D2` (OPEN, its trigger as written). Code comments that state this reading cite `-618` Q3 A, ⛔ "our reading".
 - **OUR reading — "cannot use "people who know me"" covers every act that REACHES ANOTHER PERSON** (ask, match, answer, the home prompts that
   invite them) — and *"(both sides)"* (the build note) means the removed person can also not be matched or asked, and an ask they sent before
   removal is no longer shown or answerable (the death rule's existing shape at ~:666 / ~:719). Seeing their own lists and the two EXITS —
@@ -164,9 +172,11 @@ false for `terminated`, `payload.ts` ~:55; `assignable-roster.ts` reads it alone
 member is paid. Three edges reach a benefit or another member, each named in its DL:
 - **DL5 (A):** a member graced and lapsed while removed, and later RESTORED (§8.4 ~:190), is lapsed and not covered until they pay (`-588` Q3 A) —
   and the reminder they did not get was the warning that protects eligibility (`-589`'s Policy meaning). ⛔ shown to the Panel (`-584`'s cost
-  names only the death ask) ⇒ a non-blocking confirm.
+  names only the death ask) ⇒ put to the Panel and ACCEPTED: `-618` Q1 A (*"A member who is removed, lapses while removed, and is
+  then restored is not covered until they pay"*).
 - **DL7 (A):** a member who named a since-removed person sees `unavailable` and a replace prompt; a replacement they make can surface as a staff
-  signal on a later claim (`getPeerMeshNamedChangeBeforeFiling`, `-331` SC1 A — a signal, ⛔ a gate, `-263` FQ10).
+  signal on a later claim (`getPeerMeshNamedChangeBeforeFiling`, `-331` SC1 A — a signal, ⛔ a gate, `-263` FQ10). RULED: `-618` Q2 A (*"No longer
+  available"* and an invitation to name someone else).
 - **The ratified cost to ANOTHER member's family:** *"A removed member who knew a deceased member can no longer be asked about them"* (`-584` item 3).
 
 **The one sentence, in the member's terms — quoted from `-584`'s Policy meaning (the session's AI-10-1 sentence inside a ratified entry — ⛔ shown
@@ -175,7 +185,8 @@ to the Panel; consistent with option A as put) (⛔ re-worded):**
 
 Plus, for a suspended member (`-584` item 3, A as put): *"A suspended member — still a member, waiting for a decision — is unchanged."* Under DL8
 (A) the sentence is true of what the Trust SENDS; a removed member who signs in still reads the in-app feed and cards until `3.14b-D2` or the
-`termination_access_block` flip — Task 0.2b re-reads this note against BigDev's DL5 / DL7 / DL8 answers.
+`termination_access_block` flip. Re-read against the answers at Task 0.2b (all A) and the Panel's ruling (`-618`, Q1 A / Q2 A / Q3 A — *"⛔ new
+  predicate. The member sentence stays `-584`'s … under Q3 A, "get" means what the Trust sends to the phone"*): unchanged.
 
 **Checked against the Niyamavali? YES, at creation (2026-12-14, `/Users/dev/Developer/projects/TWT/docs/legal/niyamavali.md` — the private corpus,
 [[project_legal_corpus_private_repo_split]]):** **§8.4 CONSISTENT in rule** (~:186: *"Termination ends membership, not history … while ending all
@@ -184,10 +195,9 @@ under §8.7 — matches "a restoration ends it"); **§8.4a (~:216): access NOT y
 terminated member retains portal access"*; §8.8 (appeal directs, does not perform, a restore — matches the event-type filter); R10(B) (~:164, the
 in-app surface is the channel of record) — NOT moot: a removed member can still sign in, so the in-app surfaces still reach them (DL8). Nothing on
 news, surveys, reminders or notices to a removed person. The Niyamavali is a rulebook, not ratified — it never blocks
-([[feedback_niyamavali_rulebook_not_spec]]). Task 0.3 re-reads it and records the result in the decision entry.
+([[feedback_niyamavali_rulebook_not_spec]]). Task 0.3 re-read it 2026-12-19 and recorded the same result in `-613` item 5.
 
-⚠ If BigDev picks DL3 (B) (the shared known-people predicates edited in place), nominee-link MARKING changes too — a declarer could no longer link
-a removed member as their nominee: Task 0.2b re-runs this note for the nominee path before any code. DL9 (A) and AC6's `hiddenWhileOpen` change
+DL3 is (A) (`-613`): the shared known-people predicates are NOT edited, so nominee-link MARKING is unchanged — this note needed no nominee re-run. DL9 (A) and AC6's `hiddenWhileOpen` change
 what a DPDP export says — each by applying an existing ruled rule (`-399` call 2; `-334` / `-335` call 1: the export follows the app's list).
 
 ## Acceptance Criteria
@@ -237,12 +247,17 @@ what a DPDP export says — each by applying an existing ruled rule (`-399` call
    reminder; (b) a SUSPENDED member at P + 30 ⇒ the reminder is pushed, `removed` empty; (c) removed at P + 2 d ⇒ `removed` does NOT hold them —
    and the leg proves the member REACHED step (3): `member.grace_entered` is on their stream and `neverPaid` / `noAnchor` / `paidInGrace` do not
    hold them (3.14a AC3 b's shape — a never-paid fixture lands in `neverPaid` and the leg would pass doing nothing); (d) removed AND a standing
-   death report at P + 30 ⇒ in `deathReported`, NOT in `removed`, no reminder; (e) restored at P + 30 ⇒ reminder pushed. (c) kills the "guard
-   hoisted out of the offset match" mutant; (d) the "removed guard before the death guard" mutant (Task 6.2).
+   death report at P + 30 ⇒ in `deathReported`, NOT in `removed`, no reminder; (e) restored at P + 30 ⇒ reminder pushed; (f) the Pariwar binding
+   (checklist family 3 — the tick runs on the BYPASSRLS jobs login, like readers 1, 2 and 6): a member of Pariwar A at P + 30 whose stream carries a
+   suspend + terminate pair tagged `pariwar_id = B` (AC1 (g)'s fixture), the tick run **as superuser** with `pariwarIds: [A]` ⇒ the reminder IS
+   pushed and `removed` does not hold them (pre-check `isMemberRemoved(B, m)` true, `(A, m)` false). (c) kills the "guard hoisted out of the offset
+   match" mutant; (d) the "removed guard before the death guard" mutant; (f) the Pariwar-binding mutant (Task 6.2).
 5. **The jobs glue reports it, without an alarm.** `apps/jobs/src/member-renewal-lifecycle.ts` adds `removed: result.removed.length` to the
-   `console.info` JSON (beside `deathReported`) AND the worker's return object; the header's "⛔ an alarm for …" sentence names it.
+   `getLogger().info({ component: 'jobs', …, deathReported, … }, 'member-renewal-lifecycle')` payload (~:236-255 — Story 14.7a moved jobs onto
+   `@twt/logger`; beside `deathReported`) AND the worker's return object (~:291-304); the header's "⛔ an alarm for …" sentence names it.
    `apps/jobs/tests/member-renewal-lifecycle-wrapper.test.ts`: `emptyResult()` gains `removed: []` (else `tsc` fails — `tests/**` is in the
-   tsconfig), the R15 all-distinct leg a non-zero `removed` and its `toEqual` the key, and the 3.14a `console.info` spy leg asserts `removed` too.
+   tsconfig), the R15 all-distinct leg a non-zero `removed` and its `toEqual` the key, and the 3.14a captured-logger leg (~:157-169 — `captureLogs()` from `apps/jobs/tests/_captured-logs.ts` (imported as `./_captured-logs.js`), the line found by
+   `msg === 'member-renewal-lifecycle'`, read through `payload[…]`) asserts `removed` too. ⛔ `vi.spyOn(console, 'info')` — nothing logs there now.
 6. **"People who know me" — both sides (DL3 (A), DL7 (A), DL10 (A)).** In `member/known-people.ts`, two NEW exported compositions (⛔ edit the two
    shared predicates — nominee links import them, DL3):
    - `knownPeopleUserSql(m)` = `knownPeopleCallerSql(m)` AND ``notRemovedSql(sql`${m}.pariwar_id`, sql`${m}.member_id`)`` + `isKnownPeopleUser(db,
@@ -284,13 +299,13 @@ what a DPDP export says — each by applying an existing ruled rule (`-399` call
    `apps/api/tests/integration/known-people/known-people.spec.ts` and `packages/domain/tests/integration/data-export/data-export.spec.ts` — each with
    a suspended control (seeded as an `events_log` suspension EVENT — AC8's ⚠) and a pre-check:
    - **domain:** `isKnownPeopleUser` false; ask / ask-charge / answer and a `known_people`-purpose match each return `not_available`;
-     `readKnownPeoplePrompts` returns `canNamePeople`, `transferReview`, `replaceNeeded` and `campaign` false — the workplace flags (`noWorkplace`,
+     `readKnownPeoplePrompts` returns `canNamePeople`, `transferReview` and `replaceNeeded` false and `campaign` `null` (it is `{ campaignId } | null`, ~:177-180) — the workplace flags (`noWorkplace`,
      `hasWorkplace`, `suggestedWorkplace`) depend on posting (`postingOk`, ~:158-161), ⛔ the caller, and are unchanged; remove and withdraw SUCCEED
      (DL10 (A) pinned);
    - **API** (paths under `KNOWN_PEOPLE_BASE`, `known-people/routes.ts`): one idempotent ask and one answer each return the ONE 403; a removed member
      REPLAYING an earlier idempotency key gets the refusal (#76 (a)); the list `GET` and `GET …/requests` answer 200 (DL10 (A)) — the requests list
-     without the still-`asked` rows naming the removed caller; the remove / withdraw routes succeed; the prompts route answers 200 with the four
-     caller flags false;
+     without the still-`asked` rows naming the removed caller; the remove / withdraw routes succeed; the prompts route answers 200 with the three
+     caller booleans false and `campaign` `null`;
    - a `nominee_link`-purpose match by a removed declarer succeeds and a removed target IS matched for that purpose (DL3 (A) pinned — the purpose
      split cannot drift); a removed person absent from a `known_people` match and refused as an ask target; a pending ask from a namer since removed
      hidden, unanswerable, and exported `ended` with no name; an accepted link to a person since removed reads `unavailable` on all four callers; a
@@ -298,9 +313,9 @@ what a DPDP export says — each by applying an existing ruled rule (`-399` call
 7. **Nominee-link answering (DL9 (A)).** `nomineeLinkAnswererSql` (`nominee/member-links.ts` ~:372-374) gains
    ``notRemovedSql(sql`${m}.pariwar_id`, sql`${m}.member_id`)`` IN PLACE. It has THREE users, and all three follow: `isNomineeLinkAnswerer`
    (~:377-382 → the domain answer gate ~:499 and the API envelope `nominee-links/handlers.ts` ~:92, ~:152, ~:180) and the DPDP export's `listed`
-   column (`getNomineeLinksForExport` ~:625-632 ← `data-export/assemble.ts` ~:456). So a removed member's export reads their live `namedBy` marks as
+   column (`getNomineeLinksForExport` ~:609-632, the answerer SQL at ~:631 ← `data-export/assemble.ts` ~:456). So a removed member's export reads their live `namedBy` marks as
    `ended`, no name (`shapeNomineeLinkExport` ~:588-604) — the export following the app, as `-399` call 2 rules: *"the declarer's name is exported ⛔
-   only on a row the app lists to the marked member"* (the function's own doc, ~:619-621: *"`listed` is the app's rule for the request list"*). Its
+   only on a row the app lists to the marked member"* (the function's own doc, ~:613-615: *"`listed` is the app's rule for the request list"*). Its
    doc names Story 3.14b and `-584` Q3 A, and notes that a removed member can still be MARKED (DL3 (A)) — the request then waits. Legs — homes
    `packages/domain/tests/integration/nominee/member-links.spec.ts`, `apps/api/tests/integration/nominee/nominee-member-link.spec.ts`,
    `packages/domain/tests/integration/data-export/data-export.spec.ts`: `isNomineeLinkAnswerer` false and the domain answer refused; `GET /requests`
@@ -347,8 +362,8 @@ what a DPDP export says — each by applying an existing ruled rule (`-399` call
      self-exclusion, a non-vacuity assertion, planted positive controls): in `packages/*/src` and `apps/*/src`, a non-comment use of
      `MODERATION_ACTION_EVENT_TYPES.terminate` (also the bracket form `MODERATION_ACTION_EVENT_TYPES['terminate']` and a destructured `{ terminate }`
      from it — one planted positive control per spelling) or the literal `'member.moderation.terminated'` appears only in an ALLOW-LIST written down
-     with its expected COUNT and a class per file. At `d57ef856` exactly six files hit (grepped 2026-12-14, recounted by the validate pass):
-     DEFINITIONS / REGISTRY — `member/moderation/status.ts` ×3 (~:81, ~:92, ~:99), `packages/events/src/registry.ts` ×2 (~:155, ~:156),
+     with its expected COUNT and a class per file. At `d57ef856` exactly six files hit (grepped 2026-12-14, recounted by the validate pass; the SAME six files and counts on `origin/main` `23466be5`, 2026-12-20 — no hit in `apps/*/src`, no bracket or destructured spelling; `write.ts` ~:310's dynamic `MODERATION_ACTION_EVENT_TYPES[input.action]` matches none of the three spellings):
+     DEFINITIONS / REGISTRY — `member/moderation/status.ts` ×3 (~:81, ~:92, ~:99), `packages/events/src/registry.ts` ×2 (~:166, ~:167),
      `member/moderation/events.ts` ×1 (~:167), `member/events.ts` ×1 (~:399); PRE-EXISTING PREDICATE COPIES left as they are (DL2 (A)) —
      `member/identity-validation.ts` ×1 (~:738, the staff check queue) and `member-attribution/identity-step.ts` ×1 (~:96, the worker list's 3-valued
      status — *"PRE-EXISTING — `-581` (ruled reach: the field worker's list)"*); plus the NEW `member/moderation/removed.ts`. Any other hit fails until
@@ -358,6 +373,12 @@ what a DPDP export says — each by applying an existing ruled rule (`-399` call
      ~:105-133). A TR1-style leaf pin: `importsOf('packages/domain/src/member/moderation/removed.ts')` equals
      `['../../db.js', '../../ids/index.js', './status.js', 'drizzle-orm']` (the N1 fence pins `death-report.ts` the same way, ~:482-483). Run it at the
      pin and record the hits in the Debug Log ([[feedback_story_validate_footguns]] #82 (d) — key a fence on the VALUE).
+   - ⚠ **DELIBERATE, with a re-examination trigger** (checklist family 9): every path this story leaves open ON PURPOSE carries a one-line
+     *"DELIBERATE (Story 3.14b, -613 DLn)"* note in its doc saying what is left open, why, and when to look again — so a later reader cannot take it
+     for an oversight: `isKnownPeopleCaller` / `knownPersonEligibleSql` and the `nominee_link` purpose (DL3 — trigger: a Panel ruling on nominee
+     MARKING by or of a removed member); the two list routes and `removeKnownPerson` / `withdrawKnownPerson` (DL10 — trigger: the
+     `termination_access_block` flip, after which a removed member cannot reach them); the survey READ (`listOpenSurveysForMember`, AC3) and any
+     in-app read touched by these edits (DL8 / `-618` Q3 A — trigger: `3.14b-D2` or the switch flip).
    - `news-blog/audience.ts` header (*"deliberately moderation-blind … a suspended member still receives Pariwar news, which is the intended
      reach"*): the suspension sentence STAYS, with a dated note beside it — *"a suspended member is unchanged — `-584` Q3 A; whether that reach is
      "intended" is ⛔ ruled (`-584` "What it does NOT cover")"*; "moderation-blind" gains *"⛔ for a REMOVED member (Story 3.14b)"*; the
@@ -372,27 +393,32 @@ what a DPDP export says — each by applying an existing ruled rule (`-399` call
       session text, ⛔ as put) to the as-put option text — `-584` not edited"* (⛔ "NARROWS"; the `3-14b` row block already says "reminders"); OUR
       readings ("The rule"); the Niyamavali result (§8.4 consistent in rule; §8.4a access not yet ended); the AI-7-2 amendment (the supersession is
       `-584`'s — this entry only records the comment edit); the non-blocking Panel confirms the recommended answers carry (DL5's restored-member cost,
-      DL7, DL8) — worded *"routed, unanswered"* until ruled; "Not decided here" (contribution pushes to a member terminated mid-cycle — `3.14b-D1`;
+      DL7, DL8) — worded *"routed, unanswered"* until ruled (RULED since: `-618`); "Not decided here" (contribution pushes to a member terminated mid-cycle — `3.14b-D1`;
       the in-app surfaces — `3.14b-D2`; DL3 (A)'s two consequences — a removed member can still MARK nominees, and a nominee request from a
-      since-removed declarer stays listed and answerable; the moderation writer's race ("The rule"); the action-row second source). `epics.md`
+      since-removed declarer stays listed and answerable; the moderation writer's race ("The rule"); the action-row second source; and `-613` 8(f): the member's OWN termination notice
+      (`moderation-notify.ts`) must still be sent). `epics.md`
       gains a Story 3.14b block after 3.14a. `deferred-work.md`: a dated line on `3.14-N5` *"owner: Story 3.14b (`-613`), in progress — stays
       OPEN; Closed by only at landing"* (⛔ "built"); NEW `3.14b-D1` and `3.14b-D2` (below); a dated line on `3.19-CR2-W4`. Roster: a correcting dated
       line on Row 66 — the 3.14a landing line says *"Row 66 stays OPEN on legs (a), (b), (c), (e), (f)"* but (a), (b) are MET (lines of 2026-12-12)
       and (f) ✅ at Story 3.14's landing ⇒ *"OPEN on (c), (e) only; (a), (b) MET (lines of 2026-12-12); (f) ✅ at Story 3.14's landing — 3.19's
       landing line says 'The legs above are UNCHANGED' without saying whether its Home / status changes touched (f)'s screens ('a later change to
       these screens re-opens it'): re-read and record; (d) MET as
-      narrowed by `-589`; (g) MET by `-590`"* — ⛔ an edit of the 3.14a line ([[feedback_supersede_never_reinterpret]]). If any confirm is routed:
-      NEW Row 66 leg (h) (the Panel's answer on DL7 / DL8, and any change it needs built) and a NEW Row 67 leg (DL5's restored-member cost — before
-      the first fee-required flip or before the reminder sink delivers), each OPEN until ruled.
+      narrowed by `-589`; (g) MET by `-590`"* — ⛔ an edit of the 3.14a line ([[feedback_supersede_never_reinterpret]]). The confirms WERE routed, so
+      Row 66 leg (h) and Row 67 leg (g) were written (2026-12-19) — both ✅ MET by `-618` (no change to build). All of this is DONE.
     - **Landing only:** "**Closed by** Story 3.14b" on `3.14-N5` (naming what stays OPEN: `3.14b-D1`, `3.14b-D2`; the suspended half: *"unchanged,
       as ruled by `-584` Q3 A — no build"*); the "Story 3.14 LANDED … NOT closed" list and the 3.14a "Unchanged, NOT closed" list; roster Row 66 —
-      leg (c) read as **✅ MET** (`-613` the build decision; ⛔ "MET as narrowed" — an author entry cannot narrow a leg the Panel owns; if BigDev reads
-      the build note as ratified text and a confirm is routed, (c) stays OPEN until the Panel's confirm) — and a Row 67 dated line (its "owned by other
+      leg (c) read as **✅ MET** (`-613` the build decision, CONFIRMED by `-618` — its item 4: *"(c) (read as MET when row `3-14b` LANDS — the build
+      line contingency no longer applies)"*; ⛔ "MET as narrowed"). After that line Row 66 is OPEN on (e) only — say so in the line. ⚠ `3.14b-D1`
+      (trigger: before the lock-in expiry cron is deployed) and `3.14b-D2` (before Row 66 is met, or moot at the switch) are NOT Row 66 legs, so
+      once (c) is MET nothing on the roster holds a deploy for them: put to BigDev AT LANDING whether each gets a Row 66 leg (the R5 shape Row 67's
+      legs follow; `3.14a-D1` precedent: owned elsewhere, no leg) — BigDev's call, ⛔ decided here. Then a Row 67 dated line (its "owned by other
       rows" names *"the per-member guards of rows `3-14a` / `3-14b`"*); the `3.19-CR2-W4` line; the `epics.md` LANDED line.
 
-## Decisions this story PROPOSES (answered at Task 0 — the dev agent asks BigDev; never assumes)
+## Decisions (ANSWERED at Task 0 — all option A, `-613`; DL5 / DL7 / DL8 RULED by the Panel, `-618`; ⛔ re-ask)
 
 **ANSWERED 2026-12-19 — DL1–DL10 ALL OPTION A** (BigDev, verbatim: *"all A, record them"*), recorded in decision `2026-12-19-613` (`f94eae6d`, committed alone). ⚠ Every "`-591`" in this file means that entry — `-591` was taken by Story 14.5's ratified entry while this story waited. DL5, DL7 and DL8 carry a NON-BLOCKING Panel confirm: the routing note is WRITTEN, committed (`0eb34918`) and SENT by BigDev 2026-12-19 (*"note sent"*; channel, time and sent text not recorded; the SENT line `4a228e5f`), ⛔ answered (Task 0.2c).
+**2026-12-20 — RULED (on 2026-12-19):** `2026-12-19-618` (Trustee-ratified, DR + KB) — Q1 A, Q2 A, Q3 A, each a MATCH of DL5 / DL7 / DL8 as built. (Pre-rebase SHAs in this paragraph: `f94eae6d` = `5a63d4ec`,
+`0eb34918` = `a59b5a98`, `4a228e5f` = `8a3a097c` — the full map is in the Completion Notes.)
 
 Template §0 gate applied to each: the Panel ruled WHO is reached (`-584` Q3 A); DL1–DL4 and DL9 are HOW it is built — the author's (DL9 (A)
 applies an existing author rule, `-399` call 2). Three recommended answers touch what the Panel owns and carry a NON-BLOCKING confirm (build
@@ -406,8 +432,8 @@ confirm BigDev keeps (Task 0.2c).
 | DL1 | Where "removed" is read from, and its home | **(A)** a NEW leaf `member/moderation/removed.ts` — `notRemovedSql` over the latest `MODERATION_EVENT_TYPES` event on `events_log` (the overlay's own source), + `isMemberRemoved` ("The rule"). (B) the latest `member_moderation_actions` row (the directory's `NOT_UNDER_SANCTION` source). (C) a materialised column / view. | (A) reads the source the overlay folds and the writer appends in the same transaction (`write.ts` ~:306-321 then ~:323-345); it is the shape an existing copy already uses (`identity-validation.ts` ~:733-738), so no new semantics. (B) is a second source — fixtures seed only one or the other (`peer-mesh-workplace-snapshot.spec.ts` ~:576-605 seeds only an action row), so a test could pass for the wrong reason; the directory's choice stays its own. (C) needs a projector and a migration for one predicate. Cost of (A): a per-member backward scan of the member's stream on `events_log_pariwar_stream_idx` (pariwar_id, stream_id, event_version) — `event_type` is in no index, so for the COMMON case (a member never moderated) the scan reads the WHOLE stream and finds nothing: cost per member = stream length, not ~1. Task 6.3 measures it; an index only with evidence. Also (A)'s residual: the moderation writer's unlocked race ("The rule") — shared by the existing copy, recorded, ⛔ fixed. |
 | DL2 | The two pre-existing hand copies of "terminated" (`identity-validation.ts` — the staff identity-check queue; `member-attribution/identity-step.ts` — a 3-valued status for the field worker's list, whose removed-person line the Panel ruled in `-581`: *"a member under the Trust's termination overlay — the same record the Trust's own identity list already reads"*) | **(A)** leave them as they are; a NEW source fence allow-lists them by name with their count, so a seventh copy fails CI (AC9). (B) migrate `identity-validation.ts` to `notRemovedSql` too (`identity-step.ts` needs all three statuses, so it cannot) + the fence. (C) neither — no fence. | The row's *"ONE "removed" predicate"* is about the six readers; migrating a staff queue widens this story's blast radius for no member-visible change. (A) stops the drift that made the death predicate need its N1 fence. (B) is a small extra refactor with its own regression legs. (C) leaves the next copy unseen. |
 | DL3 | "People who know me" shares `isKnownPeopleCaller` (`member-links.ts` ~:63, the declarer's resolve charge) and `knownPersonEligibleSql` (~:98, who a declarer may MARK as a nominee) with nominee links | **(A)** new known-people-only compositions (`knownPeopleUserSql` / `isKnownPeopleUser`, `knownPersonAskableSql`); nominee links keep the originals — a declarer can still mark a removed member, whose request then waits unanswered (AC7). (B) edit the two shared predicates in place — nominee marking also excludes a removed member. | The ruling names nominee-link ANSWERING only. (B) changes who a member may link as their NOMINEE — a nominee path, which re-opens AI-10-1 (Task 0.2b) and may be the Panel's (§0: a ruled audience narrowed). (A) keeps the ruling's exact reach; its costs, recorded in `-613` "Not decided here": a mark to a removed person is never confirmed (the declarer sees an unanswered link — the removed person is refused at answering, AC7); a removed member who signs in can still MARK nominees (the declarer gate `chargeNomineeLinkResolve` stays `isKnownPeopleCaller`, `member-links.ts` ~:63), which sends requests; and a request from a since-removed declarer stays listed and answerable (only `namedByClaimSql` hides a declarer, ~:466, ~:504) — the ruling names answering only. ⚠ (A) also needs the shared contact-match endpoint SPLIT by `purpose` (AC6): the nominee find screen uses the known-people endpoint and counters (`purpose: 'nominee_link'`, 6.36e NE3), so moving its gate without the split would refuse a removed declarer's nominee FIND and hide a removed target from every declarer's nominee search — (B) by the back door (#79). |
-| DL4 | What a peer-mesh ping records when the neighbour is removed | **(A)** the existing replaceable fallback `peer_not_eligible` (no migration; the label-coverage spec gains the case). (B) a NEW label `peer_removed` — `PEER_MESH_REQUEST_REPLACEABLE_REASONS`, `PEER_MESH_REQUEST_DETAIL_PATTERN` and a migration `0238` re-adding 0166's CHECKs and replacement guard (the 0180 shape). | The District Admin sees the code verbatim (`claim_peer_mesh_pings.ts` ~:63). (B) tells an admin working an UNRELATED death claim that a neighbour was removed by the Trust — a disclosure no ruling asked for ([[feedback_withholding_must_be_uniform]]: one word for every "cannot be asked" that is not about this death). (A) costs nothing but a spec edit; the fallback already means "not eligible for a reason not listed". (B) is the 0180 precedent and is more precise for an admin. |
-| DL5 | What the renewal tick withholds from a removed member, and how it is counted | **(A)** the reminders only (AC4) — grace and lapse run on; a NEW `removed` list; death checked first, so a member both reported and removed is counted once, in `deathReported`; the read unlocked, only on a matching offset; + a NON-BLOCKING Panel confirm of the restored-member cost (below). (B) the reminders AND the transitions (the member is held where they are while removed). | (A) is what the Panel was SHOWN (*"is not sent news, surveys or renewal reminders"*) — a MATCH of A as put. Only the session's build note inside `-584` item 3 says *"the 3.8 renewal steps"* (the question, option A, the RULED block, Row 66 leg (c) and the `3-14b` row block all say "renewal reminders"); `-613` records the build as to the as-put text and ⛔ edits `-584` — ⛔ "narrows" (`-589` narrowed `-582`, an author-commit; this is a ratified entry, #81 (a)). ⚠ If BigDev reads the build note as ratified text, building reminders only would narrow it — the Panel's (template §0) — then the confirm also covers that, and Row 66 (c) stays OPEN until it is answered. ⚠ **(A)'s cost, ⛔ shown to the Panel** (`-584`'s cost names only the death ask): a member graced and lapsed while removed, then RESTORED (§8.4 ~:190), is lapsed and not covered until they pay (`-588` Q3 A) — and the reminder withheld was their warning (`-589`'s Policy meaning: *"A renewal reminder is the warning that protects a living member's eligibility"*; `-589` declined to take that kind of cost as the author's). A removed member CAN sign in and pay today, so the warning is not moot. Hence the confirm (the `-589` item 5 shape) and a Row 67 leg *"before the first fee-required flip or before the reminder sink delivers"*. (B) avoids the cost but keeps a removed member `active` — it changes lifecycle facts the restore path and exports read, and nothing asks for it. An unlocked read can miss one reminder against a termination committed mid-tick — one last reminder at worst; recorded, ⛔ fixed (the moderation writer takes no lock — out of scope). |
+| DL4 | What a peer-mesh ping records when the neighbour is removed | **(A)** the existing replaceable fallback `peer_not_eligible` (no migration; the label-coverage spec gains the case). (B) a NEW label `peer_removed` — `PEER_MESH_REQUEST_REPLACEABLE_REASONS`, `PEER_MESH_REQUEST_DETAIL_PATTERN` and a migration (the next free number — `0241` at `origin/main` `23466be5`, where `0238`–`0240` are taken; re-derive live) re-adding 0166's CHECKs and replacement guard (the 0180 shape). | The District Admin sees the code verbatim (`claim_peer_mesh_pings.ts` ~:63). (B) tells an admin working an UNRELATED death claim that a neighbour was removed by the Trust — a disclosure no ruling asked for ([[feedback_withholding_must_be_uniform]]: one word for every "cannot be asked" that is not about this death). (A) costs nothing but a spec edit; the fallback already means "not eligible for a reason not listed". (B) is the 0180 precedent and is more precise for an admin. |
+| DL5 | What the renewal tick withholds from a removed member, and how it is counted | **(A)** the reminders only (AC4) — grace and lapse run on; a NEW `removed` list; death checked first, so a member both reported and removed is counted once, in `deathReported`; the read unlocked, only on a matching offset; + a NON-BLOCKING Panel confirm of the restored-member cost (below). (B) the reminders AND the transitions (the member is held where they are while removed). | (A) is what the Panel was SHOWN (*"is not sent news, surveys or renewal reminders"*) — a MATCH of A as put. Only the session's build note inside `-584` item 3 says *"the 3.8 renewal steps"* (the question, option A, the RULED block, Row 66 leg (c) and the `3-14b` row block all say "renewal reminders"); `-613` records the build as to the as-put text and ⛔ edits `-584` — ⛔ "narrows" (`-589` narrowed `-582`, an author-commit; this is a ratified entry, #81 (a)). ⚠ If BigDev reads the build note as ratified text, building reminders only would narrow it — the Panel's (template §0) — then the confirm also covers that, and Row 66 (c) stays OPEN until it is answered. — NOT taken: `-618` item 1 (the Panel did ⛔ read the build line as ruled text). ⚠ **(A)'s cost, ⛔ shown to the Panel** (`-584`'s cost names only the death ask): a member graced and lapsed while removed, then RESTORED (§8.4 ~:190), is lapsed and not covered until they pay (`-588` Q3 A) — and the reminder withheld was their warning (`-589`'s Policy meaning: *"A renewal reminder is the warning that protects a living member's eligibility"*; `-589` declined to take that kind of cost as the author's). A removed member CAN sign in and pay today, so the warning is not moot. Hence the confirm (the `-589` item 5 shape) and a Row 67 leg *"before the first fee-required flip or before the reminder sink delivers"*. (B) avoids the cost but keeps a removed member `active` — it changes lifecycle facts the restore path and exports read, and nothing asks for it. An unlocked read can miss one reminder against a termination committed mid-tick — one last reminder at worst; recorded, ⛔ fixed (the moderation writer takes no lock — out of scope). |
 | DL6 | An ask sent BEFORE the removal: the peer mesh's reply path (`listOpenPeerRequestsForMember`, `savePeerAnswer` / `submitPeerReply` — the member route and the helpline route staff use) | **(A)** hide the open ask from a now-removed member's list, answer its detail with the existing 409 `peer_request.no_longer_open`, and refuse their reply with the existing `PeerRequestNoLongerOpenError` (AC8 — `readPeerRequest`'s `inWindow`); every answer SAVED before the removal stays. (B) unchanged — a reply to an earlier ask is still accepted. | Q3's REJECTED option B was *"As A, but a removed member can still be asked by a family whether they knew a member who died"*, its cost *"A person the Trust removed still hears of a member's death and can still answer."* A removed member can sign in today, so under (B) they still see the open ask (*"hears"*) and can still answer — B's distinguishing behaviour; (A) is the MATCH of A against B. (B) would narrow ratified option A — the Panel's (§0, #81 (a)) — and would need a confirm, worded *"routed, unanswered"* until ruled. (A)'s cost: a reply the family may want is lost — the cost A carries as ruled. The answer is a signal staff weigh, not a gate (`-263` FQ10). The known-people asks already sent are AC6's (the death shape). |
 | DL7 | An ACCEPTED "people who know me" link to a person since removed | **(A)** reads `unavailable` and prompts a replacement (AC6, `namedUnavailableSql`) — as withdrawn / reported dead do — + a NON-BLOCKING Panel confirm. (B) unchanged meanwhile; a NEW deferred item. | Under the ruling the removed person can no longer be asked on the member's behalf (the peer mesh skips them), so the link is dead weight. `unavailable` is the ONE word for all three causes, so no reason is named. ⚠ But (A) DISCLOSES something new: `-330` let `unavailable` stand because it *"adds only what `member_status` already shows"* (SW14 A); for a removed person nothing in the lifecycle changes, so the namer learns that a named person became unavailable — the class the Panel took as its own in `-581` (a removed person's status shown to a recruiter). A replacement the namer then makes can also surface as a staff signal on a later claim (`getPeerMeshNamedChangeBeforeFiling`, `-331` SC1 A — a signal, ⛔ a gate). Hence (A) only with the confirm; if BigDev prefers to wait for the Panel, (B) meanwhile. |
 | DL8 | The in-app surfaces a removed member who signs in still reads (sign-in is refused only once `termination_access_block` is on — off today): the news feed, the open-survey list (`listOpenSurveysForMember`), the Home fee / renewal cards | **(A)** unchanged in this story — "is not sent" read as the PUSHES; a NEW deferred item `3.14b-D2` (trigger: before Row 66 is met, or moot once `termination_access_block` is flipped) + a NON-BLOCKING Panel confirm of the reading. (B) hide them too, in this story. (C) unchanged, no confirm — rely on the flip (authorised by `-127` cl.6, ⛔ executed). | Option A's bold line says *"A removed member gets **none of them**"*; its sentence says *"is not sent"*. Reading it as pushes only narrows the bold line — the Panel's (§0) — hence the confirm. (A) keeps this story to the six named readers (the 3.14a precedent: `3.14a-D1`, "Senders this story does NOT change"). (B) adds three read surfaces and their legs (news feed read, `surveys/read.ts` read, the Home card reads) — a wider blast radius, and moot the day the block is flipped. (C) rests a ruled outcome on an act nobody has scheduled. The open peer-mesh asks are DL6's. |
@@ -416,22 +442,26 @@ confirm BigDev keeps (Task 0.2c).
 
 ## Everything this landing triggers (Task 0.5 re-reads the live text and disposes each — ⛔ none left pointing at "3-14b lands")
 
-| Pointer (`deferred-work.md` unless named) | What it says (as found 2026-12-14) | Disposition (PROPOSED) |
+| Pointer (`deferred-work.md` unless named) | What it says (as found 2026-12-14) | Disposition (Task 0.5 lines WRITTEN 2026-12-19; the landing lines are Task 7) |
 |---|---|---|
 | `3.14-N5` (the item, and the `-584` dated bullet under it — *"`3.14-N5` — RULED Q3 A … Stays OPEN until it lands"*) | Readers of `active` with no moderation check: the six; RULED Q3 A; owner row `3-14b`; OPEN | Task 0.5: dated line *"owner: Story 3.14b (`-613`), in progress — stays OPEN"*. Landing: **Closed by** Story 3.14b (`-613` the build decision; the renewal half built as the as-put "renewal reminders"), naming what stays OPEN (`3.14b-D1`, `3.14b-D2`); the suspended half *"unchanged, as ruled by `-584` Q3 A — no build"* |
 | The `3.14-N4` CLOSED line (*"Stays OPEN … a moderation filter for a suspended or removed member — `3.14-N5`, row `3-14b`"*), the "Story 3.14 LANDED … NOT closed" list and the 3.14a "Unchanged, NOT closed" list | name `3.14-N5` / row `3-14b` | Dated line AT landing on each (five `3.14-N5` sites in all — grep `3.14-N5` in `deferred-work.md` at landing) |
 | `3.19-CR2-W4` (the tick's counters pushed inside the candidate transaction, before it commits) | 3.14a added `deathReported` to its pattern (`-589` item 8) | Task 0.5: dated line *"`removed` joins its over-count pattern (Story 3.14b, `-613`) — not fixed; in progress"*; landing: the same, as landed |
-| The in-app surfaces for a removed member who signs in (NEW `3.14b-D2`) | news feed, open surveys, Home fee / renewal cards still read by a removed member while `termination_access_block` is off | NEW item (DL8 (A)), owner BigDev; trigger *"before Row 66 is met, or moot once `termination_access_block` is flipped"*; names the Panel confirm if routed |
+| The in-app surfaces for a removed member who signs in (NEW `3.14b-D2`) | news feed, open surveys, Home fee / renewal cards still read by a removed member while `termination_access_block` is off | NEW item (DL8 (A)), owner BigDev; trigger *"before Row 66 is met, or moot once `termination_access_block` is flipped"*; the Panel's Q3 answered (`-618` Q3 A) — the item stays OPEN |
 | Contribution pushes to a member TERMINATED MID-CYCLE (NEW `3.14b-D1`) | `is_assignable` is false for `terminated` at the NEXT freeze, but a pool frozen before the termination keeps them; the cycle-open and day 5 / 10 / 13 / 14 reminders go to every assigned member (3.14a "Senders this story does NOT change"). `-584` Q3's option text listed the six reaches, ⛔ contribution | NEW item, owner BigDev; likely a Panel question (who is asked to contribute — AI-7-2 stands for the roster); trigger *"before the lock-in expiry cron is deployed (Row 66)"* — a termination of an `active` member in a frozen pool is reachable from then; ⛔ code here |
-| roster Row 66 leg (c) (`docs/launch-gate-inventory/inventory-roster.md`) | *"the Panel's answer to Q3 … and any row it needs landed"*; ruled; OPEN until row `3-14b` lands | Task 0.5: the correcting dated line (AC10 — (a), (b), (f), (d), (g)); NEW leg (h) if DL7 / DL8 confirms are routed. Landing: (c) **✅ MET** (`-613` the build decision) — ⛔ "as narrowed" |
-| roster Row 67 | "owned by other rows" names the per-member guards of rows `3-14a` / `3-14b` | Task 0.5: NEW leg if DL5's restored-member confirm is routed (*"before the first fee-required flip or before the reminder sink delivers"*). Landing: a dated line (the removed-member reminder guard landed) |
+| roster Row 66 leg (c) (`docs/launch-gate-inventory/inventory-roster.md`) | *"the Panel's answer to Q3 … and any row it needs landed"*; ruled; OPEN until row `3-14b` lands | Task 0.5: the correcting dated line (AC10 — (a), (b), (f), (d), (g)); leg (h) written and ✅ MET (`-618`). Landing: (c) **✅ MET** (`-613`; `-618` item 4) — ⛔ "as narrowed"; Row 66 then OPEN on (e) only; the `3.14b-D1` / `3.14b-D2` leg question to BigDev (AC10) |
+| roster Row 67 | "owned by other rows" names the per-member guards of rows `3-14a` / `3-14b` | Leg (g) (DL5's restored-member cost) written and ✅ MET (`-618` Q1 A). Landing: a dated line (the removed-member reminder guard landed) |
 | `sprint-status.yaml` row `3-14b` block | the six readers; coordination with 3-14a | Task 0.5: a dated line naming `-613`, the renewal half built as the as-put "renewal reminders", and DL8–DL10 |
 | `packages/validity-service/src/payload.ts:61-65` (AI-7-2) | forbids a moderation predicate in `peer-mesh-read.ts` | AC8: amended by name (code comment, in the code commit) |
 | The latest-ACTION-ROW second source (`member_moderation_actions`) | read by the directory's `NOT_UNDER_SANCTION`, `member/moderation/read.ts` ~:263-273 and the sign-in lookup `member-auth.repo.ts` ~:105-133 | ⛔ item — recorded in the decision entry's "Not decided here" (DL1) and named in the fence's header (AC9) |
 
-### Surfaces this story does NOT change (a removed member can sign in today — recorded, each named in `-613`)
-- **In-app reads:** the news feed, the open-survey list (`surveys/read.ts` `listOpenSurveysForMember` ~:178), the Home fee / renewal cards — DL8,
-  `3.14b-D2`. Payment stays open to them (a removed member can pay).
+### Surfaces this story does NOT change (a removed member can sign in today — recorded, each named in `-613`; the memorial in `-617` note 13, 3.19a's card in its own story)
+- **In-app reads:** the news feed, the open-survey list (`surveys/read.ts` `listOpenSurveysForMember` ~:178), the Home fee / renewal cards (and
+  row `3-19a`'s paid-member fee card once it lands — its story reads `-618` Q3 A the same way) — DL8, `-618` Q3 A, `3.14b-D2`. Payment stays open
+  to them (a removed member can pay).
+- **The family memorial on the members' app drive screen** (Story 11b.5c — `apps/api/src/modules/memorial/members-app.ts`): a removed member who
+  signs in reads it like any member, following the drive detail's posture (Story 11b.17). Recorded on `main` in `2026-12-19-617` note 13 (*"Decision
+  `2026-12-19-618` Q3 A … names news, surveys and fee cards, ⛔ this screen"*; not yet on this branch — it arrives with the next rebase). An in-app read, ⛔ a push.
 - **The member's OWN termination notice** (`apps/jobs/src/scheduler/moderation-notify.ts`) — must still be sent.
 - **Contribution pushes** to a member terminated mid-cycle in an already-frozen pool — `3.14b-D1`.
 - **Nominee FIND and MARKING by a removed declarer** (the `nominee_link`-purpose match) and requests from a since-removed declarer — DL3 (A)'s
@@ -452,7 +482,8 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
         commit ([[feedback_concurrent_review_agents_mutate_tree]]). `git fetch origin`; rebase onto `origin/main` if it moved. Re-derive LIVE on every ref
         and worktree (`git worktree list` immediately before each commit): the next decision id (`-591` at `d57ef856`; peer `story/14-5-…` at `-581`), the
         ledger letter (`2026-12-14a` is this story's creation line ⇒ next `2026-12-14b`, unless it moved), the next migration (high-water `0237` — none
-        expected under DL4 (A)).
+        expected under DL4 (A)). (Values as at creation; on 2026-12-20 the decision high-water is `-618` on this branch / `-617` on main
+        and `-619` on the 3-19a branch, and the migration high-water `0240` — re-derive, never copy.)
   - [x] 0.2 Put DL1–DL10 to BigDev (recommended first, `AskUserQuestion` rounds of ≤ 4). Record the answers in the decision entry.
         **DONE 2026-12-19:** put as ONE summary table (DL1–DL7 as asked, DL8–DL10 added), not `AskUserQuestion` rounds; BigDev, verbatim: *"all A, record them"* — all ten option A. Recorded in `-613` (`f94eae6d`).
   - [x] 0.2b (n/a — every answer is the recommended A; nothing to amend) If any answer differs from the recommended option, amend "The rule", every AC, every Task, the triggers table, "Surfaces this story does
@@ -504,8 +535,9 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
 - [ ] **Task 3 — Renewal reminders** (AC: 4, 5, 9)
   - [ ] 3.1 `renewal-scheduler.ts`: the guard in step (3) after 3.14a's; `removed: string[]` on `RenewalTickResult` + initialiser; docs. ⛔ Change the scan,
         the pre-classification, the read order, the intake key, `RENEWAL_REMINDER_OFFSETS`, the `FeeRequiredReader` contract or 3.14a's guard.
-  - [ ] 3.2 `member-renewal-lifecycle.ts`: `removed` on the info line and the return object; header. Wrapper test: fixture, R15 leg, `toEqual`, spy leg.
-  - [ ] 3.3 `packages/domain/tests/integration/member/renewal-removed.spec.ts` (NEW) — AC4 (a)–(e) on the 3.14a harness (`renewal-death-report.spec.ts`;
+  - [ ] 3.2 `member-renewal-lifecycle.ts`: `removed` in the `getLogger().info` payload and the return object; header. Wrapper test: fixture, R15 leg,
+        `toEqual`, the `captureLogs()` leg.
+  - [ ] 3.3 `packages/domain/tests/integration/member/renewal-removed.spec.ts` (NEW) — AC4 (a)–(f) ((f) as superuser) on the 3.14a harness (`renewal-death-report.spec.ts`;
         mind `3.14a-CR2-W1`: read the clock once, subtract 365 days from the same `now`, if you copy its helper).
 
 - [ ] **Task 4 — People who know me and nominee links** (AC: 6, 7, 9)
@@ -539,7 +571,7 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
         ([[feedback_say_proven_red_only_for_legs_actually_mutated]]). Mutants: the conjunct removed from ONE site at a time (news ×2, survey ×2, renewal,
         each known-people user-gate site, known-people askable ×2, namer-side ×2, `namedUnavailableSql`, nominee answer gate, peer mesh, the reply
         path's list and its lock); the predicate's Pariwar binding broken (`` sql`rm_e.pariwar_id` `` — a tautology, `pariwar_id` is NOT NULL) — RED
-        only on the superuser legs; the MEMBER binding broken (`rm_e.stream_id = rm_e.stream_id`) — RED on AC1 (h); `ORDER BY … ASC` — RED on AC1
+        only on the superuser legs (AC1 (g), AC2 (d) / (f), AC3's binding legs, AC4 (f), AC8's binding leg); the MEMBER binding broken (`rm_e.stream_id = rm_e.stream_id`) — RED on AC1 (h); `ORDER BY … ASC` — RED on AC1
         (c); the type filter widened to `LIKE 'member.moderation.%'` AND dropped entirely — each RED on AC1 (f); the `COALESCE` dropped (NULL excludes
         every unmoderated member) — RED on the AC1 set-form leg and on every AC2–AC8 control member (a NULL conjunct drops the row; `isMemberRemoved`
         must read the raw value so a NULL fails loudly, ⛔ coerce it to `false`); the predicate reading `suspended` too (RED on every suspended control
@@ -624,7 +656,7 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
 ### Existing patterns to reuse (do not reinvent)
 - `member/identity-validation.ts` ~:733-738 — the latest-moderation-event SQL (the predicate's shape).
 - 3.14a's legs: `news-blog.spec.ts` ~:363-377 (BYPASSRLS leg (d); the block starts ~:296), `news-blog-state-audience.spec.ts` ~:248-253, `surveys.spec.ts` ~:681-701,
-  `renewal-death-report.spec.ts` (whole file), `member-renewal-lifecycle-wrapper.test.ts` ~:130, ~:153.
+  `renewal-death-report.spec.ts` (whole file), `member-renewal-lifecycle-wrapper.test.ts` ~:116-152 (R15) and ~:157-169 (the `captureLogs()` leg).
 - Termination fixtures: `lock-in-expiry.spec.ts` ~:332-345 (raw, suspend then terminate), `claim/intake-door.spec.ts` ~:62-77 (`MODERATION` map +
   `seedMemberAt`, restore leg ~:131-132), `apps/api/tests/integration/_death-report-fixture.ts` ~:320 (`terminate(t, pariwarId, memberId)` — API side).
   There is no shared domain helper — a local helper per spec is fine; ⛔ export one from `src`.
@@ -642,11 +674,21 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
   add that leg to the known-people API route leg.
 - Live specs run in parallel forks: scope ticks (`pariwarIds`), assert on THIS run's ids; never assert on the Day-0 marker (`3.19-CR3-W3`).
 - Markdown `**…**` inside a JSDoc can close it ([[project_markdown_emphasis_closes_jsdoc]]); Prettier not enforced — hand-format.
+- Since Story 14.7a (on `main`): `console` is BANNED in server source — `no-console`, `no-restricted-globals` and `no-restricted-properties` in
+  `packages/eslint-config-twt/index.js` (~:173-183) cover `packages/domain/src` and `apps/jobs/src`; log through `getLogger()` (`@twt/logger`). The
+  log fences (`apps/api/tests/unit/log-contract-fences.test.ts`, fence 4) forbid a top-level `message:` key in a log payload; `removed` is not a
+  censored key (`packages/logger/src/censor-keys.ts`). Jobs tests read logs with `captureLogs()` (`apps/jobs/tests/_captured-logs.ts`, imported as `./_captured-logs.js`).
+- ⚠ Rebase (Task 0.1 / Task 7.1): on 2026-12-20 this branch is 11 commits behind `origin/main` `23466be5` (all Story 11b.5c — no code overlap). Expect
+  conflicts in the three newest-first ledgers only (`.decision-log.md` — the conflict shows main's `-617` (HEAD during the rebase) against this branch's `-618`; the result is `-618` above `-617`; `deferred-work.md`;
+  `sprint-status.yaml`) — resolve branch-then-main with the `---` separator ([[project_rebase_ledger_conflict_separator]]), check every decision
+  entry byte-identical, keep a backup branch. ⚠ Ledger letters now COLLIDE: `2026-12-20a` is both this branch's and main's (11b.5c), `2026-12-20d`
+  both this branch's and row `3-19a`'s branch's. ⛔ relabel a committed line; a new line takes a letter free on EVERY ref (re-derive live), and the
+  landing line names the collision.
 
 ### Project Structure Notes
 - One new domain module (`member/moderation/removed.ts`), two new spec files (`moderation-removed.spec.ts`, `renewal-removed.spec.ts`), one new
   fence (`moderation-removed-fence.test.ts`); no route, contract, copy key, flag or migration (DL4 (A)). If 6.3's EXPLAIN demands an index, that is
-  a migration `0238` — ask first.
+  a migration — the next free number (`0241` at `origin/main` `23466be5`; re-derive live on every ref) — ask first.
 
 ### Previous-story intelligence (3.14a, landed 2026-12-13, PR #394)
 - 3.14a left the exact hooks for this story (the sibling-conjunct notes, the `deathReported` doc, the survey header's extendable list). Its round 1
@@ -686,13 +728,25 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
 - 2026-12-20 — BigDev: *"yes, I did"* — the three information points WERE told to the Panel before it ruled. Recorded as a dated line in `-618` (`f8667a63`, committed alone) and on the note's RULED block; nothing ruled is widened, no AC / Task / DL change.
 - 2026-12-20 — Task 0.7 DONE (BigDev: "complete task 0.7"): ledger `2026-12-20b` (safe prepend, YAML parsed), row `3-14b` `ready-for-dev → in-progress`, Status in-progress; committed alone. **Task 0 is COMPLETE.** Next: Task 1. OPEN for BigDev (⛔ blocking code, needed before landing): did Story 3.19 re-open Row 66 (f)?
 - 2026-12-20 — **Row 66 (f): NOT re-opened by Story 3.19** (BigDev: *"yes record it"*, on the session's trace of `580ef3c4..eedfef1b` — no `apps/mobile` file changed; the Home fee card, the never-paid leaving screens, the identity-pending headline and the lock-in label read inputs 3.19 did not change; 3.19's presenter change renders on the status screen, which its own emulator pass covered). Owner of (f): BigDev (Row 66's owner line). Roster dated line; ledger `2026-12-20d`. Row 66 stays OPEN on (c) and (e). Nothing left open for BigDev before Task 1.
+- 2026-12-20 — Re-validated (`bmad-create-story validate 3.14b`, v1.9) against `origin/main` `23466be5` (227 commits after the trace point
+  `d57ef856`): three read-only verifiers (code cites / new senders since the trace / governance), findings spot-checked by hand, all applied on
+  BigDev's "apply all findings". No new sender or asker reaches a removed member (per-file caller counts identical; the six readers' logic
+  unchanged; sign-in and `termination_access_block` unchanged). The ~:line re-trace asked for on 2026-12-19 is DONE (moved cites corrected).
+  Changed: AC5 (Story 14.7a's `getLogger()` / `captureLogs()`), the migration number (`0241` next), `campaign` is `null`, AC4 gains a
+  cross-Pariwar leg (f), the `-618` ruling carried into the text that still read "confirm" / "if routed", AC10's Row 66 (c) contingency removed
+  (`-618` item 4), the 11b.5c memorial and 3.19a's fee card named as unchanged in-app reads, DELIBERATE notes (family 9), the console ban and
+  the rebase / ledger-letter collision recorded. One question for BigDev at LANDING (not now): should `3.14b-D1` / `3.14b-D2` get Row 66 legs?
 
 ### File List
 
 - `_bmad-output/implementation-artifacts/3-14b-removed-member-receives-no-messages-or-asks.md` (NEW — this story)
-- `_bmad-output/implementation-artifacts/deferred-work.md`, `docs/launch-gate-inventory/inventory-roster.md` (Row 66), `_bmad-output/planning-artifacts/epics.md` — Task 0.5 / 0.6 records (2026-12-19; ledger `2026-12-19c`)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` — ledger `2026-12-14a`; row `3-14b` backlog → ready-for-dev; a dated line in the 3-14b block;
-  ledger `2026-12-14b` and a second dated line (validate, v1.1; row unchanged)
+- `.decision-log.md` — `2026-12-19-613` (author-commit, DL1–DL10), `2026-12-19-618` (Trustee-ratified, Q1 A / Q2 A / Q3 A) and its 2026-12-20 dated line
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-19-3-14b-removed-member-three-confirms.md` (NEW — written, SENT line, RULED block)
+- `_bmad-output/implementation-artifacts/deferred-work.md` — `3.14-N5` / `3.19-CR2-W4` dated lines; NEW `3.14b-D1`, `3.14b-D2` (+ their dated lines)
+- `docs/launch-gate-inventory/inventory-roster.md` — Row 66 (the correcting line, legs (h), (f)), Row 67 (leg (g)), Row 59 (pointer)
+- `_bmad-output/planning-artifacts/epics.md` — the Story 3.14b block (+ its `-618` dated line)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` — ledger `2026-12-14a`, `-14b`, `-19a`–`-19d`, `-19v`, `-20a`, `-20b`, `-20d`, `-20e`; row `3-14b`
+  backlog → ready-for-dev → in-progress; dated lines in the `3-14b` block
 
 ## Change Log
 
@@ -707,3 +761,4 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
 | 2026-12-19 | v1.6 | The Panel RULED Q1 A, Q2 A, Q3 A — `-618` (Trustee-ratified, DR + KB; `5d9a4e08`, alone); Row 66 (h) and Row 67 (g) MET; `3.14b-D1` / `3.14b-D2` stay OPEN; branch rebased onto `origin/main` `e47e1242` with a SHA map in the Completion Notes. No AC, Task body or DL text changed. |
 | 2026-12-20 | v1.7 | Task 0.7 ticked — Task 0 COMPLETE: ledger `2026-12-20b`, row `ready-for-dev → in-progress`, Status in-progress. Next: Task 1 (the ONE predicate). Still open for BigDev, ⛔ blocking code: the Row 66 (f) question (needed before landing). No AC, Task body or DL text changed. |
 | 2026-12-20 | v1.8 | Row 66 (f) answered by BigDev: NOT re-opened by Story 3.19 (roster dated line, ledger `2026-12-20d`); owner of (f) BigDev; row `3-19a` named as the next likely re-run trigger. No AC, Task body or DL text changed. |
+| 2026-12-20 | v1.9 | Re-validated (`bmad-create-story validate 3.14b`) against `origin/main` `23466be5`: three read-only verifiers (code cites; new senders since `d57ef856`; governance); spot-checked by hand; all applied on BigDev's "apply all findings". No missed reader. Changed: AC5 / Task 3.2 / patterns to the `getLogger()` payload and the `captureLogs()` leg (Story 14.7a); DL4 (B), Project Structure, Task 0.1 — the next migration is `0241` (`0238`–`0240` taken); AC6 `campaign` `null`; AC4 leg (f) + Task 3.3 + the binding mutant (family 3); the `-618` ruling carried through "The rule", the Policy meaning, the DL heading, AC10 and the triggers table (Row 66 (c) read MET per `-618` item 4; (h) / Row 67 (g) already MET; Row 66 then OPEN on (e) only; the `3.14b-D1` / `-D2` leg question for BigDev at landing); AC10's "Not decided here" gains `-613` 8(f); the 11b.5c memorial (`-617` note 13, on main) and 3.19a's fee card in "Surfaces this story does NOT change"; AC9 DELIBERATE notes (family 9); cites moved (server.ts, registry.ts, `getNomineeLinksForExport`, the denylist line); traps — the console ban, the log fence, the rebase and the ledger-letter collisions; File List completed. Outside the story: dated lines on `epics.md` (the `-618` ruling), `deferred-work.md` (`3.14b-D2` names the memorial and 3.19a's card; the section header's "⛔ SENT" is stale) and roster Row 66 (the pre-rebase SHA map). Ledger `2026-12-20e`. Then a fresh-context review of the patch diff (0 HIGH, 4 MEDIUM, 7 LOW), all applied: the `-617` quote made verbatim, the epics line dated the day it was written, the surfaces heading's sources, the binding mutant's legs, the `_captured-logs.ts` path, duplicate cites aligned, the DL5 contingency marked not taken, the rebase order, the DL paragraph kept and a dated RULED line appended. No DL answer changed; Status stays in-progress. |

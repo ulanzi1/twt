@@ -25,6 +25,13 @@
 //      pushed and the member is listed in `deathReported` instead. The marker, grace and lapse run for them as for anyone (a
 //      death report discharges no duty — `-589`); a reminder withheld is never sent late (the reminders are not retried), so a
 //      release by a `member_found_innocent` finding brings back only the reminders still to come.
+//      ⭐ AND EXCEPT a REMOVED member (Story 3.14b; `2026-12-12-584` Q3 A — *"A removed member is not sent … renewal
+//      reminders"*; `2026-12-19-613` DL5 A, confirmed by `2026-12-19-618` Q1 A): on a matching offset, AFTER the death guard,
+//      the ONE "removed" predicate (`moderation/removed.ts` `isMemberRemoved` — moderation status `terminated`) withholds the
+//      reminder and lists the member in `removed`. The reminders ONLY: the marker, grace and lapse run on as for anyone (a
+//      removed member who is later restored and lapsed is not covered until they pay — `-588` Q3 A, the cost `-618` Q1 A
+//      accepted). A SUSPENDED member is unchanged. The read is UNLOCKED (the moderation writer takes no lock — 3.13 R3-W3):
+//      a termination committed during the tick can miss that tick's reminder by one — recorded, ⛔ fixed.
 //
 // ── Monotonic + idempotent (Decision 4 — load-bearing) ──────────────────────────────────────────────
 // Every transition emit is guarded on the CURRENT replayed state, read under the intake key: `grace_entered` fires only from
@@ -64,6 +71,7 @@ import {
   deriveMembershipYear,
   getMembershipYear,
 } from './membership-year.js';
+import { isMemberRemoved } from './moderation/removed.js';
 import { projectMemberState } from './project.js';
 import { getCurrentMemberState } from './read.js';
 import type { MemberLifecycleState } from './state.js';
@@ -120,9 +128,16 @@ export interface RenewalTickResult {
    * predicate, read under the intake key). Listed only when a reminder day matched — ⛔ "reported members scanned"; the
    * member's marker / grace / lapse ran as for anyone. ⛔ alarmed (a normal population, like `neverPaid`). Counted inside the
    * candidate transaction like the other counters (`3.19-CR2-W4` — over-counts only if COMMIT fails after the push). Means a
-   * standing death report ONLY (row `3-14b` adds its own exclusion, ⛔ to this list).
+   * standing death report ONLY (a removed member is listed in `removed`, Story 3.14b).
    */
   deathReported: string[];
+  /**
+   * ⭐ Story 3.14b (`2026-12-19-613` DL5 A) — a reminder due today was WITHHELD: the member is removed (moderation status
+   * `terminated` — `moderation/removed.ts`), ⛔ a suspended member. Counted only when a reminder day matched and no death
+   * report stands (a member both reported and removed is in `deathReported` only — every withheld reminder counted once);
+   * ⛔ alarmed; counted inside the candidate transaction (`3.19-CR2-W4`).
+   */
+  removed: string[];
   /**
    * The next tick's `startAfter`: the last candidate started when some were left `unprocessed`; when NONE started (the job was
    * aborted before the first candidate) the `startAfter` this tick was GIVEN — the ring does not move, ⛔ it does not reset;
@@ -367,6 +382,7 @@ export async function runRenewalLifecycleTick(
     failed: [],
     unprocessed: [],
     deathReported: [],
+    removed: [],
     resumeAfter: null,
   };
 
@@ -472,6 +488,12 @@ export async function runRenewalLifecycleTick(
             // ⭐ Story 3.14a (DL1 A) — a standing death report: no reminder, listed instead (the offsets are distinct — at most once).
             if (deathReported) {
               result.deathReported.push(c.memberId);
+              continue;
+            }
+            // ⭐ Story 3.14b (DL5 A) — a REMOVED member: no reminder, listed instead. AFTER the death guard (counted once), and
+            // only on a matching offset (one read per reminder day, ⛔ per candidate). Unlocked — see the header.
+            if (await isMemberRemoved(tx, pariwarId, memberId)) {
+              result.removed.push(c.memberId);
               continue;
             }
             result.remindersDue.push({

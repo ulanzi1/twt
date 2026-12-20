@@ -48,6 +48,7 @@ function emptyResult(over: Partial<member.RenewalTickResult> = {}): member.Renew
     failed: [],
     unprocessed: [],
     deathReported: [],
+    removed: [],
     resumeAfter: null,
     ...over,
   };
@@ -131,6 +132,8 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
         failed: [{ memberId: 'g', error: 'x' }, { memberId: 'h', error: 'y' }, { memberId: 'i', error: 'z' }, { memberId: 'j', error: 'w' }],
         // ⭐ Story 3.14a (AC4) — a count distinct from every other.
         deathReported: ['k', 'l', 'm', 'n', 'o'],
+        // ⭐ Story 3.14b (AC5) — distinct again.
+        removed: ['p', 'q', 'r', 's', 't', 'u'],
       }),
     );
     await registerMemberRenewalLifecycleCron(boss, { pool, onAlarm: () => undefined });
@@ -149,13 +152,14 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
       paidInGrace: 3,
       failed: 4,
       deathReported: 5,
+      removed: 6,
     });
   });
 
   // ⭐ Story 3.14a (AC4) — the per-tick info line carries the withheld-reminder count (nothing pinned the info JSON before), and a
   // reported member is a normal population: ⛔ an alarm for it, however many.
-  it('the info line carries `deathReported` (a count) and raises NO alarm for it', async () => {
-    tick.fn.mockResolvedValue(emptyResult({ neverPaid: ['b'], deathReported: ['k', 'l'] }));
+  it('the info line carries `deathReported` and `removed` (counts) and raises NO alarm for either', async () => {
+    tick.fn.mockResolvedValue(emptyResult({ neverPaid: ['b'], deathReported: ['k', 'l'], removed: ['p', 'q', 'r'] }));
     const logs = captureLogs();
     const alarms: string[] = [];
     await runMemberRenewalLifecycleTick(fakeBoss(), { pool, onAlarm: (m) => alarms.push(m) });
@@ -164,6 +168,8 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
     expect(line).toBeDefined();
     const payload = line as unknown as Record<string, number>;
     expect(payload['deathReported']).toBe(2);
+    // ⭐ Story 3.14b (AC5) — a removed member is a normal population too.
+    expect(payload['removed']).toBe(3);
     expect(payload['neverPaid']).toBe(1);
     expect(alarms).toEqual([]);
   });

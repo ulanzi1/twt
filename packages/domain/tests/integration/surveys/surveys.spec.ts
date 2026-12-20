@@ -16,9 +16,11 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { isDeathReportStanding } from '../../../src/claim/index.js';
+import { isMemberRemoved } from '../../../src/member/moderation/removed.js';
 import { hasDatabase, getTx, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_A, PARIWAR_B, enterAppScope, seedClaim, seedMember, seedMemberPosting } from '../_helpers.js';
 import { createGeoTreeVersion, loadGeoTree } from '../../../src/geo-tree/index.js';
@@ -769,6 +771,118 @@ describe.skipIf(!hasDatabase)('Story 3.14a — survey fan-out skips a standing d
     // ⛔ `enterAppScope`.
     expect(await isDeathReportStanding(tx, PARIWAR_B, subject)).toBe(true);
     expect(await isDeathReportStanding(tx, PARIWAR_A, subject)).toBe(false);
+    await createGeoTreeVersion(tx, { pariwarId: PARIWAR_A, nodes: GEO_TREE, effectiveAt: BEFORE });
+    const tree = await loadGeoTree(tx, PARIWAR_A, MID);
+    const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', { tree, now: MID }, { info: () => {} });
+    expect(ids).toContain(control);
+    expect(ids).toContain(subject);
+  });
+});
+
+// ── Story 3.14b AC3 — the fan-out skips a REMOVED member (both paths) ────────────────────────────────────────────────────
+// The ONE "removed" predicate (`member/moderation/removed.ts`). Seeded BEFORE `enterAppScope` (a Pariwar-B event cannot be
+// written inside A's scope), as LEGAL raw events (suspend THEN terminate). Each leg asserts its pre-check before the resolver
+// runs and a control member of the same Pariwar present; the binding legs run as the superuser, never entering scope (the
+// jobs pool is BYPASSRLS — the predicate's `rm_e.pariwar_id` binding is the ONLY tenant guard on the events read).
+
+/** Moderation events on the member's own stream at the next versions, tagged `pariwarId` (superuser, in the test tx). */
+async function moderate(tx: ReturnType<typeof getTx>['tx'], pariwarId: string, memberId: string, eventTypes: readonly string[]) {
+  for (const eventType of eventTypes) {
+    await tx.execute(sql`
+      INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+      SELECT ${memberId}::uuid, ${eventType}, ${JSON.stringify({ reason_code: 'conduct' })}::jsonb,
+             COALESCE(max(event_version), 0) + 1, NULL, ${pariwarId}::uuid
+        FROM events_log WHERE stream_id = ${memberId}::uuid`);
+  }
+}
+const SUSPEND = 'member.moderation.suspended';
+const TERMINATE = 'member.moderation.terminated';
+const RESTORE = 'member.moderation.restored';
+
+describe.skipIf(!hasDatabase)('Story 3.14b — survey fan-out skips a REMOVED member (AC3)', { timeout: 20000 }, () => {
+  setupLiveDb();
+
+  it('AC3 a — members-all: a terminated member ⇒ absent; the control is present', async () => {
+    const { tx, client } = getTx();
+    const removed = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await moderate(tx, PARIWAR_A, removed, [SUSPEND, TERMINATE]);
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isMemberRemoved(tx, PARIWAR_A, removed)).toBe(true);
+    const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'members-all', null, { tree: null, now: MID });
+    expect(ids).toContain(control);
+    expect(ids).not.toContain(removed);
+  });
+
+  it('AC3 b — members-all: a SUSPENDED member ⇒ present', async () => {
+    const { tx, client } = getTx();
+    const suspended = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active-in-grace' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await moderate(tx, PARIWAR_A, suspended, [SUSPEND]);
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isMemberRemoved(tx, PARIWAR_A, suspended)).toBe(false);
+    const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'members-all', null, { tree: null, now: MID });
+    expect(ids).toContain(control);
+    expect(ids).toContain(suspended);
+  });
+
+  it('AC3 c — members-all: terminated, then RESTORED ⇒ present again', async () => {
+    const { tx, client } = getTx();
+    const restored = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await moderate(tx, PARIWAR_A, restored, [SUSPEND, TERMINATE]);
+    expect(await isMemberRemoved(tx, PARIWAR_A, restored)).toBe(true);
+    await moderate(tx, PARIWAR_A, restored, [RESTORE]);
+    expect(await isMemberRemoved(tx, PARIWAR_A, restored)).toBe(false);
+
+    await enterAppScope(client, PARIWAR_A);
+    const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'members-all', null, { tree: null, now: MID });
+    expect(ids).toContain(control);
+    expect(ids).toContain(restored);
+  });
+
+  it('AC3 d — members-all: a termination tagged ANOTHER Pariwar ⇒ no effect (superuser — the BYPASSRLS posture)', async () => {
+    const { tx } = getTx();
+    const subject = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await moderate(tx, PARIWAR_B, subject, [SUSPEND, TERMINATE]);
+    // ⛔ `enterAppScope`.
+    expect(await isMemberRemoved(tx, PARIWAR_B, subject)).toBe(true);
+    expect(await isMemberRemoved(tx, PARIWAR_A, subject)).toBe(false);
+    const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'members-all', null, { tree: null, now: MID });
+    expect(ids).toContain(control);
+    expect(ids).toContain(subject);
+  });
+
+  it('AC3 state — the geo path: a removed member posted in the target state is absent; the control is present', async () => {
+    const { tx, client } = getTx();
+    const removed = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedMemberPosting(tx, PARIWAR_A, removed, 'Patna', { createdAt: POSTED });
+    await seedMemberPosting(tx, PARIWAR_A, control, 'Patna', { createdAt: POSTED });
+    await moderate(tx, PARIWAR_A, removed, [SUSPEND, TERMINATE]);
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isMemberRemoved(tx, PARIWAR_A, removed)).toBe(true);
+    await createGeoTreeVersion(tx, { pariwarId: PARIWAR_A, nodes: GEO_TREE, effectiveAt: BEFORE });
+    const tree = await loadGeoTree(tx, PARIWAR_A, MID);
+    const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', { tree, now: MID }, { info: () => {} });
+    expect(ids).toContain(control);
+    expect(ids).not.toContain(removed);
+  });
+
+  it('AC3 state-d — the geo path: a termination tagged ANOTHER Pariwar ⇒ no effect (superuser — the BYPASSRLS posture)', async () => {
+    const { tx } = getTx();
+    const subject = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedMemberPosting(tx, PARIWAR_A, subject, 'Patna', { createdAt: POSTED });
+    await seedMemberPosting(tx, PARIWAR_A, control, 'Patna', { createdAt: POSTED });
+    await moderate(tx, PARIWAR_B, subject, [SUSPEND, TERMINATE]);
+    // ⛔ `enterAppScope`.
+    expect(await isMemberRemoved(tx, PARIWAR_B, subject)).toBe(true);
+    expect(await isMemberRemoved(tx, PARIWAR_A, subject)).toBe(false);
     await createGeoTreeVersion(tx, { pariwarId: PARIWAR_A, nodes: GEO_TREE, effectiveAt: BEFORE });
     const tree = await loadGeoTree(tx, PARIWAR_A, MID);
     const ids = await resolveSurveyAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', { tree, now: MID }, { info: () => {} });

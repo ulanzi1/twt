@@ -11,6 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { isDeathReportStanding } from '../../../src/claim/index.js';
@@ -34,6 +35,7 @@ import {
 } from '../../../src/news-blog/errors.js';
 import type { CreateDraftInput } from '../../../src/news-blog/write.js';
 import { claimId as toClaimId, memberId as toMemberId, type PariwarId, type UserId } from '../../../src/ids/index.js';
+import { isMemberRemoved } from '../../../src/member/moderation/removed.js';
 import * as schema from '../../../src/schema/index.js';
 import { hasDatabase, getTx, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_A, PARIWAR_B, enterAppScope, seedClaim, seedMember } from '../_helpers.js';
@@ -387,5 +389,88 @@ describe.skipIf(!hasDatabase)('Story 3.14a — news `members-all` skips a standi
     const ids = await resolveAudienceMemberIds(tx, PARIWAR_A, 'members-all', null);
     expect(ids).toContain(subject);
     expect(ids).not.toContain(named);
+  });
+});
+
+// ── Story 3.14b AC2 (a)–(d) — the `members-all` arm skips a REMOVED member (moderation status `terminated`) ───────────────
+//
+// "Removed" = the ONE predicate (`member/moderation/removed.ts`): the latest moderation ACTION event on the member's own stream,
+// in the SAME Pariwar, is `member.moderation.terminated`. Fixtures are LEGAL raw events (suspend THEN terminate — a lone
+// `terminated` is inert for the overlay; 3.14 R2-P2), seeded as the superuser BEFORE `enterAppScope`. Every leg asserts its
+// pre-check (`isMemberRemoved`) BEFORE the resolver runs and a CONTROL member of the same Pariwar present. Leg (d) runs as the
+// superuser throughout: production's jobs pool is BYPASSRLS, so the predicate's own `rm_e.pariwar_id` binding is the ONLY
+// tenant guard (under `twt_app`, RLS would hide Pariwar B's events and the leg could not fail — #83 (b)).
+
+/** Append moderation events to the member's own stream at the next versions, tagged `pariwarId` (superuser, in the test tx). */
+async function moderate(tx: ReturnType<typeof getTx>['tx'], pariwarId: string, memberId: string, eventTypes: readonly string[]) {
+  for (const eventType of eventTypes) {
+    await tx.execute(sql`
+      INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+      SELECT ${memberId}::uuid, ${eventType}, ${JSON.stringify({ reason_code: 'conduct' })}::jsonb,
+             COALESCE(max(event_version), 0) + 1, NULL, ${pariwarId}::uuid
+        FROM events_log WHERE stream_id = ${memberId}::uuid`);
+  }
+}
+const SUSPEND = 'member.moderation.suspended';
+const TERMINATE = 'member.moderation.terminated';
+const RESTORE = 'member.moderation.restored';
+
+describe.skipIf(!hasDatabase)('Story 3.14b — news `members-all` skips a REMOVED member (AC2)', { timeout: 20000 }, () => {
+  setupLiveDb();
+
+  it('AC2 a — a terminated member ⇒ absent; the control is present', async () => {
+    const { tx, client } = getTx();
+    const removed = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await moderate(tx, PARIWAR_A, removed, [SUSPEND, TERMINATE]);
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isMemberRemoved(tx, PARIWAR_A, removed)).toBe(true);
+    expect(await isMemberRemoved(tx, PARIWAR_A, control)).toBe(false);
+    const ids = await resolveAudienceMemberIds(tx, PARIWAR_A, 'members-all', null);
+    expect(ids).toContain(control);
+    expect(ids).not.toContain(removed);
+  });
+
+  it('AC2 b — a SUSPENDED member ⇒ present (the ruling\'s second half)', async () => {
+    const { tx, client } = getTx();
+    const suspended = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active-in-grace' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await moderate(tx, PARIWAR_A, suspended, [SUSPEND]);
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isMemberRemoved(tx, PARIWAR_A, suspended)).toBe(false);
+    const ids = await resolveAudienceMemberIds(tx, PARIWAR_A, 'members-all', null);
+    expect(ids).toContain(control);
+    expect(ids).toContain(suspended);
+  });
+
+  it('AC2 c — terminated, then RESTORED ⇒ present again', async () => {
+    const { tx, client } = getTx();
+    const restored = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await moderate(tx, PARIWAR_A, restored, [SUSPEND, TERMINATE]);
+    expect(await isMemberRemoved(tx, PARIWAR_A, restored)).toBe(true); // removed …
+    await moderate(tx, PARIWAR_A, restored, [RESTORE]);
+    expect(await isMemberRemoved(tx, PARIWAR_A, restored)).toBe(false); // … and the restore ends it
+
+    await enterAppScope(client, PARIWAR_A);
+    const ids = await resolveAudienceMemberIds(tx, PARIWAR_A, 'members-all', null);
+    expect(ids).toContain(control);
+    expect(ids).toContain(restored);
+  });
+
+  it('AC2 d — a termination tagged ANOTHER Pariwar ⇒ no effect (superuser — the BYPASSRLS posture)', async () => {
+    const { tx } = getTx();
+    const subject = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await moderate(tx, PARIWAR_B, subject, [SUSPEND, TERMINATE]);
+    // ⛔ `enterAppScope` — the superuser sees B's events, so only the predicate's Pariwar binding can keep them out.
+    expect(await isMemberRemoved(tx, PARIWAR_B, subject)).toBe(true);
+    expect(await isMemberRemoved(tx, PARIWAR_A, subject)).toBe(false);
+
+    const ids = await resolveAudienceMemberIds(tx, PARIWAR_A, 'members-all', null);
+    expect(ids).toContain(control);
+    expect(ids).toContain(subject);
   });
 });

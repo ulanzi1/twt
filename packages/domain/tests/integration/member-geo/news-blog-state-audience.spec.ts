@@ -13,12 +13,14 @@
 // Live DB only. Own-committing writers accumulate rows → assert membership, not counts
 // ([[project_live_db_test_gotchas]]).
 
+import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
 import { isDeathReportStanding } from '../../../src/claim/index.js';
 import { createGeoTreeVersion, loadGeoTree } from '../../../src/geo-tree/index.js';
 import { memberId as toMemberId } from '../../../src/ids/index.js';
+import { isMemberRemoved } from '../../../src/member/moderation/removed.js';
 import { resolveAudienceMemberIds } from '../../../src/news-blog/index.js';
 import type { GeoTreeNodeJson } from '../../../src/schema/geo_tree_versions.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
@@ -279,6 +281,60 @@ describe.skipIf(!hasDatabase)('Story 3.14a — news `state` arm skips a standing
     // ⛔ `enterAppScope`.
     expect(await isDeathReportStanding(tx, PARIWAR_B, subject)).toBe(true);
     expect(await isDeathReportStanding(tx, PARIWAR_A, subject)).toBe(false);
+    await createGeoTreeVersion(tx, { pariwarId: PARIWAR_A, nodes: TWO_STATE_TREE, effectiveAt: EFFECTIVE });
+    const tree = await loadGeoTree(tx, PARIWAR_A, NOW);
+
+    const bihar = await resolveAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', undefined, { tree, now: NOW });
+    expect(bihar).toContain(subject);
+  });
+});
+
+// ── Story 3.14b AC2 (e), (f) — the `state` arm skips a REMOVED member ─────────────────────────────────────────────────────
+// The removed member's posting district IS beneath the target state, so only the removed conjunct can keep them out; a
+// control in the same district is asserted present. (f) runs as the superuser (the BYPASSRLS jobs posture): a suspend +
+// terminate pair tagged ANOTHER Pariwar must not remove the member — the `state` arm's own use of the Pariwar binding.
+
+/** Legal moderation events (suspend THEN terminate) on the member's own stream, tagged `pariwarId`, superuser. */
+async function moderate(tx: ReturnType<typeof getTx>['tx'], pariwarId: string, memberId: string, eventTypes: readonly string[]) {
+  for (const eventType of eventTypes) {
+    await tx.execute(sql`
+      INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+      SELECT ${memberId}::uuid, ${eventType}, ${JSON.stringify({ reason_code: 'conduct' })}::jsonb,
+             COALESCE(max(event_version), 0) + 1, NULL, ${pariwarId}::uuid
+        FROM events_log WHERE stream_id = ${memberId}::uuid`);
+  }
+}
+const TERMINATED_PAIR = ['member.moderation.suspended', 'member.moderation.terminated'] as const;
+
+describe.skipIf(!hasDatabase)('Story 3.14b — news `state` arm skips a REMOVED member (AC2 e, f)', { timeout: 20000 }, () => {
+  setupLiveDb();
+
+  it('AC2 e — a removed member posted in the target state is absent; the control is present', async () => {
+    const { client, tx } = getTx();
+    const removed = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    const control = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedMemberPosting(tx, PARIWAR_A, removed, 'Patna', { createdAt: POSTED });
+    await seedMemberPosting(tx, PARIWAR_A, control, 'Patna', { createdAt: POSTED });
+    await moderate(tx, PARIWAR_A, removed, TERMINATED_PAIR);
+
+    await enterAppScope(client, PARIWAR_A);
+    expect(await isMemberRemoved(tx, PARIWAR_A, removed)).toBe(true);
+    await createGeoTreeVersion(tx, { pariwarId: PARIWAR_A, nodes: TWO_STATE_TREE, effectiveAt: EFFECTIVE });
+    const tree = await loadGeoTree(tx, PARIWAR_A, NOW);
+
+    const bihar = await resolveAudienceMemberIds(tx, PARIWAR_A, 'state', 'Bihar', undefined, { tree, now: NOW });
+    expect(bihar).toContain(control);
+    expect(bihar).not.toContain(removed);
+  });
+
+  it('AC2 f — a termination tagged ANOTHER Pariwar ⇒ no effect on the `state` arm (superuser — the BYPASSRLS posture)', async () => {
+    const { tx } = getTx();
+    const subject = toMemberId(await seedMember(tx, PARIWAR_A, { state: 'active' }));
+    await seedMemberPosting(tx, PARIWAR_A, subject, 'Patna', { createdAt: POSTED });
+    await moderate(tx, PARIWAR_B, subject, TERMINATED_PAIR);
+    // ⛔ `enterAppScope`.
+    expect(await isMemberRemoved(tx, PARIWAR_B, subject)).toBe(true);
+    expect(await isMemberRemoved(tx, PARIWAR_A, subject)).toBe(false);
     await createGeoTreeVersion(tx, { pariwarId: PARIWAR_A, nodes: TWO_STATE_TREE, effectiveAt: EFFECTIVE });
     const tree = await loadGeoTree(tx, PARIWAR_A, NOW);
 

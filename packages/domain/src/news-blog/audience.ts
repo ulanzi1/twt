@@ -5,15 +5,25 @@
 //   · `members-all` → every active/in-grace member in the Pariwar (the states that count as
 //     "reachable/valid" — the [[project_assignability_predicate_is_isvalid_only]] "incl.
 //     active-in-grace" authority, i.e. `VALID_STATES`). NOT a single-state scan (that would silently
-//     drop grace members). NOTE: this is a LIFECYCLE-state scan and is deliberately moderation-blind —
+//     drop grace members). NOTE: this is a LIFECYCLE-state scan and is deliberately moderation-blind
+//     (⛔ for a REMOVED member — Story 3.14b, below) —
 //     it is neither `is_valid` (coverage) nor `is_assignable` (roster), which Story 10.17 split apart;
 //     a suspended member still receives Pariwar news, which is the intended reach.
+//     (2026-12-20, Story 3.14b: a suspended member is unchanged — `2026-12-12-584` Q3 A; whether that reach is "intended" is
+//     ⛔ ruled — `-584` "What it does NOT cover".)
 //     ⭐ EXCEPT a member whose DEATH REPORT STANDS (Story 3.14a, AC1; `2026-12-13-589` DL4 A, `-590`): both the
 //     `members-all` and the `state` arm add the claim module's ONE predicate (`claim/death-report.ts`
 //     `noStandingDeathReportSql` — a claim naming the member in this Pariwar, in ANY state, that no
 //     `member_found_innocent` finding has released) as its own conjunct, so the family is not pushed the Trust's news
 //     on the dead member's phone. That chooses the AUDIENCE; it suppresses no delivery already addressed
 //     (`channels/dispatch.ts` stays the single suppression boundary). The news FEED is a read surface and is unchanged.
+//     ⭐ EXCEPT, too, a REMOVED member (Story 3.14b; `2026-12-12-584` item 3, Q3 A — *"A removed member is not sent news"*;
+//     `2026-12-19-613` DL1 A): both arms add the ONE "removed" predicate (`member/moderation/removed.ts` `notRemovedSql` —
+//     the latest moderation action event on the member's own stream, in this Pariwar, is `terminated`) as a SIBLING
+//     conjunct of the death one. A SUSPENDED member is unchanged (`-584` Q3 A). The PUSH only: the news feed a removed
+//     member who still holds a session reads is unchanged — DELIBERATE (Story 3.14b, -613 DL8; `2026-12-19-618` Q3 A:
+//     "only the pushes stop … until the sign-in switch is turned on"): look again at `3.14b-D2` or the
+//     `termination_access_block` flip.
 //   · `public`      → the EMPTY member set: a public post renders on apps/public (web), no push.
 //
 // ── ⭐ `state` RESOLVES (Story 1.19). `role` / `cohort` DO NOT — NOT THE SAME PROBLEM ───────────
@@ -46,6 +56,7 @@ import type { Db } from '../db.js';
 import type { LoadedGeoTree } from '../geo-tree/resolver.js';
 import type { MemberId, PariwarId } from '../ids/index.js';
 import { districtsBeneathState } from '../member-geo/resolve.js';
+import { notRemovedSql } from '../member/moderation/removed.js';
 import { type MemberLifecycleState, members } from '../schema/members.js';
 import { memberPostings } from '../schema/member_postings.js';
 import type { NewsAudienceScope } from '../schema/news_posts.js';
@@ -55,7 +66,8 @@ import type { NewsAudienceScope } from '../schema/news_posts.js';
  * its in-grace sub-state. This is the "who is reachable" authority (a grace member is still a
  * member and still gets announcements); a raw `state = 'active'` scan would wrongly exclude them.
  * ⚠ A STATE filter only — it is not the whole audience: from Story 3.14a both dispatch arms also leave out a member
- * whose death report stands (`noStandingDeathReportSql` below), whatever their state.
+ * whose death report stands (`noStandingDeathReportSql` below), whatever their state; from Story 3.14b, a REMOVED member
+ * (`notRemovedSql` below — moderation status `terminated`; a suspended member is unchanged).
  */
 export const NEWS_DISPATCH_MEMBER_STATES: readonly MemberLifecycleState[] = ['active', 'active-in-grace'];
 
@@ -72,7 +84,7 @@ const defaultLogger: AudienceResolveLogger = {
 
 /**
  * Resolve the member ids a published post dispatches to. `members-all` → active/in-grace member ids, less any member
- * whose death report stands (Story 3.14a);
+ * whose death report stands (Story 3.14a) and any REMOVED member (Story 3.14b);
  * `public` → `[]`; `state` → the active/in-grace members whose newest posting district sits beneath
  * the target state in the published tree; `role`/`cohort` → `[]` + a logged note. The caller (the
  * pg-boss publish worker) builds one `alert_published` alert per returned id and fans out on the
@@ -101,7 +113,8 @@ export interface NewsAudienceGeoContext {
  * Story 3.14a (AC1): both arms use the shared death-report fragment directly, at call time, as their own conjunct.
  * Both select FROM "members" un-aliased; literal outer qualifiers keep the fragment's inner `claims c` / findings `f`
  * correlated. The worker runs BYPASSRLS: `c.pariwar_id = "members"."pariwar_id"` is the claim read's tenant guard.
- * Row `3-14b` adds a sibling conjunct.
+ * Story 3.14b (AC2) added the SIBLING conjunct `notRemovedSql` (a removed member is not in the audience), with the same
+ * literal qualifiers; its `rm_e.pariwar_id = "members"."pariwar_id"` is that read's tenant guard on the same login.
  */
 export async function resolveAudienceMemberIds(
   db: Db,
@@ -122,6 +135,8 @@ export async function resolveAudienceMemberIds(
             inArray(members.state, [...NEWS_DISPATCH_MEMBER_STATES]),
             // Story 3.14a (AC1) — a member whose death report stands is not in the audience.
             noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
+            // Story 3.14b (AC2) — a REMOVED member (moderation status `terminated`) is not in the audience.
+            notRemovedSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
           ),
         );
       return rows.map((r) => r.memberId);
@@ -197,6 +212,8 @@ export async function resolveAudienceMemberIds(
             ),
             // Story 3.14a (AC1) — a member whose death report stands is not in the audience, whatever their district.
             noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
+            // Story 3.14b (AC2) — a REMOVED member is not in the audience, whatever their district.
+            notRemovedSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
           ),
         );
       // ⭐ A member with NO posting row yields a NULL subquery result, and `NULL IN (...)` is NULL,

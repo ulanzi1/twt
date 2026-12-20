@@ -23,6 +23,7 @@ import type { Db } from '../db.js';
 import type { LoadedGeoTree } from '../geo-tree/resolver.js';
 import type { MemberId, PariwarId, SurveyId } from '../ids/index.js';
 import { liftDistrictThroughTree, resolveMemberGeoNode } from '../member-geo/index.js';
+import { notRemovedSql } from '../member/moderation/removed.js';
 import { clampLimit } from '../pagination.js';
 import { memberPostings } from '../schema/member_postings.js';
 import { type MemberLifecycleState, members } from '../schema/members.js';
@@ -160,6 +161,11 @@ export interface MemberSurveyPage {
  * THE member-surface read (AC6): every open survey this member is in the audience for, each flagged
  * with whether they have already answered.
  *
+ * DELIBERATE (Story 3.14b, -613 DL8): this READ is moderation-blind — a REMOVED member who still holds a session (sign-in is
+ * refused only once `termination_access_block` is on) still sees open surveys here; only the PUSH leaves them out
+ * (`resolveSurveyAudienceMemberIds`). `2026-12-19-618` Q3 A: "only the pushes stop … until the sign-in switch is turned
+ * on". Look again at `3.14b-D2` or the switch flip.
+ *
  * Pipeline: SQL (status ∧ window) → the `isMemberInSurveyAudience` predicate → an `answered` flag
  * from one batched lookup.
  *
@@ -263,6 +269,11 @@ export async function listOpenSurveysForMember(
  *     claim module's ONE predicate, `claim/death-report.ts` `noStandingDeathReportSql`: a claim
  *     naming them in this Pariwar, in ANY state, that no `member_found_innocent` finding released),
  *     so the family is not asked the Trust's surveys on the dead member's phone.
+ *   · Story 3.14b (AC3; `2026-12-12-584` Q3 A, `2026-12-19-613` DL1 A) — a removed member (moderation status
+ *     `terminated` — the ONE predicate, `member/moderation/removed.ts` `notRemovedSql`). A SUSPENDED member is unchanged.
+ *     The READ is unchanged: `listOpenSurveysForMember` still shows the survey to a removed member who holds a session
+ *     (sign-in is refused only once `termination_access_block` is on) — recorded, `3.14b-D2` (DL8). DELIBERATE (Story
+ *     3.14b, -613 DL8; `2026-12-19-618` Q3 A — only the pushes stop): look again at `3.14b-D2` or the switch flip.
  *
  * ── No N+1 (AC8: "ONE geo resolution per member, not one per survey per member") ──────────────
  * ONE query returns every candidate member with their current district (the correlated-subquery
@@ -279,7 +290,8 @@ export async function listOpenSurveysForMember(
  * Story 3.14a (AC2): both queries use the shared death-report fragment directly, at call time, as their own conjunct.
  * Both select FROM "members" un-aliased; literal outer qualifiers keep the fragment's inner `claims c` / findings `f`
  * correlated. The worker runs BYPASSRLS: `c.pariwar_id = "members"."pariwar_id"` is the claim read's tenant guard.
- * Row `3-14b` adds a sibling conjunct.
+ * Story 3.14b (AC3) added the SIBLING conjunct `notRemovedSql` to both queries, with the same literal qualifiers; its
+ * `rm_e.pariwar_id = "members"."pariwar_id"` is that read's tenant guard on the same login.
  */
 export async function resolveSurveyAudienceMemberIds(
   db: Db,
@@ -302,6 +314,8 @@ export async function resolveSurveyAudienceMemberIds(
           inArray(members.state, [...SURVEY_DISPATCH_MEMBER_STATES]),
           // Story 3.14a (AC2) — a member whose death report stands is not notified.
           noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
+          // Story 3.14b (AC3) — a REMOVED member (moderation status `terminated`) is not notified.
+          notRemovedSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
         ),
       );
     return rows.map((r) => r.memberId);
@@ -341,6 +355,8 @@ export async function resolveSurveyAudienceMemberIds(
         inArray(members.state, [...SURVEY_DISPATCH_MEMBER_STATES]),
         // Story 3.14a (AC2) — a reported member is never fetched, so never lifted or notified.
         noStandingDeathReportSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
+        // Story 3.14b (AC3) — a REMOVED member is never fetched, so never lifted or notified.
+        notRemovedSql(sql`"members"."pariwar_id"`, sql`"members"."member_id"`),
       ),
     );
 

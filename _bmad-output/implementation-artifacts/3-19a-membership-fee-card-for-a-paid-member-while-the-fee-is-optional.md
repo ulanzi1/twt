@@ -210,6 +210,15 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.19a`, 2026-12-23; the emu
 
 ### Completion Notes List
 
+- 2026-12-23 — **`3.19a-D1` FIXED on this branch, and the Hindi approved** (BigDev, verbatim: *"fix 3.19a-D1 on this branch, Hindi
+  is fine"*). Code `d07415f9`: `clearMemberValidityCache` (`useMemberValidityQuery.ts`, `removeQueries` on `['member','validity']`)
+  called directly after `clearRenewalStatusCache` at all four clear-run sites of `lib/session-context.tsx`;
+  `fee-status-cache-clear.test.ts` seeds the validity read and asserts it gone from the cache AND the persisted copy on every path,
+  its run regex and a count pin (= 4) widened; the 6.40 adjacency pin in `appeal-status-section-render.test.ts` widened by the one
+  line. Mutant (the first site's clear removed): 2 RED (the terminated-during-refresh leg, the source pin), restored. Mobile 179 files /
+  3727 tests, typecheck and lint clean. ⛔ Re-run on the emulator — the legs drive the REAL `SessionProvider` and the app's REAL query
+  client per path. The Hindi of `joining_fee.confirm_hint` (*"सदस्यता शुल्क के अपने भुगतान की पुष्टि करने के लिए टैप करें।"*) is
+  BigDev-approved. Ledger `2026-12-23g`.
 - 2026-12-23 — **Task 7 PASS, all three legs; row → `review`.** The pass is the evidence for Row 66 (f): whether this Home change
   re-opens (f) is BigDev's call AT LANDING (⛔ pre-decided). Task 8 stays OPEN — its landing-time records (listed in the BUILT note
   below) wait for landing; Row 46 leg (g) is done (`8301cab4`). New pre-existing finding: `3.19a-D1` (the validity read survives an
@@ -264,10 +273,10 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.19a`, 2026-12-23; the emu
 - `apps/mobile/app/(fee)/joining-fee.tsx` (modified)
 - `apps/mobile/components/fee/FeePaymentBody.tsx` (modified)
 - `apps/mobile/components/fee/invalidate-joining-reads.ts` (modified)
-- `apps/mobile/components/member-status/useMemberValidityQuery.ts` (modified)
+- `apps/mobile/components/member-status/useMemberValidityQuery.ts` (modified — `memberValidityKey`; `clearMemberValidityCache`, `3.19a-D1`)
 - `apps/mobile/components/member-status/fee-optional-for-status.ts` (new)
 - `apps/mobile/app/(membership)/index.tsx` (modified)
-- `apps/mobile/lib/session-context.tsx` (modified)
+- `apps/mobile/lib/session-context.tsx` (modified — the renewal-status and validity clears)
 - `apps/mobile/tests/unit/renewal-status-widget.test.ts` (modified)
 - `apps/mobile/tests/unit/joining-fee-home-card.test.ts` (modified)
 - `apps/mobile/tests/unit/invalidate-joining-reads.test.ts` (modified)
@@ -280,7 +289,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.19a`, 2026-12-23; the emu
 - `packages/ui/tests/member-status/presenter.test.ts` (modified)
 - `docs/launch-gate-inventory/inventory-roster.md` (Row 46 leg (g) dated line)
 - `_bmad-output/implementation-artifacts/3-19a-membership-fee-card-for-a-paid-member-while-the-fee-is-optional.md`,
-  `_bmad-output/implementation-artifacts/sprint-status.yaml` (records)
+  `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/deferred-work.md` (records)
 
 ### Change Log
 
@@ -293,3 +302,4 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.19a`, 2026-12-23; the emu
 | 1.4 | 2026-12-23 | Rebased onto `origin/main` `2a741df14` (Task 0.2 done; SHA map and checks in the Completion Notes; ledger `2026-12-20d` ⇒ `2026-12-20k`, `2026-12-23d`). No AC, Task body or DL changed. |
 | 1.5 | 2026-12-23 | The note SENT and RULED option A (`-620`); the hide built by a new row `3-19b` (minted), ⛔ here; Task 0.1 done; AC7, Task 8 (Row 46 (g) ruling half met), Dev Notes and References updated. No AC changes what this story builds. |
 | 1.6 | 2026-12-23 | `bmad-dev-story`: Tasks 1–7 done (code `2ca8857b`; Row 46 (g) `8301cab4`); the emulator pass PASS; Status → **review**; Task 8's landing-time records still OPEN; `3.19a-D1` recorded. |
+| 1.7 | 2026-12-23 | `3.19a-D1` fixed on this branch (BigDev: *"fix 3.19a-D1 on this branch, Hindi is fine"*; code `d07415f9`); the Confirm hint's Hindi approved. Row stays `review`. |

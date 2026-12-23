@@ -11,11 +11,16 @@
 // lapses then (`-524` item 6: ⛔ grace, ⛔ reminders), so "Your membership has lapsed" would be untrue for a member who is still
 // covered. Shown ONLY once the fee-status read SUCCEEDED with `feeOptional: false` (loading / failed ⇒ nothing — fail-soft as
 // above).
-// ⚠ The note's reason — *"They can still pay from the 'Membership fee' card"* — was NOT TRUE (found by code review R2c-D1): that card
-// (`joiningFeeCardFor` → `fee_later`) shows only for a member who has NOT paid, and this widget shows only for one who HAS
-// (`paid_through`). The Panel ruled `-586` (option A): a "Membership fee" REQUEST card for a paid member whose membership year has
-// passed while the fee is optional — supersedes `-584` Q2 (c2) in part; built by row `3-19a` after `3-19` (`-585`). Until then a paid
-// member sees nothing here while the fee is optional — ⛔ change this gate outside that row.
+// ⚠ History: the note's reason — *"They can still pay from the 'Membership fee' card"* — was NOT TRUE (found by code review
+// R2c-D1): that card (`joiningFeeCardFor` → `fee_later`) shows only for a member who has NOT paid, and this widget only for one who
+// HAS (`paid_through`). Until Story 3.19a a paid member saw nothing here while the fee was optional.
+// ⭐ Story 3.19a (`2026-12-12-586` option A, Trustee-ratified; `-588` Q4 A; Decision `2026-12-20-619` DL1 A): while the fee is
+// OPTIONAL the same slot shows the "Membership fee" REQUEST card (`fee_request.*`, the ruled words) to a paid member whose paid-for
+// year has ended — the SAME server figure as the renewal card (`paid_through` present ∧ `days_until_lapse ≤ 91` ⇔ now ≥ P, server
+// clock; ⛔ the phone's clock). First year, or paid ahead (`days_until_lapse > 91`) ⇒ nothing. It asks and never warns (`-585` item
+// 4): ⛔ "lapsed", ⛔ grace, ⛔ a live region. "Pay the fee" opens the joining-fee screen (DL2 A, `JOINING_FEE_HREF`) — "same button
+// as today". Mutually exclusive with `JoiningFeeHomeCard`'s `fee_later` by construction (`paid_through` non-null ⇒ `paid: true`).
+// ⚠ Not built here: hiding it while a death report stands (`2026-12-23-620`, row `3-19b`).
 //
 // ── Tone (UX spec lines 973/977-979) ────────────────────────────────────────────────────────────────
 // Calm passbook strip, same register as the 3.7 lock-in widget: hairline rules, no red, NO urgency
@@ -31,11 +36,34 @@ import { useLocale, useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
 import { Button, Paragraph, Text, YStack } from 'tamagui'
 
+import { JOINING_FEE_HREF } from '../fee/JoiningFeeHomeCard'
 import { useVyawasthaShulkStatusQuery } from '../fee/useVyawasthaShulkStatusQuery'
 import { useRenewalStatusQuery } from './useRenewalStatusQuery'
 
 /** The renewal-due window: once now ≥ valid_through, days_until_lapse ≤ 91 (the grace span). */
-const RENEWAL_DUE_THRESHOLD_DAYS = 91
+export const RENEWAL_DUE_THRESHOLD_DAYS = 91
+
+/**
+ * Which card this slot shows — pure, for the legs (Story 3.19a AC1; the outcome table IS this function).
+ * `fee` is the fee-status read's data ONLY once it SUCCEEDED (`undefined` = loading / refetching-after-error / failed ⇒ nothing);
+ * `renewal` is the renewal-status read's `data` as TanStack holds it (a failed refetch keeps the last good data — both arms, as
+ * the fee-required arm always has).
+ */
+export function renewalCardFor(
+  fee: { feeOptional: boolean } | undefined,
+  renewal: { paid_through: string | null; days_until_lapse: number | null } | undefined,
+): 'renewal' | 'fee_request' | null {
+  if (fee === undefined) return null
+  if (
+    renewal === undefined ||
+    renewal.paid_through === null ||
+    renewal.days_until_lapse === null ||
+    renewal.days_until_lapse > RENEWAL_DUE_THRESHOLD_DAYS
+  ) {
+    return null
+  }
+  return fee.feeOptional ? 'fee_request' : 'renewal'
+}
 
 /** Format a date per locale, ALWAYS in Latin numerals (operational figure; amendment-A2). */
 function formatDate(iso: string, locale: string): string {
@@ -59,20 +87,38 @@ export function RenewalStatusWidget() {
   const feeStatus = useVyawasthaShulkStatusQuery()
   const router = useRouter()
 
-  // Story 3.14 (`-584` Q2 (c2)) — only where the fee is REQUIRED, and only once that is KNOWN.
-  if (!feeStatus.isSuccess || feeStatus.data.feeOptional) {
+  // Self-suppress unless the fee switch is KNOWN, the member has paid AND the paid-for year has ended (3.8 AC2/AC4; 3.14; 3.19a).
+  // Fail-soft on loading/error/absent — render nothing, leave the home content untouched.
+  const card = renewalCardFor(feeStatus.isSuccess ? feeStatus.data : undefined, data)
+  if (card === null || !data || data.paid_through === null || data.days_until_lapse === null) {
     return null
   }
 
-  // Self-suppress unless the member has paid AND renewal is due (AC2/AC4). Fail-soft on
-  // loading/error/absent — render nothing, leave the home content untouched.
-  if (
-    !data ||
-    data.paid_through === null ||
-    data.days_until_lapse === null ||
-    data.days_until_lapse > RENEWAL_DUE_THRESHOLD_DAYS
-  ) {
-    return null
+  if (card === 'fee_request') {
+    // Story 3.19a — the request card: the `fee_later` card's shape (`JoiningFeeHomeCard.tsx`), ⛔ a live region (a request, not
+    // status).
+    const cta = t('fee_request.card_cta')
+    return (
+      <YStack gap={4} px={16} py={12} testID="fee_request-card">
+        <Text accessible accessibilityRole="header" fontFamily="$body" fontSize="$4" fontWeight="500" color="$color">
+          {t('fee_request.card_title')}
+        </Text>
+        <Text fontFamily="$body" fontSize="$2" color="$colorPress">
+          {t('fee_request.card_body')}
+        </Text>
+        <Button
+          accessible={true}
+          accessibilityRole="button"
+          accessibilityLabel={cta}
+          accessibilityHint={t('fee_request.card_cta_hint')}
+          height={48}
+          onPress={() => router.push(JOINING_FEE_HREF)}
+          testID="fee_request-card-cta"
+        >
+          {cta}
+        </Button>
+      </YStack>
+    )
   }
 
   const lapsed = !data.in_renewal_grace && data.days_until_lapse === 0

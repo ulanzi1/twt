@@ -74,7 +74,11 @@ export interface RuleExplanation {
 export interface ValidityWindow {
   /** Not carried on the FR-12A payload today — null until a join-anchor field is added (documented). */
   activeFrom: string | null;
-  /** The Vyawastha Shulk `paidThrough` — P, the membership year's paid-through date (Story 3.19); null when no paid membership year yet (see `everPaid`). */
+  /**
+   * The Vyawastha Shulk `paidThrough` — P, the membership year's paid-through date (Story 3.19); null when no paid membership year
+   * yet (see `everPaid`). ⭐ Story 3.19a (AC6): ALSO null when the presenter was told the fee is optional (`feeOptional: true`) and
+   * the paid-for year has ended — a past date is ⛔ shown as "Valid through" then; the payload's `paidThrough` is unchanged.
+   */
   validThrough: string | null;
 }
 

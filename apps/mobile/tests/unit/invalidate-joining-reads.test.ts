@@ -1,5 +1,6 @@
 // Story 3.17 code review R6 — `invalidateJoiningReads` (components/fee): the "I just joined" refresh that BOTH joining screens
-// call before going home. It must (1) START all three invalidations (Story 3.18 DL6 (a) added the joining next-step read) before it returns control (the 2026-11-28 device-pass fix —
+// call before going home. It must (1) START all five invalidations (Story 3.18 DL6 (a) added the joining next-step read; Story 3.19a
+// AC3 (c) the renewal status and the status screen's validity read) before it returns control (the 2026-11-28 device-pass fix —
 // Home must not show "Finish joining" after the member joined), (2) wait for Home's REAL refetches, (3) wait for them for a
 // BOUNDED time only (a hung read must not hold a member the server already recorded), (4) never throw, (5) leave no timer.
 // Real QueryClient + real observers (a mounted Home) — only the clock is faked, in the legs that need it.
@@ -8,10 +9,12 @@ import { join } from 'node:path'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// The helper only needs the three QUERY KEYS, which live beside the hooks that import the transport — stubbed (it pulls in react-native).
+// The helper only needs the five QUERY KEYS, which live beside the hooks that import the transport — stubbed (it pulls in react-native).
 vi.mock('../../lib/member-api', () => ({ memberAuth: {} }))
 
 import { invalidateJoiningReads, JOINING_READS_WAIT_MS } from '../../components/fee/invalidate-joining-reads'
+import { memberValidityKey } from '../../components/member-status/useMemberValidityQuery'
+import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery'
 
 const FEE = ['member', 'vyawastha-shulk-status'] as const
 const LOCK = ['member', 'lock-in-status'] as const
@@ -29,7 +32,11 @@ afterEach(() => {
   for (const c of clients.splice(0)) c.clear()
 })
 
-/** Home's three reads, mounted: each observer is a real subscriber, so an invalidation makes a REAL refetch. */
+/**
+ * Three of the five reads, mounted (fee status, lock-in, next step): each observer is a real subscriber, so an invalidation makes a
+ * REAL refetch. Story 3.19a's two (renewal status, validity) are pinned by the first leg, and the renewal status's refetch on a
+ * mounted Home by `joining-fee-home-card.test.ts` (AC3 (c)).
+ */
 async function mountHome(client: QueryClient, opts: { hangAfterFirst?: boolean } = {}) {
   const calls = { fee: 0, lock: 0, next: 0 }
   const watch = (key: readonly string[], bump: () => number) =>
@@ -46,14 +53,19 @@ async function mountHome(client: QueryClient, opts: { hangAfterFirst?: boolean }
 }
 
 describe('invalidateJoiningReads (R6)', () => {
-  it('STARTS all three invalidations synchronously — before the first await (so a caller that navigates next has already marked them)', () => {
+  it('STARTS all five invalidations synchronously — before the first await (so a caller that navigates next has already marked them)', () => {
     const client = makeClient()
     const spy = vi.spyOn(client, 'invalidateQueries')
     const done = invalidateJoiningReads(client)
-    expect(spy).toHaveBeenCalledTimes(3) // no await has happened yet
+    expect(spy).toHaveBeenCalledTimes(5) // no await has happened yet
     expect(spy).toHaveBeenCalledWith({ queryKey: FEE })
     expect(spy).toHaveBeenCalledWith({ queryKey: LOCK })
     expect(spy).toHaveBeenCalledWith({ queryKey: NEXT }) // Story 3.18 DL6 (a) — else Home shows "Finish joining" after joining
+    // Story 3.19a AC3 (c) — else Home keeps the "Membership fee" request card, and the status screen the old date, after paying.
+    expect(spy).toHaveBeenCalledWith({ queryKey: renewalStatusKey })
+    expect(spy).toHaveBeenCalledWith({ queryKey: memberValidityKey })
+    expect(renewalStatusKey).toEqual(['member', 'renewal-status'])
+    expect(memberValidityKey).toEqual(['member', 'validity'])
     return done
   })
 

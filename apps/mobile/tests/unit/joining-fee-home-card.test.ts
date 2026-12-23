@@ -8,6 +8,9 @@
 //   · the widget: `lock_in.rationale_unpaid` iff `paid: false`; the payer's line iff `paid: true`; ⛔ line while loading / failed
 //     (Story 3.14, `-582` item 9 — 3.17 W8: the payer's line is never shown to a member who did not pay);
 //   · paying on `(fee)/joining-fee` invalidates both reads: the card disappears and the widget's line changes, ⛔ a restart.
+//   · Story 3.19a (AC3): the same screen for a member who HAS paid (the request card's button) — the intro by a FRESH `paid` (the
+//     ruled body / `fee_later.card_body` / ⛔ intro while unknown or failed), the Confirm hint ⛔ "signup" for every member, and
+//     paying hides the request card (the renewal status invalidated), ⛔ a restart.
 import '@testing-library/jest-dom/vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -21,12 +24,14 @@ import { t as realT } from '@twt/i18n'
 type Status = { paid: boolean; lockInEntered: boolean; outstanding: string[]; feeOptional: boolean }
 type Next = { nextStep: string | null }
 type LockIn = { state: string; lockIn: { daysRemaining: number; unlockDate: string; clauseId: string } | null }
+type Renewal = { paid_through: string | null; days_until_lapse: number | null; in_renewal_grace: boolean; grace_remaining_days: number | null }
 
 const mock = vi.hoisted(() => ({
   locale: 'en' as 'en' | 'hi',
   status: vi.fn<() => Promise<Status>>(),
   lockIn: vi.fn<() => Promise<LockIn>>(),
   next: vi.fn<() => Promise<Next>>(),
+  renewal: vi.fn<() => Promise<Renewal>>(),
   intent: vi.fn(),
   confirm: vi.fn(),
   push: vi.fn(),
@@ -42,6 +47,7 @@ vi.mock('../../lib/member-api', () => ({
     vyawasthaShulkStatus: () => mock.status(),
     memberLockInStatus: () => mock.lockIn(),
     memberJoiningNextStep: () => mock.next(),
+    vyawasthaShulkRenewalStatus: () => mock.renewal(),
     vyawasthaShulkIntent: () => mock.intent(),
     vyawasthaShulkConfirm: (...a: unknown[]) => mock.confirm(...a),
   },
@@ -104,6 +110,9 @@ import { FINISH_JOINING_HREFS, JOINING_FEE_HREF, JoiningFeeHomeCard } from '../.
 import { LockInClockWidget } from '../../components/lock-in/LockInClockWidget'
 import { queryClient as productionClient } from '../../lib/query-client'
 import { joiningNextStepKey } from '../../components/fee/joining-next-step-cache'
+import { RenewalStatusWidget } from '../../components/renewal/RenewalStatusWidget'
+import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery'
+import { joiningFeeIntroKey } from '../../app/(fee)/joining-fee'
 
 const tr = (key: string) => realT(key, undefined, { locale: mock.locale, namespace: 'common' })
 const LOCKED: LockIn = { state: 'lock-in', lockIn: { daysRemaining: 12, unlockDate: '2026-12-10T00:00:00.000Z', clauseId: 'niy.lock-in.policy' } }
@@ -119,7 +128,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { ...productionClient.getDefaultOptions().queries, retry: false } } })
   mock.foreground.clear()
   mock.locale = 'en'
-  for (const f of [mock.status, mock.lockIn, mock.next, mock.intent, mock.confirm, mock.push, mock.replace]) f.mockReset()
+  for (const f of [mock.status, mock.lockIn, mock.next, mock.renewal, mock.intent, mock.confirm, mock.push, mock.replace]) f.mockReset()
   // Story 3.18 — a joined member's next step is `null` (card (a)'s legs, unchanged, run with it).
   mock.next.mockResolvedValue({ nextStep: null })
 })
@@ -446,6 +455,104 @@ describe('Story 3.17 — paying on (fee)/joining-fee (DL6 (a))', () => {
     await waitFor(() => expect(screen.queryByTestId('fee_later-card')).toBeNull())
     expect(screen.getByText(tr('lock_in.rationale'))).toBeInTheDocument()
     expect(mock.confirm).toHaveBeenCalledWith({ tr: 'tr-1', utr: '123456789012' })
+  })
+})
+
+describe('Story 3.19a AC3 — the joining-fee screen for a member who HAS paid (DL2 A)', () => {
+  const INTENT = { upiUrl: 'upi://pay', tr: 'tr-1', amountInr: 110, vpa: 'twt@upi' }
+  const ready = async () => screen.findByLabelText(tr('payment.utr_label'))
+
+  it('`joiningFeeIntroKey` — paid ⇒ the ruled body; unpaid ⇒ `fee_later.card_body`; unknown / failed ⇒ ⛔ intro', () => {
+    expect(joiningFeeIntroKey(true)).toBe('fee_request.card_body')
+    expect(joiningFeeIntroKey(false)).toBe('fee_later.card_body')
+    expect(joiningFeeIntroKey(undefined)).toBeNull()
+  })
+
+  it.each(['en', 'hi'] as const)('(a) `paid: true` ⇒ the ruled body as the intro (%s)', async (locale) => {
+    mock.locale = locale
+    mock.status.mockResolvedValue(st({ paid: true }))
+    mock.intent.mockResolvedValue(INTENT)
+    app(createElement(JoiningFeeScreen))
+    await ready()
+    expect(await screen.findByText(tr('fee_request.card_body'))).toBeInTheDocument()
+    expect(screen.queryByText(tr('fee_later.card_body'))).toBeNull()
+  })
+
+  it('(a) `paid: false` ⇒ `fee_later.card_body`, unchanged', async () => {
+    mock.status.mockResolvedValue(st({ paid: false }))
+    mock.intent.mockResolvedValue(INTENT)
+    app(createElement(JoiningFeeScreen))
+    await ready()
+    expect(await screen.findByText(tr('fee_later.card_body'))).toBeInTheDocument()
+    expect(screen.queryByText(tr('fee_request.card_body'))).toBeNull()
+  })
+
+  it('(a) the status LOADING, or FAILED ⇒ ⛔ intro (R10)', async () => {
+    mock.intent.mockResolvedValue(INTENT)
+    mock.status.mockImplementationOnce(() => never<Status>())
+    const a = app(createElement(JoiningFeeScreen))
+    await ready()
+    expect(screen.queryByText(tr('fee_request.card_body'))).toBeNull()
+    expect(screen.queryByText(tr('fee_later.card_body'))).toBeNull()
+    a.unmount()
+    client.clear()
+    mock.status.mockRejectedValue(new Error('down'))
+    app(createElement(JoiningFeeScreen))
+    await ready()
+    await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('error'))
+    expect(screen.queryByText(tr('fee_request.card_body'))).toBeNull()
+    expect(screen.queryByText(tr('fee_later.card_body'))).toBeNull()
+  })
+
+  it('(a) a STALE persisted `paid` is ⛔ used: the intro waits for the fetch after mount', async () => {
+    client.setQueryData(['member', 'vyawastha-shulk-status'], st({ paid: false }))
+    mock.status.mockImplementation(() => never<Status>())
+    mock.intent.mockResolvedValue(INTENT)
+    app(createElement(JoiningFeeScreen))
+    await ready()
+    expect(screen.queryByText(tr('fee_later.card_body'))).toBeNull()
+    expect(screen.queryByText(tr('fee_request.card_body'))).toBeNull()
+  })
+
+  for (const paid of [true, false]) {
+    it.each(['en', 'hi'] as const)(`(b) the Confirm hint is this screen's own, ⛔ "signup" — paid ${paid} (%s)`, async (locale) => {
+      mock.locale = locale
+      mock.status.mockResolvedValue(st({ paid }))
+      mock.intent.mockResolvedValue(INTENT)
+      app(createElement(JoiningFeeScreen))
+      await ready()
+      const hint = screen.getByLabelText(tr('payment.confirm_cta')).getAttribute('data-hint')
+      expect(hint).toBe(tr('joining_fee.confirm_hint'))
+      expect(hint).not.toBe('joining_fee.confirm_hint')
+      expect(hint).not.toMatch(locale === 'en' ? /signup/i : /साइनअप/)
+      // Bite control: the signup wizard's hint (kept there) DOES say it.
+      expect(tr('payment.confirm_hint')).toMatch(locale === 'en' ? /signup/i : /साइनअप/)
+    })
+  }
+
+  it('(c) ⭐ paying from the request card: the renewal status is invalidated and the card is GONE on Home, ⛔ a restart', async () => {
+    let paid = false
+    mock.status.mockImplementation(async () => st({ paid: true }))
+    mock.renewal.mockImplementation(async () => ({
+      paid_through: paid ? '2027-12-31T00:00:00.000Z' : '2026-01-10T00:00:00.000Z',
+      days_until_lapse: paid ? 400 : 0,
+      in_renewal_grace: false,
+      grace_remaining_days: null,
+    }))
+    mock.intent.mockResolvedValue(INTENT)
+    mock.confirm.mockImplementation(async () => {
+      paid = true
+      return { receipt: {}, lockInEntered: true, lockInDaysAtJoin: 30, outstanding: [] }
+    })
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    app(createElement(RenewalStatusWidget), createElement(JoiningFeeScreen))
+    expect(await screen.findByTestId('fee_request-card')).toBeInTheDocument()
+    fireEvent.change(await ready(), { target: { value: '123456789012' } })
+    fireEvent.click(screen.getByLabelText(tr('payment.confirm_cta')))
+    await waitFor(() => expect(mock.replace).toHaveBeenCalledWith('/(tabs)'))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: renewalStatusKey })
+    await waitFor(() => expect(screen.queryByTestId('fee_request-card')).toBeNull())
+    expect(client.getQueryData(renewalStatusKey)).toMatchObject({ days_until_lapse: 400 })
   })
 })
 

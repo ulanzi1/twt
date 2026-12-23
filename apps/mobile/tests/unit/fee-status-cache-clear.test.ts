@@ -13,6 +13,10 @@
 // ⭐ Story 3.18 (DL6 (b), AC7) — the joining next-step read (`['member', 'joining-next-step']`) is the THIRD key cleared on the
 // same four paths: member A's "Continue joining" step must never reach member B on a shared phone (a field worker helping two
 // people). Each leg now seeds it too and asserts it gone; the source pin names the third clear.
+// ⭐ Story 3.19a (AC4) — the renewal-status read (`['member', 'renewal-status']`) is the FOURTH: it now decides Home's "Membership
+// fee" request card, so member A's card must never reach member B. It WAS this file's control key ("the control key survives");
+// the control moves to `['member', 'life-events']` (a member read no path clears) and renewal-status is asserted GONE — from the
+// cache and from the persisted copy. The source pin widens the run by `clearRenewalStatusCache(queryClient)` after the lock-in clear.
 import '@testing-library/jest-dom/vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -61,6 +65,7 @@ vi.mock('expo-router', () => ({ useFocusEffect: () => undefined, useRouter: () =
 import { joiningNextStepKey } from '../../components/fee/joining-next-step-cache'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
 import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
+import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery'
 import { queryClient } from '../../lib/query-client'
 import { SessionProvider, useSession } from '../../lib/session-context'
 
@@ -70,7 +75,7 @@ const B = '00000000-0000-4000-8000-000000000002'
 const stored = (memberId: string): Stored => ({ accessToken: `at-${memberId}`, accessTokenExpiresAt: '2026-11-28T12:00:00.000Z', refreshToken: `rt-${memberId}`, memberId, pariwarId: P })
 const full = (memberId: string) => ({ sessionType: 'full_session' as const, deviceId: 'd-1', ...stored(memberId) })
 
-const CONTROL_KEY = ['member', 'renewal-status'] as const
+const CONTROL_KEY = ['member', 'life-events'] as const
 const ctx: { current: ReturnType<typeof useSession> | null } = { current: null }
 function Probe(): ReactNode {
   ctx.current = useSession()
@@ -81,12 +86,13 @@ const has = (key: readonly unknown[]) => queryClient.getQueryCache().find({ quer
 /** What the next whole-client persist (PersistQueryClientProvider → MMKV) would write. */
 const persistedKeys = () => dehydrate(queryClient).queries.map((q) => JSON.stringify(q.queryKey))
 
-/** Member A's phone: the three joining reads are cached (as Home leaves them), plus a control that must survive. */
+/** Member A's phone: the three joining reads and the renewal status are cached (as Home leaves them), plus a control that must survive. */
 function seedMemberA(): void {
   queryClient.setQueryData(vyawasthaShulkStatusKey, { paid: false, lockInEntered: true, outstanding: [], feeOptional: true })
   queryClient.setQueryData(lockInStatusKey, { state: 'lock-in', lockIn: null })
   queryClient.setQueryData(joiningNextStepKey, { nextStep: 'medical' })
-  queryClient.setQueryData(CONTROL_KEY, { paid_through: null, days_until_lapse: null })
+  queryClient.setQueryData(renewalStatusKey, { paid_through: '2026-01-10T00:00:00.000Z', days_until_lapse: 0 })
+  queryClient.setQueryData(CONTROL_KEY, { events: [] })
 }
 function expectBothGone(label: string): void {
   expect(has(vyawasthaShulkStatusKey), `${label}: the fee-status read is gone from the cache`).toBe(false)
@@ -100,6 +106,10 @@ function expectBothGone(label: string): void {
   // … and from what the next persist writes (the 7-day MMKV copy is rebuilt from the cache).
   expect(persistedKeys(), label).not.toContain(JSON.stringify(vyawasthaShulkStatusKey))
   expect(persistedKeys(), label).not.toContain(JSON.stringify(lockInStatusKey))
+  // Story 3.19a (AC4) — A's renewal status (the request card's input) is gone too.
+  expect(has(renewalStatusKey), `${label}: the renewal-status read is gone from the cache`).toBe(false)
+  expect(queryClient.getQueryData(renewalStatusKey), label).toBeUndefined()
+  expect(persistedKeys(), label).not.toContain(JSON.stringify(renewalStatusKey))
   // The clear is SCOPED: an unrelated member read is untouched (⛔ a `queryClient.clear()`).
   expect(has(CONTROL_KEY), `${label}: the control key survives`).toBe(true)
 }
@@ -125,6 +135,7 @@ describe('Story 3.17 R3 + Story 3.18 DL6 (b) — the fee-status, lock-in-status 
     seedMemberA()
     expect(persistedKeys()).toContain(JSON.stringify(vyawasthaShulkStatusKey)) // the control: the seed IS persisted-visible
     expect(persistedKeys()).toContain(JSON.stringify(joiningNextStepKey))
+    expect(persistedKeys()).toContain(JSON.stringify(renewalStatusKey))
     await act(() => ctx.current!.signIn(full(B)))
     expect(ctx.current!.session?.memberId).toBe(B)
     expectBothGone('signIn')
@@ -158,7 +169,7 @@ describe('Story 3.17 R3 + Story 3.18 DL6 (b) — source pins: the three clears s
   it('each of the four `clearIdentityCheckNoticeCache(queryClient)` is followed by the three clears (and there are exactly four of each)', () => {
     const runs = [
       ...session.matchAll(
-        /clearIdentityCheckNoticeCache\(queryClient\)\s*\n\s*clearVyawasthaShulkStatusCache\(queryClient\)\s*\n\s*clearJoiningNextStepCache\(queryClient\)\s*\n\s*clearLockInStatusCache\(queryClient\)/g,
+        /clearIdentityCheckNoticeCache\(queryClient\)\s*\n\s*clearVyawasthaShulkStatusCache\(queryClient\)\s*\n\s*clearJoiningNextStepCache\(queryClient\)\s*\n\s*clearLockInStatusCache\(queryClient\)\s*\n\s*clearRenewalStatusCache\(queryClient\)/g,
       ),
     ]
     expect(runs).toHaveLength(4)
@@ -166,5 +177,6 @@ describe('Story 3.17 R3 + Story 3.18 DL6 (b) — source pins: the three clears s
     expect(session.match(/clearVyawasthaShulkStatusCache\(queryClient\)/g)).toHaveLength(4)
     expect(session.match(/clearJoiningNextStepCache\(queryClient\)/g)).toHaveLength(4)
     expect(session.match(/clearLockInStatusCache\(queryClient\)/g)).toHaveLength(4)
+    expect(session.match(/clearRenewalStatusCache\(queryClient\)/g)).toHaveLength(4) // Story 3.19a (AC4)
   })
 })

@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 
 import { memberAuth } from '../../lib/member-api'
@@ -7,12 +8,26 @@ import { memberAuth } from '../../lib/member-api'
 // renewal-status). Mirrors the React Query shape of components/lock-in/useLockInClockQuery.ts; the
 // response is Zod-validated inside the SDK.
 //
-// Day-granular + calm — no per-second ticking; re-fetch on screen focus + React Query's default
-// staleness covers the renewal cadence (the server figures are ≤60s fresh regardless).
+// Day-granular + calm — no per-second ticking. ⚠ The mobile client sets `refetchOnWindowFocus: false` and
+// `refetchOnReconnect: false` (`lib/query-client.ts`), so this read is ⛔ refetched on screen focus or reconnect: it refetches
+// when stale (1 h) on a remount, or when a payment screen invalidates it (`(renewal)/payment.tsx`; Story 3.19a —
+// `invalidateJoiningReads` after a joining-fee payment).
+
+export const renewalStatusKey = ['member', 'renewal-status'] as const
+
+/**
+ * Remove the renewal-status read (an account change; Story 3.19a AC4). Since 3.19a it decides a Home card for a paid member
+ * while the fee is optional, and the app persists it for 7 days, unscoped by account — so on a shared phone the next member
+ * would otherwise open Home on the previous member's "Membership fee" card. Called from the four session paths in
+ * `lib/session-context.tsx`, after `clearLockInStatusCache`; the persisted copy goes with the next whole-client save.
+ */
+export function clearRenewalStatusCache(client: QueryClient): void {
+  client.removeQueries({ queryKey: renewalStatusKey })
+}
 
 export function useRenewalStatusQuery() {
   return useQuery({
-    queryKey: ['member', 'renewal-status'],
+    queryKey: renewalStatusKey,
     queryFn: () => memberAuth.vyawasthaShulkRenewalStatus(),
   })
 }

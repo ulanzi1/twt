@@ -15,6 +15,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Stack, useRouter } from 'expo-router'
 import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
+import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery'
 import { memberAuth } from '../../lib/member-api'
 
 interface IntentData {
@@ -72,7 +73,7 @@ export default function RenewalPaymentScreen() {
     setError(null)
     try {
       await memberAuth.vyawasthaShulkRenewConfirm({ tr: intent.tr, utr: trimmedUtr })
-      await queryClient.invalidateQueries({ queryKey: ['member', 'renewal-status'] })
+      await queryClient.invalidateQueries({ queryKey: renewalStatusKey })
       router.replace('/(tabs)')
     } catch {
       setError(t('payment.error_generic'))

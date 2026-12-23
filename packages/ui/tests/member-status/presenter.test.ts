@@ -419,3 +419,76 @@ describe('Story 3.19 (AC10) — `everPaid`, ⛔ `paidThrough !== null`', () => {
     expect(deriveHeadlineState(basePayload({ ...notValid, vyawasthaShulkStatus: { ...noYear, everPaid: false } }))).toBe('pending-onboarding');
   });
 });
+
+describe('Story 3.19a (AC6; `-619` DL3 A) — `feeOptional`: the status screen while the fee is optional', () => {
+  const P = '2026-01-10T00:00:00.000Z';
+  const vs = (daysUntilLapse: number | null, inRenewalGrace = false): MemberValidityPayloadDto['vyawasthaShulkStatus'] => ({
+    paidThrough: P,
+    everPaid: true,
+    daysUntilLapse,
+    inRenewalGrace,
+    graceRemainingDays: inRenewalGrace ? 30 : null,
+  });
+  const vm = (status: MemberValidityPayloadDto['vyawasthaShulkStatus'], feeOptional?: boolean, variant: 'member' | 'admin' = 'member') =>
+    buildMemberStatusViewModel(
+      basePayload({ vyawasthaShulkStatus: status }),
+      feeOptional === undefined ? { variant } : { variant, feeOptional },
+    );
+  const section = (m: ReturnType<typeof vm>) => m.sections.find((s) => s.id === 'vyawastha-shulk')!;
+  const has = (m: ReturnType<typeof vm>, key: string) => section(m).detailKeys.some((k) => k.includes(key));
+
+  it('fee optional, BEFORE P (first year / paid ahead, 92 and 180) ⇒ the paid-through line and "Valid through", ⛔ "Days remaining until lapse"', () => {
+    for (const days of [92, 180]) {
+      const m = vm(vs(days), true);
+      expect(has(m, 'vsPaidThrough')).toBe(true);
+      expect(has(m, 'vsDaysUntilLapse')).toBe(false);
+      expect(section(m).detailKeys).toHaveLength(1);
+      expect(m.validityWindow.validThrough).toBe(P);
+    }
+  });
+
+  it('⭐ fee optional, the paid-for year ENDED (at P = 91, past P = 0) ⇒ an empty titled section and ⛔ "Valid through"', () => {
+    for (const days of [91, 0]) {
+      const m = vm(vs(days), true);
+      expect(section(m).detailKeys).toEqual([]);
+      expect(section(m).visible).toBe(true);
+      expect(section(m).status).toBe('ok');
+      expect(m.validityWindow.validThrough).toBeNull();
+      // The payload's own figure is untouched (the section's data still carries it; ⛔ rendered as a line).
+      expect(section(m).data.paidThrough).toBe(P);
+    }
+  });
+
+  it('fee optional, past P, graced while the fee was required (row `3-17a`) ⇒ `vsInGrace` stays (⛔ changed here), ⛔ the other two lines', () => {
+    const m = vm(vs(40, true), true);
+    expect(section(m).detailKeys).toHaveLength(1);
+    expect(has(m, 'vsInGrace')).toBe(true);
+    expect(section(m).status).toBe('warn');
+    expect(m.validityWindow.validThrough).toBeNull();
+  });
+
+  it('fee optional — never paid, and paid with no year — are unchanged', () => {
+    const noYear = { paidThrough: null, daysUntilLapse: null, inRenewalGrace: false, graceRemainingDays: null };
+    for (const everPaid of [false, true]) {
+      const status = { ...noYear, everPaid };
+      expect(section(vm(status, true))).toEqual(section(vm(status)));
+      expect(vm(status, true).validityWindow).toEqual(vm(status).validityWindow);
+    }
+  });
+
+  it('`feeOptional` false or undefined (loading / failed / fee required) ⇒ today’s output, byte for byte', () => {
+    for (const status of [vs(180), vs(91), vs(0), vs(40, true)]) {
+      expect(vm(status, false)).toEqual(vm(status));
+      expect(has(vm(status), 'vsPaidThrough')).toBe(true);
+      expect(has(vm(status), 'vsDaysUntilLapse')).toBe(true);
+      expect(vm(status).validityWindow.validThrough).toBe(P);
+    }
+  });
+
+  it('the ADMIN variant, which never passes it, is unchanged past P', () => {
+    const m = vm(vs(0), undefined, 'admin');
+    expect(has(m, 'vsPaidThrough')).toBe(true);
+    expect(has(m, 'vsDaysUntilLapse')).toBe(true);
+    expect(m.validityWindow.validThrough).toBe(P);
+  });
+});

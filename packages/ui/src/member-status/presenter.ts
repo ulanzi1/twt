@@ -42,6 +42,29 @@ import type {
 export interface PresenterOptions {
   /** `admin` = full audit-trace + identity; `member` = identity-suppressed, simplified provenance. */
   variant: 'admin' | 'member';
+  /**
+   * Story 3.19a (AC6; Decision `2026-12-20-619` DL3 A) — the member's Pariwar fee is OPTIONAL, as the member app's fee-status read
+   * answered it (SUCCEEDED). `undefined` (the read loading or failed; the admin variant, which never passes it) ⇒ today's output,
+   * byte for byte. `true` ⇒ ⛔ "Days remaining until lapse" (nobody lapses while the fee is optional — `-585` item 4); and once
+   * the paid-for year has ended (`paidThrough` present ∧ `daysUntilLapse ≤ 91` ⇔ now ≥ P, the server's own figure) ⛔ the
+   * paid-through line and `validityWindow.validThrough` null (so the screen's "Valid through" row goes) — Home's "Membership fee"
+   * card is where the ask lives. The payload stays fee-switch-blind (`packages/validity-service` reads ⛔ the fee switch).
+   */
+  feeOptional?: boolean;
+}
+
+/** `daysUntilLapse ≤ 91` ⇔ now ≥ P (`renewal-read.ts`: 91 at now = P — the grace span). Same rule as Home's request card. */
+const PAID_YEAR_ENDED_MAX_DAYS_UNTIL_LAPSE = 91;
+
+/** Story 3.19a (AC6) — while the fee is optional, has the paid-for year ended? (`false` when the figure is absent.) */
+function feeOptionalPaidYearEnded(payload: MemberValidityPayloadDto, feeOptional: boolean | undefined): boolean {
+  const vs = payload.vyawasthaShulkStatus;
+  return (
+    feeOptional === true &&
+    vs.paidThrough !== null &&
+    vs.daysUntilLapse !== null &&
+    vs.daysUntilLapse <= PAID_YEAR_ENDED_MAX_DAYS_UNTIL_LAPSE
+  );
 }
 
 /**
@@ -108,8 +131,12 @@ export function deriveHeadlineState(payload: MemberValidityPayloadDto): Headline
   return 'pending-onboarding';
 }
 
-/** Build the Vyawastha Shulk section (b). */
-function vyawasthaShulkSection(payload: MemberValidityPayloadDto): PanelSection {
+/**
+ * Build the Vyawastha Shulk section (b). Story 3.19a (AC6): `feeOptional` per `PresenterOptions` — ⛔ `vsDaysUntilLapse` while
+ * optional; ⛔ `vsPaidThrough` once the paid-for year has ended (an empty titled section — the 3.19 AC10 shape). ⛔ Changed here
+ * (row `3-17a`'s ground): `vsInGrace` for a member graced while the fee was required and then made optional.
+ */
+function vyawasthaShulkSection(payload: MemberValidityPayloadDto, feeOptional: boolean | undefined): PanelSection {
   const vs = payload.vyawasthaShulkStatus;
   const detailKeys: string[] = [];
   let status: PanelSection['status'] = 'ok';
@@ -120,12 +147,12 @@ function vyawasthaShulkSection(payload: MemberValidityPayloadDto): PanelSection 
     // Story 3.19 (AC10) — paid, but no membership year yet (identity not confirmed): NO detail line. ⛔ `vsNeverPaid` ("No
     // Vyawastha Shulk payment on record" — a lie), ⛔ `vsPaidThrough` (it would render with a null date), ⛔ a new key (AC11).
   } else {
-    detailKeys.push(DETAIL_KEYS.vsPaidThrough);
+    if (!feeOptionalPaidYearEnded(payload, feeOptional)) detailKeys.push(DETAIL_KEYS.vsPaidThrough);
     if (vs.inRenewalGrace) {
       detailKeys.push(DETAIL_KEYS.vsInGrace);
       status = 'warn';
     }
-    if (vs.daysUntilLapse !== null) detailKeys.push(DETAIL_KEYS.vsDaysUntilLapse);
+    if (vs.daysUntilLapse !== null && feeOptional !== true) detailKeys.push(DETAIL_KEYS.vsDaysUntilLapse);
   }
   return {
     id: 'vyawastha-shulk',
@@ -449,7 +476,7 @@ export function buildMemberStatusViewModel(
 
   const sections: PanelSection[] = [
     headlineSection,
-    vyawasthaShulkSection(payload),
+    vyawasthaShulkSection(payload, opts.feeOptional),
     lockInSection(payload),
     contributionSection(payload),
     medicalSection(payload),
@@ -465,7 +492,8 @@ export function buildMemberStatusViewModel(
     ruleExplanations: buildRuleExplanations(payload),
     validityWindow: {
       activeFrom: null,
-      validThrough: payload.vyawasthaShulkStatus.paidThrough,
+      // Story 3.19a (AC6) — null once a fee-optional member's paid-for year has ended (the "Valid through" row goes).
+      validThrough: feeOptionalPaidYearEnded(payload, opts.feeOptional) ? null : payload.vyawasthaShulkStatus.paidThrough,
     },
     showAppealCta: FAILURE_STATES.has(headlineState),
     // ⭐ Story 10.22 — narrower than the line above, deliberately. See MODERATION_APPEALABLE_STATES.

@@ -9,6 +9,8 @@
 //     this screen resolves them with `useT()`.
 // Accessibility (AC3): a labelled header, sections as a labelled list with announced statuses, full-prose
 // (never error-code) explanations, and an appeal CTA reachable from every failure state.
+// Story 3.19a (AC6) — the presenter is told the fee switch (`feeOptionalForStatus`): while the fee is optional ⛔ "Days remaining
+// until lapse", and once the paid-for year has ended ⛔ the paid-through line or "Valid through" (Home's "Membership fee" card asks).
 
 import { buildMemberStatusViewModel } from '@twt/ui'
 import { useT } from '@twt/i18n/react'
@@ -16,6 +18,8 @@ import { useRouter } from 'expo-router'
 import { ScrollView } from 'react-native'
 import { Button, H2, Paragraph, Text, YStack } from 'tamagui'
 
+import { useVyawasthaShulkStatusQuery } from '../../components/fee/useVyawasthaShulkStatusQuery'
+import { feeOptionalForStatus } from '../../components/member-status/fee-optional-for-status'
 import { PersonalEventAssertion } from '../../components/member-status/PersonalEventAssertion'
 import { useMemberValidityQuery } from '../../components/member-status/useMemberValidityQuery'
 import { useSession } from '../../lib/session-context'
@@ -25,6 +29,7 @@ export default function MembershipStatusScreen() {
   const router = useRouter()
   const { session } = useSession()
   const { data, isLoading, isError } = useMemberValidityQuery()
+  const feeStatus = useVyawasthaShulkStatusQuery()
 
   if (isLoading) {
     return (
@@ -45,7 +50,7 @@ export default function MembershipStatusScreen() {
     )
   }
 
-  const vm = buildMemberStatusViewModel(data.validity, { variant: 'member' })
+  const vm = buildMemberStatusViewModel(data.validity, { variant: 'member', feeOptional: feeOptionalForStatus(feeStatus) })
   const sections = vm.sections.filter((s) => s.id !== 'headline' && s.visible)
 
   return (

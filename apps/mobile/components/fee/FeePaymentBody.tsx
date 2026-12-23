@@ -106,6 +106,11 @@ export function OutstandingSteps({ steps, announced = false }: { steps: readonly
 export interface FeePaymentBodyProps {
   /** The intro line (the signup step: `payment.intro`, or `payment.intro_optional` while the fee is optional). */
   intro: string
+  /**
+   * Story 3.19a (AC3 (b)) — the Confirm button's spoken hint. Default `payment.confirm_hint` (*"…and complete signup"* — the signup
+   * wizard's); the joining-fee screen passes its own, as every member who reaches that screen has already joined.
+   */
+  confirmHint?: string
   /** The member entered lock-in (or was already in it) — the caller navigates. */
   onLockInEntered: () => void | Promise<void>
   /** Story 3.17 — rendered in EVERY view (load-failed, loading, ready). */
@@ -138,7 +143,15 @@ export interface ConfirmState {
   utrPending: boolean
 }
 
-export function FeePaymentBody({ intro, onLockInEntered, footer, locked, outcomeResetToken, onConfirmStateChange }: FeePaymentBodyProps) {
+export function FeePaymentBody({
+  intro,
+  confirmHint,
+  onLockInEntered,
+  footer,
+  locked,
+  outcomeResetToken,
+  onConfirmStateChange,
+}: FeePaymentBodyProps) {
   const t = useT()
   const isLocked = locked === true
 
@@ -354,7 +367,7 @@ export function FeePaymentBody({ intro, onLockInEntered, footer, locked, outcome
                   disabled={busy || isLocked || !hasUtr}
                   accessibilityRole="button"
                   accessibilityLabel={t('payment.confirm_cta')}
-                  accessibilityHint={t('payment.confirm_hint')}
+                  accessibilityHint={confirmHint ?? t('payment.confirm_hint')}
                   accessibilityState={{ disabled: busy || isLocked || !hasUtr, busy }}
                   onPress={onConfirm}
                 >

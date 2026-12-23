@@ -4,6 +4,30 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: story 6-22d-fraud-register-refer-impose-lift-and-member-ban.md — Task 0.5 (2026-12-23)
+
+> Under [Decision 2026-12-23-622](../../.decision-log.md#decision-2026-12-23-622) (author-commit; DL0–DL15 all A). The Panel note
+> `trustee-panel-routing-note-2026-12-23-6-22d-member-ban.md` is WRITTEN (`27d63aab3`) and ⛔ SENT. Each item is OPEN unless it carries its
+> own dated "Closed by" line. `6.22d-D2` (a keyed membership's erasure leaves the ban) and `6.22d-D3` (a membership created mid-impose in a
+> new Pariwar) are written by the commit that lands their code, ⛔ here (Story 6.22d AC14).
+
+- **6.22d-D1 — the bar at joining is OWED, with `-477` Q4 B's words** [`-438` item 1 gives row `6-22d` *"the bar at joining"*; `-622` item
+  13 (DL12 A); `signupCreate` checks only the number in `DEFAULT_SIGNUP_PARIWAR_ID`] — a banned person can join again on a NEW mobile
+  number: nothing at sign-up or identity check reads PAN, Aadhaar, name or date of birth, and `-477` Q3 C forbids a bar by mobile number.
+  `-240` cl. 2 asks members nothing new, and row `6-22e` collects identifiers only from FILERS — so ⛔ planned row fires the trigger (the
+  note's Told 3). When it is built, a barred joiner is told, verbatim (`-477` Q4 B, English only ruled): ***"We cannot register this mobile
+  number. If you think this is a mistake, please call the helpline."*** Owner: row `6-22d` (until moved by name). Trigger: **the first
+  collection of a member's PAN or Aadhaar token at joining.**
+- **6.22d-F3 — the flagged-number notice (`-480` F3 A) is OWED, unreachable today** [`-622` item 12 (DL11 A); `otpVerify` /
+  `resolveMembersByMobile`; one identity writer, `insertMemberIdentity`] — the ruling: *"When someone joins with a flagged number, the
+  District Admin of their district is told — information only; the joining goes ahead."* A flagged number stays on the banned member's
+  identity rows, so every holder of it — the member, or a stranger given the recycled SIM — meets that account's sign-in, never joining;
+  the notice has no moment to fire. Row `6-22d` stores the `mobile_flag` key only. The words are ⛔ ruled (BigDev's, or a one-line Panel
+  confirm). Told to the Panel (the note's Told 1). Owner: row `6-22d` (until moved by name). Trigger: **the first path that lets a number
+  with a membership reach sign-up, or the first mobile-change writer** (the same trigger as Story 5.12's WhatsApp item).
+
+---
+
 ## Deferred from: dev-story of 3-19a-membership-fee-card-for-a-paid-member-while-the-fee-is-optional.md — the Android emulator pass (2026-12-23, `Pixel_9`, the dev client built from `2ca8857b`, on `story/3-19a-membership-fee-card-for-a-paid-member-while-the-fee-is-optional`; ⛔ landed)
 
 - **3.19a-D1 — the membership status screen's validity read survives an account change: the next member on the phone sees the previous member's status** [`apps/mobile/components/member-status/useMemberValidityQuery.ts` (`['member','validity']`, the app's 1 h `staleTime`, persisted 7 d by the whole-client persister); `apps/mobile/lib/session-context.tsx` — none of the four clear-run sites removes it]. SEEN twice on the emulator: signing in as M2 after M1 showed M1's status screen (headline, "Valid through", the sections), and M3 after M2 showed M2's (screenshots `leg2-status-STALE-from-M1.png`, `leg3-status-STALE-from-M2.png`, scratch). Pre-existing (Story 4.7's read) — ⛔ caused by 3.19a; 3.19a only made it more visible: the presenter now also reads the CURRENT member's fee switch over the PREVIOUS member's payload. The same family as the Story 3.17 R3 / 3.19a AC4 clears (a `clearMemberValidityCache` beside `clearRenewalStatusCache`, with a `fee-status-cache-clear.test.ts`-style leg per path). ⛔ Fixed in 3.19a (no task maps it). OPEN. Trigger: before the member app's first production release (any shared phone — a field worker helping two people); BigDev to place it (this branch or its own row).
@@ -1116,6 +1140,7 @@ written.
   - 2026-12-12 — Story 3.14 Task 0.5 ([`-582`](../../.decision-log.md#decision-2026-12-12-582)): trigger **MET** by row `3-14` (once it lands, a confirmation also decides coverage and the roster). ⛔ built by 3.14. Owner still NONE (BigDev assigns). Stays OPEN.
   - 2026-12-13 — Story 3.19 Task 0.6 ([`-587`](../../.decision-log.md#decision-2026-12-13-587)): Story 3.19 adds `member_kyc_profiles.identity_verified_at`, kept by a trigger and a CHECK (`-587` item 1): an undo must make the profile unverified, which clears the date — the member's anchor disappears and they have no membership year (its history is not kept). Record that cost in the undo's story. Owner unchanged.
   - 2026-12-17 — Story 14.6 ([`-601`](../../.decision-log.md#decision-2026-12-17-601) DL8 (v)): the undo would ALSO change the FR-100 back-prove (`wasVyawasthaShulkPaidOn`) for EVERY settled instant after the confirmation — V is one of its three inputs, and clearing it removes the anchor for all of them, so a stored `proofDigest` would no longer re-derive (`-587` Cost (2)). Today V can be cleared only before lock-in (the manual and documents routes refuse a member past `pending-kyc`; pinned by `kyc-signup.spec.ts` "Story 14.6 DL8 (iii)" and `kyc-documents.spec.ts` "AC 6 — a member who is not `pending-kyc`"), so no settled answer moves. The undo's story must keep the past answerable (e.g. an append-only un-verify record, ⛔ a cleared date) or bump `BACK_PROVE_RULE_VERSION` and say what moves. Trigger already MET (the 2026-12-12 line). Owner unchanged (NONE YET; BigDev assigns). Stays OPEN.
+  - 2026-12-23 — Story 6.22d ([`-622`](../../.decision-log.md#decision-2026-12-23-622)): the trigger *"a story touching the fraud register's outcomes"* has **FIRED**. ⛔ Addressed by 6.22d — it bans and terminates on a guilty finding of a false death claim; it does ⛔ undo an identity confirmation. Owner still NONE (BigDev assigns). Stays OPEN.
 
 ---
 
@@ -1929,6 +1954,7 @@ Four items the round-2 review (baseline `b7b43c47`, HEAD `99010844`) found real 
   - *Appended 2026-11-21 (Trustee-ratified `2026-11-21-477`, DR + KB):* Q1 **B** — lift on innocence only, as built; `-438`'s declared narrowing ratified (`-423` Q1 (b) A / `-424` Q2 (a) A superseded for a guilty finding only). Not addressed: the 6.38 helpdesk sentence (*"only a finding that the member is alive lifts it"* — a guilty finding is also one, and lifts nothing), the `-147` cl. 3 re-read, and whether a guilty finding may be appealed (asked, ⛔ answered). Owner BigDev. Trigger: Row 47 (a).
   - *Appended 2026-11-21 (`2026-11-21-479`, author-commit):* the helpdesk sentence and the `-147` re-read are row `6-22f`'s; the appeal question is the follow-up note's F4.
   - *Appended 2026-11-21 (`2026-11-21-480` F4 A):* no separate appeal of a guilty finding — the termination's appeal is the route once row `6-22d` builds it; until then a wrongly found member has no route (the accepted cost).
+  - *Appended 2026-12-23 (Story 6.22d, [`-622`](../../.decision-log.md#decision-2026-12-23-622)):* row `6-22d` is **BUILDING** the termination and with it F4 A's appeal route. What an allowed appeal gives back while a ban stands is the 6.22d note's Q3, and whether this lock outlasts the ban's decision (*"until the ban is decided"* vs the rejected C) is its Q5 (`trustee-panel-routing-note-2026-12-23-6-22d-member-ban.md`, WRITTEN `27d63aab3`, ⛔ sent).
 - **Q2 (PQ2) — the nominee of a guilty member: banned automatically or only on a finding of their own** — built neither; suggested B.
   Lands in row `6-22b`. Trigger: Q2's ruling.
   - *Appended 2026-11-02 (Story 6.22b Task 0.6; `2026-11-02-440` item 1):* Resolved via explicit deferral to `6-22e` (DL0); the question is the 6.22 note's Q2, ⛔ re-asked.
@@ -1938,6 +1964,7 @@ Four items the round-2 review (baseline `b7b43c47`, HEAD `99010844`) found real 
   - *Appended 2026-11-21 (Trustee-ratified `2026-11-21-477`, DR + KB):* Q3 **C**, widened — *"but flag the mobile number so that membership approver would know"*; Q4 **B** (the words as put); Q5 **A** (a Trustee Panel member imposes); Q6 **A** (every membership ends). Q4–Q6 are row `6-22d`'s build. Not addressed: who the "membership approver" is (⛔ staff role approves a membership today), what the flag shows and where it is built; whether the other Pariwars' members are told (Q6) — follow-ups. Trigger: their answers.
   - *Appended 2026-11-21 (`2026-11-21-479`, author-commit):* the mobile flag is row `6-22d`'s, gated on the follow-up note's F3; Q6's telling is F5.
   - *Appended 2026-11-21 (`2026-11-21-480` F3 A, F5 B):* the District Admin of the joining person's district is told of a flagged number (information only; the words not ruled); the other Pariwar's Pariwar Admin is told when a ban ends a membership there. Row `6-22d`'s build.
+  - *Appended 2026-12-23 (Story 6.22d, [`-622`](../../.decision-log.md#decision-2026-12-23-622)):* row `6-22d` is **BUILDING** Q5 A (the imposer holds `trustee_panel` at the finding's Pariwar, never the referrer), Q6 A (every membership sharing the subject's mobile blind index; F5 B by a new email outbox — who is told is the 6.22d note's Q6) and Q3 C's mobile flag (stored; its F3 notice owed as `6.22d-F3`); Q4 B's words are carried by `6.22d-D1`.
 - **Q7 (PQ7) — an open fraud flag gates nothing; a flagged claim can be approved and paid before a finding** [`assertClaimApprovable`
   has ⛔ flag check] — built C, suggested B (the `-263` FQ10 warning shape). ⚠ GO-LIVE condition for the flag. Trigger: Q7's ruling.
   - *Appended 2026-11-21 (Trustee-ratified `2026-11-21-477`, DR + KB):* Q7 **A** — a flagged claim waits at both approvals until a finding (⛔ our suggestion). Not addressed: the build (owner BigDev — the row), and a flag on a death that really happened, which the accepted cost says *"waits for ever"* unless a *"flag closed: the death is real"* step is ruled not a third outcome — a follow-up question for the Panel, owed BEFORE the build. Trigger: that ruling.
@@ -1964,6 +1991,7 @@ Four items the round-2 review (baseline `b7b43c47`, HEAD `99010844`) found real 
 - **A GUILTY member's later death reports skip the intake door for ever** [6.22 DL9 (c); `claim/icp.ts` `tryConverge`] — the guilty
   claim stands in the leaf; it is `closed`, so ⛔ a convergence candidate; a new report mints a fresh claim with ⛔ door. Resolved via
   explicit deferral to row `6-22d` (a door keyed on a standing ban). Trigger: `6-22d`'s create-story.
+  - 2026-12-23 — Story 6.22d ([`-622`](../../.decision-log.md#decision-2026-12-23-622) item 9, DL8 A): trigger **MET** (row `6-22d`'s create-story ran). Owner: row `6-22d`, **BUILDING** — at both mint paths the door runs when no report stands OR an imposed ban (standing or lifted) keys the deceased member, so a banned member's family meets the door's `removed` refusal (`-423` Q3 B / `-430` Q2 A). A guilty member with NO ban (declined, or never referred) stays outside it — the landing line will say so. Stays OPEN.
 - **An intake attempt parked beside a claim later found-alive-closed stays `pending` for ever** [6.22 DL9 (f); `icp.ts`
   `overrideIntakeAttempt`] — it has ⛔ candidate and cannot be overridden onto a `closed` claim; it stays as history (the RF2 precedent,
   *"the attempt row stays as history"*). A named residual, pinned by a 6.22 test. Trigger: a staff report of a stuck attempt.

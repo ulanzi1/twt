@@ -2593,3 +2593,33 @@ a production build, the browser console (⛔ captured), the member app.
   - **2026-12-19 — (h): Q-P1 SENT, ⛔ ruled** — the same note (`515758bc`), sent by BigDev (*"note sent"*). ⏳ (h) stays OPEN until the Panel rules AND a session runs.
   - **2026-12-19 — (h): the Panel's approval is GIVEN** ([`-616`](../../.decision-log.md#decision-2026-12-19-616), option A); (h) stays ⏳ OPEN until a visually-impaired or low-vision participant completes the 11b journeys.
   - **2026-12-20 — (j) for the member-app memorial (Story 11b.5c LANDED, PR #407; [`-617`](../../.decision-log.md#decision-2026-12-19-617)):** ⏳ (j) stays OPEN for this surface — routes `GET /api/v1/member/drive-detail/:driveToken/memorial` and `…/memorial-photo`, component `apps/mobile/components/drive-detail/DriveFamilyMemorial.tsx`. The legs that APPLY to a native RN screen: (d) the family-13 scan — ✅ reaches the component and sees its labelled photo (`family13-11b-scan.test.ts`, a non-vacuity leg added; the headings and paragraphs carry no label); (e) TalkBack in Hindi — ⏳ ⛔ not run; (g) VoiceOver on iOS — ⏳ ⛔ not run; (h) ≥ 1 visually-impaired or low-vision member-class participant — ⏳ OPEN (it is a member surface); (l) equivalence on a device — ⏳ ⛔ not run (the emulator pass saw font scale 2.0 PARTIAL: the Hindi headings are clipped at the top, `11b.5c-DEV-D1`, owned to this row). (f) NVDA and (a)/(b) the axe / keyboard / zoom legs are the public web site's and do ⛔ not apply to a native screen.
+
+## Row 75 — Story 6.22d: the fraud register's member ban can go live (decision-authored, `-622`)
+
+> **Appended 2026-12-23 by Story 6.22d (Task 0.5)** under [Decision 2026-12-23-622](../../.decision-log.md#decision-2026-12-23-622)
+> item 1 (author-commit, BigDev) — the next free row after 74 (re-read on `main` and on every local branch and worktree 2026-12-23; the
+> number belongs to the first COMMIT). Like Rows 17–74 the row has no architecture source line; it cites the decision that created it.
+> It blocks no build and no merge — nothing is in production ([[project_not_in_production_merge_is_not_golive]]).
+
+### Row 75 — `fraud-register-member-ban-live`
+
+- **gate_name:** ⛔ a ban is referred, imposed, declined or lifted in production (row `6-22d-fraud-register-refer-impose-lift-and-member-ban` — the Pariwar Admin's referral, the trustee's imposition that ends every membership, the decline, the Super Admin's lift, the restore refused while a ban stands, the intake door for a banned member, the email to another Pariwar, the member's ground and ban line) until every Panel-dependent behaviour is ruled and built as ruled, and the acts can actually be performed.
+- **architecture_source_line:** N/A — **decision-authored**: [`-622`](../../.decision-log.md#decision-2026-12-23-622) items 1, 4–17 (under [`-238`](../../.decision-log.md#decision-2026-09-21-238) cl. 2–5, [`-240`](../../.decision-log.md#decision-2026-09-21-240) cl. 2, 3, 5, [`-477`](../../.decision-log.md#decision-2026-11-21-477) Q1, Q3–Q6, [`-480`](../../.decision-log.md#decision-2026-11-21-480) F3–F5).
+- **owner:** BigDev (gate).
+- **support:** the Trustee Panel — (a); BigDev — (b)–(g); Story 6.22d and its records.
+- **closure_criteria:** ALL SEVEN, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the Panel note `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-23-6-22d-member-ban.md` (WRITTEN `27d63aab3`, ⛔ sent) RULED on Q1–Q7, and every answer that differs from the built suggestion built and landed (Story 6.22d's PQ-named tests show which).
+  **(b)** ⏳ OPEN — the admin step-up reaches a trustee and the Super Admin in production (deferral R4 closed: `adminStepUpDelivery` is still `createLogStepUpDelivery({ revealForDev: !isProd })`) — impose, decline and lift sit behind it.
+  **(c)** ⏳ OPEN — the BUILT member keys (the ground label, the termination notice's ban variants, the status-screen ban line, the sign-in ban line — Story 6.22d AC12) approved in Hindi word for word by BigDev. (The note's three Hindi lines were approved 2026-12-23; the built keys are a separate approval at landing.)
+  **(d)** ⏳ OPEN — the other-Pariwar email can be delivered: the provider configuration and pre-flight its new outbox needs are in place in production (the sweep HOLDS every email otherwise — RE7), and its ADR recorded.
+  **(e)** ⏳ OPEN — predecessor: roster Row 47 closed (no guilty finding can exist in production before it — its leg (a)).
+  **(f)** ⏳ OPEN — predecessor: roster Row 68 leg (e) MET — the Trustee Panel's own `trustee_panel` accounts exist at each Pariwar (the imposer must hold the grant AT the finding's Pariwar — `-622` item 5).
+  **(g)** ⏳ OPEN — Story 6.22d landed with its live-DB legs as the application role, its one-transaction spike green (or its fallback taken with BigDev — `-622` item 6), and its records (RD5 "not triggered", `6.22d-D2` / `D3`, 6.22 DL9 (c)'s closure line) written with that evidence.
+- **target_date:** before the first `fraud_register_ban_steps` row in a production environment (relative-to-fact).
+- **current_status:** `open` — (a)–(g) ⏳ OPEN at creation.
+- **closure_evidence_link:** (empty)
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) the Panel, then Story 6.22d (or a follow-up row) building any difference; (b) whoever closes deferral R4 (it also gates Row 47); (c) BigDev at Story 6.22d's landing; (d) BigDev; (e) Row 47's own path; (f) Row 68's own path; (g) Story 6.22d.
+- **notes:** "6-22d `done`" ≠ "a member can be banned in production". ⚠ Even when this row closes, a banned person can still join on a NEW mobile number: the bar at joining is owed as `deferred-work.md` `6.22d-D1`, with a trigger no planned row fires (the note's Told 3) — this row does ⛔ gate on it, because the Panel accepted that cost (`-477` Q3 C).
+
+---

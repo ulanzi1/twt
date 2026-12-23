@@ -4574,6 +4574,34 @@ except in the cascade from its claim (`-243` cl. 2), proven live as superuser wi
 without DDL on a shared table; row `6-22e` minted with the scope, the gates, the trace list and the drafted predicate; ⛔ identifier
 column, contract, copy, port or flag; ⛔ bar, ban, deletion or member-facing change.
 
+### Story 6.22d: The Fraud Register's Member Ban — a Pariwar Admin Refers, a Trustee Imposes, the Super Admin Lifts; the Ban Ends Every Membership `[PRIMITIVE]` `[SURFACE]`
+
+> ⚠ **Minted by an author-commit splitting a Trustee-ruled row, ⛔ not by the original epic plan** — the row
+> `6-22d-fraud-register-refer-impose-lift-and-member-ban` was minted on **2026-11-01** by
+> [`-438`](../../.decision-log.md#decision-2026-11-01-438) item 1 (Story 6.22 DL0), carrying the ban of
+> [`-238`](../../.decision-log.md#decision-2026-09-21-238) cl. 2–5 and [`-240`](../../.decision-log.md#decision-2026-09-21-240) cl. 5 as
+> re-ruled by [`-477`](../../.decision-log.md#decision-2026-11-21-477) Q3–Q6 and [`-480`](../../.decision-log.md#decision-2026-11-21-480)
+> F3–F5. Its build decisions are [`-622`](../../.decision-log.md#decision-2026-12-23-622) (author-commit, 2026-12-23; DL0–DL15 all A).
+> `epic-6-retrospective` is `done`; this placement is deliberate, as for 6.22 and 6.22b — do not "correct" it. Seven edges are routed as
+> ONE note (Q1–Q7, Told 1–3, WRITTEN 2026-12-23, ⛔ sent); the build follows each suggestion and goes live through roster Row 75.
+
+As the Trust — a Pariwar Admin referring, a Trustee Panel member imposing, the Super Admin lifting —
+I want a member found guilty of taking part in a false death claim to be banned through three separate people's recorded acts, the ban
+ending every membership they hold, and lifted only by the Super Admin,
+so that the sanction the Trustees ruled exists as a record, cannot be imposed or lifted by one person alone, and cannot be undone by a
+back door.
+
+**Acceptance Criteria (in brief — the full set is in
+`_bmad-output/implementation-artifacts/6-22d-fraud-register-refer-impose-lift-and-member-ban.md`):** a ban register shared with row
+`6-22e` (bans, append-only steps, keys), with row-level security that lets another affected Pariwar read a ban that ended a membership
+there; four permission keys (catalog 72 → 76); refer (a Pariwar Admin of the finding's Pariwar, neither the flagger nor the finder),
+impose and decline (a trustee of that Pariwar, none of flagger, finder or referrer), lift (never the imposer); the imposition ends every
+membership sharing the subject's mobile number in one transaction (suspend, then terminate at once), with fixed lines in other Pariwars'
+records; a trustee's own restore refused while a ban stands; the intake door runs for a banned member; two member events; the email to
+another Pariwar's admins on a new outbox; the register page; the ground "financial fraud" and a ban line for the member, built to the
+note's suggestions, Hindi approved by BigDev. ⛔ A bar at joining (owed as `deferred-work.md` `6.22d-D1`); ⛔ the flagged-number notice
+(owed as `6.22d-F3`); ⛔ a change to the guilty finding or its locks.
+
 ### Story 6.39: Before Any Drive Opens, Staff Check That the Person Who Died Is the Member — When Nobody Has Checked Their Identity — and That the Joining Fee Was Paid Before the Death `[PRIMITIVE]` `[SURFACE]`
 
 > ⚠ **Added 2026-10-31 (`bmad-create-story 6.39`)** — the row `6-39-identity-check-before-a-drive-for-an-unchecked-identity` was added by

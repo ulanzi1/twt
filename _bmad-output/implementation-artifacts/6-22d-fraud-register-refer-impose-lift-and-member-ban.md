@@ -19,6 +19,7 @@ recorded in author-commit `-622` (`1460b9aff`, committed ALONE). Task 0.2 and 0.
 v1.3 — 2026-12-23: the Panel note WRITTEN (`27d63aab3`, ⛔ sent); Task 0.3 done. Q4's Hindi approved by BigDev.
 v1.4 — 2026-12-23: Task 0.5 records written (roster Row 75, `6.22d-D1`, `6.22d-F3`, four dated lines, the `epics.md` entry); Task 0
 (0.1–0.6) done; the SENT line and the landing records stay owed.
+v1.5 — 2026-12-23: the Panel note SENT (`dd41d8b00`); Task 0 complete. Awaiting the Panel's ruling on Q1–Q7.
 Re-locate every code claim by FUNCTION, not by line number — line numbers rot.
 
 §0 GATE (the routing template's, applied FIRST): the SANCTION is the Panel's and is RULED (`-238` cl. 2–5, `-240` cl. 2, 3, 5, `-477`
@@ -529,7 +530,8 @@ person can join again on a new number. The bar at joining stays owed by this row
         the rulings (AC1, AC4–AC7, AC10–AC12, DL4, DL7, DL14, N2, N8, Policy meaning) before the code that depends on them lands. ✅ 2026-12-23 WRITTEN, ⛔ sent:
         `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-23-6-22d-member-ban.md`, `27d63aab3` (ALONE); its Q1–Q7 are this
         story's PQ1–PQ7 in order; Q4's Hindi approved word for word by BigDev (*"Approve as drafted"*). The SENT line is BigDev's act
-        ([[feedback_shown_to_panel_means_sent]]).
+        ([[feedback_shown_to_panel_means_sent]]). ✅ SENT 2026-12-23 (BigDev: *"note sent"*; SENT line `dd41d8b00`, ALONE); ⛔ ruled
+        yet — when ruled: transcribe into the note's ruling block and a new Trustee-ratified decision, then amend this story (above).
   - [x] 0.4 Decision (author-commit, the next free id READ LIVE — `-622` at validation): DL answers, the four keys and catalog bump (the
         `-438` item 5 / `-598` item 12 precedent; `-210` cl. 2 excludes keys from its delegation), the reason code and its
         `ordinarilyResultsIn` AS BUILT pending PQ4. Stage in the scratchpad first; anchor the insert on `^### Decision` (the preamble
@@ -685,3 +687,4 @@ One peer session active (`twt-e7`, interactive). Worktree `.claude/worktrees/3-1
 | 2026-12-23 | 1.2 | DL0–DL15 ANSWERED, all A as recommended (BigDev: *"apply all and commit"*, confirmed as "DL0–DL15 as recommended"); author-commit `-622` (`1460b9aff`, ALONE). Task 0.2 and 0.4 done. The DL heading, the letters line and TL1 / TL3's conditional wording updated; nothing else changed (the ACs, Tasks and Policy meaning were already written to the A options). Still owed before code: the Panel note (Task 0.3, PQ1–PQ7 + TL1–TL3, Hindi to BigDev first) and the records of Task 0.5. Row stays `ready-for-dev`. |
 | 2026-12-23 | 1.3 | Task 0.3 done: the Panel note `trustee-panel-routing-note-2026-12-23-6-22d-member-ban.md` WRITTEN from the template (`27d63aab3`, committed ALONE), ⛔ sent; Q1–Q7 = PQ1–PQ7, three told lines = TL1–TL3; Q4's Hindi (ground A, the ban line, ground B) approved word for word by BigDev; every E4 command re-run non-empty. Still owed before code: Task 0.5's records; the SENT line when BigDev sends it. |
 | 2026-12-23 | 1.4 | Task 0.5 done (the OWED half, per AC14): roster Row 75 `fraud-register-member-ban-live`, `deferred-work.md` `6.22d-D1` and `6.22d-F3` with dated lines on 6.22 DL9 (c), the 6.22 Q1 and Q3–Q6 items and 3.13 DL10, and the `epics.md` Story 6.22d entry; Task 0.6 ticked. Left for the landing commit: RD5's line, `6.22d-D2` / `D3`, 6.22 DL9 (c)'s closure line. Task 0 complete except the note's SENT line (BigDev's act). |
+| 2026-12-23 | 1.5 | The Panel note SENT (BigDev: *"note sent"*); its SENT line `dd41d8b00` committed ALONE (channel, time and the text as sent not recorded; E4 re-run after the send, 20 commands, all returned text). Roster Row 75 (a) dated: SENT, ⛔ ruled. Task 0 complete. |

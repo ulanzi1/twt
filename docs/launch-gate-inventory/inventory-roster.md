@@ -2621,5 +2621,6 @@ a production build, the browser console (⛔ captured), the member app.
 - **missed_target_escalation_log:** (empty)
 - **cross_story_discharge_path:** (a) the Panel, then Story 6.22d (or a follow-up row) building any difference; (b) whoever closes deferral R4 (it also gates Row 47); (c) BigDev at Story 6.22d's landing; (d) BigDev; (e) Row 47's own path; (f) Row 68's own path; (g) Story 6.22d.
 - **notes:** "6-22d `done`" ≠ "a member can be banned in production". ⚠ Even when this row closes, a banned person can still join on a NEW mobile number: the bar at joining is owed as `deferred-work.md` `6.22d-D1`, with a trigger no planned row fires (the note's Told 3) — this row does ⛔ gate on it, because the Panel accepted that cost (`-477` Q3 C).
+  - **2026-12-23 — (a): the note SENT, ⛔ ruled** (BigDev: *"note sent"*; SENT line `dd41d8b00`). ⏳ (a) stays OPEN until the Panel rules Q1–Q7 and any difference is built.
 
 ---

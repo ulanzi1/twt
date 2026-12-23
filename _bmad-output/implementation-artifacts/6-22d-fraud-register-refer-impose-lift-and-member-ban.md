@@ -14,6 +14,8 @@ v1.1 — validated 2026-12-23 (`bmad-create-story validate 6.22d`, BigDev: "all"
 `git fetch`) by three read-only verifiers (governance; domain + DB; API / admin / RBAC / copy) and the author; every critical finding
 spot-checked by grep in the repo before it was applied; then a fresh fix-diff review of the rewrite (3 HIGH / 14 MEDIUM / 13 LOW,
 all the pass's own) applied the same day.
+v1.2 — 2026-12-23: DL0–DL15 ANSWERED, all A as recommended (BigDev: *"apply all and commit"*, confirmed as "DL0–DL15 as recommended");
+recorded in author-commit `-622` (`1460b9aff`, committed ALONE). Task 0.2 and 0.4 done; 0.3, 0.5, 0.6 open.
 Re-locate every code claim by FUNCTION, not by line number — line numbers rot.
 
 §0 GATE (the routing template's, applied FIRST): the SANCTION is the Panel's and is RULED (`-238` cl. 2–5, `-240` cl. 2, 3, 5, `-477`
@@ -32,7 +34,7 @@ next free one" at the commit that takes it, READ LIVE across every branch and wo
 `-622`), newest migration `0240` (⇒ `0241`), `PERMISSION_CATALOG_VERSION = 72` (keys 107), newest roster row 74, newest ADR `0051`,
 newest ledger letter `2026-12-23m` (this story's validate line; `k` is its creation line; 3.19b's branch holds `i`, `j` and `l`).
 
-LETTERS: **G** = found facts (G1–G17) · **N** = invariants (N1–N8) · **DL** = build decisions (DL0–DL15, PROPOSED) · **PQ** = Panel
+LETTERS: **G** = found facts (G1–G17) · **N** = invariants (N1–N8) · **DL** = build decisions (DL0–DL15, ANSWERED — all A, `-622`) · **PQ** = Panel
 questions (PQ1–PQ7) · **TL** = told lines (TL1–TL3) · **TR** = traps · **AC1–AC14**. -->
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** Story 6.22 built the investigation: a helpline operator flags a death claim, a District
@@ -257,9 +259,11 @@ Re-write these sentences with the build if any PQ is ruled differently from its 
   chain. `staff-email-identity-read-fence.test.ts`: *"A new reader or caller is a NEW ADR, ⛔ an allowlist edit."* The admin session
   exposes only `nationalGrants` (`admin-session.handler.ts`) — a Pariwar key cannot gate a nav link client-side.
 
-## Build decisions — PROPOSED (BigDev answers at Task 0.2)
+## Build decisions — ANSWERED: all A, as recommended (BigDev 2026-12-23, `-622`)
 
-Recommended option FIRST. Answer `DLn: A` (or `all as recommended`).
+BigDev, 2026-12-23, verbatim: *"apply all and commit"* — confirmed, when asked, as **"DL0–DL15 as recommended"** ⇒ every DL below is
+its option **A**. The B options stay as the record of what was rejected. DL5's fallback B is taken only with BigDev, if the Task 1.2 spike
+is RED.
 
 | DL | Question | Options (recommended first) | Cost of the recommendation |
 |---|---|---|---|
@@ -361,7 +365,7 @@ honest cost on every option, evidence LAST. Show BigDev the Hindi drafts of any 
 
 **TL1 (told) — the flagged-number notice cannot fire yet.** A number stays with the banned member's account; anyone holding it — the
 member or a stranger given the old SIM — is taken to that account's sign-in, never to joining. So F3's notice has no moment to fire
-until a number can leave an account; it is recorded as owed, with that trigger (re-written if Task 0.2 answers DL11 B). ⛔ a choice:
+until a number can leave an account; it is recorded as owed, with that trigger (DL11 A, `-622`). ⛔ a choice:
 what is told and to whom is unchanged.
 
 **TL2 (told) — the rulebook has no ban.** Niyamavali §8.9 (tracked in `-099`) requires an amendment for a new sanction; `-238` cl. 2
@@ -369,8 +373,8 @@ created one. The ban is built as ruled; the rulebook text is the Trust's to amen
 
 **TL3 (told) — no planned build collects a member's PAN.** `-240` cl. 2 asks members nothing new, and row `6-22e` collects identifiers
 only from filers. So the cost the Panel accepted at Q3 C (*"until legal advice clears the identifiers"*) has no end date yet: a banned
-person can join again on a new number. The bar at joining stays owed by this row, with that trigger (re-written if Task 0.2 answers
-DL12 B).
+person can join again on a new number. The bar at joining stays owed by this row, with that trigger (DL12 A,
+`-622`).
 
 ## Acceptance Criteria
 
@@ -514,15 +518,17 @@ DL12 B).
         NUMBER live across branches and worktrees (`git worktree list`, `git branch -a`, `git show <branch>:<file>`); `ListAgents` +
         `git branch --show-current` before EVERY commit ([[feedback_concurrent_review_agents_mutate_tree]]). Re-trace G3, G6, G8, G10,
         G14, G17 by function.
-  - [ ] 0.2 BigDev answers DL0–DL15 (record verbatim); AMEND this story to the recorded answers (every DL, AC, Task and Policy-meaning
-        sentence that states a proposed option).
+  - [x] 0.2 BigDev answers DL0–DL15 (record verbatim); AMEND this story to the recorded answers (every DL, AC, Task and Policy-meaning
+        sentence that states a proposed option). ✅ 2026-12-23: all A (*"apply all and commit"* ⇒ "DL0–DL15 as recommended"); the
+        ACs, Tasks and Policy meaning were already written to the A options — only the DL heading, the letters line and TL1 / TL3 changed.
   - [ ] 0.3 The Panel note (PQ1–PQ7 + TL1–TL3) WRITTEN from the template by path; Hindi drafts shown to BigDev first; status WRITTEN,
         ⛔ sent. Committed ALONE (`governance: Story 6.22d Panel note … - WRITTEN, not sent - ALONE`). When ruled: amend the story to
         the rulings (AC1, AC4–AC7, AC10–AC12, DL4, DL7, DL14, N2, N8, Policy meaning) before the code that depends on them lands.
-  - [ ] 0.4 Decision (author-commit, the next free id READ LIVE — `-622` at validation): DL answers, the four keys and catalog bump (the
+  - [x] 0.4 Decision (author-commit, the next free id READ LIVE — `-622` at validation): DL answers, the four keys and catalog bump (the
         `-438` item 5 / `-598` item 12 precedent; `-210` cl. 2 excludes keys from its delegation), the reason code and its
         `ordinarilyResultsIn` AS BUILT pending PQ4. Stage in the scratchpad first; anchor the insert on `^### Decision` (the preamble
-        quotes the heading — [[project_decision_log_writes_user_inserted]]); verify additive-only; committed ALONE.
+        quotes the heading — [[project_decision_log_writes_user_inserted]]); verify additive-only; committed ALONE. ✅ 2026-12-23:
+        Decision `2026-12-23-622`, `1460b9aff` (39 lines added, 0 removed; `-621` is 3.19b's, on its worktree branch).
   - [ ] 0.5 Records (`deferred-work.md` and roster), each dated:
         - a new roster row (next free) gating 6.22d's go-live on: PQ1–PQ7 ruled; the admin step-up R4 closed (G16); the Hindi approved;
           the F5 email provider pre-flight (RE7); predecessors Row 47 (a) (no GUILTY finding in production until then) and Row 68 (e)
@@ -664,3 +670,4 @@ One peer session active (`twt-e7`, interactive). Worktree `.claude/worktrees/3-1
 |---|---|---|
 | 2026-12-23 | 1.0 | Created by `bmad-create-story 6.22d` in its own worktree, traced at `7253fb236`: G1–G16; N1–N8; DL0–DL14 PROPOSED; PQ1–PQ4 + TL1–TL2 for ONE note; AC1–AC13. Row `backlog → ready-for-dev`; ledger `2026-12-23k` (`i` and `j` are 3.19b's, on its branch). |
 | 2026-12-23 | 1.1 | Validated (`bmad-create-story validate 6.22d`, BigDev: "all"; three read-only verifiers + author, re-traced at `7253fb236`). 10 critical, 21 should-fix, 8 low applied. Critical: the decision id `-621` and ledger `i` were 3.19b's (creation commit amended before any push); the reason code — a terminate-only new ground broke the suspend step and `-099` cl. 1 ⇒ PQ4 A now the ratified §8.5 ground 3 *"financial fraud"* (`appliesTo` both, `ordinarilyResultsIn` the Panel's, reserved to the ban path); the PQ4 line *"barred you from joining again"* was untrue (G10) and the bar at joining is THIS row's (`-438` item 1; `6-22e` is filers only, `-240` cl. 2) ⇒ DL12 rewritten, TL3 added; the ban line moved to NEW notice / status keys; the membership set read on `servicePool` before the tx with per-Pariwar encryption and in-tx re-confirmation (G6); the register's RLS rebuilt (two Pariwar columns, 0192 read shape); the F5 email on a new outbox + ADR (G17); the multi-Pariwar loop in the API handler (DL15, G2); DL7's appeal half moved to PQ3 (`-121` cl. 10, F4 A's "What changes"; option D added); `-477` Q1 B's *"until the ban is decided"* vs the rejected C ⇒ PQ5; F5 B's *"One admin per Pariwar"* ⇒ PQ6. Should-fix and low: route prefix `/api/v1/p/:pariwarId/admin/…`; DL4 refer / lift separation with `holdsPariwarRole`; the suspend step's ciphertexts, notices and audit; the door keyed on ANY ban; the restore guard in the domain as a leaf; DL5 covers lift and the spike's tables; human-actor `COVERAGE_SET`, audit-sink union, error-code pin; ungated nav link; G4's full reader list and a direct ordering assertion; the 55P04 enum rule; FK cascade actions and a step-order trigger; the erasure scrub's reachability; per-state handling of keyed memberships; DL1's `subject_kind` for `6-22e`; PQ1 / PQ2 evidence (`-099` cl. 2 and cl. 4); Task 0.5's owed records and roster predecessors; the enqueue-pinning test before DL6's extraction; a second finding's 409; the stale `claim_fraud_investigation_steps.ts` doc-block; a holder-set test; citation corrections (`-121`, `-127`, `-438` item 5, `-240` cl. 2, the transcriber's note); a new jobs Task; G17 added; AC14 added. Then a fix-diff review of this rewrite (3 HIGH / 14 MEDIUM / 13 LOW, all the pass's own) applied: the origin's reasons would have reached Pariwar B through its ordinary moderation history (AC4 now writes fixed lines there); the ban's member copy is chosen from a NEW `fraud_ban_standing` special flag and a `banned` field on `TerminationNotice` (no input carried it); the suspension step's ground is at odds with §8.2 / §8.5 (PQ4 cost); lift exclusions beyond the imposer moved to a new PQ7 (the actor chain is the Panel's); PQ3's ONE FACT no longer asserts that a restore is re-joining; `-590` / `-620` taken out of the "unless PQ5" clauses; the Q4.2 re-confirmation reworded per Pariwar's dwell; the bans table gains `subject_mobile_blind_index`; outbox and recipient reads run during the hop; the `COVERAGE_SET` entry shape; AC14 split into owed-before vs written-with-evidence; `reasonCodes()` keeps the code with `reserved_to`; the notice variant derived in the worker from the reserved code; citations to `-097` cl. 10 and `-561` (1); `-238`'s §8.8 narrowing labelled the transcriber's reading; `-099` cl. 2 quoted exactly; refusal audit types; the holder-set test shape; `holdsPariwarRole` to `rbac-grants/`; double negatives removed. |
+| 2026-12-23 | 1.2 | DL0–DL15 ANSWERED, all A as recommended (BigDev: *"apply all and commit"*, confirmed as "DL0–DL15 as recommended"); author-commit `-622` (`1460b9aff`, ALONE). Task 0.2 and 0.4 done. The DL heading, the letters line and TL1 / TL3's conditional wording updated; nothing else changed (the ACs, Tasks and Policy meaning were already written to the A options). Still owed before code: the Panel note (Task 0.3, PQ1–PQ7 + TL1–TL3, Hindi to BigDev first) and the records of Task 0.5. Row stays `ready-for-dev`. |

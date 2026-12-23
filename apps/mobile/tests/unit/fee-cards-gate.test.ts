@@ -240,6 +240,21 @@ describe('never persisted; cleared on an account change (AC3, AC7)', () => {
     expect(keys).toEqual(['control'])
   })
 
+  // 3.19b-CR1-P1 — the leg above builds ITS OWN query from the constant, so it cannot see whether the HOOK applies it. This one reads
+  // the query the hook created, under the app's REAL defaults (7 d gcTime, 1 h staleTime — `beforeEach`): a hook that dropped
+  // `...FEE_CARDS_CACHE_OPTIONS` keeps those defaults, and both the options and the dehydrate leg below go RED.
+  it('the query the HOOK creates is gcTime 0 / staleTime 0 under the app\'s defaults, and the app\'s dehydrate filter leaves it out', async () => {
+    expect(client.getDefaultOptions().queries?.gcTime).toBeGreaterThan(0) // the defaults the hook must override are really in force
+    expect(client.getDefaultOptions().queries?.staleTime).toBeGreaterThan(0)
+    const { result } = gate()
+    await waitFor(() => expect(result.current.feeCardsShown).toBe(true))
+    const query = client.getQueryCache().find({ queryKey: KEY })
+    expect(query?.options.gcTime).toBe(0)
+    expect(query?.options.staleTime).toBe(0)
+    expect(query?.state.status).toBe('success') // a success that WOULD persist were it not for gcTime 0
+    expect(dehydrate(client, PEER_REQUEST_DEHYDRATE_OPTIONS).queries.map((q) => q.queryKey[0])).not.toContain('fee-cards')
+  })
+
   it('the key sits OUTSIDE every `[\'member\', …]` prefix a payment invalidation touches', () => {
     expect(feeCardsKey('p', 'm')).toEqual(['fee-cards', 'v1', 'p', 'm'])
     expect(feeCardsKey('p', 'm')[0]).not.toBe('member')

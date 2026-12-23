@@ -1,6 +1,11 @@
 # Trustee Panel routing note — the ban on a member found guilty: who may say no, how memberships end, what a wrongly found member gets back, and what people are told
 
-> **Status: WRITTEN 2026-12-23; ⛔ sent.** Written from Story 6.22d (the member ban — refer, impose, lift), Task 0.3, on
+> **Status: SENT 2026-12-23** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this
+> file as committed in `27d63aab3` (this file is unchanged since that commit). E4 was re-run on tip `379cf066f` after the send — 20
+> commands, every one returned text; ⛔ run on the text as sent (that text is not known). ⛔ No ruling yet. The original status line
+> follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-23; ⛔ sent.** Written from Story 6.22d (the member ban — refer, impose, lift), Task 0.3, on
 > `story/6-22d-fraud-register-refer-impose-lift-and-member-ban`, over Decision `2026-12-23-622` (`1460b9aff`). The Hindi lines in Q4 were
 > shown to BigDev and APPROVED word for word as drafted (2026-12-23: *"Approve as drafted"*).
 > ⛔ No member uses the system yet, and no guilty finding can be recorded in production yet. Nothing here blocks building or merging; all

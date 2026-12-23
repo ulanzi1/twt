@@ -584,8 +584,8 @@ describe('AC6 — the read is never persisted and never outlives the screen or t
   it('the account-change clear runs at ALL FOUR sites of `session-context`, each after the lock-in clear', () => {
     const src = readFileSync(path.join(repoRoot, 'apps/mobile/lib/session-context.tsx'), 'utf8')
     expect(src.match(/clearMemberAppealStatusCache\(queryClient\)/g)).toHaveLength(4)
-    // Story 3.19a (AC4) — the renewal-status clear sits directly after the lock-in clear, before this one.
-    expect(src.match(/clearLockInStatusCache\(queryClient\)\n\s*clearRenewalStatusCache\(queryClient\)\n\s*\/\/ Story 6\.40[^\n]*\n\s*clearMemberAppealStatusCache\(queryClient\)/g)).toHaveLength(4)
+    // Story 3.19a (AC4, `3.19a-D1`) — the renewal-status and validity clears sit directly after the lock-in clear, before this one.
+    expect(src.match(/clearLockInStatusCache\(queryClient\)\n\s*clearRenewalStatusCache\(queryClient\)\n\s*clearMemberValidityCache\(queryClient\)\n\s*\/\/ Story 6\.40[^\n]*\n\s*clearMemberAppealStatusCache\(queryClient\)/g)).toHaveLength(4)
   })
 })
 

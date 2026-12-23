@@ -17,6 +17,9 @@
 // fee" request card, so member A's card must never reach member B. It WAS this file's control key ("the control key survives");
 // the control moves to `['member', 'life-events']` (a member read no path clears) and renewal-status is asserted GONE — from the
 // cache and from the persisted copy. The source pin widens the run by `clearRenewalStatusCache(queryClient)` after the lock-in clear.
+// ⭐ Story 3.19a (`deferred-work.md` `3.19a-D1`, BigDev: "fix 3.19a-D1 on this branch") — the status screen's validity read
+// (`['member', 'validity']`) is the FIFTH: on the emulator the next member opened the status screen on the previous member's status.
+// Seeded and asserted gone on every path; the run regex widens by `clearMemberValidityCache(queryClient)`.
 import '@testing-library/jest-dom/vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -65,6 +68,7 @@ vi.mock('expo-router', () => ({ useFocusEffect: () => undefined, useRouter: () =
 import { joiningNextStepKey } from '../../components/fee/joining-next-step-cache'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
 import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
+import { memberValidityKey } from '../../components/member-status/useMemberValidityQuery'
 import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery'
 import { queryClient } from '../../lib/query-client'
 import { SessionProvider, useSession } from '../../lib/session-context'
@@ -92,6 +96,7 @@ function seedMemberA(): void {
   queryClient.setQueryData(lockInStatusKey, { state: 'lock-in', lockIn: null })
   queryClient.setQueryData(joiningNextStepKey, { nextStep: 'medical' })
   queryClient.setQueryData(renewalStatusKey, { paid_through: '2026-01-10T00:00:00.000Z', days_until_lapse: 0 })
+  queryClient.setQueryData(memberValidityKey, { validity: { memberId: A } })
   queryClient.setQueryData(CONTROL_KEY, { events: [] })
 }
 function expectBothGone(label: string): void {
@@ -110,6 +115,10 @@ function expectBothGone(label: string): void {
   expect(has(renewalStatusKey), `${label}: the renewal-status read is gone from the cache`).toBe(false)
   expect(queryClient.getQueryData(renewalStatusKey), label).toBeUndefined()
   expect(persistedKeys(), label).not.toContain(JSON.stringify(renewalStatusKey))
+  // Story 3.19a (`3.19a-D1`) — A's own status (the status screen's read) is gone too.
+  expect(has(memberValidityKey), `${label}: the validity read is gone from the cache`).toBe(false)
+  expect(queryClient.getQueryData(memberValidityKey), label).toBeUndefined()
+  expect(persistedKeys(), label).not.toContain(JSON.stringify(memberValidityKey))
   // The clear is SCOPED: an unrelated member read is untouched (⛔ a `queryClient.clear()`).
   expect(has(CONTROL_KEY), `${label}: the control key survives`).toBe(true)
 }
@@ -136,6 +145,7 @@ describe('Story 3.17 R3 + Story 3.18 DL6 (b) — the fee-status, lock-in-status 
     expect(persistedKeys()).toContain(JSON.stringify(vyawasthaShulkStatusKey)) // the control: the seed IS persisted-visible
     expect(persistedKeys()).toContain(JSON.stringify(joiningNextStepKey))
     expect(persistedKeys()).toContain(JSON.stringify(renewalStatusKey))
+    expect(persistedKeys()).toContain(JSON.stringify(memberValidityKey))
     await act(() => ctx.current!.signIn(full(B)))
     expect(ctx.current!.session?.memberId).toBe(B)
     expectBothGone('signIn')
@@ -169,7 +179,7 @@ describe('Story 3.17 R3 + Story 3.18 DL6 (b) — source pins: the three clears s
   it('each of the four `clearIdentityCheckNoticeCache(queryClient)` is followed by the three clears (and there are exactly four of each)', () => {
     const runs = [
       ...session.matchAll(
-        /clearIdentityCheckNoticeCache\(queryClient\)\s*\n\s*clearVyawasthaShulkStatusCache\(queryClient\)\s*\n\s*clearJoiningNextStepCache\(queryClient\)\s*\n\s*clearLockInStatusCache\(queryClient\)\s*\n\s*clearRenewalStatusCache\(queryClient\)/g,
+        /clearIdentityCheckNoticeCache\(queryClient\)\s*\n\s*clearVyawasthaShulkStatusCache\(queryClient\)\s*\n\s*clearJoiningNextStepCache\(queryClient\)\s*\n\s*clearLockInStatusCache\(queryClient\)\s*\n\s*clearRenewalStatusCache\(queryClient\)\s*\n\s*clearMemberValidityCache\(queryClient\)/g,
       ),
     ]
     expect(runs).toHaveLength(4)
@@ -178,5 +188,6 @@ describe('Story 3.17 R3 + Story 3.18 DL6 (b) — source pins: the three clears s
     expect(session.match(/clearJoiningNextStepCache\(queryClient\)/g)).toHaveLength(4)
     expect(session.match(/clearLockInStatusCache\(queryClient\)/g)).toHaveLength(4)
     expect(session.match(/clearRenewalStatusCache\(queryClient\)/g)).toHaveLength(4) // Story 3.19a (AC4)
+    expect(session.match(/clearMemberValidityCache\(queryClient\)/g)).toHaveLength(4) // Story 3.19a (`3.19a-D1`)
   })
 })

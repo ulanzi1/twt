@@ -482,6 +482,33 @@ Claude Opus 5.5 (`claude-opus-5-5`), bmad-dev-story, 2026-12-23.
   signIn leg + the adjacency pin); M6 no focus re-read (6); M7 no foreground re-read (3); M8 retry on a 4xx; M9 retry on a
   timeout; M10 retry while `true` held; M11 no retry at all; M12 gated on `fetchStatus` (4 — every in-flight row); M13 the clear
   removes everything. ⛔ Mutated: the hook-order rule (Trap 2) — with the multi-effect mock it no longer decides any leg.
+- **Verification at review, on `3aea962f4` (2026-12-23 / 24; PR #411 — after code review round 1, `5808157c2` + `a6d0eb2b9` + `3aea962f4`).**
+  (1) Mobile: the whole suite `env -u DATABASE_URL pnpm --filter @twt/mobile test` — 180 files / 3784 tests (3783 + the `3.19b-CR1-P1` leg).
+  (2) `pnpm ci:local` — **44 of 44 jobs green, exit 0**, on a FRESH throwaway `postgres:16.16-alpine` (`twt-3-19b-pg`, :5491; 240 migrations,
+  0 `clause_versions` rows at the start; `DATABASE_URL` set to it for this run only), run locally BEFORE the push; the log is in the scratchpad
+  (⛔ durable). One run — there was no red run and no re-run. The container was stopped after the device pass. ⛔ GitHub's `ci.yml` on PR #411 is
+  the merge gate and had only started when this was written.
+  (3) **Emulator re-attestation** (a forked session; its report CHECKED before recording: the worktree `git status` empty, no listener on 3000 /
+  8081, `git worktree list` showing only main, this worktree and 6.22d, and the screenshots below VIEWED). `Pixel_9`, Hindi; the dev client
+  already installed from this worktree (`app-debug.apk` 22:40, built for the first pass); Metro and the API from this worktree, cwd proved with
+  `lsof`; the API on :5491 (`ps -E`); the served bundle carried `vyawasthaShulkHomeCards` (2 hits) and `feeCardsShownFrom` (3). ⚠ **The app,
+  API and package code is byte-identical to the first pass** (`git diff 2bb93e86e HEAD -- apps/mobile/{components,lib,app} apps/api/src packages`
+  empty) — this RE-ATTESTS the Task 6 pass above on the review tip, it does not add coverage of new code. Three members signed up through the
+  real OTP / signup routes and were seeded as before (M1 lock-in unpaid; M2 / M3 paid, P 2026-12-20, 88 days to lapse). (a) **PASS** — card 1
+  shown; the claim filed with Home on screen ⇒ the card STAYED until a focus change (the named cost, seen); after the status screen and Back ⇒
+  GONE; the innocent finding ⇒ still hidden; background → foreground ⇒ BACK. (b) **PASS** — card 3 shown; claim + focus ⇒ gone. (c) **PASS** —
+  fee required, card 2 shown; claim + focus ⇒ gone. (d) **PASS, with a limit** — force-stop + cold start with the report standing: 75 frames at
+  about one a second, a pixel check found no fee-card button in any (at most 278 px against 106k–122k when a card shows); Home itself never
+  appeared in the loop, only the splash or the (claim) family prompt, and after one Back press Home showed no card; the frame rate cannot rule
+  out a sub-second flash. (e) **BITE PASS** — Metro from a detached worktree at `7253fb236` (0 gate hits in its bundle): with M3's report
+  standing (server `feeCards: false`) the baseline app SHOWED card 2 (RED); Metro back on this branch, member state unchanged ⇒ card GONE (GREEN).
+  TalkBack: not run (non-blocking, `-568`). Screenshots (scratchpad, ⛔ durable) `devpass-3-19b-r2/`: **viewed by the parent** — 09 (claim
+  filed, card still there), 11 (gone), 13 (back), 23 (baseline keeps the card), 25 (this branch, gone); **not viewed by the parent** — 15–21 (legs
+  b, c, d), which rest on the fork's report (it says it looked at each).
+  (4) **Seen on the device, ⛔ this story's, ⛔ fixed here — `3.19b-DP1`:** the login screen turned a typed `9100000191` into an invalid 8-digit
+  number. READ in the code: `apps/mobile/app/(auth)/login.tsx:35` does `replace(/^(?:91|0)/, '')` on ANY digit string, so a real 10-digit mobile
+  that starts `91` loses its first two digits and fails validation. Unchanged by this branch (the file is not in the diff; it dates from 3.2).
+  Recorded in `deferred-work.md`. ⛔ Not run: a unit test of `login.tsx`, the server's own normaliser on such a number.
 
 ### Completion Notes List
 
@@ -534,3 +561,4 @@ Claude Opus 5.5 (`claude-opus-5-5`), bmad-dev-story, 2026-12-23.
 - 2026-12-23 — v1.4: live-DB legs 66/66 + 5 API mutants RED (throwaway :5491); emulator pass PASS (a–e); status → review; Task 7
   (landing records) open by design.
 - 2026-12-23 — v1.5: code review round 1 (bmad-code-review): 0 decisions, 1 patch applied (`3.19b-CR1-P1` — the hook-level persistence leg; mutant M14 RED), 1 deferral (`3.19b-CR1-W1`), 20 dismissed; Dev Record's M4 claim corrected; row stays review (Task 7's landing records open).
+- 2026-12-24 — v1.6: verification at review recorded (mobile suite 3784; `ci:local` 44/44 on a fresh DB; emulator re-attestation (a)-(e) PASS, TalkBack not run); `3.19b-DP1` recorded (login drops a leading `91`); PR #411 open; row stays review (Task 7 open).

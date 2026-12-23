@@ -17108,3 +17108,7 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
   `/(renewal)/payment`), which no Home card will link to while a report stands once row `3-19b` lands, but a deep link still
   opens. Hiding any of them narrows a ruled audience ⇒ a Panel question when raised, ⛔ an author fix (footgun #89 (a)). ⛔ A roster leg (`-621` item 4). Owner: BigDev. **Trigger:** before members' death
   claims go live (roster Row 46). Status: OPEN.
+
+## Deferred from: code review of 3-19b-home-fee-cards-hidden-while-a-death-report-stands.md (2026-12-23, round 1, `7253fb236..3e833c358`)
+
+- **3.19b-CR1-W1 (low) — the Niyamavali clause number for *"Membership renews annually on payment of the renewal Vyawastha Shulk"* is `§2.3` in [`-620`](../../.decision-log.md#decision-2026-12-23-620), [`-621`](../../.decision-log.md#decision-2026-12-23-621) and the 3.19b story, and `§2.2` in the 2026-11-21 routing note and the sprint-change proposal** [`.decision-log.md` `-620` / `-621`; story `3-19b-…md` line 64]. Pre-existing — carried from the ratified `-620` text, not introduced by this build. The legal corpus is private by design (`docs/legal/` absent), so the number cannot be settled in this repo, and ratified text is superseded, never re-read. The family-11 verdict (*"consistent; silent on what the app shows"*) holds under either number. Owner: BigDev. **Trigger:** at Story 3.19b's landing (Task 7), once someone with the corpus confirms which clause it is; then a dated line, not an edit of the ratified text. Status: OPEN.

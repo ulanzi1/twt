@@ -1,6 +1,11 @@
 # Trustee Panel routing note — the fee cards on the phone of a member reported dead
 
-> **Status: WRITTEN 2026-12-20, not yet sent** (BigDev sends). Written for Story 3.19a under Decision `2026-12-20-619` item 4
+> **Status: SENT 2026-12-23** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this
+> file as committed in `0502580c` (this file is unchanged since that commit; pre-rebase `4c805da6`). E4 was re-run on tip `d71a6ff1` after
+> the send — 6 commands, all as expected (the one marked "expect EMPTY" empty); ⛔ run on the text as sent (that text is not known).
+> ⛔ No ruling yet. The original status line follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-20, not yet sent** (BigDev sends). Written for Story 3.19a under Decision `2026-12-20-619` item 4
 > (DL4 A). Carries `deferred-work.md` `3.14a-D1`. **Sent before row `3-19a` lands** (`3.14a-D1`'s trigger; `-619` dated line
 > 2026-12-23, BigDev: *"Send before landing (Recommended)"*); the Panel's **answer** is not needed to land. The go-live of members'
 > death claims (roster Row 46) waits on the answer (`-619` dated line 2026-12-23, patch review — not Row 66). No new member words are proposed — only whether three existing cards are shown.

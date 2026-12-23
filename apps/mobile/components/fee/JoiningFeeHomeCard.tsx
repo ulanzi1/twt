@@ -11,12 +11,19 @@
 //
 // Fail-soft (DL5): a read loading or failed ⇒ NOTHING from it (the home content is untouched). Mounted directly after the
 // lock-in widget and before the renewal widget (`(tabs)/index.tsx`).
+//
+// ⭐ Story 3.19b (Decision `2026-12-23-620` option A, Trustee-ratified; `-621` DL3 A): card (a) is one of the three fee cards hidden
+// from the day a claim for the member's death is filed until a District Admin finds the member alive and innocent — it shows only
+// when the fee-cards gate (`useFeeCardsGate`) holds a fresh `true` (fail-closed: loading / failed / 4xx / timeout ⇒ no card (a) —
+// `3.19b-D2`). Card (b) is UNCHANGED: it is ⛔ a fee card and ⛔ named by `-620` (and a standing report cannot meet it — the claim
+// door refuses `pending-kyc` / `pending-fee`). The gate is called BEFORE `useJoiningNextStepQuery` (its focus effect registers first).
 
 import type { MemberJoiningNextStep } from '@twt/contracts'
 import { useT } from '@twt/i18n/react'
 import { useRouter, type Href } from 'expo-router'
 import { Button, Text, YStack } from 'tamagui'
 
+import { useFeeCardsGate } from './useFeeCardsGate'
 import { useJoiningNextStepQuery } from './useJoiningNextStepQuery'
 import { useVyawasthaShulkStatusQuery } from './useVyawasthaShulkStatusQuery'
 
@@ -36,12 +43,16 @@ export const FINISH_JOINING_HREFS = {
   payment: '/(signup)/payment',
 } as const satisfies Record<MemberJoiningNextStep, Href>
 
-/** Which card, if any — pure, for the legs. `nextStep` `undefined` = loading or failed (DL5). */
+/**
+ * Which card, if any — pure, for the legs. `nextStep` `undefined` = loading or failed (DL5). `feeCardsShown` — Story 3.19b: the
+ * fee-cards gate's answer; `false` hides card (a) only (`-620`), ⛔ card (b).
+ */
 export function joiningFeeCardFor(
   status: { paid: boolean; lockInEntered: boolean } | undefined,
   nextStep: MemberJoiningNextStep | null | undefined,
+  feeCardsShown: boolean,
 ): 'fee_later' | 'finish_joining' | null {
-  if (status !== undefined && status.lockInEntered && !status.paid) return 'fee_later'
+  if (feeCardsShown && status !== undefined && status.lockInEntered && !status.paid) return 'fee_later'
   if (nextStep !== undefined && nextStep !== null) return 'finish_joining'
   return null
 }
@@ -50,11 +61,12 @@ export function JoiningFeeHomeCard() {
   const t = useT()
   const router = useRouter()
   const status = useVyawasthaShulkStatusQuery()
+  const { feeCardsShown } = useFeeCardsGate()
   const next = useJoiningNextStepQuery()
   // R1: a cached destination may precede completed identity. Never offer it while refreshing, after a failure, or before
   // this observer has received an answer (including a persisted-cache cold start paused offline).
   const nextStep = next.isError || next.fetchStatus !== 'idle' || !next.isFetchedAfterMount ? undefined : next.data?.nextStep
-  const card = joiningFeeCardFor(status.data, nextStep)
+  const card = joiningFeeCardFor(status.data, nextStep, feeCardsShown)
   if (card === null) return null
 
   const prefix = card

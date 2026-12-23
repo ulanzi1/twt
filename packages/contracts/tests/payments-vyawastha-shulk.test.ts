@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   LockInGateStep,
+  VyawasthaShulkHomeCardsResponse,
   VyawasthaShulkStatusResponse,
   VyawasthaShulkSubmitRequest,
   VyawasthaShulkSubmitResponse,
@@ -89,5 +90,25 @@ describe('Story 3.17 — the Submit response', () => {
   it('stays `.strict()`, with `lockInEntered` required', () => {
     expect(VyawasthaShulkSubmitResponse.safeParse({ lockInEntered: true, outstanding: [], receipt: {} }).success).toBe(false);
     expect(VyawasthaShulkSubmitResponse.safeParse({ outstanding: [] }).success).toBe(false);
+  });
+});
+
+describe('Story 3.19b — the home-cards response is ONE frozen boolean', () => {
+  it('has the key set EXACTLY [feeCards]', () => {
+    expect(Object.keys(VyawasthaShulkHomeCardsResponse.shape)).toEqual(['feeCards']);
+    expect(VyawasthaShulkHomeCardsResponse.safeParse({ feeCards: true }).success).toBe(true);
+    expect(VyawasthaShulkHomeCardsResponse.safeParse({ feeCards: false }).success).toBe(true);
+  });
+
+  it('refuses an extra key (strict: a new key is a NEW endpoint)', () => {
+    for (const body of [{ feeCards: true, reason: 'death' }, { feeCards: false, deathReportStands: true }]) {
+      expect(VyawasthaShulkHomeCardsResponse.safeParse(body).success, JSON.stringify(body)).toBe(false);
+    }
+  });
+
+  it('refuses a missing or non-boolean feeCards', () => {
+    for (const body of [{}, { feeCards: 'true' }, { feeCards: 1 }, { feeCards: null }, null]) {
+      expect(VyawasthaShulkHomeCardsResponse.safeParse(body).success, JSON.stringify(body)).toBe(false);
+    }
   });
 });

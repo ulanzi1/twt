@@ -20,7 +20,10 @@
 // clock; ⛔ the phone's clock). First year, or paid ahead (`days_until_lapse > 91`) ⇒ nothing. It asks and never warns (`-585` item
 // 4): ⛔ "lapsed", ⛔ grace, ⛔ a live region. "Pay the fee" opens the joining-fee screen (DL2 A, `JOINING_FEE_HREF`) — "same button
 // as today". Mutually exclusive with `JoiningFeeHomeCard`'s `fee_later` by construction (`paid_through` non-null ⇒ `paid: true`).
-// ⚠ Not built here: hiding it while a death report stands (`2026-12-23-620`, row `3-19b`).
+// ⭐ Story 3.19b (Decision `2026-12-23-620` option A, Trustee-ratified; `-621` DL3 A): BOTH cards of this slot — the renewal card and
+// the request card — are hidden from the day a claim for the member's death is filed until a District Admin finds the member alive
+// and innocent: `renewalCardFor` answers null unless the fee-cards gate (`useFeeCardsGate`) holds a fresh `true` (fail-closed:
+// loading / failed / 4xx / timeout ⇒ nothing — `3.19b-D2`). Everything else in both arms is unchanged.
 //
 // ── Tone (UX spec lines 973/977-979) ────────────────────────────────────────────────────────────────
 // Calm passbook strip, same register as the 3.7 lock-in widget: hairline rules, no red, NO urgency
@@ -37,6 +40,7 @@ import { useRouter } from 'expo-router'
 import { Button, Paragraph, Text, YStack } from 'tamagui'
 
 import { JOINING_FEE_HREF } from '../fee/JoiningFeeHomeCard'
+import { useFeeCardsGate } from '../fee/useFeeCardsGate'
 import { useVyawasthaShulkStatusQuery } from '../fee/useVyawasthaShulkStatusQuery'
 import { useRenewalStatusQuery } from './useRenewalStatusQuery'
 
@@ -47,12 +51,14 @@ export const RENEWAL_DUE_THRESHOLD_DAYS = 91
  * Which card this slot shows — pure, for the legs (Story 3.19a AC1; the outcome table IS this function).
  * `fee` is the fee-status read's data ONLY once it SUCCEEDED (`undefined` = loading / refetching-after-error / failed ⇒ nothing);
  * `renewal` is the renewal-status read's `data` as TanStack holds it (a failed refetch keeps the last good data — both arms, as
- * the fee-required arm always has).
+ * the fee-required arm always has). `feeCardsShown` — Story 3.19b: the fee-cards gate's answer; `false` ⇒ null, before the rest.
  */
 export function renewalCardFor(
   fee: { feeOptional: boolean } | undefined,
   renewal: { paid_through: string | null; days_until_lapse: number | null } | undefined,
+  feeCardsShown: boolean,
 ): 'renewal' | 'fee_request' | null {
+  if (!feeCardsShown) return null
   if (fee === undefined) return null
   if (
     renewal === undefined ||
@@ -85,11 +91,13 @@ export function RenewalStatusWidget() {
   const { locale } = useLocale()
   const { data } = useRenewalStatusQuery()
   const feeStatus = useVyawasthaShulkStatusQuery()
+  const { feeCardsShown } = useFeeCardsGate()
   const router = useRouter()
 
-  // Self-suppress unless the fee switch is KNOWN, the member has paid AND the paid-for year has ended (3.8 AC2/AC4; 3.14; 3.19a).
+  // Self-suppress unless the fee switch is KNOWN, the member has paid AND the paid-for year has ended (3.8 AC2/AC4; 3.14; 3.19a), and
+  // (3.19b) the fee-cards gate holds a fresh `true` — ⛔ while a death report stands.
   // Fail-soft on loading/error/absent — render nothing, leave the home content untouched.
-  const card = renewalCardFor(feeStatus.isSuccess ? feeStatus.data : undefined, data)
+  const card = renewalCardFor(feeStatus.isSuccess ? feeStatus.data : undefined, data, feeCardsShown)
   if (card === null || !data || data.paid_through === null || data.days_until_lapse === null) {
     return null
   }

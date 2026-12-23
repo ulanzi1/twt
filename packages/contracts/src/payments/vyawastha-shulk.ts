@@ -207,6 +207,23 @@ export type VyawasthaShulkRenewalStatusResponse = z.output<
   typeof VyawasthaShulkRenewalStatusResponse
 >;
 
+// ── home-cards (Story 3.19b — Decision `2026-12-23-620` option A; `-621` DL1 A, DL2 A) ─────────────────
+
+/**
+ * `GET /member/vyawastha-shulk/home-cards` — may the app's Home screen show the three cards that ask for the membership fee
+ * (the never-paid "Membership fee" card, the renewal card, the paid-member "Membership fee" card)? ONE boolean.
+ *
+ * `feeCards: false` ⇔ a death report stands against the member (`-620`: from the day a claim for the member's death is filed
+ * until a District Admin finds the member alive and innocent — the claim module's ONE predicate). ⛔ Add a reason for `false`
+ * without a ruling — it would hide fee cards from a member the Panel did not name (`-621` DL2's cost).
+ *
+ * ⚠ THE KEY SET IS FROZEN: a new key is a NEW endpoint, NEVER a new key on this one. The phone parses with this `.strict()`
+ * schema, so a key added later makes every installed app's parse THROW → the gate's "no answer" → the fee cards hidden for good
+ * on old installs (the same warning `members/home-sections.ts` and `identity-check-notice.ts` carry).
+ */
+export const VyawasthaShulkHomeCardsResponse = z.object({ feeCards: z.boolean() }).strict();
+export type VyawasthaShulkHomeCardsResponse = z.output<typeof VyawasthaShulkHomeCardsResponse>;
+
 // ── renewal payment (UPI Intent + confirm — Story 3.8, Task 4) ───────────────────────────────────────
 // The renewal intent reuses the SIGNUP intent shape (`VyawasthaShulkIntentResponse`) — same
 // server-authoritative VPA/amount + `tr` nonce, differing only in the `tn` grammar

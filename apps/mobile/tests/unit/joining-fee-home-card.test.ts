@@ -11,6 +11,11 @@
 //   · Story 3.19a (AC3): the same screen for a member who HAS paid (the request card's button) — the intro by a FRESH `paid` (the
 //     ruled body / `fee_later.card_body` / ⛔ intro while unknown or failed), the Confirm hint ⛔ "signup" for every member, and
 //     paying hides the request card (the renewal status invalidated), ⛔ a restart.
+//   · Story 3.19b (AC4, AC6; `-620`): card (a) shows only on a fresh `{ feeCards: true }` from the fee-cards gate; card (b) is
+//     unchanged by it. HARNESS (Traps 1, 2): the gate's transport (`vyawasthaShulkHomeCards`, `true` by default), the session and
+//     known-people mocks it needs, and a `useFocusEffect` mock that keeps EVERY registered effect (the gate's and the next-step
+//     query's) — `mock.focus` / `mock.blur` iterate them. Each "nothing shows" leg first waits for the gate's read to succeed, so it
+//     cannot pass vacuously while the gate is still pending.
 import '@testing-library/jest-dom/vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,6 +23,7 @@ import { createElement } from 'react'
 import { QueryClient, QueryClientProvider, dehydrate, hydrate, onlineManager } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@twt/api-client'
 import { MEMBER_JOINING_NEXT_STEPS } from '@twt/contracts'
 import { t as realT } from '@twt/i18n'
 
@@ -25,9 +31,15 @@ type Status = { paid: boolean; lockInEntered: boolean; outstanding: string[]; fe
 type Next = { nextStep: string | null }
 type LockIn = { state: string; lockIn: { daysRemaining: number; unlockDate: string; clauseId: string } | null }
 type Renewal = { paid_through: string | null; days_until_lapse: number | null; in_renewal_grace: boolean; grace_remaining_days: number | null }
+type HomeCards = { feeCards: boolean }
 
-const mock = vi.hoisted(() => ({
+const mock = vi.hoisted(() => {
+  // Story 3.19b (Trap 2) — EVERY focus effect registered (the gate's AND the next-step query's), ⛔ only the last one.
+  const effects = new Set<{ focus: () => void; blur: () => void }>()
+  return {
   locale: 'en' as 'en' | 'hi',
+  session: { pariwarId: 'p-3-19b', memberId: 'm-3-19b' },
+  homeCards: vi.fn<() => Promise<HomeCards>>(),
   status: vi.fn<() => Promise<Status>>(),
   lockIn: vi.fn<() => Promise<LockIn>>(),
   next: vi.fn<() => Promise<Next>>(),
@@ -36,15 +48,18 @@ const mock = vi.hoisted(() => ({
   confirm: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
-  focus: () => undefined as void,
-  blur: () => undefined as void,
+  effects,
+  focus: () => { for (const e of [...effects]) e.focus() },
+  blur: () => { for (const e of [...effects]) e.blur() },
   foreground: new Set<(state: string) => void>(),
-}))
+  }
+})
 
 vi.mock('../../lib/mmkv', () => ({ mmkvStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }))
 vi.mock('../../lib/member-api', () => ({
   memberAuth: {
     vyawasthaShulkStatus: () => mock.status(),
+    vyawasthaShulkHomeCards: () => mock.homeCards(),
     memberLockInStatus: () => mock.lockIn(),
     memberJoiningNextStep: () => mock.next(),
     vyawasthaShulkRenewalStatus: () => mock.renewal(),
@@ -52,6 +67,15 @@ vi.mock('../../lib/member-api', () => ({
     vyawasthaShulkConfirm: (...a: unknown[]) => mock.confirm(...a),
   },
 }))
+// Story 3.19b (Trap 1 (b)) — the gate reads the session and the read-timeout helper (the `offer-section-render.test.ts` mocks).
+vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: mock.session, isLoading: false }) }))
+vi.mock('../../components/known-people/useKnownPeopleQueries', () => {
+  class KnownPeopleReadTimeout extends Error {}
+  return {
+    KnownPeopleReadTimeout,
+    withReadTimeout: <T,>(signal: AbortSignal | undefined, read: (s: AbortSignal) => Promise<T>) => read(signal ?? new AbortController().signal),
+  }
+})
 vi.mock('../../lib/niyamavali-link', () => ({ niyamavaliClauseUrl: () => 'https://example.test/clause' }))
 vi.mock('@twt/i18n/react', async () => {
   const { t } = await import('@twt/i18n')
@@ -68,9 +92,9 @@ vi.mock('expo-router', async () => {
     useFocusEffect: (effect: () => void | (() => void)) => {
       useEffect(() => {
         let dispose = effect()
-        mock.blur = () => { dispose?.(); dispose = undefined }
-        mock.focus = () => { dispose = effect() }
-        return () => { dispose?.() }
+        const entry = { blur: () => { dispose?.(); dispose = undefined }, focus: () => { dispose = effect() } }
+        mock.effects.add(entry)
+        return () => { mock.effects.delete(entry); dispose?.() }
       }, [effect])
     },
   }
@@ -113,6 +137,8 @@ import { joiningNextStepKey } from '../../components/fee/joining-next-step-cache
 import { RenewalStatusWidget } from '../../components/renewal/RenewalStatusWidget'
 import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery'
 import { joiningFeeIntroKey } from '../../app/(fee)/joining-fee'
+import { feeCardsKey } from '../../components/fee/fee-cards-cache'
+import { joiningFeeCardFor } from '../../components/fee/JoiningFeeHomeCard'
 
 const tr = (key: string) => realT(key, undefined, { locale: mock.locale, namespace: 'common' })
 const LOCKED: LockIn = { state: 'lock-in', lockIn: { daysRemaining: 12, unlockDate: '2026-12-10T00:00:00.000Z', clauseId: 'niy.lock-in.policy' } }
@@ -120,6 +146,9 @@ const st = (over: Partial<Status>): Status => ({ paid: false, lockInEntered: tru
 const never = <T,>() => new Promise<T>(() => undefined)
 
 let client: QueryClient
+/** Story 3.19b (Trap 1 (ii)) — the gate has ANSWERED: a "nothing shows" leg is not passing on a pending gate. */
+const gateSettled = () =>
+  waitFor(() => expect(client.getQueryState(feeCardsKey(mock.session.pariwarId, mock.session.memberId))?.status).toBe('success'))
 const app = (...els: React.ReactElement[]) =>
   render(createElement(QueryClientProvider, { client }, createElement('div', null, ...els)))
 
@@ -127,8 +156,11 @@ beforeEach(() => {
   // R1: use the app's real one-hour freshness, disabled focus/reconnect refresh and seven-day cache defaults.
   client = new QueryClient({ defaultOptions: { queries: { ...productionClient.getDefaultOptions().queries, retry: false } } })
   mock.foreground.clear()
+  mock.effects.clear()
   mock.locale = 'en'
-  for (const f of [mock.status, mock.lockIn, mock.next, mock.renewal, mock.intent, mock.confirm, mock.push, mock.replace]) f.mockReset()
+  for (const f of [mock.status, mock.lockIn, mock.next, mock.renewal, mock.intent, mock.confirm, mock.push, mock.replace, mock.homeCards]) f.mockReset()
+  // Story 3.19b — no death report stands: the fee cards may show (the existing legs run with it, unedited).
+  mock.homeCards.mockResolvedValue({ feeCards: true })
   // Story 3.18 — a joined member's next step is `null` (card (a)'s legs, unchanged, run with it).
   mock.next.mockResolvedValue({ nextStep: null })
 })
@@ -169,6 +201,7 @@ describe('Story 3.17 — card (a) "Membership fee" (DL6 (a))', () => {
     app(createElement(JoiningFeeHomeCard))
     await waitFor(() => expect(mock.status).toHaveBeenCalled())
     await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))
+    await gateSettled()
     expect(screen.queryByTestId('fee_later-card')).toBeNull()
     expect(screen.queryByTestId('finish_joining-card')).toBeNull()
   })
@@ -234,6 +267,7 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     app(createElement(JoiningFeeHomeCard))
     await waitFor(() => expect(client.getQueryState(['member', 'joining-next-step'])?.status).toBe('success'))
     await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))
+    await gateSettled()
     expect(screen.queryByTestId('finish_joining-card')).toBeNull()
     expect(screen.queryByTestId('fee_later-card')).toBeNull()
   })
@@ -244,6 +278,7 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     app(createElement(JoiningFeeHomeCard))
     await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))
     expect(client.getQueryState(['member', 'joining-next-step'])?.status).toBe('pending')
+    await gateSettled()
     expect(screen.queryByTestId('finish_joining-card')).toBeNull()
     expect(screen.queryByTestId('fee_later-card')).toBeNull()
   })
@@ -253,6 +288,7 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     mock.next.mockRejectedValue(new Error('down'))
     const { unmount } = app(createElement(JoiningFeeHomeCard))
     await waitFor(() => expect(client.getQueryState(['member', 'joining-next-step'])?.status).toBe('error'))
+    await gateSettled()
     expect(screen.queryByTestId('finish_joining-card')).toBeNull()
     unmount()
     // A refetch that fails keeps TanStack's last data — the card must still hide (DL5: a failed read ⇒ no card).
@@ -569,5 +605,114 @@ describe('Story 3.17 code review R57 — where the card sits on Home (AC 11: "mo
     // DIRECTLY after the widget: nothing but the card's own comment between the two tags.
     const between = home.slice(at('<LockInClockWidget />') + '<LockInClockWidget />'.length, at('<JoiningFeeHomeCard />'))
     expect(between.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').trim()).toBe('')
+  })
+})
+
+describe('Story 3.19b (AC4, AC6) — card (a) hidden while a death report stands; card (b) unchanged', () => {
+  const STATUS = { paid: false, lockInEntered: true }
+  // The pure decider (no test called it before 3.19b): every other input set to show the card.
+  it.each([
+    // [status, nextStep, feeCardsShown, want]
+    [STATUS, null, true, 'fee_later'],
+    [STATUS, null, false, null], // ⭐ a death report stands ⇒ card (a) hidden
+    [{ paid: true, lockInEntered: true }, null, true, null],
+    [{ paid: false, lockInEntered: false }, null, true, null],
+    [undefined, null, true, null],
+    [{ paid: false, lockInEntered: false }, 'medical', true, 'finish_joining'],
+    [{ paid: false, lockInEntered: false }, 'medical', false, 'finish_joining'], // card (b) ⛔ a fee card — unchanged
+    [STATUS, 'payment', false, 'finish_joining'], // the gate's `false` falls through to (b) (synthetic — the claim door refuses pending-*)
+    [STATUS, undefined, false, null],
+  ] as const)('joiningFeeCardFor(%j, %j, %s) → %s', (status, nextStep, shown, want) => {
+    expect(joiningFeeCardFor(status, nextStep, shown)).toBe(want)
+  })
+
+  const KEY = () => feeCardsKey(mock.session.pariwarId, mock.session.memberId)
+
+  it('fresh success `false` ⇒ card (a) HIDDEN (the fee status itself would show it)', async () => {
+    mock.status.mockResolvedValue(st(STATUS))
+    mock.homeCards.mockResolvedValue({ feeCards: false })
+    app(createElement(JoiningFeeHomeCard))
+    await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))
+    await waitFor(() => expect(client.getQueryState(KEY())?.status).toBe('success'))
+    expect(client.getQueryData(KEY())).toEqual({ feeCards: false })
+    expect(screen.queryByTestId('fee_later-card')).toBeNull()
+  })
+
+  it('fresh success `false` ⇒ card (b) "Finish joining" STILL shows', async () => {
+    mock.status.mockResolvedValue(st({ paid: false, lockInEntered: false }))
+    mock.next.mockResolvedValue({ nextStep: 'medical' })
+    mock.homeCards.mockResolvedValue({ feeCards: false })
+    app(createElement(JoiningFeeHomeCard))
+    expect(await screen.findByTestId('finish_joining-card')).toBeInTheDocument()
+    await waitFor(() => expect(client.getQueryState(KEY())?.status).toBe('success'))
+    expect(screen.getByTestId('finish_joining-card')).toBeInTheDocument()
+  })
+
+  it('the gate LOADING (first read) ⇒ card (a) hidden; card (b) shows', async () => {
+    mock.homeCards.mockImplementation(() => never<HomeCards>())
+    mock.status.mockResolvedValue(st(STATUS))
+    const a = app(createElement(JoiningFeeHomeCard))
+    await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))
+    expect(client.getQueryState(KEY())?.status).toBe('pending')
+    expect(screen.queryByTestId('fee_later-card')).toBeNull()
+    a.unmount()
+    client.clear()
+    mock.status.mockResolvedValue(st({ paid: false, lockInEntered: false }))
+    mock.next.mockResolvedValue({ nextStep: 'kyc' })
+    app(createElement(JoiningFeeHomeCard))
+    expect(await screen.findByTestId('finish_joining-card')).toBeInTheDocument()
+    expect(client.getQueryState(KEY())?.status).toBe('pending')
+  })
+
+  it('the gate FAILED (a 4xx — ⛔ retried) ⇒ card (a) hidden; card (b) shows', async () => {
+    mock.homeCards.mockRejectedValue(new ApiError(401, 'auth.session_required', 'x'))
+    mock.status.mockResolvedValue(st(STATUS))
+    const a = app(createElement(JoiningFeeHomeCard))
+    await waitFor(() => expect(client.getQueryState(KEY())?.status).toBe('error'))
+    await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))
+    expect(mock.homeCards).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('fee_later-card')).toBeNull()
+    a.unmount()
+    client.clear()
+    mock.status.mockResolvedValue(st({ paid: false, lockInEntered: false }))
+    mock.next.mockResolvedValue({ nextStep: 'kyc' })
+    app(createElement(JoiningFeeHomeCard))
+    expect(await screen.findByTestId('finish_joining-card')).toBeInTheDocument()
+  })
+
+  it('success `true`, then a FAILED re-read (focus) ⇒ card (a) hidden (the old `true` is still in the cache)', async () => {
+    mock.status.mockResolvedValue(st(STATUS))
+    app(createElement(JoiningFeeHomeCard))
+    expect(await screen.findByTestId('fee_later-card')).toBeInTheDocument()
+    mock.homeCards.mockRejectedValue(new Error('down'))
+    act(() => mock.focus())
+    await waitFor(() => expect(client.getQueryState(KEY())?.status).toBe('error'))
+    expect(client.getQueryData(KEY())).toEqual({ feeCards: true }) // TanStack kept the stale data …
+    expect(screen.queryByTestId('fee_later-card')).toBeNull() // … and the card is hidden anyway
+  })
+
+  it('success `false`, then a success `true` on foreground (the innocent finding) ⇒ card (a) BACK', async () => {
+    mock.status.mockResolvedValue(st(STATUS))
+    mock.homeCards.mockResolvedValue({ feeCards: false })
+    app(createElement(JoiningFeeHomeCard))
+    await waitFor(() => expect(client.getQueryData(KEY())).toEqual({ feeCards: false }))
+    expect(screen.queryByTestId('fee_later-card')).toBeNull()
+    mock.homeCards.mockResolvedValue({ feeCards: true })
+    act(() => { for (const listener of mock.foreground) listener('active') })
+    expect(await screen.findByTestId('fee_later-card')).toBeInTheDocument()
+  })
+
+  it('success `true`, a re-read IN FLIGHT ⇒ card (a) keeps showing until it answers (chosen — "Show; name it"); `false` then hides it (a claim filed)', async () => {
+    mock.status.mockResolvedValue(st(STATUS))
+    app(createElement(JoiningFeeHomeCard))
+    expect(await screen.findByTestId('fee_later-card')).toBeInTheDocument()
+    let answer!: (v: HomeCards) => void
+    mock.homeCards.mockImplementation(() => new Promise<HomeCards>((resolve) => { answer = resolve }))
+    act(() => mock.focus())
+    await waitFor(() => expect(client.getQueryState(KEY())?.fetchStatus).toBe('fetching'))
+    expect(screen.getByTestId('fee_later-card')).toBeInTheDocument() // in flight: still shown
+    await act(async () => { answer({ feeCards: false }) })
+    await waitFor(() => expect(screen.queryByTestId('fee_later-card')).toBeNull())
+    expect(client.getQueryState(KEY())?.status).toBe('success')
   })
 })

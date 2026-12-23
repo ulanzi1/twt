@@ -10,6 +10,9 @@
 //               gate-fail / policy-503 leaves the receipt durably committed (R2 ordering decision).
 //   · status  — the UI's paid / lock-in view.
 //   · submit  — Story 3.17: "Continue without paying" — joining WITHOUT a payment while the fee is optional.
+//   · homeCards — Story 3.19b: may Home show the three fee cards? `feeCards: false` ⇔ a death report stands
+//               (`-620`). ⛔ Add a reason for `false` without a ruling — it would hide fee cards from a member the
+//               Panel did not name.
 //
 // ── Story 3.17 — the fee OPTIONAL by default (`joining_fee_required` off; Decision `2026-11-28-524`) ──────
 // The switch is read ONCE per request on `deps.serviceDb` BEFORE any scope transaction (`joining-fee-seam.ts`,
@@ -33,6 +36,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   VyawasthaShulkConfirmRequest,
   VyawasthaShulkConfirmResponse,
+  VyawasthaShulkHomeCardsResponse,
   VyawasthaShulkIntentResponse,
   VyawasthaShulkRenewalConfirmResponse,
   VyawasthaShulkRenewalStatusResponse,
@@ -40,7 +44,7 @@ import type {
   VyawasthaShulkSubmitResponse,
 } from '@twt/contracts';
 import { claim as claimDomain, ids, member as memberDomain, payment as paymentDomain } from '@twt/domain';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { ConflictError, ServiceUnavailableError, UnauthorizedError } from '../../http-errors.js';
@@ -62,6 +66,9 @@ export interface VyawasthaShulkHandlerTestHooks {
  * `active` (early renewal before grace) is identity in the reducer → just extends `validThrough`.
  */
 const RENEWABLE_STATES = new Set(['active', 'active-in-grace', 'lapsed-unpaid']);
+
+/** Story 3.19b (as `member-home`'s `home-sections`) — `GET /home-cards` never stores in a device or proxy cache. */
+const PRIVATE_NO_STORE = 'private, no-store';
 
 /** Mask a UTR for audit/logging — last 4 only (never the full self-attested transaction ref). */
 function maskUtr(utr: string): string {
@@ -461,6 +468,31 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         };
         ok = true;
         return result;
+      } finally {
+        await closeScopeTx(scopeTx, ok);
+      }
+    },
+
+    /**
+     * Story 3.19b (Decision `2026-12-23-620` option A; `-621` DL1 A, DL2 A) — GET /api/v1/member/vyawastha-shulk/home-cards. May
+     * the SESSION member's Home show the three cards that ask for the membership fee (the never-paid card, the renewal card, the
+     * paid-member card)? `feeCards: false` ⇔ a death report stands (`-620`: from the day a claim for the member's death is filed
+     * until a District Admin finds them alive and innocent) — the claim module's ONE predicate, by call (⛔ a copy of its SQL; ⛔ the
+     * locking variant — a read takes no intake lock). ⛔ Add a reason for `false` without a ruling — it would hide fee cards from a
+     * member the Panel did not name. `private, no-store`, set FIRST. ⛔ The answer is logged at any level (the route logs at `warn`);
+     * an unexpected failure reaches the global handler, which logs `{ err }` through the logger's serializer.
+     */
+    async homeCards(request: FastifyRequest, reply: FastifyReply): Promise<VyawasthaShulkHomeCardsResponse> {
+      void reply.header('cache-control', PRIVATE_NO_STORE);
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const memberId = ids.memberId(memberIdStr);
+      const pariwarId = ids.pariwarId(pariwarIdStr);
+      const scopeTx = await openScopeTx(deps, pariwarIdStr);
+      let ok = false;
+      try {
+        const standing = await claimDomain.isDeathReportStanding(scopeTx.tx, pariwarId, memberId);
+        ok = true;
+        return { feeCards: !standing };
       } finally {
         await closeScopeTx(scopeTx, ok);
       }

@@ -9,12 +9,17 @@
 // option A, `-588` Q4 A; DL1 A) puts the "Membership fee" REQUEST card in that slot for a paid member whose paid-for year has
 // ended — the AC1 outcome table below IS the leg list (one leg per row), plus the ruled words through the real `t()` (en + hi), the
 // button's route, the a11y shape and ⛔ a live region. The tamagui mock forwards the a11y props as `data-*` (Trap 1).
+// Story 3.19b (AC5, AC6; `-620`): BOTH cards of this slot show only on a fresh `{ feeCards: true }` from the fee-cards gate. HARNESS
+// (Trap 1): the gate's transport (`vyawasthaShulkHomeCards`, `true` by default) and the session / known-people mocks it needs; every
+// "nothing shows" leg first waits for the gate's read to succeed (in `settled()`, or one line per leg). This file's `useFocusEffect`
+// mock is a no-op and its `AppState` mock drops the handler (Trap 2) — the re-read rows use `client.refetchQueries`.
 import '@testing-library/jest-dom/vitest'
 import { createElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t as realT } from '@twt/i18n'
+import { ApiError } from '@twt/api-client'
 
 type Status = { paid: boolean; lockInEntered: boolean; outstanding: string[]; feeOptional: boolean }
 type Renewal = {
@@ -24,8 +29,12 @@ type Renewal = {
   grace_remaining_days: number | null
 }
 
+type HomeCards = { feeCards: boolean }
+
 const mock = vi.hoisted(() => ({
   locale: 'en' as 'en' | 'hi',
+  session: { pariwarId: 'p-3-19b', memberId: 'm-3-19b' },
+  homeCards: vi.fn<() => Promise<HomeCards>>(),
   status: vi.fn<() => Promise<Status>>(),
   renewal: vi.fn<() => Promise<Renewal>>(),
   push: vi.fn(),
@@ -35,8 +44,18 @@ vi.mock('../../lib/member-api', () => ({
   memberAuth: {
     vyawasthaShulkStatus: () => mock.status(),
     vyawasthaShulkRenewalStatus: () => mock.renewal(),
+    vyawasthaShulkHomeCards: () => mock.homeCards(),
   },
 }))
+// Story 3.19b (Trap 1 (b)) — the gate reads the session and the read-timeout helper (the `offer-section-render.test.ts` mocks).
+vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: mock.session, isLoading: false }) }))
+vi.mock('../../components/known-people/useKnownPeopleQueries', () => {
+  class KnownPeopleReadTimeout extends Error {}
+  return {
+    KnownPeopleReadTimeout,
+    withReadTimeout: <T,>(signal: AbortSignal | undefined, read: (s: AbortSignal) => Promise<T>) => read(signal ?? new AbortController().signal),
+  }
+})
 vi.mock('@twt/i18n/react', async () => {
   const { t } = await import('@twt/i18n')
   return {
@@ -82,6 +101,7 @@ vi.mock('tamagui', async () => {
 
 import { JOINING_FEE_HREF } from '../../components/fee/JoiningFeeHomeCard'
 import { RenewalStatusWidget, renewalCardFor } from '../../components/renewal/RenewalStatusWidget'
+import { feeCardsKey } from '../../components/fee/fee-cards-cache'
 
 const tr = (key: string) => realT(key, undefined, { locale: mock.locale, namespace: 'common' })
 const never = <T,>() => new Promise<T>(() => undefined)
@@ -97,6 +117,9 @@ const at = (days: number | null, paidThrough: string | null = '2026-01-10T00:00:
 })
 
 let client: QueryClient
+const KEY = () => feeCardsKey(mock.session.pariwarId, mock.session.memberId)
+/** Story 3.19b (Trap 1 (ii)) — the gate has ANSWERED: a "nothing shows" leg is not passing on a pending gate. */
+const gateSettled = () => waitFor(() => expect(client.getQueryState(KEY())?.status).toBe('success'))
 const app = () => render(createElement(QueryClientProvider, { client }, createElement(RenewalStatusWidget)))
 
 beforeEach(() => {
@@ -104,6 +127,8 @@ beforeEach(() => {
   mock.locale = 'en'
   mock.status.mockReset()
   mock.renewal.mockReset()
+  // Story 3.19b — no death report stands: the fee cards may show (the existing legs run with it, unedited).
+  mock.homeCards.mockReset().mockResolvedValue({ feeCards: true })
 })
 afterEach(() => {
   cleanup()
@@ -142,12 +167,14 @@ describe('Story 3.14 — the renewal card (`-584` Q2 (c2), (d1), (d2))', () => {
     mock.status.mockImplementationOnce(() => never<Status>())
     const a = app()
     await waitFor(() => expect(client.getQueryState(['member', 'renewal-status'])?.status).toBe('success'))
+    await gateSettled()
     expect(a.container).toBeEmptyDOMElement()
     a.unmount()
     client.clear()
     mock.status.mockRejectedValue(new Error('down'))
     const b = app()
     await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('error'))
+    await gateSettled()
     expect(b.container).toBeEmptyDOMElement()
   })
 })
@@ -155,6 +182,7 @@ describe('Story 3.14 — the renewal card (`-584` Q2 (c2), (d1), (d2))', () => {
 const settled = async () => {
   await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))
   await waitFor(() => expect(client.getQueryState(['member', 'renewal-status'])?.status).toBe('success'))
+  await gateSettled()
 }
 
 describe('Story 3.19a AC1 — the outcome table, one leg per row (`-586` item 2, `-588` Q4 A, DL1 A, DL5)', () => {
@@ -195,6 +223,7 @@ describe('Story 3.19a AC1 — the outcome table, one leg per row (`-586` item 2,
     const { container } = app()
     await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('error'))
     await waitFor(() => expect(client.getQueryState(['member', 'renewal-status'])?.status).toBe('success'))
+    await gateSettled()
     expect(container).toBeEmptyDOMElement()
   })
 })
@@ -258,6 +287,101 @@ describe('Story 3.19a — `renewalCardFor`, pure (AC1 rows + the fail-soft input
     ['renewal data absent', OPT, undefined, null],
     ['renewal data absent, required', REQ, undefined, null],
   ] as const)('%s', (_name, fee, renewal, want) => {
-    expect(renewalCardFor(fee, renewal)).toBe(want)
+    expect(renewalCardFor(fee, renewal, true)).toBe(want)
   })
+
+  // Story 3.19b (AC5) — `feeCardsShown: false` ⇒ null, before the rest, in BOTH arms.
+  it.each([
+    ['request card row, gate false', OPT, at(0)],
+    ['request card at P, gate false', OPT, at(91)],
+    ['renewal card row, gate false', REQ, at(0)],
+    ['renewal card at P, gate false', REQ, at(91)],
+  ] as const)('%s ⇒ null', (_name, fee, renewal) => {
+    expect(renewalCardFor(fee, renewal, true)).not.toBeNull() // the control: the same inputs show a card with the gate open
+    expect(renewalCardFor(fee, renewal, false)).toBeNull()
+  })
+})
+
+describe('Story 3.19b (AC5, AC6) — cards 2 and 3 hidden while a death report stands', () => {
+  // Card 2 (fee REQUIRED, past P — the renewal card, NO testID: by its "Membership valid until" line); card 3 (fee optional, paid,
+  // past P — the request card).
+  const CARDS = [
+    ['card 2 (renewal, fee required)', false, () => screen.queryByText(new RegExp(`^${tr('renewal.paid_through_label')} `))],
+    ['card 3 (request, fee optional)', true, () => screen.queryByTestId('fee_request-card')],
+  ] as const
+  const refetchGate = () => act(async () => { await client.refetchQueries({ queryKey: ['fee-cards'] }) })
+
+  for (const [name, feeOptional, card] of CARDS) {
+    describe(name, () => {
+      beforeEach(() => {
+        mock.status.mockResolvedValue(st(feeOptional))
+        mock.renewal.mockResolvedValue(at(0))
+      })
+
+      it('fresh success `true` ⇒ shows (the control)', async () => {
+        app()
+        await waitFor(() => expect(card()).toBeInTheDocument())
+      })
+
+      it('fresh success `false` ⇒ HIDDEN', async () => {
+        mock.homeCards.mockResolvedValue({ feeCards: false })
+        const { container } = app()
+        await settled()
+        expect(client.getQueryData(KEY())).toEqual({ feeCards: false })
+        expect(card()).toBeNull()
+        expect(container).toBeEmptyDOMElement()
+      })
+
+      it('the gate LOADING (first read) ⇒ hidden', async () => {
+        mock.homeCards.mockImplementation(() => never<HomeCards>())
+        const { container } = app()
+        await waitFor(() => expect(client.getQueryState(['member', 'vyawastha-shulk-status'])?.status).toBe('success'))
+        await waitFor(() => expect(client.getQueryState(['member', 'renewal-status'])?.status).toBe('success'))
+        expect(client.getQueryState(KEY())?.status).toBe('pending')
+        expect(container).toBeEmptyDOMElement()
+      })
+
+      it('the gate FAILED (a 4xx — ⛔ retried) ⇒ hidden', async () => {
+        mock.homeCards.mockRejectedValue(new ApiError(403, 'x', 'x'))
+        const { container } = app()
+        await waitFor(() => expect(client.getQueryState(KEY())?.status).toBe('error'))
+        await waitFor(() => expect(client.getQueryState(['member', 'renewal-status'])?.status).toBe('success'))
+        expect(mock.homeCards).toHaveBeenCalledTimes(1)
+        expect(container).toBeEmptyDOMElement()
+      })
+
+      it('success `true`, then a FAILED re-read ⇒ hidden (the old `true` is still in the cache)', async () => {
+        app()
+        await waitFor(() => expect(card()).toBeInTheDocument())
+        mock.homeCards.mockRejectedValue(new Error('down'))
+        await refetchGate()
+        await waitFor(() => expect(client.getQueryState(KEY())?.status).toBe('error'))
+        expect(client.getQueryData(KEY())).toEqual({ feeCards: true })
+        expect(card()).toBeNull()
+      })
+
+      it('success `false`, then a success `true` (the innocent finding) ⇒ shows again', async () => {
+        mock.homeCards.mockResolvedValue({ feeCards: false })
+        app()
+        await settled()
+        expect(card()).toBeNull()
+        mock.homeCards.mockResolvedValue({ feeCards: true })
+        await refetchGate()
+        await waitFor(() => expect(card()).toBeInTheDocument())
+      })
+
+      it('success `true`, a re-read IN FLIGHT ⇒ still shows (chosen — "Show; name it"); then `false` (a claim filed) ⇒ HIDDEN', async () => {
+        app()
+        await waitFor(() => expect(card()).toBeInTheDocument())
+        let answer!: (v: HomeCards) => void
+        mock.homeCards.mockImplementation(() => new Promise<HomeCards>((resolve) => { answer = resolve }))
+        let pending!: Promise<unknown>
+        act(() => { pending = client.refetchQueries({ queryKey: ['fee-cards'] }) })
+        await waitFor(() => expect(client.getQueryState(KEY())?.fetchStatus).toBe('fetching'))
+        expect(card()).toBeInTheDocument()
+        await act(async () => { answer({ feeCards: false }); await pending })
+        await waitFor(() => expect(card()).toBeNull())
+      })
+    })
+  }
 })

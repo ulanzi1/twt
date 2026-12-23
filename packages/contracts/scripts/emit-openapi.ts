@@ -267,6 +267,7 @@ const {
   VyawasthaShulkConfirmRequest,
   VyawasthaShulkConfirmResponse,
   VyawasthaShulkStatusResponse,
+  VyawasthaShulkHomeCardsResponse,
   VyawasthaShulkSubmitRequest,
   VyawasthaShulkSubmitResponse,
   // Story 3.8 — the renewal/validity surface: the FR-12A status payload + the renewal-confirm response.
@@ -698,6 +699,8 @@ const vyawasthaShulkComponents = {
   VyawasthaShulkRenewalConfirmResponse: VyawasthaShulkRenewalConfirmResponse.openapi(
     'VyawasthaShulkRenewalConfirmResponse',
   ),
+  // Story 3.19b — may Home show the three fee cards (`-620`; `-621` DL1 A, DL2 A, the dated line's "Add entry").
+  VyawasthaShulkHomeCardsResponse: VyawasthaShulkHomeCardsResponse.openapi('VyawasthaShulkHomeCardsResponse'),
 } as const;
 for (const [name, schema] of Object.entries(vyawasthaShulkComponents)) {
   registry.register(name, schema);
@@ -3237,6 +3240,26 @@ registry.registerPath({
   responses: {
     200: { description: 'Paid / lock-in status', content: jsonOf(vyawasthaShulkComponents.VyawasthaShulkStatusResponse) },
     401: vyawasthaShulkAuth,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+// Story 3.19b (Decision `2026-12-23-620` option A; `-621` DL1 A, DL2 A; the `-621` dated line item 1 — an entry, varying `-542`
+// QE10's no-entry for `member-home`, by name).
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/member/vyawastha-shulk/home-cards',
+  summary: 'Home — may the app show the three membership-fee cards (Story 3.19b)',
+  description:
+    'Returns ONE boolean, feeCards: false exactly while a death report stands against the member (from the day a ' +
+    'claim for the member’s death is filed until a District Admin finds the member alive and innocent — Decision ' +
+    '2026-12-23-620); true otherwise. The app shows the never-paid fee card, the renewal card and the paid-member fee ' +
+    'card only on a fresh true. The key set is frozen (a new key is a new endpoint). Cache-Control: private, no-store. ' +
+    'Rate-limited per member. Requires a member session.',
+  tags: vyawasthaShulkTags,
+  responses: {
+    200: { description: 'Whether the fee cards may show', content: jsonOf(vyawasthaShulkComponents.VyawasthaShulkHomeCardsResponse) },
+    401: vyawasthaShulkAuth,
+    429: errorResponse('Rate limited (per-member read limit)'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

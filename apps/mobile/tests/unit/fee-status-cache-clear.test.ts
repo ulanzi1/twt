@@ -65,6 +65,7 @@ vi.mock('react-native', () => ({
 }))
 vi.mock('expo-router', () => ({ useFocusEffect: () => undefined, useRouter: () => ({ push: () => undefined }) }))
 
+import { feeCardsKey } from '../../components/fee/fee-cards-cache'
 import { joiningNextStepKey } from '../../components/fee/joining-next-step-cache'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
 import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
@@ -97,6 +98,8 @@ function seedMemberA(): void {
   queryClient.setQueryData(joiningNextStepKey, { nextStep: 'medical' })
   queryClient.setQueryData(renewalStatusKey, { paid_through: '2026-01-10T00:00:00.000Z', days_until_lapse: 0 })
   queryClient.setQueryData(memberValidityKey, { validity: { memberId: A } })
+  // Story 3.19b (AC7) — A's fee-cards gate (in memory only; a `true` must never reach B's Home).
+  queryClient.setQueryData(feeCardsKey('p-a', A), { feeCards: true })
   queryClient.setQueryData(CONTROL_KEY, { events: [] })
 }
 function expectBothGone(label: string): void {
@@ -119,6 +122,8 @@ function expectBothGone(label: string): void {
   expect(has(memberValidityKey), `${label}: the validity read is gone from the cache`).toBe(false)
   expect(queryClient.getQueryData(memberValidityKey), label).toBeUndefined()
   expect(persistedKeys(), label).not.toContain(JSON.stringify(memberValidityKey))
+  // Story 3.19b (AC7) — A's fee-cards gate is gone too.
+  expect(queryClient.getQueryCache().findAll({ queryKey: ['fee-cards'] }), `${label}: the fee-cards gate is gone`).toHaveLength(0)
   // The clear is SCOPED: an unrelated member read is untouched (⛔ a `queryClient.clear()`).
   expect(has(CONTROL_KEY), `${label}: the control key survives`).toBe(true)
 }
@@ -189,5 +194,10 @@ describe('Story 3.17 R3 + Story 3.18 DL6 (b) — source pins: the three clears s
     expect(session.match(/clearLockInStatusCache\(queryClient\)/g)).toHaveLength(4)
     expect(session.match(/clearRenewalStatusCache\(queryClient\)/g)).toHaveLength(4) // Story 3.19a (AC4)
     expect(session.match(/clearMemberValidityCache\(queryClient\)/g)).toHaveLength(4) // Story 3.19a (`3.19a-D1`)
+  })
+
+  it('Story 3.19b (AC7) — `clearFeeCardsCache(queryClient)` sits DIRECTLY after each of the four `clearHomeSectionsCache(queryClient)`', () => {
+    expect(session.match(/clearFeeCardsCache\(queryClient\)/g)).toHaveLength(4)
+    expect([...session.matchAll(/clearHomeSectionsCache\(queryClient\)\s*\n\s*clearFeeCardsCache\(queryClient\)/g)]).toHaveLength(4)
   })
 })

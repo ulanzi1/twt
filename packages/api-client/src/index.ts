@@ -81,6 +81,7 @@ import {
   VyawasthaShulkConfirmResponse,
   VyawasthaShulkIntentResponse,
   VyawasthaShulkRenewalConfirmResponse,
+  VyawasthaShulkHomeCardsResponse,
   VyawasthaShulkRenewalStatusResponse,
   VyawasthaShulkStatusResponse,
   VyawasthaShulkSubmitResponse,
@@ -160,6 +161,7 @@ import {
   type NomineeStatusResponse as NomineeStatusResult,
   type VyawasthaShulkConfirmRequest,
   type VyawasthaShulkConfirmResponse as VyawasthaShulkConfirmResult,
+  type VyawasthaShulkHomeCardsResponse as VyawasthaShulkHomeCardsResult,
   type VyawasthaShulkIntentResponse as VyawasthaShulkIntentResult,
   type VyawasthaShulkRenewalConfirmResponse as VyawasthaShulkRenewalConfirmResult,
   type VyawasthaShulkRenewalStatusResponse as VyawasthaShulkRenewalStatusResult,
@@ -645,6 +647,16 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
     /** Read the member's signup-fee paid / lock-in status, and (Story 3.17) whether the fee is optional (auth). */
     vyawasthaShulkStatus(): Promise<VyawasthaShulkStatusResult> {
       return call(`${VYAWASTHA_SHULK_BASE}/status`, VyawasthaShulkStatusResponse, undefined, true, 'GET');
+    },
+
+    /**
+     * Story 3.19b (Decision `2026-12-23-620`; `-621` DL1 A, DL2 A) — may Home show the three fee cards? `{ feeCards: false }`
+     * exactly while a death report stands against the member. The phone shows a fee card only on a fresh `true` (the gate,
+     * `useFeeCardsGate`). The body is `.strict()`-parsed (a new key THROWS — the key set is frozen). `signal` aborts the request
+     * (the app's read timeout) (auth). ⛔ Records anything.
+     */
+    vyawasthaShulkHomeCards(signal?: AbortSignal): Promise<VyawasthaShulkHomeCardsResult> {
+      return call(`${VYAWASTHA_SHULK_BASE}/home-cards`, VyawasthaShulkHomeCardsResponse, undefined, true, 'GET', undefined, undefined, signal);
     },
 
     /**

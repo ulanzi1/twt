@@ -4356,6 +4356,14 @@ components:
         - receipt
         - renewed
       additionalProperties: false
+    VyawasthaShulkHomeCardsResponse:
+      type: object
+      properties:
+        feeCards:
+          type: boolean
+      required:
+        - feeCards
+      additionalProperties: false
     MemberJoiningNextStepResponse:
       type: object
       properties:
@@ -19291,6 +19299,30 @@ paths:
                 $ref: "#/components/schemas/VyawasthaShulkStatusResponse"
         "401":
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/member/vyawastha-shulk/home-cards:
+    get:
+      summary: Home — may the app show the three membership-fee cards (Story 3.19b)
+      description: "Returns ONE boolean, feeCards: false exactly while a death report stands against the member (from the day a claim for the member’s death is filed until a District Admin finds the member alive and innocent — Decision 2026-12-23-620); true otherwise. The app shows the never-paid fee card, the renewal card and the paid-member fee card only on a fresh true. The key set is frozen (a new key is a new endpoint). Cache-Control: private, no-store. Rate-limited per member. Requires a member session."
+      tags: *a113
+      responses:
+        "200":
+          description: Whether the fee cards may show
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VyawasthaShulkHomeCardsResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limited (per-member read limit)
           content:
             application/json:
               schema:

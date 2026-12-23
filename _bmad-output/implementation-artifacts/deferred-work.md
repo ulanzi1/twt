@@ -17105,6 +17105,6 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
   you can renew"*, `memberStatus.detail.vsInGrace` *"You are in the renewal grace window."*, `memberStatus.detail.vsDaysUntilLapse` *"Days remaining
   until lapse."* — `packages/ui/src/member-status/presenter.ts`, one tap from Home); the lock-in widget's `lock_in.rationale` (*"…your family can
   receive your colleagues' support."* — `LockInClockWidget`, from the same fee-status read); and the two pay screens (`/(fee)/joining-fee`,
-  `/(renewal)/payment`), which no Home card links to any more but a deep link still opens. Hiding any of them narrows a ruled audience ⇒ a Panel
-  question when raised, ⛔ an author fix (footgun #89 (a)). ⛔ A roster leg (`-621` item 4). Owner: BigDev. **Trigger:** before members' death
+  `/(renewal)/payment`), which no Home card will link to while a report stands once row `3-19b` lands, but a deep link still
+  opens. Hiding any of them narrows a ruled audience ⇒ a Panel question when raised, ⛔ an author fix (footgun #89 (a)). ⛔ A roster leg (`-621` item 4). Owner: BigDev. **Trigger:** before members' death
   claims go live (roster Row 46). Status: OPEN.

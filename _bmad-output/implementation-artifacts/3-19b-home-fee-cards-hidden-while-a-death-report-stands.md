@@ -9,7 +9,8 @@ Status: ready-for-dev
 `story/3-19b-home-fee-cards-hidden-while-a-death-report-stands`, baseline `7253fb236` (= `origin/main`, fetched 2026-12-23; the 3.19a
 LANDED records commit). The row was MINTED by Decision `2026-12-23-620`'s dated line (BigDev: *"New row, minted now (Recommended)"*);
 there is ⛔ `epics.md` entry for it (none is owed — the row is decision-minted, like `3-19a`). Task 0 OPEN (DL1–DL4, BigDev's).
-⛔ Validated yet.
+⛔ Validated yet. v1.1 2026-12-23: Task 0 ANSWERED — DL1–DL4 all A (BigDev); Decision `2026-12-23-621` committed ALONE
+(`91ce3aa3`); `3.19b-D1` written in `deferred-work.md`. ⛔ Validated yet.
 
 Glyph register: `⛔` NEGATES the words after it ("⛔ API change" = no API change) · `⭐` = action / emphasis · `⚠` = hazard. -->
 
@@ -59,7 +60,10 @@ Niyamavali says nothing about what the app shows ([[feedback_niyamavali_rulebook
 item 6). ⚠ DL3's failure-mode choice (below) adds one more way the cards are hidden (the signal read fails) — named there as a
 departure in a failure mode, ⛔ a new rule.
 
-## Task 0 — build decisions (⏳ OPEN — BigDev answers; recommended first)
+## Task 0 — build decisions (✅ ANSWERED 2026-12-23 — every one A, as recommended; Decision `2026-12-23-621`)
+
+> BigDev, verbatim (picked): DL1 *"New fee route (Recommended)"*, DL2 *"feeCards (Recommended)"*, DL3 *"Hide (Recommended)"*,
+> DL4 *"Record as 3.19b-D1 (Recommended)"*. The table below is kept as the questions were put.
 
 Every DL is the **author's** (template §0: how it is built — which route, which field name, what a failed read does, how an
 observation is carried). ⛔ One changes who sees a card as ruled; DL3 names a failure-mode departure; DL4 decides only how a
@@ -157,8 +161,8 @@ merged ≠ live ([[project_not_in_production_merge_is_not_golive]]).
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 (governance FIRST)** — BigDev answers DL1–DL4; record them as ONE author-commit entry committed ALONE; write `3.19b-D1`
-  (if DL4 A) as its own records commit; story → v1.1. ⛔ Code before the entry is in the tree.
+- [x] **Task 0 (governance FIRST)** — ✅ DONE 2026-12-23: DL1–DL4 answered A; Decision `2026-12-23-621` committed ALONE (`91ce3aa3`);
+  `3.19b-D1` written (`deferred-work.md`, its own records commit with this v1.1); story → v1.1. ⛔ Code before the entry is in the tree.
 - [ ] **Task 1 — contract + client (AC1)**
   - [ ] 1.1 `packages/contracts/src/payments/vyawastha-shulk.ts`: `VyawasthaShulkHomeCardsResponse = z.object({ feeCards: z.boolean() }).strict()` + its type; header comment carries AC2's sentence and the frozen-key rule (*"a new key is a NEW endpoint"* — the `home-sections.ts:10-12` wording).
   - [ ] 1.2 `packages/contracts/tests/payments-vyawastha-shulk.test.ts`: key set EXACTLY `['feeCards']`; an extra key REFUSED; a non-boolean REFUSED.
@@ -319,3 +323,4 @@ files named above.
 ### Change Log
 
 - 2026-12-23 — v1.0 created (bmad-create-story), baseline `7253fb236`.
+- 2026-12-23 — v1.1: Task 0 answered (DL1–DL4 A, `-621` `91ce3aa3`); `3.19b-D1` written.

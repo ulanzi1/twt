@@ -4,7 +4,7 @@ baseline_commit: d57ef856
 
 # Story 3.14b: A Removed Member Receives No Messages or Asks `[GUARD]`
 
-Status: review
+Status: done
 
 <!-- Created by `bmad-create-story 3.14b` on 2026-12-14, on `story/3-14b-removed-member-receives-no-messages-or-asks` (own worktree
      `.claude/worktrees/3-14b-removed-member-no-messages`, from `origin/main` `d57ef856`, fetched; created with `--no-track` — the branch has
@@ -599,9 +599,9 @@ standing death report. In the renewal step (3) loop, 3.14a's guard stays FIRST a
         `code-escrow-mirror` is red on every push ([[project_code_escrow_mirror_red_on_every_push]]).
 
 - [ ] **Task 7 — Landing and records** (after code review, 3.14 / 3.14a practice)
-  - [ ] 7.1 First push with an explicit refspec (`git push -u origin story/<key>:refs/heads/story/<key>` — no upstream; [[project_story_branch_upstream_is_main]]);
+  - [x] 7.1 (LANDED 2026-12-23: the branch was already on origin; PR #409; `scripts/land.sh 409`, dry run first; `047ca6639..caea74c85`) First push with an explicit refspec (`git push -u origin story/<key>:refs/heads/story/<key>` — no upstream; [[project_story_branch_upstream_is_main]]);
         PR; land by fast-forward (`scripts/land.sh <PR>`, dry run first — [[feedback_land_prs_by_fast_forward]]).
-  - [ ] 7.2 Records AT landing only (AC10 "Landing only").
+  - [x] 7.2 (written 2026-12-23, ledger `2026-12-23a`, after the main run 51308855224 finished 44/44) Records AT landing only (AC10 "Landing only").
 
 ### Review Findings
 
@@ -988,3 +988,4 @@ Tests:
 | 2026-12-20 | v1.12 | `bmad-code-review 3.14b` (code paths only, `23466be5..e414b8992`): 1 decision (R1-D1 → BigDev "1", accept the as-of export reading), 3 patches, 2 deferrals (`3.14b-CR1-W1` / `-W2`), 16 dismissed; all four patches applied (R1-D1 `-613` dated line + restore leg; R1-P1 the removed reader's export, 4 mutants RED; R1-P2 four comments; R1-P3 the closure wording + Task 6.4's result). No AC, DL or Task text changed. Uncommitted. |
 | 2026-12-20 | v1.13 | `bmad-code-review 3.14b` ROUND 2 over the round-1 patch diff (3 layers): 0 decisions, 6 patches (R2-P1..P6), 0 defers, 12 dismissed; BigDev: "apply all the findings" — all applied: the as-of legs made non-vacuous (closed-window legs, lapsed and accepted cases, 5 more mutants RED), the export leg restructured, four comments, the `-613` dated line and the story record corrected. No AC, DL or Task text changed (AC6 gains a pointer). Uncommitted. |
 | 2026-12-20 | v1.14 | Rebased onto `origin/main` `047ca6639` (SHA map in the Completion Notes; records only); two ledger letters relabelled (`2026-12-20a` → `i`, `e` → `j`). Code review rounds 1 and 2 are committed (`bmad-code-review 3.14b`). Row `review`; PR opened (see Task 7.1). No AC, DL or Task text changed. |
+| 2026-12-23 | v1.15 | LANDED on `main` by fast-forward (PR #409, `047ca6639..caea74c85`, 29 commits, SHAs unchanged, `scripts/land.sh 409`; `ci.yml` on the PR tip run 50591281566 44/44 on `caea74c8`; main run 51308855224 44/44). Task 7 ticked; Status done. Landing-time records written (ledger `2026-12-23a`): `3.14-N5` Closed by, `3.19-CR2-W4`, roster Row 66 (c) MET + Row 67 line, epics LANDED line. merged != live. No AC, DL or Task text changed. |

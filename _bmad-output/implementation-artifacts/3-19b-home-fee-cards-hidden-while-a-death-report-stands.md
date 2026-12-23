@@ -3,7 +3,7 @@ baseline_commit: 7253fb236
 ---
 # Story 3.19b: The Home fee cards are hidden while a death report stands
 
-Status: ready-for-dev
+Status: review
 
 <!-- v1.0 — created 2026-12-23 by bmad-create-story in worktree `.claude/worktrees/3-19b-home-fee-cards-death-report`, branch
 `story/3-19b-home-fee-cards-hidden-while-a-death-report-stands`, baseline `7253fb236` (= `origin/main`, fetched 2026-12-23; the 3.19a
@@ -218,19 +218,19 @@ merged ≠ live ([[project_not_in_production_merge_is_not_golive]]).
 
 - [x] **Task 0 (governance FIRST)** — ✅ DONE 2026-12-23: DL1–DL4 answered A; Decision `2026-12-23-621` committed ALONE (`91ce3aa3`);
   `3.19b-D1` written (`deferred-work.md`, its own records commit with this v1.1); story → v1.1. ⛔ Code before the entry is in the tree.
-- [ ] **Task 1 — contract + client (AC1)**
-  - [ ] 1.1 `packages/contracts/src/payments/vyawastha-shulk.ts`: `VyawasthaShulkHomeCardsResponse = z.object({ feeCards: z.boolean() }).strict()` + its type; header comment carries AC2's sentence and the frozen-key rule (*"a new key is a NEW endpoint"* — the `home-sections.ts:10-12` wording).
-  - [ ] 1.2 `packages/contracts/tests/payments-vyawastha-shulk.test.ts` (EXISTS — the 3.17 file; extend it): key set EXACTLY `['feeCards']`; an extra key REFUSED; a non-boolean REFUSED.
-  - [ ] 1.3 `packages/api-client/src/index.ts`: `vyawasthaShulkHomeCards(signal?)` on the member client (mirror `vyawasthaShulkStatus`, `:646`, and how `memberHomeSections` threads its `signal`, `:729`); a client test like `packages/api-client/tests/member-home-sections-client.test.ts` (path, parse, extra key refused).
-  - [ ] 1.4 OpenAPI (AC1): component + `registerPath` in `packages/contracts/scripts/emit-openapi.ts`; `pnpm contracts:emit-openapi`; commit `openapi/v1.yaml`. ⛔ Hand-edit `v1.yaml`. An additive emit renumbers its YAML anchors (`&aNN` — hundreds of apparent deletions in the diff): check it by loading old and new with a parser that resolves anchors and diffing the objects ([[project_openapi_yaml_anchor_renumbering]]).
-- [ ] **Task 2 — the route (AC1, AC2)**
-  - [ ] 2.1 `apps/api/src/modules/vyawastha-shulk/routes.ts`: register after `/status` (`:71`) with `schema.response[200]`, `logLevel: 'warn'`, `preHandler: [memberSession]` as a FRESH array literal (⛔ a shared const — the rate-limit plugin pushes its preHandler onto the route's array, so a shared one collects every route's limiter; 13.3c, `field-worker/routes.ts:338`), `config: { rateLimit: read }` built exactly as `member-home/routes.ts:68` (import `perMemberKey`, `RouteRateLimit` from `../../plugins/rate-limit/index.js`; `deps` is already the registrar's 2nd argument, `routes.ts:29`).
-  - [ ] 2.2 `handlers.ts`: `homeCards(request, reply)` (add `import type { FastifyReply }` — `:43` imports only `FastifyRequest`) — `reply.header('cache-control', 'private, no-store')` FIRST, then `memberCtx` → `openScopeTx` → `claimDomain.isDeathReportStanding` → `closeScopeTx(scopeTx, ok)` (the `status` handler's try/finally shape, `:431-467`). ⛔ `request.log` line carrying the answer. ⛔ Write the string `'member_found_innocent'` anywhere in the fee module's code (a comment is safe) — `erasure-and-death-report-fence.test.ts` N1-literal (`:445`) allows it only in five files.
-  - [ ] 2.3 Re-grep `apps/api/tests/unit/` for any new fence over the fee module (at `caf57aea3`: none pins its route list or imports; N1 / N1-literal / TR1 are not caller allow-lists — a new caller is fine).
-- [ ] **Task 3 — the gate (AC3, AC7)**: `apps/mobile/components/fee/fee-cards-cache.ts` (`feeCardsKey`, `FEE_CARDS_CACHE_OPTIONS`, `clearFeeCardsCache`), `apps/mobile/components/fee/useFeeCardsGate.ts` (model: `components/offer-shelf/useOfferSection.ts` — copy its retry / re-read / focus / AppState mechanics, ⛔ import from it; its header explains each choice — carry the reasons, cite `-620`); `lib/session-context.tsx` four clear sites.
-- [ ] **Task 4 — the cards (AC4, AC5, AC6)**: `JoiningFeeHomeCard.tsx` (`joiningFeeCardFor` third param; `useFeeCardsGate()` called BEFORE `useJoiningNextStepQuery()`; header: card 1 hidden while a death report stands, `-620`); `RenewalStatusWidget.tsx` (`renewalCardFor` third param; header line 23 rewritten). Both call `useFeeCardsGate()` (TanStack dedupes the two observers onto one key; both sit on the Home tab, so `gcTime: 0` collects only when both unmount). Keep every new file OUT of `components/offer-shelf/` — the microcopy gate scans that folder and bans the word "report" (`microcopy.yaml:36`, `:416-417`); `components/fee/` and `components/renewal/` are not scanned.
-- [ ] **Task 5 — tests**: see Testing. Fix the two card-test harnesses FIRST (Traps 1, 2). Run `pnpm --filter @twt/contracts test`, `pnpm contracts:check-openapi-determinism`, `pnpm --filter @twt/api-client test`, `pnpm --filter @twt/api test` (unit + the new/edited integration specs on a live DB — [[index_ci_and_db_tests]]), `pnpm --filter @twt/api typecheck` (4 GB heap already set), `pnpm --filter @twt/mobile test`, `pnpm --filter @twt/mobile typecheck`, lint on touched files, and the root gates `pnpm microcopy:test` + `pnpm microcopy:check` ([[project_ci_root_gates_and_ubuntu_runner]]) — no copy changes, but run them — and the friction-budget gate after writing the `friction-budget.md` disposition (AC9).
-- [ ] **Task 6 — device pass** (run it yourself — [[feedback_run_emulator_pass_without_asking]]; TalkBack non-blocking — [[feedback_talkback_pass_non_blocking]]): emulator `Pixel_9`, a dev client from THIS worktree, Metro + API from this worktree (prove cwd with `lsof`), a throwaway `postgres:16.16-alpine` (3.19a's device re-pass recipe — its Review Findings; seed script untracked and DELETED after). Legs: (a) a fee-optional lock-in unpaid member → card 1 shows; seed a claim naming them → return to Home (focus) → card 1 GONE; seed a `member_found_innocent` finding → foreground → card 1 BACK. (b) a fee-optional paid-past-P member → card 3 shows; claim → gone. (c) a fee-required paid-past-P member → card 2 shows; claim → gone. (d) kill and cold-start the app while a report stands → ⛔ card flashes (the gate is never persisted). (e) one bite: the API from a detached worktree at the baseline → the card stays after the claim (RED), then GREEN on this branch. Screenshots in the scratchpad; say "not durable". Seeds (3.19a's seed script was deleted — write a new untracked one): a claim via `claim.projectClaimState` (the body's pattern at `apps/api/tests/integration/member-home-sections.spec.ts:104-130`, for the untracked script — the integration spec uses the shared fixture instead, Testing), table `claims` (`deceased_member_id`); the finding by `claim.recordMemberInnocenceFinding` (as `_death-report-fixture.ts` `findInnocent`), or the raw `claim_nominee_findings` INSERT of `packages/domain/tests/integration/member/renewal-death-report.spec.ts:89-95`. (3.19a's recipe: its story `:172-190`, `:266-290`.)
+- [x] **Task 1 — contract + client (AC1)**
+  - [x] 1.1 `packages/contracts/src/payments/vyawastha-shulk.ts`: `VyawasthaShulkHomeCardsResponse = z.object({ feeCards: z.boolean() }).strict()` + its type; header comment carries AC2's sentence and the frozen-key rule (*"a new key is a NEW endpoint"* — the `home-sections.ts:10-12` wording).
+  - [x] 1.2 `packages/contracts/tests/payments-vyawastha-shulk.test.ts` (EXISTS — the 3.17 file; extend it): key set EXACTLY `['feeCards']`; an extra key REFUSED; a non-boolean REFUSED.
+  - [x] 1.3 `packages/api-client/src/index.ts`: `vyawasthaShulkHomeCards(signal?)` on the member client (mirror `vyawasthaShulkStatus`, `:646`, and how `memberHomeSections` threads its `signal`, `:729`); a client test like `packages/api-client/tests/member-home-sections-client.test.ts` (path, parse, extra key refused).
+  - [x] 1.4 OpenAPI (AC1): component + `registerPath` in `packages/contracts/scripts/emit-openapi.ts`; `pnpm contracts:emit-openapi`; commit `openapi/v1.yaml`. ⛔ Hand-edit `v1.yaml`. An additive emit renumbers its YAML anchors (`&aNN` — hundreds of apparent deletions in the diff): check it by loading old and new with a parser that resolves anchors and diffing the objects ([[project_openapi_yaml_anchor_renumbering]]).
+- [x] **Task 2 — the route (AC1, AC2)**
+  - [x] 2.1 `apps/api/src/modules/vyawastha-shulk/routes.ts`: register after `/status` (`:71`) with `schema.response[200]`, `logLevel: 'warn'`, `preHandler: [memberSession]` as a FRESH array literal (⛔ a shared const — the rate-limit plugin pushes its preHandler onto the route's array, so a shared one collects every route's limiter; 13.3c, `field-worker/routes.ts:338`), `config: { rateLimit: read }` built exactly as `member-home/routes.ts:68` (import `perMemberKey`, `RouteRateLimit` from `../../plugins/rate-limit/index.js`; `deps` is already the registrar's 2nd argument, `routes.ts:29`).
+  - [x] 2.2 `handlers.ts`: `homeCards(request, reply)` (add `import type { FastifyReply }` — `:43` imports only `FastifyRequest`) — `reply.header('cache-control', 'private, no-store')` FIRST, then `memberCtx` → `openScopeTx` → `claimDomain.isDeathReportStanding` → `closeScopeTx(scopeTx, ok)` (the `status` handler's try/finally shape, `:431-467`). ⛔ `request.log` line carrying the answer. ⛔ Write the string `'member_found_innocent'` anywhere in the fee module's code (a comment is safe) — `erasure-and-death-report-fence.test.ts` N1-literal (`:445`) allows it only in five files.
+  - [x] 2.3 Re-grep `apps/api/tests/unit/` for any new fence over the fee module (at `caf57aea3`: none pins its route list or imports; N1 / N1-literal / TR1 are not caller allow-lists — a new caller is fine).
+- [x] **Task 3 — the gate (AC3, AC7)**: `apps/mobile/components/fee/fee-cards-cache.ts` (`feeCardsKey`, `FEE_CARDS_CACHE_OPTIONS`, `clearFeeCardsCache`), `apps/mobile/components/fee/useFeeCardsGate.ts` (model: `components/offer-shelf/useOfferSection.ts` — copy its retry / re-read / focus / AppState mechanics, ⛔ import from it; its header explains each choice — carry the reasons, cite `-620`); `lib/session-context.tsx` four clear sites.
+- [x] **Task 4 — the cards (AC4, AC5, AC6)**: `JoiningFeeHomeCard.tsx` (`joiningFeeCardFor` third param; `useFeeCardsGate()` called BEFORE `useJoiningNextStepQuery()`; header: card 1 hidden while a death report stands, `-620`); `RenewalStatusWidget.tsx` (`renewalCardFor` third param; header line 23 rewritten). Both call `useFeeCardsGate()` (TanStack dedupes the two observers onto one key; both sit on the Home tab, so `gcTime: 0` collects only when both unmount). Keep every new file OUT of `components/offer-shelf/` — the microcopy gate scans that folder and bans the word "report" (`microcopy.yaml:36`, `:416-417`); `components/fee/` and `components/renewal/` are not scanned.
+- [x] **Task 5 — tests**: see Testing. Fix the two card-test harnesses FIRST (Traps 1, 2). Run `pnpm --filter @twt/contracts test`, `pnpm contracts:check-openapi-determinism`, `pnpm --filter @twt/api-client test`, `pnpm --filter @twt/api test` (unit + the new/edited integration specs on a live DB — [[index_ci_and_db_tests]]), `pnpm --filter @twt/api typecheck` (4 GB heap already set), `pnpm --filter @twt/mobile test`, `pnpm --filter @twt/mobile typecheck`, lint on touched files, and the root gates `pnpm microcopy:test` + `pnpm microcopy:check` ([[project_ci_root_gates_and_ubuntu_runner]]) — no copy changes, but run them — and the friction-budget gate after writing the `friction-budget.md` disposition (AC9).
+- [x] **Task 6 — device pass** (run it yourself — [[feedback_run_emulator_pass_without_asking]]; TalkBack non-blocking — [[feedback_talkback_pass_non_blocking]]): emulator `Pixel_9`, a dev client from THIS worktree, Metro + API from this worktree (prove cwd with `lsof`), a throwaway `postgres:16.16-alpine` (3.19a's device re-pass recipe — its Review Findings; seed script untracked and DELETED after). Legs: (a) a fee-optional lock-in unpaid member → card 1 shows; seed a claim naming them → return to Home (focus) → card 1 GONE; seed a `member_found_innocent` finding → foreground → card 1 BACK. (b) a fee-optional paid-past-P member → card 3 shows; claim → gone. (c) a fee-required paid-past-P member → card 2 shows; claim → gone. (d) kill and cold-start the app while a report stands → ⛔ card flashes (the gate is never persisted). (e) one bite: the API from a detached worktree at the baseline → the card stays after the claim (RED), then GREEN on this branch. Screenshots in the scratchpad; say "not durable". Seeds (3.19a's seed script was deleted — write a new untracked one): a claim via `claim.projectClaimState` (the body's pattern at `apps/api/tests/integration/member-home-sections.spec.ts:104-130`, for the untracked script — the integration spec uses the shared fixture instead, Testing), table `claims` (`deceased_member_id`); the finding by `claim.recordMemberInnocenceFinding` (as `_death-report-fixture.ts` `findInnocent`), or the raw `claim_nominee_findings` INSERT of `packages/domain/tests/integration/member/renewal-death-report.spec.ts:89-95`. (3.19a's recipe: its story `:172-190`, `:266-290`.)
 - [ ] **Task 7 — records (AC9)** at review / landing, each records commit alone: `3.14a-D1` Closed by + the `:17000` dated line; `3.19b-D2` (DL3's departure as built); Row 46 (g) dated line; the Row 66 (f) question to BigDev; ledger entry (⚠ re-read every branch's ledger letters and decision ids before each records commit — 6.22d is live beside this row; whichever branch lands second relabels any clash, header AND row-block lines, the `2026-12-20k` pattern).
 
 ## Dev Notes
@@ -406,15 +406,96 @@ files named above.
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), bmad-dev-story, 2026-12-23.
+
 ### Debug Log References
+
+- Worktree `.claude/worktrees/3-19b-home-fee-cards-death-report`, branch checked before each commit; `origin/main` fetched, 0 behind
+  (`7253fb236`). `pnpm install --frozen-lockfile` in the worktree (it had no `node_modules`).
+- Contracts: `payments-vyawastha-shulk.test.ts` 13/13; whole package 113 files / 2037 tests; typecheck clean. OpenAPI emit ADDITIVE
+  (32 insertions, 0 deletions — no anchor renumbering this time); `contracts:check-openapi-determinism` ✓.
+- api-client: new `vyawastha-shulk-home-cards-client.test.ts` 3/3; whole package 14 files / 73 tests; typecheck clean.
+- API: `typecheck` (4 GB) clean; unit suite 125 files / 1598 passed / 1 skipped (incl. `erasure-and-death-report-fence` N1 /
+  N1-literal UNEDITED, `modules-shelf`). Re-grep of `apps/api/tests/unit/` for fee-module fences (Task 2.3): only
+  `back-prove-input-writers-fence` and `receipt-valid-through-fence`, which pin the confirm writers — neither touched.
+- Live DB: a throwaway `postgres:16.16-alpine` (`twt-3-19b-pg`, :5491) — its first `pnpm db:migrate` was refused by the session's
+  permission classifier; BigDev chose *"Migrate the throwaway (Recommended)"*, then it migrated. On it: `vyawastha-shulk/home-cards.spec.ts`
+  14/14 (every AC1 row — the four claim states, innocent, two-claims-one-released, guilty-only, the other-Pariwar SANITY leg, the
+  Pariwar-peer leg, 401, 429 at `READ_RATE_MAX=2`, the log leg WITH its positive control, and the 500 leg: a pg driver error whose
+  message names the member → 500, ⛔ id in the body or any line, the `57014` code logged) and `login-wall.spec.ts` 7/7; regression:
+  the fee module's other live specs (`vyawastha-shulk.spec.ts` 16, `fee-optional.spec.ts` 20, `renewal.spec.ts` 12) and
+  `member-home-sections.spec.ts` 4 — 66/66 with the new spec.
+- API mutants on that DB (one at a time, reverted; script in the scratchpad) — all 5 RED: A1 `feeCards: true` constant (9 legs —
+  every "claim stands" row, the finding row's first read, the peer leg); A2 no `cache-control` (10); A3 no `logLevel` (the log leg);
+  A4 no rate limit (the 429 leg); A5 `preHandler: []` (15, incl. the login-wall walk). ⛔ Mutated: the 500 leg's "no id in a log line"
+  — it rests on `@twt/logger`'s serializer (driver errors log their fields, ⛔ message), not on this story's code.
+- **Task 6 — emulator pass (2026-12-23, on `2bb93e86e`; run by a forked session, its report CHECKED before recording: the worktree's
+  `git status` (only this file and `sprint-status.yaml`, the parent's), the worktree list (the detached baseline removed and pruned), no
+  listener on 3000 / 8081, and the legA-1 / legA-4 / legE-2 / legE-3 screenshots viewed).** Android `Pixel_9`, Hindi; a dev client built
+  from this worktree (`expo prebuild` + `run:android --no-bundler`, `app-debug.apk` 22:40, installed 22:40:22); Metro from this
+  worktree's `apps/mobile` and the API from its `apps/api` (cwd proved with `lsof`; the served bundle carried `vyawasthaShulkHomeCards`,
+  `feeCardsShownFrom`, `clearFeeCardsCache`); the throwaway `twt-3-19b-pg` :5491 (REMOVED after). Three members signed up through the
+  real OTP / signup routes; an untracked seed (DELETED; it refused any DB but :5491) put M1 in lock-in unpaid, and M2 / M3 at a year from
+  2024-12-20 with receipts 2024-12-20 and 2025-12-19 (P 2026-12-20, `days_until_lapse` 88); claims by `claim.projectClaimState`, the
+  release by `claim.recordMemberInnocenceFinding`; fee required = a `joining_fee_required` row at `full` before leg (c).
+  (a) **PASS** — card 1 *"सदस्यता शुल्क / आप सदस्यता शुल्क दिए बिना जुड़े हैं। आप इसे कभी भी दे सकते हैं। / शुल्क का भुगतान करें"*;
+  the claim seeded with Home ON SCREEN ⇒ the card stayed until a focus change (the named claim-filed-elsewhere cost, seen); after
+  opening the status screen and Back ⇒ GONE; the innocent finding ⇒ still hidden until background → foreground ⇒ BACK.
+  (b) **PASS** — card 3 (*"…आप इसे जब चाहें दे सकते हैं।"*) shown; claim + focus ⇒ gone. (c) **PASS** — fee required, card 2
+  *"सदस्यता नवीनीकरण / … / सदस्यता इस तिथि तक मान्य 20 दिसंबर 2026 / सदस्यता नवीनीकरण करें"* shown; claim + focus ⇒ gone.
+  (d) **PASS, with a limit** — force-stop + cold start with the report standing: no fee card in 57 frames (~0.5 s apart); the relaunch
+  opens on the (claim) family prompt with Home mounted beneath, so Home's first visible frame came after the gate answered, and the
+  frame rate cannot rule out a sub-frame flash (the never-persisted rule itself is pinned by the dehydrate leg + mutant M4).
+  (e) **BITE — MOVED to the app side** (the story said the API at the baseline; there `/home-cards` does not exist, this branch's app
+  would get a 404 and hide every card for everyone — no bite): Metro from a detached worktree at `7253fb236` (0 gate hits in its
+  bundle; same native deps ⇒ same dev client) with this branch's API, M3 with a report standing ⇒ card 2 SHOWN (RED); this branch's
+  Metro ⇒ GONE (GREEN). Screenshots in the session scratchpad — ⛔ durable.
+  **Not run:** TalkBack (non-blocking, `-568`); pressing any card's button; a real UPI app. **Seen, ⛔ caused here:** the status
+  screen's two stacked headers (as 3.19a saw); M1's status read "पंजीकरण लंबित" (the seed wrote no `lock_in_entered` for M1 — a
+  seed artefact); every cold relaunch of a reported member lands on the (claim) family prompt first.
+- Mobile: whole suite 180 files / 3783 tests; typecheck clean; ESLint rc 0 on every touched file in all four packages;
+  `pnpm microcopy:test` 446/446, `pnpm microcopy:check` ✓; `pnpm friction:test` 38/38, `pnpm friction:check` ✓ AFTER the commits
+  (AC-4 diffs committed history: before them it reported the facet dormant).
+- Mutants (one at a time, each reverted byte-for-byte; script in the scratchpad, ⛔ committed) — all 13 RED: M1 `renewalCardFor`
+  ignores the gate (16 legs RED); M2 `joiningFeeCardFor` ignores it (9); M3 the gate reads `data?.feeCards` alone (5 — every
+  "then a failed re-read" row + the pure row); M4 `gcTime` 7 d (the dehydrate leg); M5 one clear site dropped (the behavioural
+  signIn leg + the adjacency pin); M6 no focus re-read (6); M7 no foreground re-read (3); M8 retry on a 4xx; M9 retry on a
+  timeout; M10 retry while `true` held; M11 no retry at all; M12 gated on `fetchStatus` (4 — every in-flight row); M13 the clear
+  removes everything. ⛔ Mutated: the hook-order rule (Trap 2) — with the multi-effect mock it no longer decides any leg.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created (v1.0, 2026-12-23). Task 0 OPEN.
 - v1.1 (2026-12-23): Task 0 answered — `-621` (`91ce3aa3`).
 - v1.2 (2026-12-23): validated; BigDev's three answers in a `-621` dated line (`f63d6370`, ALONE, before code). Next: Task 1.
+- v1.3 (2026-12-23, bmad-dev-story): Tasks 1–4 built and committed (`cc6e357b6` code + tests; `2bb93e86e` the friction-budget
+  disposition, records only). The route answers `{ feeCards: !isDeathReportStanding }` (by call, no lock); the phone's
+  `useFeeCardsGate` is the `useOfferSection` model with ONE boolean; cards 1 (`fee_later` only) and 2 / 3 (both arms) gate on it;
+  `finish_joining` unchanged; `app/(tabs)/index.tsx` and every `common.json` untouched (AC8). Both card-test harnesses fixed as
+  Traps 1–2 say — every pre-existing `it` body passes unedited except the `renewalCardFor` `it.each` body (`, true`) and the
+  `gateSettled()` waits added to the "nothing shows" legs. OPEN: Task 5's live-DB legs (blocked — Debug Log), Task 6 (device
+  pass), Task 7 (records at review / landing). Task 5 then CLOSED on the throwaway DB (Debug Log).
+- v1.4 (2026-12-23): Task 6 PASS on the emulator (legs a–d; the bite (e) moved to the app side and RED → GREEN) — Debug Log.
+  Row and story → **review**. ⚠ Task 7 stays OPEN BY DESIGN: AC9's records (`3.14a-D1` Closed by + the `:17000` line, `3.19b-D2`, Row 46
+  (g), the Row 66 (f) question to BigDev) are written AT LANDING, ⛔ before — the 3.19a precedent (its Task 8 open at review). Owed
+  before landing: code review, `ci:local` / CI on the PR. ⛔ Pushed.
 
 ### File List
+
+- `packages/contracts/src/payments/vyawastha-shulk.ts` (M) — `VyawasthaShulkHomeCardsResponse`
+- `packages/contracts/tests/payments-vyawastha-shulk.test.ts` (M)
+- `packages/contracts/scripts/emit-openapi.ts` (M); `openapi/v1.yaml` (M, emitted)
+- `packages/api-client/src/index.ts` (M) — `memberAuth.vyawasthaShulkHomeCards`
+- `packages/api-client/tests/vyawastha-shulk-home-cards-client.test.ts` (A)
+- `apps/api/src/modules/vyawastha-shulk/routes.ts` (M), `handlers.ts` (M)
+- `apps/api/tests/integration/vyawastha-shulk/home-cards.spec.ts` (A), `apps/api/tests/integration/login-wall.spec.ts` (M)
+- `apps/mobile/components/fee/fee-cards-cache.ts` (A), `useFeeCardsGate.ts` (A), `JoiningFeeHomeCard.tsx` (M)
+- `apps/mobile/components/renewal/RenewalStatusWidget.tsx` (M)
+- `apps/mobile/lib/session-context.tsx` (M)
+- `apps/mobile/tests/unit/fee-cards-gate.test.ts` (A), `joining-fee-home-card.test.ts` (M), `renewal-status-widget.test.ts` (M),
+  `fee-status-cache-clear.test.ts` (M)
+- `friction-budget.md` (M) — the Story 3.19b disposition
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (M) — row → in-progress → review (ledger `2026-12-23o`)
 
 ### Change Log
 
@@ -428,3 +509,7 @@ files named above.
   (3 HIGH / 5 MEDIUM / 10 LOW, all applied): 6.22d amended (letter `k`, `-622` — ⛔ collision); the `it.each` body and vacuous
   "nothing shows" legs named as harness exceptions; the answers recorded in a `-621` dated line (`f63d6370`) — OpenAPI varies `-542`
   QE10 by name, DL3's departure widened to cards 1 and 3, the claim-filed-elsewhere cost named; `3.19b-D2`'s wording tightened.
+- 2026-12-23 — v1.3: dev started (row → in-progress); Tasks 1–4 built (`cc6e357b6`), friction-budget disposition (`2bb93e86e`);
+  live-DB legs and the device pass OPEN.
+- 2026-12-23 — v1.4: live-DB legs 66/66 + 5 API mutants RED (throwaway :5491); emulator pass PASS (a–e); status → review; Task 7
+  (landing records) open by design.

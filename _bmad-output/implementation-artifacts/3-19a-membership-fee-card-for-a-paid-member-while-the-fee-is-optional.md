@@ -105,6 +105,70 @@ Fail-soft, ⭐ stated exactly as the code is (⛔ "as today" without qualificati
 - [x] **Task 7 — device pass**: emulator, fee-optional Pariwar, a seeded paid member past P → card → pay → Home without the card AND the status screen showing the new P; a member in their first paid year → no card; a fee-required member past P → renewal card unchanged. Run it yourself ([[feedback_run_emulator_pass_without_asking]]); TalkBack leg non-blocking ([[feedback_talkback_pass_non_blocking]]). Recipe: Story 3.19's emulator pass (dedicated `postgres:16.16-alpine`, a temporary seed script deleted after). The pass is the evidence for Row 66 (f) — whether this Home change re-opens (f) is **BigDev's call at landing** (owner of (f) — Row 66's owner line; the 2026-12-20 line: *"read at ITS landing"*) — ask, ⛔ pre-decide.
 - [ ] **Task 8 — records (AC7)** at review / landing, each records commit alone: `3.14-R2c-D1` and `3.19-D3` **Closed by** Story 3.19a at landing; `3.14-R2c-W1` and `3.14b-D2` dated lines; the two new deferred items; roster **Row 46 leg (g)** (`-619` item 4 as moved by its 2026-12-23 patch-review line): *"`deferred-work.md` `3.14a-D1` ruled by the Panel, and its answer built"* — written with its RULING half ✅ MET (`-620`) and its BUILD half ⏳ OPEN (row `3-19b`) — re-derive the letter live on every ref, and record the count (*"ALL SIX"* ⇒ *"ALL SEVEN"*) as a dated line, ⛔ an edit of the criteria; on Row 66 a dated line on leg **(j)** (this card is the in-app read it covers); leg **(f)** as BigDev answers (Task 7); Row 67 a dated line.
 
+### Review Findings
+
+Code review round 1 — 2026-12-23, `96b062b47..ff9b93a52`, full mode. Three layers completed (Blind Hunter,
+Edge Case Hunter, Acceptance Auditor); no failed layers. Triage: **0 decision-needed, 1 patch, 1 defer,
+1 dismissed** (the joining route's unchanged grace/lapse state is already explicitly carried by `3.19-D2` / `3-17a`).
+
+- [x] [Review][Patch] **3.19a-CR1-P1 (medium) — the post-payment validity refresh can retain the old paid-through date for an hour** [`apps/mobile/components/fee/invalidate-joining-reads.ts:35`]. Violates AC3 (c) / Task 7's status-screen outcome. Open membership status, then pay the request card and reopen status within the server cache's 60-second lifetime: the new mobile invalidation calls `GET /member/validity`, but that route uses `getValidityCached` (`apps/api/src/modules/member-validity/handlers.ts:135`). The joining confirm stores a receipt and emits no member event past lock-in (`enter-lock-in.ts:98`); the server cache key depends on the member-event watermark + cohort epoch (`packages/domain/src/validity-cache/store.ts:83`), and receipt writes do not invalidate that cache. The old P can therefore return successfully and inherit the mobile client's 1-hour freshness, with focus/reconnect refetch disabled. Home's uncached renewal read removes the card, while the status screen still suppresses the date using the old P. The cache omission predates this story, but the newly promised post-payment status refresh is incomplete; none of `3.19-D2`, `3.19-D3`, or `3.19a-D1` accepts this failure. Ensure receipt-only payment makes the server validity result fresh before the client caches its response, and add a regression with a warm pre-payment server cache. Engineering remediation; no Panel question.
+- [x] [Review][Defer] **3.19a-CR1-W1 (medium) — the status section container's accessibility label has no accessibility element** [`apps/mobile/app/(membership)/index.tsx:95`] — deferred, pre-existing (identical at baseline line 90). Family 13 (a), REAL GAP: the `YStack` carrying `accessibilityLabel={t('memberStatus.whatApplies')}` lacks explicit `accessible={true}`, so its group label is not reliably announced. The new card itself has explicit accessible elements and a real handler. Owner: BigDev / the next membership-status accessibility change. Trigger: that screen's next accessibility pass or before the member app's first production release. Preserve access to child content when choosing the grouping fix.
+
+Verification for this review: targeted mobile tests **8 files / 198 tests**, shared UI **17 files / 325 tests**,
+microcopy **15 files / 446 tests**, mobile + UI typechecks and `microcopy:check` all passed. The latter required
+an approved run outside the sandbox because tsx's local IPC socket was blocked. Existing tests mock the API
+transport; these green results do not prove server-cache freshness. A separate temporary repro also passed:
+`pnpm exec vitest run --config /private/tmp/twt-3-19a-cache-repro/vitest.config.mjs` (1 test), using the REAL
+`getValidityCached` and REAL `QueryClient` with persistence/key-resolution/fresh-computation seams mocked.
+P changed from `2026-12-20` to `2027-12-20` in the simulated receipt fold, but the post-invalidation response
+and the client read after another 61 seconds still held `2026-12-20` (server outcomes miss, hit; one fresh
+computation). This demonstrates the two-cache failure; receipt insertion / trigger absence are source-traced,
+not live-DB-proven. No emulator or live database pass was run in this review. Invariant families: 10 closure
+honesty covered by the stated limitations; 11 introduces no benefit
+gate; 12 covered by the four executed account-clear paths; 13 covered for the new card, with the pre-existing
+REAL GAP above. Implementation is unchanged; Task 8's landing-only records remain open.
+
+**Patch resolution — 2026-12-23 (BigDev: "1", apply every patch).** `3.19a-CR1-P1` FIXED: the existing
+member-fact hash now includes the count of immutable fee receipts visible at transaction `now()`, with the
+same millisecond bound as the membership fold. Its four-part key shape is unchanged; zero receipts retains
+the legacy hash. A receipt-only payment selects a new key, and an old computation writing late cannot make
+its prior key current again. This widens the original client-only implementation scope to the server cache
+substrate to satisfy AC3 (c); no member words, eligibility rule, API contract or migration changes.
+
+Live verification on a disposable `postgres:16.16-alpine` at port 5494: validity-service cache suite **12/12**,
+domain cache substrate **9/9**. The new regression warms the REAL server cache, inserts a receipt WITHOUT a
+member event, proves a miss and newer P, then writes the old payload late and proves the next hit still has
+the new P. Future-dated receipts and another Pariwar/member leave the target key unchanged. The regression
+was run with the receipt-count key input removed: **RED** (`hit` instead of `miss`); restored: **GREEN**.
+Domain and validity-service typechecks and lint on both code/test files passed. An initial static import of
+the shared seed fixture failed the validity-service rootDir check; changed to a typed runtime-only fixture
+import and rechecked clean. No emulator re-pass or full `ci:local` in this patch pass. The prior review's
+mock-only limitation above describes the initial review; this resolution adds live-DB evidence.
+
+The patch item is complete. `3.19a-CR1-W1` remains deferred. Story and sprint row stay **review**, honoring
+AC7 / Task 8's explicit no-done-before-landing constraint; landing records and the Row 66 (f) call remain open.
+
+#### Code review round 2 — 2026-12-23, FULL BRANCH (BigDev: "full")
+
+Scope: the working tree against `origin/main` `2a741df14`, code paths only (24 files, +832 / −71, 1,518 diff lines) — the 21
+committed commits PLUS the uncommitted round-1 patch (`store.ts`, `validity-cache.spec.ts`). Full mode. Three layers completed
+(Blind Hunter, Edge Case Hunter, Acceptance Auditor); no failed layers. Raw findings 32 (Blind 25, Edge 5, Auditor 2) → **0
+decision-needed, 1 patch, 3 defer, 23 distinct dismissed.** The Panel-routing gate: nothing here is about what the Trust discloses
+or owes — every item is an engineering call. The Auditor found **no AC violation and no REAL GAP**; the round-1 cache patch was
+re-read by two layers and **not re-opened** (the receipt bound is the fold's own `msGrainBound`; the key's receipt set is a superset
+of the fold's, so the worst case is an extra miss, never a stale hit; `receiptCount` 0 keeps the legacy hash; the only other caller of
+`computeMemberStateHash` is the domain spec's two-argument legs, which seed no receipts; `vyawastha_shulk_receipts_pariwar_member_idx`
+backs the new `count`).
+
+- [x] [Review][Patch] **3.19a-CR2-P1 (low) — the Dev Notes "Project structure" line still says ⛔ domain, but round 1's patch edits `packages/domain`** [`3-19a-….md:187`] — **APPLIED 2026-12-23 (BigDev: "1"): the dated note is now on that line.** Documentation drift only; the widening is disclosed in the round-1 "Patch resolution" and the File List. Add a one-line dated note on that line naming the exception (`packages/domain/src/validity-cache/store.ts`, `3.19a-CR1-P1`, BigDev "1"), so a later reader of the constraint is not told the opposite of the diff. Records only; no code.
+- [x] [Review][Defer] **3.19a-CR2-W1 (low-medium) — a fee-REQUIRED renewal payment does not refresh the status screen's validity read** [`apps/mobile/app/(renewal)/payment.tsx:76`] — deferred, pre-existing. `onConfirm` invalidates only `renewalStatusKey`; `['member','validity']` keeps its 1 h `staleTime` with focus/reconnect refetch off, so after paying, the status screen can show the pre-payment "Valid through" / "Days remaining until lapse" for up to an hour. Round 1's server-key fix does not help — the client never re-asks. The route never invalidated it (3.19a's AC3 (c) is the JOINING route only, and Task 2 names this file's edit as the key constant only). Guard: invalidate `memberValidityKey` beside `renewalStatusKey` (the same one-line shape `invalidateJoiningReads` now has). Trigger: with the fee-required lock-in renewal-route item (new in v1.3), before the first Pariwar is made fee-required.
+- [x] [Review][Defer] **3.19a-CR2-W2 (low) — the request card can outlive a payment past the bounded wait, so a second tap can open the joining-fee screen again** [`apps/mobile/components/fee/invalidate-joining-reads.ts:36-40`, `RenewalStatusWidget.tsx`] — deferred, by the spec's own bound. AC3 (c) says "keeping its bounded wait (`JOINING_READS_WAIT_MS`)"; on a slow link `router.replace` runs at 2 s before the renewal-status refetch lands, and Home shows the card from the old `days_until_lapse ≤ 91` until it does. A tap in that window reaches a screen whose intro already reads the paid-member words, and a second payment is folded as a prepayment (`-588` Q2 A) — the member must pay it deliberately. (Not traced here whether the `fee_later` card had the same window before this story — it is the same wait and the same refetch.) Guard if wanted: a local "just paid" flag, or an optimistic `setQueryData` on `renewalStatusKey` before navigating. Owner BigDev; trigger: the first slow-link report, or with the Row 66 (f) re-read at landing.
+- [x] [Review][Defer] **3.19a-CR2-W3 (low) — a hydrated persisted `feeOptional` is trusted as "succeeded" with no freshness check** [`apps/mobile/components/renewal/RenewalStatusWidget.tsx` fee gate; `apps/mobile/components/member-status/fee-optional-for-status.ts`] — deferred. The Home widget's `isSuccess` gate is the frozen pre-existing one (AC5, 3.14); the status screen's use is new (AC6), and `feeOptionalForStatus`'s header ("ONLY once that read SUCCEEDED") overstates it for a restored 7-day entry (`isSuccess` is true for hydrated data; the 1 h `staleTime` means the refetch is still pending on mount). Effect only if the Pariwar switch flipped between the cache write and the next mount: a paid member past P sees the request card instead of the renewal card (or the status screen drops / keeps "Days remaining") until the refetch lands — Dev Notes Trap 8's own family ("harmless — a request"). Guard: `isFetchedAfterMount && !isFetching`, as `joining-fee.tsx` does. Trigger: row `3-17a` (the first switch flip) — reword the header comment then at the latest.
+
+Dismissed (23 distinct, recorded so a later round does not re-find them): the status screen's unknown-fee-read output ("today's lines" — AC6 verbatim, `-619` DL3 A, BigDev's own choice; found by Blind and Edge); the grace warning kept while the fee is optional (AC6 "⛔ Changed here … `vsInGrace` … stay"; row `3-17a`'s ground); the joining-fee intro blanking while the post-payment refetch runs (the gate is AC3 (a)'s own `isSuccess ∧ isFetchedAfterMount ∧ ¬isFetching`; cosmetic, ≤ 2 s, form disabled; found by Blind, Edge and Auditor); the duplicated `91` (DL1 names the figure in both homes, `packages/ui` may import only `@twt/contracts`, and both sides carry boundary legs at 91 / 92); the cache key's extra `count` (indexed on `(pariwar_id, member_id)`; a miss is cheap, a stale hit is not); the `now()` comment (imprecise wording, benign — a receipt landing between key and compute makes the NEXT read resolve a different key); other `computeMemberStateHash` callers (none); the runtime seed import (declared in its own comment, and the file's DB legs need a database anyway); the persisted-copy-after-sign-out concern (the real `SessionProvider` leg asserts the key gone from the dehydrated copy; the same pattern as `clearVyawasthaShulkStatusCache`); `fee_later.card_title` on the screen (the two titles are the same words in en and hi); the planning-note read in `fee-request-copy-resolves.test.ts` (AC2 requires the byte-for-byte leg); `validThrough: null` meaning two things (DL3's own shape; `everPaid` distinguishes); the empty titled section at `ok`; the `fee_later` / `fee_request` exclusivity (a server invariant the spec states); source-pin and regex brittleness in the tests (the repo's pin style, with bite controls); the review id in a code comment; the exported route helper, the heavy constant import, the redundant narrowing guard, the `''` intro prop, the prefix-match invalidation.
+
+Verification for this round: **none run** — the three layers read the diff and the code; no test, typecheck, emulator or database was started. Round 1's evidence (live cache suites, RED/GREEN) is unchanged and not re-run.
+
 ## Dev Notes
 
 ### What exists (read before editing — current state, change, keep)
@@ -141,7 +205,7 @@ Fail-soft, ⭐ stated exactly as the code is (⛔ "as today" without qualificati
 
 ### Project structure
 
-Mobile, `packages/ui` (AC6) and `packages/i18n` (words). ⛔ API, ⛔ contracts, ⛔ domain, ⛔ migration, ⛔ flag (a new flag would be a capability-bar entry — footgun #80). Commit on this story branch only ([[feedback_commit_on_story_branch]]); check the branch before every commit ([[feedback_concurrent_review_agents_mutate_tree]]); first push with an explicit refspec ([[project_story_branch_upstream_is_main]]).
+Mobile, `packages/ui` (AC6) and `packages/i18n` (words). ⛔ API, ⛔ contracts, ⛔ domain, ⛔ migration, ⛔ flag (**2026-12-23, code review round 2 — one exception to "⛔ domain":** round 1's patch `3.19a-CR1-P1` (BigDev "1") edits `packages/domain/src/validity-cache/store.ts` — the receipt count joins the existing member-fact cache key, no schema, migration, contract or API change; named in the round-1 "Patch resolution" and the File List) (a new flag would be a capability-bar entry — footgun #80). Commit on this story branch only ([[feedback_commit_on_story_branch]]); check the branch before every commit ([[feedback_concurrent_review_agents_mutate_tree]]); first push with an explicit refspec ([[project_story_branch_upstream_is_main]]).
 
 ### Parallel work (re-checked 2026-12-23)
 
@@ -267,6 +331,8 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.19a`, 2026-12-23; the emu
 
 ### File List
 
+- `packages/domain/src/validity-cache/store.ts` (modified — `3.19a-CR1-P1`, receipt watermark)
+- `packages/validity-service/tests/integration/validity-cache.spec.ts` (modified — warm-cache payment regression)
 - `apps/mobile/components/renewal/RenewalStatusWidget.tsx` (modified)
 - `apps/mobile/components/renewal/useRenewalStatusQuery.ts` (modified)
 - `apps/mobile/app/(renewal)/payment.tsx` (modified — the key constant)
@@ -303,3 +369,6 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.19a`, 2026-12-23; the emu
 | 1.5 | 2026-12-23 | The note SENT and RULED option A (`-620`); the hide built by a new row `3-19b` (minted), ⛔ here; Task 0.1 done; AC7, Task 8 (Row 46 (g) ruling half met), Dev Notes and References updated. No AC changes what this story builds. |
 | 1.6 | 2026-12-23 | `bmad-dev-story`: Tasks 1–7 done (code `2ca8857b`; Row 46 (g) `8301cab4`); the emulator pass PASS; Status → **review**; Task 8's landing-time records still OPEN; `3.19a-D1` recorded. |
 | 1.7 | 2026-12-23 | `3.19a-D1` fixed on this branch (BigDev: *"fix 3.19a-D1 on this branch, Hindi is fine"*; code `d07415f9`); the Confirm hint's Hindi approved. Row stays `review`. |
+
+| 1.8 | 2026-12-23 | Code review round 1: 0 decisions, 1 medium patch fixed (receipt-only payments advance the server validity cache key), 1 medium pre-existing accessibility deferral, 1 dismissed as explicitly carried. Live cache suites 21/21, regression RED without fix / GREEN restored; typechecks + lint clean. Task 8 remains open; Status review. |
+| 1.9 | 2026-12-23 | Code review round 2 (full branch, working tree vs `origin/main` `2a741df14`): 0 decisions, 1 low patch applied (the "Project structure" line names the `packages/domain` exception of `3.19a-CR1-P1`), 3 low deferrals (`3.19a-CR2-W1`..`W3`), 23 dismissed; no AC violation, no REAL GAP. Row stays `review` (AC7 / Task 8). Records only; nothing run. |

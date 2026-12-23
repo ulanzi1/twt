@@ -22356,6 +22356,12 @@ development_status:
   # ⭐ 2026-12-23 (ledger `2026-12-23c`): v1.3 - the hold moves from Row 66 (k) to Row 46 leg (g) (`-619` dated line `4fead4c0`; the `2026-12-23b` line's "Row 66 leg (k)" is superseded by it).
   # ⭐ 2026-12-23 (ledger `2026-12-23e`): the 3.19a note SENT (`fd164cf9`) and RULED option A (`-620`, Trustee-ratified, DR + KB) - the three
   # Home fee cards hidden while a death report stands; built by the row below (BigDev: "New row, minted now"), ⛔ by 3-19a.
+  # 2026-12-23 — code review R1: 1 patch FIXED (3.19a-CR1-P1, receipt-only payments advance the validity cache key);
+  # 1 pre-existing accessibility defer (3.19a-CR1-W1), 0 decisions, 1 dismissed. Live cache suites 21/21;
+  # regression RED without fix / GREEN restored; domain + validity-service typechecks and touched-file lint clean.
+  # Task 8 landing records remain OPEN; AC7 forbids done before landing, so this row stays review.
+  # 2026-12-23 — code review R2 (full branch): 0 decisions, 1 low patch APPLIED (3.19a-CR2-P1, a records note), 3 low defers
+  # (3.19a-CR2-W1..W3), 23 dismissed; no AC violation. Nothing run. Row stays review (AC7); story v1.9. Records only.
   3-19a-membership-fee-card-for-a-paid-member-while-the-fee-is-optional: review
   # ⭐ 2026-12-23 (ledger `2026-12-23e`): MINTED by Decision `2026-12-23-620` (Trustee-ratified option A) + its dated line (BigDev: "New row,
   # minted now (Recommended)"). Builds `-620` item 4: a member-readable "a death report stands" signal (the claim module's ONE predicate,

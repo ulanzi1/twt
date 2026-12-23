@@ -1,9 +1,9 @@
 # Trustee Panel routing note — the fee cards on the phone of a member reported dead
 
-> **Status: WRITTEN 2026-12-20, ⛔ NOT SENT** (BigDev sends). Written for Story 3.19a under Decision `2026-12-20-619` item 4
+> **Status: WRITTEN 2026-12-20, not yet sent** (BigDev sends). Written for Story 3.19a under Decision `2026-12-20-619` item 4
 > (DL4 A). Carries `deferred-work.md` `3.14a-D1`. **Sent before row `3-19a` lands** (`3.14a-D1`'s trigger; `-619` dated line
-> 2026-12-23, BigDev: *"Send before landing (Recommended)"*); the Panel's **answer** is ⛔ needed to land. Go-live of the lock-in
-> expiry (roster Row 66) waits on the answer. ⛔ New member words are proposed — only whether three existing cards are shown.
+> 2026-12-23, BigDev: *"Send before landing (Recommended)"*); the Panel's **answer** is not needed to land. The go-live of members'
+> death claims (roster Row 46) waits on the answer (`-619` dated line 2026-12-23, patch review — not Row 66). No new member words are proposed — only whether three existing cards are shown.
 > **Corrected 2026-12-23, before sending** (Story 3.19a validate v1.2) — see "Corrected in this note".
 
 ---
@@ -58,17 +58,17 @@ accepted then.
 # What is at stake right now
 
 - **Live today:** nothing. No member is in production.
-- **Card 1 does ⛔ wait for anything:** it shows to a member who joined without paying from the start of the lock-in, and a death claim can be filed for a member in the lock-in — so on the day the members' app goes live, card 1 can show on a reported member's phone. Cards 2 and 3 need a member past their paid year, which needs the lock-in expiry step (not deployed).
-- **Blocked:** nothing is blocked now. The go-live of the lock-in expiry (roster Row 66) waits on your answer and, if A or C, on the work to build it; under A, card 1 also needs that work before the members' app goes live.
-- **If nothing is decided:** the cards show as you ruled (option B), and Row 66 cannot be met.
+- **When each card can reach such a phone:** card 1 shows to a member who joined without paying from the start of the lock-in, and a death claim can be filed for a member in the lock-in — so from the first death claim. Cards 2 and 3 show once the year a member paid for has ended — about a year after they joined and their identity was confirmed, whatever else has happened to their membership.
+- **Blocked:** nothing is blocked now. No death claim can be filed for real until members' death claims go live; that go-live (roster Row 46) waits on your answer and, if A or C, on the work to build it.
+- **If nothing is decided:** the cards show as you ruled (option B), and members' death claims cannot go live.
 
 ---
 
 # How much to trust this note
 
 - **Earlier versions of this question:** the 13 December note (a member wrongly reported dead) listed "the in-app cards" as information only; this is the question that line promised.
-- **Corrected in this note (2026-12-23, before it was sent):** (1) option A's cost now says the 13 December ruling counted on the renewal card still showing; (2) option C's cost said a living member "keeps a button to pay" — false for a member who has paid before; (3) "what is at stake" said nothing shows before the lock-in expiry step — false for card 1; (4) the one fact now states the design, not how often (see uncertain (1)); (5) E1 now quotes the 13 December ruling as put, and cites the "no duty" line to the right item.
-- **Still uncertain:** (1) how often the family really holds the phone is ⛔ counted — the fact above is how the claim screens were designed; (2) we have ⛔ checked whether the helpline can take a fee payment for a living member under option A or C; (3) the build for A / C needs the app to know a death report stands — today it cannot (the partner-offers check answers a single "show offers / don't" and cannot be reused as is).
+- **Corrected in this note (2026-12-23, before it was sent):** (1) option A's cost now says the 13 December ruling counted on the renewal card still showing; (2) option C's cost said a living member "keeps a button to pay" — false for a member who has paid before; (3) "what is at stake" tied the cards to the lock-in expiry step — false for all three: card 1 shows from the lock-in, cards 2 and 3 a year after joining whatever happens; the hold is now members' death claims going live; (4) the one fact now states the design, not how often (see uncertain (1)); (5) E1 now quotes the 13 December ruling as put, and cites the "no duty" line to the right item.
+- **Still uncertain:** (1) how often the family really holds the phone has not been counted — the fact above is how the claim screens were designed; (2) we have not checked whether the helpline can take a fee payment for a living member under option A or C; (3) the build for A / C needs the app to know a death report stands — today it cannot (the partner-offers check answers a single "show offers / don't" and cannot be reused as is).
 
 ---
 

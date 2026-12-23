@@ -1,6 +1,9 @@
+---
+baseline_commit: 96b062b47
+---
 # Story 3.19a: The "Membership fee" card for a member who has paid, while the fee is optional
 
-Status: ready-for-dev
+Status: review
 
 <!-- v1.0 — created 2026-12-20 by bmad-create-story in worktree `.claude/worktrees/3-19a-fee-card-paid-member`, branch
 `story/3-19a-membership-fee-card-for-a-paid-member-while-the-fee-is-optional`, baseline `e47e1242a` (= `origin/main`, fetched
@@ -93,13 +96,13 @@ Fail-soft, ⭐ stated exactly as the code is (⛔ "as today" without qualificati
 - [x] **Task 0 (governance FIRST)** — DL1–DL4 answered A; Decision `-619` committed ALONE (`2d7a8619`); the Panel note committed ALONE (`d8081d5d`), ⛔ sent; story → v1.1. 2026-12-23: `-619` dated lines ALONE (`a668fc61`, `4fead4c0`); note corrected ALONE (`3bf72907`, `4c805da6`); story → v1.2, v1.3.
   - [x] 0.1 ✅ **DONE 2026-12-23** — SENT by BigDev (*"note sent"*; SENT line `fd164cf9`, E4 re-run on `d71a6ff1`), `3.14a-D1` dated lines written; then **RULED option A** (*"by DR and KB"* / *"option A"* — Decision `2026-12-23-620`, Trustee-ratified, `0a7ce4c8`; ruling block `77f9fe71`): the three Home fee cards hidden while a death report stands. The build is row **`3-19b-home-fee-cards-hidden-while-a-death-report-stands`** (BigDev: *"New row, minted now (Recommended)"*; `-620` dated line `2928783e`) — ⛔ this story: build card 3 for the `-586` audience exactly as AC1 says, with ⛔ death-report check. As ordered: ⭐ **BEFORE LANDING** (`3.14a-D1`'s trigger; `-619` dated line item 3): BigDev reads the note (with the Hindi of its two quoted lines, E3) and SENDS it. Then a dated SENT line at its top (what was sent, when — ⛔ more than BigDev says, [[feedback_shown_to_panel_means_sent]]) and a dated line on `deferred-work.md` `3.14a-D1`: *"put to the Panel <date>"*, plus the correction that card 1 is reachable from the lock-in (⛔ only once `active`) — the item stays OPEN. If the note is unsent at landing time, ⛔ land.
 - [x] **Task 0.2 — rebase** — ✅ DONE 2026-12-23 onto `origin/main` `2a741df14` (SHA map in the Completion Notes; ledger `2026-12-20d` ⇒ `2026-12-20k`; ledger `2026-12-23d`). As ordered (47 behind at v1.2): conflicts only in the newest-first ledgers / log; relabel this branch's `2026-12-20d` ledger line to a letter free on every ref; re-check `-619`'s number on every ref ([[project_rebase_ledger_conflict_separator]], footgun #88 (a)).
-- [ ] **Task 1 — words (AC2, AC3 b)**: add `fee_request.*` to `packages/i18n/locales/en/common.json` and `hi/common.json` (ruled strings byte-exact — build any non-ASCII char check from the file, ⛔ an escaped literal, [[project_unicode_escapes_written_raw]]); the confirm-hint key. Run the six `microcopy.yaml` tone regexes AND the vocabulary list over every new label and key name (footgun #88 c).
-- [ ] **Task 2 — the card (AC1, AC2, AC5)**: in `apps/mobile/components/renewal/RenewalStatusWidget.tsx` replace the `feeOptional ⇒ null` early return with the fee-optional branch; extract a pure `renewalCardFor(feeStatus, renewal)` → `'renewal' | 'fee_request' | null` for the outcome-table legs (renewal gated on `data` as today — AC1); rewrite the header comment (the 3.14 paragraph says *"Until then a paid member sees nothing here"* — make it history, cite `-586` / `-588` Q4 A / DL1). In `useRenewalStatusQuery.ts`: export `renewalStatusKey`; fix its header's false "re-fetch on screen focus" (`refetchOnWindowFocus: false`, Trap 7). Optional: `(renewal)/payment.tsx` invalidates the literal `['member','renewal-status']` — may use the constant.
-- [ ] **Task 3 — the button's screen (AC3)**: `app/(fee)/joining-fee.tsx` (intro by `paid`; new confirm hint; fix its header — it says the screen is reached only by a `paid: false` member and that it invalidates "the fee status and the lock-in status"), `components/fee/FeePaymentBody.tsx` (optional `confirmHint` prop), `components/fee/invalidate-joining-reads.ts` (+ `renewalStatusKey`, + `memberValidityKey`; its header "three reads" → five), `components/member-status/useMemberValidityQuery.ts` (export `memberValidityKey`; the hook uses it instead of its inline `['member','validity']`).
-- [ ] **Task 4 — account change (AC4)**: `clearRenewalStatusCache` in `useRenewalStatusQuery.ts`; call it after `clearLockInStatusCache` at every clear-run site in `lib/session-context.tsx`.
-- [ ] **Task 5 — status screen (AC6)**: `packages/ui/src/member-status/presenter.ts` — `PresenterOptions.feeOptional?: boolean` (undefined ⇒ today's output, so admin — `variant: 'admin'`, never passes it — is unaffected); `vyawasthaShulkSection` and `validityWindow.validThrough` per AC6; document the null in `view-model.ts` `ValidityWindow`. `app/(membership)/index.tsx` passes `feeStatus.isSuccess ? feeStatus.data.feeOptional : undefined` from `useVyawasthaShulkStatusQuery` — extract that as a tiny pure helper so it has a leg (⛔ mobile test renders that screen today).
-- [ ] **Task 6 — tests**: see Testing. Run `pnpm --filter @twt/mobile test`, `pnpm --filter @twt/mobile typecheck`, `pnpm --filter @twt/ui test`, `pnpm --filter @twt/ui typecheck`, `pnpm --filter @twt/admin test` (shared presenter), `pnpm --filter @twt/i18n test`, `pnpm turbo run i18n:check-parity`, and the ROOT gates `pnpm microcopy:test` AND `pnpm microcopy:check` (outside turbo — `microcopy:test` runs tone only; vocabulary runs only in `microcopy:check` — [[project_ci_root_gates_and_ubuntu_runner]]).
-- [ ] **Task 7 — device pass**: emulator, fee-optional Pariwar, a seeded paid member past P → card → pay → Home without the card AND the status screen showing the new P; a member in their first paid year → no card; a fee-required member past P → renewal card unchanged. Run it yourself ([[feedback_run_emulator_pass_without_asking]]); TalkBack leg non-blocking ([[feedback_talkback_pass_non_blocking]]). Recipe: Story 3.19's emulator pass (dedicated `postgres:16.16-alpine`, a temporary seed script deleted after). The pass is the evidence for Row 66 (f) — whether this Home change re-opens (f) is **BigDev's call at landing** (owner of (f) — Row 66's owner line; the 2026-12-20 line: *"read at ITS landing"*) — ask, ⛔ pre-decide.
+- [x] **Task 1 — words (AC2, AC3 b)**: add `fee_request.*` to `packages/i18n/locales/en/common.json` and `hi/common.json` (ruled strings byte-exact — build any non-ASCII char check from the file, ⛔ an escaped literal, [[project_unicode_escapes_written_raw]]); the confirm-hint key. Run the six `microcopy.yaml` tone regexes AND the vocabulary list over every new label and key name (footgun #88 c).
+- [x] **Task 2 — the card (AC1, AC2, AC5)**: in `apps/mobile/components/renewal/RenewalStatusWidget.tsx` replace the `feeOptional ⇒ null` early return with the fee-optional branch; extract a pure `renewalCardFor(feeStatus, renewal)` → `'renewal' | 'fee_request' | null` for the outcome-table legs (renewal gated on `data` as today — AC1); rewrite the header comment (the 3.14 paragraph says *"Until then a paid member sees nothing here"* — make it history, cite `-586` / `-588` Q4 A / DL1). In `useRenewalStatusQuery.ts`: export `renewalStatusKey`; fix its header's false "re-fetch on screen focus" (`refetchOnWindowFocus: false`, Trap 7). Optional: `(renewal)/payment.tsx` invalidates the literal `['member','renewal-status']` — may use the constant.
+- [x] **Task 3 — the button's screen (AC3)**: `app/(fee)/joining-fee.tsx` (intro by `paid`; new confirm hint; fix its header — it says the screen is reached only by a `paid: false` member and that it invalidates "the fee status and the lock-in status"), `components/fee/FeePaymentBody.tsx` (optional `confirmHint` prop), `components/fee/invalidate-joining-reads.ts` (+ `renewalStatusKey`, + `memberValidityKey`; its header "three reads" → five), `components/member-status/useMemberValidityQuery.ts` (export `memberValidityKey`; the hook uses it instead of its inline `['member','validity']`).
+- [x] **Task 4 — account change (AC4)**: `clearRenewalStatusCache` in `useRenewalStatusQuery.ts`; call it after `clearLockInStatusCache` at every clear-run site in `lib/session-context.tsx`.
+- [x] **Task 5 — status screen (AC6)**: `packages/ui/src/member-status/presenter.ts` — `PresenterOptions.feeOptional?: boolean` (undefined ⇒ today's output, so admin — `variant: 'admin'`, never passes it — is unaffected); `vyawasthaShulkSection` and `validityWindow.validThrough` per AC6; document the null in `view-model.ts` `ValidityWindow`. `app/(membership)/index.tsx` passes `feeStatus.isSuccess ? feeStatus.data.feeOptional : undefined` from `useVyawasthaShulkStatusQuery` — extract that as a tiny pure helper so it has a leg (⛔ mobile test renders that screen today).
+- [x] **Task 6 — tests**: see Testing. Run `pnpm --filter @twt/mobile test`, `pnpm --filter @twt/mobile typecheck`, `pnpm --filter @twt/ui test`, `pnpm --filter @twt/ui typecheck`, `pnpm --filter @twt/admin test` (shared presenter), `pnpm --filter @twt/i18n test`, `pnpm turbo run i18n:check-parity`, and the ROOT gates `pnpm microcopy:test` AND `pnpm microcopy:check` (outside turbo — `microcopy:test` runs tone only; vocabulary runs only in `microcopy:check` — [[project_ci_root_gates_and_ubuntu_runner]]).
+- [x] **Task 7 — device pass**: emulator, fee-optional Pariwar, a seeded paid member past P → card → pay → Home without the card AND the status screen showing the new P; a member in their first paid year → no card; a fee-required member past P → renewal card unchanged. Run it yourself ([[feedback_run_emulator_pass_without_asking]]); TalkBack leg non-blocking ([[feedback_talkback_pass_non_blocking]]). Recipe: Story 3.19's emulator pass (dedicated `postgres:16.16-alpine`, a temporary seed script deleted after). The pass is the evidence for Row 66 (f) — whether this Home change re-opens (f) is **BigDev's call at landing** (owner of (f) — Row 66's owner line; the 2026-12-20 line: *"read at ITS landing"*) — ask, ⛔ pre-decide.
 - [ ] **Task 8 — records (AC7)** at review / landing, each records commit alone: `3.14-R2c-D1` and `3.19-D3` **Closed by** Story 3.19a at landing; `3.14-R2c-W1` and `3.14b-D2` dated lines; the two new deferred items; roster **Row 46 leg (g)** (`-619` item 4 as moved by its 2026-12-23 patch-review line): *"`deferred-work.md` `3.14a-D1` ruled by the Panel, and its answer built"* — written with its RULING half ✅ MET (`-620`) and its BUILD half ⏳ OPEN (row `3-19b`) — re-derive the letter live on every ref, and record the count (*"ALL SIX"* ⇒ *"ALL SEVEN"*) as a dated line, ⛔ an edit of the criteria; on Row 66 a dated line on leg **(j)** (this card is the in-app read it covers); leg **(f)** as BigDev answers (Task 7); Row 67 a dated line.
 
 ## Dev Notes
@@ -157,16 +160,127 @@ Mobile, `packages/ui` (AC6) and `packages/i18n` (words). ⛔ API, ⛔ contracts,
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.19a`, 2026-12-23; the emulator pass (Task 7) by a forked session.
+
 ### Debug Log References
+
+- **Gates (2026-12-23, on `2ca8857b`, the worktree's own `pnpm install --frozen-lockfile --prefer-offline`):** `@twt/mobile` test
+  178 files / 3718 tests (179 / 3727 with `fee-request-copy-resolves`) · `@twt/mobile` typecheck clean · `@twt/ui` test 17 / 325 ·
+  `@twt/ui` typecheck clean · `@twt/admin` test 2911 passed · `@twt/i18n` test 17 / 138 · `pnpm turbo run i18n:check-parity` passed
+  (1 task) · ROOT `pnpm microcopy:test` 15 / 446 · ROOT `pnpm microcopy:check` *"no vocabulary / tone / numeral / magic-number-color
+  violations"* · `@twt/mobile` lint and `@twt/ui` lint rc 0.
+- **Mutants (each run, seen RED, restored, re-run green) — "proven RED" only for these:** M1 `> 91` ⇒ `>= 91` (the `≤ 91` rule made
+  strict): 4 RED — both now = P rows (request card, renewal card), widget + pure. M2 the fee-optional arm returns `null` (the old
+  gate): 9 RED. M3 the joining-fee screen back to `fee_later.card_body` always and ⛔ `confirmHint`: 8 RED (intro legs (a) and every
+  hint leg (b)). M4 `renewalStatusKey` dropped from `invalidateJoiningReads`: 1 RED (AC3 (c), the card gone after paying). M5 one
+  `clearRenewalStatusCache` site removed: 2 RED (the signOut leg, the source pin). M6 `vsDaysUntilLapse` kept while optional: 3 RED.
+  M7 `validityWindow.validThrough` never nulled: 2 RED. ⛔ Mutated: the `memberValidityKey` invalidation (pinned only by the
+  first leg of `invalidate-joining-reads.test.ts`), `feeOptionalForStatus` (pure legs + a source pin).
+- **Task 7 — emulator pass (2026-12-23, on `2ca8857b`; run by a forked session — interrupted once when the parent session ended and
+  resumed; its report CHECKED before recording: the worktree's `git status`, the containers, the listeners, and the leg 1 Home /
+  status / Home-after-pay / status-after-pay and leg 3 Home screenshots viewed).** Android `Pixel_9`; a dev client built from this
+  worktree (`expo prebuild` + `run:android --no-bundler`); Metro from this worktree's `apps/mobile` (cwd checked); API :3000 on a
+  throwaway `postgres:16.16-alpine` `twt-3-19a-dev` :5493, 240 migrations, REMOVED after; Hindi. Three members signed up through the
+  real routes (`otp/request` → devCode → `otp/verify` → `signup/create`); an untracked seed spec (DELETED) drove the real intent /
+  confirm, the staff identity confirmation, back-dated each whole history, and ran the real lock-in tick and renewal tick with a
+  per-leg fee-switch stub (fee required = a `joining_fee_required` row at `full`).
+  (1) **Fee OPTIONAL, paid, past P** — L = V = 2024-12-20, two receipts ⇒ P = 2026-12-20, `days_until_lapse` 88. Home: *"सदस्यता
+  शुल्क"* / *"आपका शुल्क ट्रस्ट के रोज़मर्रा के कामकाज में मदद करता है। आप इसे जब चाहें दे सकते हैं।"* / *"शुल्क का भुगतान करें"*
+  (`fee_request-card-cta`), ⛔ renewal card; status: an EMPTY titled "व्यवस्था शुल्क" section, ⛔ "इस तिथि तक मान्य", ⛔ the
+  days-remaining line. The button opened the joining-fee screen with the ruled body as intro; a typed UTR + Confirm → 200; back on
+  Home the card was GONE without a restart; status: *"इस तिथि तक मान्य 12/20/2027"* (the NEW P) and the paid-through line, ⛔ the
+  days-remaining line. PASS.
+  (2) **Fee OPTIONAL, first paid year** — L 2026-11-23, P 2027-11-23, `days_until_lapse` 426. Home ⛔ card; status *"इस तिथि तक मान्य
+  11/23/2027"*, ⛔ *"समाप्ति तक शेष दिन।"*. PASS.
+  (3) **Fee REQUIRED, paid, past P** (`active-in-grace`) — L 2025-12-20, P 2026-12-20, `days_until_lapse` 88. Home: *"सदस्यता
+  नवीनीकरण"* / *"नवीनीकरण के लिए आपके पास 88 दिन की छूट अवधि है।"* / *"सदस्यता इस तिथि तक मान्य 20 दिसंबर 2026"* / *"सदस्यता
+  नवीनीकरण करें"*, ⛔ request card; status *"समाप्त — आप नवीनीकरण कर सकते हैं"*, *"इस तिथि तक मान्य 12/20/2026"*, the grace line
+  and *"समाप्ति तक शेष दिन।"* — unchanged. PASS.
+  **Not run:** the Confirm hint on the device (uiautomator does not expose `accessibilityHint` — unit legs only); TalkBack
+  (non-blocking, `-568`); a real UPI app (*"UPI से भुगतान करें"* shows the payment-error line on the emulator; the UTR was typed).
+  **Seen, ⛔ caused here:** ⚠ **the status screen's validity read is NOT cleared on sign-out** (`['member','validity']`, 1 h stale,
+  persisted — `lib/session-context.tsx` clears no such key): signing in as M2 after M1 showed M1's status screen, and M3 after M2
+  showed M2's — another member's data (screenshots `leg2-status-STALE-from-M1.png`, `leg3-status-STALE-from-M2.png`); the legs' status
+  results above are from fresh sessions after `pm clear`. Recorded as `deferred-work.md` `3.19a-D1`. Also: US-style dates on the status
+  screen (pre-existing); the dev header bars "(membership)" / "index"; `/status` `outstanding: ['kyc']` for these typed-in members; Expo
+  version-drift warnings; an early API start read the shell's `DATABASE_URL` (:5432) and stopped at boot on a missing table
+  ([[project_prepush_hook_inherits_5432]]) — nothing written there as far as seen. Arrival state: AVD not running, TalkBack off, font
+  1.0 — left as found (the app stays installed, data cleared). Screenshots (scratch, ⛔ committed): `/private/tmp/claude-501/-Users-dev-Developer-projects-TWT/59990056-1ec3-4580-9b45-54e3eaee12b2/scratchpad/emu/`
+  `leg{1-home,1-status,1-pay-screen,1-home-after-pay,1-status-after-pay,2-home,2-status,3-home,3-status}.png` and the two `-STALE-` ones.
 
 ### Completion Notes List
 
+- 2026-12-23 — **Task 7 PASS, all three legs; row → `review`.** The pass is the evidence for Row 66 (f): whether this Home change
+  re-opens (f) is BigDev's call AT LANDING (⛔ pre-decided). Task 8 stays OPEN — its landing-time records (listed in the BUILT note
+  below) wait for landing; Row 46 leg (g) is done (`8301cab4`). New pre-existing finding: `3.19a-D1` (the validity read survives an
+  account change) — ⛔ fixed here (no task maps it); BigDev to decide whether it rides on this branch or its own row. Ledger `2026-12-23f`.
 - 2026-12-20 — story created (v1.0): ultimate context engine analysis completed — comprehensive developer guide created. Task 0 OPEN.
+- 2026-12-23 — **BUILT (Tasks 1–6), code `2ca8857b`** (`bmad-dev-story 3.19a`; baseline `96b062b4`; row → `in-progress`). What was
+  ACTUALLY built:
+  - **Words (Task 1).** `fee_request.card_title` / `card_body` / `card_cta` — copied programmatically from the pay-button routing
+    note's table (`-586` item 1, as put), en + hi, and pinned against that table byte for byte by a leg; `fee_request.card_cta_hint`
+    = `fee_later.card_cta_hint`'s value under its own key. ⭐ **New author words (AC3 (b)) — for BigDev to read, Hindi included:**
+    `joining_fee.confirm_hint` — en *"Tap to confirm your payment of the membership fee."*, hi *"सदस्यता शुल्क के अपने भुगतान की
+    पुष्टि करने के लिए टैप करें।"* Key name `joining_fee.*` (the screen's route). Tone + vocabulary: `microcopy:check` clean.
+  - **The card (Task 2).** `renewalCardFor(fee, renewal)` (exported, pure) IS the AC1 table: fee read not SUCCEEDED ⇒ null; renewal
+    `data` absent / `paid_through` null / `days_until_lapse` null or > 91 ⇒ null; else `fee_request` while optional, `renewal` while
+    required — the fee-required arm's gating, words, figures and route unchanged (its two legs green unedited). The request card has
+    the `fee_later` card's shape (header title, `accessible` 48-high button, hint, testIDs `fee_request-card` / `-cta`), ⛔ live region,
+    and pushes `JOINING_FEE_HREF` (imported from `JoiningFeeHomeCard`, ⛔ edited). `useRenewalStatusQuery.ts`: `renewalStatusKey`,
+    `clearRenewalStatusCache`, the header's false "re-fetch on screen focus" replaced (the client sets BOTH `refetchOnWindowFocus` and
+    `refetchOnReconnect` false — `lib/query-client.ts`); `(renewal)/payment.tsx` uses the constant (the optional item).
+  - **The button's screen (Task 3).** `joining-fee.tsx`: intro from a FRESH `paid` (`refetchOnMount: 'always'`, decided on
+    `isSuccess && isFetchedAfterMount && !isFetching`; a pure `joiningFeeIntroKey`); the new hint through a new optional
+    `FeePaymentBody` prop `confirmHint` (default `payment.confirm_hint` — the wizard unchanged); header rewritten.
+    `invalidateJoiningReads` refreshes five reads (+ `renewalStatusKey`, + `memberValidityKey`, now exported by
+    `useMemberValidityQuery.ts`). ⚠ The signup wizard also calls it — the two extra invalidations only mark reads stale there.
+  - **Account change (Task 4).** `clearRenewalStatusCache(queryClient)` directly after `clearLockInStatusCache(queryClient)` at all
+    four sites. ⚠ **A pin the story did not name:** `tests/unit/appeal-status-section-render.test.ts` (Story 6.40) required
+    `clearMemberAppealStatusCache` to follow `clearLockInStatusCache` directly — AC4's placement broke it; the pin was WIDENED by the
+    one line (same count, 4), ⛔ loosened otherwise. `fee-status-cache-clear.test.ts`: the control moved to `['member','life-events']`
+    (cleared by no path), renewal-status asserted gone from the cache AND the persisted copy, the run regex widened, a count pin (= 4).
+  - **Status screen (Task 5).** `PresenterOptions.feeOptional?`; `undefined` and `false` ⇒ today's view-model (deep-equal legs);
+    `true` ⇒ ⛔ `vsDaysUntilLapse`; and past P (`paidThrough` ∧ `daysUntilLapse ≤ 91`) ⛔ `vsPaidThrough` and
+    `validityWindow.validThrough` null; `vsInGrace` kept (row `3-17a`'s ground); the section's `data` still carries the payload's
+    figures (⛔ rendered as a line). `app/(membership)/index.tsx` passes `feeOptionalForStatus(feeStatus)`
+    (`components/member-status/fee-optional-for-status.ts`, pure legs + a source pin).
+  - **Not edited, recorded (Dev Notes "stale comments"):** `app/(tabs)/index.tsx` still says the renewal widget "self-suppresses" for
+    everyone else — no longer true while the fee is optional; ⛔ touched (Trap 3, the source-order pins).
+  - **Landing-time records still owed (Task 8, `-619`: "a new deferred item at the story's landing"):** `3.14-R2c-D1` and `3.19-D3`
+    Closed by; `3.14-R2c-W1` and `3.14b-D2` dated lines; NEW items — (i) the `signup-shulk-{id}` UPI note on a later payment through
+    the joining route + the joining confirm's unmapped duplicate-UTR error (DL2's cost); (ii) `(renewal)/payment.tsx`'s Confirm hint
+    `payment.confirm_hint` (*"…complete signup"*, `:172`) — ⛔ fixed here; (iii) a fee-REQUIRED paid member still in `lock-in` past P
+    shown the renewal card whose route refuses `lock-in` (`-619` dated line 2026-12-23, patch review, item 3; trigger before the first
+    Pariwar is made fee-required); Row 66 (j) and (f) dated lines; Row 67 dated line. **Done now:** Row 46 leg (g) (`8301cab4`, ALONE).
 - 2026-12-23 — **The note SENT and RULED** (BigDev: *"note sent"*, then *"by DR and KB"* / *"option A"*): SENT line `fd164cf9` (channel, time and the text as sent not recorded; E4 re-run on `d71a6ff1`, all as expected); Decision `2026-12-23-620` (Trustee-ratified, ALONE `0a7ce4c8`); the ruling block (ALONE `77f9fe71`); the build home, BigDev *"New row, minted now (Recommended)"* — `-620` dated line (ALONE `2928783e`) and row `3-19b-home-fee-cards-hidden-while-a-death-report-stands` minted `backlog`; `3.14a-D1` dated lines (put to the Panel, the card-1 correction, RULED — stays OPEN until `3-19b` lands). Task 0.1 done. Ledger `2026-12-23e`.
 - 2026-12-23 — **REBASED** onto `origin/main` `2a741df14` (BigDev: *"rebase the branch onto main"*; backup `backup/3-19a-pre-rebase-2026-12-23`). 10 commits; conflicts only in `sprint-status.yaml` (a ledger prepend — branch line on top) and `.decision-log.md` (`-619` placed above main's `-618`; the result verified equal to main's file plus the `-619` entry exactly as committed, byte for byte). For every file, the sorted `-U0` changed-line set vs `origin/main` equals the set vs the old base `e47e1242a`. Ledger `2026-12-20d` relabelled `2026-12-20k` (main's 3.14b line held it; `2026-12-20c`, `2026-12-23b`, `-23c` were free). `-619` still free on every ref. **SHA map** (old ⇒ new; records written before the rebase cite the old SHAs and stay as written): `188be4ca` ⇒ `a94d6959` (story created) · `2d7a8619` ⇒ `9f9bc6fa` (`-619`) · `d8081d5d` ⇒ `543ac764` (the note) · `c981deed` ⇒ `e943a1d4` (Task 0 records) · `a668fc61` ⇒ `ab088347` (`-619` dated lines) · `3bf72907` ⇒ `8eea94d5` (note corrected) · `c199a4aa` ⇒ `f08c3b35` (v1.2) · `4fead4c0` ⇒ `424f3876` (`-619` Row 46 line) · `4c805da6` ⇒ `0502580c` (note, Row 46) · `d313e3d7` ⇒ `30b6204a` (v1.3). The baseline for "what this story changed" is now `git merge-base origin/main HEAD` = `2a741df14`.
 - 2026-12-23 — validated (v1.2): three read-only verifiers (mobile + API code; governance on `origin/main` `2a741df14`; presenter / i18n / gates) + hand spot-checks of every finding applied. ⛔ Critical defects; 0 claims of the server path false. Applied: the three existing tests this story turns RED (`fee-status-cache-clear`, `invalidate-joining-reads`, `renewal-status-widget`'s fee-optional leg) named with their edits; DL1's cost widened to the payment and named as a departure (BigDev); the note SENT before landing (BigDev) and corrected; stale 3.14b / `-618` sites; Row 66 (k), (j), (f); `-586` item 2 quoted whole; AC6 homed in the presenter, the status screen refreshed after paying, `vsInGrace` named out of scope; the gate commands; AC2's constants; AC1's fail-soft stated as the code is.
 
 ### File List
+
+- `apps/mobile/components/renewal/RenewalStatusWidget.tsx` (modified)
+- `apps/mobile/components/renewal/useRenewalStatusQuery.ts` (modified)
+- `apps/mobile/app/(renewal)/payment.tsx` (modified — the key constant)
+- `apps/mobile/app/(fee)/joining-fee.tsx` (modified)
+- `apps/mobile/components/fee/FeePaymentBody.tsx` (modified)
+- `apps/mobile/components/fee/invalidate-joining-reads.ts` (modified)
+- `apps/mobile/components/member-status/useMemberValidityQuery.ts` (modified)
+- `apps/mobile/components/member-status/fee-optional-for-status.ts` (new)
+- `apps/mobile/app/(membership)/index.tsx` (modified)
+- `apps/mobile/lib/session-context.tsx` (modified)
+- `apps/mobile/tests/unit/renewal-status-widget.test.ts` (modified)
+- `apps/mobile/tests/unit/joining-fee-home-card.test.ts` (modified)
+- `apps/mobile/tests/unit/invalidate-joining-reads.test.ts` (modified)
+- `apps/mobile/tests/unit/fee-status-cache-clear.test.ts` (modified)
+- `apps/mobile/tests/unit/appeal-status-section-render.test.ts` (modified — the 6.40 adjacency pin widened)
+- `apps/mobile/tests/unit/fee-request-copy-resolves.test.ts` (new)
+- `apps/mobile/tests/unit/fee-optional-for-status.test.ts` (new)
+- `packages/i18n/locales/en/common.json`, `packages/i18n/locales/hi/common.json` (modified — five keys each)
+- `packages/ui/src/member-status/presenter.ts`, `packages/ui/src/member-status/view-model.ts` (modified)
+- `packages/ui/tests/member-status/presenter.test.ts` (modified)
+- `docs/launch-gate-inventory/inventory-roster.md` (Row 46 leg (g) dated line)
+- `_bmad-output/implementation-artifacts/3-19a-membership-fee-card-for-a-paid-member-while-the-fee-is-optional.md`,
+  `_bmad-output/implementation-artifacts/sprint-status.yaml` (records)
 
 ### Change Log
 
@@ -178,3 +292,4 @@ Mobile, `packages/ui` (AC6) and `packages/i18n` (words). ⛔ API, ⛔ contracts,
 | 1.3 | 2026-12-23 | Review of v1.2's own patch (fresh read-only reviewer): 1 HIGH — DL4's gate premise false (`P` is state-blind) ⇒ BigDev *"Row 46 instead (Recommended)"*: Row 46 leg (g), ⛔ Row 66 (k) (`-619` dated line `4fead4c0`, note `4c805da6`, each ALONE); 4 MEDIUM — the header's ancestor claim, "1 h" is ⛔ a bound, `-588`'s narrowing of `-586` item 2 restored beside the quote, the note's unrecorded hold; LOW — Task 3's missing file, the (f) owner date, a paraphrase in quotes, plain negations in the note's Panel text. The v1.2 row stays as written. |
 | 1.4 | 2026-12-23 | Rebased onto `origin/main` `2a741df14` (Task 0.2 done; SHA map and checks in the Completion Notes; ledger `2026-12-20d` ⇒ `2026-12-20k`, `2026-12-23d`). No AC, Task body or DL changed. |
 | 1.5 | 2026-12-23 | The note SENT and RULED option A (`-620`); the hide built by a new row `3-19b` (minted), ⛔ here; Task 0.1 done; AC7, Task 8 (Row 46 (g) ruling half met), Dev Notes and References updated. No AC changes what this story builds. |
+| 1.6 | 2026-12-23 | `bmad-dev-story`: Tasks 1–7 done (code `2ca8857b`; Row 46 (g) `8301cab4`); the emulator pass PASS; Status → **review**; Task 8's landing-time records still OPEN; `3.19a-D1` recorded. |

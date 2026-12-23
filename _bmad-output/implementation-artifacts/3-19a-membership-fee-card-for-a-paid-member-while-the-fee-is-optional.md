@@ -169,6 +169,30 @@ Dismissed (23 distinct, recorded so a later round does not re-find them): the st
 
 Verification for this round: **none run** — the three layers read the diff and the code; no test, typecheck, emulator or database was started. Round 1's evidence (live cache suites, RED/GREEN) is unchanged and not re-run.
 
+**Device re-pass of `3.19a-CR1-P1` — 2026-12-23 (BigDev: "ok, do it"; run by a forked session, its report CHECKED before recording: the
+worktree `git status` empty at `79b69855c`, no container, no listener on 3000 / 8081 / 5495, only the main and this worktree left, and the
+leg-1 and bite-3 screenshots viewed).** Android `Pixel_9`, Hindi, a dev client from this worktree's `app-debug.apk` (built 2026-12-23
+18:03; the emulator held a 2026-12-08 build, replaced); Metro from this worktree's `apps/mobile` (served bundle carried
+`memberValidityKey`, `fee_request`, `clearMemberValidityCache`); the API from this worktree's `apps/api` (cwd proved with `lsof`) on a throwaway
+`postgres:16.16-alpine` :5495 (202 tables, REMOVED after); members signed up through the real OTP / signup routes, an untracked seed
+(DELETED) put each at L = V = 2024-12-20, receipts 2024-12-20 and 2025-12-19 ⇒ P = 2026-12-20; fee OPTIONAL. The sequence is the one round
+1 said the first pass could not catch: warm the status screen, pay from the request card, reopen status INSIDE the server cache's 60 s.
+(1) **Patched API (`79b69855c`), member 9000000002 — PASS.** Warm `GET /member/validity` 19:47:02, Confirm 200 at 19:47:12, reopen read
+19:47:16 (14 s after the warm read). Home before: the "Membership fee" card; warm status: an EMPTY titled "व्यवस्था शुल्क" section, no
+"इस तिथि तक मान्य", no lapse line. After pay: the card GONE; status *"इस तिथि तक मान्य 12/20/2027"* (the NEW P) and *"आपका अंशदान वर्तमान
+चक्र के लिए भुगतान किया गया है।"*. (2) **Bite check — the API from a DETACHED worktree at the pre-patch `ff9b93a52` (its `store.ts` has 0
+`receiptCount` hits; cwd proved), fresh member 9000000003, the identical script — RED.** Warm 19:49:26, Confirm 200 19:49:36, reopen
+19:49:40: the card gone from Home, but the status screen STILL showed the empty "व्यवस्था शुल्क" section with no "इस तिथि तक मान्य" line —
+the old-P payload. So the leg is RED without the patch and GREEN with it, ON A DEVICE (the extra worktree removed and pruned).
+Server timings (16.5 ms reopen vs 81.5 ms warm pre-patch; 37.0 vs 77.5 ms patched) do NOT discriminate hit from miss — both reopens were
+faster than their warm reads — so the proof is the on-screen content only. NOT RUN: the "first paid year ⇒ no card" and "fee-required ⇒ renewal
+card unchanged" legs (not what the patch touches; both passed on `2ca8857b`, Task 7), TalkBack (non-blocking, `-568`). Seen, not investigated:
+the status screen draws two stacked headers, "(membership)" over "index" (in every screenshot; this story's diff does not touch a
+`Stack.Screen` there — believed pre-existing, ⛔ checked against a baseline); some `GET …/status` calls answered 401 right after `pm clear`,
+before sign-in (stale requests, not part of the pass); a 12-digit numeric UTR is required (a letters-and-digits UTR gets a 400).
+Screenshots: `/private/tmp/claude-501/-Users-dev-Developer-projects-TWT/de5bc779-4b9e-4005-9c07-fd67933d4241/scratchpad/shots/`
+(`leg1-0…3`, `bite-0…3`) — a scratchpad, not durable. No `ci:local` yet.
+
 ## Dev Notes
 
 ### What exists (read before editing — current state, change, keep)
@@ -372,3 +396,4 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 3.19a`, 2026-12-23; the emu
 
 | 1.8 | 2026-12-23 | Code review round 1: 0 decisions, 1 medium patch fixed (receipt-only payments advance the server validity cache key), 1 medium pre-existing accessibility deferral, 1 dismissed as explicitly carried. Live cache suites 21/21, regression RED without fix / GREEN restored; typechecks + lint clean. Task 8 remains open; Status review. |
 | 1.9 | 2026-12-23 | Code review round 2 (full branch, working tree vs `origin/main` `2a741df14`): 0 decisions, 1 low patch applied (the "Project structure" line names the `packages/domain` exception of `3.19a-CR1-P1`), 3 low deferrals (`3.19a-CR2-W1`..`W3`), 23 dismissed; no AC violation, no REAL GAP. Row stays `review` (AC7 / Task 8). Records only; nothing run. |
+| 1.10 | 2026-12-23 | Device re-pass of `3.19a-CR1-P1` (fork-run, checked): warm status → pay → reopen inside the server cache's 60 s — PASS on the patched API (status shows the new P 12/20/2027), RED on the pre-patch `ff9b93a52` (old-P payload). Not run: the first-year and fee-required legs, TalkBack. No `ci:local` yet. Row stays `review`. Records only. |

@@ -13,10 +13,18 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULING — 2026-12-23 — OPTION A ([Decision `2026-12-23-620`](../../.decision-log.md#decision-2026-12-23-620), Trustee-ratified)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. Everything below is then kept **unedited** as the question **as it was put**.
+> **As relayed by BigDev:** *"by DR and KB"* / *"option A"* — Dhiraj Rahul and Kalpana Bharti.
+>
+> **Option A, as put:** *"Hide all three from the day a claim for the member's death is filed; show them again only when a District Admin
+> finds the member alive and innocent."* Its cost, as put, is accepted — including that the in-app renewal card the 13 December ruling
+> counted on is taken away for a living member wrongly reported dead, and that they have no button to pay until the finding.
+>
+> **Narrows** `-586` item 2, `-584` Q2 (d1) and `-588` Q4 A in part, by name. **Built:** ⛔ yet — the app cannot read a standing death
+> report today; which row builds it is ⛔ decided here. Roster Row 46 (members' death claims go-live) waits on the build.
+>
+> Everything below is kept **unedited** as the question **as it was put** (the SENT line above records what is not known of the text sent).
 
 ---
 

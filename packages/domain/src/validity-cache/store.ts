@@ -10,8 +10,9 @@
 //   · member_state_hash  ← a SHA-256 over the member's cheap **state watermark** = the latest member-stream
 //     `event_version` (one index-only `max` on events_log). It advances on EVERY member.% event (incl.
 //     identity-transition events like member.medical_disclosed that do NOT change members.state), so the
-//     key shifts synchronously on any member-fact change. Paired with the D3-A trigger DELETE, this makes
-//     member-vector staleness structurally impossible (see the ordering note on resolveCacheKey).
+//     key shifts synchronously on member events. Story 3.19a-CR1-P1 also includes the count of immutable
+//     fee receipts visible at transaction now(), since joining Confirm past lock-in emits no event.
+//     Both are metadata, not a computed validity payload; the four-part cache key is unchanged.
 //   · rule_registry_version ← the cohort's niyamavali-version sentinel (CURRENT_NIYAMAVALI_VERSION); cheap
 //     + stable. Amendment invalidation is carried by the epoch, not this component (v1).
 //   · cohort_invalidation_epoch ← one `SELECT epoch` on cohort_invalidation_epochs (readCohortEpoch).
@@ -19,7 +20,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { and, eq, max, sql } from 'drizzle-orm';
+import { and, count, eq, lt, max, sql } from 'drizzle-orm';
 import type pg from 'pg';
 
 import { canonicalJsonStringify, type CanonicalJsonValue } from '../canonical-json.js';
@@ -27,6 +28,7 @@ import { bindScopedDb, type Db } from '../db.js';
 import type { MemberId, PariwarId } from '../ids/index.js';
 import { eventsLog } from '../schema/events_log.js';
 import { memberValidityCache, type MemberValidityCacheRow } from '../schema/member_validity_cache.js';
+import { vyawasthaShulkReceipts } from '../schema/vyawastha_shulk_receipts.js';
 import { CURRENT_NIYAMAVALI_VERSION, VALIDITY_CACHE_GC_MAX_AGE_SECONDS } from './constants.js';
 import { readCohortEpoch } from './epoch.js';
 
@@ -50,9 +52,11 @@ function sha256Hex(canonicalInput: string): string {
   return createHash('sha256').update(canonicalInput, 'utf8').digest('hex');
 }
 
-/** SHA-256 over the member's cheap state watermark — the member-level key component (per AC1). */
-export function computeMemberStateHash(memberId: MemberId, watermark: number): string {
-  return sha256Hex(canonicalJsonStringify({ memberId, watermark } as unknown as CanonicalJsonValue));
+/** Member-fact watermark: events plus immutable fee receipts (3.19a-CR1-P1). Zero receipts preserves the legacy key. */
+export function computeMemberStateHash(memberId: MemberId, watermark: number, receiptCount = 0): string {
+  return sha256Hex(canonicalJsonStringify({
+    memberId, watermark, ...(receiptCount > 0 ? { receiptCount } : {}),
+  } as unknown as CanonicalJsonValue));
 }
 
 /**
@@ -90,9 +94,19 @@ export async function resolveCacheKey(
     throw new ValidityCacheKeyUnresolvedError(`no member-stream events for ${memberId}`);
   }
   const cohortInvalidationEpoch = await readCohortEpoch(db, pariwarId);
+  // A joining-route payment after lock-in emits NO member event, but moves paidThrough.
+  // Receipts are append-only, so their count advances the existing member-fact key without
+  // changing its four-part shape. An older in-flight computation can only populate its OLD key.
+  // Match getValidity's transaction-stable now() and the membership fold's millisecond grain:
+  // a read begun before payment must not cache its old as-of payload under the post-payment key.
+  const receipts = await db.select({ n: count() }).from(vyawasthaShulkReceipts).where(and(
+    eq(vyawasthaShulkReceipts.pariwarId, pariwarId),
+    eq(vyawasthaShulkReceipts.memberId, memberId),
+    lt(vyawasthaShulkReceipts.paidAt, sql`date_trunc('milliseconds', now()) + interval '1 millisecond'`),
+  ));
   return {
     memberId,
-    memberStateHash: computeMemberStateHash(memberId, watermark),
+    memberStateHash: computeMemberStateHash(memberId, watermark, receipts[0]?.n ?? 0),
     ruleRegistryVersion: CURRENT_NIYAMAVALI_VERSION,
     cohortInvalidationEpoch,
   };

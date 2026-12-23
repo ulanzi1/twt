@@ -24,6 +24,15 @@ import {
 } from '../../src/index.js';
 import { R12_PAYLOAD } from '../fixtures/r12-clause.js';
 
+// Runtime-only shared integration fixture: a relative static import pulls the entire domain source
+// tree outside this package's tsconfig rootDir (production imports use @twt/domain's built declarations).
+const seedModulePath = '../../../domain/src/test-utils/membership-year-seed.js';
+const { seedMembershipYearMember } = await import(seedModulePath) as {
+  seedMembershipYearMember: (pool: pg.Pool, input: {
+    pariwarId: string; state: 'active'; joinedAt: Date; payments: Date[];
+  }) => Promise<{ memberId: string }>;
+};
+
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
 
@@ -204,6 +213,54 @@ describe.skipIf(!hasDatabase)('getValidityCached — cache-aside + conservative-
     const direct = await getValidity(deps, { pariwarId, memberId }, { internal: true });
     expect(second.validityPayloadHash).toBe(direct.validityPayloadHash);
     expect(await cacheRowCount(memberId)).toBe(1);
+  });
+
+  it('3.19a-CR1-P1: receipt-only payment changes a warm validity result, including after an old in-flight cache write', async () => {
+    const pariwarId = ids.pariwarId(randomUUID());
+    track(pariwarId);
+    const joinedAt = new Date(Date.now() - 400 * 86400000);
+    const seeded = await seedMembershipYearMember(pool, { pariwarId, state: 'active', joinedAt, payments: [joinedAt] });
+    const memberId = ids.memberId(seeded.memberId);
+    const ctx = { pariwarId, memberId };
+    await seedR12(pariwarId);
+    const { observer, events } = makeObserver();
+    const before = await getValidityCached(deps, ctx, { internal: true, observer });
+    await getValidityCached(deps, ctx, { internal: true, observer });
+    expect(lastOutcome(events)).toEqual({ kind: 'hit' });
+    expect(before.vyawasthaShulkStatus.paidThrough).not.toBeNull();
+    const oldKey = await validityCache.resolveCacheKey(db, pariwarId, memberId);
+    const watermark = await validityCache.resolveMemberWatermark(db, pariwarId, memberId);
+
+    // A future-dated receipt is not in the live membership fold and must not advance its cache key.
+    await pool.query(`INSERT INTO vyawastha_shulk_receipts
+      (member_id, pariwar_id, tr, utr, amount_inr, payment_method, paid_at, valid_through)
+      VALUES ($1, $2, $3, $4, 110, 'upi_intent', now() + interval '1 day', now() + interval '1 year')`,
+    [memberId, pariwarId, randomUUID(), randomUUID()]);
+    expect(await validityCache.resolveCacheKey(db, pariwarId, memberId)).toEqual(oldKey);
+
+    // A receipt belonging to another member in another Pariwar cannot move this member's key.
+    const otherPariwarId = ids.pariwarId(randomUUID());
+    track(otherPariwarId);
+    await seedMembershipYearMember(pool, { pariwarId: otherPariwarId, state: 'active', joinedAt, payments: [joinedAt] });
+    expect(await validityCache.resolveCacheKey(db, pariwarId, memberId)).toEqual(oldKey);
+
+    // Joining Confirm past lock-in writes this receipt WITHOUT a member event.
+    await pool.query(`INSERT INTO vyawastha_shulk_receipts
+      (member_id, pariwar_id, tr, utr, amount_inr, payment_method, valid_through)
+      VALUES ($1, $2, $3, $4, 110, 'upi_intent', now() + interval '1 year')`,
+    [memberId, pariwarId, randomUUID(), randomUUID()]);
+    expect(await validityCache.resolveMemberWatermark(db, pariwarId, memberId)).toBe(watermark);
+    const after = await getValidityCached(deps, ctx, { internal: true, observer });
+    expect(lastOutcome(events)).toEqual({ kind: 'miss' });
+    expect(new Date(after.vyawasthaShulkStatus.paidThrough!).getTime()).toBeGreaterThan(
+      new Date(before.vyawasthaShulkStatus.paidThrough!).getTime(),
+    );
+
+    // A request that read before payment may finish writing AFTER it. That old key stays unservable.
+    await validityCache.writeCacheRow(db, oldKey, pariwarId, before as unknown as Record<string, unknown>, before.validityPayloadHash);
+    const again = await getValidityCached(deps, ctx, { internal: true, observer });
+    expect(lastOutcome(events)).toEqual({ kind: 'hit' });
+    expect(again.vyawasthaShulkStatus.paidThrough).toBe(after.vyawasthaShulkStatus.paidThrough);
   });
 
   it('AC4a — freshness invariant: a member-state event is reflected within the read (never stale)', async () => {

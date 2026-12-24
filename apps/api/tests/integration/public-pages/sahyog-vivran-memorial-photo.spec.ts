@@ -12,13 +12,13 @@
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
-import { ids, member as memberDomain, pool as poolDomain } from '@twt/domain';
+import { ids, member as memberDomain, pool as poolDomain, schema } from '@twt/domain';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
-import { createReviewHarness, handover, rows, seedMemorialWorld, send, sendFields, type MemorialWorld, type ReviewHarness } from '../memorial/_fixture.js';
+import { createReviewHarness, handover, memberInject, rows, seedMemorialWorld, send, sendFields, type MemorialWorld, type ReviewHarness } from '../memorial/_fixture.js';
 
 const PAGE = (w: MemorialWorld, token: string) => `/api/v1/p/${w.pariwarId}/public-pages/sahyog-vivran/${encodeURIComponent(token)}`;
 const PHOTO = (w: MemorialWorld, token: string) => `${PAGE(w, token)}/memorial-photo`;
@@ -251,6 +251,48 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the memorial photo route (live D
     expect((await t.app.inject({ method: 'GET', url: PHOTO(w, token) })).statusCode).toBe(200);
     await setPublicationEnabled(w.pariwarId, false);
     expectUnknownTokenAnswer(await t.app.inject({ method: 'GET', url: PHOTO(w, token) }), unknown);
+  });
+
+  /** A FINDING (both outcomes need an alive confirmation) on `claimCaseId` — what a District Admin records (`-626` F2 A). */
+  async function recordFinding(claimCaseId: string, pariwarId: string, outcome: 'innocent' | 'guilty'): Promise<void> {
+    const [claim] = await rows<{ deceased_member_id: string }>(t, `SELECT deceased_member_id FROM claims WHERE claim_case_id = $1`, [claimCaseId]);
+    const findingId = randomUUID();
+    const c = await t.pool.connect();
+    try {
+      await c.query(
+        `INSERT INTO claim_nominee_findings (finding_id, claim_case_id, pariwar_id, kind, rank, recorded_by_actor_id, recorded_by_display)
+         VALUES ($1, $2, $3, $4, NULL, $5, 'Test District Admin')`,
+        [findingId, claimCaseId, pariwarId, schema.MEMBER_FINDING_KIND_BY_OUTCOME[outcome], randomUUID()],
+      );
+      await c.query(
+        `INSERT INTO claim_fraud_investigation_steps (step_id, claim_case_id, pariwar_id, deceased_member_id, step, finding_id,
+           alive_confirmation, note_ciphertext, actor_id, actor_display)
+         VALUES ($1, $2, $3, $4, $5, $6, 'in_person', 'enc:v1:note', $7, 'Test District Admin')`,
+        [randomUUID(), claimCaseId, pariwarId, claim!.deceased_member_id, outcome === 'innocent' ? 'found_innocent' : 'found_guilty', findingId, randomUUID()],
+      );
+    } finally {
+      c.release();
+    }
+  }
+
+  it('⭐ Story 11b.6 AC16 (`-626` F2 A) — a FINDING on the drive\'s claim ⇒ the photo AND the page answer EXACTLY as an unknown token (both were 200 a moment before); the members\' app memorial is ⛔ not public and stays', async () => {
+    const { w, token } = await approvedWith({ bytes: await smallPng(), contentType: 'image/png', filename: 'f.png' });
+    const unknownPhoto = await unknownToken(w);
+    const unknownPage = await t.app.inject({ method: 'GET', url: PAGE(w, 'no-such-token-at-all') });
+    expect((await t.app.inject({ method: 'GET', url: PHOTO(w, token) })).statusCode).toBe(200);
+    expect((await t.app.inject({ method: 'GET', url: PAGE(w, token) })).statusCode).toBe(200);
+    const memberRead = `/api/v1/member/drive-detail/${encodeURIComponent(token)}/memorial`;
+    const before = await memberInject(t, 'GET', memberRead, { token: w.token });
+    await recordFinding(w.claimCaseId, w.pariwarId, 'innocent');
+    expectUnknownTokenAnswer(await t.app.inject({ method: 'GET', url: PHOTO(w, token) }), unknownPhoto);
+    const page = await t.app.inject({ method: 'GET', url: PAGE(w, token) });
+    expect(page.statusCode).toBe(404);
+    expect(page.rawPayload.equals(unknownPage.rawPayload)).toBe(true);
+    expect(stableHeaders(page.headers)).toEqual(stableHeaders(unknownPage.headers));
+    // ⛔ F2 is about the PUBLIC page — the members' app read is untouched by this story (same answer as before).
+    const after = await memberInject(t, 'GET', memberRead, { token: w.token });
+    expect(after.status).toBe(before.status);
+    expect(after.body).toEqual(before.body);
   });
 
   it('⭐ MP2 — only a drive in a state the PAGE shows serves its photo (`SAHYOG_VIVRAN_VISIBLE_POOL_STATES`); a `spawned` pool is the SAME empty 404', async () => {

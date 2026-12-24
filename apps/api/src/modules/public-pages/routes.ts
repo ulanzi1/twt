@@ -264,6 +264,8 @@
 import {
   PublicDirectoryQuery,
   PublicDirectoryResponse,
+  PublicInMemoriamQuery,
+  PublicInMemoriamResponse,
   PublicSahyogDriveQuery,
   PublicSahyogDriveResponse,
   PublicSahyogVivranParams,
@@ -335,6 +337,28 @@ export function registerPublicPagesRoutes(app: FastifyInstance, deps: AppDeps): 
       config: { rateLimit: limits.search },
     },
     h.sahyogDrive,
+  );
+
+  // ── Story 11b.6 — the In Memoriam roll: the THIRD collection-returning GET (IM6) ──────────────
+  // ⭐ ITS DEFENCE IS THE HEADER'S TWO-ROUTE CLAUSE + THE FIVE CONTROLS, reused UNCHANGED — the price
+  // the clause names, paid: its own `login-wall.spec.ts` allowlist entry (stating the SAME count), this
+  // written defence, and the deliberate rate-limit choice below. ⭐ All five apply as they do to
+  // `/sahyog`: (1) `limits.search`; (2) the bounded `limit` in `PublicInMemoriamQuery`; (3) the shared
+  // horizon on `page`; (4) the global `X-Robots-Tag`; (5) ⛔ no member-detail route, ⛔ no export
+  // affordance, ⛔ no link to a drive page from an entry. ⇒ ⛔ no ruling of its own is needed.
+  r.get(
+    '/api/v1/p/:pariwarId/public-pages/in-memoriam',
+    {
+      schema: {
+        params: PariwarParam,
+        querystring: PublicInMemoriamQuery,
+        response: { 200: PublicInMemoriamResponse },
+        tags: [PUBLIC_PAGES_TAG],
+      },
+      // ⛔ UNMODIFIED, the SAME named tier as the two collection routes above. See control 1.
+      config: { rateLimit: limits.search },
+    },
+    h.inMemoriam,
   );
 
   // ── Story 11b.3 — the THIRD route, and the FIRST that is not a collection (D6(b), D11(a)) ────

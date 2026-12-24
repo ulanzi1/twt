@@ -125,7 +125,9 @@ describe('Directory rate-limit KEY (Trap 2, hermetic — no DB)', () => {
     const registrations = routes.match(/config: \{ rateLimit: limits\.search \}/g) ?? [];
     // ⭐ 2026-10-27 (Story 11b.4a) — was 3: the family memorial's PHOTO route joins the Sahyog Vivran surface on the SAME named
     // tier (`2026-10-27-412`, the story's Question 8). ⛔ No route here carries any other tier.
-    expect(registrations).toHaveLength(4);
+    // ⭐ 2026-12-24 (Story 11b.6) — was 4: the In Memoriam roll, the THIRD collection GET, joins on the SAME named tier
+    // (`routes.ts`, control 1 reused unchanged — `2026-12-24-627` item 6). The test title's "FOUR" is the 11b.4a count, kept.
+    expect(registrations).toHaveLength(5);
     // ⛔ And ⛔ no other tier, ⛔ no inline ceiling, ⛔ no hand-rolled keyGenerator on this module.
     expect(routes).not.toContain('limits.read');
     expect(routes).not.toContain('keyGenerator');

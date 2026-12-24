@@ -175,6 +175,44 @@
 # own. ⚠ Counsel HAS NOT REVIEWED this subject — ⛔ never write that counsel is not engaged, which
 # has been false since 2026-06-21 (`2026-08-24-158`).
 # ═══════════════════════════════════════════════════════════════════════════════════════════════
+#
+#
+# ═══════════════════════════════════════════════════════════════════════════════════════════════
+# ⭐ THE INVARIANT THE **IN MEMORIAM ROLL** EXISTS UNDER: REMEMBRANCE, NOT ANALYTICS
+# (Story 11b.6 AC6 — the THIRD of the three places this block is recorded, alongside
+#  `apps/public/src/lib/in-memoriam-render.ts` and `apps/public/src/pages/in-memoriam.astro`)
+# ═══════════════════════════════════════════════════════════════════════════════════════════════
+# ⭐ Dated 2026-12-24: THIS FILE NOW GOVERNS THREE SURFACES. `/in-memoriam` reuses these rules
+# unchanged, under its OWN counter partition (`DirectorySurface` 'in-memoriam'), for the same reason
+# `/sahyog` does: an unauthenticated, paginated public list. Its failure mode is ⛔ neither a social
+# graph nor a leaderboard — it is a ROLL OF THE DEAD MADE INTO A METRIC.
+#
+# The roll exists so the Trust remembers its members in public as an institution: one quiet line per
+# member — the name, and only the ruled details (`2026-12-24-625` Q2 / Q3) — newest drive first.
+# ⛔ It is NOT a statistic, NOT a feed, and NOT a way to look anyone up.
+#
+# ⛔ EXPLICITLY PROHIBITED DIRECTIONS — reject these at DESIGN time, ⛔ not at review time:
+#   (a) COUNTS of any kind — "N members have died", per district, per month, per year
+#   (b) RANKINGS or ORDERINGS by anything but the drive's spawn instant — ⛔ never by district size,
+#       age, cause, amount or name
+#   (c) SOCIAL ACTIONS — share, like, react, light-a-candle counters
+#   (d) POPULARITY METRICS — most-viewed entries, trending names, view counts, analytics beacons
+#   (e) LINKS from an entry to the per-claim Sahyog Vivran page — its address is unguessable on
+#       purpose (11b.10), and a public roll linking to it would publish every address at once
+#
+# ✅ ACCEPTABLE DIRECTIONS:
+#   · remembrance — the name and the ruled details, read quietly
+#   · finding one's own district (the district filter)
+#   · accessibility and performance improvements
+#
+# ⭐ THE TEST A PROPOSAL MUST PASS: *"Does this serve remembrance, transparency or claim
+# discoverability?"* If the honest answer is ENGAGEMENT, COUNTING or SOCIAL PERFORMANCE, the
+# proposal is REJECTED — at design time, before it is built and argued about.
+#
+# ⛔⛔ BUILT IS ⛔ NOT PUBLISHED. The roll is held empty by `IN_MEMORIAM_ENABLED` (off) until roster
+# Rows 73 (f) / 74 (j) are re-run over it, and the per-Pariwar publication switch stays THE
+# operational control (`-160` cl.4(e)).
+# ═══════════════════════════════════════════════════════════════════════════════════════════════
 
 # ⚠ BUMPED 1 → 2 at `2026-08-21-145` cl.4: `rapid_pagination` was split into a position rule
 # (`deep_page_access`) and a real rate rule (`rapid_pagination`), and `page_transitions` was added

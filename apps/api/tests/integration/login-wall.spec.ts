@@ -159,6 +159,29 @@ const PUBLIC_ALLOWLIST = new Set<string>([
   // switch (an emergency control that defaults to ENABLED). ⛔ Allowlisting the route
   // closes nothing.
   'GET /api/v1/p/:pariwarId/public-pages/sahyog-drive',
+  // ── Story 11b.6 — the PUBLIC In Memoriam roll ─────────────────────────────────
+  // ⛔ DELIBERATELY UNAUTHENTICATED, and this entry is where that decision is DEFENDED.
+  // ⭐ THE THIRD `public-pages` COLLECTION GET — the price `routes.ts`'s two-route clause names for
+  // one, paid: this allowlist entry, its written defence in `routes.ts`, and the rate-limit choice.
+  // WHY UNAUTHENTICATED: the roll is the Trust remembering its members IN PUBLIC (FR-78) — a login
+  // would defeat that, and there is no member session to add (`2026-08-23-154` cl.2, author-commit:
+  // public tier only). ⛔ Do not "fix" this by adding a session guard.
+  // ⚠ IT IS NOT AN OPEN SURFACE. THE SAME FIVE controls bound it, reused UNCHANGED — ⚠ FIVE,
+  // matching `routes.ts` exactly:
+  //   · the named SEARCH rate limit, UNMODIFIED (⛔ not `limits.read`).
+  //   · a page-size CAP (`PUBLIC_SURFACE_PAGE_SIZE_CAP` = 50) in the `.strict()` query schema, so the
+  //     forced-pagination guard covers this route too.
+  //   · the SAME deep-pagination HORIZON (`PUBLIC_IN_MEMORIAM_PAGE_HORIZON` re-exports the directory's).
+  //   · `X-Robots-Tag: noindex, nofollow` from the global hook, plus `noindex` on the page.
+  //   · ⛔ NO member-detail route, ⛔ NO export affordance, ⛔ NO link from an entry to any drive page;
+  //     `.strict()` makes `?format=csv` and `?name=…` 400s (⛔ no name-search substrate).
+  // ⭐ AND THE SAME PUBLICATION BASIS `/sahyog` uses — the member's OWN accepted T&C pinning the
+  // posthumous clause (`NAME_PUBLICATION_AUTHORISED`, called) — ⚠ here it gates the ENTRY, ⛔ not
+  // only the name: a member with no basis is ⛔ not on the roll at all.
+  // ⛔⛔ BUILT IS ⛔ NOT PUBLISHED: `IN_MEMORIAM_ENABLED` (off by default) holds the roll empty until
+  // roster Rows 73 (f) / 74 (j) are re-run over it (`2026-12-24-627` item 9). ⛔ Allowlisting the route
+  // closes nothing.
+  'GET /api/v1/p/:pariwarId/public-pages/in-memoriam',
   // ── Story 11b.3 — the PUBLIC PER-CLAIM Sahyog Vivran read ─────────────────────
   // ⛔ DELIBERATELY UNAUTHENTICATED, and this entry is where that decision is DEFENDED.
   // ⭐ THE THIRD `public-pages` GET, and the FIRST that is not a collection. It is here

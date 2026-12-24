@@ -1,0 +1,271 @@
+// The PUBLIC In Memoriam roll route — live DB (Story 11b.6, Task 4; AC1 (iv)(v), AC2, AC3, AC12).
+//
+// ⭐ Through the REAL route: the go-live hold, the per-Pariwar switch, the abuse counter, the domain read, the bounded
+// Tier-1 decrypts (a real fake-KMS envelope per field), the erasure sentinel, the name form, the month-year reduction.
+// ⚠ DAY-ONE EMPTY IS CORRECT: every presence leg seeds the clause pin AND a visible pool itself (⛔ no producer opens a
+// drive, PREMISE 5). ⚠ Every absence leg is preceded by a presence control.
+
+import { randomUUID } from 'node:crypto';
+
+import { PublicInMemoriamResponse } from '@twt/contracts';
+import { encryption, member as memberDomain } from '@twt/domain';
+import { captureLogger } from '@twt/logger';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { encryptDeathCertificateReviewField } from '../../../src/modules/claims/death-certificate-crypto.js';
+import { monthYearOf } from '../../../src/modules/public-pages/handlers.js';
+import { __resetDirectoryAbuseCounters } from '../../../src/modules/public-pages/index.js';
+import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
+import { seedDrives, setMode, setPublicationEnabled } from './_fixture.js';
+
+const ROUTE = (pariwarId: string, qs = ''): string => `/api/v1/p/${pariwarId}/public-pages/in-memoriam${qs}`;
+const EMPTY = '{"items":[],"hasMore":false}';
+
+/** Run raw SQL as the suite's superuser (RLS bypassed), committed. */
+async function exec(t: TestApp, text: string, params: unknown[]): Promise<void> {
+  const c = await t.pool.connect();
+  try {
+    await c.query(text, params);
+  } finally {
+    c.release();
+  }
+}
+
+/** The drive claim's CURRENT certificate, ACCEPTED with `date` (a real Tier-1 envelope). */
+async function seedAcceptedCertificate(t: TestApp, pariwarId: string, claimCaseId: string, memberId: string, date: string) {
+  const docId = randomUUID();
+  const uploadId = randomUUID();
+  const key = `pariwar/${pariwarId}/claim/${claimCaseId}/death_certificate/${docId}/${uploadId}`;
+  await exec(
+    t,
+    `INSERT INTO claim_documents (claim_document_id, claim_case_id, pariwar_id, document_type, storage_object_key,
+       content_type, byte_size, parity_outcome, parity_flags, ocr_confidence, verifier_review_required)
+     VALUES ($1, $2, $3, 'death_certificate', $4, 'application/pdf', 1024, 'match', '{}'::jsonb, 0.9, false)`,
+    [docId, claimCaseId, pariwarId, key],
+  );
+  await exec(
+    t,
+    `INSERT INTO claim_death_certificate_uploads (upload_id, claim_case_id, pariwar_id, deceased_member_id, claim_document_id,
+       storage_object_key, content_type, byte_size, channel, uploaded_by_actor_id, uploaded_at, parity_outcome, parity_flags, ocr_confidence)
+     VALUES ($1, $2, $3, $4, $5, $6, 'application/pdf', 1024, 'member_app', NULL, now(), 'match', '{}'::jsonb, 0.9)`,
+    [uploadId, claimCaseId, pariwarId, memberId, docId, key],
+  );
+  const ct = await encryptDeathCertificateReviewField(date, pariwarId, t.deps.encryption);
+  await exec(
+    t,
+    `INSERT INTO claim_death_certificate_reviews (claim_case_id, pariwar_id, deceased_member_id, upload_id, verdict,
+       accepted_date_ciphertext, register_check, note_ciphertext, decided_by_actor_id, decided_by_display)
+     VALUES ($1, $2, $3, $4, 'accepted', $5, 'matches', $6, $7, 'Test District Admin')`,
+    [claimCaseId, pariwarId, memberId, uploadId, ct, 'enc:v1:note', randomUUID()],
+  );
+}
+
+/** The member's posting at a school (back-dated a year — before any drive instant). */
+async function seedSchoolPosting(t: TestApp, pariwarId: string, memberId: string, district: string, school: string) {
+  const wp = randomUUID();
+  await exec(t, `INSERT INTO workplace_districts (pariwar_id, district) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [pariwarId, district]);
+  await exec(
+    t,
+    `INSERT INTO workplaces (workplace_id, pariwar_id, kind, name, district, source, created_by_actor_id)
+     VALUES ($1, $2, 'school', $3, $4, 'staff', $5)`,
+    [wp, pariwarId, school, district, randomUUID()],
+  );
+  await exec(
+    t,
+    `INSERT INTO member_postings (posting_id, member_id, pariwar_id, district, is_retirement, workplace_id, created_at)
+     VALUES ($1, $2, $3, $4, false, $5, now() - interval '5 days')`,
+    [randomUUID(), memberId, pariwarId, district, wp],
+  );
+}
+
+describe.skipIf(!hasDatabase)('public In Memoriam route (Story 11b.6)', { timeout: 30000 }, () => {
+  beforeEach(() => {
+    __resetDirectoryAbuseCounters();
+  });
+
+  it('PRESENCE + the exact key set: the full name and the district; ⛔ no id, token, ciphertext, count', async () => {
+    const t = await createTestApp();
+    try {
+      const { pariwarId } = await seedDrives(t, [{ legalName: 'Rajesh Kumar Sharma', district: 'Lucknow', poolState: 'live', authorised: true }]);
+      const res = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      expect(res.statusCode).toBe(200);
+      const body = PublicInMemoriamResponse.parse(res.json());
+      expect(body).toEqual({ items: [{ name: 'Rajesh Kumar Sharma', district: 'Lucknow' }], hasMore: false });
+      expect(Object.keys(res.json() as object).sort()).toEqual(['hasMore', 'items']);
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('the widened line (`-625` Q3): the month and year of death (⛔ the DAY never crosses) and the school, from the same posting', async () => {
+    const t = await createTestApp();
+    try {
+      const { pariwarId, claimCaseIds, memberIds } = await seedDrives(t, [{ legalName: 'Sita Devi', poolState: 'closed', authorised: true }]);
+      await seedSchoolPosting(t, pariwarId, memberIds[0]!, 'Jaipur', 'Govt. Sr. Sec. School, Sanganer');
+      await seedAcceptedCertificate(t, pariwarId, claimCaseIds[0]!, memberIds[0]!, '2026-03-14');
+      // The fixture closed the drive 2 days ago; the posting is 5 days old ⇒ it is the posting as at the close.
+      const res = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({
+        items: [{ name: 'Sita Devi', district: 'Jaipur', deathMonthYear: '2026-03', workplaceName: 'Govt. Sr. Sec. School, Sanganer' }],
+        hasMore: false,
+      });
+      expect(res.body).not.toContain('2026-03-14');
+      expect(res.body).not.toContain('14');
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('`-625` Q2 B — the Pariwar’s name form: shielded ⇒ first name + initial; a MONONYM under it is LEFT OUT, shown whole under full name', async () => {
+    const t = await createTestApp();
+    try {
+      const { pariwarId } = await seedDrives(t, [
+        { legalName: 'Rajesh Kumar Sharma', poolState: 'live', authorised: true },
+        { legalName: 'Kamla', poolState: 'live', authorised: true },
+      ]);
+      const full = (await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) })).json() as PublicInMemoriamResponse;
+      expect(full.items.map((i) => i.name).sort()).toEqual(['Kamla', 'Rajesh Kumar Sharma']);
+      await setMode(t, pariwarId, 'shielded_name');
+      const shielded = (await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) })).json() as PublicInMemoriamResponse;
+      expect(shielded.items.map((i) => i.name)).toEqual(['Rajesh S.']);
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('⛔ the erasure sentinel and an undecryptable name are LEFT OUT — ⛔ never a blank or placeholder line; the rest stay', async () => {
+    const t = await createTestApp();
+    try {
+      const { pariwarId, memberIds } = await seedDrives(t, [
+        { legalName: 'Asha Verma', poolState: 'live', authorised: true },
+        { legalName: 'Erased Person', poolState: 'live', authorised: true },
+        { legalName: 'Corrupt Envelope', poolState: 'live', authorised: true },
+      ]);
+      await exec(t, `UPDATE member_kyc_profiles SET name_ciphertext = $1 WHERE member_id = $2`, [
+        await encryption.encryptKycField(memberDomain.ANONYMIZED_SENTINEL, pariwarId, t.deps.encryption),
+        memberIds[1],
+      ]);
+      await exec(t, `UPDATE member_kyc_profiles SET name_ciphertext = 'not-a-valid-ciphertext' WHERE member_id = $1`, [memberIds[2]]);
+      const res = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ items: [{ name: 'Asha Verma' }], hasMore: false });
+      expect(res.body).not.toContain('anonymized');
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('⭐ the FOUR empty causes answer the IDENTICAL bytes — the hold off, the switch off, the inert Pariwar, nobody listed', async () => {
+    const off = await createTestApp({ env: { IN_MEMORIAM_ENABLED: '0' } });
+    const t = await createTestApp();
+    try {
+      expect(off.deps.config.inMemoriamEnabled).toBe(false);
+      expect(t.deps.config.inMemoriamEnabled).toBe(true);
+      const listed = await seedDrives(t, [{ legalName: 'Asha Verma', poolState: 'live', authorised: true }]);
+      // PRESENCE first: the same Pariwar names Asha on the ON app.
+      expect((await t.app.inject({ method: 'GET', url: ROUTE(listed.pariwarId) })).json()).toEqual({
+        items: [{ name: 'Asha Verma' }],
+        hasMore: false,
+      });
+      const holdOff = await off.app.inject({ method: 'GET', url: ROUTE(listed.pariwarId) });
+      const pulled = await seedDrives(t, [{ legalName: 'Asha Verma', poolState: 'live', authorised: true }]);
+      await setPublicationEnabled(t, pulled.pariwarId, false);
+      const switchOff = await t.app.inject({ method: 'GET', url: ROUTE(pulled.pariwarId) });
+      const inert = await seedDrives(t, [{ legalName: 'Asha Verma', poolState: 'live' }]);
+      const inertRes = await t.app.inject({ method: 'GET', url: ROUTE(inert.pariwarId) });
+      const nobody = await t.app.inject({ method: 'GET', url: ROUTE(randomUUID()) });
+      for (const r of [holdOff, switchOff, inertRes, nobody]) {
+        expect(r.statusCode).toBe(200);
+        expect(r.body).toBe(EMPTY);
+      }
+    } finally {
+      await teardown(off);
+      await teardown(t);
+    }
+  });
+
+  it('AC12 — the inert state is LOGGED (server only) and the response bytes are the same with and without the log', async () => {
+    const t = await createTestApp();
+    const cap = captureLogger();
+    const restore = cap.install();
+    try {
+      const inert = await seedDrives(t, [{ legalName: 'Asha Verma', poolState: 'live' }]);
+      // Pinned, but nobody accepted ⇒ empty for a PER-MEMBER reason ⇒ ⛔ no inert line.
+      const pinned = await seedDrives(t, [
+        { legalName: 'Pinned Holder', poolState: 'spawned', authorised: true },
+        { legalName: 'Never Accepted', poolState: 'live' },
+      ]);
+      cap.clear();
+      const a = await t.app.inject({ method: 'GET', url: ROUTE(inert.pariwarId) });
+      expect(cap.find('in-memoriam: PROVISIONING-INERT')).toHaveLength(1);
+      cap.clear();
+      const b = await t.app.inject({ method: 'GET', url: ROUTE(pinned.pariwarId) });
+      expect(cap.find('in-memoriam: PROVISIONING-INERT')).toHaveLength(0);
+      expect(a.body).toBe(EMPTY);
+      expect(b.body).toBe(EMPTY);
+      expect(a.body).not.toContain('INERT');
+    } finally {
+      restore();
+      await teardown(t);
+    }
+  });
+
+  it('AC3 — paging: `hasMore` from the look-ahead; past the end is 200 empty; ⛔ no total', async () => {
+    const t = await createTestApp();
+    try {
+      const { pariwarId } = await seedDrives(t, [
+        { legalName: 'Asha Verma', poolState: 'live', authorised: true },
+        { legalName: 'Bina Rao', poolState: 'live', authorised: true },
+      ]);
+      const p1 = (await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, '?limit=1&page=1') })).json() as PublicInMemoriamResponse;
+      const p2 = (await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, '?limit=1&page=2') })).json() as PublicInMemoriamResponse;
+      const p3 = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, '?limit=1&page=3') });
+      expect(p1.items).toHaveLength(1);
+      expect(p1.hasMore).toBe(true);
+      expect(p2.items).toHaveLength(1);
+      expect(p2.hasMore).toBe(false);
+      expect(new Set([p1.items[0]!.name, p2.items[0]!.name])).toEqual(new Set(['Asha Verma', 'Bina Rao']));
+      expect(p3.statusCode).toBe(200);
+      expect(p3.body).toBe(EMPTY);
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('AC3 — the district filter (exact, trimmed, case-folded)', async () => {
+    const t = await createTestApp();
+    try {
+      const { pariwarId } = await seedDrives(t, [
+        { legalName: 'Asha Verma', district: 'Jaipur', poolState: 'live', authorised: true },
+        { legalName: 'Bina Rao', district: 'Kota', poolState: 'live', authorised: true },
+      ]);
+      const r = (await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, '?district=%20jaipur%20') })).json();
+      expect(r).toEqual({ items: [{ name: 'Asha Verma', district: 'Jaipur' }], hasMore: false });
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('AC3 — refusals: an unknown parameter, `format=csv`, `name`, a limit over the cap, a page past the horizon ⇒ 400', async () => {
+    const t = await createTestApp();
+    try {
+      const pariwarId = randomUUID();
+      for (const qs of ['?format=csv', '?all=1', '?name=Asha', '?limit=51', '?page=201', '?page=0', '?sort=district']) {
+        const r = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, qs) });
+        expect(r.statusCode, qs).toBe(400);
+      }
+      expect((await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, '?limit=50&page=200') })).statusCode).toBe(200);
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('`monthYearOf` keeps the month and year and refuses anything that is not a real `YYYY-MM-DD`', () => {
+    expect(monthYearOf('2026-03-14')).toBe('2026-03');
+    expect(monthYearOf(' 2025-12-31 ')).toBe('2025-12');
+    for (const bad of ['2026-13-01', '2026-03', '14-03-2026', '2026-3-14', '', 'garbage', '2026-03-32']) {
+      expect(monthYearOf(bad), bad).toBeNull();
+    }
+  });
+});

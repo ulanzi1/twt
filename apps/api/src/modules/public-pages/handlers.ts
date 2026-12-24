@@ -31,6 +31,9 @@ import {
   NOMINEE_BANK_DECRYPT_FAILED_SENTINEL,
   PUBLIC_DIRECTORY_PAGE_HORIZON,
   PUBLIC_SURFACE_PAGE_SIZE_DEFAULT,
+  type PublicInMemoriamEntry,
+  type PublicInMemoriamQuery,
+  type PublicInMemoriamResponse,
   type PublicDirectoryEntry,
   type PublicDirectoryQuery,
   type PublicDirectoryResponse,
@@ -67,6 +70,7 @@ import { getLogger } from '@twt/logger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
+import { decryptDeathCertificateReviewField } from '../claims/death-certificate-crypto.js';
 import { decryptNomineeBankFieldSoft } from '../claims/nominee-bank-crypto.js';
 import { DIRECTORY_DECRYPT_CONCURRENCY, mapWithConcurrency } from '../kyc/bounded-decrypt.js';
 import {
@@ -86,6 +90,8 @@ export const PUBLIC_DIRECTORY_PAGE_SIZE_DEFAULT = PUBLIC_SURFACE_PAGE_SIZE_DEFAU
 export interface PublicPagesHandlers {
   memberDirectory(request: FastifyRequest): Promise<PublicDirectoryResponse>;
   sahyogDrive(request: FastifyRequest): Promise<PublicSahyogDriveResponse>;
+  /** Story 11b.6 — the public In Memoriam roll. A collection: an empty roll is `{ items: [], hasMore: false }`. */
+  inMemoriam(request: FastifyRequest): Promise<PublicInMemoriamResponse>;
   /**
    * ⚠ THE ONLY HANDLER IN THIS MODULE THAT TAKES `reply`, and it is not a style drift: this is the
    * first SINGLE-ITEM route here, so it is the first that can legitimately answer 404. The two
@@ -560,6 +566,150 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
 
         ok = true;
         return { items, page, limit, total };
+      } finally {
+        await closeScopeTx(scopeTx, ok);
+      }
+    },
+    /**
+     * `GET /api/v1/p/:pariwarId/public-pages/in-memoriam` — one page of the public In Memoriam roll. Story 11b.6
+     * (AC1 (iv)(v), AC2, AC3, AC12); Trustee-ratified `2026-12-24-625` / `-626`; the build is `2026-12-24-627`.
+     *
+     * ⛔ DELIBERATELY UNAUTHENTICATED — defended by the SAME five controls as the two collection routes above, reused
+     * UNCHANGED (`routes.ts` header, `login-wall.spec.ts` allowlist entry). ⛔ This doc-block does not restate the list.
+     *
+     * ⭐ ORDER: the go-live hold (`IN_MEMORIAM_ENABLED`, IM9) — checked before any read, so an off roll costs nothing —
+     * then the per-Pariwar switch, the abuse counter, the domain read (the basis and the finding rule in SQL), and only
+     * then the bounded decrypts. ⭐ Every empty cause — the hold off, the switch off, the inert Pariwar, nobody listed —
+     * answers the IDENTICAL `{ items: [], hasMore: false }` (⛔ a differently-shaped answer would be an oracle).
+     *
+     * ⭐ AN ENTRY WHOSE NAME CANNOT BE RESOLVED IS LEFT OUT (`-627` item 3) — ⛔ never a blank line, ⛔ never a placeholder:
+     * no KYC profile, a bad envelope, the erasure sentinel, or a mononym under a Pariwar's shielded form (`-145` RD3).
+     * ⚠ The INVERSE of `/sahyog`, which keeps a nameless ROW: there the row carries a drive; here a line is ONLY a name.
+     * ⚠ A KMS OUTAGE is ⛔ not a bad envelope — it re-throws (the public app's 503 outage view), so an outage is ⛔ never
+     * served, and edge-cached, as an empty roll.
+     */
+    async inMemoriam(request: FastifyRequest): Promise<PublicInMemoriamResponse> {
+      const { pariwarId: pariwarIdStr } = request.params as { pariwarId: string };
+      const query = request.query as PublicInMemoriamQuery;
+      const page = query.page ?? 1;
+      const limit = query.limit ?? poolDomain.IN_MEMORIAM_PAGE_SIZE_DEFAULT;
+      const offset = (page - 1) * limit;
+      const pariwarId = ids.pariwarId(pariwarIdStr);
+      const now = deps.clock();
+
+      // ⭐ IM9 — the go-live hold. FIRST, and before a transaction opens: an off roll must cost nothing. (The story's
+      // Task 4 wrote "switch → env"; the order changes ⛔ nothing a caller can see — both answer the same body.)
+      if (!deps.config.inMemoriamEnabled) return { items: [], hasMore: false };
+
+      const scopeTx = await openScopeTx(deps, pariwarIdStr);
+      let ok = false;
+      try {
+        // ⭐ THE PER-PARIWAR PUBLICATION SWITCH — THE operational control (`-160` cl.4(e)); the SAME switch
+        // `/members` and `/sahyog` read (`-155` cl.3: Row 17's posture extends to 11b.6).
+        const publicationEnabled = await memberDomain.resolveDirectoryPublicationEnabled(scopeTx.tx, pariwarId);
+        if (!publicationEnabled) {
+          ok = true;
+          return { items: [], hasMore: false };
+        }
+
+        // ── Anti-enumeration detection — its OWN counter partition (IM6). A signal, ⛔ not a block. ─────────────
+        evaluateDirectoryAbuse(deps, abuseRules, {
+          key: request.ip,
+          surface: 'in-memoriam',
+          pariwarId: pariwarIdStr,
+          traceId: request.requestContext.traceId ?? null,
+          page,
+          limit,
+          at: now,
+        });
+
+        // ⭐ `-625` Q2 B — the name in the Pariwar's public form, as `/sahyog`. Resolved ONCE per request.
+        const mode = await kyc.resolvePublicNamePresentationMode(scopeTx.tx, pariwarId);
+
+        const roll = await poolDomain.listInMemoriamRoll(scopeTx.tx, pariwarId, {
+          limit,
+          offset,
+          now,
+          ...(query.district === undefined ? {} : { district: query.district }),
+        });
+
+        // ⭐ AC12 — the inert state is OBSERVABLE in server logs, ⛔ never in the response.
+        if (roll.entries.length === 0) await logInMemoriamInertState(scopeTx.tx, pariwarId, now);
+
+        // ⚠ A KMS outage is classified ONCE for the request (`withKmsOutageClassification`), so it re-throws.
+        const outageAwareEncryption = withKmsOutageClassification(deps.encryption);
+
+        const resolved = await mapWithConcurrency(
+          roll.entries,
+          DIRECTORY_DECRYPT_CONCURRENCY,
+          async (entry): Promise<PublicInMemoriamEntry | null> => {
+            // ⛔ The catch lives INSIDE `fn`: `mapWithConcurrency` propagates a rejection and would take the page down.
+            if (entry.nameCiphertext === null) return null;
+
+            let storedName: string;
+            try {
+              storedName = await encryption.decryptKycField(entry.nameCiphertext, pariwarId, outageAwareEncryption);
+            } catch (err) {
+              if (err instanceof KmsOutageError) throw err;
+              request.log.error({ err }, 'in-memoriam: name decrypt failed — leaving the entry out');
+              return null;
+            }
+            // ⭐ THE ERASURE BACKSTOP, copied from `sahyogVivran`: `anonymizeMember` re-encrypts the `[anonymized]`
+            // sentinel IN PLACE, so the decrypt SUCCEEDS — ⛔ an empty-name guard does not catch it.
+            if (storedName === memberDomain.ANONYMIZED_SENTINEL) {
+              request.log.warn('in-memoriam: erasure sentinel reached the name decrypt — leaving the entry out');
+              return null;
+            }
+            // ⭐ `resolvePublicMemberName` with the Pariwar's mode — ⛔ never `resolvePoolIdentity()` (it hard-codes
+            // the shielded form) and ⛔ never a literal mode. Inside the guard: a throw must ⛔ not 500 the page.
+            let name: string | null;
+            try {
+              name = normalisePublicName(kyc.resolvePublicMemberName(mode, storedName));
+            } catch (err) {
+              request.log.error({ err }, 'in-memoriam: name resolution failed — leaving the entry out');
+              return null;
+            }
+            if (name === null) return null;
+
+            // ⭐ `-625` Q3 — the month and year of death. Decrypted ONLY for an entry that will be shown (basis held
+            // in SQL; the name resolved). The DAY ⛔ never leaves this closure: `YYYY-MM-DD` → `YYYY-MM`.
+            let deathMonthYear: string | null = null;
+            if (entry.certificateDateCiphertext !== null) {
+              try {
+                const plain = await decryptDeathCertificateReviewField(
+                  entry.certificateDateCiphertext,
+                  pariwarId,
+                  outageAwareEncryption,
+                );
+                deathMonthYear = monthYearOf(plain);
+                if (deathMonthYear === null) {
+                  request.log.warn('in-memoriam: accepted date is not YYYY-MM-DD — showing no date');
+                }
+              } catch (err) {
+                if (err instanceof KmsOutageError) throw err;
+                request.log.error({ err }, 'in-memoriam: date decrypt failed — showing no date');
+              }
+            }
+
+            // ⭐ An absent detail is an ABSENT KEY — ⛔ never `null`, ⛔ never `''` (`-627` item 13). ⚠ `.trim() || …`,
+            // ⛔ not `=== ''`: a whitespace-only value would pass `.min(1)` and render a blank.
+            const district = entry.district?.trim();
+            const workplaceName = entry.workplaceName?.trim();
+            return {
+              name,
+              ...(district ? { district } : {}),
+              ...(deathMonthYear === null ? {} : { deathMonthYear }),
+              ...(workplaceName ? { workplaceName } : {}),
+              // ⚠ `designation` — ⛔ no storage yet; row `3-20` owes the read (`-626` dated line). Absent for all.
+            };
+          },
+        );
+
+        ok = true;
+        return {
+          items: resolved.filter((e): e is PublicInMemoriamEntry => e !== null),
+          hasMore: roll.hasMore,
+        };
       } finally {
         await closeScopeTx(scopeTx, ok);
       }
@@ -1459,6 +1609,41 @@ async function logNamePublicationBasisAbsence(
       { component: 'public-pages', err },
       'sahyog-drive: name-publication-basis diagnostic failed — rendering is unaffected',
     );
+  }
+}
+
+/**
+ * `YYYY-MM-DD` → `YYYY-MM`, or `null` for anything else. ⭐ Story 11b.6 (`-625` item 5): the month and year of death are
+ * public on In Memoriam; the DAY is ⛔ never sent. Exported for the unit test.
+ */
+export function monthYearOf(isoDate: string): string | null {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.exec(isoDate.trim());
+  return m === null ? null : `${m[1]}-${m[2]}`;
+}
+
+/**
+ * ⭐ Story 11b.6 AC12 — WHY is the roll empty? Logged server-side ONLY, ⛔ never in the response (the response for every
+ * empty cause is the same bytes). Called only when the roll came back empty: ONE query, then nothing.
+ *
+ * ⛔ Deliberately NOT `logNamePublicationBasisAbsence` below: that one fires only on rows that came back UNNAMED, and the
+ * roll's basis is in WHERE, so an unauthorised member never comes back at all — it would ⛔ never fire here.
+ * ⛔ BEST-EFFORT: telemetry about a page already resolved must ⛔ never fail it.
+ */
+async function logInMemoriamInertState(
+  tx: Parameters<typeof poolDomain.isSahyogDrivePublicationClausePinned>[0],
+  pariwarId: ids.PariwarId,
+  now: Date,
+): Promise<void> {
+  try {
+    const clausePinned = await poolDomain.isSahyogDrivePublicationClausePinned(tx, pariwarId, now);
+    if (!clausePinned) {
+      getLogger().info(
+        { component: 'public-pages', pariwarId },
+        'in-memoriam: PROVISIONING-INERT — no effective T&C version in this Pariwar pins the posthumous publication clause, so nobody can be listed (Story 11b.6 AC12; expected until the clause is minted and pinned)',
+      );
+    }
+  } catch (err) {
+    getLogger().error({ component: 'public-pages', err }, 'in-memoriam: inert-state diagnostic failed — rendering is unaffected');
   }
 }
 

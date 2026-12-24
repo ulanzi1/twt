@@ -106,8 +106,10 @@ export function loadDirectoryAbuseRules(path = resolveRulesPath()): DirectoryAbu
  *      a line SUPPRESSED the `/sahyog` line for the next 60 seconds entirely.
  * ⚠ The abuse-rules YAML already recognised the per-surface problem — but only for the INACTIVE
  * `district_query_volume` rule. The reasoning applies with equal force to the three ACTIVE ones.
+ * ⭐ Dated 2026-12-24 (Story 11b.6, IM6): a THIRD caller, the In Memoriam roll — its own partition, for the same three
+ * reasons (a public, unauthenticated, paginated list the abuse rules would otherwise not see at all).
  */
-export type DirectorySurface = 'member-directory' | 'sahyog-drive';
+export type DirectorySurface = 'member-directory' | 'sahyog-drive' | 'in-memoriam';
 
 export interface DirectoryRequestSignal {
   /** The visitor key — `request.ip` under `trustProxy`. ⚠ Trustworthy only behind the SSR hop. */

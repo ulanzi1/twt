@@ -113,6 +113,16 @@ export interface ApiConfig {
    * Its closure is launch-gate Row 41's (MA12): ⛔ turn it on in production before that row closes.
    */
   readonly memorialAuthorshipEnabled: boolean;
+  /**
+   * ⭐ Story 11b.6 (IM9, `2026-12-24-627` item 9) — the public In Memoriam roll's go-live hold, OFF by default
+   * (`IN_MEMORIAM_ENABLED=1` turns it on; the `MEMORIAL_AUTHORSHIP_ENABLED` shape). Off ⇒ `GET …/public-pages/in-memoriam`
+   * answers the SAME `{ items: [], hasMore: false }` a genuinely empty roll returns (⛔ no oracle). ⚠ ⛔ NOT a consent
+   * mechanism and ⛔ NOT a second kill switch: the per-Pariwar publication switch stays THE operational control
+   * (`-160` cl.4(e)). WHY it exists: pinning counsel's clause for `/sahyog` lights the roll in the same instant (one
+   * predicate) — without this hold the roll would go live un-audited. Its closure: roster Rows 73 (f) / 74 (j) re-run over
+   * this surface. ⛔ Turn it on in production only after they close.
+   */
+  readonly inMemoriamEnabled: boolean;
   /** Member LOGIN-OTP TTL (Story 3.2, §2.2 line 1370 — 5 min, distinct from the 3-min step-up TTL). */
   readonly loginOtpTtlMs: number;
   /**
@@ -417,6 +427,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     stepUpOtpTtlMs: intEnv(env, 'STEP_UP_OTP_TTL_MS', 3 * MINUTE),
     stepUpElevatedMs: intEnv(env, 'STEP_UP_ELEVATED_MS', 5 * MINUTE),
     memorialAuthorshipEnabled: env['MEMORIAL_AUTHORSHIP_ENABLED'] === '1',
+    inMemoriamEnabled: env['IN_MEMORIAM_ENABLED'] === '1',
     loginOtpTtlMs: intEnv(env, 'LOGIN_OTP_TTL_MS', 5 * MINUTE),
     dataExportDeliveryOtpTtlMs: intEnv(env, 'DATA_EXPORT_DELIVERY_OTP_TTL_MS', 60 * MINUTE),
     memberAccessTtlMs: intEnv(env, 'MEMBER_ACCESS_TTL_MS', 15 * MINUTE),

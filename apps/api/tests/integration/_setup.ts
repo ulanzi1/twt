@@ -123,6 +123,9 @@ const TEST_ENV: NodeJS.ProcessEnv = {
   // Story 11b.4 (MA17) — the family memorial's server switch is ON in the suite (OFF by default in production);
   // `memorial-switch-off.spec.ts` turns it off locally to prove AC19.
   MEMORIAL_AUTHORSHIP_ENABLED: '1',
+  // Story 11b.6 (IM9) — the In Memoriam roll's go-live hold is ON in the suite (OFF by default in production);
+  // `public-pages/in-memoriam.spec.ts` turns it off locally to prove the env-off body.
+  IN_MEMORIAM_ENABLED: '1',
 };
 
 export function testConfig(extra: NodeJS.ProcessEnv = {}): ApiConfig {

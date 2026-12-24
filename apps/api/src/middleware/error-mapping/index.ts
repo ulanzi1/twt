@@ -64,6 +64,8 @@ import {
   ModerationEvidenceRefInvalidError,
   ModerationRationaleRequiredError,
   ModerationReasonCodeInvalidError,
+  ModerationReasonReservedForFraudBanError,
+  ModerationRestoreRefusedBanStandsError,
   ModerationStateError,
   NewsPostAuthorReviewerError,
   NewsPostBilingualRequiredError,
@@ -402,6 +404,20 @@ export function errorMappingHandler(
     return;
   }
   if (error instanceof ModerationRationaleRequiredError) {
+    void reply.status(422).send(error.toErrorResponse(requestId));
+    return;
+  }
+  // Story 6.22d (AC7, AC12):
+  //   ModerationRestoreRefusedBanStandsError    → 409 member_moderation.restore_refused_ban_stands (a restore from
+  //                                               terminated while a Trust ban stands — the Super Admin lifts first;
+  //                                               a state objection, like `invalid_state`)
+  //   ModerationReasonReservedForFraudBanError  → 422 member_moderation.reason_reserved_for_fraud_ban (`financial-fraud`
+  //                                               sent to the ordinary route — the ban path alone uses it)
+  if (error instanceof ModerationRestoreRefusedBanStandsError) {
+    void reply.status(409).send(error.toErrorResponse(requestId));
+    return;
+  }
+  if (error instanceof ModerationReasonReservedForFraudBanError) {
     void reply.status(422).send(error.toErrorResponse(requestId));
     return;
   }

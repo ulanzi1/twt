@@ -154,6 +154,12 @@ export function createMemberModerationHandlers(deps: AppDeps) {
     //      action is not legal right now" (a state objection), pinned by a live-DB regression test
     //      (`member-moderation.spec.ts`, "a request invalid on BOTH axes... pins the check ORDER").
     memberDomain.moderation.assertReasonCodeAppliesTo(body.reason_code, action);
+    // (0a′) ⭐ Story 6.22d (AC12) — a ground RESERVED to the fraud register's ban (`financial-fraud`, `-623` Q4 A) is refused on
+    //       the ordinary route, BEFORE any write: only the ban's imposing act may end a membership on it. After (0a), so a code
+    //       that cannot justify this action at all keeps its own 422.
+    if (memberDomain.moderation.reasonCodeMeta(body.reason_code)?.reservedTo === 'fraud_ban') {
+      throw new memberDomain.moderation.ModerationReasonReservedForFraudBanError(body.reason_code);
+    }
 
     // (0b) ⭐ CODE-REVIEW FOLLOW-UP (Story 10.20, chunk 2) — an EARLY, non-authoritative legality
     //      fast-fail, on the per-request scope tx already open for (0). Without this, every plaintext
@@ -765,6 +771,8 @@ export function createMemberModerationHandlers(deps: AppDeps) {
           // ⚖ Q6-ratified guidance, passed through UNCHANGED. ⛔ The server never substitutes a
           // value for a restore ground's `null` — that null IS the ratified answer.
           ordinarily_results_in: m.ordinarilyResultsIn,
+          // Story 6.22d (AC12) — KEPT in the list (the history label resolves it); the action dropdown omits a reserved code.
+          ...(m.reservedTo !== undefined ? { reserved_to: m.reservedTo } : {}),
         })),
       };
     },

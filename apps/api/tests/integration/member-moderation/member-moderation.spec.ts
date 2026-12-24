@@ -837,12 +837,14 @@ describe.skipIf(!hasDatabase)('member moderation — E2E (:5433)', () => {
 
   // ── Reason-codes registry read (code-review follow-up) ───────────────────────────────────────
 
-  it('the reason-codes registry read returns all 10 codes with appliesTo + label, matching the write-path 422', async () => {
+  it('the reason-codes registry read returns all 11 codes with appliesTo + label, matching the write-path 422', async () => {
     const { p, client } = await scenario();
     const res = await client.inject({ method: 'GET', url: `/api/v1/p/${p}/moderation/reason-codes` });
     expect(res.statusCode).toBe(200);
     const items = (res.json() as { items: Array<Record<string, unknown>> }).items;
-    expect(items).toHaveLength(10);
+    // Story 6.22d (AC12) — 10 → 11: `financial-fraud`, KEPT in the list with `reserved_to: 'fraud_ban'` (the only reserved code).
+    expect(items).toHaveLength(11);
+    expect(items.filter((i) => i.reserved_to !== undefined).map((i) => [i.code, i.reserved_to])).toEqual([['financial-fraud', 'fraud_ban']]);
 
     const restoreOnly = items.find((i) => i.code === 'moderation-error');
     expect(restoreOnly?.applies_to).toEqual(['restore']);

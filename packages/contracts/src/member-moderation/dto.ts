@@ -369,6 +369,12 @@ export const ReasonCodeMetaDto = z
      * guidance — and the UI renders NOTHING there: not "n/a", not an empty chip.
      */
     ordinarily_results_in: ModerationAction.nullable(),
+    /**
+     * Story 6.22d (AC12) — present iff the code may be used ONLY by a named path: `'fraud_ban'` ⇒ only the fraud register's
+     * imposing act (`financial-fraud`). The ordinary route refuses it (422 `member_moderation.reason_reserved_for_fraud_ban`);
+     * the action dropdown omits it; the history label still resolves it. OPTIONAL so every other code's shape is unchanged.
+     */
+    reserved_to: z.enum(['fraud_ban']).optional(),
   })
   .strict();
 export type ReasonCodeMetaDto = z.output<typeof ReasonCodeMetaDto>;

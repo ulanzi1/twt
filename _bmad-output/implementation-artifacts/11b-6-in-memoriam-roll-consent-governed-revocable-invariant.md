@@ -371,7 +371,7 @@ approval until a finding — is ruled but unbuilt, row `6-22f`; even built, it d
 allowed on a claim in any state; (2) once a drive is `live`, `flagClaimForFraudInvestigation` → `recordFraudFinding` can land; (3) an
 `approved` claim is ⛔ not closable and the finding moves ⛔ no pool (N5); (4) ⛔ nothing retracts a pool (forward-only reducer,
 projector-written `current_state`, ⛔ no DELETE grant, migration 0071); (5) `/sahyog` keeps naming the member. ⚠ **LATENT** only because no
-pool ever opens today (PREMISE 5). The same case is already deferred as row `6-22c` (*"a claim committed before the finding"*) —
+pool ever opens today (PREMISE 5). The same case is already carried by sprint row `6-22c` (backlog; `-438` item 1, DL0: *"a claim already `approved` / `settled` when the member is found alive (N4, N5 — a drive raised for a living member"*) —
 cross-reference it, ⛔ do ⛔ not file a second obligation for the same fix.
 - ⭐ **(a)** Record `11b.6-D1` in `deferred-work.md` (Trigger: a producer of `pool.opened_for_contributions` ships, or the IMP4 ruling),
   pointing at `6-22c`; ⛔ not fixed here (changing what `/sahyog` shows is a narrowing — the Panel's, footgun #89); offer it to the Panel
@@ -383,7 +383,7 @@ cross-reference it, ⛔ do ⛔ not file a second obligation for the same fix.
 | | The question (plain words) | The one fact that decides it | Options (each with its cost) | Our reading |
 |---|---|---|---|---|
 | **IMP1** | Who appears on the roll? | Every person who would appear is ALREADY named, on the same permission, on the Sahyog Drive page — and today ⛔ no one appears on either page (counsel's clause is unpinned, and ⛔ no drive has ever opened). | **A** — the Trust approved the claim for their death and its Sahyog Drive has opened (an opened drive is ⛔ never withdrawn), and ⛔ never anyone the Trust has found alive after that claim was made. *Cost:* a member who died but whose claim was refused (an excluded cause, a lapse), or for whom ⛔ no claim was ever filed, is ⛔ never remembered here; and the drive page itself keeps naming a member later found alive unless IMP4 (if routed) rules otherwise. · **B** — only once the drive has closed (the architecture's own timing: *"Cycle close … In Memoriam updated"*). *Cost:* a name appears days later than on the drive page; nothing closes a drive in the code yet, so the roll stays empty until that ships. · **C** — only once the drive's money has been paid out. *Cost:* weeks later; nothing settles a drive in the code yet, so the roll stays empty until that ships. · **D** — from the day a claim is filed. *Cost:* a living member wrongly reported appears on a public memorial; ⛔ not recommended. | **A** — it adds no new person to what is public, and keeps refused claims private (the rulebook's §6.5). |
-| **IMP2** | What name appears, and in what form? | This roll has held "first name + last initial" since August 2026 by the authors' choice, ⛔ never by your ruling — and the shielded form you ratified in August (`-145` RD3 / `-146`) drops a one-word name to nothing. ⚠ Argue from the matrix's grounds (1) and (3), ⛔ never ground (2) (`/members`) — the matrix requires it; and say plainly that both grounds argue FOR the full name on the drive page: ground (1) (verification) has ⛔ no purpose on a memorial, and ground (3) (the one-word-name gap) is met by A's "shown whole" sub-choice. | **A** — first name + last initial; a one-word name is dropped (⛔ not shown) or shown whole — say which. *Cost:* the roll and the drive page show the same person differently; one-word names are lost or shown in full. · **B** — the Pariwar's chosen form, as on the drive page (full name by default). *Cost:* a THIRD permanent public place carrying the full legal name of every listed member (after the drive page's archive and the per-claim Sahyog Vivran page). · **C** — ⛔ no names (no roll). | **A**, one-word names shown whole — *to be drafted with BigDev at Task 0.2.* |
+| **IMP2** | What name appears, and in what form? | This roll has held "first name + last initial" since August 2026 by the authors' choice, ⛔ never by your ruling — and the shielded form you ratified in August (`-145` RD3 / `-146`) drops a one-word name to nothing. ⚠ Argue from the matrix's grounds (1) and (3), ⛔ never ground (2) (`/members`) — the matrix requires it; and say plainly that both grounds argue FOR the full name on the drive page: ground (1) (verification) has ⛔ no purpose on a memorial, and ground (3) (the one-word-name gap) is met by A's "shown whole" sub-choice. | **A** — first name + last initial; a one-word name is dropped (⛔ not shown) or shown whole — say which. *Cost:* the roll and the drive page show the same person differently; one-word names are lost or shown in full. · **B** — the Pariwar's chosen form, as on the drive page (full name by default). *Cost:* a THIRD permanent public place carrying the full legal name of every listed member (after the drive page's archive and the per-claim Sahyog Vivran page). · **C** — ⛔ no names (no roll). | ~~**A**, one-word names shown whole~~ ⇒ **B** (BigDev 2026-12-24, preparing the note: *"Recommend full name (B)"* — the Panel ruled the FULL NAME for the same people on `/sahyog` (`-179` cl.2) and Sahyog Vivran (`-173` Q2); both resolve through the Pariwar's mode). A stays offered, with "one-word names shown whole". |
 | **IMP3** | What else appears beside the name? | The member's own Terms are the basis for their name AND personal information after death (`-160` cl.3, `-162` cl.1) — the question is what the Trust chooses to show; ⛔ no date of birth or death is held anywhere except private identity / claim records; the district already appears on the drive page. | **A** — district only. *Cost:* a bare line; ⛔ no dates; a live drive's district can change if a posting is written while it is open. · **B** — district + month and year of death (from the Trust's accepted certificate review). *Cost:* a new public use of a private record; a District Admin's entry becomes public. · **C** — district + school + designation (the requirement's list). *Cost:* those are Pariwar-chosen directory details ⛔ no ruling has made public for the dead. | **A**. |
 | **IMP4** (IM11 is REACHABLE in the code — traced at validate; BigDev's call to route it) | Should the Sahyog Drive page stop naming a member the Trust has found alive? | A finding — innocent OR guilty, both mean the person lived — moves ⛔ no pool, and ⛔ nothing removes a drive once open; the page reads only the drive's state. Latent until drives open. Nearest ratified precedent: `-620` (*"shown again only when a District Admin finds the member alive and innocent"*). | **A** — remove the drive from the page at either finding. *Cost:* the public record of a real claim that was paid out on a false report disappears. · **B** — leave as is (the drive stays the record of the claim; rulebook §6.5: *"reversals are publicly visible"*). *Cost:* a living person stays named as the subject of a death drive. | **A**. |
 
@@ -400,6 +400,20 @@ pinned AND drives open**, so nothing is exposed today. ⚠ Quote each ONE FACT f
 3. IMP4: route it to the Panel in the same note? (IM11 is reachable in the code — traced at validate; latent until drives open.)
 4. The Hindi drafts of the four `in-memoriam` keys — approve before the note goes out (the note quotes the empty line).
 5. Does the page get a link from the public shell's navigation in this story? (⭐ recommendation: ⛔ no — added with go-live, IM9.)
+
+### ✅ BigDev's answers (Task 0.2, 2026-12-24, AskUserQuestion — verbatim)
+
+| Question | Answer (verbatim) | Effect |
+|---|---|---|
+| 1 — IM1, IM3–IM11 | *"All as recommended (Recommended)"* | Every IM is its ⭐ option; ACs unchanged. |
+| 1b — IM2's exact form | *"Confirm recorded-time form (Recommended)"* | IM2 (a) as written: excluded on a finding RECORDED (`acted_at`) at or after the drive's claim was filed, on any claim of the member. |
+| 2 — IMP2's one-word-name sub-choice (for the draft) | *"Shown whole (Recommended)"* | The note's IMP2 (A) reads "one-word names shown whole". |
+| 3 — route IMP4 | *"Route it (Recommended)"* | IMP4 goes in the same note; `11b.6-D1` points at `6-22c`. |
+| 4 — the Hindi drafts | *"Approve as drafted (Recommended)"* | Approved (below); minted at Task 5. |
+| 5 — a navigation link | *"No, add it at go-live (Recommended)"* | ⛔ No nav link in this story; added with IM9's go-live. |
+| 6 — IMP2's RECOMMENDATION (asked while preparing the note, Task 0.3) | *"Recommend full name (B)"* | The note recommends B (the drive page's form); A offered with one-word names shown whole. If B is ruled: IM3 uses `resolvePublicNamePresentationMode` per Pariwar (as `/sahyog`), AC7's field carries `presentation_policy_ref`. |
+
+**Approved copy (namespace `in-memoriam`, Hindi first):** `page.title` स्मृति में / In Memoriam · `page.intro` ट्रस्ट के वे सदस्य जो अब हमारे बीच नहीं रहे। हम उन्हें आदर के साथ याद करते हैं। / Members of the Trust who are no longer with us. We remember them with respect. · `filter.district.label` जिला / District · `empty.body` यहाँ कोई नाम दर्ज नहीं है। / No names are listed here. Pagination words REUSED from the drive page (पिछला / अगला / पृष्ठ). स्मृति में, ⛔ not श्रद्धांजलि: the family memorial uses श्रद्धांजलि for the family's own tribute. All six `microcopy.yaml` tone rules run over the eight strings at approval: ⛔ no hit.
 
 ## Acceptance Criteria
 
@@ -536,12 +550,13 @@ written only for legs actually mutated ([[feedback_say_proven_red_only_for_legs_
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — Preflight and the Panel (AC0)**
-  - [ ] 0.1 `git fetch origin`; re-diff from `2962f5d28`; run STOPs 1–7; re-take every number (decision id AND ledger letter, on every
+  - [x] 0.1 `git fetch origin`; re-diff from `2962f5d28`; run STOPs 1–7; re-take every number (decision id AND ledger letter, on every
         branch — the 6.22d branch moves hourly); re-run the Niyamavali grep; RE-CONFIRM the three traces done at validate (IM1's
         two-pools answer, IM2's "found alive" list incl. the 6.22d branch, IM11 REACHABLE) — any change ⇒ stop and re-cut; grep the test
         tree for `in-memoriam`.
-  - [ ] 0.2 BigDev answers Questions 1–5 (AskUserQuestion); record verbatim; show the Hindi drafts.
-  - [ ] 0.3 Write the routing note from the template (IMP1–IMP3, +IMP4 if routed); run its E4 commands; commit ALONE.
+  - [x] 0.2 BigDev answers Questions 1–5 (AskUserQuestion); record verbatim; show the Hindi drafts.
+  - [x] 0.3 Write the routing note from the template (IMP1–IMP3, +IMP4 if routed); run its E4 commands; commit ALONE.
+        ⇒ `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-24-11b-6-in-memoriam.md` (Q1–Q4), E4 run 2026-12-24: all seven as expected.
   - [ ] 0.4 BigDev sends it; record "sent" only on his word.
   - [ ] 0.5 Transcribe the ruling (⏳ block + its own decision id), commit ALONE; re-cut AC1/AC2/AC7 to the ruling if it differs from A/A.
 - [ ] **Task 1 — The author-commit entry (AC0 (iv))**, committed ALONE; ledger line; row `ready-for-dev` → `in-progress`.
@@ -678,6 +693,18 @@ grief-grammar carry-over · `trustee-panel-routing-note-TEMPLATE.md`.
 _(to be filled by dev-story)_
 
 ### Debug Log References
+
+- **Task 0.1 (2026-12-24, at `d3efb3c11`; `origin/main` = `2962f5d28`, unmoved):** STOP 1 clean (⛔ no listed path changed on
+  `origin/main`). STOP 2 clean on `origin/main` (0 matching `+` lines); the 6.22d branch's new entries (`-622`…`-624`) touch ⛔ none of
+  who-is-listed / name form / dates / basis; its one new routing note (`…-2026-12-23-6-22d-member-ban.md`) names ⛔ neither In Memoriam,
+  11b.6 nor `/sahyog`. STOP 3: the four expected hits (definition + three comments), ⛔ no writer. STOP 4: only the retired enum value
+  and comments. STOP 5: ⛔ no change to `matrix.ts`. STOP 6: the 6.22d branch changes ⛔ none of `pool/`, `death-report.ts`,
+  `overlay.ts`, `public-pages/`; it edits only the DOC-BLOCK of `claim_fraud_investigation_steps.ts` (`FRAUD_INVESTIGATION_STEPS` stays
+  `['flagged','found_innocent','found_guilty']`) ⇒ IM2 unaffected. STOP 7: ⛔ no producer of `pool.opened_for_contributions` /
+  `pool.closed` / `pool.settled`. Traces re-confirmed (⛔ no code moved since validate). Test tree `in-memoriam`: the four named files +
+  `apps/public/tests/integration/public-pages/scrape-test.spec.ts` (named) — and `_bmad-output/test-artifacts/atdd-scaffolds/asr-08-pii-scrape-gate.spec.ts`
+  (a scaffold outside every test root; ⛔ not run). Numbers: next decision id `-625`; ledger letters held `a`,`b`,`c`,`h`,`i` ⇒ next `j`.
+  Niyamavali sha256 unchanged (`f9174635…` / `dfe81796…`).
 
 ### Completion Notes List
 

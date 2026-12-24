@@ -168,6 +168,20 @@ describe('fieldWorkerGuidance — every code of AC11 (a), (b), (c)', () => {
     expect(n(500, 'something.new').text).toContain('something.new');
   });
 
+  // Story 13.6 review round 2 — the 409 the approvals page words as "moved … Reload and try again" is NOT true on the review form (the
+  // patterns are re-read by the page itself) or on the worker's panel (the read is simply tried again).
+  it('409 authorization_stale: the approvals line by default; its OWN sentence on the review form (stale) and the worker panel (stale, retryable)', () => {
+    const moved = new ApiError(409, 'field_worker.authorization_stale', 'server words');
+    expect(fieldWorkerGuidance(moved)).toEqual({ text: t('fw.approvals.moved') });
+    expect(fieldWorkerGuidance(moved, 'signals')).toEqual({ text: t('fw.approvals.moved') });
+    expect(fieldWorkerGuidance(moved, 'signalReview')).toEqual({ text: t('fw.signals.review.moved'), stale: true });
+    expect(fieldWorkerGuidance(moved, 'signalPanel')).toEqual({ text: t('fw.signals.panel.moved'), stale: true, retryable: true });
+    expect(t('fw.signals.review.moved')).toBe('This worker is in another district now. Reload to see the patterns you can record.');
+    expect(t('fw.signals.panel.moved')).toBe('This worker is in another district now. Try again to see the patterns you are allowed to see.');
+    expect(t('fw.signals.review.moved')).not.toBe(t('fw.approvals.moved'));
+    expect(t('fw.signals.panel.moved')).not.toBe(t('fw.approvals.moved'));
+  });
+
   it('403 ⇒ the no-access line; 401 ⇒ sign in; an unknown code names itself; a network failure is retryable', () => {
     expect(g(403, 'auth.forbidden')).toMatchObject({ noAccess: true, text: t('fw.noAccess') });
     expect(g(401, 'auth.session_required')).toMatchObject({ signIn: true });

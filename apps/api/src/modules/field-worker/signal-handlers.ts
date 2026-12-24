@@ -33,7 +33,7 @@ import type {
   FieldWorkerSignalsPage,
   FieldWorkerSignalsQuery,
 } from '@twt/contracts';
-import { FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS } from '@twt/contracts';
+import { FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS, hasVisibleCharacter } from '@twt/contracts';
 import { audit, fieldWorker, ids } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
@@ -85,8 +85,9 @@ export function normalizeSignalNote(raw: string): string | null {
   const note = raw.trim();
   const n = [...note].length;
   if (n < 1 || n > FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS) return null;
-  // `trim()` does not remove zero-width / format characters (U+200B, U+2060, U+FEFF …): a note with no VISIBLE character is empty.
-  if (note.replace(/[\p{Cf}\s]/gu, '') === '') return null;
+  // `trim()` does not remove zero-width / format characters, controls, fillers or variation selectors: a note with no VISIBLE character is
+  // empty. ONE rule, shared with the review form (`hasVisibleCharacter`, `@twt/contracts`) — ⛔ a second hand-written copy here.
+  if (!hasVisibleCharacter(note)) return null;
   return note;
 }
 

@@ -13,6 +13,10 @@
 //   · review follow-up: the review form's and the worker panel's OWN 403 sentences; Cancel is held while saving, the outcome is said and
 //     the list asked again even if the form unmounted mid-save, the TRIMMED note is sent, the body stays fixed after a retryable failure;
 //     a note with no visible character is blank; "Show more" is announced, focus is never lost; the nav's 403 leg proven non-vacuous.
+//   · review round 2: "Show more" and the controls of a held form are `aria-disabled` (a browser blurs a button that turns `disabled`; jsdom does
+//     NOT, so each leg asserts `document.activeElement` AND that `.disabled` is false); a failure after the form unmounted is said, signs in and
+//     refreshes; Cancel after a retryable failure refreshes; a 409 `authorization_stale` has its own sentence; the blank-note rule is the shared
+//     `hasVisibleCharacter`; the panel's retry says "Trying again." and a repeat failure is a new alert.
 
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -20,6 +24,7 @@ import { act } from 'react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const navigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
   Link: (p: { children: ReactNode; to: string; params?: Record<string, string>; 'data-testid'?: string }) => (
     <a href={Object.entries(p.params ?? {}).reduce((u, [k, v]) => u.replace(`$${k}`, v), p.to)} data-testid={p['data-testid']}>
@@ -27,7 +32,7 @@ vi.mock('@tanstack/react-router', () => ({
     </a>
   ),
   Outlet: () => null,
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
   useParams: () => ({}),
   useRouter: () => ({ invalidate: vi.fn() }),
 }));
@@ -322,18 +327,22 @@ describe('Story 13.6 review — the form and an unmount mid-save', () => {
     fireEvent.change(screen.getByTestId('fw-signal-note'), { target: { value: note } });
   };
 
-  it('Cancel is DISABLED while the save is in flight and works again after a failure', async () => {
+  it('Cancel is HELD (aria-disabled, ⛔ disabled — focus stays) while the save is in flight and works again after a failure', async () => {
     const d = deferred<unknown>();
     reviewFieldWorkerSignal.mockReturnValueOnce(d.promise);
     await openForm();
     fill();
     fireEvent.click(screen.getByTestId('fw-signal-review-save'));
-    expect((screen.getByTestId('fw-signal-review-cancel') as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByTestId('fw-signal-review-cancel'));
+    const cancel = screen.getByTestId('fw-signal-review-cancel') as HTMLButtonElement;
+    expect(cancel.getAttribute('aria-disabled')).toBe('true');
+    expect(cancel.disabled).toBe(false);
+    fireEvent.click(cancel);
     expect(screen.getByTestId('fw-signal-review-form')).toBeTruthy(); // a press on a held Cancel closes nothing
     d.reject(new ApiError(422, 'field_worker.signal_note_invalid', 'bad'));
     await screen.findByTestId('fw-signal-review-error');
-    expect((screen.getByTestId('fw-signal-review-cancel') as HTMLButtonElement).disabled).toBe(false);
+    expect(cancel.getAttribute('aria-disabled')).toBe('false');
+    fireEvent.click(cancel);
+    expect(screen.queryByTestId('fw-signal-review-form')).toBeNull();
   });
 
   it('a filter change that unmounts the form mid-save: the review IS recorded, so the line is said, the list is asked again, and focus stays where the officer put it', async () => {
@@ -429,9 +438,20 @@ describe('Story 13.6 review — the form and an unmount mid-save', () => {
     fireEvent.change(screen.getByTestId('fw-signal-note'), { target: { value: 'A market day.' } });
     fireEvent.click(screen.getByTestId('fw-signal-review-save'));
     await screen.findByTestId('fw-signal-review-error');
-    // Fixed: every control that is part of the body is held, and a change is ignored.
-    for (const o of ['has_reason', 'partly_explained', 'concern_confirmed']) expect((screen.getByTestId(`fw-signal-outcome-${o}`) as HTMLInputElement).disabled, o).toBe(true);
-    expect((screen.getByTestId('fw-signal-context') as HTMLSelectElement).disabled).toBe(true);
+    // Fixed: every control that is part of the body is held (aria-disabled, ⛔ disabled — focus stays), and a change is ignored.
+    for (const o of ['has_reason', 'partly_explained', 'concern_confirmed']) {
+      const radio = screen.getByTestId(`fw-signal-outcome-${o}`) as HTMLInputElement;
+      expect(radio.getAttribute('aria-disabled'), o).toBe('true');
+      expect(radio.disabled, o).toBe(false);
+    }
+    const contextSelect = screen.getByTestId('fw-signal-context') as HTMLSelectElement;
+    expect(contextSelect.getAttribute('aria-disabled')).toBe('true');
+    expect(contextSelect.disabled).toBe(false);
+    fireEvent.click(screen.getByTestId('fw-signal-outcome-concern_confirmed'));
+    expect((screen.getByTestId('fw-signal-outcome-has_reason') as HTMLInputElement).checked).toBe(true); // a click on another radio changes nothing
+    expect((screen.getByTestId('fw-signal-outcome-concern_confirmed') as HTMLInputElement).checked).toBe(false);
+    fireEvent.change(contextSelect, { target: { value: 'other' } });
+    expect(contextSelect.value).toBe('crowded_area');
     const note = screen.getByTestId('fw-signal-note') as HTMLTextAreaElement;
     expect(note.readOnly).toBe(true);
     fireEvent.change(note, { target: { value: 'an edit that must not count' } });
@@ -457,7 +477,7 @@ describe('Story 13.6 review — the form and an unmount mid-save', () => {
     fireEvent.click(screen.getByTestId('fw-signal-review-save'));
     await screen.findByTestId('fw-signal-review-error');
     expect((screen.getByTestId('fw-signal-note') as HTMLTextAreaElement).readOnly).toBe(false);
-    expect((screen.getByTestId('fw-signal-outcome-partly_explained') as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByTestId('fw-signal-outcome-partly_explained') as HTMLInputElement).getAttribute('aria-disabled')).toBeNull();
     expect(screen.queryByTestId('fw-signal-review-locked')).toBeNull();
     fireEvent.change(screen.getByTestId('fw-signal-note'), { target: { value: 'second' } });
     fireEvent.click(screen.getByTestId('fw-signal-review-save'));
@@ -482,7 +502,7 @@ describe('Story 13.6 review — the form and an unmount mid-save', () => {
 });
 
 describe('Story 13.6 review — "Show more" is announced and focus is never lost', () => {
-  it('the queue: "Show more" is held while it loads, then "More patterns shown." is said in a polite region', async () => {
+  it('the queue: "Show more" is HELD while it loads (aria-disabled, ⛔ disabled), keeps focus and ignores a second press; on the last page focus moves to the first new pattern and "More patterns shown." is said', async () => {
     const second = deferred<unknown>();
     listFieldWorkerSignals.mockResolvedValueOnce(page([pattern()], { next_cursor: 'c1' })).mockReturnValueOnce(second.promise);
     renderUi(<SignalsPage pariwarId={P} />);
@@ -490,18 +510,64 @@ describe('Story 13.6 review — "Show more" is announced and focus is never lost
     const region = screen.getByTestId('fw-signals-more-status');
     expect(region.getAttribute('role')).toBe('status');
     expect(region.textContent).toBe(''); // mounted EMPTY, the line arrives into it
+    more.focus();
+    expect(document.activeElement).toBe(more);
     fireEvent.click(more);
-    await waitFor(() => expect((screen.getByTestId('fw-signals-more') as HTMLButtonElement).disabled).toBe(true));
+    await waitFor(() => expect(more.getAttribute('aria-disabled')).toBe('true'));
+    expect(more.disabled).toBe(false); // ⛔ `disabled`: a browser blurs the focused button (jsdom does not — hence this assertion)
+    expect(document.activeElement).toBe(more);
+    fireEvent.click(more); // a second press while it loads
+    expect(listFieldWorkerSignals).toHaveBeenCalledTimes(2);
     expect(region.textContent).toBe('');
     await act(async () => {
       second.resolve(page([pattern({ signal_id: S2 })]));
     });
-    await waitFor(() => expect(region.textContent).toBe(t('fw.signals.moreLoaded')));
-    expect(region.textContent).toBe('More patterns shown.');
-    expect(screen.getAllByTestId('fw-signal-item')).toHaveLength(2);
+    await waitFor(() => expect(region.textContent).toBe('More patterns shown.'));
+    expect(screen.queryByTestId('fw-signals-more')).toBeNull(); // the last page: the button is gone…
+    const items = screen.getAllByTestId('fw-signal-item');
+    expect(items).toHaveLength(2);
+    await waitFor(() => expect(document.activeElement).toBe(items[1])); // …and focus is on the first NEW pattern, ⛔ the body
   });
 
-  it('the worker panel: the same — held while it loads, then announced', async () => {
+  it('the queue: while there is another page the button keeps focus after the load', async () => {
+    listFieldWorkerSignals.mockResolvedValueOnce(page([pattern()], { next_cursor: 'c1' })).mockResolvedValueOnce(page([pattern({ signal_id: S2 })], { next_cursor: 'c2' }));
+    renderUi(<SignalsPage pariwarId={P} />);
+    const more = (await screen.findByTestId('fw-signals-more')) as HTMLButtonElement;
+    more.focus();
+    fireEvent.click(more);
+    await waitFor(() => expect(screen.getByTestId('fw-signals-more-status').textContent).toBe('More patterns shown.'));
+    expect(screen.getByTestId('fw-signals-more')).toBe(more);
+    expect(more.getAttribute('aria-disabled')).toBe('false');
+    expect(document.activeElement).toBe(more);
+  });
+
+  it('the queue: a page that lands after the officer asked about ANOTHER list is not announced', async () => {
+    const second = deferred<unknown>();
+    listFieldWorkerSignals.mockResolvedValueOnce(page([pattern()], { next_cursor: 'c1' })).mockReturnValueOnce(second.promise);
+    renderUi(<SignalsPage pariwarId={P} />);
+    fireEvent.click(await screen.findByTestId('fw-signals-more'));
+    // The other list has MORE patterns than the one the click came from, so a count alone could not hide the line.
+    listFieldWorkerSignals.mockResolvedValue(page([pattern(), pattern({ signal_id: S2 })]));
+    fireEvent.change(screen.getByTestId('fw-signals-filter'), { target: { value: 'all' } });
+    await waitFor(() => expect(screen.getAllByTestId('fw-signal-item')).toHaveLength(2));
+    await act(async () => {
+      second.resolve(page([pattern({ signal_id: S2 })]));
+    });
+    expect(screen.getByTestId('fw-signals-more-status').textContent).toBe('');
+  });
+
+  it('the queue: a last page that adds nothing says nothing and focus goes to the heading — ⛔ the body', async () => {
+    listFieldWorkerSignals.mockResolvedValueOnce(page([pattern()], { next_cursor: 'c1' })).mockResolvedValueOnce(page([]));
+    renderUi(<SignalsPage pariwarId={P} />);
+    const more = (await screen.findByTestId('fw-signals-more')) as HTMLButtonElement;
+    more.focus();
+    fireEvent.click(more);
+    await waitFor(() => expect(screen.queryByTestId('fw-signals-more')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: t('fw.signals.title') })));
+    expect(screen.getByTestId('fw-signals-more-status').textContent).toBe('');
+  });
+
+  it('the worker panel: the same — held, focus kept, a second press ignored; the last page moves focus to the first new pattern; announced', async () => {
     const second = deferred<unknown>();
     listFieldWorkerSignalsOf.mockResolvedValueOnce(page([pattern()], { next_cursor: 'c1' })).mockReturnValueOnce(second.promise);
     renderUi(<WorkerSignals pariwarId={P} fieldWorkerId={W} />);
@@ -509,13 +575,31 @@ describe('Story 13.6 review — "Show more" is announced and focus is never lost
     const region = screen.getByTestId('fw-worker-signals-more-status');
     expect(region.getAttribute('role')).toBe('status');
     expect(region.textContent).toBe('');
+    more.focus();
     fireEvent.click(more);
-    await waitFor(() => expect((screen.getByTestId('fw-worker-signals-more') as HTMLButtonElement).disabled).toBe(true));
+    await waitFor(() => expect(more.getAttribute('aria-disabled')).toBe('true'));
+    expect(more.disabled).toBe(false);
+    expect(document.activeElement).toBe(more);
+    fireEvent.click(more);
+    expect(listFieldWorkerSignalsOf).toHaveBeenCalledTimes(2);
     await act(async () => {
       second.resolve(page([pattern({ signal_id: S2 })]));
     });
     await waitFor(() => expect(region.textContent).toBe(t('fw.signals.moreLoaded')));
-    expect(screen.getAllByTestId('fw-signal-item')).toHaveLength(2);
+    expect(screen.queryByTestId('fw-worker-signals-more')).toBeNull();
+    const items = screen.getAllByTestId('fw-signal-item');
+    expect(items).toHaveLength(2);
+    await waitFor(() => expect(document.activeElement).toBe(items[1]));
+  });
+
+  it('the panel: a last page that adds nothing says nothing and focus goes to the panel heading', async () => {
+    listFieldWorkerSignalsOf.mockResolvedValueOnce(page([pattern()], { next_cursor: 'c1' })).mockResolvedValueOnce(page([]));
+    renderUi(<WorkerSignals pariwarId={P} fieldWorkerId={W} />);
+    const more = (await screen.findByTestId('fw-worker-signals-more')) as HTMLButtonElement;
+    more.focus();
+    fireEvent.click(more);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: t('fw.signals.panel.title') })));
+    expect(screen.getByTestId('fw-worker-signals-more-status').textContent).toBe('');
   });
 
   it('a page that FAILS to load is not announced as loaded', async () => {
@@ -535,6 +619,62 @@ describe('Story 13.6 review — "Show more" is announced and focus is never lost
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: t('fw.signals.panel.title') }));
     await screen.findByTestId('fw-signal-item');
     expect(listFieldWorkerSignalsOf).toHaveBeenCalledTimes(2);
+  });
+
+  // A failed "Show more" keeps the pages already read, so the error STAYS (TanStack resets only an error with no data): a second failure
+  // has the same words, and a live region does not read the same text twice — the alert is a new node each time (`errorUpdatedAt` is its key).
+  it('the panel’s retry is HELD while it reads (aria-disabled + "Trying again." said politely), a second press is ignored, and a repeat failure is a NEW alert so it is heard', async () => {
+    const wait = () => new Promise((r) => setTimeout(r, 5)); // two failures in one millisecond would share `errorUpdatedAt`
+    const retried = deferred<unknown>();
+    listFieldWorkerSignalsOf
+      .mockResolvedValueOnce(page([pattern()], { next_cursor: 'c1' }))
+      .mockRejectedValueOnce(new ApiError(503, 'something.down', 'down'))
+      .mockReturnValueOnce(retried.promise);
+    renderUi(<WorkerSignals pariwarId={P} fieldWorkerId={W} />);
+    fireEvent.click(await screen.findByTestId('fw-worker-signals-more'));
+    const retry = (await screen.findByTestId('fw-worker-signals-retry')) as HTMLButtonElement;
+    const status = screen.getByTestId('fw-worker-signals-retry-status');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent).toBe('');
+    const firstAlert = screen.getByTestId('fw-worker-signals-error');
+    await act(wait);
+    fireEvent.click(retry);
+    await waitFor(() => expect(retry.getAttribute('aria-disabled')).toBe('true'));
+    expect(retry.disabled).toBe(false);
+    expect(status.textContent).toBe('Trying again.');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: t('fw.signals.panel.title') }));
+    fireEvent.click(retry); // a second press while it reads
+    expect(listFieldWorkerSignalsOf).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      await wait();
+      retried.reject(new ApiError(503, 'something.down', 'down'));
+    });
+    await waitFor(() => expect(status.textContent).toBe(''));
+    const secondAlert = screen.getByTestId('fw-worker-signals-error');
+    expect(secondAlert.textContent).toBe(firstAlert.textContent);
+    expect(secondAlert).not.toBe(firstAlert); // a new node: a live region reads an ADDED alert, not the same text again
+    expect(retry.getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('the queue’s retry is held the same way', async () => {
+    const retried = deferred<unknown>();
+    listFieldWorkerSignals
+      .mockResolvedValueOnce(page([pattern()], { next_cursor: 'c1' }))
+      .mockRejectedValueOnce(new ApiError(503, 'something.down', 'down'))
+      .mockReturnValueOnce(retried.promise);
+    renderUi(<SignalsPage pariwarId={P} />);
+    fireEvent.click(await screen.findByTestId('fw-signals-more'));
+    const retry = (await screen.findByTestId('fw-signals-retry')) as HTMLButtonElement;
+    fireEvent.click(retry);
+    await waitFor(() => expect(retry.getAttribute('aria-disabled')).toBe('true'));
+    expect(screen.getByTestId('fw-signals-retry-status').textContent).toBe('Trying again.');
+    fireEvent.click(retry);
+    expect(listFieldWorkerSignals).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      retried.resolve(page([pattern()]));
+    });
+    await waitFor(() => expect(screen.queryByTestId('fw-signals-error')).toBeNull());
+    expect(screen.getByTestId('fw-signals-retry-status').textContent).toBe('');
   });
 
   it('Cancel returns focus to the "Record what you found" button (queue and panel)', async () => {
@@ -570,6 +710,230 @@ describe('Story 13.6 review — "Show more" is announced and focus is never lost
   });
 });
 
+describe('Story 13.6 review round 2 — the review form after a failure', () => {
+  const fill = (note = 'A school fair.') => {
+    fireEvent.click(screen.getByTestId('fw-signal-outcome-partly_explained'));
+    fireEvent.change(screen.getByTestId('fw-signal-note'), { target: { value: note } });
+  };
+  /** The queue with two patterns; A's form is saving (its read held), then B's form opens — A's form is gone, its answer still to come. */
+  async function pageWithAUnmounted(d: ReturnType<typeof deferred<unknown>>) {
+    reviewFieldWorkerSignal.mockReturnValueOnce(d.promise);
+    listFieldWorkerSignals.mockResolvedValue(page([pattern(), pattern({ signal_id: S2 })]));
+    renderUi(<SignalsPage pariwarId={P} />);
+    fireEvent.click((await screen.findAllByTestId('fw-signal-review-open'))[0]!);
+    fill();
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    fireEvent.click(screen.getAllByTestId('fw-signal-review-open')[0]!); // B's button: A's form unmounts mid-save
+    expect(screen.getAllByTestId('fw-signal-review-form')).toHaveLength(1);
+  }
+
+  it('a 5xx that arrives after the form unmounted is SAID in the page, and the list is asked again (the first attempt may have been recorded)', async () => {
+    const d = deferred<unknown>();
+    await pageWithAUnmounted(d);
+    const calls = listFieldWorkerSignals.mock.calls.length;
+    await act(async () => {
+      d.reject(new ApiError(503, 'something.down', 'down'));
+    });
+    expect(screen.getByTestId('fw-signals-stale').textContent).toBe(t('fw.unknownError', { code: 'something.down' }));
+    await waitFor(() => expect(listFieldWorkerSignals.mock.calls.length).toBeGreaterThan(calls));
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => unknown, string]>([
+    ['a 403', () => new ApiError(403, 'authz.forbidden', 'no'), t('fw.signals.review.noAccess')],
+    ['a 429', () => new ApiError(429, 'http.429', 'slow'), t('fw.err.rateLimited')],
+    ['a network failure', () => new TypeError('Failed to fetch'), t('fw.unknownError', { code: 'network' })],
+  ])('%s after the unmount is said in the page too (its own sentence)', async (_name, make, line) => {
+    const d = deferred<unknown>();
+    await pageWithAUnmounted(d);
+    await act(async () => {
+      d.reject(make());
+    });
+    expect(screen.getByTestId('fw-signals-stale').textContent).toBe(line);
+  });
+
+  it('a 401 after the unmount sends the officer to sign-in (the form’s own redirect went with it)', async () => {
+    const d = deferred<unknown>();
+    await pageWithAUnmounted(d);
+    expect(navigate).not.toHaveBeenCalled();
+    await act(async () => {
+      d.reject(new ApiError(401, 'auth.session_required', 'no'));
+    });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/login' }));
+    expect(screen.getByTestId('fw-signals-stale').textContent).toBe(t('fw.signIn'));
+  });
+
+  it('the worker panel: a failure after the form unmounted is said in the panel, signs in on a 401, and the cache is invalidated', async () => {
+    const d = deferred<unknown>();
+    reviewFieldWorkerSignal.mockReturnValueOnce(d.promise);
+    listFieldWorkerSignalsOf.mockResolvedValue(page([pattern(), pattern({ signal_id: S2 })]));
+    const qc = createQueryClient();
+    const invalidate = vi.spyOn(qc, 'invalidateQueries');
+    renderUi(<WorkerSignals pariwarId={P} fieldWorkerId={W} />, qc);
+    fireEvent.click((await screen.findAllByTestId('fw-signal-review-open'))[0]!);
+    fill();
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    fireEvent.click(screen.getAllByTestId('fw-signal-review-open')[0]!);
+    await act(async () => {
+      d.reject(new ApiError(401, 'auth.session_required', 'no'));
+    });
+    expect(screen.getByTestId('fw-worker-signals-stale').textContent).toBe(t('fw.signIn'));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: fieldWorkerSignalsRoot(P) });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/login' }));
+  });
+
+  it('Cancel after a RETRYABLE failure asks the list again (the first attempt may have been recorded); after a refusal, or with nothing sent, it does not', async () => {
+    reviewFieldWorkerSignal.mockRejectedValueOnce(new ApiError(503, 'something.down', 'down')).mockRejectedValueOnce(new ApiError(422, 'field_worker.signal_note_invalid', 'bad'));
+    listFieldWorkerSignals.mockResolvedValue(page([pattern()]));
+    renderUi(<SignalsPage pariwarId={P} />);
+    const settle = () => new Promise((r) => setTimeout(r, 20));
+
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    fireEvent.click(screen.getByTestId('fw-signal-review-cancel')); // nothing sent
+    await act(settle);
+    expect(listFieldWorkerSignals).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('fw-signal-review-open'));
+    fill();
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    await screen.findByTestId('fw-signal-review-locked'); // a 5xx: held
+    fireEvent.click(screen.getByTestId('fw-signal-review-cancel'));
+    await waitFor(() => expect(listFieldWorkerSignals).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    fill();
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    await screen.findByTestId('fw-signal-review-error'); // a 422: nothing was recorded
+    expect(screen.queryByTestId('fw-signal-review-locked')).toBeNull();
+    fireEvent.click(screen.getByTestId('fw-signal-review-cancel'));
+    await act(settle);
+    expect(listFieldWorkerSignals).toHaveBeenCalledTimes(2);
+  });
+
+  it('the worker panel: Cancel after a retryable failure invalidates the cache', async () => {
+    reviewFieldWorkerSignal.mockRejectedValueOnce(new ApiError(503, 'something.down', 'down'));
+    listFieldWorkerSignalsOf.mockResolvedValue(page([pattern()]));
+    const qc = createQueryClient();
+    const invalidate = vi.spyOn(qc, 'invalidateQueries');
+    renderUi(<WorkerSignals pariwarId={P} fieldWorkerId={W} />, qc);
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    fill();
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    await screen.findByTestId('fw-signal-review-locked');
+    expect(invalidate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('fw-signal-review-cancel'));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: fieldWorkerSignalsRoot(P) });
+  });
+
+  it('a held form keeps focus where it was: Enter on a radio (implicit submit) leaves it focused and NOT `disabled`, in flight and after a retryable failure; a change is ignored', async () => {
+    const d = deferred<unknown>();
+    reviewFieldWorkerSignal.mockReturnValueOnce(d.promise);
+    listFieldWorkerSignals.mockResolvedValue(page([pattern()]));
+    renderUi(<SignalsPage pariwarId={P} />);
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    const radio = screen.getByTestId('fw-signal-outcome-has_reason') as HTMLInputElement;
+    fireEvent.click(radio);
+    fireEvent.change(screen.getByTestId('fw-signal-note'), { target: { value: 'A market day.' } });
+    radio.focus();
+    expect(document.activeElement).toBe(radio);
+    fireEvent.submit(screen.getByTestId('fw-signal-review-form')); // what Enter on a radio does
+    expect(screen.getByTestId('fw-signal-review-save').textContent).toBe(t('fw.signals.review.saving'));
+    for (const phase of ['in flight', 'after a 5xx']) {
+      expect(radio.disabled, phase).toBe(false);
+      expect(radio.getAttribute('aria-disabled'), phase).toBe('true');
+      expect(document.activeElement, phase).toBe(radio);
+      fireEvent.click(screen.getByTestId('fw-signal-outcome-concern_confirmed'));
+      expect(radio.checked, phase).toBe(true); // a held group does not change
+      expect((screen.getByTestId('fw-signal-outcome-concern_confirmed') as HTMLInputElement).checked, phase).toBe(false);
+      if (phase === 'in flight') {
+        await act(async () => {
+          d.reject(new ApiError(503, 'something.down', 'down'));
+        });
+        await screen.findByTestId('fw-signal-review-locked');
+      }
+    }
+    const select = screen.getByTestId('fw-signal-context') as HTMLSelectElement;
+    select.focus();
+    expect(select.disabled).toBe(false);
+    expect(document.activeElement).toBe(select);
+  });
+
+  it('a held group does not walk focus away with the arrow keys', async () => {
+    reviewFieldWorkerSignal.mockRejectedValueOnce(new ApiError(503, 'something.down', 'down'));
+    listFieldWorkerSignals.mockResolvedValue(page([pattern()]));
+    renderUi(<SignalsPage pariwarId={P} />);
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    fill();
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    await screen.findByTestId('fw-signal-review-locked');
+    const radio = screen.getByTestId('fw-signal-outcome-partly_explained');
+    expect(fireEvent.keyDown(radio, { key: 'ArrowDown' })).toBe(false); // preventDefault was called
+    expect(fireEvent.keyDown(radio, { key: 'Tab' })).toBe(true);
+  });
+});
+
+describe('Story 13.6 review round 2 — a 409 `authorization_stale` (the worker’s district changed)', () => {
+  it('on the review form: its own sentence in the PAGE, the form gone, the list asked again — ⛔ the approvals’ "Reload and try again"', async () => {
+    reviewFieldWorkerSignal.mockRejectedValue(new ApiError(409, 'field_worker.authorization_stale', 'moved'));
+    listFieldWorkerSignals.mockResolvedValue(page([pattern()]));
+    renderUi(<SignalsPage pariwarId={P} />);
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    const calls = listFieldWorkerSignals.mock.calls.length;
+    fireEvent.click(screen.getByTestId('fw-signal-outcome-partly_explained'));
+    fireEvent.change(screen.getByTestId('fw-signal-note'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    await waitFor(() => expect(screen.getByTestId('fw-signals-stale').textContent).toBe(t('fw.signals.review.moved')));
+    expect(screen.getByTestId('fw-signals-stale').textContent).toBe('This worker is in another district now. Reload to see the patterns you can record.');
+    expect(screen.getByTestId('fw-signals-stale').textContent).not.toBe(t('fw.approvals.moved'));
+    expect(screen.queryByTestId('fw-signal-review-form')).toBeNull();
+    await waitFor(() => expect(listFieldWorkerSignals.mock.calls.length).toBeGreaterThan(calls));
+  });
+
+  it('on the worker panel’s read: its own sentence, with a retry (the gate re-reads the district on the next try)', async () => {
+    listFieldWorkerSignalsOf.mockRejectedValue(new ApiError(409, 'field_worker.authorization_stale', 'moved'));
+    renderUi(<WorkerSignals pariwarId={P} fieldWorkerId={W} />);
+    const line = (await screen.findByTestId('fw-worker-signals-error')).textContent;
+    expect(line).toBe(t('fw.signals.panel.moved'));
+    expect(line).toBe('This worker is in another district now. Try again to see the patterns you are allowed to see.');
+    expect(line).not.toBe(t('fw.approvals.moved'));
+    expect(screen.getByTestId('fw-worker-signals-retry')).toBeTruthy();
+  });
+});
+
+describe('Story 13.6 review round 2 — a note with no visible character (the shared `hasVisibleCharacter`)', () => {
+  const INVISIBLE = {
+    'Hangul filler U+3164': String.fromCharCode(0x3164),
+    'braille blank U+2800': String.fromCharCode(0x2800),
+    'variation selector U+FE0F': String.fromCharCode(0xfe0f),
+    'combining grapheme joiner U+034F': String.fromCharCode(0x034f),
+    'a mix of them': String.fromCharCode(0x3164, 0x2800, 0xfe0f, 0x034f, 0x200b, 0x0020),
+  };
+
+  it.each(Object.entries(INVISIBLE))('%s alone is blank: "Write a note." and nothing is sent', async (_name, blank) => {
+    listFieldWorkerSignals.mockResolvedValue(page([pattern()]));
+    renderUi(<SignalsPage pariwarId={P} />);
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    fireEvent.click(screen.getByTestId('fw-signal-outcome-partly_explained'));
+    fireEvent.change(screen.getByTestId('fw-signal-note'), { target: { value: blank } });
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    expect(screen.getByTestId('fw-signal-review-error').textContent).toBe(t('fw.signals.review.noteRequired'));
+    expect(reviewFieldWorkerSignal).not.toHaveBeenCalled();
+  });
+
+  it('a Devanagari note is accepted and sent whole', async () => {
+    reviewFieldWorkerSignal.mockResolvedValue(SAVED);
+    listFieldWorkerSignals.mockResolvedValue(page([pattern()]));
+    renderUi(<SignalsPage pariwarId={P} />);
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    fireEvent.click(screen.getByTestId('fw-signal-outcome-partly_explained'));
+    const hindi = 'मेले का दिन'; // words with combining marks and a virama
+    fireEvent.change(screen.getByTestId('fw-signal-note'), { target: { value: hindi } });
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    await waitFor(() => expect(reviewFieldWorkerSignal).toHaveBeenCalledTimes(1));
+    expect(reviewFieldWorkerSignal.mock.calls[0]![3]).toEqual({ outcome: 'partly_explained', note: hindi });
+  });
+});
+
 describe('I3 — the pattern copy carries no advice, verdict or sanction word', () => {
   // Two lists. ADVICE / VERDICT words are barred in EVERY copy of this feature — the pattern copy, its errors, the two ending reasons, the
   // review's refusals and the End dialog's sentence. SANCTION words are barred in the pattern copy only: the reasons "Fraud confirmed",
@@ -593,11 +957,11 @@ describe('I3 — the pattern copy carries no advice, verdict or sanction word', 
 
   it('the wider reach: the pattern errors, the two ending reasons, the review’s 403 / panel sentences and the End dialog’s sentence carry no advice or verdict word', () => {
     const keys = FIELD_WORKER_EN_KEYS.filter(
-      (k) => k.startsWith('fw.err.signal') || k === 'fw.reason.conduct' || k === 'fw.reason.fraud_confirmed' || k === 'fw.actions.end.barred' || k === 'fw.signals.review.noAccess' || k === 'fw.signals.panel.noAccess' || k === 'fw.signals.review.locked',
+      (k) => k.startsWith('fw.err.signal') || k === 'fw.reason.conduct' || k === 'fw.reason.fraud_confirmed' || k === 'fw.actions.end.barred' || k === 'fw.signals.review.noAccess' || k === 'fw.signals.panel.noAccess' || k === 'fw.signals.review.locked' || k === 'fw.signals.review.moved' || k === 'fw.signals.panel.moved' || k === 'fw.signals.retrying',
     );
     // The set is pinned, so a renamed or dropped key fails here instead of quietly shrinking the guard.
     expect(keys.sort()).toEqual(
-      ['fw.actions.end.barred', 'fw.err.signalAlreadyReviewed', 'fw.err.signalContextInvalid', 'fw.err.signalNotFound', 'fw.err.signalNoteInvalid', 'fw.reason.conduct', 'fw.reason.fraud_confirmed', 'fw.signals.panel.noAccess', 'fw.signals.review.locked', 'fw.signals.review.noAccess'].sort(),
+      ['fw.actions.end.barred', 'fw.err.signalAlreadyReviewed', 'fw.err.signalContextInvalid', 'fw.err.signalNotFound', 'fw.err.signalNoteInvalid', 'fw.reason.conduct', 'fw.reason.fraud_confirmed', 'fw.signals.panel.moved', 'fw.signals.panel.noAccess', 'fw.signals.retrying', 'fw.signals.review.locked', 'fw.signals.review.moved', 'fw.signals.review.noAccess'].sort(),
     );
     for (const k of keys) expect(t(k, PARAMS), k).not.toMatch(ADVICE_VERDICT);
   });

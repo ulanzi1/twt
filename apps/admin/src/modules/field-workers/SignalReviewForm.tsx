@@ -8,7 +8,7 @@
 // a new key, and a replay of the first, already-committed save would answer a false "Another officer…" 409). After a save the form is gone and the officer's existing acts on the worker (Suspend, End) are
 // UNCHANGED — ⛔ a pre-selected reason, ⛔ a prompt (AC3): recording a finding does nothing to the worker (I1).
 
-import { FIELD_WORKER_SIGNAL_CONTEXTS, FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS, FIELD_WORKER_SIGNAL_OUTCOMES, type FieldWorkerSignalContext, type FieldWorkerSignalOutcome } from '@twt/contracts';
+import { FIELD_WORKER_SIGNAL_CONTEXTS, FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS, FIELD_WORKER_SIGNAL_OUTCOMES, hasVisibleCharacter, type FieldWorkerSignalContext, type FieldWorkerSignalOutcome } from '@twt/contracts';
 import type { FormEvent, ReactElement } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -30,10 +30,20 @@ export interface SignalReviewFormProps {
   onSaved: (outcomeLabel: string, formOpen: boolean) => void;
   /** A STALE refusal (another officer recorded first; the pattern is gone): the caller refreshes and says the line where it outlives this form. */
   onStale: (line: string, formOpen: boolean) => void;
-  onCancel: () => void;
+  /**
+   * A NON-stale failure (5xx, 429, 403, network, a content refusal) that arrived AFTER the form unmounted — the form cannot show it, and the
+   * first attempt may have been recorded: the caller says the line, goes to sign-in when `guidance.signIn`, and asks the list again.
+   */
+  onFailed: (guidance: Guidance) => void;
+  /**
+   * Cancel. `mayHaveCommitted` is true when the officer cancels while the answer is held after a RETRYABLE failure (a timeout, a 5xx): the
+   * first attempt may have been recorded, so the caller asks the list again before the form can be opened afresh (a fresh key would meet a
+   * 409 the officer cannot explain).
+   */
+  onCancel: (mayHaveCommitted: boolean) => void;
 }
 
-export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, onStale, onCancel }: SignalReviewFormProps): ReactElement {
+export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, onStale, onFailed, onCancel }: SignalReviewFormProps): ReactElement {
   const [outcome, setOutcome] = useState<FieldWorkerSignalOutcome | null>(null);
   const [context, setContext] = useState<FieldWorkerSignalContext | null>(null);
   const [note, setNote] = useState('');
@@ -47,7 +57,11 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
   const noteId = useId();
   const hintId = useId();
   const errorId = useId();
-  /** Saving, or a retryable failure awaits its retry: the body stays EXACTLY what was sent, so the retry reuses the key. */
+  /**
+   * Saving, or a retryable failure awaits its retry: the body stays EXACTLY what was sent, so the retry reuses the key. The controls are
+   * held with `readOnly` / `aria-disabled` and a change is IGNORED — ⛔ `disabled`: a browser blurs a focused control that turns disabled
+   * (Enter on a radio submits the form, and focus would fall to the body).
+   */
   const locked = saving || problem?.retryable === true;
   useSignInRedirect(problem?.signIn === true);
   useEffect(() => {
@@ -63,8 +77,8 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
     if (inFlight.current) return;
     if (outcome === null) return setProblem({ text: t('fw.signals.review.chooseOutcome') });
     const trimmed = note.trim();
-    // No visible character (whitespace, zero-width and other format characters removed) is a blank note — the server's rule, said first.
-    if (trimmed.replace(/[\p{Cf}\s]/gu, '') === '') return setProblem({ text: t('fw.signals.review.noteRequired') });
+    // No visible character is a blank note — the server's rule (ONE function, `@twt/contracts`), said first.
+    if (!hasVisibleCharacter(trimmed)) return setProblem({ text: t('fw.signals.review.noteRequired') });
     if ([...trimmed].length > FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS) return setProblem({ text: t('fw.signals.review.noteTooLong') });
     const body = { outcome, ...(outcome === 'has_reason' && context !== null ? { context } : {}), note: trimmed };
     const key = attemptKey(keyRef, body);
@@ -85,6 +99,7 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
         if (mounted.current) setSaving(false);
         if (g.stale === true) return onStale(g.text, mounted.current);
         if (mounted.current) setProblem(g);
+        else onFailed(g);
       },
     );
   };
@@ -103,8 +118,13 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
               name={groupName}
               value={o}
               checked={outcome === o}
-              disabled={locked}
+              aria-disabled={locked ? true : undefined}
+              onKeyDown={(e) => {
+                // A locked group must not walk focus to a sibling with the arrow keys (the checked one would snap back, the focus would not).
+                if (locked && e.key.startsWith('Arrow')) e.preventDefault();
+              }}
               onChange={() => {
+                if (locked) return;
                 setOutcome(o);
                 if (o !== 'has_reason') setContext(null);
               }}
@@ -117,7 +137,17 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
       {outcome === 'has_reason' && (
         <label className="flex flex-col gap-1 text-sm">
           {t('fw.signals.review.contextLabel')}
-          <select value={context ?? ''} disabled={locked} onChange={(e) => setContext(e.target.value === '' ? null : (e.target.value as FieldWorkerSignalContext))} data-testid="fw-signal-context">
+          <select
+            value={context ?? ''}
+            aria-disabled={locked ? true : undefined}
+            onKeyDown={(e) => {
+              if (locked && e.key.startsWith('Arrow')) e.preventDefault();
+            }}
+            onChange={(e) => {
+              if (!locked) setContext(e.target.value === '' ? null : (e.target.value as FieldWorkerSignalContext));
+            }}
+            data-testid="fw-signal-context"
+          >
             <option value="">{t('fw.signals.review.contextNone')}</option>
             {FIELD_WORKER_SIGNAL_CONTEXTS.map((c) => (
               <option key={c} value={c}>
@@ -161,7 +191,16 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
         <button type="submit" aria-disabled={saving} className="rounded border px-2 py-1 text-sm" data-testid="fw-signal-review-save">
           {saving ? t('fw.signals.review.saving') : t('fw.signals.review.save')}
         </button>
-        <button type="button" className="text-sm underline" onClick={onCancel} disabled={saving} data-testid="fw-signal-review-cancel">
+        <button
+          type="button"
+          className="text-sm underline"
+          aria-disabled={saving}
+          onClick={() => {
+            if (saving) return;
+            onCancel(problem?.retryable === true);
+          }}
+          data-testid="fw-signal-review-cancel"
+        >
           {t('fw.signals.review.cancel')}
         </button>
       </div>

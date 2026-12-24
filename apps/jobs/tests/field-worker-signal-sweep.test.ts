@@ -51,6 +51,7 @@ const {
   DEFAULT_FIELD_WORKER_SIGNAL_SWEEP_CRON,
   DEFAULT_FIELD_WORKER_SIGNAL_THRESHOLDS,
   FIELD_WORKER_SIGNAL_SWEEP_TZ,
+  isInfrastructureFault,
   parseFieldWorkerSignalConfig,
   registerFieldWorkerSignalSweepCron,
   runFieldWorkerSignalSweepTick,
@@ -203,7 +204,7 @@ describe('registerFieldWorkerSignalSweepCron (QE14 A)', () => {
   });
 });
 
-describe('registerFieldWorkerSignalSweepCron — a cron pg-boss rejects (QE14 A: skip THIS cron only, ⛔ a throw out of main())', () => {
+describe('registerFieldWorkerSignalSweepCron — a cron pg-boss rejects (QE14 A: skip THIS cron only, ⛔ a throw out of main()); a database / network fault is rethrown', () => {
   // pg-boss's `schedule` parses the cron with `cron-parser` (`CronExpressionParser.parse(cron, { tz, strict: false })`) and throws — the
   // three values below are the ones that parser was run against by hand (`Constraint error, got value 61 expected range 0-59`, …).
   const REJECTED = new Set(['61 * * * *', '99 99 * * *', '* * * * 8']);
@@ -237,6 +238,9 @@ describe('registerFieldWorkerSignalSweepCron — a cron pg-boss rejects (QE14 A:
     expect(r).toEqual({ registered: true });
     expect(boss.schedule).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, '41 * * * *', {}, { tz: FIELD_WORKER_SIGNAL_SWEEP_TZ });
     expect(boss.work).toHaveBeenCalledTimes(1);
+    // The schedule goes BEFORE the worker — a rejected cron must leave no worker behind.
+    expect(boss.schedule.mock.invocationCallOrder[0]!).toBeLessThan(boss.work.mock.invocationCallOrder[0]!);
+    expect(boss.unschedule).not.toHaveBeenCalled();
     expect(errors).toEqual([]);
   });
 
@@ -247,18 +251,83 @@ describe('registerFieldWorkerSignalSweepCron — a cron pg-boss rejects (QE14 A:
     expect(boss.schedule).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, '41 * * * *', {}, { tz: FIELD_WORKER_SIGNAL_SWEEP_TZ });
   });
 
-  it('a `schedule` that throws is swallowed into the one alarm + registered:false, and NEVER rethrown — even when `unschedule` fails too (the alarm says so)', async () => {
+  it('a CODE-LESS parser-shaped error is the skip even when `unschedule` fails too — ONE alarm that says so, names the variable, ⛔ echoes the cron, ⛔ a throw', async () => {
     const boss = fakeBoss();
-    boss.schedule.mockRejectedValue(Object.assign(new Error('schedule exploded'), { code: '23503' }));
     boss.unschedule.mockRejectedValue(Object.assign(new Error('x'), { code: '42P01' }));
     const errors: string[] = [];
     await expect(
-      registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({}), { pool: {} as never }, { onError: (m) => errors.push(m) }),
+      registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({ FIELD_WORKER_SIGNAL_SWEEP_CRON: '61 * * * *' }), { pool: {} as never }, { onError: (m) => errors.push(m) }),
     ).resolves.toEqual({ registered: false });
     expect(boss.work).not.toHaveBeenCalled();
-    expect(errors).toEqual([expect.stringContaining('code:23503')]);
+    expect(boss.unschedule).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('FIELD_WORKER_SIGNAL_SWEEP_CRON');
     expect(errors[0]).toContain('could not be removed (code:42P01)');
-    expect(errors[0]).not.toContain('schedule exploded');
+    expect(errors[0]).not.toContain('61 * * * *');
+    expect(errors[0]).not.toContain('Constraint error');
+  });
+
+  it('a `schedule` that throws a SQLSTATE (`23503`) is a database fault, ⛔ a bad cron: RETHROWN, ⛔ unschedule, ⛔ the cron alarm, ⛔ worker', async () => {
+    const boss = fakeBoss();
+    const fault = Object.assign(new Error('schedule exploded'), { code: '23503' });
+    boss.schedule.mockRejectedValue(fault);
+    const errors: string[] = [];
+    await expect(registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({}), { pool: {} as never }, { onError: (m) => errors.push(m) })).rejects.toBe(fault);
+    expect(boss.unschedule).not.toHaveBeenCalled();
+    expect(boss.work).not.toHaveBeenCalled();
+    expect(errors).toEqual([]);
+  });
+
+  it.each(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EPIPE', '57P01'])('a `schedule` that throws %s is rethrown — ⛔ unschedule, ⛔ alarm', async (code) => {
+    const boss = fakeBoss();
+    const fault = Object.assign(new Error('network'), { code });
+    boss.schedule.mockRejectedValue(fault);
+    const errors: string[] = [];
+    await expect(registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({}), { pool: {} as never }, { onError: (m) => errors.push(m) })).rejects.toBe(fault);
+    expect(boss.unschedule).not.toHaveBeenCalled();
+    expect(errors).toEqual([]);
+  });
+
+  it.each(['timeout exceeded when trying to connect', 'Connection terminated unexpectedly', 'Query read timeout'])('a code-less pg timeout / dropped connection (%j) is rethrown too — ⛔ unschedule, ⛔ alarm', async (message) => {
+    const boss = fakeBoss();
+    const fault = new Error(message);
+    boss.schedule.mockRejectedValue(fault);
+    const errors: string[] = [];
+    await expect(registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({}), { pool: {} as never }, { onError: (m) => errors.push(m) })).rejects.toBe(fault);
+    expect(boss.unschedule).not.toHaveBeenCalled();
+    expect(errors).toEqual([]);
+  });
+
+  it('`isInfrastructureFault`: a SQLSTATE or `E…` code, ⛔ a code-less parser message (even one that quotes a timeout), ⛔ a lower-case / long / non-string code', () => {
+    expect(isInfrastructureFault(Object.assign(new Error('x'), { code: '23503' }))).toBe(true);
+    expect(isInfrastructureFault(Object.assign(new Error('x'), { code: '57P01' }))).toBe(true);
+    expect(isInfrastructureFault(Object.assign(new Error('x'), { code: 'ECONNRESET' }))).toBe(true);
+    expect(isInfrastructureFault(new Error('Constraint error, got value 61 expected range 0-59'))).toBe(false);
+    expect(isInfrastructureFault(new Error('Invalid cron: timeout exceeded when trying to connect'))).toBe(false);
+    expect(isInfrastructureFault(Object.assign(new Error('x'), { code: 'invalid' }))).toBe(false);
+    expect(isInfrastructureFault(Object.assign(new Error('x'), { code: 12345 }))).toBe(false);
+    expect(isInfrastructureFault('boom')).toBe(false);
+    expect(isInfrastructureFault(null)).toBe(false);
+  });
+
+  it('`boss.work` throwing after a good `schedule` removes the schedule (best effort) and rethrows the ORIGINAL error', async () => {
+    const boss = fakeBoss();
+    const failure = new Error('work exploded');
+    boss.work.mockRejectedValue(failure);
+    const errors: string[] = [];
+    await expect(registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({}), { pool: {} as never }, { onError: (m) => errors.push(m) })).rejects.toBe(failure);
+    expect(boss.schedule).toHaveBeenCalledTimes(1);
+    expect(boss.unschedule).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP);
+    expect(errors).toEqual([]);
+  });
+
+  it('`boss.work` throwing AND `unschedule` failing still rethrows the ORIGINAL `work` error', async () => {
+    const boss = fakeBoss();
+    const failure = new Error('work exploded');
+    boss.work.mockRejectedValue(failure);
+    boss.unschedule.mockRejectedValue(new Error('unschedule exploded'));
+    await expect(registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({}), { pool: {} as never })).rejects.toBe(failure);
+    expect(boss.unschedule).toHaveBeenCalledTimes(1);
   });
 });
 

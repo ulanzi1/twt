@@ -17,6 +17,7 @@ import { fieldWorkerGuidance } from './derive.js';
 import { resolveEn as t } from './i18n-en.js';
 import { SignalItem } from './SignalItem.js';
 import { useSignInRedirect } from './sign-in.js';
+import { useShowMore } from './useShowMore.js';
 
 export function WorkerSignals({ pariwarId, fieldWorkerId }: { pariwarId: string; fieldWorkerId: string }): ReactElement {
   const qc = useQueryClient();
@@ -24,21 +25,20 @@ export function WorkerSignals({ pariwarId, fieldWorkerId }: { pariwarId: string;
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<string | null>(null);
   const [stale, setStale] = useState<string | null>(null);
-  /** "More patterns shown." — said into a polite region mounted with the panel, EMPTY, after "Show more" has loaded another page. */
-  const [moreLine, setMoreLine] = useState<string | null>(null);
+  /** A failed save that arrived after the form was gone said 401: go to sign-in (the form's own redirect went with it). */
+  const [signInNeeded, setSignInNeeded] = useState(false);
+  /** The read's retry is in flight: held (`aria-disabled`) and said ("Trying again.") so a repeat failure is heard. */
+  const [retrying, setRetrying] = useState(false);
   /** After a save or a stale refusal the form is gone: focus goes here (the panel's heading), never to the body. */
   const headingRef = useRef<HTMLHeadingElement>(null);
   // No district picker here: a 403 is the worker's own district (its own sentence, ⛔ the queue's "choose a district").
   const problem = signals.isError ? fieldWorkerGuidance(signals.error, 'signalPanel') : null;
-  useSignInRedirect(problem?.signIn === true);
+  useSignInRedirect(problem?.signIn === true || signInNeeded);
   const items = signals.data?.pages.flatMap((p) => p.items) ?? [];
   const opensMembers = signals.data?.pages[0]?.opens_member_lines === true;
-  const showMore = (): void => {
-    setMoreLine(null);
-    void signals.fetchNextPage().then((r) => {
-      if (!r.isError) setMoreLine(t('fw.signals.moreLoaded'));
-    });
-  };
+  // "More patterns shown." — into a polite region mounted with the panel, EMPTY; only for this worker's list and only when the page added a
+  // pattern. Focus: the button is held, not disabled; on the last page it moves on.
+  const more = useShowMore(signals, fieldWorkerId, items.length, headingRef);
   const refresh = (): void => {
     void qc.invalidateQueries({ queryKey: fieldWorkerSignalsRoot(pariwarId) });
   };
@@ -58,19 +58,25 @@ export function WorkerSignals({ pariwarId, fieldWorkerId }: { pariwarId: string;
         {stale !== null && <p className="text-sm text-status-fail-fg">{stale}</p>}
       </div>
       <div role="status" data-testid="fw-worker-signals-more-status">
-        {moreLine !== null && <p className="sr-only">{moreLine}</p>}
+        {more.moreLine !== null && <p className="sr-only">{more.moreLine}</p>}
       </div>
       {signals.isPending && <p className="text-sm">{t('fw.loading')}</p>}
       {problem !== null && (
+        // `key`: a repeat failure is a NEW node, so the alert is read again.
         <div role="alert" className="flex flex-col gap-1 text-sm text-status-fail-fg">
-          <p data-testid="fw-worker-signals-error">{problem.text}</p>
+          <p key={signals.errorUpdatedAt} data-testid="fw-worker-signals-error">
+            {problem.text}
+          </p>
           {problem.retryable === true && (
             <button
               type="button"
               className="self-start underline"
+              aria-disabled={retrying}
               onClick={() => {
+                if (retrying) return;
+                setRetrying(true);
                 headingRef.current?.focus();
-                void signals.refetch();
+                void signals.refetch().finally(() => setRetrying(false));
               }}
               data-testid="fw-worker-signals-retry"
             >
@@ -79,13 +85,16 @@ export function WorkerSignals({ pariwarId, fieldWorkerId }: { pariwarId: string;
           )}
         </div>
       )}
+      <div role="status" data-testid="fw-worker-signals-retry-status">
+        {retrying && <p className="sr-only">{t('fw.signals.retrying')}</p>}
+      </div>
       {signals.isSuccess && items.length === 0 && (
         <p className="text-sm" data-testid="fw-worker-signals-none">
           {t('fw.signals.panel.none')}
         </p>
       )}
       {items.length > 0 && (
-        <ul className="flex flex-col gap-2" data-testid="fw-worker-signals-list">
+        <ul ref={more.listRef} className="flex flex-col gap-2" data-testid="fw-worker-signals-list">
           {items.map((s) => (
             <SignalItem
               key={s.signal_id}
@@ -112,13 +121,29 @@ export function WorkerSignals({ pariwarId, fieldWorkerId }: { pariwarId: string;
                 if (formOpen) headingRef.current?.focus();
                 refresh();
               }}
-              onCancel={() => setReviewing(null)}
+              // A failed save that arrived after the form unmounted (the worker's page closed): say it here, and ask again.
+              onFailed={(g) => {
+                if (g.signIn === true) setSignInNeeded(true);
+                setStale(g.text);
+                refresh();
+              }}
+              onCancel={(mayHaveCommitted) => {
+                setReviewing(null);
+                if (mayHaveCommitted) refresh();
+              }}
             />
           ))}
         </ul>
       )}
       {signals.hasNextPage && (
-        <button type="button" className="self-start text-sm underline" onClick={showMore} disabled={signals.isFetchingNextPage} data-testid="fw-worker-signals-more">
+        <button
+          ref={more.buttonRef}
+          type="button"
+          className="self-start text-sm underline"
+          onClick={more.showMore}
+          aria-disabled={signals.isFetchingNextPage}
+          data-testid="fw-worker-signals-more"
+        >
           {t('fw.signals.more')}
         </button>
       )}

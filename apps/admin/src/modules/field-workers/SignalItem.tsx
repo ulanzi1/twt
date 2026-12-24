@@ -9,7 +9,7 @@ import type { FieldWorkerSignal } from '@twt/contracts';
 import type { ReactElement } from 'react';
 import { useEffect, useRef } from 'react';
 
-import { formatIstDate, formatIstDateTime, stateLabel } from './derive.js';
+import { formatIstDate, formatIstDateTime, stateLabel, type Guidance } from './derive.js';
 import { resolveEn as t } from './i18n-en.js';
 import { SignalReviewForm } from './SignalReviewForm.js';
 
@@ -23,7 +23,10 @@ export interface SignalItemProps {
   /** `formOpen` is false when the form unmounted mid-save — say the line and refresh, but do not move focus. */
   onSaved: (outcomeLabel: string, formOpen: boolean) => void;
   onStale: (line: string, formOpen: boolean) => void;
-  onCancel: () => void;
+  /** A non-stale failure that arrived after the form unmounted mid-save: say the line, sign in if asked, ask the list again. */
+  onFailed: (guidance: Guidance) => void;
+  /** `mayHaveCommitted`: the officer cancelled after a retryable failure — the first attempt may have been recorded, so the list is asked again. */
+  onCancel: (mayHaveCommitted: boolean) => void;
 }
 
 /** The numbers sentence of a pattern (fixed copy — I3). */
@@ -41,7 +44,7 @@ export function signalThreshold(s: FieldWorkerSignal): string {
     : t('fw.signals.threshold.many_signups', { count: s.threshold.count });
 }
 
-export function SignalItem({ pariwarId, signal: s, showWorker, reviewing, onReview, onSaved, onStale, onCancel }: SignalItemProps): ReactElement {
+export function SignalItem({ pariwarId, signal: s, showWorker, reviewing, onReview, onSaved, onStale, onFailed, onCancel }: SignalItemProps): ReactElement {
   const openRef = useRef<HTMLButtonElement>(null);
   /** Cancel closes the form: focus goes back to the button that opened it, never to the body (family 13 (d)). */
   const refocusOpen = useRef(false);
@@ -52,7 +55,8 @@ export function SignalItem({ pariwarId, signal: s, showWorker, reviewing, onRevi
     }
   }, [reviewing]);
   return (
-    <li className="flex flex-col gap-1 rounded border p-2 text-sm" data-testid="fw-signal-item">
+    // `tabIndex={-1}`: "Show more" moves focus to the first newly loaded pattern when its own button goes away with the last page.
+    <li tabIndex={-1} className="flex flex-col gap-1 rounded border p-2 text-sm" data-testid="fw-signal-item">
       <p className="font-medium" data-testid="fw-signal-kind">
         {t(`fw.signals.kind.${s.kind}`)}
       </p>
@@ -94,9 +98,10 @@ export function SignalItem({ pariwarId, signal: s, showWorker, reviewing, onRevi
           signalId={s.signal_id}
           onSaved={onSaved}
           onStale={onStale}
-          onCancel={() => {
+          onFailed={onFailed}
+          onCancel={(mayHaveCommitted) => {
             refocusOpen.current = true;
-            onCancel();
+            onCancel(mayHaveCommitted);
           }}
         />
       )}

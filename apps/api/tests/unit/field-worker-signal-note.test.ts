@@ -1,8 +1,11 @@
 // Story 13.6, code review 2026-12-24 — the pattern review's note rule (QE13 A; TR14) and two source pins on the signals routes.
 //
-//   · `normalizeSignalNote`: trimmed, 1–500 CODE POINTS, and at least one VISIBLE character — `trim()` leaves zero-width / format
-//     characters (U+200B, U+2060, U+FEFF …), so a note made only of those is "effectively empty" and is refused (it would otherwise be
-//     sealed and shown as a finding). Every format character is built with `String.fromCharCode` — ⛔ a raw escape in this file.
+//   · `normalizeSignalNote`: trimmed, 1–500 CODE POINTS, and at least one VISIBLE character (`hasVisibleCharacter`, the ONE rule shared with
+//     the review form, `@twt/contracts`) — `trim()` leaves zero-width / format characters (U+200B, U+2060, U+FEFF …), controls (U+0000,
+//     U+007F), the fillers (U+3164, U+115F), the braille blank (U+2800), variation selectors (U+FE0F) and the grapheme joiner (U+034F), so a
+//     note made only of those is "effectively empty" and is refused (it would otherwise be sealed and shown as a finding). A Devanagari
+//     note (combining marks are Mn / Mc) and a letter beside U+200B are visible. Every such character is built with
+//     `String.fromCharCode` — ⛔ a raw escape in this file.
 //   · The two source pins (NOT runtime proofs — the live legs are in `tests/integration/field-worker/signals.spec.ts`): the `signals/count`
 //     route carries the same `limits.read` as the queue, and the per-worker read takes the worker row `FOR SHARE` (TR13).
 
@@ -20,6 +23,14 @@ const WORD_JOINER = ch(0x2060);
 const BOM = ch(0xfeff);
 const ZWNJ = ch(0x200c);
 const LRM = ch(0x200e);
+const HANGUL_FILLER = ch(0x3164);
+const HANGUL_CHOSEONG_FILLER = ch(0x115f);
+const BRAILLE_BLANK = ch(0x2800);
+const VARIATION_SELECTOR_16 = ch(0xfe0f);
+const GRAPHEME_JOINER = ch(0x034f);
+const NUL = ch(0x0000);
+const DEL = ch(0x007f);
+const BEL = ch(0x0007);
 
 describe('normalizeSignalNote', () => {
   it('returns the TRIMMED note for an ordinary note', () => {
@@ -41,10 +52,47 @@ describe('normalizeSignalNote', () => {
     expect(normalizeSignalNote(` ${ZWSP}${BOM} `)).toBeNull();
   });
 
+  it('refuses a note of ONLY the invisible characters `\\p{Cf}\\s` missed — U+3164, U+115F, U+2800, U+FE0F, U+034F, and the controls U+0000, U+0007, U+007F', () => {
+    const invisible: Array<[string, string]> = [
+      ['U+3164 HANGUL FILLER', HANGUL_FILLER],
+      ['U+115F HANGUL CHOSEONG FILLER', HANGUL_CHOSEONG_FILLER],
+      ['U+2800 BRAILLE PATTERN BLANK', BRAILLE_BLANK],
+      ['U+FE0F VARIATION SELECTOR-16', VARIATION_SELECTOR_16],
+      ['U+034F COMBINING GRAPHEME JOINER', GRAPHEME_JOINER],
+      ['U+0000 NUL', NUL],
+      ['U+0007 BEL', BEL],
+      ['U+007F DEL', DEL],
+    ];
+    for (const [name, c] of invisible) {
+      expect(normalizeSignalNote(c), name).toBeNull();
+      expect(normalizeSignalNote(c.repeat(40)), `${name} x40`).toBeNull();
+      expect(normalizeSignalNote(` ${c}${ZWSP}${c} `), `${name} mixed`).toBeNull();
+    }
+    // all of them together, and mixed with whitespace
+    expect(normalizeSignalNote(invisible.map(([, c]) => c).join(' '))).toBeNull();
+  });
+
   it('keeps a note that has a visible character beside format characters (the characters themselves are not stripped)', () => {
     const noisy = `${ZWSP}ok${ZWNJ}`; // (U+FEFF would be trimmed: `trim()` treats it as whitespace)
     expect(normalizeSignalNote(noisy)).toBe(noisy);
     expect(normalizeSignalNote(`${WORD_JOINER}a`)).toBe(`${WORD_JOINER}a`);
+  });
+
+  it('keeps a Devanagari note (letters and combining marks are visible) and a letter beside U+200B / the invisible characters', () => {
+    const hindi = 'परिवार से मिले, पहचान जाँच ली गई।';
+    expect(normalizeSignalNote(hindi)).toBe(hindi);
+    expect(normalizeSignalNote(`  ${hindi}  `)).toBe(hindi);
+    // a lone combining mark (Mn / Mc) after a consonant is a visible character, not stripped
+    const ki = `${ch(0x0915)}${ch(0x093f)}`; // क + ि
+    expect(normalizeSignalNote(ki)).toBe(ki);
+    // ZWJ / ZWNJ inside a word are unaffected — the word has letters
+    const withJoiner = `${ch(0x0915)}${ch(0x094d)}${ch(0x200d)}${ch(0x0937)}`;
+    expect(normalizeSignalNote(withJoiner)).toBe(withJoiner);
+    expect(normalizeSignalNote(`a${ZWSP}`)).toBe(`a${ZWSP}`);
+    expect(normalizeSignalNote(`${ZWSP}a`)).toBe(`${ZWSP}a`);
+    for (const c of [HANGUL_FILLER, BRAILLE_BLANK, VARIATION_SELECTOR_16, GRAPHEME_JOINER, NUL, DEL]) {
+      expect(normalizeSignalNote(`${c}x${c}`), `U+${c.charCodeAt(0).toString(16)} beside a letter`).toBe(`${c}x${c}`);
+    }
   });
 
   it('counts CODE POINTS: 500 is accepted, 501 is refused (⛔ UTF-16 `.length`)', () => {

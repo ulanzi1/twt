@@ -186,6 +186,7 @@ export {
   FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS,
   FIELD_WORKER_SIGNAL_NOTE_SHAPE_MAX,
   FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN,
+  hasVisibleCharacter,
   FieldWorkerSignalThreshold,
   FieldWorkerSignalReview,
   FieldWorkerSignal,

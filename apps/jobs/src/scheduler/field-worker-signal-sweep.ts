@@ -30,9 +30,13 @@
 // ⭐ QE14 A — the config (the cron and the five thresholds, QE2 A) is parsed ONCE (`parseFieldWorkerSignalConfig`, called by `boot.ts`). A bad
 //   value SKIPS THIS CRON ONLY: ⛔ queue, ⛔ worker, ⛔ schedule, and `boss.unschedule` (pg-boss schedules persist in the database — one left
 //   by an earlier deploy would keep enqueueing jobs no worker takes), with ONE `logger.error` alarm; every other job starts. A cron whose
-//   FIELD VALUES are bad (`61 * * * *`) is only seen by pg-boss's `schedule` (⛔ a dependency here): it is caught there — ⛔ worker, schedule
-//   removed, the same one alarm — ⛔ a throw out of `main()`. A NAMED
-//   departure from `boot.ts`'s throw-on-bad-cron precedent (cost: a mistyped value disables pattern-noticing, silently but for the alarm).
+//   FIELD VALUES are bad (`61 * * * *`) is only seen by pg-boss's `schedule` (⛔ a dependency here): ONLY the parser-shaped error it throws
+//   (one with ⛔ a SQLSTATE / Node `code` — see `isInfrastructureFault`) is the same skip — ⛔ worker, schedule removed, the same one alarm,
+//   ⛔ a throw out of `main()`. A database or network fault (a `code`, or pg's connection / pg-boss's handler timeout) is ⛔ a bad cron: it is
+//   RETHROWN (the process restarts, as every other job's registration does), ⛔ `unschedule` (a valid schedule from an earlier deploy stays),
+//   ⛔ the "must be a valid cron" alarm. If `boss.work` throws after a good `schedule`, the schedule is removed (best effort) and the error
+//   rethrown — a schedule is never left enqueueing jobs no worker takes. A NAMED departure from `boot.ts`'s throw-on-bad-cron precedent
+//   (cost: a mistyped value disables pattern-noticing, silently but for the alarm).
 
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -149,6 +153,22 @@ function faultClass(err: unknown): string {
   return errorName(err);
 }
 
+/**
+ * True for a DATABASE or NETWORK fault — never the parser-shaped error pg-boss's cron parsing throws (`Constraint error, got value 61 …`
+ * carries ⛔ a `code`). A fault: a `code` that is a 5-character Postgres SQLSTATE (`23503`, `57P01`, `42P01`), or a Node / libuv network
+ * code (`E` + upper-case letters / digits: `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `ENOTFOUND`, `EPIPE`); or one of the code-less
+ * timeouts of `pg` / `pg-pool` / pg-boss (matched on the library's own message START, ⛔ anywhere in a message — a parser message echoes
+ * the operator's value).
+ */
+export function isInfrastructureFault(err: unknown): boolean {
+  const e = err as { code?: unknown; name?: unknown; message?: unknown } | null | undefined;
+  const code = e?.code;
+  if (typeof code === 'string' && (/^[0-9A-Z]{5}$/.test(code) || /^E[A-Z0-9]+$/.test(code))) return true;
+  if (e?.name === 'TimeoutError') return true;
+  const message = typeof e?.message === 'string' ? e.message : '';
+  return /^(timeout exceeded when trying to connect|timeout expired|Connection terminated|Query read timeout|handler execution exceeded )/.test(message);
+}
+
 /** One tick. It always resolves. */
 export async function runFieldWorkerSignalSweepTick(deps: FieldWorkerSignalSweepDeps): Promise<FieldWorkerSignalSweepTickResult> {
   const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
@@ -241,6 +261,8 @@ export async function runFieldWorkerSignalSweepTick(deps: FieldWorkerSignalSweep
  * Register the queue + worker + hourly cron (IST), or — QE14 A — when the config is BAD, register NOTHING for this queue, remove any
  * schedule an earlier deploy left (`boss.unschedule`) and raise ONE `logger.error` alarm; every other job is untouched. `localConcurrency: 1`
  * — ONE tick at a time (pg-boss `^12` hands the handler an ARRAY).
+ * A `boss.schedule` error is the bad-cron skip ONLY when it is NOT an infrastructure fault (`isInfrastructureFault`); a fault is rethrown —
+ * ⛔ unschedule, ⛔ the cron alarm. A `boss.work` failure (after a good `schedule`) removes the schedule best-effort, then rethrows.
  */
 export async function registerFieldWorkerSignalSweepCron(
   boss: QueueClient,
@@ -267,10 +289,12 @@ export async function registerFieldWorkerSignalSweepCron(
   await boss.createQueue(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP);
   // ⭐ The schedule goes BEFORE the worker: pg-boss parses the cron inside `schedule` (so a semantically bad one — `61 * * * *` — throws
   // HERE, not in `parseFieldWorkerSignalConfig`), and a rejected cron must leave NO worker behind. The queue (idempotent, needed by the
-  // schedule's foreign key) is the only thing left. Anything `schedule` throws is the same QE14 A skip — ⛔ out of `main()`.
+  // schedule's foreign key) is the only thing left. The parser-shaped error `schedule` throws is the same QE14 A skip — ⛔ out of
+  // `main()`; a database / network fault is NOT a bad cron and is rethrown (nothing unscheduled, no alarm blaming the operator).
   try {
     await boss.schedule(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, config.cron.trim(), {}, { tz });
   } catch (err) {
+    if (isInfrastructureFault(err)) throw err;
     let unscheduled = 'removed';
     try {
       await boss.unschedule(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP);
@@ -283,9 +307,19 @@ export async function registerFieldWorkerSignalSweepCron(
     );
     return { registered: false };
   }
-  await boss.work(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, { localConcurrency: 1 }, async (jobs: Job[]) => {
-    const result = await runFieldWorkerSignalSweepTick({ ...deps, thresholds });
-    return { jobs: jobs.length, ...result };
-  });
+  try {
+    await boss.work(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, { localConcurrency: 1 }, async (jobs: Job[]) => {
+      const result = await runFieldWorkerSignalSweepTick({ ...deps, thresholds });
+      return { jobs: jobs.length, ...result };
+    });
+  } catch (err) {
+    // ⛔ a schedule left enqueueing jobs no worker takes: remove it (best effort — the original error is the one that matters), rethrow.
+    try {
+      await boss.unschedule(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP);
+    } catch {
+      // the original error is rethrown below
+    }
+    throw err;
+  }
   return { registered: true };
 }

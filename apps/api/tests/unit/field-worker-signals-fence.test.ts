@@ -5,9 +5,14 @@
 //        lifecycle commands and the helpers those files carry; `export *` and `export default` followed) as an import specifier, an
 //        identifier OR a property access (`fieldWorker.suspendFieldWorker(` included: jobs reach the domain through the `fieldWorker`
 //        namespace, which exposes every command), and ⛔ import any of those modules at all (static, `import()`, `require`). The lists are
-//        READ from the files, so a command added later is covered. And they contain ⛔ WRITE of `events_log` / a field-worker table other than
+//        READ from the files, so a command added later is covered — and the writer set is DERIVED, not named by file: every module of the
+//        field-worker / attribution-code domain directories whose own source writes an acted table (`login-index.ts`, `notices.ts`,
+//        `code-sms.ts`, `attribution-code/allocate.ts` …) except the pattern store, plus the `*-commands` / `*-project` / `*-supersede`
+//        files that carry the lifecycle through those. And they contain ⛔ WRITE of `events_log` / a field-worker table other than
 //        the pattern store — `INSERT INTO` / `UPDATE [ONLY]` / `DELETE FROM [ONLY]`, schema-qualified or quoted, a table name that is
-//        interpolated or concatenated, in any string or template text; and a drizzle `.insert(` / `.update(` / `.delete(` of those tables'
+//        interpolated or concatenated, in any string or template text (a bare verb is a SQL STATEMENT START — the start of the literal, after
+//        `;`, `(` or a newline — so `FOR UPDATE`, `DO UPDATE SET ${x}` and prose are not it); `MERGE INTO`, `TRUNCATE [TABLE]` and
+//        `COPY <table> FROM` are write forms too; and a drizzle `.insert(` / `.update(` / `.delete(` of those tables'
 //        objects — the candidate SQL legitimately READS them, so only the write forms are matched.
 //   I2 — nothing that decides credit, eligibility or attribution reads a pattern. The files under `apps/*/src` and `packages/*/src` that
 //        name the pattern store, its modules, its routes or its keys are EXACTLY the reviewed list below — a member-attribution, payment,
@@ -122,15 +127,42 @@ export function exportedNames(src: string, file: string = COMMANDS, reader: Sour
 }
 
 /**
- * The domain's lifecycle WRITER modules: `commands.ts` and every `*-commands.ts`, `*-project.ts`, `*-supersede.ts` and `project.ts` beside it
- * (the appeal, move-request and visit-plan families). Read from the directory, so a writer added later is covered.
+ * The domain's WRITER modules (the names no pattern file may use, the modules it may not import). Two sources, UNIONED:
+ *   · DERIVED — every `.ts` module under the field-worker and attribution-code domain directories whose own source writes an ACTED table
+ *     (SQL write forms in a string / template, or a drizzle `.insert` / `.update` / `.delete` of an acted table's object), EXCEPT the
+ *     pattern store (`signals.ts`, both directories). So `login-index.ts` (`insertLoginIndex`), `notices.ts` (`writeFieldWorkerNotices`) and
+ *     `code-sms.ts` (`enqueueFieldWorkerCodeSms`) are writers though their names say nothing of "commands" — the first version took writers by
+ *     file name and a pattern file calling one of those passed with no hit.
+ *   · BY NAME — `commands.ts`, `project.ts` and every `*-commands.ts`, `*-project.ts`, `*-supersede.ts` beside them: the lifecycle commands
+ *     reach the table through helpers (a `*-commands.ts` may carry no SQL of its own), so the name floor stays.
+ * Read from the directories, so a writer added later is covered.
  */
 const WRITER_DIR = 'packages/domain/src/field-worker';
-export function writerModules(): string[] {
-  return readdirSync(join(ROOT, WRITER_DIR))
-    .filter((f) => /^(commands|project)\.ts$|-(commands|project|supersede)\.ts$/.test(f))
-    .map((f) => `${WRITER_DIR}/${f}`)
+const WRITER_SCAN_DIRS = [WRITER_DIR, 'packages/domain/src/attribution-code'] as const;
+const PATTERN_STORE_FILE = /(^|\/)signals\.ts$/;
+const NAMED_WRITER = /^(commands|project)\.ts$|-(commands|project|supersede)\.ts$/;
+
+/** The derived half over an arbitrary listing (root-relative `.ts` paths) and reader — the teeth legs plant their own. */
+export function derivedWriterModules(files: readonly string[], reader: SourceReader): string[] {
+  return files
+    .filter((f) => !PATTERN_STORE_FILE.test(f))
+    .filter((f) => {
+      const text = reader(f);
+      return text !== null && actedWriteHits(f, text).length > 0;
+    })
     .sort();
+}
+
+export function writerModules(): string[] {
+  const listing = WRITER_SCAN_DIRS.flatMap((d) =>
+    readdirSync(join(ROOT, d))
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))
+      .map((f) => `${d}/${f}`),
+  );
+  const named = readdirSync(join(ROOT, WRITER_DIR))
+    .filter((f) => NAMED_WRITER.test(f))
+    .map((f) => `${WRITER_DIR}/${f}`);
+  return [...new Set([...named, ...derivedWriterModules(listing, readOrNull)])].sort();
 }
 
 /** The union of what the writer modules export — the names no pattern file may use. */
@@ -163,38 +195,57 @@ export function commandHits(file: string, text: string, names: ReadonlySet<strin
 
 /**
  * The tables a pattern file may ⛔ write: `events_log` and every field-worker table EXCEPT the pattern store itself — READ from the schema
- * files (`pgTable('<sql name>'`, `export const <drizzle name>`), so a table added later is covered.
+ * files (`pgTable('<sql name>'`, `export const <drizzle name>`), so a table added later is covered. The name is read single-quoted,
+ * double-quoted or as a plain template literal (a name built from an interpolation has no literal name to read, and is not matched).
  */
 const SCHEMA_DIR = 'packages/domain/src/schema';
+const PATTERN_TABLE = 'field_worker_signals';
+/** Every `export const <drizzle> = pgTable(<quote><sql><quote>` in `text` — the pattern store included (the caller drops it). */
+export function pgTables(text: string): Array<{ drizzle: string; sql: string }> {
+  return [...text.matchAll(/export const (\w+) = pgTable\(\s*(['"`])(\w+)\2/g)].map((m) => ({ drizzle: m[1]!, sql: m[3]! }));
+}
 export function actedTables(): { sql: string[]; drizzle: string[] } {
   const sql: string[] = [];
   const drizzle: string[] = [];
   for (const f of readdirSync(join(ROOT, SCHEMA_DIR)).filter((n) => /^(events_log|field_workers?(_\w+)?)\.ts$/.test(n))) {
-    for (const m of read(`${SCHEMA_DIR}/${f}`).matchAll(/export const (\w+) = pgTable\(\s*'(\w+)'/g)) {
-      if (m[2] === 'field_worker_signals') continue; // the pattern store — the one table this feature writes
-      drizzle.push(m[1]!);
-      sql.push(m[2]!);
+    for (const t of pgTables(read(`${SCHEMA_DIR}/${f}`))) {
+      if (t.sql === PATTERN_TABLE) continue; // the pattern store — the one table this feature writes
+      drizzle.push(t.drizzle);
+      sql.push(t.sql);
     }
   }
   return { sql, drizzle };
 }
 const ACTED = actedTables();
 
-// `UPDATE [ONLY] [public.]["]events_log|field_workers…` — the table right after the verb, schema-qualified and/or quoted.
+/** `[public.]["]<acted table>["]` — a whole identifier (a `field_worker_signals` / `field_workers_x` is not `field_workers`). */
+const ACTED_NAME = String.raw`(?:"?public"?\s*\.\s*)?"?(?:${ACTED.sql.join('|')})"?(?![\w])`;
+// `UPDATE [ONLY] [public.]["]events_log|field_workers…` — the table right after the verb, schema-qualified and/or quoted — and the other
+// write verbs: `MERGE INTO`, `TRUNCATE [TABLE] [ONLY]` (a comma list: any acted table in it), `COPY <table> [(cols)] FROM`.
 const WRITE_FORM = new RegExp(
-  String.raw`\b(?:INSERT\s+INTO|UPDATE(?:\s+ONLY)?|DELETE\s+FROM(?:\s+ONLY)?)\s+(?:"?public"?\s*\.\s*)?"?(?:${ACTED.sql.join('|')})"?(?![\w])`,
+  String.raw`\b(?:INSERT\s+INTO|UPDATE(?:\s+ONLY)?|DELETE\s+FROM(?:\s+ONLY)?|MERGE\s+INTO(?:\s+ONLY)?)\s+${ACTED_NAME}` +
+    String.raw`|\bTRUNCATE\s+(?:TABLE\s+)?(?:ONLY\s+)?(?:[\w".]+\s*,\s*)*${ACTED_NAME}` +
+    String.raw`|\bCOPY\s+${ACTED_NAME}\s*(?:\([^)]*\)\s*)?FROM\b`,
   'i',
 );
-// A literal that ENDS right after the verb (+ an opening quote / schema): the table name follows in the next template part or the next
-// operand of a `+` — `UPDATE ${table}`, `'DELETE FROM ' + t` — so it can be ANY table, and is refused.
-const WRITE_VERB_THEN_NAME_ELSEWHERE = /\b(?:INSERT\s+INTO|UPDATE(?:\s+ONLY)?|DELETE\s+FROM(?:\s+ONLY)?)\s*(?:"?public"?\s*\.\s*)?"?\s*$/i;
+// A literal that ENDS right after a write verb (+ an opening quote / schema): the table name follows in the next template part or the next
+// operand of a `+` — `UPDATE ${table}`, `'DELETE FROM ' + t`, `TRUNCATE TABLE ${t}` — so it can be ANY table, and is refused. The verb must
+// open a SQL STATEMENT — the start of the literal, or right after `;`, `(` (a CTE) or a newline, leading whitespace ignored — so a lock
+// clause (`… FOR UPDATE`), an upsert (`… DO UPDATE ` + `${set}`) and prose (`'could not update'`, `'update'`) are not writes.
+const WRITE_VERB_THEN_NAME_ELSEWHERE = new RegExp(
+  String.raw`(?:^|[;\n(])\s*(?:INSERT\s+INTO|UPDATE(?:\s+ONLY)?|DELETE\s+FROM(?:\s+ONLY)?|MERGE\s+INTO(?:\s+ONLY)?|TRUNCATE(?:\s+TABLE)?(?:\s+ONLY)?)(?:\s+|(?="))(?:"?public"?\s*\.\s*)?"?\s*$`,
+  'i',
+);
 
-/** A WRITE of `events_log` / a field-worker table (not the pattern store): SQL text in a string / template, or a drizzle builder call. */
-export function writeHits(file: string, text: string): string[] {
+const isSqlText = (n: ts.Node): n is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral | ts.TemplateHead | ts.TemplateMiddle | ts.TemplateTail =>
+  ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n);
+
+/** A WRITE of an ACTED table named in the code: SQL text in a string / template, or a drizzle builder call on its object. */
+export function actedWriteHits(file: string, text: string): string[] {
   const hits: string[] = [];
   const visit = (n: ts.Node): void => {
-    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) {
-      const m = WRITE_FORM.exec(n.text) ?? WRITE_VERB_THEN_NAME_ELSEWHERE.exec(n.text);
+    if (isSqlText(n)) {
+      const m = WRITE_FORM.exec(n.text);
       if (m) hits.push(m[0]);
     }
     // `db.insert(fieldWorkers)`, `tx.update(schema.eventsLog)`, `x.delete(fieldWorkerMoveRequests)` …
@@ -202,6 +253,20 @@ export function writeHits(file: string, text: string): string[] {
       const a = n.arguments[0]!;
       const name = ts.isIdentifier(a) ? a.text : ts.isPropertyAccessExpression(a) ? a.name.text : null;
       if (name !== null && ACTED.drizzle.includes(name)) hits.push(`${n.expression.name.text}(${name})`);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(parse(file, text));
+  return hits;
+}
+
+/** A WRITE of `events_log` / a field-worker table (not the pattern store), or of a table NOT NAMED in the literal (the name follows). */
+export function writeHits(file: string, text: string): string[] {
+  const hits = actedWriteHits(file, text);
+  const visit = (n: ts.Node): void => {
+    if (isSqlText(n)) {
+      const m = WRITE_VERB_THEN_NAME_ELSEWHERE.exec(n.text);
+      if (m) hits.push(m[0].trim());
     }
     ts.forEachChild(n, visit);
   };
@@ -245,6 +310,71 @@ describe('I1 — a pattern never acts (the sweep, the signal modules, the signal
     expect(ACTED.drizzle).toEqual(expect.arrayContaining(['eventsLog', 'fieldWorkers', 'fieldWorkerMoveRequests']));
     expect(ACTED.sql).not.toContain('field_worker_signals');
     expect(ACTED.drizzle).not.toContain('fieldWorkerSignals');
+  });
+
+  it('the writer set is DERIVED from what the modules write, not named by file — login-index, notices, code-sms, commands are in it; the pattern store never is (non-vacuity)', () => {
+    const modules = writerModules();
+    for (const m of ['commands.ts', 'login-index.ts', 'notices.ts', 'code-sms.ts', 'notice-email.ts']) expect(modules, m).toContain(`${WRITER_DIR}/${m}`);
+    expect(modules).toContain('packages/domain/src/attribution-code/allocate.ts'); // an attribution-code module that writes the codes table
+    for (const store of ['packages/domain/src/field-worker/signals.ts', 'packages/domain/src/attribution-code/signals.ts']) expect(modules, store).not.toContain(store);
+    // the derived half ALONE (no file-name floor) already holds the modules whose names say nothing of "commands"
+    const listing = WRITER_SCAN_DIRS.flatMap((d) => readdirSync(join(ROOT, d)).filter((f) => f.endsWith('.ts')).map((f) => `${d}/${f}`));
+    const derived = derivedWriterModules(listing, readOrNull);
+    // (`commands.ts` writes through `project.ts` — no SQL of its own — so it is in the set by the file-name floor, not by derivation)
+    for (const m of ['login-index.ts', 'notices.ts', 'code-sms.ts', 'project.ts']) expect(derived, m).toContain(`${WRITER_DIR}/${m}`);
+    // a read module is not a writer (`read.ts` / `*-read.ts` only SELECT or lock)
+    for (const m of ['read.ts', 'move-request-read.ts', 'ending-appeal-read.ts', 'visit-plan-read.ts', 'state.ts']) expect(derived, m).not.toContain(`${WRITER_DIR}/${m}`);
+    // …and so the exports of those modules are names no pattern file may use
+    for (const n of ['insertLoginIndex', 'replaceLoginIndex', 'writeFieldWorkerNotices', 'enqueueFieldWorkerCodeSms', 'suspendFieldWorker']) expect(names.has(n), n).toBe(true);
+  });
+
+  it('teeth: a pattern file calling a helper whose SQL lives in another module is a commandHit — `insertLoginIndex`, `writeFieldWorkerNotices`, `enqueueFieldWorkerCodeSms`, or an import of that module', () => {
+    const file = 'packages/domain/src/field-worker/signals.ts';
+    for (const p of [
+      'await insertLoginIndex(client, input);',
+      'await replaceLoginIndex(client, input);',
+      'await fieldWorker.writeFieldWorkerNotices(client, input);',
+      'await fieldWorker.enqueueFieldWorkerCodeSms(client, input);',
+      "import { insertLoginIndex } from './login-index.js';",
+    ]) {
+      expect(commandHits(file, p, names), p).not.toEqual([]);
+    }
+    for (const p of ["import * as n from './notices.js';", "import * as c from './code-sms.js';", "const l = await import('./login-index.js');"]) {
+      expect(commandHits(file, p, new Set()), p).not.toEqual([]);
+    }
+    // control: the store's own read sibling is not a writer module
+    expect(commandHits(file, "import * as r from './read.js'; await lockFieldWorkerForCodeRead(tx, id);", names)).toEqual([]);
+  });
+
+  it('teeth: the writer derivation flags a planted module that writes an acted table and ignores read-only ones, the pattern store, and a write to a non-acted table', () => {
+    const dir = WRITER_DIR;
+    const planted: Record<string, string> = {
+      [`${dir}/plant-sql.ts`]: "export async function f(c) { await c.query('UPDATE field_workers SET district = $1'); }",
+      [`${dir}/plant-drizzle.ts`]: 'export async function g(tx) { await tx.insert(fieldWorkerNotices).values(v); }',
+      [`${dir}/plant-truncate.ts`]: "export const h = 'TRUNCATE TABLE field_worker_logins';",
+      [`${dir}/plant-copy.ts`]: "export const i = 'COPY field_worker_login_index (a, b) FROM STDIN';",
+      [`${dir}/plant-merge.ts`]: "export const j = 'MERGE INTO field_workers fw USING x ON true';",
+      // controls — NOT writers
+      [`${dir}/ctl-read.ts`]: "export const r = 'SELECT 1 FROM field_workers fw JOIN events_log e ON true FOR UPDATE';",
+      [`${dir}/ctl-upsert.ts`]: "export const u = `INSERT INTO field_worker_signals (a) VALUES (1) ON CONFLICT (a) DO UPDATE SET b = ${x}`;",
+      [`${dir}/ctl-other-table.ts`]: "export const o = 'UPDATE helpdesk_tickets SET a = 1'; export const d = (tx) => tx.insert(helpdeskTickets);",
+      [`${dir}/signals.ts`]: "export const s = 'UPDATE field_workers SET district = $1';", // the pattern store itself, even if it wrote one
+      'packages/domain/src/attribution-code/signals.ts': "export const t = 'DELETE FROM events_log';",
+      [`${dir}/ctl-comment.ts`]: '// UPDATE field_workers SET a = 1\nexport const c = 1;',
+    };
+    const got = derivedWriterModules(Object.keys(planted), (f) => planted[f] ?? null);
+    expect(got).toEqual([`${dir}/plant-copy.ts`, `${dir}/plant-drizzle.ts`, `${dir}/plant-merge.ts`, `${dir}/plant-sql.ts`, `${dir}/plant-truncate.ts`]);
+  });
+
+  it('teeth: the table list reads `pgTable(` names single-quoted, double-quoted and as a plain template; an interpolated name is not read', () => {
+    expect(pgTables("export const a = pgTable('t_single', {});")).toEqual([{ drizzle: 'a', sql: 't_single' }]);
+    expect(pgTables('export const b = pgTable("t_double", {});')).toEqual([{ drizzle: 'b', sql: 't_double' }]);
+    expect(pgTables('export const c = pgTable(`t_template`, {});')).toEqual([{ drizzle: 'c', sql: 't_template' }]);
+    expect(pgTables("export const d = pgTable(\n  't_nl',\n  {},\n);")).toEqual([{ drizzle: 'd', sql: 't_nl' }]);
+    // controls: a mismatched quote pair, an interpolated name and a non-table call
+    expect(pgTables("export const e = pgTable('t_bad\", {});")).toEqual([]);
+    expect(pgTables('export const f = pgTable(`${prefix}_x`, {});')).toEqual([]);
+    expect(pgTables("export const g = pgEnum('t_enum', []);")).toEqual([]);
   });
 
   it.each(NEVER_ACT)('%s names ⛔ a writer-module export, imports ⛔ a writer module, and writes ⛔ events_log / a field-worker table', (file) => {
@@ -323,6 +453,27 @@ describe('I1 — a pattern never acts (the sweep, the signal modules, the signal
       'q(`DELETE FROM public.${table}`)',
       'q(`UPDATE "${table}" SET a = 1`)',
       "q('DELETE FROM ' + table)",
+      // statement-start forms the anchored verb must still see: after `;`, after a newline, in a CTE, with leading whitespace
+      'q(`SELECT 1; UPDATE ${table} SET a = 1`)',
+      'q(`WITH moved AS (\n   UPDATE ${table} SET a = 1 RETURNING 1)\n SELECT 1`)',
+      'q(`WITH moved AS (UPDATE ${table} SET a = 1 RETURNING 1) SELECT 1`)',
+      "q('  UPDATE ONLY ' + table)",
+      'q(`UPDATE ONLY ${table} SET a = 1`)',
+      // the added write verbs — a named acted table, and the name elsewhere
+      "q('MERGE INTO field_workers fw USING src ON true WHEN MATCHED THEN DELETE')",
+      "q('MERGE INTO public.events_log e USING src ON true WHEN NOT MATCHED THEN INSERT DEFAULT VALUES')",
+      'q(`MERGE INTO ${table} t USING src ON true`)',
+      "q('TRUNCATE field_workers')",
+      "q('TRUNCATE TABLE events_log')",
+      "q('TRUNCATE TABLE ONLY public.field_worker_move_requests')",
+      "q('TRUNCATE field_worker_signals, field_workers')",
+      "q('TRUNCATE TABLE \"field_workers\" RESTART IDENTITY')",
+      'q(`TRUNCATE ${table}`)',
+      'q(`TRUNCATE TABLE ${table} CASCADE`)',
+      "q('TRUNCATE TABLE ' + table)",
+      "q('COPY field_workers FROM STDIN')",
+      "q('COPY public.events_log (a, b) FROM \\'/tmp/x.csv\\'')",
+      "q('COPY \"field_workers\" (a) FROM STDIN WITH (FORMAT csv)')",
     ];
     for (const w of sqls) expect(writeHits('x.ts', w), w).not.toEqual([]);
     const builders = [
@@ -341,6 +492,28 @@ describe('I1 — a pattern never acts (the sweep, the signal modules, the signal
       'await db.insert(fieldWorkerSignals).values(v);',
       'await db.select().from(fieldWorkers);',
       "q('ON CONFLICT (a) DO UPDATE SET b = 1')",
+      // ⛔ the false positives: a lock clause, an upsert's update with an interpolated set, prose that ends in the word, a bare word
+      "q('SELECT 1 FROM field_workers WHERE a = $1 FOR UPDATE')",
+      'q(`SELECT 1 FROM ${table} WHERE a = $1 FOR UPDATE`)',
+      "q('SELECT 1 FROM t FOR NO KEY UPDATE')",
+      'q(`INSERT INTO field_worker_signals (a) VALUES (1) ON CONFLICT (a) DO UPDATE ${set}`)',
+      'q(`INSERT INTO field_worker_signals (a) VALUES (1) ON CONFLICT (a) DO UPDATE SET ${set}`)',
+      "throw new Error('could not update')",
+      "log('field worker could not update')",
+      "const verb = 'update'",
+      "const label = 'Delete from'",
+      "const w = 'insert into'",
+      // the added verbs: the pattern store, a read-direction COPY, a bare word, prose
+      "q('MERGE INTO field_worker_signals s USING x ON true')",
+      "q('TRUNCATE field_worker_signals')",
+      "q('TRUNCATE TABLE ONLY public.field_worker_signals')",
+      "q('COPY field_workers TO STDOUT')",
+      "q('COPY (SELECT 1 FROM events_log) TO STDOUT')",
+      "q('COPY field_worker_signals FROM STDIN')",
+      "q('truncate')",
+      "q('Merge into the queue')",
+      // a similar-looking table: `field_workers_x` is not `field_workers` (a whole identifier)
+      "q('TRUNCATE field_workers_archive')",
     ]) {
       expect(writeHits('x.ts', ok), ok).toEqual([]);
     }
@@ -396,6 +569,8 @@ const ALLOWED = [
   'apps/admin/src/modules/field-workers/i18n-en.ts',
   'apps/admin/src/modules/field-workers/index.ts',
   'apps/admin/src/modules/field-workers/WorkerDetail.tsx',
+  // The "show more" rule both pattern lists share (review round 2) — a hook that names the signals copy keys; it reads no pattern.
+  'apps/admin/src/modules/field-workers/useShowMore.ts',
   'apps/admin/src/router.tsx',
   'apps/admin/src/routes/FieldWorkerSignalsRoute.tsx',
   // The API — the four routes, their handlers, their error rows.

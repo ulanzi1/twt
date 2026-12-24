@@ -363,10 +363,28 @@ describe.skipIf(!hasDatabase)('Story 13.6 — the patterns to check (HTTP)', { t
   });
 
   /**
-   * Review UPDATEs parked on a lock — the first on the holder's row lock, the second QUEUED behind the first (a `tuple` lock, so
-   * `pg_blocking_pids` names the first, not the holder): the race leg waits until BOTH requests are parked at the row.
+   * Review UPDATEs parked BEHIND THE HOLDER — the first on the holder's row lock, the second QUEUED behind the first (a `tuple` lock, so
+   * `pg_blocking_pids` names the first, not the holder): so the count follows the blocking CHAIN from the holder's backend, and ONLY
+   * counts `UPDATE field_worker_signals` statements on it. ⛔ "every waiting UPDATE in the database": another spec's (or another leg's)
+   * parked UPDATE on the shared DB would satisfy `n >= 2` early, the holder would commit before both reviews parked, and the leg would
+   * pass without showing the interleaving (review round 2).
    */
-  const parkedReviewUpdates = async (): Promise<number> =>
+  const parkedBehind = async (holderPid: number): Promise<number> =>
+    Number(
+      (
+        await q<{ n: number }>(
+          `WITH RECURSIVE chain(pid, query) AS (
+             SELECT a.pid, a.query FROM pg_stat_activity a WHERE $1 = ANY(pg_blocking_pids(a.pid))
+             UNION
+             SELECT a.pid, a.query FROM pg_stat_activity a JOIN chain c ON c.pid = ANY(pg_blocking_pids(a.pid))
+           )
+           SELECT count(*)::int AS n FROM chain WHERE query LIKE 'UPDATE field_worker_signals%'`,
+          [holderPid],
+        )
+      )[0]!.n,
+    );
+  /** The OLD, unscoped count — kept only so the scoping leg can show the distractor is visible to it. */
+  const parkedAnywhere = async (): Promise<number> =>
     Number(
       (
         await q<{ n: number }>(
@@ -376,33 +394,82 @@ describe.skipIf(!hasDatabase)('Story 13.6 — the patterns to check (HTTP)', { t
         )
       )[0]!.n,
     );
-  const waitForParkedReviews = async (n: number): Promise<void> => {
-    const deadline = Date.now() + 8_000;
-    while ((await parkedReviewUpdates()) < n) {
-      if (Date.now() > deadline) throw new Error(`fewer than ${String(n)} review UPDATEs became parked on the pattern's row lock`);
+  const waitForParkedReviews = async (holderPid: number, n: number, timeoutMs = 8_000): Promise<void> => {
+    const deadline = Date.now() + timeoutMs;
+    while ((await parkedBehind(holderPid)) < n) {
+      if (Date.now() > deadline) throw new Error(`fewer than ${String(n)} review UPDATEs became parked behind backend ${String(holderPid)} on the pattern's row lock`);
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   };
+  const pidOf = async (c: PoolClient): Promise<number> => (await c.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+  /**
+   * UNRELATED parked UPDATEs: a holder locks `signalId`'s row, two other connections queue `UPDATE field_worker_signals` on it (a no-op
+   * update — they never get past the lock while it is held). Stands in for "another spec on the shared DB". `release` frees them all.
+   */
+  async function parkUnrelated(signalId: string): Promise<{ release: () => Promise<void> }> {
+    const holder: PoolClient = await h.td.pool.connect();
+    const waiters: PoolClient[] = [await h.td.pool.connect(), await h.td.pool.connect()];
+    const holderPid = await pidOf(holder);
+    await holder.query('BEGIN');
+    await holder.query('SELECT 1 FROM field_worker_signals WHERE signal_id = $1 FOR UPDATE', [signalId]);
+    const pending = waiters.map((c) => c.query('UPDATE field_worker_signals SET observed = observed WHERE signal_id = $1', [signalId]).catch(() => undefined));
+    await waitForParkedReviews(holderPid, 2);
+    return {
+      release: async () => {
+        await holder.query('ROLLBACK').catch(() => undefined);
+        await Promise.all(pending);
+        holder.release(true);
+        for (const c of waiters) c.release(true);
+      },
+    };
+  }
+
+  it('the parked-review wait is SCOPED to the holder: two UNRELATED parked UPDATEs (another pattern, another Pariwar, their own holder) are seen by the unscoped count but ⛔ by the holder’s', async () => {
+    const other = await world();
+    const otherWorker = await worker(other);
+    const unrelated = await parkUnrelated(await pattern(other.p, otherWorker));
+    const w = await world();
+    const id = await worker(w);
+    const s = await pattern(w.p, id);
+    const holder: PoolClient = await h.td.pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT 1 FROM field_worker_signals WHERE signal_id = $1 FOR UPDATE', [s]);
+      const holderPid = await pidOf(holder);
+      expect(await parkedAnywhere()).toBeGreaterThanOrEqual(2); // CONTROL — the distractors are real, and the OLD counter would count them
+      expect(await parkedBehind(holderPid)).toBe(0); // ⛔ none is parked behind THIS holder
+      await expect(waitForParkedReviews(holderPid, 1, 600)).rejects.toThrow(/fewer than 1 review UPDATEs/);
+    } finally {
+      await releaseHolder(holder);
+      await unrelated.release();
+    }
+  });
 
   it('I6 — two reviews of ONE pattern race at the row: both requests are parked on the pattern’s row lock, then exactly ONE is recorded (200) and the other is 409 signal_already_reviewed; two intent lines, ONE `_rolled_back` twin (the loser’s); the winner’s finding stands', async () => {
     const w = await world();
     const id = await worker(w);
     const s = await pattern(w.p, id);
     const before = await workerSnapshot(id);
+    // Two UNRELATED UPDATEs are parked on another Pariwar's pattern for the whole leg (the shared-DB neighbour): the wait must not count them.
+    const other = await world();
+    const unrelated = await parkUnrelated(await pattern(other.p, await worker(other)));
     const holder: PoolClient = await h.td.pool.connect();
     let results: Array<{ statusCode: number; body: string }>;
     try {
       await holder.query('BEGIN');
       await holder.query('SELECT 1 FROM field_worker_signals WHERE signal_id = $1 FOR UPDATE', [s]); // the pattern's row lock
+      const holderPid = await pidOf(holder);
       const pending = Promise.all([
         review(w.pa.client, w.p, id, s, { outcome: 'has_reason', note: 'First finding.', expected_status: 'open' }),
         review(w.da.client, w.p, id, s, { outcome: 'concern_confirmed', note: 'Second finding.', expected_status: 'open' }),
       ]);
-      await waitForParkedReviews(2); // BOTH passed the pre-read (the pattern was open) and wait at the UPDATE
+      await waitForParkedReviews(holderPid, 2); // BOTH passed the pre-read (the pattern was open) and wait at the UPDATE
+      expect(await parkedBehind(holderPid)).toBe(2); // exactly the two requests of THIS leg (the distractors are not behind this holder)
       await holder.query('COMMIT');
       results = await pending;
     } finally {
       await releaseHolder(holder);
+      await unrelated.release();
     }
     const ok = results.filter((r) => r.statusCode === 200);
     const lost = results.filter((r) => r.statusCode !== 200);

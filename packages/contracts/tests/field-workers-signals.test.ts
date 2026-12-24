@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FIELD_WORKER_SIGNAL_CONTEXTS,
   FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN,
+  hasVisibleCharacter,
   FIELD_WORKER_SIGNAL_KINDS,
   FIELD_WORKER_SIGNAL_OUTCOMES,
   FIELD_WORKER_SIGNAL_STATUSES,
@@ -180,6 +181,18 @@ describe('I3 — detection only: the frozen key sets and the forbidden-key guard
       'mobile_no',
       'worker_mobile',
       'mobile_blind_index',
+      // Round 2 — a DERIVED form is still a member's phone (any phone / mobile segment, plural included, whatever follows).
+      'mobile_hash',
+      'mobile_last4',
+      'mobile_masked',
+      'mobile_e164',
+      'phone_hash',
+      'phone_masked',
+      'phone_e164',
+      'phones',
+      'mobiles',
+      'worker_phone_last4',
+      'mobile_app_version',
     ]) {
       expect(name, `the guard must reject \`${name}\``).toMatch(FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN);
     }
@@ -187,8 +200,8 @@ describe('I3 — detection only: the frozen key sets and the forbidden-key guard
     for (const ok of ['observed', 'checked', 'threshold', 'outcome', 'opens_member_lines', 'field_worker_name', 'reviewed_by_display']) {
       expect(ok).not.toMatch(FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN);
     }
-    // CONTROL (anchoring) — a key that merely CONTAINS a forbidden word is not a phone number / a judgement (a whole-segment match, ⛔ a substring).
-    for (const ok of ['mobile_app_version', 'mobility_zone', 'smartphone', 'frontier', 'shoulder', 'controlled', 'scoreboard_url', 'tiered']) {
+    // CONTROL (anchoring) — a key that merely CONTAINS a forbidden word inside another word is not a phone number / a judgement (a whole-segment match, ⛔ a substring). A `mobile` / `phone` SEGMENT is always rejected (above).
+    for (const ok of ['mobility_zone', 'smartphone', 'frontier', 'shoulder', 'controlled', 'scoreboard_url', 'tiered']) {
       expect(ok, `the guard must NOT reject \`${ok}\``).not.toMatch(FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN);
     }
   });
@@ -237,5 +250,30 @@ describe('the queries and the review body (shape only)', () => {
     ]) {
       expect(FieldWorkerSignalReviewBody.safeParse(bad).success, JSON.stringify(bad).slice(0, 80)).toBe(false);
     }
+  });
+});
+
+// Round 2 — ONE "no visible character" rule for the form and the handler. The characters are built with String.fromCharCode (a raw
+// invisible character in source is invisible to review).
+describe('hasVisibleCharacter (13.6 review round 2)', () => {
+  const ch = (...codes: number[]): string => String.fromCharCode(...codes);
+  it('is false for a note made only of characters that show nothing', () => {
+    for (const code of [0x20, 0x09, 0x0a, 0x00, 0x7f, 0x200b, 0x200c, 0x200d, 0x200e, 0x2060, 0xfeff, 0x00ad, 0x034f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x2800, 0x3164, 0xffa0, 0xfe0f, 0xfe00, 0x2028, 0x00a0]) {
+      expect(hasVisibleCharacter(ch(code)), `U+${code.toString(16)} alone`).toBe(false);
+      expect(hasVisibleCharacter(ch(code, code, code)), `U+${code.toString(16)} repeated`).toBe(false);
+    }
+    expect(hasVisibleCharacter(ch(0x200b, 0x20, 0x3164, 0x2800, 0xfe0f, 0x0a))).toBe(false);
+    expect(hasVisibleCharacter('')).toBe(false);
+  });
+  it('is true when ANY visible character is present, however many invisible ones surround it', () => {
+    expect(hasVisibleCharacter('a')).toBe(true);
+    expect(hasVisibleCharacter(`${ch(0x200b)}a${ch(0x200b)}`)).toBe(true);
+    expect(hasVisibleCharacter('.')).toBe(true);
+    // Devanagari: a consonant + a combining vowel sign (Mc / Mn) and a ZWJ inside a word are VISIBLE — the word has letters.
+    expect(hasVisibleCharacter(ch(0x0915, 0x093f))).toBe(true);
+    expect(hasVisibleCharacter(ch(0x0915, 0x094d, 0x200d, 0x0937))).toBe(true);
+    // A combining mark ALONE (Mn) is not stripped by this rule — it is not a "shows nothing" class (kept visible on purpose).
+    expect(hasVisibleCharacter(ch(0x093f))).toBe(true);
+    expect(hasVisibleCharacter('😀')).toBe(true);
   });
 });

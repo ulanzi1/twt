@@ -51,15 +51,34 @@ export const FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS = 500;
 export const FIELD_WORKER_SIGNAL_NOTE_SHAPE_MAX = 2000;
 
 /**
- * I3 — a key that reads as a recommendation, a ranking, a judgement or a member. Pinned by a test against the names it must reject (so it
- * cannot silently match nothing) and against a CONTROL list of names it must allow. Every word is matched as a whole `_`-separated segment
- * (`(^|_)word($|_)`), ⛔ as a substring: a future key merely CONTAINING "mobile" / "level" is not caught by accident. A phone number is
- * `phone` / `mobile` as a segment that ENDS the key or is followed by a number word (`mobile`, `member_mobile`, `phone_number`,
- * `mobile_no`, `mobile_blind_index`) — `mobile_app_version` is not a phone number. ⛔ `opens_member_lines` (a capability of the READER,
- * ⛔ a member) is outside it. Review 13.6 added: likelihood, probability, flag*, suspic*, verdict, level, tier, next_step, should_*.
+ * I3 / I5 — a key that reads as a recommendation, a ranking, a judgement or a member. Pinned by a test against the names it must reject (so
+ * it cannot silently match nothing) and against a CONTROL list of names it must allow. Every word is matched as a whole `_`-separated
+ * segment (`(^|_)word($|_)`), ⛔ as a substring (`smartphone`, `shoulder`, `controlled` are not caught by accident) — EXCEPT that ANY
+ * `phone` / `mobile` segment, plural included, is rejected whatever follows it: a derived form (`mobile_hash`, `mobile_last4`,
+ * `phone_masked`, `phone_e164`, `phones`) is still a member's phone on the pattern wire, and for I5 a false reject is cheap while a false
+ * pass is not (round 2 undid round 1's narrowing). ⛔ `opens_member_lines` (a capability of the READER, ⛔ a member) is outside it.
+ * Review 13.6 added: likelihood, probability, flag*, suspic*, verdict, level, tier, next_step, should_*.
  */
 export const FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN =
-  /(^|_)(recommend\w*|suggest\w*|advis\w*|severity|urgency|priority|rank\w*|score|risk\w*|confidence|action|likelihood|probability|flag\w*|suspic\w*|verdict|level|tier|next_step|should)($|_)|^member_(id|name)$|(^|_)(phone|mobile)($|_(number|no|num|digits|ciphertext|blind_index)($|_))/;
+  /(^|_)(recommend\w*|suggest\w*|advis\w*|severity|urgency|priority|rank\w*|score|risk\w*|confidence|action|likelihood|probability|flag\w*|suspic\w*|verdict|level|tier|next_step|should)($|_)|^member_(id|name)$|(^|_)(phones?|mobiles?)($|_)/;
+
+/**
+ * The characters that show NOTHING: whitespace and separators, controls, format characters (zero-width space / joiners / marks, the BOM,
+ * the word joiner), variation selectors, the combining grapheme joiner, the Hangul and Khmer fillers, the braille blank. Devanagari
+ * combining marks (Mn / Mc) are ⛔ in it — a Hindi word is visible. ONE rule for the form and the handler (round 2): a note with no
+ * visible character is empty, whatever its code-point count.
+ */
+const INVISIBLE_CHARACTERS = new RegExp(
+  // The combining grapheme joiner, the Hangul and Khmer fillers and the variation selectors are separate ALTERNATIVES, not members of the
+  // first class: eslint `no-misleading-character-class` reads combining / joining characters beside each other in ONE class as a single
+  // glyph, which would also hide what the class means.
+  '[\\p{Z}\\s\\p{Cc}\\p{Cf}\\u2800\\u3164\\uffa0]|[\\u115f\\u1160]|[\\u17b4\\u17b5]|\\u034f|[\\ufe00-\\ufe0f]|[\\u{e0100}-\\u{e01ef}]',
+  'gu',
+);
+/** True when `text` has at least one character a reader can SEE (see {@link INVISIBLE_CHARACTERS}). */
+export function hasVisibleCharacter(text: string): boolean {
+  return text.replace(INVISIBLE_CHARACTERS, '') !== '';
+}
 
 const Count = z.number().int().min(0);
 

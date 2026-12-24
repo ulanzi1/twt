@@ -322,6 +322,12 @@ export function fieldWorkerGuidance(error: unknown, surface: Surface = 'approval
     if (error.status === 403) return { text: t(NO_ACCESS_KEY[surface]), noAccess: true };
     // A 429 carries the rate limiter's own code, not ours: the status decides, and waiting is the cure.
     if (error.status === 429) return { text: t('fw.err.rateLimited'), retryable: true };
+    // Story 13.6 (review round 2) — the worker's district changed under the review form or the worker's panel: the approvals' "moved to another
+    // district meanwhile, reload and try again" is that page's line. Here the patterns are re-read (`stale`); the panel's read can simply be retried.
+    if (error.code === 'field_worker.authorization_stale') {
+      if (surface === 'signalReview') return { text: t('fw.signals.review.moved'), stale: true };
+      if (surface === 'signalPanel') return { text: t('fw.signals.panel.moved'), stale: true, retryable: true };
+    }
     const known = BY_CODE[error.code];
     if (known !== undefined) return known();
     return { text: t('fw.unknownError', { code: error.code }), retryable: error.status >= 500 };

@@ -3,6 +3,7 @@
   "default": "member-facing",
   "namespaces": {
     "workplace": "member-facing",
+    "designation": "member-facing",
     "nominee_link": "member-facing"
   }
 }

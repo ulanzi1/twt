@@ -1,0 +1,148 @@
+// The designation form — shared by the joining step (`app/(signup)/designation.tsx`) and Life Events → My designation
+// (`app/(life-events)/designation.tsx`) (Story 3.20; AC4, AC6; `2026-12-24-633` Q2 A, Q4 B; `-632` DL2 A / DL3 A / DL4 A).
+//
+// One text field, FREE TEXT: the title, the question with examples, the retired hint (anyone can answer — a retired member writes
+// their last post) and the purpose line (`-633` Q4 B: ONLY "The Trust uses this to confirm who you are." — ⛔ the In Memoriam
+// sentence). *Continue* is enabled only by a value the app's mirror of the server rule accepts (`lib/designation.ts`); the server
+// is authoritative and its refusal is worded through ONE helper, `designationErrorKey` (`lib/designation.ts` — the one file that maps
+// the after-death refusal; ⛔ this file).
+// ⛔ `maxLength` on the field — an over-long value is REFUSED (*Continue* stays off), never cut.
+// Prefilled from `GET …/life-events/designation` when a value exists (a returning person, the Life Events change) — only while the
+// field is untouched.
+//
+// Each save is a NEW row; a retry of the SAME text reuses its `Idempotency-Key` (the server replays, ⛔ a second row); an edit mints a
+// new key.
+//
+// ── Accessibility (3.15a / 3.15b) ──────────────────────────────────────────────────────────────────────────────────────────────
+// The error line is plain `Text` (`accessibilityRole="alert"`, ⛔ a live region) SENT ONCE by `announce()` each time it is SET —
+// ONE effect keyed on a counter every set bumps (the `(life-events)/address.tsx` shape). Focus is KEPT on the field: the field is
+// ⛔ `disabled` while saving (tamagui maps it to `editable={false}`, and on Android focus would leave it).
+
+import { useEffect, useRef, useState } from 'react'
+import { ScrollView } from 'react-native'
+
+import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
+
+import { announce } from '../../lib/announce'
+import { designationErrorKey, isPlausibleDesignation } from '../../lib/designation'
+import { useDesignationT } from '../../lib/designation-i18n'
+import { newIdempotencyKey } from '../../lib/idempotency-key'
+import { memberAuth } from '../../lib/member-api'
+
+export interface DesignationFormProps {
+  /** The submit button's words (`continue` on the step; `continue` too in Life Events — the screen owns the choice). */
+  readonly submitLabel: string
+  /** Called with the value AS STORED once the save answered 200. */
+  readonly onSaved: (designation: string) => void
+}
+
+export function DesignationForm({ submitLabel, onSaved }: DesignationFormProps) {
+  const t = useDesignationT()
+  const [value, setValue] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // Bumped by EVERY set of the line, the same words included — ⛔ by a clear.
+  const [errorSet, setErrorSet] = useState(0)
+  const touched = useRef(false)
+  const keyRef = useRef<{ text: string; key: string } | null>(null)
+
+  // Prefill a returning person's value — only while the field is untouched.
+  useEffect(() => {
+    let cancelled = false
+    memberAuth
+      .lifeEventsDesignation()
+      .then((res) => {
+        if (!cancelled && !touched.current && res.designation !== null) setValue(res.designation)
+      })
+      .catch(() => {
+        // A failed read leaves the field empty — the person types it again; ⛔ an error line for a prefill.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Counter-only deps (⛔ `error`, ⛔ `t`): the body reads this render's line; it runs on mount too, where `error` is null.
+  useEffect(() => {
+    if (error) announce(error)
+  }, [errorSet])
+
+  function showError(text: string): void {
+    setError(text)
+    setErrorSet((n) => n + 1)
+  }
+
+  function onChange(v: string): void {
+    touched.current = true
+    setError(null)
+    setValue(v)
+  }
+
+  const valid = isPlausibleDesignation(value)
+
+  async function onSubmit(): Promise<void> {
+    if (busy) return
+    if (!valid) {
+      showError(t(value.trim() === '' ? 'error_empty' : 'error_invalid'))
+      return
+    }
+    // A retry of the SAME text reuses its key (the server replays); an edit is a new save.
+    if (keyRef.current === null || keyRef.current.text !== value) keyRef.current = { text: value, key: newIdempotencyKey() }
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await memberAuth.lifeEventsUpdateDesignation({ designation: value }, { idempotencyKey: keyRef.current.key })
+      onSaved(res.designation ?? value)
+    } catch (e) {
+      const { key, namespace } = designationErrorKey(e)
+      showError(t(key, undefined, { namespace }))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+      <YStack gap="$4" px="$6" py="$6" bg="$background">
+        <H2 accessibilityRole="header">{t('title')}</H2>
+        <Paragraph accessibilityRole="text">{t('body')}</Paragraph>
+        <Paragraph color="$colorPress" accessibilityRole="text">
+          {t('retired_hint')}
+        </Paragraph>
+        <Paragraph color="$colorPress" fontSize="$2" accessibilityRole="text" testID="designation-purpose">
+          {t('purpose')}
+        </Paragraph>
+
+        <Text accessibilityRole="text">{t('field_label')}</Text>
+        <Input
+          value={value}
+          onChangeText={onChange}
+          autoCapitalize="none"
+          autoCorrect={false}
+          accessibilityLabel={t('field_label')}
+          testID="designation-field"
+          onSubmitEditing={() => void onSubmit()}
+        />
+
+        {error ? (
+          <Text fontSize="$2" color="$red10" accessibilityRole="alert" testID="designation-error">
+            {error}
+          </Text>
+        ) : null}
+
+        <Button
+          theme="accent"
+          height={56}
+          disabled={busy || !valid}
+          accessibilityRole="button"
+          accessibilityLabel={submitLabel}
+          accessibilityState={{ disabled: busy || !valid }}
+          onPress={() => void onSubmit()}
+          testID="designation-continue"
+        >
+          {busy ? <Spinner /> : submitLabel}
+        </Button>
+      </YStack>
+    </ScrollView>
+  )
+}

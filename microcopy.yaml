@@ -371,6 +371,12 @@ scope:
     # ⭐ Story 3.15 (AC7; Decision 2026-11-22-494 DL9) — the signup "Did someone help you register?" step. Its words are the
     # `signup.assisted.*` keys (common.json, scanned by copy_globs); the screen is scanned here for literals and tone.
     - apps/mobile/app/(signup)/assisted.tsx
+    # ⭐ Story 3.20 (AC4, AC6; `2026-12-24-633` Q4 B) — the designation step, its Life Events screen and the shared form. The words are
+    # the `designation` namespace (`designation.json`, in copy_globs below); ⛔ `lib/designation.ts` (it maps the after-death refusal
+    # and imports that copy module — the import path trips the `report` rule, as for every other importer).
+    - apps/mobile/app/(signup)/designation.tsx
+    - apps/mobile/app/(life-events)/designation.tsx
+    - apps/mobile/components/designation/DesignationForm.tsx
   # Member-visible copy (locale strings) — POPULATED at Story 2.5 (AC6c) for the first
   # member surface: the public Niyamavali (apps/public). These globs scan the PURE
   # member copy (the `niyamavali` i18n namespace strings), so the member-register
@@ -508,6 +514,9 @@ scope:
     # family's OWN words are never in scope (invariant (f)): they are data, ⛔ copy.
     - packages/i18n/locales/hi/memorial.json
     - packages/i18n/locales/en/memorial.json
+    # ⭐ Story 3.20 (AC4) — a member's designation: the joining step and Life Events → My designation (`-633` Q4 B words).
+    - packages/i18n/locales/hi/designation.json
+    - packages/i18n/locales/en/designation.json
     # ⭐ 2026-10-27 (Story 11b.4a, AC14) — covered by the two lines above, ⛔ no new entry: the NEW `outcome.taken_down` (the
     # take-down at the nominee's request) and the REWORDED `outcome.approved_with_omissions` (`-411` item 3 — the page marks ⛔ no
     # cut). UN-ATTESTED Hindi — see `docs/tone-review-checklist.md`.

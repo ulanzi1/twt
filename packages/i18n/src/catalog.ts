@@ -55,6 +55,7 @@ import enInMemoriam from '../locales/en/in-memoriam.json';
 import enSahyogVivran from '../locales/en/sahyog-vivran.json';
 import enTerms from '../locales/en/terms.json';
 import enWorkplace from '../locales/en/workplace.json';
+import enDesignation from '../locales/en/designation.json';
 import hiAppLinks from '../locales/hi/app-links.json';
 import hiClaim from '../locales/hi/claim.json';
 import hiCloseOfCycle from '../locales/hi/close-of-cycle.json';
@@ -83,6 +84,7 @@ import hiInMemoriam from '../locales/hi/in-memoriam.json';
 import hiSahyogVivran from '../locales/hi/sahyog-vivran.json';
 import hiTerms from '../locales/hi/terms.json';
 import hiWorkplace from '../locales/hi/workplace.json';
+import hiDesignation from '../locales/hi/designation.json';
 
 import type { Locale } from './locale.js';
 
@@ -90,12 +92,12 @@ import type { Locale } from './locale.js';
 export type Catalog = Record<string, string>;
 
 const catalogs: Record<Locale, Record<string, Catalog>> = {
-  en: { common: enCommon, niyamavali: enNiyamavali, terms: enTerms, claim: enClaim, contribution: enContribution, 'close-of-cycle': enCloseOfCycle, 'pool-onboarding': enPoolOnboarding, 'nominee-console': enNomineeConsole, helpdesk: enHelpdesk, banners: enBanners, polls: enPolls, members: enMembers, noticeboard: enNoticeboard, 'sahyog-drive': enSahyogDrive, 'sahyog-shared': enSahyogShared, 'in-memoriam': enInMemoriam, 'sahyog-vivran': enSahyogVivran, 'member-drive-list': enMemberDriveList, 'member-drive-detail': enMemberDriveDetail, 'app-links': enAppLinks, workplace: enWorkplace, known_people: enKnownPeople, nominee_link: enNomineeLink, memorial: enMemorial, field_worker: enFieldWorker, field_worker_app: enFieldWorkerApp, marketplace: enMarketplace },
-  hi: { common: hiCommon, niyamavali: hiNiyamavali, terms: hiTerms, claim: hiClaim, contribution: hiContribution, 'close-of-cycle': hiCloseOfCycle, 'pool-onboarding': hiPoolOnboarding, 'nominee-console': hiNomineeConsole, helpdesk: hiHelpdesk, banners: hiBanners, polls: hiPolls, members: hiMembers, noticeboard: hiNoticeboard, 'sahyog-drive': hiSahyogDrive, 'sahyog-shared': hiSahyogShared, 'in-memoriam': hiInMemoriam, 'sahyog-vivran': hiSahyogVivran, 'member-drive-list': hiMemberDriveList, 'member-drive-detail': hiMemberDriveDetail, 'app-links': hiAppLinks, workplace: hiWorkplace, known_people: hiKnownPeople, nominee_link: hiNomineeLink, memorial: hiMemorial, field_worker: hiFieldWorker, field_worker_app: hiFieldWorkerApp, marketplace: hiMarketplace },
+  en: { common: enCommon, niyamavali: enNiyamavali, terms: enTerms, claim: enClaim, contribution: enContribution, 'close-of-cycle': enCloseOfCycle, 'pool-onboarding': enPoolOnboarding, 'nominee-console': enNomineeConsole, helpdesk: enHelpdesk, banners: enBanners, polls: enPolls, members: enMembers, noticeboard: enNoticeboard, 'sahyog-drive': enSahyogDrive, 'sahyog-shared': enSahyogShared, 'in-memoriam': enInMemoriam, 'sahyog-vivran': enSahyogVivran, 'member-drive-list': enMemberDriveList, 'member-drive-detail': enMemberDriveDetail, 'app-links': enAppLinks, workplace: enWorkplace, designation: enDesignation, known_people: enKnownPeople, nominee_link: enNomineeLink, memorial: enMemorial, field_worker: enFieldWorker, field_worker_app: enFieldWorkerApp, marketplace: enMarketplace },
+  hi: { common: hiCommon, niyamavali: hiNiyamavali, terms: hiTerms, claim: hiClaim, contribution: hiContribution, 'close-of-cycle': hiCloseOfCycle, 'pool-onboarding': hiPoolOnboarding, 'nominee-console': hiNomineeConsole, helpdesk: hiHelpdesk, banners: hiBanners, polls: hiPolls, members: hiMembers, noticeboard: hiNoticeboard, 'sahyog-drive': hiSahyogDrive, 'sahyog-shared': hiSahyogShared, 'in-memoriam': hiInMemoriam, 'sahyog-vivran': hiSahyogVivran, 'member-drive-list': hiMemberDriveList, 'member-drive-detail': hiMemberDriveDetail, 'app-links': hiAppLinks, workplace: hiWorkplace, designation: hiDesignation, known_people: hiKnownPeople, nominee_link: hiNomineeLink, memorial: hiMemorial, field_worker: hiFieldWorker, field_worker_app: hiFieldWorkerApp, marketplace: hiMarketplace },
 };
 
 /** The domain (namespace) names that have at least one locale catalog. */
-export const KNOWN_NAMESPACES: readonly string[] = ['common', 'niyamavali', 'terms', 'claim', 'contribution', 'close-of-cycle', 'pool-onboarding', 'nominee-console', 'helpdesk', 'banners', 'polls', 'members', 'noticeboard', 'sahyog-drive', 'sahyog-shared', 'in-memoriam', 'sahyog-vivran', 'member-drive-list', 'member-drive-detail', 'app-links', 'workplace', 'known_people', 'nominee_link', 'memorial', 'field_worker', 'field_worker_app', 'marketplace'];
+export const KNOWN_NAMESPACES: readonly string[] = ['common', 'niyamavali', 'terms', 'claim', 'contribution', 'close-of-cycle', 'pool-onboarding', 'nominee-console', 'helpdesk', 'banners', 'polls', 'members', 'noticeboard', 'sahyog-drive', 'sahyog-shared', 'in-memoriam', 'sahyog-vivran', 'member-drive-list', 'member-drive-detail', 'app-links', 'workplace', 'designation', 'known_people', 'nominee_link', 'memorial', 'field_worker', 'field_worker_app', 'marketplace'];
 
 /** Look up a `{locale}/{namespace}` catalog, or `undefined` if it is not registered. */
 export function getCatalog(locale: Locale, namespace: string): Catalog | undefined {

@@ -25,6 +25,11 @@
 // sits right AFTER `tc` and BEFORE `kyc`. OPTIONAL: No, a skip, an unknown code or a failure never blocks a signup, and it is ⛔
 // a lock-in step. A member whose code is already recorded passes straight through it (the label jumps, as for `whatsapp`).
 
-export const WIZARD_STEPS = ['tc', 'assisted', 'kyc', 'workplace', 'nominees', 'medical', 'whatsapp', 'payment'] as const
+//
+// ⭐ 2026-12-24 — Story 3.20 (`2026-12-24-633` Q2 A; `-632` DL3 A): `designation` — the member's post, free text — sits right AFTER
+// `workplace` and BEFORE `nominees`. REQUIRED, but it ⛔ never blocks a signup (anyone can answer it); ⛔ a lock-in step (the workplace
+// precedent); the 3.18 resume rule returns a person to it. 9 steps.
+
+export const WIZARD_STEPS = ['tc', 'assisted', 'kyc', 'workplace', 'designation', 'nominees', 'medical', 'whatsapp', 'payment'] as const
 
 export type WizardStep = (typeof WIZARD_STEPS)[number]

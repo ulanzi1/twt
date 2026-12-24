@@ -38,10 +38,11 @@ const SCHOOL: WorkplaceSummaryWire = {
 const answer = (over: Partial<WorkplaceAnswer>): WorkplaceAnswer => ({ ...EMPTY_ANSWER, district: 'Patna', dateText: '01-06-2019', ...over })
 
 describe('the signup step (AC5)', () => {
-  it('sits between kyc and nominees, so "Step N of M" counts it', () => {
+  it('sits between kyc and designation, so "Step N of M" counts it', () => {
     // 2026-10-21 — Story 5.10 (`-375` decision 2) inserted `whatsapp` immediately before `payment`; `workplace` is unmoved.
     // 2026-11-22 — Story 3.15 (`-494` DL7) inserted `assisted` right after `tc`; `workplace` is still between kyc and nominees.
-    expect([...WIZARD_STEPS]).toEqual(['tc', 'assisted', 'kyc', 'workplace', 'nominees', 'medical', 'whatsapp', 'payment'])
+    // 2026-12-24 — Story 3.20 (`-633` Q2 A; `-632` DL3 A) inserted `designation` right after `workplace`, before `nominees`.
+    expect([...WIZARD_STEPS]).toEqual(['tc', 'assisted', 'kyc', 'workplace', 'designation', 'nominees', 'medical', 'whatsapp', 'payment'])
   })
 })
 

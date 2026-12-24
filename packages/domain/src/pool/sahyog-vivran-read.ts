@@ -120,6 +120,8 @@ import {
   // ⛔ One predicate, two surfaces: a forked authorisation expression drifts silently and its
   // failure mode is a name rendering on an authority that does ⛔ not exist. See its doc-block.
   NAME_PUBLICATION_AUTHORISED,
+  // ⭐ Story 11b.6 (AC16) — `2026-12-24-626` F2 A: the SAME conjunct `/sahyog` carries (`-625` Q4 A), imported.
+  NO_FINDING_ON_DRIVE_CLAIM,
   // ⛔ `DRIVE_MASKING_FROM` is ⛔ DELIBERATELY NOT IMPORTED — see the rider at its former select
   // site below. It is ⛔ NOT deleted; it stays exported from `public-read.ts` with the retained
   // masking machinery (`2026-09-04-190` cl.4), which currently has ⛔ no consumer.
@@ -582,6 +584,11 @@ export async function readPublicSahyogVivran(
           SAHYOG_VIVRAN_VISIBLE_POOL_STATES.map((s) => sql`${s}`),
           sql`, `,
         )})`,
+        // ⭐ Dated 2026-12-24 (Story 11b.6, AC16): Trustee-ratified `2026-12-24-626` F2 A — the page stops being shown
+        // once a District Admin records a finding (innocent or guilty) on ITS claim. ⭐ In the SAME WHERE, so a hidden
+        // page lands in the same `null` — and the handler's same 404 — as a token naming no visible drive (⛔ no
+        // "found alive" oracle).
+        NO_FINDING_ON_DRIVE_CLAIM,
       ),
     )
     .limit(1);

@@ -15,6 +15,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../db.js';
 import type { PariwarId, PoolId } from '../ids/index.js';
 import { MEMBER_DRIVE_DETAIL_VISIBLE_POOL_STATES } from '../pool/member-drive-detail.js';
+import { NO_FINDING_ON_DRIVE_CLAIM } from '../pool/public-read.js';
 import { SAHYOG_VIVRAN_VISIBLE_POOL_STATES } from '../pool/sahyog-vivran-read.js';
 import { claims } from '../schema/claims.js';
 import { members } from '../schema/members.js';
@@ -114,6 +115,9 @@ export async function readPublicMemorialPhotoTarget(
           SAHYOG_VIVRAN_VISIBLE_POOL_STATES.map((s) => sql`${s}`),
           sql`, `,
         )})`,
+        // ⭐ Dated 2026-12-24 (Story 11b.6, AC16): `2026-12-24-626` F2 A — the photo follows its page: ⛔ served once a
+        // finding is recorded on the drive's claim. The ONE conjunct, imported (⛔ never re-typed).
+        NO_FINDING_ON_DRIVE_CLAIM,
       ),
     )
     .limit(1);

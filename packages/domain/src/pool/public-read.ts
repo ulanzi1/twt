@@ -62,8 +62,9 @@
 // subquery whose own FROM has a column of that name collapses the correlation into a tautology,
 // and every DB-free test stays green while it does.
 
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
+import { ACCEPTED_CERTIFICATE_DATE_CIPHERTEXT } from '../claim/public-certificate-date.js';
 import { classifyCycleOutcome, type CycleFundingOutcome } from '../close-of-cycle/framing.js';
 import type { Db } from '../db.js';
 import { type ClauseId, type MemberId, type PariwarId, type PoolId, clauseId } from '../ids/index.js';
@@ -77,7 +78,9 @@ import { memberKycProfiles } from '../schema/member_kyc_profiles.js';
 import { memberPostings } from '../schema/member_postings.js';
 import { memberPoolAssignments } from '../schema/member_pool_assignments.js';
 import { claimNomineeBankAccounts } from '../schema/claim_nominee_bank_accounts.js';
+import type { FraudInvestigationStep } from '../schema/claim_fraud_investigation_steps.js';
 import { pools } from '../schema/pools.js';
+import { workplaces } from '../schema/workplaces.js';
 
 /**
  * ⭐ THE LISTING PREDICATE, HALF ONE — which pool states appear publicly.
@@ -541,6 +544,91 @@ export const DECEASED_DISTRICT = (now: Date) => sql<string | null>`(
   )`;
 
 /**
+ * ⭐ THE DECEASED MEMBER'S SCHOOL / OFFICE NAME — Story 11b.6 (AC2 (iv)), Trustee-ratified `2026-12-24-625` Q3
+ * (*"school/office/institution"*), public on In Memoriam ONLY (`-625` supersedes `-330` SW2 there and nowhere else).
+ *
+ * ⭐ THE SAME POSTING {@link DECEASED_DISTRICT} READS — the latest posting as at `COALESCE(DRIVE_CLOSED_AT(now), now)`,
+ * `created_at DESC, posting_id DESC` — so the district and the workplace on one roll line can ⛔ never come from two
+ * different postings. ⭐ "CHANGE ONE, CHECK THE OTHER": the two fragments share that choice by construction, ⛔ by a
+ * parameter on the shared fragment (this file's standing rule: a consumer needing different semantics gets its OWN
+ * fragment). ⚠ The workplace is LEFT-joined to the CHOSEN posting, ⛔ inner-joined before the pick: an inner join would
+ * skip a newer posting with ⛔ no workplace and show an OLDER posting's school.
+ * ⛔ No workplace on that posting (an *"isn't listed"* request, a retirement posting, ⛔ none given) ⇒ NULL ⇒ the line
+ * shows ⛔ no workplace. A `delisted` workplace is still the member's own posting fact and is shown.
+ */
+export const DECEASED_WORKPLACE_NAME = (now: Date) => sql<string | null>`(
+    SELECT w.name
+      FROM ${memberPostings} p
+      LEFT JOIN ${workplaces} w
+        ON w.workplace_id = p.workplace_id
+       AND w.pariwar_id = p.pariwar_id
+     WHERE p.member_id = "claims"."deceased_member_id"
+       AND p.pariwar_id = "claims"."pariwar_id"
+       AND p.created_at <= COALESCE(${DRIVE_CLOSED_AT(now)}, ${now})
+     ORDER BY p.created_at DESC, p.posting_id DESC
+     LIMIT 1
+  )`;
+
+/**
+ * The two investigation steps that mean the Trust found the MEMBER ALIVE — `found_innocent` and `found_guilty`. Both
+ * require an `alive_confirmation` (migration 0197's coherence CHECK), so EITHER one says the member lived when that claim
+ * was made. ⛔ `flagged` is ⛔ not a finding.
+ * ⚠ Keyed on the STEP values, ⛔ never the finding-kind literals: the N1 fence (the erasure fence in `apps/api`'s
+ * unit suite) pins those to named files.
+ */
+export const ALIVE_FINDING_STEPS = ['found_innocent', 'found_guilty'] as const satisfies readonly FraudInvestigationStep[];
+
+const ALIVE_FINDING_STEPS_SQL = sql.join(
+  ALIVE_FINDING_STEPS.map((s) => sql`${s}`),
+  sql`, `,
+);
+
+/**
+ * ⭐⭐ ⛔ NO FINDING ON THE DRIVE'S OWN CLAIM — Trustee-ratified `2026-12-24-625` **Q4 A** (`/sahyog`) and
+ * `2026-12-24-626` **F2 A** (the per-claim Sahyog Vivran page and its photo route). Story 11b.6 (AC15, AC16).
+ *
+ * As put to the Panel: *"Remove the drive from the public page when a District Admin records a finding (innocent or
+ * guilty) on its claim."* ⇒ the drive's OWN claim only (⛔ not In Memoriam's any-claim rule, {@link NO_LATER_ALIVE_FINDING})
+ * and ⛔ no time bound. ⭐ ONE definition for all three surfaces — exported, ⛔ never re-typed (`-416` §2's discipline for
+ * the publication basis, applied to this conjunct).
+ *
+ * ⛔ It moves ⛔ no pool and touches ⛔ no claim, contribution or payment: it decides only what the PUBLIC pages list.
+ * ⚠ It correlates to the BARE `"pools"` (its `pariwar_id`, `claim_case_id`) — every consumer selects `pools` UNALIASED.
+ */
+export const NO_FINDING_ON_DRIVE_CLAIM = sql<boolean>`NOT EXISTS (
+    SELECT 1
+      FROM claim_fraud_investigation_steps dfs
+     WHERE dfs.pariwar_id = "pools"."pariwar_id"
+       AND dfs.claim_case_id = "pools"."claim_case_id"
+       AND dfs.step IN (${ALIVE_FINDING_STEPS_SQL})
+  )`;
+
+/**
+ * ⭐⭐ IN MEMORIAM'S EXCLUSION — ⛔ never anyone the Trust found ALIVE after the drive's claim was made.
+ * Trustee-ratified `2026-12-24-625` **Q1 A** (*"never anyone the Trust finds alive after that claim was made"*); the build
+ * is IM2 (a), BigDev's (`2026-12-24-627` item 2). Story 11b.6 (AC1 (iii)).
+ *
+ * ⛔ No `found_innocent` / `found_guilty` step for this MEMBER in this Pariwar RECORDED (`acted_at`) at or after the drive's
+ * claim was filed (`"claims"."created_at"`) — on ANY claim of the member, the pooled one included.
+ * ⭐ The test is on the FINDING's time, ⛔ never the other claim's filing time: a finding recorded after this claim was
+ * filed means the member was alive after it, whichever claim it sits on. ⭐ A finding recorded BEFORE it does ⛔ not
+ * exclude — a member who genuinely died after an earlier false report is remembered.
+ * ⚠ FAILS CLOSED: a finding recorded late (the alive check happened earlier) leaves a dead member OFF the roll — an
+ * omission, ⛔ never a living person on a memorial.
+ * ⛔ Not `member/overlay.ts`'s member-keyed sticky freeze (it would drop that genuinely dead member for ever).
+ * ⚠ The steps table carries `deceased_member_id` itself, so ⛔ no second `claims` is joined (a nested unaliased `claims`
+ * would shadow the outer one — [[project_epic6_drizzle_correlated_subquery_bug]]).
+ */
+export const NO_LATER_ALIVE_FINDING = sql<boolean>`NOT EXISTS (
+    SELECT 1
+      FROM claim_fraud_investigation_steps laf
+     WHERE laf.pariwar_id = "claims"."pariwar_id"
+       AND laf.deceased_member_id = "claims"."deceased_member_id"
+       AND laf.step IN (${ALIVE_FINDING_STEPS_SQL})
+       AND laf.acted_at >= "claims"."created_at"
+  )`;
+
+/**
  * ⭐⭐ THE NOMINEE'S NAME, AS CIPHERTEXT — Story 11b.14 (AC7), Trustee-ratified 2026-09-05;
  * recorded at `2026-09-07-205`.
  *
@@ -973,6 +1061,9 @@ function sahyogDrivePredicate(pariwarId: PariwarId, now: Date, filters: SahyogDr
   const conjuncts = [
     eq(pools.pariwarId, pariwarId),
     inArray(pools.currentState, [...SAHYOG_DRIVE_VISIBLE_POOL_STATES]),
+    // ⭐ Dated 2026-12-24 (Story 11b.6, AC15): Trustee-ratified `2026-12-24-625` Q4 A — a drive leaves the public index
+    // once a finding is recorded on its claim. ⭐ HERE, so the page and its `total` drop it together.
+    NO_FINDING_ON_DRIVE_CLAIM,
   ];
 
   if (filters.district !== undefined) {
@@ -1339,4 +1430,147 @@ export async function isSahyogDrivePublicationClausePinned(
   // bare array. `EXISTS` cannot produce zero rows, but the optional read keeps this total anyway.
   const row = rows.rows[0] as { pinned: boolean } | undefined;
   return row?.pinned === true;
+}
+
+// ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// ⭐⭐ THE PUBLIC IN MEMORIAM ROLL — Story 11b.6 (AC1, AC2, AC3). Trustee-ratified `2026-12-24-625` (Q1 A who is listed,
+// Q2 B the name form, Q3 what else shows) and `-626`; the build is `2026-12-24-627` (author-commit, IM1–IM11).
+//
+// ⭐ IT LIVES IN THIS FILE ON PURPOSE (IM1): the roll is drawn from the SAME drive set `/sahyog` lists and names its
+// members under the SAME basis, {@link NAME_PUBLICATION_AUTHORISED}, CALLED — ⛔ never copied (`-416` §2: unchanged). A
+// member-keyed roll could not call that predicate at all (it correlates to the bare `"pools"` / `"claims"`), and a
+// second copy would be the defect its doc-block names.
+//
+// ⛔ THIS MODULE STILL DECIDES A RENDER, ⛔ NEVER A BENEFIT — nothing a claim, contribution, pool, nominee check or
+// eligibility rule reads is touched by whether a member is on the roll.
+// ⛔ NO DECRYPT — the name and the certificate date leave as CIPHERTEXT; the API decrypts after the basis held here.
+// ⛔ The overlay and `members.state` are ⛔ never read: neither means "died" (Story 11b.6 PREMISE 1).
+// ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+/** The roll's page size when the caller asks for none, and its hard ceiling — the drive page's own numbers. */
+export const IN_MEMORIAM_PAGE_SIZE_DEFAULT = SAHYOG_DRIVE_PAGE_SIZE_DEFAULT;
+export const IN_MEMORIAM_PAGE_SIZE_CAP = SAHYOG_DRIVE_PAGE_SIZE_CAP;
+
+/** One roll entry, as the substrate holds it. ⛔ The name and the date are CIPHERTEXT. */
+export interface InMemoriamRollEntry {
+  /** ⚠ INTERNAL — ⛔ never serialized (a per-member public key is an enumeration primitive). */
+  deceasedMemberId: MemberId;
+  /** Tier-1 `member_kyc_profiles.name_ciphertext` AS STORED; `null` = no KYC profile (the API leaves the entry out). */
+  nameCiphertext: string | null;
+  /** The posting district, RAW, as at the kept drive's close/settle instant (as at `now` for a live drive). */
+  district: string | null;
+  /** The school / office on the SAME posting; `null` = none on it. */
+  workplaceName: string | null;
+  /** The drive claim's CURRENT ACCEPTED certificate date, CIPHERTEXT (`YYYY-MM-DD` inside); `null` = none accepted. */
+  certificateDateCiphertext: string | null;
+}
+
+export interface InMemoriamRollPage {
+  entries: InMemoriamRollEntry[];
+  /**
+   * ⭐ Whether a further page exists — from a `limit + 1` look-ahead, ⛔ never from a short page (the API may LEAVE OUT
+   * an entry whose name cannot be resolved, so a page can be short of `limit` with more behind it) and ⛔ never a count
+   * (IM4: ⛔ no "N members" headline).
+   */
+  hasMore: boolean;
+}
+
+export interface ListInMemoriamRollOptions {
+  /** Page size. ⛔ Routed through `clampLimit` — the `domain-accessor-invariants` invariant. */
+  limit?: number;
+  /** Row offset. Bounded at 0 below; the CALLER owns the deep-pagination horizon. */
+  offset?: number;
+  /** The as-of instant. Injected so the basis window, the district instant and a test all agree. */
+  now?: Date;
+  /** Exact district match (trimmed, case-folded — `/sahyog`'s rule) against the district the entry SHOWS. */
+  district?: string;
+}
+
+/**
+ * Resolve ONE page of the In Memoriam roll in ONE statement.
+ *
+ * ⭐ SHAPE (IM1): an inner `DISTINCT ON (claims.deceased_member_id)` over `pools` ⋈ `claims` UNALIASED — every predicate in
+ * ITS WHERE, so the basis, the finding rule and the visible states choose among a member's drives BEFORE one is kept —
+ * keeping the EARLIEST drive (`pools.created_at`, then `pools.pool_id`); wrapped as the derived table `roll`, whose alias
+ * names the DERIVED table, ⛔ not a base table (the correlations inside are untouched). Postgres needs `DISTINCT ON`'s
+ * ORDER BY to LEAD with the distinct key, so "one per member" and "newest first" cannot share one level.
+ * ⚠ The one-per-member dedup is an application-invariant BACKSTOP: ⛔ no code path spawns two visible drives for one
+ * member, but ⛔ no DB constraint forbids it.
+ *
+ * ⭐ THE DISTRICT FILTER runs on the OUTER level, over the district the entry SHOWS — so a filtered page can never show
+ * a district other than the one asked for (with two drives for one member, the kept drive's district is the shown one).
+ *
+ * ⭐ ORDER (IM4): the kept drive's `pools.created_at` DESC, then `deceased_member_id` DESC — ⛔ never a count, ⛔ never a
+ * name. ⚠ Drives spawned in one commit TIE on `created_at` (`defaultNow()`); the member-id key orders them arbitrarily
+ * but STABLY, so "page N is the same page N on every request" holds.
+ */
+export async function listInMemoriamRoll(
+  db: Db,
+  pariwarId: PariwarId,
+  opts: ListInMemoriamRollOptions = {},
+): Promise<InMemoriamRollPage> {
+  const now = opts.now ?? new Date();
+  const offset = Math.max(0, opts.offset ?? 0);
+  const pageSize = clampLimit(opts.limit, {
+    default: IN_MEMORIAM_PAGE_SIZE_DEFAULT,
+    cap: IN_MEMORIAM_PAGE_SIZE_CAP,
+  });
+
+  const roll = db
+    .selectDistinctOn([claims.deceasedMemberId], {
+      deceasedMemberId: claims.deceasedMemberId,
+      keptDriveCreatedAt: pools.createdAt,
+      nameCiphertext: memberKycProfiles.nameCiphertext,
+      district: DECEASED_DISTRICT(now).as('district'),
+      workplaceName: DECEASED_WORKPLACE_NAME(now).as('workplace_name'),
+      certificateDateCiphertext: ACCEPTED_CERTIFICATE_DATE_CIPHERTEXT.as('certificate_date_ciphertext'),
+    })
+    .from(pools)
+    .innerJoin(claims, eq(claims.claimCaseId, pools.claimCaseId))
+    .leftJoin(
+      memberKycProfiles,
+      and(
+        eq(memberKycProfiles.memberId, claims.deceasedMemberId),
+        eq(memberKycProfiles.pariwarId, pariwarId),
+      ),
+    )
+    .where(
+      and(
+        eq(pools.pariwarId, pariwarId),
+        eq(claims.pariwarId, pariwarId),
+        inArray(pools.currentState, [...SAHYOG_DRIVE_VISIBLE_POOL_STATES]),
+        // ⭐ THE BASIS — the member's OWN accepted T&C pinning the posthumous clause. In WHERE (the first consumer to put
+        // it there; the correlation is the same as in a column). ⛔ No basis ⇒ ⛔ not listed, ⛔ never listed unnamed.
+        NAME_PUBLICATION_AUTHORISED(now),
+        // ⭐ `-625` Q1 A — ⛔ never anyone found alive after this drive's claim was made.
+        NO_LATER_ALIVE_FINDING,
+      ),
+    )
+    .orderBy(claims.deceasedMemberId, asc(pools.createdAt), asc(pools.poolId))
+    .as('roll');
+
+  const rows = await db
+    .select()
+    .from(roll)
+    .where(
+      opts.district === undefined
+        ? undefined
+        : sql`trim(lower(${roll.district})) = lower(trim(${opts.district}))`,
+    )
+    .orderBy(desc(roll.keptDriveCreatedAt), desc(roll.deceasedMemberId))
+    // ⭐ The look-ahead row: one more than the page, so `hasMore` is TRUE only when a further entry exists.
+    // ⚠ Written as a `clampLimit` call so the `domain-accessor-invariants` gate sees the bound.
+    .limit(clampLimit(pageSize + 1, { default: pageSize + 1, cap: IN_MEMORIAM_PAGE_SIZE_CAP + 1 }))
+    .offset(offset);
+
+  return {
+    entries: rows.slice(0, pageSize).map((r) => ({
+      deceasedMemberId: r.deceasedMemberId,
+      nameCiphertext: r.nameCiphertext,
+      district: r.district,
+      workplaceName: r.workplaceName,
+      certificateDateCiphertext: r.certificateDateCiphertext,
+    })),
+    hasMore: rows.length > pageSize,
+  };
 }

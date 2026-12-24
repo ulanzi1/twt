@@ -400,6 +400,42 @@ describe('directory-abuse-rules — the DETECTOR fires, and fires SPECIFICALLY',
     expect(events.length).toBeGreaterThan(afterDirectory);
   });
 
+  // ⭐ Code review rounds 2 / 3, CR2-P4 / CR3-P4: `/in-memoriam` is the THIRD caller; its partition is its own (Story 11b.6, IM6).
+  it('⭐ the In Memoriam roll does NOT share a counter window with the directory — 40 directory pages, then 3 roll pages, fire nothing', () => {
+    const { deps } = fakeDeps();
+    const directoryFired: string[] = [];
+    for (let i = 1; i <= 40; i += 1) {
+      directoryFired.push(
+        ...evaluateDirectoryAbuse(deps, rules, sig({ key: 'shared-ip', surface: 'member-directory', page: i, limit: 25, at: new Date(i * 100) })),
+      );
+    }
+    const rollFired: string[] = [];
+    for (let i = 1; i <= 3; i += 1) {
+      rollFired.push(
+        ...evaluateDirectoryAbuse(deps, rules, sig({ key: 'shared-ip', surface: 'in-memoriam', page: i, limit: 25, at: new Date(5000 + i * 100) })),
+      );
+    }
+    expect(rollFired).toEqual([]);
+  });
+
+  it('⭐ the In Memoriam roll\'s emit spends neither of the other surfaces\' dedupe windows, and its line names it', () => {
+    const { deps, events } = fakeDeps();
+    // Each surface trips the SAME rule inside one EMIT_DEDUPE_MS, time moving FORWARD across surfaces (a backwards clock
+    // would suppress a shared window for the wrong reason).
+    const surfaces = ['member-directory', 'sahyog-drive', 'in-memoriam'] as const;
+    surfaces.forEach((surface, k) => {
+      for (let i = 0; i < 61; i += 1) {
+        evaluateDirectoryAbuse(deps, rules, sig({ key: 'tri', surface, page: 1, limit: 25, at: new Date(k * 1000 + i * 10) }));
+      }
+    });
+    const locators = events
+      .map((e) => (e as { resourceLocator?: string }).resourceLocator)
+      .filter((l): l is string => typeof l === 'string');
+    for (const surface of surfaces) {
+      expect(locators.some((l) => l.startsWith(`${surface}:`)), surface).toBe(true);
+    }
+  });
+
   it('⛔ never throws into the request path, even on a nonsense signal', () => {
     const { deps } = fakeDeps();
     expect(() =>

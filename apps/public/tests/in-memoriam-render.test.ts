@@ -72,7 +72,7 @@ describe('the view — entries, past-the-end, the outage, the page links', () =>
   it('maps the wire to entries, writing the month out; ⛔ no count, ⛔ no total, ⛔ no sort key in the view', () => {
     const v = buildInMemoriamView(paging(1), params(), data([{ name: 'राम कुमार शर्मा', district: 'जयपुर', deathMonthYear: '2026-03' }]), 'hi');
     expect(v.entries).toEqual([{ name: 'राम कुमार शर्मा', district: 'जयपुर', monthYear: 'मार्च 2026' }]);
-    expect(Object.keys(v).sort()).toEqual(['apiUnavailable', 'entries', 'nextHref', 'pastEnd', 'previousHref']);
+    expect(Object.keys(v).sort()).toEqual(['apiUnavailable', 'continues', 'entries', 'nextHref', 'pastEnd', 'previousHref']);
   });
 
   it('`hasMore` ⇒ a next link; page 2 ⇒ a previous link (the district filter rides both)', () => {
@@ -92,6 +92,44 @@ describe('the view — entries, past-the-end, the outage, the page links', () =>
   it('page 1 empty is the EMPTY roll; a later page empty is PAST THE END', () => {
     expect(buildInMemoriamView(paging(1), params(), data([]), 'en')).toMatchObject({ pastEnd: false, entries: [] });
     expect(buildInMemoriamView(paging(3), params('page=3'), data([]), 'en')).toMatchObject({ pastEnd: true, entries: [] });
+  });
+
+  // ⭐ Code review round 2, CR2-P5 — the API leaves out an entry it cannot name, so a page can be EMPTY with `hasMore: true`.
+  it('⭐ an empty page with a roll BEHIND it is neither "empty" nor "past the end" — it continues; with nothing behind it, the same page IS', () => {
+    // PRESENCE: nothing behind it ⇒ the two existing states.
+    expect(buildInMemoriamView(paging(1), params(), data([], false), 'en')).toMatchObject({ pastEnd: false, continues: false });
+    expect(buildInMemoriamView(paging(3), params('page=3'), data([], false), 'en')).toMatchObject({ pastEnd: true, continues: false });
+    // A roll behind it ⇒ ⛔ not "past the end" on a later page, and the page-1 empty line is held back by `continues`.
+    const later = buildInMemoriamView(paging(3), params('page=3'), data([], true), 'en');
+    expect(later).toMatchObject({ pastEnd: false, continues: true, entries: [] });
+    expect(later.nextHref).toBe(`${IN_MEMORIAM_ROUTE}?page=4`);
+    const first = buildInMemoriamView(paging(1), params(), data([], true), 'en');
+    expect(first).toMatchObject({ pastEnd: false, continues: true, entries: [] });
+    expect(first.nextHref).toBe(`${IN_MEMORIAM_ROUTE}?page=2`);
+  });
+
+  // ⭐ Code review round 3, CR3-P1 — the horizon: there is no Next link at page 200, so "a roll behind it" cannot carry on.
+  it('⭐ the HORIZON: page 199 empty + `hasMore` continues (Next); page 200 empty + `hasMore` is the past-end notice — ⛔ never a page with neither', () => {
+    const at199 = buildInMemoriamView(paging(199), params('page=199'), data([], true), 'en');
+    expect(at199).toMatchObject({ continues: true, pastEnd: false });
+    expect(at199.nextHref).not.toBeNull();
+    const at200 = buildInMemoriamView(paging(200), params('page=200'), data([], true), 'en');
+    expect(at200).toMatchObject({ continues: false, pastEnd: true, nextHref: null });
+  });
+
+  // ⭐ CR3-P2 — a hidden NAME is the EMPTY roll: the API's items and `hasMore` are not read.
+  it('⭐ a name hidden by the matrix is the EMPTY roll — ⛔ no entries, ⛔ no `continues`, ⛔ no Next link, whatever the API said', () => {
+    const items = [{ name: 'A' }];
+    // PRESENCE: the same answer with the name visible has entries and a Next link.
+    const shown = buildInMemoriamView(paging(1), params(), data(items, true), 'en');
+    expect(shown.entries).toHaveLength(1);
+    expect(shown.nextHref).not.toBeNull();
+    for (const [page, qs] of [[1, ''], [2, 'page=2']] as const) {
+      const hidden = buildInMemoriamView(paging(page), params(qs), data(items, true), 'en', false);
+      expect(hidden).toMatchObject({ entries: [], continues: false, nextHref: null });
+      // …and it is byte-for-byte the view of an empty roll.
+      expect(hidden).toEqual(buildInMemoriamView(paging(page), params(qs), data([], false), 'en'));
+    }
   });
 
   it('⛔ an outage is NOT an empty roll', () => {

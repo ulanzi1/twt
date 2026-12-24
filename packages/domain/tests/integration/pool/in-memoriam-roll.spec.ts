@@ -526,6 +526,115 @@ describe.skipIf(!hasDatabase)('In Memoriam roll (Story 11b.6)', () => {
       );
       expect(page.entries.find((e) => e.deceasedMemberId === rejected.memberId)?.certificateDateCiphertext).toBeNull();
     });
+
+    // ⭐ Code review round 2, CR2-P2 — "CURRENT ACCEPTED" is THREE conjuncts (`public-certificate-date.ts`): a LIVE review
+    // (`superseded_at IS NULL`), the verdict `accepted`, and a review of the CURRENT upload. The first build tested only
+    // the verdict; dropping either of the other two left every test green while a Tier-1 date was published. Each absence
+    // leg sits on the SAME page as a control whose review is live, accepted and of the current upload.
+    it('⭐ a SUPERSEDED accepted review is not the current one — its date is NOT carried (beside a live accepted control)', async () => {
+      const { client, tx } = getTx();
+      const tc = await seedPinnedTc(tx, PARIWAR_A);
+      const live = await seedListed(tx, tc);
+      const superseded = await seedListed(tx, tc);
+      for (const [m, supersededAt] of [
+        [live, null],
+        [superseded, new Date(NOW.getTime() - 60_000)],
+      ] as const) {
+        const cert = await seedDeathCertificate(client, { pariwarId: PARIWAR_A, claimCaseId: m.claimCaseId });
+        await tx.insert(schema.claimDeathCertificateReviews).values({
+          claimCaseId: ids.claimId(m.claimCaseId),
+          pariwarId: A,
+          deceasedMemberId: ids.memberId(m.memberId),
+          uploadId: cert.uploadId as never,
+          verdict: 'accepted',
+          acceptedDateCiphertext: 'enc:v1:accepted-date:2026-03-14',
+          registerCheck: 'matches',
+          noteCiphertext: 'enc:v1:note',
+          decidedByActorId: randomUUID(),
+          decidedByDisplay: 'Test District Admin',
+          supersededAt,
+          ...(supersededAt === null ? {} : { supersededReason: 'replaced' as const }),
+        });
+      }
+      const page = await roll(client, tx);
+      expect(page.entries.find((e) => e.deceasedMemberId === live.memberId)?.certificateDateCiphertext).toBe(
+        'enc:v1:accepted-date:2026-03-14',
+      );
+      expect(page.entries.find((e) => e.deceasedMemberId === superseded.memberId)?.certificateDateCiphertext).toBeNull();
+    });
+
+    // ⭐ CR3-P8 — the realistic pair: an OLDER accepted review SUPERSEDED by a NEWER live accepted review of the SAME upload
+    // (a re-review). The newer date is the one carried — ⛔ never the superseded one, whatever order the rows come back in.
+    it('⭐ an older SUPERSEDED review and a newer LIVE one on the same upload ⇒ the NEWER date is carried (beside a single-review control)', async () => {
+      const { client, tx } = getTx();
+      const tc = await seedPinnedTc(tx, PARIWAR_A);
+      const control = await seedListed(tx, tc);
+      const reReviewed = await seedListed(tx, tc);
+      const base = (m: { claimCaseId: string; memberId: string }, uploadId: string) => ({
+        claimCaseId: ids.claimId(m.claimCaseId),
+        pariwarId: A,
+        deceasedMemberId: ids.memberId(m.memberId),
+        uploadId: uploadId as never,
+        verdict: 'accepted' as const,
+        registerCheck: 'matches' as const,
+        noteCiphertext: 'enc:v1:note',
+        decidedByActorId: randomUUID(),
+        decidedByDisplay: 'Test District Admin',
+      });
+      const controlCert = await seedDeathCertificate(client, { pariwarId: PARIWAR_A, claimCaseId: control.claimCaseId });
+      await tx.insert(schema.claimDeathCertificateReviews).values({
+        ...base(control, controlCert.uploadId),
+        acceptedDateCiphertext: 'enc:v1:accepted-date:2026-03-14',
+      });
+      const cert = await seedDeathCertificate(client, { pariwarId: PARIWAR_A, claimCaseId: reReviewed.claimCaseId });
+      await tx.insert(schema.claimDeathCertificateReviews).values({
+        ...base(reReviewed, cert.uploadId),
+        acceptedDateCiphertext: 'enc:v1:accepted-date:2026-01-05',
+        supersededAt: new Date(NOW.getTime() - 60_000),
+        supersededReason: 're_reviewed' as const,
+      });
+      await tx.insert(schema.claimDeathCertificateReviews).values({
+        ...base(reReviewed, cert.uploadId),
+        acceptedDateCiphertext: 'enc:v1:accepted-date:2026-04-02',
+      });
+      const page = await roll(client, tx);
+      expect(page.entries.find((e) => e.deceasedMemberId === control.memberId)?.certificateDateCiphertext).toBe(
+        'enc:v1:accepted-date:2026-03-14',
+      );
+      expect(page.entries.find((e) => e.deceasedMemberId === reReviewed.memberId)?.certificateDateCiphertext).toBe(
+        'enc:v1:accepted-date:2026-04-02',
+      );
+    });
+
+    it('⭐ an accepted review of an OLDER upload is not the current one after a re-upload — its date is NOT carried (beside a current-upload control)', async () => {
+      const { client, tx } = getTx();
+      const tc = await seedPinnedTc(tx, PARIWAR_A);
+      const current = await seedListed(tx, tc);
+      const reUploaded = await seedListed(tx, tc);
+      for (const m of [current, reUploaded]) {
+        const cert = await seedDeathCertificate(client, { pariwarId: PARIWAR_A, claimCaseId: m.claimCaseId });
+        await tx.insert(schema.claimDeathCertificateReviews).values({
+          claimCaseId: ids.claimId(m.claimCaseId),
+          pariwarId: A,
+          deceasedMemberId: ids.memberId(m.memberId),
+          uploadId: cert.uploadId as never,
+          verdict: 'accepted',
+          acceptedDateCiphertext: 'enc:v1:accepted-date:2026-03-14',
+          registerCheck: 'matches',
+          noteCiphertext: 'enc:v1:note',
+          decidedByActorId: randomUUID(),
+          decidedByDisplay: 'Test District Admin',
+        });
+      }
+      // The family RE-UPLOADS: a second upload (a new `upload_id`, the document row's key moves to it). The live review
+      // above judged the FIRST upload, so it no longer judges the CURRENT one.
+      await seedDeathCertificate(client, { pariwarId: PARIWAR_A, claimCaseId: reUploaded.claimCaseId, uploadedAt: new Date(NOW.getTime() + 60_000) });
+      const page = await roll(client, tx);
+      expect(page.entries.find((e) => e.deceasedMemberId === current.memberId)?.certificateDateCiphertext).toBe(
+        'enc:v1:accepted-date:2026-03-14',
+      );
+      expect(page.entries.find((e) => e.deceasedMemberId === reUploaded.memberId)?.certificateDateCiphertext).toBeNull();
+    });
   });
 
   describe('AC3 — order, pages, the district filter', () => {

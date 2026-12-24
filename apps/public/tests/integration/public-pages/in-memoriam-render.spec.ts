@@ -107,6 +107,10 @@ describe.skipIf(!hasDatabase)('Story 11b.6 — the In Memoriam roll on the BUILT
     expect(list).toContain('Jaipur · March 2026 · Govt. Sr. Sec. School, Sanganer');
     expect(list).toContain('Sita Devi');
     expect(list).toContain('>Ajmer</p>');
+    // ⭐ CR2-P8: `list-style: none` drops the list role in Safari / VoiceOver — the roll and its page links say it outright.
+    // (lookaheads on ONE `<ul` tag: the attribute order is ⛔ part of nothing)
+    expect(bodyOf(html)).toMatch(/<ul(?=[^>]*\bclass="memoriam__list"|[^>]*\bclass="memoriam__list )(?=[^>]*\brole="list")/);
+    expect(bodyOf(html)).toMatch(/<ul(?=[^>]*\bclass="memoriam__pagination-list"|[^>]*\bclass="memoriam__pagination-list )(?=[^>]*\brole="list")/);
     // ⛔ No link, ⛔ no image, ⛔ no day, ⛔ no count anywhere in the roll.
     expect(list).not.toMatch(/<a[\s>]|<img/i);
     expect(bodyOf(html)).not.toContain('2026-03');
@@ -147,6 +151,19 @@ describe.skipIf(!hasDatabase)('Story 11b.6 — the In Memoriam roll on the BUILT
     expect(status).toBe(200);
     expect(bodyOf(html)).toContain('Nothing on this page');
     expect(bodyOf(html)).not.toContain('No names are listed here.');
+  });
+
+  // ⭐ Code review round 2, CR2-P5 — the API leaves out an entry it cannot name, so a page can be EMPTY with a roll behind it.
+  it('⭐ an EMPTY page with a roll BEHIND it (`hasMore: true`) says neither "no names" nor "nothing on this page" — it carries on, with a Next link', async () => {
+    state = { kind: 'ok', body: { items: [], hasMore: true } };
+    const first = await get('?lang=en');
+    expect(first.status).toBe(200);
+    expect(bodyOf(first.html)).not.toContain('No names are listed here.');
+    expect(bodyOf(first.html)).toContain('rel="next"');
+    const later = await get('?lang=en&page=3');
+    expect(later.status).toBe(200);
+    expect(bodyOf(later.html)).not.toContain('Nothing on this page');
+    expect(bodyOf(later.html)).toContain('rel="next"');
   });
 
   it('⛔ OUTAGE — 503, Retry-After, ⛔ never stored, and its OWN words (⛔ never "no names")', async () => {

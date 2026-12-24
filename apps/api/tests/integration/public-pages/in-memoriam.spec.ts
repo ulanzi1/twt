@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { PublicInMemoriamResponse } from '@twt/contracts';
 import { encryption, member as memberDomain } from '@twt/domain';
 import { captureLogger } from '@twt/logger';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { encryptDeathCertificateReviewField } from '../../../src/modules/claims/death-certificate-crypto.js';
 import { monthYearOf } from '../../../src/modules/public-pages/handlers.js';
@@ -81,6 +81,10 @@ async function seedSchoolPosting(t: TestApp, pariwarId: string, memberId: string
 describe.skipIf(!hasDatabase)('public In Memoriam route (Story 11b.6)', { timeout: 30000 }, () => {
   beforeEach(() => {
     __resetDirectoryAbuseCounters();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('PRESENCE + the exact key set: the full name and the district; ⛔ no id, token, ciphertext, count', async () => {
@@ -276,6 +280,115 @@ describe.skipIf(!hasDatabase)('public In Memoriam route (Story 11b.6)', { timeou
       ]);
       const r = (await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, '?district=%20jaipur%20') })).json();
       expect(r).toEqual({ items: [{ name: 'Asha Verma', district: 'Jaipur' }], hasMore: false });
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  // ── Code review round 2, CR2-P3 — a KMS outage is ⛔ never served (and edge-cached) as an empty roll ──────────────
+  // ⚠ The handler's doc-block promises it for BOTH decrypts (the name, then the month and year); until this round no
+  // test drove either, so deleting either `throw err` left the suite green. ⭐ Each outage leg sits beside a per-envelope
+  // control: gRPC `INVALID_ARGUMENT` (3) is KMS rejecting THIS envelope ⇒ the entry / the date is left out, the page is 200.
+
+  it('⭐ a KMS OUTAGE on the NAME decrypt refuses the page — ⛔ never `{ items: [], hasMore: false }`; a per-envelope rejection (code 3) leaves the entry out', async () => {
+    const t = await createTestApp();
+    try {
+      const { pariwarId } = await seedDrives(t, [
+        { legalName: 'Asha Verma', poolState: 'live', authorised: true },
+        { legalName: 'Bina Rao', poolState: 'live', authorised: true },
+      ]);
+      // CONTROL: the same two entries answer 200 with both names.
+      const ok = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      expect(ok.statusCode).toBe(200);
+      expect((ok.json() as PublicInMemoriamResponse).items).toHaveLength(2);
+      // The per-envelope control: ONE name's envelope is rejected (code 3) ⇒ that entry is left out, the other stays, 200.
+      vi.spyOn(t.deps.encryption.kms, 'decryptDek').mockRejectedValueOnce(
+        Object.assign(new Error('3 INVALID_ARGUMENT: aad mismatch'), { code: 3 }),
+      );
+      const perEnvelope = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      expect(perEnvelope.statusCode).toBe(200);
+      expect((perEnvelope.json() as PublicInMemoriamResponse).items).toHaveLength(1);
+      vi.restoreAllMocks();
+      // THE OUTAGE: ONE of two decrypts meets UNAVAILABLE (gRPC 14) ⇒ the page is refused.
+      const nameOutage = vi
+        .spyOn(t.deps.encryption.kms, 'decryptDek')
+        .mockRejectedValueOnce(Object.assign(new Error('14 UNAVAILABLE: kms'), { code: 14 }));
+      const outage = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      // ⭐ CR3-P3: the 500 is the KMS outage's — the spy WAS consumed — and it is an error body, ⛔ never a roll.
+      expect(nameOutage).toHaveBeenCalled();
+      expect(outage.statusCode).toBe(500);
+      expect(outage.json()).not.toHaveProperty('items');
+      expect(outage.body).not.toContain('Asha');
+      expect(outage.body).not.toContain('Bina');
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('⭐ a KMS OUTAGE on the DATE decrypt refuses the page — ⛔ never a quiet "no date"; a per-envelope rejection (code 3) leaves only the date out', async () => {
+    const t = await createTestApp();
+    try {
+      const { pariwarId, claimCaseIds, memberIds } = await seedDrives(t, [{ legalName: 'Sita Devi', poolState: 'closed', authorised: true }]);
+      await seedAcceptedCertificate(t, pariwarId, claimCaseIds[0]!, memberIds[0]!, '2026-03-14');
+      // CONTROL: the date shows.
+      const ok = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      expect(ok.json()).toEqual({ items: [{ name: 'Sita Devi', deathMonthYear: '2026-03' }], hasMore: false });
+
+      let failedAt = 0;
+      /** Let the first `decryptDek` (the name) through; fail the SECOND (the date) with `err`. */
+      const failTheSecond = (err: Error): void => {
+        const real = t.deps.encryption.kms.decryptDek.bind(t.deps.encryption.kms);
+        let n = 0;
+        failedAt = 0;
+        vi.spyOn(t.deps.encryption.kms, 'decryptDek').mockImplementation(async (...a: Parameters<typeof real>) => {
+          n += 1;
+          if (n === 2) {
+            failedAt = n;
+            throw err;
+          }
+          return real(...a);
+        });
+      };
+      // The per-envelope control: the date's envelope is rejected ⇒ the NAME stays, the date is absent, 200.
+      failTheSecond(Object.assign(new Error('3 INVALID_ARGUMENT: aad mismatch'), { code: 3 }));
+      const perEnvelope = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      expect(perEnvelope.statusCode).toBe(200);
+      expect(perEnvelope.json()).toEqual({ items: [{ name: 'Sita Devi' }], hasMore: false });
+      vi.restoreAllMocks();
+      // THE OUTAGE on the date ⇒ the page is refused.
+      failTheSecond(Object.assign(new Error('14 UNAVAILABLE: kms'), { code: 14 }));
+      const outage = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      // ⭐ CR3-P3: the injected failure WAS reached (the second decrypt, the date's — the per-envelope control above uses the
+      // SAME mechanism and shows the name staying), and the answer is an error body, ⛔ never a roll.
+      expect(failedAt).toBe(2);
+      expect(outage.statusCode).toBe(500);
+      expect(outage.json()).not.toHaveProperty('items');
+      expect(outage.body).not.toContain('Sita');
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  // ── Code review round 2, CR2-P4 — the abuse counter is WIRED to the roll, on its OWN partition (IM6) ─────────────
+  it('⭐ the abuse rules RUN ON THE ROLL — a deep page emits `directory.abuse_suspected` named `in-memoriam:`; a first page emits nothing', async () => {
+    const t = await createTestApp();
+    try {
+      const { pariwarId } = await seedDrives(t, [{ legalName: 'Asha Verma', poolState: 'live', authorised: true }]);
+      const headers = { 'x-forwarded-for': '203.0.113.91' };
+      // CONTROL: an ordinary first read trips nothing.
+      const first = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, '?page=1'), headers });
+      expect(first.statusCode).toBe(200);
+      expect(t.auditSink.ofType('directory.abuse_suspected')).toHaveLength(0);
+      // A deep page is a SIGNAL, ⛔ not a block: still 200, and the locator leads with the SURFACE.
+      const deep = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, '?page=90'), headers });
+      expect(deep.statusCode).toBe(200);
+      const lines = t.auditSink.ofType('directory.abuse_suspected');
+      expect(lines.length).toBeGreaterThanOrEqual(1);
+      expect(lines[0]?.resourceLocator).toMatch(/^in-memoriam:deep_page_access:p90:l\d+$/);
+      // ⛔ Its own partition: nothing was counted under the directory or the drive index.
+      expect(lines.some((l) => /^(member-directory|sahyog-drive):/.test(String(l.resourceLocator)))).toBe(false);
+      // ⛔ One deep request is a POSITION signal, ⛔ not pagination velocity (`-145` cl.4 split the two) — the rate rule did not fire.
+      expect(lines.some((l) => String(l.resourceLocator).includes('rapid_pagination'))).toBe(false);
     } finally {
       await teardown(t);
     }

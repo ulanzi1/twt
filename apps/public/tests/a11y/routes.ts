@@ -1119,7 +1119,8 @@ const ROOT: A11yCase[] = [
 ];
 
 // ── /in-memoriam (`in-memoriam.astro` → `in-memoriam-render.ts`: rejected | outage | empty | past-end | entries [+ pagination]
-//    | long names; the hidden `lang` input under `?lang=`) — Story 11b.6 (AC11). ⛔ No "filtered-empty": a filtered empty roll
+//    | long names; ⛔ the hidden `lang` input under `?lang=` is NOT scanned — it is named in UNSCANNED_STATES, with the 429 and
+//    the empty-with-`hasMore` pages) — Story 11b.6 (AC11). ⛔ No "filtered-empty": a filtered empty roll
 //    renders the SAME one empty line as `empty` (the page discloses ⛔ no reason) — a strict duplicate, listed in UNSCANNED_STATES.
 const MEMORIAM_ITEMS = 'ul.memoriam__list > li';
 function memoriamRows(n: number): PublicInMemoriamEntry[] {
@@ -1233,6 +1234,21 @@ export const UNSCANNED_STATES: readonly { route: string; state: string; why: str
     route: '/in-memoriam',
     state: 'filtered-empty',
     why: 'renders the SAME one empty line as the scanned `empty` state — the page discloses ⛔ no reason for an empty roll (`2026-08-21-144` cl.5), so a filtered empty roll is byte-for-byte the same DOM bar the input\'s value',
+  },
+  {
+    route: '/in-memoriam',
+    state: 'throttled (the API\'s 429, CR1-P1)',
+    why: 'renders the OUTAGE markup byte-for-byte (the same `<section role="alert">` with the same two keys); only the HTTP status (429) and `Retry-After` differ — a strict duplicate of the scanned `outage` state',
+  },
+  {
+    route: '/in-memoriam',
+    state: 'a page with no visible entry and a roll behind it (`hasMore`, CR2-P5)',
+    why: 'draws the heading, the intro, the filter form and the pagination nav and NOTHING else (no empty line, no past-end notice) — a strict subset of the scanned `entries` state\'s DOM',
+  },
+  {
+    route: '/in-memoriam',
+    state: 'the hidden `lang` input (a visitor who arrived with `?lang=`)',
+    why: 'one `<input type="hidden">`, which is not rendered and not in the accessibility tree — the scanned states reach the same form without it',
   },
   {
     route: '/in-memoriam',

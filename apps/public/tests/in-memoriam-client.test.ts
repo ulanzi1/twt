@@ -47,10 +47,29 @@ describe('fetchInMemoriam — each upstream answer lands in its own state (CR1-P
     expect(await fetchInMemoriam(OPTS)).toEqual({ ok: false, reason: 'throttled', retryAfterSeconds: 37 });
   });
 
-  it('a 429 without a usable Retry-After (absent, an HTTP date, junk) ⇒ `throttled` with the page\'s 60 s', async () => {
-    for (const header of [undefined, 'Wed, 24 Dec 2026 10:00:00 GMT', '-5', '1e3', '999999999']) {
-      stubFetch(() => json({}, 429, header === undefined ? {} : { 'retry-after': header }));
-      expect(await fetchInMemoriam(OPTS), String(header)).toEqual({ ok: false, reason: 'throttled', retryAfterSeconds: 60 });
+  it('⭐ the smallest usable Retry-After is 1 s (the presence control for the `0` ⇒ 60 s leg below)', async () => {
+    stubFetch(() => json({}, 429, { 'retry-after': '1' }));
+    expect(await fetchInMemoriam(OPTS)).toEqual({ ok: false, reason: 'throttled', retryAfterSeconds: 1 });
+  });
+
+  // ⭐ CR3-P5: one test per header value (a failing value no longer hides the ones after it) and the usable edge values
+  // (a 5-digit hint, surrounding space, leading zeros) are asserted as ACCEPTED, beside the unusable ones.
+  it.each([
+    [undefined, 60],
+    ['Wed, 24 Dec 2026 10:00:00 GMT', 60],
+    ['-5', 60],
+    ['1e3', 60],
+    ['999999999', 60],
+    ['0', 60],
+    ['00', 60],
+    ['99999', 99999],
+    [' 7 ', 7],
+    ['07', 7],
+  ] as const)('a 429 with Retry-After %j ⇒ `throttled` with %i s', async (header, seconds) => {
+    stubFetch(() => json({}, 429, header === undefined ? {} : { 'retry-after': header }));
+    try {
+      expect(await fetchInMemoriam(OPTS)).toEqual({ ok: false, reason: 'throttled', retryAfterSeconds: seconds });
+    } finally {
       vi.unstubAllGlobals();
     }
   });

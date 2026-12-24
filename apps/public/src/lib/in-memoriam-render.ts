@@ -86,8 +86,17 @@ export interface InMemoriamView {
   /** The API could not be reached or answered badly ⇒ the outage notice (503), ⛔ never "no names". */
   readonly apiUnavailable: boolean;
   readonly entries: readonly InMemoriamEntryView[];
-  /** A page past the first that came back empty ⇒ "nothing on this page" + a link to the first page. */
+  /** A page past the first that came back empty AND with nothing behind it ⇒ "nothing on this page" + a link to the first page. */
   readonly pastEnd: boolean;
+  /**
+   * ⭐ The API says more follows AND the page can carry the visitor there (`hasMore` and a Next link inside the horizon) —
+   * code review rounds 2 / 3, CR2-P5 / CR3-P1. The API LEAVES OUT an entry whose name cannot be resolved, so a page can come
+   * back with ⛔ no entry and still have a roll behind it. ⛔ Such a page must not say "no names are listed" or "you have
+   * reached the end": with `continues` the empty line and the past-end notice are ⛔ not drawn and the Next link carries the
+   * visitor on. ⚠ At the horizon there is ⛔ no Next link, so `continues` is false there and the past-end notice stands —
+   * ⛔ never a page with neither a statement nor a way forward.
+   */
+  readonly continues: boolean;
   readonly previousHref: string | null;
   readonly nextHref: string | null;
 }
@@ -96,11 +105,18 @@ export interface InMemoriamView {
 export function buildInMemoriamView(
   paging: PaginationAccepted,
   params: URLSearchParams,
-  data: PublicInMemoriamResponse | null,
+  apiData: PublicInMemoriamResponse | null,
   locale: Locale,
+  /**
+   * ⭐ CR3-P2: the matrix says whether the NAME may be drawn. A roll whose name is hidden is ⛔ not a roll with a blank list:
+   * it is the EMPTY roll — the one answer that discloses nothing — so the API's items and `hasMore` are ⛔ not read.
+   */
+  nameVisible = true,
 ): InMemoriamView {
+  const data: PublicInMemoriamResponse | null =
+    apiData !== null && !nameVisible ? { items: [], hasMore: false } : apiData;
   if (data === null) {
-    return { apiUnavailable: true, entries: [], pastEnd: false, previousHref: null, nextHref: null };
+    return { apiUnavailable: true, entries: [], pastEnd: false, continues: false, previousHref: null, nextHref: null };
   }
   const entries = data.items.map((item): InMemoriamEntryView => {
     const monthYear = item.deathMonthYear === undefined ? undefined : (formatMonthYear(item.deathMonthYear, locale) ?? undefined);
@@ -116,7 +132,8 @@ export function buildInMemoriamView(
   return {
     apiUnavailable: false,
     entries,
-    pastEnd: entries.length === 0 && paging.page > 1,
+    pastEnd: entries.length === 0 && paging.page > 1 && !canGoForward,
+    continues: canGoForward,
     previousHref: paging.page > 1 ? pageHref(IN_MEMORIAM_ROUTE, params, paging.page - 1) : null,
     nextHref: canGoForward ? pageHref(IN_MEMORIAM_ROUTE, params, paging.page + 1) : null,
   };

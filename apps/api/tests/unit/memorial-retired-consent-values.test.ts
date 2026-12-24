@@ -70,6 +70,10 @@ const ROOTS: readonly Root[] = [
   { label: 'apps/public/src/lib/in-memoriam*', paths: () => childrenStartingWith(abs('apps', 'public', 'src', 'lib'), 'in-memoriam') },
   { label: 'packages/contracts/src/public-pages/in-memoriam.ts', paths: () => [abs('packages', 'contracts', 'src', 'public-pages', 'in-memoriam.ts')] },
   { label: 'packages/i18n/locales/*/in-memoriam.json', paths: () => ['hi', 'en'].map((l) => abs('packages', 'i18n', 'locales', l, 'in-memoriam.json')) },
+  // ⭐ Code review round 2 (CR2-P7): the roll's REQUEST logic lives in the shared public-pages handler and route files —
+  // the door the first build left unfenced. (Grep was clean at the review; the scan keeps it so.)
+  { label: 'apps/api/src/modules/public-pages/handlers.ts', paths: () => [abs('apps', 'api', 'src', 'modules', 'public-pages', 'handlers.ts')] },
+  { label: 'apps/api/src/modules/public-pages/routes.ts', paths: () => [abs('apps', 'api', 'src', 'modules', 'public-pages', 'routes.ts')] },
   { label: 'packages/domain/src/pool/public-read.ts', paths: () => [abs('packages', 'domain', 'src', 'pool', 'public-read.ts')] },
   { label: 'packages/domain/src/claim/public-certificate-date.ts', paths: () => [abs('packages', 'domain', 'src', 'claim', 'public-certificate-date.ts')] },
 ];

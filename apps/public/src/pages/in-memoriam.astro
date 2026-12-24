@@ -80,7 +80,7 @@ const result =
 const rejected = locallyRejected || (result !== null && !result.ok && result.reason === 'rejected');
 const view =
   !rejected && paging.ok
-    ? buildInMemoriamView(paging, Astro.url.searchParams, result?.ok ? result.data : null, locale)
+    ? buildInMemoriamView(paging, Astro.url.searchParams, result?.ok ? result.data : null, locale, visibilityOf('in-memoriam', 'deceased_member_name', 'public').visible)
     : null;
 
 // ⭐ The cache posture `/sahyog` carries: cacheable answers are edge-cacheable for 5 minutes and vary by language; a
@@ -155,11 +155,11 @@ const entries = show.name && view !== null ? view.entries : [];
         )}
         {/* ⭐ The ONE empty line (IM10): ⛔ no count, ⛔ no reason, ⛔ no "coming soon" — the hold, the switch, an inert
             Pariwar and nobody listed are ONE answer, and this line discloses ⛔ none of them (`2026-08-21-144` cl.5). */}
-        {!view.apiUnavailable && !view.pastEnd && entries.length === 0 && (
+        {!view.apiUnavailable && !view.pastEnd && !view.continues && entries.length === 0 && (
           <p class="memoriam__empty">{tr('empty.body')}</p>
         )}
         {entries.length > 0 && (
-          <ul class="memoriam__list" aria-labelledby="memoriam-title">
+          <ul class="memoriam__list" role="list" aria-labelledby="memoriam-title">
             {entries.map((e) => (
               <MemorialRecord
                 name={e.name}
@@ -173,7 +173,7 @@ const entries = show.name && view !== null ? view.entries : [];
         )}
         {(view.previousHref !== null || view.nextHref !== null) && (
           <nav class="memoriam__pagination" aria-label={td('pagination.label')}>
-            <ul class="memoriam__pagination-list">
+            <ul class="memoriam__pagination-list" role="list">
               {view.previousHref !== null && (
                 <li><a class="memoriam__link" href={view.previousHref} rel="prev">{td('pagination.previous')}</a></li>
               )}

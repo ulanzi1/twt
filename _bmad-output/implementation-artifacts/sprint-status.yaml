@@ -24386,6 +24386,10 @@ development_status:
   # 2026-12-24p: VALIDATED again (bmad-create-story validate 13.6; 3 fresh read-only checkers + the parent; criticals re-verified): story v1.2, ALL findings applied. PQ1 = confirm of -454 Q1 A; PQ5 + suspension-telling (D); new PQ6 (labels), QE13 (encrypted note), QE14 (bad config); list gate per named district; floor -626 at the time (now -627 - entry q). Row stays ready-for-dev.
   # 2026-12-24q: Task 0.1 done (floors, newer rulings, Niyamavali SILENT); Task 0.2 done - QE1-QE14 all A. Story v1.3. Next: -627 (Task 0.3; 11b.6 took -626).
   13-6-field-worker-anti-fraud-throttling-assistive-not-auto-punitive-invariant: ready-for-dev
+  # 2026-12-24: 13-6a ADDED by Story 13.6 (QE9 A, decision 2026-12-24-627 item 9; BigDev: "A: mint row 13-6a (Recommended)"): PRD FR-53's
+  # "no longer reachable" flag carried to 13.6 by -554 item 9 - the worker-app flag and the officer's look ONLY. Its "disable attribution
+  # from this worker" arm is NOT built by 13.6 or by this row; whether it is ever built is the Panel's (-554 item 9), carried with this row.
+  13-6a-field-worker-marks-a-person-unreachable: backlog
   13-7-invite-share-sheet-with-v1-caps-fr-87-v1-m-promotion: backlog
   # 2026-11-21 (sprint-change-proposal-2026-11-21-registration; author-commit `2026-11-21-482`): NARROWED — 6-digit field-worker codes at signup moved to 3-15; this row keeps the invite deep link, the adopter chain and member usernames.
   13-8-invitee-onboarding-shell-adopter-chain-attribution: backlog

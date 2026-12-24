@@ -9076,6 +9076,23 @@ So that legitimate field workers are not silently suppressed and all consequenti
 > reachable" — admin-side action: investigate / disable attribution from this worker."* is CARRIED here BY NAME, ⛔ built by 13.3. Its
 > "disable attribution" arm is punitive and this story is assistive-not-auto-punitive; any effect on a person's credit is the Panel's.
 
+
+### Story 13.6a: A Field Worker Marks a Person as No Longer Reachable, and an Officer Looks `[SURFACE]`
+
+> ⚠ **Added 2026-12-24** by Story 13.6 (QE9 A — BigDev: *"A: mint row 13-6a (Recommended)"*), recorded in decision
+> [`2026-12-24-627`](../../.decision-log.md#decision-2026-12-24-627) item 9. The row is `13-6a-field-worker-marks-a-person-unreachable` (`backlog`).
+> Source: PRD FR-53's *"Field worker can flag a member account as "this person is no longer reachable" — admin-side action: investigate / disable
+> attribution from this worker."*, carried to Story 13.6 by [`2026-12-06-554`](../../.decision-log.md#decision-2026-12-06-554) item 9 (*"its effect
+> on credit, if any, is the Panel's"*). A stub — its create-story writes the story.
+
+As a field worker, I want to tell the Trust that a person I brought in can no longer be reached, so that an officer looks into it.
+
+**Scope (in brief):** the worker-app flag on one of the worker's own people, and an officer's look at it (who sees it, what they record) —
+under the field-worker module's rules (worker-scoped, one Pariwar, ⛔ member names beyond what the worker already sees).
+**⛔ Not this row:** the *"disable attribution from this worker"* arm — it acts on credit; it is ⛔ built by Story 13.6 or by this row, and
+whether it is ever built is the Panel's (`-554` item 9), carried with this row to its create-story. A flag never changes anyone's credit by
+itself (Story 13.6's assistive-not-auto-punitive invariant).
+
 ### Story 13.7: `<InviteShareSheet>` with v1 Caps + FR-87 v1-M Promotion + No-Dark-Pattern-Virality Invariant `[SURFACE]`
 
 As Sushil after my first confirmed contribution,

@@ -42,16 +42,25 @@ export const fieldWorkerStateSchema = z.enum(FIELD_WORKER_STATES);
 
 // ── The reason lists (QE12 — the NEUTRAL values; an author-commit, `2026-11-03-442`) ──────────────
 
-/** A suspension's reasons. ⛔ A labelling value — Story 13.6 adds those with the writer that uses them. */
+/** A suspension's reasons. ⛔ A labelling value — Story 13.6 added its two to the ENDING list only (`-628` QE7 A: ⛔
+ *  `conduct_concern`; a suspension while a pattern is looked at is `under_review`, whose credit is ruled — `-454` Q6 C). */
 export const FIELD_WORKER_SUSPEND_REASONS = ['under_review', 'at_worker_request'] as const satisfies readonly FieldWorkerReasonCode[];
 /** A termination's reasons. `died` — Story 13.1c (the Panel's `2026-11-07-454` Q5 A, `-455`): on the officer's word, and
- *  `ended_on` is the date of death. */
+ *  `ended_on` is the date of death. `conduct` / `fraud_confirmed` — Story 13.6 (`2026-12-24-628` QE7 A; the labels approved,
+ *  `-630` Q6 A: the officer's own judgement after looking, as for every ending reason). */
 export const FIELD_WORKER_TERMINATE_REASONS = [
   'left_voluntarily',
   'inactive',
   'registered_in_error',
   'died',
+  'conduct',
+  'fraud_confirmed',
 ] as const satisfies readonly FieldWorkerReasonCode[];
+/** The ending reasons after which the person is taken on again as a field worker — in ANY Pariwar — only by a decision of the
+ *  Trustee Panel (`2026-12-24-630` Q2 B, `-631`: *"(B) in every Pariwar"*; Story 13.6 AC11). ⛔ An override exists (`-628` QE15 A
+ *  — `13.6-D2`). An ending later UNDONE, or restored on appeal, is no longer `terminated` and is ⛔ caught (the Panel's
+ *  "restored"). The register / approve refusal's SQL lists these values; a live-DB test pins that list to this tuple. */
+export const FIELD_WORKER_PANEL_RETURN_REASONS = ['conduct', 'fraud_confirmed'] as const satisfies readonly (typeof FIELD_WORKER_TERMINATE_REASONS)[number][];
 /** A move of REPORTING district's reasons (QE17): the worker asked, or the Trust moves them. */
 export const FIELD_WORKER_POST_REASONS = ['at_worker_request', 'reassigned'] as const satisfies readonly FieldWorkerReasonCode[];
 

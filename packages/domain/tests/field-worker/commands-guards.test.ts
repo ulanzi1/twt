@@ -689,6 +689,18 @@ describe('Story 13.1c AD3 — the lifecycle acts carry their own key’s authori
     });
     await expect(suspendFieldWorker(stub().client, { ...suspender, reasonCode: 'died' })).rejects.toBeInstanceOf(FieldWorkerReasonInvalidError);
   });
+
+  it('`conduct` / `fraud_confirmed` (Story 13.6, `-628` QE7 A) are termination reasons, ⛔ suspension ones', async () => {
+    for (const r of ['conduct', 'fraud_confirmed']) {
+      const { client, payloads } = stub({}, { istToday: '2026-11-03' });
+      await terminateFieldWorker(client, { ...terminator, reasonCode: r, endedOn: '2026-11-03' });
+      expect(JSON.parse(String(payloads[0])), r).toMatchObject({ reason_code: r, ended_on: '2026-11-03', trigger: `field_worker.terminate:${r}` });
+      await expect(suspendFieldWorker(stub().client, { ...suspender, reasonCode: r }), r).rejects.toBeInstanceOf(FieldWorkerReasonInvalidError);
+    }
+    await expect(terminateFieldWorker(stub({}, { istToday: '2026-11-03' }).client, { ...terminator, reasonCode: 'conduct_concern', endedOn: '2026-11-03' })).rejects.toBeInstanceOf(
+      FieldWorkerReasonInvalidError,
+    );
+  });
 });
 
 // Story 13.1c AD4 (13.1 C5 / C10, D7) — the move accepts ONLY a move key, and names the district its admin saw.

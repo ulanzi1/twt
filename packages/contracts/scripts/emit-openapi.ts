@@ -6114,12 +6114,14 @@ registry.registerPath({
 registry.registerPath({
   method: 'post',
   path: '/api/v1/p/{pariwarId}/field-workers/{fieldWorkerId}/terminate',
-  summary: 'End a field worker (left, stopped working, registered by mistake, died)',
+  summary: 'End a field worker (left, stopped working, registered by mistake, died, conduct, fraud confirmed)',
   description:
-    '`field_worker.terminate` at the worker\'s CURRENT district. Reason `left_voluntarily`, `inactive`, `registered_in_error` or ' +
-    '`died`; `ended_on` the last day (for `died`, the date of death), between the registration day and today in IST. Records ' +
+    '`field_worker.terminate` at the worker\'s CURRENT district. Reason `left_voluntarily`, `inactive`, `registered_in_error`, ' +
+    '`died`, `conduct` or `fraud_confirmed` (Story 13.6 — a person ended for `conduct` or `fraud_confirmed` is taken on again, in any ' +
+    'Pariwar, only by a decision of the Trustee Panel); `ended_on` the last day (for `died`, the date of death), between the registration day and today in IST. Records ' +
     '`field_worker.terminated`, with who would hear an appeal against it fixed at the act (Story 13.1f). The worker\'s mobile can be ' +
-    'registered again. A Pariwar Admin may undo an ending made by mistake (`…/undo-ending`); a worker may appeal it (`…/ending-appeals`). ' +
+    'registered again (after `conduct` or `fraud_confirmed`, only by a decision of the Trustee Panel — 409 ' +
+    '`field_worker.return_needs_panel_decision`). A Pariwar Admin may undo an ending made by mistake (`…/undo-ending`); a worker may appeal it (`…/ending-appeals`). ' +
     'A waiting, active or suspended worker can be ended. `expected_state_event_version` is the worker\'s `state_event_version` as the ' +
     'officer\'s screen showed it: a worker changed since — or ended and then restored — is refused (409 `field_worker.state_changed`), so a ' +
     'stale screen cannot end them again.' +

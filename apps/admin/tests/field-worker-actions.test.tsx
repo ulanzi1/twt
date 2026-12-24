@@ -2,7 +2,7 @@
 //   · the state selector lists workers awaiting approval, active, suspended and ended (the list route's `state`);
 //   · each act appears only in a state it is legal in (waiting: Move, End; active: Move, Suspend, End; suspended: Move, Reactivate,
 //     End; ended: none);
-//   · End's confirm shows the finality line and the FOUR reasons by label; "Died" relabels the date "Date of death" (another reason
+//   · End's confirm shows the finality line and the SIX reasons by label (Story 13.6 adds "Conduct", "Fraud confirmed"); "Died" relabels the date "Date of death" (another reason
 //     restores "Last day") and EMPTIES it, so Confirm waits for a date the officer types (`-456` item 1); "Stopped working" alone
 //     shows the `-454` Q4 A line;
 //   · a reason is required before Confirm enables; ONE Idempotency-Key per submission attempt (a retry after a 5xx reuses it, a new
@@ -168,13 +168,13 @@ describe('the acts by state (AD8)', () => {
 });
 
 describe('End’s confirm (AD8; -454 Q4 A, Q5 A)', () => {
-  it('shows the finality line and the FOUR reasons by label; "Died" relabels the date, another reason restores it; only "Stopped working" shows the try-to-reach line; Confirm waits for a reason', async () => {
+  it('shows the finality line and the SIX reasons by label; "Died" relabels the date, another reason restores it; only "Stopped working" shows the try-to-reach line; Confirm waits for a reason', async () => {
     await openWorker('active');
     fireEvent.click(screen.getByTestId('fw-act-end'));
     // AD8's sentence VERBATIM (row 13-1f rewords it when the undo exists - that story changes this literal on purpose).
     expect(screen.getByTestId('fw-act-end-final').textContent).toBe('Their code stops crediting new teachers. If this ending is a mistake, a Pariwar Admin can undo it; a worker who disagrees can appeal.');
     const reasons = [...(screen.getByTestId('fw-act-reason') as HTMLSelectElement).options].map((o) => o.textContent);
-    expect(reasons).toEqual([t('fw.actions.reason.choose'), 'Left', 'Stopped working', 'Registered by mistake', 'Died']);
+    expect(reasons).toEqual([t('fw.actions.reason.choose'), 'Left', 'Stopped working', 'Registered by mistake', 'Died', 'Conduct', 'Fraud confirmed']);
     expect(confirm().disabled).toBe(true);
     expect(screen.getByLabelText('Last day')).toBeTruthy();
     choose('fw-act-reason', 'died');
@@ -183,10 +183,13 @@ describe('End’s confirm (AD8; -454 Q4 A, Q5 A)', () => {
     expect(screen.queryByTestId('fw-act-end-inactive-hint')).toBeNull();
     choose('fw-act-reason', 'left_voluntarily');
     expect(screen.getByLabelText(t('fw.actions.end.lastDay'))).toBeTruthy();
-    for (const r of ['left_voluntarily', 'registered_in_error', 'died']) {
+    for (const r of ['left_voluntarily', 'registered_in_error', 'died', 'conduct', 'fraud_confirmed']) {
       choose('fw-act-reason', r);
       expect(screen.queryByTestId('fw-act-end-inactive-hint'), r).toBeNull();
     }
+    // Story 13.6 — the two new reasons keep the "Last day" label (only "Died" relabels it).
+    choose('fw-act-reason', 'fraud_confirmed');
+    expect(screen.getByLabelText(t('fw.actions.end.lastDay'))).toBeTruthy();
     choose('fw-act-reason', 'inactive');
     expect(screen.getByTestId('fw-act-end-inactive-hint').textContent).toBe('End a worker for this only after you have tried to reach them.');
     expect(confirm().disabled).toBe(false);

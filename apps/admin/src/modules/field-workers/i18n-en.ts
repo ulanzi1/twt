@@ -224,6 +224,9 @@ const EN: Record<string, string> = {
   'fw.reason.inactive': 'Stopped working',
   'fw.reason.registered_in_error': 'Registered by mistake',
   'fw.reason.died': 'Died',
+  // Story 13.6 — the two labels the Panel approved (`2026-12-24-630` Q6 A).
+  'fw.reason.conduct': 'Conduct',
+  'fw.reason.fraud_confirmed': 'Fraud confirmed',
   'fw.reason.reassigned': 'Reassigned by the Trust',
 
   // ── Story 13.1c — the worker's history (AD7, AD8) ──

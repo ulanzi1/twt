@@ -157,7 +157,7 @@ describe.skipIf(!hasDatabase)('Story 13.1c — move, suspend, reactivate and end
     const bad: [string, (c: Client) => ReturnType<Harness['move']>][] = [
       ['move with a suspension reason', (c) => h.move(c, p, id, { from_district: 'Patna', to_district: 'Gaya', reason_code: 'under_review' })],
       ['suspend with an ending reason', (c) => h.suspend(c, p, id, { reason_code: 'inactive' })],
-      ['terminate with a labelling reason', (c) => h.terminate(c, p, id, { reason_code: 'conduct', ended_on: '2026-11-01' })],
+      ['terminate with an unminted labelling reason (13.6 QE7 A)', (c) => h.terminate(c, p, id, { reason_code: 'conduct_concern', ended_on: '2026-11-01' })],
       ['terminate with a malformed ended_on', (c) => h.terminate(c, p, id, { reason_code: 'inactive', ended_on: '01-11-2026' })],
       ['reactivate with a key', (c) => h.reactivate(c, p, id, randomUUID(), JSON.stringify({ reason_code: 'under_review' }))],
     ];

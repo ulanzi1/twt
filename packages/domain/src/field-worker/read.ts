@@ -691,9 +691,12 @@ export interface FieldWorkerPreviousEnding {
  * worker wherever that worker served, because a worker who left one district is registered again in another (Q3 A anticipated "an
  * officer of another district"; AD11). What it returns is bounded to a date and a reason code plus the record's id — never a name, a
  * district or an officer — and the route writes an audit line for every showing (`field_worker.previous_endings_shown`, I7).
- * ⚠ Re-examine when (1) Story 13.6 adds conduct reasons: a reason shown here would then say more about a person than "left" or
- * "inactive" (13.1f C3 — the Panel's); or (2) row `13-1h` widens the match from the mobile to the PAN, so that more records match a
- * registration (13.1f C6). Until then, an undocumented widening of this predicate is a finding.
+ * Story 13.6 added the ending reasons `conduct` and `fraud_confirmed`; the Panel RULED that this line shows them as it shows every
+ * reason (`2026-12-24-630` Q3 A — 13.1f C3 discharged), so this read is unchanged. A person ended for one of THOSE two reasons in ANY
+ * Pariwar is then refused at registration and approval (`-630` Q2 B, `-631` — the register / approve handlers' own cross-tenant
+ * yes / no, ⛔ this read, which stays inside one Pariwar).
+ * ⚠ Re-examine when row `13-1h` widens the match from the mobile to the PAN, so that more records match a registration (13.1f C6).
+ * Until then, an undocumented widening of this predicate is a finding.
  */
 export async function findEndedFieldWorkersByMobileIndex(
   db: Db,

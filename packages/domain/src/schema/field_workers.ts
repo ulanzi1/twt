@@ -77,6 +77,9 @@ export const FIELD_WORKER_REASON_CODES = [
   'registered_in_error',
   'reassigned',
   'died',
+  // Story 13.6 (migration 0244; decision `2026-12-24-628` QE7 A, labels `-630` Q6 A) — the two ENDING reasons, appended LAST.
+  'conduct',
+  'fraud_confirmed',
 ] as const;
 export const fieldWorkerReasonCodeEnum = pgEnum('field_worker_reason_code', FIELD_WORKER_REASON_CODES);
 export type FieldWorkerReasonCode = (typeof FIELD_WORKER_REASON_CODES)[number];
@@ -148,10 +151,11 @@ export const fieldWorkers = pgTable(
       sql`(${t.currentState} IN ('suspended', 'terminated')) = (${t.stateReasonCode} IS NOT NULL)`,
     ),
     // QE12's lists, + `died` on the terminated arm (Story 13.1c, migration 0204 — `::text`, as 0203's value cannot be an enum
-    // literal in the migrator's one transaction). Story 13.6 REPLACES this CHECK again when it adds the labelling values.
+    // literal in the migrator's one transaction), + `conduct` / `fraud_confirmed` (Story 13.6, migration 0245 — the same `::text`
+    // form for 0244's values).
     check(
       'field_workers_state_reason_subset',
-      sql`(${t.currentState} <> 'suspended' OR ${t.stateReasonCode} IN ('under_review', 'at_worker_request')) AND (${t.currentState} <> 'terminated' OR ${t.stateReasonCode}::text IN ('left_voluntarily', 'inactive', 'registered_in_error', 'died'))`,
+      sql`(${t.currentState} <> 'suspended' OR ${t.stateReasonCode} IN ('under_review', 'at_worker_request')) AND (${t.currentState} <> 'terminated' OR ${t.stateReasonCode}::text IN ('left_voluntarily', 'inactive', 'registered_in_error', 'died', 'conduct', 'fraud_confirmed'))`,
     ),
     check('field_workers_active_needs_kyc', sql`${t.currentState} <> 'active' OR ${t.kycStatus} = 'completed'`),
     check('field_workers_registered_by_display_nonblank', sql`length(btrim(${t.registeredByDisplay})) > 0`),

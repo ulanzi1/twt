@@ -488,7 +488,8 @@ export interface SuspendFieldWorkerInput extends FieldWorkerLifecycleCommandInpu
 }
 
 export interface TerminateFieldWorkerInput extends FieldWorkerLifecycleCommandInput {
-  /** `left_voluntarily` | `inactive` | `registered_in_error` | `died` (QE12's terminate list; `died` — `-455`). */
+  /** `left_voluntarily` | `inactive` | `registered_in_error` | `died` | `conduct` | `fraud_confirmed` (QE12's terminate list;
+   *  `died` — `-455`; `conduct` / `fraud_confirmed` — Story 13.6, `2026-12-24-628` QE7 A, `-630` Q6 A). */
   reasonCode: string;
   /** The ACTUAL LAST DAY (QE20) — for `died`, the date of death (`-455`); `YYYY-MM-DD`, judged by the IST bounds. */
   endedOn: string;

@@ -20,6 +20,7 @@ export {
   FieldWorkerSuspendReason,
   FIELD_WORKER_TERMINATE_REASONS,
   FieldWorkerTerminateReason,
+  FIELD_WORKER_PANEL_RETURN_REASONS,
   FIELD_WORKER_POST_REASONS,
   FieldWorkerPostReason,
   FIELD_WORKER_EVENT_TYPES,

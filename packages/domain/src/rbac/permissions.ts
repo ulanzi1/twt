@@ -1677,7 +1677,8 @@ export const SEED_PERMISSION_KEYS = [
   // `pariwar_admin` (any) (+ derived super_admin).
   'field_worker.reactivate',
   // Story 13.1c (AD5, AD2 — Q-1 C, `-453`; `-454` Q7 A) — END a worker (`left_voluntarily` | `inactive` | `registered_in_error`
-  // | `died`). district-dimension; `district_admin` (own district) and `pariwar_admin` (any) (+ derived super_admin). ⚠ Not used
+  // | `died` | `conduct` | `fraud_confirmed` — the last two Story 13.6, `2026-12-24-628` QE7 A; ⚠ ⛔ used on a real worker before
+  // roster Row 76 (a) / (c) — Row 50's dated line). district-dimension; `district_admin` (own district) and `pariwar_admin` (any) (+ derived super_admin). ⚠ Not used
   // on a real worker before row 13-1f's undo and appeal record are built (roster Row 50 (f), `-455`).
   'field_worker.terminate',
   // Story 13.1c (AD5, AD7; `-441` "Keep the full log of field worker") — READ a worker's whole event stream. district-dimension;

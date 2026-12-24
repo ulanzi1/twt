@@ -262,6 +262,8 @@ describe('every label the history and the acts can show exists (the resolver thr
       registered_in_error: 'Registered by mistake',
       reassigned: 'Reassigned by the Trust',
       died: 'Died',
+      conduct: 'Conduct', // Story 13.6 — `-630` Q6 A
+      fraud_confirmed: 'Fraud confirmed',
     });
   });
 });

@@ -5,6 +5,9 @@ import { describe, expect, it } from 'vitest';
 import {
   FIELD_WORKER_EVENT_PAYLOAD_SCHEMAS,
   FIELD_WORKER_EVENT_TYPES,
+  FIELD_WORKER_PANEL_RETURN_REASONS,
+  FIELD_WORKER_POST_REASONS,
+  FIELD_WORKER_TERMINATE_REASONS,
   FieldWorkerAuthorizationSnapshotSchema,
   FieldWorkerEndingUndonePayloadSchema,
   FieldWorkerPostedPayloadSchema,
@@ -155,6 +158,25 @@ describe('the eight payloads (AC3; Story 13.1f adds the undo)', () => {
     expect(
       FIELD_WORKER_EVENT_PAYLOAD_SCHEMAS['field_worker.suspended'].safeParse({ ...VALID['field_worker.suspended'], reason_code: 'died', trigger: 'field_worker.suspend:died' }).success,
     ).toBe(false);
+  });
+
+  // Story 13.6 (AC5; `-628` QE7 A) — `conduct` and `fraud_confirmed` are ENDING reasons with their triggers; ⛔ suspension or post
+  // reasons; `conduct_concern` stays unminted; the Panel-return subset is exactly the two, inside the terminate list.
+  it('`conduct` / `fraud_confirmed` (13.6) are termination reasons with their triggers; ⛔ suspension or post reasons; ⛔ conduct_concern', () => {
+    for (const r of ['conduct', 'fraud_confirmed']) {
+      expect(FieldWorkerTerminatedPayloadSchema.safeParse({ ...VALID['field_worker.terminated'], reason_code: r, trigger: `field_worker.terminate:${r}` }).success, r).toBe(true);
+      expect(
+        FIELD_WORKER_EVENT_PAYLOAD_SCHEMAS['field_worker.suspended'].safeParse({ ...VALID['field_worker.suspended'], reason_code: r, trigger: `field_worker.suspend:${r}` }).success,
+        r,
+      ).toBe(false);
+      expect((FIELD_WORKER_POST_REASONS as readonly string[]).includes(r), r).toBe(false);
+    }
+    expect(
+      FieldWorkerTerminatedPayloadSchema.safeParse({ ...VALID['field_worker.terminated'], reason_code: 'conduct_concern', trigger: 'field_worker.terminate:conduct_concern' }).success,
+    ).toBe(false);
+    expect([...FIELD_WORKER_PANEL_RETURN_REASONS]).toEqual(['conduct', 'fraud_confirmed']);
+    for (const r of FIELD_WORKER_PANEL_RETURN_REASONS) expect((FIELD_WORKER_TERMINATE_REASONS as readonly string[]).includes(r), r).toBe(true);
+    expect(FIELD_WORKER_TERMINATE_REASONS.slice(-2)).toEqual(['conduct', 'fraud_confirmed']); // appended LAST (0244)
   });
 
   it('the genesis carries a non-blank district and the authorization snapshot', () => {

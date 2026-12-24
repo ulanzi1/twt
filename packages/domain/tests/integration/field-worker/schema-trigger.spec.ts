@@ -418,6 +418,20 @@ describe.skipIf(!hasDatabase)('field_workers CHECKs, by name (AC2 — 23514)', (
     expect(row.state_reason_code).toBe('died');
   });
 
+  // Story 13.6 (AC5; 0244 + 0245) — `conduct` and `fraud_confirmed` are refused as a SUSPENSION reason and accepted on a terminated row.
+  it.each(['conduct', 'fraud_confirmed'])('_state_reason_subset (0244 + 0245, Story 13.6 AC5): `%s` stored as a suspension reason is refused; on a terminated row it is accepted', async (reason) => {
+    const { client, id } = await seeded();
+    await guardedUpdate(client, id, "kyc_status = 'completed', state_event_version = 2");
+    await guardedUpdate(client, id, "current_state = 'active', state_event_version = 3, approved_by_display = 'Raw Approver'");
+    await client.query(GUARD_ON);
+    await expectSqlRejected(client, 'UPDATE field_workers SET current_state = \'suspended\', state_reason_code = $2, state_event_version = 4 WHERE field_worker_id = $1', [id, reason], '23514', 'field_workers_state_reason_subset');
+    // CONTROL — the same row, ended for that reason.
+    await client.query("UPDATE field_workers SET current_state = 'terminated', state_reason_code = $2, ended_on = '2026-11-01', state_event_version = 4 WHERE field_worker_id = $1", [id, reason]);
+    const row = await rowOf(client, id);
+    expect(row.current_state).toBe('terminated');
+    expect(row.state_reason_code).toBe(reason);
+  });
+
   it('_ended_on_pair: a transition to terminated without ended_on; an ended_on on a live worker', async () => {
     const { client, id } = await seeded();
     await client.query(GUARD_ON);

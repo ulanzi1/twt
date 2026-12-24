@@ -24,7 +24,8 @@ export type FieldWorkerCodeSmsStatus = z.output<typeof FieldWorkerCodeSmsStatus>
 // ── Story 13.1c — the lifecycle acts' reasons and the log's event types (AD6, AD7) ─────────────────────────────────────────
 // Re-declared like the tuples above; the sync-guard (tests/field-workers.test.ts) binds each to its @twt/domain source.
 
-/** Every reason a worker's row or stream can carry (`schema.FIELD_WORKER_REASON_CODES`, in its order — `died` LAST, migration 0203). */
+/** Every reason a worker's row or stream can carry (`schema.FIELD_WORKER_REASON_CODES`, in its order — `died` (0203), then
+ *  `conduct`, `fraud_confirmed` (0244, Story 13.6) LAST). */
 export const FIELD_WORKER_REASON_CODES = [
   'under_review',
   'at_worker_request',
@@ -33,6 +34,8 @@ export const FIELD_WORKER_REASON_CODES = [
   'registered_in_error',
   'reassigned',
   'died',
+  'conduct',
+  'fraud_confirmed',
 ] as const;
 export const FieldWorkerReasonCode = z.enum(FIELD_WORKER_REASON_CODES);
 export type FieldWorkerReasonCode = z.output<typeof FieldWorkerReasonCode>;
@@ -42,10 +45,15 @@ export const FIELD_WORKER_SUSPEND_REASONS = ['under_review', 'at_worker_request'
 export const FieldWorkerSuspendReason = z.enum(FIELD_WORKER_SUSPEND_REASONS);
 export type FieldWorkerSuspendReason = z.output<typeof FieldWorkerSuspendReason>;
 
-/** An ending's reasons (`fieldWorker.FIELD_WORKER_TERMINATE_REASONS`; `died` — decision `2026-11-07-455`). ⛔ A labelling reason (13.6). */
-export const FIELD_WORKER_TERMINATE_REASONS = ['left_voluntarily', 'inactive', 'registered_in_error', 'died'] as const;
+/** An ending's reasons (`fieldWorker.FIELD_WORKER_TERMINATE_REASONS`; `died` — decision `2026-11-07-455`; `conduct`,
+ *  `fraud_confirmed` — Story 13.6, `2026-12-24-628` QE7 A, labels `-630` Q6 A). */
+export const FIELD_WORKER_TERMINATE_REASONS = ['left_voluntarily', 'inactive', 'registered_in_error', 'died', 'conduct', 'fraud_confirmed'] as const;
 export const FieldWorkerTerminateReason = z.enum(FIELD_WORKER_TERMINATE_REASONS);
 export type FieldWorkerTerminateReason = z.output<typeof FieldWorkerTerminateReason>;
+
+/** The ending reasons after which a person is taken on again only by a decision of the Trustee Panel, in ANY Pariwar
+ *  (`fieldWorker.FIELD_WORKER_PANEL_RETURN_REASONS`; `2026-12-24-630` Q2 B, `-631`; Story 13.6 AC11). */
+export const FIELD_WORKER_PANEL_RETURN_REASONS = ['conduct', 'fraud_confirmed'] as const;
 
 /** A move's reasons (`fieldWorker.FIELD_WORKER_POST_REASONS`). */
 export const FIELD_WORKER_POST_REASONS = ['at_worker_request', 'reassigned'] as const;

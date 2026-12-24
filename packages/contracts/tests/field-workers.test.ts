@@ -24,6 +24,7 @@ import {
   RegisterFieldWorkerResponse,
   FIELD_WORKER_EVENT_TYPES,
   FIELD_WORKER_LOG_MAX_LIMIT,
+  FIELD_WORKER_PANEL_RETURN_REASONS,
   FIELD_WORKER_POST_REASONS,
   FIELD_WORKER_REASON_CODES,
   FIELD_WORKER_SUSPEND_REASONS,
@@ -49,6 +50,7 @@ describe('field-workers contract ↔ domain sync-guard', () => {
     expect([...FIELD_WORKER_REASON_CODES]).toEqual([...schema.FIELD_WORKER_REASON_CODES]);
     expect([...FIELD_WORKER_SUSPEND_REASONS]).toEqual([...fieldWorker.FIELD_WORKER_SUSPEND_REASONS]);
     expect([...FIELD_WORKER_TERMINATE_REASONS]).toEqual([...fieldWorker.FIELD_WORKER_TERMINATE_REASONS]);
+    expect([...FIELD_WORKER_PANEL_RETURN_REASONS]).toEqual([...fieldWorker.FIELD_WORKER_PANEL_RETURN_REASONS]);
     expect([...FIELD_WORKER_POST_REASONS]).toEqual([...fieldWorker.FIELD_WORKER_POST_REASONS]);
     expect([...FIELD_WORKER_EVENT_TYPES]).toEqual([...fieldWorker.FIELD_WORKER_EVENT_TYPES]);
   });
@@ -190,13 +192,14 @@ describe('Story 13.1c DTOs', () => {
     }
   });
 
-  it('suspend / reactivate / terminate take ONLY their own reasons; terminate takes the four (with died), ⛔ a labelling reason; reactivate is `{}`', () => {
+  it('suspend / reactivate / terminate take ONLY their own reasons; terminate takes the six (with died, conduct, fraud_confirmed — 13.6), ⛔ conduct_concern; reactivate is `{}`', () => {
     for (const r of ['under_review', 'at_worker_request']) expect(SuspendFieldWorkerRequest.safeParse({ reason_code: r }).success, r).toBe(true);
-    for (const r of ['inactive', 'died', 'reassigned', 'conduct', undefined]) expect(SuspendFieldWorkerRequest.safeParse({ reason_code: r }).success, String(r)).toBe(false);
-    for (const r of ['left_voluntarily', 'inactive', 'registered_in_error', 'died']) {
+    for (const r of ['inactive', 'died', 'reassigned', 'conduct', 'fraud_confirmed', 'conduct_concern', undefined]) expect(SuspendFieldWorkerRequest.safeParse({ reason_code: r }).success, String(r)).toBe(false);
+    for (const r of ['left_voluntarily', 'inactive', 'registered_in_error', 'died', 'conduct', 'fraud_confirmed']) {
       expect(TerminateFieldWorkerRequest.safeParse({ reason_code: r, ended_on: '2026-11-07', expected_state_event_version: 3 }).success, r).toBe(true);
     }
-    for (const r of ['conduct', 'conduct_concern', 'fraud_confirmed', 'under_review', 'reassigned']) {
+    // Story 13.6 (`-628` QE7 A): `conduct_concern` stays UNMINTED — a suspension while a pattern is looked at is `under_review`.
+    for (const r of ['conduct_concern', 'under_review', 'reassigned']) {
       expect(TerminateFieldWorkerRequest.safeParse({ reason_code: r, ended_on: '2026-11-07', expected_state_event_version: 3 }).success, r).toBe(false);
     }
     // Code review round 2, R2A-2 — the version the screen showed is REQUIRED, a positive integer; the body stays strict.

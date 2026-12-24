@@ -144,7 +144,7 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
       setConfirmImmediate(false);
       dropHold();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `dropHold` only touches refs and a setter
+    // (`dropHold` / `clearFields` only touch refs and setters, so the dependency list is deliberately short)
   }, [imposeContextKey, openImposeBanId]);
 
   // ⭐ CR3-P1 — an act's refusal (`already_decided`, `already_referred`, …) refreshes the register, and the card may then no longer offer the
@@ -164,7 +164,7 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
     returnFocusTo.current = null;
     setOpen(null);
     headingRef.current?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `dropHold` / `clearFields` only touch refs and setters
+    // (`dropHold` / `clearFields` only touch refs and setters, so the dependency list is deliberately short)
   }, [openStillActionable]);
 
   // CR2-P13 — a form opening takes focus; Cancel gives it back to the button that opened it.

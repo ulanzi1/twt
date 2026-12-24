@@ -664,10 +664,8 @@ describe('6.22d-CR2 — code review round 2', () => {
     const elsewhere = register.bans[1]!;
     register.bans[1] = {
       ...elsewhere,
-      steps: elsewhere.steps.map((s) => {
-        const { actor_display: _who, ...rest } = s;
-        return rest;
-      }),
+      // The server sends NO `actor_display` outside the origin (CR2-P19): build the step without the key.
+      steps: elsewhere.steps.map((s) => ({ step_id: s.step_id, step: s.step, acted_at: s.acted_at, ...(s.reasons !== undefined ? { reasons: s.reasons } : {}) })),
     };
     getFraudRegister.mockImplementation(async () => register);
     page();

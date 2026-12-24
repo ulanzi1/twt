@@ -19,6 +19,7 @@ export const CENSOR_KEYS: readonly string[] = [
   'msisdn', // tier 1
   'recipientnumber', // tier 1 (the number a message is sent to — `recipient_number_hash`)
   'claimantmobile', // tier 1 (`claim_contacts`)
+  'subjectmobile', // tier 2 (`fraud_register_bans.subject_mobile_blind_index` — the banned person's mobile blind index; Story 6.22d)
   'proposedmobile', // tier 1 (`nominee_corrections`)
   'familycontact', // tier 1 (`claim_ground_inspections`)
   'email', // tier 1

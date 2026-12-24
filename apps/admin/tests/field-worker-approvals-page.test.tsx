@@ -255,6 +255,20 @@ describe('Review and Approve', () => {
     expect((await screen.findByTestId('fw-approvals-error')).textContent).toBe(t('fw.noAccess'));
     expect(approveFieldWorker.mock.calls[1]![2]).not.toBe(approveFieldWorker.mock.calls[0]![2]);
   });
+
+  // Story 13.6 (AC11; `-630` Q2 B, `-631`) — a pending worker whose number belongs to a worker ended for conduct or fraud: the Panel's
+  // sentence, ⛔ "Try again" (only the Panel can change it), ⛔ the reason, date or Pariwar.
+  it('409 return_needs_panel_decision ⇒ the Panel sentence, verbatim; ⛔ a retry button', async () => {
+    renderPage();
+    fireEvent.click((await screen.findAllByTestId('fw-approvals-review'))[0]!);
+    await screen.findByTestId('fw-detail-mobile');
+    approveFieldWorker.mockRejectedValueOnce(new ApiError(409, 'field_worker.return_needs_panel_decision', 'server words'));
+    fireEvent.click(screen.getByTestId('fw-approvals-approve'));
+    expect((await screen.findByTestId('fw-approvals-error')).textContent).toBe(
+      'This person cannot be taken on as a field worker without a decision of the Trustee Panel.',
+    );
+    expect(screen.getByTestId('fw-approvals-approve').textContent).not.toBe(t('fw.retry'));
+  });
 });
 
 describe('CR2 — no audited read without an admin act', () => {

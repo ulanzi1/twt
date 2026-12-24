@@ -38,13 +38,14 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../../context.js';
 import { AdminDisplayNameMissingError, ApiError } from '../../http-errors.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
+import { numberBarredByPanelReturnReason } from '../auth/field-worker/field-worker-auth.repo.js';
 import { closeScopeTx } from '../multi-tenant/scope-tx.js';
 import {
   AttributionCodeAllocationExhaustedError,
   allocateAttributionCodeForRequest,
   flagAllocationExhaustedForRequest,
 } from './attribution-code-access.js';
-import { numberPreviouslyEndedError } from './errors.js';
+import { FIELD_WORKER_RETURN_REFUSED_ACTION, numberPreviouslyEndedError, returnNeedsPanelDecisionError } from './errors.js';
 import { fieldWorkerLoginIndexFor, sealFieldWorkerIdentity } from './field-worker-crypto.js';
 import { memberHoldsNumber } from './member-number-check.js';
 import { createFieldWorkerWriteSupport, payloadHash } from './write-support.js';
@@ -269,6 +270,28 @@ export function createFieldWorkerHandlers(deps: AppDeps) {
             mutate: async () => numberPreviouslyEndedError(previous.map((e) => ({ field_worker_id: e.fieldWorkerId, ended_on: e.endedOn, reason_code: e.reasonCode }))),
           });
           throw shown;
+        }
+        // Story 13.6 (AC11; the Panel's `2026-12-24-630` Q2 B, `-631` — "(B) in every Pariwar") — a person ended for `conduct` or
+        // `fraud_confirmed` in ANY Pariwar is taken on again only by a decision of the Trustee Panel (⛔ override — QE15 A). AFTER the
+        // returning-number line (in THIS Pariwar the officer sees the reason and date FIRST, unchanged — Q3 A; the refusal answers the
+        // re-submit) and BEFORE the link and the genesis (⛔ `link_to` bypasses it). In ANOTHER Pariwar the line is empty, so the refusal
+        // is the ONLY answer: ⛔ the reason, date or Pariwar (`-631`). A cross-tenant yes / no on the SERVICE pool (the login hash computed
+        // above). Audited like the shown line: ONE `field_worker.return_refused` line on the service pool, AWAITED before the answer (if it
+        // fails, a 500 and nothing is disclosed), `mutate` only building the 409 — no `_rolled_back` twin; ⛔ the other worker's id.
+        if (await numberBarredByPanelReturnReason(deps.servicePool, loginBlindIndex)) {
+          const refused = await audit.withCompensatingAudit(deps.servicePool, {
+            auditIntent: {
+              pariwarId: ctx.pariwarId,
+              actorId: ctx.actorId,
+              actorRole: authorization.role,
+              action: FIELD_WORKER_RETURN_REFUSED_ACTION,
+              resourceLocator: 'field_worker_registration',
+              requestPayloadHash: payloadHash({ pariwar_id: ctx.pariwarId, refused: 'panel_return' }),
+              traceId: ctx.traceId,
+            },
+            mutate: async () => returnNeedsPanelDecisionError(),
+          });
+          throw refused;
         }
         // Story 13.1f (AD12; `-454` Q2 B) — the LINK, chosen by the officer: one of this Pariwar's TERMINATED records with the SAME number,
         // re-checked here under `FOR SHARE` BEFORE the genesis INSERT (TR15 — a concurrent undo of that record finishes first; without

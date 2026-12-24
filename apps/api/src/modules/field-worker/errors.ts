@@ -55,6 +55,18 @@ export function numberPreviouslyEndedError(
 }
 
 /**
+ * Story 13.6 (AC11; `2026-12-24-630` Q2 B, `-631`) — the person's number belongs to a worker ended, in ANY Pariwar, for `conduct` or
+ * `fraud_confirmed`: they are taken on again only by a decision of the Trustee Panel. ⛔ The reason, the date, the Pariwar or the worker
+ * (`-631` — the other Pariwar learns nothing more); ⛔ an override (`-628` QE15 A — `13.6-D2`). The message is the screen's sentence.
+ */
+export const FIELD_WORKER_RETURN_NEEDS_PANEL_DECISION_CODE = 'field_worker.return_needs_panel_decision';
+/** AC11 (d) — the audit action of a registration or an approval refused for it (the disclosure record — the `previous_endings_shown` shape). */
+export const FIELD_WORKER_RETURN_REFUSED_ACTION = 'field_worker.return_refused';
+export function returnNeedsPanelDecisionError(): ApiError {
+  return new ApiError(409, FIELD_WORKER_RETURN_NEEDS_PANEL_DECISION_CODE, 'This person cannot be taken on as a field worker without a decision of the Trustee Panel.');
+}
+
+/**
  * Map a domain error to its transport error and THROW it; rethrow anything else unchanged. ⛔ Returns.
  */
 export function mapFieldWorkerError(err: unknown): never {

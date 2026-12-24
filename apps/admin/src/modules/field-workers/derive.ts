@@ -96,6 +96,10 @@ const BY_CODE: Record<string, () => Guidance> = {
   // form's refusal, shown on the mobile field — and Story 13.3e's new-number form's (`newNumberGuidance`). The undo words it for itself
   // (`actGuidance`).
   'field_worker.number_belongs_to_member': () => ({ text: t('fw.err.mobileBelongsToMember'), field: 'mobile' }),
+  // Story 13.6 (AC11; the Panel's `2026-12-24-630` Q2 B, `-631`) — the register form's and the approval's refusal: a person ended for conduct
+  // or confirmed fraud, in any Pariwar. On the mobile field (a refusal ABOUT the number — R3-2's rule); ⛔ retryable ("Try again" would
+  // promise what only the Panel can give), ⛔ the reason, date or Pariwar (the server sends none).
+  'field_worker.return_needs_panel_decision': () => ({ text: t('fw.err.returnNeedsPanel'), field: 'mobile' }),
 };
 
 /** Story 13.1d — the acts on a move request (AD10). */

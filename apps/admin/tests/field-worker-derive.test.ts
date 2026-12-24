@@ -116,6 +116,8 @@ describe('fieldWorkerGuidance — every code of AC11 (a), (b), (c)', () => {
     [400, 'field_worker.cursor_invalid', 'fw.err.cursorInvalid', undefined, false],
     // Story 13.3d (`-559` (ii)) — the register form's refusal: the officer's RATIFIED line, on the mobile field.
     [409, 'field_worker.number_belongs_to_member', 'fw.err.mobileBelongsToMember', 'mobile', false],
+    // Story 13.6 (AC11) — a person ended for conduct or fraud: the Panel's sentence, on the mobile field, ⛔ retryable.
+    [409, 'field_worker.return_needs_panel_decision', 'fw.err.returnNeedsPanel', 'mobile', false],
     // A 429 carries the rate limiter's own code (or `http.429`): the STATUS decides, and it is retryable.
     [429, 'http.429', 'fw.err.rateLimited', undefined, true],
     [429, 'rate_limit.exceeded', 'fw.err.rateLimited', undefined, true],

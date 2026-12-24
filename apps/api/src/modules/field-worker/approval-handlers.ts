@@ -30,7 +30,9 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../../context.js';
 import { AdminDisplayNameMissingError } from '../../http-errors.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
+import { workerNumberBarredByPanelReturnReason } from '../auth/field-worker/field-worker-auth.repo.js';
 import { closeScopeTx } from '../multi-tenant/scope-tx.js';
+import { FIELD_WORKER_RETURN_REFUSED_ACTION, returnNeedsPanelDecisionError } from './errors.js';
 import { createFieldWorkerWriteSupport, payloadHash } from './write-support.js';
 
 /** The ONE key the approval gates on (AD6, catalog v60) — `pariwar_admin` only (`-443` Q4 A). */
@@ -67,6 +69,26 @@ export function createFieldWorkerApprovalHandlers(deps: AppDeps) {
         if (worker.currentState !== 'pending_kyc') {
           // AC2 (a) — refused BEFORE the wrapper: no audit line for an act that will not be attempted.
           throw new fieldWorker.FieldWorkerIllegalTransitionError(fieldWorkerId, worker.currentState, 'field_worker.kyc_completed');
+        }
+        // Story 13.6 (AC11; `-630` Q2 B, `-631`) — a pending worker whose number belongs to a worker ended, in ANY Pariwar, for `conduct`
+        // or `fraud_confirmed` is ⛔ approved without the Panel's decision (⛔ override — QE15 A). Read on the SERVICE pool from the pending
+        // worker's OWN login-index row (the approval computes ⛔ hash), itself excluded; a yes / no — ⛔ the reason, date or Pariwar. After
+        // the state check (a worker already approved still answers 409 illegal_transition), BEFORE the first command; ONE
+        // `field_worker.return_refused` line, awaited before the answer, `mutate` only building the 409.
+        if (await workerNumberBarredByPanelReturnReason(deps.servicePool, pariwarId, fieldWorkerId)) {
+          const refused = await audit.withCompensatingAudit(deps.servicePool, {
+            auditIntent: {
+              pariwarId: ctx.pariwarId,
+              actorId: ctx.actorId,
+              actorRole: authorization.role,
+              action: FIELD_WORKER_RETURN_REFUSED_ACTION,
+              resourceLocator: `field_worker/${fieldWorkerId}`,
+              requestPayloadHash: payloadHash({ field_worker_id: fieldWorkerId, refused: 'panel_return' }),
+              traceId: ctx.traceId,
+            },
+            mutate: async () => returnNeedsPanelDecisionError(),
+          });
+          throw refused;
         }
         const command = { pariwarId, fieldWorkerId, actor: 'operator' as const, actorId: ctx.actorId, authorization };
         const intent = {

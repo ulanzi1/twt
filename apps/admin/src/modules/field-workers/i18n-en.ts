@@ -202,6 +202,8 @@ const EN: Record<string, string> = {
   // Story 13.3d — the officer's RATIFIED line (`2026-12-07-559` (ii), English; the Hindi pair is kept in the decision and not shown — `-571`
   // Q4 A), and the two author lines: the undo (AC5) and the appeal's interim (AC6, one line for both hearers).
   'fw.err.mobileBelongsToMember': 'This mobile number belongs to a member. Please register the field worker with a different mobile number.',
+  // Story 13.6 (AC11; `-630` Q2 B, `-631`) — the register form's and the approval's refusal; ⛔ the reason, the date or the other Pariwar.
+  'fw.err.returnNeedsPanel': 'This person cannot be taken on as a field worker without a decision of the Trustee Panel.',
   'fw.err.numberBelongsToMemberUndo': 'This ending cannot be undone: the worker’s mobile number now belongs to a member. If the worker appeals and the appeal is allowed, a Pariwar Admin can bring them back by giving them a new mobile number; otherwise they can come back only by being registered again with a different mobile number.',
   'fw.appeals.noAccess.lodge.trustee_panel': 'The Trustee Panel hears appeals against this ending. Your account cannot record one.',
   'fw.appeals.noAccess.lodge.pariwar_admin': 'A Pariwar Admin hears appeals against this ending. Your account cannot record one.',

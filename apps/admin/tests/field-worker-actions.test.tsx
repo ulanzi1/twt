@@ -241,6 +241,31 @@ describe('End’s confirm (AD8; -454 Q4 A, Q5 A)', () => {
   });
 });
 
+// Story 13.6 (AC12; the Panel's `2026-12-24-630` Q5 (c) D) — the officer who suspends a worker is reminded to tell them, for EVERY
+// suspension reason; a Move is ⛔ reminded. ⛔ New copy (the existing "Tell the worker."), ⛔ a record that the worker was told.
+describe('AC12 — "Tell the worker." after Suspend', () => {
+  it.each(['under_review', 'at_worker_request'])('suspend %s ⇒ the done line, then "Tell the worker."', async (reason) => {
+    await openWorker('active');
+    suspendFieldWorker.mockResolvedValue(result({ current_state: 'suspended', state_reason_code: reason }));
+    fireEvent.click(screen.getByTestId('fw-act-suspend'));
+    choose('fw-act-reason', reason);
+    fireEvent.click(confirm());
+    await waitFor(() => expect(screen.getByTestId('fw-actions-status').textContent).toBe('Ramesh Kumar is suspended. Tell the worker.'));
+  });
+
+  it('a Move is ⛔ reminded', async () => {
+    await openWorker('active');
+    moveFieldWorker.mockResolvedValue(result({ district: 'Gaya' }));
+    fireEvent.click(screen.getByTestId('fw-act-move'));
+    await screen.findByTestId('fw-act-to-district');
+    choose('fw-act-reason', 'reassigned');
+    choose('fw-act-to-district', 'Gaya');
+    fireEvent.click(confirm());
+    await waitFor(() => expect(screen.getByTestId('fw-actions-status').textContent).toBe(t('fw.actions.done.move', { name: 'Ramesh Kumar', district: 'Gaya' })));
+    expect(screen.getByTestId('fw-actions-status').textContent).not.toContain(t('fw.actions.tell'));
+  });
+});
+
 describe('submitting an act', () => {
   it('suspend: Confirm sends the reason; success updates the panel from the 200 with NO second identity read, refreshes the list, and says so', async () => {
     await openWorker('active');
@@ -251,7 +276,7 @@ describe('submitting an act', () => {
     expect(confirm().disabled).toBe(true);
     choose('fw-act-reason', 'under_review');
     fireEvent.click(confirm());
-    await waitFor(() => expect(screen.getByTestId('fw-actions-status').textContent).toBe(t('fw.actions.done.suspend', { name: 'Ramesh Kumar' })));
+    await waitFor(() => expect(screen.getByTestId('fw-actions-status').textContent).toBe(`${t('fw.actions.done.suspend', { name: 'Ramesh Kumar' })} ${t('fw.actions.tell')}`));
     expect(suspendFieldWorker).toHaveBeenCalledWith(P, W, { reason_code: 'under_review' }, expect.any(String));
     // The panel now shows the 200's state, and offers the suspended worker's acts — from the SAME identity read.
     await waitFor(() => expect(actButtons()).toEqual(['fw-act-move', 'fw-act-reactivate', 'fw-act-end']));
@@ -523,7 +548,7 @@ describe('focus and announcements (checklist family 13; review CR25)', () => {
     fireEvent.click(confirm());
     await waitFor(() => expect(screen.queryByTestId('fw-act-suspend-form')).toBeNull());
     expect(document.activeElement).toBe(within(screen.getByTestId('fw-actions')).getByRole('heading', { name: t('fw.actions.title') }));
-    expect(screen.getByTestId('fw-actions-status').textContent).toBe(t('fw.actions.done.suspend', { name: 'Ramesh Kumar' }));
+    expect(screen.getByTestId('fw-actions-status').textContent).toBe(`${t('fw.actions.done.suspend', { name: 'Ramesh Kumar' })} ${t('fw.actions.tell')}`);
   });
 
   it('while the act is saving, Confirm keeps focus (aria-disabled, ⛔ disabled) and "Saving…" is said in the status region', async () => {
@@ -664,7 +689,7 @@ describe('code review round 2 (R2-2, R2-5, R2-8)', () => {
     await screen.findByTestId('fw-code-refused');
     expect(screen.queryByTestId('fw-actions-stale')).toBeNull();
     release(result({ current_state: 'suspended', state_reason_code: 'under_review' }));
-    await waitFor(() => expect(screen.getByTestId('fw-actions-status').textContent).toBe(t('fw.actions.done.suspend', { name: 'Ramesh Kumar' })));
+    await waitFor(() => expect(screen.getByTestId('fw-actions-status').textContent).toBe(`${t('fw.actions.done.suspend', { name: 'Ramesh Kumar' })} ${t('fw.actions.tell')}`));
     await waitFor(() => expect(actButtons()).toEqual(['fw-act-move', 'fw-act-reactivate', 'fw-act-end']));
     expect(screen.queryByTestId('fw-actions-stale')).toBeNull();
   });
@@ -711,6 +736,8 @@ describe('code review round 2 (R2-2, R2-5, R2-8)', () => {
     fireEvent.click(confirm());
     await waitFor(() => expect(screen.getByTestId('fw-actions-status').textContent).toBe(t('fw.actions.done.reactivate', { name: 'Ramesh Kumar' })));
     expect(t('fw.actions.done.reactivate', { name: 'X' })).not.toBe(t('fw.actions.done.suspend', { name: 'X' }));
+    // Story 13.6 (AC12) — Reactivate is ⛔ reminded (the Panel named suspension only).
+    expect(screen.getByTestId('fw-actions-status').textContent).not.toContain(t('fw.actions.tell'));
     moveFieldWorker.mockRejectedValue(new ApiError(409, 'field_worker.district_unchanged', 'same'));
     fireEvent.click(screen.getByTestId('fw-act-move'));
     choose('fw-act-reason', 'reassigned');

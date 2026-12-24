@@ -242,9 +242,10 @@ export function WorkerActions({ pariwarId, fieldWorkerId, name, worker, onStale,
     // unless the officer has gone elsewhere meanwhile.
     focusIfUnclaimed(titleRef.current, formRef.current);
     setOpen(null);
-    // Story 13.1f (AD14) — after an End or an undo the officer is reminded to tell the worker (`-465` Q3 A).
+    // Story 13.1f (AD14) — after an End or an undo the officer is reminded to tell the worker (`-465` Q3 A). Story 13.6 (AC12; the Panel's
+    // `2026-12-24-630` Q5 (c) D) — after a Suspend too, for EVERY suspension reason (the same "Tell the worker."); ⛔ Reactivate or Move.
     const done = act === 'move' ? t('fw.actions.done.move', { name, district: result.district }) : t(`fw.actions.done.${act}`, { name });
-    setAnnounce(act === 'end' ? `${done} ${t('fw.actions.tell.end')}` : act === 'undo' ? `${done} ${t('fw.actions.tell')}` : done);
+    setAnnounce(act === 'end' ? `${done} ${t('fw.actions.tell.end')}` : act === 'undo' || act === 'suspend' ? `${done} ${t('fw.actions.tell')}` : done);
   };
 
   return (

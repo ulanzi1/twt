@@ -148,6 +148,8 @@ describe('the outcomes (AC11 (a))', () => {
     ['field_worker.mobile_already_registered', 409, 'fw-register-mobile', 'fw.err.mobileTaken'],
     // Story 13.3d (`-559` (ii)) — a member's number: the officer's ratified line, on the mobile field.
     ['field_worker.number_belongs_to_member', 409, 'fw-register-mobile', 'fw.err.mobileBelongsToMember'],
+    // Story 13.6 (AC11) — a person ended for conduct or fraud in any Pariwar: the Panel's sentence, on the mobile field.
+    ['field_worker.return_needs_panel_decision', 409, 'fw-register-mobile', 'fw.err.returnNeedsPanel'],
     ['field_worker.district_unknown', 422, 'fw-register-district', 'fw.err.districtUnknown'],
   ])('%s ⇒ its words, on ITS field (aria-invalid + aria-describedby)', async (code, status, field, key) => {
     renderPage();

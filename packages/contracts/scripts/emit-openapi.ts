@@ -5911,7 +5911,10 @@ registry.registerPath({
       'field_worker.mobile_already_registered · field_worker.number_previously_ended (Story 13.1f: ENDED records of this Pariwar hold the ' +
         'number — `details.previous_endings[]` = their id, end date and reason, information only; re-submit with `previous_endings_seen: ' +
         'true`, and optionally `link_to` one of them) · admin.display_name_missing · field_worker.idempotency_in_progress · ' +
-        'field_worker.number_belongs_to_member (Story 13.3d: the number belongs to a member — any membership, any state, any Pariwar; no details)',
+        'field_worker.number_belongs_to_member (Story 13.3d: the number belongs to a member — any membership, any state, any Pariwar; no details) · ' +
+        'field_worker.return_needs_panel_decision (Story 13.6: the number belongs to a worker ended, in ANY Pariwar, for `conduct` or ' +
+        '`fraud_confirmed` — taken on again only by a decision of the Trustee Panel; answered AFTER this Pariwar\'s ' +
+        '`number_previously_ended` line, so `previous_endings_seen` and `link_to` do not pass it; no details — ⛔ the reason, date or Pariwar)',
     ),
     422: errorResponse('field_worker.name_invalid · field_worker.mobile_invalid · field_worker.district_unknown · field_worker.link_invalid'),
     503: errorResponse('field_worker.code_allocation_exhausted'),
@@ -6014,7 +6017,9 @@ registry.registerPath({
     403: errorResponse('Missing field_worker.approve for the worker\'s district — also an unknown worker or another Pariwar\'s'),
     404: errorResponse('No grant for this Pariwar (pariwar.not_found) · field_worker.not_found (a lost race only)'),
     409: errorResponse(
-      'field_worker.illegal_transition · field_worker.authorization_stale · field_worker.idempotency_in_progress · admin.display_name_missing',
+      'field_worker.illegal_transition · field_worker.authorization_stale · field_worker.idempotency_in_progress · admin.display_name_missing · ' +
+        'field_worker.return_needs_panel_decision (Story 13.6: the worker\'s number belongs to another worker ended, in ANY Pariwar, for ' +
+        '`conduct` or `fraud_confirmed` — approved only after a decision of the Trustee Panel; no details)',
     ),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });

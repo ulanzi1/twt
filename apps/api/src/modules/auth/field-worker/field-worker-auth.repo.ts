@@ -24,6 +24,7 @@
 // confirm that the login-index backfill (Row 64 (c)) has run — a worker with no `field_worker_login_index` row is invisible to it (F24).
 // ⛔ A mobile, a hash or a token in any log line.
 
+import { fieldWorker } from '@twt/domain';
 import type pg from 'pg';
 
 /** One `active` registration a login hash names (the select step's row). */
@@ -72,6 +73,49 @@ export async function numberHeldByCurrentWorker(servicePool: pg.Pool, loginBlind
       WHERE i.blind_index = $1 AND w.current_state IN ('pending_kyc', 'active', 'suspended')
       LIMIT 1`,
     [loginBlindIndex],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+/**
+ * ⭐ Story 13.6 (AC11; the Panel's `2026-12-24-630` Q2 B and `-631` *"(B) in every Pariwar"*, Trustee-ratified; QE15 A — ⛔ override) —
+ * is this login hash held by a worker, in ANY Pariwar, who is ENDED for a reason after which the person is taken on again only by a
+ * decision of the Trustee Panel (`conduct`, `fraud_confirmed`)? A yes / no across tenants (BYPASSRLS `servicePool`, the
+ * `numberHeldByCurrentWorker` posture — the same DELIBERATE block in this file's header covers it): ⛔ which Pariwar, date, reason or
+ * worker (`-631` — the other Pariwar learns nothing more). Here, ⛔ in `modules/field-worker/`, because the login index is named in code
+ * only under `modules/auth/` (TR38 — `field-worker-identity-query-path.test.ts`). The reasons are BOUND from
+ * `fieldWorker.FIELD_WORKER_PANEL_RETURN_REASONS` (⛔ a literal SQL list that could drift — a live-DB test walks every ending reason).
+ * `current_state = 'terminated'` is read from `field_workers`, so an ending UNDONE or restored on appeal is ⛔ caught (the Panel's
+ * "restored"). ⚠ A worker with no login-index row (before the backfill, Row 64 (c)) is invisible to it, as to `numberHeldByCurrentWorker`;
+ * a return on a DIFFERENT number is ⛔ caught (row `13-1h` — recorded in `-631`). ⛔ A row lock: an ending committed after this read
+ * does not reach a registration already past it (the officer's acts are minutes apart, not milliseconds; accepted).
+ */
+export async function numberBarredByPanelReturnReason(servicePool: pg.Pool, loginBlindIndex: string): Promise<boolean> {
+  const res = await servicePool.query(
+    `SELECT 1 FROM field_worker_login_index i
+       JOIN field_workers w ON w.pariwar_id = i.pariwar_id AND w.field_worker_id = i.field_worker_id
+      WHERE i.blind_index = $1 AND w.current_state = 'terminated' AND w.state_reason_code::text = ANY($2::text[])
+      LIMIT 1`,
+    [loginBlindIndex, [...fieldWorker.FIELD_WORKER_PANEL_RETURN_REASONS]],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+/**
+ * Story 13.6 (AC11) — the APPROVAL's form of `numberBarredByPanelReturnReason`: the pending worker's OWN login-index row supplies the
+ * hash (the approval computes ⛔ hash and decrypts nothing), and the worker itself is EXCLUDED. Same posture, same answer shape; a
+ * pending worker with no index row reads `false` (the backfill note above).
+ */
+export async function workerNumberBarredByPanelReturnReason(servicePool: pg.Pool, pariwarId: string, fieldWorkerId: string): Promise<boolean> {
+  const res = await servicePool.query(
+    `SELECT 1 FROM field_worker_login_index me
+       JOIN field_worker_login_index i ON i.blind_index = me.blind_index
+       JOIN field_workers w ON w.pariwar_id = i.pariwar_id AND w.field_worker_id = i.field_worker_id
+      WHERE me.pariwar_id = $1 AND me.field_worker_id = $2
+        AND NOT (i.pariwar_id = $1 AND i.field_worker_id = $2)
+        AND w.current_state = 'terminated' AND w.state_reason_code::text = ANY($3::text[])
+      LIMIT 1`,
+    [pariwarId, fieldWorkerId, [...fieldWorker.FIELD_WORKER_PANEL_RETURN_REASONS]],
   );
   return (res.rowCount ?? 0) > 0;
 }

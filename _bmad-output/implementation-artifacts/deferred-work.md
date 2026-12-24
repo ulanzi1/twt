@@ -4,6 +4,20 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 11b-6-in-memoriam-roll-consent-governed-revocable-invariant.md (2026-12-24, round 3, the uncommitted round-2 patches on `story/11b-6-in-memoriam-roll-consent-governed-revocable-invariant`; ⛔ landed)
+
+- **11b.6-CR3-W1 — `Retry-After` has no magnitude cap** [`apps/public/src/lib/in-memoriam.server.ts` `retryAfterSecondsOf`]. A 5-digit value (up to 99999 s, about 27.8 h) is echoed on the page's own 429; `0` ⇒ 60 s since CR2-P6. Pre-existing design (CR1-P1: the API's own hint is passed through); the API's real windows are minutes; a cap is a number to choose. OPEN. Trigger: roster Row 17 go-live.
+
+## Deferred from: code review of 11b-6-in-memoriam-roll-consent-governed-revocable-invariant.md (2026-12-24, round 2, on `story/11b-6-in-memoriam-roll-consent-governed-revocable-invariant` at `baeeee8aa`; ⛔ landed)
+
+Full text and sources: the story's `### Review Findings`, "Code review round 2". All five are OPEN; none blocks landing, none changes what a person sees or is owed.
+
+- **11b.6-CR2-W1 — the roll query does per-row work for the whole eligible set on every request** [`packages/domain/src/pool/public-read.ts` `listInMemoriamRoll`]. The correlated subqueries sit in the un-limited inner select; the district filter and page `LIMIT` are outer. Cost is O(roll), not O(page). Trigger: roster Row 17 go-live, or a roll over ~1,000 listed members, whichever comes first.
+- **11b.6-CR2-W2 — the district filter compares the raw stored value, the page shows a normalised one** [`public-read.ts` filter vs `handlers.ts` `normalisePublicName(entry.district)`]. Needs a stored value with a stray format character. Trigger: the next story touching staff workplace / district entry, or the Row 73 (f) / 74 (j) real-data run.
+- **11b.6-CR2-W3 — a death month and year is published with no plausibility check** [`handlers.ts` `monthYearOf`]. The check belongs where the certificate review's date is accepted (`death-certificate-review-persist.ts`). Trigger: the next story touching that file, or the Row 73 (f) run.
+- **11b.6-CR2-W4 — every empty roll answer costs a second query and an `info` log line** [`handlers.ts` `logInMemoriamInertState`]. Log once per process / on a timer. Trigger: Row 17 go-live.
+- **11b.6-CR2-W5 — `lang` / `dir="auto"` on names and details, `role="search"` on the filter form, server-rendered `role="alert"` announcement** [`MemorialRecord.astro`, `in-memoriam.astro`]. Not a checklist-13 (a)–(d) breach. Trigger: roster Row 74 (j).
+
 ## Deferred from: dev-story (review round 1 follow-ups) of 11b-6-in-memoriam-roll-consent-governed-revocable-invariant.md (2026-12-24, on `story/11b-6-in-memoriam-roll-consent-governed-revocable-invariant`, after CR1-P1 `df911ca3b`; ⛔ landed) — recorded on BigDev's instruction (*"yes, record it"*)
 
 CR1-P1 fixed the In Memoriam fetcher's fold of every upstream 4xx into `'rejected'`. The two older public fetchers carry the SAME fold; ⛔ out of 11b.6's scope (neither is this story's surface), so ⛔ not changed. Both API routes are on `limits.search` (`apps/api/src/modules/public-pages/routes.ts`), so a 429 is reachable on each.

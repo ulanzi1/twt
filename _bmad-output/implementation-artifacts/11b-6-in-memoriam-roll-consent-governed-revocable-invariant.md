@@ -829,6 +829,42 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 11b.6`, 2026-12-24.
   `microcopy:test` 16 / 453 and `microcopy:check` passed; `pii:check` passed; `contracts:check-openapi-determinism` passed;
   `a11y-axe` green inside the run. ⛔ Not pushed; GitHub `ci.yml` not run.
 
+- **SECOND REBASE (2026-12-24, BigDev: *"rebase it"*) onto `origin/main` `8c84557cb`** (6.22d's landing records + Decision `-629`;
+  `3c00f3619..8c84557cb` touched ⛔ no code — `.decision-log.md`, the 6.22d story, `sprint-status.yaml`, `inventory-roster.md`).
+  Backup `backup/11b-6-pre-rebase-2-2026-12-24` = `80bab43f9`. Same method as the first rebase (each commit's `.decision-log.md`
+  rebuilt as its own entries `-625`/`-626`/`-627` over `main`'s; rerere off); two ledger-prepend conflicts, `inventory-roster.md`
+  merged clean. Verified: 22 → 22 commits, subjects and per-commit numstat identical, every changed file's `+`/`-` lines identical,
+  the three entries byte-identical, `main`'s entries (`-629` down) untouched, YAML 350 rows (row `review`). ⛔ No code moved on
+  `main`, so the code and its test results are unchanged (`ci:local` 44/44 stands for this content; ⛔ not re-run on the new base).
+  Decision ids: `-627` (ours) sits above `main`'s `-629` in the newest-first log — ids are unique on every ref (`-628` is 13.6's
+  branch). **SHA map — every SHA cited above for this story (Debug Log, Completion Notes, Change Log, ledger lines `2026-12-24i`…`y`)
+  is PRE-this-rebase; the first map (further up) maps the earliest ones to the middle column of this one:**
+
+  | Before (on `3c00f3619`) | On `8c84557cb` | Commit |
+  |---|---|---|
+  | `c4427cb3e` | `5b48a3f4a` | records(11b.6): story CREATED and VALIDATED (v1. |
+  | `2ff4c3b8d` | `feeef4da9` | governance(11b.6): Trustee Panel routing note - |
+  | `e1c2f14a4` | `26c7a0adb` | records(11b.6): Task 0.1-0.3 - preflight clean, |
+  | `331b41ac4` | `5f5f132ad` | records(11b.6): Panel note SENT 2026-12-24 (BigD |
+  | `7cf9a8b0a` | `3eb96d9da` | governance(trustee): Decision 2026-12-24-625 - S |
+  | `f26de27e2` | `653f991e4` | governance(author): Decision 2026-12-24-625 date |
+  | `57b4d3e7f` | `9a8ef8522` | governance(11b.6): Trustee Panel follow-up note |
+  | `a38b05e8a` | `ced8f58c2` | records(11b.6): Task 0.5 - story re-cut to Decis |
+  | `a6a940540` | `c4e28722f` | records(11b.6): follow-up Panel note SENT 2026-1 |
+  | `95a59ac1b` | `23b0d3755` | governance(trustee): Decision 2026-12-24-626 - S |
+  | `c71ed8339` | `d349ea6cf` | governance(author): Decision 2026-12-24-626 date |
+  | `ad73cc2f4` | `431c735f8` | records(11b.6): Task 0.6 RULED (-626) - row 3-20 |
+  | `3c58b5390` | `72c2f4682` | records(11b.6): AC7 names the designation field |
+  | `be4bc0ae2` | `d1b91ef23` | governance(author): Decision 2026-12-24-627 - St |
+  | `9ab73ac37` | `6b94d7bd7` | records(11b.6): dev-story started - branch rebas |
+  | `a68ef618d` | `9700fbedc` | feat(11b.6): Task 2 - the In Memoriam roll's dom |
+  | `969db30f1` | `8d89007a8` | feat(11b.6): Task 3 - the In Memoriam contract ( |
+  | `108460176` | `978c84ed8` | feat(11b.6): Task 4 - the In Memoriam API route |
+  | `b2abbb95c` | `f4dafa871` | feat(11b.6): Task 5 - the in-memoriam copy names |
+  | `8325ef6af` | `2c6823784` | feat(11b.6): Tasks 6 + 7 - the /in-memoriam page |
+  | `33817020c` | `81b01a0bb` | test(11b.6): Task 8 - the instruments (AC11): a1 |
+  | `80bab43f9` | `152847d34` | records(11b.6): dev-story complete - row in-prog |
+
 ### Completion Notes List
 
 - Story created by `bmad-create-story 11b.6` at `2962f5d28` — ultimate context engine analysis completed; comprehensive developer guide
@@ -881,3 +917,4 @@ M `packages/contracts/src/public-pages/{index,matrix}.ts`, `packages/contracts/p
 | 2026-12-24 | 1.3 | Task 0.6: the follow-up note RULED, `2026-12-24-626` (`6a8ea260a`) — F1 designation asked at registration (memorial, verification, identification), F2 A. BigDev's answers as its dated line (`2e777dba3`): row `3-20-designation-asked-at-registration` minted (owes the In Memoriam designation read), 11b.6 shows designation when present (AC2 (v), AC7), 11b.6 builds F2 A — AC16 NEW (both Sahyog Vivran reads, the same conjunct as AC15). `11b.6-D4` closed at landing with its read re-homed to `3-20`. |
 | 2026-12-24 | 1.4 | dev-story started: branch rebased onto `origin/main` `3c00f3619` (SHA map in the Debug Log); Task 1 — Decision `2026-12-24-627` (`be4bc0ae2`), `-625` (e) decided (*"One quiet line"*); Status `in-progress`; row `in-progress`. |
 | 2026-12-24 | 1.5 | dev-story: Tasks 2–8 built and committed (`a68ef618d`, `969db30f1`, `108460176`, `b2abbb95c`, `8325ef6af`, `33817020c`) — the roll end to end, `-625` Q4 A and `-626` F2 A, the matrix surface + two ruled pairs, re-planted controls, a11y cases; two outage keys approved by BigDev; `ci:local` 44/44 on a fresh DB. Status `review`; Task 9 (landing records) open. |
+| 2026-12-24 | 1.6 | Second rebase onto `origin/main` `8c84557cb` (BigDev: "rebase it"); 22 commits replayed, content identical per commit; SHA map in the Debug Log. Status stays `review`. |

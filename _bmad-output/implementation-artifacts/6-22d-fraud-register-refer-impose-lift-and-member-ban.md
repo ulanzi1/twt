@@ -4,7 +4,7 @@ baseline_commit: 7253fb236
 
 # Story 6.22d: The fraud register's member ban — a Pariwar Admin refers, a trustee imposes, the Super Admin lifts; the ban ends every membership
 
-Status: in-progress
+Status: review
 
 <!-- v1.0 — created 2026-12-23 by `bmad-create-story 6.22d` in worktree `.claude/worktrees/6-22d-fraud-register-member-ban`, branch
 `story/6-22d-fraud-register-refer-impose-lift-and-member-ban`, cut from `origin/main` `36b872922` and fast-forwarded to `7253fb236`
@@ -521,8 +521,8 @@ person can join again on a new number. The bar at joining stays owed by this row
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Governance FIRST, no code** ([[feedback_governance_commits_precede_implementation]])
-  - [ ] 0.1 Preflight: `git fetch origin`; `7253fb236` is an ancestor of HEAD; `git diff --name-only 7253fb236 origin/main -- apps packages
+- [x] **Task 0 — Governance FIRST, no code** ([[feedback_governance_commits_precede_implementation]])
+  - [x] 0.1 Preflight: `git fetch origin`; `7253fb236` is an ancestor of HEAD; `git diff --name-only 7253fb236 origin/main -- apps packages
         scripts` and `git log 7253fb236..origin/main -- .decision-log.md _bmad-output docs/launch-gate-inventory` read; re-read every
         NUMBER live across branches and worktrees (`git worktree list`, `git branch -a`, `git show <branch>:<file>`); `ListAgents` +
         `git branch --show-current` before EVERY commit ([[feedback_concurrent_review_agents_mutate_tree]]). Re-trace G3, G6, G8, G10,
@@ -564,29 +564,29 @@ person can join again on a new number. The bar at joining stays owed by this row
         6.22b's. ⏳ Written WITH their evidence at landing, ⛔ now: RD5 "not triggered by 6.22d", `6.22d-D2`, `6.22d-D3`, and 6.22 DL9 (c)'s
         "Closed by 6.22d for a banned member; ⛔ addressed for a guilty member with no ban".
   - [x] 0.6 Ledger line + row stays `ready-for-dev` until the dev-story starts. ✅ 2026-12-23 (a ledger line per records commit).
-- [ ] **Task 1 — The register and the spike (AC1; DL5)**
-  - [ ] 1.1 Migrations + Drizzle schema (`packages/domain/src/schema/fraud_register_*.ts`), branded ids (`FraudRegisterBanId`, lower-case
+- [x] **Task 1 — The register and the spike (AC1; DL5)**
+  - [x] 1.1 Migrations + Drizzle schema (`packages/domain/src/schema/fraud_register_*.ts`), branded ids (`FraudRegisterBanId`, lower-case
         `uuidBrand` — [[project_branded_ids_lowercase]]), field class `FRAUD_REGISTER_BAN_FIELD_CLASS`.
-  - [ ] 1.2 DL5 SPIKE first, per DL5 A's list (writes in B after A incl. `member_search_projection` and the validity-cache trigger; A's
+  - [x] 1.2 DL5 SPIKE first, per DL5 A's list (writes in B after A incl. `member_search_projection` and the validity-cache trigger; A's
         rows refused after the hop; B reads A's chain through the AC1 read policy). RED ⇒ stop and take DL5 B with BigDev.
-  - [ ] 1.3 `anonymize.ts` + its table / statement counts.
-  - [ ] 1.4 Correct the stale doc-block in `schema/claim_fraud_investigation_steps.ts` (DL13).
-- [ ] **Task 2 — Keys (AC2)** — after Task 0.4's decision is committed; `holdsPariwarRole` moved to `rbac/` (DL4).
-- [ ] **Task 3 — Domain (AC3, AC5–AC7; AC4's register writes)** in `packages/domain/src/fraud-register/`: `referFraudBan`,
+  - [x] 1.3 `anonymize.ts` + its table / statement counts.
+  - [x] 1.4 Correct the stale doc-block in `schema/claim_fraud_investigation_steps.ts` (DL13).
+- [x] **Task 2 — Keys (AC2)** — after Task 0.4's decision is committed; `holdsPariwarRole` moved to `rbac/` (DL4).
+- [x] **Task 3 — Domain (AC3, AC5–AC7; AC4's register writes)** in `packages/domain/src/fraud-register/`: `referFraudBan`,
       `recordFraudBanImposed`, `declineFraudBan`, `liftFraudBan`, `listFraudRegister`, and the LEAF `standing-ban-leaf.ts`
       (`readStandingBanForMember`, `readImposedBanForMember`); the subject advisory lock (TR4); the restore conjunct in `moderateMember` (AC7)
       and the reason-code entry (AC12).
-- [ ] **Task 4 — Intake door (AC8).**
-- [ ] **Task 5 — Events, audit and gates (AC9)** — incl. the `COVERAGE_SET` entry and floor.
-- [ ] **Task 6 — API (AC3–AC7, AC9, AC10, AC12's 422)** — `apps/api/src/modules/fraud-register/{routes,handlers}.ts`, registered in
+- [x] **Task 4 — Intake door (AC8).**
+- [x] **Task 5 — Events, audit and gates (AC9)** — incl. the `COVERAGE_SET` entry and floor.
+- [x] **Task 6 — API (AC3–AC7, AC9, AC10, AC12's 422)** — `apps/api/src/modules/fraud-register/{routes,handlers}.ts`, registered in
       `server.ts`; FIRST the enqueue-pinning test, then extract `member-moderation/side-effects.ts` (DL6) in its own commit with zero
       behaviour change; the impose / lift orchestration (DL15 A); error mapping.
-- [ ] **Task 7 — Jobs (AC10, AC12's notice)** — the new outbox child and ADR (DL10); `buildModerationAlert`'s ban variant.
-- [ ] **Task 8 — Contracts + admin page (AC11)** — `packages/contracts/src/fraud-register/` (DTOs, `FRAUD_BAN_ERROR_CODES`, the step-up
+- [x] **Task 7 — Jobs (AC10, AC12's notice)** — the new outbox child and ADR (DL10); `buildModerationAlert`'s ban variant.
+- [x] **Task 8 — Contracts + admin page (AC11)** — `packages/contracts/src/fraud-register/` (DTOs, `FRAUD_BAN_ERROR_CODES`, the step-up
       context constants); `apps/admin/src/modules/fraud-register/`; extract `TerminationGroundsFields.tsx` in its own commit.
-- [ ] **Task 9 — Member copy (AC12)** — incl. the `fraud_ban_standing` flag (`validity-service/src/payload.ts`), the `banned` field
+- [x] **Task 9 — Member copy (AC12)** — incl. the `fraud_ban_standing` flag (`validity-service/src/payload.ts`), the `banned` field
       on `TerminationNotice` and its plumbing (contracts error details, `otp.tsx`, `terminated.tsx`).
-- [ ] **Task 10 — Gates (AC13)** and the story's records (File List, Completion Notes, Change Log).
+- [x] **Task 10 — Gates (AC13)** and the story's records (File List, Completion Notes, Change Log).
 
 ## Dev Notes
 
@@ -680,11 +680,174 @@ One peer session active (`twt-e7`, interactive). Worktree `.claude/worktrees/3-1
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 6.22d`, 2026-12-24, worktree `.claude/worktrees/6-22d-fraud-register-member-ban`. Two parts were
+built by delegated agents in the same tree (each re-run here before its commit): Task 7's outbox (migration 0243, its domain module, the jobs
+sweep, ADR-0052, the fence widening) and Task 8's admin page (+ the `TerminationGroundsFields` extraction and the strip's AC12 filter).
+
 ### Debug Log References
+
+- Preflight (Task 0.1): `git fetch origin`; branch rebased onto `origin/main` `2962f5d28` (11 commits; ledger-only conflicts, branch entries on
+  top; `-622` / `-623` byte-identical to the pre-rebase backup `backup/6-22d-pre-rebase-2026-12-24`; changed-line sets identical per file);
+  ledger `2026-12-23r` RELABELLED `2026-12-23s` (3.19b landed `r` first) — `9ff15bba0`. Numbers READ LIVE: migration next `0241`, catalog `72`,
+  ADR next `0052`, roster/decision untouched by code.
+- Own throwaway DBs only: `postgres:16.16-alpine` on :5441 (dev) and :5442 (ci:local, recreated per run). ⚠ ONE validity-service run went to the
+  shell's default :5432 by mistake (the inherited `DATABASE_URL` — [[project_prepush_hook_inherits_5432]]); it failed at its first queries
+  (0241 absent there) — re-run on :5441, 297/297. 0241 was edited in place ONCE (BEFORE → AFTER INSERT order trigger) while applied only to
+  :5441, which was then recreated.
+- Two ci:local reds on the first fresh run (42/44): `contracts-determinism` (openapi/v1.yaml carries the widened reason-code schemas — re-emitted,
+  5 lines) and `friction-budget` (the member-app files needed a disposition block) — both fixed in `records(6.22d)` after `ba52b9646`; a
+  SECOND full run on a FRESH container (:5442, `DATABASE_URL` explicit) at `8a2f6053e`: **ci:local PASSED — 44 job(s) green** (api integration
+  4457 passed / 2 skipped). A red run then a green re-run is recorded as both. TalkBack / device pass not run (`-568`: non-blocking).
 
 ### Completion Notes List
 
+- **Task 1 (AC1, DL1 A, DL13 A):** `0241` — three tables, origin-only writes, read in the origin OR a Pariwar a key names (0192 shape), keys by
+  their own columns; one ban per GUILTY finding (composite FK on a constant generated kind); each step once; imposed XOR declined; the step
+  ORDER in an **AFTER** INSERT trigger (a BEFORE trigger pre-empted RLS / UNIQUE errors — 0240's note); append-only for every role. ⭐ **DL5
+  spike GREEN** as `twt_app` (real `moderateMember` in B after a write in A; A refused after the hop; B reads A's chain through its key;
+  `role_grants` read in the hop) — mutant "no hop" RED ⇒ DL5 A stands. The ban steps' reasons scrubbed by ORIGIN subject (rtbf pins 38→39
+  / 35→36 / 34→35). The stale 6.22 doc-block corrected (RD5 ⛔ triggered).
+- **Task 2 (AC2):** four keys; catalog **72 → 76 as RECORDED in `-622`** (⚠ recent stories bumped once per story — `-622` reads "CATALOG 72 → 76",
+  followed verbatim); holder sets + the new restore / appeal-decide holder test; `holdsPariwarRole` moved to `rbac-grants/` (re-exported).
+- **Task 3 (AC3, AC5–AC7):** the writers; ⚠ **DEVIATION** — AC4's "the ban row `FOR UPDATE`" is ⛔ possible (the append-only table grants no
+  UPDATE, which Postgres requires for a row lock): the SUBJECT advisory lock is the ban's lock (every write on a ban takes its subject's).
+  N1's cross-Pariwar open-ban read is a servicePool PORT. The restore guard in `moderateMember` (leaf; mutant RED). `financial-fraud` +
+  `0242`. Named: `PQ1 — a trustee may decline; the Pariwar Admin may not`, `PQ3 — a lift ends the ban only`.
+- **Task 4 (AC8):** `mustPassClaimDoor` at both mint paths; banned / lifted refused `removed`, restored admitted; mutant "drop the ban conjunct"
+  RED; TR6 pinned by a `pg_locks` diff (refer / impose / lift add the subject lock alone) — a NOWAIT probe from another session was not
+  usable because 6.22's finding writer itself holds the intake key in the same transaction.
+- **Tasks 5–6 (AC3–AC7, AC9, AC10's call):** the enqueue PIN first (`347feef3f`), then the side-effects extraction (`fc887cb0c` — on its own tree
+  81/82: the one red was the registry count made stale by Task 3, fixed in `ec6175fef`); the API; ⚠ cross-Pariwar is **404** (the scope hook —
+  6.22 RB1), ⛔ 403. Named: `PQ2 — the imposing act ends the member's own membership at once`. Mutant "skip the hop" ⇒ 409
+  `memberships_changed`, nothing written. ⛔ OpenAPI entries for the five routes (the 6.22 fraud-investigation precedent).
+- **Task 7 (AC10):** ⚠ **DECISIONS FOR BIGDEV (not ruled):** (1) a `due` state the 0187 shape lacks (rows exist before any sweep); (2) a `due` row
+  older than the 13.1g cutoff is never emailed (mirrored, not ruled); ADR-0052 is `drafted`; `docs/knowledge-transfer/adr-index.md` lacks its
+  row (README §7).
+- **Task 8 (AC11):** ⚠ the Q4.2 re-confirmation is worded **without the dwell number** (the client has no dwell read; ⛔ a hard-coded 7); the
+  "membership already past its waiting period named separately" clause is **NOT BUILT** (only the server knows the memberships); the Impose
+  form renders the escalation parts only (the request has no evidence field). Strip's dropdown omits a `reserved_to` code (AC12).
+- **Task 9 (AC12):** five copy keys (en + hi) = the existing sentence + the ban line; the Hindi of the ground and the line are as BigDev
+  approved for the note (2026-12-23) — ⚠ the **composed Hindi sentences still owe BigDev's word-for-word approval before landing**. The status
+  flag `fraud_ban_standing` is read AS OF the payload instant (replay-stable); the cache key already moves (the ban's member events).
+  Named: `PQ4 — the termination names the financial-fraud ground and the ban` (jobs).
+- **AC13:** `TL1 — a banned member's number reaches login, never sign-up`, `TL3 — a banned member's NEW number reaches sign-up` (live).
+- **"Proven RED"** is claimed only for the mutants actually run (listed above and in the commit messages).
+- **Owed at LANDING, ⛔ written here (AC14):** RD5 "not triggered by 6.22d"; `6.22d-D2` (a keyed membership's erasure leaves the ban — evidence
+  `ban-rtbf.spec.ts` leg 2); `6.22d-D3` (a membership created mid-impose in a new Pariwar — ⛔ detected); 6.22 DL9 (c)'s "Closed by 6.22d for a
+  banned member; ⛔ addressed for a guilty member with no ban"; roster Row 75 (g). Also owed before go-live (Row 75): R4 step-up, the
+  composed Hindi, the email provider pre-flight, Row 47 / Row 68 (e); a device pass of the terminated screen (TalkBack non-blocking — `-568`).
+
 ### File List
+
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/modules/fraud-register/FraudRegisterPage.tsx`
+- `apps/admin/src/modules/fraud-register/i18n-en.ts`
+- `apps/admin/src/modules/fraud-register/index.ts`
+- `apps/admin/src/modules/member-status/ModerationStrip.tsx`
+- `apps/admin/src/modules/member-status/TerminationGroundsFields.tsx`
+- `apps/admin/src/router.tsx`
+- `apps/admin/src/routes/RootLayout.tsx`
+- `apps/admin/tests/fraud-register-client.test.ts`
+- `apps/admin/tests/fraud-register.test.tsx`
+- `apps/admin/tests/moderation-reserved-reason.test.tsx`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/middleware/error-mapping/index.ts`
+- `apps/api/src/modules/auth/member/termination-block-seam.ts`
+- `apps/api/src/modules/fraud-register/handlers.ts`
+- `apps/api/src/modules/fraud-register/routes.ts`
+- `apps/api/src/modules/member-moderation/handlers.ts`
+- `apps/api/src/modules/member-moderation/side-effects.ts`
+- `apps/api/src/server.ts`
+- `apps/api/tests/integration/_admin-moderation-harness.ts`
+- `apps/api/tests/integration/fraud-register/fraud-register-routes.spec.ts`
+- `apps/api/tests/integration/member-moderation/member-moderation.spec.ts`
+- `apps/api/tests/integration/member-moderation/moderation-notice-enqueue.spec.ts`
+- `apps/api/tests/integration/member-moderation/termination-access-block.spec.ts`
+- `apps/api/tests/unit/audit-log-sink.test.ts`
+- `apps/api/tests/unit/fraud-ban-error-codes.test.ts`
+- `apps/api/tests/unit/fraud-ban-standing-flag-lockstep.test.ts`
+- `apps/jobs/src/boot.ts`
+- `apps/jobs/src/scheduler/fraud-ban-pariwar-admin-emails.ts`
+- `apps/jobs/src/scheduler/moderation-notify.ts`
+- `apps/jobs/tests/claim-suspicion-notice-no-decision.test.ts`
+- `apps/jobs/tests/claim-suspicion-staff-email-no-decision.test.ts`
+- `apps/jobs/tests/fraud-ban-pariwar-admin-email-no-decision.test.ts`
+- `apps/jobs/tests/fraud-ban-pariwar-admin-emails-live.test.ts`
+- `apps/jobs/tests/moderation-notify.test.ts`
+- `apps/jobs/tests/staff-email-identity-read-fence.test.ts`
+- `apps/mobile/app/(auth)/otp.tsx`
+- `apps/mobile/app/(auth)/terminated.tsx`
+- `apps/mobile/app/_layout.tsx`
+- `apps/mobile/lib/session.ts`
+- `apps/mobile/tests/unit/terminated-surface.test.ts`
+- `docs/adr/ADR-0052-fraud-ban-pariwar-admin-email.md`
+- `friction-budget.md`
+- `openapi/v1.yaml`
+- `packages/contracts/src/fraud-register/index.ts`
+- `packages/contracts/src/index.ts`
+- `packages/contracts/src/member-moderation/dto.ts`
+- `packages/contracts/src/member-moderation/enums.ts`
+- `packages/domain/migrations/0241_fraud-register-bans.sql`
+- `packages/domain/migrations/0242_moderation-reason-financial-fraud.sql`
+- `packages/domain/migrations/0243_fraud-ban-pariwar-admin-emails.sql`
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/claim/icp.ts`
+- `packages/domain/src/disaster-window/lock.ts`
+- `packages/domain/src/encryption/field-classes.ts`
+- `packages/domain/src/encryption/index.ts`
+- `packages/domain/src/fraud-register/errors.ts`
+- `packages/domain/src/fraud-register/index.ts`
+- `packages/domain/src/fraud-register/member-events.ts`
+- `packages/domain/src/fraud-register/memberships.ts`
+- `packages/domain/src/fraud-register/pariwar-admin-email-read.ts`
+- `packages/domain/src/fraud-register/pariwar-admin-email.ts`
+- `packages/domain/src/fraud-register/persist.ts`
+- `packages/domain/src/fraud-register/read.ts`
+- `packages/domain/src/fraud-register/standing-ban-leaf.ts`
+- `packages/domain/src/ids/index.ts`
+- `packages/domain/src/index.ts`
+- `packages/domain/src/member/anonymize.ts`
+- `packages/domain/src/member/events.ts`
+- `packages/domain/src/member/moderation/errors.ts`
+- `packages/domain/src/member/moderation/index.ts`
+- `packages/domain/src/member/moderation/reason-codes.ts`
+- `packages/domain/src/member/moderation/write.ts`
+- `packages/domain/src/rbac-grants/holds-pariwar-role.ts`
+- `packages/domain/src/rbac/permissions.ts`
+- `packages/domain/src/rbac/roles.ts`
+- `packages/domain/src/schema/claim_fraud_investigation_steps.ts`
+- `packages/domain/src/schema/fraud_ban_pariwar_admin_emails.ts`
+- `packages/domain/src/schema/fraud_register_bans.ts`
+- `packages/domain/src/schema/index.ts`
+- `packages/domain/tests/integration/fraud-register/_fixtures.ts`
+- `packages/domain/tests/integration/fraud-register/ban-rtbf.spec.ts`
+- `packages/domain/tests/integration/fraud-register/intake-door.spec.ts`
+- `packages/domain/tests/integration/fraud-register/multi-pariwar-hop-spike.spec.ts`
+- `packages/domain/tests/integration/fraud-register/pariwar-admin-email.spec.ts`
+- `packages/domain/tests/integration/fraud-register/writers.spec.ts`
+- `packages/domain/tests/integration/rls/fraud-register-bans-policy-regression.spec.ts`
+- `packages/domain/tests/member/life-events-markers.test.ts`
+- `packages/domain/tests/member/moderation-reason-codes.test.ts`
+- `packages/domain/tests/member/personal-event-assertion.test.ts`
+- `packages/domain/tests/member/rtbf-anonymize.test.ts`
+- `packages/domain/tests/rbac/permissions.test.ts`
+- `packages/domain/tests/rbac/roles.test.ts`
+- `packages/events/src/registry.ts`
+- `packages/i18n/locales/en/common.json`
+- `packages/i18n/locales/hi/common.json`
+- `packages/queue/src/index.ts`
+- `packages/ui/src/member-status/i18n-keys.ts`
+- `packages/ui/src/member-status/index.ts`
+- `packages/ui/src/member-status/presenter.ts`
+- `packages/ui/tests/member-status/moderation.test.ts`
+- `packages/validity-service/src/index.ts`
+- `packages/validity-service/src/payload.ts`
+- `packages/validity-service/src/service.ts`
+- `packages/validity-service/tests/integration/moderation-validity.spec.ts`
+- `scripts/claim-adjudication-human-actor-invariant/check.ts`
+- `_bmad-output/implementation-artifacts/6-22d-fraud-register-refer-impose-lift-and-member-ban.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
 
 ## Change Log
 
@@ -697,3 +860,4 @@ One peer session active (`twt-e7`, interactive). Worktree `.claude/worktrees/3-1
 | 2026-12-23 | 1.4 | Task 0.5 done (the OWED half, per AC14): roster Row 75 `fraud-register-member-ban-live`, `deferred-work.md` `6.22d-D1` and `6.22d-F3` with dated lines on 6.22 DL9 (c), the 6.22 Q1 and Q3–Q6 items and 3.13 DL10, and the `epics.md` Story 6.22d entry; Task 0.6 ticked. Left for the landing commit: RD5's line, `6.22d-D2` / `D3`, 6.22 DL9 (c)'s closure line. Task 0 complete except the note's SENT line (BigDev's act). |
 | 2026-12-23 | 1.5 | The Panel note SENT (BigDev: *"note sent"*); its SENT line `dd41d8b00` committed ALONE (channel, time and the text as sent not recorded; E4 re-run after the send, 20 commands, all returned text). Roster Row 75 (a) dated: SENT, ⛔ ruled. Task 0 complete. |
 | 2026-12-24 | 1.6 | The Panel RULED PQ1 B, PQ2–PQ7 A — `-623` (Trustee-ratified, DR + KB; `fe2300023`, alone); every answer is the suggestion, so no AC, DL, N or Task body changed — dated RULED lines only (the NOT-guarantee paragraph, the rulings table, Policy meaning, the Panel-questions header, Task 0.3). The note's ruling block filled; roster Row 75 (a) ✅ MET ((b)–(g) open); dated lines on the 6.22 Q1 and Q3–Q6 items and the 6.22d deferred-work header; ledger `2026-12-24c`. The branch is NOT rebased (15 behind `origin/main` `2962f5d28`) — Task 0.1's preflight does that. Row stays `ready-for-dev`. |
+| 2026-12-24 | 1.7 | `bmad-dev-story 6.22d`: branch rebased onto `origin/main` `2962f5d28` (ledger `23r` → `23s`); Tasks 0.1–10 built — the register (0241), the DL5 spike (GREEN), keys (72 → 76), the domain writers + leaf + restore guard + `financial-fraud` (0242), the claim door, events / audit / codes / gates, the API (impose across Pariwars in one transaction), the Pariwar Admins' email outbox (0243, ADR-0052, delegated), the admin page (delegated), the member copy (five keys) and the TL1 / TL3 legs. Deviations recorded in the Completion Notes (the subject lock replaces a ban-row `FOR UPDATE`; cross-Pariwar 404; no dwell number on the impose form; the 'past its waiting period' clause not built; the outbox's `due` state and cutoff to confirm). Owed: the composed Hindi's approval, the landing records (AC14). Row `in-progress → review`. |

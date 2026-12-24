@@ -304,6 +304,23 @@ export async function countOpenSignals(client: pg.PoolClient, input: { pariwarId
   return res.rows[0]?.n ?? 0;
 }
 
+/**
+ * The pattern's status if it is THIS worker's in THIS Pariwar, else `null` — the review handler's PRE-READ, so a pure refusal (an unknown
+ * pattern, one already reviewed) answers BEFORE the audit wrapper and writes ⛔ line (13.1's convention); `reviewSignal` still decides
+ * the race under the row lock.
+ */
+export async function getSignalStatus(
+  client: pg.PoolClient,
+  input: { pariwarId: PariwarId; fieldWorkerId: FieldWorkerId; signalId: string },
+): Promise<FieldWorkerSignalStatus | null> {
+  await assertScope(client, input.pariwarId);
+  const res = await client.query<{ status: FieldWorkerSignalStatus }>(
+    'SELECT status FROM field_worker_signals WHERE pariwar_id = $1 AND field_worker_id = $2 AND signal_id = $3',
+    [input.pariwarId, input.fieldWorkerId, input.signalId],
+  );
+  return res.rows[0]?.status ?? null;
+}
+
 // ── The officer's write ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface ReviewFieldWorkerSignalInput {

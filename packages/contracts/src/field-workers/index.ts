@@ -170,3 +170,32 @@ export {
   FieldWorkerAllocationFlag,
   FieldWorkerAllocationFlagsPage,
 } from './brought-in.js';
+
+// Story 13.6 — the patterns to check about a worker's code (the queue, its count, a worker's panel, the review).
+export {
+  FIELD_WORKER_SIGNAL_KINDS,
+  FieldWorkerSignalKind,
+  FIELD_WORKER_SIGNAL_STATUSES,
+  FieldWorkerSignalStatus,
+  FIELD_WORKER_SIGNAL_OUTCOMES,
+  FieldWorkerSignalOutcome,
+  FIELD_WORKER_SIGNAL_CONTEXTS,
+  FieldWorkerSignalContext,
+  FIELD_WORKER_SIGNALS_MAX_LIMIT,
+  FIELD_WORKER_SIGNALS_DEFAULT_LIMIT,
+  FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS,
+  FIELD_WORKER_SIGNAL_NOTE_SHAPE_MAX,
+  FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN,
+  FieldWorkerSignalThreshold,
+  FieldWorkerSignalReview,
+  FieldWorkerSignal,
+  FieldWorkerSignalsQuery,
+  FieldWorkerSignalsForWorkerQuery,
+  FieldWorkerSignalsPage,
+  FieldWorkerSignalsCountQuery,
+  FieldWorkerSignalsCount,
+  FieldWorkerSignalsParams,
+  FieldWorkerSignalReviewParams,
+  FieldWorkerSignalReviewBody,
+  FieldWorkerSignalReviewResult,
+} from './signals.js';

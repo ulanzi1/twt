@@ -119,6 +119,13 @@ export function mapFieldWorkerError(err: unknown): never {
   if (err instanceof fieldWorker.FieldWorkerDistrictUnchangedError) {
     throw new ApiError(409, 'field_worker.district_unchanged', 'The field worker already reports to that district');
   }
+  // Story 13.6 (AC3) — the review of a pattern.
+  if (err instanceof fieldWorker.FieldWorkerSignalNotFoundError) {
+    throw new ApiError(404, 'field_worker.signal_not_found', 'This pattern was not found for this field worker');
+  }
+  if (err instanceof fieldWorker.FieldWorkerSignalAlreadyReviewedError) {
+    throw new ApiError(409, 'field_worker.signal_already_reviewed', 'This pattern has already been reviewed — reload to see what was recorded');
+  }
   if (err instanceof fieldWorker.FieldWorkerAuthorizationStaleError) {
     // A business race (a concurrent move), ⛔ the 500 of a programming error (QE5 guard 3c).
     throw new ApiError(409, 'field_worker.authorization_stale', 'The field worker was moved meanwhile — reload and try again');

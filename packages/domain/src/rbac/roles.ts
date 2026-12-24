@@ -414,6 +414,12 @@ const FIELD_WORKER_GIVE_NEW_NUMBER = permissionKey('field_worker.give_new_number
 // finance_officer / it_cell / media_comms / verifier / auditor / the `field_worker` role.
 const FIELD_WORKER_READ_BROUGHT_IN = permissionKey('field_worker.read_brought_in');
 const FIELD_WORKER_READ_BROUGHT_IN_COUNTS = permissionKey('field_worker.read_brought_in_counts');
+// Story 13.6 (`2026-12-24-628` QE6 A; `-630` Q4 A; catalog v77) — the patterns to check: read (the queue, the count, a worker's panel) and
+// review (record a finding, once). district-dimension; district_admin (own district) + pariwar_admin (any) (+ super_admin auto) — `-454`
+// Q7 A's holders. ⛔ trustee_panel / state_trustee / block_admin / helpline_operator / finance_officer / it_cell / media_comms / verifier /
+// auditor / the `field_worker` role (a worker never sees a pattern about themself — QE8 A, `-630` Q5 (b) A).
+const FIELD_WORKER_READ_SIGNALS = permissionKey('field_worker.read_signals');
+const FIELD_WORKER_REVIEW_SIGNAL = permissionKey('field_worker.review_signal');
 
 /**
  * The recommended v1 role→permission matrix (provisional pending OQ-3). Roles from
@@ -614,6 +620,9 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // Story 13.4 (RP1; `-577` Q3 A) — the "Members brought in" page: the per-member lines + flags, and the counts, any district.
       FIELD_WORKER_READ_BROUGHT_IN,
       FIELD_WORKER_READ_BROUGHT_IN_COUNTS,
+      // Story 13.6 (QE6 A; `-630` Q4 A) — the patterns to check about a worker's code, and recording a finding — any district.
+      FIELD_WORKER_READ_SIGNALS,
+      FIELD_WORKER_REVIEW_SIGNAL,
       // Story 3.13 (DL6, DL6a) — check a typed-in identity in life, any district (incl. a member with no posting — the gate's
       // dimension moves with the caller); reveal the member's number to arrange it (`-502` Q3 B).
       MEMBER_VALIDATE_IDENTITY,
@@ -710,6 +719,10 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // Story 13.4 (RP1; `-577` Q3 A) — the "Members brought in" COUNTS of the OWN district (the route's `?district=` view, gated at the
       // district dimension). ⛔ `read_brought_in` — no member lines, no allocation flags (F3 A's readers are the Pariwar Admin and Super Admin).
       FIELD_WORKER_READ_BROUGHT_IN_COUNTS,
+      // Story 13.6 (QE6 A; `-630` Q4 A) — the patterns to check about the OWN district's workers (a worker's CURRENT district), and
+      // recording a finding. The queue is read one NAMED district at a time (the list gate — TR6).
+      FIELD_WORKER_READ_SIGNALS,
+      FIELD_WORKER_REVIEW_SIGNAL,
       // Story 6.12 (R6) — the manual shepherd reassignment key. The District Admin IS the shepherd (D-C),
       // so they administer the assignment; checked at `dimension: 'district'` against the deceased's
       // server-derived posting district. Grants no adjudication power (AC6) — orthogonal to CLAIM_APPROVE.

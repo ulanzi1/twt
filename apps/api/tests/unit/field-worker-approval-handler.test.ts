@@ -66,6 +66,11 @@ vi.mock('../../src/modules/auth/admin/admin-auth.repo.js', () => ({
     return 'Meera Approver';
   }),
 }));
+// Story 13.6 (AC11) — the cross-tenant Panel-return read (the deps' `servicePool` is `{}`, so a real call would throw): nobody is barred.
+// Its refusal is pinned live (`tests/integration/field-worker/return-refusal.spec.ts`).
+vi.mock('../../src/modules/auth/field-worker/field-worker-auth.repo.js', () => ({
+  workerNumberBarredByPanelReturnReason: vi.fn(async () => false),
+}));
 
 const { createFieldWorkerApprovalHandlers } = await import('../../src/modules/field-worker/approval-handlers.js');
 const { getDisplayName } = await import('../../src/modules/auth/admin/admin-auth.repo.js');

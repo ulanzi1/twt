@@ -1031,7 +1031,18 @@ export function permissionKey(value: string): PermissionKey {
 // ⛔ `member.moderate` (B: a Pariwar Admin could impose — `-240` cl. 5), ⛔ `member.restore_terminated` (a restore, not a lift),
 // ⛔ `claim.record_fraud_finding` (the finding, not the sanction). 72 / 107 READ LIVE at `2962f5d28`. `defaultRoleBundles` stays 13 —
 // ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 76 as const;
+//
+// ⭐ Story 13.6 (the patterns to check about a field worker's code — FR-86; AUTHOR-COMMIT `2026-12-24-628` QE6 A, one key per act as 13.1
+// QE10; the holders CONFIRMED by the Panel, `2026-12-24-630` Q4 A — the `-059` B (3) confirm, roster Row 76 (b)) — 76 → 77 in ONE bump,
+// TWO keys (111 → 113): `field_worker.read_signals` — the queue, its open count and a worker's patterns (counts, the worker's name and,
+// once reviewed, the finding and its note); `field_worker.review_signal` — record what the officer found (`open → reviewed`, once). Both
+// at the DISTRICT dimension (a worker's CURRENT district through `perWorker`; the queue through the list gate — a named district, or the
+// whole Pariwar at `pariwar`); held by `district_admin` (own district) and `pariwar_admin` (any) (+ derived super_admin) — `-454` Q7 A's
+// holders. REUSE CHECK — ⛔ `field_worker.view` (names only — a pattern adds counts and, once reviewed, a judgement: PQ5), ⛔
+// `field_worker.read_brought_in_counts` (the 13.4 page — a different disclosure, F3 A), ⛔ `field_worker.read_log` (the worker's stream — a
+// pattern is ⛔ an event, I1), ⛔ `member.moderate` (member subjects only — F9), ⛔ `field_worker.suspend` / `.terminate` (a review DOES
+// nothing to the worker — I1). 76 / 111 READ LIVE at `8c84557cb`. `defaultRoleBundles` stays 13 — ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 77 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1765,6 +1776,11 @@ export const SEED_PERMISSION_KEYS = [
   'member.impose_fraud_ban',
   'member.lift_fraud_ban',
   'member.view_fraud_bans',
+  // Story 13.6 (`2026-12-24-628` QE6 A; the holders confirmed, `-630` Q4 A) — the patterns to check about a worker's code. `read_signals`:
+  // the queue, its open count, a worker's patterns; `review_signal`: record a finding (once). district-dimension; `district_admin` (own
+  // district) + `pariwar_admin` (any) (+ derived super_admin). Appended at the END — ⛔ a reorder.
+  'field_worker.read_signals',
+  'field_worker.review_signal',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

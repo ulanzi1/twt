@@ -271,6 +271,9 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
     // (`-522`); the counts also the District Admin's (own district, gated by the route).
     expect(holdersOf('field_worker.read_brought_in')).toEqual(['pariwar_admin', 'super_admin']);
     expect(holdersOf('field_worker.read_brought_in_counts')).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
+    // Story 13.6 (QE6 A; `-630` Q4 A) — `-454` Q7 A's holders, and ⛔ anyone else (the `field_worker` role above all — QE8 A).
+    expect(holdersOf('field_worker.read_signals')).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
+    expect(holdersOf('field_worker.review_signal')).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
   });
 
   it('Story 14.1a (PQ4 B, `-595` item 5; `-598` DL2 "D-two", DL11 A) — the Panel records (trustee_panel), two Pariwar Admins carry it out (pariwar_admin); neither holds the other\'s key', () => {

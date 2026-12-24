@@ -6610,6 +6610,107 @@ registry.registerPath({
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
+// ── Story 13.6 — the patterns to check about a field worker's code (decisions `2026-12-24-628`, `-630` Q4 A) ──
+// DETECTION ONLY: the numbers that tripped a pattern and the thresholds in force — ⛔ a recommended action, a severity, a score. A pattern,
+// and a review of it, NEVER act on a worker, a code or a credit (the assistive-not-auto-punitive invariant). The reads write ONE audit line
+// before any name or note is decrypted (the count names no one and is not audited); `Cache-Control: no-store`.
+const {
+  FieldWorkerSignalsQuery: FieldWorkerSignalsQuerySchema,
+  FieldWorkerSignalsForWorkerQuery: FieldWorkerSignalsForWorkerQuerySchema,
+  FieldWorkerSignalsPage: FieldWorkerSignalsPageSchema,
+  FieldWorkerSignalsCountQuery: FieldWorkerSignalsCountQuerySchema,
+  FieldWorkerSignalsCount: FieldWorkerSignalsCountSchema,
+  FieldWorkerSignalsParams: FieldWorkerSignalsParamsSchema,
+  FieldWorkerSignalReviewParams: FieldWorkerSignalReviewParamsSchema,
+  FieldWorkerSignalReviewBody: FieldWorkerSignalReviewBodySchema,
+  FieldWorkerSignalReviewResult: FieldWorkerSignalReviewResultSchema,
+} = await import('../src/field-workers/index.js');
+const FieldWorkerSignalsPageComponent = FieldWorkerSignalsPageSchema.openapi('FieldWorkerSignalsPage');
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/field-workers/signals',
+  summary: 'Patterns to check — the queue (a keyset page)',
+  description:
+    '`field_worker.read_signals` — at the district dimension against `district` when given (byte for byte; the workers whose CURRENT ' +
+    'district it is), at the pariwar dimension when not (so a District Admin must name a district they hold). `status` open (default), ' +
+    'reviewed or all; ordered `opened_at DESC, signal_id DESC` only; `limit` 1–25 (default 25). Each pattern: the worker\'s current name, ' +
+    'state and district, the kind (`many_signups` | `few_identity_checked`), the window, the numbers and the thresholds in force — and, once ' +
+    'reviewed, the outcome, the reviewer\'s name and the note (decrypted; null once scrubbed). ⛔ A member. `opens_member_lines` — whether ' +
+    'the caller may open a worker\'s members (`field_worker.read_brought_in`). One audit line (`field_worker.signals_read`) naming the ' +
+    'page\'s pattern ids. `Cache-Control: no-store`.',
+  tags: ['field-workers'],
+  request: { params: z.object({ pariwarId: z.string().uuid() }), query: FieldWorkerSignalsQuerySchema },
+  responses: {
+    200: { description: 'A page', content: jsonOf(FieldWorkerSignalsPageComponent) },
+    400: errorResponse('Invalid input (request.validation — an empty district or a NUL) · field_worker.cursor_invalid'),
+    401: fieldWorkersNoSession,
+    403: errorResponse('authz.forbidden — missing field_worker.read_signals for the named district (or, with none, the whole Pariwar)'),
+    404: fieldWorkersNoGrant,
+    ...fieldWorkersDecrypt,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/field-workers/signals/count',
+  summary: 'Patterns to check — the open count',
+  description:
+    '`field_worker.read_signals` through the SAME gate as the queue (a named district, or the whole Pariwar at the pariwar dimension — a ' +
+    'District Admin\'s whole-Pariwar count is 403). The OPEN patterns in that scope. A count names no one: not audited. `Cache-Control: no-store`.',
+  tags: ['field-workers'],
+  request: { params: z.object({ pariwarId: z.string().uuid() }), query: FieldWorkerSignalsCountQuerySchema },
+  responses: {
+    200: { description: 'The open count', content: jsonOf(FieldWorkerSignalsCountSchema.openapi('FieldWorkerSignalsCount')) },
+    400: errorResponse('Invalid input (request.validation)'),
+    401: fieldWorkersNoSession,
+    403: errorResponse('authz.forbidden — missing field_worker.read_signals for the named district (or, with none, the whole Pariwar)'),
+    404: fieldWorkersNoGrant,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/p/{pariwarId}/field-workers/{fieldWorkerId}/signals',
+  summary: 'Patterns to check — one field worker\'s',
+  description:
+    '`field_worker.read_signals` at the worker\'s CURRENT district (an unknown worker, another Pariwar\'s or one outside the grant is the ' +
+    'same 403). `status` all (default), open or reviewed; the queue\'s order and page. A worker moved between the gate and the read is 409 ' +
+    '`field_worker.authorization_stale`. One audit line (`field_worker.signals_read`). `Cache-Control: no-store`.',
+  tags: ['field-workers'],
+  request: { params: FieldWorkerSignalsParamsSchema, query: FieldWorkerSignalsForWorkerQuerySchema },
+  responses: {
+    200: { description: 'A page', content: jsonOf(FieldWorkerSignalsPageComponent) },
+    400: errorResponse('Invalid input (request.validation) · field_worker.cursor_invalid'),
+    401: fieldWorkersNoSession,
+    403: errorResponse('authz.forbidden — missing field_worker.read_signals for the worker\'s district'),
+    404: fieldWorkersNoGrant,
+    409: errorResponse('field_worker.authorization_stale'),
+    ...fieldWorkersDecrypt,
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/field-workers/{fieldWorkerId}/signals/{signalId}/review',
+  summary: 'Record what was found about a pattern (once)',
+  description:
+    '`field_worker.review_signal` at the worker\'s CURRENT district; `Idempotency-Key` (the pattern id is in its namespace). Body: ' +
+    '`outcome` (`has_reason` | `partly_explained` | `concern_confirmed`), `context` (only with `has_reason`), `note` (required; 1–500 ' +
+    'characters, counted as code points, after trim — stored encrypted), `expected_status: "open"`. Records the outcome, the reviewer and ' +
+    'their display name on the PATTERN — and NOTHING ELSE: the worker, their code and anyone\'s credit are unchanged; any consequence is a ' +
+    'separate act (Suspend, End). One audit line (`field_worker.signal_reviewed`) — the note is in no audit field.',
+  tags: ['field-workers'],
+  request: { params: FieldWorkerSignalReviewParamsSchema, body: { content: jsonOf(FieldWorkerSignalReviewBodySchema), required: true } },
+  responses: {
+    200: { description: 'Recorded', content: jsonOf(FieldWorkerSignalReviewResultSchema.openapi('FieldWorkerSignalReviewResult')) },
+    400: errorResponse('Invalid input (request.validation) · field_worker.idempotency_key_required'),
+    401: fieldWorkersNoSession,
+    403: errorResponse('authz.forbidden — missing field_worker.review_signal for the worker\'s district'),
+    404: errorResponse('No grant for this Pariwar (pariwar.not_found) · field_worker.signal_not_found (not this worker\'s pattern)'),
+    409: errorResponse(
+      'field_worker.signal_already_reviewed · field_worker.authorization_stale · field_worker.idempotency_in_progress · admin.display_name_missing',
+    ),
+    422: errorResponse('field_worker.signal_note_invalid · field_worker.signal_context_invalid'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
 // ── Story 14.3 — the personal data breach register (`/api/v1/data-protection/…`; decision `2026-11-20-467`) ──
 // Six GLOBAL routes behind `breach.manage` (held by super_admin alone). The system DRAFTS the three notices DPDP Rules 2025 Rule 7
 // describes from what is recorded here; it sends none. Both writes REQUIRE an `Idempotency-Key` header (an append-only row can

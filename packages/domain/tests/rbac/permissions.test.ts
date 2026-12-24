@@ -287,9 +287,13 @@ describe('PERMISSION_CATALOG', () => {
     // member.impose_fraud_ban — trustee_panel ONLY; member.lift_fraud_ban — ⛔ bundle, the derived super_admin; member.view_fraud_bans —
     // pariwar_admin + trustee_panel; all pariwar dimension; `2026-12-23-622` DL3 A; 107 -> 111 keys. Reuse-check: not member.moderate
     // (a Pariwar Admin would impose), not member.restore_terminated (a restore is not a lift). 72 / 107 READ LIVE at 2962f5d28).
-    expect(PERMISSION_CATALOG_VERSION).toBe(76);
+    // 77 at Story 13.6 +2 (field_worker.read_signals, field_worker.review_signal — district_admin (own district) + pariwar_admin (any)
+    // (+ derived super_admin), district dimension: the patterns to check and recording a finding; `2026-12-24-628` QE6 A, the holders
+    // confirmed by `-630` Q4 A; ONE bump for the two; 111 -> 113 keys. Reuse-check: not field_worker.view, not read_brought_in_counts,
+    // not read_log, not member.moderate, not suspend / terminate. 76 / 111 READ LIVE at 8c84557cb).
+    expect(PERMISSION_CATALOG_VERSION).toBe(77);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(111);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(113);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

@@ -27,6 +27,11 @@
 //   · GET  …/field-workers/brought-in/allocation-flags   → the allocation flags (`field_worker.read_brought_in`, pariwar dimension)
 //   · GET  …/field-workers/:fieldWorkerId/brought-in     → one worker's members (`field_worker.read_brought_in`, PARIWAR dimension —
 //     ⛔ `perWorker`: an unknown worker is 404 `field_worker.not_found`, a recorded departure from 13.1d CR24, story I8)
+//   Story 13.6 (the patterns to check — STATIC segments before `/:fieldWorkerId`; ⛔ any route acts on a worker, I1):
+//   · GET  …/field-workers/signals                       → the queue (`field_worker.read_signals` — `district` or `pariwar`, the list gate)
+//   · GET  …/field-workers/signals/count                 → the open count (the same gate; ⛔ audited)
+//   · GET  …/field-workers/:fieldWorkerId/signals        → one worker's patterns (`field_worker.read_signals`, `perWorker`)
+//   · POST …/field-workers/:fieldWorkerId/signals/:signalId/review → record a finding (`field_worker.review_signal`, `perWorker`)
 //   A per-worker route's target is the worker's CURRENT district, stashed by `loadFieldWorkerGateDistrict` (`gate.ts`); an unknown
 //   worker, another Pariwar's or one outside the grant is the SAME 403. The three decrypting / code GETs carry the named `read`
 //   rate limit (each decrypt is a KMS call; each code read an audit line).
@@ -91,6 +96,17 @@ import {
   SuspendFieldWorkerRequest,
   TerminateFieldWorkerRequest,
 } from '@twt/contracts';
+import {
+  FieldWorkerSignalReviewBody,
+  FieldWorkerSignalReviewParams,
+  FieldWorkerSignalReviewResult,
+  FieldWorkerSignalsCount,
+  FieldWorkerSignalsCountQuery,
+  FieldWorkerSignalsForWorkerQuery,
+  FieldWorkerSignalsPage,
+  FieldWorkerSignalsParams,
+  FieldWorkerSignalsQuery,
+} from '@twt/contracts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -146,6 +162,7 @@ import {
 } from './move-request-handlers.js';
 import { createFieldWorkerNoticeHandlers } from './notice-handlers.js';
 import { FIELD_WORKER_READ_CODE_KEY, FIELD_WORKER_VIEW_KEY, createFieldWorkerReadHandlers } from './read-handlers.js';
+import { FIELD_WORKER_READ_SIGNALS_KEY, FIELD_WORKER_REVIEW_SIGNAL_KEY, createFieldWorkerSignalHandlers } from './signal-handlers.js';
 
 const TAG = 'field-workers';
 
@@ -375,6 +392,55 @@ export function registerFieldWorkerRoutes(app: FastifyInstance, deps: AppDeps): 
       preHandler: [session, scope, requirePermissionHook(deps, FIELD_WORKER_READ_BROUGHT_IN_KEY)],
     },
     broughtIn.members,
+  );
+
+  // ── Story 13.6 — the patterns to check (AC3; QE5 A, QE10 A; TR6, TR12, TR13). The STATIC segments `signals` and `signals/count` sit
+  // here with the others, BEFORE `/:fieldWorkerId`. Both go through the EXISTING list gate: `?district=` named ⇒ district dimension,
+  // target verbatim; omitted ⇒ the pariwar dimension (a District Admin's district grant fails it — TR6). Each read that decrypts carries
+  // the named `read` rate limit; a FRESH preHandler array per route ([[index_fastify_traps]]). ──
+  const signals = createFieldWorkerSignalHandlers(deps);
+  r.get(
+    '/api/v1/p/:pariwarId/field-workers/signals',
+    {
+      schema: { params: PariwarParam, querystring: FieldWorkerSignalsQuery, response: { 200: FieldWorkerSignalsPage }, tags: [TAG] },
+      config: { rateLimit: limits.read },
+      preHandler: [
+        session,
+        scope,
+        requirePermissionHook(deps, FIELD_WORKER_READ_SIGNALS_KEY, { resolveDimension: listGateDimension, resolveValue: listGateValue }),
+      ],
+    },
+    signals.queue,
+  );
+  r.get(
+    '/api/v1/p/:pariwarId/field-workers/signals/count',
+    {
+      schema: { params: PariwarParam, querystring: FieldWorkerSignalsCountQuery, response: { 200: FieldWorkerSignalsCount }, tags: [TAG] },
+      preHandler: [
+        session,
+        scope,
+        // TR12 — the SAME gate as the queue: a District Admin's whole-Pariwar count is 403 (the nav shows the plain link — QE10 A).
+        requirePermissionHook(deps, FIELD_WORKER_READ_SIGNALS_KEY, { resolveDimension: listGateDimension, resolveValue: listGateValue }),
+      ],
+    },
+    signals.count,
+  );
+  r.get(
+    '/api/v1/p/:pariwarId/field-workers/:fieldWorkerId/signals',
+    {
+      schema: { params: FieldWorkerSignalsParams, querystring: FieldWorkerSignalsForWorkerQuery, response: { 200: FieldWorkerSignalsPage }, tags: [TAG] },
+      config: { rateLimit: limits.read },
+      preHandler: perWorker(FIELD_WORKER_READ_SIGNALS_KEY),
+    },
+    signals.forWorker,
+  );
+  r.post(
+    '/api/v1/p/:pariwarId/field-workers/:fieldWorkerId/signals/:signalId/review',
+    {
+      schema: { params: FieldWorkerSignalReviewParams, body: FieldWorkerSignalReviewBody, response: { 200: FieldWorkerSignalReviewResult }, tags: [TAG] },
+      preHandler: perWorker(FIELD_WORKER_REVIEW_SIGNAL_KEY),
+    },
+    signals.review,
   );
 
   r.get(

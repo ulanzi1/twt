@@ -71,6 +71,9 @@ vi.mock('../../src/modules/multi-tenant/scope-tx.js', () => ({
   closeScopeTx: vi.fn(async () => undefined),
 }));
 vi.mock('../../src/modules/auth/admin/admin-auth.repo.js', () => ({ getDisplayName: vi.fn(async () => 'Asha Verma') }));
+// Story 13.6 (AC11) — the cross-tenant Panel-return read (`servicePool` is `{}`): nobody is barred; the refusal is pinned live
+// (`tests/integration/field-worker/return-refusal.spec.ts`).
+vi.mock('../../src/modules/auth/field-worker/field-worker-auth.repo.js', () => ({ numberBarredByPanelReturnReason: vi.fn(async () => false) }));
 vi.mock('../../src/modules/field-worker/field-worker-crypto.js', () => ({
   sealFieldWorkerIdentity: vi.fn(async () => ({ nameCiphertext: 'enc:v1:n', mobileCiphertext: 'enc:v1:m', mobileBlindIndex: 'idx' })),
   // Story 13.3a (TR35) — the login hash, computed BESIDE the seal.

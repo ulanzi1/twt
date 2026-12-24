@@ -118,7 +118,10 @@ When an officer **suspends** a worker (any reason), the screen reminds them: *"T
 | Q2 — may such a worker come back | **B — only by a decision of the Panel**, in every Pariwar (`-630`, `-631`) |
 | Q3 — the reason on the returning-number line | A — shown, as for every ending |
 | Q4 — the two keys and their holders | A — confirmed |
-| Q5 — who reads a recorded finding; is the worker told of it; of a suspension | (a) A — the officers who manage the worker's current district and the Pariwar Admin; (b) A — not told; (c) **D — the officer who suspends tells them, reminded on screen** |
+| Q5 — who reads a recorded finding, and for how long; is the worker told of it; of a suspension | (a) A — the officers who manage the worker's current district and the Pariwar Admin, **for good**; the officer's note is to be removed 8 years after the worker is ended and the finding itself stays (**the removal is not built** — row `13-1e`, `deferred-work.md` 13.6-KD2; until then the note is kept); (b) A — not told; (c) **D — the officer who suspends tells them, reminded on screen** |
 | Q6 — the two ending labels | A — approved |
 
-Go-live is gated by roster Row 76 (the sweep's database grants, the thresholds set in production) and Row 50 (the terminate act).
+Go-live is gated by two roster rows, and each row's dated lines say what is met. **Row 76** — the Panel's answers (recorded; the row's
+(a) and (b)) and the sweep deployed under the jobs login with its database grants and the thresholds set in production (its (c)); its
+`gate_name` holds both the two ending reasons and the patterns. **Row 50** — the terminate act's own legs, and, for `conduct` and
+`fraud_confirmed`, Row 76's leg (a) as well. "Story 13.6 has landed" is not a leg of either row.

@@ -15,9 +15,28 @@ export { buildForwardedFor } from './directory.server.js';
 
 const REQUEST_TIMEOUT_MS = 4000;
 
+/**
+ * ⭐ EACH UPSTREAM ANSWER LANDS IN THE STATE THAT IS TRUE OF IT (code review round 1, CR1-P1):
+ * - `'rejected'` — a 400 ONLY: the API read the visitor's query and refused it ⇒ the refusal state (400, `no-store`).
+ * - `'throttled'` — a 429: a VALID request was rate-limited (`limits.search`) ⇒ the page answers 429 with the upstream
+ *   `Retry-After` (whole seconds; anything else ⇒ 60), `no-store`, and the outage words — ⛔ never "your request could not
+ *   be read" (it was read; it was too many).
+ * - `'bad_response'` / `'unreachable'` / `'timeout'` — the OUTAGE (503). ⚠ Any OTHER 4xx lands here: this page builds
+ *   the request itself, so a 401 / 403 / 404 / 405 is the API failing it, ⛔ not the visitor's query.
+ */
 export type InMemoriamFetchResult =
   | { readonly ok: true; readonly data: PublicInMemoriamResponse }
+  | { readonly ok: false; readonly reason: 'throttled'; readonly retryAfterSeconds: number }
   | { readonly ok: false; readonly reason: 'unreachable' | 'timeout' | 'bad_response' | 'rejected' };
+
+/** The page's own retry hint when the upstream one is absent or not whole seconds (an HTTP date included). */
+export const DEFAULT_RETRY_AFTER_SECONDS = 60;
+
+/** `Retry-After` as whole seconds (1–5 digits), else the default — ⛔ a caller-unbounded value is never echoed. */
+export function retryAfterSecondsOf(header: string | null): number {
+  const v = header?.trim() ?? '';
+  return /^\d{1,5}$/.test(v) ? Number(v) : DEFAULT_RETRY_AFTER_SECONDS;
+}
 
 export interface InMemoriamFetchOptions {
   page: number;
@@ -44,7 +63,11 @@ export async function fetchInMemoriam(opts: InMemoriamFetchOptions): Promise<InM
       signal: controller.signal,
     });
     if (!res.ok) {
-      return { ok: false, reason: res.status >= 400 && res.status < 500 ? 'rejected' : 'bad_response' };
+      if (res.status === 400) return { ok: false, reason: 'rejected' };
+      if (res.status === 429) {
+        return { ok: false, reason: 'throttled', retryAfterSeconds: retryAfterSecondsOf(res.headers.get('retry-after')) };
+      }
+      return { ok: false, reason: 'bad_response' };
     }
     const parsed = PublicInMemoriamResponse.safeParse((await res.json()) as unknown);
     return parsed.success ? { ok: true, data: parsed.data } : { ok: false, reason: 'bad_response' };

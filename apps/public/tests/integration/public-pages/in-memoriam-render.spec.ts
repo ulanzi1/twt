@@ -16,7 +16,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 const hasDatabase = Boolean(process.env['DATABASE_URL']);
 const appRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
-type StubState = { kind: 'ok'; body: unknown } | { kind: 'error'; status: number };
+type StubState =
+  | { kind: 'ok'; body: unknown }
+  | { kind: 'error'; status: number; headers?: Record<string, string> };
 const ENTRIES = {
   items: [
     { name: 'राम कुमार शर्मा', district: 'Jaipur', deathMonthYear: '2026-03', workplaceName: 'Govt. Sr. Sec. School, Sanganer' },
@@ -39,7 +41,7 @@ describe.skipIf(!hasDatabase)('Story 11b.6 — the In Memoriam roll on the BUILT
     stub = createServer((req, res) => {
       requests.push(req.url ?? '');
       if (state.kind === 'error') {
-        res.writeHead(state.status, { 'content-type': 'application/json' });
+        res.writeHead(state.status, { 'content-type': 'application/json', ...(state.headers ?? {}) });
         return res.end('{}');
       }
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -155,6 +157,37 @@ describe.skipIf(!hasDatabase)('Story 11b.6 — the In Memoriam roll on the BUILT
     expect(headers.get('cache-control')).toBe('no-store');
     expect(bodyOf(html)).toContain('This list could not be loaded just now');
     expect(bodyOf(html)).not.toContain('No names are listed here.');
+  });
+
+  // ⭐ Code review round 1, CR1-P1: a VALID request the API throttled is ⛔ not the visitor's query. The first build told
+  // them "That request could not be read" at 400 and dropped the upstream `Retry-After`.
+  it('⭐ THROTTLED — the API\'s 429 ⇒ 429 with ITS Retry-After, ⛔ never stored, the outage words, ⛔ never the refusal', async () => {
+    state = { kind: 'error', status: 429, headers: { 'retry-after': '37' } };
+    const { status, headers, html } = await get();
+    expect(status).toBe(429);
+    expect(headers.get('retry-after')).toBe('37');
+    expect(headers.get('cache-control')).toBe('no-store');
+    expect(bodyOf(html)).toContain('This list could not be loaded just now');
+    expect(bodyOf(html)).not.toContain('That request could not be read');
+    expect(bodyOf(html)).not.toContain('No names are listed here.');
+  });
+
+  it('⛔ any OTHER upstream 4xx (403) is the OUTAGE — 503, ⛔ never the visitor\'s refusal', async () => {
+    state = { kind: 'error', status: 403 };
+    const { status, headers, html } = await get();
+    expect(status).toBe(503);
+    expect(headers.get('retry-after')).toBe('60');
+    expect(headers.get('cache-control')).toBe('no-store');
+    expect(bodyOf(html)).toContain('This list could not be loaded just now');
+    expect(bodyOf(html)).not.toContain('That request could not be read');
+  });
+
+  it('the API\'s 400 is still the refusal (presence control for the split)', async () => {
+    state = { kind: 'error', status: 400 };
+    const { status, headers, html } = await get();
+    expect(status).toBe(400);
+    expect(headers.get('cache-control')).toBe('no-store');
+    expect(bodyOf(html)).toContain('That request could not be read');
   });
 
   it('⛔ REFUSALS — an unknown parameter, `format=csv`, a limit over the cap, a page past the horizon ⇒ 400 `no-store`, the API never asked', async () => {

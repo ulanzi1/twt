@@ -34,7 +34,7 @@ import MemorialRecord from '../components/MemorialRecord.astro';
 import PublicShell from '../layouts/PublicShell.astro';
 import { getDb } from '../lib/db.server.js';
 import { IN_MEMORIAM_ROUTE, buildInMemoriamView } from '../lib/in-memoriam-render.js';
-import { buildForwardedFor, fetchInMemoriam } from '../lib/in-memoriam.server.js';
+import { DEFAULT_RETRY_AFTER_SECONDS, buildForwardedFor, fetchInMemoriam } from '../lib/in-memoriam.server.js';
 import { visibilityOf } from '../lib/matrix.server.js';
 import { pageHref, parsePageParams } from '../lib/pagination.js';
 import { ACTIVE_PARIWAR_ID } from '../lib/pariwar.server.js';
@@ -88,6 +88,9 @@ const view =
 // ⚠ The cacheable header is written FIRST — the pii-scrape gate reconciles the matrix's `edge_cacheable` against the
 // page's first `Cache-Control` (`/sahyog`'s shape).
 const apiUnavailable = view !== null && view.apiUnavailable;
+// ⭐ A THROTTLED request (the API's 429) was VALID — it is ⛔ not the refusal above. It shows the outage words (the list
+// could not be loaded just now; try again) and answers 429 with the API's own `Retry-After` (CR1-P1).
+const throttle = result !== null && !result.ok && result.reason === 'throttled' ? result : null;
 const cacheable = !rejected && !apiUnavailable;
 if (cacheable) {
   Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
@@ -97,8 +100,8 @@ if (cacheable) {
 }
 if (rejected) Astro.response.status = 400;
 if (apiUnavailable) {
-  Astro.response.status = 503;
-  Astro.response.headers.set('Retry-After', '60');
+  Astro.response.status = throttle !== null ? 429 : 503;
+  Astro.response.headers.set('Retry-After', String(throttle !== null ? throttle.retryAfterSeconds : DEFAULT_RETRY_AFTER_SECONDS));
 }
 const firstPageHref = pageHref(IN_MEMORIAM_ROUTE, Astro.url.searchParams, 1);
 

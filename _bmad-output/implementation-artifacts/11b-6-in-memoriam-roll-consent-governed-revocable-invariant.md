@@ -557,7 +557,8 @@ written only for legs actually mutated ([[feedback_say_proven_red_only_for_legs_
   - [x] 0.2 BigDev answers Questions 1–5 (AskUserQuestion); record verbatim; show the Hindi drafts.
   - [x] 0.3 Write the routing note from the template (IMP1–IMP3, +IMP4 if routed); run its E4 commands; commit ALONE.
         ⇒ `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-24-11b-6-in-memoriam.md` (Q1–Q4), E4 run 2026-12-24: all seven as expected.
-  - [ ] 0.4 BigDev sends it; record "sent" only on his word.
+  - [x] 0.4 BigDev sends it; record "sent" only on his word. ⇒ SENT 2026-12-24 (BigDev: *"note sent"*); channel, time and the text as sent
+        ⛔ recorded; E4 re-run after the send on `1bd7fced7`, 7/7 as expected.
   - [ ] 0.5 Transcribe the ruling (⏳ block + its own decision id), commit ALONE; re-cut AC1/AC2/AC7 to the ruling if it differs from A/A.
 - [ ] **Task 1 — The author-commit entry (AC0 (iv))**, committed ALONE; ledger line; row `ready-for-dev` → `in-progress`.
 - [ ] **Task 2 — Domain read (AC1, AC2 (iv), AC3 order)**: `listInMemoriamRoll(db, pariwarId, { limit, offset, now, district })` (the

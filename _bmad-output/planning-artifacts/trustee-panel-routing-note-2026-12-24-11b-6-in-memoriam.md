@@ -1,6 +1,10 @@
 # Trustee Panel routing note — the In Memoriam page: who is listed, which name, what else (and the drive page after a finding)
 
-> **Status: WRITTEN 2026-12-24, not yet sent** (BigDev sends). Written for Story 11b.6 (Task 0.3). Four questions; Q4 is routed by
+> **Status: SENT 2026-12-24** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this
+> file as committed in `c28edcb04` (this file is unchanged since that commit). E4 was re-run on tip `1bd7fced7` after the send — 7
+> commands, all as expected; ⛔ run on the text as sent (that text is not known). ⛔ No ruling yet. The original status line follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-24, not yet sent** (BigDev sends). Written for Story 11b.6 (Task 0.3). Four questions; Q4 is routed by
 > BigDev's choice (2026-12-24: *"Route it (Recommended)"*). Nothing is exposed today, and nothing waits on the answer except this
 > page's own build. The page words quoted below were approved by BigDev on 2026-12-24 (*"Approve as drafted (Recommended)"*).
 

@@ -10,10 +10,22 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULING — 2026-12-24 ([Decision `2026-12-24-625`](../../.decision-log.md#decision-2026-12-24-625), Trustee-ratified)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. Everything below is then kept **unedited** as the questions **as they were put**.
+> **As relayed by BigDev:** *"by DR and KB"* / *"Q1 A, Q2 B, Q3 District + **month and year of death** + **school/office/instituion +
+> designation**"* / *"Q4 A"* — Dhiraj Rahul and Kalpana Bharti.
+>
+> - **Q1 — A**, as put: listed once the claim is approved and its Sahyog Drive has opened; never anyone found alive after that claim
+>   was made.
+> - **Q2 — B**, as put: the name in the Sahyog Drive page's form (the full name, unless the Pariwar chose the shorter form).
+> - **Q3 — WIDER than any option put:** district + month and year of death + school / office / institution + designation.
+> - **Q4 — A**, as put: the Sahyog Drive page stops naming the member when a District Admin records a finding on the drive's claim.
+>
+> ⚠ **Corrected after the ruling** (`-625` item 6): Q3 C's cost below called school and designation *"details each Pariwar chose for its
+> members' directory"* — the school / office is a posting fact each member gives, and designation is ⛔ not held anywhere in the system.
+> ⛔ Not resolved here: a source for designation; how this correction reaches the Panel; which row builds Q4 A.
+>
+> Everything below is kept **unedited** as the questions **as they were put**.
 
 ---
 

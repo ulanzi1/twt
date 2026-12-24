@@ -1,5 +1,5 @@
 ---
-baseline_commit: 8c84557cb
+baseline_commit: 2abf09699
 ---
 
 <!--
@@ -24,6 +24,8 @@ on 6.22d ⇒ this story's row is ≥ 76; capability bar: this story plans NO fla
 ✅ REBASED 2026-12-24 onto `origin/main` `8c84557cb` (6.22d landed) — `baseline_commit` moved `2962f5d28` → `8c84557cb` (the merge base; a code review diffs from it). Done as a REBUILD, ⛔ `git rebase` (the 11b.6 lesson: a replayed dated line can land in another story's entry): each commit replayed with its message and author; the decision log = main's + this branch's entries byte-identical; edge blocks placed by hand; verified per commit (numstat, +/− lines, entries, the story blob). Pre-rebase tip kept on `backup/13-6-pre-rebase-2026-12-24` (`6ac4bc33d`). Records citing pre-rebase SHAs: see the SHA map in the Dev Agent Record. F re-checked on 6.22d's overlap (`permissions.ts` 76 / 111 keys; `boot.ts` +1 job, the throw-on-bad-cron rule unchanged — QE14 still a departure; `server.ts` +1 route, `trustProxy` unchanged; `encryption/field-classes.ts` +`FRAUD_REGISTER_BAN_FIELD_CLASS` — the note still reuses `FIELD_WORKER_FIELD_CLASS`; `events/registry.ts`, `queue/src/index.ts` +6.22d entries): ⛔ F changes.
 
 ⚠ FLOORS RE-READ 2026-12-24 (after the Panel ruled): `origin/main` MOVED `2962f5d28` → `8c84557cb` — Story 6.22d LANDED (migrations `0241`–`0243`, `PERMISSION_CATALOG_VERSION` 76 / 111 keys, roster Row 75, decisions `-622`–`-624` and `-629`). ⇒ this story: catalog 76 → **77**, keys 111 → **113**; migrations ≥ `0244`; Row 76 stands; decisions on this branch `-628`, `-630`, `-631`. REBASE onto `origin/main` before Task 1 (re-run Task 0.1's F re-check on the files 6.22d touched — `git diff --name-only 2962f5d28..origin/main -- packages apps`).
+
+✅ REBASED AGAIN 2026-12-24 onto `origin/main` `2abf09699` (Story 11b.6 landed, PR #413) — `baseline_commit` `8c84557cb` → `2abf09699`. A verified REBUILD, ⛔ `git rebase`: the 28 commits replayed with their messages and authors; the four shared record files (`.decision-log.md`, `deferred-work.md`, `sprint-status.yaml`, the roster) merged by BASE LINE POSITION (both sides only inserted; ⛔ context matching — the 11b.6 wrong-entry trap), the branch's block on top where both inserted at the same point. Verified: 28/28 commits' +/- lines, authors and messages equal; 97 non-shared files identical to the old tip; each shared file's old→new delta == main's change and main→new == the branch's; the 3 branch decision entries and all 628 of main's byte-identical; the only context changes are the three top-of-list boundaries. Old tip kept on `backup/13-6-pre-rebase-2026-12-24b` (`2754e8001`); SHA map 2 in the Dev Agent Record.
 
 GLYPHS: ⛔ = not / never; ⭐ = load-bearing; ⚠ = trap or cost.
 -->
@@ -925,6 +927,39 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.6`, 2026-12-24, in the s
 
 (`6ac4bc33d` → `d32afdd77` also re-lettered its ledger entry `aa` → `ab` — 11b.6 wrote its own `aa` the same hour. `be4bc0ae2` is 11b.6's commit, unchanged.)
 
+### Rebase SHA map 2 (2026-12-24, `8c84557cb` base → `2abf09699`) — records written before this rebase (story v1.8, ledger `2026-12-24ah`, the Debug Log's commit list below) cite the LEFT column
+
+| pre-rebase | rebased | subject |
+|---|---|---|
+| `a6364849c` | `7c1c648e9` | records(13.6): story CREATED, validated twice, Task 0.1 + 0.2 done - r |
+| `6fc6c2d94` | `50478a36e` | decision(13.6): 2026-12-24-627 - author-commit, Story 13.6 build decis |
+| `fd0cce572` | `8499cbd36` | note(13.6): Trustee Panel routing note - field-worker patterns and two |
+| `413616b09` | `84df6eb8a` | records(13.6): roster Row 76 field-worker-signals-and-conduct-endings- |
+| `d0041c04a` | `d63295cdd` | records(13.6): Row 50 gate AMENDED BY NAME (-627 item 17) - terminate  |
+| `e5f0616be` | `b43fb1cd1` | records(13.6): deferred-work - new 13.6-D1 / KD1 / KD2; dated lines on |
+| `efabb767e` | `0c7b9867d` | records(13.6): row 13-6a-field-worker-marks-a-person-unreachable (back |
+| `6c0b156ed` | `d44e6917c` | records(13.6): epics.md - Story 13.6 VARIANCE annotation (-627 item 15 |
+| `d8f050917` | `85d5858d2` | records(13.6): PRD FR-86 + FR-53 and architecture threat-table annotat |
+| `cb3c44d8c` | `0708d099d` | records(13.6): decision RENUMBERED -627 -> -628 (11b.6 committed its o |
+| `3165ececa` | `a35b549a8` | records(13.6): the Panel note SENT (BigDev: "note sent") - from tip 8a |
+| `37e2d4178` | `775784931` | decision(13.6): 2026-12-24-630 - TRUSTEE-RATIFIED (DR + KB), Story 13. |
+| `35037e2c8` | `5257e0a6f` | decision(13.6): -630 dated line - Story 13.6 builds both owed builds ( |
+| `48142dd12` | `3070fd7c6` | note(13.6): RULED block transcribed (-630, DR + KB: Q1 A, Q2 B, Q3 A,  |
+| `724a6eca5` | `90bb84afc` | records(13.6): -630 recorded - Row 76 (b) MET, (a) open on one follow- |
+| `8fb9cb77f` | `a2081d0aa` | decision(13.6): 2026-12-24-631 - TRUSTEE-RATIFIED (relayed, spoken): - |
+| `80d261a3a` | `cb385ff90` | decision(13.6): -628 dated line - QE15 A (BigDev): the way to carry ou |
+| `d32afdd77` | `9f932917b` | records(13.6): the ruling into the story - v1.6 (AC11 return refusal i |
+| `75ca0057e` | `d741b997f` | records(13.6): REBASED onto origin/main 8c84557cb (6.22d landed) by a  |
+| `1c3110d93` | `771788733` | feat(13.6): the ending reasons conduct and fraud_confirmed (Task 1.1-1 |
+| `2579862fc` | `cd801e59b` | feat(13.6): a worker ended for conduct or fraud is taken on again only |
+| `52bc1974f` | `c11084071` | feat(13.6): the pattern store and its detection (Task 2; AC1, AC3; I2- |
+| `80a6f8199` | `83792d5c2` | feat(13.6): the hourly pattern sweep (Task 3; AC1; I1, I4, I7; QE11 A, |
+| `2bd86350c` | `67cfd16d4` | feat(13.6): the patterns API - keys, contracts, four routes (Task 4; A |
+| `0b9a680f8` | `1fef636c7` | feat(13.6): 'Patterns to check' in the admin console (Task 5; AC2, AC3 |
+| `4bc137c40` | `85cfdc2b5` | test(13.6): the signals source fence (I1 + I2) and docs/field-worker-a |
+| `19b305ac5` | `d22cc52fe` | fix(13.6): the sweep unit test's cast typechecks (readonly problems) - |
+| `2754e8001` | `8d39ff50b` | records(13.6): dev-story DONE - row in-progress -> review; story v1.8; |
+
 ### Debug Log References
 
 **Commits (on the branch, after the rebase tip `75ca0057e`):** `1c3110d93` Task 1.1–1.4 · `2579862fc` Task 1.5–1.7 · `52bc1974f` Task 2 · `80a6f8199` Task 3 · `2bd86350c` Task 4 · `0b9a680f8` Task 5 · `4bc137c40` Task 6 · `19b305ac5` the ci:local typecheck fix.
@@ -972,7 +1007,7 @@ Also proven load-bearing: the reach fence's new `ALLOWED` entry (removed ⇒ the
 - **AC7** — `git diff origin/main -- apps/api/src/modules/member-attribution packages/domain/src/member-attribution` is EMPTY (checked 2026-12-24 after `git fetch origin`).
 - **AC8** — `docs/field-worker-anti-fraud.md`.
 - **Unit mocks** for AC11's reads were added to the register / approve handler unit tests in Task 4's commit: the Task 1.5 change had not been run against the API unit suite before its commit.
-- ⚠ **`origin/main` MOVED** during the dev run: Story 11b.6 landed (34 commits, `8c84557cb..208f7bb49`). ⛔ overlap with this branch's code files, ⛔ new migration (main still at 0243), catalog still 76, decisions `-625`–`-627` (this branch: `-628`, `-630`, `-631` — no collision). The branch must be REBASED onto it before the PR (the ledger and the decision log both prepend — the verified-rebuild method of v1.7).
+- ⚠ **`origin/main` MOVED** during the dev run: Story 11b.6 landed (34 commits, `8c84557cb..208f7bb49`, then its landing records `2abf09699`). ⛔ overlap with this branch's code files, ⛔ new migration (main still at 0243), catalog still 76, decisions `-625`–`-627` (this branch: `-628`, `-630`, `-631` — no collision). ✅ REBASED onto `2abf09699` (v1.9 — see the header and SHA map 2). After it: `turbo typecheck lint` 42/42; API unit + the three 13.6 integration specs 1662 passed (1 skipped); admin 3005; contracts 2055; domain rbac / attribution-code / field-worker + the 13.6 live specs 849; jobs 13.6 sweep 26; microcopy gate green. ⛔ `ci:local` re-run on the rebased tree (run 2 was on the pre-rebase tree, `19b305ac5`) — the PR's CI is the gate.
 - **Not done here (by design):** Task 8 (landing records — only once landed); roster Row 76 (c) (the sweep's production grants and thresholds); the code review.
 
 ### File List
@@ -1083,3 +1118,4 @@ Also proven load-bearing: the reach fence's new `ALLOWED` entry (removed ⇒ the
 | v1.6 | 2026-12-24 | The Panel RULED (`-630`, DR + KB: Q1 A, Q2 B, Q3 A, Q4 A, Q5(a) A, Q5(b) A, Q5(c) D, Q6 A) and, spoken, `-631` (Q2 B in EVERY Pariwar). Two NEW builds, both in this story (BigDev): **AC11** — registration / approval refused, in any Pariwar, for a person ended for conduct or fraud (409 `field_worker.return_needs_panel_decision`; the other Pariwar learns nothing more; Tasks 1.5, 1.7); **AC12** — "Tell the worker." after Suspend, every reason (Task 1.6). QE15 A (BigDev): ⛔ way to carry out a Panel "yes" until needed (`13.6-D2`). Policy meaning CHANGED: the story now builds one predicate (the Panel's). I4 gains one ruled exception (AC11's cross-Pariwar yes / no). Floors re-read: `origin/main` moved (6.22d landed) ⇒ catalog 76 → 77, rebase before Task 1. Row stays ready-for-dev. |
 | v1.7 | 2026-12-24 | REBASED onto `origin/main` `8c84557cb` (Story 6.22d landed) by a verified rebuild — 18 commits, each byte-checked against its original; `baseline_commit` → `8c84557cb`; SHA map added (Dev Agent Record); the ruling entry's ledger letter `aa` → `ab` (11b.6 collision). F re-checked on 6.22d's overlap: ⛔ change. Catalog for this story: 76 → 77, keys 111 → 113. Row stays ready-for-dev; Task 1 may start. |
 | v1.8 | 2026-12-24 | `bmad-dev-story 13.6`: Tasks 1–7 DONE, row in-progress → **review**. AC5 (migrations 0244 / 0245, `conduct` / `fraud_confirmed`), AC11 (the Panel's return refusal in any Pariwar — the reads in `field-worker-auth.repo.ts` per TR38, a recorded deviation), AC12 (Suspend reminder); 0246 `field_worker_signals` + guard; detection (`attribution-code/signals.ts`) and the store (`field-worker/signals.ts` — `findSignalPariwars` there per AT8 v2 i, a recorded deviation); the hourly sweep (QE14 skip-and-unschedule); catalog 76 → 77 / 113 keys; contracts + four routes; the admin "Patterns to check" page, panel, review form and nav count; the signals source fence (I1 + I2) and `docs/field-worker-anti-fraud.md`. 18 named mutants RED. ci:local run 1 RED (one TS2352 in a jobs test, fixed `19b305ac5`), run 2 **44 / 44 green**; real-browser pass in the Mac's Chrome, every leg as specified. ⚠ `origin/main` moved (11b.6 landed, no code overlap) — rebase before the PR. Not pushed. |
+| v1.9 | 2026-12-24 | REBASED onto `origin/main` `2abf09699` (Story 11b.6 landed) by a verified rebuild — 28 commits, shared records merged by base line position; `baseline_commit` → `2abf09699`; SHA map 2. Post-rebase: typecheck + lint 42/42 and the affected suites green (⛔ a full ci:local re-run). Row stays review. Not pushed. |

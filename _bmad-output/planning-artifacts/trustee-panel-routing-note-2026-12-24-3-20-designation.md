@@ -11,10 +11,20 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULING — 2026-12-24 ([Decision `2026-12-24-633`](../../.decision-log.md#decision-2026-12-24-633), Trustee-ratified)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. Everything below is then kept **unedited** as the questions **as they were put**.
+> **As relayed by BigDev:** *"by DR and KB"* / *"Q1 A, Q2 A, Q3 B"*; then *"by DR and KB"* / *"Q4 B, Q5 A"* (the entry's dated line) —
+> Dhiraj Rahul and Kalpana Bharti.
+>
+> - **Q1 — A** (our suggestion): only people who join after it is built are asked.
+> - **Q2 — A** (our suggestion): required, but everyone can answer — on their own phone and through a field worker.
+> - **Q3 — B** (⛔ our suggestion, which was A — wider): the identity check, the death-claim membership check, member search / status and the
+>   helpdesk — the complete list.
+> - **Q4 — B** (⛔ our suggestion, which was A): the words as drafted, **without** the In Memoriam sentence.
+> - **Q5 — A** (our suggestion): the field worker's checklist gains "Designation: given / not yet".
+> - ⏳ **C1** (please confirm — one detail for every Pariwar, not a directory field): ⛔ answered in either relay. C2–C4: told, ⛔ objection.
+>
+> Everything below is kept **unedited** as the questions **as they were put**.
 
 ---
 

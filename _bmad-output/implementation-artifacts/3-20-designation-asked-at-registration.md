@@ -5,7 +5,11 @@ baseline_commit: 2abf09699
 
 Status: ready-for-dev
 
-<!-- v1.3 — 2026-12-24: the routing note `trustee-panel-routing-note-2026-12-24-3-20-designation.md` committed ALONE (`9ca730672`)
+<!-- v1.4 — 2026-12-24: RULED — Decision `2026-12-24-633` (Trustee-ratified, DR + KB, relayed; `7c3e86510`): Q1 A, Q2 A, Q3 B (WIDER
+than our A: plus member search / status and the helpdesk); its dated line (`7e9c16458`): Q4 B (the words WITHOUT the In Memoriam
+sentence), Q5 A (the checklist line). C1 (the confirm) is still ⛔ answered — DL1 stays "built to the reading, routed". DL10 (placement on
+the two added surfaces) is BigDev's, a dated line on `-632` (`483dcc994`). Every task may start.
+v1.3 — 2026-12-24: the routing note `trustee-panel-routing-note-2026-12-24-3-20-designation.md` committed ALONE (`9ca730672`)
 and SENT (BigDev: *"note sent"*); ⛔ ruled yet. Tasks 1, 2, 3 and 8 may start; 4–7 wait on the ruling (0.3 item 5).
 v1.2 — 2026-12-24: Task 0.1 DONE — DL1–DL9 all (A), recorded in Decision `2026-12-24-632` (author-commit, `251e79816`,
 committed ALONE); BigDev re-confirmed PQ1's fact (*"no member has joined"*) and approved the Hindi drafts as drafts (*"Hindi is
@@ -16,7 +20,7 @@ API/mobile/admin — every critical finding re-checked against the code or the l
 v1.0 — created 2026-12-24 by bmad-create-story in worktree `.claude/worktrees/3-20-designation`, branch
 `story/3-20-designation-asked-at-registration`. The row was MINTED by Decision `2026-12-24-626`'s dated line (a) (BigDev: *"New row 3-20
 (Recommended)"*); there is ⛔ `epics.md` entry for it (none is owed — the row is decision-minted, like `3-19a` / `3-19b`). Task 0 OPEN.
-✅ Decision entry `-632` (v1.2). ✅ Routing note SENT (v1.3, `9ca730672`). ⛔ Ruling yet.
+✅ Decision entry `-632` (v1.2). ✅ Routing note SENT (v1.3, `9ca730672`). ✅ Ruled `-633` (v1.4); ⏳ C1 unanswered.
 
 ⚠ NUMBERS ARE CONTESTED BY A LIVE PEER: the UNPUSHED branch `story/13-6-field-worker-anti-fraud-throttling` (in review) holds Decisions
 `-628`, `-630`, `-631` (`-629` is 6.22d's), migrations `0244`–`0246` and ledger letters `ah` / `ai` (`ai` taken DURING this validate
@@ -83,6 +87,11 @@ as the Trustee Panel ruled.**
   sees, for each person, which joining steps are done, and goes to help with the one that is not."* ⇒ if PQ2 = A makes designation a
   required step, that list either gains a line (a WIDENING) or its purpose becomes untrue for a person stuck at designation — both are the
   Panel's ⇒ **PQ5** (conditional on PQ2 = A).
+- **`2026-12-24-633` (Trustee-ratified, DR + KB) — THE RULING ON THIS STORY'S NOTE:** *"Q1 A, Q2 A, Q3 B"*; dated line *"Q4 B, Q5 A"*.
+  Q1 A — only people who join after it is built are asked. Q2 A — *"**Required, but everyone can answer**"*, on the member's own phone AND
+  in a field worker's draft. Q3 B — *"**A, plus member search / status and the helpdesk.**"* — the COMPLETE list of staff surfaces
+  (⛔ our A — wider). Q4 B — *"**As drafted, without the In Memoriam sentence.**"* Q5 A — the field worker's checklist gains
+  *"Designation: given / not yet"* (a widening of `-579` Q1 A, by name). ⏳ C1 (one detail for every Pariwar — please confirm) ⛔ answered.
 - **Free text vs a list (DL2).** The row's minting comment in `sprint-status.yaml` (row `3-20` — a SESSION-written comment, ⛔ a decision
   clause) reads *"Free text vs a list is the author's."* The template §0 reason it is: free text changes ⛔ who sees what and gates ⛔
   benefit. ⚠ A LIST would put new member-facing words (its labels) on the screen — those are the Panel's (PQ4's class), so DL2 B/C would
@@ -93,8 +102,8 @@ as the Trustee Panel ruled.**
   `packages/contracts/tests/public-pages.test.ts` "⛔ declares NO school / designation / block field on any surface" — In Memoriam its only
   exception).
 
-**Policy meaning (AI-10-1):** this story introduces a predicate that gates a member's access to a benefit **only if the Panel rules PQ2
-"required"** (the recommendation). Then, in the member's terms: *"You cannot finish joining in the app — so your membership does not start
+**Policy meaning (AI-10-1):** this story introduces a predicate that gates a member's access to a benefit — the Panel ruled PQ2
+"required" (`-633` Q2 A). In the member's terms: *"You cannot finish joining in the app — so your membership does not start
 — until you write your designation; anyone can answer it (a retired member writes their last post)."* If PQ2 is "optional", ⛔ no benefit
 predicate is introduced: *"The Trust asks your designation when you join; you may leave it for later, and nothing you receive depends on
 it."* Checked against the Niyamavali: ⛔ yet — at Task 0.4, over the private `docs/legal/niyamavali.md` / `.hi.md` (the legal corpus is
@@ -154,14 +163,14 @@ option rows (#47(b)). ⭐ PQ2 and PQ4 say in their text that the answer ALSO gov
 - **C4 (told)** — *"Once a death is reported, the designation can ⛔ be changed from the member's account — as `-424` Q2 (b) ruled for the
   other details."* (DL8 applies it).
 
-**Draft member words (⭐ shown to BigDev in Hindi FIRST — [[user_bigdev_reads_hindi_member_copy]]; ⛔ final until PQ4 rules):**
+**Member words — ✅ RULED `-633` Q4 B (as drafted, WITHOUT the In Memoriam sentence; BigDev approved the Hindi first — *"Hindi is fine"*):**
 
 | Key (proposed; namespace `designation`) | हिन्दी | English |
 |---|---|---|
 | `title` | आपका पद | Your designation |
 | `body` | आप किस पद पर कार्यरत हैं? जैसे: सहायक अध्यापक, प्रधानाध्यापक, लिपिक। | What is your designation? For example: Assistant Teacher, Head Teacher, Clerk. |
 | `retired_hint` | यदि आप सेवानिवृत्त हैं, तो अपना अंतिम पद लिखें। | If you have retired, write your last designation. |
-| `purpose` | ट्रस्ट इससे आपकी पहचान की पुष्टि करता है। आपके निधन के बाद, यह 'स्मृति में' पृष्ठ पर आपके नाम के साथ दिखाया जाएगा। | The Trust uses this to confirm who you are. After your death, it is shown with your name on the In Memoriam page. |
+| `purpose` (⭐ `-633` Q4 B — ⛔ the In Memoriam sentence) | ट्रस्ट इससे आपकी पहचान की पुष्टि करता है। | The Trust uses this to confirm who you are. |
 | `field_label` | पद | Designation |
 | `continue` | आगे बढ़ें | Continue |
 | `error_empty` | कृपया अपना पद लिखें। | Please write your designation. |
@@ -170,7 +179,6 @@ option rows (#47(b)). ⭐ PQ2 and PQ4 say in their text that the answer ALSO gov
 | `life_events.row` | मेरा पद | My designation |
 | `life_events.desc` | आपका वर्तमान पद, पदोन्नति होने पर बदलें। | Your current designation — change it when you are promoted. |
 | `life_events.saved` | आपका पद बदल दिया गया है। | Your designation has been updated. |
-| `not_now` (only if PQ2 = B) | अभी नहीं | Not now |
 
 `continue` copies the workplace namespace's value (`workplace.json` `continue`: *"आगे बढ़ें"* / *"Continue"*) — there is ⛔ shared signup
 continue key (each step owns its own; `useT()` throws on a missing key). The death-report refusal reuses `common`
@@ -188,10 +196,10 @@ continue key (each step owns its own; `useT()` throws on a missing key). The dea
    fact, options with honest costs, PQ1–PQ5 + C1–C4, "how much to trust this note" — it must disclose that the 11b.6 follow-up note
    recommended F1 = A (the District Admin records it at claim approval) and the Panel chose otherwise; evidence LAST with E4 commands
    RUN). Committed ALONE; SENT; the SENT line only once it went out ([[feedback_shown_to_panel_means_sent]]).
-4. The ruling transcribed as a new Trustee-ratified decision; story → next version; every AC re-read against it.
-5. ⚠ **Which task waits on what:** Tasks 1, 2, 3 and 8 need only the DL entry (Task 2's ⛔ PQ-dependent part: none); **Task 5** waits on
-   PQ2; **Tasks 4 and 6** (they share `DesignationForm` and its purpose line) wait on PQ2 + PQ4; **Task 7** waits on PQ3; AC5's checklist
-   half (PQ5) waits on PQ5.
+4. ✅ The ruling transcribed: `-633` (`7c3e86510`) + its Q4 / Q5 dated line (`7e9c16458`); DL10 on `-632` (`483dcc994`); story → v1.4;
+   every AC re-read against it. ⏳ C1 still owed an answer — ask again with the next note; it blocks no task.
+5. ✅ **Every task may start** (v1.4): PQ1–PQ5 are ruled. (Before the ruling: Tasks 1, 2, 3 and 8 needed only the DL entry; Task 5
+   waited on PQ2; Tasks 4 and 6 on PQ2 + PQ4; Task 7 on PQ3.)
 
 ### 0.4 — The Niyamavali re-run (AI-10-1)
 
@@ -201,7 +209,7 @@ section numbers only.
 
 ## Acceptance Criteria
 
-> Written to the RECOMMENDED answers (DL* = A; PQ1–PQ5 A). ⚠ A different answer changes the ACs it names.
+> Written to the answers: DL1–DL10 as `-632` (all A) and its dated line; PQ1 A, PQ2 A, **PQ3 B**, **PQ4 B**, PQ5 A as `-633` ruled.
 
 **AC0 — Governance before code.** The DL entry, the routing note, its SENT line and the Panel's ruling are each committed ALONE, in
 that order, before the first code commit of the task they govern (0.3 item 5). Every status word in the records names its instrument
@@ -297,7 +305,7 @@ guard (footgun #89(b)):
 | valid | 200, one row | handler |
 | member in ANOTHER Pariwar's row | invisible | RLS + `pariwar_id` |
 
-**AC4 — The signup step (DL3 A; PQ2 A; PQ4 A).** `apps/mobile/app/(signup)/designation.tsx` + a shared
+**AC4 — The signup step (DL3 A; PQ2 A; PQ4 B — the `purpose` line is ONLY *"The Trust uses this to confirm who you are."*).** `apps/mobile/app/(signup)/designation.tsx` + a shared
 `apps/mobile/components/designation/DesignationForm.tsx`: title, body, retired hint, purpose line, one text field (label `field_label`,
 `autoCapitalize` off, `maxLength` ⛔ set — AC2 refuses), *Continue* (`designation:continue`) enabled only by a client-valid value. Errors
 map through ONE helper `designationErrorKey(err)` exported from `apps/mobile/lib/designation.ts`: 422 → `error_invalid`;
@@ -313,13 +321,13 @@ routes). `WIZARD_STEPS` gains `'designation'` after `'workplace'`; `workplace.ts
 and its `toEqual([...WIZARD_STEPS])` array (footgun #90(b)). Copy: a new namespace `designation` — registered in
 `packages/i18n/src/catalog.ts` (the imports, both `en` / `hi` maps AND `KNOWN_NAMESPACES` — `catalog-registration.test.ts` checks the
 third list) and declared `"member-facing"` in `packages/i18n/locales/classification.json` (the `workplace` / `nominee_link` precedent);
-hi + en, keys as approved at PQ4 (parity: `pnpm i18n:check`). Microcopy (`microcopy.yaml` — read the LISTS, ⛔ the header, footgun
+hi + en, keys as ruled at PQ4 B (0.2 table; parity: `pnpm i18n:check`). Microcopy (`microcopy.yaml` — read the LISTS, ⛔ the header, footgun
 #22(a)): `packages/i18n/locales/{hi,en}/designation.json` go in `copy_globs`; the `.tsx` screens and the component go in `code_globs`
 (`.tsx` files *"stay OUT of copy_globs"* — `(signup)/assisted.tsx` is the precedent); every tone regex run over the final values
 (#88(c)). `apps/mobile/` changes ⇒ a `friction-budget.md` disposition row for THIS step (the gate fires on any `apps/mobile/` diff —
 `scripts/friction-budget/lib.ts`; footgun #64(f)).
 
-**AC5 — Returning to joining (PQ2 A; 3.18; PQ5 A).** `getJoiningNextStep` (`packages/domain/src/member/joining-next-step.ts`) returns
+**AC5 — Returning to joining (`-633` Q2 A; 3.18; Q5 A).** `getJoiningNextStep` (`packages/domain/src/member/joining-next-step.ts`) returns
 `'designation'` after the workplace check and before `nominees` when the member has ⛔ row in `member_designations` with a non-null value
 (an erased value cannot occur in a not-joined state — erasure moves the member to `anonymized`, for which `getJoiningNextStep` returns
 `null`). The three lockstep lists
@@ -333,9 +341,11 @@ change, update in the same commit: `packages/domain/tests/integration/member/joi
 `'designation'`; add a WALK row "a posting, no designation ⇒ designation" and an EDGE row "only the designation missing ⇒ designation";
 the "lockstep with the gate" leg's `['workplace','payment']` gains `'designation'`. ⛔ `evaluateLockInGate` change. The field-worker joining
 checklist (13.3f — `packages/domain/src/member-attribution/read.ts` `workplaceGivenSql`, `packages/contracts/src/field-workers/self.ts`
-`workplaceGiven`): ⛔ changed until PQ5 rules; if PQ5 = A, Task 5 adds a `designationGiven` line there in the same shape (contract,
-read, the worker's screen and copy as ruled) and the 13.3f lockstep leg in `joining-next-step.spec.ts` moves with it (`next === 'payment'
-⇒ all four` → all five, a `designation` key in its `toEqual`). ⚠ If PQ2 = B: ⛔ AC5 change (the step is optional, like `whatsapp`, ⛔ resumed); AC4 gains `not_now`; PQ5 falls away.
+`workplaceGiven`): ⭐ `-633` Q5 A — Task 5 adds a `designationGiven: z.boolean().nullable()` line in the same shape (the read's
+`designationGivenSql` — a non-null row in `member_designations`; the contract; the worker's screen line *after* the school / office line;
+its copy — "Designation: given / not yet", hi + en drafted and shown to BigDev FIRST, keys in the field-worker app's namespace) and the
+13.3f lockstep leg in `joining-next-step.spec.ts` moves with it (`next === 'payment' ⇒ all four` → all five, a `designation` key in its
+`toEqual`). The worker learns only given / not yet — ⛔ the value (the cost as put). Every `.strict()` fixture of that contract changes.
 
 **AC6 — Life Events (DL4 A).** `apps/mobile/app/(life-events)/designation.tsx` renders `DesignationForm` with the current value prefilled,
 save ⇒ `life_events.saved` and back; a card on `(life-events)/index.tsx` with `label: life_events.row`, `desc: life_events.desc` and
@@ -357,7 +367,7 @@ Contract, render or page change (`in-memoriam.ts`'s `designation` stays `z.strin
 description `public-vs-private-matrix.yaml` `in-memoriam` `designation` get DATED lines — *"filled from `member_designations` by row
 `3-20`"* — ⛔ rewritten; `pnpm pii:check` reads that matrix).
 
-**AC8 — The staff screens (PQ3 A).** (i) The identity-check detail: `packages/contracts/src/members/identity-check.ts` gains a SIBLING of
+**AC8 — The staff screens (`-633` Q3 B — the COMPLETE list: four surfaces; placement per DL10, `-632` dated line).** (i) The identity-check detail: `packages/contracts/src/members/identity-check.ts` gains a SIBLING of
 `posting` — `designation: z.string().nullable()` (⛔ inside the `.strict()` `posting` object, which is `null` when there is no posting row);
 the domain read `memberDomain.readIdentityCheckDetail` (`packages/domain/src/member/identity-validation.ts`) and the API `getDetail`
 (`apps/api/src/modules/identity-checks/handlers.ts`) return the CURRENT designation **for every member, as `posting` is** — `-504`'s
@@ -370,10 +380,21 @@ latest posting, resolved by the preHandler — `claims.nominee-name-check.routes
 the member's own writes once a report stands, so "latest" is "as at the report" for the member's own entries); `MembershipCheckControl.tsx`
 (`apps/admin/src/modules/claim-verification/`) renders it. Admin copy (English, each module's `i18n-en.ts`) approved by BigDev; the admin
 microcopy gate scans `apps/admin/src/**` copy, test ids AND comments — "report" is banned there ([[project_microcopy_gate_scans_admin_code]]).
-⛔ Any other staff screen. ⚠ Each new key on a `.strict()` response breaks fixtures at test time
+(iii) Member search / status (`apps/admin/src/modules/member-status/`): `MemberSearchResultItem` (`packages/contracts/src/members/validity.ts`,
+`.strict()`) gains `designation: z.string().nullable()` (the CURRENT value; `null` when none or erased), filled by the member-search read;
+`MemberSearchResults.tsx` shows it beside each result (to tell apart two people with the same name) and `MemberStatusPanel.tsx`'s identity
+header — which renders FROM the selected search result, inside `{identity && !vm.identitySuppressed && …}` — shows a "Designation" line
+there. `identitySuppressed` is set only for the MEMBER's own variant of the shared presenter (`packages/ui/src/member-status/presenter.ts`;
+`false` for admin), so the designation is ⛔ added to the member's own `(membership)` screen by this AC. (iv) The helpdesk ticket detail
+(`apps/admin/src/modules/helpdesk/`): `HelpdeskAdminTicketDetailResponse` (`packages/contracts/src/helpdesk/admin.ts`, extends
+`HelpdeskQueueItem`) gains `subject_member_designation: z.string().nullable()` — ⚠ on the DETAIL schema only, ⛔ on `HelpdeskQueueItem`
+(DL10: ⛔ on the queue); the ticket detail read fills it when `subject_member_id` is non-null (else `null`); `HelpdeskDetailShell.tsx`
+renders a "Member's designation" line when non-null. `HelpdeskTransitionResponse` aliases the detail schema — the transition handlers return
+the field too. ⛔ Any other staff screen (Q3 B is the complete list). ⚠ Each new key on a `.strict()` response breaks fixtures at test time
 ([[project_contracts_tests_outside_tsc]]): `packages/contracts/tests/claims-membership-check.test.ts`,
 `apps/api/tests/integration/claims/membership-check.spec.ts`, `apps/admin/tests/membership-check.test.tsx`, and the identity-check
-contract / API / admin tests (grep `posting:` in each `tests/`).
+contract / API / admin tests (grep `posting:` in each `tests/`); the member-search fixtures (grep `maskedMobile` in `packages/contracts/tests`,
+`apps/api/tests`, `apps/admin/tests`); the helpdesk detail / transition fixtures (grep `subject_member_id` in the same three).
 
 **AC9 — Data rights (DL5 A, DL6 A).** Export: a NEW exported read `readMemberDesignations` in `packages/domain/src/data-export/assemble.ts`
 (the `readPartnerOfferInterests` shape — its own function so the jobs-login leg runs exactly it), OLDEST first (`asc(createdAt),
@@ -405,7 +426,7 @@ designation; still behind `IN_MEMORIAM_ENABLED`); the breach runbook's "Members:
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 (governance FIRST — AC0)** — 0.1 DL entry ✅ `-632` (`251e79816`) · 0.2/0.3 routing note (PQ1–PQ5, C1–C4) ✅ `9ca730672`, SENT ✅ 2026-12-24, ruling recorded ⏳ · 0.4 Niyamavali
+- [ ] **Task 0 (governance FIRST — AC0)** — 0.1 DL entry ✅ `-632` (`251e79816`) · 0.2/0.3 routing note (PQ1–PQ5, C1–C4) ✅ `9ca730672`, SENT ✅ 2026-12-24, ruling recorded ✅ `-633` (`7c3e86510`, `7e9c16458`); ⏳ C1 · 0.4 Niyamavali
   re-run. Before each governance commit: `git fetch origin`, `git worktree list`, `git show <each local and remote story branch>:.decision-log.md
   | grep -m1 '^### Decision'` AND a grep for the highest id (13-6's log is not in date order at its head) — take the next free id.
 - [ ] **Task 1 — storage (AC1)**: migration + journal, schema file + index export, policy file + index export, branded id, RLS / grants /
@@ -424,14 +445,16 @@ designation; still behind `IN_MEMORIAM_ENABLED`); the breach runbook's "Members:
   value is absent; another Pariwar's row is ⛔ read. API leg (`apps/api/tests/integration/public-pages/in-memoriam.spec.ts`): seeded
   designation on the wire; a bidi / zero-width-wrapped value normalised (the CR1-P2 leg's shape); exact bodies updated. Seed the roll
   gate ON (`IN_MEMORIAM_ENABLED`) or every leg is vacuous (footgun #12).
-- [ ] **Task 4 — the signup step (AC4)** — after PQ2 + PQ4: screen, component, `WIZARD_STEPS` + `workplace.test.ts`, `workplace.tsx`
+- [ ] **Task 4 — the signup step (AC4)** — ruled (Q2 A, Q4 B): screen, component, `WIZARD_STEPS` + `workplace.test.ts`, `workplace.tsx`
   next route, copy namespace + catalog (three lists) + classification + microcopy globs, friction-budget row. Mobile tests: the progress
   header counts it; Continue disabled until valid; 422 / 409 death-reported / other 409 / network copy; prefill; the next route. ⚠ Make the
   test `t` return locale-distinct words and check the tamagui mock carries the a11y props asserted (#71(d)).
-- [ ] **Task 5 — resume (AC5)** — only if PQ2 = A: the domain rule, three lists, the lockstep tests, the `joining-next-step.spec.ts`
-  tables, the card test's `STEPS` row; the checklist line only if PQ5 = A.
-- [ ] **Task 6 — Life Events (AC6)** — after PQ2 + PQ4.
-- [ ] **Task 7 — staff screens (AC8)** — only as PQ3 rules.
+- [ ] **Task 5 — resume + the worker's checklist line (AC5)** — ruled (Q2 A, Q5 A): the domain rule, three lists, the lockstep tests, the
+  `joining-next-step.spec.ts` tables, the card test's `STEPS` row; `designationGiven` (read, contract, worker screen, copy — Hindi to
+  BigDev first) and the 13.3f lockstep leg.
+- [ ] **Task 6 — Life Events (AC6)** — ruled (Q4 B).
+- [ ] **Task 7 — staff screens (AC8)** — ruled (Q3 B): (i) identity check, (ii) membership check, (iii) member search results + status
+  panel, (iv) helpdesk ticket detail — each with its contract, read, render and fixtures.
 - [ ] **Task 8 — data rights (AC9)**: `readMemberDesignations`, `ProfileSection`, the jobs test seed, the jobs-login leg, the anonymize
   statement + its unit counts + live leg.
 - [ ] **Task 9 — verification (cross-cutting, AC1–AC9)**: `pnpm turbo lint` + `pnpm turbo test` before the PR ([[feedback_run_turbo_lint_and_test_before_pr]]);
@@ -578,6 +601,7 @@ Q1 A · `-132` cl.1, cl.3 · `-133` cl.2, cl.3 · `-330` SW2, SW7, SW28 · `-306
 
 - v1.0 2026-12-24: Ultimate context engine analysis completed - comprehensive developer guide created. Task 0 OPEN.
 - v1.1 2026-12-24: validated (three verifiers + a review of this rewrite); every finding applied (BigDev: "all"). Task 0 still OPEN.
+- v1.4 2026-12-24: RULED `-633` (Q1 A, Q2 A, Q3 B, Q4 B, Q5 A); DL10 on `-632`; AC4 / AC5 / AC8 and Tasks 4–7 written to the ruling. C1 unanswered.
 - v1.3 2026-12-24: the routing note committed (`9ca730672`) and SENT (BigDev: "note sent"); awaiting the ruling.
 - v1.2 2026-12-24: Task 0.1 DONE — Decision `-632` (`251e79816`); PQ1 fact re-confirmed; Hindi drafts approved as drafts. Tasks 1, 2, 3 and 8 may start (0.3 item 5); 4–7 wait on the Panel.
 
@@ -604,3 +628,8 @@ Q1 A · `-132` cl.1, cl.3 · `-133` cl.2, cl.3 · `-330` SW2, SW7, SW28 · `-306
   re-confirmed (*"no member has joined"*); Hindi drafts approved as drafts (*"Hindi is fine"*). DL9's row = roster Row 77.
 - 2026-12-24 v1.3 — the routing note (PQ1–PQ5 as Q1–Q5, C1–C4) committed ALONE `9ca730672` and SENT (BigDev: *"note sent"*); E4
   re-run after the send, all as expected. ⛔ Ruled yet.
+- 2026-12-24 v1.4 — RULED: `-633` (Trustee-ratified, DR + KB, `7c3e86510`) Q1 A, Q2 A, Q3 B (wider than our A); its dated line
+  (`7e9c16458`) Q4 B (the `purpose` line loses the In Memoriam sentence), Q5 A (the worker's checklist line). DL10 (BigDev, `-632` dated
+  line `483dcc994`): member search results + status panel; helpdesk ticket detail, ⛔ the queue. AC4, AC5, AC8 and Tasks 4–7 rewritten to
+  the ruling; `not_now` dropped; Policy meaning now states the ruled predicate. ⏳ C1 (the confirm) unanswered — DL1 stays "built to the
+  reading, routed"; it blocks no task.

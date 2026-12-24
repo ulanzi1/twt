@@ -512,7 +512,7 @@ appears in all THREE places `sahyog-invariant.test.ts` checks — the page front
 `deceased_member_name`, `pii_tier: 1`, with a `tier1_public_exception` carrying its required `decision` (`2026-12-24-625`),
 `rationale` (cite the matrix's grounds (1)/(3) and `-625` Q2, ⛔ never ground (2)) and `scope`, and a `presentation_policy_ref` (the
 Pariwar's mode, as the sahyog-drive field); `death_month_year`, `pii_tier: 1`, its own `tier1_public_exception` (`-625` Q3); the
-district and `workplace_name`, `pii_tier: 3`). `RULED_TIER1_PUBLIC_EXCEPTIONS` gains TWO pairs, `in-memoriam.deceased_member_name` and
+district, `workplace_name` and `designation` (optional — absent until row `3-20` stores values), `pii_tier: 3`). `RULED_TIER1_PUBLIC_EXCEPTIONS` gains TWO pairs, `in-memoriam.deceased_member_name` and
 `in-memoriam.death_month_year`, each citing `2026-12-24-625` — the entries follow the ruling, ⛔ never the reverse;
 `public-pages.test.ts`'s "EXACTLY the ten" leg becomes twelve (list + title) and its exact route list gains `/in-memoriam`. The matrix's "REMAINS UNDECLARED" notes and the `matrix.ts`
 fence sentence get DATED lines (⛔ never rewritten). `pii-scrape` and `matrix.server` gates green.

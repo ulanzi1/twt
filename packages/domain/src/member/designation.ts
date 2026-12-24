@@ -27,8 +27,12 @@ export const DESIGNATION_MAX = 80;
  * hyphen, CGJ, Hangul fillers, Mongolian vowel separator, ZWSP / ZWNJ / ZWJ / LRM / RLM, the bidi controls, word joiner and
  * invisible operators, the braille blank, variation selectors, BOM).
  */
+// ⚠ `no-misleading-character-class` IS SUPPRESSED DELIBERATELY (as in `name-render.ts`, whose class this copies): `\u034f` (CGJ) and
+// `\ufe00-\ufe0f` (variation selectors) are combining marks detected ON THEIR OWN at the edges; the `u` flag makes each escape one code point.
+/* eslint-disable no-misleading-character-class */
 const EDGE_INVISIBLE_OR_SPACE =
   /^[\s\u00ad\u034f\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u2800\u3164\ufe00-\ufe0f\ufeff]+|[\s\u00ad\u034f\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u2800\u3164\ufe00-\ufe0f\ufeff]+$/gu;
+/* eslint-enable no-misleading-character-class */
 /** Bidi EMBEDDING / OVERRIDE / ISOLATE controls — removed EVERYWHERE (`name-render.ts`'s `BIDI_CONTROLS`, copied). */
 const BIDI_CONTROLS = /[\u202a-\u202e\u2066-\u2069]/gu;
 /**

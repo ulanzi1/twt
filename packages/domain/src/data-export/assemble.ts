@@ -84,6 +84,7 @@ import { memberMedicalDisclosures } from '../schema/member_medical_disclosures.j
 import { memberNominees } from '../schema/member_nominees.js';
 import { memberNomineeVersions } from '../schema/member_nominee_versions.js';
 import { nomineeDeterminationItems, nomineeDeterminations } from '../schema/nominee_determinations.js';
+import { memberDesignations } from '../schema/member_designations.js';
 import { memberPostings } from '../schema/member_postings.js';
 import { workplaceRequests } from '../schema/workplace_requests.js';
 import { workplaces } from '../schema/workplaces.js';
@@ -250,6 +251,24 @@ export async function readPartnerOfferInterests(
     interestShownAt: r.interestShownAt,
     withdrawnAt: r.withdrawnAt,
   }));
+}
+
+/**
+ * Story 3.20 (AC9; `2026-12-24-632` DL6 A) — every designation the member gave, OLDEST first (`asc(createdAt), asc(designationId)` —
+ * the postings' order), each with when it was recorded; an erased value is `null` (DL5 A — `anonymizeMember` NULLs the text, the row
+ * stays). Its own function so the jobs-login leg runs EXACTLY this read: ⚠ the export runs as `twt_service` — migration 0248 grants it
+ * SELECT on `member_designations` (roster Row 26, the jobs login's posture, is OPEN — the leg proves the GRANT, ⛔ production).
+ */
+export async function readMemberDesignations(
+  client: Db,
+  input: { readonly pariwarId: PariwarId; readonly memberId: MemberId },
+): Promise<{ designation: string | null; recordedAt: string }[]> {
+  const rows = await client
+    .select({ designation: memberDesignations.designation, createdAt: memberDesignations.createdAt })
+    .from(memberDesignations)
+    .where(and(eq(memberDesignations.pariwarId, input.pariwarId), eq(memberDesignations.memberId, input.memberId)))
+    .orderBy(asc(memberDesignations.createdAt), asc(memberDesignations.designationId));
+  return rows.map((r) => ({ designation: r.designation ?? null, recordedAt: r.createdAt.toISOString() }));
 }
 
 export async function assembleMemberExport(
@@ -666,6 +685,8 @@ export async function assembleMemberExportWithPolicy(
       notListed: p.workplaceRequestId !== null,
       startedOn: p.startedOn ?? null,
     })),
+    // Story 3.20 (AC9; DL6 A) — every designation the member gave and when, oldest first; an erased value is `null`.
+    designations: await readMemberDesignations(client, { pariwarId, memberId }),
     workplaceRequests: workplaceRequestRows.map((r) => ({
       district: r.district,
       typedName: r.typedName ?? null,

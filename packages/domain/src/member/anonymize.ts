@@ -69,6 +69,7 @@ import { claimPeerMeshReplyAnswers } from '../schema/claim_peer_mesh_replies.js'
 import { claims } from '../schema/claims.js';
 import { memberWithdrawals } from '../schema/member_withdrawals.js';
 import { workplaceRequests } from '../schema/workplace_requests.js';
+import { memberDesignations } from '../schema/member_designations.js';
 import { memorialReviewDecisions } from '../schema/memorial_review_decisions.js';
 import { memorialSubmissions } from '../schema/memorial_submissions.js';
 import { memorialWithdrawals } from '../schema/memorial_withdrawals.js';
@@ -183,6 +184,8 @@ async function encSentinel(
  * `mobile_blind_index` (AC4 rejoin key),
  * the `member_withdrawals` rejoin columns + `reason_code` (non-PII), and every non-PII / history row
  * (`member_postings.district`, `member_attribution`, payments, consents, events).
+ * ⭐ Story 3.20 (`2026-12-24-632` DL5 A) — ERASES every `member_designations.designation` (member-typed free text → NULL; the rows
+ * — that a designation was given, and when — are RETAINED).
  *
  * Runs under the caller's RLS scope-tx (tenant-isolated). Does NOT touch `members.state` or the event
  * stream — the caller projects `member.rtbf_anonymized` (`withdrawn → anonymized`) in the SAME tx.
@@ -559,6 +562,22 @@ export async function anonymizeMember(
         eq(workplaceRequests.pariwarId, pariwarId),
         eq(workplaceRequests.memberId, memberId),
         sql`(${workplaceRequests.typedName} IS NOT NULL OR ${workplaceRequests.typedPlace} IS NOT NULL OR ${workplaceRequests.state} IN ('pending', 'suggested'))`,
+      ),
+    );
+
+  // ── ⭐ Story 3.20 (AC9; `2026-12-24-632` DL5 A) — member_designations: the member's TYPED designation → NULL, in ONE statement
+  // (0248's guard admits exactly that — its erasure arm: the text non-NULL → NULL, every other column unchanged). ⛔ The ROWS are
+  // retained (when each was recorded). ⚠ The WHERE skips a row already erased: the guard refuses any other UPDATE, so a re-run on
+  // already-NULL rows would abort the whole erasure. ⚠ A DEPARTURE from `architecture.md` §2.12's "Tier 3 fields retained" — a
+  // designation is ⛔ a contribution record (DL5's dated §2.12 line, at landing).
+  await client
+    .update(memberDesignations)
+    .set({ designation: null })
+    .where(
+      and(
+        eq(memberDesignations.pariwarId, pariwarId),
+        eq(memberDesignations.memberId, memberId),
+        sql`${memberDesignations.designation} IS NOT NULL`,
       ),
     );
 

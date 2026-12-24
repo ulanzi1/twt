@@ -65,6 +65,13 @@ describe.skipIf(!hasDatabase)('data-export build + vacuum — live DB (:5433)', 
         `INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'active', 4)`,
         [memberId, pariwarId],
       );
+      // Story 3.20 (AC9) — two designations as production writes them (the older one later erased in place, as RTBF's statement does).
+      await client.query(
+        `INSERT INTO member_designations (member_id, pariwar_id, designation, created_at)
+              VALUES ($1, $2, 'सहायक अध्यापक', '2026-06-01T05:00:00Z'), ($1, $2, 'प्रधानाध्यापक', '2026-06-20T05:00:00Z')`,
+        [memberId, pariwarId],
+      );
+      await client.query(`UPDATE member_designations SET designation = NULL WHERE member_id = $1 AND designation = 'सहायक अध्यापक'`, [memberId]);
       const res = await client.query<{ export_id: string }>(
         `INSERT INTO data_exports (member_id, pariwar_id, status, requested_at)
          VALUES ($1, $2, 'pending', now()) RETURNING export_id`,
@@ -135,8 +142,13 @@ describe.skipIf(!hasDatabase)('data-export build + vacuum — live DB (:5433)', 
         'profile.json',
       ]);
       // Story 6.35 (LS12 (a)) — the strict-parsed profile carries the member's chosen language (`null` ⇒ never chose).
-      const profile = JSON.parse(await zip.file('profile.json')!.async('string')) as { preferredLanguage: unknown };
+      const profile = JSON.parse(await zip.file('profile.json')!.async('string')) as { preferredLanguage: unknown; designations: unknown };
       expect(profile.preferredLanguage).toBeNull();
+      // Story 3.20 (AC9; DL6 A) — every designation and when, OLDEST first; the erased one is `null`, its row kept.
+      expect(profile.designations).toEqual([
+        { designation: null, recordedAt: '2026-06-01T05:00:00.000Z' },
+        { designation: 'प्रधानाध्यापक', recordedAt: '2026-06-20T05:00:00.000Z' },
+      ]);
     } finally {
       await cleanup(memberId);
     }

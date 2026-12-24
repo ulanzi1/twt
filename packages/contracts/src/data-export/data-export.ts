@@ -246,6 +246,8 @@ export const ProfileSection = z
         })
         .strict(),
     ),
+    // Story 3.20 (AC9; `2026-12-24-632` DL6 A) — every designation the member gave and when, OLDEST first; `null` once erased (DL5 A).
+    designations: z.array(z.object({ designation: z.string().nullable(), recordedAt: Iso8601Datetime }).strict()),
     // Story 6.36a (AC9) — every *"my workplace isn't listed"* request, with the text the member typed (NULL once erased).
     workplaceRequests: z.array(
       z

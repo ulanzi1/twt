@@ -42,7 +42,7 @@ import { createDb, idempotency, ids, schema, type Db } from '@twt/domain';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { getValidity, getValidityCached, type ValidityServiceDeps } from '../../src/index.js';
+import { getValidity, getValidityAt, getValidityCached, type ValidityServiceDeps } from '../../src/index.js';
 import { R12_PAYLOAD } from '../fixtures/r12-clause.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -282,6 +282,69 @@ describe.skipIf(!hasDatabase)('moderation folds into is_valid (live DB) (:5433)'
     await moderate(pariwarId, memberId, 6, 'member.moderation.restored', 'rule-clearance', 'suspended', 'none');
     expect(await cacheRowCount(memberId)).toBe(0);
     expect((await getValidityCached(deps, ctx, { internal: true })).isValid).toBe(true);
+  });
+
+  it('Story 6.22d (AC12) — a WARM cache stops serving `fraud_ban_standing` after the LIFT (the lift\'s member event moves the key)', async () => {
+    const { pariwarId, memberId } = await scenario();
+    const ctx = { pariwarId, memberId };
+    await moderate(pariwarId, memberId, 5, 'member.moderation.suspended', 'financial-fraud', 'none', 'suspended');
+    await moderate(pariwarId, memberId, 6, 'member.moderation.terminated', 'financial-fraud', 'suspended', 'terminated');
+    // A standing ban keying the membership (superuser seed; the register's writers are tested in packages/domain).
+    const banId = randomUUID();
+    const claimCaseId = randomUUID();
+    const findingId = randomUUID();
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(`SET LOCAL app.claim_state_writer = 'on'`);
+      await c.query(
+        `INSERT INTO claims (claim_case_id, pariwar_id, deceased_member_id, intake_channels, current_state, state_event_version) VALUES ($1, $2, $3, '{helpline}', 'closed', 1)`,
+        [claimCaseId, pariwarId, memberId],
+      );
+      await c.query(`SET LOCAL app.claim_state_writer = 'off'`);
+      await c.query(
+        `INSERT INTO claim_nominee_findings (finding_id, claim_case_id, pariwar_id, kind, rank, recorded_by_actor_id, recorded_by_display) VALUES ($1, $2, $3, 'member_found_guilty', NULL, $4, 'District Admin')`,
+        [findingId, claimCaseId, pariwarId, randomUUID()],
+      );
+      await c.query(
+        `INSERT INTO fraud_register_bans (ban_id, pariwar_id, subject_kind, subject_member_id, subject_mobile_blind_index, finding_id, claim_case_id) VALUES ($1, $2, 'member', $3, 'blind-cache', $4, $5)`,
+        [banId, pariwarId, memberId, findingId, claimCaseId],
+      );
+      for (const step of ['referred', 'imposed']) {
+        await c.query(
+          `INSERT INTO fraud_register_ban_steps (step_id, ban_id, pariwar_id, step, rationale_ciphertext, actor_id, actor_display, acted_at) VALUES ($1, $2, $3, $4, 'enc:v1:r', $5, 'Staff', now() - interval '1 minute')`,
+          [randomUUID(), banId, pariwarId, step, randomUUID()],
+        );
+      }
+      await c.query(`INSERT INTO fraud_register_ban_keys (ban_id, ban_pariwar_id, key_kind, key_value, key_pariwar_id) VALUES ($1, $2, 'member_id', $3, $2)`, [banId, pariwarId, memberId]);
+      await c.query('COMMIT');
+    } catch (err) {
+      await c.query('ROLLBACK');
+      throw err;
+    } finally {
+      c.release();
+    }
+    await seedEvent(pariwarId, memberId, 7, 'member.fraud_ban.imposed', new Date(Date.now() - 30_000), {
+      from_state: 'active', to_state: 'active', trigger: 'fraud_ban_imposed', actor: 'trustee', ban_id: banId,
+    });
+
+    const warm = await getValidityCached(deps, ctx, { internal: true });
+    expect(warm.specialFlags).toEqual(['terminated_per_financial-fraud', 'fraud_ban_standing']);
+    expect(await cacheRowCount(memberId)).toBeGreaterThan(0);
+
+    // The LIFT: its step, and its marker on the member's stream (the 0036 trigger drops the cache rows; the watermark moves).
+    await pool.query(
+      `INSERT INTO fraud_register_ban_steps (step_id, ban_id, pariwar_id, step, rationale_ciphertext, actor_id, actor_display) VALUES ($1, $2, $3, 'lifted', 'enc:v1:l', $4, 'Super Admin')`,
+      [randomUUID(), banId, pariwarId, randomUUID()],
+    );
+    await seedEvent(pariwarId, memberId, 8, 'member.fraud_ban.lifted', new Date(), {
+      from_state: 'active', to_state: 'active', trigger: 'fraud_ban_lifted', actor: 'trustee', ban_id: banId,
+    });
+    expect(await cacheRowCount(memberId)).toBe(0);
+    const afterLift = await getValidityCached(deps, ctx, { internal: true });
+    expect(afterLift.specialFlags).toEqual(['terminated_per_financial-fraud']);
+    // A historic replay at the warm instant still answers the flag (AS OF `at` — the payload hash is replay-stable).
+    expect((await getValidityAt(deps, ctx, new Date(warm.evaluatedAt), { internal: true })).specialFlags).toContain('fraud_ban_standing');
   });
 
   it('AC5: the cached answer is IDENTICAL to a fresh recompute (hit ≡ recompute, under moderation)', async () => {

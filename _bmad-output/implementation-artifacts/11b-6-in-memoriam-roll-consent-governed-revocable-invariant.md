@@ -33,7 +33,7 @@ so in terms: the title is historical provenance; the live invariant is MEMBER-AU
 
 # Story 11b.6: In Memoriam Roll (member-authored visibility; the key's "consent-governed-revocable" is historical)
 
-Status: in-progress
+Status: review
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
@@ -614,7 +614,7 @@ F2 — it is ⛔ public; keep it untouched and say so in a leg).
       ⇒ Decision `2026-12-24-627` (`be4bc0ae2`, ALONE, additive 51 lines); `-625` (e) the widened line: BigDev *"One quiet line
       (Recommended)"* (name; then district · month and year · school / office · designation, absent ones left out, ⛔ no labels);
       ledger `2026-12-24o`; row → `in-progress`.
-- [ ] **Task 2 — Domain read (AC1, AC2 (ii)–(iv), (vii), AC3 order, AC15)**: the death-date ciphertext and the workplace name selected
+- [x] **Task 2 — Domain read (AC1, AC2 (ii)–(iv), (vii), AC3 order, AC15)**: the death-date ciphertext and the workplace name selected
       in the same read (the accepted review joined on the drive's claim; the workplace on `DECEASED_DISTRICT`'s posting); AC15's conjunct
       on `sahyogDrivePredicate` + its legs and the three existing test files it moves; AC16 on both Sahyog Vivran reads; `listInMemoriamRoll(db, pariwarId, { limit, offset, now, district })` (the
       `listPublicSahyogDrivePools` shape) asking for `limit + 1` rows to derive `hasMore` (IM3) and IM2's NEW fragment, both in `packages/domain/src/pool/public-read.ts` (beside the predicate
@@ -623,23 +623,24 @@ F2 — it is ⛔ public; keep it untouched and say so in a leg).
       exists to drive them there, PREMISE 5); fixtures via `seedTcVersion` / `seedPinnedClause`
       (`packages/domain/tests/integration/_helpers.ts`; ONE T&C version per Pariwar — `terms_and_conditions_versions_pariwar_current_uq`);
       the clause literal ⛔ never hard-coded in a test.
-- [ ] **Task 3 — Contract (AC3)**: `packages/contracts/src/public-pages/in-memoriam.ts` (query with the bounded `limit`, IM6), `.strict()`,
+- [x] **Task 3 — Contract (AC3)**: `packages/contracts/src/public-pages/in-memoriam.ts` (query with the bounded `limit`, IM6), `.strict()`,
       exported from `public-pages/index.ts`; OpenAPI re-emitted (`pnpm contracts:emit-openapi`).
-- [ ] **Task 4 — API (AC1 (iv)(v), AC2, AC3, AC12, IM9)**: `IN_MEMORIAM_ENABLED` in `config.ts` (+ test) and `_setup.ts` `TEST_ENV`;
+- [x] **Task 4 — API (AC1 (iv)(v), AC2, AC3, AC12, IM9)**: `IN_MEMORIAM_ENABLED` in `config.ts` (+ test) and `_setup.ts` `TEST_ENV`;
       handler `inMemoriam` (switch → env → abuse counter → domain read → (empty ⇒ basis diagnostics) → bounded decrypt → sentinel →
       resolve); route; `abuse-rules.ts` `DirectorySurface` + `directory-abuse-rules.yaml` block; `login-wall.spec.ts` entry + defence;
       `forced-pagination.spec.ts` green with the route examined; the byte-identical-empty leg across the four empty causes.
-- [ ] **Task 5 — Copy (AC10)**: namespace hi/en; `packages/i18n/src/catalog.ts` imports + `KNOWN_NAMESPACES`
+- [x] **Task 5 — Copy (AC10)**: namespace hi/en; `packages/i18n/src/catalog.ts` imports + `KNOWN_NAMESPACES`
       (`catalog-registration.test.ts`); `microcopy.yaml` `copy_globs`; tone + support-category scans.
-- [ ] **Task 6 — Page + component (AC4, AC5, AC6)**: `in-memoriam.server.ts` fetcher (`is…Response` guard — the hand-typed literal set
+- [x] **Task 6 — Page + component (AC4, AC5, AC6)**: `in-memoriam.server.ts` fetcher (`is…Response` guard — the hand-typed literal set
       updated, footgun #9), `in-memoriam-render.ts`, `MemorialRecord.astro`, `in-memoriam.astro`; source guards; invariant twins; the
       built-server render spec.
-- [ ] **Task 7 — Matrix + re-planted controls (AC7, AC8, AC9)**: declare the surface; the exception pair; dated fence lines; re-plant the
+- [x] **Task 7 — Matrix + re-planted controls (AC7, AC8, AC9)**: declare the surface; the exception pair; dated fence lines; re-plant the
       four controls with mutation proofs; extend the exact lists in `public-pages.test.ts` (routes; ten → eleven exceptions); extend the
       retired-consent scan (roots + `.astro` in `SCANNED_EXTENSIONS`).
-- [ ] **Task 8 — Instruments + gates (AC11, AC14)**: a11y cases + the `stub-api.ts` handler; `web-audit/web-audit.pw.ts`; `friction-budget.md` block; `ci:local` 44/44,
+- [x] **Task 8 — Instruments + gates (AC11, AC14)**: a11y cases + the `stub-api.ts` handler; `web-audit/web-audit.pw.ts`; `friction-budget.md` block; `ci:local` 44/44,
       `microcopy:test`, the render spec, `a11y-axe`.
-- [ ] **Task 9 — Records at LANDING only (AC13)**.
+- [ ] **Task 9 — Records at LANDING only (AC13)**. ⚠ OPEN BY ITS OWN TEXT at review (the 3.19b precedent: the landing-records
+      task stays open until the fast-forward); every code task is done.
 
 ### Review Findings
 
@@ -787,14 +788,88 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 11b.6`, 2026-12-24.
   | `b9f4bb80f` | `ad73cc2f4` | Task 0.6 records |
   | `c0026d5cb` | `3c58b5390` | AC7 designation field |
 
+- **Task 2 (2026-12-24, `a68ef618d`) — domain read + AC15 + AC16 domain halves.** `listInMemoriamRoll` and three fragments in
+  `pool/public-read.ts` (`NO_LATER_ALIVE_FINDING`, `NO_FINDING_ON_DRIVE_CLAIM`, `DECEASED_WORKPLACE_NAME`) + `ALIVE_FINDING_STEPS`;
+  the certificate-date fragment `ACCEPTED_CERTIFICATE_DATE_CIPHERTEXT` lives in a NEW `claim/public-certificate-date.ts`
+  because the `pool-support-category-invariant` gate fails on the category token anywhere under `pool/` (comments included).
+  Live (fresh `postgres:16.16-alpine`, 243 migrations, port 5442): `in-memoriam-roll.spec` 27/27. **Mutants (each RED, then
+  restored):** M1 drop `NO_LATER_ALIVE_FINDING` (4 legs) · M2 drop the `acted_at` bound (the inclusion leg) · M3 drop the basis
+  (5 legs) · M4 `/sahyog` without the conjunct (2) · M5 Sahyog Vivran without it (2) · M6 inner-join the workplace (1) · M7 keep
+  the latest drive (1) · M8 `hasMore` from a full page (1). Existing pool + memorial suites 46 files / 754 green.
+  ⚠ **Deviation (named):** the district filter runs on the OUTER level over the district the entry SHOWS (IM1 put it in the
+  inner WHERE) — with two drives for one member, the inner placement could match a district the kept drive does not show.
+  ⚠ The name ciphertext is LEFT-joined and the API leaves an entry with no profile out (one place decides "left out").
+  ⚠ `sahyog-totals.ts` (11b.7's Pariwar counts) is ⛔ not touched: it counts every pool in every state by design and is ⛔ not
+  a listing; ⛔ no existing spec pinned the old `/sahyog` / Sahyog Vivran predicates (46 files green after the change).
+- **Task 3 (`969db30f1`) — contract.** `PublicInMemoriamQuery` / `Entry` / `Response`; `workplace-never-public.test.ts`
+  narrowed BY RULING to an exact allow-list. Contracts 114 / 2046. OpenAPI re-emitted at Task 4: ⛔ no diff — the public-pages
+  routes are not registered in the contracts OpenAPI registry (the `/sahyog` precedent); determinism check passed.
+- **Task 4 (`108460176`) — API.** ⚠ **Deviation (named):** `IN_MEMORIAM_ENABLED` is checked BEFORE the transaction opens
+  (Task 4 wrote "switch → env"); both answer the same body, so ⛔ nothing a caller can see changes, and an off roll costs ⛔ no
+  read. `in-memoriam.spec` 10/10. **Mutants RED:** A1 no hold · A2 no sentinel check · A3 the full date on the wire · A4 no
+  inert log · A5 a literal `full_name` · A6 no switch · P1 the photo read and P2 the page read without the conjunct (the AC16
+  leg added to `sahyog-vivran-memorial-photo.spec.ts`). `rate-limit-key.spec`'s exact registration count 4 → 5 (footgun #90 (b)).
+- **Task 5 (`b2abbb95c`) — copy.** Two keys beyond the four approved at Task 0.2 were needed for the 503 state (the drive
+  page's outage words name drives): `outage.title` / `outage.body`, **approved by BigDev 2026-12-24 (AskUserQuestion):
+  *"Approve as drafted (Recommended)"*.** Reused, ⛔ copied: `sahyog-drive` `filter.submit`, `pagination.*`,
+  `rejected.title` / `rejected.body`, `past_end.title` (its `past_end.body` names drives — ⛔ used).
+- **Tasks 6 + 7 (`8325ef6af`, ONE commit — the route-coverage leg fails on whichever of page / declaration lands alone).**
+  ⚠ The fetcher validates with `PublicInMemoriamResponse.safeParse` — ⛔ no hand-typed literal guard (11b.14 Trap 6).
+  ⚠ The page asks the matrix for every field and each verdict gates its own prop (mutant B4 SURVIVED the first source leg,
+  which only pinned the call; tightened, then RED). The re-planted negative controls moved to `tribute-wall` (a surface ⛔ no
+  story plans) with presence halves; each proven RED by pointing it back at the now-declared `in-memoriam` / allowlisting the
+  synthetic pair. ⚠ The pii-scrape gate reads the page's FIRST `Cache-Control` — the cacheable branch is written first
+  (`/sahyog`'s shape). Built-server `in-memoriam-render.spec` 7/7; apps/public unit 42 / 884; `pii:check` passed.
+- **Task 8 (`33817020c`) — instruments.** `a11y-axe` local: 232 scans, 24 of them `/in-memoriam` (6 states × 2 languages × 2
+  widths), 0 violations. `web-audit.pw.ts` page list gains the route — ⛔ NOT RUN (it writes go-live evidence; Rows 73 (f) /
+  74 (j) stay OPEN). Friction-budget gate passed (AC-4: the 11b.6 disposition recorded).
+- **Gates at review (2026-12-24, tip `33817020c`):** `ci:local` **PASSED 44/44** on a FRESH `postgres:16.16-alpine` (port 5443,
+  243 migrations, its own container; `DATABASE_URL` on the command) — local, ⛔ GitHub; the new DB specs skip in the static
+  `test` job by design and RAN in `integration-tests` (domain 27, api 10 + the photo spec 11, the built-server render 7).
+  `microcopy:test` 16 / 453 and `microcopy:check` passed; `pii:check` passed; `contracts:check-openapi-determinism` passed;
+  `a11y-axe` green inside the run. ⛔ Not pushed; GitHub `ci.yml` not run.
+
 ### Completion Notes List
 
 - Story created by `bmad-create-story 11b.6` at `2962f5d28` — ultimate context engine analysis completed; comprehensive developer guide
   created. ⛔ No code, ⛔ no decision id taken, ⛔ no Panel note written.
 - Validated 2026-12-24 (`bmad-create-story validate 11b.6`, v1.1) at the same baseline (an ancestor of HEAD; `origin/main` unmoved).
   BigDev chose IM2 (a), the time-ordered finding, and "apply all". Still ⛔ no code, no decision id, no Panel note.
+- **Dev-story 2026-12-24 (Claude Opus 5.5):** Tasks 1–8 DONE; Task 9 (records at LANDING) open by its own text. Built: the
+  In Memoriam roll end to end (domain read → contract → API route behind `IN_MEMORIAM_ENABLED` → `/in-memoriam` page →
+  `<MemorialRecord>`), the matrix surface + two ruled Tier-1 pairs, `-625` Q4 A on `/sahyog`, `-626` F2 A on the Sahyog Vivran page
+  and photo route. Every AC1 fail-closed leg has a presence control; every load-bearing leg was MUTATED and went RED (named in the
+  Debug Log) — one leg (B4) survived its first mutant and was tightened.
+- **BigDev's answers this session (verbatim):** `-625` (e) the widened line — *"One quiet line (Recommended)"* (in `-627`); the
+  two outage keys — *"Approve as drafted (Recommended)"*.
+- **Owed / carried, ⛔ done here:** the designation READ is row `3-20`'s (the field is absent for every entry until then — `-626`
+  dated line); Rows 73 (f) / 74 (j) OPEN (go-live; `IN_MEMORIAM_ENABLED` stays off; `web-audit` not run); no navigation link
+  (go-live); name search `11b.6-D2`; the other-Pariwar finding `11b.6-D3`. AC13's landing records (Row 17 carry (4), the
+  deferred-work dispositions, `11b.6-D1` / `-D4` closed, the Niyamavali / UX owed amendments) are Task 9's.
+- ⚠ **Landing note:** `origin/main` moved to `8c84557cb` during the build (6.22d landing records + `-629`). The branch needs a rebase
+  before the fast-forward; `-627` is unique on every ref (`-628` is 13.6's branch, `-629` main's) — ⛔ renumber.
 
 ### File List
+
+**Records:** `.decision-log.md` (`-625`, `-626`, `-627`) · the two routing notes · this story · `sprint-status.yaml` ·
+`docs/launch-gate-inventory/inventory-roster.md` (Task 0.6).
+**Domain:** NEW `packages/domain/src/claim/public-certificate-date.ts`, `packages/domain/tests/integration/pool/in-memoriam-roll.spec.ts` ·
+M `packages/domain/src/pool/public-read.ts`, `packages/domain/src/pool/sahyog-vivran-read.ts`, `packages/domain/src/memorial/public-read.ts`,
+`packages/domain/src/schema/workplaces.ts` (dated line).
+**Contracts:** NEW `packages/contracts/src/public-pages/in-memoriam.ts`, `packages/contracts/tests/public-pages-in-memoriam.test.ts` ·
+M `packages/contracts/src/public-pages/{index,matrix}.ts`, `packages/contracts/public-pages/{public-vs-private-matrix,directory-abuse-rules}.yaml`,
+`packages/contracts/tests/{public-pages,public-pages-matrix-schema,workplace-never-public}.test.ts`.
+**API:** NEW `apps/api/tests/integration/public-pages/in-memoriam.spec.ts` · M `apps/api/src/config.ts`,
+`apps/api/src/modules/public-pages/{handlers,routes,abuse-rules}.ts`, `apps/api/tests/integration/{_setup,login-wall.spec}.ts`,
+`apps/api/tests/integration/public-pages/{rate-limit-key,sahyog-vivran-memorial-photo}.spec.ts`, `apps/api/tests/unit/memorial-retired-consent-values.test.ts`.
+**Public:** NEW `apps/public/src/pages/in-memoriam.astro`, `apps/public/src/components/MemorialRecord.astro`,
+`apps/public/src/lib/{in-memoriam-render,in-memoriam.server}.ts`, `apps/public/tests/{in-memoriam-render,in-memoriam-invariant,memorial-record-source}.test.ts`,
+`apps/public/tests/integration/public-pages/in-memoriam-render.spec.ts` · M `apps/public/src/components/FamilyMemorial.astro`,
+`apps/public/src/lib/sahyog-vivran-render.ts`, `apps/public/src/pages/sahyog-vivran/[driveToken].astro` (dated lines),
+`apps/public/tests/{matrix.server,memorial-token-references}.test.ts`, `apps/public/tests/integration/public-pages/scrape-test.spec.ts`,
+`apps/public/tests/a11y/{routes,stub-api,axe.pw}.ts`, `apps/public/tests/web-audit/web-audit.pw.ts`.
+**Copy / gates:** NEW `packages/i18n/locales/{hi,en}/in-memoriam.json`, `scripts/microcopy/in-memoriam.test.ts` · M `packages/i18n/src/catalog.ts`,
+`microcopy.yaml`, `friction-budget.md`.
 
 ## Change Log
 
@@ -805,3 +880,4 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 11b.6`, 2026-12-24.
 | 2026-12-24 | 1.2 | Task 0 run: 0.1 preflight clean; 0.2 BigDev's answers (verbatim); 0.3 note `c28edcb04`; 0.4 SENT; 0.5 the ruling `2026-12-24-625` (`f1237a621`) — Q1 A, Q2 B, Q3 widened (district + month/year of death + school/office/institution + designation), Q4 A — and BigDev's (a)–(d) as its dated line (`a87d73c3b`). Re-cut: AC2 (Pariwar's name mode; death month/year from the accepted review, the day never sent; the workplace; designation ⛔ not built, `11b.6-D4`), AC7 (two Tier-1 exceptions; twelve), AC15 NEW (`/sahyog` drops a drive at a finding on its claim — built here), IM11 homed, KMS cost doubled. Follow-up note `998484ab9` (the Q3 C correction, F1 designation's source, F2 the Sahyog Vivran page) — Task 0.6, not yet sent. |
 | 2026-12-24 | 1.3 | Task 0.6: the follow-up note RULED, `2026-12-24-626` (`6a8ea260a`) — F1 designation asked at registration (memorial, verification, identification), F2 A. BigDev's answers as its dated line (`2e777dba3`): row `3-20-designation-asked-at-registration` minted (owes the In Memoriam designation read), 11b.6 shows designation when present (AC2 (v), AC7), 11b.6 builds F2 A — AC16 NEW (both Sahyog Vivran reads, the same conjunct as AC15). `11b.6-D4` closed at landing with its read re-homed to `3-20`. |
 | 2026-12-24 | 1.4 | dev-story started: branch rebased onto `origin/main` `3c00f3619` (SHA map in the Debug Log); Task 1 — Decision `2026-12-24-627` (`be4bc0ae2`), `-625` (e) decided (*"One quiet line"*); Status `in-progress`; row `in-progress`. |
+| 2026-12-24 | 1.5 | dev-story: Tasks 2–8 built and committed (`a68ef618d`, `969db30f1`, `108460176`, `b2abbb95c`, `8325ef6af`, `33817020c`) — the roll end to end, `-625` Q4 A and `-626` F2 A, the matrix surface + two ruled pairs, re-planted controls, a11y cases; two outage keys approved by BigDev; `ci:local` 44/44 on a fresh DB. Status `review`; Task 9 (landing records) open. |

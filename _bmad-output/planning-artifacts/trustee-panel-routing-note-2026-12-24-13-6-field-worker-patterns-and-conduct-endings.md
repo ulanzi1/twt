@@ -1,6 +1,8 @@
 # Trustee Panel — field workers: when the system notices an unusual pattern, and two new reasons for ending a worker (six questions)
 
-> **Status: WRITTEN 2026-12-24, ⛔ NOT SENT** (BigDev sends). Written for Story 13.6 under decision `2026-12-24-628` (author-commit) item 16 —
+> **Status: SENT 2026-12-24** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `8af6869ff` (the tip the session reported ready, after the `-627` → `-628` renumber; E4 re-run there, every result as stated, the `field_worker_signals` grep empty by design). ⛔ ruled yet. This status line was added AFTER the send — it was never shown to the Panel.
+>
+> **Status (as written): WRITTEN 2026-12-24, ⛔ NOT SENT** (BigDev sends). Written for Story 13.6 under decision `2026-12-24-628` (author-commit) item 16 —
 > six questions. **None of them blocks the build**: Story 13.6 is built with option A of each. Questions 1, 2, 3, 5 and 6 decide when two things
 > may be USED on a real worker — the two new reasons for ending a worker, and an officer recording what they found about a pattern. Question 4 is a
 > confirm that blocks nothing.

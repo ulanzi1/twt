@@ -22,12 +22,20 @@ export const fraudRegisterEn = {
     refer: 'Refer for a ban',
   },
 
+  // 6.22d-CR1-P2 — WHO a row is about: a membership of THIS Pariwar links to its member page (that page's own permission and audit
+  // apply); one of another Pariwar (the origin sees every membership its ban keyed) is named by id and Pariwar, unlinked.
+  member: {
+    foundGuilty: 'Member found guilty:',
+    ended: 'Memberships this ban ended that you can see:',
+    here: (memberId: string) => `Member ${memberId}`,
+    elsewhere: (memberId: string, pariwarId: string) => `Member ${memberId} (Pariwar ${pariwarId})`,
+  },
+
   bans: {
     heading: 'Bans',
     empty: 'No ban has been referred in this Pariwar.',
     claim: (id: string) => `Death claim ${id}`,
     otherPariwar: 'This ban was made in another Pariwar. Its reasons are shown only there.',
-    membershipsEnded: (n: number) => `Memberships this ban ended that you can see: ${n}`,
     appealAllowed: 'Appeal allowed — awaiting the Super Admin',
     impose: 'Impose the ban',
     decline: 'Decline the ban',
@@ -64,11 +72,18 @@ export const fraudRegisterEn = {
     declineHeading: 'Decline the ban',
     liftHeading: 'Lift the ban',
     immediateReasonLabel: 'Why end each membership now, by the immediate-termination route',
-    // AC4 (`-099` Q4.2, Q4.4) — worded from the ORIGIN Pariwar's dwell policy; ⛔ a hard-coded number (no number when unprovisioned).
+    // AC4 (`-099` Q4.2, Q4.4) — worded from EACH affected Pariwar's own dwell policy (6.22d-CR1-P5); ⛔ a hard-coded number (no
+    // number when unprovisioned). One number for every affected Pariwar ⇒ the one sentence; different numbers ⇒ one line per Pariwar.
     confirmImmediate:
       'Each membership is suspended and ended in the same act. The waiting period after a suspension is still open and will not be waited for: you are using the immediate-termination route.',
     confirmImmediateWithDays: (days: number): string =>
       `Each membership is suspended and ended in the same act. The ${days}-day waiting period after a suspension is still open and will not be waited for: you are using the immediate-termination route.`,
+    confirmImmediatePerPariwar:
+      'Each membership is suspended and ended in the same act. The waiting period after a suspension is still open in each Pariwar listed below and will not be waited for: you are using the immediate-termination route.',
+    waitingPeriodItem: (where: string, days: number | null): string =>
+      days === null ? `${where}: no waiting period is set` : `${where}: a ${days}-day waiting period`,
+    thisPariwar: 'This Pariwar',
+    otherPariwar: (pariwarId: string): string => `Pariwar ${pariwarId}`,
     pastDwellIntro:
       'Already suspended, and already past the waiting period (these end without the immediate-termination route being needed):',
     pastDwellItem: (memberId: string, pariwarId: string): string => `Member ${memberId} (Pariwar ${pariwarId})`,

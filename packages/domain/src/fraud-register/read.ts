@@ -6,8 +6,11 @@
 // of THIS Pariwar with no ban yet ("awaiting referral" — the Refer button's rows).
 //
 // ⚠ The appeal mark ("appeal allowed — awaiting the Super Admin", AC7) is computed over the keyed memberships VISIBLE in this
-// scope: the ban's own acts carry the reserved `financial-fraud` ground, so an ALLOWED §8.8 appeal against one of them, on a ban
-// not yet lifted, marks the ban. In the origin it sees the origin's membership; another Pariwar's appeal shows on THAT Pariwar's page.
+// scope: an ALLOWED §8.8 appeal against one of THIS ban's acts (written in its imposing transaction — 6.22d-CR1-P3), on a ban not
+// yet lifted, marks the ban. In the origin it sees the origin's membership; another Pariwar's appeal shows on THAT Pariwar's page.
+//
+// ⚠ Every OPEN record (a referred or standing ban; a guilty finding awaiting referral) is listed whatever its age; only CLOSED bans
+// (history) are capped (6.22d-CR1-P4).
 
 import { sql } from 'drizzle-orm';
 
@@ -68,6 +71,13 @@ function statusOf(steps: readonly { step: FraudBanStep }[]): FraudBanStatus {
 
 const asDate = (v: Date | string): Date => (v instanceof Date ? v : new Date(v));
 
+/**
+ * How many CLOSED bans (declined or lifted — history, no step left to take) the page lists, newest first. ⚠ An OPEN ban (referred
+ * or standing — the Impose / Decline / Lift rows) is listed WHATEVER its age (6.22d-CR1-P4): a cap over every ban would drop an old
+ * standing ban, and with it its only Lift control, behind newer history.
+ */
+export const FRAUD_REGISTER_CLOSED_BAN_LIMIT = 500;
+
 /** The register as the viewing Pariwar (`pariwarId`, = the scope) may see it, newest ban first. */
 export async function listFraudRegister(db: Db, pariwarId: string): Promise<FraudRegisterView> {
   const viewer = pariwarId.toLowerCase();
@@ -80,10 +90,19 @@ export async function listFraudRegister(db: Db, pariwarId: string): Promise<Frau
     claim_case_id: string | null;
     created_at: Date | string;
   }>(sql`
-    SELECT b.ban_id, b.pariwar_id, b.subject_member_id, b.subject_mobile_blind_index, b.finding_id, b.claim_case_id, b.created_at
-      FROM fraud_register_bans b
-     ORDER BY b.created_at DESC, b.ban_id DESC
-     LIMIT 500
+    WITH visible AS (
+      SELECT b.ban_id, b.pariwar_id, b.subject_member_id, b.subject_mobile_blind_index, b.finding_id, b.claim_case_id, b.created_at,
+             EXISTS (SELECT 1 FROM fraud_register_ban_steps s
+                      WHERE s.ban_id = b.ban_id AND s.step IN ('imposition_declined', 'lifted')) AS closed
+        FROM fraud_register_bans b
+    )
+    SELECT ban_id, pariwar_id, subject_member_id, subject_mobile_blind_index, finding_id, claim_case_id, created_at
+      FROM (
+             SELECT * FROM visible WHERE NOT closed
+             UNION ALL
+             (SELECT * FROM visible WHERE closed ORDER BY created_at DESC, ban_id DESC LIMIT ${FRAUD_REGISTER_CLOSED_BAN_LIMIT})
+           ) listed
+     ORDER BY created_at DESC, ban_id DESC
   `);
   const banIds = (bans.rows ?? []).map((b) => b.ban_id);
   // ONE text parameter holding a Postgres array literal of uuids (each from the DB, re-validated by the cast).
@@ -111,15 +130,25 @@ export async function listFraudRegister(db: Db, pariwarId: string): Promise<Frau
     banIds.length === 0
       ? []
       : (
+          // ⭐ 6.22d-CR1-P3 — the appeal must be against THIS ban's acts, ⛔ any `financial-fraud` act of the member (a lifted ban A,
+          // a restore, then a new ban B would otherwise show A's allowed appeal on B). The ban's acts are written in the SAME
+          // transaction as its `imposed` step (DL5 A / DL15 A), and both columns default to `now()` — the transaction's start
+          // instant: `member_moderation_actions.created_at` and `fraud_register_ban_steps.acted_at` — so an act of this ban has
+          // `created_at` EQUAL to the imposed step's `acted_at`, by the same actor (the imposer — AC4), on the reserved ground.
           await db.execute<{ ban_id: string; key_value: string; key_pariwar_id: string; appeal_allowed: boolean }>(sql`
             SELECT k.ban_id, k.key_value, k.key_pariwar_id,
                    EXISTS (
                      SELECT 1
-                       FROM member_moderation_appeals ap
-                       JOIN member_moderation_actions a ON a.moderation_action_id = ap.moderation_action_id
-                      WHERE ap.member_id::text = k.key_value
-                        AND ap.outcome = 'allowed'
+                       FROM fraud_register_ban_steps imp
+                       JOIN member_moderation_actions a
+                         ON a.member_id::text = k.key_value
+                        AND a.created_at = imp.acted_at
+                        AND a.actor_id::text = lower(imp.actor_id)
                         AND a.reason_code::text = 'financial-fraud'
+                       JOIN member_moderation_appeals ap ON ap.moderation_action_id = a.moderation_action_id
+                      WHERE imp.ban_id = k.ban_id
+                        AND imp.step = 'imposed'
+                        AND ap.outcome = 'allowed'
                    ) AS appeal_allowed
               FROM fraud_register_ban_keys k
              WHERE k.key_kind = 'member_id'
@@ -170,8 +199,7 @@ export async function listFraudRegister(db: Db, pariwarId: string): Promise<Frau
        AND f.kind = 'member_found_guilty'
        AND NOT EXISTS (SELECT 1 FROM fraud_register_bans b WHERE b.finding_id = f.finding_id)
      ORDER BY f.recorded_at DESC
-     LIMIT 500
-  `);
+  `); // ⛔ a cap: every row here is OPEN — its Refer button is the only way to act on it (6.22d-CR1-P4).
 
   return {
     bans: views,

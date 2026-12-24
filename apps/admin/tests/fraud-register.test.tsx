@@ -293,12 +293,41 @@ describe('Refer', () => {
   });
 });
 
+describe('6.22d-CR1-P2 — whom each row is about', () => {
+  it('a membership of THIS Pariwar links to its member page; another Pariwar\'s is named, unlinked; the awaiting row and the origin card name the member found guilty', async () => {
+    const withElsewhere = registerOf();
+    withElsewhere.bans[0] = { ...withElsewhere.bans[0]!, memberships: [{ member_id: MEMBER, pariwar_id: PARIWAR }, { member_id: CLAIM, pariwar_id: OTHER_PARIWAR }] };
+    getFraudRegister.mockImplementation(async () => withElsewhere);
+    page();
+    const memberHref = `/p/${PARIWAR}/members?member=${MEMBER}`;
+    // The awaiting-referral row.
+    const awaiting = await screen.findByTestId(`fraud-register-awaiting-member-${FINDING_REFERABLE}`);
+    expect(awaiting).toHaveAttribute('href', memberHref);
+    expect(awaiting).toHaveTextContent(t.member.here(MEMBER));
+    // The origin card: the member found guilty, and each membership its ban keyed.
+    expect(screen.getByTestId(`fraud-register-subject-${BAN_REFERRED}`)).toHaveAttribute('href', memberHref);
+    expect(screen.getByTestId(`fraud-register-membership-${BAN_REFERRED}-${MEMBER}`)).toHaveAttribute('href', memberHref);
+    const elsewhere = screen.getByTestId(`fraud-register-membership-${BAN_REFERRED}-${CLAIM}`);
+    expect(elsewhere.tagName).toBe('SPAN'); // ⛔ a cross-Pariwar link
+    expect(elsewhere).toHaveTextContent(t.member.elsewhere(CLAIM, OTHER_PARIWAR));
+    // A ban made in ANOTHER Pariwar: ⛔ the subject (the server sends none), but the membership it ended HERE, linked.
+    expect(screen.queryByTestId(`fraud-register-subject-${BAN_ELSEWHERE}`)).toBeNull();
+    expect(screen.getByTestId(`fraud-register-membership-${BAN_ELSEWHERE}-${MEMBER}`)).toHaveAttribute('href', memberHref);
+  });
+});
+
 describe('Impose / Decline / Lift', () => {
-  it('AC4 — the re-confirmation names the ORIGIN Pariwar\'s dwell days, and lists memberships already past their waiting period separately', async () => {
+  it('AC4 — one dwell for every affected Pariwar: the ONE sentence names it; memberships already past their waiting period are listed separately', async () => {
     const withContext = registerOf();
     withContext.bans[0] = {
       ...withContext.bans[0]!,
-      impose_context: { dwell_days: 9, memberships_past_dwell: [{ member_id: MEMBER, pariwar_id: OTHER_PARIWAR }] },
+      impose_context: {
+        waiting_periods: [
+          { pariwar_id: PARIWAR, is_origin: true, dwell_days: 9 },
+          { pariwar_id: OTHER_PARIWAR, is_origin: false, dwell_days: 9 },
+        ],
+        memberships_past_dwell: [{ member_id: MEMBER, pariwar_id: OTHER_PARIWAR }],
+      },
     };
     getFraudRegister.mockImplementation(async () => withContext);
     page();
@@ -306,11 +335,37 @@ describe('Impose / Decline / Lift', () => {
     expect(screen.getByTestId('fraud-register-confirm-immediate-text')).toHaveTextContent(t.form.confirmImmediateWithDays(9));
     expect(screen.getByTestId('fraud-register-confirm-immediate-text')).toHaveTextContent('9-day waiting period');
     expect(screen.getByTestId('fraud-register-past-dwell')).toHaveTextContent(t.form.pastDwellItem(MEMBER, OTHER_PARIWAR));
+    expect(screen.queryByTestId('fraud-register-waiting-periods')).toBeNull();
+  });
+
+  it('6.22d-CR1-P5 — different dwells: each Pariwar is listed with ITS OWN days (⛔ the origin\'s number for another Pariwar)', async () => {
+    const mixed = registerOf();
+    mixed.bans[0] = {
+      ...mixed.bans[0]!,
+      impose_context: {
+        waiting_periods: [
+          { pariwar_id: PARIWAR, is_origin: true, dwell_days: 7 },
+          { pariwar_id: OTHER_PARIWAR, is_origin: false, dwell_days: 14 },
+        ],
+        memberships_past_dwell: [],
+      },
+    };
+    getFraudRegister.mockImplementation(async () => mixed);
+    page();
+    await fillImposeForm({ immediate: false, confirm: false });
+    const sentence = screen.getByTestId('fraud-register-confirm-immediate-text');
+    expect(sentence).toHaveTextContent(t.form.confirmImmediatePerPariwar);
+    expect(sentence.textContent).not.toMatch(/\d+-day/);
+    const items = within(screen.getByTestId('fraud-register-waiting-periods')).getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toEqual([
+      t.form.waitingPeriodItem(t.form.thisPariwar, 7),
+      t.form.waitingPeriodItem(t.form.otherPariwar(OTHER_PARIWAR), 14),
+    ]);
   });
 
   it('AC4 — with no context (an unprovisioned dwell policy) the sentence names NO number and no past-dwell list renders', async () => {
     const noDays = registerOf();
-    noDays.bans[0] = { ...noDays.bans[0]!, impose_context: { dwell_days: null, memberships_past_dwell: [] } };
+    noDays.bans[0] = { ...noDays.bans[0]!, impose_context: { waiting_periods: [{ pariwar_id: PARIWAR, is_origin: true, dwell_days: null }], memberships_past_dwell: [] } };
     getFraudRegister.mockImplementation(async () => noDays);
     page();
     await fillImposeForm({ immediate: false, confirm: false });

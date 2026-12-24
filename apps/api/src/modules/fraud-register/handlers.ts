@@ -20,7 +20,22 @@
 //
 // ⛔ PQ6 A: in a Pariwar other than the origin, the moderation acts carry FIXED lines — ⛔ the impose form's text — so that Pariwar's
 // ordinary moderation history never shows the origin's reasons.
+//
+// ── DELIBERATE: the TENANT BYPASSES of the imposing and lifting acts (family 9) ──
+// (1) the servicePool pre-reads (`readFraudBanSubjectMemberships`, `readFraudBanImposeContext`, `readOpenFraudBansForSubject` —
+//     each documents its own bounds); (2) ONE transaction that RE-SCOPES across Pariwars (`setPariwarScope` per membership —
+//     `SET LOCAL app.pariwar_id` as `twt_app`, so RLS stays ON in every hop: each write lands only where the hop allows, the Task 1.2
+//     spike proved a skipped hop refuses).
+// AUTHORITY: `-477` Q6 A, `-623` Q2 A (one act ends every membership), `-623` Q6 A (the other Pariwar's Pariwar Admins are told),
+// built by `-622` DL5 A / DL15 A. BOUNDS: the hop list is exactly the pre-read membership set (DL2 A) — ⛔ a Pariwar from the
+// request; every actor check runs in the ORIGIN before the first hop; in another Pariwar the act writes ONLY that membership's
+// moderation acts (FIXED texts — ⛔ the origin's reasons), its ban marker, its session revocation and its Pariwar Admins' email
+// rows; the scope returns to the origin before COMMIT. RE-EXAMINE when: a hop writes anything else, a hop target comes from
+// anywhere but the pre-read, the origin's text crosses a hop, a second writer re-scopes a transaction, or the role / pool changes.
+
 // ⛔ No Tier-1 in an audit context, a log line or an event: ids, steps, counts, reason codes.
+
+import { createHash } from 'node:crypto';
 
 import { isMemorialTextBlank } from '@twt/contracts';
 import type {
@@ -30,7 +45,7 @@ import type {
   FraudBanStepResponse,
   FraudRegisterResponse,
 } from '@twt/contracts';
-import { encryption, fraudRegister, ids, member as memberDomain, rbac, setPariwarScope } from '@twt/domain';
+import { audit, canonicalJsonStringify, encryption, fraudRegister, ids, member as memberDomain, rbac, setPariwarScope } from '@twt/domain';
 import { produceContributionFacts } from '@twt/validity-service';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
@@ -121,6 +136,9 @@ function emitAuditBestEffort(deps: AppDeps, request: FastifyRequest, type: Param
 
 const locator = (banOrFindingId: string) => `fraud_ban:${banOrFindingId.toLowerCase()}`;
 
+/** SHA-256 of the canonical JSON of a NON-secret shape (ids only) — the audit chain's `requestPayloadHash`. */
+const payloadHash = (shape: Record<string, unknown>): string => createHash('sha256').update(canonicalJsonStringify(shape), 'utf8').digest('hex');
+
 async function encryptBanReasons(deps: AppDeps, value: string, pariwarId: string): Promise<string> {
   const ct = await encryption.encryptTier1(
     Buffer.from(value, 'utf-8'),
@@ -169,9 +187,19 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
   }
 
   return {
-    /** (a) POST — the Pariwar Admin REFERS a guilty finding. 201 new / 200 replay. */
+    /**
+     * (a) POST — the Pariwar Admin REFERS a guilty finding. 201 new / 200 replay.
+     *
+     * ⭐ AC3 — the referral and its audit line are ONE outcome (6.22d-CR1-P6): `admin_fraud_ban.referred` is written on the audit
+     * chain FIRST (`audit.withCompensatingAudit`, ADR-0030 — the chain lives on `servicePool` under its global lock, so it cannot share
+     * the tenant transaction), then the referral, then its COMMIT inside the audited mutation — a failed audit write refers nothing;
+     * a refusal or a failed COMMIT settles the line with `admin_fraud_ban.referred_rolled_back`. ⛔ A post-commit best-effort emit
+     * (a lost line could never be re-emitted: a replay writes nothing). A REPLAY (the ban id already here) is pre-checked OUTSIDE the
+     * helper and writes no line — the first attempt's line is already durable; a replay found only INSIDE it (a concurrent twin)
+     * settles its own line as rolled back (the `telegram-opt-in` recovery shape).
+     */
     async postRefer(request: FastifyRequest, reply: FastifyReply): Promise<FraudBanStepResponse> {
-      const { actorId, pariwarId: p } = scopeOf(request);
+      const { scopeTx: outer, actorId, pariwarId: p } = scopeOf(request);
       const { findingId } = request.params as { findingId: string };
       const body = request.body as FraudBanReferRequest;
       let result: Awaited<ReturnType<typeof fraudRegister.referFraudBan>> | undefined;
@@ -179,23 +207,50 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
       try {
         const actorDisplay = await displayAndReasons(actorId, findingId, body.reasons);
         const rationaleCiphertext = await encryptBanReasons(deps, body.reasons, p);
+        const referInput = {
+          pariwarId: p,
+          findingId: ids.claimNomineeFindingId(findingId),
+          banId: ids.fraudRegisterBanId(body.ban_id),
+          stepId: ids.fraudRegisterBanStepId(body.step_id),
+          rationaleCiphertext,
+          actorId,
+          actorDisplay,
+          // N1 — the person's open bans in ANY Pariwar, read on servicePool after the subject lock.
+          openBansForSubject: (blind: string) => fraudRegister.readOpenFraudBansForSubject(deps.serviceDb, blind),
+        };
+        // The idempotent no-op pre-check (ADR-0030 §1: BEFORE the helper): a ban with this id already in this Pariwar ⇒ the writer
+        // replays or refuses, and writes nothing either way ⇒ no audit intent.
+        const alreadyHere = (await fraudRegister.readFraudBanSubject(outer.tx, p, body.ban_id)) !== null;
         const scopeTx = await openScopeTx(deps, p);
-        let ok = false;
+        let closed = false;
         try {
-          result = await fraudRegister.referFraudBan(scopeTx.client, {
-            pariwarId: p,
-            findingId: ids.claimNomineeFindingId(findingId),
-            banId: ids.fraudRegisterBanId(body.ban_id),
-            stepId: ids.fraudRegisterBanStepId(body.step_id),
-            rationaleCiphertext,
-            actorId,
-            actorDisplay,
-            // N1 — the person's open bans in ANY Pariwar, read on servicePool after the subject lock.
-            openBansForSubject: (blind) => fraudRegister.readOpenFraudBansForSubject(deps.serviceDb, blind),
-          });
-          ok = true;
+          if (alreadyHere) {
+            result = await fraudRegister.referFraudBan(scopeTx.client, referInput);
+          } else {
+            const auditIntent: audit.AuditIntentArgs = {
+              pariwarId: p,
+              actorId,
+              actorRole: null,
+              action: 'admin_fraud_ban.referred',
+              resourceLocator: locator(body.ban_id),
+              requestPayloadHash: payloadHash({ ban_id: body.ban_id.toLowerCase(), finding_id: findingId.toLowerCase(), step_id: body.step_id.toLowerCase() }),
+              traceId: request.requestContext.traceId ?? null,
+            };
+            result = await audit.withCompensatingAudit(deps.servicePool, {
+              auditIntent,
+              mutate: async () => {
+                const out = await fraudRegister.referFraudBan(scopeTx.client, referInput);
+                // A concurrent twin committed first: nothing changed in THIS attempt — settle the line, ⛔ rethrow (that would
+                // compensate twice and turn a replay into a 500).
+                if (out.replayed) await audit.writeRolledBackAudit(deps.servicePool, auditIntent);
+                closed = true;
+                await closeScopeTx(scopeTx, true); // the COMMIT inside the audited mutation — a failed COMMIT settles the line
+                return out;
+              },
+            });
+          }
         } finally {
-          await closeScopeTx(scopeTx, ok);
+          if (!closed) await closeScopeTx(scopeTx, result !== undefined);
         }
       } catch (err) {
         failure = err;
@@ -207,12 +262,6 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
         });
         if (failure instanceof AdminDisplayNameMissingError) throw failure;
         return translateFraudBanRefusal(failure);
-      }
-      if (!result.replayed) {
-        emitAuditBestEffort(deps, request, 'admin_fraud_ban.referred', {
-          actorId, pariwarId: p, resourceLocator: locator(result.banId),
-          context: { ban_id: result.banId, finding_id: findingId.toLowerCase(), step_id: result.stepId },
-        });
       }
       void reply.status(result.replayed ? 200 : 201);
       return { ban_id: result.banId, step_id: result.stepId, step: 'referred', status: 'referred', memberships: [], replayed: result.replayed };
@@ -516,7 +565,7 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
           ...(imposeContext !== null
             ? {
                 impose_context: {
-                  dwell_days: imposeContext.originDwellDays,
+                  waiting_periods: imposeContext.waitingPeriods.map((w) => ({ pariwar_id: w.pariwarId, is_origin: w.isOrigin, dwell_days: w.dwellDays })),
                   memberships_past_dwell: imposeContext.pastDwell.map((m) => ({ member_id: m.memberId, pariwar_id: m.pariwarId })),
                 },
               }

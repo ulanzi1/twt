@@ -46,16 +46,8 @@ import {
 } from '../schema/fraud_register_bans.js';
 import { memberIdentities } from '../schema/member_identities.js';
 import { FraudBanRefusedError, type FraudBanRoleInCase } from './errors.js';
-
-/** The advisory-lock key of one ban SUBJECT (TR4) — the person key, global across Pariwars (advisory locks are database-wide). */
-export function fraudBanSubjectLockKey(subjectMobileBlindIndex: string): string {
-  return `fraud_ban_subject:${subjectMobileBlindIndex}`;
-}
-
-/** Take the subject lock in the caller's transaction (TR4). Re-entrant within one transaction. */
-export async function lockFraudBanSubject(db: Db, subjectMobileBlindIndex: string): Promise<void> {
-  await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${fraudBanSubjectLockKey(subjectMobileBlindIndex)}))`);
-}
+// The subject lock (TR4) lives in the LEAF so the restore guard in `moderateMember` takes the SAME lock (6.22d-CR1-P1).
+import { lockFraudBanSubject } from './standing-ban-leaf.js';
 
 /**
  * The cross-Pariwar "does this person already have an OPEN ban?" read (N1, AC3) — a REFERRED or STANDING ban (⛔ declined,
@@ -63,6 +55,15 @@ export async function lockFraudBanSubject(db: Db, subjectMobileBlindIndex: strin
  * yet, so RLS would hide it); the writer calls it AFTER taking the subject lock, so a concurrent referral for the same person has
  * committed or not started. Injected as a PORT so the writer stays pool-free (the API passes `readOpenFraudBansForSubject` bound to
  * `servicePool`).
+ *
+ * ── DELIBERATE: a CROSS-TENANT READ on the BYPASSRLS pool (family 9) ──
+ * AUTHORITY: N1 (at most one referred-or-standing ban per subject, checked on `servicePool` under the subject lock — AC3), recorded
+ * in the author-commit `-622` (DL0–DL15 as recommended).
+ * BOUNDS: keyed by ONE person key the caller's own scope already read (the subject's `mobile_blind_index`, from its own identity
+ * row); RETURNS ban ids only — ⛔ a Pariwar id, a member id, a step, a reason or any other tenant's content; the refusal it drives
+ * (`subject_has_open_ban`) names no other Pariwar. ⛔ A write on this pool. RE-EXAMINE when: the result carries more than ids, the read
+ * projects a content column (reasons, display names), a caller passes a person key its scope did not read, a write is added on
+ * this pool, the pool loses BYPASSRLS, or row `6-22e` keys bans by an identifier other than the mobile blind index.
  */
 export type OpenFraudBansForSubjectReader = (subjectMobileBlindIndex: string) => Promise<readonly string[]>;
 

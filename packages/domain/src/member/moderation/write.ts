@@ -28,7 +28,7 @@ import { bindScopedDb } from '../../db.js';
 import type { MemberId, ModerationActionId, PariwarId } from '../../ids/index.js';
 import { memberModerationActions } from '../../schema/member_moderation_actions.js';
 // ⚠ The LEAF only (TR13) — ⛔ the fraud-register barrel, whose writers import `member/` and `claim/` modules.
-import { readStandingBanForMember } from '../../fraud-register/standing-ban-leaf.js';
+import { lockFraudBanSubjectOfMember, readStandingBanForMember } from '../../fraud-register/standing-ban-leaf.js';
 import { projectMemberState } from '../project.js';
 import { getMemberStateAt } from '../read.js';
 import {
@@ -181,6 +181,14 @@ export async function moderateMember(
 
   // (1) The registry guard (AC3) — a restore code can never justify a termination.
   const reasonCode = assertReasonCodeAppliesTo(input.reasonCode, input.action);
+
+  // (1a) ── ⭐ Story 6.22d (review finding 6.22d-CR1-P1; AC7, N7) — a RESTORE takes the ban SUBJECT lock FIRST, before it reads
+  //      the overlay or the standing ban. The imposing act holds the same lock from before its first hop to its commit, so the two
+  //      serialise on the person: a restore that waits reads the committed ban and is refused at (2a); an imposition that waits
+  //      re-confirms the membership and finds it restored (`memberships_changed`). ⛔ Optimistic stream concurrency alone: a
+  //      `key_only` imposition (an already-terminated membership) writes only a marker, which the restore's projector would append
+  //      after. Restores only — the ban's own suspend / terminate run inside the imposing transaction, which already holds it.
+  if (input.action === 'restore') await lockFraudBanSubjectOfMember(db, input.memberId);
 
   // (2) Legality, against the CURRENT derived overlay status — read inside the tx so a concurrent
   //     moderation of the same member is serialized by the row/stream contention below.

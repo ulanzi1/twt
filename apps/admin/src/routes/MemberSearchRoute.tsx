@@ -9,7 +9,7 @@
 // `MemberSearchGateView` is a PURE presentational decision (no hooks/router) so the gate is unit-testable
 // without a router context (mirrors ProvisioningRoute).
 
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactElement, ReactNode } from 'react';
 import { useEffect } from 'react';
 
@@ -32,6 +32,8 @@ export function MemberSearchRoute(): ReactElement {
   const session = useSession();
   const navigate = useNavigate();
   const { pariwarId } = useParams({ from: '/p/$pariwarId/members' });
+  // `?member=<id>` (validated as a UUID by the route) opens that member (6.22d-CR1-P2).
+  const { member } = useSearch({ strict: false }) as { member?: string };
 
   useEffect(() => {
     if (session.isError) void navigate({ to: '/login' });
@@ -45,7 +47,7 @@ export function MemberSearchRoute(): ReactElement {
 
   return (
     <MemberSearchGateView status={status}>
-      <MemberSearchPage pariwarId={pariwarId} />
+      <MemberSearchPage pariwarId={pariwarId} {...(member !== undefined ? { initialMemberId: member } : {})} />
     </MemberSearchGateView>
   );
 }

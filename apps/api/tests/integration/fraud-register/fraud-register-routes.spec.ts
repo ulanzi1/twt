@@ -5,7 +5,8 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { ModerationAppealAdjudicatorExcludedError, claim, ids, member as memberDomain } from '@twt/domain';
+import { ModerationAppealAdjudicatorExcludedError, audit, claim, ids, member as memberDomain } from '@twt/domain';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
@@ -181,6 +182,86 @@ describe.skipIf(!hasDatabase)('Story 6.22d — the fraud register\'s member ban 
     expect(blank.json()).toMatchObject({ error: { code: 'fraud_ban.missing_reasons' } });
     const audit = td.auditSink.events.filter((e) => e.type === 'admin_fraud_ban.refer_rejected');
     expect(audit.some((e) => (e.context as { reason?: string } | undefined)?.reason === 'missing_reasons')).toBe(true);
+  });
+
+  // ── 6.22d-CR1-P6 — the referral and its audit line are one outcome (AC3) ───────────────────────────
+
+  /** `servicePool` whose AUDIT-CHAIN lock fails (every other query passes through) — the chain write's own first statement. */
+  function failingAuditChainPool(real: pg.Pool): pg.Pool {
+    return new Proxy(real, {
+      get(target, prop) {
+        if (prop === 'connect') {
+          return async () => {
+            const c = await target.connect();
+            return new Proxy(c, {
+              get(t, q) {
+                if (q === 'query') {
+                  return (text: unknown, params?: unknown[]) =>
+                    text === 'SELECT pg_advisory_xact_lock($1)' && params?.[0] === audit.AUDIT_CHAIN_LOCK_KEY
+                      ? Promise.reject(new Error('the audit chain is unavailable (test)'))
+                      : (t.query as (a: unknown, b?: unknown[]) => Promise<unknown>)(text, params);
+                }
+                const v = Reflect.get(t, q) as unknown;
+                return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+              },
+            });
+          };
+        }
+        const v = Reflect.get(target, prop) as unknown;
+        return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+      },
+    });
+  }
+
+  it('6.22d-CR1-P6 — a failed audit write refers NOTHING; the retry refers once with ONE chain line; a replay adds none', async () => {
+    const s = await scenario();
+    const body = { ban_id: randomUUID(), step_id: randomUUID(), reasons: 'Referred after reading the finding.' };
+    const lines = async (action: string): Promise<number> =>
+      (
+        await td.pool.query<{ n: number }>('SELECT count(*)::int AS n FROM audit_log_entries WHERE action = $1 AND resource_locator = $2', [
+          action,
+          `fraud_ban:${body.ban_id}`,
+        ])
+      ).rows[0]!.n;
+    const bans = async () => (await td.pool.query('SELECT ban_id FROM fraud_register_bans WHERE finding_id = $1', [s.findingId])).rows;
+
+    const deps = h.deps as { servicePool: pg.Pool };
+    const real = deps.servicePool;
+    deps.servicePool = failingAuditChainPool(real);
+    let failed;
+    try {
+      failed = await refer(s.pa.client, s.a, s.findingId, body);
+    } finally {
+      deps.servicePool = real;
+    }
+    expect(failed.statusCode).toBe(500);
+    expect(await bans()).toEqual([]); // ⛔ a referral without its line
+    expect(await lines('admin_fraud_ban.referred')).toBe(0);
+
+    expect((await refer(s.pa.client, s.a, s.findingId, body)).statusCode).toBe(201);
+    expect(await bans()).toEqual([{ ban_id: body.ban_id }]);
+    expect(await lines('admin_fraud_ban.referred')).toBe(1);
+    expect(await lines('admin_fraud_ban.referred_rolled_back')).toBe(0);
+    // On the chain only — ⛔ a second, post-commit line through the sink.
+    expect(td.auditSink.events.filter((e) => e.type === 'admin_fraud_ban.referred')).toEqual([]);
+
+    const replay = await refer(s.pa.client, s.a, s.findingId, body);
+    expect(replay.statusCode).toBe(200);
+    expect(await lines('admin_fraud_ban.referred')).toBe(1);
+    expect(await lines('admin_fraud_ban.referred_rolled_back')).toBe(0);
+  });
+
+  it('6.22d-CR1-P6 — a REFUSED referral settles its chain line (intent + rolled_back), and nothing is referred', async () => {
+    const s = await scenario();
+    const body = { ban_id: randomUUID(), step_id: randomUUID(), reasons: 'Referred.' };
+    const res = await refer(s.sa.client, s.a, s.findingId, body); // the derived super_admin ⇒ 409 actor_excluded
+    expect(res.statusCode).toBe(409);
+    const n = async (action: string) =>
+      (await td.pool.query<{ n: number }>('SELECT count(*)::int AS n FROM audit_log_entries WHERE action = $1 AND resource_locator = $2', [action, `fraud_ban:${body.ban_id}`]))
+        .rows[0]!.n;
+    expect(await n('admin_fraud_ban.referred')).toBe(1);
+    expect(await n('admin_fraud_ban.referred_rolled_back')).toBe(1);
+    expect((await td.pool.query('SELECT 1 FROM fraud_register_bans WHERE ban_id = $1', [body.ban_id])).rows).toEqual([]);
   });
 
   // ── Impose (AC4) ────────────────────────────────────────────────────────────────────────────────
@@ -361,12 +442,44 @@ describe.skipIf(!hasDatabase)('Story 6.22d — the fraud register\'s member ban 
     const banId = ((await refer(s.pa.client, s.a, s.findingId)).json() as { ban_id: string }).ban_id;
     const forTrustee = (await s.t1.client.inject({ method: 'GET', url: base(s.a) })).json() as { bans: Array<Json> };
     expect(forTrustee.bans.find((x) => x.ban_id === banId)?.impose_context).toEqual({
-      dwell_days: 7,
+      // B's membership is past ITS waiting period ⇒ named separately, and B skips no waiting period.
+      waiting_periods: [{ pariwar_id: s.a, is_origin: true, dwell_days: 7 }],
       memberships_past_dwell: [{ member_id: s.memberB, pariwar_id: s.b }],
     });
     // The Pariwar Admin may not impose ⇒ ⛔ the facts.
     const forReferrer = (await s.pa.client.inject({ method: 'GET', url: base(s.a) })).json() as { bans: Array<Json> };
     expect(forReferrer.bans.find((x) => x.ban_id === banId)?.impose_context).toBeUndefined();
+  });
+
+  it('6.22d-CR1-P5 — each affected Pariwar\'s OWN dwell: A at 7 days, B at 14 (⛔ A\'s number for B); an unprovisioned Pariwar has none', async () => {
+    const s = await scenario();
+    const dwell = (p: string, days: number) =>
+      td.pool.query(
+        `INSERT INTO clause_versions (clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+           VALUES ('niy.moderation.dwell', $1, 1, '2025-01-01T00:00:00+00:00'::timestamptz, $2::jsonb, 'pool')`,
+        [p, JSON.stringify({ rule_code: 'MODERATION-DWELL', dwell_days: days, provisional: true })],
+      );
+    await dwell(s.a, 7);
+    await dwell(s.b, 14);
+    const banId = ((await refer(s.pa.client, s.a, s.findingId)).json() as { ban_id: string }).ban_id;
+    const view = (await s.t1.client.inject({ method: 'GET', url: base(s.a) })).json() as { bans: Array<Json> };
+    expect(view.bans.find((x) => x.ban_id === banId)?.impose_context).toEqual({
+      waiting_periods: [
+        { pariwar_id: s.a, is_origin: true, dwell_days: 7 },
+        { pariwar_id: s.b, is_origin: false, dwell_days: 14 },
+      ],
+      memberships_past_dwell: [],
+    });
+
+    // An unprovisioned B (another person, fresh Pariwars): its entry carries NO number.
+    const u = await scenario();
+    await dwell(u.a, 7);
+    const banU = ((await refer(u.pa.client, u.a, u.findingId)).json() as { ban_id: string }).ban_id;
+    const viewU = (await u.t1.client.inject({ method: 'GET', url: base(u.a) })).json() as { bans: Array<Json> };
+    expect((viewU.bans.find((x) => x.ban_id === banU)?.impose_context as Json | undefined)?.waiting_periods).toEqual([
+      { pariwar_id: u.a, is_origin: true, dwell_days: 7 },
+      { pariwar_id: u.b, is_origin: false, dwell_days: null },
+    ]);
   });
 
   // ── AC12 — the ordinary route refuses the reserved ground ──────────────────────────────────────

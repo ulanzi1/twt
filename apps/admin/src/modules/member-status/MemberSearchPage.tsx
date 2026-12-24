@@ -7,7 +7,7 @@
 
 import type { MemberSearchRequest, MemberSearchResultItem } from '@twt/contracts';
 import type { ReactElement } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '../../api/client.js';
 import { useMemberSearch, useMemberValidity } from '../../api/hooks.js';
@@ -24,12 +24,24 @@ function messageOf(err: unknown): string | undefined {
 
 export interface MemberSearchPageProps {
   pariwarId: string;
+  /**
+   * Story 6.22d (review finding 6.22d-CR1-P2) — `?member=<id>` from a link elsewhere in the console (the fraud register's cards;
+   * the moderation-appeals page's "go to the member" link): run the exact-id search ONCE on mount and select that member. The
+   * search endpoint's own permission and audit apply, as for a typed search.
+   */
+  initialMemberId?: string;
 }
 
-export function MemberSearchPage({ pariwarId }: MemberSearchPageProps): ReactElement {
+export function MemberSearchPage({ pariwarId, initialMemberId }: MemberSearchPageProps): ReactElement {
   const search = useMemberSearch(pariwarId);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialMemberId ?? null);
   const validity = useMemberValidity(pariwarId, selectedId);
+  const openedFromLink = useRef(false);
+  useEffect(() => {
+    if (initialMemberId === undefined || openedFromLink.current) return;
+    openedFromLink.current = true;
+    search.mutate({ by: 'memberId', value: initialMemberId });
+  }, [initialMemberId, search]);
 
   const results: readonly MemberSearchResultItem[] = search.data?.results ?? [];
   const selectedItem = results.find((m) => m.memberId === selectedId);

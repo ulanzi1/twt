@@ -234,6 +234,16 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
     // AC4 — the server's facts for the re-confirmation (present only where this viewer may impose).
     const imposeContext =
       open.kind === 'impose' ? register.data?.bans.find((b) => b.ban_id === open.banId)?.impose_context : undefined;
+    // 6.22d-CR1-P5 — each affected Pariwar's OWN dwell: one number for all ⇒ the one sentence; different ⇒ one line per Pariwar.
+    const waitingPeriods = imposeContext?.waiting_periods ?? [];
+    const dwellValues = new Set(waitingPeriods.map((w) => w.dwell_days));
+    const perPariwar = dwellValues.size > 1;
+    const single = waitingPeriods[0]?.dwell_days ?? null;
+    const confirmText = perPariwar
+      ? t.form.confirmImmediatePerPariwar
+      : single !== null
+        ? t.form.confirmImmediateWithDays(single)
+        : t.form.confirmImmediate;
     const headingOf = { refer: t.form.referHeading, impose: t.form.imposeHeading, decline: t.form.declineHeading, lift: t.form.liftHeading };
     return (
       <div className="mt-2 flex flex-col gap-2 rounded border p-3" data-testid={`fraud-register-form-${open.kind}`}>
@@ -297,10 +307,17 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
                   edited();
                 }}
               />
-              <span data-testid="fraud-register-confirm-immediate-text">
-                {imposeContext?.dwell_days != null ? t.form.confirmImmediateWithDays(imposeContext.dwell_days) : t.form.confirmImmediate}
-              </span>
+              <span data-testid="fraud-register-confirm-immediate-text">{confirmText}</span>
             </label>
+            {perPariwar && (
+              <ul className="list-disc pl-5 text-xs" data-testid="fraud-register-waiting-periods">
+                {waitingPeriods.map((w) => (
+                  <li key={w.pariwar_id}>
+                    {t.form.waitingPeriodItem(w.is_origin ? t.form.thisPariwar : t.form.otherPariwar(w.pariwar_id), w.dwell_days)}
+                  </li>
+                ))}
+              </ul>
+            )}
             {imposeContext !== undefined && imposeContext.memberships_past_dwell.length > 0 && (
               <div className="text-xs" data-testid="fraud-register-past-dwell">
                 <p>{t.form.pastDwellIntro}</p>
@@ -365,9 +382,30 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
     );
   };
 
+  /**
+   * 6.22d-CR1-P2 — the member a row is about: a membership of THIS Pariwar links to the member page (`?member=` opens it there,
+   * under that page's own permission and audit); another Pariwar's (the origin sees every membership its ban keyed) is named,
+   * unlinked — ⛔ a cross-Pariwar link. Ids only: no member PII is on this wire (the contract's rule).
+   */
+  const memberRef = (memberId: string, memberPariwarId: string, testId: string): ReactElement =>
+    memberPariwarId.toLowerCase() === pariwarId.toLowerCase() ? (
+      <a
+        className="underline"
+        href={`/p/${encodeURIComponent(pariwarId)}/members?member=${encodeURIComponent(memberId)}`}
+        data-testid={testId}
+      >
+        {t.member.here(memberId)}
+      </a>
+    ) : (
+      <span data-testid={testId}>{t.member.elsewhere(memberId, memberPariwarId)}</span>
+    );
+
   const awaitingRow = (f: FraudRegisterAwaitingReferral): ReactElement => (
     <li key={f.finding_id} className="rounded border p-3 text-sm" data-testid={`fraud-register-awaiting-${f.finding_id}`}>
       <p className="font-medium">{t.awaiting.status}</p>
+      <p className="text-xs">
+        {t.member.foundGuilty} {memberRef(f.subject_member_id, pariwarId, `fraud-register-awaiting-member-${f.finding_id}`)}
+      </p>
       <p className="text-xs">{t.awaiting.found(when(f.found_at), f.finder_display)}</p>
       <p className="text-xs opacity-70">{t.awaiting.claim(f.claim_case_id)}</p>
       {f.can_refer && !(open?.kind === 'refer' && open.findingId === f.finding_id) && (
@@ -399,9 +437,23 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
             {t.bans.appealAllowed}
           </p>
         )}
+        {b.is_origin && b.subject_member_id !== null && (
+          <p className="text-xs">
+            {t.member.foundGuilty} {memberRef(b.subject_member_id, b.origin_pariwar_id, `fraud-register-subject-${b.ban_id}`)}
+          </p>
+        )}
         {b.is_origin && b.claim_case_id !== null && <p className="text-xs opacity-70">{t.bans.claim(b.claim_case_id)}</p>}
         {!b.is_origin && <p className="text-xs opacity-70">{t.bans.otherPariwar}</p>}
-        {b.memberships.length > 0 && <p className="text-xs opacity-70">{t.bans.membershipsEnded(b.memberships.length)}</p>}
+        {b.memberships.length > 0 && (
+          <div className="text-xs" data-testid={`fraud-register-memberships-${b.ban_id}`}>
+            <p>{t.member.ended}</p>
+            <ul className="list-disc pl-5">
+              {b.memberships.map((m) => (
+                <li key={m.member_id}>{memberRef(m.member_id, m.pariwar_id, `fraud-register-membership-${b.ban_id}-${m.member_id}`)}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <ol className="mt-2 flex flex-col gap-1">
           {b.steps.map((s) => (
             <li key={s.step_id} className="rounded bg-black/5 p-2 text-xs" data-testid={`fraud-register-step-${s.step_id}`}>

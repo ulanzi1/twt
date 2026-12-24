@@ -10,6 +10,17 @@
 //
 // Per state (DL2 A): `withdrawn` / `anonymized` (already ended) ⇒ key only; already `terminated` ⇒ key only; `suspended` ⇒ terminate;
 // every other state ⇒ suspend, then terminate.
+//
+// ── DELIBERATE: CROSS-TENANT READS on the BYPASSRLS pool (family 9) — `readFraudBanSubjectMemberships`, `readFraudBanImposeContext` ──
+// AUTHORITY: `-477` Q6 A ("the ban ends every membership"), `-623` Q2 A (the imposing trustee's ONE act ends them all), built by
+// `-622` DL2 A (the membership set by the person key) and DL15 A (read before the transaction, on `servicePool`). ⛔ Any other path.
+// BOUNDS: keyed by ONE person key read in the ORIGIN's own scope (the ban row's `subject_mobile_blind_index`), by a caller that
+// already passed the impose route's key + step-up (the orchestrator) or the register read's impose-permission check (the form);
+// RETURNS ids, lifecycle / moderation states and dwell numbers — ⛔ a name, a mobile, a reason or any ciphertext; every WRITE that
+// follows runs in the membership's OWN Pariwar scope after the hop and re-confirms this read there (AC4 — a changed membership
+// aborts). RE-EXAMINE when: the result carries content (a name, a reason, a ciphertext), a caller other than the impose route or
+// its form calls it, the person key changes (row `6-22e`, PAN / Aadhaar), a write is added on this pool, or the pool loses
+// BYPASSRLS.
 
 import { sql } from 'drizzle-orm';
 
@@ -101,18 +112,31 @@ export async function reconfirmFraudBanMembership(
 
 // ── The impose form's re-confirmation (AC4; `-099` Q4.2 / Q4.4) ──────────────────────────────────────────────────────────────────
 
+/** One Pariwar whose waiting period the imposing act does not wait for (AC4; `-099` Q4.4 — ITS policy, ⛔ the origin's). */
+export interface FraudBanWaitingPeriod {
+  readonly pariwarId: PariwarId;
+  readonly isOrigin: boolean;
+  /** `dwell_days` of THAT Pariwar's moderation dwell policy — `null` when unprovisioned (⛔ a hard-coded 7 — Q4.4). */
+  readonly dwellDays: number | null;
+}
+
 /** What the impose form tells the trustee before they invoke the immediate route (AC4). */
 export interface FraudBanImposeContext {
-  /** The ORIGIN Pariwar's dwell (`dwell_days` of its moderation dwell policy) — `null` when unprovisioned (⛔ a hard-coded 7 — Q4.4). */
-  readonly originDwellDays: number | null;
+  /**
+   * Every Pariwar with a membership the act ends INSIDE its waiting period (a `suspend_then_terminate` plan, or a `terminate` plan
+   * whose suspension's dwell is still open), each with ITS OWN dwell (6.22d-CR1-P5) — the origin first, then in membership order.
+   * ⛔ A Pariwar whose memberships are all `key_only` or already past their dwell.
+   */
+  readonly waitingPeriods: readonly FraudBanWaitingPeriod[];
   /** Memberships ALREADY suspended past THEIR Pariwar's dwell — named separately (the immediate route waives nothing for them). */
   readonly pastDwell: readonly { readonly memberId: MemberId; readonly pariwarId: PariwarId }[];
 }
 
 /**
- * The impose form's facts, read on `servicePool` (the subject's memberships span Pariwars — the pre-read's reason): the origin's dwell
- * days and every membership already suspended whose suspension's dwell (under ITS Pariwar's policy) has elapsed at `now`. A read for
- * the form only — the imposing act re-reads everything itself (AC4), so a stale answer here changes no write.
+ * The impose form's facts, read on `servicePool` (the subject's memberships span Pariwars — the pre-read's reason): per Pariwar the
+ * act ends a membership in, ITS dwell days; and every membership already suspended whose suspension's dwell (under ITS Pariwar's
+ * policy) has elapsed at `now`. A read for the form only — the imposing act re-reads everything itself (AC4), so a stale answer
+ * here changes no write.
  */
 export async function readFraudBanImposeContext(
   serviceDb: Db,
@@ -120,16 +144,29 @@ export async function readFraudBanImposeContext(
   subjectMobileBlindIndex: string,
   now: Date,
 ): Promise<FraudBanImposeContext> {
-  const origin = await resolveModerationDwellPolicy(serviceDb, originPariwarId, now);
+  const origin = originPariwarId.toLowerCase() as PariwarId;
   const memberships = await readFraudBanSubjectMemberships(serviceDb, subjectMobileBlindIndex);
+  const dwellOf = new Map<string, number | null>();
+  const policyDwell = async (pariwarId: PariwarId): Promise<number | null> => {
+    if (!dwellOf.has(pariwarId)) dwellOf.set(pariwarId, (await resolveModerationDwellPolicy(serviceDb, pariwarId, now))?.dwellDays ?? null);
+    return dwellOf.get(pariwarId) ?? null;
+  };
   const pastDwell: { memberId: MemberId; pariwarId: PariwarId }[] = [];
+  const waiting = new Map<string, FraudBanWaitingPeriod>();
   for (const m of memberships) {
-    if (planFraudBanMembership(m) !== 'terminate') continue; // suspended, not yet ended
-    const policy = await resolveModerationDwellPolicy(serviceDb, m.pariwarId, now);
-    const suspendedAt = await getProducingSuspensionActedAt(serviceDb, m.memberId);
-    if (policy !== null && suspendedAt !== null && isDwellElapsed(suspendedAt, policy.dwellDays, now)) {
-      pastDwell.push({ memberId: m.memberId, pariwarId: m.pariwarId });
+    const plan = planFraudBanMembership(m);
+    if (plan === 'key_only') continue; // already ended — no waiting period is skipped
+    const dwellDays = await policyDwell(m.pariwarId);
+    if (plan === 'terminate') {
+      // Suspended already: past its dwell ⇒ named separately; still inside it ⇒ its waiting period is skipped like any other.
+      const suspendedAt = await getProducingSuspensionActedAt(serviceDb, m.memberId);
+      if (dwellDays !== null && suspendedAt !== null && isDwellElapsed(suspendedAt, dwellDays, now)) {
+        pastDwell.push({ memberId: m.memberId, pariwarId: m.pariwarId });
+        continue;
+      }
     }
+    if (!waiting.has(m.pariwarId)) waiting.set(m.pariwarId, { pariwarId: m.pariwarId, isOrigin: m.pariwarId === origin, dwellDays });
   }
-  return { originDwellDays: origin?.dwellDays ?? null, pastDwell };
+  const waitingPeriods = [...waiting.values()].sort((a, b) => Number(b.isOrigin) - Number(a.isOrigin));
+  return { waitingPeriods, pastDwell };
 }

@@ -16,7 +16,7 @@ import {
   MODERATION_ESCALATION_MIN_CHARS,
   type EvidenceRefDto,
 } from '@twt/contracts';
-import { useRef, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 
 import { moderationEn as t } from './i18n-en.js';
 
@@ -60,6 +60,11 @@ export function validateTerminationGrounds(input: {
   return null;
 }
 
+/** The key for a NEW evidence row: one more than the largest key among `rows` (0 for none) — unique among the retained rows. */
+export function nextEvidenceRowKeyOf(rows: readonly Pick<EvidenceRefRow, 'key'>[]): number {
+  return rows.reduce((max, r) => Math.max(max, r.key), -1) + 1;
+}
+
 export interface TerminationGroundsFieldsProps {
   /** Prefix of every element id and test id (the strip's is `moderation`, its ids unchanged). */
   idPrefix?: string;
@@ -95,7 +100,9 @@ export function TerminationGroundsFields({
   // ⚠ `key`, a client-only stable identity (review follow-up): rows were previously keyed by array
   // INDEX, which React can misassociate across add/remove (removing a middle row shifts every later
   // row's index, so React reuses that DOM node's live input state for a different row's data).
-  const nextEvidenceRowKey = useRef(0);
+  // ⭐ 6.22d-CR1-P8 — a new row's key is derived from the rows the PARENT still holds (one more than the largest), ⛔ a counter
+  // in this component: the strip unmounts this component when its action changes (Terminate → Restore → Terminate) while its
+  // evidence state survives, so a counter restarting at 0 minted a key a retained row already had.
   const withEvidence = evidenceRefs !== undefined && onEvidenceRefsChange !== undefined;
 
   return (
@@ -219,7 +226,7 @@ export function TerminationGroundsFields({
             className="self-start rounded border px-2 py-1 text-xs"
             disabled={disabled}
             onClick={() =>
-              onEvidenceRefsChange((prev) => [...prev, { key: nextEvidenceRowKey.current++, kind: 'complaint', ref: '' }])
+              onEvidenceRefsChange((prev) => [...prev, { key: nextEvidenceRowKeyOf(prev), kind: 'complaint', ref: '' }])
             }
           >
             {t.evidenceAdd}

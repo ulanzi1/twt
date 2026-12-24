@@ -139,6 +139,12 @@ const memberSearchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$pariwarId/members',
   component: MemberSearchRoute,
+  // Story 6.22d (6.22d-CR1-P2) — `?member=<id>` opens one member (the fraud register's cards link here). A UUID or nothing.
+  validateSearch: (search: Record<string, unknown>): { member?: string } =>
+    typeof search['member'] === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search['member'])
+      ? { member: search['member'].toLowerCase() }
+      : {},
 });
 
 // Story 5.3 — the tenant-scoped trustee WhatsApp Business config surface (FR-72).

@@ -1366,6 +1366,8 @@ Controls are mapped to actors, not enumerated in isolation.
 | Compromised DigiLocker integration | KYC signing | Forged Aadhaar pull bypassing signature check | Signature verification policy (§2.8); cached certificate rotation; manual fallback (FR-2) |
 | Compromised bank statement intake | Reconciliation matcher input | Forged statement to confirm fake UTRs | Bank parser allowlist with golden files (Step 3); statement-source verification at intake (§2.8 pattern); manual triage queue (FR-50) |
 
+> ⚠ **ANNOTATION 2026-12-24 (Story `13-6`, decision [`2026-12-24-627`](../../.decision-log.md#decision-2026-12-24-627) item 15, author-commit) — ⭐ Annotated, ⛔ not rewritten.** Row *"Field-worker fraud rings"*: of its defenses, *"attribution throttling (FR-86)"* is ⛔ built as a throttle — Story 13.6 builds review signals only (two patterns, reviewed by officers; a pattern never slows or refuses a code — `2026-11-22-493` A applies as written); *"device/IP/UPI deduplication (Category 5)"* is ⛔ built by Story 13.6 for field-worker patterns (IP is caller-supplied and kept only in 30-day platform logs; device and IP use for detection is a new purpose — `deferred-work.md` `13.6-D1`). *"Qualified-acquisition gating (FR-84)"* is unchanged.
+
 **Periodic-review commitment.** The actor → control matrix is reviewed quarterly + on
 every new partner integration + on every new feature class that introduces a privileged
 surface. New actors require explicit analysis and matrix updates before the introducing

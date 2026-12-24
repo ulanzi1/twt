@@ -882,6 +882,8 @@ Field workers have a mobile-first admin app (separate from member app). Surfaces
 - A field worker can START a person's registration as a draft (details, documents, photo captured in the app) but can never submit it; the person reviews, ticks every consent themselves, pays and submits on their own phone (Story 13.9; go-live waits on the Panel). [2026-11-21 — sprint change proposal `2026-11-21-registration`; author-commit `2026-11-21-482`.]
 - Audit log records each field worker session + attribution-related action.
 
+> ⚠ **ANNOTATION 2026-12-24 (Story `13-6`, decision `2026-12-24-627` item 9, author-commit) — ⭐ Annotated, ⛔ not rewritten.** The bullet *"Field worker can flag a member account as "this person is no longer reachable" — admin-side action: investigate / disable attribution from this worker"* (carried to Story 13.6 by `2026-12-06-554` item 9) is homed in row `13-6a-field-worker-marks-a-person-unreachable` for the flag and the officer's look ONLY. Its *"disable attribution from this worker"* arm acts on credit: ⛔ built by Story 13.6 or by row `13-6a`; whether it is ever built is the Trustee Panel's (`-554` item 9: *"its effect on credit, if any, is the Panel's"*).
+
 #### FR-54: Custom fields per Pariwar via JSON columns (ADM-17)
 
 Per-Pariwar custom fields on member, claim, pool — stored in JSON columns. Variation without schema migrations.
@@ -1201,6 +1203,8 @@ Field worker can be deactivated; existing attributions preserved; new attributio
 #### FR-86: Anti-fraud throttling on attribution code `[v1-S]`
 
 Code usage > X/day or > Y unique devices → flag for trustee review. X, Y thresholds set by trustee.
+
+> ⚠ **ANNOTATION 2026-12-24 (Story `13-6`, decision `2026-12-24-627`, author-commit) — ⭐ Annotated, ⛔ not rewritten.** As built by Story 13.6: **"Code usage > X/day"** — the pattern `many_signups` (captures of the code in a window; default 20 in 24 hours), plus a second pattern `few_identity_checked`; **"> Y unique devices"** — ⛔ built: the device id was collected to bind a phone at sign-in, so a fraud use is a new purpose (Panel + counsel — `deferred-work.md` `13.6-D1`); **"flag for trustee review"** — reviewed by the Pariwar Admin (the Trustee-Lite holder for routine acts) AND the District Admin of the worker's current district; the two keys go to the Panel for its `-059` B (3) confirm (roster Row 76 (b)); **"thresholds set by trustee"** — set by environment config, told to the Panel, which may ask to set them. A pattern never acts on the worker, the code or any credit (the epic's assistive-not-auto-punitive invariant); the throttle the title names is ⛔ built — `2026-11-22-493` A (*"the code is accepted like any other"*) applies as written.
 
 #### FR-87: Adopter chain attribution (Adopt #1)
 

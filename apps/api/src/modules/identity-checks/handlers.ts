@@ -488,6 +488,7 @@ export function createIdentityCheckHandlers(deps: AppDeps) {
         identity,
         masked_mobile: maskedMobile,
         posting: d.posting ? { district: d.posting.district, workplace_name: d.posting.workplaceName } : null,
+        designation: d.designation, // Story 3.20 (`-633` Q3 B) — for every member, as the posting is
         death_reported: d.deathReported,
         eligible: awaited,
         history,

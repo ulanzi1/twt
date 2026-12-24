@@ -127,6 +127,12 @@ export function HelpdeskDetailShell(props: HelpdeskDetailShellProps): ReactEleme
           <span>·</span>
           <span>{resolveEn('helpdesk.detail.routedTo')} {detail.routed_to_role}</span>
         </div>
+        {/* Story 3.20 (`-633` Q3 B; DL10) — the subject member's designation, on the DETAIL only (⛔ the queue). */}
+        {detail.subject_member_designation !== null ? (
+          <div className="text-sm text-gray-600" data-testid="helpdesk-detail-member-designation">
+            {resolveEn('helpdesk.detail.memberDesignation')}: {detail.subject_member_designation}
+          </div>
+        ) : null}
         <div className="flex gap-4 text-xs text-gray-500">
           <span>
             {resolveEn('helpdesk.sla.firstResponse')}: {formatSlaRemaining(detail.sla_first_response.ms_remaining, detail.sla_first_response.running)}

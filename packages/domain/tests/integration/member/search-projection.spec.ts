@@ -201,6 +201,41 @@ describe.skipIf(!hasDatabase)('member-search projection (PARIWAR_A scope)', () =
     expect(miss).toHaveLength(0);
   });
 
+  // Story 3.20 (`2026-12-24-633` Q3 B; DL10) — each result carries ITS OWN member's CURRENT designation, read in the same query (a
+  // correlated subquery with a LITERAL outer reference — a tautology would hand every row the tenant's newest designation).
+  it('Story 3.20 — each result carries its own newest designation; none ⇒ null; an erased value ⇒ null; another member\'s newer row is never borrowed', async () => {
+    const { client } = getTx();
+    await enterAppScope(client, PARIWAR_A);
+    const [withTwo, withNone, erased, decoy] = [0, 1, 2, 3].map(() => toMemberId(randomUUID()));
+    for (const mid of [withTwo!, withNone!, erased!, decoy!]) {
+      await projectMemberState(client, {
+        memberId: mid,
+        pariwarId: PARIWAR_A,
+        eventType: 'member.signup_initiated',
+        payload: audit(null, 'pending-kyc', 'signup', 'member'),
+        actorId: null,
+      });
+    }
+    const put = (mid: string, text: string, ago: string) =>
+      client.query(`INSERT INTO member_designations (member_id, pariwar_id, designation, created_at) VALUES ($1, $2, $3, now() - $4::interval)`, [
+        mid,
+        PARIWAR_A,
+        text,
+        ago,
+      ]);
+    await put(withTwo!, 'सहायक अध्यापक', '2 days');
+    await put(withTwo!, 'प्रधानाध्यापक', '1 day');
+    await put(erased!, 'लिपिक', '1 day');
+    await client.query(`UPDATE member_designations SET designation = NULL WHERE member_id = $1`, [erased]);
+    // The decoy holds the NEWEST row in the tenant — a broken correlation would show it on every line.
+    await put(decoy!, 'DECOY-NEWEST', '1 minute');
+    const rows = await searchMembers(getTx().tx, { pariwarId: PARIWAR_A, criteria: { by: 'pariwar' }, limit: 200 });
+    const of = (mid: string) => rows.find((r) => r.memberId === mid)?.designation;
+    expect([of(withTwo!), of(withNone!), of(erased!), of(decoy!)]).toEqual(['प्रधानाध्यापक', null, null, 'DECOY-NEWEST']);
+    const byId = await searchMembers(getTx().tx, { pariwarId: PARIWAR_A, criteria: { by: 'memberId', memberId: withNone! } });
+    expect(byId.map((r) => r.designation)).toEqual([null]);
+  });
+
   it('a cross-Pariwar search returns nothing (RLS scope-respecting)', async () => {
     const { client } = getTx();
     await enterAppScope(client, PARIWAR_A);

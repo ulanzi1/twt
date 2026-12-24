@@ -179,6 +179,11 @@ export const IdentityCheckDetailResponse = z
     /** The MASKED mobile (last digits only) — the full number is DL6a's audited press. */
     masked_mobile: z.string().nullable(),
     posting: z.object({ district: z.string(), workplace_name: z.string().nullable() }).strict().nullable(),
+    /**
+     * Story 3.20 (`2026-12-24-633` Q3 B) — the member's CURRENT designation, shown beside the posting for every member, as `posting`
+     * is (⛔ inside the `posting` object, which is `null` when there is no posting). `null` when none, or erased.
+     */
+    designation: z.string().nullable(),
     /** DL5 — a claim is filed for the member's death: the form is ⛔ shown. */
     death_reported: z.boolean(),
     /** DL4 — is an identity check awaited (the form shown)? */

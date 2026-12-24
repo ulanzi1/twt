@@ -123,6 +123,7 @@ describe('Story 6.39 — the preview and the console section', () => {
     identity_required: true,
     kyc_route: 'typed_in_unchecked',
     latest_posting_district: null,
+    latest_designation: null, // Story 3.20
     live_check: null,
     gate: { passed: false, reason: 'not_checked' },
     // Story 6.39a — AC5 kind (iii): the two new REQUIRED preview fields.
@@ -299,6 +300,7 @@ describe('Story 3.17 (R37) — the preview of a check judged by Submit', () => {
     identity_required: true,
     kyc_route: 'typed_in_unchecked',
     latest_posting_district: null,
+    latest_designation: null, // Story 3.20
     live_check: null,
     gate: { passed: false, reason: 'not_checked' },
     // Story 6.39b (DL7) — Submit 20 April, 15 days ⇒ last day 4 May: the 1 May death is within the wait.

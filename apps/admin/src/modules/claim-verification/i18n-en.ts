@@ -1071,6 +1071,8 @@ export const verifierConsoleEn = {
     recordName: 'Name on record',
     recordDateOfBirth: 'Date of birth on record',
     recordPosting: 'Latest posting',
+    // Story 3.20 (`2026-12-24-633` Q3 B) — approved by BigDev as drafted (2026-12-24).
+    recordDesignation: 'Designation',
     recordUnknown: 'not on record',
     identityNotRequired: 'This identity is already checked. There is nothing to judge.',
     identityLegend: 'Is the person on the death documents the member on record?',

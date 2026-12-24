@@ -131,6 +131,7 @@ const preview = (over: Partial<MembershipCheckPreviewResponse> = {}): Membership
   identity_required: true,
   kyc_route: 'typed_in_unchecked',
   latest_posting_district: 'Patna',
+  latest_designation: 'सहायक अध्यापक', // Story 3.20
   live_check: null,
   gate: { passed: false, reason: 'not_checked' },
   // Story 6.39a — AC5 kind (iii): the two new REQUIRED preview fields (the recorded date; ⛔ bank-date record).
@@ -263,6 +264,15 @@ describe('<MembershipCheckControl> — what the staff member is shown (DL8, N3)'
       expect(screen.getByTestId(id)).toHaveTextContent(t.recordUnknown);
     }
     expect(screen.getByTestId('membership-check-documents')).toHaveTextContent(t.documentsNone);
+  });
+
+  it('Story 3.20 (`-633` Q3 B) — the latest designation on record; "not on record" when none', () => {
+    renderControl({ preview: preview() });
+    expect(screen.getByText(t.recordDesignation)).toBeInTheDocument();
+    expect(screen.getByTestId('membership-check-record-designation')).toHaveTextContent('सहायक अध्यापक');
+    cleanup();
+    renderControl({ preview: preview({ latest_designation: null }) });
+    expect(screen.getByTestId('membership-check-record-designation')).toHaveTextContent(t.recordUnknown);
   });
 
   it('the recorded check is shown in words, with who and when', () => {

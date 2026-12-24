@@ -8847,6 +8847,10 @@ components:
             - string
             - "null"
           format: uuid
+        subject_member_designation:
+          type:
+            - string
+            - "null"
         subject_actor_id:
           type:
             - string
@@ -8966,6 +8970,7 @@ components:
         - created_at
         - updated_at
         - subject_member_id
+        - subject_member_designation
         - subject_actor_id
         - body
         - attachments

@@ -588,6 +588,7 @@ describe.skipIf(!hasDatabase)('Story 3.13 — the identity check surface — E2E
       identity: { name: NAME, date_of_birth: DOB, photo: null },
       masked_mobile: `+91·····${MOBILE_DIGITS.slice(-4)}`,
       posting: { district: w.district, workplace_name: null },
+      designation: null, // Story 3.20 — none recorded
       death_reported: false,
       eligible: true,
     });
@@ -611,6 +612,29 @@ describe.skipIf(!hasDatabase)('Story 3.13 — the identity check surface — E2E
       }),
     );
     expect(JSON.stringify(td.auditSink.ofType('admin_identity_check.identity_check_recorded'))).not.toContain(NOTE);
+  });
+
+  // Story 3.20 (`2026-12-24-633` Q3 B) — the CURRENT designation beside the posting, for every member (as the posting is): an awaited
+  // member and a confirmed one (identity withheld) both carry it.
+  it('Story 3.20 — the detail carries the member\'s CURRENT designation (the newest row), awaited or not', async () => {
+    const w = await world();
+    const { client } = await actor(w.pariwarId, 'district_admin', 'district', w.district, 'Asha (District Admin)');
+    const c = await td.pool.connect();
+    try {
+      await c.query(
+        `INSERT INTO member_designations (member_id, pariwar_id, designation, created_at)
+              VALUES ($1, $2, 'सहायक अध्यापक', now() - interval '1 day'), ($1, $2, 'प्रधानाध्यापक', now())`,
+        [w.memberId, w.pariwarId],
+      );
+    } finally {
+      c.release();
+    }
+    const before = await client.inject({ method: 'GET', url: detailUrl(w, w.memberId) });
+    expect(before.statusCode, before.body).toBe(200);
+    expect(j(before)).toMatchObject({ eligible: true, designation: 'प्रधानाध्यापक' });
+    expect((await post(client, detailUrl(w, w.memberId), confirmBody)).statusCode).toBe(201);
+    const after = await client.inject({ method: 'GET', url: detailUrl(w, w.memberId) });
+    expect(j(after)).toMatchObject({ eligible: false, identity: null, designation: 'प्रधानाध्यापक' });
   });
 
   it('AC10 — the queue over HTTP: ⛔ name / mobile; the `limit` is bounded (> 200 → 400); a confirmed member leaves it', async () => {

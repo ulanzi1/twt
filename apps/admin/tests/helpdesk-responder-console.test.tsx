@@ -57,6 +57,7 @@ const queueItem = (over: Partial<HelpdeskQueueItem> = {}): HelpdeskQueueItem => 
 const detail = (over: Partial<HelpdeskAdminTicketDetailResponse> = {}): HelpdeskAdminTicketDetailResponse => ({
   ...queueItem(),
   subject_member_id: '44444444-4444-4444-4444-444444444444',
+  subject_member_designation: null, // Story 3.20
   subject_actor_id: null,
   body: 'My KYC upload keeps failing.',
   attachments: [],
@@ -253,6 +254,25 @@ describe('<HelpdeskDetailShell> (AC2/AC3)', () => {
     expect(replyBtn.disabled).toBe(false);
     fireEvent.click(replyBtn);
     expect(onReply).toHaveBeenCalledWith('Please share your UTR.');
+  });
+
+  it("Story 3.20 (`-633` Q3 B; DL10) — the DETAIL shows the subject member's designation when on record; nothing when none", () => {
+    const shell = (designation: string | null) => (
+      <HelpdeskDetailShell
+        pariwarId={PARIWAR}
+        detail={detail({ current_state: 'open', subject_member_designation: designation })}
+        loading={false}
+        onPickUp={vi.fn()}
+        onReply={vi.fn()}
+        onResolve={vi.fn()}
+        pending={pending}
+      />
+    );
+    const { unmount } = render(shell('सहायक अध्यापक'));
+    expect(screen.getByTestId('helpdesk-detail-member-designation').textContent).toBe("Member's designation: सहायक अध्यापक");
+    unmount();
+    render(shell(null));
+    expect(screen.queryByTestId('helpdesk-detail-member-designation')).toBeNull();
   });
 
   it('renders the reply thread with role-labelled authors (never a named individual)', () => {

@@ -569,6 +569,7 @@ describe('Story 10.4 admin DTOs — queue item / detail / reply request', () => 
     const detail = {
       ...queueItem(),
       subject_member_id: MEMBER,
+      subject_member_designation: 'सहायक अध्यापक', // Story 3.20
       subject_actor_id: null,
       body: 'My KYC upload keeps failing.',
       attachments: [],
@@ -581,6 +582,14 @@ describe('Story 10.4 admin DTOs — queue item / detail / reply request', () => 
       member_staff_mediation_requested_at: null,
     };
     expect(HelpdeskAdminTicketDetailResponse.safeParse(detail).success).toBe(true);
+  });
+
+  it('Story 3.20 (`-633` Q3 B; DL10) — the designation is REQUIRED on the detail (nullable) and ⛔ on the queue item', () => {
+    expect(HelpdeskQueueItem.safeParse({ ...queueItem(), subject_member_designation: null }).success).toBe(false);
+    expect(Object.keys(HelpdeskQueueItem.shape)).not.toContain('subject_member_designation');
+    expect(Object.keys(HelpdeskAdminTicketDetailResponse.shape)).toContain('subject_member_designation');
+    expect(HelpdeskAdminTicketDetailResponse.shape.subject_member_designation.safeParse(null).success).toBe(true);
+    expect(HelpdeskAdminTicketDetailResponse.shape.subject_member_designation.safeParse(undefined).success).toBe(false);
   });
 
   it('the reply request bounds the message (1..5000) and stays strict', () => {

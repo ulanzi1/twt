@@ -36,6 +36,9 @@ export function MemberStatusPanel({ payload, identity }: MemberStatusPanelProps)
             <dd>{identity.maskedMobile ?? '—'}</dd>
             <dt className="opacity-60">Aadhaar (masked)</dt>
             <dd>{identity.aadhaarMasked ?? '—'}</dd>
+            {/* Story 3.20 (`-633` Q3 B; DL10) — admin only: this header is suppressed for the member's own variant. */}
+            <dt className="opacity-60">Designation</dt>
+            <dd data-testid="identity-designation">{identity.designation ?? '—'}</dd>
             <dt className="opacity-60">KYC</dt>
             {/* Story 3.16 (DL12 (i)) — the strength in staff words, ⛔ the raw value. */}
             <dd data-testid="identity-kyc-strength">{kycStrengthLabel(identity.verificationStrength)}</dd>

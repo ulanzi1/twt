@@ -18,7 +18,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { randomUUID as nodeRandomUUID } from 'node:crypto';
 
-import { audit, canonicalJsonStringify, cycleCalendar, helpdesk, ids } from '@twt/domain';
+import { audit, canonicalJsonStringify, cycleCalendar, helpdesk, ids, member as memberDomain } from '@twt/domain';
 import type {
   CreateTicketRequest,
   HelpdeskAdminTicketDetailResponse,
@@ -83,11 +83,13 @@ function toAdminDetail(
   row: HelpdeskRow,
   thread: ReturnType<typeof helpdesk.replayTicketThread>,
   now: Date,
+  subjectMemberDesignation: string | null,
 ): HelpdeskAdminTicketDetailResponse {
   const { body } = helpdesk.splitMemberTicketSubjectBody(row.body);
   return {
     ...toQueueItem(row, now),
     subject_member_id: row.subjectMemberId,
+    subject_member_designation: subjectMemberDesignation,
     subject_actor_id: row.subjectActorId,
     body,
     attachments: row.attachments.map((a) => ({ filename: a.filename, content_type: a.content_type, size_bytes: a.size_bytes })),
@@ -100,6 +102,18 @@ function toAdminDetail(
     // fallback AT the control rather than after a 409 (Decision `2026-08-15-120` cl.5).
     member_staff_mediation_requested_at: row.memberStaffMediationRequestedAt?.toISOString() ?? null,
   };
+}
+
+/**
+ * Story 3.20 (`2026-12-24-633` Q3 B; `-632` DL10) — the subject member's CURRENT designation for the ticket DETAIL (⛔ the queue);
+ * `null` for a ticket that names no member.
+ */
+async function subjectDesignation(
+  tx: Parameters<typeof memberDomain.getMemberDesignationLatest>[0],
+  pariwarId: Parameters<typeof memberDomain.getMemberDesignationLatest>[1],
+  subjectMemberId: string | null,
+): Promise<string | null> {
+  return subjectMemberId === null ? null : memberDomain.getMemberDesignationLatest(tx, pariwarId, ids.memberId(subjectMemberId));
 }
 
 /** The dotted audit action for a ticket create+route (AC5). */
@@ -390,7 +404,7 @@ export function createHelpdeskHandlers(deps: AppDeps) {
       if (!row) throw new NotFoundError('Ticket not found', 'helpdesk.not_found');
       const events = await helpdesk.listTicketEvents(scopeTx.tx, ticketId);
       const thread = helpdesk.replayTicketThread(events);
-      return toAdminDetail(row, thread, now);
+      return toAdminDetail(row, thread, now, await subjectDesignation(scopeTx.tx, pariwarId, row.subjectMemberId));
     },
 
     /** POST /helpdesk/tickets/:ticketId/pick-up — open/reopened → in_progress (no message). */
@@ -496,7 +510,7 @@ export function createHelpdeskHandlers(deps: AppDeps) {
     if (!row) throw new Error('[helpdesk.transition] ticket row missing after transition');
     const events = await helpdesk.listTicketEvents(scopeTx.tx, ticketId);
     const thread = helpdesk.replayTicketThread(events);
-    const detail = toAdminDetail(row, thread, now);
+    const detail = toAdminDetail(row, thread, now, await subjectDesignation(scopeTx.tx, pariwarId, row.subjectMemberId));
 
     // (6) A staff reply (awaiting_member / resolved) notifies the member (best-effort, log-only v1).
     // pick-up carries no message and never notifies. An actor-only ticket (null subject member) is

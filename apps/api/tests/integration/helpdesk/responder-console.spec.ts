@@ -143,6 +143,43 @@ describe.skipIf(!hasDatabase)('helpdesk responder console + reply round-trip —
     expect((res.json() as Json)['current_state']).toBe('in_progress');
   });
 
+  // Story 3.20 (`2026-12-24-633` Q3 B; `-632` DL10) — the DETAIL (and every transition answer, which is the detail) carries the subject
+  // member's CURRENT designation; a member with none ⇒ null; ⛔ on the queue item.
+  it('Story 3.20 — the ticket detail and the pick-up answer carry the subject member\'s current designation; none ⇒ null; ⛔ on the queue', async () => {
+    const p = randomUUID();
+    const a = await authenticate({ displayName: 'Responder' });
+    await grant(a.userId, p, 'helpline_operator');
+    const withOne = randomUUID();
+    const withNone = randomUUID();
+    const c = await t.pool.connect();
+    try {
+      for (const m of [withOne, withNone]) {
+        await c.query(`INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'pending-kyc', 0)`, [m, p]);
+      }
+      await c.query(
+        `INSERT INTO member_designations (member_id, pariwar_id, designation, created_at)
+              VALUES ($1, $2, 'सहायक अध्यापक', now() - interval '1 day'), ($1, $2, 'प्रधानाध्यापक', now())`,
+        [withOne, p],
+      );
+    } finally {
+      c.release();
+    }
+    const t1 = await fileTicket(a.client, p, withOne);
+    const t2 = await fileTicket(a.client, p, withNone);
+    const detail = async (id: string) => (await a.client.inject({ method: 'GET', url: `/api/v1/p/${p}/helpdesk/tickets/${id}` })).json() as Json;
+    expect((await detail(t1))['subject_member_designation']).toBe('प्रधानाध्यापक');
+    expect((await detail(t2))['subject_member_designation']).toBeNull();
+    const picked = await a.client.inject({ method: 'POST', url: `/api/v1/p/${p}/helpdesk/tickets/${t1}/pick-up` });
+    expect(picked.statusCode).toBe(200);
+    expect((picked.json() as Json)['subject_member_designation']).toBe('प्रधानाध्यापक');
+    const queue = await a.client.inject({ method: 'GET', url: `/api/v1/p/${p}/helpdesk/queue` });
+    expect(queue.statusCode).toBe(200);
+    expect(queue.body).not.toContain('subject_member_designation');
+    expect(queue.body).not.toContain('प्रधानाध्यापक');
+    // CONTROL — the queue DOES list the ticket (the absence above is not an empty page).
+    expect(queue.body).toContain(t1);
+  });
+
   it('AC2: an illegal transition (resolve an OPEN ticket) is a typed 409 before the write', async () => {
     const p = randomUUID();
     const a = await authenticate({ displayName: 'Responder' });

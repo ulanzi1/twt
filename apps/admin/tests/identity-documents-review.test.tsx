@@ -70,6 +70,7 @@ function detail(over: Record<string, unknown> = {}) {
     identity: { name: 'Sita Devi', date_of_birth: '1971-03-09', photo: null },
     masked_mobile: '+91·····1234',
     posting: { district: 'Patna', workplace_name: null },
+    designation: null,
     death_reported: false,
     eligible: true,
     history: [] as unknown[],

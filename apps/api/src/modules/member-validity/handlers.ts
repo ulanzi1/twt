@@ -293,6 +293,8 @@ export function createMemberValidityHandlers(deps: AppDeps) {
             maskedMobile,
             aadhaarMasked: r.aadhaarMaskedId,
             verificationStrength: r.verificationStrength,
+            // Story 3.20 (`-633` Q3 B) — an erased member's rows are NULL; `anonymized` shows none, as its other identity fields.
+            designation: anonymized ? null : r.designation,
             nomineeSummary: r.nomineeSummary,
             contributionSection: r.contributionSection,
             claimSection: r.claimSection,

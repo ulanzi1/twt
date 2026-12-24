@@ -101,6 +101,7 @@ function detail(over: Record<string, unknown> = {}) {
     identity: { name: 'Sita Devi', date_of_birth: '1971-03-09', photo: null },
     masked_mobile: '+91·····1234',
     posting: { district: 'Patna', workplace_name: null },
+    designation: null,
     death_reported: false,
     eligible: true,
     history: [] as unknown[],
@@ -185,6 +186,17 @@ describe('the detail', () => {
     expect(screen.getByTestId('identity-check-masked-mobile')).toHaveTextContent('+91·····1234');
     expect(screen.getByTestId('identity-check-confirm')).toHaveTextContent('Confirm identity');
     expect(screen.getByTestId('identity-check-could-not-confirm')).toHaveTextContent('Could not confirm');
+  });
+
+  it('Story 3.20 (`-633` Q3 B) — the designation beside the posting: the value; "No designation on record" when none', async () => {
+    getIdentityCheckDetail.mockResolvedValue(detail({ designation: 'सहायक अध्यापक' }));
+    const first = renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    expect(await screen.findByTestId('identity-check-designation')).toHaveTextContent('सहायक अध्यापक');
+    expect(t.detail.designation).toBe('Designation');
+    first.unmount();
+    getIdentityCheckDetail.mockResolvedValue(detail({ designation: null }));
+    renderWithClient(<IdentityCheckDetailView pariwarId={PARIWAR} memberId={M} />);
+    expect(await screen.findByTestId('identity-check-designation')).toHaveTextContent('No designation on record');
   });
 
   it('⭐ a claim filed for the death: the banner (DL12, verbatim) and ⛔ the forms, ⛔ the press', async () => {

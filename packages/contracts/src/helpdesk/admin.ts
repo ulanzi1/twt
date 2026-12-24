@@ -115,6 +115,11 @@ export type HelpdeskAdminAttachment = z.output<typeof HelpdeskAdminAttachment>;
  */
 export const HelpdeskAdminTicketDetailResponse = HelpdeskQueueItem.extend({
   subject_member_id: UuidString.nullable(),
+  /**
+   * Story 3.20 (`2026-12-24-633` Q3 B; `-632` DL10) — the subject member's CURRENT designation when the ticket names a member; `null`
+   * otherwise, or when none / erased. ⚠ On the DETAIL only — ⛔ on `HelpdeskQueueItem` (DL10: ⛔ on the queue).
+   */
+  subject_member_designation: z.string().nullable(),
   subject_actor_id: UuidString.nullable(),
   body: z.string().min(1),
   attachments: z.array(HelpdeskAdminAttachment).max(HELPDESK_ATTACHMENT_MAX_COUNT),

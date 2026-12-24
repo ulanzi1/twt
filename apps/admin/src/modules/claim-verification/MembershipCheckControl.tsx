@@ -281,6 +281,9 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
                 <dd data-testid="membership-check-record-dob">{props.memberRecord.dateOfBirth ?? t.recordUnknown}</dd>
                 <dt>{t.recordPosting}</dt>
                 <dd data-testid="membership-check-record-posting">{preview.latest_posting_district ?? t.recordUnknown}</dd>
+                {/* Story 3.20 (`-633` Q3 B) — the latest designation on record. */}
+                <dt>{t.recordDesignation}</dt>
+                <dd data-testid="membership-check-record-designation">{preview.latest_designation ?? t.recordUnknown}</dd>
               </dl>
             </section>
 

@@ -186,6 +186,12 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
         `INSERT INTO member_postings (member_id, pariwar_id, district, is_retirement, created_at) VALUES ($1, $2, $3, false, now())`,
         [memberId, pariwarId, district],
       );
+      // Story 3.20 (`-633` Q3 B) — two designations; the preview shows the LATEST.
+      await s.client.query(
+        `INSERT INTO member_designations (member_id, pariwar_id, designation, created_at)
+              VALUES ($1, $2, 'सहायक अध्यापक', now() - interval '1 day'), ($1, $2, 'प्रधानाध्यापक', now())`,
+        [memberId, pariwarId],
+      );
       const emit = (from: string | null, to: string, eventType: string, extra: Json = {}) =>
         claim.projectClaimState(s.client, {
           claimCaseId: ids.claimId(claimCaseId),
@@ -282,6 +288,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
         identity_required: identityRequired,
         kyc_route: route,
         latest_posting_district: w.district,
+        latest_designation: 'प्रधानाध्यापक', // Story 3.20 — the newer of the two
         live_check: null,
         gate: { passed: false, reason: 'not_checked' },
         // Story 6.39a — AC5 kind (iii): ⛔ bank-date record in these worlds.

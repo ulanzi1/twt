@@ -24,11 +24,12 @@
 // nothing. The apps/api boundary additionally gates on the `member.view_validity` permission (fail-
 // closed) before calling this.
 
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
+import { memberDesignations } from '../schema/member_designations.js';
 import { memberIdentities } from '../schema/member_identities.js';
 import { memberKycProfiles, type MemberKycVerificationStrength } from '../schema/member_kyc_profiles.js';
 import {
@@ -73,6 +74,11 @@ export interface MemberSearchResultRow {
   /** Tier-3 masked Aadhaar last-4 (display field, not a search key); null when none. */
   aadhaarMaskedId: string | null;
   verificationStrength: MemberKycVerificationStrength | null;
+  /**
+   * Story 3.20 (`2026-12-24-633` Q3 B) — the CURRENT designation (the newest row; `null` when none, or erased), Tier 3 plaintext. Read in
+   * the SAME query (a correlated subquery — ⛔ a per-result fan-out).
+   */
+  designation: string | null;
 }
 
 const DEFAULT_LIMIT = 50;
@@ -110,6 +116,12 @@ export async function searchMembers(
       nameCiphertext: memberKycProfiles.nameCiphertext,
       aadhaarMaskedId: memberKycProfiles.aadhaarMaskedId,
       verificationStrength: memberKycProfiles.verificationStrength,
+      // The outer reference is a LITERAL qualified name — ⛔ an interpolated Column (the 6.6 correlated-subquery tautology).
+      designation: sql<string | null>`(
+        SELECT d.designation FROM ${memberDesignations} d
+         WHERE d.pariwar_id = "member_search_projection"."pariwar_id" AND d.member_id = "member_search_projection"."member_id"
+         ORDER BY d.created_at DESC, d.designation_id DESC
+         LIMIT 1)`,
     })
     .from(memberSearchProjection)
     .leftJoin(memberIdentities, eq(memberIdentities.memberId, memberSearchProjection.memberId))

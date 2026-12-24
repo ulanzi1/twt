@@ -28,6 +28,7 @@ const MEMBER: MemberSearchResultItem = {
   maskedMobile: '+91·····4210',
   aadhaarMasked: 'XXXX1234',
   verificationStrength: 'aadhaar_kyc',
+  designation: null,
   nomineeSummary: [],
   contributionSection: { status: 'producer_unavailable', producer: 'story-10-24' },
   claimSection: { status: 'producer_unavailable', producer: 'epic-6' },

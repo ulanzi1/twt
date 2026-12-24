@@ -471,6 +471,9 @@ function IdentityFacts({
       </dd>
       <dt className="font-medium">{t.detail.posting}</dt>
       <dd>{d.posting ? [d.posting.district, d.posting.workplace_name].filter(Boolean).join(' · ') : t.detail.noPosting}</dd>
+      {/* Story 3.20 (`-633` Q3 B) — the member's current designation, beside the posting (approved by BigDev as drafted). */}
+      <dt className="font-medium">{t.detail.designation}</dt>
+      <dd data-testid="identity-check-designation">{d.designation ?? t.detail.noDesignation}</dd>
     </dl>
   );
 }

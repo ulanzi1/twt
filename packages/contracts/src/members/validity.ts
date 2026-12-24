@@ -289,6 +289,8 @@ export const MemberSearchResultItem = z
     maskedMobile: z.string().nullable(),
     aadhaarMasked: z.string().nullable(),
     verificationStrength: z.enum(['aadhaar_kyc', 'self_declared', 'unverified', 'documents_uploaded']).nullable(),
+    /** Story 3.20 (`2026-12-24-633` Q3 B; `-632` DL10) — the CURRENT designation (Tier 3 plaintext); `null` when none, or erased. */
+    designation: z.string().nullable(),
     nomineeSummary: z.array(NomineeSummaryEntryDto),
     contributionSection: ProducerUnavailableSectionDto,
     claimSection: ProducerUnavailableSectionDto,

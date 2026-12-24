@@ -73,6 +73,7 @@ import {
   type MemberKycVerificationStrength,
 } from '../schema/member_kyc_profiles.js';
 import { memberPostings } from '../schema/member_postings.js';
+import { getMemberDesignationLatest } from './designation.js';
 import { members } from '../schema/members.js';
 import { workplaces } from '../schema/workplaces.js';
 import { getCurrentMemberModerationOverlay } from './moderation/overlay.js';
@@ -803,6 +804,8 @@ export interface IdentityCheckDetail {
     'nameCiphertext' | 'dobCiphertext' | 'photoCiphertext' | 'verificationStrength' | 'source' | 'trusteeVerified' | 'updatedAt'
   > | null;
   readonly posting: { readonly district: string; readonly workplaceName: string | null } | null;
+  /** Story 3.20 (`-633` Q3 B) — the CURRENT designation (`getMemberDesignationLatest`); `null` when none, or erased. */
+  readonly designation: string | null;
   /** Newest first: the live act, then superseded ones. */
   readonly history: readonly IdentityValidationHistoryEntry[];
   /** The LIVE act's note ciphertext (only it is ever decrypted). */
@@ -898,6 +901,7 @@ export async function readIdentityCheckDetail(
             updatedAt: kyc.updatedAt,
           },
     posting: posting ? { district: posting.district, workplaceName: posting.workplaceName ?? null } : null,
+    designation: await getMemberDesignationLatest(db, pariwarId, memberId),
     history: rows.map((r) => ({
       validationId: r.validationId,
       outcome: r.outcome,

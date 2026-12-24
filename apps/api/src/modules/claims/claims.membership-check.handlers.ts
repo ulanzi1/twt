@@ -285,6 +285,8 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
         kyc_route: claimDomain.membershipCheckKycRoute(kyc),
         // The district the route's permission check resolved — the deceased's latest posting (may be absent).
         latest_posting_district: request.nomineeNameCheckDistrict ?? null,
+        // Story 3.20 (`-633` Q3 B) — the deceased's latest designation; ⛔ in the audit line (a Tier 3 text).
+        latest_designation: await memberDomain.getMemberDesignationLatest(scopeTx.tx, pariwarId, claimRow.deceasedMemberId),
         live_check: live
           ? {
               check_id: live.checkId,

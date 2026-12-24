@@ -152,6 +152,8 @@ const EN: Record<string, string> = {
   'helpdesk.detail.loading': 'Loading the ticket…',
   'helpdesk.detail.notFound': 'Ticket not found.',
   'helpdesk.detail.thread': 'Reply thread',
+  // Story 3.20 (`2026-12-24-633` Q3 B; `-632` DL10) — approved by BigDev as drafted (2026-12-24).
+  'helpdesk.detail.memberDesignation': "Member's designation",
   'helpdesk.detail.routedTo': 'Routed to',
   'helpdesk.author.member': 'Member',
   'helpdesk.author.staff': 'Staff',

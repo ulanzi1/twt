@@ -248,6 +248,11 @@ export const MembershipCheckPreviewResponse = z
     kyc_route: MembershipCheckKycRoute,
     /** The deceased's latest posting district (plaintext) — may be absent. */
     latest_posting_district: z.string().nullable(),
+    /**
+     * Story 3.20 (`2026-12-24-633` Q3 B) — the deceased's LATEST designation (plaintext, Tier 3); `null` when none, or erased. The
+     * member's own writes are refused once a death report stands (`-424` Q2 (b) A), so "latest" is "as at the report" for them.
+     */
+    latest_designation: z.string().nullable(),
     live_check: MembershipCheckLiveCheck.nullable(),
     /** The approval gate's own answer for this claim right now. */
     gate: z.object({ passed: z.boolean(), reason: MembershipCheckWaitReason.nullable() }).strict(),

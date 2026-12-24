@@ -92,6 +92,9 @@ export const identityCheckEn = {
     joinedOn: 'Joined on',
     posting: 'Posting',
     noPosting: 'No posting on record',
+    // Story 3.20 (`2026-12-24-633` Q3 B) — approved by BigDev as drafted (2026-12-24).
+    designation: 'Designation',
+    noDesignation: 'No designation on record',
     history: 'Checks recorded',
     noHistory: 'Not checked yet',
     note: 'Note',

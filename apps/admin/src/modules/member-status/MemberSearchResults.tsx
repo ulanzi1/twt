@@ -49,7 +49,10 @@ export function MemberSearchResults({
               <span className="flex flex-col">
                 <span>{m.name ?? 'Name unavailable'}</span>
                 <span className="text-xs opacity-60">
-                  {m.maskedMobile ?? 'no mobile'} · <code>{m.memberId.slice(0, 8)}…</code>
+                  {m.maskedMobile ?? 'no mobile'}
+                  {/* Story 3.20 (`-633` Q3 B; DL10) — the designation, to tell apart two people with the same name; ⛔ a label. */}
+                  {m.designation !== null ? <span data-testid={`member-row-designation-${m.memberId}`}> · {m.designation}</span> : null} ·{' '}
+                  <code>{m.memberId.slice(0, 8)}…</code>
                 </span>
               </span>
               <span className="rounded bg-gray-100 px-2 py-0.5 text-xs">{m.state}</span>

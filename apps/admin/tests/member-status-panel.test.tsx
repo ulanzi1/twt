@@ -8,6 +8,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { MemberStatusPanel } from '../src/modules/member-status/MemberStatusPanel.js';
+import { MemberSearchResults } from '../src/modules/member-status/MemberSearchResults.js';
 
 function payload(over: Partial<MemberValidityPayloadDto> = {}): MemberValidityPayloadDto {
   return {
@@ -50,6 +51,7 @@ const identity: MemberSearchResultItem = {
   maskedMobile: '+91·····4210',
   aadhaarMasked: 'XXXX1234',
   verificationStrength: 'aadhaar_kyc',
+  designation: 'सहायक अध्यापक', // Story 3.20
   nomineeSummary: [],
   contributionSection: { status: 'producer_unavailable', producer: 'story-10-24' },
   claimSection: { status: 'producer_unavailable', producer: 'epic-6' },
@@ -64,6 +66,22 @@ describe('<MemberStatusPanel> (admin variant)', () => {
     const header = screen.getByTestId('identity-header');
     expect(within(header).getByText('Asha Devi')).toBeInTheDocument();
     expect(within(header).getByText('+91·····4210')).toBeInTheDocument();
+  });
+
+  it('Story 3.20 (`-633` Q3 B; DL10) — the identity header shows the designation; "—" when none', () => {
+    const { unmount } = render(<MemberStatusPanel payload={payload()} identity={identity} />);
+    expect(screen.getByTestId('identity-designation')).toHaveTextContent('सहायक अध्यापक');
+    unmount();
+    render(<MemberStatusPanel payload={payload()} identity={{ ...identity, designation: null }} />);
+    expect(screen.getByTestId('identity-designation')).toHaveTextContent('—');
+  });
+
+  it('Story 3.20 (DL10) — each search result shows the designation beside the mobile; nothing when none', () => {
+    const other = { ...identity, memberId: '22222222-2222-2222-2222-222222222222', designation: null };
+    render(<MemberSearchResults items={[identity, other]} selectedId={null} onSelect={() => undefined} />);
+    expect(screen.getByTestId(`member-row-designation-${identity.memberId}`)).toHaveTextContent('सहायक अध्यापक');
+    expect(screen.queryByTestId(`member-row-designation-${other.memberId}`)).toBeNull();
+    expect(screen.getByTestId(`member-row-${other.memberId}`).textContent).not.toContain('सहायक');
   });
 
   it('⭐ R13 (Story 3.16, DL12 (i)) — the KYC cell reads the label of EVERY strength — ⛔ the raw value, ⛔ a blank (the cell’s own test id is asserted)', () => {

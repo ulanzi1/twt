@@ -33,7 +33,7 @@ so in terms: the title is historical provenance; the live invariant is MEMBER-AU
 
 # Story 11b.6: In Memoriam Roll (member-authored visibility; the key's "consent-governed-revocable" is historical)
 
-Status: in-progress
+Status: review
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
@@ -652,15 +652,18 @@ The three verification findings below describe missing proof; the corresponding 
 
 **Disposition (BigDev, 2026-12-24):** option **2**, leave all six findings as action items. CR1-P1 through CR1-P6
 remain unchecked; no implementation patch applied. Story and sprint row return from `review` to `in-progress`.
+⇒ **RESOLVED 2026-12-24 (`bmad-dev-story 11b.6`, review continuation):** all six fixed, one commit each, every new leg RED on
+its mutant (Debug Log); `ci:local` 44/44 on `19182530d`. The sibling 429 fold in `/sahyog` and the Sahyog Vivran page is
+recorded as `11b.6-CR1-W1` / `-W2` in `deferred-work.md` (`afbec5426`, BigDev: *"yes, record it"*), ⛔ changed here.
 
-- [ ] [Review][Patch] **CR1-P1 (medium): Keep throttling distinct from an invalid query.**
+- [x] [Review][Patch] **CR1-P1 (medium): Keep throttling distinct from an invalid query.** ⇒ ✅ FIXED `df911ca3b` (2026-12-24, dev-story round 2; Debug Log).
   [`apps/public/src/lib/in-memoriam.server.ts:47`] — Every upstream 4xx becomes `reason: 'rejected'`; the page then returns
   HTTP 400 with “That request could not be read.” A valid request throttled by the route's `limits.search` (429) therefore
   receives query-error copy and loses the upstream `Retry-After`. Root reproduced the fetch result with a 429 response carrying
   `Retry-After: 60`. Reserve the invalid-query state for an actual 400; handle throttling with an appropriate retry status/header
   and keep it `no-store`. Unexpected upstream authorization/routing failures should use the outage path. Add a fetch/page
   regression for a valid request receiving 429. Source: Blind Hunter; AC3/AC4 error-state discipline.
-- [ ] [Review][Patch] **CR1-P2 (medium): Normalize optional visible text before joining the detail line.**
+- [x] [Review][Patch] **CR1-P2 (medium): Normalize optional visible text before joining the detail line.** ⇒ ✅ FIXED `859bcb47f` (2026-12-24, dev-story round 2; Debug Log).
   [`apps/api/src/modules/public-pages/handlers.ts:696`] — `.trim()` leaves Unicode format controls untouched. The existing
   staff workplace name validator accepts both an all-zero-width name (`U+200B`) and an interior bidi override (`U+202E`): root
   verified both through `AdminWorkplaceRenameRequest.safeParse`. Such a stored workplace survives the API's truthiness check;
@@ -668,27 +671,27 @@ remain unchecked; no implementation patch applied. Story and sprint row return f
   visible-text normalizer for district/workplace text (preserving meaningful script joiners), leaving an empty result absent.
   Add regressions for invisible-only and bidi-control workplace values and a legitimate joiner-bearing value.
   Source: Blind Hunter; AC2/AC5's absent-detail and faithful-render constraints.
-- [ ] [Review][Patch] **CR1-P3 (medium): Deliver AC1's forbidden-dependency source guard.**
+- [x] [Review][Patch] **CR1-P3 (medium): Deliver AC1's forbidden-dependency source guard.** ⇒ ✅ FIXED `d1895be13` (2026-12-24, dev-story round 2; Debug Log).
   [`packages/domain/tests/integration/pool/in-memoriam-roll.spec.ts:192`] — AC1 expressly promises a source-scan test pinning
   that the roll never reads `members.state` or the account overlay. No such guard exists in the new tests or elsewhere for
   `listInMemoriamRoll`. The current implementation avoids both, but the stated architectural regression fence is missing.
   Add the narrowly scoped guard with planted forbidden dependencies that prove it detects each change; comments naming
   the prohibited alternatives must not be mistaken for executable reads. Source: Acceptance Auditor; AC1.
-- [ ] [Review][Patch] **CR1-P4 (medium): Exercise the photo read's full finding outcome/scope matrix.**
+- [x] [Review][Patch] **CR1-P4 (medium): Exercise the photo read's full finding outcome/scope matrix.** ⇒ ✅ FIXED `985e03df6` (2026-12-24, dev-story round 2; Debug Log).
   [`apps/api/tests/integration/public-pages/sahyog-vivran-memorial-photo.spec.ts:278`] — The added photo test exercises only
   an innocent finding on the drive's own claim. The guilty, other-claim and flagged-only legs in the domain suite call
   `readPublicSahyogVivran`, never `readPublicMemorialPhotoTarget` or the photo endpoint. AC16 explicitly requires those
   cases for both reads. Extend the photo legs with presence controls: guilty on the own claim yields the same 404 bytes/headers
   as an unknown token; another-claim finding and a flag alone retain the photo. Keep the member-app parity assertion.
   Source: Acceptance Auditor; AC16. The shared fragment is currently wired correctly.
-- [ ] [Review][Patch] **CR1-P5 (medium): Prove candidate isolation with eligible rolls in two Pariwars.**
+- [x] [Review][Patch] **CR1-P5 (medium): Prove candidate isolation with eligible rolls in two Pariwars.** ⇒ ✅ FIXED `dbcac9725` (2026-12-24, dev-story round 2; Debug Log).
   [`packages/domain/tests/integration/pool/in-memoriam-roll.spec.ts:182`] — The roll helper and listed-member fixture
   hardcode Pariwar A. The “clause pinned by ANOTHER Pariwar” case checks clause correlation without an eligible B roll
   candidate, so it cannot prove that B's otherwise publishable entries are excluded from A's roll. Seed complete eligible
   members/drives/acceptances in both Pariwars and assert that each scoped read returns its own entry and excludes the other.
   Source: Acceptance Auditor; invariant family 3 **REAL GAP**, treated at the same severity as the other verification
   omissions. Current SQL has explicit tenant predicates and RLS; no cross-tenant leak was observed.
-- [ ] [Review][Patch] **CR1-P6 (low): Preserve the supplied year when formatting a month.**
+- [x] [Review][Patch] **CR1-P6 (low): Preserve the supplied year when formatting a month.** ⇒ ✅ FIXED `19182530d` (2026-12-24, dev-story round 2; Debug Log).
   [`apps/public/src/lib/in-memoriam-render.ts:47`] — `Date.UTC(year, ...)` maps years 0000–0099 into 1900–1999.
   Those years pass the transport pattern and the existing calendar-date check. Root reproduced
   `formatMonthYear('0099-03', 'en') === 'March 1999'`. Construct the UTC date without the two-digit-year special case
@@ -934,6 +937,35 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 11b.6`, 2026-12-24.
   | `33817020c` | `81b01a0bb` | test(11b.6): Task 8 - the instruments (AC11): a1 |
   | `80bab43f9` | `152847d34` | records(11b.6): dev-story complete - row in-prog |
 
+- **Review round 1 follow-ups (2026-12-24, `bmad-dev-story 11b.6`, review continuation; base `6bbe5a97c`).** One commit per
+  finding; every new leg proven RED by restoring the pre-fix code or a named mutant, then restored (`cmp`-checked).
+  · **CR1-P1 `df911ca3b`** — `fetchInMemoriam`: 400 ⇒ `rejected`; 429 ⇒ `throttled` + `retryAfterSeconds` (the upstream
+    `Retry-After` as 1–5 digits, else 60); any other 4xx ⇒ `bad_response` (outage). The page answers 429 + that header +
+    `no-store` + the outage words. NEW `apps/public/tests/in-memoriam-client.test.ts` (6); the built-server spec +3 (429, 403,
+    the 400 presence control). Pre-fix fetcher + page restored ⇒ 5 legs RED.
+  · **CR1-P2 `859bcb47f`** — the handler's district / workplace through `normalisePublicName` (⛔ `.trim()`). API spec +1 live
+    leg (U+200B-only workplace absent; U+202E/U+2066 removed from district and workplace; a ZWJ school name byte-for-byte).
+    RED pre-fix; a district-only mutant RED.
+  · **CR1-P3 `d1895be13`** — NEW `packages/domain/tests/pool/in-memoriam-roll-source-fence.test.ts` (13): the roll's CLOSURE by
+    the TS AST across relative imports (22 declarations today, through `claim/public-certificate-date.ts` and
+    `claim/death-certificate-approval.ts`), comments removed by the parser + SQL `--` comments; forbidden: the `members`
+    table, `member/overlay.ts` (its exports by name, its event strings, entering it). 8 planted reads caught, 3 non-reads
+    clean. Scanner mutants RED: no cross-module walk (4), no SQL-comment strip (1), no parser strip (1).
+  · **CR1-P4 `985e03df6`** — photo spec +3 legs through the PHOTO ROUTE and the PAGE: guilty on the own claim ⇒ unknown-token
+    bytes/headers (members' app unchanged); innocent + guilty on two OTHER claims ⇒ still served, then the own claim hides
+    it; a flag alone ⇒ still served. Mutants on `readPublicMemorialPhotoTarget` only: conjunct dropped (3 RED), member-keyed
+    (the other-claim leg RED), `flagged` counted (the flag leg RED).
+  · **CR1-P5 `dbcac9725`** — `seedListed` takes a Pariwar; +2 legs with a COMPLETE eligible roll in A and B (same district):
+    each scoped read is exactly its own (and the district filter); with RLS bypassed each is still its own. Mutant (both
+    explicit tenant predicates removed): the bypassed leg RED (other Pariwars' rows leak); the scoped leg stays green (RLS).
+  · **CR1-P6 `19182530d`** — `formatMonthYear` sets the year with `setUTCFullYear`; year 0000 ⇒ `null` (`Intl` has no year 0 —
+    it prints "1"). +1 leg; RED pre-fix (`March 1999`); the year-0 guard RED on its own mutant (`May 1`).
+  · ⚠ Local runs of the built-server spec need `?sslmode=disable` on `DATABASE_URL` (production mode turns SSL on) and run
+    outside the sandbox (`EPERM` otherwise — the review's note).
+  · **Gate:** `ci:local` **PASSED 44/44 on the first attempt** at `19182530d` on a FRESH `postgres:16.16-alpine` (port 5443,
+    its own container `twt-11b6-ci-pg`); `integration-tests` ran domain roll 29, API In Memoriam 11 + photo 14, the built-server
+    render 10; `a11y-axe` green. Local, ⛔ GitHub; ⛔ not pushed. `afbec5426` (records only, `deferred-work.md`) follows it.
+
 ### Completion Notes List
 
 - Story created by `bmad-create-story 11b.6` at `2962f5d28` — ultimate context engine analysis completed; comprehensive developer guide
@@ -953,6 +985,18 @@ Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 11b.6`, 2026-12-24.
   deferred-work dispositions, `11b.6-D1` / `-D4` closed, the Niyamavali / UX owed amendments) are Task 9's.
 - ⚠ **Landing note:** `origin/main` moved to `8c84557cb` during the build (6.22d landing records + `-629`). The branch needs a rebase
   before the fast-forward; `-627` is unique on every ref (`-628` is 13.6's branch, `-629` main's) — ⛔ renumber.
+
+- **Review continuation 2026-12-24 (Claude Opus 5.5):** CR1-P1 – CR1-P6 resolved —
+  ✅ Resolved review finding [medium]: CR1-P1 throttling distinct from an invalid query ·
+  ✅ Resolved review finding [medium]: CR1-P2 visible-text normalisation of the details ·
+  ✅ Resolved review finding [medium]: CR1-P3 AC1's forbidden-dependency source fence ·
+  ✅ Resolved review finding [medium]: CR1-P4 the photo read's full AC16 matrix ·
+  ✅ Resolved review finding [medium]: CR1-P5 two-Pariwar candidate isolation ·
+  ✅ Resolved review finding [low]: CR1-P6 the supplied year preserved.
+  Three runtime fixes (P1, P2, P6) and three proof-only items (P3, P4, P5 — tests only; the runtime code
+  was already correct, as the review said). Recorded, ⛔ fixed: `11b.6-CR1-W1` / `-W2` (the same 429 fold in `/sahyog` and the
+  Sahyog Vivran page — the latter's 404 carries an edge-cacheable header; inert, no edge). Task 9 stays open by its own text
+  (landing only); the branch needs no rebase today (`origin/main` still `8c84557cb`).
 
 ### File List
 
@@ -975,6 +1019,12 @@ M `packages/contracts/src/public-pages/{index,matrix}.ts`, `packages/contracts/p
 `apps/public/tests/a11y/{routes,stub-api,axe.pw}.ts`, `apps/public/tests/web-audit/web-audit.pw.ts`.
 **Copy / gates:** NEW `packages/i18n/locales/{hi,en}/in-memoriam.json`, `scripts/microcopy/in-memoriam.test.ts` · M `packages/i18n/src/catalog.ts`,
 `microcopy.yaml`, `friction-budget.md`.
+**Review round 1 follow-ups (2026-12-24):** NEW `apps/public/tests/in-memoriam-client.test.ts`,
+`packages/domain/tests/pool/in-memoriam-roll-source-fence.test.ts` · M `apps/public/src/lib/{in-memoriam.server,in-memoriam-render}.ts`,
+`apps/public/src/pages/in-memoriam.astro`, `apps/public/tests/in-memoriam-render.test.ts`,
+`apps/public/tests/integration/public-pages/in-memoriam-render.spec.ts`, `apps/api/src/modules/public-pages/handlers.ts`,
+`apps/api/tests/integration/public-pages/{in-memoriam,sahyog-vivran-memorial-photo}.spec.ts`,
+`packages/domain/tests/integration/pool/in-memoriam-roll.spec.ts`, `_bmad-output/implementation-artifacts/deferred-work.md`.
 
 ## Change Log
 
@@ -988,3 +1038,4 @@ M `packages/contracts/src/public-pages/{index,matrix}.ts`, `packages/contracts/p
 | 2026-12-24 | 1.5 | dev-story: Tasks 2–8 built and committed (`a68ef618d`, `969db30f1`, `108460176`, `b2abbb95c`, `8325ef6af`, `33817020c`) — the roll end to end, `-625` Q4 A and `-626` F2 A, the matrix surface + two ruled pairs, re-planted controls, a11y cases; two outage keys approved by BigDev; `ci:local` 44/44 on a fresh DB. Status `review`; Task 9 (landing records) open. |
 | 2026-12-24 | 1.6 | Second rebase onto `origin/main` `8c84557cb` (BigDev: "rebase it"); 22 commits replayed, content identical per commit; SHA map in the Debug Log. Status stays `review`. |
 | 2026-12-24 | 1.7 | Code review round 1: all three layers completed; 0 decisions, 6 patch items (five medium, one low), 0 deferred, 2 dismissed. BigDev selected option 2, leave as action items; CR1-P1 through CR1-P6 remain unchecked. Root reran 215 targeted tests across 14 files, all passed; full CI and the browser accessibility audit not re-run. Story and sprint row `review` → `in-progress`; records only. |
+| 2026-12-24 | 1.8 | Addressed code review findings — 6 items resolved (Date: 2026-12-24): CR1-P1 `df911ca3b`, CR1-P2 `859bcb47f`, CR1-P3 `d1895be13`, CR1-P4 `985e03df6`, CR1-P5 `dbcac9725`, CR1-P6 `19182530d`; every new leg RED on its mutant. `11b.6-CR1-W1` / `-W2` recorded in `deferred-work.md` (`afbec5426`, BigDev: "yes, record it"). `ci:local` 44/44 at `19182530d` on a fresh DB, first attempt. Status and sprint row `in-progress` → `review`; Task 9 (landing) open by its own text. Not pushed. |

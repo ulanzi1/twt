@@ -4,7 +4,7 @@ baseline_commit: 7253fb236
 
 # Story 6.22d: The fraud register's member ban — a Pariwar Admin refers, a trustee imposes, the Super Admin lifts; the ban ends every membership
 
-Status: review
+Status: in-progress
 
 <!-- v1.0 — created 2026-12-23 by `bmad-create-story 6.22d` in worktree `.claude/worktrees/6-22d-fraud-register-member-ban`, branch
 `story/6-22d-fraud-register-refer-impose-lift-and-member-ban`, cut from `origin/main` `36b872922` and fast-forwarded to `7253fb236`
@@ -588,6 +588,97 @@ person can join again on a new number. The bar at joining stays owed by this row
       on `TerminationNotice` and its plumbing (contracts error details, `otp.tsx`, `terminated.tsx`).
 - [x] **Task 10 — Gates (AC13)** and the story's records (File List, Completion Notes, Change Log).
 
+### Review Findings
+
+**Code review round 1 — 2026-12-24, `bmad-code-review`; BigDev selected the full review.**
+Reviewed `2962f5d28..fbe86e69b` in this story's worktree: 115 files, +10,414 / -298 lines. The story's
+frontmatter baseline predates its rebase; the current main ancestor excludes inherited Story 3.19b changes.
+Blind Hunter, Edge Case Hunter and Acceptance Auditor completed independently; the parent re-read the findings'
+call sites and guards and merged duplicates. **0 decision-needed, 8 patch, 0 defer, 3 dismissed.**
+All findings below are engineering corrections to the existing requirements; none changes a Panel ruling or needs
+a new Panel question (routing-template §0 applied). **Disposition: BigDev selected option 2, "Leave as action items"
+(2026-12-24). All eight findings remain unchecked; no implementation patches applied. Story and sprint row:
+`review → in-progress`; ledger `2026-12-24g`.**
+
+- [ ] [Review][Patch] **6.22d-CR1-P1 — HIGH: serialize restoration with imposition, including `key_only` memberships.**
+  [`packages/domain/src/member/moderation/write.ts:209`;
+  `apps/api/src/modules/fraud-register/handlers.ts:295`]
+  **AC7 / N7; invariant families 1 and 2.** A restore of an already-terminated membership can read no standing ban,
+  then pause before its projector reads the stream head. Imposition chooses `key_only`, records the key and member
+  marker and commits. Restoration resumes, reads the NEW head and appends the next version successfully: a standing
+  ban coexists with a restored membership. The ban subject lock does not cover the restore path; stream optimistic
+  concurrency does not reject this ordering. The reverse ordering also works if imposition pauses after its
+  re-confirmation and restoration commits before the imposed marker. Share serialization and re-check state under
+  it, preserving TR6's lock order; prove the competing operations with two real connections. **Source-verified
+  interleavings, independently identified by all three reviewers; not reproduced against a live DB in this review.**
+- [ ] [Review][Patch] **6.22d-CR1-P2 — MEDIUM: identify the affected member on register cards and referral rows.**
+  [`apps/admin/src/modules/fraud-register/FraudRegisterPage.tsx:368` and `:402`]
+  **AC11 / DL14; `-623` Q6 A.** Neither card type renders the supplied subject/member identity. In another Pariwar,
+  the ban card shows only a generic sentence, a count and the staff chain: the admin cannot tell whose membership
+  ended, even though the email directs them to the register "to see who." Render the permitted local membership
+  identity or a resolvable local member link; retain the origin-only restriction on reasons.
+- [ ] [Review][Patch] **6.22d-CR1-P3 — MEDIUM: associate the allowed-appeal mark with this ban's moderation acts.**
+  [`packages/domain/src/fraud-register/read.ts:120`]
+  **AC7 / AC11.** The EXISTS predicate matches any allowed `financial-fraud` appeal for the member, without tying
+  its action to the ban. Ban A imposed → appeal allowed → A lifted → member restored → new finding and ban B:
+  B immediately shows "appeal allowed — awaiting the Super Admin" using A's appeal. Sequential bans are allowed
+  once the previous one is lifted. Correlate the appeal to the current imposition, with a regression for two bans.
+- [ ] [Review][Patch] **6.22d-CR1-P4 — MEDIUM: keep older standing bans reachable beyond the first 500 records.**
+  [`packages/domain/src/fraud-register/read.ts:86`]
+  **AC6 / AC11.** The register silently selects only the newest 500 bans, including lifted and declined history;
+  its contract and page offer no cursor, filter or direct lookup. With 500 newer visible records, an older standing
+  ban disappears together with its only console Lift control. Provide a way to reach every actionable record and
+  test the 501-record boundary. This is a source-verified capacity boundary, not a claim about today's row count.
+- [ ] [Review][Patch] **6.22d-CR1-P5 — MEDIUM: use each affected Pariwar's dwell in the imposition re-confirmation.**
+  [`packages/domain/src/fraud-register/memberships.ts:123`;
+  `apps/admin/src/modules/fraud-register/i18n-en.ts:70`]
+  **AC4 / `-099` Q4.4.** The late fix supplies only the origin's dwell, then describes "Each membership" with that
+  number. Origin A at 7 days and affected B at 14 days are both described as 7 days. Carry and render the relevant
+  per-Pariwar policy facts, preserving the separate past-dwell list and the unprovisioned-policy case. The old
+  completion note saying the past-dwell list is absent is superseded by `f1479aced`; that fixed issue is not reopened.
+- [ ] [Review][Patch] **6.22d-CR1-P6 — MEDIUM: make the referral audit atomic with the referral as AC3 requires.**
+  [`apps/api/src/modules/fraud-register/handlers.ts:198` and `:211`]
+  **AC3; invariant family 8.** The referral commits before the best-effort audit is emitted. A failed audit leaves
+  the referral committed, and a replay skips emission permanently. AC3 explicitly requires the ban row, referred
+  step and audit in one transaction; AC4's stated post-commit audit exception concerns imposition. Persist the
+  referral audit durably with the mutation and test an audit failure and replay.
+- [ ] [Review][Patch] **6.22d-CR1-P7 — MEDIUM: complete the required documentation of the core tenant bypasses.**
+  [`packages/domain/src/fraud-register/persist.ts:60`;
+  `packages/domain/src/fraud-register/memberships.ts:2`;
+  `apps/api/src/modules/fraud-register/handlers.ts:13`]
+  **Invariant family 9 — REAL GAP.** These comments explain the service-pool reads and cross-Pariwar hopping,
+  and `-622` authorizes the behavior, but they omit the checklist's explicit DELIBERATE block and re-examination
+  trigger. Document the authorized bypass, its bounds and when to revisit it, as the new jobs/outbox code already
+  does. This is a documentation correction, not an allegation that the cross-Pariwar operation lacks authority.
+- [ ] [Review][Patch] **6.22d-CR1-P8 — LOW: preserve unique evidence-row keys across action changes.**
+  [`apps/admin/src/modules/member-status/TerminationGroundsFields.tsx:98` and `:222`]
+  **DL6's regression constraint.** Add evidence under Terminate, switch to Restore, switch back to Terminate,
+  then add evidence. Parent state preserves the first row, but the remounted extracted component resets its
+  counter to zero, creating duplicate React keys. Allocate keys with the evidence state or derive a non-colliding
+  key from the retained rows. The duplicate-key condition is source-verified; downstream DOM corruption was not
+  demonstrated, so this finding is LOW.
+
+**Verification in this review:** 112 existing tests passed across 10 files: admin 56 (fraud register, client,
+reserved reason and unchanged moderation strip); API 28 (error codes, standing-flag lockstep and audit sink);
+jobs 28 (moderation notices, email no-decision fence and identity-read fence). These were run with DATABASE_URL
+explicitly empty. No live-DB reproduction, full CI run or device pass is claimed. The Edge Case Hunter's scratch
+reproduction writes were aborted before dispatch; it created no database fixtures. Existing development-time
+live-DB results above remain their original attestations, not re-attested results from this review.
+
+**Touched invariant families:** 1/2 REAL GAP (P1; also add competing ban-writer execution coverage, rather than only
+the existing lock-possession probe); 3 covered by route prehandlers, scoped domain checks and the existing denial
+legs in `writers.spec.ts` / `fraud-register-routes.spec.ts`; 4 covered by construction (ban id on member-stream
+markers, same transaction); 5 covered by `fraud-register-bans-policy-regression.spec.ts`; 6 covered by explicit
+field selection, origin-only reasons, server-snapshotted displays and the warm-cache lift leg in
+`moderation-validity.spec.ts`; 8 REAL GAP (P6); 9 REAL GAP (P7); 10 covered by the disclosed landing/go-live
+obligations and unreachable paths; 11 covered by the story's policy-meaning statements and `-623`, subject to
+P1's enforcement gap; 12 covered by scoped resource ids, server-read membership sets and terminal-decision guards;
+13 covered by actual handlers, native labels, persistent status text and alert errors. Family 7 untouched.
+
+**Dismissed (3):** misclassification of a pre-existing ordinary `financial-fraud` termination (the code is new);
+a stale-person-key scenario requiring a nonexistent production mobile-change writer; a role-scope finding requiring
+an unsubstantiated malformed grant. Duplicate reports of the retained findings were merged, not counted as dismissals.
+
 ## Dev Notes
 
 ### Traps
@@ -853,6 +944,7 @@ sweep, ADR-0052, the fence widening) and Task 8's admin page (+ the `Termination
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-24 | 1.10 | Code review round 1 (`bmad-code-review`, full, `2962f5d28..fbe86e69b`): all three layers completed; 0 decision-needed, 8 patch (1 high, 6 medium, 1 low), 0 defer, 3 dismissed. BigDev selected option 2, "Leave as action items"; `6.22d-CR1-P1`–`P8` remain unchecked in Review Findings. No implementation patches; 112 targeted existing tests passed, no live reproduction / full CI / device pass claimed. Story and sprint row `review → in-progress`; ledger `2026-12-24g`. Records uncommitted and not pushed. |
 | 2026-12-23 | 1.0 | Created by `bmad-create-story 6.22d` in its own worktree, traced at `7253fb236`: G1–G16; N1–N8; DL0–DL14 PROPOSED; PQ1–PQ4 + TL1–TL2 for ONE note; AC1–AC13. Row `backlog → ready-for-dev`; ledger `2026-12-23k` (`i` and `j` are 3.19b's, on its branch). |
 | 2026-12-23 | 1.1 | Validated (`bmad-create-story validate 6.22d`, BigDev: "all"; three read-only verifiers + author, re-traced at `7253fb236`). 10 critical, 21 should-fix, 8 low applied. Critical: the decision id `-621` and ledger `i` were 3.19b's (creation commit amended before any push); the reason code — a terminate-only new ground broke the suspend step and `-099` cl. 1 ⇒ PQ4 A now the ratified §8.5 ground 3 *"financial fraud"* (`appliesTo` both, `ordinarilyResultsIn` the Panel's, reserved to the ban path); the PQ4 line *"barred you from joining again"* was untrue (G10) and the bar at joining is THIS row's (`-438` item 1; `6-22e` is filers only, `-240` cl. 2) ⇒ DL12 rewritten, TL3 added; the ban line moved to NEW notice / status keys; the membership set read on `servicePool` before the tx with per-Pariwar encryption and in-tx re-confirmation (G6); the register's RLS rebuilt (two Pariwar columns, 0192 read shape); the F5 email on a new outbox + ADR (G17); the multi-Pariwar loop in the API handler (DL15, G2); DL7's appeal half moved to PQ3 (`-121` cl. 10, F4 A's "What changes"; option D added); `-477` Q1 B's *"until the ban is decided"* vs the rejected C ⇒ PQ5; F5 B's *"One admin per Pariwar"* ⇒ PQ6. Should-fix and low: route prefix `/api/v1/p/:pariwarId/admin/…`; DL4 refer / lift separation with `holdsPariwarRole`; the suspend step's ciphertexts, notices and audit; the door keyed on ANY ban; the restore guard in the domain as a leaf; DL5 covers lift and the spike's tables; human-actor `COVERAGE_SET`, audit-sink union, error-code pin; ungated nav link; G4's full reader list and a direct ordering assertion; the 55P04 enum rule; FK cascade actions and a step-order trigger; the erasure scrub's reachability; per-state handling of keyed memberships; DL1's `subject_kind` for `6-22e`; PQ1 / PQ2 evidence (`-099` cl. 2 and cl. 4); Task 0.5's owed records and roster predecessors; the enqueue-pinning test before DL6's extraction; a second finding's 409; the stale `claim_fraud_investigation_steps.ts` doc-block; a holder-set test; citation corrections (`-121`, `-127`, `-438` item 5, `-240` cl. 2, the transcriber's note); a new jobs Task; G17 added; AC14 added. Then a fix-diff review of this rewrite (3 HIGH / 14 MEDIUM / 13 LOW, all the pass's own) applied: the origin's reasons would have reached Pariwar B through its ordinary moderation history (AC4 now writes fixed lines there); the ban's member copy is chosen from a NEW `fraud_ban_standing` special flag and a `banned` field on `TerminationNotice` (no input carried it); the suspension step's ground is at odds with §8.2 / §8.5 (PQ4 cost); lift exclusions beyond the imposer moved to a new PQ7 (the actor chain is the Panel's); PQ3's ONE FACT no longer asserts that a restore is re-joining; `-590` / `-620` taken out of the "unless PQ5" clauses; the Q4.2 re-confirmation reworded per Pariwar's dwell; the bans table gains `subject_mobile_blind_index`; outbox and recipient reads run during the hop; the `COVERAGE_SET` entry shape; AC14 split into owed-before vs written-with-evidence; `reasonCodes()` keeps the code with `reserved_to`; the notice variant derived in the worker from the reserved code; citations to `-097` cl. 10 and `-561` (1); `-238`'s §8.8 narrowing labelled the transcriber's reading; `-099` cl. 2 quoted exactly; refusal audit types; the holder-set test shape; `holdsPariwarRole` to `rbac-grants/`; double negatives removed. |
 | 2026-12-23 | 1.2 | DL0–DL15 ANSWERED, all A as recommended (BigDev: *"apply all and commit"*, confirmed as "DL0–DL15 as recommended"); author-commit `-622` (`1460b9aff`, ALONE). Task 0.2 and 0.4 done. The DL heading, the letters line and TL1 / TL3's conditional wording updated; nothing else changed (the ACs, Tasks and Policy meaning were already written to the A options). Still owed before code: the Panel note (Task 0.3, PQ1–PQ7 + TL1–TL3, Hindi to BigDev first) and the records of Task 0.5. Row stays `ready-for-dev`. |

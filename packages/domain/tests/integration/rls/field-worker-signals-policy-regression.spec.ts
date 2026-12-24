@@ -248,6 +248,37 @@ describe.skipIf(!hasDatabase)('field_worker_signals table + RLS policy regressio
     }
   });
 
+  // Story 13.6 code review (migration 0247) — `reviewed_at` is the I7 floor and the DATABASE's word, never the writer's. The CONTROL is the
+  // ordinary review (`now()`), admitted by the same function (and, at the boundary, a stamp EQUAL to `opened_at`).
+  it('I7 (0247) — as twt_app a review stamped in the FUTURE or BEFORE the pattern was opened is refused (P0001) and the pattern stays OPEN; the review at now() (and at opened_at) is admitted', async () => {
+    const { client } = getTx();
+    const a = await seed(client, PARIWAR_A);
+    const at = (expr: string): string => REVIEW_SETS.replace('reviewed_at = now()', `reviewed_at = ${expr}`);
+    for (const expr of ["now() + interval '1 second'", "now() + interval '30 days'", "clock_timestamp() + interval '1 minute'", "now() - interval '1 second'", "now() - interval '1 year'"]) {
+      const e = await tryUpdate(client, a.signalId, at(expr));
+      expect(e?.code, expr).toBe('P0001');
+      expect(e?.message, expr).toContain(`${PREFIX} — a review is stamped by the database clock`);
+    }
+    // The refusals changed nothing: still OPEN, no review column set.
+    const still = await client.query<{ status: string; reviewed_at: Date | null }>('SELECT status, reviewed_at FROM field_worker_signals WHERE signal_id = $1', [a.signalId]);
+    expect(still.rows[0]).toEqual({ status: 'open', reviewed_at: null });
+    expect(await tryUpdate(client, a.signalId, at('opened_at'))).toBeNull(); // CONTROL — the boundary (reviewed_at = opened_at) is admitted
+  });
+
+  it('I7 (0247) — CONTROL: the ordinary review (reviewed_at = now()) is admitted, and the row then reads back reviewed; the guard function carries both bounds', async () => {
+    const { client } = getTx();
+    const a = await seed(client, PARIWAR_A);
+    expect(await tryUpdate(client, a.signalId, REVIEW_SETS)).toBeNull();
+    const row = await client.query<{ status: string; same: boolean }>(
+      'SELECT status, reviewed_at = now() AS same FROM field_worker_signals WHERE signal_id = $1',
+      [a.signalId],
+    );
+    expect(row.rows[0]).toEqual({ status: 'reviewed', same: true });
+    const fn = await client.query<{ src: string }>("SELECT prosrc AS src FROM pg_proc WHERE proname = 'field_worker_signals_reject_unguarded_write'");
+    expect(fn.rows).toHaveLength(1);
+    expect(normalise(fn.rows[0]!.src)).toContain('new.reviewed_at < old.opened_at or new.reviewed_at > now then');
+  });
+
   it('I6 — an OPEN pattern changes only by its review: its numbers, window and worker are immutable; a review carrying the scrub stamp is refused', async () => {
     const { client } = getTx();
     const a = await seed(client, PARIWAR_A);

@@ -183,6 +183,29 @@ describe.skipIf(!hasDatabase)('Story 13.6 — the pattern store (live)', () => {
     expect(fw).toEqual({ current_state: 'active', v: 3 });
   });
 
+  it('I7 (0247) — reviewSignal stamps the DATABASE clock (reviewedAt = the transaction’s now(), ≥ opened_at); a hand-written future or pre-opening stamp, as twt_app, is refused by the guard and the pattern stays reviewable', async () => {
+    const { client } = getTx();
+    const w = await workerWithCode(client, A, code());
+    const s = await open(A, w);
+    await enterAppScope(client, A);
+    for (const stamp of ["now() + interval '1 hour'", "now() - interval '1 hour'"]) {
+      await client.query('SAVEPOINT stamp');
+      const err = (await caught(() =>
+        client.query(
+          `UPDATE field_worker_signals SET status = 'reviewed', reviewed_at = ${stamp}, reviewed_by = gen_random_uuid(), reviewed_by_display = 'X', outcome = 'has_reason', note_ciphertext = 'v1:x' WHERE signal_id = $1`,
+          [s],
+        ),
+      )) as { code?: string; message: string };
+      await client.query('ROLLBACK TO SAVEPOINT stamp');
+      expect(err.code, stamp).toBe('P0001');
+      expect(err.message, stamp).toContain('a review is stamped by the database clock');
+    }
+    const done = await review(A, w, s); // CONTROL — the domain's own write is admitted by the same guard
+    const clock = (await client.query<{ n: Date; opened: Date }>('SELECT now() AS n, (SELECT opened_at FROM field_worker_signals WHERE signal_id = $1) AS opened', [s])).rows[0]!;
+    expect(done.reviewedAt.getTime()).toBe(clock.n.getTime());
+    expect(done.reviewedAt.getTime()).toBeGreaterThanOrEqual(clock.opened.getTime());
+  });
+
   it('a scrubbed review (row 13-1e’s shape — owner, triggers off) reads back with a NULL note', async () => {
     const { client } = getTx();
     const w = await workerWithCode(client, A, code());

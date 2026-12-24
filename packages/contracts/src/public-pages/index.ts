@@ -18,6 +18,9 @@
 export * from './abuse-rules.js';
 export * from './directory.js';
 export * from './gate.js';
+// Story 11b.6 — the public In Memoriam roll transport DTO. The FOURTH collection-returning public-pages route; it
+// shares the deep-pagination horizon and the page-size cap, and carries ⛔ no total (`hasMore` instead).
+export * from './in-memoriam.js';
 export * from './matrix.js';
 // Story 11b.1 — the public Sahyog Drive transport DTO. The SECOND collection-returning public-pages
 // route, and Epic 11b's first. It SHARES the deep-pagination horizon with the directory rather than

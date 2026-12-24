@@ -93,8 +93,15 @@ describe('AC8 — a workplace is ⛔ never public', () => {
     expect(count(directoryPublication as Record<string, unknown>)).toBeGreaterThan(0);
   });
 
-  it('⛔ a public-pages contract (the directory, Sahyog, the gate, the matrix) carries a workplace / school / udise key', () => {
-    expect(forbiddenKeysIn(publicPages as Record<string, unknown>)).toEqual([]);
+  // ⭐ Dated 2026-12-24 (Story 11b.6, AC2 (iv)): Trustee-ratified `2026-12-24-625` Q3 publishes the member's school / office
+  // on In Memoriam ONLY — it supersedes `-330` SW2's "⛔ never public" THERE and nowhere else. ⇒ the assertion is narrowed
+  // to an EXACT allow-list of the In Memoriam entry's one key (and the response that carries the entry): any OTHER public
+  // contract gaining a workplace / school / udise key still fails here. ⛔ Not an `arrayContaining` — an exact list.
+  it('⛔ a public-pages contract (the directory, Sahyog, the gate, the matrix) carries a workplace / school / udise key — In Memoriam excepted by ruling', () => {
+    expect(forbiddenKeysIn(publicPages as Record<string, unknown>).sort()).toEqual([
+      'PublicInMemoriamEntry.workplaceName',
+      'PublicInMemoriamResponse.workplaceName',
+    ]);
   });
 
   it('⛔ a directory-publication contract carries one either', () => {

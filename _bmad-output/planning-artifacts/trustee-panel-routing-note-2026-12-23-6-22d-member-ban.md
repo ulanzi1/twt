@@ -39,10 +39,22 @@ is told (21 November). We build all of them as you ruled them.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED (relayed 2026-12-24) — Q1 B, Q2 A, Q3 A, Q4 A, Q5 A, Q6 A, Q7 A (`-623`, Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. ⭐ Everything below is then kept **unedited** as the questions **as they were put**.
+> **The ruling, verbatim as relayed by BigDev:** *"by DR and KB"* / *"Q1 B, Q2 A, Q3 A, Q4 A, Q5 A, Q6 A, Q7 A"*. Recorded as Decision
+> `2026-12-24-623` (committed alone `fe2300023`). When the Panel decided, and by what channel, is ⛔ recorded.
+> **What it says:** every answer is the suggestion. Q1 B — the trustee may decline, with written reasons; the Pariwar Admin must refer
+> (narrows `-238`'s relayed *"will be … banned"*, by the Panel). Q2 A — the imposing trustee's one act ends every membership at once, the
+> member's own included. Q3 A — an allowed appeal goes before the Super Admin; a trustee gives a membership back only after a lift.
+> Q4 A — the rulebook's ground "financial fraud", used only for a ban, ordinarily resulting in suspension (confirmed by choosing the row as
+> put; ⛔ separate word relayed), plus the ban line; the ENGLISH is ratified, the Hindi is BigDev's (approved 2026-12-23). Q5 A — the lock
+> stays for ever. Q6 A — every Pariwar Admin of another affected Pariwar is emailed and sees who and when, ⛔ why (widens `-480` F5 B's
+> *"One admin per Pariwar"*, by the Panel). Q7 A — only the imposing trustee may not lift. Story 6.22d builds exactly this (`-622`); ⛔ AC,
+> Task or DL change. **Not covered by the ruling:** the "Told" items (silence is ⛔ approval; `6.22d-D1`, `6.22d-F3` stay OPEN); the Hindi
+> of the built keys; the step-up in production; go-live (roster Row 75 (b)–(g)). ⚠ This note's *"as built"* meant **specified in Story
+> 6.22d** — at the send and at the ruling ⛔ code existed (`-623`).
+> *(Written 2026-12-23 for Story 6.22d; sent to the Panel by BigDev 2026-12-23.)* Everything below is the questions **as they were put**,
+> unedited.
 
 ---
 

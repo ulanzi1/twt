@@ -83,7 +83,7 @@ Admin may lift it"*) exists as a record, cannot be imposed or lifted by one pers
 ⚠ **What this story does NOT yet guarantee (say so wherever it is described):** a banned person can still join again on a NEW mobile
 number (`-477` Q3 C's accepted cost — and no planned row ends it, TL3); and the in-app copy and the decline / termination / appeal /
 lock / disclosure behaviours are built to the SUGGESTED answers of PQ1–PQ7 and go live only when the Panel has ruled them (DL0, the new
-roster row).
+roster row). *(2026-12-24: RULED — every PQ as suggested, `-623` (Trustee-ratified, DR + KB; `fe2300023`, alone); go-live still waits on Row 75 (b)–(g).)*
 
 ## The rulings this story builds on (quote, never paraphrase)
 
@@ -115,7 +115,8 @@ roster row).
 | `-438` item 1 (6.22 DL0) | this row: *"refer → impose → lift (with decline arms), termination through `moderateMember`, the ban, **the bar at joining**, the register page, the member screen"*; *"`6-22d` mints its own keys"* (item 5, outside `-210`'s delegated mint, the `-421` QE6 / `-433` QE2 precedent; `-598` item 12 likewise); DL9 (c): a guilty member's later death reports skip the intake door — owed here | Author-commit |
 | `-597` item 5 | the Trustee Panel is DR and KB *"as of now"* — two `trustee_panel` accounts | Trustee-ratified |
 | `-210` cl. 2 | ⛔ delegated: *"anything touching `PERMISSION_CATALOG_VERSION`, a role, or a permission key"*; a member-visible reason code also fails its condition (b) (*"no member-facing behaviour"*) ⇒ PQ4 | Trustee-ratified |
-| **NOT ruled** | PQ1 decline · PQ2 who terminates and how · PQ3 what an allowed appeal gives back · PQ4 the ground and what the member is told · PQ5 whether the locks outlast the ban's decision · PQ6 who in the other Pariwar learns what · PQ7 who may not lift | ⇒ PQ1–PQ7 |
+| **NOT ruled** | PQ1 decline · PQ2 who terminates and how · PQ3 what an allowed appeal gives back · PQ4 the ground and what the member is told · PQ5 whether the locks outlast the ban's decision · PQ6 who in the other Pariwar learns what · PQ7 who may not lift | ⇒ PQ1–PQ7 *(2026-12-24: RULED, next row)* |
+| `-623` (2026-12-24) | *"by DR and KB"* / *"Q1 B, Q2 A, Q3 A, Q4 A, Q5 A, Q6 A, Q7 A"* — PQ1 B, PQ2 A, PQ3 A, PQ4 A (incl. `ordinarilyResultsIn` = suspension, by choosing the row as put; English ratified, Hindi BigDev's), PQ5 A, PQ6 A, PQ7 A; narrows `-238`'s relayed *"will be … banned"* (PQ1) and widens `-480` F5 B's *"One admin per Pariwar"* (PQ6), by the Panel | Trustee-ratified (DR + KB) |
 
 No decision after `-480` through `-621` names this row or changes its scope (governance pass; `-501` DL10 mentions the fraud register
 without naming the row). No Panel note after 2026-11-21 routes here.
@@ -154,7 +155,8 @@ without naming the row). No Panel note after 2026-11-21 routes here.
   HOME Pariwar —
   `-477` Q6 A accepted that cost only for *"Pariwars where they did nothing"* ⇒ PQ2.
 
-Re-write these sentences with the build if any PQ is ruled differently from its suggestion (Task 0.2 / 0.3).
+Re-write these sentences with the build if any PQ is ruled differently from its suggestion (Task 0.2 / 0.3). *(2026-12-24: every PQ
+ruled as suggested — `-623`; these sentences stand.)*
 
 ## ⭐ The invariants
 
@@ -289,6 +291,9 @@ is RED.
 | **DL15 — Where the multi-Pariwar loop lives** | The domain cannot compute G2's inputs | **A** — the API handler orchestrates: pre-read and encrypt outside the tx; inside it, per membership: hop → re-confirm → `produceContributionFacts` / `resolveModerationDwellPolicy` / `getMemberStateAt` under THAT scope → `moderateMember` ×2. The domain owns the register writers (`referFraudBan`, `recordFraudBanImposed`, `declineFraudBan`, `liftFraudBan`) and the leaf read. **B** — the domain writer takes an injected `snapshotFor({pariwarId, memberId}, tx)` and a `rejoinPermittedAt` per membership. | A puts a transaction loop in an API handler (as `performAction` already owns its scope tx). B spreads one act's inputs across an injection seam. |
 
 ## Panel questions — ONE note at Task 0.3 (WRITTEN; BigDev sends)
+
+> ✅ **RULED (relayed 2026-12-24):** PQ1 **B**, PQ2–PQ7 **A** — every one the suggestion and what each "*Built:*" line below specifies (⛔ code yet); `-623` (Trustee-ratified, DR + KB; `fe2300023`, alone).
+> The options below are kept as they were put.
 
 Write from `_bmad-output/planning-artifacts/trustee-panel-routing-note-TEMPLATE.md` **by path, never copied**, as
 `trustee-panel-routing-note-2026-12-23-6-22d-member-ban.md` (date = the day written): plain question first, THE ONE FACT, options with an
@@ -532,6 +537,9 @@ person can join again on a new number. The bar at joining stays owed by this row
         story's PQ1–PQ7 in order; Q4's Hindi approved word for word by BigDev (*"Approve as drafted"*). The SENT line is BigDev's act
         ([[feedback_shown_to_panel_means_sent]]). ✅ SENT 2026-12-23 (BigDev: *"note sent"*; SENT line `dd41d8b00`, ALONE); ⛔ ruled
         yet — when ruled: transcribe into the note's ruling block and a new Trustee-ratified decision, then amend this story (above).
+        ✅ RULED (relayed 2026-12-24, BigDev: *"by DR and KB"* / *"Q1 B, Q2 A, Q3 A, Q4 A, Q5 A, Q6 A, Q7 A"*): Decision
+        `2026-12-24-623` (Trustee-ratified, `fe2300023`, ALONE); the note's ruling block filled (body unedited). Every answer is the
+        suggestion ⇒ ⛔ AC, DL, N or Task body changes; Task 0.4's reason code *"AS BUILT pending PQ4"* is now as ruled.
   - [x] 0.4 Decision (author-commit, the next free id READ LIVE — `-622` at validation): DL answers, the four keys and catalog bump (the
         `-438` item 5 / `-598` item 12 precedent; `-210` cl. 2 excludes keys from its delegation), the reason code and its
         `ordinarilyResultsIn` AS BUILT pending PQ4. Stage in the scratchpad first; anchor the insert on `^### Decision` (the preamble
@@ -688,3 +696,4 @@ One peer session active (`twt-e7`, interactive). Worktree `.claude/worktrees/3-1
 | 2026-12-23 | 1.3 | Task 0.3 done: the Panel note `trustee-panel-routing-note-2026-12-23-6-22d-member-ban.md` WRITTEN from the template (`27d63aab3`, committed ALONE), ⛔ sent; Q1–Q7 = PQ1–PQ7, three told lines = TL1–TL3; Q4's Hindi (ground A, the ban line, ground B) approved word for word by BigDev; every E4 command re-run non-empty. Still owed before code: Task 0.5's records; the SENT line when BigDev sends it. |
 | 2026-12-23 | 1.4 | Task 0.5 done (the OWED half, per AC14): roster Row 75 `fraud-register-member-ban-live`, `deferred-work.md` `6.22d-D1` and `6.22d-F3` with dated lines on 6.22 DL9 (c), the 6.22 Q1 and Q3–Q6 items and 3.13 DL10, and the `epics.md` Story 6.22d entry; Task 0.6 ticked. Left for the landing commit: RD5's line, `6.22d-D2` / `D3`, 6.22 DL9 (c)'s closure line. Task 0 complete except the note's SENT line (BigDev's act). |
 | 2026-12-23 | 1.5 | The Panel note SENT (BigDev: *"note sent"*); its SENT line `dd41d8b00` committed ALONE (channel, time and the text as sent not recorded; E4 re-run after the send, 20 commands, all returned text). Roster Row 75 (a) dated: SENT, ⛔ ruled. Task 0 complete. |
+| 2026-12-24 | 1.6 | The Panel RULED PQ1 B, PQ2–PQ7 A — `-623` (Trustee-ratified, DR + KB; `fe2300023`, alone); every answer is the suggestion, so no AC, DL, N or Task body changed — dated RULED lines only (the NOT-guarantee paragraph, the rulings table, Policy meaning, the Panel-questions header, Task 0.3). The note's ruling block filled; roster Row 75 (a) ✅ MET ((b)–(g) open); dated lines on the 6.22 Q1 and Q3–Q6 items and the 6.22d deferred-work header; ledger `2026-12-24c`. The branch is NOT rebased (15 behind `origin/main` `2962f5d28`) — Task 0.1's preflight does that. Row stays `ready-for-dev`. |

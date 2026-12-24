@@ -2616,11 +2616,12 @@ a production build, the browser console (⛔ captured), the member app.
   **(f)** ⏳ OPEN — predecessor: roster Row 68 leg (e) MET — the Trustee Panel's own `trustee_panel` accounts exist at each Pariwar (the imposer must hold the grant AT the finding's Pariwar — `-622` item 5).
   **(g)** ⏳ OPEN — Story 6.22d landed with its live-DB legs as the application role, its one-transaction spike green (or its fallback taken with BigDev — `-622` item 6), and its records (RD5 "not triggered", `6.22d-D2` / `D3`, 6.22 DL9 (c)'s closure line) written with that evidence.
 - **target_date:** before the first `fraud_register_ban_steps` row in a production environment (relative-to-fact).
-- **current_status:** `open` — (a)–(g) ⏳ OPEN at creation.
+- **current_status:** `open` — (a)–(g) ⏳ OPEN at creation. 2026-12-24: (a) ✅ MET (`-623`); (b)–(g) ⏳ OPEN.
 - **closure_evidence_link:** (empty)
 - **missed_target_escalation_log:** (empty)
 - **cross_story_discharge_path:** (a) the Panel, then Story 6.22d (or a follow-up row) building any difference; (b) whoever closes deferral R4 (it also gates Row 47); (c) BigDev at Story 6.22d's landing; (d) BigDev; (e) Row 47's own path; (f) Row 68's own path; (g) Story 6.22d.
 - **notes:** "6-22d `done`" ≠ "a member can be banned in production". ⚠ Even when this row closes, a banned person can still join on a NEW mobile number: the bar at joining is owed as `deferred-work.md` `6.22d-D1`, with a trigger no planned row fires (the note's Told 3) — this row does ⛔ gate on it, because the Panel accepted that cost (`-477` Q3 C).
   - **2026-12-23 — (a): the note SENT, ⛔ ruled** (BigDev: *"note sent"*; SENT line `dd41d8b00`). ⏳ (a) stays OPEN until the Panel rules Q1–Q7 and any difference is built.
+  - **2026-12-24 — leg (a) ✅ MET** ([`-623`](../../.decision-log.md#decision-2026-12-24-623), Trustee-ratified, DR + KB): the Panel ruled **Q1 B, Q2 A, Q3 A, Q4 A, Q5 A, Q6 A, Q7 A** — every answer is the note's suggestion, so ⛔ answer differs from what Story 6.22d builds (`-622`) and the "any difference built and landed" half is empty. ⚠ The note's *"as built"* meant specified: ⛔ code exists yet — building it and landing it is leg **(g)**, which stays OPEN with (b)–(f). The note's ruling block is filled (body unedited). Row 75 stays `open`.
 
 ---

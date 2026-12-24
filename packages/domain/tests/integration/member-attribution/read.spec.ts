@@ -25,7 +25,8 @@ import {
   type AttributedLine,
   type ResolveRouteClosed,
 } from '../../../src/member-attribution/index.js';
-import { healthFormFilledSql, nomineesGivenSql, termsAcceptedSql, workplaceGivenSql } from '../../../src/member-attribution/read.js';
+import { designationGivenSql, healthFormFilledSql, nomineesGivenSql, termsAcceptedSql, workplaceGivenSql } from '../../../src/member-attribution/read.js';
+import { getMemberDesignationLatest, recordMemberDesignation } from '../../../src/member/designation.js';
 import { getMemberPostingLatest } from '../../../src/member/posting.js';
 import { memberStateMachine, type MemberLifecycleState } from '../../../src/member/state.js';
 import { getMemberNominees } from '../../../src/nominee/declaration-read.js';
@@ -49,6 +50,8 @@ interface Person {
   /** Story 13.3f — the checklist's record steps (seeded through the shared helpers; `tx` required). */
   readonly tc?: 'valid' | 'revoked' | 'marketing_only' | 'granted_in_future' | 'revoked_in_future';
   readonly posting?: boolean;
+  /** Story 3.20 (`-633` Q5 A) — a designation written the way production writes it; `erased` = written, then erased (NULL). */
+  readonly designation?: 'given' | 'erased';
   readonly nominees?: boolean;
   readonly medical?: boolean;
   /** The LIVE identity act: `not_confirmed` for `reason` (decided an hour ago), and optionally a set of photos sent AFTER it. */
@@ -143,7 +146,7 @@ async function seedPerson(client: pg.PoolClient, p: string, o: Person, tx?: Tx):
       [randomUUID(), p, memberId, randomUUID(), o.contribution === 'reversed' ? new Date() : null],
     );
   }
-  if (o.tc !== undefined || o.posting || o.nominees || o.medical || o.deathReported) {
+  if (o.tc !== undefined || o.posting || o.designation || o.nominees || o.medical || o.deathReported) {
     if (tx === undefined) throw new Error('seedPerson: the checklist steps need the drizzle tx');
     if (o.tc === 'valid') await seedConsentRecord(tx, p, { subjectId: memberId, consentType: 'tc_acceptance' });
     if (o.tc === 'revoked') {
@@ -168,6 +171,12 @@ async function seedPerson(client: pg.PoolClient, p: string, o: Person, tx?: Tx):
       });
     }
     if (o.posting) await seedMemberPosting(tx, p, memberId, 'Jaipur');
+    if (o.designation) {
+      const r = await recordMemberDesignation(tx, { pariwarId: toPariwarId(p), memberId: toMemberId(memberId), designation: 'सहायक अध्यापक' });
+      expect(r.kind).toBe('recorded');
+      // The erasure statement's shape (`anonymizeMember`): the text NULLed, the row kept.
+      if (o.designation === 'erased') await client.query(`UPDATE member_designations SET designation = NULL WHERE member_id = $1`, [memberId]);
+    }
     if (o.nominees) await seedNomineeDeclaration(tx, p, memberId, { ensureMember: false });
     if (o.medical) await seedMedical(tx, p, memberId);
     if (o.deathReported) await seedClaim(tx, p, { deceasedMemberId: memberId, currentState: 'intake_pending' });
@@ -343,10 +352,11 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     expect(pick(paidNotSubmitted)).toMatchObject({ fee: 'paid', joinedOn: null });
     // A renewal `member.vyawastha_shulk_paid` (another from_state) never moves the join day.
     expect(pick(renewed).joinedOn).toBe('2026-11-10');
-    // Every line has exactly the eleven fields (I2; 13.3f DL7 + DL8) — ⛔ a member id, a timestamp, a state, a strength, a first contribution.
+    // Every line has exactly the twelve fields (I2; 13.3f DL7 + DL8; Story 3.20 `designationGiven`) — ⛔ a member id, a timestamp, a state, a strength, a first contribution.
     for (const l of lines.values()) {
       expect(Object.keys(l).sort()).toEqual([
         'attributionId',
+        'designationGiven',
         'fee',
         'feeDaysLeft',
         'healthFormFilled',
@@ -443,7 +453,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     const lines = await walk(client, p, code);
     const byId = new Map(lines.map((l) => [l.attributionId, l]));
     expect(byId.has(erasedEarly.attributionId as never)).toBe(false);
-    // 13.3f — the erased line: Submit, identity, fee only (BigDev under `-579` item 1); the four record steps `null`.
+    // 13.3f — the erased line: Submit, identity, fee only (BigDev under `-579` item 1); the record steps `null` (five since Story 3.20).
     expect(byId.get(erasedJoined.attributionId as never)).toEqual({
       attributionId: erasedJoined.attributionId,
       nameCiphertext: null,
@@ -451,6 +461,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       termsAccepted: null,
       identity: 'checked',
       workplaceGiven: null,
+      designationGiven: null, // Story 3.20
       nomineesGiven: null,
       healthFormFilled: null,
       fee: 'paid',
@@ -621,6 +632,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       termsAccepted: false,
       identity: 'not_yet',
       workplaceGiven: false,
+      designationGiven: false,
       nomineesGiven: false,
       healthFormFilled: false,
       fee: 'not_paid',
@@ -657,6 +669,9 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       ['not_confirmed, then TERMINATED', { code, state: 'lock-in', kyc: typedIn, notConfirmed: { reason: 'details_do_not_match' }, terminated: true }, () => ({ identity: 'not_yet', removed: true })],
       ['pending-fee, typed-in, TERMINATED', { code, state: 'pending-fee', kyc: typedIn, terminated: true }, () => ({ identity: 'not_yet', removed: true })],
       ['workplace', { code, posting: true }, () => ({ workplaceGiven: true })],
+      // Story 3.20 (`-633` Q5 A) — given / not yet; an erased value reads "not yet".
+      ['designation', { code, designation: 'given' }, () => ({ designationGiven: true })],
+      ['designation written then erased', { code, designation: 'erased' }, () => ({})],
       ['nominees', { code, nominees: true }, () => ({ nomineesGiven: true })],
       ['health form', { code, medical: true }, () => ({ healthFormFilled: true })],
       ['fee paid, joined 30 days ago', { code, state: 'lock-in', joined: { type: 'member.vyawastha_shulk_paid', at: istEarly(addDays(today, -30)) }, receipt: true, posting: true },
@@ -682,9 +697,9 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
         (t) => ({ joinedOn: addDays(t, -5), termsAccepted: true, nomineesGiven: true, healthFormFilled: true, identity: 'not_yet', fee: 'paid', feeDaysLeft: null, removed: true })],
       // `-581` does not cover a removed-then-erased person: the erased nameless line is NEVER marked, its countdown as for any erased line.
       ['erased after Submit from a TERMINATED member — never marked removed, the countdown kept', { code, state: 'lock-in', kyc: typedIn, terminated: true, joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -3)) } },
-        (t) => ({ nameCiphertext: null, joinedOn: addDays(t, -3), termsAccepted: null, workplaceGiven: null, nomineesGiven: null, healthFormFilled: null, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 27, removed: false })],
+        (t) => ({ nameCiphertext: null, joinedOn: addDays(t, -3), termsAccepted: null, workplaceGiven: null, designationGiven: null, nomineesGiven: null, healthFormFilled: null, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 27, removed: false })],
       ['erased after Submit, unpaid, inside the 30 days', { code, state: 'lock-in', kyc: typedIn, joined: { type: 'member.joining_submitted', at: istEarly(addDays(today, -3)) } },
-        (t) => ({ nameCiphertext: null, joinedOn: addDays(t, -3), termsAccepted: null, workplaceGiven: null, nomineesGiven: null, healthFormFilled: null, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 27 })],
+        (t) => ({ nameCiphertext: null, joinedOn: addDays(t, -3), termsAccepted: null, workplaceGiven: null, designationGiven: null, nomineesGiven: null, healthFormFilled: null, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 27 })],
     ];
     const seeded: Array<{ name: string; person: { attributionId: string; memberId: string }; o: Person; over: Partial<AttributedLine> }> = [];
     for (const [name, o, over] of cases) seeded.push({ name, person: await seedPerson(client, p, o, tx), o, over: over(today) });
@@ -722,9 +737,9 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
     const notJoined = await seedPerson(client, p, { code }, tx);
     await asApp(client, p);
     const lines = new Map((await walk(client, p, code)).map((l) => [l.attributionId as string, l]));
-    expect(lines.get(joined.attributionId)).toMatchObject({ termsAccepted: true, nomineesGiven: true, healthFormFilled: true, workplaceGiven: false });
+    expect(lines.get(joined.attributionId)).toMatchObject({ termsAccepted: true, nomineesGiven: true, healthFormFilled: true, workplaceGiven: false, designationGiven: false });
     // CONTROL — the same absent rows read as "not yet" before Submit.
-    expect(lines.get(notJoined.attributionId)).toMatchObject({ termsAccepted: false, nomineesGiven: false, healthFormFilled: false, workplaceGiven: false });
+    expect(lines.get(notJoined.attributionId)).toMatchObject({ termsAccepted: false, nomineesGiven: false, healthFormFilled: false, designationGiven: false, workplaceGiven: false });
   });
 
   it('13.3f DL3 — a standing death report never changes the word ("new photos needed" stays); the same person with NO resolver reads the route CLOSED (fail closed)', async () => {
@@ -753,20 +768,22 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       { code: '700023', tc: 'granted_in_future' },
       { code: '700023', tc: 'revoked_in_future' },
       { code: '700023', posting: true },
+      { code: '700023', designation: 'given' },
+      { code: '700023', designation: 'erased' },
       { code: '700023', nominees: true },
       { code: '700023', medical: true },
-      { code: '700023', tc: 'valid', posting: true, nominees: true, medical: true },
+      { code: '700023', tc: 'valid', posting: true, designation: 'given', nominees: true, medical: true },
     ];
     const ids: string[] = [];
     for (const f of fixtures) ids.push((await seedPerson(client, PARIWAR_A, f, tx)).memberId);
     // Another Pariwar's member with every row — read under A's scope with A's id, both sides must say "no".
-    const foreign = (await seedPerson(client, PARIWAR_B, { code: '700023', tc: 'valid', posting: true, nominees: true, medical: true }, tx)).memberId;
+    const foreign = (await seedPerson(client, PARIWAR_B, { code: '700023', tc: 'valid', posting: true, designation: 'given', nominees: true, medical: true }, tx)).memberId;
     ids.push(foreign);
     await enterAppScope(client, PARIWAR_A);
-    const seen = { terms: 0, workplace: 0, nominees: 0, health: 0 };
+    const seen = { terms: 0, workplace: 0, designation: 0, nominees: 0, health: 0 };
     for (const id of ids) {
-      const r = await client.query<{ t: boolean; w: boolean; n: boolean; h: boolean }>(
-        `SELECT ${termsAcceptedSql('l', '$1')} AS t, ${workplaceGivenSql('l', '$1')} AS w,
+      const r = await client.query<{ t: boolean; w: boolean; d: boolean; n: boolean; h: boolean }>(
+        `SELECT ${termsAcceptedSql('l', '$1')} AS t, ${workplaceGivenSql('l', '$1')} AS w, ${designationGivenSql('l', '$1')} AS d,
                 ${nomineesGivenSql('l', '$1')} AS n, ${healthFormFilledSql('l', '$1')} AS h
            FROM (SELECT $2::uuid AS member_id) l`,
         [PARIWAR_A, id],
@@ -775,16 +792,18 @@ describe.skipIf(!hasDatabase)('Story 13.3b — pageAttributedForCode / countAttr
       const accessor = {
         t: await consentExists(tx, PARIWAR_A, id, 'tc_acceptance'),
         w: (await getMemberPostingLatest(tx, PARIWAR_A, toMemberId(id))) !== null,
+        d: (await getMemberDesignationLatest(tx, PARIWAR_A, toMemberId(id))) !== null,
         n: (await getMemberNominees(tx, PARIWAR_A, toMemberId(id))).length > 0,
         h: (await getLatestMedicalDisclosure(tx, PARIWAR_A, toMemberId(id))) !== null,
       };
       expect({ id, ...sqlSide }).toEqual({ id, ...accessor });
       seen.terms += Number(accessor.t);
       seen.workplace += Number(accessor.w);
+      seen.designation += Number(accessor.d);
       seen.nominees += Number(accessor.n);
       seen.health += Number(accessor.h);
     }
     // CONTROL — each side saw both answers.
-    expect(seen).toEqual({ terms: 3, workplace: 2, nominees: 2, health: 2 });
+    expect(seen).toEqual({ terms: 3, workplace: 2, designation: 2, nominees: 2, health: 2 });
   });
 });

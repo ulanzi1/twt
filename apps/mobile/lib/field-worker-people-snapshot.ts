@@ -83,8 +83,9 @@ function lineOf(v: unknown): FieldWorkerPersonLine | null {
   if (typeof r.attributionId !== 'string') return null
   if (r.name !== null && typeof r.name !== 'string') return null
   if (r.joinedOn !== null && (typeof r.joinedOn !== 'string' || !DAY.test(r.joinedOn))) return null
-  const { termsAccepted, workplaceGiven, nomineesGiven, healthFormFilled, feeDaysLeft } = r
-  if (!stepOrNull(termsAccepted) || !stepOrNull(workplaceGiven) || !stepOrNull(nomineesGiven) || !stepOrNull(healthFormFilled)) return null
+  const { termsAccepted, workplaceGiven, designationGiven, nomineesGiven, healthFormFilled, feeDaysLeft } = r
+  // Story 3.20 (`-633` Q5 A) — a copy written before the designation line has no `designationGiven`: it is cleared (as a 13.3b copy was).
+  if (!stepOrNull(termsAccepted) || !stepOrNull(workplaceGiven) || !stepOrNull(designationGiven) || !stepOrNull(nomineesGiven) || !stepOrNull(healthFormFilled)) return null
   if (typeof r.identity !== 'string' || !IDENTITIES.has(r.identity)) return null
   if (typeof r.fee !== 'string' || !FEES.has(r.fee)) return null
   if (!daysLeftOrNull(feeDaysLeft)) return null
@@ -97,6 +98,7 @@ function lineOf(v: unknown): FieldWorkerPersonLine | null {
     termsAccepted,
     identity: r.identity as FieldWorkerPersonLine['identity'],
     workplaceGiven,
+    designationGiven,
     nomineesGiven,
     healthFormFilled,
     fee: r.fee as FieldWorkerPersonLine['fee'],

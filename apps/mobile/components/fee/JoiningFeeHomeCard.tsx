@@ -38,6 +38,7 @@ export const FINISH_JOINING_HREFS = {
   assisted: '/(signup)/assisted',
   kyc: '/(signup)/kyc',
   workplace: '/(signup)/workplace',
+  designation: '/(signup)/designation',
   nominees: '/(signup)/nominees',
   medical: '/(signup)/medical',
   payment: '/(signup)/payment',

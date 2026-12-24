@@ -175,7 +175,8 @@ export const FIELD_WORKER_SELF_FEE_WINDOW_DAYS = 30;
  *   · `name` — the stored name, whole, only inside its four-month window; `null` otherwise (and always for a person who asked to be
  *     erased). ⛔ `.min(1)` — a response is parsed, and an empty stored name must not become a 500;
  *   · `joinedOn` — the IST day the person pressed Submit (step 6); `null` before Submit;
- *   · `termsAccepted`, `workplaceGiven`, `nomineesGiven`, `healthFormFilled` — steps 1, 3, 4, 5 (whether done only); `null` on the
+ *   · `termsAccepted`, `workplaceGiven`, `designationGiven` (Story 3.20, `-633` Q5 A — after the workplace), `nomineesGiven`,
+ *     `healthFormFilled` — the record steps (whether done only); `null` on the
  *     erased nameless line, which shows Submit, identity and fee only;
  *   · `identity` — step 2, one of five words (⛔ the reason);
  *   · `fee` — step 7; `feeDaysLeft` — days left of the 30 (30 … 0) while joined, unpaid and not removed, else `null`;
@@ -195,6 +196,8 @@ export const FieldWorkerSelfPersonLine = z
     termsAccepted: z.boolean().nullable(),
     identity: FieldWorkerSelfIdentityStep,
     workplaceGiven: z.boolean().nullable(),
+    // Story 3.20 (`2026-12-24-633` Q5 A — a widening of `-579` Q1 A, by name): "Designation: given / not yet" — ⛔ the value.
+    designationGiven: z.boolean().nullable(),
     nomineesGiven: z.boolean().nullable(),
     healthFormFilled: z.boolean().nullable(),
     fee: FieldWorkerSelfFeeStep,

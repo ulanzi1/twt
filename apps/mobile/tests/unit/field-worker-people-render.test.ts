@@ -109,6 +109,7 @@ type Line = {
   termsAccepted: boolean | null
   identity: Identity
   workplaceGiven: boolean | null
+  designationGiven: boolean | null
   nomineesGiven: boolean | null
   healthFormFilled: boolean | null
   fee: 'paid' | 'not_paid' | 'not_paid_optional'
@@ -122,6 +123,7 @@ const line = (n: number, over: Partial<Line> = {}): Line => ({
   termsAccepted: false,
   identity: 'not_yet',
   workplaceGiven: false,
+  designationGiven: false,
   nomineesGiven: false,
   healthFormFilled: false,
   fee: 'not_paid',
@@ -163,7 +165,7 @@ afterEach(() => {
 })
 
 describe('the people page — lines (AC11; Story 13.3f AC5 — the joining checklist)', () => {
-  it.each(['hi', 'en'] as const)('[%s] the name whole; the SEVEN steps in the ruled order 1–7 with ✓ / ○ and the RULED words; the join line is step 6 (⛔ shown twice); ⛔ a first-contribution line', async (locale) => {
+  it.each(['hi', 'en'] as const)('[%s] the name whole; the EIGHT steps in the ruled order 1–7 plus the designation line after the workplace (Story 3.20) with ✓ / ○ and the RULED words; the join line is step 6 (⛔ shown twice); ⛔ a first-contribution line', async (locale) => {
     mock.people.mockResolvedValueOnce({
       items: [
         line(1, {
@@ -172,12 +174,13 @@ describe('the people page — lines (AC11; Story 13.3f AC5 — the joining check
           termsAccepted: true,
           identity: 'checked',
           workplaceGiven: true,
+          designationGiven: true,
           nomineesGiven: true,
           healthFormFilled: true,
           fee: 'paid',
         }),
         line(2, { name: null, joinedOn: null, fee: 'not_paid_optional' }),
-        line(3, { name: 'Ram', fee: 'not_paid', termsAccepted: true, workplaceGiven: true }),
+        line(3, { name: 'Ram', fee: 'not_paid', termsAccepted: true, workplaceGiven: true, designationGiven: true }),
       ],
       nextCursor: null,
     })
@@ -185,29 +188,31 @@ describe('the people page — lines (AC11; Story 13.3f AC5 — the joining check
     await settle()
     expect(mock.people).toHaveBeenCalledWith(undefined)
     expect(screen.getByTestId('field-worker-person-0-name')).toHaveTextContent('Sita Kumari Devi Prasad Singh')
-    for (const i of [0, 1, 2]) expect(stepIdsOf(i)).toEqual(['terms', 'identity', 'workplace', 'nominees', 'health', 'joined', 'fee'])
+    for (const i of [0, 1, 2]) expect(stepIdsOf(i)).toEqual(['terms', 'identity', 'workplace', 'designation', 'nominees', 'health', 'joined', 'fee'])
     // 2026-12-01: day "1" (⛔ 11, 21, 31 — the digit before it is not a digit), the locale's month name, the year.
     expect(screen.getByTestId('field-worker-person-0-joined').textContent).toMatch(locale === 'hi' ? /(^|\D)1 दिसंबर 2026/ : /(^|\D)1 December 2026/)
     expect(screen.getByTestId('field-worker-person-0-joined').textContent).not.toMatch(/[०-९]/)
     expect(screen.getByTestId('field-worker-person-0-terms')).toHaveTextContent(fw('people.terms_yes', locale))
     expect(screen.getByTestId('field-worker-person-0-identity')).toHaveTextContent(fw('people.identity_yes', locale))
     expect(screen.getByTestId('field-worker-person-0-workplace')).toHaveTextContent(fw('people.workplace_yes', locale))
+    expect(screen.getByTestId('field-worker-person-0-designation')).toHaveTextContent(fw('people.designation_yes', locale))
     expect(screen.getByTestId('field-worker-person-0-nominees')).toHaveTextContent(fw('people.nominees_yes', locale))
     expect(screen.getByTestId('field-worker-person-0-health')).toHaveTextContent(fw('people.health_form_yes', locale))
     expect(screen.getByTestId('field-worker-person-0-fee')).toHaveTextContent(fw('people.fee_paid', locale))
-    for (const step of ['terms', 'identity', 'workplace', 'nominees', 'health', 'joined', 'fee']) expect(iconOf(0, step)).toBe('check')
+    for (const step of ['terms', 'identity', 'workplace', 'designation', 'nominees', 'health', 'joined', 'fee']) expect(iconOf(0, step)).toBe('check')
     // A line with no name shows no name slot at all; before Submit — the unfinished line, ○ everywhere.
     expect(screen.queryByTestId('field-worker-person-1-name')).toBeNull()
     expect(screen.getByTestId('field-worker-person-1-joined')).toHaveTextContent(fw('people.not_joined', locale))
     expect(screen.getByTestId('field-worker-person-1-terms')).toHaveTextContent(fw('people.terms_not_yet', locale))
     expect(screen.getByTestId('field-worker-person-1-workplace')).toHaveTextContent(fw('people.workplace_not_yet', locale))
+    expect(screen.getByTestId('field-worker-person-1-designation')).toHaveTextContent(fw('people.designation_not_yet', locale))
     expect(screen.getByTestId('field-worker-person-1-nominees')).toHaveTextContent(fw('people.nominees_not_yet', locale))
     expect(screen.getByTestId('field-worker-person-1-health')).toHaveTextContent(fw('people.health_form_not_yet', locale))
     expect(screen.getByTestId('field-worker-person-1-fee')).toHaveTextContent(fw('people.fee_not_paid_optional', locale))
-    for (const step of ['terms', 'identity', 'workplace', 'nominees', 'health', 'joined', 'fee']) expect(iconOf(1, step)).toBe('circle')
+    for (const step of ['terms', 'identity', 'workplace', 'designation', 'nominees', 'health', 'joined', 'fee']) expect(iconOf(1, step)).toBe('circle')
     expect(screen.getByTestId('field-worker-person-2-fee')).toHaveTextContent(fw('people.fee_not_paid', locale))
     expect(screen.getByTestId('field-worker-person-2-identity')).toHaveTextContent(fw('people.identity_not_yet', locale))
-    expect([iconOf(2, 'terms'), iconOf(2, 'workplace'), iconOf(2, 'nominees')]).toEqual(['check', 'check', 'circle'])
+    expect([iconOf(2, 'terms'), iconOf(2, 'workplace'), iconOf(2, 'designation'), iconOf(2, 'nominees')]).toEqual(['check', 'check', 'check', 'circle'])
     // ⛔ the first contribution (`-578` Q2 C), ⛔ the join line twice.
     expect(screen.queryByTestId('field-worker-person-0-first-contribution')).toBeNull()
     expect(screen.getAllByTestId('field-worker-person-0-joined')).toHaveLength(1)
@@ -262,6 +267,7 @@ describe('the people page — lines (AC11; Story 13.3f AC5 — the joining check
           joinedOn: '2026-12-01',
           termsAccepted: null,
           workplaceGiven: null,
+          designationGiven: null,
           nomineesGiven: null,
           healthFormFilled: null,
           identity: 'checked',
@@ -309,7 +315,7 @@ describe('the people page — lines (AC11; Story 13.3f AC5 — the joining check
   it.each(['hi', 'en'] as const)('[%s] F-TB1 (BigDev) — each ROW is ONE labelled unit: the name, then every shown step\'s words in order; a nameless row has no name part; the steps are NOT separate units', async (locale) => {
     mock.people.mockResolvedValueOnce({
       items: [
-        line(1, { name: 'Sita Devi', joinedOn: '2026-12-01', termsAccepted: true, identity: 'checked', workplaceGiven: true, nomineesGiven: true, healthFormFilled: true, fee: 'paid' }),
+        line(1, { name: 'Sita Devi', joinedOn: '2026-12-01', termsAccepted: true, identity: 'checked', workplaceGiven: true, designationGiven: true, nomineesGiven: true, healthFormFilled: true, fee: 'paid' }),
         line(2, { name: null, joinedOn: null, fee: 'not_paid_optional', identity: 'waiting_for_check' }),
       ],
       nextCursor: null,
@@ -324,6 +330,7 @@ describe('the people page — lines (AC11; Story 13.3f AC5 — the joining check
         fw('people.terms_yes', locale),
         fw('people.identity_yes', locale),
         fw('people.workplace_yes', locale),
+        fw('people.designation_yes', locale),
         fw('people.nominees_yes', locale),
         fw('people.health_form_yes', locale),
         joined0,
@@ -336,13 +343,14 @@ describe('the people page — lines (AC11; Story 13.3f AC5 — the joining check
         fw('people.terms_not_yet', locale),
         fw('people.identity_waiting_for_check', locale),
         fw('people.workplace_not_yet', locale),
+        fw('people.designation_not_yet', locale),
         fw('people.nominees_not_yet', locale),
         fw('people.health_form_not_yet', locale),
         fw('people.not_joined', locale),
         fw('people.fee_not_paid_optional', locale),
       ].join(', '),
     )
-    for (const part of ['terms', 'identity', 'workplace', 'nominees', 'health', 'joined', 'fee']) {
+    for (const part of ['terms', 'identity', 'workplace', 'designation', 'nominees', 'health', 'joined', 'fee']) {
       expect(screen.getByTestId(`field-worker-person-0-${part}`)).not.toHaveAttribute('aria-label')
     }
   })

@@ -6,7 +6,7 @@
 //     may be shown (the decrypt is the API handler's, inside its compensating audit — `-555` consequence 1);
 //   · `countAttributedForCode` — the three counts on the worker's home, over EVERY line (never one page — I9).
 // ⭐ Story 13.3f (`-579` Q1 A–Q4 A, `-580` C, `-578` Q2 C) — each line is the JOINING CHECKLIST: terms, identity (five words —
-//   `identity-step.ts`), workplace, nominees, health form (whether filled only), Submit, fee with the days left of the 30. The first
+//   `identity-step.ts`), workplace, designation (Story 3.20, `-633` Q5 A), nominees, health form (whether filled only), Submit, fee with the days left of the 30. The first
 //   contribution LEFT the worker's app (`-578` Q2 C) — its builder stays for the officers' page (13.4).
 //
 // ⭐ I1 — a LINE is a `member_attribution` row of this Pariwar whose `attribution_source` is the worker's code, LEAVING OUT a member
@@ -81,6 +81,11 @@ export interface AttributedLine {
   readonly termsAccepted: boolean | null;
   readonly identity: AttributedIdentityStep;
   readonly workplaceGiven: boolean | null;
+  /**
+   * Story 3.20 (`2026-12-24-633` Q5 A — a WIDENING of `-579` Q1 A, by name): the person gave a designation — given / not yet ONLY,
+   * ⛔ the value (the cost as put). Read before and after Submit, as the workplace is; `null` on the erased nameless line.
+   */
+  readonly designationGiven: boolean | null;
   readonly nomineesGiven: boolean | null;
   readonly healthFormFilled: boolean | null;
   readonly fee: AttributedFeeStep;
@@ -234,6 +239,14 @@ export function workplaceGivenSql(l: string, pariwar: string): string {
   return `EXISTS (SELECT 1 FROM member_postings mp WHERE mp.pariwar_id = ${placeholder(pariwar)} AND mp.member_id = ${alias(l)}.member_id)`;
 }
 
+/**
+ * Designation (Story 3.20, `-633` Q5 A): a row WITH a value for the line aliased `l` (`getMemberDesignationLatest` ≠ null — an erased
+ * row is NULL, and erasure NULLs every row of the member, so the two agree). Existence only — ⛔ the text is selected.
+ */
+export function designationGivenSql(l: string, pariwar: string): string {
+  return `EXISTS (SELECT 1 FROM member_designations mdg WHERE mdg.pariwar_id = ${placeholder(pariwar)} AND mdg.member_id = ${alias(l)}.member_id AND mdg.designation IS NOT NULL)`;
+}
+
 /** Nominees: ANY nominee row for the line aliased `l` (`getMemberNominees`). */
 export function nomineesGivenSql(l: string, pariwar: string): string {
   return `EXISTS (SELECT 1 FROM member_nominees mn WHERE mn.pariwar_id = ${placeholder(pariwar)} AND mn.member_id = ${alias(l)}.member_id)`;
@@ -263,6 +276,7 @@ const NAME_IN_WINDOW_SQL = `(k.member_id IS NOT NULL AND NOT l.erased
 
 const TERMS_ACCEPTED_SQL = termsAcceptedSql('l', '$1');
 const WORKPLACE_GIVEN_SQL = workplaceGivenSql('l', '$1');
+const DESIGNATION_GIVEN_SQL = designationGivenSql('l', '$1');
 const NOMINEES_GIVEN_SQL = nomineesGivenSql('l', '$1');
 const HEALTH_FORM_FILLED_SQL = healthFormFilledSql('l', '$1');
 const FEE_DAYS_LEFT_SQL = feeDaysLeftSql('j');
@@ -284,6 +298,7 @@ interface PageRow {
   joining_event_type: string | null;
   terms_accepted: boolean;
   workplace_given: boolean;
+  designation_given: boolean;
   nominees_given: boolean;
   health_form_filled: boolean;
   fee_receipt: boolean;
@@ -353,6 +368,7 @@ export async function pageAttributedForCode(
             j.event_type AS joining_event_type,
             ${TERMS_ACCEPTED_SQL} AS terms_accepted,
             ${WORKPLACE_GIVEN_SQL} AS workplace_given,
+            ${DESIGNATION_GIVEN_SQL} AS designation_given,
             ${NOMINEES_GIVEN_SQL} AS nominees_given,
             ${HEALTH_FORM_FILLED_SQL} AS health_form_filled,
             ${RECEIPT_EXISTS_SQL} AS fee_receipt,
@@ -388,6 +404,7 @@ export async function pageAttributedForCode(
       termsAccepted: gated(r.terms_accepted),
       identity: identities.get(r.member_id)?.identity ?? 'not_yet',
       workplaceGiven: r.erased ? null : r.workplace_given,
+      designationGiven: r.erased ? null : r.designation_given,
       nomineesGiven: gated(r.nominees_given),
       healthFormFilled: gated(r.health_form_filled),
       fee,

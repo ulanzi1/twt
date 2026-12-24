@@ -214,6 +214,7 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     ['assisted', 'pending-kyc'],
     ['kyc', 'pending-kyc'],
     ['workplace', 'pending-fee'],
+    ['designation', 'pending-fee'], // Story 3.20 (`-633` Q2 A)
     ['nominees', 'pending-fee'],
     ['medical', 'pending-fee'],
     ['payment', 'pending-fee'],

@@ -20,6 +20,7 @@ const line = (over: Record<string, unknown> = {}) => ({
   termsAccepted: true,
   identity: 'waiting_for_check',
   workplaceGiven: true,
+  designationGiven: true,
   nomineesGiven: false,
   healthFormFilled: true,
   fee: 'not_paid_optional',
@@ -29,7 +30,7 @@ const line = (over: Record<string, unknown> = {}) => ({
 })
 
 describe('the people offline copy (Story 13.3b)', () => {
-  it('its own key per worker; the eleven fields only (a phone, a member id, an old first-contribution step dropped)', () => {
+  it('its own key per worker; the twelve fields only (Story 3.20 — `designationGiven`) (a phone, a member id, an old first-contribution step dropped)', () => {
     const { map, storage } = memory()
     const at = new Date('2026-12-08T10:00:00+05:30')
     p.writeFieldWorkerPeopleSnapshot('w-1', [line({ mobile: '9876543210', memberId: 'm', firstContribution: true })] as never, at, storage)
@@ -89,6 +90,9 @@ describe('the people offline copy (Story 13.3b)', () => {
     // Story 13.3f DL8 (`-581` C) — a copy saved by the build BEFORE the removed-person line has no `removed`: cleared (accepted: not live).
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ removed: undefined })] })],
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ removed: 'yes' })] })],
+    // Story 3.20 (`-633` Q5 A) — a copy saved BEFORE the designation line has no `designationGiven`: cleared (accepted: not live).
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ designationGiven: undefined })] })],
+    [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [line({ designationGiven: 'yes' })] })],
     // A copy saved by the 13.3b build (its six fields) — cleared, accepted: the phone is not live.
     [JSON.stringify({ writtenAt: '2026-12-08T04:30:00.000Z', items: [{ attributionId: 'a', name: 'x', joinedOn: null, identityChecked: true, fee: 'paid', firstContribution: false }] })],
   ])('malformed (%s) ⇒ null and removed, ⛔ a throw', (raw) => {

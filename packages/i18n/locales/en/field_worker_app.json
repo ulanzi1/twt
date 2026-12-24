@@ -34,6 +34,8 @@
   "people.identity_could_not_confirm": "Identity checked: the Trust could not confirm it yet",
   "people.workplace_yes": "Workplace given: yes",
   "people.workplace_not_yet": "Workplace given: not yet",
+  "people.designation_yes": "Designation given: yes",
+  "people.designation_not_yet": "Designation given: not yet",
   "people.nominees_yes": "Nominees given: yes",
   "people.nominees_not_yet": "Nominees given: not yet",
   "people.health_form_yes": "Health form filled (they fill it themselves): yes",

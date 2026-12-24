@@ -24,6 +24,7 @@ import {
   termsAcceptedSql,
   TODAY_IST_SQL,
   workplaceGivenSql,
+  designationGivenSql,
 } from '../../src/member-attribution/read.js';
 
 /** The pre-refactor constants, verbatim (JSON-escaped). */
@@ -74,10 +75,12 @@ describe('Story 13.4 Task 2.1 — the builders reproduce 13.3b\'s SQL text exact
 // Story 13.3f (AC2, AC3; DL1, DL4) — the checklist's four record steps are NEW builders beside the snapshot-pinned ones (the snapshot above
 // is unchanged), existence only; the 30-day window is ONE number shared with 13.4.
 describe('Story 13.3f — the checklist builders', () => {
-  const STEP_TABLES = ['consent_records', 'member_postings', 'member_nominees', 'member_medical_disclosures'] as const;
+  // Story 3.20 (`-633` Q5 A) — `member_designations`, a fifth record step.
+  const STEP_TABLES = ['consent_records', 'member_postings', 'member_designations', 'member_nominees', 'member_medical_disclosures'] as const;
   const BUILT = {
     consent_records: termsAcceptedSql('l', '$1'),
     member_postings: workplaceGivenSql('l', '$1'),
+    member_designations: designationGivenSql('l', '$1'),
     member_nominees: nomineesGivenSql('l', '$1'),
     member_medical_disclosures: healthFormFilledSql('l', '$1'),
   } as const;
@@ -86,6 +89,10 @@ describe('Story 13.3f — the checklist builders', () => {
     expect(BUILT[table].startsWith(`EXISTS (SELECT 1 FROM ${table} `)).toBe(true);
     expect(BUILT[table]).toContain('pariwar_id = $1');
     expect(BUILT[table]).toMatch(/= l\.member_id/);
+  });
+
+  it('Story 3.20 — designation counts only a row WITH a value (an erased row is NULL)', () => {
+    expect(BUILT.member_designations).toContain('mdg.designation IS NOT NULL');
   });
 
   it('terms is a VALID tc_acceptance consent on the DB clock (granted ≤ now < revoked — `consentExists` without `validAt`)', () => {

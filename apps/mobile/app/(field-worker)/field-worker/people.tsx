@@ -82,7 +82,10 @@ function recordStep(id: string, value: boolean | null, yes: string, notYet: stri
   return value === null ? [] : [{ id, done: value, text: t(value ? yes : notYet) }]
 }
 
-/** The checklist, in the ruled order 1–7; each step's text a WHOLE ruled string (or the join line with its date). */
+/**
+ * The checklist, in the ruled order 1–7 — plus, since Story 3.20 (`-633` Q5 A), the designation line right after the workplace; each
+ * step's text a WHOLE ruled string (or the join line with its date).
+ */
 export function stepsOf(
   line: FieldWorkerPersonLine,
   t: ReturnType<typeof useFieldWorkerT>,
@@ -92,6 +95,8 @@ export function stepsOf(
     ...recordStep('terms', line.termsAccepted, 'people.terms_yes', 'people.terms_not_yet', t),
     { id: 'identity', done: line.identity === 'checked', text: t(IDENTITY_KEYS[line.identity]) },
     ...recordStep('workplace', line.workplaceGiven, 'people.workplace_yes', 'people.workplace_not_yet', t),
+    // Story 3.20 (`2026-12-24-633` Q5 A) — right after the school / office line; given / not yet only.
+    ...recordStep('designation', line.designationGiven, 'people.designation_yes', 'people.designation_not_yet', t),
     ...recordStep('nominees', line.nomineesGiven, 'people.nominees_yes', 'people.nominees_not_yet', t),
     ...recordStep('health', line.healthFormFilled, 'people.health_form_yes', 'people.health_form_not_yet', t),
     {

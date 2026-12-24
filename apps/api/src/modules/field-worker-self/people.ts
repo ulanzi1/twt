@@ -3,7 +3,7 @@
 //
 //   `GET /api/v1/field-worker/me/members?cursor=&limit=` — the worker's people page: a keyset page of 25 (`limit` 1–25, the repo's
 //   forced-pagination invariant — a variance from the story's AC2 "cursor only", recorded), each line the JOINING CHECKLIST (Story
-//   13.3f, DL7): `{ attributionId, name, joinedOn, termsAccepted, identity, workplaceGiven, nomineesGiven, healthFormFilled, fee,
+//   13.3f, DL7): `{ attributionId, name, joinedOn, termsAccepted, identity, workplaceGiven, designationGiven (3.20), nomineesGiven, healthFormFilled, fee,
 //   feeDaysLeft, removed }` (the strict contract; `removed` — the Trust has removed the person, `-581` C, DL8). The FIRST worker route that DECRYPTS.
 //
 // The order (each step before the next):
@@ -162,6 +162,7 @@ export function createPeopleHandler(deps: AppDeps) {
               termsAccepted: l.termsAccepted,
               identity: l.identity,
               workplaceGiven: l.workplaceGiven,
+              designationGiven: l.designationGiven, // Story 3.20 (`-633` Q5 A) — given / not yet, ⛔ the value
               nomineesGiven: l.nomineesGiven,
               healthFormFilled: l.healthFormFilled,
               fee: l.fee,

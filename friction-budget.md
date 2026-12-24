@@ -3531,6 +3531,9 @@ is now of 9), `app/(signup)/workplace.tsx` (its next step), `app/(life-events)/d
    resume rule returns a person to it.
 2. **Life Events → *"My designation"*:** an optional screen to change it (a promotion, a correction) — ⛔ asked, ⛔ a reminder; ⛔ new row
    (optional and member-initiated, like the address change).
+3. **The field worker's joining checklist** (`app/(field-worker)/field-worker/people.tsx`, `-633` Q5 A): one more READ-ONLY line per
+   person, *"Designation given: yes / not yet"*, after the workplace line — ⛔ a tap, ⛔ a field; the worker learns given / not yet only.
+   The "Finish joining" card on Home can now open the designation step (3.18's resume rule) — ⛔ a new card.
 
 ⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]); ⛔ demonstrated on a device yet (the render tests mount real
 React with native primitives mocked in jsdom — ⛔ native layout, Hindi wrapping or a real screen reader). `apps/public` is ⛔ touched by

@@ -13,9 +13,12 @@
 //                      question is asked again only before identity, where it sits (3.15 D1, F3);
 //     3. `kyc`       — the gate's `kyc` is outstanding;
 //     4. `workplace` — no `member_postings` row (any row, no filter);
-//     5. `nominees`  — the gate's `nominees` is outstanding;
-//     6. `medical`   — the gate's `medical` is outstanding;
-//     7. else `payment`.
+//     5. `designation` — no `member_designations` row with a value (Story 3.20 — `2026-12-24-633` Q2 A; `-632` DL3 A). A RESUME
+//                    requirement only, as the workplace is — ⛔ in `evaluateLockInGate`. An erased (NULL) value cannot occur in a
+//                    not-joined state (erasure moves the member to `anonymized`, which answers `null` above);
+//     6. `nominees`  — the gate's `nominees` is outstanding;
+//     7. `medical`   — the gate's `medical` is outstanding;
+//     8. else `payment`.
 //   `whatsapp` is ⛔ resumed (optional; asked on the first pass; the WhatsApp settings screen is the way to it).
 // ⭐ The gate is read ONCE (`evaluateLockInGate`) and its `outstanding` list is the source of `tc` / `kyc` / `nominees` /
 //   `medical` — the rule and the gate share ONE meaning per step by construction (`-579` consequence (a)); ⛔ re-calling the
@@ -29,11 +32,12 @@ import type { Db } from '../db.js';
 import type { MemberId, PariwarId } from '../ids/index.js';
 import { readMemberAttributionForMember } from '../payment/attribution-write.js';
 import { evaluateLockInGate } from './lock-in-gate.js';
+import { getMemberDesignationLatest } from './designation.js';
 import { getMemberPostingLatest } from './posting.js';
 import { getMemberStateAt } from './read.js';
 
 /** The steps a returning person can be sent back to, in the wizard's order (⛔ `whatsapp` — DL2). */
-export const JOINING_NEXT_STEPS = ['tc', 'assisted', 'kyc', 'workplace', 'nominees', 'medical', 'payment'] as const;
+export const JOINING_NEXT_STEPS = ['tc', 'assisted', 'kyc', 'workplace', 'designation', 'nominees', 'medical', 'payment'] as const;
 export type JoiningNextStep = (typeof JOINING_NEXT_STEPS)[number];
 
 /** The two states of a person who has not joined (DL2) — every other state answers `null`. */
@@ -59,6 +63,7 @@ export async function getJoiningNextStep(
     return attribution === null ? 'assisted' : 'kyc';
   }
   if ((await getMemberPostingLatest(db, pariwarId, memberId)) === null) return 'workplace';
+  if ((await getMemberDesignationLatest(db, pariwarId, memberId)) === null) return 'designation';
   if (outstanding.includes('nominees')) return 'nominees';
   if (outstanding.includes('medical')) return 'medical';
   return 'payment';

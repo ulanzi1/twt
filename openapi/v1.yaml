@@ -4395,6 +4395,7 @@ components:
             - assisted
             - kyc
             - workplace
+            - designation
             - nominees
             - medical
             - payment
@@ -7024,6 +7025,10 @@ components:
           type:
             - boolean
             - "null"
+        designationGiven:
+          type:
+            - boolean
+            - "null"
         nomineesGiven:
           type:
             - boolean
@@ -7053,6 +7058,7 @@ components:
         - termsAccepted
         - identity
         - workplaceGiven
+        - designationGiven
         - nomineesGiven
         - healthFormFilled
         - fee
@@ -7090,6 +7096,10 @@ components:
                 type:
                   - boolean
                   - "null"
+              designationGiven:
+                type:
+                  - boolean
+                  - "null"
               nomineesGiven:
                 type:
                   - boolean
@@ -7116,6 +7126,7 @@ components:
               - termsAccepted
               - identity
               - workplaceGiven
+              - designationGiven
               - nomineesGiven
               - healthFormFilled
               - fee

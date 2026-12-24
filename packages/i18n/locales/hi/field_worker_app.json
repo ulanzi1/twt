@@ -34,6 +34,8 @@
   "people.identity_could_not_confirm": "पहचान की जाँच: ट्रस्ट अभी पुष्टि नहीं कर सका",
   "people.workplace_yes": "कार्यस्थल बताया: हाँ",
   "people.workplace_not_yet": "कार्यस्थल बताया: अभी नहीं",
+  "people.designation_yes": "पद बताया: हाँ",
+  "people.designation_not_yet": "पद बताया: अभी नहीं",
   "people.nominees_yes": "नॉमिनी बताए: हाँ",
   "people.nominees_not_yet": "नॉमिनी बताए: अभी नहीं",
   "people.health_form_yes": "स्वास्थ्य फ़ॉर्म भरा (व्यक्ति स्वयं भरते हैं): हाँ",

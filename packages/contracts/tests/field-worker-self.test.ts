@@ -96,6 +96,7 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
     termsAccepted: true,
     identity: 'waiting_for_check',
     workplaceGiven: true,
+    designationGiven: true,
     nomineesGiven: true,
     healthFormFilled: true,
     fee: 'not_paid_optional',
@@ -103,10 +104,11 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
     removed: false,
   } as const;
 
-  it('a line is exactly the eleven fields; name and joinedOn nullable; an EMPTY name parses (⛔ .min(1) — a stored empty name must not 500)', () => {
+  it('a line is exactly the twelve fields (Story 3.20 — `designationGiven`); name and joinedOn nullable; an EMPTY name parses (⛔ .min(1) — a stored empty name must not 500)', () => {
     expect(FieldWorkerSelfPersonLine.parse(line)).toEqual(line);
     expect(Object.keys(FieldWorkerSelfPersonLine.parse(line)).sort()).toEqual([
       'attributionId',
+      'designationGiven',
       'fee',
       'feeDaysLeft',
       'healthFormFilled',
@@ -136,7 +138,7 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
   });
 
   it('13.3f — the erased line: the four step booleans accept null; feeDaysLeft 0–30 or null', () => {
-    const erased = { ...line, name: null, termsAccepted: null, workplaceGiven: null, nomineesGiven: null, healthFormFilled: null };
+    const erased = { ...line, name: null, termsAccepted: null, workplaceGiven: null, designationGiven: null, nomineesGiven: null, healthFormFilled: null };
     expect(FieldWorkerSelfPersonLine.parse(erased)).toEqual(erased);
     for (const n of [0, 1, 30, null]) expect(FieldWorkerSelfPersonLine.parse({ ...line, feeDaysLeft: n }).feeDaysLeft).toBe(n);
   });
@@ -167,7 +169,7 @@ describe('Story 13.3b — the people page (I2, I8); Story 13.3f — the joining 
     expect(() => FieldWorkerSelfPersonLine.parse({ ...line, ...change })).toThrow();
   });
 
-  it.each(['termsAccepted', 'identity', 'workplaceGiven', 'nomineesGiven', 'healthFormFilled', 'feeDaysLeft', 'removed'])('13.3f — a VALID line WITHOUT %s is refused (every key required)', (key) => {
+  it.each(['termsAccepted', 'identity', 'workplaceGiven', 'designationGiven', 'nomineesGiven', 'healthFormFilled', 'feeDaysLeft', 'removed'])('13.3f — a VALID line WITHOUT %s is refused (every key required)', (key) => {
     const missing: Record<string, unknown> = { ...line };
     delete missing[key];
     expect(() => FieldWorkerSelfPersonLine.parse(missing)).toThrow();

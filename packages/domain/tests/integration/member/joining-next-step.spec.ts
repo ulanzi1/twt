@@ -20,6 +20,7 @@ import {
   type JoiningNextStep,
 } from '../../../src/member/index.js';
 import { pageAttributedForCode, type AttributedLine } from '../../../src/member-attribution/index.js';
+import { getMemberDesignationLatest, recordMemberDesignation } from '../../../src/member/designation.js';
 import { getMemberPostingLatest } from '../../../src/member/posting.js';
 import { insertMemberAttribution, insertVyawasthaShulkReceipt } from '../../../src/payment/index.js';
 import * as schema from '../../../src/schema/index.js';
@@ -65,6 +66,8 @@ interface Fixture {
   tcRevoked?: boolean;
   code?: boolean;
   posting?: boolean;
+  /** Story 3.20 — a designation, written as production writes it (`recordMemberDesignation`). */
+  designation?: boolean;
   nominees?: boolean;
   medical?: boolean;
   receipt?: boolean;
@@ -72,7 +75,7 @@ interface Fixture {
 }
 
 /** Every step's fact present — the walk removes them one at a time. */
-const ALL = { tc: true, posting: true, nominees: true, medical: true } as const;
+const ALL = { tc: true, posting: true, designation: true, nominees: true, medical: true } as const;
 
 async function seedStream(tx: Tx, pariwarId: PariwarId, memberId: string, stream: Stream): Promise<number> {
   let v = 0;
@@ -109,6 +112,10 @@ async function seedFixture(tx: Tx, f: Fixture): Promise<MemberId> {
   }
   if (f.code) await insertMemberAttribution(tx, { memberId, pariwarId, attributionSource: '123456' });
   if (f.posting) await seedMemberPosting(tx, pariwarId, id, 'Jaipur');
+  if (f.designation) {
+    const r = await recordMemberDesignation(tx, { pariwarId, memberId, designation: 'सहायक अध्यापक' });
+    if (r.kind !== 'recorded') throw new Error('seedFixture: the designation was refused');
+  }
   if (f.nominees) await seedNomineeDeclaration(tx, pariwarId, id, { ensureMember: false });
   if (f.medical) {
     const consentId = await seedConsentRecord(tx, pariwarId, { subjectId: id, consentType: 'marketing' });
@@ -154,8 +161,10 @@ const WALK: readonly (readonly [string, Fixture, JoiningNextStep | null])[] = [
   ['consent, pending-kyc, no code', { stream: 'pending-kyc', tc: true }, 'assisted'],
   ['consent, pending-kyc, a code recorded', { stream: 'pending-kyc', tc: true, code: true }, 'kyc'],
   ['pending-fee, no posting (nominees + medical missing too)', { stream: 'pending-fee', tc: true, code: true }, 'workplace'],
-  ['pending-fee, a posting', { stream: 'pending-fee', tc: true, code: true, posting: true }, 'nominees'],
-  ['pending-fee, a posting + nominees', { stream: 'pending-fee', tc: true, code: true, posting: true, nominees: true }, 'medical'],
+  // Story 3.20 (`-633` Q2 A) — `designation` sits between the posting and the nominees.
+  ['pending-fee, a posting, no designation', { stream: 'pending-fee', tc: true, code: true, posting: true }, 'designation'],
+  ['pending-fee, a posting + designation', { stream: 'pending-fee', tc: true, code: true, posting: true, designation: true }, 'nominees'],
+  ['pending-fee, a posting + designation + nominees', { stream: 'pending-fee', tc: true, code: true, posting: true, designation: true, nominees: true }, 'medical'],
   ['pending-fee, every step done', { stream: 'pending-fee', ...ALL, code: true }, 'payment'],
   ['after Submit (`joining_submitted`)', { stream: 'lock-in-submitted', ...ALL }, null],
   ['after a Confirm that joins (`vyawastha_shulk_paid`)', { stream: 'lock-in-paid', ...ALL, receipt: true }, null],
@@ -166,9 +175,12 @@ const WALK: readonly (readonly [string, Fixture, JoiningNextStep | null])[] = [
 
 /** Further single-fact fixtures — the edges the walk does not reach. */
 const EDGES: readonly (readonly [string, Fixture, JoiningNextStep | null])[] = [
-  ['no code, but past identity (pending-fee) ⇒ never `assisted`', { stream: 'pending-fee', tc: true, posting: true, nominees: true }, 'medical'],
+  // Story 3.20 — a posting but no designation now answers `designation` (still never `assisted`).
+  ['no code, but past identity (pending-fee) ⇒ never `assisted`', { stream: 'pending-fee', tc: true, posting: true, nominees: true }, 'designation'],
   ['a typed-in identity (`kyc_manual_fallback`) counts as past identity', { stream: 'pending-fee-manual', tc: true }, 'workplace'],
-  ['only the posting missing (every gate step done) ⇒ workplace', { stream: 'pending-fee', tc: true, nominees: true, medical: true }, 'workplace'],
+  ['only the posting missing (every gate step done) ⇒ workplace', { stream: 'pending-fee', tc: true, designation: true, nominees: true, medical: true }, 'workplace'],
+  ['Story 3.20 — only the designation missing (every gate step done) ⇒ designation', { stream: 'pending-fee', ...ALL, designation: false, code: true }, 'designation'],
+  ['Story 3.20 — neither the posting nor the designation ⇒ workplace first', { stream: 'pending-fee', tc: true, nominees: true, medical: true }, 'workplace'],
   ['pending-fee with NO terms consent ⇒ tc (Dev Notes — no member path revokes it)', { stream: 'pending-fee', posting: true, nominees: true, medical: true }, 'tc'],
   ['a REVOKED terms consent reads as none ⇒ tc', { stream: 'pending-kyc', tcRevoked: true, code: true }, 'tc'],
   ['pending-kyc with nominees + medical already recorded ⇒ still kyc (identity first)', { stream: 'pending-kyc', tc: true, code: true, nominees: true, medical: true, posting: true }, 'kyc'],
@@ -195,7 +207,7 @@ describe.skipIf(!hasDatabase)('Story 3.18 — getJoiningNextStep (live DB)', { t
     expect(await getJoiningNextStep(tx, PARIWAR_A, memberId, LATER())).toBe(expected);
   });
 
-  it('⭐ lockstep with the gate — over every not-joined fixture: `payment` ⇒ outstanding empty; outstanding empty ⇒ `workplace` | `payment`; a gate step returned ⇒ the gate has it outstanding', async () => {
+  it('⭐ lockstep with the gate — over every not-joined fixture: `payment` ⇒ outstanding empty; outstanding empty ⇒ `workplace` | `designation` | `payment`; a gate step returned ⇒ the gate has it outstanding', async () => {
     const { tx, client } = getTx();
     const ids = [];
     for (const [, fixture] of FIXTURES) ids.push(await seedFixture(tx, fixture));
@@ -211,7 +223,8 @@ describe.skipIf(!hasDatabase)('Story 3.18 — getJoiningNextStep (live DB)', { t
       const { outstanding } = await evaluateLockInGate(tx, PARIWAR_A, id, now);
       if (outstanding.length === 0) {
         emptyOutstanding += 1;
-        expect(['workplace', 'payment']).toContain(next);
+        // Story 3.20 — `designation`, like `workplace`, is a resume step ⛔ in the gate.
+        expect(['workplace', 'designation', 'payment']).toContain(next);
       }
       if (next === 'payment') expect(outstanding).toEqual([]);
       if (next === 'tc' || next === 'nominees' || next === 'medical') expect(outstanding).toContain(next);
@@ -247,7 +260,7 @@ describe.skipIf(!hasDatabase)('Story 3.18 — getJoiningNextStep (live DB)', { t
   // Story 13.3f (Task 0.4 (b); DL1) — the worker's checklist reads the SAME records as this rule and the gate. Each fixture gets a code
   // row (3.18's `seedFixture` writes one only when `code: true`) and a cached `members.state` matching its stream (it writes `pending-kyc`
   // for every stream), so 13.3b's line filter sees what production would. ⛔ identity (DL1 — "past the step" ≠ "the Trust checked it").
-  it('⭐ 13.3f lockstep — the checklist steps ⇔ the gate / the posting over every not-joined fixture; `payment` ⇒ all four; `null` ⇔ joined ∨ terminal over every line', async () => {
+  it('⭐ 13.3f lockstep — the checklist steps ⇔ the gate / the posting / the designation over every not-joined fixture; `payment` ⇒ all five; `null` ⇔ joined ∨ terminal over every line', async () => {
     const { tx, client } = getTx();
     const now = LATER();
     const ids: MemberId[] = [];
@@ -291,16 +304,18 @@ describe.skipIf(!hasDatabase)('Story 3.18 — getJoiningNextStep (live DB)', { t
       notJoined += 1;
       const { outstanding } = await evaluateLockInGate(tx, PARIWAR_A, id, now);
       const posting = (await getMemberPostingLatest(tx, PARIWAR_A, id)) !== null;
-      expect({ name, terms: line!.termsAccepted, nominees: line!.nomineesGiven, health: line!.healthFormFilled, workplace: line!.workplaceGiven }).toEqual({
+      const designation = (await getMemberDesignationLatest(tx, PARIWAR_A, id)) !== null;
+      expect({ name, terms: line!.termsAccepted, nominees: line!.nomineesGiven, health: line!.healthFormFilled, workplace: line!.workplaceGiven, designation: line!.designationGiven }).toEqual({
         name,
         terms: !outstanding.includes('tc'),
         nominees: !outstanding.includes('nominees'),
         health: !outstanding.includes('medical'),
         workplace: posting,
+        designation, // Story 3.20 (`-633` Q5 A)
       });
       // 3.18 AC1's NARROWED form (⇐ holds for `payment` only — `workplace` precedes `nominees`).
       if (next === 'payment') {
-        expect({ name, all: [line!.termsAccepted, line!.workplaceGiven, line!.nomineesGiven, line!.healthFormFilled] }).toEqual({ name, all: [true, true, true, true] });
+        expect({ name, all: [line!.termsAccepted, line!.workplaceGiven, line!.designationGiven, line!.nomineesGiven, line!.healthFormFilled] }).toEqual({ name, all: [true, true, true, true, true] });
       }
     }
     // CONTROL — not vacuous.

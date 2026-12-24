@@ -5,7 +5,7 @@
 // Tier-1 names (`encryptKycField` under the test KMS) so the decrypt runs for real. The switch is a Pariwar-scoped
 // `field_worker_people_list` version written directly (the `_joining-fee-flag.ts` precedent — the flip API's ladder tests the flip).
 // ⚠ The flag cache (5 s per Pariwar): a version is seeded BEFORE the first read of its Pariwar; every test mints fresh Pariwars.
-// Story 13.3f (AC4) — each line is the joining checklist (eleven fields since DL8 — `removed`); the counts are three. `seedPerson` gains the checklist's records
+// Story 13.3f (AC4) — each line is the joining checklist (eleven fields since DL8 — `removed`; twelve since Story 3.20 — `designationGiven`); the counts are three. `seedPerson` gains the checklist's records
 // (terms, a posting, a nominee, a health form) and an identity act; the photos route is SEEDED per Pariwar (`freshPariwar({ route })`,
 // 13.3f review CR2-P1 — a persisted `kyc_manual_fallback` version, ⛔ the config default): OPEN for "new photos needed", a `lock-in`
 // canary for the CLOSED word — either proves the route passes the seam in the right polarity.
@@ -41,6 +41,8 @@ interface PersonSeed {
   /** Story 13.3f — the checklist's record steps. */
   readonly tc?: boolean;
   readonly posting?: boolean;
+  /** Story 3.20 (`-633` Q5 A) — a designation row with a value. */
+  readonly designation?: boolean;
   readonly nominees?: boolean;
   readonly medical?: boolean;
   /** Story 13.3f — a LIVE `not_confirmed` identity act for this reason (decided an hour ago). */
@@ -91,6 +93,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
         'member_medical_disclosures',
         'member_nominees',
         'member_postings',
+        'member_designations', // Story 3.20
         'consent_records',
         'member_kyc_profiles',
         'member_attribution',
@@ -254,6 +257,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
         );
       }
       if (o.posting) await c.query(`INSERT INTO member_postings (member_id, pariwar_id, district) VALUES ($1, $2, 'Patna')`, [memberId, pid]);
+      if (o.designation) await c.query(`INSERT INTO member_designations (member_id, pariwar_id, designation) VALUES ($1, $2, 'सहायक अध्यापक')`, [memberId, pid]);
       if (o.nominees) {
         await c.query(
           `INSERT INTO member_nominees (member_id, pariwar_id, rank, name_ciphertext, relationship, mobile_ciphertext, split_pct)
@@ -657,8 +661,8 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     const today = (await t.pool.query<{ d: string }>(`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)).rows[0]!.d;
     const yesterday = (await t.pool.query<{ d: string }>(`SELECT ((now() - interval '1 day') AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)).rows[0]!.d;
     // 13.3f — the checklist (DL2: after Submit terms / nominees / health ✓ without their rows; ⛔ the first contribution).
-    const afterSubmit = { termsAccepted: true, workplaceGiven: false, nomineesGiven: true, healthFormFilled: true } as const;
-    const nothing = { termsAccepted: false, workplaceGiven: false, nomineesGiven: false, healthFormFilled: false } as const;
+    const afterSubmit = { termsAccepted: true, workplaceGiven: false, designationGiven: false, nomineesGiven: true, healthFormFilled: true } as const;
+    const nothing = { termsAccepted: false, workplaceGiven: false, designationGiven: false, nomineesGiven: false, healthFormFilled: false } as const;
     expect(items[0]).toEqual({ attributionId: optional.attributionId, name: null, joinedOn: today, ...afterSubmit, identity: 'not_yet', fee: 'not_paid_optional', feeDaysLeft: 30, removed: false });
     // `joined` sits in `pending-fee` (the seed's default label) with a typed-in KYC ⇒ DL3 step 6 ("will enter the check at Submit").
     expect(items[1]).toEqual({ attributionId: joined.attributionId, name: 'Ram Prasad', joinedOn: yesterday, ...afterSubmit, identity: 'waiting_for_check', fee: 'paid', feeDaysLeft: null, removed: false });
@@ -671,6 +675,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       joinedOn: today,
       termsAccepted: null,
       workplaceGiven: null,
+      designationGiven: null,
       nomineesGiven: null,
       healthFormFilled: null,
       identity: 'not_yet',
@@ -755,6 +760,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       joinedOn: expect.any(String),
       termsAccepted: true,
       workplaceGiven: false,
+      designationGiven: false,
       nomineesGiven: true,
       healthFormFilled: true,
       identity: 'waiting_for_check', // 13.3f DL3 — a death report never changes the word (uniform withholding)
@@ -772,7 +778,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     const pid = await freshPariwar({ list: 'full', route: 'open' });
     const mobile = randomMobile();
     const w = await seedWorker(pid, mobile);
-    const steps = await seedPerson(pid, { code: w.code, name: 'Asha Kumari', tc: true, posting: true, nominees: true, medical: true, enteredDaysAgo: 5 });
+    const steps = await seedPerson(pid, { code: w.code, name: 'Asha Kumari', tc: true, posting: true, designation: true, nominees: true, medical: true, enteredDaysAgo: 5 });
     const photos = await seedPerson(pid, { code: w.code, name: 'Bina Devi', strength: 'documents_uploaded', state: 'lock-in', notConfirmed: 'documents_unreadable', joined: { type: 'member.joining_submitted', daysAgo: 10 }, enteredDaysAgo: 4 });
     const couldNot = await seedPerson(pid, { code: w.code, name: 'Chandni Devi', state: 'lock-in', notConfirmed: 'details_do_not_match', joined: { type: 'member.joining_submitted', daysAgo: 2 }, enteredDaysAgo: 3 });
     const token = await signIn(mobile);
@@ -785,6 +791,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       joinedOn: null,
       termsAccepted: true,
       workplaceGiven: true,
+      designationGiven: true,
       nomineesGiven: true,
       healthFormFilled: true,
       identity: 'waiting_for_check',

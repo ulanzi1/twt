@@ -11,7 +11,8 @@
 
 import { z } from 'zod';
 
-export const MEMBER_JOINING_NEXT_STEPS = ['tc', 'assisted', 'kyc', 'workplace', 'nominees', 'medical', 'payment'] as const;
+// 2026-12-24 — Story 3.20 (`2026-12-24-633` Q2 A): `designation` after `workplace`. ⛔ Installed app exists (`-632`, PQ1's fact).
+export const MEMBER_JOINING_NEXT_STEPS = ['tc', 'assisted', 'kyc', 'workplace', 'designation', 'nominees', 'medical', 'payment'] as const;
 export const MemberJoiningNextStep = z.enum(MEMBER_JOINING_NEXT_STEPS);
 export type MemberJoiningNextStep = z.output<typeof MemberJoiningNextStep>;
 

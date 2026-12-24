@@ -1,0 +1,9 @@
+{
+  "$comment": "⭐ Story 11b.6 — the public In Memoriam roll. The English of the Hindi-first strings BigDev approved (see the hi file's comment). ⛔ No count, ⛔ no reason, ⛔ no 'coming soon' on the empty line. The entry line has ⛔ no label and ⛔ no copy key. Pagination, the search button and the neutral 400 / past-the-end lines are REUSED from `sahyog-drive`.",
+  "page.title": "In Memoriam",
+  "page.intro": "Members of the Trust who are no longer with us. We remember them with respect.",
+  "filter.district.label": "District",
+  "empty.body": "No names are listed here.",
+  "outage.title": "This list could not be loaded just now",
+  "outage.body": "This is a problem on our side — it does not mean that no names are listed here. Please try again in a little while."
+}

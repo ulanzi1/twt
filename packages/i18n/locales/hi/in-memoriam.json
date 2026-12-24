@@ -1,0 +1,9 @@
+{
+  "$comment": "⭐ Story 11b.6 — the public In Memoriam roll (`/in-memoriam`). Hindi FIRST; every string below was APPROVED word for word by BigDev before use (page.title, page.intro, filter.district.label, empty.body at Task 0.2, 2026-12-24 — 'Approve as drafted'; outage.title and outage.body at Task 5, 2026-12-24 — 'Approve as drafted'). ⛔ स्मृति में, ⛔ not श्रद्धांजलि: the family memorial uses श्रद्धांजलि for the family's own tribute. ⛔ No count, ⛔ no reason and ⛔ no 'coming soon' on the empty line (`2026-08-21-144` cl.5 — an empty roll discloses ⛔ no cause). The entry line itself has ⛔ no label and ⛔ no copy key (`2026-12-24-627` item 13): the name, then the details joined by ' · ', the month written by the platform's Hindi month names. Pagination, the search button and the neutral 400 / past-the-end lines are REUSED from `sahyog-drive` — ⛔ never copied here.",
+  "page.title": "स्मृति में",
+  "page.intro": "ट्रस्ट के वे सदस्य जो अब हमारे बीच नहीं रहे। हम उन्हें आदर के साथ याद करते हैं।",
+  "filter.district.label": "जिला",
+  "empty.body": "यहाँ कोई नाम दर्ज नहीं है।",
+  "outage.title": "यह सूची अभी लोड नहीं हो सकी",
+  "outage.body": "यह हमारी ओर की समस्या है — इसका अर्थ यह नहीं है कि यहाँ कोई नाम दर्ज नहीं है। कृपया कुछ देर बाद पुनः प्रयास करें।"
+}

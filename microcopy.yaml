@@ -585,6 +585,10 @@ scope:
     # ([[feedback_gate_scope_semantic_coverage]]: a green scan over newly-scanned files proves nothing).
     - packages/i18n/locales/hi/sahyog-vivran.json
     - packages/i18n/locales/en/sahyog-vivran.json
+    # ⭐ Story 11b.6 (AC10) — the public In Memoriam roll's `in-memoriam` namespace, BY NAME: a roll of the dead, so every
+    # tone rule bites it (⛔ no urgency, ⛔ no count). Teeth proven in scripts/microcopy/in-memoriam.test.ts.
+    - packages/i18n/locales/hi/in-memoriam.json
+    - packages/i18n/locales/en/in-memoriam.json
     # ⭐ 2026-10-27 (Story 11b.4a, AC14) — covered by the two lines above, ⛔ no new entry: the NEW `family_memorial.heading`. The
     # operator take-down copy (`apps/admin/src/modules/memorial-takedown/i18n-en.ts`) rides the `apps/admin/src/**` globs.
     # Story 11b.15 — the `member-drive-list` namespace (the member app's FOURTH TAB: every Sahyog

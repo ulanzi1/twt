@@ -64,8 +64,14 @@ export const fraudRegisterEn = {
     declineHeading: 'Decline the ban',
     liftHeading: 'Lift the ban',
     immediateReasonLabel: 'Why end each membership now, by the immediate-termination route',
+    // AC4 (`-099` Q4.2, Q4.4) — worded from the ORIGIN Pariwar's dwell policy; ⛔ a hard-coded number (no number when unprovisioned).
     confirmImmediate:
       'Each membership is suspended and ended in the same act. The waiting period after a suspension is still open and will not be waited for: you are using the immediate-termination route.',
+    confirmImmediateWithDays: (days: number): string =>
+      `Each membership is suspended and ended in the same act. The ${days}-day waiting period after a suspension is still open and will not be waited for: you are using the immediate-termination route.`,
+    pastDwellIntro:
+      'Already suspended, and already past the waiting period (these end without the immediate-termination route being needed):',
+    pastDwellItem: (memberId: string, pariwarId: string): string => `Member ${memberId} (Pariwar ${pariwarId})`,
     send: {
       refer: 'Refer',
       impose: 'Impose the ban',

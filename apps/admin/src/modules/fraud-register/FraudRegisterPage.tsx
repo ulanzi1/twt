@@ -231,6 +231,9 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
     if (open === null) return null;
     const openTarget = open.kind === 'refer' ? open.findingId : open.banId;
     if (openTarget !== target) return null;
+    // AC4 — the server's facts for the re-confirmation (present only where this viewer may impose).
+    const imposeContext =
+      open.kind === 'impose' ? register.data?.bans.find((b) => b.ban_id === open.banId)?.impose_context : undefined;
     const headingOf = { refer: t.form.referHeading, impose: t.form.imposeHeading, decline: t.form.declineHeading, lift: t.form.liftHeading };
     return (
       <div className="mt-2 flex flex-col gap-2 rounded border p-3" data-testid={`fraud-register-form-${open.kind}`}>
@@ -294,8 +297,20 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
                   edited();
                 }}
               />
-              <span>{t.form.confirmImmediate}</span>
+              <span data-testid="fraud-register-confirm-immediate-text">
+                {imposeContext?.dwell_days != null ? t.form.confirmImmediateWithDays(imposeContext.dwell_days) : t.form.confirmImmediate}
+              </span>
             </label>
+            {imposeContext !== undefined && imposeContext.memberships_past_dwell.length > 0 && (
+              <div className="text-xs" data-testid="fraud-register-past-dwell">
+                <p>{t.form.pastDwellIntro}</p>
+                <ul className="list-disc pl-5">
+                  {imposeContext.memberships_past_dwell.map((m) => (
+                    <li key={m.member_id}>{t.form.pastDwellItem(m.member_id, m.pariwar_id)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </>
         )}
 

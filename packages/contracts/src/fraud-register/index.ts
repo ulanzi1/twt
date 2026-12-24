@@ -114,6 +114,18 @@ export const FraudRegisterBan = z
     appeal_allowed_awaiting_lift: z.boolean(),
     /** The step the VIEWER may take here (the server decides; the page shows only this). */
     allowed_action: z.enum(['impose_or_decline', 'lift']).nullable(),
+    /**
+     * Present iff `allowed_action === 'impose_or_decline'` — what the impose form's `-099` Q4.2 re-confirmation says (AC4): the ORIGIN
+     * Pariwar's dwell days (`null` when its policy is unprovisioned — the form then names no number; ⛔ a hard-coded 7, Q4.4) and the
+     * memberships ALREADY suspended past their own Pariwar's waiting period, named separately.
+     */
+    impose_context: z
+      .object({
+        dwell_days: z.number().int().nonnegative().nullable(),
+        memberships_past_dwell: z.array(z.object({ member_id: z.string().uuid(), pariwar_id: z.string().uuid() }).strict()),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type FraudRegisterBan = z.output<typeof FraudRegisterBan>;

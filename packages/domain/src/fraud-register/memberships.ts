@@ -15,6 +15,7 @@ import { sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { MemberId, PariwarId } from '../ids/index.js';
+import { getProducingSuspensionActedAt, isDwellElapsed, resolveModerationDwellPolicy } from '../member/moderation/dwell.js';
 import type { MemberLifecycleState } from '../schema/members.js';
 
 /** One membership of the ban's subject, as read before the imposing transaction. */
@@ -96,4 +97,39 @@ export async function reconfirmFraudBanMembership(
   if (!row) return false;
   const status = row.action === 'terminate' ? 'terminated' : row.action === 'suspend' ? 'suspended' : 'none';
   return row.state === expected.lifecycleState && status === expected.moderationStatus;
+}
+
+// ── The impose form's re-confirmation (AC4; `-099` Q4.2 / Q4.4) ──────────────────────────────────────────────────────────────────
+
+/** What the impose form tells the trustee before they invoke the immediate route (AC4). */
+export interface FraudBanImposeContext {
+  /** The ORIGIN Pariwar's dwell (`dwell_days` of its moderation dwell policy) — `null` when unprovisioned (⛔ a hard-coded 7 — Q4.4). */
+  readonly originDwellDays: number | null;
+  /** Memberships ALREADY suspended past THEIR Pariwar's dwell — named separately (the immediate route waives nothing for them). */
+  readonly pastDwell: readonly { readonly memberId: MemberId; readonly pariwarId: PariwarId }[];
+}
+
+/**
+ * The impose form's facts, read on `servicePool` (the subject's memberships span Pariwars — the pre-read's reason): the origin's dwell
+ * days and every membership already suspended whose suspension's dwell (under ITS Pariwar's policy) has elapsed at `now`. A read for
+ * the form only — the imposing act re-reads everything itself (AC4), so a stale answer here changes no write.
+ */
+export async function readFraudBanImposeContext(
+  serviceDb: Db,
+  originPariwarId: PariwarId,
+  subjectMobileBlindIndex: string,
+  now: Date,
+): Promise<FraudBanImposeContext> {
+  const origin = await resolveModerationDwellPolicy(serviceDb, originPariwarId, now);
+  const memberships = await readFraudBanSubjectMemberships(serviceDb, subjectMobileBlindIndex);
+  const pastDwell: { memberId: MemberId; pariwarId: PariwarId }[] = [];
+  for (const m of memberships) {
+    if (planFraudBanMembership(m) !== 'terminate') continue; // suspended, not yet ended
+    const policy = await resolveModerationDwellPolicy(serviceDb, m.pariwarId, now);
+    const suspendedAt = await getProducingSuspensionActedAt(serviceDb, m.memberId);
+    if (policy !== null && suspendedAt !== null && isDwellElapsed(suspendedAt, policy.dwellDays, now)) {
+      pastDwell.push({ memberId: m.memberId, pariwarId: m.pariwarId });
+    }
+  }
+  return { originDwellDays: origin?.dwellDays ?? null, pastDwell };
 }

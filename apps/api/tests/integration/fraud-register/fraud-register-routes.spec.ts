@@ -342,6 +342,33 @@ describe.skipIf(!hasDatabase)('Story 6.22d — the fraud register\'s member ban 
     expect(inB.memberships).toEqual([{ member_id: s.memberB, pariwar_id: s.b }]);
   });
 
+  it('AC4 — the impose form\'s facts: the origin\'s dwell days and a membership already suspended past ITS waiting period (only for a viewer who may impose)', async () => {
+    const s = await scenario();
+    for (const p of [s.a, s.b]) {
+      // The RATIFIED 7 (⛔ a fabricated shorter duration) — the tests move the suspension back instead.
+      await td.pool.query(
+        `INSERT INTO clause_versions (clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+           VALUES ('niy.moderation.dwell', $1, 1, '2025-01-01T00:00:00+00:00'::timestamptz, $2::jsonb, 'pool')`,
+        [p, JSON.stringify({ rule_code: 'MODERATION-DWELL', dwell_days: 7, provisional: true })],
+      );
+    }
+    // B's membership was suspended (ordinarily) ten days ago.
+    await td.pool.query(
+      `INSERT INTO member_moderation_actions (pariwar_id, member_id, action, reason_code, decision_note_ciphertext, actor_id, actor_display, acted_at)
+         VALUES ($1, $2, 'suspend', 'r7-contribution-discipline', 'enc:v1:test', $3, 'A Trustee', now() - interval '10 days')`,
+      [s.b, s.memberB, randomUUID()],
+    );
+    const banId = ((await refer(s.pa.client, s.a, s.findingId)).json() as { ban_id: string }).ban_id;
+    const forTrustee = (await s.t1.client.inject({ method: 'GET', url: base(s.a) })).json() as { bans: Array<Json> };
+    expect(forTrustee.bans.find((x) => x.ban_id === banId)?.impose_context).toEqual({
+      dwell_days: 7,
+      memberships_past_dwell: [{ member_id: s.memberB, pariwar_id: s.b }],
+    });
+    // The Pariwar Admin may not impose ⇒ ⛔ the facts.
+    const forReferrer = (await s.pa.client.inject({ method: 'GET', url: base(s.a) })).json() as { bans: Array<Json> };
+    expect(forReferrer.bans.find((x) => x.ban_id === banId)?.impose_context).toBeUndefined();
+  });
+
   // ── AC12 — the ordinary route refuses the reserved ground ──────────────────────────────────────
 
   it('AC12 — financial-fraud on the ordinary moderation route is 422 reason_reserved_for_fraud_ban, nothing written', async () => {

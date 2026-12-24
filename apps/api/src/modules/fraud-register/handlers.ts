@@ -507,7 +507,20 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
         }
         const allowed: 'impose_or_decline' | 'lift' | null =
           b.isOrigin && b.status === 'referred' && canImpose ? 'impose_or_decline' : b.isOrigin && b.status === 'imposed' && canLift ? 'lift' : null;
+        // AC4 — the impose form's re-confirmation facts, only where this viewer may impose (servicePool: the memberships span Pariwars).
+        const imposeContext =
+          allowed === 'impose_or_decline' && b.subjectMobileBlindIndex !== null
+            ? await fraudRegister.readFraudBanImposeContext(deps.serviceDb, p, b.subjectMobileBlindIndex, deps.clock())
+            : null;
         bans.push({
+          ...(imposeContext !== null
+            ? {
+                impose_context: {
+                  dwell_days: imposeContext.originDwellDays,
+                  memberships_past_dwell: imposeContext.pastDwell.map((m) => ({ member_id: m.memberId, pariwar_id: m.pariwarId })),
+                },
+              }
+            : {}),
           ban_id: b.banId,
           origin_pariwar_id: b.originPariwarId,
           is_origin: b.isOrigin,

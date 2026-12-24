@@ -294,6 +294,31 @@ describe('Refer', () => {
 });
 
 describe('Impose / Decline / Lift', () => {
+  it('AC4 — the re-confirmation names the ORIGIN Pariwar\'s dwell days, and lists memberships already past their waiting period separately', async () => {
+    const withContext = registerOf();
+    withContext.bans[0] = {
+      ...withContext.bans[0]!,
+      impose_context: { dwell_days: 9, memberships_past_dwell: [{ member_id: MEMBER, pariwar_id: OTHER_PARIWAR }] },
+    };
+    getFraudRegister.mockImplementation(async () => withContext);
+    page();
+    await fillImposeForm({ immediate: false, confirm: false });
+    expect(screen.getByTestId('fraud-register-confirm-immediate-text')).toHaveTextContent(t.form.confirmImmediateWithDays(9));
+    expect(screen.getByTestId('fraud-register-confirm-immediate-text')).toHaveTextContent('9-day waiting period');
+    expect(screen.getByTestId('fraud-register-past-dwell')).toHaveTextContent(t.form.pastDwellItem(MEMBER, OTHER_PARIWAR));
+  });
+
+  it('AC4 — with no context (an unprovisioned dwell policy) the sentence names NO number and no past-dwell list renders', async () => {
+    const noDays = registerOf();
+    noDays.bans[0] = { ...noDays.bans[0]!, impose_context: { dwell_days: null, memberships_past_dwell: [] } };
+    getFraudRegister.mockImplementation(async () => noDays);
+    page();
+    await fillImposeForm({ immediate: false, confirm: false });
+    expect(screen.getByTestId('fraud-register-confirm-immediate-text')).toHaveTextContent(t.form.confirmImmediate);
+    expect(screen.getByTestId('fraud-register-confirm-immediate-text').textContent).not.toMatch(/\d+-day/);
+    expect(screen.queryByTestId('fraud-register-past-dwell')).toBeNull();
+  });
+
   it('the Impose form refuses to send without the immediate-termination reason, then without the re-confirmation', async () => {
     page();
     await fillImposeForm({ immediate: false, confirm: false });

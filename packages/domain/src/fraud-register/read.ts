@@ -34,6 +34,8 @@ export interface FraudRegisterBanView {
   /** `true` ⇔ the viewer's Pariwar is the origin (reasons visible; refer / impose / decline / lift act here). */
   readonly isOrigin: boolean;
   readonly subjectMemberId: string | null;
+  /** ORIGIN only: the person key (the impose form's pre-read). ⛔ On the wire. */
+  readonly subjectMobileBlindIndex: string | null;
   readonly findingId: string | null;
   readonly claimCaseId: string | null;
   readonly status: FraudBanStatus;
@@ -73,11 +75,12 @@ export async function listFraudRegister(db: Db, pariwarId: string): Promise<Frau
     ban_id: string;
     pariwar_id: string;
     subject_member_id: string | null;
+    subject_mobile_blind_index: string;
     finding_id: string | null;
     claim_case_id: string | null;
     created_at: Date | string;
   }>(sql`
-    SELECT b.ban_id, b.pariwar_id, b.subject_member_id, b.finding_id, b.claim_case_id, b.created_at
+    SELECT b.ban_id, b.pariwar_id, b.subject_member_id, b.subject_mobile_blind_index, b.finding_id, b.claim_case_id, b.created_at
       FROM fraud_register_bans b
      ORDER BY b.created_at DESC, b.ban_id DESC
      LIMIT 500
@@ -135,6 +138,7 @@ export async function listFraudRegister(db: Db, pariwarId: string): Promise<Frau
       originPariwarId: b.pariwar_id,
       isOrigin,
       subjectMemberId: isOrigin ? b.subject_member_id : null,
+      subjectMobileBlindIndex: isOrigin ? b.subject_mobile_blind_index : null,
       findingId: isOrigin ? b.finding_id : null,
       claimCaseId: isOrigin ? b.claim_case_id : null,
       status,

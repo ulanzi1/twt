@@ -290,6 +290,8 @@ is RED.
 | **DL14 — The register page** | Where staff see it | **A** — `/p/$pariwarId/fraud-register` (admin): bans whose origin OR any key is in this Pariwar; each row's chain (awaiting referral → referred → imposed / declined → lifted; *"appeal allowed — awaiting the Super Admin"*), the action allowed to the viewer. In the ORIGIN Pariwar the reasons are decrypted (under the row's origin `pariwar_id`) on an audited, `Cache-Control: no-store` read (6.22 RB7). In ANOTHER Pariwar: per PQ6 (built: the member, the chain and its dates, ⛔ reasons — and the moderation history there carries only AC4's fixed lines). A guilty finding with no ban shows "awaiting referral" with a Refer button. Nav link shown UNGATED inside a `/p/$pariwarId` context (the 6.22 / 14.1a precedent — G17); the server's 403 is the gate. Copy in `apps/admin/src/modules/fraud-register/i18n-en.ts`. | Admin English-only; microcopy gate scans admin code, test ids AND comments ([[project_microcopy_gate_scans_admin_code]]). |
 | **DL15 — Where the multi-Pariwar loop lives** | The domain cannot compute G2's inputs | **A** — the API handler orchestrates: pre-read and encrypt outside the tx; inside it, per membership: hop → re-confirm → `produceContributionFacts` / `resolveModerationDwellPolicy` / `getMemberStateAt` under THAT scope → `moderateMember` ×2. The domain owns the register writers (`referFraudBan`, `recordFraudBanImposed`, `declineFraudBan`, `liftFraudBan`) and the leaf read. **B** — the domain writer takes an injected `snapshotFor({pariwarId, memberId}, tx)` and a `rejoinPermittedAt` per membership. | A puts a transaction loop in an API handler (as `performAction` already owns its scope tx). B spreads one act's inputs across an injection seam. |
 
+**DL10, code review round 2 (2026-12-24, CR2-P6 / P18): `-624` clause 1 (*"the `twt_app` INSERT grant admits nothing else"*) is now TRUE as built — the insert POLICY admits only `due` / `no_target`, a send outcome needs a claim (CHECK), and a `due` row moves only to `attempting` / `skipped` (trigger). The decision entry is ⛔ edited.**
+
 ## Panel questions — ONE note at Task 0.3 (WRITTEN; BigDev sends)
 
 > ✅ **RULED (relayed 2026-12-24):** PQ1 **B**, PQ2–PQ7 **A** — every one the suggestion and what each "*Built:*" line below specifies (⛔ code yet); `-623` (Trustee-ratified, DR + KB; `fe2300023`, alone).
@@ -400,7 +402,7 @@ person can join again on a new number. The bar at joining stays owed by this row
    - Constraints: `finding_id` UNIQUE and FK to a `member_found_guilty` finding (a constant `finding_kind` — `GENERATED ALWAYS AS
      ('member_found_guilty') STORED` — against `claim_nominee_findings_finding_claim_kind_uq`, 0198's shape); `subject_kind` CHECKs (DL1);
      `UNIQUE (ban_id, step)`; a partial unique INDEX on `(ban_id) WHERE step IN ('imposed','imposition_declined')`; step order (`imposed`
-     / `imposition_declined` need `referred`; `lifted` needs `imposed`) enforced by a BEFORE INSERT trigger. One referred-or-standing ban
+     / `imposition_declined` need `referred`; `lifted` needs `imposed`) enforced by a BEFORE INSERT trigger (⭐ AS BUILT, 2026-12-24: an AFTER INSERT trigger — the Completion Notes' Task 1 and the 0241 header say why). One referred-or-standing ban
      per subject is ⛔ expressible on steps — enforced in the writer under the subject advisory lock (TR4).
    - `anonymize.ts`: the register's `rationale_ciphertext` is scrubbed when the ORIGIN subject is erased — unreachable while PQ5 A's lock
      stands (`anonymize.ts`'s 6.22 scrub: *"Reachable only for an INNOCENT member"*); a keyed membership's erasure in another Pariwar
@@ -435,7 +437,7 @@ person can join again on a new number. The bar at joining stays owed by this row
    - **Before the tx:** read the membership set by `mobile_blind_index` on `servicePool`; for each membership to end, encrypt under ITS
      Pariwar (G2) — the impose form's text in the origin, the fixed lines elsewhere: suspend — the note only (⛔ escalation, ⛔ immediate
      reason); terminate — note, both escalation parts, immediate reason; plus the ban step's rationale under the origin Pariwar.
-   - **Inside ONE tx (DL5 A):** take the subject advisory lock (TR4), then the ban row `FOR UPDATE`; the `imposed` step and the keys (DL2)
+   - **Inside ONE tx (DL5 A):** take the subject advisory lock (TR4), then the ban row `FOR UPDATE` (⭐ AS BUILT: the subject lock ALONE — the append-only table grants `twt_app` no UPDATE, so `FOR UPDATE` is refused; the Completion Notes' Task 3); the `imposed` step and the keys (DL2)
      in the origin scope; for each pre-read membership, hop to its Pariwar and re-confirm its identity row — any pre-read membership missing
      or changed in state ⇒ abort 409 `fraud_ban.memberships_changed` (retry); a membership created meanwhile in a Pariwar outside the
      pre-read set is ⛔ detected (`6.22d-D3`); per DL2's state table: `suspend` at `now` then `terminate` at
@@ -679,6 +681,180 @@ P1's enforcement gap; 12 covered by scoped resource ids, server-read membership 
 a stale-person-key scenario requiring a nonexistent production mobile-change writer; a role-scope finding requiring
 an unsubstantiated malformed grant. Duplicate reports of the retained findings were merged, not counted as dismissals.
 
+**Code review round 2 — 2026-12-24, `bmad-code-review 6.22d`; BigDev chose the CHUNKED full review, all chunks in parallel.**
+Reviewed `main...HEAD` (merge-base `2962f5d28` = `origin/main`; tip `f5de23f9f`), records excluded from the code chunks:
+C1 data + domain (50 files, +4596 / -39), C2 api / jobs / mobile / contracts / i18n / ui / validity / openapi (45 files, +3318 / -88),
+C3 admin (16 files, +1847 / -173). Nine reviewers (Blind Hunter, Edge Case Hunter, Acceptance Auditor per chunk) completed; none
+failed. The parent re-read the code at each finding's site before rating (a reviewer's severity was disregarded). Reviewers ran
+nothing; no live-DB, mutant or device result is claimed by this round. **1 decision-needed (resolved by BigDev: option 1 → patch P19), 19 patch, 7 defer, 20 dismissed.**
+The round-1 fixes (CR1-P1..P8) held up: no reviewer found one wrong. No AC / ratified-decision violation was found in the member
+copy (the five composed keys are byte-for-byte what BigDev approved, unchanged since `a23238994`).
+
+- [x] [Review][Decision] **6.22d-CR2-D1 — does a Pariwar Admin in ANOTHER Pariwar see the NAMES of the staff who referred / imposed / declined / lifted?**
+  [`packages/domain/src/fraud-register/read.ts` `actorDisplay` for every viewer; `apps/api/src/modules/fraud-register/handlers.ts` register read `actor_display`]
+  `-623` Q6 A, as put: other-Pariwar admins *"see the member, that a ban ended the membership, and the dates — not the reasons"*.
+  The read nulls the reasons outside the origin but returns every step's `actor_display` (the referrer, the trustee, the Super
+  Admin). Q6's words do not name staff identities; the story's DL14 (an author-commit) says *"the chain"*. The imposer's name
+  already reaches the other Pariwar's ordinary moderation history (the imposer is the actor on both acts), so only the
+  referrer, decliner and lifter names are new there. §0: what the Trust DISCLOSES about a person ⇒ not the reviewer's to
+  widen, and "show less" is not the author's to choose either ([[feedback_story_validate_footguns]] #89). Options: (A) null
+  `actor_display` for a non-origin viewer on every step (Q6 read literally); (B) null it except the imposing trustee, whose
+  name is already visible there; (C) leave it and have the Panel confirm *"who"* includes staff. Needs BigDev's call on whether
+  to send it to the Panel (a one-line question, no other part of the story waits on it).
+
+  **RESOLVED 2026-12-24 — BigDev chose option 1 (hide every staff name outside the origin; `-623` Q6 read literally). Becomes patch `6.22d-CR2-P19`. Whether the Panel is also asked to confirm "who" is BigDev's call and is NOT done here; no routing note was written.**
+
+- [x] [Review][Patch] **6.22d-CR2-P1 — HIGH: the reserved ground `financial-fraud` can still be attached through the append-ground route.**
+  [`apps/api/src/modules/member-moderation/handlers.ts` `appendGround`; `packages/domain/src/member/moderation/grounds.ts` `appendModerationGround` (only `assertReasonCodeAppliesTo`)]
+  **`-623` Q4 A's accepted cost: "No other financial-fraud case can use this ground through the ordinary screens"; AC12.** Only
+  `performAction` refuses `reservedTo === 'fraud_ban'`. `financial-fraud` applies to suspend and terminate, so a `member.moderate`
+  holder with step-up appends it as a supporting ground to any ordinary action; the member's history then carries a fraud ground
+  with no ban. Found independently by 4 reviewers; confirmed by reading both call paths (the ban's imposing act never uses
+  `appendModerationGround`, so refusing the reserved code there cannot break the ban). Refuse in the domain function (typed
+  `ModerationReasonReservedForFraudBanError` → the existing 422) and add a live leg on the route, RED on the unfixed code.
+- [x] [Review][Patch] **6.22d-CR2-P2 — MEDIUM: Refer / Impose / Decline / Lift mint ids with raw `crypto.randomUUID()`, dead over plain http.**
+  [`apps/admin/src/modules/fraud-register/FraudRegisterPage.tsx` `openForm` (three calls)]
+  The repo's `apps/admin/src/api/new-uuid.ts` exists for exactly this (6.22 RC6: `crypto.randomUUID` is undefined outside a secure
+  context; the sibling `HelplineFraudFlag` uses `newUuid()`). On a LAN / staging `http://` host the click handler throws and no
+  form opens. Found by 3 reviewers. Use `newUuid()`; add a leg that stubs `crypto.randomUUID` away.
+- [x] [Review][Patch] **6.22d-CR2-P3 — MEDIUM: a missing display name reads "please try again" and a retry can never work.**
+  [`apps/admin/src/modules/fraud-register/FraudRegisterPage.tsx` error map (`t.errors`); `i18n-en.ts` `fraud_ban.missing_display`]
+  The handlers rethrow `AdminDisplayNameMissingError` (409, wire code `admin.display_name_missing`); the page maps
+  `fraud_ban.missing_display`, which nothing puts on the wire (the domain's own `missing_display` is shadowed by the handler's
+  fail-closed check). Map `admin.display_name_missing` to the existing sentence (as the sibling pages do) and add the leg.
+- [x] [Review][Patch] **6.22d-CR2-P4 — MEDIUM: the staff status panel prints a raw key for every banned member.**
+  [`apps/admin/src/modules/member-status/i18n-en.ts` (no `memberStatus.detail.moderationTerminatedBanned`); `packages/ui/src/member-status/i18n-keys.ts:63`]
+  The presenter picks `moderationTerminatedBanned` when `fraud_ban_standing` is set; the admin catalog is "kept in sync BY VALUE"
+  by hand and nothing enforces it, so `resolveEn` returns the key itself. Add the catalog entry (the ratified sentence for the
+  ground + the ban line, staff-facing — no new member copy) and a lockstep test that every `DETAIL_KEYS` value resolves.
+- [x] [Review][Patch] **6.22d-CR2-P5 — MEDIUM: decline and lift audit lines are best-effort after commit, and a replay never re-emits them.**
+  [`apps/api/src/modules/fraud-register/handlers.ts` `postDecline`, `postLift` (`emitAuditBestEffort`)]
+  **AC5 / AC6 ("+ audit"); invariant family 8.** CR1-P6 made refer's audit atomic with the write (`withCompensatingAudit`) because a
+  failed emit leaves a committed act with no chain line and a replay skips it for good. AC4 carves a post-commit exception for
+  IMPOSITION only (*"After commit (best-effort, as today)"*); AC5 and AC6 carry none, and lift is the only remedy for a ban. Move
+  both onto the refer pattern with the same three legs (failed chain write ⇒ nothing written; replay ⇒ no second line; refusal ⇒
+  intent + rolled-back line). Imposition's post-commit audit and notice enqueue stay as AC4 specifies (see dismissed).
+- [x] [Review][Patch] **6.22d-CR2-P6 — MEDIUM: the email outbox insert admits any `outcome`, contradicting `-624` clause 1.**
+  [`packages/domain/migrations/0243_fraud-ban-pariwar-admin-emails.sql` (`GRANT INSERT (…, outcome, detail)`, insert policy `WITH CHECK` on `pariwar_id` only; finished-row guard)]
+  `-624`: *"A row is inserted `due` or `no_target`; the `twt_app` INSERT grant admits nothing else."* As built, a row inserted
+  `accepted` / `rejected` / `error` with a NULL detail passes every CHECK, and the table keeps one row per `(pariwar, ban, recipient)`
+  for ever, so it would silently suppress that admin's email. The same grant also lets an UPDATE take `due → accepted` with no claim
+  and push `aging_since` forward (defeating the 3-day give-up). Edit 0243 in place (branch-only, not on `main`): insert policy
+  `WITH CHECK (… AND outcome IN ('due','no_target'))`; a CHECK that a terminal send outcome carries `claimed_by_job`; plus the
+  policy-regression legs (below, T3). Found by 3 reviewers.
+- [x] [Review][Patch] **6.22d-CR2-P7 — MEDIUM: the `?member=` deep link selects the member before — and whatever — the search returns.**
+  [`apps/admin/src/modules/member-status/MemberSearchPage.tsx` (`useState(initialMemberId ?? null)`)] **CR1-P2's fix, this story.**
+  The validity read and the moderation strip mount at once for a hand-edited id; if the exact-id search is empty or refused the
+  page shows an empty Results list beside a loaded Status, and the docstring's "the search endpoint's own permission and audit
+  apply" is not what gates the reads. Select only the id the search returned. Also react to a changed `?member=` on a mounted page.
+  Found by 3 reviewers.
+- [x] [Review][Patch] **6.22d-CR2-P8 — MEDIUM-LOW: Impose / Decline / Lift are offered to a person the server will refuse (DL4), after a step-up.**
+  [`apps/api/src/modules/fraud-register/handlers.ts` register read `allowed` / `can_refer`; contract `allowed_action`]
+  The referrer, flagger or finder who also holds `trustee_panel`, and the imposer who is also a Super Admin, are shown the action,
+  request an OTP, step up, and only then meet 409 `actor_excluded`. The read already has the steps and `role_in_case`; compute the
+  exclusion there (and skip the `impose_context` query for them). Found by 4 reviewers.
+- [x] [Review][Patch] **6.22d-CR2-P9 — MEDIUM-LOW: the Impose success notice says every membership ended without reading the response.**
+  [`apps/admin/src/modules/fraud-register/FraudRegisterPage.tsx` `onSuccess`; `i18n-en.ts` `notice.impose`]
+  `memberships[].ended` is "ended or listed" and a replay returns `memberships: []`; the notice is fixed text. Say what the response
+  says (how many ended, and that a replay recorded nothing new). Closure language on an irreversible act.
+- [x] [Review][Patch] **6.22d-CR2-P10 — MEDIUM-LOW: the impose confirmation tick survives a change in what it confirms.**
+  [`FraudRegisterPage.tsx` (`confirmImmediate`, derived sentence from `register.data.impose_context`)]
+  After `memberships_changed` / `concurrent` the page refetches and the dwell numbers or the past-dwell list can change under a box
+  ticked against the old sentence; the admin then re-submits a `-099` Q4.2 confirmation of text they never saw. Clear the tick when
+  the context signature changes.
+- [x] [Review][Patch] **6.22d-CR2-P11 — LOW: the two reason textareas have no `maxLength`; an over-long entry fails with a generic, unfixable "try again".**
+  [`FraudRegisterPage.tsx` reasons and immediate-reason fields (contract `ReasonsIn` is 4000)]
+  Add `maxLength` and a client check, and name the limit on a 400 `request.validation` (the same ids stay minted, so every retry
+  fails identically and each one is an audited decrypting refetch). Found by 3 reviewers.
+- [x] [Review][Patch] **6.22d-CR2-P12 — LOW: a failed refetch after an act is silent, and the stale card keeps live buttons.**
+  [`apps/admin/src/api/hooks.ts` `useFraudBanAct.onSettled`; `FraudRegisterPage.tsx` (an error is shown only on first load)]
+  Show a "may be out of date" line with a retry when the refetch fails and data exists; disable the actions while it runs. Also
+  narrow the invalidation to the refusals that prove staleness (`already_*`, `memberships_changed`, `concurrent`, success): today a
+  403 / network / validation failure also triggers an audited, decrypting re-read. Found by 3 reviewers.
+- [x] [Review][Patch] **6.22d-CR2-P13 — LOW: keyboard focus is dropped when a form opens or is cancelled.**
+  [`FraudRegisterPage.tsx` (the trigger button unmounts under `!openHere`; `closeForm`)]
+  Family 13 (web): move focus to the form's first field on open and back to its trigger on Cancel; render the action error beside
+  the form. Found by 3 reviewers.
+- [x] [Review][Patch] **6.22d-CR2-P14 — NOT APPLIED, DISMISSED ON RE-READ (see the resolution note) — — LOW-MEDIUM: the standing-ban read sits on the validity critical path with no fail-open.**
+  [`packages/validity-service/src/service.ts` (`fraudRegister.readStandingBanForMemberAt` inside the `Promise.all`)]
+  The comment says the flag "moves only `specialFlags`, never coverage", and the sibling read in `termination-block-seam.ts` fails
+  open; here any error on this one display flag (a missing GRANT for a non-`twt_app` / non-`twt_service` login, a statement timeout)
+  fails `getValidityAt` for coverage and roster callers too. Fail open to `false` with an observer log, and a leg that a throwing
+  read leaves the payload intact.
+- [x] [Review][Patch] **6.22d-CR2-P15 — LOW: nothing in the DB forces a `member_id` ban key to be a lower-case uuid.**
+  [`packages/domain/migrations/0241_fraud-register-bans.sql` `fraud_register_ban_keys` (only `length(btrim(key_value)) > 0`)]
+  The leaf and the register match `key_value` as exact text; a key written with the wrong shape (a later row's writer, direct SQL)
+  silently stops the restore guard, the intake door and the standing flag from binding. Add `key_kind <> 'member_id' OR key_value
+  ~ '^[0-9a-f]{8}-…$'` (branch-only migration) and a policy-regression leg.
+- [x] [Review][Patch] **6.22d-CR2-P16 — MEDIUM (tests, checklist families 2 / 3 / 5): coverage gaps the checklist counts as REAL GAPs.** Each is a missing leg, not wrong code:
+  - **T1 route denials** (family 3; the story's own Testing section names them): the TAMPERED / non-human session on every route (6.22's
+    `fraud-investigation-routes.spec.ts:472-482` is the template), anonymous 401 on impose / decline / lift / GET, missing step-up on
+    decline and lift, the wrong role on the GET, and a CROSS-PARIWAR impose / decline / lift (a keyed Pariwar B now READS A's ban —
+    only `readBanInScope`'s origin predicate stops it; `ban_not_found` appears in no behavioural test).
+  - **T2 ban-writer races + N1's real reader** (family 2): two-connection legs for refer × refer, impose × impose, impose × decline,
+    impose × lift, and the concurrent-twin refer; `readOpenFraudBansForSubject` (the real SQL) is stubbed in every test — add the
+    legs "a second guilty finding for the same person is refused `subject_has_open_ban`" and "a declined / lifted ban does not block".
+    (CR1 asked for the race coverage; P1's resolution added only restore × impose.)
+  - **T3 `fraud_ban_pariwar_admin_emails` policy-regression spec** (family 5; 0187's and the memorial-takedown table each have one): FORCE RLS,
+    fail-closed with no scope, the INSERT / UPDATE column-grant matrix, TRUNCATE, the FK to the ban, `UNIQUE NULLS NOT DISTINCT`,
+    every CHECK by name, and the new `due` trigger branches.
+  - **T4 AC8's second mint path:** `intake-door.spec.ts` drives `tryConverge` only; add the `overrideIntakeAttempt` ban leg (revert that call site ⇒ RED).
+  - **T5 legs that cannot fail or are named but absent:** `ban-rtbf.spec.ts` "another Pariwar's ban untouched" (B's scope cannot update A's rows,
+    so it passes whatever the scrub is keyed on — assert through the owner connection); the DL5 spike's leg 4 (`Array.isArray(rows)` only, and the
+    outbox insert DL5 A lists is not in it); a decline step-up leg asserting the IMPOSE context; a missing-display-name leg on each write; the
+    PQ5 / PQ7 named tests (PQ7's "imposer may not lift" is currently reached as a 403 by KEY, not by the exclusion); the mobile refresh-path
+    `banned` plumbing (grep-only today).
+- [x] [Review][Patch] **6.22d-CR2-P17 — LOW (records, family 10): stale text that now contradicts the code.**
+  (a) The Task 8 Completion Note says the Q4.2 re-confirmation is "worded without the dwell number" and the past-dwell clause is "NOT BUILT"; the page builds both
+  (CR1-P5 superseded it in the Review Findings, the original bullet was never amended). (b) AC1 says a BEFORE INSERT step-order trigger and AC4 / TR4 say the ban row
+  `FOR UPDATE`; the build is AFTER INSERT + the subject lock (disclosed only in Completion Notes). (c) `ModerationStrip.tsx` still says "The key counter lives in
+  `TerminationGroundsFields`" (CR1-P8 removed the counter). Annotate / correct each; no behaviour change.
+- [x] [Review][Patch] **6.22d-CR2-P18 — LOW: `-624`'s *"admits nothing else"* and the AC text should be reconciled in the story once P6 lands** (a dated line in the story's
+  Policy-meaning / DL10 text — the decision entry itself is not edited).
+- [x] [Review][Patch] **6.22d-CR2-P19 — MEDIUM: a non-origin viewer must not see staff names on the register (resolves CR2-D1, option 1).**
+  [`packages/domain/src/fraud-register/read.ts` (`actorId` / `actorDisplay` in `steps`); `apps/api/src/modules/fraud-register/handlers.ts` register read (`actor_display`); contract `FraudRegisterBan` step]
+  `-623` Q6 A: other-Pariwar admins see the member, that a ban ended the membership and the dates. Null `actor_display` (and make it optional / absent in the
+  contract) for every step when `is_origin` is false; the admin page must render a step without a name. Legs: B's view carries no actor name on any step
+  (planted-leak style, as the existing reasons leg), the origin's view is unchanged, and the contract stays `.strict()`.
+
+- [x] [Review][Defer] **6.22d-CR2-W1 — the other-Pariwar email for a `due` row older than the held-backlog cutoff is stranded `due` for ever (no terminal state, no alarm)** [`packages/domain/src/fraud-register/pariwar-admin-email.ts` `selectDue…`, `beginFraudBanPariwarAdminEmail` `past_cutoff`] — deferred: `-624` clause 2 (BigDev, 2026-12-24) chose Story 13.1g's rule with this cost named; revisit only if the register page proves not to be read in an outage.
+- [x] [Review][Defer] **6.22d-CR2-W2 — the register GET decrypts every origin step serially (open bans unbounded, closed capped at 500) inside the request's scope transaction, plus one `readFraudBanImposeContext` per referred ban** [`apps/api/src/modules/fraud-register/handlers.ts` register read] — deferred: scale-dependent (a handful of bans today); batch / bound the decrypt and move it out of the tx when the register passes ~50 open rows.
+- [x] [Review][Defer] **6.22d-CR2-W3 — `holdsPariwarRole` does not compare `scope_value` to the Pariwar, unlike the ban-email eligibility predicate** [`packages/domain/src/rbac-grants/holds-pariwar-role.ts`] — deferred: the predicate moved here VERBATIM from 14.1a (identical on `main`), and the route's RBAC already binds on `scope_value` first, so a mis-scoped grant is refused before this runs; unify with the RBAC predicate when a third consumer appears.
+- [x] [Review][Defer] **6.22d-CR2-W4 — the email sweep alarms (`rls_bound_role`) every 15 minutes until roster Rows 26 / 24(b) land** [`apps/jobs/src/boot.ts`, `scheduler/fraud-ban-pariwar-admin-emails.ts`] — deferred: written in the file as the known inert posture; a prod-only registration guard or one-alarm-per-process before go-live (roster Row 75).
+- [x] [Review][Defer] **6.22d-CR2-W5 — the mobile terminated screen shows no ban line when the server sends `banned: true` with no ground label** [`apps/mobile/app/(auth)/terminated.tsx`] — deferred: the fix is a NEW composed member sentence (the ratified ban line without a ground), which needs BigDev's word-for-word approval (Row 75 (c)); reachable only for a membership terminated earlier for a reason with no label, and the access block is off by default (TL1).
+- [x] [Review][Defer] **6.22d-CR2-W6 — `ON DELETE CASCADE` from `claims` removes a standing ban's keys (the delete guards admit any `pg_trigger_depth() > 1`)** [`0241_fraud-register-bans.sql`] — deferred: documented design ("claims cascade only"); no production claim-delete path found; revisit if one is added.
+- [x] [Review][Defer] **6.22d-CR2-W7 — a `moderation-notify` ban notice delayed past a lift still says "Only the Trust can lift this"** [`apps/jobs/src/scheduler/moderation-notify.ts`] — deferred: a queue delay spanning an appeal, a Super-Admin lift and the send; no live ban check is cheap there. Re-read when notices gain a freshness check.
+
+**Code review round 2 — RESOLUTION (2026-12-24, `bmad-code-review` → apply every patch; BigDev: "Apply every patch").** `6.22d-CR2-D1` → option 1 (BigDev) → `P19`.
+All 19 patches handled; **18 applied, 1 (P14) dismissed on re-read.** Verification (own throwaway DB `twt-6-22d-r2-pg` :5443, a FRESH `postgres:16.16-alpine`,
+243 migrations with 0241 / 0243 edited IN PLACE — branch-only, not on `main`; the older :5441 DB was ⛔ touched): every NEW leg was run against the code WITHOUT its fix (a
+one-line mutant, or the SQL object altered in the live DB then restored) and was RED — P1, P5 (two mutants), P6 (policy, CHECK, trigger), P8, P15, P19 (domain + admin),
+P2, P3, P4, P7, P9, P10, P11, P12 (three mutants), P13, T2 (the subject lock), T4 (the override call site), decline's step-up context; the source and the DB objects were restored
+after each (`git diff --stat` checked; the constraint text re-read). Suites green on the final tree: domain fraud-register + both policy-regression specs; api
+`tests/integration/fraud-register` 20/20 and `member-moderation/moderation-grounds` 15/15; admin 2973 + the new legs; contracts 2037; api unit 1605 + 1 skipped;
+microcopy gate green; typecheck clean (domain, contracts, api, admin, validity-service).
+- **P14 — not applied.** A `.catch(() => false)` cannot make the flag read fail open: the validity service reads on the CALLER'S database handle, and a failed
+  statement (a missing GRANT, a statement timeout) ABORTS the surrounding transaction, so the next statement fails anyway — the guard would hide the cause and not save the
+  payload. The real guard is the GRANT surface (`twt_app` by the read policy, `twt_service` SELECT in 0241), which the validity suites (298) already run against.
+  The sibling seam in `termination-block-seam.ts` fails open only because it reads on its OWN `serviceDb`. Re-examine if a login without those grants ever calls the service.
+- **P16 — what was added, and what was NOT:** T1 (route denials, tampered session, cross-Pariwar impose / decline / lift), T2 (`ban-writer-races.spec.ts`: impose × impose,
+  impose × decline, refer × refer, lift × lift on two real connections; N1 through the real reader), T3 (`fraud-ban-pariwar-admin-emails-policy-regression.spec.ts`, 14 legs), T4
+  (the override door, reachable only via a claim minted before the ban — see the test's comment), T5 (RTBF owner-run leg, the spike's leg 4 now reads a seeded admin back and
+  inserts the outbox row, decline's step-up context, missing display name on all four writes, PQ7 named). ⛔ NOT added: impose × lift and the concurrent-twin REFER branch
+  (the second `refer` race above covers only the finding-level refusal), a named PQ5 test, and a behavioural test of the mobile refresh-path `banned` plumbing (still grep-only).
+  The RTBF leg's mutant was ⛔ run (it needs a mis-keyed scrub, which has no one-line form).
+- **P17** — the Task 8 Completion Note is annotated, AC1 / AC4 / TR4 carry a dated "as built" line, the `ModerationStrip.tsx` comment is corrected. **P18** — a dated line under DL10;
+  the decision entry `-624` is ⛔ edited (its clause 1 is now TRUE as built; the migration header says so).
+- **P19 / D1** — the Panel was ⛔ asked; BigDev's option 1 reads `-623` Q6 A literally. Whether to also put the question to the Panel stays BigDev's.
+- **Records still owed at landing:** the roster Row 75 line, the ledger entry, `deferred-work.md` already carries W1–W7.
+
+**Dismissed (20, not written as items):** impose's post-commit audit, notice enqueue and replay-loses-effects (AC4: *"After commit (best-effort, as today)"* — specified, and the member's `banned` session denial still reaches them); the domain `liftFraudBan` has no role check (PQ7 A excludes only the imposer; the route key `member.lift_fraud_ban` is held only by the derived `super_admin`); `recordFraudBanImposed` not asserting the subject membership is keyed (unreachable: no production path removes an identity row, and Q5 A's lock refuses the erasure that would blank it; the realistic window is the disclosed `6.22d-D3`); the `fraud_ban_standing` flag's audience (the reserved ground code it mirrors already travels to the same readers); the lift step's `acted_at` earlier than `imposed` (needs a lift in flight against a ban not yet imposed); the other-Pariwar email for `key_only` memberships (AC10: *"for each keyed member_id whose Pariwar ≠ origin"*); the cross-tenant read policy wider than the reader (PQ6 A, documented in the 0241 header); a shared or recycled mobile (G11, documented); `actor: 'trustee'` on the lift event (the §1.14 staff-actor word, commented); the client-supplied `confirm_immediate_termination: true` (the server cannot verify what was read); a second pool connection per write handler (the existing moderation handler's shape); the 401-mid-session redirect, the nested `<main>`, the full-page `<a href>` register link and "Pariwar <uuid>" labels (as every other admin page; the wire carries ids); weak `toContain` pins on three composed keys; and style-level notes.
+
+**Touched invariant families (round 2):** 1 covered (restore × impose serialisation, step-order trigger, reducer identity arm); 2 REAL GAP (T2; P5's replay hole);
+3 REAL GAP (T1; P8); 4 covered by construction; 5 REAL GAP (P6, P15, T3); 6 covered by explicit field selection and the origin-only reasons leg, subject to D1; 7 not touched;
+8 REAL GAP (P5); 9 covered (DELIBERATE blocks present on every cross-tenant read / write) except P1 (the reservation lives in one handler); 10 REAL GAP, minor (P17);
+11 covered by the story's policy sentences and `-623` except P1 / P4; 12 covered by server-read ids and scoped reads; 13 (web) P13.
+
 ## Dev Notes
 
 ### Traps
@@ -826,6 +1002,9 @@ sweep, ADR-0052, the fence widening) and Task 8's admin page (+ the `Termination
 - **Task 8 (AC11):** ⚠ the Q4.2 re-confirmation is worded **without the dwell number** (the client has no dwell read; ⛔ a hard-coded 7); the
   "membership already past its waiting period named separately" clause is **NOT BUILT** (only the server knows the memberships); the Impose
   form renders the escalation parts only (the request has no evidence field). Strip's dropdown omits a `reserved_to` code (AC12).
+  ⭐ **SUPERSEDED (code review rounds 1–2):** both clauses ARE built — CR1-P5 added `impose_context` (each affected Pariwar's OWN dwell; the memberships already
+  past it named separately), so the Q4.2 sentence names a number only where a Pariwar's policy provides one; this bullet's two "without the dwell number" / "NOT BUILT"
+  statements describe the FIRST build and are kept as history.
 - **Task 9 (AC12):** five copy keys (en + hi) = the existing sentence + the ban line; the Hindi of the ground and the line are as BigDev
   approved for the note (2026-12-23); the **composed sentences APPROVED word for word** — BigDev, 2026-12-24, after reading all five keys in full (en + hi) in this session: *"approve as composed"* (roster Row 75 (c) ✅ MET). The status
   flag `fraud_ban_standing` is read AS OF the payload instant (replay-stable); the cache key already moves (the ban's member events).

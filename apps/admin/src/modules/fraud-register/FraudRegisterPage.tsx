@@ -241,6 +241,8 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
     const single = waitingPeriods[0]?.dwell_days ?? null;
     const confirmText = perPariwar
       ? t.form.confirmImmediatePerPariwar
+      : imposeContext !== undefined && waitingPeriods.length === 0
+        ? t.form.confirmImmediateNoneOpen
       : single !== null
         ? t.form.confirmImmediateWithDays(single)
         : t.form.confirmImmediate;

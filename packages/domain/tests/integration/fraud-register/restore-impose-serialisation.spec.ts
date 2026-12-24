@@ -129,11 +129,12 @@ describe.skipIf(!hasDatabase)('6.22d-CR1-P1 — a restore and an imposition seri
     const restorer = await opened(s.p);
     try {
       await imposeOn(imposer, s); // the subject lock, the `imposed` step and the keys — uncommitted
+      const restorerPid = await pidOf(restorer); // read BEFORE the racing call queues on this connection
       const attempt = restore(restorer, s.p, s.memberId).then(
         () => 'restored' as const,
         (e: unknown) => e,
       );
-      expect(await waitsOnAdvisoryLock(await pidOf(restorer))).toBe(true);
+      expect(await waitsOnAdvisoryLock(restorerPid)).toBe(true);
       await imposer.query('COMMIT');
       const outcome = await attempt;
       expect(outcome).toBeInstanceOf(ModerationRestoreRefusedBanStandsError);
@@ -161,11 +162,12 @@ describe.skipIf(!hasDatabase)('6.22d-CR1-P1 — a restore and an imposition seri
     try {
       const restored = await restore(restorer, s.p, s.memberId); // takes the person; uncommitted
       expect(restored.toStatus).toBe('none');
+      const imposerPid = await pidOf(imposer); // read BEFORE the racing call queues on this connection
       const attempt = imposeOn(imposer, s).then(
         (r) => r,
         (e: unknown) => e,
       );
-      expect(await waitsOnAdvisoryLock(await pidOf(imposer))).toBe(true);
+      expect(await waitsOnAdvisoryLock(imposerPid)).toBe(true);
       await restorer.query('COMMIT');
       expect(await attempt).toMatchObject({ banId: s.banId, replayed: false });
       // The orchestrator's in-scope re-confirmation (AC4) now sees the restore ⇒ `memberships_changed`, nothing commits.

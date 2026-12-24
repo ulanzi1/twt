@@ -363,6 +363,21 @@ describe('Impose / Decline / Lift', () => {
     ]);
   });
 
+  it('6.22d-CR1-P5 (fix-diff review) — no Pariwar inside its waiting period: the sentence says NONE is skipped, beside the past-dwell list', async () => {
+    const noneOpen = registerOf();
+    noneOpen.bans[0] = {
+      ...noneOpen.bans[0]!,
+      impose_context: { waiting_periods: [], memberships_past_dwell: [{ member_id: MEMBER, pariwar_id: OTHER_PARIWAR }] },
+    };
+    getFraudRegister.mockImplementation(async () => noneOpen);
+    page();
+    await fillImposeForm({ immediate: false, confirm: false });
+    const sentence = screen.getByTestId('fraud-register-confirm-immediate-text');
+    expect(sentence).toHaveTextContent(t.form.confirmImmediateNoneOpen);
+    expect(sentence.textContent).not.toMatch(/still open/);
+    expect(screen.getByTestId('fraud-register-past-dwell')).toHaveTextContent(t.form.pastDwellItem(MEMBER, OTHER_PARIWAR));
+  });
+
   it('AC4 — with no context (an unprovisioned dwell policy) the sentence names NO number and no past-dwell list renders', async () => {
     const noDays = registerOf();
     noDays.bans[0] = { ...noDays.bans[0]!, impose_context: { waiting_periods: [{ pariwar_id: PARIWAR, is_origin: true, dwell_days: null }], memberships_past_dwell: [] } };

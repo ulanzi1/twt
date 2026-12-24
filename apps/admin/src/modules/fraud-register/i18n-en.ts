@@ -80,6 +80,9 @@ export const fraudRegisterEn = {
       `Each membership is suspended and ended in the same act. The ${days}-day waiting period after a suspension is still open and will not be waited for: you are using the immediate-termination route.`,
     confirmImmediatePerPariwar:
       'Each membership is suspended and ended in the same act. The waiting period after a suspension is still open in each Pariwar listed below and will not be waited for: you are using the immediate-termination route.',
+    // Every membership is already ended or already past its own waiting period: no waiting period is skipped (6.22d-CR1-P5 review).
+    confirmImmediateNoneOpen:
+      'No membership is inside its waiting period: each is already ended or already past it. The ban still ends them all in this one act, by the immediate-termination route.',
     waitingPeriodItem: (where: string, days: number | null): string =>
       days === null ? `${where}: no waiting period is set` : `${where}: a ${days}-day waiting period`,
     thisPariwar: 'This Pariwar',

@@ -3,7 +3,7 @@ baseline_commit: 2abf09699
 ---
 # Story 3.20: A Member's Designation Is Asked at Registration — for Verification, Identification and the In Memoriam Line
 
-Status: ready-for-dev
+Status: review
 
 <!-- v1.4 — 2026-12-24: RULED — Decision `2026-12-24-633` (Trustee-ratified, DR + KB, relayed; `7c3e86510`): Q1 A, Q2 A, Q3 B (WIDER
 than our A: plus member search / status and the helpdesk); its dated line (`7e9c16458`): Q4 B (the words WITHOUT the In Memoriam
@@ -429,33 +429,33 @@ designation; still behind `IN_MEMORIAM_ENABLED`); the breach runbook's "Members:
 - [ ] **Task 0 (governance FIRST — AC0)** — 0.1 DL entry ✅ `-632` (`251e79816`) · 0.2/0.3 routing note (PQ1–PQ5, C1–C4) ✅ `9ca730672`, SENT ✅ 2026-12-24, ruling recorded ✅ `-633` (`7c3e86510`, `7e9c16458`); ⏳ C1 · 0.4 Niyamavali
   re-run. Before each governance commit: `git fetch origin`, `git worktree list`, `git show <each local and remote story branch>:.decision-log.md
   | grep -m1 '^### Decision'` AND a grep for the highest id (13-6's log is not in date order at its head) — take the next free id.
-- [ ] **Task 1 — storage (AC1)**: migration + journal, schema file + index export, policy file + index export, branded id, RLS / grants /
+- [x] **Task 1 — storage (AC1)**: migration + journal, schema file + index export, policy file + index export, branded id, RLS / grants /
   guard / CHECKs / index, `CENSOR_KEYS`. Live legs in `packages/domain/tests/integration/rls/member-designations-policy-regression.spec.ts`:
   INSERT; a NULL INSERT refused (23000); other-column UPDATE refused (23000); erasure UPDATE allowed; un-erase refused; DELETE refused
   (42501); cross-tenant INSERT refused (42501) and cross-tenant read empty — run the tenant legs as `twt_app` AND confirm they fail without
   the policy (#83(b), #87); the CHECKs (1 / 81 code points, a seven-digit run) refused (23514) by a raw INSERT as superuser.
-- [ ] **Task 2 — the rule + routes (AC2, AC3)**: domain `designation.ts` (`normaliseDesignationText`, `isValidDesignationText`,
+- [x] **Task 2 — the rule + routes (AC2, AC3)**: domain `designation.ts` (`normaliseDesignationText`, `isValidDesignationText`,
   `recordMemberDesignation`, `getMemberDesignationLatest`); contract + index export; the two routes + handlers in `life-events/` (the
   `updatePosting` order); audit union; `emit-openapi.ts` + re-emit; api-client; the login-wall walk covers it (session-guarded ⇒ ⛔
   allow-list edit — `apps/api/tests/integration/login-wall.spec.ts` walks `getCollectedRoutes`).
-- [ ] **Task 3 — the In Memoriam read (AC7)**: fragment, entry type, select, handler map, fence presence list, dated comments. Update the
+- [x] **Task 3 — the In Memoriam read (AC7)**: fragment, entry type, select, handler map, fence presence list, dated comments. Update the
   domain exact-shape leg (`packages/domain/tests/integration/pool/in-memoriam-roll.spec.ts` "the name ciphertext, the district, ⛔ no
   workplace and ⛔ no date by default" — its `toEqual` gains `designation: null`) and add legs modelled on its workplace legs: a value
   shows; a value recorded AFTER the drive closed does ⛔ show (the closed-vs-live leg's instant); the newer of two rows wins; an erased
   value is absent; another Pariwar's row is ⛔ read. API leg (`apps/api/tests/integration/public-pages/in-memoriam.spec.ts`): seeded
   designation on the wire; a bidi / zero-width-wrapped value normalised (the CR1-P2 leg's shape); exact bodies updated. Seed the roll
   gate ON (`IN_MEMORIAM_ENABLED`) or every leg is vacuous (footgun #12).
-- [ ] **Task 4 — the signup step (AC4)** — ruled (Q2 A, Q4 B): screen, component, `WIZARD_STEPS` + `workplace.test.ts`, `workplace.tsx`
+- [x] **Task 4 — the signup step (AC4)** — ruled (Q2 A, Q4 B): screen, component, `WIZARD_STEPS` + `workplace.test.ts`, `workplace.tsx`
   next route, copy namespace + catalog (three lists) + classification + microcopy globs, friction-budget row. Mobile tests: the progress
   header counts it; Continue disabled until valid; 422 / 409 death-reported / other 409 / network copy; prefill; the next route. ⚠ Make the
   test `t` return locale-distinct words and check the tamagui mock carries the a11y props asserted (#71(d)).
-- [ ] **Task 5 — resume + the worker's checklist line (AC5)** — ruled (Q2 A, Q5 A): the domain rule, three lists, the lockstep tests, the
+- [x] **Task 5 — resume + the worker's checklist line (AC5)** — ruled (Q2 A, Q5 A): the domain rule, three lists, the lockstep tests, the
   `joining-next-step.spec.ts` tables, the card test's `STEPS` row; `designationGiven` (read, contract, worker screen, copy — Hindi to
   BigDev first) and the 13.3f lockstep leg.
-- [ ] **Task 6 — Life Events (AC6)** — ruled (Q4 B).
-- [ ] **Task 7 — staff screens (AC8)** — ruled (Q3 B): (i) identity check, (ii) membership check, (iii) member search results + status
+- [x] **Task 6 — Life Events (AC6)** — ruled (Q4 B).
+- [x] **Task 7 — staff screens (AC8)** — ruled (Q3 B): (i) identity check, (ii) membership check, (iii) member search results + status
   panel, (iv) helpdesk ticket detail — each with its contract, read, render and fixtures.
-- [ ] **Task 8 — data rights (AC9)**: `readMemberDesignations`, `ProfileSection`, the jobs test seed, the jobs-login leg, the anonymize
+- [x] **Task 8 — data rights (AC9)**: `readMemberDesignations`, `ProfileSection`, the jobs test seed, the jobs-login leg, the anonymize
   statement + its unit counts + live leg.
 - [ ] **Task 9 — verification (cross-cutting, AC1–AC9)**: `pnpm turbo lint` + `pnpm turbo test` before the PR ([[feedback_run_turbo_lint_and_test_before_pr]]);
   `pnpm --filter @twt/api typecheck` (4 GB) and each touched package's typecheck after writing tests
@@ -595,9 +595,62 @@ Q1 A · `-132` cl.1, cl.3 · `-133` cl.2, cl.3 · `-330` SW2, SW7, SW28 · `-306
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), Claude Code, `bmad-dev-story 3.20` (2026-12-24 / 25).
+
 ### Debug Log References
 
+- **Live DB.** Docker was down when Tasks 1–3 were committed (their live legs were written, run owed). 2026-12-24: a fresh
+  `postgres:16.16-alpine` `twt-test-pg` on :5433, `db:migrate` (migration `0248`); the owed legs ran — domain 90/90 (policy
+  regression 8, roll 34, rule 35, source fence 13), API 26/26 (designation routes 11, In Memoriam 15). ⚠ The shell's `DATABASE_URL`
+  (:5432) is stale (no `0248`): an API run against it failed 25 legs on a missing column — every later run names :5433 explicitly.
+- **Full suites (Task 9), on a fresh :5433:** `turbo lint` 21/21 (after `2ae53f0e3` — `no-misleading-character-class` on the copied
+  edge class, suppressed with `name-render.ts`'s own reason); `turbo test` (no DB) rc 0; API live 4524 passed / 2 skipped / 0 failed;
+  jobs 2584/2584; domain live, first run 10330 / 3 failed — that run used `--poolOptions.threads.singleThread`, which the package's
+  `forks` pool IGNORES, so files ran in parallel (the 3.18 read-only leg counts the WHOLE `events_log` — 313 → 315 while it read; the
+  field-worker log spec hit the 5 s timeout, then an aborted transaction). Both files 32/32 alone, three times. Serial re-run
+  (`--poolOptions.forks.singleFork`): 10332 passed / 1 failed — `announcement-activity-read.spec.ts`, known failure #18 (committed
+  `cycle_freeze_commits` from earlier full runs on the same container outrank its cycles); the same spec on a BRAND-NEW container
+  (:5434): 1/1. ⇒ 3.20 caused none of the four reds; the parallel-run pair is unproven beyond "passes serially and alone".
+- **Root gates:** `pii:check`, `i18n:check`, `microcopy:test`, `microcopy:check`, `friction:test`, `friction:check`,
+  `contracts:check-openapi-determinism` — all pass on the final tree. Typecheck: domain, contracts, api-client, api (4 GB), admin,
+  mobile, jobs.
+- **Mutants (each paired with the leg it turned RED; restored and `cmp`/grep-checked):** Task 4 — the Continue gate, the untouched-prefill
+  guard; Task 5 — the resume line (4 RED), the `IS NOT NULL` filter in `designationGivenSql` (2 RED), the worker screen line (4 RED);
+  Task 6 — the card's hidden status line, the edit-clears-saved hook; Task 7 — the member-search correlation dropped (the decoy leg RED);
+  Task 8 — the erasure filter dropped (2 RED), the SET made a no-op (RED). Task 1's five were the earlier session's (its commit message).
+- **Emulator pass (`Pixel_9`, Hindi, 2026-12-25, dev client built from this worktree; served bundle grep: `designation-continue` 1,
+  `designation-saved` 1):** a fresh member signed up through the app — the header reads *"चरण 9 में से 1"* (9 steps). Deep link
+  `twtp05://designation` → *"चरण 9 में से 5"*, the ruled Hindi title, question, retired hint and the Q4 B purpose line only; Continue
+  `enabled=false` empty (uiautomator), `enabled=true` after typing "Head Teacher"; Continue → POST 200 → the nominees step
+  (*"चरण 9 में से 6"*). A conjunct with an interior ZWJ (`प्रज्` + U+200D + `ञा प्रधानाध्यापक`, built with `chr(0x200D)`) saved through the
+  REAL route by curl (the same member signed in by the real OTP routes, another device id): POST 200, read back with the ZWJ. Relaunched
+  → `twtp05://designation` opened Life Events → *"मेरा पद"*: the field prefilled WITH the ZWJ (the half-form shows; the tree's text holds
+  U+200D) and Continue `enabled=true` ⇒ the app's rule, `normalize('NFC')` included, ran on Hermes and accepted it; Continue → POST 200,
+  *"आपका पद बदल दिया गया है।"* shown, the stored value still carries the ZWJ. The Life Events panel shows *"मेरा पद"* with its description
+  after Workplace and ⛔ status line. ⛔ RUN on the device: "kill mid-step → *Continue joining* lands on designation" (it needs a member
+  past Terms / identity / workplace; a fresh DB has no published Terms, so Home's card opens `tc`) — the rule is covered by the live
+  `joining-next-step.spec.ts` walk and the card's href by `joining-fee-home-card.test.ts`, ⛔ by a device; the field worker's checklist
+  line and the four admin screens were ⛔ seen on a device / browser either. TalkBack: not run (non-blocking, `-568`).
+
 ### Completion Notes List
+
+- 2026-12-25 dev-story: Tasks 1–8 built and committed on the branch (`fac5456a1`, `261953190`, `e7c98a58c` — the earlier session;
+  `7f68fa15d`, `997cf12e6`, `85c847494`, `495fa8c6c`, `d288d3ffa`, `2ae53f0e3` — this one). Migration is **`0248`** (13-6's unpushed
+  branch holds `0247`; the later lander renumbers).
+- Task 5 — the worker's checklist words approved by BigDev as drafted (2026-12-24): *"Designation given: yes / not yet"* /
+  *"पद बताया: हाँ / अभी नहीं"*. An offline copy saved before the line is cleared (the 13.3f precedent).
+- Task 6 — saved ⇒ the screen STAYS and speaks *"Your designation has been updated."* once per save (the workplace screen's
+  precedent), ⛔ `router.back()` (it would drop the ruled `life_events.saved` line); an edit clears it.
+- Task 7 — the admin words approved by BigDev as drafted (2026-12-24). Member search reads the designation in the SAME query (a
+  correlated subquery with a literal outer reference); the helpdesk designation is on the DETAIL and the transition answers only.
+- Task 8 — the jobs-login leg proves 0248's `twt_service` GRANT is load-bearing (revoked from `twt_app` only ⇒ still reads); roster
+  Row 26 stays OPEN. As `twt_app` an UPDATE of another column is refused FIRST by the column-scoped grant (42501), as the owner by
+  the guard (23000) — both asserted.
+- Task 9 — everything but ONE device leg (resume via *Continue joining*), recorded un-attested in the Debug Log. ⛔ ticked. BigDev
+  (2026-12-25): *"run the leg after 13.6 has landed"*.
+- Review: BigDev (2026-12-25) — move to review with C1 carried (Task 0 open for it; asked again with the next note); Task 10 at landing.
+- Task 0 — ⛔ ticked: C1 (the confirm) is still unanswered by the Panel (it blocks no task, v1.4).
+- Task 10 — the landing records (AC10), by its own text at landing — ⛔ ticked.
 
 - v1.0 2026-12-24: Ultimate context engine analysis completed - comprehensive developer guide created. Task 0 OPEN.
 - v1.1 2026-12-24: validated (three verifiers + a review of this rewrite); every finding applied (BigDev: "all"). Task 0 still OPEN.
@@ -606,6 +659,46 @@ Q1 A · `-132` cl.1, cl.3 · `-133` cl.2, cl.3 · `-330` SW2, SW7, SW28 · `-306
 - v1.2 2026-12-24: Task 0.1 DONE — Decision `-632` (`251e79816`); PQ1 fact re-confirmed; Hindi drafts approved as drafts. Tasks 1, 2, 3 and 8 may start (0.3 item 5); 4–7 wait on the Panel.
 
 ### File List
+
+New: `packages/domain/migrations/0248_member-designations.sql`, `packages/domain/src/schema/member_designations.ts`,
+`packages/domain/src/policies/member-designations-rls.ts`, `packages/domain/src/member/designation.ts`,
+`packages/contracts/src/members/designation.ts`, `packages/contracts/tests/fixtures/designation-cases.json`,
+`packages/contracts/tests/members-designation.test.ts`, `packages/domain/tests/member/designation.test.ts`,
+`packages/domain/tests/integration/rls/member-designations-policy-regression.spec.ts`,
+`packages/domain/tests/integration/data-export/member-designations.spec.ts`, `packages/domain/tests/integration/member/designation-rtbf.spec.ts`,
+`apps/api/tests/integration/member-designation.spec.ts`, `apps/mobile/app/(signup)/designation.tsx`,
+`apps/mobile/app/(life-events)/designation.tsx`, `apps/mobile/components/designation/DesignationForm.tsx`, `apps/mobile/lib/designation.ts`,
+`apps/mobile/lib/designation-i18n.ts`, `apps/mobile/tests/unit/designation.test.ts`, `apps/mobile/tests/unit/designation-step-render.test.ts`,
+`apps/mobile/tests/unit/designation-life-events-render.test.ts`, `packages/i18n/locales/{en,hi}/designation.json`.
+
+Modified — domain: `migrations/meta/_journal.json`, `src/ids/index.ts`, `src/schema/index.ts`, `src/policies/index.ts`,
+`src/member/index.ts`, `src/member/joining-next-step.ts`, `src/member/identity-validation.ts`, `src/member/search-read.ts`,
+`src/member/anonymize.ts`, `src/member-attribution/read.ts`, `src/pool/public-read.ts`, `src/data-export/assemble.ts`; tests
+`integration/member/joining-next-step.spec.ts`, `integration/member-attribution/read.spec.ts`, `integration/member/search-projection.spec.ts`,
+`integration/pool/in-memoriam-roll.spec.ts`, `member-attribution/sql-builders.test.ts`, `member/rtbf-anonymize.test.ts`,
+`pool/in-memoriam-roll-source-fence.test.ts` (all under `packages/domain/`).
+Modified — contracts: `src/members/{index,identity-check,joining-next-step,validity}.ts`, `src/claims/membership-check.ts`,
+`src/helpdesk/admin.ts`, `src/field-workers/self.ts`, `src/data-export/data-export.ts`, `src/public-pages/in-memoriam.ts`,
+`public-pages/public-vs-private-matrix.yaml`, `scripts/emit-openapi.ts`; tests `claims-membership-check.test.ts`, `field-worker-self.test.ts`,
+`helpdesk.test.ts` (all under `packages/contracts/`); `openapi/v1.yaml`.
+Modified — API: `src/audit/audit-sink.ts`, `src/modules/life-events/{handlers,routes}.ts`, `src/modules/public-pages/handlers.ts`,
+`src/modules/field-worker-self/people.ts`, `src/modules/identity-checks/handlers.ts`, `src/modules/claims/claims.membership-check.handlers.ts`,
+`src/modules/member-validity/handlers.ts`, `src/modules/helpdesk/handlers.ts`; tests `integration/public-pages/in-memoriam.spec.ts`,
+`integration/field-worker-people.spec.ts`, `integration/claims/membership-check.spec.ts`, `integration/identity-checks/identity-checks.spec.ts`,
+`integration/helpdesk/responder-console.spec.ts`, `unit/field-worker-checklist-lockstep.test.ts` (all under `apps/api/`).
+Modified — admin: `src/modules/identity-checks/{IdentityCheckDetailPage.tsx,i18n-en.ts}`,
+`src/modules/claim-verification/{MembershipCheckControl.tsx,i18n-en.ts}`, `src/modules/member-status/{MemberSearchResults,MemberStatusPanel}.tsx`,
+`src/modules/helpdesk/{HelpdeskDetailShell.tsx,i18n-en.ts}`; tests `fee-bank-dates`, `helpdesk-operator-console`, `helpdesk-responder-console`,
+`helpline-claim-page`, `helpline-console`, `identity-checks-reason-hint`, `identity-checks`, `identity-documents-review`, `member-status-panel`,
+`membership-check` (`.test.tsx`, under `apps/admin/tests/`).
+Modified — mobile: `app/(signup)/workplace.tsx`, `app/(life-events)/index.tsx`, `app/(field-worker)/field-worker/people.tsx`,
+`components/fee/JoiningFeeHomeCard.tsx`, `lib/wizard-steps.ts`, `lib/field-worker-people-snapshot.ts`; tests `workplace.test.ts`,
+`joining-fee-home-card.test.ts`, `field-worker-people-render.test.ts`, `field-worker-people-snapshot.test.ts` (all under `apps/mobile/`).
+Modified — other: `apps/jobs/tests/data-export.test.ts`, `packages/api-client/src/index.ts`,
+`packages/api-client/tests/field-worker-people-client.test.ts`, `packages/i18n/src/catalog.ts`, `packages/i18n/locales/classification.json`,
+`packages/i18n/locales/{en,hi}/field_worker_app.json`, `packages/logger/src/censor-keys.ts`, `docs/runbooks/personal-data-breach-response.md`,
+`microcopy.yaml`, `friction-budget.md`.
+Records: this story file, `_bmad-output/implementation-artifacts/sprint-status.yaml`.
 
 ### Change Log
 
@@ -633,3 +726,8 @@ Q1 A · `-132` cl.1, cl.3 · `-133` cl.2, cl.3 · `-330` SW2, SW7, SW28 · `-306
   line `483dcc994`): member search results + status panel; helpdesk ticket detail, ⛔ the queue. AC4, AC5, AC8 and Tasks 4–7 rewritten to
   the ruling; `not_now` dropped; Policy meaning now states the ruled predicate. ⏳ C1 (the confirm) unanswered — DL1 stays "built to the
   reading, routed"; it blocks no task.
+- 2026-12-25 v1.5 — dev-story: Tasks 1–8 built (Tasks 1–3 by an earlier session, their live legs run here); Task 9 all but
+  one device leg (resume via *Continue joining* — un-attested); Tasks 0 (C1) and 10 (landing) open by their own text. Two copy sets
+  approved by BigDev as drafted (the worker's line; the admin words). Row stays in-progress.
+- 2026-12-25 v1.6 — row in-progress → REVIEW (BigDev: move to review, C1 carried). The owed device leg (resume via *Continue joining*)
+  runs after 13.6 has landed (BigDev). Ledger `2026-12-25c`.

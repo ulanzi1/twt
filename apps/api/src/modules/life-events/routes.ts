@@ -10,6 +10,8 @@
 //   · POST /posting  — NO step-up; NEW handler (append-only history + member.posting_updated). ⭐ Story 6.36a: the body is
 //     a choice (a listed workplace · *"isn't listed"* · retired · or, with ⛔ no list, the district box), with a start
 //     date; a REQUIRED `Idempotency-Key` (in the handler — it rides a header) and a per-MEMBER write rate limit.
+//   · POST /designation, GET /designation — Story 3.20: the member's designation (NO step-up; an `Idempotency-Key`; the
+//     per-member write limit). The joining step and Life Events both write here.
 //   · GET  /         — NO step-up; the panel-index summary.
 //   · GET  /workplaces/districts, GET /workplaces, GET /postings — Story 6.36a's reads (the picker's districts and search,
 //     the member's own history); each a bounded `limit` (the forced-pagination guard).
@@ -25,6 +27,8 @@ import {
   AddressUpdateRequest,
   LifeEventsSummaryResponse,
   MedicalDiscloseRequest,
+  MemberDesignationRequest,
+  MemberDesignationResponse,
   MedicalDisclosureStatusResponse,
   NomineeDeclareRequest,
   NomineeMarksSaveRequest,
@@ -142,6 +146,33 @@ export function registerLifeEventsRoutes(app: FastifyInstance, deps: AppDeps): v
       preHandler: [memberSession],
     },
     h.updatePosting,
+  );
+
+  // Story 3.20 (AC3; `-632` DL8 A) — the member's designation: the joining step AND the Life Events change. NO step-up (the
+  // posting route's posture); the same per-member write limit; a REQUIRED `Idempotency-Key` (the handler). Refused while a death
+  // report stands (the shared guard — `-424` Q2 (b) A).
+  r.post(
+    `${LIFE_EVENTS_BASE}/designation`,
+    {
+      schema: {
+        body: MemberDesignationRequest,
+        response: { 200: MemberDesignationResponse },
+        tags: [LIFE_EVENTS_TAG],
+      },
+      config: { rateLimit: memberWrite },
+      preHandler: [memberSession],
+    },
+    h.updateDesignation,
+  );
+
+  // Story 3.20 — the member's CURRENT designation (prefills the step and the Life Events screen). `private, no-store`.
+  r.get(
+    `${LIFE_EVENTS_BASE}/designation`,
+    {
+      schema: { response: { 200: MemberDesignationResponse }, tags: [LIFE_EVENTS_TAG] },
+      preHandler: [memberSession],
+    },
+    h.designation,
   );
 
   // Story 6.36c (AC4) — the MEMBER answers a Pariwar Admin's suggested workplace ("Yes" writes a posting; "No" re-queues it).

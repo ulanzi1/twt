@@ -211,6 +211,10 @@ export type AuthAuditEventType =
   // Story 6.35 (LS2; Decision 2026-10-23-387) — the member CHANGED their app language (`PUT /api/v1/member/language`). Emitted
   // AFTER the commit and ONLY when the value changed (a repeat of the same choice is ⛔ line). Context: `{ locale }` only (I7).
   | 'member.language_changed'
+  // Story 3.20 (AC3; Decision 2026-12-24-632) — the member recorded a designation (`POST /api/v1/member/life-events/designation` —
+  // the joining step or the Life Events change). Emitted AFTER the commit. ⛔ Context: the designation is member-typed Tier 3 text
+  // and is ⛔ never in an audit line.
+  | 'member.designation_recorded'
   // ── People who know me (Story 6.36b, 6.36a SW10–SW14) ──────────────────────────────────────
   // Resource `member:<id>` (the OTHER member of the link; the caller for a match). Context carries COUNTS and how a person
   // was found ONLY — ⛔ a number, ⛔ a name (I4). A match's KMS line is separate (`kms.compute_hmac`, `contact_match:n=…`).

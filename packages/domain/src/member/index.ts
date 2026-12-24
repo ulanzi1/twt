@@ -35,6 +35,8 @@ export * from './preferred-locale.js';
 // Story 3.9 — Life Events address + posting history accessors (append-only write + latest read).
 export * from './address.js';
 export * from './posting.js';
+// Story 3.20 — a member's designation: the rule (free text, normalised), the append-only write and the reads (DL2 A).
+export * from './designation.js';
 // Story 6.36a — where each member works: the list reads, the *"isn't listed"* request writer, the posting history.
 export * from './workplace.js';
 // Story 11a.3 — the PUBLIC Member Directory roster read (the FIRST directory read in the repo:

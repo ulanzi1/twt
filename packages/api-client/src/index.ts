@@ -37,6 +37,7 @@ import {
   ImaListResponse,
   KycStatusResponse,
   LifeEventsSummaryResponse,
+  MemberDesignationResponse,
   PostingHistoryResponse,
   WorkplaceAnswerResponse,
   type PostingHistoryResponse as PostingHistoryResult,
@@ -118,6 +119,7 @@ import {
   type LifeEventsSummaryResult,
   type MemberValidityResponse as MemberValidityResult,
   type PostingUpdateRequest,
+  type MemberDesignationRequest,
   type MedicalDiscloseRequest,
   type MedicalDisclosureStatusResponse as MedicalStatusResult,
   type MemberHomeSectionsResponse as MemberHomeSectionsResult,
@@ -1096,6 +1098,23 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
      */
     lifeEventsUpdatePosting(input: PostingUpdateRequest, opts: { idempotencyKey: string }): Promise<LifeEventsSummaryResult> {
       return call(`${LIFE_EVENTS_BASE}/posting`, LifeEventsSummaryResponse, input, true, 'POST', undefined, {
+        'idempotency-key': opts.idempotencyKey,
+      });
+    },
+
+    /** Story 3.20 — the member's CURRENT designation (`null` when none) — prefills the joining step and Life Events (auth). */
+    lifeEventsDesignation(signal?: AbortSignal): Promise<MemberDesignationResponse> {
+      return call(`${LIFE_EVENTS_BASE}/designation`, MemberDesignationResponse, undefined, true, 'GET', undefined, undefined, signal);
+    },
+
+    /**
+     * Story 3.20 — record the member's designation (the joining step AND the Life Events change); NO step-up. `idempotencyKey`
+     * rides the `Idempotency-Key` HEADER (required) — a retried save with the SAME key replays the first answer and writes ⛔ a
+     * second row. A designation failing the rule is a 422 `life_events.designation_invalid`; once a death is reported, 409
+     * `life_events.death_reported`. Answers the value as STORED (normalised).
+     */
+    lifeEventsUpdateDesignation(input: MemberDesignationRequest, opts: { idempotencyKey: string }): Promise<MemberDesignationResponse> {
+      return call(`${LIFE_EVENTS_BASE}/designation`, MemberDesignationResponse, input, true, 'POST', undefined, {
         'idempotency-key': opts.idempotencyKey,
       });
     },

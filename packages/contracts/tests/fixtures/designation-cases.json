@@ -1,0 +1,205 @@
+{
+  "_comment": "Story 3.20 AC2 \u2014 the designation rule's shared cases. The SERVER (packages/domain/src/member/designation.ts) runs every case; the APP mirror (apps/mobile/lib/designation.ts) runs the cases whose sides is 'both'. 'stored' is the normalised value the server stores. Generated with every invisible character as a \\u escape.",
+  "cases": [
+    {
+      "name": "a Hindi designation",
+      "input": "\u0938\u0939\u093e\u092f\u0915 \u0905\u0927\u094d\u092f\u093e\u092a\u0915",
+      "valid": true,
+      "stored": "\u0938\u0939\u093e\u092f\u0915 \u0905\u0927\u094d\u092f\u093e\u092a\u0915",
+      "sides": "both"
+    },
+    {
+      "name": "an English designation",
+      "input": "Head Teacher",
+      "valid": true,
+      "stored": "Head Teacher",
+      "sides": "both"
+    },
+    {
+      "name": "edge whitespace trimmed",
+      "input": "  Clerk  ",
+      "valid": true,
+      "stored": "Clerk",
+      "sides": "both"
+    },
+    {
+      "name": "interior whitespace collapsed",
+      "input": "Head   Teacher",
+      "valid": true,
+      "stored": "Head Teacher",
+      "sides": "both"
+    },
+    {
+      "name": "a no-break space collapsed",
+      "input": "Head\u00a0\u00a0Teacher",
+      "valid": true,
+      "stored": "Head Teacher",
+      "sides": "both"
+    },
+    {
+      "name": "bidi-wrapped \u2014 stored without the controls",
+      "input": "\u202eClerk\u202c",
+      "valid": true,
+      "stored": "Clerk",
+      "sides": "both"
+    },
+    {
+      "name": "an interior bidi isolate removed",
+      "input": "Head \u2066Teacher\u2069",
+      "valid": true,
+      "stored": "Head Teacher",
+      "sides": "both"
+    },
+    {
+      "name": "a ZWJ inside \u092a\u094d\u0930\u091c\u094d\u091e\u093e survives in the stored value",
+      "input": "\u092a\u094d\u0930\u091c\u094d\u200d\u091e\u093e",
+      "valid": true,
+      "stored": "\u092a\u094d\u0930\u091c\u094d\u200d\u091e\u093e",
+      "sides": "both"
+    },
+    {
+      "name": "a ZWNJ inside a word survives",
+      "input": "\u0905\u0927\u094d\u200c\u092f\u093e\u092a\u0915",
+      "valid": true,
+      "stored": "\u0905\u0927\u094d\u200c\u092f\u093e\u092a\u0915",
+      "sides": "both"
+    },
+    {
+      "name": "edge zero-width characters trimmed",
+      "input": "\u200bClerk\u200d",
+      "valid": true,
+      "stored": "Clerk",
+      "sides": "both"
+    },
+    {
+      "name": "NFC composes a decomposed accent",
+      "input": "Cafe\u0301 Manager",
+      "valid": true,
+      "stored": "Caf\u00e9 Manager",
+      "sides": "both"
+    },
+    {
+      "name": "invisible-only",
+      "input": "\u200b\u200b\u200b",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "joiner-only",
+      "input": "\u200d\u200c\u200d",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "Hangul fillers only",
+      "input": "\u3164\u3164\u3164",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "spaces only",
+      "input": "    ",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "symbols only",
+      "input": "--..",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "digits only",
+      "input": "12",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "a seven-digit run",
+      "input": "Teacher 9876543",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "a seven-digit run with spaces between digits",
+      "input": "Teacher 98765 43",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "a seven-digit run with hyphens between digits",
+      "input": "Teacher 987-6543",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "a Devanagari seven-digit run",
+      "input": "\u0905\u0927\u094d\u092f\u093e\u092a\u0915 \u096f\u096e\u096d\u096c\u096b\u096a\u0969",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "six digits are allowed",
+      "input": "Teacher 987654",
+      "valid": true,
+      "stored": "Teacher 987654",
+      "sides": "both"
+    },
+    {
+      "name": "a URL with a scheme",
+      "input": "https://example.in",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "a URL with www",
+      "input": "Clerk www.example.in",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "an email",
+      "input": "a@b.in",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "1 code point refused",
+      "input": "\u0915",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "2 code points accepted",
+      "input": "\u0915\u0916",
+      "valid": true,
+      "stored": "\u0915\u0916",
+      "sides": "both"
+    },
+    {
+      "name": "80 code points accepted",
+      "input": "\u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u0915\u0915\u0915\u0915\u0915\u0915\u0915\u0915\u0915\u0915",
+      "valid": true,
+      "stored": "\u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u0915\u0915\u0915\u0915\u0915\u0915\u0915\u0915\u0915\u0915",
+      "sides": "both"
+    },
+    {
+      "name": "81 code points refused",
+      "input": "\u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u092a\u094d\u0930\u0927\u093e\u0928\u093e\u0927\u094d\u092f\u093e\u092a\u0915 \u0915\u0915\u0915\u0915\u0915\u0915\u0915\u0915\u0915\u0915\u0915",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "a Bengali seven-digit run (the server folds every script's digits; the app only ASCII and Devanagari)",
+      "input": "Clerk \u09ef\u09ee\u09ed\u09ec\u09eb\u09ea\u09e9",
+      "valid": false,
+      "sides": "server"
+    }
+  ]
+}

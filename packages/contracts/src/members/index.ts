@@ -27,3 +27,5 @@ export * from './identity-check-notice.js';
 export * from './home-sections.js';
 // Story 3.18 — the step a person who has not joined stopped at (GET /member/joining/next-step; the Home "Finish joining" card).
 export * from './joining-next-step.js';
+// Story 3.20 — a member's designation (GET / POST /member/life-events/designation; free text, the rule server-side).
+export * from './designation.js';

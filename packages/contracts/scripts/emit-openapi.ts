@@ -138,6 +138,9 @@ const {
   MemberAssistedCodeStatusResponse,
   // Story 3.18 — the step a person who has not joined stopped at (the Home "Finish joining" card).
   MemberJoiningNextStepResponse,
+  // Story 3.20 — a member's designation (the joining step and Life Events).
+  MemberDesignationRequest,
+  MemberDesignationResponse,
 } = await import('../src/members/index.js');
 // Story 3.6a — the member-facing T&C read/accept DTOs (the signup wizard's `tc` step; the SECOND
 // consent-registry consumer). The MEMBER surface, distinct from the trustee authoring contracts.
@@ -1724,6 +1727,56 @@ registry.registerPath({
     409: errorResponse('The session member has no row in this Pariwar'),
     429: errorResponse('Too many changes — retry later'),
     503: errorResponse('The Pariwar has no passport (no default language)'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+// ── Story 3.20 — a member's designation (member-session-gated; Decision 2026-12-24-632 DL8 A) ──
+// The FIRST life-events paths in the spec (the posting route is undocumented); the components are registered with them.
+const memberDesignationComponents = {
+  MemberDesignationRequest: MemberDesignationRequest.openapi('MemberDesignationRequest'),
+  MemberDesignationResponse: MemberDesignationResponse.openapi('MemberDesignationResponse'),
+} as const;
+for (const [name, schema] of Object.entries(memberDesignationComponents)) {
+  registry.register(name, schema);
+}
+const memberDesignationTags = ['member-life-events'];
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/member/life-events/designation',
+  summary: 'Read the member’s current designation (Story 3.20)',
+  description:
+    'The member’s CURRENT designation (the newest recorded), as stored — or null when none was given. A read records nothing; ' +
+    'Cache-Control: private, no-store. Requires a member session.',
+  tags: memberDesignationTags,
+  responses: {
+    200: { description: 'The current designation, or null', content: jsonOf(memberDesignationComponents.MemberDesignationResponse) },
+    401: errorResponse('Authentication required'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/member/life-events/designation',
+  summary: 'Record the member’s designation — the joining step and Life Events (Story 3.20)',
+  description:
+    'Records the designation the member typed as a NEW row (the history is kept). The server normalises it (NFC, edge ' +
+    'trimming, bidi controls removed, spaces collapsed — an interior joiner is kept) and checks it: 2 to 80 characters, a ' +
+    'visible letter, no run of seven digits, no web or email address — else 422 life_events.designation_invalid. A REQUIRED ' +
+    'Idempotency-Key header (400 life_events.idempotency_key_required without it); a replay with the same key answers the ' +
+    'first answer and writes no second row (409 life_events.idempotency_in_progress while the first is still running). ' +
+    'Refused with 409 once a death is reported for the member (life_events.death_reported — the family asks staff, ' +
+    'Decision 2026-10-31-424 Q2 (b) A), when the member is not found (life_events.member_not_found) or is in a terminal ' +
+    'state (life_events.member_terminal). Audited without the text. Rate-limited per member. Requires a member session.',
+  tags: memberDesignationTags,
+  request: { body: { content: jsonOf(memberDesignationComponents.MemberDesignationRequest), required: true } },
+  responses: {
+    200: { description: 'The designation as stored', content: jsonOf(memberDesignationComponents.MemberDesignationResponse) },
+    400: errorResponse('Request validation failed (an extra key, not a string, over 1000 characters), or no Idempotency-Key'),
+    401: errorResponse('Authentication required'),
+    409: errorResponse('A death is reported, the member is not found or terminal, or this Idempotency-Key is still in progress'),
+    422: errorResponse('The designation fails the rule (life_events.designation_invalid)'),
+    429: errorResponse('Too many changes — retry later'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

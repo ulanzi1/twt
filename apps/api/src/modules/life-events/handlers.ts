@@ -22,6 +22,8 @@ import {
   type AddressUpdateRequest,
   LifeEventsSummaryResponse,
   type LifeEventsSummaryResult,
+  type MemberDesignationRequest,
+  MemberDesignationResponse,
   type PostingHistoryQuery,
   type PostingHistoryResponse,
   type PostingUpdateRequest,
@@ -41,7 +43,7 @@ import {
   member as memberDomain,
   nominee as nomineeDomain,
 } from '@twt/domain';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { ApiError, BadRequestError, ConflictError, NotFoundError, UnauthorizedError } from '../../http-errors.js';
@@ -683,6 +685,104 @@ export function createLifeEventsHandlers(deps: AppDeps) {
         throw err;
       } finally {
         await closeScopeTx(scopeTx, ok);
+      }
+    },
+
+    /**
+     * GET /api/v1/member/life-events/designation — the member's CURRENT designation (Story 3.20, AC3; DL8 A): the newest row,
+     * `null` when none (or erased). Prefills the joining step and the Life Events screen. `private, no-store`; ⛔ audited.
+     */
+    async designation(request: FastifyRequest, reply: FastifyReply): Promise<MemberDesignationResponse> {
+      void reply.header('cache-control', 'private, no-store');
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+      const scopeTx = await openScopeTx(deps, pariwarIdStr);
+      let ok = false;
+      try {
+        const designation = await memberDomain.getMemberDesignationLatest(
+          scopeTx.tx,
+          ids.pariwarId(pariwarIdStr),
+          ids.memberId(memberIdStr),
+        );
+        ok = true;
+        return { designation };
+      } finally {
+        await closeScopeTx(scopeTx, ok);
+      }
+    },
+
+    /**
+     * POST /api/v1/member/life-events/designation — record the member's designation (Story 3.20, AC3; `-632` DL3 A / DL4 A / DL8 A):
+     * the joining step AND the Life Events change write here. Each save is a NEW row (the history is kept — `-424` Q2 (b) A's
+     * *"old entry cannot be gone"*). ⭐ The ORDER is `updatePosting`'s, exactly: (1) the idempotency claim, BEFORE any transaction
+     * (its OWN key prefix — ⛔ a key replays across routes); (2) the scope transaction; (3) `assertMemberExistsAndNotTerminal`
+     * (member exists → `claimDomain.lockAndReadDeathReport`, the claim-intake lock FIRST — ⛔ any other advisory lock before it,
+     * ⛔ a bare `isDeathReportStanding` → terminal state); (4) the rule (`recordMemberDesignation` normalises and checks —
+     * 422 `life_events.designation_invalid`); (5) the INSERT; (6) COMMIT; (7) `recordResult`; (8) ONE audit line —
+     * `member.designation_recorded`, ⛔ the text. ⛔ A posting lock, ⛔ a domain event (⛔ consumer). 200 (⛔ 201 — the store keeps
+     * only the body, so a 201 would replay as 200).
+     */
+    async updateDesignation(request: FastifyRequest): Promise<MemberDesignationResponse> {
+      const body = request.body as MemberDesignationRequest;
+      const { memberIdStr, pariwarIdStr } = memberCtx(request);
+
+      const idempotencyKey = requireIdempotencyKey(request);
+      const idemKey = `life_events.designation_update:${pariwarIdStr}:${memberIdStr}:${idempotencyKey}`;
+      const claimOutcome = await idempotencyStore.claim(idemKey, POSTING_IDEMPOTENCY_TTL_SECONDS);
+      if (claimOutcome === 'already_claimed') {
+        const stored = await idempotencyStore.getResult(idemKey);
+        const replay = stored === null ? null : MemberDesignationResponse.safeParse(stored);
+        if (replay?.success) return replay.data;
+        throw new ConflictError(
+          'A request with this Idempotency-Key is already in progress — please wait and retry',
+          'life_events.idempotency_in_progress',
+        );
+      }
+
+      // The claim is HELD from here (the posting route's shape): a failure before the COMMIT releases it; a commit keeps it.
+      let committed = false;
+      let claimSettled = false;
+      try {
+        const memberId = ids.memberId(memberIdStr);
+        const pariwarId = ids.pariwarId(pariwarIdStr);
+        let result: MemberDesignationResponse;
+
+        const scopeTx = await openScopeTx(deps, pariwarIdStr);
+        let ok = false;
+        try {
+          await assertMemberExistsAndNotTerminal(scopeTx, pariwarId, memberId);
+          const recorded = await memberDomain.recordMemberDesignation(scopeTx.tx, {
+            pariwarId,
+            memberId,
+            designation: body.designation,
+          });
+          if (recorded.kind === 'invalid') {
+            // ⛔ The member's input in the message (it reaches logs).
+            throw new ApiError(422, 'life_events.designation_invalid', 'That designation cannot be used');
+          }
+          result = { designation: recorded.designation };
+          ok = true;
+        } finally {
+          await closeScopeTx(scopeTx, ok);
+        }
+
+        committed = true;
+        try {
+          await idempotencyStore.recordResult(idemKey, result);
+        } catch (err) {
+          // The row is committed: the honest 200. A retry with this key answers 409 until the claim expires (⛔ a duplicate).
+          request.log.error(
+            { err, idemKey },
+            '[life-events-idempotency] designation write committed but its idempotency result could not be recorded',
+          );
+        }
+        claimSettled = true;
+        emitAuthAudit(deps, request, 'member.designation_recorded', {
+          actorId: memberIdStr,
+          pariwarId: pariwarIdStr,
+        });
+        return result;
+      } finally {
+        if (!claimSettled && !committed) await releaseClaimWithRetry(idemKey);
       }
     },
 

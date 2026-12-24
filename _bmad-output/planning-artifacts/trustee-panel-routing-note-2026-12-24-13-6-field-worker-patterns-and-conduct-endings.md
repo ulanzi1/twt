@@ -20,10 +20,11 @@ a person is owed or told. They are listed under "For your information"; say if y
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-24 — Q1 A, Q2 B, Q3 A, Q4 A, Q5 (a) A, Q5 (b) A, Q5 (c) D, Q6 A (`-630`, Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
-> ⭐ Everything below is then kept **unedited** as the question **as it was put**.
+> Relayed by BigDev: *"by DR and KB"* / *"Q1 A, Q2 B, Q3 A, Q4 A, Q5(a) A, Q5(b) A, Q5(c) D, Q6 A"*. Recorded as decision [`2026-12-24-630`](../../.decision-log.md#decision-2026-12-24-630). Every answer is our reading EXCEPT **Q2 B**: a worker ended for conduct or fraud comes back only by a decision of the Panel (narrows `-454` Q2 B for those reasons). Two answers need a build — Q2 B (the refusal) and Q5 (c) D (the reminder after Suspend) — both built by Story 13.6 (BigDev). ⚠ Open, ⛔ ruled: whether Q2 B's refusal reaches every Pariwar or one (the option named none) — a follow-up for the Panel; how a Panel decision to take a worker back is entered (ours).
+>
+> ⭐ Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

@@ -33,7 +33,7 @@ so in terms: the title is historical provenance; the live invariant is MEMBER-AU
 
 # Story 11b.6: In Memoriam Roll (member-authored visibility; the key's "consent-governed-revocable" is historical)
 
-Status: review
+Status: done
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
@@ -639,8 +639,13 @@ F2 — it is ⛔ public; keep it untouched and say so in a leg).
       retired-consent scan (roots + `.astro` in `SCANNED_EXTENSIONS`).
 - [x] **Task 8 — Instruments + gates (AC11, AC14)**: a11y cases + the `stub-api.ts` handler; `web-audit/web-audit.pw.ts`; `friction-budget.md` block; `ci:local` 44/44,
       `microcopy:test`, the render spec, `a11y-axe`.
-- [ ] **Task 9 — Records at LANDING only (AC13)**. ⚠ OPEN BY ITS OWN TEXT at review (the 3.19b precedent: the landing-records
-      task stays open until the fast-forward); every code task is done.
+- [x] **Task 9 — Records at LANDING only (AC13)**. ⇒ ✅ DONE 2026-12-24 after the fast-forward (PR #413, `8c84557cb..208f7bb49`; PR run `51592674172` and
+      main run `51598839058`, 44/44 on exactly `208f7bb4`; `code-escrow-mirror` red on the push for its recorded cause — the mirror secrets are unset).
+      Roster Row 17 pointer (carry (4) quoted verbatim; the exclusion MET for 11b.6 by AC1 (iii) on a drive-backed population, ⛔ not by the overlay),
+      Rows 73 (f) / 74 (j) dated, both OPEN; `deferred-work.md`: the 11b.5 header, 11b.4a item (9) and 11b.3's FOUR PRODUCERS half CLOSED BY DECISION
+      (`-627` item 8, ⛔ never "discharged"), the Story 0.9 item carried UN-ATTESTED, 11b.1 item (j) DISPOSED (moot for this surface), and the section
+      "Recorded at landing": `11b.6-D1` / `-D4` CLOSED (D4's read → row `3-20`), `-D2` / `-D3` OPEN with Triggers, the Niyamavali / UX owed amendments.
+      ⛔ Nothing is live: `IN_MEMORIAM_ENABLED` is off.
 
 ### Review Findings
 
@@ -1143,3 +1148,4 @@ M `packages/contracts/src/public-pages/{index,matrix}.ts`, `packages/contracts/p
 | 2026-12-24 | 1.8 | Addressed code review findings — 6 items resolved (Date: 2026-12-24): CR1-P1 `df911ca3b`, CR1-P2 `859bcb47f`, CR1-P3 `d1895be13`, CR1-P4 `985e03df6`, CR1-P5 `dbcac9725`, CR1-P6 `19182530d`; every new leg RED on its mutant. `11b.6-CR1-W1` / `-W2` recorded in `deferred-work.md` (`afbec5426`, BigDev: "yes, record it"). `ci:local` 44/44 at `19182530d` on a fresh DB, first attempt. Status and sprint row `in-progress` → `review`; Task 9 (landing) open by its own text. Not pushed. |
 | 2026-12-24 | 1.9 | Code review round 2 (`bmad-code-review 11b.6`, `main...baeeee8aa`): all three layers completed; 0 decisions, 9 patch, 5 deferred (`11b.6-CR2-W1`…`W5`, `deferred-work.md`), 11 dismissed. BigDev selected "apply every patch". CR2-P1 (the `IN_MEMORIAM_ENABLED` default-off leg, new `apps/api/tests/unit/in-memoriam-config.test.ts`; mutant `!== '0'` RED on 7 legs) · P2 (superseded review + older-upload legs, `in-memoriam-roll.spec.ts`; each conjunct's mutant RED) · P3 (KMS outage on the name and on the date decrypt through the API, each beside a code-3 control; both `throw err` mutants RED) · P4 (the `in-memoriam` abuse partition: a route-level leg + a unit leg; mutant `surface: 'member-directory'` RED) · P5 (`continues` in the view; an empty page with `hasMore` says neither "no names" nor "nothing on this page"; pure + built-server legs; RED on the pre-fix source) · P6 (`Retry-After: 0` ⇒ the 60 s default; mutant RED) · P7 (`handlers.ts` / `routes.ts` in the retired-consent scan; a planted value RED) · P8 (`role="list"` on both lists; three states named in `UNSCANNED_STATES`) · P9 (Task 2's ticked text corrected). Root reran: api unit + integration legs, domain roll spec 31/31, `apps/public` 44 files / 904 tests, `astro check` 0 errors, api + domain `tsc` clean, eslint clean on every touched file. ⛔ Full `ci:local` NOT re-run; ⛔ nothing committed; the row stays `review` (Task 9's landing records are open by their own text). |
 | 2026-12-24 | 2.0 | Code review round 3 (the round-2 patches, three layers): 0 decisions, 9 patch, 1 deferred (`11b.6-CR3-W1`), 11 dismissed; BigDev selected "apply every patch" and CR3-P1…P9 are applied — the horizon dead end (`continues` = a Next link exists), a hidden name is the empty roll (`nameVisible`), stronger KMS-outage / partition / `Retry-After` / `role="list"` legs, the newer-review-wins leg, the stale comments, and the Debug Log / Completion Notes / File List for rounds 2 and 3. Every new leg shown RED on its mutant except the counter-window legs (recorded, ⛔ fixed). Root: `apps/public` 915 tests, `apps/api` unit + in-memoriam + login-wall 1646, domain roll spec 32/32, `astro check` 0 errors, `tsc` and eslint clean. ⛔ Full `ci:local` NOT re-run; ⛔ nothing committed; the row stays `review`. |
+| 2026-12-24 | 2.1 | LANDED on `main` by fast-forward (PR #413, `8c84557cb..208f7bb49`; PR run `51592674172`, main run `51598839058`, both 44/44 on exactly `208f7bb4`); Status `done`, row review → done; Task 9 ticked — the landing records (AC13) written in the records commit that follows the landing. ⚠ Lines above that say "not pushed" / "nothing committed" are as of their own commit and PREDATE the landing. ⛔ Nothing is live: `IN_MEMORIAM_ENABLED` off; Rows 73 (f) / 74 (j) OPEN. |

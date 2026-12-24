@@ -4,6 +4,22 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Recorded at landing: Story 11b.6 — the In Memoriam roll (2026-12-24, PR #413; [`2026-12-24-627`](../../.decision-log.md#decision-2026-12-24-627))
+
+`IN_MEMORIAM_ENABLED` stays off. Four items minted by the story; two are closed by it, two stay open with Triggers. ⛔ Not discharged: nothing here is live.
+
+- **11b.6-D1 — `/sahyog` listed a drive for a member a finding says is alive** — ✅ **CLOSED by this story** (AC15, `-625` Q4 A, `-627` IM11): `sahyogDrivePredicate` gained ONE conjunct (no `found_innocent` / `found_guilty` step on the drive's OWN claim, no time bound), reaching the list and its total together; the Sahyog Vivran page and its photo route carry the same fragment (AC16, `-626` F2 A). ⛔ Never recorded open. The upstream fix for a drive raised for a living member stays row `6-22c` (backlog) and `6-22f`.
+- **11b.6-D2 — the roll has no name search** [`/in-memoriam` offers one exact-match district filter only; the epic AC's "searchable" is NARROWED, `-627` IM5]. No substrate (no blind index), and decrypt-then-filter is banned (11b.1 Trap 2). OPEN. **Trigger: a story that builds a name blind index, or a Panel ruling that a lookup by name is wanted.**
+- **11b.6-D3 — a finding on the same PERSON's separate membership in ANOTHER Pariwar is invisible to a per-Pariwar roll** [`members.member_id` is a global key with ONE `pariwar_id`, and RLS hides the other Pariwar's steps]. Only the 6.22d ban crosses Pariwars. OPEN, ⛔ never seeded (a claim in Pariwar Q cannot name P's `member_id`, so the row has no writer). **Trigger: roster Row 17 go-live review of the roll, or any story that lets a finding or a ban reach another Pariwar's roll.**
+- **11b.6-D4 — designation** — ✅ **CLOSED by this story's wire / matrix / render half** (the `designation` field is in the contract, the matrix and the page); its READ is **re-homed BY NAME to row `3-20-designation-asked-at-registration`** (`backlog`; `-626` F1: asked at registration for the memorial, verification and identification). The field is ABSENT for every entry until `3-20` stores a value, so the member-facing sentence is untrue on that one word until then. ⛔ Not discharged: the read is unbuilt.
+
+**Owed amendments (recorded, ⛔ not edited here; the Niyamavali is unratified — it has no power to conflict, [[feedback_niyamavali_rulebook_not_spec]]):**
+- The Niyamavali **Part 10 (c)** claim-time-consent sentence and **§6.5's "(consent-gated)"** on the memorial are stale after `-162` (the box is retired; the member's T&C acceptance is the basis, `-160` cl.3). §6.5's "reversals are publicly visible" is the evidence behind `-625` Q4 A. Cite by section only (the legal corpus is private). **Trigger: the next Niyamavali revision.**
+- `ux-design-specification.md`'s claim-time-consent line for "(c) In Memoriam inclusion" and its "A bereaved family that wants no public memorial must be able to choose" are stale the same way (`-160` cl.6). **Trigger: the next UX specification revision.**
+
+---
+
+
 ## Deferred from: code review of 11b-6-in-memoriam-roll-consent-governed-revocable-invariant.md (2026-12-24, round 3, the uncommitted round-2 patches on `story/11b-6-in-memoriam-roll-consent-governed-revocable-invariant`; ⛔ landed)
 
 - **11b.6-CR3-W1 — `Retry-After` has no magnitude cap** [`apps/public/src/lib/in-memoriam.server.ts` `retryAfterSecondsOf`]. A 5-digit value (up to 99999 s, about 27.8 h) is echoed on the page's own 429; `0` ⇒ 60 s since CR2-P6. Pre-existing design (CR1-P1: the API's own hint is passed through); the API's real windows are minutes; a cap is a number to choose. OPEN. Trigger: roster Row 17 go-live.
@@ -2713,6 +2729,7 @@ Story 11b.5 lifts the family memorial's funeral frame into `<PortraitFrame>` (an
 build decisions [`-420`](../../.decision-log.md#decision-2026-10-29-420) (MV1–MV6). `<MemorialRecord>` → Story 11b.6 (MV1);
 `<KinshipLattice>` → row `11b-5a-kinship-capture-and-lattice` (MV2). ⛔ Nothing is live: launch-gate Row 41 stays open.
 ⭐ *(2026-10-31) `<KinshipLattice>`: RULED by [`2026-10-31-428`](../../.decision-log.md#decision-2026-10-31-428) (with [`-426`](../../.decision-log.md#decision-2026-10-31-426); build decisions [`-431`](../../.decision-log.md#decision-2026-10-31-431)) — HOMED in row `11b-5a-kinship-capture-and-lattice` (Trigger reached at its create-story, 2026-10-30); closes when 11b-5a is `done` on main. ✅ **DISCHARGED 2026-11-01** — row `11b-5a-kinship-capture-and-lattice` is `done` on `main` (PR #319 landed by fast-forward, `3d6b46c5..3a1762f0`); ⛔ deleted (kept as the record).*
+⭐ *(2026-12-24, Story 11b.6 LANDED, PR #413, [`2026-12-24-627`](../../.decision-log.md#decision-2026-12-24-627)) `<MemorialRecord>`: BUILT as the In Memoriam roll's single entry (`apps/public/src/components/MemorialRecord.astro`, IM8); the per-claim family memorial is ⛔ not refactored into it. ⛔ Nothing is live: `IN_MEMORIAM_ENABLED` is off; roster Rows 73 (f) / 74 (j) stay open for the roll.*
 
 - **(1) The page-wide inert utility classes on `apps/public/src/pages/sahyog-vivran/[driveToken].astro`.** `apps/public` has ⛔ no
   Tailwind pipeline (confirmed 2026-10-29 by building and reading the emitted CSS — ⛔ no rule for `.mt-6`, `.rounded`, `.text-sm`,
@@ -3020,6 +3037,7 @@ until launch-gate Row 41 closes (its new criteria (l)–(q)).
 - **(9) Story 11b.5 refactors this markup** (`FamilyMemorial.astro`) into `<MemorialRecord>` / `<PortraitFrame>` (MP1).
   **Trigger: Story 11b.5.**
   ⭐ *(2026-10-29) DISCHARGED IN PART by Story 11b.5 (`2026-10-29-420`): `<PortraitFrame>` built — the frame lifted from this markup into `apps/public/src/components/PortraitFrame.astro`, composed by `FamilyMemorial.astro` (commit `98e24152`); `<MemorialRecord>` RE-POINTED to Story 11b.6 (MV1). ⛔ Not closed whole, ⛔ not deleted. **Trigger now (the `<MemorialRecord>` half): Story 11b.6.***
+  ⭐ *(2026-12-24, Story 11b.6 LANDED, PR #413, [`2026-12-24-627`](../../.decision-log.md#decision-2026-12-24-627)) **CLOSED BY DECISION** (item 8) for the `<MemorialRecord>` half: the per-claim page (`FamilyMemorial.astro`) is ⛔ not refactored into `<MemorialRecord>`; the component is built as the In Memoriam roll's single entry instead. ⛔ Not "discharged" — this item's ask was declined, ⛔ not carried out.*
 - **(10) Story 0.9 UN-ATTESTED** — the frame's look and the section's place are ⛔ not validated against a bereaved-family
   conversation (as for 11b.4). **Trigger: the Story 0.9 conversation.**
 - **(11) Counsel:** `-393` M4 and "only the nominee" against the privacy policy's *"withdrawal is as easy as giving it"* (carried from
@@ -6748,6 +6766,7 @@ recorded here rather than left for a future reader to re-derive._
     ⭐ ANNOTATED 2026-10-27 (Story 11b.4a MP1, `2026-10-27-412`): the family memorial no longer waits on 11b.5 — 11b.4a renders it with plain markup that 11b.5 later refactors into its components. ⛔ Not closed (11b.5 is still `backlog`).
     ⭐ ANNOTATED 2026-10-29 (Story 11b.5, `2026-10-29-420`): `<PortraitFrame>` built (`apps/public/src/components/PortraitFrame.astro`, commit `98e24152`); `<MemorialRecord>` → Story 11b.6 (MV1); `<KinshipLattice>` → row `11b-5a-kinship-capture-and-lattice` (MV2). ⛔ Not closed (two of the three components are not built).
     ⭐ ANNOTATED 2026-10-31 (Story 11b.5a): the third component, `<KinshipLattice>`, is RULED by [`2026-10-31-428`](../../.decision-log.md#decision-2026-10-31-428) (with [`-426`](../../.decision-log.md#decision-2026-10-31-426); build decisions [`-431`](../../.decision-log.md#decision-2026-10-31-431)) — HOMED in row `11b-5a-kinship-capture-and-lattice` (Trigger reached at its create-story, 2026-10-30); closes when 11b-5a is `done` on main. ✅ **DISCHARGED 2026-11-01** — row `11b-5a-kinship-capture-and-lattice` is `done` on `main` (PR #319 landed by fast-forward, `3d6b46c5..3a1762f0`); ⛔ deleted (kept as the record). (`<MemorialRecord>` stays Story 11b.6's.)
+    ⭐ ANNOTATED 2026-12-24 (Story 11b.6 LANDED, PR #413, [`2026-12-24-627`](../../.decision-log.md#decision-2026-12-24-627)): the `<MemorialRecord>` half is **CLOSED BY DECISION** (item 8) — `<MemorialRecord>` is built as the In Memoriam roll's single entry, and the per-claim page (`FamilyMemorial.astro`) is ⛔ not refactored into it. ⛔ Never "discharged": the epic's UX-DR17 / UX §11 readings of the component are NOT built.
   · **`<StatCardStrip>`** — **C-3**: ⛔ NO PRODUCER **and** ⛔ NO OWNER; `2026-08-23-154` declined to
     settle it (*"a settled SHAPE is ⛔ not a settled SOURCE"*). ⛔⛔ **Do ⛔ not stub it** — a stub asserts
     an aggregate that nothing computes.
@@ -7351,6 +7370,8 @@ cohort is empty by construction; after launch there is ⛔ no remedy.
 ⚠ It binds **11b.3** and **11b.6** as much as this story.
 
 ⭐ **Trigger: Story 11b.3 or 11b.6 authoring, whichever comes first.**
+
+⭐ *(2026-12-24, Story 11b.6 LANDED, PR #413) — DISPOSED for 11b.6 by [`2026-12-24-627`](../../.decision-log.md#decision-2026-12-24-627) ("Deferred items disposed"): **moot for this surface.** `-162` cl.2 retired the `in_memoriam_listing` consent box, and no row of it is read or written by the roll — the basis is the member's own T&C acceptance, the claim approved, and the drive opened. ⛔ Not rewritten above; ⛔ this does not speak for 11b.3 (the `sahyog_vivran_publication` side).*
 
 ---
 
@@ -10309,6 +10330,7 @@ Closure-language posture per [[feedback_closure_language_precision]]: engineerin
 - **Story 11b.5 Memorial Visual Components culturally-appropriate Hindi-context visual treatment (epics lines 3865-3866) directly coupled to Story 0.9** — Story 0.9 grief-grammar verdict for `grief-grammar-black-bordered-portrait` is the empirical validation. If refuted, Story 11b.5 PortraitFrame + KinshipLattice design re-scope is required before Epic 11b design freeze. Cross-Story dependency tracked here.
   ⭐ *(2026-10-29, Story 11b.5, `2026-10-29-420`): the `<PortraitFrame>` built by 11b.5 (`apps/public/src/components/PortraitFrame.astro` — 2 px `ink-primary` border, 6 pt inset, 4:5) is the frame this verdict would re-scope; `<KinshipLattice>` moved to row `11b-5a-kinship-capture-and-lattice` (MV2), `<MemorialRecord>` to Story 11b.6 (MV1). ⛔ Not closed.*
   ⭐ *(2026-10-31, Story 11b.5a): the `<KinshipLattice>` look (a two-column `<dl>`, `-431` KL2) joins this item — built by row 11b-5a and carried UN-ATTESTED against Story 0.9 like the frame. ⛔ Not closed.*
+  ⭐ *(2026-12-24, Story 11b.6 LANDED, PR #413, [`2026-12-24-627`](../../.decision-log.md#decision-2026-12-24-627)): `<MemorialRecord>` is BUILT (`apps/public/src/components/MemorialRecord.astro`) as the In Memoriam roll's single entry — one quiet line, static token styles, no photo, no frame, no link — and carried UN-ATTESTED against Story 0.9 like the frame and the lattice: nothing records how the line reads to a bereaved family. ⛔ Not closed.*
 
 ---
 

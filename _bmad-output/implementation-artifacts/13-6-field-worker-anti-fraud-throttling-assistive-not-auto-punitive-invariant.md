@@ -1,5 +1,5 @@
 ---
-baseline_commit: 2962f5d28
+baseline_commit: 8c84557cb
 ---
 
 <!--
@@ -20,6 +20,8 @@ main, 76 (111) on 6.22d ⇒ this story's TWO keys in ONE bump make 73 / 109 if i
 bump = +1 version however many keys — 13.4 went 69 → 70 for two; 6.22d's 72 → 76 is its own exception, recorded in its `-622`); highest migration on
 main `0240`, 6.22d holds `0241`–`0243` ⇒ this story takes the next free pair at dev time (≥ `0244`); roster: Row 74 on main, Row 75
 on 6.22d ⇒ this story's row is ≥ 76; capability bar: this story plans NO flag (QE10). Ledger letters for the day: union of every ref.
+
+✅ REBASED 2026-12-24 onto `origin/main` `8c84557cb` (6.22d landed) — `baseline_commit` moved `2962f5d28` → `8c84557cb` (the merge base; a code review diffs from it). Done as a REBUILD, ⛔ `git rebase` (the 11b.6 lesson: a replayed dated line can land in another story's entry): each commit replayed with its message and author; the decision log = main's + this branch's entries byte-identical; edge blocks placed by hand; verified per commit (numstat, +/− lines, entries, the story blob). Pre-rebase tip kept on `backup/13-6-pre-rebase-2026-12-24` (`6ac4bc33d`). Records citing pre-rebase SHAs: see the SHA map in the Dev Agent Record. F re-checked on 6.22d's overlap (`permissions.ts` 76 / 111 keys; `boot.ts` +1 job, the throw-on-bad-cron rule unchanged — QE14 still a departure; `server.ts` +1 route, `trustProxy` unchanged; `encryption/field-classes.ts` +`FRAUD_REGISTER_BAN_FIELD_CLASS` — the note still reuses `FIELD_WORKER_FIELD_CLASS`; `events/registry.ts`, `queue/src/index.ts` +6.22d entries): ⛔ F changes.
 
 ⚠ FLOORS RE-READ 2026-12-24 (after the Panel ruled): `origin/main` MOVED `2962f5d28` → `8c84557cb` — Story 6.22d LANDED (migrations `0241`–`0243`, `PERMISSION_CATALOG_VERSION` 76 / 111 keys, roster Row 75, decisions `-622`–`-624` and `-629`). ⇒ this story: catalog 76 → **77**, keys 111 → **113**; migrations ≥ `0244`; Row 76 stands; decisions on this branch `-628`, `-630`, `-631`. REBASE onto `origin/main` before Task 1 (re-run Task 0.1's F re-check on the files 6.22d touched — `git diff --name-only 2962f5d28..origin/main -- packages apps`).
 
@@ -896,6 +898,31 @@ Debug Log; ⛔ an assertion after a savepoint rollback ([[feedback_assertion_aft
 
 ### Agent Model Used
 
+### Rebase SHA map (2026-12-24, `2962f5d28` base → `8c84557cb`) — records written before the rebase cite the LEFT column
+
+| pre-rebase | rebased | subject |
+|---|---|---|
+| `a8c61cb0a` | `a6364849c` | records(13.6): story CREATED, validated twice, Task 0.1 + 0.2 done - r |
+| `bc29ca92f` | `6fc6c2d94` | decision(13.6): 2026-12-24-627 - author-commit, Story 13.6 build decis |
+| `f93377b93` | `fd0cce572` | note(13.6): Trustee Panel routing note - field-worker patterns and two |
+| `93eaf39c0` | `413616b09` | records(13.6): roster Row 76 field-worker-signals-and-conduct-endings- |
+| `c163751e7` | `d0041c04a` | records(13.6): Row 50 gate AMENDED BY NAME (-627 item 17) - terminate  |
+| `8cd93cbd6` | `e5f0616be` | records(13.6): deferred-work - new 13.6-D1 / KD1 / KD2; dated lines on |
+| `0b1ef4d3c` | `efabb767e` | records(13.6): row 13-6a-field-worker-marks-a-person-unreachable (back |
+| `3901e0d16` | `6c0b156ed` | records(13.6): epics.md - Story 13.6 VARIANCE annotation (-627 item 15 |
+| `03944bafa` | `d8f050917` | records(13.6): PRD FR-86 + FR-53 and architecture threat-table annotat |
+| `8af6869ff` | `cb3c44d8c` | records(13.6): decision RENUMBERED -627 -> -628 (11b.6 committed its o |
+| `ea103cd76` | `3165ececa` | records(13.6): the Panel note SENT (BigDev: "note sent") - from tip 8a |
+| `db1be454a` | `37e2d4178` | decision(13.6): 2026-12-24-630 - TRUSTEE-RATIFIED (DR + KB), Story 13. |
+| `9858c2dc8` | `35037e2c8` | decision(13.6): -630 dated line - Story 13.6 builds both owed builds ( |
+| `99554d846` | `48142dd12` | note(13.6): RULED block transcribed (-630, DR + KB: Q1 A, Q2 B, Q3 A,  |
+| `b79e52d96` | `724a6eca5` | records(13.6): -630 recorded - Row 76 (b) MET, (a) open on one follow- |
+| `d94a9114b` | `8fb9cb77f` | decision(13.6): 2026-12-24-631 - TRUSTEE-RATIFIED (relayed, spoken): - |
+| `fa7ae7b20` | `80d261a3a` | decision(13.6): -628 dated line - QE15 A (BigDev): the way to carry ou |
+| `6ac4bc33d` | `d32afdd77` | records(13.6): the ruling into the story - v1.6 (AC11 return refusal i |
+
+(`6ac4bc33d` → `d32afdd77` also re-lettered its ledger entry `aa` → `ab` — 11b.6 wrote its own `aa` the same hour. `be4bc0ae2` is 11b.6's commit, unchanged.)
+
 ### Debug Log References
 
 ### Completion Notes List
@@ -913,3 +940,4 @@ Debug Log; ⛔ an assertion after a savepoint rollback ([[feedback_assertion_aft
 | v1.4 | 2026-12-24 | Task 0 DONE. 0.3: decision `2026-12-24-628` (author-commit, QE1–QE14 all A) committed alone — first numbered `-627`, renumbered after 11b.6's own `-627` (committed 80 s earlier, both unpushed; BigDev: renumber now) in one fix-forward commit across the decision, note, roster, deferred-work, epics, PRD, architecture and this story. 0.4: the Panel note (six questions) committed alone, WRITTEN, ⛔ sent. 0.5: roster Row 76 (+ Row 48 (i), Row 26 lines), Row 50 amended by name, deferred-work (13.6-D1, KD1, KD2; 3.15 D3 ruled out on the branch; 13.1 C4, 13.1c C2, 13.1f C3), row `13-6a` + stub, epics variance / P2 discharge / 13.1e pointer, PRD + architecture annotations — each its own commit. Row stays ready-for-dev; Task 1 (code) may start. ⛔ code, ⛔ pushed. |
 | v1.5 | 2026-12-24 | The Panel note SENT (BigDev: *"note sent"*), from tip `8af6869ff` after the renumber; E4 re-run there first. Recorded on the note (a status line added after the send), roster Row 76 (a)/(b) and Row 48 (i). ⛔ ruled yet. Row stays ready-for-dev. |
 | v1.6 | 2026-12-24 | The Panel RULED (`-630`, DR + KB: Q1 A, Q2 B, Q3 A, Q4 A, Q5(a) A, Q5(b) A, Q5(c) D, Q6 A) and, spoken, `-631` (Q2 B in EVERY Pariwar). Two NEW builds, both in this story (BigDev): **AC11** — registration / approval refused, in any Pariwar, for a person ended for conduct or fraud (409 `field_worker.return_needs_panel_decision`; the other Pariwar learns nothing more; Tasks 1.5, 1.7); **AC12** — "Tell the worker." after Suspend, every reason (Task 1.6). QE15 A (BigDev): ⛔ way to carry out a Panel "yes" until needed (`13.6-D2`). Policy meaning CHANGED: the story now builds one predicate (the Panel's). I4 gains one ruled exception (AC11's cross-Pariwar yes / no). Floors re-read: `origin/main` moved (6.22d landed) ⇒ catalog 76 → 77, rebase before Task 1. Row stays ready-for-dev. |
+| v1.7 | 2026-12-24 | REBASED onto `origin/main` `8c84557cb` (Story 6.22d landed) by a verified rebuild — 18 commits, each byte-checked against its original; `baseline_commit` → `8c84557cb`; SHA map added (Dev Agent Record); the ruling entry's ledger letter `aa` → `ab` (11b.6 collision). F re-checked on 6.22d's overlap: ⛔ change. Catalog for this story: 76 → 77, keys 111 → 113. Row stays ready-for-dev; Task 1 may start. |

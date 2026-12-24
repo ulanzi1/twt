@@ -691,10 +691,14 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
               }
             }
 
-            // ⭐ An absent detail is an ABSENT KEY — ⛔ never `null`, ⛔ never `''` (`-627` item 13). ⚠ `.trim() || …`,
-            // ⛔ not `=== ''`: a whitespace-only value would pass `.min(1)` and render a blank.
-            const district = entry.district?.trim();
-            const workplaceName = entry.workplaceName?.trim();
+            // ⭐ An absent detail is an ABSENT KEY — ⛔ never `null`, ⛔ never `''` (`-627` item 13).
+            // ⚠⛔ **`normalisePublicName`, ⛔ NEVER a bare `.trim()`** (code review round 1, CR1-P2): `.trim()` leaves
+            // Unicode format controls in place, and the staff workplace validator and the DB both accept an all-zero-width
+            // name and an interior bidi override — the first build shipped a blank-looking segment, or one that reordered
+            // the details beside it. The names' own visible-text normaliser: nothing visible ⇒ `null` ⇒ the key is
+            // absent; bidi embedding / override / isolate controls removed; the joiners (U+200C / U+200D) KEPT.
+            const district = entry.district === null ? null : normalisePublicName(entry.district);
+            const workplaceName = entry.workplaceName === null ? null : normalisePublicName(entry.workplaceName);
             return {
               name,
               ...(district ? { district } : {}),

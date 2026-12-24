@@ -117,6 +117,40 @@ describe.skipIf(!hasDatabase)('public In Memoriam route (Story 11b.6)', { timeou
     }
   });
 
+  // ⭐ Code review round 1, CR1-P2: `.trim()` leaves Unicode format controls in place. The staff workplace validator and
+  // the DB accept an all-zero-width name and an interior bidi override (`workplaces_name_check` trims only spaces;
+  // `member_postings.district` has no check), so the first build shipped a blank-looking detail, or one that reordered
+  // the details beside it. ⭐ The visible-text normaliser the names use (`normalisePublicName`) now runs on both details:
+  // nothing visible ⇒ the key is ABSENT; bidi embedding / override / isolate controls removed; the joiners KEPT.
+  it('⭐ the details are VISIBLE text: an invisible-only workplace is absent, bidi overrides are removed, joiners are kept (CR1-P2)', async () => {
+    const t = await createTestApp();
+    try {
+      const ZWJ_NAME = 'प्रज्‍ञा विद्यालय';
+      const { pariwarId, memberIds } = await seedDrives(t, [
+        { legalName: 'Asha Verma', district: 'Jaipur', poolState: 'live', authorised: true },
+        { legalName: 'Bina Rao', district: 'Ko‮ta', poolState: 'live', authorised: true },
+        { legalName: 'Chhaya Jain', district: 'Ajmer', poolState: 'live', authorised: true },
+      ]);
+      await seedSchoolPosting(t, pariwarId, memberIds[0]!, 'Jaipur', '​');
+      await seedSchoolPosting(t, pariwarId, memberIds[1]!, 'Ko‮ta', 'Govt.‮ School⁦ Sanganer');
+      await seedSchoolPosting(t, pariwarId, memberIds[2]!, 'Ajmer', ZWJ_NAME);
+      const res = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      expect(res.statusCode).toBe(200);
+      const byName = new Map(
+        PublicInMemoriamResponse.parse(res.json()).items.map((i) => [i.name, i] as const),
+      );
+      // ⛔ An invisible-only workplace is an ABSENT key — ⛔ never a blank segment. The district (presence) stays.
+      expect(byName.get('Asha Verma')).toEqual({ name: 'Asha Verma', district: 'Jaipur' });
+      // ⛔ No bidi control crosses — neither in the district nor in the workplace; the visible letters are kept.
+      expect(byName.get('Bina Rao')).toEqual({ name: 'Bina Rao', district: 'Kota', workplaceName: 'Govt. School Sanganer' });
+      expect(res.body).not.toMatch(/[‪-‮⁦-⁩]/u);
+      // ⭐ A legitimate joiner is part of the spelling ⇒ shipped byte-for-byte.
+      expect(byName.get('Chhaya Jain')).toEqual({ name: 'Chhaya Jain', district: 'Ajmer', workplaceName: ZWJ_NAME });
+    } finally {
+      await teardown(t);
+    }
+  });
+
   it('`-625` Q2 B — the Pariwar’s name form: shielded ⇒ first name + initial; a MONONYM under it is LEFT OUT, shown whole under full name', async () => {
     const t = await createTestApp();
     try {

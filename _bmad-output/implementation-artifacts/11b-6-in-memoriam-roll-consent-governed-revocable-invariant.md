@@ -33,7 +33,7 @@ so in terms: the title is historical provenance; the live invariant is MEMBER-AU
 
 # Story 11b.6: In Memoriam Roll (member-authored visibility; the key's "consent-governed-revocable" is historical)
 
-Status: ready-for-dev
+Status: in-progress
 
 ## ⭐ GLYPH REGISTER — read this before any clause below
 
@@ -594,7 +594,7 @@ F2 — it is ⛔ public; keep it untouched and say so in a leg).
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Preflight and the Panel (AC0)**
+- [x] **Task 0 — Preflight and the Panel (AC0)**
   - [x] 0.1 `git fetch origin`; re-diff from `2962f5d28`; run STOPs 1–7; re-take every number (decision id AND ledger letter, on every
         branch — the 6.22d branch moves hourly); re-run the Niyamavali grep; RE-CONFIRM the three traces done at validate (IM1's
         two-pools answer, IM2's "found alive" list incl. the 6.22d branch, IM11 REACHABLE) — any change ⇒ stop and re-cut; grep the test
@@ -610,7 +610,10 @@ F2 — it is ⛔ public; keep it untouched and say so in a leg).
         ruling transcribed as its own id. ⇒ SENT 2026-12-24 (BigDev: *"follow up sent"*; channel, time and the text as sent ⛔ not
         recorded; E4 re-run after the send, 6/6 as expected). ⇒ RULED `2026-12-24-626` (`6a8ea260a`, ALONE) — F1 at registration, F2 A; BigDev's
         answers as its dated line (`2e777dba3`): row `3-20` minted, 11b.6 shows designation when present, 11b.6 builds F2 A (AC16). ⚠ Only designation (F1) and the Sahyog Vivran page (F2) wait on it — ⛔ not Task 1 or the build.
-- [ ] **Task 1 — The author-commit entry (AC0 (iv))**, committed ALONE; ledger line; row `ready-for-dev` → `in-progress`.
+- [x] **Task 1 — The author-commit entry (AC0 (iv))**, committed ALONE; ledger line; row `ready-for-dev` → `in-progress`.
+      ⇒ Decision `2026-12-24-627` (`be4bc0ae2`, ALONE, additive 51 lines); `-625` (e) the widened line: BigDev *"One quiet line
+      (Recommended)"* (name; then district · month and year · school / office · designation, absent ones left out, ⛔ no labels);
+      ledger `2026-12-24o`; row → `in-progress`.
 - [ ] **Task 2 — Domain read (AC1, AC2 (ii)–(iv), (vii), AC3 order, AC15)**: the death-date ciphertext and the workplace name selected
       in the same read (the accepted review joined on the drive's claim; the workplace on `DECEASED_DISTRICT`'s posting); AC15's conjunct
       on `sahyogDrivePredicate` + its legs and the three existing test files it moves; AC16 on both Sahyog Vivran reads; `listInMemoriamRoll(db, pariwarId, { limit, offset, now, district })` (the
@@ -743,7 +746,7 @@ grief-grammar carry-over · `trustee-panel-routing-note-TEMPLATE.md`.
 
 ### Agent Model Used
 
-_(to be filled by dev-story)_
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 11b.6`, 2026-12-24.
 
 ### Debug Log References
 
@@ -758,6 +761,31 @@ _(to be filled by dev-story)_
   `apps/public/tests/integration/public-pages/scrape-test.spec.ts` (named) — and `_bmad-output/test-artifacts/atdd-scaffolds/asr-08-pii-scrape-gate.spec.ts`
   (a scaffold outside every test root; ⛔ not run). Numbers: next decision id `-625`; ledger letters held `a`,`b`,`c`,`h`,`i` ⇒ next `j`.
   Niyamavali sha256 unchanged (`f9174635…` / `dfe81796…`).
+
+- **dev-story start (2026-12-24): REBASE onto `origin/main` `3c00f3619`** (Story 6.22d landed, 43 commits; STOP 1 over the move: only
+  `inventory-roster.md` (Row 75), `friction-budget.md` (the 6.22d block) and `common.json` (6.22d keys) changed — ⛔ none of this
+  story's surfaces; STOP 2: 0 new decision lines name In Memoriam). Backup `backup/11b-6-pre-rebase-2026-12-24` = `c0026d5cb`.
+  ⚠ The first attempt put the `-625` dated line INTO 6.22d's `-622` entry (git matched the `---` separator context) — reset to the
+  backup and redone with each commit's `.decision-log.md` rebuilt as its own entries over `main`'s. Verified: per-commit numstat
+  identical; every changed file's `+`/`-` lines identical; the `-625` / `-626` entries byte-identical; `main`'s entries untouched;
+  YAML parses (350 rows). **SHA map — the SHAs cited above (and in the ledger, the routing notes' records and `-625` / `-626`)
+  are the PRE-rebase ones; read them through this table:**
+
+  | Pre-rebase | On `3c00f3619` | Commit |
+  |---|---|---|
+  | `d3efb3c11` | `c4427cb3e` | story CREATED and VALIDATED (v1.1) |
+  | `c28edcb04` | `2ff4c3b8d` | the Panel routing note |
+  | `1bd7fced7` | `e1c2f14a4` | Task 0.1–0.3 records |
+  | `2f4c6a512` | `331b41ac4` | note SENT |
+  | `f1237a621` | `7cf9a8b0a` | Decision `-625` |
+  | `a87d73c3b` | `f26de27e2` | `-625` dated line |
+  | `998484ab9` | `57b4d3e7f` | the follow-up note |
+  | `22bf000b4` | `a38b05e8a` | Task 0.5 records |
+  | `5bd0c6903` | `a6a940540` | follow-up SENT |
+  | `6a8ea260a` | `95a59ac1b` | Decision `-626` |
+  | `2e777dba3` | `c71ed8339` | `-626` dated line |
+  | `b9f4bb80f` | `ad73cc2f4` | Task 0.6 records |
+  | `c0026d5cb` | `3c58b5390` | AC7 designation field |
 
 ### Completion Notes List
 
@@ -776,3 +804,4 @@ _(to be filled by dev-story)_
 | 2026-12-24 | 1.1 | Validated (`bmad-create-story validate 11b.6`; three read-only traces — code, governance, reachability — with the load-bearing findings re-checked by hand). **Who is listed:** IM2 rewritten — the "death report stands" leg (near-vacuous once a drive is visible, with a hole) and the member-keyed guilty leg (dropped a member who genuinely died after an earlier false report, 6.22d `icp.ts` / `-623` Q1 B) replaced by ONE time-ordered fragment on `claim_fraud_investigation_steps` — ⛔ no finding RECORDED (`acted_at`) at or after the drive's claim was filed (BigDev: IM2 (a); the `acted_at` form, ⛔ not the other claim's filing time, came from the pass's own re-review: a filing-time rule listed a member whose EARLIER claim was found alive later — re-confirm at Task 0.2); AC1 re-cut with inclusion legs; residual `11b.6-D3` (the same person's separate membership in another Pariwar). Paging: `hasMore` from a `limit + 1` look-ahead (⛔ no `total`). Trap 1: a nested second `claims` must be aliased. **PREMISE 5 added:** ⛔ no producer moves a pool into a visible state — both pages empty for a second reason; STOP 7. **IM11 REACHABLE** (traced; latent; points at `6-22c`); IMP1 re-worded (B = close, C = paid, D = filed; B/C costs corrected), IMP2 cites the matrix grounds rule and `-145` RD3, IMP3 the wider basis, IMP4 both findings + `-620`. **Build:** bounded `limit` (`forced-pagination.spec.ts`), derived-table query shape, order key `pools.created_at`, `listPublicSahyogDrivePools`-shaped read, AC12 via `isSahyogDrivePublicationClausePinned`, `.astro` in the retired-value scan (and the right value names), the abuse counter, exact-list tests and missing files (catalog, stub-api, contracts index, `TEST_ENV`). **Citations:** `-155` re-dated 08-24; `-154` has no block (iii) (the overlay reading is epics author text); `-160` cl.11 author-commit; 11b.9 D5 and `-616` item 2 narrowed to their words; "binds nothing" re-attributed to the 11b.4 note E2; Niyamavali §6.5 (⛔ not §5) and Part 10 (c) re-worded, a second owed amendment. **Task 1 departures** widened (architecture timing, C-4, 11a.5, `-159` D3, four epic ACs); AC13 closure words (closed by decision, ⛔ never "discharged"; Row 17 verbatim; two missing deferred items). Ledger letter re-taken `h` → `i` (the 6.22d branch took `h` mid-pass). |
 | 2026-12-24 | 1.2 | Task 0 run: 0.1 preflight clean; 0.2 BigDev's answers (verbatim); 0.3 note `c28edcb04`; 0.4 SENT; 0.5 the ruling `2026-12-24-625` (`f1237a621`) — Q1 A, Q2 B, Q3 widened (district + month/year of death + school/office/institution + designation), Q4 A — and BigDev's (a)–(d) as its dated line (`a87d73c3b`). Re-cut: AC2 (Pariwar's name mode; death month/year from the accepted review, the day never sent; the workplace; designation ⛔ not built, `11b.6-D4`), AC7 (two Tier-1 exceptions; twelve), AC15 NEW (`/sahyog` drops a drive at a finding on its claim — built here), IM11 homed, KMS cost doubled. Follow-up note `998484ab9` (the Q3 C correction, F1 designation's source, F2 the Sahyog Vivran page) — Task 0.6, not yet sent. |
 | 2026-12-24 | 1.3 | Task 0.6: the follow-up note RULED, `2026-12-24-626` (`6a8ea260a`) — F1 designation asked at registration (memorial, verification, identification), F2 A. BigDev's answers as its dated line (`2e777dba3`): row `3-20-designation-asked-at-registration` minted (owes the In Memoriam designation read), 11b.6 shows designation when present (AC2 (v), AC7), 11b.6 builds F2 A — AC16 NEW (both Sahyog Vivran reads, the same conjunct as AC15). `11b.6-D4` closed at landing with its read re-homed to `3-20`. |
+| 2026-12-24 | 1.4 | dev-story started: branch rebased onto `origin/main` `3c00f3619` (SHA map in the Debug Log); Task 1 — Decision `2026-12-24-627` (`be4bc0ae2`), `-625` (e) decided (*"One quiet line"*); Status `in-progress`; row `in-progress`. |

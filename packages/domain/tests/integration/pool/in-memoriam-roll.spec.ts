@@ -119,11 +119,18 @@ async function seedRollMember(tx: Db, pariwarId: string, district = 'Jaipur'): P
 async function seedListed(
   tx: Db,
   tcVersionId: string,
-  opts: { district?: string; filedAt?: Date; poolState?: schema.PoolLifecycleState; poolCreatedAt?: Date } = {},
+  opts: {
+    district?: string;
+    filedAt?: Date;
+    poolState?: schema.PoolLifecycleState;
+    poolCreatedAt?: Date;
+    pariwarId?: string;
+  } = {},
 ): Promise<{ memberId: string; claimCaseId: string; poolId: string }> {
-  const memberId = await seedRollMember(tx, PARIWAR_A, opts.district);
-  await accept(tx, PARIWAR_A, memberId, tcVersionId);
-  const { claimCaseId, poolId } = await seedClaimAndPool(tx, PARIWAR_A, memberId, opts);
+  const pariwarId = opts.pariwarId ?? PARIWAR_A;
+  const memberId = await seedRollMember(tx, pariwarId, opts.district);
+  await accept(tx, pariwarId, memberId, tcVersionId);
+  const { claimCaseId, poolId } = await seedClaimAndPool(tx, pariwarId, memberId, opts);
   return { memberId, claimCaseId, poolId: poolId! };
 }
 
@@ -191,6 +198,45 @@ async function listedIds(client: Client, tx: Db): Promise<string[]> {
 
 describe.skipIf(!hasDatabase)('In Memoriam roll (Story 11b.6)', () => {
   setupLiveDb();
+
+  // ⭐ Code review round 1, CR1-P5 (invariant family 3, REAL GAP): every other leg seeds Pariwar A only, and the
+  // "clause pinned by ANOTHER Pariwar" leg proves clause correlation, ⛔ not isolation — B had ⛔ no eligible entry that
+  // could leak. Here BOTH Pariwars hold a COMPLETE eligible roll (own pinned T&C, acceptance, member, visible drive).
+  describe('AC1 — tenant isolation: two Pariwars, each with an eligible roll (CR1-P5)', () => {
+    async function seedTwoRolls(tx: Db): Promise<{ a: string; b: string }> {
+      const tcA = await seedPinnedTc(tx, PARIWAR_A);
+      const tcB = await seedPinnedTc(tx, PARIWAR_B);
+      const a = await seedListed(tx, tcA, { pariwarId: PARIWAR_A, district: 'Jaipur' });
+      const b = await seedListed(tx, tcB, { pariwarId: PARIWAR_B, district: 'Jaipur' });
+      return { a: a.memberId, b: b.memberId };
+    }
+
+    it('⭐ each Pariwar\'s SCOPED read (RLS on) lists its own entry and ⛔ never the other\'s', async () => {
+      const { client, tx } = getTx();
+      const { a, b } = await seedTwoRolls(tx);
+      await enterAppScope(client, PARIWAR_A);
+      const pageA = await poolDomain.listInMemoriamRoll(tx, A, { limit: 50, now: NOW });
+      await enterAppScope(client, PARIWAR_B);
+      const pageB = await poolDomain.listInMemoriamRoll(tx, ids.pariwarId(PARIWAR_B), { limit: 50, now: NOW });
+      expect(pageA.entries.map((e) => e.deceasedMemberId as string)).toEqual([a]);
+      expect(pageB.entries.map((e) => e.deceasedMemberId as string)).toEqual([b]);
+      // The district filter is a second door — the SAME district in both ⇒ still only one's own.
+      await enterAppScope(client, PARIWAR_A);
+      const filtered = await poolDomain.listInMemoriamRoll(tx, A, { limit: 50, now: NOW, district: 'Jaipur' });
+      expect(filtered.entries.map((e) => e.deceasedMemberId as string)).toEqual([a]);
+    });
+
+    it('⭐ with RLS BYPASSED (the suite\'s superuser), the read\'s OWN tenant predicates still keep each roll to its Pariwar', async () => {
+      const { tx } = getTx();
+      const { a, b } = await seedTwoRolls(tx);
+      // ⛔ No `enterAppScope`: the superuser bypasses RLS, so ONLY the read's explicit `pariwar_id` predicates isolate.
+      const pageA = await poolDomain.listInMemoriamRoll(tx, A, { limit: 50, now: NOW });
+      const pageB = await poolDomain.listInMemoriamRoll(tx, ids.pariwarId(PARIWAR_B), { limit: 50, now: NOW });
+      expect(pageA.entries.map((e) => e.deceasedMemberId as string)).toEqual([a]);
+      expect(pageB.entries.map((e) => e.deceasedMemberId as string)).toEqual([b]);
+      expect(pageA.hasMore).toBe(false);
+    });
+  });
 
   describe('AC1 — who is listed', () => {
     it('PRESENCE — a member with the basis and a live drive is listed, once', async () => {

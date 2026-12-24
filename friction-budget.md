@@ -3513,4 +3513,4 @@ unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).
 1. **A banned member's termination copy:** one sentence ADDED to three existing explanations; ⛔ a step, field, tap, prompt, push, reminder or form added; the notice is the termination notice already sent (⛔ a second one - the suspension written in the same act sends none). An ordinary termination's words are byte-identical (a test).
 2. **Not here:** joining, sign-up and every other member surface are unchanged - ⛔ a bar at joining (`6.22d-D1`), ⛔ a flag at sign-up (`6.22d-F3`).
 
-⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). ⛔ Seen on a device yet (Row 75's landing leg); the composed Hindi sentences owe BigDev's word-for-word approval before landing.
+⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). ⛔ Seen on a device yet (Row 75's landing leg); the composed Hindi sentences owe BigDev's word-for-word approval before landing. *(2026-12-24: APPROVED as composed — BigDev, "approve as composed"; roster Row 75 (c).)*

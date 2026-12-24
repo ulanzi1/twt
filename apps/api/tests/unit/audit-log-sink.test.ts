@@ -90,6 +90,12 @@ describe('authEventToAuditInput', () => {
       'admin_claim.fraud_flagged', 'admin_claim.fraud_flag_rejected',
       'admin_claim.fraud_finding_recorded', 'admin_claim.fraud_finding_rejected',
       'admin_claim.fraud_notes_read', 'admin_claim.fraud_claims_read',
+      // Story 6.22d (AC9) — the fraud register's member ban.
+      'admin_fraud_ban.referred', 'admin_fraud_ban.refer_rejected',
+      'admin_fraud_ban.imposed', 'admin_fraud_ban.impose_rejected',
+      'admin_fraud_ban.imposition_declined', 'admin_fraud_ban.decline_rejected',
+      'admin_fraud_ban.lifted', 'admin_fraud_ban.lift_rejected',
+      'admin_fraud_ban.register_read',
     ];
     for (const type of types) {
       expect(authEventToAuditInput(evt({ type })).action).toMatch(DOTTED_ACTION);

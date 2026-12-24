@@ -436,3 +436,19 @@ export async function liftFraudBan(client: pg.PoolClient, input: FraudBanDecisio
   const step = await insertStep(db, ban, 'lifted', input);
   return base(step, false);
 }
+
+// ── Pre-transaction read (AC4 / AC6) ────────────────────────────────────────────────────────────────
+
+/**
+ * The ban's ORIGIN row as the caller's scope reads it (UNLOCKED — before the imposing / lifting transaction): the subject's person key
+ * the orchestrator pre-reads the memberships by. `null` ⇒ ⛔ such ban in this Pariwar. The writer re-reads it under the subject lock.
+ */
+export async function readFraudBanSubject(
+  db: Db,
+  pariwarId: PariwarId,
+  banId: string,
+): Promise<{ banId: FraudRegisterBanId; subjectMobileBlindIndex: string; subjectMemberId: MemberId | null } | null> {
+  const row = await readBanInScope(db, pariwarId, banId);
+  if (!row) return null;
+  return { banId: row.banId, subjectMobileBlindIndex: row.subjectMobileBlindIndex, subjectMemberId: row.subjectMemberId };
+}

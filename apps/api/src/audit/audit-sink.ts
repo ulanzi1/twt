@@ -657,6 +657,23 @@ export type AuthAuditEventType =
   | 'admin_claim.fraud_finding_rejected'
   | 'admin_claim.fraud_notes_read'
   | 'admin_claim.fraud_claims_read'
+  // ── Story 6.22d (AC9) — the fraud register's member ban. ids, the step, counts and reason codes ONLY (⛔ never the reasons, ⛔ never
+  // a name). Every refusal is its `_rejected` line with the reason code (6.22's shape).
+  //   referred / refer_rejected — the Pariwar Admin's referral (`member.refer_fraud_ban`).
+  //   imposed / impose_rejected — a Trustee Panel member's imposition (`member.impose_fraud_ban`, step-up) — each membership it ends
+  //     ALSO writes its own `member_moderation.suspended` / `.terminated` line in ITS Pariwar.
+  //   imposition_declined / decline_rejected — a Trustee Panel member's decline (same key and step-up).
+  //   lifted / lift_rejected — the Super Admin's lift (`member.lift_fraud_ban`, step-up).
+  //   register_read — the register page DECRYPTED the reasons (the ORIGIN Pariwar's read; counts only).
+  | 'admin_fraud_ban.referred'
+  | 'admin_fraud_ban.refer_rejected'
+  | 'admin_fraud_ban.imposed'
+  | 'admin_fraud_ban.impose_rejected'
+  | 'admin_fraud_ban.imposition_declined'
+  | 'admin_fraud_ban.decline_rejected'
+  | 'admin_fraud_ban.lifted'
+  | 'admin_fraud_ban.lift_rejected'
+  | 'admin_fraud_ban.register_read'
   // ── Story 6.39 (DL11) — the staff membership check before any drive. ids, outcome codes and reason codes ONLY
   // (⛔ never the date of death, ⛔ never the fee date, ⛔ never the note, ⛔ never a name — N7), with a `claim:<uuid>`
   // resourceLocator.

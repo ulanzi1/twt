@@ -51,6 +51,7 @@ import { registerChannelConfigModule } from './modules/channel-config/index.js';
 import { registerDataProtectionModule } from './modules/data-protection/index.js';
 import { registerDegradedModeModule } from './modules/degraded-mode/index.js';
 import { registerDisasterWindowModule } from './modules/disaster-window/index.js';
+import { registerFraudRegisterRoutes } from './modules/fraud-register/routes.js';
 import { registerDirectoryPublicationModule } from './modules/directory-publication/index.js';
 import { registerDriveTargetModule } from './modules/drive-target/index.js';
 import { registerSahyogTotalsModule } from './modules/sahyog-totals/index.js';
@@ -308,6 +309,10 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
   // `-595` item 5; `-598`): `disaster.declare` is the Pariwar Admins'; the Trustee Panel records the decision a window rests on
   // (`disaster.record_decision`); ending takes two accounts (end proposals). The window only paces the cycle-freeze commit.
   registerDisasterWindowModule(app, deps);
+  // Story 6.22d — the fraud register's MEMBER BAN (`-238` cl. 2–5, `-240` cl. 5, `-477` Q5 / Q6; `-622`; the Panel's `-623`): the
+  // Pariwar Admin refers a guilty finding, a Trustee Panel member imposes (ending every membership the person holds, in one
+  // transaction across Pariwars) or declines, the Super Admin lifts; and the register page.
+  registerFraudRegisterRoutes(app, deps);
   // Story 10.30 — the per-Pariwar directory-publication KILL-SWITCH admin surface: read + governed
   // flip (both directions, rationale required), gated by pariwar.manage_directory_publication
   // (super_admin ONLY). Makes operable, without database access, the switch Story 11a.3 shipped as a

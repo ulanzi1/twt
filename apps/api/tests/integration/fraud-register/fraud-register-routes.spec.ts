@@ -1,0 +1,362 @@
+// Story 6.22d (Task 6; AC3–AC7, AC9, AC10, AC12's 422) — the fraud register's member ban through HTTP, live: a person with a
+// membership in Pariwar A (the origin — found guilty there) and one in Pariwar B (same mobile blind index — DL2 A).
+//
+// Named legs (TR9 — filter by FILE): `PQ2 — the imposing act ends the member's own membership at once`.
+
+import { randomUUID } from 'node:crypto';
+
+import { ModerationAppealAdjudicatorExcludedError, claim, ids, member as memberDomain } from '@twt/domain';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import type { AppDeps } from '../../../src/context.js';
+import { decryptModerationRationaleSafe } from '../../../src/modules/member-moderation/moderation-crypto.js';
+import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
+import { OTHER_PARIWAR_BAN_TEXTS } from '../../../src/modules/fraud-register/handlers.js';
+import { buildServer } from '../../../src/server.js';
+import {
+  CapturingModerationNotifyQueue,
+  ESCALATION_INADEQUACY,
+  ESCALATION_PROPORTIONALITY,
+  IMMEDIATE_REASON,
+  authenticate,
+  elevate,
+  grant,
+  seedActiveMember,
+  type AdminHarness,
+  type HarnessClient,
+} from '../_admin-moderation-harness.js';
+import { buildTestDeps, hasDatabase, makeClient, type TestDeps } from '../_setup.js';
+import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
+
+type Json = Record<string, unknown>;
+
+describe.skipIf(!hasDatabase)('Story 6.22d — the fraud register\'s member ban (HTTP, live)', { timeout: 60000 }, () => {
+  let td: TestDeps;
+  let h: AdminHarness;
+  let queue: CapturingModerationNotifyQueue;
+
+  beforeAll(async () => {
+    const fakeWebauthn = new FakeWebAuthnProvider();
+    td = buildTestDeps({ webauthn: fakeWebauthn });
+    queue = new CapturingModerationNotifyQueue();
+    const deps: AppDeps = { ...td.deps, moderationNotifyQueue: queue };
+    const app = await buildServer(deps);
+    h = { deps, app, fakeWebauthn, adminStepUp: td.adminStepUpDelivery, createdUserIds: [] };
+  });
+
+  afterAll(async () => {
+    await h.app.close();
+    if (h.createdUserIds.length > 0) {
+      await td.pool.query(`DELETE FROM admin_sessions WHERE sess ->> 'userId' = ANY($1)`, [h.createdUserIds]);
+      await td.pool.query(`DELETE FROM role_grants WHERE user_id = ANY($1)`, [h.createdUserIds]);
+    }
+    await td.pool.end();
+  });
+
+  async function inScope<T>(pariwarId: string, fn: (s: Awaited<ReturnType<typeof openScopeTx>>) => Promise<T>): Promise<T> {
+    const s = await openScopeTx(h.deps, pariwarId);
+    try {
+      const out = await fn(s);
+      await closeScopeTx(s, true);
+      return out;
+    } catch (err) {
+      await closeScopeTx(s, false);
+      throw err;
+    }
+  }
+
+  /** A person in A and B; a guilty finding in A (flagged by an operator, found by a District Admin — real writers). */
+  async function scenario() {
+    const a = randomUUID();
+    const b = randomUUID();
+    const blind = `blind-${randomUUID()}`;
+    const memberA = await seedActiveMember(h.deps, a, { mobileBlindIndex: blind });
+    const memberB = await seedActiveMember(h.deps, b, { mobileBlindIndex: blind });
+    const operator = randomUUID();
+    const finder = randomUUID();
+    const cid = randomUUID();
+    const findingId = randomUUID();
+    await inScope(a, async (s) => {
+      await claim.projectClaimState(s.client, {
+        claimCaseId: ids.claimId(cid), pariwarId: ids.pariwarId(a), deceasedMemberId: ids.memberId(memberA), intakeChannels: ['helpline'],
+        claimantActorId: null, eventType: 'claim.intake_initiated',
+        payload: { from_state: null, to_state: 'intake_pending', trigger: 'seed', actor: 'system', deceased_member_id: memberA, intake_channel: 'helpline', claimant_actor_id: null },
+        actorId: null,
+      });
+      await claim.flagClaimForFraudInvestigation(s.client, {
+        claimCaseId: ids.claimId(cid), pariwarId: ids.pariwarId(a), stepId: ids.claimFraudInvestigationStepId(randomUUID()),
+        noteCiphertext: 'enc:v1:flag', actorId: operator, actorDisplay: 'Helpline Operator', actor: 'operator',
+      });
+      await claim.recordFraudFinding(s.client, {
+        claimCaseId: ids.claimId(cid), pariwarId: ids.pariwarId(a), outcome: 'guilty', aliveConfirmation: 'in_person',
+        stepId: ids.claimFraudInvestigationStepId(randomUUID()), findingId: ids.claimNomineeFindingId(findingId),
+        noteCiphertext: 'enc:v1:finding', actorId: finder, actorDisplay: 'District Admin', actor: 'operator',
+      });
+    });
+    const pa = await authenticate(h, { displayName: 'Pariwar Admin A' });
+    await grant(h, pa.userId, a, 'pariwar_admin');
+    const t1 = await authenticate(h, { displayName: 'Trustee One' });
+    await grant(h, t1.userId, a, 'trustee_panel');
+    const t2 = await authenticate(h, { displayName: 'Trustee Two' });
+    await grant(h, t2.userId, a, 'trustee_panel');
+    const sa = await authenticate(h, { displayName: 'Super Admin' });
+    await grant(h, sa.userId, a, 'super_admin');
+    const paB = await authenticate(h, { displayName: 'Pariwar Admin B' });
+    await grant(h, paB.userId, b, 'pariwar_admin');
+    return { a, b, blind, memberA, memberB, findingId, cid, pa, t1, t2, sa, paB };
+  }
+
+  const base = (p: string) => `/api/v1/p/${p}/admin/fraud-register`;
+  const refer = (c: HarnessClient, p: string, findingId: string, body: Json = {}) =>
+    c.inject({ method: 'POST', url: `${base(p)}/findings/${findingId}/refer`, payload: { ban_id: randomUUID(), step_id: randomUUID(), reasons: 'Referred after reading the finding.', ...body } });
+  const imposeBody = (over: Json = {}): Json => ({
+    step_id: randomUUID(),
+    reasons: 'The investigation found the member took part in a false death claim.',
+    escalation_inadequacy: ESCALATION_INADEQUACY,
+    escalation_proportionality: ESCALATION_PROPORTIONALITY,
+    immediate_termination_reason: IMMEDIATE_REASON,
+    confirm_immediate_termination: true,
+    ...over,
+  });
+  async function impose(c: HarnessClient, p: string, banId: string, body: Json = imposeBody()) {
+    await elevate(h, c, 'fraud_ban_impose');
+    return c.inject({ method: 'POST', url: `${base(p)}/bans/${banId}/impose`, payload: body });
+  }
+  async function decline(c: HarnessClient, p: string, banId: string) {
+    await elevate(h, c, 'fraud_ban_impose');
+    return c.inject({ method: 'POST', url: `${base(p)}/bans/${banId}/decline`, payload: { step_id: randomUUID(), reasons: 'The finding does not support a ban.' } });
+  }
+  async function lift(c: HarnessClient, p: string, banId: string) {
+    await elevate(h, c, 'fraud_ban_lift');
+    return c.inject({ method: 'POST', url: `${base(p)}/bans/${banId}/lift`, payload: { step_id: randomUUID(), reasons: 'Lifted after the appeal was allowed.' } });
+  }
+
+  async function actionsOf(memberId: string): Promise<Array<{ action: string; acted_at: Date; actor_id: string; reason_code: string; decision_note_ciphertext: string; pariwar_id: string }>> {
+    return (
+      await td.pool.query(
+        `SELECT action, acted_at, actor_id, reason_code::text AS reason_code, decision_note_ciphertext, pariwar_id FROM member_moderation_actions WHERE member_id = $1 ORDER BY acted_at, created_at`,
+        [memberId],
+      )
+    ).rows;
+  }
+  const eventsOf = async (memberId: string): Promise<string[]> =>
+    (await td.pool.query<{ t: string }>('SELECT event_type AS t FROM events_log WHERE stream_id = $1 ORDER BY event_version', [memberId])).rows.map((r) => r.t);
+
+  // ── Denials (6.22 RB1) ───────────────────────────────────────────────────────────────────────────
+
+  it('denials: no session 401; a Pariwar Admin of ANOTHER Pariwar 403; impose without the step-up 403; the derived super_admin 409', async () => {
+    const s = await scenario();
+    const anon = makeClient(h.app);
+    expect((await refer(anon, s.a, s.findingId)).statusCode).toBe(401);
+    // Cross-Pariwar: the scope hook answers 404 (⛔ an existence oracle — the 6.22 RB1 precedent).
+    expect((await refer(s.paB.client, s.a, s.findingId)).statusCode).toBe(404);
+    // super_admin derives the refer key but is ⛔ a pariwar_admin AT the origin (DL4 A).
+    const bySuper = await refer(s.sa.client, s.a, s.findingId);
+    expect(bySuper.statusCode).toBe(409);
+    expect(bySuper.json()).toMatchObject({ error: { code: 'fraud_ban.actor_excluded', details: { role_in_case: 'not_pariwar_admin' } } });
+    const ok = await refer(s.pa.client, s.a, s.findingId);
+    expect(ok.statusCode).toBe(201);
+    const banId = (ok.json() as { ban_id: string }).ban_id;
+    // No step-up ⇒ refused before the handler.
+    const noStepUp = await s.t1.client.inject({ method: 'POST', url: `${base(s.a)}/bans/${banId}/impose`, payload: imposeBody() });
+    expect(noStepUp.statusCode).toBe(403);
+    // The derived super_admin, elevated, holds the impose key but is ⛔ a trustee AT the origin.
+    const superImpose = await impose(s.sa.client, s.a, banId);
+    expect(superImpose.statusCode).toBe(409);
+    expect(superImpose.json()).toMatchObject({ error: { code: 'fraud_ban.actor_excluded', details: { role_in_case: 'not_trustee' } } });
+    // Nothing was ended.
+    expect(await actionsOf(s.memberA)).toEqual([]);
+  });
+
+  it('refer: 201, a same-id retry 200 (replay), a second referral 409 already_referred, blank reasons 422 (audited)', async () => {
+    const s = await scenario();
+    const body = { ban_id: randomUUID(), step_id: randomUUID(), reasons: 'Referred.' };
+    expect((await refer(s.pa.client, s.a, s.findingId, body)).statusCode).toBe(201);
+    const replay = await refer(s.pa.client, s.a, s.findingId, body);
+    expect(replay.statusCode).toBe(200);
+    expect(replay.json()).toMatchObject({ ban_id: body.ban_id, replayed: true });
+    expect((await refer(s.pa.client, s.a, s.findingId)).json()).toMatchObject({ error: { code: 'fraud_ban.already_referred' } });
+    const blank = await refer(s.pa.client, s.a, randomUUID(), { reasons: '​  ' });
+    expect(blank.statusCode).toBe(422);
+    expect(blank.json()).toMatchObject({ error: { code: 'fraud_ban.missing_reasons' } });
+    const audit = td.auditSink.events.filter((e) => e.type === 'admin_fraud_ban.refer_rejected');
+    expect(audit.some((e) => (e.context as { reason?: string } | undefined)?.reason === 'missing_reasons')).toBe(true);
+  });
+
+  // ── Impose (AC4) ────────────────────────────────────────────────────────────────────────────────
+
+  it('PQ2 — the imposing act ends the member\'s own membership at once', async () => {
+    const s = await scenario();
+    const banId = ((await refer(s.pa.client, s.a, s.findingId)).json() as { ban_id: string }).ban_id;
+    // Live sessions on both memberships.
+    for (const [m, p] of [[s.memberA, s.a], [s.memberB, s.b]] as const) {
+      await td.pool.query(
+        `INSERT INTO member_refresh_tokens (member_id, pariwar_id, device_id, token_hash, expires_at) VALUES ($1, $2, 'dev-1', $3, now() + interval '30 days')`,
+        [m, p, `hash-${randomUUID()}`],
+      );
+    }
+    const before = queue.calls.length;
+    const res = await impose(s.t1.client, s.a, banId);
+    expect(res.statusCode).toBe(201);
+    const out = res.json() as { memberships: Array<{ member_id: string; ended: boolean }> };
+    expect(out.memberships.map((m) => [m.member_id, m.ended]).sort()).toEqual([[s.memberA, true], [s.memberB, true]].sort());
+
+    for (const m of [s.memberA, s.memberB]) {
+      const acts = await actionsOf(m);
+      expect(acts.map((x) => x.action), m).toEqual(['suspend', 'terminate']);
+      // TR2 — asserted DIRECTLY on each membership (⛔ inferred from a reader's tie-break).
+      expect(acts[1]!.acted_at.getTime(), m).toBeGreaterThan(acts[0]!.acted_at.getTime());
+      // The imposer is the actor on BOTH acts; the reserved ground (`-623` Q4 A).
+      expect(acts.every((x) => x.actor_id === s.t1.userId && x.reason_code === 'financial-fraud'), m).toBe(true);
+      expect((await eventsOf(m)).slice(-3), m).toEqual(['member.moderation.suspended', 'member.moderation.terminated', 'member.fraud_ban.imposed']);
+      const live = await td.pool.query<{ n: number }>('SELECT count(*)::int AS n FROM member_refresh_tokens WHERE member_id = $1 AND revoked_at IS NULL', [m]);
+      expect(live.rows[0]?.n, m).toBe(0);
+    }
+    // PQ6 A — B's moderation history carries the FIXED line, ⛔ the origin's reasons; A's carries the form's.
+    const [, termB] = await actionsOf(s.memberB);
+    expect(await decryptModerationRationaleSafe(termB!.decision_note_ciphertext, s.b, h.deps.encryption)).toEqual({ kind: 'ok', rationale: OTHER_PARIWAR_BAN_TEXTS.rationale });
+    const [, termA] = await actionsOf(s.memberA);
+    expect(await decryptModerationRationaleSafe(termA!.decision_note_ciphertext, s.a, h.deps.encryption)).toEqual({ kind: 'ok', rationale: 'The investigation found the member took part in a false death claim.' });
+
+    // ONE notice per membership — the termination's (⛔ the suspension's).
+    await new Promise((r) => setImmediate(r));
+    const mine = queue.calls.slice(before);
+    expect(mine.map((c) => [c.memberId, c.action, c.reasonCode]).sort()).toEqual(
+      [[s.memberA, 'terminate', 'financial-fraud'], [s.memberB, 'terminate', 'financial-fraud']].sort(),
+    );
+
+    // AC10 (PQ6 A) — the OTHER Pariwar's Pariwar Admins are told: rows only for B (its one Pariwar Admin), ⛔ for the origin.
+    const emails = async () =>
+      (
+        await td.pool.query<{ pariwar_id: string; recipient_user_id: string | null; outcome: string }>(
+          'SELECT pariwar_id, recipient_user_id, outcome FROM fraud_ban_pariwar_admin_emails WHERE ban_id = $1 ORDER BY pariwar_id',
+          [banId],
+        )
+      ).rows;
+    expect(await emails()).toEqual([{ pariwar_id: s.b, recipient_user_id: s.paB.userId, outcome: 'due' }]);
+
+    // A second impose is refused (already decided) and writes nothing — ⛔ a termination, ⛔ an email row.
+    const again = await impose(s.t2.client, s.a, banId);
+    expect(again.json()).toMatchObject({ error: { code: 'fraud_ban.already_decided' } });
+    expect((await actionsOf(s.memberB)).length).toBe(2);
+    expect(await emails()).toHaveLength(1);
+  });
+
+  it('DL4 — the referrer may not impose even holding trustee_panel (409 referrer); nothing is ended', async () => {
+    const s = await scenario();
+    await grant(h, s.pa.userId, s.a, 'trustee_panel');
+    const banId = ((await refer(s.pa.client, s.a, s.findingId)).json() as { ban_id: string }).ban_id;
+    const res = await impose(s.pa.client, s.a, banId);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ error: { code: 'fraud_ban.actor_excluded', details: { role_in_case: 'referrer' } } });
+    expect(await actionsOf(s.memberA)).toEqual([]);
+    expect(await actionsOf(s.memberB)).toEqual([]);
+  });
+
+  // ── Decline (AC5) ───────────────────────────────────────────────────────────────────────────────
+
+  it('decline: a trustee declines (201) — ⛔ termination, ⛔ keys; the referrer holds no decline route (403)', async () => {
+    const s = await scenario();
+    const banId = ((await refer(s.pa.client, s.a, s.findingId)).json() as { ban_id: string }).ban_id;
+    // The Pariwar Admin does not hold `member.impose_fraud_ban` ⇒ the decline route refuses before the handler.
+    const byReferrer = await s.pa.client.inject({ method: 'POST', url: `${base(s.a)}/bans/${banId}/decline`, payload: { step_id: randomUUID(), reasons: 'x' } });
+    expect(byReferrer.statusCode).toBe(403);
+    const res = await decline(s.t1.client, s.a, banId);
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ step: 'imposition_declined', status: 'declined' });
+    expect(await actionsOf(s.memberA)).toEqual([]);
+    expect((await td.pool.query('SELECT 1 FROM fraud_register_ban_keys WHERE ban_id = $1', [banId])).rows).toEqual([]);
+  });
+
+  // ── Lift (AC6) + the restore guard and the appeal (AC7) ────────────────────────────────────────
+
+  it('AC7 — while the ban stands a trustee\'s restore is 409; the imposer is excluded from the appeal on BOTH acts; lift (⛔ by the imposer) then restore', async () => {
+    const s = await scenario();
+    const banId = ((await refer(s.pa.client, s.a, s.findingId)).json() as { ban_id: string }).ban_id;
+    expect((await impose(s.t1.client, s.a, banId)).statusCode).toBe(201);
+
+    // A restore while banned — the domain guard, mapped to 409 (the handler unchanged).
+    await elevate(h, s.t2.client, 'member_moderation_restore');
+    const restore = () =>
+      s.t2.client.inject({ method: 'POST', url: `/api/v1/p/${s.a}/members/${s.memberA}/moderation/restore`, payload: { reason_code: 'moderation-error', rationale: 'Restored after the lift.' } });
+    const refused = await restore();
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: { code: 'member_moderation.restore_refused_ban_stands', details: { ban_id: banId } } });
+
+    // An appeal on EACH of the ban's acts is recordable, and the imposer is excluded from deciding it (the act's actor).
+    const [suspendAct, terminateAct] = await actionsOf(s.memberA);
+    void suspendAct;
+    const actIds = (await td.pool.query<{ id: string }>('SELECT moderation_action_id AS id FROM member_moderation_actions WHERE member_id = $1 ORDER BY acted_at', [s.memberA])).rows.map((r) => r.id);
+    void terminateAct;
+    for (const actId of actIds) {
+      const appealId = await inScope(s.a, async (sc) =>
+        (
+          await memberDomain.moderation.fileMemberModerationAppeal(sc.client, {
+            memberId: ids.memberId(s.memberA), pariwarId: ids.pariwarId(s.a), moderationActionId: actId as never,
+            groundsCiphertext: 'enc:v1:grounds', filedVia: 'portal', actorId: s.memberA, now: new Date(),
+          })
+        ).appealId,
+      );
+      const err = await inScope(s.a, (sc) =>
+        memberDomain.moderation
+          .decideMemberModerationAppeal(sc.client, {
+            pariwarId: ids.pariwarId(s.a), appealId, outcome: 'allowed', reasonedOutcomeCiphertext: 'enc:v1:outcome',
+            decidedByActorId: s.t1.userId, decidedByDisplay: 'Trustee One', now: new Date(),
+          })
+          .then(() => null, (e: unknown) => e),
+      ).catch((e: unknown) => e);
+      expect(err, actId).toBeInstanceOf(ModerationAppealAdjudicatorExcludedError);
+    }
+
+    // PQ7 A — the imposer may not lift; the Super Admin may.
+    const byImposer = await lift(s.t1.client, s.a, banId);
+    expect(byImposer.statusCode).toBe(403); // ⛔ the lift key at all (trustee_panel does not hold it)
+    const lifted = await lift(s.sa.client, s.a, banId);
+    expect(lifted.statusCode).toBe(201);
+    for (const m of [s.memberA, s.memberB]) expect((await eventsOf(m)).at(-1), m).toBe('member.fraud_ban.lifted');
+    // ⛔ restore by the lift itself.
+    expect((await actionsOf(s.memberA)).at(-1)?.action).toBe('terminate');
+    await elevate(h, s.t2.client, 'member_moderation_restore');
+    expect((await restore()).statusCode).toBe(200);
+  });
+
+  // ── The register read (DL14, PQ6 A) ─────────────────────────────────────────────────────────────
+
+  it('the register: the origin reads the reasons (audited, no-store) and may act; B sees the chain, ⛔ the reasons', async () => {
+    const s = await scenario();
+    const banId = ((await refer(s.pa.client, s.a, s.findingId)).json() as { ban_id: string }).ban_id;
+    const t1View = await s.t1.client.inject({ method: 'GET', url: base(s.a) });
+    expect(t1View.statusCode).toBe(200);
+    expect(t1View.headers['cache-control']).toBe('no-store');
+    const ban = (t1View.json() as { bans: Array<Json> }).bans.find((x) => x.ban_id === banId)!;
+    expect(ban).toMatchObject({ is_origin: true, status: 'referred', allowed_action: 'impose_or_decline', subject_member_id: s.memberA });
+    expect((ban.steps as Array<Json>)[0]).toMatchObject({ step: 'referred', reasons: { state: 'readable', value: 'Referred after reading the finding.' } });
+    expect(td.auditSink.events.some((e) => e.type === 'admin_fraud_ban.register_read')).toBe(true);
+
+    expect((await impose(s.t1.client, s.a, banId)).statusCode).toBe(201);
+    const bView = await s.paB.client.inject({ method: 'GET', url: base(s.b) });
+    expect(bView.statusCode).toBe(200);
+    const inB = (bView.json() as { bans: Array<Json> }).bans.find((x) => x.ban_id === banId)!;
+    expect(inB).toMatchObject({ is_origin: false, status: 'imposed', subject_member_id: null, finding_id: null, allowed_action: null });
+    expect((inB.steps as Array<Json>).every((st) => st.reasons === undefined)).toBe(true);
+    expect(inB.memberships).toEqual([{ member_id: s.memberB, pariwar_id: s.b }]);
+  });
+
+  // ── AC12 — the ordinary route refuses the reserved ground ──────────────────────────────────────
+
+  it('AC12 — financial-fraud on the ordinary moderation route is 422 reason_reserved_for_fraud_ban, nothing written', async () => {
+    const p = randomUUID();
+    const memberId = await seedActiveMember(h.deps, p);
+    const admin = await authenticate(h, { displayName: 'Trustee One' });
+    await grant(h, admin.userId, p, 'pariwar_admin');
+    await elevate(h, admin.client, 'member_moderation_suspend');
+    const res = await admin.client.inject({
+      method: 'POST',
+      url: `/api/v1/p/${p}/members/${memberId}/moderation/suspend`,
+      payload: { reason_code: 'financial-fraud', rationale: 'Recorded after review of the file.' },
+    });
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toMatchObject({ error: { code: 'member_moderation.reason_reserved_for_fraud_ban' } });
+    expect(await actionsOf(memberId)).toEqual([]);
+  });
+});

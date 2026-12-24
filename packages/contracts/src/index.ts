@@ -118,6 +118,9 @@ export * from './degraded-mode/index.js';
 // Story 14.1 — the disaster-window DTOs (propose / confirm / withdraw / end, the history list, the actor-scoped active read).
 // HTTP contracts only — ⛔ import of the domain (TR10); the form bounds are held equal to the domain by a lockstep test.
 export * from './disaster-window/index.js';
+// Story 6.22d — the fraud register's member ban (refer / impose / decline / lift + the register read). HTTP contracts; ⛔ an
+// openapi/v1.yaml entry — the 6.22 fraud-investigation routes' precedent (`emit-openapi.ts` registers neither).
+export * from './fraud-register/index.js';
 
 // Story 10.30 — the per-Pariwar directory-publication KILL-SWITCH admin DTOs (the status read + the
 // governed flip). Discharges Decision `2026-08-21-147` cl.2; the mechanism itself already shipped at

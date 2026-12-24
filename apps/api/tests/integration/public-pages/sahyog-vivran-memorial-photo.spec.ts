@@ -295,6 +295,103 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the memorial photo route (live D
     expect(after.body).toEqual(before.body);
   });
 
+  // ⭐ Code review round 1, CR1-P4: the leg above exercised ONE cell of AC16's matrix (innocent, the drive's own claim).
+  // The guilty / other-claim / flag-alone legs lived only in the domain suite, which calls `readPublicSahyogVivran` —
+  // ⛔ never the photo read. AC16 requires the matrix for BOTH reads; these legs drive the PHOTO ROUTE and the PAGE.
+
+  /** A `flagged` step alone on `claimCaseId` (⛔ no finding, ⛔ no alive confirmation — the coherence check). */
+  async function recordFlag(claimCaseId: string, pariwarId: string): Promise<void> {
+    const [claim] = await rows<{ deceased_member_id: string }>(t, `SELECT deceased_member_id FROM claims WHERE claim_case_id = $1`, [claimCaseId]);
+    const c = await t.pool.connect();
+    try {
+      await c.query(
+        `INSERT INTO claim_fraud_investigation_steps (step_id, claim_case_id, pariwar_id, deceased_member_id, step, finding_id,
+           alive_confirmation, note_ciphertext, actor_id, actor_display)
+         VALUES ($1, $2, $3, $4, 'flagged', NULL, NULL, 'enc:v1:note', $5, 'Test District Admin')`,
+        [randomUUID(), claimCaseId, pariwarId, claim!.deceased_member_id, randomUUID()],
+      );
+    } finally {
+      c.release();
+    }
+  }
+
+  /** ANOTHER claim naming the same member in the same Pariwar (⛔ no pool) — the claim writer's guard variable on. */
+  async function seedOtherClaim(w: MemorialWorld): Promise<string> {
+    const claimCaseId = randomUUID();
+    const c = await t.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL app.claim_state_writer = 'on'");
+      await c.query(
+        `INSERT INTO claims (claim_case_id, pariwar_id, deceased_member_id, intake_channels, current_state, state_event_version)
+         VALUES ($1, $2, $3, ARRAY['member_app']::claim_intake_channel[], 'approved', 1)`,
+        [claimCaseId, w.pariwarId, w.memberId],
+      );
+      await c.query('COMMIT');
+    } catch (err) {
+      await c.query('ROLLBACK');
+      throw err;
+    } finally {
+      c.release();
+    }
+    return claimCaseId;
+  }
+
+  const photoOf = (w: MemorialWorld, token: string) => t.app.inject({ method: 'GET', url: PHOTO(w, token) });
+  const pageOf = (w: MemorialWorld, token: string) => t.app.inject({ method: 'GET', url: PAGE(w, token) });
+
+  it('⭐ AC16 (CR1-P4) — a GUILTY finding on the drive\'s claim ⇒ the photo AND the page answer EXACTLY as an unknown token (both 200 a moment before); the members\' app memorial stays', async () => {
+    const { w, token } = await approvedWith({ bytes: await smallPng(), contentType: 'image/png', filename: 'g.png' });
+    const unknownPhoto = await unknownToken(w);
+    const unknownPage = await pageOf(w, 'no-such-token-at-all');
+    expect((await photoOf(w, token)).statusCode).toBe(200);
+    expect((await pageOf(w, token)).statusCode).toBe(200);
+    const memberRead = `/api/v1/member/drive-detail/${encodeURIComponent(token)}/memorial`;
+    const before = await memberInject(t, 'GET', memberRead, { token: w.token });
+    await recordFinding(w.claimCaseId, w.pariwarId, 'guilty');
+    expectUnknownTokenAnswer(await photoOf(w, token), unknownPhoto);
+    const page = await pageOf(w, token);
+    expect(page.statusCode).toBe(404);
+    expect(page.rawPayload.equals(unknownPage.rawPayload)).toBe(true);
+    expect(stableHeaders(page.headers)).toEqual(stableHeaders(unknownPage.headers));
+    const after = await memberInject(t, 'GET', memberRead, { token: w.token });
+    expect(after.status).toBe(before.status);
+    expect(after.body).toEqual(before.body);
+  });
+
+  it('⭐ AC16 (CR1-P4) — findings on ANOTHER claim of the member (innocent AND guilty) ⇒ the photo and the page are STILL served (the conjunct is the drive\'s OWN claim)', async () => {
+    const { w, token } = await approvedWith({ bytes: await smallPng(), contentType: 'image/png', filename: 'o.png' });
+    const photoBefore = await photoOf(w, token);
+    expect(photoBefore.statusCode).toBe(200);
+    const pageBefore = await pageOf(w, token);
+    expect(pageBefore.statusCode).toBe(200);
+    await recordFinding(await seedOtherClaim(w), w.pariwarId, 'innocent');
+    await recordFinding(await seedOtherClaim(w), w.pariwarId, 'guilty');
+    const photoAfter = await photoOf(w, token);
+    expect(photoAfter.statusCode).toBe(200);
+    expect(photoAfter.rawPayload.equals(photoBefore.rawPayload)).toBe(true);
+    const pageAfter = await pageOf(w, token);
+    expect(pageAfter.statusCode).toBe(200);
+    expect(pageAfter.json()).toEqual(pageBefore.json());
+    // Control: the SAME helper on the drive's OWN claim does hide it (⇒ the other-claim rows were real findings).
+    await recordFinding(w.claimCaseId, w.pariwarId, 'innocent');
+    expectUnknownTokenAnswer(await photoOf(w, token), await unknownToken(w));
+  });
+
+  it('⭐ AC16 (CR1-P4) — a FLAG alone on the drive\'s claim (⛔ no finding) ⇒ the photo and the page are STILL served', async () => {
+    const { w, token } = await approvedWith({ bytes: await smallPng(), contentType: 'image/png', filename: 'fl.png' });
+    const photoBefore = await photoOf(w, token);
+    expect(photoBefore.statusCode).toBe(200);
+    expect((await pageOf(w, token)).statusCode).toBe(200);
+    await recordFlag(w.claimCaseId, w.pariwarId);
+    const [flag] = await rows<{ n: string }>(t, `SELECT count(*)::text AS n FROM claim_fraud_investigation_steps WHERE claim_case_id = $1 AND step = 'flagged'`, [w.claimCaseId]);
+    expect(flag!.n).toBe('1');
+    const photoAfter = await photoOf(w, token);
+    expect(photoAfter.statusCode).toBe(200);
+    expect(photoAfter.rawPayload.equals(photoBefore.rawPayload)).toBe(true);
+    expect((await pageOf(w, token)).statusCode).toBe(200);
+  });
+
   it('⭐ MP2 — only a drive in a state the PAGE shows serves its photo (`SAHYOG_VIVRAN_VISIBLE_POOL_STATES`); a `spawned` pool is the SAME empty 404', async () => {
     const { w, token } = await approvedWith({ bytes: await smallPng(), contentType: 'image/png', filename: 'p.png' });
     const unknown = await unknownToken(w);

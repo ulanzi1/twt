@@ -88,6 +88,15 @@ const MEMORIAL_REVIEW = permissionKey('memorial.review');
  */
 const DISASTER_DECLARE = permissionKey('disaster.declare');
 const DISASTER_RECORD_DECISION = permissionKey('disaster.record_decision');
+/**
+ * Story 6.22d (`2026-12-23-622` DL3 A; `-240` cl. 5: "The Pariwar Admin refers; the State Trustee imposes; the Super Admin may lift" — the
+ * imposer re-ruled to a Trustee Panel member by `-477` Q5 A): REFER is `pariwar_admin`'s, IMPOSE / DECLINE `trustee_panel`'s ALONE, LIFT
+ * no bundle's (the derived `super_admin`), VIEW both officers'. The domain admits refer / impose only through a grant of THAT role AT the
+ * finding's Pariwar (`holdsPariwarRole`), so a `super_admin` — which derives every key — neither refers nor imposes.
+ */
+const MEMBER_REFER_FRAUD_BAN = permissionKey('member.refer_fraud_ban');
+const MEMBER_IMPOSE_FRAUD_BAN = permissionKey('member.impose_fraud_ban');
+const MEMBER_VIEW_FRAUD_BANS = permissionKey('member.view_fraud_bans');
 // Story 11b.4a (`2026-10-27-412` MP6) — the helpline's take-down of a family memorial at the nominee's request.
 const MEMORIAL_TAKEDOWN = permissionKey('memorial.takedown');
 // Story 10.21 — the off-portal DPDPA data-rights FULFILMENT key (pariwar-dimension). Filing a request
@@ -613,6 +622,11 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // pacing window on a recorded Panel decision, and propose / confirm / withdraw its early end (DL11 A). ⛔ Record a decision: the
       // carriers never record what they carry out (DL2).
       DISASTER_DECLARE,
+      // ⭐ Story 6.22d (`-622` DL3 A; `-240` cl. 5: "The Pariwar Admin refers") — refer a ban on a guilty finding of THIS Pariwar, and
+      // read the register. ⛔ `member.impose_fraud_ban`: the referrer never imposes (`-477` Q5 A); ⛔ decline (the Panel's `-623` Q1 B:
+      // "the Pariwar Admin must refer").
+      MEMBER_REFER_FRAUD_BAN,
+      MEMBER_VIEW_FRAUD_BANS,
     ],
     scopeCeiling: 'pariwar',
   },
@@ -1046,6 +1060,11 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // super_admin, which the domain refuses: a decision is recorded, confirmed, withdrawn or revoked only through a `trustee_panel`
       // grant at the Pariwar). ⛔ `disaster.declare`: a trustee never signs a window resting on the Panel's decision (N3).
       DISASTER_RECORD_DECISION,
+      // ⭐ Story 6.22d (`-622` DL3 A; `-477` Q5 A: "A Trustee Panel member imposes … never by the person who referred it") — impose or
+      // decline a referred ban (this bundle is the ONLY holder of `member.impose_fraud_ban`, + derived super_admin, refused by the domain),
+      // and read the register. ⛔ `member.refer_fraud_ban`: the referrer and the imposer are different offices (`-240` cl. 5).
+      MEMBER_IMPOSE_FRAUD_BAN,
+      MEMBER_VIEW_FRAUD_BANS,
     ],
     scopeCeiling: 'pariwar',
   },

@@ -1017,7 +1017,21 @@ export function permissionKey(value: string): PermissionKey {
 // `-594` DL7 (b)'s "Super Admin only" interim BY NAME (`-595` item 7). REUSE CHECK — ⛔ `disaster.declare` for the record (the recorder
 // and the carrier would collapse into one — DL2 B), ⛔ `memorial.review` (a different act). 71 / 106 READ LIVE at `32161a84`.
 // `defaultRoleBundles` stays 13 — ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 72 as const;
+//
+// ⭐ Story 6.22d (the fraud register's MEMBER BAN — the sanction `-238` cl. 2–5, `-240` cl. 5, `-477` Q5 A; the build in the AUTHOR-COMMIT
+// `2026-12-23-622` DL3 A, BigDev, outside `-210` cl. 2's delegation — the `-438` item 5 / `-598` item 12 precedent; the Panel's `-623`
+// ruled the edges) — 72 → 76 as RECORDED in `-622` ("FOUR NEW PERMISSION KEYS (CATALOG 72 → 76)"), FOUR keys (107 → 111), all checked
+// at `dimension: 'pariwar'`: `member.refer_fraud_ban` — the Pariwar Admin REFERS a ban on a guilty finding (`pariwar_admin`; no step-up);
+// `member.impose_fraud_ban` — a Trustee Panel member IMPOSES or DECLINES it (`trustee_panel` ONLY; step-up `fraud_ban_impose`);
+// `member.lift_fraud_ban` — the Super Admin LIFTS it (⛔ role bundle — `super_admin` derives it, as other Super-Admin-only keys do; step-up
+// `fraud_ban_lift`); `member.view_fraud_bans` — the register page (`pariwar_admin`, `trustee_panel`; ⛔ `district_admin`: a district
+// ceiling never passes a pariwar check). Holding a key only ADMITS the routes: the domain lets an account refer only through a
+// `pariwar_admin` grant AT the finding's Pariwar and impose / decline only through a `trustee_panel` grant there (`holdsPariwarRole` —
+// a derived / global `super_admin` holds both keys and is refused), and never by a person who took an earlier part (DL4). REUSE CHECK —
+// ⛔ `member.moderate` (B: a Pariwar Admin could impose — `-240` cl. 5), ⛔ `member.restore_terminated` (a restore, not a lift),
+// ⛔ `claim.record_fraud_finding` (the finding, not the sanction). 72 / 107 READ LIVE at `2962f5d28`. `defaultRoleBundles` stays 13 —
+// ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 76 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1742,6 +1756,14 @@ export const SEED_PERMISSION_KEYS = [
   // withdraw / revoke the Trustee Panel's pacing decision. pariwar-dimension; `trustee_panel` (+ derived super_admin, refused by the
   // domain). Appended at the END — ⛔ a reorder.
   'disaster.record_decision',
+  // Story 6.22d (`2026-12-23-622` DL3 A; the sanction `-238` cl. 2–5, `-240` cl. 5, `-477` Q5 A; `-623`) — the fraud register's member
+  // ban: refer (`pariwar_admin`), impose / decline (`trustee_panel` ONLY), lift (⛔ bundle — derived `super_admin`), view (`pariwar_admin`,
+  // `trustee_panel`). pariwar-dimension; the domain refuses a derived / global `super_admin` at refer and impose (`holdsPariwarRole`).
+  // Appended at the END — ⛔ a reorder.
+  'member.refer_fraud_ban',
+  'member.impose_fraud_ban',
+  'member.lift_fraud_ban',
+  'member.view_fraud_bans',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

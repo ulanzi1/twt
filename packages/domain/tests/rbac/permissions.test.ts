@@ -283,9 +283,13 @@ describe('PERMISSION_CATALOG', () => {
     // pariwar_admin — ONE bump for the two (a new role holding an existing key moves the model); `2026-12-16-595` item 5 (PQ4 B),
     // `-598` DL2 "D-two" / DL11 A; 106 -> 107 keys. Reuse-check: not disaster.declare (the recorder and the carrier would collapse),
     // not memorial.review. 71 / 106 READ LIVE at 32161a84).
-    expect(PERMISSION_CATALOG_VERSION).toBe(72);
+    // 76 at Story 6.22d +4 as recorded in `-622` ("FOUR NEW PERMISSION KEYS (CATALOG 72 → 76)") (member.refer_fraud_ban — pariwar_admin;
+    // member.impose_fraud_ban — trustee_panel ONLY; member.lift_fraud_ban — ⛔ bundle, the derived super_admin; member.view_fraud_bans —
+    // pariwar_admin + trustee_panel; all pariwar dimension; `2026-12-23-622` DL3 A; 107 -> 111 keys. Reuse-check: not member.moderate
+    // (a Pariwar Admin would impose), not member.restore_terminated (a restore is not a lift). 72 / 107 READ LIVE at 2962f5d28).
+    expect(PERMISSION_CATALOG_VERSION).toBe(76);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(107);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(111);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

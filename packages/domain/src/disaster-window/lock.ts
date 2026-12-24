@@ -41,22 +41,6 @@ export function requireDisplay(actorId: string, display: string | null): string 
   return display;
 }
 
-/**
- * Story 14.1a — does `actorId` hold `role` at `scope_dimension = 'pariwar'` at THIS Pariwar (DL11 A: `pariwar_admin` signs; DL2
- * D-two: `trustee_panel` records)? A `super_admin` grant (`scope_dimension = 'global'`) does NOT count — holding the KEY admits the
- * route, only this grant lets the account act. The same predicate the 0240 triggers run (`pariwar_disaster_holds_role`).
- */
-export async function holdsPariwarRole(
-  db: Db,
-  actorId: string,
-  pariwarId: string,
-  role: 'pariwar_admin' | 'trustee_panel',
-): Promise<boolean> {
-  const [row] = (
-    await db.execute<{ ok: boolean }>(
-      sql`SELECT EXISTS (SELECT 1 FROM role_grants g WHERE g.user_id::text = ${actorId} AND g.pariwar_id = ${pariwarId}::uuid
-            AND g.role = ${role} AND g.scope_dimension = 'pariwar') AS ok`,
-    )
-  ).rows;
-  return row?.ok === true;
-}
+// Story 14.1a's `holdsPariwarRole` MOVED to `rbac-grants/holds-pariwar-role.ts` by Story 6.22d (its second consumer — `-622` DL4 A);
+// re-exported here UNCHANGED so `decisions.ts`, `persist.ts` and the barrel keep their imports.
+export { holdsPariwarRole } from '../rbac-grants/holds-pariwar-role.js';

@@ -289,6 +289,30 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
     expect(bundle('trustee_panel').scopeCeiling).toBe('pariwar');
   });
 
+  it('Story 6.22d (`-622` DL3 A; `-240` cl. 5; `-477` Q5 A) — the Pariwar Admin refers, a Trustee Panel member imposes, the Super Admin lifts; the officers view', () => {
+    const holdersOf = (key: string): string[] =>
+      defaultRoleBundles
+        .filter((b) => (b.permissions as readonly string[]).includes(key))
+        .map((b) => b.role)
+        .sort();
+    expect(holdersOf('member.refer_fraud_ban')).toEqual(['pariwar_admin', 'super_admin']);
+    expect(holdersOf('member.impose_fraud_ban')).toEqual(['super_admin', 'trustee_panel']);
+    // ⛔ role bundle: only the derived super_admin lifts.
+    expect(holdersOf('member.lift_fraud_ban')).toEqual(['super_admin']);
+    // ⛔ district_admin: a district ceiling never passes a pariwar check.
+    expect(holdersOf('member.view_fraud_bans')).toEqual(['pariwar_admin', 'super_admin', 'trustee_panel']);
+  });
+
+  it('Story 6.22d (AC2) — the restore and appeal-decide keys are held by exactly super_admin and trustee_panel (the ban\'s back doors, G13)', () => {
+    const holdersOf = (key: string): string[] =>
+      defaultRoleBundles
+        .filter((b) => (b.permissions as readonly string[]).includes(key))
+        .map((b) => b.role)
+        .sort();
+    expect(holdersOf('member.restore_terminated')).toEqual(['super_admin', 'trustee_panel']);
+    expect(holdersOf('member.decide_moderation_appeal')).toEqual(['super_admin', 'trustee_panel']);
+  });
+
   it('Story 6.19b (keys (1) and (7)) — claim.record_correction_letter and claim.change_correction_must_act have ONE holder each, district_admin (+ derived super_admin)', () => {
     for (const key of ['claim.record_correction_letter', 'claim.change_correction_must_act']) {
       const holders = defaultRoleBundles

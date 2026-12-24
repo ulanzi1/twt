@@ -30,7 +30,7 @@ GLYPHS: ⛔ = not / never; ⭐ = load-bearing; ⚠ = trap or cost.
 
 # Story 13.6: Field Worker Anti-Fraud — the System Notices Patterns, an Officer Decides (Assistive-Not-Auto-Punitive Invariant)
 
-Status: ready-for-dev
+Status: review
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -661,29 +661,29 @@ confirmed" — ⛔ as binding on workers.
         `13-6a-field-worker-marks-a-person-unreachable` + its epics stub (`0b1ef4d3c`); epics 13.6 VARIANCE + 3.15 P2 discharge + 13.1e
         POINTER (`3901e0d16`); PRD FR-86 / FR-53 + architecture annotations (`03944bafa`); then the `-627` → `-628` renumber and this
         version line (story v1.4).
-- [ ] **Task 1 — the two reasons (AC5)**
-  - [ ] 1.1 Migration A: the two `ADD VALUE IF NOT EXISTS` (own file). Migration B: replace `field_workers_state_reason_subset` from
+- [x] **Task 1 — the two reasons (AC5)**
+  - [x] 1.1 Migration A: the two `ADD VALUE IF NOT EXISTS` (own file). Migration B: replace `field_workers_state_reason_subset` from
         0204's body. ⚠ The migrator runs every pending file in ONE transaction: B compares `::text`, ⛔ an enum literal (TR1).
-  - [ ] 1.2 TS master tuple (append), terminate subset, Zod, `triggerWithReason`; the Drizzle CHECK text in `schema/field_workers.ts`;
+  - [x] 1.2 TS master tuple (append), terminate subset, Zod, `triggerWithReason`; the Drizzle CHECK text in `schema/field_workers.ts`;
         `meta/_journal.json`; contracts tuples + sync guard; regression spec; the `field_worker.terminated` description in
         `packages/events/src/registry.ts` (no longer "neutral" only); the hand-written terminate description in `emit-openapi.ts` that
         LISTS the reasons, then OpenAPI emit (anchors — [[project_openapi_yaml_anchor_renumbering]]); re-word the *"Re-examine when (1)
         Story 13.6 adds conduct reasons"* comment on `findEndedFieldWorkersByMobileIndex` (F2); the `field_worker.terminate` key
         comment in `rbac/permissions.ts` and the JSDoc above `terminateFieldWorker` in `field-worker/commands.ts` (both list reasons).
-  - [ ] 1.3 Admin: labels `fw.reason.conduct` / `fw.reason.fraud_confirmed` in `i18n-en.ts` — ⚠ `reasonLabel` is a template `t()`, so
+  - [x] 1.3 Admin: labels `fw.reason.conduct` / `fw.reason.fraud_confirmed` in `i18n-en.ts` — ⚠ `reasonLabel` is a template `t()`, so
         NOTHING fails to compile (TR2): update `apps/admin/tests/field-worker-derive.test.ts`'s `toEqual` map and
         `apps/admin/tests/field-worker-actions.test.tsx`; End dialog lists them (via the contracts tuple, F2); `RegisterFieldWorkerPage`
         renders them on the returning-number line.
-  - [ ] 1.4 Tests: terminate with each new reason from `active` / `suspended` / `pending_kyc`; undo and appeal of such an ending; the
+  - [x] 1.4 Tests: terminate with each new reason from `active` / `suspended` / `pending_kyc`; undo and appeal of such an ending; the
         returning-number line shows it; suspend / post refuse them with 400 `request.validation` (a Zod enum failure — `dto.ts`'s
         *"a reason outside the act's own list … is 400"*) and write ⛔ event and ⛔ audit line. Re-point the two existing legs that
         assert the new values are refused (F2: `lifecycle.spec.ts` `'terminate with a labelling reason'` → `'conduct_concern'`; the
         contracts test's rejected list keeps `conduct_concern` only).
-  - [ ] 1.5 **AC11 — the return refusal.** `FIELD_WORKER_PANEL_RETURN_REASONS` in the domain (`field-worker/events.ts`, beside the subsets) and the contracts (`enums.ts`) + sync guard; the cross-tenant yes / no (`numberBarredByPanelReturnReason(servicePool, loginBlindIndex, { excludeFieldWorkerId? })` in the field-worker API module, the `numberHeldByCurrentWorker` SQL shape, a header naming `-631` and its SQL twin); the register handler: after the `previous_endings_shown` block, before the link / genesis; the approval handler (`approval-handlers.ts`): before the first command, reading the pending worker's own `field_worker_login_index.blind_index` row (the approval handler computes ⛔ hash today); the error in the module's `errors.ts` beside `numberPreviouslyEndedError` (the only home of field-worker errors — ⛔ a central mapping entry); the audit action `field_worker.return_refused` named in the handlers (audit actions have ⛔ central registry); OpenAPI (both routes' 409). Admin: refusal copy on `RegisterFieldWorkerPage.tsx` and the approval screen.
-  - [ ] 1.6 **AC12 — the Suspend reminder.** `WorkerActions.tsx` `setAnnounce`: `act === 'suspend'` → `${done} ${t('fw.actions.tell')}`; its test in `apps/admin/tests/field-worker-actions.test.tsx` (both suspend reasons; reactivate / move unchanged).
-  - [ ] 1.7 **Tests for 1.5** (live-DB, two Pariwars, each leg proven RED by a named mutant): same-Pariwar register — the shown line first, then the refusal on re-submit, ⛔ bypass by `link_to`; other-Pariwar register — the refusal ONLY, the body carrying ⛔ reason / date / Pariwar; approval refused; an UNDONE conduct ending ⛔ refused; a `left_voluntarily` / `died` ending ⛔ refused (control); the audit line written and awaited; the SQL list pinned to the constant; ⛔ worker, event or link row after a refusal.
-- [ ] **Task 2 — the pattern store and detection (AC1, AC3, I2–I7)**
-  - [ ] 2.1 Migration C: `field_worker_signals` (`signal_id` uuid pk, `pariwar_id`, `field_worker_id` (composite FK to `field_workers
+  - [x] 1.5 **AC11 — the return refusal.** `FIELD_WORKER_PANEL_RETURN_REASONS` in the domain (`field-worker/events.ts`, beside the subsets) and the contracts (`enums.ts`) + sync guard; the cross-tenant yes / no (`numberBarredByPanelReturnReason(servicePool, loginBlindIndex, { excludeFieldWorkerId? })` in the field-worker API module, the `numberHeldByCurrentWorker` SQL shape, a header naming `-631` and its SQL twin); the register handler: after the `previous_endings_shown` block, before the link / genesis; the approval handler (`approval-handlers.ts`): before the first command, reading the pending worker's own `field_worker_login_index.blind_index` row (the approval handler computes ⛔ hash today); the error in the module's `errors.ts` beside `numberPreviouslyEndedError` (the only home of field-worker errors — ⛔ a central mapping entry); the audit action `field_worker.return_refused` named in the handlers (audit actions have ⛔ central registry); OpenAPI (both routes' 409). Admin: refusal copy on `RegisterFieldWorkerPage.tsx` and the approval screen.
+  - [x] 1.6 **AC12 — the Suspend reminder.** `WorkerActions.tsx` `setAnnounce`: `act === 'suspend'` → `${done} ${t('fw.actions.tell')}`; its test in `apps/admin/tests/field-worker-actions.test.tsx` (both suspend reasons; reactivate / move unchanged).
+  - [x] 1.7 **Tests for 1.5** (live-DB, two Pariwars, each leg proven RED by a named mutant): same-Pariwar register — the shown line first, then the refusal on re-submit, ⛔ bypass by `link_to`; other-Pariwar register — the refusal ONLY, the body carrying ⛔ reason / date / Pariwar; approval refused; an UNDONE conduct ending ⛔ refused; a `left_voluntarily` / `died` ending ⛔ refused (control); the audit line written and awaited; the SQL list pinned to the constant; ⛔ worker, event or link row after a refusal.
+- [x] **Task 2 — the pattern store and detection (AC1, AC3, I2–I7)**
+  - [x] 2.1 Migration C: `field_worker_signals` (`signal_id` uuid pk, `pariwar_id`, `field_worker_id` (composite FK to `field_workers
         (pariwar_id, field_worker_id)` ON DELETE NO ACTION), `kind` TEXT CHECK, `window_from`, `window_to`, `observed` int ≥ 0,
         `checked` int NULL (CHECK: non-null iff `few_identity_checked`), `threshold_count` int, `threshold_percent` int NULL,
         `opened_at` default `now()`, `status` TEXT CHECK, `reviewed_at`, `reviewed_by` uuid, `reviewed_by_display`, `outcome` TEXT CHECK,
@@ -700,7 +700,7 @@ confirmed" — ⛔ as binding on workers.
         and also check `git grep -l "DELETE FROM field_workers" -- '*tests*'` for any file that deletes workers without visit plans) —
         orphans would feed later sweeps and queue reads. Sweep / candidate legs run on the test's OWN Pariwar(s) (call the per-Pariwar
         function, ⛔ a whole-database tick on a shared database).
-  - [ ] 2.2 `packages/domain/src/attribution-code/signals.ts`: `findSignalPariwars(pool)` (AC1 — `SELECT DISTINCT pariwar_id FROM
+  - [x] 2.2 `packages/domain/src/attribution-code/signals.ts`: `findSignalPariwars(pool)` (AC1 — `SELECT DISTINCT pariwar_id FROM
         field_workers WHERE state IN ('active','suspended')`, bounded; named in QE11's fence entry as the Pariwar source) and
         `findSignalCandidates(client, { pariwarId, thresholds })` → rows `{ fieldWorkerId, kind, windowFrom, windowTo, observed, checked }`
         — workers `active` or suspended `under_review` holding a code (QE12), captures joined by holder-at-capture
@@ -711,66 +711,66 @@ confirmed" — ⛔ as binding on workers.
         module-internally (⛔ through the barrel); the "after last review" floor per (worker, kind) AND the exclusion of pairs with an
         OPEN row (I7); bounded (`clampLimit`). Export through the barrel (update `exports.test.ts`) and reach it from jobs by QE11's
         route; ⛔ API door change (the API reads the table).
-  - [ ] 2.3 `packages/domain/src/field-worker/signals.ts`: `openSignals` (`assertPariwarScopeSet(client)` + equality against its
+  - [x] 2.3 `packages/domain/src/field-worker/signals.ts`: `openSignals` (`assertPariwarScopeSet(client)` + equality against its
         `pariwarId` — ⛔ `assertTxBoundScope`, F16; INSERT … ON CONFLICT on the partial index DO NOTHING), `listSignals` (keyset; joined
         to `field_workers` on the CURRENT row, filtered to `district` when given), `countOpenSignals` (same filter), `reviewSignal`
         (`expected_status`; takes the ALREADY-encrypted `noteCiphertext`; maps the guard / 0-row update to 409).
-  - [ ] 2.4 Domain unit + live specs for 2.1–2.3, incl. EXPLAIN of the candidate query at a seeded 10k captures / 200 workers. ⚠ A
+  - [x] 2.4 Domain unit + live specs for 2.1–2.3, incl. EXPLAIN of the candidate query at a seeded 10k captures / 200 workers. ⚠ A
         Pariwar-wide windowed scan has ⛔ code equality, so `member_attribution_pariwar_source_idx` seeks on `pariwar_id` only — drive it
         per code (a LATERAL over the Pariwar's held codes, `attribution_source = code` and `captured_at >= window_from`) so the index
         seeks on all three columns; assert the Index Cond with ≥ 2 codes seeded
         ([[project_explain_index_cond_single_element_trap]]).
-- [ ] **Task 3 — the sweep (AC1, I1, I4)**
-  - [ ] 3.1 Queue name in `packages/queue`; `apps/jobs/src/scheduler/field-worker-signal-sweep.ts` copying F10 (own pool `max: 2`
+- [x] **Task 3 — the sweep (AC1, I1, I4)**
+  - [x] 3.1 Queue name in `packages/queue`; `apps/jobs/src/scheduler/field-worker-signal-sweep.ts` copying F10 (own pool `max: 2`
         `.end()`ed at BOTH shutdown sites in `boot.ts`, RLS-bound refusal, `findSignalPariwars` then per Pariwar a scoped candidate
         read, per opened row `withCompensatingAudit` OUTER with `withPariwarScope` inside its `mutate`, system audit, `localConcurrency
         1`); boot wiring + env cron override; the five thresholds parsed ONCE in `boot.ts` with the QE2 defaults (integers > 0,
         percent 1–99) and passed through deps; a bad threshold or cron value per QE14 (A: ⛔ `createQueue` / `work` / `schedule`, call
         `boss.unschedule(QUEUE)`, ONE `logger.error` alarm, every other job starts; ⛔ a silent default).
-  - [ ] 3.2 Reach fence by QE11: (A) ONE reviewed `ALLOWED` entry for the sweep, its comment naming this story, 13.2 C4's own text and
+  - [x] 3.2 Reach fence by QE11: (A) ONE reviewed `ALLOWED` entry for the sweep, its comment naming this story, 13.2 C4's own text and
         the Pariwar source (`findSignalPariwars`), and the fence header's *"door for jobs, not a 2nd entry"* line re-worded to cite C4's
         text; or (B) the jobs door — a second door rule in the fence code, its own pinned-export section, a door path without the string
         `attribution-code`, the code-SMS sweep moved onto it and its `ALLOWED` entry removed.
-  - [ ] 3.3 Tests: a tick opens the right rows; a second tick opens none and writes ZERO audit lines; a worker suspended `under_review`
+  - [x] 3.3 Tests: a tick opens the right rows; a second tick opens none and writes ZERO audit lines; a worker suspended `under_review`
         gets patterns; one suspended `at_worker_request`, one terminated and one `pending_kyc` — each seeded ABOVE both thresholds — get
         none (AC6 (c), with the state-predicate mutant); an open pattern survives the worker's suspension or ending; an RLS-bound login
         refuses with one alarm; a bad threshold value skips and unschedules only this cron (QE14); `field_workers` and the worker's
         stream unchanged (AC6 (d)).
-- [ ] **Task 4 — API (AC2–AC4)**
-  - [ ] 4.1 Keys (ONE bump, REUSE CHECK block, bundles, pins).
-  - [ ] 4.2 Contracts (`dto.ts`): the "wire" table, `.strict()` at every level; the forbidden-key test (AC6 (b)); OpenAPI.
-  - [ ] 4.3 `signal-handlers.ts` + routes: static `/signals` and `/signals/count` registered BEFORE `/:fieldWorkerId` (the `routes.ts`
+- [x] **Task 4 — API (AC2–AC4)**
+  - [x] 4.1 Keys (ONE bump, REUSE CHECK block, bundles, pins).
+  - [x] 4.2 Contracts (`dto.ts`): the "wire" table, `.strict()` at every level; the forbidden-key test (AC6 (b)); OpenAPI.
+  - [x] 4.3 `signal-handlers.ts` + routes: static `/signals` and `/signals/count` registered BEFORE `/:fieldWorkerId` (the `routes.ts`
         comment), both through the existing list gate (F15); the review under `/:fieldWorkerId/signals/:signalId/review` with
         `perWorker(review_signal)` + the ownership check (404); every per-worker handler re-qualifies by `gateDistrict(authorization)`
         in-transaction and answers a stale gate as `read-handlers.ts` does (F18); the review handler runs the content rules (note trim
         + 1–500 code points; context only with `has_reason` → the two 422 codes) and encrypts the note with `encryptFieldWorkerField`
         BEFORE the domain write; a FRESH preHandler array per route ([[index_fastify_traps]]); audit via `withCompensatingAudit`
         (ADR-0030); errors in `errors.ts`.
-  - [ ] 4.4 Integration specs: holders vs non-holders; a District Admin with ⛔ `district` → 403, naming another district → 403,
+  - [x] 4.4 Integration specs: holders vs non-holders; a District Admin with ⛔ `district` → 403, naming another district → 403,
         naming their own → their workers only; a worker moved between gate and read → the stale answer; Pariwar isolation; review 400
         (shape) / 422 (both content codes) / 409 / 403 paths; the stored note is ciphertext (⛔ the plaintext in the row) and reads back
         decrypted; audit lines written.
-- [ ] **Task 5 — admin UI (AC3, AC2)**
-  - [ ] 5.1 Route `/p/$pariwarId/field-workers/patterns`, opening on a `DistrictPicker` (the `AppealsPage.tsx` shape, `allowAll` for
+- [x] **Task 5 — admin UI (AC3, AC2)**
+  - [x] 5.1 Route `/p/$pariwarId/field-workers/patterns`, opening on a `DistrictPicker` (the `AppealsPage.tsx` shape, `allowAll` for
         a Pariwar-level reader); nav entry "Patterns to check" — with the open count from `GET /signals/count` (⛔ district) when it
         answers 200, the plain link WITHOUT a count when it answers 403 (QE10 — ⛔ hidden); the queue (status filter; keyset "Show
         more"; the worker's current state on each row); `WorkerSignals` panel in `WorkerDetail` beside `WorkerAppeals`; review form (outcome radio with ⛔ default,
         context only for `has_reason`, note); the help line on both; the drill-down link only when `opens_member_lines` (I5).
-  - [ ] 5.2 Copy exactly as "Names" (en; admin is English-only — check `i18n-en.ts` is the only locale); microcopy gate + test.
-  - [ ] 5.3 Component tests incl. ⛔ pre-selected outcome; the Suspend / End actions unchanged after a review.
-- [ ] **Task 6 — fences and the doc (AC6, AC8)**
-  - [ ] 6.1 `apps/api/tests/unit/field-worker-signals-fence.test.ts` (I1 + I2, AC6 (a)) — prove RED with THREE mutants: a sweep import
+  - [x] 5.2 Copy exactly as "Names" (en; admin is English-only — check `i18n-en.ts` is the only locale); microcopy gate + test.
+  - [x] 5.3 Component tests incl. ⛔ pre-selected outcome; the Suspend / End actions unchanged after a review.
+- [x] **Task 6 — fences and the doc (AC6, AC8)**
+  - [x] 6.1 `apps/api/tests/unit/field-worker-signals-fence.test.ts` (I1 + I2, AC6 (a)) — prove RED with THREE mutants: a sweep import
         of a command; `fieldWorker.suspendFieldWorker(` called by property access in the sweep; a `member-attribution/` src file naming
         `field_worker_signals`. ⚠ The I1 half matches WRITE forms only (`INSERT INTO` / `UPDATE` / `DELETE FROM` on `events_log` /
         `field_workers`) plus any `commands.ts` export name: the candidate SQL legitimately READS `field_workers`, and `lineFilterSql`
         reads `events_log`.
-  - [ ] 6.2 `docs/field-worker-anti-fraud.md`.
-- [ ] **Task 7 — verification**
-  - [ ] 7.1 Typecheck, lint, every affected suite, the microcopy gate (`pnpm microcopy:test` — root gate, outside turbo), `ci:local` on
+  - [x] 6.2 `docs/field-worker-anti-fraud.md`.
+- [x] **Task 7 — verification**
+  - [x] 7.1 Typecheck, lint, every affected suite, the microcopy gate (`pnpm microcopy:test` — root gate, outside turbo), `ci:local` on
         a fresh container ([[index_ci_and_db_tests]]); `git diff origin/main -- apps/api/src/modules/member-attribution` EMPTY (AC7).
-  - [ ] 7.2 Real-browser pass of the admin pages through the seeded launcher ([[project_admin_browser_pass_launcher]]): queue, panel,
+  - [x] 7.2 Real-browser pass of the admin pages through the seeded launcher ([[project_admin_browser_pass_launcher]]): queue, panel,
         review, a 409, a District Admin's view, the End dialog's two reasons, the AC11 refusal (same Pariwar and another), the AC12 reminder.
-  - [ ] 7.3 Dev Record, File List, Change Log; row → review.
+  - [x] 7.3 Dev Record, File List, Change Log; row → review.
 - [ ] **Task 8 — landing records (AC10)** — only once landed.
 
 ## Dev Notes
@@ -898,6 +898,8 @@ Debug Log; ⛔ an assertion after a savepoint rollback ([[feedback_assertion_aft
 
 ### Agent Model Used
 
+Claude Opus 5.5 (`claude-opus-5-5`), `bmad-dev-story 13.6`, 2026-12-24, in the story's worktree.
+
 ### Rebase SHA map (2026-12-24, `2962f5d28` base → `8c84557cb`) — records written before the rebase cite the LEFT column
 
 | pre-rebase | rebased | subject |
@@ -925,9 +927,148 @@ Debug Log; ⛔ an assertion after a savepoint rollback ([[feedback_assertion_aft
 
 ### Debug Log References
 
+**Commits (on the branch, after the rebase tip `75ca0057e`):** `1c3110d93` Task 1.1–1.4 · `2579862fc` Task 1.5–1.7 · `52bc1974f` Task 2 · `80a6f8199` Task 3 · `2bd86350c` Task 4 · `0b9a680f8` Task 5 · `4bc137c40` Task 6 · `19b305ac5` the ci:local typecheck fix.
+
+**Mutant table — every new fence / guard / predicate leg proven RED before it was trusted** ([[feedback_say_proven_red_only_for_legs_actually_mutated]]; each mutant applied to the source, the named spec run, the source restored and compared byte-for-byte):
+
+| # | Mutant | Spec | Legs RED |
+|---|---|---|---|
+| M1 | the register handler's Panel-return refusal skipped | `apps/api/.../return-refusal.spec.ts` | 4 (same Pariwar ×2, another Pariwar ×2) |
+| M2 | the approval handler's refusal skipped | same | 1 (approval) |
+| M3 | every ending reason bound instead of `FIELD_WORKER_PANEL_RETURN_REASONS` | same | 3 (undone / appealed, neutral CONTROL, the walk) |
+| M4 | the Suspend reminder removed (`WorkerActions`) | `apps/admin/tests/field-worker-actions.test.tsx` | 5 (AC12 ×2 + 3 suspend legs that now pin it) |
+| M5 | 0246 guard (a) — a reviewed row frozen — dropped (DB function replaced, then restored) | `rls/field-worker-signals-policy-regression.spec.ts` | 1 |
+| M6 | 0246 guard — born open — dropped | same | 1 |
+| M7 | the workers CTE's `pariwar_id` binding dropped | `domain .../attribution-code/signals.spec.ts` (OWNER posture) | 1 (I4) |
+| M8 | the captures' `pariwar_id` binding dropped | same | 2 (I4, EXPLAIN) |
+| M9 | the QE12 state predicate dropped | same | 3 (at_worker_request, terminated, pending_kyc — each seeded above both thresholds) |
+| M10 | the open-pattern exclusion dropped (many) | same | 1 (I7 open) |
+| M11 | the review floor dropped (many) | same | 1 (I7 review) |
+| M12 | the open-pattern exclusion dropped (both kinds) | `apps/jobs/tests/field-worker-signal-sweep-live.test.ts` | 1 (the quiet second tick) |
+| M13 | the review's in-transaction district re-check dropped | `apps/api/.../signals.spec.ts` | 1 (the TR13 race) |
+| M14 | the note counted in UTF-16 units | same | 1 (500 emoji CONTROL) |
+| M16 | the queue ignores the district filter | same | 1 (the list gate) |
+| M17 | the sweep imports `suspendFieldWorker` | `apps/api/tests/unit/field-worker-signals-fence.test.ts` | 1 (I1) |
+| M18 | the sweep calls `fieldWorker.suspendFieldWorker(` | same | 1 (I1) |
+| M19 | `member-attribution/read.ts` names `field_worker_signals` | same | 1 (I2) |
+
+Also proven load-bearing: the reach fence's new `ALLOWED` entry (removed ⇒ the reach-fence leg RED). ⚠ NOT separately killable: `current_state = 'terminated'` in the Panel-return SQL — an undone or appeal-restored ending also clears `state_reason_code`, and the subset CHECK forbids `conduct` / `fraud_confirmed` on a live row, so no reachable state has the reason without the state.
+
+**ci:local run 1** (fresh `postgres:16.16-alpine` :5445, tree `4bc137c40`): 39 jobs green, 5 RED on ONE cause — `apps/jobs/tests/field-worker-signal-sweep.test.ts:116` cast `readonly string[]` → `string[]` (TS2352); the jobs package typechecks its tests, which the package-scoped runs did not. It broke typecheck, build, crypto-check, the unit job (turbo stopped `@twt/domain:test` after `@twt/jobs#build`; domain passed 10,274 in the integration job) and the integration job (built first, so no integration test ran). Fixed in `19b305ac5`.
+
+**ci:local run 2** (a NEW fresh `postgres:16.16-alpine` :5445, 246 migrations, tree `19b305ac5`): **PASSED — 44 / 44 jobs green** (incl. integration-tests: domain 660 files, api 329 files + 1 skipped, jobs 117 files; a11y-axe). The container was removed after.
+
+**Real-browser pass (Task 7.2, 2026-12-24)** — the Mac's Chrome (Claude in Chrome, connected by BigDev on request after the only listed browser, a Windows one, could not reach localhost); a seeded API (an UNCOMMITTED launcher spec, deleted after) on the 13.6 test database, admin Vite on :3001, a cookie helper for passkey-free sessions. Observed, with real clicks: the queue as a Pariwar Admin (help line, the numbers and thresholds in fixed sentences, current name / district / state); the review form (no outcome pre-selected, focus to its title, "Choose what you found." on an empty Save, the reason select only with "There is a reason"); a saved finding ("Saved. There is a reason." in the page's status region, the pattern leaving the open list, focus to the heading; the note stored as `enc:v1:` ciphertext and in no audit line; "Looked at" showing it decrypted); a STALE 409 (another officer recorded first via the API — the page's alert said so, the form went, the list refreshed); a District Admin (the nav link WITHOUT a count, "Choose a district you manage…" on All districts and on Gaya, only Patna's worker on Patna); the nav count "(1)" for the Pariwar Admin; the worker panel on Find (open + looked-at patterns, the members link, Move / Suspend / End unchanged after a finding); the End dialog listing "Conduct" and "Fraud confirmed", none chosen; Suspend → "Suresh Prasad is suspended. Tell the worker."; AC11 on the register form (same Pariwar: the earlier record "(Conduct)" first, then the Panel's sentence on the re-submit even with the link chosen, ⛔ "Try again"; another Pariwar's number: the sentence only, nothing about the reason, date or Pariwar) and on Approvals (the sentence; the worker stays awaiting approval). DB after: 3 `field_worker.return_refused` lines (⛔ in the other Pariwar), no worker registered, the reviewed workers still `active`. ⛔ Shown: a production build, the sweep on a real schedule (the patterns were seeded), the API's log stream (kept in the launcher's memory, not swept).
+
 ### Completion Notes List
 
+- **AC5 — the two ending reasons.** Migrations `0244` (ADD VALUE ×2, own file) / `0245` (the subset CHECK re-added from 0204, `::text`); the tuples, labels, OpenAPI and event registry carry them; `conduct_concern` stays unminted. Undo, appeal and the returning-number line treat them as any ending (`conduct-endings.spec.ts`).
+- **AC11 — the Panel's return rule (`-630` Q2 B, `-631`).** ⚠ DEVIATION, recorded: `numberBarredByPanelReturnReason` / `workerNumberBarredByPanelReturnReason` live in `apps/api/src/modules/auth/field-worker/field-worker-auth.repo.ts` beside `numberHeldByCurrentWorker`, ⛔ in the field-worker module the task named — TR38's identity-query-path fence allows the login index to be named in code only under `modules/auth/`. The reasons are BOUND from the TS constant (⛔ a literal SQL list), so the "SQL pinned to the constant" leg walks every ending reason instead. A worker with no login-index row (before the Row 64 (c) backfill) is invisible to it, as to `numberHeldByCurrentWorker`.
+- **AC12 — "Tell the worker." after every Suspend.**
+- **AC1 / I4 / I7 — detection and the sweep.** ⚠ DEVIATION, recorded: `findSignalPariwars` lives in `packages/domain/src/field-worker/signals.ts`, ⛔ `attribution-code/signals.ts` — it reads `field_workers` alone on a POOL, and every export of the attribution-code module must refuse a pool (the transaction-bound handle rule, `handle.spec.ts`, AT8 v2 i). The reach-fence entry still names it as the sweep's Pariwar source. The candidate SQL reaches `member_attribution` per CODE (EXPLAIN at 200 workers / 10,000 captures: Index Cond on `pariwar_id`, `attribution_source`, `captured_at`).
+- **AC3 — the review** requires an `Idempotency-Key` (the module's write convention, `tenantWrite`), answers the pure refusals (404 / 409 already reviewed) BEFORE the audit wrapper with no line, and seals the note in `prepare` before any transaction.
+- **AC2 / AC6 (b)** — `FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN` pinned against the names it must reject; `.strict()` at every level.
+- **AC6 (a)** — the signals source fence (I1: the `commands.ts` export list READ from that file; I2: an exact list of 31 files). `stripComments` moved, unchanged, to `apps/api/tests/unit/_strip-comments.ts` (importing a test module re-registered its tests).
+- **AC7** — `git diff origin/main -- apps/api/src/modules/member-attribution packages/domain/src/member-attribution` is EMPTY (checked 2026-12-24 after `git fetch origin`).
+- **AC8** — `docs/field-worker-anti-fraud.md`.
+- **Unit mocks** for AC11's reads were added to the register / approve handler unit tests in Task 4's commit: the Task 1.5 change had not been run against the API unit suite before its commit.
+- ⚠ **`origin/main` MOVED** during the dev run: Story 11b.6 landed (34 commits, `8c84557cb..208f7bb49`). ⛔ overlap with this branch's code files, ⛔ new migration (main still at 0243), catalog still 76, decisions `-625`–`-627` (this branch: `-628`, `-630`, `-631` — no collision). The branch must be REBASED onto it before the PR (the ledger and the decision log both prepend — the verified-rebuild method of v1.7).
+- **Not done here (by design):** Task 8 (landing records — only once landed); roster Row 76 (c) (the sweep's production grants and thresholds); the code review.
+
 ### File List
+
+- `apps/admin/src/api/client.ts` (modified)
+- `apps/admin/src/api/hooks.ts` (modified)
+- `apps/admin/src/modules/field-workers/FieldWorkerNav.tsx` (modified)
+- `apps/admin/src/modules/field-workers/SignalItem.tsx` (new)
+- `apps/admin/src/modules/field-workers/SignalReviewForm.tsx` (new)
+- `apps/admin/src/modules/field-workers/SignalsPage.tsx` (new)
+- `apps/admin/src/modules/field-workers/WorkerActions.tsx` (modified)
+- `apps/admin/src/modules/field-workers/WorkerDetail.tsx` (modified)
+- `apps/admin/src/modules/field-workers/WorkerSignals.tsx` (new)
+- `apps/admin/src/modules/field-workers/derive.ts` (modified)
+- `apps/admin/src/modules/field-workers/i18n-en.ts` (modified)
+- `apps/admin/src/modules/field-workers/index.ts` (modified)
+- `apps/admin/src/router.tsx` (modified)
+- `apps/admin/src/routes/FieldWorkerSignalsRoute.tsx` (new)
+- `apps/admin/tests/field-worker-actions.test.tsx` (modified)
+- `apps/admin/tests/field-worker-approvals-page.test.tsx` (modified)
+- `apps/admin/tests/field-worker-derive.test.ts` (modified)
+- `apps/admin/tests/field-worker-register-page.test.tsx` (modified)
+- `apps/admin/tests/field-worker-signals.test.tsx` (new)
+- `apps/api/src/modules/auth/field-worker/field-worker-auth.repo.ts` (modified)
+- `apps/api/src/modules/field-worker/approval-handlers.ts` (modified)
+- `apps/api/src/modules/field-worker/errors.ts` (modified)
+- `apps/api/src/modules/field-worker/handlers.ts` (modified)
+- `apps/api/src/modules/field-worker/routes.ts` (modified)
+- `apps/api/src/modules/field-worker/signal-handlers.ts` (new)
+- `apps/api/tests/integration/field-worker-people.spec.ts` (modified)
+- `apps/api/tests/integration/field-worker-sign-in.spec.ts` (modified)
+- `apps/api/tests/integration/field-worker-visits.spec.ts` (modified)
+- `apps/api/tests/integration/field-worker/_registration-harness.ts` (modified)
+- `apps/api/tests/integration/field-worker/conduct-endings.spec.ts` (new)
+- `apps/api/tests/integration/field-worker/lifecycle.spec.ts` (modified)
+- `apps/api/tests/integration/field-worker/return-refusal.spec.ts` (new)
+- `apps/api/tests/integration/field-worker/signals.spec.ts` (new)
+- `apps/api/tests/integration/member-attribution/assisted-code.spec.ts` (modified)
+- `apps/api/tests/unit/_strip-comments.ts` (new)
+- `apps/api/tests/unit/attribution-code-reach-fence.test.ts` (modified)
+- `apps/api/tests/unit/field-worker-approval-handler.test.ts` (modified)
+- `apps/api/tests/unit/field-worker-handler-identity.test.ts` (modified)
+- `apps/api/tests/unit/field-worker-identity-query-path.test.ts` (modified)
+- `apps/api/tests/unit/field-worker-signals-fence.test.ts` (new)
+- `apps/jobs/src/boot.ts` (modified)
+- `apps/jobs/src/scheduler/field-worker-signal-sweep.ts` (new)
+- `apps/jobs/tests/field-worker-code-sms-live.test.ts` (modified)
+- `apps/jobs/tests/field-worker-login-index-backfill-live.test.ts` (modified)
+- `apps/jobs/tests/field-worker-move-request-escalation-live.test.ts` (modified)
+- `apps/jobs/tests/field-worker-notice-emails-live.test.ts` (modified)
+- `apps/jobs/tests/field-worker-signal-sweep-live.test.ts` (new)
+- `apps/jobs/tests/field-worker-signal-sweep.test.ts` (new)
+- `apps/jobs/tests/sms-delivery-correlator-live.test.ts` (modified)
+- `docs/field-worker-anti-fraud.md` (new)
+- `openapi/v1.yaml` (modified)
+- `packages/contracts/scripts/emit-openapi.ts` (modified)
+- `packages/contracts/src/field-workers/enums.ts` (modified)
+- `packages/contracts/src/field-workers/index.ts` (modified)
+- `packages/contracts/src/field-workers/signals.ts` (new)
+- `packages/contracts/tests/field-workers-signals.test.ts` (new)
+- `packages/contracts/tests/field-workers.test.ts` (modified)
+- `packages/domain/migrations/0244_field-worker-reason-conduct.sql` (new)
+- `packages/domain/migrations/0245_field-worker-reason-subset-conduct.sql` (new)
+- `packages/domain/migrations/0246_field-worker-signals.sql` (new)
+- `packages/domain/migrations/meta/_journal.json` (modified)
+- `packages/domain/src/attribution-code/index.ts` (modified)
+- `packages/domain/src/attribution-code/signals.ts` (new)
+- `packages/domain/src/field-worker/commands.ts` (modified)
+- `packages/domain/src/field-worker/events.ts` (modified)
+- `packages/domain/src/field-worker/index.ts` (modified)
+- `packages/domain/src/field-worker/read.ts` (modified)
+- `packages/domain/src/field-worker/signals.ts` (new)
+- `packages/domain/src/policies/field-worker-signals-rls.ts` (new)
+- `packages/domain/src/policies/index.ts` (modified)
+- `packages/domain/src/rbac/permissions.ts` (modified)
+- `packages/domain/src/rbac/roles.ts` (modified)
+- `packages/domain/src/schema/field_worker_signals.ts` (new)
+- `packages/domain/src/schema/field_workers.ts` (modified)
+- `packages/domain/src/schema/index.ts` (modified)
+- `packages/domain/tests/attribution-code/exports.test.ts` (modified)
+- `packages/domain/tests/field-worker/commands-guards.test.ts` (modified)
+- `packages/domain/tests/field-worker/events.test.ts` (modified)
+- `packages/domain/tests/integration/attribution-code/_signal-fixtures.ts` (new)
+- `packages/domain/tests/integration/attribution-code/allocate-concurrency.spec.ts` (modified)
+- `packages/domain/tests/integration/attribution-code/handle.spec.ts` (modified)
+- `packages/domain/tests/integration/attribution-code/signals.spec.ts` (new)
+- `packages/domain/tests/integration/field-worker/code-sms.spec.ts` (modified)
+- `packages/domain/tests/integration/field-worker/read.spec.ts` (modified)
+- `packages/domain/tests/integration/field-worker/schema-trigger.spec.ts` (modified)
+- `packages/domain/tests/integration/field-worker/signals.spec.ts` (new)
+- `packages/domain/tests/integration/field-worker/stream-concurrency.spec.ts` (modified)
+- `packages/domain/tests/integration/rls/field-worker-signals-policy-regression.spec.ts` (new)
+- `packages/domain/tests/rbac/permissions.test.ts` (modified)
+- `packages/domain/tests/rbac/roles.test.ts` (modified)
+- `packages/events/src/registry.ts` (modified)
+- `packages/queue/src/index.ts` (modified)
 
 ### Change Log
 
@@ -941,3 +1082,4 @@ Debug Log; ⛔ an assertion after a savepoint rollback ([[feedback_assertion_aft
 | v1.5 | 2026-12-24 | The Panel note SENT (BigDev: *"note sent"*), from tip `8af6869ff` after the renumber; E4 re-run there first. Recorded on the note (a status line added after the send), roster Row 76 (a)/(b) and Row 48 (i). ⛔ ruled yet. Row stays ready-for-dev. |
 | v1.6 | 2026-12-24 | The Panel RULED (`-630`, DR + KB: Q1 A, Q2 B, Q3 A, Q4 A, Q5(a) A, Q5(b) A, Q5(c) D, Q6 A) and, spoken, `-631` (Q2 B in EVERY Pariwar). Two NEW builds, both in this story (BigDev): **AC11** — registration / approval refused, in any Pariwar, for a person ended for conduct or fraud (409 `field_worker.return_needs_panel_decision`; the other Pariwar learns nothing more; Tasks 1.5, 1.7); **AC12** — "Tell the worker." after Suspend, every reason (Task 1.6). QE15 A (BigDev): ⛔ way to carry out a Panel "yes" until needed (`13.6-D2`). Policy meaning CHANGED: the story now builds one predicate (the Panel's). I4 gains one ruled exception (AC11's cross-Pariwar yes / no). Floors re-read: `origin/main` moved (6.22d landed) ⇒ catalog 76 → 77, rebase before Task 1. Row stays ready-for-dev. |
 | v1.7 | 2026-12-24 | REBASED onto `origin/main` `8c84557cb` (Story 6.22d landed) by a verified rebuild — 18 commits, each byte-checked against its original; `baseline_commit` → `8c84557cb`; SHA map added (Dev Agent Record); the ruling entry's ledger letter `aa` → `ab` (11b.6 collision). F re-checked on 6.22d's overlap: ⛔ change. Catalog for this story: 76 → 77, keys 111 → 113. Row stays ready-for-dev; Task 1 may start. |
+| v1.8 | 2026-12-24 | `bmad-dev-story 13.6`: Tasks 1–7 DONE, row in-progress → **review**. AC5 (migrations 0244 / 0245, `conduct` / `fraud_confirmed`), AC11 (the Panel's return refusal in any Pariwar — the reads in `field-worker-auth.repo.ts` per TR38, a recorded deviation), AC12 (Suspend reminder); 0246 `field_worker_signals` + guard; detection (`attribution-code/signals.ts`) and the store (`field-worker/signals.ts` — `findSignalPariwars` there per AT8 v2 i, a recorded deviation); the hourly sweep (QE14 skip-and-unschedule); catalog 76 → 77 / 113 keys; contracts + four routes; the admin "Patterns to check" page, panel, review form and nav count; the signals source fence (I1 + I2) and `docs/field-worker-anti-fraud.md`. 18 named mutants RED. ci:local run 1 RED (one TS2352 in a jobs test, fixed `19b305ac5`), run 2 **44 / 44 green**; real-browser pass in the Mac's Chrome, every leg as specified. ⚠ `origin/main` moved (11b.6 landed, no code overlap) — rebase before the PR. Not pushed. |

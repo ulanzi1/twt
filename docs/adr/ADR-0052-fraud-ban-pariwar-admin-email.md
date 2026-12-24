@@ -6,6 +6,7 @@
 > **Ratifying trustees:** — (⛔ none yet; its ratification is a go-live gate — roster Row 75 leg (d), *"and its ADR recorded"* — ⛔ a merge fence, the ADR-0040 / ADR-0043 / ADR-0045 precedent)
 > **Supersedes:** — (⛔ not a whole-ADR supersession: this ADR AMENDS ADR-0040's amendment in its body — the ADR-0004 / ADR-0040 / ADR-0043 / ADR-0045 in-body form; ADR-0040 stays `ratified`)
 > **Superseded by:** —
+> **2026-12-24 (dated line):** the two departures this ADR names — the `due` state and the never-emailed-after-the-cutoff rule — are CONFIRMED AS BUILT by the author (BigDev: *"confirm both outbox choices as built"*; Decision `2026-12-24-624`, author-commit). ⛔ A ratification: the Status stays `drafted` until the Panel ratifies it (roster Row 75 leg (d)).
 
 ## Context
 

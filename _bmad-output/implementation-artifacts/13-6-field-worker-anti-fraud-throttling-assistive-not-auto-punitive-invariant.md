@@ -1,0 +1,882 @@
+---
+baseline_commit: 2962f5d28
+---
+
+<!--
+PINNED 2026-12-24 at `2962f5d28` = `origin/main` after `git fetch origin` (3.19b's landing records). The story lives on branch
+`story/13-6-field-worker-anti-fraud-throttling` in its OWN worktree (`.claude/worktrees/13-6-field-worker-anti-fraud`), cut from
+`origin/main`. Two facts, kept apart: (1) the pin is an ancestor of HEAD (durable); (2) every `apps/` / `packages/` / `scripts/` claim
+below was derived at the pin on 2026-12-24 (perishable — re-check each F BY FUNCTION at Task 0.1 after
+`git diff --name-only 2962f5d28..origin/main -- packages apps scripts`).
+
+ADDRESSING RULE: never cite a line number into `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` or the roster — they are
+prepended / edited and every numeric pointer rots ([[feedback_story_validate_footguns]] #19). Decisions by id + item; deferred work by
+item id ("3.15 D3", "13.1f C3"); the ledger by row key; roster by row + leg. Code is cited by FUNCTION; a `:line` is a hint only.
+
+NUMBER FLOORS (2026-12-24; re-grep at Task 0.1 over EVERY local branch AND worktree — `git show <branch>:.decision-log.md`, #88(a)):
+next decision ≥ `-627` (`-621` on main; `-622`–`-624` on `story/6-22d-…` (pushed as `origin/story/6-22d-…`, unmerged); `-625`, `-626` on the
+UNPUSHED `story/11b-6-in-memoriam-roll-…` (its own worktree, ⛔ migration, ⛔ key)); `PERMISSION_CATALOG_VERSION` 72 (107 keys) on
+main, 76 (111) on 6.22d ⇒ this story's TWO keys in ONE bump make 73 / 109 if it lands first, 77 / 113 if 6.22d lands first (one
+bump = +1 version however many keys — 13.4 went 69 → 70 for two; 6.22d's 72 → 76 is its own exception, recorded in its `-622`); highest migration on
+main `0240`, 6.22d holds `0241`–`0243` ⇒ this story takes the next free pair at dev time (≥ `0244`); roster: Row 74 on main, Row 75
+on 6.22d ⇒ this story's row is ≥ 76; capability bar: this story plans NO flag (QE10). Ledger letters for the day: union of every ref.
+
+GLYPHS: ⛔ = not / never; ⭐ = load-bearing; ⚠ = trap or cost.
+-->
+
+# Story 13.6: Field Worker Anti-Fraud — the System Notices Patterns, an Officer Decides (Assistive-Not-Auto-Punitive Invariant)
+
+Status: ready-for-dev
+
+## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
+
+An hourly sweep looks, per Pariwar, at how each active (or suspended `under_review` — QE12) field worker's code is being used and opens a **pattern to check** when one of
+two things happens: **many people used the code in a short time**, or **few of the people who used the code (long enough ago) have had
+their identity checked**. A pattern is shown to the officers who already manage that worker (the District Admin of the worker's current
+district and the Pariwar Admin — `-454` Q7 A's holders) in a new queue and on the worker's page, with the numbers that tripped it and
+nothing else — ⛔ a member's name, ⛔ a score, ⛔ a suggested action. The officer records what they found (**there is a reason** —
+e.g. a school campus or a crowded area; **partly explained**; **the concern is confirmed**) with a note (stored encrypted — the first
+free text in the field-worker module, a named departure from 13.1 QE12 / I8). ⭐ Recording a finding
+**does nothing** to the worker, to the worker's code or to anyone's credit: any consequence is one of the acts that already exist
+(suspend `under_review`, end), taken separately by a named officer. The story adds two reasons an officer may give for ENDING a worker —
+`conduct` and `fraud_confirmed` — which are built but ⛔ used on a real worker until the Panel answers PQ1–PQ3 and PQ6; and ⛔
+pattern is REVIEWED on a real worker until PQ5 (who may read a recorded finding; is the worker told) is answered. ⭐ The invariant is
+made **mechanical**: fences prove that no credit, eligibility or attribution reader ever reads a pattern, that the sweep can call no
+lifecycle command, and that the wire carries no recommendation. ⛔ The epic's same-IP heuristic and soft throttle are ⛔ built
+(QE1, QE3 — named variances); one member probing codes (3.15 D3) is RULED OUT with reasons (QE4). ⚠ A District Admin reads the queue
+one NAMED district at a time (the existing list gate — TR6).
+
+## ⭐⭐ Open governance (read first)
+
+| Item | Whose (template §0) | State at create-story | Blocks |
+|---|---|---|---|
+| QE1–QE14 build decisions | BigDev's (author) | PROPOSED, recommended answer FIRST — asked at Task 0.2 | ALL code (Task 0.3's author-commit first, [[feedback_governance_commits_precede_implementation]]) |
+| **PQ1** — an ending for conduct or fraud: CONFIRM that `-454` Q1 A (undo by the Pariwar Admin, appeal) applies as written, or narrow it by name | ⚠ RULED AS WRITTEN — `-454` Q1 A says *"may undo **any** ending made by mistake"* and Consequence 1 *"Story 13.6's C4 (reversibility, appeal, a returning number) is RECORDED by this entry — 13.6 no longer asks it"*. A confirm is sought because four AUTHOR records (⛔ rulings) read the appeal as put for the neutral reasons: the epics 13.6 "C4 — ✅ RECORDED" block (*"whether it reaches a conduct ending is NOT ruled"*), deferred-work 13.1f C3, `-464` §0 edge (12), and the 13.1c note's *"Not asked here — not this note's: the conduct and fraud reasons for ending, and the review that uses them"* | ruled as written; confirm sought — Task 0.4 writes the note; BigDev sends | go-live of the two reasons (new roster row, leg (a)) — holding leg (a) on the confirm is BigDev's prudential choice (recorded in the author-commit), ⛔ a ruling's requirement; ⛔ the merge ([[project_not_in_production_merge_is_not_golive]]) |
+| **PQ2** — may a worker ended for conduct or fraud come back (`-454` Q2 B's linked new registration)? | Panel's — same "does NOT cover" | ⛔ ruled | same leg (a) |
+| **PQ3** — the returning-number line (13.1f, `-454` Q3 A, built by `-464` AD11) shows a second officer the earlier ending's reason: does it show "conduct" / "fraud confirmed"? | Panel's — a disclosure about a person (13.1f C3: *"the Panel's when 13.6 adds the reasons"*) | ⛔ ruled | same leg (a) |
+| **PQ4** — the `-059` B (3) confirm of the two new keys | Panel's — roster Row 48 (i) | ⛔ ruled — non-blocking confirm (the 13.1c Q-5 A precedent) | roster leg (b), Row 48 (i) dated line |
+| **PQ5** — a REVIEWED pattern carries an officer's judgement (*"The concern is confirmed"*) and their note: who may read it later (incl. a District Admin of a district the worker moves to), for how long; is the worker told a confirmed finding was recorded; and is a worker told when they are suspended `under_review`? | Panel's — a judgement about a person shown to other officers, the same structure as PQ3 (`-454` Q3 A disclosed an ending's reason, ⛔ a finding); `-577` Q3 A covers COUNTS only; what a person is told (`-465` Q3 A covers an ending, an undo and an appeal's outcome ONLY — ⛔ a suspension) | ⛔ ruled | go-live of the review (roster leg (a)) — the queue of OPEN patterns (numbers only) is ⛔ held |
+| **PQ6** — the two new ending labels themselves (*"Conduct"*, *"Fraud confirmed"*) and what an officer must have before recording *"Fraud confirmed"* | Panel's — the last new ending reason (`died`) was put to the Panel and ruled as its own reason (`-454` Q5 A); 13.1 C4 and the epics 13.6 C4 block add these *"under its own governance check"*; the `-210` delegation covers values with *"no governance authority"* only, and a "Fraud confirmed" label is a finding about a person a second officer sees (PQ3) | ⛔ ruled | same leg (a) |
+| What a confirmed fraud does to money a worker has already earned / will earn for members who met both conditions | Panel's — `-454` / `-442` (6) "not covered" (`-442` (6) said *"13.5 / 13.6"*; `-454` gives it to 13.5); `-515` Q4 (b) leaves pay outside the system to the Panel | ⛔ asked here — **carried to Story 13.5** (KD1): this story builds ⛔ credit or pay effect at all | ⛔ |
+| Whether a device id or an IP may be used to notice many joinings from one phone / network | Panel + counsel — a NEW purpose: the device id was collected to bind a phone at sign-in; client IPs are kept ONLY in platform logs, for operations, for 30 days (`-610` A: *"RECORD NUMBERS, WEB ADDRESSES, IP ADDRESSES"*; `-610` DL4 `req.remoteAddress`) and ⛔ in the database; `-610` leaves *"Whether IP addresses … are members' personal data"* to counsel | ⛔ asked — ⛔ built (QE1 A); new deferred item **13.6-D1** | ⛔ |
+| FR-53's *"disable attribution from this worker"* arm of the "no longer reachable" flag | Panel's — `-554` item 9: *"its effect on credit, if any, is the Panel's"* | ⛔ asked here — ⛔ built here or by row `13-6a`; whether it is ever built is the Panel's, carried with row `13-6a` (QE9) | ⛔ |
+
+## ⭐ Names at a glance
+
+- **Pattern** (internal `signal`; table `field_worker_signals`) — one open row per (worker, kind). ⛔ "alert", ⛔ "flag", ⛔ "fraud",
+  ⛔ "suspicious", ⛔ "risk", ⛔ "score" in any PATTERN identifier, signal wire key or pattern copy (the `signal` contracts, the
+  `fw.signals.*` i18n keys, the pattern components) (I3) — ⛔ the ending reason `fraud_confirmed`, its label or
+  `docs/field-worker-anti-fraud.md`, which are outside the ban by name. Screen word: **"Patterns to check"**.
+- **Kinds** (TEXT + CHECK, ⛔ a pg enum — the ADD VALUE trap; the 0205 / 0207 / 0234 precedent):
+  - `many_signups` — screen: *"Many people used this worker's code in a short time"*;
+  - `few_identity_checked` — screen: *"Few of the people who used this worker's code have had their identity checked"*.
+- **Outcomes** (TEXT + CHECK): `has_reason` → *"There is a reason"*; `partly_explained` → *"Partly explained"*; `concern_confirmed` →
+  *"The concern is confirmed"*. **Context** (only with `has_reason`, optional, one value): `school_or_campus`, `crowded_area`,
+  `shared_phone`, `other` → *"A school or campus"*, *"A crowded area"*, *"People sharing a phone"*, *"Something else"*.
+- **Help line** (fixed copy, the queue and the worker panel): *"A pattern is not a finding. Nothing happens to the worker or to
+  anyone's credit unless an officer acts."*
+- **New ending reasons** (`field_worker_reason_code` pg enum, ADD VALUE, appended LAST after `died`): `conduct` → *"Conduct"*;
+  `fraud_confirmed` → *"Fraud confirmed"*. Terminate subset only. ⛔ `conduct_concern` (QE7).
+- **New keys** (QE6): `field_worker.read_signals`, `field_worker.review_signal` — District Admin (worker's CURRENT district) and
+  Pariwar Admin; `super_admin` by the catalog.
+- **New audit actions:** `field_worker.signals_read`, `field_worker.signal_reviewed`, `field_worker.signal_opened` (the sweep's system
+  line, `actorId: null`, `actorRole: 'system'`) (+ `_rolled_back` twins where `withCompensatingAudit` writes them).
+- **New routes** (under `/api/v1/p/:pariwarId/field-workers`): `GET /signals` (the queue), `GET /signals/count` (the nav count) —
+  both through the EXISTING list gate (`?district=` named ⇒ district-gated; omitted ⇒ Pariwar-gated, so a District Admin who names no
+  district gets 403 — TR6); `GET /:fieldWorkerId/signals`, `POST /:fieldWorkerId/signals/:signalId/review` (⭐ under the worker so
+  `perWorker(key)` gates it on the worker's CURRENT district; the handler re-qualifies the worker by the gate's district inside its
+  transaction (`gateDistrict` → `FieldWorkerAuthorizationStaleError`, `-447` item 1 — TR13) and checks the signal belongs to that
+  worker and Pariwar — else 404).
+- **New job:** queue `field_worker.signal_sweep`, file `apps/jobs/src/scheduler/field-worker-signal-sweep.ts`, cron `'41 * * * *'`
+  Asia/Kolkata.
+
+### ⭐ The wire — EXACT keys (snake_case, `.strict()` at every level, like `packages/contracts/src/field-workers/dto.ts`)
+
+| Contract | Keys |
+|---|---|
+| `FieldWorkerSignal` | `signal_id`, `field_worker_id`, `field_worker_name` (`field_workers.name_ciphertext` — ⛔ a column of the new table — decrypted with `decryptFieldWorkerField` via `mapWithConcurrency`, as `ending-appeal-handlers.ts` does), `field_worker_state` (the worker's CURRENT state — QE12), `district`, `kind`, `window_from`, `window_to` (ISO instants), `observed` (int — captures in the window, or the people counted), `checked` (int \| null — `few_identity_checked` only: how many of them had their identity checked), `threshold` (`{ count: int, percent: int \| null }` — the values in force when it opened), `opened_at`, `status` (`open` \| `reviewed`), `review` (`{ outcome, context: … \| null, note: string \| null, reviewed_at, reviewed_by_display }` \| null — `note` decrypted from `note_ciphertext`, audited with the read; `null` once scrubbed (KD2), so the output schema must parse a scrubbed row) |
+| `FieldWorkerSignalsQuery` | `district?` (`WireDistrict` — the list gate's key, TR6), `status?` (`open` default \| `reviewed` \| `all`), `cursor?`, `limit?` (1–25, default 25) |
+| `FieldWorkerSignalsPage` | `items: FieldWorkerSignal[]`, `next_cursor: string \| null`, `opens_member_lines: boolean` (the reader holds `field_worker.read_brought_in` — the 13.4 pattern: `holdsPermission(FIELD_WORKER_READ_BROUGHT_IN_KEY)` in `apps/api/src/modules/field-worker/brought-in-handlers.ts` + `packages/contracts/src/field-workers/brought-in.ts`; the admin has ⛔ permission source of its own, so the server says it — I5) — ordered `opened_at DESC, signal_id DESC` (⛔ any other order — I3); filtered to workers whose CURRENT district is the named district when `district` is given |
+| `FieldWorkerSignalsCountQuery` / `FieldWorkerSignalsCount` | query `district?` (as the queue); answer `open_count: int` — scoped exactly as the queue (TR12); ⛔ audited (a count names no one; stated in the author-commit) |
+| `FieldWorkerSignalReviewBody` | SHAPE-ONLY (the 13.1 QE9 rule in `dto.ts`'s header: types + generous max lengths, `.strict()`; a shape failure is 400 `request.validation`): `outcome` (enum), `context?` (enum), `note` (string, max 2000), `expected_status: 'open'`. CONTENT rules run in the HANDLER after the guards and answer 422: `field_worker.signal_note_invalid` (empty after trim, or > 500 code points) and `field_worker.signal_context_invalid` (`context` given without `has_reason`) |
+| ⛔ FORBIDDEN on every signal contract (a contract test, I3) | `recommended_action`, `action`, `severity`, `score`, `risk`, `rank`, `priority`, `confidence`, `suggested_*`, any member id / name / phone |
+
+## Story
+
+As a **District Admin or Pariwar Admin who manages field workers**,
+I want **the system to show me when a worker's code is being used in an unusual way — with the numbers and nothing else — and to let me
+record what I found**,
+so that **real misuse is looked at by a person, while a worker in a school campus, a crowded area or a shared-phone household is never
+silently slowed, stopped or denied credit by a rule — every consequence stays a named officer's act (FR-86; the epic's
+assistive-not-auto-punitive invariant)**.
+
+## 📜 Policy meaning (AI-10-1)
+
+**This story introduces ⛔ predicate that gates a member's or a field worker's access to a benefit, and changes none.** In the
+worker's terms: *"If the system notices an unusual pattern with your code, an officer looks at it. The pattern alone never stops your
+code, never stops anyone from joining with it and never changes what you are credited — only an officer's act can do that. If you
+are ended, you are told and may appeal."* ⚠ A worker is told of an ending, an undo and an appeal's outcome (`-465` Q3 A); ⛔ ruling
+and ⛔ screen tells a worker they were SUSPENDED (`under_review` included) — that gap is put to the Panel in PQ5, ⛔ closed here. In
+the member's terms: *"The code you enter is accepted exactly as before; nothing you do is slowed or refused because of a pattern."*
+The two new ENDING reasons gate nothing new: an ending stops new credit for every reason unless it is undone (`-454` Consequence 3;
+`-465` Q1 B: *"Held, and credited if the ending is undone"*, extended by `-573` Q4 A) and the labels change ⛔ that — what an ending
+for conduct is owed (undo, appeal, return, what a second officer is told) and the labels themselves are PQ1–PQ3 and PQ6, and the
+reasons are ⛔ used on a real worker before they are answered. ⚠ The AC's *"confirm fraud
+(terminate field worker)"* is ⛔ a predicate either: the finding records; the ending is the existing terminate act. **Checked against
+the Niyamavali:** ⛔ at authoring — the legal corpus is ⛔ in this repo by design ([[project_legal_corpus_private_repo_split]]);
+Story 13.4 recorded it **SILENT** on field workers / recruiters / commission (2026-12-10). **Task 0.1 result (2026-12-24, the
+git-ignored copy in the MAIN checkout's `docs/legal/`, EN + HI):** **SILENT** on field workers, recruiters, agents and commission
+(⛔ hit for field worker / recruit / commission / agent / फील्ड / कमीशन / एजेंट / प्रेरक). The only "fraud" text is **§8.5** (grounds
+2 *Identity fraud* and 3 *Financial fraud*), which governs the termination of a **MEMBER** — ⛔ a field worker, who is not a member by
+that role — so ⛔ conflict and ⛔ STOP. §8.5's test (*"a fundamental failure of the trust"*, the grounds enumerated, *"its own
+reasoning and its own record"* — §8.6) is a design REFERENCE the PQ6 note may cite for what an officer must have before "Fraud
+confirmed" — ⛔ as binding on workers.
+
+## The decisions this story builds on (quoted — re-quote at Task 0.1 by decision id)
+
+- ⭐ **`2026-11-07-454` (Trustee-ratified, DR + KB — *"Q1 A, Q2 B, Q3 A, Q4 A, Q5 A, Q6 C, Q7 A"*).** Q1 A *"The Pariwar Admin may undo
+  any ending made by mistake … A worker who says an ending was unfair may appeal: the Pariwar Admin hears it — or, if a Pariwar Admin
+  ended them, the Trustee Panel."* Q2 B: coming back = a new registration and code, linked. Q3 A: a returning number shown to the
+  registering officer, information only, inside one Pariwar. Q4 A: a silent worker is ended only after an officer tries to reach them
+  (**option C — automatic suspension — NOT taken**). Q6 C *"under review — held, and credited if cleared; at the worker's own request —
+  not credited."* Q7 A *"Suspend, reactivate, end and read the history: the District Admin of the worker's current district, and the
+  Pariwar Admin."* **Does NOT cover:** *"The conduct and fraud reasons, their review, and whether a worker ended for conduct may return
+  — Story 13.6's"*; *"What an ending, a suspension or a death does to money ALREADY earned … The first commission writer (Story 13.5)
+  asks it."* Consequence 3: every non-`active` state other than `under_review` is not credited.
+- **`2026-11-07-453` AD1 (author-commit):** *"NOT built: … the labelling reasons `conduct_concern`, `conduct`, `fraud_confirmed` and
+  their writer (13.6)"*; *"13.6 RECORDS the Panel's answer to C4 instead of asking it"* (C4 = reversibility, appeal, a returning
+  number — `-453` (a)–(d) carry ⛔ neutral-only scope — RECORDED by `-454`).
+- **`2026-11-03-442` QE12 (author-commit):** six NEUTRAL values; *"`conduct_concern`, `conduct` and `fraud_confirmed` are Story
+  13.6's to add"* — permissive, ⛔ a mandate to add all three (QE7). (6): money already earned is the Panel's (*"13.5 / 13.6"*; `-454`
+  gives it to 13.5).
+- **`2026-11-16-464` AD11 (author-commit, 13.1f):** the returning-number line answers 409 `field_worker.number_previously_ended` with
+  each `{ field_worker_id, ended_on, reason_code }` — DATE AND REASON ONLY — so a new reason reaches a second officer automatically
+  (PQ3). (`-464` AD16 is the "not built, each with a home" list, whose C3 → 13.6.)
+- **`2026-11-17-465` (Trustee-ratified):** Q1 B credit HELD across an ending, credited if undone (cost: *"for as long as the ending
+  could be undone (with no time limit, for ever)"*); Q2 A no time limit, one appeal per ending; Q3 A the officer tells the worker —
+  (a) an appeal's outcome or an undo, (b) at an ending (*"Tell the worker. If they disagree, they can appeal."*) — ⛔ a suspension;
+  Q4 A the four hearer edges as built; Q6 B after the Panel refuses an appeal, *"only a new decision of yours restores the worker"*
+  (narrows `-454` Q1 A for that case). **`-559` (iv) / `-573` Q1 A:** a mistaken ending on a number that belongs to a member is undone
+  by no one — the worker appeals.
+- ⭐ **`2026-11-22-493` A (Trustee-ratified, 3.15 PQ1):** for a worker who is suspended, ended or never approved *"the person is ⛔
+  told — the code is accepted like any other, and the Panel's credit rulings decide whether the worker is credited"*. `-495`: CREDIT,
+  WHAT THE PERSON IS TOLD AND WHAT IS BUILT ARE UNCHANGED. ⇒ a throttle on a held code would NARROW `-493` A (QE3).
+- **`2026-11-22-494` DL13 (3.15):** *"FR-86 throttling"* out of 3.15's scope → here.
+- **`2026-11-27-515` Q4 (b):** pay for a member who did not qualify is *"out of subject for this system … decided later by us"* — the
+  Panel's case-by-case discretion outside the system (the shape KD1 hands 13.5).
+- **`2026-12-10-577` Q3 A / `-576` QE1 B:** District Admins see their own district's COUNTS and worker names (⛔ member lines) — a
+  pattern's numbers are within that disclosure. **`-576` QE8:** 13.2's *"trustee review"* of allocation flags VARIED BY NAME to Pariwar
+  Admin + Super Admin — the precedent for QE5's reviewer variance from FR-86's *"flag for trustee review"*.
+- **`2026-12-10-578` Q1 A:** "meets both" = identity confirmed ∧ fee within 30 days of Submit. ⚠ While the fee is optional (3.17) the
+  fee half is ⛔ a usable signal (TR4) — hence `few_identity_checked`, ⛔ a fee ratio.
+- **`2026-12-06-554` item 9:** FR-53's *"no longer reachable"* flag *"→ Story 13.6 (its effect on credit, if any, is the Panel's)"* (QE9).
+- **`2026-08-20-143` cl.9 (standing fence):** `trustProxy` is ⛔ re-tuned; `request.ip` is the caller-supplied leftmost
+  `X-Forwarded-For` (QE1's reason).
+- **`2026-12-18-610`** A (Trustee-ratified): platform request logs keep *"RECORD NUMBERS, WEB ADDRESSES, IP ADDRESSES"* for 30 days,
+  for operations (DL4 names `req.remoteAddress`); "not covered": whether IP addresses are members' personal data — counsel's.
+- **epics.md Story 10.11's AC (applying PRD FR-57 — the detection-only precedent):** *"a violator flag is DETECTION ONLY — NEVER A RECOMMENDATION … MUST NOT:
+  propose or name a sanction; carry a `recommended_action` … rank, score or sort … by inferred severity … pre-select an action … verbs of
+  advice … a CI assertion pins this"* — applied to workers here by author-commit (I3), ⛔ by a ratified extension.
+
+### Whose decision is each edge (template §0, run for this row)
+
+| Edge | Whose | Why |
+|---|---|---|
+| Which heuristics, thresholds, sweep, tables, queue | Author (QE1, QE2, QE5) | "the code should do X" — a pattern changes nothing a person sees or is owed (I1, I2) |
+| Who reviews (District Admin + Pariwar Admin) | Author (QE5) — the Pariwar Admin IS the Trustee-Lite holder for routine acts (`roles.ts`), so FR-86's *"trustee review"* is varied only by ADDING the District Admin; `-576` QE8 precedent; the holders are put to the Panel through PQ4 (the `review_signal` confirm) | an OPEN pattern is ⛔ a disclosure beyond `-577` Q3 A (counts + worker names) — ⚠ a REVIEWED one is (PQ5) |
+| Who may read a reviewed finding + note, how long; is the worker told of a confirmed finding or of a suspension `under_review` | Panel (PQ5) | a judgement about a person shown to other officers / withheld from its subject; what a person is told |
+| Minting `conduct` / `fraud_confirmed` (the labels, and what an officer must have before recording "Fraud confirmed") | Panel (PQ6) | `died` was the Panel's (`-454` Q5 A); 13.1 C4 *"under its own governance check"*; ⛔ within `-210` (a finding about a person) |
+| The "disable attribution" arm of FR-53's flag | Panel (`-554` item 9) — carried with row `13-6a` (QE9) | its effect on credit |
+| ⛔ throttle on a held code | Author (QE3 A) — applies `-493` A AS WRITTEN; option B would narrow it ⇒ the Panel's | #89: ⛔ "shows less"; the test is whether the option applies the ratified text as written |
+| Probing ruled out | Author (QE4) | mechanism; changes nothing a person sees |
+| Undo / appeal for conduct endings | RULED as written (`-454` Q1 A "any ending"); a confirm sought (PQ1) — B / C would NARROW it by name | `-454` Consequence 1: *"13.6 no longer asks it"* |
+| Return / disclosure for conduct endings | Panel (PQ2, PQ3) | `-454` "does NOT cover" names *"may return"*; 13.1f C3 *"the Panel's when 13.6 adds the reasons"* |
+| Confirm of the new keys | Panel (PQ4) | `-059` B (3), Row 48 (i) |
+| Money already earned / withheld after a fraud finding | Panel — carried to 13.5 (KD1) | what the Trust owes a worker |
+| The worker is ⛔ told of an OPEN pattern | Author (QE8) — TOLD, with the reason it changes nothing the worker is owed or told: an open pattern is ⛔ a decision about them, is shown to ⛔ one outside the officers who already manage them, and changes ⛔ credit, code or state; it is the system's arithmetic over counts officers already see (`-577` Q3 A) | ⚠ A CONFIRMED finding and a suspension `under_review` are PQ5 — split; ⚠ UX Stance #4 has a flagged person *"called by HQ staff"* before any outcome — the note states that QE8 departs from it for an OPEN pattern and why |
+
+## 🔎 Facts verified for this row (F) — at `2962f5d28`, 2026-12-24, by function
+
+- **F1 — I7 already refuses a machine author.** `fieldWorkerActorSchema = z.enum(['operator','trustee'])` (`field-worker/events.ts`);
+  `assertFieldWorkerActor` first in every command (`commands.ts`) and in the projector (`project.ts`, genesis + transition, plus
+  payload actor = input actor). The comment at `events.ts` (the I7 rationale) names 13.6: *"A later automated actor is a new decision,
+  ⛔ a quiet enum value."* ⇒ ⭐ this story ⛔ touches it; a pattern is ⛔ a `field_worker.*` event (I1).
+- **F2 — the reasons.** TS master `FIELD_WORKER_REASON_CODES` (`schema/field_workers.ts`; `died` LAST — appended by 0203); subsets
+  `FIELD_WORKER_SUSPEND_REASONS` / `_TERMINATE_` / `_POST_` + Zod schemas + `triggerWithReason` (`field-worker/events.ts`); contracts
+  re-declare the four tuples (`packages/contracts/src/field-workers/enums.ts`) bound by a sync guard
+  (`packages/contracts/tests/field-workers.test.ts`); `field-workers-policy-regression.spec.ts` pins the TS tuple against `enumsortorder`;
+  DB CHECK `field_workers_state_reason_subset` last defined in **0204** (header: *"Story 13.6 REPLACES this CHECK again"*; compares
+  `state_reason_code::text`); admin labels `apps/admin/src/modules/field-workers/i18n-en.ts` via `reasonLabel` (`derive.ts`);
+  `WorkerActions.tsx` End dialog (reason select, labels never codes, ⛔ free text) — ⚠ its `REASONS` map reads the contracts
+  `FIELD_WORKER_TERMINATE_REASONS` DIRECTLY, so a new value is OFFERED in the dialog the moment it is in the tuple (C2 of the
+  validate pass → AC9's Row 50 line). `died` is special-cased only for the End date (`WorkerActions` ×2) and the date-of-death label
+  (`WorkerHistory`) — ⛔ in any rule. `reasonLabel(code: string)` (`derive.ts`) is ``t(`fw.reason.${code}`)`` — ⛔ a total `Record`, so
+  NOTHING fails to compile; the guard is `apps/admin/tests/field-worker-derive.test.ts` (a `toEqual` map). Other sites a new reason
+  must reach: the Drizzle CHECK text `field_workers_state_reason_subset` in `schema/field_workers.ts`; `migrations/meta/_journal.json`;
+  the hand-written terminate description in `packages/contracts/scripts/emit-openapi.ts` (it LISTS the reasons); the
+  `field_worker.terminated` description in `packages/events/src/registry.ts` (*"neutral termination reason"*); the *"⚠ Re-examine when
+  (1) Story 13.6 adds conduct reasons"* comment on `findEndedFieldWorkersByMobileIndex` (`field-worker/read.ts`) — re-examine and
+  re-word it; existing tests that pin the tuples (`packages/contracts/tests/field-workers.test.ts`, `apps/admin/tests/field-worker-actions.test.tsx`).
+  ⚠ Two existing legs ASSERT the new values are refused and will go RED: `apps/api/tests/integration/field-worker/lifecycle.spec.ts`
+  leg `'terminate with a labelling reason'` (sends `reason_code: 'conduct'`, expects 400) — re-point it to `'conduct_concern'` (still
+  unminted, QE7); `packages/contracts/tests/field-workers.test.ts`'s leg asserting `['conduct','conduct_concern','fraud_confirmed',…]`
+  are rejected by `TerminateFieldWorkerRequest` — keep `conduct_concern` there, move the two new values to the accepted side.
+  Comments that LIST the terminate reasons: the `field_worker.terminate` key comment in `packages/domain/src/rbac/permissions.ts` and
+  the JSDoc above `terminateFieldWorker` in `field-worker/commands.ts` — update both.
+  13.1f's undo and appeal apply ⛔ reason filter (verified) — so PQ1 A / PQ2 A "as built" are true. The worker's app shows ⛔ reason
+  (`people.tsx` comments; grep `reason` in `(field-worker)`).
+- **F3 — the returning-number line.** `handlers.ts` (the REGISTER handler, ⛔ lifecycle): `findEndedFieldWorkersByMobileIndex` →
+  409 `numberPreviouslyEndedError([{field_worker_id, ended_on, reason_code}])` inside `withCompensatingAudit`
+  (`field_worker.previous_endings_shown`); rendered by `RegisterFieldWorkerPage.tsx`. ⇒ a new reason is shown there automatically (PQ3).
+- **F4 — attribution capture.** `member_attribution` (`attribution_id`, `member_id`, `pariwar_id`, `attribution_source` = the code
+  text, `captured_at` = tx start; UNIQUE(member_id); index `(pariwar_id, attribution_source, captured_at DESC, attribution_id DESC)`,
+  0233). Stamped at the assisted step (3.15), ⛔ at Submit — ⚠ rows written BEFORE 3.15 carry the PAYMENT step's time (the
+  `member_attribution.ts` schema comment). Holder = the code row with `allocated_at <= captured_at` (`attribution-code/resolve.ts`;
+  `judgedCtes`). A worker holds at most ONE code ever (UNIQUE `field_worker_id`, append-only, never reassigned) — the candidate SQL
+  still joins by holder-at-capture (`fwac.allocated_at <= ma.captured_at`), as `judgedCtes` does. The only writer is
+  `payment/attribution-write.ts`.
+- **F5 — the probe surface (3.15 D3).** `member-attribution/handlers.ts` `attempt()`: (1) signing-up only, (2) an existing capture
+  answers 200 (same code) / 409 `attribution.already_recorded` (other) BEFORE any resolve, (3) insert, (4) resolve; ⛔ holder ⇒ 422
+  `attribution.code_not_found`, rolled back, ⛔ audit. `record()` answers **`{ recorded: true }`** — ⭐ ⛔ worker name, ⛔ worker id,
+  ⛔ state. Limit `memberWrite` = `WRITE_RATE_MAX` (30) / minute / member, in-memory per instance (`plugins/rate-limit`).
+- **F6 — ⭐ THE REACH FENCE.** `apps/api/tests/unit/attribution-code-reach-fence.test.ts` (AST scan, dot-dirs included; SQL string text
+  counts) fails any file outside `packages/domain/src/attribution-code/` and its `ALLOWED` list that names
+  `field_worker_attribution_codes`, `attributionCode`, `resolveAttribution`, … The door `apps/api/src/modules/field-worker/attribution-code-access.ts`
+  has a PINNED export set (fence section (iii)); the barrel by `packages/domain/tests/attribution-code/exports.test.ts`.
+  `apps/jobs/src/scheduler/field-worker-code-sms.ts` is the jobs precedent on `ALLOWED`. ⚠ The fence's own header says to re-examine
+  *"when a second job needs a code (13.2 C4's door for jobs, not a 2nd entry)"* — but 13.2 C4 ITSELF (`deferred-work.md`) prescribes
+  the opposite: *"A backfill job needs a `twt_service` grant (none today) and a reviewed entry in the reach fence's allow-list naming
+  its Pariwar source"* (the epics 13.5 "INHERITED FROM 13.2" C4 says the same); "door for jobs" appears nowhere else. The fence code has
+  ONE `DOOR` constant, exempts door imports only from `apps/api/src/` (`DOOR_CALLER_TREE`), and treats ANY import path containing
+  `attribution-code` as reach ⇒ QE11. Detection SQL lives in `packages/domain/src/attribution-code/signals.ts` either way (exempt as
+  the module's own dir); the API reads patterns from the `field_worker_signals` table, which is ⛔ fenced (it holds no code).
+- **F7 — the 13.3b / 13.4 SQL builders** (`packages/domain/src/member-attribution/read.ts` — importable from
+  `attribution-code/signals.ts`; `brought-in.ts` already does it): the FUNCTIONS `lineFilterSql(alias, joiningTypesPlaceholder)` (the frozen
+  `LINE_FILTER_SQL` = `lineFilterSql('ma', '$3')`) and `hasJoinedSql(ma, joiningTypes)`; `IDENTITY_CHECKED_SQL` is HARD-BOUND to alias
+  `k`, which only `stepsFromSql({ lines, l, pariwar, joiningTypes })` joins, with `JOINING_EVENT_TYPES` (from `claim/membership-check-read.ts`, as `brought-in.ts` imports it) bound as a placeholder
+  (LOCKSTEP-pinned to `isKycIdentityVerified`, `tests/integration/member-attribution/read.spec.ts`); `TODAY_IST_SQL`.
+  `attribution-code/brought-in.ts`'s `judgedCtes`, `standingSql`, `countsSql` are module-PRIVATE functions (⛔ exported). Counts are
+  cumulative "as of now" — a windowed variant is new (TR3).
+- **F8 — no IP is in the DATABASE; `request.ip` is caller-supplied.** `server.ts` `trustProxy: true`; `security-headers/index.ts`
+  documents leftmost-XFF *"⛔ NOT evidence"* and that rotating it *"defeats both per-IP correlation and the per-IP rate-limit
+  ceiling"*. `audit_log_entries` has ⛔ ip column. Client IPs ARE kept in the platform's request logs for 30 days, for operations
+  (`-610` A, DL4 `req.remoteAddress`) — using them for detection would be a NEW purpose. The only per-device correlator is
+  `member_trusted_devices.device_id` (client-supplied, bound at OTP verify, ≤ 2 per member, global). ⇒ QE1.
+- **F9 — moderation is member-only.** `member_moderation_actions.member_id` FK + member RLS; `member.moderate`; the "queue" is a list of
+  members already moderated. 10.20 D7: *"A generic version needs a polymorphic subject … extract when a second surface is actually being
+  built"*. ⛔ generic review-signal primitive exists (the word "signal" is used elsewhere — `packages/domain/src/trustee-lite/signals.ts`
+  with `deriveSignalSeverity`, claim and breach signals — but ⛔ table, file or identifier collides with `field_worker_signals` /
+  `field-worker/signals.ts` / `field_worker.signal_*`). ⇒ QE5.
+- **F10 — sweeps.** Precedent `apps/jobs/src/scheduler/field-worker-move-request-escalation.ts` (13.1d): cron Asia/Kolkata, env override
+  at boot, OWN pool `createDb(…, { max: 2 })` ([[project_jobs_pool_two_connection_starvation]]) `.end()`ed at BOTH shutdown sites in
+  `boot.ts`, refuses under an RLS-bound login (`canReadAcrossPariwars`) with one `rls_bound_role` alarm, ONE cross-Pariwar bounded read
+  (`fieldWorker.findStaleMoveRequests(deps.pool, { limit })` — it enumerates ⛔ Pariwar), then per row `audit.withCompensatingAudit(
+  deps.pool, …)` as the OUTER call with `withPariwarScope` inside its `mutate` (system audit `actorId: null`, `actorRole: 'system'`),
+  `localConcurrency 1`; queue names in `packages/queue/src/index.ts`; wired in `apps/jobs/src/boot.ts`. ⚠ `boot.ts` THROWS a
+  `RangeError` before `boss.start()` on ANY bad cron env value — the whole jobs process refuses (⛔ precedent for skipping one cron;
+  ⛔ code calls `boss.unschedule` today). There is ⛔ `pariwars` table (schema comment G14); the precedent for enumerating Pariwars is
+  `apps/jobs/src/contribution-projection-backfill.ts` (`SELECT DISTINCT pariwar_id FROM events_log …`). It *"NEVER accepts, refuses,
+  closes or moves anything"* — the shape this sweep copies. ⭐⭐ Its header (CR39): the jobs login is **BYPASSRLS** and
+  `withPariwarScope` sets only `app.pariwar_id` — *"separation rests on the explicit `pariwar_id` predicate of each command query (the
+  domain's owner-run cross-Pariwar legs prove them), ⛔ on RLS"*; and *"0205 grants only `twt_app`, and BYPASSRLS does not waive a
+  GRANT check"* — the jobs login's grants are roster Row 26 / Row 51 work (TR7).
+- **F11 — catalog / bundles / flags.** `permissions.ts` `PERMISSION_CATALOG_VERSION = 72`, `SEED_PERMISSION_KEYS` 107 (pins in
+  `packages/domain/tests/rbac/permissions.test.ts`); each bump carries a dated block comment with a REUSE CHECK; bundles in `roles.ts`
+  (`roles.test.ts`). The `perWorker(key)` preHandler factory (`routes.ts`) resolves the worker's CURRENT district for district-scoped
+  keys. Flags registry pins every default `off`; a flag is a capability-bar entry (#80) — none planned.
+- **F12 — the worker row is frozen.** `field_workers_reject_unguarded_state_write()` (last REPLACED in **0235**) locks every column but a
+  named list via a `to_jsonb(NEW) - …` diff ⇒ ⛔ column may be added to `field_workers` for this story; patterns get their own table.
+- **F13 — admin.** Routes `apps/admin/src/router.tsx` (`/p/$pariwarId/field-workers/…`: find, register, approvals, requests, appeals,
+  brought-in); `FieldWorkerNav.tsx`; `FindWorkerPage.tsx` → `WorkerDetail` (mounts `WorkerAppeals`) with `WorkerActions` / `WorkerHistory`.
+- **F14 — 6.22d (unmerged, local only, Status: review)** builds a member-only, trust-wide fraud ban (`fraud_register_bans`,
+  `subject_kind CHECK IN ('member')`, cross-tenant `mobile_flag` keys read on `servicePool`). ⛔ field workers. It is the ONLY
+  cross-Pariwar ban instrument — this story builds ⛔ cross-Pariwar anything (I4) and ⛔ reuses its tables.
+- **F15 — ⭐ the list gate is per NAMED district.** `apps/api/src/modules/field-worker/gate.ts`: `listGateDimension` returns
+  `'pariwar'` unless the QUERY names a district; `listGateValue` returns that district verbatim, else the Pariwar; `read-handlers.ts`
+  `list` filters by `q.district` only. A District Admin who names no district is refused 403 — nothing enumerates "the caller's
+  districts". The admin precedents open on a `DistrictPicker` (`AppealsPage.tsx`, `MembersBroughtInPage.tsx`; `allowAll` for a
+  Pariwar-level reader). `FieldWorkerNav.tsx` has ⛔ permission source today (F13).
+- **F16 — `assertTxBoundScope` is MODULE-PRIVATE.** `packages/domain/src/attribution-code/tx-guard.ts` header: *"MODULE-PRIVATE:
+  exported for the module's own files, ⛔ re-exported from `index.ts`"* (export pin `tests/attribution-code/exports.test.ts`). A file
+  outside `attribution-code/` that imports it trips the reach fence. Outside the module the precedent is `assertPariwarScopeSet(client)`
+  from `packages/domain/src/db.ts` plus an equality check against the bound Pariwar (`assertScope` in `field-worker/visit-plan-read.ts`).
+- **F17 — every staff note is ENCRYPTED.** `note_ciphertext` as `piiColumn(1, '<class>')` in `claim_concealment_assessments`,
+  `claim_death_certificate_reviews`, `claim_correction_chase`, `claim_ground_inspection_discrepancies`; the member identity-check note is
+  decrypted on read and *"audited with the view"*, its length counted in CODE POINTS (`IDENTITY_CHECK_NOTE_MAX_CODE_POINTS`,
+  `packages/contracts/src/members/identity-check.ts`). The field-worker module carries ⛔ free text anywhere (13.1 QE12: *"⛔ free text
+  anywhere (it would carry names into an immutable stream)"*; 13.1 I8; move-request refusal *"free text is a 400"*; the End dialog).
+  The encrypt helper exists: `encryptFieldWorkerField(value, pariwarId, enc)` (`apps/api/src/modules/field-worker/field-worker-crypto.ts`,
+  class `FIELD_WORKER_FIELD_CLASS`), the decrypt `decryptFieldWorkerField` (`packages/domain/src/field-worker/crypto.ts`).
+- **F18 — the stale-gate re-check.** `read-handlers.ts` re-qualifies a per-worker read by the gate's district inside its transaction
+  (`gateDistrict(authorization)`, `getFieldWorkerSealedIdentity(…, { district })`, else `FieldWorkerAuthorizationStaleError`) — `-447`
+  item 1: a move can commit between the gate and the read.
+
+## ❓ Build decisions QE1–QE14 (BigDev's — asked at Task 0.2; recommended answer FIRST)
+
+- **QE1 — which patterns.** **(A, recommended)** two, from data officers already see: `many_signups` and `few_identity_checked` (AC1).
+  ⛔ same-IP (the epic): `request.ip` is caller-supplied (F8, `-143` cl.9) so it proves nothing, and IPs are kept only in platform
+  logs, for operations, for 30 days (`-610` A) — a per-signup IP in the database, or the logs used for detection, is a new purpose with
+  no PII tier and no retention row (`-610` leaves IP status to counsel). ⛔ same-device (PRD FR-86's *"unique devices"*): the
+  sign-in device id was collected to bind a phone, so a fraud use is a NEW purpose — a Panel + counsel question nobody needs answered
+  yet. Both → new deferred item **13.6-D1** (trigger: a real ring the two patterns missed). Cost: a ring that spreads joinings slowly
+  across many phones on one network is ⛔ noticed. **(B)** also a same-device pattern on `member_trusted_devices.device_id` — needs a
+  PQ (new purpose) and counsel before it is built; adds a cross-member read of device ids.
+- **QE2 — thresholds and who sets them.** **(A, recommended)** env config with defaults, parsed ONCE in `apps/jobs/src/boot.ts` (there is
+  ⛔ separate jobs config module), passed to the sweep through its deps and SNAPSHOT on each opened row:
+  `FW_SIGNAL_MANY_SIGNUPS_COUNT=20` in `FW_SIGNAL_MANY_SIGNUPS_WINDOW_HOURS=24`; `FW_SIGNAL_FEW_CHECKED_MIN=20` people captured
+  between `FW_SIGNAL_FEW_CHECKED_LOOKBACK_DAYS=90` and `FW_SIGNAL_FEW_CHECKED_AGE_DAYS=30` days ago, opened when fewer than
+  `FW_SIGNAL_FEW_CHECKED_PERCENT=25` % have their identity checked. Values are BigDev's at Task 0.2 (these are placeholders) and TOLD to
+  the Panel. A variance from FR-86's *"X, Y thresholds set by trustee"*, named. Cost: a change needs a deploy. **(B)** a Pariwar Admin
+  (the Trustee-Lite holder — the house reading of FR-86's "trustee") setting per Pariwar — a table, a key, a form and its own audit;
+  worth it only once a Pariwar asks.
+- **QE3 — soft throttling.** **(A, recommended)** ⛔ throttle on a held code: `-493` A (*"the code is accepted like any other"*) applies
+  as written; the epic's *"soft throttling (rate-limit increases on the flagged code)"* is ⛔ built — a variance from epic text, named.
+  Reason: the people a code throttle hits first are the members of a school campus or crowded area — exactly the case the invariant
+  protects — and the worker's credit is already safe from fake joinings by the conditions (`-578`). Cost: a flagged code keeps working at
+  full speed until an officer acts (suspend `under_review` holds its credit, `-454` Q6 C). **(B)** slow a flagged code (e.g. 429 after
+  K captures an hour) — narrows `-493` A ⇒ a Panel question FIRST; a member typing a correct code is refused.
+- **QE4 — one member probing codes (3.15 D3).** **(A, recommended)** RULE OUT, with reasons recorded on 3.15 D3: a hit answers
+  `{ recorded: true }` — no name, no worker, no state (F5); it tells only that a 6-digit code is held in that Pariwar; it credits a
+  stranger worker and gains the prober nothing (a ring's worker already knows their own code); the account is closed to further probing
+  after its first hit (409 before any resolve); each extra account needs its own mobile through OTP. Cost: which codes are held stays
+  discoverable at 30 a minute per signing-up account. **(B)** cap misses — a DB bucket per member, after 10 misses a day a 429 with new
+  member copy (EN + HI, BigDev reads the Hindi first) — a migration, copy and a refusal a genuine mistyper can hit.
+- **QE5 — where patterns live and who reviews them.** **(A, recommended)** a worker-scoped table `field_worker_signals` (AC1, AC3),
+  ⛔ the member moderation tables (F9) and ⛔ the worker's event stream (F1, I1); reviewers = `-454` Q7 A's holders (District Admin of the
+  current district, Pariwar Admin). Variances named: the epic's *"via Story 10.10 moderation pipeline"*; FR-86's *"trustee review"* —
+  the Pariwar Admin IS the Trustee-Lite holder, so the variance is ADDING the District Admin (`-576` QE8 precedent; the holders go to the
+  Panel through PQ4). Cost: a second review surface beside member moderation. **(B)** generalise `member_moderation_actions` to a
+  polymorphic subject — rewrites member RLS and every moderation reader for one new subject.
+- **QE6 — keys.** **(A, recommended)** two, one per act (13.1 QE10): `field_worker.read_signals`, `field_worker.review_signal`, both
+  `district_admin` (current district, via `perWorker`/the district-scoped grant) + `pariwar_admin`; `super_admin` by the catalog; ONE
+  catalog bump (version +1, keys +2). The `-059` B (3) confirm is PQ4 (non-blocking). **(B)** one key for both — fewer keys, breaks one-key-per-act.
+- **QE7 — which labelling reasons.** **(A, recommended)** two ENDING reasons, `conduct` and `fraud_confirmed`, appended after `died`.
+  ⛔ `conduct_concern`: a suspension while a pattern is looked at uses the existing `under_review`, whose credit is RULED (`-454` Q6 C:
+  held, credited if cleared); a new suspend label would open an unruled credit question for nothing. **(B)** all three (13.1 C4's list)
+  — adds a PQ on credit during a `conduct_concern` suspension.
+- **QE8 — is the worker told of an OPEN pattern?** **(A, recommended)** no — an open pattern is not a decision about them, is shown to no
+  one outside the officers who already manage them, and changes no credit, code or state; it is arithmetic over counts officers already
+  see (`-577` Q3 A). ⚠ This is NOT "the worker is told of every act": `-465` Q3 A tells a worker of an ending, an undo and an appeal's
+  outcome only — ⛔ a suspension. Whether the worker is told of a CONFIRMED finding, or of a suspension `under_review`, is PQ5 (the
+  Panel's). The note states QE8 as TOLD, with this reason, and that it departs from UX Stance #4 (*"called by HQ staff"*) for an OPEN
+  pattern. **(B)** tell the worker in their app — a worker-surface build and new copy; invites gaming the thresholds.
+- **QE9 — FR-53's "no longer reachable" flag (`-554` item 9, carried here by name).** **(A, recommended)** mint a backlog row
+  `13-6a-field-worker-marks-a-person-unreachable` for the worker-app flag and the officer's look ONLY; its *"disable attribution from
+  this worker"* arm is ⛔ built HERE or by row `13-6a` (I1 — it would act on credit); whether it is ever built is the Panel's (`-554`
+  item 9: *"its effect on credit, if any, is the Panel's"*) — a question carried with row `13-6a`, named as an FR-53 variance, and
+  TOLD in the note. **(B)** a deferred item with a trigger, no row (cost: nobody schedules it).
+- **QE10 — how officers learn a pattern opened.** **(A, recommended)** the queue page plus a nav entry *"Patterns to check"*, with the
+  open count *"(n)"* for a Pariwar-level reader (the count read with ⛔ district answers 200); a District Admin gets the plain link (that
+  read answers 403 — F15 — and the nav has ⛔ grant source to enumerate their districts) and sees counts on the page per picked district;
+  ⛔ email, ⛔ push, ⛔ flag. Cost: a District Admin has no nav count. **(B)** also an in-app notice (widens the
+  `field_worker_notices` kind CHECK) or an email (a 13.1g kind, ADR-0045 template).
+- **QE11 — how the sweep reaches the code↔worker join (F6).** **(A, recommended)** a second reviewed `ALLOWED` entry for
+  `apps/jobs/src/scheduler/field-worker-signal-sweep.ts` — exactly what 13.2 C4 prescribes (*"a reviewed entry in the reach fence's
+  allow-list naming its Pariwar source"*), its comment naming this story and its Pariwar source (`findSignalPariwars`, Task 2.2), as
+  the code-SMS entry does; the fence header's *"13.2 C4's door for jobs, not a 2nd entry"* is a 13.1b comment that mis-cites C4 —
+  re-word that header line in the same commit to cite C4's own text. Cost: the allow-list grows by one per job. **(B)** a jobs-side door
+  module, its export set pinned like the API door's, the code-SMS sweep moved onto it and its `ALLOWED` entry removed — a NEW design
+  with ⛔ precedent: the fence has ONE `DOOR` constant and exempts door imports only from `apps/api/src/` (`DOOR_CALLER_TREE`), so it
+  needs a second door rule, its own pinned-export section like (iii), and a door file whose PATH avoids the string `attribution-code`.
+  Cost: fence-code changes and a touch to 13.1b's sweep.
+- **QE12 — which workers are swept, and what happens to an open pattern when the worker's state changes.** **(A, recommended)**
+  `active` AND `suspended` with reason `under_review` — the code is still accepted and its credit HELD while they are looked at (`-493` A,
+  `-454` Q6 C), which is exactly when a burst matters; ⛔ `pending_kyc`, ⛔ other suspensions, ⛔ `terminated`. An open pattern STAYS
+  open when the worker's state later changes (the row shows `field_worker_state`); only an officer's review closes it — ⛔ system
+  closure. Cost: the queue keeps open patterns of ended workers until someone reviews them. **(B)** active only — misses
+  the investigation window. **(C)** the sweep closes open patterns of ended workers with a system status — a system write on a review
+  record (⛔ punitive, but a new non-human status the invariant would have to name).
+- **QE13 — the reviewer's note (F17).** **(A, recommended)** a REQUIRED note, stored as `note_ciphertext` (Tier-1 `piiColumn(1,
+  'field_worker')`, encrypted in the handler with `encryptFieldWorkerField` BEFORE the domain write, decrypted on read and audited with
+  the read), 1–500 CODE POINTS after trim — the first free text in the field-worker module, a NAMED departure from 13.1 QE12 / I8 (*"⛔
+  free text anywhere"*) recorded in the author-commit: the row is ⛔ an event stream, the note is encrypted, and 13.1e's scrub reaches it
+  (KD2). Cost: staff free text about a person, kept until 13.1e scrubs it. **(B)** ⛔ note — outcome + `context` only, keeping 13.1 QE12
+  as written. Cost: an officer's reasons are not recorded; a later reader sees only a label.
+- **QE14 — a bad threshold or cron value (AC1).** **(A, recommended)** THIS cron only is skipped: validate the five thresholds and
+  `FIELD_WORKER_SIGNAL_SWEEP_CRON` before registering; on any bad value log ONE `logger.error` alarm, skip `createQueue` / `work` /
+  `schedule` for this queue AND call `boss.unschedule(QUEUE)` (pg-boss schedules persist in the database — a schedule left by an
+  earlier deploy would keep enqueueing jobs no worker takes); every other job starts. A named departure from `boot.ts`'s throw-on-bad-
+  cron precedent (F10). Cost: a mistyped value disables pattern-noticing silently but for the alarm. **(B)** follow the precedent — any
+  bad value throws and the whole jobs process refuses to start. Cost: one typo stops every job (SMS, escalations, backfills).
+
+## ❓ Panel questions PQ1–PQ6 (Task 0.4 — ONE note from the template; written and committed ALONE; BigDev sends)
+
+- **PQ1 — a CONFIRM, ⛔ a fresh question** — *"You ruled that the Pariwar Admin may undo any ending made by mistake, and that a worker
+  may appeal (`-454` Q1 A). We read that as covering an ending for conduct or confirmed fraud too. Do you confirm, or do you want to
+  narrow it for these two reasons?"* **A (as ruled, as built):** confirm — every ending alike, with the narrowings made since:
+  `-465` Q6 B (after the Panel refuses an appeal, only a new decision of the Panel restores the worker) and `-559` (iv) / `-573` Q1 A
+  (an ending on a number that belongs to a member is undone by no one — the worker appeals). **B:** the Trustee Panel hears every appeal
+  of a conduct or fraud ending (a build: the hearer rule in 13.1f's `appeal_heard_by`) — NARROWS `-454` Q1 A and changes `-465` Q4 A's
+  four hearer edges, by name. **C:** ⛔ undo, ⛔ appeal for these reasons (a build: the routes refuse them) — NARROWS `-454` Q1 A
+  (*"any ending"*), `-465` Q2 A (one appeal per ending) and `-465` Q3 A (b) (the End reminder *"Tell the worker. If they disagree, they
+  can appeal."*, kept by `-466` even for deaths), by name. Our reading A — one rule for every ending; the officer who ended is never the
+  hearer either way. ⚠ Costs the note MUST carry: under A, `-465` Q1 B (ratified) keeps the credits of people who join with an ended
+  worker's code HELD *"for as long as the ending could be undone (with no time limit, for ever)"* — so a worker ended for fraud keeps
+  gathering held credit for ever. ⚠ Why a confirm is sought although `-454` Consequence 1 says *"Story 13.6's C4 (reversibility,
+  appeal, a returning number) is RECORDED by this entry — 13.6 no longer asks it"* and `-453` says *"13.6 RECORDS the Panel's answer to
+  C4 instead of asking it"*: four AUTHOR records read the appeal as put for the neutral reasons (the epics 13.6 C4 block, deferred-work
+  13.1f C3, `-464` §0 edge (12), the 13.1c note's *"Not asked here … the conduct and fraud reasons for ending, and the review that uses
+  them"*). The note's E1 quotes `-454` Q1 A, Consequence 1 and `-453` verbatim, and E2 the four author records, so the Panel sees the
+  tension; ⛔ quote the 13.1c note's *"the reasons on record today are neutral"* here — it is that note's QUESTION 3 reading, ⛔ Q1's.
+- **PQ2** — *"Can a worker ended for conduct or fraud come back?"* **A (as built):** as anyone (`-454` Q2 B) — the registering officer
+  sees the earlier ending (PQ3) and the Pariwar Admin approves as usual. **B:** only by a decision of the Panel (a build: the link and
+  the approval refuse while the earlier reason is conduct / fraud). Our reading A.
+- **PQ3** — *"When someone registers again with the number of a worker ended for conduct or fraud, may the officer see that reason?"*
+  **A (as built):** yes — `-454` Q3 A (ratified) shows *"a worker ended on a date, for a reason"* (built by `-464` AD11), inside one
+  Pariwar, each showing recorded. **B:** the date only, for EVERY ending (per-reason hiding would itself reveal the reason —
+  [[feedback_withholding_must_be_uniform]]); a build that NARROWS `-454` Q3 A by name. Our reading A; cost: the label follows the person
+  to every later registration attempt in the Pariwar, with no time limit.
+- **PQ4** — confirm `field_worker.read_signals` and `field_worker.review_signal` held by the District Admin (current district) and
+  the Pariwar Admin (`-059` B (3); roster Row 48 (i)) — stating what the read key SHOWS (counts, the worker's name and, once reviewed,
+  the finding and note — PQ5). Non-blocking. The confirm also covers QE5's reviewer choice (the District Admin added beside the
+  Pariwar Admin — FR-86's *"trustee review"* varied).
+- **PQ5** — *"When an officer records that a concern about a worker is confirmed, with a note: who may read it later, for how long,
+  and is the worker told? And is a worker told when they are suspended under review?"* **A (as built):** whoever holds the read key for
+  the worker's CURRENT district (so a District Admin the worker later moves to) and the Pariwar Admin; the outcome (e.g. *"The concern
+  is confirmed"*) stays with the worker's record for good — the record is never deleted; only the NOTE is to be scrubbed, 8 years after
+  an ENDING, by row `13-1e` (⛔ built yet — KD2; a worker never ended is never scrubbed); the worker is ⛔ told of the finding, and ⛔
+  told of a suspension — `-465` Q3 A tells a worker only of an ending, an undo and an appeal's outcome, and no screen reminds an officer
+  after Suspend. **B:** the finding and note readable only by the Pariwar Admin once the worker moves district. **C:** the worker is
+  told a confirmed finding was recorded (a worker-app or officer-told build). **D:** the officer who suspends a worker tells them,
+  reminded on screen (*"Tell the worker."* after Suspend — the `-465` Q3 A shape; a small admin build, every suspension reason). Our
+  reading A for who reads it; D for the suspension (the officer already has the reminder habit). Cost of A: a judgement about a person
+  travels with them inside the Pariwar for good, and they may never learn of it; a worker suspended `under_review` because of a
+  confirmed finding may never be told — unless D.
+- **PQ6** — *"We are adding two reasons for ending a worker: 'Conduct' and 'Fraud confirmed'. Do you approve these labels, and what must
+  an officer have before recording 'Fraud confirmed'?"* **A (as built):** both labels; the officer's own judgement after looking (as
+  for every ending reason today), the decision visible in the log with their name. **B:** 'Conduct' only — fraud is recorded as conduct
+  (fewer findings of fraud on the record; a second officer sees less, PQ3). **C:** both, but 'Fraud confirmed' only by the Pariwar
+  Admin (a build: the terminate route refuses it for a District Admin — narrows `-454` Q7 A for this reason, by name). Our reading A;
+  cost: an officer's word puts "Fraud confirmed" on a person's record, seen by any later registering officer in the Pariwar (PQ3).
+  Precedent: the Panel ruled the last new reason, `died` (`-454` Q5 A).
+- **TOLD, ⛔ asked** (the note's "what we are doing" block): QE1 (⛔ IP, ⛔ device — and why; IPs exist only in 30-day platform logs,
+  `-610` A), QE2 (thresholds by config — FR-86 varied), QE3 (⛔ throttle — `-493` A as written), QE4 (probing ruled out), QE8 (worker
+  ⛔ told of an OPEN pattern — with its reason and the UX Stance #4 departure), QE9 (the "disable attribution" arm ⛔ built; its credit
+  effect stays the Panel's, carried with row `13-6a`), QE13 (an encrypted reviewer note), I1–I4 (a pattern never acts).
+
+## Invariants (I) — each has a test that fails when it is broken (AC6)
+
+- **I1 — a pattern never acts.** The sweep, both signal modules and the signal handlers name ⛔ lifecycle command — by import OR by
+  property access on the `fieldWorker` namespace (jobs import `{ fieldWorker } from '@twt/domain'`, which exposes every command) — the
+  real exports: `registerFieldWorker`, `recordFieldWorkerKycCompleted`, `activateFieldWorker`, `suspendFieldWorker`,
+  `reactivateFieldWorker`, `terminateFieldWorker`, `postFieldWorker`, `undoFieldWorkerEnding`, `allowFieldWorkerEndingAppeal`,
+  `allowFieldWorkerEndingAppealAwaitingNumber`, `restoreFieldWorkerOnNewNumber` (`field-worker/commands.ts` — the fence reads the
+  list from that file's exports, so a new command is covered); and write ⛔ `events_log` row and ⛔ `field_workers` row. I7 (F1) is
+  unchanged and its tests stay green.
+- **I2 — nothing that decides credit, eligibility or attribution reads a pattern.** `field_worker_signals` / `fieldWorkerSignals` /
+  the pattern modules are referenced ONLY from an exact allow-list: `schema/field_worker_signals.ts`, `schema/index.ts`, the migration
+  files + `meta/_journal.json`, `policies/field-worker-signals-rls.ts`, `policies/index.ts`, the barrels (`packages/domain/src/index.ts`,
+  `field-worker/index.ts`, `attribution-code/index.ts`), `field-worker/signals.ts`, `attribution-code/signals.ts`, the sweep, the
+  signal handlers / routes / `errors.ts`, the contracts, the admin module. The scan covers `apps/*/src` and `packages/*/src` ONLY (the
+  `moderation-removed-fence.test.ts` shape) — test teardowns that delete the table are ⛔ in scope. ⛔ from `member-attribution/`,
+  `payment/`, `attribution-code/{resolve,brought-in,…}`, `field-worker/state.ts`, member signup, or any 13.5 / 13.8 file to come.
+- **I3 — detection only.** The row and the wire carry the numbers and the thresholds — ⛔ recommended action, severity, score, rank or
+  confidence (forbidden-key test); the queue orders by `opened_at` only; the review form pre-selects ⛔ outcome; the copy has ⛔ verb of
+  advice (⛔ "should", "recommend", "consider ending", "suspend", "end" in pattern copy).
+- **I4 — one Pariwar.** API reads are Pariwar-scoped under RLS (the app role). ⚠ The SWEEP runs on the BYPASSRLS jobs login (F10), so
+  its separation rests on the explicit `pariwar_id` predicate in every candidate / open statement plus the composite FK
+  `(pariwar_id, field_worker_id)` — ⛔ on RLS; `findSignalCandidates` (in `attribution-code/`) calls `assertTxBoundScope`;
+  `openSignals` (in `field-worker/`) calls `assertPariwarScopeSet(client)` plus an equality check against its `pariwarId` argument
+  (F16 — ⛔ `assertTxBoundScope`, which is module-private and would trip the reach fence); both bind the Pariwar from the tick's
+  enumeration; ⛔ read or write crosses Pariwars; ⛔ table from 6.22d is read.
+- **I5 — no member is named.** A pattern holds integers and instants — ⛔ member id, name, mobile or code text. The officer who wants
+  the people goes to the existing "Members brought in" drill-down under ITS key and audit (Pariwar Admin only — `-577` Q3 A), linked from
+  the panel ONLY when the reader holds `field_worker.read_brought_in` (the 13.4 `opens_member_lines` pattern).
+- **I6 — a review records, once.** `open → reviewed` exactly once (guard trigger + `expected_status`); ⛔ delete, ⛔ edit after review,
+  ⛔ re-open — save ONE future write the CHECK must already allow for: 13.1e's eight-year scrub, which sets `note_ciphertext = NULL`
+  and `note_scrubbed_at = now()` on a reviewed row (KD2). This story's CHECK: `open` ⇒ every review column NULL (incl.
+  `note_scrubbed_at`); `reviewed` ⇒ `outcome`, `reviewed_at`, `reviewed_by`, `reviewed_by_display` NOT NULL and EXACTLY ONE of
+  `note_ciphertext` / `note_scrubbed_at` NOT NULL. This story's guard REFUSES the scrub (⛔ writer exists yet); 13.1e REPLACES the guard
+  function to admit it under its own writer variable ([[project_append_only_guard_names_erasure_columns]]).
+- **I7 — no re-flag loop, no audit noise.** After a pattern of a kind is reviewed, the sweep counts for that worker and kind only
+  captures AFTER `reviewed_at`; the candidate SQL EXCLUDES (worker, kind) pairs that already have an OPEN row (so a still-open candidate
+  writes ⛔ audit line and ⛔ `_rolled_back` twin each hour); the partial unique index is only the race backstop.
+
+## Acceptance Criteria
+
+1. **AC1 — the sweep opens patterns (QE1, QE2, QE5, QE12).** Given the hourly job `field_worker.signal_sweep`, when it runs, then for
+   each Pariwar and each worker holding a code who is `active` or `suspended` with reason `under_review` (QE12 A) it opens at most one `many_signups` pattern when the captures of that code in the last
+   `WINDOW_HOURS` (and after the worker's last reviewed `many_signups`, I7) reach `COUNT`, and at most one `few_identity_checked` pattern
+   when, of the people who used the code between `LOOKBACK_DAYS` and `AGE_DAYS` ago (and after the last reviewed one), at least `MIN` are
+   counted and fewer than `PERCENT` % have their identity checked (`IDENTITY_CHECKED_SQL`; erased-before-Submit lines excluded as 13.3b
+   I1). ⚠ The denominator is EVERYONE who typed the code in that age band, incl. people who gave up before the check — so a worker whose
+   prospects often give up looks like a ring; that is why it is only a pattern (state the cost in the doc, AC8). The row snapshots the
+   window, `observed`, `checked` and the thresholds; one system audit line `field_worker.signal_opened` per opened row; a second run with
+   nothing new opens nothing AND writes ZERO audit lines (I7 — asserted). The job copies F10's shape (own pool max 2 `.end()`ed at both
+   shutdown sites, RLS-bound refusal + alarm, bounded batch, `localConcurrency 1`, env-overridable cron, `withCompensatingAudit` OUTER
+   with `withPariwarScope` inside its `mutate`). Pariwars come from `findSignalPariwars` (a domain read, `SELECT DISTINCT pariwar_id
+   FROM field_workers WHERE state IN ('active','suspended')` — the `contribution-projection-backfill.ts` shape; ⛔ `pariwars` table
+   exists), and each Pariwar's candidates are read in their own scoped transaction. The job reaches the code↔worker join only through
+   `attribution-code/signals.ts` by the route QE11 chose (F6). A bad threshold or cron value behaves as QE14 chose (A: this cron is
+   skipped AND unscheduled with one alarm; every other job keeps running).
+2. **AC2 — detection only (I3).** The wire is exactly the "wire" table; a contract test fails on any forbidden key; the queue is ordered
+   `opened_at DESC, signal_id DESC` with keyset paging (`clampLimit` from `packages/domain/src/pagination.ts`; the contracts' own
+   `clampedLimit` for the query — [[project_domain_limit_clamp_and_savepoint_retry]]); the admin copy is the fixed copy in "Names" and
+   passes the microcopy gate (⛔ "report", "receipt", "invoice", "recommended action", "candidate for suspension" anywhere in scanned
+   admin source — copy, test ids AND comments; the `moderation-advice` rule scans `apps/admin/src/**` —
+   [[project_microcopy_gate_scans_admin_code]]).
+3. **AC3 — the queue, the worker panel and a review (QE5, QE10, QE13).** `GET /signals` (`district?`, status filter, open by default)
+   goes through the existing list gate (F15): with `district` named, a holder of that district (District Admin) or of the Pariwar
+   reads the workers whose CURRENT district it is; with ⛔ district, only a Pariwar-level holder reads the whole Pariwar and a District
+   Admin is refused 403. `GET /:fieldWorkerId/signals` returns that worker's patterns under `perWorker(read_signals)`, re-qualified by
+   the gate's district in-transaction (F18 — a stale gate answers as `read-handlers.ts` does). Each page read writes
+   `field_worker.signals_read` (decrypting names and notes inside the audited read); `GET /signals/count` (`district?`, same gate)
+   answers `open_count` (⛔ audited). `POST /:fieldWorkerId/signals/:signalId/review` (gated by `perWorker(review_signal)`, re-qualified
+   in-transaction as above; 404 when the signal is not that worker's in that Pariwar) records `outcome`, `context`, the note (QE13 A:
+   encrypted in the handler with `encryptFieldWorkerField` and stored as `note_ciphertext`), the reviewer's id and CURRENT display name
+   ([[project_admin_display_name_attribution]]). Status codes: a body failing its SHAPE → 400 `request.validation`; a note empty after
+   trim or over 500 code points → 422 `field_worker.signal_note_invalid`; `context` without `has_reason` → 422
+   `field_worker.signal_context_invalid` (both in the handler, after the guards); a second review → 409
+   `field_worker.signal_already_reviewed`; a reviewer who has lost the district → 403; audit `field_worker.signal_reviewed`. The admin
+   app has a "Patterns to check" page that opens on a `DistrictPicker` (the `AppealsPage.tsx` shape — `allowAll` for a Pariwar-level
+   reader), a nav entry "Patterns to check" (the count shown beside it ONLY for the Pariwar-wide count, i.e. when `GET /signals/count`
+   with ⛔ district answers 200; on 403 the plain link shows WITHOUT a count — ⛔ hidden, a District Admin needs the link), a panel on the
+   worker's page beside appeals (the drill-down link only when the page's `opens_member_lines` is true), and a review form with ⛔
+   outcome pre-selected. After a review the existing Suspend / End actions are unchanged — ⛔ pre-selected reason, ⛔ prompt.
+4. **AC4 — keys (QE6).** `field_worker.read_signals` and `field_worker.review_signal` minted in ONE catalog bump with the dated REUSE
+   CHECK block, granted to `district_admin` (district-scoped) and `pariwar_admin`; pins updated (catalog version, key count, bundles);
+   each route gated through `perWorker(key)` (worker routes, incl. the review) or the existing list gate
+   `requirePermissionHook(deps, KEY, { resolveDimension: listGateDimension, resolveValue: listGateValue })` (the queue and the count —
+   F15, TR6). Catalog 72 → 73, keys 107 → 109 (or 76 → 77 / 111 → 113 after 6.22d).
+5. **AC5 — two ending reasons (QE7).** A migration `ALTER TYPE "field_worker_reason_code" ADD VALUE IF NOT EXISTS 'conduct'` and
+   `'fraud_confirmed'` (its OWN file — the 0203 precedent); a second migration REPLACES `field_workers_state_reason_subset` (copy 0204's
+   body, add the two to the `terminated` arm, compare `::text`); the TS master tuple, the terminate subset, the Zod schema,
+   `triggerWithReason`, the contracts tuples + sync guard, the `enumsortorder` regression spec, admin labels (`reasonLabel`, i18n) and
+   OpenAPI all carry them, appended LAST. The End dialog lists them. Undo (13.1f), appeal (13.1f), the returning-number line (F3) and the
+   log treat them exactly as the other endings (PQ1 A / PQ2 A / PQ3 A as built). ⛔ suspend or post reason is added.
+6. **AC6 — the invariant is mechanical (I1–I7).** New tests, each proven RED by a named mutant before it is trusted
+   ([[feedback_say_proven_red_only_for_legs_actually_mutated]]): (a) a source fence (AST) for I1 — the sweep file, both signal modules
+   and the signal handlers name ⛔ export of `field-worker/commands.ts` as an import specifier, an identifier OR a property access
+   (`fieldWorker.suspendFieldWorker(` must fail it), and contain ⛔ `INSERT INTO` / `UPDATE` / `DELETE FROM` on `events_log` /
+   `field_workers` (WRITE forms only — the candidate SQL legitimately READS both) — and for I2 (the allow-list in I2, with counts,
+   scanning `apps/*/src` + `packages/*/src` only, the `moderation-removed-fence.test.ts` shape, self-excluding, with a non-vacuity
+   floor; run at the build tip with every hit classified); (b) the forbidden-key contract test (I3) —
+   copy the 10.11 precedent `packages/contracts/tests/trustee-lite.test.ts` (`ViolatorFlag`): a frozen-key regex PINNED against the
+   names it must reject (so it cannot silently match nothing) AND `.strict()` rejecting an added `recommended_action` / `severity`;
+   (c) live-DB legs: API reads as the APP role (RLS) return nothing cross-Pariwar; the SWEEP / candidate / open legs run on the OWNER
+   posture the jobs login has (BYPASSRLS — F10, #83(b)) and are proven RED by mutating the `pariwar_id` BINDING itself (#83(c)) — a
+   sweep leg run as the app role would pass with the predicate deleted; a cross-Pariwar open is refused by the composite FK (I4); the
+   guard trigger refuses delete, a second review, an edit after review and (until 13.1e) a note scrub (I6); the CHECK admits a
+   reviewed row with `note_ciphertext` NULL and `note_scrubbed_at` set (a `pg_temp` clone or owner-posture leg — the future scrub's
+   shape) and the output schema parses it with `note: null`; a review then a new burst before `reviewed_at` opens nothing, after it
+   opens one (I7); a worker suspended `at_worker_request`, one terminated and one `pending_kyc` — each SEEDED ABOVE BOTH thresholds,
+   so only the state filter excludes them — open nothing, paired with a mutant that drops the state predicate (QE12); (d) the sweep
+   run end to end leaves `field_workers` and the worker's event stream byte-identical (I1).
+7. **AC7 — what is ⛔ built, recorded (QE1, QE3, QE4, QE9).** ⛔ IP or device read, ⛔ code-keyed throttle, ⛔ change to the
+   assisted-code route (`member-attribution/` diff empty — a check in Task 7). 3.15 D3 gets a dated "RULED OUT by Story 13.6 (QE4 A)"
+   line with the reasons; new deferred item 13.6-D1 (IP / device patterns, with its trigger). ONE variance list, shared by this AC
+   and the author-commit, recorded in two annotations (⛔ AC or FR text edited — "annotated, not rewritten", the FR-85 shape):
+   - **epics.md Story 13.6** — the EPIC's phrases: same-IP; soft throttling; *"high signup-to-qualification ratio mismatches"*
+     NARROWED to identity checks only (TR4 — the fee half is unusable while the fee is optional); *"via Story 10.10 moderation
+     pipeline"*; *"admin review queue"* built as the officers' queue (QE5); *"reviewer can confirm fraud (terminate field worker)"*
+     SPLIT — the finding records, the ending is the existing terminate act; *"record the signal for trustee analytics"* (⛔ analytics
+     surface; the rows are kept); *"conduct_concern"* (QE7). Plus a dated DISCHARGE line on the epics 3.15 P2 note.
+   - **PRD FR-86** (a dated annotation) — *"Y unique devices"* → 13.6-D1; *"X, Y thresholds set by trustee"* → config (QE2);
+     *"trustee review"* → the Pariwar Admin (the Trustee-Lite holder) plus the District Admin, confirmed through PQ4. **PRD FR-53** —
+     the *"disable attribution from this worker"* arm ⛔ built, its credit effect the Panel's (`-554` item 9; QE9). **architecture.md**
+     threat table — the mitigation *"attribution throttling (FR-86); device/IP/UPI deduplication (Category 5)"* is not built by this
+     story (QE1, QE3) — a dated annotation.
+8. **AC8 — the philosophy is documented.** `docs/field-worker-anti-fraud.md` (*"This file describes. It does not govern."* — the
+   `docs/moderation-record-model.md` convention): what the system notices and why, what it never does (I1–I5), who decides, the two
+   patterns and their thresholds' env names, what is not built and why (QE1, QE3, QE4), and the Panel questions with their state.
+9. **AC9 — governance records (Task 0).** The author-commit for QE1–QE14 committed ALONE before any code; the Panel note committed
+   ALONE; a new roster row `field-worker-signals-and-conduct-endings-live` (≥ 76): (a) PQ1 confirmed, PQ2, PQ3, PQ5 and PQ6 answered and any build they need
+   has a row — until then `conduct` / `fraud_confirmed` are ⛔ used on a real worker and ⛔ pattern is reviewed on a real worker;
+   (b) PQ4 confirmed (+ a Row 48 (i) dated line); (c) the sweep deployed under the jobs login with its grants and the thresholds set —
+   and a dated line on **Row 26** adding this sweep's grants to its list (the 13.1g precedent in Row 51's 2026-11-12 line: *"this
+   sweep's steps are added to Row 26's list, dated line there"*); ⭐ a dated line on **Row 50** amending its gate BY NAME —
+   *"terminate with `conduct` / `fraud_confirmed` waits on Row ≥76 (a)"* — because the End dialog offers the two values on merge (F2)
+   and Row 50 is the row that gates the terminate act (#90(a): the hold goes on the row that makes the act exist); the Task 0.3
+   author-commit itself says it *"AMENDS Row 50 … BY NAME"* (the `-455` / `-464` precedent — a records commit alone is not enough).
+   Dated lines in `deferred-work.md`: **13.1 C4** — `conduct` and `fraud_confirmed` added (PQ6), `conduct_concern` DROPPED (QE7 A);
+   **13.1c C2** — its C4 is RECORDED by `-454` (as C2 itself says); this story seeks only a CONFIRM for conduct endings (PQ1) and asks
+   return (PQ2) — ⛔ "homed to PQ1–PQ3" bare; **13.1f C3** — homed to PQ3 (⛔ "closed"); KD1 → 13.5; KD2 → 13.1e, ALSO as a dated
+   POINTER on epics.md Story 13.1e (the 13.3 KD10 precedent: what the removal must reach and that it must REPLACE this table's guard);
+   row `13-6a-…` minted if QE9 A, carrying the `-554` item 9 Panel question.
+10. **AC10 — landing only (Task 8).** At landing, ⛔ before: the row → done; 3.15 D3's line moves from "ruled out (on the branch)" to
+   "Closed by Story 13.6"; the roster row's build legs dated; epics LANDED line. ⛔ a record written ahead of its evidence
+   ([[feedback_record_unattested_no_backfill]]).
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 — governance first (AC9)**
+  - [ ] 0.1 `git fetch origin`; re-pin if `origin/main` moved (`git merge-base --is-ancestor 2962f5d28 HEAD`); re-derive the NUMBER
+        FLOORS over every branch and worktree; re-check F1–F18 BY FUNCTION; re-quote every decision above by id + item; grep
+        `.decision-log.md` and every `trustee-panel-routing-note-*` newer than `-626` for 13.6 / conduct / fraud / field-worker credit
+        (#15, #23); the Niyamavali check (Policy meaning) — record the result there.
+        **DONE 2026-12-24:** `git fetch origin` — `origin/main` = `2962f5d28` = the pin (unmoved; ⛔ re-pin); floors unchanged —
+        decision `-621` main, `-624` 6.22d (local + origin), `-625` 11b.6 (local worktree) — and `-626`, which 11b.6 committed LATER the same day (its follow-up note ruled), re-checked before Task 0.3 ⇒ next `-627`; migration `0240` main,
+        `0243` 6.22d ⇒ ≥ `0244`; catalog 72 (every worktree but 6.22d's 76); roster Row 74 main, Row 75 6.22d ⇒ ≥ 76. F1–F18 verified
+        at this pin earlier the same day by the v1.2 validate (main unmoved ⇒ still true). Decisions re-quoted by id + item in the same
+        pass. Newer than `-621`: `-622`–`-626` (`-626` = 11b.6's follow-up note: designation asked at registration — it names field-worker registration DRAFTS, handed to row `13-9`, ⛔ 13.6) and the routing notes of 2026-12-20 (3.19a), 2026-12-23 (6.22d member ban), 2026-12-24
+        (11b.6 ×2) — ⛔ mention of field workers, 13.6, conduct / fraud reasons, FR-86 or throttling (one `-62x` line names the
+        field-worker SMS outbox `0206` as an outbox precedent only). Niyamavali: SILENT on field workers (Policy meaning).
+  - [ ] 0.2 Ask BigDev QE1–QE14 (AskUserQuestion, the recommended option first, each option's cost in the question itself); record
+        the selected labels verbatim in a "Task 0.2 — answers" block. If any answer departs from A, re-run the whole story for "as
+        built" sentences that describe the other option (#86(a)) BEFORE Task 0.3.
+        **Task 0.2 — answers (BigDev, 2026-12-24, AskUserQuestion, four dialogs; labels verbatim):** QE1 *"A: two, no IP/device
+        (Recommended)"*; QE2 *"A: env config (Recommended)"* (the defaults stated in the question accepted unchanged: 20 in 24 h;
+        ≥ 20 people captured 30–90 days ago, < 25 % identity-checked); QE3 *"A: no throttle (Recommended)"*; QE4 *"A: rule it out
+        (Recommended)"*; QE5 *"A: own table, officers (Recommended)"*; QE6 *"A: two keys (Recommended)"*; QE7 *"A: conduct +
+        fraud_confirmed (Recommended)"*; QE8 *"A: not told (Recommended)"*; QE9 *"A: mint row 13-6a (Recommended)"*; QE10 *"A: queue +
+        nav (Recommended)"*; QE11 *"A: one allow-list entry (Recommended)"*; QE12 *"A: active + under_review (Recommended)"*; QE13
+        *"A: required, encrypted (Recommended)"*; QE14 *"A: skip this cron only (Recommended)"*. Every answer is A ⇒ ⛔ "as built"
+        sentence describes another option; ⛔ #86(a) re-run needed.
+  - [ ] 0.3 Write the author-commit decision (next free id ≥ `-627`) recording QE1–QE14, the ONE variance list of AC7 (epic, PRD
+        FR-86 / FR-53, architecture threat table), the departure from 13.1 QE12 / I8 (QE13 A), the departure from `boot.ts`'s throw
+        (QE14 A), that `GET /signals/count` is ⛔ audited and why, that holding leg (a) on the PQ1 CONFIRM is BigDev's prudential
+        choice, and that it *"AMENDS Row 50 … BY NAME"* (AC9); commit it ALONE.
+  - [ ] 0.4 Write `trustee-panel-routing-note-2026-12-XX-story-13-6-conduct-endings.md` from the TEMPLATE (§0 run per question; THE ONE
+        FACT first; honest cost per option; evidence last; the TOLD block); commit it ALONE; BigDev sends ([[feedback_shown_to_panel_means_sent]]).
+  - [ ] 0.5 Records, each in its own commit: the roster row (AC9 legs (a)–(c)) + Row 48 (i) dated line + Row 26 dated line (the
+        sweep's grants); `deferred-work.md` (13.1 C4, 13.1c C2, 13.1f C3 dated lines worded as AC9; 3.15 D3 "ruled out — on the
+        branch"; 13.6-D1; KD1; KD2); the Row 50 dated line amending its gate by name (AC9 — #90(a)); row `13-6a-…` (if QE9 A) with its
+        epics stub; the epics Story 13.6 VARIANCE annotation + the 3.15 P2 discharge line; the epics Story 13.1e POINTER (KD2); the PRD
+        FR-86 / FR-53 and architecture threat-table annotations (AC7); this story's version line.
+- [ ] **Task 1 — the two reasons (AC5)**
+  - [ ] 1.1 Migration A: the two `ADD VALUE IF NOT EXISTS` (own file). Migration B: replace `field_workers_state_reason_subset` from
+        0204's body. ⚠ The migrator runs every pending file in ONE transaction: B compares `::text`, ⛔ an enum literal (TR1).
+  - [ ] 1.2 TS master tuple (append), terminate subset, Zod, `triggerWithReason`; the Drizzle CHECK text in `schema/field_workers.ts`;
+        `meta/_journal.json`; contracts tuples + sync guard; regression spec; the `field_worker.terminated` description in
+        `packages/events/src/registry.ts` (no longer "neutral" only); the hand-written terminate description in `emit-openapi.ts` that
+        LISTS the reasons, then OpenAPI emit (anchors — [[project_openapi_yaml_anchor_renumbering]]); re-word the *"Re-examine when (1)
+        Story 13.6 adds conduct reasons"* comment on `findEndedFieldWorkersByMobileIndex` (F2); the `field_worker.terminate` key
+        comment in `rbac/permissions.ts` and the JSDoc above `terminateFieldWorker` in `field-worker/commands.ts` (both list reasons).
+  - [ ] 1.3 Admin: labels `fw.reason.conduct` / `fw.reason.fraud_confirmed` in `i18n-en.ts` — ⚠ `reasonLabel` is a template `t()`, so
+        NOTHING fails to compile (TR2): update `apps/admin/tests/field-worker-derive.test.ts`'s `toEqual` map and
+        `apps/admin/tests/field-worker-actions.test.tsx`; End dialog lists them (via the contracts tuple, F2); `RegisterFieldWorkerPage`
+        renders them on the returning-number line.
+  - [ ] 1.4 Tests: terminate with each new reason from `active` / `suspended` / `pending_kyc`; undo and appeal of such an ending; the
+        returning-number line shows it; suspend / post refuse them with 400 `request.validation` (a Zod enum failure — `dto.ts`'s
+        *"a reason outside the act's own list … is 400"*) and write ⛔ event and ⛔ audit line. Re-point the two existing legs that
+        assert the new values are refused (F2: `lifecycle.spec.ts` `'terminate with a labelling reason'` → `'conduct_concern'`; the
+        contracts test's rejected list keeps `conduct_concern` only).
+- [ ] **Task 2 — the pattern store and detection (AC1, AC3, I2–I7)**
+  - [ ] 2.1 Migration C: `field_worker_signals` (`signal_id` uuid pk, `pariwar_id`, `field_worker_id` (composite FK to `field_workers
+        (pariwar_id, field_worker_id)` ON DELETE NO ACTION), `kind` TEXT CHECK, `window_from`, `window_to`, `observed` int ≥ 0,
+        `checked` int NULL (CHECK: non-null iff `few_identity_checked`), `threshold_count` int, `threshold_percent` int NULL,
+        `opened_at` default `now()`, `status` TEXT CHECK, `reviewed_at`, `reviewed_by` uuid, `reviewed_by_display`, `outcome` TEXT CHECK,
+        `context` TEXT CHECK (NULL unless `has_reason`), `note_ciphertext` (`piiColumn(1, 'field_worker')` in the Drizzle schema —
+        QE13 A, F17), `note_scrubbed_at` timestamptz NULL; the status CHECK of I6 (open ⇒ every review column NULL; reviewed ⇒ the
+        review columns NOT NULL and exactly one of `note_ciphertext` / `note_scrubbed_at`)); partial UNIQUE `(pariwar_id,
+        field_worker_id, kind) WHERE status = 'open'`; index `(pariwar_id, status, opened_at DESC, signal_id DESC)`; RLS + `twt_app`
+        grants copied from the newest field-worker table (0234, visit plans — its no-delete / no-truncate trigger pair is the I6 shape;
+        read 0205 / 0207 too); a guard trigger: ⛔ DELETE / TRUNCATE; UPDATE only `open → reviewed` setting exactly the review columns
+        (I6 — ⛔ scrub writer yet). Also `policies/field-worker-signals-rls.ts` + `policies/index.ts` and an RLS policy-regression spec
+        (template: `packages/domain/tests/integration/rls/field-worker-visit-plans-policy-regression.spec.ts`). ⚠ Teardowns: add
+        `DELETE FROM field_worker_signals` immediately BEFORE every `DELETE FROM field_worker_visit_plans` in the test tree (0234 set the
+        pattern; ~18 files across api / domain / jobs — find them with `git grep -l "DELETE FROM field_worker_visit_plans" -- '*tests*'`,
+        and also check `git grep -l "DELETE FROM field_workers" -- '*tests*'` for any file that deletes workers without visit plans) —
+        orphans would feed later sweeps and queue reads. Sweep / candidate legs run on the test's OWN Pariwar(s) (call the per-Pariwar
+        function, ⛔ a whole-database tick on a shared database).
+  - [ ] 2.2 `packages/domain/src/attribution-code/signals.ts`: `findSignalPariwars(pool)` (AC1 — `SELECT DISTINCT pariwar_id FROM
+        field_workers WHERE state IN ('active','suspended')`, bounded; named in QE11's fence entry as the Pariwar source) and
+        `findSignalCandidates(client, { pariwarId, thresholds })` → rows `{ fieldWorkerId, kind, windowFrom, windowTo, observed, checked }`
+        — workers `active` or suspended `under_review` holding a code (QE12), captures joined by holder-at-capture
+        (`fwac.allocated_at <= ma.captured_at`, F4); windows computed from the DATABASE clock inside the SQL (⛔ a `now` argument —
+        TR11); `assertTxBoundScope` first and `pariwar_id` bound in EVERY statement (I4); build on the FUNCTIONS (F7, TR3):
+        `lineFilterSql(alias, joiningTypesPlaceholder)`, and for "identity checked" `stepsFromSql({ lines, l, pariwar, joiningTypes })` with
+        `IDENTITY_CHECKED_SQL` on its alias `k` and `JOINING_EVENT_TYPES` bound — or export `judgedCtes` from `brought-in.ts`
+        module-internally (⛔ through the barrel); the "after last review" floor per (worker, kind) AND the exclusion of pairs with an
+        OPEN row (I7); bounded (`clampLimit`). Export through the barrel (update `exports.test.ts`) and reach it from jobs by QE11's
+        route; ⛔ API door change (the API reads the table).
+  - [ ] 2.3 `packages/domain/src/field-worker/signals.ts`: `openSignals` (`assertPariwarScopeSet(client)` + equality against its
+        `pariwarId` — ⛔ `assertTxBoundScope`, F16; INSERT … ON CONFLICT on the partial index DO NOTHING), `listSignals` (keyset; joined
+        to `field_workers` on the CURRENT row, filtered to `district` when given), `countOpenSignals` (same filter), `reviewSignal`
+        (`expected_status`; takes the ALREADY-encrypted `noteCiphertext`; maps the guard / 0-row update to 409).
+  - [ ] 2.4 Domain unit + live specs for 2.1–2.3, incl. EXPLAIN of the candidate query at a seeded 10k captures / 200 workers. ⚠ A
+        Pariwar-wide windowed scan has ⛔ code equality, so `member_attribution_pariwar_source_idx` seeks on `pariwar_id` only — drive it
+        per code (a LATERAL over the Pariwar's held codes, `attribution_source = code` and `captured_at >= window_from`) so the index
+        seeks on all three columns; assert the Index Cond with ≥ 2 codes seeded
+        ([[project_explain_index_cond_single_element_trap]]).
+- [ ] **Task 3 — the sweep (AC1, I1, I4)**
+  - [ ] 3.1 Queue name in `packages/queue`; `apps/jobs/src/scheduler/field-worker-signal-sweep.ts` copying F10 (own pool `max: 2`
+        `.end()`ed at BOTH shutdown sites in `boot.ts`, RLS-bound refusal, `findSignalPariwars` then per Pariwar a scoped candidate
+        read, per opened row `withCompensatingAudit` OUTER with `withPariwarScope` inside its `mutate`, system audit, `localConcurrency
+        1`); boot wiring + env cron override; the five thresholds parsed ONCE in `boot.ts` with the QE2 defaults (integers > 0,
+        percent 1–99) and passed through deps; a bad threshold or cron value per QE14 (A: ⛔ `createQueue` / `work` / `schedule`, call
+        `boss.unschedule(QUEUE)`, ONE `logger.error` alarm, every other job starts; ⛔ a silent default).
+  - [ ] 3.2 Reach fence by QE11: (A) ONE reviewed `ALLOWED` entry for the sweep, its comment naming this story, 13.2 C4's own text and
+        the Pariwar source (`findSignalPariwars`), and the fence header's *"door for jobs, not a 2nd entry"* line re-worded to cite C4's
+        text; or (B) the jobs door — a second door rule in the fence code, its own pinned-export section, a door path without the string
+        `attribution-code`, the code-SMS sweep moved onto it and its `ALLOWED` entry removed.
+  - [ ] 3.3 Tests: a tick opens the right rows; a second tick opens none and writes ZERO audit lines; a worker suspended `under_review`
+        gets patterns; one suspended `at_worker_request`, one terminated and one `pending_kyc` — each seeded ABOVE both thresholds — get
+        none (AC6 (c), with the state-predicate mutant); an open pattern survives the worker's suspension or ending; an RLS-bound login
+        refuses with one alarm; a bad threshold value skips and unschedules only this cron (QE14); `field_workers` and the worker's
+        stream unchanged (AC6 (d)).
+- [ ] **Task 4 — API (AC2–AC4)**
+  - [ ] 4.1 Keys (ONE bump, REUSE CHECK block, bundles, pins).
+  - [ ] 4.2 Contracts (`dto.ts`): the "wire" table, `.strict()` at every level; the forbidden-key test (AC6 (b)); OpenAPI.
+  - [ ] 4.3 `signal-handlers.ts` + routes: static `/signals` and `/signals/count` registered BEFORE `/:fieldWorkerId` (the `routes.ts`
+        comment), both through the existing list gate (F15); the review under `/:fieldWorkerId/signals/:signalId/review` with
+        `perWorker(review_signal)` + the ownership check (404); every per-worker handler re-qualifies by `gateDistrict(authorization)`
+        in-transaction and answers a stale gate as `read-handlers.ts` does (F18); the review handler runs the content rules (note trim
+        + 1–500 code points; context only with `has_reason` → the two 422 codes) and encrypts the note with `encryptFieldWorkerField`
+        BEFORE the domain write; a FRESH preHandler array per route ([[index_fastify_traps]]); audit via `withCompensatingAudit`
+        (ADR-0030); errors in `errors.ts`.
+  - [ ] 4.4 Integration specs: holders vs non-holders; a District Admin with ⛔ `district` → 403, naming another district → 403,
+        naming their own → their workers only; a worker moved between gate and read → the stale answer; Pariwar isolation; review 400
+        (shape) / 422 (both content codes) / 409 / 403 paths; the stored note is ciphertext (⛔ the plaintext in the row) and reads back
+        decrypted; audit lines written.
+- [ ] **Task 5 — admin UI (AC3, AC2)**
+  - [ ] 5.1 Route `/p/$pariwarId/field-workers/patterns`, opening on a `DistrictPicker` (the `AppealsPage.tsx` shape, `allowAll` for
+        a Pariwar-level reader); nav entry "Patterns to check" — with the open count from `GET /signals/count` (⛔ district) when it
+        answers 200, the plain link WITHOUT a count when it answers 403 (QE10 — ⛔ hidden); the queue (status filter; keyset "Show
+        more"; the worker's current state on each row); `WorkerSignals` panel in `WorkerDetail` beside `WorkerAppeals`; review form (outcome radio with ⛔ default,
+        context only for `has_reason`, note); the help line on both; the drill-down link only when `opens_member_lines` (I5).
+  - [ ] 5.2 Copy exactly as "Names" (en; admin is English-only — check `i18n-en.ts` is the only locale); microcopy gate + test.
+  - [ ] 5.3 Component tests incl. ⛔ pre-selected outcome; the Suspend / End actions unchanged after a review.
+- [ ] **Task 6 — fences and the doc (AC6, AC8)**
+  - [ ] 6.1 `apps/api/tests/unit/field-worker-signals-fence.test.ts` (I1 + I2, AC6 (a)) — prove RED with THREE mutants: a sweep import
+        of a command; `fieldWorker.suspendFieldWorker(` called by property access in the sweep; a `member-attribution/` src file naming
+        `field_worker_signals`. ⚠ The I1 half matches WRITE forms only (`INSERT INTO` / `UPDATE` / `DELETE FROM` on `events_log` /
+        `field_workers`) plus any `commands.ts` export name: the candidate SQL legitimately READS `field_workers`, and `lineFilterSql`
+        reads `events_log`.
+  - [ ] 6.2 `docs/field-worker-anti-fraud.md`.
+- [ ] **Task 7 — verification**
+  - [ ] 7.1 Typecheck, lint, every affected suite, the microcopy gate (`pnpm microcopy:test` — root gate, outside turbo), `ci:local` on
+        a fresh container ([[index_ci_and_db_tests]]); `git diff origin/main -- apps/api/src/modules/member-attribution` EMPTY (AC7).
+  - [ ] 7.2 Real-browser pass of the admin pages through the seeded launcher ([[project_admin_browser_pass_launcher]]): queue, panel,
+        review, a 409, a District Admin's view, the End dialog's two reasons.
+  - [ ] 7.3 Dev Record, File List, Change Log; row → review.
+- [ ] **Task 8 — landing records (AC10)** — only once landed.
+
+## Dev Notes
+
+### Current state (what exists, what this story changes, what must be preserved)
+
+- **Field-worker module** (`apps/api/src/modules/field-worker/`, 29 routes, `perWorker(key)` preHandlers): ADD three routes and two
+  keys; ⛔ change an existing route's gate, body or response — except the reason enums widening (AC5).
+- **Lifecycle primitive** (`packages/domain/src/field-worker/`): ADD two reason values; ⛔ change I7, the fold, the projector's actor
+  rule, any event shape beyond the enum.
+- **Attribution** (`member-attribution/`, `attribution-code/`): ADD `attribution-code/signals.ts` (read-only); ⛔ change capture,
+  resolve, the 201 / 422 / 409 answers or the rate limit.
+- **Jobs**: ADD one cron; ⛔ change existing crons or the shared pool.
+- **Must be preserved**: the reach fence's entries exactly as QE11 decides (A: exactly ONE new reviewed `ALLOWED` entry for the sweep;
+  B: the jobs door, the code-SMS entry removed) — ⛔ any other entry; `acceptsNewAttributions` (still no production caller —
+  ⛔ give it one here); the 13.4 drill-down's readers and audit; 13.1f undo / appeal behaviour for every existing reason.
+
+### Traps (TR)
+
+- **TR1 — ADD VALUE in one transaction.** The new values cannot be USED in the transaction that adds them; every pending migration runs
+  in one transaction. Migration B's CHECK must compare `state_reason_code::text IN (…)` (0204's form); ⛔ a seed or test fixture inside
+  a migration that inserts `'conduct'`. Values append ⇒ the TS tuple gets them LAST, after `died`.
+- **TR2 — ⚠ NOTHING fails to compile when the reasons grow.** `reasonLabel(code: string)` is a template `t()` — a missing label is a
+  runtime miss, ⛔ a type error. The guards are TESTS: `apps/admin/tests/field-worker-derive.test.ts` (`toEqual` map), the contracts sync
+  guard, the `enumsortorder` spec. Still grep every `switch` / `Record` over `FieldWorkerTerminateReason` and the full reason type
+  (admin, contracts, domain, events) and give each a real label; ⛔ a `default:` / `Partial`.
+- **TR3 — the 13.3b builders are positional and alias-bound** (F7: `LINE_FILTER_SQL` is `lineFilterSql('ma', '$3')`;
+  `IDENTITY_CHECKED_SQL` is bound to alias `k`, joined only by `stepsFromSql`). Call the FUNCTIONS with your own alias and placeholder
+  numbers, or export `brought-in.ts`'s private `judgedCtes` module-internally (⛔ through the barrel) — read `brought-in.ts`, which
+  already solved this for an aggregate; ⛔ copy-paste the SQL text (a second definition of "identity checked" breaks the LOCKSTEP pin).
+- **TR4 — ⛔ a fee-based ratio.** While the joining fee is optional (3.17; 3.19a), "fee not paid within 30 days" is high for honest
+  workers everywhere — a fee ratio would flag every worker in a fee-optional Pariwar. Identity checking is required regardless.
+- **TR5 — `captured_at` is the ASSISTED step, ⛔ Submit** (F4) — for rows written since 3.15; older rows carry the payment step's
+  time. `many_signups` counts captures (people who typed the code), which is the burst the epic means; `few_identity_checked` ages lines
+  by `captured_at` too.
+- **TR6 — the queue is a LIST, ⛔ per worker.** `perWorker(key)` resolves ONE worker's district. The queue uses the existing list gate
+  — `requirePermissionHook(deps, KEY, { resolveDimension: listGateDimension, resolveValue: listGateValue })` (`routes.ts`, `gate.ts`) —
+  which gates on the QUERY's `district` (F15): named ⇒ district-gated, the handler filters `fw.district = $district` on the worker's
+  CURRENT row; omitted ⇒ Pariwar-gated, so a District Admin gets 403. ⛔ "the caller's districts" — nothing enumerates them; ⛔ a
+  Pariwar-wide read for a District Admin ([[project_rbac_geo_scope_containment]]).
+- **TR7 — the jobs login is BYPASSRLS (F10, #83(b)).** RLS does ⛔ separate the sweep's Pariwars — its explicit `pariwar_id`
+  predicates and the composite FK do (I4). So the sweep / domain candidate legs run on the OWNER posture and are proven RED by mutating
+  the `pariwar_id` binding (#83(c)); a leg run as `twt_app` would pass with the predicate deleted. API-read legs run as the app role.
+  Grants: the migration grants `twt_app` only (the 0205 / 0234 precedent); the jobs login's grants are roster leg (c) (Row 26 / Row 51
+  pattern — BYPASSRLS does not waive a GRANT check).
+- **TR8 — the microcopy gate scans comments and test ids too** ([[project_microcopy_gate_scans_admin_code]]): ⛔ "report",
+  "recommended action", "candidate for suspension" in any admin file of this story — including a comment citing 13.4's ruling text or
+  this story's I3 (the `moderation-advice` rule scans `apps/admin/src/**`).
+- **TR9 — Markdown in JSDoc.** `**I1**` inside `/** */` can contain `**/` and close the comment ([[project_markdown_emphasis_closes_jsdoc]]).
+- **TR10 — vitest `-t` is a regex** ([[project_vitest_t_filter_regex_false_green]]): a test name with `(a)` matches nothing and passes
+  green — run fence legs by file.
+- **TR11 — IST.** Windows are instants (`now() - interval`), ⛔ IST dates; `AGE_DAYS` / `LOOKBACK_DAYS` as `interval 'N days'` on the DB
+  clock ([[project_ist_vs_utc_test_date_window]]); tests read `now()` from the DB.
+- **TR12 — the open count in the nav** is a read of patterns: gate it on `read_signals` through the same list gate as the queue (a
+  count for a NAMED district, or Pariwar-wide for a Pariwar-level holder) — ⛔ a Pariwar-wide count leaking other districts' activity
+  to a District Admin; the nav shows the plain link on 403 (QE10).
+- **TR13 — a move can commit between the gate and the read** (F18, `-447` item 1). Every per-worker signal handler re-qualifies the
+  worker by `gateDistrict(authorization)` inside its transaction, as `read-handlers.ts` does.
+- **TR14 — the note is PII-capable free text** (QE13, F17). Encrypt in the API handler (`encryptFieldWorkerField`) BEFORE the domain
+  write — the domain never sees plaintext; decrypt only inside the audited read; count length in CODE POINTS (`[...s].length`), ⛔
+  `.length`; ⛔ the note in any log line, error message or audit locator (13.1 I8).
+
+### Carried to other owners (KD)
+
+- **KD1 → Story 13.5:** after a pattern is reviewed `concern_confirmed` and/or a worker is ended `fraud_confirmed`, what is paid for
+  members who met both conditions, and for money already earned, is the Panel's (`-454` / `-442` (6) "not covered"; `-515` Q4 (b)).
+  ⭐ 13.5 must ⛔ read `field_worker_signals` (I2) — a withholding is a human, audited decision that 13.5's create-story designs and
+  routes. Trigger: 13.5 create-story.
+- **KD2 → Story 13.1e:** `field_worker_signals.note_ciphertext` is staff free text about a worker and may name them; the eight-year
+  removal must reach it by setting `note_ciphertext = NULL, note_scrubbed_at = now()` on the worker's reviewed rows (the CHECK already
+  admits that shape — I6). ⛔ delete (the no-delete trigger) and ⛔ an UPDATE this story's guard allows: 13.1e must REPLACE this
+  table's guard function to admit the scrub under its own writer variable, as it does for `field_workers`
+  ([[project_append_only_guard_names_erasure_columns]]). The outcome, the numbers and the reviewer stay. Recorded in `deferred-work.md`
+  AND as a dated POINTER on epics.md Story 13.1e (the 13.3 KD10 precedent). Trigger: 13.1e create-story.
+- **13.6-D1 (new, deferred-work):** IP and device patterns (QE1) — Panel (new purpose) + counsel (`-610`). Trigger: a ring the two
+  patterns missed, reported by an officer.
+
+### Testing standards
+
+Unit (vitest) per package; live-DB specs against a throwaway Postgres 16.16 container ([[index_ci_and_db_tests]]; ⛔ the shell's
+`:5432` — [[project_prepush_hook_inherits_5432]]); every new fence and guard leg proven RED by a named mutant, the mutant table in the
+Debug Log; ⛔ an assertion after a savepoint rollback ([[feedback_assertion_after_savepoint_rollback_is_vacuous]]); test-only DDL as a
+`pg_temp` clone ([[project_test_only_ddl_use_pg_temp_clone]]); admin component tests with Testing Library; `ci:local` 44/44 before review.
+
+### Previous-story and git intelligence
+
+- **13.4** (done, PR #388): the reach fence forced all code↔member SQL into `attribution-code/`; the microcopy gate rejected "report"
+  in copy, test ids and comments; `.strict()` snake_case wire; `withCompensatingAudit` for reads; mutants named per leg; a browser pass
+  found real defects. **13.1d**'s escalation sweep is the assistive-only job precedent. **13.1c / 13.1f** own the reason enums and the
+  CHECK (0203 / 0204, 0207, 0235). **3.15** built the assisted-code route this story leaves untouched.
+- Recent `main` commits are 3.19a / 3.19b landing records (member fee cards) — no overlap with this story's files. 6.22d (pushed,
+  unmerged, review) takes migrations 0241–0243, catalog 73–76 and decisions `-622`–`-624`; 11b.6 (local) takes decisions `-625`, `-626`:
+  whoever lands second renumbers at rebase.
+
+### Latest technical information
+
+- `@fastify/rate-limit` ^11 (`max` may be an async function of `(request, key)`) — ⛔ used here (QE3 A); recorded only so a later
+  QE3 B does not invent a second limiter. pg-boss crons as in `apps/jobs` today; Postgres 16 `ALTER TYPE … ADD VALUE` cannot run its
+  value in the same transaction (TR1). ⛔ new dependency.
+
+### Project Structure Notes
+
+- New: `packages/domain/migrations/02NN_field-worker-reason-conduct.sql`, `02NN_field-worker-signals.sql` (+ the CHECK replace — its own
+  file or with the table; ⛔ with the ADD VALUE); `packages/domain/src/schema/field_worker_signals.ts`;
+  `packages/domain/src/attribution-code/signals.ts`; `packages/domain/src/field-worker/signals.ts`;
+  `apps/api/src/modules/field-worker/signal-handlers.ts`; `apps/jobs/src/scheduler/field-worker-signal-sweep.ts`;
+  `apps/admin/src/modules/field-workers/{SignalsPage,WorkerSignals,SignalReviewForm}.tsx`; `apps/api/tests/unit/field-worker-signals-fence.test.ts`;
+  `docs/field-worker-anti-fraud.md`.
+- Variances: ONE list, in AC7 — recorded in the author-commit and the epics / PRD / architecture annotations.
+
+### References
+
+- `_bmad-output/planning-artifacts/epics.md` — Story 13.6 (incl. its C4 blocks, the 13.1f C3 pointer, the `-554` item 9 carry, the
+  3.15 P2 note); Stories 13.1c, 13.1f, 13.4, 13.5, 10.10, 10.11.
+- PRD `prds/prd-TWT-2026-05-22/prd.md` — FR-86, FR-53, FR-84, FR-85 (+ annotations), FR-56 / FR-57, FR-89, the risk table.
+- `architecture.md` — §2.1 threat actors (*"Field-worker fraud rings"*), §2.6 RBAC, §2.7 PII tiers (⛔ IP tier), §2.11 rate limiting,
+  cross-cutting #1 / #2 / #14 (*"no punitive auto-action"*).
+- UX spec Stance #4 / #5 (*"Staff-discretionary … not auto-suspend"*).
+- `deferred-work.md` — 3.15 D3, 13.1 C4, 13.1c C2 / C3, 13.1f C3. Roster `docs/launch-gate-inventory/inventory-roster.md` Rows 48, 50, 52.
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-11-07-story-13-1c-field-worker-lifecycle.md` (Q4 C's cost cites
+  this story; §0 *"Not asked here … the conduct and fraud reasons"*).
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
+
+### Change Log
+
+| Version | Date | Change |
+|---|---|---|
+| v1.0 | 2026-12-24 | Created by `bmad-create-story 13.6` in its own worktree at `2962f5d28` (three read-only research passes: governance trail, code substrate, planning docs). QE1–QE12 and PQ1–PQ4 PROPOSED; row backlog → ready-for-dev; ⛔ decision entry, ⛔ note, ⛔ code. Not validated. |
+| v1.1 | 2026-12-24 | Validated once by a fresh-context read-only checker (checklist + footguns #1–#25, #80–#92): 2 critical, 11 should-fix, 7 nits — ALL applied. C1 the sweep's tenant legs run on the OWNER posture (the jobs login is BYPASSRLS — I4, TR7, AC6 (c)); C2 a Row 50 dated line amends the terminate gate by name (the End dialog offers the two reasons on merge — F2, AC9). New QE11 (jobs door vs a second fence entry), QE12 (suspended `under_review` workers swept; open patterns survive state changes), PQ5 (who reads a recorded finding; is the worker told — QE8 split); the review route moved under the worker; `GET /signals/count` + `opens_member_lines`; catalog +1 per bump (72 → 73); PQ1 costs (held credit with no end; B / C narrow `-454` Q1 A); PQ3 cites `-454` Q3 A; the reason change sites named, TR2 corrected (a template `t()`, ⛔ a compile break); teardowns; zero audit on a quiet tick; the denominator's cost; a bad threshold skips one cron. |
+| v1.2 | 2026-12-24 | Validated a second time (`bmad-create-story validate 13.6`; three fresh-context read-only checkers — code facts at the pin, the governance trail, footguns #26–#79 — plus the parent's own check; every critical re-verified in code or the log by the parent): 6 critical, 17 should-fix, 3 nit groups — ALL applied (BigDev: *"all"*). Critical: PQ1 is a CONFIRM of ratified `-454` Q1 A (*"any ending"*; Consequence 1 *"13.6 no longer asks it"*) — the *"reasons on record today are neutral"* quote was the 13.1c note's Q3, ⛔ Q1; *"the worker is told of every act"* was false (`-465` Q3 A covers an ending, an undo and an appeal's outcome — ⛔ a suspension) → PQ5 gains the suspension question (option D); the queue / count use the existing list gate per NAMED district (F15 — a District Admin naming none is 403); the note is `note_ciphertext` (Tier-1, code points — F17; new QE13, a named departure from 13.1 QE12 / I8); `openSignals` uses `assertPariwarScopeSet` (F16 — `assertTxBoundScope` is module-private, the reach fence); decision floor `-626` (11b.6 holds `-625`). Also: new PQ6 (the two labels — the `died` / `-454` Q5 A precedent); new QE14 (a bad config value skips AND unschedules one cron); QE11 re-ranked (13.2 C4 prescribes the `ALLOWED` entry); the Pariwar source `findSignalPariwars`; F7 / TR3 builders as functions; holder-at-capture join; 400 vs 422; two existing legs that refuse `conduct`; KD2 vs the guard / CHECK (`note_scrubbed_at`; 13.1e replaces the guard; epics 13.1e pointer); the stale-gate re-check (F18, TR13); I1 keyed on export names incl. property access, I2's allow-list completed; teardowns beside `field_worker_visit_plans`; QE9's arm left to the Panel; ONE variance list (epic, PRD FR-86 / FR-53, architecture); IPs in 30-day platform logs (`-610` A); `-465` Q1 B in the Policy meaning; `-464` AD11; Row 26 line; Row 50 amended in the author-commit; nits. |
+| v1.3 | 2026-12-24 | Task 0.1 DONE (origin/main unmoved at `2962f5d28`; floors re-derived over every ref and worktree — decision `-627` (re-checked before Task 0.3: 11b.6 took `-626` the same day), migration ≥ `0244`, catalog 72 / 76, roster ≥ 76; ⛔ newer ruling or note touches 13.6; Niyamavali SILENT on field workers — §8.5 governs members, ⛔ a conflict). Task 0.2 DONE: BigDev answered QE1–QE14, every one A (recommended), recorded verbatim under Task 0.2 — ⛔ #86(a) re-run needed. ⛔ decision entry yet (Task 0.3 next), ⛔ note, ⛔ code. |

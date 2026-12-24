@@ -14,6 +14,11 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **13.6-CR1-W6 — `refresh()` re-reads every loaded page.** After one review on page N, N audited decrypting reads fire. Trigger: an audit-volume complaint, or a page cap above 25.
 - **13.6-CR1-W7 — test mobiles.** `return-refusal.spec.ts` / `conduct-endings.spec.ts` draw 5-digit random mobiles; the new cross-tenant bar turns a collision, or a conduct-ended row left by a crashed run, into a spurious 409. Trigger: the first flake.
 - **13.6-CR1-W8 — sweep alarm volume until Row 26.** The production jobs login has no grant on `field_worker_signals` (recorded: Row 26 / Row 76 (c)); each Pariwar's tick raises a `warn` with `code:42501`. Trigger: Row 26 closes — or short-circuit after the first 42501 sooner.
+- **13.6-CR2-W1 — millisecond truncation.** `findSignalCandidates` round-trips `window_to` through a JS `Date`; a review floor in the same millisecond as `now()` collapses `window_from` and `window_to` to equal ms and fails `field_worker_signals_window_check` (23514). Trigger: the first such failed tick — truncate both sides in SQL (`date_trunc('milliseconds', …)`).
+- **13.6-CR2-W2 — the locked review form.** After a retryable failure the note is locked (one idempotency key per attempt) so fixing a typo means Cancel, which discards the text. Trigger: a complaint — a "keep my text on Cancel" is a design call.
+- **13.6-CR2-W3 — the count route's limiter.** `signals/count` shares the `read` budget; officers behind one NAT can 429 and the nav falls back to the plain link. Trigger: the first seen 429 — a dedicated named limit.
+- **13.6-CR2-W4 — pin `fw.actions.end.barred` literally.** The test checks the real `t()` text, not drift from the Panel's `-631` sentence. Trigger: BigDev reads the copy.
+- **13.6-CR2-W5 — 0247 guard (d) and a stepped-back clock.** A DB node whose `now()` is below the pattern's `opened_at` refuses a legitimate review with a raw P0001 (500, retryable). Trigger: an NTP step or failover; the next attempt after the clock passes succeeds.
 
 ## Deferred from: story 13-6-field-worker-anti-fraud-throttling-assistive-not-auto-punitive-invariant (create-story, 2026-12-24, on `story/13-6-field-worker-anti-fraud-throttling`, ⛔ landed; under [Decision 2026-12-24-628](../../.decision-log.md#decision-2026-12-24-628))
 

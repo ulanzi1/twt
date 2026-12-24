@@ -21,8 +21,6 @@
 // (sessions revoked, rejoin locked 12 months) — never a generic "are you sure?".
 
 import {
-  EVIDENCE_REF_KINDS,
-  EVIDENCE_REF_PATTERN,
   MODERATION_DECISION_NOTE_MAX_CHARS,
   MODERATION_ESCALATION_MAX_CHARS,
   MODERATION_ESCALATION_MIN_CHARS,
@@ -35,6 +33,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { moderationEn as t } from './i18n-en.js';
+import { TerminationGroundsFields, validateTerminationGrounds, type EvidenceRefRow } from './TerminationGroundsFields.js';
 
 // Re-exported, NOT re-declared (review follow-up). This was a hand-copied `4_000` under a comment
 // saying it "mirrors the contracts DTO" — a duplication-by-value with no sync-guard, in the very
@@ -68,15 +67,6 @@ export interface ModerationSubmit {
   evidenceRefs?: EvidenceRefDto[];
   /** The recorded reason for invoking the immediate-termination exception (AC8). */
   immediateTerminationReason?: string;
-}
-
-/** Normalize for the anti-restatement compare — mirrors the domain's `normalizeEscalationPart`. */
-function normalizeForCompare(value: string): string {
-  return value
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
 }
 
 export interface ModerationStripProps {
@@ -174,9 +164,9 @@ export function ModerationStrip({
   // submit payload). Review follow-up: rows were previously keyed by array INDEX, which React can
   // misassociate across add/remove (removing a middle row shifts every later row's index, so React
   // reuses that DOM node's live input state for a different row's data — a textbook index-as-key
-  // bug, especially costly here since every row holds live user-typed text).
-  const nextEvidenceRowKey = useRef(0);
-  const [evidenceRefs, setEvidenceRefs] = useState<(EvidenceRefDto & { key: number })[]>([]);
+  // bug, especially costly here since every row holds live user-typed text). The key counter lives
+  // in `TerminationGroundsFields` (Story 6.22d, DL6 A), which adds the rows.
+  const [evidenceRefs, setEvidenceRefs] = useState<EvidenceRefRow[]>([]);
   const [immediateReason, setImmediateReason] = useState('');
   // ⚠ Which CONTROL an error belongs to, not just its text (review follow-up: the render sites
   // previously matched on `validationError === t.reasonRequiredError`-style string identity, which
@@ -265,25 +255,14 @@ export function ModerationStrip({
   // — an operator editing a field between opening the dialog and clicking Confirm could send an
   // already-invalid value. Not a security gap (the server re-validates and 422s), but this closes
   // the gap between "the client validated" and "the client actually sent what it validated."
-  const validateEscalationGroup = (): string | null => {
-    const a = escalationInadequacy.trim();
-    const b = escalationProportionality.trim();
-    if (a === '' || b === '') return t.escalationRequiredError;
-    if (a.length < MODERATION_ESCALATION_MIN_CHARS || b.length < MODERATION_ESCALATION_MIN_CHARS) {
-      return t.escalationTooShortError;
-    }
-    if (normalizeForCompare(a) === normalizeForCompare(b)) return t.escalationRestatementError;
-    // Every reference must be an identifier. ⛔ A prose `ref` is REJECTED, never truncated — a
-    // truncation would silently store a prefix of the prose the rule exists to keep out.
-    if (evidenceRefs.some((r) => r.ref.trim() === '' || !EVIDENCE_REF_PATTERN.test(r.ref.trim()))) {
-      return t.evidenceInvalidError;
-    }
-    // A (kind, ref) pair listed twice pads the record with a redundant entry — reject rather than
-    // silently store both.
-    const evidenceKeys = evidenceRefs.map((r) => `${r.kind}:${r.ref.trim()}`);
-    if (new Set(evidenceKeys).size !== evidenceKeys.length) return t.evidenceDuplicateError;
-    return null;
-  };
+  // The checks themselves live in `validateTerminationGrounds` (Story 6.22d, DL6 A — extracted with
+  // the fields, unchanged).
+  const validateEscalationGroup = (): string | null =>
+    validateTerminationGrounds({
+      inadequacy: escalationInadequacy,
+      proportionality: escalationProportionality,
+      evidenceRefs,
+    });
 
   /** Validate, then open the confirmation modal. */
   const requestSubmit = (): void => {
@@ -502,141 +481,21 @@ export function ModerationStrip({
           </div>
 
           {/*
-            ── Story 10.20 (AC6) — the two-part escalation justification, `terminate` ONLY ────────
-            ⛔ TWO SEPARATE CONTROLS with no copy-across affordance and no shared state. `epics.md`
-            requires the parts be separately answerable and neither pre-filled from the other, and a
-            single control (or a "same as above" button) defeats that at the layer the operator
-            actually touches. Pinned by a RENDER test, not only a view-model test — the
-            `epics.md:3729` finding against Story 10.10 was that "AC9's prose reached nobody because
-            tests asserted the view-model and never the render".
+            ── Story 10.20 (AC6/AC4) — the two-part escalation justification and the evidence
+            REFERENCES, `terminate` ONLY. Extracted into `TerminationGroundsFields` (Story 6.22d,
+            DL6 A) — the fraud register's Impose form asks for the same grounds.
           */}
           {action === 'terminate' && (
-            <fieldset
-              className="flex flex-col gap-2 rounded border p-2"
-              data-testid="moderation-escalation"
-            >
-              <legend className="px-1 text-xs font-semibold">{t.escalationHeading}</legend>
-              <p className="text-xs opacity-70">{t.escalationIntro}</p>
-
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium" htmlFor="moderation-escalation-inadequacy">
-                  {t.escalationInadequacyLabel}
-                  <span aria-hidden> *</span>
-                </label>
-                <textarea
-                  id="moderation-escalation-inadequacy"
-                  data-testid="moderation-escalation-inadequacy"
-                  className="rounded border p-1 text-sm"
-                  maxLength={MODERATION_ESCALATION_MAX_CHARS}
-                  placeholder={t.escalationInadequacyPlaceholder}
-                  value={escalationInadequacy}
-                  disabled={processing}
-                  onChange={(e) => {
-                    setEscalationInadequacy(e.target.value);
-                    setValidationError(null);
-                  }}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label
-                  className="text-xs font-medium"
-                  htmlFor="moderation-escalation-proportionality"
-                >
-                  {t.escalationProportionalityLabel}
-                  <span aria-hidden> *</span>
-                </label>
-                <textarea
-                  id="moderation-escalation-proportionality"
-                  data-testid="moderation-escalation-proportionality"
-                  className="rounded border p-1 text-sm"
-                  maxLength={MODERATION_ESCALATION_MAX_CHARS}
-                  placeholder={t.escalationProportionalityPlaceholder}
-                  value={escalationProportionality}
-                  disabled={processing}
-                  onChange={(e) => {
-                    setEscalationProportionality(e.target.value);
-                    setValidationError(null);
-                  }}
-                />
-              </div>
-            </fieldset>
-          )}
-
-          {/*
-            ── Story 10.20 (AC4) — evidence REFERENCES ───────────────────────────────────────────
-            ⛔ NOT a free-text evidence box. Each row is a bounded `kind` plus a restricted-charset
-            `ref`, so prose is UNREPRESENTABLE rather than merely discouraged.
-          */}
-          {action === 'terminate' && (
-            <fieldset className="flex flex-col gap-2 rounded border p-2" data-testid="moderation-evidence">
-              <legend className="px-1 text-xs font-semibold">{t.evidenceHeading}</legend>
-              <p className="text-xs opacity-70">{t.evidenceIntro}</p>
-              {evidenceRefs.map((row, i) => (
-                <div key={row.key} className="flex flex-wrap items-end gap-2">
-                  <label className="sr-only" htmlFor={`moderation-evidence-kind-${i}`}>
-                    {t.evidenceKindLabel}
-                  </label>
-                  <select
-                    id={`moderation-evidence-kind-${i}`}
-                    data-testid={`moderation-evidence-kind-${i}`}
-                    className="rounded border p-1 text-sm"
-                    value={row.kind}
-                    disabled={processing}
-                    onChange={(e) => {
-                      const kind = e.target.value as EvidenceRefDto['kind'];
-                      setEvidenceRefs((prev) => prev.map((r, j) => (j === i ? { ...r, kind } : r)));
-                      setValidationError(null);
-                    }}
-                  >
-                    {EVIDENCE_REF_KINDS.map((k) => (
-                      <option key={k} value={k}>
-                        {t.evidenceKinds[k] ?? k}
-                      </option>
-                    ))}
-                  </select>
-                  <label className="sr-only" htmlFor={`moderation-evidence-ref-${i}`}>
-                    {t.evidenceRefLabel}
-                  </label>
-                  <input
-                    id={`moderation-evidence-ref-${i}`}
-                    data-testid={`moderation-evidence-ref-${i}`}
-                    className="rounded border p-1 text-sm"
-                    placeholder={t.evidenceRefPlaceholder}
-                    value={row.ref}
-                    disabled={processing}
-                    onChange={(e) => {
-                      const ref = e.target.value;
-                      setEvidenceRefs((prev) => prev.map((r, j) => (j === i ? { ...r, ref } : r)));
-                      setValidationError(null);
-                    }}
-                  />
-                  <button
-                    type="button"
-                    data-testid={`moderation-evidence-remove-${i}`}
-                    className="rounded border px-2 py-1 text-xs"
-                    disabled={processing}
-                    onClick={() => setEvidenceRefs((prev) => prev.filter((_, j) => j !== i))}
-                  >
-                    {t.evidenceRemove}
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                data-testid="moderation-evidence-add"
-                className="self-start rounded border px-2 py-1 text-xs"
-                disabled={processing}
-                onClick={() =>
-                  setEvidenceRefs((prev) => [
-                    ...prev,
-                    { key: nextEvidenceRowKey.current++, kind: 'complaint', ref: '' },
-                  ])
-                }
-              >
-                {t.evidenceAdd}
-              </button>
-            </fieldset>
+            <TerminationGroundsFields
+              inadequacy={escalationInadequacy}
+              onInadequacyChange={setEscalationInadequacy}
+              proportionality={escalationProportionality}
+              onProportionalityChange={setEscalationProportionality}
+              evidenceRefs={evidenceRefs}
+              onEvidenceRefsChange={setEvidenceRefs}
+              disabled={processing}
+              onEdit={() => setValidationError(null)}
+            />
           )}
 
           {/*

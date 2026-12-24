@@ -1,6 +1,6 @@
 # Trustee Panel — field workers: when the system notices an unusual pattern, and two new reasons for ending a worker (six questions)
 
-> **Status: WRITTEN 2026-12-24, ⛔ NOT SENT** (BigDev sends). Written for Story 13.6 under decision `2026-12-24-627` (author-commit) item 16 —
+> **Status: WRITTEN 2026-12-24, ⛔ NOT SENT** (BigDev sends). Written for Story 13.6 under decision `2026-12-24-628` (author-commit) item 16 —
 > six questions. **None of them blocks the build**: Story 13.6 is built with option A of each. Questions 1, 2, 3, 5 and 6 decide when two things
 > may be USED on a real worker — the two new reasons for ending a worker, and an officer recording what they found about a pattern. Question 4 is a
 > confirm that blocks nothing.
@@ -12,7 +12,7 @@
 (Q1, Q2), what one officer is told about a person by another officer's record (Q3, Q5), who may act (Q4), what a person is told (Q5), and a new
 reason a person can be ended for, with a label that follows them (Q6) (template §0: *"what the Trust DISCLOSES about a person, or to whom"*,
 *"what the Trust OWES"*, *"a ratified clause that must be … narrowed"*). **Q1 is a confirm**: you have already ruled it; we ask only because four of
-our own earlier records read your ruling more narrowly than its words. **Split out and not asked (ours, decided in `-627`):** which patterns the
+our own earlier records read your ruling more narrowly than its words. **Split out and not asked (ours, decided in `-628`):** which patterns the
 system looks for and at what numbers, where they are kept, how the hourly check runs, how the officer's note is protected — none of it changes what
 a person is owed or told. They are listed under "For your information"; say if you disagree with any.
 
@@ -133,7 +133,7 @@ appealed under Q1. If you want a higher bar for "fraud", C is the one that sets 
   finding about a real worker, until you answer Q1 (confirm), Q2, Q3, Q5 and Q6 and any work they need is scheduled. Q4 blocks nothing.
 - **If nothing is decided:** the reasons and the patterns stay built and unused. Workers are ended only for the neutral reasons, as today.
 
-**For your information — decided by us (`-627`), no answer needed (say if you disagree):**
+**For your information — decided by us (`-628`), no answer needed (say if you disagree):**
 - **What the system looks for — two patterns only:** *"Many people used this worker's code in a short time"* (20 or more in 24 hours), and
   *"Few of the people who used this worker's code have had their identity checked"* (of 20 or more people who used it 30–90 days ago, fewer than
   1 in 4 checked). These numbers are a first setting, changed by us with a release; FR-86 says *"set by trustee"* — tell us if you want to set them.
@@ -261,7 +261,7 @@ and officers should be reminded to tell a worker when they are suspended, which 
 
 - **Ending reasons today:** `left_voluntarily`, `inactive`, `registered_in_error`, `died` (the master tuple in `packages/domain/src/schema/
   field_workers.ts`; the terminate subset in `field-worker/events.ts`). The End dialog (`WorkerActions.tsx`) offers every value of the contracts'
-  terminate tuple — so a new reason is OFFERED the moment it is added (hence the hold on roster Row 50, `-627` item 17).
+  terminate tuple — so a new reason is OFFERED the moment it is added (hence the hold on roster Row 50, `-628` item 17).
 - **Undo and appeal apply no reason filter** (`undoFieldWorkerEnding`, the ending-appeal commands) — Q1 A and Q2 A are what is built.
 - **The returning-number line** (the register handler → `findEndedFieldWorkersByMobileIndex` → 409 with `{ field_worker_id, ended_on,
   reason_code }`, rendered by `RegisterFieldWorkerPage.tsx` through `reasonLabel`) shows any reason — Q3 A is what is built.
@@ -286,7 +286,7 @@ grep -c 'for as long as the ending could be undone (with no time limit, for ever
 grep -c 'Tell the worker. If they disagree, they can appeal.' .decision-log.md
 grep -c 'only a new decision of yours restores the worker' .decision-log.md
 grep -c 'The code is accepted like any other' .decision-log.md
-grep -n '^### Decision .*-627:' .decision-log.md
+grep -n '^### Decision .*-628:' .decision-log.md
 # the author records (E2)
 grep -c 'whether it reaches a conduct ending is NOT ruled' _bmad-output/planning-artifacts/epics.md
 grep -c 'Whether an undo or an appeal reaches an ending for conduct' _bmad-output/implementation-artifacts/deferred-work.md

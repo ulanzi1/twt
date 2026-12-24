@@ -14,7 +14,7 @@ prepended / edited and every numeric pointer rots ([[feedback_story_validate_foo
 item id ("3.15 D3", "13.1f C3"); the ledger by row key; roster by row + leg. Code is cited by FUNCTION; a `:line` is a hint only.
 
 NUMBER FLOORS (2026-12-24; re-grep at Task 0.1 over EVERY local branch AND worktree — `git show <branch>:.decision-log.md`, #88(a)):
-next decision ≥ `-627` (`-621` on main; `-622`–`-624` on `story/6-22d-…` (pushed as `origin/story/6-22d-…`, unmerged); `-625`, `-626` on the
+next decision ≥ `-629` — this story's own decision is `-628` (`-621` on main; `-622`–`-624` on `story/6-22d-…` (pushed as `origin/story/6-22d-…`, unmerged); `-625`–`-627` on the
 UNPUSHED `story/11b-6-in-memoriam-roll-…` (its own worktree, ⛔ migration, ⛔ key)); `PERMISSION_CATALOG_VERSION` 72 (107 keys) on
 main, 76 (111) on 6.22d ⇒ this story's TWO keys in ONE bump make 73 / 109 if it lands first, 77 / 113 if 6.22d lands first (one
 bump = +1 version however many keys — 13.4 went 69 → 70 for two; 6.22d's 72 → 76 is its own exception, recorded in its `-622`); highest migration on
@@ -599,19 +599,19 @@ confirmed" — ⛔ as binding on workers.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — governance first (AC9)**
-  - [ ] 0.1 `git fetch origin`; re-pin if `origin/main` moved (`git merge-base --is-ancestor 2962f5d28 HEAD`); re-derive the NUMBER
+- [x] **Task 0 — governance first (AC9)**
+  - [x] 0.1 `git fetch origin`; re-pin if `origin/main` moved (`git merge-base --is-ancestor 2962f5d28 HEAD`); re-derive the NUMBER
         FLOORS over every branch and worktree; re-check F1–F18 BY FUNCTION; re-quote every decision above by id + item; grep
         `.decision-log.md` and every `trustee-panel-routing-note-*` newer than `-626` for 13.6 / conduct / fraud / field-worker credit
         (#15, #23); the Niyamavali check (Policy meaning) — record the result there.
         **DONE 2026-12-24:** `git fetch origin` — `origin/main` = `2962f5d28` = the pin (unmoved; ⛔ re-pin); floors unchanged —
-        decision `-621` main, `-624` 6.22d (local + origin), `-625` 11b.6 (local worktree) — and `-626`, which 11b.6 committed LATER the same day (its follow-up note ruled), re-checked before Task 0.3 ⇒ next `-627`; migration `0240` main,
+        decision `-621` main, `-624` 6.22d (local + origin), `-625` 11b.6 (local worktree) — and `-626`, which 11b.6 committed LATER the same day (its follow-up note ruled), re-checked before Task 0.3 ⇒ next `-627` — ⚠ 11b.6 then committed its OWN `-627` eighty seconds before this story's (both unpushed), so this story's decision was renumbered `-628` (BigDev, Task 0.3 below); migration `0240` main,
         `0243` 6.22d ⇒ ≥ `0244`; catalog 72 (every worktree but 6.22d's 76); roster Row 74 main, Row 75 6.22d ⇒ ≥ 76. F1–F18 verified
         at this pin earlier the same day by the v1.2 validate (main unmoved ⇒ still true). Decisions re-quoted by id + item in the same
         pass. Newer than `-621`: `-622`–`-626` (`-626` = 11b.6's follow-up note: designation asked at registration — it names field-worker registration DRAFTS, handed to row `13-9`, ⛔ 13.6) and the routing notes of 2026-12-20 (3.19a), 2026-12-23 (6.22d member ban), 2026-12-24
         (11b.6 ×2) — ⛔ mention of field workers, 13.6, conduct / fraud reasons, FR-86 or throttling (one `-62x` line names the
         field-worker SMS outbox `0206` as an outbox precedent only). Niyamavali: SILENT on field workers (Policy meaning).
-  - [ ] 0.2 Ask BigDev QE1–QE14 (AskUserQuestion, the recommended option first, each option's cost in the question itself); record
+  - [x] 0.2 Ask BigDev QE1–QE14 (AskUserQuestion, the recommended option first, each option's cost in the question itself); record
         the selected labels verbatim in a "Task 0.2 — answers" block. If any answer departs from A, re-run the whole story for "as
         built" sentences that describe the other option (#86(a)) BEFORE Task 0.3.
         **Task 0.2 — answers (BigDev, 2026-12-24, AskUserQuestion, four dialogs; labels verbatim):** QE1 *"A: two, no IP/device
@@ -622,17 +622,29 @@ confirmed" — ⛔ as binding on workers.
         nav (Recommended)"*; QE11 *"A: one allow-list entry (Recommended)"*; QE12 *"A: active + under_review (Recommended)"*; QE13
         *"A: required, encrypted (Recommended)"*; QE14 *"A: skip this cron only (Recommended)"*. Every answer is A ⇒ ⛔ "as built"
         sentence describes another option; ⛔ #86(a) re-run needed.
-  - [ ] 0.3 Write the author-commit decision (next free id ≥ `-627`) recording QE1–QE14, the ONE variance list of AC7 (epic, PRD
+  - [x] 0.3 Write the author-commit decision (next free id ≥ `-627` at the time; recorded as **`-628`** after 11b.6's own `-627` — see the DONE line below) recording QE1–QE14, the ONE variance list of AC7 (epic, PRD
         FR-86 / FR-53, architecture threat table), the departure from 13.1 QE12 / I8 (QE13 A), the departure from `boot.ts`'s throw
         (QE14 A), that `GET /signals/count` is ⛔ audited and why, that holding leg (a) on the PQ1 CONFIRM is BigDev's prudential
         choice, and that it *"AMENDS Row 50 … BY NAME"* (AC9); commit it ALONE.
-  - [ ] 0.4 Write `trustee-panel-routing-note-2026-12-XX-story-13-6-conduct-endings.md` from the TEMPLATE (§0 run per question; THE ONE
+        **DONE 2026-12-24:** decision **`2026-12-24-628`** (author-commit) committed ALONE — first as `-627` (`bc29ca92f`); 11b.6 had
+        committed its own `-627` (`be4bc0ae2`) eighty seconds earlier, both unpushed; BigDev: *"Renumber 13.6 to -628 now (Recommended)"* —
+        renumbered in one fix-forward records commit before the note was sent (the entry's Status line says so). It AMENDS Row 50 by name
+        (item 17), names the QE13 / QE14 departures and the ONE variance list (item 15).
+  - [x] 0.4 Write `trustee-panel-routing-note-2026-12-XX-story-13-6-conduct-endings.md` from the TEMPLATE (§0 run per question; THE ONE
         FACT first; honest cost per option; evidence last; the TOLD block); commit it ALONE; BigDev sends ([[feedback_shown_to_panel_means_sent]]).
-  - [ ] 0.5 Records, each in its own commit: the roster row (AC9 legs (a)–(c)) + Row 48 (i) dated line + Row 26 dated line (the
+        **DONE 2026-12-24:** `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-24-13-6-field-worker-patterns-and-conduct-endings.md`
+        committed ALONE (`f93377b93`) — six questions (Q1 a CONFIRM; Q4 non-blocking); E4 run at writing (one grep fixed for the
+        original's bold). **WRITTEN, ⛔ SENT** — BigDev sends ([[feedback_shown_to_panel_means_sent]]).
+  - [x] 0.5 Records, each in its own commit: the roster row (AC9 legs (a)–(c)) + Row 48 (i) dated line + Row 26 dated line (the
         sweep's grants); `deferred-work.md` (13.1 C4, 13.1c C2, 13.1f C3 dated lines worded as AC9; 3.15 D3 "ruled out — on the
         branch"; 13.6-D1; KD1; KD2); the Row 50 dated line amending its gate by name (AC9 — #90(a)); row `13-6a-…` (if QE9 A) with its
         epics stub; the epics Story 13.6 VARIANCE annotation + the 3.15 P2 discharge line; the epics Story 13.1e POINTER (KD2); the PRD
         FR-86 / FR-53 and architecture threat-table annotations (AC7); this story's version line.
+        **DONE 2026-12-24, each its own commit:** roster Row 76 + Row 48 (i) + Row 26 lines (`93eaf39c0`); Row 50 AMENDED by name
+        (`c163751e7`); `deferred-work.md` 13.6-D1 / KD1 / KD2 + dated lines on 3.15 D3, 13.1 C4, 13.1c C2, 13.1f C3 (`8cd93cbd6`); row
+        `13-6a-field-worker-marks-a-person-unreachable` + its epics stub (`0b1ef4d3c`); epics 13.6 VARIANCE + 3.15 P2 discharge + 13.1e
+        POINTER (`3901e0d16`); PRD FR-86 / FR-53 + architecture annotations (`03944bafa`); then the `-627` → `-628` renumber and this
+        version line (story v1.4).
 - [ ] **Task 1 — the two reasons (AC5)**
   - [ ] 1.1 Migration A: the two `ADD VALUE IF NOT EXISTS` (own file). Migration B: replace `field_workers_state_reason_subset` from
         0204's body. ⚠ The migrator runs every pending file in ONE transaction: B compares `::text`, ⛔ an enum literal (TR1).
@@ -880,3 +892,4 @@ Debug Log; ⛔ an assertion after a savepoint rollback ([[feedback_assertion_aft
 | v1.1 | 2026-12-24 | Validated once by a fresh-context read-only checker (checklist + footguns #1–#25, #80–#92): 2 critical, 11 should-fix, 7 nits — ALL applied. C1 the sweep's tenant legs run on the OWNER posture (the jobs login is BYPASSRLS — I4, TR7, AC6 (c)); C2 a Row 50 dated line amends the terminate gate by name (the End dialog offers the two reasons on merge — F2, AC9). New QE11 (jobs door vs a second fence entry), QE12 (suspended `under_review` workers swept; open patterns survive state changes), PQ5 (who reads a recorded finding; is the worker told — QE8 split); the review route moved under the worker; `GET /signals/count` + `opens_member_lines`; catalog +1 per bump (72 → 73); PQ1 costs (held credit with no end; B / C narrow `-454` Q1 A); PQ3 cites `-454` Q3 A; the reason change sites named, TR2 corrected (a template `t()`, ⛔ a compile break); teardowns; zero audit on a quiet tick; the denominator's cost; a bad threshold skips one cron. |
 | v1.2 | 2026-12-24 | Validated a second time (`bmad-create-story validate 13.6`; three fresh-context read-only checkers — code facts at the pin, the governance trail, footguns #26–#79 — plus the parent's own check; every critical re-verified in code or the log by the parent): 6 critical, 17 should-fix, 3 nit groups — ALL applied (BigDev: *"all"*). Critical: PQ1 is a CONFIRM of ratified `-454` Q1 A (*"any ending"*; Consequence 1 *"13.6 no longer asks it"*) — the *"reasons on record today are neutral"* quote was the 13.1c note's Q3, ⛔ Q1; *"the worker is told of every act"* was false (`-465` Q3 A covers an ending, an undo and an appeal's outcome — ⛔ a suspension) → PQ5 gains the suspension question (option D); the queue / count use the existing list gate per NAMED district (F15 — a District Admin naming none is 403); the note is `note_ciphertext` (Tier-1, code points — F17; new QE13, a named departure from 13.1 QE12 / I8); `openSignals` uses `assertPariwarScopeSet` (F16 — `assertTxBoundScope` is module-private, the reach fence); decision floor `-626` (11b.6 holds `-625`). Also: new PQ6 (the two labels — the `died` / `-454` Q5 A precedent); new QE14 (a bad config value skips AND unschedules one cron); QE11 re-ranked (13.2 C4 prescribes the `ALLOWED` entry); the Pariwar source `findSignalPariwars`; F7 / TR3 builders as functions; holder-at-capture join; 400 vs 422; two existing legs that refuse `conduct`; KD2 vs the guard / CHECK (`note_scrubbed_at`; 13.1e replaces the guard; epics 13.1e pointer); the stale-gate re-check (F18, TR13); I1 keyed on export names incl. property access, I2's allow-list completed; teardowns beside `field_worker_visit_plans`; QE9's arm left to the Panel; ONE variance list (epic, PRD FR-86 / FR-53, architecture); IPs in 30-day platform logs (`-610` A); `-465` Q1 B in the Policy meaning; `-464` AD11; Row 26 line; Row 50 amended in the author-commit; nits. |
 | v1.3 | 2026-12-24 | Task 0.1 DONE (origin/main unmoved at `2962f5d28`; floors re-derived over every ref and worktree — decision `-627` (re-checked before Task 0.3: 11b.6 took `-626` the same day), migration ≥ `0244`, catalog 72 / 76, roster ≥ 76; ⛔ newer ruling or note touches 13.6; Niyamavali SILENT on field workers — §8.5 governs members, ⛔ a conflict). Task 0.2 DONE: BigDev answered QE1–QE14, every one A (recommended), recorded verbatim under Task 0.2 — ⛔ #86(a) re-run needed. ⛔ decision entry yet (Task 0.3 next), ⛔ note, ⛔ code. |
+| v1.4 | 2026-12-24 | Task 0 DONE. 0.3: decision `2026-12-24-628` (author-commit, QE1–QE14 all A) committed alone — first numbered `-627`, renumbered after 11b.6's own `-627` (committed 80 s earlier, both unpushed; BigDev: renumber now) in one fix-forward commit across the decision, note, roster, deferred-work, epics, PRD, architecture and this story. 0.4: the Panel note (six questions) committed alone, WRITTEN, ⛔ sent. 0.5: roster Row 76 (+ Row 48 (i), Row 26 lines), Row 50 amended by name, deferred-work (13.6-D1, KD1, KD2; 3.15 D3 ruled out on the branch; 13.1 C4, 13.1c C2, 13.1f C3), row `13-6a` + stub, epics variance / P2 discharge / 13.1e pointer, PRD + architecture annotations — each its own commit. Row stays ready-for-dev; Task 1 (code) may start. ⛔ code, ⛔ pushed. |

@@ -40,11 +40,18 @@ const MONTH_YEAR = /^(\d{4})-(0[1-9]|1[0-2])$/;
  * `YYYY-MM` → the month and year in the page's language — `मार्च 2026` / `March 2026` — by the platform's month names
  * (`Intl`, UTC, so no time zone can move the month). ⛔ No copy key: month names are ⛔ not Trust wording (`-627`
  * item 13). Latin digits (operational data). `null` for anything that is not a `YYYY-MM`.
+ *
+ * ⚠ THE YEAR IS THE YEAR SUPPLIED (code review round 1, CR1-P6): `Date.UTC(year, …)` maps years 0–99 to 1900–1999,
+ * so it is ⛔ used for the year — `setUTCFullYear` sets it exactly. Year 0000 has ⛔ no faithful rendering (the calendar
+ * `Intl` writes has no year 0 and would print "1", meaning 1 BC, with no era) ⇒ `null`, left out like any absent detail.
  */
 export function formatMonthYear(ym: string, locale: Locale): string | null {
   const m = MONTH_YEAR.exec(ym);
   if (m === null) return null;
-  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
+  const year = Number(m[1]);
+  if (year === 0) return null;
+  const date = new Date(Date.UTC(2000, Number(m[2]) - 1, 1));
+  date.setUTCFullYear(year);
   return new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN-u-nu-latn' : 'en-IN', {
     month: 'long',
     year: 'numeric',

@@ -29,6 +29,20 @@ describe('the month and year — the platform’s month names, ⛔ no copy key, 
     expect(formatMonthYear('2026-12', 'hi')).not.toMatch(/[०-९]/);
   });
 
+  // ⭐ Code review round 1, CR1-P6: `Date.UTC(year, …)` maps years 0–99 to 1900–1999, so an accepted `0099-03` was
+  // published as "March 1999" — the renderer CHANGED the data. Every year 0001–9999 is now the year it was given.
+  // ⚠ Year 0000 has ⛔ no faithful rendering (the calendar `Intl` writes has no year 0 — it prints "1", meaning 1 BC,
+  // with ⛔ no era) ⇒ `null`, and the line leaves the date out like any absent detail.
+  it('the year is the year SUPPLIED — ⛔ never shifted into the 1900s (CR1-P6)', () => {
+    expect(formatMonthYear('0099-03', 'en')).toBe('March 99');
+    expect(formatMonthYear('0099-03', 'hi')).toBe('मार्च 99');
+    expect(formatMonthYear('0001-01', 'en')).toBe('January 1');
+    expect(formatMonthYear('0100-12', 'en')).toBe('December 100');
+    expect(formatMonthYear('1999-03', 'en')).toBe('March 1999');
+    expect(formatMonthYear('9999-12', 'en')).toBe('December 9999');
+    expect(formatMonthYear('0000-05', 'en')).toBeNull();
+  });
+
   it('anything that is not `YYYY-MM` is `null` — a full date included', () => {
     for (const bad of ['2026-03-14', '2026-13', '2026-00', '2026', '', 'March 2026']) {
       expect(formatMonthYear(bad, 'en'), bad).toBeNull();

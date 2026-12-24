@@ -155,6 +155,46 @@ describe.skipIf(!hasDatabase)('public In Memoriam route (Story 11b.6)', { timeou
     }
   });
 
+  // ⭐ Story 3.20 (AC7; `-627` item 14's read) — the designation recorded at or before the drive's close, through the SAME visible-text
+  // normaliser as the other details. Seeded RAW (as the superuser — the app rule would have normalised it already), so the
+  // handler's own normalisation is what is tested.
+  it('⭐ Story 3.20 — the designation on the wire (the drive-close instant); invisible-only ⇒ absent; bidi removed; joiners kept', async () => {
+    const t = await createTestApp();
+    try {
+      const ZWJ = String.fromCharCode(0x200d);
+      const ZWSP = String.fromCharCode(0x200b);
+      const RLO = String.fromCharCode(0x202e);
+      const PRAGYA = `प्रज्${ZWJ}ञा प्रधानाध्यापक`;
+      const { pariwarId, memberIds } = await seedDrives(t, [
+        { legalName: 'Asha Verma', district: 'Jaipur', poolState: 'closed', authorised: true },
+        { legalName: 'Bina Rao', district: 'Kota', poolState: 'live', authorised: true },
+        { legalName: 'Chhaya Jain', district: 'Ajmer', poolState: 'live', authorised: true },
+        { legalName: 'Divya Singh', district: 'Alwar', poolState: 'live', authorised: true },
+      ]);
+      const designate = (memberId: string, designation: string, ago: string) =>
+        exec(
+          t,
+          `INSERT INTO member_designations (designation_id, member_id, pariwar_id, designation, created_at) VALUES ($1, $2, $3, $4, now() - $5::interval)`,
+          [randomUUID(), memberId, pariwarId, designation, ago],
+        );
+      // Asha: a value as at the close (5 days old), and a NEWER one recorded after the drive closed (1 day — the fixture closes 2 days ago).
+      await designate(memberIds[0]!, 'सहायक अध्यापक', '5 days');
+      await designate(memberIds[0]!, 'प्रधानाध्यापक', '1 day');
+      await designate(memberIds[1]!, `Head${RLO} Teacher`, '5 days');
+      await designate(memberIds[2]!, `${ZWSP}${ZWSP}`, '5 days');
+      await designate(memberIds[3]!, PRAGYA, '5 days');
+      const res = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) });
+      expect(res.statusCode).toBe(200);
+      const byName = new Map(PublicInMemoriamResponse.parse(res.json()).items.map((i) => [i.name, i] as const));
+      expect(byName.get('Asha Verma')).toEqual({ name: 'Asha Verma', district: 'Jaipur', designation: 'सहायक अध्यापक' });
+      expect(byName.get('Bina Rao')).toEqual({ name: 'Bina Rao', district: 'Kota', designation: 'Head Teacher' });
+      expect(byName.get('Chhaya Jain')).toEqual({ name: 'Chhaya Jain', district: 'Ajmer' });
+      expect(byName.get('Divya Singh')).toEqual({ name: 'Divya Singh', district: 'Alwar', designation: PRAGYA });
+    } finally {
+      await teardown(t);
+    }
+  });
+
   it('`-625` Q2 B — the Pariwar’s name form: shielded ⇒ first name + initial; a MONONYM under it is LEFT OUT, shown whole under full name', async () => {
     const t = await createTestApp();
     try {

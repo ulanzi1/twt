@@ -74,6 +74,7 @@ import { MAX_DERIVED_DRIVE_TARGET_INR, type DriveTargetVisibility } from './driv
 import { resolveDriveTargetVisibility } from './drive-target-policy.js';
 import { poolIndexFromLetterCodeOrNull } from './naming.js';
 import { claims } from '../schema/claims.js';
+import { memberDesignations } from '../schema/member_designations.js';
 import { memberKycProfiles } from '../schema/member_kyc_profiles.js';
 import { memberPostings } from '../schema/member_postings.js';
 import { memberPoolAssignments } from '../schema/member_pool_assignments.js';
@@ -566,6 +567,28 @@ export const DECEASED_WORKPLACE_NAME = (now: Date) => sql<string | null>`(
        AND p.pariwar_id = "claims"."pariwar_id"
        AND p.created_at <= COALESCE(${DRIVE_CLOSED_AT(now)}, ${now})
      ORDER BY p.created_at DESC, p.posting_id DESC
+     LIMIT 1
+  )`;
+
+/**
+ * ⭐ THE DECEASED MEMBER'S DESIGNATION — Story 3.20 (AC7; DL7 A), the one selection `2026-12-24-627` item 14 owed to row `3-20`;
+ * Trustee-ratified `2026-12-24-625` Q3 (*"… + designation"*), collected at registration per `2026-12-24-626` F1. Public on In
+ * Memoriam ONLY (the directory, `/sahyog` and the Sahyog Vivran page keep excluding it).
+ *
+ * ⭐ THE DISTRICT'S INSTANT — the newest designation RECORDED at or before `COALESCE(DRIVE_CLOSED_AT(now), now)`, the instant
+ * {@link DECEASED_DISTRICT} / {@link DECEASED_WORKPLACE_NAME} freeze against ("CHANGE ONE, CHECK THE OTHER"): a designation
+ * recorded after a drive closed never rewrites an already-published line. Correlated to the bare `"claims"` (⛔ aliased —
+ * 11b.6 Trap 1). Its own fragment (this file's standing rule) — a designation is ⛔ a posting fact.
+ * An erased value (NULL — 3.12 RTBF, DL5 A) or ⛔ row ⇒ NULL ⇒ the line shows ⛔ designation (`-625`'s designation half is true
+ * ONLY for members who have a stored value).
+ */
+export const DECEASED_DESIGNATION = (now: Date) => sql<string | null>`(
+    SELECT d.designation
+      FROM ${memberDesignations} d
+     WHERE d.member_id = "claims"."deceased_member_id"
+       AND d.pariwar_id = "claims"."pariwar_id"
+       AND d.created_at <= COALESCE(${DRIVE_CLOSED_AT(now)}, ${now})
+     ORDER BY d.created_at DESC, d.designation_id DESC
      LIMIT 1
   )`;
 
@@ -1461,6 +1484,8 @@ export interface InMemoriamRollEntry {
   district: string | null;
   /** The school / office on the SAME posting; `null` = none on it. */
   workplaceName: string | null;
+  /** The designation as at the same instant (Story 3.20, {@link DECEASED_DESIGNATION}); `null` = none recorded, or erased. */
+  designation: string | null;
   /** The drive claim's CURRENT ACCEPTED certificate date, CIPHERTEXT (`YYYY-MM-DD` inside); `null` = none accepted. */
   certificateDateCiphertext: string | null;
 }
@@ -1523,6 +1548,7 @@ export async function listInMemoriamRoll(
       nameCiphertext: memberKycProfiles.nameCiphertext,
       district: DECEASED_DISTRICT(now).as('district'),
       workplaceName: DECEASED_WORKPLACE_NAME(now).as('workplace_name'),
+      designation: DECEASED_DESIGNATION(now).as('designation'),
       certificateDateCiphertext: ACCEPTED_CERTIFICATE_DATE_CIPHERTEXT.as('certificate_date_ciphertext'),
     })
     .from(pools)
@@ -1569,6 +1595,7 @@ export async function listInMemoriamRoll(
       nameCiphertext: r.nameCiphertext,
       district: r.district,
       workplaceName: r.workplaceName,
+      designation: r.designation,
       certificateDateCiphertext: r.certificateDateCiphertext,
     })),
     hasMore: rows.length > pageSize,

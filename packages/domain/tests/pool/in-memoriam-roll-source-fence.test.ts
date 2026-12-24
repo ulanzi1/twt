@@ -225,6 +225,8 @@ describe('Story 11b.6 AC1 — the In Memoriam roll never reads members.state or 
       `${ROOT_FILE}#NO_LATER_ALIVE_FINDING`,
       `${ROOT_FILE}#DECEASED_DISTRICT`,
       `${ROOT_FILE}#DECEASED_WORKPLACE_NAME`,
+      // Story 3.20 (AC7) — the designation read; `member_designations` / `memberDesignations` do ⛔ match the `members` regex.
+      `${ROOT_FILE}#DECEASED_DESIGNATION`,
       `${ROOT_FILE}#DRIVE_CLOSED_AT`,
       'claim/public-certificate-date.ts#ACCEPTED_CERTIFICATE_DATE_CIPHERTEXT',
       'claim/death-certificate-approval.ts#currentDeathCertificateUploadIdSql',
@@ -235,6 +237,7 @@ describe('Story 11b.6 AC1 — the In Memoriam roll never reads members.state or 
     expect(c.code.get(`${ROOT_FILE}#${ROOT_FUNCTION}`)).toMatch(/memberKycProfiles/);
     expect(c.code.get(`${ROOT_FILE}#NO_LATER_ALIVE_FINDING`)).toMatch(/claim_fraud_investigation_steps/);
     expect(c.leaves.map((l) => l.file)).toContain('schema/pools.ts');
+    expect(c.leaves.map((l) => l.file)).toContain('schema/member_designations.ts');
     // The overlay's signature was read from the file, ⛔ guessed.
     expect(OVERLAY.names).toEqual(expect.arrayContaining(['evaluateAccountOverlay', 'listAccountFrozenMemberIds']));
     expect(OVERLAY.literals).toEqual(expect.arrayContaining(['claim.intake_initiated', 'claim.settled']));

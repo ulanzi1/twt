@@ -699,12 +699,15 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
             // absent; bidi embedding / override / isolate controls removed; the joiners (U+200C / U+200D) KEPT.
             const district = entry.district === null ? null : normalisePublicName(entry.district);
             const workplaceName = entry.workplaceName === null ? null : normalisePublicName(entry.workplaceName);
+            const designation = entry.designation === null ? null : normalisePublicName(entry.designation);
             return {
               name,
               ...(district ? { district } : {}),
               ...(deathMonthYear === null ? {} : { deathMonthYear }),
               ...(workplaceName ? { workplaceName } : {}),
-              // ⚠ `designation` — ⛔ no storage yet; row `3-20` owes the read (`-626` dated line). Absent for all.
+              // ⭐ 2026-12-24 (Story 3.20, AC7; `-627` item 14's read DISCHARGED): the designation recorded at or before the drive's
+              // close (`DECEASED_DESIGNATION`, the district's instant) — the workplace's exact pattern; absent when none or erased.
+              ...(designation ? { designation } : {}),
             };
           },
         );

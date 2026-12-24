@@ -52,6 +52,8 @@ export const PublicInMemoriamEntry = z
     /**
      * The designation (`-626` F1, asked at registration). ⚠ ⛔ No storage exists yet — row `3-20` owes the read — so
      * this key is ABSENT for every entry until then (`-626` dated line: "show when present").
+     * ⭐ 2026-12-24 (dated line, Story 3.20): filled from `member_designations` by row `3-20` — the designation recorded at or
+     * before the drive's close (`DECEASED_DESIGNATION`); still ABSENT when none was recorded or it was erased.
      */
     designation: z.string().min(1).optional(),
   })

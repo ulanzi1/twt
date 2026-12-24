@@ -1532,7 +1532,9 @@ surfaces:
           ⭐ RULED (`2026-12-24-625` Q3; `2026-12-24-626` F1: asked at registration) and ⚠ ABSENT for every entry until a
           value is stored: ⛔ no storage exists yet — row `3-20-designation-asked-at-registration` OWES the one read
           (`-626` dated line, "show when present"). ⛔ Never a placeholder. (`-132` cl.3 / `-133` cl.1: never an RBAC
-          scope — untouched.)
+          scope — untouched.) ⭐ 2026-12-24 (dated line, Story 3.20): filled from `member_designations` by row `3-20` —
+          the designation recorded at or before the drive's close (`DECEASED_DESIGNATION`, the district's instant); still
+          absent when none was recorded or it was erased.
 
 # ── The escalation ledger (AC8) ──────────────────────────────────────────────
 # One entry per visibility ESCALATION (a field moving toward `public`), each

@@ -230,9 +230,16 @@ describe.skipIf(!hasDatabase)('In Memoriam roll (Story 11b.6)', () => {
       const { tx } = getTx();
       const { a, b } = await seedTwoRolls(tx);
       // ⛔ No `enterAppScope`: the superuser bypasses RLS, so ONLY the read's explicit `pariwar_id` predicates isolate.
+      // Story 3.20 — a designation row for A's member under PARIWAR_B, NEWER than A's own: only `d.pariwar_id = claims.pariwar_id`
+      // keeps it off A's line.
+      await tx.insert(schema.memberDesignations).values([
+        { memberId: ids.memberId(a), pariwarId: A, designation: 'Clerk', createdAt: new Date(NOW.getTime() - 30 * 86_400_000) },
+        { memberId: ids.memberId(a), pariwarId: ids.pariwarId(PARIWAR_B), designation: 'Other Pariwar', createdAt: new Date(NOW.getTime() - 86_400_000) },
+      ]);
       const pageA = await poolDomain.listInMemoriamRoll(tx, A, { limit: 50, now: NOW });
       const pageB = await poolDomain.listInMemoriamRoll(tx, ids.pariwarId(PARIWAR_B), { limit: 50, now: NOW });
       expect(pageA.entries.map((e) => e.deceasedMemberId as string)).toEqual([a]);
+      expect(pageA.entries[0]?.designation).toBe('Clerk');
       expect(pageB.entries.map((e) => e.deceasedMemberId as string)).toEqual([b]);
       expect(pageA.hasMore).toBe(false);
     });
@@ -437,6 +444,7 @@ describe.skipIf(!hasDatabase)('In Memoriam roll (Story 11b.6)', () => {
         nameCiphertext: `enc:v1:name-of-${m.memberId}`,
         district: 'Ajmer',
         workplaceName: null,
+        designation: null,
         certificateDateCiphertext: null,
       });
     });
@@ -494,6 +502,52 @@ describe.skipIf(!hasDatabase)('In Memoriam roll (Story 11b.6)', () => {
       const moved = page.entries.find((e) => e.deceasedMemberId === movedOn.memberId);
       expect(moved?.district).toBe('Kota');
       expect(moved?.workplaceName).toBeNull();
+    });
+
+    // ── Story 3.20 (AC7; DL7 A) — the designation, as at the drive's close instant (the district's) ──────────────────────
+    const designate = (tx: Db, pariwarId: string, memberId: string, designation: string, daysAgo: number) =>
+      tx.insert(schema.memberDesignations).values({
+        memberId: ids.memberId(memberId),
+        pariwarId: ids.pariwarId(pariwarId),
+        designation,
+        createdAt: new Date(NOW.getTime() - daysAgo * 86_400_000),
+      });
+
+    it('Story 3.20 — a recorded designation shows; the NEWER of two wins; ⛔ one recorded AFTER a closed drive closed', async () => {
+      const { client, tx } = getTx();
+      const tc = await seedPinnedTc(tx, PARIWAR_A);
+      const live = await seedListed(tx, tc, { poolState: 'live' });
+      await designate(tx, PARIWAR_A, live.memberId, 'सहायक अध्यापक', 30);
+      await designate(tx, PARIWAR_A, live.memberId, 'प्रधानाध्यापक', 1);
+      const closed = await seedListed(tx, tc, { poolState: 'closed' });
+      await seedEvent(tx, PARIWAR_A, {
+        streamId: closed.poolId,
+        eventType: 'pool.closed',
+        eventVersion: 3,
+        occurredAt: new Date(NOW.getTime() - 10 * 86_400_000),
+        payload: {},
+      });
+      await designate(tx, PARIWAR_A, closed.memberId, 'Clerk', 30);
+      await designate(tx, PARIWAR_A, closed.memberId, 'Head Clerk', 1); // recorded after the close
+      const none = await seedListed(tx, tc, { poolState: 'live' });
+      const page = await roll(client, tx);
+      const by = (id: string) => page.entries.find((e) => e.deceasedMemberId === id);
+      expect(by(live.memberId)?.designation).toBe('प्रधानाध्यापक');
+      expect(by(closed.memberId)?.designation).toBe('Clerk');
+      expect(by(none.memberId)?.designation).toBeNull();
+    });
+
+    it('Story 3.20 — an ERASED designation (NULL, RTBF) is absent — ⛔ an older value shown in its place', async () => {
+      const { client, tx } = getTx();
+      const tc = await seedPinnedTc(tx, PARIWAR_A);
+      const m = await seedListed(tx, tc);
+      await designate(tx, PARIWAR_A, m.memberId, 'Clerk', 30);
+      await designate(tx, PARIWAR_A, m.memberId, 'Head Clerk', 5);
+      // control: before the erasure the newer value shows
+      expect((await roll(client, tx)).entries.find((e) => e.deceasedMemberId === m.memberId)?.designation).toBe('Head Clerk');
+      await client.query('RESET ROLE');
+      await client.query(`UPDATE member_designations SET designation = NULL WHERE member_id = $1 AND designation IS NOT NULL`, [m.memberId]);
+      expect((await roll(client, tx)).entries.find((e) => e.deceasedMemberId === m.memberId)?.designation).toBeNull();
     });
 
     it("the drive claim's CURRENT ACCEPTED certificate date is carried; a rejected one is not", async () => {

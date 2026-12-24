@@ -3406,6 +3406,8 @@ export const fieldWorkerMoveRequestKey = (pariwarId: string, moveRequestId: stri
 export const fieldWorkerNoticesKey = (pariwarId: string) => [...fieldWorkersRoot(pariwarId), 'notices'] as const;
 /** Story 13.1f — the appeal lists, the eligible list and one worker's appeals. */
 export const fieldWorkerEndingAppealsRoot = (pariwarId: string) => [...fieldWorkersRoot(pariwarId), 'ending-appeals'] as const;
+/** Story 13.6 — the patterns to check (the queue, the count, a worker's panel). */
+export const fieldWorkerSignalsRoot = (pariwarId: string) => [...fieldWorkersRoot(pariwarId), 'signals'] as const;
 /** Story 13.1c — one worker's log (the history panel). */
 export const fieldWorkerLogKey = (pariwarId: string, fieldWorkerId: string) => [...fieldWorkersRoot(pariwarId), 'log', fieldWorkerId] as const;
 
@@ -3952,5 +3954,50 @@ export function useAppendBreachEntry(incidentId: string) {
         void qc.invalidateQueries({ queryKey: breachDetailKey(incidentId) });
       }
     },
+  });
+}
+
+// ── Story 13.6 — the patterns to check. Each read decrypts names and notes behind an audit line a page: `gcTime: 0`, ⛔ refetch on focus
+// or reconnect (an audited read only on an officer's act — 13.1a CR2). The count is NOT audited but follows the same rule. ──
+
+/** The queue — `district` null is the whole Pariwar (a District Admin is refused 403 there: the page says to choose a district). */
+export function useFieldWorkerSignals(pariwarId: string, district: string | null, status: import('./client.js').FieldWorkerSignalStatusFilter) {
+  return useInfiniteQuery({
+    queryKey: [...fieldWorkerSignalsRoot(pariwarId), 'list', district, status] as const,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.listFieldWorkerSignals(pariwarId, { ...(district !== null ? { district } : {}), status, ...(pageParam !== undefined ? { cursor: pageParam } : {}) }),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+}
+
+/** The whole-Pariwar OPEN count for the nav (QE10 A) — a 403 (a District Admin) leaves the plain link. */
+export function useFieldWorkerSignalsCount(pariwarId: string) {
+  return useQuery({
+    queryKey: [...fieldWorkerSignalsRoot(pariwarId), 'count'] as const,
+    queryFn: () => api.countFieldWorkerSignals(pariwarId),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+}
+
+/** One worker's patterns (the panel on the worker's page). */
+export function useFieldWorkerSignalsOf(pariwarId: string, fieldWorkerId: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: [...fieldWorkerSignalsRoot(pariwarId), 'of', fieldWorkerId] as const,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => api.listFieldWorkerSignalsOf(pariwarId, fieldWorkerId, pageParam !== undefined ? { cursor: pageParam } : {}),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    enabled,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
   });
 }

@@ -39,6 +39,9 @@ const reactivateFieldWorker = vi.fn();
 const terminateFieldWorker = vi.fn();
 const getFieldWorkerLog = vi.fn();
 const readFieldWorkerCode = vi.fn();
+// Story 13.6 — the worker's patterns panel (beside the appeals) and its review.
+const listFieldWorkerSignalsOf = vi.fn();
+const reviewFieldWorkerSignal = vi.fn();
 vi.mock('../src/api/client.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
@@ -52,6 +55,8 @@ vi.mock('../src/api/client.js', async (importOriginal) => {
     terminateFieldWorker: (...a: unknown[]) => terminateFieldWorker(...a),
     getFieldWorkerLog: (...a: unknown[]) => getFieldWorkerLog(...a),
     readFieldWorkerCode: (...a: unknown[]) => readFieldWorkerCode(...a),
+    listFieldWorkerSignalsOf: (...a: unknown[]) => listFieldWorkerSignalsOf(...a),
+    reviewFieldWorkerSignal: (...a: unknown[]) => reviewFieldWorkerSignal(...a),
   };
 });
 
@@ -90,7 +95,8 @@ const result = (o: Partial<{ district: string; current_state: State; state_reaso
 
 let state: State = 'active';
 beforeEach(() => {
-  for (const fn of [listFieldWorkers, getFieldWorkerIdentity, getFieldWorkerDistricts, moveFieldWorker, suspendFieldWorker, reactivateFieldWorker, terminateFieldWorker, getFieldWorkerLog, readFieldWorkerCode]) fn.mockReset();
+  for (const fn of [listFieldWorkers, getFieldWorkerIdentity, getFieldWorkerDistricts, moveFieldWorker, suspendFieldWorker, reactivateFieldWorker, terminateFieldWorker, getFieldWorkerLog, readFieldWorkerCode, listFieldWorkerSignalsOf, reviewFieldWorkerSignal]) fn.mockReset();
+  listFieldWorkerSignalsOf.mockResolvedValue({ items: [], next_cursor: null, opens_member_lines: false });
   state = 'active';
   where = 'Patna';
   getFieldWorkerDistricts.mockResolvedValue({ districts: ['Gaya', 'Nalanda', 'Patna'], districts_truncated: false });
@@ -238,6 +244,44 @@ describe('End’s confirm (AD8; -454 Q4 A, Q5 A)', () => {
     fireEvent.click(confirm());
     await waitFor(() => expect(terminateFieldWorker).toHaveBeenCalledTimes(1));
     expect(terminateFieldWorker).toHaveBeenCalledWith(P, W, { reason_code: 'died', ended_on: '2026-11-05', expected_state_event_version: SHOWN_VERSION }, expect.any(String));
+  });
+});
+
+// Story 13.6 (AC3; I1) — recording what was found about a pattern does NOTHING to the worker's acts: the same buttons, End's reason select
+// starts EMPTY (⛔ a pre-selected reason), and ⛔ an act is called.
+describe('AC3 — after a review on the worker’s page, Suspend and End are unchanged', () => {
+  it('reviews "The concern is confirmed", then: the same acts; End opens with NO reason chosen; ⛔ suspend / terminate called', async () => {
+    const open = {
+      signal_id: '00000000-0000-4000-8000-0000000000a1',
+      field_worker_id: W,
+      field_worker_name: 'Ramesh Kumar',
+      field_worker_state: 'active',
+      district: 'Patna',
+      kind: 'many_signups',
+      window_from: '2026-12-23T04:30:00.000Z',
+      window_to: '2026-12-24T04:30:00.000Z',
+      observed: 25,
+      checked: null,
+      threshold: { count: 20, percent: null },
+      opened_at: '2026-12-24T04:41:00.000Z',
+      status: 'open',
+      review: null,
+    };
+    listFieldWorkerSignalsOf.mockResolvedValue({ items: [open], next_cursor: null, opens_member_lines: false });
+    reviewFieldWorkerSignal.mockResolvedValue({ signal_id: open.signal_id, status: 'reviewed', outcome: 'concern_confirmed', reviewed_at: '2026-12-24T06:00:00.000Z' });
+    await openWorker('active');
+    const before = actButtons();
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    fireEvent.click(screen.getByTestId('fw-signal-outcome-concern_confirmed'));
+    fireEvent.change(screen.getByTestId('fw-signal-note'), { target: { value: 'Checked with the school.' } });
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    await waitFor(() => expect(screen.getByTestId('fw-worker-signals-outcome').textContent).toBe('Saved. The concern is confirmed.'));
+    expect(actButtons()).toEqual(before);
+    fireEvent.click(screen.getByTestId('fw-act-end'));
+    expect((screen.getByTestId('fw-act-reason') as HTMLSelectElement).value).toBe('');
+    expect(confirm().disabled).toBe(true);
+    expect(suspendFieldWorker).not.toHaveBeenCalled();
+    expect(terminateFieldWorker).not.toHaveBeenCalled();
   });
 });
 

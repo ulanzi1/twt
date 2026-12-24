@@ -29,7 +29,7 @@ export interface Guidance {
 }
 
 /** Where the admin was when the server refused — the 403 line says what THAT action needs (review CR11). */
-export type Surface = 'register' | 'approvals' | 'find' | 'code' | 'history' | 'requests' | 'appeals' | 'broughtIn' | 'broughtInWorker';
+export type Surface = 'register' | 'approvals' | 'find' | 'code' | 'history' | 'requests' | 'appeals' | 'broughtIn' | 'broughtInWorker' | 'signals';
 
 const NO_ACCESS_KEY: Record<Surface, string> = {
   register: 'fw.noAccessRegister',
@@ -42,6 +42,8 @@ const NO_ACCESS_KEY: Record<Surface, string> = {
   // Story 13.4 (RP5) — a District Admin who chose the whole Pariwar or another district; the worker page is the Pariwar Admin's (F3 A).
   broughtIn: 'fw.broughtIn.noAccess',
   broughtInWorker: 'fw.broughtIn.worker.noAccess',
+  // Story 13.6 — a District Admin who chose all districts, or a district they do not manage (the list gate — TR6).
+  signals: 'fw.signals.noAccess',
 };
 
 const BY_CODE: Record<string, () => Guidance> = {
@@ -100,6 +102,12 @@ const BY_CODE: Record<string, () => Guidance> = {
   // or confirmed fraud, in any Pariwar. On the mobile field (a refusal ABOUT the number — R3-2's rule); ⛔ retryable ("Try again" would
   // promise what only the Panel can give), ⛔ the reason, date or Pariwar (the server sends none).
   'field_worker.return_needs_panel_decision': () => ({ text: t('fw.err.returnNeedsPanel'), field: 'mobile' }),
+  // Story 13.6 (AC3) — the review of a pattern. A second review (another officer got there first) and a pattern that is gone are STALE:
+  // the lists are refreshed and the line says so; the two content refusals belong to the form.
+  'field_worker.signal_note_invalid': () => ({ text: t('fw.err.signalNoteInvalid') }),
+  'field_worker.signal_context_invalid': () => ({ text: t('fw.err.signalContextInvalid') }),
+  'field_worker.signal_already_reviewed': () => ({ text: t('fw.err.signalAlreadyReviewed'), stale: true }),
+  'field_worker.signal_not_found': () => ({ text: t('fw.err.signalNotFound'), stale: true }),
 };
 
 /** Story 13.1d — the acts on a move request (AD10). */

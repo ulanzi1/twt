@@ -52,6 +52,7 @@ import { FieldWorkerBroughtInRoute } from './routes/FieldWorkerBroughtInRoute.js
 import { FieldWorkerBroughtInWorkerRoute } from './routes/FieldWorkerBroughtInWorkerRoute.js';
 import { FieldWorkerFindRoute } from './routes/FieldWorkerFindRoute.js';
 import { FieldWorkerAppealsRoute } from './routes/FieldWorkerAppealsRoute.js';
+import { FieldWorkerSignalsRoute } from './routes/FieldWorkerSignalsRoute.js';
 import { FieldWorkerMoveRequestsRoute } from './routes/FieldWorkerMoveRequestsRoute.js';
 import { FieldWorkerRegisterRoute } from './routes/FieldWorkerRegisterRoute.js';
 import { SurveysRoute } from './routes/SurveysRoute.js';
@@ -309,6 +310,13 @@ const fieldWorkersBroughtInWorkerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$pariwarId/field-workers/$fieldWorkerId/brought-in',
   component: FieldWorkerBroughtInWorkerRoute,
+});
+
+// Story 13.6 — "Patterns to check" (a static segment, beside the others).
+const fieldWorkersSignalsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/p/$pariwarId/field-workers/patterns',
+  component: FieldWorkerSignalsRoute,
 });
 
 // Story 10.15 — the tenant-scoped survey/poll console (list + authoring editor + the aggregate
@@ -595,6 +603,7 @@ const routeTree = rootRoute.addChildren([
   fieldWorkersRequestsRoute,
   fieldWorkersAppealsRoute,
   fieldWorkersBroughtInRoute,
+  fieldWorkersSignalsRoute,
   fieldWorkersBroughtInWorkerRoute,
   surveysRoute,
   reportsRoute,

@@ -13,6 +13,9 @@ export { MoveRequestsPage } from './MoveRequestsPage.js';
 export { MembersBroughtInPage } from './MembersBroughtInPage.js';
 export { WorkerBroughtInPage } from './WorkerBroughtInPage.js';
 export { RegisterFieldWorkerPage } from './RegisterFieldWorkerPage.js';
+// Story 13.6 — "Patterns to check": the queue, and the panel on a worker's page.
+export { SignalsPage } from './SignalsPage.js';
+export { WorkerSignals } from './WorkerSignals.js';
 export { WorkerActions } from './WorkerActions.js';
 export { WorkerDetail, type WorkerSummary } from './WorkerDetail.js';
 export { WorkerHistory } from './WorkerHistory.js';

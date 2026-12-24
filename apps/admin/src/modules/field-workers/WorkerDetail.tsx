@@ -22,6 +22,7 @@ import { codeSmsLine, fieldWorkerGuidance, formatIstDate, needsSignIn, stateLabe
 import { resolveEn as t } from './i18n-en.js';
 import { useSignInRedirect } from './sign-in.js';
 import { WorkerAppeals } from './WorkerAppeals.js';
+import { WorkerSignals } from './WorkerSignals.js';
 
 export interface WorkerDetailProps {
   pariwarId: string;
@@ -126,6 +127,8 @@ export function WorkerDetail({ pariwarId, fieldWorkerId, onClose, surface = 'app
           </dl>
           {children?.(w.name, { current_state: w.current_state, district: w.district, created_at: w.created_at, state_event_version: w.state_event_version })}
           {surface === 'find' && <WorkerAppeals key={fieldWorkerId} pariwarId={pariwarId} fieldWorkerId={fieldWorkerId} worker={w} name={w.name} />}
+          {/* Story 13.6 (AC3) — the worker's patterns to check, beside the appeals. Recording a finding does nothing to the worker (I1). */}
+          {surface === 'find' && <WorkerSignals key={`signals-${fieldWorkerId}`} pariwarId={pariwarId} fieldWorkerId={fieldWorkerId} />}
         </>
       )}
       <button type="button" className="self-start text-sm underline" onClick={close} data-testid="fw-detail-close">

@@ -34,7 +34,7 @@ describe('the copy (i18n-en.ts)', () => {
   it('every key resolves with its parameters and leaves no stray brace', () => {
     expect(FIELD_WORKER_EN_KEYS.length).toBeGreaterThan(40);
     // Story 13.1c's keys add `district`, `role`, `from` and `to`; Story 13.1d's `count` and `state`.
-    const params = { n: 3, name: 'Asha', id: 'x', date: '4 Nov 2026', code: 'c', spelled: '1 2 3', reason: 'because', seconds: 60, district: 'Gaya', role: 'District Admin', from: 'Patna', to: 'Gaya', count: 2, state: 'Active', via: 'By phone', act: 'Allow' }; // Story 13.1f adds `via`; round 2 chunk D (R2D-15) adds `act`
+    const params = { n: 3, name: 'Asha', id: 'x', date: '4 Nov 2026', code: 'c', spelled: '1 2 3', reason: 'because', seconds: 60, district: 'Gaya', role: 'District Admin', from: 'Patna', to: 'Gaya', count: 2, state: 'Active', via: 'By phone', act: 'Allow', observed: 25, checked: 2, percent: 25, outcome: 'Partly explained', by: 'Meera', context: 'A crowded area' }; // Story 13.1f adds `via`; round 2 chunk D (R2D-15) adds `act`; Story 13.6 the pattern numbers and the review line
     for (const key of FIELD_WORKER_EN_KEYS) {
       const text = t(key, params);
       expect(text, key).not.toMatch(/[{}]/);
@@ -118,6 +118,11 @@ describe('fieldWorkerGuidance — every code of AC11 (a), (b), (c)', () => {
     [409, 'field_worker.number_belongs_to_member', 'fw.err.mobileBelongsToMember', 'mobile', false],
     // Story 13.6 (AC11) — a person ended for conduct or fraud: the Panel's sentence, on the mobile field, ⛔ retryable.
     [409, 'field_worker.return_needs_panel_decision', 'fw.err.returnNeedsPanel', 'mobile', false],
+    // Story 13.6 — the review of a pattern: the content refusals are the form's; a second review / a gone pattern are STALE (list refreshed).
+    [422, 'field_worker.signal_note_invalid', 'fw.err.signalNoteInvalid', undefined, false],
+    [422, 'field_worker.signal_context_invalid', 'fw.err.signalContextInvalid', undefined, false],
+    [409, 'field_worker.signal_already_reviewed', 'fw.err.signalAlreadyReviewed', undefined, false],
+    [404, 'field_worker.signal_not_found', 'fw.err.signalNotFound', undefined, false],
     // A 429 carries the rate limiter's own code (or `http.429`): the STATUS decides, and it is retryable.
     [429, 'http.429', 'fw.err.rateLimited', undefined, true],
     [429, 'rate_limit.exceeded', 'fw.err.rateLimited', undefined, true],
@@ -185,15 +190,16 @@ describe('the 403 line depends on the screen (review CR11)', () => {
     // Story 13.4 (RP5) — the counts page (a District Admin who chose beyond their own district) and one worker's members (F3 A's readers).
     broughtIn: 'fw.broughtIn.noAccess',
     broughtInWorker: 'fw.broughtIn.worker.noAccess',
+    signals: 'fw.signals.noAccess', // Story 13.6 — a District Admin who chose all districts or one they do not manage (TR6)
   };
 
   it.each(Object.entries(KEYS))('%s ⇒ %s, and it is a no-access guidance', (surface, key) => {
     expect(fieldWorkerGuidance(forbidden, surface as Surface)).toMatchObject({ noAccess: true, text: t(key) });
   });
 
-  it('the nine lines are nine different sentences (Story 13.1f adds the appeals, 13.4 the two "Members brought in" pages), and none of the non-approval ones sends the admin to "approving"', () => {
+  it('the ten lines are ten different sentences (Story 13.1f adds the appeals, 13.4 the two "Members brought in" pages, 13.6 the patterns), and none of the non-approval ones sends the admin to "approving"', () => {
     const texts = Object.values(KEYS).map((k) => t(k));
-    expect(new Set(texts).size).toBe(9);
+    expect(new Set(texts).size).toBe(10);
     for (const key of ['fw.noAccessRegister', 'fw.noAccessFind', 'fw.noAccessCode', 'fw.history.noAccess', 'fw.requests.detail.noAccess']) expect(t(key)).not.toMatch(/approv/i);
   });
 

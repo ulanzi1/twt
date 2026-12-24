@@ -471,6 +471,11 @@ import {
   FieldWorkerMoveRequestResult,
   FieldWorkerNoticePage,
   RegisterFieldWorkerResponse,
+  FieldWorkerSignalReviewResult,
+  FieldWorkerSignalsCount,
+  FieldWorkerSignalsPage,
+  type FieldWorkerSignalContext,
+  type FieldWorkerSignalOutcome,
   type FieldWorkerMoveRefusalReason,
   type FieldWorkerState,
   type MoveFieldWorkerRequest,
@@ -4099,6 +4104,44 @@ export function listAppealEligibleFieldWorkers(pariwarId: string, opts: { distri
 /** One worker's appeals, newest first (no name). */
 export function getFieldWorkerEndingAppealsOf(pariwarId: string, fieldWorkerId: string) {
   return apiFetch(`${fieldWorkersBase(pariwarId)}/${encodeURIComponent(fieldWorkerId)}/ending-appeals`, FieldWorkerEndingAppealsOf, { cache: 'no-store' });
+}
+
+// ── Story 13.6 — the patterns to check (each read decrypts names and notes behind an audit line a page; the count is not audited) ──
+
+/** The status filter of the queue and of a worker's panel. */
+export type FieldWorkerSignalStatusFilter = 'open' | 'reviewed' | 'all';
+/** One page of the queue — a NAMED district, or the whole Pariwar (a District Admin who names none is refused 403 — the server's gate). */
+export function listFieldWorkerSignals(pariwarId: string, opts: { district?: string; status?: FieldWorkerSignalStatusFilter; cursor?: string } = {}) {
+  const q = new URLSearchParams();
+  if (opts.district !== undefined) q.set('district', opts.district);
+  if (opts.status !== undefined) q.set('status', opts.status);
+  if (opts.cursor !== undefined) q.set('cursor', opts.cursor);
+  const qs = q.toString();
+  return apiFetch(`${fieldWorkersBase(pariwarId)}/signals${qs === '' ? '' : `?${qs}`}`, FieldWorkerSignalsPage, { cache: 'no-store' });
+}
+/** The OPEN count in the same scope as the queue (the nav asks it with no district). */
+export function countFieldWorkerSignals(pariwarId: string, opts: { district?: string } = {}) {
+  const qs = opts.district === undefined ? '' : `?${new URLSearchParams({ district: opts.district }).toString()}`;
+  return apiFetch(`${fieldWorkersBase(pariwarId)}/signals/count${qs}`, FieldWorkerSignalsCount, { cache: 'no-store' });
+}
+/** One worker's patterns (open and reviewed), newest first. */
+export function listFieldWorkerSignalsOf(pariwarId: string, fieldWorkerId: string, opts: { cursor?: string } = {}) {
+  const qs = opts.cursor === undefined ? '' : `?${new URLSearchParams({ cursor: opts.cursor }).toString()}`;
+  return apiFetch(`${fieldWorkersBase(pariwarId)}/${encodeURIComponent(fieldWorkerId)}/signals${qs}`, FieldWorkerSignalsPage, { cache: 'no-store' });
+}
+/** Record what the officer found — once. ⛔ It does anything to the worker. */
+export function reviewFieldWorkerSignal(
+  pariwarId: string,
+  fieldWorkerId: string,
+  signalId: string,
+  body: { outcome: FieldWorkerSignalOutcome; context?: FieldWorkerSignalContext; note: string },
+  idempotencyKey: string,
+) {
+  return apiFetch(`${fieldWorkersBase(pariwarId)}/${encodeURIComponent(fieldWorkerId)}/signals/${encodeURIComponent(signalId)}/review`, FieldWorkerSignalReviewResult, {
+    method: 'POST',
+    body: JSON.stringify({ ...body, expected_status: 'open' }),
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
 }
 
 // ── Story 13.1d — the move requests (each write with an Idempotency-Key the PAGE mints per attempt) and the officer's notices ──

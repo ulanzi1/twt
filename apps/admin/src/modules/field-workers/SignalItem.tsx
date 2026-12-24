@@ -6,7 +6,8 @@
 // the drill-down link is the caller's, shown only when the server says the reader may open it (I5).
 
 import type { FieldWorkerSignal } from '@twt/contracts';
-import type { ReactElement } from 'react';
+import type { QueryClient } from '@tanstack/react-query';
+import type { ReactElement, RefObject } from 'react';
 import { useEffect, useRef } from 'react';
 
 import { formatIstDate, formatIstDateTime, stateLabel, type Guidance } from './derive.js';
@@ -27,6 +28,24 @@ export interface SignalItemProps {
   onFailed: (guidance: Guidance) => void;
   /** `mayHaveCommitted`: the officer cancelled after a retryable failure — the first attempt may have been recorded, so the list is asked again. */
   onCancel: (mayHaveCommitted: boolean) => void;
+}
+
+/**
+ * Cancel after a retryable failure: the first attempt may have been recorded, so the list is asked again (`root` names every list of the
+ * Pariwar's patterns). If the pattern is gone once that read settles (the "not yet looked at" list no longer has it), the button the officer
+ * was on unmounted with it — focus goes to the heading, the same rule as a save (⛔ the body). Only when focus was on that pattern or lost: an
+ * officer who has moved to another control keeps it.
+ */
+export function refreshThenFocusHeadingIfGone(qc: QueryClient, root: readonly unknown[], signalId: string, headingRef: RefObject<HTMLElement | null>): void {
+  void qc.invalidateQueries({ queryKey: root }).then(() => {
+    const listed = qc
+      .getQueriesData<{ pages?: ReadonlyArray<{ items: ReadonlyArray<{ signal_id: string }> }> }>({ queryKey: root, type: 'active' })
+      .some(([, data]) => data?.pages?.some((p) => p.items.some((i) => i.signal_id === signalId)) === true);
+    if (listed) return;
+    const active = document.activeElement;
+    const onThePattern = active instanceof Element && active.closest('[data-signal-id]')?.getAttribute('data-signal-id') === signalId;
+    if (active === null || active === document.body || onThePattern) headingRef.current?.focus();
+  });
 }
 
 /** The numbers sentence of a pattern (fixed copy — I3). */
@@ -56,7 +75,7 @@ export function SignalItem({ pariwarId, signal: s, showWorker, reviewing, onRevi
   }, [reviewing]);
   return (
     // `tabIndex={-1}`: "Show more" moves focus to the first newly loaded pattern when its own button goes away with the last page.
-    <li tabIndex={-1} className="flex flex-col gap-1 rounded border p-2 text-sm" data-testid="fw-signal-item">
+    <li tabIndex={-1} className="flex flex-col gap-1 rounded border p-2 text-sm" data-testid="fw-signal-item" data-signal-id={s.signal_id}>
       <p className="font-medium" data-testid="fw-signal-kind">
         {t(`fw.signals.kind.${s.kind}`)}
       </p>

@@ -17,12 +17,15 @@
 //     NOT, so each leg asserts `document.activeElement` AND that `.disabled` is false); a failure after the form unmounted is said, signs in and
 //     refreshes; Cancel after a retryable failure refreshes; a 409 `authorization_stale` has its own sentence; the blank-note rule is the shared
 //     `hasVisibleCharacter`; the panel's retry says "Trying again." and a repeat failure is a new alert.
+//   · review round 3: Cancel after a retryable failure that DID commit — the refresh removes the pattern and focus goes to the heading, not the
+//     body (and stays put when the pattern is still listed or the officer has moved on); `useShowMore` forgets a focus it never found (another
+//     list, a list that shrank) and the "another list" leg has a positive control; a held context `<select>` ignores the keys that open or move it.
 
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { act } from 'react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const navigate = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
@@ -62,11 +65,13 @@ const { FieldWorkerNav } = await import('../src/modules/field-workers/FieldWorke
 const { resolveEn: t, FIELD_WORKER_EN_KEYS } = await import('../src/modules/field-workers/i18n-en.js');
 const { ApiError } = await import('../src/api/client.js');
 const { createQueryClient, fieldWorkerSignalsRoot } = await import('../src/api/hooks.js');
+const { useShowMore } = await import('../src/modules/field-workers/useShowMore.js');
 
 const P = '11111111-1111-4111-8111-111111111111';
 const W = '00000000-0000-4000-8000-000000000001';
 const S1 = '00000000-0000-4000-8000-0000000000a1';
 const S2 = '00000000-0000-4000-8000-0000000000a2';
+const S3 = '00000000-0000-4000-8000-0000000000a3';
 const pattern = (o: Record<string, unknown> = {}) => ({
   signal_id: S1,
   field_worker_id: W,
@@ -554,6 +559,14 @@ describe('Story 13.6 review — "Show more" is announced and focus is never lost
       second.resolve(page([pattern({ signal_id: S2 })]));
     });
     expect(screen.getByTestId('fw-signals-more-status').textContent).toBe('');
+    // Positive control (the same region, the same render path): once the old read has landed, a page of the list the officer IS on is
+    // announced — so the empty line above is the guard at work, not a region that never speaks.
+    listFieldWorkerSignals.mockResolvedValueOnce(page([pattern(), pattern({ signal_id: S2 })], { next_cursor: 'c9' }));
+    fireEvent.change(screen.getByTestId('fw-signals-filter'), { target: { value: 'reviewed' } });
+    const more = await screen.findByTestId('fw-signals-more');
+    listFieldWorkerSignals.mockResolvedValueOnce(page([pattern({ signal_id: S3 })], { next_cursor: 'c10' }));
+    fireEvent.click(more);
+    await waitFor(() => expect(screen.getByTestId('fw-signals-more-status').textContent).toBe('More patterns shown.'));
   });
 
   it('the queue: a last page that adds nothing says nothing and focus goes to the heading — ⛔ the body', async () => {
@@ -825,6 +838,98 @@ describe('Story 13.6 review round 2 — the review form after a failure', () => 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: fieldWorkerSignalsRoot(P) });
   });
 
+  /** The queue after a 503 on Save (held), Cancel pressed: the refresh read is `refetch` — the test settles it by hand. */
+  async function cancelAfter503(refetch: unknown) {
+    reviewFieldWorkerSignal.mockRejectedValueOnce(new ApiError(503, 'something.down', 'down'));
+    listFieldWorkerSignals.mockResolvedValueOnce(page([pattern()])).mockReturnValueOnce(refetch);
+    renderUi(<SignalsPage pariwarId={P} />);
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    fill();
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    await screen.findByTestId('fw-signal-review-locked');
+    fireEvent.click(screen.getByTestId('fw-signal-review-cancel'));
+    await waitFor(() => expect(listFieldWorkerSignals).toHaveBeenCalledTimes(2));
+  }
+  const queueHeading = () => screen.getByRole('heading', { level: 1, name: t('fw.signals.title') });
+
+  it('Cancel after a retryable failure that DID commit: the refresh removes the pattern, and focus goes to the heading — ⛔ the body', async () => {
+    const refetch = deferred<unknown>();
+    await cancelAfter503(refetch.promise);
+    // While the read is out, the officer is still on the button Cancel returned to.
+    expect(document.activeElement).toBe(screen.getByTestId('fw-signal-review-open'));
+    await act(async () => {
+      refetch.resolve(page([])); // the pattern is no longer "not yet looked at"
+    });
+    await waitFor(() => expect(screen.queryByTestId('fw-signal-item')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(queueHeading()));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('…and when the first attempt did NOT commit (the pattern is still listed) focus stays on "Record what you found"; an officer who has moved on keeps their control', async () => {
+    const refetch = deferred<unknown>();
+    await cancelAfter503(refetch.promise);
+    await act(async () => {
+      refetch.resolve(page([pattern()]));
+    });
+    await waitFor(() => expect(listFieldWorkerSignals).toHaveBeenCalledTimes(2));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(document.activeElement).toBe(screen.getByTestId('fw-signal-review-open'));
+    expect(document.activeElement).not.toBe(queueHeading());
+  });
+
+  it('…and the officer who moved to another control while the refresh was out is not pulled to the heading', async () => {
+    const refetch = deferred<unknown>();
+    await cancelAfter503(refetch.promise);
+    const filter = screen.getByTestId('fw-signals-filter');
+    filter.focus();
+    expect(document.activeElement).toBe(filter);
+    await act(async () => {
+      refetch.resolve(page([]));
+    });
+    await waitFor(() => expect(screen.queryByTestId('fw-signal-item')).toBeNull());
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(document.activeElement).toBe(filter);
+  });
+
+  it('the worker panel: the same rule — the pattern gone after the refresh ⇒ the panel heading; still listed ⇒ the button keeps focus', async () => {
+    reviewFieldWorkerSignal.mockRejectedValue(new ApiError(503, 'something.down', 'down'));
+    const refetch = deferred<unknown>();
+    listFieldWorkerSignalsOf.mockResolvedValueOnce(page([pattern()])).mockReturnValueOnce(refetch.promise);
+    renderUi(<WorkerSignals pariwarId={P} fieldWorkerId={W} />);
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    fill();
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    await screen.findByTestId('fw-signal-review-locked');
+    fireEvent.click(screen.getByTestId('fw-signal-review-cancel'));
+    await waitFor(() => expect(listFieldWorkerSignalsOf).toHaveBeenCalledTimes(2));
+    expect(document.activeElement).toBe(screen.getByTestId('fw-signal-review-open'));
+    await act(async () => {
+      refetch.resolve(page([]));
+    });
+    await waitFor(() => expect(screen.queryByTestId('fw-signal-item')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: t('fw.signals.panel.title') })));
+  });
+
+  it('the worker panel: a pattern that is still listed after the refresh keeps focus on its button', async () => {
+    reviewFieldWorkerSignal.mockRejectedValue(new ApiError(503, 'something.down', 'down'));
+    const refetch = deferred<unknown>();
+    listFieldWorkerSignalsOf.mockResolvedValueOnce(page([pattern()])).mockReturnValueOnce(refetch.promise);
+    renderUi(<WorkerSignals pariwarId={P} fieldWorkerId={W} />);
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    fill();
+    fireEvent.click(screen.getByTestId('fw-signal-review-save'));
+    await screen.findByTestId('fw-signal-review-locked');
+    fireEvent.click(screen.getByTestId('fw-signal-review-cancel'));
+    await waitFor(() => expect(listFieldWorkerSignalsOf).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      refetch.resolve(page([pattern({ status: 'reviewed', review: { outcome: 'has_reason', context: null, note: 'x', reviewed_at: '2026-12-24T06:00:00.000Z', reviewed_by_display: 'Meera' } })]));
+    });
+    await waitFor(() => expect(screen.getByTestId('fw-signal-review')).toBeTruthy()); // listed, now looked at: no button
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(screen.queryByTestId('fw-signal-review-open')).toBeNull();
+    expect(document.activeElement).not.toBe(screen.getByRole('heading', { name: t('fw.signals.panel.title') }));
+  });
+
   it('a held form keeps focus where it was: Enter on a radio (implicit submit) leaves it focused and NOT `disabled`, in flight and after a retryable failure; a change is ignored', async () => {
     const d = deferred<unknown>();
     reviewFieldWorkerSignal.mockReturnValueOnce(d.promise);
@@ -869,6 +974,116 @@ describe('Story 13.6 review round 2 — the review form after a failure', () => 
     const radio = screen.getByTestId('fw-signal-outcome-partly_explained');
     expect(fireEvent.keyDown(radio, { key: 'ArrowDown' })).toBe(false); // preventDefault was called
     expect(fireEvent.keyDown(radio, { key: 'Tab' })).toBe(true);
+  });
+  it('a held context select ignores the keys that open or move it (Arrow*, Space, Enter, Home, End, PageUp / PageDown): default prevented, value and focus unchanged; free, it is left alone', async () => {
+    const d = deferred<unknown>();
+    reviewFieldWorkerSignal.mockReturnValueOnce(d.promise);
+    listFieldWorkerSignals.mockResolvedValue(page([pattern()]));
+    renderUi(<SignalsPage pariwarId={P} />);
+    fireEvent.click(await screen.findByTestId('fw-signal-review-open'));
+    fireEvent.click(screen.getByTestId('fw-signal-outcome-has_reason'));
+    fireEvent.change(screen.getByTestId('fw-signal-note'), { target: { value: 'A market day.' } });
+    const select = screen.getByTestId('fw-signal-context') as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: 'crowded_area' } });
+    expect(select.value).toBe('crowded_area');
+    select.focus();
+    const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Enter', 'Home', 'End', 'PageUp', 'PageDown'];
+    // Free: not held, so no key is stopped (⛔ a guard that always prevents).
+    for (const key of keys) expect(fireEvent.keyDown(select, { key }), `free ${key}`).toBe(true);
+    fireEvent.submit(screen.getByTestId('fw-signal-review-form'));
+    for (const phase of ['in flight', 'after a 5xx']) {
+      for (const key of keys) {
+        expect(fireEvent.keyDown(select, { key }), `${phase}: ${JSON.stringify(key)}`).toBe(false); // preventDefault was called
+        expect(select.value, `${phase}: ${JSON.stringify(key)}`).toBe('crowded_area');
+        expect(document.activeElement, `${phase}: ${JSON.stringify(key)}`).toBe(select);
+      }
+      expect(fireEvent.keyDown(select, { key: 'Tab' }), phase).toBe(true); // Tab still leaves the control
+      if (phase === 'in flight') {
+        await act(async () => {
+          d.reject(new ApiError(503, 'something.down', 'down'));
+        });
+        await screen.findByTestId('fw-signal-review-locked');
+      }
+    }
+    fireEvent.change(select, { target: { value: 'other' } });
+    expect(select.value).toBe('crowded_area'); // a held change is ignored (the controlled value snaps back)
+  });
+});
+
+describe('Story 13.6 review round 3 — `useShowMore` forgets a focus it never found', () => {
+  /** `useShowMore` over a hand-made list: a button, and a `<ul>` whose `<li>`s the test adds — the page's DOM without the page. */
+  const made: HTMLElement[] = [];
+  afterEach(() => {
+    for (const el of made.splice(0)) el.remove();
+  });
+  function harness(initial: { isFetching: boolean; itemCount: number; viewKey?: string }) {
+    const button = document.body.appendChild(document.createElement('button'));
+    const ul = document.body.appendChild(document.createElement('ul'));
+    const headingEl = document.body.appendChild(document.createElement('h1'));
+    made.push(button, ul, headingEl);
+    const addItems = (n: number) => {
+      while (ul.children.length < n) {
+        const li = ul.appendChild(document.createElement('li'));
+        li.tabIndex = -1;
+      }
+    };
+    addItems(initial.itemCount);
+    const heading = { current: headingEl };
+    const fetchNextPage = async () => ({ isError: false, hasNextPage: false, data: { pages: [{ items: [1, 2, 3] }] } });
+    const props = (o: { isFetching: boolean; itemCount: number; viewKey?: string }) => ({
+      query: { hasNextPage: false, isFetchingNextPage: false, isFetching: o.isFetching, fetchNextPage },
+      viewKey: o.viewKey ?? 'A',
+      itemCount: o.itemCount,
+    });
+    const hook = renderHook((p: ReturnType<typeof props>) => useShowMore(p.query, p.viewKey, p.itemCount, heading), { initialProps: props(initial) });
+    hook.result.current.buttonRef.current = button;
+    hook.result.current.listRef.current = ul;
+    button.focus();
+    return { hook, button, ul, addItems, props };
+  }
+  const clickLastPage = async (h: ReturnType<typeof harness>) => {
+    expect(document.activeElement).toBe(h.button);
+    await act(async () => {
+      h.hook.result.current.showMore(); // the last page: 2 patterns more than the 1 loaded — focus is owed to index 1
+    });
+  };
+
+  it('positive control: a settled list that has the new pattern gets focus on it', async () => {
+    const h = harness({ isFetching: true, itemCount: 1 });
+    await clickLastPage(h);
+    h.button.blur();
+    h.addItems(3);
+    h.hook.rerender(h.props({ isFetching: false, itemCount: 3 }));
+    expect(document.activeElement).toBe(h.ul.children[1]);
+  });
+
+  it('the officer asked about ANOTHER list (the view key changed): the focus owed for the old one is dropped — a later change of the count does not pull focus', async () => {
+    const h = harness({ isFetching: true, itemCount: 1 });
+    await clickLastPage(h);
+    h.addItems(3); // an unrelated <li> exists at the owed index
+    h.button.blur();
+    h.hook.rerender(h.props({ isFetching: true, itemCount: 1, viewKey: 'B' }));
+    h.hook.rerender(h.props({ isFetching: false, itemCount: 3, viewKey: 'B' }));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('the list settled SHORT of the owed index (a refresh shrank it): the focus owed is dropped — a later growth does not pull focus', async () => {
+    const h = harness({ isFetching: false, itemCount: 1 });
+    await clickLastPage(h); // settled at once, and index 1 is past the 1 pattern shown
+    h.button.blur();
+    h.addItems(3);
+    h.hook.rerender(h.props({ isFetching: false, itemCount: 3 }));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a read still in flight keeps the focus owed (the page has not rendered yet) — only a SETTLED list gives up', async () => {
+    const h = harness({ isFetching: true, itemCount: 1 });
+    await clickLastPage(h);
+    h.hook.rerender(h.props({ isFetching: true, itemCount: 1 })); // still reading, still short
+    h.button.blur();
+    h.addItems(3);
+    h.hook.rerender(h.props({ isFetching: false, itemCount: 3 }));
+    expect(document.activeElement).toBe(h.ul.children[1]);
   });
 });
 

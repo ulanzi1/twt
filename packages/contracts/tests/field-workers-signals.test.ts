@@ -193,6 +193,25 @@ describe('I3 — detection only: the frozen key sets and the forbidden-key guard
       'mobiles',
       'worker_phone_last4',
       'mobile_app_version',
+      // Round 3 — a digit tail on the phone / mobile segment, and a PLURAL judgement word, are the same thing.
+      'phone1',
+      'mobile2',
+      'phone_2',
+      'worker_mobile3',
+      'scores',
+      'levels',
+      'actions',
+      'tiers',
+      'verdicts',
+      'likelihoods',
+      'confidences',
+      'severities',
+      'priorities',
+      'urgencies',
+      'probabilities',
+      'next_steps',
+      'risk_levels',
+      'review_tiers',
     ]) {
       expect(name, `the guard must reject \`${name}\``).toMatch(FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN);
     }
@@ -201,7 +220,7 @@ describe('I3 — detection only: the frozen key sets and the forbidden-key guard
       expect(ok).not.toMatch(FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN);
     }
     // CONTROL (anchoring) — a key that merely CONTAINS a forbidden word inside another word is not a phone number / a judgement (a whole-segment match, ⛔ a substring). A `mobile` / `phone` SEGMENT is always rejected (above).
-    for (const ok of ['mobility_zone', 'smartphone', 'frontier', 'shoulder', 'controlled', 'scoreboard_url', 'tiered']) {
+    for (const ok of ['mobility_zone', 'smartphone', 'frontier', 'shoulder', 'controlled', 'scoreboard_url', 'tiered', 'phone1x', 'mobile2fa', 'actionable', 'levelled', 'scoredata', 'smartphone2']) {
       expect(ok, `the guard must NOT reject \`${ok}\``).not.toMatch(FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN);
     }
   });
@@ -275,5 +294,24 @@ describe('hasVisibleCharacter (13.6 review round 2)', () => {
     // A combining mark ALONE (Mn) is not stripped by this rule — it is not a "shows nothing" class (kept visible on purpose).
     expect(hasVisibleCharacter(ch(0x093f))).toBe(true);
     expect(hasVisibleCharacter('😀')).toBe(true);
+  });
+  // Round 3 — default-ignorable, private-use and unassigned code points show nothing either. Built with fromCodePoint (⛔ a raw character or a
+  // `\u` escape in source: the escape lands raw and the character is invisible to review).
+  const cp = (...codes: number[]): string => String.fromCodePoint(...codes);
+  it('is false for a note made only of default-ignorable, unassigned or private-use code points', () => {
+    for (const code of [0x180b, 0x180c, 0x180d, 0x180f, 0xfff0, 0xfff8, 0xe0000, 0xe0002, 0xe000, 0xf8ff, 0xf0000, 0x0378, 0xffff, 0x10ffff]) {
+      expect(hasVisibleCharacter(cp(code)), `U+${code.toString(16)} alone`).toBe(false);
+      expect(hasVisibleCharacter(cp(code, code, code)), `U+${code.toString(16)} repeated`).toBe(false);
+    }
+    expect(hasVisibleCharacter(cp(0x180b, 0x20, 0xfff0, 0xe0002, 0xe000, 0x0378, 0x200b))).toBe(false);
+  });
+  it('keeps a visible character beside them, and a lone combining mark (Mn) stays visible', () => {
+    for (const code of [0x180b, 0xfff0, 0xe0002, 0xe000, 0x0378]) {
+      expect(hasVisibleCharacter(`${cp(code)}a${cp(code)}`), `U+${code.toString(16)} beside a letter`).toBe(true);
+    }
+    expect(hasVisibleCharacter(cp(0x0301))).toBe(true);
+    expect(hasVisibleCharacter(cp(0x093f))).toBe(true);
+    expect(hasVisibleCharacter(`${cp(0x180b)}${cp(0x0301)}`)).toBe(true);
+    expect(hasVisibleCharacter(`${cp(0xe000)}${cp(0x0915, 0x093f)}`)).toBe(true);
   });
 });

@@ -31,10 +31,11 @@
 //   value SKIPS THIS CRON ONLY: ⛔ queue, ⛔ worker, ⛔ schedule, and `boss.unschedule` (pg-boss schedules persist in the database — one left
 //   by an earlier deploy would keep enqueueing jobs no worker takes), with ONE `logger.error` alarm; every other job starts. A cron whose
 //   FIELD VALUES are bad (`61 * * * *`) is only seen by pg-boss's `schedule` (⛔ a dependency here): ONLY the parser-shaped error it throws
-//   (one with ⛔ a SQLSTATE / Node `code` — see `isInfrastructureFault`) is the same skip — ⛔ worker, schedule removed, the same one alarm,
-//   ⛔ a throw out of `main()`. A database or network fault (a `code`, or pg's connection / pg-boss's handler timeout) is ⛔ a bad cron: it is
-//   RETHROWN (the process restarts, as every other job's registration does), ⛔ `unschedule` (a valid schedule from an earlier deploy stays),
-//   ⛔ the "must be a valid cron" alarm. If `boss.work` throws after a good `schedule`, the schedule is removed (best effort) and the error
+//   (one with ⛔ a SQLSTATE / Node / TLS `code`, ⛔ a fault message, ⛔ a fault in its `cause` or `errors[]` — see `isInfrastructureFault`) is
+//   the same skip — ⛔ worker, schedule removed, the same one alarm, ⛔ a throw out of `main()`. A database or network fault (a `code` —
+//   SQLSTATE, `E…` incl. `EAI_AGAIN` / `ERR_…`, `CERT_…`; pg's connection / closed-client / ended-pool messages; pg-boss's handler timeout —
+//   in the error, its `cause` or any `AggregateError` entry) is ⛔ a bad cron: it is RETHROWN (the process restarts, as every
+//   other job's registration does), ⛔ `unschedule` (a valid schedule from an earlier deploy stays), ⛔ the "must be a valid cron" alarm. If `boss.work` throws after a good `schedule`, the schedule is removed (best effort) and the error
 //   rethrown — a schedule is never left enqueueing jobs no worker takes. A NAMED departure from `boot.ts`'s throw-on-bad-cron precedent
 //   (cost: a mistyped value disables pattern-noticing, silently but for the alarm).
 
@@ -153,20 +154,39 @@ function faultClass(err: unknown): string {
   return errorName(err);
 }
 
-/**
- * True for a DATABASE or NETWORK fault — never the parser-shaped error pg-boss's cron parsing throws (`Constraint error, got value 61 …`
- * carries ⛔ a `code`). A fault: a `code` that is a 5-character Postgres SQLSTATE (`23503`, `57P01`, `42P01`), or a Node / libuv network
- * code (`E` + upper-case letters / digits: `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `ENOTFOUND`, `EPIPE`); or one of the code-less
- * timeouts of `pg` / `pg-pool` / pg-boss (matched on the library's own message START, ⛔ anywhere in a message — a parser message echoes
- * the operator's value).
- */
-export function isInfrastructureFault(err: unknown): boolean {
+/** A Postgres SQLSTATE (5 characters), a Node / libuv / OpenSSL code (`E…` — `ECONNRESET`, `EAI_AGAIN`, `ERR_SOCKET_CLOSED`, `ERR_TLS_…`), or a TLS verify code (`CERT_…`, `UNABLE_TO_…`, `DEPTH_ZERO_…`). */
+const FAULT_CODE = /^(?:[0-9A-Z]{5}|E[A-Z0-9_]+|(?:CERT|UNABLE_TO|DEPTH_ZERO)_[A-Z0-9_]+)$/;
+/** The code-less faults of `pg` / `pg-pool` / pg-boss — matched at the message START (a parser message echoes the operator's value). */
+const FAULT_MESSAGE_START =
+  /^(?:timeout exceeded when trying to connect|timeout expired|Connection terminated|Query read timeout|handler execution exceeded |Client has encountered a connection error and is not queryable|Client was closed and is not queryable|Cannot use a pool after calling end on the pool)/;
+
+/** ONE error's own shape — its `code`, its `name`, the START of its `message` (no `cause`, no `errors[]`). */
+function hasFaultShape(err: unknown): boolean {
   const e = err as { code?: unknown; name?: unknown; message?: unknown } | null | undefined;
   const code = e?.code;
-  if (typeof code === 'string' && (/^[0-9A-Z]{5}$/.test(code) || /^E[A-Z0-9]+$/.test(code))) return true;
+  if (typeof code === 'string' && FAULT_CODE.test(code)) return true;
   if (e?.name === 'TimeoutError') return true;
-  const message = typeof e?.message === 'string' ? e.message : '';
-  return /^(timeout exceeded when trying to connect|timeout expired|Connection terminated|Query read timeout|handler execution exceeded )/.test(message);
+  return typeof e?.message === 'string' && FAULT_MESSAGE_START.test(e.message);
+}
+
+/**
+ * True for a DATABASE or NETWORK fault — never the parser-shaped error pg-boss's cron parsing throws (`Constraint error, got value 61 …`
+ * carries ⛔ a `code`). A fault: a `code` that is a 5-character Postgres SQLSTATE (`23503`, `57P01`, `42P01`), a Node / libuv / OpenSSL
+ * code (`E` + upper-case letters, digits, underscores: `ECONNRESET`, `ETIMEDOUT`, `EAI_AGAIN`, `ERR_SOCKET_CLOSED`, `ERR_TLS_…` — the
+ * `ERR_` family is the `E` rule) or a TLS verify code (`CERT_HAS_EXPIRED`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `DEPTH_ZERO_SELF_SIGNED_CERT`);
+ * `name: 'TimeoutError'`; or one of the code-less messages of `pg` / `pg-pool` / pg-boss (`timeout exceeded when trying to connect`,
+ * `timeout expired`, `Connection terminated`, `Query read timeout`, `handler execution exceeded `, `Client has encountered a connection
+ * error and is not queryable`, `Client was closed and is not queryable`, `Cannot use a pool after calling end on the pool`) — matched at
+ * the message START, ⛔ anywhere in it (a parser message echoes the operator's value, so a cron containing `timeout expired` is not a fault).
+ * The error's `cause` (ONE level) and every entry of an `AggregateError`'s `errors` are read the same way: a fault in ANY of them is a
+ * fault (a wrapper that hides the real `code`, a connect that tried several addresses). ⛔ the structural inversion (only a positively
+ * parser-shaped error is the skip) — deferred, CR3-W5.
+ */
+export function isInfrastructureFault(err: unknown): boolean {
+  if (hasFaultShape(err)) return true;
+  const e = err as { cause?: unknown; errors?: unknown } | null | undefined;
+  const nested: unknown[] = [e?.cause, ...(Array.isArray(e?.errors) ? (e.errors as unknown[]) : [])];
+  return nested.some(hasFaultShape);
 }
 
 /** One tick. It always resolves. */

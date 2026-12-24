@@ -15,7 +15,7 @@ import { useRef, useState } from 'react';
 import { fieldWorkerSignalsRoot, useFieldWorkerSignalsOf } from '../../api/hooks.js';
 import { fieldWorkerGuidance } from './derive.js';
 import { resolveEn as t } from './i18n-en.js';
-import { SignalItem } from './SignalItem.js';
+import { refreshThenFocusHeadingIfGone, SignalItem } from './SignalItem.js';
 import { useSignInRedirect } from './sign-in.js';
 import { useShowMore } from './useShowMore.js';
 
@@ -127,9 +127,10 @@ export function WorkerSignals({ pariwarId, fieldWorkerId }: { pariwarId: string;
                 setStale(g.text);
                 refresh();
               }}
+              // The list is asked again; if the pattern left it, the button focus returned to went too — to the heading, as a save does.
               onCancel={(mayHaveCommitted) => {
                 setReviewing(null);
-                if (mayHaveCommitted) refresh();
+                if (mayHaveCommitted) refreshThenFocusHeadingIfGone(qc, fieldWorkerSignalsRoot(pariwarId), s.signal_id, headingRef);
               }}
             />
           ))}

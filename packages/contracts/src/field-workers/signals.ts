@@ -56,23 +56,27 @@ export const FIELD_WORKER_SIGNAL_NOTE_SHAPE_MAX = 2000;
  * segment (`(^|_)word($|_)`), ⛔ as a substring (`smartphone`, `shoulder`, `controlled` are not caught by accident) — EXCEPT that ANY
  * `phone` / `mobile` segment, plural included, is rejected whatever follows it: a derived form (`mobile_hash`, `mobile_last4`,
  * `phone_masked`, `phone_e164`, `phones`) is still a member's phone on the pattern wire, and for I5 a false reject is cheap while a false
- * pass is not (round 2 undid round 1's narrowing). ⛔ `opens_member_lines` (a capability of the READER, ⛔ a member) is outside it.
+ * pass is not (round 2 undid round 1's narrowing). Round 3: the `phone` / `mobile` segment may carry a digit tail (`phone1`, `mobile2`),
+ * and a single judgement word may be a plural (`scores`, `levels`, `actions`, `tiers`, `verdicts`, `likelihoods`, `severities`).
+ * ⛔ `opens_member_lines` (a capability of the READER, ⛔ a member) is outside it.
  * Review 13.6 added: likelihood, probability, flag*, suspic*, verdict, level, tier, next_step, should_*.
  */
 export const FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN =
-  /(^|_)(recommend\w*|suggest\w*|advis\w*|severity|urgency|priority|rank\w*|score|risk\w*|confidence|action|likelihood|probability|flag\w*|suspic\w*|verdict|level|tier|next_step|should)($|_)|^member_(id|name)$|(^|_)(phones?|mobiles?)($|_)/;
+  /(^|_)(recommend\w*|suggest\w*|advis\w*|severit(y|ies)|urgenc(y|ies)|priorit(y|ies)|rank\w*|scores?|risk\w*|confidences?|actions?|likelihoods?|probabilit(y|ies)|flag\w*|suspic\w*|verdicts?|levels?|tiers?|next_steps?|should)($|_)|^member_(id|name)$|(^|_)(phones?|mobiles?)\d*($|_)/;
 
 /**
  * The characters that show NOTHING: whitespace and separators, controls, format characters (zero-width space / joiners / marks, the BOM,
  * the word joiner), variation selectors, the combining grapheme joiner, the Hangul and Khmer fillers, the braille blank. Devanagari
- * combining marks (Mn / Mc) are ⛔ in it — a Hindi word is visible. ONE rule for the form and the handler (round 2): a note with no
+ * combining marks (Mn / Mc) are ⛔ in it — a Hindi word is visible. Round 3 adds the Default_Ignorable_Code_Point property (the Mongolian
+ * free variation selectors U+180B–U+180D / U+180F, the unassigned U+FFF0–U+FFF8 and U+E0000 / U+E0002), the private-use class `Co` and the
+ * unassigned class `Cn`. ONE rule for the form and the handler (round 2): a note with no
  * visible character is empty, whatever its code-point count.
  */
 const INVISIBLE_CHARACTERS = new RegExp(
   // The combining grapheme joiner, the Hangul and Khmer fillers and the variation selectors are separate ALTERNATIVES, not members of the
   // first class: eslint `no-misleading-character-class` reads combining / joining characters beside each other in ONE class as a single
   // glyph, which would also hide what the class means.
-  '[\\p{Z}\\s\\p{Cc}\\p{Cf}\\u2800\\u3164\\uffa0]|[\\u115f\\u1160]|[\\u17b4\\u17b5]|\\u034f|[\\ufe00-\\ufe0f]|[\\u{e0100}-\\u{e01ef}]',
+  '[\\p{Z}\\s\\p{Cc}\\p{Cf}\\u2800\\u3164\\uffa0]|[\\u115f\\u1160]|[\\u17b4\\u17b5]|\\u034f|[\\ufe00-\\ufe0f]|[\\u{e0100}-\\u{e01ef}]|\\p{Default_Ignorable_Code_Point}|\\p{Co}|\\p{Cn}',
   'gu',
 );
 /** True when `text` has at least one character a reader can SEE (see {@link INVISIBLE_CHARACTERS}). */

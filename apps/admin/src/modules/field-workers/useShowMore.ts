@@ -15,6 +15,8 @@ import { resolveEn as t } from './i18n-en.js';
 export interface PagedPatterns {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
+  /** Any read in flight (a refresh included): the list has not settled while it is true. */
+  isFetching: boolean;
   fetchNextPage: () => Promise<{ isError: boolean; hasNextPage: boolean; data?: { pages: ReadonlyArray<{ items: readonly unknown[] }> } | undefined }>;
 }
 
@@ -47,6 +49,10 @@ export function useShowMore(query: PagedPatterns, viewKey: string, itemCount: nu
   const inFlightFor = useRef<string | null>(null);
   /** Focus owed after the last page: the index of the first new pattern, or 'heading' when the page added none. */
   const [focusOwed, setFocusOwed] = useState<number | 'heading' | null>(null);
+  // Another list: focus owed for the old one is not owed to this one.
+  useEffect(() => {
+    setFocusOwed(null);
+  }, [viewKey]);
 
   const showMore = (): void => {
     if (inFlightFor.current === viewKeyRef.current || query.isFetchingNextPage) return;
@@ -78,13 +84,14 @@ export function useShowMore(query: PagedPatterns, viewKey: string, itemCount: nu
       setFocusOwed(null);
       return;
     }
+    // The new patterns have not rendered yet while a read is still in flight — this effect runs again when it settles. Once it has settled,
+    // an index past the list (a refresh shrank it) or one that is no element (a filter hid the page) is never found: forget it, so a later
+    // change of `itemCount` cannot pull focus onto an unrelated pattern. (The hook's state goes with the page: nothing is owed after unmount.)
+    if (query.isFetching) return;
     const item = listRef.current?.children[focusOwed];
-    if (item instanceof HTMLElement) {
-      item.focus();
-      setFocusOwed(null);
-    }
-    // else: the new patterns have not rendered yet — this effect runs again when `itemCount` changes.
-  }, [focusOwed, itemCount, headingRef]);
+    if (item instanceof HTMLElement) item.focus();
+    setFocusOwed(null);
+  }, [focusOwed, itemCount, headingRef, query.isFetching]);
 
   return { moreLine, clearMoreLine: () => setMoreLine(null), showMore, buttonRef, listRef };
 }

@@ -405,24 +405,58 @@ describe.skipIf(!hasDatabase)('Story 13.6 — the patterns to check (HTTP)', { t
   /**
    * UNRELATED parked UPDATEs: a holder locks `signalId`'s row, two other connections queue `UPDATE field_worker_signals` on it (a no-op
    * update — they never get past the lock while it is held). Stands in for "another spec on the shared DB". `release` frees them all.
+   * If the wait THROWS (it never saw `expectParked` UPDATEs behind the holder) the holder is rolled back, the waiters are awaited and
+   * all three clients are released BEFORE the error is rethrown — a failed wait must not leave the row lock or the connections behind
+   * for the rest of the run (review round 3). `opts.onPids` hands the three backend pids out (the leak leg inspects them);
+   * `opts.expectParked` / `opts.timeoutMs` exist only so that leg can make the wait fail on purpose.
    */
-  async function parkUnrelated(signalId: string): Promise<{ release: () => Promise<void> }> {
+  async function parkUnrelated(
+    signalId: string,
+    opts: { expectParked?: number; timeoutMs?: number; onPids?: (pids: number[]) => void } = {},
+  ): Promise<{ release: () => Promise<void> }> {
     const holder: PoolClient = await h.td.pool.connect();
-    const waiters: PoolClient[] = [await h.td.pool.connect(), await h.td.pool.connect()];
-    const holderPid = await pidOf(holder);
-    await holder.query('BEGIN');
-    await holder.query('SELECT 1 FROM field_worker_signals WHERE signal_id = $1 FOR UPDATE', [signalId]);
-    const pending = waiters.map((c) => c.query('UPDATE field_worker_signals SET observed = observed WHERE signal_id = $1', [signalId]).catch(() => undefined));
-    await waitForParkedReviews(holderPid, 2);
-    return {
-      release: async () => {
-        await holder.query('ROLLBACK').catch(() => undefined);
-        await Promise.all(pending);
-        holder.release(true);
-        for (const c of waiters) c.release(true);
-      },
+    let waiters: PoolClient[] = [];
+    let pending: Array<Promise<unknown>> = [];
+    const release = async (): Promise<void> => {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      await Promise.all(pending);
+      holder.release(true);
+      for (const c of waiters) c.release(true);
     };
+    try {
+      waiters = [await h.td.pool.connect(), await h.td.pool.connect()];
+      const holderPid = await pidOf(holder);
+      opts.onPids?.([holderPid, ...(await Promise.all(waiters.map(pidOf)))]);
+      await holder.query('BEGIN');
+      await holder.query('SELECT 1 FROM field_worker_signals WHERE signal_id = $1 FOR UPDATE', [signalId]);
+      pending = waiters.map((c) => c.query('UPDATE field_worker_signals SET observed = observed WHERE signal_id = $1', [signalId]).catch(() => undefined));
+      await waitForParkedReviews(holderPid, opts.expectParked ?? 2, opts.timeoutMs);
+    } catch (err) {
+      await release();
+      throw err;
+    }
+    return { release };
   }
+
+  it('a parkUnrelated whose wait TIMES OUT releases the holder’s row lock and all three pool clients before it rethrows: no backend of the leg is left `idle in transaction`, the row is lockable, no pool client stays checked out', async () => {
+    const w = await world();
+    const s = await pattern(w.p, await worker(w));
+    const checkedOut = () => h.td.pool.totalCount - h.td.pool.idleCount;
+    const before = checkedOut();
+    let pids: number[] = [];
+    // Three UPDATEs can never park behind this holder (only two waiters exist) ⇒ the wait times out after 600 ms.
+    await expect(parkUnrelated(s, { expectParked: 3, timeoutMs: 600, onPids: (p) => (pids = p) })).rejects.toThrow(/fewer than 3 review UPDATEs/);
+    expect(pids).toHaveLength(3); // CONTROL — the three backends were real and are the ones inspected below
+    // The released clients are destroyed (`release(true)`): their backends end shortly after; give them a moment, then none may be idle in a transaction.
+    const leaked = async () =>
+      (await q<{ pid: number; state: string }>(`SELECT pid, state FROM pg_stat_activity WHERE pid = ANY($1::int[]) AND state = 'idle in transaction'`, [pids])).length;
+    const deadline = Date.now() + 3_000;
+    while ((await leaked()) > 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await leaked()).toBe(0);
+    // The row lock is free: NOWAIT would throw 55P03 if the holder's FOR UPDATE survived.
+    expect(await q('SELECT 1 FROM field_worker_signals WHERE signal_id = $1 FOR UPDATE NOWAIT', [s])).toHaveLength(1);
+    expect(checkedOut()).toBe(before); // all three pool clients came back
+  });
 
   it('the parked-review wait is SCOPED to the holder: two UNRELATED parked UPDATEs (another pattern, another Pariwar, their own holder) are seen by the unscoped count but ⛔ by the holder’s', async () => {
     const other = await world();
@@ -452,10 +486,11 @@ describe.skipIf(!hasDatabase)('Story 13.6 — the patterns to check (HTTP)', { t
     const before = await workerSnapshot(id);
     // Two UNRELATED UPDATEs are parked on another Pariwar's pattern for the whole leg (the shared-DB neighbour): the wait must not count them.
     const other = await world();
-    const unrelated = await parkUnrelated(await pattern(other.p, await worker(other)));
     const holder: PoolClient = await h.td.pool.connect();
+    let unrelated: { release: () => Promise<void> } | undefined;
     let results: Array<{ statusCode: number; body: string }>;
     try {
+      unrelated = await parkUnrelated(await pattern(other.p, await worker(other)));
       await holder.query('BEGIN');
       await holder.query('SELECT 1 FROM field_worker_signals WHERE signal_id = $1 FOR UPDATE', [s]); // the pattern's row lock
       const holderPid = await pidOf(holder);
@@ -469,7 +504,7 @@ describe.skipIf(!hasDatabase)('Story 13.6 — the patterns to check (HTTP)', { t
       results = await pending;
     } finally {
       await releaseHolder(holder);
-      await unrelated.release();
+      await unrelated?.release();
     }
     const ok = results.filter((r) => r.statusCode === 200);
     const lost = results.filter((r) => r.statusCode !== 200);

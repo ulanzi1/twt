@@ -2,6 +2,9 @@
 // the registration (a good config registers queue + worker + schedule; a BAD one registers NOTHING, unschedules, and raises ONE error alarm
 // — every other job is untouched because nothing throws), and the tick's outcomes (the Row 26 refusal; a Pariwar's failed read is alarmed
 // and the next Pariwar still runs; a lost open race is skipped, ⛔ failed; each opened row is audited as the system in its own Pariwar).
+// A cron pg-boss rejects is the skip; a database / network fault — a SQLSTATE, an `E…` / `ERR_…` / `CERT_…` code (underscores included),
+// a `cause` or `AggregateError` entry that carries one, pg's closed-client / ended-pool messages, `TimeoutError`, `timeout expired`,
+// `handler execution exceeded ` — is RETHROWN (round 3), the message match anchored to the START.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -296,6 +299,75 @@ describe('registerFieldWorkerSignalSweepCron — a cron pg-boss rejects (QE14 A:
     await expect(registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({}), { pool: {} as never }, { onError: (m) => errors.push(m) })).rejects.toBe(fault);
     expect(boss.unschedule).not.toHaveBeenCalled();
     expect(errors).toEqual([]);
+  });
+
+  // The faults round 2's rule called a BAD CRON (round 3): each is rethrown, ⛔ unschedule, ⛔ the cron alarm, ⛔ worker.
+  const rethrown = (name: string, make: () => Error): void => {
+    it(`a \`schedule\` that throws ${name} is rethrown — nothing unscheduled, no cron alarm, ⛔ worker`, async () => {
+      const boss = fakeBoss();
+      const fault = make();
+      boss.schedule.mockRejectedValue(fault);
+      const errors: string[] = [];
+      await expect(registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({}), { pool: {} as never }, { onError: (m) => errors.push(m) })).rejects.toBe(fault);
+      expect(boss.unschedule).not.toHaveBeenCalled();
+      expect(boss.work).not.toHaveBeenCalled();
+      expect(errors).toEqual([]);
+      expect(isInfrastructureFault(fault)).toBe(true);
+    });
+  };
+  const coded = (code: string, message = 'x'): Error => Object.assign(new Error(message), { code });
+  rethrown('an underscore code (EAI_AGAIN — a DNS blip)', () => coded('EAI_AGAIN'));
+  rethrown('ERR_SOCKET_CLOSED', () => coded('ERR_SOCKET_CLOSED'));
+  rethrown('a CERT_ code (CERT_HAS_EXPIRED)', () => coded('CERT_HAS_EXPIRED'));
+  rethrown('UNABLE_TO_VERIFY_LEAF_SIGNATURE', () => coded('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+  rethrown('DEPTH_ZERO_SELF_SIGNED_CERT', () => coded('DEPTH_ZERO_SELF_SIGNED_CERT'));
+  rethrown('a code-less wrapper whose `cause` carries the code', () => new Error('schedule failed', { cause: coded('ECONNREFUSED') }));
+  rethrown('a wrapper whose `cause` is a fault MESSAGE', () => new Error('schedule failed', { cause: new Error('Connection terminated unexpectedly') }));
+  rethrown('an AggregateError with ONE fault among parser-shaped entries', () =>
+    new AggregateError([new Error('Constraint error, got value 61 expected range 0-59'), coded('ECONNREFUSED')], 'every address failed'),
+  );
+  rethrown('pg: Client has encountered a connection error and is not queryable', () => new Error('Client has encountered a connection error and is not queryable'));
+  rethrown('pg: Client was closed and is not queryable', () => new Error('Client was closed and is not queryable'));
+  rethrown('pg-pool: Cannot use a pool after calling end on the pool', () => new Error('Cannot use a pool after calling end on the pool'));
+  rethrown("name 'TimeoutError' (no code, no message match)", () => Object.assign(new Error('queue timed out'), { name: 'TimeoutError' }));
+  rethrown("message 'timeout expired' (pg-pool)", () => new Error('timeout expired'));
+  rethrown("message 'handler execution exceeded 30000ms' (pg-boss)", () => new Error('handler execution exceeded 30000ms'));
+
+  it('a cron value that CONTAINS a fault phrase is still a bad cron: the message match is anchored to the START (a parser message echoes the value)', async () => {
+    const boss = fakeBoss();
+    boss.schedule.mockRejectedValue(new Error('Invalid cron: timeout expired'));
+    const errors: string[] = [];
+    const r = await registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({}), { pool: {} as never }, { onError: (m) => errors.push(m) });
+    expect(r).toEqual({ registered: false });
+    expect(boss.unschedule).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP);
+    expect(boss.work).not.toHaveBeenCalled();
+    expect(errors).toEqual([expect.stringContaining('NOT STARTED')]);
+  });
+
+  it('`isInfrastructureFault`: the new codes, `cause` (one level), `errors[]`, the pg messages — and the controls that stay NOT a fault', () => {
+    for (const code of ['EAI_AGAIN', 'ERR_SOCKET_CLOSED', 'ERR_TLS_CERT_ALTNAME_INVALID', 'CERT_HAS_EXPIRED', 'UNABLE_TO_GET_ISSUER_CERT', 'DEPTH_ZERO_SELF_SIGNED_CERT']) {
+      expect(isInfrastructureFault(coded(code)), code).toBe(true);
+    }
+    for (const message of [
+      'Client has encountered a connection error and is not queryable',
+      'Client was closed and is not queryable',
+      'Cannot use a pool after calling end on the pool',
+      'timeout expired',
+      'handler execution exceeded 5000ms',
+    ]) {
+      expect(isInfrastructureFault(new Error(message)), message).toBe(true);
+    }
+    expect(isInfrastructureFault(Object.assign(new Error('x'), { name: 'TimeoutError' }))).toBe(true);
+    expect(isInfrastructureFault(new Error('wrapper', { cause: coded('EAI_AGAIN') }))).toBe(true);
+    expect(isInfrastructureFault(new AggregateError([new Error('a'), coded('ETIMEDOUT')]))).toBe(true);
+    // Controls: parser-shaped everywhere ⇒ not a fault; the cause is read ONE level only; a fault phrase after the start is not a fault.
+    expect(isInfrastructureFault(new Error('wrapper', { cause: new Error('Constraint error, got value 61 expected range 0-59') }))).toBe(false);
+    expect(isInfrastructureFault(new AggregateError([new Error('Constraint error, got value 61 expected range 0-59'), new Error('Invalid')]))).toBe(false);
+    expect(isInfrastructureFault(new Error('outer', { cause: new Error('middle', { cause: coded('ECONNRESET') }) }))).toBe(false);
+    expect(isInfrastructureFault(new Error('Invalid cron: Client was closed and is not queryable'))).toBe(false);
+    expect(isInfrastructureFault(coded('lower_case'))).toBe(false);
+    expect(isInfrastructureFault(coded('CERTIFICATE'))).toBe(false);
+    expect(isInfrastructureFault({ cause: 'boom', errors: 'nope' })).toBe(false);
   });
 
   it('`isInfrastructureFault`: a SQLSTATE or `E…` code, ⛔ a code-less parser message (even one that quotes a timeout), ⛔ a lower-case / long / non-string code', () => {

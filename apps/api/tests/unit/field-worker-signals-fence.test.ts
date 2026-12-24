@@ -11,7 +11,7 @@
 //        files that carry the lifecycle through those. And they contain ⛔ WRITE of `events_log` / a field-worker table other than
 //        the pattern store — `INSERT INTO` / `UPDATE [ONLY]` / `DELETE FROM [ONLY]`, schema-qualified or quoted, a table name that is
 //        interpolated or concatenated, in any string or template text (a bare verb is a SQL STATEMENT START — the start of the literal, after
-//        `;`, `(` or a newline — so `FOR UPDATE`, `DO UPDATE SET ${x}` and prose are not it); `MERGE INTO`, `TRUNCATE [TABLE]` and
+//        `;`, `(`, `)` (a CTE), a newline, `*/`, `EXPLAIN [ANALYZE]` or `PREPARE x AS` — so `FOR UPDATE`, `DO UPDATE SET ${x}` and prose are not it); `MERGE INTO`, `TRUNCATE [TABLE]` and
 //        `COPY <table> FROM` are write forms too; and a drizzle `.insert(` / `.update(` / `.delete(` of those tables'
 //        objects — the candidate SQL legitimately READS them, so only the write forms are matched.
 //   I2 — nothing that decides credit, eligibility or attribution reads a pattern. The files under `apps/*/src` and `packages/*/src` that
@@ -218,8 +218,9 @@ export function actedTables(): { sql: string[]; drizzle: string[] } {
 }
 const ACTED = actedTables();
 
-/** `[public.]["]<acted table>["]` — a whole identifier (a `field_worker_signals` / `field_workers_x` is not `field_workers`). */
-const ACTED_NAME = String.raw`(?:"?public"?\s*\.\s*)?"?(?:${ACTED.sql.join('|')})"?(?![\w])`;
+/** `[<any schema>.]["]<acted table>["]` — a whole identifier (a `field_worker_signals` / `field_workers_x` is not `field_workers`). */
+const SCHEMA_QUALIFIER = String.raw`(?:"?[A-Za-z_][\w$]*"?\s*\.\s*)?`;
+const ACTED_NAME = String.raw`${SCHEMA_QUALIFIER}"?(?:${ACTED.sql.join('|')})"?(?![\w])`;
 // `UPDATE [ONLY] [public.]["]events_log|field_workers…` — the table right after the verb, schema-qualified and/or quoted — and the other
 // write verbs: `MERGE INTO`, `TRUNCATE [TABLE] [ONLY]` (a comma list: any acted table in it), `COPY <table> [(cols)] FROM`.
 const WRITE_FORM = new RegExp(
@@ -229,11 +230,17 @@ const WRITE_FORM = new RegExp(
   'i',
 );
 // A literal that ENDS right after a write verb (+ an opening quote / schema): the table name follows in the next template part or the next
-// operand of a `+` — `UPDATE ${table}`, `'DELETE FROM ' + t`, `TRUNCATE TABLE ${t}` — so it can be ANY table, and is refused. The verb must
-// open a SQL STATEMENT — the start of the literal, or right after `;`, `(` (a CTE) or a newline, leading whitespace ignored — so a lock
-// clause (`… FOR UPDATE`), an upsert (`… DO UPDATE ` + `${set}`) and prose (`'could not update'`, `'update'`) are not writes.
+// operand of a `+` — `UPDATE ${table}`, `'DELETE FROM ' + t`, `TRUNCATE TABLE ${t}`, `COPY ${t} FROM` — so it can be ANY table, and is
+// refused. The verb must open a SQL STATEMENT (STATEMENT_START): the start of the literal, or right after `;`, `(` or `)` (a CTE's
+// `WITH x AS (…) UPDATE …`, a parenthesised statement), a newline, a block comment's `*/`, `EXPLAIN [ANALYZE|VERBOSE]` or
+// `PREPARE x [(types)] AS` — leading whitespace ignored — so a lock clause (`… FOR UPDATE`, `FOR NO KEY UPDATE`), an upsert
+// (`… DO UPDATE ` + `${set}`) and prose (`'could not update'`, `'update'`) are not writes. The name may be schema-qualified (any schema),
+// and a comma-list TRUNCATE head may end in `, ` (the interpolated table is a later item of the list).
+const STATEMENT_START = String.raw`(?:(?:^|[;\n()]|\*/)\s*|\b(?:EXPLAIN(?:\s+(?:ANALY[SZ]E|VERBOSE))*|PREPARE\s+\w+\s*(?:\([^)]*\))?\s*AS)\s+)`;
 const WRITE_VERB_THEN_NAME_ELSEWHERE = new RegExp(
-  String.raw`(?:^|[;\n(])\s*(?:INSERT\s+INTO|UPDATE(?:\s+ONLY)?|DELETE\s+FROM(?:\s+ONLY)?|MERGE\s+INTO(?:\s+ONLY)?|TRUNCATE(?:\s+TABLE)?(?:\s+ONLY)?)(?:\s+|(?="))(?:"?public"?\s*\.\s*)?"?\s*$`,
+  STATEMENT_START +
+    String.raw`(?:(?:INSERT\s+INTO|UPDATE(?:\s+ONLY)?|DELETE\s+FROM(?:\s+ONLY)?|MERGE\s+INTO(?:\s+ONLY)?|COPY|TRUNCATE(?:\s+TABLE)?(?:\s+ONLY)?)(?:\s+|(?="))` +
+    String.raw`|TRUNCATE(?:\s+TABLE)?(?:\s+ONLY)?\s+(?:"?[\w$]+"?(?:\s*\.\s*"?[\w$]+"?)?\s*,\s*)+)${SCHEMA_QUALIFIER}"?\s*$`,
   'i',
 );
 
@@ -514,6 +521,111 @@ describe('I1 — a pattern never acts (the sweep, the signal modules, the signal
       "q('Merge into the queue')",
       // a similar-looking table: `field_workers_x` is not `field_workers` (a whole identifier)
       "q('TRUNCATE field_workers_archive')",
+    ]) {
+      expect(writeHits('x.ts', ok), ok).toEqual([]);
+    }
+  });
+
+  // Review round 3 — the anchored verb had false NEGATIVES: a write verb that does not follow `;` / a newline / `(` was not seen. One leg per
+  // form, so a mutant that removes one piece of the boundary fails only ITS leg.
+  const seen = (forms: readonly string[]): void => {
+    for (const w of forms) expect(writeHits('x.ts', w), w).not.toEqual([]);
+  };
+
+  it('teeth: a write verb after a CTE\'s closing `)` is seen — `WITH x AS (…) UPDATE ${t}`, a second CTE, an interpolated CTE body, INSERT / DELETE', () => {
+    seen([
+      'q(`WITH c AS (SELECT 1) UPDATE ${t} SET a = 1`)',
+      'q(`WITH c AS (SELECT 1), d AS (SELECT 2) DELETE FROM ${t}`)',
+      'q(`WITH c AS (SELECT 1)\n INSERT INTO ${t} (a) SELECT 1`)',
+      'q(`WITH c AS (${sub}) UPDATE ${t} SET a = 1`)',
+      'q(`WITH c AS MATERIALIZED (SELECT 1) MERGE INTO ${t} USING c ON true`)',
+      "q('WITH c AS (SELECT 1) DELETE FROM ' + t)",
+      'q(`(SELECT 1) UPDATE ${t} SET a = 1`)',
+    ]);
+  });
+
+  it('teeth: a write verb after `EXPLAIN [ANALYZE|VERBOSE]` or `EXPLAIN (…)` is seen', () => {
+    seen([
+      'q(`EXPLAIN UPDATE ${t} SET a = 1`)',
+      'q(`EXPLAIN ANALYZE UPDATE ${t} SET a = 1`)',
+      'q(`explain analyse verbose DELETE FROM ${t}`)',
+      'q(`EXPLAIN VERBOSE INSERT INTO ${t} (a) VALUES (1)`)',
+      'q(`EXPLAIN (ANALYZE, BUFFERS) UPDATE ${t} SET a = 1`)',
+      'q(`WITH c AS (SELECT 1) EXPLAIN ANALYZE UPDATE ${t} SET a = 1`)',
+    ]);
+  });
+
+  it('teeth: a write verb after `PREPARE x [(types)] AS` is seen', () => {
+    seen(['q(`PREPARE p AS UPDATE ${t} SET a = $1`)', 'q(`PREPARE p (int, text) AS DELETE FROM ${t} WHERE a = $1`)', "q('PREPARE ins AS INSERT INTO ' + t)"]);
+  });
+
+  it('teeth: a write verb after a leading `/* … */` comment (or a `--` line) is seen', () => {
+    seen([
+      'q(`/* hint */ UPDATE ${t} SET a = 1`)',
+      'q(`/* a */ /* b */ DELETE FROM ${t}`)',
+      'q(`/*+ one\nline */INSERT INTO ${t} (a) VALUES (1)`)',
+      'q(`-- why\nUPDATE ${t} SET a = 1`)',
+    ]);
+  });
+
+  it('teeth: an interpolated `COPY ${t} FROM` is seen, bare or schema-qualified', () => {
+    seen(['q(`COPY ${t} FROM STDIN`)', 'q(`COPY public.${t} (a, b) FROM STDIN`)', "q('COPY ' + t + ' FROM STDIN')", 'q(`COPY "${t}" FROM STDIN`)']);
+  });
+
+  it('teeth: a comma-list TRUNCATE whose interpolated table is a later item is seen (the head ends in `, `)', () => {
+    seen([
+      'q(`TRUNCATE a, ${t}`)',
+      'q(`TRUNCATE TABLE a, b, ${t} CASCADE`)',
+      'q(`TRUNCATE TABLE ONLY public.a, ${t}`)',
+      'q(`TRUNCATE "a", public."b", ${t}`)',
+      "q('TRUNCATE a,' + t)",
+    ]);
+  });
+
+  it('teeth: ANY `schema.` qualifier is seen — an interpolated table behind a non-public schema, and a named acted table behind one', () => {
+    seen([
+      'q(`UPDATE tenant_1.${t} SET a = 1`)',
+      'q(`INSERT INTO "myschema".${t} (a) VALUES (1)`)',
+      'q(`DELETE FROM app . ${t}`)',
+      'q(`MERGE INTO other.${t} USING x ON true`)',
+      'q(`TRUNCATE TABLE ONLY archive.${t}`)',
+      "q('COPY app.' + t + ' FROM STDIN')",
+      // a NAMED acted table behind a non-public schema (the named form, WRITE_FORM)
+      "q('UPDATE other.field_workers SET a = 1')",
+      "q('DELETE FROM \"other\".\"events_log\"')",
+      "q('INSERT INTO app.field_worker_move_requests (a) VALUES (1)')",
+      "q('TRUNCATE app.field_workers')",
+      "q('COPY app.events_log FROM STDIN')",
+    ]);
+  });
+
+  it('teeth: the widened boundary still passes `FOR UPDATE`, `FOR NO KEY UPDATE`, `DO UPDATE SET ${set}`, prose, and the pattern store behind any schema (controls)', () => {
+    for (const ok of [
+      // a lock clause after a `)` / a CTE / an EXPLAIN / a comment — the verb is NOT at a statement start
+      'q(`WITH c AS (SELECT 1) SELECT * FROM ${t} WHERE (a = 1) FOR UPDATE`)',
+      'q(`WITH c AS (SELECT 1) SELECT * FROM x FOR UPDATE ${tail}`)',
+      'q(`SELECT 1 FROM x WHERE (a = 1) FOR NO KEY UPDATE`)',
+      'q(`SELECT 1 FROM x WHERE (a = 1) FOR NO KEY UPDATE ${tail}`)',
+      'q(`SELECT 1 FROM x WHERE (a = 1) FOR UPDATE ${tail}`)',
+      'q(`EXPLAIN ANALYZE SELECT 1 FROM ${t} FOR UPDATE`)',
+      'q(`/* lock */ SELECT 1 FROM ${t} FOR NO KEY UPDATE`)',
+      // an upsert's update with an interpolated set, after a `)`
+      'q(`INSERT INTO field_worker_signals (a) VALUES (1) ON CONFLICT (a) DO UPDATE SET ${set}`)',
+      'q(`WITH c AS (SELECT 1) INSERT INTO field_worker_signals (a) SELECT 1 ON CONFLICT (a) DO UPDATE ${set}`)',
+      // prose that ends in the word, with and without a `)` / `*/` / EXPLAIN before it
+      "throw new Error('could not update')",
+      "log('(twice) could not update')",
+      "log('explain: could not update')",
+      "log('see /* note */ could not update')",
+      "const verb = 'update'",
+      "const w = 'copy'",
+      // the pattern store itself, behind any schema
+      "q('UPDATE tenant_1.field_worker_signals SET a = 1')",
+      "q('TRUNCATE app.field_worker_signals')",
+      "q('COPY app.field_worker_signals FROM STDIN')",
+      // a read-direction COPY and a similar-looking table
+      "q('COPY app.field_workers TO STDOUT')",
+      "q('UPDATE app.field_workers_archive SET a = 1')",
     ]) {
       expect(writeHits('x.ts', ok), ok).toEqual([]);
     }

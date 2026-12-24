@@ -43,6 +43,9 @@ export interface SignalReviewFormProps {
   onCancel: (mayHaveCommitted: boolean) => void;
 }
 
+/** The keys that open a `<select>`'s picker or move its value — ignored while the form is held. */
+const HELD_SELECT_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Enter', 'Home', 'End', 'PageUp', 'PageDown']);
+
 export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, onStale, onFailed, onCancel }: SignalReviewFormProps): ReactElement {
   const [outcome, setOutcome] = useState<FieldWorkerSignalOutcome | null>(null);
   const [context, setContext] = useState<FieldWorkerSignalContext | null>(null);
@@ -141,7 +144,8 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
             value={context ?? ''}
             aria-disabled={locked ? true : undefined}
             onKeyDown={(e) => {
-              if (locked && e.key.startsWith('Arrow')) e.preventDefault();
+              // A held select must neither open its picker nor change with the keyboard (`aria-disabled` does neither); focus stays on it.
+              if (locked && HELD_SELECT_KEYS.has(e.key)) e.preventDefault();
             }}
             onChange={(e) => {
               if (!locked) setContext(e.target.value === '' ? null : (e.target.value as FieldWorkerSignalContext));

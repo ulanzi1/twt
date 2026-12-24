@@ -78,6 +78,32 @@ describe('normalizeSignalNote', () => {
     expect(normalizeSignalNote(`${WORD_JOINER}a`)).toBe(`${WORD_JOINER}a`);
   });
 
+  it('refuses a note of only default-ignorable, unassigned or private-use code points (13.6 round 3)', () => {
+    const cp = (code: number): string => String.fromCodePoint(code);
+    const hidden: Array<[string, string]> = [
+      ['U+180B MONGOLIAN FREE VARIATION SELECTOR ONE', cp(0x180b)],
+      ['U+180C MONGOLIAN FREE VARIATION SELECTOR TWO', cp(0x180c)],
+      ['U+180D MONGOLIAN FREE VARIATION SELECTOR THREE', cp(0x180d)],
+      ['U+180F MONGOLIAN FREE VARIATION SELECTOR FOUR', cp(0x180f)],
+      ['U+FFF0 unassigned, default-ignorable', cp(0xfff0)],
+      ['U+E0000 unassigned, default-ignorable', cp(0xe0000)],
+      ['U+E0002 unassigned, default-ignorable', cp(0xe0002)],
+      ['U+E000 private use', cp(0xe000)],
+      ['U+0378 unassigned (not default-ignorable)', cp(0x0378)],
+      ['U+FFFF noncharacter (unassigned)', cp(0xffff)],
+    ];
+    for (const [name, c] of hidden) {
+      expect(normalizeSignalNote(c), name).toBeNull();
+      expect(normalizeSignalNote(c.repeat(40)), `${name} x40`).toBeNull();
+      expect(normalizeSignalNote(` ${c}${ZWSP}${c} `), `${name} mixed`).toBeNull();
+    }
+    // a visible letter beside them keeps the note, and a lone combining mark (Mn) / a Devanagari matra is visible
+    for (const [name, c] of hidden) expect(normalizeSignalNote(`${c}x${c}`), `${name} beside a letter`).toBe(`${c}x${c}`);
+    expect(normalizeSignalNote(cp(0x0301))).toBe(cp(0x0301));
+    expect(normalizeSignalNote(cp(0x093f))).toBe(cp(0x093f));
+    expect(normalizeSignalNote(`${cp(0x180b)}${cp(0x0915)}${cp(0x093f)}`)).toBe(`${cp(0x180b)}${cp(0x0915)}${cp(0x093f)}`);
+  });
+
   it('keeps a Devanagari note (letters and combining marks are visible) and a letter beside U+200B / the invisible characters', () => {
     const hindi = 'परिवार से मिले, पहचान जाँच ली गई।';
     expect(normalizeSignalNote(hindi)).toBe(hindi);

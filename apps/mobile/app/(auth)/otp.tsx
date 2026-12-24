@@ -143,6 +143,8 @@ export default function OtpScreen() {
         const raw = e.details && typeof e.details === 'object' ? (e.details as Record<string, unknown>) : {}
         const groundLabelKey = typeof raw.ground_label_key === 'string' ? raw.ground_label_key : undefined
         const effectiveAt = typeof raw.effective_at === 'string' ? raw.effective_at : undefined
+        // Story 6.22d (AC12) — a Trust ban stands: the screen adds the ban line. Only a literal `true` counts.
+        const banned = raw.banned === true
         // `further_communication` (AC10) — forwarded as a presence flag, not hardcoded on the
         // terminated screen: an absent element must render nothing there, never placeholder text.
         const hasFurtherCommunication =
@@ -157,6 +159,7 @@ export default function OtpScreen() {
             ...(groundLabelKey ? { groundLabelKey } : {}),
             ...(effectiveAt ? { effectiveAt } : {}),
             ...(hasFurtherCommunication ? { hasFurtherCommunication: 'true' } : {}),
+            ...(banned ? { banned: 'true' } : {}),
           },
         })
         return

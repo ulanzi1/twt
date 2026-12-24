@@ -20,6 +20,7 @@ import {
 } from '../../src/member-status/index.js';
 import {
   DETAIL_KEYS,
+  FRAUD_BAN_STANDING_FLAG,
   HEADLINE_KEYS,
   moderationReasonLabelKey,
   parseModerationFlag,
@@ -217,6 +218,23 @@ describe('the view-model: prose explanation + the appeal CTA (AC9)', () => {
     expect(vm.moderationNotice?.reasonLabelKey).toBe(
       moderationReasonLabelKey('regulator-action'),
     );
+  });
+
+  it('Story 6.22d (AC12) — a terminated membership a Trust ban STANDS on reads the banned prose; the ground stays its label', () => {
+    const banned = basePayload({
+      isValid: false,
+      isActive: false,
+      isAssignable: false,
+      specialFlags: ['terminated_per_financial-fraud', FRAUD_BAN_STANDING_FLAG],
+    });
+    const vm = buildMemberStatusViewModel(banned, { variant: 'member' });
+    expect(vm.moderationNotice?.detailKey).toBe(DETAIL_KEYS.moderationTerminatedBanned);
+    expect(vm.moderationNotice?.reasonLabelKey).toBe(moderationReasonLabelKey('financial-fraud'));
+    // After a LIFT (the flag gone) the same termination reads the ordinary prose.
+    const lifted = buildMemberStatusViewModel(terminatedPayload('financial-fraud'), { variant: 'member' });
+    expect(lifted.moderationNotice?.detailKey).toBe(DETAIL_KEYS.moderationTerminated);
+    // ⛔ The flag alone (no termination) changes nothing — it is the termination's addendum.
+    expect(buildMemberStatusViewModel(basePayload({ specialFlags: [FRAUD_BAN_STANDING_FLAG] }), { variant: 'member' }).moderationNotice).toBeNull();
   });
 
   it('the prose is REACHABLE: it is not parked on a section the render layers drop', () => {

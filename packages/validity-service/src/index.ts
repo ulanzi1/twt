@@ -64,6 +64,7 @@ export {
   projectRestorationDisciplineStatus,
   RESTORATION_LOCK_IN_FLAG,
   IDENTITY_CONFIRMATION_PENDING_FLAG,
+  FRAUD_BAN_STANDING_FLAG,
   // Story 10.10 — the `suspended_per_<code>` / `terminated_per_<code>` special-flag builder.
   moderationSpecialFlag,
   VALID_STATES,

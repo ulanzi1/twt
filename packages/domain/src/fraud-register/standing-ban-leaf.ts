@@ -49,3 +49,26 @@ export async function readStandingBanForMember(db: Db, memberId: string): Promis
 export async function readImposedBanForMember(db: Db, memberId: string): Promise<MemberBanLeafRow | null> {
   return readBanForMember(db, memberId, false);
 }
+
+/**
+ * AS OF `at` (AC12 — the validity payload's `fraud_ban_standing` flag, read at the payload's pinned instant so a historic replay keeps
+ * its hash after a later lift): an IMPOSED ban keys this membership whose `imposed` step is at or before `at` and whose `lifted`
+ * step, if any, is after `at`. Uses the steps' `acted_at` (the transaction's time — the same clock as the member events the
+ * payload's other reads are bounded by).
+ */
+export async function readStandingBanForMemberAt(db: Db, memberId: string, at: Date): Promise<MemberBanLeafRow | null> {
+  const result = await db.execute<{ ban_id: string; ban_pariwar_id: string }>(sql`
+    SELECT k.ban_id, k.ban_pariwar_id
+      FROM fraud_register_ban_keys k
+     WHERE k.key_kind = 'member_id'
+       AND k.key_value = ${memberId.toLowerCase()}
+       AND EXISTS (SELECT 1 FROM fraud_register_ban_steps i
+                    WHERE i.ban_id = k.ban_id AND i.step = 'imposed' AND i.acted_at <= ${at.toISOString()}::timestamptz)
+       AND NOT EXISTS (SELECT 1 FROM fraud_register_ban_steps l
+                        WHERE l.ban_id = k.ban_id AND l.step = 'lifted' AND l.acted_at <= ${at.toISOString()}::timestamptz)
+     ORDER BY k.created_at DESC
+     LIMIT 1
+  `);
+  const row = result.rows?.[0];
+  return row ? { banId: row.ban_id, banPariwarId: row.ban_pariwar_id, lifted: false } : null;
+}

@@ -58,6 +58,9 @@ export const DETAIL_KEYS = {
   // human LABEL ("forged or falsified documents (Rule 14)"), NEVER the raw registry code.
   moderationSuspended: 'memberStatus.detail.moderationSuspended',
   moderationTerminated: 'memberStatus.detail.moderationTerminated',
+  // Story 6.22d (AC12; `-623` Q4 A) — the termination detail of a membership a Trust BAN ended: the same prose + the ban line. Chosen
+  // while the payload carries `FRAUD_BAN_STANDING_FLAG`. A NEW key — ⛔ an edit to the shared one.
+  moderationTerminatedBanned: 'memberStatus.detail.moderationTerminatedBanned',
 } as const;
 
 /** The prose-explanation key for a clause: `memberStatus.rule.<reasonCode>` (dot→underscore-safe). */
@@ -73,6 +76,12 @@ export const CONCEALMENT_REVIEW_FLAG = 'concealment_review_required';
  * (this package depends on `@twt/contracts` only); a lockstep test in `apps/api` pins the two equal.
  */
 export const IDENTITY_CONFIRMATION_PENDING_FLAG = 'identity_confirmation_pending';
+
+/**
+ * Story 6.22d (AC12) — the validity service's `FRAUD_BAN_STANDING_FLAG` (`@twt/validity-service` payload.ts), copied BY VALUE (this
+ * package depends on `@twt/contracts` only); a lockstep test in `apps/api` pins the two equal.
+ */
+export const FRAUD_BAN_STANDING_FLAG = 'fraud_ban_standing';
 
 // ── Story 10.10 — the moderation special-flag protocol (`prd.md:411` form) ──────────────────────
 //

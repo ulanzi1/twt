@@ -22,4 +22,5 @@ export {
   ruleExplanationKey,
   CONCEALMENT_REVIEW_FLAG,
   IDENTITY_CONFIRMATION_PENDING_FLAG,
+  FRAUD_BAN_STANDING_FLAG,
 } from './i18n-keys.js';

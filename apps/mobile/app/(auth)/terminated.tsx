@@ -33,10 +33,12 @@ export default function TerminatedScreen() {
   const t = useT()
   const { locale } = useLocale()
   const router = useRouter()
-  const { groundLabelKey, effectiveAt, hasFurtherCommunication } = useLocalSearchParams<{
+  const { groundLabelKey, effectiveAt, hasFurtherCommunication, banned } = useLocalSearchParams<{
     groundLabelKey?: string
     effectiveAt?: string
     hasFurtherCommunication?: string
+    /** Story 6.22d (AC12) — `'true'` when a Trust ban stands (the server's `banned`). */
+    banned?: string
   }>()
 
   // ⚠ `t()` THROWS on an unknown key — it never returns the key
@@ -67,7 +69,10 @@ export default function TerminatedScreen() {
 
       {/* The decision, and — when the server supplied one — the ground, as a resolved LABEL. */}
       <Paragraph color="$colorPress">
-        {ground ? t('auth.terminated_body_with_reason', { reason: ground }) : t('auth.terminated_body')}
+        {/* Story 6.22d (AC12) — a Trust ban stands: the same sentence + the ban line (`-623` Q4 A). */}
+        {ground
+          ? t(banned === 'true' ? 'auth.terminated_body_banned' : 'auth.terminated_body_with_reason', { reason: ground })
+          : t('auth.terminated_body')}
       </Paragraph>
 
       {effectiveAt ? (

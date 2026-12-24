@@ -261,6 +261,15 @@ export const RESTORATION_LOCK_IN_FLAG = 'restoration_lock_in';
 export const IDENTITY_CONFIRMATION_PENDING_FLAG = 'identity_confirmation_pending';
 
 /**
+ * ⭐ Story 6.22d (AC12; the Panel's `-623` Q4 A) — a Trust BAN STANDS on this membership at the payload's instant (imposed, ⛔ lifted —
+ * the fraud register's leaf, read AS OF `at`). MEMBER-VISIBLE: the status screen adds the ban line to the termination detail
+ * (`memberStatus.detail.moderationTerminatedBanned`). It gates NOTHING — coverage is the moderation overlay's (the ban terminated
+ * the membership). Appended LAST so no existing payload's flag positions move. ⚠ The UI copies this literal BY VALUE
+ * (`packages/ui/src/member-status/i18n-keys.ts`) — keep the two equal.
+ */
+export const FRAUD_BAN_STANDING_FLAG = 'fraud_ban_standing';
+
+/**
  * Project the restoration-discipline overlay into its payload sub-object (D4).
  *
  * The overlay has already done the folding and the AC5 combination at the pinned instant; this is a
@@ -451,6 +460,11 @@ export interface AssembleInput {
    * a second read at a second moment (AC6).
    */
   restorationDiscipline?: member.restorationDiscipline.RestorationDisciplineOverlay;
+  /**
+   * Story 6.22d (AC12) — whether a Trust ban STANDS on this membership at the SAME pinned instant (`readStandingBanForMemberAt`).
+   * Optional so DB-free unit tests keep compiling; absent ≡ no ban.
+   */
+  fraudBanStanding?: boolean;
   slots: readonly ClauseEvalSlot[];
 }
 
@@ -472,7 +486,7 @@ export function assemblePayload(input: AssembleInput): MemberValidityPayload {
   // The payload hash is order-sensitive, so a non-deterministic position here would break replay
   // identity. The order is DECLARED, not incidental:
   //
-  //     [ …clause-order flags…, moderation flag?, restoration_lock_in?, identity_confirmation_pending? ]
+  //     [ …clause-order flags…, moderation flag?, restoration_lock_in?, identity_confirmation_pending?, fraud_ban_standing? ]
   //
   // Clause flags first (in declared clause order), then at most one moderation flag (Story 10.10),
   // then at most one restoration flag (Story 10.23) — appended LAST because it is the newest
@@ -487,6 +501,8 @@ export function assemblePayload(input: AssembleInput): MemberValidityPayload {
     ...(restoration.state === 'in-lock-in' ? [RESTORATION_LOCK_IN_FLAG] : []),
     // Story 3.14 — appended LAST (the newest), so no existing payload's flag positions move.
     ...(input.memberState === 'pending-valid' ? [IDENTITY_CONFIRMATION_PENDING_FLAG] : []),
+    // Story 6.22d — appended LAST (the newest), so no existing payload's flag positions move.
+    ...(input.fraudBanStanding === true ? [FRAUD_BAN_STANDING_FLAG] : []),
   ];
 
   const withoutHash: Omit<MemberValidityPayload, 'validityPayloadHash'> = {

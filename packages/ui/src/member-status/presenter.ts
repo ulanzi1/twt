@@ -23,6 +23,7 @@ import type { MemberValidityPayloadDto } from '@twt/contracts';
 
 import {
   CONCEALMENT_REVIEW_FLAG,
+  FRAUD_BAN_STANDING_FLAG,
   IDENTITY_CONFIRMATION_PENDING_FLAG,
   DETAIL_KEYS,
   HEADLINE_KEYS,
@@ -445,9 +446,12 @@ export function buildMemberStatusViewModel(
       ? null
       : {
           status: moderation.status,
+          // Story 6.22d (AC12) — a terminated membership a Trust ban stands on reads the ban line too.
           detailKey:
             moderation.status === 'terminated'
-              ? DETAIL_KEYS.moderationTerminated
+              ? payload.specialFlags.includes(FRAUD_BAN_STANDING_FLAG)
+                ? DETAIL_KEYS.moderationTerminatedBanned
+                : DETAIL_KEYS.moderationTerminated
               : DETAIL_KEYS.moderationSuspended,
           reasonLabelKey: moderationReasonLabelKey(moderation.reasonCode),
         };

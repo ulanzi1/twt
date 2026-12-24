@@ -11,6 +11,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { featureFlags } from '@twt/domain';
+import { t } from '@twt/i18n';
 import type { QueueClient } from '@twt/queue';
 import { QUEUE_NAMES } from '@twt/queue';
 import { describe, expect, it, vi } from 'vitest';
@@ -301,5 +302,49 @@ describe('buildModerationAlert — the termination body tracks the flag (Story 1
     // unregistered key resolves to the code default (`off`), so a typo would quietly send every
     // terminated member the "you can sign in" wording forever, with nothing failing.
     expect(featureFlags.isRegisteredFlag(TERMINATION_ACCESS_BLOCK_FLAG)).toBe(true);
+  });
+});
+
+// ── Story 6.22d (AC12; the Panel's `-623` Q4 A) — the BAN's termination notice ───────────────────────────────────────────────
+// `financial-fraud` is reserved to the fraud register's imposing act, so the ground alone selects the ban variant (⛔ payload change).
+
+function terminateNotice(reasonCode: string, accessEnded: boolean | undefined, locale: 'en' | 'hi' = 'en'): string {
+  const alert = buildModerationAlert({
+    moderationActionId: '9f1d3c7a-5b2e-4a68-9c31-0d4e6f8a2b15',
+    pariwarId: '22222222-2222-4222-8222-222222222222',
+    memberId: '11111111-1111-4111-8111-111111111111',
+    action: 'terminate',
+    reasonCode,
+    locale,
+    now: NOW,
+    ...(accessEnded === undefined ? {} : { accessEnded }),
+  });
+  return (alert.payload_data as { body: string }).body;
+}
+
+describe('Story 6.22d — the ban\'s termination notice (AC12)', () => {
+  it('PQ4 — the termination names the financial-fraud ground and the ban', () => {
+    for (const accessEnded of [true, false, undefined]) {
+      const en = terminateNotice('financial-fraud', accessEnded, 'en');
+      expect(en).toContain('financial fraud (obtaining, or trying to obtain, Trust money or benefits by deception)');
+      expect(en).toContain('The Trust has decided you cannot join the Trust again. Only the Trust can lift this. Please call the helpline.');
+      const hi = terminateNotice('financial-fraud', accessEnded, 'hi');
+      expect(hi).toContain('वित्तीय धोखाधड़ी');
+      expect(hi).toContain('ट्रस्ट ने निर्णय लिया है कि आप फिर से ट्रस्ट से नहीं जुड़ सकते।');
+    }
+    // The access-retained ban body still says they can sign in (the flag's shipped default — true today).
+    expect(terminateNotice('financial-fraud', false)).toMatch(/sign in as usual/);
+    expect(terminateNotice('financial-fraud', true)).not.toMatch(/sign in as usual/);
+  });
+
+  it('an ORDINARY termination\'s notice is byte-identical to the shared key\'s text (⛔ the ban line)', () => {
+    for (const locale of ['en', 'hi'] as const) {
+      for (const accessEnded of [true, false]) {
+        const key = accessEnded ? 'moderation.notice.terminated.body' : 'moderation.notice.terminated.body_access_retained';
+        const reason = t('memberStatus.moderationReason.r14-forgery', {}, { locale, namespace: 'common' });
+        expect(terminateNotice('r14-forgery', accessEnded, locale)).toBe(t(key, { reason }, { locale, namespace: 'common' }));
+        expect(terminateNotice('r14-forgery', accessEnded, locale)).not.toMatch(/cannot join the Trust again|फिर से ट्रस्ट से नहीं जुड़ सकते/);
+      }
+    }
   });
 });

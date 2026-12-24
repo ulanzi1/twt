@@ -177,6 +177,7 @@ export function useRootGuard(): void {
           ...(terminationNotice.groundLabelKey ? { groundLabelKey: terminationNotice.groundLabelKey } : {}),
           ...(terminationNotice.effectiveAt ? { effectiveAt: terminationNotice.effectiveAt } : {}),
           ...(terminationNotice.hasFurtherCommunication ? { hasFurtherCommunication: 'true' } : {}),
+          ...(terminationNotice.banned ? { banned: 'true' } : {}),
         },
       })
       clearTerminationNotice()

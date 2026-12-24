@@ -133,6 +133,17 @@ const NS = { namespace: 'common' } as const;
 const TERMINATED_ACCESS_RETAINED_BODY_KEY = 'moderation.notice.terminated.body_access_retained';
 
 /**
+ * ⭐ Story 6.22d (AC12; the Panel's `-623` Q4 A) — the TERMINATION notice of a membership a fraud register BAN ended: the same two
+ * bodies plus ONE line, *"The Trust has decided you cannot join the Trust again. Only the Trust can lift this. Please call the
+ * helpline."* NEW keys, ⛔ an edit to the shared ones (an ordinary termination's notice stays byte-identical). Chosen by the ground:
+ * `financial-fraud` is RESERVED to the ban's imposing act (`reservedTo: 'fraud_ban'` — the ordinary route refuses it), so the code
+ * alone identifies a ban termination and ⛔ payload change is needed (`queue.ts` copies payload fields one by one).
+ */
+const FRAUD_BAN_REASON_CODE = 'financial-fraud';
+const TERMINATED_BANNED_BODY_KEY = 'moderation.notice.terminated.body_banned';
+const TERMINATED_BANNED_ACCESS_RETAINED_BODY_KEY = 'moderation.notice.terminated.body_banned_access_retained';
+
+/**
  * The capability-bar-admitted flag key gating whether authenticated access has actually ended.
  *
  * ⚠ Declared here rather than imported: the sibling constant lives in
@@ -223,10 +234,15 @@ export function buildModerationAlert(input: {
   // own default-OFF and fail-open posture, so an absent or unresolvable signal degrades toward the
   // statement that is true today rather than toward telling a member they cannot sign in when they
   // still can.
+  const banned = input.action === 'terminate' && input.reasonCode === FRAUD_BAN_REASON_CODE;
   const bodyKey =
     input.action === 'terminate' && input.accessEnded !== true
-      ? TERMINATED_ACCESS_RETAINED_BODY_KEY
-      : keys.bodyKey;
+      ? banned
+        ? TERMINATED_BANNED_ACCESS_RETAINED_BODY_KEY
+        : TERMINATED_ACCESS_RETAINED_BODY_KEY
+      : banned
+        ? TERMINATED_BANNED_BODY_KEY
+        : keys.bodyKey;
   // A code with no catalog entry resolves through the `unspecified` label rather than leaking the
   // raw slug into member-facing prose (a new registry code shipped ahead of its copy must degrade
   // gracefully, not read as machine output).

@@ -122,6 +122,8 @@ describe('AC10 — the copy exists in both locales, Hindi included', () => {
     'auth.terminated_title',
     'auth.terminated_body',
     'auth.terminated_body_with_reason',
+    // Story 6.22d (AC12) — the ban variant.
+    'auth.terminated_body_banned',
     'auth.terminated_effective',
     'auth.terminated_further_communication',
     'auth.terminated_public_site',
@@ -154,5 +156,32 @@ describe('AC10 — the copy exists in both locales, Hindi included', () => {
     const en = JSON.parse(read('packages/i18n/locales/en/common.json')) as Record<string, string>;
     expect(en['auth.terminated_further_communication']).toMatch(/helpline/i);
     expect(en['auth.terminated_further_communication']).not.toMatch(/portal|download|sign in/i);
+  });
+});
+
+describe('Story 6.22d (AC12) — a Trust ban reaches the terminated surface on BOTH paths', () => {
+  it('the OTP path and the refresh path forward `banned` only for a literal true', () => {
+    const otp = stripComments(read(OTP));
+    expect(otp).toContain('raw.banned === true');
+    expect(otp).toContain("banned: 'true'");
+    const session = stripComments(read('apps/mobile/lib/session.ts'));
+    expect(session).toContain('banned: details?.banned === true');
+    const layout = stripComments(read('apps/mobile/app/_layout.tsx'));
+    expect(layout).toContain("terminationNotice.banned ? { banned: 'true' }");
+  });
+
+  it('the surface renders the ban sentence only when banned AND a ground is known', () => {
+    const src = stripComments(read(SURFACE));
+    expect(src).toContain("banned === 'true' ? 'auth.terminated_body_banned' : 'auth.terminated_body_with_reason'");
+  });
+
+  it('the ban sentence is the ordinary one plus the ban line (en + hi)', () => {
+    for (const [locale, line] of [
+      ['en', 'The Trust has decided you cannot join the Trust again. Only the Trust can lift this. Please call the helpline.'],
+      ['hi', 'ट्रस्ट ने निर्णय लिया है कि आप फिर से ट्रस्ट से नहीं जुड़ सकते। इसे केवल ट्रस्ट ही हटा सकता है। कृपया हेल्पलाइन पर कॉल करें।'],
+    ] as const) {
+      const catalog = JSON.parse(read(`packages/i18n/locales/${locale}/common.json`)) as Record<string, string>;
+      expect(catalog['auth.terminated_body_banned']).toBe(`${catalog['auth.terminated_body_with_reason']} ${line}`);
+    }
   });
 });

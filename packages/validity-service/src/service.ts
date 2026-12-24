@@ -17,7 +17,7 @@
 // PURE function of the ordered clause results + the deterministic producer derivations at the pinned
 // instant. NO second persistent cache here — the materialized-view / per-cohort cache is Story 4.8.
 
-import { audit, member, type ids } from '@twt/domain';
+import { audit, fraudRegister, member, type ids } from '@twt/domain';
 import { R12_CLAUSE_ID, selectDbNow, type EvaluateDeps } from '@twt/niyamavali-engine';
 
 import {
@@ -100,6 +100,7 @@ export async function getValidityAt(
     renewal,
     medicalDisclosureFlags,
     contributionFacts,
+    fraudBanStanding,
   ] = await Promise.all([
       // Member lifecycle state at the pinned instant (the is_valid/is_active + grace authority).
       member.getMemberStateAt(db, memberCtx.memberId, at),
@@ -127,6 +128,9 @@ export async function getValidityAt(
       // (joined to this `Promise.all` rather than added as a sequential await, so the family costs two
       // concurrent aggregate queries rather than two more round-trips on the critical path).
       produceContributionFacts(db, memberCtx, at),
+      // Story 6.22d (AC12) — a Trust ban standing on this membership at the SAME pinned instant (the fraud register's LEAF; the key
+      // names this Pariwar, so it reads in this scope). It moves only `specialFlags` (the status screen's ban line), never coverage.
+      fraudRegister.readStandingBanForMemberAt(db, memberCtx.memberId, at).then((b) => b !== null),
     ]);
 
   const retirementFacts = deriveRetirementFacts({
@@ -182,6 +186,8 @@ export async function getValidityAt(
     moderationOverlay,
     // Story 10.23 — the SECOND governance overlay, resolved at the same instant as the first.
     restorationDiscipline,
+    // Story 6.22d (AC12) — the ban flag, resolved at the same instant.
+    fraudBanStanding,
     lockInStatus: lockInStatusPayload,
     vyawasthaShulkStatus: toRenewalPayload(renewal),
     medicalDisclosureFlags,

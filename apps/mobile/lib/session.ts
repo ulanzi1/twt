@@ -82,6 +82,8 @@ export interface TerminationDuringRefresh {
   readonly groundLabelKey?: string
   readonly effectiveAt?: string
   readonly hasFurtherCommunication: boolean
+  /** Story 6.22d (AC12) — a Trust ban stands (only a literal `true` from the server counts). */
+  readonly banned?: boolean
 }
 
 // Story 10.19 — a terminated member's REFRESH token is rejected exactly like the login path (AC5,
@@ -191,6 +193,7 @@ async function refreshAccessToken(): Promise<string | null> {
               details?.further_communication !== undefined &&
               details?.further_communication !== null &&
               typeof details.further_communication === 'object',
+            banned: details?.banned === true,
           })
         }
         // Story 6.30 AL6 (i) — every 4xx, after the termination callback (see `setRefreshRejectedHandler`).

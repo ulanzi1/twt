@@ -24,7 +24,7 @@
 // access is distinguished from ordinary member access STRUCTURALLY — one path issues a session and
 // the other does not — never by a flag, scope, audience or claim on a session object. AC12 pins it.
 
-import { featureFlags, ids, member as memberDomain } from '@twt/domain';
+import { featureFlags, fraudRegister, ids, member as memberDomain } from '@twt/domain';
 
 import type { AppDeps } from '../../../context.js';
 
@@ -67,6 +67,12 @@ export interface TerminationNotice {
   readonly ground_label_key: string | null;
   /** When the termination took effect (the producing event's `occurred_at`), ISO-8601. */
   readonly effective_at: string | null;
+  /**
+   * Story 6.22d (AC12; `-623` Q4 A) — a Trust BAN stands on this membership (the fraud register's leaf, read on `serviceDb`). The
+   * client then renders `auth.terminated_body_banned` (the termination sentence + the ban line). A VALUE, never a sentence. FAILS
+   * OPEN to `false` (the ordinary sentence) — a read problem must not deny or alter a session decision.
+   */
+  readonly banned: boolean;
   /**
    * ⛔ STRUCTURALLY ABSENT until Story 10.20's structured `decision_note` exists — Q2 option (a),
    * Decision `097` clause 2. `{ available: false }`-shaped (the nominee-VPA deferred-seam
@@ -251,6 +257,15 @@ export async function resolveSessionDenial(
   }
   if (!deniesSession) return null;
 
+  // Story 6.22d (AC12) — whether a Trust ban stands (the leaf; ⛔ the barrel's writers). Fails open to the ordinary sentence.
+  let banned = false;
+  try {
+    banned = (await fraudRegister.readStandingBanForMember(deps.serviceDb, ids.memberId(input.memberId))) !== null;
+  } catch (err) {
+    input.onError?.(err);
+    banned = false;
+  }
+
   return {
     reason: 'terminated',
     code: 'auth.member_terminated',
@@ -258,6 +273,7 @@ export async function resolveSessionDenial(
       decision: 'terminated',
       ground_label_key: overlay.reasonCode ? moderationReasonLabelKey(overlay.reasonCode) : null,
       effective_at: overlay.since ? overlay.since.toISOString() : null,
+      banned,
       summary: { available: false },
       further_communication: { channel: 'administrative_request', route_available: false },
     },

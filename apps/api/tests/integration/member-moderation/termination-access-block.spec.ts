@@ -104,6 +104,54 @@ async function seedMember(t: TestApp, mobile: string, pariwarId: string): Promis
   return memberId;
 }
 
+/**
+ * Story 6.22d — a STANDING ban keying `memberId` (as the superuser, committed): a claim + its guilty finding + the ban + `referred` /
+ * `imposed` + the member_id key. The register's own writers are tested in `packages/domain`; this only needs the leaf to answer.
+ */
+async function seedStandingBan(t: TestApp, memberId: string, pariwarId: string): Promise<void> {
+  const c = await t.pool.connect();
+  try {
+    await c.query('BEGIN');
+    const claimCaseId = randomUUID();
+    const findingId = randomUUID();
+    const banId = randomUUID();
+    await c.query(`SET LOCAL app.claim_state_writer = 'on'`);
+    await c.query(
+      `INSERT INTO claims (claim_case_id, pariwar_id, deceased_member_id, intake_channels, current_state, state_event_version)
+         VALUES ($1, $2, $3, '{helpline}', 'closed', 1)`,
+      [claimCaseId, pariwarId, memberId],
+    );
+    await c.query(`SET LOCAL app.claim_state_writer = 'off'`);
+    await c.query(
+      `INSERT INTO claim_nominee_findings (finding_id, claim_case_id, pariwar_id, kind, rank, recorded_by_actor_id, recorded_by_display)
+         VALUES ($1, $2, $3, 'member_found_guilty', NULL, $4, 'District Admin')`,
+      [findingId, claimCaseId, pariwarId, randomUUID()],
+    );
+    await c.query(
+      `INSERT INTO fraud_register_bans (ban_id, pariwar_id, subject_kind, subject_member_id, subject_mobile_blind_index, finding_id, claim_case_id)
+         SELECT $1, $2, 'member', $3, mi.mobile_blind_index, $4, $5 FROM member_identities mi WHERE mi.member_id = $3`,
+      [banId, pariwarId, memberId, findingId, claimCaseId],
+    );
+    for (const step of ['referred', 'imposed']) {
+      await c.query(
+        `INSERT INTO fraud_register_ban_steps (step_id, ban_id, pariwar_id, step, rationale_ciphertext, actor_id, actor_display)
+           VALUES ($1, $2, $3, $4, 'enc:v1:reasons', $5, 'Staff')`,
+        [randomUUID(), banId, pariwarId, step, randomUUID()],
+      );
+    }
+    await c.query(
+      `INSERT INTO fraud_register_ban_keys (ban_id, ban_pariwar_id, key_kind, key_value, key_pariwar_id) VALUES ($1, $2, 'member_id', $3, $2)`,
+      [banId, pariwarId, memberId],
+    );
+    await c.query('COMMIT');
+  } catch (err) {
+    await c.query('ROLLBACK');
+    throw err;
+  } finally {
+    c.release();
+  }
+}
+
 /** Append a moderation action the way the real write path does (event + decision row). */
 async function recordModeration(
   t: TestApp,
@@ -296,6 +344,37 @@ describe.skipIf(!hasDatabase)('termination access — session issuance denial (l
       const noticeJson = JSON.stringify(notice);
       expect(noticeJson).not.toContain('A Trustee');
       expect(noticeJson).not.toContain('enc:v1:test');
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('Story 6.22d (AC12) — a member a Trust ban stands on is told so (`banned: true`); an ordinary termination is `banned: false`', async () => {
+    const pariwarId = randomUUID();
+    const t = await createTestApp({ env: { DEFAULT_SIGNUP_PARIWAR_ID: pariwarId } });
+    try {
+      // An ordinary termination first: `banned: false`.
+      const plainMobile = randomMobile();
+      const plain = await seedMember(t, plainMobile, pariwarId);
+      await recordModeration(t, plain, 5, 'suspend', 'r14-forgery', pariwarId);
+      await recordModeration(t, plain, 6, 'terminate', 'r14-forgery', pariwarId);
+      // A banned one: terminated on the reserved ground, and a STANDING ban keys the membership.
+      const bannedMobile = randomMobile();
+      const banned = await seedMember(t, bannedMobile, pariwarId);
+      await recordModeration(t, banned, 5, 'suspend', 'financial-fraud', pariwarId);
+      await recordModeration(t, banned, 6, 'terminate', 'financial-fraud', pariwarId);
+      await seedStandingBan(t, banned, pariwarId);
+      await enableBlockFor(t, pariwarId);
+
+      const plainRes = await verifyWithCorrectOtp(t, plainMobile, 'device-plain');
+      expect(String((plainRes.body.error as Json)?.code)).toBe('auth.member_terminated');
+      expect(((plainRes.body.error as Json)?.details as Json)?.banned).toBe(false);
+
+      const bannedRes = await verifyWithCorrectOtp(t, bannedMobile, 'device-banned');
+      expect(String((bannedRes.body.error as Json)?.code)).toBe('auth.member_terminated');
+      const notice = (bannedRes.body.error as Json)?.details as Json;
+      expect(notice?.banned).toBe(true);
+      expect(notice?.ground_label_key).toBe('memberStatus.moderationReason.financial-fraud');
     } finally {
       await teardown(t);
     }

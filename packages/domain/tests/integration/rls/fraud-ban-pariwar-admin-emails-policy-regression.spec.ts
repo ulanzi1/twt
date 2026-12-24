@@ -220,7 +220,7 @@ describe.skipIf(!hasDatabase)('0243 — fraud_ban_pariwar_admin_emails: RLS, gra
   });
 
   describe('⭐ CR2-P6 — `-624` clause 1: the INSERT grant admits `due` / `no_target` and nothing else', () => {
-    it('(h) as twt_app: a row inserted `accepted` / `rejected` / `error` / `skipped` / `attempting` is REFUSED (42501) — `due` and `no_target` insert', async () => {
+    it('(h) as twt_app: a row inserted `accepted` / `rejected` / `error` / `skipped` is REFUSED (42501) — `due` and `no_target` insert (an `attempting` insert is the column grant, asserted in the privilege leg)', async () => {
       const { client } = getTx();
       const s = await seedBan();
       await enterAppScope(client, PARIWAR_B);
@@ -300,11 +300,8 @@ describe.skipIf(!hasDatabase)('0243 — fraud_ban_pariwar_admin_emails: RLS, gra
       expectConstraint(await ins(client, dueRow(PARIWAR_B, s.banId, s.adminId, { outcome: 'attempting', claimed_at: null, claimed_by_job: null })), '23514', `${EMAILS}_attempting_claimed_check`);
     });
 
-    it('(n) deleting the ban cascades its outbox rows (the FK, ON DELETE CASCADE) — the superuser path only (twt_app holds no DELETE)', async () => {
+    it('(n) the FK from the outbox to the ban is ON DELETE CASCADE (the rule itself — the ban table is append-only, so a cascade runs only from `claims`, 0241)', async () => {
       const { client } = getTx();
-      const s = await seedBan();
-      await client.query(`INSERT INTO ${EMAILS} (pariwar_id, ban_id, recipient_user_id, outcome) VALUES ($1, $2, $3, 'due')`, [PARIWAR_B, s.banId, s.adminId]);
-      // The ban table is append-only (0241): its delete guard admits only a cascade from `claims` — so the cascade is asserted on the FK's rule.
       const rule = await client.query<{ confdeltype: string }>(`SELECT confdeltype FROM pg_constraint WHERE conname = $1`, [`${EMAILS}_ban_fk`]);
       expect(rule.rows[0]!.confdeltype).toBe('c');
     });

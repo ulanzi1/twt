@@ -597,11 +597,12 @@ describe('6.22d-CR2 — code review round 2', () => {
     expect(screen.getByTestId('fraud-register-confirm-immediate')).not.toBeChecked();
   });
 
-  it('CR2-P11 — the reasons fields carry the 4000-character limit, an over-long text is refused with the limit named, and nothing is sent', async () => {
+  it('CR2-P11 / CR3-P4 — the limit is STATED, ⛔ enforced by silently cutting a paste: an over-long text is refused with the limit named, and nothing is sent', async () => {
     page();
     fireEvent.click(await screen.findByTestId(`fraud-register-refer-open-${FINDING_REFERABLE}`));
     const input = screen.getByTestId('fraud-register-reasons-input');
-    expect(input).toHaveAttribute('maxlength', '4000');
+    expect(input).not.toHaveAttribute('maxlength'); // a `maxLength` would drop the tail of a paste with no sign
+    expect(screen.getByText(/up to 4000 characters/i)).toBeInTheDocument();
     fireEvent.change(input, { target: { value: 'x'.repeat(4001) } });
     fireEvent.click(screen.getByTestId('fraud-register-send'));
     expect(screen.getByRole('alert')).toHaveTextContent(t.form.problems.tooLong(4000));
@@ -609,7 +610,7 @@ describe('6.22d-CR2 — code review round 2', () => {
     cleanup();
     page();
     await fillImposeForm();
-    expect(screen.getByTestId('fraud-register-immediate-reason')).toHaveAttribute('maxlength', '4000');
+    expect(screen.getByTestId('fraud-register-immediate-reason')).not.toHaveAttribute('maxlength');
     fireEvent.change(screen.getByTestId('fraud-register-immediate-reason'), { target: { value: 'y'.repeat(4001) } });
     fireEvent.click(screen.getByTestId('fraud-register-send'));
     expect(screen.getByRole('alert')).toHaveTextContent(t.form.problems.tooLong(4000));
@@ -674,5 +675,55 @@ describe('6.22d-CR2 — code review round 2', () => {
     expect(row).toHaveTextContent(/^Imposed on /);
     expect(row).not.toHaveTextContent(/ by /);
     expect(screen.getByTestId('fraud-register-step-d1000000-0000-4000-8000-000000000001')).toHaveTextContent('by Priya Pariwar-Admin');
+  });
+  it('⭐ CR3-P1 — a refusal that REMOVES the card\'s action is still shown: the form closes, the page-level line carries the error, focus goes to the heading', async () => {
+    const declined = registerOf();
+    declined.bans[0] = { ...declined.bans[0]!, status: 'declined', allowed_action: null };
+    getFraudRegister.mockImplementationOnce(async () => registerOf());
+    getFraudRegister.mockImplementation(async () => declined);
+    actOnFraudBan.mockRejectedValueOnce(new ApiError(409, 'fraud_ban.already_decided', 'decided'));
+    page();
+    fireEvent.click(await screen.findByTestId(`fraud-register-decline-open-${BAN_REFERRED}`));
+    fireEvent.change(screen.getByTestId('fraud-register-reasons-input'), { target: { value: 'No.' } });
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    await waitFor(() => expect(screen.queryByTestId('fraud-register-form-decline')).toBeNull()); // the card no longer offers it
+    expect(await screen.findByRole('alert')).toHaveTextContent(t.errors['fraud_ban.already_decided']!);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('CR3-P1 — the same for REFER: another admin referred the finding first', async () => {
+    const gone = registerOf();
+    gone.awaiting_referral = gone.awaiting_referral.filter((f) => f.finding_id !== FINDING_REFERABLE);
+    getFraudRegister.mockImplementationOnce(async () => registerOf());
+    getFraudRegister.mockImplementation(async () => gone);
+    referFraudBan.mockRejectedValueOnce(new ApiError(409, 'fraud_ban.already_referred', 'referred'));
+    page();
+    fireEvent.click(await screen.findByTestId(`fraud-register-refer-open-${FINDING_REFERABLE}`));
+    fireEvent.change(screen.getByTestId('fraud-register-reasons-input'), { target: { value: 'Final.' } });
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    await waitFor(() => expect(screen.queryByTestId('fraud-register-form-refer')).toBeNull());
+    expect(await screen.findByRole('alert')).toHaveTextContent(t.errors['fraud_ban.already_referred']!);
+  });
+
+  it('CR3-P5 — what refreshes the register after a failed act: a 409 outside `fraud_ban.*`, a 5xx and a network failure DO; a 403 and a 400 do NOT', async () => {
+    const tryAct = async (err: unknown): Promise<number> => {
+      cleanup();
+      getFraudRegister.mockClear();
+      actOnFraudBan.mockReset();
+      actOnFraudBan.mockRejectedValueOnce(err);
+      page();
+      fireEvent.click(await screen.findByTestId(`fraud-register-decline-open-${BAN_REFERRED}`));
+      fireEvent.change(screen.getByTestId('fraud-register-reasons-input'), { target: { value: 'No.' } });
+      fireEvent.click(screen.getByTestId('fraud-register-send'));
+      await screen.findByRole('alert');
+      await new Promise((r) => setTimeout(r, 30));
+      return getFraudRegister.mock.calls.length;
+    };
+    expect(await tryAct(new ApiError(409, 'member_moderation.invalid_state', 'moved'))).toBe(2);
+    expect(await tryAct(new ApiError(500, 'internal', 'boom'))).toBe(2);
+    expect(await tryAct(new TypeError('network'))).toBe(2);
+    expect(await tryAct(new ApiError(403, 'authz.forbidden', 'no'))).toBe(1);
+    expect(await tryAct(new ApiError(400, 'request.validation', 'bad'))).toBe(1);
+    expect(await tryAct(new ApiError(409, 'admin.display_name_missing', 'no name'))).toBe(1);
   });
 });

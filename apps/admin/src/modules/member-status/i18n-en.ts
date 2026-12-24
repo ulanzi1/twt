@@ -77,7 +77,7 @@ const EN: Record<string, string> = {
     'Membership was ended by a moderation decision. Not covered for support.',
   // Story 6.22d (CR2-P4) — the presenter picks this key when a Trust ban stands (`fraud_ban_standing`); staff-facing, ⛔ the member's sentence.
   'memberStatus.detail.moderationTerminatedBanned':
-    'Membership was ended by a moderation decision, and a Trust ban stands: the member cannot rejoin until the Super Admin lifts it. Not covered for support.',
+    'Membership was ended by a moderation decision, and a Trust ban stands on this member: only the Super Admin can lift it. Not covered for support.',
 };
 
 // ── Story 10.10 — the moderation surface (AC9) ────────────────────────────────────────────────

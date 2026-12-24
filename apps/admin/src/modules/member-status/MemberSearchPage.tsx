@@ -42,14 +42,21 @@ export function MemberSearchPage({ pariwarId, initialMemberId }: MemberSearchPag
   const validity = useMemberValidity(pariwarId, selectedId);
   const openedFromLink = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (initialMemberId === undefined || openedFromLink.current === initialMemberId) return;
+    if (initialMemberId === undefined) {
+      openedFromLink.current = undefined; // re-armed: coming back to the SAME `?member=` later searches again
+      return;
+    }
+    if (openedFromLink.current === initialMemberId) return;
     openedFromLink.current = initialMemberId;
     setSelectedId(null);
     runSearch(
       { by: 'memberId', value: initialMemberId },
       {
         onSuccess: (data) => {
-          if (data.results.some((m) => m.memberId === initialMemberId)) setSelectedId(initialMemberId);
+          // Ids are lower-case uuids on the wire; a hand-typed upper-case or padded `?member=` still matches.
+          const wanted = initialMemberId.trim().toLowerCase();
+          const hit = data.results.find((m) => m.memberId.toLowerCase() === wanted);
+          if (hit) setSelectedId(hit.memberId);
         },
       },
     );

@@ -205,7 +205,11 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
     action: 'admin_fraud_ban.imposition_declined' | 'admin_fraud_ban.lifted';
     run: (client: pg.PoolClient) => Promise<T>;
   }): Promise<T> {
-    const alreadyHere = await fraudRegister.fraudBanStepRecorded(a.outer.tx, a.pariwarId, a.banId, a.stepId);
+    // No intent line for a request that cannot write: this step id is already recorded (a replay), or there is NO such ban in this Pariwar
+    // (an unknown id, another Pariwar's) — the writer answers `ban_not_found`, and probing with random ids must not grow the chain (CR3-P6).
+    const alreadyHere =
+      (await fraudRegister.fraudBanStepRecorded(a.outer.tx, a.pariwarId, a.banId, a.stepId)) ||
+      (await fraudRegister.readFraudBanSubject(a.outer.tx, a.pariwarId, a.banId)) === null;
     const scopeTx = await openScopeTx(deps, a.pariwarId);
     let result: T | undefined;
     let closed = false;
@@ -567,7 +571,12 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
       const { scopeTx, actorId, pariwarId: p } = scopeOf(request);
       void reply.header('Cache-Control', 'no-store');
       const view = await fraudRegister.listFraudRegister(scopeTx.tx, p);
-      const [canRefer, canImpose, canLift] = await Promise.all([holds(request, FRAUD_BAN_REFER_KEY), holds(request, FRAUD_BAN_IMPOSE_KEY), holds(request, FRAUD_BAN_LIFT_KEY)]);
+      const [canReferKey, canImposeKey, canLift] = await Promise.all([holds(request, FRAUD_BAN_REFER_KEY), holds(request, FRAUD_BAN_IMPOSE_KEY), holds(request, FRAUD_BAN_LIFT_KEY)]);
+      // CR3-P2 — the KEY admits the route, the OFFICE lets the account act (`holdsPariwarRole`: a derived `super_admin` holds the keys but is ⛔ a
+      // Pariwar Admin or a trustee here): offer only what the writer will accept, ⛔ a step-up for an act that was never the viewer's.
+      const offices = await fraudRegister.readViewerFraudBanOffices(scopeTx.tx, p, actorId);
+      const canRefer = canReferKey && offices.pariwarAdmin;
+      const canImpose = canImposeKey && offices.trustee;
       let decrypted = 0;
       const bans = [];
       for (const b of view.bans) {
@@ -645,7 +654,8 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
           subject_member_id: f.subjectMemberId,
           found_at: f.foundAt.toISOString(),
           finder_display: f.finderDisplay,
-          can_refer: canRefer,
+          // DL4 — the flagger and the finder of the claim may not refer its ban (the writer's 409 `actor_excluded`).
+          can_refer: canRefer && ![f.flaggerId, f.finderId].includes(actorId.toLowerCase()),
         })),
       };
     },

@@ -147,6 +147,26 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `dropHold` only touches refs and a setter
   }, [imposeContextKey, openImposeBanId]);
 
+  // ⭐ CR3-P1 — an act's refusal (`already_decided`, `already_referred`, …) refreshes the register, and the card may then no longer offer the
+  // act: its form UNMOUNTS while `open` is still set, so the refusal (rendered in the form, and at the page level only when no form is open)
+  // would show nowhere. A form whose target is no longer actionable is closed — the error stays, and the page-level line carries it.
+  const openStillActionable = ((): boolean => {
+    if (open === null || register.data === undefined) return true;
+    if (open.kind === 'refer') return register.data.awaiting_referral.some((f) => f.finding_id === open.findingId && f.can_refer);
+    const b = register.data.bans.find((x) => x.ban_id === open.banId);
+    const offered = b?.allowed_action === 'impose_or_decline' ? ['impose', 'decline'] : b?.allowed_action === 'lift' ? ['lift'] : [];
+    return offered.includes(open.kind);
+  })();
+  useEffect(() => {
+    if (openStillActionable) return;
+    dropHold();
+    clearFields();
+    returnFocusTo.current = null;
+    setOpen(null);
+    headingRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `dropHold` / `clearFields` only touch refs and setters
+  }, [openStillActionable]);
+
   // CR2-P13 — a form opening takes focus; Cancel gives it back to the button that opened it.
   useEffect(() => {
     if (open !== null) {
@@ -312,7 +332,6 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
           data-testid="fraud-register-reasons-input"
           className="rounded border p-1 text-sm"
           aria-describedby="fraud-register-reasons-hint"
-          maxLength={FRAUD_BAN_REASONS_MAX_CHARS}
           value={reasons}
           disabled={busy}
           onChange={(e) => {
@@ -344,8 +363,7 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
               id="fraud-register-immediate-reason"
               data-testid="fraud-register-immediate-reason"
               className="rounded border p-1 text-sm"
-              maxLength={FRAUD_BAN_REASONS_MAX_CHARS}
-              value={immediateReason}
+                  value={immediateReason}
               disabled={busy}
               onChange={(e) => {
                 setImmediateReason(e.target.value);

@@ -2759,14 +2759,14 @@ function runFraudBanAct(pariwarId: string, v: FraudBanAct) {
 }
 
 /** The refusals that do NOT prove the page is stale (the admin's own input was refused): no refetch — each one would be an audited, decrypting re-read. */
-const FRAUD_BAN_INPUT_REFUSALS: ReadonlySet<string> = new Set(['fraud_ban.missing_reasons', 'fraud_ban.missing_display']);
+const FRAUD_BAN_INPUT_REFUSALS: ReadonlySet<string> = new Set(['fraud_ban.missing_reasons', 'fraud_ban.missing_display', 'admin.display_name_missing']);
 
 /**
- * Refer / impose / decline / lift. The register is refetched on a SUCCESS (it changed) and on a refusal that proves the page stale
- * (`already_referred`, `already_decided`, `already_lifted`, `step_conflict`, `concurrent`, `memberships_changed`, …: every `fraud_ban.*`
- * refusal but an input one). ⛔ Not on a step-up HOLD (it wrote nothing and the same act is about to be re-sent), and ⛔ not on a
- * refusal that proves nothing — a 403, a network failure, a 400 on the admin's own text — each refetch is an AUDITED, DECRYPTING read
- * (6.22d-CR2-P12).
+ * Refer / impose / decline / lift. The register is refetched on a SUCCESS (it changed) and on a refusal that says what is on screen may be
+ * STALE: a 409 / 404 (`already_decided`, `already_lifted`, `memberships_changed`, a `member_moderation.*` state refusal from inside the impose
+ * transaction, …) — except the admin's own input refusals — and on an UNKNOWN outcome (a 5xx or a network failure: the write may have committed).
+ * ⛔ Not on a step-up HOLD (it wrote nothing and the same act is about to be re-sent), and ⛔ not on a 400 or a 403 — they prove nothing, and each
+ * refetch is an AUDITED, DECRYPTING read (6.22d-CR2-P12, CR3-P5).
  */
 export function useFraudBanAct(pariwarId: string) {
   const qc = useQueryClient();
@@ -2774,9 +2774,12 @@ export function useFraudBanAct(pariwarId: string) {
     mutationFn: (v: FraudBanAct) => runFraudBanAct(pariwarId, v),
     onSettled: (_data, error) => {
       if (error !== null) {
-        const staleRefusal =
-          error instanceof ApiError && error.code.startsWith('fraud_ban.') && !FRAUD_BAN_INPUT_REFUSALS.has(error.code);
-        if (!staleRefusal) return;
+        if (error instanceof ApiError) {
+          if (error.code === 'auth.step_up_required' || FRAUD_BAN_INPUT_REFUSALS.has(error.code)) return;
+          const staleRefusal = error.status === 409 || error.status === 404 || error.status >= 500;
+          if (!staleRefusal) return;
+        }
+        // A non-ApiError (a network failure) is an unknown outcome: refresh.
       }
       void qc.invalidateQueries({ queryKey: fraudRegisterKey(pariwarId) });
     },

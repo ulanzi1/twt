@@ -128,6 +128,19 @@ async function readBanInScope(db: Db, pariwarId: PariwarId, banId: string): Prom
 }
 
 /**
+ * The offices the VIEWER holds AT the ban's Pariwar — the same predicate the writers refuse on (`holdsPariwarRole`: a derived / global
+ * `super_admin` holds the KEYS but is ⛔ a Pariwar Admin or a trustee here). The register uses it to offer only what the writer will accept
+ * (Story 6.22d CR3-P2): ⛔ a step-up for an act that was never the viewer's.
+ */
+export async function readViewerFraudBanOffices(db: Db, pariwarId: PariwarId, actorId: string): Promise<{ readonly pariwarAdmin: boolean; readonly trustee: boolean }> {
+  const [pariwarAdmin, trustee] = await Promise.all([
+    holdsPariwarRole(db, actorId, pariwarId, 'pariwar_admin'),
+    holdsPariwarRole(db, actorId, pariwarId, 'trustee_panel'),
+  ]);
+  return { pariwarAdmin, trustee };
+}
+
+/**
  * Is a step with THIS id already recorded on the ban (in the caller's scope)? The idempotent no-op pre-check the audited steps run
  * BEFORE they write an audit intent (ADR-0030 §1; Story 6.22d CR2-P5): a replay writes nothing, so it must write no line either.
  */

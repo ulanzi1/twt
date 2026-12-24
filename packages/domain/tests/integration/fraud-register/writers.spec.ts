@@ -153,6 +153,25 @@ describe.skipIf(!hasDatabase)('Story 6.22d — the ban writers, the leaf and the
       expect(ok.replayed).toBe(false);
     });
 
+    it('⭐ CR3-P8 — N1 through the REAL reader: a LIFTED ban does not block either (the predicate\'s `lifted` arm)', async () => {
+      const { client, findingId, blind, tx } = await setup();
+      const { banId } = await refer(client, findingId);
+      await impose(client, banId, [{ memberId: (await client.query<{ subject_member_id: string }>('SELECT subject_member_id FROM fraud_register_bans WHERE ban_id = $1', [banId])).rows[0]!.subject_member_id, pariwarId: PARIWAR_A }]);
+      void tx;
+      const { bindScopedDb } = await import('../../../src/db.js');
+      const reader = async () => {
+        await client.query('RESET ROLE');
+        try {
+          return await readOpenFraudBansForSubject(bindScopedDb(client), blind);
+        } finally {
+          await enterAppScope(client, PARIWAR_A);
+        }
+      };
+      expect(await reader()).toEqual([banId]); // imposed ⇒ still OPEN (a standing ban blocks a second referral)
+      await liftFraudBan(client, { pariwarId: PID, banId, ...step(SUPER) });
+      expect(await reader()).toEqual([]); // lifted ⇒ no longer open
+    });
+
     it('DL4 — a trustee, the derived super_admin, the flagger and the finder may not refer (409 actor_excluded)', async () => {
       const { tx, client, findingId } = await setup();
       for (const [actor, role] of [

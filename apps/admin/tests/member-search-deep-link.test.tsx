@@ -91,4 +91,24 @@ describe('6.22d-CR1-P2 — the member page opens a member from `?member=`', () =
     expect(searchMembers).not.toHaveBeenCalled();
     expect(getMemberValidity).not.toHaveBeenCalled();
   });
+  it('CR3-P7 — an UPPER-CASE or padded `?member=` still selects the member the search returns', async () => {
+    searchMembers.mockResolvedValueOnce({ results: [{ memberId: MEMBER, pariwarId: PARIWAR }] });
+    renderPage(<MemberSearchPage pariwarId={PARIWAR} initialMemberId={`  ${MEMBER.toUpperCase()} `} />);
+    await waitFor(() => expect(getMemberValidity).toHaveBeenCalledWith(PARIWAR, MEMBER));
+  });
+
+  it('CR3-P7 — coming back to the SAME `?member=` after it went away searches again', async () => {
+    searchMembers.mockResolvedValue({ results: [] });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const el = (id?: string) => (
+      <QueryClientProvider client={qc}>
+        <MemberSearchPage pariwarId={PARIWAR} {...(id !== undefined ? { initialMemberId: id } : {})} />
+      </QueryClientProvider>
+    );
+    const view = render(el(MEMBER));
+    await waitFor(() => expect(searchMembers).toHaveBeenCalledTimes(1));
+    view.rerender(el(undefined));
+    view.rerender(el(MEMBER));
+    await waitFor(() => expect(searchMembers).toHaveBeenCalledTimes(2));
+  });
 });

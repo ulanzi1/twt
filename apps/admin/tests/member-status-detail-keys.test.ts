@@ -14,5 +14,7 @@ describe('the admin catalog resolves every presenter detail key', () => {
 
   it('CR2-P4 — the banned-termination key names the ban to staff', () => {
     expect(resolveEn(DETAIL_KEYS.moderationTerminatedBanned)).toMatch(/ban stands/);
+    // CR3-P3 — `-623` Q4's accepted cost: the person CAN still join on a new number. ⛔ a sentence that says the bar is built.
+    expect(resolveEn(DETAIL_KEYS.moderationTerminatedBanned)).not.toMatch(/rejoin|cannot join|barred/i);
   });
 });

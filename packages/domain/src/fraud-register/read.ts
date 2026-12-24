@@ -67,6 +67,9 @@ export interface FraudRegisterAwaitingReferral {
   readonly subjectMemberId: string;
   readonly foundAt: Date;
   readonly finderDisplay: string;
+  /** Lower-cased ids of the claim's flagger and finder — DL4 keeps both from REFERRING the ban (CR3-P2); `null` ⇔ no such step. */
+  readonly flaggerId: string | null;
+  readonly finderId: string | null;
 }
 
 export interface FraudRegisterView {
@@ -227,8 +230,12 @@ export async function listFraudRegister(db: Db, pariwarId: string): Promise<Frau
     deceased_member_id: string;
     recorded_at: Date | string;
     recorded_by_display: string;
+    flagger_id: string | null;
+    finder_id: string | null;
   }>(sql`
-    SELECT f.finding_id, f.claim_case_id, c.deceased_member_id, f.recorded_at, f.recorded_by_display
+    SELECT f.finding_id, f.claim_case_id, c.deceased_member_id, f.recorded_at, f.recorded_by_display,
+           (SELECT lower(i.actor_id) FROM claim_fraud_investigation_steps i WHERE i.claim_case_id = f.claim_case_id AND i.step = 'flagged') AS flagger_id,
+           (SELECT lower(i.actor_id) FROM claim_fraud_investigation_steps i WHERE i.claim_case_id = f.claim_case_id AND i.step = 'found_guilty') AS finder_id
       FROM claim_nominee_findings f
       JOIN claims c ON c.claim_case_id = f.claim_case_id
      WHERE f.pariwar_id = ${viewer}::uuid
@@ -245,6 +252,8 @@ export async function listFraudRegister(db: Db, pariwarId: string): Promise<Frau
       subjectMemberId: f.deceased_member_id,
       foundAt: asDate(f.recorded_at),
       finderDisplay: f.recorded_by_display,
+      flaggerId: f.flagger_id,
+      finderId: f.finder_id,
     })),
   };
 }

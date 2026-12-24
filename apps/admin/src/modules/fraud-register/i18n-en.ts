@@ -70,12 +70,12 @@ export const fraudRegisterEn = {
 
   form: {
     reasonsLabel: 'Reasons',
-    reasonsHint: 'Required. Stored encrypted; shown only in this Pariwar.',
+    reasonsHint: 'Required, up to 4000 characters. Stored encrypted; shown only in this Pariwar.',
     referHeading: 'Refer this finding for a ban',
     imposeHeading: 'Impose the ban',
     declineHeading: 'Decline the ban',
     liftHeading: 'Lift the ban',
-    immediateReasonLabel: 'Why end each membership now, by the immediate-termination route',
+    immediateReasonLabel: 'Why end each membership now, by the immediate-termination route (up to 4000 characters)',
     // AC4 (`-099` Q4.2, Q4.4) — worded from EACH affected Pariwar's own dwell policy (6.22d-CR1-P5); ⛔ a hard-coded number (no
     // number when unprovisioned). One number for every affected Pariwar ⇒ the one sentence; different numbers ⇒ one line per Pariwar.
     confirmImmediate:

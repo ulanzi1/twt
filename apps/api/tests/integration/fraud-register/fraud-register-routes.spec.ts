@@ -67,14 +67,14 @@ describe.skipIf(!hasDatabase)('Story 6.22d — the fraud register\'s member ban 
   }
 
   /** A person in A and B; a guilty finding in A (flagged by an operator, found by a District Admin — real writers). */
-  async function scenario() {
+  async function scenario(opts: { operator?: string; finder?: string } = {}) {
     const a = randomUUID();
     const b = randomUUID();
     const blind = `blind-${randomUUID()}`;
     const memberA = await seedActiveMember(h.deps, a, { mobileBlindIndex: blind });
     const memberB = await seedActiveMember(h.deps, b, { mobileBlindIndex: blind });
-    const operator = randomUUID();
-    const finder = randomUUID();
+    const operator = opts.operator ?? randomUUID();
+    const finder = opts.finder ?? randomUUID();
     const cid = randomUUID();
     const findingId = randomUUID();
     await inScope(a, async (s) => {
@@ -708,5 +708,59 @@ describe.skipIf(!hasDatabase)('Story 6.22d — the fraud register\'s member ban 
     expect(byImposer.statusCode).toBe(409);
     expect(byImposer.json()).toMatchObject({ error: { code: 'fraud_ban.actor_excluded', details: { role_in_case: 'imposer' } } });
     expect((await liftWith(s.sa.client, s.a, banId, { step_id: randomUUID(), reasons: 'Lifted.' })).statusCode).toBe(201);
+  });
+  it('⭐ CR3-P2 — the offer follows the OFFICE and the exclusions: a derived Super Admin is offered neither Impose nor Refer; the flagger may not refer, the finder may not decide', async () => {
+    // The investigation's two people are REAL staff users here (a bare uuid could not hold the offices a mutant needs to be caught).
+    const flaggerU = await authenticate(h, { displayName: 'Flagger Admin' });
+    const finderU = await authenticate(h, { displayName: 'Finder Trustee' });
+    const s = await scenario({ operator: flaggerU.userId, finder: finderU.userId });
+    await grant(h, flaggerU.userId, s.a, 'pariwar_admin'); // the flagger also a Pariwar Admin
+    await grant(h, finderU.userId, s.a, 'trustee_panel'); // the finder also a trustee
+    await grant(h, finderU.userId, s.a, 'pariwar_admin'); // …and a Pariwar Admin (to read the awaiting row as one)
+    const awaitingFor = async (c: HarnessClient): Promise<boolean | undefined> =>
+      ((await c.inject({ method: 'GET', url: base(s.a) })).json() as { awaiting_referral: Array<{ finding_id: string; can_refer: boolean }> }).awaiting_referral.find((f) => f.finding_id === s.findingId)?.can_refer;
+    // A Pariwar Admin who took no part may refer; the flagger and the finder may not; the derived super_admin is no Pariwar Admin here.
+    expect(await awaitingFor(s.pa.client)).toBe(true);
+    expect(await awaitingFor(flaggerU.client)).toBe(false);
+    expect(await awaitingFor(finderU.client)).toBe(false);
+    expect(await awaitingFor(s.sa.client)).toBe(false);
+
+    const banId = await referredBan(s);
+    const actionFor = async (c: HarnessClient): Promise<unknown> =>
+      ((await c.inject({ method: 'GET', url: base(s.a) })).json() as { bans: Array<Json> }).bans.find((x) => x.ban_id === banId)!.allowed_action;
+    expect(await actionFor(s.t1.client)).toBe('impose_or_decline');
+    expect(await actionFor(finderU.client)).toBeNull(); // the finder, though a trustee
+    expect(await actionFor(s.sa.client)).toBeNull(); // the derived super_admin: the KEY, ⛔ the office
+    // …and the server agrees, so the offer is not a lie in the other direction.
+    const bySuper = await impose(s.sa.client, s.a, banId);
+    expect(bySuper.statusCode).toBe(409);
+    expect(bySuper.json()).toMatchObject({ error: { details: { role_in_case: 'not_trustee' } } });
+    const byFinder = await impose(finderU.client, s.a, banId);
+    expect(byFinder.statusCode).toBe(409);
+    expect(byFinder.json()).toMatchObject({ error: { details: { role_in_case: 'finder' } } });
+  });
+
+  it('CR3-P6 — a decline / lift for a ban that does not exist HERE (an unknown id, another Pariwar\'s) writes ⛔ an audit line, and still answers ban_not_found', async () => {
+    const s = await scenario();
+    const banId = await referredBan(s, true);
+    const unknown = randomUUID();
+    const tB = await authenticate(h, { displayName: 'Trustee B' });
+    await grant(h, tB.userId, s.b, 'trustee_panel');
+    const saB = await authenticate(h, { displayName: 'Super B' });
+    await grant(h, saB.userId, s.b, 'super_admin');
+    for (const res of [
+      await declineWith(s.t1.client, s.a, unknown, { step_id: randomUUID(), reasons: 'x' }),
+      await liftWith(s.sa.client, s.a, unknown, { step_id: randomUUID(), reasons: 'x' }),
+      await declineWith(tB.client, s.b, banId, { step_id: randomUUID(), reasons: 'x' }), // A's ban, from B (a key names B)
+      await liftWith(saB.client, s.b, banId, { step_id: randomUUID(), reasons: 'x' }),
+    ]) {
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchObject({ error: { code: 'fraud_ban.ban_not_found' } });
+    }
+    for (const id of [unknown, banId]) {
+      for (const a of ['imposition_declined', 'imposition_declined_rolled_back', 'lifted', 'lifted_rolled_back']) {
+        expect(await chainLines(`admin_fraud_ban.${a}`, id), `${a} for ${id}`).toBe(0);
+      }
+    }
   });
 });

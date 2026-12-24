@@ -27,7 +27,10 @@ export const MODERATION_STATUSES = ['none', 'suspended', 'terminated'] as const;
 export const ModerationStatus = z.enum(MODERATION_STATUSES);
 export type ModerationStatus = z.output<typeof ModerationStatus>;
 
-/** The seven moderation grounds (`suspend` + `terminate`). PRD-anchored spellings. */
+/**
+ * The eight moderation grounds (`suspend` + `terminate`). PRD-anchored spellings. Story 6.22d adds `financial-fraud` (Niyamavali §8.5
+ * ground 3, `-623` Q4 A) — RESERVED to the fraud register's ban (the registry DTO carries `reserved_to: 'fraud_ban'`).
+ */
 export const MODERATION_REASON_CODES = [
   'r7-contribution-discipline',
   'r14-forgery',
@@ -36,6 +39,7 @@ export const MODERATION_REASON_CODES = [
   'helpdesk-escalated-abuse',
   'regulator-action',
   'voluntary-pending-review',
+  'financial-fraud',
 ] as const;
 export const ModerationReasonCode = z.enum(MODERATION_REASON_CODES);
 export type ModerationReasonCode = z.output<typeof ModerationReasonCode>;

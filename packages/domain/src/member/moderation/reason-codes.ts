@@ -27,8 +27,13 @@ import { ModerationReasonCodeInvalidError } from './errors.js';
 import { MODERATION_ACTIONS, type ModerationAction } from './status.js';
 
 /**
- * The SEVEN moderation grounds (`suspend` + `terminate`). Frozen, code-level, Pariwar-independent.
- * Ordered PRD-first (`prd.md:852`), then the two epic-only grounds.
+ * The EIGHT moderation grounds (`suspend` + `terminate`). Frozen, code-level, Pariwar-independent.
+ * Ordered PRD-first (`prd.md:852`), then the two epic-only grounds, then Story 6.22d's `financial-fraud`.
+ *
+ * ⭐ Story 6.22d (AC12; the Panel's `-623` Q4 A): `financial-fraud` — Niyamavali §8.5 ground 3 (*"Financial fraud — obtaining, or
+ * attempting to obtain, Trust funds or benefits by deception"*, tracked in `-099` cl. 1) — a RATIFIED ground, ⛔ one invented in
+ * code. RESERVED to the fraud register's ban (`reservedTo: 'fraud_ban'`): the ordinary moderation route refuses it (a typed 422),
+ * the action dropdown omits it, the history label still resolves it.
  */
 export const MODERATION_REASON_CODES = [
   'r7-contribution-discipline',
@@ -38,7 +43,11 @@ export const MODERATION_REASON_CODES = [
   'helpdesk-escalated-abuse',
   'regulator-action',
   'voluntary-pending-review',
+  'financial-fraud',
 ] as const;
+
+/** Story 6.22d — the ground the fraud register's ban terminates on (`-623` Q4 A). Reserved to the ban path (AC12). */
+export const FRAUD_BAN_REASON_CODE = 'financial-fraud' as const satisfies ModerationReasonCode;
 export type ModerationReasonCode = (typeof MODERATION_REASON_CODES)[number];
 
 /** The THREE restore grounds (`restore` only). A restore code can NEVER justify a termination. */
@@ -58,6 +67,11 @@ export interface ReasonCodeMeta {
   readonly code: ReasonCode;
   /** The actions this code may justify. The `appliesTo` check is the AC3 422. */
   readonly appliesTo: readonly ModerationAction[];
+  /**
+   * Story 6.22d (AC12) — set iff the code may be used ONLY by a named path: `'fraud_ban'` ⇒ only the fraud register's imposing act
+   * (the ordinary moderation route refuses it with a typed 422; the action dropdown omits it; the history label keeps it).
+   */
+  readonly reservedTo?: 'fraud_ban';
   /** The Niyamavali rule / PRD FR this ground is anchored in (provenance, not policy). */
   readonly niyamavaliRef: string;
   /** Short English label for the admin dropdown; the member surface renders the i18n label. */
@@ -108,7 +122,7 @@ const RESTORE_APPLIES_TO: readonly ModerationAction[] = ['restore'];
  * The registry: code → metadata. The single source both the API and the admin dropdown read.
  *
  * ⚖ **`ordinarilyResultsIn` IS Q6-RATIFIED GOVERNANCE DATA** (Decision `2026-08-12-099`), and ⛔ no
- * dev agent may substitute its own: `'suspend'` for ALL SEVEN moderation grounds, `null` for ALL
+ * dev agent may substitute its own: `'suspend'` for ALL EIGHT moderation grounds (the eighth, Story 6.22d's `financial-fraud`, ruled by `-623` Q4 A), `null` for ALL
  * THREE restore grounds. The Panel escalates by RECORDING WHY (the two-part escalation test), not by
  * the registry pre-empting it — which is why every moderation ground says `'suspend'` even though
  * each may equally justify a termination.
@@ -163,6 +177,16 @@ export const REASON_CODE_REGISTRY = {
     niyamavaliRef: 'FR-56',
     label: 'Voluntary pause pending review',
     ordinarilyResultsIn: 'suspend',
+  },
+  // ⭐ Story 6.22d (AC12) — §8.5 ground 3, RESERVED to the ban. `ordinarilyResultsIn: 'suspend'` is the PANEL's (Q6 data — `-099`):
+  // ruled by `-623` Q4 A, which chose the row as put ("a new code that ordinarily results in suspension like the other seven").
+  'financial-fraud': {
+    code: 'financial-fraud',
+    appliesTo: MODERATION_APPLIES_TO,
+    niyamavaliRef: '§8.5(3)',
+    label: 'Financial fraud (§8.5 ground 3)',
+    ordinarilyResultsIn: 'suspend',
+    reservedTo: 'fraud_ban',
   },
   // ── Restore grounds (restore only) ────────────────────────────────────────────────────────────
   'rule-clearance': {

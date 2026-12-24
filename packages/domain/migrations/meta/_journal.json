@@ -1688,6 +1688,13 @@
       "when": 1798000260000,
       "tag": "0241_fraud-register-bans",
       "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "7",
+      "when": 1798000320000,
+      "tag": "0242_moderation-reason-financial-fraud",
+      "breakpoints": true
     }
   ]
 }

@@ -27,6 +27,8 @@ import type pg from 'pg';
 import { bindScopedDb } from '../../db.js';
 import type { MemberId, ModerationActionId, PariwarId } from '../../ids/index.js';
 import { memberModerationActions } from '../../schema/member_moderation_actions.js';
+// ⚠ The LEAF only (TR13) — ⛔ the fraud-register barrel, whose writers import `member/` and `claim/` modules.
+import { readStandingBanForMember } from '../../fraud-register/standing-ban-leaf.js';
 import { projectMemberState } from '../project.js';
 import { getMemberStateAt } from '../read.js';
 import {
@@ -45,6 +47,7 @@ import {
   ModerationEscalationRequiredError,
   ModerationRationaleRequiredError,
   ModerationStateError,
+  ModerationRestoreRefusedBanStandsError,
 } from './errors.js';
 import { getCurrentMemberModerationOverlay } from './overlay.js';
 import { assertReasonCodeAppliesTo, type ReasonCode } from './reason-codes.js';
@@ -196,6 +199,16 @@ export async function moderateMember(
   if (toStatus === null) {
     // Rejected BEFORE any write (AC2): a no-op never returns 200, and a re-suspend is a 409.
     throw new ModerationStateError(input.memberId, overlay.status, input.action);
+  }
+
+  // (2a) ── ⭐ Story 6.22d (AC7; DL7 A, N7; `-623` Q3 A) — a RESTORE from `terminated` is refused while a Trust ban STANDS on this
+  //      membership (imposed, ⛔ lifted). After the legality check (a restore of a never-terminated member keeps its 409
+  //      `invalid_state`), before any write. EVERY restore reaches here — a trustee's own and one carrying out an allowed §8.8
+  //      appeal (the same act on the same path) — so the Super Admin's lift is the only way back (`-238` cl. 2). The read is the
+  //      LEAF (`fraud-register/standing-ban-leaf.ts`), in THIS scope transaction (the key names this Pariwar).
+  if (input.action === 'restore' && overlay.status === 'terminated') {
+    const standing = await readStandingBanForMember(db, input.memberId);
+    if (standing !== null) throw new ModerationRestoreRefusedBanStandsError(input.memberId, standing.banId);
   }
 
   // (2c) ── Story 10.20 (AC6) — the escalation PRESENCE backstop, in the same voice as (0) ───────

@@ -650,3 +650,62 @@ export class ModerationAppealNotFoundError extends Error {
     };
   }
 }
+
+// ── Story 6.22d — the fraud register's ban (AC7, AC12) ─────────────────────────────────────────────
+
+/** Namespaced error code for a restore refused while a Trust ban stands (HTTP 409). */
+export const MODERATION_RESTORE_REFUSED_BAN_STANDS_CODE = 'member_moderation.restore_refused_ban_stands';
+
+/**
+ * Story 6.22d (DL7 A, N7; the Panel's `-623` Q3 A: "a trustee restores only after a lift") — a `restore` from `terminated` of a
+ * membership a STANDING ban keys (imposed, ⛔ lifted). Raised in `moderateMember` after the legality check, so EVERY restore path
+ * — a trustee's own, or one carrying out an allowed §8.8 appeal — meets it. The Super Admin lifts first; the same restore then
+ * succeeds.
+ */
+export class ModerationRestoreRefusedBanStandsError extends Error {
+  public readonly name = 'ModerationRestoreRefusedBanStandsError';
+  public readonly code = MODERATION_RESTORE_REFUSED_BAN_STANDS_CODE;
+  public constructor(
+    public readonly memberId: string,
+    public readonly banId: string,
+  ) {
+    super(`member '${memberId}' cannot be restored: a Trust ban stands (${banId}) — the Super Admin must lift it first`);
+  }
+
+  public toErrorResponse(requestId: string): ErrorResponseShape {
+    return {
+      error: {
+        code: this.code,
+        message: 'A Trust ban stands on this membership. The Super Admin must lift the ban before it can be restored.',
+        details: { ban_id: this.banId },
+        request_id: requestId,
+      },
+    };
+  }
+}
+
+/** Namespaced error code for a reason code reserved to the fraud register's ban, sent to the ordinary route (HTTP 422). */
+export const MODERATION_REASON_RESERVED_FOR_FRAUD_BAN_CODE = 'member_moderation.reason_reserved_for_fraud_ban';
+
+/**
+ * Story 6.22d (AC12) — the ordinary moderation route was sent `financial-fraud`, which only the fraud register's imposing act may use
+ * (`reservedTo: 'fraud_ban'`). Raised by the API's `performAction` BEFORE any write.
+ */
+export class ModerationReasonReservedForFraudBanError extends Error {
+  public readonly name = 'ModerationReasonReservedForFraudBanError';
+  public readonly code = MODERATION_REASON_RESERVED_FOR_FRAUD_BAN_CODE;
+  public constructor(public readonly reasonCode: string) {
+    super(`reason code '${reasonCode}' is reserved to the fraud register's ban and cannot be used here`);
+  }
+
+  public toErrorResponse(requestId: string): ErrorResponseShape {
+    return {
+      error: {
+        code: this.code,
+        message: 'This ground is used only when the Trust imposes a ban through the fraud register.',
+        details: { reason_code: this.reasonCode },
+        request_id: requestId,
+      },
+    };
+  }
+}

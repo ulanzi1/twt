@@ -340,6 +340,10 @@ export * as degradedMode from './degraded-mode/index.js';
 // computed-active read the cycle-freeze commit takes at its one instant, and the disaster.declared / disaster.ended schemas.
 // ⭐ It can only HOLD BACK a committable claim — ⛔ approve, skip a check or touch money (the `disaster-mode-invariant` gate).
 export * as disasterWindow from './disaster-window/index.js';
+// Story 6.22d — the fraud register's MEMBER BAN: refer (Pariwar Admin) → impose / decline (Trustee Panel) → lift (Super Admin);
+// the ban ends every membership the person holds (`-477` Q6 A). Register writers, the membership pre-read, the standing-ban leaf
+// and the register read.
+export * as fraudRegister from './fraud-register/index.js';
 // Story 14.3 — the personal data breach register: openBreachIncident, appendBreachEntry (advisory-locked — never a row lock),
 // the list / detail / signals reads and countMembersOnRecord; the two pure write rules (decision `2026-11-20-467` DL4, DL8, DL9).
 export * as breach from './breach/index.js';
@@ -523,6 +527,11 @@ export {
   MODERATION_APPEAL_ADJUDICATOR_EXCLUDED_CODE,
   ModerationAppealNotFoundError,
   MODERATION_APPEAL_NOT_FOUND_CODE,
+  // Story 6.22d (AC7, AC12) — a restore refused while a Trust ban stands (409); the ban's reserved ground on the ordinary route (422).
+  ModerationRestoreRefusedBanStandsError,
+  MODERATION_RESTORE_REFUSED_BAN_STANDS_CODE,
+  ModerationReasonReservedForFraudBanError,
+  MODERATION_REASON_RESERVED_FOR_FRAUD_BAN_CODE,
 } from './member/moderation/errors.js';
 // Story 10.6 — the bulk operations `[PRIMITIVE]`: a single `bulkExecute` harness (dry-run flag),
 // the `BulkOperation` contract, an empty registry (operations are surface-owned — 10.10/10.12/the

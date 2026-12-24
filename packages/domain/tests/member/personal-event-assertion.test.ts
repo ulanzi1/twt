@@ -82,8 +82,9 @@ describe('AC2/D2 — the event is on the MEMBER stream, NOT in the contribution.
     // ⭐ Story 3.13 took it 24 → 25 with `member.identity_validation_recorded` (a staff identity check in life —
     // a non-transition marker).
     // ⭐ Story 3.17 took it 25 → 26 with `member.joining_submitted` (joining while the fee is optional).
-    expect(MEMBER_EVENT_TYPES.length).toBe(26);
-    expect(new Set(MEMBER_EVENT_TYPES).size).toBe(26);
+    // ⭐ Story 6.22d took it 26 → 28 with `member.fraud_ban.imposed` / `member.fraud_ban.lifted` (non-transition markers, DL9 A).
+    expect(MEMBER_EVENT_TYPES.length).toBe(28);
+    expect(new Set(MEMBER_EVENT_TYPES).size).toBe(28);
   });
 });
 

@@ -23,7 +23,7 @@ import { MODERATION_ACTIONS } from '../../src/member/moderation/status.js';
 import { moderateMember } from '../../src/member/moderation/write.js';
 
 describe('the frozen vocabulary', () => {
-  it('declares the seven PRD/epic-anchored moderation grounds, in order', () => {
+  it('declares the seven PRD/epic-anchored moderation grounds + Story 6.22d\'s financial-fraud (eight), in order', () => {
     expect(MODERATION_REASON_CODES).toEqual([
       'r7-contribution-discipline',
       'r14-forgery',
@@ -32,7 +32,20 @@ describe('the frozen vocabulary', () => {
       'helpdesk-escalated-abuse',
       'regulator-action',
       'voluntary-pending-review',
+      // Story 6.22d (AC12; `-623` Q4 A) — Niyamavali §8.5 ground 3, RESERVED to the fraud register's ban.
+      'financial-fraud',
     ]);
+  });
+
+  it('Story 6.22d (AC12) — financial-fraud is §8.5 ground 3, ordinarily results in suspension (the Panel\'s, -623 Q4 A), and is the ONLY reserved code', () => {
+    expect(REASON_CODE_REGISTRY['financial-fraud']).toMatchObject({
+      code: 'financial-fraud',
+      appliesTo: ['suspend', 'terminate'],
+      ordinarilyResultsIn: 'suspend',
+      reservedTo: 'fraud_ban',
+    });
+    const reserved = ALL_REASON_CODES.filter((c) => (REASON_CODE_REGISTRY[c] as { reservedTo?: string }).reservedTo !== undefined);
+    expect(reserved).toEqual(['financial-fraud']);
   });
 
   it('declares the three restore grounds (prd.md:853)', () => {
@@ -230,7 +243,8 @@ describe('ordinarilyResultsIn — ratified guidance, never policy (AC10)', () =>
     for (const code of RESTORE_REASON_CODES) {
       expect([...REASON_CODE_REGISTRY[code].appliesTo]).toEqual(['restore']);
     }
-    // And the vocabulary itself is frozen at TEN — no code added, none removed.
-    expect(ALL_REASON_CODES).toHaveLength(10);
+    // And the vocabulary itself is frozen at ELEVEN — no code added, none removed. (Story 6.22d took it 10 → 11 with the RATIFIED
+    // §8.5 ground 3, `financial-fraud` — `-623` Q4 A — widening this leg by that one code and ⛔ narrowing `appliesTo`.)
+    expect(ALL_REASON_CODES).toHaveLength(11);
   });
 });

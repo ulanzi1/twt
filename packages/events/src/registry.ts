@@ -139,6 +139,19 @@ export const EVENT_TYPE_REGISTRY = {
       'The member finished joining while the joining fee was optional (Story 3.17, Decisions 2026-11-27-515 Q1 B / 2026-11-28-524): pending-fee → lock-in — by "Continue without paying", or by a payer\'s Confirm. NO payment fields (the receipts table is the truth of payment). Its occurred_at is the day of Submit a claim\'s membership check judges by.',
     schema: member.JoiningSubmittedPayloadSchema,
   },
+  // ── Story 6.22d — the fraud register's member ban (DL9 A) ────────────────────────────
+  'member.fraud_ban.imposed': {
+    type: 'member.fraud_ban.imposed',
+    description:
+      'A Trust ban was imposed on this person by a Trustee Panel member and ended (or listed, if already ended) this membership (Story 6.22d, Decisions 2026-09-21-238 cl. 2, 2026-11-21-477 Q5 A / Q6 A, 2026-12-24-623) — non-transition marker on every membership the ban keys, in the imposing transaction; the terminations carry their own member.moderation.* events. Carries the ban id only; NO reasons, finding or claim.',
+    schema: member.FraudBanImposedPayloadSchema,
+  },
+  'member.fraud_ban.lifted': {
+    type: 'member.fraud_ban.lifted',
+    description:
+      'The Super Admin lifted the Trust ban (Story 6.22d; -238 cl. 2 "The Super Admin may lift it") — non-transition marker on every membership the ban keys. Restores nothing (a trustee restores, separately) and releases no lock. Carries the ban id only.',
+    schema: member.FraudBanLiftedPayloadSchema,
+  },
   // ── Story 10.26 — the personal-event ASSERTION ────────────────────────────────────
   // ⚠ `member.*` ON PURPOSE, and this file is one of the four roots Story 8.10's `no-ingest-path`
   // fence source-scans for a fourth `contribution.*` literal. The event supplies a `contribution.*`

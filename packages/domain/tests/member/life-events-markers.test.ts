@@ -53,7 +53,9 @@ describe('Story 3.9 — event vocabulary wiring', () => {
     // `personal-event-assertion.test.ts`, and BOTH must move together or the pair itself goes stale.
     // ⭐ Story 3.17's `member.joining_submitted` takes it 25 → 26: a TRANSITION (`pending-fee → lock-in`, joining
     // while the fee is optional) — NOT a member of the identity family; it has its own reducer arm.
-    expect(MEMBER_EVENT_TYPES).toHaveLength(26);
+    // ⭐ Story 6.22d's `member.fraud_ban.imposed` / `member.fraud_ban.lifted` take it 26 → 28: two non-transition markers on
+    // every membership a ban keys (DL9 A) — the identity family.
+    expect(MEMBER_EVENT_TYPES).toHaveLength(28);
     expect(MEMBER_EVENT_TYPES).toContain('member.identity_validation_recorded');
     expect(MEMBER_EVENT_TYPES).toContain('member.address_updated');
     expect(MEMBER_EVENT_TYPES).toContain('member.posting_updated');

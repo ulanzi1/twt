@@ -42,6 +42,7 @@ export {
 
 export {
   MODERATION_REASON_CODES,
+  FRAUD_BAN_REASON_CODE,
   type ModerationReasonCode,
   RESTORE_REASON_CODES,
   type RestoreReasonCode,
@@ -188,6 +189,9 @@ export {
   ModerationActionNotFoundError,
   ModerationGroundNotFoundError,
   ModerationPrimaryGroundImmutableError,
+  // Story 6.22d (AC7, AC12).
+  ModerationRestoreRefusedBanStandsError,
+  ModerationReasonReservedForFraudBanError,
 } from './errors.js';
 
 // ── Story 10.22 — the moderation APPEAL (Niyamavali §8.8, Decision `2026-08-15-121`) ─────────────

@@ -363,6 +363,36 @@ export const IdentityValidationRecordedPayloadSchema = z
   })
   .strict();
 
+/**
+ * Story 6.22d (DL9 A, `-622`): a Trust BAN was IMPOSED on this person and ended (or listed, if already ended) THIS membership — a
+ * NON-TRANSITION marker (`from_state === to_state`; the reducer's `default` arm makes it IDENTITY) written on EVERY membership the ban
+ * keys (`fraud_register_ban_keys` `member_id`), in the imposing transaction. The terminations themselves carry their own
+ * `member.moderation.*` events. NON-PII: the ban's id only — ⛔ reasons, ⛔ the finding, ⛔ the claim. `actor: 'trustee'` is the
+ * architecture §1.14 word for a staff actor; the human is the event's `actor_id`. ⛔ An event for `referred` or
+ * `imposition_declined` (DL9 A — nothing on the member's own record changes there).
+ */
+export const FraudBanImposedPayloadSchema = z
+  .object({
+    ...auditShape,
+    trigger: z.literal('fraud_ban_imposed'),
+    actor: z.literal('trustee'),
+    ban_id: z.string().uuid(),
+  })
+  .strict();
+
+/**
+ * Story 6.22d (DL9 A): the Super Admin LIFTED the ban — a NON-TRANSITION marker on every keyed membership's stream. It restores
+ * ⛔ anything (a restore is a trustee's separate act, refused while the ban stands — AC7) and releases ⛔ lock (N8, PQ5 A).
+ */
+export const FraudBanLiftedPayloadSchema = z
+  .object({
+    ...auditShape,
+    trigger: z.literal('fraud_ban_lifted'),
+    actor: z.literal('trustee'),
+    ban_id: z.string().uuid(),
+  })
+  .strict();
+
 // ── The 20-event vocabulary + the type→schema map (single source) ─────────────
 //
 // Story 10.10 adds the THREE `member.moderation.*` events. They are declared in
@@ -422,13 +452,17 @@ export const MEMBER_EVENT_TYPES = [
   'member.identity_validation_recorded',
   // Story 3.17 — the member finished joining while the fee was optional: `pending-fee → lock-in` (DL2).
   'member.joining_submitted',
+  // Story 6.22d (DL9 A) — a Trust ban imposed on / lifted from this person: NON-TRANSITION markers on every keyed membership's stream.
+  'member.fraud_ban.imposed',
+  'member.fraud_ban.lifted',
 ] as const;
 
 /**
  * The dotted `member.*` event-type literal union — the 16 AC1 events + the 3 Story 10.10 moderation
  * events + Story 10.26's `personal_event_asserted` + Story 10.23's restoration-discipline
  * imposition + Story 10.20's `moderation.ground-appended` = **22**; + Story 10.22's two appeal events = 24; + Story
- * 3.13's `identity_validation_recorded` = 25; + Story 3.17's `joining_submitted` = **26**.
+ * 3.13's `identity_validation_recorded` = 25; + Story 3.17's `joining_submitted` = 26; + Story 6.22d's `fraud_ban.imposed` /
+ * `fraud_ban.lifted` = **28**.
  */
 export type MemberEventType = (typeof MEMBER_EVENT_TYPES)[number];
 
@@ -466,4 +500,7 @@ export const MEMBER_EVENT_PAYLOAD_SCHEMAS = {
   'member.identity_validation_recorded': IdentityValidationRecordedPayloadSchema,
   // Story 3.17 — the joining transition while the fee is optional (pending-fee → lock-in).
   'member.joining_submitted': JoiningSubmittedPayloadSchema,
+  // Story 6.22d — the fraud register's ban, imposed / lifted (both non-transition; reducer treats them as identity).
+  'member.fraud_ban.imposed': FraudBanImposedPayloadSchema,
+  'member.fraud_ban.lifted': FraudBanLiftedPayloadSchema,
 } as const satisfies Record<MemberEventType, z.ZodTypeAny>;

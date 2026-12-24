@@ -1,6 +1,11 @@
 # Trustee Panel routing note — In Memoriam follow-up: a correction, where "designation" comes from, and the per-claim page after a finding
 
-> **Status: WRITTEN 2026-12-24, not yet sent** (BigDev sends). A follow-up to your ruling of 24 December on the In Memoriam page
+> **Status: SENT 2026-12-24** (BigDev: *"follow up sent"*). Not recorded: the channel, the send time, and whether the text sent equals
+> this file as committed in `998484ab9` (unchanged since). E4 re-run after the send on `22bf000b4` — 6 commands, all as expected (the one
+> marked "expect EMPTY" empty); ⛔ not run on the text as sent (that text is not known). ⛔ No ruling yet. The original status line
+> follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-24, not yet sent** (BigDev sends). A follow-up to your ruling of 24 December on the In Memoriam page
 > (Decision `2026-12-24-625`), written for Story 11b.6 on BigDev's choices recorded in that decision's dated line (2026-12-24). That
 > ruling **stands as recorded** unless you change it. Nothing here blocks the page's build except the designation part of its line.
 

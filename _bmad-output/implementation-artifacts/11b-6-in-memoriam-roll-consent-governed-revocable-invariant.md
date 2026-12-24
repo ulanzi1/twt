@@ -591,7 +591,8 @@ the follow-up note). ⛔ Never the N1-pinned literal. Task 1 names the change of
   - [x] 0.5 Transcribe the ruling (⏳ block + its own decision id), commit ALONE; re-cut AC1/AC2/AC7 to the ruling if it differs from A/A.
         ⇒ `2026-12-24-625` (`f1237a621`, ALONE); BigDev's (a)–(d) as its dated line (`a87d73c3b`, ALONE); AC2 / AC7 re-cut, AC15 added.
   - [ ] 0.6 The follow-up note (`…-2026-12-24-11b-6-in-memoriam-follow-up.md`, `998484ab9`): BigDev sends; record "sent" on his word; its
-        ruling transcribed as its own id. ⚠ Only designation (F1) and the Sahyog Vivran page (F2) wait on it — ⛔ not Task 1 or the build.
+        ruling transcribed as its own id. ⇒ SENT 2026-12-24 (BigDev: *"follow up sent"*; channel, time and the text as sent ⛔ not
+        recorded; E4 re-run after the send, 6/6 as expected). ⏳ Ruling awaited — the box stays open until it is transcribed. ⚠ Only designation (F1) and the Sahyog Vivran page (F2) wait on it — ⛔ not Task 1 or the build.
 - [ ] **Task 1 — The author-commit entry (AC0 (iv))**, committed ALONE; ledger line; row `ready-for-dev` → `in-progress`.
 - [ ] **Task 2 — Domain read (AC1, AC2 (ii)–(iv), (vii), AC3 order, AC15)**: the death-date ciphertext and the workplace name selected
       in the same read (the accepted review joined on the drive's claim; the workplace on `DECEASED_DISTRICT`'s posting); AC15's conjunct

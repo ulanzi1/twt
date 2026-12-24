@@ -20,8 +20,6 @@
 // session cascade. All three commit or roll back together — so a rolled-back moderation can never
 // leave a member logged out, and a committed one can never leave the two records disagreeing.
 
-import { createHash } from 'node:crypto';
-
 import {
   type AppendModerationGroundRequest,
   type AppendModerationGroundResponse,
@@ -39,12 +37,10 @@ import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import {
-  AdminDisplayNameMissingError,
   NotFoundError,
   ServiceUnavailableError,
   UnauthorizedError,
 } from '../../http-errors.js';
-import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { revokeAllMemberSessions } from '../auth/member/member-auth.repo.js';
 import { auditAuthorizationDenied } from '../rbac/index.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
@@ -52,18 +48,18 @@ import {
   decryptModerationRationaleSafe,
   encryptModerationRationale,
 } from './moderation-crypto.js';
+import {
+  emitModerationAudit,
+  enqueueModerationNotice,
+  moderationAuditPayloadHash,
+  resolveModerationActorDisplay,
+  type ModerationActorContext,
+} from './side-effects.js';
 
 type ModerationAction = memberDomain.moderation.ModerationAction;
 
 /** Story 10.19 — the Panel-exclusive key gating restore-FROM-terminated (Niyamavali §8.4). */
 const MEMBER_RESTORE_TERMINATED_KEY = 'member.restore_terminated';
-
-/** The Story 1.10 audit action per moderation action (AC4). */
-const AUDIT_ACTIONS = {
-  suspend: 'member_moderation.suspended',
-  terminate: 'member_moderation.terminated',
-  restore: 'member_moderation.restored',
-} as const satisfies Record<ModerationAction, string>;
 
 /**
  * FR-56 → FR-6: the rejoin lock lifts 12 months after a termination.
@@ -82,13 +78,9 @@ export function addTwelveMonths(from: Date): Date {
   return at;
 }
 
-interface ActorContext {
-  actorId: string;
-  pariwarId: ids.PariwarId;
-  memberId: ids.MemberId;
-  actorDisplay: string;
-  traceId: string;
-}
+// Story 6.22d (DL6 A) — the context, the display resolve, the audit line and the notice live in `side-effects.ts` (shared with the
+// fraud register's imposing act); behaviour unchanged.
+type ActorContext = ModerationActorContext;
 
 export function createMemberModerationHandlers(deps: AppDeps) {
   /** Resolve actor + tenant + target member. Used by the READ routes (no display-name requirement). */
@@ -112,63 +104,23 @@ export function createMemberModerationHandlers(deps: AppDeps) {
   /** The WRITE context: additionally resolves the R5 display snapshot, fail-closed on absence. */
   async function writeContextOf(request: FastifyRequest): Promise<ActorContext> {
     const base = readContextOf(request);
-    const actorDisplay = await getDisplayName(deps.pool, base.actorId);
     // ⚠ NO fallback. A missing display name BLOCKS the action (AC4).
-    if (actorDisplay === null) throw new AdminDisplayNameMissingError(base.actorId);
+    const actorDisplay = await resolveModerationActorDisplay(deps, base.actorId);
     return { ...base, actorDisplay };
   }
 
-  /** Fire-and-forget action audit (Story 1.10 global chain) — never throws into the request path. */
+  /** Fire-and-forget action audit (Story 1.10 global chain) — `side-effects.ts`. */
   function emitAudit(ctx: ActorContext, action: ModerationAction, status: number): void {
-    const input: audit.AuditEntryInput = {
-      pariwarId: ctx.pariwarId,
-      actorId: ctx.actorId,
-      actorRole: null,
-      action: AUDIT_ACTIONS[action],
-      resourceLocator: memberDomain.moderation.moderationResourceLocator(ctx.memberId),
-      // ⚠ The RATIONALE is NEVER audited (AC4). Digest the non-secret action + member id only.
-      requestPayloadHash: auditPayloadHash(action, ctx.memberId),
-      responseStatus: status,
-      traceId: ctx.traceId,
-    };
-    void audit.writeAuditEntry(deps.servicePool, input).catch((err: unknown) => {
-      getLogger().error({ component: 'member-moderation-audit', action, err }, 'failed to persist action audit line');
-    });
+    emitModerationAudit(deps, ctx, action, status);
   }
 
-  /**
-   * Best-effort post-commit member notice (AC8). apps/api ENQUEUES; the apps/jobs worker owns the
-   * fan-out — apps/api must NEVER call `fanOutAlertToMembers` (the 10.4 crypto boundary: the
-   * fan-out needs MEMBER Tier-1 crypto, this request path carries ADMIN-identity keys).
-   * A failed enqueue LOGS and heals; it never fails the committed action.
-   */
+  /** Best-effort post-commit member notice (AC8) — `side-effects.ts`. */
   function enqueueNotice(
     request: FastifyRequest,
     ctx: ActorContext,
     input: { moderationActionId: string; action: ModerationAction; reasonCode: string },
   ): void {
-    const queue = deps.moderationNotifyQueue;
-    if (!queue) {
-      request.log.info(
-        { member_id: ctx.memberId, action: input.action },
-        'member-moderation: notify queue not wired; notice skipped',
-      );
-      return;
-    }
-    void queue
-      .enqueueModerationNotice({
-        moderationActionId: input.moderationActionId,
-        memberId: ctx.memberId,
-        pariwarId: ctx.pariwarId,
-        action: input.action,
-        reasonCode: input.reasonCode,
-        requestId: ctx.traceId,
-        actorId: ctx.actorId,
-        traceId: ctx.traceId,
-      })
-      .catch((err: unknown) => {
-        request.log.warn({ err }, 'member-moderation: notice enqueue failed (action stands)');
-      });
+    enqueueModerationNotice(deps, request, ctx, input);
   }
 
   /**
@@ -779,7 +731,7 @@ export function createMemberModerationHandlers(deps: AppDeps) {
         actorRole: null,
         action: 'member_moderation.ground_appended',
         resourceLocator: memberDomain.moderation.moderationGroundResourceLocator(ctx.memberId),
-        requestPayloadHash: auditPayloadHash('ground_appended', ctx.memberId),
+        requestPayloadHash: moderationAuditPayloadHash('ground_appended', ctx.memberId),
         responseStatus: 200,
         traceId: ctx.traceId,
       };
@@ -817,16 +769,4 @@ export function createMemberModerationHandlers(deps: AppDeps) {
       };
     },
   };
-}
-
-/**
- * The Story 1.10 `request_payload_hash` for a moderation action — `sha256(action:memberId)`, the
- * `banners/handlers.ts:277` helper verbatim.
- *
- * ⚠ The RATIONALE is deliberately NOT an input. Hashing it would put a (weakly) member-identifying
- * digest of Tier-1 free text into the audit chain, which AC4 forbids: "the rationale is NEVER
- * audited". The action + member id are the non-secret facts an auditor needs.
- */
-function auditPayloadHash(action: string, memberId: string): string {
-  return createHash('sha256').update(`${action}:${memberId}`, 'utf8').digest('hex');
 }

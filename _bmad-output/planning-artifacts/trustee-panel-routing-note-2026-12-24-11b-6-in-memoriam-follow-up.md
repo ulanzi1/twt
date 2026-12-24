@@ -11,10 +11,20 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULING — 2026-12-24 ([Decision `2026-12-24-626`](../../.decision-log.md#decision-2026-12-24-626), Trustee-ratified)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new
-> decision id. Everything below is then kept **unedited** as the questions **as they were put**.
+> **As relayed by BigDev:** *"by DR and KB"* / *"F1 Ask at the time of registration. It's not just for memorial but also for verification
+> and identification."* / *"F2 A"* — Dhiraj Rahul and Kalpana Bharti.
+>
+> - **F1 — the Panel's own answer** (no row of the table): designation is asked at registration, for the In Memoriam line, verification
+>   and identification.
+> - **F2 — A**, as put: the Sahyog Vivran page stops being shown when a District Admin records a finding on its claim.
+> - **The correction** was told; `-625` Q3 (school / office) stands as recorded.
+>
+> ⛔ Not decided here (`-626`): which rows build F1 and F2; whether members who joined earlier are asked; required or optional; which
+> screens use it; the wording members see when asked.
+>
+> Everything below is kept **unedited** as the questions **as they were put**.
 
 ---
 

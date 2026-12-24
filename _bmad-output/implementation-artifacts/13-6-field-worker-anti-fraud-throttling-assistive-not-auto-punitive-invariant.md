@@ -21,6 +21,8 @@ bump = +1 version however many keys — 13.4 went 69 → 70 for two; 6.22d's 72 
 main `0240`, 6.22d holds `0241`–`0243` ⇒ this story takes the next free pair at dev time (≥ `0244`); roster: Row 74 on main, Row 75
 on 6.22d ⇒ this story's row is ≥ 76; capability bar: this story plans NO flag (QE10). Ledger letters for the day: union of every ref.
 
+⚠ FLOORS RE-READ 2026-12-24 (after the Panel ruled): `origin/main` MOVED `2962f5d28` → `8c84557cb` — Story 6.22d LANDED (migrations `0241`–`0243`, `PERMISSION_CATALOG_VERSION` 76 / 111 keys, roster Row 75, decisions `-622`–`-624` and `-629`). ⇒ this story: catalog 76 → **77**, keys 111 → **113**; migrations ≥ `0244`; Row 76 stands; decisions on this branch `-628`, `-630`, `-631`. REBASE onto `origin/main` before Task 1 (re-run Task 0.1's F re-check on the files 6.22d touched — `git diff --name-only 2962f5d28..origin/main -- packages apps`).
+
 GLYPHS: ⛔ = not / never; ⭐ = load-bearing; ⚠ = trap or cost.
 -->
 
@@ -47,6 +49,11 @@ lifecycle command, and that the wire carries no recommendation. ⛔ The epic's s
 one NAMED district at a time (the existing list gate — TR6).
 
 ## ⭐⭐ Open governance (read first)
+
+> ✅ **RULED 2026-12-24 — read this before the table (which is kept as written at create-story).** The Panel answered the note: [`-630`](../../.decision-log.md#decision-2026-12-24-630) *"Q1 A, Q2 B, Q3 A, Q4 A, Q5(a) A, Q5(b) A, Q5(c) D, Q6 A"* (DR + KB) and, spoken, [`-631`](../../.decision-log.md#decision-2026-12-24-631) *"(B) in every Pariwar"*. Every answer is the story's option A EXCEPT:
+> - **Q2 B (+ `-631`)** — a worker ended for `conduct` or `fraud_confirmed` in ANY Pariwar can be registered or approved in ANY Pariwar only by a decision of the Panel ⇒ **NEW BUILD: AC11** (the refusal). The way to carry out a Panel "yes" is ⛔ built (QE15 A — `13.6-D2`).
+> - **Q5 (c) D** — the officer who suspends a worker tells them, reminded on screen, for EVERY suspension reason ⇒ **NEW BUILD: AC12**.
+> - PQ4 confirmed the two keys (Row 76 (b) MET); Q1 confirmed `-454` Q1 A for these reasons; Q6 approved both labels. Roster Row 76 (a) is MET for the answers; the gate still holds the two reasons and the patterns until this story LANDS and Row 76 (c) is met.
 
 | Item | Whose (template §0) | State at create-story | Blocks |
 |---|---|---|---|
@@ -79,6 +86,7 @@ one NAMED district at a time (the existing list gate — TR6).
   `fraud_confirmed` → *"Fraud confirmed"*. Terminate subset only. ⛔ `conduct_concern` (QE7).
 - **New keys** (QE6): `field_worker.read_signals`, `field_worker.review_signal` — District Admin (worker's CURRENT district) and
   Pariwar Admin; `super_admin` by the catalog.
+- **New refusal (AC11):** 409 `field_worker.return_needs_panel_decision` — copy *"This person cannot be taken on as a field worker without a decision of the Trustee Panel."* — ⛔ the reason, the date or the Pariwar of the earlier ending (`-631`); audit action `field_worker.return_refused` (the disclosure record — the `previous_endings_shown` shape); reason subset constant `FIELD_WORKER_PANEL_RETURN_REASONS = ['conduct', 'fraud_confirmed']` (contracts + domain, sync-guarded like the other tuples).
 - **New audit actions:** `field_worker.signals_read`, `field_worker.signal_reviewed`, `field_worker.signal_opened` (the sweep's system
   line, `actorId: null`, `actorRole: 'system'`) (+ `_rolled_back` twins where `withCompensatingAudit` writes them).
 - **New routes** (under `/api/v1/p/:pariwarId/field-workers`): `GET /signals` (the queue), `GET /signals/count` (the nav count) —
@@ -111,6 +119,8 @@ silently slowed, stopped or denied credit by a rule — every consequence stays 
 assistive-not-auto-punitive invariant)**.
 
 ## 📜 Policy meaning (AI-10-1)
+
+> ⭐⭐ **CHANGED BY THE PANEL (2026-12-24, `-630` Q2 B + `-631`) — this story now BUILDS ONE predicate that gates a field worker's access to work.** In the worker's terms: *"If you were ended for conduct or for confirmed fraud in any Pariwar, no Pariwar of the Trust can take you on again as a field worker unless the Trustee Panel decides it. If your ending was a mistake or your appeal is allowed, you are restored — that is not coming back."* It is the Panel's own sentence (⛔ the author's), checked against the Niyamavali: SILENT on field workers (2026-12-24) — ⛔ conflict. Predicate (AC11): the person's number matches a worker in ANY Pariwar whose `current_state = 'terminated'` AND `state_reason_code IN ('conduct', 'fraud_confirmed')`. ⚠ It must ⛔ catch an ending later undone (the worker is no longer `terminated`) — that is the Panel's "restored". The paragraph below ("introduces ⛔ predicate") was true at create-story and is kept as written.
 
 **This story introduces ⛔ predicate that gates a member's or a field worker's access to a benefit, and changes none.** In the
 worker's terms: *"If the system notices an unusual pattern with your code, an officer looks at it. The pattern alone never stops your
@@ -399,6 +409,8 @@ confirmed" — ⛔ as binding on workers.
   cron precedent (F10). Cost: a mistyped value disables pattern-noticing silently but for the alarm. **(B)** follow the precedent — any
   bad value throws and the whole jobs process refuses to start. Cost: one typo stops every job (SMS, escalations, backfills).
 
+- **QE15 — how a Panel decision to take back a worker ended for conduct or fraud is entered (after `-630` Q2 B).** **ANSWERED A** (BigDev, 2026-12-24: *"A: not built until needed (Recommended)"*; recorded as a dated line on `-628`): ⛔ built now — the refusal has ⛔ override; if the Panel ever decides to take such a person back, the way to carry it out is built then (`deferred-work.md` `13.6-D2`). Rejected B: a `trustee_panel`-only "allow return" act now (a key needing its own `-059` confirm, a route and a screen for a case that may never happen).
+
 ## ❓ Panel questions PQ1–PQ6 (Task 0.4 — ONE note from the template; written and committed ALONE; BigDev sends)
 
 - **PQ1 — a CONFIRM, ⛔ a fresh question** — *"You ruled that the Pariwar Admin may undo any ending made by mistake, and that a worker
@@ -478,7 +490,7 @@ confirmed" — ⛔ as binding on workers.
   `(pariwar_id, field_worker_id)` — ⛔ on RLS; `findSignalCandidates` (in `attribution-code/`) calls `assertTxBoundScope`;
   `openSignals` (in `field-worker/`) calls `assertPariwarScopeSet(client)` plus an equality check against its `pariwarId` argument
   (F16 — ⛔ `assertTxBoundScope`, which is module-private and would trip the reach fence); both bind the Pariwar from the tick's
-  enumeration; ⛔ read or write crosses Pariwars; ⛔ table from 6.22d is read.
+  enumeration; ⛔ read or write crosses Pariwars; ⛔ table from 6.22d is read. ⚠ **ONE exception, ruled (`-631`):** AC11's refusal READS across Pariwars — a yes / no on the global worker login index (the `numberHeldByCurrentWorker` posture, 13.3d), ⛔ disclosing the other Pariwar, date or reason; patterns, findings and the sweep stay inside one Pariwar.
 - **I5 — no member is named.** A pattern holds integers and instants — ⛔ member id, name, mobile or code text. The officer who wants
   the people goes to the existing "Members brought in" drill-down under ITS key and audit (Pariwar Admin only — `-577` Q3 A), linked from
   the panel ONLY when the reader holds `field_worker.read_brought_in` (the 13.4 `opens_member_lines` pattern).
@@ -596,6 +608,8 @@ confirmed" — ⛔ as binding on workers.
 10. **AC10 — landing only (Task 8).** At landing, ⛔ before: the row → done; 3.15 D3's line moves from "ruled out (on the branch)" to
    "Closed by Story 13.6"; the roster row's build legs dated; epics LANDED line. ⛔ a record written ahead of its evidence
    ([[feedback_record_unattested_no_backfill]]).
+11. **AC11 — a worker ended for conduct or fraud is ⛔ taken on again without the Panel (`-630` Q2 B, `-631`; QE15 A).** Given a person whose mobile number belongs to a worker in ANY Pariwar who is `terminated` with reason `conduct` or `fraud_confirmed`, when an officer REGISTERS that number in any Pariwar (`POST …/field-workers`) or a Pariwar Admin APPROVES a pending worker holding it (`POST …/:fieldWorkerId/approve`), then the route answers 409 `field_worker.return_needs_panel_decision` and writes ⛔ worker, event or link. Rules: (a) the match is a yes / no across tenants on `field_worker_login_index.blind_index` (the hash the register handler already computes — `fieldWorkerLoginIndexFor`) joined to `field_workers` on `current_state = 'terminated' AND state_reason_code::text IN (…FIELD_WORKER_PANEL_RETURN_REASONS)`, on the service pool, the `numberHeldByCurrentWorker` shape, the approval excluding the worker being approved; a live-DB test pins the SQL list equal to the TS constant; (b) in the SAME Pariwar the existing returning-number line (Q3 A) is shown FIRST, unchanged (reason and date); the refusal answers the re-submit with `previous_endings_seen: true` — ⛔ the link (`link_to`) can bypass it; (c) in ANOTHER Pariwar the refusal is the ONLY answer — ⛔ the reason, date or Pariwar (`-631`); (d) the refusal is audited `field_worker.return_refused` through `withCompensatingAudit` on the service pool, AWAITED before the answer (the `previous_endings_shown` shape — if it fails, a 500 and nothing is disclosed); (e) an ending UNDONE (the worker is no longer `terminated`) or a worker restored on appeal is ⛔ caught; a NEUTRAL or `died` ending is ⛔ caught; (f) a return on a DIFFERENT number is ⛔ caught (row `13-1h`, recorded in `-631`); (g) ⛔ override exists (QE15 A). Admin: `RegisterFieldWorkerPage` and the approval screen show the refusal copy (Names) — ⛔ "Try again", ⛔ a link to the other Pariwar.
+12. **AC12 — the officer who suspends a worker is reminded to tell them (`-630` Q5 (c) D).** After a successful Suspend (EVERY reason — `under_review`, `at_worker_request`), `WorkerActions.tsx` announces the done line followed by the existing *"Tell the worker."* (`fw.actions.tell`) — the shape End / Undo already use (`setAnnounce`). Reactivate and Move are ⛔ changed (the Panel named suspension only). ⛔ new copy; ⛔ a record that the worker was told (the cost accepted).
 
 ## Tasks / Subtasks
 
@@ -663,6 +677,9 @@ confirmed" — ⛔ as binding on workers.
         *"a reason outside the act's own list … is 400"*) and write ⛔ event and ⛔ audit line. Re-point the two existing legs that
         assert the new values are refused (F2: `lifecycle.spec.ts` `'terminate with a labelling reason'` → `'conduct_concern'`; the
         contracts test's rejected list keeps `conduct_concern` only).
+  - [ ] 1.5 **AC11 — the return refusal.** `FIELD_WORKER_PANEL_RETURN_REASONS` in the domain (`field-worker/events.ts`, beside the subsets) and the contracts (`enums.ts`) + sync guard; the cross-tenant yes / no (`numberBarredByPanelReturnReason(servicePool, loginBlindIndex, { excludeFieldWorkerId? })` in the field-worker API module, the `numberHeldByCurrentWorker` SQL shape, a header naming `-631` and its SQL twin); the register handler: after the `previous_endings_shown` block, before the link / genesis; the approval handler (`approval-handlers.ts`): before the first command, reading the pending worker's own `field_worker_login_index.blind_index` row (the approval handler computes ⛔ hash today); the error in the module's `errors.ts` beside `numberPreviouslyEndedError` (the only home of field-worker errors — ⛔ a central mapping entry); the audit action `field_worker.return_refused` named in the handlers (audit actions have ⛔ central registry); OpenAPI (both routes' 409). Admin: refusal copy on `RegisterFieldWorkerPage.tsx` and the approval screen.
+  - [ ] 1.6 **AC12 — the Suspend reminder.** `WorkerActions.tsx` `setAnnounce`: `act === 'suspend'` → `${done} ${t('fw.actions.tell')}`; its test in `apps/admin/tests/field-worker-actions.test.tsx` (both suspend reasons; reactivate / move unchanged).
+  - [ ] 1.7 **Tests for 1.5** (live-DB, two Pariwars, each leg proven RED by a named mutant): same-Pariwar register — the shown line first, then the refusal on re-submit, ⛔ bypass by `link_to`; other-Pariwar register — the refusal ONLY, the body carrying ⛔ reason / date / Pariwar; approval refused; an UNDONE conduct ending ⛔ refused; a `left_voluntarily` / `died` ending ⛔ refused (control); the audit line written and awaited; the SQL list pinned to the constant; ⛔ worker, event or link row after a refusal.
 - [ ] **Task 2 — the pattern store and detection (AC1, AC3, I2–I7)**
   - [ ] 2.1 Migration C: `field_worker_signals` (`signal_id` uuid pk, `pariwar_id`, `field_worker_id` (composite FK to `field_workers
         (pariwar_id, field_worker_id)` ON DELETE NO ACTION), `kind` TEXT CHECK, `window_from`, `window_to`, `observed` int ≥ 0,
@@ -750,7 +767,7 @@ confirmed" — ⛔ as binding on workers.
   - [ ] 7.1 Typecheck, lint, every affected suite, the microcopy gate (`pnpm microcopy:test` — root gate, outside turbo), `ci:local` on
         a fresh container ([[index_ci_and_db_tests]]); `git diff origin/main -- apps/api/src/modules/member-attribution` EMPTY (AC7).
   - [ ] 7.2 Real-browser pass of the admin pages through the seeded launcher ([[project_admin_browser_pass_launcher]]): queue, panel,
-        review, a 409, a District Admin's view, the End dialog's two reasons.
+        review, a 409, a District Admin's view, the End dialog's two reasons, the AC11 refusal (same Pariwar and another), the AC12 reminder.
   - [ ] 7.3 Dev Record, File List, Change Log; row → review.
 - [ ] **Task 8 — landing records (AC10)** — only once landed.
 
@@ -826,6 +843,7 @@ confirmed" — ⛔ as binding on workers.
   table's guard function to admit the scrub under its own writer variable, as it does for `field_workers`
   ([[project_append_only_guard_names_erasure_columns]]). The outcome, the numbers and the reviewer stay. Recorded in `deferred-work.md`
   AND as a dated POINTER on epics.md Story 13.1e (the 13.3 KD10 precedent). Trigger: 13.1e create-story.
+- **13.6-D2 (new, deferred-work; QE15 A):** the way to carry out a Panel decision to take back a worker ended for conduct or fraud (AC11 has ⛔ override). Trigger: the Panel decides to take such a person back.
 - **13.6-D1 (new, deferred-work):** IP and device patterns (QE1) — Panel (new purpose) + counsel (`-610`). Trigger: a ring the two
   patterns missed, reported by an officer.
 
@@ -894,3 +912,4 @@ Debug Log; ⛔ an assertion after a savepoint rollback ([[feedback_assertion_aft
 | v1.3 | 2026-12-24 | Task 0.1 DONE (origin/main unmoved at `2962f5d28`; floors re-derived over every ref and worktree — decision `-627` (re-checked before Task 0.3: 11b.6 took `-626` the same day), migration ≥ `0244`, catalog 72 / 76, roster ≥ 76; ⛔ newer ruling or note touches 13.6; Niyamavali SILENT on field workers — §8.5 governs members, ⛔ a conflict). Task 0.2 DONE: BigDev answered QE1–QE14, every one A (recommended), recorded verbatim under Task 0.2 — ⛔ #86(a) re-run needed. ⛔ decision entry yet (Task 0.3 next), ⛔ note, ⛔ code. |
 | v1.4 | 2026-12-24 | Task 0 DONE. 0.3: decision `2026-12-24-628` (author-commit, QE1–QE14 all A) committed alone — first numbered `-627`, renumbered after 11b.6's own `-627` (committed 80 s earlier, both unpushed; BigDev: renumber now) in one fix-forward commit across the decision, note, roster, deferred-work, epics, PRD, architecture and this story. 0.4: the Panel note (six questions) committed alone, WRITTEN, ⛔ sent. 0.5: roster Row 76 (+ Row 48 (i), Row 26 lines), Row 50 amended by name, deferred-work (13.6-D1, KD1, KD2; 3.15 D3 ruled out on the branch; 13.1 C4, 13.1c C2, 13.1f C3), row `13-6a` + stub, epics variance / P2 discharge / 13.1e pointer, PRD + architecture annotations — each its own commit. Row stays ready-for-dev; Task 1 (code) may start. ⛔ code, ⛔ pushed. |
 | v1.5 | 2026-12-24 | The Panel note SENT (BigDev: *"note sent"*), from tip `8af6869ff` after the renumber; E4 re-run there first. Recorded on the note (a status line added after the send), roster Row 76 (a)/(b) and Row 48 (i). ⛔ ruled yet. Row stays ready-for-dev. |
+| v1.6 | 2026-12-24 | The Panel RULED (`-630`, DR + KB: Q1 A, Q2 B, Q3 A, Q4 A, Q5(a) A, Q5(b) A, Q5(c) D, Q6 A) and, spoken, `-631` (Q2 B in EVERY Pariwar). Two NEW builds, both in this story (BigDev): **AC11** — registration / approval refused, in any Pariwar, for a person ended for conduct or fraud (409 `field_worker.return_needs_panel_decision`; the other Pariwar learns nothing more; Tasks 1.5, 1.7); **AC12** — "Tell the worker." after Suspend, every reason (Task 1.6). QE15 A (BigDev): ⛔ way to carry out a Panel "yes" until needed (`13.6-D2`). Policy meaning CHANGED: the story now builds one predicate (the Panel's). I4 gains one ruled exception (AC11's cross-Pariwar yes / no). Floors re-read: `origin/main` moved (6.22d landed) ⇒ catalog 76 → 77, rebase before Task 1. Row stays ready-for-dev. |

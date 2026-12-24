@@ -7,6 +7,7 @@
 
 import type { FieldWorkerSignal } from '@twt/contracts';
 import type { ReactElement } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { formatIstDate, formatIstDateTime, stateLabel } from './derive.js';
 import { resolveEn as t } from './i18n-en.js';
@@ -19,8 +20,9 @@ export interface SignalItemProps {
   showWorker: boolean;
   reviewing: boolean;
   onReview: () => void;
-  onSaved: (outcomeLabel: string) => void;
-  onStale: (line: string) => void;
+  /** `formOpen` is false when the form unmounted mid-save — say the line and refresh, but do not move focus. */
+  onSaved: (outcomeLabel: string, formOpen: boolean) => void;
+  onStale: (line: string, formOpen: boolean) => void;
   onCancel: () => void;
 }
 
@@ -40,6 +42,15 @@ export function signalThreshold(s: FieldWorkerSignal): string {
 }
 
 export function SignalItem({ pariwarId, signal: s, showWorker, reviewing, onReview, onSaved, onStale, onCancel }: SignalItemProps): ReactElement {
+  const openRef = useRef<HTMLButtonElement>(null);
+  /** Cancel closes the form: focus goes back to the button that opened it, never to the body (family 13 (d)). */
+  const refocusOpen = useRef(false);
+  useEffect(() => {
+    if (!reviewing && refocusOpen.current) {
+      refocusOpen.current = false;
+      openRef.current?.focus();
+    }
+  }, [reviewing]);
   return (
     <li className="flex flex-col gap-1 rounded border p-2 text-sm" data-testid="fw-signal-item">
       <p className="font-medium" data-testid="fw-signal-kind">
@@ -71,7 +82,7 @@ export function SignalItem({ pariwarId, signal: s, showWorker, reviewing, onRevi
         </div>
       )}
       {s.status === 'open' && !reviewing && (
-        <button type="button" className="self-start underline" onClick={onReview} data-testid="fw-signal-review-open">
+        <button ref={openRef} type="button" className="self-start underline" onClick={onReview} data-testid="fw-signal-review-open">
           {t('fw.signals.review.open')}
         </button>
       )}
@@ -83,7 +94,10 @@ export function SignalItem({ pariwarId, signal: s, showWorker, reviewing, onRevi
           signalId={s.signal_id}
           onSaved={onSaved}
           onStale={onStale}
-          onCancel={onCancel}
+          onCancel={() => {
+            refocusOpen.current = true;
+            onCancel();
+          }}
         />
       )}
     </li>

@@ -396,7 +396,7 @@ export function registerFieldWorkerRoutes(app: FastifyInstance, deps: AppDeps): 
 
   // ── Story 13.6 — the patterns to check (AC3; QE5 A, QE10 A; TR6, TR12, TR13). The STATIC segments `signals` and `signals/count` sit
   // here with the others, BEFORE `/:fieldWorkerId`. Both go through the EXISTING list gate: `?district=` named ⇒ district dimension,
-  // target verbatim; omitted ⇒ the pariwar dimension (a District Admin's district grant fails it — TR6). Each read that decrypts carries
+  // target verbatim; omitted ⇒ the pariwar dimension (a District Admin's district grant fails it — TR6). Every signals read (the count too) carries
   // the named `read` rate limit; a FRESH preHandler array per route ([[index_fastify_traps]]). ──
   const signals = createFieldWorkerSignalHandlers(deps);
   r.get(
@@ -416,6 +416,8 @@ export function registerFieldWorkerRoutes(app: FastifyInstance, deps: AppDeps): 
     '/api/v1/p/:pariwarId/field-workers/signals/count',
     {
       schema: { params: PariwarParam, querystring: FieldWorkerSignalsCountQuery, response: { 200: FieldWorkerSignalsCount }, tags: [TAG] },
+      // The nav polls this on every field-worker page; it decrypts nothing but is still a per-request DB read — the queue's `read` limit.
+      config: { rateLimit: limits.read },
       preHandler: [
         session,
         scope,

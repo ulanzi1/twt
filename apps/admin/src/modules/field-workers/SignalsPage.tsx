@@ -32,6 +32,8 @@ export function SignalsPage({ pariwarId }: { pariwarId: string }): ReactElement 
   /** Said HERE, in regions mounted with the page: the saved pattern leaves the "not yet looked at" list on the refresh. */
   const [outcome, setOutcome] = useState<string | null>(null);
   const [stale, setStale] = useState<string | null>(null);
+  /** "More patterns shown." — said into a polite region mounted with the page, EMPTY, after "Show more" has loaded another page. */
+  const [moreLine, setMoreLine] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const problem = signals.isError ? fieldWorkerGuidance(signals.error, 'signals') : null;
   useSignInRedirect(problem?.signIn === true);
@@ -40,6 +42,13 @@ export function SignalsPage({ pariwarId }: { pariwarId: string }): ReactElement 
     setReviewing(null);
     setOutcome(null);
     setStale(null);
+    setMoreLine(null);
+  };
+  const showMore = (): void => {
+    setMoreLine(null);
+    void signals.fetchNextPage().then((r) => {
+      if (!r.isError) setMoreLine(t('fw.signals.moreLoaded'));
+    });
   };
   const refresh = (): void => {
     void qc.invalidateQueries({ queryKey: fieldWorkerSignalsRoot(pariwarId) });
@@ -60,6 +69,9 @@ export function SignalsPage({ pariwarId }: { pariwarId: string }): ReactElement 
       </div>
       <div role="alert" data-testid="fw-signals-stale">
         {stale !== null && <p className="text-sm text-status-fail-fg">{stale}</p>}
+      </div>
+      <div role="status" data-testid="fw-signals-more-status">
+        {moreLine !== null && <p className="sr-only">{moreLine}</p>}
       </div>
 
       <DistrictPicker
@@ -133,16 +145,18 @@ export function SignalsPage({ pariwarId }: { pariwarId: string }): ReactElement 
                 setStale(null);
                 setReviewing(s.signal_id);
               }}
-              onSaved={(label) => {
-                setReviewing(null);
+              // Called also when the form unmounted mid-save (a district or filter change): the review IS recorded, so the line is said and the
+              // list asked again; `formOpen` false ⇒ the officer is already elsewhere — ⛔ move focus, ⛔ close a DIFFERENT pattern's form.
+              onSaved={(label, formOpen) => {
+                setReviewing((cur) => (cur === s.signal_id ? null : cur));
                 setOutcome(t('fw.signals.review.done', { outcome: label }));
-                headingRef.current?.focus();
+                if (formOpen) headingRef.current?.focus();
                 refresh();
               }}
-              onStale={(line) => {
-                setReviewing(null);
+              onStale={(line, formOpen) => {
+                setReviewing((cur) => (cur === s.signal_id ? null : cur));
                 setStale(line);
-                headingRef.current?.focus();
+                if (formOpen) headingRef.current?.focus();
                 refresh();
               }}
               onCancel={() => setReviewing(null)}
@@ -151,7 +165,7 @@ export function SignalsPage({ pariwarId }: { pariwarId: string }): ReactElement 
         </ul>
       )}
       {signals.hasNextPage && (
-        <button type="button" className="self-start text-sm underline" onClick={() => void signals.fetchNextPage()} disabled={signals.isFetchingNextPage} data-testid="fw-signals-more">
+        <button type="button" className="self-start text-sm underline" onClick={showMore} disabled={signals.isFetchingNextPage} data-testid="fw-signals-more">
           {t('fw.signals.more')}
         </button>
       )}

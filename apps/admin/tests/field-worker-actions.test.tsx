@@ -207,6 +207,35 @@ describe('End’s confirm (AD8; -454 Q4 A, Q5 A)', () => {
     expect(date.max).toBe('9999-12-31');
   });
 
+  // Story 13.6 review D1 A — Conduct / Fraud confirmed bar the person in every Pariwar until the Panel decides (`-631`): the officer is told
+  // BEFORE confirming, in the Panel's own words, in the select's accessible description. Only for those two reasons.
+  it('"Conduct" and "Fraud confirmed" show ONE fixed sentence (in the select’s description); no other reason does', async () => {
+    await openWorker('active');
+    fireEvent.click(screen.getByTestId('fw-act-end'));
+    const sentence = 'Ending someone for this reason means no Pariwar of the Trust can take them on again as a field worker unless the Trustee Panel decides it.';
+    expect(t('fw.actions.end.barred')).toBe(sentence); // the real `t()`, ⛔ a transcribed stub
+    const select = screen.getByTestId('fw-act-reason');
+    // Nothing before a reason is chosen, and for none of the neutral reasons or "Died".
+    for (const r of ['', 'left_voluntarily', 'inactive', 'registered_in_error', 'died']) {
+      choose('fw-act-reason', r);
+      expect(screen.queryByTestId('fw-act-end-barred'), `reason "${r}"`).toBeNull();
+      expect(select.getAttribute('aria-describedby')!.split(' ')).toHaveLength(1);
+    }
+    for (const r of ['conduct', 'fraud_confirmed']) {
+      choose('fw-act-reason', r);
+      const line = screen.getByTestId('fw-act-end-barred');
+      expect(line.textContent, r).toBe(sentence);
+      // In the accessible tree: the select is described by it, and it sits in the live region.
+      expect(select.getAttribute('aria-describedby')!.split(' ')).toContain(line.id);
+      expect(screen.getByTestId('fw-act-hint').contains(line)).toBe(true);
+      // ⛔ A Pariwar, a district or a date in the sentence; the ending's own finality line stays as it was.
+      expect(line.textContent).not.toMatch(/Patna|\d{4}|Ramesh/);
+      expect(screen.getByTestId('fw-act-end-final').textContent).toBe(t('fw.actions.end.final'));
+    }
+    choose('fw-act-reason', 'left_voluntarily');
+    expect(screen.queryByTestId('fw-act-end-barred')).toBeNull();
+  });
+
   // `-456` item 1 (BigDev's answer to review CR-Q1): a death date is a fact the officer supplies, never today by default.
   it('"Died" EMPTIES the date and Confirm waits for one the officer types; leaving "Died" puts today back, another reason keeps a typed date', async () => {
     await openWorker('active');

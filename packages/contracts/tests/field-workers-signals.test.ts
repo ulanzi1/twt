@@ -1,10 +1,11 @@
 // Story 13.6 (Task 4.2; AC2, AC6 (b); I3, I5) — the patterns' wire contracts:
-//   (1) the sync guard — the four value tuples equal the @twt/domain tuples (the bundle boundary re-declares them);
+//   (1) the sync guard — the four value tuples AND the page caps equal the @twt/domain ones (the bundle boundary re-declares them; the
+//       note's two limits exist ONLY here — the domain stores ciphertext — so they are pinned by value and at the boundary);
 //   (2) the FROZEN key sets (AC2's wire table, exactly) and the I3 forbidden-key guard — a pattern PINNED against the names it must reject
 //       (so it cannot silently match nothing — the 10.11 `ViolatorFlag` precedent) and `.strict()` REJECTING an added recommendation;
 //   (3) the review body is SHAPE-ONLY (the content rules are the handler's 422s); a scrubbed review (`note: null`) parses.
 
-import { schema } from '@twt/domain';
+import { fieldWorker, schema } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -18,8 +19,15 @@ import {
   FieldWorkerSignalReviewBody,
   FieldWorkerSignalReviewResult,
   FieldWorkerSignalsCount,
+  FIELD_WORKER_SIGNALS_DEFAULT_LIMIT,
+  FIELD_WORKER_SIGNALS_MAX_LIMIT,
+  FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS,
+  FIELD_WORKER_SIGNAL_NOTE_SHAPE_MAX,
+  FieldWorkerSignalReviewParams,
   FieldWorkerSignalsCountQuery,
+  FieldWorkerSignalsForWorkerQuery,
   FieldWorkerSignalsPage,
+  FieldWorkerSignalsParams,
   FieldWorkerSignalsQuery,
   FieldWorkerSignalThreshold,
 } from '../src/field-workers/index.js';
@@ -50,6 +58,30 @@ describe('the value tuples equal the domain tuples (sync guard)', () => {
     expect([...FIELD_WORKER_SIGNAL_OUTCOMES]).toEqual([...schema.FIELD_WORKER_SIGNAL_OUTCOMES]);
     expect([...FIELD_WORKER_SIGNAL_CONTEXTS]).toEqual([...schema.FIELD_WORKER_SIGNAL_CONTEXTS]);
   });
+
+  it('the page caps equal the domain’s (the 13.1d precedent) and BOUND every page query and the page itself', () => {
+    expect(FIELD_WORKER_SIGNALS_MAX_LIMIT).toBe(fieldWorker.FIELD_WORKER_SIGNALS_MAX_LIMIT);
+    expect(FIELD_WORKER_SIGNALS_DEFAULT_LIMIT).toBe(fieldWorker.FIELD_WORKER_SIGNALS_DEFAULT_LIMIT);
+    const max = FIELD_WORKER_SIGNALS_MAX_LIMIT;
+    expect(FieldWorkerSignalsQuery.safeParse({ limit: String(max) }).success).toBe(true);
+    expect(FieldWorkerSignalsQuery.safeParse({ limit: String(max + 1) }).success).toBe(false);
+    expect(FieldWorkerSignalsForWorkerQuery.safeParse({ limit: String(max) }).success).toBe(true);
+    expect(FieldWorkerSignalsForWorkerQuery.safeParse({ limit: String(max + 1) }).success).toBe(false);
+    expect(FieldWorkerSignalsQuery.parse({}).limit).toBe(FIELD_WORKER_SIGNALS_DEFAULT_LIMIT);
+    expect(FieldWorkerSignalsForWorkerQuery.parse({}).limit).toBe(FIELD_WORKER_SIGNALS_DEFAULT_LIMIT);
+    const page = (n: number) => ({ items: Array.from({ length: n }, () => signal), next_cursor: null, opens_member_lines: false });
+    expect(FieldWorkerSignalsPage.safeParse(page(max)).success).toBe(true);
+    expect(FieldWorkerSignalsPage.safeParse(page(max + 1)).success).toBe(false);
+  });
+
+  it('the note limits: 500 code points (the handler’s content rule) and 2,000 (the shape cap) — pinned by value and at the boundary (the domain has no copy: it stores ciphertext)', () => {
+    expect(FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS).toBe(500);
+    expect(FIELD_WORKER_SIGNAL_NOTE_SHAPE_MAX).toBe(2000);
+    expect(FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS).toBeLessThan(FIELD_WORKER_SIGNAL_NOTE_SHAPE_MAX);
+    const body = (note: string) => ({ outcome: 'has_reason', note, expected_status: 'open' });
+    expect(FieldWorkerSignalReviewBody.safeParse(body('x'.repeat(FIELD_WORKER_SIGNAL_NOTE_SHAPE_MAX))).success).toBe(true);
+    expect(FieldWorkerSignalReviewBody.safeParse(body('x'.repeat(FIELD_WORKER_SIGNAL_NOTE_SHAPE_MAX + 1))).success).toBe(false);
+  });
 });
 
 describe('I3 — detection only: the frozen key sets and the forbidden-key guard (AC2, AC6 (b))', () => {
@@ -79,8 +111,26 @@ describe('I3 — detection only: the frozen key sets and the forbidden-key guard
   });
 
   it('NO key of any pattern contract reads as a recommendation, a ranking or a member', () => {
-    for (const s of [FieldWorkerSignal, FieldWorkerSignalReview, FieldWorkerSignalThreshold, FieldWorkerSignalsPage, FieldWorkerSignalsCount, FieldWorkerSignalReviewBody, FieldWorkerSignalReviewResult, FieldWorkerSignalsQuery]) {
-      for (const key of Object.keys(s.shape)) expect(key, `\`${key}\` reads as advice or names a member`).not.toMatch(FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN);
+    // EVERY object schema of the pattern wire: the responses, the bodies, the three queries and the two params (review 13.6 — the loop used
+    // to skip the Query / Params schemas, so a key added THERE was never read).
+    const schemas = {
+      FieldWorkerSignal,
+      FieldWorkerSignalReview,
+      FieldWorkerSignalThreshold,
+      FieldWorkerSignalsPage,
+      FieldWorkerSignalsCount,
+      FieldWorkerSignalReviewBody,
+      FieldWorkerSignalReviewResult,
+      FieldWorkerSignalsQuery,
+      FieldWorkerSignalsForWorkerQuery,
+      FieldWorkerSignalsCountQuery,
+      FieldWorkerSignalsParams,
+      FieldWorkerSignalReviewParams,
+    };
+    expect(Object.keys(schemas)).toHaveLength(12);
+    for (const [name, s] of Object.entries(schemas)) {
+      expect(Object.keys(s.shape).length, `${name} has keys to read`).toBeGreaterThan(0);
+      for (const key of Object.keys(s.shape)) expect(key, `${name}: \`${key}\` reads as advice or names a member`).not.toMatch(FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN);
     }
   });
 
@@ -105,12 +155,41 @@ describe('I3 — detection only: the frozen key sets and the forbidden-key guard
       'member_name',
       'phone',
       'member_mobile',
+      // Review 13.6 — a judgement or a next step in other words.
+      'likelihood',
+      'probability',
+      'flag',
+      'flagged',
+      'is_flagged',
+      'suspicion',
+      'suspicious',
+      'suspicion_level',
+      'verdict',
+      'level',
+      'risk_level',
+      'tier',
+      'review_tier',
+      'next_step',
+      'next_step_hint',
+      'should_review',
+      'should_suspend',
+      // A phone number in any of its spellings.
+      'mobile',
+      'phone_number',
+      'mobile_number',
+      'mobile_no',
+      'worker_mobile',
+      'mobile_blind_index',
     ]) {
       expect(name, `the guard must reject \`${name}\``).toMatch(FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN);
     }
     // CONTROL — the wire's own keys are not caught by accident.
     for (const ok of ['observed', 'checked', 'threshold', 'outcome', 'opens_member_lines', 'field_worker_name', 'reviewed_by_display']) {
       expect(ok).not.toMatch(FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN);
+    }
+    // CONTROL (anchoring) — a key that merely CONTAINS a forbidden word is not a phone number / a judgement (a whole-segment match, ⛔ a substring).
+    for (const ok of ['mobile_app_version', 'mobility_zone', 'smartphone', 'frontier', 'shoulder', 'controlled', 'scoreboard_url', 'tiered']) {
+      expect(ok, `the guard must NOT reject \`${ok}\``).not.toMatch(FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN);
     }
   });
 

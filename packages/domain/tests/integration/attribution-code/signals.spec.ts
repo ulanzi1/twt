@@ -147,6 +147,38 @@ describe.skipIf(!hasDatabase)('Story 13.6 — the pattern detection reads (owner
     expect(rows.find((r) => r.fieldWorkerId === w)!.windowFrom.getTime()).toBe(reviewedAt.getTime());
   });
 
+  // 13.6 code review — `many_signups` has an UPPER bound. A review (or a capture) that COMMITS after the sweep's transaction began
+  // carries an instant LATER than that transaction's `now()` (the window's end). The legs seed exactly what the sweep then sees: rows
+  // whose instants are ahead of its `now()` (a NEGATIVE interval). The real two-connection reproduction is `signals-concurrency.spec.ts`.
+  it('review fix — a review stamped AFTER the sweep’s now() (window_from would be ≥ window_to) opens NOTHING, even with ≥ 3 captures after it; the control (floor in the past) opens one', async () => {
+    const { client } = getTx();
+    const [c1, c2] = [code(), code()];
+    const raced = await workerWithCode(client, A, c1);
+    const control = await workerWithCode(client, A, c2);
+    await reviewedPattern(client, A, raced, 'many_signups', '-1 hour'); // reviewed_at = now() + 1 h
+    await typedCode(client, A, c1, 3, '-2 hours'); // captured AFTER that review — and after now()
+    await reviewedPattern(client, A, control, 'many_signups', '3 hours');
+    await typedCode(client, A, c2, 3, '1 hour');
+    const rows = await candidates();
+    expect(of(rows, raced)).toEqual([]);
+    expect(of(rows, control)).toEqual([{ kind: 'many_signups', observed: 3, checked: null }]);
+    // Whatever IS a candidate can be written: window_from < window_to (the CHECK).
+    for (const r of rows) expect(r.windowFrom.getTime(), r.fieldWorkerId).toBeLessThan(r.windowTo.getTime());
+  });
+
+  it('review fix — captures AFTER now() are ⛔ in the count (the window ends now()): 3 in the past + 3 in the future ⇒ observed 3; 3 in the future alone ⇒ nothing', async () => {
+    const { client } = getTx();
+    const [c1, c2] = [code(), code()];
+    const mixed = await workerWithCode(client, A, c1);
+    const future = await workerWithCode(client, A, c2);
+    await typedCode(client, A, c1, 3, '1 hour');
+    await typedCode(client, A, c1, 3, '-30 minutes');
+    await typedCode(client, A, c2, 3, '-30 minutes');
+    const rows = await candidates();
+    expect(of(rows, mixed)).toEqual([{ kind: 'many_signups', observed: 3, checked: null }]);
+    expect(of(rows, future)).toEqual([]);
+  });
+
   it('I4 — ONE Pariwar on the OWNER posture: B’s worker with the SAME code text, and B’s captures, never reach A’s candidates (and vice versa)', async () => {
     const { client } = getTx();
     const c = code();

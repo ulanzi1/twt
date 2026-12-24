@@ -80,11 +80,14 @@ function gateDistrict(authorization: { target: { dimension: string; value: strin
   return authorization.target.value;
 }
 
-/** The note's content rule (QE13 A): trimmed, 1–500 CODE POINTS (⛔ `.length`). `null` when it fails. */
+/** The note's content rule (QE13 A): trimmed, 1–500 CODE POINTS (⛔ `.length`), at least one visible character. `null` when it fails. */
 export function normalizeSignalNote(raw: string): string | null {
   const note = raw.trim();
   const n = [...note].length;
-  return n < 1 || n > FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS ? null : note;
+  if (n < 1 || n > FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS) return null;
+  // `trim()` does not remove zero-width / format characters (U+200B, U+2060, U+FEFF …): a note with no VISIBLE character is empty.
+  if (note.replace(/[\p{Cf}\s]/gu, '') === '') return null;
+  return note;
 }
 
 /** Decrypt a page's names and notes (bounded) and build the wire rows — inside the audited `mutate` only. */
@@ -187,8 +190,10 @@ export function createFieldWorkerSignalHandlers(deps: AppDeps) {
     const q = request.query as FieldWorkerSignalsForWorkerQuery;
     try {
       const pariwarId = scopeTx.pariwarId;
-      // TR13 — the worker is still in the district the gate passed (ONE statement on this transaction), else 409, no line.
-      const worker = await fieldWorker.getFieldWorker(scopeTx.tx, ids.pariwarId(pariwarId), fieldWorkerId);
+      // TR13 — the worker is still in the district the gate passed, else 409, no line. The row is locked `FOR SHARE` on the hook's
+      // transaction (the review's and the code read's precedent): a move takes it `FOR UPDATE`, so it WAITS until `releaseHookTx` below —
+      // after the page is read — and a move cannot commit between this check and the page (⛔ names or notes for the old district).
+      const worker = await fieldWorker.lockFieldWorkerForCodeRead(scopeTx.tx, ids.pariwarId(pariwarId), fieldWorkerId);
       if (worker === null || worker.district !== district) throw new fieldWorker.FieldWorkerAuthorizationStaleError(fieldWorkerId, district);
       const opens = await opensMemberLines(request);
       const page = await fieldWorker.listSignals(scopeTx.client, {

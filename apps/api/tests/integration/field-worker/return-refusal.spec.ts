@@ -6,9 +6,11 @@
 //   · the approval of a worker registered before the ending is refused;
 //   · an ending UNDONE, or restored on appeal, is ⛔ caught; a neutral or `died` ending is ⛔ caught (CONTROLS);
 //   · ONE `field_worker.return_refused` line per refusal, written before the answer; ⛔ worker, event, link or login-index row after it;
+//     and if that line cannot be written the answer is a 500 and NOTHING is disclosed (AC11 (d)) — on register AND on approve;
 //   · the reasons the read binds are exactly `FIELD_WORKER_PANEL_RETURN_REASONS`, walked over EVERY ending reason.
 
-import { encryption, fieldWorker } from '@twt/domain';
+import { audit, encryption, fieldWorker } from '@twt/domain';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { numberBarredByPanelReturnReason, workerNumberBarredByPanelReturnReason } from '../../../src/modules/auth/field-worker/field-worker-auth.repo.js';
@@ -131,27 +133,34 @@ describe.skipIf(!hasDatabase)('Story 13.6 AC11 — a worker ended for conduct or
     expect((await h.approve(b.pa.client, b.p, clean)).statusCode).toBe(200);
   });
 
-  it('an ending UNDONE, and one restored on an ALLOWED appeal, are ⛔ caught (the Panel’s "restored"): the number is registered again in another Pariwar', async () => {
+  it('an ending UNDONE, and one restored on an ALLOWED appeal, are ⛔ caught (the Panel’s "restored"): the worker is genuinely NOT ended, and the number is registered again in another Pariwar', async () => {
     const a = await world();
     const b = await world();
+    const state = async (id: string) => (await q<{ s: string }>('SELECT current_state AS s FROM field_workers WHERE field_worker_id = $1', [id]))[0]!.s;
     const undone = randomMobile();
     const id1 = await endedFor(a, undone, 'conduct');
-    expect((await h.undoEnding(a.pa.client, a.p, id1, await version(id1))).statusCode).toBe(200);
-    expect((await h.terminate(a.pa.client, a.p, id1, { reason_code: 'left_voluntarily', ended_on: await istToday(), expected_state_event_version: await version(id1) })).statusCode).toBe(200);
+    expect(await state(id1)).toBe('terminated'); // the ending stood …
+    expect(await numberBarredByPanelReturnReason(h.deps.servicePool, await loginHash(undone))).toBe(true); // … and barred the number …
+    expect((await h.undoEnding(a.pa.client, a.p, id1, await version(id1))).statusCode).toBe(200); // … until it was UNDONE.
+    // ⚠ NOT re-ended: the assertion is against the genuinely undone worker (a neutral re-ending is the separate CONTROL below).
+    expect(await state(id1)).not.toBe('terminated');
     const appealed = randomMobile();
     const id2 = await endedFor(a, appealed, 'fraud_confirmed');
+    expect(await numberBarredByPanelReturnReason(h.deps.servicePool, await loginHash(appealed))).toBe(true);
     const lodged = await h.lodgeAppeal(a.pa.client, a.p, id2, { expected_ending_version: await version(id2), received_on: await istToday(), received_via: 'phone' });
     expect(lodged.statusCode, lodged.body).toBe(201);
     expect((await h.decideAppeal(a.pa2.client, a.p, String(json(lodged)['appeal_id']), { outcome: 'allowed', decided_on: await istToday() })).statusCode).toBe(200);
+    expect(await state(id2)).not.toBe('terminated');
     for (const mobile of [undone, appealed]) {
       expect(await numberBarredByPanelReturnReason(h.deps.servicePool, await loginHash(mobile))).toBe(false);
     }
-    // `undone` is now ended `left_voluntarily` in A (a neutral reason); `appealed` is ACTIVE in A — "one number, one Pariwar" does not
-    // stop B registering a number held in A (13.1 is per Pariwar), so each is registered in B.
+    // Both are ACTIVE in A — "one number, one Pariwar" does not stop B registering a number held in A (13.1 is per Pariwar), so each is
+    // registered in B, with ⛔ refusal line.
     for (const mobile of [undone, appealed]) {
       const r = await h.register(b.pa.client, b.p, { name: NAME, mobile, district: 'Patna' });
       expect(r.statusCode, r.body).toBe(201);
     }
+    expect(await refusedLines(b.p)).toBe(0);
   });
 
   it('CONTROL — a `left_voluntarily`, `inactive`, `registered_in_error` or `died` ending is ⛔ caught: registered in another Pariwar, ⛔ refusal line', async () => {
@@ -164,6 +173,76 @@ describe.skipIf(!hasDatabase)('Story 13.6 AC11 — a worker ended for conduct or
       expect(r.statusCode, `${reason}: ${r.body}`).toBe(201);
     }
     expect(await refusedLines(b.p)).toBe(0);
+  });
+
+  /**
+   * `servicePool` whose AUDIT-CHAIN lock fails (every other query passes through — the cross-tenant read still answers): the chain
+   * write's own first statement, so the refusal's audit line cannot be written. The handlers read `deps.servicePool` at call time.
+   */
+  function failingAuditChainPool(real: pg.Pool): pg.Pool {
+    return new Proxy(real, {
+      get(target, prop) {
+        if (prop === 'connect') {
+          return async () => {
+            const c = await target.connect();
+            return new Proxy(c, {
+              get(t, qn) {
+                if (qn === 'query') {
+                  return (text: unknown, params?: unknown[]) =>
+                    text === 'SELECT pg_advisory_xact_lock($1)' && params?.[0] === audit.AUDIT_CHAIN_LOCK_KEY
+                      ? Promise.reject(new Error('the audit chain is unavailable (test)'))
+                      : (t.query as (a: unknown, b?: unknown[]) => Promise<unknown>)(text, params);
+                }
+                const v = Reflect.get(t, qn) as unknown;
+                return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+              },
+            });
+          };
+        }
+        const v = Reflect.get(target, prop) as unknown;
+        return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+      },
+    });
+  }
+  async function withAuditChainDown<T>(fn: () => Promise<T>): Promise<T> {
+    const deps = h.deps as { servicePool: pg.Pool };
+    const real = deps.servicePool;
+    deps.servicePool = failingAuditChainPool(real);
+    try {
+      return await fn();
+    } finally {
+      deps.servicePool = real;
+    }
+  }
+
+  it('AC11 (d) — if the refusal’s audit line cannot be written: a 500 and NOTHING is disclosed (⛔ the 409, its code or its copy), ⛔ line, ⛔ footprint — on REGISTER and on APPROVE; once the audit store is back the same call is refused 409 with ONE line', async () => {
+    const a = await world();
+    const b = await world();
+    const mobile = randomMobile();
+    // B's waiting worker is registered while the number is clean; then the worker in A is ended for fraud (the approval's shape).
+    const pending = await h.registered(b.pa.client, b.p, { name: NAME, mobile, district: 'Patna' });
+    const inA = await h.registered(a.pa.client, a.p, { name: NAME, mobile, district: 'Patna' });
+    expect((await h.approve(a.pa.client, a.p, inA)).statusCode).toBe(200);
+    expect((await h.terminate(a.pa.client, a.p, inA, { reason_code: 'fraud_confirmed', ended_on: await istToday() })).statusCode).toBe(200);
+    const mobile2 = randomMobile();
+    await endedFor(a, mobile2, 'conduct');
+    const before = { lines: await refusedLines(b.p), footprint: await footprint(b.p) };
+    const registerDown = await withAuditChainDown(() => h.register(b.pa.client, b.p, { name: NAME, mobile: mobile2, district: 'Patna' }));
+    const approveDown = await withAuditChainDown(() => h.approve(b.pa.client, b.p, pending));
+    for (const [what, r] of [['register', registerDown], ['approve', approveDown]] as const) {
+      expect(r.statusCode, `${what}: ${r.body}`).toBe(500);
+      expect(r.body, what).not.toContain(CODE);
+      expect(r.body, what).not.toContain(COPY);
+      expect(r.body, what).not.toContain('panel');
+    }
+    expect(await refusedLines(b.p)).toBe(before.lines); // ⛔ a line without the audit store
+    expect(await footprint(b.p)).toEqual(before.footprint); // ⛔ a worker, an event or an index row
+    expect((await q<{ s: string }>('SELECT current_state AS s FROM field_workers WHERE field_worker_id = $1', [pending]))[0]!.s).toBe('pending_kyc');
+    // CONTROL — the audit store is back: the SAME two calls are refused 409 and each leaves ONE line.
+    expectRefusal(await h.register(b.pa.client, b.p, { name: NAME, mobile: mobile2, district: 'Patna' }));
+    expectRefusal(await h.approve(b.pa.client, b.p, pending));
+    expect(await refusedLines(b.p)).toBe(before.lines + 2);
+    expect(await footprint(b.p)).toEqual(before.footprint);
   });
 
   it('the reasons the read binds are EXACTLY FIELD_WORKER_PANEL_RETURN_REASONS — walked over every ending reason, both forms of the read', async () => {

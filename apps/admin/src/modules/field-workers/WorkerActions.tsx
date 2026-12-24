@@ -105,6 +105,7 @@ export function WorkerActions({ pariwarId, fieldWorkerId, name, worker, onStale,
   const undoFocused = useRef(false);
   const ids = useId();
   const introId = `${ids}-intro`;
+  const barredId = `${ids}-barred`;
 
   const acts = ACTS_BY_STATE[worker.current_state];
   // Story 13.1f (AD14) — the undo confirm says when an open appeal on this ending will close (read only while that confirm is open).
@@ -182,6 +183,9 @@ export function WorkerActions({ pariwarId, fieldWorkerId, name, worker, onStale,
    * new attempt with a new key (`attemptKey`, round 1 CR20) — if the first had committed, the server refuses the second (RP-9).
    */
   const held = busy || undefined;
+
+  /** Review D1 A — the two reasons that bar the person in every Pariwar until the Panel decides (`-631`); ⛔ any other reason, ⛔ `died`. */
+  const endBars = open === 'end' && (reason === 'conduct' || reason === 'fraud_confirmed');
 
   const ready = open !== null && (open === 'reactivate' || open === 'undo' || reason !== '') && (open !== 'undo' || undoCheckReady) && (open !== 'move' || toDistrict.trim() !== '') && (open !== 'end' || endedOn !== '');
 
@@ -344,7 +348,7 @@ export function WorkerActions({ pariwarId, fieldWorkerId, name, worker, onStale,
                 ref={firstField}
                 required
                 value={reason}
-                aria-describedby={introId}
+                aria-describedby={endBars ? `${introId} ${barredId}` : introId}
                 aria-disabled={held}
                 onChange={(e) => chooseReason(e.target.value)}
                 data-testid="fw-act-reason"
@@ -364,6 +368,12 @@ export function WorkerActions({ pariwarId, fieldWorkerId, name, worker, onStale,
               {reason === 'inactive' && (
                 <p className="text-sm" data-testid="fw-act-end-inactive-hint">
                   {t('fw.actions.end.inactiveHint')}
+                </p>
+              )}
+              {/* Review D1 A — one fixed sentence, the Panel's own words, for Conduct and Fraud confirmed ONLY (⛔ a Pariwar, a date). */}
+              {endBars && (
+                <p id={barredId} className="text-sm font-medium" data-testid="fw-act-end-barred">
+                  {t('fw.actions.end.barred')}
                 </p>
               )}
             </div>

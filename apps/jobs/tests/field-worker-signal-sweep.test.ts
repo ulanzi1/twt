@@ -104,18 +104,57 @@ describe('parseFieldWorkerSignalConfig (QE2 A, QE14 A)', () => {
     ['FW_SIGNAL_MANY_SIGNUPS_COUNT', '2.5'],
     ['FW_SIGNAL_MANY_SIGNUPS_COUNT', 'twenty'],
     ['FW_SIGNAL_MANY_SIGNUPS_COUNT', ''],
+    ['FW_SIGNAL_MANY_SIGNUPS_WINDOW_HOURS', '8761'], // hours: 1–8760
+    ['FW_SIGNAL_MANY_SIGNUPS_WINDOW_HOURS', '0'],
     ['FW_SIGNAL_MANY_SIGNUPS_WINDOW_HOURS', '99999'],
+    ['FW_SIGNAL_FEW_CHECKED_LOOKBACK_DAYS', '3651'], // days: 1–3650
+    ['FW_SIGNAL_MANY_SIGNUPS_COUNT', '1000000'], // a count: the typo guard is six digits
+    ['FW_SIGNAL_FEW_CHECKED_MIN', '1000000'],
     ['FW_SIGNAL_FEW_CHECKED_MIN', '1e3'],
     ['FW_SIGNAL_FEW_CHECKED_PERCENT', '0'],
     ['FW_SIGNAL_FEW_CHECKED_PERCENT', '100'],
     ['FW_SIGNAL_FEW_CHECKED_AGE_DAYS', '90'], // not shorter than the lookback
     ['FIELD_WORKER_SIGNAL_SWEEP_CRON', '41 * * *'],
+    ['FIELD_WORKER_SIGNAL_SWEEP_CRON', '   '],
   ])('%s=%j ⇒ refused, the variable NAMED and the value ⛔ echoed', (name, value) => {
     const c = parseFieldWorkerSignalConfig({ [name]: value });
     expect(c.ok).toBe(false);
     const problems = (c as { problems: readonly string[] }).problems.join(' | ');
     expect(problems).toContain(name === 'FW_SIGNAL_FEW_CHECKED_AGE_DAYS' ? 'FW_SIGNAL_FEW_CHECKED_LOOKBACK_DAYS must be greater than FW_SIGNAL_FEW_CHECKED_AGE_DAYS' : name);
     if (value.length > 1) expect(problems).not.toContain(`"${value}"`);
+  });
+});
+
+describe('parseFieldWorkerSignalConfig — the ceilings are per key (hours 8760; days 3650; counts: any whole number to 999999)', () => {
+  it.each([
+    ['FW_SIGNAL_MANY_SIGNUPS_WINDOW_HOURS', '8760', 'manySignupsWindowHours', 8760],
+    ['FW_SIGNAL_MANY_SIGNUPS_WINDOW_HOURS', '1', 'manySignupsWindowHours', 1],
+    ['FW_SIGNAL_FEW_CHECKED_LOOKBACK_DAYS', '3650', 'fewCheckedLookbackDays', 3650],
+    ['FW_SIGNAL_FEW_CHECKED_AGE_DAYS', '3649', 'fewCheckedAgeDays', 3649],
+    ['FW_SIGNAL_MANY_SIGNUPS_COUNT', '5000', 'manySignupsCount', 5000], // above the old 3650 ceiling
+    ['FW_SIGNAL_FEW_CHECKED_MIN', '999999', 'fewCheckedMin', 999999],
+    ['FW_SIGNAL_FEW_CHECKED_PERCENT', '99', 'fewCheckedPercent', 99],
+  ])('%s=%s is accepted', (name, value, key, expected) => {
+    // The age must stay under the lookback, so an age near the ceiling is read with the lookback AT the ceiling.
+    const c = parseFieldWorkerSignalConfig({ ...(key === 'fewCheckedAgeDays' ? { FW_SIGNAL_FEW_CHECKED_LOOKBACK_DAYS: '3650' } : {}), [name]: value });
+    expect(c.ok).toBe(true);
+    expect(c.ok && c.thresholds[key as keyof typeof c.thresholds]).toBe(expected);
+  });
+
+  it.each([
+    ['FW_SIGNAL_MANY_SIGNUPS_WINDOW_HOURS', '8761', 'from 1 to 8760'],
+    ['FW_SIGNAL_FEW_CHECKED_LOOKBACK_DAYS', '3651', 'from 1 to 3650'],
+    ['FW_SIGNAL_FEW_CHECKED_AGE_DAYS', '3651', 'from 1 to 3650'],
+    ['FW_SIGNAL_MANY_SIGNUPS_COUNT', '1000000', 'from 1 to 999999'],
+    ['FW_SIGNAL_FEW_CHECKED_PERCENT', '100', 'from 1 to 99'],
+  ])('%s=%s names its real range (%s)', (name, value, range) => {
+    const c = parseFieldWorkerSignalConfig({ [name]: value });
+    expect(c.ok).toBe(false);
+    expect((c as { problems: readonly string[] }).problems).toContain(`${name} must be a whole number ${range}`);
+  });
+
+  it('the cron is returned TRIMMED', () => {
+    expect(parseFieldWorkerSignalConfig({ FIELD_WORKER_SIGNAL_SWEEP_CRON: ' 41 * * * * ' })).toMatchObject({ ok: true, cron: '41 * * * *' });
   });
 });
 
@@ -161,6 +200,65 @@ describe('registerFieldWorkerSignalSweepCron (QE14 A)', () => {
       registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({ FIELD_WORKER_SIGNAL_SWEEP_CRON: 'hourly' }), { pool: {} as never }, { onError: (m) => errors.push(m) }),
     ).resolves.toEqual({ registered: false });
     expect(errors).toEqual([expect.stringContaining('could not be removed (code:42P01)')]);
+  });
+});
+
+describe('registerFieldWorkerSignalSweepCron — a cron pg-boss rejects (QE14 A: skip THIS cron only, ⛔ a throw out of main())', () => {
+  // pg-boss's `schedule` parses the cron with `cron-parser` (`CronExpressionParser.parse(cron, { tz, strict: false })`) and throws — the
+  // three values below are the ones that parser was run against by hand (`Constraint error, got value 61 expected range 0-59`, …).
+  const REJECTED = new Set(['61 * * * *', '99 99 * * *', '* * * * 8']);
+  const fakeBoss = () => ({
+    createQueue: vi.fn().mockResolvedValue(undefined),
+    work: vi.fn().mockResolvedValue('w'),
+    schedule: vi.fn().mockImplementation(async (_name: string, cron: string) => {
+      if (REJECTED.has(cron)) throw new Error(`Constraint error, got value ${cron} expected range 0-59`);
+    }),
+    unschedule: vi.fn().mockResolvedValue(undefined),
+  });
+
+  it.each([...REJECTED])('%j ⇒ ⛔ worker, the schedule removed, ONE alarm naming the variable (⛔ the value), registered:false, ⛔ a throw', async (cron) => {
+    const boss = fakeBoss();
+    const errors: string[] = [];
+    const r = await registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({ FIELD_WORKER_SIGNAL_SWEEP_CRON: cron }), { pool: {} as never }, { onError: (m) => errors.push(m) });
+    expect(r).toEqual({ registered: false });
+    expect(boss.work).not.toHaveBeenCalled();
+    expect(boss.unschedule).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('FIELD_WORKER_SIGNAL_SWEEP_CRON');
+    expect(errors[0]).toContain('NOT STARTED');
+    expect(errors[0]).toContain('removed');
+    expect(errors[0]).not.toContain(cron);
+  });
+
+  it('a valid `41 * * * *` is scheduled (and the worker registered)', async () => {
+    const boss = fakeBoss();
+    const errors: string[] = [];
+    const r = await registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({ FIELD_WORKER_SIGNAL_SWEEP_CRON: '41 * * * *' }), { pool: {} as never }, { onError: (m) => errors.push(m) });
+    expect(r).toEqual({ registered: true });
+    expect(boss.schedule).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, '41 * * * *', {}, { tz: FIELD_WORKER_SIGNAL_SWEEP_TZ });
+    expect(boss.work).toHaveBeenCalledTimes(1);
+    expect(errors).toEqual([]);
+  });
+
+  it("a PADDED cron is scheduled TRIMMED (the check used the trimmed value; the scheduler gets it too)", async () => {
+    const boss = fakeBoss();
+    const r = await registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({ FIELD_WORKER_SIGNAL_SWEEP_CRON: ' 41 * * * * ' }), { pool: {} as never });
+    expect(r).toEqual({ registered: true });
+    expect(boss.schedule).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, '41 * * * *', {}, { tz: FIELD_WORKER_SIGNAL_SWEEP_TZ });
+  });
+
+  it('a `schedule` that throws is swallowed into the one alarm + registered:false, and NEVER rethrown — even when `unschedule` fails too (the alarm says so)', async () => {
+    const boss = fakeBoss();
+    boss.schedule.mockRejectedValue(Object.assign(new Error('schedule exploded'), { code: '23503' }));
+    boss.unschedule.mockRejectedValue(Object.assign(new Error('x'), { code: '42P01' }));
+    const errors: string[] = [];
+    await expect(
+      registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({}), { pool: {} as never }, { onError: (m) => errors.push(m) }),
+    ).resolves.toEqual({ registered: false });
+    expect(boss.work).not.toHaveBeenCalled();
+    expect(errors).toEqual([expect.stringContaining('code:23503')]);
+    expect(errors[0]).toContain('could not be removed (code:42P01)');
+    expect(errors[0]).not.toContain('schedule exploded');
   });
 });
 

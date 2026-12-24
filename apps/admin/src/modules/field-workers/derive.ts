@@ -29,7 +29,7 @@ export interface Guidance {
 }
 
 /** Where the admin was when the server refused — the 403 line says what THAT action needs (review CR11). */
-export type Surface = 'register' | 'approvals' | 'find' | 'code' | 'history' | 'requests' | 'appeals' | 'broughtIn' | 'broughtInWorker' | 'signals';
+export type Surface = 'register' | 'approvals' | 'find' | 'code' | 'history' | 'requests' | 'appeals' | 'broughtIn' | 'broughtInWorker' | 'signals' | 'signalReview' | 'signalPanel';
 
 const NO_ACCESS_KEY: Record<Surface, string> = {
   register: 'fw.noAccessRegister',
@@ -44,6 +44,9 @@ const NO_ACCESS_KEY: Record<Surface, string> = {
   broughtInWorker: 'fw.broughtIn.worker.noAccess',
   // Story 13.6 — a District Admin who chose all districts, or a district they do not manage (the list gate — TR6).
   signals: 'fw.signals.noAccess',
+  // Review follow-up — the review form and the worker's panel have NO district picker, so "choose a district" would be untrue there.
+  signalReview: 'fw.signals.review.noAccess',
+  signalPanel: 'fw.signals.panel.noAccess',
 };
 
 const BY_CODE: Record<string, () => Guidance> = {

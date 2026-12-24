@@ -92,7 +92,10 @@ function noOpenSql(kind: FieldWorkerSignalKind): string {
 
 /**
  * `many_signups` — `$1` Pariwar, `$2` joining types, `$3` window hours, `$4` count, `$5` limit. The window starts at the later of
- * `now() - window` and the last review (I7).
+ * `now() - window` and the last review (I7) and ENDS at `now()` (the row's `window_to`): ⚠ a review (or a capture) that COMMITS after this
+ * transaction began carries an instant later than its `now()`, so without the upper bound `window_from` could be >= `window_to` and the
+ * insert would fail `field_worker_signals_window_check` (23514) on every tick until the clock passed the floor (13.6 review). Hence
+ * `captured_at <= now()`, and `window_from < now()` as the belt for the CHECK (`window_from < window_to`).
  */
 export const MANY_SIGNUPS_CANDIDATES_SQL = `WITH ${WORKERS_CTE}
 SELECT w.field_worker_id, g.window_from, now() AS window_to, c.observed
@@ -104,10 +107,11 @@ SELECT w.field_worker_id, g.window_from, now() AS window_to, c.observed
       FROM member_attribution ma
      WHERE ma.pariwar_id = $1 AND ma.attribution_source = w.code
        AND ma.captured_at >= g.window_from AND (f.floor IS NULL OR ma.captured_at > f.floor)
+       AND ma.captured_at <= now()
        AND ma.captured_at >= w.allocated_at
        AND ${lineFilterSql('ma', '$2')}
   ) c
- WHERE ${noOpenSql('many_signups')} AND c.observed >= $4::int
+ WHERE ${noOpenSql('many_signups')} AND g.window_from < now() AND c.observed >= $4::int
  ORDER BY w.field_worker_id
  LIMIT $5`;
 

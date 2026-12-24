@@ -191,15 +191,18 @@ describe('the 403 line depends on the screen (review CR11)', () => {
     broughtIn: 'fw.broughtIn.noAccess',
     broughtInWorker: 'fw.broughtIn.worker.noAccess',
     signals: 'fw.signals.noAccess', // Story 13.6 — a District Admin who chose all districts or one they do not manage (TR6)
+    // Story 13.6 review — the review form and the worker's panel have no district picker: their own sentences.
+    signalReview: 'fw.signals.review.noAccess',
+    signalPanel: 'fw.signals.panel.noAccess',
   };
 
   it.each(Object.entries(KEYS))('%s ⇒ %s, and it is a no-access guidance', (surface, key) => {
     expect(fieldWorkerGuidance(forbidden, surface as Surface)).toMatchObject({ noAccess: true, text: t(key) });
   });
 
-  it('the ten lines are ten different sentences (Story 13.1f adds the appeals, 13.4 the two "Members brought in" pages, 13.6 the patterns), and none of the non-approval ones sends the admin to "approving"', () => {
+  it('the twelve lines are twelve different sentences (Story 13.1f adds the appeals, 13.4 the two "Members brought in" pages, 13.6 the patterns, the review form and the worker panel), and none of the non-approval ones sends the admin to "approving"', () => {
     const texts = Object.values(KEYS).map((k) => t(k));
-    expect(new Set(texts).size).toBe(10);
+    expect(new Set(texts).size).toBe(12);
     for (const key of ['fw.noAccessRegister', 'fw.noAccessFind', 'fw.noAccessCode', 'fw.history.noAccess', 'fw.requests.detail.noAccess']) expect(t(key)).not.toMatch(/approv/i);
   });
 

@@ -225,6 +225,55 @@ describe.skipIf(!hasDatabase)('Story 13.6 — the pattern sweep (live DB, own-co
     expect(await openedLines(p2)).toHaveLength(1);
   });
 
+  // Review 13.6 (checklist family 2) — the lost-open race THROUGH THE REAL `withCompensatingAudit` (the unit test replaces the wrapper with a
+  // pass-through, so `err instanceof FieldWorkerSignalAlreadyOpenError` was never proven to survive it). FORCED: another connection holds an
+  // UNCOMMITTED open pattern for the same (worker, kind) — the candidate read (`NOT EXISTS … open`) cannot see it, so the pair is a
+  // candidate; the sweep's `INSERT … ON CONFLICT DO NOTHING` then WAITS on that unique entry; the holder commits; the insert loses.
+  it('a LOST OPEN RACE through the real audit wrapper: counted `skipped` (⛔ `failed`, ⛔ alarm), the intent line AND its `_rolled_back` twin exist, ONE pattern (the other connection’s); the next tick is quiet', async () => {
+    const p = freshPariwar();
+    const w = await worker(p, 'active');
+    await typed(p, w.code, 3, '1 hour');
+    const holder = await pool.connect();
+    const alarms: string[] = [];
+    let result: Awaited<ReturnType<typeof runFieldWorkerSignalSweepTick>>;
+    try {
+      await holder.query('BEGIN');
+      await holder.query(
+        `INSERT INTO field_worker_signals (pariwar_id, field_worker_id, kind, window_from, window_to, observed, threshold_count)
+           VALUES ($1, $2, 'many_signups', now() - interval '1 day', now(), 3, 3)`,
+        [p, w.id],
+      );
+      const holderPid = (await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+      const pending = runFieldWorkerSignalSweepTick({ pool, thresholds: T, pariwarIds: [p], onAlarm: (m) => alarms.push(m) });
+      // The sweep's INSERT must be seen WAITING on the holder's unique entry — a leg that never reaches the race fails, it does not pass.
+      const deadline = Date.now() + 8_000;
+      for (;;) {
+        const r = await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [holderPid]);
+        if (r.rows[0]!.n > 0) break;
+        if (Date.now() > deadline) throw new Error('the sweep never blocked on the other connection’s open pattern');
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      await holder.query('COMMIT');
+      result = await pending;
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      holder.release();
+    }
+    expect(result).toEqual({ refused: false, pariwars: 1, opened: 0, skipped: 1, failed: 0 });
+    expect(alarms).toEqual([]); // a lost race is not a fault
+    expect(await patterns(w.id)).toEqual([expect.objectContaining({ kind: 'many_signups', status: 'open', observed: 3 })]);
+    const lines = (
+      await pool.query<{ action: string; resource_locator: string }>(
+        "SELECT action, resource_locator FROM audit_log_entries WHERE pariwar_id = $1 AND split_part(action, '_rolled_back', 1) = 'field_worker.signal_opened' ORDER BY seq",
+        [p],
+      )
+    ).rows;
+    expect(lines.map((l) => l.action)).toEqual(['field_worker.signal_opened', 'field_worker.signal_opened_rolled_back']);
+    expect(new Set(lines.map((l) => l.resource_locator)).size).toBe(1); // the twin names the SAME intended pattern
+    expect(await tick([p])).toMatchObject({ opened: 0, skipped: 0, failed: 0 }); // I7 — the winner's open pattern excludes the pair
+    expect((await openedLines(p)).length).toBe(2);
+  });
+
   it('Row 26 — a pool whose login is RLS-bound (role twt_app): refused, ONE alarm, nothing opened', async () => {
     const p = freshPariwar();
     const w = await worker(p, 'active');

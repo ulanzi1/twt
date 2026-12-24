@@ -185,6 +185,36 @@ describe.skipIf(!hasDatabase)('Story 13.6 — the patterns to check (HTTP)', { t
     expect((json(await queue(a.pa.client, a.p, { status: 'all' }))['items'] as Json[]).map((x) => x['signal_id'])).not.toContain(sb);
   });
 
+  it('the count, the worker’s panel and the review: ANOTHER Pariwar’s admin ⇒ 404, a helpline operator and a trustee panel member ⇒ 403, ⛔ session ⇒ 401 — the review with ⛔ line and the pattern still open (the queue’s I4 leg, for the other three routes)', async () => {
+    const a = await world();
+    const b = await world();
+    const wa = await worker(a);
+    const s = await pattern(a.p, wa);
+    const body = { outcome: 'has_reason', note: 'x', expected_status: 'open' };
+    const helpline = (await h.actor(a.p, 'helpline_operator', 'pariwar', a.p)).client;
+    const panelMember = (await h.actor(a.p, 'trustee_panel', 'pariwar', a.p)).client;
+    const nobody = makeClient(h.app);
+    const routes: Array<[string, (c: Client) => Promise<{ statusCode: number; body: string }>]> = [
+      ['count', (c) => count(c, a.p)],
+      ['panel', (c) => panel(c, a.p, wa)],
+      ['review', (c) => review(c, a.p, wa, s, body)],
+    ];
+    for (const [name, call] of routes) {
+      expect((await call(b.pa.client)).statusCode, `${name}: another Pariwar's admin`).toBe(404);
+      expect((await call(helpline)).statusCode, `${name}: helpline operator`).toBe(403);
+      expect((await call(panelMember)).statusCode, `${name}: trustee panel`).toBe(403);
+      expect((await call(nobody)).statusCode, `${name}: no session`).toBe(401);
+    }
+    // Nothing was written or read on the refused calls; the pattern is still open.
+    expect(await lines(a.p, 'field_worker.signal_reviewed')).toEqual([]);
+    expect(await lines(a.p, 'field_worker.signals_read')).toEqual([]);
+    expect((await q<{ status: string }>('SELECT status FROM field_worker_signals WHERE signal_id = $1', [s]))[0]!.status).toBe('open');
+    // CONTROL — the same three calls by the right admin are admitted.
+    expect((await count(a.pa.client, a.p)).statusCode).toBe(200);
+    expect((await panel(a.pa.client, a.p, wa)).statusCode).toBe(200);
+    expect((await review(a.pa.client, a.p, wa, s, body)).statusCode).toBe(200);
+  });
+
   // ── One worker's panel (perWorker; TR13) ──
 
   it('a worker’s panel: the District Admin of the worker’s CURRENT district and the Pariwar Admin read it (open + reviewed); another district’s ⇒ 403; after a move, the OLD district’s ⇒ 403 and the new one’s reads it', async () => {
@@ -305,5 +335,120 @@ describe.skipIf(!hasDatabase)('Story 13.6 — the patterns to check (HTTP)', { t
     }
     expect(await lines(w.p, 'field_worker.signal_reviewed')).toEqual([]);
     expect((await q<{ status: string }>('SELECT status FROM field_worker_signals WHERE signal_id = $1', [s]))[0]!.status).toBe('open');
+  });
+
+  it('TR13 — the worker’s PANEL read: a move commits between the gate and the read ⇒ the read WAITS for the move (it takes the worker row FOR SHARE), then answers 409 authorization_stale — ⛔ line, ⛔ a name or a note for the old district; the new district’s admin reads it', async () => {
+    const w = await world();
+    const id = await worker(w);
+    await pattern(w.p, id);
+    const holder: PoolClient = await h.td.pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query(`SELECT set_config('app.pariwar_id', $1, true)`, [w.p]);
+      await moveTestFieldWorker(holder, w.p, ids.fieldWorkerId(id), 'Gaya'); // holds the worker row FOR UPDATE until COMMIT
+      const pending = panel(w.da.client, w.p, id); // the Patna District Admin — the gate still saw the worker in Patna
+      await waitForBlockedBy(h.td.pool, (await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid);
+      await holder.query('COMMIT');
+      const r = await pending;
+      expect(r.statusCode, r.body).toBe(409);
+      expect(errOf(r).code).toBe('field_worker.authorization_stale');
+      expect(r.body).not.toContain(NAME);
+    } finally {
+      await releaseHolder(holder);
+    }
+    expect(await lines(w.p, 'field_worker.signals_read')).toEqual([]);
+    // CONTROL — the move was real: the Gaya District Admin reads the panel now (and the old district's admin cannot).
+    expect((await panel(w.daGaya.client, w.p, id)).statusCode).toBe(200);
+    expect((await panel(w.da.client, w.p, id)).statusCode).toBe(403);
+  });
+
+  /**
+   * Review UPDATEs parked on a lock — the first on the holder's row lock, the second QUEUED behind the first (a `tuple` lock, so
+   * `pg_blocking_pids` names the first, not the holder): the race leg waits until BOTH requests are parked at the row.
+   */
+  const parkedReviewUpdates = async (): Promise<number> =>
+    Number(
+      (
+        await q<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'UPDATE field_worker_signals%'`,
+          [],
+        )
+      )[0]!.n,
+    );
+  const waitForParkedReviews = async (n: number): Promise<void> => {
+    const deadline = Date.now() + 8_000;
+    while ((await parkedReviewUpdates()) < n) {
+      if (Date.now() > deadline) throw new Error(`fewer than ${String(n)} review UPDATEs became parked on the pattern's row lock`);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  };
+
+  it('I6 — two reviews of ONE pattern race at the row: both requests are parked on the pattern’s row lock, then exactly ONE is recorded (200) and the other is 409 signal_already_reviewed; two intent lines, ONE `_rolled_back` twin (the loser’s); the winner’s finding stands', async () => {
+    const w = await world();
+    const id = await worker(w);
+    const s = await pattern(w.p, id);
+    const before = await workerSnapshot(id);
+    const holder: PoolClient = await h.td.pool.connect();
+    let results: Array<{ statusCode: number; body: string }>;
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT 1 FROM field_worker_signals WHERE signal_id = $1 FOR UPDATE', [s]); // the pattern's row lock
+      const pending = Promise.all([
+        review(w.pa.client, w.p, id, s, { outcome: 'has_reason', note: 'First finding.', expected_status: 'open' }),
+        review(w.da.client, w.p, id, s, { outcome: 'concern_confirmed', note: 'Second finding.', expected_status: 'open' }),
+      ]);
+      await waitForParkedReviews(2); // BOTH passed the pre-read (the pattern was open) and wait at the UPDATE
+      await holder.query('COMMIT');
+      results = await pending;
+    } finally {
+      await releaseHolder(holder);
+    }
+    const ok = results.filter((r) => r.statusCode === 200);
+    const lost = results.filter((r) => r.statusCode !== 200);
+    expect(ok, JSON.stringify(results.map((r) => [r.statusCode, r.body]))).toHaveLength(1);
+    expect(lost).toHaveLength(1);
+    expect(lost[0]!.statusCode, lost[0]!.body).toBe(409);
+    expect(errOf(lost[0]!).code).toBe('field_worker.signal_already_reviewed');
+    const row = (await q<{ status: string; outcome: string; reviewed_by: string }>('SELECT status, outcome, reviewed_by FROM field_worker_signals WHERE signal_id = $1', [s]))[0]!;
+    expect(row.status).toBe('reviewed');
+    expect(json(ok[0]!)).toMatchObject({ signal_id: s, status: 'reviewed', outcome: row.outcome });
+    // The wrapper's convention (ADR-0030): every attempt that reached it wrote its INTENT line first; the loser's mutate threw, so it also
+    // wrote ONE compensating `_rolled_back` twin. The winner has no twin.
+    const nLines = async (action: string) =>
+      Number((await q<{ n: string }>('SELECT count(*)::text AS n FROM audit_log_entries WHERE pariwar_id = $1 AND action = $2', [w.p, action]))[0]!.n);
+    expect(await nLines('field_worker.signal_reviewed')).toBe(2);
+    expect(await nLines('field_worker.signal_reviewed_rolled_back')).toBe(1);
+    expect(await workerSnapshot(id)).toEqual(before); // I1 — the loser changed nothing either
+  });
+
+  it('I6 — two reviews racing FREELY (no holder), 4 rounds: exactly one 200 and one 409 signal_already_reviewed each round; ⛔ a 500', async () => {
+    const w = await world();
+    for (let round = 0; round < 4; round++) {
+      const id = await worker(w);
+      const s = await pattern(w.p, id);
+      const body = { outcome: 'partly_explained', note: `Round ${String(round)}.`, expected_status: 'open' };
+      const rs = await Promise.all([review(w.pa.client, w.p, id, s, body), review(w.da.client, w.p, id, s, body)]);
+      expect(rs.map((r) => r.statusCode).sort(), `round ${String(round)}: ${rs.map((r) => r.body).join(' | ')}`).toEqual([200, 409]);
+      expect(errOf(rs.find((r) => r.statusCode === 409)!).code).toBe('field_worker.signal_already_reviewed');
+    }
+  });
+
+  it('the reviewer’s display name is MISSING ⇒ 409 admin.display_name_missing before anything is sealed or written: ⛔ line (not even a twin), the pattern still open; CONTROL — a named admin of the same grant records it', async () => {
+    const w = await world();
+    const id = await worker(w);
+    const s = await pattern(w.p, id);
+    const nameless = await h.actor(w.p, 'pariwar_admin', 'pariwar', w.p, null);
+    const body = { outcome: 'has_reason', note: 'x', expected_status: 'open' };
+    const r = await review(nameless.client, w.p, id, s, body);
+    expect(r.statusCode, r.body).toBe(409);
+    expect(errOf(r).code).toBe('admin.display_name_missing');
+    expect(await lines(w.p, 'field_worker.signal_reviewed')).toEqual([]);
+    expect((await q<{ status: string; note_ciphertext: string | null; reviewed_by: string | null }>('SELECT status, note_ciphertext, reviewed_by FROM field_worker_signals WHERE signal_id = $1', [s]))[0]).toEqual({
+      status: 'open',
+      note_ciphertext: null,
+      reviewed_by: null,
+    });
+    expect((await review(w.pa.client, w.p, id, s, body)).statusCode).toBe(200);
   });
 });

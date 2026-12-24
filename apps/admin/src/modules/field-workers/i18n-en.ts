@@ -163,6 +163,8 @@ const EN: Record<string, string> = {
   // Row 13-1f rewords this line when the undo of a mistaken ending exists (`-454` Q1 A).
   // Story 13.1f (AD14; `-464` amends `-453` AD8's "a line that ending is final") — the undo and the appeal now exist (`-454` Q1 A).
   'fw.actions.end.final': 'Their code stops crediting new teachers. If this ending is a mistake, a Pariwar Admin can undo it; a worker who disagrees can appeal.',
+  // Story 13.6 (review D1 A) — shown only for "Conduct" and "Fraud confirmed": the Panel's own words, ⛔ new wording of the rule.
+  'fw.actions.end.barred': 'Ending someone for this reason means no Pariwar of the Trust can take them on again as a field worker unless the Trustee Panel decides it.',
   'fw.actions.end.lastDay': 'Last day',
   'fw.actions.end.dateOfDeath': 'Date of death',
   // `-454` Q4 A — a line, ⛔ a checkbox or a recorded attestation (the Panel accepted "the officer's judgement alone").
@@ -545,8 +547,11 @@ const EN: Record<string, string> = {
   'fw.nav.signalsCount': 'Patterns to check ({count})',
   'fw.signals.title': 'Patterns to check',
   'fw.signals.help': 'A pattern is not a finding. Nothing happens to the worker or to anyone’s credit unless an officer acts.',
-  'fw.signals.intro': 'The system notices when a worker’s code is used in an unusual way, and shows the numbers here. Look at each one and record what you found.',
+  'fw.signals.intro': 'The system shows these numbers when the use of a worker’s code crosses a set threshold. Look at each one and record what you found.',
   'fw.signals.noAccess': 'Choose a district you manage to see its patterns.',
+  // Review follow-up: the review form and the worker's panel have NO district picker — their 403 says what is true there.
+  'fw.signals.review.noAccess': 'You are not allowed to record what you found for this worker. A District Admin can do this only in the worker’s own district.',
+  'fw.signals.panel.noAccess': 'You are not allowed to see the patterns of this worker. A District Admin can see them only in the worker’s own district.',
   'fw.signals.filter': 'Show',
   'fw.signals.filter.open': 'Not yet looked at',
   'fw.signals.filter.reviewed': 'Looked at',
@@ -589,6 +594,7 @@ const EN: Record<string, string> = {
   'fw.signals.review.save': 'Save',
   'fw.signals.review.saving': 'Saving…',
   'fw.signals.review.cancel': 'Cancel',
+  'fw.signals.review.locked': 'Your answer is kept as it was sent. Save again to retry, or cancel to change it.',
   'fw.signals.review.chooseOutcome': 'Choose what you found.',
   'fw.signals.review.noteRequired': 'Write a note.',
   'fw.signals.review.noteTooLong': 'The note is longer than 500 characters.',

@@ -29,7 +29,9 @@
 //
 // ⭐ QE14 A — the config (the cron and the five thresholds, QE2 A) is parsed ONCE (`parseFieldWorkerSignalConfig`, called by `boot.ts`). A bad
 //   value SKIPS THIS CRON ONLY: ⛔ queue, ⛔ worker, ⛔ schedule, and `boss.unschedule` (pg-boss schedules persist in the database — one left
-//   by an earlier deploy would keep enqueueing jobs no worker takes), with ONE `logger.error` alarm; every other job starts. A NAMED
+//   by an earlier deploy would keep enqueueing jobs no worker takes), with ONE `logger.error` alarm; every other job starts. A cron whose
+//   FIELD VALUES are bad (`61 * * * *`) is only seen by pg-boss's `schedule` (⛔ a dependency here): it is caught there — ⛔ worker, schedule
+//   removed, the same one alarm — ⛔ a throw out of `main()`. A NAMED
 //   departure from `boot.ts`'s throw-on-bad-cron precedent (cost: a mistyped value disables pattern-noticing, silently but for the alarm).
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -70,18 +72,28 @@ export type FieldWorkerSignalConfig =
   | { readonly ok: true; readonly cron: string; readonly thresholds: FieldWorkerSignalThresholds }
   | { readonly ok: false; readonly problems: readonly string[] };
 
-/** The largest value any threshold may take — a guard against a typo of extra digits, ⛔ a policy (a year of hours; 10 years of days). */
-const THRESHOLD_CEILING = 3650;
+/**
+ * The ceilings — typo guards, ⛔ policy (the spec says only "integers > 0"; BigDev's defaults sit far below each). Hours: a year of hours
+ * (8760). Days: ten years of days (3650). The two COUNTS (`manySignupsCount`, `fewCheckedMin`) have no ceiling of their own beyond the
+ * `^\d{1,6}$` shape check in `int`, which bounds them at 999,999 — the typo guard against a stray extra digit; a legitimate count (5000)
+ * is accepted. The percent is 1–99 (a rate; 0 would flag no one, 100 everyone).
+ */
+const HOURS_CEILING = 8760;
+const DAYS_CEILING = 3650;
+const COUNT_CEILING = 999_999;
 
 /**
  * Parse the cron and the five thresholds ONCE (QE2 A, QE14 A). Every value is optional (the default applies); a PRESENT value must be a
- * decimal integer in range — ⛔ a silent default for a bad one. Rules: every threshold is 1–3650; the percent is 1–99; the lookback is
- * longer than the age; the cron is five fields (`boot.ts`'s rule). `problems` names the variable and the rule, ⛔ echoes a value.
+ * decimal integer in range — ⛔ a silent default for a bad one. Ranges: the two counts 1–999999; the window 1–8760 hours; the lookback and
+ * the age 1–3650 days; the percent 1–99; the lookback is longer than the age; the cron is five fields (`boot.ts`'s rule) and is returned
+ * TRIMMED. `problems` names the variable and the rule, ⛔ echoes a value.
+ * ⚠ The cron's FIELD VALUES (`61 * * * *`) are ⛔ checked here — `cron-parser` (pg-boss's own parser) is not a dependency of this package;
+ * `registerFieldWorkerSignalSweepCron` catches what `boss.schedule` rejects and turns it into the same one alarm.
  */
 export function parseFieldWorkerSignalConfig(env: Readonly<Record<string, string | undefined>>): FieldWorkerSignalConfig {
   const problems: string[] = [];
-  const cron = env[FIELD_WORKER_SIGNAL_ENV.cron] ?? DEFAULT_FIELD_WORKER_SIGNAL_SWEEP_CRON;
-  if (!/^(\S+\s+){4}\S+$/.test(cron.trim())) problems.push(`${FIELD_WORKER_SIGNAL_ENV.cron} must be a 5-field cron expression`);
+  const cron = (env[FIELD_WORKER_SIGNAL_ENV.cron] ?? DEFAULT_FIELD_WORKER_SIGNAL_SWEEP_CRON).trim();
+  if (!/^(\S+\s+){4}\S+$/.test(cron)) problems.push(`${FIELD_WORKER_SIGNAL_ENV.cron} must be a 5-field cron expression`);
   const int = (key: keyof FieldWorkerSignalThresholds, min: number, max: number): number => {
     const name = FIELD_WORKER_SIGNAL_ENV[key];
     const raw = env[name];
@@ -94,11 +106,11 @@ export function parseFieldWorkerSignalConfig(env: Readonly<Record<string, string
     return n;
   };
   const thresholds: FieldWorkerSignalThresholds = {
-    manySignupsCount: int('manySignupsCount', 1, THRESHOLD_CEILING),
-    manySignupsWindowHours: int('manySignupsWindowHours', 1, THRESHOLD_CEILING),
-    fewCheckedMin: int('fewCheckedMin', 1, THRESHOLD_CEILING),
-    fewCheckedLookbackDays: int('fewCheckedLookbackDays', 1, THRESHOLD_CEILING),
-    fewCheckedAgeDays: int('fewCheckedAgeDays', 1, THRESHOLD_CEILING),
+    manySignupsCount: int('manySignupsCount', 1, COUNT_CEILING),
+    manySignupsWindowHours: int('manySignupsWindowHours', 1, HOURS_CEILING),
+    fewCheckedMin: int('fewCheckedMin', 1, COUNT_CEILING),
+    fewCheckedLookbackDays: int('fewCheckedLookbackDays', 1, DAYS_CEILING),
+    fewCheckedAgeDays: int('fewCheckedAgeDays', 1, DAYS_CEILING),
     fewCheckedPercent: int('fewCheckedPercent', 1, 99),
   };
   if (thresholds.fewCheckedLookbackDays <= thresholds.fewCheckedAgeDays) {
@@ -253,10 +265,27 @@ export async function registerFieldWorkerSignalSweepCron(
   const tz = opts.tz ?? FIELD_WORKER_SIGNAL_SWEEP_TZ;
   const thresholds = config.thresholds;
   await boss.createQueue(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP);
+  // ⭐ The schedule goes BEFORE the worker: pg-boss parses the cron inside `schedule` (so a semantically bad one — `61 * * * *` — throws
+  // HERE, not in `parseFieldWorkerSignalConfig`), and a rejected cron must leave NO worker behind. The queue (idempotent, needed by the
+  // schedule's foreign key) is the only thing left. Anything `schedule` throws is the same QE14 A skip — ⛔ out of `main()`.
+  try {
+    await boss.schedule(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, config.cron.trim(), {}, { tz });
+  } catch (err) {
+    let unscheduled = 'removed';
+    try {
+      await boss.unschedule(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP);
+    } catch (unscheduleErr) {
+      unscheduled = `could not be removed (${faultClass(unscheduleErr)})`;
+    }
+    onError(
+      `[jobs] field-worker-signal-sweep: NOT STARTED — the scheduler rejected ${FIELD_WORKER_SIGNAL_ENV.cron} (${faultClass(err)}); ` +
+        `it must be a valid cron expression. No pattern is noticed until it is fixed; any earlier schedule ${unscheduled}. Every other job runs.`,
+    );
+    return { registered: false };
+  }
   await boss.work(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, { localConcurrency: 1 }, async (jobs: Job[]) => {
     const result = await runFieldWorkerSignalSweepTick({ ...deps, thresholds });
     return { jobs: jobs.length, ...result };
   });
-  await boss.schedule(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, config.cron, {}, { tz });
   return { registered: true };
 }

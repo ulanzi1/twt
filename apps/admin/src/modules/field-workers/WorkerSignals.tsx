@@ -10,7 +10,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { fieldWorkerSignalsRoot, useFieldWorkerSignalsOf } from '../../api/hooks.js';
 import { fieldWorkerGuidance } from './derive.js';
@@ -24,17 +24,28 @@ export function WorkerSignals({ pariwarId, fieldWorkerId }: { pariwarId: string;
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<string | null>(null);
   const [stale, setStale] = useState<string | null>(null);
-  const problem = signals.isError ? fieldWorkerGuidance(signals.error, 'signals') : null;
+  /** "More patterns shown." — said into a polite region mounted with the panel, EMPTY, after "Show more" has loaded another page. */
+  const [moreLine, setMoreLine] = useState<string | null>(null);
+  /** After a save or a stale refusal the form is gone: focus goes here (the panel's heading), never to the body. */
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // No district picker here: a 403 is the worker's own district (its own sentence, ⛔ the queue's "choose a district").
+  const problem = signals.isError ? fieldWorkerGuidance(signals.error, 'signalPanel') : null;
   useSignInRedirect(problem?.signIn === true);
   const items = signals.data?.pages.flatMap((p) => p.items) ?? [];
   const opensMembers = signals.data?.pages[0]?.opens_member_lines === true;
+  const showMore = (): void => {
+    setMoreLine(null);
+    void signals.fetchNextPage().then((r) => {
+      if (!r.isError) setMoreLine(t('fw.signals.moreLoaded'));
+    });
+  };
   const refresh = (): void => {
     void qc.invalidateQueries({ queryKey: fieldWorkerSignalsRoot(pariwarId) });
   };
 
   return (
     <section className="flex flex-col gap-2" aria-labelledby={`fw-signals-panel-${fieldWorkerId}`} data-testid="fw-worker-signals">
-      <h3 id={`fw-signals-panel-${fieldWorkerId}`} className="font-semibold">
+      <h3 ref={headingRef} tabIndex={-1} id={`fw-signals-panel-${fieldWorkerId}`} className="font-semibold outline-none">
         {t('fw.signals.panel.title')}
       </h3>
       <p className="text-sm" data-testid="fw-worker-signals-help">
@@ -46,11 +57,27 @@ export function WorkerSignals({ pariwarId, fieldWorkerId }: { pariwarId: string;
       <div role="alert" data-testid="fw-worker-signals-stale">
         {stale !== null && <p className="text-sm text-status-fail-fg">{stale}</p>}
       </div>
+      <div role="status" data-testid="fw-worker-signals-more-status">
+        {moreLine !== null && <p className="sr-only">{moreLine}</p>}
+      </div>
       {signals.isPending && <p className="text-sm">{t('fw.loading')}</p>}
       {problem !== null && (
-        <p className="text-sm text-status-fail-fg" role="alert" data-testid="fw-worker-signals-error">
-          {problem.text}
-        </p>
+        <div role="alert" className="flex flex-col gap-1 text-sm text-status-fail-fg">
+          <p data-testid="fw-worker-signals-error">{problem.text}</p>
+          {problem.retryable === true && (
+            <button
+              type="button"
+              className="self-start underline"
+              onClick={() => {
+                headingRef.current?.focus();
+                void signals.refetch();
+              }}
+              data-testid="fw-worker-signals-retry"
+            >
+              {t('fw.retry')}
+            </button>
+          )}
+        </div>
       )}
       {signals.isSuccess && items.length === 0 && (
         <p className="text-sm" data-testid="fw-worker-signals-none">
@@ -71,14 +98,18 @@ export function WorkerSignals({ pariwarId, fieldWorkerId }: { pariwarId: string;
                 setStale(null);
                 setReviewing(s.signal_id);
               }}
-              onSaved={(label) => {
-                setReviewing(null);
+              // Called also when the form unmounted mid-save (the worker's page closed): the review IS recorded, so the cache is refreshed;
+              // `formOpen` false ⇒ ⛔ move focus, ⛔ close a DIFFERENT pattern's form.
+              onSaved={(label, formOpen) => {
+                setReviewing((cur) => (cur === s.signal_id ? null : cur));
                 setOutcome(t('fw.signals.review.done', { outcome: label }));
+                if (formOpen) headingRef.current?.focus();
                 refresh();
               }}
-              onStale={(line) => {
-                setReviewing(null);
+              onStale={(line, formOpen) => {
+                setReviewing((cur) => (cur === s.signal_id ? null : cur));
                 setStale(line);
+                if (formOpen) headingRef.current?.focus();
                 refresh();
               }}
               onCancel={() => setReviewing(null)}
@@ -87,7 +118,7 @@ export function WorkerSignals({ pariwarId, fieldWorkerId }: { pariwarId: string;
         </ul>
       )}
       {signals.hasNextPage && (
-        <button type="button" className="self-start text-sm underline" onClick={() => void signals.fetchNextPage()} data-testid="fw-worker-signals-more">
+        <button type="button" className="self-start text-sm underline" onClick={showMore} disabled={signals.isFetchingNextPage} data-testid="fw-worker-signals-more">
           {t('fw.signals.more')}
         </button>
       )}

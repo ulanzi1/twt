@@ -4,7 +4,8 @@
 // reason (optional, one value) only with "There is a reason"; a REQUIRED note, 1–500 characters counted as code points (the server's
 // rule — it answers 422 past it, so the form says so first). The note is sent once and never kept: TanStack's MutationCache would keep it,
 // so the form calls the API ITSELF (the register page's R5 rule). ONE Idempotency-Key per attempt (`attemptKey` — an unchanged body keeps
-// its key, an edit mints a new one). After a save the form is gone and the officer's existing acts on the worker (Suspend, End) are
+// its key, an edit mints a new one — so after a RETRYABLE failure the fields are FIXED until the officer cancels: an edited note would mint
+// a new key, and a replay of the first, already-committed save would answer a false "Another officer…" 409). After a save the form is gone and the officer's existing acts on the worker (Suspend, End) are
 // UNCHANGED — ⛔ a pre-selected reason, ⛔ a prompt (AC3): recording a finding does nothing to the worker (I1).
 
 import { FIELD_WORKER_SIGNAL_CONTEXTS, FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS, FIELD_WORKER_SIGNAL_OUTCOMES, type FieldWorkerSignalContext, type FieldWorkerSignalOutcome } from '@twt/contracts';
@@ -21,10 +22,14 @@ export interface SignalReviewFormProps {
   pariwarId: string;
   fieldWorkerId: string;
   signalId: string;
-  /** Saved: the outcome's label, for the caller's status line (the form itself unmounts with the refresh). */
-  onSaved: (outcomeLabel: string) => void;
+  /**
+   * Saved: the outcome's label, for the caller's status line (the form itself unmounts with the refresh). Called ALSO when the form has
+   * unmounted mid-save (a district or filter change, the worker's page closed): the review is recorded, so the list must be asked again and
+   * the line said — `formOpen` is false then, and the caller must not move focus.
+   */
+  onSaved: (outcomeLabel: string, formOpen: boolean) => void;
   /** A STALE refusal (another officer recorded first; the pattern is gone): the caller refreshes and says the line where it outlives this form. */
-  onStale: (line: string) => void;
+  onStale: (line: string, formOpen: boolean) => void;
   onCancel: () => void;
 }
 
@@ -42,6 +47,8 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
   const noteId = useId();
   const hintId = useId();
   const errorId = useId();
+  /** Saving, or a retryable failure awaits its retry: the body stays EXACTLY what was sent, so the retry reuses the key. */
+  const locked = saving || problem?.retryable === true;
   useSignInRedirect(problem?.signIn === true);
   useEffect(() => {
     mounted.current = true;
@@ -56,9 +63,10 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
     if (inFlight.current) return;
     if (outcome === null) return setProblem({ text: t('fw.signals.review.chooseOutcome') });
     const trimmed = note.trim();
-    if (trimmed === '') return setProblem({ text: t('fw.signals.review.noteRequired') });
+    // No visible character (whitespace, zero-width and other format characters removed) is a blank note — the server's rule, said first.
+    if (trimmed.replace(/[\p{Cf}\s]/gu, '') === '') return setProblem({ text: t('fw.signals.review.noteRequired') });
     if ([...trimmed].length > FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS) return setProblem({ text: t('fw.signals.review.noteTooLong') });
-    const body = { outcome, ...(outcome === 'has_reason' && context !== null ? { context } : {}), note };
+    const body = { outcome, ...(outcome === 'has_reason' && context !== null ? { context } : {}), note: trimmed };
     const key = attemptKey(keyRef, body);
     inFlight.current = true;
     setSaving(true);
@@ -67,18 +75,16 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
       () => {
         keyRef.current = null;
         inFlight.current = false;
-        if (!mounted.current) return;
-        setSaving(false);
-        onSaved(t(`fw.signals.outcome.${outcome}`));
+        if (mounted.current) setSaving(false);
+        onSaved(t(`fw.signals.outcome.${outcome}`), mounted.current);
       },
       (err: unknown) => {
         inFlight.current = false;
-        if (!mounted.current) return;
-        setSaving(false);
-        const g = fieldWorkerGuidance(err, 'signals');
+        const g = fieldWorkerGuidance(err, 'signalReview');
         if (!g.retryable) keyRef.current = null;
-        if (g.stale === true) return onStale(g.text);
-        setProblem(g);
+        if (mounted.current) setSaving(false);
+        if (g.stale === true) return onStale(g.text, mounted.current);
+        if (mounted.current) setProblem(g);
       },
     );
   };
@@ -97,6 +103,7 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
               name={groupName}
               value={o}
               checked={outcome === o}
+              disabled={locked}
               onChange={() => {
                 setOutcome(o);
                 if (o !== 'has_reason') setContext(null);
@@ -110,7 +117,7 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
       {outcome === 'has_reason' && (
         <label className="flex flex-col gap-1 text-sm">
           {t('fw.signals.review.contextLabel')}
-          <select value={context ?? ''} onChange={(e) => setContext(e.target.value === '' ? null : (e.target.value as FieldWorkerSignalContext))} data-testid="fw-signal-context">
+          <select value={context ?? ''} disabled={locked} onChange={(e) => setContext(e.target.value === '' ? null : (e.target.value as FieldWorkerSignalContext))} data-testid="fw-signal-context">
             <option value="">{t('fw.signals.review.contextNone')}</option>
             {FIELD_WORKER_SIGNAL_CONTEXTS.map((c) => (
               <option key={c} value={c}>
@@ -126,7 +133,10 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
       <textarea
         id={noteId}
         value={note}
-        onChange={(e) => setNote(e.target.value)}
+        readOnly={locked}
+        onChange={(e) => {
+          if (!locked) setNote(e.target.value);
+        }}
         rows={3}
         aria-describedby={hintId}
         className="rounded border p-1 text-sm"
@@ -141,12 +151,17 @@ export function SignalReviewForm({ pariwarId, fieldWorkerId, signalId, onSaved, 
             {problem.text}
           </p>
         )}
+        {problem?.retryable === true && (
+          <p className="text-sm" data-testid="fw-signal-review-locked">
+            {t('fw.signals.review.locked')}
+          </p>
+        )}
       </div>
       <div className="flex gap-2">
         <button type="submit" aria-disabled={saving} className="rounded border px-2 py-1 text-sm" data-testid="fw-signal-review-save">
           {saving ? t('fw.signals.review.saving') : t('fw.signals.review.save')}
         </button>
-        <button type="button" className="text-sm underline" onClick={onCancel} data-testid="fw-signal-review-cancel">
+        <button type="button" className="text-sm underline" onClick={onCancel} disabled={saving} data-testid="fw-signal-review-cancel">
           {t('fw.signals.review.cancel')}
         </button>
       </div>

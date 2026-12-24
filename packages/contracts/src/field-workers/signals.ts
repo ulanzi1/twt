@@ -51,11 +51,15 @@ export const FIELD_WORKER_SIGNAL_NOTE_MAX_CODE_POINTS = 500;
 export const FIELD_WORKER_SIGNAL_NOTE_SHAPE_MAX = 2000;
 
 /**
- * I3 — a key that reads as a recommendation, a ranking or a member. Pinned by a test against the names it must reject (so it cannot
- * silently match nothing). ⛔ `opens_member_lines` (a capability of the READER, ⛔ a member) is outside it.
+ * I3 — a key that reads as a recommendation, a ranking, a judgement or a member. Pinned by a test against the names it must reject (so it
+ * cannot silently match nothing) and against a CONTROL list of names it must allow. Every word is matched as a whole `_`-separated segment
+ * (`(^|_)word($|_)`), ⛔ as a substring: a future key merely CONTAINING "mobile" / "level" is not caught by accident. A phone number is
+ * `phone` / `mobile` as a segment that ENDS the key or is followed by a number word (`mobile`, `member_mobile`, `phone_number`,
+ * `mobile_no`, `mobile_blind_index`) — `mobile_app_version` is not a phone number. ⛔ `opens_member_lines` (a capability of the READER,
+ * ⛔ a member) is outside it. Review 13.6 added: likelihood, probability, flag*, suspic*, verdict, level, tier, next_step, should_*.
  */
 export const FIELD_WORKER_SIGNAL_FORBIDDEN_KEY_PATTERN =
-  /(^|_)(recommend\w*|suggest\w*|advis\w*|severity|urgency|priority|rank\w*|score|risk\w*|confidence|action)($|_)|^member_(id|name)$|phone|mobile/;
+  /(^|_)(recommend\w*|suggest\w*|advis\w*|severity|urgency|priority|rank\w*|score|risk\w*|confidence|action|likelihood|probability|flag\w*|suspic\w*|verdict|level|tier|next_step|should)($|_)|^member_(id|name)$|(^|_)(phone|mobile)($|_(number|no|num|digits|ciphertext|blind_index)($|_))/;
 
 const Count = z.number().int().min(0);
 

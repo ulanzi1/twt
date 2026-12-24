@@ -4,7 +4,7 @@ baseline_commit: 7253fb236
 
 # Story 6.22d: The fraud register's member ban — a Pariwar Admin refers, a trustee imposes, the Super Admin lifts; the ban ends every membership
 
-Status: review
+Status: done
 
 <!-- v1.0 — created 2026-12-23 by `bmad-create-story 6.22d` in worktree `.claude/worktrees/6-22d-fraud-register-member-ban`, branch
 `story/6-22d-fraud-register-refer-impose-lift-and-member-ban`, cut from `origin/main` `36b872922` and fast-forwarded to `7253fb236`
@@ -20,6 +20,7 @@ v1.3 — 2026-12-23: the Panel note WRITTEN (`27d63aab3`, ⛔ sent); Task 0.3 do
 v1.4 — 2026-12-23: Task 0.5 records written (roster Row 75, `6.22d-D1`, `6.22d-F3`, four dated lines, the `epics.md` entry); Task 0
 (0.1–0.6) done; the SENT line and the landing records stay owed.
 v1.5 — 2026-12-23: the Panel note SENT (`dd41d8b00`); Task 0 complete. Awaiting the Panel's ruling on Q1–Q7.
+v1.12 — 2026-12-24: LANDED on `main` by fast-forward (PR #412, `2962f5d28..3c00f3619`); Status done. Code review rounds 1–2 and the adversarial review of the round-2 patches are in the Review Findings; the landing records are in the Change Log row 1.12.
 Re-locate every code claim by FUNCTION, not by line number — line numbers rot.
 
 §0 GATE (the routing template's, applied FIRST): the SANCTION is the Panel's and is RULED (`-238` cl. 2–5, `-240` cl. 2, 3, 5, `-477`
@@ -1218,3 +1219,4 @@ sweep, ADR-0052, the fence widening) and Task 8's admin page (+ the `Termination
 | 2026-12-24 | 1.8 | The five composed member keys (en + hi) APPROVED word for word — BigDev, 2026-12-24, after reading all five keys in full (en + hi) in this session: *"approve as composed"*; roster Row 75 (c) ✅ MET; the friction disposition's owed line dated. No code change. Row stays `review`. |
 | 2026-12-24 | 1.9 | The outbox's two choices (the `due` state; a row still `due` by the cutoff never emailed) CONFIRMED AS BUILT — BigDev: *"confirm both outbox choices as built"*; Decision `2026-12-24-624` (author-commit, `a732d7030`, ALONE). ADR-0052 dated line (stays `drafted` — its ratification is the Panel's, Row 75 (d)); Row 75 (d) dated, ⛔ met. No code change. Row stays `review`. |
 | 2026-12-24 | 1.11 | Code review round 1 RESOLVED (`bmad-dev-story 6.22d`, review continuation): `6.22d-CR1-P1`–`P8` fixed in `f4adc461b` — the restore takes the ban subject lock (P1, two-connection live legs); member ids + local member links on the register (P2, `?member=` on the member page); the appeal mark tied to the ban's own imposing transaction (P3); open bans / awaiting referrals uncapped, history capped (P4); per-Pariwar waiting periods in `impose_context` (P5, `dwell_days` → `waiting_periods`); the referral audit on the chain first via `withCompensatingAudit` (P6); DELIBERATE blocks (P7); evidence keys from the retained rows (P8). Each new leg RED on the unfixed code. Fix-diff review: no real bug, two low follow-ups `fae625ed2`. `ci:local` 44/44 on a fresh 16.16 at `f4adc461b`. Row `in-progress → review`; ledger `2026-12-24h`. Not pushed. |
+| 2026-12-24 | 1.12 | LANDED on `main` by fast-forward - PR #412, `2962f5d28..3c00f3619` (43 commits, SHAs unchanged, `scripts/land.sh 412`); PR run `51549846826` 44/44 on exactly `3c00f361`; the run before it (`51544534988`) was RED on `lint` + `test` (the logger's censor-derivation: `subject_mobile_blind_index` uncensored; an unused binding and two stale eslint-disable directives) and was fixed in `3c00f3619`; `main` run `51554320195` 44/44 on exactly `3c00f361`; `code-escrow-mirror` red for its recorded cause. Status review -> done; sprint-status row done (ledger `2026-12-24r`). Not run: `ci:local` on the final tree, a device pass. Open: Roster Row 75 (b), (d)-(g); the imposer's name in the other Pariwar's ordinary moderation history (BigDev's, decided nowhere). Merge != live. |

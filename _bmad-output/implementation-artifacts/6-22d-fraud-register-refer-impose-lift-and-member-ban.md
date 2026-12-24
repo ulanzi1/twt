@@ -4,7 +4,7 @@ baseline_commit: 7253fb236
 
 # Story 6.22d: The fraud register's member ban — a Pariwar Admin refers, a trustee imposes, the Super Admin lifts; the ban ends every membership
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- v1.0 — created 2026-12-23 by `bmad-create-story 6.22d` in worktree `.claude/worktrees/6-22d-fraud-register-member-ban`, branch
 `story/6-22d-fraud-register-refer-impose-lift-and-member-ban`, cut from `origin/main` `36b872922` and fast-forwarded to `7253fb236`

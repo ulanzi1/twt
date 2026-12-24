@@ -5,12 +5,19 @@ baseline_commit: 2abf09699
 
 Status: ready-for-dev
 
-<!-- v1.0 — created 2026-12-24 by bmad-create-story in worktree `.claude/worktrees/3-20-designation`, branch
-`story/3-20-designation-asked-at-registration`, baseline `2abf09699` (= `origin/main`, `git fetch origin` 2026-12-24; the 11b.6 LANDED
-records commit). The row was MINTED by Decision `2026-12-24-626`'s dated line (a) (BigDev: *"New row 3-20 (Recommended)"*); there is ⛔
-`epics.md` entry for it (none is owed — the row is decision-minted, like `3-19a` / `3-19b`). Task 0 OPEN: DL1–DL9 are BigDev's;
-PQ1–PQ4 go to the Trustee Panel from THIS create-story (the `-626` dated line: *"From the new row (Recommended)"*), Hindi drafts first.
-⛔ Validated yet. ⛔ Decision entry yet. ⛔ Routing note yet.
+<!-- v1.1 — VALIDATED 2026-12-24 (`bmad-create-story validate 3.20`; three independent verifiers — governance, data/domain,
+API/mobile/admin — every critical finding re-checked against the code or the log; BigDev: "all"). Baseline `2abf09699`
+(= `origin/main`, `git fetch origin` 2026-12-24) is an ancestor of HEAD; ⛔ code moved on `origin/main` since.
+v1.0 — created 2026-12-24 by bmad-create-story in worktree `.claude/worktrees/3-20-designation`, branch
+`story/3-20-designation-asked-at-registration`. The row was MINTED by Decision `2026-12-24-626`'s dated line (a) (BigDev: *"New row 3-20
+(Recommended)"*); there is ⛔ `epics.md` entry for it (none is owed — the row is decision-minted, like `3-19a` / `3-19b`). Task 0 OPEN.
+⛔ Decision entry yet. ⛔ Routing note yet.
+
+⚠ NUMBERS ARE CONTESTED BY A LIVE PEER: the UNPUSHED branch `story/13-6-field-worker-anti-fraud-throttling` (in review) holds Decisions
+`-628`, `-630`, `-631` (`-629` is 6.22d's), migrations `0244`–`0246` and ledger letters `ah` / `ai` (`ai` taken DURING this validate
+pass — tip `9ad2ddd37`). At v1.1 the next free ids are therefore Decision **`-632`**, migration **`0247`** (journal `when` greater than
+13-6's last, `1798000560000`), ledger letter **`aj`** — re-check
+EVERY local branch, remote ref and worktree immediately before each commit (footguns #70(f), #88(a)); the later lander renumbers.
 
 Glyph register: `⛔` NEGATES the words after it ("⛔ API change" = no API change) · `⭐` = action / emphasis · `⚠` = hazard.
 Cite rule: `.decision-log.md`, `deferred-work.md` and `sprint-status.yaml` are cited by decision id + clause / item id / row key,
@@ -18,7 +25,8 @@ Cite rule: `.decision-log.md`, `deferred-work.md` and `sprint-status.yaml` are c
 
 ## Story
 
-As a **person joining the Trust on their own phone** (and, later, as **a member whose designation has changed**),
+As a **person joining the Trust** — on their own phone, or (later, row `13-9`) through a field worker's registration draft — and, later,
+as **a member whose designation has changed**,
 I want **to be asked my designation (my post — e.g. "सहायक अध्यापक") once, during joining, and to be able to correct it later**,
 so that **the Trust can verify and identify me, and — after my death — my designation appears beside my name on the In Memoriam page,
 as the Trustee Panel ruled.**
@@ -27,45 +35,69 @@ as the Trustee Panel ruled.**
 
 - **`2026-12-24-626` item 1 (Trustee-ratified, DR + KB, F1)** — question as put: *"Where should a member's designation come from, so
   that it can appear on the In Memoriam page?"* Answer as relayed: *"Ask at the time of registration. It's not just for memorial but
-  also for verification and identification."* ⇒ a NEW detail collected from every member at registration, with THREE stated purposes:
-  the In Memoriam line (`-625` Q3), verification, identification. F1 names ⛔ no row of the note's table — it is the Panel's own answer,
-  closest to option B (*"Every member enters their designation in the app (it can change with promotions)"*), whose cost as put was
-  *"A new detail collected about every living member, for a page they appear on only after death; many will never enter it, and it can
-  be out of date."*
-- **`-626` item 4 (the session's reading — ⛔ a ruling):** designation is Tier 3 plaintext (`architecture.md` §2.7); ⛔ no registration
-  screen, contract or column carries it today; `-132` cl.3 still binds — designation must ⛔ never become an RBAC scope dimension;
-  *"Registration happens on the member's own signup flow AND through field workers' registration drafts (Epic 13) — both are 'the
-  time of registration'."*
+  also for verification and identification."* ⇒ a NEW detail collected at registration, with THREE stated purposes: the In Memoriam
+  line (`-625` Q3), verification, identification. F1 names ⛔ no row of the note's table — it is the Panel's own answer, closest to
+  option B (*"Every member enters their designation in the app (it can change with promotions)"*), whose cost as put was *"A new detail
+  collected about every living member, for a page they appear on only after death; many will never enter it, and it can be out of date."*
+- **`-626` item 4 (the session's reading — ⛔ a ruling), whole:** *"designation is Tier 3 plaintext (`architecture.md` §2.7 lists it), and
+  the architecture says School and Designation are ⛔ not fixed member columns (the directory-attribute model). ⛔ No registration screen,
+  contract or column carries it today. `-132` cl.3 still binds: designation must ⛔ never become an RBAC scope dimension. Registration
+  happens on the member's own signup flow AND through field workers' registration drafts (Epic 13) — both are 'the time of registration'."*
+- **The directory-attribute model this story departs from (Trustee-ratified):** `-132` cl.1 (R7) — the attribute set is *"Pariwar-selected,
+  NOT a fixed global list"*; `-133` cl.3's ruled table lists *"Individual attribute | `Designation`"*; `architecture.md` §2.7 (as amended
+  by `-132`/`-133`): *"`School` and `Designation` are **not fixed member columns** — they are **Pariwar-selected directory attributes**"*.
+  ⭐ DL1 A builds designation as ONE detail every member gives at joining, the same in every Pariwar — ⛔ a directory attribute a Pariwar
+  selects. Our reading: `-626` F1 (*"Ask at the time of registration"*, for verification and identification) already implies platform-wide
+  collection, and the directory-attribute model governs what a Pariwar's DIRECTORY may show — which this story leaves untouched (the
+  directory keeps excluding designation). Because it is a reading, the routing note carries it as a ⭐ CONFIRM line (Task 0.2, C1).
+  ⚠ ⛔ the `-330` SW2 shape: SW2 went to the Panel as an *"FYI"* because the workplace MATCHED `-132` R2 / `-133` cl.1; designation is the
+  opposite case — `-133` cl.3's table names `Designation` itself as an individual directory attribute — so this is a DEPARTURE, carried
+  as a confirm line, ⛔ an FYI.
 - **`-626` "Not decided here"** — (a) which row builds it [→ THIS row, dated line]; **(b)** whether members who registered BEFORE it ships
   are ever asked; **(c)** required or optional at registration; **(d)** which screens use it for "verification and identification";
-  (e) whether it appears anywhere else (*"the member directory keeps excluding it — `-133` / the matrix"*); **(f)** free text or a list;
-  (g) [→ 11b.6, built]; **(h)** the purpose / consent wording members see (*"the T&C draft is counsel's; a new collected detail needs its
-  purpose stated"*).
-- **`-626` dated line (2026-12-24, author's — BigDev):** (a) *"New row 3-20 (Recommended)"* — *"a NEW row … builds the signup field and
-  its Tier 3 storage; row `13-9` picks the field up for field-worker drafts."* (b), (c), (d), (h) *"From the new row (Recommended)"* —
-  *"row `3-20`'s own create-story routes them to the Panel, Hindi drafts first."* 11b.6: *"Show when present (Recommended)"* — *"the READ
-  that fills it needs storage that does ⛔ not exist yet ⇒ row `3-20` OWES the one selection in `listInMemoriamRoll`"*.
+  **(e)** whether it appears anywhere else (*"the member directory keeps excluding it — `-133` / the matrix"*) [→ ⛔ decided by the dated
+  line ⇒ carried to the Panel as told line C2, Task 0.2]; (f) free text or a list; (g) [→ 11b.6, built]; **(h)** the purpose / consent
+  wording members see (*"the T&C draft is counsel's; a new collected detail needs its purpose stated"*).
+- **`-626` dated line (2026-12-24, author's — BigDev).** BigDev's words verbatim are the three answers only: (a) *"New row 3-20
+  (Recommended)"*; (b), (c), (d), (h) *"From the new row (Recommended)"*; 11b.6 *"Show when present (Recommended)"*. The session's
+  record of what they mean (⛔ BigDev's words): a NEW row builds the signup field and its Tier 3 storage, row `13-9` picks the field up for
+  field-worker drafts; row `3-20`'s own create-story routes (b)/(c)/(d)/(h) to the Panel, Hindi drafts first; the In Memoriam READ needs
+  storage that does ⛔ not exist yet ⇒ row `3-20` OWES the one selection in `listInMemoriamRoll`. Row `13-9`'s block: *"its wording and
+  required/optional come from `3-20`'s ruling"* ⇒ PQ2 and PQ4 govern the field-worker draft too.
 - **`-625` item 3 (Q3, widened)** — the In Memoriam line shows *"district + month and year of death + school / office / institution +
-  designation"*. **`-627` item 14** — *"The wire field, matrix field (`designation`, `pii_tier: 3`, optional) and the render are built;
-  the read is ⛔ not (⛔ no storage exists) — row `3-20` OWES that one selection, so the field is absent for every entry until then."*
-- **Free text vs a list is the AUTHOR's** (`-626` (f), the row's minting text: *"Free text vs a list is the author's."*) — DL2.
-- **What binds but is ⛔ changed here:** `-132` cl.3 / `-133` cl.3 (designation PERMANENTLY RBAC-ineligible); `-133` cl.2 (*"Only Super
-  Admin / Trustee Panel may create or materially redefine directory attributes"*) — designation is built as a MEMBER fact (DL1), ⛔ a
-  directory attribute, exactly as `-330` SW2 built the workplace (*"a POSTING fact (platform-common, like the district), ⛔ never a
-  directory attribute, ⛔ never an RBAC scope"*). The directory, `/sahyog` and the Sahyog Vivran page keep excluding designation (the
-  matrix's 11b.6 dated notes; `packages/contracts/tests/public-pages.test.ts` "⛔ declares NO school / designation / block field on any
-  surface" — In Memoriam its only exception).
+  designation"*. **`-627` item 14 (author-commit)** — *"The wire field, matrix field (`designation`, `pii_tier: 3`, optional) and the render
+  are built; the read is ⛔ not (⛔ no storage exists) — row `3-20` OWES that one selection, so the field is absent for every entry until
+  then."* ⚠ `-625`'s Policy meaning says the designation half is *"⛔ not true until a source exists"* — after this story it is true ONLY for
+  members who have a stored value; the DL entry says so.
+- **`-424` Q2 (b) A (Trustee-ratified) — binds DL8:** *"**Only ask:** direct changes from the member's account are refused once a death is
+  reported; the family asks staff."* With the Panel's addition: *"even though staff can change, old entry cannot be gone in this
+  particular case, but clearly visible along with new entry made by staff"*. Story 6.38 built it for address and posting
+  (`life_events.death_reported`) and the medical declaration (`medical.death_reported`). The append-only table (DL1) already keeps every
+  old entry.
+- **`-579` Q1 A (Trustee-ratified) — the field worker's joining checklist:** a ruled list of joining lines; its purpose as put: *"The worker
+  sees, for each person, which joining steps are done, and goes to help with the one that is not."* ⇒ if PQ2 = A makes designation a
+  required step, that list either gains a line (a WIDENING) or its purpose becomes untrue for a person stuck at designation — both are the
+  Panel's ⇒ **PQ5** (conditional on PQ2 = A).
+- **Free text vs a list (DL2).** The row's minting comment in `sprint-status.yaml` (row `3-20` — a SESSION-written comment, ⛔ a decision
+  clause) reads *"Free text vs a list is the author's."* The template §0 reason it is: free text changes ⛔ who sees what and gates ⛔
+  benefit. ⚠ A LIST would put new member-facing words (its labels) on the screen — those are the Panel's (PQ4's class), so DL2 B/C would
+  route their labels.
+- **What binds and is ⛔ changed here:** `-132` cl.3 / `-133` cl.3 (designation PERMANENTLY RBAC-ineligible); `-133` cl.2 (*"Only Super
+  Admin / Trustee Panel may create or materially redefine directory attributes"*) — this story creates ⛔ directory attribute. The
+  directory, `/sahyog` and the Sahyog Vivran page keep excluding designation (the matrix's 11b.6 dated notes;
+  `packages/contracts/tests/public-pages.test.ts` "⛔ declares NO school / designation / block field on any surface" — In Memoriam its only
+  exception).
 
 **Policy meaning (AI-10-1):** this story introduces a predicate that gates a member's access to a benefit **only if the Panel rules PQ2
-"required"** (the recommendation). Then, in the member's terms: *"You cannot finish joining in the app — and so cannot pay the joining
-fee or start your lock-in — until you write your designation; anyone can answer it (a retired member writes their last post)."* If PQ2
-is "optional", ⛔ no benefit predicate is introduced: *"The Trust asks your designation when you join; you may leave it for later, and
-nothing you receive depends on it."* Checked against the Niyamavali: ⛔ yet — at Task 0.4, over the private `docs/legal/niyamavali.md` /
-`.hi.md` (the legal corpus is private by design — [[project_legal_corpus_private_repo_split]]; cite section numbers, ⛔ paste text —
-footgun #67(h)); the result goes into the decision entry and this note (the rulebook is unratified ⇒ a mismatch is an owed amendment, ⛔
-a blocker — [[feedback_niyamavali_rulebook_not_spec]]). ⚠ The step does ⛔ enter `evaluateLockInGate`: like the workplace step today, it
-is required by the WIZARD and by the 3.18 resume rule (`getJoiningNextStep`), ⛔ by the server's lock-in gate (DL3, AC5) — the sentence
-above is true of the app, ⛔ of a hand-built API client.
+"required"** (the recommendation). Then, in the member's terms: *"You cannot finish joining in the app — so your membership does not start
+— until you write your designation; anyone can answer it (a retired member writes their last post)."* If PQ2 is "optional", ⛔ no benefit
+predicate is introduced: *"The Trust asks your designation when you join; you may leave it for later, and nothing you receive depends on
+it."* Checked against the Niyamavali: ⛔ yet — at Task 0.4, over the private `docs/legal/niyamavali.md` / `.hi.md` (the legal corpus is
+private by design — [[project_legal_corpus_private_repo_split]]; cite section numbers, ⛔ paste text — footgun #67(h)); the result goes
+into the decision entry and this note (the rulebook is unratified ⇒ a mismatch is an owed amendment, ⛔ a blocker —
+[[feedback_niyamavali_rulebook_not_spec]]). ⚠ The step does ⛔ enter `evaluateLockInGate` (`packages/domain/src/member/lock-in-gate.ts` —
+kyc, nominees, medical, tc only): like the workplace step today, it is required by the WIZARD and by the 3.18 resume rule
+(`getJoiningNextStep`), ⛔ by the server's lock-in gate (DL3, AC5) — the sentence above is true of the app, ⛔ of a hand-built API client.
 
 ## Task 0 — governance FIRST (⏳ OPEN)
 
@@ -73,34 +105,49 @@ above is true of the app, ⛔ of a hand-built API client.
 
 | DL | Question | Options (recommended first) | Cost of the recommendation |
 |---|---|---|---|
-| **DL1** | Where a designation is stored | **(A)** A NEW append-only table `member_designations` (`designation_id` uuid PK, `member_id`, `pariwar_id`, `designation` `piiColumn(3, 'member_designation')` NOT NULL until erased, `created_at`); RLS like `member_postings` (`0031_member-postings.sql`); `GRANT SELECT, INSERT` + the erasure arm (DL5); the CURRENT value = newest `created_at`, then `designation_id`. A member fact, platform-common — ⛔ a directory attribute, ⛔ an RBAC scope; `architecture.md` §2.7 gets a DATED line in `-330` SW2's shape (its `:1591` annotation is the model), ⛔ an edit of the `-132`/`-133` amendment. · (B) A column on `member_postings` — each posting row carries it: a promotion without a transfer cannot be recorded; every Life-Events transfer (`(life-events)/posting.tsx`, the shared `<WorkplacePicker>`) must re-ask; the posting contract is a `.strict()` discriminated union on `choice` with a `retired` arm. · (C) `members.custom_fields` via the 10.12 registry — a Pariwar-authored, per-Pariwar, staff-only (`pariwar.manage_custom_fields`) registry: `-133` cl.2 and `-626`'s "every member" pull against it; ⛔ exported, ⛔ erased. · (D) A column on `members` — a "CERTIFIED PII-FREE TABLE" (`schema/members.ts` header); 11b.6's source fence (`packages/domain/tests/pool/in-memoriam-roll-source-fence.test.ts`) fails on any whole word `members` in the roll's code closure. | One new table, migration, RLS policy, guard and the export / erasure wiring. A dated architecture line. |
-| **DL2** | Free text or a list (`-626` (f), author's) | **(A)** **Free text**, one line, validated like the workplace's typed name (a client rule mirroring a server rule line for line — `apps/mobile/lib/workplace.ts` `isPlausibleTypedText` / `packages/domain/src/member/workplace.ts` `isValidTypedWorkplaceText`), stored as typed after NFC + invisible-character stripping. · (B) A fixed list (values minted by an author-commit decision — member-facing ⇒ ⛔ under `-210` cl.2, footgun #75(c)) + "Other — type it". · (C) A list only. ⚠ PRD FR-1's *"Eligibility-category dropdown … No 'other.'"* (`prds/prd-TWT-2026-05-22/prd.md`) was ⛔ never built and is an ELIGIBILITY category, ⛔ a designation — ⛔ built here. | Spellings vary; the In Memoriam page shows it in the script it was typed in (a Hindi designation on the English page, as names already are); ⛔ structured matching for staff. (B) needs list values in hi / en, a code→label map on the public site, a contract change on the In Memoriam wire, and STILL free text for "Other". |
-| **DL3** | Where it sits in joining | **(A)** Its OWN step `designation`, right after `workplace`, before `nominees`: `WIZARD_STEPS` gains it (`apps/mobile/lib/wizard-steps.ts`); `workplace.tsx`'s `onSaved` goes to `/(signup)/designation`, which goes to `/(signup)/nominees`; new routes `GET` / `POST /api/v1/member/designation`. If PQ2 = required, the 3.18 resume rule gains it (AC5). ⛔ Added to `evaluateLockInGate` (the workplace precedent: resume-required, ⛔ gate-required). · (B) A field on the workplace screen, sent in the posting request — couples to DL1 (B); the picker is shared with Life Events. | "Step N of M" grows by one. If required: three lockstep lists change (AC5); `MEMBER_JOINING_NEXT_STEPS`' header warns *"A NEW step would make an installed app's parse throw and the card hide"* — ⛔ installed app exists (⛔ production deployment, BigDev 2026-09-22; ⚠ re-confirm at Task 0.3). |
-| **DL4** | Changing it later (a promotion; a correction — the DPDPA right to correct) | **(A)** Life Events gains *"My designation"* (`apps/mobile/app/(life-events)/designation.tsx` + a row on `(life-events)/index.tsx`), reusing the step's component; each save is a new row. · (B) ⛔ now — deferred `3.20-D2` with a trigger. | One more Life Events row and screen. |
-| **DL5** | What erasure (3.12 RTBF) does to it | **(A)** **Erased** — member-typed free text, the `workplace_requests` precedent (`anonymize.ts` NULLs its typed text under the guard's erasure arm; `0164`'s `workplace_requests_guard()` is the shape): a new `member_designations_guard()` allows INSERT, and an UPDATE ONLY setting `designation` to NULL; `anonymizeMember` runs it. · (B) Retained as Tier 3 history (`architecture.md` §2.7: Tier 3 *"retained for historical contribution records"*). | A guard function + an UPDATE grant scoped by the guard (footgun #37(a)/(f): run the CHECK against the anonymizer's UPDATE; the column NOT NULL ⇒ the erasure needs a nullable column or a sentinel — the dev picks NULLABLE + a CHECK `designation IS NOT NULL OR erased_at IS NOT NULL`, or the `[anonymized]` sentinel `memberDomain.ANONYMIZED_SENTINEL`; say which in the migration header). |
-| **DL6** | The member's data export (3.11) | **(A)** `profile.json` gains `designations` (each value and the IST date it was given, newest first), beside `postings` (`packages/domain/src/data-export/assemble.ts` postings read + map; `ProfileSection` `.strict()` in `packages/contracts/src/data-export/data-export.ts`; `apps/jobs/src/data-export.ts` parses every section). · (B) Omitted. | ⚠ Footgun #75(e): *what the export contains* was the Panel's in `-504` / `-508` — for STAFF-made data. This is the member's own words, exported as `postings` are ⇒ the author MATCHES the postings precedent; if BigDev reads it otherwise it becomes PQ5. The jobs role must SELECT the new table (footgun #76(e) — superuser CI hides a missing GRANT). |
+| **DL1** | Where a designation is stored | **(A)** A NEW append-only table `member_designations` (`designation_id` uuid PK, `member_id` FK → `members.member_id` `ON DELETE CASCADE`, `pariwar_id`, `designation` `piiColumn(3, 'member_designation')` NULLABLE — NULL only after erasure (DL5), `created_at`); RLS like `member_postings` (`0031_member-postings.sql`); the CURRENT value = newest `created_at`, then `designation_id`. ONE detail every member gives, the same in every Pariwar — ⛔ a directory attribute, ⛔ an RBAC scope. ⚠ This DEPARTS from the directory-attribute model (`-132` cl.1, `-133` cl.3, `architecture.md` §2.7 as amended) — carried to the Panel as CONFIRM line C1 (0.2); `architecture.md` §2.7 gets a DATED line in `-330` SW2's shape (its annotation at the §2.7 workplace line is the model) that names the amended sentence *"`School` and `Designation` are not fixed member columns"* and says what this row does to it — ⛔ an edit of the `-132`/`-133` amendment. · (B) A column on `member_postings` — a promotion without a transfer cannot be recorded; every Life-Events transfer (`(life-events)/posting.tsx`, the shared `<WorkplacePicker>`) must re-ask; the posting contract is a `.strict()` discriminated union on `choice` with a `retired` arm. · (C) `members.custom_fields` via the 10.12 registry — Pariwar-authored, per-Pariwar, staff-only (`pariwar.manage_custom_fields`): `-133` cl.2 and "every member" pull against it; ⛔ exported, ⛔ erased. · (D) A column on `members` — a "CERTIFIED PII-FREE TABLE" (`schema/members.ts` header). | One new table, migration, RLS policy + policy file, guard, the inventories (AC1) and the export / erasure wiring. A dated architecture line and one confirm line to the Panel. |
+| **DL2** | Free text or a list (`-626` (f)) | **(A)** **Free text**, one line, validated by a server rule with a client mirror RULE FOR RULE (the workplace pair `packages/domain/src/member/workplace.ts` `isValidTypedWorkplaceText` / `apps/mobile/lib/workplace.ts` `isPlausibleTypedText` is the model — AC2), stored as typed after NFC, edge trimming and bidi-control removal (⛔ interior joiners touched). · (B) A fixed list + "Other — type it". · (C) A list only. ⚠ (B)/(C) put new labels in front of members ⇒ those words are the Panel's (PQ4's class), ⛔ an author mint (`-210` cl.2 delegates only values a member never sees — footgun #75(c)). ⚠ PRD FR-1's *"Eligibility-category dropdown … No 'other.'"* (`prds/prd-TWT-2026-05-22/prd.md`) reads like a list of designations (basic teacher, secondary teacher, Shikshakamitra, clerical, BEO …) but is an ELIGIBILITY category — who may join — ⛔ a post; it was ⛔ never built and is ⛔ built here. The PRD's own journey line (*"He fills in his school, district, designation"*) supports a typed answer. | Spellings vary; the In Memoriam page shows it in the script it was typed in (a Hindi designation on the English page, as names already are); ⛔ structured matching for staff. (B) needs list values in hi / en approved by the Panel, a code→label map on the public site, a contract change on the In Memoriam wire, and STILL free text for "Other". |
+| **DL3** | Where it sits in joining | **(A)** Its OWN step `designation`, right after `workplace`, before `nominees`: `WIZARD_STEPS` gains it (`apps/mobile/lib/wizard-steps.ts`); `workplace.tsx`'s `onSaved` goes to `/(signup)/designation`, which goes to `/(signup)/nominees`. If PQ2 = required, the 3.18 resume rule gains it (AC5). ⛔ Added to `evaluateLockInGate` (the workplace precedent: resume-required, ⛔ gate-required). · (B) A field on the workplace screen, sent in the posting request — couples to DL1 (B); the picker is shared with Life Events. | "Step N of M" grows by one. If required: three lockstep lists change (AC5); `MEMBER_JOINING_NEXT_STEPS`' header warns *"A NEW step would make an installed app's parse throw and the card hide"* — ⛔ installed app exists (PQ1's fact; ⚠ re-confirm at Task 0.3). |
+| **DL4** | Changing it later (a promotion; a correction — the DPDPA right to correct) | **(A)** Life Events gains *"My designation"* (`apps/mobile/app/(life-events)/designation.tsx` + a card on `(life-events)/index.tsx` with `label` + `desc`, `recorded: undefined` — the known-people card's pattern, ⛔ a `LifeEventsSummaryResponse` change), reusing the step's component; each save is a new row. · (B) ⛔ now — deferred `3.20-D2` with a trigger. | One more Life Events card and screen; three more keys (`life_events.row`, `.desc`, `.saved`). |
+| **DL5** | What erasure (3.12 RTBF) does to it | **(A)** **Erased** — member-typed free text, the `workplace_requests` precedent (6.36a AC9: `anonymize.ts` NULLs its typed text; `0161` column nullable, `0164` `workplace_requests_guard()`): `anonymizeMember` sets every `member_designations.designation` for the member to NULL in its transaction. · (B) Retained. ⚠ (B) would make the member's RTBF acknowledgement (`rtbf.ack_body`: *"Your name, contact details and other personal information are permanently anonymised."*) arguably untrue — it is ⛔ a neutral option. | ⚠ A DEPARTURE to name: `architecture.md` **§2.12** (RTBF mechanics — ⛔ §2.7) says *"Tier 3 fields retained for historical contribution records"*; a designation is ⛔ a contribution record ⇒ a DATED §2.12 line at landing. Narrows ⛔ ratified text. ⛔ Effect on In Memoriam: RTBF is refused while a death report stands (`-425` DL2, `rtbf-legality.ts`), and an anonymised member's entry is already dropped by the name sentinel. |
+| **DL6** | The member's data export (3.11) | **(A)** `profile.json` gains `designations` — each value and when it was recorded, OLDEST first, exactly the `postings` shape (`assemble.ts`: `asc(createdAt), asc(postingId)`; contract item `recordedAt: Iso8601Datetime`); an erased value exports as `null`. · (B) Omitted. | ⚠ Who rules export contents: `-508` Q3 (Trustee-ratified) gave the Panel *"what it DISCLOSES to a member about themselves in their data download"* — a case about WITHHOLDING; `-504` is an AUTHOR-COMMIT; the author precedent for ADDING the member's own data is 6.36a's postings (under `-330`) and `-333` / `-399` (author-commits). (A) gives the member more of their own words and narrows nothing ⇒ the author's, carried to the Panel as told line C3. If BigDev reads footgun #75(e) strictly, it becomes a PQ instead. |
 | **DL7** | Which value the In Memoriam line shows (the `-627` item 14 read) | **(A)** The newest designation RECORDED at or before the drive's close instant — `COALESCE(DRIVE_CLOSED_AT(now), now)`, the instant `DECEASED_DISTRICT` / `DECEASED_WORKPLACE_NAME` use (`packages/domain/src/pool/public-read.ts`) — as a NEW fragment `DECEASED_DESIGNATION(now)`, correlated to the bare `"claims"` (⛔ aliased — 11b.6 Trap 1); an erased (NULL) value ⇒ absent. · (B) The newest ever. | One more correlated subquery per roll entry (bounded by the page cap 50). |
-| **DL8** | The write while a death report stands | **(A)** Refused `409 designation.death_reported` — the Life Events posting route's rule (`life_events.death_reported`), the ONE predicate by call (`claimDomain.isDeathReportStanding`), ⛔ a copy; a new error code (minted in the decision entry). · (B) Allowed. | A family holding the phone cannot change it after a report (they could otherwise change what the In Memoriam line shows). |
-| **DL9** | The go-live hold | **(A)** A NEW launch-gate row (decision-authored): *the published privacy policy names "designation" and counsel's basis covers it* — before a build with this step reaches members (`-306`'s and Row 31's shape: *"the privacy notice names them"*; `-626` (h)). ⛔ A feature flag (a flag is a capability-bar entry needing Trustee attestation — footgun #80(a)). The PUBLIC half needs ⛔ new hold: designation on `/in-memoriam` goes live only with the roll (`IN_MEMORIAM_ENABLED`, Rows 17, 73 (f), 74 (j) — footgun #90(a): the hold sits on the row that makes the subject exist) — a DATED line on Row 17 at landing. · (B) A leg on Row 31. | One more row on the roster. Row 31 is Story 6.36's peer-mesh data basis — a different purpose. |
+| **DL8** | The route's home and its refusals (⛔ whether to refuse after a death report — that is RULED: `-424` Q2 (b) A, applied as written, ⛔ an option) | **(A)** In the `life-events/` module: `GET` / `POST /api/v1/member/life-events/designation` (the signup workplace step already writes through `…/life-events/posting`), reusing the closure-local `assertMemberExistsAndNotTerminal` (member exists → `claimDomain.lockAndReadDeathReport` — the claim-INTAKE lock FIRST, then the ONE predicate → terminal state), `requireIdempotencyKey`, `releaseClaimWithRetry` and every existing code: `life_events.death_reported` / `.member_not_found` / `.member_terminal` (409), `.idempotency_key_required` (400), `.idempotency_in_progress` (409). The mobile mapper `lifeEventsDeathReportedKey` already maps `life_events.death_reported` ⇒ ⛔ change there. ONE new code: `life_events.designation_invalid` (422). · (B) A new `designation/` module modelled on `member-language/` — must re-implement the guard with `lockAndReadDeathReport` (⛔ a bare `isDeathReportStanding`: it races a first intake), mint `designation.*` codes and add them to `apps/mobile/lib/death-report-copy.ts` + its test. | The URL carries `life-events`. A bare `isDeathReportStanding` call would let a designation land after the report — the In Memoriam line would then show it. |
+| **DL9** | The go-live hold | **(A)** A NEW launch-gate row, decision-authored (Row 31's shape: *"decision-authored: `-330` SW28"*): *the published privacy policy names "designation" and counsel's basis covers it* — before a build with this step reaches members (`-306`: *"the privacy notice names them"*; `-626` (h)). Owners as Row 31 names them: counsel (the basis), the Trustee Panel (the published privacy-policy revision), BigDev (the gate). `-155` cl.3's *"⛔ no new launch-gate roster rows are minted"* covers per-surface POSTURE rows for Epic 11b's public surfaces — ⛔ this collection-basis row. ⛔ A feature flag (a flag is a capability-bar entry needing Trustee attestation — footgun #80(a)). The PUBLIC half needs ⛔ new hold: Row 17 is CLOSED and its 11b.6 pointer *"holds nothing"*; the designation reaches `/in-memoriam` only through `IN_MEMORIAM_ENABLED` (`-627` IM9, off) AND only once a value is stored — which itself needs this new row (signup) or Row 48 (field-worker drafts, row `13-9`). Rows 73 (f) / 74 (j) are the UX / accessibility re-runs of the roll — a dated line on each at landing (the line now carries a designation). · (B) A leg on Row 31. | One more row on the roster. Row 31 is Story 6.36's peer-mesh data basis — a different purpose. |
 
-**When answered:** ONE author-commit decision entry (`2026-12-24-630` or the next free number — re-grep EVERY local and remote ref and
-every worktree's `.decision-log.md` immediately before the commit, footgun #88(a)) recording DL1–DL9 verbatim, the mints (the table, the
-routes, the contracts, the error code, the audit action, the copy namespace and keys, the matrix description, the roster row), committed
-ALONE before any code ([[feedback_governance_commits_precede_implementation]]; stage the draft in the scratchpad, try the insert, ask
-once on a refusal — [[project_decision_log_writes_user_inserted]]); then story → v1.1. ⚠ If any answer is not (A), re-read every AC,
-Task and test below for sentences that describe the other option (footgun #86(a)).
+**When answered:** ONE author-commit decision entry (**`-632`** or the next free number — re-grep EVERY local and remote ref and every
+worktree's `.decision-log.md` immediately before the commit, footgun #88(a)) recording DL1–DL9 verbatim, the departures (§2.7 directory
+model → Panel confirm C1; §2.12 Tier 3 retention), the `-625` member-sentence limit, and the mints (the table, the routes, the contracts,
+the error code `life_events.designation_invalid`, the audit action, the copy namespace and keys, the matrix description, the roster row),
+committed ALONE before any code ([[feedback_governance_commits_precede_implementation]]; stage the draft in the scratchpad, try the
+insert, ask once on a refusal — [[project_decision_log_writes_user_inserted]]); then story → v1.2. ⚠ If any answer is not (A), re-read
+every AC, Task and test below for sentences that describe the other option (footgun #86(a)).
 
-### 0.2 — The Panel's questions PQ1–PQ4 (`-626` (b), (c), (d), (h)) — AS PROPOSED, ⛔ told lines (footgun #82(e))
+### 0.2 — The Panel's questions PQ1–PQ5 and the told / confirm lines — AS PROPOSED, ⛔ told lines (footgun #82(e))
 
 Template §0 passes for each: what the Trust COLLECTS about every person and DISCLOSES to whom (PQ1, PQ3, PQ4); whether a benefit is
-GATED (PQ2). Each is ONE question (footgun #83(a)); each "Our reading" is one of its option rows (#47(b)).
+GATED (PQ2); a ruled list that must widen or lose its purpose (PQ5). Each is ONE question (footgun #83(a)); each "Our reading" is one of its
+option rows (#47(b)). ⭐ PQ2 and PQ4 say in their text that the answer ALSO governs a field worker's registration draft (row `13-9`).
 
 | PQ | Question (plain) | A (recommended) | B | C | The one fact that decides it |
 |---|---|---|---|---|---|
-| **PQ1** (b) | Are people who joined before this is built asked? | **⛔ asked — only people who join after it is built are asked at joining** (anyone may add it later in Life Events, DL4). Cost: anyone who joined earlier has ⛔ designation unless they add it; their In Memoriam line shows none. | Asked ONCE by a card on the app's Home screen, which they can dismiss. Cost: a new ask on every earlier member's Home; one more card. | Asked, and must answer before using the app. Cost: a member is blocked from their own app until they answer. | ⛔ Member has joined through a production app yet (⚠ BigDev to re-confirm at Task 0.3 — confirmed 2026-09-22: *"code is not in production"*) ⇒ if this ships before members' joining goes live, "earlier members" is an EMPTY set. |
-| **PQ2** (c) | Must a person write their designation to finish joining? | **Required, but everyone can answer** — the workplace step's shape (*"a REQUIRED signup step … that ⛔ never blocks"*, `-330` SW7): a retired member writes their last post. Cost: a person who will not say cannot finish joining in the app (the AI-10-1 predicate above); some may type anything to get past. | Optional — a *"Not now"* button. Cost: many will skip; the In Memoriam line and staff checks lack it for them. | — | `-626` gives it two purposes beyond the memorial (verification, identification) — both need it from everyone. |
-| **PQ3** (d) | Which Trust staff screens show it, for "verification and identification"? | **Two screens where staff already check who someone is:** (i) the identity-check page (staff confirming a typed-in identity, Story 3.13 — beside the posting line) and (ii) the District Admin's death-claim membership check (`MembershipCheckControl.tsx` — beside the posting district). Cost: the staff who check identity and death claims see a member's designation (a new staff disclosure). | A + member search / status and the helpdesk. Cost: a wider staff audience. | None yet — kept; shown to the member and (after death) on In Memoriam only. Cost: "verification and identification" is ⛔ delivered until a later ruling names screens. | Both A screens already show the member's posting (district / workplace) to the staff doing the check (`IdentityCheckDetailPage.tsx`, `MembershipCheckControl.tsx`). |
-| **PQ4** (h) | The words a person sees when asked | **As drafted below**, the purpose line naming verification AND the In Memoriam page. Cost: the step mentions death at joining. | As drafted, without the In Memoriam sentence. Cost: the member is ⛔ told one of the three purposes the Panel gave it. | — | The privacy policy naming the new detail is counsel's (DL9's roster row), ⛔ this question. |
+| **PQ1** (b) | Are people who joined before this is built asked? | **⛔ asked — only people who join after it is built are asked at joining** (anyone may add it later in Life Events, DL4). Cost: anyone who joined earlier has ⛔ designation unless they add it; their In Memoriam line shows none. | Asked ONCE by a card on the app's Home screen, which they can dismiss. Cost: a new ask on every earlier member's Home; one more card. | Asked, and must answer before using the app. Cost: a member is blocked from their own app until they answer. | ⛔ Member exists yet: `-585` §0 (2026-12-12) *"nothing is in production — no member exists"*; row `3-19`'s block *"the code is not in production"* (⚠ BigDev re-confirms at Task 0.3 — a production host was chosen 2026-12-18, Story 14.7a) ⇒ if this ships before members' joining goes live, "earlier members" is an EMPTY set. |
+| **PQ2** (c) | Must a person write their designation to finish joining — in the app AND when a field worker starts their registration? | **Required, but everyone can answer** — the workplace step's shape (*"a REQUIRED signup step … that ⛔ never blocks"*, `-330` SW7): a retired member writes their last post. Cost: a person who will not say cannot finish joining (the AI-10-1 predicate above); some may type anything to get past. | Optional — a *"Not now"* button. Cost: many will skip; the In Memoriam line and staff checks lack it for them. | — | `-626` gives it two purposes beyond the memorial (verification, identification) — both need it from everyone. |
+| **PQ3** (d) | Which Trust staff screens show it, for "verification and identification"? (⭐ The answer is the COMPLETE list — every other staff screen keeps it hidden.) | **Two screens where staff already check who someone is:** (i) the identity-check page (Story 3.13 — staff confirming a typed-in identity; it shows the member's district · workplace) and (ii) the District Admin's death-claim membership check (`MembershipCheckControl.tsx` — it shows the member's latest posting district). Cost: the staff who check identity and death claims see a member's designation (a new staff disclosure). | A + member search / status and the helpdesk. Cost: a wider staff audience. | None yet — shown to the member and (after death) on In Memoriam only. Cost: "verification and identification" is ⛔ delivered until a later ruling names screens. | Both A screens already show where the member works or is posted to the staff doing the check (`IdentityCheckDetailPage.tsx`: district · workplace; `MembershipCheckControl.tsx`: district). |
+| **PQ4** (h) | The words a person sees when asked — in the app, and the same words when a field worker starts their registration | **As drafted below**, the purpose line naming verification AND the In Memoriam page. Cost: the step mentions death at joining. | As drafted, without the In Memoriam sentence. Cost: the member is ⛔ told one of the three purposes the Panel gave it. | — | `-626` (h): *"a new collected detail needs its purpose stated"*. (Scope: the privacy policy naming the new detail is counsel's + the Panel's revision — DL9's roster row, ⛔ this question.) |
+| **PQ5** (only if PQ2 = A) | The field worker's joining checklist (`-579` Q1 A) — does it gain a line "Designation: given / not yet"? | **Yes — one line, after the workplace line** (a WIDENING of `-579` Q1 A). Cost: the worker learns whether a person gave a designation (⛔ the designation itself). | ⛔ — the list stays as ruled. Cost: a person stuck at the designation step shows every tick green and still reads "Has not finished joining" — the checklist's ruled purpose (*"goes to help with the one that is not"*) fails for them. | — | `-579` Q1 A ruled the list line by line; a required step outside it makes the list incomplete. |
+
+**Told / confirm lines (in the note's "What we will build" section, ⛔ questions unless the Panel objects):**
+- **C1 (confirm)** — *"Designation will be one detail every member gives at joining, the same in every Pariwar — ⛔ a directory field a
+  Pariwar chooses. The member directory keeps excluding it; it never decides anyone's authority."* (the DL1 departure from `-132` cl.1 /
+  `-133` cl.3; `-626` (e)).
+- **C2 (told)** — *"Besides the staff screens you choose in PQ3, the designation is shown only to the member (the joining step, Life
+  Events, their data download), to the field worker who helps them register (when that is built — row `13-9`; the worker types it into the
+  draft), and, after their death, on the In Memoriam page. The directory, the Sahyog page and the Sahyog Vivran page keep excluding it."*
+  (`-626` (e)).
+- **C3 (told)** — *"A member's data download includes every designation they gave and when."* (DL6).
+- **C4 (told)** — *"Once a death is reported, the designation can ⛔ be changed from the member's account — as `-424` Q2 (b) ruled for the
+  other details."* (DL8 applies it).
 
 **Draft member words (⭐ shown to BigDev in Hindi FIRST — [[user_bigdev_reads_hindi_member_copy]]; ⛔ final until PQ4 rules):**
 
@@ -111,28 +158,35 @@ GATED (PQ2). Each is ONE question (footgun #83(a)); each "Our reading" is one of
 | `retired_hint` | यदि आप सेवानिवृत्त हैं, तो अपना अंतिम पद लिखें। | If you have retired, write your last designation. |
 | `purpose` | ट्रस्ट इससे आपकी पहचान की पुष्टि करता है। आपके निधन के बाद, यह 'स्मृति में' पृष्ठ पर आपके नाम के साथ दिखाया जाएगा। | The Trust uses this to confirm who you are. After your death, it is shown with your name on the In Memoriam page. |
 | `field_label` | पद | Designation |
+| `continue` | आगे बढ़ें | Continue |
 | `error_empty` | कृपया अपना पद लिखें। | Please write your designation. |
 | `error_invalid` | यह पद पढ़ा नहीं जा सका। कृपया अक्षरों में लिखें। | This designation could not be read. Please write it in letters. |
 | `save_failed` | सहेजा नहीं जा सका। कृपया फिर से प्रयास करें। | Could not save. Please try again. |
 | `life_events.row` | मेरा पद | My designation |
+| `life_events.desc` | आपका वर्तमान पद, पदोन्नति होने पर बदलें। | Your current designation — change it when you are promoted. |
 | `life_events.saved` | आपका पद बदल दिया गया है। | Your designation has been updated. |
 | `not_now` (only if PQ2 = B) | अभी नहीं | Not now |
 
-(`continue` reuses the existing signup button key — ⛔ a new one.) `पद` is the word: ⛔ `पद`/`पदनाम` key exists in the repo today
-(`common.json`'s only `पद` is *"समानांतर संगठन में पद धारण करना"*, a different sense); the In Memoriam render test's sample is
-`'अध्यापक'`.
+`continue` copies the workplace namespace's value (`workplace.json` `continue`: *"आगे बढ़ें"* / *"Continue"*) — there is ⛔ shared signup
+continue key (each step owns its own; `useT()` throws on a missing key). The death-report refusal reuses `common`
+`lifeEvents.error_death_reported` (⛔ new words). `पद` is the word: ⛔ `पद`/`पदनाम` key exists in the repo today (`common.json`'s only
+`पद` is *"समानांतर संगठन में पद धारण करना"*, a different sense); the In Memoriam render test's sample is `'अध्यापक'`. The six
+`microcopy.yaml` tone rules and the vocabulary list were run over every English and Hindi draft above at v1.1 (`continue` and
+`life_events.desc` re-run at the copy commit): zero hits.
 
 ### 0.3 — Order of work (each commit ALONE, before code)
 
-1. BigDev answers DL1–DL9 and reviews the Hindi drafts (AskUserQuestion) → the `-630` decision entry (0.1).
-2. BigDev re-confirms the PQ1 deciding fact (⛔ member has joined through a production app).
+1. BigDev answers DL1–DL9 and reviews the Hindi drafts (AskUserQuestion) → the `-632` decision entry (0.1).
+2. BigDev re-confirms the PQ1 deciding fact (⛔ member has joined through a production app — re-asked because a production host was chosen
+   2026-12-18).
 3. The routing note `trustee-panel-routing-note-2026-12-2X-3-20-designation.md` from the TEMPLATE (§0 FIRST; plain question, the one
-   fact, options with honest costs, "how much to trust this note" — it must disclose that the 11b.6 follow-up note recommended F1 = A
-   (the District Admin records it at claim approval) and the Panel chose otherwise; evidence LAST with E4 commands RUN). Committed ALONE;
-   SENT; the SENT line only once it went out ([[feedback_shown_to_panel_means_sent]]).
+   fact, options with honest costs, PQ1–PQ5 + C1–C4, "how much to trust this note" — it must disclose that the 11b.6 follow-up note
+   recommended F1 = A (the District Admin records it at claim approval) and the Panel chose otherwise; evidence LAST with E4 commands
+   RUN). Committed ALONE; SENT; the SENT line only once it went out ([[feedback_shown_to_panel_means_sent]]).
 4. The ruling transcribed as a new Trustee-ratified decision; story → next version; every AC re-read against it.
-5. ⚠ **Tasks 1–9 wait for the ruling on PQ2 and PQ3** (they change the resume rule and the admin screens). Tasks 1–3 (storage, write,
-   In Memoriam read) are independent of PQ1–PQ4 and MAY start once the DL entry is in.
+5. ⚠ **Which task waits on what:** Tasks 1, 2, 3 and 8 need only the DL entry (Task 2's ⛔ PQ-dependent part: none); **Task 5** waits on
+   PQ2; **Tasks 4 and 6** (they share `DesignationForm` and its purpose line) wait on PQ2 + PQ4; **Task 7** waits on PQ3; AC5's checklist
+   half (PQ5) waits on PQ5.
 
 ### 0.4 — The Niyamavali re-run (AI-10-1)
 
@@ -142,125 +196,222 @@ section numbers only.
 
 ## Acceptance Criteria
 
-> Written to the RECOMMENDED answers (DL* = A; PQ1 A, PQ2 A, PQ3 A, PQ4 A). ⚠ A different answer changes the ACs it names.
+> Written to the RECOMMENDED answers (DL* = A; PQ1–PQ5 A). ⚠ A different answer changes the ACs it names.
 
 **AC0 — Governance before code.** The DL entry, the routing note, its SENT line and the Panel's ruling are each committed ALONE, in
 that order, before the first code commit of the task they govern (0.3 item 5). Every status word in the records names its instrument
 (decision id, commit SHA — written AFTER `git commit`, footgun #44(c)).
 
-**AC1 — Storage (DL1 A, DL5 A).** Migration `0244_member-designations.sql` (or the next free number after `git fetch origin`; hand-written,
-journal entry only — snapshots stop at `0020`) creates `member_designations` with: RLS enabled + forced, the tenant policy of
-`member_postings` (`0031`), `GRANT SELECT, INSERT` to the app role, `GRANT SELECT` to the jobs / service role that runs the export
-(footgun #76(e) — check `twt_service`), the guard function `member_designations_guard()` (INSERT allowed; UPDATE allowed ONLY when the
-sole change is the erasure of `designation`; DELETE refused) and an index `(pariwar_id, member_id, created_at DESC, designation_id DESC)`.
-The Drizzle schema `packages/domain/src/schema/member_designations.ts` declares `designation` with `piiColumn(3, 'member_designation')`
-(`packages/domain/src/encryption/column.ts`) and is exported from the schema index. SQLSTATEs named per operation in the migration
-header (footgun #81(e)): an UPDATE of any other column → the guard's code; a cross-tenant INSERT → RLS `42501`.
+**AC1 — Storage (DL1 A, DL5 A).** Migration **`0247_member-designations.sql`** (or the next free number after re-checking `origin/main`
+AND the 13-6 branch — it holds `0244`–`0246`; hand-written, journal entry only — snapshots stop at `0020`; journal `when` greater than
+every existing entry's, 13-6's included) creates `member_designations`:
+- columns per DL1; FK `member_id` → `members.member_id` `ON DELETE CASCADE` (as `0031`); `designation` NULLABLE with
+  `CHECK (designation IS NULL OR char_length(designation) BETWEEN 2 AND 80)` and `CHECK (designation IS NULL OR designation !~ '[0-9]{7}')`
+  (the `0161` `workplace_requests_typed_name_check` backstop shape — a literal ASCII backstop, WEAKER than `hasSevenDigitRun`: `९८७६५४३`
+  or `98765 43` pass the CHECK; the app rule is authoritative, as `workplace.ts`'s own doc says of `0161`);
+- RLS ENABLED + FORCED, the two `twt_app` policies of `0031` on `pariwar_id = nullif(current_setting('app.pariwar_id', true), '')::uuid`;
+- grants: `GRANT SELECT, INSERT` to `twt_app`; `GRANT UPDATE ("designation")` to `twt_app` (column-scoped — the erasure, `0161`'s
+  shape); `GRANT SELECT` to `twt_service` (the export's jobs login — `0227` / `0241` precedent; footgun #76(e)); ⛔ DELETE granted to anyone
+  (a DELETE is refused by the missing grant, 42501 — the `0031` / `0161` posture);
+- guard `member_designations_guard()` as a `BEFORE INSERT OR UPDATE` trigger (⛔ DELETE — a trigger refusing DELETE would also fire on the
+  `ON DELETE CASCADE` from `members` that live-DB test cleanups rely on): INSERT with `designation IS NULL` refused; UPDATE allowed ONLY
+  when `OLD.designation IS NOT NULL AND NEW.designation IS NULL AND (to_jsonb(NEW) - 'designation') IS NOT DISTINCT FROM (to_jsonb(OLD) -
+  'designation')`; otherwise `RAISE … USING ERRCODE = 'integrity_constraint_violation'` (23000) — the `0164` shape;
+- index `(pariwar_id, member_id, created_at DESC, designation_id DESC)`.
+The migration header names the SQLSTATE per operation (footgun #81(e)): a NULL INSERT or any other UPDATE → 23000 (guard, before the
+CHECKs); a CHECK breach on INSERT → 23514; a DELETE or a cross-tenant INSERT → 42501.
+Domain declarations: `packages/domain/src/schema/member_designations.ts` (`designation: piiColumn(3, 'member_designation')('designation')`,
+`packages/domain/src/encryption/column.ts`) exported from the schema index; `packages/domain/src/policies/member-designations-rls.ts` (two
+`pgPolicy` with `.link(...)`, `appRole` — `member-postings-rls.ts` is the model) exported from `policies/index.ts`; a branded
+`MemberDesignationId` in `packages/domain/src/ids/index.ts` (the `PostingId` precedent).
+Inventories that must name the new table / column (each turns RED or goes stale otherwise):
+- `packages/logger/src/censor-keys.ts` — `'designation', // tier 3 (member_designations)` in `CENSOR_KEYS` (⚠ RED otherwise:
+  `packages/logger/tests/censor-derivation.test.ts` scans every `piiColumn(…)('<col>')`); a side effect wanted: any log key `designation`
+  is censored;
+- `docs/runbooks/personal-data-breach-response.md` — the appendix's "Members:" line gains `member_designations` (Task 10 / AC10).
 
-**AC2 — The rule for a valid designation (DL2 A).** One server function `isValidDesignationText` in
-`packages/domain/src/member/designation.ts` and a client mirror in `apps/mobile/lib/designation.ts`, LINE FOR LINE (the
-`isPlausibleTypedText` / `isValidTypedWorkplaceText` pair is the model, with its header saying so): NFC; strip zero-width and bidi
-control characters (U+200B–U+200F, U+202A–U+202E, U+2060–U+2064, U+FEFF — the 11b.6 CR1-P2 set, `normalisePublicName`); collapse
-whitespace; 2 to 80 characters after that; at least one letter (`\p{L}`); ⛔ a URL, ⛔ an email, ⛔ only digits / punctuation. The STORED
-value is the normalised text. ⛔ Truncation (a refusal, never a cut — footgun #58(a): never inside a Devanagari cluster). Legs: invisible-only,
-bidi-wrapped, joiner-only, digits-only, a URL, 1 and 81 characters, a Devanagari value with matras and conjuncts (`प्रधानाध्यापक`) at
-exactly 80 code points.
+**AC2 — The rule for a valid designation (DL2 A).** One server function `isValidDesignationText` + `normaliseDesignationText` in
+`packages/domain/src/member/designation.ts`, and a client mirror in `apps/mobile/lib/designation.ts`, RULE FOR RULE (the workplace pair is
+the model; ⛔ "line for line" — the client writes the filler characters literally). The shared cases live in a pure data module both
+suites import by relative path (e.g. `packages/contracts/tests/fixtures/designation-cases.ts` — `apps/mobile` does ⛔ depend on
+`@twt/domain`), limited to ASCII and Devanagari digits (the client folds only those — `apps/mobile/lib/workplace.ts` `asciiDigits`; the
+server's `foldDigitsToAscii` folds every `\p{Nd}`); a non-Devanagari-digit leg runs server-side only. The rule,
+in order (⭐ the strip is a TEST, ⛔ a transform — `apps/api/src/modules/kyc/name-render.ts` `normalisePublicName` and its recorded
+`प्रज्‍ञा` → `प्रज्ञा` bug are the reason; the domain cannot import that API file, so copy its character classes):
+1. `normaliseDesignationText` (what is STORED): NFC; trim invisibles and whitespace from the EDGES only; remove bidi
+   embedding/override/isolate controls U+202A–U+202E and U+2066–U+2069 everywhere; collapse runs of whitespace to one space. ⛔ ZWJ
+   (U+200D) / ZWNJ (U+200C) inside a word are KEPT — they select half-form vs conjunct in Devanagari.
+2. `isValidDesignationText` on the normalised value: 2 to 80 **code points** (`[...s].length`, the DB's `char_length`); on a COPY with
+   the workplace `INVISIBLE_RE` class (`[\p{Cf}\p{M}ᅟᅠㅤﾠ⠀]`) removed, something visible remains AND at least
+   one letter (`\p{L}`); ⛔ a seven-digit run — by CALLING `hasSevenDigitRun` (`packages/domain/src/member/workplace.ts`, ONE function;
+   the client mirrors its line); ⛔ a URL — `URL_RE = /(https?:\/\/|www\.)\S/i`; ⛔ an email — `EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/`
+   (Hermes-safe — ⛔ lookbehind; ⛔ detector exists in the repo today; written once in the domain file and copied line for line into
+   `apps/mobile/lib/designation.ts`).
+⛔ Truncation (a refusal, never a cut — footgun #58(a)). Legs (both sides): invisible-only; bidi-wrapped (stored without the controls);
+joiner-only; **a ZWJ inside `प्रज्‍ञा` survives in the stored value**; digits-only; a seven-digit run; a URL (`https://…`, `www.…`); an
+email (`a@b.in`); 1 and 81 code points refused, 2 and 80 accepted — the 80 built as `('प्रधानाध्यापक' + ' ').repeat(5)` (70 code points)
+`+ 'क'.repeat(10)` = 80, with `'क'.repeat(11)` as the 81 control (build every INVISIBLE / CONTROL character with `String.fromCharCode` —
+Trap 7; visible Devanagari may be literal). `apps/mobile` already calls `.normalize('NFKD')` / `('NFKC')` in production code
+(`lib/phone-normalize.ts`, `lib/known-people.ts`, `lib/nominee-links.ts`), so Hermes supports it; the client keeps the NFC line — confirm a
+Devanagari conjunct survives it on the emulator (Task 9).
 
-**AC3 — The write and read routes (DL3 A, DL8 A).** `POST /api/v1/member/designation` (member session; `Idempotency-Key` header as the
-posting route; per-member write rate limit as the posting route) body `MemberDesignationRequest` `{ designation: string }` `.strict()`
-(contract `packages/contracts/src/members/designation.ts`, size bound only — `z.string().max(1000)`, the `TypedText` precedent; the RULE is
-AC2's, server-side, answering `422 designation.invalid`). In ONE scope transaction: `claimDomain.isDeathReportStanding` → `409
-designation.death_reported` (by call — `apps/api/tests/unit/erasure-and-death-report-fence.test.ts` stays green UNEDITED), then INSERT;
-COMMIT, then the idempotency result is recorded ([[project_idempotent_write_handler_shape]]), then ONE audit line (action minted in the
-DL entry; ⛔ the text in its context). Answers `201 { designation }`. `GET /api/v1/member/designation` → `200 { designation: string |
-null }` (the newest row; `null` when none or erased), `Cache-Control: private, no-store`. Both in `openapi/v1.yaml`
-(`pnpm contracts:check-openapi-determinism`); the api-client gains `memberAuth.designation(signal?)` / `memberAuth.saveDesignation(body,
-idempotencyKey)`. ⛔ Domain event (⛔ consumer exists — a write-only event is footgun #7's tell). Per-outcome table, each row traced to
-its guard (footgun #89(b)):
+**AC3 — The write and read routes (DL3 A, DL8 A).** In `apps/api/src/modules/life-events/`: `POST /api/v1/member/life-events/designation`
+(member session; `Idempotency-Key` header; per-member write rate limit as the posting route — `routes.ts` `config.rateLimit` with
+`perMemberKey`, `hook: 'preHandler'`), body `MemberDesignationRequest` `{ designation: string }` `.strict()` (contract
+`packages/contracts/src/members/designation.ts`, size bound only — `z.string().max(1000)`, the `TypedText` precedent; the RULE is AC2's,
+server-side); `MemberDesignationResponse` `{ designation: string | null }` `.strict()` serves both routes, and the replay `safeParse`s the
+stored body against it (as the posting route does with `LifeEventsSummaryResponse`); the idempotency key prefix is
+`life_events.designation_update:${pariwarId}:${memberId}:${key}` (⛔ the posting prefix). The order is `updatePosting`'s, exactly (`life-events/handlers.ts`): (1) the idempotency claim, BEFORE any transaction; (2)
+the scope transaction; (3) `assertMemberExistsAndNotTerminal` — member exists → `claimDomain.lockAndReadDeathReport(scopeTx.client, …)`
+(the claim-intake lock FIRST; ⛔ take any other advisory lock before it; ⛔ a bare `isDeathReportStanding`) → terminal state; (4) the AC2
+rule; (5) INSERT; (6) COMMIT; (7) `recordResult` ([[project_idempotent_write_handler_shape]]); (8) ONE audit line — action minted in the
+DL entry and added to the `AuthAuditEventType` union in `apps/api/src/audit/audit-sink.ts` (⛔ the text in its context). ⛔ Posting lock
+(⛔ posting row touched); ⛔ domain event (⛔ consumer — a write-only event is footgun #7's tell). Answers `200 { designation }` (the
+posting route answers 200 and the idempotency store keeps only the body — a 201 would replay as 200). `GET
+/api/v1/member/life-events/designation` → `200 { designation: string | null }` (the newest row; `null` when none or erased), `Cache-Control:
+private, no-store`. OpenAPI (`packages/contracts/scripts/emit-openapi.ts`): register `MemberDesignationRequest` /
+`MemberDesignationResponse` as components (the member-language block registers components only); ⛔ life-events path is in the spec today
+(the posting route is undocumented) — if paths are wanted, the `MemberJoiningNextStepResponse` `registerPath` block is the path model and
+these become the first life-events paths; then `pnpm contracts:emit-openapi`; ⛔ hand-edit `openapi/v1.yaml`; `pnpm contracts:check-openapi-determinism` verifies. api-client (the
+`createMemberAuthClient` shape, `packages/api-client/src/index.ts`): `lifeEventsDesignation(signal?)` and
+`lifeEventsUpdateDesignation(input, { idempotencyKey })` (the `lifeEventsUpdatePosting` signature). Per-outcome table, each row traced to its
+guard (footgun #89(b)):
 
 | Caller / world | Answer | Answered by |
 |---|---|---|
 | ⛔ session | 401 | `requireMemberSession` (valid body sent — footgun #67(g)) |
-| body fails the contract (extra key, ⛔ string) | 400 | zod, before the preHandlers |
-| rule fails (AC2) | 422 `designation.invalid` | handler |
-| a death report stands | 409 `designation.death_reported` | handler (the ONE predicate) |
-| same `Idempotency-Key` replayed | the first answer, ⛔ a second row | idempotency store |
-| valid | 201, one row | handler |
+| rate limit exceeded | 429 | `config.rateLimit` preHandler |
+| body fails the contract (extra key, ⛔ string, > 1000) | 400 | zod, before the handler |
+| ⛔ `Idempotency-Key` | 400 `life_events.idempotency_key_required` | `requireIdempotencyKey` |
+| same key, first call still running | 409 `life_events.idempotency_in_progress` | idempotency claim |
+| same key replayed after success | the first answer, ⛔ a second row | idempotency store |
+| member not found | 409 `life_events.member_not_found` | `assertMemberExistsAndNotTerminal` |
+| a death report stands | 409 `life_events.death_reported` | same guard — `lockAndReadDeathReport` |
+| member terminal | 409 `life_events.member_terminal` | same guard |
+| rule fails (AC2) | 422 `life_events.designation_invalid` | handler |
+| valid | 200, one row | handler |
 | member in ANOTHER Pariwar's row | invisible | RLS + `pariwar_id` |
 
 **AC4 — The signup step (DL3 A; PQ2 A; PQ4 A).** `apps/mobile/app/(signup)/designation.tsx` + a shared
 `apps/mobile/components/designation/DesignationForm.tsx`: title, body, retired hint, purpose line, one text field (label `field_label`,
-`autoCapitalize` off, `maxLength` ⛔ set — AC2 refuses), *Continue* enabled only by a client-valid value; the server's 422 shows
-`error_invalid`, a 409 / 5xx / network failure shows `save_failed` (spoken once — the 3.15b helper; focus kept on the field —
-3.15a's rule); prefilled from `GET` when a value exists (a returning person). Saved ⇒ `router.replace('/(signup)/nominees')` (inline
-literal — typed routes). `WIZARD_STEPS` gains `'designation'` after `'workplace'`; `workplace.tsx`'s `onSaved` goes to
-`'/(signup)/designation'`. Copy: a new namespace `designation` registered in `packages/i18n/src/catalog.ts`, hi + en, keys as approved at
-PQ4 (parity: `pnpm i18n:check`); the screen and the namespace file added to `microcopy.yaml` `copy_globs` (footgun #22(a): read the
-list, ⛔ the header) and every tone regex run over the new values (#88(c)).
+`autoCapitalize` off, `maxLength` ⛔ set — AC2 refuses), *Continue* (`designation:continue`) enabled only by a client-valid value. Errors
+map through ONE helper `designationErrorKey(err)` exported from `apps/mobile/lib/designation.ts`: 422 → `error_invalid`;
+`lifeEventsDeathReportedKey(err)` when non-null (the 409 `life_events.death_reported` → `common:lifeEvents.error_death_reported`,
+unchanged); any other 4xx / 5xx / network failure → `save_failed`. ⭐ Only that lib file imports `death-report-copy` — the screens and the
+component do ⛔ (the import path trips the microcopy `report` rule in any `code_globs` file; the lib file stays out of `code_globs`, as
+every current importer — `WorkplacePicker.tsx`, `(life-events)/address.tsx`, `medical.tsx`, `(withdrawal)/index.tsx` — already is). The
+message is spoken once by `announce()`
+(`apps/mobile/lib/announce.ts`, 3.15b), focus kept on the field (3.15a, `3-15a-assisted-step-error-spoken-once-and-focus-kept.md`);
+prefilled from `GET` when a value exists (a returning person). Saved ⇒ `router.replace('/(signup)/nominees')` (inline literal — typed
+routes). `WIZARD_STEPS` gains `'designation'` after `'workplace'`; `workplace.tsx`'s `onSaved` goes to `'/(signup)/designation'`.
+⚠ RED on this change, update in the same commit: `apps/mobile/tests/unit/workplace.test.ts` "sits between kyc and nominees" — its title
+and its `toEqual([...WIZARD_STEPS])` array (footgun #90(b)). Copy: a new namespace `designation` — registered in
+`packages/i18n/src/catalog.ts` (the imports, both `en` / `hi` maps AND `KNOWN_NAMESPACES` — `catalog-registration.test.ts` checks the
+third list) and declared `"member-facing"` in `packages/i18n/locales/classification.json` (the `workplace` / `nominee_link` precedent);
+hi + en, keys as approved at PQ4 (parity: `pnpm i18n:check`). Microcopy (`microcopy.yaml` — read the LISTS, ⛔ the header, footgun
+#22(a)): `packages/i18n/locales/{hi,en}/designation.json` go in `copy_globs`; the `.tsx` screens and the component go in `code_globs`
+(`.tsx` files *"stay OUT of copy_globs"* — `(signup)/assisted.tsx` is the precedent); every tone regex run over the final values
+(#88(c)). `apps/mobile/` changes ⇒ a `friction-budget.md` disposition row for THIS step (the gate fires on any `apps/mobile/` diff —
+`scripts/friction-budget/lib.ts`; footgun #64(f)).
 
-**AC5 — Returning to joining (PQ2 A; 3.18).** `getJoiningNextStep` (`packages/domain/src/member/joining-next-step.ts`) returns
+**AC5 — Returning to joining (PQ2 A; 3.18; PQ5 A).** `getJoiningNextStep` (`packages/domain/src/member/joining-next-step.ts`) returns
 `'designation'` after the workplace check and before `nominees` when the member has ⛔ row in `member_designations` with a non-null value
-(an erased value cannot occur in a not-joined state — RTBF needs `withdrawn` / `terminated`, footgun #59(a)). The three lockstep lists
-gain it in the same position: `JOINING_NEXT_STEPS`, `MEMBER_JOINING_NEXT_STEPS` (`packages/contracts/src/members/joining-next-step.ts`),
-`FINISH_JOINING_HREFS` (`apps/mobile/components/fee/JoiningFeeHomeCard.tsx`); their lockstep tests
+(an erased value cannot occur in a not-joined state — erasure moves the member to `anonymized`, for which `getJoiningNextStep` returns
+`null`). The three lockstep lists
+gain it in the same position: `JOINING_NEXT_STEPS`, `MEMBER_JOINING_NEXT_STEPS` (`packages/contracts/src/members/joining-next-step.ts` —
+⇒ re-emit OpenAPI, AC3), `FINISH_JOINING_HREFS` (`apps/mobile/components/fee/JoiningFeeHomeCard.tsx`); their lockstep tests
 (`apps/api/tests/unit/joining-next-step-lockstep.test.ts`, `packages/contracts/tests/members-joining-next-step.test.ts`,
-`apps/mobile/tests/unit/joining-fee-home-card.test.ts`) updated. ⛔ `evaluateLockInGate` change. ⚠ The field-worker joining checklist
-(13.3f — `packages/domain/src/member-attribution/read.ts`, `packages/contracts/src/field-workers/self.ts` `workplaceGiven`) is ⛔ changed:
-showing a worker whether a person gave a designation is a disclosure to the worker ⇒ recorded as `3.20-D1` (AC10), ⛔ built.
-⚠ If PQ2 = B: ⛔ AC5 change (the step is optional, like `whatsapp`, ⛔ resumed); AC4 gains `not_now`.
+`apps/mobile/tests/unit/joining-fee-home-card.test.ts`) stay green once all lists move together — and the card test's hand-listed
+`STEPS` table gains a `['designation', 'pending-fee']` row (it would ⛔ go red without it, but would ⛔ cover the step either). ⚠ RED on this
+change, update in the same commit: `packages/domain/tests/integration/member/joining-next-step.spec.ts` — `seedFixture` gains a
+`designation` flag (included in `ALL`); the WALK and EDGES tables' rows that have a posting but no designation now expect
+`'designation'`; add a WALK row "a posting, no designation ⇒ designation" and an EDGE row "only the designation missing ⇒ designation";
+the "lockstep with the gate" leg's `['workplace','payment']` gains `'designation'`. ⛔ `evaluateLockInGate` change. The field-worker joining
+checklist (13.3f — `packages/domain/src/member-attribution/read.ts` `workplaceGivenSql`, `packages/contracts/src/field-workers/self.ts`
+`workplaceGiven`): ⛔ changed until PQ5 rules; if PQ5 = A, Task 5 adds a `designationGiven` line there in the same shape (contract,
+read, the worker's screen and copy as ruled) and the 13.3f lockstep leg in `joining-next-step.spec.ts` moves with it (`next === 'payment'
+⇒ all four` → all five, a `designation` key in its `toEqual`). ⚠ If PQ2 = B: ⛔ AC5 change (the step is optional, like `whatsapp`, ⛔ resumed); AC4 gains `not_now`; PQ5 falls away.
 
 **AC6 — Life Events (DL4 A).** `apps/mobile/app/(life-events)/designation.tsx` renders `DesignationForm` with the current value prefilled,
-save ⇒ `life_events.saved` and back; a row `life_events.row` on `(life-events)/index.tsx`. The 409 `designation.death_reported` shows the
-copy Life Events already shows for `life_events.death_reported` (reuse the key — ⛔ new words). `apps/mobile/` new files ⇒ a
-`friction-budget.md` disposition row (footgun #64(f)).
+save ⇒ `life_events.saved` and back; a card on `(life-events)/index.tsx` with `label: life_events.row`, `desc: life_events.desc` and
+`recorded: undefined` (status line hidden — the known-people card's pattern; ⛔ `LifeEventsSummaryResponse` change). The 409
+`life_events.death_reported` shows `common:lifeEvents.error_death_reported` through `lifeEventsDeathReportedKey` (unchanged — DL8 A
+reuses the code). The friction-budget row of AC4 covers this screen too.
 
-**AC7 — The In Memoriam read (`-627` item 14; DL7 A).** `packages/domain/src/pool/public-read.ts` gains `DECEASED_DESIGNATION(now)`:
-the newest `member_designations.designation` for `"claims"."deceased_member_id"` in `"claims"."pariwar_id"` with `created_at <=
-COALESCE(DRIVE_CLOSED_AT(now), now)`, ordered `created_at DESC, designation_id DESC LIMIT 1`, ⛔ aliasing `pools` / `claims`. Its doc
-cites `-625` Q3 / `-627` item 14 / this story and says it uses the district's instant (change one, check the other).
-`InMemoriamRollEntry` gains `designation: string | null`; `listInMemoriamRoll` selects it; the 11b.6 source fence
-(`in-memoriam-roll-source-fence.test.ts`) adds the fragment to its presence list and STILL fails on the word `members` (the new table's
-symbol `memberDesignations` does ⛔ match its regex — verify). The handler (`apps/api/src/modules/public-pages/handlers.ts`, the
-`inMemoriam` map) passes it through `normalisePublicName` and spreads it only when non-empty — the workplace's exact pattern — replacing
-the *"⛔ no storage yet; row `3-20` owes the read"* comment with a dated line. An `[anonymized]` member's whole entry is already dropped by
-the name sentinel; an erased designation (NULL) is absent. ⛔ Contract, render or page change (`in-memoriam.ts`'s `designation` stays
-`z.string().min(1).optional()`; its doc comment and the matrix description `public-vs-private-matrix.yaml` `in-memoriam` `designation`
-get DATED lines — *"filled from `member_designations` by row `3-20`"* — ⛔ rewritten).
+**AC7 — The In Memoriam read (`-627` item 14; DL7 A).** `packages/domain/src/pool/public-read.ts` gains `DECEASED_DESIGNATION(now)`,
+written exactly as `DECEASED_WORKPLACE_NAME(now)`: `FROM ${memberDesignations} d WHERE d.member_id = "claims"."deceased_member_id" AND
+d.pariwar_id = "claims"."pariwar_id" AND d.created_at <= COALESCE(${DRIVE_CLOSED_AT(now)}, ${now}) ORDER BY d.created_at DESC,
+d.designation_id DESC LIMIT 1` — ⛔ aliasing `pools` / `claims`. Its doc cites `-625` Q3 / `-627` item 14 / this story and says it uses the
+district's instant (change one, check the other). `InMemoriamRollEntry` gains `designation: string | null`; `listInMemoriamRoll` selects
+it. The 11b.6 source fence (`packages/domain/tests/pool/in-memoriam-roll-source-fence.test.ts`) adds `${ROOT_FILE}#DECEASED_DESIGNATION`
+to its presence list; its `members` regex `(?<![\w$])members(?![\w$])` does ⛔ match `member_designations` / `memberDesignations` (verified
+at v1.1). The handler (`apps/api/src/modules/public-pages/handlers.ts`, the `inMemoriam` map) passes it through `normalisePublicName` and
+spreads it only when non-empty — the workplace's exact pattern — replacing the *"⛔ no storage yet; row `3-20` owes the read"* comment with
+a dated line. An `[anonymized]` member's whole entry is already dropped by the name sentinel; an erased designation (NULL) is absent. ⛔
+Contract, render or page change (`in-memoriam.ts`'s `designation` stays `z.string().min(1).optional()`; its doc comment and the matrix
+description `public-vs-private-matrix.yaml` `in-memoriam` `designation` get DATED lines — *"filled from `member_designations` by row
+`3-20`"* — ⛔ rewritten; `pnpm pii:check` reads that matrix).
 
-**AC8 — The staff screens (PQ3 A).** (i) The identity-check detail (`packages/contracts/src/members/identity-check.ts` — the detail's
-posting object or a sibling `designation: string | null`; the API detail read; `apps/admin/src/modules/identity-checks/IdentityCheckDetailPage.tsx`
-— a line beside the posting line) shows the CURRENT designation; it obeys `-504`'s rule as the detail does (shown only while a check is
-awaited and every field can be read — the designation is ⛔ a reason to withhold the identity; its absence shows `noDesignation`). (ii) The
-death-claim membership check (`MembershipCheckControl.tsx`, beside `latest_posting_district`; its preview contract and read) shows the
-designation as at the same instant as that district. Admin copy (English, the admin's `i18n-en.ts` files) approved by BigDev. ⛔ Any
-other staff screen (PQ3 B is ⛔ built). ⚠ Each new contract key on an existing `.strict()` response: every fixture changes
-([[project_contracts_tests_outside_tsc]]).
+**AC8 — The staff screens (PQ3 A).** (i) The identity-check detail: `packages/contracts/src/members/identity-check.ts` gains a SIBLING of
+`posting` — `designation: z.string().nullable()` (⛔ inside the `.strict()` `posting` object, which is `null` when there is no posting row);
+the domain read `memberDomain.readIdentityCheckDetail` (`packages/domain/src/member/identity-validation.ts`) and the API `getDetail`
+(`apps/api/src/modules/identity-checks/handlers.ts`) return the CURRENT designation **for every member, as `posting` is** — `-504`'s
+rule as built withholds only `identity` and `masked_mobile` while a check is not awaited, and the posting (hence the designation beside
+it) is shown to every member; `null` when there is none or it was erased; `IdentityCheckDetailPage.tsx` renders a line beside the posting
+line (its `.filter(Boolean)` join), with `noDesignation` when `null` (the `noPosting` precedent, `identity-checks/i18n-en.ts`). (ii) The
+death-claim membership check: `MembershipCheckPreviewResponse` (`packages/contracts/src/claims/membership-check.ts`, `.strict()` + `superRefine`)
+gains `latest_designation: string | null`, read with `getMemberDesignationLatest` beside `latest_posting_district` (which is the member's
+latest posting, resolved by the preHandler — `claims.nominee-name-check.routes.ts` / `claims.membership-check.handlers.ts`; DL8 freezes
+the member's own writes once a report stands, so "latest" is "as at the report" for the member's own entries); `MembershipCheckControl.tsx`
+(`apps/admin/src/modules/claim-verification/`) renders it. Admin copy (English, each module's `i18n-en.ts`) approved by BigDev; the admin
+microcopy gate scans `apps/admin/src/**` copy, test ids AND comments — "report" is banned there ([[project_microcopy_gate_scans_admin_code]]).
+⛔ Any other staff screen. ⚠ Each new key on a `.strict()` response breaks fixtures at test time
+([[project_contracts_tests_outside_tsc]]): `packages/contracts/tests/claims-membership-check.test.ts`,
+`apps/api/tests/integration/claims/membership-check.spec.ts`, `apps/admin/tests/membership-check.test.tsx`, and the identity-check
+contract / API / admin tests (grep `posting:` in each `tests/`).
 
-**AC9 — Data rights (DL5 A, DL6 A).** Export: `assemble.ts` reads `member_designations` for the member (newest first) and maps
-`profile.designations: { designation: string | null, givenOn: 'YYYY-MM-DD' }[]` (IST date); `ProfileSection` gains the strict array;
-the `apps/jobs/tests/data-export.test.ts` strict-parse fixtures updated; a live leg proves the jobs role can SELECT the table (run as the
-jobs role, ⛔ superuser — #76(e), #83(b)). Erasure: `anonymizeMember` (`packages/domain/src/member/anonymize.ts`) erases every
-`member_designations` row's text for the member in the same transaction (DL5's chosen form); its doc-block's retained/erased list gains the
-line; a live leg seeds the rows the way production writes them (#70(e)), runs `anonymizeMember` on a `withdrawn` member and proves the
-text gone and the guard refusing any other UPDATE.
+**AC9 — Data rights (DL5 A, DL6 A).** Export: a NEW exported read `readMemberDesignations` in `packages/domain/src/data-export/assemble.ts`
+(the `readPartnerOfferInterests` shape — its own function so the jobs-login leg runs exactly it), OLDEST first (`asc(createdAt),
+asc(designationId)`), mapped to `profile.designations: { designation: string | null, recordedAt: Iso8601Datetime }[]`; `ProfileSection`
+(`packages/contracts/src/data-export/data-export.ts`, `.strict()`) gains the strict array; `apps/jobs/src/data-export.ts` strict-parses it
+unchanged. `apps/jobs/tests/data-export.test.ts` is a LIVE-DB test (it seeds SQL and runs `runDataExportBuild`) — it stays green when
+`assemble.ts` and `ProfileSection` change together; add a seeded designation to it. Jobs-login leg: copy
+`packages/domain/tests/integration/data-export/partner-offer-interests.spec.ts`'s TR34 shape — `CREATE ROLE … NOLOGIN BYPASSRLS IN ROLE
+twt_app, twt_service`, `SET LOCAL ROLE`, call `readMemberDesignations`, then revoke SELECT from BOTH roles inside a savepoint and expect
+42501 (#76(e), #83(b)) — that proves the read touches `member_designations`; add the control that makes the `twt_service` GRANT
+load-bearing: revoke from `twt_app` ONLY and expect the read still to succeed. ⚠ Roster Row 26 (the production jobs login's role) is OPEN —
+the leg proves the GRANT, ⛔ production. Erasure: `anonymizeMember` (`packages/domain/src/member/anonymize.ts`) sets every
+`member_designations.designation` for the member to NULL in the same transaction (one statement, WHERE `pariwar_id` AND `member_id` AND
+`designation IS NOT NULL` — the `workplace_requests` statement's filter; without it the strict guard would abort a re-run on already-erased
+rows); its doc-block's retained/erased list gains the line. ⚠ RED on this
+change, update in the same commit: `packages/domain/tests/member/rtbf-anonymize.test.ts` — `toHaveLength(39)` → 40, `new
+Set(tables).size).toBe(36)` → 37, the no-claims leg's `toHaveLength(35)` → 36, `memberDesignations` added to the table list, each comment
+gaining the house *"Story 3.20 — N → N+1: `member_designations`"* line; plus a statement-shape leg modelled on the 6.36a
+`workplace_requests` leg (the SET, the WHERE on `pariwar_id`, `member_id` and `designation IS NOT NULL`). A live leg seeds rows the way production writes them
+(#70(e)), runs `anonymizeMember` on a `withdrawn` member and proves the text gone, the row kept, and the guard refusing any other UPDATE
+(23000) and a second write of a non-null value onto an erased row.
 
-**AC10 — Records at landing (each records commit alone).** `architecture.md` §2.7 dated line (DL1); `deferred-work.md`: `11b.6-D4`'s
-READ half DISCHARGED by this row (⛔ deleted — [[feedback_closure_language_precision]]); `3.20-D1` (the 13.3f checklist — observation;
-owner BigDev; trigger: before field-worker registration goes live, Row 48); `3.20-D2` only if DL4 ≠ A; the field-worker draft remains
-row `13-9`'s (its row block already carries the note — ⛔ re-written); roster: DL9's new row (minted by the DL entry) and a Row 17 dated
-line (designation now filled; still behind `IN_MEMORIAM_ENABLED`); the sprint ledger entry. Merged ≠ live.
+**AC10 — Records at landing (each records commit alone).** `architecture.md` §2.7 dated line (DL1 — naming the amended directory-model
+sentence) and §2.12 dated line (DL5 — the Tier 3 retention departure); `deferred-work.md`: a dated line under `11b.6-D4` — *"the re-homed
+read: DISCHARGED by row `3-20`, <SHA>"* (⛔ "closed by decision", ⛔ deleted — [[feedback_closure_language_precision]]) and the same on row
+`3-20`'s OWES line; `3.20-D2` only if DL4 ≠ A; the field-worker draft remains row `13-9`'s (its row block already carries the note — ⛔
+re-written); roster: DL9's new row (minted by the DL entry) and dated lines on Rows 73 (f) / 74 (j) (the roll's line now carries a
+designation; still behind `IN_MEMORIAM_ENABLED`); the breach runbook's "Members:" line; the sprint ledger entry. Merged ≠ live.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 (governance FIRST — AC0)** — 0.1 DL entry · 0.2/0.3 routing note, SENT, ruling recorded · 0.4 Niyamavali re-run. Before
-  each governance commit: `git fetch origin`, `git worktree list`, `git show <each story branch>:.decision-log.md | grep -m1 '^### Decision'`
-  (13-6 is live beside this row) — take the next free id.
-- [ ] **Task 1 — storage (AC1)**: migration + journal, schema file + index export, RLS / grants / guard / index. Live legs: INSERT,
-  other-column UPDATE refused, DELETE refused, cross-tenant refused, erasure UPDATE allowed.
-- [ ] **Task 2 — the rule + routes (AC2, AC3)**: domain `designation.ts` (`isValidDesignationText`, `recordMemberDesignation`,
-  `getMemberDesignationLatest`, `getMemberDesignationAt(db, …, instant)` for AC8 (ii)); contract + index export; route + handler (model:
-  `apps/api/src/modules/life-events/handlers.ts` `updatePosting` — its lock, idempotency and audit order); OpenAPI; api-client; the
-  login-wall walk covers it (session-guarded ⇒ ⛔ allow-list edit).
+- [ ] **Task 0 (governance FIRST — AC0)** — 0.1 DL entry · 0.2/0.3 routing note (PQ1–PQ5, C1–C4), SENT, ruling recorded · 0.4 Niyamavali
+  re-run. Before each governance commit: `git fetch origin`, `git worktree list`, `git show <each local and remote story branch>:.decision-log.md
+  | grep -m1 '^### Decision'` AND a grep for the highest id (13-6's log is not in date order at its head) — take the next free id.
+- [ ] **Task 1 — storage (AC1)**: migration + journal, schema file + index export, policy file + index export, branded id, RLS / grants /
+  guard / CHECKs / index, `CENSOR_KEYS`. Live legs in `packages/domain/tests/integration/rls/member-designations-policy-regression.spec.ts`:
+  INSERT; a NULL INSERT refused (23000); other-column UPDATE refused (23000); erasure UPDATE allowed; un-erase refused; DELETE refused
+  (42501); cross-tenant INSERT refused (42501) and cross-tenant read empty — run the tenant legs as `twt_app` AND confirm they fail without
+  the policy (#83(b), #87); the CHECKs (1 / 81 code points, a seven-digit run) refused (23514) by a raw INSERT as superuser.
+- [ ] **Task 2 — the rule + routes (AC2, AC3)**: domain `designation.ts` (`normaliseDesignationText`, `isValidDesignationText`,
+  `recordMemberDesignation`, `getMemberDesignationLatest`); contract + index export; the two routes + handlers in `life-events/` (the
+  `updatePosting` order); audit union; `emit-openapi.ts` + re-emit; api-client; the login-wall walk covers it (session-guarded ⇒ ⛔
+  allow-list edit — `apps/api/tests/integration/login-wall.spec.ts` walks `getCollectedRoutes`).
 - [ ] **Task 3 — the In Memoriam read (AC7)**: fragment, entry type, select, handler map, fence presence list, dated comments. Update the
   domain exact-shape leg (`packages/domain/tests/integration/pool/in-memoriam-roll.spec.ts` "the name ciphertext, the district, ⛔ no
   workplace and ⛔ no date by default" — its `toEqual` gains `designation: null`) and add legs modelled on its workplace legs: a value
@@ -268,20 +419,25 @@ line (designation now filled; still behind `IN_MEMORIAM_ENABLED`); the sprint le
   value is absent; another Pariwar's row is ⛔ read. API leg (`apps/api/tests/integration/public-pages/in-memoriam.spec.ts`): seeded
   designation on the wire; a bidi / zero-width-wrapped value normalised (the CR1-P2 leg's shape); exact bodies updated. Seed the roll
   gate ON (`IN_MEMORIAM_ENABLED`) or every leg is vacuous (footgun #12).
-- [ ] **Task 4 — the signup step (AC4)**: screen, component, `WIZARD_STEPS`, `workplace.tsx` next route, copy namespace + catalog +
-  microcopy globs. Mobile tests: the progress header counts it; Continue disabled until valid; 422 / 409 / network copy; prefill; the
-  next route. ⚠ Make the test `t` return locale-distinct words and check the tamagui mock carries the a11y props asserted (#71(d)).
-- [ ] **Task 5 — resume (AC5)** — only if PQ2 = A.
-- [ ] **Task 6 — Life Events (AC6)** + friction-budget disposition.
+- [ ] **Task 4 — the signup step (AC4)** — after PQ2 + PQ4: screen, component, `WIZARD_STEPS` + `workplace.test.ts`, `workplace.tsx`
+  next route, copy namespace + catalog (three lists) + classification + microcopy globs, friction-budget row. Mobile tests: the progress
+  header counts it; Continue disabled until valid; 422 / 409 death-reported / other 409 / network copy; prefill; the next route. ⚠ Make the
+  test `t` return locale-distinct words and check the tamagui mock carries the a11y props asserted (#71(d)).
+- [ ] **Task 5 — resume (AC5)** — only if PQ2 = A: the domain rule, three lists, the lockstep tests, the `joining-next-step.spec.ts`
+  tables, the card test's `STEPS` row; the checklist line only if PQ5 = A.
+- [ ] **Task 6 — Life Events (AC6)** — after PQ2 + PQ4.
 - [ ] **Task 7 — staff screens (AC8)** — only as PQ3 rules.
-- [ ] **Task 8 — data rights (AC9)**.
-- [ ] **Task 9 — verification**: `pnpm turbo lint` + `pnpm turbo test` before the PR ([[feedback_run_turbo_lint_and_test_before_pr]]);
-  `pnpm --filter @twt/api typecheck` (4 GB); live-DB suites ([[index_ci_and_db_tests]]); `pnpm contracts:check-openapi-determinism`;
-  `pnpm i18n:check`; `pnpm microcopy:test` + `pnpm microcopy:check` (root gates outside turbo — [[project_ci_root_gates_and_ubuntu_runner]]);
-  the friction-budget gate; mutants on every load-bearing leg, each paired with the leg it turns RED (say "proven RED" only for legs
-  actually mutated — [[feedback_say_proven_red_only_for_legs_actually_mutated]]); the emulator pass yourself
-  ([[feedback_run_emulator_pass_without_asking]]): join → workplace → designation → nominees; kill mid-step → "Continue joining" lands on
-  designation; Life Events change; TalkBack non-blocking (`-568`).
+- [ ] **Task 8 — data rights (AC9)**: `readMemberDesignations`, `ProfileSection`, the jobs test seed, the jobs-login leg, the anonymize
+  statement + its unit counts + live leg.
+- [ ] **Task 9 — verification (cross-cutting, AC1–AC9)**: `pnpm turbo lint` + `pnpm turbo test` before the PR ([[feedback_run_turbo_lint_and_test_before_pr]]);
+  `pnpm --filter @twt/api typecheck` (4 GB) and each touched package's typecheck after writing tests
+  ([[feedback_typecheck_after_writing_tests]]); live-DB suites ([[index_ci_and_db_tests]]); `pnpm contracts:check-openapi-determinism`;
+  `pnpm pii:check`; `pnpm i18n:check`; `pnpm microcopy:test` + `pnpm microcopy:check` (root gates outside turbo —
+  [[project_ci_root_gates_and_ubuntu_runner]]); the friction-budget gate; mutants on every load-bearing leg, each paired with the leg it
+  turns RED (say "proven RED" only for legs actually mutated — [[feedback_say_proven_red_only_for_legs_actually_mutated]]); the emulator
+  pass yourself ([[feedback_run_emulator_pass_without_asking]]): join → workplace → designation (a Devanagari value with a conjunct; the
+  NFC line on Hermes) → nominees; kill mid-step → "Continue joining" lands on designation; Life Events change; TalkBack non-blocking
+  (`-568`).
 - [ ] **Task 10 — records (AC10)** at review / landing.
 
 ## Dev Notes
@@ -289,28 +445,43 @@ line (designation now filled; still behind `IN_MEMORIAM_ENABLED`); the sprint le
 ### What exists (read before editing — current state, change, keep)
 
 - **Wizard** — `apps/mobile/lib/wizard-steps.ts`: `['tc','assisted','kyc','workplace','nominees','medical','whatsapp','payment']`; the
-  header `(signup)/_layout.tsx` computes "Step N of M" from it (a skipped step is ⛔ taken off the count). Typed routes refuse computed
-  hrefs ⇒ each screen hard-codes its next route. `(signup)/workplace.tsx` is 18 lines: `<WorkplacePicker submitLabel onSaved={() =>
-  router.replace('/(signup)/nominees')} />` — CHANGE only the literal. KEEP the picker untouched (shared with Life Events).
+  header `(signup)/_layout.tsx` computes "Step N of M" from it with `indexOf` / `length`. Typed routes refuse computed hrefs ⇒ each screen
+  hard-codes its next route. `(signup)/workplace.tsx` is 18 lines: `<WorkplacePicker submitLabel onSaved={() =>
+  router.replace('/(signup)/nominees')} />` — CHANGE only the literal. KEEP the picker untouched (shared with `(life-events)/posting.tsx`).
 - **Resume (3.18)** — `getJoiningNextStep`: state ∈ `pending-kyc` / `pending-fee`; tc → assisted/kyc → workplace (`getMemberPostingLatest
-  === null`) → nominees → medical → payment; `whatsapp` never resumed. The workplace is a RESUME requirement only — ⛔ in
-  `evaluateLockInGate`; designation copies that exactly.
-- **Posting write** — `apps/api/src/modules/life-events/handlers.ts` `updatePosting`: one scope tx, advisory lock
-  `lockMemberPostingWrites`, the choice locks, insert, event `member.posting_updated`, COMMIT, idempotency result, audit. The
-  designation route copies the tx / idempotency / audit order, ⛔ the event, ⛔ the posting locks.
+  === null`) → nominees → medical → payment; `whatsapp` never resumed. `JOINING_NEXT_STEPS` =
+  `['tc','assisted','kyc','workplace','nominees','medical','payment']`. Other consumers of the enum: `member-home/handlers.ts`,
+  `useJoiningNextStepQuery.ts`, the api-client — they pass it through. The workplace is a RESUME requirement only — ⛔ in
+  `evaluateLockInGate`; designation copies that exactly. Every member today joins on their own phone (⛔ field-worker draft code exists —
+  row `13-9` is backlog), so `getJoiningNextStep` serves everyone.
+- **Posting write** — `apps/api/src/modules/life-events/handlers.ts` `updatePosting`: (1) idempotency claim before any tx → (2) scope tx →
+  (3) `assertMemberExistsAndNotTerminal` (member exists → `claimDomain.lockAndReadDeathReport` — `packages/domain/src/claim/death-report-lock.ts`:
+  *"⛔ Take ⛔ other advisory lock before this call (intake → anything else)"* → terminal state) → (4) `lockMemberPostingWrites` → (5) insert,
+  event `member.posting_updated`, summary → (6) COMMIT → (7) `recordResult` → (8) audit. `requireIdempotencyKey`,
+  `releaseClaimWithRetry` and `assertMemberExistsAndNotTerminal` are closure-local in `createLifeEventsHandlers` — the designation
+  handlers live in the same closure (DL8 A) to reuse them; ⛔ posting lock, ⛔ event. `apps/api/tests/unit/erasure-and-death-report-fence.test.ts`
+  keeps ⛔ list of callers — a new caller keeps it green unedited.
 - **In Memoriam (11b.6, landed)** — `listInMemoriamRoll` (`packages/domain/src/pool/public-read.ts`): `selectDistinctOn` over `pools ⋈
   claims` (unaliased), LEFT JOIN `memberKycProfiles`, WHERE Pariwar / `SAHYOG_DRIVE_VISIBLE_POOL_STATES` / `NAME_PUBLICATION_AUTHORISED(now)` /
   `NO_LATER_ALIVE_FINDING`; `DECEASED_DISTRICT(now)` and `DECEASED_WORKPLACE_NAME(now)` pick the newest posting with `created_at <=
-  COALESCE(DRIVE_CLOSED_AT(now), now)`. The word `designation` does ⛔ appear in that file. Contract `in-memoriam.ts`:
-  `designation: z.string().min(1).optional()` (⛔ `null`, ⛔ `''`). Render: `MemorialRecord.astro` prop, `in-memoriam-render.ts` joins
-  `[district, monthYear, workplaceName, designation]` with ` · `, `in-memoriam.astro` gates by `visible('designation')`. ⇒ Only the
-  domain read and the handler change.
-- **Erasure** — `anonymizeMember` RETAINS `member_postings` and Tier 3; NULLs `workplace_requests` typed text under its guard's erasure
-  arm (`0164` `CREATE OR REPLACE FUNCTION workplace_requests_guard()`). RTBF is refused while a death report stands (`rtbf-legality.ts`).
-- **Export** — `assemble.ts` exports postings with the workplace name into `profile`; `ProfileSection` and its `postings` items are
-  `.strict()`; `apps/jobs/src/data-export.ts` parses `profile.json` with it.
-- **Staff screens** — `IdentityCheckDetailPage.tsx` renders `[d.posting.district, d.posting.workplace_name].join(' · ')` (contract
-  `packages/contracts/src/members/identity-check.ts`); `MembershipCheckControl.tsx` renders `preview.latest_posting_district`.
+  COALESCE(DRIVE_CLOSED_AT(now), now)`. The word `designation` does ⛔ appear in that file. Its only API caller is `handlers.ts`' roll handler.
+  Contract `in-memoriam.ts`: `designation: z.string().min(1).optional()` (⛔ `null`, ⛔ `''`). Render: `MemorialRecord.astro` prop,
+  `in-memoriam-render.ts` joins `[district, monthYear, workplaceName, designation]` with ` · `, `in-memoriam.astro` gates by
+  `visible('designation')`. ⇒ Only the domain read and the handler change.
+- **Erasure** — `anonymizeMember` RETAINS `member_postings` and Tier 3; NULLs `workplace_requests` typed text in one statement under its
+  guard's erasure arm (`0164` `CREATE OR REPLACE FUNCTION workplace_requests_guard()`; column nullable since `0161`). Its header calls
+  `assemble.ts` "the authoritative checklist" — export and erasure move together. `memberDomain.ANONYMIZED_SENTINEL` exists but is ⛔ used
+  here (NULL is simpler: GET answers `null`, the roll treats it as absent). RTBF is refused while a death report stands (`rtbf-legality.ts`).
+- **Export** — `assemble.ts` exports postings oldest first with `recordedAt` into `profile`; `ProfileSection` and its `postings` items are
+  `.strict()`; `apps/jobs/src/data-export.ts` parses `profile.json` with it. The jobs process connects with `SERVICE_DATABASE_URL`
+  (`apps/jobs/src/boot.ts`) — in production `twt_service_login` (BYPASSRLS, member of `twt_service`, `0007`); `apps/jobs/src/data-export.ts`'s
+  comment saying `twt_app` is stale. `member_postings` is granted to `twt_app` only — the partner-offer spec's "KNOWN GAP" leg records the
+  export already failing 42501 under a `twt_service`-only login (Row 26 OPEN).
+- **Staff screens** — `IdentityCheckDetailPage.tsx` renders `[d.posting.district, d.posting.workplace_name].filter(Boolean).join(' · ')`
+  (contract `identity-check.ts` `posting`: `.strict()` `{ district, workplace_name }` or `null`; `getDetail` holds back only `identity` /
+  `masked_mobile` while not awaited); `MembershipCheckControl.tsx` renders `preview.latest_posting_district`.
+- **Mobile death-report copy** — `apps/mobile/lib/death-report-copy.ts` `lifeEventsDeathReportedKey` maps `life_events.death_reported` and
+  `medical.death_reported` to `common:lifeEvents.error_death_reported`; test `apps/mobile/tests/unit/death-report-refusal-announcements.test.ts`.
 - **Designation today** — ⛔ column, table, request contract or domain code (grep, case-insensitive, `packages` + `apps`): only the
   matrix yaml (In Memoriam field + "never on this surface" notes on directory / sahyog), `in-memoriam.ts`, comments (`directory.ts`,
   `matrix.ts`, `news_posts.ts`, `handlers.ts`), the public render and tests.
@@ -319,10 +490,14 @@ line (designation now filled; still behind `IN_MEMORIAM_ENABLED`); the sprint le
 
 1. **Never alias `pools` / `claims`** in the roll SQL — `NAME_PUBLICATION_AUTHORISED` correlates to the bare names (11b.6 Trap 1); a
    same-named outer column makes a correlated subquery a tautology ([[project_epic6_drizzle_correlated_subquery_bug]]).
-2. **The roll's source fence bans the word `members`** — import `schema/member_designations.ts`, ⛔ `schema/members.ts`; name nothing
-   `members` in the fragment or its comments.
-3. **The microcopy gate scans comments** in globbed files ([[project_microcopy_gate_scans_admin_code]]) — "report" is banned in some
-   globs; keep `designation.death_reported` out of scanned comments or check the glob.
+2. **The roll's source fence bans the word `members`** in code (it strips TS comments and SQL `--` comments; a `/* */` inside an SQL
+   template survives). Import `schema/member_designations.ts`, ⛔ `schema/members.ts`; `memberDesignations` / `member_designations` do ⛔
+   match its regex.
+3. **The microcopy `report` rule** (`\breport\b` — it matches between hyphens): a `code_globs` file that imports
+   `'../../lib/death-report-copy'` trips it, and so would an admin comment like "a death report stands" in `apps/admin/src/**`
+   ([[project_microcopy_gate_scans_admin_code]]). `life_events.death_reported` itself does ⛔ match. ⛔ importer of `death-report-copy`
+   is in `code_globs` today — keep it that way: only `apps/mobile/lib/designation.ts` imports it (AC4's `designationErrorKey`); ⛔ an
+   allow-list entry.
 4. **`.strict()` responses + fixtures outside tsc** — every response gaining a key breaks fixtures only at test time
    ([[project_contracts_tests_outside_tsc]]); grep `tests/` for exact `toEqual` bodies (#31(a), #90(b)).
 5. **A new required export key** — strict-parsed in jobs ([[project_data_export_sections_strict_parsed]]).
@@ -331,37 +506,43 @@ line (designation now filled; still behind `IN_MEMORIAM_ENABLED`); the sprint le
 7. **Unicode escapes land raw** in written files — build the test characters with `String.fromCharCode`
    ([[project_unicode_escapes_written_raw]]).
 8. **`vitest -t` is a regex** — a `(c)` in a name skips everything with rc 0 ([[project_vitest_t_filter_regex_false_green]]).
-9. **IST vs UTC** — `givenOn` is the IST date; read `today` from the DB in legs ([[project_ist_vs_utc_test_date_window]]).
+9. **Tenant legs under RLS** — production jobs run BYPASSRLS; a cross-tenant leg run as `twt_app` can pass with the binding removed —
+   run it the way the reader runs and prove it RED without the binding (#83(b), #87).
 10. **Worktree** — run everything from this worktree by ABSOLUTE path; the hook path is the main checkout's
     ([[project_hookspath_absolute_main_checkout]], [[feedback_worktree_session_never_cd_to_main_checkout]]).
+11. **A death-report check that is not `lockAndReadDeathReport`** races a first claim intake — the guard's whole point (6.20 D3, 6.38).
 
 ### Testing
 
-Domain live-DB: `packages/domain/tests/integration/member/designation.spec.ts` (new) + the roll spec legs (Task 3). API live-DB:
+Domain live-DB: `packages/domain/tests/integration/member/designation.spec.ts` (new), the RLS policy-regression spec (Task 1), the roll
+spec legs (Task 3), the `joining-next-step.spec.ts` tables (Task 5), the anonymize live leg and the jobs-login leg (Task 8). Domain unit:
+`rtbf-anonymize.test.ts` counts + statement shape. Logger: `censor-derivation.test.ts` green with the new key. API live-DB:
 `apps/api/tests/integration/member-designation.spec.ts` (every AC3 table row, valid bodies on the 401 leg) + the in-memoriam spec.
-Contracts: `packages/contracts/tests/members-designation.test.ts`. Mobile unit: the step, the form, the Life Events screen, the lockstep
-card test. Jobs: export fixtures. Admin: the two screens (PQ3). The client/server rule pair gets a shared table of cases run against BOTH
-(drift fails one side).
+Contracts: `packages/contracts/tests/members-designation.test.ts`. Mobile unit: the step, the form, the Life Events screen,
+`workplace.test.ts`, the lockstep card test. Jobs: the live export test's seed. Admin: the two screens (PQ3). The client/server rule pair
+gets a shared table of cases run against BOTH (drift fails one side).
 
 ### Project structure
 
-New: `packages/domain/migrations/0244_member-designations.sql`, `packages/domain/src/schema/member_designations.ts`,
-`packages/domain/src/member/designation.ts`, `packages/contracts/src/members/designation.ts`, `apps/api/src/modules/designation/`
-(or a route in `life-events/` — the dev picks and says why; `life-events/` keeps the death-report refusal beside its twin),
-`apps/mobile/app/(signup)/designation.tsx`, `apps/mobile/app/(life-events)/designation.tsx`,
+New: `packages/domain/migrations/0247_member-designations.sql` (number per AC1), `packages/domain/src/schema/member_designations.ts`,
+`packages/domain/src/policies/member-designations-rls.ts`, `packages/domain/src/member/designation.ts`,
+`packages/contracts/src/members/designation.ts`, the handlers + routes inside `apps/api/src/modules/life-events/` (DL8 A — the guard and the
+codes are closure-local there), `apps/mobile/app/(signup)/designation.tsx`, `apps/mobile/app/(life-events)/designation.tsx`,
 `apps/mobile/components/designation/DesignationForm.tsx`, `apps/mobile/lib/designation.ts`, `packages/i18n/locales/{hi,en}/designation.json`.
 
-### Parallel work (checked 2026-12-24)
+### Parallel work (checked 2026-12-24, v1.1)
 
-Worktrees: `11b-6-in-memoriam-roll` (landed — done), `13-6-field-worker-anti-fraud` (live peer session; touches field-worker code, ⛔
-the files above — but shares `.decision-log.md`, the ledger and possibly the migration number ⇒ re-check before each commit, the later
-lander relabels).
+Worktrees: `11b-6-in-memoriam-roll` (landed — done), `13-6-field-worker-anti-fraud` (in review, UNPUSHED; holds Decisions `-628` / `-630` /
+`-631`, migrations `0244`–`0246`, ledger letters `ah` / `ai` — `ai` taken during this validate pass; its own diff touches `packages/domain/src/schema/index.ts` — a trivial merge here).
+It shares `.decision-log.md`, the ledger and the migration journal ⇒ re-check before each commit; the later lander relabels.
 
-### Previous story intelligence (11b.6, 3.19b)
+### Previous story intelligence (11b.6, 3.19b, 6.36a, 6.38)
 
 11b.6 left the In Memoriam seam ready (wire, matrix, render) and the CR1-P2 lesson: normalise visible text, never `.trim()`; legs for
-invisible-only, bidi and joiner input. Its review rounds also pinned the source fence and the two-Pariwar isolation leg — add designation
-to both. 3.19b: a new member route copies the `member-home` header/rate-limit shape and states every outcome in a table.
+invisible-only, bidi and joiner input — and `normalisePublicName`'s own history: an interior strip once rewrote a published Devanagari name.
+Its review rounds also pinned the source fence and the two-Pariwar isolation leg — add designation to both. 3.19b: a new member route
+states every outcome in a table. 6.36a: the workplace pair, the typed-text guard / CHECK / erasure shape this story copies. 6.38: the
+after-death lock (`lockAndReadDeathReport`) and its copy key.
 
 ### Git intelligence (last commits on `main`)
 
@@ -375,10 +556,12 @@ reference (Context7 only if a NEW API is reached for).
 
 ### References
 
-`-626` item 1, item 4, "Not decided here", dated line · `-625` Q3, item 5 · `-627` item 14 · `-132` cl.3 · `-133` cl.2, cl.3 · `-330`
-SW2, SW7 · `-306` · `-504` · `-568` · `architecture.md` §2.7, §2.13.1 · `trustee-panel-routing-note-2026-12-24-11b-6-in-memoriam-follow-up.md`
-(F1 as put) · `trustee-panel-routing-note-TEMPLATE.md` · `11b-6-in-memoriam-roll-consent-governed-revocable-invariant.md` AC2 (v), Trap 1 ·
-`3-18-return-to-unfinished-joining.md` · `docs/launch-gate-inventory/inventory-roster.md` Rows 17, 31, 48 · `deferred-work.md` `11b.6-D4`.
+`-626` item 1, item 4, "Not decided here", dated line · `-625` Q3, item 5, Policy meaning · `-627` item 14, IM9 · `-424` Q2 (b) A · `-579`
+Q1 A · `-132` cl.1, cl.3 · `-133` cl.2, cl.3 · `-330` SW2, SW7, SW28 · `-306` · `-504` · `-508` Q3 · `-585` §0 · `-155` cl.3 · `-425` DL2 ·
+`-568` · `architecture.md` §2.7, §2.12, §2.13.1 · `trustee-panel-routing-note-2026-12-24-11b-6-in-memoriam-follow-up.md` (F1 as put) ·
+`trustee-panel-routing-note-TEMPLATE.md` · `11b-6-in-memoriam-roll-consent-governed-revocable-invariant.md` AC2 (v), Trap 1 ·
+`3-18-return-to-unfinished-joining.md` · `docs/launch-gate-inventory/inventory-roster.md` Rows 17, 26, 31, 48, 73, 74 · `deferred-work.md`
+`11b.6-D4`.
 
 ## Dev Agent Record
 
@@ -389,9 +572,24 @@ SW2, SW7 · `-306` · `-504` · `-568` · `architecture.md` §2.7, §2.13.1 · `
 ### Completion Notes List
 
 - v1.0 2026-12-24: Ultimate context engine analysis completed - comprehensive developer guide created. Task 0 OPEN.
+- v1.1 2026-12-24: validated (three verifiers + a review of this rewrite); every finding applied (BigDev: "all"). Task 0 still OPEN.
 
 ### File List
 
 ### Change Log
 
 - 2026-12-24 v1.0 — created (bmad-create-story 3.20). Row backlog → ready-for-dev. Task 0 (DL1–DL9, PQ1–PQ4) OPEN.
+- 2026-12-24 v1.1 — validated (`bmad-create-story validate 3.20`; BigDev: "all"). Numbers re-taken against the unpushed 13-6 branch
+  (`-632`, `0247`, ledger `aj`). DL8 re-framed: `-424` Q2 (b) A applies as ruled; the route moves into `life-events/` and calls
+  `lockAndReadDeathReport` through the existing guard (⛔ `isDeathReportStanding`). `-626` item 4 quoted whole; the directory-attribute
+  departure (`-132` cl.1 / `-133` cl.3 / §2.7) carried to the Panel as confirm line C1; told lines C2–C4; PQ5 (the `-579` checklist,
+  conditional on PQ2 = A); PQ2 / PQ4 cover field-worker drafts. AC2 rewritten (the strip is a test — joiners kept; the seven-digit rule;
+  code points; a buildable 80-code-point leg). AC1: nullable column + guard + CHECKs + grants (UPDATE column, `twt_service`), ⛔ DELETE
+  trigger, policy file, branded id, `CENSOR_KEYS`. Five tests that turn red named (censor derivation, `rtbf-anonymize` counts,
+  `workplace.test.ts`, `joining-next-step.spec.ts`, the card `STEPS` row). AC3 outcome table completed, 200 ⛔ 201, OpenAPI via
+  `emit-openapi.ts`. AC8 (ii) uses the latest designation (⛔ `getMemberDesignationAt`); AC8 (i) follows `posting`'s visibility. DL5 cites
+  §2.12; DL6 matches the postings shape and corrects `-504`'s type; DL9's hold re-stated (Row 17 closed; `IN_MEMORIAM_ENABLED`; owners).
+  Two new keys drafted (`continue`, `life_events.desc`); task dependencies per PQ. A review of this rewrite found 19 more (1 HIGH — told
+  line C2 omitted the field worker who types the draft; the ledger letter moved to `aj`; the URL / email regexes; the shared-case module;
+  one error helper so no scanned file imports `death-report-copy`; the SW2 precedent re-described; the erasure filter `designation IS NOT
+  NULL`; the CHECK's weakness stated; contract / OpenAPI / prefix names) — all applied.

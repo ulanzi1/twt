@@ -30,6 +30,13 @@
 //     joined; every column through any alias of it `user_id`) — and a `missing:` check;
 //   · the move-notice child joins the `decryptAdminEmail` allowlist and the Q2 caller allowlist (Q2's THIRD caller). The envelope-context
 //     allowlist is ⛔ widened: the child does not name the context (`-463` AD12's recorded variance). A further path is a new ADR.
+// ⭐ WIDENED BY ADR-0052 (Story 6.22d, `2026-12-23-622` DL10 A; the Panel's `-623` Q6 A — the fraud register ban's Pariwar Admin email),
+// entry by entry:
+//   · Q5 (`packages/domain/src/fraud-register/pariwar-admin-email-read.ts`) joins the reader allowlist with projection rules of its OWN —
+//     Q4's, with Q5's alias `fa_ac` (exactly ONE `SELECT 1 FROM admin_credentials`; the table named ONCE and ⛔ joined; every column
+//     through any alias of it `user_id`) — and a `missing:` check;
+//   · the ban email child joins the `decryptAdminEmail` allowlist and the Q2 caller allowlist (Q2's FOURTH caller). The envelope-context
+//     allowlist is ⛔ widened: the child does not name the context. A further path is a new ADR.
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -52,6 +59,10 @@ const Q3_MODULE = 'packages/domain/src/memorial/takedown-approver-email-read.ts'
 const Q4_MODULE = 'packages/domain/src/field-worker/notice-email-eligibility-read.ts';
 /** ADR-0045 — the move-notice email child (Q2's third caller; decrypts AFTER its claiming commit). */
 const Q4_CHILD = 'apps/jobs/src/scheduler/field-worker-notice-emails.ts';
+/** ADR-0052 — Q5, the fraud register ban email's recipient read and re-check. */
+const Q5_MODULE = 'packages/domain/src/fraud-register/pariwar-admin-email-read.ts';
+/** ADR-0052 — the ban email child (Q2's fourth caller; decrypts AFTER its claiming commit). */
+const Q5_CHILD = 'apps/jobs/src/scheduler/fraud-ban-pariwar-admin-emails.ts';
 const READ_Q2 = /\breadAdminEmailCiphertext\b/;
 /** The alias a statement gives the table (`admin_credentials ac`, `admin_credentials AS ac`) — ⛔ a keyword that merely follows it. */
 const CREDENTIALS_ALIAS = /\badmin_credentials\s+(?:AS\s+)?(?!(?:WHERE|ON|USING|JOIN|INNER|LEFT|RIGHT|FULL|CROSS|GROUP|ORDER|LIMIT|AND|OR)\b)([A-Za-z_]\w*)/gi;
@@ -67,6 +78,8 @@ const IDENTITY_ALLOWLIST = [
   Q3_MODULE,
   // ADR-0045 — Q4 (the move-notice recipient: `users.status` + `EXISTS admin_credentials` + a matching grant, for ONE user_id).
   Q4_MODULE,
+  // ADR-0052 — Q5 (the ban email's Pariwar Admin: `users.status` + `EXISTS admin_credentials` + a `pariwar_admin` grant, for ONE user_id).
+  Q5_MODULE,
 ].sort();
 
 /** The ONLY files whose code names `decryptAdminEmail` (its definition, the barrel, the API delegation, the 6.25 child). */
@@ -79,6 +92,8 @@ const DECRYPT_ALLOWLIST = [
   'apps/jobs/src/scheduler/memorial-takedown-approver-emails.ts',
   // ADR-0045 — the move-notice email child.
   Q4_CHILD,
+  // ADR-0052 — the ban email child.
+  Q5_CHILD,
 ].sort();
 
 /** (5) ADR-0043 — the ONLY files whose code names Q2 (`readAdminEmailCiphertext`): its definition and its TWO callers. */
@@ -89,6 +104,8 @@ const Q2_CALLER_ALLOWLIST = [
   'apps/jobs/src/scheduler/memorial-takedown-approver-emails.ts',
   // ADR-0045 — the THIRD.
   Q4_CHILD,
+  // ADR-0052 — the FOURTH.
+  Q5_CHILD,
 ].sort();
 
 /** The ONLY files that name the admin email's context (its definition + barrel, the API's re-export, write path + request scope). */
@@ -168,6 +185,8 @@ function violationsOf(files: ReadonlyMap<string, string>): string[] {
   // ADR-0043 — Q3's OWN projection rules; ADR-0045 — Q4's, the same rules under its own alias and rule prefix.
   oneExistenceTest(files, Q3_MODULE, 'mt_ac', 'q3', out);
   oneExistenceTest(files, Q4_MODULE, 'fn_ac', 'q4', out);
+  // ADR-0052 — Q5's, the same rules under its own alias and rule prefix.
+  oneExistenceTest(files, Q5_MODULE, 'fa_ac', 'q5', out);
   const q = files.get(Q_MODULE);
   if (q === undefined) {
     out.push(`missing:${Q_MODULE}`);
@@ -282,6 +301,28 @@ describe('⛔ ADR-0040 — the identity-data read paths are EXACTLY the allowlis
     const gone = new Map(tree);
     gone.delete(Q4_MODULE);
     expect(violationsOf(gone)).toContain(`missing:${Q4_MODULE}`);
+    // ADR-0052 — a fifth Q2 caller; Q5 projecting an identity column, reaching for a credentials column, reading twice, joining; Q5 removed.
+    expect(plant('apps/jobs/src/scheduler/memorial-takedown-overdue.ts', 'await claimDomain.readAdminEmailCiphertext(db, userId);')).toContain(
+      'q2-caller:apps/jobs/src/scheduler/memorial-takedown-overdue.ts',
+    );
+    expect(plant('apps/jobs/src/scheduler/memorial-takedown-overdue.ts', 'await encryption.decryptAdminEmail(ct, deps);')).toContain(
+      'decrypt-caller:apps/jobs/src/scheduler/memorial-takedown-overdue.ts',
+    );
+    expect(plant('packages/domain/src/fraud-register/pariwar-admin-email.ts', "sql`SELECT 1 FROM admin_credentials x WHERE x.user_id = $1`;")).toContain(
+      'reader:packages/domain/src/fraud-register/pariwar-admin-email.ts',
+    );
+    expect(plant(Q5_MODULE, "sql`SELECT fa_ac.email_ciphertext FROM admin_credentials fa_ac`;")).toEqual(
+      expect.arrayContaining(['q5-projection:fa_ac.email_ciphertext', 'q5-column:email_ciphertext', 'q5-projection:count']),
+    );
+    expect(plant(Q5_MODULE, 'sql`AND fa_ac.failed_attempts = 0`;')).toContain('q5-column:failed_attempts');
+    expect(plant(Q5_MODULE, "sql`AND EXISTS (SELECT 1 FROM admin_credentials fa_ac WHERE fa_ac.user_id = $1)`;")).toContain('q5-projection:count');
+    expect(plant(Q5_MODULE, 'sql`SELECT ac.* FROM users u JOIN admin_credentials AS ac ON ac.user_id = u.id`;')).toEqual(
+      expect.arrayContaining(['q5-join', 'q5-column:*', 'q5-reference:count']),
+    );
+    expect(plant(Q5_MODULE, 'db.select().from(schema.adminCredentials);')).toContain('q5-reference:count');
+    const gone5 = new Map(tree);
+    gone5.delete(Q5_MODULE);
+    expect(violationsOf(gone5)).toContain(`missing:${Q5_MODULE}`);
     // A COMMENTED plant is ⛔ caught (the doc-blocks name what they forbid).
     expect(plant('apps/jobs/src/scheduler/staff-email-config.ts', '// SELECT user_id FROM admin_credentials; decryptAdminEmail(x)')).toEqual([]);
   });

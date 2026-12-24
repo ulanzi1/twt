@@ -620,6 +620,21 @@ export const QUEUE_NAMES = {
    * the dedup. The payload carries ids only, ⛔ never an address. Job class B.
    */
   FIELD_WORKER_NOTICE_EMAIL_SEND: 'field_worker.notice_email_send',
+  /**
+   * The fraud register ban's PARIWAR ADMIN EMAIL sweep (Story 6.22d, AC10; `2026-12-23-622` DL10 A; the Panel's `-623` Q6 A; ADR-0052) —
+   * 13.1g's shape: every 15 minutes IST, the role guard first (a login that cannot read across Pariwars ⇒ one `rls_bound_role` alarm),
+   * then the config check + pre-flight (a gap enqueues nothing — it only parks in-flight rows, with one end-of-run alarm), the give-up of
+   * `attempting` rows three IST days old, and one FRAUD_BAN_PARIWAR_ADMIN_EMAIL_SEND child per due row: a `due` row the imposing
+   * transaction wrote since the cutoff, or an `attempting` row. ⛔ It never writes a ban, a membership or a moderation row. Job class C.
+   */
+  FRAUD_BAN_PARIWAR_ADMIN_EMAIL_SWEEP: 'fraud_register.pariwar_admin_email_sweep',
+  /**
+   * ONE ban email for one outbox row (Story 6.22d) — under the row lock it re-checks the recipient (Q5) and claims the row; AFTER that
+   * commit it reads the address ciphertext (ADR-0040 Q2), decrypts and sends the fixed English text (⛔ name, ⛔ reason, ⛔ link). Its
+   * `singletonKey` (the row id) is a LABEL — the table's UNIQUE + the lease are the dedup. The payload carries ids only, ⛔ never an
+   * address. Job class B.
+   */
+  FRAUD_BAN_PARIWAR_ADMIN_EMAIL_SEND: 'fraud_register.pariwar_admin_email_send',
 } as const;
 
 /** Union of the registered queue names. */

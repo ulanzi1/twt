@@ -220,6 +220,7 @@ export * from './claim_fraud_investigation_steps.js';
 // append-only steps (referred → imposed | declined → lifted) and its keys (the memberships the ban ended + a mobile FLAG). Read
 // in the origin Pariwar OR in a Pariwar one of its keys names; written in the origin only.
 export * from './fraud_register_bans.js';
+export * from './fraud_ban_pariwar_admin_emails.js';
 // Story 6.39 (0212) — the staff membership check before any drive: one LIVE row per claim (a re-check supersedes),
 // append-only, tenant-isolated. It stores the OUTCOME of the fee-date / death-date comparison and of the identity
 // judgment — ⛔ either date.

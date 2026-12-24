@@ -175,6 +175,7 @@ import { registerClaimSuspicionNoticeWorkers } from './scheduler/claim-suspicion
 import { registerClaimSuspicionStaffEmailWorkers } from './scheduler/claim-suspicion-staff-emails.js';
 import { registerMemorialTakedownApproverEmailWorkers } from './scheduler/memorial-takedown-approver-emails.js';
 import { registerFieldWorkerNoticeEmailWorkers } from './scheduler/field-worker-notice-emails.js';
+import { registerFraudBanPariwarAdminEmailWorkers } from './scheduler/fraud-ban-pariwar-admin-emails.js';
 import { registerMemorialTakedownOverdueWorker } from './scheduler/memorial-takedown-overdue.js';
 import { buildStaffEmailClient } from './scheduler/staff-email-config.js';
 import { createConfigShepherdFallbackResolver } from './shepherd-fallback-resolver.js';
@@ -1010,6 +1011,11 @@ async function main(): Promise<void> {
       staffEmail: staffEmail.client,
       adminAppOrigin: process.env['ADMIN_APP_ORIGIN'],
     });
+    // Story 6.22d (`2026-12-23-622` DL10 A; the Panel's `-623` Q6 A; ADR-0052) — the fraud register ban's PARIWAR ADMIN EMAIL: every
+    // Pariwar Admin of another Pariwar whose membership a ban ended is emailed once (fixed English text, ⛔ name, ⛔ link), on the SAME
+    // staff email client (its boot alarms were raised once above). ⚠ Its step 0 refuses a login that cannot read across Pariwars, and
+    // production SENDS only once roster Rows 26 and 24 (b) give the jobs login its reads — until then each tick is one alarm.
+    await registerFraudBanPariwarAdminEmailWorkers(boss, { pool, encryption: jobsEncryption, staffEmail: staffEmail.client });
     await registerMemorialTakedownOverdueWorker(boss, { pool });
 
     // Story 10.5 (Task 5) — the News/Blog scheduled + immediate publish worker. Reuses the SAME

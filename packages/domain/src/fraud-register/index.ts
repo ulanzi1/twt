@@ -8,6 +8,7 @@
 export * from './errors.js';
 export * from './member-events.js';
 export * from './memberships.js';
+export * from './pariwar-admin-email.js';
 export * from './persist.js';
 export * from './read.js';
 export * from './standing-ban-leaf.js';

@@ -62,6 +62,11 @@ const FORBIDDEN = [
   'recordMemberInnocenceFinding',
   'recordMemberGuiltFinding',
   'closeClaimOnFraudFinding',
+  // ⭐ Story 6.22d (`-622` DL10 A; ADR-0052) — the fraud register BAN's writers: the files this fence scans ⛔ refer, ⛔ impose, ⛔ decline, ⛔ lift a ban.
+  'referFraudBan',
+  'recordFraudBanImposed',
+  'declineFraudBan',
+  'liftFraudBan',
   // ⭐ Story 6.39 — the membership check's writer.
   'recordMembershipCheck',
   // ⭐ Story 6.39a — the finance officer's bank-date writer (a STAFF act — ⛔ a job ever records one).
@@ -96,6 +101,10 @@ const DECISION_TABLE_NAMES = [
   // ⭐ Story 6.22 — the fraud investigation's flag and finding steps, and the member finding that carries the release.
   'claim_fraud_investigation_steps',
   'claim_nominee_findings',
+  // ⭐ Story 6.22d (`-622` DL10 A; ADR-0052) — the fraud register BAN, its append-only steps and its keys (0241).
+  'fraud_register_bans',
+  'fraud_register_ban_steps',
+  'fraud_register_ban_keys',
   // ⭐ Story 6.39 — the staff membership check before any drive: a STAFF act (`-424` Q1 (a) C) — ⛔ a job ever records one.
   'claim_membership_checks',
   // ⭐ Story 6.39a — the finance officer's bank date for a joining fee: a STAFF act (`-473` Q2 B) — ⛔ a job ever records one.
@@ -154,6 +163,15 @@ describe('⛔ invariant 7 — the suspicion notices call ⛔ decision writer and
       ['closeClaimOnFraudFinding', 'await closeClaimOnFraudFinding(client, input);'],
       ['insert', 'await client.query(`INSERT INTO claim_nominee_findings (finding_id) VALUES ($1)`, [id]);'],
       ['update', 'await client.query(`UPDATE claim_fraud_investigation_steps SET note_ciphertext = $1`, [x]);'],
+      // ⭐ Story 6.22d (DL10 A) — the ban: each writer by NAME, and its three tables by WRITE form.
+      ['referFraudBan', 'await fraudRegister.referFraudBan(client, input);'],
+      ['recordFraudBanImposed', 'await fraudRegister.recordFraudBanImposed(client, input);'],
+      ['declineFraudBan', 'await fraudRegister.declineFraudBan(client, input);'],
+      ['liftFraudBan', 'await fraudRegister.liftFraudBan(client, input);'],
+      ['insert', 'await client.query(`INSERT INTO fraud_register_ban_steps (step_id) VALUES ($1)`, [id]);'],
+      ['insert', 'await client.query(`INSERT INTO fraud_register_ban_keys (ban_id) VALUES ($1)`, [id]);'],
+      ['update', 'await client.query(`UPDATE fraud_register_bans SET subject_member_id = $1`, [x]);'],
+      ['drizzle', 'await db.insert(schema.fraudRegisterBans).values(row);'],
       // ⭐ Story 6.39 — the membership check: its writer by NAME, and its table by WRITE form.
       ['recordMembershipCheck', 'await claim.recordMembershipCheck(client, input);'],
       ['insert', 'await client.query(`INSERT INTO claim_membership_checks (claim_case_id) VALUES ($1)`, [id]);'],

@@ -129,13 +129,19 @@ function registerOf(): FraudRegisterResponse {
   };
 }
 
-const stepResponse = (kind: 'referred' | 'imposed' | 'imposition_declined' | 'lifted', banId: string, stepId: string) => ({
+const stepResponse = (
+  kind: 'referred' | 'imposed' | 'imposition_declined' | 'lifted',
+  banId: string,
+  stepId: string,
+  memberships: { member_id: string; pariwar_id: string; ended: boolean }[] = [],
+  replayed = false,
+) => ({
   ban_id: banId,
   step_id: stepId,
   step: kind,
   status: kind === 'imposition_declined' ? 'declined' : kind,
-  memberships: [],
-  replayed: false,
+  memberships,
+  replayed,
 });
 
 function page(): void {
@@ -416,7 +422,9 @@ describe('Impose / Decline / Lift', () => {
 
   it('⭐ a step-up 403 holds the impose; verifying under the IMPOSE context re-sends the SAME act (same step id, same body)', async () => {
     imposeFraudBan.mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'step up'));
-    imposeFraudBan.mockImplementationOnce(async (_p: string, banId: string, b: { step_id: string }) => stepResponse('imposed', banId, b.step_id));
+    imposeFraudBan.mockImplementationOnce(async (_p: string, banId: string, b: { step_id: string }) =>
+      stepResponse('imposed', banId, b.step_id, [{ member_id: MEMBER, pariwar_id: PARIWAR, ended: true }]),
+    );
     page();
     await fillImposeForm();
     fireEvent.click(screen.getByTestId('fraud-register-send'));
@@ -428,7 +436,7 @@ describe('Impose / Decline / Lift', () => {
     await waitFor(() => expect(requestStepUp).toHaveBeenCalledWith(FRAUD_BAN_IMPOSE_STEP_UP_CONTEXT));
     fireEvent.change(await screen.findByTestId('fraud-register-step-up-code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByTestId('fraud-register-step-up-verify'));
-    expect(await screen.findByRole('status')).toHaveTextContent(t.notice.impose);
+    expect(await screen.findByRole('status')).toHaveTextContent(t.notice.imposeCounts(1, 1));
 
     expect(imposeFraudBan).toHaveBeenCalledTimes(2);
     const [first, second] = imposeFraudBan.mock.calls;
@@ -476,6 +484,25 @@ describe('Impose / Decline / Lift', () => {
     expect(actOnFraudBan.mock.calls[1]![3]).toEqual(actOnFraudBan.mock.calls[0]![3]);
   });
 
+  it('CR2-P16 / T5 — Decline elevates under the IMPOSE context (⛔ the lift\'s) and re-sends the same act', async () => {
+    actOnFraudBan.mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'step up'));
+    actOnFraudBan.mockImplementationOnce(async (_p: string, banId: string, _a: string, b: { step_id: string }) => stepResponse('imposition_declined', banId, b.step_id));
+    page();
+    fireEvent.click(await screen.findByTestId(`fraud-register-decline-open-${BAN_REFERRED}`));
+    fireEvent.change(screen.getByTestId('fraud-register-reasons-input'), { target: { value: 'The finding does not support a ban.' } });
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    const panel = await screen.findByTestId('fraud-register-step-up');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Send the code' }));
+    await waitFor(() => expect(requestStepUp).toHaveBeenCalledWith(FRAUD_BAN_IMPOSE_STEP_UP_CONTEXT));
+    expect(requestStepUp).not.toHaveBeenCalledWith(FRAUD_BAN_LIFT_STEP_UP_CONTEXT);
+    fireEvent.change(await screen.findByTestId('fraud-register-step-up-code'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByTestId('fraud-register-step-up-verify'));
+    expect(await screen.findByRole('status')).toHaveTextContent(t.notice.decline);
+    expect(actOnFraudBan).toHaveBeenCalledTimes(2);
+    expect(actOnFraudBan.mock.calls[0]!.slice(1, 3)).toEqual([BAN_REFERRED, 'decline']);
+    expect(actOnFraudBan.mock.calls[1]![3]).toEqual(actOnFraudBan.mock.calls[0]![3]);
+  });
+
   it('a 409 `fraud_ban.actor_excluded` shows exactly the separation sentence, and the register is refetched', async () => {
     actOnFraudBan.mockRejectedValueOnce(new ApiError(409, 'fraud_ban.actor_excluded', 'excluded', { role_in_case: 'referrer' }));
     page();
@@ -494,5 +521,158 @@ describe('Impose / Decline / Lift', () => {
     fireEvent.change(screen.getByTestId('fraud-register-reasons-input'), { target: { value: 'Not proven enough.' } });
     fireEvent.click(screen.getByTestId('fraud-register-send'));
     expect(await screen.findByRole('alert')).toHaveTextContent(t.forbiddenAct);
+  });
+});
+
+// ── Code review round 2 (6.22d-CR2) ─────────────────────────────────────────────────────────────────────────────────────────────
+
+describe('6.22d-CR2 — code review round 2', () => {
+  it('CR2-P2 — Refer opens and sends over plain http (no `crypto.randomUUID`): ids are still uuid-shaped', async () => {
+    vi.stubGlobal('crypto', { getRandomValues: (b: Uint8Array) => b.map(() => Math.floor(Math.random() * 256)) });
+    try {
+      referFraudBan.mockImplementationOnce(async (_p: string, _f: string, b: { ban_id: string; step_id: string }) => stepResponse('referred', b.ban_id, b.step_id));
+      page();
+      fireEvent.click(await screen.findByTestId(`fraud-register-refer-open-${FINDING_REFERABLE}`));
+      fireEvent.change(screen.getByTestId('fraud-register-reasons-input'), { target: { value: 'Final.' } });
+      fireEvent.click(screen.getByTestId('fraud-register-send'));
+      await waitFor(() => expect(referFraudBan).toHaveBeenCalledTimes(1));
+      const sent = referFraudBan.mock.calls[0]![2] as FraudBanReferRequest;
+      expect(sent.ban_id).toMatch(UUID);
+      expect(sent.step_id).toMatch(UUID);
+      expect(FraudBanReferRequest.safeParse(sent).success).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('CR2-P3 — an account with no display name gets the sentence that says so (the code the server sends), ⛔ "please try again"', async () => {
+    referFraudBan.mockRejectedValueOnce(new ApiError(409, 'admin.display_name_missing', 'no display name'));
+    page();
+    fireEvent.click(await screen.findByTestId(`fraud-register-refer-open-${FINDING_REFERABLE}`));
+    fireEvent.change(screen.getByTestId('fraud-register-reasons-input'), { target: { value: 'Final.' } });
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no display name/);
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/try again/i);
+    // …and it proves nothing about the register: no audited, decrypting re-read.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(getFraudRegister).toHaveBeenCalledTimes(1);
+  });
+
+  it('CR2-P9 — the Impose notice states what the response says: a count (some only listed), and a replay wrote nothing', async () => {
+    imposeFraudBan.mockImplementationOnce(async (_p: string, banId: string, b: { step_id: string }) =>
+      stepResponse('imposed', banId, b.step_id, [
+        { member_id: MEMBER, pariwar_id: PARIWAR, ended: true },
+        { member_id: 'b2000000-0000-4000-8000-000000000002', pariwar_id: OTHER_PARIWAR, ended: false },
+      ]),
+    );
+    page();
+    await fillImposeForm();
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    expect(await screen.findByRole('status')).toHaveTextContent(t.notice.imposeCounts(1, 2));
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 2 memberships were ended');
+
+    cleanup();
+    imposeFraudBan.mockImplementationOnce(async (_p: string, banId: string, b: { step_id: string }) => stepResponse('imposed', banId, b.step_id, [], true));
+    page();
+    await fillImposeForm();
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    expect(await screen.findByRole('status')).toHaveTextContent(t.notice.replayed);
+  });
+
+  it('CR2-P10 — a refetch that CHANGES the impose confirmation clears a tick made against the old text', async () => {
+    const withDwell = (days: number): FraudRegisterResponse => {
+      const r = registerOf();
+      r.bans[0] = { ...r.bans[0]!, impose_context: { waiting_periods: [{ pariwar_id: PARIWAR, is_origin: true, dwell_days: days }], memberships_past_dwell: [] } };
+      return r;
+    };
+    getFraudRegister.mockImplementationOnce(async () => withDwell(7));
+    getFraudRegister.mockImplementation(async () => withDwell(3));
+    imposeFraudBan.mockRejectedValueOnce(new ApiError(409, 'fraud_ban.memberships_changed', 'changed'));
+    page();
+    await fillImposeForm({ confirm: true });
+    expect(screen.getByTestId('fraud-register-confirm-immediate')).toBeChecked();
+    expect(screen.getByTestId('fraud-register-confirm-immediate-text')).toHaveTextContent('7-day');
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    await waitFor(() => expect(screen.getByTestId('fraud-register-confirm-immediate-text')).toHaveTextContent('3-day'));
+    expect(screen.getByTestId('fraud-register-confirm-immediate')).not.toBeChecked();
+  });
+
+  it('CR2-P11 — the reasons fields carry the 4000-character limit, an over-long text is refused with the limit named, and nothing is sent', async () => {
+    page();
+    fireEvent.click(await screen.findByTestId(`fraud-register-refer-open-${FINDING_REFERABLE}`));
+    const input = screen.getByTestId('fraud-register-reasons-input');
+    expect(input).toHaveAttribute('maxlength', '4000');
+    fireEvent.change(input, { target: { value: 'x'.repeat(4001) } });
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    expect(screen.getByRole('alert')).toHaveTextContent(t.form.problems.tooLong(4000));
+    expect(referFraudBan).not.toHaveBeenCalled();
+    cleanup();
+    page();
+    await fillImposeForm();
+    expect(screen.getByTestId('fraud-register-immediate-reason')).toHaveAttribute('maxlength', '4000');
+    fireEvent.change(screen.getByTestId('fraud-register-immediate-reason'), { target: { value: 'y'.repeat(4001) } });
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    expect(screen.getByRole('alert')).toHaveTextContent(t.form.problems.tooLong(4000));
+    expect(imposeFraudBan).not.toHaveBeenCalled();
+  });
+
+  it('CR2-P12 — a refusal that proves nothing (a 403, a 400) triggers NO audited re-read', async () => {
+    actOnFraudBan.mockRejectedValueOnce(new ApiError(400, 'request.validation', 'bad'));
+    page();
+    fireEvent.click(await screen.findByTestId(`fraud-register-decline-open-${BAN_REFERRED}`));
+    fireEvent.change(screen.getByTestId('fraud-register-reasons-input'), { target: { value: 'No.' } });
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(t.genericError);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(getFraudRegister).toHaveBeenCalledTimes(1);
+  });
+
+  it('CR2-P12 — a FAILED re-read after an act says the list may be out of date, offers no step meanwhile, and a retry clears it', async () => {
+    actOnFraudBan.mockImplementationOnce(async (_p: string, banId: string, _a: string, b: { step_id: string }) => stepResponse('lifted', banId, b.step_id));
+    getFraudRegister.mockImplementationOnce(async () => registerOf());
+    getFraudRegister.mockRejectedValueOnce(new ApiError(500, 'internal', 'down'));
+    page();
+    fireEvent.click(await screen.findByTestId(`fraud-register-lift-open-${BAN_IMPOSED}`));
+    fireEvent.change(screen.getByTestId('fraud-register-reasons-input'), { target: { value: 'The appeal stands.' } });
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    const stale = await screen.findByTestId('fraud-register-refresh-error');
+    expect(stale).toHaveTextContent(t.refreshFailed);
+    expect(screen.getByTestId(`fraud-register-impose-open-${BAN_REFERRED}`)).toBeDisabled();
+    expect(screen.getByTestId(`fraud-register-lift-open-${BAN_IMPOSED}`)).toBeDisabled();
+    fireEvent.click(screen.getByTestId('fraud-register-refresh-retry'));
+    await waitFor(() => expect(screen.queryByTestId('fraud-register-refresh-error')).toBeNull());
+    expect(screen.getByTestId(`fraud-register-impose-open-${BAN_REFERRED}`)).toBeEnabled();
+  });
+
+  it('CR2-P13 — opening a form puts focus in its first field; Cancel returns it to the button that opened it; a refusal shows IN the form', async () => {
+    actOnFraudBan.mockRejectedValueOnce(new ApiError(409, 'fraud_ban.actor_excluded', 'excluded'));
+    page();
+    const opener = await screen.findByTestId(`fraud-register-decline-open-${BAN_REFERRED}`);
+    fireEvent.click(opener);
+    await waitFor(() => expect(screen.getByTestId('fraud-register-reasons-input')).toHaveFocus());
+    fireEvent.change(screen.getByTestId('fraud-register-reasons-input'), { target: { value: 'No.' } });
+    fireEvent.click(screen.getByTestId('fraud-register-send'));
+    const err = await screen.findByTestId('fraud-register-act-error');
+    expect(within(screen.getByTestId('fraud-register-form-decline')).getByTestId('fraud-register-act-error')).toBe(err);
+    fireEvent.click(screen.getByTestId('fraud-register-cancel'));
+    await waitFor(() => expect(screen.getByTestId(`fraud-register-decline-open-${BAN_REFERRED}`)).toHaveFocus());
+  });
+
+  it('CR2-P19 — in another Pariwar a step names ⛔ who acted (the dates only); in the origin it still does', async () => {
+    const register = registerOf();
+    const elsewhere = register.bans[1]!;
+    register.bans[1] = {
+      ...elsewhere,
+      steps: elsewhere.steps.map((s) => {
+        const { actor_display: _who, ...rest } = s;
+        return rest;
+      }),
+    };
+    getFraudRegister.mockImplementation(async () => register);
+    page();
+    const row = await screen.findByTestId('fraud-register-step-d2000000-0000-4000-8000-000000000002');
+    expect(row).toHaveTextContent(/^Imposed on /);
+    expect(row).not.toHaveTextContent(/ by /);
+    expect(screen.getByTestId('fraud-register-step-d1000000-0000-4000-8000-000000000001')).toHaveTextContent('by Priya Pariwar-Admin');
   });
 });

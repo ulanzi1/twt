@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const PARIWAR = '44444444-4444-4444-8444-444444444444';
 const MEMBER = 'b1000000-0000-4000-8000-000000000001';
 
-const searchMembers = vi.fn<(p: string, b: unknown) => Promise<{ results: never[] }>>(async () => ({ results: [] }));
+const searchMembers = vi.fn<(p: string, b: unknown) => Promise<{ results: unknown[] }>>(async () => ({ results: [] }));
 const getMemberValidity = vi.fn<(p: string, m: string) => Promise<never>>(async () => {
   throw new Error('not under test');
 });
@@ -40,13 +40,49 @@ afterEach(() => {
 });
 
 describe('6.22d-CR1-P2 — the member page opens a member from `?member=`', () => {
-  it('runs the exact-id search ONCE and loads that member', async () => {
+  it('runs the exact-id search ONCE and loads that member ONLY when the search returns it', async () => {
+    searchMembers.mockResolvedValueOnce({ results: [{ memberId: MEMBER, pariwarId: PARIWAR }] });
     renderPage(<MemberSearchPage pariwarId={PARIWAR} initialMemberId={MEMBER} />);
     await waitFor(() => expect(searchMembers).toHaveBeenCalledTimes(1));
     expect(searchMembers).toHaveBeenCalledWith(PARIWAR, { by: 'memberId', value: MEMBER });
     await waitFor(() => expect(getMemberValidity).toHaveBeenCalledWith(PARIWAR, MEMBER));
     await new Promise((r) => setTimeout(r, 20));
     expect(searchMembers).toHaveBeenCalledTimes(1);
+  });
+
+  it('CR2-P7 — a search that returns NOTHING selects nothing: no status or moderation read for the id', async () => {
+    searchMembers.mockResolvedValueOnce({ results: [] });
+    renderPage(<MemberSearchPage pariwarId={PARIWAR} initialMemberId={MEMBER} />);
+    await waitFor(() => expect(searchMembers).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(getMemberValidity).not.toHaveBeenCalled();
+  });
+
+  it('CR2-P7 — a search the account may not run (403) selects nothing either', async () => {
+    searchMembers.mockRejectedValueOnce(new Error('forbidden'));
+    renderPage(<MemberSearchPage pariwarId={PARIWAR} initialMemberId={MEMBER} />);
+    await waitFor(() => expect(searchMembers).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(getMemberValidity).not.toHaveBeenCalled();
+  });
+
+  it('CR2-P7 — a CHANGED `?member=` on the mounted page runs a new search for the new id', async () => {
+    const OTHER = 'b1000000-0000-4000-8000-000000000002';
+    searchMembers.mockResolvedValue({ results: [] });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={qc}>
+        <MemberSearchPage pariwarId={PARIWAR} initialMemberId={MEMBER} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(searchMembers).toHaveBeenCalledTimes(1));
+    view.rerender(
+      <QueryClientProvider client={qc}>
+        <MemberSearchPage pariwarId={PARIWAR} initialMemberId={OTHER} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(searchMembers).toHaveBeenCalledTimes(2));
+    expect(searchMembers).toHaveBeenLastCalledWith(PARIWAR, { by: 'memberId', value: OTHER });
   });
 
   it('without the parameter, no search runs and no member is loaded', async () => {

@@ -15,9 +15,11 @@
 
 import {
   FRAUD_BAN_IMPOSE_STEP_UP_CONTEXT,
+  FRAUD_BAN_REASONS_MAX_CHARS,
   FRAUD_BAN_LIFT_STEP_UP_CONTEXT,
   MODERATION_ESCALATION_MIN_CHARS,
   type FraudRegisterAwaitingReferral,
+  type FraudBanStepResponse,
   type FraudRegisterBan,
   type FraudRegisterStep,
 } from '@twt/contracts';
@@ -26,6 +28,7 @@ import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '../../api/client.js';
+import { newUuid } from '../../api/new-uuid.js';
 import { useFraudBanAct, useFraudRegister, useSession, type FraudBanAct } from '../../api/hooks.js';
 import { TerminationGroundsFields, validateTerminationGrounds } from '../member-status/TerminationGroundsFields.js';
 import { StepUpPanel, needsStepUp, type PendingWrite } from '../workplaces/StepUpPanel.js';
@@ -59,6 +62,14 @@ export function fraudBanErrorWords(err: unknown): string {
     return t.errors[err.code] ?? t.genericError;
   }
   return t.genericError;
+}
+
+/** What the response says happened — ⛔ a fixed sentence (CR2-P9): a replay wrote nothing, and an impose lists memberships it may only have KEYED. */
+function noticeOf(kind: ActKind, done: FraudBanStepResponse): string {
+  if (done.replayed) return t.notice.replayed;
+  if (kind !== 'impose') return t.notice[kind];
+  const ended = done.memberships.filter((m) => m.ended).length;
+  return t.notice.imposeCounts(ended, done.memberships.length);
 }
 
 export function FraudRegisterRoute(): ReactElement {
@@ -96,6 +107,8 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
   // nothing (the refused act wrote nothing, and a verify would re-send a body the admin has already changed).
   const editGeneration = useRef(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // CR2-P13 — the button that opened the form (by test id), so Cancel returns focus to it; a form opening moves focus to its first field.
+  const returnFocusTo = useRef<string | null>(null);
 
   const clearFields = (): void => {
     setReasons('');
@@ -117,16 +130,45 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
     setProblem(null);
   };
 
+  // CR2-P10 — the Q4.2 sentence is derived from the register's `impose_context`; a refetch can change it under a box already ticked
+  // against the old text. A changed context clears the tick (and drops a hold that would re-send it).
+  const openImposeBanId = open?.kind === 'impose' ? open.banId : null;
+  const imposeContextKey = JSON.stringify(
+    openImposeBanId === null ? null : (register.data?.bans.find((b) => b.ban_id === openImposeBanId)?.impose_context ?? null),
+  );
+  const seenContextKey = useRef(imposeContextKey);
+  useEffect(() => {
+    if (seenContextKey.current === imposeContextKey) return;
+    seenContextKey.current = imposeContextKey;
+    if (openImposeBanId !== null) {
+      setConfirmImmediate(false);
+      dropHold();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `dropHold` only touches refs and a setter
+  }, [imposeContextKey, openImposeBanId]);
+
+  // CR2-P13 — a form opening takes focus; Cancel gives it back to the button that opened it.
+  useEffect(() => {
+    if (open !== null) {
+      document.getElementById('fraud-register-reasons')?.focus();
+    } else if (returnFocusTo.current !== null) {
+      document.querySelector<HTMLElement>(`[data-testid="${returnFocusTo.current}"]`)?.focus();
+      returnFocusTo.current = null;
+    }
+  }, [open]);
+
   const openForm = (next: { kind: 'refer'; findingId: string } | { kind: BanActKind; banId: string }): void => {
+    returnFocusTo.current = next.kind === 'refer' ? `fraud-register-refer-open-${next.findingId}` : `fraud-register-${next.kind}-open-${next.banId}`;
     dropHold();
     clearFields();
     setActError(null);
     setNotice('');
     // ⭐ Minted ONCE, here — every send from this form (a retry after a failure, the re-send after a step-up) carries these ids.
+    //    ⛔ `crypto.randomUUID()` directly: it is undefined outside a secure context (a LAN / staging `http://` host) — `newUuid()` (CR2-P2).
     setOpen(
       next.kind === 'refer'
-        ? { kind: 'refer', findingId: next.findingId, banId: crypto.randomUUID(), stepId: crypto.randomUUID() }
-        : { kind: next.kind, banId: next.banId, stepId: crypto.randomUUID() },
+        ? { kind: 'refer', findingId: next.findingId, banId: newUuid(), stepId: newUuid() }
+        : { kind: next.kind, banId: next.banId, stepId: newUuid() },
     );
   };
 
@@ -141,12 +183,13 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
     setActError(null);
     setNotice('');
     act.mutate(v, {
-      onSuccess: () => {
+      onSuccess: (done: FraudBanStepResponse) => {
         setPending(null);
         clearFields();
+        returnFocusTo.current = null; // success: the heading takes focus (the pressed button is gone)
         setOpen(null);
-        setNotice(t.notice[v.kind]);
-        headingRef.current?.focus(); // the pressed button is gone — keep focus on the page
+        setNotice(noticeOf(v.kind, done));
+        headingRef.current?.focus();
       },
       onError: (err) => {
         if (needsStepUp(err) && v.kind !== 'refer') {
@@ -168,6 +211,10 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
       setProblem(t.form.problems.reasons);
       return;
     }
+    if (reasons.trim().length > FRAUD_BAN_REASONS_MAX_CHARS) {
+      setProblem(t.form.problems.tooLong(FRAUD_BAN_REASONS_MAX_CHARS));
+      return;
+    }
     if (open.kind === 'refer') {
       send({ kind: 'refer', findingId: open.findingId, body: { ban_id: open.banId, step_id: open.stepId, reasons: reasons.trim() } });
       return;
@@ -180,6 +227,10 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
       }
       if (immediateReason.trim().length < MODERATION_ESCALATION_MIN_CHARS) {
         setProblem(t.form.problems.immediateReason(MODERATION_ESCALATION_MIN_CHARS));
+        return;
+      }
+      if (immediateReason.trim().length > FRAUD_BAN_REASONS_MAX_CHARS) {
+        setProblem(t.form.problems.tooLong(FRAUD_BAN_REASONS_MAX_CHARS));
         return;
       }
       if (!confirmImmediate) {
@@ -226,6 +277,8 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
 
   const { bans, awaiting_referral: awaiting } = register.data;
   const busy = act.isPending;
+  // CR2-P12 — no step is offered while the register is being re-read after an act: the cards on screen may be the stale ones.
+  const refreshing = register.isFetching;
 
   const form = (target: string): ReactElement | null => {
     if (open === null) return null;
@@ -259,6 +312,7 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
           data-testid="fraud-register-reasons-input"
           className="rounded border p-1 text-sm"
           aria-describedby="fraud-register-reasons-hint"
+          maxLength={FRAUD_BAN_REASONS_MAX_CHARS}
           value={reasons}
           disabled={busy}
           onChange={(e) => {
@@ -290,6 +344,7 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
               id="fraud-register-immediate-reason"
               data-testid="fraud-register-immediate-reason"
               className="rounded border p-1 text-sm"
+              maxLength={FRAUD_BAN_REASONS_MAX_CHARS}
               value={immediateReason}
               disabled={busy}
               onChange={(e) => {
@@ -336,6 +391,12 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
         {problem !== null && (
           <p role="alert" className="text-xs text-status-fail-fg" data-testid="fraud-register-form-problem">
             {problem}
+          </p>
+        )}
+        {/* CR2-P13 — an act's refusal sits WITH the form it refers to (the sighted keyboard user's eye is here), ⛔ at the top of a long page. */}
+        {actError !== null && (
+          <p role="alert" className="text-xs text-status-fail-fg" data-testid="fraud-register-act-error">
+            {actError}
           </p>
         )}
 
@@ -415,7 +476,7 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
           type="button"
           className="mt-2 rounded border px-3 py-1 text-sm disabled:opacity-50"
           data-testid={`fraud-register-refer-open-${f.finding_id}`}
-          disabled={busy}
+          disabled={busy || refreshing || register.isRefetchError}
           onClick={() => openForm({ kind: 'refer', findingId: f.finding_id })}
         >
           {t.awaiting.refer}
@@ -473,7 +534,7 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
                 type="button"
                 className="rounded border px-3 py-1 text-sm disabled:opacity-50"
                 data-testid={`fraud-register-${k}-open-${b.ban_id}`}
-                disabled={busy}
+                disabled={busy || refreshing || register.isRefetchError}
                 onClick={() => openForm({ kind: k, banId: b.ban_id })}
               >
                 {t.bans[k]}
@@ -496,9 +557,18 @@ export function FraudRegisterPage({ pariwarId }: { pariwarId: string }): ReactEl
       <p role="status" className="text-sm" data-testid="fraud-register-notice">
         {notice}
       </p>
-      {actError !== null && (
+      {actError !== null && open === null && (
         <p role="alert" className="text-sm text-status-fail-fg" data-testid="fraud-register-act-error">
           {actError}
+        </p>
+      )}
+      {/* CR2-P12 — a re-read after an act that FAILED: what is shown may be stale, and its buttons are not offered meanwhile. */}
+      {register.isRefetchError && (
+        <p role="alert" className="text-sm text-status-fail-fg" data-testid="fraud-register-refresh-error">
+          {t.refreshFailed}{' '}
+          <button type="button" className="underline" data-testid="fraud-register-refresh-retry" onClick={() => void register.refetch()}>
+            {t.retry}
+          </button>
         </p>
       )}
 

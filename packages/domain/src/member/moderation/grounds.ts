@@ -42,8 +42,9 @@ import {
   ModerationGroundAlreadySupersededError,
   ModerationGroundNotFoundError,
   ModerationPrimaryGroundImmutableError,
+  ModerationReasonReservedForFraudBanError,
 } from './errors.js';
-import { assertReasonCodeAppliesTo, type ReasonCode } from './reason-codes.js';
+import { assertReasonCodeAppliesTo, reasonCodeMeta, type ReasonCode } from './reason-codes.js';
 
 /** The event a supporting-ground append emits, on the MEMBER's own stream. */
 export const MODERATION_GROUND_APPENDED_EVENT = 'member.moderation.ground-appended' as const;
@@ -184,6 +185,13 @@ export async function appendModerationGround(
   //     "are not interchangeable", and a supporting ground is still a ground for the sanction that
   //     was imposed. A restore code can no more support a termination than justify one.
   const code = assertReasonCodeAppliesTo(input.code, action.action);
+  // (2a) ⭐ Story 6.22d (code review round 2, CR2-P1; the Panel's `-623` Q4 A cost — "No other financial-fraud case can use this
+  //      ground through the ordinary screens"): a ground RESERVED to the fraud register's ban is refused HERE too. The ban's imposing
+  //      act never appends a supporting ground, so refusing the reserved code in this function cannot break it; `performAction`
+  //      refuses the same code on the primary route.
+  if (reasonCodeMeta(code)?.reservedTo !== undefined) {
+    throw new ModerationReasonReservedForFraudBanError(code);
+  }
 
   const evidenceRefs: EvidenceRef[] = assertEvidenceRefs(input.evidenceRefs);
 

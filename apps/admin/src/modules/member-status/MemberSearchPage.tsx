@@ -26,7 +26,7 @@ export interface MemberSearchPageProps {
   pariwarId: string;
   /**
    * Story 6.22d (review finding 6.22d-CR1-P2) — `?member=<id>` from a link elsewhere in the console (the fraud register's cards;
-   * the moderation-appeals page's "go to the member" link): run the exact-id search ONCE on mount and select that member. The
+   * the moderation-appeals page's "go to the member" link): run the exact-id search ONCE per id and select that member ONLY IF the search returns it (CR2-P7). The
    * search endpoint's own permission and audit apply, as for a typed search.
    */
   initialMemberId?: string;
@@ -34,14 +34,26 @@ export interface MemberSearchPageProps {
 
 export function MemberSearchPage({ pariwarId, initialMemberId }: MemberSearchPageProps): ReactElement {
   const search = useMemberSearch(pariwarId);
-  const [selectedId, setSelectedId] = useState<string | null>(initialMemberId ?? null);
+  const { mutate: runSearch } = search;
+  // ⭐ CR2-P7 — a member from `?member=` is selected only once the search RETURNS that member: a hand-edited or stale id (another Pariwar's,
+  // one that does not exist, a search the account may not run) selects nothing and loads no status, so the page never shows a member the
+  // search did not show.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const validity = useMemberValidity(pariwarId, selectedId);
-  const openedFromLink = useRef(false);
+  const openedFromLink = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (initialMemberId === undefined || openedFromLink.current) return;
-    openedFromLink.current = true;
-    search.mutate({ by: 'memberId', value: initialMemberId });
-  }, [initialMemberId, search]);
+    if (initialMemberId === undefined || openedFromLink.current === initialMemberId) return;
+    openedFromLink.current = initialMemberId;
+    setSelectedId(null);
+    runSearch(
+      { by: 'memberId', value: initialMemberId },
+      {
+        onSuccess: (data) => {
+          if (data.results.some((m) => m.memberId === initialMemberId)) setSelectedId(initialMemberId);
+        },
+      },
+    );
+  }, [initialMemberId, runSearch]);
 
   const results: readonly MemberSearchResultItem[] = search.data?.results ?? [];
   const selectedItem = results.find((m) => m.memberId === selectedId);

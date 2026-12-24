@@ -213,6 +213,22 @@ describe.skipIf(!hasDatabase)('migration 0241 — the fraud register bans: RLS +
     expect(pgCode(del)).toBe('42501');
   });
 
+  it('CR2-P15 — a `member_id` key is a LOWER-CASE uuid, or the row is refused (the matchers compare it as exact text); a `mobile_flag` key is free text', async () => {
+    const { client, banId } = await referredBan();
+    await client.query('RESET ROLE');
+    const key = (kind: string, value: string, pariwar: string | null) =>
+      client.query(`INSERT INTO fraud_register_ban_keys (ban_id, ban_pariwar_id, key_kind, key_value, key_pariwar_id) VALUES ($1, $2, $3, $4, $5)`, [
+        banId, PARIWAR_A, kind, value, pariwar,
+      ]);
+    for (const bad of [randomUUID().toUpperCase(), ` ${randomUUID()}`, 'not-a-uuid', randomUUID().replace(/-/g, '')]) {
+      const err = await failure(client, () => key('member_id', bad, PARIWAR_A));
+      expect(pgCode(err), bad).toBe('23514');
+      expect(pgConstraint(err), bad).toBe('fraud_register_ban_keys_member_id_shape_check');
+    }
+    expect(await failure(client, () => key('member_id', randomUUID(), PARIWAR_A))).toBeUndefined();
+    expect(await failure(client, () => key('mobile_flag', 'Blind-Index-With-Capitals', null))).toBeUndefined();
+  });
+
   it('append-only for the OWNER too: a frozen column, a direct DELETE and TRUNCATE are refused; the claims cascade deletes', async () => {
     const { client, banId, claimCaseId } = await referredBan();
     await client.query('RESET ROLE');

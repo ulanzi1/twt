@@ -48,6 +48,7 @@ import type {
 import { audit, canonicalJsonStringify, encryption, fraudRegister, ids, member as memberDomain, rbac, setPariwarScope } from '@twt/domain';
 import { produceContributionFacts } from '@twt/validity-service';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type pg from 'pg';
 
 import type { AppDeps } from '../../context.js';
 import { AdminDisplayNameMissingError, ApiError, ConflictError, NotFoundError, UnauthorizedError } from '../../http-errors.js';
@@ -184,6 +185,58 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
     const actorDisplay = await resolveModerationActorDisplay(deps, actorId);
     if (!hasVisibleText(reasons)) throw new fraudRegister.FraudBanRefusedError(subjectId, 'missing_reasons', 'every ban step carries its reasons');
     return actorDisplay;
+  }
+
+  /**
+   * ⭐ AC5 / AC6 (6.22d-CR2-P5) — a DECLINE or a LIFT and its audit line are ONE outcome, exactly as the referral's (CR1-P6): the line is
+   * written on the audit chain FIRST (`audit.withCompensatingAudit`, ADR-0030), then the step, then its COMMIT inside the audited mutation —
+   * a failed audit write records nothing; a refusal or a failed COMMIT settles the line as `…_rolled_back`. ⛔ A post-commit best-effort emit:
+   * a lost line could never be re-emitted (a replay writes nothing). A REPLAY (this step id already recorded) is pre-checked OUTSIDE the helper
+   * and writes no line; one found only INSIDE it (a concurrent twin) settles its own line as rolled back. ⛔ Imposition is NOT here: AC4
+   * carves its post-commit audit out by name.
+   */
+  async function runAuditedStep<T extends { replayed: boolean }>(a: {
+    outer: ReturnType<typeof scopeOf>['scopeTx'];
+    request: FastifyRequest;
+    pariwarId: ids.PariwarId;
+    actorId: string;
+    banId: string;
+    stepId: string;
+    action: 'admin_fraud_ban.imposition_declined' | 'admin_fraud_ban.lifted';
+    run: (client: pg.PoolClient) => Promise<T>;
+  }): Promise<T> {
+    const alreadyHere = await fraudRegister.fraudBanStepRecorded(a.outer.tx, a.pariwarId, a.banId, a.stepId);
+    const scopeTx = await openScopeTx(deps, a.pariwarId);
+    let result: T | undefined;
+    let closed = false;
+    try {
+      if (alreadyHere) {
+        result = await a.run(scopeTx.client);
+      } else {
+        const auditIntent: audit.AuditIntentArgs = {
+          pariwarId: a.pariwarId,
+          actorId: a.actorId,
+          actorRole: null,
+          action: a.action,
+          resourceLocator: locator(a.banId),
+          requestPayloadHash: payloadHash({ ban_id: a.banId.toLowerCase(), step_id: a.stepId.toLowerCase() }),
+          traceId: a.request.requestContext.traceId ?? null,
+        };
+        result = await audit.withCompensatingAudit(deps.servicePool, {
+          auditIntent,
+          mutate: async () => {
+            const out = await a.run(scopeTx.client);
+            if (out.replayed) await audit.writeRolledBackAudit(deps.servicePool, auditIntent);
+            closed = true;
+            await closeScopeTx(scopeTx, true); // the COMMIT inside the audited mutation — a failed COMMIT settles the line
+            return out;
+          },
+        });
+      }
+    } finally {
+      if (!closed) await closeScopeTx(scopeTx, result !== undefined);
+    }
+    return result;
   }
 
   return {
@@ -431,9 +484,9 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
       };
     },
 
-    /** (c) POST — a Trustee Panel member DECLINES the ban, with reasons (PQ1 B). 201 / 200 replay. */
+    /** (c) POST — a Trustee Panel member DECLINES the ban, with reasons (PQ1 B). 201 / 200 replay. The audit line is atomic with the step (CR2-P5). */
     async postDecline(request: FastifyRequest, reply: FastifyReply): Promise<FraudBanStepResponse> {
-      const { actorId, pariwarId: p } = scopeOf(request);
+      const { scopeTx: outer, actorId, pariwarId: p } = scopeOf(request);
       const { banId } = request.params as { banId: string };
       const body = request.body as FraudBanStepRequest;
       let result: fraudRegister.FraudBanDecisionResult | undefined;
@@ -441,16 +494,13 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
       try {
         const actorDisplay = await displayAndReasons(actorId, banId, body.reasons);
         const rationaleCiphertext = await encryptBanReasons(deps, body.reasons, p);
-        const scopeTx = await openScopeTx(deps, p);
-        let ok = false;
-        try {
-          result = await fraudRegister.declineFraudBan(scopeTx.client, {
-            pariwarId: p, banId: ids.fraudRegisterBanId(banId), stepId: ids.fraudRegisterBanStepId(body.step_id), rationaleCiphertext, actorId, actorDisplay,
-          });
-          ok = true;
-        } finally {
-          await closeScopeTx(scopeTx, ok);
-        }
+        result = await runAuditedStep({
+          outer, request, pariwarId: p, actorId, banId, stepId: body.step_id, action: 'admin_fraud_ban.imposition_declined',
+          run: (client) =>
+            fraudRegister.declineFraudBan(client, {
+              pariwarId: p, banId: ids.fraudRegisterBanId(banId), stepId: ids.fraudRegisterBanStepId(body.step_id), rationaleCiphertext, actorId, actorDisplay,
+            }),
+        });
       } catch (err) {
         failure = err;
       }
@@ -461,18 +511,13 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
         if (failure instanceof AdminDisplayNameMissingError) throw failure;
         return translateFraudBanRefusal(failure);
       }
-      if (!result.replayed) {
-        emitAuditBestEffort(deps, request, 'admin_fraud_ban.imposition_declined', {
-          actorId, pariwarId: p, resourceLocator: locator(result.banId), context: { ban_id: result.banId, step_id: result.stepId },
-        });
-      }
       void reply.status(result.replayed ? 200 : 201);
       return { ban_id: result.banId, step_id: result.stepId, step: 'imposition_declined', status: 'declined', memberships: [], replayed: result.replayed };
     },
 
-    /** (d) POST — the Super Admin LIFTS the ban: `lifted` + `member.fraud_ban.lifted` on every keyed stream (hopping). 201 / 200. */
+    /** (d) POST — the Super Admin LIFTS the ban: `lifted` + `member.fraud_ban.lifted` on every keyed stream (hopping). 201 / 200. The audit line is atomic with the step (CR2-P5). */
     async postLift(request: FastifyRequest, reply: FastifyReply): Promise<FraudBanStepResponse> {
-      const { actorId, pariwarId: p } = scopeOf(request);
+      const { scopeTx: outer, actorId, pariwarId: p } = scopeOf(request);
       const { banId } = request.params as { banId: string };
       const body = request.body as FraudBanStepRequest;
       let result: fraudRegister.LiftFraudBanResult | undefined;
@@ -481,25 +526,24 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
         const actorDisplay = await displayAndReasons(actorId, banId, body.reasons);
         const rationaleCiphertext = await encryptBanReasons(deps, body.reasons, p);
         const now = deps.clock();
-        const scopeTx = await openScopeTx(deps, p);
-        let ok = false;
-        try {
-          result = await fraudRegister.liftFraudBan(scopeTx.client, {
-            pariwarId: p, banId: ids.fraudRegisterBanId(banId), stepId: ids.fraudRegisterBanStepId(body.step_id), rationaleCiphertext, actorId, actorDisplay,
-          });
-          if (!result.replayed) {
-            for (const m of result.memberships) {
-              await setPariwarScope(scopeTx.client, m.pariwarId);
-              await fraudRegister.recordFraudBanMemberEvent(scopeTx.client, {
-                memberId: m.memberId, pariwarId: m.pariwarId, kind: 'lifted', banId: result.banId, actorId, now,
-              });
+        result = await runAuditedStep({
+          outer, request, pariwarId: p, actorId, banId, stepId: body.step_id, action: 'admin_fraud_ban.lifted',
+          run: async (client) => {
+            const lifted = await fraudRegister.liftFraudBan(client, {
+              pariwarId: p, banId: ids.fraudRegisterBanId(banId), stepId: ids.fraudRegisterBanStepId(body.step_id), rationaleCiphertext, actorId, actorDisplay,
+            });
+            if (!lifted.replayed) {
+              for (const m of lifted.memberships) {
+                await setPariwarScope(client, m.pariwarId);
+                await fraudRegister.recordFraudBanMemberEvent(client, {
+                  memberId: m.memberId, pariwarId: m.pariwarId, kind: 'lifted', banId: lifted.banId, actorId, now,
+                });
+              }
+              await setPariwarScope(client, p);
             }
-            await setPariwarScope(scopeTx.client, p);
-          }
-          ok = true;
-        } finally {
-          await closeScopeTx(scopeTx, ok);
-        }
+            return lifted;
+          },
+        });
       } catch (err) {
         failure = err;
       }
@@ -509,12 +553,6 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
         });
         if (failure instanceof AdminDisplayNameMissingError) throw failure;
         return translateFraudBanRefusal(failure);
-      }
-      if (!result.replayed) {
-        emitAuditBestEffort(deps, request, 'admin_fraud_ban.lifted', {
-          actorId, pariwarId: p, resourceLocator: locator(result.banId),
-          context: { ban_id: result.banId, step_id: result.stepId, memberships: result.memberships.length },
-        });
       }
       void reply.status(result.replayed ? 200 : 201);
       return {
@@ -549,13 +587,23 @@ export function createFraudRegisterHandlers(deps: AppDeps) {
           steps.push({
             step_id: s.stepId,
             step: s.step,
-            actor_display: s.actorDisplay,
+            // ⛔ Outside the origin (CR2-P19, `-623` Q6 A): the read returns `null`, so the key is absent.
+            ...(s.actorDisplay !== null ? { actor_display: s.actorDisplay } : {}),
             acted_at: s.actedAt.toISOString(),
             ...(reasons !== undefined ? { reasons } : {}),
           });
         }
+        // CR2-P8 — never OFFER an act the server will refuse (DL4 / N2 / PQ7): the referrer, the flagger and the finder do not decide a
+        // ban; the imposer does not lift it. The writer still refuses (409 `actor_excluded`) — this only spares a step-up for nothing.
+        const me = actorId.toLowerCase();
+        const mayDecide = b.involved !== null && ![b.involved.referrerId, b.involved.flaggerId, b.involved.finderId].includes(me);
+        const mayLift = b.involved !== null && b.involved.imposerId !== me;
         const allowed: 'impose_or_decline' | 'lift' | null =
-          b.isOrigin && b.status === 'referred' && canImpose ? 'impose_or_decline' : b.isOrigin && b.status === 'imposed' && canLift ? 'lift' : null;
+          b.isOrigin && b.status === 'referred' && canImpose && mayDecide
+            ? 'impose_or_decline'
+            : b.isOrigin && b.status === 'imposed' && canLift && mayLift
+              ? 'lift'
+              : null;
         // AC4 — the impose form's re-confirmation facts, only where this viewer may impose (servicePool: the memberships span Pariwars).
         const imposeContext =
           allowed === 'impose_or_decline' && b.subjectMobileBlindIndex !== null

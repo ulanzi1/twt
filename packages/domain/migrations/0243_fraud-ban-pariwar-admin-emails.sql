@@ -16,6 +16,9 @@
 -- `skipped`, nothing tried). The finished-row trigger treats `due` like `attempting` (not finished) and lets that one claim move
 -- `aging_since` FORWARD to the claim time — so the give-up's 3 IST days run from the first attempt, as 0206's do. ⛔ An INSERT of an
 -- `attempting` row: the INSERT grant leaves out `claimed_at` / `claimed_by_job`, so `twt_app` writes only `due` and `no_target` rows.
+-- ⭐ Code review round 2 (CR2-P6) made that sentence TRUE for every outcome: the INSERT grant lists `outcome`, so the INSERT POLICY's WITH CHECK admits only
+-- `due` / `no_target`; `…_sent_outcome_claimed_check` says an `accepted` / `rejected` / `error` row carries its claim; and the trigger lets a `due` row leave
+-- only for `attempting` / `skipped` and keeps its `aging_since` still until that first claim. (Edited IN PLACE: 0243 is on this branch only, not on `main`.)
 --
 -- ⭐ FK `ban_id` → `fraud_register_bans(ban_id)` ON DELETE CASCADE. The FK check runs as the referenced table's owner with RLS off, so it
 -- holds from the told Pariwar's scope; the cascade keeps 0241's `claims` → bans → (steps / keys) teardown whole (this table has ⛔ DELETE
@@ -55,6 +58,8 @@ CREATE TABLE IF NOT EXISTS "fraud_ban_pariwar_admin_emails" (
 	CONSTRAINT "fraud_ban_pariwar_admin_emails_skipped_detail_check" CHECK (("outcome" = 'skipped') = ("detail" IS NOT NULL AND "detail" LIKE 'skipped:%')),
 	-- A `due` row has ⛔ been claimed and holds ⛔ detail (the imposing transaction wrote it; nothing was tried).
 	CONSTRAINT "fraud_ban_pariwar_admin_emails_due_unclaimed_check" CHECK ("outcome" <> 'due' OR ("claimed_at" IS NULL AND "claimed_by_job" IS NULL AND "detail" IS NULL AND "first_detail" IS NULL AND NOT "may_have_sent")),
+	-- A send outcome (`accepted` / `rejected` / `error`) is only ever reached from a CLAIM (CR2-P6): it still carries who claimed it.
+	CONSTRAINT "fraud_ban_pariwar_admin_emails_sent_outcome_claimed_check" CHECK ("outcome" NOT IN ('accepted', 'rejected', 'error') OR "claimed_by_job" IS NOT NULL),
 	CONSTRAINT "fraud_ban_pariwar_admin_emails_attempt_count_check" CHECK ("attempt_count" >= 1),
 	CONSTRAINT "fraud_ban_pariwar_admin_emails_attempting_claimed_check" CHECK ("outcome" <> 'attempting' OR ("claimed_at" IS NOT NULL AND "claimed_by_job" IS NOT NULL)),
 	CONSTRAINT "fraud_ban_pariwar_admin_emails_detail_length_check" CHECK ("detail" IS NULL OR char_length("detail") <= 200),
@@ -78,7 +83,10 @@ ALTER TABLE "fraud_ban_pariwar_admin_emails" FORCE ROW LEVEL SECURITY;--> statem
 DROP POLICY IF EXISTS "fraud_ban_pariwar_admin_emails_tenant_isolation_select" ON "fraud_ban_pariwar_admin_emails";--> statement-breakpoint
 CREATE POLICY "fraud_ban_pariwar_admin_emails_tenant_isolation_select" ON "fraud_ban_pariwar_admin_emails" AS PERMISSIVE FOR SELECT TO "twt_app" USING (pariwar_id = nullif(current_setting('app.pariwar_id', true), '')::uuid);--> statement-breakpoint
 DROP POLICY IF EXISTS "fraud_ban_pariwar_admin_emails_tenant_isolation_insert" ON "fraud_ban_pariwar_admin_emails";--> statement-breakpoint
-CREATE POLICY "fraud_ban_pariwar_admin_emails_tenant_isolation_insert" ON "fraud_ban_pariwar_admin_emails" AS PERMISSIVE FOR INSERT TO "twt_app" WITH CHECK (pariwar_id = nullif(current_setting('app.pariwar_id', true), '')::uuid);--> statement-breakpoint
+-- ⭐ Code review round 2 (CR2-P6; `-624` clause 1: "the `twt_app` INSERT grant admits nothing else"): a row is inserted `due` or `no_target` ONLY — a
+-- column grant cannot say that (`outcome` is in the INSERT list), the policy can. Without it a row inserted `accepted` would pass every CHECK and,
+-- once per (Pariwar, ban, recipient) for ever, silently suppress that admin's email.
+CREATE POLICY "fraud_ban_pariwar_admin_emails_tenant_isolation_insert" ON "fraud_ban_pariwar_admin_emails" AS PERMISSIVE FOR INSERT TO "twt_app" WITH CHECK (pariwar_id = nullif(current_setting('app.pariwar_id', true), '')::uuid AND outcome IN ('due', 'no_target'));--> statement-breakpoint
 DROP POLICY IF EXISTS "fraud_ban_pariwar_admin_emails_tenant_isolation_update" ON "fraud_ban_pariwar_admin_emails";--> statement-breakpoint
 CREATE POLICY "fraud_ban_pariwar_admin_emails_tenant_isolation_update" ON "fraud_ban_pariwar_admin_emails" AS PERMISSIVE FOR UPDATE TO "twt_app" USING (pariwar_id = nullif(current_setting('app.pariwar_id', true), '')::uuid) WITH CHECK (pariwar_id = nullif(current_setting('app.pariwar_id', true), '')::uuid);--> statement-breakpoint
 
@@ -89,6 +97,19 @@ BEGIN
   IF OLD.outcome NOT IN ('due', 'attempting') THEN
     RAISE EXCEPTION
       'fraud_ban_pariwar_admin_emails: a finished row (%) is never updated — once per (Pariwar, ban, recipient), ever (Story 6.22d DL10)', OLD.outcome
+      USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  -- ⭐ CR2-P6 — a `due` row leaves `due` by ONE of two doors only (0187's / 0206's table has no `due`): its first claim (`attempting`) or the cutoff / policy skip
+  -- (`skipped`). ⛔ Straight to `accepted` / `rejected` / `error` / `no_target`, which would finish a row nothing tried.
+  IF OLD.outcome = 'due' AND NEW.outcome NOT IN ('due', 'attempting', 'skipped') THEN
+    RAISE EXCEPTION
+      'fraud_ban_pariwar_admin_emails: a due row moves only to attempting or skipped (Story 6.22d DL10)'
+      USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  -- … and while it stays `due` its `aging_since` is not its to move (the 3-day give-up clock starts at the first claim).
+  IF OLD.outcome = 'due' AND NEW.outcome = 'due' AND NEW.aging_since IS DISTINCT FROM OLD.aging_since THEN
+    RAISE EXCEPTION
+      'fraud_ban_pariwar_admin_emails: a due row''s aging_since does not move until its first claim (Story 6.22d DL10)'
       USING ERRCODE = 'integrity_constraint_violation';
   END IF;
   IF OLD.outcome = 'attempting' AND NEW.outcome = 'due' THEN

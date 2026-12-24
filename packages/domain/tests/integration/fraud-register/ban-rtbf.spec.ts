@@ -107,4 +107,17 @@ describe.skipIf(!hasDatabase)('Story 6.22d — RTBF over the ban steps\' reasons
     expect(rows).toHaveLength(2);
     for (const r of rows) expect(r.rationale_ciphertext).toBe(reasons[r.step]);
   });
+  it('⭐ CR2-P16 / T5 — the same erasure run as the OWNER (RLS cannot mask): a key-named membership\'s erasure still scrubs ⛔ the ban\'s reasons — the scrub keys on the SUBJECT, not on the keys', async () => {
+    // The leg above runs as `twt_app` in B's scope, where the UPDATE policy is origin-only: it would stay green even if the scrub were wrongly
+    // keyed through `fraud_register_ban_keys`. As the superuser nothing hides A's rows, so only the statement's own predicate can spare them.
+    const { tx, client, keyedInB, banId, reasons } = await seedImposedBan();
+    await client.query('RESET ROLE');
+    await anonymizeMember(tx, { kms, kekRef }, { memberId: toMemberId(keyedInB), pariwarId: PARIWAR_B });
+    const { rows } = await client.query<{ step: string; rationale_ciphertext: string }>(
+      'SELECT step, rationale_ciphertext FROM fraud_register_ban_steps WHERE ban_id = $1',
+      [banId],
+    );
+    expect(rows).toHaveLength(2);
+    for (const r of rows) expect(r.rationale_ciphertext).toBe(reasons[r.step]);
+  });
 });

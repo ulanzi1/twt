@@ -18,6 +18,7 @@ import {
   liftFraudBan,
   listFraudRegister,
   readImposedBanForMember,
+  readOpenFraudBansForSubject,
   readStandingBanForMember,
   recordFraudBanImposed,
   referFraudBan,
@@ -115,6 +116,41 @@ describe.skipIf(!hasDatabase)('Story 6.22d — the ban writers, the leaf and the
       expect(open.reason).toBe('subject_has_open_ban');
       await refer(client, findingId);
       expect((await refusal(client, () => refer(client, findingId))).reason).toBe('already_referred');
+    });
+
+    it('⭐ CR2-P16 / T2 — N1 through the REAL reader: a person with an open ban in A cannot be referred again in B; a DECLINED ban does not block', async () => {
+      const { tx, client, findingId, memberB, blind } = await setup();
+      const { banId } = await refer(client, findingId); // the open ban, in A
+      // A guilty finding on the SAME person in B, referred by B's Pariwar Admin — the port is the production SQL (BYPASSRLS: the test's own
+      // superuser role, then back into B's scope), ⛔ a stub.
+      await client.query('RESET ROLE');
+      const { seedGrant } = await import('../disaster-window/_fixtures.js');
+      await seedGrant(tx, PARIWAR_B, PA, 'pariwar_admin');
+      await seedGrant(tx, PARIWAR_B, T1, 'trustee_panel');
+      await enterAppScope(client, PARIWAR_B);
+      const second = await guiltyFinding(client, PARIWAR_B, memberB);
+      const { bindScopedDb } = await import('../../../src/db.js');
+      const realReader: OpenFraudBansForSubjectReader = async (b) => {
+        await client.query('RESET ROLE');
+        try {
+          return await readOpenFraudBansForSubject(bindScopedDb(client), b);
+        } finally {
+          await enterAppScope(client, PARIWAR_B);
+        }
+      };
+      expect(await realReader(blind)).toEqual([banId]);
+      const blocked = await refusal(client, () =>
+        referFraudBan(client, { pariwarId: PID_B, findingId: second.findingId, banId: newBanId(), openBansForSubject: realReader, ...step(PA) }),
+      );
+      expect(blocked.reason).toBe('subject_has_open_ban');
+      // A's trustee DECLINES the ban: it is no longer open, and B's referral goes through.
+      await client.query('RESET ROLE');
+      await enterAppScope(client, PARIWAR_A);
+      await declineFraudBan(client, { pariwarId: PID, banId, ...step(T1) });
+      await enterAppScope(client, PARIWAR_B);
+      expect(await realReader(blind)).toEqual([]);
+      const ok = await referFraudBan(client, { pariwarId: PID_B, findingId: second.findingId, banId: newBanId(), openBansForSubject: realReader, ...step(PA) });
+      expect(ok.replayed).toBe(false);
     });
 
     it('DL4 — a trustee, the derived super_admin, the flagger and the finder may not refer (409 actor_excluded)', async () => {
@@ -342,6 +378,18 @@ describe.skipIf(!hasDatabase)('Story 6.22d — the ban writers, the leaf and the
       ]);
       expect(banB.keyedMemberships).toEqual([{ memberId: memberB, pariwarId: PARIWAR_B }]);
       expect(inB.awaitingReferral).toEqual([]);
+
+      // ⭐ CR2-P19 (`-623` Q6 A — the member, that a ban ended the membership, the dates; ⛔ who acted): outside the origin NO step names its actor …
+      expect(banB.steps.map((s) => [s.actorId, s.actorDisplay])).toEqual([[null, null], [null, null]]);
+      expect(banB.involved).toBeNull();
+      // … and the origin still does, with the people DL4 / N2 / PQ7 keep from the NEXT step (CR2-P8): the referrer, the imposer, the flagger, the finder.
+      expect(banA.steps.map((s) => s.actorDisplay)).toEqual(['Named Person', 'Named Person']);
+      expect(banA.involved).toEqual({
+        referrerId: PA.toLowerCase(),
+        imposerId: T1.toLowerCase(),
+        flaggerId: OPERATOR.toLowerCase(),
+        finderId: DA.toLowerCase(),
+      });
     });
   });
 });

@@ -689,7 +689,7 @@ export const MODERATION_REASON_RESERVED_FOR_FRAUD_BAN_CODE = 'member_moderation.
 
 /**
  * Story 6.22d (AC12) — the ordinary moderation route was sent `financial-fraud`, which only the fraud register's imposing act may use
- * (`reservedTo: 'fraud_ban'`). Raised by the API's `performAction` BEFORE any write.
+ * (`reservedTo: 'fraud_ban'`). Raised by the API's `performAction` BEFORE any write, and by `appendModerationGround` (the supporting-ground route, CR2-P1).
  */
 export class ModerationReasonReservedForFraudBanError extends Error {
   public readonly name = 'ModerationReasonReservedForFraudBanError';

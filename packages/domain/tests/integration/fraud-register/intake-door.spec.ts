@@ -12,14 +12,19 @@ import { randomUUID } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { ClaimIntakeRefusedError, tryConverge } from '../../../src/claim/index.js';
+import { ClaimIntakeRefusedError, overrideIntakeAttempt, tryConverge } from '../../../src/claim/index.js';
 import { intakeAdvisoryLockKey } from '../../../src/claim/icp-lock.js';
 import { liftFraudBan, recordFraudBanImposed, referFraudBan } from '../../../src/fraud-register/index.js';
-import { memberId as toMemberId, type MemberId, type PariwarId } from '../../../src/ids/index.js';
+import {
+  intakeAttemptId as toAttemptId,
+  memberId as toMemberId,
+  type MemberId,
+  type PariwarId,
+} from '../../../src/ids/index.js';
 import { moderateMember } from '../../../src/member/moderation/write.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_A, enterAppScope } from '../_helpers.js';
-import { PA, SUPER, T1, T2, guiltyFinding, newBanId, newStepId, seedBanActors, seedMembership, suspendAndTerminate, type Client } from './_fixtures.js';
+import { OPERATOR, PA, SUPER, T1, T2, guiltyFinding, newBanId, newStepId, seedBanActors, seedMembership, suspendAndTerminate, type Client } from './_fixtures.js';
 
 const PID = PARIWAR_A as PariwarId;
 
@@ -95,6 +100,44 @@ describe.skipIf(!hasDatabase)('Story 6.22d — AC8: the claim door for a banned 
     });
     const admitted = await report(client, memberA);
     expect(admitted.minted).toBe(true);
+  });
+
+  it('⭐ CR2-P16 / T4 — AC8\'s SECOND mint path: `overrideIntakeAttempt` runs the door for a BANNED member (refused `removed`, nothing minted)', async () => {
+    // Reachable only so: a member found guilty, NO ban yet (the door is skipped — recorded), a new report MINTS claim 2, a cross-channel
+    // report parks `pending` beside it; THEN the ban is imposed and the operator overrides the parked attempt against claim 2.
+    const { tx, client } = getTx();
+    const memberA = await seedMembership(tx, PARIWAR_A, `blind-${randomUUID()}`);
+    await seedBanActors(tx, PARIWAR_A);
+    await enterAppScope(client, PARIWAR_A);
+    const { findingId } = await guiltyFinding(client, PARIWAR_A, memberA);
+    const second = await report(client, memberA);
+    expect(second.minted).toBe(true);
+    // A report on ANOTHER channel parks beside it (cross-channel convergence — a same-channel repeat would just merge).
+    const parked = await tryConverge(client, {
+      pariwarId: PID, deceasedMemberId: memberA, intakeChannel: 'member_app', actor: 'member',
+      claimantActorId: memberA, trigger: 'test_intake', actorId: null, auditId: randomUUID(),
+    });
+    expect(parked).toMatchObject({ claimCaseId: second.claimCaseId, convergencePending: true, minted: false });
+    const referred = await referFraudBan(client, {
+      pariwarId: PID, findingId, banId: newBanId(), openBansForSubject: async () => [],
+      stepId: newStepId(), rationaleCiphertext: 'enc:v1:r', actorId: PA, actorDisplay: 'Pariwar Admin',
+    });
+    await recordFraudBanImposed(client, {
+      pariwarId: PID, banId: referred.banId, memberships: [{ memberId: memberA, pariwarId: PID }],
+      stepId: newStepId(), rationaleCiphertext: 'enc:v1:i', actorId: T1, actorDisplay: 'Trustee One',
+    });
+    await suspendAndTerminate(client, PARIWAR_A, memberA);
+
+    const before = (await client.query('SELECT 1 FROM claims WHERE deceased_member_id = $1', [memberA])).rowCount;
+    const refused = await refusalOf(client, () =>
+      overrideIntakeAttempt(client, {
+        intakeAttemptId: toAttemptId(parked.intakeAttemptId!), pariwarId: PID, deceasedMemberId: memberA, intakeChannel: 'helpline',
+        againstClaimCaseId: second.claimCaseId as never, reason: 'separate case', actor: 'operator', claimantActorId: null, decidedByActor: OPERATOR, auditId: randomUUID(),
+      }),
+    );
+    expect(refused).toBeInstanceOf(ClaimIntakeRefusedError);
+    expect((refused as ClaimIntakeRefusedError).reason).toBe('removed');
+    expect((await client.query('SELECT 1 FROM claims WHERE deceased_member_id = $1', [memberA])).rowCount).toBe(before);
   });
 
   it('TR6 — the ban writers never take the intake lock: the advisory locks refer / impose / lift ADD are the subject lock alone', async () => {

@@ -23,8 +23,10 @@ export type FraudBanStatus = 'referred' | 'imposed' | 'declined' | 'lifted';
 export interface FraudRegisterStepView {
   readonly stepId: string;
   readonly step: FraudBanStep;
-  readonly actorId: string;
-  readonly actorDisplay: string;
+  /** ORIGIN viewer only (CR2-P19, `-623` Q6 A): another Pariwar's admins see the member, that a ban ended the membership and the dates — ⛔ who acted. */
+  readonly actorId: string | null;
+  /** ORIGIN viewer only — `null` everywhere else (see `actorId`). */
+  readonly actorDisplay: string | null;
   readonly actedAt: Date;
   /** Tier-1 — present ONLY when the viewer's Pariwar is the ban's origin (PQ6 A). The API decrypts it on an audited read. */
   readonly rationaleCiphertext: string | null;
@@ -47,6 +49,16 @@ export interface FraudRegisterBanView {
   readonly keyedMemberships: readonly { readonly memberId: string; readonly pariwarId: string }[];
   /** An allowed §8.8 appeal against one of the ban's acts, on a ban not lifted (PQ3 A — the Super Admin's to lift). */
   readonly appealAllowedAwaitingLift: boolean;
+  /**
+   * ORIGIN viewer only (`null` elsewhere): the people DL4 / N2 / PQ7 keep from taking the next step — so the register can decline to OFFER an act
+   * the server would refuse after a step-up (CR2-P8). Lower-cased ids; `null` ⇔ that step / person does not exist yet.
+   */
+  readonly involved: {
+    readonly referrerId: string | null;
+    readonly imposerId: string | null;
+    readonly flaggerId: string | null;
+    readonly finderId: string | null;
+  } | null;
 }
 
 export interface FraudRegisterAwaitingReferral {
@@ -157,6 +169,21 @@ export async function listFraudRegister(db: Db, pariwarId: string): Promise<Frau
           `)
         ).rows ?? [];
 
+  // CR2-P8 — the flagger and the finder of each ORIGIN ban's claim (the same two people `assertTrusteeMayDecide` reads).
+  const originClaimIds = [...new Set((bans.rows ?? []).filter((b) => b.pariwar_id.toLowerCase() === viewer && b.claim_case_id !== null).map((b) => b.claim_case_id as string))];
+  const investigators =
+    originClaimIds.length === 0
+      ? []
+      : (
+          await db.execute<{ claim_case_id: string; step: string; actor_id: string }>(sql`
+            SELECT i.claim_case_id, i.step, i.actor_id
+              FROM claim_fraud_investigation_steps i
+             WHERE i.pariwar_id = ${viewer}::uuid
+               AND i.step IN ('flagged', 'found_guilty')
+               AND i.claim_case_id = ANY(${`{${originClaimIds.join(',')}}`}::uuid[])
+          `)
+        ).rows ?? [];
+
   const views: FraudRegisterBanView[] = (bans.rows ?? []).map((b) => {
     const isOrigin = b.pariwar_id.toLowerCase() === viewer;
     const own = steps.filter((s) => s.ban_id === b.ban_id);
@@ -174,14 +201,23 @@ export async function listFraudRegister(db: Db, pariwarId: string): Promise<Frau
       steps: own.map((s) => ({
         stepId: s.step_id,
         step: s.step,
-        actorId: s.actor_id,
-        actorDisplay: s.actor_display,
+        // ⛔ Who acted, outside the origin (CR2-P19, `-623` Q6 A: the member, that a ban ended the membership, the dates — not the reasons, not the staff).
+        actorId: isOrigin ? s.actor_id : null,
+        actorDisplay: isOrigin ? s.actor_display : null,
         actedAt: asDate(s.acted_at),
         // ⛔ The reasons outside the origin (PQ6 A).
         rationaleCiphertext: isOrigin ? s.rationale_ciphertext : null,
       })),
       keyedMemberships: ownKeys.map((k) => ({ memberId: k.key_value, pariwarId: k.key_pariwar_id })),
       appealAllowedAwaitingLift: status === 'imposed' && ownKeys.some((k) => k.appeal_allowed === true),
+      involved: isOrigin
+        ? {
+            referrerId: own.find((s) => s.step === 'referred')?.actor_id.toLowerCase() ?? null,
+            imposerId: own.find((s) => s.step === 'imposed')?.actor_id.toLowerCase() ?? null,
+            flaggerId: investigators.find((i) => i.claim_case_id === b.claim_case_id && i.step === 'flagged')?.actor_id.toLowerCase() ?? null,
+            finderId: investigators.find((i) => i.claim_case_id === b.claim_case_id && i.step === 'found_guilty')?.actor_id.toLowerCase() ?? null,
+          }
+        : null,
     };
   });
 

@@ -352,6 +352,18 @@ describe.skipIf(!hasDatabase)('moderation grounds — append-only (:5433)', () =
     expect(errCode(res)).toBe('member_moderation.reason_code_invalid');
   });
 
+  it('⭐ Story 6.22d CR2-P1 (`-623` Q4 A): the RESERVED `financial-fraud` ground cannot be appended as a supporting ground — 422, nothing written', async () => {
+    const { p, memberId, actionId, client } = await suspended();
+    const before = await history(p, memberId, client);
+    const res = await appendGround(p, memberId, actionId, client, { code: 'financial-fraud' });
+    expect(res.statusCode).toBe(422);
+    expect(errCode(res)).toBe('member_moderation.reason_reserved_for_fraud_ban');
+    // The refusal wrote nothing: the action still carries only its primary ground.
+    const after = await history(p, memberId, client);
+    expect(after.entries[0]!.grounds).toHaveLength(before.entries[0]!.grounds.length);
+    expect(after.entries[0]!.grounds.some((g) => g.code === 'financial-fraud')).toBe(false);
+  });
+
   it('AC9: prose evidence on a ground is rejected at the boundary (400)', async () => {
     const { p, memberId, actionId, client } = await suspended();
     const res = await appendGround(p, memberId, actionId, client, {

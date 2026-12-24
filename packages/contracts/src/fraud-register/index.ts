@@ -18,7 +18,9 @@ export const FRAUD_BAN_LIFT_STEP_UP_CONTEXT = 'fraud_ban_lift';
  * Reasons on the wire IN: Tier-1 at rest. ⛔ `.min(1)` — a blank or visually-blank text is refused by the HANDLER (before it is
  * encrypted) as the audited 422 `fraud_ban.missing_reasons`, ⛔ a bare Zod 400 (AC3).
  */
-const ReasonsIn = z.string().trim().max(4000);
+/** The longest reasons / immediate-reason text a ban step takes (the page limits its fields to this and names it — CR2-P11). */
+export const FRAUD_BAN_REASONS_MAX_CHARS = 4000;
+const ReasonsIn = z.string().trim().max(FRAUD_BAN_REASONS_MAX_CHARS);
 
 /** `POST …/admin/fraud-register/findings/:findingId/refer`. */
 export const FraudBanReferRequest = z
@@ -89,7 +91,8 @@ export const FraudRegisterStep = z
   .object({
     step_id: z.string().uuid(),
     step: FraudBanStepKind,
-    actor_display: z.string(),
+    /** ORIGIN Pariwar only (CR2-P19, `-623` Q6 A: another Pariwar's admins see the member, the fact and the dates — ⛔ who acted). Absent elsewhere. */
+    actor_display: z.string().optional(),
     acted_at: z.string(),
     /** ORIGIN Pariwar only (PQ6 A). */
     reasons: FraudBanReasons.optional(),

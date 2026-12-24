@@ -499,4 +499,214 @@ describe.skipIf(!hasDatabase)('Story 6.22d — the fraud register\'s member ban 
     expect(res.json()).toMatchObject({ error: { code: 'member_moderation.reason_reserved_for_fraud_ban' } });
     expect(await actionsOf(memberId)).toEqual([]);
   });
+  // ── Code review round 2 (6.22d-CR2) ─────────────────────────────────────────────────────────────────
+
+  const chainLines = async (action: string, banId: string): Promise<number> =>
+    (await td.pool.query<{ n: number }>('SELECT count(*)::int AS n FROM audit_log_entries WHERE action = $1 AND resource_locator = $2', [action, `fraud_ban:${banId}`])).rows[0]!.n;
+
+  /** A referred ban and (optionally) its imposition, as the scenario's people. */
+  async function referredBan(s: Awaited<ReturnType<typeof scenario>>, impose_ = false): Promise<string> {
+    const banId = ((await refer(s.pa.client, s.a, s.findingId)).json() as { ban_id: string }).ban_id;
+    if (impose_) expect((await impose(s.t1.client, s.a, banId)).statusCode).toBe(201);
+    return banId;
+  }
+  const declineWith = async (c: HarnessClient, p: string, banId: string, body: Json) => {
+    await elevate(h, c, 'fraud_ban_impose');
+    return c.inject({ method: 'POST', url: `${base(p)}/bans/${banId}/decline`, payload: body });
+  };
+  const liftWith = async (c: HarnessClient, p: string, banId: string, body: Json) => {
+    await elevate(h, c, 'fraud_ban_lift');
+    return c.inject({ method: 'POST', url: `${base(p)}/bans/${banId}/lift`, payload: body });
+  };
+
+  it('CR2-P5 — a failed audit write DECLINES nothing; the retry declines once with ONE chain line; a replay adds none; a refusal settles its line', async () => {
+    const s = await scenario();
+    const banId = await referredBan(s);
+    const body = { step_id: randomUUID(), reasons: 'The finding does not support a ban.' };
+    const stepsOf = async () => (await td.pool.query<{ step: string }>('SELECT step FROM fraud_register_ban_steps WHERE ban_id = $1 ORDER BY created_at', [banId])).rows.map((r) => r.step);
+
+    const deps = h.deps as { servicePool: pg.Pool };
+    const real = deps.servicePool;
+    deps.servicePool = failingAuditChainPool(real);
+    let failed;
+    try {
+      failed = await declineWith(s.t1.client, s.a, banId, body);
+    } finally {
+      deps.servicePool = real;
+    }
+    expect(failed.statusCode).toBe(500);
+    expect(await stepsOf()).toEqual(['referred']); // ⛔ a decline without its line
+    expect(await chainLines('admin_fraud_ban.imposition_declined', banId)).toBe(0);
+
+    expect((await declineWith(s.t1.client, s.a, banId, body)).statusCode).toBe(201);
+    expect(await stepsOf()).toEqual(['referred', 'imposition_declined']);
+    expect(await chainLines('admin_fraud_ban.imposition_declined', banId)).toBe(1);
+    expect(await chainLines('admin_fraud_ban.imposition_declined_rolled_back', banId)).toBe(0);
+    expect(td.auditSink.events.filter((e) => e.type === 'admin_fraud_ban.imposition_declined')).toEqual([]); // the chain only — ⛔ a second, post-commit line
+    expect((await declineWith(s.t1.client, s.a, banId, body)).statusCode).toBe(200); // the replay
+    expect(await chainLines('admin_fraud_ban.imposition_declined', banId)).toBe(1);
+
+    // A REFUSED decline (the ban is already decided) settles its own line as rolled back.
+    const refusedStep = randomUUID();
+    const refused = await declineWith(s.t2.client, s.a, banId, { step_id: refusedStep, reasons: 'Again.' });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: { code: 'fraud_ban.already_decided' } });
+    expect(await chainLines('admin_fraud_ban.imposition_declined', banId)).toBe(2);
+    expect(await chainLines('admin_fraud_ban.imposition_declined_rolled_back', banId)).toBe(1);
+    expect(await stepsOf()).toEqual(['referred', 'imposition_declined']);
+  });
+
+  it('CR2-P5 — a failed audit write LIFTS nothing (no step, no marker on any stream); the retry lifts once with ONE chain line; a replay adds none', async () => {
+    const s = await scenario();
+    const banId = await referredBan(s, true);
+    const body = { step_id: randomUUID(), reasons: 'Lifted after the appeal was allowed.' };
+    const liftedEvents = async (m: string) => (await eventsOf(m)).filter((t) => t === 'member.fraud_ban.lifted').length;
+
+    const deps = h.deps as { servicePool: pg.Pool };
+    const real = deps.servicePool;
+    deps.servicePool = failingAuditChainPool(real);
+    let failed;
+    try {
+      failed = await liftWith(s.sa.client, s.a, banId, body);
+    } finally {
+      deps.servicePool = real;
+    }
+    expect(failed.statusCode).toBe(500);
+    expect((await td.pool.query("SELECT 1 FROM fraud_register_ban_steps WHERE ban_id = $1 AND step = 'lifted'", [banId])).rows).toEqual([]);
+    expect(await liftedEvents(s.memberA)).toBe(0);
+    expect(await liftedEvents(s.memberB)).toBe(0);
+    expect(await chainLines('admin_fraud_ban.lifted', banId)).toBe(0);
+
+    expect((await liftWith(s.sa.client, s.a, banId, body)).statusCode).toBe(201);
+    expect(await chainLines('admin_fraud_ban.lifted', banId)).toBe(1);
+    expect(await liftedEvents(s.memberA)).toBe(1);
+    expect(await liftedEvents(s.memberB)).toBe(1);
+    expect((await liftWith(s.sa.client, s.a, banId, body)).statusCode).toBe(200);
+    expect(await chainLines('admin_fraud_ban.lifted', banId)).toBe(1);
+    expect(await chainLines('admin_fraud_ban.lifted_rolled_back', banId)).toBe(0);
+  });
+
+  it('CR2-P5 — a REFUSED lift (the ban was never imposed) settles its chain line: intent + rolled_back, nothing written', async () => {
+    const s = await scenario();
+    const banId = await referredBan(s);
+    const res = await liftWith(s.sa.client, s.a, banId, { step_id: randomUUID(), reasons: 'Too early.' });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ error: { code: 'fraud_ban.not_imposed' } });
+    expect(await chainLines('admin_fraud_ban.lifted', banId)).toBe(1);
+    expect(await chainLines('admin_fraud_ban.lifted_rolled_back', banId)).toBe(1);
+    expect((await td.pool.query("SELECT 1 FROM fraud_register_ban_steps WHERE ban_id = $1 AND step = 'lifted'", [banId])).rows).toEqual([]);
+  });
+
+  it('CR2-P16 / T1 — denials on every route: anonymous 401; no step-up on decline / lift 403; the wrong role on the GET 403; a TAMPERED non-human session is EXACTLY 404', async () => {
+    const s = await scenario();
+    const banId = await referredBan(s, true);
+    const anon = makeClient(h.app);
+    const stepBody = () => ({ step_id: randomUUID(), reasons: 'x' });
+    for (const [method, url, payload] of [
+      ['POST', `${base(s.a)}/bans/${banId}/impose`, imposeBody()],
+      ['POST', `${base(s.a)}/bans/${banId}/decline`, stepBody()],
+      ['POST', `${base(s.a)}/bans/${banId}/lift`, stepBody()],
+      ['GET', base(s.a), undefined],
+    ] as const) {
+      expect((await anon.inject({ method, url, ...(payload ? { payload } : {}) })).statusCode, `${method} ${url}`).toBe(401);
+    }
+    // Without the step-up the keyed holder is refused before the handler (decline shares impose's context; lift has its own).
+    const noDecline = await s.t2.client.inject({ method: 'POST', url: `${base(s.a)}/bans/${banId}/decline`, payload: { step_id: randomUUID(), reasons: 'x' } });
+    expect(noDecline.statusCode).toBe(403);
+    const noLift = await s.sa.client.inject({ method: 'POST', url: `${base(s.a)}/bans/${banId}/lift`, payload: { step_id: randomUUID(), reasons: 'x' } });
+    expect(noLift.statusCode).toBe(403);
+    // A role without `member.view_fraud_bans` cannot read the register.
+    const nobody = await authenticate(h, { displayName: 'Nobody' });
+    await grant(h, nobody.userId, s.a, 'helpline_operator');
+    expect((await nobody.client.inject({ method: 'GET', url: base(s.a) })).statusCode).toBe(403);
+    // POSITIVE CONTROL, then a tampered session: the super_admin (derived keys for every route) naming a non-human actor.
+    const fresh = await authenticate(h, { displayName: 'Super Two' });
+    await grant(h, fresh.userId, s.a, 'super_admin');
+    await elevate(h, fresh.client, 'fraud_ban_impose');
+    await elevate(h, fresh.client, 'fraud_ban_lift');
+    expect((await fresh.client.inject({ method: 'GET', url: base(s.a) })).statusCode).toBe(200);
+    await td.pool.query(`UPDATE admin_sessions SET sess = jsonb_set(sess, '{userId}', to_jsonb($1::text)) WHERE sess ->> 'userId' = $2`, [randomUUID(), fresh.userId]);
+    for (const [method, url, payload] of [
+      ['GET', base(s.a), undefined],
+      ['POST', `${base(s.a)}/findings/${s.findingId}/refer`, { ban_id: randomUUID(), step_id: randomUUID(), reasons: 'x' }],
+      ['POST', `${base(s.a)}/bans/${banId}/impose`, imposeBody()],
+      ['POST', `${base(s.a)}/bans/${banId}/decline`, { step_id: randomUUID(), reasons: 'x' }],
+      ['POST', `${base(s.a)}/bans/${banId}/lift`, { step_id: randomUUID(), reasons: 'x' }],
+    ] as const) {
+      const res = await fresh.client.inject({ method, url, ...(payload ? { payload } : {}) });
+      expect(res.statusCode, `${method} ${url}`).toBe(404);
+    }
+    expect((await td.pool.query("SELECT 1 FROM fraud_register_ban_steps WHERE ban_id = $1 AND step IN ('imposition_declined', 'lifted')", [banId])).rows).toEqual([]);
+  });
+
+  it('CR2-P16 / T1 — a CROSS-PARIWAR impose / decline / lift: another Pariwar\'s trustee and Super Admin hold the keys, read the ban through its key, and still get ban_not_found', async () => {
+    const s = await scenario();
+    const banId = await referredBan(s, true); // imposed in A; a key names B (the member there)
+    const tB = await authenticate(h, { displayName: 'Trustee B' });
+    await grant(h, tB.userId, s.b, 'trustee_panel');
+    const saB = await authenticate(h, { displayName: 'Super B' });
+    await grant(h, saB.userId, s.b, 'super_admin');
+    // B's register SHOWS the ban (the key names B) — so only the origin predicate stops the writers.
+    const view = (await tB.client.inject({ method: 'GET', url: base(s.b) })).json() as { bans: Array<Json> };
+    expect(view.bans.some((x) => x.ban_id === banId && x.is_origin === false)).toBe(true);
+    for (const res of [
+      await impose(tB.client, s.b, banId),
+      await declineWith(tB.client, s.b, banId, { step_id: randomUUID(), reasons: 'x' }),
+      await liftWith(saB.client, s.b, banId, { step_id: randomUUID(), reasons: 'x' }),
+    ]) {
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchObject({ error: { code: 'fraud_ban.ban_not_found' } });
+    }
+    expect((await td.pool.query("SELECT step FROM fraud_register_ban_steps WHERE ban_id = $1 ORDER BY created_at", [banId])).rows.map((r) => r.step)).toEqual(['referred', 'imposed']);
+  });
+
+  it('CR2-P16 / T5 — an account with NO display name is refused on every ban write with admin.display_name_missing (409), nothing written', async () => {
+    const s = await scenario();
+    const banId = await referredBan(s);
+    const nameless = await authenticate(h, { displayName: null });
+    await grant(h, nameless.userId, s.a, 'pariwar_admin');
+    await grant(h, nameless.userId, s.a, 'trustee_panel');
+    await grant(h, nameless.userId, s.a, 'super_admin');
+    const results = [
+      await refer(nameless.client, s.a, randomUUID(), {}),
+      await impose(nameless.client, s.a, banId),
+      await declineWith(nameless.client, s.a, banId, { step_id: randomUUID(), reasons: 'x' }),
+      await liftWith(nameless.client, s.a, banId, { step_id: randomUUID(), reasons: 'x' }),
+    ];
+    for (const res of results) {
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({ error: { code: 'admin.display_name_missing' } });
+    }
+    expect((await td.pool.query('SELECT step FROM fraud_register_ban_steps WHERE ban_id = $1', [banId])).rows.map((r) => r.step)).toEqual(['referred']);
+  });
+
+  it('CR2-P19 — another Pariwar\'s admin sees ⛔ WHO acted (no `actor_display` on any step); the origin still does', async () => {
+    const s = await scenario();
+    const banId = await referredBan(s, true);
+    const inB = ((await s.paB.client.inject({ method: 'GET', url: base(s.b) })).json() as { bans: Array<{ ban_id: string; steps: Array<Json> }> }).bans.find((x) => x.ban_id === banId)!;
+    expect(inB.steps).toHaveLength(2);
+    for (const st of inB.steps) expect('actor_display' in st, JSON.stringify(st)).toBe(false);
+    const inA = ((await s.t1.client.inject({ method: 'GET', url: base(s.a) })).json() as { bans: Array<{ ban_id: string; steps: Array<Json> }> }).bans.find((x) => x.ban_id === banId)!;
+    expect(inA.steps.map((st) => st.actor_display)).toEqual(['Pariwar Admin A', 'Trustee One']);
+  });
+
+  it('CR2-P8 — a step the server would refuse is not OFFERED: the referrer holding trustee_panel sees no Impose / Decline; the imposer holding the lift key sees no Lift; PQ7 — only the imposer may not lift', async () => {
+    const s = await scenario();
+    await grant(h, s.pa.userId, s.a, 'trustee_panel'); // the referrer also a trustee
+    await grant(h, s.t1.userId, s.a, 'super_admin'); // the imposer also the Super Admin
+    const banId = await referredBan(s);
+    const actionFor = async (c: HarnessClient): Promise<unknown> =>
+      ((await c.inject({ method: 'GET', url: base(s.a) })).json() as { bans: Array<Json> }).bans.find((x) => x.ban_id === banId)!.allowed_action;
+    expect(await actionFor(s.pa.client)).toBeNull(); // the referrer
+    expect(await actionFor(s.t1.client)).toBe('impose_or_decline');
+    expect(await actionFor(s.t2.client)).toBe('impose_or_decline');
+    expect((await impose(s.t1.client, s.a, banId)).statusCode).toBe(201);
+    expect(await actionFor(s.t1.client)).toBeNull(); // the imposer, though a Super Admin
+    expect(await actionFor(s.sa.client)).toBe('lift'); // another Super Admin
+    // PQ7 A — the server agrees: the imposer's lift is a 409 actor_excluded 'imposer'; another Super Admin's succeeds.
+    const byImposer = await liftWith(s.t1.client, s.a, banId, { step_id: randomUUID(), reasons: 'Self-lift.' });
+    expect(byImposer.statusCode).toBe(409);
+    expect(byImposer.json()).toMatchObject({ error: { code: 'fraud_ban.actor_excluded', details: { role_in_case: 'imposer' } } });
+    expect((await liftWith(s.sa.client, s.a, banId, { step_id: randomUUID(), reasons: 'Lifted.' })).statusCode).toBe(201);
+  });
 });

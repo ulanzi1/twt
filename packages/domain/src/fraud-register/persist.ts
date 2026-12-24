@@ -127,6 +127,25 @@ async function readBanInScope(db: Db, pariwarId: PariwarId, banId: string): Prom
   return row;
 }
 
+/**
+ * Is a step with THIS id already recorded on the ban (in the caller's scope)? The idempotent no-op pre-check the audited steps run
+ * BEFORE they write an audit intent (ADR-0030 §1; Story 6.22d CR2-P5): a replay writes nothing, so it must write no line either.
+ */
+export async function fraudBanStepRecorded(db: Db, pariwarId: PariwarId, banId: string, stepId: string): Promise<boolean> {
+  const rows = await db
+    .select({ stepId: fraudRegisterBanSteps.stepId })
+    .from(fraudRegisterBanSteps)
+    .where(
+      and(
+        eq(fraudRegisterBanSteps.pariwarId, pariwarId),
+        eq(fraudRegisterBanSteps.banId, banId as FraudRegisterBanId),
+        eq(fraudRegisterBanSteps.stepId, stepId as FraudRegisterBanStepId),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 async function readBanSteps(db: Db, banId: string): Promise<FraudRegisterBanStepRow[]> {
   return db.select().from(fraudRegisterBanSteps).where(eq(fraudRegisterBanSteps.banId, banId as FraudRegisterBanId));
 }

@@ -81,6 +81,9 @@ ALTER TABLE "fraud_register_ban_keys" ADD CONSTRAINT "fraud_register_ban_keys_pa
 	OR ("key_kind" = 'mobile_flag' AND "key_pariwar_id" IS NULL)
 );--> statement-breakpoint
 ALTER TABLE "fraud_register_ban_keys" ADD CONSTRAINT "fraud_register_ban_keys_value_check" CHECK (length(btrim("key_value")) > 0);--> statement-breakpoint
+-- ⭐ Code review round 2 (CR2-P15): the leaf, the register and the intake door match a `member_id` key as EXACT TEXT against a lower-case uuid; a key of any other
+-- shape would silently stop the restore guard, the door and the standing flag from binding. The DB says what the matchers assume.
+ALTER TABLE "fraud_register_ban_keys" ADD CONSTRAINT "fraud_register_ban_keys_member_id_shape_check" CHECK ("key_kind" <> 'member_id' OR "key_value" ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');--> statement-breakpoint
 ALTER TABLE "fraud_register_ban_keys" ADD CONSTRAINT "fraud_register_ban_keys_one_per_value_uq" UNIQUE ("ban_id", "key_kind", "key_value");--> statement-breakpoint
 GRANT SELECT, INSERT ON "fraud_register_ban_keys" TO twt_app;--> statement-breakpoint
 GRANT SELECT ON "fraud_register_ban_keys" TO twt_service;--> statement-breakpoint

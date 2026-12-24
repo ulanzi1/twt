@@ -12,6 +12,9 @@ export const fraudRegisterEn = {
   loading: 'Loading the fraud register…',
   noAccess: 'Your account cannot open the fraud register in this Pariwar.',
   loadError: 'The fraud register could not be loaded. Please try again.',
+  // CR2-P12 — the re-read after an act failed: the page shows what it last had.
+  refreshFailed: 'The list could not be refreshed, so what is shown may be out of date.',
+  retry: 'Try again',
 
   awaiting: {
     heading: 'Awaiting referral',
@@ -57,7 +60,8 @@ export const fraudRegisterEn = {
     imposition_declined: 'Declined',
     lifted: 'Lifted',
   } satisfies Record<FraudBanStepKind, string>,
-  stepBy: (who: string, when: string) => `by ${who} on ${when}`,
+  // `who` is absent outside the origin Pariwar (CR2-P19, `-623` Q6 A: the dates, ⛔ who acted).
+  stepBy: (who: string | undefined, when: string) => (who === undefined ? `on ${when}` : `by ${who} on ${when}`),
 
   /** A step's reasons, in the origin Pariwar only. */
   reasonsLabel: 'Reasons',
@@ -102,6 +106,7 @@ export const fraudRegisterEn = {
       reasons: 'Write the reasons for this step.',
       immediateReason: (min: number) => `Write why each membership is being ended now (at least ${min} characters).`,
       confirmImmediate: 'Tick the box to confirm you are using the immediate-termination route.',
+      tooLong: (max: number) => `Keep this to ${max} characters or fewer.`,
     },
   },
 
@@ -115,7 +120,12 @@ export const fraudRegisterEn = {
   /** The status line after an act. */
   notice: {
     refer: 'The finding was referred for a ban.',
-    impose: 'The ban was imposed. Each membership it covers has been ended.',
+    // CR2-P9 — what the response says: a replay wrote nothing; an impose counts what it ENDED (it may only have listed the rest).
+    replayed: 'This step had already been recorded; nothing new was written.',
+    imposeCounts: (ended: number, listed: number): string =>
+      ended === listed
+        ? `The ban was imposed. ${ended} ${ended === 1 ? 'membership was' : 'memberships were'} ended.`
+        : `The ban was imposed. ${ended} of ${listed} memberships were ended by this act; the rest had already ended.`,
     decline: 'The ban was declined.',
     lift: 'The ban was lifted. A membership it ended is not restored by the lift.',
   },
@@ -139,6 +149,8 @@ export const fraudRegisterEn = {
     'fraud_ban.step_conflict': 'This step was already recorded with different details. Close the form and start again.',
     'fraud_ban.missing_reasons': 'Write the reasons for this step.',
     'fraud_ban.missing_display': 'Your account has no display name, so the step cannot be recorded. Ask the Super Admin to set one.',
+    // CR2-P3 — what the server actually sends (the handlers rethrow the account's own refusal); a retry can never work.
+    'admin.display_name_missing': 'Your account has no display name, so the step cannot be recorded. Ask the Super Admin to set one.',
     'fraud_ban.concurrent': 'Someone else changed this member at the same moment. Nothing was saved. Please try again.',
     // The impose route runs the moderation route's own text checks.
     'member_moderation.escalation_required': 'Both parts of the escalation test and the immediate-termination reason must be filled in, and long enough.',

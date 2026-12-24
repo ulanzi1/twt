@@ -172,8 +172,9 @@ export function ModerationStrip({
   // submit payload). Review follow-up: rows were previously keyed by array INDEX, which React can
   // misassociate across add/remove (removing a middle row shifts every later row's index, so React
   // reuses that DOM node's live input state for a different row's data — a textbook index-as-key
-  // bug, especially costly here since every row holds live user-typed text). The key counter lives
-  // in `TerminationGroundsFields` (Story 6.22d, DL6 A), which adds the rows.
+  // bug, especially costly here since every row holds live user-typed text). The rows are added in
+  // `TerminationGroundsFields` (Story 6.22d, DL6 A), which derives each new key from the RETAINED
+  // rows (`nextEvidenceRowKeyOf`, CR1-P8) — there is no counter to reset on a remount.
   const [evidenceRefs, setEvidenceRefs] = useState<EvidenceRefRow[]>([]);
   const [immediateReason, setImmediateReason] = useState('');
   // ⚠ Which CONTROL an error belongs to, not just its text (review follow-up: the render sites

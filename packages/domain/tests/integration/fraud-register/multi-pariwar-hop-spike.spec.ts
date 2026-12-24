@@ -10,7 +10,8 @@
 //       `member_search_projection`);
 //   (2) after the hop, A's rows are REFUSED (invisible) — the hop really moved the scope;
 //   (3) B's scope reads A's ban and its chain through 0241's read policy once a key names B — and ⛔ before;
-//   (4) B's `role_grants` read works during the hop (the AC10 recipient read's table);
+//   (4) B's `role_grants` read works during the hop (the AC10 recipient read's table) — a SEEDED Pariwar Admin is read back — and the outbox
+//       row for it is INSERTED during the hop (`recordFraudBanPariwarAdminEmails`, DL5 A's "and the new outbox insert"; CR2-P16 / T5);
 //   (5) the hop back to A sees A's rows again and ⛔ B's.
 //
 // Live DB only; one rolled-back transaction.
@@ -20,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { setPariwarScope } from '../../../src/db.js';
+import { recordFraudBanPariwarAdminEmails } from '../../../src/fraud-register/index.js';
 import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import { moderateMember } from '../../../src/member/moderation/write.js';
 import * as schema from '../../../src/schema/index.js';
@@ -54,6 +56,11 @@ describe.skipIf(!hasDatabase)('DL5 spike — one transaction re-scoped across tw
       recordedByDisplay: 'Spike District Admin',
     });
     const actorId = randomUUID();
+    // B's Pariwar Admin (the AC10 recipient): an active user with a login and a grant AT B (`scope_value = B`).
+    const adminB = randomUUID();
+    await client.query(`INSERT INTO users (id, identity_type, status) VALUES ($1, 'admin', 'active')`, [adminB]);
+    await client.query(`INSERT INTO admin_credentials (user_id, email_ciphertext, email_blind_index, password_hash) VALUES ($1, 'enc:v1:x', $2, 'hash')`, [adminB, `bidx-spike-${adminB}`]);
+    await client.query(`INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2, 'pariwar_admin', 'pariwar', $3)`, [adminB, PARIWAR_B, PARIWAR_B]);
 
     // ── As twt_app, scope A: the ban, its referred + imposed steps, its keys. ──
     await enterAppScope(client, PARIWAR_A);
@@ -158,11 +165,18 @@ describe.skipIf(!hasDatabase)('DL5 spike — one transaction re-scoped across tw
     expect(refused?.code).toBe('42501');
 
     // (4) — B's role_grants read works during the hop (the AC10 recipient read's table).
-    const grants = await client.query(
-      `SELECT 1 FROM role_grants WHERE scope_dimension = 'pariwar' AND scope_value = $1 AND role = 'pariwar_admin' LIMIT 1`,
+    const grants = await client.query<{ user_id: string }>(
+      `SELECT user_id FROM role_grants WHERE scope_dimension = 'pariwar' AND scope_value = $1 AND role = 'pariwar_admin'`,
       [PARIWAR_B],
     );
-    expect(Array.isArray(grants.rows)).toBe(true);
+    expect(grants.rows.map((r) => r.user_id)).toEqual([adminB]); // ⛔ `Array.isArray` — the seeded admin is READ BACK
+    // …and the outbox insert the AC10 hop makes: one `due` row for that admin, written in B's scope while A's rows are invisible.
+    expect(await recordFraudBanPariwarAdminEmails(client, { banId: banId as never, pariwarId: PARIWAR_B as never })).toEqual({ rows: 1, noTarget: false });
+    const outbox = await client.query<{ pariwar_id: string; recipient_user_id: string; outcome: string }>(
+      'SELECT pariwar_id, recipient_user_id, outcome FROM fraud_ban_pariwar_admin_emails WHERE ban_id = $1',
+      [banId],
+    );
+    expect(outbox.rows).toEqual([{ pariwar_id: PARIWAR_B, recipient_user_id: adminB, outcome: 'due' }]);
 
     // (5) — hop back to A: A's rows again, ⛔ B's.
     await setPariwarScope(client, PARIWAR_A);

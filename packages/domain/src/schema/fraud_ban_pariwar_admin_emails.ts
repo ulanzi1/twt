@@ -83,6 +83,11 @@ export const fraudBanPariwarAdminEmails = pgTable(
       'fraud_ban_pariwar_admin_emails_due_unclaimed_check',
       sql`${t.outcome} <> 'due' OR (${t.claimedAt} IS NULL AND ${t.claimedByJob} IS NULL AND ${t.detail} IS NULL AND ${t.firstDetail} IS NULL AND NOT ${t.mayHaveSent})`,
     ),
+    // CR2-P6 — a send outcome is only ever reached from a claim.
+    check(
+      'fraud_ban_pariwar_admin_emails_sent_outcome_claimed_check',
+      sql`${t.outcome} NOT IN ('accepted', 'rejected', 'error') OR ${t.claimedByJob} IS NOT NULL`,
+    ),
     check('fraud_ban_pariwar_admin_emails_attempt_count_check', sql`${t.attemptCount} >= 1`),
     check(
       'fraud_ban_pariwar_admin_emails_attempting_claimed_check',

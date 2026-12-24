@@ -75,6 +75,9 @@ const EN: Record<string, string> = {
     'Membership is under moderation review. Not covered for support while the review is open.',
   'memberStatus.detail.moderationTerminated':
     'Membership was ended by a moderation decision. Not covered for support.',
+  // Story 6.22d (CR2-P4) — the presenter picks this key when a Trust ban stands (`fraud_ban_standing`); staff-facing, ⛔ the member's sentence.
+  'memberStatus.detail.moderationTerminatedBanned':
+    'Membership was ended by a moderation decision, and a Trust ban stands: the member cannot rejoin until the Super Admin lifts it. Not covered for support.',
 };
 
 // ── Story 10.10 — the moderation surface (AC9) ────────────────────────────────────────────────

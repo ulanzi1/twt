@@ -1,6 +1,10 @@
 # Trustee Panel routing note — asking members their designation at registration: five questions
 
-> **Status: WRITTEN 2026-12-24, not yet sent** (BigDev sends). Written for Story 3.20, which builds your ruling of 24 December
+> **Status: SENT 2026-12-24** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals
+> this file as committed in `9ca730672` (unchanged since). E4 re-run after the send on `9ca730672` — 11 commands, all as expected; ⛔ not
+> run on the text as sent (that text is not known). ⛔ No ruling yet. The original status line follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-24, not yet sent** (BigDev sends). Written for Story 3.20, which builds your ruling of 24 December
 > (Decision `2026-12-24-626`, F1: *"Ask at the time of registration. It's not just for memorial but also for verification and
 > identification."*). How it is stored and built is BigDev's and is recorded (Decision `2026-12-24-632`). The questions below are the parts
 > of your ruling that say what the Trust asks, whom it shows the answer to, and whether anyone must answer — yours.

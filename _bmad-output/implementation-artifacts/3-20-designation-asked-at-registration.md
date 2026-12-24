@@ -5,7 +5,9 @@ baseline_commit: 2abf09699
 
 Status: ready-for-dev
 
-<!-- v1.2 — 2026-12-24: Task 0.1 DONE — DL1–DL9 all (A), recorded in Decision `2026-12-24-632` (author-commit, `251e79816`,
+<!-- v1.3 — 2026-12-24: the routing note `trustee-panel-routing-note-2026-12-24-3-20-designation.md` committed ALONE (`9ca730672`)
+and SENT (BigDev: *"note sent"*); ⛔ ruled yet. Tasks 1, 2, 3 and 8 may start; 4–7 wait on the ruling (0.3 item 5).
+v1.2 — 2026-12-24: Task 0.1 DONE — DL1–DL9 all (A), recorded in Decision `2026-12-24-632` (author-commit, `251e79816`,
 committed ALONE); BigDev re-confirmed PQ1's fact (*"no member has joined"*) and approved the Hindi drafts as drafts (*"Hindi is
 fine"* — final words stay PQ4's). DL9's row is roster **Row 77** (13-6's unpushed branch holds 76). Next: the routing note (0.3 item 3).
 v1.1 — VALIDATED 2026-12-24 (`bmad-create-story validate 3.20`; three independent verifiers — governance, data/domain,
@@ -14,7 +16,7 @@ API/mobile/admin — every critical finding re-checked against the code or the l
 v1.0 — created 2026-12-24 by bmad-create-story in worktree `.claude/worktrees/3-20-designation`, branch
 `story/3-20-designation-asked-at-registration`. The row was MINTED by Decision `2026-12-24-626`'s dated line (a) (BigDev: *"New row 3-20
 (Recommended)"*); there is ⛔ `epics.md` entry for it (none is owed — the row is decision-minted, like `3-19a` / `3-19b`). Task 0 OPEN.
-✅ Decision entry `-632` (v1.2). ⛔ Routing note yet.
+✅ Decision entry `-632` (v1.2). ✅ Routing note SENT (v1.3, `9ca730672`). ⛔ Ruling yet.
 
 ⚠ NUMBERS ARE CONTESTED BY A LIVE PEER: the UNPUSHED branch `story/13-6-field-worker-anti-fraud-throttling` (in review) holds Decisions
 `-628`, `-630`, `-631` (`-629` is 6.22d's), migrations `0244`–`0246` and ledger letters `ah` / `ai` (`ai` taken DURING this validate
@@ -182,7 +184,7 @@ continue key (each step owns its own; `useT()` throws on a missing key). The dea
 1. ✅ BigDev answers DL1–DL9 and reviews the Hindi drafts (AskUserQuestion) → the `-632` decision entry (0.1) — `251e79816`, 2026-12-24.
 2. ✅ (2026-12-24, BigDev: *"no member has joined"* — recorded in `-632`) BigDev re-confirms the PQ1 deciding fact (⛔ member has joined through a production app — re-asked because a production host was chosen
    2026-12-18).
-3. The routing note `trustee-panel-routing-note-2026-12-2X-3-20-designation.md` from the TEMPLATE (§0 FIRST; plain question, the one
+3. ✅ (`9ca730672`, SENT 2026-12-24 — BigDev: *"note sent"*) The routing note `trustee-panel-routing-note-2026-12-24-3-20-designation.md` from the TEMPLATE (§0 FIRST; plain question, the one
    fact, options with honest costs, PQ1–PQ5 + C1–C4, "how much to trust this note" — it must disclose that the 11b.6 follow-up note
    recommended F1 = A (the District Admin records it at claim approval) and the Panel chose otherwise; evidence LAST with E4 commands
    RUN). Committed ALONE; SENT; the SENT line only once it went out ([[feedback_shown_to_panel_means_sent]]).
@@ -403,7 +405,7 @@ designation; still behind `IN_MEMORIAM_ENABLED`); the breach runbook's "Members:
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 (governance FIRST — AC0)** — 0.1 DL entry ✅ `-632` (`251e79816`) · 0.2/0.3 routing note (PQ1–PQ5, C1–C4), SENT, ruling recorded · 0.4 Niyamavali
+- [ ] **Task 0 (governance FIRST — AC0)** — 0.1 DL entry ✅ `-632` (`251e79816`) · 0.2/0.3 routing note (PQ1–PQ5, C1–C4) ✅ `9ca730672`, SENT ✅ 2026-12-24, ruling recorded ⏳ · 0.4 Niyamavali
   re-run. Before each governance commit: `git fetch origin`, `git worktree list`, `git show <each local and remote story branch>:.decision-log.md
   | grep -m1 '^### Decision'` AND a grep for the highest id (13-6's log is not in date order at its head) — take the next free id.
 - [ ] **Task 1 — storage (AC1)**: migration + journal, schema file + index export, policy file + index export, branded id, RLS / grants /
@@ -576,6 +578,7 @@ Q1 A · `-132` cl.1, cl.3 · `-133` cl.2, cl.3 · `-330` SW2, SW7, SW28 · `-306
 
 - v1.0 2026-12-24: Ultimate context engine analysis completed - comprehensive developer guide created. Task 0 OPEN.
 - v1.1 2026-12-24: validated (three verifiers + a review of this rewrite); every finding applied (BigDev: "all"). Task 0 still OPEN.
+- v1.3 2026-12-24: the routing note committed (`9ca730672`) and SENT (BigDev: "note sent"); awaiting the ruling.
 - v1.2 2026-12-24: Task 0.1 DONE — Decision `-632` (`251e79816`); PQ1 fact re-confirmed; Hindi drafts approved as drafts. Tasks 1, 2, 3 and 8 may start (0.3 item 5); 4–7 wait on the Panel.
 
 ### File List
@@ -599,3 +602,5 @@ Q1 A · `-132` cl.1, cl.3 · `-133` cl.2, cl.3 · `-330` SW2, SW7, SW28 · `-306
   NULL`; the CHECK's weakness stated; contract / OpenAPI / prefix names) — all applied.
 - 2026-12-24 v1.2 — Task 0.1 DONE: DL1–DL9 all (A) in Decision `2026-12-24-632` (author-commit, `251e79816`, alone). PQ1's fact
   re-confirmed (*"no member has joined"*); Hindi drafts approved as drafts (*"Hindi is fine"*). DL9's row = roster Row 77.
+- 2026-12-24 v1.3 — the routing note (PQ1–PQ5 as Q1–Q5, C1–C4) committed ALONE `9ca730672` and SENT (BigDev: *"note sent"*); E4
+  re-run after the send, all as expected. ⛔ Ruled yet.

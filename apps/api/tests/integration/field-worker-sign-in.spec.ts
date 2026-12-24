@@ -51,6 +51,8 @@ describe.skipIf(!hasDatabase)('Story 13.3a — field worker sign-in, session and
       await c.query('DELETE FROM field_worker_attribution_codes WHERE pariwar_id::text = ANY($1)', [pariwars]);
       // Story 13.3c — the workers' visit plans and each visit's own stream go before the workers (replica mode disables the FK).
       await c.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id::text = ANY($1))', [pariwars]);
+      // Story 13.6 (0246) — the patterns go first: replica mode disables their FK, and an orphan would feed a later sweep or queue read.
+      await c.query('DELETE FROM field_worker_signals WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM field_workers WHERE pariwar_id::text = ANY($1)', [pariwars]);
       await c.query('DELETE FROM member_identities WHERE pariwar_id::text = ANY($1)', [pariwars]);

@@ -31,6 +31,15 @@ const CALLS: ReadonlyArray<[string, (handle: pg.PoolClient, worker: FieldWorkerI
   // Story 13.4 (Task 2.3; F20) — the "Members brought in" reads.
   ['summariseBroughtIn', (h) => attributionCode.summariseBroughtIn(h, { pariwarId: A })],
   ['pageBroughtInMembers', (h, w) => attributionCode.pageBroughtInMembers(h, { pariwarId: A, fieldWorkerId: w })],
+  // Story 13.6 (Task 2.2) — the pattern detection read.
+  [
+    'findSignalCandidates',
+    (h) =>
+      attributionCode.findSignalCandidates(h, {
+        pariwarId: A,
+        thresholds: { manySignupsCount: 20, manySignupsWindowHours: 24, fewCheckedMin: 20, fewCheckedLookbackDays: 90, fewCheckedAgeDays: 30, fewCheckedPercent: 25 },
+      }),
+  ],
 ];
 
 describe.skipIf(!hasDatabase)('transaction-bound handle (AT8 v2 i)', () => {

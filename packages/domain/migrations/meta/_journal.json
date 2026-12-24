@@ -1716,6 +1716,13 @@
       "when": 1798000500000,
       "tag": "0245_field-worker-reason-subset-conduct",
       "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1798000560000,
+      "tag": "0246_field-worker-signals",
+      "breakpoints": true
     }
   ]
 }

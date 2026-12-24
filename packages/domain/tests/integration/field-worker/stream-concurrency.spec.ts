@@ -97,6 +97,8 @@ describe.skipIf(!hasDatabase)('field-worker stream — two-connection concurrenc
       await admin.query('DELETE FROM field_worker_code_sms_sends WHERE pariwar_id = $1', [PARIWAR]);
       // Story 13.3c — the workers' visit plans and each visit's own stream go before the workers (replica mode disables the FK).
       await admin.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id = $1 AND field_worker_id = ANY($2))', [PARIWAR, created]);
+      // Story 13.6 (0246) — the patterns go first: replica mode disables their FK, and an orphan would feed a later sweep or queue read.
+      await admin.query('DELETE FROM field_worker_signals WHERE pariwar_id = $1 AND field_worker_id = ANY($2)', [PARIWAR, created]);
       await admin.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id = $1 AND field_worker_id = ANY($2)', [PARIWAR, created]);
       await admin.query('DELETE FROM field_workers WHERE pariwar_id = $1 AND field_worker_id = ANY($2)', [PARIWAR, created]);
       await admin.query('DELETE FROM events_log WHERE pariwar_id = $1 AND stream_id = ANY($2)', [PARIWAR, created]);

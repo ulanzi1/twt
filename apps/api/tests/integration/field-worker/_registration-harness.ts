@@ -252,6 +252,8 @@ export async function createHarness(overrides: Omit<TestDepsOverrides, 'webauthn
       await c.query('DELETE FROM field_worker_login_index WHERE pariwar_id = ANY($1)', [createdPariwars]);
       // Story 13.3c — the workers' visit plans and each visit's own stream go before the workers (replica mode disables the FK).
       await c.query('DELETE FROM events_log WHERE stream_id IN (SELECT visit_id FROM field_worker_visit_plans WHERE pariwar_id = ANY($1))', [createdPariwars]);
+      // Story 13.6 (0246) — the patterns go first: replica mode disables their FK, and an orphan would feed a later sweep or queue read.
+      await c.query('DELETE FROM field_worker_signals WHERE pariwar_id = ANY($1)', [createdPariwars]);
       await c.query('DELETE FROM field_worker_visit_plans WHERE pariwar_id = ANY($1)', [createdPariwars]);
       await c.query('DELETE FROM field_workers WHERE pariwar_id = ANY($1)', [createdPariwars]);
       await c.query('DELETE FROM events_log WHERE pariwar_id = ANY($1) AND stream_id = ANY($2)', [createdPariwars, streams]);

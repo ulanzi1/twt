@@ -5,7 +5,7 @@
 // (apps/api/tests/unit/attribution-code-reach-fence.test.ts, AT8 v2 ii) fails any other importer, and ⛔ other domain module
 // imports `../attribution-code/`. The export list is PINNED (tests/attribution-code/exports.test.ts); `assertTxBoundScope`
 // (tx-guard.ts) is module-private and ⛔ re-exported here. Story 13.4 adds the "Members brought in" reads (`brought-in.ts`) — its
-// drill-down cursor codec stays module-private (the API never mints one).
+// drill-down cursor codec stays module-private (the API never mints one). Story 13.6 adds the pattern detection read (`signals.ts`).
 
 export {
   ATTRIBUTION_CODE_DENYLIST,
@@ -53,6 +53,14 @@ export {
   type PageBroughtInMembersInput,
   type SummariseBroughtInInput,
 } from './brought-in.js';
+// Story 13.6 (Task 2.2; QE11 A) — the pattern DETECTION read, READ-ONLY, for the one reviewed sweep (`field-worker-signal-sweep.ts` — its
+// own `ALLOWED` entry in the reach fence). The SQL text constants stay module-internal (the EXPLAIN spec imports them by path).
+export {
+  SIGNAL_CANDIDATES_MAX,
+  findSignalCandidates,
+  type FieldWorkerSignalCandidate,
+  type FieldWorkerSignalThresholds,
+} from './signals.js';
 export {
   AttributionCaptureMismatchError,
   AttributionCodeAllocationExhaustedError,

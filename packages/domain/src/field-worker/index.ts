@@ -66,3 +66,6 @@ export * from './visit-plan-state.js';
 export * from './visit-plan-commands.js';
 export * from './visit-plan-cursor.js';
 export * from './visit-plan-read.js';
+// Story 13.6 (0246) — the PATTERNS TO CHECK: the sweep's one write (`openSignal`), the officers' reads and their one write
+// (`reviewSignal`, `open → reviewed` once). ⛔ A lifecycle command is called from it (I1 — the signals source fence).
+export * from './signals.js';

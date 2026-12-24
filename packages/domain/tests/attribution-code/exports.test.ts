@@ -39,10 +39,15 @@ describe('attributionCode namespace (AC5 — the only export keyed by code is re
         'BROUGHT_IN_MAX_LIMIT',
         'BROUGHT_IN_STANDINGS',
         'FEE_WINDOW_DAYS',
+        // Story 13.6 (Task 2.2; QE11 A) — the pattern detection read (READ-ONLY) and its bound; the SQL text stays module-internal.
+        'findSignalCandidates',
+        'SIGNAL_CANDIDATES_MAX',
       ].sort(),
     );
     expect(attributionCode).not.toHaveProperty('assertTxBoundScope');
     expect(attributionCode).not.toHaveProperty('decodeBroughtInMembersCursor');
+    expect(attributionCode).not.toHaveProperty('MANY_SIGNUPS_CANDIDATES_SQL');
+    expect(attributionCode).not.toHaveProperty('FEW_CHECKED_CANDIDATES_SQL');
     expect(attributionCode.ATTRIBUTION_CODE_MAX_ATTEMPTS).toBe(8);
   });
 });

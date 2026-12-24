@@ -113,7 +113,7 @@ describe('parseFieldWorkerSignalConfig (QE2 A, QE14 A)', () => {
   ])('%s=%j ⇒ refused, the variable NAMED and the value ⛔ echoed', (name, value) => {
     const c = parseFieldWorkerSignalConfig({ [name]: value });
     expect(c.ok).toBe(false);
-    const problems = (c as { problems: string[] }).problems.join(' | ');
+    const problems = (c as { problems: readonly string[] }).problems.join(' | ');
     expect(problems).toContain(name === 'FW_SIGNAL_FEW_CHECKED_AGE_DAYS' ? 'FW_SIGNAL_FEW_CHECKED_LOOKBACK_DAYS must be greater than FW_SIGNAL_FEW_CHECKED_AGE_DAYS' : name);
     if (value.length > 1) expect(problems).not.toContain(`"${value}"`);
   });

@@ -147,6 +147,7 @@ import {
   FIELD_WORKER_MOVE_REQUEST_ESCALATION_TZ,
   registerFieldWorkerMoveRequestEscalationCron,
 } from './scheduler/field-worker-move-request-escalation.js';
+import { parseFieldWorkerSignalConfig, registerFieldWorkerSignalSweepCron } from './scheduler/field-worker-signal-sweep.js';
 import {
   createAnnouncementPoster,
   createAnnouncementPostTrigger,
@@ -228,6 +229,10 @@ const MODULE_LEAD_HANDOFF_CRON = process.env['MODULE_LEAD_HANDOFF_CRON'] ?? DEFA
 const FIELD_WORKER_CODE_SMS_CRON = process.env['FIELD_WORKER_CODE_SMS_CRON'] ?? DEFAULT_FIELD_WORKER_CODE_SMS_CRON;
 const FIELD_WORKER_MOVE_REQUEST_ESCALATION_CRON =
   process.env['FIELD_WORKER_MOVE_REQUEST_ESCALATION_CRON'] ?? DEFAULT_FIELD_WORKER_MOVE_REQUEST_ESCALATION_CRON;
+// Story 13.6 (QE2 A, QE14 A) — the pattern sweep's cron and five thresholds, parsed ONCE here (there is ⛔ separate jobs config module).
+// ⚠ A NAMED DEPARTURE from the throw-on-bad-cron checks below: a bad value here does NOT stop the process — it skips and unschedules
+// THIS cron with one `logger.error` alarm (`registerFieldWorkerSignalSweepCron`); every other job starts.
+const FIELD_WORKER_SIGNAL_CONFIG = parseFieldWorkerSignalConfig(process.env);
 // Daily renewal-lifecycle tick (Story 3.8, AC1/AC3). Cadence is operations policy (IST).
 const RENEWAL_LIFECYCLE_CRON =
   process.env['MEMBER_RENEWAL_LIFECYCLE_CRON'] ?? DEFAULT_RENEWAL_LIFECYCLE_CRON;
@@ -428,6 +433,9 @@ async function main(): Promise<void> {
   // Story 13.1d (AD8 (a)) — the move-request escalation sweep's OWN pool: each row's scope transaction holds one connection while its
   // system audit line (and a compensating twin) commits on another; max 2 is its sequential peak. ⛔ The shared max-2 pool above.
   const { pool: fieldWorkerMoveRequestEscalationPool } = createDb(connectionString, { max: 2, logger: false });
+  // Story 13.6 (Task 3.1) — the pattern sweep's OWN pool, 13.1d's reasoning: each Pariwar's read and each opened row's scope transaction
+  // hold one connection while its system audit line (and a compensating twin) commits on another; max 2 is its sequential peak.
+  const { pool: fieldWorkerSignalSweepPool } = createDb(connectionString, { max: 2, logger: false });
   // Story 3.16 (DL7, Trap 5) — the identity photos' sweep's OWN pool: one mark transaction at a time (it holds the intake lock), then
   // the object-deleted record on a second connection; the unlocked selection reads between. ⛔ The shared max-2 pool above.
   const { pool: identityDocumentSweepPool } = createDb(connectionString, { max: 2, logger: false });
@@ -504,6 +512,7 @@ async function main(): Promise<void> {
     await moduleLeadHandoffPool.end().catch((err: unknown) => logError('module-lead-handoff-pool-end', err));
     await fieldWorkerCodeSmsPool.end().catch((err: unknown) => logError('field-worker-code-sms-pool-end', err));
     await fieldWorkerMoveRequestEscalationPool.end().catch((err: unknown) => logError('field-worker-move-request-escalation-pool-end', err));
+    await fieldWorkerSignalSweepPool.end().catch((err: unknown) => logError('field-worker-signal-sweep-pool-end', err));
     await identityDocumentSweepPool.end().catch((err: unknown) => logError('identity-document-sweep-pool-end', err));
     await lockInExpiryPool.end().catch((err: unknown) => logError('lock-in-expiry-pool-end', err));
     logger.info('shutdown complete');
@@ -875,6 +884,10 @@ async function main(): Promise<void> {
       { pool: fieldWorkerMoveRequestEscalationPool },
       { cron: FIELD_WORKER_MOVE_REQUEST_ESCALATION_CRON, tz: FIELD_WORKER_MOVE_REQUEST_ESCALATION_TZ },
     );
+    // ⭐ Story 13.6 (AC1; QE14 A) — every hour, the patterns to check (actor `system`); ⛔ it ever acts on a worker, a code or a credit (I1).
+    // Refuses, with ONE `rls_bound_role` alarm, under a login that cannot read across Pariwars (roster Row 26). A bad config value skips
+    // and unschedules THIS cron only, with one `logger.error` alarm — ⛔ a throw.
+    await registerFieldWorkerSignalSweepCron(boss, FIELD_WORKER_SIGNAL_CONFIG, { pool: fieldWorkerSignalSweepPool });
     // ⭐ Story 5.11b (FS19) — built ABOVE the contribution deps (it needs only `contributionProviders`): the alert SMS seam reads
     // the SAME memo (fail open — G15).
     const contributionNotifyDeps = {
@@ -1151,6 +1164,7 @@ async function main(): Promise<void> {
     await moduleLeadHandoffPool.end().catch(() => undefined);
     await fieldWorkerCodeSmsPool.end().catch(() => undefined);
     await fieldWorkerMoveRequestEscalationPool.end().catch(() => undefined);
+    await fieldWorkerSignalSweepPool.end().catch(() => undefined);
     await identityDocumentSweepPool.end().catch(() => undefined);
     await lockInExpiryPool.end().catch(() => undefined);
     throw err;

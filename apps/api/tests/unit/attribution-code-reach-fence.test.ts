@@ -30,7 +30,13 @@
 // no request, so it cannot use the door. Its NAMED Pariwar source is the claimed send row's `pariwar_id`, passed to `withPariwarScope`, and
 // `assertTxBoundScope` re-proves it on the connection (its live test runs that for real). It READS one worker's code; ⛔ allocate, ⛔ resolve.
 // RE-EXAMINE this entry (code review CB50, checklist family 9) when roster Row 26 / Row 49 (f) moves the sweep to an RLS-bound jobs login
-// (the Pariwar source would then rest on RLS as well as the predicate), or when a second job needs a code (13.2 C4's door for jobs, not a 2nd entry).
+// (the Pariwar source would then rest on RLS as well as the predicate), or when a second job needs the registry — 13.2 C4's OWN text
+// prescribes *"a reviewed entry in the reach fence's allow-list naming its Pariwar source"* for a job (the earlier wording here, "13.2 C4's
+// door for jobs, not a 2nd entry", mis-cited C4; re-worded by Story 13.6, decision `2026-12-24-628` QE11 A).
+// ⭐ Story 13.6 (QE11 A) — the SECOND such entry: `apps/jobs/src/scheduler/field-worker-signal-sweep.ts`, the hourly pattern sweep. Its NAMED
+// Pariwar source is `fieldWorker.findSignalPariwars` (a cross-tenant read of `field_workers` on the sweep's own pool); each id is passed to
+// `withPariwarScope`, and `findSignalCandidates` re-proves it on the connection with `assertTxBoundScope`. It calls ONE registry function,
+// `findSignalCandidates` — READ-ONLY counts per (worker, kind); ⛔ allocate, ⛔ resolve, ⛔ read a code. Re-examine it on the same two triggers.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -57,6 +63,8 @@ const ALLOWED = [
   'packages/domain/src/index.ts',
   DOOR,
   'apps/jobs/src/scheduler/field-worker-code-sms.ts',
+  // Story 13.6 (QE11 A) — the pattern sweep; Pariwar source `fieldWorker.findSignalPariwars`; ONE read-only call (`findSignalCandidates`).
+  'apps/jobs/src/scheduler/field-worker-signal-sweep.ts',
 ] as const;
 const NAMESPACE = 'attributionCode';
 /** Matched as WHOLE identifiers, or `\b<name>\b` in string / template text — so `resolveAttributionForRequest` and `attributionCodeId` do ⛔. */

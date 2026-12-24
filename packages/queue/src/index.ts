@@ -605,6 +605,13 @@ export const QUEUE_NAMES = {
    */
   FIELD_WORKER_MOVE_REQUEST_ESCALATION: 'field_worker.move_request_escalation',
   /**
+   * The hourly field-worker PATTERN sweep (Story 13.6, `2026-12-24-628` QE1 A, QE2 A): per Pariwar, the (worker, kind) pairs whose code use
+   * crossed a threshold (`many_signups`, `few_identity_checked`) are OPENED as patterns to check (actor `system`). ⛔ It ever suspends,
+   * ends, slows or credits anything (I1 — the assistive-not-auto-punitive invariant). A bad config value skips THIS cron only and
+   * unschedules it (QE14 A). A cron tick with an empty payload. Job class C.
+   */
+  FIELD_WORKER_SIGNAL_SWEEP: 'field_worker.signal_sweep',
+  /**
    * The field-worker MOVE NOTICE EMAIL sweep (Story 13.1g, `2026-11-12-463` AD3; ADR-0045) — 6.25's / 11b.4a's shape: every 15 minutes
    * IST, the role guard first (a login that cannot read across Pariwars ⇒ one `rls_bound_role` alarm), then the config check + pre-flight
    * (a gap enqueues nothing and writes no new row — it only parks in-flight rows, with one end-of-run alarm), the give-up of `attempting` rows three IST days

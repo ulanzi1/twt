@@ -1,0 +1,217 @@
+// Story 13.6 (Task 3.3; AC1; QE2 A, QE14 A) — the pattern sweep, DB-free: the config parse (defaults, every bad value named, ⛔ echoed),
+// the registration (a good config registers queue + worker + schedule; a BAD one registers NOTHING, unschedules, and raises ONE error alarm
+// — every other job is untouched because nothing throws), and the tick's outcomes (the Row 26 refusal; a Pariwar's failed read is alarmed
+// and the next Pariwar still runs; a lost open race is skipped, ⛔ failed; each opened row is audited as the system in its own Pariwar).
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  crossTenant: true,
+  pariwars: [] as string[],
+  candidates: {} as Record<string, unknown[] | Error>,
+  open: vi.fn(),
+  audited: [] as Array<{ pariwarId: unknown; actorId: unknown; actorRole: unknown; action: unknown; resourceLocator: unknown }>,
+  scoped: [] as string[],
+}));
+
+vi.mock('@twt/domain', async (importActual) => {
+  const actual = await importActual<typeof import('@twt/domain')>();
+  return {
+    ...actual,
+    smsDelivery: { ...actual.smsDelivery, canReadAcrossPariwars: async () => state.crossTenant },
+    fieldWorker: {
+      ...actual.fieldWorker,
+      findSignalPariwars: async () => state.pariwars,
+      openSignal: (...args: unknown[]) => state.open(...args),
+    },
+    attributionCode: {
+      ...actual.attributionCode,
+      findSignalCandidates: async (_client: unknown, input: { pariwarId: string }) => {
+        const c = state.candidates[input.pariwarId] ?? [];
+        if (c instanceof Error) throw c;
+        return c;
+      },
+    },
+    withPariwarScope: async (_pool: unknown, p: string, fn: (db: unknown, client: unknown) => Promise<unknown>) => {
+      state.scoped.push(p);
+      return fn({}, {});
+    },
+    audit: {
+      ...actual.audit,
+      withCompensatingAudit: async (_pool: unknown, o: { auditIntent: (typeof state.audited)[number]; mutate: (x: { auditId: string }) => Promise<unknown> }) => {
+        state.audited.push(o.auditIntent);
+        return o.mutate({ auditId: '00000000-0000-4000-8000-000000000001' });
+      },
+    },
+  };
+});
+
+const { fieldWorker } = await import('@twt/domain');
+const {
+  DEFAULT_FIELD_WORKER_SIGNAL_SWEEP_CRON,
+  DEFAULT_FIELD_WORKER_SIGNAL_THRESHOLDS,
+  FIELD_WORKER_SIGNAL_SWEEP_TZ,
+  parseFieldWorkerSignalConfig,
+  registerFieldWorkerSignalSweepCron,
+  runFieldWorkerSignalSweepTick,
+} = await import('../src/scheduler/field-worker-signal-sweep.js');
+const { QUEUE_NAMES } = await import('@twt/queue');
+
+const P1 = '11111111-1111-4111-8111-111111111111';
+const P2 = '22222222-2222-4222-8222-222222222222';
+const W = '33333333-3333-4333-8333-333333333333';
+const cand = (kind: 'many_signups' | 'few_identity_checked') => ({
+  fieldWorkerId: W,
+  kind,
+  windowFrom: new Date('2026-12-23T00:00:00Z'),
+  windowTo: new Date('2026-12-24T00:00:00Z'),
+  observed: 30,
+  checked: kind === 'few_identity_checked' ? 2 : null,
+});
+
+beforeEach(() => {
+  state.crossTenant = true;
+  state.pariwars = [];
+  state.candidates = {};
+  state.open.mockReset();
+  state.open.mockResolvedValue({ signalId: 'x', openedAt: new Date() });
+  state.audited = [];
+  state.scoped = [];
+});
+
+describe('parseFieldWorkerSignalConfig (QE2 A, QE14 A)', () => {
+  it('no env ⇒ the defaults (20 in 24 h; ≥ 20 people 30–90 days ago, < 25 %) and the hourly cron', () => {
+    expect(parseFieldWorkerSignalConfig({})).toEqual({ ok: true, cron: DEFAULT_FIELD_WORKER_SIGNAL_SWEEP_CRON, thresholds: DEFAULT_FIELD_WORKER_SIGNAL_THRESHOLDS });
+    expect(DEFAULT_FIELD_WORKER_SIGNAL_THRESHOLDS).toEqual({
+      manySignupsCount: 20,
+      manySignupsWindowHours: 24,
+      fewCheckedMin: 20,
+      fewCheckedLookbackDays: 90,
+      fewCheckedAgeDays: 30,
+      fewCheckedPercent: 25,
+    });
+    expect(DEFAULT_FIELD_WORKER_SIGNAL_SWEEP_CRON).toBe('41 * * * *');
+  });
+
+  it('valid overrides are read (whitespace trimmed)', () => {
+    const c = parseFieldWorkerSignalConfig({ FW_SIGNAL_MANY_SIGNUPS_COUNT: ' 50 ', FW_SIGNAL_FEW_CHECKED_PERCENT: '10', FIELD_WORKER_SIGNAL_SWEEP_CRON: '5 * * * *' });
+    expect(c).toMatchObject({ ok: true, cron: '5 * * * *', thresholds: { manySignupsCount: 50, fewCheckedPercent: 10 } });
+  });
+
+  it.each([
+    ['FW_SIGNAL_MANY_SIGNUPS_COUNT', '0'],
+    ['FW_SIGNAL_MANY_SIGNUPS_COUNT', '-3'],
+    ['FW_SIGNAL_MANY_SIGNUPS_COUNT', '2.5'],
+    ['FW_SIGNAL_MANY_SIGNUPS_COUNT', 'twenty'],
+    ['FW_SIGNAL_MANY_SIGNUPS_COUNT', ''],
+    ['FW_SIGNAL_MANY_SIGNUPS_WINDOW_HOURS', '99999'],
+    ['FW_SIGNAL_FEW_CHECKED_MIN', '1e3'],
+    ['FW_SIGNAL_FEW_CHECKED_PERCENT', '0'],
+    ['FW_SIGNAL_FEW_CHECKED_PERCENT', '100'],
+    ['FW_SIGNAL_FEW_CHECKED_AGE_DAYS', '90'], // not shorter than the lookback
+    ['FIELD_WORKER_SIGNAL_SWEEP_CRON', '41 * * *'],
+  ])('%s=%j ⇒ refused, the variable NAMED and the value ⛔ echoed', (name, value) => {
+    const c = parseFieldWorkerSignalConfig({ [name]: value });
+    expect(c.ok).toBe(false);
+    const problems = (c as { problems: string[] }).problems.join(' | ');
+    expect(problems).toContain(name === 'FW_SIGNAL_FEW_CHECKED_AGE_DAYS' ? 'FW_SIGNAL_FEW_CHECKED_LOOKBACK_DAYS must be greater than FW_SIGNAL_FEW_CHECKED_AGE_DAYS' : name);
+    if (value.length > 1) expect(problems).not.toContain(`"${value}"`);
+  });
+});
+
+describe('registerFieldWorkerSignalSweepCron (QE14 A)', () => {
+  const fakeBoss = () => ({
+    createQueue: vi.fn().mockResolvedValue(undefined),
+    work: vi.fn().mockResolvedValue('w'),
+    schedule: vi.fn().mockResolvedValue(undefined),
+    unschedule: vi.fn().mockResolvedValue(undefined),
+  });
+
+  it('a good config registers the queue, ONE worker (localConcurrency 1) and the cron in IST; ⛔ unschedule', async () => {
+    const boss = fakeBoss();
+    const r = await registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({}), { pool: {} as never });
+    expect(r).toEqual({ registered: true });
+    expect(boss.createQueue).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP);
+    expect(boss.work).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, { localConcurrency: 1 }, expect.any(Function));
+    expect(boss.schedule).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP, '41 * * * *', {}, { tz: FIELD_WORKER_SIGNAL_SWEEP_TZ });
+    expect(boss.unschedule).not.toHaveBeenCalled();
+    expect(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP).toBe('field_worker.signal_sweep');
+  });
+
+  it('a BAD config: ⛔ queue, ⛔ worker, ⛔ schedule; the earlier schedule removed; ONE error alarm naming the variable; it does NOT throw', async () => {
+    const boss = fakeBoss();
+    const errors: string[] = [];
+    const r = await registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({ FW_SIGNAL_FEW_CHECKED_PERCENT: '250' }), { pool: {} as never }, { onError: (m) => errors.push(m) });
+    expect(r).toEqual({ registered: false });
+    expect(boss.createQueue).not.toHaveBeenCalled();
+    expect(boss.work).not.toHaveBeenCalled();
+    expect(boss.schedule).not.toHaveBeenCalled();
+    expect(boss.unschedule).toHaveBeenCalledWith(QUEUE_NAMES.FIELD_WORKER_SIGNAL_SWEEP);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('FW_SIGNAL_FEW_CHECKED_PERCENT');
+    expect(errors[0]).toContain('NOT STARTED');
+    expect(errors[0]).toContain('removed');
+  });
+
+  it('a BAD config whose unschedule FAILS still alarms once (saying so) and still does not throw', async () => {
+    const boss = fakeBoss();
+    boss.unschedule.mockRejectedValue(Object.assign(new Error('x'), { code: '42P01' }));
+    const errors: string[] = [];
+    await expect(
+      registerFieldWorkerSignalSweepCron(boss as never, parseFieldWorkerSignalConfig({ FIELD_WORKER_SIGNAL_SWEEP_CRON: 'hourly' }), { pool: {} as never }, { onError: (m) => errors.push(m) }),
+    ).resolves.toEqual({ registered: false });
+    expect(errors).toEqual([expect.stringContaining('could not be removed (code:42P01)')]);
+  });
+});
+
+describe('runFieldWorkerSignalSweepTick (AC1)', () => {
+  const T = DEFAULT_FIELD_WORKER_SIGNAL_THRESHOLDS;
+
+  it('Row 26: a login that cannot read across Pariwars ⇒ refused, ONE alarm, ⛔ read, ⛔ write', async () => {
+    state.crossTenant = false;
+    state.pariwars = [P1];
+    const alarms: string[] = [];
+    const r = await runFieldWorkerSignalSweepTick({ pool: {} as never, thresholds: T, onAlarm: (m) => alarms.push(m) });
+    expect(r).toEqual({ refused: true, pariwars: 0, opened: 0, skipped: 0, failed: 0 });
+    expect(alarms).toEqual([expect.stringContaining('field_worker_signal.rls_bound_role')]);
+    expect(state.scoped).toEqual([]);
+    expect(state.open).not.toHaveBeenCalled();
+  });
+
+  it('each candidate is opened as the SYSTEM in its OWN Pariwar, with the thresholds snapshotted per kind; a failed Pariwar read is alarmed and the next Pariwar runs', async () => {
+    state.pariwars = [P1, P2];
+    state.candidates = { [P1]: new Error('boom'), [P2]: [cand('many_signups'), cand('few_identity_checked')] };
+    const alarms: string[] = [];
+    const r = await runFieldWorkerSignalSweepTick({ pool: {} as never, thresholds: T, onAlarm: (m) => alarms.push(m) });
+    expect(r).toEqual({ refused: false, pariwars: 2, opened: 2, skipped: 0, failed: 1 });
+    expect(alarms).toEqual([expect.stringContaining(`pariwar ${P1}`)]);
+    expect(state.audited.map((a) => [a.pariwarId, a.actorId, a.actorRole, a.action])).toEqual([
+      [P2, null, 'system', 'field_worker.signal_opened'],
+      [P2, null, 'system', 'field_worker.signal_opened'],
+    ]);
+    expect(String(state.audited[0]!.resourceLocator)).toMatch(/^field_worker_signal\/[0-9a-f-]{36}$/);
+    expect(state.open.mock.calls.map((c) => [(c[1] as { kind: string }).kind, (c[1] as { thresholdCount: number }).thresholdCount, (c[1] as { thresholdPercent: number | null }).thresholdPercent])).toEqual([
+      ['many_signups', 20, null],
+      ['few_identity_checked', 20, 25],
+    ]);
+    // The signal id the audit line names IS the row's id.
+    expect(state.audited[0]!.resourceLocator).toBe(`field_worker_signal/${(state.open.mock.calls[0]![1] as { signalId: string }).signalId}`);
+  });
+
+  it('a pattern opened meanwhile (the one-open index) is SKIPPED, ⛔ failed, ⛔ alarmed; a real failure is alarmed and the next candidate still runs', async () => {
+    state.pariwars = [P1];
+    state.candidates = { [P1]: [cand('many_signups'), cand('few_identity_checked')] };
+    state.open.mockRejectedValueOnce(new fieldWorker.FieldWorkerSignalAlreadyOpenError(W, 'many_signups')).mockRejectedValueOnce(Object.assign(new Error('x'), { code: '42501' }));
+    const alarms: string[] = [];
+    const r = await runFieldWorkerSignalSweepTick({ pool: {} as never, thresholds: T, onAlarm: (m) => alarms.push(m) });
+    expect(r).toEqual({ refused: false, pariwars: 1, opened: 0, skipped: 1, failed: 1 });
+    expect(alarms).toEqual([expect.stringContaining('could not be opened (code:42501)')]);
+  });
+
+  it('a quiet tick (no candidates) opens nothing and audits nothing', async () => {
+    state.pariwars = [P1, P2];
+    const r = await runFieldWorkerSignalSweepTick({ pool: {} as never, thresholds: T });
+    expect(r).toEqual({ refused: false, pariwars: 2, opened: 0, skipped: 0, failed: 0 });
+    expect(state.audited).toEqual([]);
+  });
+});

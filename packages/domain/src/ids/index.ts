@@ -820,6 +820,19 @@ export type ClaimFraudInvestigationStepId = Brand<'ClaimFraudInvestigationStepId
 export const claimFraudInvestigationStepId = uuidBrand('ClaimFraudInvestigationStepId');
 
 /**
+ * Per-row address of one fraud-register BAN (`fraud_register_bans.ban_id` — Story 6.22d, DL1): written at the referral in the
+ * ban's ORIGIN Pariwar. PRODUCER-SUPPLIED (⛔ default) so a retried referral with the same id replays.
+ */
+export type FraudRegisterBanId = Brand<'FraudRegisterBanId'>;
+/** Smart constructor: validates UUID shape, returns a branded `FraudRegisterBanId`. */
+export const fraudRegisterBanId = uuidBrand('FraudRegisterBanId');
+
+/** Per-row address of one ban step (`fraud_register_ban_steps.step_id` — Story 6.22d): referred, imposed, declined or lifted. */
+export type FraudRegisterBanStepId = Brand<'FraudRegisterBanStepId'>;
+/** Smart constructor: validates UUID shape, returns a branded `FraudRegisterBanStepId`. */
+export const fraudRegisterBanStepId = uuidBrand('FraudRegisterBanStepId');
+
+/**
  * Per-row address of one membership check (`claim_membership_checks.check_id` — Story 6.39, DL1): the District
  * Admin's recorded check, before any drive, that the joining fee was paid BEFORE the date of death (a fee on the day
  * counts as after — `-473` Q1 B) and — when

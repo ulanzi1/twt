@@ -31,7 +31,11 @@ import type { ClaimFraudInvestigationStepId, ClaimId, ClaimNomineeFindingId, Mem
 import { MEMBER_FINDING_KIND_BY_OUTCOME, claimNomineeFindings } from './claim_nominee_findings.js';
 import { claims } from './claims.js';
 
-/** The steps of one claim's investigation. ⛔ No third outcome (`-238` cl. 4). `6-22d` widens it (a TEXT CHECK — ⛔ `ALTER TYPE`). */
+/**
+ * The steps of one claim's investigation. ⛔ No third outcome (`-238` cl. 4). ⛔ Widened by `6-22d` (DL13 A, `-622`): the ban's
+ * refer / impose / decline / lift steps live in their OWN register (`fraud_register_ban_steps`, migration 0241) — a ban is a
+ * PERSON's sanction, not a claim step — so 6.22's RD5 is ⛔ triggered. A later widening is a TEXT CHECK (⛔ `ALTER TYPE`).
+ */
 export const FRAUD_INVESTIGATION_STEPS = ['flagged', 'found_innocent', 'found_guilty'] as const;
 export type FraudInvestigationStep = (typeof FRAUD_INVESTIGATION_STEPS)[number];
 

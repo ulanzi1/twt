@@ -57,6 +57,7 @@ import { nomineeCorrections } from '../schema/nominee_corrections.js';
 import { nomineeDeterminations } from '../schema/nominee_determinations.js';
 import { claimDeathCertificateReviews } from '../schema/claim_death_certificate_reviews.js';
 import { claimFraudInvestigationSteps } from '../schema/claim_fraud_investigation_steps.js';
+import { fraudRegisterBanSteps } from '../schema/fraud_register_bans.js';
 import { claimFeeBankDates } from '../schema/claim_fee_bank_dates.js';
 import { claimMembershipChecks } from '../schema/claim_membership_checks.js';
 import { memberIdentityValidations } from '../schema/member_identity_validations.js';
@@ -73,6 +74,7 @@ import { memorialSubmissions } from '../schema/memorial_submissions.js';
 import { memorialWithdrawals } from '../schema/memorial_withdrawals.js';
 import {
   CLAIM_FRAUD_INVESTIGATION_FIELD_CLASS,
+  FRAUD_REGISTER_BAN_FIELD_CLASS,
   CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS,
   CLAIM_FEE_BANK_DATE_FIELD_CLASS,
   MEMBER_IDENTITY_VALIDATION_FIELD_CLASS,
@@ -361,6 +363,20 @@ export async function anonymizeMember(
     .update(claimFraudInvestigationSteps)
     .set({ noteCiphertext: fraudSentinel })
     .where(eq(claimFraudInvestigationSteps.deceasedMemberId, memberId));
+
+  // ── ⭐ Story 6.22d (AC1, DL1) — the fraud register BAN's step reasons, keyed on the ban's ORIGIN SUBJECT (the member found
+  // guilty in THIS Pariwar): the referral, imposition, decline and lift reasons → sentinel (the column is NOT NULL — ⛔ a NULL).
+  // The ban, its steps, its keys and the attribution are governance history, kept. The column-level UPDATE grant + the
+  // origin-only UPDATE policy exist for exactly this (0241). ⚠ Unreachable while PQ5 A's lock stands (a guilty member stays
+  // erasure-locked for ever — `-623` Q5 A; the 6.22 scrub above: "reachable only for an INNOCENT member"). A membership the ban
+  // ENDED in another Pariwar is ⛔ the subject here (`subject_member_id` is the origin's), so its erasure leaves the ban
+  // untouched — the ban is the PERSON's (`6.22d-D2`, for the retention review).
+  await client
+    .update(fraudRegisterBanSteps)
+    .set({ rationaleCiphertext: await encSentinel(pariwarId, FRAUD_REGISTER_BAN_FIELD_CLASS, enc) })
+    .where(
+      sql`${fraudRegisterBanSteps.banId} IN (SELECT b.ban_id FROM fraud_register_bans b WHERE b.subject_member_id = ${memberId})`,
+    );
 
   // ── ⭐ Story 6.39 (DL14) — the staff MEMBERSHIP CHECK's note, keyed on the DECEASED member (the 6.21a pattern): the
   // District Admin's note on the check recorded before any drive → sentinel. ⚠ The note is OPTIONAL (required only for

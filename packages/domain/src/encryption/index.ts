@@ -70,6 +70,7 @@ export {
   MEMORIAL_FIELD_CLASS,
   // Story 6.22 (DL1 / DL15) — the fraud investigation's flag and finding notes.
   CLAIM_FRAUD_INVESTIGATION_FIELD_CLASS,
+  FRAUD_REGISTER_BAN_FIELD_CLASS,
   // Story 6.39 (DL1 / DL14) — the membership check's optional staff note.
   CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS,
   // Story 6.39a (DL1) — the bank-date record's required staff note.

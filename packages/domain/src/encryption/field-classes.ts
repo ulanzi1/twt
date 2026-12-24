@@ -119,6 +119,14 @@ export const MEMORIAL_FIELD_CLASS = 'memorial';
 export const CLAIM_FRAUD_INVESTIGATION_FIELD_CLASS = 'claim_fraud_investigation';
 
 /**
+ * ⭐ NEW (Story 6.22d, DL1) — the fraud register BAN's Tier-1 field class: the reasons written at each ban step (the Pariwar
+ * Admin's referral, the trustee's imposition or decline, the Super Admin's lift — `fraud_register_ban_steps.rationale_ciphertext`).
+ * Keys on the ban's ORIGIN `pariwarId` (every step is written there); matches `piiColumn(1, FRAUD_REGISTER_BAN_FIELD_CLASS)`.
+ * Declared ONCE here — the API's handlers and `anonymizeMember`'s scrub both bind it. ⛔ Never re-declare it.
+ */
+export const FRAUD_REGISTER_BAN_FIELD_CLASS = 'fraud_register_ban';
+
+/**
  * ⭐ NEW (Story 6.39, DL1 / DL14) — the membership check's Tier-1 field class: the District Admin's optional note
  * (`claim_membership_checks.note_ciphertext`). Keys on the claim's REAL `pariwarId`; matches
  * `piiColumn(1, CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS)`. Declared ONCE here — the API's handlers (through

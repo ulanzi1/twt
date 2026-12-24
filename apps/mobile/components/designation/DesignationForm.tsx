@@ -18,7 +18,7 @@
 // ONE effect keyed on a counter every set bumps (the `(life-events)/address.tsx` shape). Focus is KEPT on the field: the field is
 // ⛔ `disabled` while saving (tamagui maps it to `editable={false}`, and on Android focus would leave it).
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ScrollView } from 'react-native'
 
 import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
@@ -34,9 +34,13 @@ export interface DesignationFormProps {
   readonly submitLabel: string
   /** Called with the value AS STORED once the save answered 200. */
   readonly onSaved: (designation: string) => void
+  /** Called on every edit of the field (Life Events clears its saved line). */
+  readonly onEdit?: () => void
+  /** A line shown under the title (Life Events' saved line); the step passes none. */
+  readonly status?: ReactNode
 }
 
-export function DesignationForm({ submitLabel, onSaved }: DesignationFormProps) {
+export function DesignationForm({ submitLabel, onSaved, onEdit, status }: DesignationFormProps) {
   const t = useDesignationT()
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
@@ -76,6 +80,7 @@ export function DesignationForm({ submitLabel, onSaved }: DesignationFormProps) 
     touched.current = true
     setError(null)
     setValue(v)
+    onEdit?.()
   }
 
   const valid = isPlausibleDesignation(value)
@@ -105,6 +110,7 @@ export function DesignationForm({ submitLabel, onSaved }: DesignationFormProps) 
     <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       <YStack gap="$4" px="$6" py="$6" bg="$background">
         <H2 accessibilityRole="header">{t('title')}</H2>
+        {status ?? null}
         <Paragraph accessibilityRole="text">{t('body')}</Paragraph>
         <Paragraph color="$colorPress" accessibilityRole="text">
           {t('retired_hint')}

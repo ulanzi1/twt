@@ -45,6 +45,14 @@ export default function LifeEventsIndexScreen() {
       to: '/(life-events)/posting',
     },
     {
+      // Story 3.20 (`-632` DL4 A) — MY DESIGNATION. ⛔ A status line (the known-people pattern — ⛔ a summary change).
+      key: 'designation',
+      label: t('life_events.row', undefined, { namespace: 'designation' }),
+      desc: t('life_events.desc', undefined, { namespace: 'designation' }),
+      recorded: undefined,
+      to: '/(life-events)/designation',
+    },
+    {
       // Story 6.36b — PEOPLE WHO KNOW ME (6.36a SW10–SW14). Its status line reads from its own screen, ⛔ the summary.
       key: 'known-people',
       label: t('life_events_label', undefined, { namespace: 'known_people' }),
@@ -87,7 +95,7 @@ export default function LifeEventsIndexScreen() {
               <Text color="$colorPress" fontSize="$2">
                 {c.desc}
               </Text>
-              {c.key === 'known-people' ? null : (
+              {c.key === 'known-people' || c.key === 'designation' ? null : (
                 <Text color="$colorPress" fontSize="$2" accessibilityLiveRegion="polite">
                   {status(c.recorded)}
                 </Text>

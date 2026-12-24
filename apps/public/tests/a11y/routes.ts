@@ -26,6 +26,7 @@ import { expect, type Page } from '@playwright/test';
 import {
   parsePublicVsPrivateMatrix,
   type PublicDirectoryEntry,
+  type PublicInMemoriamEntry,
   type PublicSahyogDriveEntry,
   type PublicSahyogVivranContributor,
   type PublicSahyogVivranEntry,
@@ -1117,7 +1118,104 @@ const ROOT: A11yCase[] = [
   },
 ];
 
-export const CASES: readonly A11yCase[] = [...ROOT, ...NIYAMAVALI, ...TERMS, ...BLOG, ...STATIC, ...MEMBERS, ...SAHYOG, ...SAHYOG_VIVRAN];
+// ── /in-memoriam (`in-memoriam.astro` → `in-memoriam-render.ts`: rejected | outage | empty | past-end | entries [+ pagination]
+//    | long names; the hidden `lang` input under `?lang=`) — Story 11b.6 (AC11). ⛔ No "filtered-empty": a filtered empty roll
+//    renders the SAME one empty line as `empty` (the page discloses ⛔ no reason) — a strict duplicate, listed in UNSCANNED_STATES.
+const MEMORIAM_ITEMS = 'ul.memoriam__list > li';
+function memoriamRows(n: number): PublicInMemoriamEntry[] {
+  return Array.from({ length: n }, (_, i) => ({
+    name: name(i),
+    district: DISTRICTS[i % DISTRICTS.length] ?? 'Patna',
+    ...(i % 3 === 0 ? { deathMonthYear: `2026-${String((i % 12) + 1).padStart(2, '0')}` } : {}),
+    ...(i % 2 === 0 ? { workplaceName: `Govt. Middle School ${String(i)}` } : {}),
+  }));
+}
+const MEMORIAM: A11yCase[] = [
+  scan({
+    route: '/in-memoriam',
+    state: 'rejected-param',
+    path: '/in-memoriam?format=csv',
+    phase: 'any',
+    status: 400,
+    reached: async (p) => {
+      await has(p, 'section[role="alert"] #memoriam-rejected-title');
+      await hasNo(p, 'form.memoriam__filter');
+    },
+  }),
+  scan({
+    route: '/in-memoriam',
+    state: 'outage',
+    path: '/in-memoriam',
+    phase: 'any',
+    status: 503,
+    stub: { memoriam: status(500) },
+    consumes: 'memoriam',
+    reached: async (p) => {
+      await has(p, 'section[role="alert"] #memoriam-outage-title');
+      await hasNo(p, 'p.memoriam__empty');
+    },
+  }),
+  scan({
+    route: '/in-memoriam',
+    state: 'empty',
+    path: '/in-memoriam',
+    phase: 'any',
+    status: 200,
+    stub: { memoriam: rows([]) },
+    consumes: 'memoriam',
+    reached: async (p) => {
+      await has(p, 'p.memoriam__empty');
+      await hasNo(p, 'ul.memoriam__list');
+      await expect(p.locator('#m-district')).toHaveValue('');
+    },
+  }),
+  scan({
+    route: '/in-memoriam',
+    state: 'past-end',
+    path: '/in-memoriam?page=9',
+    phase: 'any',
+    status: 200,
+    stub: { memoriam: rows(memoriamRows(30)) },
+    consumes: 'memoriam',
+    reached: async (p) => {
+      await has(p, '#memoriam-past-end-title');
+      await has(p, 'nav.memoriam__pagination a[rel="prev"]');
+    },
+  }),
+  scan({
+    route: '/in-memoriam',
+    state: 'entries',
+    path: '/in-memoriam?district=Patna',
+    phase: 'any',
+    status: 200,
+    stub: { memoriam: rows(memoriamRows(30)) },
+    consumes: 'memoriam',
+    reached: async (p) => {
+      await has(p, MEMORIAM_ITEMS, 25);
+      await has(p, 'nav.memoriam__pagination a[rel="next"]');
+      await expect(p.locator('#m-district')).toHaveValue('Patna');
+    },
+  }),
+  scan({
+    route: '/in-memoriam',
+    state: 'long-names',
+    path: '/in-memoriam',
+    phase: 'any',
+    status: 200,
+    stub: {
+      memoriam: rows([
+        { name: longName(21), district: 'Patna', deathMonthYear: '2026-03', workplaceName: longName(22) },
+        { name: longUnspacedName(23), designation: longUnspacedName(24) },
+      ]),
+    },
+    consumes: 'memoriam',
+    reached: async (p) => {
+      await has(p, MEMORIAM_ITEMS, 2);
+    },
+  }),
+];
+
+export const CASES: readonly A11yCase[] = [...ROOT, ...NIYAMAVALI, ...TERMS, ...BLOG, ...STATIC, ...MEMBERS, ...SAHYOG, ...SAHYOG_VIVRAN, ...MEMORIAM];
 
 /**
  * Render-branch states DELIBERATELY not scanned, by name (⛔ silent gaps). Each is either a strict SUBSET of a scanned
@@ -1130,6 +1228,16 @@ export const UNSCANNED_STATES: readonly { route: string; state: string; why: str
     why:
       'UNREACHABLE at the tip: `terms.astro` renders `getEffectiveTc`, which reads `legal_review_status = \'approved\'` ' +
       'ONLY, so `buildTcRenderModel` never receives a pending row and the `<aside class="tc-provisional">` arm is dead',
+  },
+  {
+    route: '/in-memoriam',
+    state: 'filtered-empty',
+    why: 'renders the SAME one empty line as the scanned `empty` state — the page discloses ⛔ no reason for an empty roll (`2026-08-21-144` cl.5), so a filtered empty roll is byte-for-byte the same DOM bar the input\'s value',
+  },
+  {
+    route: '/in-memoriam',
+    state: 'a detail suppressed by the matrix',
+    why: 'the detail is LEFT OUT of the line (`memorialDetailLine` drops it) — a strict subset of the scanned `entries` state',
   },
   {
     route: '/sahyog-vivran/[driveToken]',

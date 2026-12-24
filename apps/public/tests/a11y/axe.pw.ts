@@ -285,6 +285,7 @@ test('a11y-axe — every rendered public route × state × viewport has no unexe
     const label = `${c.route} · ${state} · ${viewport}`;
     s.state.directory = c.stub?.directory ?? { kind: 'rows', rows: [] };
     s.state.drive = c.stub?.drive ?? { kind: 'rows', rows: [] };
+    s.state.memoriam = c.stub?.memoriam ?? { kind: 'rows', rows: [] };
     s.requests.length = 0;
     const origin = c.server === 'peer' ? peer!.origin : main!.origin;
     const path = typeof c.path === 'function' ? c.path(seed!) : c.path;

@@ -23,6 +23,8 @@ import { createServer, type Server } from 'node:http';
 
 import {
   PublicDirectoryResponse,
+  PublicInMemoriamResponse,
+  type PublicInMemoriamEntry,
   PublicSahyogDriveResponse,
   PublicSahyogVivranResponse,
   type PublicDirectoryEntry,
@@ -43,9 +45,11 @@ export type VivranFixture =
 export interface StubState {
   directory: ListState<PublicDirectoryEntry>;
   drive: ListState<PublicSahyogDriveEntry>;
+  /** Story 11b.6 — the In Memoriam roll (`/in-memoriam`). */
+  memoriam: ListState<PublicInMemoriamEntry>;
 }
 
-export type StubEndpoint = 'directory' | 'drive' | 'vivran' | 'memorial-photo';
+export type StubEndpoint = 'directory' | 'drive' | 'vivran' | 'memorial-photo' | 'memoriam';
 
 export interface StubApi {
   readonly origin: string;
@@ -80,7 +84,7 @@ function slice<Row>(rows: readonly Row[], page: number, limit: number): Row[] {
 
 /** Start the stub on an ephemeral port. `vivran` is fixed for the run (its state is encoded in the drive token). */
 export async function startStubApi(vivran: ReadonlyMap<string, VivranFixture>): Promise<StubApi> {
-  const state: StubState = { directory: { kind: 'rows', rows: [] }, drive: { kind: 'rows', rows: [] } };
+  const state: StubState = { directory: { kind: 'rows', rows: [] }, drive: { kind: 'rows', rows: [] }, memoriam: { kind: 'rows', rows: [] } };
   const requests: StubApi['requests'] = [];
   const errors: string[] = [];
 
@@ -124,6 +128,16 @@ export async function startStubApi(vivran: ReadonlyMap<string, VivranFixture>): 
       const limit = positiveInt(url.searchParams.get('limit'), 25);
       const body: PublicSahyogDriveResponse = { items: slice(s.rows, page, limit), page, limit, total: s.rows.length };
       return send(PublicSahyogDriveResponse, body, 'sahyog-drive');
+    }
+
+    // ⭐ Story 11b.6 — the In Memoriam roll: `{ items, hasMore }` (⛔ no total), validated by its own contract like the others.
+    if (/\/public-pages\/in-memoriam$/.test(path)) {
+      requests.push({ endpoint: 'memoriam', url: req.url ?? '' });
+      const s = state.memoriam;
+      if (s.kind === 'status') return bare(s.status);
+      const limit = positiveInt(url.searchParams.get('limit'), 25);
+      const body: PublicInMemoriamResponse = { items: slice(s.rows, page, limit), hasMore: page * limit < s.rows.length };
+      return send(PublicInMemoriamResponse, body, 'in-memoriam');
     }
 
     const photo = /\/public-pages\/sahyog-vivran\/([^/]+)\/memorial-photo$/.exec(path);

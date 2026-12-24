@@ -3,6 +3,7 @@
 //   (ii) AS NAMED  — deceased names present, the family memorial present (words + photo + kinship).
 // Pages: `/sahyog` (Live / Closed / Verified sections + filters) and `/sahyog-vivran/[driveToken]` (contributor list with
 // pagination, message block, family memorial in (ii)).
+// ⭐ Story 11b.6 — and `/in-memoriam` (the roll: empty as shipped in (i), entries in (ii)).
 //
 // ⭐ HOW IT RUNS — as `tests/a11y/axe.pw.ts` does: the committed STUB API (`tests/a11y/stub-api.ts`) serves the API-backed
 //   pages, the app is built ONCE with Astro's programmatic `build()` into `node_modules/.cache`, and the REAL built server
@@ -206,6 +207,17 @@ function pagesFor(p: Posture): PageSpec[] {
         await expect(pg.locator('#sahyog-archive-title')).toHaveCount(1);
       },
     },
+    // ⭐ Story 11b.6 (AC11) — the In Memoriam roll. Posture (i), AS SHIPPED, is the EMPTY roll (⛔ no basis anywhere ⇒ nobody
+    // is listed — the roll has ⛔ no unnamed line); posture (ii), AS NAMED, lists the stub's entries. A go-live leg (Rows
+    // 73 (f) / 74 (j)) — recorded, ⛔ not asserted.
+    {
+      key: 'in-memoriam',
+      path: '/in-memoriam',
+      reached: async (pg) => {
+        if (p === 'i') await expect(pg.locator('p.memoriam__empty')).toHaveCount(1);
+        else await expect(pg.locator('ul.memoriam__list > li')).not.toHaveCount(0);
+      },
+    },
     {
       key: 'sahyog-vivran',
       path: `/sahyog-vivran/${TOKENS[p].closed}`,
@@ -222,6 +234,16 @@ const modes: Mode[] = ['zoom150', 'deuteranopia', 'protanopia'];
 for (const posture of ['i', 'ii'] as const) {
   test(`web audit — public 11b pages, posture (${posture})`, async ({ browser }) => {
     stub!.state.drive = { kind: 'rows', rows: driveRows(posture) };
+    stub!.state.memoriam = {
+      kind: 'rows',
+      rows:
+        posture === 'i'
+          ? []
+          : [
+              { name: 'Asha Devi', district: 'Patna', deathMonthYear: '2026-03', workplaceName: 'Govt. Middle School, Patna' },
+              { name: 'Mohan Lal', district: 'Gaya' },
+            ],
+    };
     for (const spec of pagesFor(posture)) {
       const id = `${spec.key}.posture-${posture}`;
       const r: Record<string, unknown> = { path: spec.path, posture, state: 'SIMULATED (stub API)' };

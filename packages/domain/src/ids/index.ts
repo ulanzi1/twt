@@ -300,6 +300,11 @@ export type PostingId = Brand<'PostingId'>;
 /** Smart constructor: validates UUID shape, returns a branded `PostingId`. */
 export const postingId = uuidBrand('PostingId');
 
+/** Per-row address of a member designation-history row (`member_designations.designation_id`; Story 3.20, 0248). */
+export type MemberDesignationId = Brand<'MemberDesignationId'>;
+/** Smart constructor: validates UUID shape, returns a branded `MemberDesignationId`. */
+export const memberDesignationId = uuidBrand('MemberDesignationId');
+
 // ── Device-token id (Story 5.2, Task 3) ───────────────────────────────────────
 // NEW branded id per the §Naming "branding mandatory on a new ID's first PR" discipline
 // (L3700-3708): `DeviceTokenId` is the per-row address of a member/admin push device-token

@@ -45,6 +45,8 @@ export * from './member-medical-disclosures-rls.js';
 // Story 3.9 — Life Events history tables tenant-isolation (mirror member-medical-disclosures-rls).
 export * from './member-addresses-rls.js';
 export * from './member-postings-rls.js';
+// Story 3.20 (0248) — member_designations tenant-isolation policies (select / insert / update, ⛔ `FOR ALL`, ⛔ DELETE).
+export * from './member-designations-rls.js';
 // Story 6.36a (0161) — the workplace list, district spellings, import batches and requests: per-command tenant isolation
 // (SELECT + INSERT + UPDATE — the UPDATE legs narrowed by 0161's column grants); ⛔ no DELETE leg, ⛔ no `FOR ALL`.
 export * from './workplaces-rls.js';

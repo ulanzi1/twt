@@ -78,6 +78,7 @@ export const CENSOR_KEYS: readonly string[] = [
   'underreviewnote', // tier 1 (`claim_correction_closure`)
   'internalnote', // tier 1 (`memorial_review_decisions`)
   'pariwardecisionnote', // tier 1 (`claim_correction_closure`)
+  'designation', // tier 3 (member_designations) — member-typed free text (Story 3.20; a log key `designation` is censored too)
   'namedifferencenote', // tier 1 (`claim_nominee_bank_accounts`)
   'escalationinadequacy', // tier 1 (`member_moderation_actions`)
   'escalationproportionality', // tier 1 (`member_moderation_actions`)

@@ -1730,6 +1730,13 @@
       "when": 1798000620000,
       "tag": "0247_field-worker-signals-review-clock",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1798000680000,
+      "tag": "0248_member-designations",
+      "breakpoints": true
     }
   ]
 }

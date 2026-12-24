@@ -103,6 +103,9 @@ export * from './member_attribution.js';
 // per-row posting_id. Both FK cascade to members for RTBF (Story 3.12).
 export * from './member_addresses.js';
 export * from './member_postings.js';
+// Story 3.20 (0248) — a member's designation: one detail every member gives at joining (Tier 3 free text; APPEND-ONLY; NULL only
+// after erasure). ⛔ A directory attribute, ⛔ an RBAC scope (`2026-12-24-632` DL1 A).
+export * from './member_designations.js';
 // Story 6.36a (0161) — where each member works: the Pariwar's school / office list, its canonical district spellings, the
 // import batches, and the member's *"isn't listed"* requests. Tenant-isolated; ⛔ no DELETE. A posting fact, ⛔ never an RBAC
 // scope, ⛔ never public (`2026-10-14-330` SW2).

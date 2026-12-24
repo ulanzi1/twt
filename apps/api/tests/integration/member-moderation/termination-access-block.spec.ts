@@ -380,6 +380,45 @@ describe.skipIf(!hasDatabase)('termination access — session issuance denial (l
     }
   });
 
+  // ── Story 6.22d (AC13) — the two reachability facts the Panel was TOLD (TL1, TL3), pinned through `otpVerify` ──────────────────
+  it('TL1 — a banned member\'s number reaches login, never sign-up', async () => {
+    const pariwarId = randomUUID();
+    const t = await createTestApp({ env: { DEFAULT_SIGNUP_PARIWAR_ID: pariwarId } });
+    try {
+      const mobile = randomMobile();
+      const memberId = await seedMember(t, mobile, pariwarId);
+      await recordModeration(t, memberId, 5, 'suspend', 'financial-fraud', pariwarId);
+      await recordModeration(t, memberId, 6, 'terminate', 'financial-fraud', pariwarId);
+      await seedStandingBan(t, memberId, pariwarId);
+      // The block at its SHIPPED DEFAULT (off): the banned member signs in to their terminated account as usual (G8) — the
+      // number meets LOGIN; ⛔ a sign-up continuation (so F3's "joins with a flagged number" has no moment to fire — TL1).
+      const res = await verifyWithCorrectOtp(t, mobile, 'device-tl1');
+      expect(res.status).toBe(200);
+      expect(res.body.sessionType).not.toBe('signup_continuation');
+      expect(t.auditSink.events.some((e) => JSON.stringify(e).includes('signup_continuation'))).toBe(false);
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('TL3 — a banned member\'s NEW number reaches sign-up', async () => {
+    const pariwarId = randomUUID();
+    const t = await createTestApp({ env: { DEFAULT_SIGNUP_PARIWAR_ID: pariwarId } });
+    try {
+      const memberId = await seedMember(t, randomMobile(), pariwarId);
+      await recordModeration(t, memberId, 5, 'suspend', 'financial-fraud', pariwarId);
+      await recordModeration(t, memberId, 6, 'terminate', 'financial-fraud', pariwarId);
+      await seedStandingBan(t, memberId, pariwarId);
+      // The same person on a number the Trust has never held for them: ZERO memberships ⇒ a sign-up continuation. Nothing at
+      // sign-up checks PAN, Aadhaar, name or date of birth (G10) — the accepted cost of `-477` Q3 C, with no end date (TL3).
+      const res = await verifyWithCorrectOtp(t, randomMobile(), 'device-tl3');
+      expect(res.status).toBe(200);
+      expect(res.body.sessionType).toBe('signup_continuation');
+    } finally {
+      await teardown(t);
+    }
+  });
+
   it('⚠ AC12: with the block at its SHIPPED DEFAULT (off), the member DOES receive a normal session', async () => {
     // This is not a courtesy test. Under Q6 sub-choice (b-i) the flag ships OFF and the flip is
     // gated on Story 10.21, so THIS is the shipped truth until the Trustee Panel authorises it.

@@ -51,6 +51,8 @@ import {
 import { claims, type ClaimIntakeChannel, type ClaimLifecycleState } from '../schema/claims.js';
 import { intakeAttempts, type IntakeAttemptRow } from '../schema/intake_attempts.js';
 import { convergenceOverrides } from '../schema/convergence_overrides.js';
+// ⚠ The LEAF only (TR13) — ⛔ the fraud-register barrel.
+import { readImposedBanForMember } from '../fraud-register/standing-ban-leaf.js';
 import { isDeathReportStanding } from './death-report.js';
 import { ClaimIntakeRefusedError, IntakeMergeTargetNotCandidateError, IntakeOverrideAgainstClosedClaimError } from './errors.js';
 import type { ClaimEventActor } from './events.js';
@@ -270,6 +272,21 @@ export interface TryConvergeResult {
 }
 
 /**
+ * WHEN a death must pass the claim door (Story 6.38's door; both mint paths, under the intake lock):
+ *   · ⛔ report stands (⛔ claim, or every claim released as alive) — 6.38's rule; or
+ *   · ⭐ Story 6.22d (AC8; DL8 A — 6.22 DL9 (c)): ANY IMPOSED ban — standing OR lifted — keys this member. A guilty finding's report
+ *     stands for ever (the six-copy release rule releases only on innocence), so without this a banned member's LATER death report
+ *     would skip the door. Through the door, a banned (or lifted-but-not-restored) member is terminated ⇒ refused `removed` (`-423`
+ *     Q3 B / `-430` Q2 A); once restored, the overlay is `none` and the door admits by its own rules. ⛔ The release rule or its
+ *     copies touched (N8); a guilty member with NO ban (declined, or never referred) still skips the door (6.22 DL9 (c), as recorded).
+ * The ban read is the LEAF (TR13); the ban writers never take the intake lock (TR6).
+ */
+async function mustPassClaimDoor(db: Db, pariwarId: PariwarId, deceasedMemberId: MemberId): Promise<boolean> {
+  if ((await readImposedBanForMember(db, deceasedMemberId)) !== null) return true;
+  return !(await isDeathReportStanding(db, pariwarId, deceasedMemberId));
+}
+
+/**
  * The ICP entry point (AC1/AC3/AC5/AC7/AC9). Deduplicates an intake attempt against the live
  * canonical claim for the death (any age — ⛔ no window since Story 6.28 OP11) and resolves it per the single
  * convergence model above. MUST run inside the caller's scope tx (pariwar scope already set).
@@ -289,7 +306,7 @@ export async function tryConverge(
   //      BEFORE any read of candidates or any write: checked ONCE per death — only while ⛔ report stands (⛔ claim, or every
   //      claim released as alive). Once a report stands the person passed the door, and today's flow below runs UNCHANGED.
   //      A refusal writes NOTHING (N5).
-  if (!(await isDeathReportStanding(db, input.pariwarId, input.deceasedMemberId))) {
+  if (await mustPassClaimDoor(db, input.pariwarId, input.deceasedMemberId)) {
     const door = await resolveClaimIntakeDoor(db, input.deceasedMemberId);
     if (door.kind === 'refused') throw new ClaimIntakeRefusedError(input.deceasedMemberId, door.reason);
   }
@@ -639,7 +656,7 @@ export async function overrideIntakeAttempt(
     .where(and(eq(claims.pariwarId, input.pariwarId), eq(claims.claimCaseId, input.againstClaimCaseId)))
     .limit(1);
   if (against?.currentState === 'closed') throw new IntakeOverrideAgainstClosedClaimError(input.againstClaimCaseId);
-  if (!(await isDeathReportStanding(db, input.pariwarId, input.deceasedMemberId))) {
+  if (await mustPassClaimDoor(db, input.pariwarId, input.deceasedMemberId)) {
     const door = await resolveClaimIntakeDoor(db, input.deceasedMemberId);
     if (door.kind === 'refused') throw new ClaimIntakeRefusedError(input.deceasedMemberId, door.reason);
   }

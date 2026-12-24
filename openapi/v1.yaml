@@ -10691,6 +10691,7 @@ components:
             - helpdesk-escalated-abuse
             - regulator-action
             - voluntary-pending-review
+            - financial-fraud
             - rule-clearance
             - trustee-discretion
             - moderation-error
@@ -11101,6 +11102,10 @@ components:
                   - string
                   - "null"
                 enum: *a63
+              reserved_to:
+                type: string
+                enum:
+                  - fraud_ban
             required:
               - code
               - applies_to

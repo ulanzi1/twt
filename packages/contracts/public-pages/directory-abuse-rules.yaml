@@ -209,6 +209,9 @@
 # discoverability?"* If the honest answer is ENGAGEMENT, COUNTING or SOCIAL PERFORMANCE, the
 # proposal is REJECTED — at design time, before it is built and argued about.
 #
+# ⛔⛔ AND THE ORDER IS NOT A RANKING: newest drive first, a member-id tie-break — ⛔ never by a count,
+# ⛔ never by name. There is ⛔ no sort control and ⛔ no total.
+#
 # ⛔⛔ BUILT IS ⛔ NOT PUBLISHED. The roll is held empty by `IN_MEMORIAM_ENABLED` (off) until roster
 # Rows 73 (f) / 74 (j) are re-run over it, and the per-Pariwar publication switch stays THE
 # operational control (`-160` cl.4(e)).

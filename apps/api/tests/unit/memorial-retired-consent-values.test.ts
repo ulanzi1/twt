@@ -19,7 +19,9 @@ import { describe, expect, it } from 'vitest';
 const RETIRED_CONSENT_VALUES = ['sahyog_vivran_publication', 'in_memoriam_listing'] as const;
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
-const SCANNED_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.mjs', '.json', '.sql', '.yaml', '.yml']);
+// ⭐ Story 11b.6 (AC9): `.astro` added — the In Memoriam page and `<MemorialRecord>` are `.astro` roots, which would otherwise
+// resolve to ZERO files and fail the "resolves to real files" leg (or, worse, scan nothing).
+const SCANNED_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.mjs', '.json', '.sql', '.yaml', '.yml', '.astro']);
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', '.expo', '.turbo', 'coverage']);
 
 interface Root {
@@ -61,6 +63,15 @@ const ROOTS: readonly Root[] = [
   { label: 'apps/mobile/lib/*memorial*', paths: () => readdirSync(abs('apps', 'mobile', 'lib')).filter((n) => n.includes('memorial')).map((n) => abs('apps', 'mobile', 'lib', n)) },
   { label: 'apps/admin/src/modules/memorial-review', paths: () => [abs('apps', 'admin', 'src', 'modules', 'memorial-review')] },
   { label: 'packages/ui/src/memorial', paths: () => [abs('packages', 'ui', 'src', 'memorial')] },
+  // ⭐ Story 11b.6 (AC9) — the In Memoriam roll: ⛔ no `in_memoriam_listing` read, write or reference in any of its files
+  // (`-162` cl.2 retired the box; `-162` cl.5 keeps the value write-never / read-never).
+  { label: 'apps/public/src/pages/in-memoriam.astro', paths: () => [abs('apps', 'public', 'src', 'pages', 'in-memoriam.astro')] },
+  { label: 'apps/public/src/components/MemorialRecord.astro', paths: () => [abs('apps', 'public', 'src', 'components', 'MemorialRecord.astro')] },
+  { label: 'apps/public/src/lib/in-memoriam*', paths: () => childrenStartingWith(abs('apps', 'public', 'src', 'lib'), 'in-memoriam') },
+  { label: 'packages/contracts/src/public-pages/in-memoriam.ts', paths: () => [abs('packages', 'contracts', 'src', 'public-pages', 'in-memoriam.ts')] },
+  { label: 'packages/i18n/locales/*/in-memoriam.json', paths: () => ['hi', 'en'].map((l) => abs('packages', 'i18n', 'locales', l, 'in-memoriam.json')) },
+  { label: 'packages/domain/src/pool/public-read.ts', paths: () => [abs('packages', 'domain', 'src', 'pool', 'public-read.ts')] },
+  { label: 'packages/domain/src/claim/public-certificate-date.ts', paths: () => [abs('packages', 'domain', 'src', 'claim', 'public-certificate-date.ts')] },
 ];
 
 function walk(path: string, out: string[]): void {

@@ -484,14 +484,26 @@ describe('AC10 revert-sanity — the tier-leak leg has TEETH', () => {
     // ⚠ THE NEXT STORY TO DECLARE A SURFACE OWES THIS CASE THE SAME CHECK. ⛔ Do not "fix" a
     // failure here by deleting the control — the field names below are deliberately the ones
     // 11b.6 would render, so the control keeps testing what it claims to test.
+    // ⭐⛔ RE-PLANTED 2026-12-24 — Story 11b.6 DECLARED `in-memoriam` (its own ruling, `2026-12-24-625`), so its real
+    // fields are now classified and this control would have gone vacuous. ⇒ re-pointed at `tribute-wall`, a surface ⛔ no
+    // story plans to declare, with the SAME field names. The presence half below proves the declared surface now passes
+    // with its own fields — and still FAILS on one it does not declare.
     const verdict = evaluateSnapshot(matrix, {
-      surfaceId: 'in-memoriam',
+      surfaceId: 'tribute-wall',
       viewerContext: 'public',
       fields: ['deceased_member_name', 'memorial_story'],
     });
     expect(verdict.status).toBe('fail');
     expect(verdict.leaks).toHaveLength(2);
     expect(verdict.leaks.every((l) => l.tier === 'unclassified')).toBe(true);
+    const declared = evaluateSnapshot(matrix, {
+      surfaceId: 'in-memoriam',
+      viewerContext: 'public',
+      fields: ['deceased_member_name', 'district', 'death_month_year', 'workplace_name', 'designation'],
+    });
+    expect(declared.status).toBe('pass');
+    const stray = evaluateSnapshot(matrix, { surfaceId: 'in-memoriam', viewerContext: 'public', fields: ['memorial_story'] });
+    expect(stray.status).toBe('fail');
   });
 });
 

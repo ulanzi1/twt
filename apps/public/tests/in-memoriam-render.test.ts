@@ -1,0 +1,88 @@
+// Story 11b.6 (AC4, AC6; `2026-12-24-627` item 13) — the roll's PURE render module: the one quiet line, the month and
+// year in the page's language, and the page links from `hasMore` (⛔ never a total). Every absence has a presence first.
+
+import type { PublicInMemoriamResponse } from '@twt/contracts';
+import { describe, expect, it } from 'vitest';
+
+import {
+  DETAIL_SEPARATOR,
+  IN_MEMORIAM_ROUTE,
+  buildInMemoriamView,
+  formatMonthYear,
+  memorialDetailLine,
+} from '../src/lib/in-memoriam-render.js';
+import type { PaginationAccepted } from '../src/lib/pagination.js';
+
+const paging = (page: number, limit = 25): PaginationAccepted => ({ ok: true, page, limit, offset: (page - 1) * limit });
+const params = (qs = '') => new URLSearchParams(qs);
+
+describe('the month and year — the platform’s month names, ⛔ no copy key, ⛔ never the day', () => {
+  it('Hindi and English', () => {
+    expect(formatMonthYear('2026-03', 'hi')).toBe('मार्च 2026');
+    expect(formatMonthYear('2026-01', 'hi')).toBe('जनवरी 2026');
+    expect(formatMonthYear('2026-03', 'en')).toBe('March 2026');
+    expect(formatMonthYear('2025-12', 'en')).toBe('December 2025');
+  });
+
+  it('a month never moves with the time zone (UTC), and Latin digits in Hindi', () => {
+    expect(formatMonthYear('2026-12', 'hi')).toMatch(/2026$/);
+    expect(formatMonthYear('2026-12', 'hi')).not.toMatch(/[०-९]/);
+  });
+
+  it('anything that is not `YYYY-MM` is `null` — a full date included', () => {
+    for (const bad of ['2026-03-14', '2026-13', '2026-00', '2026', '', 'March 2026']) {
+      expect(formatMonthYear(bad, 'en'), bad).toBeNull();
+    }
+  });
+});
+
+describe('the ONE detail line — the Panel’s order, absent parts LEFT OUT (`-627` item 13)', () => {
+  it('all four, joined by the separator, in order', () => {
+    expect(
+      memorialDetailLine({ district: 'Jaipur', monthYear: 'मार्च 2026', workplaceName: 'Govt. School', designation: 'अध्यापक' }),
+    ).toBe(['Jaipur', 'मार्च 2026', 'Govt. School', 'अध्यापक'].join(DETAIL_SEPARATOR));
+    expect(DETAIL_SEPARATOR).toBe(' · ');
+  });
+
+  it('⛔ no placeholder and ⛔ no empty separator for a missing part; `null` when nothing is left', () => {
+    expect(memorialDetailLine({ district: 'Ajmer', monthYear: 'जनवरी 2026' })).toBe('Ajmer · जनवरी 2026');
+    expect(memorialDetailLine({ workplaceName: 'Govt. School' })).toBe('Govt. School');
+    expect(memorialDetailLine({ district: '  ', designation: '' })).toBeNull();
+    expect(memorialDetailLine({})).toBeNull();
+  });
+});
+
+describe('the view — entries, past-the-end, the outage, the page links', () => {
+  const data = (items: PublicInMemoriamResponse['items'], hasMore = false): PublicInMemoriamResponse => ({ items, hasMore });
+
+  it('maps the wire to entries, writing the month out; ⛔ no count, ⛔ no total, ⛔ no sort key in the view', () => {
+    const v = buildInMemoriamView(paging(1), params(), data([{ name: 'राम कुमार शर्मा', district: 'जयपुर', deathMonthYear: '2026-03' }]), 'hi');
+    expect(v.entries).toEqual([{ name: 'राम कुमार शर्मा', district: 'जयपुर', monthYear: 'मार्च 2026' }]);
+    expect(Object.keys(v).sort()).toEqual(['apiUnavailable', 'entries', 'nextHref', 'pastEnd', 'previousHref']);
+  });
+
+  it('`hasMore` ⇒ a next link; page 2 ⇒ a previous link (the district filter rides both)', () => {
+    const v = buildInMemoriamView(paging(2), params('district=Jaipur&page=2'), data([{ name: 'A' }], true), 'en');
+    expect(v.previousHref).toBe(`${IN_MEMORIAM_ROUTE}?district=Jaipur`);
+    expect(v.nextHref).toBe(`${IN_MEMORIAM_ROUTE}?district=Jaipur&page=3`);
+    const last = buildInMemoriamView(paging(1), params(), data([{ name: 'A' }], false), 'en');
+    expect(last.previousHref).toBeNull();
+    expect(last.nextHref).toBeNull();
+  });
+
+  it('⛔ no next link past the deep-pagination horizon, even with `hasMore`', () => {
+    expect(buildInMemoriamView(paging(200), params('page=200'), data([{ name: 'A' }], true), 'en').nextHref).toBeNull();
+    expect(buildInMemoriamView(paging(199), params('page=199'), data([{ name: 'A' }], true), 'en').nextHref).not.toBeNull();
+  });
+
+  it('page 1 empty is the EMPTY roll; a later page empty is PAST THE END', () => {
+    expect(buildInMemoriamView(paging(1), params(), data([]), 'en')).toMatchObject({ pastEnd: false, entries: [] });
+    expect(buildInMemoriamView(paging(3), params('page=3'), data([]), 'en')).toMatchObject({ pastEnd: true, entries: [] });
+  });
+
+  it('⛔ an outage is NOT an empty roll', () => {
+    const v = buildInMemoriamView(paging(1), params(), null, 'en');
+    expect(v.apiUnavailable).toBe(true);
+    expect(v.pastEnd).toBe(false);
+  });
+});

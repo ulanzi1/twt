@@ -145,10 +145,17 @@ describe('AC1 — <MatrixField> delegates every decision to getVisibility()', ()
     // reason — testing the field leg, not the surface leg it is named for.
     // ⇒ re-pointed at `in-memoriam` (Story 11b.6), which the matrix header still records as
     // deliberately undeclared. ⚠ THE NEXT STORY TO DECLARE A SURFACE OWES THIS CASE THE SAME CHECK.
-    const { verdict, output } = matrixFieldOutput('in-memoriam', 'memorial_story', 'public', 'x');
+    // ⭐⛔ RE-PLANTED 2026-12-24 — Story 11b.6 PAID THAT DEBT: it DECLARED `in-memoriam`, so that subject would now read
+    // `undeclared_field` (the field leg) and this control would pass for the wrong reason. ⇒ re-pointed at `tribute-wall`, a
+    // surface ⛔ no story plans to declare (⛔ no route, ⛔ no ruling). The presence half below proves `in-memoriam` is KNOWN
+    // now, so the two legs stay told apart.
+    const { verdict, output } = matrixFieldOutput('tribute-wall', 'memorial_story', 'public', 'x');
     expect(verdict.visible).toBe(false);
     expect(verdict.reason).toBe('unknown_surface');
     expect(output).toBeNull();
+    const declared = matrixFieldOutput('in-memoriam', 'memorial_story', 'public', 'x');
+    expect(declared.verdict.reason).toBe('undeclared_field');
+    expect(matrixFieldOutput('in-memoriam', 'district', 'public', 'Jaipur').verdict.visible).toBe(true);
   });
 
   it('⛔ the two omissions are IDENTICAL in output and DISTINGUISHABLE only in the verdict', () => {

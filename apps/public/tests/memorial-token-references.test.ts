@@ -13,7 +13,8 @@ import { rootTokenCss } from '../src/lib/theme.server.js';
 
 const appRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-const COMPONENTS = ['src/components/PortraitFrame.astro', 'src/components/FamilyMemorial.astro'] as const;
+// ⭐ Story 11b.6 (AC5) — <MemorialRecord> joins: its token references are checked here too.
+const COMPONENTS = ['src/components/PortraitFrame.astro', 'src/components/FamilyMemorial.astro', 'src/components/MemorialRecord.astro'] as const;
 
 /** Strip `//` and block comments, and Astro's `{/* … *\/}` / HTML comments — prose is ⛔ not code (copied from `family-memorial-source.test.ts`). */
 function code(src: string): string {

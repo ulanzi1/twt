@@ -413,6 +413,9 @@ export const PublicVsPrivateMatrixSchema = z
       //     comment demanded — its own authority, ⛔ not an inheritance from this entry.
       //   · ⭐ THE `11b.6` (In Memoriam) HALF STANDS UNCHANGED and is still load-bearing: that
       //     surface keeps first-name + last-initial until it has a ruling of its own.
+      //   · ⭐ DATED 2026-12-24 (Story 11b.6) — ⛔ the line above is kept as the record and is now SPENT TOO: In Memoriam
+      //     HAS its own ruling — `2026-12-24-625` Q2 B (the Pariwar's form, full name by default) — and its pair is
+      //     declared at the end of this list. ⭐ Its own authority, ⛔ not an inheritance from this entry.
       ['sahyog-drive.deceased_member_name', '2026-08-24-159 cl.2 (D1(b))'],
       // ── ⭐⭐ STORY 11b.11 — THE ⛔ ONE RULED NOMINEE-BANK PAIR ON `sahyog-vivran` ─────────────────
       // ⭐⛔ **THIS BLOCK ONCE HELD FOUR ENTRIES. IT NOW HOLDS ONE, AND THE REDUCTION IS A
@@ -521,6 +524,14 @@ export const PublicVsPrivateMatrixSchema = z
       // ── ⭐⭐ STORY 11b.5a — THE FAMILY LIST (`2026-10-31-428` item 1, Trustee-ratified: PQ1 A — relation and name, the fourteen
       // relations, children on the guardian's declaration (`-426`), used for nothing else). Its OWN authority (`-205` cl.2).
       ['sahyog-vivran.family_memorial_kinship', '2026-10-31-428 item 1'],
+      // ── ⭐⭐ STORY 11b.6 — THE IN MEMORIAM ROLL (`2026-12-24-625`, Trustee-ratified DR + KB) ─────────────────────────
+      // ⭐ Declared in the SAME COMMIT as their YAML field blocks; the entries FOLLOW the ruling, ⛔ never the reverse.
+      // Each is its OWN authority (`2026-09-07-205` cl.2 — pairs are pinned so a new surface needs its own ruling):
+      //   · the name — `-625` Q2 B, the Sahyog Drive page's form (full name unless the Pariwar chose the shorter form);
+      //   · the month and year of death — `-625` Q3 (widened), from the accepted certificate review; ⛔ never the day.
+      // ⛔ The district, the school / office and the designation are Tier-3 and need ⛔ no entry here.
+      ['in-memoriam.deceased_member_name', '2026-12-24-625 Q2 B'],
+      ['in-memoriam.death_month_year', '2026-12-24-625 Q3'],
     ]);
 
     const exceptions = data.surfaces.flatMap((surface) =>

@@ -1,0 +1,25 @@
+---
+// <MemorialRecord> — ONE line of the public In Memoriam roll (Story 11b.6, IM8; `2026-12-24-627` items 8 and 13).
+// ⭐ The epic's single roll entry — ⛔ not UX-DR17's per-claim page and ⛔ not UX §11's full anatomy (`-627` departure (3)).
+// ⭐ Props are EXACTLY the ruled fields (`-625` Q2 / Q3, `-626`): the name, then district · month and year · school /
+// office · designation, each left out when absent. ⛔ No photo, ⛔ no <PortraitFrame>, ⛔ no words, ⛔ no kinship.
+// ⛔⛔ NO LINK — a link to the Sahyog Vivran page would publish every unguessable address at once (11b.10).
+// ⭐ Static inline token styles only (`apps/public` has ⛔ no class pipeline); ⛔ no <style>, ⛔ no `style={{…}}`, ⛔ no set:html.
+// ⭐ Dumb: it asks the matrix ⛔ nothing — the page passes only what the API returned.
+import { memorialDetailLine } from '../lib/in-memoriam-render.js';
+
+interface Props {
+  name: string;
+  district?: string | undefined;
+  monthYear?: string | undefined;
+  workplaceName?: string | undefined;
+  designation?: string | undefined;
+}
+
+const { name, district, monthYear, workplaceName, designation } = Astro.props;
+const details = memorialDetailLine({ district, monthYear, workplaceName, designation });
+---
+<li style="padding: var(--space-row) 0; border-bottom: var(--border-hairline) solid var(--color-rule-hairline);">
+  <p style="margin: 0; font-family: var(--font-display-name);">{name}</p>
+  {details !== null && <p style="margin: var(--space-hairline) 0 0;">{details}</p>}
+</li>

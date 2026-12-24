@@ -464,6 +464,10 @@ describe('committed matrix — the POPULATED invariants (Story 11a.1)', () => {
         // ⚠ Story 11b.10 renamed the parameter to the drive's OPAQUE PUBLIC TOKEN.
         '/sahyog-vivran/[driveToken]',
         '/terms',
+        // ⭐ Dated 2026-12-24 (Story 11b.6): the THIRD Epic 11b surface — the route shipped, so the route-coverage leg
+        // demanded its declaration; its name form is its OWN ruling (`2026-12-24-625` Q2 B). The "STAYS UNDECLARED"
+        // sentence above is kept as the record.
+        '/in-memoriam',
       ].sort(),
     );
   });
@@ -509,7 +513,9 @@ describe('committed matrix — the POPULATED invariants (Story 11a.1)', () => {
   // ⭐ The IDENTITY discipline is unchanged and is what matters: the assertion still names every
   // pair with its decision id, so a withdrawn exception silently reappearing — or an entry landing
   // with ⛔ no ruling behind it — still FAILS here.
-  it('carries EXACTLY the ten ruled Tier-1 public exceptions, each attributed to its decision', () => {
+  // ⭐ Dated 2026-12-24 (Story 11b.6): ten → TWELVE — In Memoriam's two pairs on `2026-12-24-625` (Q2 B the name, Q3 the
+  // month and year of death). The list is EXACT; ⛔ never `arrayContaining`.
+  it('carries EXACTLY the twelve ruled Tier-1 public exceptions, each attributed to its decision', () => {
     const exceptions = committed().surfaces.flatMap((s) =>
       s.fields.filter((f) => f.tier1_public_exception !== undefined).map((f) => ({ s, f })),
     );
@@ -518,6 +524,9 @@ describe('committed matrix — the POPULATED invariants (Story 11a.1)', () => {
         .map((e) => `${e.s.id}.${e.f.id}@${e.f.tier1_public_exception?.decision ?? '??'}`)
         .sort(),
     ).toEqual([
+      // ⭐ Story 11b.6 — In Memoriam: the name and the month and year of death, each on `-625`.
+      'in-memoriam.death_month_year@2026-12-24-625',
+      'in-memoriam.deceased_member_name@2026-12-24-625',
       'member-directory.member_name@2026-08-19-136',
       'sahyog-drive.deceased_member_name@2026-08-24-159',
       // ⭐ Story 11b.14 — the nominee's name on the INDEX. ⛔ A SECOND ruling, ⛔ not an inheritance.
@@ -589,10 +598,18 @@ describe('committed matrix — the POPULATED invariants (Story 11a.1)', () => {
     // `school` and `designation` are PERMANENTLY INELIGIBLE as RBAC dimensions;
     // `block` is gated on `2026-08-19-137` cl.7(a)+(b). None may appear as a
     // global field row — per-Pariwar attributes carry a RULE, never a row.
-    const ids = committed().surfaces.flatMap((s) => s.fields.map((f) => f.id));
+    // ⭐ Dated 2026-12-24 (Story 11b.6): `2026-12-24-625` Q3 (Trustee-ratified) publishes `designation` on In Memoriam
+    // ONLY (`-626` F1 gives it a source: asked at registration). ⇒ narrowed BY RULING to an exact exception: `designation`
+    // is allowed on `in-memoriam` and NOWHERE else; every other surface, and every other forbidden id, is unchanged.
+    // (In Memoriam's school / office is `workplace_name` — a posting fact, ⛔ never a `school` row.)
+    const ids = committed()
+      .surfaces.filter((s) => s.id !== 'in-memoriam')
+      .flatMap((s) => s.fields.map((f) => f.id));
     for (const forbidden of ['school', 'designation', 'block', 'zone', 'division']) {
       expect(ids).not.toContain(forbidden);
     }
+    const inMemoriam = committed().surfaces.find((s) => s.id === 'in-memoriam')?.fields.map((f) => f.id) ?? [];
+    expect(inMemoriam.filter((id) => ['school', 'designation', 'block', 'zone', 'division'].includes(id))).toEqual(['designation']);
   });
 
   it('carries the per-Pariwar attribute RULE, fail-closed by default', () => {

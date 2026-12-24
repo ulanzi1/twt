@@ -10,6 +10,8 @@
 //   rewrites a posting (each posting copied its district when written — I2).
 // · ⭐ A POSTING FACT, ⛔ not a directory attribute (SW2): ⛔ never an RBAC scope (`-133` cl.1), ⛔ never on a public page or
 //   in the member directory, ⛔ never in any text (I1). Tier 3 plaintext (architecture §2.7 — "School").
+//   ⭐ Dated 2026-12-24 (Story 11b.6): Trustee-ratified `2026-12-24-625` Q3 makes the workplace's NAME public on the In Memoriam
+//   roll ONLY (superseding `-330` SW2's "⛔ never public" there and nowhere else) — I1 stands for every other surface.
 // · The column grant (0161): ⛔ never `kind`, the code, `source` or `pariwar_id`.
 // RLS in `policies/workplaces-rls.ts`.
 

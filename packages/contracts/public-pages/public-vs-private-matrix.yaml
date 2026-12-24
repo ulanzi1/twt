@@ -90,6 +90,7 @@
 # clause that made the omission safe has now done exactly what it promised: the
 # gate demanded a declaration, and the `sahyog-drive` surface below is it. Its
 # field set is no longer invented — it is read off a route that exists.
+# ⭐ (Dated 2026-12-24: In Memoriam is now declared — see the 2026-12-24 line below; this sentence is the record.)
 # ⛔ SAHYOG VIVRAN (11b.3) AND IN MEMORIAM (11b.6) REMAIN UNDECLARED, deliberately
 # and on the same reasoning: they do not render, their field sets still do not
 # exist, and when they ship a route this gate will FAIL until they are declared
@@ -108,6 +109,9 @@
 # ⛔ IN MEMORIAM (11b.6) REMAINS UNDECLARED on the unchanged reasoning: it does not
 # render, its field set still does not exist, and the gate will FAIL until it is
 # declared too.
+# ⭐ DATED 2026-12-24 (Story 11b.6) — ⛔ THE SENTENCE ABOVE IS NOW FALSE AND IS KEPT AS THE RECORD: `/in-memoriam`
+# renders, the gate demanded a declaration, and the `in-memoriam` surface below is it — its name form RULED on its
+# own (`2026-12-24-625` Q2 B), exactly as this file's fence required.
 #
 # ⭐ AND THE NAME-FORM SENTENCE ABOVE IS UNCHANGED AND STILL BINDS: 11b.1's ruling is
 # scoped to `sahyog-drive`. ⚠ The `sahyog-vivran` surface below declares ⛔ ZERO
@@ -376,6 +380,9 @@ surfaces:
       member choice surface, ⛔ neither of which exists). ⛔ And NO
       `pool_participation` / `registration_date` rows: those would be rows no
       substrate and no render backs, which is SD-1 by another route.
+      ⭐ Dated 2026-12-24 (Story 11b.6): "PERMANENTLY INELIGIBLE" is about RBAC
+      dimensions, ⛔ not publication — `2026-12-24-625` Q3 publishes school / office
+      and designation on In Memoriam ONLY; ⛔ still never on this surface.
     search_indexing_policy: noindex
     # ⭐ RE-DECIDED AT STORY 11a.3 AND KEPT — Decision `2026-08-20-143` cl.5 (D5(a)).
     # ⚠ This replaces the standing "STORY 11a.3 MUST RE-DECIDE THIS" instruction that
@@ -688,6 +695,9 @@ surfaces:
           `designation` are PERMANENTLY INELIGIBLE (`-133` cl.1, `-132` cl.3) and `block`
           is gated on `2026-08-19-137` cl.7(a)+(b) — a member-aware publish path AND a
           member choice surface, ⛔ neither of which exists.
+          ⭐ Dated 2026-12-24 (Story 11b.6): the INELIGIBLE reading is about RBAC scopes (`-132` cl.3 / `-133` cl.1),
+          ⛔ not about publication — `2026-12-24-625` Q3 makes school / office and designation PUBLIC on In Memoriam only;
+          ⛔ still never on this surface.
       - id: drive_closed_at
         tier: public
         pii_tier: 3
@@ -1069,6 +1079,9 @@ surfaces:
           undeclared rendered field is a leak.
           ⚠ `school` / `designation` are PERMANENTLY INELIGIBLE (`-133` cl.1, `-132` cl.3) and
           `block` is gated on `2026-08-19-137` cl.7(a)+(b). ⛔ Do not add them.
+          ⭐ Dated 2026-12-24 (Story 11b.6): the INELIGIBLE reading is about RBAC scopes (`-132` cl.3 / `-133` cl.1),
+          ⛔ not about publication — `2026-12-24-625` Q3 makes school / office and designation PUBLIC on In Memoriam only;
+          ⛔ still never on this surface.
       - id: confirmed_contribution_count
         tier: public
         pii_tier: 3
@@ -1432,6 +1445,94 @@ surfaces:
             ⛔ `sahyog-vivran` ONLY among public surfaces, ⛔ only inside a shown memorial. (2026-12-19, Story 11b.5c) ⭐ ALSO the members' app drive screen, beside the dead member's name — `2026-10-31-428` item 1 (the rider) and `2026-10-31-432` R1 A: for memorials sent under a permission that names the app (v4+) ONLY, the SAME version, kept in step (the same per-Pariwar publication switch); a native screen, ⛔ not a public web surface, so it adds ⛔ no surface to this matrix. (Until
             2026-12-19 this read *"(until row 11b-5c adds the members' app surface, under the same ruling)"*; row 11b-5c has.) ⛔ Not
             In Memoriam (Story 11b.6), ⛔ not any other surface; used for NOTHING else (the AC10 source pin).
+
+  # ── ⭐⭐ STORY 11b.6 — THE PUBLIC IN MEMORIAM ROLL (`/in-memoriam`) ─────────────────────────────────────────────────
+  # ⭐ DECLARED NOW BECAUSE IT RENDERS NOW — the clause in this file's header did exactly what it promised a THIRD time.
+  # Its field set is read off a route that exists AND off its own Panel rulings: `2026-12-24-625` (Q1 A who is listed,
+  # Q2 B the name form, Q3 what else shows) and `2026-12-24-626` (designation, asked at registration). The build is
+  # `2026-12-24-627` (author-commit). ⭐ Declared in the SAME COMMIT as its two `RULED_TIER1_PUBLIC_EXCEPTIONS` pairs.
+  - id: in-memoriam
+    route: /in-memoriam
+    renders: true
+    description: >-
+      The public roll of the Pariwar's members who have died — one quiet line per member: the name, then district ·
+      month and year of death · school / office · designation, each only when present; newest drive first; a district
+      filter; pages. ⭐ WHO is listed is `2026-12-24-625` Q1 A: a member the Trust approved a claim for whose Sahyog
+      Drive has opened, ⛔ never anyone found alive after that claim was made — and ONLY on the member's own accepted
+      Terms pinning the posthumous clause (`NAME_PUBLICATION_AUTHORISED`, called). ⛔ No basis ⇒ ⛔ not listed at all.
+      ⛔ REMEMBRANCE, NOT ANALYTICS: no counts, no rankings, no social actions, no popularity metrics, ⛔ no link from an
+      entry to any drive page — and THE ORDER IS NOT A RANKING (newest drive first; ⛔ never by a count, ⛔ never by
+      name). ⛔ BUILT IS ⛔ NOT PUBLISHED: `IN_MEMORIAM_ENABLED` holds it empty until roster Rows 73 (f) / 74 (j) are
+      re-run over it.
+    # `/sahyog`'s posture on its own ground: a public page carrying a ruled Tier-1 name.
+    search_indexing_policy: noindex
+    cache_policy: edge_cacheable   # public, max-age=60, s-maxage=300
+    paginated: true
+    fields:
+      - id: deceased_member_name
+        tier: public
+        pii_tier: 1
+        tier1_public_exception:
+          decision: '2026-12-24-625'
+          rationale: >-
+            In Memoriam's OWN name-form ruling, owed since `2026-09-02-173` (d) and this file's `sahyog-drive`
+            `scope:` fence: `-625` Q2 B (Trustee-ratified, DR + KB) — *"The same form the Sahyog Drive page shows —
+            the full name, unless the Pariwar has chosen the shorter form."* The note argued from the matrix's grounds
+            (1) and (3) ONLY, ⛔ never (2): (1) a shielded name serves no verification purpose on a memorial either way,
+            and the Panel had already ruled the FULL name for the same people on `/sahyog` (`2026-09-02-179` cl.2) and
+            on the drive page (`-173` Q2); (3) the shielded form drops a one-word name to nothing (`-145` RD3). The
+            Panel accepted the cost as put: *"A third permanent public place with each listed member's full legal
+            name"*. The basis is the member's OWN accepted Terms (`-160` cl.3/4, `-162` cl.1) — ⛔ no family veto
+            (`-160` cl.6). ⛔ A decrypt at a named surface, ⛔ not a reclassification.
+          scope: >-
+            Exactly this field on exactly this surface, under the Pariwar's presentation mode. ⛔ It reaches no other
+            surface and no other name (nominee, family, contributor).
+        presentation_policy_ref: pariwar_public_name_presentation.mode
+        description: >-
+          ⭐ RESOLVED THROUGH `resolvePublicMemberName(mode, storedName)` with the Pariwar's mode — ⛔ never
+          `resolvePoolIdentity()`, ⛔ never a literal. An entry whose name resolves empty (a mononym under a Pariwar's
+          shielded mode; a failed decrypt; the erasure sentinel) is LEFT OUT — ⛔ never a blank line, ⛔ never a
+          placeholder.
+      - id: district
+        tier: public
+        pii_tier: 3
+        description: >-
+          The posting district — public on `/members` and `/sahyog` already; declared here because the tier-leak leg is
+          per-surface. As at the drive's close / settle instant, or as at the read for a live drive (`DECEASED_DISTRICT`).
+      - id: death_month_year
+        tier: public
+        pii_tier: 1
+        tier1_public_exception:
+          decision: '2026-12-24-625'
+          rationale: >-
+            `-625` Q3 (Trustee-ratified, DR + KB) widened the line to *"District + month and year of death + …"*; Q3's
+            option B cost was put and accepted: *"A new public use of a private record; a District Admin's entry becomes
+            public."* The only source is the drive claim's CURRENT ACCEPTED death-certificate review
+            (`accepted_date_ciphertext`, Tier-1 — the date the District Admin entered), decrypted per listed entry AFTER
+            the basis holds. ⭐ The DAY is ⛔ never sent: the API reduces `YYYY-MM-DD` to `YYYY-MM` before the wire, and
+            the contract's pattern refuses a full date. ⛔ No accepted review ⇒ ⛔ no date on that line.
+          scope: >-
+            Exactly this field on exactly this surface, month and year only. ⛔ It makes no date of death public
+            anywhere else, and ⛔ never the day.
+        description: >-
+          Written in the page's language by the platform's month names (मार्च 2026 / March 2026) — ⛔ no copy key.
+      - id: workplace_name
+        tier: public
+        pii_tier: 3
+        description: >-
+          The school / office on the SAME posting as the district (`member_postings.workplace_id` → `workplaces.name`).
+          ⭐ PUBLIC ON IN MEMORIAM ONLY, by `2026-12-24-625` Q3 (*"school/office/institution"*), which supersedes
+          `2026-10-14-330` SW2's *"⛔ never public"* HERE and nowhere else — ⛔ not `/members`, ⛔ not the Sahyog pages.
+          ⛔ No workplace on that posting ⇒ ⛔ none shown. (`-132` cl.3 / `-133` cl.1 make school ineligible as an RBAC
+          scope — ⛔ not as a published fact; untouched.)
+      - id: designation
+        tier: public
+        pii_tier: 3
+        description: >-
+          ⭐ RULED (`2026-12-24-625` Q3; `2026-12-24-626` F1: asked at registration) and ⚠ ABSENT for every entry until a
+          value is stored: ⛔ no storage exists yet — row `3-20-designation-asked-at-registration` OWES the one read
+          (`-626` dated line, "show when present"). ⛔ Never a placeholder. (`-132` cl.3 / `-133` cl.1: never an RBAC
+          scope — untouched.)
 
 # ── The escalation ledger (AC8) ──────────────────────────────────────────────
 # One entry per visibility ESCALATION (a field moving toward `public`), each

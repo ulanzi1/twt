@@ -1,0 +1,208 @@
+---
+// The PUBLIC In Memoriam roll — `/in-memoriam` (Story 11b.6, Task 6; AC4, AC5, AC6). Trustee-ratified `2026-12-24-625`
+// (Q1 A who is listed, Q2 B the name form, Q3 what else shows) and `-626`; the build is `2026-12-24-627` (author-commit).
+//
+// ⭐ One quiet line per member who has died — the name, then district · month and year · school / office · designation,
+// each only when present — newest drive first, a district filter, pages. The API decides WHO is listed and WHAT name
+// form shows (the member's own accepted Terms, the Pariwar's name mode, ⛔ never anyone found alive); this page only
+// draws what it is given. ⛔ No KMS, ⛔ no DB read of member data here — the passport read below is the shell's.
+// ⭐ DAY-ONE EMPTY IS CORRECT: counsel's clause is pinned into ⛔ no T&C version, ⛔ no drive has ever opened, and the API
+// holds the roll empty behind `IN_MEMORIAM_ENABLED` until roster Rows 73 (f) / 74 (j) are re-run over this page.
+// ⛔ No navigation link points here yet (BigDev, Task 0.2: added with go-live).
+//
+// ═══════════════════════════════════════════════════════════════════════════════════════════════
+// ⭐ THE INVARIANT THE IN MEMORIAM ROLL EXISTS UNDER: REMEMBRANCE, NOT ANALYTICS
+// (Story 11b.6 AC6 — one of the THREE places this block is recorded, alongside
+//  `apps/public/src/lib/in-memoriam-render.ts` and `packages/contracts/public-pages/directory-abuse-rules.yaml`)
+// ═══════════════════════════════════════════════════════════════════════════════════════════════
+// The roll exists so the Trust remembers its members in public as an institution. ⛔ It is NOT a statistic, NOT a
+// feed, NOT a lookup.
+// ⛔ EXPLICITLY PROHIBITED DIRECTIONS — reject these at DESIGN time, ⛔ not at review time:
+//   (a) COUNTS of any kind — "N members have died", per district, per month, per year
+//   (b) RANKINGS or orderings by anything but the drive's spawn instant
+//   (c) SOCIAL ACTIONS — share, like, react, light-a-candle counters
+//   (d) POPULARITY METRICS — most-viewed entries, trending names, view counts, analytics beacons
+//   (e) LINKS from an entry to the per-claim Sahyog Vivran page (its address is unguessable on purpose, 11b.10)
+// ⭐ THE TEST A PROPOSAL MUST PASS: *"Does this serve remembrance, transparency or claim discoverability?"* If the
+// honest answer is ENGAGEMENT, COUNTING or SOCIAL PERFORMANCE, the proposal is REJECTED.
+// ⛔⛔ AND THE ORDER IS NOT A RANKING: newest drive first — ⛔ never by a count, ⛔ never by name. ⛔ No sort control.
+// ═══════════════════════════════════════════════════════════════════════════════════════════════
+import { getLocale, isLocale, t } from '@twt/i18n';
+import type { Locale } from '@twt/i18n';
+import { passport } from '@twt/domain';
+import MemorialRecord from '../components/MemorialRecord.astro';
+import PublicShell from '../layouts/PublicShell.astro';
+import { getDb } from '../lib/db.server.js';
+import { IN_MEMORIAM_ROUTE, buildInMemoriamView } from '../lib/in-memoriam-render.js';
+import { buildForwardedFor, fetchInMemoriam } from '../lib/in-memoriam.server.js';
+import { visibilityOf } from '../lib/matrix.server.js';
+import { pageHref, parsePageParams } from '../lib/pagination.js';
+import { ACTIVE_PARIWAR_ID } from '../lib/pariwar.server.js';
+
+const langParam = Astro.url.searchParams.get('lang');
+const acceptLanguage = Astro.request.headers.get('accept-language') ?? undefined;
+const db = getDb().db;
+const passportRow = await passport.getPariwarPassportCached(db, ACTIVE_PARIWAR_ID);
+const locale: Locale = isLocale(langParam)
+  ? langParam
+  : getLocale({ pariwarPassportLocale: passportRow?.localeDefault, acceptLanguage });
+const trustName =
+  (locale === 'hi'
+    ? (passportRow?.displayNameHi ?? passportRow?.displayNameEn)
+    : (passportRow?.displayNameEn ?? passportRow?.displayNameHi)) ?? 'In Memoriam';
+const branding = passportRow?.brandingBundle ?? null;
+
+// ⭐ This page's own words (`in-memoriam`, Hindi first, approved by BigDev) and the drive page's neutral ones, REUSED —
+// ⛔ never copied: the search button, pages, and the 400 / past-the-end titles.
+const tr = (key: string) => t(key, undefined, { locale, namespace: 'in-memoriam' });
+const td = (key: string) => t(key, undefined, { locale, namespace: 'sahyog-drive' });
+const pageTitle = tr('page.title');
+const pageIntro = tr('page.intro');
+
+// ⛔ An unknown parameter is REFUSED (400, `no-store`) — each would mint a new edge-cache key. `?format=csv` included.
+const ALLOWED_QUERY_PARAMS = new Set(['page', 'limit', 'district', 'lang']);
+const hasUnknownParam = [...Astro.url.searchParams.keys()].some((k) => !ALLOWED_QUERY_PARAMS.has(k));
+const paging = parsePageParams(Astro.url.searchParams);
+const districtRaw = Astro.url.searchParams.get('district');
+const districtFilter = districtRaw === null || districtRaw.trim() === '' ? undefined : districtRaw;
+const districtTooLong = districtFilter !== undefined && districtFilter.trim().length > 120;
+const locallyRejected = !paging.ok || hasUnknownParam || districtTooLong;
+
+const result =
+  !locallyRejected && paging.ok
+    ? await fetchInMemoriam({
+        page: paging.page,
+        limit: paging.limit,
+        district: districtFilter,
+        forwardedFor: buildForwardedFor(Astro.clientAddress),
+      })
+    : null;
+const rejected = locallyRejected || (result !== null && !result.ok && result.reason === 'rejected');
+const view =
+  !rejected && paging.ok
+    ? buildInMemoriamView(paging, Astro.url.searchParams, result?.ok ? result.data : null, locale)
+    : null;
+
+// ⭐ The cache posture `/sahyog` carries: cacheable answers are edge-cacheable for 5 minutes and vary by language; a
+// refusal and an outage are ⛔ never stored (an outage cached as "no names" would be a false statement for 5 minutes).
+// ⚠ The cacheable header is written FIRST — the pii-scrape gate reconciles the matrix's `edge_cacheable` against the
+// page's first `Cache-Control` (`/sahyog`'s shape).
+const apiUnavailable = view !== null && view.apiUnavailable;
+const cacheable = !rejected && !apiUnavailable;
+if (cacheable) {
+  Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+  Astro.response.headers.set('Vary', 'Accept-Language');
+} else {
+  Astro.response.headers.set('Cache-Control', 'no-store');
+}
+if (rejected) Astro.response.status = 400;
+if (apiUnavailable) {
+  Astro.response.status = 503;
+  Astro.response.headers.set('Retry-After', '60');
+}
+const firstPageHref = pageHref(IN_MEMORIAM_ROUTE, Astro.url.searchParams, 1);
+
+// ⭐ EVERY FIELD THE PAGE DRAWS IS ASKED OF THE MATRIX (`in-memoriam`, `public`) — ⛔ never markup that bypasses it. A
+// suppressed detail is simply LEFT OUT of the line; a suppressed NAME means ⛔ no line at all (a line is only a name).
+const visible = (fieldId: string): boolean => visibilityOf('in-memoriam', fieldId, 'public').visible;
+const show = {
+  name: visible('deceased_member_name'),
+  district: visible('district'),
+  monthYear: visible('death_month_year'),
+  workplaceName: visible('workplace_name'),
+  designation: visible('designation'),
+};
+const entries = show.name && view !== null ? view.entries : [];
+---
+<PublicShell locale={locale} title={pageTitle} description={pageIntro} trustName={trustName} branding={branding} noindex>
+  <section class="memoriam" aria-labelledby="memoriam-title">
+    <h1 id="memoriam-title" class="memoriam__title">{pageTitle}</h1>
+    {rejected && (
+      <section class="memoriam__notice" role="alert" aria-labelledby="memoriam-rejected-title">
+        <h2 id="memoriam-rejected-title" class="memoriam__notice-title">{td('rejected.title')}</h2>
+        <p class="memoriam__notice-body">{td('rejected.body')}</p>
+        <p><a class="memoriam__link" href={IN_MEMORIAM_ROUTE}>{pageTitle}</a></p>
+      </section>
+    )}
+    {view !== null && (
+      <>
+        <p class="memoriam__intro">{pageIntro}</p>
+        {/* ⭐ The ONE ruled finding aid (IM5): the district, as a plain GET form — ⛔ no JS. ⛔ There is NO name field
+            (⛔ no name-search substrate, `11b.6-D2`). The locale rides the form only when the visitor chose one. */}
+        <form class="memoriam__filter" method="get" action={IN_MEMORIAM_ROUTE}>
+          {langParam !== null && isLocale(langParam) && <input type="hidden" name="lang" value={langParam} />}
+          <p class="memoriam__filter-row">
+            <label for="m-district">{tr('filter.district.label')}</label>
+            <input id="m-district" name="district" type="text" maxlength="120" value={districtFilter ?? ''} />
+            <button type="submit">{td('filter.submit')}</button>
+          </p>
+        </form>
+        {/* ⛔ AN OUTAGE IS NOT AN EMPTY ROLL — its own words say so (approved by BigDev, 2026-12-24). */}
+        {view.apiUnavailable && (
+          <section class="memoriam__notice" role="alert" aria-labelledby="memoriam-outage-title">
+            <h2 id="memoriam-outage-title" class="memoriam__notice-title">{tr('outage.title')}</h2>
+            <p class="memoriam__notice-body">{tr('outage.body')}</p>
+          </section>
+        )}
+        {!view.apiUnavailable && view.pastEnd && (
+          <section class="memoriam__notice" aria-labelledby="memoriam-past-end-title">
+            <h2 id="memoriam-past-end-title" class="memoriam__notice-title">{td('past_end.title')}</h2>
+            <p><a class="memoriam__link" href={firstPageHref}>{pageTitle}</a></p>
+          </section>
+        )}
+        {/* ⭐ The ONE empty line (IM10): ⛔ no count, ⛔ no reason, ⛔ no "coming soon" — the hold, the switch, an inert
+            Pariwar and nobody listed are ONE answer, and this line discloses ⛔ none of them (`2026-08-21-144` cl.5). */}
+        {!view.apiUnavailable && !view.pastEnd && entries.length === 0 && (
+          <p class="memoriam__empty">{tr('empty.body')}</p>
+        )}
+        {entries.length > 0 && (
+          <ul class="memoriam__list" aria-labelledby="memoriam-title">
+            {entries.map((e) => (
+              <MemorialRecord
+                name={e.name}
+                district={show.district ? e.district : undefined}
+                monthYear={show.monthYear ? e.monthYear : undefined}
+                workplaceName={show.workplaceName ? e.workplaceName : undefined}
+                designation={show.designation ? e.designation : undefined}
+              />
+            ))}
+          </ul>
+        )}
+        {(view.previousHref !== null || view.nextHref !== null) && (
+          <nav class="memoriam__pagination" aria-label={td('pagination.label')}>
+            <ul class="memoriam__pagination-list">
+              {view.previousHref !== null && (
+                <li><a class="memoriam__link" href={view.previousHref} rel="prev">{td('pagination.previous')}</a></li>
+              )}
+              {view.nextHref !== null && (
+                <li><a class="memoriam__link" href={view.nextHref} rel="next">{td('pagination.next')}</a></li>
+              )}
+            </ul>
+          </nav>
+        )}
+      </>
+    )}
+  </section>
+</PublicShell>
+
+<style>
+  /* The roll's own scoped styles, from the shell's tokens (⛔ no Tailwind pipeline on this surface, ⛔ no @twt/ui). */
+  .memoriam { margin: 0 auto; max-width: 48rem; padding: var(--space-page-gutter); }
+  .memoriam__title { font-family: var(--font-display-name); color: var(--color-rule-heavy); margin: 0 0 var(--space-block); }
+  .memoriam__intro { color: var(--color-rule-heavy); margin-top: 0; line-height: 1.6; }
+  .memoriam__filter { margin: var(--space-block) 0; }
+  .memoriam__filter-row { display: flex; flex-wrap: wrap; gap: var(--space-row); align-items: baseline; }
+  .memoriam__empty { margin: var(--space-block) 0; line-height: 1.6; }
+  .memoriam__list { list-style: none; margin: var(--space-block) 0; padding: 0; overflow-wrap: anywhere; }
+  .memoriam__notice {
+    border: var(--border-rule) dashed var(--color-rule-hairline);
+    background: var(--color-surface);
+    padding: var(--space-page-gutter);
+    margin: var(--space-block) 0;
+  }
+  .memoriam__notice-title { margin-top: 0; font-family: var(--font-display-parichay); }
+  .memoriam__notice-body { margin-bottom: 0; line-height: 1.6; }
+  .memoriam__pagination-list { display: flex; gap: var(--space-block); list-style: none; padding: 0; }
+  .memoriam__link { color: var(--color-ink-primary); }
+  .memoriam__link:focus-visible { outline: 2px solid var(--color-rule-heavy); outline-offset: 2px; }
+</style>

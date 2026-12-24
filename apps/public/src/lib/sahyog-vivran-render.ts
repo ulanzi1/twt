@@ -30,6 +30,7 @@
 //   · the memorial visual components (Story **11b.5**) — `backlog`.
 //     ⭐ 2026-10-29 (Story 11b.5, `2026-10-29-420`): `<PortraitFrame>` built (it frames the family's photo); `<MemorialRecord>` →
 //     Story 11b.6 (MV1); `<KinshipLattice>` → row `11b-5a-kinship-capture-and-lattice` (MV2). The line above is kept as the record.
+//     ⭐ 2026-12-24 (Story 11b.6, `2026-12-24-627` item 8): `<MemorialRecord>` is built as the In Memoriam ROLL entry; this per-claim page is ⛔ not refactored into it.
 //   · `<StatCardStrip>` — **C-3**: ⛔ no producer AND ⛔ no owner.
 //     ⭐ 2026-12-19 (Story 11b.7, `2026-12-19-614`): a Pariwar producer now exists at `readPariwarSahyogTotals`,
 //     ADMIN-ONLY (the Reconciliation review console). A public placement is still UNRULED: it needs a trustee-attested

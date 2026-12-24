@@ -171,6 +171,8 @@ describe('the ruled Tier-1 public exception (AC4)', () => {
     expect(m?.surfaces[1]?.fields[0]?.tier1_public_exception?.decision).toBe('2026-08-24-159');
   });
 
+  // ⭐ Dated 2026-12-24 (Story 11b.6, AC8): `in-memoriam` is now declared — but `deceased_name` is ⛔ not one of its two
+  // ruled pairs, so this plant still bites for the reason its name gives. ⛔ Do ⛔ not "fix" it to a ruled id.
   it('REJECTS a THIRD Tier-1 `public` exception (⛔ the widening is enumerated, not a door)', () => {
     expect(() =>
       parsePublicVsPrivateMatrix(
@@ -196,6 +198,9 @@ describe('the ruled Tier-1 public exception (AC4)', () => {
   // pre-widening `exceptions.length > 1` rule would have counted 2 and — under a naive "raise
   // the ceiling to 2" widening — PASSED, licensing In Memoriam to publish a Tier-1 name that
   // no ruling ever authorised. Identity is the control; the count never was.
+  // ⭐ Dated 2026-12-24 (Story 11b.6, AC8): `in-memoriam` IS now declared, with TWO ruled pairs (`deceased_member_name`,
+  // `death_month_year`) — ⛔ `deceased_name` is neither, so this plant still names an UNRULED pair and still bites. It KEEPS
+  // throwing for every form the ruling does ⛔ not authorise; ⛔ do ⛔ not "fix" it to the ruled id.
   it('REJECTS a second exception on an UNRULED field even though only two exist', () => {
     expect(() =>
       parsePublicVsPrivateMatrix(
@@ -233,11 +238,17 @@ describe('the ruled Tier-1 public exception (AC4)', () => {
   // **In Memoriam** half is UNCHANGED — that surface keeps first-name + last-initial until it has a
   // ruling of its own. ⇒ planting the borrow THERE is the same control, aimed at a subject that is
   // still genuinely undeclared.
-  it('REJECTS a ruled deceased-name field id when it appears on a DIFFERENT surface (In Memoriam)', () => {
+  // ⚠⛔⛔ **RE-PLANTED AGAIN 2026-12-24 (Story 11b.6, AC8) — ⭐ THE CONTROL LOST ITS SUBJECT A SECOND TIME AND IS ⛔ NOT
+  // DELETED.** It planted `in-memoriam.deceased_member_name`, whose bite depended on In Memoriam having ⛔ no ruling of its
+  // own. ⭐ **11b.6 declares it** (`2026-12-24-625` Q2 B, with its own allowlist entry) ⇒ the plant became a LEGAL pair. With
+  // ⛔ no half of the old fence left standing, the control now aims at a surface ⛔ NO story plans to declare —
+  // `tribute-wall` (⛔ no route, ⛔ no ruling, ⛔ no row) — so it keeps proving the property, ⛔ not a subject's fate:
+  // a ruled field id does ⛔ not travel to a surface that has no ruling of its own.
+  it('REJECTS a ruled deceased-name field id when it appears on a DIFFERENT, UNRULED surface (re-planted at 11b.6)', () => {
     expect(() =>
       parsePublicVsPrivateMatrix(
-        doc(`${withException}  - id: in-memoriam
-    route: /in-memoriam
+        doc(`${withException}  - id: tribute-wall
+    route: /tribute-wall
     renders: false
     search_indexing_policy: noindex
     cache_policy: edge_cacheable
@@ -251,7 +262,37 @@ describe('the ruled Tier-1 public exception (AC4)', () => {
           scope: this surface only
 `),
       ),
-    ).toThrow(/in-memoriam\.deceased_member_name/);
+    ).toThrow(/tribute-wall\.deceased_member_name/);
+  });
+
+  // ⭐ AND THE PAIR 11b.6 DECLARED IS PROVEN TO PARSE — the positive half, so the control above is ⛔ not passing merely
+  // because every Tier-1 plant throws.
+  it('ACCEPTS `in-memoriam.deceased_member_name` and `in-memoriam.death_month_year` — their OWN ruling (11b.6, `-625`)', () => {
+    expect(() =>
+      parsePublicVsPrivateMatrix(
+        doc(`${withException}  - id: in-memoriam
+    route: /in-memoriam
+    renders: true
+    search_indexing_policy: noindex
+    cache_policy: edge_cacheable
+    fields:
+      - id: deceased_member_name
+        tier: public
+        pii_tier: 1
+        tier1_public_exception:
+          decision: '2026-12-24-625'
+          rationale: The Trustee Panel ruled this surface's name in the Sahyog Drive page's form.
+          scope: this surface only
+      - id: death_month_year
+        tier: public
+        pii_tier: 1
+        tier1_public_exception:
+          decision: '2026-12-24-625'
+          rationale: The Trustee Panel widened the line to the month and year of death.
+          scope: this surface only
+`),
+      ),
+    ).not.toThrow();
   });
 
   // ⭐⭐ AND THE PAIR 11b.3b DECLARED IS PROVEN TO PARSE — ⛔ the positive half, so the control above

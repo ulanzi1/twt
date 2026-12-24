@@ -963,6 +963,8 @@ export function useForgetNomineeNameCheck(pariwarId: string, claimCaseId: string
 // (RB9) — both are on-demand audited reads; their keys are defined HERE, above the set (a `const` used before its definition is a TDZ throw).
 export const memberFraudClaimsKey = (pariwarId: string, memberId: string) => ['member-fraud-claims', pariwarId, memberId] as const;
 export const fraudInvestigationKey = (pariwarId: string, claimCaseId: string) => ['fraud-investigation', pariwarId, claimCaseId] as const;
+// Story 6.22d — the fraud register's read is AUDITED and, in the origin Pariwar, DECRYPTS the steps' reasons: the same on-demand class.
+export const fraudRegisterKey = (pariwarId: string) => ['fraud-register', pariwarId] as const;
 
 /**
  * ⭐ Story 6.27b (review S2) — the predicate every BROAD invalidation passes, so it can ⛔ never refetch an on-demand,
@@ -978,6 +980,7 @@ const AUDITED_ON_DEMAND_READ_PREFIXES: ReadonlySet<unknown> = new Set([
   nomineeNameCheckKey('', '')[0],
   fraudInvestigationKey('', '')[0],
   memberFraudClaimsKey('', '')[0],
+  fraudRegisterKey('')[0],
 ]);
 export function isNotAnAuditedOnDemandRead(query: Query): boolean {
   return !AUDITED_ON_DEMAND_READ_PREFIXES.has(query.queryKey[0]);
@@ -2722,6 +2725,52 @@ export function useOpenFraudInvestigations(pariwarId: string) {
   return useQuery({
     queryKey: openFraudInvestigationsKey(pariwarId),
     queryFn: () => api.getOpenFraudInvestigations(pariwarId),
+  });
+}
+
+// ── Story 6.22d — the fraud register's MEMBER BAN (AC11) ─────────────────────────────────────────────────────────
+
+/** The register page — an AUDITED read (the origin's reasons are decrypted): ⛔ a window-focus or reconnect refetch. */
+export function useFraudRegister(pariwarId: string) {
+  return useQuery({
+    queryKey: fraudRegisterKey(pariwarId),
+    queryFn: () => api.getFraudRegister(pariwarId),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+/** Every act of the register page — ONE mutation, so the step-up round trip re-sends exactly the act that was refused. */
+export type FraudBanAct =
+  | { kind: 'refer'; findingId: string; body: Parameters<typeof api.referFraudBan>[2] }
+  | { kind: 'impose'; banId: string; body: Parameters<typeof api.imposeFraudBan>[2] }
+  | { kind: 'decline' | 'lift'; banId: string; body: Parameters<typeof api.actOnFraudBan>[3] };
+
+function runFraudBanAct(pariwarId: string, v: FraudBanAct) {
+  switch (v.kind) {
+    case 'refer':
+      return api.referFraudBan(pariwarId, v.findingId, v.body);
+    case 'impose':
+      return api.imposeFraudBan(pariwarId, v.banId, v.body);
+    case 'decline':
+    case 'lift':
+      return api.actOnFraudBan(pariwarId, v.banId, v.kind, v.body);
+  }
+}
+
+/**
+ * Refer / impose / decline / lift. The register is refetched on SETTLE — a success changes it, and a refusal (`already_referred`,
+ * `already_decided`, `already_lifted`, `step_conflict`, `concurrent`, …) proves the page is stale. ⛔ On a step-up HOLD: it wrote
+ * nothing and the same act is about to be re-sent (and the read is audited).
+ */
+export function useFraudBanAct(pariwarId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: FraudBanAct) => runFraudBanAct(pariwarId, v),
+    onSettled: (_data, error) => {
+      if (error instanceof ApiError && error.code === 'auth.step_up_required') return;
+      void qc.invalidateQueries({ queryKey: fraudRegisterKey(pariwarId) });
+    },
   });
 }
 

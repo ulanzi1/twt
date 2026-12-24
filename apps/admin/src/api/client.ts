@@ -394,6 +394,12 @@ import {
   FraudInvestigationResponse,
   MemberFraudClaimsResponse,
   OpenFraudInvestigationsResponse,
+  // Story 6.22d — the fraud register's member ban (refer → impose / decline → lift) and the register page's read.
+  type FraudBanImposeRequest,
+  type FraudBanReferRequest,
+  type FraudBanStepRequest,
+  FraudBanStepResponse,
+  FraudRegisterResponse,
   MembershipCheckPreviewResponse,
   type MembershipCheckRequest,
   MembershipCheckWriteResponse,
@@ -2375,6 +2381,41 @@ export function postFraudFinding(pariwarId: string, claimCaseId: string, body: F
 /** The District Admin's work-list: flagged claims with no finding yet, in their districts. */
 export function getOpenFraudInvestigations(pariwarId: string) {
   return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/fraud-investigations`, OpenFraudInvestigationsResponse);
+}
+
+// ── Story 6.22d — the fraud register's MEMBER BAN (AC11) ─────────────────────────────────────────────────────────
+// Under /p/:pariwarId/admin/fraud-register: the register read (audited, `no-store`; the reasons only in the ORIGIN Pariwar), the
+// Pariwar Admin's refer (no step-up), the Trustee Panel member's impose / decline (`FRAUD_BAN_IMPOSE_STEP_UP_CONTEXT`) and the Super
+// Admin's lift (`FRAUD_BAN_LIFT_STEP_UP_CONTEXT`). Every write carries client-minted ids, so a retry REPLAYS.
+const fraudRegisterBase = (pariwarId: string): string => `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/fraud-register`;
+
+/** GET the register page: every ban with its chain, and the guilty findings awaiting a referral. Audited. */
+export function getFraudRegister(pariwarId: string) {
+  return apiFetch(fraudRegisterBase(pariwarId), FraudRegisterResponse);
+}
+
+/** POST refer a guilty finding for a ban (the Pariwar Admin; `ban_id` + `step_id` minted once per form, so a retry replays). */
+export function referFraudBan(pariwarId: string, findingId: string, body: FraudBanReferRequest) {
+  return apiFetch(`${fraudRegisterBase(pariwarId)}/findings/${encodeURIComponent(findingId)}/refer`, FraudBanStepResponse, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** POST impose a referred ban (a Trustee Panel member, behind a step-up) — each membership is suspended and ended in the same act. */
+export function imposeFraudBan(pariwarId: string, banId: string, body: FraudBanImposeRequest) {
+  return apiFetch(`${fraudRegisterBase(pariwarId)}/bans/${encodeURIComponent(banId)}/impose`, FraudBanStepResponse, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** POST decline / lift a ban (decline: a Trustee Panel member; lift: the Super Admin — each behind its step-up). */
+export function actOnFraudBan(pariwarId: string, banId: string, act: 'decline' | 'lift', body: FraudBanStepRequest) {
+  return apiFetch(`${fraudRegisterBase(pariwarId)}/bans/${encodeURIComponent(banId)}/${act}`, FraudBanStepResponse, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 }
 
 // ── Story 6.24a RF14 (b) — the helpline appeal screen (`claim.file`) ──────────────────────────────────────────────

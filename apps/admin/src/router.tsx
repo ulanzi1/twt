@@ -39,6 +39,7 @@ import { WorkplaceRequestsRoute } from './routes/WorkplaceRequestsRoute.js';
 import { WorkplacesRoute } from './routes/WorkplacesRoute.js';
 import { NomineeRefusalsRoute } from './routes/NomineeRefusalsRoute.js';
 import { FraudInvestigationsRoute } from './routes/FraudInvestigationsRoute.js';
+import { FraudRegisterRoute } from './modules/fraud-register/index.js';
 import { IdentityCheckDetailRoute } from './modules/identity-checks/IdentityCheckDetailPage.js';
 import { IdentityChecksRoute } from './modules/identity-checks/IdentityChecksPage.js';
 import { NomineeCorrectionsRoute } from './routes/NomineeCorrectionsRoute.js';
@@ -458,6 +459,13 @@ const fraudInvestigationsRoute = createRoute({
   component: FraudInvestigationsRoute,
 });
 
+// Story 6.22d (AC11) — the fraud register: the member bans (refer → impose / decline → lift). The server's 403 is the gate.
+const fraudRegisterRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/p/$pariwarId/fraud-register',
+  component: FraudRegisterRoute,
+});
+
 // Story 3.13 (DL11, DL13) — the identity-check queue (FR-2's trustee-action queue) and one member's identity check.
 const identityChecksRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -602,6 +610,7 @@ const routeTree = rootRoute.addChildren([
   escalationsPickerRoute,
   nomineeRefusalsRoute,
   fraudInvestigationsRoute,
+  fraudRegisterRoute,
   identityChecksRoute,
   identityCheckDetailRoute,
   nomineeCorrectionsRoute,

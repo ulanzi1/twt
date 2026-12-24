@@ -98,12 +98,20 @@ export interface ModerationStripProps {
   clearSignal?: number;
 }
 
-/** Reason codes valid for an action (the `appliesTo` filter — AC3/AC9), from server metadata. */
+/**
+ * Reason codes valid for an action (the `appliesTo` filter — AC3/AC9), from server metadata.
+ *
+ * Story 6.22d (AC12): a code RESERVED to another act (`reserved_to` — `financial-fraud`, the fraud register's ban) is never offered
+ * here; the server refuses it on this route with a 422 anyway. `reasonCodeLabel` still resolves it, so a history row carrying it
+ * reads as its label.
+ */
 export function reasonCodesFor(
   action: ModerationAction,
   reasonCodes: readonly ReasonCodeMetaDto[],
 ): readonly ReasonCode[] {
-  return reasonCodes.filter((m) => m.applies_to.includes(action)).map((m) => m.code);
+  return reasonCodes
+    .filter((m) => m.reserved_to === undefined && m.applies_to.includes(action))
+    .map((m) => m.code);
 }
 
 /**

@@ -64,6 +64,8 @@ export * from './nominee-name-check-persist.js';
 export * from './nominee-lock.js';
 export * from './nominee-person.js';
 export * from './nominee-vote-undo.js';
+export * from './nominee-finding-approval.js';
+export * from './nominee-investigation-persist.js';
 export * from './death-report.js';
 export * from './death-report-lock.js';
 export * from './intake-door.js';

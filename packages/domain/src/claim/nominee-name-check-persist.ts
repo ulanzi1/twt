@@ -62,6 +62,11 @@ export interface RecordNomineeNameCheckInput {
   readonly actorDisplay: string;
   readonly actor: ClaimEventActor;
   readonly auditId?: string;
+  /**
+   * ⭐ Story 6.22c (AC7, DL15) — REQUIRED while a finding against a nominee of this death stands: does the District Admin say that NEITHER
+   * account is in the name of the person found? `false` cannot sit beside two passing verdicts. ⛔ Computed (N3).
+   */
+  readonly noAccountOfFoundPerson?: boolean;
 }
 
 export interface RecordNomineeNameCheckResult {
@@ -205,6 +210,15 @@ export async function recordNomineeNameCheck(
 
   // (e) Emit the identity annotation. ⛔ NO name, ⛔ NO hash of a name, ⛔ NO filer note (Trap 4).
   //     The claim's state is carried through unchanged on both audit fields.
+  // ⭐ Story 6.22c (AC7) — after a finding the District Admin says it in so many words, or the check is ⛔ recorded.
+  const foundStands = effective.liveFindingIds.length > 0;
+  if (foundStands && input.noAccountOfFoundPerson === undefined) {
+    throw new NomineeNameCheckInvalidError(input.claimCaseId, 'say whether either account is in the name of the person found to have taken part');
+  }
+  if (foundStands && input.noAccountOfFoundPerson === false && input.accounts.every((a) => a.verdict !== 'does_not_match')) {
+    throw new NomineeNameCheckInvalidError(input.claimCaseId, 'an account in the name of the person found does not match the nominee to be paid');
+  }
+
   const projected = await projectClaimState(client, {
     claimCaseId: input.claimCaseId,
     pariwarId: input.pariwarId,
@@ -219,6 +233,7 @@ export async function recordNomineeNameCheck(
       actor: input.actor,
       checked_by_actor_display: input.actorDisplay,
       nominee_declaration_token: input.nomineeDeclarationToken,
+      ...(foundStands ? { no_account_of_found_person: input.noAccountOfFoundPerson === true } : {}),
       accounts: input.accounts.map((a) => ({
         account_rank: a.accountRank,
         account_updated_at: a.accountUpdatedAt,

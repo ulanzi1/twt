@@ -76,6 +76,7 @@ import {
   readNomineeNameCheckSnapshot,
 } from './nominee-name-check.js';
 import { assertNoOpenFraudFlagForApproval } from './fraud-flag-approval.js';
+import { assertNoNomineeFindingWaitForApproval } from './nominee-finding-approval.js';
 import { projectClaimState } from './project.js';
 import {
   isTrusteeReasonCodeValidForOutcome,
@@ -1144,6 +1145,10 @@ export async function resolveEscalation(
   // lock, BEFORE any write: a refusal leaves the escalated row live. `-226` cl.7's reason (the accounts may not be collected yet) does
   // ⛔ apply to a flag.
   if (input.outcome === 'approved') await assertNoOpenFraudFlagForApproval(db, input.pariwarId, input.claimCaseId);
+  // ⭐ Story 6.22c DL14 (TR8) — the same reason: `-649` Q2 (a) A holds EVERY approval, and this one runs ⛔ gate. A denial never waits.
+  if (input.outcome === 'approved') {
+    await assertNoNomineeFindingWaitForApproval(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
+  }
   const warningRule =
     input.outcome === 'approved'
       ? await checkLaterApprovalWarningReason(db, input.pariwarId, input.claimCaseId, warningReasonCode, input.rationaleCiphertext)

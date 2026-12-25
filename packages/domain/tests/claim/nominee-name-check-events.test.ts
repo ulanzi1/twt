@@ -421,6 +421,7 @@ describe('currency + passing (AC3, AC4)', () => {
     checkedByActorDisplay: 'Anita Kumari',
     nomineeDeclarationToken: 'tok-1',
     eventVersion: 7,
+    noAccountOfFoundPerson: null,
     accounts: [
       { accountRank: 1, accountUpdatedAt: UPDATED_1, verdict: 'matches', clericalReason: null },
       { accountRank: 2, accountUpdatedAt: UPDATED_2, verdict: 'clerical_difference', clericalReason: 'initial' },

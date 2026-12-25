@@ -32,6 +32,7 @@ import {
 import { assertLateWarningsCovered } from './approval-warnings.js';
 import { assertDeathCertificateAcceptedForApproval } from './death-certificate-approval.js';
 import { assertNoOpenFraudFlagForApproval } from './fraud-flag-approval.js';
+import { assertNoNomineeFindingWaitForApproval, readNomineeReviewWait } from './nominee-finding-approval.js';
 import { assertGroundInspectionCompleteForApproval } from './ground-inspection-approval.js';
 import { assertMembershipCheckedForApproval } from './membership-check-approval.js';
 import { assertNoOtherFinalApprovalForDeath } from './one-payment-per-death.js';
@@ -87,6 +88,8 @@ export interface RecordedNomineeNameCheck {
   readonly nomineeDeclarationToken: string;
   readonly accounts: readonly NomineeNameCheckAccountVerdict[];
   readonly eventVersion: number;
+  /** Story 6.22c (DL15) — the District Admin said NEITHER account is in the name of the person found; `null` when ⛔ asked. */
+  readonly noAccountOfFoundPerson: boolean | null;
 }
 
 /**
@@ -168,6 +171,7 @@ export async function getLatestNomineeNameCheck(
      *  ever written before the field existed, its row is still there and still parses. Today no
      *  such row exists — nothing is deployed — and `'—'` is what a surface shows for one. */
     checked_by_actor_display?: string;
+    no_account_of_found_person?: boolean;
     accounts: {
       account_rank: 1 | 2;
       account_updated_at: string;
@@ -195,6 +199,7 @@ export async function getLatestNomineeNameCheck(
       clericalReason: a.clerical_reason,
     })),
     eventVersion: row.eventVersion,
+    noAccountOfFoundPerson: payload.no_account_of_found_person ?? null,
   };
 }
 
@@ -405,6 +410,11 @@ export async function readNomineeNameCheckSnapshot(
  *                                            The claim WAITS (→ 409) — ⛔ NOT a denial. Runs after the membership check and BEFORE the
  *                                            final-only conjuncts; at BOTH steps; it reaches all six call sites and the waived approve
  *                                            from HERE, ONCE.
+ * @throws NomineeFindingWaitError            ⭐ Story 6.22c DL14 (`2026-12-25-649` Q2 (a) A, Q3 (a) A) — staff are looking into whether a nominee
+ *                                            took part, somebody must be told apart from the person found, or that person may still have
+ *                                            a review. The claim WAITS (→ 409) — ⛔ NOT a denial. Right after the fraud flag, at BOTH steps.
+ *                                            ⚠ `person_unconfirmed` and a set left EMPTY by a finding are answered EARLIER, by the name-check
+ *                                            conjunct, as reasons of `NomineeDeterminationRequiredError` (same words).
  * @throws LateWarningReasonRequiredError     ⭐ Story 6.23b EA2 (`-277` Q3 B) — the LAST conjunct: a warning that
  *                                            appeared after the District Admin's approval has ⛔ no District Admin
  *                                            reason yet (⛔ counting a late reason an approving actor recorded —
@@ -453,6 +463,9 @@ export async function assertClaimApprovable(
   // ⭐ Story 6.22f DL1 (`2026-11-21-477` Q7 A, `-480` F1 A) — an OPEN fraud flag, at BOTH steps, OUTSIDE the inner helper for the 6.26a GI1
   // reason. AFTER the membership check and BEFORE the final-only conjuncts: every earlier refusal keeps its code and order.
   await assertNoOpenFraudFlagForApproval(db, pariwarId, claimCaseId);
+  // ⭐ Story 6.22c DL14 (`2026-12-25-649` Q2 (a) A) — a nominee's investigation, "same person?" question or review, read by DEATH (DL16), at BOTH
+  // steps and for the `-251` waived approve. Right AFTER the fraud flag: every earlier refusal keeps its code and order.
+  await assertNoNomineeFindingWaitForApproval(db, pariwarId, claimCaseId, deceasedMemberId);
   // ⭐ Story 6.24a RF5 — the suspicion appeal's wait, FINAL approvals only; OUTSIDE the inner helper for the 6.26a GI1
   // reason. It takes RF15's per-death key FIRST inside itself and ⛔ never waits on another claim's lock (Trap 8).
   if (opts.step === 'final') {
@@ -470,6 +483,9 @@ export async function assertClaimApprovable(
  * one) or `'waived_251'` — ⛔ ONLY the `-251` Super Admin approve on a claim escalated after a DECLINED closure
  * (invariant 7: confined to that one case; `-255` F4: *"nothing more is required"*). It waives `never_checked`,
  * `stale` AND `does_not_match` — ⛔ never the certificate, the accounts or the determination.
+ * ⚠ NARROWED, by name, by `2026-12-25-649` Q2 (b) A (Story 6.22c DL15): on a claim whose death has a live finding against a nominee, the waiver
+ * needs a check made SINCE the finding, on today's accounts, in which the District Admin says neither is that person's. Its verdicts may
+ * still be a mismatch — that is what `-251` lets the Super Admin accept.
  */
 export interface ClaimApprovalGateOptions {
   readonly nameCheck?: 'required' | 'waived_251';
@@ -503,12 +519,13 @@ export async function readNomineeNameCheckApprovalState(
   pariwarId: PariwarId,
   claimCaseId: ClaimId,
   deceasedMemberId: MemberId,
-): Promise<'passing' | NomineeNameCheckRequiredError['reason']> {
+): Promise<'passing' | Exclude<NomineeNameCheckRequiredError['reason'], 'required_after_finding'>> {
   try {
     await assertNomineeNameCheckForApproval(db, pariwarId, claimCaseId, deceasedMemberId);
     return 'passing';
   } catch (err) {
-    if (err instanceof NomineeNameCheckRequiredError) return err.reason;
+    // (`required_after_finding` is the WAIVED path's reason alone — this call is ⛔ waived.)
+    if (err instanceof NomineeNameCheckRequiredError && err.reason !== 'required_after_finding') return err.reason;
     throw err;
   }
 }
@@ -574,9 +591,11 @@ export async function assertNomineeNameCheckForApproval(
       throw new NomineeDeterminationRequiredError(claimCaseId, 'never_determined');
     case 'empty':
       // ⭐ Story 6.22c (AC10, TR3) — a set emptied by a FINDING is a different wait from one the determination left empty.
+      if (effective.emptiedBy !== 'disqualification') throw new NomineeDeterminationRequiredError(claimCaseId, 'empty_declaration');
       throw new NomineeDeterminationRequiredError(
         claimCaseId,
-        effective.emptiedBy === 'disqualification' ? 'no_honest_nominee' : 'empty_declaration',
+        'no_honest_nominee',
+        await readNomineeReviewWait(db, pariwarId, deceasedMemberId),
       );
     case 'unversioned':
     case 'incoherent':
@@ -590,9 +609,18 @@ export async function assertNomineeNameCheckForApproval(
 
   // ⭐ Story 6.19c (`-251`, `-273` §8) — the ONE waiver: the name-check conjunct alone, and ONLY when the caller says so
   // (the `-251` Super Admin approve). Everything ABOVE — the accounts and the determination — has already run.
-  if (opts.nameCheck === 'waived_251') return;
+  const afterFinding = effective.liveFindingIds.length > 0;
+  if (opts.nameCheck === 'waived_251' && !afterFinding) return;
 
   const check = await getLatestNomineeNameCheck(db, pariwarId, claimCaseId);
+  if (opts.nameCheck === 'waived_251') {
+    // ⭐ Story 6.22c DL15 (`-649` Q2 (b) A) — "current" is what makes the check NEWER than the finding: the finding moved the token. And it is
+    // about today's accounts, so an account changed since is looked at again. A MISMATCH passes; an account of the person found does ⛔.
+    if (check === null || !isNomineeNameCheckCurrent(check, liveAccounts, effective.token) || check.noAccountOfFoundPerson !== true) {
+      throw new NomineeNameCheckRequiredError(claimCaseId, 'required_after_finding');
+    }
+    return;
+  }
   if (!check) throw new NomineeNameCheckRequiredError(claimCaseId, 'never_checked');
 
   const liveToken = effective.token;

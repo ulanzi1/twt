@@ -512,6 +512,9 @@ describe('NW1 — import discipline, TRANSITIVELY (`-279` A12)', () => {
     'claim/membership-check-approval.ts',
     // ⭐ Story 6.22f (N8, TR3) — the fraud flag's LEAF: the gate, the cycle commit's re-check and the reads import it.
     'claim/fraud-flag-approval.ts',
+    // ⭐ Story 6.22c (DL14, TR6) — the nominee investigation's LEAF: the gate, `resolveEscalation`, the commit's re-check and the reads import it.
+    'claim/nominee-finding-approval.ts',
+    'claim/nominee-person.ts',
     // ⭐ Story 6.27a (PM23 (a)) — the questionnaire engine: 6.27b's warning SQL reads its key list, so it is fenced like
     // the gate's own modules (the event-response mapping lives in `claim/peer-mesh-reply.ts`, ⛔ never here).
     'questionnaires/index.ts',

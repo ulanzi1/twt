@@ -213,6 +213,9 @@ export type CertificateRunPlan =
  * States from which a claim ⛔ never re-enters the review window. Story 6.24a (RF4): `closed` — ⛔ nothing leaves it.
  * (Story 6.37c moved it here from `certificate-reminder-read.ts` and exported it: a delivery ladder ENDS on such a pause
  * — `certificateLadderStopReason`.)
+ * ⚠ RE-TRACED by Story 6.22c (DL5): `state_trustee_approved` CAN now go back to `verifier_approved` (a nominee found to have taken part). It stays
+ * in this set on purpose: every final approval required the claim's ACCEPTED certificate, so on the way back there is ⛔ certificate to chase —
+ * ⛔ run and ⛔ ladder has anything to resume. ⇒ read the name as "⛔ certificate chase resumes from here".
  */
 export const NEVER_REENTERS: ReadonlySet<string> = new Set(['state_trustee_approved', 'approved', 'settled', 'closed']);
 

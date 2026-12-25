@@ -100,6 +100,11 @@ export interface ClaimUnderCorrectionRow {
    */
   readonly lateWarningAwaitingReason: boolean;
   /**
+   * ⭐ Story 6.22c (AC7) — a nominee was found to have taken part and the check on file is older than the finding (or older than the accounts):
+   * the District Admin must compare BOTH holder names with the person who is now to be paid. ⛔ A correction yet, ⛔ a refusal.
+   */
+  readonly recheckAfterFinding: boolean;
+  /**
    * How many current keys no District Admin row covers. ⭐ `null` = COULD ⛔ NOT BE COUNTED — set ONLY on the fault
    * path above (code review round 2, BigDev *"1"*): ⛔ never `0` for an unknown (invariant 7).
    */
@@ -275,6 +280,13 @@ async function candidateBatch(
                AND e.payload -> 'accounts' @> '[{"verdict":"does_not_match"}]'::jsonb
           )
           OR ${lateArm}
+          OR EXISTS (
+            SELECT 1 FROM claims nq_c
+              JOIN claim_nominee_findings nq_f ON nq_f.pariwar_id = nq_c.pariwar_id AND nq_f.claim_case_id = nq_c.claim_case_id
+             WHERE nq_c.pariwar_id = "claims"."pariwar_id"
+               AND nq_c.deceased_member_id = "claims"."deceased_member_id"
+               AND nq_f.kind = 'nominee_disqualified'
+          )
         )`,
             ),
             // ⭐ Story 6.26b (`-284` E1; RD2 (c)) — an R9-routed claim in `state_trustee_approved` can gain a late key
@@ -435,7 +447,8 @@ async function qualifyingRows(
     const w = read !== undefined && lateArm?.hidden.has(c.claimCaseId.toLowerCase()) === true ? withoutPeerWarnings(read) : read;
     const lateWarningUncoveredCount = faultCandidate ? null : w === undefined ? 0 : uncoveredKeys(w).length;
     const lateWarningAwaitingReason = faultCandidate || (lateWarningUncoveredCount ?? 0) > 0;
-    if (!hasLiveUnresubmittedReturn && !sentBackByCheck && !lateWarningAwaitingReason) continue;
+    const recheckAfterFinding = f?.recheckAfterFinding ?? false;
+    if (!hasLiveUnresubmittedReturn && !sentBackByCheck && !lateWarningAwaitingReason && !recheckAfterFinding) continue;
 
     out.push({
       claimCaseId: c.claimCaseId,
@@ -450,6 +463,7 @@ async function qualifyingRows(
       accountsComplete: f?.accountsComplete ?? false,
       lateWarningAwaitingReason,
       lateWarningUncoveredCount,
+      recheckAfterFinding,
     });
   }
   return out;

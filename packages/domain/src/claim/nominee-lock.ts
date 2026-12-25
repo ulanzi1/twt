@@ -36,6 +36,7 @@ import type pg from 'pg';
 
 import { bindScopedDb, type Db } from '../db.js';
 import type { ClaimId, ClaimNomineeFindingId, MemberId, NomineeVersionId, PariwarId } from '../ids/index.js';
+import { sameId } from '../ids/same-id.js';
 import { MEMBER_FINDING_UNIQUE_PREDICATE, claimNomineeFindings } from '../schema/claim_nominee_findings.js';
 import { claims, type ClaimRow } from '../schema/claims.js';
 import { isDeathReportStanding } from './death-report.js';
@@ -331,7 +332,6 @@ export async function recordNomineeDisqualificationFinding(
   if (!locked) throw refuse('claim_not_found', 'no such claim');
   const { claim, all } = locked;
   const db = bindScopedDb(client);
-  const same = (a: string | null, b: string) => a !== null && a.toLowerCase() === b.toLowerCase();
 
   const [existing] = await db
     .select()
@@ -341,9 +341,9 @@ export async function recordNomineeDisqualificationFinding(
   if (existing) {
     const isReplay =
       existing.kind === 'nominee_disqualified' &&
-      same(existing.claimCaseId, claim.claimCaseId) &&
-      same(existing.nomineeVersionId, input.nomineeVersionId) &&
-      same(existing.recordedByActorId, input.actorId);
+      sameId(existing.claimCaseId, claim.claimCaseId) &&
+      sameId(existing.nomineeVersionId, input.nomineeVersionId) &&
+      sameId(existing.recordedByActorId, input.actorId);
     if (!isReplay) throw refuse('finding_conflict', 'that finding id is already used');
     const version = await db.execute<{ event_version: string | number }>(sql`
       SELECT e.event_version
@@ -366,7 +366,7 @@ export async function recordNomineeDisqualificationFinding(
     throw refuse('not_determined', 'the District Admin settles who the nominees are first');
   }
   const root = await readNomineeVersionRoot(db, input.pariwarId, input.nomineeVersionId);
-  const person = declaration.standing.find((p) => root !== null && same(p.rootVersionId, root));
+  const person = declaration.standing.find((p) => sameId(p.rootVersionId, root));
   if (!person) throw refuse('not_a_standing_nominee', 'that person does not stand on this claim');
   if (person.disqualifiedByFindingId !== null) throw refuse('duplicate', 'that person already has a live finding');
   if (person.unansweredFindingIds.length > 0) {

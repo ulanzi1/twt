@@ -324,6 +324,9 @@ export const ClaimNomineeNameCheckedPayloadSchema = requireIdentityTransition({
   // member's `member_nominees` rows, as an opaque token. A re-declaration changes it, which is what
   // makes a check STALE. Non-PII: it carries ranks and timestamps, never a name.
   nominee_declaration_token: z.string().min(1),
+  // ⭐ Story 6.22c (DL15; `2026-12-25-649` Q2 (b) A) — the District Admin's own statement, after a nominee was found to have taken part, that
+  // NEITHER account is in that person's name. ⛔ A computed comparison (N3). Absent on a check made while ⛔ finding stands.
+  no_account_of_found_person: z.boolean().optional(),
   // One entry per live account, both ranks. `account_updated_at` is the per-account staleness token
   // (`claim_nominee_bank_accounts.updated_at`, which the delete-then-insert writer moves on every
   // edit). Non-PII throughout.

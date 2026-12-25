@@ -22,6 +22,8 @@ import {
   claimStateTrusteeDecisions,
 } from '../schema/claim_state_trustee_decisions.js';
 import { readFraudFlagOpen } from './fraud-flag-approval.js';
+import { hasNomineeChangeSinceApproval, readNomineeFindingWait } from './nominee-finding-approval.js';
+import { getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
 import { groundInspectionApprovalState, readGroundInspectionApprovalFacts } from './ground-inspection-approval.js';
 import { membershipCheckApprovalState } from './membership-check-approval.js';
 import { readPaymentCommittedClaim } from './one-payment-per-death.js';
@@ -71,6 +73,10 @@ export const COMMIT_RECHECK_SKIPS = [
   'membership_check_failed',
   // ⭐ Story 6.22f DL1 — a claim flagged after its final vote (or re-opened then) waits here for the flag to end.
   'fraud_flag_open',
+  // ⭐ Story 6.22c DL5, DL14 — a doubt about a nominee raised after the final vote waits here for its decision; the second is a BACKSTOP
+  // (every act that changes who is paid takes the claim back from the final vote in its own transaction).
+  'nominee_investigation_open',
+  'nominee_declaration_changed',
   'death_already_paid',
 ] as const;
 export type CommitRecheckSkip = (typeof COMMIT_RECHECK_SKIPS)[number];
@@ -122,6 +128,19 @@ export async function recheckCommitCandidate(
   // passed every approval gate, and the commit is where it BECOMES `approved`. SKIP-AND-KEEP — it stays `state_trustee_approved` until
   // the flag ends, and the next commit takes it. ⛔ A lock: the flag writer takes the claim row lock `commitCycleFreeze` already holds.
   if (await readFraudFlagOpen(db, pariwarId, claimCaseId)) return 'fraud_flag_open';
+  // ⭐ 6.22c DL14 / DL5 (`2026-12-25-649` Q2 (a) A: "between the final vote and the opening of the drive") — a nominee's OPEN investigation, on any
+  // claim of the death: SKIP-AND-KEEP until it is decided ("did ⛔ take part" leaves the claim committable). ⛔ Lock: every writer of that
+  // story takes the row lock `commitCycleFreeze` holds. Then the backstop, DEFINED AS: ⛔ one to pay any more, or a finding / "same person"
+  // answer NEWER than the latest live approval. ⛔ "The name check is current" (G12, TR4): it would hold every `-251` approval for ever.
+  const wait = await readNomineeFindingWait(db, pariwarId, claimCaseId, claim.deceasedMemberId);
+  if (wait?.reason === 'nominee_investigation_open') return 'nominee_investigation_open';
+  if (
+    wait !== null ||
+    payeeOfDeclaration((await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId)).status) === 'nobody' ||
+    (await hasNomineeChangeSinceApproval(db, pariwarId, claimCaseId, claim.deceasedMemberId))
+  ) {
+    return 'nominee_declaration_changed';
+  }
   // 6.28 OP3 (`2026-10-11-319`) — one payment per death, re-checked at the payout milestone (defence in depth — OP2's gate is
   // the control): SKIP-AND-KEEP a candidate whose death already has a PAYMENT-COMMITTED claim (`approved` / `settled`).
   // ⛔ No in-run set: `current_state` is projected in THIS transaction, so a claim committed earlier in this run already reads

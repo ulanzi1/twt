@@ -1552,6 +1552,11 @@ export async function seedNomineeNameCheck(
      * (`not_checked`).
      */
     readonly membershipCheck?: 'passed' | 'skip';
+    /**
+     * Story 6.22c (AC7, DL15) — what the District Admin says while a finding against a nominee stands: is NEITHER account in that person's
+     * name? Default `true`; ignored (as the writer ignores it) while ⛔ finding stands.
+     */
+    readonly noAccountOfFoundPerson?: boolean;
   } = {},
 ): Promise<void> {
   if (opts.skip === true) return;
@@ -1659,6 +1664,7 @@ export async function seedNomineeNameCheck(
     // carries a name exactly as a real one does.
     actorDisplay: opts.actorDisplay ?? 'Test District Admin',
     actor: 'operator',
+    noAccountOfFoundPerson: opts.noAccountOfFoundPerson ?? true,
   });
 
   if (opts.inspection !== 'skip') await seedGroundInspection(client, pariwarId, claimCaseId);

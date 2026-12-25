@@ -51,6 +51,8 @@ export interface NomineeNameCheckFlags {
    * list card can say so instead of implying the name check is the only thing outstanding.
    */
   readonly declarationEffective: boolean;
+  /** Story 6.22c (AC7) — a live finding against a nominee of this death, and ⛔ current check since: the District Admin must look again. */
+  readonly recheckAfterFinding: boolean;
 }
 
 /**
@@ -136,6 +138,7 @@ export async function readNomineeNameCheckFlagsBulk(
         clericalReason: a.clerical_reason,
       })),
       eventVersion: row.event_version,
+      noAccountOfFoundPerson: parsed.data.no_account_of_found_person ?? null,
     });
   }
 
@@ -156,6 +159,8 @@ export async function readNomineeNameCheckFlagsBulk(
       checkSendsBack: latestCheckSendsBack(check, current),
       liveAccounts,
       declarationEffective: effective !== undefined && payeeOfDeclaration(effective.status) !== 'nobody',
+      recheckAfterFinding:
+        effective !== undefined && payeeOfDeclaration(effective.status) !== 'nobody' && effective.liveFindingIds.length > 0 && !current,
     });
   }
   return byClaim;

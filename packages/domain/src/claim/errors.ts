@@ -490,7 +490,9 @@ export class NomineeNameCheckRequiredError extends Error {
   public readonly name = 'NomineeNameCheckRequiredError';
   public constructor(
     public readonly claimCaseId: string,
-    public readonly reason: 'never_checked' | 'stale' | 'does_not_match',
+    /** `required_after_finding` — ⭐ Story 6.22c (DL15; `2026-12-25-649` Q2 (b) A): the `-251` approve, after a nominee was found to have taken part,
+     *  needs a check made SINCE, on today's accounts, in which the District Admin says neither account is that person's. */
+    public readonly reason: 'never_checked' | 'stale' | 'does_not_match' | 'required_after_finding',
   ) {
     super(
       `[nominee-name-check] claim ${claimCaseId} cannot be approved — the nominee name check is '${reason}'`,
@@ -520,7 +522,7 @@ export class NomineeDeclarationLockedError extends Error {
  *   · `incoherent`        — the standing ranks are not `{1}` or `{1,2}` (D17);
  *   · `person_unconfirmed` — ⭐ Story 6.22c (DL3): a finding exists and somebody stands whom ⛔ human has told apart from the person found;
  *   · `no_honest_nominee` — ⭐ Story 6.22c (AC10): a FINDING left nobody to pay. The helpline can record a person who proves succession.
- *     While the person found may still ask for a review, `reviewEndsOn` is its last day (DL14), so staff are ⛔ sent there too early. */
+ *     While the person found may still ask for a review, `review` says so (DL14), so staff are ⛔ sent there too early. */
 export const NOMINEE_DETERMINATION_REQUIRED_REASONS = [
   'never_determined',
   'empty_declaration',
@@ -536,10 +538,93 @@ export class NomineeDeterminationRequiredError extends Error {
   public constructor(
     public readonly claimCaseId: string,
     public readonly reason: NomineeDeterminationRequiredReason,
-    /** `no_honest_nominee` only: the last IST day a review may still be asked for, or `null`. */
-    public readonly reviewEndsOn: string | null = null,
+    /** `no_honest_nominee` only: the review the person found may still have, or `null` (Story 6.22c DL14). */
+    public readonly review: NomineeFindingWait | null = null,
   ) {
     super(`[nominee-determination] claim ${claimCaseId} cannot be approved — the nominee determination is '${reason}'`);
+  }
+}
+
+// ── Story 6.22c — a nominee who may have taken part in a fraud ─────────────────────────────────────────────────────
+
+/** Why an approval waits for a nominee's investigation (DL14), in the order the gate answers them. ⛔ None is a denial. */
+export const NOMINEE_FINDING_WAIT_REASONS = [
+  'nominee_investigation_open',
+  'nominee_person_unconfirmed',
+  'nominee_review_period',
+  'nominee_review_undecided',
+] as const;
+export type NomineeFindingWaitReason = (typeof NOMINEE_FINDING_WAIT_REASONS)[number];
+
+export interface NomineeFindingWait {
+  readonly reason: NomineeFindingWaitReason;
+  /** `nominee_review_period`: the last IST day a review may be asked for; `null` ⇒ the person has ⛔ been told yet. Else `null`. */
+  readonly endsOn: string | null;
+  /** The first two reasons: who can end the wait. Else `null`. */
+  readonly waitsOn: 'district_admin' | 'super_admin' | null;
+}
+
+/** DL14 (`2026-12-25-649` Q2 (a) A, Q3 (a) A) — the claim WAITS. Every approval handler maps it to 409 `<prefix>.<reason>`. */
+export class NomineeFindingWaitError extends Error {
+  public readonly name = 'NomineeFindingWaitError';
+  public constructor(
+    public readonly claimCaseId: string,
+    public readonly wait: NomineeFindingWait,
+  ) {
+    super(`[nominee-finding] claim ${claimCaseId} cannot be approved yet — '${wait.reason}'`);
+  }
+}
+
+/**
+ * Why an act of a nominee's investigation was refused (AC3, AC5; DL2, DL3, DL13). Each is its own API code `nominee_investigation.<reason>`.
+ * ⚠ The first group is answered BEFORE any fact about the claim's status (AC15): authority, then the actor exclusions.
+ */
+export const NOMINEE_INVESTIGATION_REFUSAL_REASONS = [
+  'claim_not_found',
+  'investigation_not_found',
+  'missing_note',
+  'missing_told_reason',
+  'missing_display',
+  'not_trustee',
+  'finder_is_raiser',
+  'answerer_is_raiser',
+  'reviewer_had_a_part',
+  // The replay key: an id used for something else, or for something that has been overtaken since.
+  'step_conflict',
+  'step_superseded',
+  // The claim.
+  'claim_committed',
+  'claim_not_open',
+  'claim_not_in_window',
+  'not_determined',
+  // The person.
+  'not_a_standing_nominee',
+  'person_unconfirmed',
+  'already_raised',
+  'already_found',
+  'nominee_already_raised_twice',
+  // The investigation.
+  'already_decided',
+  'not_found_took_part',
+  'nothing_to_answer',
+  'already_told',
+  'failed_calls_invalid',
+  'not_told_yet',
+  'review_days_over',
+  'review_already_asked',
+  'review_not_asked',
+  'review_already_decided',
+] as const;
+export type NomineeInvestigationRefusalReason = (typeof NOMINEE_INVESTIGATION_REFUSAL_REASONS)[number];
+
+export class NomineeInvestigationRefusedError extends Error {
+  public readonly name = 'NomineeInvestigationRefusedError';
+  public constructor(
+    public readonly claimCaseId: string,
+    public readonly reason: NomineeInvestigationRefusalReason,
+    detail: string,
+  ) {
+    super(`[nominee-investigation] claim ${claimCaseId}: ${reason} — ${detail}`);
   }
 }
 

@@ -1,0 +1,300 @@
+// ⭐ THE END-TO-END GATE for a drive's whole life — Story 7.12 (AC9). Live DB (:5433).
+//
+//   spawn saga → `runCycleOpenAlert` → pool `live` → a member's UTR → `runCloseCycleAlertSweep` past Day 15 → pool `closed` → a statement
+//   uploaded AFTER the close → `runReconciliationMatch` confirms it → the settle sweep before the checking period ends does nothing →
+//   after it, pool and alert are `settled` — read back through the real public and member readers at every stage.
+//
+// ⛔ NO seeded pool or alert state and ⛔ NO hand-inserted lifecycle event. Every earlier suite seeded the state by hand, and stayed green
+// for eleven epics while production had no way to reach it (`alert.closed`, Story 8.14, was the same defect). The one event appended
+// here directly is `reconciliation.statement-uploaded`: an INPUT, with its real schema. Its HTTP half is
+// `apps/api/tests/integration/reconciliation/upload-core.spec.ts`.
+//
+// ── The clock ────────────────────────────────────────────────────────────────────
+// The sweeps take an injected `now`, but `events_log.occurred_at` is the database's. So the alert opens and closes at the REAL time,
+// the checking period is counted from the stored `alert.closed`, and the deposit is dated from the DATABASE's Indian date.
+//
+// Own-committing, under a fresh Pariwar per suite; membership, never global counts.
+
+import { randomUUID } from 'node:crypto';
+
+import { CYCLE_WINDOW_DAYS, type BankStatementStorage } from '@twt/contracts';
+import {
+  alert as alertDomain,
+  contribution,
+  createDb,
+  cycleCalendar,
+  ids,
+  pool as poolDomain,
+  reconciliation,
+  withPariwarScope,
+  type CreatedDb,
+} from '@twt/domain';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { runReconciliationMatch } from '../src/matcher/matcher-worker.js';
+import { runCloseCycleAlertSweep } from '../src/scheduler/close-cycle-alert.js';
+import { pageClosedCycles } from '../src/scheduler/closed-cycles.js';
+import { runCycleOpenAlert } from '../src/scheduler/cycle-open-alert.js';
+import { runSettleCycleSweep } from '../src/scheduler/settle-cycle.js';
+import { cleanupPoolCohort, seedPoolCohort, type SeededPoolCohort } from './pool-cohort-seed.js';
+
+const DATABASE_URL = process.env['DATABASE_URL'];
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const AMOUNT_INR = 500; // the cohort's fixed amount
+
+describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :5433)', () => {
+  let created: CreatedDb;
+  let pool: pg.Pool;
+  let cohort: SeededPoolCohort;
+  const pariwarId = randomUUID();
+  const pariwar = ids.pariwarId(pariwarId);
+  const deceasedMemberId = randomUUID();
+  const files = new Map<string, Uint8Array>();
+  const storage = {
+    getBytes: async (key: string) => {
+      const bytes = files.get(key);
+      if (!bytes) throw new Error(`no such object ${key}`);
+      return bytes;
+    },
+  } as unknown as BankStatementStorage;
+
+  beforeAll(async () => {
+    created = createDb(DATABASE_URL!, { ssl: false, max: 8 });
+    pool = created.pool;
+    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: 3, pariwarId });
+    // The claim each drive is for, and the person it is for: the public and member readers start from them.
+    await pool.query(
+      `INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'active', 1)`,
+      [deceasedMemberId, pariwarId],
+    );
+    await setDistrict('Lucknow');
+    await withPariwarScope(pool, pariwarId, async (_db, client) => {
+      await client.query("SET LOCAL app.claim_state_writer = 'on'");
+      for (const cycle of cohort.cycles) {
+        await client.query(
+          `INSERT INTO claims (claim_case_id, pariwar_id, deceased_member_id, intake_channels, current_state, state_event_version)
+           VALUES ($1, $2, $3, ARRAY['member_app']::claim_intake_channel[], 'approved', 1)`,
+          [cycle.frozenClaims[0]!.claimCaseId, pariwarId, deceasedMemberId],
+        );
+      }
+    });
+  }, 60_000);
+
+  afterAll(async () => {
+    if (!pool) return;
+    const admin = await pool.connect();
+    try {
+      await admin.query('BEGIN');
+      await admin.query("SET LOCAL session_replication_role = 'replica'");
+      for (const table of ['member_contribution_ledger', 'member_pool_assignments', 'bank_statement_entries', 'alerts', 'claims', 'member_postings']) {
+        await admin.query(`DELETE FROM ${table} WHERE pariwar_id = $1`, [pariwarId]);
+      }
+      await admin.query('COMMIT');
+    } catch (err) {
+      await admin.query('ROLLBACK').catch(() => undefined);
+      console.warn('[pool-lifecycle-live] cleanup residue:', String(err));
+    } finally {
+      admin.release();
+    }
+    await cleanupPoolCohort(pool, pariwarId);
+    await pool.end();
+  }, 60_000);
+
+  async function setDistrict(district: string): Promise<void> {
+    await pool.query('INSERT INTO member_postings (member_id, pariwar_id, district) VALUES ($1, $2, $3)', [deceasedMemberId, pariwarId, district]);
+  }
+
+  /** The real spawn saga, then the shipped cycle-open worker. */
+  async function openDrive(cycle: SeededPoolCohort['cycles'][number]): Promise<{ alertId: string; poolId: string }> {
+    const cycleId = ids.cycleFreezeCommitId(cycle.cycleId);
+    const plan = await withPariwarScope(pool, pariwarId, (db) =>
+      poolDomain.planCycleSpawn(db, { pariwarId: pariwar, cycleId, frozenClaims: cycle.frozenClaims }),
+    );
+    await withPariwarScope(pool, pariwarId, (_db, client) =>
+      poolDomain.spawnChildPool(client, plan.children[0]!, poolDomain.createPoolAssignmentSeam(), cohort.memberIds, true),
+    );
+    await withPariwarScope(pool, pariwarId, (_db, client) =>
+      poolDomain.finalizeCycleIfComplete(client, { pariwarId: pariwar, cycleId, poolCount: 1 }),
+    );
+    const { rows } = await pool.query<{ pool_id: string; current_state: string }>(
+      'SELECT pool_id, current_state FROM pools WHERE cycle_id = $1',
+      [cycle.cycleId],
+    );
+    expect(rows).toEqual([{ pool_id: expect.any(String), current_state: 'spawned' }]);
+    expect(await seenBy(rows[0]!.pool_id)).toEqual(NOT_LISTED); // a spawned drive is nowhere (`-196`)
+    const opened = await runCycleOpenAlert({ pool }, envelope(cycle.cycleId));
+    return { alertId: opened.alertId, poolId: rows[0]!.pool_id };
+  }
+
+  const envelope = (cycleId: string) => ({ requestId: 'e2e', pariwarId, actorId: null, traceId: 'e2e', payload: { cycleId } });
+
+  const NOT_LISTED = { index: undefined, page: undefined, memberList: undefined, memberDetail: undefined };
+  /** The drive as the public index, the public page, the member list and the member detail each show it. */
+  async function seenBy(poolId: string) {
+    const { rows } = await pool.query<{ public_token: string; identifier: string }>(
+      'SELECT public_token, pool_canonical_identifier AS identifier FROM pools WHERE pool_id = $1',
+      [poolId],
+    );
+    const { public_token: token, identifier } = rows[0]!;
+    return withPariwarScope(pool, pariwarId, async (db) => {
+      const shown = (e: { status: string; driveClosedAt: Date | null; district?: string | null } | null | undefined) =>
+        e ? { status: e.status, closedAt: e.driveClosedAt?.toISOString() ?? null, district: e.district } : undefined;
+      return {
+        index: shown((await poolDomain.listPublicSahyogDrivePools(db, pariwar)).find((e) => e.poolCanonicalIdentifier === identifier)),
+        page: shown(await poolDomain.readPublicSahyogVivran(db, pariwar, token)),
+        memberList: shown((await poolDomain.listMemberPariwarDrives(db, pariwar)).find((e) => e.poolCanonicalIdentifier === identifier)),
+        memberDetail: shown(await poolDomain.readMemberDriveDetail(db, pariwar, token)),
+      };
+    });
+  }
+  const everywhere = (status: string, closedAt: string | null) => {
+    const row = expect.objectContaining({ status, closedAt });
+    return { index: row, page: row, memberList: row, memberDetail: row };
+  };
+
+  async function states(cycleId: string): Promise<string> {
+    const { rows } = await pool.query<{ s: string }>(
+      `SELECT a.current_state || '/' || p.current_state AS s FROM alerts a JOIN pools p ON p.cycle_id = a.cycle_id WHERE a.cycle_id = $1`,
+      [cycleId],
+    );
+    return rows.map((r) => r.s).join();
+  }
+
+  async function skips(): Promise<number> {
+    const facts = await withPariwarScope(pool, pariwarId, (db) =>
+      contribution.readContributionFactInputs(db, { pariwarId: pariwar, memberId: ids.memberId(cohort.memberIds[0]!) }, new Date()),
+    );
+    return facts.skipsCurrentYear;
+  }
+
+  async function payAndEnterUtr(drive: { alertId: string; poolId: string }, utr: string): Promise<void> {
+    const memberId = ids.memberId(cohort.memberIds[0]!);
+    const alertId = ids.alertId(drive.alertId);
+    await withPariwarScope(pool, pariwarId, (_db, client) =>
+      contribution.attestContributionUtr(client, {
+        pariwarId: pariwar, alertId, poolId: ids.poolId(drive.poolId), memberId, utr, actorId: memberId,
+        tr: poolDomain.deriveContributionReference({ memberId, alertId }),
+      }),
+    );
+  }
+
+  /** The family's statement: the file in storage, and the upload event the API writes. */
+  async function uploadStatement(cycle: SeededPoolCohort['cycles'][number], poolId: string, utr: string): Promise<void> {
+    const { rows } = await pool.query<{ d: string }>(`SELECT to_char(now() AT TIME ZONE 'Asia/Kolkata', 'DD/MM/YYYY') AS d`);
+    const day = rows[0]!.d;
+    const objectKey = `e2e/${randomUUID()}`;
+    files.set(
+      objectKey,
+      Buffer.from(
+        [
+          'Txn Date,Value Date,Description,Ref No./Cheque No.,Debit,Credit,Balance',
+          `${day},${day},UPI/CR/${utr}/PAYER/fmt@oksbi/Contribution,${utr},,Rs. ${String(AMOUNT_INR)}.00,99999.00`,
+        ].join('\n'),
+      ),
+    );
+    const payload = reconciliation.ReconciliationStatementUploadedPayloadSchema.parse({
+      poolId, claimCaseId: cycle.frozenClaims[0]!.claimCaseId, bankCode: 'sbi', objectKey, parsed: true, parserVersion: 'sbi@1',
+      rowsParsed: 1, rowsRejected: 0, uploadedByRole: 'nominee',
+    });
+    await pool.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+       SELECT $1, $2, $3::jsonb, max(event_version) + 1, $4, $5 FROM events_log WHERE stream_id = $1`,
+      [poolId, reconciliation.RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE, JSON.stringify(payload), deceasedMemberId, pariwarId],
+    );
+  }
+
+  async function closedAt(alertId: string): Promise<Date> {
+    const { rows } = await pool.query<{ at: Date }>(
+      `SELECT occurred_at AS at FROM events_log WHERE stream_id = $1 AND event_type = 'alert.closed'`,
+      [alertId],
+    );
+    expect(rows).toHaveLength(1);
+    return rows[0]!.at;
+  }
+
+  const pastDay15 = () => new Date(Date.now() + (CYCLE_WINDOW_DAYS + 1) * MS_PER_DAY);
+
+  it('⭐ spawned → live → closed → settled, with no seeded state', async () => {
+    const cycle = cohort.cycles[0]!;
+    const utr = '800000000712';
+
+    const drive = await openDrive(cycle);
+    expect(await states(cycle.cycleId)).toBe('live/live');
+    expect(await seenBy(drive.poolId)).toEqual(everywhere('live', null));
+
+    await payAndEnterUtr(drive, utr);
+
+    // One second before the member's own Day-15 deadline nothing closes; past it, alert and pool close together.
+    const deadline = cohort.committedAt.getTime() + CYCLE_WINDOW_DAYS * MS_PER_DAY;
+    await runCloseCycleAlertSweep({ pool, now: () => new Date(deadline - 1000) });
+    expect(await states(cycle.cycleId)).toBe('live/live');
+    await runCloseCycleAlertSweep({ pool, now: pastDay15 });
+    expect(await states(cycle.cycleId)).toBe('closed/closed');
+    const at = await closedAt(drive.alertId);
+    const closed = await seenBy(drive.poolId);
+    expect(closed).toEqual(everywhere('closed', at.toISOString()));
+    expect(closed.index?.district).toBe('Lucknow');
+    expect(await skips()).toBe(1); // not confirmed yet — evaluated as of now
+
+    // The statement arrives AFTER the close, and the payment still counts.
+    await uploadStatement(cycle, drive.poolId, utr);
+    const run = await runReconciliationMatch({ pool, bankStatementStorage: storage }, envelope(cycle.cycleId));
+    expect(run).toMatchObject({ ran: true, confirmed: 1, statementsRead: 1 });
+    expect(await skips()).toBe(0);
+    // A second run fetches nothing again and adds nothing.
+    files.clear();
+    expect(await runReconciliationMatch({ pool, bankStatementStorage: storage }, envelope(cycle.cycleId))).toMatchObject({
+      confirmed: 0, statementsRead: 0,
+    });
+
+    // The deceased's posting is corrected after the close: the drive keeps the district it closed with, before AND after it settles.
+    await setDistrict('Kanpur');
+
+    const { tailDeadlineAt } = cycleCalendar.reconciliationTailDeadline(at, []);
+    await runSettleCycleSweep({ pool, now: () => new Date(tailDeadlineAt.getTime() - 1) });
+    expect(await states(cycle.cycleId)).toBe('closed/closed');
+    await runSettleCycleSweep({ pool, now: () => tailDeadlineAt });
+    expect(await states(cycle.cycleId)).toBe('settled/settled');
+
+    // AC7 — "Verified", with the same date and the same district as when it closed.
+    const verified = await seenBy(drive.poolId);
+    expect(verified).toEqual(everywhere('verified', at.toISOString()));
+    expect(verified.index?.district).toBe('Lucknow');
+
+    const { rows } = await pool.query<{ t: string }>('SELECT event_type AS t FROM events_log WHERE stream_id = $1 ORDER BY event_version', [
+      drive.poolId,
+    ]);
+    expect(rows.map((r) => r.t)).toEqual([
+      'pool.spawned', 'pool.opened_for_contributions', 'pool.closed',
+      'reconciliation.statement-uploaded', 'reconciliation.statement-read', 'pool.settled',
+    ]);
+  }, 60_000);
+
+  it('Task 3.4 — with a page of ONE, an older drive that can never settle does not hide the next', async () => {
+    const [stuck, ready] = [cohort.cycles[1]!, cohort.cycles[2]!];
+    const stuckDrive = await openDrive(stuck);
+    const readyDrive = await openDrive(ready);
+    // Same millisecond, a microsecond apart: a cursor that loses the microseconds serves the first row for ever.
+    await pool.query(`UPDATE alerts SET created_at = '2026-01-01 00:00:00.000100+00' WHERE alert_id = $1`, [stuckDrive.alertId]);
+    await pool.query(`UPDATE alerts SET created_at = '2026-01-01 00:00:00.000200+00' WHERE alert_id = $1`, [readyDrive.alertId]);
+    await runCloseCycleAlertSweep({ pool, now: pastDay15 });
+    await uploadStatement(ready, readyDrive.poolId, '800000000713');
+    await runReconciliationMatch({ pool, bankStatementStorage: storage }, envelope(ready.cycleId));
+
+    const visited: string[] = [];
+    for await (const page of pageClosedCycles(pool, 1)) {
+      expect(page).toHaveLength(1);
+      visited.push(page[0]!.cycle_id);
+      if (visited.length > 10_000) throw new Error('the scan does not advance');
+    }
+    expect(new Set(visited).size).toBe(visited.length);
+    expect(visited.indexOf(ready.cycleId)).toBeGreaterThan(visited.indexOf(stuck.cycleId));
+
+    const swept = await runSettleCycleSweep({ pool, pageSize: 1, now: () => new Date(Date.now() + 10 * MS_PER_DAY) });
+    expect(swept.waiting.no_statement).toBeGreaterThanOrEqual(1);
+    expect(await states(stuck.cycleId)).toBe('closed/closed');
+    expect(await states(ready.cycleId)).toBe('settled/settled');
+    expect(alertDomain.deriveAlertId(ready.cycleId)).toBe(readyDrive.alertId);
+  }, 60_000);
+});

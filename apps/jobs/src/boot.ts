@@ -121,6 +121,7 @@ import {
   DEFAULT_CLOSE_CYCLE_ALERT_SWEEP_CRON,
   registerCloseCycleAlertWorkers,
 } from './scheduler/close-cycle-alert.js';
+import { DEFAULT_SETTLE_CYCLE_SWEEP_CRON, registerSettleCycleWorkers } from './scheduler/settle-cycle.js';
 import {
   enqueueContributionConfirmedNotification,
   enqueueContributionMismatchNotification,
@@ -265,6 +266,8 @@ const MATCHER_CRON = process.env['MATCHER_CRON'] ?? DEFAULT_MATCHER_CRON;
 // how long a cycle can sit `live` past its own deadline. Overridable, but do not slow it down casually.
 const CLOSE_CYCLE_ALERT_SWEEP_CRON =
   process.env['CLOSE_CYCLE_ALERT_SWEEP_CRON'] ?? DEFAULT_CLOSE_CYCLE_ALERT_SWEEP_CRON;
+// The settle sweep (Story 7.12) — the `pool.settled` / `alert.settled` PRODUCER, hourly at :30 IST. Overridable.
+const SETTLE_CYCLE_SWEEP_CRON = process.env['SETTLE_CYCLE_SWEEP_CRON'] ?? DEFAULT_SETTLE_CYCLE_SWEEP_CRON;
 // The bank-statement parser slug the matcher re-parses under (mirrors apps/api's RECONCILIATION_PARIWAR_SLUG).
 const RECONCILIATION_PARIWAR_SLUG = process.env['RECONCILIATION_PARIWAR_SLUG'] ?? DEFAULT_MATCHER_PARSER_SLUG;
 // Rows older than this (default the 10× TTL constant) are reclaimed. Overridable like the cron cadences.
@@ -1086,12 +1089,17 @@ async function main(): Promise<void> {
     // ⚠ Unlike its sibling this sweep is PRIMARY, not recovery — a time boundary has nothing to hook.
     await registerCloseCycleAlertWorkers(boss, { pool }, { sweepCron: CLOSE_CYCLE_ALERT_SWEEP_CRON });
 
+    // ── The settle sweep (Story 7.12) — the `pool.settled` + `alert.settled` PRODUCER ────────────────────
+    // The third of the three: opened above, closed above, and here marked checked — once the checking period has passed, a statement
+    // uploaded after the close has been read by the matcher below, and every entered UTR is confirmed or rejected.
+    await registerSettleCycleWorkers(boss, { pool }, { sweepCron: SETTLE_CYCLE_SWEEP_CRON });
+
     // ── Reconciliation UTR matcher (Story 9.4) — Class B (operational SLA) + Class C (sweep) ──────────
     // The FIRST live producer of contribution.confirmed (green) — closes the Epic-8 + Story-9.3 forward
-    // contracts. The RECONCILIATION_MATCH worker re-parses each live cycle's uploaded statements (AR-45 blob
+    // contracts. The RECONCILIATION_MATCH worker re-parses each live or closed cycle's uploaded statements (AR-45 blob
     // fetch), runs the pure matchPool per pool, and appends the green/red verdicts on the alert stream,
     // idempotently + monotonically. The recovery cron sweep (MATCHER_CRON, every 4h IST — D7's contracted
-    // "6×/day") re-enqueues per live cycle; the apps/api post-commit upload enqueue is the latency optimizer.
+    // "6×/day") re-enqueues per live, then per closed, cycle; the apps/api post-commit upload enqueue is the latency optimizer.
     // Storage is env-gated exactly like claimDocumentStorage: the live GCS adapter when BANK_STATEMENT_BUCKET
     // is set, else the shared local-disk fake (dev/CI). D6 — the confirmed-notify push is wired best-effort
     // POST-COMMIT to the Story 8.8 CONTRIBUTION_NOTIFY_CONFIRMED seam (a failed enqueue never fails a confirm).

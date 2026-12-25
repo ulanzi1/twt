@@ -142,9 +142,9 @@ export type AlertLivePayload = z.infer<typeof AlertLivePayloadSchema>;
 export const AlertClosedPayloadSchema = z.object({ ...auditShape }).strict();
 export type AlertClosedPayload = z.infer<typeof AlertClosedPayloadSchema>;
 
-/** `alert.settled` → `settled` (terminal — reconciliation complete + disbursement).
- *  Owner: Epic 9 EXCLUSIVELY (the yellow → green flip). The reducer arm exists (state.ts);
- *  8.1 does NOT emit it. */
+/** `alert.settled` → `settled` (terminal — every pool of the cycle has been checked; ⛔ a payout, the Trust pays nobody).
+ *  EMITTER: Story 7.12 (`alert.settleCycleIfReconciled`, driven by the apps/jobs settle sweep), in the transaction that settles
+ *  the cycle's last pool. The slot was given to Epic 9, which never built it. */
 export const AlertSettledPayloadSchema = z.object({ ...auditShape }).strict();
 export type AlertSettledPayload = z.infer<typeof AlertSettledPayloadSchema>;
 

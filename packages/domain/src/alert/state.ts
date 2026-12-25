@@ -79,7 +79,7 @@ function reduce(state: AlertLifecycleState, event: AlertEventInput): AlertLifecy
       if (state === 'live') return 'closed';
       return state;
 
-    // Reconciliation complete + disbursed → terminal (Epic 9 emits it). Only from `closed`.
+    // Every pool of the cycle has been checked → terminal (Story 7.12's settle sweep emits it). Only from `closed`.
     case 'alert.settled':
       if (state === 'closed') return 'settled';
       return state;

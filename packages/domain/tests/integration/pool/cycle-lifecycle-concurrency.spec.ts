@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { closeCycleAlert, openCycleAlert } from '../../../src/alert/index.js';
+import { closeCycleAlert, openCycleAlert, settleCycleIfReconciled } from '../../../src/alert/index.js';
 import { setPariwarScope } from '../../../src/db.js';
 import { cycleFreezeCommitId as toCycleId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import {
@@ -14,6 +14,7 @@ import {
   PoolStreamConcurrencyError,
   advanceCyclePools,
 } from '../../../src/pool/index.js';
+import { appendStatementRead } from '../../../src/reconciliation/statement-read-write.js';
 import { CLOSE_AT, poolStates, seedCycleCommit, spawnToFrozen, streamEvents, type SpawnedCycle } from './_cycle-fixture.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -150,6 +151,45 @@ describe.skipIf(!hasDatabase)('Story 7.12 — pool lifecycle appends under conte
     expect((await typesOf(cycle.alertId)).filter((t) => t === 'alert.closed')).toHaveLength(1);
     for (const poolId of cycle.poolIds) {
       expect((await typesOf(poolId)).filter((t) => t === 'pool.closed')).toHaveLength(1);
+    }
+  }, 20_000);
+
+  it('two settles: the second WAITS on the alert row, then finds the work done; one event per pool and one on the alert', async () => {
+    const cycle = await liveCycle(2);
+    await inTx((client) => closeCycleAlert(client, { cycleId: cycle.cycleId, closeAt: CLOSE_AT }));
+    await inTx(async (client) => {
+      for (const poolId of cycle.poolIds) {
+        const { rows } = await client.query<{ event_id: string }>(
+          `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+           SELECT $1, 'reconciliation.statement-uploaded', '{}'::jsonb, max(event_version) + 1, NULL, $2 FROM events_log WHERE stream_id = $1
+           RETURNING event_id`,
+          [poolId, pariwar],
+        );
+        await appendStatementRead(client, {
+          pariwarId: toPariwarId(pariwar), poolId,
+          payload: { poolId, statementEventId: rows[0]!.event_id, readAt: '2026-08-01T00:00:00.000Z' },
+        });
+      }
+    });
+    const now = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const a = await open();
+    const b = await open();
+    try {
+      expect(await settleCycleIfReconciled(a.client, { cycleId: cycle.cycleId, now })).toMatchObject({ poolsSettled: 2, alertSettled: true });
+      const second = settleCycleIfReconciled(b.client, { cycleId: cycle.cycleId, now });
+      await seenBlockedBy(b.pid, a.pid);
+      await a.client.query('COMMIT');
+      expect(await second).toMatchObject({ state: 'settled', poolsSettled: 0, alertSettled: false });
+      await b.client.query('COMMIT');
+    } finally {
+      for (const { client } of [a, b]) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        client.release();
+      }
+    }
+    expect((await typesOf(cycle.alertId)).filter((t) => t === 'alert.settled')).toHaveLength(1);
+    for (const poolId of cycle.poolIds) {
+      expect((await typesOf(poolId)).filter((t) => t === 'pool.settled')).toHaveLength(1);
     }
   }, 20_000);
 

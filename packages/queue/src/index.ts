@@ -220,6 +220,16 @@ export const QUEUE_NAMES = {
    */
   CLOSE_CYCLE_ALERT_SWEEP: 'close.cycle.alert.sweep',
   /**
+   * The settle sweep (Story 7.12) — the `pool.settled` + `alert.settled` PRODUCER, hourly IST. PRIMARY, like the close sweep: "the
+   * checking period has passed" is a time boundary with nothing to hook.
+   *
+   * Pages through EVERY `closed` alert cross-tenant on the BYPASSRLS service pool (⛔ a capped batch — a drive that is never fully
+   * checked must not hide the next one) and calls the domain's `settleCycleIfReconciled` in one transaction per cycle. A pool settles
+   * when its checking period has passed, a statement uploaded after the close has been read, and every entered UTR is confirmed or
+   * rejected. Idempotent (the alert row is locked first), so at-least-once delivery is safe. Job class C (background cron).
+   */
+  SETTLE_CYCLE_SWEEP: 'settle.cycle.sweep',
+  /**
    * Contribution-loop cycle-open notification — the PARENT fan-out job (Story 8.8, Task 5). Enqueued
    * POST-COMMIT by the CYCLE_OPEN_ALERT worker the instant the alert reaches `live` (the primary
    * path), and re-enqueued by the contribution-notify recovery sweep for any live alert whose
@@ -281,7 +291,7 @@ export const QUEUE_NAMES = {
    * Reconciliation UTR matcher — one job per cycle (Story 9.4, Task 3). Enqueued POST-COMMIT by the apps/api
    * bank-statement upload (the D7 enqueue-primary latency optimizer — a new statement is the only thing that
    * changes match outcomes) AND re-enqueued by the recovery cron sweep (the contracted "cron 6×/day"). The
-   * worker resolves the cycle's LIVE alert, re-parses + persists each pool's uploaded statements (AR-45 blob
+   * worker resolves the cycle's `live` or `closed` alert (Story 7.12 — a statement may arrive after the close), re-parses + persists each pool's uploaded statements (AR-45 blob
    * fetch), runs the pure `matchPool` per pool, and appends `contribution.confirmed` (green) /
    * `contribution.reconciliation-mismatch` (red) on the alert stream. Every verdict is idempotent on the
    * (member, alert, entry) keyed-store claim + the monotonic pre-read, so at-least-once delivery from either
@@ -290,7 +300,7 @@ export const QUEUE_NAMES = {
   RECONCILIATION_MATCH: 'reconciliation.match',
   /**
    * Reconciliation matcher RECOVERY sweep — the contracted "cron 6×/day" (every 4h IST) (Story 9.4, Task 3;
-   * Decision D7). Scans LIVE alerts cross-tenant on the BYPASSRLS service pool and re-enqueues
+   * Decision D7). Scans LIVE alerts, then every `closed` one page by page (Story 7.12), cross-tenant on the BYPASSRLS service pool and re-enqueues
    * RECONCILIATION_MATCH per cycle — the primary "cron 6×/day" mechanism that heals a dropped post-commit
    * enqueue + catches any live pool with unmatched attestations (the 8.1 D4 enqueue-primary/sweep-recovery
    * pattern). Bounded per run with a non-silent cap alarm. Job class C (background cron).
@@ -300,7 +310,7 @@ export const QUEUE_NAMES = {
    * Pending-match RETRY reminder cadence — the hourly scheduled sweep (Story 9.10, Task 3). The FIFTH
    * contribution-notify trigger, riding the SAME `CONTRIBUTION_NOTIFY_POOL_BATCH` child queue as
    * cycle-open/deadline-reminder (the `ContributionNotifyKind` union gains `pending_match` /
-   * `pending_match_escalated`). Scans reconciling (`live`/`closed`) alerts cross-tenant on the BYPASSRLS
+   * `pending_match_escalated`). Scans `live` alerts (⛔ `closed` ones since Story 7.12, DL9) cross-tenant on the BYPASSRLS
    * service pool, resolves each pool's pending-match members, buckets by tier (>4h soft / >24h escalated),
    * and enqueues per-(pool,tier) batches. Each member is nudged AT MOST ONCE EVER per tier — enforced by a
    * long-lived (weeks-scale) idempotency claim, not by this sweep's own cadence. Job class C (background

@@ -29,6 +29,8 @@ export * from './matcher-reads.js';
 // appendReconciliationMismatch (red), on the alert stream (D2). NO reversal emitter exists (AC5b — the
 // monotonic invariant is structural; the only un-confirm path is the Story 9.8 trustee compensating event).
 export * from './matcher-write.js';
+// Story 7.12 (AC5; DL4) — when a drive is CHECKED, and the one answer to "is this payment resolved?".
+export * from './settlement-read.js';
 // Story 7.12 (DL10) — `reconciliation.statement-read`: the matcher has finished with a statement. ⛔ In matcher-write.ts, which exports
 // exactly the two verdict emitters.
 export * from './statement-read-write.js';

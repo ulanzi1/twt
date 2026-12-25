@@ -49,6 +49,7 @@ import { eventsLog } from '../schema/events_log.js';
 import { alerts } from '../schema/alerts.js';
 import { PoolStreamConcurrencyError, isPoolStreamVersionConflict } from '../pool/errors.js';
 import { CycleFrozenPayloadSchema, type CycleFrozenPayload } from '../pool/cycle-events.js';
+import { advanceCyclePools } from '../pool/lifecycle.js';
 import { getActiveDegradedMode } from '../degraded-mode/index.js';
 import { DEGRADED_MODE_MODES } from '../schema/pariwar_degraded_mode_declarations.js';
 import {
@@ -268,6 +269,45 @@ export interface MintAndOpenAlertResult {
   readonly state: AlertLifecycleState;
 }
 
+/** The audit `trigger` on every event the cycle-open writes, on the alert's stream and on its pools'. */
+const CYCLE_OPEN_TRIGGER = 'cycle.frozen:cycle_open';
+
+/**
+ * Open every pool of the cycle that is still `spawned` — Story 7.12 (AC1). A member is asked to pay the moment the alert is `live`, so
+ * the drive is open at that same moment: this runs in the alert's own transaction, after the alert's events.
+ * ⛔ A pool count that differs from the alert's is a defect, ⛔ opened around.
+ */
+async function openCyclePools(client: pg.PoolClient, cf: CycleFrozenPayload): Promise<void> {
+  const result = await advanceCyclePools(client, {
+    pariwarId: cf.pariwar_id as PariwarId,
+    cycleId: cf.cycle_id as CycleFreezeCommitId,
+    from: 'spawned',
+    eventType: 'pool.opened_for_contributions',
+    trigger: CYCLE_OPEN_TRIGGER,
+  });
+  if (result.total !== cf.pool_count) {
+    throw new Error(
+      `[mintAndOpenAlert] cycle ${cf.cycle_id}: found ${String(result.total)} pool(s), but its pool_count is ${String(cf.pool_count)} — refusing to open the cycle`,
+    );
+  }
+}
+
+/**
+ * The redelivery arm (AC1): the alert already exists. While it is `live`, open any pool still `spawned`; once `closed` / `settled`,
+ * touch nothing. ⭐ The alert row is LOCKED and its state re-read, so a close running at the same moment cannot leave a pool opened
+ * under a closed alert.
+ */
+async function openPoolsOnRedelivery(client: pg.PoolClient, cf: CycleFrozenPayload, alertId: AlertId): Promise<AlertLifecycleState> {
+  const [locked] = await bindScopedDb(client)
+    .select({ currentState: alerts.currentState })
+    .from(alerts)
+    .where(eq(alerts.alertId, alertId))
+    .for('update');
+  if (!locked) throw new Error(`[mintAndOpenAlert] alert ${alertId} disappeared while its redelivery was running`);
+  if (locked.currentState === 'live') await openCyclePools(client, cf);
+  return locked.currentState;
+}
+
 /**
  * The cycle-open driver (AC3): mint the cycle's canonical alert and drive it to `live`.
  * Derives `alert_id = deriveAlertId(cycle_id)`, then — in the caller's transaction — appends
@@ -280,6 +320,9 @@ export interface MintAndOpenAlertResult {
  * trustee `attestation` from the cycle.frozen payload (never reconstructed). The alert.published
  * carries `time_critical` (AC4). The alert lifecycle actor is `system` (events_log.actor_id =
  * null); `alerts.created_by_actor` records the freeze committer's attestation actor_id.
+ *
+ * ⭐ Story 7.12 — the cycle's POOLS open in the same transaction (`spawned → live`), on the mint and on a redelivery that finds the
+ * alert `live`. One failing pool therefore stops the whole cycle opening; the job retries.
  */
 export async function mintAndOpenAlert(
   client: pg.PoolClient,
@@ -295,7 +338,7 @@ export async function mintAndOpenAlert(
     .from(alerts)
     .where(eq(alerts.alertId, alertId));
   if (existingAlert[0]) {
-    return { alertId, minted: false, state: existingAlert[0].currentState };
+    return { alertId, minted: false, state: await openPoolsOnRedelivery(client, cf, alertId) };
   }
 
   const cycleId = cf.cycle_id as CycleFreezeCommitId;
@@ -308,7 +351,7 @@ export async function mintAndOpenAlert(
   const frozenPayload: AlertFrozenPayload = {
     from_state: 'draft',
     to_state: 'frozen',
-    trigger: 'cycle.frozen:cycle_open',
+    trigger: CYCLE_OPEN_TRIGGER,
     actor: 'system',
     cycle_id: cf.cycle_id,
     pariwar_id: cf.pariwar_id,
@@ -353,7 +396,7 @@ export async function mintAndOpenAlert(
         .select({ currentState: alerts.currentState })
         .from(alerts)
         .where(eq(alerts.alertId, alertId));
-      if (raced[0]) return { alertId, minted: false, state: raced[0].currentState };
+      if (raced[0]) return { alertId, minted: false, state: await openPoolsOnRedelivery(client, cf, alertId) };
     }
     throw err;
   }
@@ -365,7 +408,7 @@ export async function mintAndOpenAlert(
     payload: {
       from_state: 'frozen',
       to_state: 'published',
-      trigger: 'cycle.frozen:cycle_open',
+      trigger: CYCLE_OPEN_TRIGGER,
       actor: 'system',
       time_critical: timeCritical,
     },
@@ -377,10 +420,12 @@ export async function mintAndOpenAlert(
     payload: {
       from_state: 'published',
       to_state: 'live',
-      trigger: 'cycle.frozen:cycle_open',
+      trigger: CYCLE_OPEN_TRIGGER,
       actor: 'system',
     },
   });
+  // (5) Story 7.12 — the cycle's pools open with it. AFTER the alert's own events, so the loser of a double run stops at the alert.
+  await openCyclePools(client, cf);
   return { alertId, minted: true, state: live.state };
 }
 
@@ -562,6 +607,13 @@ export interface CloseCycleAlertResult {
   readonly closed: boolean;
   /** The alert's lifecycle state after this call. */
   readonly state: AlertLifecycleState;
+  /** Story 7.12 — pools THIS call moved `live → closed`. */
+  readonly poolsClosed: number;
+  /**
+   * Story 7.12 — pools still `spawned` under the alert this call closed: ⛔ closed, and ⛔ opened in order to be closed (their drive
+   * was never open). Possible only in development data older than 7.12. The sweep ALARMS on a non-zero count.
+   */
+  readonly poolsStillSpawned: number;
 }
 
 /**
@@ -597,6 +649,7 @@ export interface CloseCycleAlertResult {
  * @throws PoolStreamConcurrencyError  when a concurrent close won the `(stream_id, event_version)`
  *                                     slot. The caller treats that as benign — the other worker
  *                                     already closed this alert (AC4).
+ * @throws PoolLifecycleAppendRetryExhaustedError  when a POOL's stream stayed busy (Story 7.12) — ⛔ benign: nothing closed.
  */
 export async function closeCycleAlert(
   client: pg.PoolClient,
@@ -625,7 +678,7 @@ export async function closeCycleAlert(
 
   // (2) The idempotent no-op arm — a redelivery of an already-closed (or settled) alert.
   if (alert.currentState === 'closed' || alert.currentState === 'settled') {
-    return { alertId, closed: false, state: alert.currentState };
+    return { alertId, closed: false, state: alert.currentState, poolsClosed: 0, poolsStillSpawned: 0 };
   }
   // (3) The error arm — pre-`live` means the contribution window never opened.
   if (alert.currentState !== 'live') {
@@ -672,5 +725,21 @@ export async function closeCycleAlert(
     actorId: null,
   });
 
-  return { alertId, closed: true, state: projected.state };
+  // (6) Story 7.12 (AC2) — the cycle's open pools close in the SAME transaction, so `pool.closed` and `alert.closed` carry one
+  // `occurred_at`. AFTER the alert's event: the loser of a double run stops at the alert.
+  const moved = await advanceCyclePools(client, {
+    pariwarId: alert.pariwarId,
+    cycleId: alert.cycleId,
+    from: 'live',
+    eventType: 'pool.closed',
+    trigger: CLOSE_OF_CYCLE_TRIGGER,
+  });
+
+  return {
+    alertId,
+    closed: true,
+    state: projected.state,
+    poolsClosed: moved.advanced,
+    poolsStillSpawned: moved.byState.spawned,
+  };
 }

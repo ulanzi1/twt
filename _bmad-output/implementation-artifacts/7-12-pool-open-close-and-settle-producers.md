@@ -4,7 +4,7 @@ baseline_commit: 492dbdba7
 
 # Story 7.12: Pools open, close and settle in production `[SUBSTRATE / CORRECTIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 7-12 at a4e6ae200 (= origin/main), worktree
@@ -198,11 +198,11 @@ nothing -> after it, pool and alert are `settled`. It also reads the drive throu
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
-  - [ ] 0.1 `git fetch`; diff `492dbdba7..origin/main` over the files in "Files to change". Re-read what moved. Check 6.22c and any `6-22g` story for new drive rulings.
+- [x] **Task 0 - Before any code**
+  - [x] 0.1 `git fetch`; diff `492dbdba7..origin/main` over the files in "Files to change". Re-read what moved. Check 6.22c and any `6-22g` story for new drive rulings.
   - [x] 0.2 BigDev answered DL1-DL12 (all as recommended) and minted the three rows in "Stops", 2026-12-26.
   - [x] 0.3 Author-commit `2026-12-26-652`, committed alone before code (`7187d9f19`). If a rebase renumbers it, fix the id here, in the ledger and in the rows.
-  - [ ] 0.4 Baseline: run the specs listed under "Tests that will feel this" and record the result.
+  - [x] 0.4 Baseline: run the specs listed under "Tests that will feel this" and record the result.
 - [ ] **Task 1 - Move a cycle's pools together** (AC1, AC2, AC3)
   - [ ] 1.1 New `packages/domain/src/pool/lifecycle.ts`: `advanceCyclePools(client, { pariwarId, cycleId, from, eventType, trigger })`. Reads the cycle's pools `ORDER BY pool_index`, filters `pariwar_id` itself (the jobs pool bypasses RLS), appends through `projectPoolState`, returns counts per state. Retry that re-reads the state on every attempt (AC3) + typed exhaustion error in `pool/errors.ts`.
   - [ ] 1.2 Call it from `mintAndOpenAlert` / `openCycleAlert`, including the redelivery arm. Alert event first, then pools.

@@ -70,8 +70,9 @@ describe.skipIf(!hasDatabase)('close-of-cycle emitter — END-TO-END (live DB :5
     pool = created.pool;
     // ONE member, FOUR cycles: cycle[0] is the one this suite closes end-to-end; cycle[1] backs the
     // exact-boundary regression (AC5); cycle[2] backs the D3 anchor-authority regression (column dragged
-    // into the past); cycle[3] backs the D3 dangerous-direction regression (column dragged into the future).
-    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: 4, pariwarId });
+    // into the past); cycle[3] backs the D3 dangerous-direction regression (column dragged into the future);
+    // cycle[4] backs Story 7.12's pool-never-opened alarm.
+    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: 5, pariwarId });
   }, 60_000);
 
   afterAll(async () => {
@@ -192,6 +193,16 @@ describe.skipIf(!hasDatabase)('close-of-cycle emitter — END-TO-END (live DB :5
 
     // ── (4) The projection moved AND a real, schema-valid event landed on the alert's own stream ───
     expect(await alertState(alertId)).toBe('closed');
+    // Story 7.12 (AC2) — the cycle's pool closed with it, at the same instant.
+    expect(result.poolsClosed).toBeGreaterThanOrEqual(1);
+    const { rows: poolClosed } = await pool.query<{ current_state: string; same_instant: boolean }>(
+      `SELECT p.current_state,
+              (SELECT e.occurred_at FROM events_log e WHERE e.stream_id = p.pool_id AND e.event_type = 'pool.closed')
+                = (SELECT e.occurred_at FROM events_log e WHERE e.stream_id = $2 AND e.event_type = 'alert.closed') AS same_instant
+         FROM pools p WHERE p.cycle_id = $1`,
+      [cycle.cycleId, alertId],
+    );
+    expect(poolClosed).toEqual([{ current_state: 'closed', same_instant: true }]);
     const { rows: closedEvents } = await pool.query<{
       payload: Record<string, unknown>;
       actor_id: string | null;
@@ -328,5 +339,32 @@ describe.skipIf(!hasDatabase)('close-of-cycle emitter — END-TO-END (live DB :5
     // afterward — this test reaches the divergence only via the same direct-UPDATE tampering the D3
     // test above uses, to make an otherwise-silent gap in the prefilter visible and regression-tested.
     expect(await alertState(alertId)).toBe('live');
+  }, 60_000);
+
+  it('Story 7.12 (AC2): a pool still `spawned` under a live alert is left alone, counted and ALARMED — the alert still closes', async () => {
+    const cycle = cohort.cycles[4]!;
+    await driveCycleToFrozen(cycle);
+    const alertId = await openAlertViaWorker(cycle.cycleId);
+    // The state old development data is in: the alert opened, its pool did not. Only the projector may write the state, so the cache
+    // is put back under the test-only replica role.
+    const admin = await pool.connect();
+    try {
+      await admin.query('BEGIN');
+      await admin.query("SET LOCAL session_replication_role = 'replica'");
+      await admin.query("UPDATE pools SET current_state = 'spawned' WHERE cycle_id = $1", [cycle.cycleId]);
+      await admin.query('COMMIT');
+    } finally {
+      admin.release();
+    }
+
+    const alarms: string[] = [];
+    const atBoundary = new Date(cohort.committedAt.getTime() + CYCLE_WINDOW_DAYS * MS_PER_DAY);
+    const swept = await runCloseCycleAlertSweep({ pool, now: () => atBoundary, onAlarm: (m) => alarms.push(m) });
+    expect(swept.failed).toBe(0);
+    expect(swept.poolsStillSpawned).toBe(1);
+    expect(alarms.filter((m) => m.includes(cycle.cycleId) && m.includes("1 pool(s) still 'spawned'"))).toHaveLength(1);
+    expect(await alertState(alertId)).toBe('closed');
+    const { rows } = await pool.query<{ current_state: string }>('SELECT current_state FROM pools WHERE cycle_id = $1', [cycle.cycleId]);
+    expect(rows).toEqual([{ current_state: 'spawned' }]);
   }, 60_000);
 });

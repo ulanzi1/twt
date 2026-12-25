@@ -22,8 +22,8 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { bindScopedDb, setPariwarScope } from '../../../src/db.js';
-import { cycleFreezeCommitId as toCycleId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
-import { PoolStreamConcurrencyError } from '../../../src/pool/index.js';
+import { claimId as toClaimId, cycleFreezeCommitId as toCycleId, pariwarId as toPariwarId, poolId as toPoolId } from '../../../src/ids/index.js';
+import { PoolStreamConcurrencyError, projectPoolState } from '../../../src/pool/index.js';
 import { closeCycleAlert, deriveAlertId, openCycleAlert, projectAlertState } from '../../../src/alert/index.js';
 import { declareDegradedMode, getActiveDegradedMode } from '../../../src/degraded-mode/index.js';
 import { PARIWAR_A } from '../_helpers.js';
@@ -34,6 +34,7 @@ const hasDatabase = Boolean(DATABASE_URL);
 describe.skipIf(!hasDatabase)('alert stream — two-connection concurrency (own-committing)', () => {
   let pool: pg.Pool;
   const createdAlerts: string[] = [];
+  const createdPools: string[] = [];
 
   beforeAll(() => {
     pool = new pg.Pool({ connectionString: DATABASE_URL, max: 4, ssl: false });
@@ -48,9 +49,10 @@ describe.skipIf(!hasDatabase)('alert stream — two-connection concurrency (own-
       // test-only purge. `alerts` is left at the winning row's committed state (own-committed
       // rows do NOT roll back).
       await admin.query('DELETE FROM alerts WHERE alert_id = ANY($1)', [createdAlerts]).catch(() => undefined);
+      await admin.query('DELETE FROM pools WHERE pool_id = ANY($1)', [createdPools]).catch(() => undefined);
       await admin.query('BEGIN');
       await admin.query("SET LOCAL session_replication_role = 'replica'");
-      await admin.query('DELETE FROM events_log WHERE stream_id = ANY($1)', [createdAlerts]);
+      await admin.query('DELETE FROM events_log WHERE stream_id = ANY($1)', [[...createdAlerts, ...createdPools]]);
       await admin.query('COMMIT');
     } catch (e) {
       await admin.query('ROLLBACK').catch(() => undefined);
@@ -323,6 +325,9 @@ describe.skipIf(!hasDatabase)('alert stream — two-connection concurrency (own-
     const cycleId = randomUUID();
     const alertId = deriveAlertId(cycleId);
     createdAlerts.push(alertId, cycleId);
+    // Story 7.12 — opening the cycle opens its pools, so the cycle needs the pool its freeze names.
+    const mintRacePoolId = toPoolId(randomUUID());
+    createdPools.push(mintRacePoolId);
     // Far in the past: no COMMITTED declaration of a shared DB covers it (A's derivation is `false`).
     const committedAt = new Date('2001-02-03T04:05:06Z');
 
@@ -339,13 +344,39 @@ describe.skipIf(!hasDatabase)('alert stream — two-connection concurrency (own-
             cycle_id: cycleId,
             pariwar_id: PARIWAR_A,
             pool_count: 1,
-            pool_ids: [randomUUID()],
+            pool_ids: [mintRacePoolId],
             pool_canonical_identifiers: ['P-MINT-RACE'],
             attestation: { actor_id: 'trustee-actor-1', actor_display: 'Trustee One', committed_at: committedAt.toISOString() },
           }),
           PARIWAR_A,
         ],
       );
+      const claimCaseId = toClaimId(randomUUID());
+      await projectPoolState(setup, {
+        poolId: mintRacePoolId,
+        pariwarId: toPariwarId(PARIWAR_A),
+        cycleId: toCycleId(cycleId),
+        claimCaseId,
+        poolIndex: 0,
+        poolCanonicalIdentifier: 'P-MINT-RACE',
+        supportCategory: 'death_support',
+        benefitMechanism: 'pool',
+        fixedAmount: 500,
+        eventType: 'pool.spawned',
+        payload: {
+          from_state: null,
+          to_state: 'spawned',
+          trigger: 'cycle_freeze_commit:spawn',
+          actor: 'system',
+          support_category: 'death_support',
+          benefit_mechanism: 'pool',
+          fixed_amount: 500,
+          pool_index: 0,
+          cycle_id: cycleId,
+          pool_canonical_identifier: 'P-MINT-RACE',
+        },
+        actorId: null,
+      });
       await setup.query('COMMIT');
     } catch (e) {
       await setup.query('ROLLBACK').catch(() => undefined);
@@ -410,5 +441,11 @@ describe.skipIf(!hasDatabase)('alert stream — two-connection concurrency (own-
       [alertId],
     );
     expect(rows.map((r) => r.type)).toEqual(['alert.frozen', 'alert.published', 'alert.live']);
+    // Story 7.12 — the loser's redelivery arm opened nothing a second time.
+    const { rows: poolEvents } = await pool.query<{ type: string }>(
+      'SELECT event_type AS type FROM events_log WHERE stream_id = $1 ORDER BY event_version',
+      [mintRacePoolId],
+    );
+    expect(poolEvents.map((r) => r.type)).toEqual(['pool.spawned', 'pool.opened_for_contributions']);
   }, 20_000);
 });

@@ -7,6 +7,8 @@
 export * from './state.js';
 export * from './events.js';
 export * from './project.js';
+// Story 7.12 — a cycle's pools move together: the producer of opened / closed / settled.
+export * from './lifecycle.js';
 export * from './errors.js';
 // Story 7.1 (Task 6) — the versioned canonical snapshot serializer + integrity hash
 // (the DOMAIN half of the snapshot storage abstraction). The migration adapter lives in

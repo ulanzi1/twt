@@ -35,6 +35,10 @@
 // payload says is not yet due is skipped. Using the column as the authority would risk a member's
 // deadline disagreeing with the countdown they were shown.
 //
+// ── Story 7.12 — the cycle's POOLS close here too ────────────────────────────────────────────────
+// `closeCycleAlert` moves every `live` pool of the cycle to `closed` in the alert's own transaction. This sweep is therefore also what
+// closes a drive on Day 15. Settling is a DIFFERENT sweep (`settle-cycle.ts`), and only there does the reconciliation tail apply.
+//
 // ── AC5 — this story adds a transition AT the existing boundary; it does not move it ────────────────
 // `CYCLE_WINDOW_DAYS`, `computeDaysRemaining`, the My Pool card window and the deadline-reminder
 // sweep window are behaviourally untouched. In particular the Story 8.9 holiday calendar governs the
@@ -91,6 +95,10 @@ export interface CloseCycleAlertSweepResult {
   readonly alreadyClosed: number;
   /** Candidates whose close failed and was isolated. They are retried on the next tick. */
   readonly failed: number;
+  /** Story 7.12 — pools this run moved `live → closed`, with their alerts. */
+  readonly poolsClosed: number;
+  /** Story 7.12 — pools left `spawned` under an alert this run closed: their drive never opened. ALARMED. */
+  readonly poolsStillSpawned: number;
 }
 
 interface DueAlertRow {
@@ -162,6 +170,8 @@ export async function runCloseCycleAlertSweep(
   let notDue = 0;
   let alreadyClosed = 0;
   let failed = 0;
+  let poolsClosed = 0;
+  let poolsStillSpawned = 0;
 
   // ── (1) Resolve due-ness BEFORE any transaction opens ────────────────────────────────────────────
   // The close instant is decided here, in `apps/jobs`, from the AUTHORITATIVE `cycle.frozen` payload
@@ -217,9 +227,20 @@ export async function runCloseCycleAlertSweep(
             await client.query('RELEASE SAVEPOINT close_cycle_alert');
             if (result.closed) closed += 1;
             else alreadyClosed += 1;
+            poolsClosed += result.poolsClosed;
+            if (result.poolsStillSpawned > 0) {
+              poolsStillSpawned += result.poolsStillSpawned;
+              alarm(
+                `[jobs] close-cycle-alert-sweep: alert ${row.alert_id} (cycle ${row.cycle_id}) closed with ` +
+                  `${String(result.poolsStillSpawned)} pool(s) still 'spawned' — their drive never opened, and they are ` +
+                  `neither opened nor closed`,
+              );
+            }
           } catch (err) {
             await client.query('ROLLBACK TO SAVEPOINT close_cycle_alert');
             await client.query('RELEASE SAVEPOINT close_cycle_alert');
+            // ⚠ Story 7.12 — only the ALERT stream's conflict surfaces as this error. A POOL stream that stays busy throws
+            // `PoolLifecycleAppendRetryExhaustedError`, which falls through to the alarm below: nothing closed.
             // AC4 — a concurrent close won the version slot. Benign: the alert IS closed, by the
             // other worker. Counted, never alarmed, and never retried into a second event.
             if (err instanceof poolDomain.PoolStreamConcurrencyError) {
@@ -252,10 +273,10 @@ export async function runCloseCycleAlertSweep(
     );
   }
   getLogger().info(
-    { component: 'jobs', scanned: rows.length, closed, notDue, alreadyClosed, failed, limit },
+    { component: 'jobs', scanned: rows.length, closed, notDue, alreadyClosed, failed, poolsClosed, poolsStillSpawned, limit },
     'close-cycle-alert-sweep',
   );
-  return { scanned: rows.length, closed, notDue, alreadyClosed, failed };
+  return { scanned: rows.length, closed, notDue, alreadyClosed, failed, poolsClosed, poolsStillSpawned };
 }
 
 /**

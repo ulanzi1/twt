@@ -119,6 +119,21 @@ export class PoolStreamConcurrencyError extends Error {
   }
 }
 
+/**
+ * A lifecycle append (open / close / settle) found its stream busy for its WHOLE retry budget — Story 7.12 (AC3). ⛔ Deliberately a
+ * different error from {@link PoolStreamConcurrencyError}: the close sweep reads THAT one as "another worker already closed this
+ * alert" and raises no alarm; this one means the move did ⛔ not happen, and must be alarmed and retried on the next tick.
+ */
+export class PoolLifecycleAppendRetryExhaustedError extends Error {
+  public readonly name = 'PoolLifecycleAppendRetryExhaustedError';
+  public constructor(
+    public readonly streamId: string,
+    public readonly attempts: number,
+  ) {
+    super(`lifecycle append exhausted ${String(attempts)} version-conflict retries on stream ${streamId}`);
+  }
+}
+
 /** True iff `err` is the events_log `(stream_id, event_version)` unique-violation. */
 export function isPoolStreamVersionConflict(err: unknown): boolean {
   const pgErr = extractPgError(err);

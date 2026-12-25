@@ -81,6 +81,8 @@ export type ContactCallRefusal =
   | 'undetermined'
   | 'no_contact_record'
   | 'agreement_not_live'
+  /** Story 6.22c — everybody on the record was found to have taken part, or has ⛔ been told apart from that person. */
+  | 'nominee_withheld'
   /** The person is ⛔ on this chase's recipient set. */
   | 'not_a_recipient'
   /** LD11 / `-354` decision 5 — a call to a NOMINEE waits for counsel (G1). */

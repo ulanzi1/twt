@@ -586,6 +586,8 @@ export async function assertNomineeNameCheckForApproval(
   const effective = await readEffectiveFor(db, pariwarId, claimCaseId, deceasedMemberId);
   switch (effective.status) {
     case 'effective':
+    // ⭐ Story 6.22c (DL6, AC13) — a live authorisation: the District Admin compares BOTH holder names with the authorised person's.
+    case 'succession':
       break;
     case 'undetermined':
       throw new NomineeDeterminationRequiredError(claimCaseId, 'never_determined');

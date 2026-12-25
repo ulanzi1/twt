@@ -34,7 +34,7 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { piiColumn } from '../encryption/column.js';
-import type { ClaimId, ConsentId, MemberId, NomineeVersionId, PariwarId } from '../ids/index.js';
+import type { ClaimId, ClaimSuccessionClaimId, ConsentId, MemberId, NomineeVersionId, PariwarId } from '../ids/index.js';
 import { claims } from './claims.js';
 import { consentRecords } from './consent_records.js';
 import { memberNomineeVersions } from './member_nominee_versions.js';
@@ -66,6 +66,11 @@ export const claimContacts = pgTable(
     claimantNomineeVersionId: uuid('claimant_nominee_version_id')
       .$type<NomineeVersionId>()
       .references(() => memberNomineeVersions.versionId),
+
+    // ⭐ Story 6.22c (DL6, G13; migration 0256) — the claimant block IS this authorised person, copied by the SERVER from their record. A claim
+    // paid on proof of succession needs it to name the live authorisation; NULL everywhere else. The composite FK (this claim's own person)
+    // and the "only beside a block" CHECK live in SQL.
+    claimantSuccessionClaimId: uuid('claimant_succession_claim_id').$type<ClaimSuccessionClaimId>(),
 
     // ── The claimant block — Tier-1 ciphertext, all three or none (the CHECK) ──
     // D9 — the claimant's NAME is ⛔ not English-gated: `-227` cl.9 scoped the English-script rule to the two

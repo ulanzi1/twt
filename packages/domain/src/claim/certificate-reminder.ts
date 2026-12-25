@@ -73,6 +73,7 @@ import {
   isInDeathCertificateReviewWindow,
   readDeathCertificateSnapshot,
 } from './death-certificate-approval.js';
+import { getEffectiveNomineeDeclaration, withheldNomineeRoots } from './nominee-effective.js';
 import { CLAIM_REVIEW_WINDOW_STATES } from './review-window.js';
 
 // ── The run view ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -543,7 +544,8 @@ export async function listCertificateCandidateClaimsPage(
  * Why the family cannot be reminded (CR6 — D30's shape, its OWN reason type; ⛔ never `undetermined`).
  * ⚠ LOCKSTEP with the contract's `CERTIFICATE_REMINDER_CANNOT_REMIND`.
  */
-export const CERTIFICATE_CANNOT_REMIND_REASONS = ['no_contact_record', 'agreement_not_live'] as const;
+/** `nominee_withheld` — ⭐ Story 6.22c (AC8): everybody on the record was found to have taken part, or has ⛔ been told apart from that person. */
+export const CERTIFICATE_CANNOT_REMIND_REASONS = ['no_contact_record', 'agreement_not_live', 'nominee_withheld'] as const;
 export type CertificateCannotRemindReason = (typeof CERTIFICATE_CANNOT_REMIND_REASONS)[number];
 
 /** One person on the contact record. ⛔ No name. */
@@ -643,7 +645,9 @@ function positionLabel(i: number): string {
  * ⭐ WHO IS REMINDED (CR6): each nominee person on the contact record — one per distinct correction-chain ROOT among the
  * child rows' `nominee_version_id`s and `claimant_nominee_version_id` (when set) — at the mobile of the HEAD of that
  * chain; and the claimant BLOCK (when the claimant is none of the nominees). ⛔ No contact record, or an agreement ⛔ not
- * `live` ⇒ nobody. Reads only; ⛔ nothing decrypted. ⛔ Never the effective declaration.
+ * `live` ⇒ nobody. Reads only; ⛔ nothing decrypted. ⛔ Never the effective declaration's ENTRIES.
+ * ⭐ Story 6.22c (AC8; `2026-12-25-649` Q3 (c) A) — ⛔ a person a finding names, on any claim of the death, by the ROOT of their chain, and ⛔ one a
+ * District Admin has ⛔ yet told apart from them. The others keep their key and their letter (`A`, `B`). With ⛔ finding: exactly as before.
  */
 export async function readCertificateRecipients(
   db: Db,
@@ -672,6 +676,7 @@ export async function readCertificateRecipients(
   const roots = [...new Set(recordVersions.map((v) => chainRootOf(v, byId)))].sort();
   const claimantRoot =
     snapshot.contact.claimantNomineeVersionId === null ? null : chainRootOf(snapshot.contact.claimantNomineeVersionId as string, byId);
+  const withheld = withheldNomineeRoots(await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId));
   const people: CertificatePerson[] = roots.map((root, i) => {
     const head = chainHeadOf(root, versions);
     return {
@@ -695,7 +700,9 @@ export async function readCertificateRecipients(
       mobileSource: 'claim_contact',
     });
   }
-  return { cannotRemind: null, people, contactLocale: locale };
+  const reachable = people.filter((p) => p.role === 'claimant' || !withheld.has(p.personKey.slice('nominee:'.length)));
+  if (reachable.length === 0 && people.length > 0) return { cannotRemind: 'nominee_withheld', people: [], contactLocale: locale };
+  return { cannotRemind: null, people: reachable, contactLocale: locale };
 }
 
 /** A person's CURRENT number hash (`null` = ⛔ no sendable number), or `failed` (an unreadable envelope, a KMS blip). */

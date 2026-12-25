@@ -28,6 +28,10 @@
 //     Whether they are the person found is a District Admin's answer, ⛔ this module's: the claim waits until it is given.
 // `empty` says WHY (`emptiedBy`): only a set emptied by a FINDING opens the succession route (TR3).
 //
+// ⭐ `succession` (Story 6.22c DL6) — a set emptied by a finding, and a LIVE authorisation to pay one person who proved succession, given on
+// THIS declaration. `entries` stays `[]`: that person is ⛔ a nominee, and ⛔ a fake one is ever written into the member's declaration. An
+// authorisation given on another declaration ⛔ counts, for good.
+//
 // ⭐ Findings, answers and set-asides are read by (Pariwar, deceased member), ⛔ by claim (Story 6.22c DL16; `2026-12-25-649` Q7 A).
 // Each carries a TOKEN too, so a name check recorded against one of these states goes STALE the moment
 // a determination makes the declaration effective. ⭐ The fail-closed token also folds in each rank's
@@ -55,6 +59,7 @@ import { istMidnightAt } from '../cycle-calendar/holiday-resolver.js';
 import type { Db } from '../db.js';
 import type {
   ClaimId,
+  ClaimSuccessionClaimId,
   MemberId,
   NomineeDeterminationId,
   NomineeVersionId,
@@ -81,18 +86,21 @@ export type EffectiveNomineeDeclarationStatus =
   | 'unversioned'
   | 'empty'
   | 'incoherent'
-  | 'person_unconfirmed';
+  | 'person_unconfirmed'
+  | 'succession';
 
 /**
  * ⭐ Story 6.22c (AC14) — whom a declaration lets anybody write to, call, name or pay. EXHAUSTIVE on purpose: a new status does ⛔ compile until
  * somebody has decided it HERE, and every consumer that acts toward a person asks THIS (⛔ `status !== 'effective'`, which silently swallows
  * a new one).
  */
-export type DeclarationPayee = 'nominees' | 'nobody';
+export type DeclarationPayee = 'nominees' | 'authorised_person' | 'nobody';
 export function payeeOfDeclaration(status: EffectiveNomineeDeclarationStatus): DeclarationPayee {
   switch (status) {
     case 'effective':
       return 'nominees';
+    case 'succession':
+      return 'authorised_person';
     case 'undetermined':
     case 'unversioned':
     case 'empty':
@@ -105,6 +113,17 @@ export function payeeOfDeclaration(status: EffectiveNomineeDeclarationStatus): D
       throw new Error(`[nominee-effective] undecided declaration status ${String(undecided)}`);
     }
   }
+}
+
+/**
+ * ⭐ Story 6.22c (AC8, AC14) — the correction roots ⛔ nobody may write to, call, offer or remind: every person a live finding names, and everybody
+ * standing whom a District Admin has ⛔ yet told apart from them. Empty for a death with ⛔ finding.
+ */
+export function withheldNomineeRoots(d: Pick<EffectiveNomineeDeclaration, 'foundRootVersionIds' | 'standing'>): ReadonlySet<string> {
+  return new Set<string>([
+    ...d.foundRootVersionIds,
+    ...d.standing.filter((p) => p.unansweredFindingIds.length > 0).map((p) => p.rootVersionId as string),
+  ]);
 }
 
 /** Why nobody stands: a finding removed at least one standing person and ⛔ other stands, or the determination left nobody. */
@@ -144,8 +163,10 @@ export interface EffectiveNomineeDeclaration {
   readonly determinationId: NomineeDeterminationId | null;
   /** Empty unless `status === 'effective'`. */
   readonly entries: readonly EffectiveNomineeEntry[];
-  /** Set iff `status === 'empty'`. */
+  /** Set iff `status === 'empty'` (and `'disqualification'` when `status === 'succession'`). */
   readonly emptiedBy: NomineeDeclarationEmptiedBy | null;
+  /** The live authorisation — set iff `status === 'succession'`. */
+  readonly successionClaimId: ClaimSuccessionClaimId | null;
   /** Everybody the live determination leaves standing, the removed ones included. Empty when `unversioned` / `undetermined`. */
   readonly standing: readonly StandingNominee[];
   /** The roots of every person a LIVE finding for this death names, whether or not they stand here. */
@@ -223,6 +244,7 @@ type RawRow = {
   projection_ranks: number[] | null;
   versioned_ranks: number[] | null;
   findings: RawFinding[] | null;
+  authorisation: { succession_claim_id: string; declaration_token: string } | null;
   version_heads: string[] | null;
 };
 
@@ -261,6 +283,8 @@ export function resolveEffectiveNomineeDeclaration(input: {
   findings: readonly NomineeDisqualification[];
   /** `rank:highest version_no` per versioned rank — folded into the FAIL-CLOSED token only. */
   versionHeads?: readonly string[];
+  /** This claim's authorisation to pay a person who proved succession, with the token of the declaration it was given on (DL6). */
+  authorisation?: { readonly successionClaimId: string; readonly declarationToken: string } | null;
 }): EffectiveNomineeDeclaration {
   const reaches = input.findings.map((f) => ({ findingId: f.findingId, ...reachOf(f) }));
   const live = reaches.filter((r) => r.live);
@@ -278,7 +302,7 @@ export function resolveEffectiveNomineeDeclaration(input: {
   const findingParts = acts === '' ? [`x=${disq}`] : [`x=${disq}`, `a=${acts}`];
   const heads = [...(input.versionHeads ?? [])].sort().join(',');
   const failClosed = (
-    status: Exclude<EffectiveNomineeDeclarationStatus, 'effective'>,
+    status: Exclude<EffectiveNomineeDeclarationStatus, 'effective' | 'succession'>,
     standing: readonly StandingNominee[] = [],
     emptiedBy: NomineeDeclarationEmptiedBy | null = null,
   ) => ({
@@ -286,6 +310,7 @@ export function resolveEffectiveNomineeDeclaration(input: {
     status,
     entries: [],
     emptiedBy,
+    successionClaimId: null,
     standing,
     token: tokenOf([status, `d=${input.determinationId ?? '-'}`, ...findingParts, `h=${heads}`]),
   });
@@ -312,7 +337,18 @@ export function resolveEffectiveNomineeDeclaration(input: {
   });
   const standing = people.map((p) => p.person);
   const survivors = people.filter((p) => p.person.disqualifiedByFindingId === null).map((p) => p.row);
-  if (survivors.length === 0) return failClosed('empty', standing, people.length > 0 ? 'disqualification' : 'determination');
+  if (survivors.length === 0) {
+    const empty = failClosed('empty', standing, people.length > 0 ? 'disqualification' : 'determination');
+    const authorised = input.authorisation ?? null;
+    // ⭐ DL6 / N6 — given on THIS declaration, or it does ⛔ count. The token carries every finding, answer and set-aside and the determination.
+    if (empty.emptiedBy !== 'disqualification' || authorised === null || authorised.declarationToken !== empty.token) return empty;
+    return {
+      ...empty,
+      status: 'succession',
+      successionClaimId: authorised.successionClaimId as ClaimSuccessionClaimId,
+      token: tokenOf(['succession', `d=${input.determinationId}`, ...findingParts, `s=${authorised.successionClaimId}`]),
+    };
+  }
 
   const rankSet = survivors.map((s) => s.rank);
   const isCoherent = rankSet.length === 1 ? rankSet[0] === 1 : rankSet[0] === 1 && rankSet[1] === 2;
@@ -343,6 +379,7 @@ export function resolveEffectiveNomineeDeclaration(input: {
     status: 'effective',
     entries,
     emptiedBy: null,
+    successionClaimId: null,
     standing,
     token: tokenOf([
       'effective',
@@ -383,6 +420,11 @@ async function readRaw(
       : sql`d.decided_at <= ${at}::timestamptz AND (d.superseded_at IS NULL OR d.superseded_at > ${at}::timestamptz)`;
   const findingAt = at === null ? sql`` : sql` AND f.recorded_at <= ${at}::timestamptz`;
   const stepAt = at === null ? sql`` : sql` AND ns.acted_at <= ${at}::timestamptz`;
+  const authorisationAt =
+    at === null
+      ? sql`sc.status = 'authorised' AND sc.voided_at IS NULL`
+      : sql`sc.status IN ('authorised', 'withdrawn') AND sc.decided_at <= ${at}::timestamptz
+            AND (sc.voided_at IS NULL OR sc.voided_at > ${at}::timestamptz) AND (sc.withdrawn_at IS NULL OR sc.withdrawn_at > ${at}::timestamptz)`;
   const result = await db.execute<RawRow>(sql`
     SELECT c.claim_case_id,
            c.deceased_member_id,
@@ -437,6 +479,15 @@ async function readRaw(
                 AND fc.deceased_member_id = c.deceased_member_id
            ) AS findings,
            (
+             SELECT json_build_object('succession_claim_id', sc.succession_claim_id, 'declaration_token', sc.declaration_token)
+               FROM claim_succession_claims sc
+              WHERE sc.pariwar_id = c.pariwar_id
+                AND sc.claim_case_id = c.claim_case_id
+                AND ${authorisationAt}
+              ORDER BY sc.decided_at DESC
+              LIMIT 1
+           ) AS authorisation,
+           (
              SELECT array_agg(h.rank || ':' || h.head_no ORDER BY h.rank)
                FROM (
                  SELECT v3.rank, max(v3.version_no) AS head_no
@@ -478,6 +529,9 @@ function fromRaw(row: RawRow): EffectiveNomineeDeclaration {
       steps: (f.steps ?? []).map((x) => ({ stepId: x.step_id, step: x.step, rootVersionId: x.root_version_id })),
     })),
     versionHeads: row.version_heads ?? [],
+    authorisation: row.authorisation
+      ? { successionClaimId: row.authorisation.succession_claim_id, declarationToken: row.authorisation.declaration_token }
+      : null,
   });
 }
 

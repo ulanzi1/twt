@@ -210,7 +210,7 @@ export async function recordNomineeNameCheck(
 
   // (e) Emit the identity annotation. ⛔ NO name, ⛔ NO hash of a name, ⛔ NO filer note (Trap 4).
   //     The claim's state is carried through unchanged on both audit fields.
-  // ⭐ Story 6.22c (AC7) — after a finding the District Admin says it in so many words, or the check is ⛔ recorded.
+  // ⭐ Story 6.22c (AC7, AC13 — a succession payment always follows a finding) — after a finding the District Admin says it in so many words, or the check is ⛔ recorded.
   const foundStands = effective.liveFindingIds.length > 0;
   if (foundStands && input.noAccountOfFoundPerson === undefined) {
     throw new NomineeNameCheckInvalidError(input.claimCaseId, 'say whether either account is in the name of the person found to have taken part');

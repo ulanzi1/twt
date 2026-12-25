@@ -249,17 +249,18 @@ async function resolveHandoverNominee(
   const scopeTx = await openScopeTx(deps, pariwarIdStr);
   let ok = false;
   let read:
-    | { readonly kind: 'at_death'; readonly versionId: string; readonly mobileCiphertext: string | null }
+    | { readonly kind: 'at_death' | 'survivor'; readonly versionId: string; readonly mobileCiphertext: string | null }
     | { readonly kind: 'latest'; readonly mobileCiphertext: string; readonly versionId: string | null }
     | { readonly kind: 'none' };
   try {
-    const refusal = await claim.readSuspicionRefusalRecipient(scopeTx.tx, pariwarId, deceasedMemberId);
-    if (refusal !== null) {
-      if (refusal.kind === 'none') {
+    // Story 6.22c DL9 — the ONE resolver the code's sender uses: the `-239` branch first, then the honest nominee after a finding.
+    const recipient = await claim.resolveClaimNomineeRecipient(scopeTx.tx, pariwarId, deceasedMemberId);
+    if (recipient.kind !== 'latest') {
+      if (recipient.kind === 'none') {
         read = { kind: 'none' };
       } else {
-        const [version] = await nomineeDomain.getNomineeVersionsByIds(scopeTx.tx, pariwarId, [refusal.versionId]);
-        read = { kind: 'at_death', versionId: refusal.versionId, mobileCiphertext: version?.mobileCiphertext ?? null };
+        const [version] = await nomineeDomain.getNomineeVersionsByIds(scopeTx.tx, pariwarId, [recipient.versionId]);
+        read = { kind: recipient.kind, versionId: recipient.versionId, mobileCiphertext: version?.mobileCiphertext ?? null };
       }
     } else {
       const primary = (await nomineeDomain.getMemberNominees(scopeTx.tx, pariwarId, deceasedMemberId))[0];
@@ -275,9 +276,9 @@ async function resolveHandoverNominee(
     await closeScopeTx(scopeTx, ok);
   }
   if (read.kind === 'none') return { ok: false };
-  if (read.kind === 'at_death') {
+  if (read.kind !== 'latest') {
     const canonical = await claim.resolveCorrectionMobile(read.mobileCiphertext, 'member_nominee', pariwarIdStr, deps.encryption);
-    return canonical === null ? { ok: false } : { ok: true, recipient: 'at_death', nomineeRef: read.versionId };
+    return canonical === null ? { ok: false } : { ok: true, recipient: read.kind, nomineeRef: read.versionId };
   }
   if (read.versionId === null) return { ok: false };
   const canonical = normalizeMobile(await decryptNomineeField(read.mobileCiphertext, pariwarIdStr, deps.encryption));

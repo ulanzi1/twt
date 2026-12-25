@@ -77,6 +77,8 @@ export const COMMIT_RECHECK_SKIPS = [
   // (every act that changes who is paid takes the claim back from the final vote in its own transaction).
   'nominee_investigation_open',
   'nominee_declaration_changed',
+  // ⭐ Story 6.22c (`-649` Q4 (c) A) — a second relative came forward after the vote on a succession payment: kept until they give way.
+  'relatives_disagree',
   'death_already_paid',
 ] as const;
 export type CommitRecheckSkip = (typeof COMMIT_RECHECK_SKIPS)[number];
@@ -133,7 +135,7 @@ export async function recheckCommitCandidate(
   // story takes the row lock `commitCycleFreeze` holds. Then the backstop, DEFINED AS: ⛔ one to pay any more, or a finding / "same person"
   // answer NEWER than the latest live approval. ⛔ "The name check is current" (G12, TR4): it would hold every `-251` approval for ever.
   const wait = await readNomineeFindingWait(db, pariwarId, claimCaseId, claim.deceasedMemberId);
-  if (wait?.reason === 'nominee_investigation_open') return 'nominee_investigation_open';
+  if (wait?.reason === 'nominee_investigation_open' || wait?.reason === 'relatives_disagree') return wait.reason;
   if (
     wait !== null ||
     payeeOfDeclaration((await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId)).status) === 'nobody' ||

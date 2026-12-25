@@ -553,6 +553,8 @@ export const NOMINEE_FINDING_WAIT_REASONS = [
   'nominee_person_unconfirmed',
   'nominee_review_period',
   'nominee_review_undecided',
+  // A trustee agreed to pay a person who proved succession, and a SECOND person has come forward since (`-649` Q4 (c) A).
+  'relatives_disagree',
 ] as const;
 export type NomineeFindingWaitReason = (typeof NOMINEE_FINDING_WAIT_REASONS)[number];
 
@@ -625,6 +627,55 @@ export class NomineeInvestigationRefusedError extends Error {
     detail: string,
   ) {
     super(`[nominee-investigation] claim ${claimCaseId}: ${reason} — ${detail}`);
+  }
+}
+
+/** Why an act on a succession payment was refused (AC11; DL8). Each is its own API code `succession.<reason>`. Authority is answered first (AC15). */
+export const SUCCESSION_REFUSAL_REASONS = [
+  'claim_not_found',
+  'person_not_found',
+  'missing_display',
+  'missing_note',
+  'missing_told_missing',
+  'not_confirmed',
+  'not_trustee',
+  'trustee_had_a_part',
+  'id_conflict',
+  // The claim.
+  'claim_committed',
+  'claim_not_in_window',
+  // The declaration.
+  'not_determined',
+  'person_unconfirmed',
+  'honest_nominee_stands',
+  'no_finding',
+  'investigation_open',
+  'review_running',
+  'review_undecided',
+  // The people.
+  'relatives_disagree',
+  'no_proof',
+  'already_authorised',
+  'another_authorised',
+  'already_declined',
+  'already_withdrawn',
+  'authorisation_void',
+  'not_authorised',
+  'not_waiting',
+  'already_gave_way',
+] as const;
+export type SuccessionRefusalReason = (typeof SUCCESSION_REFUSAL_REASONS)[number];
+
+export class SuccessionRefusedError extends Error {
+  public readonly name = 'SuccessionRefusedError';
+  public constructor(
+    public readonly claimCaseId: string,
+    public readonly reason: SuccessionRefusalReason,
+    detail: string,
+    /** `review_running` only: the last IST day a review may be asked for, or `null` (⛔ told yet). */
+    public readonly reviewEndsOn: string | null = null,
+  ) {
+    super(`[succession] claim ${claimCaseId}: ${reason} — ${detail}`);
   }
 }
 

@@ -37,7 +37,7 @@ import {
 } from '../schema/claim_contacts.js';
 import { consentRecords } from '../schema/consent_records.js';
 import { ClaimContactRequiredError, type ClaimContactRequiredReason } from './errors.js';
-import { type EffectiveNomineeDeclaration, getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
+import { type EffectiveNomineeDeclaration, getEffectiveNomineeDeclaration, payeeOfDeclaration, withheldNomineeRoots } from './nominee-effective.js';
 
 /** A claim's contact record AS STORED — the parent (or `null`) and its child rows. */
 export interface ClaimContactSnapshot {
@@ -102,10 +102,7 @@ export function offerableProjectedNominees<T extends { readonly versionId: strin
   projected: readonly T[],
   index: VersionChainIndex,
 ): T[] {
-  const withheld = new Set<string>([
-    ...declaration.foundRootVersionIds,
-    ...declaration.standing.filter((p) => p.unansweredFindingIds.length > 0).map((p) => p.rootVersionId as string),
-  ]);
+  const withheld = withheldNomineeRoots(declaration);
   return projected.filter((p) => !withheld.has(correctionChainOf(p.versionId, index).at(-1)!));
 }
 
@@ -159,10 +156,18 @@ export function evaluateClaimContact(input: {
   readonly agreement: ClaimContactAgreementState;
   readonly effectiveVersionIds: readonly string[] | null;
   readonly index: VersionChainIndex;
+  /**
+   * ⭐ Story 6.22c (DL6, G13) — set when the claim is paid on proof of succession: the claimant block must BE that authorised person's (the
+   * server copied it from their record and stamped its id). ⛔ Nominee's address is asked for: there is ⛔ nominee.
+   */
+  readonly successionClaimId?: string | null;
 }): ClaimContactRequiredReason | null {
   const { contact, nominees } = input.snapshot;
   if (contact === null) return 'no_record';
   if (input.agreement !== 'live') return 'agreement_withdrawn';
+  if (input.successionClaimId !== undefined && input.successionClaimId !== null) {
+    return contact.claimantSuccessionClaimId === input.successionClaimId ? null : 'claimant_details_missing';
+  }
   if (input.effectiveVersionIds === null) return 'nominee_address_missing';
   const counted = input.effectiveVersionIds.map((v) => resolveContactRow(v, nominees, input.index));
   if (counted.some((c) => c === null)) return 'nominee_address_missing';
@@ -203,6 +208,7 @@ export async function assertClaimContactRecorded(
     agreement,
     effectiveVersionIds: payeeOfDeclaration(effective.status) === 'nominees' ? effective.entries.map((e) => e.versionId) : null,
     index,
+    successionClaimId: effective.successionClaimId,
   });
   if (reason !== null) throw new ClaimContactRequiredError(claimCaseId, reason);
 }

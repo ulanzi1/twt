@@ -102,7 +102,7 @@ export const memorialSubmissions = pgTable(
     index('memorial_submissions_deceased_idx').on(t.deceasedMemberId),
     check('memorial_submissions_photo_mime_check', sql`photo_mime IS NULL OR photo_mime IN ('image/jpeg', 'image/png')`),
     check('memorial_submissions_photo_pair_check', sql`(photo_object_key IS NULL) = (photo_mime IS NULL)`),
-    check('memorial_submissions_handover_recipient_check', sql`handover_recipient IN ('latest', 'at_death')`),
+    check('memorial_submissions_handover_recipient_check', sql`handover_recipient IN ('latest', 'at_death', 'survivor')`),
     check('memorial_submissions_copy_version_check', sql`length(btrim(authorisation_copy_version)) > 0`),
     check(
       'memorial_submissions_idempotency_key_check',

@@ -838,6 +838,16 @@ export type ClaimNomineeInvestigationStepId = Brand<'ClaimNomineeInvestigationSt
 /** Smart constructor: validates UUID shape, returns a branded `ClaimNomineeInvestigationStepId`. */
 export const claimNomineeInvestigationStepId = uuidBrand('ClaimNomineeInvestigationStepId');
 
+/** One person recorded for a payment on proof of succession (`claim_succession_claims` — Story 6.22c, DL8). Producer-supplied. */
+export type ClaimSuccessionClaimId = Brand<'ClaimSuccessionClaimId'>;
+/** Smart constructor: validates UUID shape, returns a branded `ClaimSuccessionClaimId`. */
+export const claimSuccessionClaimId = uuidBrand('ClaimSuccessionClaimId');
+
+/** One paper such a person brought (`claim_succession_proofs` — Story 6.22c, DL8). Producer-supplied. */
+export type ClaimSuccessionProofId = Brand<'ClaimSuccessionProofId'>;
+/** Smart constructor: validates UUID shape, returns a branded `ClaimSuccessionProofId`. */
+export const claimSuccessionProofId = uuidBrand('ClaimSuccessionProofId');
+
 /**
  * Per-row address of one fraud-register BAN (`fraud_register_bans.ban_id` — Story 6.22d, DL1): written at the referral in the
  * ban's ORIGIN Pariwar. PRODUCER-SUPPLIED (⛔ default) so a retried referral with the same id replays.

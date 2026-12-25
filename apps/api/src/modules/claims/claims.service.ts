@@ -70,8 +70,8 @@ function handoverPoolKey(deceasedMemberId: string): string {
   return `handover:${deceasedMemberId}`;
 }
 
-/** Which nominee the code was resolved for (Story 6.24b RF9) — the send audit's non-PII `recipient`. */
-export type HandoverOtpRecipient = 'latest' | 'at_death';
+/** Which nominee the code was resolved for (Story 6.24b RF9; `survivor` — Story 6.22c DL9) — the send audit's non-PII `recipient`. */
+export type HandoverOtpRecipient = 'latest' | 'at_death' | 'survivor';
 
 export interface HandoverOtpSendOutcome {
   /** Always true (existence defense — a member with no resolvable nominee gets the same
@@ -83,7 +83,8 @@ export interface HandoverOtpSendOutcome {
    * `null` when nothing was sent. */
   otpHash: string | null;
   /** INTERNAL (⛔ on the wire) — `latest` when ⛔ no suspicion refusal stands (today's path, its no-ops included);
-   * `at_death` while one stands (sent, unsendable, sentinel or ⛔ effective determination). */
+   * `at_death` while one stands (sent, unsendable, sentinel or ⛔ effective determination); `survivor` while a finding against a nominee
+   * stands (Story 6.22c — the honest one, or nobody). */
   recipient: HandoverOtpRecipient;
 }
 
@@ -107,6 +108,8 @@ async function noOp(recipient: HandoverOtpRecipient): Promise<HandoverOtpSendOut
  *     the refused claim's EFFECTIVE determination (the nominee the District Admin found in place at the death), read by
  *     VERSION ID; a non-effective determination, the erasure sentinel or an unsendable number ⇒ the no-op. ⛔ Never
  *     the latest nominee once a refusal stands (invariant 5);
+ *   · ⭐ otherwise, while a finding that a nominee took part in a fraud stands on an open claim of the death (Story 6.22c DL9; `2026-12-25-649`
+ *     Q3 (c) A) — the nominee who is to be paid, read by VERSION ID, or nobody (the no-op; the screen routes to the helpline);
  *   · otherwise — the deceased's PRIMARY nominee's declared mobile (the LATEST nominee — today's path, unchanged).
  * Reads inside the tenant scope tx, Tier-1-decrypts the mobile, delivers the code via the SMS-DLT seam, and persists
  * only the hash. Returns an existence-defended outcome (never reveals whether a nominee exists) + the hash and the
@@ -117,8 +120,8 @@ export async function sendHandoverOtp(
   scopeTx: ScopeTx,
   ctx: { deceasedMemberId: ids.MemberId; pariwarId: ids.PariwarId },
 ): Promise<HandoverOtpSendOutcome> {
-  const refusal = await claim.readSuspicionRefusalRecipient(scopeTx.tx, ctx.pariwarId, ctx.deceasedMemberId);
-  if (refusal !== null) return sendToAtDeathNominee(deps, scopeTx, ctx, refusal);
+  const recipient = await claim.resolveClaimNomineeRecipient(scopeTx.tx, ctx.pariwarId, ctx.deceasedMemberId);
+  if (recipient.kind !== 'latest') return sendToResolvedNominee(deps, scopeTx, ctx, recipient);
 
   const nominees = await nomineeDomain.getMemberNominees(scopeTx.tx, ctx.pariwarId, ctx.deceasedMemberId);
   const primary = nominees[0]; // rank-ordered (primary first) by the accessor.
@@ -137,39 +140,53 @@ export async function sendHandoverOtp(
     // Stored nominee mobile is not a deliverable Indian mobile — existence-defended no-op.
     return noOp('latest');
   }
-  return deliverHandoverOtp(deps, ctx, canonical, 'latest');
+  return deliverHandoverOtp(deps, scopeTx, ctx, canonical, 'latest', recipient);
 }
 
-/** RF9 — the at-death path. ⛔ Never `getMemberNominees` here. */
-async function sendToAtDeathNominee(
+/** RF9 / Story 6.22c DL9 — a recipient named by VERSION ID. ⛔ Never `getMemberNominees` here. */
+async function sendToResolvedNominee(
   deps: AppDeps,
   scopeTx: ScopeTx,
   ctx: { deceasedMemberId: ids.MemberId; pariwarId: ids.PariwarId },
-  refusal: claim.SuspicionRefusalRecipient,
+  recipient: Exclude<claim.ClaimNomineeRecipient, { kind: 'latest' }>,
 ): Promise<HandoverOtpSendOutcome> {
-  if (refusal.kind === 'none') return noOp('at_death');
-  const [version] = await nomineeDomain.getNomineeVersionsByIds(scopeTx.tx, ctx.pariwarId, [refusal.versionId]);
+  if (recipient.kind === 'none') return noOp(recipient.because);
+  const [version] = await nomineeDomain.getNomineeVersionsByIds(scopeTx.tx, ctx.pariwarId, [recipient.versionId]);
   // A determination's rank-1 version always exists (`twt_app` has ⛔ no DELETE on the table) — a data fault (RB9).
-  if (!version) throw new Error(`[claims] the at-death nominee version ${refusal.versionId} is missing`);
+  if (!version) throw new Error(`[claims] the nominee version ${recipient.versionId} is missing`);
   // Handles null, the erasure sentinel and normalisation; THROWS on a malformed envelope (RB9).
   const canonical = await claim.resolveCorrectionMobile(version.mobileCiphertext, 'member_nominee', ctx.pariwarId, deps.encryption);
-  if (canonical === null) return noOp('at_death');
-  return deliverHandoverOtp(deps, ctx, canonical, 'at_death');
+  if (canonical === null) return noOp(recipient.kind);
+  return deliverHandoverOtp(deps, scopeTx, ctx, canonical, recipient.kind, recipient);
+}
+
+/** The same person? (`latest` is a rule, ⛔ a person: it stays `latest` until a refusal or a finding stands.) */
+function sameRecipient(a: claim.ClaimNomineeRecipient, b: claim.ClaimNomineeRecipient): boolean {
+  return a.kind === b.kind && ('versionId' in a ? a.versionId : null) === ('versionId' in b ? b.versionId : null);
 }
 
 async function deliverHandoverOtp(
   deps: AppDeps,
-  ctx: { deceasedMemberId: ids.MemberId },
+  scopeTx: ScopeTx,
+  ctx: { deceasedMemberId: ids.MemberId; pariwarId: ids.PariwarId },
   canonical: string,
   recipient: HandoverOtpRecipient,
+  resolved: claim.ClaimNomineeRecipient,
 ): Promise<HandoverOtpSendOutcome> {
   const masked = maskMobile(canonical);
 
   const poolKey = handoverPoolKey(ctx.deceasedMemberId);
-  const otp = await requestOtp(deps, HANDOVER_OTP_INTENT, poolKey, {
-    memberId: ctx.deceasedMemberId,
-    actionContext: CLAIM_HANDOVER_ACTION_CONTEXT,
+  // ⭐ Story 6.22c (AC8) — a finding recorded since the recipient was resolved (the decrypt above took time) is SEEN here, and one that comes
+  // later finds this code and deletes it. Either way ⛔ code reaches a person after they were found.
+  const otp = await claim.withHandoverHold(scopeTx.client, ctx.pariwarId, ctx.deceasedMemberId, async () => {
+    const now = await claim.resolveClaimNomineeRecipient(scopeTx.tx, ctx.pariwarId, ctx.deceasedMemberId);
+    if (!sameRecipient(resolved, now)) return null;
+    return requestOtp(deps, HANDOVER_OTP_INTENT, poolKey, {
+      memberId: ctx.deceasedMemberId,
+      actionContext: CLAIM_HANDOVER_ACTION_CONTEXT,
+    });
   });
+  if (otp === null) return noOp(recipient);
 
   // Deliver via the `login` intent variant — it carries an already-resolved E.164 (we hold
   // the chosen nominee's decrypted mobile). The `step_up` variant would decrypt the SESSION
@@ -203,6 +220,21 @@ export interface HandoverOtpVerifyOutcome {
  * caller renders the dignified generic Pattern-4 message).
  */
 export async function verifyHandoverOtp(
+  deps: AppDeps,
+  ctx: { deceasedMemberId: ids.MemberId; pariwarId: ids.PariwarId },
+  code: string,
+): Promise<HandoverOtpVerifyOutcome> {
+  // ⭐ Story 6.22c (AC8) — spending the code and recording the step-up are ONE step to a finding: it comes before both (and has deleted the
+  // code) or after both (and deletes the step-up).
+  const client = await deps.pool.connect();
+  try {
+    return await claim.withHandoverHold(client, ctx.pariwarId, ctx.deceasedMemberId, () => verifyHeldHandoverOtp(deps, ctx, code));
+  } finally {
+    client.release();
+  }
+}
+
+async function verifyHeldHandoverOtp(
   deps: AppDeps,
   ctx: { deceasedMemberId: ids.MemberId },
   code: string,

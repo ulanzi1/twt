@@ -29,7 +29,7 @@
 // Every write runs under the caller's RLS scope-tx (tenant-isolated). Naming: DB snake_case, TS
 // camelCase. NO HTTP / audit / event emission here — the route orchestrates (mirrors assemble.ts).
 
-import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { type AnyColumn, and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import { encryptTier1, serializeEnvelope } from '../encryption/envelope.js';
@@ -58,6 +58,8 @@ import { nomineeDeterminations } from '../schema/nominee_determinations.js';
 import { claimDeathCertificateReviews } from '../schema/claim_death_certificate_reviews.js';
 import { claimRefileConfirmations } from '../schema/claim_correction_closure.js';
 import { claimFraudInvestigationSteps } from '../schema/claim_fraud_investigation_steps.js';
+import { claimNomineeInvestigationSteps } from '../schema/claim_nominee_investigation_steps.js';
+import { claimSuccessionClaims, claimSuccessionProofs } from '../schema/claim_succession.js';
 import { fraudRegisterBanSteps } from '../schema/fraud_register_bans.js';
 import { claimFeeBankDates } from '../schema/claim_fee_bank_dates.js';
 import { claimMembershipChecks } from '../schema/claim_membership_checks.js';
@@ -77,6 +79,8 @@ import { memorialSubmissions } from '../schema/memorial_submissions.js';
 import { memorialWithdrawals } from '../schema/memorial_withdrawals.js';
 import {
   CLAIM_FRAUD_INVESTIGATION_FIELD_CLASS,
+  CLAIM_NOMINEE_INVESTIGATION_FIELD_CLASS,
+  CLAIM_SUCCESSION_FIELD_CLASS,
   CLAIM_REFILE_CONFIRMATION_FIELD_CLASS,
   FRAUD_REGISTER_BAN_FIELD_CLASS,
   CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS,
@@ -107,6 +111,11 @@ export interface AnonymizeMemberResult {
    * record each deletion (`recordIdentityDocumentObjectDeleted`). Tier-1 key ciphertext, as stored.
    */
   readonly identityDocuments: readonly DestroyedCopy[];
+  /**
+   * Story 6.22c (AC12) — the papers brought to prove succession to this member: their storage keys AS STORED (Tier-1 ciphertext), read before the
+   * scrub. Both erasure callers delete the OBJECTS after COMMIT, best-effort and logged.
+   */
+  readonly successionProofKeyCiphertexts: readonly string[];
 }
 
 export interface AnonymizeMemberParams {
@@ -371,6 +380,45 @@ export async function anonymizeMember(
     .update(claimFraudInvestigationSteps)
     .set({ noteCiphertext: fraudSentinel })
     .where(eq(claimFraudInvestigationSteps.deceasedMemberId, memberId));
+
+  // ── ⭐ Story 6.22c (AC12) — a NOMINEE's investigation, keyed on the DECEASED member: every step's note and the reason read out to the person
+  // found → sentinel, only WHERE PRESENT (a call may carry ⛔ note; 0254's guard refuses to invent one). The steps, who acted and when are
+  // kept. ⚠ Reachable for a withdrawn or terminated member only: erasure ⛔ ever runs on a death (roster Row 80 (d)).
+  const nomineeSentinel = await encSentinel(pariwarId, CLAIM_NOMINEE_INVESTIGATION_FIELD_CLASS, enc);
+  await client
+    .update(claimNomineeInvestigationSteps)
+    .set({
+      noteCiphertext: sql`CASE WHEN ${claimNomineeInvestigationSteps.noteCiphertext} IS NULL THEN NULL ELSE ${nomineeSentinel} END`,
+      toldReasonCiphertext: sql`CASE WHEN ${claimNomineeInvestigationSteps.toldReasonCiphertext} IS NULL THEN NULL ELSE ${nomineeSentinel} END`,
+    })
+    .where(eq(claimNomineeInvestigationSteps.deceasedMemberId, memberId));
+
+  // ── ⭐ Story 6.22c (AC12) — the people who came forward to be paid on proof of succession, and their papers, by the same key: name, mobile,
+  // address and every note → sentinel, only where present; the papers' storage keys → sentinel, after they are read for the caller to delete the
+  // objects. The record that a person was recorded, by whom, and what was decided is governance history, kept.
+  const successionSentinel = await encSentinel(pariwarId, CLAIM_SUCCESSION_FIELD_CLASS, enc);
+  const scrubbed = (column: AnyColumn) => sql`CASE WHEN ${column} IS NULL THEN NULL ELSE ${successionSentinel} END`;
+  await client
+    .update(claimSuccessionClaims)
+    .set({
+      nameCiphertext: successionSentinel,
+      mobileCiphertext: successionSentinel,
+      addressCiphertext: successionSentinel,
+      noteCiphertext: scrubbed(claimSuccessionClaims.noteCiphertext),
+      yieldNoteCiphertext: scrubbed(claimSuccessionClaims.yieldNoteCiphertext),
+      decisionNoteCiphertext: scrubbed(claimSuccessionClaims.decisionNoteCiphertext),
+      toldMissingCiphertext: scrubbed(claimSuccessionClaims.toldMissingCiphertext),
+      withdrawalNoteCiphertext: scrubbed(claimSuccessionClaims.withdrawalNoteCiphertext),
+    })
+    .where(eq(claimSuccessionClaims.deceasedMemberId, memberId));
+  const successionProofs = await client
+    .select({ key: claimSuccessionProofs.objectKeyCiphertext })
+    .from(claimSuccessionProofs)
+    .where(eq(claimSuccessionProofs.deceasedMemberId, memberId));
+  await client
+    .update(claimSuccessionProofs)
+    .set({ objectKeyCiphertext: successionSentinel })
+    .where(eq(claimSuccessionProofs.deceasedMemberId, memberId));
 
   // ── ⭐ Story 6.22f (H3, AC10) — the RE-FILE CONFIRMATIONS' notes, keyed on the REPORTED member: the District Admin's note on letting one
   // new claim through after the member was found alive, and any helpline note on the same death → sentinel (the column is NOT NULL). The
@@ -883,5 +931,5 @@ export async function anonymizeMember(
   // them itself, and the erasure fence keeps it callable only from those two callers. The objects are deleted after COMMIT.
   const identityDocuments = await markIdentityDocumentsForMemberExit(client, pariwarId, memberId, 'erased');
 
-  return { memorialPhotoKeys, identityDocuments };
+  return { memorialPhotoKeys, identityDocuments, successionProofKeyCiphertexts: successionProofs.map((p) => p.key) };
 }

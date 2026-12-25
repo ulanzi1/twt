@@ -44,7 +44,8 @@ export type MemorialTakedownOutcome = (typeof MEMORIAL_TAKEDOWN_OUTCOMES)[number
 export const MEMORIAL_TAKEDOWN_VERIFIED_BY = 'called_back' as const;
 
 /** Which nominee the handover code was addressed to at Send (MA5 — the branch `sendHandoverOtp` takes). */
-export const MEMORIAL_HANDOVER_RECIPIENTS = ['latest', 'at_death'] as const;
+// `survivor` — Story 6.22c (migration 0255): the nominee who is to be paid, while a finding against another nominee stands.
+export const MEMORIAL_HANDOVER_RECIPIENTS = ['latest', 'at_death', 'survivor'] as const;
 export type MemorialHandoverRecipient = (typeof MEMORIAL_HANDOVER_RECIPIENTS)[number];
 
 /** The two photo types accepted (MA8 — checked by magic bytes, ⛔ by the client's mimetype). */

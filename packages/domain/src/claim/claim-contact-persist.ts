@@ -88,6 +88,11 @@ export interface ClaimantBlockInput {
   readonly name: string;
   readonly mobile: string;
   readonly address: string;
+  /**
+   * ⭐ Story 6.22c (DL6) — this block IS the person a trustee agreed to pay: the SERVER read it from their record (⛔ typed again). Accepted
+   * only while that authorisation is the claim's live one.
+   */
+  readonly successionClaimId?: string;
 }
 
 interface CommonInput {
@@ -212,7 +217,8 @@ export async function writeClaimContact(db: Db, input: WriteClaimContactInput): 
       claimantVersion = hit.versionId as string;
     }
   } else {
-    allowed = isEffective ? effectiveIds : projected.map((p) => p.versionId as string);
+    // On a succession payment ⛔ nominee is offered at all (Story 6.22c G13) — a current row may be one a determination discarded.
+    allowed = isEffective ? effectiveIds : effective.successionClaimId !== null ? [] : projected.map((p) => p.versionId as string);
     const seen = new Set<string>();
     for (const r of input.rows) {
       if (!allowed.includes(r.nomineeVersionId) || seen.has(r.nomineeVersionId)) {
@@ -235,6 +241,11 @@ export async function writeClaimContact(db: Db, input: WriteClaimContactInput): 
   const block = input.claimantBlock;
   if (claimantVersion !== undefined && block !== undefined) {
     throw refuse('claimant_required', 'exactly one claimant side — never both');
+  }
+  // ⭐ Story 6.22c (DL6, G13) — on a succession payment the claimant is the authorised person and ⛔ other; nowhere else is there such a person.
+  const payee = effective.successionClaimId as string | null;
+  if ((claimantVersion !== undefined || block !== undefined) && (block?.successionClaimId ?? null) !== payee) {
+    throw refuse('nominee_set_mismatch', 'the claimant is the person a trustee agreed to pay — and nobody else is');
   }
 
   let compareDecrypts = 0;
@@ -362,11 +373,17 @@ export async function writeClaimContact(db: Db, input: WriteClaimContactInput): 
   if (sideCarried && !addOnly) {
     writeSide = true;
   } else if (sideCarried) {
-    if (!isEffective) {
+    if (!isEffective && payee === null) {
       throw refuse('awaiting_determination', 'a correction superseded the determination — the claim waits for a new one');
     }
     const storedVersion = stored.claimantNomineeVersionId as string | null;
-    if (storedVersion !== null) {
+    if (payee !== null) {
+      // The authorised person REPLACES whoever was the claimant — usually the person found. Once they are recorded, it is complete.
+      writeSide = stored.claimantSuccessionClaimId !== payee;
+    } else if (stored.claimantSuccessionClaimId !== null) {
+      // The authorisation behind the stored claimant is gone (a review cleared a nominee): that person is ⛔ longer the claimant.
+      writeSide = true;
+    } else if (storedVersion !== null) {
       const storedCounts = effectiveIds.some((v) => claimantLinkCountsFor(storedVersion, v, index));
       if (storedCounts) {
         // An effective claimant version: only an identical re-send passes; anything else is a correction.
@@ -399,6 +416,7 @@ export async function writeClaimContact(db: Db, input: WriteClaimContactInput): 
     const storedVersion = stored.claimantNomineeVersionId as string | null;
     if (claimantVersion !== undefined) claimantChanged = claimantVersion !== storedVersion;
     else if (storedVersion !== null) claimantChanged = true;
+    else if ((stored.claimantSuccessionClaimId ?? null) !== payee) claimantChanged = true;
     else {
       // Round-2 fix-diff review — a stored block that cannot be decrypted (or a KMS blip) must ⛔ fail the write that would
       // repair it: an undecidable comparison counts as a CHANGE (the safe direction — WhatsApp then waits for a fresh tick).
@@ -507,9 +525,11 @@ async function claimantColumns(
   claimantNameCiphertext: string | null;
   claimantMobileCiphertext: string | null;
   claimantAddressCiphertext: string | null;
+  claimantSuccessionClaimId: never | null;
 }> {
   if (claimantVersion !== undefined) {
     return {
+      claimantSuccessionClaimId: null,
       claimantNomineeVersionId: claimantVersion as never,
       claimantNameCiphertext: null,
       claimantMobileCiphertext: null,
@@ -517,6 +537,7 @@ async function claimantColumns(
     };
   }
   return {
+    claimantSuccessionClaimId: (block!.successionClaimId ?? null) as never,
     claimantNomineeVersionId: null,
     claimantNameCiphertext: await crypto.encrypt(block!.name),
     claimantMobileCiphertext: await crypto.encrypt(block!.mobile),
@@ -541,6 +562,8 @@ export interface ClaimContactPresence {
   readonly state: string;
   readonly recorded: boolean;
   readonly determination: 'effective' | 'not_effective';
+  /** Story 6.22c — the person a trustee agreed to pay, when the claim is paid on proof of succession: they are the claimant. */
+  readonly successionClaimId: string | null;
   readonly writeMode: 'full' | 'add_only' | 'not_writable';
   readonly nominees: readonly ClaimContactPresenceNominee[];
   readonly claimantSide: 'nominee' | 'claimant' | 'none';
@@ -571,7 +594,7 @@ export async function readClaimContactPresence(
   const effective = await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId);
   const isEffective = payeeOfDeclaration(effective.status) === 'nominees';
   const index = await readVersionChainIndex(db, pariwarId, deceased);
-  const allowed: { rank: 1 | 2; versionId: string }[] = isEffective
+  const allowed: { rank: 1 | 2; versionId: string }[] = effective.successionClaimId !== null ? [] : isEffective
     ? effective.entries.map((e) => ({ rank: e.rank, versionId: e.versionId as string }))
     : offerableProjectedNominees(effective, await getProjectedNomineeVersions(db, pariwarId, deceased), index).map((p) => ({
         rank: p.rank,
@@ -611,6 +634,7 @@ export async function readClaimContactPresence(
     state: claimRow.currentState,
     recorded: contact !== null,
     determination: isEffective ? 'effective' : 'not_effective',
+    successionClaimId: effective.successionClaimId,
     writeMode: claimContactHelplineWriteMode(claimRow.currentState),
     nominees,
     claimantSide: contact === null ? 'none' : claimantVersion !== null ? 'nominee' : 'claimant',
@@ -625,6 +649,7 @@ export async function readClaimContactPresence(
       agreement: agreement === 'none' ? 'missing' : agreement,
       effectiveVersionIds: allowed.map((a) => a.versionId),
       index,
+      successionClaimId: effective.successionClaimId,
     }),
   };
 }

@@ -85,6 +85,11 @@ export const CENSOR_KEYS: readonly string[] = [
   'immediateterminationreason', // tier 1 (`member_moderation_actions`)
   'memberfields', // tier 1 (`marketplace_lead_handoffs`)
   'storageobjectkey', // tier 1 (`member_identity_documents` — the object key names the document)
+  'objectkey', // tier 1 (`claim_succession_proofs` — Story 6.22c; a paper about a non-member)
+  'toldreason', // tier 1 (`claim_nominee_investigation_steps` — what the helpline reads out; Story 6.22c)
+  'toldmissing', // tier 1 (`claim_succession_claims` — what the helpline reads out; Story 6.22c)
+  'yieldnote', // tier 1 (`claim_succession_claims`; Story 6.22c)
+  'withdrawalnote', // tier 1 (`claim_succession_claims`; Story 6.22c)
   'attestation', // tier 1 (`data_export_delivery_grants`)
   // ── Tier 2 (architecture §2.7) — eHRMS ID and member name
   'ehrms', // tier 2

@@ -1,0 +1,453 @@
+// Story 6.22c, Task 5 — payment on proof of succession (AC10, AC11, AC13, AC14; DL6, DL8; N5, N6). Live DB, as `twt_app`, through the real
+// approval writers. `PQn (ruled X)` names the answer a test builds.
+
+import { randomUUID } from 'node:crypto';
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  addSuccessionProof,
+  assertClaimApprovable,
+  authoriseSuccession,
+  commitCycleFreeze,
+  declineSuccession,
+  getAuthorisedSuccessor,
+  getEffectiveNomineeDeclaration,
+  listNomineeWork,
+  readCertificateRecipients,
+  readClaimContactPresence,
+  readCorrectionRecipients,
+  recordSuccessionClaim,
+  recordSuccessionYield,
+  resolveClaimNomineeRecipient,
+  voteOnFrozenClaim,
+  withdrawSuccession,
+  writeClaimContact,
+} from '../../../src/claim/index.js';
+import { bindScopedDb } from '../../../src/db.js';
+import {
+  claimId as toClaimId,
+  claimSuccessionClaimId,
+  claimSuccessionProofId,
+  memberId as toMemberId,
+  pariwarId as toPariwarId,
+  type ClaimId,
+  type CycleFreezeCommitId,
+  type PariwarId,
+} from '../../../src/ids/index.js';
+import * as schema from '../../../src/schema/index.js';
+import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
+import { driveClaimTo, enterAppScope, seedNomineeDeclaration, seedNomineeNameCheck, seedRoleGrant } from '../_helpers.js';
+import {
+  FINDER,
+  HELPLINE,
+  RAISER,
+  asked,
+  eventsOf,
+  found,
+  foundAndOver,
+  raise,
+  reasonOf,
+  review,
+  seedTrustee,
+  stateOf,
+  told,
+  type Client,
+} from './_nominee-finding-fixtures.js';
+
+const PA = 'b3b3b3b3-0000-4000-8000-00000000f105';
+const crypto = { encrypt: async (p: string) => `enc:v1:${p}`, decrypt: async (c: string) => c.replace('enc:v1:', '') };
+
+interface Ctx {
+  readonly client: Client;
+  readonly pid: PariwarId;
+  readonly cid: ClaimId;
+  readonly mid: string;
+  readonly trustee: string;
+}
+
+/** A claim in its own Pariwar, `verifier_approved`, complete but for its nominees: a LONE nominee, found to have taken part, days over. */
+async function nobodyLeft(opts: { found?: boolean } = {}): Promise<Ctx> {
+  const { client, tx } = getTx();
+  const pid = toPariwarId(randomUUID());
+  await enterAppScope(client, pid);
+  const mid = randomUUID();
+  await seedNomineeDeclaration(tx, pid, mid);
+  const cid = toClaimId(randomUUID());
+  await driveClaimTo(client, pid, cid, mid, 'verifier_approved');
+  await seedNomineeNameCheck(client, pid, cid);
+  const trustee = await seedTrustee(client, pid);
+  const ctx = { client, pid, cid, mid, trustee };
+  if (opts.found !== false) await foundAndOver(ctx);
+  return ctx;
+}
+
+const act = (ctx: Ctx, actorId: string) => ({ claimCaseId: ctx.cid, pariwarId: ctx.pid, actorId, actorDisplay: 'Staff Member', actor: 'operator' as const });
+const record = async (ctx: Ctx, over: Record<string, unknown> = {}) => {
+  const id = claimSuccessionClaimId(randomUUID());
+  const r = await recordSuccessionClaim(ctx.client, {
+    ...act(ctx, HELPLINE), successionClaimId: id, nameCiphertext: 'enc:v1:Meena', mobileCiphertext: 'enc:v1:+919800000001', addressCiphertext: 'enc:v1:Gaya',
+    relationship: 'daughter', noteCiphertext: null, confirmedNotAPersonFound: true, ...over,
+  } as never);
+  return r.successionClaimId;
+};
+const paper = (ctx: Ctx, id: string, over: Record<string, unknown> = {}) =>
+  addSuccessionProof(ctx.client, {
+    ...act(ctx, HELPLINE), successionClaimId: id, proofId: claimSuccessionProofId(randomUUID()), objectKeyCiphertext: `enc:v1:key-${randomUUID()}`,
+    contentType: 'application/pdf', sizeBytes: 1000, ...over,
+  } as never);
+const authorise = (ctx: Ctx, id: string, over: Record<string, unknown> = {}) =>
+  authoriseSuccession(ctx.client, { ...act(ctx, ctx.trustee), successionClaimId: id, noteCiphertext: 'enc:v1:seen the certificate', ...over } as never);
+const decline = (ctx: Ctx, id: string, over: Record<string, unknown> = {}) =>
+  declineSuccession(ctx.client, { ...act(ctx, ctx.trustee), successionClaimId: id, noteCiphertext: 'enc:v1:own', toldMissingCiphertext: 'enc:v1:no seal', ...over } as never);
+const withdraw = (ctx: Ctx, id: string, over: Record<string, unknown> = {}) =>
+  withdrawSuccession(ctx.client, { ...act(ctx, ctx.trustee), successionClaimId: id, noteCiphertext: 'enc:v1:back', ...over } as never);
+const gaveWay = (ctx: Ctx, id: string, to: string, basis: 'agrees' | 'court_paper' = 'agrees') =>
+  recordSuccessionYield(ctx.client, { ...act(ctx, HELPLINE), successionClaimId: id as never, yieldsToId: to, basis, noteCiphertext: 'enc:v1:by phone' });
+const declaration = (ctx: Ctx) => getEffectiveNomineeDeclaration(bindScopedDb(ctx.client), ctx.pid, ctx.cid);
+const gate = (ctx: Ctx, nameCheck?: 'waived_251') =>
+  assertClaimApprovable(bindScopedDb(ctx.client), ctx.pid, ctx.cid, toMemberId(ctx.mid), { approvingActorIds: [PA], step: 'final', ...(nameCheck ? { nameCheck } : {}) });
+const check = (ctx: Ctx, over: Parameters<typeof seedNomineeNameCheck>[3] = {}) =>
+  seedNomineeNameCheck(ctx.client, ctx.pid, ctx.cid, { reuseAccounts: true, contact: 'skip', ...over });
+const vote = (ctx: Ctx) =>
+  voteOnFrozenClaim(ctx.client, { claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome: 'approved', reasonCode: null, rationaleCiphertext: null, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
+const commit = async (ctx: Ctx) =>
+  (await commitCycleFreeze(ctx.client, { pariwarId: ctx.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' })).committedClaimIds;
+/** The helpline records the authorised person as the claimant — the block comes from their record, through the real writer. */
+const claimant = (ctx: Ctx, id: string, over: Record<string, unknown> = {}) => {
+  const db = bindScopedDb(ctx.client);
+  return writeClaimContact(db, {
+    surface: 'helpline', pariwarId: ctx.pid, claimCaseId: ctx.cid, actorId: HELPLINE, locale: 'hi', rows: [], agreed: true, crypto,
+    claimantBlock: { name: 'Meena', mobile: '+919800000001', address: 'Gaya', successionClaimId: id },
+    recordAgreement: async (deceased: string) =>
+      (
+        await db
+          .insert(schema.consentRecords)
+          .values({ subjectId: deceased as never, pariwarId: ctx.pid, consentType: 'claim_contact_agreement', consentArtifactRef: ctx.cid, grantedViaActor: 'staff_assisted', consentPayload: {}, grantedAt: new Date() })
+          .returning({ id: schema.consentRecords.consentId })
+      )[0]!.id,
+    ...over,
+  } as never);
+};
+async function refused(client: Client, fn: () => Promise<unknown>): Promise<Record<string, unknown>> {
+  await client.query('SAVEPOINT sc');
+  const err = await fn().then(
+    () => ({ name: 'SUCCEEDED' }),
+    (e: unknown) => e as Record<string, unknown>,
+  );
+  await client.query('ROLLBACK TO SAVEPOINT sc');
+  return err;
+}
+const why = async (client: Client, fn: () => Promise<unknown>) => (await refused(client, fn))['reason'];
+
+describe.skipIf(!hasDatabase)('Story 6.22c — payment on proof of succession (live DB)', { timeout: 30000 }, () => {
+  setupLiveDb();
+
+  it('⭐ AC13 — from `verifier_approved`, through a record, a paper, a trustee’s yes, the claimant, a check and a vote, to a COMMITTED claim', async () => {
+    const ctx = await nobodyLeft();
+    expect(await refused(ctx.client, () => gate(ctx))).toMatchObject({ reason: 'no_honest_nominee', review: null });
+    const id = await record(ctx);
+    // Recorded is ⛔ agreed.
+    expect(await why(ctx.client, () => gate(ctx))).toBe('no_honest_nominee');
+    await paper(ctx, id);
+    expect(await authorise(ctx, id)).toMatchObject({ status: 'authorised', replayed: false });
+    const d = await declaration(ctx);
+    expect(d).toMatchObject({ status: 'succession', emptiedBy: 'disqualification', successionClaimId: id, entries: [] });
+    expect((await getAuthorisedSuccessor(bindScopedDb(ctx.client), ctx.pid, ctx.cid))!.successionClaimId).toBe(id);
+    // The old check was about the person found — and the `-251` waiver does ⛔ skip it (DL15).
+    expect(await why(ctx.client, () => gate(ctx))).toBe('stale');
+    expect(await why(ctx.client, () => gate(ctx, 'waived_251'))).toBe('required_after_finding');
+    await check(ctx);
+    await gate(ctx);
+    await gate(ctx, 'waived_251');
+    // G13 — the stored claimant is still the person found.
+    expect(await refused(ctx.client, () => vote(ctx))).toMatchObject({ name: 'ClaimContactRequiredError', reason: 'claimant_details_missing' });
+    await claimant(ctx, id);
+    await vote(ctx);
+    expect(await commit(ctx)).toEqual([ctx.cid]);
+    expect(await stateOf(ctx.client, ctx.cid)).toBe('approved');
+  });
+
+  it('N5 — every OTHER conjunct still refuses a succession payment', async () => {
+    const ctx = await nobodyLeft();
+    const id = await record(ctx);
+    await paper(ctx, id);
+    await authorise(ctx, id);
+    await check(ctx);
+    await gate(ctx);
+    const without = async (sqlText: string) => {
+      await ctx.client.query('SAVEPOINT leg');
+      await ctx.client.query('RESET ROLE');
+      await ctx.client.query("SET LOCAL session_replication_role = 'replica'");
+      await ctx.client.query(sqlText, [ctx.cid]);
+      await ctx.client.query("SET LOCAL session_replication_role = 'origin'");
+      await enterAppScope(ctx.client, ctx.pid);
+      const err = await gate(ctx).then(() => 'SUCCEEDED', (e: unknown) => (e as Error).name);
+      await ctx.client.query('ROLLBACK TO SAVEPOINT leg');
+      return err;
+    };
+    expect(await without('DELETE FROM claim_death_certificate_reviews WHERE claim_case_id = $1')).toBe('DeathCertificateAcceptanceRequiredError');
+    expect(await without('DELETE FROM claim_nominee_bank_accounts WHERE claim_case_id = $1 AND account_rank = 2')).toBe('NomineeBankAccountsRequiredError');
+    expect(await without('DELETE FROM claim_ground_inspections WHERE claim_case_id = $1')).toBe('GroundInspectionRequiredError');
+    expect(await without('DELETE FROM claim_membership_checks WHERE claim_case_id = $1')).toBe('MembershipCheckRequiredError');
+    expect(
+      await without(
+        `INSERT INTO claim_fraud_investigation_steps (step_id, claim_case_id, pariwar_id, deceased_member_id, step, note_ciphertext, actor_id, actor_display)
+         SELECT gen_random_uuid(), claim_case_id, pariwar_id, deceased_member_id, 'flagged', 'enc:v1:x', 'x', 'X' FROM claims WHERE claim_case_id = $1`,
+      ),
+    ).toBe('FraudFlagOpenError');
+    // One payment per death.
+    const other = toClaimId(randomUUID());
+    await driveClaimTo(ctx.client, ctx.pid, other, ctx.mid, 'verifier_approved');
+    await ctx.client.query("SET LOCAL app.claim_state_writer = 'on'");
+    await ctx.client.query(`UPDATE claims SET current_state = 'approved' WHERE claim_case_id = $1`, [other]);
+    await ctx.client.query("SET LOCAL app.claim_state_writer = 'off'");
+    expect((await refused(ctx.client, () => gate(ctx)))['name']).toBe('DeathAlreadyFinallyApprovedError');
+  });
+
+  describe('AC11 — who may be recorded, and when', () => {
+    it('TR3 — ⛔ while an honest nominee stands, and ⛔ on a set the DETERMINATION emptied (row 6-22h)', async () => {
+      const ctx = await nobodyLeft({ found: false });
+      expect(await reasonOf(record(ctx))).toBe('honest_nominee_stands');
+      const { seedNomineeDetermination } = await import('../_helpers.js');
+      const { rows } = await ctx.client.query<{ v: string }>('SELECT version_id::text AS v FROM member_nominee_versions WHERE member_id = $1', [ctx.mid]);
+      await seedNomineeDetermination(ctx.client, ctx.pid, ctx.cid, { certificateDate: '2026-01-01', marks: rows.map((r) => ({ versionId: r.v, mark: 'discarded' as const })) });
+      expect((await declaration(ctx)).emptiedBy).toBe('determination');
+      expect(await reasonOf(record(ctx))).toBe('no_finding');
+    });
+
+    it('the tick is required, a replay writes ⛔, an id used otherwise is `id_conflict`', async () => {
+      const ctx = await nobodyLeft();
+      expect(await reasonOf(record(ctx, { confirmedNotAPersonFound: false }))).toBe('not_confirmed');
+      const id = await record(ctx);
+      expect(await record(ctx, { successionClaimId: id })).toBe(id);
+      expect((await ctx.client.query('SELECT 1 FROM claim_succession_claims WHERE claim_case_id = $1', [ctx.cid])).rowCount).toBe(1);
+      expect(await reasonOf(record(ctx, { successionClaimId: id, actorId: randomUUID() }))).toBe('id_conflict');
+    });
+
+    it('⭐ DL8 — a later paper ⛔ replaces an earlier one; ⛔ more papers once answered', async () => {
+      const ctx = await nobodyLeft();
+      const id = await record(ctx);
+      const proofId = claimSuccessionProofId(randomUUID());
+      await paper(ctx, id, { proofId });
+      expect(await paper(ctx, id, { proofId })).toMatchObject({ replayed: true });
+      await paper(ctx, id);
+      expect((await ctx.client.query('SELECT 1 FROM claim_succession_proofs WHERE succession_claim_id = $1', [id])).rowCount).toBe(2);
+      await decline(ctx, id);
+      expect(await reasonOf(paper(ctx, id))).toBe('not_waiting');
+    });
+  });
+
+  describe('AC11 — who may agree', () => {
+    it('PQ4 (a) (ruled A): a Trustee Panel member of THIS Pariwar with ⛔ part in the finding, its review or the record; ⛔ a Super Admin', async () => {
+      const ctx = await nobodyLeft();
+      const id = await record(ctx);
+      await paper(ctx, id);
+      await ctx.client.query('RESET ROLE');
+      const { tx } = getTx();
+      const sa = await seedRoleGrant(tx, ctx.pid, { role: 'super_admin', scopeDimension: 'global', scopeValue: null });
+      for (const userId of [RAISER, FINDER, HELPLINE]) await seedRoleGrant(tx, ctx.pid, { userId, role: 'trustee_panel', scopeDimension: 'pariwar', scopeValue: ctx.pid });
+      const elsewhere = await seedRoleGrant(tx, randomUUID(), { role: 'trustee_panel', scopeDimension: 'pariwar', scopeValue: ctx.pid });
+      await enterAppScope(ctx.client, ctx.pid);
+      expect(await reasonOf(authorise(ctx, id, { actorId: sa }))).toBe('not_trustee');
+      expect(await reasonOf(authorise(ctx, id, { actorId: elsewhere }))).toBe('not_trustee');
+      expect(await reasonOf(authorise(ctx, id, { actorId: RAISER }))).toBe('trustee_had_a_part');
+      expect(await reasonOf(authorise(ctx, id, { actorId: FINDER }))).toBe('trustee_had_a_part');
+      expect(await reasonOf(authorise(ctx, id, { actorId: HELPLINE }))).toBe('trustee_had_a_part'); // recorded the person
+      expect((await authorise(ctx, id)).status).toBe('authorised');
+    });
+
+    it('…and ⛔ the trustee who decided the review ("with only one, a claim that had a review waits")', async () => {
+      const ctx = await nobodyLeft({ found: false });
+      const r = await raise(ctx);
+      await found(ctx, r.investigationId);
+      await told(ctx, r.investigationId, r.rootVersionId);
+      const id = await record(ctx);
+      await paper(ctx, id);
+      expect(await refused(ctx.client, () => authorise(ctx, id))).toMatchObject({ reason: 'review_running', reviewEndsOn: expect.stringMatching(/^\d{4}-/) as unknown });
+      await asked(ctx, r.investigationId, r.rootVersionId);
+      expect(await why(ctx.client, () => authorise(ctx, id))).toBe('review_undecided');
+      await review(ctx, r.investigationId, r.rootVersionId, 'upheld', ctx.trustee);
+      expect(await reasonOf(authorise(ctx, id))).toBe('trustee_had_a_part');
+      const second = await seedTrustee(ctx.client, ctx.pid);
+      expect((await authorise(ctx, id, { actorId: second })).status).toBe('authorised');
+    });
+
+    it('⛔ without a paper, ⛔ without a written reason, ⛔ while a doubt about a nominee is open', async () => {
+      const ctx = await nobodyLeft();
+      const id = await record(ctx);
+      expect(await reasonOf(authorise(ctx, id))).toBe('no_proof');
+      await paper(ctx, id);
+      expect(await reasonOf(authorise(ctx, id, { noteCiphertext: ' ' }))).toBe('missing_note');
+      expect(await reasonOf(decline(ctx, id, { toldMissingCiphertext: '' }))).toBe('missing_told_missing');
+    });
+
+    it('PQ4 (d) (ruled A) / `-651`: declined ⇒ told what was missing, and may be recorded AGAIN with more papers', async () => {
+      const ctx = await nobodyLeft();
+      const id = await record(ctx);
+      await paper(ctx, id);
+      expect((await decline(ctx, id)).status).toBe('declined');
+      expect((await decline(ctx, id)).replayed).toBe(true);
+      expect(await reasonOf(authorise(ctx, id))).toBe('already_declined');
+      const again = await record(ctx);
+      await paper(ctx, again);
+      expect((await authorise(ctx, again)).status).toBe('authorised');
+    });
+  });
+
+  describe('PQ4 (c) (ruled A) — one person is paid; relatives who disagree wait', () => {
+    it('a second person coming forward refuses the yes until they agree, or a court’s paper decides', async () => {
+      const ctx = await nobodyLeft();
+      const [one, two, three] = [await record(ctx), await record(ctx), await record(ctx)];
+      await paper(ctx, one);
+      expect(await why(ctx.client, () => authorise(ctx, one))).toBe('relatives_disagree');
+      await gaveWay(ctx, two, one);
+      expect(await why(ctx.client, () => authorise(ctx, one))).toBe('relatives_disagree');
+      await gaveWay(ctx, three, one, 'court_paper');
+      expect((await gaveWay(ctx, three, one, 'court_paper')).replayed).toBe(true);
+      expect(await reasonOf(gaveWay(ctx, three, two))).toBe('already_gave_way');
+      expect((await authorise(ctx, one)).status).toBe('authorised');
+      expect(await reasonOf(authorise(ctx, two))).toBe('another_authorised');
+    });
+
+    it('⭐ someone who comes forward AFTER the yes holds the approval AND the commit, until they give way', async () => {
+      const ctx = await nobodyLeft();
+      const one = await record(ctx);
+      await paper(ctx, one);
+      await authorise(ctx, one);
+      await check(ctx);
+      await claimant(ctx, one);
+      const two = await record(ctx);
+      expect(await refused(ctx.client, () => vote(ctx))).toMatchObject({ name: 'NomineeFindingWaitError', wait: { reason: 'relatives_disagree' } });
+      await gaveWay(ctx, two, one);
+      await vote(ctx);
+      const three = await record(ctx);
+      expect(await commit(ctx)).toEqual([]);
+      expect(await stateOf(ctx.client, ctx.cid)).toBe('state_trustee_approved');
+      await gaveWay(ctx, three, one);
+      expect(await commit(ctx)).toEqual([ctx.cid]);
+    });
+  });
+
+  describe('AC13 — taking a yes back (PQ4 (d), ruled A)', () => {
+    it('before the vote: the check goes stale, the claim has nobody to pay, and a NEW yes can follow', async () => {
+      const ctx = await nobodyLeft();
+      const one = await record(ctx);
+      await paper(ctx, one);
+      await authorise(ctx, one);
+      await check(ctx);
+      const w = await withdraw(ctx, one);
+      expect(w).toMatchObject({ status: 'withdrawn', movedBackClaimIds: [] });
+      expect(await why(ctx.client, () => gate(ctx))).toBe('no_honest_nominee');
+      // AC15 — an authorise retried after the withdrawal is refused, ⛔ answered "authorised".
+      expect(await reasonOf(authorise(ctx, one))).toBe('already_withdrawn');
+      expect((await withdraw(ctx, one)).replayed).toBe(true);
+      const again = await record(ctx);
+      await paper(ctx, again);
+      await authorise(ctx, again);
+      expect(await why(ctx.client, () => gate(ctx))).toBe('stale');
+    });
+
+    it('⭐ after the vote: back to `verifier_approved` with the vote superseded, and a new yes carries it to payment', async () => {
+      const ctx = await nobodyLeft();
+      const one = await record(ctx);
+      await paper(ctx, one);
+      await authorise(ctx, one);
+      await check(ctx);
+      await claimant(ctx, one);
+      await vote(ctx);
+      expect((await withdraw(ctx, one)).movedBackClaimIds).toEqual([ctx.cid]);
+      expect(await stateOf(ctx.client, ctx.cid)).toBe('verifier_approved');
+      const [event] = await eventsOf(ctx.client, ctx.cid, 'claim.succession_authorisation_withdrawn');
+      expect(event!.payload).toMatchObject({ succession_claim_id: one, from_state: 'state_trustee_approved', to_state: 'verifier_approved' });
+      expect(JSON.stringify(event)).not.toMatch(/Meena|note|back/);
+      expect(await commit(ctx)).toEqual([]);
+      const two = await record(ctx, { nameCiphertext: 'enc:v1:Ravi' });
+      await paper(ctx, two);
+      await authorise(ctx, two);
+      await check(ctx);
+      expect(await refused(ctx.client, () => vote(ctx))).toMatchObject({ reason: 'claimant_details_missing' });
+      await claimant(ctx, two, { claimantBlock: { name: 'Ravi', mobile: '+919800000002', address: 'Gaya', successionClaimId: two } });
+      await vote(ctx);
+      expect(await commit(ctx)).toEqual([ctx.cid]);
+      expect(await reasonOf(withdraw(ctx, two))).toBe('claim_committed');
+    });
+  });
+
+  it('⭐ N6 / DL8 — ANY change to the declaration voids a yes for good, though nobody stands again; the way on is a new record', async () => {
+    const ctx = await nobodyLeft();
+    const one = await record(ctx);
+    await paper(ctx, one);
+    await authorise(ctx, one);
+    const { seedNomineeDetermination } = await import('../_helpers.js');
+    await seedNomineeDetermination(ctx.client, ctx.pid, ctx.cid); // determined again: the same people, a new determination
+    expect(await declaration(ctx)).toMatchObject({ status: 'empty', emptiedBy: 'disqualification', successionClaimId: null });
+    expect(await why(ctx.client, () => gate(ctx))).toBe('no_honest_nominee');
+    expect(await reasonOf(authorise(ctx, one))).toBe('authorisation_void');
+    expect(await reasonOf(withdraw(ctx, one))).toBe('authorisation_void');
+    const two = await record(ctx);
+    await paper(ctx, two);
+    expect((await authorise(ctx, two)).status).toBe('authorised');
+    const { rows } = await ctx.client.query<{ v: boolean }>('SELECT voided_at IS NOT NULL AS v FROM claim_succession_claims WHERE succession_claim_id = $1', [one]);
+    expect(rows[0]!.v).toBe(true);
+  });
+
+  it('⭐ a review that CLEARS the nominee ends a succession route: they stand, the yes is void, and the claimant can be them again', async () => {
+    const ctx = await nobodyLeft({ found: false });
+    const r = await raise(ctx);
+    await found(ctx, r.investigationId);
+    await told(ctx, r.investigationId, r.rootVersionId);
+    await asked(ctx, r.investigationId, r.rootVersionId);
+    const one = await record(ctx);
+    const other = await seedTrustee(ctx.client, ctx.pid);
+    await review(ctx, r.investigationId, r.rootVersionId, 'set_aside', other);
+    await paper(ctx, one);
+    expect(await reasonOf(authorise(ctx, one))).toBe('honest_nominee_stands');
+    await check(ctx);
+    await vote(ctx);
+    expect(await commit(ctx)).toEqual([ctx.cid]);
+  });
+
+  describe('AC14 — every consumer has an arm', () => {
+    it('contact: ⛔ nominee is offered; ⛔ anybody but the authorised person can be the claimant; reminders go to them', async () => {
+      const ctx = await nobodyLeft();
+      const db = bindScopedDb(ctx.client);
+      // Before a yes: the person found is ⛔ offered, and ⛔ reminded.
+      expect((await readClaimContactPresence(db, ctx.pid, ctx.cid))!.nominees).toEqual([]);
+      expect(await readCertificateRecipients(db, ctx.pid, ctx.cid)).toMatchObject({ cannotRemind: 'nominee_withheld', people: [] });
+      expect(await readCorrectionRecipients(db, ctx.pid, ctx.cid)).toMatchObject({ cannotRemind: 'undetermined', people: [] });
+      expect(await resolveClaimNomineeRecipient(db, ctx.pid, ctx.mid as never)).toEqual({ kind: 'none', because: 'survivor' });
+      const one = await record(ctx);
+      await paper(ctx, one);
+      await authorise(ctx, one);
+      expect(await refused(ctx.client, () => claimant(ctx, one, { claimantBlock: { name: 'Someone', mobile: '+919800000009', address: 'x' } }))).toMatchObject({ code: 'nominee_set_mismatch' });
+      expect(await readCorrectionRecipients(db, ctx.pid, ctx.cid)).toMatchObject({ cannotRemind: 'no_contact_record' });
+      await claimant(ctx, one);
+      expect(await readClaimContactPresence(db, ctx.pid, ctx.cid)).toMatchObject({ missing: null, successionClaimId: one, claimantSide: 'claimant' });
+      expect((await readCorrectionRecipients(db, ctx.pid, ctx.cid)).people.map((p) => p.personKey)).toEqual(['claimant']);
+      expect((await readCertificateRecipients(db, ctx.pid, ctx.cid)).people.map((p) => p.personKey)).toEqual(['claimant']);
+    });
+  });
+
+  it('AC9 / N8 — the work-list, at every point of the way', async () => {
+    const ctx = await nobodyLeft({ found: false });
+    const kinds = async () => (await listNomineeWork(bindScopedDb(ctx.client), ctx.pid)).items.map((i) => i.kind);
+    expect(await kinds()).toEqual([]);
+    const r = await raise(ctx);
+    expect(await kinds()).toEqual(['decide']);
+    await found(ctx, r.investigationId);
+    expect(await kinds()).toEqual(['tell']);
+    await told(ctx, r.investigationId, r.rootVersionId);
+    // The days run: nobody has anything to do, and ⛔ the helpline is sent to look for a successor.
+    expect(await kinds()).toEqual([]);
+    await asked(ctx, r.investigationId, r.rootVersionId);
+    expect(await kinds()).toEqual(['review']);
+    await review(ctx, r.investigationId, r.rootVersionId, 'upheld', ctx.trustee);
+    expect(await kinds()).toEqual(['find_successor']);
+    const one = await record(ctx);
+    expect(await kinds()).toEqual(['authorise']);
+    await paper(ctx, one);
+    await authorise(ctx, one, { actorId: await seedTrustee(ctx.client, ctx.pid) });
+    expect(await kinds()).toEqual([]);
+  });
+});

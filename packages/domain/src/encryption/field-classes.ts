@@ -126,6 +126,13 @@ export const CLAIM_FRAUD_INVESTIGATION_FIELD_CLASS = 'claim_fraud_investigation'
 export const CLAIM_NOMINEE_INVESTIGATION_FIELD_CLASS = 'claim_nominee_investigation';
 
 /**
+ * ⭐ NEW (Story 6.22c, DL8) — the Tier-1 class of a person recorded for a payment on proof of succession: their name, mobile and address, every
+ * note and the line read out to them (`claim_succession_claims`), and the storage key of each paper (`claim_succession_proofs`). ⚠ A NON-member's
+ * data. Keys on the claim's REAL `pariwarId`. Declared ONCE here. ⛔ Never re-declare it.
+ */
+export const CLAIM_SUCCESSION_FIELD_CLASS = 'claim_succession';
+
+/**
  * ⭐ NEW (Story 6.22d, DL1) — the fraud register BAN's Tier-1 field class: the reasons written at each ban step (the Pariwar
  * Admin's referral, the trustee's imposition or decline, the Super Admin's lift — `fraud_register_ban_steps.rationale_ciphertext`).
  * Keys on the ban's ORIGIN `pariwarId` (every step is written there); matches `piiColumn(1, FRAUD_REGISTER_BAN_FIELD_CLASS)`.

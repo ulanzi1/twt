@@ -35,6 +35,7 @@ import {
 } from './errors.js';
 import type { ClaimEventActor } from './events.js';
 import { getEffectiveNomineeDeclaration } from './nominee-effective.js';
+import { closingHandoverOn } from './nominee-handover.js';
 import {
   type FoundPerson,
   type NomineeInvestigation,
@@ -314,7 +315,8 @@ export async function recordNomineeFinding(client: pg.PoolClient, input: RecordN
   let moved: readonly ClaimId[];
   const nomineeVersionId = standing?.versionId ?? inv.raisedVersionId;
   try {
-    const recorded = await recordNomineeDisqualificationFinding(client, {
+    // ⭐ DL9 — if the filing code goes to this person today, the step-up it opened and every unused code end in THIS transaction.
+    const recorded = await closingHandoverOn(client, input.pariwarId, act.claim.deceasedMemberId, inv.raisedRootVersionId, () => recordNomineeDisqualificationFinding(client, {
       claimCaseId: own.claimCaseId,
       pariwarId: input.pariwarId,
       findingId: input.findingId,
@@ -323,7 +325,7 @@ export async function recordNomineeFinding(client: pg.PoolClient, input: RecordN
       actorDisplay: input.actorDisplay,
       actor: input.actor,
       ...(input.auditId !== undefined ? { auditId: input.auditId } : {}),
-    });
+    }));
     // Nothing recorded under this step id, yet the finding id exists: it belongs to something else.
     if (recorded.replayed) throw act.refuse('step_conflict', 'that finding id is already used');
     moved = recorded.movedBackClaimIds;
@@ -391,14 +393,20 @@ export async function answerNomineePerson(client: pg.PoolClient, input: AnswerNo
   if (!person || !person.unansweredFindingIds.includes(inv.findingId)) {
     throw act.refuse('nothing_to_answer', 'nobody is waiting to be told apart from the person found');
   }
-  await insertStep(act, input, {
-    investigationId: inv.investigationId,
-    claimCaseId: inv.claimCaseId,
-    step,
-    nomineeVersionId: person.versionId,
-    rootVersionId: person.rootVersionId,
-    noteCiphertext: input.noteCiphertext,
-  });
+  const record = async () => {
+    await insertStep(act, input, {
+      investigationId: inv.investigationId,
+      claimCaseId: inv.claimCaseId,
+      step,
+      nomineeVersionId: person.versionId,
+      rootVersionId: person.rootVersionId,
+      noteCiphertext: input.noteCiphertext,
+    });
+    return { replayed: false };
+  };
+  // ⭐ DL9 — a "same person" answer names a person as much as the finding did.
+  if (step === 'version_same_person') await closingHandoverOn(client, input.pariwarId, act.claim.deceasedMemberId, person.rootVersionId, record);
+  else await record();
   if (step === 'version_different_person') return resultOf(inv, input.stepId, step, person.rootVersionId, null, [], false);
   const moved = await appendStepBackToDeath(client, {
     pariwarId: input.pariwarId,

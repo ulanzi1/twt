@@ -28,6 +28,7 @@ import {
   type CertificateNumberHash,
   type CertificatePerson,
   type CertificatePersonState,
+  type CertificateCannotRemindReason,
   type CertificateRecipients,
   type CertificateRunView,
   NEVER_REENTERS,
@@ -347,7 +348,7 @@ export type BeginCertificateFamilySendResult =
    * ⛔ No send and ⛔ no record (the catch-up sends the latest missed slot later): the run is PAUSED (CR5), or the family
    * cannot be reminded (CR6 — ⛔ no contact record / an agreement ⛔ live), or the row is final / held by another job.
    */
-  | { readonly kind: 'noop'; readonly reason: 'paused' | 'no_contact_record' | 'agreement_not_live' | 'already_final' | 'held_by_other' };
+  | { readonly kind: 'noop'; readonly reason: 'paused' | CertificateCannotRemindReason | 'already_final' | 'held_by_other' };
 
 /**
  * The person's version (or the claimant's ciphertext) moved between the pre-lock hash and the lock — the hash is about

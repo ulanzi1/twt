@@ -138,7 +138,11 @@ export function createClaimsHandlers(deps: AppDeps) {
       const body = request.body as HandoverOtpVerifyRequest;
       const { memberIdStr, pariwarIdStr } = memberCtx(request);
       // No scope tx needed — the OTP pool + elevation are GLOBAL carve-out tables (deps.pool).
-      const outcome = await verifyHandoverOtp(deps, { deceasedMemberId: ids.memberId(memberIdStr) }, body.code);
+      const outcome = await verifyHandoverOtp(
+        deps,
+        { deceasedMemberId: ids.memberId(memberIdStr), pariwarId: ids.pariwarId(pariwarIdStr) },
+        body.code,
+      );
       emitAuthAudit(
         deps,
         request,

@@ -1779,6 +1779,20 @@
       "when": 1798001040000,
       "tag": "0254_claim-nominee-investigation-steps",
       "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1798001100000,
+      "tag": "0255_memorial-handover-survivor",
+      "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "7",
+      "when": 1798001160000,
+      "tag": "0256_claim-succession",
+      "breakpoints": true
     }
   ]
 }

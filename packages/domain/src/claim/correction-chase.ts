@@ -618,8 +618,12 @@ export async function readCorrectionRecipients(
     people: [],
     contactLocale: locale,
   });
-  if (payeeOfDeclaration(effective.status) !== 'nominees') return none('undetermined');
+  const payee = payeeOfDeclaration(effective.status);
+  if (payee === 'nobody') return none('undetermined');
   if (snapshot.contact === null) return none('no_contact_record');
+  // ⭐ Story 6.22c (AC14) — a succession payment: the ONE person to reach is the one a trustee agreed to pay, recorded as the claimant. Until the
+  // helpline has recorded them there, ⛔ whoever was the claimant before (often the person found).
+  if (payee === 'authorised_person' && snapshot.contact.claimantSuccessionClaimId !== effective.successionClaimId) return none('no_contact_record');
   const agreement = await readClaimContactAgreementState(db, pariwarId, snapshot.contact.agreementConsentId);
   if (agreement !== 'live') return none('agreement_not_live');
 

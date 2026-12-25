@@ -42,7 +42,7 @@ export const CERTIFICATE_REMINDER_PAUSE_REASONS = ['outside_window', 'certificat
  * has no contact record at all; `agreement_not_live` — the contact record exists but its agreement to be contacted
  * (the consent record) isn't `live` (e.g. revoked).
  */
-export const CERTIFICATE_REMINDER_CANNOT_REMIND = ['no_contact_record', 'agreement_not_live'] as const;
+export const CERTIFICATE_REMINDER_CANNOT_REMIND = ['no_contact_record', 'agreement_not_live', 'nominee_withheld'] as const;
 /** A person's SMS state (the domain's `CertificatePersonSmsState`). */
 export const CERTIFICATE_REMINDER_SMS_STATES = [
   'not_yet_reminded',

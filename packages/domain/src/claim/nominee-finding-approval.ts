@@ -6,7 +6,9 @@
 //   1. `nominee_investigation_open` — a doubt is raised and ⛔ decided;
 //   2. `nominee_person_unconfirmed` — ⛔ human has said whether somebody standing is the person found;
 //   3. `nominee_review_period`      — the person found has ⛔ been told yet, or may still ask (`endsOn` = the last day);
-//   4. `nominee_review_undecided`   — they asked, and ⛔ trustee has decided.
+//   4. `nominee_review_undecided`   — they asked, and ⛔ trustee has decided;
+// and, once a trustee has agreed to pay a person who proved succession (Q4 (c) A: *"If the relatives disagree, the claim waits"*):
+//   5. `relatives_disagree`         — a second person has come forward and ⛔ given way.
 // A denial, an escalation, a route to R9 and a return ⛔ never wait. The days end BY THE CLOCK, ⛔ by a job.
 //
 // ⭐ Read by (Pariwar, deceased member), ⛔ by claim (DL16; Q7 A): an investigation on a REFUSED claim still holds the claim filed after it.
@@ -264,7 +266,29 @@ export async function readNomineeFindingWait(
     const waitsOn = await readNomineeDecisionWaitsOn(db, pariwarId, deceasedMemberId, raiser);
     return { reason: 'nominee_person_unconfirmed', endsOn: null, waitsOn };
   }
-  return reviewWait(investigations);
+  const review = reviewWait(investigations);
+  if (review !== null || declaration.successionClaimId === null) return review;
+  return (await haveRelativesDisagreed(db, pariwarId, claimCaseId, declaration.successionClaimId))
+    ? { reason: 'relatives_disagree', endsOn: null, waitsOn: null }
+    : null;
+}
+
+/**
+ * ⭐ PQ4 (c) (ruled A), and the build reading BigDev confirmed: a second person coming forward is enough for "disagree". TRUE while ANOTHER
+ * person recorded on the claim is live (`recorded`) and has ⛔ been marked as giving way to `successionClaimId`.
+ */
+export async function haveRelativesDisagreed(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId, successionClaimId: string): Promise<boolean> {
+  const result = await db.execute<{ others: boolean }>(sql`
+    SELECT EXISTS (
+      SELECT 1 FROM claim_succession_claims rd_s
+       WHERE rd_s.pariwar_id = ${pariwarId}
+         AND rd_s.claim_case_id = ${claimCaseId}
+         AND rd_s.succession_claim_id <> ${successionClaimId}::uuid
+         AND rd_s.status = 'recorded'
+         AND rd_s.yields_to_id IS DISTINCT FROM ${successionClaimId}::uuid
+    ) AS others
+  `);
+  return result.rows?.[0]?.others === true;
 }
 
 /** The review's half alone — for the gate's `no_honest_nominee` refusal. */
@@ -319,6 +343,10 @@ export async function hasNomineeChangeSinceApproval(
                    FROM claim_nominee_investigation_steps ns_s
                   WHERE ns_s.pariwar_id = ${pariwarId} AND ns_s.deceased_member_id = ${deceasedMemberId}
                     AND ns_s.step = 'version_same_person' AND ns_s.acted_at > approved.at)
+      OR EXISTS (SELECT 1
+                   FROM claim_succession_claims ns_w
+                  WHERE ns_w.pariwar_id = ${pariwarId} AND ns_w.deceased_member_id = ${deceasedMemberId}
+                    AND ns_w.withdrawn_at > approved.at)
     ) AS newer
       FROM approved
   `);

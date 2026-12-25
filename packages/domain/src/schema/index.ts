@@ -224,6 +224,8 @@ export * from './claim_death_certificate_reviews.js';
 export * from './claim_fraud_investigation_steps.js';
 // Story 6.22c (DL2) — the investigation of a NOMINEE: one append-only row per step (migration 0254).
 export * from './claim_nominee_investigation_steps.js';
+// Story 6.22c (DL8) — a person recorded for a payment on proof of succession, and their papers (migration 0256).
+export * from './claim_succession.js';
 // Story 6.22d (0241) — the fraud register's BAN record: the ban (one per guilty finding, written in its ORIGIN Pariwar), its
 // append-only steps (referred → imposed | declined → lifted) and its keys (the memberships the ban ended + a mobile FLAG). Read
 // in the origin Pariwar OR in a Pariwar one of its keys names; written in the origin only.

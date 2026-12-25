@@ -614,6 +614,7 @@ a fresh database the API route spec 48 / 48 (the look-back leg red with the wide
 Chrome (made-up data): the section, the two steps of a confirmed claim in a district with a second District Admin, and a claim moving
 into the section when confirmed from its row. ⛔ `ci:local` not re-run. ⚠ The two new screen lines ("Deaths you confirmed", "you
 confirmed on") are the author's, ⛔ approved yet.*
+  *Appended 2026-12-25:* both APPROVED by BigDev (*"fine"* — `2026-12-25-638`, dated line).
 
 ## Dev Notes
 

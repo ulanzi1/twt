@@ -17347,3 +17347,14 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
   home cards.
 - **13.7-Q1 (saved, ⛔ asked — BigDev, 2026-12-25)** — may a REMOVED member invite at all? `-584` item 3 does not name inviting; today they keep the message without
   a link. Moot once `termination_access_block` is on. Trigger: BigDev puts it to the Panel, or the flag's flip.
+
+## Deferred from: code review of 13-7-invite-share-sheet-with-v1-caps-fr-87-v1-m-promotion.md (2026-12-25, round 2, full, `b340da8be..63eaad55a`)
+
+- **13.7-CR2-W1** — home card (b)'s *Invite* button (`apps/mobile/components/workplace/InviteColleaguesCard.tsx`) keeps a fixed `height={56}` and a string child, the
+  construction round 1's R2 replaced on the invite landing (AC11: a label must wrap). Pre-existing (Story 6.36c); 13.7 changed only its `onPress`. The Hindi label is short and
+  the card was ⛔ seen on a device. Trigger: the next change to the home cards (with 13.7-C5).
+- **13.7-CR2-O1 (seen ONCE, ⛔ reproduced — review round 2's emulator pass, 2026-12-25)** — straight after the phone's font size was switched 1× → 2× with the app
+  running (the invite screen open, after four SMS composers and three browser tabs) and the screen was opened again by its address, it stayed on its spinner with the
+  three buttons dimmed for more than 15 s — AC6 allows 3. A clean launch at 2× was right, and three later tries were right (a live switch from Home; a live switch with the
+  screen open; a second screen opened on top). The device log shows the font change stopping and restarting the React surface; the cause is ⛔ established, and whether it
+  is this screen's or the app's on any such restart is ⛔ known. Trigger: Story 13.8's device pass on the invite screens (try the live font switch first), or a second sighting.

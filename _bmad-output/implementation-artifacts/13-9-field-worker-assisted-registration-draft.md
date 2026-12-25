@@ -1,0 +1,784 @@
+---
+baseline_commit: 7ed130ad4
+---
+
+<!--
+v1.0 - created 2026-12-25 by bmad-create-story, on branch `story/13-9-field-worker-assisted-registration-draft` in its own worktree
+(`.claude/worktrees/13-9-assisted-registration-draft`), cut from `origin/main` `59edbdc04` after `git fetch origin`.
+
+v1.1 - 2026-12-25, `bmad-create-story validate 13.9`: three fresh-context read-only verifiers (server; governance; apps) plus the author's own
+pass; BigDev: "all". The branch was moved forward to `origin/main` `7ed130ad4` first (Story 3.20 landed DURING the pass).
+
+TWO FACTS, KEPT APART: (1) the pin `7ed130ad4` is an ancestor of HEAD (durable); (2) the code claims below were read at `59edbdc04` on
+2026-12-25 and the 3.20 surfaces re-read at `7ed130ad4` (perishable - re-check each F by FUNCTION at Task 0.1 after
+`git diff --name-only 7ed130ad4..origin/main -- packages apps scripts`).
+
+ADDRESSING RULE: never cite a line number into `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` or the roster. Decisions by id
+and item, deferred work by item id, the ledger by row key, the roster by row and leg. Code is cited by function; a `:line` is a hint.
+
+NUMBER FLOORS (2026-12-25, over every local branch, remote ref AND the uncommitted files of every worktree - re-take before each commit;
+the later lander renumbers):
+- decision >= `-640` (`-636` on main; up to `-639` on 6-22f, unmerged)
+- migration >= `0250` (`0248` on main; `0249` COMMITTED on 6-22f)
+- roster row >= 78 (77 is Story 3.20's, claimed in its story text, not yet appended at the pin)
+- `PERMISSION_CATALOG_VERSION` 77 on main, 78 on 6-22f: this story's is >= 79 if 6-22f lands first
+- DLT templates 27 (hi) / 28 (en); 26 is the last on every ref
+- ledger letter `2026-12-25t` or later (`r` and `s` are this story's)
+-->
+
+# Story 13.9: A Field Worker Starts a Registration; the Person Reviews and Submits It `[SURFACE]`
+
+Status: ready-for-dev
+
+> **Ready to START, not ready to BUILD.** Task 0 comes first. BigDev answers QE1-QE16 and approves the text message's words; the Panel is
+> asked PQ1-PQ14. No code before the QE answers are recorded as a decision and committed alone.
+
+## What this story is, in one paragraph
+
+A signed-in field worker, sitting with a teacher, types the teacher's mobile number and fills in their name, date of birth, workplace,
+designation and nominees, and photographs their PAN card, masked Aadhaar and face. That is saved as a **draft**. A draft is not a member and
+grants nothing. The teacher gets one text naming the worker. When they sign in on their own phone, with their own code, they see who started
+the draft and either continue or press **"This wasn't me"**, which deletes it at once and tells the District Admin. If they continue, the
+joining screens they already have open filled in, with "This wasn't me" on every joining step; they check or change each one, answer the health
+questions themselves, tick every agreement themselves, and press Submit. A draft nobody finishes is deleted 30 days after it was started.
+
+## Read first: where the epic text is out of date
+
+`epics.md` Story 13.9 keeps its original criteria "as written", with rulings placed above them. **Follow the rulings:**
+
+| The epic's criteria say | Build this instead | Why |
+|---|---|---|
+| The worker enters "health answers" | The worker's app has no health question, field or endpoint | `-516` Q1 C and consequence 2 |
+| (nothing about a text) | One text to the person when a draft is started | `-522` D2 A, homed here by `-523` item 3 |
+| (nothing about refusing it) | "This wasn't me" deletes at once and tells the District Admin | `-522` D2 A |
+| "a fixed period (the Panel's; proposed 30 days)" | 30 days | `-516` Q2 A |
+| "if Story 3.17's switch is on" | "while the joining fee is optional" (`joining_fee_required` is OFF) | the epic's own 2026-11-28 note |
+| "Needs Story 13.3" | Needs `13-3a` and `13-3b` - both landed | `-554` |
+| (nothing about designation) | The draft asks designation, REQUIRED, in the words 3.20 shipped (landed, `7ed130ad4`) | `-633` Q2 A and its dated line (Q4 B); `-634` |
+| "the worker sees only the qualification status (FR-53)" | The existing people list and its joining checklist, unchanged. Never the first contribution | `-579` Q1 A (widens Q3 A), `-578` Q2 C |
+| "only Submit makes them a member" | True of **membership**. The `members` ROW exists from sign-in (F1) | code |
+
+## Names at a glance
+
+| Name | Meaning |
+|---|---|
+| **draft** | One `registration_drafts` row and its photos. Never a `members` row |
+| **undecided** | Started by the worker; the person has not yet continued or refused |
+| **accepted** | The person pressed Continue on their own phone. The worker can no longer change it. The person can still press "This wasn't me" until Submit |
+| **stopped** | The worker stopped it after a text went, or may have gone, to the person. Name, contents and photos are deleted; a bare row (worker, number, dates) stays until the person ends it or day 30, so "This wasn't me" still works (QE6) |
+| **expired** | `expires_at` has passed but the hourly job has not run yet. Every read and lock treats it as gone (AC12) |
+| **gone** | Deleted: refused, purged, submitted, erased, or stopped before its text went out. No draft is ever kept closed WITH contents |
+| **section** | `details` (name, date of birth), `workplace`, `designation`, `nominees`, and the photos `pan_card`, `aadhaar_masked`, `selfie` |
+| **adopt** | The person's own act that turns a drafted section into their real data, through the route self-signup already uses |
+| **the switch** | `REGISTRATION_DRAFTS_ENABLED`, off by default (QE12) |
+
+## Story
+
+As a **field worker**,
+I want **to fill in a person's registration with them and photograph their documents**,
+so that **they only have to check it, answer the health questions, agree, pay (or not, while the fee is optional) and press Submit on their
+own phone.**
+
+As a **person someone has started a registration for**,
+I want **to be told who started it and to be able to end it at once**,
+so that **nobody can put my details into the Trust without my knowing.**
+
+## Policy meaning (AI-10-1)
+
+**This story introduces no predicate that gates a member's access to a benefit.** Who may join, who is covered and from when are unchanged:
+the lock-in gate, the fee rule and the identity check are the ones self-signup uses. Four new predicates gate the TOOL, not a benefit:
+
+- *May this worker start a draft?* In the person's terms: *"A field worker who is not currently active cannot start a registration for you."*
+- *May a draft be started for this number?* In the person's terms: *"If your number is already a member's or a field worker's, nobody can
+  start a new registration on it; you sign in yourself."* (Also anyone who has signed in once and not finished - PQ10.)
+- *Is this Pariwar open?* In the person's terms: *"A field worker can start a registration only in the Pariwar this app signs people up to."*
+- *Has the worker reached the limit?* In the person's terms: *"A field worker can start only a set number of registrations a day; you can
+  always join by yourself."*
+
+The disclosure, in the person's terms (from `-516`, `-522`): *"A field worker may fill in your registration - your details, workplace,
+designation, nominees and photos of your ID cards - but never your health answers. You get one text naming them. Nothing is final until you
+check it, agree and press Submit on your own phone. Until you press Submit you can press "This wasn't me" and what they filled in is deleted
+at once; if you never finish, what they filled in is deleted after 30 days."* What the person has themselves confirmed but not submitted is
+NOT covered by that sentence until PQ2 is ruled.
+
+**Niyamavali:** CHECKED 2026-12-25 (English and Hindi, by a verifier of this pass). It is SILENT on field workers, on who may fill in the form and
+on who signs it; no conflict found. Section 2.1 (*"Registration alone does not constitute membership"*) and 2.4 (one or two nominees) agree
+with this story. The Terms, section 3.1, make the person *"responsible for the accuracy of the information"* - the reason AC9 marks every
+filled-in screen "Please check it". It is a rulebook, not a spec.
+
+## The decisions this story builds on (quoted - re-quote at Task 0.1 by decision id)
+
+- **`2026-11-27-516` (Trustee-ratified, DR + KB).** Verbatim: *"Q1 C, but person doesn't share any OTP to field worker. Field workers should
+  ask for document and start , no OTP required. / Q2 A, Q3 A"*.
+  - Q1 C as put: *"**As B, except the health answers**, which the person always gives themselves on their own phone."*
+  - Q2 A as put: *"**30 days**, then it and its photos are deleted for good"*.
+  - Q3 A as put: *"**The person sees the worker's name** (*"Started for you by …"*); **once submitted, the worker sees only how far the person
+    has got** (identity checked, fee paid, first contribution) — never the documents or answers again"*. ⚠ `-578` Q2 C supersedes *"first
+    contribution"* by name for the worker's app: and `-579` Q1 A widens *"how far"* to the joining checklist.
+  - Told, no objection, not ratified: the worker can never submit; every agreement is the person's own tick; photos are taken in the app with
+    no copy left on the worker's phone and *"an Aadhaar photo shows only its last four digits"*; the person can change anything before
+    submitting.
+- **`2026-11-27-522` (Trustee-ratified).** D1 A: the person still logs in with their own code on their own phone. D2 A as put: *"**One text to
+  the person when a registration is started for them**, naming the worker and saying it is deleted in 30 days unless they finish it; in the app,
+  a **"This wasn't me"** button deletes it at once and tells the District Admin, for information"*. Cost accepted: *"the worker's name goes in a
+  text."* The words are BigDev's; the Hindi is reviewed before use.
+- **`2026-11-27-523` item 3 (author-commit).** The text goes out when a draft is created; *"the button sits on the person's
+  review screen"* - this story reads that as every filled-in screen, not only the first one (AC8); the telecom-registry template is filed at
+  create-story (see Task 0.2 for why it is not filed yet).
+- **`2026-12-06-554` item 3 (author-commit).** Worker sign-in is ONE factor, and *"Story 13.9's create-story must RE-OPEN the factor before
+  other people's PAN, masked Aadhaar or selfie travel over it."* **Re-opened here as QE3.**
+- **`2026-12-06-555`, `2026-12-07-556`, `2026-12-10-579` (Trustee-ratified).** What the worker's PEOPLE LIST shows once a person's code is
+  recorded: name for four months, joining checklist, never phone, ID, document, nominee or health answer. Unchanged by this story.
+- **`2026-12-07-559`, `2026-12-09-571` Q1 A (Trustee-ratified).** One number, one role. "A member's number" is any membership, ever, in any
+  Pariwar. The disclosure accepted there is to an OFFICER, not to a field worker (PQ1).
+- **`2026-11-29-531` Q2 A (Trustee-ratified).** Self-signup ID photos are deleted 30 days after the last photo was sent, or after Submit if
+  joining was not finished.
+- **`2026-11-22-493` A (Trustee-ratified).** The code of a suspended, ended or never-approved worker is *"accepted like any other"* and the person
+  is told nothing about the worker's state. Governs AC7 and QE9.
+- **Credit, already ruled (PQ5 and PQ12 must not re-ask it):** under review - held, given if cleared; at the worker's own request - none (`-454`
+  Q6 C); ended - held, given only if the ending is undone (`-465` Q1 B); before activation - never (`-441` Q2 A). `-628` item 3: no throttle on a
+  CODE (see QE7).
+- **`2026-12-24-633`, `2026-12-25-634`, `2026-12-25-636` (Trustee-ratified; LANDED with 3.20).** Designation is required, the same
+  in every Pariwar, "The Trust uses this to confirm who you are."; a refused entry says why, one message per reason.
+- **`2026-11-22-494` DL13 (author-commit).** The draft's code is recorded through Story 3.15's one writer.
+- **`2026-12-09-568` (author-commit).** The TalkBack pass is non-blocking.
+
+### Whose decision is each edge (template section 0, run for this row)
+
+| Edge | Whose | Where |
+|---|---|---|
+| Split, storage shape, how a draft reaches the screens, limits, switch, when the code is written | BigDev | QE1, QE2, QE4, QE7, QE12, QE14 |
+| The worker's sign-in strength | BigDev (as `-554` item 3 was) | QE3 |
+| Whether the worker can read back what they stored (NARROWER than Q3 A assumes) | Panel, confirm | PQ4 |
+| The worker losing the draft at Continue (STRICTER than Q3 A's "once submitted") | Panel, confirm | PQ4 |
+| What a worker learns when a number cannot be used | Panel - a disclosure about a person | PQ1 |
+| Whether a worker may help someone who has begun but not submitted (NARROWER than Q1 C) | Panel | PQ10 |
+| What happens at day 30 to sections the person confirmed but never submitted | Panel - what is held; suggested answer NARROWS `-516` Q2 A | PQ2 |
+| What stays held about someone who pressed "This wasn't me" | Panel - what is held | PQ8 |
+| The worker being able to guess that the person refused | Panel - a disclosure | PQ9 |
+| What the person is told Continue does | Panel - what a person is told | PQ11 |
+| Credit, and what the worker still sees, when the person refuses after Continue | Panel - who is paid; a disclosure | PQ12 |
+| Showing the drafted name to whoever holds the number | Panel - a disclosure about a person | PQ13 |
+| A draft whose text could not be sent | Panel - departs from `-522` D2 A's one text | PQ14 |
+| The new permission key | Panel, confirm (`-059` B(3)) | PQ3 |
+| Which day counts for the worker's credit | Panel (`-454` Q6 and `-465` Q1 are its rulings on credit) | PQ5 |
+| The photo-consent sentence that becomes untrue | Panel - what a person is told | PQ6 |
+| WHICH District Admin is told, and who when there is none | Panel - to whom | PQ7 |
+| The words of the text and screens | BigDev; Hindi read by BigDev first | Task 0.2 |
+| Data-processor contract, storage basis, erasing a draft | Counsel | Row 78 legs |
+
+## Facts verified for this row (F) - at `59edbdc04`, 2026-12-25; the 3.20 surfaces at `7ed130ad4`
+
+"Hand" = re-read by the author in this session. "Trace" = reported by a read-only agent with file and line, not re-read by the author. No test
+was run and no database was opened. "V" = confirmed or corrected in the v1.1 validation.
+
+**Signup**
+- **F1 (hand).** OTP verify for a new number creates no member. `signupCreate` (`apps/api/src/modules/auth/member/signup.handlers.ts`), called
+  at once by `(auth)/otp.tsx`, creates the `members` row in `pending-kyc` and the `member_identities` row in one transaction, under
+  `lockNumberRole`, then the app goes to `/(signup)/tc`. Submit (`vyawastha-shulk/enter-lock-in.ts`, trace) moves `pending-fee` to `lock-in`.
+- **F2 (hand).** The Pariwar is `deps.config.defaultSignupPariwarId`; the person never chooses. Unset gives 503. **A draft in any other Pariwar
+  could never be found by the person.**
+- **F3 (hand).** A returning person with an unfinished joining lands on `/(tabs)`, not in the wizard. The Home card's "Continue joining" uses
+  `getJoiningNextStep` and `FINISH_JOINING_HREFS`. A step counts as done when its ROW exists. There is no notion of "filled in, not yet checked".
+- **F4 (trace).** Submitting identity (typed or photos) moves the state to `pending-fee`; after that both routes refuse with
+  `kyc.not_pending`. **Applying a drafted identity on the server would end the person's right to edit it.**
+- **F5 (trace).** Signup screens keep fields in `useState` only. `NomineeForm` (`initialForms`) accepts prefill. **`WorkplacePicker`
+  (props `submitLabel`, `onSaved`, `onCancel` - hand) and `IdentityDocumentsFlow` do not.** V: `WorkplacePicker` also owns its SAVE
+  (`lifeEventsUpdatePosting`) and its queries wait for a member session, so a worker would see "loading" for ever; `NomineeForm` reads
+  `initialForms` once, at mount; 3.20's `DesignationForm` loads and saves by itself (`lifeEventsDesignation` / `lifeEventsUpdateDesignation`)
+  and prefills only an untouched field. The signup workplace, nominee and identity screens do NOT load what the person already sent.
+- **F6 (hand).** Contracts to reuse: `NomineeDeclareRequest` (1-2 entries; `name` is `EnglishScriptName`; `memberLink` is refused at signup)
+  and `WorkplacePostingRequest` (four `choice` arms).
+
+**Attribution**
+- **F7 (hand).** `insertMemberAttribution` takes `memberId`, `pariwarId`, code. `captured_at` is the database default. `UNIQUE(member_id)`.
+  `attempt()` in `modules/member-attribution/handlers.ts` is private and takes the member from the session. V: it opens its OWN scope
+  transaction, recovers from a duplicate (23505) only by running again in a fresh one, and THROWS 409 `attribution.not_signing_up`, 409
+  `attribution.already_recorded` and 422 `attribution.code_not_found`. It cannot be called inside another transaction as it stands.
+- **F8 (trace).** The app role may only SELECT and INSERT on `member_attribution`: **a recorded code can never be removed.** So it must not be
+  recorded before the person has decided, or "This wasn't me" would leave the worker credited.
+- **F9 (trace).** `member-attribution-one-writer.test.ts` allows exactly one `apps/api/src` file to name `insertMemberAttribution`.
+
+**ID photos**
+- **F10 (hand / trace).** `CaptureStep` takes `upload` as a prop, so it works outside signup. The Aadhaar gate is automatic, on-device and
+  **Android only**: elsewhere the port throws and capture answers `check_failed`.
+- **F11 (trace).** Photo bytes are stored as uploaded after metadata stripping; only the object KEY is envelope-encrypted. Both member tables
+  have `member_id` NOT NULL, FK, and frozen by trigger. **They cannot hold a draft and cannot be re-parented.**
+- **F12 (hand).** `captured_at` on `member_identity_documents` has a default but the app role may insert a value. The 30-day sweep counts from
+  the NEWEST `captured_at` of an unsubmitted set, so every retake restarts it. **A draft must not copy that clock.** V: `storeIdentityDocumentCopy` leaves the default, so an adopted photo is dated the moment the
+  person adopts it with nothing to set.
+- **F13 (hand).** The storage port has `put`, `signedReadUrl`, `delete`, `getBytes`, and no copy. The object key is built from ids and appears
+  in signed links (`crypto.ts`, the R24 comment).
+- **F14 (trace).** Upload requires the person's own open `identity_document_storage` consent. **A worker's upload has none, and must never
+  create one.**
+- **F15 (hand).** The consent screen says *"Only the District Admin for your district and the Pariwar Admin see them."* That is untrue of photos
+  a field worker took (PQ6).
+
+**The worker's session**
+- **F16 (trace).** Access token 15 minutes, refresh 90 days, absolute 180 days. `requireFieldWorkerSession` re-reads the worker's state on
+  every request and answers 403 `field_worker.not_active`. It opens a scope transaction for the whole request.
+- **F17 (trace).** No PIN, biometric or passkey exists in the mobile app (`expo-secure-store` only). Member step-up is another SMS to the same
+  SIM, so it does not help against a SIM takeover.
+- **F18 (hand / trace).** Worker keys are `field_worker.self_read`, `.self_read_members`, `.self_plan`. `roles.test.ts` pins the exact
+  three-key bundle and the `field_worker.self_` prefix.
+- **F19 (trace).** The write pattern is `field-worker-self/visits.ts` with `field-worker/write-support.ts` `tenantWrite`: Idempotency-Key,
+  release the hook transaction, `prepare` with no transaction open, a new scope transaction, refusals before the audit wrapper,
+  `withCompensatingAudit`. If `recordResult` fails after COMMIT a retry can write twice, so a draft needs a natural unique key. V: `recordResult` stores the RESPONSE as plain `jsonb` in `idempotency_keys` for 24 hours, and
+  deleting the draft does not touch it. The house order locks the WORKER first (`lockFieldWorkerRow`, `FOR UPDATE`), then the child row.
+- **F20 (trace).** Nothing closes a worker's work when they are suspended or ended.
+- **F21 (trace).** The 13.6 sweep counts `member_attribution` rows only: unfinished drafts are invisible to it.
+- **F22 (hand).** `lockNumberRole` is keyed by the MEMBER blind index. `memberNumberHeld` answers for any membership, any state, any Pariwar.
+  `numberHeldByCurrentWorker` is keyed by the LOGIN index (a different hash) and covers `pending_kyc`, `active`, `suspended`.
+- **F23 (hand).** The workplace search and district-list routes a picker needs are member- or admin-guarded; a worker token cannot call them.
+  V: `GET /api/v1/member/life-events/workplaces` and `…/workplaces/districts`.
+
+**Text, notice, purge**
+- **F24 (hand / trace).** Precedent for texting a non-member: `field_worker_code_sms_sends` (migration `0202`) and
+  `scheduler/field-worker-code-sms.ts` - ids only, one row per subject, at most once, decrypt at send, language = the Pariwar's default.
+  An unset template id ends the row `error`; it never sends later.
+- **F25 (trace).** `checkAndConsumeSmsBudget` has no production caller. Nothing caps texts to strangers today.
+- **F26 (hand).** `field_worker_notices` cannot take a new one-district kind: the kind CHECK, the `request_pair` CHECK and `districts_check`
+  (`from_district <> to_district`) all refuse it. `districtAdminsOf` needs an exact district grant; no recipient means no row. V: `districtAdminsOf` works in the member's transaction (`role_grants` policy is by Pariwar; pass `actorId: null`),
+  so that Task 0.1 question is closed.
+- **F27 (V, hand).** Every notice kind is emailed automatically. **ADR-0045 (ratified) fixes that email: one template per kind, seven kinds, the ONLY
+  variable the link `…/p/<pariwar>/field-workers/requests`.** That page is the only one that mounts the officer's notices (`NoticeList`), and the
+  sign-in return list (`login-next.ts`) allows no other field-worker link. A worker's record has NO URL: it is panel state in
+  `FindWorkerPage`. (v1.0 called the link "wrong here"; that was wrong.)
+- **F28 (trace).** Deletes for real: `marketplace/partner-form.ts` with the `0217` grants (`twt_app` DELETE; `twt_service` SELECT, DELETE). V: that shape CANNOT take a row lock - `partner-form.ts` records *"a row lock needs an
+  UPDATE privilege on some column … so the locking form was 42501 on every production tick"*. A draft's jobs need locks, so they need more
+  (Task 1). `0202` grants `twt_service` nothing.
+  The identity-document sweep marks rows and never deletes them.
+- **F29 (trace).** `twt_service` production grants are roster Row 26's open gap. Dev and CI log in as superuser, so a missing grant shows only
+  in production.
+- **F30 (V, hand).** 3.20 (designation) is LANDED at `7ed130ad4`: `member_designations` (`0248`), `isValidDesignationText` /
+  `normaliseDesignationText` in `packages/domain/src/member/designation.ts`, the `designation` signup step and next-step value, and
+  `designationGiven` on the worker's people list. Its replay fix (CR1-P1) is the precedent for AC1: the saved response holds only an id,
+  because *"a copy of the text there would outlive an erasure"*.
+- **F31 (V, hand).** The provider's dehydrate rule saves every SUCCESSFUL query to plaintext phone storage for 7 days unless its `gcTime` is 0
+  (`PEER_REQUEST_DEHYDRATE_OPTIONS`); a PAUSED mutation is saved with its variables unless `meta.persist` is `false`. `persist: false` on a QUERY
+  does nothing. Member caches are cleared one by one at each account change in `session-context.tsx`.
+- **F32 (V, hand).** `enterLockIn` takes the `member_joining:<id>` advisory lock first and already uses a SAVEPOINT. It has two callers: Submit
+  and a payer's Confirm.
+- **F33 (V, hand).** Erasing an unfinished registration has no code path: `anonymizeMember` serves withdrawn or removed members, and nominee
+  versions and events cannot be deleted by the app role. Bears on PQ2 and PQ8.
+- **F34 (V, hand).** `KycManualSubmitRequest.name` and the photo flow's details use `EnglishScriptName`; `dob` is free text (1-40 characters).
+  `kyc.tsx` opens on a CHOICE with DigiLocker first; name and date of birth appear only in the typed and photo branches.
+
+## Build decisions QE1-QE16 (BigDev's - asked at Task 0.2; recommendation first)
+
+| # | Question | Options | Cost of the recommendation |
+|---|---|---|---|
+| **QE1** | One landing or two? | **(A) Two.** Part 1 (this row): draft, text, review, "This wasn't me", deletion, everything except photos. Part 2 (a new row `13-9a`): the three photos. / (B) One landing. | Until Part 2 lands a worker cannot photograph documents; the person does it. In return the riskiest half (ID photos of non-members, their consent words, the Android-only gate) does not hold up the useful half. Neither goes live before its own legs. |
+| **QE2** | How does a draft become the person's data? | **(A) Prefill.** The screens open filled in; the person sends each through today's routes. / (B) The server applies the draft at sign-in. | The person taps through every step. (B) breaks two rulings: identity locks on apply (F4), and "Continue joining" would treat unchecked sections as done (F3). |
+| **QE3** | The worker's sign-in, re-opened (`-554` item 3) | **(A) Keep one factor and make the draft WRITE-ONLY for the worker:** the API never returns a stored date of birth, number, workplace, designation, nominee or photo to a worker's session, only the person's name and which sections are filled. / (B) (A) plus a device key: a second factor bound to one phone, with an officer reset. New mechanism, own story. / (C) Passkeys: a new native library, the same reset problem. / (D) Keep one factor and allow read-back. | Whoever takes over a worker's SIM can still start drafts in that worker's name and see the names of people in open drafts, but cannot read anyone's ID, nominees or date of birth. To fix a typo in a saved section the worker types that whole section again (both nominees, to fix one digit). A second SMS step adds nothing (F17). |
+| **QE4** | Storage | **(A) Own tables,** contents in a new encryption class bound to the draft (`rowKey = draft_id`), rows really DELETED. / (B) Make `member_id` nullable on the member tables. | One migration with two or three tables. (B) weakens constraints that five modules rely on (F11). |
+| **QE5** | May the worker change a draft after the person pressed Continue? | **(A) No.** From then on it is the person's. / (B) Yes, until Submit. | If the person signs in while the worker is still typing, the worker is locked out part-way and the person fills in the rest; the worker's app says so. (B) lets details change under a person who has already checked them. ⚠ Stricter than `-516` Q3 A (*"once submitted"*): PQ4 confirms it. |
+| **QE6** | A mistyped number, or a draft the worker gives up | **(A)** The app shows the number back, large, for confirmation before anything is saved or sent. The worker may **Stop** an undecided draft. If its text was certainly not sent (still `due`, or ended not sent) the draft is really deleted. If a text went, or may have gone, name, contents and photos are deleted at once and a bare row stays until day 30, so the person can still press "This wasn't me" and the District Admin is still told. The same worker starting that number again re-opens the bare row: no second text, same day 30. (If its text turns out never to have been sent, the row is replaced by a new draft with its own text.) / (B) A real delete at any time. / (C) No stop. | A mistyped number is blocked for other workers until day 30. **(B) would let a worker who starts drafts without asking remove the trace before the person looks, and text the same person again and again.** What the owner of a wrong number can see is PQ13. |
+| **QE7** | Limits | **(A)** At most **15 drafts started per worker in 24 hours**, counted from the text outbox so ending a draft does not reset it, and **40 live undecided drafts at once** (stopped ones not counted), as named constants; **and a route limit of 10 START ATTEMPTS per worker per hour, counting refused ones.** / (B) No limit. | The numbers are guesses, nothing measured. A worker at a large school may meet the cap. It limits texts and drafts, not a code: `-628` item 3 (no throttle on a CODE) is untouched. ⚠ The route limiter counts in memory, per API instance, and resets on restart: a brake, not a guarantee. A worker can still test roughly 10 numbers an hour for "something is held here" (PQ1). |
+| **QE8** | The clock | **(A)** `expires_at = started_at + 30 days`, fixed at the start, never moved by an edit, a retake or Continue. / (B) From the last change. | Someone helped again on day 29 has one day. (B) would make the text's "30 days" untrue. |
+| **QE9** | The worker is suspended or ended while a draft is open | **(A)** The draft stays: the person was told by text that they can finish it. Nothing tells the person about the worker's state (`-493` A). The worker cannot open or change it. / (B) Delete it. | A person may finish a draft started by someone since removed for conduct. They still check every line, and see the name. |
+| **QE10** | How the District Admin is told (WHO is told is PQ7) | **(A)** A new kind in `field_worker_notices`, `registration_not_recognised`: the worker (by record), the day, no word about the person. Emailed by the existing sweep with its UNCHANGED link to the notices page; there the notice has a "View worker" that opens the worker's panel in place. **Needs a NEW ADR amending ADR-0045**, which fixes seven kinds and whose email texts `-519` says need one (*"a change to any needs a new ADR"*; Task 0.3). / (B) The same notice in the console only, never emailed: a carve-out in a sweep that emails every kind. | One more ADR for the trustees to ratify before go-live. The officer cannot tell who pressed the button. (An audit line alone is NOT an option: `-522` D2 A says the District Admin is told.) |
+| **QE11** | The text's language | **(A)** The Pariwar's default, as the code text (`-450` Q-1). / (B) The worker picks. | A person who reads only the other language gets a text they cannot read. |
+| **QE12** | The go-live hold | **(A)** An environment switch, off by default (`IN_MEMORIAM_ENABLED` is the model). Off: worker routes answer 404 and the entry is hidden. / (B) A feature flag, which is a capability-bar entry needing Trustee attestation. | On or off for the whole system, not per Pariwar. Drafts already started stay readable, refusable and deletable while it is off. |
+| **QE13** | A worker of a Pariwar people cannot join (F2) | **(A)** Refuse at the start: 409 `registration_draft.pariwar_not_open`; the entry is hidden. / (B) Accept it. | Only workers of the one signup Pariwar can use this until signup lets people choose. (B) would text people about a draft they can never find. |
+| **QE14** | When is the worker's code written? | **(A) At Continue**, as typing a code does today. / (B) At Submit, inside the joining transaction. | A close call. (A): someone who continues and then presses "This wasn't me" leaves the code recorded for ever (F8), so the worker still sees them and PQ12 must be ruled. **(B) makes PQ12 fall away**, but the person is missing from the worker's checklist until Submit, the "Did someone help you?" step and `getJoiningNextStep` need a new rule, and a failed write at Submit would lose the worker's credit. |
+| **QE15** | (Moved in v1.1: it is a disclosure, so the Panel's) | PQ13 | - |
+| **QE16** | How a text that could not be sent is shown | **(A)** The worker's list says *"We could not send the text. Please ask the person to sign in to the app."*, and a jobs alarm fires. / (B) Alarm only. | Whether the draft may stay at all is PQ14. |
+
+## Panel questions PQ1-PQ14 (Task 0.4 - ONE note, from `trustee-panel-routing-note-TEMPLATE.md`, committed alone; BigDev sends)
+
+"Blocks" = go-live waits on the answer (Row 78). Building does not, except where a line says so. Section 0 was run on each.
+
+- **PQ1 (blocks) - what a worker is told when a number cannot be used.** Saying "already a member" tells a recruiter something about a person.
+  (A, suggested) one line for every cause: *"A registration cannot be started for this number. Please ask the person to sign in to the TWT app
+  themselves."* (B) say which cause. (C) pretend it worked and send nothing. *Cost of A:* the worker still learns that SOMETHING is held on the
+  number, at up to about 10 tries an hour (QE7); and for a number held by a field worker who is waiting or suspended, "sign in to the TWT app" does not
+  help - joining refuses them (`-559`). **Built until ruled: A.**
+- **PQ2 (blocks) - sections the person confirmed but never submitted, at day 30.** Your ruling was *"30 days, then it and its photos are deleted for
+  good"* (`-516` Q2 A).
+  (A, suggested) **this NARROWS that ruling:** the draft is deleted on day 30; what the person confirmed on their own phone is then their own unfinished
+  joining, treated like anyone else's. (B) your ruling as written: everything goes on day 30, confirmed or not. *Cost of A:* the confirmed name,
+  workplace, designation and nominees have NO deletion date today; photos go 30 days after the last one was taken (`-531` Q2 A), and every retake
+  starts that count again, so there is no fixed end. *Cost of B:* deleting an unfinished registration is a new piece of work (F33), and someone on
+  day 29 loses what they checked. **Not built either way until ruled:** Part 1 deletes the DRAFT on day 30, which both answers need; the switch
+  stays off; if B, that work is scoped before go-live.
+- **PQ3 (blocks, confirm)** - a new permission held by field workers only, for their own drafts: `field_worker.self_register`.
+- **PQ4 (confirm)** - two ways this is stricter than your ruling, which hides things from the worker only *"once submitted"*: the worker never sees
+  stored details again, even before Submit (QE3 A), and cannot change or help with the draft once the person presses Continue (QE5 A).
+- **PQ5 (blocks) - which day counts for the worker's credit?** (A, suggested) the day the person pressed Continue, the same rule as typing a code
+  today. (B) the day the worker started the draft. They differ only if the worker was suspended or ended in between. *Cost of A:* a worker
+  suspended at their own request the day after helping gets nothing. *Cost of B:* a worker ended for fraud before the person even looked would
+  count as active on the day. Your rulings on held and lost credit (listed above) stand either way. It blocks
+  because the start day is deleted with the draft: once people have joined, B could no longer be applied to them. **Built until ruled: A.**
+- **PQ6 (blocks Part 2) - the photo-consent sentence.** *"Only the District Admin for your district and the Pariwar Admin see them."* is untrue
+  when a field worker took the photos. New sentence for a draft, for approval:
+  - en: *"The field worker who took these photos saw your cards. From now on, only the District Admin for your district and the Pariwar Admin see
+    the photos."*
+  - hi (draft, BigDev reads first): *"जिस फील्ड वर्कर ने ये फोटो ली हैं, उन्होंने आपके कार्ड देखे हैं। अब से इन फोटो को केवल आपके ज़िले के ज़िला एडमिन और परिवार एडमिन देखेंगे।"*
+
+  The draft holds photos before this tick (accepted in `-516` Q1); this asks only about the words.
+- **PQ7 (blocks) - WHICH District Admin is told, and who when there is none.** Your ruling says *"tells the District Admin"*. (A, suggested) the
+  District Admins of the WORKER's district; if there is none, the Pariwar Admins. (B) the District Admin of the PERSON's workplace district, when the draft
+  has one. (C) as A, but nobody when there is none. *Cost of A:* in a district with no District Admin a more senior officer is told. *Cost of B:* an
+  officer who does not manage the worker is told, and it points at the person. *Cost of C:* falls short of your ruling. Nearest record: `-441` Q1 A, a
+  Pariwar Admin *"filling in when the District Admin is unable for any reason or has not yet joined"* - about adding workers, not this.
+  **Built until ruled: A.**
+- **PQ8 (blocks) - what stays held about a person who pressed "This wasn't me".** To press it they must sign in, and signing in creates an unfinished
+  registration of their own: their number and nothing they did not type. It has no deletion date today; while it exists nobody can start a new draft on
+  that number and it cannot be registered as a field worker's (`-571` Q1 A). (A, suggested) keep it, and say so plainly on the screen. (B) delete it when they
+  press the button. *Cost of A:* the Trust holds the number of someone who refused. *Cost of B:* new work (F33), and the same number could be drafted,
+  and texted, again the next day. **Built until ruled: A, with the honest words of AC8.**
+- **PQ9 (confirm) - the worker can guess that the person refused.** The line disappears from the worker's list of STARTED registrations with no reason given; before day 30
+  a refusal is one of few causes. (A, suggested) leave it so. (B) show *"Ended"* until day 30 for every cause. *Cost of A:* a worker may confront someone
+  who refused. *Cost of B:* a bare record is kept for 30 days, and "Ended" on day 3 says much the same. **Built until ruled: A.**
+- **PQ10 (blocks) - may a worker help someone who has begun joining but not finished?** The app creates a record the first time a person signs in, so
+  someone who installed the app, got stuck and asks a worker for help is refused. Your ruling (`-516` Q1) did not make that exception.
+  (A, suggested for now) no: they finish themselves, the worker beside them. (B) yes, until they press Submit. *Cost of A:* the people who most need help
+  cannot be helped this way. *Cost of B:* a worker could learn that someone has begun, and a draft would meet details the person already typed.
+  **Built until ruled: A.**
+- **PQ11 (blocks, the words) - what Continue does.** It records the worker as the person's helper, which can earn the worker money, and lets the worker see
+  what your rulings already allow for anyone who types a code: the person's name for a time, and the joining checklist - steps done, joining day, whether
+  the fee is paid and days left (`-556`, `-579`). The "Did someone help you?" question is then skipped. Proposed line on the first screen, above the two buttons
+  (left out when the person already recorded someone else's code, because then nothing changes):
+  - en: *"If you continue, {name} is recorded as having helped you register. They will see your name and how your joining is going: the steps done, the day
+    you join and whether the fee is paid."*
+  - hi (draft, BigDev reads first): *"आगे बढ़ने पर दर्ज होगा कि {name} ने रजिस्ट्रेशन में आपकी मदद की। वे आपका नाम और यह देख सकेंगे कि आपका जुड़ना कहाँ तक पहुँचा: पूरे हुए चरण, जुड़ने का दिन और
+    शुल्क दिया गया है या नहीं।"*
+- **PQ12 (blocks; falls away if QE14 is B) - the person refuses AFTER Continue.** The recorded code cannot be taken back. (a) Does the worker get credit for that
+  person if they later join alone? (b) Does the worker still see that person's name and steps? (A, suggested) no to both. (B) yes to both, as for any code. *Cost of
+  A:* a small new record that the person disowned the code, read by the worker's list and by Story 13.5. *Cost of B:* a worker is paid for, and keeps watching,
+  someone who said they did not ask. **Built until ruled: B in effect,** because an unmarked code counts like any other - which is why this blocks. If A, the mark
+  and the list's filter are added to Part 1 before go-live.
+- **PQ13 (blocks) - what the owner of a mistyped number sees.** You removed the code that proved the number is the person's (`-516` Q1), so a wrong number reaches a
+  stranger. If that stranger presses Continue they see everything typed for someone else: name, date of birth, workplace, nominees, and in Part 2 the ID photos.
+  (A, suggested) show the name the worker typed on the first screen, before Continue: *"Name filled in: {personName}"*. (B) show no name there. (C) ask the
+  person to type their own name before anything is shown, and show the draft only if it matches. *Cost of A:* the stranger learns one name; an honest one stops
+  there, a dishonest one does not. *Cost of B:* an honest stranger finds out only after everything is on their screen. *Cost of C:* a real person whose name was
+  spelt differently is locked out of their own draft. **Built until ruled: A.**
+- **PQ14 (blocks) - the text could not be sent.** Your ruling is one text to the person when a draft is started. Sometimes the gateway will refuse it.
+  (A, suggested) the draft stays, the worker is asked to tell the person, we are alarmed. (B) the draft ends. *Cost of A:* a worker acting in bad faith is the only
+  one who knows the person was not told, though the person still sees everything when they sign in. *Cost of B:* honest work is lost whenever the gateway fails.
+  **Built until ruled: A.**
+
+**Told, not asked:** the text costs 4 to 5 SMS parts per person (Task 0.2).
+
+## Invariants (I) - each has a test that fails when it is broken
+
+- **I1.** No worker route, contract, screen or draft column carries a health question or answer.
+- **I2.** Nothing the worker does creates a `members`, `consent_records`, `member_attribution` or any other `member_*` row.
+- **I3.** Only the person's own session accepts, refuses, adopts or submits. No consent is ever recorded on a worker's act.
+- **I4.** The worker's code is recorded at Continue, never before, through the one writer.
+- **I5.** A worker's session never receives stored contents: only `personName`, section flags, dates and the text's outcome (QE3 A, QE16). `personName`
+  comes from the GET alone; no WRITE response carries it (I15).
+- **I6.** A worker reaches only their own drafts. Another worker's draft answers the same 404 as one that does not exist.
+- **I7.** At most one draft per (Pariwar, number), enforced by the database.
+- **I8.** `expires_at` is set once and never changes.
+- **I9.** At most one text per draft, and never two that went out to one number inside 30 days: a
+  stopped draft whose text went, or may have gone, is re-opened, not replaced. Never sent for a
+  draft that was gone, accepted or stopped when the sweep re-read it (a refusal between that read and the gateway call cannot recall it).
+- **I10.** When a draft is gone its contents are gone: the row is DELETED. A photo's encrypted key outlives it only until the object is deleted.
+- **I11.** An object has one owner. Adopting a photo and releasing it from the draft happen in one transaction, so the draft's cleanup can
+  never delete a member's photo.
+- **I12.** No mobile, name, hash, date of birth, nominee or object key in a log line, audit payload, notice, or `requestPayloadHash` (an unsalted
+  SHA-256 of a mobile or a date of birth can be reversed): hash ids and the act only, as `visits.ts` does.
+- **I13.** Every refusal for a number that cannot be used is byte-identical, whatever the cause (PQ1 A), and a worker at
+  a cap gets the same answer for a held number and a free one (their own drafts excepted: they know those).
+- **I14.** All agreements start unticked, including on prefilled screens.
+- **I15.** Nothing about the person is kept outside the draft: no `idempotency_keys.result` holds a name or any content, and neither phone writes a
+  draft query or mutation to its storage (F19, F31).
+- **I16.** "This wasn't me" is on the first screen, on EVERY joining step and on the Home card until Submit, whatever the worker has done since.
+- **I17.** An expired draft behaves as a missing one everywhere, before the purge has run.
+- **I18.** Every path that deletes a draft goes through ONE domain function, which marks its photos in the same transaction (the photo table has no foreign key,
+  so nothing else would).
+
+## Acceptance Criteria
+
+**AC1 - Starting a draft.** *Given* an `active` worker of the signup Pariwar with the switch on, *when* they enter a mobile number and the
+person's name (`EnglishScriptName`, the rule the identity step uses - F34) and confirm the number shown back, *then* one transaction creates the
+draft (`expires_at` = start + 30 days) and one text-outbox row in state `due`. A repeat by the same worker for the same number answers with their
+own undecided draft (re-opening a stopped one, with the name just typed), sends no second text and moves no date - also when the person has signed in
+but not yet decided, so the repeat never reveals that, and also when the worker is at a cap. A repeat on a LIVE draft with a different name changes nothing;
+the answer says `existing: true` and the app says *"You already started this one. To correct the name, open Details."* Every worker WRITE answers only
+`{ draftId, startedAt, expiresAt, sections, existing }`; the name comes from the GET (I15).
+
+**AC2 - Refusals at the start, IN THIS ORDER.** (1) 404 with the switch off, answered by a hook placed BEFORE the worker guard; (2) 403
+`field_worker.not_active` (the guard); (3) 429 `rate_limit.exceeded`, the attempt limit (the plugin's own code; `preHandler`); (4) 409
+`registration_draft.pariwar_not_open` (QE13); (5) 503 `registration_draft.text_unavailable` (AC5); (6) the worker's OWN undecided or stopped draft answers as
+AC1; (7) 429 `registration_draft.limit_reached`, the two caps; (8) one identical 409 `registration_draft.number_unavailable` for: a number with any membership
+(including a person who has signed in once and not finished - PQ10), a current worker's number, the worker's own number, another worker's draft (stopped ones
+too), and an accepted draft. **Step 7 comes before step 8 so that a worker at a cap cannot use the difference to test numbers;** step 6 tells them only
+about their own drafts. Inside the transaction: `lockNumberRole`, then `memberNumberHeld` and `numberHeldByCurrentWorker` on the service pool, then the worker
+row, then the draft row (TR8; `-570` item 1); all reads are made before the first refusal is chosen. The caps are counted under the worker-row lock: two starts
+on different numbers share no other lock. An EXPIRED draft on the number is deleted in the same transaction (I18) and replaced.
+
+**AC3 - Filling it in.** The worker saves `details` (date of birth), `workplace`, `designation` and `nominees` separately, in any order,
+replacing a section by sending it again; changing the name is part of `details`, and there is ONE stored name. Each is checked by the SAME contract or
+domain rule self-signup uses (F6; `normaliseDesignationText` + `isValidDesignationText`; `memberLink` refused). The date of birth must also be a real
+date - the shared contract takes any text (F34), and an unreadable one would reach the person. **Designation is REQUIRED (`-633`):** the
+worker's app marks it required and shows it as missing until filled; it does not block saving other sections, and the person cannot finish joining in
+the app without it. Nothing drafted is written to the phone's storage; leaving a screen loses what was not saved, and the app says so. A save
+is refused (409 `registration_draft.already_accepted`) once the draft is accepted or the number's member is past signing up, and answers 404 on a stopped or
+expired draft.
+
+**AC4 - What the worker sees.** A "Registrations you started" list: the person's name, day started, day it will be deleted, which sections are
+filled, which required ones are missing, the text's failure line (QE16), and "The person is finishing it" once accepted. No other content (I5).
+**A filled section opens empty and says so:** *"Saved. For the person's privacy these details cannot be shown again. Saving here replaces all of them."*
+(`details` shows the name; correcting it means typing the date of birth again, and the screen says so.) A draft that is gone is not listed; a stopped one is
+listed by its dates only, as *"Stopped"* - its name is deleted. After Continue the person also appears in the existing people list under its own rules and
+flag, which this story does not change. The worker may Stop an undecided draft (QE6).
+
+**AC5 - The text.** One text through a new outbox and sweep on the 13.1b pattern, naming the worker, in the approved words. When it claims a row,
+the sweep re-reads the draft under a lock; if it is gone, expired, accepted or stopped the row ends `skipped_draft_gone`. The send decrypts TWO
+values under two classes (the worker's name, the person's number), each audited. A worker name too long for the two boxes even when shortened
+ends the row `name_too_long`. Every not-sent outcome except `skipped_draft_gone` shows as QE16 and raises a jobs alarm. A draft must not start if nobody can be told:
+starting is refused while the API's readiness setting for this template is unset (`REGISTRATION_DRAFT_SMS_READY`, turned on with the ids). The API's
+setting and the jobs' template ids can disagree, so the jobs side alarms when a row is due and its id is unset. The outbox stores `draft_id` with no
+foreign key.
+
+**AC6 - The person signs in.** *When* a person signs in on their own phone (for the first time, or again before deciding) and an undecided draft
+exists for their number, *then* before any other joining step they see *"Started for you by {name}"*, the day, *"Name filled in: {personName}"* (PQ13),
+which sections were filled in, that nothing {name} filled in is final until they Submit, what Continue does (PQ11's line), and two choices of equal weight:
+**Continue** and **This wasn't me**. No other contents are sent to the phone before Continue. **A stopped draft has its own screen:** *"{name} started a registration for you on {day} and then stopped it. What they filled in is already
+deleted."*, with **This wasn't me** (tells the District Admin) and **Join by myself** (tells nobody). Both are server acts that delete the bare row, so the screen does
+not come back. "Continue joining" on Home leads here too until they decide. The read has a time limit (5 seconds, as the
+`assisted` step's); on failure or timeout sign-in goes on as today, and the draft is offered again from Home.
+
+**AC7 - Continue.** Marks the draft accepted by this member and records the worker's code through the one writer, in one transaction. If this
+member already has a different code recorded, that code stays and Continue still succeeds; a code nobody holds any more (`code_not_found`) records nothing and
+Continue still succeeds. The person then goes to the step `getJoiningNextStep`
+names - `tc` for a new person. A person past signing up gets `none` from the read and cannot Continue.
+
+**AC8 - "This wasn't me".** Offered on the first screen and, while an accepted draft exists, on EVERY joining step and the Home card, until Submit (`-522` D2 A
+sets no earlier end; I16): one line in the signup layout, *"Started for you by {name}"* with the button, so steps that are never filled in (terms, health, payment)
+carry it too. Asks once, with these facts: *"Anything {name} filled in that you have not sent yourself will be deleted now, and the District Admin will be told. Your
+sign-in stays, and so does anything you have already sent."* (PQ8 A; "the District Admin" follows PQ7), and after Continue also what stays, in the words PQ12's
+answer allows. Then in ONE transaction it deletes the draft and its contents, marks its photos (I18) and writes the notice. Before Continue no code is ever
+recorded; after it the recorded code stays (F8; PQ12). Photo objects are deleted right after the commit and retried by the sweep. The person goes to the next
+joining step, all empty, and can still join by themselves. The answer is `deleted` or `nothing_to_delete` (a repeat, an expired draft, one deleted by Submit); the second
+shows *"There is nothing left to delete."* and never claims anyone was told.
+
+**AC9 - Checking and changing.** The screens open filled in from the draft, fully editable, marked *"Filled in by {name}. Please check it."*, and the
+person sends each through today's route:
+- **A section the person already sent is never replaced by the draft.** The SERVER decides: the accepted read leaves out every section whose real row
+  exists (a posting, a designation with a value, any nominee, an identity already submitted), and any screen shows the person's own value first.
+- **Workplace:** the read returns the stored request AND the workplace's current summary (`WorkplaceSummaryWire`, or null), because the picker cannot
+  draw a listed workplace from an id. Null (delisted), or a choice no longer allowed (`refusal.choice_unavailable`), opens the search with one line
+  saying why. All four `choice` arms prefill.
+- **Identity:** the choice screen stays first, DigiLocker still the primary button. The drafted name and date of birth fill BOTH the typed form and the
+  photo flow's details (Part 1). With DigiLocker its own name and date of birth are used and the drafted ones are ignored.
+- **Designation:** `DesignationForm` keeps its own read; the draft fills the field only when that read answers null and the field is untouched.
+- **Nominees:** the form is mounted only once the draft has loaded (or re-mounted by `key`): it reads its initial value once.
+- Each screen reads the draft itself; none relies on the previous screen (a resume opens a step directly).
+- The health form is always empty. Terms, declaration, health declaration and WhatsApp start unticked.
+
+**AC10 - Photos (Part 2).** The worker takes the three photos with `CaptureStep`; the Aadhaar gate runs on the worker's phone; no gallery copy;
+temporary files are removed on upload, retake, exit, app start and sign-out. On an unsupported phone the app says, before opening the camera,
+that this phone cannot take the Aadhaar photo. The person, after ticking the storage consent themselves, sees each photo through a short-lived
+audited link and either uses all three or retakes any. **The draft's photos are marked for deletion when the person's identity is submitted by any other
+route** (DigiLocker or typing): that act, on the server, is the trigger; nothing on the consent screen says "no".
+
+**AC11 - Submit.** When joining is submitted (BOTH callers of `enterLockIn`: Submit, and a payer's Confirm), the same transaction deletes the draft
+found by the member's own stored blind index, **decided or not**, and marks unadopted photos for deletion. The worker then sees only the people list's
+progress. The clean-up runs inside a SAVEPOINT: if it fails it is rolled back alone, Submit still commits, and the hourly job (AC12) deletes the draft at
+the latest on day 30. Tested by making the clean-up throw. A person can reach Submit with the draft UNDECIDED (AC6's read failed every time), so
+"the draft is accepted" is not what stops the worker: AC3's check on the member's state is.
+
+**AC12 - Deletion after 30 days.** An hourly job deletes every draft past `expires_at`, whatever its state, and its photos: row deleted and photos
+marked in one transaction; object deleted after commit; photo row deleted only after its object is gone; retried without limit; an alarm when an
+object is still there a day later. It refuses to run on a connection that cannot see all rows (the `rls_bound_role` guard). **Between `expires_at` and
+the job, the draft does not exist:** every read and every lock, the worker's and the person's, requires `expires_at > clock_timestamp()`. What the person
+confirmed but never submitted waits on PQ2.
+
+**AC13 - The District Admin is told.** One notice per District Admin of the worker's current district, or per Pariwar Admin when there is none (PQ7 A):
+the worker's record, the day, and *"A person said they did not ask for a registration this field worker started."* Nothing identifies the person. In the
+console, where the notice has **View worker**, opening the worker's panel in place (District Admins hold `field_worker.view`); and by the existing
+email, **whose link does not change** (F27). Information only: no action, no effect on the worker's status or credit.
+
+**AC14 - Erasure.** Erasing a member (`anonymizeMember`) also deletes any draft they accepted AND any draft on their number (found by the retained
+blind index, whatever its state), photos marked (I18), in the same transaction.
+
+**AC15 - The worker changes.** Suspended or ended: refused at the next request; drafts stay finishable by the person and still expire (QE9), and nothing
+tells the person about the worker's state (`-493` A). Sign-out clears every draft query and temporary photo from the phone.
+
+**AC16 - Records.** New key `field_worker.self_register`; new tables under forced row security with explicit grants for both database roles; the
+breach runbook appendix, the DLT sheet, roster Row 78 and dated lines on Rows 26, 48 (i), 53 and 64 updated.
+
+**AC17 - Nothing left on a phone.** Every draft query, the worker's and the person's, runs with `gcTime: 0` and `retry: false`; every draft write uses the
+`FIELD_WORKER_VISIT_MUTATION_OPTIONS` shape (`networkMode: 'always'`, `gcTime: 0`, `meta: { persist: false }`). The person's draft query is cleared at
+EVERY account-change site in `session-context.tsx` where the other member caches are. A test dehydrates the client with a loaded draft and a failed save
+and finds neither.
+
+## Tasks / Subtasks
+
+### Task 0 - Governance and words FIRST
+
+- [ ] **0.1** `git fetch`; re-take every number floor over all refs AND worktrees; re-check each F by function; re-quote the decisions by id. (Closed in
+  v1.1: the Niyamavali check; `districtAdminsOf` in the member's transaction; 3.20 landed.)
+- [ ] **0.2** Put QE1-QE16 to BigDev, with the words below. **The DLT request was due at create-story (`-523` item 3) and is NOT filed:** the
+  words are BigDev's to approve, and that sheet is what gets copied into the registry portal, so unapproved words do not go on it. Nothing is
+  lost meanwhile: the sheet records that the Trust is not yet registered and no template can be submitted. **Draft words, NOT approved:**
+  - 27 hi: `TWT: फील्ड वर्कर {#var#}{#var#} ने आपका रजिस्ट्रेशन शुरू किया है। इसे पूरा करने के लिए इसी नंबर से TWT ऐप में लॉग इन करें। 30 दिन में पूरा न होने पर यह हटा दिया जाएगा। यह आपने नहीं करवाया? ऐप में "यह मैंने नहीं करवाया" दबाएँ।`
+  - 28 en: `TWT: field worker {#var#}{#var#} has started a registration for you. To finish it, log in to the TWT app with this number. If it is not finished in 30 days, it will be deleted. Not you? Press "This wasn't me" in the app.`
+  - **What a text costs:** the fixed words are 211 characters (hi) and 206 (en), both Unicode, so 4 SMS parts with a usual name and 5 (hi) with a
+    60-letter one; the last pair registered (25-26) is far shorter. The Panel accepted *"one paid text per registration"*, not a number of parts. Offer BigDev a
+    shorter pair beside these, e.g. en: `TWT: field worker {#var#}{#var#} started a registration for you. Open the TWT app with this number to finish or refuse it.
+    Deleted in 30 days if not finished.` It must keep the worker's name and the 30 days (`-522` D2 A).
+  - Screens: *"Started for you by {name}"* / *"{name} ने आपके लिए शुरू किया"*; *"This wasn't me"* / *"यह मैंने नहीं करवाया"*; *"Filled in by
+    {name}. Please check it."* / *"{name} ने भरा है। कृपया जाँच लें।"*; plus the new lines of AC1, AC4, AC6 (PQ11, and the stopped screen), AC8 and QE16, whose Hindi is drafted with
+    the build and read by BigDev before use. Run every line through the microcopy tone rules first.
+  - Copy for a WORKER filling in for someone else is its own set of keys: the shared forms say *"Relationship to you"*, *"When did you start working
+    here?"* and "I have retired", which a worker would answer about themselves.
+- [ ] **0.3** Record the answers as ONE author-commit decision, committed ALONE before any code. It names what it varies: the epic's criteria; `-523` item 3
+  (the template *"filed AT CREATE-STORY"*: not done, and why); the reading of *"the person's review screen"* as every filled-in screen; and, as a
+  difference and not a variance, that `-450` AD9's *"No name, no link"* governs the code text only. **The eighth notice kind** (QE10 A) is a NEW ADR amending
+  ADR-0045, drafted here, ratified by the trustees before go-live (Row 78 (k)), not before the build - the way ADR-0045 itself went (Row 51 (e)).
+- [ ] **0.4** Write the Panel note (PQ1-PQ14) from the template; group PQ3, PQ4 and PQ9 as confirms; leave PQ12 out if QE14 is B; BigDev reads the Hindi; commit alone; BigDev sends.
+- [ ] **0.5** On approval of the words, file 27-28 in `docs/launch-gate-inventory/dlt-template-requests-6-19.md` at every place a pair touches
+  (dated note, MSG91 step, main table, wording section, cost line, rejection row, Record row). Both Unicode, because a name may be Devanagari.
+  Record the DLT category as an open question, not a fact (Row 49 (a)): the person has no relationship with the Trust yet.
+- [ ] **0.6** Append roster **Row 78** `field-worker-registration-drafts-live`: (a) PQ1, PQ2, PQ3, PQ5, PQ7, PQ8 and PQ10-PQ14 ruled and built as ruled, and
+  PQ6 for Part 2; (b) counsel: the worker as data processor (DPDP s.8(2)), the basis for holding a non-member's data, texting someone who never consented and a
+  text to a wrong number, erasing a draft (s.8(7)), and for Part 2 the masked copy and storage consent (reg 16A(3)); (c) privacy policy names field
+  workers and drafts; (d) Rows 30 and 49 (a) (the Trust registered, a sender id), templates 27-28 approved, ids set in BOTH the jobs and the API setting,
+  one real text received; (e) Hindi reviewed; (f) production grants proven (Row 26); (g) the deletion job seen running; (h) for Part 2, Row 61 met in
+  full and a real-card Aadhaar pass on a device; (i) 3.20's Row 77 met; (j) Rows 48 and 64 met (workers registered, their app live); (k) the new ADR amending
+  ADR-0045 ratified. If QE1 A, mint row `13-9a`.
+
+### Part 1 - everything except photos
+
+- [ ] **Task 1 - Schema (AC1, 5, 13, 16; I7, I8, I10).** Migration >= `0250`:
+  - [ ] `registration_drafts`: `draft_id` PK, `pariwar_id`, `field_worker_id` (composite FK), `mobile_ciphertext`, `mobile_blind_index` (the
+    member index - F22), `person_name_ciphertext`, `details_ciphertext`, `workplace_ciphertext`, `designation_ciphertext`,
+    `nominees_ciphertext`, `started_at`, `expires_at`, `accepted_at`, `accepted_member_id` (pair CHECK), `stopped_at` (CHECK: name and contents all
+    NULL, never with `accepted_at`; and a row that is NOT stopped must have a name), `updated_at`. UNIQUE
+    (`pariwar_id`, `mobile_blind_index`). Trigger: worker, number, `started_at` and `expires_at` frozen; `accepted_*` written once; sections
+    cannot change after acceptance. The NAME is not frozen: `details` may correct it.
+  - [ ] `registration_draft_sms_sends`, shaped on `0202`, plus outcome `skipped_draft_gone`; `draft_id` UNIQUE with no FK; `field_worker_id` for
+    the cap; the detail vocabulary CHECK gains `name_too_long`; the two correlation-kind CHECKs widened.
+  - [ ] `field_worker_notices`: kind list; `request_pair` and `districts_check` relaxed for the new kind ONLY (from = to = the one district).
+  - [ ] Forced RLS, policies, `twt_app` grants including DELETE. **`twt_service`: drafts SELECT, DELETE and UPDATE (`updated_at`) - without an UPDATE
+    column a `FOR UPDATE` is 42501 in production only (F28); outbox SELECT and UPDATE of the claim and outcome columns; photos (Part 2) SELECT,
+    DELETE, UPDATE (`doomed_at`, `object_deleted_at`).** Run the claim and purge specs under a role holding EXACTLY these (precedent:
+    `lead-handoff-commands.spec.ts`); journal entry; policy files and
+    RLS regression spec.
+- [ ] **Task 2 - Domain (AC1-3, 6-9, 11, 12, 14).** New `packages/domain/src/registration-draft/`: start, save section, list for worker, read for
+  member, accept, refuse, dismiss (Join by myself), stop, re-open, delete on submit (by blind index), all deletes through ONE function (I18), purge select and delete, outbox enqueue. A fourth predicate `mayStartRegistrations`, not an
+  alias of the existing three. New encryption class `registration_draft` with `rowKey = draft_id`. Hook `anonymizeMember` (AC14).
+- [ ] **Task 3 - Contracts and permission (AC16).** Strict schemas under `packages/contracts/src/registration-drafts/`; the worker response has
+  no content field by construction (I5), and the write response no name (I15). The person's accepted read carries `workplace` as
+  `{ request, summary: WorkplaceSummaryWire | null }` and omits sections already sent (AC9). Key appended at the END of the catalog; version and count bumped; `permissions.test.ts`,
+  `roles.test.ts`.
+- [ ] **Task 4 - Worker API (AC1-4, 15).** New file in `field-worker-self/` (`visits.ts` is pinned to five routes):
+  `POST /api/v1/field-worker/me/registrations`, `GET` list, `PUT …/:draftId/{details,workplace,designation,nominees}`, `POST …/:draftId/stop`; plus
+  worker-guarded workplace search and district list calling the existing domain reads (F23). Use `tenantWrite`; do all KMS work in `prepare`. Idempotency
+  namespaces include the draft id and the section (the store keeps no body fingerprint). Start gets its own route limiter (QE7), hook `preHandler`,
+  keyed on the worker; the switch's 404 hook runs before the worker guard (AC2).
+  `/me` gains `canStartRegistrations`: `FieldWorkerSelfHome` is `.strict()` and the
+  offline home snapshot copies fields by name, so change both; offline the entry is hidden.
+- [ ] **Task 5 - Person's API (AC6-9, 11).** New `modules/registration-draft/`, member session: `GET /api/v1/member/registration-draft`
+  (`none` / `undecided` without contents / `stopped`: worker and day only / `accepted` with contents, audited), `POST …/accept`, `POST …/not-me`,
+  `POST …/dismiss` (a stopped draft only). Found by the session member's
+  own blind index, never by an id from the client. Export a shared record function from `member-attribution/handlers.ts` that takes the caller's
+  `scopeTx`, runs its insert under a SAVEPOINT (a duplicate must not abort Continue) and RETURNS `created | existing | different | not_signing_up |
+  code_not_found` instead of throwing; `attempt()` becomes a caller that maps those to today's 200/201/409/422 (its tests unedited). Continue emits
+  `member_attribution.captured` after COMMIT when `created`. Keep the one-writer test unedited. Hook the joining in `enter-lock-in.ts`, after its
+  member lock (F32), so both callers are covered. Add the new actions to the emit union in `audit-sink.ts`.
+- [ ] **Task 6 - Jobs (AC5, 12).** Text sweep and template registry (`REGISTRY_FILES`, `sms-member-name` pinned callers, new slot names - the
+  shared labels say "deceased member name"); correlation kind; hourly purge. Wire queue names, cron, own pool and BOTH shutdown sites in
+  `boot.ts`; `sms-delivery-silence.ts`.
+- [ ] **Task 7 - Worker app (AC1-4, 15).** Screens under `(field-worker)/field-worker/`: list, start with number confirmation, sections. Queries
+  `gcTime: 0`, `persist: false`, no MMKV. `forgetWorker` already clears `["field-worker", ...]` keys: use that prefix, and add only the
+  temporary photos (Part 2). Inject into `WorkplacePicker`, `NomineeForm` and `DesignationForm` instead of forking them: the LOAD, the SAVE, the query
+  keys, what enables the queries, and the copy (worker wording, Task 0.2). Options in AC17.
+  Copy in `field_worker_app`, hi and en.
+- [ ] **Task 8 - Person's app (AC6, 8, 9).** `(signup)/started-for-you.tsx`, opened from `otp.tsx` after `signupCreate` and from the Home card
+  before its step mapping. After Continue, and after "This wasn't me", go to the step `getJoiningNextStep` names. It is NOT a wizard step and not a `MEMBER_JOINING_NEXT_STEPS` value. Prefill props on `WorkplacePicker`, the
+  designation step, `NomineeForm`, typed identity AND `IdentityDocumentsFlow`'s details; the "This wasn't me" line in `(signup)/_layout` and on the Home card
+  (AC8); the cache clear at
+  every account-change site (AC17). It shows no "Step N of M" line, on purpose.
+- [ ] **Task 9 - Admin (AC13).** The kind's text in `derive.ts` and `i18n-en.ts`; `NoticeList` gains **View worker** for this kind, mounting `WorkerDetail` in
+  place. Email: subject and body in `packages/i18n/locales/{en,hi}/field_worker.json`, the link UNCHANGED (F27).
+- [ ] **Task 9a - The pinned lists.** Each goes red, or silently misses the new code, unless changed in the same commit as its cause:
+  - `packages/logger/src/censor-keys.ts`: the new column stems (`person_name`, `details`, `workplace`, `nominees`, and any other), or a listed
+    exception; `censor-derivation.test.ts` scans every `piiColumn`. `designation` is there since 3.20.
+  - `FIELD_WORKER_NOTICE_KINDS` in BOTH `packages/domain/src/schema/field_worker_notices.ts` and `packages/contracts/src/field-workers/enums.ts`: the notices
+    page is parsed strictly, so a kind missing from contracts fails an officer's WHOLE page.
+  - `field-worker-notice-email-templates.test.ts` (exact kinds and keys, both languages).
+  - `emit-openapi.ts` and `openapi/v1.yaml`; `packages/api-client/src/index.ts`; `audit-sink.ts`.
+  - `microcopy.yaml`: mobile screens are listed one by one; a new screen is unscanned until added.
+  - `field-worker-identity-query-path.test.ts`: its domain directories are a hand list; add `registration-draft/`.
+  - `fee-status-cache-clear.test.ts` and `identity-check-notice-copy.test.ts`: they pin the order and count of the cache clears.
+  - `identity-documents-consent-pin.test.ts` (Part 2): new consent words need a new consent version.
+  - `permissions.test.ts`, `roles.test.ts` (the exact worker bundle).
+
+### Part 2 - photos (row `13-9a` if QE1 A)
+
+- [ ] **Task 10 - Schema and domain (AC10; I10, I11).** `registration_draft_photos`: `photo_id`, `pariwar_id` (RLS and the decrypt context outlive the draft), `draft_id` (no FK, so a marked photo outlives its
+  draft), kind, encrypted key, `byte_size` (`member_identity_documents` requires it), `captured_at`, `doomed_at`, `object_deleted_at`; one live photo per draft and kind. Object path
+  `pariwar/<pariwar>/registration-drafts/<photo_id>`: a random id, no draft or member id. Adopt = `kyc.storeIdentityDocumentCopy` for each photo, pointing at the
+  SAME object, and delete the draft's photo row, in one transaction; `identity-documents-fence` allows that writer only. The key is RE-ENCRYPTED for the
+  member class BEFORE the transaction (the draft class is bound to the draft, the member class is not). Leave `captured_at` to its default (F12).
+- [ ] **Task 11 - API (AC10).** Worker upload: `stripPhotoMetadata`, JPEG and 10 MiB limits, no transaction open during the body read or the
+  storage put (F16). Person: audited signed link, and adopt, only after their own consent row exists. Identity
+  submitted by any other route marks the draft's photos (AC10).
+- [ ] **Task 12 - Apps (AC10).** `CaptureStep` in the worker group; add the screen to the seeds of `identity-documents-import-fence.test.ts`; the
+  person's view and retake inside `IdentityDocumentsFlow`; the PQ6 sentence for drafts only, under a new
+  consent version.
+- [ ] **Task 13 - Purge photos (AC12).** Object first, then row; retry; alarm.
+
+### Both parts
+
+- [ ] **Task 14 - Prove it.** The tests below; mutate the code for each invariant and record only the legs actually mutated. Before a PR:
+  `pnpm turbo lint test typecheck`, `pnpm microcopy:test`, live database suites. Emulator pass in Hindi of the whole path: worker starts, text
+  row, person continues, edits, submits; refuses before and after Continue; the worker stops one; a mistyped number. TalkBack is non-blocking (`-568`).
+- [ ] **Task 15 - Records and landing.** Breach runbook appendix (tables, decrypt sites, MSG91 receives the worker's name and the person's
+  number); dated roster lines; `deferred-work.md`; `epics.md` line; ledger; land by fast-forward.
+
+## Dev Notes
+
+### Current state, what changes, what must be preserved
+
+| File | Today | Change | Preserve |
+|---|---|---|---|
+| `auth/member/signup.handlers.ts` | Creates the member under the number lock | None expected; the draft is read after sign-in | Refusal order; the single-use token |
+| `member-attribution/handlers.ts` | The one writer, private `attempt()` | Export a shared function that takes the caller's transaction and returns an outcome | Same-code 200, different-code 409 for the person's own step |
+| `(auth)/otp.tsx`, `JoiningFeeHomeCard.tsx` | New person to `tc`; returning person to Home | Check for an undecided draft first | Link-target handling; sign-in must work if the draft read FAILS - go on as today |
+| `WorkplacePicker` | Loads AND saves through member APIs itself; no prefill | Injected load, save, keys, copy; initial value | Life Events and signup callers unchanged |
+| `DesignationForm` (3.20) | Loads and saves itself; prefills an untouched field | Injected load, save, copy; the draft as second choice after the person's own value | Its announce and focus rules; the replay key per text |
+| `(signup)/kyc.tsx` | Opens on a choice, DigiLocker first | Prefill the typed and photo branches | The choice, its order, the English-name rule |
+| `session-context.tsx` | Clears each member cache at every account change | One more clear at each site | Order and count pinned by two tests |
+| `field_worker_notices` and its email | Move-request kinds only | One new kind; "View worker" in `NoticeList` | Every CHECK still holds for the old kinds; the email link |
+| `enter-lock-in.ts` | Gate, then events; two callers | Delete the draft, decided or not | Idempotent replay; Submit never fails because of a draft |
+| `member/anonymize.ts` | Erases member tables | Delete any draft on the member's number | One transaction |
+
+### Errors
+
+| Code | Status | When |
+|---|---|---|
+| `registration_draft.number_unavailable` | 409 | every number-based refusal, identical body (I13) |
+| `registration_draft.pariwar_not_open` | 409 | QE13 |
+| `registration_draft.limit_reached` | 429 | QE7; checked before the number |
+| `registration_draft.text_unavailable` | 503 | AC5 |
+| `registration_draft.not_found` | 404 | not theirs, gone, expired, stopped (on a save), or never existed (I6) |
+| `rate_limit.exceeded` | 429 | the attempt limit (the plugin's code) |
+| `registration_draft.already_accepted` | 409 | worker edits or stops after Continue, or once the person is past signing up |
+| `registration_draft.decrypt_unavailable` | 503 | KMS down on the person's read |
+| `field_worker.not_active` | 403 | existing |
+
+### Traps (TR)
+
+- **TR1 - crediting on sign-in.** Recording the code when the draft is FOUND credits the worker even if the person then refuses, for ever (F8).
+- **TR2 - skipping the review.** Writing any member row from the draft on the server makes "Continue joining" skip that step (F3).
+- **TR3 - telling through timing or shape.** The number refusals must share status, code, body, audit-visible shape and idempotency replay (I13).
+  Run the same reads whichever cause is found first. And the ORDER of refusals: a cap checked after the number is a free test of any number (AC2).
+- **TR4 - two different hashes.** The number lock and `memberNumberHeld` use the member index; the worker check uses the login index (F22).
+- **TR5 - the photo clock.** Do not reuse the self-signup sweep's "newest photo" rule for a draft (F12).
+- **TR6 - deleting a member's photo.** If adopt leaves a draft photo row behind, the purge deletes a joined member's document (I11).
+- **TR7 - FK on the outbox.** An FK to the draft makes deletion fail; deleting the outbox row early loses its delivery report.
+- **TR8 - races and lock order.** "This wasn't me", Continue, Submit, a worker's save, the text sweep and the purge can meet. One order for all: the
+  number lock (start only), then the member's `member_joining` lock (the person's Continue, refusal and Submit), then the WORKER row (worker routes
+  only), then the draft row `FOR UPDATE`; re-read, then act. The text sweep takes its OUTBOX row, then the draft; Stop and re-open therefore only READ the outbox while
+  holding the draft, never lock it. Erasure takes its own locks, then the draft (its members are past signing up, so it does not meet Continue). The worker's routes lock the worker row `FOR NO KEY UPDATE`, **not** through
+  `lockFieldWorkerRow` (`FOR UPDATE`): refusing holds the draft and then inserts a notice whose foreign key takes `KEY SHARE` on the worker row, which
+  waits behind `FOR UPDATE` and deadlocks with a save waiting for the draft. Reasoned from Postgres's lock rules, not run: prove it with two connections.
+- **TR9 - a draft hidden by the switch.** Turning the switch off must stop only NEW drafts; the person's read, refusal and the purge keep working.
+- **TR10 - a mocked grant.** Tests run as superuser; assert the grants themselves in the RLS spec (F29) and run the jobs' statements under the exact role
+  (F28): every hourly purge failing with 42501 would leave CI green.
+- **TR11 - `accepted` is not `submitted`.** Purge applies to accepted drafts too (AC12).
+- **TR12 - names.** Show a name whole; in the text use `smsMemberName`'s shortening, never your own.
+- **TR13 - KMS under a lock.** Each HMAC writes an audit row under a global lock: compute hashes before opening the write transaction.
+- **TR14 - microcopy gates** scan admin code, test ids and comments; the worker namespace has a money scan ("payment", "credit" fail in
+  `field-worker-self`).
+- **TR15 - the saved response.** The Idempotency-Key store keeps what the handler returns. Returning the draft on start leaves a name behind after "This
+  wasn't me" (I15).
+- **TR16 - the phone's cache.** `persist: false` on a query looks right and does nothing; only `gcTime: 0` keeps a draft off the disk (F31).
+- **TR17 - a query gated on the wrong session.** A picker reused in the worker's app without injecting `enabled` loads for ever, with no error.
+- **TR18 - one name, two rules.** Accepting a Devanagari name at the start and refusing it at the identity step strands the person (AC1).
+
+### Carried to other owners (KD)
+
+- **KD1** - `13-1e` (eight-year removal): the outbox holds a worker id only; nothing to scrub. Confirm there.
+- **KD2** - a person's data download does not list an open draft. Not addressed; ask counsel with Row 78 (b).
+- **KD3** - unfinished self-signup data other than photos has no deletion date (PQ2). Pre-existing; no owner row.
+- **KD4** - counting drafts in 13.6's patterns: not built; QE7's cap is the only brake.
+- **KD5** - iPhone Aadhaar capture: no iOS gate exists. Pre-existing.
+- **KD6** - signup in more than one Pariwar: QE13 falls away when it exists.
+- **KD7** - `deferred-work.md`, Story 3.15d (`useAnnounceOnChange` under another screen), names Story 13.9 as a reopening trigger. `started-for-you` REPLACES
+  the route, so no signup step is mounted under it; check on the emulator with a language switch and add a dated line there.
+- **KD8** - `3.16-DL11e` (no PDF or gallery pick of a masked e-Aadhaar) names row `13-9` as a trigger. Not needed by the ruled design (photos are taken in
+  the app); the item stays open with a dated line, at Part 2.
+- **KD9** - `13.3d-KD4`: a draft on a number must take the number lock and the same check. Built by AC2; close it at landing.
+- **KD10** - PRD FR-1's fixed list of who may join: neither used nor changed; the draft asks what self-signup asks.
+- **KD11** - Story 13.5 must read whatever PQ5 and PQ12 rule; add a dated line on its row when they are ruled.
+
+### Testing standards
+
+- **Domain and API, live database:** each refusal of AC2 with byte-identical bodies; two workers racing for one number; start racing signup under
+  the number lock; at the cap, a held and a free number answer identically, and refused attempts count; the repeat after the person signed in; Continue racing "This wasn't me"; "This wasn't me" racing a worker's save (TR8); refusing AFTER Continue;
+  Submit with an UNDECIDED draft; purge racing Submit; an expired, unpurged draft on every route; a deleted draft leaves no row; the cap survives deletion; stop
+  before and after the text is claimed, then start again (one text, one day 30); Stop between the claim and the sweep's
+  re-read, then start again (the person IS texted once); a save on a stopped draft is 404; a repeat start at the cap; no name in any `idempotency_keys.result`; `expires_at`
+  unmoved by edits.
+- **Fences:** a schema test that the worker response has no content key; a source scan for health terms in draft and worker files; the
+  attribution one-writer test unedited; `identity-documents-fence`, `number-role-order`, `login-wall`, `field-worker-identity-query-path`
+  updated by name.
+- **Jobs:** all of it under the exact `twt_service` privileges; at most one text under two sweepers; `skipped_draft_gone`; unset template; purge retry with `fail.delete`; the bound-role guard.
+- **Mobile:** both choices reachable and equal; the refusal line on every step and the Home card after Continue, and gone after Submit; the stopped screen does not
+  return after either button; nothing prefilled in health or consents; sign-out clears; a draft read that fails OR hangs does not
+  block sign-in; the dehydrated cache holds no draft (AC17); the person's own posting beats the draft's; a Devanagari name is refused at the start; a delisted
+  workplace opens the search; each step opened directly prefills.
+- Typecheck after writing tests; never import from a `*.test.ts`; `-t` is a regex.
+
+### Previous-story intelligence
+
+- **13.6** needed three review rounds, mostly on fences that a CTE, a comment or an interpolated name slipped past. Write scans against the parsed
+  shape where possible.
+- **13.3b / 13.3c:** the switch must clear the phone's copy when it goes off; a refusal placed before the audit wrapper writes no false audit line.
+- **13.1b:** an `accepted` text is not a delivered text; at-most-once means an unclear result is final.
+- **3.16:** the gate has not yet passed a real card on a device (roster record), so Part 2 must not claim it has.
+- **3.20 (landed 2026-12-25):** a Panel "required" is enforced by the app's steps, not the server's lock-in gate: so a draft can be SAVED without a
+  designation, the worker's app shows it missing, and the person cannot finish joining in the app without it (AC3). Its replay stored the text at first;
+  the fix stores an id (CR1-P1).
+
+### Latest technical information
+
+The recommended options add no library and no version change, so no web research was done. If BigDev picks QE3 B or C, research device-key or
+passkey support for this Expo version BEFORE estimating it; nothing here vouches for either.
+
+### Project Structure Notes
+
+New: `packages/domain/src/registration-draft/`, `packages/contracts/src/registration-drafts/`, `apps/api/src/modules/registration-draft/`, one file in
+`field-worker-self/`, two job files in `apps/jobs/src/scheduler/`, screens in `(field-worker)/field-worker/` and `(signup)/`. No new package.
+
+### References
+
+- `epics.md` Story 13.9 and Epic 13 intro; PRD FR-1, FR-53, FR-82, FR-85; `architecture.md` section 2.12
+- Decisions `-441`, `-450`, `-454`, `-465`, `-482`, `-493`, `-494`, `-516`, `-522`, `-523`, `-531`, `-554`-`-557`, `-559`, `-564`, `-568`, `-570`, `-571`, `-578`, `-579`, `-626`, `-628`, `-632`-`-634`, `-636`;
+  ADR-0045
+- `trustee-panel-routing-note-2026-11-21-registration-field-worker-drafts.md`; `sprint-change-proposal-2026-11-21-registration.md`
+- Stories 13.1b, 13.3a-f, 13.6, 3.15, 3.16, 3.16a, 3.18, 3.20; `deferred-work.md` 3.15 D1 and the registration counsel list
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- v1.0, 2026-12-25: created by bmad-create-story from the epic, the rulings and four read-only code traces. No test run, no code written.
+  Self-checked against the checklist by its author; NOT independently validated.
+- v1.1, 2026-12-25: validated by three fresh-context read-only verifiers and the author's own pass; BigDev: "all". No test run, no code written. The
+  verifiers' critical findings were re-checked by the author against the code or the record; items marked "V" without "hand" rest on a verifier. The
+  deadlock in TR8 is reasoned, not reproduced. A fourth fresh reviewer then read the PATCH: 4 high, 8 medium, 6 low, all in the pass's own text, all fixed (the
+  stopped state carried through; the refusal line on every step; what the worker still sees after a refusal; AC2's order). Those last fixes were NOT
+  independently re-read.
+
+### File List
+
+### Change Log
+
+| Date | Version | Change |
+|---|---|---|
+| 2026-12-25 | 1.0 | Story created; row `13-9` backlog to ready-for-dev; QE1-QE13 and PQ1-PQ7 open; DLT request 27-28 drafted, not filed |
+| 2026-12-25 | 1.1 | `validate 13.9`, 9 critical + 18 should-fix + small items, all applied (BigDev: "all"). "This wasn't me" until Submit; the worker's delete becomes Stop; caps before the number; no name in saved responses; no draft on either phone's disk; jobs grants spelled out; the email link kept, a new ADR for the eighth kind; QE14, QE16 and PQ8-PQ14 added, PQ2 restated as a narrowing, PQ5 and PQ7 block. Rebased onto `7ed130ad4` (3.20 landed) |

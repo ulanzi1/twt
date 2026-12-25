@@ -3,7 +3,7 @@ baseline_commit: 59edbdc04
 ---
 # Story 3.20: A Member's Designation Is Asked at Registration — for Verification, Identification and the In Memoriam Line
 
-Status: in-progress
+Status: review
 
 <!-- v1.4 — 2026-12-24: RULED — Decision `2026-12-24-633` (Trustee-ratified, DR + KB, relayed; `7c3e86510`): Q1 A, Q2 A, Q3 B (WIDER
 than our A: plus member search / status and the helpdesk); its dated line (`7e9c16458`): Q4 B (the words WITHOUT the In Memoriam
@@ -267,6 +267,7 @@ email (`a@b.in`); 1 and 81 code points refused, 2 and 80 accepted — the 80 bui
 Trap 7; visible Devanagari may be literal). `apps/mobile` already calls `.normalize('NFKD')` / `('NFKC')` in production code
 (`lib/phone-normalize.ts`, `lib/known-people.ts`, `lib/nominee-links.ts`), so Hermes supports it; the client keeps the NFC line — confirm a
 Devanagari conjunct survives it on the emulator (Task 9).
+*(2026-12-25, CR2-P3: every control character `\p{Cc}` is refused, U+0000 among them.)*
 
 **AC3 — The write and read routes (DL3 A, DL8 A).** In `apps/api/src/modules/life-events/`: `POST /api/v1/member/life-events/designation`
 (member session; `Idempotency-Key` header; per-member write rate limit as the posting route — `routes.ts` `config.rateLimit` with
@@ -329,6 +330,8 @@ hi + en, keys as ruled at PQ4 B (0.2 table; parity: `pnpm i18n:check`). Microcop
 (`.tsx` files *"stay OUT of copy_globs"* — `(signup)/assisted.tsx` is the precedent); every tone regex run over the final values
 (#88(c)). `apps/mobile/` changes ⇒ a `friction-budget.md` disposition row for THIS step (the gate fires on any `apps/mobile/` diff —
 `scripts/friction-budget/lib.ts`; footgun #64(f)).
+*(2026-12-25, `-636`, Trustee-ratified: a refused value is told why, one message per reason — `error_empty` / `error_short` / `error_long` /
+`error_number` / `error_contact` / `error_invalid` — on leaving the field or the keyboard's done key, ⛔ while typing.)*
 
 **AC5 — Returning to joining (`-633` Q2 A; 3.18; Q5 A).** `getJoiningNextStep` (`packages/domain/src/member/joining-next-step.ts`) returns
 `'designation'` after the workplace check and before `nominees` when the member has ⛔ row in `member_designations` with a non-null value
@@ -399,6 +402,7 @@ the field too. ⛔ Any other staff screen (Q3 B is the complete list). ⚠ Each 
 `apps/api/tests/integration/claims/membership-check.spec.ts`, `apps/admin/tests/membership-check.test.tsx`, and the identity-check
 contract / API / admin tests (grep `posting:` in each `tests/`); the member-search fixtures (grep `maskedMobile` in `packages/contracts/tests`,
 `apps/api/tests`, `apps/admin/tests`); the helpdesk detail / transition fixtures (grep `subject_member_id` in the same three).
+*(2026-12-25, CR2-P1: the search results list shows it only where member search asks; the helpline intake and helpdesk operator lookups ⛔.)*
 
 **AC9 — Data rights (DL5 A, DL6 A).** Export: a NEW exported read `readMemberDesignations` in `packages/domain/src/data-export/assemble.ts`
 (the `readPartnerOfferInterests` shape — its own function so the jobs-login leg runs exactly it), OLDEST first (`asc(createdAt),
@@ -553,12 +557,13 @@ Code diff without tests, `openapi/` and records (2,231 lines; tests read for cov
 Auditor; no layer failed. **1 decision-needed, 6 patch, 3 defer, 7 dismissed.** CR1-P1..P6: fixes present, no new defect found in them
 (CR1-P1 leaves the AC3 text stale — CR2-P5). No test, device or browser run by this round.
 
-- [ ] [Review][Decision] **CR2-D1 — MEDIUM: an invalid value leaves *Continue* greyed with no reason.** `disabled={busy || !valid}`
+- [x] [Review][Decision] **CR2-D1 — MEDIUM: an invalid value leaves *Continue* greyed with no reason.** `disabled={busy || !valid}`
   (`DesignationForm.tsx:163`, as AC4 says), so `error_empty` / `error_invalid` are reachable only from the keyboard's submit; and
   `error_invalid` ("Please write it in letters") does not fit an over-long value, a phone number or a link. A required joining step.
   **Decided 2026-12-25 (BigDev: *"3"*):** a message for each reason. The new words go to the Trustee Panel (Hindi drafts to BigDev
   first); the note
-  `trustee-panel-routing-note-2026-12-25-3-20-designation-error-words.md` is written (`4bec0bff7`) and SENT (2026-12-25, BigDev: *"note sent"*); ⛔ ruled; no code for it. Stays open.
+  `trustee-panel-routing-note-2026-12-25-3-20-designation-error-words.md` is written (`4bec0bff7`) and SENT (2026-12-25, BigDev: *"note sent"*); RULED
+  option A (`-636`, `ef86f27b2`); built `5bdb78b7a`.
 - [x] [Review][Patch] **CR2-P1 — HIGH: designation also shows on the helpline death-claim intake and the helpdesk operator search**
   [`apps/admin/src/modules/member-status/MemberSearchResults.tsx:54`]. The shared component is reused by `HelplineClaimPage.tsx:311`
   and `HelpdeskOperatorPage.tsx:126`; `-633` Q3 B is the complete list and DL10 places the helpdesk on the ticket detail only. Make it
@@ -588,6 +593,15 @@ Auditor; no layer failed. **1 decision-needed, 6 patch, 3 defer, 7 dismissed.** 
 "updated" line; both rules refuse every control character; member search has an API leg; AC3 and the route description name the
 erased-replay 409; the dead read is gone. The new legs for P1–P4 each went RED with its fix reverted. After: turbo typecheck + lint
 42/42; admin 3069, mobile 3864, contracts 2079 passed; the two API specs 19 passed (:5434). ⛔ Not run: `ci:local`, device, browser.
+
+#### Review of the patches — 2026-12-25, `56a7567a1` → `5bdb78b7a`
+
+Three layers, none failed; no high-severity finding. Fixed in `6ee1674a3`: a prefill now clears a line raised over the empty field; leaving
+after the done key no longer speaks twice; an edit made during a save is told why; the route description names control characters;
+the member-search API leg seeds two rows; the search page has its own leg. **Not changed:** (1) hiding the Android keyboard with the
+system back control leaves the field focused, so no line shows until the person leaves the field or presses done (`-636` names those
+two); ⛔ not checked on a device; (2) a long number in another script's digits gets the *"could not be read"* line from the server
+(`-636` leaves the server's refusal wording); (3) a blur during a back navigation may speak a line (inferred).
 
 ## Dev Notes
 

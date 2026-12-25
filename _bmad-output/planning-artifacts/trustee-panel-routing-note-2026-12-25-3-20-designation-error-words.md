@@ -9,9 +9,12 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULING — 2026-12-25 ([Decision `2026-12-25-636`](../../.decision-log.md#decision-2026-12-25-636), Trustee-ratified)
 >
-> ⛔ **Nothing is recorded here yet.**
+> **As relayed by BigDev:** *"by DR and KB"* / *"option A"* — Dhiraj Rahul and Kalpana Bharti: **a message for each reason**, in the
+> words of the table below.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

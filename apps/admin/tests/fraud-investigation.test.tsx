@@ -38,6 +38,7 @@ import { closedClaimStateLabel, fraudInvestigationEn as t, verifierConsoleEn } f
 import { HelplineFraudFlag } from '../src/modules/helpline-claims/HelplineFraudFlag.js';
 import { stepUpEn } from '../src/modules/workplaces/i18n-en.js';
 import { resolveEn } from '../src/modules/helpline-claims/i18n-en.js';
+import { FRAUD_FLAG_CLOSE_ONLY_CODES, FRAUD_FLAG_REOPEN_ONLY_CODES } from './_fraud-flag-codes.js';
 import { renderWithClient } from './_helpers.js';
 
 const CLAIM = '22222222-2222-4222-8222-222222222222';
@@ -59,12 +60,16 @@ vi.mock('../src/api/client.js', async () => {
 });
 const mocked = vi.mocked(api);
 
+const viewer = (over: Partial<FraudInvestigationResponse['viewer']> = {}): FraudInvestigationResponse['viewer'] => ({
+  can_record_finding: false, is_flagger: false, can_close_flag: false, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null, ...over,
+});
+
 function investigation(over: Partial<FraudInvestigationResponse> = {}): FraudInvestigationResponse {
   return {
     claim_case_id: CLAIM,
     claim_state: 'verifier_review',
     steps: [{ step: 'flagged', actor_display: 'Hema (Helpline)', acted_at: AT, alive_confirmation: null, note: { state: 'readable', value: 'Caller says she met him today.' } }],
-    viewer: { can_record_finding: true, is_flagger: false },
+    viewer: viewer({ can_record_finding: true, is_flagger: false }),
     ...over,
   };
 }
@@ -91,7 +96,7 @@ describe('<FraudInvestigationPanel>', () => {
     mocked.getFraudInvestigation.mockResolvedValue(
       investigation({
         steps: [{ step: 'flagged', actor_display: 'Hema (Helpline)', acted_at: AT, alive_confirmation: null, note: { state: 'withheld' } }],
-        viewer: { can_record_finding: false, is_flagger: false },
+        viewer: viewer({ can_record_finding: false, is_flagger: false }),
       }),
     );
     await openPanel();
@@ -99,8 +104,8 @@ describe('<FraudInvestigationPanel>', () => {
     expect(screen.queryByTestId('fraud-finding-form')).toBeNull();
   });
 
-  it('the flagger is told another District Admin must record it', async () => {
-    mocked.getFraudInvestigation.mockResolvedValue(investigation({ viewer: { can_record_finding: false, is_flagger: true } }));
+  it('the flagger is told someone else must settle it', async () => {
+    mocked.getFraudInvestigation.mockResolvedValue(investigation({ viewer: viewer({ can_record_finding: false, is_flagger: true }) }));
     await openPanel();
     expect(screen.getByTestId('fraud-investigation-you-flagged')).toHaveTextContent(t.youFlagged);
   });
@@ -382,7 +387,7 @@ describe('<FraudInvestigationPanel> — the read (RC4, RC7, RC9)', () => {
           flaggedStep({ state: 'readable', value: 'line one\nline two' }),
           foundStep({ state: 'anonymized' }),
         ],
-        viewer: { can_record_finding: false, is_flagger: false },
+        viewer: viewer({ can_record_finding: false, is_flagger: false }),
       }),
     );
     await openPanel();
@@ -396,7 +401,7 @@ describe('<FraudInvestigationPanel> — the read (RC4, RC7, RC9)', () => {
     ['unreadable', { state: 'unreadable' } as const, t.noteUnreadable],
     ['withheld', { state: 'withheld' } as const, t.noteWithheld],
   ])('the %s note state shows its own words — ⛔ an empty note', async (_label, note, words) => {
-    mocked.getFraudInvestigation.mockResolvedValue(investigation({ steps: [flaggedStep(note)], viewer: { can_record_finding: false, is_flagger: false } }));
+    mocked.getFraudInvestigation.mockResolvedValue(investigation({ steps: [flaggedStep(note)], viewer: viewer({ can_record_finding: false, is_flagger: false }) }));
     await openPanel();
     expect(screen.getByText(words)).toBeInTheDocument();
   });
@@ -439,7 +444,7 @@ describe('<FraudInvestigationPanel> — the read (RC4, RC7, RC9)', () => {
 
   it('the flagger is ⛔ told another admin must find it once a finding exists', async () => {
     mocked.getFraudInvestigation.mockResolvedValue(
-      investigation({ steps: [flaggedStep(), foundStep({ state: 'readable', value: 'Seen.' })], viewer: { can_record_finding: false, is_flagger: true } }),
+      investigation({ steps: [flaggedStep(), foundStep({ state: 'readable', value: 'Seen.' })], viewer: viewer({ can_record_finding: false, is_flagger: true }) }),
     );
     await openPanel();
     expect(screen.queryByTestId('fraud-investigation-you-flagged')).toBeNull();
@@ -447,7 +452,7 @@ describe('<FraudInvestigationPanel> — the read (RC4, RC7, RC9)', () => {
 
   it('⭐ a refusal that proves the panel STALE refreshes it (the form goes); a step-up HOLD ⛔ refreshes (a decrypting, audited read)', async () => {
     mocked.getFraudInvestigation.mockResolvedValueOnce(investigation());
-    mocked.getFraudInvestigation.mockResolvedValue(investigation({ steps: [flaggedStep(), foundStep({ state: 'readable', value: 'Seen.' })], viewer: { can_record_finding: false, is_flagger: false } }));
+    mocked.getFraudInvestigation.mockResolvedValue(investigation({ steps: [flaggedStep(), foundStep({ state: 'readable', value: 'Seen.' })], viewer: viewer({ can_record_finding: false, is_flagger: false }) }));
     await openPanel();
     fillIn();
     mocked.postFraudFinding.mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'x'));
@@ -486,7 +491,9 @@ describe('<FraudInvestigationPanel> — error copy (RC2)', () => {
   it('⭐ EVERY code the contract lists has words in the finding form — ⛔ the generic fallback — plus the admin display-name code', () => {
     // `already_flagged` is the FLAG route's alone (the helpline form maps it); the finding route can never answer it.
     const flagOnly = new Set(['fraud_investigation.already_flagged']);
-    for (const code of FRAUD_INVESTIGATION_ERROR_CODES.filter((c) => !flagOnly.has(c))) {
+    // Story 6.22f — the CLOSE's and the RE-OPEN's own codes: their forms word them (`fraud-flag-close-and-reopen.test.tsx`).
+    const closeOrReopenOnly = new Set<string>([...FRAUD_FLAG_CLOSE_ONLY_CODES, ...FRAUD_FLAG_REOPEN_ONLY_CODES]);
+    for (const code of FRAUD_INVESTIGATION_ERROR_CODES.filter((c) => !flagOnly.has(c) && !closeOrReopenOnly.has(c))) {
       expect(Object.prototype.hasOwnProperty.call(t.refusal, code), code).toBe(true);
     }
     expect(Object.prototype.hasOwnProperty.call(t.refusal, 'admin.display_name_missing')).toBe(true);
@@ -777,7 +784,7 @@ describe('<FraudInvestigationPanel> — a lost response (R2-3)', () => {
   });
 
   const recorded = (): FraudInvestigationResponse =>
-    investigation({ steps: [flaggedStep(), foundStep({ state: 'readable', value: 'Seen.' })], viewer: { can_record_finding: false, is_flagger: false } });
+    investigation({ steps: [flaggedStep(), foundStep({ state: 'readable', value: 'Seen.' })], viewer: viewer({ can_record_finding: false, is_flagger: false }) });
 
   it.each([
     ['a dropped connection (⛔ an ApiError)', () => new TypeError('Failed to fetch')],

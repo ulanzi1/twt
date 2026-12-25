@@ -62,6 +62,9 @@ const FORBIDDEN = [
   'recordMemberInnocenceFinding',
   'recordMemberGuiltFinding',
   'closeClaimOnFraudFinding',
+  // ⭐ Story 6.22f (TR12) — the close as "the death is real" and the one-time re-open: STAFF acts.
+  'closeFraudFlagAsDeathConfirmed',
+  'reopenFraudFlag',
   // ⭐ Story 6.22d (`-622` DL10 A; ADR-0052) — the fraud register BAN's writers: the files this fence scans ⛔ refer, ⛔ impose, ⛔ decline, ⛔ lift a ban.
   'referFraudBan',
   'recordFraudBanImposed',
@@ -161,6 +164,9 @@ describe('⛔ invariant 7 — the suspicion notices call ⛔ decision writer and
       ['recordMemberInnocenceFinding', 'await claim.recordMemberInnocenceFinding(client, input);'],
       ['recordMemberGuiltFinding', 'await claim.recordMemberGuiltFinding(client, input);'],
       ['closeClaimOnFraudFinding', 'await closeClaimOnFraudFinding(client, input);'],
+      // ⭐ Story 6.22f (TR12) — the close and the re-open, each by NAME.
+      ['closeFraudFlagAsDeathConfirmed', 'await claim.closeFraudFlagAsDeathConfirmed(client, input);'],
+      ['reopenFraudFlag', 'await claim.reopenFraudFlag(client, input);'],
       ['insert', 'await client.query(`INSERT INTO claim_nominee_findings (finding_id) VALUES ($1)`, [id]);'],
       ['update', 'await client.query(`UPDATE claim_fraud_investigation_steps SET note_ciphertext = $1`, [x]);'],
       // ⭐ Story 6.22d (DL10 A) — the ban: each writer by NAME, and its three tables by WRITE form.

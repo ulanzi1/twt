@@ -58,6 +58,7 @@ import {
   translateLaterApprovalWarningError,
   underSavepoint,
 } from './later-approval-warnings.js';
+import { readFraudFlagHistoryDtos } from './fraud-flag-history.js';
 import { groundInspectionRequiredMessage } from './ground-inspection-required-message.js';
 import { fraudFlagClosureRequiredMessage } from './fraud-flag-closure-required-message.js';
 import { membershipCheckRequiredMessage } from './membership-check-required-message.js';
@@ -331,6 +332,9 @@ export function createR9VotingHandlers(deps: AppDeps) {
           ...(nameFlags.get(claimCaseId)?.differenceReasons ?? []),
         ];
 
+        // ⭐ Story 6.22f (DL4) — the claim's fraud flag, under its own SAVEPOINT.
+        const fraudFlagOf = await readFraudFlagHistoryDtos(tx.client, tx.tx, request.log, ctx.pariwarId, [claimCaseId]);
+
         // ⭐ Story 6.23b (EA7; RD8, RD11; Trap 15) — the nominee-change warnings for this ONE claim, and, per live APPROVE
         // vote, whether its own reason answers EVERY current warning — the SAME comparison finalize makes
         // (`r9ApproveVotesMissingKeys` — ⛔ never `uncoveredKeys`, RD17), so a vote finalize would name is shown BEFORE
@@ -448,6 +452,7 @@ export function createR9VotingHandlers(deps: AppDeps) {
               : toApprovalWarningsSummary(warned.w, [ctx.actorId, ...approveVoterIds], { ownVisitPending: warned.ownVisitPending }),
           reason_options: warned === null ? [] : toReasonOptionsDto(warned.w.reasonOptions),
           finally_approved_elsewhere: elsewhere,
+          fraud_flag: fraudFlagOf(claimCaseId),
         };
       } finally {
         await closeScopeTx(tx, ok);

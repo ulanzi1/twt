@@ -2720,7 +2720,34 @@ export function useRecordFraudFinding(pariwarId: string, claimCaseId: string) {
   });
 }
 
-/** The District Admin's work-list. */
+/** Story 6.22f — the CLOSE as "the death is real": the finding's refresh rule (on settle; ⛔ on a step-up hold). */
+export function useCloseFraudFlag(pariwarId: string, claimCaseId: string) {
+  return useFraudFlagStep(pariwarId, claimCaseId, api.postFraudFlagClose);
+}
+
+/** Story 6.22f — the one-time RE-OPEN. */
+export function useReopenFraudFlag(pariwarId: string, claimCaseId: string) {
+  return useFraudFlagStep(pariwarId, claimCaseId, api.postFraudFlagReopen);
+}
+
+function useFraudFlagStep<R>(
+  pariwarId: string,
+  claimCaseId: string,
+  post: (pariwarId: string, claimCaseId: string, body: Parameters<typeof api.postFraudFlagClose>[2]) => Promise<R>,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Parameters<typeof api.postFraudFlagClose>[2]) => post(pariwarId, claimCaseId, body),
+    onSettled: (_data, error) => {
+      if (error instanceof ApiError && error.code === 'auth.step_up_required') return;
+      void qc.invalidateQueries({ queryKey: fraudInvestigationKey(pariwarId, claimCaseId) });
+      void qc.invalidateQueries({ queryKey: verifierConsoleKey(pariwarId, claimCaseId) });
+      void qc.invalidateQueries({ queryKey: openFraudInvestigationsKey(pariwarId) });
+    },
+  });
+}
+
+/** The work-list. */
 export function useOpenFraudInvestigations(pariwarId: string) {
   return useQuery({
     queryKey: openFraudInvestigationsKey(pariwarId),

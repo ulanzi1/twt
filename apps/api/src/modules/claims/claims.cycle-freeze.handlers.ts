@@ -72,6 +72,7 @@ import {
   translateLaterApprovalWarningError,
   underSavepoint,
 } from './later-approval-warnings.js';
+import { readFraudFlagHistoryDtos } from './fraud-flag-history.js';
 import { groundInspectionRequiredMessage } from './ground-inspection-required-message.js';
 import { fraudFlagClosureRequiredMessage } from './fraud-flag-closure-required-message.js';
 import {
@@ -397,6 +398,8 @@ export function createCycleFreezeHandlers(
         });
         // ⭐ Story 6.28 (OP14 (b)) — another claim of the death past its final vote / paid: ONE bulk statement.
         const elsewhereOf = await readFinallyApprovedElsewhereDtos(tx.client, tx.tx, request.log, ctx.pariwarId, allCases.map((c) => c.claimCaseId));
+        // ⭐ Story 6.22f (DL4) — each claim's fraud flag: ONE bulk statement under its own SAVEPOINT.
+        const fraudFlagOf = await readFraudFlagHistoryDtos(tx.client, tx.tx, request.log, ctx.pariwarId, allCases.map((c) => c.claimCaseId));
         const warningsOf = (claimCaseId: string) => {
           const w = warnings?.byClaim.get(claimCaseId.toLowerCase());
           return w === undefined || ownVisitPending === null
@@ -440,6 +443,7 @@ export function createCycleFreezeHandlers(
             approval_name_highlight: highlights.get(c.claimCaseId) ?? null,
             approval_warnings: warningsOf(c.claimCaseId),
             finally_approved_elsewhere: elsewhereOf(c.claimCaseId),
+            fraud_flag: fraudFlagOf(c.claimCaseId),
           };
         };
         const ready_to_freeze = await Promise.all(pending.readyToFreeze.map(mapCase));

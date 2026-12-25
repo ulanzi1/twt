@@ -7,7 +7,7 @@
 // words (⛔ a raw code). AC11 — the verifier's reason on the card as words.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -53,7 +53,7 @@ const { ApiError } = await import('../src/api/client.js');
 const { PendingCaseCard, CycleFreezePage } = await import('../src/modules/cycle-freeze/index.js');
 const { R9CasePanel } = await import('../src/modules/r9-voting/R9CasePanel.js');
 const { EscalationDetail, PariwarClosureList } = await import('../src/modules/correction-closure/index.js');
-const { verifierConsoleEn } = await import('../src/modules/claim-verification/i18n-en.js');
+const { fraudInvestigationEn, verifierConsoleEn } = await import('../src/modules/claim-verification/i18n-en.js');
 
 const tw = verifierConsoleEn.approvalWarnings;
 const PARIWAR = '44444444-4444-4444-8444-444444444444';
@@ -108,6 +108,7 @@ const CASE: PendingCase = {
   under_correction: false,
   name_difference_reasons: [],
   approval_name_highlight: null,
+  fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null },
   finally_approved_elsewhere: null,
   approval_warnings: summary(),
 };
@@ -353,6 +354,7 @@ const r9Panel = (over: Partial<R9PanelResponse> = {}): R9PanelResponse => ({
   votes: [],
   tally: { approve_count: 0, deny_count: 0, cast_votes: 0, panel_size: 1, quorum_required: 1, provisional_outcome: 'denied', quorum_met: false },
   name_difference_reasons: [],
+  fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null },
   finally_approved_elsewhere: null,
   approval_warnings: summary(),
   reason_options: OPTIONS,
@@ -680,6 +682,7 @@ const detail = (over: Partial<EscalatedClosureDetailResponse> = {}): EscalatedCl
   family_part_done: false,
   name_check_state: 'passing',
   approve_path: 'full_gate',
+  fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null },
   finally_approved_elsewhere: null,
   approval_warnings: summary(),
   reason_options: OPTIONS,
@@ -771,6 +774,7 @@ const item = (over: Partial<QueueItem> = {}): QueueItem => ({
   family_run_day0: null,
   checked_after_record: true,
   held: false,
+  fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null },
   finally_approved_elsewhere: null,
   approval_warnings: summary(),
   ...over,
@@ -885,6 +889,92 @@ describe('Story 6.28 OP14 (b) — the R9 panel, the escalation and "no correctio
     expect(screen.getByTestId(`finally-approved-elsewhere-${CLAIM}`)).toHaveTextContent(ofd.bannerVoted('A1B2C3D4'));
     expect(screen.getByTestId('no-correction-approve')).toBeDisabled();
     expect(screen.getByTestId('no-correction-approve').getAttribute('aria-describedby')?.split(' ')).toContain(`finally-approved-elsewhere-${CLAIM}`);
+  });
+});
+
+// ── Story 6.22f (DL4; AC1) — the fraud flag on each later-approver host: while it is OPEN, or could ⛔ not be read, the approve
+// is held WITH the words; every refusal stays open; the server's 409 reads as the same words.
+describe('Story 6.22f DL4 — each later-approver host holds its approve for an open fraud flag', () => {
+  const line = fraudInvestigationEn.approver;
+  const NONE = { available: true as const, status: 'none' as const, flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null };
+  const OPEN = { ...NONE, status: 'flagged' as const, flagged_at: '2026-10-01T05:30:00.000Z' };
+  const SETTLED = { ...OPEN, status: 'closed_death_confirmed' as const, closed_at: '2026-10-04T05:30:00.000Z', closed_by_display: 'Ravi' };
+  const lineId = `fraud-flag-${CLAIM}`;
+  const held: [string, PendingCase['fraud_flag'], string][] = [
+    ['open', OPEN, line.waiting],
+    ['a failed read', { available: false }, line.unavailable],
+  ];
+
+  it.each(held)('<PendingCaseCard> — %s: Approve and Resolve → Approve held, DESCRIBED by the line; Deny open', (_l, fraud_flag, words) => {
+    card({ approval_warnings: QUIET, fraud_flag });
+    expect(screen.getByTestId(lineId)).toHaveTextContent(words);
+    expect(screen.getByTestId('cycle-freeze-approve')).toBeDisabled();
+    expect(screen.getByTestId('cycle-freeze-approve').getAttribute('aria-describedby')?.split(' ')).toContain(lineId);
+    expect(screen.getByRole('button', { name: 'Deny' })).toBeEnabled();
+    cleanup();
+    card({ approval_warnings: QUIET, fraud_flag, current_state: 'verification_in_progress' }, 'escalated');
+    expect(screen.getByTestId('cycle-freeze-resolve-approve')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Resolve → Deny' })).toBeEnabled();
+  });
+
+  it('<PendingCaseCard> — closed as real: the history shows and Approve is open', () => {
+    card({ approval_warnings: QUIET, fraud_flag: SETTLED });
+    expect(screen.getByTestId(lineId)).toHaveTextContent('Ravi confirmed the death is real on 4 Oct 2026.');
+    expect(screen.getByTestId('cycle-freeze-approve')).toBeEnabled();
+  });
+
+  it.each(held)('<R9CasePanel> — %s: an APPROVING finalize held with the words; the vote itself is ⛔ held; a DENYING finalize is ⛔ held', async (_l, fraud_flag, words) => {
+    getR9Panel.mockResolvedValue(r9Panel({ votes: [approveVote(true)], tally: approvedTally, fraud_flag }));
+    wrap(<R9CasePanel pariwarId={PARIWAR} claimCaseId={CLAIM} />);
+    expect(await screen.findByTestId(lineId)).toHaveTextContent(words);
+    expect(screen.getByTestId('r9-finalize-blocked')).toHaveTextContent(words);
+    expect(screen.getByTestId('r9-finalize')).toBeDisabled();
+    expect(screen.getByTestId('r9-vote-approve')).toBeEnabled();
+    cleanup();
+    getR9Panel.mockResolvedValue(r9Panel({ votes: [approveVote(true)], tally: { ...approvedTally, provisional_outcome: 'denied' }, fraud_flag }));
+    wrap(<R9CasePanel pariwarId={PARIWAR} claimCaseId={CLAIM} />);
+    expect(await screen.findByTestId('r9-finalize')).toBeEnabled();
+  });
+
+  it.each(held)('<EscalationDetail> — %s: an APPROVE decision held; a refusal open', async (_l, fraud_flag, words) => {
+    getEscalatedClosure.mockResolvedValue(detail({ approval_warnings: QUIET, fraud_flag }));
+    wrap(<EscalationDetail pariwarId={PARIWAR} claimCaseId={CLAIM} />);
+    expect(await screen.findByTestId(lineId)).toHaveTextContent(words);
+    fireEvent.change(screen.getByTestId('decision-kind'), { target: { value: 'approve' } });
+    expect(screen.getByTestId('decision-submit')).toBeDisabled();
+    expect(screen.getByTestId('decision-submit').getAttribute('aria-describedby')?.split(' ')).toContain(lineId);
+    fireEvent.change(screen.getByTestId('decision-kind'), { target: { value: 'refuse' } });
+    expect(screen.getByTestId('decision-submit')).toBeEnabled();
+  });
+
+  it.each(held)('<PariwarClosureList> — %s: "no correction needed" approve held, described by the line; Keep open', (_l, fraud_flag, words) => {
+    wrap(<PariwarClosureList pariwarId={PARIWAR} reasonOptions={OPTIONS} items={[item({ approval_warnings: QUIET, fraud_flag })]} />);
+    expect(screen.getByTestId(lineId)).toHaveTextContent(words);
+    expect(screen.getByTestId('no-correction-approve')).toBeDisabled();
+    expect(screen.getByTestId('no-correction-approve').getAttribute('aria-describedby')?.split(' ')).toContain(lineId);
+  });
+
+  it('the CONTROL — with ⛔ flag the closure list\'s approve is open and ⛔ line shows', () => {
+    wrap(<PariwarClosureList pariwarId={PARIWAR} reasonOptions={OPTIONS} items={[item({ approval_warnings: QUIET, fraud_flag: NONE })]} />);
+    expect(screen.queryByTestId(lineId)).toBeNull();
+    expect(screen.getByTestId('no-correction-approve')).toBeEnabled();
+  });
+
+  it('<CycleFreezePage> — the 409 reads as the words (⛔ the server\'s text, ⛔ a raw code)', async () => {
+    getCycleFreezePending.mockResolvedValue({ pariwar_id: PARIWAR, ready_to_freeze: [{ ...CASE, approval_warnings: QUIET }], escalated: [], voted_pending_commit: [], reason_options: OPTIONS, disaster_throttle: null });
+    postCycleFreezeDecision.mockRejectedValue(new ApiError(409, 'cycle_freeze.fraud_flag_closure_required', 'server words', { reason: 'flag_open' }));
+    wrap(<CycleFreezePage pariwarId={PARIWAR} />);
+    fireEvent.click(await screen.findByTestId('cycle-freeze-approve'));
+    const alert = await screen.findByText((_, el) => el?.getAttribute('role') === 'alert' && (el.textContent ?? '').includes(line.waiting));
+    expect(alert).not.toHaveTextContent('fraud_flag_closure_required');
+  });
+
+  it('<R9CasePanel> — the finalize 409 reads as the words (⛔ a raw code)', async () => {
+    getR9Panel.mockResolvedValue(r9Panel({ votes: [approveVote(true)], tally: approvedTally }));
+    finalizeR9.mockRejectedValue(new ApiError(409, 'r9_voting.fraud_flag_closure_required', 'server words', { reason: 'flag_open' }));
+    wrap(<R9CasePanel pariwarId={PARIWAR} claimCaseId={CLAIM} />);
+    fireEvent.click(await screen.findByTestId('r9-finalize'));
+    expect(await screen.findByText(line.waiting)).toHaveAttribute('role', 'alert');
   });
 });
 

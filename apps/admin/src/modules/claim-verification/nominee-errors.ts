@@ -4,7 +4,7 @@
 import { isMembershipCheckWaitReason } from '@twt/contracts';
 
 import { ApiError } from '../../api/client.js';
-import { verifierConsoleEn as t } from './i18n-en.js';
+import { fraudInvestigationEn, verifierConsoleEn as t } from './i18n-en.js';
 
 /**
  * Story 6.20 (AC5) — the approval gate's `nominee_determination_required` 409, worded by its REASON
@@ -106,6 +106,11 @@ export function membershipCheckRequiredMessage(err: ApiError, surface: 'console'
   const reason = (err.details as { reason?: unknown } | undefined)?.reason;
   const words = surface === 'console' ? t.membershipCheck.approveBlocked : surface === 'final_vote' ? t.membershipCheck.finalVoteGate : t.membershipCheck.r9Gate;
   return (isMembershipCheckWaitReason(reason) ? words[reason] : undefined) ?? words.not_checked!;
+}
+
+/** ⭐ Story 6.22f (DL4) — the approval gate's `….fraud_flag_closure_required` 409, the same words on every screen: the claim WAITS. */
+export function fraudFlagClosureRequiredMessage(): string {
+  return fraudInvestigationEn.approver.waiting;
 }
 
 /** ⭐ Story 6.39b — `….died_within_joining_wait_not_shown` (DL8) — the deny reason needs the gate to show the wait. */

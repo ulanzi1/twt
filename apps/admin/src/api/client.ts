@@ -389,7 +389,10 @@ import {
   DeathCertificateReviewWriteResponse,
   type FraudFindingRequest,
   FraudFindingResponse,
+  FraudFlagCloseResponse,
+  FraudFlagReopenResponse,
   type FraudFlagRequest,
+  type FraudFlagStepRequest,
   FraudFlagResponse,
   FraudInvestigationResponse,
   MemberFraudClaimsResponse,
@@ -2383,7 +2386,23 @@ export function postFraudFinding(pariwarId: string, claimCaseId: string, body: F
   });
 }
 
-/** The District Admin's work-list: flagged claims with no finding yet, in their districts. */
+/** Story 6.22f — the CLOSE as "the death is real" — behind `FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT` (a retry with the same id replays). */
+export function postFraudFlagClose(pariwarId: string, claimCaseId: string, body: FraudFlagStepRequest) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/fraud-investigation/close`, FraudFlagCloseResponse, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Story 6.22f — the one-time RE-OPEN — behind `FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT`. */
+export function postFraudFlagReopen(pariwarId: string, claimCaseId: string, body: FraudFlagStepRequest) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/fraud-investigation/reopen`, FraudFlagReopenResponse, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** The work-list: claims whose flag is OPEN and that the viewer may settle. */
 export function getOpenFraudInvestigations(pariwarId: string) {
   return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/fraud-investigations`, OpenFraudInvestigationsResponse);
 }

@@ -30,6 +30,7 @@ import { DeathCertificateRegisterCheck } from './death-certificate.js';
 import { ClaimDocumentParityOutcome } from './documents.js';
 import { MembershipCheckGateStatus } from './membership-check.js';
 import { FinallyApprovedElsewhere } from './one-payment-per-death.js';
+import { FraudFlagHistory } from './fraud-flag-history.js';
 import { NoteWithheldFlag, refineWithheldPair } from './withheld-note.js';
 // ⭐ The SINGLE clerical-reason tuple (a sibling contract, ⛔ not `@twt/domain` — the browser-bundle
 // rule is untouched). This file used to inline a fourth copy.
@@ -750,6 +751,8 @@ export const VerifierConsolePacket = z
     groundInspectionGate: GroundInspectionGateStatus,
     // Story 6.39 (DL10) — NON-PII: does the approval wait for the membership check, why, and may this viewer record one.
     membershipCheckGate: MembershipCheckGateStatus,
+    // Story 6.22f (DL4) — the claim's fraud flag, the SAME object the four other approval surfaces carry (`fraud_flag`).
+    fraudFlag: FraudFlagHistory,
     // Story 6.24a (RF10) — NON-PII: kept apart from a refused claim of this death, and does the FINAL approval wait.
     suspicionRefusal: SuspicionRefusalSection,
     // Story 6.28 (OP14 (a)) — STAFF-ONLY, NON-PII: the other claims for this death, by reference.

@@ -83,6 +83,7 @@ import {
   translateLaterApprovalWarningError,
   underSavepoint,
 } from './later-approval-warnings.js';
+import { readFraudFlagHistoryDtos } from './fraud-flag-history.js';
 import { groundInspectionRequiredMessage } from './ground-inspection-required-message.js';
 import { fraudFlagClosureRequiredMessage } from './fraud-flag-closure-required-message.js';
 import { membershipCheckRequiredMessage } from './membership-check-required-message.js';
@@ -534,6 +535,8 @@ export function createCorrectionClosureHandlers(deps: AppDeps) {
       };
       // ⭐ Story 6.28 (OP14 (b)) — another claim of the death past its final vote / paid (ONE statement).
       const elsewhereOf = await readFinallyApprovedElsewhereDtos(scopeTx.client, scopeTx.tx, request.log, pariwarId, rows.map((r) => r.claimCaseId));
+      // ⭐ Story 6.22f (DL4) — each claim's fraud flag (ONE statement).
+      const fraudFlagOf = await readFraudFlagHistoryDtos(scopeTx.client, scopeTx.tx, request.log, pariwarId, rows.map((r) => r.claimCaseId));
       const items = await Promise.all(
         rows.map(async (r) => ({
           kind: r.kind,
@@ -557,6 +560,7 @@ export function createCorrectionClosureHandlers(deps: AppDeps) {
           held: r.held,
           approval_warnings: warningsOf(r),
           finally_approved_elsewhere: elsewhereOf(r.claimCaseId),
+          fraud_flag: fraudFlagOf(r.claimCaseId),
         })),
       );
       emitAuthAudit(deps, request, 'admin_claim_correction.closure_queue_read', {

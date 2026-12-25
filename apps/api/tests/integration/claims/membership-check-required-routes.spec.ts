@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { claim, cycleCalendar, ids, nominee } from '@twt/domain';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
@@ -21,6 +21,18 @@ import { buildServer } from '../../../src/server.js';
 import { buildTestDeps, hasDatabase, makeClient, type CapturingStepUpDelivery, type TestDeps } from '../_setup.js';
 import { ensurePassedMembershipCheck, seedMembershipCheck, seedNomineeNameCheck } from '../_nominee-name-check-fixture.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
+
+// Story 6.22f (DL4) — the flag-history read, failing on demand with a REAL SQL error (so the SAVEPOINT path is exercised). Off by default.
+const fault = vi.hoisted(() => ({ flagHistory: false }));
+vi.mock('@twt/domain', async (importActual) => {
+  const actual = await importActual<typeof import('@twt/domain')>();
+  const { sql } = await import('drizzle-orm');
+  const readFraudFlagHistoryBulk: typeof actual.claim.readFraudFlagHistoryBulk = async (db, pariwarId, claimCaseIds) => {
+    if (fault.flagHistory) await db.execute(sql`SELECT 1/0`);
+    return actual.claim.readFraudFlagHistoryBulk(db, pariwarId, claimCaseIds);
+  };
+  return { ...actual, claim: { ...actual.claim, readFraudFlagHistoryBulk } };
+});
 
 type Client = ReturnType<typeof makeClient>;
 type Json = Record<string, unknown>;
@@ -421,6 +433,80 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
         details: { reason: 'flag_open' },
       });
     }
+
+    /** AC1 / DL4 — one approval surface's `fraud_flag`: none → flagged → a failed read; `raw` proves ⛔ note and ⛔ flagger travels. */
+    async function surfaceShowsTheFlag(w: World, read: () => Promise<{ statusCode: number; body: string }>, pick: (json: Json) => unknown): Promise<void> {
+      const get = async () => {
+        const res = await read();
+        expect(res.statusCode, res.body).toBe(200);
+        return { flag: pick(JSON.parse(res.body) as Json), raw: res.body };
+      };
+      const NONE = { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null };
+      expect((await get()).flag).toEqual(NONE);
+      await flagged(w);
+      const shown = await get();
+      expect(shown.flag).toEqual({ ...NONE, status: 'flagged', flagged_at: expect.any(String) });
+      expect(shown.raw).not.toContain('Helpline Operator');
+      fault.flagHistory = true;
+      try {
+        expect((await get()).flag).toEqual({ available: false }); // ⛔ "none", ⛔ a 500
+      } finally {
+        fault.flagHistory = false;
+      }
+      await td.pool.query(
+        `INSERT INTO claim_fraud_investigation_steps (step_id, claim_case_id, pariwar_id, deceased_member_id, step, note_ciphertext, actor_id, actor_display)
+         VALUES ($1, $2, $3, $4, 'death_confirmed', 'enc:v1:n', $5, 'Closing Admin')`,
+        [randomUUID(), w.claimCaseId, w.pariwarId, w.memberId, randomUUID()],
+      );
+      expect((await get()).flag).toEqual({
+        available: true, status: 'closed_death_confirmed', flagged_at: expect.any(String), reopened_at: null, closed_at: expect.any(String), closed_by_display: 'Closing Admin',
+      });
+    }
+    const itemOf = (key: string, w: World) => (json: Json) =>
+      (json[key] as { claim_case_id: string; fraud_flag: unknown }[]).find((i) => i.claim_case_id === w.claimCaseId)!.fraud_flag;
+
+    it('⭐ DL4 — the console and the cycle-freeze card show the flag; a failed read is `available: false`', async () => {
+      const w = await seedWorld();
+      const da = await staff(w.pariwarId, 'district_admin');
+      await surfaceShowsTheFlag(w, () => da.client.inject({ method: 'GET', url: `${claimBase(w.pariwarId, w.claimCaseId)}/verifier-console` }), (j) => (j.packet as Json).fraudFlag);
+      const c = await seedWorld();
+      expect((await daApprove(await staff(c.pariwarId, 'district_admin'), c)).statusCode).toBe(201);
+      const pa = await staff(c.pariwarId, 'pariwar_admin');
+      await surfaceShowsTheFlag(c, () => pa.client.inject({ method: 'GET', url: `/api/v1/p/${c.pariwarId}/admin/cycle-freeze/pending` }), itemOf('ready_to_freeze', c));
+    });
+
+    it('⭐ DL4 — the R9 panel shows the flag; a failed read is `available: false`', async () => {
+      const w = await seedWorld();
+      await td.pool.query(
+        `INSERT INTO claim_state_trustee_decisions (claim_case_id, pariwar_id, phase, outcome, reason_code, actor_id, actor_display)
+         VALUES ($1, $2, 'routing', 'routed_to_r9', 'r9_special_case', $3, 'Router')`,
+        [w.claimCaseId, w.pariwarId, randomUUID()],
+      );
+      const pa = await staff(w.pariwarId, 'pariwar_admin');
+      await surfaceShowsTheFlag(w, () => pa.client.inject({ method: 'GET', url: `/api/v1/p/${w.pariwarId}/admin/r9-voting/${w.claimCaseId}` }), (j) => j.fraud_flag);
+    });
+
+    it('⭐ DL4 — the closure queue and the escalation detail show the flag; a failed read is `available: false`', async () => {
+      const w = await returned('family');
+      await inScope(w.pariwarId, (s) =>
+        claim.recordNoCorrectionNeeded(s.client, {
+          pariwarId: ids.pariwarId(w.pariwarId), claimCaseId: ids.claimId(w.claimCaseId), actorId: w.da.userId,
+          actorDisplay: 'Anita (District Admin)', now: new Date(), markNoteCiphertext: 'enc:v1:m', noteCiphertext: 'enc:v1:n',
+          setByRole: 'district_admin', hold: claim.isCorrectionClaimHeld,
+        }),
+      );
+      await surfaceShowsTheFlag(w, () => w.pa.client.inject({ method: 'GET', url: `/api/v1/p/${w.pariwarId}/admin/correction/closure-queue?limit=50` }), itemOf('items', w));
+
+      const x = await returned('staff');
+      await inScope(x.pariwarId, (s) =>
+        claim.escalateStaffCase(s.client, {
+          pariwarId: ids.pariwarId(x.pariwarId), claimCaseId: ids.claimId(x.claimCaseId),
+          now: new Date(`${cycleCalendar.addCalendarDays(x.day0, 90)}T04:30:00.000Z`),
+        }),
+      );
+      const sa = await staff(x.pariwarId, 'super_admin');
+      await surfaceShowsTheFlag(x, () => sa.client.inject({ method: 'GET', url: `${claimBase(x.pariwarId, x.claimCaseId)}/correction/escalation` }), (j) => j.fraud_flag);
+    });
 
     it('the verifier decision waits and the claim does ⛔ move; a claim ALSO missing its membership check answers THAT first; a DENY goes through', async () => {
       const w = await seedWorld();

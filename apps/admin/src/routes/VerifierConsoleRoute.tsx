@@ -48,11 +48,13 @@ import {
   diedWithinJoiningWaitNotShownMessage,
   feePaidAfterDeathNotShownMessage,
   membershipCheckErrorMessage,
+  fraudFlagClosureRequiredMessage,
   membershipCheckRequiredMessage,
   nomineeCorrectionErrorMessage,
   nomineeDeterminationErrorMessage,
   nomineeDeterminationRequiredMessage,
 } from '../modules/claim-verification/nominee-errors.js';
+import { FraudFlagLine, fraudFlagBlockedReason } from '../modules/claim-verification/FraudFlagLine.js';
 import { FraudInvestigationPanel } from '../modules/claim-verification/FraudInvestigationPanel.js';
 import {
   MembershipCheckControl,
@@ -143,6 +145,8 @@ export function decisionErrorMessage(err: unknown): string {
     // Story 6.39 (DL5, DL12) — the membership check, after the inspection: say WHY the claim waits (⛔ never "try again",
     // ⛔ a raw code). For a fee paid after the death the console's words carry the instruction: deny with the reason.
     if (err.code === 'verifier_decision.membership_check_required') return membershipCheckRequiredMessage(err, 'console');
+    // Story 6.22f (DL4) — the fraud flag, after the membership check: the claim waits.
+    if (err.code === 'verifier_decision.fraud_flag_closure_required') return fraudFlagClosureRequiredMessage();
     // Story 6.39 (DL9) — the deny reason "Fee paid after the death" needs a membership check that found it.
     if (err.code === 'verifier_decision.fee_paid_after_death_not_shown') return feePaidAfterDeathNotShownMessage();
     // ⭐ Story 6.39b (DL8) — the twin guard.
@@ -600,6 +604,8 @@ export function VerifierConsoleRoute(): ReactElement {
                 // Story 6.39 (DL10) — approve waits for a CURRENT, PASSING membership check; ⛔ never on an unknown.
                 packet.membershipCheckGate.available &&
                 packet.membershipCheckGate.passed &&
+                // Story 6.22f (DL4) — approve waits while the fraud flag is open; ⛔ never on an unknown.
+                fraudFlagBlockedReason(packet.fraudFlag) === null &&
                 packet.approvalWarnings.available &&
                 // Story 6.27b (BD4) — ⛔ while THIS viewer's own ground visit on the claim is pending (the server refuses).
                 !packet.approvalWarnings.ownVisitPending
@@ -628,7 +634,10 @@ export function VerifierConsoleRoute(): ReactElement {
                     ? t.groundInspectionGate.approveBlocked.unavailable!
                     : packet.groundInspectionGate.complete
                       ? // Story 6.39 (DL10) — the membership check, AFTER the ground inspection (the gate's own order).
-                        membershipBlockedReason
+                        // Story 6.22f — then the fraud flag, LAST (the gate's own order).
+                        packet.membershipCheckGate.available && packet.membershipCheckGate.passed
+                        ? fraudFlagBlockedReason(packet.fraudFlag)
+                        : membershipBlockedReason
                       : t.groundInspectionGate.approveBlocked[packet.groundInspectionGate.waitReason ?? 'no_completed_inspection']!
                   : // ⛔ "we could not read this" is ⛔ NOT "the bank details are missing".
                     !packet.nomineeNameCheck.available
@@ -735,6 +744,7 @@ export function VerifierConsoleRoute(): ReactElement {
             ) : null}
             {/* Story 6.22 (DL7, DL10 (i)) — the fraud investigation: the helpline's flag, and the District Admin's finding.
                 A fresh mount per claim — ⛔ a carried-over finding form or a step-up hold. */}
+            <FraudFlagLine flag={packet.fraudFlag} claimCaseId={claimCaseId} />
             <FraudInvestigationPanel key={claimCaseId} pariwarId={pariwarId} claimCaseId={claimCaseId} />
             {/* Story 6.18 (AC2/AC3) — the nominee name check, behind a disclosure. */}
             <section className="mt-4 border-t pt-4">

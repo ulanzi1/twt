@@ -47,11 +47,13 @@ const { VerifierConsoleRoute, nameCheckErrorMessage } =
   await import('../src/routes/VerifierConsoleRoute.js');
 const { ApiError } = await import('../src/api/client.js');
 const { verifierConsoleEn: t } = await import('../src/modules/claim-verification/index.js');
+const { fraudInvestigationEn } = await import('../src/modules/claim-verification/i18n-en.js');
 
 type NameStatus = VerifierConsolePacket['nomineeNameCheck'];
 
 // ⭐ Every section the name check does ⛔ not own is in a non-present state: this suite is about the
 // 6.18 wiring, and a smaller packet keeps a failure pointing at it.
+let fraudFlag: VerifierConsolePacket['fraudFlag'];
 const packet = (nomineeNameCheck: NameStatus): VerifierConsolePacket =>
   ({
     claimCaseId: CLAIM,
@@ -99,6 +101,7 @@ const packet = (nomineeNameCheck: NameStatus): VerifierConsolePacket =>
     // Story 6.26a (GI9) — the ground-inspection gate section (complete by default).
     groundInspectionGate: { available: true, complete: true, waitReason: null },
     // Story 6.39 (DL10) — the membership check has passed and this viewer cannot record one (the neutral default).
+    fraudFlag, // Story 6.22f (DL4) — ⛔ flag by default (`beforeEach`)
     membershipCheckGate: { available: true, passed: true, reason: null, viewer: { canCheckMembership: false } },
     suspicionRefusal: { available: true, keptApartFrom: [], finalApprovalWaits: null },
     otherClaimsForDeath: { available: true, total: 0, claims: [] },
@@ -185,7 +188,9 @@ const mount = async (status: NameStatus): Promise<void> => {
   await screen.findByTestId('name-check-disclosure');
 };
 
+const NO_FLAG = { available: true as const, status: 'none' as const, flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null };
 beforeEach(() => {
+  fraudFlag = NO_FLAG;
   for (const f of [getSession, getVerifierConsole, getNomineeNameCheck, postNomineeNameCheck, postLateWarningReason])
     f.mockReset();
   getSession.mockResolvedValue({
@@ -766,3 +771,41 @@ describe('<VerifierConsoleRoute> — Story 6.27b X2, the revise pre-fill skips a
   });
 });
 
+describe('<VerifierConsoleRoute> — Story 6.22f (DL4), the fraud flag holds Approve', () => {
+  const line = fraudInvestigationEn.approver;
+
+  it('the CONTROL — ⛔ flag: Approve is open and ⛔ line shows', async () => {
+    await mount(PASSING);
+    expect(screen.getByTestId('action-approve')).toBeEnabled();
+    expect(screen.queryByTestId(`fraud-flag-${CLAIM}`)).toBeNull();
+  });
+
+  it.each([
+    ['open', { ...NO_FLAG, status: 'flagged' as const, flagged_at: '2026-10-01T05:30:00.000Z' }, line.waiting],
+    ['a failed read', { available: false as const }, line.unavailable],
+  ])('⭐ %s ⇒ Approve disabled with the words (⛔ "not flagged"), and the line shows', async (_label, flag, words) => {
+    fraudFlag = flag;
+    await mount(PASSING);
+    expect(screen.getByTestId('action-approve')).toBeDisabled();
+    expect(screen.getByTestId('approve-blocked-reason')).toHaveTextContent(words);
+    expect(screen.getByTestId(`fraud-flag-${CLAIM}`)).toHaveTextContent(words);
+  });
+
+  it('closed as real ⇒ Approve is open and the history shows', async () => {
+    fraudFlag = { ...NO_FLAG, status: 'closed_death_confirmed', flagged_at: '2026-10-01T05:30:00.000Z', closed_at: '2026-10-04T05:30:00.000Z', closed_by_display: 'Ravi' };
+    await mount(PASSING);
+    expect(screen.getByTestId('action-approve')).toBeEnabled();
+    expect(screen.getByTestId(`fraud-flag-${CLAIM}`)).toHaveTextContent(line.closed('1 Oct 2026', 'Ravi', '4 Oct 2026'));
+  });
+
+  it('the decision\'s 409 `verifier_decision.fraud_flag_closure_required` reads as the words (⛔ a raw code)', async () => {
+    const { decisionErrorMessage } = await import('../src/routes/VerifierConsoleRoute.js');
+    expect(decisionErrorMessage(new ApiError(409, 'verifier_decision.fraud_flag_closure_required', 'server words', { reason: 'flag_open' }))).toBe(line.waiting);
+  });
+
+  it('an EARLIER missing piece keeps its own words (the gate\'s order: the flag is last)', async () => {
+    fraudFlag = { ...NO_FLAG, status: 'flagged', flagged_at: '2026-10-01T05:30:00.000Z' };
+    await mount({ ...PASSING, currentAndPassing: false });
+    expect(screen.getByTestId('approve-blocked-reason')).toHaveTextContent(t.nameCheck.approveBlocked);
+  });
+});

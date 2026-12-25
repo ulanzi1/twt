@@ -257,29 +257,6 @@ export const OpenFraudInvestigationsResponse = z
   .strict();
 export type OpenFraudInvestigationsResponse = z.output<typeof OpenFraudInvestigationsResponse>;
 
-// ── The approvers' line (Story 6.22f DL4) ────────────────────────────────────────────────────────────
-
-/**
- * ⭐ DL4 — what every approver sees of a claim's fraud flag, on all five approval surfaces. `available: false` — the read failed: Approve is
- * DISABLED and the surface says it could not be loaded, ⛔ "not flagged". ⛔ A note, ⛔ the flagger's name, ⛔ a finding's outcome.
- * `flagged` with a `reopened_at` — the doubt was opened again, so the claim waits again.
- */
-export const FraudFlagHistory = z.discriminatedUnion('available', [
-  z.object({ available: z.literal(false) }).strict(),
-  z
-    .object({
-      available: z.literal(true),
-      status: z.enum(['none', 'flagged', 'closed_death_confirmed', 'found']),
-      flagged_at: z.string().datetime().nullable(),
-      reopened_at: z.string().datetime().nullable(),
-      /** The LATEST close — set only on `closed_death_confirmed`. */
-      closed_at: z.string().datetime().nullable(),
-      closed_by_display: z.string().nullable(),
-    })
-    .strict(),
-]);
-export type FraudFlagHistory = z.output<typeof FraudFlagHistory>;
-
 /** The suffix of every approval route's "waits for the fraud flag" 409 (`verifier_decision.` / `cycle_freeze.` / `r9_voting.` / `closure.`). */
 export const FRAUD_FLAG_CLOSURE_REQUIRED_CODE_SUFFIX = '.fraud_flag_closure_required';
 

@@ -206,7 +206,7 @@ const EN: Record<string, string> = {
   // ⭐ Story 6.22 (DL5, DL10 (ii)) — the helpline FLAGS a claim that may be about a member who is alive.
   'helpline.fraud.heading': 'Someone says this member is alive',
   'helpline.fraud.intro':
-    'If a caller says the member named in a claim is alive, flag that claim. A District Admin then confirms the member is alive and records the finding.',
+    'If a caller says the member named in a claim is alive, flag that claim. A District Admin then finds out, and records a finding or confirms the death is real.',
   'helpline.fraud.needMember': 'Select the member and confirm the read-back to see the claims that name them.',
   'helpline.fraud.loading': 'Loading the claims…',
   'helpline.fraud.error': 'The claims could not be loaded just now.',
@@ -215,6 +215,9 @@ const EN: Record<string, string> = {
   'helpline.fraud.status.none': 'Not flagged',
   'helpline.fraud.status.flagged': 'Flagged — waiting for a District Admin',
   'helpline.fraud.status.found': 'A finding is recorded',
+  // ⭐ Story 6.22f — APPROVED word for word (`2026-12-25-635`, `-639`).
+  'helpline.fraud.status.closed': 'Closed — the death was confirmed',
+  'helpline.fraud.status.reopened': 'Doubt opened again — waiting for a District Admin',
   'helpline.fraud.state.closed': 'Closed',
   'helpline.fraud.flag': 'Flag this claim',
   'helpline.fraud.noteLabel': 'What did the caller say? (required)',

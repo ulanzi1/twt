@@ -65,8 +65,8 @@ beforeEach(() => {
 
 describe('the work-list view', () => {
   const items = [
-    { claim_case_id: A, claim_state: 'verifier_review', claim_filed_at: FILED, flagged_at: FLAGGED, is_flagger: false },
-    { claim_case_id: B, claim_state: 'closed', claim_filed_at: FILED, flagged_at: FLAGGED, is_flagger: false },
+    { claim_case_id: A, claim_state: 'verifier_review', claim_filed_at: FILED, flagged_at: FLAGGED, reopened_at: null, is_flagger: false, can_open_console: true },
+    { claim_case_id: B, claim_state: 'closed', claim_filed_at: FILED, flagged_at: FLAGGED, reopened_at: null, is_flagger: false, can_open_console: true },
   ];
 
   it('⭐ lists each flagged claim — its state, both dates — and a `closed` one plainly "Closed" (⛔ the trigger-blind "another claim … goes ahead")', async () => {
@@ -123,6 +123,20 @@ describe('the work-list view', () => {
     const theirs = screen.getByTestId(`fraud-investigations-item-${B}`);
     expect(screen.queryByTestId(`fraud-investigations-you-flagged-${B}`)).toBeNull();
     expect(theirs.textContent).not.toContain(t.youFlagged);
+  });
+
+  it('⭐ Story 6.22f — a row the viewer cannot open in the console (a Pariwar Admin) carries the investigation IN the row, ⛔ a link that would be refused; a re-opened row says when', async () => {
+    getOpenFraudInvestigations.mockResolvedValue({ items: [{ ...items[0]!, can_open_console: false, reopened_at: '2026-11-05T05:30:00.000Z' }, items[1]!] });
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    const row = await screen.findByTestId(`fraud-investigations-item-${A}`);
+    expect(row).toHaveTextContent(t.workList.reopenedOn);
+    expect(screen.queryByTestId(`fraud-investigations-open-${A}`)).toBeNull();
+    expect(row.querySelector('[data-testid="fraud-investigation-disclosure"]')).not.toBeNull();
+    // The CONTROL — a row the viewer CAN open: the link, ⛔ the panel, ⛔ "opened again".
+    const other = screen.getByTestId(`fraud-investigations-item-${B}`);
+    expect(screen.getByTestId(`fraud-investigations-open-${B}`)).toBeInTheDocument();
+    expect(other.querySelector('[data-testid="fraud-investigation-disclosure"]')).toBeNull();
+    expect(other).not.toHaveTextContent(t.workList.reopenedOn);
   });
 
   it('⭐ a 401 sends the admin to sign-in, asking to come BACK to this list (the `next` the sign-in now follows)', async () => {

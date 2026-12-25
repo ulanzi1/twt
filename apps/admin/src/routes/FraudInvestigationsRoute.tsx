@@ -1,7 +1,7 @@
-// Story 6.22 (DL10 (iv)) — the District Admin's WORK-LIST: claims the helpline FLAGGED (someone says the member is alive) with
-// ⛔ finding yet, in the viewer's districts (the server checks each row at its own district). ids, states and dates only — ⛔ a
+// Story 6.22 (DL10 (iv)) — the WORK-LIST: claims whose fraud flag is OPEN (someone says the member is alive), in the viewer's districts (the server checks each row at its own district). ids, states and dates only — ⛔ a
 // name, ⛔ a note. Each row opens the verifier console, where the finding is recorded (the console is entered by claim id, so
-// without this list a flag would reach no one).
+// without this list a flag would reach no one). ⭐ Story 6.22f — a Pariwar Admin sees the few rows only they can settle (the one District
+// Admin raised the doubt). They do ⛔ hold the console's key (`can_open_console: false`), so the investigation opens in the row.
 
 import { useNavigate, useParams } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 
 import { ApiError } from '../api/client.js';
 import { useOpenFraudInvestigations, useSession } from '../api/hooks.js';
+import { FraudInvestigationPanel } from '../modules/claim-verification/FraudInvestigationPanel.js';
 import { formatIst } from '../modules/claim-verification/NomineeDeclarationPanel.js';
 import { fraudInvestigationEn, verifierConsoleEn } from '../modules/claim-verification/i18n-en.js';
 import { fraudInvestigationsPath } from './login-next.js';
@@ -65,7 +66,8 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
               {/* ⛔ The trigger-blind staff label ("another claim … goes ahead", G9) is FALSE for a claim a guilty finding closed. */}
               <p className="font-medium">{item.claim_state === 'closed' ? fraudInvestigationEn.result.closedPlain : (labels[item.claim_state] ?? '—')}</p>
               <p className="text-xs">
-                {t.flaggedOn} {formatIst(item.flagged_at)} · {t.filedOn} {formatIst(item.claim_filed_at)}
+                {t.flaggedOn} {formatIst(item.flagged_at)}
+                {item.reopened_at !== null ? ` · ${t.reopenedOn} ${formatIst(item.reopened_at)}` : ''} · {t.filedOn} {formatIst(item.claim_filed_at)}
               </p>
               {/* R2-6 — one person may hold both keys: a claim the VIEWER flagged is theirs to see, ⛔ to find. Shown, ⛔ hidden (a
                   lone Super Admin must still see that it exists). */}
@@ -74,15 +76,19 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
                   {fraudInvestigationEn.youFlagged}
                 </p>
               ) : null}
-              <button
-                type="button"
-                className="mt-2 rounded border px-3 py-1 text-sm"
-                data-testid={`fraud-investigations-open-${item.claim_case_id}`}
-                aria-label={`${t.open}: ${item.claim_state === 'closed' ? fraudInvestigationEn.result.closedPlain : (labels[item.claim_state] ?? '—')}, ${t.filedOn} ${formatIst(item.claim_filed_at)}`}
-                onClick={() => void navigate({ to: '/p/$pariwarId/claims/$claimCaseId/verify', params: { pariwarId, claimCaseId: item.claim_case_id } })}
-              >
-                {t.open}
-              </button>
+              {item.can_open_console ? (
+                <button
+                  type="button"
+                  className="mt-2 rounded border px-3 py-1 text-sm"
+                  data-testid={`fraud-investigations-open-${item.claim_case_id}`}
+                  aria-label={`${t.open}: ${item.claim_state === 'closed' ? fraudInvestigationEn.result.closedPlain : (labels[item.claim_state] ?? '—')}, ${t.filedOn} ${formatIst(item.claim_filed_at)}`}
+                  onClick={() => void navigate({ to: '/p/$pariwarId/claims/$claimCaseId/verify', params: { pariwarId, claimCaseId: item.claim_case_id } })}
+                >
+                  {t.open}
+                </button>
+              ) : (
+                <FraudInvestigationPanel pariwarId={pariwarId} claimCaseId={item.claim_case_id} />
+              )}
             </li>
           ))}
         </ul>

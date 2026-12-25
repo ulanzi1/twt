@@ -1,0 +1,255 @@
+// Story 6.22f (AC4, AC5a, AC6, AC15; DL3, DL4, DL12) — the investigation panel's two new acts and the approvers' line. The api client
+// is mocked; the real hooks run.
+//
+//   · the CLOSE: offered on the server's word; disabled WITH its reason; a note required; its OWN step-up context; every refusal in
+//     words; the result takes focus; a lost response offers the check, which re-sends the SAME step;
+//   · the RE-OPEN: the approved words; the closer and the already-re-opened lines; its own step-up context;
+//   · one act at a time; a close does ⛔ remove another District Admin's finding form, and ⛔ reads as a finding;
+//   · `<FraudFlagLine>`: the approved sentences, word for word; the helpline's two new statuses.
+
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT,
+  FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT,
+  FRAUD_INVESTIGATION_ERROR_CODES,
+  type FraudFlagHistory,
+  type FraudInvestigationResponse,
+} from '@twt/contracts';
+
+import * as api from '../src/api/client.js';
+import { ApiError } from '../src/api/client.js';
+import { FraudFlagLine, fraudFlagBlockedReason } from '../src/modules/claim-verification/FraudFlagLine.js';
+import { FraudInvestigationPanel } from '../src/modules/claim-verification/FraudInvestigationPanel.js';
+import { fraudInvestigationEn as t } from '../src/modules/claim-verification/i18n-en.js';
+import { resolveEn } from '../src/modules/helpline-claims/i18n-en.js';
+import { stepUpEn } from '../src/modules/workplaces/i18n-en.js';
+import { FRAUD_FLAG_CLOSE_ONLY_CODES, FRAUD_FLAG_REOPEN_ONLY_CODES } from './_fraud-flag-codes.js';
+import { renderWithClient } from './_helpers.js';
+
+const CLAIM = '22222222-2222-4222-8222-222222222222';
+const STEP = '33333333-3333-4333-8333-333333333333';
+const AT = '2026-10-01T05:30:00.000Z';
+const CLOSED_AT = '2026-10-04T05:30:00.000Z';
+
+vi.mock('../src/api/client.js', async () => {
+  const actual = await vi.importActual<typeof import('../src/api/client.js')>('../src/api/client.js');
+  return {
+    ...actual,
+    getFraudInvestigation: vi.fn(),
+    postFraudFinding: vi.fn(),
+    postFraudFlagClose: vi.fn(),
+    postFraudFlagReopen: vi.fn(),
+    requestStepUp: vi.fn(),
+    verifyStepUp: vi.fn(),
+  };
+});
+const mocked = vi.mocked(api);
+
+type Step = FraudInvestigationResponse['steps'][number];
+const step = (kind: Step['step'], at = AT): Step => ({ step: kind, actor_display: 'Ravi (District Admin)', acted_at: at, alive_confirmation: null, note: { state: 'withheld' } });
+const FLAGGED = [step('flagged')];
+const CLOSED = [step('flagged'), step('death_confirmed', CLOSED_AT)];
+
+function investigation(steps: Step[], viewer: Partial<FraudInvestigationResponse['viewer']> = {}): FraudInvestigationResponse {
+  return {
+    claim_case_id: CLAIM,
+    claim_state: 'verifier_review',
+    steps,
+    viewer: { can_record_finding: false, is_flagger: false, can_close_flag: false, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null, ...viewer },
+  };
+}
+
+async function openPanel(first: FraudInvestigationResponse): Promise<void> {
+  mocked.getFraudInvestigation.mockResolvedValue(first);
+  renderWithClient(<FraudInvestigationPanel pariwarId="p1" claimCaseId={CLAIM} />);
+  fireEvent.click(screen.getByTestId('fraud-investigation-disclosure'));
+  await screen.findByTestId('fraud-investigation-steps');
+}
+
+const closed = (over = {}) => ({ claim_case_id: CLAIM, step_id: STEP, step: 'death_confirmed' as const, claim_state: 'verifier_review', replayed: false, ...over });
+const reopened = (over = {}) => ({ claim_case_id: CLAIM, step_id: STEP, claim_state: 'verifier_review', replayed: false, ...over });
+const write = (act: 'close' | 'reopen', note = 'I went to the house.') => {
+  fireEvent.change(screen.getByTestId(`fraud-flag-${act}-note`), { target: { value: note } });
+  fireEvent.click(screen.getByTestId(`fraud-flag-${act}-submit`));
+};
+
+beforeEach(() => {
+  for (const f of [mocked.getFraudInvestigation, mocked.postFraudFinding, mocked.postFraudFlagClose, mocked.postFraudFlagReopen, mocked.requestStepUp, mocked.verifyStepUp]) f.mockReset();
+});
+
+describe('the close — "Confirm the death is real" (AC4)', () => {
+  it('offered on the server\'s word only; a blank note is refused in words, ⛔ sent', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    expect(screen.queryByTestId('fraud-flag-reopen')).toBeNull();
+    fireEvent.click(screen.getByTestId('fraud-flag-close-submit'));
+    expect(screen.getByRole('alert')).toHaveTextContent(t.close.incomplete);
+    expect(screen.getByTestId('fraud-flag-close-note')).toHaveAttribute('aria-invalid', 'true');
+    expect(mocked.postFraudFlagClose).not.toHaveBeenCalled();
+  });
+
+  it('a viewer the server did ⛔ admit sees the steps and ⛔ form', async () => {
+    await openPanel(investigation(FLAGGED));
+    expect(screen.queryByTestId('fraud-flag-close')).toBeNull();
+  });
+
+  it.each(['certificate_not_accepted', 'inspection_not_complete'] as const)('⭐ `%s` — the button is disabled and DESCRIBED by why', async (why) => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true, close_blocked: why }));
+    const submit = screen.getByTestId('fraud-flag-close-submit');
+    expect(submit).toBeDisabled();
+    expect(document.getElementById(submit.getAttribute('aria-describedby')!)).toHaveTextContent(t.close.blocked[why]!);
+  });
+
+  it('⭐ a 403 step-up HOLDS it under the CLOSE\'s own context; verified ⇒ the SAME step is sent, the result takes focus, and the refreshed panel shows the step', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true, can_record_finding: true }));
+    mocked.postFraudFlagClose.mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'x')).mockResolvedValueOnce(closed());
+    mocked.requestStepUp.mockResolvedValueOnce({ sent: true, expiresInSeconds: 300 });
+    mocked.verifyStepUp.mockResolvedValueOnce({ elevated: true, elevatedUntil: AT });
+    write('close');
+    const hold = await screen.findByTestId('fraud-flag-close-step-up');
+    expect(screen.getByTestId('fraud-finding-form')).toBeDisabled(); // ONE act at a time
+    fireEvent.click(within(hold).getByRole('button', { name: stepUpEn.send }));
+    fireEvent.change(await screen.findByTestId('fraud-flag-close-step-up-code'), { target: { value: '123456' } });
+    mocked.getFraudInvestigation.mockResolvedValue(investigation(CLOSED, { can_record_finding: false, reopen_blocked: 'reopener_is_closer' }));
+    fireEvent.click(screen.getByTestId('fraud-flag-close-step-up-verify'));
+    await waitFor(() => expect(screen.getByTestId('fraud-finding-status')).toHaveTextContent(t.close.done));
+    expect(screen.getByTestId('fraud-finding-status')).toHaveFocus();
+    expect(mocked.requestStepUp).toHaveBeenCalledWith(FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+    const [first, second] = mocked.postFraudFlagClose.mock.calls.map((c) => c[2]);
+    expect(second).toEqual(first);
+    expect(await screen.findByTestId('fraud-investigation-step-death_confirmed')).toHaveTextContent(t.step['death_confirmed']!);
+    expect(screen.queryByTestId('fraud-flag-close')).toBeNull();
+    expect(screen.getByTestId('fraud-investigation-reopen-blocked')).toHaveTextContent('You confirmed this death, so someone else must open the doubt again.');
+  });
+
+  it('⭐ a close is ⛔ a finding: another District Admin still has the finding form, and "you flagged" is gone (the flag is settled)', async () => {
+    await openPanel(investigation(CLOSED, { can_record_finding: true, is_flagger: false }));
+    expect(screen.getByTestId('fraud-finding-form')).toBeEnabled();
+  });
+
+  it('the flagger is told someone else must settle it while the flag is OPEN, ⛔ once it is closed', async () => {
+    await openPanel(investigation(FLAGGED, { is_flagger: true }));
+    expect(screen.getByTestId('fraud-investigation-you-flagged')).toHaveTextContent(t.youFlagged);
+    document.body.innerHTML = '';
+    await openPanel(investigation(CLOSED, { is_flagger: true }));
+    expect(screen.queryByTestId('fraud-investigation-you-flagged')).toBeNull();
+  });
+
+  it('⭐ a lost response offers ONE check that re-sends the SAME step — even after the refresh took the form away', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    mocked.postFraudFlagClose.mockRejectedValueOnce(new Error('network down')).mockResolvedValueOnce(closed({ replayed: true }));
+    mocked.getFraudInvestigation.mockResolvedValue(investigation(CLOSED));
+    write('close');
+    await screen.findByTestId('fraud-investigation-step-death_confirmed');
+    expect(screen.queryByTestId('fraud-flag-close-form')).toBeNull();
+    fireEvent.click(screen.getByTestId('fraud-flag-close-check-button'));
+    await waitFor(() => expect(screen.getByTestId('fraud-finding-status')).toHaveTextContent(t.stepReplayed));
+    const [first, second] = mocked.postFraudFlagClose.mock.calls.map((c) => c[2]);
+    expect(second).toEqual(first);
+    expect(screen.queryByTestId('fraud-flag-close-refused')).toBeNull();
+  });
+
+  it('a 403 that is ⛔ a step-up says a retry cannot succeed', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    mocked.postFraudFlagClose.mockRejectedValueOnce(new ApiError(403, 'authz.forbidden', 'x'));
+    write('close');
+    expect(await screen.findByTestId('fraud-flag-close-refused')).toHaveTextContent(t.refusalForbidden);
+    expect(screen.queryByTestId('fraud-flag-close-check')).toBeNull();
+  });
+});
+
+describe('the one-time re-open (AC15; the words are approved — `2026-12-25-639`)', () => {
+  it('⭐ the button and the sentence beside it, word for word; sent under its OWN context; the result is announced', async () => {
+    await openPanel(investigation(CLOSED, { can_reopen: true }));
+    expect(screen.getByRole('button', { name: 'Open this doubt again' })).toBe(screen.getByTestId('fraud-flag-reopen-submit'));
+    expect(screen.getByTestId('fraud-flag-reopen-form')).toHaveTextContent(
+      /The death was confirmed on 4 Oct 2026\. If you now have reason to think the member is alive, you can open the doubt again, once\. The claim will wait until it is settled\./,
+    );
+    mocked.postFraudFlagReopen.mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'x')).mockResolvedValueOnce(reopened());
+    mocked.requestStepUp.mockResolvedValueOnce({ sent: true, expiresInSeconds: 300 });
+    mocked.verifyStepUp.mockResolvedValueOnce({ elevated: true, elevatedUntil: AT });
+    write('reopen', 'The niece says she met him.');
+    const hold = await screen.findByTestId('fraud-flag-reopen-step-up');
+    fireEvent.click(within(hold).getByRole('button', { name: stepUpEn.send }));
+    fireEvent.change(await screen.findByTestId('fraud-flag-reopen-step-up-code'), { target: { value: '123456' } });
+    mocked.getFraudInvestigation.mockResolvedValue(investigation([...CLOSED, step('reopened')], { is_reopener: true, can_record_finding: true }));
+    fireEvent.click(screen.getByTestId('fraud-flag-reopen-step-up-verify'));
+    await waitFor(() => expect(screen.getByTestId('fraud-finding-status')).toHaveTextContent(t.reopen.done));
+    expect(mocked.requestStepUp).toHaveBeenCalledWith(FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
+    expect(await screen.findByTestId('fraud-investigation-you-reopened')).toHaveTextContent(t.youReopened);
+    expect(screen.queryByTestId('fraud-flag-close')).toBeNull();
+  });
+
+  it('already opened again once — said word for word, ⛔ form; the finding form stays', async () => {
+    await openPanel(investigation([...CLOSED, step('reopened'), step('death_reconfirmed')], { can_record_finding: true, reopen_blocked: 'already_reopened' }));
+    expect(screen.getByTestId('fraud-investigation-reopen-blocked')).toHaveTextContent(
+      'This doubt has already been opened again once. If the member is alive, a District Admin can still record a finding.',
+    );
+    expect(screen.queryByTestId('fraud-flag-reopen')).toBeNull();
+    expect(screen.getByTestId('fraud-finding-form')).toBeEnabled();
+  });
+});
+
+describe('every refusal has words (⛔ a raw code, ⛔ the generic line)', () => {
+  const flagOnly = ['fraud_investigation.already_flagged'];
+  const findingOnly = ['fraud_investigation.finder_is_flagger', 'fraud_investigation.finder_is_closer', 'fraud_investigation.missing_alive_confirmation'];
+  it.each([
+    ['close', FRAUD_FLAG_REOPEN_ONLY_CODES],
+    ['reopen', FRAUD_FLAG_CLOSE_ONLY_CODES],
+  ] as const)('⭐ the %s form', (act, others) => {
+    const skip = new Set<string>([...flagOnly, ...findingOnly, ...others]);
+    const words = { ...t.stepRefusal, ...t[act].refusal };
+    for (const code of [...FRAUD_INVESTIGATION_ERROR_CODES.filter((c) => !skip.has(c)), 'admin.display_name_missing']) {
+      expect(Object.prototype.hasOwnProperty.call(words, code), code).toBe(true);
+    }
+  });
+
+  it('a typed refusal is shown and the panel refreshes; an edited note goes out under the same step', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    mocked.postFraudFlagClose.mockRejectedValue(new ApiError(409, 'fraud_investigation.district_admin_available', 'x'));
+    write('close');
+    expect(await screen.findByTestId('fraud-flag-close-refused')).toHaveTextContent(t.close.refusal['fraud_investigation.district_admin_available']!);
+    await waitFor(() => expect(mocked.getFraudInvestigation).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('<FraudFlagLine> — the approvers\' line (DL4; approved words)', () => {
+  const flag = (over: Partial<Extract<FraudFlagHistory, { available: true }>> = {}): FraudFlagHistory => ({
+    available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, ...over,
+  });
+  const cases: [string, FraudFlagHistory, string, boolean][] = [
+    ['open', flag({ status: 'flagged', flagged_at: AT }), 'Waiting — a District Admin must record a finding or confirm the death is real.', true],
+    [
+      'opened again', flag({ status: 'flagged', flagged_at: AT, reopened_at: CLOSED_AT }),
+      'Waiting — the doubt was opened again on 4 Oct 2026. A District Admin must record a finding, or the death must be confirmed again.', true,
+    ],
+    [
+      'closed', flag({ status: 'closed_death_confirmed', flagged_at: AT, closed_at: CLOSED_AT, closed_by_display: 'Ravi' }),
+      'Flagged by the helpline on 1 Oct 2026; Ravi confirmed the death is real on 4 Oct 2026.', false,
+    ],
+    [
+      'closed twice', flag({ status: 'closed_death_confirmed', flagged_at: AT, reopened_at: CLOSED_AT, closed_at: '2026-10-09T05:30:00.000Z', closed_by_display: 'Ravi' }),
+      'Flagged by the helpline on 1 Oct 2026; opened again on 4 Oct 2026; Ravi confirmed the death is real on 9 Oct 2026.', false,
+    ],
+    ['found', flag({ status: 'found', flagged_at: AT }), t.approver.found, false],
+    ['a failed read', { available: false }, t.approver.unavailable, true],
+  ];
+  it.each(cases)('%s', (_label, f, words, blocks) => {
+    renderWithClient(<FraudFlagLine flag={f} claimCaseId={CLAIM} />);
+    expect(screen.getByTestId(`fraud-flag-${CLAIM}`).textContent).toBe(words);
+    expect(fraudFlagBlockedReason(f)).toBe(blocks ? words : null);
+  });
+  it('⛔ flag ⇒ ⛔ line, and nothing blocks', () => {
+    renderWithClient(<FraudFlagLine flag={flag()} claimCaseId={CLAIM} />);
+    expect(screen.queryByTestId(`fraud-flag-${CLAIM}`)).toBeNull();
+    expect(fraudFlagBlockedReason(flag())).toBeNull();
+  });
+});
+
+describe('the helpline\'s two new statuses (AC6, AC15; approved words)', () => {
+  it('each has its own words, ⛔ a raw key', () => {
+    expect(resolveEn('helpline.fraud.status.closed')).toBe('Closed — the death was confirmed');
+    expect(resolveEn('helpline.fraud.status.reopened')).toBe('Doubt opened again — waiting for a District Admin');
+  });
+});

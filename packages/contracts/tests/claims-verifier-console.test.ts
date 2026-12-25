@@ -166,6 +166,8 @@ describe('VerifierConsolePacket — full round-trip + ordering', () => {
       complete: false,
       waitReason: 'certificate_check_required' as 'no_completed_inspection' | 'certificate_check_required' | null,
     },
+    // Story 6.22f (DL4) — the claim's fraud flag, as every approver sees it.
+    fraudFlag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null },
     // Story 6.39 (DL10) — why the approval waits for the membership check, and may this viewer record one: NON-PII.
     membershipCheckGate: {
       available: true,
@@ -240,6 +242,15 @@ describe('VerifierConsolePacket — full round-trip + ordering', () => {
     expect(
       VerifierConsolePacket.safeParse({ ...PACKET, groundInspectionGate: { available: false, complete: false, waitReason: null } }).success,
     ).toBe(true);
+  });
+
+  it('Story 6.22f (DL4) — `fraudFlag` is REQUIRED and STRICT: ⛔ a note, ⛔ the flagger; a failed read is `{ available: false }` alone', () => {
+    const { fraudFlag, ...without } = PACKET;
+    expect(VerifierConsolePacket.safeParse(without).success).toBe(false);
+    expect(VerifierConsolePacket.safeParse({ ...PACKET, fraudFlag: { available: false } }).success).toBe(true);
+    for (const leak of ['note', 'flagged_by_display', 'outcome']) {
+      expect(VerifierConsolePacket.safeParse({ ...PACKET, fraudFlag: { ...fraudFlag, [leak]: 'x' } }).success, leak).toBe(false);
+    }
   });
 
   it('Story 6.39 (DL10) — `membershipCheckGate` is REQUIRED and STRICT: a closed reason set, ⛔ a date, ⛔ a name', () => {

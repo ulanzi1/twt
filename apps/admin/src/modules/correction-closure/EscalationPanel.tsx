@@ -31,6 +31,7 @@ import { verifierConsoleEn } from '../claim-verification/i18n-en.js';
 import { WithheldNote } from '../claim-verification/WithheldNote.js';
 import { correctionChaseEn } from '../correction-chase/i18n-en.js';
 import { ApprovalNameHighlightBadge } from './ApprovalNameHighlightBadge.js';
+import { FraudFlagLine, fraudFlagBlockedReason, fraudFlagLineId } from '../claim-verification/FraudFlagLine.js';
 import { FinallyApprovedElsewhereBanner } from '../cycle-freeze/FinallyApprovedElsewhereBanner.js';
 import { closureErrorText } from './errors.js';
 import { correctionClosureEn as t } from './i18n-en.js';
@@ -245,6 +246,7 @@ function DecisionForm({
   const warningReasonCode = resolvedWarningReasonCode(detail.reason_options, warningPick);
   const warned = approvalNeedsWarningReason(detail.approval_warnings);
   const approveBlocked = decision === 'approve' ? approvalBlockedReason(detail.approval_warnings) : null;
+  const flagBlocked = decision === 'approve' ? fraudFlagBlockedReason(detail.fraud_flag) : null; // ⭐ Story 6.22f (DL4)
   const pickerPrefix = 'escalation-decision';
   const x = e.decide;
 
@@ -288,6 +290,7 @@ function DecisionForm({
         claimCaseId={detail.closure.claim_case_id}
         canClose
       />
+      <FraudFlagLine flag={detail.fraud_flag} claimCaseId={detail.closure.claim_case_id} />
       {staffCase ? <p className="text-xs">{x.staffCaseNoClose}</p> : null}
       <label>
         {x.decision}{' '}
@@ -352,7 +355,7 @@ function DecisionForm({
       <button
         type="button"
         className="self-start rounded border px-3 py-1"
-        disabled={decide.isPending || approveBlocked !== null || (decision === 'approve' && detail.finally_approved_elsewhere !== null)}
+        disabled={decide.isPending || approveBlocked !== null || flagBlocked !== null || (decision === 'approve' && detail.finally_approved_elsewhere !== null)}
         // Code review 2026-10-06 (P34): derived from `pickerPrefix` (the SAME value passed to the picker's
         // `idPrefix` above) rather than a hardcoded literal duplicating it.
         // Code review round 3 (checklist 13(d)) — an APPROVE disabled by the finally-approved banner is described by it.
@@ -360,6 +363,7 @@ function DecisionForm({
           [
             approveBlocked !== null ? `${pickerPrefix}-approval-blocked` : null,
             decision === 'approve' && detail.finally_approved_elsewhere !== null ? `finally-approved-elsewhere-${detail.closure.claim_case_id}` : null,
+            flagBlocked !== null ? fraudFlagLineId(detail.closure.claim_case_id) : null,
           ]
             .filter((id): id is string => id !== null)
             .join(' ') || undefined

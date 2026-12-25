@@ -120,7 +120,7 @@ export interface MembershipCheckFacts {
   readonly currentAcceptedReviewId: DeathCertificateReviewId | null;
   /**
    * Story 6.39a (DL7) — the claim's LIVE bank-date record id, or `null`. Read INSIDE the live-check statement (a scalar
-   * subquery), so the facts stay THREE counted reads (`VERIFIER_CONSOLE_MAX_READS` 36). With ⛔ live check the gate answers
+   * subquery), so the facts stay THREE counted reads (`VERIFIER_CONSOLE_MAX_READS`). With ⛔ live check the gate answers
    * `not_checked` first, so `null` is right there.
    */
   readonly liveFeeBankDateId: ClaimFeeBankDateId | null;

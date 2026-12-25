@@ -76,6 +76,7 @@ import { MEMBERSHIP_CHECK_KEY } from './claims.membership-check.handlers.js';
 import { decryptClaimDocumentField } from './claim-document-crypto.js';
 import { decryptGroundInspectionField } from './ground-inspection-crypto.js';
 import { underSavepoint } from './later-approval-warnings.js';
+import { readFraudFlagHistoryDtos } from './fraud-flag-history.js';
 import { decryptVerifierRationale } from './verifier-decision-crypto.js';
 import { type HiddenClaims, readClaimsHiddenFromReader, visitNoteWithheld, withheldReasonOn, withheldUnlessAuthor } from './hidden-reader-notes.js';
 
@@ -278,8 +279,12 @@ const SIGNED_URL_TTL_SECONDS = 300;
  * decrypt ⛔ nothing. The snapshot is read a second time here on purpose: sharing the document section's read would make this
  * section's answer depend on another section's failure mode, and the gate reads its own. ⭐ Ledger line:
  *   + Story 6.39 (DL10): the membership check's gate — the live check, the snapshot, the KYC row  +3  → 36
+ *
+ * ⭐ STORY 6.22f's ONE READ (DL4) — the claim's fraud-flag history, the SAME read the four other approval surfaces make
+ * (`readFraudFlagHistoryDtos`). It decrypts ⛔ nothing (⛔ a note). ⭐ Ledger line:
+ *   + Story 6.22f (DL4): the claim's fraud-flag steps                                             +1  → 37
  */
-export const VERIFIER_CONSOLE_MAX_READS = 36;
+export const VERIFIER_CONSOLE_MAX_READS = 37;
 
 /** Counts the assembler's top-level bounded source reads (the no-N+1 fan-out width). */
 class ReadCounter {
@@ -466,6 +471,11 @@ export async function assembleVerifierConsole(
     reads,
   );
 
+  // ── (j″) the claim's fraud flag (Story 6.22f, DL4) — NON-PII; ⛔ no decrypt; under a SAVEPOINT, BEFORE the warnings (which stay
+  //    LAST). A failed read is `{ available: false }` ⇒ Approve disabled, ⛔ "not flagged". ─────────────────────────────────────
+  reads.bump();
+  const fraudFlag = (await readFraudFlagHistoryDtos(ctx.client, ctx.db, ctx.log, ids.pariwarId(ctx.pariwarId), [claimCaseId]))(claimCaseId);
+
   // ── (k) kept apart / the final-approval wait (Story 6.24a, RF10) — NON-PII; ⛔ no decrypt; under a SAVEPOINT, BEFORE
   //    the warnings (which stay LAST). ──────────────────────────────────────────────────────────────────────────────
   const suspicionRefusal = await assembleSuspicionRefusal(ctx, claimCaseId, ids.memberId(deceasedMemberId), reads);
@@ -508,6 +518,7 @@ export async function assembleVerifierConsole(
     nomineeNameCheck,
     groundInspectionGate,
     membershipCheckGate,
+    fraudFlag,
     suspicionRefusal,
     otherClaimsForDeath,
     finallyApprovedElsewhere,

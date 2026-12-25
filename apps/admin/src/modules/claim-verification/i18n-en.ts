@@ -1331,6 +1331,10 @@ export const fraudInvestigationEn = {
     flagged: 'Flagged by the helpline',
     found_innocent: 'Finding: innocent — the member was not part of the false claim',
     found_guilty: 'Finding: guilty — the member took part in the false claim',
+    // ⭐ Story 6.22f — the close as "the death is real", and the one-time re-open.
+    death_confirmed: 'The death was confirmed as real',
+    reopened: 'The doubt was opened again',
+    death_reconfirmed: 'The death was confirmed as real again',
   } as Record<string, string>,
   by: 'by',
   on: 'on',
@@ -1344,7 +1348,74 @@ export const fraudInvestigationEn = {
   noteWithheld: 'Only a District Admin for this district can read the notes.',
   noteAnonymized: 'This note was removed when the member’s data was erased.',
   noteUnreadable: 'This note could not be shown just now.',
-  youFlagged: 'You flagged this claim, so another District Admin must record the finding.',
+  youFlagged: 'You flagged this claim, so someone else must record the finding or confirm the death is real.',
+  youReopened: 'You opened this doubt again, so someone else must confirm the death is real. You can still record a finding.',
+  // ── Story 6.22f ──
+  // The approvers' line. `waiting`, `waitingReopened`, `closed` and `closedAgain` are APPROVED word for word (`2026-12-25-638`, `-639`).
+  approver: {
+    waiting: 'Waiting — a District Admin must record a finding or confirm the death is real.',
+    waitingReopened: (reopened: string) =>
+      `Waiting — the doubt was opened again on ${reopened}. A District Admin must record a finding, or the death must be confirmed again.`,
+    closed: (flagged: string, name: string, closed: string) => `Flagged by the helpline on ${flagged}; ${name} confirmed the death is real on ${closed}.`,
+    closedAgain: (flagged: string, reopened: string, name: string, closed: string) =>
+      `Flagged by the helpline on ${flagged}; opened again on ${reopened}; ${name} confirmed the death is real on ${closed}.`,
+    found: 'A finding is recorded on this claim.',
+    unavailable: 'Whether this claim is flagged could not be loaded just now, so it cannot be approved. Reload the page.',
+  },
+  close: {
+    legend: 'Confirm the death is real',
+    intro: 'Use this only when you have checked that the member has died. The claim stops waiting and goes on to approval.',
+    noteLabel: 'How did you confirm it? (required)',
+    submit: 'Confirm the death is real',
+    incomplete: 'Write how you confirmed the death.',
+    done: 'Recorded: the death is real. The claim no longer waits.',
+    blocked: {
+      certificate_not_accepted: 'The death certificate must be accepted first.',
+      inspection_not_complete: 'The ground inspection must be complete first.',
+    } as Record<string, string>,
+    refusal: {
+      'fraud_investigation.already_closed': 'The death is already confirmed on this claim.',
+      'fraud_investigation.certificate_not_accepted': 'The death certificate must be accepted first.',
+      'fraud_investigation.inspection_not_complete': 'The ground inspection must be complete first.',
+      'fraud_investigation.closer_is_flagger': 'You flagged this claim, so someone else must confirm the death is real.',
+      'fraud_investigation.closer_is_reopener': 'You opened this doubt again, so someone else must confirm the death is real.',
+      'fraud_investigation.district_admin_available': 'A District Admin for this district can act on this claim, so they must confirm the death.',
+    } as Record<string, string>,
+  },
+  // `submit`, `intro`, `closerCannot` and `alreadyReopened` are APPROVED word for word (`2026-12-25-639`).
+  reopen: {
+    legend: 'Open this doubt again',
+    intro: (closed: string) =>
+      `The death was confirmed on ${closed}. If you now have reason to think the member is alive, you can open the doubt again, once. The claim will wait until it is settled.`,
+    noteLabel: 'Why do you think the member may be alive? (required)',
+    submit: 'Open this doubt again',
+    incomplete: 'Write why the doubt should be opened again.',
+    done: 'The doubt is open again. The claim waits until it is settled.',
+    closerCannot: 'You confirmed this death, so someone else must open the doubt again.',
+    alreadyReopened: 'This doubt has already been opened again once. If the member is alive, a District Admin can still record a finding.',
+    refusal: {
+      'fraud_investigation.reopener_is_closer': 'You confirmed this death, so someone else must open the doubt again.',
+      'fraud_investigation.already_reopened':
+        'This doubt has already been opened again once. If the member is alive, a District Admin can still record a finding.',
+      'fraud_investigation.not_closed_as_real': 'This doubt is not closed, so it cannot be opened again.',
+      'fraud_investigation.claim_not_awaiting_approval': 'This claim is no longer waiting for approval, so the doubt cannot be opened again.',
+    } as Record<string, string>,
+  },
+  // Shared by the close and the re-open (each form looks in its own words first).
+  stepRefusal: {
+    'fraud_investigation.not_flagged': 'This claim has not been flagged.',
+    'fraud_investigation.already_found': 'A finding is already recorded on this claim.',
+    'fraud_investigation.step_conflict': 'This form was already used for another step. Reload the page and try again.',
+    'fraud_investigation.missing_note': 'Write a note first.',
+    'fraud_investigation.claim_not_found': 'This claim could not be found.',
+    'fraud_investigation.concurrent': 'The claim changed while this was being recorded. Check it and send the form again — it cannot be recorded twice.',
+    'fraud_investigation.missing_display': 'Your account has no display name yet, so it cannot record this. Ask the Super Admin.',
+    'admin.display_name_missing': 'Your account has no display name yet, so it cannot record this. Ask the Super Admin.',
+  } as Record<string, string>,
+  stepSubmitting: 'Recording…',
+  stepGeneric: 'This could not be recorded just now.',
+  stepReplayed: 'It had already been recorded, so nothing new was written.',
+  stepCheckHelp: 'This sends the same step again. If it was already recorded, you are told so; it is never recorded twice.',
   form: {
     legend: 'Record the finding',
     intro:
@@ -1386,6 +1457,7 @@ export const fraudInvestigationEn = {
   },
   refusal: {
     'fraud_investigation.finder_is_flagger': 'You flagged this claim, so another District Admin must record the finding.',
+    'fraud_investigation.finder_is_closer': 'You confirmed this death, so another District Admin must record the finding.',
     'fraud_investigation.not_flagged': 'This claim has not been flagged, so a finding cannot be recorded yet.',
     'fraud_investigation.already_found': 'A finding is already recorded on this claim.',
     'fraud_investigation.step_conflict': 'This form was already used for another step. Reload the page and try again.',
@@ -1410,12 +1482,13 @@ export const fraudInvestigationEn = {
   workList: {
     nav: 'Flagged claims',
     heading: 'Claims flagged for investigation',
-    intro: 'The helpline flagged these claims because someone says the member is alive. Open one to record the finding.',
+    intro: 'The helpline flagged these claims because someone says the member is alive. Open one to record a finding or confirm the death is real.',
     loading: 'Loading flagged claims…',
     loadError: 'The flagged claims could not be loaded just now.',
-    forbidden: 'Only a District Admin can see this list.',
-    empty: 'No claim is waiting for a finding in your districts.',
+    forbidden: 'Only a District Admin or a Pariwar Admin can see this list.',
+    empty: 'No flagged claim is waiting for you.',
     flaggedOn: 'Flagged on',
+    reopenedOn: 'opened again on',
     filedOn: 'claim filed on',
     open: 'Open the claim',
   },

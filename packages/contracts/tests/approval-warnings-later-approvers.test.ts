@@ -155,6 +155,7 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
     name_difference_reasons: [],
     approval_name_highlight: null,
     finally_approved_elsewhere: null, // Story 6.28 (OP14 (b))
+    fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null }, // Story 6.22f (DL4)
   };
   it('CycleFreezePendingItem requires `approval_warnings`; the response carries `reason_options` ONCE', () => {
     expect(CycleFreezePendingItem.safeParse(pending).success).toBe(false);
@@ -192,6 +193,16 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
     expect(CycleFreezePendingItem.safeParse({ ...full, verifier_rationale: 'words', verifier_rationale_withheld: 'own_visit' }).success).toBe(false);
     expect(CycleFreezePendingItem.safeParse({ ...full, verifier_rationale: '', verifier_rationale_withheld: 'check_failed' }).success).toBe(false);
   });
+  it('Story 6.22f (DL4) — `fraud_flag` is REQUIRED on every later approver\'s DTO (an omitted flag would read as "not flagged")', () => {
+    const full: Record<string, unknown> = { ...pending, approval_warnings: SUMMARY };
+    ok(CycleFreezePendingItem.safeParse({ ...full, fraud_flag: { available: false } }));
+    failsAt(CycleFreezePendingItem.safeParse({ ...full, fraud_flag: undefined }), 'fraud_flag');
+    for (const dto of [R9PanelResponse, EscalatedClosureDetailResponse]) {
+      const shape = dto.shape.fraud_flag;
+      expect(shape.safeParse(undefined).success).toBe(false);
+      ok(shape.safeParse({ available: false }));
+    }
+  });
   it('R9PanelVote requires `covers_current_warnings` (boolean | null)', () => {
     const vote = { vote_id: CLAIM, voter_actor_id: 'v', voter_display: 'V', vote: 'approve', cast_at: 'x', clause_version_id: MEMBER, rationale: 'r', rationale_withheld: null };
     expect(R9PanelVote.safeParse(vote).success).toBe(false);
@@ -211,6 +222,7 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
       checked_after_record: null,
       held: false,
       finally_approved_elsewhere: null, // Story 6.28 (OP14 (b))
+      fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null }, // Story 6.22f (DL4)
     };
     expect(PariwarClosureQueueItemDto.safeParse(item).success).toBe(false);
     ok(PariwarClosureQueueItemDto.safeParse({ ...item, approval_warnings: null }));
@@ -313,6 +325,7 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
       tally: null,
       name_difference_reasons: [],
       finally_approved_elsewhere: null, // Story 6.28 (OP14 (b))
+      fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null }, // Story 6.22f (DL4)
     };
     expect(R9PanelResponse.safeParse(base).success).toBe(false);
     ok(R9PanelResponse.safeParse({ ...base, approval_warnings: SUMMARY, reason_options: [] }));

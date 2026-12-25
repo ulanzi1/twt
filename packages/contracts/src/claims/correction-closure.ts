@@ -36,6 +36,7 @@ import { CorrectionMustAct, CorrectionPersonKey, isRealCalendarDate } from './co
 // Story 6.23b — a zod-only leaf (⛔ no sibling import), so this cannot close a cycle.
 import { ApprovalWarningReasonOption, ApprovalWarningsSummary, WarningReasonCode } from './verification-decision.js';
 import { FinallyApprovedElsewhere } from './one-payment-per-death.js';
+import { FraudFlagHistory } from './fraud-flag-history.js';
 import { WithheldNote } from './withheld-note.js';
 
 const IsoDate = z
@@ -286,6 +287,8 @@ export const PariwarClosureQueueItemDto = z
     /** ⭐ Story 6.28 (OP14 (b)) — another claim of this death passed the final vote / is paid (by REFERENCE), or `null`. */
     finally_approved_elsewhere: FinallyApprovedElsewhere.nullable(),
     approval_warnings: ApprovalWarningsSummary.nullable(),
+    /** ⭐ Story 6.22f (DL4) — the claim's fraud flag, as every approver sees it; it blocks the approve of a `no_correction_needed` item only. */
+    fraud_flag: FraudFlagHistory,
   })
   .strict()
   // Code review round 2 (2026-10-06): RD20's "EXACTLY" enforced — a `no_correction_needed` item with `null` would read
@@ -388,6 +391,8 @@ export const EscalatedClosureDetailResponse = z
     finally_approved_elsewhere: FinallyApprovedElsewhere.nullable(),
     /** ⭐ Story 6.23b (EA7) — the warnings, as the viewing Super Admin would approve over them. */
     approval_warnings: ApprovalWarningsSummary,
+    /** ⭐ Story 6.22f (DL4) — the claim's fraud flag, as every approver sees it; `available: false` ⇒ Approve is disabled. */
+    fraud_flag: FraudFlagHistory,
     /** ⭐ Story 6.23b (EA7) — the Pariwar's ACTIVE warning reasons. */
     reason_options: z.array(ApprovalWarningReasonOption),
   })

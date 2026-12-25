@@ -34,6 +34,7 @@ import {
 } from '../claim-verification/LaterApprovalWarnings.js';
 import { nameDifferenceReasonLabel, verifierConsoleEn, verifierReasonCodeLabel } from '../claim-verification/i18n-en.js';
 import { ApprovalNameHighlightBadge } from '../correction-closure/ApprovalNameHighlightBadge.js';
+import { FraudFlagLine, fraudFlagBlockedReason, fraudFlagLineId } from '../claim-verification/FraudFlagLine.js';
 import { FinallyApprovedElsewhereBanner } from './FinallyApprovedElsewhereBanner.js';
 
 type PendingCase = CycleFreezePendingResponse['ready_to_freeze'][number];
@@ -116,6 +117,8 @@ export function PendingCaseCard({
   const warned = approvalNeedsWarningReason(warnings);
   // The WAIT or a failed read — Approve / Resolve → Approve disabled WITH these words; every other action untouched.
   const approveBlocked = approvalBlockedReason(warnings);
+  // ⭐ Story 6.22f (DL4) — the claim's fraud flag is open, or could not be read ⇒ the final approve waits; ⛔ Deny, ⛔ Route, ⛔ Return.
+  const flagBlocked = fraudFlagBlockedReason(case_.fraud_flag);
   // ⭐ Story 6.28 (OP14 (b)) — another claim of this death passed the final vote / is paid ⇒ the FINAL approve (this
   // card's Approve vote and the escalated bucket's Resolve → Approve) is disabled with the banner's words. Decision
   // support — OP2's 409 is the control.
@@ -124,7 +127,7 @@ export function PendingCaseCard({
   // Code review round 3 (checklist 13(d)) — a final approve disabled by ANY reason says why to a screen reader: the
   // approval-blocked text and/or the finally-approved banner (both can hold at once — joined).
   const approveDescribedBy =
-    [approveBlocked !== null ? `${pickerPrefix}-approval-blocked` : null, elsewhere !== null ? `finally-approved-elsewhere-${case_.claim_case_id}` : null]
+    [approveBlocked !== null ? `${pickerPrefix}-approval-blocked` : null, elsewhere !== null ? `finally-approved-elsewhere-${case_.claim_case_id}` : null, flagBlocked !== null ? fraudFlagLineId(case_.claim_case_id) : null]
       .filter((id): id is string => id !== null)
       .join(' ') || undefined;
   // ⭐ Story 6.19b (AC16; `2026-09-27-258`, D25) — WHO MUST ACT on a return. ⛔ No default: the Pariwar Admin
@@ -161,6 +164,10 @@ export function PendingCaseCard({
     if (outcome === 'approved') {
       if (approveBlocked !== null) {
         setValidationError(approveBlocked);
+        return;
+      }
+      if (flagBlocked !== null) {
+        setValidationError(flagBlocked);
         return;
       }
       if (warned) {
@@ -237,6 +244,7 @@ export function PendingCaseCard({
   return (
     <li className="rounded border p-3 flex flex-col gap-2">
       <FinallyApprovedElsewhereBanner elsewhere={elsewhere} pariwarId={pariwarId} claimCaseId={case_.claim_case_id} canClose />
+      <FraudFlagLine flag={case_.fraud_flag} claimCaseId={case_.claim_case_id} />
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
         <code className="font-mono text-xs opacity-80">{case_.claim_case_id}</code>
         <span className="rounded bg-black/5 px-1.5 py-0.5 text-xs">{case_.current_state}</span>
@@ -368,7 +376,7 @@ export function PendingCaseCard({
               type="button"
               data-testid="cycle-freeze-approve"
               className="rounded bg-status-ok-bg px-3 py-1 text-sm text-status-ok-fg disabled:opacity-50"
-              disabled={pending || approveBlocked !== null || elsewhere !== null}
+              disabled={pending || approveBlocked !== null || flagBlocked !== null || elsewhere !== null}
               aria-describedby={approveDescribedBy}
               onClick={() => submit({ action: 'approve' }, 'approved')}
             >
@@ -399,7 +407,7 @@ export function PendingCaseCard({
               data-testid="cycle-freeze-resolve-approve"
               className="rounded bg-status-ok-bg px-3 py-1 text-sm text-status-ok-fg disabled:opacity-50"
               // Code review round 3 — "Resolve → Approve" is a FINAL approval too: disabled under the banner like Approve.
-              disabled={pending || approveBlocked !== null || elsewhere !== null}
+              disabled={pending || approveBlocked !== null || flagBlocked !== null || elsewhere !== null}
               aria-describedby={approveDescribedBy}
               onClick={() => submit({ action: 'resolve_escalation', escalation_outcome: 'approved' }, 'approved')}
             >

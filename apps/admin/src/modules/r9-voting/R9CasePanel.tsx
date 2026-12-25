@@ -15,6 +15,7 @@ import {
   claimContactRequiredMessage,
   deathAlreadyFinallyApprovedMessage,
   laterApprovalWarningErrorMessage,
+  fraudFlagClosureRequiredMessage,
   membershipCheckRequiredMessage,
   suspicionAppealPendingMessage,
   trusteeDeathCertificateAcceptanceRequiredMessage,
@@ -50,6 +51,10 @@ function errorMessage(error: unknown): string | undefined {
   if (error instanceof ApiError && error.code.endsWith('.membership_check_required')) {
     return membershipCheckRequiredMessage(error, 'r9');
   }
+  // ⭐ Story 6.22f (DL4) — the approval waits for the claim's fraud flag (⛔ never a refusal, ⛔ a raw code).
+  if (error instanceof ApiError && error.code.endsWith('.fraud_flag_closure_required')) {
+    return fraudFlagClosureRequiredMessage();
+  }
   // ⭐ Story 6.24a (RF5) — the FINAL approval waits for another claim's suspicion appeal (⛔ never a refusal).
   if (error instanceof ApiError && error.code.endsWith('.suspicion_appeal_pending')) {
     return suspicionAppealPendingMessage(error);
@@ -71,6 +76,7 @@ import { NomineeNameCheckDisclosure } from '../claim-verification/NomineeNameChe
 import { NeighboursAnswersPanel } from '../claim-verification/NeighboursAnswersPanel.js';
 import { WithheldNote } from '../claim-verification/WithheldNote.js';
 import { nameDifferenceReasonLabel, verifierConsoleEn as t } from '../claim-verification/i18n-en.js';
+import { FraudFlagLine, fraudFlagBlockedReason } from '../claim-verification/FraudFlagLine.js';
 import { FinallyApprovedElsewhereBanner } from '../cycle-freeze/FinallyApprovedElsewhereBanner.js';
 import {
   useCancelR9Session,
@@ -151,6 +157,8 @@ export function R9CasePanel({ pariwarId, claimCaseId }: R9CasePanelProps): React
         claimCaseId={claimCaseId}
         canClose
       />
+      {/* ⭐ Story 6.22f (DL4) — the claim's fraud flag. */}
+      <FraudFlagLine flag={model.fraud_flag} claimCaseId={claimCaseId} />
       <p className="text-xs opacity-60">
         Claim <code>{model.claim_case_id}</code> · deceased member <code>{model.deceased_member_id}</code> ·
         state <strong>{model.current_state}</strong>
@@ -327,7 +335,8 @@ export function R9CasePanel({ pariwarId, claimCaseId }: R9CasePanelProps): React
   const finalizeBlocked =
     tally.provisional_outcome !== 'approved'
       ? null
-      : [elsewhereWords, approvalBlockedReason(warnings, 'r9'), votesToRevise > 0 ? t.approvalWarnings.errors.approveVotesNeedWarningReason(votesToRevise) : null]
+      : // ⭐ Story 6.22f (DL4) — the fraud flag holds an APPROVING finalize (the gate's own site), ⛔ a vote.
+        [elsewhereWords, approvalBlockedReason(warnings, 'r9'), fraudFlagBlockedReason(model.fraud_flag), votesToRevise > 0 ? t.approvalWarnings.errors.approveVotesNeedWarningReason(votesToRevise) : null]
           .filter((m): m is string => m !== null)
           .join(' ') || null;
   // Story 6.27b (BD4) — an approve vote is ALSO held while THIS voter's own ground visit on the claim is pending.

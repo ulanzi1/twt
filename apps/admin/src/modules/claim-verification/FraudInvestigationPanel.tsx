@@ -17,6 +17,9 @@
 // Code review round 2 (2026-11-02): an untyped failure (a lost response, a 5xx) offers ONE "check" action that re-sends the
 // last body under the same ids, and ⛔ "could not be recorded" once the refresh shows a finding (R2-3); any other 403 says a
 // retry cannot succeed (R2-7).
+//
+// ⭐ Story 6.22f — two more acts, each its own form (`FraudFlagStepForm`): CLOSE the flag as "the death is real", and open the doubt
+// again ONCE. A close is ⛔ a finding: the finding form stays for another District Admin (DL11). Only one act runs at a time.
 
 import { FRAUD_FINDING_STEP_UP_CONTEXT, type FraudFindingResponse, type FraudInvestigationNote } from '@twt/contracts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -26,6 +29,8 @@ import { ApiError } from '../../api/client.js';
 import { fraudInvestigationKey, useFraudInvestigation, useRecordFraudFinding } from '../../api/hooks.js';
 import { newUuid } from '../../api/new-uuid.js';
 import { holdOnce, needsStepUp, StepUpPanel, type PendingWrite } from '../workplaces/StepUpPanel.js';
+import { formatIstDate } from '../identity-checks/format.js';
+import { FraudFlagStepForm } from './FraudFlagStepForm.js';
 import { formatIst } from './NomineeDeclarationPanel.js';
 import { fraudInvestigationEn as t, verifierConsoleEn } from './i18n-en.js';
 
@@ -33,6 +38,9 @@ const OUTCOMES = ['innocent', 'guilty'] as const;
 const ALIVE = ['in_person', 'video_call', 'ground_inspection'] as const;
 
 /** An approved or settled claim is COMMITTED: a finding is recorded but does not stop it (N5, DL3 step 6). */
+const FOUND_STEPS: ReadonlySet<string> = new Set(['found_innocent', 'found_guilty']);
+const CLOSED_STEPS: ReadonlySet<string> = new Set(['death_confirmed', 'death_reconfirmed']);
+
 const COMMITTED_STATES: ReadonlySet<string> = new Set(['approved', 'settled']);
 
 function NoteText({ note }: { note: FraudInvestigationNote }): ReactElement {
@@ -96,11 +104,15 @@ export function FraudInvestigationPanel({ pariwarId, claimCaseId }: { pariwarId:
   const [pending, setPending] = useState<PendingWrite>(null);
   const [result, setResult] = useState<FraudFindingResponse | null>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
+  // Story 6.22f — what the last close / re-open did, in words; and whether one of them is in flight or held.
+  const [stepDone, setStepDone] = useState<string | null>(null);
+  const [closeBusy, setCloseBusy] = useState(false);
+  const [reopenBusy, setReopenBusy] = useState(false);
 
   // The form that held the focus unmounts on success: move focus to the line that says what happened (family 13 (d)).
   useEffect(() => {
-    if (result !== null) statusRef.current?.focus();
-  }, [result]);
+    if (result !== null || stepDone !== null) statusRef.current?.focus();
+  }, [result, stepDone]);
 
   const send = (body: FindingBody) => {
     idsRef.current ??= { stepId: newUuid(), findingId: newUuid() };
@@ -133,7 +145,10 @@ export function FraudInvestigationPanel({ pariwarId, claimCaseId }: { pariwarId:
 
   const data = read.data;
   const flag = data?.steps.find((s) => s.step === 'flagged');
-  const found = data?.steps.some((s) => s.step !== 'flagged') ?? false;
+  const found = data?.steps.some((s) => FOUND_STEPS.has(s.step)) ?? false;
+  // Story 6.22f — the steps arrive in order, so the LAST one says whether the flag is open.
+  const lastClose = data?.steps.filter((s) => CLOSED_STEPS.has(s.step)).at(-1);
+  const flagOpen = data !== undefined && !found && ['flagged', 'reopened'].includes(data.steps.at(-1)?.step ?? '');
   const committed = data !== undefined && COMMITTED_STATES.has(data.claim_state);
   const failed = record.isError && !needsStepUp(record.error);
   const typedRefusal = failed ? refusalWords(record.error) : null;
@@ -144,7 +159,8 @@ export function FraudInvestigationPanel({ pariwarId, claimCaseId }: { pariwarId:
   const canCheck = failed && typedRefusal === null && lastSent !== null && result === null;
   // … and while it is offered the FORM is locked (patch-diff PT1): if the refresh failed too, the form is still on screen, and an
   // edited outcome sent under the same ids would be `step_conflict` — a refusal that hides a finding already written.
-  const formLocked = record.isPending || pending !== null || result !== null || canCheck;
+  const findingBusy = record.isPending || pending !== null || canCheck;
+  const formLocked = findingBusy || result !== null || closeBusy || reopenBusy;
   const shownError = !failed ? null : (typedRefusal ?? (found ? t.lostResponse.nowRecorded : t.refusalGeneric));
   const labels: Record<string, string> = verifierConsoleEn.nomineeDeclaration.refusals.claimStateLabels;
 
@@ -198,7 +214,35 @@ export function FraudInvestigationPanel({ pariwarId, claimCaseId }: { pariwarId:
               </li>
             ))}
           </ol>
-          {flag && data.viewer.is_flagger && !found ? <p data-testid="fraud-investigation-you-flagged">{t.youFlagged}</p> : null}
+          {flag && data.viewer.is_flagger && flagOpen ? <p data-testid="fraud-investigation-you-flagged">{t.youFlagged}</p> : null}
+          {data.viewer.is_reopener && flagOpen ? <p data-testid="fraud-investigation-you-reopened">{t.youReopened}</p> : null}
+          <FraudFlagStepForm
+            act="close"
+            pariwarId={pariwarId}
+            claimCaseId={claimCaseId}
+            offered={data.viewer.can_close_flag}
+            intro={t.close.intro}
+            blockedReason={data.viewer.close_blocked === null ? null : t.close.blocked[data.viewer.close_blocked]!}
+            locked={findingBusy || reopenBusy}
+            onBusy={setCloseBusy}
+            onDone={setStepDone}
+          />
+          <FraudFlagStepForm
+            act="reopen"
+            pariwarId={pariwarId}
+            claimCaseId={claimCaseId}
+            offered={data.viewer.can_reopen}
+            intro={lastClose === undefined ? '' : t.reopen.intro(formatIstDate(lastClose.acted_at))}
+            blockedReason={null}
+            locked={findingBusy || closeBusy}
+            onBusy={setReopenBusy}
+            onDone={setStepDone}
+          />
+          {data.viewer.reopen_blocked !== null ? (
+            <p className="text-xs" data-testid="fraud-investigation-reopen-blocked">
+              {data.viewer.reopen_blocked === 'reopener_is_closer' ? t.reopen.closerCannot : t.reopen.alreadyReopened}
+            </p>
+          ) : null}
           {data.viewer.can_record_finding && result === null ? (
             <fieldset className="flex flex-col gap-2 rounded border p-3" data-testid="fraud-finding-form" disabled={formLocked}>
               <legend className="font-semibold">{t.form.legend}</legend>
@@ -320,7 +364,7 @@ export function FraudInvestigationPanel({ pariwarId, claimCaseId }: { pariwarId:
       )}
       {/* Always mounted, so a screen reader hears the outcome when it lands (6.38 R4 P1); it takes focus on success (the form unmounts). */}
       <p role="status" tabIndex={-1} ref={statusRef} className="text-sm" data-testid="fraud-finding-status">
-        {result !== null ? resultWords(result) : ''}
+        {result !== null ? resultWords(result) : (stepDone ?? '')}
       </p>
     </section>
   );

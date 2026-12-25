@@ -16,6 +16,7 @@ import {
   diedWithinJoiningWaitNotShownMessage,
   feePaidAfterDeathNotShownMessage,
   laterApprovalWarningErrorMessage,
+  fraudFlagClosureRequiredMessage,
   membershipCheckRequiredMessage,
   suspicionAppealPendingMessage,
   trusteeDeathCertificateAcceptanceRequiredMessage,
@@ -75,6 +76,10 @@ function errorMessage(error: unknown): string | undefined {
   // reason "Fee paid after the death". ⛔ Never a raw code.
   if (error instanceof ApiError && error.code.endsWith('.membership_check_required')) {
     return membershipCheckRequiredMessage(error, 'final_vote');
+  }
+  // ⭐ Story 6.22f (DL4) — the approval waits for the claim's fraud flag (⛔ never a refusal, ⛔ a raw code).
+  if (error instanceof ApiError && error.code.endsWith('.fraud_flag_closure_required')) {
+    return fraudFlagClosureRequiredMessage();
   }
   // ⭐ Story 6.39 (DL9) — the deny reason "Fee paid after the death" needs a membership check that found it.
   if (error instanceof ApiError && error.code.endsWith('.fee_paid_after_death_not_shown')) {

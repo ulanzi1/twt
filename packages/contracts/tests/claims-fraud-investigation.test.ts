@@ -12,7 +12,6 @@ import {
   FraudAliveConfirmation,
   FraudFindingOutcome,
   FraudFindingRequest,
-  FraudFlagHistory,
   FraudFlagRequest,
   FraudFlagStepRequest,
   FraudInvestigationNote,
@@ -22,6 +21,7 @@ import {
   MemberFraudClaimsResponse,
   OpenFraudInvestigationsResponse,
 } from '../src/claims/fraud-investigation.js';
+import { FraudFlagHistory } from '../src/claims/fraud-flag-history.js';
 
 const UUID = '11111111-1111-4111-8111-111111111111';
 const AT = '2026-11-01T00:00:00.000Z';

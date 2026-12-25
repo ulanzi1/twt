@@ -24,6 +24,7 @@ import { NomineeNameClericalReason } from './nominee-name-check.js';
 // Story 6.23b — a zod-only leaf (⛔ no sibling import), so this cannot close a cycle.
 import { ApprovalWarningReasonOption, ApprovalWarningsSummary, WarningReasonCode } from './verification-decision.js';
 import { FinallyApprovedElsewhere } from './one-payment-per-death.js';
+import { FraudFlagHistory } from './fraud-flag-history.js';
 import { NoteWithheldFlag, refineWithheldPair } from './withheld-note.js';
 
 // ── R9 vocabulary wire mirror (value-aligned with @twt/domain) ──────────────────────────────
@@ -205,6 +206,8 @@ export const R9PanelResponse = z
     approval_warnings: ApprovalWarningsSummary,
     /** ⭐ Story 6.28 (OP14 (b)) — another claim of this death passed the final vote / is paid (by REFERENCE), or `null`. */
     finally_approved_elsewhere: FinallyApprovedElsewhere.nullable(),
+    /** ⭐ Story 6.22f (DL4) — the claim's fraud flag, as every approver sees it; `available: false` ⇒ Approve is disabled. */
+    fraud_flag: FraudFlagHistory,
     /** ⭐ Story 6.23b (EA7) — the Pariwar's ACTIVE warning reasons (the generic first). */
     reason_options: z.array(ApprovalWarningReasonOption),
   })

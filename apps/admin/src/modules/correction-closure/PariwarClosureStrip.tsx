@@ -27,6 +27,7 @@ import {
 import { NeighboursAnswersPanel } from '../claim-verification/NeighboursAnswersPanel.js';
 import { verifierConsoleEn } from '../claim-verification/i18n-en.js';
 import { WithheldNote } from '../claim-verification/WithheldNote.js';
+import { FraudFlagLine, fraudFlagBlockedReason, fraudFlagLineId } from '../claim-verification/FraudFlagLine.js';
 import { FinallyApprovedElsewhereBanner } from '../cycle-freeze/FinallyApprovedElsewhereBanner.js';
 import { closureErrorText } from './errors.js';
 import { correctionClosureEn as t } from './i18n-en.js';
@@ -195,6 +196,7 @@ export function NoCorrectionStrip({
   const summary = item.approval_warnings;
   const warned = summary !== null && approvalNeedsWarningReason(summary);
   const approveBlocked = summary !== null ? approvalBlockedReason(summary) : null;
+  const flagBlocked = fraudFlagBlockedReason(item.fraud_flag); // ⭐ Story 6.22f (DL4)
   const pickerPrefix = `no-correction-${item.claim_case_id}`;
   const noteId = useId();
   const n = t.strip.noCorrection;
@@ -262,6 +264,7 @@ export function NoCorrectionStrip({
         claimCaseId={item.claim_case_id}
         canClose
       />
+      <FraudFlagLine flag={item.fraud_flag} claimCaseId={item.claim_case_id} />
       <p className="text-xs">{item.checked_after_record === true ? n.checkedAfter : n.notChecked}</p>
       {/* ⭐ Story 6.27b (PM24) — the neighbours' answers, ON DEMAND, BEFORE the approve (⛔ inside a warnings-only branch). */}
       <NeighboursAnswersPanel
@@ -311,7 +314,7 @@ export function NoCorrectionStrip({
       <button
         type="button"
         className="self-start rounded border px-3 py-1"
-        disabled={approve.isPending || item.checked_after_record !== true || approveBlocked !== null || item.finally_approved_elsewhere !== null}
+        disabled={approve.isPending || item.checked_after_record !== true || approveBlocked !== null || flagBlocked !== null || item.finally_approved_elsewhere !== null}
         // Code review 2026-10-06 (P33): both reasons can hold at once — join them rather than picking one.
         aria-describedby={
           [
@@ -319,6 +322,7 @@ export function NoCorrectionStrip({
             item.checked_after_record !== true ? `${noteId}-check` : null,
             // Code review round 3 (checklist 13(d)) — disabled by the finally-approved banner ⇒ described by it too.
             item.finally_approved_elsewhere !== null ? `finally-approved-elsewhere-${item.claim_case_id}` : null,
+            flagBlocked !== null ? fraudFlagLineId(item.claim_case_id) : null,
           ]
             .filter((id): id is string => id !== null)
             .join(' ') || undefined

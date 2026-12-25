@@ -1365,7 +1365,7 @@ export const fraudInvestigationEn = {
   close: {
     legend: 'Confirm the death is real',
     intro: 'Use this only when you have checked that the member has died. The claim stops waiting and goes on to approval.',
-    // The approved line's FIRST sentence alone, for a claim that is not awaiting approval (nothing "goes on to approval").
+    // `intro`'s FIRST sentence alone, for a claim that is not awaiting approval (nothing "goes on to approval"). Both approved — `2026-12-25-635`, dated line.
     introNotAwaiting: 'Use this only when you have checked that the member has died.',
     noteLabel: 'How did you confirm it? (required)',
     submit: 'Confirm the death is real',
@@ -1404,7 +1404,7 @@ export const fraudInvestigationEn = {
     } as Record<string, string>,
   },
   // ⭐ Story 6.22f (DL7) — the hold on a new claim, on the claim the member was found alive on. `intro` and `submit` are APPROVED word for word
-  // (`2026-12-25-635`); the rest is the author's staff copy.
+  // (`2026-12-25-635`); the rest was the author's staff copy, approved by BigDev the same day (that entry's dated line).
   release: {
     intro: 'The member was found alive on this claim. A new claim for them cannot be filed until you let it through.',
     noteLabel: 'Why should a new claim be allowed? (required)',

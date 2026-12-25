@@ -3,7 +3,7 @@ baseline_commit: 59edbdc04
 ---
 # Story 3.20: A Member's Designation Is Asked at Registration — for Verification, Identification and the In Memoriam Line
 
-Status: in-progress
+Status: review
 
 <!-- v1.4 — 2026-12-24: RULED — Decision `2026-12-24-633` (Trustee-ratified, DR + KB, relayed; `7c3e86510`): Q1 A, Q2 A, Q3 B (WIDER
 than our A: plus member search / status and the helpdesk); its dated line (`7e9c16458`): Q4 B (the words WITHOUT the In Memoriam
@@ -458,7 +458,7 @@ designation; still behind `IN_MEMORIAM_ENABLED`); the breach runbook's "Members:
   panel, (iv) helpdesk ticket detail — each with its contract, read, render and fixtures.
 - [x] **Task 8 — data rights (AC9)**: `readMemberDesignations`, `ProfileSection`, the jobs test seed, the jobs-login leg, the anonymize
   statement + its unit counts + live leg.
-- [ ] **Task 9 — verification (cross-cutting, AC1–AC9)**: `pnpm turbo lint` + `pnpm turbo test` before the PR ([[feedback_run_turbo_lint_and_test_before_pr]]);
+- [x] **Task 9 — verification (cross-cutting, AC1–AC9)**: `pnpm turbo lint` + `pnpm turbo test` before the PR ([[feedback_run_turbo_lint_and_test_before_pr]]);
   `pnpm --filter @twt/api typecheck` (4 GB) and each touched package's typecheck after writing tests
   ([[feedback_typecheck_after_writing_tests]]); live-DB suites ([[index_ci_and_db_tests]]); `pnpm contracts:check-openapi-determinism`;
   `pnpm pii:check`; `pnpm i18n:check`; `pnpm microcopy:test` + `pnpm microcopy:check` (root gates outside turbo —
@@ -675,6 +675,18 @@ Claude Opus 5.5 (`claude-opus-5-5`), Claude Code, `bmad-dev-story 3.20` (2026-12
 
 ### Debug Log References
 
+- **2026-12-25 — full live suites on the REBASED tree** (a new `postgres:16.16-alpine` on `:5434`, migrated through `0248`; serial): domain
+  10386 passed / 1 skipped, events 60, queue 13, jobs 2665, API 4596 passed / 2 skipped; 0 failed.
+- **2026-12-25 — emulator pass 2 (`Pixel_9`, Hindi, dev client built from this worktree; served bundle grep: `submitBehavior: "submit"` 1).** A
+  member signed up by the real routes; identity, Terms consent and workplace SEEDED by SQL (⛔ walked in the app). *Continue joining* →
+  *"चरण 9 में से 5"*, *"आपका पद"*; `Cler` typed, app force-stopped, relaunched (the cold start asks whose phone it is; "my own phone") →
+  *Continue joining* → designation again. ⇒ the owed resume leg is DONE. P5: Enter on `k` → *"यह पद पढ़ा नहीं जा सका…"*, field
+  `focused=true`; Enter with the network off → *"सहेजा नहीं जा सका…"*, field `focused=true`. P2: the API held, Enter on `erk`, `X` typed, API
+  released → the step stayed, the field kept `erkX`, the stored value was `erk`; the next save → `erkX`, nominees (*"चरण 9 में से 6"*).
+  P1: both stored results are `{ designationId }` only. ⚠ `adb input text` dropped the first letters of `Clerk` (typed right after a delete;
+  cause not traced). ⛔ Seen on the device: P3 (left mid-save), the erased replay (both covered by tests), the worker's checklist line, the four admin
+  screens. TalkBack: not run (`-568`).
+
 - **2026-12-25 — REBASED onto `origin/main` `59edbdc04` (13.6 landed), by a verified rebuild, ⛔ `git rebase`:** 22 commits, messages and
   authors kept; per commit every file's changed lines equal the original's except `_journal.json` (`idx` 244 → 248; tag and `when`
   unchanged) and `openapi/v1.yaml` (re-emitted: anchors renumber). `-632` / `-633` byte-identical, every entry of `main`'s log untouched.
@@ -685,7 +697,7 @@ Claude Opus 5.5 (`claude-opus-5-5`), Claude Code, `bmad-dev-story 3.20` (2026-12
   proof. GREEN after: mobile 68/68, domain 38/38 (rule + RTBF live), API 13/13 (live, `:5433`).
   Whole tree: `turbo lint typecheck` 42/42; `turbo test` (no DB) 39/39; `pii:check`, `i18n:check`, `microcopy:test`, `microcopy:check`,
   `friction:test`, `friction:check`, `contracts:check-openapi-determinism` all rc 0.
-  ⏳ OWED on the rebased tree: the full live suites (a fresh DB carrying `0244`–`0248`), the resume device leg (13.6 has landed), and a device
+  ✅ Since RUN (the two entries above). As written then: OWED on the rebased tree: the full live suites (a fresh DB carrying `0244`–`0248`), the resume device leg (13.6 has landed), and a device
   look at P5 (keyboard submit keeps focus) — ⛔ run.
 
 - **Live DB.** Docker was down when Tasks 1–3 were committed (their live legs were written, run owed). 2026-12-24: a fresh
@@ -816,6 +828,8 @@ Modified — admin: `src/modules/identity-checks/{IdentityCheckDetailPage.tsx,i1
 `src/modules/helpdesk/{HelpdeskDetailShell.tsx,i18n-en.ts}`; tests `fee-bank-dates`, `helpdesk-operator-console`, `helpdesk-responder-console`,
 `helpline-claim-page`, `helpline-console`, `identity-checks-reason-hint`, `identity-checks`, `identity-documents-review`, `member-status-panel`,
 `membership-check` (`.test.tsx`, under `apps/admin/tests/`).
+Records (C1): `.decision-log.md`, `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-24-3-20-designation.md`,
+`_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-25-3-20-designation-same-for-every-pariwar.md`.
 Modified — mobile: `app/(signup)/workplace.tsx`, `app/(life-events)/index.tsx`, `app/(field-worker)/field-worker/people.tsx`,
 `components/fee/JoiningFeeHomeCard.tsx`, `lib/wizard-steps.ts`, `lib/field-worker-people-snapshot.ts`; tests `workplace.test.ts`,
 `joining-fee-home-card.test.ts`, `field-worker-people-render.test.ts`, `field-worker-people-snapshot.test.ts` (all under `apps/mobile/`).
@@ -864,3 +878,5 @@ Records: this story file, `_bmad-output/implementation-artifacts/sprint-status.y
   resolved (CR1-P1–P6, `e7d491bac`; AC6 wording). C1 note sent, ⛔ ruled. Row stays in-progress: the full live suites and the resume device leg
   are owed on the rebased tree. Ledger `2026-12-25f`.
 - 2026-12-25 v1.9 — C1 RULED: option A (`2026-12-25-634`, `52d1a245f`, alone); Task 0 ticked; ⛔ code change. Ledger `2026-12-25g`.
+- 2026-12-25 v2.0 — Task 9 DONE (full live suites on the rebased tree, 0 failed; the resume device leg). Row in-progress → REVIEW; Task 10
+  (landing records) open by its own text. Ledger `2026-12-25h`.

@@ -22,7 +22,9 @@ const mock = vi.hoisted(() => ({
   openURL: vi.fn(async () => undefined as unknown),
   share: vi.fn(async () => ({})),
   push: vi.fn(),
+  replace: vi.fn(),
   announce: vi.fn(),
+  os: 'ios' as 'ios' | 'android',
   locale: 'en' as 'en' | 'hi',
   feeCardsShown: true,
   focus: () => undefined as void,
@@ -44,7 +46,7 @@ vi.mock('expo-router', async () => {
   const { useEffect, createElement: h } = await import('react')
   return {
     Stack: { Screen: ({ options }: { options: { title: string } }) => h('title', null, options.title) },
-    useRouter: () => ({ push: mock.push }),
+    useRouter: () => ({ push: mock.push, replace: mock.replace }),
     useFocusEffect: (effect: () => void | (() => void)) => {
       useEffect(() => {
         mock.focus = () => void effect()
@@ -59,7 +61,7 @@ vi.mock('react-native', async () => {
     ScrollView: ({ children }: { children: React.ReactNode }) => h('main', null, children),
     Share: { share: mock.share },
     Linking: { openURL: mock.openURL },
-    Platform: { OS: 'ios' },
+    Platform: { get OS() { return mock.os } },
     AccessibilityInfo: { announceForAccessibility: mock.announce },
     AppState: {
       addEventListener: (_e: string, cb: (s: string) => void) => {
@@ -71,8 +73,13 @@ vi.mock('react-native', async () => {
 })
 vi.mock('tamagui', async () => {
   const { createElement: h } = await import('react')
-  type P = { children?: React.ReactNode; testID?: string; accessibilityRole?: string }
-  const box = ({ children, testID, accessibilityRole }: P) => h('div', { 'data-testid': testID, role: accessibilityRole === 'alert' ? 'alert' : undefined }, children)
+  type P = { children?: React.ReactNode; testID?: string; accessibilityRole?: string; accessibilityLiveRegion?: string }
+  const box = ({ children, testID, accessibilityRole, accessibilityLiveRegion, ...style }: P) => h('div', {
+    'data-testid': testID,
+    role: accessibilityRole === 'alert' ? 'alert' : undefined,
+    'aria-live': accessibilityLiveRegion as 'polite' | 'assertive' | undefined,
+    'data-style': JSON.stringify(style),
+  }, children)
   return {
     H2: ({ children }: P) => h('h2', null, children),
     Paragraph: box, Text: box, YStack: box,
@@ -89,6 +96,7 @@ vi.mock('tamagui', async () => {
 import InviteTeachersScreen from '../../app/(settings)/invite-teachers'
 import { joiningNextStepKey } from '../../components/fee/joining-next-step-cache'
 import { InviteTeachersEntry } from '../../components/invite/InviteTeachersEntry'
+import { InviteLandingSlot } from '../../components/invite/InviteLandingSlot'
 import { INVITE_LINK_WAIT_MS } from '../../components/invite/useInviteLink'
 import { smsInviteUrl, whatsAppInviteUrl } from '../../lib/invite-share'
 import { INVITE_SMS_DAILY_CAP, inviteSmsKey } from '../../lib/invite-sms-cap'
@@ -118,11 +126,12 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
   mock.store.clear()
   mock.locale = 'en'
+  mock.os = 'ios'
   mock.feeCardsShown = true
   mock.link.mockReset().mockResolvedValue(INVITE)
   mock.nextStep.mockReset()
   mock.openURL.mockReset().mockResolvedValue(undefined)
-  for (const f of [mock.share, mock.push, mock.announce]) f.mockClear()
+  for (const f of [mock.share, mock.push, mock.replace, mock.announce]) f.mockClear()
   client = new QueryClient()
 })
 afterEach(() => {
@@ -161,7 +170,7 @@ describe('the text sent IS the preview (AC3, AC6)', () => {
     expect(mock.openURL.mock.calls).toEqual([[whatsAppInviteUrl(WITH_LINK)], [smsInviteUrl(WITH_LINK, 'ios')]])
     expect(mock.share.mock.calls).toEqual([[{ message: WITH_LINK }]])
     expect(document.body.textContent).toBe(before)
-    expect(mock.announce).not.toHaveBeenCalled()
+    expect(mock.announce.mock.calls).toEqual([[WITH_LINK]]) // the preview, once; channel presses do not repeat it
   })
   it('the link is asked for ONCE per opening, with ⛔ anything but a signal; the answer is kept OUT of the persisted cache', async () => {
     await screenUp()
@@ -181,30 +190,41 @@ describe('the text sent IS the preview (AC3, AC6)', () => {
     mock.link.mockImplementation(answer)
     await screenUp()
     expect(preview()).toBe(LINKLESS)
+    expect(mock.announce.mock.calls).toEqual([[LINKLESS]])
     expect(screen.queryByRole('alert')).toBeNull()
     await press('invite-whatsapp')
     expect(mock.openURL).toHaveBeenCalledWith(whatsAppInviteUrl(LINKLESS))
     await tick(10_000)
     expect(mock.link).toHaveBeenCalledTimes(1)
   })
-  it('the buttons wait at most 3 s, then work without the link; a LATE answer updates the preview', async () => {
+  it.each(['ios', 'android'] as const)('on %s, the 3 s fallback and a LATE answer are announced with focus staying on the channel button', async (os) => {
+    mock.os = os
     let answer: (v: unknown) => void = () => undefined
     mock.link.mockReturnValue(new Promise((resolve) => (answer = resolve)))
     await screenUp()
     expect(INVITE_LINK_WAIT_MS).toBe(3_000)
     await tick(INVITE_LINK_WAIT_MS - 1)
     expect(screen.getByTestId('invite-waiting')).toBeInTheDocument()
+    expect(mock.announce).not.toHaveBeenCalled()
     for (const id of ['invite-whatsapp', 'invite-sms', 'invite-other']) expect(screen.getByTestId(id)).toBeDisabled()
     expect(screen.getByTestId('invite-sms').getAttribute('data-a11y')).toBe('true/button/{"disabled":true}')
     await tick(1)
     expect(preview()).toBe(LINKLESS)
+    expect(screen.getByTestId('invite-preview')).toHaveAttribute('aria-live', 'polite')
+    expect(mock.announce.mock.calls).toEqual(os === 'ios' ? [[LINKLESS]] : [])
+    const whatsapp = screen.getByTestId('invite-whatsapp')
+    whatsapp.focus()
     await press('invite-whatsapp')
     expect(mock.openURL).toHaveBeenLastCalledWith(whatsAppInviteUrl(LINKLESS))
     answer(INVITE)
     await tick()
     expect(preview()).toBe(WITH_LINK)
+    expect(document.activeElement).toBe(whatsapp)
+    expect(screen.getByTestId('invite-preview')).toHaveAttribute('aria-live', 'polite')
+    expect(mock.announce.mock.calls).toEqual(os === 'ios' ? [[LINKLESS], [WITH_LINK]] : [])
     await press('invite-whatsapp')
     expect(mock.openURL).toHaveBeenLastCalledWith(whatsAppInviteUrl(WITH_LINK))
+    expect(mock.announce.mock.calls).toEqual(os === 'ios' ? [[LINKLESS], [WITH_LINK]] : [])
   })
 })
 
@@ -215,12 +235,12 @@ describe('the SMS cap (AC4)', () => {
     await press('invite-sms')
     expect(screen.queryByTestId('invite-sms')).toBeNull()
     expect(screen.getByTestId('invite-sms-enough')).toHaveTextContent("You've shared enough for today, thanks!")
-    expect(mock.announce.mock.calls).toEqual([["You've shared enough for today, thanks!"]])
+    expect(mock.announce.mock.calls).toEqual([[WITH_LINK], ["You've shared enough for today, thanks!"]])
     await press('invite-whatsapp')
     await press('invite-other')
     expect(mock.openURL).toHaveBeenCalledTimes(2)
     expect(mock.share).toHaveBeenCalledTimes(1)
-    expect(mock.announce).toHaveBeenCalledTimes(1)
+    expect(mock.announce).toHaveBeenCalledTimes(2)
     expect(document.body.textContent).not.toMatch(/\b(99|100)\b/)
   })
   it('the button is back at 00:00 IST with the screen open — and ⛔ a moment before', async () => {
@@ -265,7 +285,7 @@ describe('a channel that could not open (AC3)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('This could not be opened. Please try another way.')
     await press('invite-sms')
     expect(screen.getAllByRole('alert')).toHaveLength(1)
-    expect(mock.announce).toHaveBeenCalledTimes(2)
+    expect(mock.announce.mock.calls).toEqual([[WITH_LINK], ['This could not be opened. Please try another way.'], ['This could not be opened. Please try another way.']])
     await press('invite-other')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(mock.share).toHaveBeenCalledTimes(1)
@@ -281,6 +301,24 @@ describe('a channel that could not open (AC3)', () => {
     expect(mock.openURL).toHaveBeenCalledTimes(1)
     release()
     await tick()
+  })
+})
+
+describe('the invite landing (AC8, AC11)', () => {
+  it('its Hindi Home label can wrap in a growing button and still takes the member Home', () => {
+    mock.locale = 'hi'
+    mount(createElement(InviteLandingSlot, { code: 'Ab3dE5gH9kLm' }))
+    const label = translate('not_found.go_home', undefined, { locale: 'hi' })
+    const button = screen.getByRole('button', { name: label })
+    expect(JSON.parse(button.getAttribute('data-style')!)).toMatchObject({ height: 'auto', minH: 56, noTextWrap: true })
+    expect(button.getAttribute('data-a11y')).toBe('true/button/null')
+    const textStyle = JSON.parse(within(button).getByText(label).getAttribute('data-style')!)
+    expect(textStyle).toMatchObject({ shrink: 1, text: 'center' })
+    expect(textStyle).not.toHaveProperty('numberOfLines')
+    expect(textStyle).not.toHaveProperty('ellipsis')
+    fireEvent.click(button)
+    expect(mock.replace).toHaveBeenCalledWith('/(tabs)')
+    expect(mock.link).not.toHaveBeenCalled()
   })
 })
 

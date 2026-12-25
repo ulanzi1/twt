@@ -14,7 +14,8 @@ import { MemberInviteLinkResponse, parseAppLinkCode } from '@twt/contracts';
 import { encryption, ids, member as memberDomain } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { signAccessToken } from '../../src/modules/auth/member/tokens.js';
+import { signAccessToken, signPariwarSelect, signSignupContinuation } from '../../src/modules/auth/member/tokens.js';
+import { FIELD_WORKER_ACCESS_TYP } from '../../src/plugins/jwt/index.js';
 import { fileClaim, findInnocent, inScope, seedMemberAt, terminate, type SeedLifecycleState } from './_death-report-fixture.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from './_setup.js';
 
@@ -73,6 +74,36 @@ describe.skipIf(!hasDatabase)('Story 13.7 — POST /member/invite-link', { timeo
     const who = await member(t);
     for (const body of [{ phone: '9999999999' }, { member_id: randomUUID() }, []]) expect((await post(t, who, body)).status, JSON.stringify(body)).toBe(400);
     expect(await rowsOf(t, who)).toEqual([]);
+  });
+
+  it('R3 / family 3 — tampered, wrong-kind, field-worker and system bearers cannot create a link or a creation audit', async () => {
+    const who = await member(t);
+    const token = signAccessToken(t.app, { ...who, deviceId: 'test-device' }, 900_000);
+    const [header, encoded, signature] = token.split('.');
+    const claims = JSON.parse(Buffer.from(encoded!, 'base64url').toString('utf8')) as Json;
+    // Change a claim without re-signing: the request must fail signature verification.
+    const tampered = `${header}.${Buffer.from(JSON.stringify({ ...claims, device_id: 'changed-device' })).toString('base64url')}.${signature}`;
+    const bearers = {
+      tampered,
+      signup: signSignupContinuation(t.app, { mobileBlindIndex: who.memberId, jti: randomUUID() }, 900_000),
+      selection: signPariwarSelect(t.app, { mobileBlindIndex: who.memberId, deviceId: 'test-device', jti: randomUUID() }, 900_000),
+      // Keep a real member's ids: only the runtime token-kind check must refuse these otherwise validly signed bearers.
+      fieldWorker: t.app.jwt.sign({ typ: FIELD_WORKER_ACCESS_TYP, sub: who.memberId, pariwar_id: who.pariwarId, field_worker_id: randomUUID(), device_id: 'test-device' }, { expiresIn: 60 }),
+      // Deliberately outside MemberJwtClaims; the runtime boundary must refuse a system actor too.
+      system: t.app.jwt.sign({ typ: 'system', sub: who.memberId, pariwar_id: who.pariwarId, device_id: 'test-device' } as never, { expiresIn: 60 }),
+    };
+    const auditBefore = t.auditSink.ofType('member.invite_link_created').length;
+    for (const [label, bearer] of Object.entries(bearers)) {
+      const res = await t.app.inject({ method: 'POST', url: URL_PATH, payload: {}, headers: { origin: 'http://localhost:3001', authorization: `Bearer ${bearer}` } });
+      expect(res.statusCode, label).toBe(401);
+      expect(res.json<{ error: { code: string } }>().error.code, label).toBe('auth.session_required');
+      expect(await rowsOf(t, who), label).toEqual([]);
+      expect(t.auditSink.ofType('member.invite_link_created'), label).toHaveLength(auditBefore);
+    }
+    // Positive control: the same member, body and enabled route work with the original access token.
+    expect(invite(await post(t, who))).not.toBeNull();
+    expect(await rowsOf(t, who)).toHaveLength(1);
+    expect(t.auditSink.ofType('member.invite_link_created')).toHaveLength(auditBefore + 1);
   });
 
   it('a joined member: the link, their full name, the Pariwar\'s names; the same link ever after; ONE audit line; ⛔ the code or the name logged', async () => {

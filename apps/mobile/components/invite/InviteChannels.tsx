@@ -9,7 +9,7 @@
 
 import { useState } from 'react'
 
-import { Button, Paragraph, Spinner, Text, YStack } from 'tamagui'
+import { Button, Spinner, Text, YStack } from 'tamagui'
 
 import { inviteMessage, openInviteSms, openInviteWhatsApp, shareInvite, type InviteOpening } from '../../lib/invite-share'
 import { recordInviteSmsOpened } from '../../lib/invite-sms-cap'
@@ -74,7 +74,7 @@ export function InviteChannels(): React.ReactElement {
           {t('invite.preview_label')}
         </Text>
         <YStack p="$3" borderWidth={1} borderColor="$borderColor" rounded="$4">
-          {waiting ? <Spinner testID="invite-waiting" /> : <Paragraph testID="invite-preview">{message}</Paragraph>}
+          {waiting ? <Spinner testID="invite-waiting" /> : <AnnouncedText testID="invite-preview" text={message} fontSize="$4" color="$color" />}
         </YStack>
       </YStack>
       <YStack gap="$3">

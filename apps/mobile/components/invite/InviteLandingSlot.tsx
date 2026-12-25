@@ -5,7 +5,7 @@
 
 import { useT } from '@twt/i18n/react'
 import { Stack, useRouter } from 'expo-router'
-import { Button, H2, Paragraph, YStack } from 'tamagui'
+import { Button, H2, Paragraph, Text, YStack } from 'tamagui'
 
 import { useKnownPeopleT } from '../../lib/known-people-i18n'
 
@@ -24,8 +24,20 @@ export function InviteLandingSlot(_props: InviteLandingSlotProps): React.ReactEl
       <YStack flex={1} p="$4" gap="$4" justify="center">
         <H2 lineHeight="$10">{kt('invite.landing_title')}</H2>
         <Paragraph>{kt('invite.landing_body')}</Paragraph>
-        <Button theme="accent" height={56} accessible accessibilityRole="button" onPress={() => router.replace('/(tabs)')}>
-          {t('not_found.go_home')}
+        <Button
+          theme="accent"
+          height="auto"
+          minH={56}
+          py="$2"
+          noTextWrap
+          accessible={true}
+          accessibilityRole="button"
+          accessibilityLabel={t('not_found.go_home')}
+          onPress={() => router.replace('/(tabs)')}
+        >
+          <Text shrink={1} text="center">
+            {t('not_found.go_home')}
+          </Text>
         </Button>
       </YStack>
     </>

@@ -262,7 +262,7 @@ export interface OpenFraudInvestigation {
 /** What a caller's scope predicate judges a work-list row on. */
 export interface OpenFraudInvestigationScope {
   readonly district: string | null;
-  /** ⭐ Story 6.22f DL10 — every active District Admin of the district flagged or re-opened this claim, so a Pariwar Admin may close it. */
+  /** ⭐ Story 6.22f DL10 — the district's ONLY active District Admin flagged or re-opened this claim, so a Pariwar Admin may close it. */
   readonly pariwarAdminMayClose: boolean;
 }
 

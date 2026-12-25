@@ -1142,7 +1142,7 @@ export type FraudInvestigationRefusalReason =
   | 'closer_is_flagger'
   /** The closer is the person who opened the doubt again (`-639` rule 2). */
   | 'closer_is_reopener'
-  /** A Pariwar Admin may close ONLY where every District Admin of the district flagged or re-opened it (`-637` Q2, DL10). */
+  /** A Pariwar Admin may close ONLY where the district's ONLY District Admin flagged or re-opened it (`-637` Q2, `-639` rule 6, DL10). */
   | 'district_admin_available'
   /** The finder is a person who closed the flag as "the death is real" (`-637` Q4 B). */
   | 'finder_is_closer'

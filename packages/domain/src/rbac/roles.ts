@@ -626,7 +626,7 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       FIELD_WORKER_READ_SIGNALS,
       FIELD_WORKER_REVIEW_SIGNAL,
       // Story 6.22f (`2026-12-25-638` item 1; `-637` Q2) — close a claim's fraud flag as "the death is real". The key only ADMITS: the
-      // domain lets this role close ONLY where the district's District Admin(s) all flagged or re-opened the claim. ⛔ The finding.
+      // domain lets this role close ONLY where the district's ONLY District Admin flagged or re-opened the claim. ⛔ The finding.
       CLAIM_CLOSE_FRAUD_FLAG,
       // Story 3.13 (DL6, DL6a) — check a typed-in identity in life, any district (incl. a member with no posting — the gate's
       // dimension moves with the caller); reveal the member's number to arrange it (`-502` Q3 B).

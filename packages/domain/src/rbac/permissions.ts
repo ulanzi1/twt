@@ -1047,7 +1047,7 @@ export function permissionKey(value: string): PermissionKey {
 // WHO is the Panel's, `2026-12-25-637` Q2) — 77 → 78 in ONE bump, ONE key (113 → 114): `claim.close_fraud_flag` — close a claim's fraud
 // flag as "the death is real" (step-up `fraud_flag_close`), and see that work on the list. DISTRICT dimension (the deceased's server-derived
 // posting district); `district_admin` (own district) and `pariwar_admin` (+ derived super_admin). ⚠ Holding it only ADMITS a Pariwar
-// Admin: the domain lets them close ONLY where every active District Admin of the district flagged or re-opened the claim
+// Admin: the domain lets them close ONLY where the district's ONLY active District Admin flagged or re-opened the claim
 // (`pariwarAdminMayCloseSql`), judged in the write's transaction — else 409 `district_admin_available`. REUSE CHECK — ⛔
 // `claim.record_fraud_finding` (it would let a Pariwar Admin find a member innocent or guilty: `-637` ⛔ covers that), ⛔ `claim.flag_fraud`
 // (raising a doubt is ⛔ ending one). The one-time re-open (`-639`) reuses `claim.record_fraud_finding` (DL12), ⛔ this key.

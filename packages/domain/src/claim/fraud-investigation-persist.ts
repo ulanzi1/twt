@@ -594,7 +594,7 @@ export async function closeFraudFlagAsDeathConfirmed(client: pg.PoolClient, inpu
   if (did('flagged')) refuse('closer_is_flagger', 'a different person must close the flag');
   if (did('reopened')) refuse('closer_is_reopener', 'the person who opened the doubt again cannot close it');
   if (input.closingAs !== 'holder' && !(await readPariwarAdminMayClose(db, input.pariwarId, row.claimCaseId))) {
-    refuse('district_admin_available', 'a Pariwar Admin closes only where every District Admin of the district raised the doubt');
+    refuse('district_admin_available', 'a Pariwar Admin closes only where the only District Admin of the district raised the doubt');
   }
   const blocker = await readFraudFlagCloseBlocker(db, input.pariwarId, row.claimCaseId);
   if (blocker !== null) refuse(blocker, 'the death is confirmed only on an accepted certificate and a complete inspection');

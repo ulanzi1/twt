@@ -405,7 +405,7 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the finding\'s lock order (two con
     expect(await ledger(pid, cid)).toMatchObject({ flagSteps: 1, flaggedEvents: 1 });
   });
 
-  // ── Story 6.22f — the flag against an approval; the close and the re-open (AC1, AC3, AC15) ──────────────────────────────
+  // ── Story 6.22f — the flag against an approval; the close and the re-open (AC3, AC4, AC5, AC15) ──────────────────────────────
 
   /** An approvable claim awaiting its FINAL vote (certificate, accounts, name check, inspection and membership check in place). */
   async function approvableClaim(pid: PariwarId, flagged: boolean): Promise<ClaimId> {
@@ -449,7 +449,7 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the finding\'s lock order (two con
     expect(await stepsOf(pid, cid)).toEqual(['flagged']);
   });
 
-  it('6.22f AC1 / AC15 — two closes at once, then two re-opens at once: ONE of each', { timeout: TIMEOUT }, async () => {
+  it('6.22f AC4 / AC15 — two closes at once, then two re-opens at once: ONE of each', { timeout: TIMEOUT }, async () => {
     const pid = freshPariwar();
     const cid = await approvableClaim(pid, true);
     const closes = await race(pid, (c) => closeWith(c, pid, cid), (c) => closeWith(c, pid, cid, TRUSTEE));
@@ -459,11 +459,48 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the finding\'s lock order (two con
     expect(await stepsOf(pid, cid)).toEqual(['flagged', 'death_confirmed', 'reopened']);
   });
 
-  it('6.22f AC2 — a FINDING first, uncommitted: the close waits, then is `already_found`', { timeout: TIMEOUT }, async () => {
+  it('6.22f AC5 — a FINDING first, uncommitted: the close waits, then is `already_found`', { timeout: TIMEOUT }, async () => {
     const pid = freshPariwar();
     const cid = await approvableClaim(pid, true);
     const { out } = await race(pid, (c) => find(c, pid, cid), (c) => closeWith(c, pid, cid, TRUSTEE));
     expect(refusalReason(out as { ok: false; error: unknown })).toBe('already_found');
     expect(await stepsOf(pid, cid)).toEqual(['flagged', 'found_innocent']);
+  });
+
+  it('6.22f AC5 — the CLOSE first, uncommitted: the finding (another actor) waits, then is RECORDED', { timeout: TIMEOUT }, async () => {
+    const pid = freshPariwar();
+    const cid = await approvableClaim(pid, true);
+    const { out } = await race(pid, (c) => closeWith(c, pid, cid, TRUSTEE), (c) => find(c, pid, cid));
+    if (!out.ok) throw out.error;
+    expect(await stepsOf(pid, cid)).toEqual(['flagged', 'death_confirmed', 'found_innocent']);
+    expect(await stateOf(pid, cid)).toBe('closed');
+  });
+
+  it('⭐ 6.22f AC15 — the RE-OPEN against the final vote, both orders: re-open first ⇒ the vote is refused; vote first ⇒ re-opened, and the commit would hold it', { timeout: TIMEOUT }, async () => {
+    const pid = freshPariwar();
+    const first = await approvableClaim(pid, true);
+    await onOwnTx(pid, (c) => closeWith(c, pid, first));
+    const a = await race(pid, (c) => reopenWith(c, pid, first, OPERATOR), (c) => finalVote(c, pid, first));
+    expect((a.out as { error: unknown }).error).toBeInstanceOf(FraudFlagOpenError);
+    expect(await stateOf(pid, first)).toBe('verifier_approved');
+
+    const second = await approvableClaim(pid, true);
+    await onOwnTx(pid, (c) => closeWith(c, pid, second));
+    const b = await race(pid, (c) => finalVote(c, pid, second), (c) => reopenWith(c, pid, second, OPERATOR));
+    if (!b.out.ok) throw b.out.error;
+    expect(b.out.value).toMatchObject({ step: 'reopened', claimState: 'state_trustee_approved' });
+  });
+
+  it('6.22f AC15 — the RE-OPEN against a finding: finding first ⇒ `already_found`; re-open first ⇒ the finding is recorded', { timeout: TIMEOUT }, async () => {
+    const pid = freshPariwar();
+    const one = await approvableClaim(pid, true);
+    await onOwnTx(pid, (c) => closeWith(c, pid, one, TRUSTEE));
+    const a = await race(pid, (c) => find(c, pid, one), (c) => reopenWith(c, pid, one, OPERATOR));
+    expect(refusalReason(a.out as { ok: false; error: unknown })).toBe('already_found');
+    const two = await approvableClaim(pid, true);
+    await onOwnTx(pid, (c) => closeWith(c, pid, two, TRUSTEE));
+    const b = await race(pid, (c) => reopenWith(c, pid, two, OPERATOR), (c) => find(c, pid, two));
+    if (!b.out.ok) throw b.out.error;
+    expect(await stepsOf(pid, two)).toEqual(['flagged', 'death_confirmed', 'reopened', 'found_innocent']);
   });
 });

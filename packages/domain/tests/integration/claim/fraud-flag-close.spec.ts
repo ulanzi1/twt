@@ -1,10 +1,11 @@
 // Story 6.22f — the fraud flag CLOSED as "the death is real", a finding AFTER a close, and the one-time RE-OPEN. Live DB.
 //
-//   AC1  — the close (`2026-11-21-480` F1 A): refused until the certificate is accepted AND the inspection is complete; ⛔ by the
+//   AC4  — the close (`2026-11-21-480` F1 A): refused until the certificate is accepted AND the inspection is complete; ⛔ by the
 //          flagger; ONE step + ONE identity event; ⛔ finding, ⛔ release, ⛔ state change; a same-id retry replays.
 //   N1   — ONE definition of "open", spelled twice (pure and SQL): driven over EVERY combination of steps, they agree.
-//   AC1 (DL10) — a Pariwar Admin closes ONLY where every active District Admin of the district raised the doubt (`2026-12-25-637` Q2).
-//   AC2  — a finding may FOLLOW a close, ⛔ by the closer (`-637` Q4 B); ⛔ the reverse.
+//   AC5a (DL10) — a Pariwar Admin closes ONLY where the district's ONLY active District Admin raised the doubt (`2026-12-25-637` Q2).
+//   AC6  — the close is ⛔ a finding (N2).
+//   AC5  — a finding may FOLLOW a close, ⛔ by the closer (`-637` Q4 B); ⛔ the reverse.
 //   AC15 — the re-open (`2026-12-25-639`): once, before approval, ⛔ by the closer; the second close ⛔ by the re-opener.
 //   The readers (G6): the work-list, the helpline's list and the approvers' line.
 // Each test in its own rolled-back transaction.
@@ -17,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FRAUD_FLAG_NOT_REOPENABLE_STATES,
   FraudInvestigationRefusedError,
+  adjudicateClaim,
   closeFraudFlagAsDeathConfirmed,
   flagClaimForFraudInvestigation,
   fraudFlagOpenSql,
@@ -26,6 +28,7 @@ import {
   listClaimsNamingMemberForFraudFlag,
   listFraudInvestigationSteps,
   listOpenFraudInvestigations,
+  readClosedMemberAliveBulk,
   readFraudFlagHistoryBulk,
   readFraudFlagOpen,
   recordFraudFinding,
@@ -40,6 +43,7 @@ import {
   type ClaimId,
   type PariwarId,
 } from '../../../src/ids/index.js';
+import { getMemberAccountOverlay } from '../../../src/member/overlay.js';
 import { FRAUD_INVESTIGATION_STEPS, type FraudInvestigationStep } from '../../../src/schema/claim_fraud_investigation_steps.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_A, driveClaimTo, enterAppScope, seedNomineeNameCheck, seedRoleGrant } from '../_helpers.js';
@@ -165,7 +169,7 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
     }
   });
 
-  describe('AC1 — the close', () => {
+  describe('AC4 — the close', () => {
     it('writes ONE `death_confirmed` step (⛔ finding, ⛔ proof of life) + ONE identity `claim.fraud_flag_closed`; the state, the finding table and the death report are untouched; a same-id retry replays', async () => {
       const { client, tx } = getTx();
       const { cid, mid } = await claim(client);
@@ -238,7 +242,43 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
     });
   });
 
-  describe('AC1 / DL10 — a Pariwar Admin closes in the ONE ruled case (`-637` Q2)', () => {
+  it('AC4 — by claim state: an `approved` claim closes while both hold and stays `approved`; a `denied` one closes if both were recorded, else is refused and STAYS on the work-list (`6.22f-D2`)', async () => {
+    const { client, tx } = getTx();
+    await enterAppScope(client, PID);
+    const approved = await claimAt(client, PID, randomUUID(), 'approved');
+    await flag(client, approved);
+    expect(await close(client, approved)).toMatchObject({ step: 'death_confirmed', claimState: 'approved' });
+    expect(await stateOf(client, approved)).toBe('approved');
+
+    const mid = randomUUID();
+    const bare = await claimAt(client, PID, mid, 'denied');
+    await flag(client, bare);
+    expect(await refused(client, bare, () => close(client, bare))).toBe('certificate_not_accepted');
+    expect((await listOpenFraudInvestigations(tx, PID, { isVisible: () => true, limit: 200 })).map((r) => r.claimCaseId)).toContain(bare);
+
+    const ready = await claim(client);
+    await adjudicateClaim(client, {
+      claimCaseId: ready.cid, pariwarId: PID, outcome: 'denied', reasonCode: 'other', rationaleCiphertext: 'enc:v1:why', actorId: PA, actorDisplay: 'Anita', actor: 'operator',
+    });
+    await flag(client, ready.cid);
+    expect(await close(client, ready.cid)).toMatchObject({ step: 'death_confirmed', claimState: 'denied' });
+  });
+
+  it('⭐ AC6 — the close is ⛔ a finding: the staff label "found alive" stays off, and the member stays frozen (⛔ released)', async () => {
+    const { client, tx } = getTx();
+    const { cid, mid } = await claim(client);
+    const frozen = async () => (await getMemberAccountOverlay(tx, toMemberId(mid), new Date())).accountFrozen;
+    const alive = async () => (await readClosedMemberAliveBulk(tx, PID, [cid])).has(cid);
+    expect([await frozen(), await alive()]).toEqual([true, false]);
+    await flag(client, cid);
+    await close(client, cid);
+    expect([await frozen(), await alive()]).toEqual([true, false]);
+    // The control: an INNOCENT finding on the same claim turns both.
+    await find(client, cid);
+    expect([await frozen(), await alive()]).toEqual([false, true]);
+  });
+
+  describe('AC5a — PQ2 (ruled A) — a Pariwar Admin closes in the ONE ruled case (`-637` Q2; DL10)', () => {
     const asPA = (client: Client, cid: ClaimId) => close(client, cid, { actorId: PA, closingAs: 'pariwar_admin' });
 
     it('the ONLY District Admin of the district flagged it ⇒ the Pariwar Admin closes', async () => {
@@ -275,6 +315,26 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
       expect((await asPA(client, cid)).step).toBe('death_confirmed');
     });
 
+    it('⛔ wider than the ruling: TWO District Admins, both barred (one flagged, one re-opened) ⇒ `district_admin_available` — it waits for the Super Admin', async () => {
+      const { client } = getTx();
+      const { cid, mid } = await claim(client);
+      await district(client, mid, `Zila-${randomUUID().slice(0, 8)}`, [{ id: DA }, { id: DA2 }]);
+      await flag(client, cid, { actorId: DA });
+      await close(client, cid, { actorId: DA2 });
+      await reopen(client, cid, { actorId: DA });
+      await client.query('SAVEPOINT s');
+      // DA flagged AND re-opened; DA2 closed the first time, so DA2 may close again — "another District Admin is there to act".
+      expect(await refused(client, cid, () => asPA(client, cid))).toBe('district_admin_available');
+      await client.query('ROLLBACK TO SAVEPOINT s');
+      const both = await claim(client);
+      await district(client, both.mid, `Zila-${randomUUID().slice(0, 8)}`, [{ id: DA }, { id: DA2 }]);
+      await flag(client, both.cid, { actorId: DA });
+      await close(client, both.cid, { actorId: OPERATOR });
+      await reopen(client, both.cid, { actorId: DA2 });
+      expect(await refused(client, both.cid, () => asPA(client, both.cid))).toBe('district_admin_available');
+      expect((await close(client, both.cid, { actorId: PA, closingAs: 'holder' })).step).toBe('death_reconfirmed');
+    });
+
     it('an unposted member (⛔ district) ⇒ `district_admin_available`', async () => {
       const { client } = getTx();
       const { cid } = await claim(client);
@@ -283,7 +343,7 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
     });
   });
 
-  describe('AC2 — a finding after a close (`-637` Q4 B)', () => {
+  describe('AC5 — PQ4 (ruled B) — a finding after a close (`-637` Q4 B)', () => {
     it.each(['innocent', 'guilty'] as const)('%s — by another person: 6.22\'s effects, and the finding then answers', async (outcome) => {
       const { client, tx } = getTx();
       const { cid, mid } = await claim(client);
@@ -374,7 +434,7 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
       expect(await reopen(client, cid)).toMatchObject({ step: 'reopened', claimState: state });
     });
 
-    it('DL10 at the SECOND close — every District Admin flagged or re-opened it ⇒ the Pariwar Admin closes; one more there ⇒ ⛔', async () => {
+    it('DL10 at the SECOND close (`-639` rule 6) — the ONLY District Admin re-opened it ⇒ the Pariwar Admin closes; one more there ⇒ ⛔', async () => {
       const { client } = getTx();
       const { cid, mid } = await claim(client);
       const d = `Zila-${randomUUID().slice(0, 8)}`;

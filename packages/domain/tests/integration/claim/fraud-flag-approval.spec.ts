@@ -1,4 +1,4 @@
-// Story 6.22f — an OPEN fraud flag HOLDS every approval (AC3, AC4, AC15; DL1; N4; `2026-11-21-477` Q7 A, `-480` F1 A, `2026-12-25-639`).
+// Story 6.22f — an OPEN fraud flag HOLDS every approval (AC1, AC2, AC3, AC15; DL1; N4; `2026-11-21-477` Q7 A, `-480` F1 A, `2026-12-25-639`).
 //
 // SEVEN approvals: the six calls of `assertClaimApprovable` (the `-251` waived approve among them) and `resolveEscalation` → `approved`,
 // which runs ⛔ gate. At each: the flag makes it WAIT, writing NOTHING; a refusal, an escalation, a route and a return never wait; and the
@@ -160,7 +160,7 @@ const stateOf = async (ctx: Pick<Ctx, 'cid'>) =>
 describe.skipIf(!hasDatabase)('Story 6.22f — an open fraud flag holds every approval (live DB)', { timeout: 30000 }, () => {
   setupLiveDb();
 
-  describe('AC3 — the SEVEN approvals wait; the same approval goes through after the close; a re-open holds it again (AC15)', () => {
+  describe('AC1 / AC2 — the SEVEN approvals wait; the same approval goes through after the close; a re-open holds it again (AC15)', () => {
     it('1 · the District Admin\'s approval; a DENIAL and an ESCALATION on the flagged claim go through', async () => {
       const ctx = await claimAt('verifier_review');
       await goesThrough(ctx.client, async () => {
@@ -279,7 +279,7 @@ describe.skipIf(!hasDatabase)('Story 6.22f — an open fraud flag holds every ap
     });
   });
 
-  it('it binds BOTH steps, and answers AFTER the membership check (every earlier refusal keeps its code)', async () => {
+  it('AC1 — it binds BOTH steps, and answers AFTER the membership check (every earlier refusal keeps its code)', async () => {
     const { tx } = getTx();
     const ctx = await claimAt('verifier_approved');
     const gate = (s: 'district_admin' | 'final') => assertClaimApprovable(tx, ctx.pid, ctx.cid, toMemberId(ctx.mid), { approvingActorIds: [PA], step: s });
@@ -294,7 +294,7 @@ describe.skipIf(!hasDatabase)('Story 6.22f — an open fraud flag holds every ap
     await expect(gate('final')).rejects.toBeInstanceOf(MembershipCheckRequiredError);
   });
 
-  describe('AC4 — the cycle commit', () => {
+  describe('AC3 — the cycle commit', () => {
     const commit = (ctx: Pick<Ctx, 'client' | 'pid'>) =>
       commitCycleFreeze(ctx.client, { pariwarId: ctx.pid, commitId: randomUUID() as CycleFreezeCommitId, actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
 
@@ -319,7 +319,7 @@ describe.skipIf(!hasDatabase)('Story 6.22f — an open fraud flag holds every ap
       expect(await approvedEvents()).toBe(1);
     });
 
-    it('`-637` Q1 A — a flag on a claim ALREADY `approved` holds ⛔ money: the claim stays `approved`', async () => {
+    it('PQ1 (ruled A) — `-637` Q1: a flag on a claim ALREADY `approved` holds ⛔ money: the claim stays `approved`', async () => {
       const ctx = await claimAt('verifier_approved', async () => undefined);
       await vote(ctx);
       expect((await commit(ctx)).committedClaimIds).toEqual([ctx.cid]);

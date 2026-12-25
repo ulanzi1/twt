@@ -178,26 +178,27 @@ export function latestPostingDistrictSql(pariwarId: SQL, memberId: SQL): SQL {
 }
 
 /**
- * ⭐ DL10 (`2026-12-25-637` Q2, `-638` item 1; `-639` rule 6) — may a PARIWAR ADMIN close this claim's flag? TRUE only where the
- * district's District Admin(s) are all BARRED: at least one active District Admin covers the district, and EVERY one who does is the
- * person who flagged the claim or who opened the doubt again. ⇒ `false` where another District Admin is there to act; where the
- * flagger is a helpline operator; and where the district has ⛔ active District Admin at all (`-637`: ⛔ covered — it waits for the
- * Super Admin; `6.22f-D5`).
+ * ⭐ DL10 (`2026-12-25-637` Q2, `-638` item 1; `-639` rule 6) — may a PARIWAR ADMIN close this claim's flag? TRUE only where the district's
+ * ONLY active District Admin is the person who flagged the claim, or who opened the doubt again. ⛔ Wider: `false` where the district has a
+ * SECOND active District Admin (even one who is barred too — the ruling's words are *"the only District Admin"*; it then waits for the
+ * Super Admin), where the flagger is a helpline operator, and where the district has ⛔ active District Admin at all.
  * "Covers" = a `district_admin` grant scoped to exactly this district in this Pariwar (the role's ceiling is the district), held by an
  * `active` user — the case-sensitive TEXT compare RBAC binds on.
  */
 export function pariwarAdminMayCloseSql(pariwarId: SQL, claimCaseId: SQL, district: SQL): SQL {
-  const covering = sql`FROM role_grants ff_g
-        JOIN users ff_u ON ff_u.id = ff_g.user_id AND ff_u.status = 'active'
-       WHERE ff_g.pariwar_id = ${pariwarId}
-         AND ff_g.role = 'district_admin'
-         AND ff_g.scope_dimension = 'district'
-         AND ff_g.scope_value = ${district}`;
-  const barred = sql`EXISTS (
+  return sql`COALESCE((
+    SELECT count(DISTINCT ff_g.user_id) = 1
+       AND bool_and(EXISTS (
          SELECT 1 FROM claim_fraud_investigation_steps ff_b
           WHERE ff_b.pariwar_id = ${pariwarId}
             AND ff_b.claim_case_id = ${claimCaseId}
             AND ff_b.step IN ('flagged', 'reopened')
-            AND lower(ff_b.actor_id) = ff_g.user_id::text)`;
-  return sql`(EXISTS (SELECT 1 ${covering} AND ${barred}) AND NOT EXISTS (SELECT 1 ${covering} AND NOT ${barred}))`;
+            AND lower(ff_b.actor_id) = ff_g.user_id::text))
+      FROM role_grants ff_g
+      JOIN users ff_u ON ff_u.id = ff_g.user_id AND ff_u.status = 'active'
+     WHERE ff_g.pariwar_id = ${pariwarId}
+       AND ff_g.role = 'district_admin'
+       AND ff_g.scope_dimension = 'district'
+       AND ff_g.scope_value = ${district}
+  ), false)`;
 }

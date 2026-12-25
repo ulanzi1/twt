@@ -1,6 +1,10 @@
 # Trustee Panel routing note — follow-up: may a doubt closed as "the death is real" be opened again, so the claim waits?
 
-> **Status: WRITTEN 2026-12-25; ⛔ sent.** Follows your answer of 25 December to Q4 of the 6.22f note (Decision `2026-12-25-637`). BigDev
+> **Status: SENT 2026-12-25** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file
+> as committed in `e4908220f` (unchanged since). E4 was re-run after the send and holds. ⛔ No ruling yet. The original status line
+> follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-25; ⛔ sent.** Follows your answer of 25 December to Q4 of the 6.22f note (Decision `2026-12-25-637`). BigDev
 > agreed the suggestion below on 2026-12-25. ⛔ Nothing is built and no member uses the system yet. Only the re-open step waits on this
 > answer; everything else can be built as you ruled.
 

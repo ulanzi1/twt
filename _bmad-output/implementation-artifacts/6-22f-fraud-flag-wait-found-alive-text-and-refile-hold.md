@@ -344,7 +344,7 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
   replaces N3's one-end index.)
 
 - **PQ5 — May a flag closed as "the death is real" be opened again, once, so the claim waits?** In its own note
-  (`trustee-panel-routing-note-2026-12-25-6-22f-follow-up-reopen-a-closed-doubt.md`, WRITTEN 2026-12-25, ⛔ sent — its text is the question
+  (`trustee-panel-routing-note-2026-12-25-6-22f-follow-up-reopen-a-closed-doubt.md`, SENT 2026-12-25, ⛔ ruled yet — its text is the question
   as put). Suggest: B (yes). Until ruled, ⛔ built; ⛔ go-live condition — without it `-637` Q4 B is met by the direct finding.
 
 ## Acceptance Criteria

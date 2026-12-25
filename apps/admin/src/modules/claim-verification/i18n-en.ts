@@ -1374,6 +1374,10 @@ export const fraudInvestigationEn = {
     // the finding — the re-opener may, the flagger may ⛔.
     waitingReopenedNoDistrictAdmin: (reopened: string) =>
       `Waiting — the doubt was opened again on ${reopened}. This district’s only District Admin cannot confirm the death, so the Pariwar Admin or the Super Admin must confirm it again, or a finding must be recorded.`,
+    // A district with ⛔ active District Admin at all: only the Super Admin can act (`6.22f-D5`). APPROVED — that dated line's 65–66.
+    waitingSuperAdminOnly: 'Waiting — this district has no District Admin. The Super Admin must record a finding or confirm the death is real.',
+    waitingReopenedSuperAdminOnly: (reopened: string) =>
+      `Waiting — the doubt was opened again on ${reopened}. This district has no District Admin, so the Super Admin must record a finding or confirm the death again.`,
   },
   close: {
     legend: 'Confirm the death is real',
@@ -1397,6 +1401,8 @@ export const fraudInvestigationEn = {
       'fraud_investigation.closer_is_flagger': 'You flagged this claim, so someone else must confirm the death is real.',
       'fraud_investigation.closer_is_reopener': 'You opened this doubt again, so someone else must confirm the death is real.',
       'fraud_investigation.district_admin_available': 'A District Admin for this district can act on this claim, so they must confirm the death.',
+      // The claim was this Pariwar Admin's and someone else has ended the doubt: the words of any act that is no longer theirs (`refusalForbidden`).
+      'fraud_investigation.no_longer_yours': 'You can no longer act on this claim here. Reload the page.',
     } as Record<string, string>,
   },
   // `submit`, `intro`, `closerCannot` and `alreadyReopened` are APPROVED word for word (`2026-12-25-638`, dated line).
@@ -1454,6 +1460,10 @@ export const fraudInvestigationEn = {
   stepGeneric: 'This could not be recorded just now.',
   stepReplayed: 'It had already been recorded, so nothing new was written.',
   stepCheckHelp: 'This sends the same step again. If it was already recorded, you are told so; it is never recorded twice.',
+  // Said in a live region after a lost response, once the refreshed steps show the step. APPROVED — `2026-12-25-635`, dated line, its line 63.
+  stepNowRecorded: 'This step is now recorded.',
+  // Beside "Hide" while a close or re-open is unresolved (hiding would drop the step). APPROVED — the same dated line, its line 64.
+  hideBlocked: 'Finish the step below before hiding this.',
   form: {
     legend: 'Record the finding',
     intro:
@@ -1533,6 +1543,9 @@ export const fraudInvestigationEn = {
     confirmed: {
       heading: 'Deaths you confirmed',
       on: 'you confirmed on',
+      // What happened SINCE (a re-open uses `reopenedOn`), and a list that was cut. APPROVED — `2026-12-25-635`, dated line, its lines 69–70.
+      foundLater: 'a finding was recorded later',
+      newest: (shown: number) => `Showing your newest ${shown}.`,
     },
     // Story 6.22f (H6) — a claim whose finding is recorded has left this list; the helpline passes on its id.
     byId: {

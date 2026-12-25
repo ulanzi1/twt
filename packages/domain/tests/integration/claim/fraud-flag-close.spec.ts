@@ -372,13 +372,40 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
       expect([await asHolder(never.cid), await asHolder(closed.cid), await asHolder(found.cid)]).toEqual(['not_flagged', 'already_closed', 'already_found']);
     });
 
-    it('where the claim IS theirs, a Pariwar Admin is told where it stands (CR2-P2\'s other side)', async () => {
+    it('⭐ a claim that WAS theirs and that someone ELSE ended answers ONE thing — `no_longer_yours` — closed or found (`6.22f-CR3-W1`)', async () => {
+      const { client } = getTx();
+      const closed = await claim(client);
+      await district(client, closed.mid, `Zila-${randomUUID().slice(0, 8)}`, [{ id: DA }]);
+      await flag(client, closed.cid, { actorId: DA });
+      await close(client, closed.cid, { actorId: DA2 });
+      const found = await claim(client);
+      await district(client, found.mid, `Zila-${randomUUID().slice(0, 8)}`, [{ id: DA }]);
+      await flag(client, found.cid, { actorId: DA });
+      await find(client, found.cid);
+      expect([await refused(client, closed.cid, () => asPA(client, closed.cid)), await refused(client, found.cid, () => asPA(client, found.cid))]).toEqual([
+        'no_longer_yours',
+        'no_longer_yours',
+      ]);
+      // The CONTROL — a holder is told which.
+      const asHolder = (cid: ClaimId) => refused(client, cid, () => close(client, cid, { actorId: PA, closingAs: 'holder' }));
+      expect([await asHolder(closed.cid), await asHolder(found.cid)]).toEqual(['already_closed', 'already_found']);
+    });
+
+    it('their OWN confirmation they may read, so there the status answers stand — also once another District Admin has arrived', async () => {
       const { client } = getTx();
       const { cid, mid } = await claim(client);
-      await district(client, mid, `Zila-${randomUUID().slice(0, 8)}`, [{ id: DA }]);
+      const d = `Zila-${randomUUID().slice(0, 8)}`;
+      await district(client, mid, d, [{ id: DA }]);
       await flag(client, cid, { actorId: DA });
-      await close(client, cid, { actorId: DA2 });
+      expect((await asPA(client, cid)).step).toBe('death_confirmed');
       expect(await refused(client, cid, () => asPA(client, cid))).toBe('already_closed');
+      await client.query('RESET ROLE');
+      await seedRoleGrant(getTx().tx, PID, { userId: DA2, role: 'district_admin', scopeDimension: 'district', scopeValue: d });
+      await enterAppScope(client, PID);
+      expect(await refused(client, cid, () => asPA(client, cid))).toBe('already_closed');
+      // … but once the doubt is OPEN again and the district has two District Admins, it is ⛔ theirs to close (DL10).
+      await reopen(client, cid, { actorId: DA2 });
+      expect(await refused(client, cid, () => asPA(client, cid))).toBe('district_admin_available');
     });
   });
 
@@ -632,6 +659,27 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
         const waiting = await claimAt(client, PID, mid, 'verifier_approved');
         await flag(client, waiting, { actorId: DA });
         expect(await waitsOn(waiting)).toBe('pariwar_admin_or_super_admin');
+      });
+
+      // Follow-up `6.22f-CR3-W2` (`6.22f-D5`'s line) — a district with ⛔ active District Admin: only the Super Admin can act.
+      it.each([
+        ['⛔ District Admin at all', [] as { id: string; active?: boolean }[]],
+        ['its only District Admin is DISABLED', [{ id: DA, active: false }]],
+      ])('⭐ a district with %s ⇒ `super_admin`, and the refusal says so', async (_why, admins) => {
+        const { client } = getTx();
+        const { cid, mid } = await claim(client);
+        await district(client, mid, `Zila-${randomUUID().slice(0, 8)}`, admins);
+        await flag(client, cid);
+        expect(await waitsOn(cid)).toBe('super_admin');
+        expect(await refusal(cid)).toEqual({ reason: 'flag_open_super_admin_only', reopened: false });
+      });
+
+      it('… but a member with ⛔ posted district is ⛔ "a district with none" (`6.22f-D4`): the first line, as before', async () => {
+        const { client } = getTx();
+        const { cid } = await claim(client);
+        await flag(client, cid);
+        expect(await waitsOn(cid)).toBe('district_admin');
+        expect(await refusal(cid)).toEqual({ reason: 'flag_open', reopened: false });
       });
 
       it('a claim with ⛔ flag, a found one and a closed one wait on nothing at all (`null`); many claims answer in ONE read', async () => {

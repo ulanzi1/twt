@@ -22,7 +22,7 @@ import { and, asc, desc, eq, inArray, lte, notInArray, type SQL, sql } from 'dri
 import type { Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
-import { claimFraudInvestigationSteps } from '../schema/claim_fraud_investigation_steps.js';
+import { type FraudInvestigationStep, claimFraudInvestigationSteps } from '../schema/claim_fraud_investigation_steps.js';
 import { eventsLog } from '../schema/events_log.js';
 import { claims, type ClaimRow } from '../schema/claims.js';
 import {
@@ -355,19 +355,23 @@ export interface ConfirmedDeathClaim {
   /** This person's LATEST "the death is real" on the claim. */
   readonly confirmedAt: Date;
   readonly district: string | null;
+  /** Where the investigation stands NOW — `reopened` or `found` ⇒ this person's confirmation no longer stands (`6.22f-CR2-W1`). */
+  readonly investigation: FraudInvestigationStatus;
+  readonly reopenedAt: Date | null;
 }
 
 /**
  * ⭐ Story 6.22f (`2026-12-25-638`, dated line) — the claims on which `actorId` recorded "the death is real", newest first: a Pariwar Admin's
  * only way back to their own confirmation, since a closed flag leaves the work-list and the console refuses them. `isVisible` is REQUIRED
- * (as above) and runs BEFORE the page limit, over at most `OPEN_FRAUD_INVESTIGATIONS_MAX_LIMIT` of the newest. ⛔ PII.
+ * (as above) and runs BEFORE the page limit, over at most `OPEN_FRAUD_INVESTIGATIONS_MAX_LIMIT` of the newest. `hasMore` — there are
+ * visible claims past the page, or more than that many in all: the list is CUT, and the page says so (`6.22f-CR2-W1`). ⛔ PII.
  */
 export async function listDeathsConfirmedBy(
   db: Db,
   pariwarId: PariwarId,
   actorId: string,
   opts: { readonly limit?: number; readonly isVisible: (row: { readonly district: string | null }) => boolean },
-): Promise<ConfirmedDeathClaim[]> {
+): Promise<{ readonly claims: ConfirmedDeathClaim[]; readonly hasMore: boolean }> {
   const pageSize = clampLimit(opts.limit, { default: OPEN_FRAUD_INVESTIGATIONS_DEFAULT_LIMIT, cap: OPEN_FRAUD_INVESTIGATIONS_MAX_LIMIT });
   const result = await db.execute<{
     claim_case_id: string;
@@ -376,9 +380,15 @@ export async function listDeathsConfirmedBy(
     flagged_at: Date | string;
     confirmed_at: Date | string;
     district: string | null;
+    steps: FraudInvestigationStep[];
+    reopened_at: Date | string | null;
   }>(sql`
     SELECT c.claim_case_id::text AS claim_case_id, c.current_state, c.created_at, f.acted_at AS flagged_at, m.confirmed_at,
-           ${latestPostingDistrictSql(sql`c.pariwar_id`, sql`c.deceased_member_id`)} AS district
+           ${latestPostingDistrictSql(sql`c.pariwar_id`, sql`c.deceased_member_id`)} AS district,
+           ARRAY(SELECT a.step::text FROM claim_fraud_investigation_steps a
+                  WHERE a.pariwar_id = c.pariwar_id AND a.claim_case_id = c.claim_case_id) AS steps,
+           (SELECT r.acted_at FROM claim_fraud_investigation_steps r
+             WHERE r.pariwar_id = c.pariwar_id AND r.claim_case_id = c.claim_case_id AND r.step = 'reopened') AS reopened_at
       FROM (
         SELECT s.claim_case_id, max(s.acted_at) AS confirmed_at
           FROM claim_fraud_investigation_steps s
@@ -390,18 +400,22 @@ export async function listDeathsConfirmedBy(
       JOIN claims c ON c.pariwar_id = ${pariwarId} AND c.claim_case_id = m.claim_case_id
       JOIN claim_fraud_investigation_steps f ON f.pariwar_id = c.pariwar_id AND f.claim_case_id = c.claim_case_id AND f.step = 'flagged'
      ORDER BY m.confirmed_at DESC, c.claim_case_id ASC
-     LIMIT ${OPEN_FRAUD_INVESTIGATIONS_MAX_LIMIT}
+     LIMIT ${OPEN_FRAUD_INVESTIGATIONS_MAX_LIMIT + 1}
   `);
   const at = (v: Date | string) => (v instanceof Date ? v : new Date(v));
-  return (result.rows ?? [])
-    .filter((r) => opts.isVisible({ district: r.district }))
-    .slice(0, pageSize)
-    .map((r) => ({
+  const raw = result.rows ?? [];
+  const visible = raw.slice(0, OPEN_FRAUD_INVESTIGATIONS_MAX_LIMIT).filter((r) => opts.isVisible({ district: r.district }));
+  return {
+    hasMore: visible.length > pageSize || raw.length > OPEN_FRAUD_INVESTIGATIONS_MAX_LIMIT,
+    claims: visible.slice(0, pageSize).map((r) => ({
       claimCaseId: r.claim_case_id as ClaimId,
       currentState: r.current_state,
       claimFiledAt: at(r.created_at),
       flaggedAt: at(r.flagged_at),
       confirmedAt: at(r.confirmed_at),
       district: r.district,
-    }));
+      investigation: fraudInvestigationStatus(r.steps),
+      reopenedAt: r.reopened_at === null ? null : at(r.reopened_at),
+    })),
+  };
 }

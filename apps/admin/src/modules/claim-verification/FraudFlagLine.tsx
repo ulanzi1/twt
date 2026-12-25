@@ -17,12 +17,14 @@ const t = fraudInvestigationEn.approver;
  * What an OPEN flag waits on, in words (review round 2, CR2-D1 — `waits_on` is the server's):
  *   · `district_admin`               — the approved lines of DL4;
  *   · `pariwar_admin_or_super_admin` — the district's only District Admin raised the doubt (or re-opened it): they cannot confirm;
+ *   · `super_admin`                  — the district has ⛔ active District Admin at all;
  *   · `nothing`                      — the claim is ⛔ awaiting approval, so nothing waits (`-637` Q1 A).
  */
 function openFlagWords(flag: Extract<FraudFlagHistory, { available: true }>): string {
   const reopened = flag.reopened_at === null ? null : formatIstDate(flag.reopened_at);
   if (flag.waits_on === 'nothing' && flag.flagged_at !== null) return t.notAwaiting(formatIstDate(flag.flagged_at));
   if (flag.waits_on === 'pariwar_admin_or_super_admin') return reopened === null ? t.waitingNoDistrictAdmin : t.waitingReopenedNoDistrictAdmin(reopened);
+  if (flag.waits_on === 'super_admin') return reopened === null ? t.waitingSuperAdminOnly : t.waitingReopenedSuperAdminOnly(reopened);
   return reopened === null ? t.waiting : t.waitingReopened(reopened);
 }
 

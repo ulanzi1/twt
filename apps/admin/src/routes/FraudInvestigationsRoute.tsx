@@ -223,6 +223,9 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
                 <p className="text-xs">
                   {t.flaggedOn} {formatIst(item.flagged_at)} · {t.filedOn} {formatIst(item.claim_filed_at)} · {t.confirmed.on}{' '}
                   {formatIst(item.confirmed_at)}
+                  {/* What has happened SINCE their confirmation (`6.22f-CR2-W1`): opening the row shows the steps. */}
+                  {item.since === 'reopened' && item.reopened_at !== null ? ` · ${t.reopenedOn} ${formatIst(item.reopened_at)}` : ''}
+                  {item.since === 'found' ? ` · ${t.confirmed.foundLater}` : ''}
                 </p>
                 <FraudInvestigationPanel
                   pariwarId={pariwarId}
@@ -232,6 +235,12 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
               </li>
             ))}
           </ul>
+          {/* The list was CUT: say so (the newest are shown). */}
+          {list.data?.confirmed_by_you_has_more === true ? (
+            <p className="mt-2 text-xs" data-testid="fraud-investigations-confirmed-more">
+              {t.confirmed.newest(confirmed.length)}
+            </p>
+          ) : null}
         </section>
       ) : null}
     </main>

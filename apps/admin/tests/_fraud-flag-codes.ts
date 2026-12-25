@@ -8,6 +8,7 @@ export const FRAUD_FLAG_CLOSE_ONLY_CODES = [
   'fraud_investigation.closer_is_flagger',
   'fraud_investigation.closer_is_reopener',
   'fraud_investigation.district_admin_available',
+  'fraud_investigation.no_longer_yours',
 ] as const;
 
 export const FRAUD_FLAG_REOPEN_ONLY_CODES = [

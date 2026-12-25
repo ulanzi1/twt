@@ -31,6 +31,7 @@ const ALL_REASONS = {
   closer_is_flagger: 409,
   closer_is_reopener: 409,
   district_admin_available: 409,
+  no_longer_yours: 409,
   finder_is_closer: 409,
   not_closed_as_real: 409,
   already_reopened: 409,
@@ -116,7 +117,13 @@ describe('the approval wait for an open fraud flag — its words and its details
       expect(fraudFlagClosureRequiredMessage(reason)).toMatch(/^Waiting — /);
       expect(fraudFlagClosureRequiredMessage(reason, REOPENED)).toMatch(/^Waiting — the doubt was opened again on 5 Oct 2026\./);
     }
-    expect(claim.FRAUD_FLAG_WAIT_REASONS).toEqual(['flag_open', 'flag_open_no_district_admin']);
+    expect(claim.FRAUD_FLAG_WAIT_REASONS).toEqual(['flag_open', 'flag_open_no_district_admin', 'flag_open_super_admin_only']);
+    expect(fraudFlagClosureRequiredMessage('flag_open_super_admin_only')).toBe(
+      'Waiting — this district has no District Admin. The Super Admin must record a finding or confirm the death is real.',
+    );
+    expect(fraudFlagClosureRequiredMessage('flag_open_super_admin_only', REOPENED)).toBe(
+      'Waiting — the doubt was opened again on 5 Oct 2026. This district has no District Admin, so the Super Admin must record a finding or confirm the death again.',
+    );
   });
 
   it('the details carry the reason, and the re-open\'s moment ONLY after a re-open', () => {

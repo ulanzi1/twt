@@ -48,6 +48,7 @@ import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { auditAuthorizationDenied, geoTreeResolverForRequest, loadActorGrants } from '../rbac/index.js';
+import { readFraudFlagHistoryDtos } from './fraud-flag-history.js';
 import { decryptFraudInvestigationNote, encryptFraudInvestigationNote } from './fraud-investigation-crypto.js';
 import { refileConfirmationVia } from './refile-confirmation-via.js';
 
@@ -307,13 +308,19 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
         resourceLocator: `member:${memberIdBrand}`,
         context: { member_id: memberIdBrand, claim_count: rows.length },
       });
+      // What each OPEN flag waits on — the approvers' own read, under its savepoint: a failed read is `null` (the plain status line), ⛔ a 500.
+      const flagOf = await readFraudFlagHistoryDtos(scopeTx.client, scopeTx.tx, request.log, pariwarId, rows.map((r) => String(r.claimCaseId)));
       return {
-        claims: rows.map((r) => ({
-          claim_case_id: String(r.claimCaseId).toLowerCase(),
-          claim_state: r.currentState,
-          filed_at: r.filedAt.toISOString(),
-          investigation: r.investigation,
-        })),
+        claims: rows.map((r) => {
+          const flag = flagOf(String(r.claimCaseId));
+          return {
+            claim_case_id: String(r.claimCaseId).toLowerCase(),
+            claim_state: r.currentState,
+            filed_at: r.filedAt.toISOString(),
+            investigation: r.investigation,
+            waits_on: flag.available ? flag.waits_on : null,
+          };
+        }),
       };
     },
 
@@ -540,7 +547,7 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
         isVisible: (row) => holdsAt(FRAUD_FLAG_CLOSE_KEY, row.district) && !holdsAt(FRAUD_INVESTIGATION_READ_KEY, row.district),
       });
       return {
-        confirmed_by_you: confirmed
+        confirmed_by_you: confirmed.claims
           .filter((r) => !listed.has(String(r.claimCaseId).toLowerCase()))
           .map((r) => ({
             claim_case_id: String(r.claimCaseId).toLowerCase(),
@@ -548,7 +555,10 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
             claim_filed_at: r.claimFiledAt.toISOString(),
             flagged_at: r.flaggedAt.toISOString(),
             confirmed_at: r.confirmedAt.toISOString(),
+            since: r.investigation === 'found' ? ('found' as const) : r.investigation === 'reopened' ? ('reopened' as const) : null,
+            reopened_at: r.reopenedAt?.toISOString() ?? null,
           })),
+        confirmed_by_you_has_more: confirmed.hasMore,
         items: rows.map((r) => ({
           claim_case_id: String(r.claimCaseId).toLowerCase(),
           claim_state: r.currentState,

@@ -218,6 +218,9 @@ const EN: Record<string, string> = {
   // ⭐ Story 6.22f — APPROVED word for word (`2026-12-25-635`; `-638`, dated line).
   'helpline.fraud.status.closed': 'Closed — the death was confirmed',
   'helpline.fraud.status.reopened': 'Doubt opened again — waiting for a District Admin',
+  // Where the district's only District Admin raised the doubt or opened it again (`waits_on`). APPROVED — `2026-12-25-635`, dated line, its 67–68.
+  'helpline.fraud.status.flagged.pariwar_admin_or_super_admin': 'Flagged — waiting for the Pariwar Admin or the Super Admin',
+  'helpline.fraud.status.reopened.pariwar_admin_or_super_admin': 'Doubt opened again — waiting for the Pariwar Admin or the Super Admin',
   'helpline.fraud.state.closed': 'Closed',
   'helpline.fraud.flag': 'Flag this claim',
   'helpline.fraud.noteLabel': 'What did the caller say? (required)',

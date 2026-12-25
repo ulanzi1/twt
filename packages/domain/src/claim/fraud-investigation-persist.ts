@@ -47,6 +47,7 @@ import {
   FRAUD_FLAG_NOT_REOPENABLE_STATES,
   fraudInvestigationStatus,
   isClosedStep,
+  isFraudFlagOpen,
   isFoundStep,
   latestPostingDistrictSql,
   pariwarAdminMayCloseSql,
@@ -571,7 +572,8 @@ export interface CloseFraudFlagInput extends EndStepInput {
  * on it. Writes ONE step (`death_confirmed`; after a re-open, `death_reconfirmed`) and the `claim.fraud_flag_closed` annotation in one
  * transaction, under the claim's row lock only (like the flag — G2). Allowed in ANY claim state; it changes none, and it is ⛔ a
  * finding (N2). Refusals, in order: `claim_not_found` · a replay under the same step id by the same actor RETURNS ·
- * `district_admin_available` (a Pariwar Admin only — FIRST, so the claims that are ⛔ theirs all answer alike) · `not_flagged` ·
+ * `district_admin_available` (a Pariwar Admin only — FIRST, so the claims that are ⛔ theirs all answer alike) · `no_longer_yours` (a
+ * Pariwar Admin only: it was theirs, and someone else ended the doubt) · `not_flagged` ·
  * `already_found` (a finding ends the investigation for good) · `already_closed` · `closer_is_flagger` · `closer_is_reopener` ·
  * `certificate_not_accepted` · `inspection_not_complete`.
  */
@@ -588,12 +590,20 @@ export async function closeFraudFlagAsDeathConfirmed(client: pg.PoolClient, inpu
   const replay = await replayEndStep(db, input, row, steps, FRAUD_CLOSED_STEPS, 'claim.fraud_flag_closed');
   if (replay) return replay;
 
+  const status = fraudInvestigationStatus(steps.map((s) => s.step));
   // DL10 FIRST for a Pariwar Admin (review round 2, CR2-P2): where the claim is ⛔ theirs to close, the answer is the SAME whatever
   // the investigation's status — ⛔ "not flagged" / "already found" / "already closed" about a claim they may ⛔ read.
-  if (input.closingAs !== 'holder' && !(await readPariwarAdminMayClose(db, input.pariwarId, row.claimCaseId))) {
-    refuse('district_admin_available', 'a Pariwar Admin closes only where the only District Admin of the district raised the doubt');
+  // And where DL10 holds but someone ELSE has ended the doubt (their read of it is refused — CR2-P1), ONE answer again, whether it
+  // ended in a confirmation or a finding (`6.22f-CR3-W1`). Their OWN confirmation they may read, so there the status answers stand.
+  if (input.closingAs !== 'holder') {
+    const open = isFraudFlagOpen(status);
+    const ownClose = steps.some((s) => isClosedStep(s.step) && sameId(s.actorId, input.actorId));
+    const mayClose = await readPariwarAdminMayClose(db, input.pariwarId, row.claimCaseId);
+    if (!mayClose && (open || !ownClose)) {
+      refuse('district_admin_available', 'a Pariwar Admin closes only where the only District Admin of the district raised the doubt');
+    }
+    if (mayClose && !open && !ownClose) refuse('no_longer_yours', 'someone else has ended this doubt');
   }
-  const status = fraudInvestigationStatus(steps.map((s) => s.step));
   if (status === 'none') refuse('not_flagged', 'there is no flag to close');
   if (status === 'found') refuse('already_found', 'the investigation ended with a finding');
   if (status === 'closed') refuse('already_closed', 'the flag is already closed as "the death is real"');

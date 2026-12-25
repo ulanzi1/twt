@@ -24,7 +24,7 @@
 
 import { FRAUD_FINDING_STEP_UP_CONTEXT, type FraudFindingResponse, type FraudInvestigationNote } from '@twt/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 
 import { ApiError } from '../../api/client.js';
 import { fraudInvestigationKey, useFraudInvestigation, useRecordFraudFinding } from '../../api/hooks.js';
@@ -114,6 +114,7 @@ export function FraudInvestigationPanel({
   rowLabel?: string;
 }): ReactElement {
   const qc = useQueryClient();
+  const hideBlockedId = useId();
   const [open, setOpen] = useState(false);
   const read = useFraudInvestigation(pariwarId, claimCaseId, open);
   const record = useRecordFraudFinding(pariwarId, claimCaseId);
@@ -206,6 +207,7 @@ export function FraudInvestigationPanel({
         className="text-sm underline"
         aria-expanded={open}
         aria-label={rowLabel === undefined ? undefined : `${open ? t.hide : t.show} — ${t.heading}: ${rowLabel}`}
+        aria-describedby={open && stepBusy ? hideBlockedId : undefined}
         // Hiding UNMOUNTS the close and re-open forms: a step in flight, held for a step-up or waiting for its "check" would lose
         // its step id and its answer (CR2-P6). The finding form keeps its state in this component, so it needs ⛔ this.
         disabled={open && stepBusy}
@@ -218,6 +220,12 @@ export function FraudInvestigationPanel({
       >
         {open ? t.hide : t.show} — {t.heading}
       </button>
+      {/* Why "Hide" does nothing just now (`6.22f-CR3-W3`). */}
+      {open && stepBusy ? (
+        <p id={hideBlockedId} className="text-xs font-medium" data-testid="fraud-investigation-hide-blocked">
+          {t.hideBlocked}
+        </p>
+      ) : null}
       <p className="text-xs">{t.audited}</p>
       {!open ? null : read.isLoading ? (
         <p data-testid="fraud-investigation-loading">{t.loading}</p>

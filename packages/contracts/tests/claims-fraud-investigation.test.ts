@@ -44,8 +44,8 @@ describe('Story 6.22 — fraud-investigation contracts', () => {
     const line = { available: true, status: 'flagged', flagged_at: AT, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: 'district_admin' };
     expect(FraudFlagHistory.safeParse(line).success).toBe(true);
     // Review round 2, CR2-D1 — what an open flag waits on: three values or `null`, and REQUIRED (a screen must never guess it).
-    for (const waits_on of ['pariwar_admin_or_super_admin', 'nothing', null]) expect(FraudFlagHistory.safeParse({ ...line, waits_on }).success, String(waits_on)).toBe(true);
-    for (const waits_on of ['super_admin', '', undefined]) expect(FraudFlagHistory.safeParse({ ...line, waits_on }).success, String(waits_on)).toBe(false);
+    for (const waits_on of ['pariwar_admin_or_super_admin', 'super_admin', 'nothing', null]) expect(FraudFlagHistory.safeParse({ ...line, waits_on }).success, String(waits_on)).toBe(true);
+    for (const waits_on of ['pariwar_admin', '', undefined]) expect(FraudFlagHistory.safeParse({ ...line, waits_on }).success, String(waits_on)).toBe(false);
     expect(FraudFlagHistory.safeParse({ available: false }).success).toBe(true);
     expect(FraudFlagHistory.safeParse({ available: false, status: 'none' }).success).toBe(false);
     for (const extra of [{ note: 'x' }, { flagged_by_display: 'X' }, { outcome: 'guilty' }]) expect(FraudFlagHistory.safeParse({ ...line, ...extra }).success).toBe(false);
@@ -80,11 +80,19 @@ describe('Story 6.22 — fraud-investigation contracts', () => {
   });
 
   it('the reads carry ⛔ claimant PII (strict) — the helpline list, the work-list, the console read', () => {
-    const member = { claims: [{ claim_case_id: UUID, claim_state: 'denied', filed_at: AT, investigation: 'none' }] };
+    const member = { claims: [{ claim_case_id: UUID, claim_state: 'denied', filed_at: AT, investigation: 'none', waits_on: null }] };
     expect(MemberFraudClaimsResponse.safeParse(member).success).toBe(true);
+    // Follow-up `6.22f-CR3-W4` — who an open flag waits on: REQUIRED (a screen must never guess it), one of the approvers' four or `null`.
+    expect(MemberFraudClaimsResponse.safeParse({ claims: [{ ...member.claims[0], waits_on: 'pariwar_admin_or_super_admin' }] }).success).toBe(true);
+    expect(MemberFraudClaimsResponse.safeParse({ claims: [{ ...member.claims[0], waits_on: undefined }] }).success).toBe(false);
+    expect(MemberFraudClaimsResponse.safeParse({ claims: [{ ...member.claims[0], waits_on: 'someone' }] }).success).toBe(false);
     expect(MemberFraudClaimsResponse.safeParse({ claims: [{ ...member.claims[0], claimant_name: 'X' }] }).success).toBe(false);
-    const list = { items: [{ claim_case_id: UUID, claim_state: 'verifier_review', claim_filed_at: AT, flagged_at: AT, reopened_at: null, is_flagger: false, can_open_console: true }], can_open_by_id: true, confirmed_by_you: [{ claim_case_id: UUID, claim_state: 'closed', claim_filed_at: AT, flagged_at: AT, confirmed_at: AT }] };
+    const list = { items: [{ claim_case_id: UUID, claim_state: 'verifier_review', claim_filed_at: AT, flagged_at: AT, reopened_at: null, is_flagger: false, can_open_console: true }], can_open_by_id: true, confirmed_by_you: [{ claim_case_id: UUID, claim_state: 'closed', claim_filed_at: AT, flagged_at: AT, confirmed_at: AT, since: null, reopened_at: null }], confirmed_by_you_has_more: false };
     expect(OpenFraudInvestigationsResponse.safeParse(list).success).toBe(true);
+    // Follow-up `6.22f-CR2-W1` — what happened since a confirmation, and whether the list was cut: both REQUIRED.
+    expect(OpenFraudInvestigationsResponse.safeParse({ ...list, confirmed_by_you: [{ ...list.confirmed_by_you[0], since: 'reopened', reopened_at: AT }] }).success).toBe(true);
+    expect(OpenFraudInvestigationsResponse.safeParse({ ...list, confirmed_by_you: [{ ...list.confirmed_by_you[0], since: 'overturned' }] }).success).toBe(false);
+    expect(OpenFraudInvestigationsResponse.safeParse({ ...list, confirmed_by_you_has_more: undefined }).success).toBe(false);
     expect(OpenFraudInvestigationsResponse.safeParse({ ...list, items: [{ ...list.items[0], district: 'Patna' }] }).success).toBe(false);
     // R2-6 — `is_flagger` is REQUIRED (a server that forgot it would render every row as finishable).
     expect(OpenFraudInvestigationsResponse.safeParse({ ...list, items: [{ ...list.items[0], is_flagger: undefined }] }).success).toBe(false);

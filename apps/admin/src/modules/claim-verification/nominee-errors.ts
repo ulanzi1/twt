@@ -121,6 +121,7 @@ export function fraudFlagClosureRequiredMessage(err?: ApiError): string {
   const details = (err?.details ?? {}) as { reason?: unknown; reopened_at?: unknown };
   const reopened = typeof details.reopened_at === 'string' ? formatIstDate(details.reopened_at) : null;
   if (details.reason === 'flag_open_no_district_admin') return reopened === null ? a.waitingNoDistrictAdmin : a.waitingReopenedNoDistrictAdmin(reopened);
+  if (details.reason === 'flag_open_super_admin_only') return reopened === null ? a.waitingSuperAdminOnly : a.waitingReopenedSuperAdminOnly(reopened);
   return reopened === null ? a.waiting : a.waitingReopened(reopened);
 }
 

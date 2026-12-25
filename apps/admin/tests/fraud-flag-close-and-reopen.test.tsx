@@ -155,8 +155,9 @@ describe('the close — "Confirm the death is real" (AC4)', () => {
     // … and the alert that went is ⛔ the last thing heard: the check's help lands in a live region (family 13 (d), CR2-P10).
     const said = screen.getByTestId('fraud-flag-close-check-said');
     expect(said).toHaveAttribute('role', 'status');
-    expect(said).toHaveTextContent(t.stepCheckHelp);
-    expect(within(screen.getByTestId('fraud-flag-close-check')).getAllByText(t.stepCheckHelp)).toHaveLength(1); // ⛔ said twice on screen
+    // … and what it says is that the step IS recorded (`6.22f-CR3-W5`; approved — `2026-12-25-635`, dated line, its line 63).
+    expect(said.textContent).toBe('This step is now recorded.');
+    expect(within(screen.getByTestId('fraud-flag-close-check')).getAllByText(t.stepCheckHelp)).toHaveLength(1); // the help, once, as plain text
     fireEvent.click(screen.getByTestId('fraud-flag-close-check-button'));
     await waitFor(() => expect(screen.getByTestId('fraud-finding-status')).toHaveTextContent(t.stepReplayed));
     const [first, second] = mocked.postFraudFlagClose.mock.calls.map((c) => c[2]);
@@ -258,10 +259,14 @@ describe('the close — "Confirm the death is real" (AC4)', () => {
     await openPanel(investigation(FLAGGED, { can_close_flag: true }));
     const disclosure = screen.getByTestId('fraud-investigation-disclosure');
     expect(disclosure).toBeEnabled();
+    expect(screen.queryByTestId('fraud-investigation-hide-blocked')).toBeNull();
     mocked.postFraudFlagClose.mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'x'));
     write('close');
     await screen.findByTestId('fraud-flag-close-step-up');
     expect(disclosure).toBeDisabled();
+    // … and it says why (`6.22f-CR3-W3`; approved — `2026-12-25-635`, dated line, its line 64), as the button's description.
+    expect(screen.getByTestId('fraud-investigation-hide-blocked').textContent).toBe('Finish the step below before hiding this.');
+    expect(disclosure).toHaveAccessibleDescription('Finish the step below before hiding this.');
     fireEvent.click(disclosure);
     expect(screen.getByTestId('fraud-flag-close-step-up')).toBeInTheDocument();
   });
@@ -346,7 +351,7 @@ describe('the one-time re-open (AC15; the words are approved — `2026-12-25-638
     expect(screen.queryByTestId('fraud-flag-close')).toBeNull();
   });
 
-  // ⚠ This sentence is the first half of an approved line shown ALONE (CR2-P8) — ⛔ read by BigDev in this place yet.
+  // This sentence is the first half of an approved line shown ALONE (CR2-P8) — approved in this place too (`2026-12-25-635`, dated line, its line 61).
   it('⭐ the ORIGINAL flagger who opened the doubt again may ⛔ record the finding — and is ⛔ told they can: the first sentence alone (CR2-P8)', async () => {
     await openPanel(investigation([...CLOSED, step('reopened')], { is_flagger: true, is_reopener: true, can_record_finding: false }));
     expect(screen.getByTestId('fraud-investigation-you-reopened').textContent).toBe('You opened this doubt again, so someone else must confirm the death is real.');
@@ -377,6 +382,15 @@ describe('every refusal has words (⛔ a raw code, ⛔ the generic line)', () =>
     for (const code of [...FRAUD_INVESTIGATION_ERROR_CODES.filter((c) => !skip.has(c)), 'admin.display_name_missing']) {
       expect(Object.prototype.hasOwnProperty.call(words, code), code).toBe(true);
     }
+  });
+
+  it('⭐ `no_longer_yours` (a doubt someone else ended) reads as any act that is no longer theirs — ⛔ a raw code, ⛔ "just now" (`6.22f-CR3-W1`)', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    mocked.postFraudFlagClose.mockRejectedValue(new ApiError(409, 'fraud_investigation.no_longer_yours', 'x'));
+    write('close');
+    expect((await screen.findByTestId('fraud-flag-close-refused')).textContent).toBe('You can no longer act on this claim here. Reload the page.');
+    expect(t.close.refusal['fraud_investigation.no_longer_yours']).toBe(t.refusalForbidden);
+    expect(screen.queryByTestId('fraud-flag-close-check')).toBeNull();
   });
 
   it('a typed refusal is shown and the panel refreshes; a note edited after it goes out under the SAME step id', async () => {
@@ -427,6 +441,9 @@ describe('<FraudFlagLine> — the approvers\' line (DL4; approved words)', () =>
       'opened again; the only District Admin cannot confirm', flag({ status: 'flagged', flagged_at: AT, reopened_at: CLOSED_AT, waits_on: 'pariwar_admin_or_super_admin' }),
       'Waiting — the doubt was opened again on 4 Oct 2026. This district’s only District Admin cannot confirm the death, so the Pariwar Admin or the Super Admin must confirm it again, or a finding must be recorded.', true,
     ],
+    // Follow-up `6.22f-CR3-W2` — a district with ⛔ active District Admin (approved — that dated line's 65–66).
+    ['open; the district has ⛔ District Admin', flag({ status: 'flagged', flagged_at: AT, waits_on: 'super_admin' }), 'Waiting — this district has no District Admin. The Super Admin must record a finding or confirm the death is real.', true],
+    ['opened again; the district has ⛔ District Admin', flag({ status: 'flagged', flagged_at: AT, reopened_at: CLOSED_AT, waits_on: 'super_admin' }), 'Waiting — the doubt was opened again on 4 Oct 2026. This district has no District Admin, so the Super Admin must record a finding or confirm the death again.', true],
     ['opened again, on a claim that is ⛔ awaiting approval (it was refused meanwhile)', flag({ status: 'flagged', flagged_at: AT, reopened_at: CLOSED_AT, waits_on: 'nothing' }), 'Flagged by the helpline on 1 Oct 2026. The investigation is still open. This claim is not waiting for approval.', true],
     [
       'opened again', flag({ status: 'flagged', flagged_at: AT, reopened_at: CLOSED_AT, waits_on: 'district_admin' }),
@@ -452,7 +469,7 @@ describe('<FraudFlagLine> — the approvers\' line (DL4; approved words)', () =>
     const { unmount } = renderWithClient(<FraudFlagLine flag={flag({ status: 'flagged', flagged_at: AT, waits_on: 'nothing' })} claimCaseId={CLAIM} />);
     expect(screen.getByTestId(`fraud-flag-${CLAIM}`).className).not.toContain('status-warn');
     unmount();
-    for (const waits_on of ['district_admin', 'pariwar_admin_or_super_admin'] as const) {
+    for (const waits_on of ['district_admin', 'pariwar_admin_or_super_admin', 'super_admin'] as const) {
       const view = renderWithClient(<FraudFlagLine flag={flag({ status: 'flagged', flagged_at: AT, waits_on })} claimCaseId={CLAIM} />);
       expect(screen.getByTestId(`fraud-flag-${CLAIM}`).className, waits_on).toContain('status-warn');
       view.unmount();
@@ -467,6 +484,8 @@ describe('<FraudFlagLine> — the approvers\' line (DL4; approved words)', () =>
     );
     expect(refused({ reason: 'flag_open_no_district_admin' })).toBe('Waiting — the only District Admin for this district raised the doubt. The Pariwar Admin or the Super Admin must confirm the death is real, or the Super Admin must record a finding.');
     expect(refused({ reason: 'flag_open_no_district_admin', reopened_at: CLOSED_AT })).toBe('Waiting — the doubt was opened again on 4 Oct 2026. This district’s only District Admin cannot confirm the death, so the Pariwar Admin or the Super Admin must confirm it again, or a finding must be recorded.');
+    expect(refused({ reason: 'flag_open_super_admin_only' })).toBe('Waiting — this district has no District Admin. The Super Admin must record a finding or confirm the death is real.');
+    expect(refused({ reason: 'flag_open_super_admin_only', reopened_at: CLOSED_AT })).toBe('Waiting — the doubt was opened again on 4 Oct 2026. This district has no District Admin, so the Super Admin must record a finding or confirm the death again.');
     for (const odd of [undefined, {}, { reason: 'something_new' }, { reason: 'flag_open', reopened_at: 7 }]) expect(refused(odd)).toBe(t.approver.waiting);
     expect(fraudFlagClosureRequiredMessage()).toBe(t.approver.waiting);
   });

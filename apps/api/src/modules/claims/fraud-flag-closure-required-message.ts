@@ -24,6 +24,11 @@ const FRAUD_FLAG_CLOSURE_REQUIRED_MESSAGES: Record<claim.FraudFlagWaitReason, (r
     reopened === null
       ? 'Waiting — the only District Admin for this district raised the doubt. The Pariwar Admin or the Super Admin must confirm the death is real, or the Super Admin must record a finding.'
       : `Waiting — the doubt was opened again on ${reopened}. This district’s only District Admin cannot confirm the death, so the Pariwar Admin or the Super Admin must confirm it again, or a finding must be recorded.`,
+  // `2026-12-25-635`, dated line, its lines 65–66 — a district with ⛔ active District Admin.
+  flag_open_super_admin_only: (reopened) =>
+    reopened === null
+      ? 'Waiting — this district has no District Admin. The Super Admin must record a finding or confirm the death is real.'
+      : `Waiting — the doubt was opened again on ${reopened}. This district has no District Admin, so the Super Admin must record a finding or confirm the death again.`,
 };
 
 export function fraudFlagClosureRequiredMessage(reason: claim.FraudFlagWaitReason, reopenedAt: Date | null = null): string {

@@ -180,10 +180,10 @@ export function FraudFlagStepForm({
         <div className="flex flex-col gap-1" data-testid={`${testId}-check`}>
           {/* Family 13 (d), CR2-P10: when the refresh shows the step recorded, the "could not be recorded" alert above goes — and a
               screen reader must HEAR something else last. The region is mounted (empty) with the check, so the change is announced. */}
-          {recorded ? null : <p className="text-xs">{t.stepCheckHelp}</p>}
           <p role="status" className="text-xs" data-testid={`${testId}-check-said`}>
-            {recorded ? t.stepCheckHelp : ''}
+            {recorded ? t.stepNowRecorded : ''}
           </p>
+          <p className="text-xs">{t.stepCheckHelp}</p>
           <button
             type="button"
             className="self-start rounded border px-3 py-1"

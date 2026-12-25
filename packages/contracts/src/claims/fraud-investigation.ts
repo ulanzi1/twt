@@ -7,6 +7,7 @@
 
 import { z } from 'zod';
 
+import { FRAUD_FLAG_WAITS_ON } from './fraud-flag-history.js';
 import { ReadableErasable } from './nominee-name-check.js';
 
 /**
@@ -227,6 +228,8 @@ export const MemberFraudClaimsResponse = z
           claim_state: z.string(),
           filed_at: z.string().datetime(),
           investigation: FraudInvestigationStatus,
+          /** What an OPEN flag waits on (the approvers' `waits_on`); `null` when it is ⛔ open, or could not be read. */
+          waits_on: z.enum(FRAUD_FLAG_WAITS_ON).nullable(),
         })
         .strict(),
     ),
@@ -270,9 +273,14 @@ export const OpenFraudInvestigationsResponse = z
           claim_filed_at: z.string().datetime(),
           flagged_at: z.string().datetime(),
           confirmed_at: z.string().datetime(),
+          /** What has happened SINCE the caller's confirmation: the doubt was opened again, or a finding was recorded; else `null`. */
+          since: z.enum(['reopened', 'found']).nullable(),
+          reopened_at: z.string().datetime().nullable(),
         })
         .strict(),
     ),
+    /** `confirmed_by_you` was CUT: the caller has confirmed more deaths than are listed. */
+    confirmed_by_you_has_more: z.boolean(),
   })
   .strict();
 export type OpenFraudInvestigationsResponse = z.output<typeof OpenFraudInvestigationsResponse>;
@@ -303,6 +311,7 @@ export const FRAUD_INVESTIGATION_ERROR_CODES = [
   'fraud_investigation.closer_is_flagger',
   'fraud_investigation.closer_is_reopener',
   'fraud_investigation.district_admin_available',
+  'fraud_investigation.no_longer_yours',
   'fraud_investigation.finder_is_closer',
   'fraud_investigation.not_closed_as_real',
   'fraud_investigation.already_reopened',

@@ -1144,6 +1144,11 @@ export type FraudInvestigationRefusalReason =
   | 'closer_is_reopener'
   /** A Pariwar Admin may close ONLY where the district's ONLY District Admin flagged or re-opened it (`-637` Q2, `-639` rule 6, DL10). */
   | 'district_admin_available'
+  /**
+   * A Pariwar Admin's close on a claim that WAS theirs (DL10 holds) whose doubt someone else has since ended — ONE answer, whether it
+   * ended in a confirmation or a finding: their read of that claim is refused too (follow-up `6.22f-CR3-W1`).
+   */
+  | 'no_longer_yours'
   /** The finder is a person who closed the flag as "the death is real" (`-637` Q4 B). */
   | 'finder_is_closer'
   /** A re-open needs a flag that is closed as "the death is real" (DL12). */
@@ -1158,9 +1163,10 @@ export type FraudInvestigationRefusalReason =
 /**
  * Why an approval waits for the fraud flag (Story 6.22f DL1). The flag is OPEN in both; the second says WHO can end the wait
  * (review round 2, CR2-D1): `flag_open_no_district_admin` — the district's only District Admin raised the doubt or opened it again, so
- * the confirming falls to the Pariwar Admin or the Super Admin (DL10; `2026-12-25-637` Q2, `-639` rule 6).
+ * the confirming falls to the Pariwar Admin or the Super Admin (DL10; `2026-12-25-637` Q2, `-639` rule 6);
+ * `flag_open_super_admin_only` — the district has ⛔ active District Admin at all, so only the Super Admin can act (`6.22f-D5`).
  */
-export const FRAUD_FLAG_WAIT_REASONS = ['flag_open', 'flag_open_no_district_admin'] as const;
+export const FRAUD_FLAG_WAIT_REASONS = ['flag_open', 'flag_open_no_district_admin', 'flag_open_super_admin_only'] as const;
 export type FraudFlagWaitReason = (typeof FRAUD_FLAG_WAIT_REASONS)[number];
 
 /** Story 6.22f DL1 (`2026-11-21-477` Q7 A, `-480` F1 A, `2026-12-25-637`, `-639`) — a claim whose fraud flag is OPEN cannot be APPROVED.

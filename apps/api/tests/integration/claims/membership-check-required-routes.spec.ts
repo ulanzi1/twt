@@ -425,17 +425,26 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
           noteCiphertext: 'enc:v1:n', actorId: randomUUID(), actorDisplay: 'Helpline Operator', actor: 'operator',
         }),
       );
-    function expectFlagWaits(res: { statusCode: number; body: string }, prefix: string): void {
+    /** `who` — what the world's open flag waits on: a District Admin, or (a district with ⛔ active District Admin) only the Super Admin. */
+    function expectFlagWaits(res: { statusCode: number; body: string }, prefix: string, who: 'district_admin' | 'super_admin' = 'district_admin'): void {
       expect(res.statusCode, res.body).toBe(409);
       expect(errOf(res.body)).toMatchObject({
         code: `${prefix}.fraud_flag_closure_required`,
-        message: 'Waiting — a District Admin must record a finding or confirm the death is real.',
-        details: { reason: 'flag_open' },
+        message:
+          who === 'district_admin'
+            ? 'Waiting — a District Admin must record a finding or confirm the death is real.'
+            : 'Waiting — this district has no District Admin. The Super Admin must record a finding or confirm the death is real.',
+        details: { reason: who === 'district_admin' ? 'flag_open' : 'flag_open_super_admin_only' },
       });
     }
 
     /** AC1 / DL4 — one approval surface's `fraud_flag`: none → flagged → a failed read; `raw` proves ⛔ note and ⛔ flagger travels. */
-    async function surfaceShowsTheFlag(w: World, read: () => Promise<{ statusCode: number; body: string }>, pick: (json: Json) => unknown): Promise<void> {
+    async function surfaceShowsTheFlag(
+      w: World,
+      read: () => Promise<{ statusCode: number; body: string }>,
+      pick: (json: Json) => unknown,
+      who: 'district_admin' | 'super_admin' = 'district_admin',
+    ): Promise<void> {
       const get = async () => {
         const res = await read();
         expect(res.statusCode, res.body).toBe(200);
@@ -445,7 +454,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
       expect((await get()).flag).toEqual(NONE);
       await flagged(w);
       const shown = await get();
-      expect(shown.flag).toEqual({ ...NONE, status: 'flagged', flagged_at: expect.any(String), waits_on: 'district_admin' });
+      expect(shown.flag).toEqual({ ...NONE, status: 'flagged', flagged_at: expect.any(String), waits_on: who });
       expect(shown.raw).not.toContain('Helpline Operator');
       fault.flagHistory = true;
       try {
@@ -484,7 +493,8 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
         [w.claimCaseId, w.pariwarId, randomUUID()],
       );
       const pa = await staff(w.pariwarId, 'pariwar_admin');
-      await surfaceShowsTheFlag(w, () => pa.client.inject({ method: 'GET', url: `/api/v1/p/${w.pariwarId}/admin/r9-voting/${w.claimCaseId}` }), (j) => j.fraud_flag);
+      // This world's district has ⛔ District Admin (only a Pariwar Admin acts here): the flag waits on the Super Admin (`6.22f-CR3-W2`).
+      await surfaceShowsTheFlag(w, () => pa.client.inject({ method: 'GET', url: `/api/v1/p/${w.pariwarId}/admin/r9-voting/${w.claimCaseId}` }), (j) => j.fraud_flag, 'super_admin');
     });
 
     it('⭐ DL4 — the closure queue and the escalation detail show the flag; a failed read is `available: false`', async () => {
@@ -560,7 +570,8 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
       await flagged(w);
       expect((await pa.client.inject({ method: 'POST', url: '/api/v1/auth/step-up/request', payload: { actionContext: 'r9_finalize' } })).statusCode).toBe(200);
       expect((await pa.client.inject({ method: 'POST', url: '/api/v1/auth/step-up/verify', payload: { otp: adminStepUp.last?.code as string } })).statusCode).toBe(200);
-      expectFlagWaits(await pa.client.inject({ method: 'POST', url: `${r9}/finalize`, payload: {} }), 'r9_voting');
+      // ⛔ District Admin in this world's district ⇒ the wait names the Super Admin (`6.22f-CR3-W2`).
+      expectFlagWaits(await pa.client.inject({ method: 'POST', url: `${r9}/finalize`, payload: {} }), 'r9_voting', 'super_admin');
     });
 
     it('the two closure approvals wait: "no correction needed" and the Super Admin\'s escalation decision', async () => {

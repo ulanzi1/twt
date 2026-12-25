@@ -179,7 +179,14 @@ export function HelplineFraudFlag({
           return (
             <li key={c.claim_case_id} className="flex flex-col gap-1 text-sm" data-testid={`helpline-fraud-claim-${c.claim_case_id}`}>
               <span className="font-medium">{rowLabel}</span>
-              <span data-testid={`helpline-fraud-status-${c.claim_case_id}`}>{resolveEn(`helpline.fraud.status.${c.investigation}`)}</span>
+              <span data-testid={`helpline-fraud-status-${c.claim_case_id}`}>
+                {/* Who an OPEN flag waits on, where it is ⛔ a District Admin (`6.22f-CR3-W4`); every other case keeps its status line. */}
+                {resolveEn(
+                  (c.investigation === 'flagged' || c.investigation === 'reopened') && c.waits_on === 'pariwar_admin_or_super_admin'
+                    ? `helpline.fraud.status.${c.investigation}.pariwar_admin_or_super_admin`
+                    : `helpline.fraud.status.${c.investigation}`,
+                )}
+              </span>
               {c.investigation === 'none' && !open ? (
                 <button
                   type="button"

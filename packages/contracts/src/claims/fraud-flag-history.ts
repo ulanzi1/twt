@@ -9,9 +9,10 @@ import { z } from 'zod';
  * `flagged` with a `reopened_at` — the doubt was opened again, so the claim waits again.
  * `waits_on` (review round 2, CR2-D1) — set only while the flag is OPEN (`flagged`): `district_admin`; `pariwar_admin_or_super_admin` — the
  * district's only District Admin raised the doubt or opened it again, so they cannot confirm the death; `nothing` — the claim is ⛔
- * awaiting approval (approved, settled, refused, closed), so the investigation is open and nothing waits on it.
+ * awaiting approval (approved, settled, refused, closed), so the investigation is open and nothing waits on it; `super_admin` — the
+ * claim's district has ⛔ active District Admin at all.
  */
-export const FRAUD_FLAG_WAITS_ON = ['district_admin', 'pariwar_admin_or_super_admin', 'nothing'] as const;
+export const FRAUD_FLAG_WAITS_ON = ['district_admin', 'pariwar_admin_or_super_admin', 'super_admin', 'nothing'] as const;
 
 export const FraudFlagHistory = z.discriminatedUnion('available', [
   z.object({ available: z.literal(false) }).strict(),

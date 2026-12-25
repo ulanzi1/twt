@@ -167,7 +167,7 @@ describe('<HelplineFraudFlag>', () => {
   });
 
   it('lists a DENIED claim and flags it — the note required, the outcome announced', async () => {
-    mocked.getMemberFraudClaims.mockResolvedValue({ claims: [{ claim_case_id: CLAIM, claim_state: 'denied', filed_at: AT, investigation: 'none' }] });
+    mocked.getMemberFraudClaims.mockResolvedValue({ claims: [{ claim_case_id: CLAIM, claim_state: 'denied', filed_at: AT, investigation: 'none', waits_on: null }] });
     renderWithClient(<HelplineFraudFlag pariwarId="p1" memberId={MEMBER} identityConfirmed={true} />);
     expect(await screen.findByTestId(`helpline-fraud-status-${CLAIM}`)).toHaveTextContent(resolveEn('helpline.fraud.status.none'));
     fireEvent.click(screen.getByTestId(`helpline-fraud-open-${CLAIM}`));
@@ -189,7 +189,7 @@ describe('<HelplineFraudFlag>', () => {
   });
 
   it('an already-flagged refusal reads as words, ⛔ a code', async () => {
-    mocked.getMemberFraudClaims.mockResolvedValue({ claims: [{ claim_case_id: CLAIM, claim_state: 'verifier_review', filed_at: AT, investigation: 'none' }] });
+    mocked.getMemberFraudClaims.mockResolvedValue({ claims: [{ claim_case_id: CLAIM, claim_state: 'verifier_review', filed_at: AT, investigation: 'none', waits_on: null }] });
     mocked.postFraudFlag.mockRejectedValue(new ApiError(409, 'fraud_investigation.already_flagged', 'x'));
     renderWithClient(<HelplineFraudFlag pariwarId="p1" memberId={MEMBER} identityConfirmed={true} />);
     fireEvent.click(await screen.findByTestId(`helpline-fraud-open-${CLAIM}`));
@@ -557,7 +557,7 @@ describe('<HelplineFraudFlag> — code review 2026-11-02 (RC2, RC5, RC7, RC9)', 
   afterEach(() => vi.unstubAllGlobals());
 
   const list = (over: Partial<MemberFraudClaimsResponse['claims'][number]> = {}): MemberFraudClaimsResponse => ({
-    claims: [{ claim_case_id: CLAIM, claim_state: 'denied', filed_at: AT, investigation: 'none', ...over }],
+    claims: [{ claim_case_id: CLAIM, claim_state: 'denied', filed_at: AT, investigation: 'none', waits_on: null, ...over }],
   });
   async function openForm(id = CLAIM): Promise<void> {
     fireEvent.click(await screen.findByTestId(`helpline-fraud-open-${id}`));
@@ -633,17 +633,34 @@ describe('<HelplineFraudFlag> — code review 2026-11-02 (RC2, RC5, RC7, RC9)', 
     ['closed', 'Closed — the death was confirmed'],
     ['reopened', 'Doubt opened again — waiting for a District Admin'],
   ] as const)('a claim whose investigation is `%s` reads in words and has ⛔ a Flag button', async (investigation_, words) => {
-    mocked.getMemberFraudClaims.mockResolvedValue(list({ investigation: investigation_ }));
+    mocked.getMemberFraudClaims.mockResolvedValue(list({ investigation: investigation_, waits_on: null }));
     renderWithClient(<HelplineFraudFlag pariwarId="p1" memberId={MEMBER} identityConfirmed={true} />);
     expect((await screen.findByTestId(`helpline-fraud-status-${CLAIM}`)).textContent).toBe(words);
     expect(screen.queryByTestId(`helpline-fraud-open-${CLAIM}`)).toBeNull();
   });
 
+  // Follow-up `6.22f-CR3-W4` — where the district's only District Admin raised the doubt, the helpline's line names who the claim
+  // waits for. The words are approved (`2026-12-25-635`, dated line, its 67–68); written out here.
+  it.each([
+    ['flagged', 'pariwar_admin_or_super_admin', 'Flagged — waiting for the Pariwar Admin or the Super Admin'],
+    ['reopened', 'pariwar_admin_or_super_admin', 'Doubt opened again — waiting for the Pariwar Admin or the Super Admin'],
+    // Every other answer keeps the status line it had (⛔ a raw key for a value with ⛔ line of its own).
+    ['flagged', 'district_admin', 'Flagged — waiting for a District Admin'],
+    ['flagged', 'super_admin', 'Flagged — waiting for a District Admin'],
+    ['flagged', 'nothing', 'Flagged — waiting for a District Admin'],
+    ['flagged', null, 'Flagged — waiting for a District Admin'],
+    ['closed', null, 'Closed — the death was confirmed'],
+  ] as const)('a `%s` claim that waits on `%s` reads "%s"', async (investigation_, waits_on, words) => {
+    mocked.getMemberFraudClaims.mockResolvedValue(list({ investigation: investigation_, waits_on }));
+    renderWithClient(<HelplineFraudFlag pariwarId="p1" memberId={MEMBER} identityConfirmed={true} />);
+    expect((await screen.findByTestId(`helpline-fraud-status-${CLAIM}`)).textContent).toBe(words);
+  });
+
   it('⭐ flagging a SECOND claim is announced again — the status line names the claim; focus moves to it; each row\'s button has its own name', async () => {
     mocked.getMemberFraudClaims.mockResolvedValue({
       claims: [
-        { claim_case_id: CLAIM, claim_state: 'denied', filed_at: AT, investigation: 'none' },
-        { claim_case_id: OTHER_CLAIM, claim_state: 'verifier_review', filed_at: '2026-08-02T05:30:00.000Z', investigation: 'none' },
+        { claim_case_id: CLAIM, claim_state: 'denied', filed_at: AT, investigation: 'none', waits_on: null },
+        { claim_case_id: OTHER_CLAIM, claim_state: 'verifier_review', filed_at: '2026-08-02T05:30:00.000Z', investigation: 'none', waits_on: null },
       ],
     });
     mocked.postFraudFlag.mockResolvedValue({ claim_case_id: CLAIM, step_id: OTHER, claim_state: 'denied', replayed: false });
@@ -771,7 +788,7 @@ describe('which caches a fraud write refreshes (RC3, PD10)', () => {
   });
 
   it('⭐ a flag refreshes the member\'s list, that claim\'s investigation and the work-list — and nothing else', async () => {
-    mocked.getMemberFraudClaims.mockResolvedValue({ claims: [{ claim_case_id: CLAIM, claim_state: 'denied', filed_at: AT, investigation: 'none' }] });
+    mocked.getMemberFraudClaims.mockResolvedValue({ claims: [{ claim_case_id: CLAIM, claim_state: 'denied', filed_at: AT, investigation: 'none', waits_on: null }] });
     mocked.postFraudFlag.mockResolvedValue({ claim_case_id: CLAIM, step_id: OTHER, claim_state: 'denied', replayed: false });
     const asked = withRecordedInvalidations(<HelplineFraudFlag pariwarId="p1" memberId={MEMBER} identityConfirmed={true} />);
     fireEvent.click(await screen.findByTestId(`helpline-fraud-open-${CLAIM}`));
@@ -893,7 +910,7 @@ describe('<HelplineFraudFlag> — code review round 2 (R2-7, R2-8, R2-9, R2-11)'
   });
 
   const row = (investigation_: 'none' | 'flagged'): MemberFraudClaimsResponse => ({
-    claims: [{ claim_case_id: CLAIM, claim_state: 'denied', filed_at: AT, investigation: investigation_ }],
+    claims: [{ claim_case_id: CLAIM, claim_state: 'denied', filed_at: AT, investigation: investigation_, waits_on: null }],
   });
   async function openAndType(): Promise<void> {
     fireEvent.click(await screen.findByTestId(`helpline-fraud-open-${CLAIM}`));

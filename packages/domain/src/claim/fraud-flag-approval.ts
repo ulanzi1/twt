@@ -108,7 +108,11 @@ export async function assertNoOpenFraudFlagForApproval(db: Db, pariwarId: Pariwa
   );
   throw new FraudFlagOpenError(
     claimCaseId,
-    history?.waitsOn === 'pariwar_admin_or_super_admin' ? 'flag_open_no_district_admin' : 'flag_open',
+    history?.waitsOn === 'pariwar_admin_or_super_admin'
+      ? 'flag_open_no_district_admin'
+      : history?.waitsOn === 'super_admin'
+        ? 'flag_open_super_admin_only'
+        : 'flag_open',
     history?.reopenedAt ?? null,
   );
 }
@@ -127,9 +131,12 @@ export const FRAUD_FLAG_NOT_REOPENABLE_STATES = ['approved', 'settled', 'denied'
  *   · `district_admin`               — a District Admin records a finding or confirms the death (the ruling's ordinary case);
  *   · `pariwar_admin_or_super_admin` — DL10: the district's only active District Admin flagged the claim or opened the doubt again,
  *                                      so they cannot confirm the death (`pariwarAdminMayCloseSql` — the SAME rule the close applies);
+ *   · `super_admin`                  — the claim's district has ⛔ active District Admin at all (`6.22f-D5`): only the Super Admin can
+ *                                      act. ⛔ For a member with ⛔ posted district (`6.22f-D4` — there nobody can act; it stays
+ *                                      `district_admin`, as before).
  *   · `nothing`                      — the claim is ⛔ awaiting approval: the investigation is open and nothing waits on it.
  */
-export const FRAUD_FLAG_WAITS_ON = ['district_admin', 'pariwar_admin_or_super_admin', 'nothing'] as const;
+export const FRAUD_FLAG_WAITS_ON = ['district_admin', 'pariwar_admin_or_super_admin', 'super_admin', 'nothing'] as const;
 export type FraudFlagWaitsOn = (typeof FRAUD_FLAG_WAITS_ON)[number];
 
 /** A claim's flag history as every approver sees it — ⛔ a note, ⛔ the flagger's name, ⛔ the outcome of a finding. */
@@ -167,6 +174,7 @@ export async function readFraudFlagHistoryBulk(
     actor_display: string;
     claim_state: string;
     pariwar_admin_may_close: boolean | null;
+    district_admins: number | null;
   }>(sql`
     SELECT ffh_s.claim_case_id::text AS claim_case_id, ffh_s.step, ffh_s.acted_at, ffh_s.actor_display,
            ffh_c.current_state::text AS claim_state,
@@ -176,7 +184,10 @@ export async function readFraudFlagHistoryBulk(
                   sql`ffh_s.claim_case_id`,
                   latestPostingDistrictSql(sql`ffh_s.pariwar_id`, sql`ffh_s.deceased_member_id`),
                 )}
-           END AS pariwar_admin_may_close
+           END AS pariwar_admin_may_close,
+           CASE WHEN ffh_s.step = 'flagged'
+                THEN ${activeDistrictAdminCountSql(sql`ffh_s.pariwar_id`, latestPostingDistrictSql(sql`ffh_s.pariwar_id`, sql`ffh_s.deceased_member_id`))}
+           END AS district_admins
       FROM claim_fraud_investigation_steps ffh_s
       JOIN claims ffh_c ON ffh_c.pariwar_id = ffh_s.pariwar_id AND ffh_c.claim_case_id = ffh_s.claim_case_id
      WHERE ffh_s.pariwar_id = ${pariwarId}
@@ -201,7 +212,9 @@ export async function readFraudFlagHistoryBulk(
         ? 'nothing'
         : flagged?.pariwar_admin_may_close === true
           ? 'pariwar_admin_or_super_admin'
-          : 'district_admin';
+          : flagged?.district_admins === 0
+            ? 'super_admin'
+            : 'district_admin';
     out.set(key, {
       status,
       flaggedAt: flagged ? when(flagged.acted_at) : null,
@@ -236,6 +249,22 @@ export function latestPostingDistrictSql(pariwarId: SQL, memberId: SQL): SQL {
  * "Covers" = a `district_admin` grant scoped to exactly this district in this Pariwar (the role's ceiling is the district), held by an
  * `active` user — the case-sensitive TEXT compare RBAC binds on.
  */
+/**
+ * How many ACTIVE District Admins cover `district` (the same "covers" as `pariwarAdminMayCloseSql`) — an integer, or NULL when the
+ * district itself is NULL (a member with ⛔ posting: ⛔ "this district has none" — there is no district to speak of, `6.22f-D4`).
+ */
+export function activeDistrictAdminCountSql(pariwarId: SQL, district: SQL): SQL {
+  return sql`(SELECT CASE WHEN ffn_d.district IS NULL THEN NULL ELSE (
+      SELECT count(DISTINCT ffn_g.user_id)::int
+        FROM role_grants ffn_g
+        JOIN users ffn_u ON ffn_u.id = ffn_g.user_id AND ffn_u.status = 'active'
+       WHERE ffn_g.pariwar_id = ${pariwarId}
+         AND ffn_g.role = 'district_admin'
+         AND ffn_g.scope_dimension = 'district'
+         AND ffn_g.scope_value = ffn_d.district) END
+    FROM (SELECT ${district} AS district) ffn_d)`;
+}
+
 export function pariwarAdminMayCloseSql(pariwarId: SQL, claimCaseId: SQL, district: SQL): SQL {
   return sql`COALESCE((
     SELECT count(DISTINCT ff_g.user_id) = 1

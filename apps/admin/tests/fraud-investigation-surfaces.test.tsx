@@ -355,6 +355,27 @@ describe('the deaths you confirmed (Story 6.22f — a Pariwar Admin looks back)'
     expect(screen.getByTestId('fraud-investigations-empty')).toBeInTheDocument();
   });
 
+  it('⭐ a confirmation that no longer stands says what happened since; a list that was cut says so (`6.22f-CR2-W1`)', async () => {
+    const reopened = { ...mine, claim_case_id: A, since: 'reopened', reopened_at: '2026-10-06T05:30:00.000Z' };
+    const found = { ...mine, claim_case_id: B, since: 'found', reopened_at: null };
+    getOpenFraudInvestigations.mockResolvedValue({ items: [], can_open_by_id: false, confirmed_by_you: [reopened, found], confirmed_by_you_has_more: true });
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    expect(await screen.findByTestId(`fraud-investigations-confirmed-${A}`)).toHaveTextContent('opened again on 6 Oct 2026');
+    expect(screen.getByTestId(`fraud-investigations-confirmed-${A}`)).not.toHaveTextContent('a finding was recorded later');
+    expect(screen.getByTestId(`fraud-investigations-confirmed-${B}`)).toHaveTextContent('a finding was recorded later');
+    expect(screen.getByTestId(`fraud-investigations-confirmed-${B}`)).not.toHaveTextContent('opened again on');
+    expect(screen.getByTestId('fraud-investigations-confirmed-more').textContent).toBe('Showing your newest 2.');
+  });
+
+  it('the CONTROL — a confirmation that stands, in a list that is whole: ⛔ either line', async () => {
+    getOpenFraudInvestigations.mockResolvedValue({ items: [], can_open_by_id: false, confirmed_by_you: [{ ...mine, since: null, reopened_at: null }], confirmed_by_you_has_more: false });
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    const row = await screen.findByTestId(`fraud-investigations-confirmed-${A}`);
+    expect(row).not.toHaveTextContent('opened again on');
+    expect(row).not.toHaveTextContent('a finding was recorded later');
+    expect(screen.queryByTestId('fraud-investigations-confirmed-more')).toBeNull();
+  });
+
   it('⛔ section when there is none', async () => {
     getOpenFraudInvestigations.mockResolvedValue({ items: [], can_open_by_id: false, confirmed_by_you: [] });
     renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);

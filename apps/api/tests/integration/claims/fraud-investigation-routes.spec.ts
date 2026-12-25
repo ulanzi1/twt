@@ -211,7 +211,7 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       const claims = (list.json() as { claims: Json[] }).claims;
       expect(claims.map((c) => c.claim_case_id).sort()).toEqual([w.claimCaseId, denied, settled].sort());
       expect(Object.fromEntries(claims.map((c) => [c.claim_case_id, c.claim_state]))).toMatchObject({ [denied]: 'denied', [settled]: 'settled' });
-      for (const c of claims) expect(Object.keys(c).sort()).toEqual(['claim_case_id', 'claim_state', 'filed_at', 'investigation']);
+      for (const c of claims) expect(Object.keys(c).sort()).toEqual(['claim_case_id', 'claim_state', 'filed_at', 'investigation', 'waits_on']);
 
       const stepId = randomUUID();
       const first = await flagOf(op, w, { step_id: stepId }, denied);
@@ -325,6 +325,36 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       expect(again.message).toBe(
         `Waiting — the doubt was opened again on ${day}. This district’s only District Admin cannot confirm the death, so the Pariwar Admin or the Super Admin must confirm it again, or a finding must be recorded.`,
       );
+    });
+
+    it('`6.22f-CR3-W4` — the helpline\'s list carries who an open flag waits on: the only District Admin raised it ⇒ the Pariwar Admin or the Super Admin; ⛔ open ⇒ `null`', async () => {
+      const w = await approvableWorld();
+      const only = await staff(w, ['helpline_operator', 'district_admin']);
+      const waitsOn = async () =>
+        ((await only.client.inject({ method: 'GET', url: memberListUrl(w) })).json() as { claims: Json[] }).claims.find((c) => c.claim_case_id === w.claimCaseId)!.waits_on;
+      expect(await waitsOn()).toBeNull();
+      expect((await flagOf(only, w)).statusCode).toBe(201);
+      expect(await waitsOn()).toBe('pariwar_admin_or_super_admin');
+      const pa = await staff(w, ['pariwar_admin']);
+      await stepUp(pa, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect((await closeOf(pa, w)).statusCode).toBe(201);
+      expect(await waitsOn()).toBeNull();
+    });
+
+    it('`6.22f-CR3-W2` — a district with ⛔ District Admin: the Super Admin\'s approval is told that only the Super Admin can end the wait', async () => {
+      const w = await approvableWorld();
+      expect((await flagOf(await staff(w, ['helpline_operator']), w)).statusCode).toBe(201);
+      const sa = await staff(w, ['super_admin']);
+      const held = await daApprove(sa, w);
+      expect(held.statusCode, held.body).toBe(409);
+      expect(errOf(held)).toMatchObject({
+        code: 'verifier_decision.fraud_flag_closure_required',
+        message: 'Waiting — this district has no District Admin. The Super Admin must record a finding or confirm the death is real.',
+        details: { reason: 'flag_open_super_admin_only' },
+      });
+      // The CONTROL — a District Admin arrives: the first line again.
+      await staff(w, ['district_admin']);
+      expect(errOf(await daApprove(sa, w))).toMatchObject({ message: 'Waiting — a District Admin must record a finding or confirm the death is real.', details: { reason: 'flag_open' } });
     });
 
     it('the CONTROL — a helpline flag in a district with a District Admin: the first line, and after a re-open the opened-again line', async () => {
@@ -1111,10 +1141,12 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       expect([refused.statusCode, errCode(refused)], refused.body).toEqual([403, 'authz.forbidden']);
       expect(refused.body).not.toContain('Named Flagger');
       expect(refused.body).not.toContain('Named Super Admin');
-      // Their close on THIS claim still says where it stands — it was theirs to close while the doubt was open, and "already
-      // confirmed" is the true answer to a stale row (review round 3: a choice, recorded as `6.22f-CR3-W1`).
+      // Their close on THIS claim answers ONE thing, as it would had the doubt ended in a finding: it is no longer theirs
+      // (`6.22f-CR3-W1`, built) — ⛔ "already confirmed" about a claim they may ⛔ read.
       await stepUp(pa, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
-      expect(errCode(await closeOf(pa, w))).toBe('fraud_investigation.already_closed');
+      const stale = await closeOf(pa, w);
+      expect([stale.statusCode, errCode(stale)]).toEqual([409, 'fraud_investigation.no_longer_yours']);
+      expect(reasonsOf('admin_claim.fraud_flag_close_rejected', w)).toEqual(['no_longer_yours']);
       // Once the district has a second District Admin the claim is ⛔ theirs at all, and the answer is ONLY that (CR2-P2).
       await staff(w, ['district_admin']);
       expect(errCode(await closeOf(pa, w))).toBe('fraud_investigation.district_admin_available');
@@ -1154,8 +1186,9 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       await stepUp(pa, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
       expect((await closeOf(pa, w)).statusCode).toBe(201);
       await staff(w, ['district_admin']);
-      const listOf = async (a: Staff) => (await a.client.inject({ method: 'GET', url: workListUrl(w) })).json() as { items: Json[]; confirmed_by_you: Json[] };
-      expect(await listOf(pa)).toMatchObject({ items: [], confirmed_by_you: [{ claim_case_id: w.claimCaseId }] });
+      const listOf = async (a: Staff) =>
+        (await a.client.inject({ method: 'GET', url: workListUrl(w) })).json() as { items: Json[]; confirmed_by_you: Json[]; confirmed_by_you_has_more: boolean };
+      expect(await listOf(pa)).toMatchObject({ items: [], confirmed_by_you: [{ claim_case_id: w.claimCaseId, since: null, reopened_at: null }], confirmed_by_you_has_more: false });
       const read = await pa.client.inject({ method: 'GET', url: consoleUrl(w) });
       expect(read.statusCode, read.body).toBe(200);
       expect(read.json()).toMatchObject({ steps: [{ step: 'flagged', note: { state: 'withheld' } }, { step: 'death_confirmed', note: { state: 'withheld' } }] });
@@ -1164,6 +1197,39 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       expect((await other.client.inject({ method: 'GET', url: consoleUrl(w) })).statusCode).toBe(403);
       // ⛔ A District Admin's own page is unchanged: the console opens theirs.
       expect((await listOf(flagger)).confirmed_by_you).toEqual([]);
+
+      // Follow-up `6.22f-CR2-W1` — the list says what has happened SINCE: the doubt opened again (⛔ theirs to close now — two
+      // District Admins), then a finding. A page of ONE is told it was cut.
+      const second = await staff(w, ['district_admin']);
+      await stepUp(second, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
+      expect((await reopenOf(second, w)).statusCode).toBe(201);
+      expect((await listOf(pa)).confirmed_by_you).toEqual([expect.objectContaining({ claim_case_id: w.claimCaseId, since: 'reopened', reopened_at: expect.any(String) })]);
+      await stepUp(second, FRAUD_FINDING_STEP_UP_CONTEXT);
+      expect((await findOf(second, w)).statusCode).toBe(201);
+      expect((await listOf(pa)).confirmed_by_you).toEqual([expect.objectContaining({ claim_case_id: w.claimCaseId, since: 'found' })]);
+      const one = (await pa.client.inject({ method: 'GET', url: `${workListUrl(w)}?limit=1` })).json() as { confirmed_by_you_has_more: boolean };
+      expect(one.confirmed_by_you_has_more).toBe(false); // ONE confirmation, a page of one: nothing was cut
+    });
+
+    it('`6.22f-CR2-W1` — a Pariwar Admin with MORE confirmations than the page is told the list was cut', async () => {
+      const w = await approvableWorld();
+      const flagger = await staff(w, ['helpline_operator', 'district_admin']);
+      const pa = await staff(w, ['pariwar_admin']);
+      await stepUp(pa, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect((await flagOf(flagger, w)).statusCode).toBe(201);
+      expect((await closeOf(pa, w)).statusCode).toBe(201);
+      // A second claim of the SAME Pariwar and district, confirmed too.
+      const { memberId } = await seedLifecycleMember(td, { pariwarId: w.pariwarId });
+      await td.pool.query(`INSERT INTO member_postings (member_id, pariwar_id, district, is_retirement, created_at) VALUES ($1, $2, $3, false, now())`, [memberId, w.pariwarId, w.district]);
+      const other: World = { ...w, memberId, claimCaseId: await fileClaim(td, w.pariwarId, memberId) };
+      await drive(other, other.claimCaseId, TO_REVIEW.slice(0, 3));
+      await seedNomineeNameCheck(deps, other.pariwarId, other.claimCaseId);
+      expect((await flagOf(flagger, other)).statusCode).toBe(201);
+      expect((await closeOf(pa, other)).statusCode).toBe(201);
+      const page = async (limit?: number) =>
+        (await pa.client.inject({ method: 'GET', url: `${workListUrl(w)}${limit === undefined ? '' : `?limit=${limit}`}` })).json() as { confirmed_by_you: Json[]; confirmed_by_you_has_more: boolean };
+      expect(await page()).toMatchObject({ confirmed_by_you: [{ claim_case_id: other.claimCaseId }, { claim_case_id: w.claimCaseId }], confirmed_by_you_has_more: false });
+      expect(await page(1)).toMatchObject({ confirmed_by_you: [{ claim_case_id: other.claimCaseId }], confirmed_by_you_has_more: true });
     });
 
     it('AC5a — one PERSON who is Pariwar Admin AND District Admin of this district closes as a District Admin', async () => {
@@ -1217,6 +1283,8 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       expect(list.items).toEqual([expect.objectContaining({ claim_case_id: w.claimCaseId, reopened_at: expect.any(String), can_open_console: true })]);
       const claims = ((await op.client.inject({ method: 'GET', url: memberListUrl(w) })).json() as { claims: Json[] }).claims;
       expect(claims).toEqual([expect.objectContaining({ investigation: 'reopened' })]);
+      // Follow-up `6.22f-CR3-W4` — and who the open doubt waits on (here two District Admins exist ⇒ a District Admin).
+      expect(claims[0]).toMatchObject({ waits_on: 'district_admin' });
       await stepUp(da2, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
       expect(errCode(await closeOf(da2, w))).toBe('fraud_investigation.closer_is_reopener');
       expect(await viewerOf(da2, w)).toMatchObject({ can_close_flag: false, is_reopener: true, can_record_finding: true });

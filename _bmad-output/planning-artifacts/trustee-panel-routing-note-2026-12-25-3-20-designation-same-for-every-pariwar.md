@@ -1,6 +1,10 @@
 # Trustee Panel routing note — is designation one detail for every Pariwar? One question
 
-> **Status: WRITTEN 2026-12-25, not yet sent** (BigDev sends). Written for Story 3.20, which builds your rulings of 24 December on
+> **Status: SENT 2026-12-25** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file
+> as committed in `8f3a9c234` (unchanged since, apart from this status line). E4 re-run after the send — nine commands, all as expected;
+> ⛔ not run on the text as sent (that text is not known). ⛔ No ruling yet. The original status line follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-25, not yet sent** (BigDev sends). Written for Story 3.20, which builds your rulings of 24 December on
 > designation (Decisions `2026-12-24-626` and `2026-12-24-633`). Our 24 December note asked you to confirm this point as line "C1". The
 > answers that came back covered Q1–Q5 and did not mention C1, so we are asking it again, on its own, as a full question.
 

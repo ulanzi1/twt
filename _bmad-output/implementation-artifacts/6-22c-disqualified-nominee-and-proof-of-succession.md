@@ -4,7 +4,7 @@ baseline_commit: 42efd302d
 
 # Story 6.22c: A nominee found to have taken part in a fraud is not paid and the other nominee gets the whole amount; where no honest nominee is left a State Trustee may authorise payment on proof of succession
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- v1.8 — the follow-up note RULED (`2026-12-26-651`): the person found hears a short reason, a refused relative hears what was missing.
 
@@ -378,8 +378,8 @@ its existing waiting line; confirm at Task 0.1 that it stays true for all four w
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Governance FIRST, no code** ([[feedback_governance_commits_precede_implementation]])
-  - [ ] 0.1 Preflight: `git fetch origin`; `git diff --name-only 42efd302d origin/main -- apps packages scripts`; re-read every fact WITHOUT
+- [x] **Task 0 — Governance FIRST, no code** ([[feedback_governance_commits_precede_implementation]])
+  - [x] 0.1 Preflight: `git fetch origin`; `git diff --name-only 42efd302d origin/main -- apps packages scripts`; re-read every fact WITHOUT
         a ✔ and any whose file moved; re-count G8; DL5's re-trace list; grep `.decision-log.md` entries
         newer than `-639` for *nominee* and *succession*; re-read the Niyamavali and record its sha; `ListAgents` and the current branch
         before EVERY commit.
@@ -393,7 +393,7 @@ its existing waiting line; confirm at Task 0.1 that it stays true for all four w
         RECOVERING money already given is a named non-build: `-438` DL17 gave *"committed-claim recovery"* to this row); then the ruling
         (Trustee-ratified, naming what it narrows or supersedes), the note's ruling block, and this story amended everywhere it reaches.
   - [x] 0.4b DL17 answered A; row `6-22h` minted `backlog`; its seed is in `deferred-work.md`.
-  - [ ] 0.5 Records: a NEW roster row for this story's go-live (the rulings, counsel's answers, the number of `trustee_panel` accounts PQ3 and
+  - [x] 0.5 Records: a NEW roster row for this story's go-live (the rulings, counsel's answers, the number of `trustee_panel` accounts PQ3 and
         PQ4 need at each Pariwar, the retention row, the admin step-up delivery that Row 47 records as a stub); dated lines on Row 47;
         `deferred-work.md` pointers; row `6-22e` told to reuse this outcome for a filing nominee, and that `-478` Q1 A will want a PAN from a
         succession payee; the `epics.md` entry (Epic 6, beside 6.22f; `epic-6-retrospective` stays `done`).
@@ -551,6 +551,7 @@ This file, the notes and Decisions `-648` / `-649` / `-651` cite the ids of the 
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-26 | 2.0 | `bmad-dev-story` started: Task 0.1 preflight and Task 0.5 records (roster Row 80). |
 | 2026-12-26 | 1.9 | The two reason sentences approved; rebased onto `a4e6ae200`. |
 | 2026-12-26 | 1.8 | The follow-up note ruled (`-651`), as suggested: a reason in H1 and H5; DL2, DL8, AC3 and AC11 carry it. Q2 A goes to row `6-22h`. |
 | 2026-12-25 | 1.7 | All the Hindi call wording approved; H2 is called after the 15 days or the review; the three build readings confirmed; the follow-up note written, not sent. |

@@ -1040,6 +1040,7 @@ observes these.
   ⭐ **2026-12-25 (Story 6.22f LANDED on `main` — PR #416, `b340da8be..d98c0d29d`; CI 44 / 44 on the PR run 51794421421 and on the push to `main`, run 51799236891):** the builds the line above names for (a), (b) and (c) are on `main`. Added since that line, by the story's code review: an approver is told WHO an open flag waits on — a District Admin, or, where the district's only District Admin raised the doubt or opened it again, the Pariwar Admin or the Super Admin; and that nothing waits on a claim flagged after approval ([Decision 2026-12-25-635](../../.decision-log.md#decision-2026-12-25-635), dated line). (c)'s text is still ⛔ sent until its DLT ids are configured (Rows 22, 23). ⛔ Seen in a browser since the last two review rounds; ⛔ on a device; ⛔ with a screen reader. Merged is ⛔ live. Row stays `open` — whether (a), (b) and (c) are recorded MET is BigDev's.
   ⭐ **2026-12-25 (Story 6.22f, after the landing):** the line above says the screens were *"⛔ Seen in a browser since the last two review rounds"* — they have been since: a browser pass on `main` at `42efd302d` (Chrome on the Mac; made-up data; a throwaway database; sign-in by a cookie helper). Seen: the Pariwar Admin's rows and their different disclosure names, a refused close keeping its row and words, a close from a row and "Deaths you confirmed", a lost reply kept through a 429 (Faults were injected: `window.fetch` was replaced for that leg), the three approver lines of `2026-12-25-635`'s dated line (58–60) on the verifier console, the release form. Not shown: the four other approval surfaces, a raced 409, the helpline's card, a screen reader, a production build, the mobile screen. Then a FOLLOW-UP was built on `story/6-22f-deferred-follow-ups` (⛔ landed when this line was written): eight more approved staff lines (that dated line's 63–70) for five deferred review items — a district with ⛔ District Admin now reads that only the Super Admin can act — and one answer for a Pariwar Admin's close on a doubt someone else ended. ⛔ Seen in a browser. Row stays `open`.
   ⭐ **2026-12-25 (Story 6.22f, the follow-up LANDED on `main` — PR #417, `323162870..321639d7a`; CI 44 / 44 on the PR run 51816297574 and on the push to `main`, run 51820307366):** the follow-up the line above calls built is on `main`. It had ⛔ code review and is still ⛔ seen in a browser. Merged is ⛔ live. Row stays `open`. (This line was written after that landing and carried to `main` with Story 13.7's landing, so that a roster edit did not start a CI run of its own.)
+  ⭐ **2026-12-26 (Story 6.22c, build started; [Decision 2026-12-25-648](../../.decision-log.md#decision-2026-12-25-648)):** a finding against a NOMINEE is a separate record with its own go-live row (Row 80); it writes ⛔ member finding, release or freeze, and closes ⛔ claim, so ⛔ leg of this row moves. The step-up dependency named above is shared: Row 80 (e). Row stays `open`.
 
 ## Row 48 — Story 13.1: field-worker registration can go live (decision-authored, `-441` / `-442` / `-443` / `-444`)
 
@@ -2748,6 +2749,35 @@ a production build, the browser console (⛔ captured), the member app.
 - **cross_story_discharge_path:** (a) Story 13.8 — with its Panel question, what a link holder is shown about the inviter (13.7-C1); (b) Row 29; (c)–(e) BigDev.
 - **notes:** the `/invite` page's words and the app's landing words, Hindi and English, were read and approved by BigDev on 2026-12-25 (*"Words are fine"*). The two access-log notes of Row 29 (7) cover `/invite?c=<code>` as they cover `/peer-request`. ⛔ A DLT URL-whitelisting line: the Trust ⛔ sends this link.
 - **dated lines (appended later — the criteria above are never edited):**
+
+---
+
+## Row 80 — Story 6.22c: a nominee found to have taken part in a fraud, and a payment on proof of succession, can go live (decision-authored, `-648`)
+
+> **Appended 2026-12-26 by Story 6.22c (Task 0.5)** under [Decision 2026-12-25-648](../../.decision-log.md#decision-2026-12-25-648) (author-commit, BigDev) — the next
+> free row after 79 (79 is Story 13.7's, on its own worktree; re-read on `main` and on every worktree 2026-12-26; the number belongs to the
+> first COMMIT). Like Rows 17–79 the row has no architecture source line; it cites the decisions that created it. It blocks no build and no
+> merge — nothing is in production ([[project_not_in_production_merge_is_not_golive]]).
+
+### Row 80 — `nominee-disqualification-and-proof-of-succession-live`
+
+- **gate_name:** ⛔ a nominee is found to have taken part in a fraud, or a person is authorised to be paid on proof of succession, in production (row `6-22c-disqualified-nominee-and-proof-of-succession`) until the people who must act exist, their step-up reaches them, and counsel has answered what the Trust may hold and pay on.
+- **architecture_source_line:** N/A — **decision-authored**: [`-648`](../../.decision-log.md#decision-2026-12-25-648) (author-commit) under [`-240`](../../.decision-log.md#decision-2026-09-21-240) cl. 4, [`-649`](../../.decision-log.md#decision-2026-12-25-649) and [`-651`](../../.decision-log.md#decision-2026-12-26-651) (all three Trustee-ratified).
+- **owner:** BigDev (gate).
+- **support:** the Trustee Panel — (c); counsel — (b), (d); Story 6.22c and its records.
+- **closure_criteria:** ALL SIX, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — Story 6.22c landed on `main` with its live-database legs run as the application role.
+  **(b)** ⏳ OPEN — counsel's three questions (`counsel-question-2026-12-25-6-22c-proof-of-succession.md`: is a succession certificate obtainable for contributions given after the death; may the Trust pay on another document; may it hold these papers about non-members, for how long, and who deletes them) SENT and ANSWERED, and any answer that differs from the build carried out. ⛔ Recorded as sent.
+  **(c)** ⏳ OPEN — at each Pariwar at least ONE active `trustee_panel` account for the review of a finding, and a SECOND for a payment on proof of succession after a review (`-649` Q4 (a) A: *"With only one, a claim that had a review waits"*). Predecessor: roster Row 68 leg (e).
+  **(d)** ⏳ OPEN — the retention period and WHO deletes, for: the notes of an investigation that ended in "did not take part"; a person recorded for a succession payment and declined; the proof files. Erasure runs for a withdrawn or terminated member and ⛔ on a death, so as built these are kept with ⛔ end. Recorded in the retention matrix when counsel answers.
+  **(e)** ⏳ OPEN — the admin step-up reaches a District Admin, a trustee and the Super Admin in production (deferral R4, which also gates Rows 47 and 75).
+  **(f)** ⏳ OPEN — the English staff copy of Story 6.22c read by BigDev (the Hindi call wording is approved: the dated lines on `-648`).
+- **target_date:** before the first `claim_nominee_investigation_steps` or `claim_succession_claims` row in a production environment (relative-to-fact).
+- **current_status:** `open` — (a)–(f) ⏳ OPEN at creation.
+- **closure_evidence_link:** (empty)
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) Story 6.22c; (b), (d) BigDev sends, counsel answers, a follow-up row builds any difference; (c) BigDev with the Panel; (e) whoever closes deferral R4; (f) BigDev.
+- **notes:** "6-22c `done`" ≠ "a nominee can be disqualified in production". A family with no nominee for a reason other than fraud still waits for row `6-22h`; a member found ALIVE after approval is row `6-22g`'s.
 
 ---
 

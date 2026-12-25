@@ -4635,6 +4635,24 @@ So that no false claim is approved while it is doubted and no real family waits 
 
 Acceptance criteria: the story file, AC1–AC15.
 
+### Story 6.22c: A Nominee Who Took Part in a Fraud Is Not Paid, and Payment on Proof of Succession Where No Honest Nominee Is Left `[PRIMITIVE]` `[SURFACE]`
+
+> ⚠ **Minted by an author-commit, ⛔ not by the original epic plan** — row `6-22c-disqualified-nominee-and-proof-of-succession`, minted
+> 2026-11-01 by [`-438`](../../.decision-log.md#decision-2026-11-01-438) item 1 to build
+> [`-240`](../../.decision-log.md#decision-2026-09-21-240) cl. 4. Build decisions:
+> [`-648`](../../.decision-log.md#decision-2026-12-25-648) (author-commit). Ruled by [`-649`](../../.decision-log.md#decision-2026-12-25-649)
+> (Q1–Q7, all as suggested) and [`-651`](../../.decision-log.md#decision-2026-12-26-651) (what each person is told), both Trustee-ratified.
+> `epic-6-retrospective` is `done`; this placement is deliberate, as for 6.22, 6.22b, 6.22d and 6.22f — do not "correct" it. Two parts moved
+> out: a member found ALIVE after approval (row `6-22g`), and families with no nominee for a reason other than fraud (row `6-22h`). Go-live
+> through roster Row 80.
+
+As an honest nominee whose co-nominee took part in a fraud, or a family left with no honest nominee,
+I want staff to be able to record that a nominee took part, the honest nominee to receive the whole amount, and a trustee to be able to
+authorise payment to a person who proves succession,
+So that nobody who cheated is paid and a family that did nothing wrong is not left with nothing.
+
+Acceptance criteria: the story file, AC1–AC16.
+
 ### Story 6.39: Before Any Drive Opens, Staff Check That the Person Who Died Is the Member — When Nobody Has Checked Their Identity — and That the Joining Fee Was Paid Before the Death `[PRIMITIVE]` `[SURFACE]`
 
 > ⚠ **Added 2026-10-31 (`bmad-create-story 6.39`)** — the row `6-39-identity-check-before-a-drive-for-an-unchecked-identity` was added by

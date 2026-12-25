@@ -3,7 +3,7 @@ baseline_commit: b340da8be
 ---
 # Story 3.17a: When a Pariwar's fee is made required, every member who owes it gets a full 90 days to pay
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- v1.0 — created 2026-12-25 by bmad-create-story in worktree `.claude/worktrees/3-17a-grace-fee-required`, branch
 `story/3-17a-grace-when-fee-made-required`, baseline `b340da8be` (= `origin/main`, fetched 2026-12-25). v1.1 — validated 2026-12-25

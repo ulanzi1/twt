@@ -196,8 +196,9 @@ export interface NomineeBankMaskingInput {
    *
    * ⚠ cl.10(c) configures the window **from campaign closure/settlement**, so with no close instant
    * a `days` setting has nothing to measure from and cl.10(a) governs.
-   * ⚠⛔ **FED BY `DRIVE_MASKING_FROM`, ⛔ NEVER BY `DRIVE_CLOSED_AT`** — the latter takes the LATEST
-   * such event, so a late `pool.settled` would move this forward and UN-MASK an already-masked drive.
+   * ⚠⛔ **FED BY `DRIVE_MASKING_FROM`, ⛔ NEVER BY `DRIVE_CLOSED_AT`** — the latter answers a display question
+   * and may move alone. (It took the LATEST such event until Story 7.12, so a late `pool.settled` would have moved this forward and
+   * UN-MASKED an already-masked drive.)
    * See that fragment's doc-block (second-pass review, 2026-09-03).
    */
   readonly driveClosedAt: Date | null;

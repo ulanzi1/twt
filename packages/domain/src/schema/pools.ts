@@ -64,8 +64,9 @@ import { benefitMechanismEnum } from './clause_versions.js';
  *                 ⛔ no trust-held pot and ⛔ no payout engine. ⇒ the only coherent meaning left is
  *                 **RECONCILIATION COMPLETE** — every contribution matched against bank records
  *                 (Story 9.3). Public label: **"Verified"**. (`pool.settled`; terminal.)
- *                 ⚠⛔ ⛔ NO PRODUCER EXISTS IN PRODUCTION — no path in `packages/domain/src`,
- *                 `apps/api/src` or `apps/jobs/src` fires it. Settled rows in a test DB are FIXTURES.
+ *                 ⭐ 2026-12-26 — PRODUCERS (Story 7.12): the pools open and close with their alert
+ *                 (`alert/project.ts`), and the settle sweep settles each once it is checked
+ *                 (`alert/settle.ts`). Until then all three transitions had none.
  *
  * The state LABELS need no delimiter (single words). Choosing the label set here
  * (not the event-name delimiter, which pool/events.ts resolves) keeps this the sole

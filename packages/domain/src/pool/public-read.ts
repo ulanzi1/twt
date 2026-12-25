@@ -99,7 +99,8 @@ import { workplaces } from '../schema/workplaces.js';
  * ⇒ the states mean:
  * `closed`  → **Closed**   (the contribution window has shut; contributions are still being verified).
  * `settled` → **Verified** (every contribution reconciled against bank records — ⛔ NOT "paid").
- * ⚠⛔ **AND `settled` HAS ⛔ NO PRODUCER IN PRODUCTION** — see `DRIVE_MASKING_FROM`'s rider below.
+ * ⭐ 2026-12-26 (Story 7.12): `settled` HAS a producer — the settle sweep (`alert/settle.ts`), once a drive is fully checked. Until then
+ * this line said it had none.
  * ⇒ it is ⛔ excluded from the public index until settlement ships (`-192` cl.2).
  *
  * ⚠⛔⛔ **AMENDED 2026-09-07 (Story 11b.14, AC1) — `live` IS NOW LISTED. ⭐ The prior clause is
@@ -457,12 +458,17 @@ export function coerceCount(value: unknown): number {
 }
 
 /**
- * The drive's close (Active) or settle (Archive) instant, from the pool's own event stream.
+ * The instant the drive CLOSED — the **EARLIEST** close/settle event on the pool's own stream.
  *
- * ⚠⛔ **THE *LATEST* SUCH EVENT — and that is a DISPLAY semantic, ⛔ not a masking one.** This is what
- * the Archive surfaces render as *"closed on"* and what {@link DECEASED_DISTRICT} freezes against.
- * ⛔ **Do ⛔ not read this fragment to decide whether nominee bank details are masked** — use
- * {@link DRIVE_MASKING_FROM}, and see its doc-block for why the two must differ.
+ * ⭐ Every surface renders this as *"Closed on"*, and {@link DECEASED_DISTRICT}, {@link DECEASED_WORKPLACE_NAME} and
+ * {@link DECEASED_DESIGNATION} freeze against it. A pool emits `pool.closed` and, days later, `pool.settled` when it is marked
+ * Verified: the date a drive closed must ⛔ move because it was checked, and neither must the district shown with it.
+ *
+ * ⚠ **CHANGED BY STORY 7.12 (DL7, author-commit `2026-12-26-652`)** — until then it took the LATEST such event, and this file told the
+ * reader ⛔ to re-point it, because already-published rows would change. ⛔ No such row exists: no pool had ever closed or settled in
+ * production (7.12 built the first producers of both events), so the change moves nothing that anyone has seen.
+ *
+ * The settle event stays in the list for a pool whose stream carries only that one (a data anomaly), so such a drive still has a date.
  */
 export const DRIVE_CLOSED_AT = (now: Date) => sql<Date | null>`(
     SELECT e.occurred_at
@@ -470,33 +476,37 @@ export const DRIVE_CLOSED_AT = (now: Date) => sql<Date | null>`(
      WHERE e.stream_id = "pools"."pool_id"
        AND e.event_type IN (${POOL_CLOSED_EVENT_TYPE}, ${POOL_SETTLED_EVENT_TYPE})
        AND e.occurred_at <= ${now}
-     ORDER BY e.occurred_at DESC, e.event_version DESC
+     ORDER BY e.occurred_at ASC, e.event_version ASC
      LIMIT 1
   )`;
 
 /**
  * The instant the nominee-bank MASKING WINDOW is measured from — the **EARLIEST** close/settle event.
  *
- * ⭐⭐ **WHY THIS IS A SECOND FRAGMENT AND ⛔ NOT A PARAMETER ON {@link DRIVE_CLOSED_AT}** (Story 11b.3a,
- * second-pass review 2026-09-03; BigDev ruled option (a) the same day).
+ * ⭐ **SINCE STORY 7.12 (`2026-12-26-652`) {@link DRIVE_CLOSED_AT} TAKES THE EARLIEST EVENT TOO**, so the two answer alike today. This
+ * one keeps its OWN name: what "closed on" shows and what a masking window is measured from are different questions, and either may
+ * move alone. ⛔ Do not fold them into one.
  *
- * `DRIVE_CLOSED_AT` takes the **LATEST** close/settle event. A pool emits `pool.closed` at T0 and, later,
+ * ⭐⭐ **WHY IT WAS WRITTEN AS A SECOND FRAGMENT** (Story 11b.3a, second-pass review 2026-09-03; BigDev ruled option (a) the same day —
+ * the history below is as it stood THEN).
+ *
+ * `DRIVE_CLOSED_AT` took the **LATEST** close/settle event. A pool emits `pool.closed` at T0 and, later,
  * `pool.settled` at T0+45 — so that fragment's answer **MOVES FORWARD** when settlement lands. Read by
  * the masking predicate on an `after_days: N` schedule, `now >= closedAt + N` then flips back to
  * **`false`**, and a drive that had been masked since T0+N **re-publishes the complete account number,
  * account holder name, IFSC and VPA for another N days**. cl.10(c)'s window silently becomes
  * `(settle − close) + N`, and the ladder's documented monotonicity (*"`true` from then on"*) does not hold.
  *
- * ⛔ **The fix is ⛔ NOT to re-point `DRIVE_CLOSED_AT` at the earliest event.** That fragment is SHARED by
+ * ⛔ **The fix was ⛔ NOT to re-point `DRIVE_CLOSED_AT` at the earliest event** (7.12 did so later, once it was known that no row had been
+ * published). That fragment is SHARED by
  * `listPublicSahyogDrivePools` and the per-claim Sahyog Vivran read, and {@link DECEASED_DISTRICT} freezes
  * the posting district against it — changing it would move `/sahyog`'s rendered `closedAt` and the district
  * freeze instant for every already-published Archive row. ⇒ this file's own standing rule applies, and is
  * FOLLOWED rather than bent: *"a consumer needing different semantics needs its OWN fragment with its own
  * name, ⛔ never a parameter bolted onto one of these."*
  *
- * ⚠ **Latent when written, ⛔ not theoretical:** there is no producer of `pool.settled` anywhere in
- * `packages/domain/src`, `apps/api/src` or `apps/jobs/src` today — only the state machine and the event
- * catalog. It arms itself the day settlement ships, on the state where masking matters most.
+ * ⚠ **Latent when written, ⛔ not theoretical:** there was then no producer of `pool.settled` anywhere. ⭐ 2026-12-26: there is one —
+ * Story 7.12's settle sweep (`alert/settle.ts`).
  *
  * ⚠ Carries the same literal outer-table qualifier as its siblings, so any consumer MUST select from
  * `pools` under that exact alias ([[project_epic6_drizzle_correlated_subquery_bug]]).

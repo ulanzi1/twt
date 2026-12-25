@@ -195,6 +195,33 @@ describe.skipIf(!hasDatabase)('public In Memoriam route (Story 11b.6)', { timeou
     }
   });
 
+  it('Story 7.12 (AC7; DL7) — marking a drive Verified does ⛔ not change the district shown with it', async () => {
+    const t = await createTestApp();
+    try {
+      const { pariwarId, poolIds, memberIds } = await seedDrives(t, [
+        { legalName: 'Sita Devi', district: 'Lucknow', poolState: 'closed', authorised: true }, // closed two days ago
+      ]);
+      const roll = async () => PublicInMemoriamResponse.parse((await t.app.inject({ method: 'GET', url: ROUTE(pariwarId) })).json()).items;
+      const before = await roll();
+      expect(before).toEqual([{ name: 'Sita Devi', district: 'Lucknow' }]);
+      // Corrected yesterday — after the close. Then the drive settles today, which is after the correction.
+      await exec(
+        t,
+        `INSERT INTO member_postings (member_id, pariwar_id, district, created_at) VALUES ($1, $2, 'Kanpur', now() - interval '1 day')`,
+        [memberIds[0]!, pariwarId],
+      );
+      expect(await roll()).toEqual(before);
+      await exec(
+        t,
+        `INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id) VALUES ($1, 'pool.settled', '{}'::jsonb, 2, $2)`,
+        [poolIds[0]!, pariwarId],
+      );
+      expect(await roll()).toEqual(before);
+    } finally {
+      await teardown(t);
+    }
+  });
+
   it('`-625` Q2 B — the Pariwar’s name form: shielded ⇒ first name + initial; a MONONYM under it is LEFT OUT, shown whole under full name', async () => {
     const t = await createTestApp();
     try {

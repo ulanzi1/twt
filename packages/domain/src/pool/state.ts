@@ -67,7 +67,7 @@ function reduce(state: PoolLifecycleState, event: PoolEventInput): PoolLifecycle
       if (state === 'live') return 'closed';
       return state;
 
-    // Disbursed to the deceased's nominee accounts → terminal. Only from `closed`.
+    // Every contribution checked against bank records → terminal (Story 7.12's settle sweep). Only from `closed`.
     case 'pool.settled':
       if (state === 'closed') return 'settled';
       return state;

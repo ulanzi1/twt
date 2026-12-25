@@ -465,7 +465,7 @@ export const EVENT_TYPE_REGISTRY = {
   'claim.settled': {
     type: 'claim.settled',
     description:
-      'Pool spawn + disbursement complete → settled (terminal); clears the account-frozen overlay (Epic 7/9).',
+      'The claim is finished → settled (terminal); clears the account-frozen overlay. ⚠ NO EMITTER EXISTS: a claim stays `approved` after its drive settles. Not emitted by Story 7.12 on purpose (DL8) — three readers are not ready for it; row 7-15-claim-settled-after-its-drive.',
     schema: claim.ClaimSettledPayloadSchema,
   },
   'claim.denied_no_appeal': {
@@ -494,18 +494,19 @@ export const EVENT_TYPE_REGISTRY = {
   'pool.opened_for_contributions': {
     type: 'pool.opened_for_contributions',
     description:
-      'Pool opened for contributions → live (the contribution-window scheduler; the delimiter-reconciled name of the epic AC\'s pool.opened-for-contributions) (Story 7.1).',
+      'Pool opened for contributions → live (the delimiter-reconciled name of the epic AC\'s pool.opened-for-contributions) (Story 7.1). EMITTER: Story 7.12 — alert.mintAndOpenAlert, in the transaction that takes the cycle\'s alert live.',
     schema: pool.PoolOpenedForContributionsPayloadSchema,
   },
   'pool.closed': {
     type: 'pool.closed',
-    description: 'Pool contribution window closed → closed (Story 7.1).',
+    description:
+      'Pool contribution window closed → closed (Story 7.1). EMITTER: Story 7.12 — alert.closeCycleAlert, in the same transaction and at the same instant as alert.closed (the apps/jobs Day-15 sweep).',
     schema: pool.PoolClosedPayloadSchema,
   },
   'pool.settled': {
     type: 'pool.settled',
     description:
-      'Pool disbursed to the deceased\'s nominee accounts → settled (terminal; Epic 7/9 disbursement + reconciliation) (Story 7.1).',
+      'Every contribution of the pool has been checked against bank records → settled (terminal; the public word is "Verified"). Not a payout: members pay the nominee directly. EMITTER: Story 7.12 — alert.settleCycleIfReconciled, driven by the apps/jobs settle sweep.',
     schema: pool.PoolSettledPayloadSchema,
   },
   // ── Story 7.3 — cycle.* vocabulary (the pool spawn saga's CYCLE-stream events) ──
@@ -538,8 +539,8 @@ export const EVENT_TYPE_REGISTRY = {
   // These are DOMAIN LIFECYCLE events (the state-machine transitions), NOT the Story 5.1
   // AlertCategory notification payloads (contracts/src/alerts/alert.ts) — Story 8.8 dispatches
   // a notification when it OBSERVES the alert.published lifecycle event (D6). Story 8.1 emitted
-  // only frozen/published/live (the cycle-open path); alert.closed's emitter is Story 8.14,
-  // alert.settled is Epic 9's exclusive and remains UNEMITTED.
+  // only frozen/published/live (the cycle-open path); alert.closed's emitter is Story 8.14 and
+  // alert.settled's is Story 7.12.
   //
   // ⚠ An owner named here is an ASSERTION NOTHING VERIFIES. `alert.closed` sat in this registry
   // attributed to Story 8.9 for four stories with no emitter anywhere in the repository: 8.1
@@ -573,7 +574,7 @@ export const EVENT_TYPE_REGISTRY = {
   'alert.settled': {
     type: 'alert.settled',
     description:
-      'Reconciliation complete + disbursed → terminal (closed → settled) — the yellow → green flip (Epic 9 owns the emitter EXCLUSIVELY; Story 8.1 authors the reducer arm + registers the type).',
+      'Every pool of the cycle has been checked → terminal (closed → settled). Story 8.1 authored the reducer arm + registered the type. EMITTER: Story 7.12 — alert.settleCycleIfReconciled (the apps/jobs settle sweep), in the transaction that settles the cycle\'s last pool.',
     schema: alert.AlertSettledPayloadSchema,
   },
   // ── Story 8.4 — contribution.* WRITE vocabulary (the FIRST contribution.* event) ──

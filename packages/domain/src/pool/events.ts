@@ -67,8 +67,8 @@ const auditShape = {
   from_state: poolLifecycleStateSchema.nullable(),
   to_state: poolLifecycleStateSchema,
   // Freeform human-readable audit note — NOT a machine-matched enum; callers pass
-  // e.g. "cycle_freeze_commit:spawn", "cron:contribution_window_open",
-  // "cron:contribution_window_close", "disbursement:settled". Deliberately
+  // e.g. "cycle_freeze_commit:spawn", "cycle.frozen:cycle_open", "cron:close_of_cycle",
+  // "reconciliation:settled". Deliberately
   // unconstrained (the claim/events.ts trigger-field decision) — no bounded trigger
   // vocabulary is specified for pools, and constraining it would invent a rule the
   // ACs never asked for.
@@ -119,17 +119,17 @@ export const PoolSpawnedPayloadSchema = z
   })
   .strict();
 
-/** Pool opened for contributions → `live`. Owner: Epic 7 (the contribution-window
- *  scheduler). The delimiter-reconciled name `pool.opened_for_contributions` (see the
+/** Pool opened for contributions → `live`. EMITTER: Story 7.12 — `alert.mintAndOpenAlert`, in the alert's own
+ *  transaction (`pool/lifecycle.ts`). The delimiter-reconciled name `pool.opened_for_contributions` (see the
  *  PINNED SEAM header). */
 export const PoolOpenedForContributionsPayloadSchema = z.object({ ...auditShape }).strict();
 
-/** Pool contribution window closed → `closed`. Owner: Epic 7 (the window-close
- *  scheduler / manual close). */
+/** Pool contribution window closed → `closed`. EMITTER: Story 7.12 — `alert.closeCycleAlert`, beside
+ *  `alert.closed` and at the same instant (the Day-15 sweep). */
 export const PoolClosedPayloadSchema = z.object({ ...auditShape }).strict();
 
-/** Pool disbursed to the deceased's nominee accounts → `settled` (terminal). Owner:
- *  Epic 7/9 (disbursement + reconciliation). */
+/** Every contribution checked against bank records → `settled` (terminal; `2026-09-04-192`: ⛔ "paid out" — members pay
+ *  the nominee directly). EMITTER: Story 7.12 — `alert.settleCycleIfReconciled`, driven by the apps/jobs settle sweep. */
 export const PoolSettledPayloadSchema = z.object({ ...auditShape }).strict();
 
 // ── The pool-event vocabulary + the type→schema map (single source) ───────────

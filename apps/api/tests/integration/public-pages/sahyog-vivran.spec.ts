@@ -127,8 +127,8 @@ interface SeedSpec {
    * ⭐ Emit a `pool.settled` event this many days ago, IN ADDITION to `pool.closed`.
    *
    * ⚠ Exists for ONE regression (second-pass review, 2026-09-03): a drive that closed long ago and
-   * settled recently. `DRIVE_CLOSED_AT` takes the LATEST such event, so reading masking from it made
-   * a late settlement RESET the window and re-publish details that were already masked.
+   * settled recently. `DRIVE_CLOSED_AT` took the LATEST such event until Story 7.12, so reading masking from
+   * it made a late settlement RESET the window and re-publish details that were already masked.
    */
   settledDaysAgo?: number;
   /**
@@ -279,8 +279,8 @@ async function seedDrive(t: TestApp, spec: SeedSpec): Promise<{ pariwarId: strin
         [poolId, pariwarId, String(spec.closedDaysAgo ?? 2)],
       );
       // ⭐ The LATER settle event, when the fixture asks for one. Its whole purpose is to be NEWER
-      // than the close event, so `DRIVE_CLOSED_AT` (latest) and `DRIVE_MASKING_FROM` (earliest)
-      // disagree — which is exactly the condition the un-masking defect needed.
+      // than the close event: both `DRIVE_CLOSED_AT` (the earliest event too, since Story 7.12) and
+      // `DRIVE_MASKING_FROM` must keep answering with the CLOSE.
       if (spec.settledDaysAgo !== undefined) {
         await scopeTx.client.query(
           `INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id, occurred_at)
@@ -1574,6 +1574,21 @@ describe.skipIf(!hasDatabase)('public Sahyog Vivran route (:5433)', { timeout: 3
         }
       });
     }
+
+    it('Story 7.12 (AC7; DL7) — a Verified drive still shows the date it CLOSED, ⛔ the day it was marked checked', async () => {
+      const t = await createTestApp();
+      try {
+        const id = `P-2026-09-${randomUUID().slice(0, 6)}`;
+        const { pariwarId } = await seedDrive(t, { canonicalIdentifier: id, poolState: 'settled', closedDaysAgo: 9, settledDaysAgo: 1 });
+        const res = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, tokenFor(id)) });
+        const { drive } = res.json() as { drive: Record<string, unknown> };
+        expect(drive['driveStatus']).toBe('verified');
+        const daysAgo = (Date.now() - new Date(drive['closedAt'] as string).getTime()) / (24 * 60 * 60 * 1000);
+        expect(Math.round(daysAgo)).toBe(9);
+      } finally {
+        await teardown(t);
+      }
+    });
 
     it('⭐ a `live` drive renders NO close date and NO outcome — ⛔ never an estimate (AC3)', async () => {
       const t = await createTestApp();

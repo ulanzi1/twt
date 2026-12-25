@@ -13,7 +13,7 @@
 // the cycle-open trigger (alert/project.ts + apps/jobs) mints THIS alert and drives
 // it draft → frozen → published → live (the contribution window opens). `closed` is
 // emitted by Story 8.14's close-of-cycle sweep at FR-22's hard Day-15 boundary; `settled`
-// is Epic 9's exclusive (yellow → green flip) and remains UNEMITTED. The reducer arms for
+// by Story 7.12's settle sweep, with the cycle's last checked pool. The reducer arms for
 // all six states exist (alert/state.ts); Story 8.1 emitted only the first three.
 //
 // ── alerts.current_state is a READ-OPTIMIZATION CACHE, not the source of truth ──

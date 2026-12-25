@@ -1,7 +1,8 @@
 // Which drive is the family writing about? (Story 11b.4, MA14 — `#decision-2026-10-24-398`.)
 //
-// ⛔ NOT `nomineeConsole.resolveActiveNomineePool`: that resolver matches ONLY `live` pools, and authorship begins
-// AFTER the collection closes (Trap 2). Widening it would change Story 9.1's console for closed drives. This is a NEW
+// ⛔ NOT `nomineeConsole.resolveActiveNomineePool`: that one answers "where does this family's bank statement go?" — a `live` pool, or a
+// `closed` one still being checked (Story 7.12), ⛔ `settled` — while authorship begins AFTER the collection closes and does not end
+// when the drive is checked (Trap 2). This is a separate
 // resolver over its OWN states, with the same deterministic tie-break; it returns the match count and the HANDLER
 // logs `> 1`, as the console does.
 
@@ -20,8 +21,8 @@ import { pools } from '../schema/pools.js';
  *     rejected), against the UX's grief pacing.
  * ⛔ NEVER imported from, and never exported to, another surface's tuple (`-196` Consequence 2 — each surface declares
  * its own visible-state tuple; any may move alone). ⚠ Keyed on the POOL's own `closed`, ⛔ the cycle close (BigDev,
- * `-398` MA14). ⚠ INERT IN PRODUCTION TODAY: ⛔ no production code appends `pool.closed` (the Epic 7 window scheduler is
- * unbuilt), so this surface opens nowhere until a close producer ships (launch-gate Row 41).
+ * `-398` MA14). ⭐ 2026-12-26: Story 7.12 ships the producer of `pool.closed` (the Day-15 close,
+ * `alert.closeCycleAlert`), so this surface now opens by itself; launch-gate Row 41's other conditions still stand.
  */
 export const MEMORIAL_DRIVE_POOL_STATES = ['closed', 'settled'] as const;
 

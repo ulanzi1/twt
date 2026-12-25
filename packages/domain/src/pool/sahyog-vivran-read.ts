@@ -531,7 +531,7 @@ export async function readPublicSahyogVivran(
       driveClosedAt: DRIVE_CLOSED_AT(now),
       // ⭐⛔ **`driveMaskingFrom: DRIVE_MASKING_FROM(now)` STOOD HERE UNTIL STORY 11b.11.** It was a
       // SECOND, deliberately different instant — the EARLIEST close/settle event, the only instant a
-      // masking window may be measured from, kept apart from `DRIVE_CLOSED_AT` (the LATEST) because
+      // masking window may be measured from, kept apart from `DRIVE_CLOSED_AT` (then the LATEST; the earliest too since Story 7.12) because
       // a late `pool.settled` moving the latter forward would UN-MASK an already-masked drive.
       // ⇒ it is selected ⛔ no longer: this surface no longer decides masking (`2026-09-04-190`
       // cl.1/cl.4), and selecting an instant to feed a call that no longer happens is a computation

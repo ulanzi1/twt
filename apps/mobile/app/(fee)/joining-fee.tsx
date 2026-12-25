@@ -21,6 +21,8 @@
 // renewal status and the validity read (so either card disappears and the status screen shows the new date without a restart;
 // the `(renewal)/payment.tsx` precedent invalidates its own status) — and returns home.
 
+import { useState } from 'react'
+
 import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '@twt/i18n/react'
 import { Stack, useRouter } from 'expo-router'
@@ -59,7 +61,13 @@ export default function JoiningFeeScreen() {
   const queryClient = useQueryClient()
   const feeStatus = useVyawasthaShulkStatusQuery({ refetchOnMount: 'always' })
   const renewalStatus = useRenewalStatusQuery({ refetchOnMount: 'always' })
-  const introKey = joiningFeeIntroKey(freshData(feeStatus), freshData(renewalStatus))
+  // ⭐ 3.17a code review — the last line worked out from fresh answers STAYS while either read runs again, or fails: Home re-reads
+  // on return to the foreground (the UPI app) and the intro must not blink out under the member's thumb. ⛔ Never worked out from
+  // an old answer beside a new one (just after paying that read "You can pay it at any time").
+  const freshKey = joiningFeeIntroKey(freshData(feeStatus), freshData(renewalStatus))
+  const [heldKey, setHeldKey] = useState(freshKey)
+  if (freshKey !== null && freshKey !== heldKey) setHeldKey(freshKey)
+  const introKey = freshKey ?? heldKey
 
   async function onPaid(): Promise<void> {
     // Story 3.17 code review R6 — the same bounded wait as the signup step: ≤ ~2 s for Home's refetches, then home.

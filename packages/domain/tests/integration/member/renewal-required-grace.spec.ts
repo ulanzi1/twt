@@ -277,7 +277,9 @@ describe.skipIf(!hasDatabase)('Story 3.17a — the fee made required, and option
       expect(scopes).toEqual(reads);
       expect(opened.sort()).toEqual([badPayer, goodFree].sort());
       expect(r.switchReadFailed).toEqual([]); // the reader's own failure is the reader's to alarm
-      for (const m of [badFree, badLapsed, badLapsedNoP]) expect(['active', 'lapsed-unpaid']).toContain(await stateOf(m));
+      expect(await stateOf(badFree)).toBe('active');
+      expect(await stateOf(badLapsed)).toBe('lapsed-unpaid');
+      expect(await stateOf(badLapsedNoP)).toBe('lapsed-unpaid');
       expect(await count(badFree, 'member.grace_entered')).toBe(0);
       expect(await count(badPayer, 'member.valid_through_reached')).toBe(1); // the marker is kept
       expect(await count(badPayer, 'member.grace_entered')).toBe(0);
@@ -430,6 +432,42 @@ describe.skipIf(!hasDatabase)('Story 3.17a — the fee made required, and option
         expect((await tick(p, reader)).restoredPaid).toEqual([]);
       });
     }
+
+    // ⭐ 3.17a code review (`-647` item 1) — "paid through a date not yet reached" cannot see these; "paid since the grace began" does.
+    it('the date paid for has PASSED, or there is no anchor: a payment newer than the grace start still restores', async () => {
+      const p = randomUUID();
+      const lapsed = await free(p, 200, { state: 'lapsed-unpaid' });
+      const inGrace = await free(p, 200, { state: 'active-in-grace', graceEndsAt: daysAgo(1) });
+      const noAnchor = await free(p, 200, { state: 'lapsed-unpaid', identityVerifiedAt: null });
+      // The control: paid once, on joining day — BEFORE this grace began ⇒ ⛔ restored.
+      const oldPayment = await payer(p, 200, { state: 'lapsed-unpaid' });
+      for (const [i, m] of [lapsed, inGrace, noAnchor].entries()) await storePaymentOnly(p, m, `63000000000${i}`);
+      const later = addMembershipYears(new Date(), 3);
+      const r = await tick(p, required, later);
+      expect([...r.restoredPaid].sort()).toEqual([lapsed, inGrace, noAnchor].sort());
+      for (const m of [lapsed, inGrace, noAnchor]) {
+        expect(await stateOf(m)).toBe('active');
+        expect((await last(m)).event_type).toBe('member.vyawastha_shulk_paid');
+      }
+      expect(await count(inGrace, 'member.grace_expired')).toBe(0);
+      expect(await stateOf(oldPayment)).toBe('lapsed-unpaid');
+      expect(await count(oldPayment, 'member.vyawastha_shulk_paid')).toBe(1); // the seed's joining payment only
+    });
+
+    it('a payment from an EARLIER grace does not restore in a later one', async () => {
+      const p = randomUUID();
+      const m = await free(p, 200, { state: 'active-in-grace', graceEndsAt: daysAgo(1) });
+      await storePaymentOnly(p, m, '640000000001');
+      await tick(p, required);
+      expect(await stateOf(m)).toBe('active');
+      // Two years on: graced again (the payment's year has passed), then lapsed — the old receipt is older than THIS grace.
+      const later = addMembershipYears(new Date(), 2);
+      await tick(p, required, later);
+      expect(await stateOf(m)).toBe('active-in-grace');
+      await tick(p, required, addUtcDays(later, 91));
+      expect(await stateOf(m)).toBe('lapsed-unpaid');
+      expect((await tick(p, required, addUtcDays(later, 92))).restoredPaid).toEqual([]);
+    });
   });
 
   describe('AC10 — the fee optional again', () => {
@@ -474,6 +512,19 @@ describe.skipIf(!hasDatabase)('Story 3.17a — the fee made required, and option
       const r2 = await tick(p, optional);
       expect(r2.liftHeld).toEqual([]);
       expect([await stateOf(dead), await stateOf(removed)]).toEqual(['active', 'active']);
+    });
+
+    it('⭐ a removal committed between the guard and the lift’s append ⇒ the append is undone, held', async () => {
+      const p = randomUUID();
+      const m = await free(p, 200, { state: 'lapsed-unpaid' });
+      const r = await tick(p, optional, new Date(), {
+        beforeLiftAppend: async (id) => moderate(p, id, ['suspended', 'terminated']),
+      });
+      expect(r.liftHeld).toEqual([m]);
+      expect(r.lifted).toBe(0);
+      expect(await stateOf(m)).toBe('lapsed-unpaid');
+      expect(await count(m, 'member.fee_requirement_lifted')).toBe(0);
+      expect(await count(m, 'member.moderation.terminated')).toBe(1);
     });
 
     it('required → optional → required: a FRESH 90 days, ⛔ the old end', async () => {

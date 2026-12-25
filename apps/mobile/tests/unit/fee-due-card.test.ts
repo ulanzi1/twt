@@ -398,6 +398,59 @@ describe('the joining-fee screen', () => {
     expect(intro()).toEqual([])
   })
 
+  it('a LATER re-read in flight (the return from the UPI app) keeps the intro on screen', async () => {
+    mock.status.mockResolvedValue(fee())
+    mock.renewal.mockResolvedValue(LAPSED)
+    mock.intent.mockResolvedValue(INTENT)
+    app(createElement(JoiningFeeScreen))
+    await ready()
+    await waitFor(() => expect(intro()).toEqual(['fee_due.intro_lapsed']))
+    mock.status.mockImplementation(() => never<Status>())
+    mock.renewal.mockImplementation(() => never<Renewal>())
+    act(() => {
+      void client.refetchQueries({ queryKey: vyawasthaShulkStatusKey })
+      void client.refetchQueries({ queryKey: renewalStatusKey })
+    })
+    await waitFor(() => expect(client.getQueryState(renewalStatusKey)?.fetchStatus).toBe('fetching'))
+    expect(intro()).toEqual(['fee_due.intro_lapsed'])
+  })
+
+  it('a LATER re-read that FAILS keeps the intro on screen', async () => {
+    mock.status.mockResolvedValue(fee())
+    mock.renewal.mockResolvedValue(LAPSED)
+    mock.intent.mockResolvedValue(INTENT)
+    app(createElement(JoiningFeeScreen))
+    await ready()
+    await waitFor(() => expect(intro()).toEqual(['fee_due.intro_lapsed']))
+    mock.status.mockRejectedValue(new Error('down'))
+    mock.renewal.mockRejectedValue(new Error('down'))
+    await act(async () => {
+      await client.refetchQueries({ queryKey: vyawasthaShulkStatusKey })
+      await client.refetchQueries({ queryKey: renewalStatusKey })
+    })
+    await waitFor(() => expect([status(vyawasthaShulkStatusKey), status(renewalStatusKey)]).toEqual(['error', 'error']))
+    expect(intro()).toEqual(['fee_due.intro_lapsed'])
+  })
+
+  it('just paid, the renewal status answering first: ⛔ "You can pay it at any time" beside the old fee status', async () => {
+    mock.status.mockResolvedValue(fee())
+    mock.renewal.mockResolvedValue(LAPSED)
+    mock.intent.mockResolvedValue(INTENT)
+    app(createElement(JoiningFeeScreen))
+    await ready()
+    await waitFor(() => expect(intro()).toEqual(['fee_due.intro_lapsed']))
+    mock.status.mockImplementation(() => never<Status>())
+    mock.renewal.mockResolvedValue({ ...NONE, paid_through: '2027-12-31T00:00:00.000Z', days_until_lapse: 460 })
+    await act(async () => {
+      void client.refetchQueries({ queryKey: vyawasthaShulkStatusKey })
+      await client.refetchQueries({ queryKey: renewalStatusKey })
+      // The observers are told on a timer — without this the assertion reads the screen from before the new answer.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(client.getQueryState(vyawasthaShulkStatusKey)?.fetchStatus).toBe('fetching')
+    expect(intro()).toEqual(['fee_due.intro_lapsed'])
+  })
+
   it('paying from `fee_due`: the card is GONE on Home, ⛔ a restart', async () => {
     let paid = false
     mock.status.mockImplementation(async () => fee({ paid }))

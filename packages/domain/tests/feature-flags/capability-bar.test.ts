@@ -330,7 +330,11 @@ describe('governance_boundary.yaml golden hash', () => {
 // `2026-12-25-641` item 10, superseding `-526` item 2's warning. State, fallback default, owner, review date, cohort and `flipAuthority`
 // unchanged.
 // Prior hash: 66fdd54b83cc99ffc8b42bd229ebb575bf7deda62b7c0c33c43a25f23d4e9c1b.
-const EXPECTED_FLAG_DEFAULTS_HASH = 'bad75052f0f4409e75362b91aa1d3300c524810776d159e28e0a6606bbc014cb';
+// ⚖ UPDATED AGAIN by Story 3.17a's code review (2026-12-25) — `joining_fee_required`'s `description` ONLY (509 ≤ 512 characters, measured):
+// "(not if reported dead or removed)" added after "return to active" — `2026-12-25-647` item 2, BigDev's words; the rule is `-643`'s.
+// State, fallback default, owner, review date, cohort and `flipAuthority` unchanged.
+// Prior hash: bad75052f0f4409e75362b91aa1d3300c524810776d159e28e0a6606bbc014cb.
+const EXPECTED_FLAG_DEFAULTS_HASH = '8f7d78afd0cf491db2a1b1cb274fb7075186e8ba686c3f3ecfe3bfb06973897f';
 
 describe('FLAG_DEFAULTS golden hash', () => {
   it('matches the frozen hash — a seeded flag default cannot change unnoticed', () => {
@@ -419,7 +423,7 @@ describe('FLAG_DEFAULTS golden hash', () => {
     // What turning it on and off does to members, as BigDev confirmed it for the flags page (`2026-12-25-641` item 10), word for word. ⭐ Story
     // 3.17a CHANGED this deliberately: it replaces the warning of `-526` item 2, which stopped being true with that story.
     expect(flag?.description).toBe(
-      'Off (the default) = the joining fee is optional: a member may finish joining without paying (Story 3.17). On = the fee is required in this Pariwar: from the next nightly run, each member who has not paid for the year they are in has 90 days to pay, then lapses. Off again = members in grace or lapsed return to active. Use only the full state. Only the Super Admin may change it, one Pariwar at a time (Decision 2026-11-28-525 P4); a global version is a governance violation.',
+      'Off (the default) = the joining fee is optional: a member may finish joining without paying (Story 3.17). On = the fee is required in this Pariwar: from the next nightly run, each member who has not paid for the year they are in has 90 days to pay, then lapses. Off again = members in grace or lapsed return to active (not if reported dead or removed). Use only the full state. Only the Super Admin may change it, one Pariwar at a time (Decision 2026-11-28-525 P4); a global version is a governance violation.',
     );
     expect(flag!.description!.length).toBeLessThanOrEqual(512);
   });

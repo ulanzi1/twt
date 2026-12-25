@@ -142,6 +142,22 @@ describe('createJoiningFeeRequiredReader — statement order, memo and sink isol
     expect(alarms).toBe(1);
   });
 
+  it('a FAILING `SAVEPOINT` alarms once and is memoised — the Pariwar is ⛔ skipped unseen (3.17a code review)', async () => {
+    const { client, statements } = fakeClient(/^SAVEPOINT/);
+    const { resolve, calls } = resolver({ enabled: true });
+    let alarms = 0;
+    const reader = createJoiningFeeRequiredReader(AT, { resolve, onError: () => (alarms += 1) });
+    const p = ids.pariwarId(randomUUID());
+
+    // The tx is dead: `ROLLBACK TO` runs and fails or not; either way the candidate sees an error and the alarm has fired.
+    await expect(reader(TX, client, p)).rejects.toThrow();
+    expect(alarms).toBe(1);
+    await expect(reader(TX, client, p)).rejects.toThrow(`fake client: ${SAVEPOINT} failed`);
+    expect(alarms).toBe(1);
+    expect(calls).toHaveLength(0);
+    expect(statements[0]).toBe(SAVEPOINT);
+  });
+
   it('a non-Error rejection is wrapped, once, with its text', async () => {
     const { client } = fakeClient();
     const { resolve } = resolver({ failWith: 'plain string' });

@@ -110,8 +110,9 @@ export function createJoiningFeeRequiredReader(
     const key = String(pariwarId);
     let hit = memo.get(key);
     if (hit === undefined) {
-      await client.query('SAVEPOINT renewal_joining_fee_flag');
       try {
+        // ⭐ 3.17a code review — INSIDE the `try`: a SAVEPOINT that fails must alarm too, or the Pariwar is skipped unseen.
+        await client.query('SAVEPOINT renewal_joining_fee_flag');
         const decision = await resolve(tx, JOINING_FEE_REQUIRED_FLAG, pariwarId, { pariwarId: key }, at, false);
         await client.query('RELEASE SAVEPOINT renewal_joining_fee_flag');
         hit = { ok: true, required: decision.enabled === true };

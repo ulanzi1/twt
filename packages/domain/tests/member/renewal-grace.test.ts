@@ -88,8 +88,17 @@ describe('classifyRenewalCandidate — the whole table (AC4, AC4a)', () => {
   for (const [state, years] of Object.entries(TABLE)) {
     for (const [year, row] of Object.entries(years)) {
       it(`${state} · ${year}`, () => {
-        expect(FEES.map((fee) => classifyRenewalCandidate(state, YEARS[year]!, now, fee))).toEqual(row);
+        expect(FEES.map((fee) => classifyRenewalCandidate(state, YEARS[year]!, now, fee, false))).toEqual(row);
       });
     }
+  }
+
+  // ⭐ `-647` — paid since the grace began: restored whatever the year or the switch says.
+  for (const state of ['active-in-grace', 'lapsed-unpaid']) {
+    it(`${state} · paid since their grace began ⇒ restore on every year × switch row`, () => {
+      for (const year of Object.values(YEARS)) {
+        expect(FEES.map((fee) => classifyRenewalCandidate(state, year, now, fee, true))).toEqual(['restore', 'restore', 'restore']);
+      }
+    });
   }
 });

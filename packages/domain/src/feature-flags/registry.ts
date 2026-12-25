@@ -326,7 +326,7 @@ export const FLAG_DEFAULTS: Readonly<Record<string, FlagDefault>> = {
     // `canary` / `rollout` version whose cohort matches also turns it on (and one that matches nobody reads as optional, so it returns
     // members to active) — a rule for the person flipping it, ⛔ enforced here.
     description:
-      'Off (the default) = the joining fee is optional: a member may finish joining without paying (Story 3.17). On = the fee is required in this Pariwar: from the next nightly run, each member who has not paid for the year they are in has 90 days to pay, then lapses. Off again = members in grace or lapsed return to active. Use only the full state. Only the Super Admin may change it, one Pariwar at a time (Decision 2026-11-28-525 P4); a global version is a governance violation.',
+      'Off (the default) = the joining fee is optional: a member may finish joining without paying (Story 3.17). On = the fee is required in this Pariwar: from the next nightly run, each member who has not paid for the year they are in has 90 days to pay, then lapses. Off again = members in grace or lapsed return to active (not if reported dead or removed). Use only the full state. Only the Super Admin may change it, one Pariwar at a time (Decision 2026-11-28-525 P4); a global version is a governance violation.',
     flipAuthority: 'super_admin',
   },
   // Story 13.3b (QB2 A — author-admitted by Decision `2026-12-08-563` item 2; ATTESTED by `2026-12-08-564` Q3 A: "Attested; a Super

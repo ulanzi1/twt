@@ -67,8 +67,9 @@ export interface VyawasthaShulkHandlerTestHooks {
 
 /** Story 3.17a (AC6) — a payment by EITHER route returns a member in one of these to `active`. */
 const RESTORABLE_STATES = new Set<memberDomain.MemberLifecycleState>(['active-in-grace', 'lapsed-unpaid']);
-/** Story 3.17a (AC6) — states before a first `active`: the member's own payment reference typed again is the same joining payment. */
-const JOINING_STATES = new Set<memberDomain.MemberLifecycleState>(['pending-fee', 'lock-in', 'pending-valid']);
+/** Story 3.17a (AC6) — states before a first `active`: the member's own payment reference typed again is the same joining payment.
+ * ⭐ Code review: `pending-kyc` too — a Confirm there stores the receipt and answers `outstanding: ['kyc']`. */
+const JOINING_STATES = new Set<memberDomain.MemberLifecycleState>(['pending-kyc', 'pending-fee', 'lock-in', 'pending-valid']);
 /** Story 3.17a (AC6) — tries of the restoring append against a stream race before the nightly run is left to repair it. */
 const RESTORE_APPEND_TRIES = 3;
 
@@ -374,21 +375,26 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
 
         // Fire-and-forget audits, AFTER ok2 — NO PII (masked UTR + amount; the snapshot is non-PII).
         //
-        // `paid`  — fires iff a NEW receipt was persisted in this request (= !idempotent). The
-        //   `!idempotent || lockInEntered` original condition was wrong: it fired even when idempotent
-        //   and the member was already in lock-in (LOCK_IN_OR_PAST path), but no new receipt was
-        //   written. Correct axis: "was a new receipt row inserted?"
+        // `paid`  — fires iff a NEW receipt was persisted in this request (= !idempotent), ⭐ or this
+        //   request returned the member to `active` (Story 3.17a code review: a re-confirm that repairs a
+        //   lost event moves them — AC6). The `!idempotent || lockInEntered` original condition was wrong:
+        //   it fired even when idempotent and the member was already in lock-in (LOCK_IN_OR_PAST path).
+        //   UTR and amount are the STORED receipt's (a same-`tr` retry may carry a different UTR).
         //
         // `lock_in_entered` — fires iff projectMemberState was actually called for that event this
         //   request (lockInEnteredEventEmitted). The `!idempotent` original condition had two bugs:
         //   (1) suppressed the audit on policy-503 re-confirms where events WERE emitted (idempotent=true
         //       because same tr, but lock_in_entered happened for the first time); (2) fired spuriously
         //   on already-locked-in fresh-tr confirms (idempotent=false but LOCK_IN_OR_PAST, no events).
-        if (!idempotent) {
+        if (!idempotent || restored) {
           emitAuthAudit(deps, request, 'member_vyawastha_shulk.paid', {
             actorId: memberIdStr,
             pariwarId: pariwarIdStr,
-            context: { masked_utr: maskUtr(body.utr), amount_inr: amountInr, ...(restored ? { kind: 'renewal' } : {}) },
+            context: {
+              masked_utr: maskUtr(receiptView.utr),
+              amount_inr: receiptView.amountInr,
+              ...(restored ? { kind: 'renewal' } : {}),
+            },
           });
         }
         if (lockInEnteredEventEmitted && lockInDaysAtJoin !== undefined) {

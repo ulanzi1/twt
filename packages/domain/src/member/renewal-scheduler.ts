@@ -18,11 +18,12 @@
 //      this tick's reads and its append); ⭐ Story 3.14a (DL1 A, `-589` / `-590`) KEEPS the answer it reads — whether a death
 //      report STANDS for the member (the claim module's ONE predicate) — and uses it ONLY for the reminders and the lift below;
 //      (c) the CURRENT state, replayed unbounded; (d) the membership year UNBOUNDED (`getMembershipYear(…, null)` — ⛔ as of `now`: a payment committed after the tick started has
-//      `paid_at` > `now`); then, in Story 3.17a's order (AC4a): (1) paid but still in grace or lapsed (`now < P`) ⇒
-//      RESTORED — the event a payment should have written was lost (AC6a), whatever the switch says; (2) the Day-0 marker
+//      `paid_at` > `now`); then, in Story 3.17a's order (AC4a): (1) paid but still in grace or lapsed (`now < P`, or a
+//      receipt newer than the latest `grace_entered` — `-647`) ⇒ RESTORED — the event a payment should have written was lost (AC6a), whatever the switch says; (2) the Day-0 marker
 //      `member.valid_through_reached` once per P (a fact, before the switch — 3.17 DL7; paid members only); (3) the switch —
 //      unreadable ⇒ stop, the marker kept; (4) the fee OPTIONAL ⇒ a member in grace or lapsed is LIFTED back to `active`
-//      (`-642` PQ2 A), decided from the STATE, except one reported dead or removed (`-643`); (5) the fee REQUIRED ⇒ re-classify, at
+//      (`-642` PQ2 A), decided from the STATE, except one reported dead or removed (`-643`; removal is read again after the
+//      append, so one committed in between undoes it); (5) the fee REQUIRED ⇒ re-classify, at
 //      most ONE transition — `grace_entered` with its recorded end / `grace_expired` at the effective end (`renewal-grace.ts`) — and
 //      the reminders, for a member in grace, on the IST date of B + 30 / 60 / 75 / 89, where B = the effective end − 91 d (on-time
 //      grace ⇒ B = P) — ⭐ EXCEPT for a member whose death report stands (Story 3.14a): a reminder due that day is NOT
@@ -128,7 +129,8 @@ export interface RenewalTickResult {
   /** ⭐ Story 3.19 — `active`, never paid, the fee OPTIONAL (3.17a: a required fee starts their grace instead). ⛔ alarmed. */
   neverPaid: string[];
   /**
-   * ⭐ Story 3.17a (AC6a, DL10 A) — in grace or lapsed although paid through a date not yet reached: the event of a stored payment was
+   * ⭐ Story 3.17a (AC6a, DL10 A; `-647`) — in grace or lapsed although paid through a date not yet reached, or paid since their grace
+   * began: the event of a stored payment was
    * lost, and this tick appended it (was 3.19's `paidInGrace`, which only counted them). Alarmed — it signals a failed append.
    */
   restoredPaid: string[];
@@ -205,6 +207,11 @@ export interface RenewalTickOptions {
    * candidate's transaction (outside it), so a test can commit a payment or a confirmation in exactly that window.
    */
   readonly afterPreClassify?: (memberId: string) => Promise<void>;
+  /**
+   * ⚠ TEST SEAM (3.17a code review) — production passes NOTHING. Runs INSIDE the candidate's transaction, after the lift's two
+   * guards passed and BEFORE its append, so a test can commit a removal in exactly that window.
+   */
+  readonly beforeLiftAppend?: (memberId: string) => Promise<void>;
   /** `SET LOCAL lock_timeout` for the scan and per candidate (ms). */
   readonly lockTimeoutMs?: number;
   /** `SET LOCAL statement_timeout` for the scan and per candidate (ms). */
@@ -227,6 +234,33 @@ export interface RenewalScanRow {
   readonly lockInRows: readonly LockInEnteredRow[];
   readonly identityVerifiedAt: Date | null;
   readonly payments: readonly MembershipPayment[];
+  /** ⭐ 3.17a code review (`-647`) — in grace or lapsed with a receipt newer than their latest `grace_entered`; false for `active`. */
+  readonly paidSinceGrace: boolean;
+}
+
+/**
+ * ⭐ Story 3.17a code review (`2026-12-25-647` item 1) — TRUE when a stored payment is newer than the member's LATEST
+ * `member.grace_entered`. A payment made since the grace began returns a member to `active`; one still in grace or lapsed
+ * despite it has lost that event. It catches what "paid through a date not yet reached" cannot: the date passed before this
+ * run, or there is no anchor. No `grace_entered` ⇒ FALSE. The ONE definition: the scan and the candidate's own read use it.
+ * `member` / `pariwar` are column references or bind placeholders — never values.
+ */
+function paidSinceGraceSql(member: string, pariwar: string): string {
+  return `EXISTS (
+    SELECT 1 FROM vyawastha_shulk_receipts r2
+     WHERE r2.member_id = ${member} AND r2.pariwar_id = ${pariwar}
+       AND r2.paid_at > (SELECT eg.occurred_at FROM events_log eg
+                          WHERE eg.stream_id = ${member} AND eg.event_type = 'member.grace_entered'
+                          ORDER BY eg.event_version DESC LIMIT 1))`;
+}
+
+/** The candidate's own read of `paidSinceGraceSql`, under the intake key. */
+async function readPaidSinceGrace(client: pg.PoolClient, pariwarId: string, memberId: string): Promise<boolean> {
+  const { rows } = await client.query<{ paid_since_grace: boolean }>(
+    `SELECT ${paidSinceGraceSql('$1::uuid', '$2::uuid')} AS paid_since_grace`,
+    [memberId, pariwarId],
+  );
+  return rows[0]!.paid_since_grace;
 }
 
 /** Positive safe integer, or a RangeError naming the option (the values are interpolated into `SET LOCAL`). */
@@ -256,6 +290,8 @@ function toISTDateString(date: Date): string {
  * NULLs). Returns the raw inputs — the fold is
  * TypeScript's. Its own `BEGIN READ ONLY` transaction with `SET LOCAL lock_timeout` / `statement_timeout` / `jit = off`
  * (3.14 R1-P1 and its Debug Log: 45 ms with JIT off vs 571 ms with it); a bound reached THROWS and releases the connection.
+ *
+ * ⭐ 3.17a code review (`-647`): a row in grace or lapsed also carries `paid_since_grace` (a boolean, `paidSinceGraceSql`).
  *
  * ⭐ DELIBERATE (checklist family 9; 3.14 R1-P4's shape) — this scan bypasses the per-Pariwar tenant check on purpose: it reads
  * EVERY Pariwar's `members`, `events_log`, `member_kyc_profiles` and `vyawastha_shulk_receipts` on the service login (BYPASSRLS
@@ -287,6 +323,7 @@ export async function selectRenewalCandidates(
     identity_verified_at: Date | null;
     paid_at: Date[] | null;
     receipt_ids: string[] | null;
+    paid_since_grace: boolean;
   };
   const client = await pool.connect();
   let rows: Row[];
@@ -300,7 +337,10 @@ export async function selectRenewalCandidates(
       `SELECT m.member_id, m.pariwar_id, m.state::text AS state,
               li.lock_in_at, li.lock_in_versions,
               k.identity_verified_at,
-              rc.paid_at, rc.receipt_ids
+              rc.paid_at, rc.receipt_ids,
+              CASE WHEN m.state = 'active' THEN false
+                   ELSE ${paidSinceGraceSql('m.member_id', 'm.pariwar_id')}
+              END AS paid_since_grace
          FROM members m
          LEFT JOIN member_kyc_profiles k ON k.member_id = m.member_id AND k.pariwar_id = m.pariwar_id
          LEFT JOIN LATERAL (
@@ -357,6 +397,7 @@ export async function selectRenewalCandidates(
       lockInRows: at.map((occurredAt, i) => ({ occurredAt, eventVersion: Number(versions[i]) })),
       identityVerifiedAt: r.identity_verified_at,
       payments: paid.map((paidAt, i) => ({ paidAt, receiptId: rid[i]! })),
+      paidSinceGrace: r.paid_since_grace,
     };
   });
 }
@@ -366,7 +407,8 @@ export type FeeSwitch = 'required' | 'optional' | 'unreadable';
 
 /**
  * What a member needs from the tick (Story 3.19 AC6; Story 3.17a AC4 / AC4a):
- *   · `restore`           in grace or lapsed although paid through a date not yet reached — append the lost payment event;
+ *   · `restore`           in grace or lapsed although paid through a date not yet reached, or paid since their grace began
+ *                         (`-647`) — append the lost payment event;
  *   · `lift`              the fee is optional and the member is in grace or lapsed — back to `active` (guards inside the transaction);
  *   · `due`               the marker, a transition or a reminder may be owed;
  *   · `not-due`           an `active` member paid ahead;
@@ -392,11 +434,17 @@ export type RenewalClassification =
  * the year is looked at (else a member with no year, or in their first one, would never be lifted). Called with `'unreadable'` it gives
  * exactly the answers that do not need the switch.
  */
-export function classifyRenewalCandidate(state: string, year: MembershipYear, now: Date, fee: FeeSwitch): RenewalClassification {
+export function classifyRenewalCandidate(
+  state: string,
+  year: MembershipYear,
+  now: Date,
+  fee: FeeSwitch,
+  paidSinceGrace: boolean,
+): RenewalClassification {
   const p = year.paidThrough;
   if (state !== 'active') {
     // `active-in-grace` / `lapsed-unpaid` — the scan and the in-transaction guard admit no other state.
-    if (p !== null && now.getTime() < p.getTime()) return 'restore';
+    if (paidSinceGrace || (p !== null && now.getTime() < p.getTime())) return 'restore';
     if (fee === 'optional') return 'lift';
     // A paid member in grace keeps their transaction: it logs the skip, as it did before 3.17a.
     if (fee === 'unreadable') return state === 'active-in-grace' && p !== null ? 'due' : 'switch-unreadable';
@@ -503,7 +551,7 @@ export async function runRenewalLifecycleTick(
   const due: RenewalScanRow[] = [];
   for (const row of scanned) {
     const known = switches.get(row.pariwarId);
-    const c = classifyRenewalCandidate(row.state, deriveMembershipYear(row), now, known?.fee ?? 'unreadable');
+    const c = classifyRenewalCandidate(row.state, deriveMembershipYear(row), now, known?.fee ?? 'unreadable', row.paidSinceGrace);
     if (c === 'no-anchor') result.noAnchor.push(row.memberId);
     else if (c === 'never-paid') result.neverPaid.push(row.memberId);
     else if (c === 'due' || c === 'lift' || c === 'restore') due.push(row);
@@ -544,13 +592,14 @@ export async function runRenewalLifecycleTick(
         const year = await getMembershipYear(tx, pariwarId, memberId, null);
         const paidThrough = year.paidThrough;
         // (e) Re-classify under the key — first the answers that do NOT need the switch.
-        const beforeSwitch = classifyRenewalCandidate(state, year, now, 'unreadable');
+        const paidSinceGrace = state !== 'active' && (await readPaidSinceGrace(client, c.pariwarId, c.memberId));
+        const beforeSwitch = classifyRenewalCandidate(state, year, now, 'unreadable', paidSinceGrace);
 
-        // (1) ⭐ Story 3.17a (AC6a, DL10 A) — paid through a date not yet reached, but still in grace or lapsed: the payment is stored
-        // and its event is missing. Append it, whatever the switch says and even if it cannot be read.
+        // (1) ⭐ Story 3.17a (AC6a, DL10 A; `-647`) — paid through a date not yet reached, or since their grace began, but still in
+        // grace or lapsed: the payment is stored and its event is missing. Append it, whatever the switch says and even if it cannot be read.
         if (beforeSwitch === 'restore') {
           const receipt = await getLatestReceipt(tx, pariwarId, memberId);
-          if (receipt === null) throw new Error('renewal restore: the member is paid through a future date but no receipt was read');
+          if (receipt === null) throw new Error('renewal restore: the member has paid but no receipt was read');
           await projectMemberState(client, {
             memberId,
             pariwarId,
@@ -599,11 +648,13 @@ export async function runRenewalLifecycleTick(
           return 'done';
         }
 
-        const cls = classifyRenewalCandidate(state, year, now, feeRequired ? 'required' : 'optional');
+        const cls = classifyRenewalCandidate(state, year, now, feeRequired ? 'required' : 'optional', paidSinceGrace);
         // (4) ⭐ Story 3.17a (AC10; `-642` PQ2 A, `-643`) — the fee is optional: grace and lapse end, except for a member reported dead or
         // removed (they stay as they are until found alive or restored). A SUSPENDED member IS lifted.
         if (cls === 'lift') {
           if (deathReported || (await isMemberRemoved(tx, pariwarId, memberId))) return 'lift-held';
+          if (opts.beforeLiftAppend) await opts.beforeLiftAppend(c.memberId);
+          await client.query('SAVEPOINT renewal_lift');
           await projectMemberState(client, {
             memberId,
             pariwarId,
@@ -611,6 +662,15 @@ export async function runRenewalLifecycleTick(
             payload: { from_state: state, to_state: 'active', trigger: 'fee_requirement_lifted', actor: 'system' },
             actorId: null,
           });
+          // ⭐ 3.17a code review — moderation does ⛔ take the intake key, so a removal can commit between the check above and
+          // the append. Read AGAIN after it: a removal the append's version counted is visible now (a later one conflicts on
+          // the version). Removed ⇒ undo the append (`-643`).
+          if (await isMemberRemoved(tx, pariwarId, memberId)) {
+            await client.query('ROLLBACK TO SAVEPOINT renewal_lift');
+            await client.query('RELEASE SAVEPOINT renewal_lift');
+            return 'lift-held';
+          }
+          await client.query('RELEASE SAVEPOINT renewal_lift');
           result.lifted += 1;
           return 'done';
         }

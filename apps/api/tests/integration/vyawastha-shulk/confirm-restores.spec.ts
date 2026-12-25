@@ -12,7 +12,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { claim as claimDomain, ids, member as memberDomain } from '@twt/domain';
+import { claim as claimDomain, ids, member as memberDomain, withPariwarScope } from '@twt/domain';
 import { seedMembershipYearMember, type MembershipYearSeedOptions } from '@twt/domain/src/test-utils/membership-year-seed.js';
 import type { FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -139,6 +139,9 @@ describe.skipIf(!hasDatabase)('Story 3.17a — the joining Confirm restores a me
     expect(await stateOf(m)).toBe('active');
     expect((await renewals(m)).map((e) => e.payload['utr'])).toEqual([utr]);
     expect(await receipts(m)).toEqual([utr]);
+    // ⭐ Code review — the move is audited, with the STORED reference (⛔ the one typed on the retry).
+    expect(paidAudits(m)).toHaveLength(1);
+    expect(paidAudits(m)[0]!.context).toEqual({ masked_utr: `****${utr.slice(-4)}`, amount_inr: 110, kind: 'renewal' });
   });
 
   it('the same `tr` of an OLD payment (P already past), lapsed ⇒ 200 as before, ⛔ restored', async () => {
@@ -159,6 +162,27 @@ describe.skipIf(!hasDatabase)('Story 3.17a — the joining Confirm restores a me
       expect(res.status).toBe(200);
       expect((res.body['receipt'] as Json)['utr']).toBe(utr);
       expect(await stateOf(m)).toBe('active');
+      expect(await receipts(m)).toEqual([utr]);
+      expect(paidAudits(m)).toHaveLength(1);
+      expect(paidAudits(m)[0]!.context).toMatchObject({ kind: 'renewal' });
+    });
+
+    it('own, still `pending-kyc` (the first Confirm answered `outstanding`) ⇒ a re-confirm, ⛔ "already used"', async () => {
+      const m: M = { memberId: randomUUID(), pariwarId: randomUUID() };
+      await withPariwarScope(t.pool, m.pariwarId, async (_tx, client) => {
+        await memberDomain.projectMemberState(client, {
+          memberId: ids.memberId(m.memberId),
+          pariwarId: ids.pariwarId(m.pariwarId),
+          eventType: 'member.signup_initiated',
+          actorId: m.memberId,
+          payload: { from_state: null, to_state: 'pending-kyc', trigger: 'signup', actor: 'member' },
+        });
+      });
+      const utr = nextUtr();
+      const first = await confirm(m, newTr(m), utr);
+      expect([first.status, first.body['outstanding']]).toEqual([200, expect.arrayContaining(['kyc'])]);
+      expect(await stateOf(m)).toBe('pending-kyc');
+      expect((await confirm(m, newTr(m), utr)).status).toBe(200);
       expect(await receipts(m)).toEqual([utr]);
     });
 

@@ -590,6 +590,20 @@ browser pass of the changed screens.*
 *A consequence of the DL10 read patch: a Pariwar Admin who closed a claim can no longer read it once the district has a second active
 District Admin.*
 
+*Appended 2026-12-25:* that sentence is too narrow. A Pariwar Admin can read a claim only while the district has exactly ONE active
+District Admin and that person raised or re-opened the doubt; losing that District Admin (disabled, removed, replaced) ends the read
+too. No screen lists a closed claim for a Pariwar Admin, before or after the patch.
+
+*Browser pass of the changed screens, 2026-12-25 (made-up data; Chrome on the Mac; sign-in by a cookie helper; a fresh throwaway
+database, removed after). Seen: a Pariwar Admin's close in a row ⇒ the row goes, the done line stays and holds the focus; a lost reply
+on the close ⇒ the row stays with its check and ⛔ "could not be recorded", the check says it was already recorded; a failed list
+refresh ⇒ rows and a half-typed note kept, the error above them; a refused claim's close form ⇒ the first sentence only; the read of a
+closed claim 200, then 403 (⛔ names) once a second District Admin exists; a District Admin's lost reply on the release ⇒ "has been let
+through" alone, ONE release row. Lost replies and the failed read were FAULTS INJECTED by replacing `window.fetch`. ⚠ FOUND AND FIXED:
+a held row moved to the BOTTOM of the list after a lost reply — it now keeps its place (one new admin leg, red on the unfixed route;
+admin suite 3,137). ⛔ Not shown: the re-open form's lost reply, the approval and helpline screens, a screen reader, a production build.
+`ci:local` was NOT re-run after this fix.*
+
 ## Dev Notes
 
 ### Traps
@@ -935,3 +949,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
 | 2.0 | 2026-12-25 | BUILT via `bmad-dev-story`: Tasks 1–8. Migrations `0249`–`0251`, catalog 77 → 78, events 41 → 43. Rebased onto `b340da8be`. Browser pass run; its one finding fixed. Status `in-progress` → `review`. |
 | 2.1 | 2026-12-25 | Code review (`b340da8be...cfc8d8a7f`, production code): 10 patches, 8 dismissed; all applied; the live-DB legs run and passing. Status `review` → `done` (REVIEW complete, ⛔ landed). `ci:local` ⛔ green (Review Findings). |
 | 2.2 | 2026-12-25 | The author-written staff lines read and approved by BigDev (`2026-12-25-635`, dated line); two comments that called them unapproved or approved early are corrected. |
+| 2.3 | 2026-12-25 | Browser pass of the review's screen changes; one fault in the review's own patch found (a held row jumped to the bottom) and fixed. |

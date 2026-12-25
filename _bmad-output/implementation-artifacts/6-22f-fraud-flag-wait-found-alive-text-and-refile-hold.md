@@ -4,7 +4,7 @@ baseline_commit: 2cbb938de
 
 # Story 6.22f: A flagged claim waits at every approval until a District Admin records a finding or confirms the death is real; a family whose claim is closed because the member is alive is texted once; a new claim for a member found innocent is held at filing
 
-Status: done
+Status: review
 
 <!-- v1.1 — VALIDATED 2026-12-25 (`bmad-create-story validate 6.22f`): rebased onto `origin/main` `2cbb938de` (13.6 landed; ⛔ file this
 story reads in `claim/`, `modules/claims/`, `contracts/src/claims/`, the jobs sweep, claim-verification or mobile changed), 21 findings
@@ -359,6 +359,10 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
    refused by the flag writes nothing (the escalated row stays live). Order: after the membership check, before the
    final-only conjuncts (an existing earlier refusal keeps its code — a claim missing a certificate AND flagged answers the certificate
    first; one order leg).
+   - *Appended 2026-12-25 (code review round 2, CR2-D1; the words — `2026-12-25-635`, dated line, its lines 58–60):* the 409's
+     details are no longer always `{ reason: 'flag_open' }`. Where the district's only District Admin raised the doubt or opened it
+     again (DL10's rule) the reason is `flag_open_no_district_admin`, and after a re-open the details also carry `reopened_at`. The
+     message is one of four approved sentences, by those two facts. The claim still WAITS in every case; nothing else of AC1 changed.
 2. **The wait ends.** After `death_confirmed` the claim passes the conjunct and approves through every other conjunct unchanged (one
    leg at P1, one at a final site). After `found_innocent` / `found_guilty` the flag is ⛔ open (a pure-function leg — such a claim is
    closed by its finding, so it never reaches approval). A claim with ⛔ flag is unaffected (existing approval specs pass UNEDITED).
@@ -616,6 +620,144 @@ into the section when confirmed from its row. ⛔ `ci:local` not re-run. ⚠ The
 confirmed on") are the author's, ⛔ approved yet.*
   *Appended 2026-12-25:* both APPROVED by BigDev (*"fine"* — `2026-12-25-638`, dated line).
 
+#### Code review round 2 — 2026-12-25, the whole branch `b340da8be...f5f27cb5c`
+
+Chunked A (`packages/domain`, `packages/events`, `scripts`; 4,318 diff lines), B (`apps/api`, `packages/contracts`, `apps/jobs`; 2,673),
+C (`apps/admin`, `apps/mobile`, `packages/i18n`, `friction-budget.md`; 2,926); three layers on each, run in parallel, all read-only.
+Five of the nine reviewers were cut off by a usage limit and resumed; all nine reported. Each finding below was checked by reading the
+code at `f5f27cb5c`; none was reproduced by running, and no test, build or database command was run in this review.
+1 decision (BigDev's, not the Panel's — staff words), 16 patches (4 medium, 12 low), 6 deferred (`6.22f-CR2-W1`..`W6`), 48 dismissed.
+No high finding.
+
+- [x] [Review][Decision] CR2-D1 (low; blind+auditor) The approvers' line "Waiting — a District Admin must record a finding or confirm the death is real." (`-635` line 4, also the 409's message) is shown in two cases where it is not true. (a) A claim flagged AFTER approval or settlement: the verifier console mounts the line on every claim and `fraudFlagBlockedReason` reads only the flag, so an approved claim reads "Waiting" though `-637` Q1 A lets nothing wait there. (b) The DL10 case: the district's only District Admin raised the doubt, so no District Admin can record the finding or confirm the death — the Pariwar Admin or the Super Admin must. Both need words that are not approved yet, so they are not a patch [apps/admin/src/modules/claim-verification/FraudFlagLine.tsx:16; apps/api/src/modules/claims/fraud-flag-closure-required-message.ts:13] — RESOLVED: the three lines APPROVED (`2026-12-25-635`, dated line, its lines 58–60) and BUILT (the round-3 block below)
+- [x] [Review][Patch] CR2-P1 (medium; edge+auditor; checklist family 3 REAL GAP) A Pariwar Admin can read an investigation they can no longer close: the read admits a close-key-only viewer on `readPariwarAdminMayClose`, which has no "the flag is open" term (the work-list has it). Where the district's only District Admin raised the doubt and someone else ended it, the Pariwar Admin still gets every step's actor, date, finding kind and proof (notes withheld). Admit on an OPEN flag and `readPariwarAdminMayClose`; the look-back arm covers their own confirmations. One route leg [apps/api/src/modules/claims/claims.fraud-investigation.handlers.ts:423] — APPLIED; its live-database legs ⛔ run yet
+- [x] [Review][Patch] CR2-P2 (low; auditor) The close tells a Pariwar Admin the investigation status of ANY claim in the Pariwar: `not_flagged` / `already_found` / `already_closed` are refused before the DL10 rule. Each probe needs the step-up and is audited. For `closingAs: 'pariwar_admin'` apply the DL10 rule before the status refusals. One leg [packages/domain/src/claim/fraud-investigation-persist.ts:590] — APPLIED; its live-database legs ⛔ run yet
+- [x] [Review][Patch] CR2-P3 (medium; edge) A close refused IN WORDS inside a Pariwar Admin's row (`district_admin_available`, `already_closed`, `already_found`) is not held: the refresh drops the row, and the refusal, the row and the focus go with it; nothing says why. A successful background refresh drops a row with a half-typed note the same way. Hold a row while its panel shows a refusal or is open [apps/admin/src/routes/FraudInvestigationsRoute.tsx:101] — FIXED
+- [x] [Review][Patch] CR2-P4 (medium; edge) The release form's note allows 2,000 characters; the route's body caps it at 1,000 (`CORRECTION_CLOSURE_NOTE_MAX_CHARS`). A longer note answers 400 and the screen says "This could not be recorded just now. Reload the page…", for ever. Use the contract's cap [apps/admin/src/modules/claim-verification/RefileHoldRelease.tsx:68] — FIXED
+- [x] [Review][Patch] CR2-P5 (medium; edge) After the certificate is accepted on the same console page, the close form still says "The death certificate must be accepted first." with its button disabled: the certificate review refreshes the packet, the declaration and the history, not the investigation read, and a disabled button can start no refresh. Refresh the investigation read there too [apps/admin/src/api/hooks.ts:2876] — FIXED
+- [x] [Review][Patch] CR2-P6 (low; edge+blind) Hiding the investigation panel unmounts the close and re-open forms (the finding form keeps its state in the panel): a write in flight loses its done line, a step-up hold is dropped, a lost response loses its "check" and its step id, and the parent's busy flag stays set, so a work-list row stays held and then goes without a word. Disable the disclosure while a step is busy, and clear the busy flag on unmount [apps/admin/src/modules/claim-verification/FraudInvestigationPanel.tsx:198] — FIXED
+- [x] [Review][Patch] CR2-P7 (low; blind+edge) A 4xx with no words of its own and not a 403 (400, 401, 429, an unknown 409) is treated as a lost response: "check" is offered, the note is locked and so are the other acts on the claim, though nothing was written. Treat a 4xx as not recorded: the existing generic line, the form left editable, no "check" [apps/admin/src/modules/claim-verification/FraudFlagStepForm.tsx:25] — FIXED
+- [x] [Review][Patch] CR2-P8 (low; auditor+edge) The original flagger who re-opens the doubt (AC15 allows it) is shown "…You can still record a finding." beside "You flagged this claim, so someone else must record the finding…", with no finding form: the server answers `can_record_finding: false` for the flagger. Show the second sentence only when `can_record_finding` is true. A part of an approved line (`-635` line 13) shown alone — for BigDev to read [apps/admin/src/modules/claim-verification/FraudInvestigationPanel.tsx:242] — FIXED
+- [x] [Review][Patch] CR2-P9 (low; blind+auditor) "Recorded: the death is real. The claim no longer waits." is said after a close on a refused, closed, approved or settled claim (round 1's patch fixed the form's intro only). On those states say the first sentence only. A part of an approved line shown alone — for BigDev to read [apps/admin/src/modules/claim-verification/FraudFlagStepForm.tsx:85] — FIXED
+- [x] [Review][Patch] CR2-P10 (low; auditor; checklist family 13 (d) REAL GAP) After a lost response, once the refresh shows the step recorded, the false "could not be recorded" alert is removed without a word and what is left (the check's help; the release's "has been let through") is in no live region and takes no focus: a screen-reader user's last announcement stays the false one. Give both lines `role="status"` [apps/admin/src/modules/claim-verification/FraudFlagStepForm.tsx:155; RefileHoldRelease.tsx:52] — FIXED
+- [x] [Review][Patch] CR2-P11 (low; auditor+edge+blind; family 13 (d)) The panel keeps its done lines as bare strings, so a second identical result (a second release from the same panel; a second close after a re-open) changes no state: no focus move, no announcement. Keep them as objects, as the work-list does [apps/admin/src/modules/claim-verification/FraudInvestigationPanel.tsx:124] — FIXED
+- [x] [Review][Patch] CR2-P12 (low; edge+blind) Two 403s read wrongly: an in-row panel whose read is refused says "could not be loaded just now" (the row is stale; the refusal words exist), and after a refresh answers 403 the open-by-id box stays beside "Only a District Admin or a Pariwar Admin can see this list." [apps/admin/src/modules/claim-verification/FraudInvestigationPanel.tsx:209; apps/admin/src/routes/FraudInvestigationsRoute.tsx:122] — FIXED
+- [x] [Review][Patch] CR2-P13 (low; auditor) A Pariwar Admin with several rows gets identically named disclosure buttons ("Show the investigation — Investigation — is the member alive?"). Name each as the Open button is named (state and filed date, existing words) [apps/admin/src/modules/claim-verification/FraudInvestigationPanel.tsx:193] — FIXED
+- [x] [Review][Patch] CR2-P14 (low; blind) The helpline's "cannot be filed yet" card is cleared only when a claim goes through: after the District Admin's release, a resubmit that fails for another reason leaves "A District Admin must let this claim through" beside the new error. Clear the found-alive card when a new attempt starts [apps/admin/src/modules/helpline-claims/HelplineClaimPage.tsx:220] — FIXED
+- [x] [Review][Patch] CR2-P15 (low; all three auditors; records and comments only) (i) Q8 (a) A and Q8 (c) B are cited as `2026-11-21-478` at 15 code sites; `-478` is Story 6.22b's note and has no Q8 — they are `-477`'s. Two sites are the headers of migrations `0250` and `0251`, which cannot be corrected after landing. (ii) The registry's descriptions of `claim.fraud_flag_closed` and `claim.fraud_flag_reopened` leave out that the Super Admin may do either anywhere. (iii) The comment above `approver` credits "Waiting —" to `-638` (it is `-635` line 4); a JSDoc sits above the wrong constant in the panel. (iv) The Dev Agent Record says the closure queue shows the flag on every row; on screen only the "no correction needed" item does [packages/domain/migrations/0250_closed-member-alive-notice.sql:2; 0251_refile-hold-found-alive.sql:2; packages/events/src/registry.ts:306] — FIXED
+- [x] [Review][Patch] CR2-P16 (low; tests only) Legs that are missing, or cannot fail: (i) AC15's second close needing the certificate and the inspection again — no leg, and a title says there is one [packages/domain/tests/integration/claim/fraud-flag-close.spec.ts:421]; (ii) the gate's cross-Pariwar leg runs as `twt_app`, so row-level security hides the rows and the gate's own `pariwar_id` term is unproven — run it as the hold's is [fraud-flag-approval.spec.ts:342] (family 3); (iii) no leg records a finding AFTER a "death is real" close and then finds the one text due; (iv) over HTTP: a Super Admin's close, `already_closed`, and `admin.display_name_missing` on the close and the re-open; a title names a second close its body lacks [apps/api/tests/integration/claims/fraud-investigation-routes.spec.ts:951]; (v) a denial leg asserts the absence of a role key no response carries, not the flagger's name [same file:1026]; (vi) the helpline's `closed` and `reopened` statuses are proven by key lookup, not rendered; (vii) the release's "every refusal has words" leg iterates the copy map itself; (viii) the mobile held screen is proven by source text only — moving the held branch below the plain return leaves it green; (ix) the admin's `NOT_AWAITING_APPROVAL_STATES` copies the domain's list with no lockstep leg; (x) titles: "an edited note goes out under the same step" edits no note [apps/admin/tests/fraud-flag-close-and-reopen.test.tsx:234], and four titles say the read ceiling is 36 while asserting 37 — APPLIED; the domain and API legs among them ⛔ run yet
+- [x] [Review][Defer] CR2-W1 (low; blind+edge) "Deaths you confirmed" gives no sign that a confirmation was later opened again or ended by a finding (opening the row shows it), and it is cut at 50 with no "more" (200 at most; rows also on the work-list are removed after the cut) [packages/domain/src/claim/read.ts:365] — deferred: needs new staff words and contract fields
+- [x] [Review][Defer] CR2-W2 (low; edge) Two findings for ONE member on two claims that overlap in time: `acted_at` is the transaction's start, so the hold can key on the finding recorded first (H1 says the latest) [packages/domain/src/claim/refile-guard.ts:146] — deferred: needs two overlapping findings; the step's clock is 6.22's
+- [x] [Review][Defer] CR2-W3 (low; auditor) The second staff mint path (the convergence override) shows the held line with no claim id to pass on; only the helpline's own intake mounts the card [apps/admin/src/modules/helpline-claims/ConvergenceDecisionStrip.tsx:308] — deferred: the file is unchanged, AC11 names only the helpline card
+- [x] [Review][Defer] CR2-W4 (low; blind) `6.22f-D2`'s rows (a flag that can be neither closed nor found) sit at the head of an oldest-first work-list with no next page: a page of them hides every newer flag [packages/domain/src/claim/read.ts:246] — deferred: a dated line on `6.22f-D2`
+- [x] [Review][Defer] CR2-W5 (low; edge) A queued text job whose purpose the running worker does not know throws before any row is written and uses up its retries (an old worker during a deploy); the next sweep selects the claim again [apps/jobs/src/scheduler/claim-suspicion-notices.ts:143] — deferred, pre-existing
+- [x] [Review][Defer] CR2-W6 (low; blind+edge) The database does not tie a release's `found_step_id` to a `found_innocent` step of the same claim (a plain foreign key; the policy spec inserts a `flagged` step there and it is accepted); the one writer always passes the right step [packages/domain/migrations/0251_refile-hold-found-alive.sql:17] — deferred: needs a composite key on the steps table, as `0198` did for the finding
+
+*Applied 2026-12-25 (BigDev: "Apply every patch"; uncommitted), all 16. CR2-D1 — BigDev: "Draft new lines": the words are to be drafted
+and shown to BigDev before anything is built; CR2-D1 stays OPEN until then.*
+
+*What ran, with no database: typecheck and lint 40 / 40 tasks (domain, API, admin, jobs, events, contracts, i18n, mobile); unit suites —
+admin 3,169, contracts 2,082, domain 4,915, API 1,717, jobs 1,770, events 47, mobile 3,887 of 3,888 (the one failure is
+`field-worker-screens-render.test.ts`, a file this branch does not touch: 55 / 55 alone); `microcopy:check`, `microcopy:test` 453,
+`i18n:check`, `pii:check`, the human-actor gate and its tests, the access-wrapper gate. The admin's new and changed legs were run
+against the UNPATCHED admin source: 23 failed there (every CR2-P3..P14 leg, and the lockstep leg); the two CR2-P3 legs were also run
+against a mutant of the one rule (`keepRow`), both failed — the first draft of the half-typed-note leg had SURVIVED that mutant and was
+rewritten. The mobile order pin failed on a mutant that moves the held branch below the plain one. ⛔ Proven red: the helpline status
+legs and the release's written-out codes (they add coverage; the code under them did not change).*
+
+*⛔ Not run — every live-database leg, new and old: domain `fraud-flag-close.spec.ts` (the status-oracle leg, its other side, the
+second close's blockers), `fraud-flag-approval.spec.ts` (the superuser read), `suspicion-notice.spec.ts` (a finding after a close);
+API `fraud-investigation-routes.spec.ts` (CR2-P1's leg with the Super Admin's close and `already_closed`; the display-name leg; the
+denial leg's named flagger). They need a migrated database, and this session had ⛔ go-ahead from BigDev for `db:migrate`. ⇒ CR2-P1 and CR2-P2 are
+CODE CHANGES whose legs have not been seen to pass, or to fail on the old code. `ci:local` ⛔ run. ⛔ No browser pass of the changed
+screens.*
+
+*⚠ One run went where it should not have: the first unit run inherited the shell's `DATABASE_URL` (127.0.0.1:5432), so the domain and
+events packages ran their live legs against that database, which is ⛔ migrated for this branch; they failed there (ground inspection,
+the memorial tables, four events legs) and prove nothing either way. Whether that run left rows in that database was ⛔ checked.*
+
+*CR2-P8 and CR2-P9 each show the FIRST sentence of an approved line alone (`youReopenedNoFinding`, `close.doneNotAwaiting`); CR2-P10
+re-uses the check's help as what is announced. ⛔ Read by BigDev yet.*
+
+*Status `done` → `in-progress`: CR2-D1 is open, and two server patches are unproven.*
+  *Appended 2026-12-25:* both closed since — CR2-D1 approved and built, and CR2-P1 and CR2-P2 run: their legs fail on the old server
+  code (the CR2-P2 leg answers `not_flagged`; the CR2-P1 leg gets a 200 carrying the investigation, the flagger's name in it) and pass on
+  the patched code, on a fresh `postgres:16.16-alpine` (BigDev: "yes, run the live legs on a fresh container"). CR2-P14 was WITHDRAWN in
+  round 3 (CR3-P11).
+
+*Checklist verdicts (AI-6-5), families the branch touches:* 1, 2, 4, 5, 6, 7, 8, 9, 11, 12 — covered by test or by construction, each
+named in the auditors' reports; 3 — REAL GAP CR2-P1 (CR2-P2 and CR2-P16 (ii) beside it); 10 — covered, with the titles and the ruling id
+in CR2-P15 and CR2-P16; 13 (a), (c) — covered by construction; 13 (b) — not touched; 13 (d) — REAL GAP CR2-P10 and CR2-P11. A spoken
+state on a device or with a screen reader is not constructible here and stays disclosed as not seen.
+
+*Among the 48 dismissed, the ones raised by more than one layer:* the text's selector has no start date — already `6.22f-D3`; the four
+"cannot re-open" states leave the appeal states re-openable — `-639` names that as its build reading; the first closer may confirm the
+death again after a re-open — AC15 bars only the flagger and the re-opener; the step-up is not tied to one claim — 6.22's design; a
+missing English template id for `closed_notice` — the sweep holds the row with an alarm (RB12 leg).
+
+#### Code review round 3 — 2026-12-25, the round-2 fix set and CR2-D1's build (the working tree against `f5f27cb5c`, 2,515 code diff lines)
+
+One chunk, three layers in parallel, all read-only; all three reported. Each finding below was checked by reading the code; the
+server-side ones were then run. 0 decisions, 12 patches (1 medium, 11 low), 6 deferred (`6.22f-CR3-W1`..`W6`), 14 dismissed. No high
+finding.
+
+- [x] [Review][Patch] CR3-P1 (medium; edge) A regression in CR2-P7: after a LOST response the "check" re-sends the step, and if THAT request is answered 429, 401 or 400 the form said "could not be recorded", dropped the check and never said what happened — though the first send may have been written. Once a send's outcome is unknown, a later untyped 4xx keeps the check [apps/admin/src/modules/claim-verification/FraudFlagStepForm.tsx:33] — FIXED
+- [x] [Review][Patch] CR3-P2 (low; blind+edge) CR2-P9's done line was chosen from the claim state the PAGE had read, ⛔ the state the write answered with: a claim refused meanwhile was told "The claim no longer waits." It follows the response's `claim_state` [apps/admin/src/modules/claim-verification/FraudFlagStepForm.tsx:97] — FIXED
+- [x] [Review][Patch] CR3-P3 (low; blind) After CR2-P1 a Pariwar Admin whose panel is open when someone else ends the doubt gets 403 on every refresh, shown as "could not be refreshed just now". A 403 with the steps still on screen says they can no longer act there (the existing line) [apps/admin/src/modules/claim-verification/FraudInvestigationPanel.tsx:232] — FIXED
+- [x] [Review][Patch] CR3-P4 (low; blind+edge+auditor) The wait's four sentences were printed by the server for the two closure surfaces and by the browser for the other three, each with its own date; this machine's Node prints September as "Sept". All five surfaces word the 409 in the browser now (`closureErrorText`), the API's message stays the same sentence for any other reader. A new API leg that matched the month with a three-letter pattern would have failed every September — it builds the day with the formatter. The three hosts that pass the 409 on had no leg that failed without the pass — each has one [apps/admin/src/modules/correction-closure/errors.ts:19; apps/api/tests/integration/claims/fraud-investigation-routes.spec.ts:348] — FIXED
+- [x] [Review][Patch] CR3-P5 (low; edge) CR2-D1 gave the approval gate a second read on its refusal path, with ⛔ guard: a failed second read turned "the claim waits" (409) into a 500. The flag is already known to be open, so a failed second read is still the typed wait, in its first words [packages/domain/src/claim/fraud-flag-approval.ts:103] — FIXED
+- [x] [Review][Patch] CR3-P6 (low; auditor; checklist family 3 REAL GAP) The approvers' history read became raw SQL over four tables and had no cross-Pariwar leg that row-level security does not mask (CR2-P16 (ii) fixed that for the gate's read only). The superuser leg reads it too [packages/domain/tests/integration/claim/fraud-flag-approval.spec.ts:342] — FIXED
+- [x] [Review][Patch] CR3-P7 (low; edge+auditor; family 13 (d)) CR2-P3 keeps a row the server no longer lists while its panel is open; hiding the panel removed the row together with the button that held the focus, which fell to the body. The focus moves to the page's heading first [apps/admin/src/routes/FraudInvestigationsRoute.tsx:103] — FIXED
+- [x] [Review][Patch] CR3-P8 (low; edge) CR2-P5 refreshed the open panel only when the certificate review SUCCEEDED; a review that someone else's review beat (a stale code) changes the certificate's standing too [apps/admin/src/api/hooks.ts:2889] — FIXED
+- [x] [Review][Patch] CR3-P9 (low; all three) CR2-P13's row names used state and filing time only; the flagged time is added (two rows can still collide — `6.22f-CR3-W6`) [apps/admin/src/routes/FraudInvestigationsRoute.tsx:198] — FIXED
+- [x] [Review][Patch] CR3-P10 (low; blind+auditor; tests only) The release's refusal legs all used 409 (the route answers 403 and 404 for two of them); CR2-P4's leg compared a constant with itself (it now parses a note at the cap and one past it through the route's own schema); CR2-P6's unmount half had no leg; the CR2-P8 leg sat under a heading that says its words are approved (it says they are ⛔ read yet) [apps/admin/tests/refile-hold.test.tsx; apps/admin/tests/fraud-flag-close-and-reopen.test.tsx] — FIXED
+- [x] [Review][Patch] CR3-P11 (low; auditor+blind) CR2-P14 WITHDRAWN. Clearing the helpline's found-alive card when a new attempt starts lost the claim id whenever that attempt failed for a reason that says nothing about the hold (a step-up, a 5xx). The card stays until a claim goes through, as before round 2; CR2-P14's own case (a stale card after the release) is accepted [apps/admin/src/modules/helpline-claims/HelplineClaimPage.tsx:216] — FIXED (reverted)
+- [x] [Review][Patch] CR3-P12 (low; auditor; records) The story did not describe the tree: CR2-D1 open while built; AC1's 409 details and DL4's contract without their dated lines; CR2-P15 (iv) marked fixed with ⛔ correction written; a route leg's comment that claimed more than CR2-P2 does; the flag line's header still saying "⛔ who flagged" over lines that say the district's only District Admin raised the doubt — FIXED (dated lines on AC1 and the Dev Agent Record; the comments)
+- [x] [Review][Defer] CR3-W1 (low; all three) A Pariwar Admin's close still answers `already_closed` / `already_found` on a claim that was theirs and that someone else ended, though their read of it is 403 [packages/domain/src/claim/fraud-investigation-persist.ts:593] — deferred: a choice (the uniform answer's words would be untrue there)
+- [x] [Review][Defer] CR3-W2 (low; edge+blind+auditor) A district with ⛔ active District Admin still reads "a District Admin must…"; and where the only Super Admin re-opened, line 60 names a Super Admin who cannot confirm [packages/domain/src/claim/fraud-flag-approval.ts:234] — deferred: a dated line on `6.22f-D5`; needs words
+- [x] [Review][Defer] CR3-W3 (low; blind+auditor) The panel cannot be hidden while a step is unresolved, and does not say why [apps/admin/src/modules/claim-verification/FraudInvestigationPanel.tsx:211] — deferred: needs words
+- [x] [Review][Defer] CR3-W4 (low; auditor) The helpline's two "waiting for a District Admin" status lines are unchanged in the DL10 case [apps/admin/src/modules/helpline-claims/i18n-en.ts:216] — deferred: needs words
+- [x] [Review][Defer] CR3-W5 (low; blind) After a lost response a screen reader hears the check's help text, ⛔ that the step is recorded [apps/admin/src/modules/claim-verification/FraudFlagStepForm.tsx:160] — deferred: a line was offered to BigDev, ⛔ answered
+- [x] [Review][Defer] CR3-W6 (low; all three) Two rows sharing state, filing minute and flagging minute share a disclosure name [apps/admin/src/routes/FraudInvestigationsRoute.tsx:198] — deferred: needs volume
+
+*CR2-D1 — RESOLVED and BUILT (BigDev: "Draft new lines", then "approved"; the third line re-put and re-approved as corrected — the
+draft first approved was untrue in two of its three cases; `2026-12-25-635`, dated line, its lines 58–60).* The approvers' flag
+history carries what an open flag waits on (`waits_on`: a District Admin · the Pariwar Admin or the Super Admin, by DL10's own rule ·
+nothing, on a claim that is ⛔ awaiting approval); the approval gate's 409 carries the same distinction (`flag_open_no_district_admin`)
+and, after a re-open, when the doubt was opened again; the three lines are on the five approval surfaces, and the earlier lines stay
+for every other claim. The history read is ONE statement still. `FRAUD_FLAG_NOT_REOPENABLE_STATES` moved to the leaf module (one list
+for the re-open's refusal and the approvers' line).
+
+*Checklist verdicts (AI-6-5), round 3:* 2 — covered by construction (the gate's second read is on the refusal path only, under the
+claim row lock; a failed read is still the typed wait — `fraud-flag-gate-refusal.test.ts`); 3 — covered by test for the read, the close
+on claims never theirs, and now the history read across Pariwars (CR3-P6); the residual is `6.22f-CR3-W1`; 6 — `waits_on` tells an
+approver that the district's only District Admin raised or re-opened the doubt: approved as worded, names ⛔ person; 10 — REAL GAP
+found (the records lagged the tree), closed by CR3-P12; 13 (d) — CR3-P7; speech is not constructible here.
+
+*Among the 14 dismissed:* a 409 saying "Waiting — a District Admin…" on a claim whose line says nothing waits — unreachable (each
+approval writer's state guard runs before the gate); an unknown 409 from an idempotency layer — these routes have none (replay is by
+step id); the inspection's blocked reason has no refresh — it is completed on another surface, and the panel reads again when opened;
+the migration headers edited after numbering — the runner skips by the journal's `when`, and only throwaway databases had applied them.
+
+*What ran on the final tree, 2026-12-25 (rounds 2 and 3 and CR2-D1 together). With no database (`env -u DATABASE_URL`): typecheck and
+lint, the whole repository, 42 / 42 tasks; unit suites — admin 3,187, contracts 2,082, API 1,720, domain 4,918, jobs 1,770, events 47,
+mobile 3,888; `microcopy:check`, `microcopy:test`, `i18n:check`, `pii:check`, the human-actor gate and its tests, the access-wrapper
+gate, OpenAPI determinism. On a fresh `postgres:16.16-alpine`, migrated (251 journal entries; BigDev: "yes, run the live legs on a
+fresh container"; the container removed after): the WHOLE domain suite, serial — 672 files, 10,495 passed, 1 skipped; the whole jobs
+suite — 2,671; the API's `tests/integration/claims`, serial — 839 of 840 in 51 files. The one failure: `ground-inspection-discrepancy.spec.ts`
+("the re-read's neutral 404…"), `canceling statement due to lock timeout` — a file this branch does not touch; alone on another fresh
+container it passed 21 / 21 twice; the cause is ⛔ proven. Mutants, each one fix removed: 15 on the admin screens and 7 on the server
+(the server ones against the live database) — all 22 caught by the leg meant for them.*
+
+*⛔ Not run: the rest of the API's live suite (everything outside `tests/integration/claims`; a full serial run was stopped part-way,
+before CR2-D1 changed the code it was testing), `ci:local`, a browser pass of the screens these two rounds changed, a screen reader,
+a device. An earlier unit run in this session was stopped by the machine for low memory and was re-run package by package (the
+numbers above).*
+
+*⛔ Read by BigDev yet: the two part-lines of CR2-P8 and CR2-P9, and what CR2-P10 announces (`6.22f-CR3-W5`).*
+
+*Status `in-progress` → `review`: every decision and patch of rounds 2 and 3 is closed; landing is Task-level work still owed.*
+
 ## Dev Notes
 
 ### Traps
@@ -732,6 +874,13 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
   - **The wait.** ONE definition of a flag's standing (`fraud-flag-approval.ts`, a leaf module — N8), read inside `assertClaimApprovable`, by
     `resolveEscalation` and by the cycle commit. R9 holds only an APPROVING finalize, ⛔ the votes. The closure queue shows the flag on every row
     but blocks only the "no correction needed" approve.
+    - *Appended 2026-12-25 (code review round 2, CR2-P15 (iv)):* "shows the flag on every row" is true of the WIRE (every row carries
+      `fraud_flag`), ⛔ of the screen: only the "no correction needed" item renders the line.
+    - *Appended 2026-12-25 (code review round 2, CR2-D1):* the approvers' contract (DL4) gained a REQUIRED field, `waits_on` — what an
+      open flag waits on: `district_admin`, `pariwar_admin_or_super_admin` (DL10's rule holds), `nothing` (the claim is ⛔ awaiting
+      approval), or `null` when the flag is ⛔ open. The history read is still ONE statement (raw SQL now); the verifier console's read
+      ceiling stays 37. Lines 59 and 60 tell an approver that the district's ONLY District Admin raised the doubt, or cannot confirm
+      the death — more than the line said before ("⛔ who flagged"); approved as worded.
   - **The close and the re-open.** `reopen` is allowed at `state_trustee_approved`, the appeal stages and `reversed`; refused at exactly
     `approved`, `settled`, `denied`, `closed`. `closingAs` is `holder` when any grant other than `pariwar_admin` holds the close key at the district.
     A Pariwar Admin closes only where the district has exactly ONE active District Admin and that person raised or re-opened the doubt; two
@@ -795,6 +944,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
 - `apps/admin/src/modules/correction-closure/EscalationPanel.tsx`
 - `apps/admin/src/modules/correction-closure/PariwarClosureStrip.tsx`
 - `apps/admin/src/modules/correction-closure/RefileConfirmationCard.tsx`
+- `apps/admin/src/modules/correction-closure/errors.ts` (code review round 3)
 - `apps/admin/src/modules/correction-closure/i18n-en.ts`
 - `apps/admin/src/modules/correction-closure/index.ts`
 - `apps/admin/src/modules/cycle-freeze/CycleFreezePage.tsx`
@@ -915,6 +1065,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
 - `packages/domain/tests/claim/approval-warnings.test.ts`
 - `packages/domain/tests/claim/dpdpa-consent-events.test.ts`
 - `packages/domain/tests/claim/fraud-flag-source-pins.test.ts` (new)
+- `packages/domain/tests/claim/fraud-flag-gate-refusal.test.ts` (new — code review round 3)
 - `packages/domain/tests/claim/nominee-name-check-events.test.ts`
 - `packages/domain/tests/integration/claim/fraud-flag-approval.spec.ts` (new)
 - `packages/domain/tests/integration/claim/fraud-flag-close.spec.ts` (new)
@@ -963,3 +1114,5 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
 | 2.2 | 2026-12-25 | The author-written staff lines read and approved by BigDev (`2026-12-25-635`, dated line); two comments that called them unapproved or approved early are corrected. |
 | 2.3 | 2026-12-25 | Browser pass of the review's screen changes; one fault in the review's own patch found (a held row jumped to the bottom) and fixed. |
 | 2.4 | 2026-12-25 | A Pariwar Admin can look back at a death they confirmed (`2026-12-25-638`, dated line): the wider read and "Deaths you confirmed". |
+| 2.5 | 2026-12-25 | Code review round 2, the whole branch (`b340da8be...f5f27cb5c`, three chunks, three layers each): 1 decision (CR2-D1, BigDev's — new staff words; OPEN), 16 patches applied, 6 deferred (`6.22f-CR2-W1`..`W6`), 48 dismissed. The live-database legs ⛔ run. Status `done` → `in-progress`. |
+| 2.6 | 2026-12-25 | CR2-D1 approved and BUILT (what an open flag waits on: `waits_on`, a second wait reason, three new approver lines — `2026-12-25-635`, dated line). Code review round 3 on the round-2 fix set and that build: 12 patches applied (one a regression in CR2-P7; CR2-P14 withdrawn), 6 deferred (`6.22f-CR3-W1`..`W6`), 14 dismissed. The live-database legs run on a fresh container. Status `in-progress` → `review`. |

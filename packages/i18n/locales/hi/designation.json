@@ -1,5 +1,5 @@
 {
-  "$comment": "Story 3.20 (`2026-12-24-626` F1; `2026-12-24-633` Q2 A, Q4 B — the words AS DRAFTED, WITHOUT the In Memoriam sentence; BigDev approved the Hindi first) — A MEMBER'S DESIGNATION: its own joining step (after the workplace, before nominees — required, but everyone can answer it: a retired member writes their last post) and Life Events → My designation. Free text (`-632` DL2 A). ⛔ No key here names a death, a claim or the In Memoriam page — the death-reported refusal resolves in `common` (`lifeEvents.error_death_reported`). `continue` copies the workplace namespace's value (each step owns its own key).",
+  "$comment": "Story 3.20 (`2026-12-24-626` F1; `2026-12-24-633` Q2 A, Q4 B — the words AS DRAFTED, WITHOUT the In Memoriam sentence; BigDev approved the Hindi first) — A MEMBER'S DESIGNATION: its own joining step (after the workplace, before nominees — required, but everyone can answer it: a retired member writes their last post) and Life Events → My designation. Free text (`-632` DL2 A). ⛔ No key here names a death, a claim or the In Memoriam page — the death-reported refusal resolves in `common` (`lifeEvents.error_death_reported`). One message per refusal reason: `2026-12-25-636` (Trustee-ratified, the words as put). `continue` copies the workplace namespace's value (each step owns its own key).",
   "title": "आपका पद",
   "body": "आप किस पद पर कार्यरत हैं? जैसे: सहायक अध्यापक, प्रधानाध्यापक, लिपिक।",
   "retired_hint": "यदि आप सेवानिवृत्त हैं, तो अपना अंतिम पद लिखें।",
@@ -8,6 +8,10 @@
   "continue": "आगे बढ़ें",
   "error_empty": "कृपया अपना पद लिखें।",
   "error_invalid": "यह पद पढ़ा नहीं जा सका। कृपया अक्षरों में लिखें।",
+  "error_short": "कृपया अपना पूरा पद लिखें।",
+  "error_long": "यह पद बहुत लंबा है। कृपया इसे छोटा करके लिखें।",
+  "error_number": "कृपया लंबी संख्या हटाएँ। केवल अपना पद लिखें।",
+  "error_contact": "कृपया वेब पता या ईमेल हटाएँ। केवल अपना पद लिखें।",
   "save_failed": "सहेजा नहीं जा सका। कृपया फिर से प्रयास करें।",
   "life_events.row": "मेरा पद",
   "life_events.desc": "आपका वर्तमान पद, पदोन्नति होने पर बदलें।",

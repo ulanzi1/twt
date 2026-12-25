@@ -1,5 +1,5 @@
 {
-  "$comment": "Story 3.20 (`2026-12-24-626` F1; `2026-12-24-633` Q2 A, Q4 B — the words AS DRAFTED, WITHOUT the In Memoriam sentence; BigDev approved the Hindi first) — A MEMBER'S DESIGNATION: its own joining step (after the workplace, before nominees — required, but everyone can answer it: a retired member writes their last post) and Life Events → My designation. Free text (`-632` DL2 A). ⛔ No key here names a death, a claim or the In Memoriam page — the death-reported refusal resolves in `common` (`lifeEvents.error_death_reported`). `continue` copies the workplace namespace's value (each step owns its own key).",
+  "$comment": "Story 3.20 (`2026-12-24-626` F1; `2026-12-24-633` Q2 A, Q4 B — the words AS DRAFTED, WITHOUT the In Memoriam sentence; BigDev approved the Hindi first) — A MEMBER'S DESIGNATION: its own joining step (after the workplace, before nominees — required, but everyone can answer it: a retired member writes their last post) and Life Events → My designation. Free text (`-632` DL2 A). ⛔ No key here names a death, a claim or the In Memoriam page — the death-reported refusal resolves in `common` (`lifeEvents.error_death_reported`). One message per refusal reason: `2026-12-25-636` (Trustee-ratified, the words as put). `continue` copies the workplace namespace's value (each step owns its own key).",
   "title": "Your designation",
   "body": "What is your designation? For example: Assistant Teacher, Head Teacher, Clerk.",
   "retired_hint": "If you have retired, write your last designation.",
@@ -8,6 +8,10 @@
   "continue": "Continue",
   "error_empty": "Please write your designation.",
   "error_invalid": "This designation could not be read. Please write it in letters.",
+  "error_short": "Please write your full designation.",
+  "error_long": "This designation is too long. Please write a shorter form.",
+  "error_number": "Please remove the long number. Write only your designation.",
+  "error_contact": "Please remove the web or email address. Write only your designation.",
   "save_failed": "Could not save. Please try again.",
   "life_events.row": "My designation",
   "life_events.desc": "Your current designation — change it when you are promoted.",

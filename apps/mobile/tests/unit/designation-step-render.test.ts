@@ -62,13 +62,14 @@ vi.mock('tamagui', async () => {
     YStack: container,
     Spinner: () => createElement('span', null, 'spinner'),
     // `submitBehavior` + `onSubmitEditing` are carried as RN's single-line input behaves: Enter submits, and it BLURS unless 'submit'.
-    Input: ({ value, onChangeText, accessibilityLabel, testID, maxLength, disabled, submitBehavior, onSubmitEditing }: { value?: string; onChangeText?: (v: string) => void; accessibilityLabel?: string; testID?: string; maxLength?: number; disabled?: boolean; submitBehavior?: string; onSubmitEditing?: () => void }) =>
+    Input: ({ value, onChangeText, accessibilityLabel, testID, maxLength, disabled, submitBehavior, onSubmitEditing, onBlur }: { onBlur?: () => void; value?: string; onChangeText?: (v: string) => void; accessibilityLabel?: string; testID?: string; maxLength?: number; disabled?: boolean; submitBehavior?: string; onSubmitEditing?: () => void }) =>
       createElement('input', {
         value,
         'aria-label': accessibilityLabel,
         'data-testid': testID,
         'data-maxlength': maxLength,
         disabled,
+        onBlur,
         onChange: (e: { target: { value: string } }) => onChangeText?.(e.target.value),
         onKeyDown: (e: { key: string; currentTarget: HTMLInputElement }) => {
           if (e.key !== 'Enter') return
@@ -235,18 +236,47 @@ describe('the designation step (render)', () => {
   })
 
   it.each([
-    ['refused by the app', 'क', 0],
-    ['refused by the server', 'Clerk', 1],
-  ])('CR1-P5 — submitted from the keyboard and %s: the line is spoken and focus STAYS on the field', async (_n, text, calls) => {
+    ['refused by the app', 'क', 0, 'error_short'],
+    ['refused by the server', 'Clerk', 1, 'error_invalid'],
+  ])('CR1-P5 — submitted from the keyboard and %s: the line is spoken and focus STAYS on the field', async (_n, text, calls, key) => {
     mock.update.mockRejectedValue(new ApiError(422, 'life_events.designation_invalid', 'x'))
     render(createElement(SignupDesignationScreen))
     await flush()
     type(text)
     field().focus()
     fireEvent.keyDown(field(), { key: 'Enter' })
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('en|designation:error_invalid'))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(`en|designation:${key}`))
     expect(mock.update).toHaveBeenCalledTimes(calls)
     expect(field()).toHaveFocus()
+  })
+
+  it.each([
+    ['', 'error_empty'],
+    ['क', 'error_short'],
+    ['क'.repeat(81), 'error_long'],
+    ['Clerk 9876543210', 'error_number'],
+    ['www.example.in', 'error_contact'],
+    ['1234', 'error_invalid'],
+  ])('`2026-12-25-636` — leaving the field with %j says why (%s), once; ⛔ while typing', async (text, key) => {
+    render(createElement(SignupDesignationScreen))
+    await flush()
+    type('x')
+    type(text)
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.blur(field())
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(`en|designation:${key}`))
+    expect(sentAs(mock.announce.mock.calls, `en|designation:${key}`)).toHaveLength(1)
+    expect(mock.update).not.toHaveBeenCalled()
+  })
+
+  it('`2026-12-25-636` — leaving the field with an accepted value says nothing', async () => {
+    render(createElement(SignupDesignationScreen))
+    await flush()
+    type('Clerk')
+    fireEvent.blur(field())
+    await flush()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(mock.announce).not.toHaveBeenCalled()
   })
 
   it('a retry of the SAME text reuses its key (the server replays); an edit mints a new one', async () => {
@@ -274,7 +304,7 @@ describe('the designation step (render)', () => {
 })
 
 describe('the real t() — every key the form uses resolves in BOTH locales (⛔ a transcription)', () => {
-  const KEYS = ['title', 'body', 'retired_hint', 'purpose', 'field_label', 'continue', 'error_empty', 'error_invalid', 'save_failed', 'life_events.row', 'life_events.desc', 'life_events.saved']
+  const KEYS = ['title', 'body', 'retired_hint', 'purpose', 'field_label', 'continue', 'error_empty', 'error_invalid', 'error_short', 'error_long', 'error_number', 'error_contact', 'save_failed', 'life_events.row', 'life_events.desc', 'life_events.saved']
   it.each(['en', 'hi'] as const)('%s', (locale) => {
     for (const k of KEYS) {
       const s = realT(k, undefined, { locale, namespace: 'designation' })

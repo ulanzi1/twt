@@ -35,17 +35,29 @@ export function normaliseDesignationText(text: string): string {
   return text.normalize('NFC').replace(BIDI_CONTROLS, '').replace(EDGE_INVISIBLE_OR_SPACE, '').replace(/\s+/g, ' ')
 }
 
+/**
+ * Why the server's rule refuses a NORMALISED value, or `null` when it accepts it. Each reason is one message (`2026-12-25-636`:
+ * `error_<reason>`). The order picks the message when a value breaks several parts: a bare phone number is told to remove the number,
+ * ⛔ to write in letters.
+ */
+export type DesignationProblem = 'empty' | 'number' | 'contact' | 'long' | 'invalid' | 'short'
+
+export function designationProblem(normalised: string): DesignationProblem | null {
+  if (normalised === '') return 'empty'
+  // `hasSevenDigitRun`'s line — ⛔ a lookbehind (Hermes); the captured digit is put back.
+  if (/[0-9]{7}/.test(asciiDigits(normalised).replace(/([0-9])[\s.-]+(?=[0-9])/g, '$1'))) return 'number'
+  if (URL_RE.test(normalised) || EMAIL_RE.test(normalised)) return 'contact'
+  const len = [...normalised].length
+  if (len > DESIGNATION_MAX) return 'long'
+  const residue = normalised.replace(INVISIBLE_RE, '').trim()
+  if (residue === '' || !LETTER_RE.test(residue) || CONTROL_RE.test(normalised)) return 'invalid'
+  if (len < DESIGNATION_MIN) return 'short'
+  return null
+}
+
 /** The server's rule on the normalised value (2–80 code points, a visible letter, ⛔ a control character, ⛔ seven digits, ⛔ a URL, ⛔ an email). */
 export function isValidDesignationText(normalised: string): boolean {
-  const len = [...normalised].length
-  if (len < DESIGNATION_MIN || len > DESIGNATION_MAX) return false
-  const residue = normalised.replace(INVISIBLE_RE, '').trim()
-  if (residue === '' || !LETTER_RE.test(residue)) return false
-  if (CONTROL_RE.test(normalised)) return false
-  // `hasSevenDigitRun`'s line — ⛔ a lookbehind (Hermes); the captured digit is put back.
-  if (/[0-9]{7}/.test(asciiDigits(normalised).replace(/([0-9])[\s.-]+(?=[0-9])/g, '$1'))) return false
-  if (URL_RE.test(normalised) || EMAIL_RE.test(normalised)) return false
-  return true
+  return designationProblem(normalised) === null
 }
 
 /** The typed text as the step and the Life Events screen judge it (normalise, then check). */

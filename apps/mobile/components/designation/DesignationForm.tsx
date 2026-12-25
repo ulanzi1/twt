@@ -6,6 +6,8 @@
 // sentence). *Continue* is enabled only by a value the app's mirror of the server rule accepts (`lib/designation.ts`); the server
 // is authoritative and its refusal is worded through ONE helper, `designationErrorKey` (`lib/designation.ts` — the one file that maps
 // the after-death refusal; ⛔ this file).
+// A refused value is told why — one message per reason (`2026-12-25-636`, Trustee-ratified) — on leaving the field or the
+// keyboard's done key, ⛔ while typing.
 // ⛔ `maxLength` on the field — an over-long value is REFUSED (*Continue* stays off), never cut.
 // Prefilled from `GET …/life-events/designation` when a value exists (a returning person, the Life Events change) — only while the
 // field is untouched.
@@ -29,7 +31,7 @@ import { ScrollView } from 'react-native'
 import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
 import { announce } from '../../lib/announce'
-import { designationErrorKey, isPlausibleDesignation } from '../../lib/designation'
+import { designationErrorKey, designationProblem, normaliseDesignationText } from '../../lib/designation'
 import { useDesignationT } from '../../lib/designation-i18n'
 import { newIdempotencyKey } from '../../lib/idempotency-key'
 import { memberAuth } from '../../lib/member-api'
@@ -101,12 +103,18 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
     onEdit?.()
   }
 
-  const valid = isPlausibleDesignation(value)
+  const problem = designationProblem(normaliseDesignationText(value))
+  const valid = problem === null
+
+  // `2026-12-25-636` — a refused value is told why when the person leaves the field or presses the keyboard's done key, ⛔ while typing.
+  function explain(): void {
+    if (problem !== null) showError(t(`error_${problem}`))
+  }
 
   async function onSubmit(): Promise<void> {
     if (busy) return
     if (!valid) {
-      showError(t(value.trim() === '' ? 'error_empty' : 'error_invalid'))
+      explain()
       return
     }
     // A retry of the SAME text reuses its key (the server replays); an edit is a new save.
@@ -150,6 +158,9 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
           accessibilityLabel={t('field_label')}
           testID="designation-field"
           submitBehavior="submit"
+          onBlur={() => {
+            if (!busy) explain()
+          }}
           onSubmitEditing={() => void onSubmit()}
         />
 

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { designationErrorKey, isPlausibleDesignation, isValidDesignationText, normaliseDesignationText } from '../../lib/designation'
+import { designationErrorKey, designationProblem, isPlausibleDesignation, isValidDesignationText, normaliseDesignationText } from '../../lib/designation'
 
 interface DesignationCase {
   name: string
@@ -31,6 +31,23 @@ describe('the designation rule — the shared fixture (app half)', () => {
     expect(isValidDesignationText(stored)).toBe(c.valid)
     expect(isPlausibleDesignation(c.input)).toBe(c.valid)
     if (c.valid) expect(stored).toBe(c.stored)
+  })
+})
+
+describe('designationProblem — one reason per message (`2026-12-25-636`)', () => {
+  it.each([
+    ['', 'empty'],
+    ['क', 'short'],
+    ['क'.repeat(81), 'long'],
+    ['9876543210', 'number'],
+    ['Clerk 98765 43210', 'number'],
+    ['Clerk www.example.in', 'contact'],
+    ['a@b.in', 'contact'],
+    ['5', 'invalid'],
+    ['1234', 'invalid'],
+    ['Clerk', null],
+  ])('%j → %s', (input, reason) => {
+    expect(designationProblem(normaliseDesignationText(input))).toBe(reason)
   })
 })
 

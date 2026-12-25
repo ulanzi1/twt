@@ -21,7 +21,7 @@ const CLAIM = '22222222-2222-4222-8222-222222222222';
 const PARIWAR = '99999999-9999-4999-8999-999999999999';
 const AT = '2026-10-01T05:30:00.000Z';
 const MEMBER: MemberSearchResultItem = {
-  memberId: '11111111-1111-4111-8111-111111111111', state: 'active', name: 'Asha Devi', maskedMobile: '+91·····4210', aadhaarMasked: 'XXXX1234',
+  memberId: '11111111-1111-4111-8111-111111111111', state: 'active', name: 'Asha Devi', designation: null, maskedMobile: '+91·····4210', aadhaarMasked: 'XXXX1234',
   verificationStrength: 'aadhaar_kyc', nomineeSummary: [],
   contributionSection: { status: 'producer_unavailable', producer: 'story-10-24' }, claimSection: { status: 'producer_unavailable', producer: 'epic-6' },
 };

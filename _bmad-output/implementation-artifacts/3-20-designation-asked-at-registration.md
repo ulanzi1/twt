@@ -1,5 +1,5 @@
 ---
-baseline_commit: 2abf09699
+baseline_commit: 59edbdc04
 ---
 # Story 3.20: A Member's Designation Is Asked at Registration — for Verification, Identification and the In Memoriam Line
 
@@ -348,7 +348,8 @@ its copy — "Designation: given / not yet", hi + en drafted and shown to BigDev
 `toEqual`). The worker learns only given / not yet — ⛔ the value (the cost as put). Every `.strict()` fixture of that contract changes.
 
 **AC6 — Life Events (DL4 A).** `apps/mobile/app/(life-events)/designation.tsx` renders `DesignationForm` with the current value prefilled,
-save ⇒ `life_events.saved` and back; a card on `(life-events)/index.tsx` with `label: life_events.row`, `desc: life_events.desc` and
+save ⇒ the screen STAYS and shows `life_events.saved`, spoken once per save (the workplace screen's
+precedent; an edit clears it; the header's back returns to the panel — CR1-P6); a card on `(life-events)/index.tsx` with `label: life_events.row`, `desc: life_events.desc` and
 `recorded: undefined` (status line hidden — the known-people card's pattern; ⛔ `LifeEventsSummaryResponse` change). The 409
 `life_events.death_reported` shows `common:lifeEvents.error_death_reported` through `lifeEventsDeathReportedKey` (unchanged — DL8 A
 reuses the code). The friction-budget row of AC4 covers this screen too.
@@ -478,7 +479,7 @@ carried work (C1, the resume device leg after 13.6 lands, and Task 10 landing re
 **Disposition (2026-12-25):** BigDev selected **2 — Leave as action items**. CR1-P1–CR1-P6 remain unchecked;
 0 issues fixed. Story and sprint row: `review` → `in-progress`. Records only; implementation unchanged.
 
-- [ ] [Review][Patch] **CR1-P1 — HIGH: erase the designation's idempotency-cache copy and prevent replay/recreation after RTBF**
+- [x] [Review][Patch] **CR1-P1 — HIGH: erase the designation's idempotency-cache copy and prevent replay/recreation after RTBF**
   [`apps/api/src/modules/life-events/handlers.ts:770`]. The handler stores `{ designation }` in `idempotency_keys.result` for
   24 hours, but `anonymizeMember` clears only `member_designations.designation`. The replay at handler line 734 returns before
   the terminal-state guard. Reproduced through the actual API with a fresh member: save `Teacher` → 200; real withdrawal,
@@ -486,29 +487,29 @@ carried work (C1, the resume device leg after 13.6 lands, and Task 10 landing re
   JWT → 200 `{ designation: 'Teacher' }`; a fresh key → 409 `life_events.member_terminal`. A separate rollback-only DB probe
   confirmed the retained cache text. AC9 / `-632` DL5 A; invariant families 1, 6 and 9. Cover both existing completed keys and
   the post-commit `recordResult` racing erasure; preserve duplicate-write protection without retaining/re-disclosing erased text.
-- [ ] [Review][Patch] **CR1-P2 — MEDIUM: ignore save completion when the field has a newer edit**
+- [x] [Review][Patch] **CR1-P2 — MEDIUM: ignore save completion when the field has a newer edit**
   [`apps/mobile/components/designation/DesignationForm.tsx:100`]. The field stays editable while a POST runs. Submit `Clerk`,
   type `Head Teacher` before it answers, then resolve the first save: signup still advances to nominees and discards the new
   edit; Life Events instead displays/announces “updated” beside text that has not been saved. The signup path was reproduced
   with a held promise against the actual component; the Life Events callback was traced. Track the submitted revision and
   suppress stale success/navigation, keeping input focus. AC4 / AC6; invariant families 2 and 13(d).
-- [ ] [Review][Patch] **CR1-P3 — MEDIUM: ignore asynchronous save completion after the form unmounts**
+- [x] [Review][Patch] **CR1-P3 — MEDIUM: ignore asynchronous save completion after the form unmounts**
   [`apps/mobile/components/designation/DesignationForm.tsx:99`]. Leaving signup while the POST is pending does not cancel or
   invalidate its completion callback; it later calls the signup screen's `router.replace('/(signup)/nominees')` after the
   member has left. Reproduced by submitting, unmounting, and resolving the held promise: `router.replace` still runs. The GET
   has an unmount guard; the POST needs equivalent lifecycle handling for success/error/UI effects. AC4.
-- [ ] [Review][Patch] **CR1-P4 — MEDIUM: reject U+0000 before attempting to store a designation**
+- [x] [Review][Patch] **CR1-P4 — MEDIUM: reject U+0000 before attempting to store a designation**
   [`packages/domain/src/member/designation.ts:63`]. `Head` + U+0000 + `Teacher` passes the normalizer, domain rule, mobile mirror
   and request contract. PostgreSQL text rejects it with SQLSTATE 22021. Reproduced through the actual POST: 500 and no row,
   rather than the typed 422 refusal. Add the storage-validity check to both validation rules and the shared cases. AC2 / AC3.
-- [ ] [Review][Patch] **CR1-P5 — MEDIUM: preserve field focus when submitting with the keyboard**
+- [x] [Review][Patch] **CR1-P5 — MEDIUM: preserve field focus when submitting with the keyboard**
   [`apps/mobile/components/designation/DesignationForm.tsx:130`]. `onSubmitEditing` invokes the save, but neither
   `submitBehavior="submit"` nor `blurOnSubmit={false}` is supplied and no failure path restores focus. The installed Tamagui
   native Input forwards both props unchanged; the installed React Native TextInput defaults a single-line field to
   `blurAndSubmit`. Thus keyboard submission blurs before a local/server/network refusal, contrary to AC4's focus-kept
   requirement. Verified from the installed native implementations; no new device-focus run claimed. The render mock omits
   `onSubmitEditing` and cannot catch this path. AC4 / 3.15a; invariant family 13.
-- [ ] [Review][Patch] **CR1-P6 — LOW: reconcile AC6's navigation wording with the accepted completion behavior**
+- [x] [Review][Patch] **CR1-P6 — LOW: reconcile AC6's navigation wording with the accepted completion behavior**
   [`_bmad-output/implementation-artifacts/3-20-designation-asked-at-registration.md:350`]. AC6 says save → saved line “and back”;
   the implementation, render test and Completion Notes explicitly stay on the screen and announce the saved line. Update the
   acceptance wording to the recorded stay-and-announce behavior so subsequent audits do not evaluate conflicting instructions.
@@ -674,6 +675,19 @@ Claude Opus 5.5 (`claude-opus-5-5`), Claude Code, `bmad-dev-story 3.20` (2026-12
 
 ### Debug Log References
 
+- **2026-12-25 — REBASED onto `origin/main` `59edbdc04` (13.6 landed), by a verified rebuild, ⛔ `git rebase`:** 22 commits, messages and
+  authors kept; per commit every file's changed lines equal the original's except `_journal.json` (`idx` 244 → 248; tag and `when`
+  unchanged) and `openapi/v1.yaml` (re-emitted: anchors renumber). `-632` / `-633` byte-identical, every entry of `main`'s log untouched.
+  `baseline_commit` `2abf09699` → `59edbdc04`. Old tip: `backup/3-20-pre-rebase-2026-12-25`. SHA map below.
+- **2026-12-25 — CR1-P1..P6 closed (`e7d491bac`; P6 in the records commit).** RED before the fix: API — the stored result, the
+  erasure-between-commit-and-`recordResult` race, U+0000 (500); mobile — P2 ×3 (step success, step failure, Life Events), P3 success,
+  P5 ×2, U+0000 ×2; domain — U+0000 ×2. ⚠ The P3 FAILURE leg passed before the fix (React runs no effect after an unmount): a guard, ⛔
+  proof. GREEN after: mobile 68/68, domain 38/38 (rule + RTBF live), API 13/13 (live, `:5433`).
+  Whole tree: `turbo lint typecheck` 42/42; `turbo test` (no DB) 39/39; `pii:check`, `i18n:check`, `microcopy:test`, `microcopy:check`,
+  `friction:test`, `friction:check`, `contracts:check-openapi-determinism` all rc 0.
+  ⏳ OWED on the rebased tree: the full live suites (a fresh DB carrying `0244`–`0248`), the resume device leg (13.6 has landed), and a device
+  look at P5 (keyboard submit keeps focus) — ⛔ run.
+
 - **Live DB.** Docker was down when Tasks 1–3 were committed (their live legs were written, run owed). 2026-12-24: a fresh
   `postgres:16.16-alpine` `twt-test-pg` on :5433, `db:migrate` (migration `0248`); the owed legs ran — domain 90/90 (policy
   regression 8, roll 34, rule 35, source fence 13), API 26/26 (designation routes 11, In Memoriam 15). ⚠ The shell's `DATABASE_URL`
@@ -707,7 +721,41 @@ Claude Opus 5.5 (`claude-opus-5-5`), Claude Code, `bmad-dev-story 3.20` (2026-12
   `joining-next-step.spec.ts` walk and the card's href by `joining-fee-home-card.test.ts`, ⛔ by a device; the field worker's checklist
   line and the four admin screens were ⛔ seen on a device / browser either. TalkBack: not run (non-blocking, `-568`).
 
+### Rebase SHA map (2026-12-25, `2abf09699` base → `59edbdc04`) — records written before this rebase cite the LEFT column
+
+| Before | After | Commit |
+|---|---|---|
+| `c139f66a7` | `955985d01` | /s/t/o/r/y/(/3/./2/0/)/:/ /c/r/e/a/t/e/d/ /-/ /a/ /m/e/m/b/e/r/'/s/ /d/e/s/i/g/n/a/t/i/o/n/ /a/s/k/e/d/ /a/t/ /r/e/g/i/s/t/r/a/t/i/o/n/ /(/-/ |
+| `2e028445f` | `706b87777` | /s/t/o/r/y/(/3/./2/0/)/:/ /v/a/l/i/d/a/t/e/d/ /-/ /v/1/./0/ /-/>/ /v/1/./1/ /(/B/i/g/D/e/v/:/ /"/a/l/l/"/)/;/ /n/u/m/b/e/r/s/ /r/e/-/t/a/k/e/ |
+| `251e79816` | `b71834574` | /d/e/c/i/s/i/o/n/(/3/./2/0/)/:/ /2/0/2/6/-/1/2/-/2/4/-/6/3/2/ /-/ /a/u/t/h/o/r/-/c/o/m/m/i/t/ /(/B/i/g/D/e/v/)/:/ /D/L/1/-/D/L/9/ /a/l/l/ /a/ |
+| `4b279fda4` | `2df9ad194` | /r/e/c/o/r/d/s/(/3/./2/0/)/:/ /T/a/s/k/ /0/./1/ /d/o/n/e/ /-/ /D/e/c/i/s/i/o/n/ /-/6/3/2/ /(/2/5/1/e/7/9/8/1/6/)/ /r/e/c/o/r/d/e/d/ /i/n/t/o/ |
+| `9ca730672` | `68b659c7c` | /n/o/t/e/(/3/./2/0/)/:/ /T/r/u/s/t/e/e/ /P/a/n/e/l/ /r/o/u/t/i/n/g/ /n/o/t/e/ /-/ /d/e/s/i/g/n/a/t/i/o/n/ /a/s/k/e/d/ /a/t/ /r/e/g/i/s/t/r/a/ |
+| `a4e4f7eae` | `97cd9535c` | /r/e/c/o/r/d/s/(/3/./2/0/)/:/ /t/h/e/ /P/a/n/e/l/ /n/o/t/e/ /S/E/N/T/ /(/B/i/g/D/e/v/:/ /"/n/o/t/e/ /s/e/n/t/"/)/ /-/ /f/r/o/m/ /9/c/a/7/3/0/ |
+| `7c3e86510` | `e0f30d814` | /d/e/c/i/s/i/o/n/(/3/./2/0/)/:/ /2/0/2/6/-/1/2/-/2/4/-/6/3/3/ /-/ /T/R/U/S/T/E/E/-/R/A/T/I/F/I/E/D/ /(/D/R/ /+/ /K/B/,/ /r/e/l/a/y/e/d/)/:/ / |
+| `7e9c16458` | `c6e55eaee` | /d/e/c/i/s/i/o/n/(/3/./2/0/)/:/ /-/6/3/3/ /d/a/t/e/d/ /l/i/n/e/ /-/ /T/R/U/S/T/E/E/-/R/A/T/I/F/I/E/D/ /(/D/R/ /+/ /K/B/,/ /r/e/l/a/y/e/d/)/:/ |
+| `483dcc994` | `fc7fc2f43` | /d/e/c/i/s/i/o/n/(/3/./2/0/)/:/ /-/6/3/2/ /d/a/t/e/d/ /l/i/n/e/ /-/ /D/L/1/0/ /(/B/i/g/D/e/v/)/:/ /d/e/s/i/g/n/a/t/i/o/n/ /o/n/ /t/h/e/ /m/e/ |
+| `dcc03de1f` | `08c1091e9` | /r/e/c/o/r/d/s/(/3/./2/0/)/:/ /t/h/e/ /r/u/l/i/n/g/ /i/n/t/o/ /t/h/e/ /n/o/t/e/ /a/n/d/ /t/h/e/ /s/t/o/r/y/ /-/ /-/6/3/3/ /(/7/c/3/e/8/6/5/1/ |
+| `a3d9658e4` | `7e5ef5a22` | /d/e/c/i/s/i/o/n/(/3/./2/0/)/:/ /-/6/3/2/ /d/a/t/e/d/ /l/i/n/e/ /-/ /T/a/s/k/ /0/./4/,/ /t/h/e/ /N/i/y/a/m/a/v/a/l/i/ /r/e/-/r/u/n/ /(/A/I/-/ |
+| `fac5456a1` | `d8e65ab8c` | /f/e/a/t/(/3/./2/0/)/:/ /T/a/s/k/ /1/ /-/ /m/e/m/b/e/r/_/d/e/s/i/g/n/a/t/i/o/n/s/ /s/t/o/r/a/g/e/ /(/0/2/4/8/)/:/ /a/p/p/e/n/d/-/o/n/l/y/ /T/ |
+| `261953190` | `54694f2cb` | /f/e/a/t/(/3/./2/0/)/:/ /T/a/s/k/ /2/ /-/ /t/h/e/ /d/e/s/i/g/n/a/t/i/o/n/ /r/u/l/e/ /(/s/e/r/v/e/r/ /+/ /a/p/p/ /m/i/r/r/o/r/,/ /o/n/e/ /s/h/ |
+| `e7c98a58c` | `274740a42` | /f/e/a/t/(/3/./2/0/)/:/ /T/a/s/k/ /3/ /-/ /t/h/e/ /I/n/ /M/e/m/o/r/i/a/m/ /d/e/s/i/g/n/a/t/i/o/n/ /r/e/a/d/ /(/-/6/2/7/ /i/t/e/m/ /1/4/)/:/ / |
+| `7f68fa15d` | `793183b57` | /f/e/a/t/(/3/./2/0/)/:/ /T/a/s/k/ /4/ /-/ /t/h/e/ /s/i/g/n/u/p/ /s/t/e/p/:/ /(/s/i/g/n/u/p/)///d/e/s/i/g/n/a/t/i/o/n/./t/s/x/ /b/e/t/w/e/e/n/ |
+| `997cf12e6` | `6f82a3e0e` | /f/e/a/t/(/3/./2/0/)/:/ /T/a/s/k/ /5/ /-/ /r/e/s/u/m/e/ /t/o/ /t/h/e/ /d/e/s/i/g/n/a/t/i/o/n/ /s/t/e/p/ /a/n/d/ /t/h/e/ /f/i/e/l/d/ /w/o/r/k/ |
+| `85c847494` | `7c019b80f` | /f/e/a/t/(/3/./2/0/)/:/ /T/a/s/k/ /6/ /-/ /L/i/f/e/ /E/v/e/n/t/s/ /-/>/ /M/y/ /d/e/s/i/g/n/a/t/i/o/n/ /(/-/6/3/2/ /D/L/4/ /A/)/:/ /t/h/e/ /s/ |
+| `495fa8c6c` | `ae3a5b9e0` | /f/e/a/t/(/3/./2/0/)/:/ /T/a/s/k/ /7/ /-/ /t/h/e/ /s/t/a/f/f/ /s/c/r/e/e/n/s/ /(/-/6/3/3/ /Q/3/ /B/,/ /t/h/e/ /c/o/m/p/l/e/t/e/ /l/i/s/t/;/ / |
+| `d288d3ffa` | `1d526d832` | /f/e/a/t/(/3/./2/0/)/:/ /T/a/s/k/ /8/ /-/ /d/a/t/a/ /r/i/g/h/t/s/ /(/-/6/3/2/ /D/L/5/ /A/,/ /D/L/6/ /A/)/:/ /t/h/e/ /e/x/p/o/r/t/'/s/ /d/e/s/ |
+| `2ae53f0e3` | `cce2528f1` | /f/i/x/(/3/./2/0/)/:/ /l/i/n/t/ /-/ /n/o/-/m/i/s/l/e/a/d/i/n/g/-/c/h/a/r/a/c/t/e/r/-/c/l/a/s/s/ /s/u/p/p/r/e/s/s/e/d/ /d/e/l/i/b/e/r/a/t/e/l/ |
+| `da5f87697` | `69e831653` | /r/e/c/o/r/d/s/(/3/./2/0/)/:/ /d/e/v/-/s/t/o/r/y/ /-/>/ /R/E/V/I/E/W/ /-/ /T/a/s/k/s/ /1/-/8/ /b/u/i/l/t/ /a/n/d/ /v/e/r/i/f/i/e/d/ /(/l/i/v/ |
+| `09497b4c5` | `83e04efdc` | /r/e/c/o/r/d/s/(/3/./2/0/)/:/ /r/e/t/a/i/n/ /s/i/x/ /r/e/v/i/e/w/ /f/i/n/d/i/n/g/s/ /a/s/ /a/c/t/i/o/n/ /i/t/e/m/s/ |
+
 ### Completion Notes List
+
+- 2026-12-25: ✅ Resolved review finding [HIGH] CR1-P1 — the idempotency store holds `{ designationId }`, ⛔ the text; a replay reads the
+  row, and an erased row answers 409 `life_events.member_terminal` (a fresh write's answer).
+- 2026-12-25: ✅ Resolved review findings [MEDIUM] CR1-P2, CR1-P3 — a save's answer acts only while the form is mounted AND the field holds
+  the text sent; CR1-P4 — U+0000 refused by both rules (422); CR1-P5 — `submitBehavior="submit"`. ✅ [LOW] CR1-P6 — AC6's wording.
+- 2026-12-25: C1 asked again on its own — `trustee-panel-routing-note-2026-12-25-3-20-designation-same-for-every-pariwar.md`
+  (`8f3a9c234`), SENT (`3b55215bb`); ⛔ ruled. Task 0 stays open for it.
 
 - 2026-12-25 dev-story: Tasks 1–8 built and committed on the branch (`fac5456a1`, `261953190`, `e7c98a58c` — the earlier session;
   `7f68fa15d`, `997cf12e6`, `85c847494`, `495fa8c6c`, `d288d3ffa`, `2ae53f0e3` — this one). Migration is **`0248`** (13-6's unpushed
@@ -810,3 +858,6 @@ Records: this story file, `_bmad-output/implementation-artifacts/sprint-status.y
   BigDev selected option 2, leave as action items; CR1-P1–CR1-P6 remain unchecked. 667 existing focused tests passed plus
   3 temporary defect reproductions; the cache retention/replay defect independently reproduced through real domain transitions
   and the API. No implementation fixes. Story and sprint row review → in-progress; ledger `2026-12-25e`. Records only.
+- 2026-12-25 v1.8 — REBASED onto `59edbdc04` (verified rebuild; SHA map; `baseline_commit` moved). Addressed code review findings — 6 items
+  resolved (CR1-P1–P6, `e7d491bac`; AC6 wording). C1 note sent, ⛔ ruled. Row stays in-progress: the full live suites and the resume device leg
+  are owed on the rebased tree. Ledger `2026-12-25f`.

@@ -11,6 +11,12 @@
 
 ---
 
+> ## ✅ RULED 2026-12-25 — option A (`-646`, Trustee-ratified, DR + KB)
+>
+> Relayed by BigDev: *"by DR and KB / go with option A"*. Recorded as decision [`2026-12-25-646`](../../.decision-log.md#decision-2026-12-25-646), committed alone `bfa76ae8e`. The politer words replace the five lines approved earlier the same day.
+>
+> The "awaiting" block just below is kept as written. Everything below is kept **unedited** as the question **as it was put**.
+
 > ## ⏳ AWAITING PANEL RULING
 >
 > ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into

@@ -1,6 +1,8 @@
 # Trustee Panel — may the fee card speak more politely? (one question)
 
-> **Status: WRITTEN 2026-12-25, ⛔ NOT SENT** (BigDev sends). Written for Story 3.17a under decision `2026-12-25-645` (author-commit) item 3.
+> **Status: SENT 2026-12-25** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `f53f413db`. E4 re-run after the send, every result as stated. ⛔ Ruled yet. This status line was added AFTER the send — it was never shown to the Panel.
+>
+> **Status (as written): WRITTEN 2026-12-25, ⛔ NOT SENT** (BigDev sends). Written for Story 3.17a under decision `2026-12-25-645` (author-commit) item 3.
 > ⭐ **Nothing is live.** The system is not in production; the fee is optional in every Pariwar.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-25).
 > **The words are BigDev's;** BigDev has read and approved the Hindi (2026-12-25).

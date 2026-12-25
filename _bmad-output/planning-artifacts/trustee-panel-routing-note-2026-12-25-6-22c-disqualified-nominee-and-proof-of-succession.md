@@ -1,6 +1,9 @@
 # Trustee Panel routing note — a nominee who took part in a fraud, and paying a person who proves succession
 
-> **Status: WRITTEN 2026-12-25; ⛔ sent.** Written from Story 6.22c, Task 0.3, on
+> **Status: SENT by BigDev, 2026-12-25** (*"note sent to the Panel"*); ⛔ ruled yet. The file stands as committed at `1f996b16a`; whether the text
+> sent was that file is ⛔ recorded. ⛔ Edit the questions below: a change now is a follow-up note. The original status follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-25; ⛔ sent.** Written from Story 6.22c, Task 0.3, on
 > `story/6-22c-disqualified-nominee-and-proof-of-succession`. BigDev accepted the plan behind the suggestions on 2026-12-25 (Decision
 > `2026-12-25-648`); BigDev has ⛔ yet read this note.
 > ⚠ **"Planned" below means specified and ⛔ built.** No member uses the system yet. This time building DOES wait: only the part no

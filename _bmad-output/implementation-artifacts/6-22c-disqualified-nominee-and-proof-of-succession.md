@@ -7,7 +7,7 @@ baseline_commit: 42efd302d
 Status: ready-for-dev
 
 <!-- v1.2 — DL1–DL9, DL13–DL16 ANSWERED (BigDev, 2026-12-25: "wait for the Panel, accept all as recommended"): Decision `2026-12-25-648` (author-commit).
-The Panel note is WRITTEN, not sent; its Q1–Q7 are PQ1–PQ7, and ITS wording is what the Panel rules on. ⛔ Code Tasks 2–5 before the ruling.
+The Panel note was SENT by BigDev on 2026-12-25, not ruled yet; its Q1–Q7 are PQ1–PQ7, and ITS wording is what the Panel rules on. ⛔ Code Tasks 2–5 before the ruling.
 
 v1.1 — VALIDATED 2026-12-25 by `bmad-create-story validate 6.22c` (four read-only verifiers; the criticals re-read by hand at `42efd302d`;
 no test was run). Worktree `.claude/worktrees/6-22c-disqualified-nominee`, branch `story/6-22c-disqualified-nominee-and-proof-of-succession`, cut
@@ -201,7 +201,7 @@ discretion"* is consistent; 2 — SILENT; 3 — SILENT on heirs. The ruling is t
 
 (DL10–DL12 moved to `6-22g` with Part C. The numbers are not reused.)
 
-## Panel questions — WRITTEN 2026-12-25, not sent: `trustee-panel-routing-note-2026-12-25-6-22c-disqualified-nominee-and-proof-of-succession.md`
+## Panel questions — SENT 2026-12-25, not ruled yet: `trustee-panel-routing-note-2026-12-25-6-22c-disqualified-nominee-and-proof-of-succession.md`
 
 | PQ | Question, in plain words | ⭐ The one fact | Options and honest costs (suggestion first) |
 |---|---|---|---|
@@ -336,7 +336,7 @@ its existing waiting line; confirm at Task 0.1 that it stays true for all four w
         before EVERY commit.
   - [x] 0.2a DL0 answered A; row `6-22g` minted `backlog`; Part C moved to `deferred-work.md`.
   - [x] 0.2b BigDev, verbatim: *"wait for the Panel, accept all as recommended, write the note"*.
-  - [x] 0.3 (note `1f996b16a`; counsel's three questions in `counsel-question-2026-12-25-6-22c-proof-of-succession.md`; both WRITTEN, not sent; BigDev has not read either yet) WRITE the Panel note from `_bmad-output/planning-artifacts/trustee-panel-routing-note-TEMPLATE.md` (§0 first, the one fact, an
+  - [x] 0.3 (note `1f996b16a`; counsel's three questions in `counsel-question-2026-12-25-6-22c-proof-of-succession.md`; the note SENT by BigDev 2026-12-25, *"note sent to the Panel"*; counsel's letter WRITTEN, not recorded as sent) WRITE the Panel note from `_bmad-output/planning-artifacts/trustee-panel-routing-note-TEMPLATE.md` (§0 first, the one fact, an
         honest cost on EVERY option, evidence LAST), PQ1–PQ7; show BigDev the two draft-document clauses quoted above; committed ALONE,
         status WRITTEN, not sent. BigDev sends it. Add to counsel's list: is a succession certificate obtainable for contributions given
         after the death; may the Trust pay on another document; may it hold these papers about non-members, for how long, and who deletes them.
@@ -453,7 +453,7 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 
 ## Open questions for BigDev
 
-1. Read the Panel note and send it, or say what to change. 2. Read counsel's three questions and send them. 3. Task 1 waits on neither.
+1. Relay the Panel's ruling when it comes (Task 0.4). 2. Read counsel's three questions and send them. 3. Task 1 waits on neither.
 
 ## Dev Agent Record
 

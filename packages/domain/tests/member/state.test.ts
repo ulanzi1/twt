@@ -138,6 +138,13 @@ describe('member lifecycle reducer — transitions', () => {
     expect(memberStateMachine.step('lock-in', ev('member.lock_in_expired', { kyc_verified: 'yes' }))).toBe('lock-in');
   });
 
+  it('Story 3.17a: fee_requirement_lifted returns grace and lapsed to active — identity from every other state', () => {
+    for (const s of MEMBER_LIFECYCLE_STATES) {
+      const expected = s === 'active-in-grace' || s === 'lapsed-unpaid' ? 'active' : s;
+      expect(memberStateMachine.step(s, ev('member.fee_requirement_lifted')), s).toBe(expected);
+    }
+  });
+
   it('withdrawal completes from active and its sub-states only', () => {
     expect(memberStateMachine.step('active', ev('member.withdrawal_completed'))).toBe('withdrawn');
     expect(memberStateMachine.step('active-in-grace', ev('member.withdrawal_completed'))).toBe('withdrawn');

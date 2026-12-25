@@ -30,6 +30,11 @@ export interface MembershipYearSeedOptions {
   readonly identityVerifiedAt?: Date | null;
   /** One receipt per instant (`paid_at`); the receipt's own `valid_through` is `paid_at + 1 year` (DL4 — never read for the year). */
   readonly payments?: readonly Date[];
+  /**
+   * ⭐ Story 3.17a — `grace_ends_at` on the seeded `member.grace_entered`. Omitted ⇒ the event carries none: an event written before 3.17a
+   * (its end reads P + 91 d; for a never-paid seed there is NO known end).
+   */
+  readonly graceEndsAt?: Date;
   /** The joining event: paid (default when `payments` is non-empty) or submitted. */
   readonly joining?: 'paid' | 'submitted';
 }
@@ -63,7 +68,7 @@ export async function seedMembershipYearMember(pool: pg.Pool, opts: MembershipYe
     seq.push(['member.lock_in_expired', { from_state: 'lock-in', to_state: 'active', trigger: 'expiry', actor: 'system', kyc_verified: true }]);
   }
   if (target === 'active-in-grace' || target === 'lapsed-unpaid') {
-    seq.push(['member.grace_entered', { from_state: 'active', to_state: 'active-in-grace', trigger: 'grace', actor: 'system' }]);
+    seq.push(['member.grace_entered', { from_state: 'active', to_state: 'active-in-grace', trigger: 'grace', actor: 'system', ...(opts.graceEndsAt ? { grace_ends_at: opts.graceEndsAt.toISOString() } : {}) }]);
   }
   if (target === 'lapsed-unpaid') {
     seq.push(['member.grace_expired', { from_state: 'active-in-grace', to_state: 'lapsed-unpaid', trigger: 'grace_expired', actor: 'system' }]);
@@ -124,8 +129,8 @@ export async function seedMembershipYearMember(pool: pg.Pool, opts: MembershipYe
 }
 
 /**
- * ⭐ Story 3.19 (AC13) — shift a member's WHOLE history back by `days` (events, the profile's `identity_verified_at`, every receipt's
- * `paid_at`), triggers off. Moving only the anchor would leave the receipts' real `paid_at` in a later year. ⚠ Back-dating by UPDATE
+ * ⭐ Story 3.19 (AC13) — shift a member's WHOLE history back by `days` (events, ⭐ Story 3.17a: a recorded `payload.grace_ends_at` — else a
+ * shifted member never lapses —, the profile's `identity_verified_at`, every receipt's `paid_at`), triggers off. Moving only the anchor would leave the receipts' real `paid_at` in a later year. ⚠ Back-dating by UPDATE
  * does not fire `0036`'s validity-cache invalidation (INSERT only) — read validity only after the shift, or clear the cache.
  */
 export async function shiftMemberHistory(pool: pg.Pool, memberId: string, days: number): Promise<void> {
@@ -135,6 +140,14 @@ export async function shiftMemberHistory(pool: pg.Pool, memberId: string, days: 
     await client.query(`SET LOCAL session_replication_role = 'replica'`);
     const interval = `${days} days`;
     await client.query(`UPDATE events_log SET occurred_at = occurred_at - $2::interval WHERE stream_id = $1`, [memberId, interval]);
+    // Written back in the `toISOString()` form the payload schema and the tick use.
+    await client.query(
+      `UPDATE events_log
+          SET payload = jsonb_set(payload, '{grace_ends_at}', to_jsonb(to_char(
+                ((payload->>'grace_ends_at')::timestamptz - $2::interval) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))
+        WHERE stream_id = $1 AND payload ? 'grace_ends_at'`,
+      [memberId, interval],
+    );
     await client.query(
       `UPDATE member_kyc_profiles SET identity_verified_at = identity_verified_at - $2::interval WHERE member_id = $1 AND identity_verified_at IS NOT NULL`,
       [memberId, interval],

@@ -22,7 +22,8 @@
 // This wrapper SUPPLIES the tick's `isFeeRequired` (`createJoiningFeeRequiredReader`): it reads `joining_fee_required`
 // with context `{ pariwarId }` ONLY, under a named SAVEPOINT on the candidate's own scope tx (the restoration-discipline
 // pattern — a SQL failure would otherwise leave Postgres at 25P02 even when JS catches it), and MEMOISES the answer per
-// Pariwar for this tick (⛔ a per-member read). An unreadable switch is memoised too, so that Pariwar's candidates are
+// Pariwar for this tick (⛔ a per-member read; ⭐ Story 3.17a — asked once before the candidates, for each Pariwar with a never-paid,
+// in-grace or lapsed member, on a transaction of its own). An unreadable switch is memoised too, so that Pariwar's candidates are
 // skipped for this tick (grace, expiry, reminders) and the next Pariwar's are processed.
 //
 // ── ⭐ Story 3.19 (AC6, AC8; `-587` DL6) — the tick scans MEMBERS and keys everything on P ───────────────────────────────────
@@ -30,8 +31,11 @@
 // `singletonKey` and the nudge's `valid_through` carry P. The tick runs on its OWN pool (`boot.ts`, with `queryTimeoutMillis`
 // — ⛔ the shared max-2 pool, [[project_jobs_pool_two_connection_starvation]]), under a wall-clock budget, with the job's abort
 // signal and a ring resume point held in process memory (3.14's shape). ONE aggregated alarm per tick per kind: `noAnchor` (an
-// `active` member with no year — should be zero), `paidInGrace` (a paid member left in grace), failed candidates, lock
-// timeouts, the budget running out. ⛔ An alarm for `neverPaid` — the normal fee-optional population — or for `deathReported`
+// `active` member with no year, or one in grace or lapsed where the fee is required — should be zero), `restoredPaid` (a payment whose
+// event was lost, repaired), `graceWithoutEnd` (in grace with no known end — ⛔ lapsed), failed candidates, lock
+// timeouts, the budget running out; and one alarm per Pariwar whose switch could not be read (the reader's own `onError`, or
+// ⭐ Story 3.17a `switchReadFailed` — a failure around the read; never both for one Pariwar). ⛔ An alarm for `neverPaid` — the normal
+// fee-optional population —, for `liftHeld` (3.17a, `2026-12-25-643`: a member reported dead or removed is not returned to active), or for `deathReported`
 // (⭐ Story 3.14a, DL1 A: a reminder withheld because a death report stands for the member — a normal population too; counted
 // on the info line and in the worker's return object only), or for `removed` (⭐ Story 3.14b, `2026-12-19-613` DL5 A: a reminder
 // withheld because the member is removed — moderation status `terminated`; a normal population, counted the same way).
@@ -135,7 +139,13 @@ export function createJoiningFeeRequiredReader(
   };
 }
 
-/** Map a domain RenewalReminder to the canonical FR-23 nudge contract (snake_case, NON-PII). `valid_through` = P (Story 3.19). */
+/** One Pariwar's switch could not be read this tick — by the reader, or because its transaction could not be opened (Story 3.17a). */
+function switchUnreadableAlarm(pariwarId: string, error: string): string {
+  return `[jobs] member-renewal-lifecycle: joining_fee_required unreadable for Pariwar ${pariwarId} — its grace, expiry, returns to active and the reminders due today skipped this tick (reminders fire only on their exact day and are not retried): ${error}`;
+}
+
+/** Map a domain RenewalReminder to the canonical FR-23 nudge contract (snake_case, NON-PII). `valid_through` = B, the reminder cycle's date
+ * (P for an on-time grace — Story 3.19; the day before a late grace started — Story 3.17a AC5). */
 function toNudge(r: member.RenewalReminder): RenewalReminderNudge {
   return {
     member_id: r.memberId,
@@ -146,7 +156,7 @@ function toNudge(r: member.RenewalReminder): RenewalReminderNudge {
   };
 }
 
-/** The per-cycle singleton key — one nudge per (member, renewal cycle, offset); the cycle is P (Story 3.19 AC8). */
+/** The per-cycle singleton key — one nudge per (member, renewal cycle, offset); the cycle is B (3.17a AC5; P for an on-time grace, Story 3.19 AC8). */
 function reminderSingletonKey(r: member.RenewalReminder): string {
   return `${r.memberId}-${r.validThrough.toISOString().slice(0, 10)}-${r.reminderOffsetDays}`;
 }
@@ -182,9 +192,7 @@ export async function runMemberRenewalLifecycleTick(
     ...(deps.signal ? { signal: deps.signal } : {}),
     isFeeRequired: createJoiningFeeRequiredReader(now, {
       onError: (pariwarId, err) =>
-        alarm(
-          `[jobs] member-renewal-lifecycle: joining_fee_required unreadable for Pariwar ${pariwarId} — its grace, expiry and the reminders due today skipped this tick (reminders fire only on their exact day and are not retried): ${err instanceof Error ? err.message : String(err)}`,
-        ),
+        alarm(switchUnreadableAlarm(pariwarId, err instanceof Error ? err.message : String(err))),
     }),
   });
 
@@ -194,14 +202,20 @@ export async function runMemberRenewalLifecycleTick(
   // ⭐ Story 3.19 (AC6) — ONE aggregated line per kind. ⛔ `neverPaid` (the normal fee-optional population).
   if (result.noAnchor.length > 0) {
     alarm(
-      `[jobs] member-renewal-lifecycle: ${result.noAnchor.length} active member(s) have no membership year (no lock-in start or no confirmed identity) — their renewal is not counted until the record is repaired: ${sample(result.noAnchor)}`,
+      `[jobs] member-renewal-lifecycle: ${result.noAnchor.length} member(s) have no membership year (no lock-in start or no confirmed identity) — their renewal is not counted until the record is repaired: ${sample(result.noAnchor)}`,
     );
   }
-  if (result.paidInGrace.length > 0) {
+  if (result.restoredPaid.length > 0) {
     alarm(
-      `[jobs] member-renewal-lifecycle: ${result.paidInGrace.length} member(s) are in grace although paid through a date not yet reached — left in grace, never lapsed by this tick until then: ${sample(result.paidInGrace)}`,
+      `[jobs] member-renewal-lifecycle: ${result.restoredPaid.length} member(s) had paid but were still in grace or lapsed (the event of a stored payment was lost) — returned to active by this tick: ${sample(result.restoredPaid)}`,
     );
   }
+  if (result.graceWithoutEnd.length > 0) {
+    alarm(
+      `[jobs] member-renewal-lifecycle: ${result.graceWithoutEnd.length} member(s) are in grace with no recorded end — left in grace, never lapsed by this tick until the record is repaired: ${sample(result.graceWithoutEnd)}`,
+    );
+  }
+  for (const { pariwarId, error } of result.switchReadFailed) alarm(switchUnreadableAlarm(pariwarId, error));
   if (result.failed.length > 0) {
     alarm(
       `[jobs] member-renewal-lifecycle: ${result.failed.length} member(s) failed this tick and will be retried next tick: ${sample(
@@ -241,7 +255,10 @@ export async function runMemberRenewalLifecycleTick(
       candidates: result.candidates,
       noAnchor: result.noAnchor.length,
       neverPaid: result.neverPaid.length,
-      paidInGrace: result.paidInGrace.length,
+      restoredPaid: result.restoredPaid.length,
+      graceWithoutEnd: result.graceWithoutEnd.length,
+      liftHeld: result.liftHeld.length,
+      switchReadFailed: result.switchReadFailed.length,
       deathReported: result.deathReported.length,
       removed: result.removed.length,
       skippedRaced: result.skippedRaced.length,
@@ -251,6 +268,7 @@ export async function runMemberRenewalLifecycleTick(
       validThroughReached: result.validThroughReached,
       graceEntered: result.graceEntered,
       graceExpired: result.graceExpired,
+      lifted: result.lifted,
       remindersDue: result.remindersDue.length,
     },
     'member-renewal-lifecycle',
@@ -297,10 +315,14 @@ export async function registerMemberRenewalLifecycleCron(
       validThroughReached: result.validThroughReached,
       graceEntered: result.graceEntered,
       graceExpired: result.graceExpired,
+      lifted: result.lifted,
       remindersDue: result.remindersDue.length,
       noAnchor: result.noAnchor.length,
       neverPaid: result.neverPaid.length,
-      paidInGrace: result.paidInGrace.length,
+      restoredPaid: result.restoredPaid.length,
+      graceWithoutEnd: result.graceWithoutEnd.length,
+      liftHeld: result.liftHeld.length,
+      switchReadFailed: result.switchReadFailed.length,
       failed: result.failed.length,
       deathReported: result.deathReported.length,
       removed: result.removed.length,

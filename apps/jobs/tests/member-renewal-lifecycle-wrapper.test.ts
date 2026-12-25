@@ -39,10 +39,14 @@ function emptyResult(over: Partial<member.RenewalTickResult> = {}): member.Renew
     validThroughReached: 0,
     graceEntered: 0,
     graceExpired: 0,
+    lifted: 0,
     remindersDue: [],
     noAnchor: [],
     neverPaid: [],
-    paidInGrace: [],
+    restoredPaid: [],
+    graceWithoutEnd: [],
+    liftHeld: [],
+    switchReadFailed: [],
     skippedRaced: [],
     skippedLockTimeout: [],
     failed: [],
@@ -115,7 +119,7 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
     expect(call?.[3]).toMatchObject({ tz: 'UTC' });
   });
 
-  it('the registered worker runs ONE tick through the domain and returns its counts, the three AC6 counters included', async () => {
+  it('the registered worker runs ONE tick through the domain and returns its counts, every counter included', async () => {
     const boss = fakeBoss();
     // ⭐ Round 3 (R15) — every count NON-ZERO and distinct, so forcing any one of them to 0 (or swapping two) changes the output.
     tick.fn.mockResolvedValue(
@@ -128,7 +132,12 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
         remindersDue: [{ memberId: 'm1', pariwarId: 'p1', reminderOffsetDays: 30, validThrough: new Date('2026-12-01T00:00:00.000Z'), graceRemainingDays: 61 }],
         noAnchor: ['a'],
         neverPaid: ['b', 'c'],
-        paidInGrace: ['d', 'e', 'f'],
+        restoredPaid: ['d', 'e', 'f'],
+        // ⭐ Story 3.17a — each distinct from every other count.
+        lifted: 7,
+        graceWithoutEnd: ids(8, 'w'),
+        liftHeld: ids(10, 'h'),
+        switchReadFailed: ids(11, 'p').map((pariwarId) => ({ pariwarId, error: 'x' })),
         failed: [{ memberId: 'g', error: 'x' }, { memberId: 'h', error: 'y' }, { memberId: 'i', error: 'z' }, { memberId: 'j', error: 'w' }],
         // ⭐ Story 3.14a (AC4) — a count distinct from every other.
         deathReported: ['k', 'l', 'm', 'n', 'o'],
@@ -149,7 +158,11 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
       remindersDue: 1,
       noAnchor: 1,
       neverPaid: 2,
-      paidInGrace: 3,
+      lifted: 7,
+      restoredPaid: 3,
+      graceWithoutEnd: 8,
+      liftHeld: 10,
+      switchReadFailed: 11,
       failed: 4,
       deathReported: 5,
       removed: 6,
@@ -159,7 +172,7 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
   // ⭐ Story 3.14a (AC4) — the per-tick info line carries the withheld-reminder count (nothing pinned the info JSON before), and a
   // reported member is a normal population: ⛔ an alarm for it, however many.
   it('the info line carries `deathReported` and `removed` (counts) and raises NO alarm for either', async () => {
-    tick.fn.mockResolvedValue(emptyResult({ neverPaid: ['b'], deathReported: ['k', 'l'], removed: ['p', 'q', 'r'] }));
+    tick.fn.mockResolvedValue(emptyResult({ neverPaid: ['b'], deathReported: ['k', 'l'], removed: ['p', 'q', 'r'], lifted: 5, liftHeld: ids(4, 'h') }));
     const logs = captureLogs();
     const alarms: string[] = [];
     await runMemberRenewalLifecycleTick(fakeBoss(), { pool, onAlarm: (m) => alarms.push(m) });
@@ -171,6 +184,9 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
     // ⭐ Story 3.14b (AC5) — a removed member is a normal population too.
     expect(payload['removed']).toBe(3);
     expect(payload['neverPaid']).toBe(1);
+    // ⭐ Story 3.17a (`2026-12-25-643`) — so are members returned to active, and those a death report or a removal keeps where they are.
+    expect(payload['lifted']).toBe(5);
+    expect(payload['liftHeld']).toBe(4);
     expect(alarms).toEqual([]);
   });
 
@@ -215,18 +231,38 @@ describe('Story 3.19 — the renewal-lifecycle cron wrapper (AC6, AC8; DL6)', ()
     const alarms: string[] = [];
     await runMemberRenewalLifecycleTick(fakeBoss(), { pool, onAlarm: (m) => alarms.push(m) });
     expect(alarms).toHaveLength(1);
-    expect(alarms[0]).toContain('45 active member(s) have no membership year');
+    expect(alarms[0]).toContain('45 member(s) have no membership year');
     expect(alarms[0]).toContain('m-0');
     expect(alarms[0]).toContain('(+25 more)');
     expect(alarms[0]).not.toContain('m-20,'); // the 21st id is not named
   });
 
-  it('⭐ AC6 — members left in grace although paid: ONE alarm, the count exact', async () => {
-    tick.fn.mockResolvedValue(emptyResult({ paidInGrace: ids(3, 'g') }));
+  it('⭐ 3.17a AC2 — members in grace with no known end: ONE alarm, the count exact', async () => {
+    tick.fn.mockResolvedValue(emptyResult({ graceWithoutEnd: ids(2, 'w') }));
     const alarms: string[] = [];
     await runMemberRenewalLifecycleTick(fakeBoss(), { pool, onAlarm: (m) => alarms.push(m) });
     expect(alarms).toHaveLength(1);
-    expect(alarms[0]).toContain('3 member(s) are in grace although paid');
+    expect(alarms[0]).toContain('2 member(s) are in grace with no recorded end');
+    expect(alarms[0]).toContain('w-0, w-1');
+  });
+
+  it('⭐ 3.17a AC4 — a switch read that failed around the reader: one alarm per Pariwar, in the reader’s own words', async () => {
+    tick.fn.mockResolvedValue(emptyResult({ switchReadFailed: [{ pariwarId: 'pw-1', error: 'no connection (test)' }] }));
+    const alarms: string[] = [];
+    await runMemberRenewalLifecycleTick(fakeBoss(), { pool, onAlarm: (m) => alarms.push(m) });
+    expect(alarms).toHaveLength(1);
+    expect(alarms[0]).toContain('joining_fee_required unreadable for Pariwar pw-1');
+    expect(alarms[0]).toContain('no connection (test)');
+    expect(alarms[0]).toContain('not retried');
+  });
+
+  // (3.19 counted them as `paidInGrace` and left them in grace; Story 3.17a restores them — AC6a.)
+  it('⭐ AC6a — members restored because they had paid: ONE alarm, the count exact', async () => {
+    tick.fn.mockResolvedValue(emptyResult({ restoredPaid: ids(3, 'g') }));
+    const alarms: string[] = [];
+    await runMemberRenewalLifecycleTick(fakeBoss(), { pool, onAlarm: (m) => alarms.push(m) });
+    expect(alarms).toHaveLength(1);
+    expect(alarms[0]).toContain('3 member(s) had paid but were still in grace or lapsed');
     expect(alarms[0]).toContain('g-0, g-1, g-2');
   });
 

@@ -83,8 +83,9 @@ describe('AC2/D2 — the event is on the MEMBER stream, NOT in the contribution.
     // a non-transition marker).
     // ⭐ Story 3.17 took it 25 → 26 with `member.joining_submitted` (joining while the fee is optional).
     // ⭐ Story 6.22d took it 26 → 28 with `member.fraud_ban.imposed` / `member.fraud_ban.lifted` (non-transition markers, DL9 A).
-    expect(MEMBER_EVENT_TYPES.length).toBe(28);
-    expect(new Set(MEMBER_EVENT_TYPES).size).toBe(28);
+    // ⭐ Story 3.17a took it 28 → 29 with `member.fee_requirement_lifted` (a transition, its own reducer arm).
+    expect(MEMBER_EVENT_TYPES.length).toBe(29);
+    expect(new Set(MEMBER_EVENT_TYPES).size).toBe(29);
   });
 });
 

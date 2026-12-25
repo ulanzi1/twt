@@ -171,24 +171,24 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Decisions and records (⛔ code before 0.1–0.3)**
+- [x] **Task 0 — Decisions and records (⛔ code before 0.1–0.3)**
   - [x] 0.1 Preflight: `git fetch origin`; re-read the next free ids LIVE in every worktree (at validation: Decision `-641`, roster row 80, ledger after `2026-12-25z`; peers hold migrations to `0252`; this story needs ⛔ migration). `ListAgents`.
   - [x] 0.2 **DONE 2026-12-25:** *"all as recommended, Hindi is fine"* ⇒ Decision `2026-12-25-641`, committed alone `8c7ab08fa`. As asked: BigDev answers DL1, DL2 and DL4–DL10 (DL3 is withdrawn), confirms the Policy-meaning sentence, and reads the AC11 description. Record one author-commit Decision, committed ALONE. It names what it supersedes: `-526` item 2 (the warning's words); `-619` DL2 *"The server path is unchanged (… ⛔ event past lock-in)"*.
   - [x] 0.3 **WRITTEN and SENT 2026-12-25** (BigDev: *"note sent"*; ⛔ ruled yet): `trustee-panel-routing-note-2026-12-25-3-17a-when-the-fee-is-made-required.md` (its Q1–Q6 = PQ1–PQ6; Q4 also asks about three existing lines); Hindi read by BigDev; E4 run, all as stated. As asked: BigDev reads the Hindi drafts (below), then the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (§0 gate first; run E4 before sending) with PQ1–PQ6 and T1–T3; committed ALONE; BigDev sends.
   - [x] 0.4 **DONE 2026-12-25:** Decision `2026-12-25-642`, committed alone `e491b9771`. PQ2's second table: A, Decision `2026-12-25-643`. The lapsed card's words and the equal treatment of lapsed members: F1 A, F2 A, F3 A, Decision `2026-12-25-644`. The politer words: option A, Decision `2026-12-25-646`. Nothing is still owed to the Panel. As asked: On the ruling: transcribe verbatim, a Trustee-ratified Decision ALONE that narrows BY NAME what the answers change (`-585` item 3's "count from the anniversary" for PQ1 (b); `-586` item 2 for PQ4; `-525` P2 A if PQ5 is A), then adjust the (PQn) ACs and tasks HERE before building them ([[feedback_spec_edits_must_propagate_to_tasks]]).
   - [x] 0.5 **DONE 2026-12-25** (Row 59 legs (g), (h); row `6-39c` minted by `2026-12-25-645`). As asked: Dispose the deferred items in the table below (dated lines; "Closed by" only at landing); add `3.17a-D1` and `3.17a-D2`; correct the 2026-12-13 "THE one place" line in `deferred-work.md`. Roster Row 59: new leg **(g)** (DL8), a leg for PQ5 + `3.17a-D1`, and the pointers named in the table. `epics.md`: a Story 3.17a block after 3.17. PRD FR-1A and architecture §1.14 dated lines.
-- [ ] **Task 1 — The scan and the switch (AC4, AC4a)** — the lapsed and in-grace arms: ⛔ PQ; the never-paid arm: PQ1 (a) ruled A, build it
-  - [ ] 1.0 FIRST scope the five unscoped ticks with `pariwarIds` (Trap 3) — the widened scan, AC6a and the lift would otherwise move other suites' members.
-  - [ ] 1.1 `selectRenewalCandidates`: the widened `WHERE`; rewrite the DELIBERATE cross-tenant block (what it now returns, and why lapsed members are in it).
-  - [ ] 1.2 `runRenewalLifecycleTick`: after the scan, one `isFeeRequired` call per distinct Pariwar with a never-paid, in-grace or lapsed row, inside the budget and the abort check. ⛔ Change `FeeRequiredReader` or `createJoiningFeeRequiredReader`.
-  - [ ] 1.3 `classifyRenewalCandidate` takes "required?" (yes / no / unreadable) and gives an answer for every state × year × switch row; an exhaustive unit table, the SAME function before the transaction and under the key. No anchor and the fee required ⇒ `no-anchor` wins, even in grace: alarmed, ⛔ lapsed.
-- [ ] **Task 2 — The grace end (AC1, AC2, AC5; PQ1 ruled A, A: build every row)**
-  - [ ] 2.1 `events.ts`: optional `grace_ends_at`; `packages/events/src/registry.ts` descriptions.
-  - [ ] 2.2 A PURE `graceEndFor(...)` and `effectiveGraceEnd(...)` beside `membership-year.ts` (AC1's table and AC2 = their unit tests) and one reader for the latest recorded grace end, `at`-bounded or unbounded. ⛔ Touch the fold (`FOLD_RULE`, `BACK_PROVE_RULE_VERSION` stay).
-  - [ ] 2.3 `renewal-scheduler.ts`: AC4a's order; AC6a's repair. Move `GRACE_END_OFFSET_DAYS` to one home (it is defined twice).
-  - [ ] 2.4 Header comments; `graceWithoutEnd` and `restoredPaid` in the result, alarms, info line and job output.
-  - [ ] 2.5 `membership-year-seed.ts`: an option for `grace_ends_at`; `shiftMemberHistory` also moves `payload.grace_ends_at` (else a shifted member never lapses).
-- [ ] **Task 3 — folded into Task 1 (v1.1).**
+- [x] **Task 1 — The scan and the switch (AC4, AC4a)** — the lapsed and in-grace arms: ⛔ PQ; the never-paid arm: PQ1 (a) ruled A, build it
+  - [x] 1.0 FIRST scope the five unscoped ticks with `pariwarIds` (Trap 3) — the widened scan, AC6a and the lift would otherwise move other suites' members.
+  - [x] 1.1 `selectRenewalCandidates`: the widened `WHERE`; rewrite the DELIBERATE cross-tenant block (what it now returns, and why lapsed members are in it).
+  - [x] 1.2 `runRenewalLifecycleTick`: after the scan, one `isFeeRequired` call per distinct Pariwar with a never-paid, in-grace or lapsed row, inside the budget and the abort check. ⛔ Change `FeeRequiredReader` or `createJoiningFeeRequiredReader`.
+  - [x] 1.3 `classifyRenewalCandidate` takes "required?" (yes / no / unreadable) and gives an answer for every state × year × switch row; an exhaustive unit table, the SAME function before the transaction and under the key. No anchor and the fee required ⇒ `no-anchor` wins, even in grace: alarmed, ⛔ lapsed.
+- [x] **Task 2 — The grace end (AC1, AC2, AC5; PQ1 ruled A, A: build every row)**
+  - [x] 2.1 `events.ts`: optional `grace_ends_at`; `packages/events/src/registry.ts` descriptions.
+  - [x] 2.2 A PURE `graceEndFor(...)` and `effectiveGraceEnd(...)` beside `membership-year.ts` (AC1's table and AC2 = their unit tests) and one reader for the latest recorded grace end, `at`-bounded or unbounded. ⛔ Touch the fold (`FOLD_RULE`, `BACK_PROVE_RULE_VERSION` stay).
+  - [x] 2.3 `renewal-scheduler.ts`: AC4a's order; AC6a's repair. Move `GRACE_END_OFFSET_DAYS` to one home (it is defined twice).
+  - [x] 2.4 Header comments; `graceWithoutEnd` and `restoredPaid` in the result, alarms, info line and job output.
+  - [x] 2.5 `membership-year-seed.ts`: an option for `grace_ends_at`; `shiftMemberHistory` also moves `payload.grace_ends_at` (else a shifted member never lapses).
+- [x] **Task 3 — folded into Task 1 (v1.1).**
 - [ ] **Task 4 — The joining Confirm restores (AC6; ⛔ PQ)** — `handlers.ts` tx-1. ⛔ Change `enterLockIn`.
   - [ ] 4.1 The two savepoints, the re-confirm repair, the UTR mapping (a `getReceiptByUtr` filtered by `memberId`, beside `getReceiptByTr`), the audit `kind`; mobile maps the 409 to `payment.error_utr_used` (that key only, after PQ4).
   - [ ] 4.2 A tx-1 hook in `VyawasthaShulkHandlerTestHooks` (the existing one runs inside `enterLockIn`, in tx-2) so a leg can force the stream race.
@@ -199,8 +199,8 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
   - [ ] 6.1 The one hook; `renewalCardFor` gains `paid` in its input and `fee_due` in its answer; BOTH null guards in `RenewalStatusWidget`; `joiningFeeCardFor` takes the hook's answer; keys en + hi; `presenter.ts` (and the `vsInGrace` comment that leaves the question to this row).
   - [ ] 6.2 The focus / foreground re-reads; the `(fee)/joining-fee` intro.
   - [ ] 6.3 Small go-live items on the same path (DL9): `(renewal)/payment.tsx` also invalidates `memberValidityKey` (`3.19a-CR2-W1`); reword `fee-optional-for-status.ts`'s header (`3.19a-CR2-W3`).
-- [ ] **Task 7 — Back to optional (AC10; PQ2 ruled A, A — `-642`, `-643`)**
-  - [ ] 7.1 The event (28 → 29 types), schema, registry, reducer arm + `transitions` row, tick arm with the guards PQ2 rules; the count and coverage tests; confirm `door-input-fence.test.ts` stays green unedited.
+- [x] **Task 7 — Back to optional (AC10; PQ2 ruled A, A — `-642`, `-643`)**
+  - [x] 7.1 The event (28 → 29 types), schema, registry, reducer arm + `transitions` row, tick arm with the guards PQ2 rules; the count and coverage tests; confirm `door-input-fence.test.ts` stays green unedited.
 - [ ] **Task 8 — The switch's words (AC11; PQ1 and PQ2 ruled as the draft assumes — re-read 2026-12-25, no change)** — registry description and comment, `governance_boundary.yaml`, the `toContain` leg, both hashes.
 - [ ] **Task 9 — Proof**
   - [ ] 9.1 Live-DB legs (Testing), AC12's measurements, AC13's reachability spec.

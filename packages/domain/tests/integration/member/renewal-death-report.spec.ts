@@ -57,6 +57,17 @@ describe.skipIf(!hasDatabase)('Story 3.14a — the renewal tick withholds remind
     return s.memberId;
   }
 
+  /**
+   * ⭐ Story 3.17a — a member graced ON TIME and still in grace: an `active` member first seen at P + 30 d now gets 90 days from that night
+   * and no reminder on it (AC1, AC5), so the reminder legs seed the grace itself.
+   */
+  async function memberInGrace(pariwarId: string, paidThrough: Date): Promise<string> {
+    const joinedAt = yearBefore(paidThrough);
+    const s = await seedMembershipYearMember(pool, { pariwarId, state: 'active-in-grace', joinedAt, payments: [joinedAt], joining: 'submitted' });
+    expect(s.state).toBe('active-in-grace');
+    return s.memberId;
+  }
+
   const types = async (memberId: string) =>
     (await pool.query<{ event_type: string }>(`SELECT event_type FROM events_log WHERE stream_id = $1 ORDER BY event_version`, [memberId])).rows.map(
       (r) => r.event_type,
@@ -109,30 +120,27 @@ describe.skipIf(!hasDatabase)('Story 3.14a — the renewal tick withholds remind
 
   const remindersFor = (r: RenewalTickResult, m: string) => r.remindersDue.filter((x) => x.memberId === m);
 
-  it('AC3 a — P + 30, the fee required: the reported member is graced, gets NO reminder and is listed; the control gets both', async () => {
+  it('AC3 a — P + 30, the fee required: the reported member in grace gets NO reminder and is listed; the control gets one', async () => {
     const p = randomUUID();
     const P = new Date(Date.now() - 30 * DAY_MS);
-    const reported = await activeMember(p, P);
-    const control = await activeMember(p, P);
+    const reported = await memberInGrace(p, P);
+    const control = await memberInGrace(p, P);
     await fileClaim(p, reported);
     expect(await standing(p, reported)).toBe(true);
     expect(await standing(p, control)).toBe(false);
 
     const r = await runRenewalLifecycleTick(pool, new Date(), { isFeeRequired: required, pariwarIds: [p] });
     expectNoneSkipped(r, [reported, control]);
-    // The lifecycle carries on (DL1 A) — only the reminder is withheld.
-    expect(await types(reported)).toContain('member.grace_entered');
     expect(remindersFor(r, reported)).toHaveLength(0);
     expect(r.deathReported).toContain(reported);
-    // The control: grace AND exactly one reminder, in the same tick (`renewal-fee-switch.spec.ts`'s pin).
-    expect(await types(control)).toContain('member.grace_entered');
+    // The control: exactly one reminder, in the same tick (`renewal-fee-switch.spec.ts`'s pin).
     expect(remindersFor(r, control)).toHaveLength(1);
     expect(r.deathReported).not.toContain(control);
   });
 
-  it('AC3 b — P + 2 d (not a reminder day): the reported member is graced and is NOT listed — the list counts withheld reminders only', async () => {
+  it('AC3 b — the on-time night, P + 36 h (not a reminder day): the lifecycle carries on — the reported member is graced — and is NOT listed — the list counts withheld reminders only', async () => {
     const p = randomUUID();
-    const reported = await activeMember(p, new Date(Date.now() - 2 * DAY_MS));
+    const reported = await activeMember(p, new Date(Date.now() - 1.5 * DAY_MS));
     await fileClaim(p, reported);
     expect(await standing(p, reported)).toBe(true);
 
@@ -140,12 +148,12 @@ describe.skipIf(!hasDatabase)('Story 3.14a — the renewal tick withholds remind
     expectNoneSkipped(r, [reported]);
     expect(await types(reported)).toContain('member.grace_entered');
     expect(r.deathReported).not.toContain(reported);
-    expect(remindersFor(r, reported)).toHaveLength(0); // a CONTROL here — no reminder is due on P + 2 d for anyone
+    expect(remindersFor(r, reported)).toHaveLength(0); // a CONTROL here — no reminder is due on P + 36 h for anyone
   });
 
   it('AC3 c — a report RELEASED by a member_found_innocent finding: the reminder is pushed, nothing listed', async () => {
     const p = randomUUID();
-    const released = await activeMember(p, new Date(Date.now() - 30 * DAY_MS));
+    const released = await memberInGrace(p, new Date(Date.now() - 30 * DAY_MS));
     const claimCaseId = await fileClaim(p, released);
     expect(await standing(p, released)).toBe(true); // the claim alone stands…
     await findInnocent(p, claimCaseId); // …a SECOND transaction…

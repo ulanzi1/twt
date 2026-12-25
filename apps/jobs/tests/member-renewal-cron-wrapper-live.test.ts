@@ -5,7 +5,7 @@
 // `() => false`), a dropped `onError` → alarm, or a reader built without the `now` the tick uses would pass every leg while
 // the test headers said "the production reader". This file calls the REAL wrapper with a FAKE `QueueClient` (it records
 // `send`) and a controlled `now` + `onAlarm`, over THREE Pariwars in one tick:
-//   · FINE      — the fee REQUIRED, the flag read works  ⇒ `grace_entered` + the +30 reminder is PUBLISHED to RENEWAL_REMINDER;
+//   · FINE      — the fee REQUIRED, the flag read works  ⇒ `grace_entered` + a +30 reminder is PUBLISHED to RENEWAL_REMINDER;
 //   · OPTIONAL  — no flag row (the default), read works  ⇒ the Day-0 marker only; ⛔ grace, ⛔ publish (a wrapper whose reader
 //                 were `async () => true` would grace this member);
 //   · BROKEN    — the flag READ FAILS (the fee is required there — only the error can explain a skip) ⇒ the Day-0 marker
@@ -70,11 +70,21 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the cron wrapper runMemberRenewalL
    * An `active` member with a (voluntary) payment whose membership year is paid through ≈ `validThrough` (P). ⭐ Story 3.19 — the scan
    * is MEMBER-keyed on the membership year: a Submit-joiner (V before L ⇒ A = L) who paid on joining day, L one year before P.
    */
-  async function seedActive(validThrough: Date): Promise<{ memberId: string; pariwarId: string }> {
+  async function seedMember(
+    validThrough: Date,
+    opts: { state?: 'active' | 'active-in-grace'; pariwarId?: string } = {},
+  ): Promise<{ memberId: string; pariwarId: string }> {
+    const state = opts.state ?? 'active';
     const joinedAt = new Date(validThrough);
     joinedAt.setUTCFullYear(joinedAt.getUTCFullYear() - 1);
-    const s = await seedMembershipYearMember(pool, { state: 'active', joinedAt, payments: [joinedAt], joining: 'submitted' });
-    expect(s.state).toBe('active');
+    const s = await seedMembershipYearMember(pool, {
+      state,
+      joinedAt,
+      payments: [joinedAt],
+      joining: 'submitted',
+      ...(opts.pariwarId ? { pariwarId: opts.pariwarId } : {}),
+    });
+    expect(s.state).toBe(state);
     return { memberId: s.memberId, pariwarId: s.pariwarId };
   }
 
@@ -94,9 +104,13 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the cron wrapper runMemberRenewalL
 
   it('R20: the wrapper — the fee-required Pariwar is graced and its reminder PUBLISHED; the optional one is not; a Pariwar whose flag read FAILS alarms ONCE and is skipped', async () => {
     const validThrough = new Date(Date.now() - 30 * DAY_MS); // +30: a reminder day, past +1
-    const fine = await seedActive(validThrough);
-    const optional = await seedActive(validThrough);
-    const broken = await seedActive(validThrough);
+    const fine = await seedMember(validThrough);
+    const optional = await seedMember(validThrough);
+    const broken = await seedMember(validThrough);
+    // ⭐ Story 3.17a — an `active` member first graced 30 days late gets 90 days from tonight and no reminder on it: the PUBLISHED reminder
+    // is a member's who was graced on time; its twin in the broken Pariwar lets "no reminder" there fail.
+    const reminded = await seedMember(validThrough, { state: 'active-in-grace', pariwarId: fine.pariwarId });
+    const brokenReminded = await seedMember(validThrough, { state: 'active-in-grace', pariwarId: broken.pariwarId });
     await requireFee(fine.pariwarId);
     await requireFee(broken.pariwarId); // required — so only the READ ERROR can explain the skip
     const { boss, sends } = fakeBoss();
@@ -106,7 +120,7 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the cron wrapper runMemberRenewalL
     hook.failFor = broken.pariwarId;
     let result: member.RenewalTickResult;
     try {
-      result = await runMemberRenewalLifecycleTick(boss, { pool, now: () => at, onAlarm: (m) => alarms.push(m) });
+      result = await runMemberRenewalLifecycleTick(boss, { pool, now: () => at, onAlarm: (m) => alarms.push(m), pariwarIds: [fine.pariwarId, optional.pariwarId, broken.pariwarId] });
     } finally {
       hook.failFor = null;
     }
@@ -122,12 +136,12 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the cron wrapper runMemberRenewalL
     // FINE — the fee required: today's renewal, through the wrapper's own reader and publish step.
     expect(await types(fine.memberId)).toContain('member.valid_through_reached');
     expect(await types(fine.memberId)).toContain('member.grace_entered');
-    expect(result.remindersDue.filter((r) => r.memberId === fine.memberId)).toHaveLength(1);
-    const published = sends.filter((s) => s.data['member_id'] === fine.memberId);
+    expect(result.remindersDue.filter((r) => r.memberId === reminded.memberId)).toHaveLength(1);
+    const published = sends.filter((s) => s.data['member_id'] === reminded.memberId);
     expect(published).toHaveLength(1);
     expect(published[0]?.name).toBe(QUEUE_NAMES.RENEWAL_REMINDER);
     expect(published[0]?.data['reminder_offset_days']).toBe(30);
-    expect(published[0]?.options['singletonKey']).toBe(`${fine.memberId}-${validThrough.toISOString().slice(0, 10)}-30`);
+    expect(published[0]?.options['singletonKey']).toBe(`${reminded.memberId}-${validThrough.toISOString().slice(0, 10)}-30`);
 
     // OPTIONAL — no flag row: the Day-0 marker only (a wrapper whose reader were `async () => true` would grace this member).
     expect(await types(optional.memberId)).toContain('member.valid_through_reached');
@@ -137,7 +151,7 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the cron wrapper runMemberRenewalL
     // BROKEN — the Day-0 marker stays (a fact); ⛔ grace, ⛔ reminder.
     expect(await types(broken.memberId)).toContain('member.valid_through_reached');
     expect(await types(broken.memberId)).not.toContain('member.grace_entered');
-    expect(result.remindersDue.filter((r) => r.memberId === broken.memberId)).toHaveLength(0);
-    expect(sends.filter((s) => s.data['member_id'] === broken.memberId)).toHaveLength(0);
+    expect(result.remindersDue.filter((r) => r.memberId === brokenReminded.memberId)).toHaveLength(0);
+    expect(sends.filter((s) => s.data['member_id'] === brokenReminded.memberId)).toHaveLength(0);
   });
 });

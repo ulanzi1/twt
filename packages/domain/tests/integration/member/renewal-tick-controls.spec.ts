@@ -2,7 +2,7 @@
 // suite (`renewal-membership-year.spec.ts`) proves the year, the transitions and the cancellation; it never reached the wall-clock
 // budget and its first-candidate exemption, the ring resume (`startAfter`), a held lock (`skippedLockTimeout`), a throwing candidate
 // (`failed`), a state that moves between the scan and the candidate's transaction (`skippedRaced`), or the three outcomes the
-// IN-TRANSACTION re-classification can return (`paid-in-grace`, `never-paid`, `no-anchor`) — 3.14's tick has all of these legs.
+// IN-TRANSACTION re-classification can return (`restore`, `never-paid`, `no-anchor`) — 3.14's tick has all of these legs.
 // Live DB, seeded committed streams, a fresh Pariwar per test, every tick scoped to it (`pariwarIds`).
 //
 // ⚠ NOT covered here, by design: a `MemberStreamConcurrencyError` out of `projectMemberState` (→ `skippedRaced` via the catch — it
@@ -47,7 +47,7 @@ describe.skipIf(!hasDatabase)('Story 3.19 — the renewal tick’s control paths
   const count = async (memberId: string, t: string) => (await types(memberId)).filter((x) => x === t).length;
   /**
    * ⭐ Round 3 (R21) — a member's stream WITHOUT the Day-0 marker. The domain suite runs its files in parallel forks, and
-   * `renewal-fee-switch.spec.ts` runs UNSCOPED ticks over the whole database: its fee-optional reader writes `member.valid_through_reached`
+   * `renewal-fee-switch.spec.ts` ran UNSCOPED ticks over the whole database (⭐ scoped since Story 3.17a, Task 1.0): its fee-optional reader wrote `member.valid_through_reached`
    * for every due `active` member of a foreign Pariwar — including the ones seeded here. A "nothing was written" assertion therefore
    * ignores exactly that one event type and asserts on the ones only THIS test's tick could write (grace, expiry, withdrawal).
    */
@@ -195,7 +195,8 @@ describe.skipIf(!hasDatabase)('Story 3.19 — the renewal tick’s control paths
   });
 
   describe('the in-transaction re-classification (AC7 (e)): a change after pre-classification is classified under the key, not acted on', () => {
-    it('`paid-in-grace` — a receipt lands (no state event) for a member in grace: counted, ⛔ lapsed', async () => {
+    // ⭐ Story 3.17a CHANGED this leg deliberately (AC6a): under 3.19 the member was counted in `paidInGrace` and left in grace.
+    it('`restore` — a receipt lands (no state event) for a member in grace: RESTORED to active, ⛔ lapsed', async () => {
       const p = randomUUID();
       // ⭐ Round 3 (R19) — P was 100 days ago ⇒ `due` at pre-classification AND `graceEnd` (P + 91 d) is already PAST: a tick that went on
       // with the pre-classification year (a stale P) would lapse this member, so "⛔ lapsed" below can fail. (At 10 days `graceEnd` was
@@ -213,14 +214,18 @@ describe.skipIf(!hasDatabase)('Story 3.19 — the renewal tick’s control paths
         },
       });
       expect(r.candidates).toBe(1);
-      expect(r.paidInGrace).toEqual([id]);
+      expect(r.restoredPaid).toEqual([id]);
       expect(await types(id)).not.toContain('member.grace_expired');
+      expect((await types(id)).at(-1)).toBe('member.vyawastha_shulk_paid');
     });
 
+    // ⭐ Story 3.17a — the fee REQUIRED now graces a never-paid member (`renewal-required-grace.spec.ts`), so this leg asks with the fee
+    // OPTIONAL: `due` before the transaction (the Day-0 marker), `never-paid` under the key.
     it('`never-paid` — the receipts are gone by the time the transaction reads: counted, nothing written', async () => {
       const { p, ids } = await dueMembers(1);
       const before = await types(ids[0]!);
       const r = await run(p, new Date(), {
+        isFeeRequired: async () => false,
         afterPreClassify: async (id) => replicaSql(`DELETE FROM vyawastha_shulk_receipts WHERE member_id = $1`, [id]),
       });
       expect(r.candidates).toBe(1);

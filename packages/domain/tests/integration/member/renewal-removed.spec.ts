@@ -56,6 +56,17 @@ describe.skipIf(!hasDatabase)('Story 3.14b — the renewal tick withholds remind
     return s.memberId;
   }
 
+  /**
+   * ⭐ Story 3.17a — a member graced ON TIME and still in grace: an `active` member first seen at P + 30 d now gets 90 days from that night
+   * and no reminder on it (AC1, AC5), so the reminder legs seed the grace itself.
+   */
+  async function memberInGrace(pariwarId: string, paidThrough: Date): Promise<string> {
+    const joinedAt = yearBefore(paidThrough);
+    const s = await seedMembershipYearMember(pool, { pariwarId, state: 'active-in-grace', joinedAt, payments: [joinedAt], joining: 'submitted' });
+    expect(s.state).toBe('active-in-grace');
+    return s.memberId;
+  }
+
   const types = async (memberId: string) =>
     (await pool.query<{ event_type: string }>(`SELECT event_type FROM events_log WHERE stream_id = $1 ORDER BY event_version`, [memberId])).rows.map(
       (r) => r.event_type,
@@ -107,24 +118,21 @@ describe.skipIf(!hasDatabase)('Story 3.14b — the renewal tick withholds remind
 
   const remindersFor = (r: RenewalTickResult, m: string) => r.remindersDue.filter((x) => x.memberId === m);
 
-  it('AC4 a — P + 30, the fee required: the removed member is graced, gets NO reminder and is listed; the control gets both', async () => {
+  it('AC4 a — P + 30, the fee required: the removed member in grace gets NO reminder and is listed; the control gets one', async () => {
     const now = new Date();
     const p = randomUUID();
     const P = new Date(now.getTime() - 30 * DAY_MS);
-    const removed = await activeMember(p, P);
-    const control = await activeMember(p, P);
+    const removed = await memberInGrace(p, P);
+    const control = await memberInGrace(p, P);
     await moderate(p, removed, [SUSPEND, TERMINATE]);
     expect(await removedIn(p, removed)).toBe(true);
     expect(await removedIn(p, control)).toBe(false);
 
     const r = await runRenewalLifecycleTick(pool, now, { isFeeRequired: required, pariwarIds: [p] });
     expectNoneSkipped(r, [removed, control]);
-    // The lifecycle carries on (DL5 A) — only the reminder is withheld.
-    expect(await types(removed)).toContain('member.grace_entered');
     expect(remindersFor(r, removed)).toHaveLength(0);
     expect(r.removed).toContain(removed);
     expect(r.deathReported).not.toContain(removed);
-    expect(await types(control)).toContain('member.grace_entered');
     expect(remindersFor(r, control)).toHaveLength(1);
     expect(r.removed).not.toContain(control);
   });
@@ -132,7 +140,7 @@ describe.skipIf(!hasDatabase)('Story 3.14b — the renewal tick withholds remind
   it('AC4 b — a SUSPENDED member at P + 30: the reminder is pushed, nothing listed', async () => {
     const now = new Date();
     const p = randomUUID();
-    const suspended = await activeMember(p, new Date(now.getTime() - 30 * DAY_MS));
+    const suspended = await memberInGrace(p, new Date(now.getTime() - 30 * DAY_MS));
     await moderate(p, suspended, [SUSPEND]);
     expect(await removedIn(p, suspended)).toBe(false);
 
@@ -142,20 +150,22 @@ describe.skipIf(!hasDatabase)('Story 3.14b — the renewal tick withholds remind
     expect(r.removed).not.toContain(suspended);
   });
 
-  it('AC4 c — P + 2 d (not a reminder day): the removed member REACHED step (3) (graced) and is NOT listed', async () => {
+  it('AC4 c — the on-time night, P + 36 h (not a reminder day): the lifecycle carries on — the removed member is GRACED like the control — and is NOT listed', async () => {
     const now = new Date();
     const p = randomUUID();
-    const removed = await activeMember(p, new Date(now.getTime() - 2 * DAY_MS));
+    const removed = await activeMember(p, new Date(now.getTime() - 1.5 * DAY_MS));
+    const control = await activeMember(p, new Date(now.getTime() - 1.5 * DAY_MS));
     await moderate(p, removed, [SUSPEND, TERMINATE]);
     expect(await removedIn(p, removed)).toBe(true);
 
     const r = await runRenewalLifecycleTick(pool, now, { isFeeRequired: required, pariwarIds: [p] });
-    expectNoneSkipped(r, [removed]);
-    // Proof the member reached step (3) — a never-paid / no-anchor / paid-in-grace fixture would pass doing nothing.
+    expectNoneSkipped(r, [removed, control]);
+    // Proof the member reached step (5) — a never-paid / no-anchor fixture would pass doing nothing.
     expect(await types(removed)).toContain('member.grace_entered');
+    expect(await types(control)).toContain('member.grace_entered');
     expect(r.neverPaid).not.toContain(removed);
     expect(r.noAnchor).not.toContain(removed);
-    expect(r.paidInGrace).not.toContain(removed);
+    expect(r.restoredPaid).not.toContain(removed);
     // The list counts WITHHELD reminders only (the guard sits inside the offset match).
     expect(r.removed).not.toContain(removed);
     expect(remindersFor(r, removed)).toHaveLength(0);
@@ -164,7 +174,7 @@ describe.skipIf(!hasDatabase)('Story 3.14b — the renewal tick withholds remind
   it('AC4 d — removed AND a standing death report at P + 30: listed in `deathReported` ONLY, no reminder', async () => {
     const now = new Date();
     const p = randomUUID();
-    const both = await activeMember(p, new Date(now.getTime() - 30 * DAY_MS));
+    const both = await memberInGrace(p, new Date(now.getTime() - 30 * DAY_MS));
     await moderate(p, both, [SUSPEND, TERMINATE]);
     await fileClaim(p, both);
     expect(await removedIn(p, both)).toBe(true);
@@ -179,7 +189,7 @@ describe.skipIf(!hasDatabase)('Story 3.14b — the renewal tick withholds remind
   it('AC4 e — terminated, then RESTORED, at P + 30: the reminder is pushed, nothing listed', async () => {
     const now = new Date();
     const p = randomUUID();
-    const restored = await activeMember(p, new Date(now.getTime() - 30 * DAY_MS));
+    const restored = await memberInGrace(p, new Date(now.getTime() - 30 * DAY_MS));
     await moderate(p, restored, [SUSPEND, TERMINATE]);
     expect(await removedIn(p, restored)).toBe(true);
     await moderate(p, restored, [RESTORE]);
@@ -195,7 +205,7 @@ describe.skipIf(!hasDatabase)('Story 3.14b — the renewal tick withholds remind
     const now = new Date();
     const a = randomUUID();
     const b = randomUUID();
-    const subject = await activeMember(a, new Date(now.getTime() - 30 * DAY_MS));
+    const subject = await memberInGrace(a, new Date(now.getTime() - 30 * DAY_MS));
     await moderate(b, subject, [SUSPEND, TERMINATE]);
     // The pool's login is the superuser (RLS bypassed — the jobs posture; `withPariwarScope` sets only `app.pariwar_id`): B's
     // events are visible to the tick's read for A, so only the predicate's Pariwar binding can keep them out.

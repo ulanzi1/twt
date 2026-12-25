@@ -55,7 +55,9 @@ describe('Story 3.9 — event vocabulary wiring', () => {
     // while the fee is optional) — NOT a member of the identity family; it has its own reducer arm.
     // ⭐ Story 6.22d's `member.fraud_ban.imposed` / `member.fraud_ban.lifted` take it 26 → 28: two non-transition markers on
     // every membership a ban keys (DL9 A) — the identity family.
-    expect(MEMBER_EVENT_TYPES).toHaveLength(28);
+    // ⭐ Story 3.17a's `member.fee_requirement_lifted` takes it 28 → 29: a TRANSITION (grace / lapsed → active, the fee optional again)
+    // with its own reducer arm — ⛔ the identity family.
+    expect(MEMBER_EVENT_TYPES).toHaveLength(29);
     expect(MEMBER_EVENT_TYPES).toContain('member.identity_validation_recorded');
     expect(MEMBER_EVENT_TYPES).toContain('member.address_updated');
     expect(MEMBER_EVENT_TYPES).toContain('member.posting_updated');

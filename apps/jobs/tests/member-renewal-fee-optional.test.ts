@@ -2,7 +2,7 @@
 // (grace is unreachable in production — row `3-14` makes `active` reachable).
 //
 //   · fee optional (no version row): an `active` candidate past `valid_through` gets the Day-0 marker but ⛔ `grace_entered`
-//     and ⛔ reminder; an `active-in-grace` candidate past +91 days gets ⛔ `grace_expired`;
+//     and ⛔ reminder; an `active-in-grace` candidate past +91 days gets ⛔ `grace_expired` (⭐ Story 3.17a — it is returned to `active`);
 //   · a switch read ERROR skips that Pariwar's candidates (grace, expiry, reminders) and the next Pariwar's are processed;
 //   · the switch is read ONCE per Pariwar per tick (⛔ a per-member read);
 //   · a Pariwar where the fee is required does not change a candidate of another Pariwar.
@@ -22,7 +22,7 @@ import { featureFlags, member, createDb, type CreatedDb } from '@twt/domain';
 import { seedMembershipYearMember } from '@twt/domain/src/test-utils/membership-year-seed.js';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { captureLogs } from './_captured-logs.js';
 import { createJoiningFeeRequiredReader, JOINING_FEE_REQUIRED_FLAG } from '../src/member-renewal-lifecycle.js';
@@ -50,6 +50,7 @@ describe.skipIf(!hasDatabase)('Story 3.17 — renewal while the fee is optional 
     joinedAt.setUTCFullYear(joinedAt.getUTCFullYear() - 1);
     const s = await seedMembershipYearMember(pool, { pariwarId, state: target, joinedAt, payments: [joinedAt], joining: 'submitted' });
     expect(s.state).toBe(target);
+    seededPariwars.add(pariwarId);
     return { memberId: s.memberId, pariwarId };
   }
 
@@ -73,8 +74,11 @@ describe.skipIf(!hasDatabase)('Story 3.17 — renewal while the fee is optional 
     return r.rows[0]?.n ?? 0;
   }
 
+  /** ⭐ Story 3.17a (Task 1.0) — SCOPED to the Pariwars this test seeded (`seededPariwars`), ⛔ every member of the shared database. */
+  const seededPariwars = new Set<string>();
+  beforeEach(() => seededPariwars.clear());
   const tick = (at: Date, opts: Parameters<typeof createJoiningFeeRequiredReader>[1] = {}) =>
-    member.runRenewalLifecycleTick(pool, at, { isFeeRequired: createJoiningFeeRequiredReader(at, opts) });
+    member.runRenewalLifecycleTick(pool, at, { isFeeRequired: createJoiningFeeRequiredReader(at, opts), pariwarIds: [...seededPariwars] });
 
   /**
    * `error` lines (raw JSON) while a leg runs — the domain logs each skipped candidate there — restored by the caller.
@@ -150,6 +154,10 @@ describe.skipIf(!hasDatabase)('Story 3.17 — renewal while the fee is optional 
     // control — the fee is required there) IS expired, so "no grace_expired" in the broken Pariwar can fail.
     const brokenInGrace = await seed('active-in-grace', new Date(Date.now() - 92 * DAY_MS), broken.pariwarId);
     const fineInGrace = await seed('active-in-grace', new Date(Date.now() - 92 * DAY_MS), fine.pariwarId);
+    // ⭐ Story 3.17a — the reminder control is a member graced ON TIME, 30 days ago (an `active` one first graced tonight gets 90 days from
+    // tonight and no reminder on it); its twin sits in the broken Pariwar, so "no reminder" there can fail.
+    const fineReminded = await seed('active-in-grace', new Date(Date.now() - 30 * DAY_MS), fine.pariwarId);
+    const brokenReminded = await seed('active-in-grace', new Date(Date.now() - 30 * DAY_MS), broken.pariwarId);
     await requireFee(broken.pariwarId); // required — so only the ERROR can explain a skip
     await requireFee(fine.pariwarId);
     const errors: string[] = [];
@@ -162,9 +170,9 @@ describe.skipIf(!hasDatabase)('Story 3.17 — renewal while the fee is optional 
     });
     expect(errors).toEqual([broken.pariwarId]);
     expect(await types(broken.memberId)).not.toContain('member.grace_entered');
-    expect(result.remindersDue.filter((r) => r.memberId === broken.memberId)).toHaveLength(0);
+    expect(result.remindersDue.filter((r) => r.memberId === brokenReminded.memberId)).toHaveLength(0);
     expect(await types(fine.memberId)).toContain('member.grace_entered');
-    expect(result.remindersDue.filter((r) => r.memberId === fine.memberId)).toHaveLength(1);
+    expect(result.remindersDue.filter((r) => r.memberId === fineReminded.memberId)).toHaveLength(1);
     // R21 — the expiry skip: the broken Pariwar's member past +91 keeps its grace (and a read error is memoised — one alarm,
     // although the Pariwar has two candidates); the fine Pariwar's, the control, is expired.
     expect(await types(brokenInGrace.memberId)).not.toContain('member.grace_expired');
@@ -204,7 +212,6 @@ describe.skipIf(!hasDatabase)('Story 3.17 — renewal while the fee is optional 
     // The next Pariwar in the same tick is processed (the control).
     expect(await countOf(fine.memberId, 'member.valid_through_reached')).toBe(1);
     expect(await countOf(fine.memberId, 'member.grace_entered')).toBe(1);
-    expect(result.remindersDue.filter((r) => r.memberId === fine.memberId)).toHaveLength(1);
   });
 
   // R21 — the MEMOISED error: a broken Pariwar with TWO candidates is read ONCE; the second candidate re-throws the memoised error

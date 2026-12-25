@@ -2,7 +2,10 @@
 // in-memory readers (the `apps/jobs` reader that reads the real switch has its own legs). Two Pariwars, one tick:
 //   · `true` (the fee required) ⇒ today's grace; `false` (optional — the default) ⇒ the Day-0 marker only;
 //   · a THROW ⇒ that candidate's grace / reminders skipped this tick, the other Pariwar's still processed;
-//   · R18: a candidate in a state that can NEVER be graced or reminded (`lock-in`, `lapsed-unpaid`, …) never reaches the reader.
+//   · R18: a member in a state the tick can do nothing for (`lock-in`) is not scanned and never reaches the reader. ⭐ Story 3.17a: a
+//     `lapsed-unpaid` one IS scanned and its Pariwar IS asked (a lost payment event, or the fee optional again).
+// ⭐ Story 3.17a (Task 1.0) — every tick here is SCOPED (`pariwarIds`): the widened scan, the restore and the lift would otherwise move
+// other suites' members.
 // Seeded streams, own-committing (the tick commits per candidate) — fresh Pariwars, assertions on THIS run's members.
 // ⭐ Story 3.19 — every member is seeded WITH a membership year (`seedMembershipYearMember`): the scan is MEMBER-keyed on P.
 
@@ -47,8 +50,8 @@ describe.skipIf(!hasDatabase)('Story 3.17 — runRenewalLifecycleTick’s inject
   const types = async (memberId: string) =>
     (await pool.query<{ event_type: string }>(`SELECT event_type FROM events_log WHERE stream_id = $1 ORDER BY event_version`, [memberId])).rows.map((r) => r.event_type);
 
-  /** A member at `target` (a state the scheduler cannot grace or remind), past P all the same. */
-  async function memberInState(pariwarId: string, target: 'lock-in' | 'lapsed-unpaid', validThrough: Date): Promise<string> {
+  /** A member at `target`, past P all the same. */
+  async function memberInState(pariwarId: string, target: 'lock-in' | 'active-in-grace' | 'lapsed-unpaid', validThrough: Date): Promise<string> {
     const joinedAt = yearBefore(validThrough);
     const s = await seedMembershipYearMember(pool, { pariwarId, state: target, joinedAt, payments: [joinedAt], joining: 'submitted' });
     expect(s.state).toBe(target);
@@ -58,16 +61,19 @@ describe.skipIf(!hasDatabase)('Story 3.17 — runRenewalLifecycleTick’s inject
   it('two Pariwars: the fee required ⇒ grace and the reminder; optional ⇒ the marker only (⛔ grace, ⛔ reminder)', async () => {
     const pRequired = randomUUID();
     const pOptional = randomUUID();
-    const vt = new Date(Date.now() - 30 * DAY_MS);
+    // ⭐ Story 3.17a CHANGED this leg deliberately (AC1, AC5): an `active` member first graced 30 days late gets 90 days from tonight and
+    // ⛔ reminder tonight (their +30 is 29 days away). The reminder half is shown by a member graced ON TIME, 30 days ago.
+    const now = new Date();
+    const vt = new Date(now.getTime() - 30 * DAY_MS);
     const mRequired = await activeMember(pRequired, vt);
+    const mInGrace = await memberInState(pRequired, 'active-in-grace', vt);
     const mOptional = await activeMember(pOptional, vt);
-    // R19 — the tick scans ALL tenants: a Pariwar that is not this test's own gets the NEUTRAL answer `false` (optional — the
-    // default; no grace, no reminder), so a member another suite committed is never graced by THIS reader.
     const reader: FeeRequiredReader = async (_tx, _client, pariwarId) => String(pariwarId) === pRequired;
-    const result = await runRenewalLifecycleTick(pool, new Date(), { isFeeRequired: reader });
+    const result = await runRenewalLifecycleTick(pool, now, { isFeeRequired: reader, pariwarIds: [pRequired, pOptional] });
 
     expect(await types(mRequired)).toContain('member.grace_entered');
-    expect(result.remindersDue.filter((r) => r.memberId === mRequired)).toHaveLength(1);
+    expect(result.remindersDue.filter((r) => r.memberId === mRequired)).toHaveLength(0);
+    expect(result.remindersDue.filter((r) => r.memberId === mInGrace)).toHaveLength(1);
     expect(await types(mOptional)).toContain('member.valid_through_reached');
     expect(await types(mOptional)).not.toContain('member.grace_entered');
     expect(result.remindersDue.filter((r) => r.memberId === mOptional)).toHaveLength(0);
@@ -79,23 +85,20 @@ describe.skipIf(!hasDatabase)('Story 3.17 — runRenewalLifecycleTick’s inject
     const vt = new Date(Date.now() - 2 * DAY_MS);
     const mBroken = await activeMember(pBroken, vt);
     const mFine = await activeMember(pFine, vt);
-    // R19 — `true` ONLY for this test's own healthy Pariwar; a throw ONLY for its own broken one; any OTHER Pariwar (a member
-    // another suite committed — the tick scans all tenants) gets the neutral `false` (optional): never graced by this reader.
     const reader: FeeRequiredReader = async (_tx, _client, pariwarId) => {
       if (String(pariwarId) === pBroken) throw new Error('switch unreadable (test)');
       return String(pariwarId) === pFine;
     };
-    await runRenewalLifecycleTick(pool, new Date(), { isFeeRequired: reader });
+    await runRenewalLifecycleTick(pool, new Date(), { isFeeRequired: reader, pariwarIds: [pBroken, pFine] });
     expect(await types(mBroken)).toContain('member.valid_through_reached');
     expect(await types(mBroken)).not.toContain('member.grace_entered');
     expect(await types(mFine)).toContain('member.grace_entered');
   });
 
-  // R18 — the reader is asked ONLY for the states the scheduler can act on (`active`, `active-in-grace`). A `lock-in` member and a
-  // `lapsed-unpaid` member past their P can never be graced or reminded, so a flag-store outage must neither alarm nor log for their
-  // Pariwars. ⭐ Story 3.19 (DL6; closes 3.8 W5 at landing) — the MEMBER scan's state pre-filter now keeps them out of the scan
-  // itself; the per-candidate state re-read under the key is the second gate. The control: an `active` member's Pariwar IS asked.
-  it('R18: a member that can never be graced or reminded (lock-in, lapsed-unpaid) is not scanned and never reaches the reader; an active one does', async () => {
+  // R18, ⭐ CHANGED deliberately by Story 3.17a (AC4) — a `lapsed-unpaid` member IS scanned and their Pariwar IS asked: only this tick can
+  // find a payment whose event was lost, or a Pariwar that stopped requiring the fee. A `lock-in` member still is neither (so a
+  // flag-store outage neither alarms nor logs for a Pariwar whose members are all still joining).
+  it('R18: a lock-in member is not scanned and never reaches the reader; a lapsed one and an active one do', async () => {
     const pLockIn = randomUUID();
     const pLapsed = randomUUID();
     const pActive = randomUUID();
@@ -105,18 +108,19 @@ describe.skipIf(!hasDatabase)('Story 3.17 — runRenewalLifecycleTick’s inject
     const asked = new Set<string>();
     const reader: FeeRequiredReader = async (_tx, _client, pariwarId) => {
       asked.add(String(pariwarId));
-      return false; // neutral for every Pariwar (R19)
+      return true; // required: a lapsed, unpaid member stays lapsed
     };
-    // The scan (DL6): the active member IS a candidate; the other two are filtered out by their state.
+    // The scan: the lock-in member is filtered out by their state.
     const scanned = new Set(
       (await selectRenewalCandidates(pool, new Date(Date.now() + DAY_MS), { pariwarIds: [pLockIn, pLapsed, pActive] })).map((c) => c.pariwarId),
     );
     expect(scanned.has(pActive), 'control: the active member is scanned').toBe(true);
     expect(scanned.has(pLockIn), 'lock-in is not scanned').toBe(false);
-    expect(scanned.has(pLapsed), 'lapsed-unpaid is not scanned').toBe(false);
-    await runRenewalLifecycleTick(pool, new Date(), { isFeeRequired: reader });
+    expect(scanned.has(pLapsed), 'lapsed-unpaid is scanned (3.17a)').toBe(true);
+    const r = await runRenewalLifecycleTick(pool, new Date(), { isFeeRequired: reader, pariwarIds: [pLockIn, pLapsed, pActive] });
+    expect(r.candidates, 'a lapsed, unpaid member of a fee-required Pariwar opens no transaction').toBe(1);
     expect(asked.has(pActive), 'control: the active member’s Pariwar is asked').toBe(true);
     expect(asked.has(pLockIn), 'lock-in is never asked').toBe(false);
-    expect(asked.has(pLapsed), 'lapsed-unpaid is never asked').toBe(false);
+    expect(asked.has(pLapsed), 'lapsed-unpaid is asked (3.17a)').toBe(true);
   });
 });

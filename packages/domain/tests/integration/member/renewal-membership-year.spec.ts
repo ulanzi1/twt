@@ -2,8 +2,9 @@
 // streams (own-committing — the tick commits per candidate), fresh Pariwars, every tick scoped to THIS test's Pariwars (`pariwarIds`),
 // assertions on THIS run's members.
 //
-//   · the three counters, each reached: `neverPaid`, `noAnchor` (an `active` member with no verified identity, seeded directly),
-//     `paidInGrace` (in grace although paid ahead) — and a NOT-DUE member is dropped uncounted and opens no transaction;
+//   · ⭐ Story 3.17a — the fee required: a never-paid member is GRACED (90 days from the tick) and a member in grace although paid ahead is
+//     RESTORED (`restoredPaid`); the fee optional: the never-paid one is counted in `neverPaid` and opens no transaction. `noAnchor` (an
+//     `active` member with no verified identity, seeded directly) and a NOT-DUE member open none either way;
 //   · fee required: the Day-0 marker at P but grace only from P + 1 d; fee optional: the marker once per P across ticks;
 //   · a payment in grace ⇒ `active`, and P moves to G_2 — the anniversary unchanged — so the next tick does nothing;
 //   · ⭐ a renewal payment committed AFTER pre-classification and BEFORE the candidate's transaction (`afterPreClassify`) ⇒ ⛔
@@ -74,7 +75,8 @@ describe.skipIf(!hasDatabase)('Story 3.19 — the renewal tick on the membership
     });
   }
 
-  it('AC6: never paid / no anchor / paid-in-grace are each COUNTED; a not-due member is dropped uncounted and opens no transaction', async () => {
+  // ⭐ Story 3.17a CHANGED this leg deliberately (AC1, AC4, AC6a): under 3.19 all four were only counted and nothing was written.
+  it('AC6 as amended by 3.17a: the fee required — never paid ⇒ graced, paid-in-grace ⇒ restored; no anchor and not-due open no transaction', async () => {
     const p = randomUUID();
     const longAgo = new Date(Date.now() - 400 * DAY_MS);
     const neverPaid = await seedMembershipYearMember(pool, { pariwarId: p, state: 'active', joinedAt: longAgo, payments: [] });
@@ -88,24 +90,47 @@ describe.skipIf(!hasDatabase)('Story 3.19 — the renewal tick on the membership
     const all = [neverPaid.memberId, noAnchor.memberId, inGrace.memberId, notDue.memberId];
     const before = await Promise.all(all.map(types));
     const opened: string[] = [];
-    const r = await runRenewalLifecycleTick(pool, new Date(), {
-      isFeeRequired: required,
-      pariwarIds: [p],
+    const tick = (isFeeRequired: FeeRequiredReader) =>
+      runRenewalLifecycleTick(pool, new Date(), {
+        isFeeRequired,
+        pariwarIds: [p],
+        afterPreClassify: async (id) => {
+          opened.push(id);
+        },
+      });
+    // The fee OPTIONAL first: the never-paid member is counted and opens ⛔ transaction. (The paid one in grace is restored either way —
+    // `renewal-required-grace.spec.ts` — so it is left out of this half by running the required tick on it below.)
+    const quiet = randomUUID();
+    const free = await seedMembershipYearMember(pool, { pariwarId: quiet, state: 'active', joinedAt: longAgo, payments: [] });
+    const freeBefore = await types(free.memberId);
+    const o = await runRenewalLifecycleTick(pool, new Date(), {
+      isFeeRequired: optional,
+      pariwarIds: [quiet],
       afterPreClassify: async (id) => {
         opened.push(id);
       },
     });
-    expect(r.neverPaid).toEqual([neverPaid.memberId]);
+    expect(o.neverPaid).toEqual([free.memberId]);
+    expect(o.scanned).toBe(1);
+    expect(o.candidates).toBe(0);
+    expect(opened).toEqual([]);
+    expect(await types(free.memberId)).toEqual(freeBefore);
+
+    const r = await tick(required);
+    expect(r.neverPaid).toEqual([]);
     expect(r.noAnchor).toEqual([noAnchor.memberId]);
-    expect(r.paidInGrace).toEqual([inGrace.memberId]);
-    expect(opened).toEqual([]); // ⛔ a transaction for any of the four
-    for (const list of [r.neverPaid, r.noAnchor, r.paidInGrace, r.skippedRaced, r.failed.map((f) => f.memberId)]) {
+    expect(r.restoredPaid).toEqual([inGrace.memberId]);
+    expect(opened).toEqual([neverPaid.memberId, inGrace.memberId].sort()); // ⛔ a transaction for the other two
+    for (const list of [r.neverPaid, r.noAnchor, r.restoredPaid, r.skippedRaced, r.failed.map((f) => f.memberId)]) {
       expect(list).not.toContain(notDue.memberId);
     }
     expect(r.scanned).toBe(4);
-    expect(r.candidates).toBe(0);
-    // Nothing written to any of them.
-    expect(await Promise.all(all.map(types))).toEqual(before);
+    expect(r.candidates).toBe(2);
+    const after = await Promise.all(all.map(types));
+    expect(after[0]).toEqual([...before[0]!, 'member.grace_entered']);
+    expect(after[1]).toEqual(before[1]); // no anchor: nothing written
+    expect(after[2]).toEqual([...before[2]!, 'member.vyawastha_shulk_paid']);
+    expect(after[3]).toEqual(before[3]); // not due: nothing written
   });
 
   it('an already-aborted tick starts no candidate and leaves all due members unprocessed without events', async () => {

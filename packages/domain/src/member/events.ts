@@ -100,11 +100,34 @@ export const LockInExpiredPayloadSchema = z
   .object({ ...auditShape, kyc_verified: z.boolean() })
   .strict();
 
-/** valid_through + 1 day reached → enter the 90-day grace. FR-1A. */
-export const GraceEnteredPayloadSchema = z.object({ ...auditShape }).strict();
+/**
+ * The grace starts → `active-in-grace`. FR-1A.
+ *
+ * Story 3.17a (AC1, AC2; `-641` DL1 A): `grace_ends_at` records when THIS grace ends (`renewal-grace.ts` `graceEndFor`) — P + 91 d for a
+ * renewing member graced on time, 90 days from the night it starts for everyone else (a member who never paid included). OPTIONAL
+ * because every event written before 3.17a carries none: the readers then use P + 91 d. The reducer ignores it.
+ */
+export const GraceEnteredPayloadSchema = z
+  .object({ ...auditShape, grace_ends_at: z.string().datetime().optional() })
+  .strict();
 
 /** 90-day grace elapsed unpaid → `lapsed-unpaid`. FR-1A. */
 export const GraceExpiredPayloadSchema = z.object({ ...auditShape }).strict();
+
+/**
+ * Story 3.17a (AC10; `2026-12-25-642` PQ2 A, `-643`) — the Pariwar's fee stopped being required: a member in grace, or already lapsed,
+ * is an ordinary active member again. Emitted only by the renewal tick (system), never for a member reported dead or removed.
+ * ⛔ Payment fields: nobody paid.
+ */
+export const FeeRequirementLiftedPayloadSchema = z
+  .object({
+    ...auditShape,
+    from_state: z.enum(['active-in-grace', 'lapsed-unpaid']),
+    to_state: z.literal('active'),
+    trigger: z.literal('fee_requirement_lifted'),
+    actor: z.literal('system'),
+  })
+  .strict();
 
 /** Voluntary withdrawal completed → `withdrawn`. FR-6. */
 export const WithdrawalCompletedPayloadSchema = z.object({ ...auditShape }).strict();
@@ -455,6 +478,8 @@ export const MEMBER_EVENT_TYPES = [
   // Story 6.22d (DL9 A) — a Trust ban imposed on / lifted from this person: NON-TRANSITION markers on every keyed membership's stream.
   'member.fraud_ban.imposed',
   'member.fraud_ban.lifted',
+  // Story 3.17a — the fee stopped being required: `active-in-grace` / `lapsed-unpaid` → `active` (AC10).
+  'member.fee_requirement_lifted',
 ] as const;
 
 /**
@@ -462,7 +487,7 @@ export const MEMBER_EVENT_TYPES = [
  * events + Story 10.26's `personal_event_asserted` + Story 10.23's restoration-discipline
  * imposition + Story 10.20's `moderation.ground-appended` = **22**; + Story 10.22's two appeal events = 24; + Story
  * 3.13's `identity_validation_recorded` = 25; + Story 3.17's `joining_submitted` = 26; + Story 6.22d's `fraud_ban.imposed` /
- * `fraud_ban.lifted` = **28**.
+ * `fraud_ban.lifted` = 28; + Story 3.17a's `fee_requirement_lifted` = **29**.
  */
 export type MemberEventType = (typeof MEMBER_EVENT_TYPES)[number];
 
@@ -503,4 +528,6 @@ export const MEMBER_EVENT_PAYLOAD_SCHEMAS = {
   // Story 6.22d — the fraud register's ban, imposed / lifted (both non-transition; reducer treats them as identity).
   'member.fraud_ban.imposed': FraudBanImposedPayloadSchema,
   'member.fraud_ban.lifted': FraudBanLiftedPayloadSchema,
+  // Story 3.17a — back to optional (a transition: grace / lapsed → active).
+  'member.fee_requirement_lifted': FeeRequirementLiftedPayloadSchema,
 } as const satisfies Record<MemberEventType, z.ZodTypeAny>;

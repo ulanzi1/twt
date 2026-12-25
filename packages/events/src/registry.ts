@@ -91,12 +91,13 @@ export const EVENT_TYPE_REGISTRY = {
   },
   'member.grace_entered': {
     type: 'member.grace_entered',
-    description: 'valid_through + 1 day reached → active-in-grace (FR-1A).',
+    description:
+      'The renewal grace starts → active-in-grace (FR-1A). Optional grace_ends_at (Story 3.17a): paid-through + 91 days when graced on time, 90 days from the night it starts for a late grace or a member who never paid.',
     schema: member.GraceEnteredPayloadSchema,
   },
   'member.grace_expired': {
     type: 'member.grace_expired',
-    description: '90-day grace elapsed unpaid → lapsed-unpaid (FR-1A).',
+    description: 'The grace ended unpaid (the later of its recorded grace_ends_at and paid-through + 91 days — Story 3.17a) → lapsed-unpaid (FR-1A).',
     schema: member.GraceExpiredPayloadSchema,
   },
   'member.withdrawal_requested': {
@@ -151,6 +152,13 @@ export const EVENT_TYPE_REGISTRY = {
     description:
       'The Super Admin lifted the Trust ban (Story 6.22d; -238 cl. 2 "The Super Admin may lift it") — non-transition marker on every membership the ban keys. Restores nothing (a trustee restores, separately) and releases no lock. Carries the ban id only.',
     schema: member.FraudBanLiftedPayloadSchema,
+  },
+  // ── Story 3.17a — the fee stopped being required ─────────────────────────────────────
+  'member.fee_requirement_lifted': {
+    type: 'member.fee_requirement_lifted',
+    description:
+      'The Pariwar stopped requiring the membership fee (Story 3.17a, Decisions 2026-12-25-642 PQ2 A / 2026-12-25-643): active-in-grace or lapsed-unpaid → active, on the next renewal tick. System actor; never for a member reported dead or removed. NO payment fields — nobody paid.',
+    schema: member.FeeRequirementLiftedPayloadSchema,
   },
   // ── Story 10.26 — the personal-event ASSERTION ────────────────────────────────────
   // ⚠ `member.*` ON PURPOSE, and this file is one of the four roots Story 8.10's `no-ingest-path`

@@ -2,7 +2,8 @@
 //
 // Exercises the @twt/domain tick core (`runRenewalLifecycleTick`) directly with a controlled `now`
 // (the cron's worker body is a thin wrapper that just publishes the returned reminders). Asserts:
-//   · grace_entered fires at +1d (active → active-in-grace) + the Day-0 valid_through_reached marker;
+//   · grace_entered fires on the on-time night, P + 1 d to P + 2 d (active → active-in-grace) + the Day-0 valid_through_reached marker
+//     (⭐ Story 3.17a — a member first graced later gets 90 days from that night: `renewal-required-grace.spec.ts`);
 //   · grace_expired fires at +91d (active-in-grace → lapsed-unpaid);
 //   · re-running the tick emits NO duplicate events (monotonic + idempotent, Decision 4);
 //   · the reminder cadence surfaces a nudge at each of +30/60/75/89 and NOT at an off-cadence day.
@@ -89,8 +90,9 @@ describe.skipIf(!hasDatabase)('member-renewal-lifecycle tick — live DB (:5433)
   }
 
   it('grace_entered at P + 1d (+ Day-0 marker), grace_expired at P + 91d, idempotent re-run', async () => {
-    // P 2 days ago → "now" is past P + 1d → grace_entered should fire.
-    const { memberId, pariwarId, paidThrough } = await seed('active', new Date(Date.now() - 2 * DAY_MS));
+    // P 36 hours ago → "now" is the on-time night (P + 1 d ≤ now < P + 2 d) → grace_entered should fire, ending at P + 91 d.
+    // (⭐ Story 3.17a: seeded at P + 2 d before — now a LATE grace, 90 days from the tick.)
+    const { memberId, pariwarId, paidThrough } = await seed('active', new Date(Date.now() - 1.5 * DAY_MS));
 
     // Tick 1 (now): active + now >= P+1d → valid_through_reached + grace_entered.
     await tick(new Date(), [pariwarId]);

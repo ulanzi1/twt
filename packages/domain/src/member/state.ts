@@ -102,7 +102,7 @@ function reduce(state: MemberLifecycleState, event: MemberEventInput): MemberLif
       return parsed.data.kyc_verified ? 'active' : 'pending-valid';
     }
 
-    // valid_through + 1 day → enter 90-day grace. FR-1A.
+    // The grace starts (when: `renewal-grace.ts`; the payload's `grace_ends_at` is ignored here). FR-1A.
     case 'member.grace_entered':
       if (state === 'active') return 'active-in-grace';
       return state;
@@ -110,6 +110,11 @@ function reduce(state: MemberLifecycleState, event: MemberEventInput): MemberLif
     // 90-day grace elapsed unpaid → lapsed-unpaid. FR-1A.
     case 'member.grace_expired':
       if (state === 'active-in-grace') return 'lapsed-unpaid';
+      return state;
+
+    // Story 3.17a (AC10): the Pariwar's fee stopped being required — grace and lapse both end. Identity from every other state.
+    case 'member.fee_requirement_lifted':
+      if (state === 'active-in-grace' || state === 'lapsed-unpaid') return 'active';
       return state;
 
     // Voluntary withdrawal completes from `active` or its sub-states (active-in-grace,
@@ -195,6 +200,9 @@ export const memberStateMachine: StateMachine<MemberLifecycleState, MemberEventI
       { from: 'active-in-grace', event: 'member.vyawastha_shulk_paid', to: 'active' },
       { from: 'active-in-grace', event: 'member.grace_expired', to: 'lapsed-unpaid' },
       { from: 'lapsed-unpaid', event: 'member.vyawastha_shulk_paid', to: 'active' },
+      // Story 3.17a — the fee optional again.
+      { from: 'active-in-grace', event: 'member.fee_requirement_lifted', to: 'active' },
+      { from: 'lapsed-unpaid', event: 'member.fee_requirement_lifted', to: 'active' },
       { from: 'active', event: 'member.withdrawal_completed', to: 'withdrawn' },
       { from: 'active-in-grace', event: 'member.withdrawal_completed', to: 'withdrawn' },
       { from: 'lapsed-unpaid', event: 'member.withdrawal_completed', to: 'withdrawn' },

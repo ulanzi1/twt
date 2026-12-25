@@ -1,0 +1,340 @@
+---
+baseline_commit: 492dbdba7
+---
+
+# Story 7.12: Pools open, close and settle in production `[SUBSTRATE / CORRECTIVE]`
+
+Status: ready-for-dev
+
+<!--
+v1.0 (2026-12-26) - CREATED by bmad-create-story 7-12 at a4e6ae200 (= origin/main), worktree
+.claude/worktrees/7-12-pool-producers, branch story/7-12-pool-open-close-and-settle-producers.
+Upstream is origin/main: push the first time with an explicit refspec.
+
+v1.1 (2026-12-26) - VALIDATED; 15 findings applied. Branch fast-forwarded to 492dbdba7. Between a4e6ae200 and 492dbdba7 nothing under
+"Files to change" moved (in apps/jobs/src only staff-email-config.ts did); the shared records did.
+
+v1.2 (2026-12-26) - DL1-DL12 answered (`-652`); rows 7-13, 7-14, 7-15 minted. Tasks 0.2 and 0.3 done.
+
+NUMBERS, taken 2026-12-26 over every local + remote branch and worktree. Re-take each one immediately before writing it:
+  decision id: -652 is this story's, next -653 | roster row: highest seen 80, next 81 | ledger letter: this branch holds e to g, next h
+  migration: NONE expected | permission key: NONE | feature flag: NONE | ADR: NONE (ADR-0035 gets an addendum)
+Code pointers (file:line) were read at a4e6ae200 (same code at 492dbdba7) and will drift: re-read the FUNCTION they name.
+Claims marked [read] were found by reading code, not by running it. F10 alone was run.
+-->
+
+## Story
+
+As a **member who gives to a Sahyog Drive, and as the family it is for**,
+I want the drive to really open when I am asked to give, really close on Day 15, and be marked checked only once it has been checked,
+so that what the Trust shows about the drive is true, and a payment I made in time still counts when the bank statement arrives after the close.
+
+## Why this story exists
+
+No production code emits `pool.opened_for_contributions`, `pool.closed` or `pool.settled`. Only `pool.spawned` has an emitter
+(`packages/domain/src/pool/spawn.ts`). Every drive page, the nominee console, the statement upload and the memorial all wait for a state
+no pool can reach. Tests seed the state by hand, so the suites are green. Epic 11b retrospective, action **AI-11b-2**.
+
+`alert.closed` had the same defect and Story 8.14 fixed it. Read that story's lesson first: **a gate that passes over code that never runs
+proves nothing. The gate for this story is end to end (AC9).**
+
+**Done when:** a pool goes from spawned to settled with no seeded state.
+
+## What create-story found (this shapes the whole story)
+
+Emitting three events is the small part. Closing pools for real breaks things that only look fine because no pool has ever been `live`.
+
+| # | Fact at `a4e6ae200` | Where |
+|---|---|---|
+| F1 | The alert already opens (`openCycleAlert`) and closes (`closeCycleAlert`, hourly at :10). Pools sit in `spawned` throughout | `alert/project.ts` |
+| F2 | **The matcher stops at the close.** The run returns early unless the alert is `live`; the sweep selects `current_state = 'live'`. A payment made on Day 15 whose statement arrives on Day 16 is never matched | `apps/jobs/src/matcher/matcher-worker.ts:209`, `:492` |
+| F3 | **Statement upload needs a `live` pool**, for the family and for staff. After a real close both answer 404 and the family's console disappears | `nominee-console/read.ts` `resolveActiveNomineePool`, `reconciliation/read.ts` `resolveLivePoolByClaim` |
+| F4 | The matcher's window compares **UTC** dates with the bank's printed (Indian) dates. If the close is recorded between 00:00 and 05:29 IST, a deposit dated that day is refused. Harmless today because of F2; **live the moment F2 is fixed** | `reconciliation/matcher-reads.ts` `resolveAlertLiveWindow`, `matcher.ts` `inWindow` |
+| F5 | A member who entered a UTR that no statement line matches is **on no staff list**. The reviewer can reject such a case, but nothing shows it | `reconciliation-review-read.ts` (the scan has no `contribution.utr-attested`) |
+| F6 | The review queue's `takeover` row clears only on a family upload, and `manual_transcription` never clears. **"The queue is empty" can never be the settled test** | same file |
+| F7 | `DRIVE_CLOSED_AT` takes the **latest** of closed / settled, so "Closed on" would jump to the settlement date, and the district shown with it | `pool/public-read.ts` |
+| F8 | `alert.settled` has no emitter either. The registry gives it to "Epic 9 EXCLUSIVELY"; Epic 9 is done and never built it (`deferred-work.md`, 8.14's RECORD ONLY item) | `packages/events/src/registry.ts` |
+| F9 | **`claim.settled` is not safe to emit today** - see DL8 | |
+| F10 | **One deposit can confirm two members.** An entry id contains the row number, so the same deposit in a later statement gets a new id, and the exclusivity check goes by entry id. Run 2026-12-26 on the built `matchPool`: A already confirmed, B typed the same UTR, a second statement carries the row again: B was confirmed in one of four orderings. Exists today; overlapping statements become routine here | `bank-statement/schema.ts` `deriveBankStatementEntryId`, `matcher.ts` |
+| F11 | An upload's `parsed` flag says the API could read the file. It does **not** say the matcher has fetched and matched it. Saved bank rows cannot say so either: a re-uploaded file adds none (`ON CONFLICT DO NOTHING`) | `reconciliation/handlers.ts`, `entries.ts` |
+| F12 | A reversed payment is **not** finished: the member reads *"is being re-checked by our team"* (`statusPill.held_a11y`). The matcher never confirms it again by itself, and with no mismatch event it is on no staff list | `common.json`, `reconciliation-review-read.ts` |
+
+## Rulings this story builds on (quoted; do not re-open)
+
+- **`2026-09-04-193`** (Trustee-ratified, DR + KB): the words are **Live / Closed / Verified**; Verified drives appear *"the day settlement
+  ships"* with no further decision. It upgrades `-192` cl.1: *"`settled` MEANS RECONCILIATION-COMPLETE"*, *"every contribution matched
+  against bank records"*. The Trust never pays anyone out; members pay the nominee directly.
+- **Public copy for Verified** (`sahyog-shared.json` `stage.verified.help`): *"Every contribution has been checked against bank records."*
+  That is an absolute claim. Settling a drive with an unchecked contribution would make it false.
+- **PRD FR-22:** *"hard close at Day 15"*. Story 8.9 re-ratified it. The close never moves; holidays move only the checking period after it.
+- **A late confirmation still counts** (Panel, 2026-08-05 and 2026-08-07; Niyamavali, the operational definition of "a skip"): a cycle is a
+  skip only if there is no live confirmation *"AS OF THE TIME OF EVALUATION, not frozen at the moment the cycle closed"*, and a confirmation
+  *"after cycle closure (whether through later reconciliation …) clears the skip"*.
+- **`-398` MA14:** memorial writing opens when the pool is `closed` or `settled`, *"keyed on the pool's own state"*.
+- **`-196`:** a `spawned` pool is never listed; it would disclose the approval early.
+- **`-637` Q1 A:** a doubt raised after approval stops nothing. A member **found alive** after approval is unruled and belongs to row
+  `6-22g` (on 6.22c's branch). This story adds no stop.
+
+## Policy meaning (AI-10-1)
+
+No predicate that gates a benefit is added. One existing behaviour that feeds such a predicate changes: which payments can still be confirmed
+after the close. In the member's words: *"If you paid before the drive closed and entered your payment number, your payment still counts when
+the family's bank statement arrives later; you are not recorded as having missed it."* **Checked against the Niyamavali 2026-12-26: it agrees**
+(the definition of "a skip", quoted above). Today's code does the opposite after Day 15, so this restores the ruled meaning.
+
+## Build decisions - ANSWERED by BigDev, 2026-12-26 (`2026-12-26-652`)
+
+| DL | Decision | Why, and the cost |
+|---|---|---|
+| **DL1** Open | In `openCycleAlert`'s own transaction: when the alert goes `live`, all the cycle's pools go `live` | A member is asked to pay the moment the alert is live, so the drive must be open at that moment. No new job. Cost: one failing pool stops the whole cycle opening; the job retries |
+| **DL2** Close | In `closeCycleAlert`'s own transaction, beside `alert.closed` | One instant for both. Separate jobs could leave an alert closed while uploads still say open |
+| **DL3** After the close | Statements are accepted, and the matcher keeps matching, until the pool is `settled`. **No cut-off date** | Follows the Panel's "late confirmation counts". **Departs, by name, from the UX spec** ("UTRs that don't match within ~7 days post-close are not retro-added"), which would mark a member who paid on time as having missed. The deposit must still be dated on or before the close day |
+| **DL4** Settle | Automatic, by an hourly sweep, per pool, when ALL hold: (a) the pool and its alert are `closed`; (b) the calendar-aware tail has passed (`reconciliationTailDeadline`: 2 days, not counting the Pariwar's holidays, at most 7); (c) at least one statement **uploaded at or after the close** has been **read by the matcher** (DL10); (d) every member who entered a UTR for that pool has a live confirmation or a standing rejection. **A reversed payment is not resolved** (F12): it blocks settling until a trustee confirms or rejects it | (c) an early statement says nothing about later payments. Cost: a family that uploaded on Day 15 just before the close must upload once more, and a statement with no rows never counts. (d) keeps the public sentence true. |
+| **DL5** Never complete | The pool stays **Closed**, never Verified. The sweep reports how many wait, and why | Honest, but a drive whose family never uploads stays "being checked" until staff act. Staff have no upload screen today (see Stops) |
+| **DL6** `alert.settled` | Emitted in the same transaction as the cycle's last pool settling | Ends the queue, the matcher and the reminders for that cycle. Takes over 8.14's unowned item |
+| **DL7** "Closed on" | `DRIVE_CLOSED_AT` reads the **earliest** close / settle event | The date a drive closed must not move when it is verified. Its doc-block says not to re-point it, because published rows would change; no production row has ever been closed or settled, so none can. Name this in the author-commit |
+| **DL8** `claim.settled` | **Not emitted here.** The claim stays `approved`. Row `7-15` | Two things would break for a dead member's family [read]: the app would open the **new-claim form** instead of their contact person (`claim-entry-gate.ts` treats `settled` as `terminal`), and the degraded-mode SMS would start going to the dead member's phone (it checks only the freeze, which `claim.settled` lifts). The paid claim would also vanish from the helpline's list. Nothing on a drive page needs it |
+| **DL9** Pushes after the close | Record a mismatch, do not send its push. The pending-match reminders (*"Check status or retry"*, *"Please check or retry"*) also stop: `runPendingMatchRetrySweep` scans `live` only | Both lead to a screen that no longer works after the close, and "retry" could make a member pay twice. **Departs, by name, from Story 9.10** (scans `live` and `closed`) and, after the close only, from `2026-10-23-389` FS1 (d), BigDev's author-commit that texts "payment still not confirmed". Cost: a member who paid on Day 15 is not told it is still unconfirmed; the passbook shows it |
+| **DL10** "Read by the matcher" | New event `reconciliation.statement-read` on the pool stream, one per statement, written by the matcher at the end of a run | The only honest signal (F11). Also lets the matcher skip files it has read. No migration: `event_type` is text |
+| **DL11** One UTR, one confirmation | Within a cycle, a UTR that already has a live confirmation for one member gives any other member `entry_already_claimed` | Closes F10 before the matcher starts running on closed drives. If the wrong member was confirmed first, the right one reaches the reviewer, as today |
+| **DL12** Verified is final | A pool never goes back from `settled`, even if a trustee later reverses a payment on it | The state machine has no way back. The member still sees "Held under review"; the public page still says Verified |
+
+**Panel gate (template section 0): no Panel question.** The meaning of Verified, the Day-15 close and late confirmation are all ruled. If
+BigDev prefers a cut-off date in DL3, or a manual "mark as Verified" in DL5, **that is the Panel's** (it changes what a member is owed or what
+the public is told): stop and write a note.
+
+## Acceptance Criteria
+
+**AC1 - Open.** Given a cycle whose `cycle.frozen` has landed, when `openCycleAlert` mints the alert, then in the **same transaction** every
+pool of the cycle gets one `pool.opened_for_contributions` event through `projectPoolState` and reads `live`.
+- The payload is `from_state: 'spawned'`, `to_state: 'live'`, `actor: 'system'`, `actorId: null`, trigger `cycle.frozen:cycle_open`.
+- The number of pools found equals the alert's `pool_count`; otherwise throw.
+- Redelivery (`minted: false`): if the alert is `live`, open any pool still `spawned`; if it is `closed` or `settled`, touch nothing.
+- A pool that is already `live` gets no second event, on any path, retry included.
+
+**AC2 - Close.** When `closeCycleAlert` closes the alert, then in the same transaction every `live` pool of the cycle gets one `pool.closed`
+event (trigger `CLOSE_OF_CYCLE_TRIGGER`), and `pool.closed` and `alert.closed` carry the same `occurred_at`.
+- The Day-15 instant, `CYCLE_WINDOW_DAYS` and the sweep's timing do not change.
+- A pool still `spawned` under a live alert (possible only in old development data) is **not** closed and **not** opened to be closed: the
+  alert closes, and the result reports the count so the sweep alarms.
+
+**AC3 - A busy pool stream does not lose the close.** Statement uploads write to the pool's own stream. When an upload takes the version slot
+first, the open / close / settle append retries under a SAVEPOINT (bounded, as `reconciliation-review-write.ts` does).
+- **Every attempt re-reads the pool's state first** and does nothing if the pool has already moved. `projectPoolState` does not check: it would
+  append a second `pool.closed` that the reducer ignores.
+- Open and close append the **alert's** event before any pool's, so the loser of a double run stops at the alert.
+- Settle has no such first event, so it takes `SELECT ... FOR UPDATE` on the alert row before it reads anything.
+- Test with two real connections: two closes, and two settles, leave exactly one event per pool and one per alert.
+- Exhausted retries throw a **different** error from `PoolStreamConcurrencyError`, because the close sweep counts that one as "already closed".
+
+**AC4 - The checking period works.** Given a `closed`, not `settled`, cycle:
+- the family's upload (`POST /api/v1/member/reconciliation/statements`) and the staff upload both succeed, and the family's console still
+  shows. A `live` pool is preferred if the person has both; otherwise the most recent. A `settled` pool answers 404 as today;
+- the matcher run and its sweep process `live` and `closed` cycles. The sweep takes `live` first, then pages through **all** closed cycles
+  (keyset on `created_at, alert_id`), so none is starved;
+- a statement with a `reconciliation.statement-read` event is not fetched again. Its saved rows are still matched on every run;
+- in a closed cycle, a pool already `settled` gets no new verdict. Its rows still count for wrong-pool detection in the others;
+- the matcher writes `reconciliation.statement-read` at the **end** of a run, once per statement, only if its rows were saved and every verdict
+  of that pool was written or already existed. A fetch, parse, save or append failure, or a claim held by another run, writes nothing; the next
+  run tries again;
+- a UTR with a live confirmation for one member never confirms another in the same cycle, whatever the entry ids (DL11). Test all four orderings of F10;
+- a deposit dated on the close day, in Indian time, is accepted whatever the UTC date; one dated the day after is not. Same for the opening day;
+- a confirmation after the close still sends the "confirmed" push. A mismatch is recorded without a push, and no pending-match reminder goes out (DL9);
+- `deriveContributionFacts` no longer counts the cycle as a skip once the late confirmation lands.
+
+**AC5 - Settle.** A pool settles when, and only when, all four conditions of DL4 hold.
+- It gets one `pool.settled` event, trigger `reconciliation:settled`. Pools of one cycle settle independently.
+- When the last pool settles, `alert.settled` is appended in the same transaction. If a run finds a `closed` alert whose pools are **all** already
+  `settled`, it settles the alert.
+- The condition is computed from `contribution.utr-attested` events, **never** from the review queue (F6), and uses `hasLiveConfirmation`.
+- One shared function answers "is this payment resolved?" for the settle read, the queue and the case detail: a live confirmation, or a rejection
+  **newer than the last reversal**. Rejected, then confirmed, then reversed is therefore open again; today the detail read calls it `rejected`.
+- Condition (c) has three failing tests: a statement read before the close only; one uploaded after it but not yet read; none at all. Condition
+  (d) has one for a reversed payment.
+- Each of the four conditions has a test in which **only that condition fails** and the pool stays `closed`.
+- The sweep is registered from `boot.ts`, hourly at :30 IST (`SETTLE_CYCLE_SWEEP_CRON` overrides), paged through every closed cycle per run, isolated per
+  candidate, and logs `settled` and `waiting` counts by reason. No member data in the logs.
+
+**AC6 - Staff can see what blocks a drive.** In the review queue, for a `closed` cycle after its tail:
+- each unresolved UTR is listed as a `mismatch` case with reason `no_statement_entry`, **only if that pool meets DL4 (c)**: a statement uploaded
+  after the close and read by the matcher. Otherwise the single `takeover` row says what is missing, whatever the takeover clock says, and nobody
+  is invited to reject members whose payments were never checked. An earlier statement is not enough;
+- a **reversed** payment is listed as soon as it is reversed, in a `live` or a `closed` cycle, until a trustee confirms or rejects it. It has no
+  mismatch reason (null) unless a mismatch event gave it one;
+- a derived row's `raisedAt` is the tail's end (for a reversed payment, the reversal), and the detail read returns the same reason and `raisedAt`
+  as the list, not null;
+- derived `no_statement_entry` rows sort **after** every other case. Trustee-Lite reads the same list with its default of 50 rows: one drive with
+  many of them must not hide a dated case. This departs, by name, from the list's plain deadline order;
+- a pool already `settled` has no row of any kind, though its cycle is still `closed`;
+- the row is derived at read time. **No event is written and the member is not told anything** until a reviewer acts;
+- opening it, and rejecting it with `no_statement_entry`, works through the existing detail and reject routes;
+- a `takeover` row on a closed cycle clears when a statement anyone uploaded after the close, staff included, has been read; a
+  `manual_transcription` row clears when a later statement on that pool is read.
+
+**AC7 - Dates and words.** "Closed on" and the district shown are the same before and after settlement on `/sahyog`, the drive page, the member
+list, the member detail and In Memoriam. A settled drive reads "Verified" and moves to the Verified section. No copy changes.
+
+**AC8 - The record is corrected.** `packages/events/src/registry.ts`, `pool/events.ts`, `alert/events.ts` and `schema/pools.ts` stop saying
+"disbursed", "no producer" or "Epic 9 EXCLUSIVELY" for these events and name the real emitter. `claim.settled`'s entry says it has none, and
+names its row. `reconciliation.statement-read` is registered with its real emitter. The "no producer" / "inert" notes are corrected in
+`memorial/resolve.ts`, `pool/public-read.ts` (two), `schema/alerts.ts`, `apps/public/src/pages/sahyog.astro` and
+`sahyog-vivran/[driveToken].astro`, with a dated line where they quote a ruling. The matcher's header, `packages/queue/src/index.ts`, ADR-0035 (a dated addendum)
+and `contribution-notify-triggers.ts`'s "live+closed" note match the code.
+
+**AC9 - The gate is end to end.** One live-database test, with **no seeded pool or alert state and no hand-inserted lifecycle event**, drives:
+spawn saga -> `runCycleOpenAlert` -> pool `live` -> a member's UTR through the real writer -> `runCloseCycleAlertSweep` past Day 15 -> pool
+`closed` -> a statement uploaded **after** the close -> `runReconciliationMatch` confirms it -> the settle sweep before the tail ends does
+nothing -> after it, pool and alert are `settled`. It also reads the drive through the real public and member readers at each stage.
+- **Clock:** the sweeps take an injected `now`, but `events_log.occurred_at` is the database's. The alert therefore opens and closes at the real
+  time; inject `now` = real time + 15 days and more for the close, and count the tail from the stored `alert.closed`. Date the deposit from the
+  **database's** Indian date, not the process clock.
+- **The upload:** a jobs test cannot call the API handler. Put the file in the test's `BankStatementStorage` and append
+  `reconciliation.statement-uploaded` with its real schema. That is an input, not a lifecycle event. The HTTP half (both routes answer on a
+  `closed` pool) is proved in `apps/api/tests/integration/reconciliation/upload-core.spec.ts`.
+- Remove each producer in turn (open, close, settle) and the matcher change: the test must go **red** each time. Record the four results.
+
+**AC10 - Records.** Roster Row 41 (f) gets a dated MET line at landing (the row itself stays open). One new roster row (Task 7). Every item in
+"Stops" has an owner.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 - Before any code**
+  - [ ] 0.1 `git fetch`; diff `492dbdba7..origin/main` over the files in "Files to change". Re-read what moved. Check 6.22c and any `6-22g` story for new drive rulings.
+  - [x] 0.2 BigDev answered DL1-DL12 (all as recommended) and minted the three rows in "Stops", 2026-12-26.
+  - [x] 0.3 Author-commit `2026-12-26-652`, committed alone before code (`7187d9f19`). If a rebase renumbers it, fix the id here, in the ledger and in the rows.
+  - [ ] 0.4 Baseline: run the specs listed under "Tests that will feel this" and record the result.
+- [ ] **Task 1 - Move a cycle's pools together** (AC1, AC2, AC3)
+  - [ ] 1.1 New `packages/domain/src/pool/lifecycle.ts`: `advanceCyclePools(client, { pariwarId, cycleId, from, eventType, trigger })`. Reads the cycle's pools `ORDER BY pool_index`, filters `pariwar_id` itself (the jobs pool bypasses RLS), appends through `projectPoolState`, returns counts per state. Retry that re-reads the state on every attempt (AC3) + typed exhaustion error in `pool/errors.ts`.
+  - [ ] 1.2 Call it from `mintAndOpenAlert` / `openCycleAlert`, including the redelivery arm. Alert event first, then pools.
+  - [ ] 1.3 Call it from `closeCycleAlert`; add the "still spawned" count to its result; alarm in `close-cycle-alert.ts`.
+- [ ] **Task 2 - The checking period** (AC4)
+  - [ ] 2.1 `resolveActiveNomineePool` and `resolveLivePoolByClaim` accept `live` and `closed`, `live` first. Rename the second one to say what it does; fix its one caller.
+  - [ ] 2.2 `runReconciliationMatch` and `runReconciliationMatchSweep` accept `closed`, with the paging, the settled-pool skip and the read-statement skip of AC4. Keep the no-op for every other state.
+  - [ ] 2.3 `resolveAlertLiveWindow` returns Indian calendar dates (`istDateOf` from `cycle-calendar`). Do not add another IST offset.
+  - [ ] 2.4 No mismatch push when the alert is not `live`; `runPendingMatchRetrySweep` scans `live` only (DL9).
+  - [ ] 2.5 `reconciliation.statement-read` (DL10): strict schema `{ poolId, statementEventId, readAt }`, no member data, in `reconciliation/events.ts` (type list and schema map) and the registry. Its writer goes in a **new file**: `matcher-invariants.test.ts` pins `matcher-write.ts` to its two emitters. Pool stream, so SAVEPOINT retry. Readers use a set of statement ids, so a duplicate is harmless.
+  - [ ] 2.6 One UTR, one confirmation (DL11): the worker passes `matchPool` the live confirmed UTRs with their member, and adds to it across the pools of a run. Read them in `matcher-reads.ts`: `matcher-invariants.test.ts` fails if `matcher.ts`, `matcher-write.ts` or `matcher-worker.ts` names the reversal event. `matchPool` stays pure.
+- [ ] **Task 3 - Settle** (AC5)
+  - [ ] 3.1 New read in `packages/domain/src/reconciliation/settlement-read.ts`: per pool, `{ ready: true } | { ready: false, reason }`, with reasons `tail_open`, `no_statement`, `unresolved_contributions`. Set-based per cycle: a pool can hold thousands of members, so no query per member. **Do not reuse `listPendingMatchMembersForPool`**: it stops at 500 rows, counts a mismatch as resolved, and would call a large drive ready. Put the shared "is it resolved?" function here (AC5).
+  - [ ] 3.2 New `packages/domain/src/alert/settle.ts`: `settleCycleIfReconciled(client, { cycleId, now })`, locking the alert row, settling ready pools, then the alert when all its pools are `settled`, including ones settled earlier. Holiday windows from `listHolidayWindowsForTail`; the close instant from the `alert.closed` event.
+  - [ ] 3.3 New `apps/jobs/src/scheduler/settle-cycle.ts`, shaped like `close-cycle-alert.ts`; `QUEUE_NAMES.SETTLE_CYCLE_SWEEP`; registered in `boot.ts`.
+  - [ ] 3.4 The scan pages through all closed cycles in one run (keyset on `created_at, alert_id`, the batch size is the page size): one that can never settle must not hide the next. Test with a page of one and two cycles, the older one stuck.
+- [ ] **Task 4 - The review queue** (AC6). Extend the existing single scan in `listOpenReconciliationCases`; do not add a second one. The detail read uses the shared function and returns `open`, the reason and `raisedAt` for a case with no mismatch event. Check the admin list and detail render a null reason. Add a Trustee-Lite leg: 60 derived rows and one dated case, the dated case still shows.
+- [ ] **Task 5 - "Closed on"** (AC7). Change `DRIVE_CLOSED_AT`, rewrite both doc-blocks, keep `DRIVE_MASKING_FROM` as its own name. Update `in-memoriam-roll-source-fence.test.ts` and the two public-pages specs only where the meaning changed.
+- [ ] **Task 6 - The end-to-end gate and the corrected record** (AC8, AC9)
+- [ ] **Task 7 - Records** (AC10)
+  - [ ] 7.1 Roster: dated line on Row 41 (f); new row `drives-open-close-and-settle-live`: (a) the jobs process is deployed with the open, close, match and settle sweeps seen running; (b) staff can upload a statement from a screen; (c) the journey walk (AI-11b-11) has been done; (d) row `6-22g`, a member found alive after approval, is ruled.
+  - [ ] 7.2 `deferred-work.md`, dated lines, nothing deleted: 11b.4 (13) (its trigger has fired); 8.14's `alert.settled` item (closed by this story); the 8.9-tail item on "no deposit after the window" (the staff half is built, the member half is not); the untested operator / trustee actor branch (still not triggered: the actor is `system`).
+  - [ ] 7.3 `sprint-status.yaml`: the row, `AI-11b-2`, and the rows BigDev approves.
+- [ ] **Task 8 - Full checks**: `pnpm turbo lint test typecheck`, then `ci:local` on :5433, before opening a PR.
+
+## Dev Notes
+
+### Traps
+
+1. **Same error, two meanings.** `PoolStreamConcurrencyError` is thrown for alert **and** pool streams. `close-cycle-alert.ts` counts it as "another worker already closed this" and raises no alarm. A pool-stream race must never surface as that error (AC3).
+2. **A 23505 aborts the transaction.** Retrying without a SAVEPOINT fails with 25P02. The genesis code in `mintAndOpenAlert` shows the shape.
+3. **`projectPoolState` wants the whole pool identity** on every call, not only at spawn. Read it from the row. It mints and discards a public token on later events; that is deliberate, leave it.
+4. **Import direction.** `alert/` may import `pool/`. `pool/` imports nothing from `alert/` today: keep it so, or a runtime import cycle appears that typecheck cannot see. Settling needs both plus `reconciliation/`, hence `alert/settle.ts`.
+5. **The two resolution reads differ on purpose.** `listPendingMatchMembersForPool` answers "should we remind?"; the new function answers "is it
+   finished?". Do not merge them.
+6. **`@twt/domain` cannot import `@twt/contracts`.** `CYCLE_WINDOW_DAYS` stays in the jobs. The tail defaults live in domain (`holiday-resolver.ts`).
+7. **Never apply the tail to the close.** `close-cycle-alert.test.ts` pins that. The tail belongs to settling only.
+8. **`tailDeadlineAt` is exclusive:** still open while `now < tailDeadlineAt`.
+9. **CI scans.** `pool-state-invariant` allows only `projectPoolState` to write the state. `pool-support-category-invariant` walks `pool/` for death-specific words: none in `lifecycle.ts`. Domain `.limit()` needs a literal or a clamp.
+10. **`microcopy` scans comments** in admin code: "receipt", "report" and "invoice" fail.
+11. **Payload schemas are `.strict()`** and need no new field.
+12. **A pool can hold no members** when claims outnumber the roster. It opens and closes normally and never settles (DL4 (c)).
+13. **Raw SQL timestamps arrive as strings.** Use `coerceDriveInstant`. Seeding no event is what hid a live 500 on `/sahyog` before.
+
+### Files to change
+
+| File | Today | Change | Must keep |
+|---|---|---|---|
+| `packages/domain/src/alert/project.ts` | Opens and closes the alert only | Moves the pools in the same transaction | `projectAlertState` unchanged; idempotent redelivery; not-`live` errors |
+| `packages/domain/src/pool/lifecycle.ts` | new | `advanceCyclePools` | - |
+| `packages/domain/src/alert/settle.ts` | new | `settleCycleIfReconciled` | - |
+| `packages/domain/src/reconciliation/settlement-read.ts` | new | The four conditions | - |
+| `packages/domain/src/reconciliation/{read,matcher-reads,reconciliation-review-read}.ts` | `live` only; UTC window; F5 / F6 / F12 | AC4, AC6 | Case keys, deadline order of the existing cases, truncation flag |
+| `packages/domain/src/reconciliation/{matcher,events}.ts` + a new writer file | Exclusivity by entry id; no "read" signal | DL10, DL11 | `matchPool` pure and order-independent |
+| `apps/jobs/src/scheduler/contribution-notify-triggers.ts` | Reminders on `live` and `closed` | `live` only (DL9) | Tiers, once-ever claims |
+| `packages/domain/src/nominee-console/read.ts` | `live` only | `live`, then `closed` | Fail-soft; 404 with no hint that a pool exists |
+| `packages/domain/src/pool/public-read.ts` | Latest event | Earliest event | Bare table qualifiers; the coercion |
+| `apps/jobs/src/matcher/matcher-worker.ts` | `live` only | `live` and `closed`, paged; skips read files and settled pools; writes `statement-read` | Never un-confirms; never emits `no_statement_entry` |
+| `apps/jobs/src/scheduler/close-cycle-alert.ts` | Closes alerts | Alarms on pools left `spawned` | Hourly timing; payload anchor |
+| `apps/jobs/src/scheduler/settle-cycle.ts`, `boot.ts`, `packages/queue/src/index.ts` | - | The settle sweep | - |
+| `packages/events/src/registry.ts` + the event / schema comments | Wrong owners | AC8; the new event (DL10) | Existing schemas unchanged |
+
+### Tests that will feel this
+
+They open or close a cycle, so their pools now move, and cleanup must also remove the pool-stream events:
+`domain/tests/integration/alert/{cycle-open-derisk,close-of-cycle,alert-stream-concurrency}.spec.ts`,
+`.../sms-delivery/bridge-send-row-alert-fk.spec.ts`, `.../reconciliation/{matcher,review-queue-read}.spec.ts`,
+`apps/jobs/tests/{close-cycle-alert,close-cycle-alert-live,cycle-open-alert,missed-cycle-visibility-live,restoration-discipline-production-path-live,degraded-bridge-live,announcement-channel-post-live}.test.ts`,
+and the matcher worker's "not live is a no-op" leg.
+Also: `matcher.spec.ts`'s `resolveAlertLiveWindow` leg pins UTC ISO strings (Task 2.3 changes them on purpose);
+`contribution-notify-triggers.test.ts` pins the `live` + `closed` scan (DL9 changes it on purpose); `apps/api/tests/unit/nominee-console.test.ts`;
+`apps/api/tests/integration/reconciliation/upload-core.spec.ts`; `domain/tests/reconciliation/{matcher,matcher-invariants}.test.ts`; and the
+`settled` leg of `sahyog-vivran.spec.ts`, which says `DRIVE_CLOSED_AT` is the latest event. **A red test here may be right.** Find the cause before changing an assertion.
+
+Live-database tests run on **:5433**, never the shell's `DATABASE_URL` (:5432): type `env -u DATABASE_URL` for unit runs. Use a fresh Pariwar
+per suite and assert membership, not global counts. `vitest -t` is a regex: parentheses in a name match nothing and report green. Call a
+test "proven red" only if you ran that exact mutation.
+
+### What this story does not do
+
+- **No close-of-cycle message to members** (FR-19). Unbuilt and unowned before this story (`14.2-D-6`), and still so.
+- **No stop for a drive whose member is found alive.** Row `6-22g`. `advanceCyclePools` must not assume a cycle's pools always share a state.
+- **No change to the outcome sentence shown while a closed drive is still being checked** ("The trust met its commitment to the family").
+  Ruled copy; it may change from one ruled sentence to the other when late payments land.
+- **No member screen changes after the close.** See the first stop.
+- **No fix for one UTR used in two different cycles.** DL11 works within a cycle; the second stop owns the rest.
+
+### Stops found on the journey (for AI-11b-11's one list)
+
+Found by reading. The three new rows were minted by `-652` (`backlog`).
+
+| Stop | Effect | Owner |
+|---|---|---|
+| A member who paid late on Day 15 cannot enter the UTR once the alert closes, nor upload a screenshot, and the My Pool card disappears | They paid and are recorded as having missed. Exists since 8.14 | Row `7-13-paying-member-after-the-close` |
+| On that refusal, `pay.tsx` fetches a fresh reference and sends the **same UTR** again. If the member is in another live cycle, the old payment is attached to the new drive and uses its one reference | Wrong drive credited. **Not reproduced: reproduce first** | `7-13`, first task |
+| No admin screen calls the staff statement upload | A family that stops uploading leaves its drive "Closed" for good | Row `7-14-staff-statement-upload-screen` |
+| `claim.settled` has no emitter, and three readers are not ready (DL8) | The claim stays "approved" for ever | Row `7-15-claim-settled-after-its-drive` |
+| A dead member stays on the donor roster and can be assigned to pools, even their own | Already recorded: `3.14a-D3`; left standing by `-584` item 3 | Existing item; the Panel's |
+| Close-of-cycle message (FR-19) | Members are never told the outcome | Existing item, no owner |
+
+### Parallel work
+
+6.22c (`.claude/worktrees/6-22c-disqualified-nominee`) treats "until the drive opens" as "until the cycle commit" (`-649`); this story does not
+change that. 11b-23 edits the public and member drive lists, and 11b-18 the drive target: agree who lands first if either starts.
+Never `cd` to the main checkout from this worktree.
+
+### References
+
+- [Source: `_bmad-output/implementation-artifacts/epic-11b-retro-2026-12-25.md`, sections 2, 5 and 7 (AI-11b-2, AI-11b-11)]
+- [Source: `_bmad-output/implementation-artifacts/8-14-close-of-cycle-emitter.md`] - the pattern and its lesson
+- [Source: `.decision-log.md`, decisions `2026-09-04-192`, `-193`, `-196`, `2026-12-25-637`]
+- [Source: `_bmad-output/planning-artifacts/architecture.md`, "Data flow - monthly contribution cycle (canonical)"]
+- [Source: `_bmad-output/planning-artifacts/ux-design-specification.md`, "Calendar-aware close-of-cycle timing"]
+- [Source: `docs/adr/ADR-0035-reconciliation-matcher-mechanism.md`, D5 and D7]
+- [Source: `docs/launch-gate-inventory/inventory-roster.md`, Row 41 (f)]
+
+No library is added or upgraded, so no outside documentation was needed.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
+
+## Change Log
+
+| Date | Version | Change |
+|---|---|---|
+| 2026-12-26 | v1.0 | Created by `bmad-create-story 7-12` at `a4e6ae200`. DL1-DL9 proposed, not answered. Nothing was run; findings are from reading. |
+| 2026-12-26 | v1.1 | Validated; 15 findings applied (BigDev: "all"). DL4 (c) and (d) changed; DL9 widened; DL10-DL12 and F10-F12 added; AC3-AC6, AC8, AC9 and Tasks 0-4 follow. Fast-forwarded to `492dbdba7`. F10 was run on the built matcher; everything else is from reading. |
+| 2026-12-26 | v1.2 | DL1-DL12 answered, all as recommended (`2026-12-26-652`); three rows minted; Tasks 0.2 and 0.3 done. |

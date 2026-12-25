@@ -5065,6 +5065,30 @@ So that a member reading the rules, a trustee operating the setter, and a regula
 
 ---
 
+### Story 7.12: Pools Open, Close and Settle in Production `[SUBSTRATE / CORRECTIVE]`
+
+> Added 2026-12-25 by the Epic 11b retrospective (AI-11b-2): no production code emitted `pool.opened_for_contributions`, `pool.closed` or `pool.settled`. The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-12-pool-open-close-and-settle-producers.md`.
+
+As a member who gives to a Sahyog Drive, and as the family it is for,
+I want the drive to really open, close on Day 15, and be marked checked only once it has been checked,
+So that what the Trust shows about the drive is true, and a payment made in time still counts when the bank statement arrives after the close.
+
+**Acceptance Criteria:**
+
+**Given** a frozen cycle
+**When** its alert goes live, and later closes at Day 15
+**Then** the cycle's pools open, and close, in the same transaction
+
+**Given** a closed drive
+**When** the family's or the staff's bank statement arrives
+**Then** it is accepted and matched, until the drive is settled
+
+**Given** a closed drive whose checking period has passed
+**When** a statement uploaded after the close has been read, and every payment number entered for the drive is confirmed or rejected
+**Then** the drive is settled ("Verified"); otherwise it stays "Closed"
+
+---
+
 ## Epic 8: Sushil's Contribution Loop (Yogdaan Bahi + My Pool + UPI Intent + Contribution Note)
 
 **The defining experience SM-1 measures.** This epic is *Sushil's surface* (per Sally). Yogdaan Bahi is the passbook he opens at a chai stall to feel proud. The My Pool card is the home-screen anchor for the 15-day cycle. The UPI Intent flow is the 90-second loop the brief commits to. The Contribution Note PDF is the artifact, never "receipt" or "invoice." Design budget is explicitly NOT shared with Epic 9's reconciliation engine.

@@ -364,3 +364,4 @@ Domain (`member/`, `payment/receipt-read.ts`, the flag description), jobs glue, 
 | 2026-12-25 | v1.6 | PQ2's second table RULED A (`-643`): reported-dead and removed members are not lifted. One part still waits: the lapsed card's last sentence. ⛔ Code. |
 | 2026-12-25 | v1.7 | Follow-up Panel note WRITTEN, ⛔ sent (F1 whose family loses the help after a lapse; F2 the lapsed card's new last sentence, Hindi read by BigDev). ⛔ Code. |
 | 2026-12-25 | v1.8 | Follow-up note's F1 rewritten on BigDev's principle (*"we should treat equally both never paid and paid then lapsed member"*); suggestion A = none helped except by the Panel's exception, open to all. ⛔ Sent. ⛔ Code. |
+| 2026-12-25 | v1.9 | Follow-up note: BigDev confirmed F1 A as the suggestion (*"not helped, except by the Panel's exception"*); F3 ADDED at BigDev's request — may one trustee alone make the exception (suggestion: yes). ⛔ Built in this story. ⛔ Sent. ⛔ Code. |

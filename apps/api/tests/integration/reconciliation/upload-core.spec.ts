@@ -22,10 +22,10 @@ import {
   type UploadTarget,
 } from '../../../src/modules/reconciliation/handlers.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
-import * as adminService from '../../../src/modules/auth/admin/admin-auth.service.js';
 import { handover, memberInject, multipart, seedMemorialWorld } from '../memorial/_fixture.js';
-import { buildTestDeps, createTestApp, hasDatabase, makeClient, teardown, type TestApp, type TestDeps } from '../_setup.js';
+import { buildTestDeps, createTestApp, hasDatabase, teardown, type TestApp, type TestDeps } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
+import { staffClient } from './_staff.js';
 
 const PARIWAR = '11111111-1111-1111-1111-111111111111';
 
@@ -239,30 +239,6 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
   const file = () =>
     multipart([{ kind: 'file', name: 'file', filename: 's.csv', contentType: 'text/csv', bytes: Buffer.from(SBI_CSV, 'utf8') }]);
 
-  async function staffClient(pariwarId: string): Promise<ReturnType<typeof makeClient>> {
-    const email = `st-${randomUUID()}@example.test`;
-    const password = 'CorrectHorseBatteryStaple9';
-    const userId = await adminService.createAdminAccount(app.deps, { email, password });
-    const credentialId = `cred-${userId}`;
-    webauthn.nextRegistration = { verified: true, credential: { id: credentialId, publicKey: 'pk', counter: 0 } };
-    webauthn.nextAuthentication = { verified: true, newCounter: 1 };
-    const client = makeClient(app.app);
-    const post = (url: string, payload: Record<string, unknown>) => client.inject({ method: 'POST', url, payload });
-    const enrollmentToken = adminService.mintEnrollmentToken(app.deps, userId);
-    await post('/api/v1/auth/passkey/register/options', { enrollmentToken });
-    await post('/api/v1/auth/passkey/register/verify', { response: { id: 'b' }, enrollmentToken });
-    await post('/api/v1/auth/login', { email, password });
-    await post('/api/v1/auth/passkey/authenticate/options', {});
-    expect((await post('/api/v1/auth/passkey/authenticate/verify', { response: { id: credentialId } })).statusCode).toBe(200);
-    await app.pool.query(
-      `INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2, 'helpline_operator', 'pariwar', $3)`,
-      [userId, pariwarId, pariwarId],
-    );
-    expect((await post('/api/v1/auth/step-up/request', { actionContext: 'claim_file' })).statusCode).toBe(200);
-    expect((await post('/api/v1/auth/step-up/verify', { otp: app.adminStepUpDelivery.last?.code as string })).statusCode).toBe(200);
-    return client;
-  }
-
   const uploads = async (poolId: string): Promise<string[]> => {
     const { rows } = await app.pool.query<{ role: string }>(
       `SELECT payload ->> 'uploadedByRole' AS role FROM events_log
@@ -283,7 +259,7 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
       expect(asFamily.status, asFamily.raw).toBe(status);
 
       const staff = file();
-      const asStaff = await (await staffClient(w.pariwarId)).inject({
+      const asStaff = await (await staffClient(app, webauthn, { pariwarId: w.pariwarId, role: 'helpline_operator', actionContext: 'claim_file' })).inject({
         method: 'POST',
         url: `/api/v1/p/${w.pariwarId}/reconciliation/statements?bank_code=sbi&claim_case_id=${w.claimCaseId}`,
         payload: staff.body,

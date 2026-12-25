@@ -22,6 +22,7 @@ import {
   getReconciliationCaseDetail,
   listOpenReconciliationCases,
 } from '../../../src/reconciliation/reconciliation-review-read.js';
+import { reconciliationTailDeadline } from '../../../src/cycle-calendar/holiday-resolver.js';
 import { pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import { eventsLog } from '../../../src/schema/events_log.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
@@ -256,7 +257,7 @@ describe.skipIf(!hasDatabase)('listOpenReconciliationCases — live-DB (Story 9.
       const row = list.rows.find((r) => r.caseKey === key);
       expect(row?.overpaymentExcessPaise).toBe(10_000); // 60,000 − 50,000
 
-      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: key });
+      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: key, now: NOW });
       expect(detail?.amountMismatch).toEqual({ direction: 'over', excessPaise: 10_000 });
     });
 
@@ -282,7 +283,7 @@ describe.skipIf(!hasDatabase)('listOpenReconciliationCases — live-DB (Story 9.
       const list = await listOpenReconciliationCases(tx, { pariwarId: toPariwarId(PARIWAR_A), now: NOW });
       expect(list.rows.find((r) => r.caseKey === key)?.overpaymentExcessPaise).toBeNull();
 
-      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: key });
+      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: key, now: NOW });
       expect(detail?.amountMismatch).toEqual({ direction: 'under', excessPaise: -10_000 });
     });
 
@@ -301,7 +302,7 @@ describe.skipIf(!hasDatabase)('listOpenReconciliationCases — live-DB (Story 9.
       const list = await listOpenReconciliationCases(tx, { pariwarId: toPariwarId(PARIWAR_A), now: NOW });
       expect(list.rows.find((r) => r.caseKey === key)?.overpaymentExcessPaise).toBeNull();
 
-      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: key });
+      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: key, now: NOW });
       expect(detail?.amountMismatch).toBeNull();
     });
   });
@@ -338,10 +339,191 @@ describe.skipIf(!hasDatabase)('listOpenReconciliationCases — live-DB (Story 9.
       await enterAppScope(client, PARIWAR_A);
 
       const key = buildCaseKey('mismatch', poolId, memberId);
-      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: key });
+      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: key, now: NOW });
       expect(detail?.mismatchReason).toBe('wrong_pool');
       expect(detail?.raisedAt?.toISOString()).toBe(laterAt.toISOString());
       expect(detail?.amountMismatch).toBeNull(); // neither reason is amount_mismatch
+    });
+  });
+
+  // ── Story 7.12 (AC6) — what blocks a closed drive ─────────────────────────────────────────────────
+  describe('Story 7.12 — after the close', () => {
+    const CLOSED_AT = new Date('2026-07-16T06:00:00.000Z');
+    const TAIL_END = reconciliationTailDeadline(CLOSED_AT, []).tailDeadlineAt;
+    const AFTER = new Date(TAIL_END.getTime() + 60_000);
+    const LATER = new Date('2026-07-17T06:00:00.000Z');
+    const pariwarId = toPariwarId(PARIWAR_A);
+
+    /** A cycle that opened on 1 July and closed on the 16th. Versions are explicit: the fold orders by them. */
+    async function closedCycle(poolState: 'closed' | 'settled' = 'closed', alertState: 'live' | 'closed' = 'closed') {
+      const { tx } = getTx();
+      const cycleId = randomUUID();
+      const alertId = await seedAlert(tx, PARIWAR_A, { cycleId, currentState: alertState });
+      const poolId = await seedPool(tx, PARIWAR_A, { cycleId, currentState: alertState === 'live' ? 'live' : poolState });
+      let version = 0;
+      const put = (streamId: string, eventType: string, payload: Record<string, unknown>, occurredAt: Date) =>
+        seedEvent(tx, PARIWAR_A, { streamId, eventType, payload, occurredAt, version: (version += 1) });
+      await put(poolId, POOL_OPENED, { poolId }, new Date('2026-07-01T06:00:00.000Z'));
+      if (alertState === 'closed') await put(alertId, 'alert.closed', {}, CLOSED_AT);
+      return {
+        alertId, poolId, put,
+        attest: (memberId: string) =>
+          put(alertId, 'contribution.utr-attested', { poolId, memberId, tr: randomUUID(), utr: '100000000001' }, new Date('2026-07-15T06:00:00.000Z')),
+        /** Upload a statement and (by default) have the matcher read it. */
+        async statement(at: Date, opts: { read?: boolean; by?: 'nominee' | 'staff' } = {}) {
+          const id = await put(poolId, 'reconciliation.statement-uploaded', { poolId, uploadedByRole: opts.by ?? 'nominee' }, at);
+          if (opts.read ?? true) await put(poolId, 'reconciliation.statement-read', { poolId, statementEventId: id }, at);
+        },
+        confirm: (memberId: string, at = LATER) => put(alertId, CONFIRMED_EVENT_TYPE, { poolId, memberId, alertId }, at),
+        reject: (memberId: string, at = LATER) => put(alertId, RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE, { poolId, memberId, alertId }, at),
+        reverse: (memberId: string, reversedConfirmedEventId: string, at = LATER) =>
+          put(alertId, 'reconciliation.confirmation-reversed', { poolId, memberId, alertId, reversedConfirmedEventId }, at),
+      };
+    }
+    const rowsOf = async (poolId: string, now = AFTER) =>
+      (await listOpenReconciliationCases(getTx().tx, { pariwarId, now, limit: 200 })).rows.filter((r) => r.poolId === poolId);
+    const detailOf = (caseKey: string, now = AFTER) => getReconciliationCaseDetail(getTx().tx, { pariwarId, caseKey, now });
+    const app = () => enterAppScope(getTx().client, PARIWAR_A);
+
+    it('an unmatched UTR is a derived no_statement_entry case: same reason and date in the detail, and no event written', async () => {
+      const c = await closedCycle();
+      const memberId = randomUUID();
+      await c.attest(memberId);
+      await c.statement(LATER);
+      await app();
+      const rows = await rowsOf(c.poolId);
+      expect(rows).toEqual([expect.objectContaining({
+        caseKey: buildCaseKey('mismatch', c.poolId, memberId), caseType: 'mismatch', memberId,
+        mismatchReason: 'no_statement_entry', raisedAt: TAIL_END, deadlineAt: TAIL_END,
+      })]);
+      expect(await detailOf(rows[0]!.caseKey)).toMatchObject({ status: 'open', mismatchReason: 'no_statement_entry', raisedAt: TAIL_END });
+      const { rows: written } = await getTx().client.query(
+        "SELECT 1 FROM events_log WHERE stream_id = $1 AND event_type = 'contribution.reconciliation-mismatch'", [c.alertId]);
+      expect(written).toEqual([]);
+      // One millisecond before the period ends, nothing is derived — in the list or the detail.
+      const early = new Date(TAIL_END.getTime() - 1);
+      expect(await rowsOf(c.poolId, early)).toEqual([]);
+      expect(await detailOf(rows[0]!.caseKey, early)).toMatchObject({ mismatchReason: null, raisedAt: null });
+      // Rejecting it resolves it, for both reads.
+      await getTx().client.query('RESET ROLE');
+      await c.reject(memberId);
+      await app();
+      expect(await rowsOf(c.poolId)).toEqual([]);
+      expect(await detailOf(rows[0]!.caseKey)).toMatchObject({ status: 'rejected' });
+    });
+
+    const missing: [string, (c: Awaited<ReturnType<typeof closedCycle>>) => Promise<void>][] = [
+      ['no statement', async () => undefined],
+      ['one uploaded after the close, not read', (c) => c.statement(LATER, { read: false })],
+      ['one read, but uploaded before the close', (c) => c.statement(new Date('2026-07-15T12:00:00.000Z'))],
+    ];
+    for (const [name, arrange] of missing) {
+      it(`${name}: no member is offered for rejection, and ONE takeover row says a statement is missing`, async () => {
+        const c = await closedCycle();
+        await c.attest(randomUUID());
+        await c.attest(randomUUID());
+        await arrange(c);
+        await app();
+        const rows = await rowsOf(c.poolId);
+        expect(rows.map((r) => r.caseType)).toEqual(['takeover']);
+        expect((await detailOf(rows[0]!.caseKey))?.raisedAt).toEqual(rows[0]!.raisedAt);
+      });
+    }
+
+    it('the takeover row appears at the period’s end even when the family was engaged yesterday', async () => {
+      const c = await closedCycle();
+      await c.statement(new Date(CLOSED_AT.getTime() - 1000));
+      await app();
+      expect(await rowsOf(c.poolId, new Date(TAIL_END.getTime() - 1))).toEqual([]);
+      expect(await rowsOf(c.poolId, TAIL_END)).toEqual([expect.objectContaining({ caseType: 'takeover', raisedAt: TAIL_END })]);
+    });
+
+    it('a statement STAFF uploaded after the close clears the takeover row once read', async () => {
+      const c = await closedCycle();
+      await c.statement(LATER, { by: 'staff' });
+      await app();
+      expect(await rowsOf(c.poolId, new Date('2026-08-20T00:00:00.000Z'))).toEqual([]);
+    });
+
+    for (const alertState of ['live', 'closed'] as const) {
+      it(`a reversed payment is listed at once in a ${alertState} cycle, with no reason, until it is decided`, async () => {
+        const c = await closedCycle('closed', alertState);
+        const memberId = randomUUID();
+        await c.attest(memberId);
+        if (alertState === 'closed') await c.statement(LATER);
+        const at = new Date('2026-07-17T09:00:00.000Z');
+        await c.reverse(memberId, await c.confirm(memberId), at);
+        await app();
+        const now = new Date('2026-07-17T10:00:00.000Z'); // the period is still open
+        const key = buildCaseKey('mismatch', c.poolId, memberId);
+        const row = (await rowsOf(c.poolId, now)).find((r) => r.caseKey === key);
+        expect(row).toMatchObject({ mismatchReason: null, raisedAt: at });
+        expect(await detailOf(key, now)).toMatchObject({ status: 'open', mismatchReason: null, raisedAt: at });
+        await getTx().client.query('RESET ROLE');
+        await c.reject(memberId);
+        await app();
+        expect((await rowsOf(c.poolId, now)).find((r) => r.caseKey === key)).toBeUndefined();
+      });
+    }
+
+    it('rejected, confirmed, then reversed: open again in the list AND the detail', async () => {
+      const c = await closedCycle();
+      const memberId = randomUUID();
+      await c.attest(memberId);
+      await c.statement(LATER);
+      await c.reject(memberId);
+      await c.reverse(memberId, await c.confirm(memberId));
+      await app();
+      const key = buildCaseKey('mismatch', c.poolId, memberId);
+      expect((await rowsOf(c.poolId)).map((r) => r.caseKey)).toEqual([key]);
+      expect(await detailOf(key)).toMatchObject({ status: 'open' });
+    });
+
+    it('a settled pool has no row of any kind, though its cycle is still closed', async () => {
+      const c = await closedCycle('settled');
+      const [a, b] = [randomUUID(), randomUUID()];
+      await c.attest(a);
+      await c.reverse(b, await c.confirm(b));
+      await c.put(c.alertId, CONTRIBUTION_MISMATCH_EVENT_TYPE, { poolId: c.poolId, memberId: a, reason: 'wrong_pool' }, LATER);
+      await c.put(c.poolId, 'reconciliation.manual_transcription_requested', { poolId: c.poolId }, LATER);
+      await app();
+      expect(await rowsOf(c.poolId, new Date('2026-08-20T00:00:00.000Z'))).toEqual([]);
+    });
+
+    it('a transcription request clears when a LATER statement is read, not an earlier one; it never dates a member’s case', async () => {
+      const c = await closedCycle();
+      const memberId = randomUUID();
+      await c.attest(memberId);
+      await c.statement(LATER);
+      await c.put(c.poolId, 'reconciliation.manual_transcription_requested', { poolId: c.poolId, reason: 'unsupported_file' }, LATER);
+      await app();
+      const types = async () => (await rowsOf(c.poolId)).map((r) => r.caseType).sort();
+      expect(await types()).toEqual(['manual_transcription', 'mismatch']);
+      expect(await detailOf(buildCaseKey('mismatch', c.poolId, memberId))).toMatchObject({ mismatchReason: 'no_statement_entry', raisedAt: TAIL_END });
+      await getTx().client.query('RESET ROLE');
+      await c.statement(LATER);
+      await app();
+      expect(await types()).toEqual(['mismatch']);
+    });
+
+    it('60 derived rows do not push one dated case off the default page of 50 (Trustee-Lite’s read)', async () => {
+      const c = await closedCycle();
+      for (let i = 0; i < 60; i += 1) await c.attest(randomUUID());
+      await c.statement(LATER);
+      // A later deadline than every derived row, so the plain deadline order would put it last.
+      const live = await seedReconcilingCycle(getTx().tx, PARIWAR_A, { poolOpenAt: new Date('2026-07-18T00:00:00.000Z') });
+      const memberId = randomUUID();
+      await seedEvent(getTx().tx, PARIWAR_A, {
+        streamId: live.alertId, eventType: CONTRIBUTION_MISMATCH_EVENT_TYPE, payload: { poolId: live.poolId, memberId, reason: 'wrong_pool' },
+      });
+      await app();
+      const res = await listOpenReconciliationCases(getTx().tx, { pariwarId, now: AFTER });
+      expect(res.truncated).toBe(true);
+      expect(res.rows).toHaveLength(50);
+      const dated = res.rows.findIndex((r) => r.caseKey === buildCaseKey('mismatch', live.poolId, memberId));
+      const derived = res.rows.findIndex((r) => r.poolId === c.poolId);
+      expect(dated).toBeGreaterThanOrEqual(0);
+      expect(dated).toBeLessThan(derived);
     });
   });
 });

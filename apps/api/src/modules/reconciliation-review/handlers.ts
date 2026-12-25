@@ -157,6 +157,7 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
       const detail = await reconciliation.getReconciliationCaseDetail(scopeTx.tx, {
         pariwarId,
         caseKey,
+        now: deps.clock(),
         holidayWindows,
       });
       if (detail === null) throw new BadRequestError('Unknown or malformed case', 'reconciliation_review.unknown_case');
@@ -541,6 +542,7 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
     const detail = await reconciliation.getReconciliationCaseDetail(scopeTx.tx, {
       pariwarId: ctx.pariwarId,
       caseKey,
+      now: deps.clock(),
       holidayWindows,
     });
     if (detail === null) throw new BadRequestError('Unknown or malformed case', 'reconciliation_review.unknown_case');

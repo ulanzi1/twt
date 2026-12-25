@@ -35,7 +35,7 @@ so that a change the Trust makes never ends my membership — and my family's he
 **⛔ Ruled — routed by Task 0 (PQ1–PQ5):** from which day the 90 days count, and for whom; what a graced or lapsed member becomes when the fee is
 optional again (3.17 W2 + W24); what a free member's first payment buys near their anniversary; the new member words; whether a LAPSED free member's family is helped.
 
-**Policy meaning (AI-10-1) — this story CHANGES who loses their membership, and when.** In the member's terms, to be CONFIRMED by BigDev at Task 0 and adjusted to the ruling:
+**Policy meaning (AI-10-1) — this story CHANGES who loses their membership, and when.** In the member's terms, CONFIRMED by BigDev 2026-12-25 (`-641`), to be adjusted to the ruling:
 *"If the Trust makes the fee required in your Pariwar and the year you are in is not paid for, you have 90 days to pay, counted from when the app starts them (after your joining wait and
 identity check). The app shows this on Home. Your family can still be helped during those days. If you do not pay, your membership lapses, and your family is not helped until you pay."*
 The last clause waits on PQ5. ⚠ "The app shows this" does ⛔ hold while a death report stands (`-620`), while the gate read fails (`3.19b-D2`), or for a member who does not open the app (DL8).
@@ -169,9 +169,9 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — Decisions and records (⛔ code before 0.1–0.3)**
-  - [ ] 0.1 Preflight: `git fetch origin`; re-read the next free ids LIVE in every worktree (at validation: Decision `-641`, roster row 80, ledger after `2026-12-25z`; peers hold migrations to `0252`; this story needs ⛔ migration). `ListAgents`.
-  - [ ] 0.2 BigDev answers DL1, DL2 and DL4–DL10 (DL3 is withdrawn), confirms the Policy-meaning sentence, and reads the AC11 description. Record one author-commit Decision, committed ALONE. It names what it supersedes: `-526` item 2 (the warning's words); `-619` DL2 *"The server path is unchanged (… ⛔ event past lock-in)"*.
-  - [ ] 0.3 BigDev reads the Hindi drafts (below), then the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (§0 gate first; run E4 before sending) with PQ1–PQ5 and T1–T3; committed ALONE; BigDev sends.
+  - [x] 0.1 Preflight: `git fetch origin`; re-read the next free ids LIVE in every worktree (at validation: Decision `-641`, roster row 80, ledger after `2026-12-25z`; peers hold migrations to `0252`; this story needs ⛔ migration). `ListAgents`.
+  - [x] 0.2 **DONE 2026-12-25:** *"all as recommended, Hindi is fine"* ⇒ Decision `2026-12-25-641`, committed alone `8c7ab08fa`. As asked: BigDev answers DL1, DL2 and DL4–DL10 (DL3 is withdrawn), confirms the Policy-meaning sentence, and reads the AC11 description. Record one author-commit Decision, committed ALONE. It names what it supersedes: `-526` item 2 (the warning's words); `-619` DL2 *"The server path is unchanged (… ⛔ event past lock-in)"*.
+  - [ ] 0.3 **WRITTEN 2026-12-25, ⛔ SENT:** `trustee-panel-routing-note-2026-12-25-3-17a-when-the-fee-is-made-required.md` (its Q1–Q5 = PQ1–PQ5; Q4 also asks about three existing lines); Hindi read by BigDev; E4 run, all as stated. As asked: BigDev reads the Hindi drafts (below), then the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (§0 gate first; run E4 before sending) with PQ1–PQ5 and T1–T3; committed ALONE; BigDev sends.
   - [ ] 0.4 On the ruling: transcribe verbatim, a Trustee-ratified Decision ALONE that narrows BY NAME what the answers change (`-585` item 3's "count from the anniversary" for PQ1 (b); `-586` item 2 for PQ4; `-525` P2 A if PQ5 is A), then adjust the (PQn) ACs and tasks HERE before building them ([[feedback_spec_edits_must_propagate_to_tasks]]).
   - [ ] 0.5 Dispose the deferred items in the table below (dated lines; "Closed by" only at landing); add `3.17a-D1` and `3.17a-D2`; correct the 2026-12-13 "THE one place" line in `deferred-work.md`. Roster Row 59: new leg **(g)** (DL8), a leg for PQ5 + `3.17a-D1`, and the pointers named in the table. `epics.md`: a Story 3.17a block after 3.17. PRD FR-1A and architecture §1.14 dated lines.
 - [ ] **Task 1 — The scan and the switch (AC4, AC4a)** — the lapsed and in-grace arms: ⛔ PQ; the never-paid arm: after PQ1
@@ -206,6 +206,8 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
 - [ ] **Task 10 — Landing records** — "Closed by" lines, Row 59 / Row 67 (e) dated lines, epics LANDED, row → done, ledger. Merged ≠ live.
 
 ## Decisions for BigDev (DL — the author's)
+
+✅ **ANSWERED 2026-12-25 — every one (A), Decision `2026-12-25-641`.** DL2's late-grace half still waits on PQ1 (b).
 
 | # | Question | Recommended | Other |
 |---|---|---|---|
@@ -350,3 +352,4 @@ Domain (`member/`, `payment/receipt-read.ts`, the flag description), jobs glue, 
 |---|---|---|
 | 2026-12-25 | v1.0 | `bmad-create-story 3.17a` — created. Found while tracing: free members in their first year are not scanned; an `active` payer past `P + 91 d` reads "lapsed" right after a flip; Home's pay button does not restore a graced or lapsed member (`3.19-D2`). Task 0 OPEN: DL1–DL9, PQ1–PQ4. |
 | 2026-12-25 | v1.1 | `bmad-create-story validate 3.17a` — three fresh-context verifiers; BigDev: "apply all, drop AC3". Critical: the scan lost first-year members in grace; the lift was unreachable; a lost append stranded a payer (AC6a, DL10 new) and could lapse them with no new grace (AC2's "later of"); an old end after off → on; the card could never render; T2 untrue; the payers' start is the Panel's (PQ1 (b)); PQ5 new. A fix-diff review of v1.1 (3 HIGH, 6 MEDIUM, all the validate pass's own) applied: PQ1's (b) and (c) merged; the PQ2 guards; the re-confirm's rollback and the own-UTR false success; the unreadable-switch and budget rules; more red legs named. AC3, DL3 and the "required since" reader withdrawn; Task 3 folded into Task 1. ⛔ Tests run, ⛔ code. |
+| 2026-12-25 | v1.2 | Task 0.1–0.2 done: DL1, DL2, DL4–DL10 all (A), the Policy-meaning sentence, the switch's description and the Hindi confirmed (`-641`). The Panel note written, ⛔ sent (0.3). ⛔ Code; Task 0.5's records still open. |

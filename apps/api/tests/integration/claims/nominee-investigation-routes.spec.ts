@@ -196,6 +196,15 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the nominee investigation routes 
       return (res.json() as { items: { kind: string }[] }).items.map((i) => i.kind);
     };
     const investigationId = ((await h.raise(op, w)).json() as Json).investigation_id as string;
+    // A page has a limit: a smaller one says that something was left out, and a bad one is refused.
+    const workUrl = `/api/v1/p/${w.pariwarId}/admin/nominee-work`;
+    expect((await h.raise(op, w, 2)).statusCode).toBe(201);
+    expect((await h.get(da, `${workUrl}?limit=1`)).json()).toMatchObject({ items: [{ kind: 'decide' }], truncated: true });
+    expect((await h.get(da, workUrl)).json()).toMatchObject({ truncated: false });
+    expect((await h.get(da, `${workUrl}?limit=0`)).statusCode).toBe(400);
+    const second = (await h.view(da, w)).investigations.find((i) => i.raised_person_id === w.versions[1])!;
+    await h.stepUp(da, h.CONTEXTS.finding);
+    expect((await h.find(da, w, second.investigation_id, { outcome: 'not_took_part', finding_id: undefined, told_reason: undefined })).statusCode).toBe(201);
     expect([await kinds(da), await kinds(elsewhere), await kinds(op), await kinds(trustee)]).toEqual([['decide'], [], [], []]);
     await h.stepUp(da, h.CONTEXTS.finding);
     await h.find(da, w, investigationId);

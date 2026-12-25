@@ -19,6 +19,7 @@ import {
   NomineePersonAnswerRequest,
   NomineeReviewRequest,
   NomineeStepResponse,
+  NomineeWorkQuery,
   NomineeWorkResponse,
   SUCCESSION_DECISION_STEP_UP_CONTEXT,
   SuccessionActResponse,
@@ -110,7 +111,7 @@ export function registerNomineeInvestigationRoutes(app: FastifyInstance, deps: A
     resolveDimension: (request: FastifyRequest): rbac.ScopeDimension => request.nomineeNameCheckQueueScope?.dimension ?? 'district',
     resolveValue: (request: FastifyRequest): string | null => request.nomineeNameCheckQueueScope?.value ?? null,
   });
-  r.get('/api/v1/p/:pariwarId/admin/nominee-work', { schema: { params: PariwarParam, response: { 200: NomineeWorkResponse }, tags: [TAG] }, preHandler: [adminSession, scope, resolveWorkScope, canReadWork] }, h.getWork);
+  r.get('/api/v1/p/:pariwarId/admin/nominee-work', { schema: { params: PariwarParam, querystring: NomineeWorkQuery, response: { 200: NomineeWorkResponse }, tags: [TAG] }, preHandler: [adminSession, scope, resolveWorkScope, canReadWork] }, h.getWork);
 
   const acted = { 200: SuccessionActResponse, 201: SuccessionActResponse };
   r.get('/api/v1/p/:pariwarId/admin/claims/:claimCaseId/succession', { schema: { params: ClaimParam, response: { 200: SuccessionResponse }, tags: [TAG] }, preHandler: [adminSession, scope, canReadSuccession] }, s.getSuccession);

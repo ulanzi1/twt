@@ -237,6 +237,10 @@ export const NomineeWorkItem = z
   })
   .strict();
 export type NomineeWorkItem = z.output<typeof NomineeWorkItem>;
+/** The page: the OLDEST waiting first, so what a smaller page leaves out is the least overdue. `truncated` says that something was left out. */
+export const NOMINEE_WORK_MAX_LIMIT = 200;
+export const NomineeWorkQuery = z.object({ limit: z.coerce.number().int().min(1).max(NOMINEE_WORK_MAX_LIMIT).default(NOMINEE_WORK_MAX_LIMIT) }).strict();
+export type NomineeWorkQuery = z.output<typeof NomineeWorkQuery>;
 /** `GET …/admin/nominee-work` — what waits for THIS viewer's offices. */
 export const NomineeWorkResponse = z.object({ items: z.array(NomineeWorkItem), truncated: z.boolean() }).strict();
 export type NomineeWorkResponse = z.output<typeof NomineeWorkResponse>;

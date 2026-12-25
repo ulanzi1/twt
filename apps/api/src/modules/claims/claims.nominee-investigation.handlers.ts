@@ -16,6 +16,7 @@ import type {
   NomineePersonAnswerRequest,
   NomineeReviewRequest,
   NomineeStepResponse,
+  NomineeWorkQuery,
   NomineeWorkResponse,
   ReadableErasable,
 } from '@twt/contracts';
@@ -408,7 +409,9 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
         if (!shown) continue;
         out.push({ kind: i.kind, claim_case_id: i.claimCaseId, claim_state: i.claimState, district: i.district, since: i.since.toISOString(), not_yours: notYours });
       }
-      return { items: out, truncated };
+      // The page is cut AFTER the viewer's own filter: their rows are never crowded out by rows they cannot see.
+      const { limit } = request.query as NomineeWorkQuery;
+      return { items: out.slice(0, limit), truncated: truncated || out.length > limit };
     },
   };
 }

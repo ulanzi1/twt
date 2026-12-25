@@ -12614,6 +12614,7 @@ components:
                 enum:
                   - latest
                   - at_death
+                  - survivor
               decision:
                 type:
                   - object

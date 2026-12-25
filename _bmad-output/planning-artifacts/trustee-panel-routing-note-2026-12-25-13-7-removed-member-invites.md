@@ -1,6 +1,9 @@
 # Trustee Panel — may a member the Trust has removed still invite colleagues from the app?
 
-> **Status: WRITTEN 2026-12-25, ⛔ NOT SENT** (BigDev sends). Written for Story 13.7 (the invite), its saved question Q1 (`2026-12-25-640` item 9).
+> **Status: SENT 2026-12-25** (BigDev: *"note sent"*). ⛔ Recorded: the channel, the send time, and whether the text sent equals this file as committed in
+> `a5559e50c` (nothing below this line has changed since). ⛔ No ruling yet. The original status line follows.
+>
+> **Status (as written): WRITTEN 2026-12-25, ⛔ NOT SENT** (BigDev sends). Written for Story 13.7 (the invite), its saved question Q1 (`2026-12-25-640` item 9).
 > **Non-blocking:** Story 13.7 can land as built; nothing here is live. **No new words for members** in the option we suggest.
 > **Before it is sent:** run the commands in E4 on the tip it is sent from; an empty result is a finding. Run at writing (2026-12-25).
 

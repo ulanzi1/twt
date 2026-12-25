@@ -324,6 +324,9 @@ patterns: `ChannelLinkButtons.tsx`, `AnnouncementChannelsEntry.tsx`, `home-card-
 - **Q1 (confirm, ⛔ blocking):** `-584` item 3 lists what a removed member loses and does ⛔ name inviting. QE5 A gives a removed member ⛔ link but leaves the linkless invite they have today. Should the Panel be asked whether a removed member may invite at all?
   **The fact that decides it:** a removed member can sign in only because the flag `termination_access_block` is off (its default). Once it is on they have ⛔ app, and the question is moot.
   Nearest recorded reading: `-613` DL10 refuses a removed member every act that reaches another MEMBER through the Trust; an invite goes from their own phone to someone the Trust ⛔ knows.
+  - *Appended 2026-12-25 (after the rebase):* BigDev's view — a removed member may ⛔ invite people (*"if you need answer from Panel prepare the note"*). It IS the Panel's: it extends
+    `-584` Q3 A's list and goes further than `-618` Q3 A, which left the in-app screens alone. **ASKED** — note `trustee-panel-routing-note-2026-12-25-13-7-removed-member-invites.md`
+    (`a5559e50c`), SENT 2026-12-25 (BigDev: *"note sent"*); A suggested: ⛔ invite from the app. ⛔ Ruled; ⛔ built — B stands as built (the message without a link). It blocks ⛔ the landing.
 
 ## Dev Agent Record
 

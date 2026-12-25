@@ -11,6 +11,12 @@
 
 ---
 
+> ## ✅ RULED 2026-12-25 — F1 A, F2 A, F3 A (`-644`, Trustee-ratified, DR + KB)
+>
+> Relayed by BigDev: *"by DR and KB / F1 A, F2 A, F3 A"*. Recorded as decision [`2026-12-25-644`](../../.decision-log.md#decision-2026-12-25-644), committed alone `da7c5682c`. Every answer is our reading. F1 A supersedes Q5 B of the first note (`-642` item 6).
+>
+> The "awaiting" block just below is kept as written. Everything below is kept **unedited** as the question **as it was put**.
+
 > ## ⏳ AWAITING PANEL RULING
 >
 > ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into

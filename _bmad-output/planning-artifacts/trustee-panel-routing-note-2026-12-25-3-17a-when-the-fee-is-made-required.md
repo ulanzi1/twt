@@ -20,6 +20,8 @@
 >
 > ✅ **2026-12-25, later the same day — Q2's second table: A** (relayed: *"by DR and KB / Q2 A A"*), decision [`2026-12-25-643`](../../.decision-log.md#decision-2026-12-25-643), committed alone `47381af3c`. Only the other two points above still go back.
 >
+> ⚠ **2026-12-25, later still — Q5 B is SUPERSEDED** by the follow-up note's F1 A (decision [`2026-12-25-644`](../../.decision-log.md#decision-2026-12-25-644)): no lapsed member's family is helped, except by the Panel's exception (Q6 B), which is open to every lapsed member; one trustee may decide it (F3 A).
+>
 > The "awaiting" block just below is kept as written. Everything below is kept **unedited** as the question **as it was put**.
 
 > ## ⏳ AWAITING PANEL RULING

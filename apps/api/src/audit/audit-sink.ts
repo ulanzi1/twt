@@ -671,6 +671,21 @@ export type AuthAuditEventType =
   | 'admin_claim.fraud_flag_reopen_rejected'
   | 'admin_claim.fraud_notes_read'
   | 'admin_claim.fraud_claims_read'
+  // ── Story 6.22c — a nominee who may have taken part in a fraud, and payment on proof of succession. ids, the act's name, outcome and reason
+  // CODES and counts ONLY (⛔ a note, ⛔ a spoken line, ⛔ a name or number, ⛔ a storage key). Every refusal is its `_rejected` line with the reason.
+  //   nominee_step_* — one act of an investigation (raise, finding, answer, calls, review); nominee_investigation_read — the read DECRYPTED
+  //   names (and, for those who decide, notes; for the helpline, the number to call and the line to read out).
+  //   succession_act_* — recording, giving way, authorise / decline / withdraw; succession_paper_added; succession_read; succession_paper_read —
+  //   ONE paper was opened (AC12).
+  | 'admin_claim.nominee_step_recorded'
+  | 'admin_claim.nominee_step_rejected'
+  | 'admin_claim.nominee_investigation_read'
+  | 'admin_claim.succession_act_recorded'
+  | 'admin_claim.succession_act_rejected'
+  | 'admin_claim.succession_paper_added'
+  | 'admin_claim.succession_paper_rejected'
+  | 'admin_claim.succession_read'
+  | 'admin_claim.succession_paper_read'
   // ── Story 6.22d (AC9) — the fraud register's member ban. ids, the step, counts and reason codes ONLY (⛔ never the reasons, ⛔ never
   // a name). Every refusal is its `_rejected` line with the reason code (6.22's shape).
   //   referred / refer_rejected — the Pariwar Admin's referral (`member.refer_fraud_ban`).

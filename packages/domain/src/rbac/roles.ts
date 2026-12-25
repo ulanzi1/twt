@@ -146,6 +146,12 @@ const CLAIM_FLAG_FRAUD = permissionKey('claim.flag_fraud');
 const CLAIM_RECORD_FRAUD_FINDING = permissionKey('claim.record_fraud_finding');
 // Story 6.22f (`2026-12-25-638` item 1; `-637` Q2) — close the flag as "the death is real" (district, step-up).
 const CLAIM_CLOSE_FRAUD_FLAG = permissionKey('claim.close_fraud_flag');
+// Story 6.22c (`2026-12-25-648` item 8; the WHO `-649` Q1, Q3, Q4) — a nominee who took part in a fraud; payment on proof of succession.
+const CLAIM_RAISE_NOMINEE_DOUBT = permissionKey('claim.raise_nominee_doubt');
+const CLAIM_RECORD_NOMINEE_FINDING = permissionKey('claim.record_nominee_finding');
+const CLAIM_RECORD_SUCCESSION_CLAIM = permissionKey('claim.record_succession_claim');
+const CLAIM_DECIDE_NOMINEE_REVIEW = permissionKey('claim.decide_nominee_review');
+const CLAIM_AUTHORISE_SUCCESSION_PAYMENT = permissionKey('claim.authorise_succession_payment');
 // Story 6.39 (`2026-11-21-472` DL7) — the District Admin's membership check before any drive (district).
 const CLAIM_CHECK_MEMBERSHIP = permissionKey('claim.check_membership');
 // Story 6.39a (`2026-11-27-510` DL8) — the finance officer's bank date for a joining fee recorded after the death (the list
@@ -697,6 +703,9 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       CLAIM_RECORD_NO_CORRECTION_NEEDED,
       // Story 6.22 — the FINDING on a flagged claim (district; step-up). ⛔ The flag: that is the helpline operator's.
       CLAIM_RECORD_FRAUD_FINDING,
+      // Story 6.22c (`-649` Q1) — raise a doubt about a nominee; find (⛔ on a doubt they raised), and say who another entry is.
+      CLAIM_RAISE_NOMINEE_DOUBT,
+      CLAIM_RECORD_NOMINEE_FINDING,
       // Story 6.22f — close the flag as "the death is real" (district; its own step-up). ⛔ A finding.
       CLAIM_CLOSE_FRAUD_FLAG,
       // Story 6.39 (DL7) — the MEMBERSHIP CHECK before any drive (`-424` Q1 (a) C, `-430` Q1 B); district-dimension
@@ -945,6 +954,10 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       CLAIM_RAISE_NOMINEE_CORRECTION,
       // Story 6.22 — the FLAG (pariwar). ⛔ The finding: that is the District Admin's (`-238` cl. 3).
       CLAIM_FLAG_FRAUD,
+      // Story 6.22c (`-649` Q1 (a), Q4) — raise a doubt about a nominee and record the calls; record a person who proves succession. ⛔ The
+      // finding (the District Admin's), ⛔ either trustee act.
+      CLAIM_RAISE_NOMINEE_DOUBT,
+      CLAIM_RECORD_SUCCESSION_CLAIM,
       // Story 6.19c (key (6), `-254`) — CONFIRM A RE-FILE after a closure for no response, with a note. Checked PER
       // REQUEST at `dimension: 'pariwar'` for this role (the `resolveQueueScopeStash` precedent). ⛔ Not `claim.file`.
       CLAIM_CONFIRM_REFILE,
@@ -1084,6 +1097,10 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // decline a referred ban (this bundle is the ONLY holder of `member.impose_fraud_ban`, + derived super_admin, refused by the domain),
       // and read the register. ⛔ `member.refer_fraud_ban`: the referrer and the imposer are different offices (`-240` cl. 5).
       MEMBER_IMPOSE_FRAUD_BAN,
+      // Story 6.22c (`-649` Q3 (a), Q4 (a)) — decide a nominee's review; agree to a payment on proof of succession. This bundle is the ONLY holder
+      // of both (+ derived super_admin, refused by the domain).
+      CLAIM_DECIDE_NOMINEE_REVIEW,
+      CLAIM_AUTHORISE_SUCCESSION_PAYMENT,
       MEMBER_VIEW_FRAUD_BANS,
     ],
     scopeCeiling: 'pariwar',

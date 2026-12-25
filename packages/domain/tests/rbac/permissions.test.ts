@@ -295,9 +295,14 @@ describe('PERMISSION_CATALOG', () => {
     // dimension: close a claim's fraud flag as "the death is real"; `2026-12-25-638` item 1 (DL10 A), the WHO `-637` Q2 — the domain
     // narrows the Pariwar Admin to the one ruled case; 113 -> 114 keys. Reuse-check: not claim.record_fraud_finding (a Pariwar Admin
     // would find a member innocent or guilty), not claim.flag_fraud. 77 / 113 READ LIVE at 59edbdc04).
-    expect(PERMISSION_CATALOG_VERSION).toBe(78);
+    // 79 at Story 6.22c +5 (claim.raise_nominee_doubt — helpline_operator + district_admin; claim.record_nominee_finding — district_admin
+    // (+ derived super_admin); claim.record_succession_claim — helpline_operator; claim.decide_nominee_review and
+    // claim.authorise_succession_payment — trustee_panel ONLY (a derived super_admin is refused by the domain); `2026-12-25-648` item 8 (DL7 A), the
+    // WHO `-649` Q1, Q3, Q4; ONE bump; 114 -> 119 keys. Reuse-check: not claim.flag_fraud / record_fraud_finding (ruled for whether the MEMBER is
+    // alive), not claim.approve, not member.impose_fraud_ban. 78 / 114 READ LIVE at a4e6ae200).
+    expect(PERMISSION_CATALOG_VERSION).toBe(79);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(114);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(119);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

@@ -29,7 +29,7 @@ import type {
   RecordMemberClaimContactRequest,
   RecordMemberClaimContactResponse,
 } from '@twt/contracts';
-import { audit, canonicalJsonStringify, claim, consent, ids } from '@twt/domain';
+import { audit, canonicalJsonStringify, claim, consent, encryption, ids, member as memberDomain } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -42,6 +42,7 @@ import {
   decryptClaimContactFieldSoft,
   encryptClaimContactField,
 } from './claim-contact-crypto.js';
+import { decryptFindingField } from './nominee-finding-crypto.js';
 import { CLAIM_CONTACT_AGREEMENT_COPY_VERSION, resolveClaimContactAgreementCopy } from './claim-contact-copy.js';
 
 /** Map a refused write to its stable HTTP shape — `claim_contact.<code>`, non-PII details only. */
@@ -73,6 +74,7 @@ function toPresenceDto(p: claim.ClaimContactPresence): ClaimContactPresenceRespo
     claimantNomineeVersionId: p.claimantNomineeVersionId,
     claimantIsAnAllowedNominee: p.claimantIsAnAllowedNominee,
     claimantBlockNeeded: p.claimantBlockNeeded,
+    claimantMustBeAuthorisedPerson: p.successionClaimId !== null,
     agreement: p.agreement,
     contactLocale: p.contactLocale,
     missing: p.missing,
@@ -182,6 +184,26 @@ export function createClaimContactHandlers(deps: AppDeps) {
     }
   }
 
+  /**
+   * ⭐ Story 6.22c (DL6, G13) — the claimant IS the person a trustee agreed to pay: their details are COPIED from that record (⛔ typed again, so
+   * the two can ⛔ differ). Read before the write's transaction (⛔ KMS under a lock); the domain accepts the block only while that agreement stands.
+   */
+  async function authorisedPersonBlock(ctx: ReturnType<typeof adminCtx>): Promise<claim.ClaimantBlockInput> {
+    const person = await claim.getAuthorisedSuccessor(ctx.scopeTx.tx, ctx.pariwarId, ctx.claimCaseId);
+    if (person === null) throw new ConflictError('No trustee has agreed to pay a person on this claim', 'claim_contact.no_authorised_person');
+    const read = async (c: string) => {
+      const value = await decryptFindingField(c, encryption.CLAIM_SUCCESSION_FIELD_CLASS, ctx.pariwarId, deps.encryption);
+      if (value === '' || value === memberDomain.ANONYMIZED_SENTINEL) throw new ConflictError("This person's details can no longer be read", 'claim_contact.authorised_person_unreadable');
+      return value;
+    };
+    return {
+      name: await read(person.nameCiphertext),
+      mobile: await read(person.mobileCiphertext),
+      address: await read(person.addressCiphertext),
+      successionClaimId: person.successionClaimId,
+    };
+  }
+
   /** The admin reads' shared prologue — the route's own scope-tx (the permission hooks already ran). */
   function adminCtx(request: FastifyRequest) {
     const scopeTx = request.scopeTx;
@@ -236,6 +258,7 @@ export function createClaimContactHandlers(deps: AppDeps) {
     async recordHelpline(request: FastifyRequest, reply: FastifyReply): Promise<RecordHelplineClaimContactResponse> {
       const { actorId, pariwarId, claimCaseId } = adminCtx(request);
       const body = request.body as RecordHelplineClaimContactRequest;
+      const claimantBlock = body.claimantIsAuthorisedPerson === true ? await authorisedPersonBlock(adminCtx(request)) : body.claimant;
       const ctx: WriteCtx = { claimCaseId, pariwarId, actorId, surface: 'helpline', locale: body.locale };
       const { result, presence } = await write(
         request,
@@ -255,12 +278,12 @@ export function createClaimContactHandlers(deps: AppDeps) {
           ...(body.claimantNomineeVersionId !== undefined
             ? { claimantNomineeVersionId: body.claimantNomineeVersionId.toLowerCase() }
             : {}),
-          ...(body.claimant !== undefined ? { claimantBlock: body.claimant } : {}),
+          ...(claimantBlock !== undefined ? { claimantBlock } : {}),
           ...(body.agreed !== undefined ? { agreed: body.agreed } : {}),
         }),
         {
           rows: (body.nominees ?? []).length,
-          claimant: body.claimant !== undefined ? 'block' : body.claimantNomineeVersionId !== undefined ? 'nominee' : 'none',
+          claimant: body.claimantIsAuthorisedPerson === true ? 'authorised_person' : body.claimant !== undefined ? 'block' : body.claimantNomineeVersionId !== undefined ? 'nominee' : 'none',
           agreed: body.agreed === true,
         },
       );

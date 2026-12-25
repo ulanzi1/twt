@@ -55,6 +55,8 @@ export function contactCallRefusalError(refusal: claim.ContactCallRefusal): Erro
       return c("The family's agreement to be contacted is not in force");
     case 'not_a_recipient':
       return c('This person is not one of the people being reminded on this claim');
+    case 'nominee_withheld':
+      return c('This nominee was found to have taken part in a fraud, or staff must still say whether they are that person. Do not call them.');
     case 'nominee_calls_not_cleared':
       return c("A nominee cannot be phoned yet — the Trust's lawyer has not confirmed it may. Post them a letter instead");
     case 'called_on_in_future':

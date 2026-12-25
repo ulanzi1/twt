@@ -81,7 +81,8 @@ describe('EVERY clerical reason parses through EVERY schema that carries one', (
         name_difference_reasons: [reason],
         approval_name_highlight: null,
         finally_approved_elsewhere: null, // Story 6.28 (OP14 (b))
-        fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null }, // Story 6.22f (DL4)
+        nominee_finding: 'none',
+      fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null }, // Story 6.22f (DL4)
         // Story 6.23b (EA7, RD21(b)) — the warnings block every pending case now carries.
         approval_warnings: {
           available: true,

@@ -93,6 +93,11 @@ describe('authEventToAuditInput', () => {
       // Story 6.22f — the close as "the death is real" and the one-time re-open.
       'admin_claim.fraud_flag_closed', 'admin_claim.fraud_flag_close_rejected',
       'admin_claim.fraud_flag_reopened', 'admin_claim.fraud_flag_reopen_rejected',
+      // Story 6.22c — a nominee's investigation and payment on proof of succession.
+      'admin_claim.nominee_step_recorded', 'admin_claim.nominee_step_rejected', 'admin_claim.nominee_investigation_read',
+      'admin_claim.succession_act_recorded', 'admin_claim.succession_act_rejected',
+      'admin_claim.succession_paper_added', 'admin_claim.succession_paper_rejected',
+      'admin_claim.succession_read', 'admin_claim.succession_paper_read',
       // Story 6.22d (AC9) — the fraud register's member ban.
       'admin_fraud_ban.referred', 'admin_fraud_ban.refer_rejected',
       'admin_fraud_ban.imposed', 'admin_fraud_ban.impose_rejected',

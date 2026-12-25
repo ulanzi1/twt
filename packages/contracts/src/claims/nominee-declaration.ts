@@ -38,6 +38,8 @@ export const NomineeDeclarationStatus = z.enum([
   'incoherent',
   // Story 6.22c — a finding exists and somebody stands whom no one has told apart from the person found: a District Admin says who they are.
   'person_unconfirmed',
+  // Story 6.22c — nobody stands because of a finding, and a trustee agreed to pay a person who proved succession.
+  'succession',
 ]);
 export type NomineeDeclarationStatus = z.output<typeof NomineeDeclarationStatus>;
 

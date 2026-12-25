@@ -61,6 +61,8 @@ import {
 import { readFraudFlagHistoryDtos } from './fraud-flag-history.js';
 import { groundInspectionRequiredMessage } from './ground-inspection-required-message.js';
 import { fraudFlagClosureRequiredDetails, fraudFlagClosureRequiredMessage } from './fraud-flag-closure-required-message.js';
+import { readNomineeFindingLines } from './nominee-finding-line.js';
+import { translateNomineeFindingWait } from './nominee-finding-wait-message.js';
 import { membershipCheckRequiredMessage } from './membership-check-required-message.js';
 import { DEATH_ALREADY_FINALLY_APPROVED_MESSAGE } from './death-already-finally-approved-message.js';
 import { suspicionAppealPendingMessage } from './suspicion-appeal-pending-message.js';
@@ -124,6 +126,8 @@ function translateR9Error(err: unknown): never {
     });
   }
   // ⭐ Story 6.22f (DL1; `2026-11-21-477` Q7 A, `-480` F1 A) — the approval WAITS for the fraud flag to end. ⛔ NOT a denial.
+  // ⭐ Story 6.22c (DL14, DL15) — the claim WAITS while a nominee is looked into; BEFORE the generic determination / name-check arms below.
+  translateNomineeFindingWait(err, 'r9_voting');
   if (err instanceof claim.FraudFlagOpenError) {
     throw new ConflictError(fraudFlagClosureRequiredMessage(err.reason, err.reopenedAt), 'r9_voting.fraud_flag_closure_required', fraudFlagClosureRequiredDetails(err));
   }
@@ -383,6 +387,8 @@ export function createR9VotingHandlers(deps: AppDeps) {
 
         // ⭐ Story 6.28 (OP14 (b)) — another claim of the death past its final vote / paid (ONE statement).
         const elsewhere = (await readFinallyApprovedElsewhereDtos(tx.client, tx.tx, request.log, ctx.pariwarId, [claimCaseId]))(claimCaseId);
+        // ⭐ Story 6.22c (AC9) — the one line about a finding against a nominee, under its own SAVEPOINT.
+        const nomineeFinding = (await readNomineeFindingLines(tx.client, tx.tx, request.log, ctx.pariwarId, [claimCaseId]))(claimCaseId);
         let session: R9PanelResponse['session'] = null;
         let tally: R9PanelResponse['tally'] = null;
         const votes: R9PanelResponse['votes'] = [];
@@ -453,6 +459,7 @@ export function createR9VotingHandlers(deps: AppDeps) {
           reason_options: warned === null ? [] : toReasonOptionsDto(warned.w.reasonOptions),
           finally_approved_elsewhere: elsewhere,
           fraud_flag: fraudFlagOf(claimCaseId),
+          nominee_finding: nomineeFinding,
         };
       } finally {
         await closeScopeTx(tx, ok);

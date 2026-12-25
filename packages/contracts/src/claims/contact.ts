@@ -132,6 +132,11 @@ export const RecordHelplineClaimContactRequest = z
     nominees: z.array(HelplineClaimContactNominee).max(2).optional(),
     claimantNomineeVersionId: z.string().uuid().optional(),
     claimant: ClaimantContactBlock.optional(),
+    /**
+     * ⭐ Story 6.22c (DL6, G13) — the claimant IS the person a trustee agreed to pay: the server copies their details from that record (⛔ typed
+     * again). Accepted only while that agreement stands.
+     */
+    claimantIsAuthorisedPerson: z.literal(true).optional(),
     /** Read aloud from the same copy the app shows. Alone, it is a valid body (W8). */
     agreed: z.literal(true).optional(),
   })
@@ -142,11 +147,12 @@ export const RecordHelplineClaimContactRequest = z
       rows.length === 0 &&
       body.claimant === undefined &&
       body.claimantNomineeVersionId === undefined &&
+      body.claimantIsAuthorisedPerson === undefined &&
       body.agreed === undefined
     ) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'nothing to record' });
     }
-    if (body.claimant !== undefined && body.claimantNomineeVersionId !== undefined) {
+    if ([body.claimant, body.claimantNomineeVersionId, body.claimantIsAuthorisedPerson].filter((v) => v !== undefined).length > 1) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['claimant'], message: 'never both claimant sides' });
     }
     const ids = rows.map((r) => r.nomineeVersionId.toLowerCase());
@@ -193,6 +199,8 @@ export const ClaimContactPresenceResponse = z
     claimantIsAnAllowedNominee: z.boolean(),
     /** The claimant is none of the nominees, so the claimant block and the relationships are asked. */
     claimantBlockNeeded: z.boolean(),
+    /** ⭐ Story 6.22c — the claim is paid on proof of succession: the claimant is the person a trustee agreed to pay, and nobody else. */
+    claimantMustBeAuthorisedPerson: z.boolean(),
     agreement: z.enum(['live', 'revoked', 'none']),
     contactLocale: ClaimContactLocale.nullable(),
     /** D14 evaluated now against the allowed versions — `null` when the record is complete. */

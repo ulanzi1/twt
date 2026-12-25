@@ -44,6 +44,7 @@ import { ApprovalNameHighlight } from './correction-closure.js';
 import { ApprovalWarningReasonOption, ApprovalWarningsSummary, WarningReasonCode } from './verification-decision.js';
 import { FinallyApprovedElsewhere } from './one-payment-per-death.js';
 import { FraudFlagHistory } from './fraud-flag-history.js';
+import { NomineeFindingLine } from './nominee-finding-line.js';
 import { NoteWithheldFlag, refineWithheldPair } from './withheld-note.js';
 
 // ── Trustee decision vocabulary wire mirror (value-aligned with @twt/domain) ────────────────
@@ -176,6 +177,8 @@ export const CycleFreezePendingItem = z
     approval_warnings: ApprovalWarningsSummary,
     /** ⭐ Story 6.22f (DL4) — the claim's fraud flag, as every approver sees it; `available: false` ⇒ Approve is disabled. */
     fraud_flag: FraudFlagHistory,
+    /** ⭐ Story 6.22c (AC9) — who is paid after a finding against a nominee, in one line. */
+    nominee_finding: NomineeFindingLine,
   })
   .strict()
   // Y5 (a) — a withheld rationale ⛔ rides beside its words.

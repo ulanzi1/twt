@@ -285,7 +285,8 @@ export const MemorialReviewVersion = z
     guardianDeclaration: z.boolean(),
     authorisationCopyVersion: z.string(),
     authorisationLocale: MemorialLocaleSchema,
-    handoverRecipient: z.enum(['latest', 'at_death']),
+    /** `survivor` — ⭐ Story 6.22c: the nominee who is left after a finding against the other. */
+    handoverRecipient: z.enum(['latest', 'at_death', 'survivor']),
     decision: MemorialReviewDecisionOutput.nullable(),
     withdrawal: MemorialWithdrawalOutput.nullable(),
   })

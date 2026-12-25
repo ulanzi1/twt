@@ -75,6 +75,8 @@ import {
 import { readFraudFlagHistoryDtos } from './fraud-flag-history.js';
 import { groundInspectionRequiredMessage } from './ground-inspection-required-message.js';
 import { fraudFlagClosureRequiredDetails, fraudFlagClosureRequiredMessage } from './fraud-flag-closure-required-message.js';
+import { readNomineeFindingLines } from './nominee-finding-line.js';
+import { translateNomineeFindingWait } from './nominee-finding-wait-message.js';
 import {
   DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_MESSAGE,
   FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE,
@@ -182,6 +184,8 @@ function translateCycleFreezeError(err: unknown): never {
     });
   }
   // ⭐ Story 6.22f (DL1; `2026-11-21-477` Q7 A, `-480` F1 A) — the approval WAITS for the fraud flag to end. ⛔ NOT a denial.
+  // ⭐ Story 6.22c (DL14, DL15) — the claim WAITS while a nominee is looked into; BEFORE the generic determination / name-check arms below.
+  translateNomineeFindingWait(err, 'cycle_freeze');
   if (err instanceof claim.FraudFlagOpenError) {
     throw new ConflictError(fraudFlagClosureRequiredMessage(err.reason, err.reopenedAt), 'cycle_freeze.fraud_flag_closure_required', fraudFlagClosureRequiredDetails(err));
   }
@@ -400,6 +404,8 @@ export function createCycleFreezeHandlers(
         const elsewhereOf = await readFinallyApprovedElsewhereDtos(tx.client, tx.tx, request.log, ctx.pariwarId, allCases.map((c) => c.claimCaseId));
         // ⭐ Story 6.22f (DL4) — each claim's fraud flag: ONE bulk statement under its own SAVEPOINT.
         const fraudFlagOf = await readFraudFlagHistoryDtos(tx.client, tx.tx, request.log, ctx.pariwarId, allCases.map((c) => c.claimCaseId));
+        // ⭐ Story 6.22c (AC9) — the one line about a finding against a nominee: ONE bulk statement under its own SAVEPOINT.
+        const nomineeFindingOf = await readNomineeFindingLines(tx.client, tx.tx, request.log, ctx.pariwarId, allCases.map((c) => c.claimCaseId));
         const warningsOf = (claimCaseId: string) => {
           const w = warnings?.byClaim.get(claimCaseId.toLowerCase());
           return w === undefined || ownVisitPending === null
@@ -444,6 +450,7 @@ export function createCycleFreezeHandlers(
             approval_warnings: warningsOf(c.claimCaseId),
             finally_approved_elsewhere: elsewhereOf(c.claimCaseId),
             fraud_flag: fraudFlagOf(c.claimCaseId),
+            nominee_finding: nomineeFindingOf(c.claimCaseId),
           };
         };
         const ready_to_freeze = await Promise.all(pending.readyToFreeze.map(mapCase));

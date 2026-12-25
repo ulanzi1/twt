@@ -37,6 +37,7 @@ import { CorrectionMustAct, CorrectionPersonKey, isRealCalendarDate } from './co
 import { ApprovalWarningReasonOption, ApprovalWarningsSummary, WarningReasonCode } from './verification-decision.js';
 import { FinallyApprovedElsewhere } from './one-payment-per-death.js';
 import { FraudFlagHistory } from './fraud-flag-history.js';
+import { NomineeFindingLine } from './nominee-finding-line.js';
 import { WithheldNote } from './withheld-note.js';
 
 const IsoDate = z
@@ -289,6 +290,8 @@ export const PariwarClosureQueueItemDto = z
     approval_warnings: ApprovalWarningsSummary.nullable(),
     /** ⭐ Story 6.22f (DL4) — the claim's fraud flag, as every approver sees it; it blocks the approve of a `no_correction_needed` item only. */
     fraud_flag: FraudFlagHistory,
+    /** ⭐ Story 6.22c (AC9) — who is paid after a finding against a nominee, in one line. */
+    nominee_finding: NomineeFindingLine,
   })
   .strict()
   // Code review round 2 (2026-10-06): RD20's "EXACTLY" enforced — a `no_correction_needed` item with `null` would read
@@ -393,6 +396,8 @@ export const EscalatedClosureDetailResponse = z
     approval_warnings: ApprovalWarningsSummary,
     /** ⭐ Story 6.22f (DL4) — the claim's fraud flag, as every approver sees it; `available: false` ⇒ Approve is disabled. */
     fraud_flag: FraudFlagHistory,
+    /** ⭐ Story 6.22c (AC9) — who is paid after a finding against a nominee, in one line. */
+    nominee_finding: NomineeFindingLine,
     /** ⭐ Story 6.23b (EA7) — the Pariwar's ACTIVE warning reasons. */
     reason_options: z.array(ApprovalWarningReasonOption),
   })

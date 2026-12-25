@@ -1052,7 +1052,21 @@ export function permissionKey(value: string): PermissionKey {
 // `claim.record_fraud_finding` (it would let a Pariwar Admin find a member innocent or guilty: `-637` ⛔ covers that), ⛔ `claim.flag_fraud`
 // (raising a doubt is ⛔ ending one). The one-time re-open (`-639`) reuses `claim.record_fraud_finding` (DL12), ⛔ this key.
 // 77 / 113 READ LIVE at `59edbdc04`. `defaultRoleBundles` stays 13 — ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 78 as const;
+//
+// ⭐ Story 6.22c (a nominee who took part in a fraud, and payment on proof of succession — `2026-09-21-240` cl. 4; AUTHOR-COMMIT `2026-12-25-648`
+// item 8, DL7 A; the WHO is the Panel's, `2026-12-25-649` Q1, Q3, Q4) — 78 → 79 in ONE bump, FIVE keys (114 → 119):
+// `claim.raise_nominee_doubt` — raise a doubt about a nominee (DISTRICT dimension: a District Admin's own district, and the helpline's
+// Pariwar-wide grant contains it); checked at `pariwar` it is the HELPLINE's alone, and gates their record of the calls (told, ⛔ reached, a
+// review asked for); `helpline_operator`, `district_admin`. `claim.record_nominee_finding` — the finding and the "same person?" answer
+// (DISTRICT, step-up `nominee_finding`); `district_admin` (+ derived super_admin: `-649` Q1 (a)). `claim.record_succession_claim` — record a
+// person who proves succession, their papers and who gives way (`pariwar`); `helpline_operator`. `claim.decide_nominee_review` (step-up
+// `nominee_review`) and `claim.authorise_succession_payment` (step-up `succession_decision`) — `pariwar`; `trustee_panel` ONLY. Those two only
+// ADMIT: the domain lets an account act only through a `trustee_panel` grant AT this Pariwar (`holdsPariwarRole` — a derived `super_admin` is
+// refused) and never one who had a part in the finding (or, for a payment, in its review or the record). REUSE CHECK — ⛔ `claim.flag_fraud` /
+// `claim.record_fraud_finding` (they were ruled for whether the MEMBER is alive; reuse would hand that power to another act without a
+// ruling), ⛔ `claim.approve` (⛔ an approval), ⛔ `member.impose_fraud_ban` (a sanction on a member). 78 / 114 READ LIVE at `a4e6ae200`.
+// `defaultRoleBundles` stays 13 — ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 79 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1795,6 +1809,12 @@ export const SEED_PERMISSION_KEYS = [
   // `district_admin` + `pariwar_admin` (+ derived super_admin); the domain narrows the Pariwar Admin to the one ruled case. Appended at
   // the END — ⛔ a reorder.
   'claim.close_fraud_flag',
+  // Story 6.22c (`2026-12-25-648` item 8; the WHO `-649` Q1, Q3, Q4) — see the catalog note above. Appended at the END — ⛔ a reorder.
+  'claim.raise_nominee_doubt',
+  'claim.record_nominee_finding',
+  'claim.record_succession_claim',
+  'claim.decide_nominee_review',
+  'claim.authorise_succession_payment',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

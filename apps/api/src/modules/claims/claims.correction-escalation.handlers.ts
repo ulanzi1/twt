@@ -62,6 +62,7 @@ import {
   underSavepoint,
 } from './later-approval-warnings.js';
 import { readFraudFlagHistoryDtos } from './fraud-flag-history.js';
+import { readNomineeFindingLines } from './nominee-finding-line.js';
 import { closeClaimsAfterFinalStop, readFinallyApprovedElsewhereDtos } from './close-claims-of-paid-death.js';
 
 export const ESCALATION_DECIDE_KEY = 'claim.decide_escalated_closure';
@@ -182,6 +183,8 @@ export function createCorrectionEscalationHandlers(deps: AppDeps) {
       )(ctx.claimCaseIdStr);
       // ⭐ Story 6.22f (DL4) — the claim's fraud flag, under its own SAVEPOINT.
       const fraudFlagOf = await readFraudFlagHistoryDtos(scopeTx.client, scopeTx.tx, request.log, ctx.pariwarId, [ctx.claimCaseIdStr]);
+      // ⭐ Story 6.22c (AC9) — the one line about a finding against a nominee, under its own SAVEPOINT.
+      const nomineeFindingOf = await readNomineeFindingLines(scopeTx.client, scopeTx.tx, request.log, ctx.pariwarId, [ctx.claimCaseIdStr]);
       const response: EscalatedClosureDetailResponse = {
         closure: toClosureDto(row, null),
         deceased_member_id: detail.deceasedMemberId,
@@ -218,6 +221,7 @@ export function createCorrectionEscalationHandlers(deps: AppDeps) {
         approval_warnings: UNAVAILABLE_APPROVAL_WARNINGS,
         finally_approved_elsewhere: finallyApprovedElsewhere,
         fraud_flag: fraudFlagOf(ctx.claimCaseIdStr),
+        nominee_finding: nomineeFindingOf(ctx.claimCaseIdStr),
         reason_options: [],
       };
       // ⭐ Story 6.23b (EA7; RD7, RD8; Trap 15) — the nominee-change warnings for this ONE claim, attached HERE (the domain

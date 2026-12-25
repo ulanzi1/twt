@@ -267,7 +267,14 @@ export const NomineeNameCheckResponse = z
     accounts_complete: z.boolean(),
     declared_nominees: z.array(NomineeNameCheckDeclaredNominee),
     /** Story 6.20 (AC5) — the effective as-at-death declaration's status; see the doc-block. */
-    declaration_status: z.enum(['effective', 'undetermined', 'unversioned', 'empty', 'incoherent', 'person_unconfirmed']),
+    declaration_status: z.enum(['effective', 'undetermined', 'unversioned', 'empty', 'incoherent', 'person_unconfirmed', 'succession']),
+    /**
+     * ⭐ Story 6.22c (AC7, AC13; copy 7, 8) — a finding against a nominee stands: BOTH accounts must be this ONE person's — the nominee who is
+     * left, or the person a trustee agreed to pay. `null` ⇒ ⛔ finding, or nobody to pay yet.
+     */
+    only_person_to_pay: z.object({ kind: z.enum(['nominee', 'successor']), name: ReadableNomineeName }).strict().nullable(),
+    /** A finding stands: the check must say whether either account is in the name of the person found. */
+    must_say_no_account_of_found_person: z.boolean(),
     nominee_declaration_token: z.string(),
     nominee_declared_at: z.string().nullable(),
     claim_filed_at: z.string(),
@@ -361,6 +368,8 @@ export const NomineeNameCheckRequest = z
       .refine((accounts) => new Set(accounts.map((a) => a.account_rank)).size === accounts.length, {
         message: 'a verdict must be submitted for each of the two accounts, rank 1 and rank 2',
       }),
+    /** ⭐ Story 6.22c (DL15) — required while a finding against a nominee stands: NEITHER account is in the name of the person found. */
+    no_account_of_found_person: z.boolean().optional(),
   })
   .strict();
 export type NomineeNameCheckRequest = z.output<typeof NomineeNameCheckRequest>;
@@ -432,6 +441,8 @@ export const ClaimUnderCorrectionItem = z
      * reason: the final approval WAITS for theirs (6.23a's late reason). A late-warning-only row has ⛔ no live return.
      */
     late_warning_awaiting_reason: z.boolean(),
+    /** ⭐ Story 6.22c (AC7) — a nominee was found to have taken part: both accounts must be checked again. */
+    recheck_after_finding: z.boolean(),
     /**
      * How many current keys no District Admin reason covers. ⭐ `null` = COULD ⛔ NOT BE COUNTED: the late arm failed
      * (`late_warnings_unavailable`) and only the cheap candidate test kept the row — it MAY wait (code review round 2,

@@ -25,6 +25,7 @@
 
 import {
   claim as claimDomain,
+  encryption,
   clampLimit,
   cycleCalendar,
   ids,
@@ -62,6 +63,7 @@ import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { toContactCallDto, toContactLadderFollowUpDto } from './contact-ladder-dto.js';
 import { closureStateDto } from './correction-closure-dto.js';
 import { decryptNomineeBankField } from './nominee-bank-crypto.js';
+import { decryptFindingField, toReadable } from './nominee-finding-crypto.js';
 import { decryptTrusteeRationale } from './state-trustee-decision-crypto.js';
 import { readClaimsHiddenFromReader, withheldNote, withheldReasonOn } from './hidden-reader-notes.js';
 import { decryptNomineeField } from '../nominee/nominee-crypto.js';
@@ -320,6 +322,20 @@ export function createNomineeNameCheckHandlers(deps: AppDeps) {
         });
       }
 
+      // ⭐ Story 6.22c (AC7, AC13; copy 7, 8) — a finding against a nominee stands: BOTH accounts must be this one person's. ⛔ A computed
+      // comparison: the name is shown beside the two the bank holds, and the District Admin reads them (N3).
+      const findingStands = effective.liveFindingIds.length > 0;
+      let onlyPersonToPay: NomineeNameCheckResponse['only_person_to_pay'] = null;
+      const successor = findingStands ? await claimDomain.getAuthorisedSuccessor(scopeTx.tx, pariwarId, cid) : null;
+      if (successor !== null) {
+        const name = await toReadable(request, 'successor_name', () =>
+          decryptFindingField(successor.nameCiphertext, encryption.CLAIM_SUCCESSION_FIELD_CLASS, scopeTx.pariwarId, deps.encryption),
+        );
+        onlyPersonToPay = { kind: 'successor', name };
+      } else if (findingStands && declaredNominees.length === 1) {
+        onlyPersonToPay = { kind: 'nominee', name: declaredNominees[0]!.nominee_name };
+      }
+
       // ── The tokens and the two plain dates (⛔ no highlight, ⛔ no derived warning) ──
       const declarationToken = effective.token;
       const nomineeDeclaredAt =
@@ -419,6 +435,8 @@ export function createNomineeNameCheckHandlers(deps: AppDeps) {
         accounts_complete: accountRows.length === 2,
         declared_nominees: declaredNominees,
         declaration_status: effective.status,
+        only_person_to_pay: onlyPersonToPay,
+        must_say_no_account_of_found_person: findingStands,
         nominee_declaration_token: declarationToken,
         nominee_declared_at: nomineeDeclaredAt,
         claim_filed_at: claimRow.createdAt.toISOString(),
@@ -624,6 +642,8 @@ export function createNomineeNameCheckHandlers(deps: AppDeps) {
           ),
           // ⭐ Story 6.23b (EA10) — the District Admin's approval waits on their reason for a late warning.
           late_warning_awaiting_reason: row.lateWarningAwaitingReason,
+          // ⭐ Story 6.22c (AC7) — both accounts must be checked again after a finding against a nominee.
+          recheck_after_finding: row.recheckAfterFinding,
           late_warning_uncovered_count: row.lateWarningUncoveredCount,
         })),
       );
@@ -705,6 +725,7 @@ export function createNomineeNameCheckHandlers(deps: AppDeps) {
             verdict: a.verdict,
             clericalReason: a.clerical_reason ?? null,
           })),
+          ...(body.no_account_of_found_person !== undefined ? { noAccountOfFoundPerson: body.no_account_of_found_person } : {}),
           actorId,
           actorDisplay,
           actor: 'operator',

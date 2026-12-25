@@ -25,6 +25,7 @@ import { NomineeNameClericalReason } from './nominee-name-check.js';
 import { ApprovalWarningReasonOption, ApprovalWarningsSummary, WarningReasonCode } from './verification-decision.js';
 import { FinallyApprovedElsewhere } from './one-payment-per-death.js';
 import { FraudFlagHistory } from './fraud-flag-history.js';
+import { NomineeFindingLine } from './nominee-finding-line.js';
 import { NoteWithheldFlag, refineWithheldPair } from './withheld-note.js';
 
 // ── R9 vocabulary wire mirror (value-aligned with @twt/domain) ──────────────────────────────
@@ -208,6 +209,8 @@ export const R9PanelResponse = z
     finally_approved_elsewhere: FinallyApprovedElsewhere.nullable(),
     /** ⭐ Story 6.22f (DL4) — the claim's fraud flag, as every approver sees it; `available: false` ⇒ Approve is disabled. */
     fraud_flag: FraudFlagHistory,
+    /** ⭐ Story 6.22c (AC9) — who is paid after a finding against a nominee, in one line. */
+    nominee_finding: NomineeFindingLine,
     /** ⭐ Story 6.23b (EA7) — the Pariwar's ACTIVE warning reasons (the generic first). */
     reason_options: z.array(ApprovalWarningReasonOption),
   })

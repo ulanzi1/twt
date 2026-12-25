@@ -23,6 +23,7 @@ import { registerNomineeNameCheckRoutes } from './claims.nominee-name-check.rout
 import { registerNomineeDeclarationRoutes } from './claims.nominee-declaration.routes.js';
 import { registerDeathCertificateRoutes } from './claims.death-certificate.routes.js';
 import { registerFraudInvestigationRoutes } from './claims.fraud-investigation.routes.js';
+import { registerNomineeInvestigationRoutes } from './claims.nominee-investigation.routes.js';
 import { registerMembershipCheckRoutes } from './claims.membership-check.routes.js';
 import { registerFeeBankDateRoutes } from './claims.fee-bank-date.routes.js';
 import { registerClaimContactRoutes } from './claims.contact.routes.js';
@@ -61,6 +62,7 @@ export function registerClaimsModule(app: FastifyInstance, deps: AppDeps): void 
   registerDeathCertificateRoutes(app, deps);
   // Story 6.22 — the fraud register's investigation (the flag, the finding, the console read, the helpline list, the work-list).
   registerFraudInvestigationRoutes(app, deps);
+  registerNomineeInvestigationRoutes(app, deps);
   // Story 6.39 — the staff membership check before any drive (`-424` Q1 (a) C, `-430` Q1 B): the District Admin's
   // preview (both dates, the comparison the system made) and the recorded check.
   registerMembershipCheckRoutes(app, deps);

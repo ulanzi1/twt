@@ -30,6 +30,7 @@ import type { AppDeps } from '../../context.js';
 import { ConflictError, NotFoundError, UnauthorizedError } from '../../http-errors.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { deleteIdentityDocumentsAfterErasure } from '../kyc-documents/erasure.js';
+import { deleteSuccessionPapersAfterErasure } from '../claims/succession-paper-erasure.js';
 import { deleteMemorialPhotosAfterErasure } from '../memorial/erasure.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import type { ScopeTx } from '../../types.js';
@@ -144,6 +145,8 @@ export function createRtbfHandlers(deps: AppDeps) {
       // Story 11b.4 (MA15) — the memorial photo keys `anonymizeMember` returns, deleted AFTER COMMIT (below).
       let memorialPhotoKeys: readonly string[] = [];
       let identityDocuments: readonly kyc.DestroyedCopy[] = [];
+      // Story 6.22c (AC12) — the papers brought to prove succession to this member, deleted AFTER COMMIT (below).
+      let successionProofKeyCiphertexts: readonly string[] = [];
       try {
         const memberId = ids.memberId(memberIdStr);
         const pariwarId = ids.pariwarId(pariwarIdStr);
@@ -151,7 +154,7 @@ export function createRtbfHandlers(deps: AppDeps) {
 
         // Field-level anonymize every Tier-1 PII column (the inverse of data-export/assemble). Runs
         // under the scope tx; RETAINS mobile_blind_index (AC4) + all non-PII / history rows.
-        ({ memorialPhotoKeys, identityDocuments } = await memberDomain.anonymizeMember(scopeTx.tx, enc, { memberId, pariwarId }));
+        ({ memorialPhotoKeys, identityDocuments, successionProofKeyCiphertexts } = await memberDomain.anonymizeMember(scopeTx.tx, enc, { memberId, pariwarId }));
 
         // The load-bearing transition. The frozen auditShape-only `.strict()` payload cannot carry
         // any cleared PII (R1). The projector appends the event + projects the state in the same tx.
@@ -207,6 +210,7 @@ export function createRtbfHandlers(deps: AppDeps) {
         if (ok) await deleteMemorialPhotosAfterErasure(deps, request.log, memorialPhotoKeys);
         // ⭐ Story 3.16 (DL7 (c)) — the identity photos' objects, only once COMMITTED; best-effort (the sweep retries).
         if (ok) await deleteIdentityDocumentsAfterErasure(deps, request.log, pariwarIdStr, identityDocuments);
+        if (ok) await deleteSuccessionPapersAfterErasure(deps, request.log, pariwarIdStr, successionProofKeyCiphertexts);
       }
     },
   };

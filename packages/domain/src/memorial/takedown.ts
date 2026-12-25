@@ -34,6 +34,7 @@ import { memorialWithdrawals } from '../schema/memorial_withdrawals.js';
 import { pools } from '../schema/pools.js';
 import { kinshipRemovedIndexesOf, readMemorialKinshipRemovals } from './kinship-removal-read.js';
 import { shownMemorialLink } from './public-read.js';
+import { resolveClaimNomineeRecipient } from '../claim/nominee-handover.js';
 import { lockMemorialPool, readLatestPrimaryNomineeVersionId, readMemorialChain, type MemorialChainLink } from './submission.js';
 import { MEMORIAL_TAKEDOWN_VERIFIED_BY, type MemorialTakedownOutcome } from './vocab.js';
 
@@ -131,7 +132,7 @@ export interface MemorialTakedownDriveRead {
   /** The nominee recorded on the SHOWN version (MP7) — ciphertexts AS STORED; `null` when ⛔ nothing is shown or the row is gone. */
   readonly shownNominee: { readonly nameCiphertext: string | null; readonly mobileCiphertext: string | null } | null;
   /**
-   * The deceased's CURRENT rank-1 nominee version (who sends any new version — their `claim_handover` step-up, MP8 (b)), with
+   * The nominee the handover code goes to NOW (who sends any new version — their `claim_handover` step-up, MP8 (b)), with
    * its name ciphertext; `null` when ⛔ none resolves.
    */
   readonly currentNominee: { readonly versionId: string; readonly nameCiphertext: string | null } | null;
@@ -172,10 +173,16 @@ export async function readMemorialTakedownDrive(
         .limit(1)
     )[0] ?? null;
   const shownNominee = shown === null ? null : await versionRow(shown.submission.handoverNomineeRef);
-  const currentVersionId = await readLatestPrimaryNomineeVersionId(db, {
-    pariwarId,
-    memberId: chain[0]!.submission.deceasedMemberId as MemberId,
-  });
+  // ⭐ Story 6.22c (AC8) — the SAME resolver the memorial handover uses: after a refusal or a finding the code goes to somebody else than the
+  // member's newest rank-1 nominee, or to nobody.
+  const deceasedMemberId = chain[0]!.submission.deceasedMemberId as MemberId;
+  const recipient = await resolveClaimNomineeRecipient(db, pariwarId, deceasedMemberId);
+  const currentVersionId: string | null =
+    recipient.kind === 'none'
+      ? null
+      : recipient.kind === 'latest'
+        ? await readLatestPrimaryNomineeVersionId(db, { pariwarId, memberId: deceasedMemberId })
+        : recipient.versionId;
   const currentNominee =
     currentVersionId === null
       ? null

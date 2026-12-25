@@ -4,7 +4,7 @@ baseline_commit: 2cbb938de
 
 # Story 6.22f: A flagged claim waits at every approval until a District Admin records a finding or confirms the death is real; a family whose claim is closed because the member is alive is texted once; a new claim for a member found innocent is held at filing
 
-Status: review
+Status: done
 
 <!-- v1.1 — VALIDATED 2026-12-25 (`bmad-create-story validate 6.22f`): rebased onto `origin/main` `2cbb938de` (13.6 landed; ⛔ file this
 story reads in `claim/`, `modules/claims/`, `contracts/src/claims/`, the jobs sweep, claim-verification or mobile changed), 21 findings
@@ -371,6 +371,8 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
    409 (`missing_note` 400) with ⛔ write and a `_rejected` audit; `closer_is_flagger` is driven by ONE person holding both roles; the certificate and inspection refusals read the ONE definitions (G7 — a
    source pin that the module imports them, ⛔ re-implements). A member with ⛔ posted district: 403 for the District Admin AND the Super
    Admin (one leg — G9, `6.22f-D4`). Idempotent replay by step id + actor.
+   - *Appended 2026-12-25 (code review):* *"and the audit, in one tx"* is ⛔ what was built. The step and the `claim.fraud_flag_closed`
+     event are in one transaction; the audit line is emitted AFTER the commit, best-effort, as 6.22's flag and finding do.
    By claim state — the close is allowed in EVERY state when the preconditions hold, and changes none:
 
    | Claim state | Close | Leg |
@@ -552,6 +554,40 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
 - [x] **Task 7 — Landing records** — Row 47 dated lines (each leg BUILT, ⛔ MET until the PQs are ruled and the Hindi approved); the
       `deferred-work.md` 6.22 Q7 / Q8 items "Closed by 6.22f" for what is built, `6.22f-D1` "Closed by 6.22f" (DL11, DL12)
       ([[feedback_closure_language_precision]]); the ledger.
+
+### Review Findings
+
+Code review 2026-12-25, `b340da8be...cfc8d8a7f`: one pass over the production code (5,004 diff lines), three layers. Each finding was
+checked by reading the code; ⛔ none was reproduced by running. 0 decisions, 10 patches (2 medium, 8 low), 0 deferrals, 8 dismissed.
+
+- [x] [Review][Patch] (medium; blind+edge) A Pariwar Admin's in-row panel disappears once their close succeeds: the close refreshes the work-list, the closed flag leaves it, and the panel with "Recorded: the death is real" and its focus goes too (AC13 (d)). Keep the done line at list level, outside the rows [apps/admin/src/routes/FraudInvestigationsRoute.tsx:143] — FIXED
+- [x] [Review][Patch] (medium; blind+auditor) A Pariwar Admin can read the investigation of ANY claim in the Pariwar (who flagged, when, claim state; notes withheld), ⛔ only the DL10 rows: the read admits the close key and checks ⛔ row. Apply `readPariwarAdminMayClose` to a viewer without the finding or console key. ⚠ The AC5a route leg reads the case after a second District Admin appears and will need changing [apps/api/src/modules/claims/claims.fraud-investigation.handlers.ts:411] — FIXED
+- [x] [Review][Patch] (low; blind+edge) After a lost response on the close, re-open or release, the screen says "This could not be recorded just now" although the refreshed panel shows it was recorded (6.22 R2-3's rule). Close / re-open: drop the line once the act is no longer offered (the "check" action and its help stay). Release: drop the generic line while a release is waiting. ⛔ New words [apps/admin/src/modules/claim-verification/FraudFlagStepForm.tsx:147; RefileHoldRelease.tsx:82] — FIXED
+- [x] [Review][Patch] (low; edge) A failed background refresh of the work-list replaces the rows with the load error, unmounting an open in-row panel with its typed note. Show the error in place of the rows only when there is ⛔ data [apps/admin/src/routes/FraudInvestigationsRoute.tsx:106] — FIXED
+- [x] [Review][Patch] (low; blind) The close form says "The claim stops waiting and goes on to approval." on a denied, closed, approved or settled claim, where that is false (AC4 allows the close in every state). On those states show only the first approved sentence [apps/admin/src/modules/claim-verification/FraudInvestigationPanel.tsx:228] — FIXED
+- [x] [Review][Patch] (low; auditor) AC15's "cannot re-open" legs are built from `FRAUD_FLAG_NOT_REOPENABLE_STATES` itself, so removing a state removes its leg and stays green. Write the four states literally [packages/domain/tests/integration/claim/fraud-flag-close.spec.ts:417] — FIXED
+- [x] [Review][Patch] (low; auditor) AC6 / DL9: ⛔ leg shows that `/sahyog`, Sahyog Vivran and In Memoriam still list a drive after `death_confirmed`, or that the fraud-register reads ignore it (true by construction: `ALIVE_FINDING_STEPS` is unchanged) — FIXED
+- [x] [Review][Patch] (low; auditor) AC1: ⛔ leg shows the Super Admin's escalation `refuse` / `close` going through on a flagged claim; the flag legs at that site drive only `approve` [packages/domain/tests/integration/claim/fraud-flag-approval.spec.ts] — FIXED
+- [x] [Review][Patch] (low; auditor) AC4: ⛔ cross-district 403 leg for the close or the re-open (the RB1 leg covers the finding and the read) [apps/api/tests/integration/claims/fraud-investigation-routes.spec.ts] — FIXED
+- [x] [Review][Patch] (low; auditor; record only) AC4 says the step, event "and the audit, in one tx": the step and event are, the audit is written after commit and best-effort (6.22's pattern). Add a dated line to AC4 [apps/api/src/modules/claims/claims.fraud-investigation.handlers.ts:225] — FIXED
+
+*Patches applied 2026-12-25 (uncommitted), all 10. Without a database: typecheck and lint (admin, API, domain); unit suites admin 3,136,
+API 1,717, domain 4,915; `microcopy:check`, `microcopy:test`, `i18n:check`, the human-actor and access-wrapper gates. The 9 new or
+changed admin legs were run against the unfixed admin code: all 9 failed there. With a database (a fresh `postgres:16.16-alpine`,
+BigDev's "yes" for the migrate; removed after): the four spec files with the new legs 82 (domain) + 47 (API) passed; the old read
+handler failed the two DL10 legs; adding `death_confirmed` to `ALIVE_FINDING_STEPS` failed the public-surfaces leg (both restored).
+⛔ No mutant run for the AC1, AC4, AC15 or register legs.*
+
+*`ci:local` on a second fresh database: ⛔ GREEN — `test (unit)` and `integration-tests` FAILED, every other job passed (`a11y-axe`
+included). `test (unit)`: 105 mobile legs in 4 files, at load ~34 on 8 cores; the 4 files run alone 279 / 279; turbo then cut off the
+admin, API, domain and jobs unit tasks. `integration-tests`: domain 670 of 671 files, one leg (`joining-next-step.spec.ts`,
+"read-only": it counts `events_log` across the whole database and saw 5 more); alone 28 / 28; a parallel file committing events is
+the likely cause, ⛔ proven. The cut-off packages were then run serially on a third fresh database, all passed: events, jobs 2,671,
+API 4,619 (2 skipped), niyamavali-engine, validity-service, channels, public (queue had passed in the `ci:local` run). ⛔ Not run: a
+browser pass of the changed screens.*
+
+*A consequence of the DL10 read patch: a Pariwar Admin who closed a claim can no longer read it once the district has a second active
+District Admin.*
 
 ## Dev Notes
 
@@ -895,3 +931,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
 | 1.5 | 2026-12-25 | The Panel's ruling on PQ5 (`2026-12-25-639`, B): N1 and N3 extended, DL12, AC15, Task 8, the Policy sentence; events 41 → 43. |
 | 1.6 | 2026-12-25 | The re-open's seven staff lines approved (BigDev: *"words approved"*) and written into Task 8. |
 | 2.0 | 2026-12-25 | BUILT via `bmad-dev-story`: Tasks 1–8. Migrations `0249`–`0251`, catalog 77 → 78, events 41 → 43. Rebased onto `b340da8be`. Browser pass run; its one finding fixed. Status `in-progress` → `review`. |
+| 2.1 | 2026-12-25 | Code review (`b340da8be...cfc8d8a7f`, production code): 10 patches, 8 dismissed; all applied; the live-DB legs run and passing. Status `review` → `done` (REVIEW complete, ⛔ landed). `ci:local` ⛔ green (Review Findings). |

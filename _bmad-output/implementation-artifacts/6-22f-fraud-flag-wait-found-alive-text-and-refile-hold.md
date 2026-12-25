@@ -4,7 +4,7 @@ baseline_commit: 2cbb938de
 
 # Story 6.22f: A flagged claim waits at every approval until a District Admin records a finding or confirms the death is real; a family whose claim is closed because the member is alive is texted once; a new claim for a member found innocent is held at filing
 
-Status: review
+Status: done
 
 <!-- v1.1 — VALIDATED 2026-12-25 (`bmad-create-story validate 6.22f`): rebased onto `origin/main` `2cbb938de` (13.6 landed; ⛔ file this
 story reads in `claim/`, `modules/claims/`, `contracts/src/claims/`, the jobs sweep, claim-verification or mobile changed), 21 findings
@@ -758,6 +758,12 @@ numbers above).*
 
 *Status `in-progress` → `review`: every decision and patch of rounds 2 and 3 is closed; landing is Task-level work still owed.*
 
+*LANDED on `main`, 2026-12-25 (BigDev: "land it when ci is green and pull main, push the records"): PR #416 MERGED 2026-12-25T14:24:16Z by fast-forward, `b340da8be..d98c0d29d`, 43 commits, SHAs unchanged; GitHub CI 44 / 44 on the PR head `d98c0d29d` (run 51794421421) and 44 / 44 on the push to `main` (run 51799236891). Landed with
+`scripts/land.sh 416` after its dry run passed every check. The separate `code-escrow-mirror` workflow failed on this push as on the
+push before it (`MIRROR_DESTINATION_URL is unset` — Story 0.3 Task 8), ⛔ this story's. The main checkout was pulled to `d98c0d29d`.
+Status `review` → `done`. Merged is ⛔ live: Roster Rows 22, 23 and 47 stay open, and the lines above marked "⛔ run", "⛔ read by
+BigDev yet" and "⛔ seen" stand as written.*
+
 ## Dev Notes
 
 ### Traps
@@ -1116,3 +1122,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
 | 2.4 | 2026-12-25 | A Pariwar Admin can look back at a death they confirmed (`2026-12-25-638`, dated line): the wider read and "Deaths you confirmed". |
 | 2.5 | 2026-12-25 | Code review round 2, the whole branch (`b340da8be...f5f27cb5c`, three chunks, three layers each): 1 decision (CR2-D1, BigDev's — new staff words; OPEN), 16 patches applied, 6 deferred (`6.22f-CR2-W1`..`W6`), 48 dismissed. The live-database legs ⛔ run. Status `done` → `in-progress`. |
 | 2.6 | 2026-12-25 | CR2-D1 approved and BUILT (what an open flag waits on: `waits_on`, a second wait reason, three new approver lines — `2026-12-25-635`, dated line). Code review round 3 on the round-2 fix set and that build: 12 patches applied (one a regression in CR2-P7; CR2-P14 withdrawn), 6 deferred (`6.22f-CR3-W1`..`W6`), 14 dismissed. The live-database legs run on a fresh container. Status `in-progress` → `review`. |
+| 2.7 | 2026-12-25 | LANDED on `main` by fast-forward — PR #416, `b340da8be..d98c0d29d`; CI 44 / 44 on the PR run and on the push to `main`. Status `review` → `done`. Deferred-work and Roster Row 47 dated. |

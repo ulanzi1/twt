@@ -338,7 +338,33 @@ reuse its outcome (record it on the row).
 | 9b | Same, nobody survives | *"No nominee is left who can be paid."* |
 | 9c | Same, an authorised person | *"A trustee agreed to pay a person who proved succession."* |
 
-What the helpline says to each nominee, and to a person refused, is drafted Hindi first at Task 6. Its substance is ruled (PQ3 (b), PQ4 (d)); the helpline does not give the honest nominee a reason, even if asked. The family's app shows
+### What the helpline says on the calls — ⏳ DRAFTS, BigDev approves (Hindi is what is spoken)
+
+Shown to the operator to read out, on the helpline's form for that step. `{…}` is filled by the system. `/` = the operator's own form.
+
+**Before every call.** *"नमस्ते। मैं {ट्रस्ट का नाम} की हेल्पलाइन से बोल रहा/रही हूँ। क्या मेरी बात {नाम} जी से हो रही है?"* — *"Namaste. I am calling from the {Trust} helpline. Am I
+speaking with {name}?"* If it is anybody else, say only *"कोई बात नहीं, मैं बाद में फ़ोन करूँगा/करूँगी।"* (*"No problem, I will call later."*) and nothing about the claim: it counts
+as a failed call.
+
+| # | To whom | Hindi | English |
+|---|---|---|---|
+| H1 | The person found | *"मैं स्वर्गीय {सदस्य} जी के दावे के बारे में बात कर रहा/रही हूँ। इस दावे की जाँच हुई है। हमारे अधिकारियों ने तय किया है कि इस दावे में हुई धोखाधड़ी में आप शामिल थे। इसलिए इस दावे की राशि आपको नहीं मिलेगी। अगर आप इससे सहमत नहीं हैं, तो आप एक बार इसकी समीक्षा माँग सकते हैं। एक ट्रस्टी, जो इस जाँच में शामिल नहीं थे, इसे दोबारा देखेंगे। इसके लिए आपको {तारीख} तक इसी हेल्पलाइन पर बताना होगा। आप चाहें तो अभी भी बता सकते हैं।"* | *"I am calling about the claim for the late {member}. This claim has been looked into. Our officers have decided that you took part in a fraud on this claim. So you will not receive the money from it. If you do not agree, you may ask once for a review. A trustee who had no part in this will look at it again. You must tell this helpline by {date}. You can also tell me now."* |
+| H2 | The other nominee | *"मैं स्वर्गीय {सदस्य} जी के दावे के बारे में बात कर रहा/रही हूँ। अब इस दावे की पूरी राशि आपको दी जानी है। इसके लिए दोनों बैंक खाते आपके ही नाम के होने चाहिए, इसमें हम आपकी मदद करेंगे। दावा अभी मंज़ूर नहीं हुआ है, उसके बाकी चरण पूरे होने हैं।"* | *"I am calling about the claim for the late {member}. The whole amount on this claim is now to be paid to you. For this both bank accounts must be in your own name, and we will help you with that. The claim is not approved yet; its other steps must still be finished."* |
+| H2a | — if they ask why | *"इसका कारण हम नहीं बता सकते।"* | *"We cannot tell you the reason."* |
+| H3 | Review: the decision stays | *"आपने समीक्षा माँगी थी। एक ट्रस्टी ने इसे दोबारा देखा है। निर्णय वही रहेगा: इस दावे की राशि आपको नहीं मिलेगी। इसकी अब और समीक्षा नहीं होगी।"* | *"You asked for a review. A trustee has looked at it again. The decision stays: you will not receive the money from this claim. There is no further review."* |
+| H4 | Review: the person is cleared | *"आपने समीक्षा माँगी थी। एक ट्रस्टी ने इसे दोबारा देखा है और पहले का निर्णय हटा दिया है। आप फिर से इस दावे के नॉमिनी हैं। ज़रूरत होने पर आपको नया कोड भेजा जाएगा। आपको जो परेशानी हुई, उसका हमें खेद है।"* | *"You asked for a review. A trustee has looked at it again and removed the earlier decision. You are a nominee on this claim again. A new code will be sent to you when one is needed. We are sorry for the trouble this caused you."* |
+| H5 | A relative: no | *"स्वर्गीय {सदस्य} जी के दावे के लिए आपने जो काग़ज़ दिए थे, उन्हें एक ट्रस्टी ने देखा है। इन काग़ज़ों पर अभी मंज़ूरी नहीं मिली है। आप और काग़ज़ देकर दोबारा कह सकते हैं।"* | *"A trustee has looked at the papers you gave for the late {member}'s claim. They have not been accepted for now. You may bring more papers and ask again."* |
+| H6 | A relative: yes | *"स्वर्गीय {सदस्य} जी के दावे के लिए एक ट्रस्टी ने आपको भुगतान की मंज़ूरी दी है। दोनों बैंक खाते आपके ही नाम के होने चाहिए। दावे के बाकी चरण अभी पूरे होने हैं, और तब तक यह मंज़ूरी वापस भी ली जा सकती है।"* | *"A trustee has agreed that you may be paid on the late {member}'s claim. Both bank accounts must be in your own name. The claim's other steps must still be finished, and until then this agreement can be taken back."* |
+| H7 | Relatives who disagree | *"इस दावे के लिए एक से ज़्यादा रिश्तेदारों ने हमसे कहा है। राशि एक ही व्यक्ति को दी जा सकती है। जब तक आप सब सहमत नहीं होते, या अदालत का काग़ज़ नहीं आता, तब तक यह दावा रुका रहेगा।"* | *"More than one relative has come to us about this claim. Only one person can be paid. The claim will wait until you all agree, or until there is a court's paper."* |
+| H8 | A relative: the yes is taken back | *"आपको भुगतान की जो मंज़ूरी दी गई थी, वह वापस ले ली गई है। आप और काग़ज़ देकर दोबारा कह सकते हैं।"* | *"The agreement that you may be paid has been taken back. You may bring more papers and ask again."* |
+
+**What is ruled:** H1, H2, H2a (PQ3 (b) A); that H5 is told and may ask again, H8 (PQ4 (d) A); H7's rule (PQ4 (c) A). H3, H4 and H6 follow from them. **Not ruled, so not in the words:** what
+was found against the person (H1), and why the papers were not enough (H5).
+
+**Proposed, BigDev decides:** H2 is called only when the 15 days, or the review, are over. Called earlier, it promises the whole amount to somebody who
+loses part of it if the review clears the other nominee.
+
+ The family's app shows
 its existing waiting line; confirm at Task 0.1 that it stays true for all four waits.
 
 ## Tasks / Subtasks
@@ -443,7 +469,8 @@ amount" is for a fraud by someone validly in place.
 ### Parallel work (checked 2026-12-25)
 
 Worktrees `3-17a-…`, `13-7-…` and `13-9-…` change no file in the approval gate or the nominee accessor (two touch `claim/death-report-lock.ts`,
-one `peer-mesh-request.ts`). Row `6-22g` shares only `claim/state.ts` with this story, one edge each.
+one `peer-mesh-request.ts`). `main` gained 6.22f's follow-up after this story was traced (`321639d7a`): `fraud-flag-approval.ts`, `fraud-investigation-persist.ts`, `claim/read.ts`,
+`claim/errors.ts`, the admin fraud screens and `nominee-errors.ts` moved. Re-read them at Task 0.1. Row `6-22g` shares only `claim/state.ts` with this story, one edge each.
 
 ### Previous-story intelligence (6.22f, landed 2026-12-25)
 
@@ -469,7 +496,7 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 
 ## Open questions for BigDev
 
-1. The three build readings in "The Panel's answers": confirm or change. 2. Read counsel's three questions and send them: using the succession payment for a real family waits on the answers.
+1. The three build readings in "The Panel's answers": confirm or change. 1b. The call wording H1–H8, and when H2 is called. 2. Read counsel's three questions and send them: using the succession payment for a real family waits on the answers.
 
 ## Dev Agent Record
 
@@ -483,11 +510,28 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 
 ### File List
 
+## Commits before and after the rebase (2026-12-25, onto `20d46d2b5`)
+
+This file, the note and Decisions `-648` / `-649` cite the OLD ids; the decisions are not edited. `backup/6-22c-pre-rebase-2026-12-25` (local) keeps them.
+
+| Old | New | |
+|---|---|---|
+| `cf0ce61e6` | `0bde59dc4` | records(6.22c): story created (v1.0) and validated (v1.1) |
+| `571849048` | `499a85358` | decision(2026-12-25-648): author-commit |
+| `1f996b16a` | `55869db0e` | note(6.22c): Trustee Panel routing note WRITTEN, not sent |
+| `dcdd16046` | `a20d819b6` | records(6.22c): build decisions answered (-648), Panel note and counse |
+| `01a01a9e5` | `d2b7a5eb6` | records(6.22c): the Panel note SENT by BigDev 2026-12-25 (as committed |
+| `f86ac6142` | `671d4a080` | decision(2026-12-25-649): Trustee-ratified (DR + KB) |
+| `10a950b03` | `81b3ee6b9` | records(6.22c): the Panel's ruling (-649) carried into the note's ruli |
+| `4748ced4f` | `a7a88b5e1` | decision(2026-12-25-648): dated line |
+| `083aec40a` | `37fb17a2b` | records(6.22c): row 6-22h minted backlog, its seed in deferred-work; t |
+
 ## Change Log
 
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-25 | 1.5 | Rebased onto `20d46d2b5` (6.22f's follow-up landed); the helpline call wording H1–H8 drafted, not approved. |
 | 2026-12-25 | 1.4 | DL17 answered A; row `6-22h` minted. |
 | 2026-12-25 | 1.3 | PQ1–PQ7 ruled (`-649`), all as suggested; the question table replaced by the answers; policy sentences, DL8, DL13, AC3, AC5, AC10, AC11, copy and Task gates amended. PQ6 A departs from the plan ⇒ DL17 PROPOSED. Three build readings named. |
 | 2026-12-25 | 1.2 | DL1–DL9 and DL13–DL16 answered A (`-648`); the Panel note and counsel's questions written, not sent. While writing: PQ3 (a) gained a third start for the days (told, or the third failed call), because (i) can hold a claim for ever and (ii) can run out unseen; DL2, AC5 and copy 3 follow it. |

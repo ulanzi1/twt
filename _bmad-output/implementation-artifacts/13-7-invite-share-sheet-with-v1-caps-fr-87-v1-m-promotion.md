@@ -1,0 +1,292 @@
+---
+baseline_commit: b340da8be
+---
+# Story 13.7: The Invite Sheet — a Member Invites a Fellow Teacher, Quietly, with Their Own Message and an Invite Link
+
+Status: ready-for-dev
+
+<!-- v1.0 — 2026-12-25 by bmad-create-story in worktree `.claude/worktrees/13-7-invite-share-sheet`, branch `story/13-7-invite-share-sheet`,
+on `origin/main` `b340da8be`. v1.1 — 2026-12-25, validated by a second pass (`bmad-create-story validate 13.7`); see the Change Log.
+v1.2 — 2026-12-25, BigDev answered QE1–QE11, the words and Q1 (`2026-12-25-640`, committed ALONE as `1a20c51dd`).
+
+NUMBERS (read 2026-12-25 over every local branch, remote ref and worktree — RE-READ before every commit; the later lander renumbers):
+  · Decisions: `main` `-636`; the unpushed 6.22f branch holds up to `-639` ⇒ next ≥ `-640` (13.9's story also says ≥ `-640`).
+  · Migrations: `main` `0248`; 6.22f holds `0249`–`0251` ⇒ ≥ `0252` (13.9 will need one too). Journal `when` greater than the last one's.
+  · Roster rows: 77 is 3.20's, 78 is claimed by 13.9 ⇒ ≥ 79. Ledger letter: `2026-12-25w` or later. ⚠ `-640` is THIS story's entry (committed, ⛔ pushed; 13.9's text also names it as its floor). Permission catalogue: ⛔ new key.
+
+Glyphs: `⛔` NEGATES the words after it · `⭐` = action / emphasis · `⚠` = hazard.
+Cite rule: `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster are cited by id / row key, ⛔ never by line number. -->
+
+## Read first — where the epic text is out of date
+
+| Epic / UX says | True today | This story |
+|---|---|---|
+| A new share sheet | An invite ALREADY exists (Story 6.36c): `apps/mobile/lib/invite-share.ts`, one OS share sheet per tap, message only, two callers | ⭐ EXTEND it. ⛔ a second invite helper |
+| "Deep-link embeds Sushil's name + member identifier" | The app-link grammar (Story 6.30, `-312` AL2) forbids personal data, a Pariwar id or a credential in a link: `<origin><path>?c=<12 base62>` | The link carries an OPAQUE code (QE1); the member's full name goes in the message's WORDS, ⛔ in the link (QE2); 13.8 turns the code into the inviter |
+| "WhatsApp ≤5 per action", "SMS ≤100/day" | The app opens WhatsApp / the SMS composer; it cannot see how many people the member picks, or whether they send | Caps are kept as far as a phone can honestly keep them (QE6) |
+| UX: "select 5 colleagues from address book" | The epic's own AC (a) bans contacts access on invite surfaces | ⛔ contacts. The epic AC wins |
+| UX: entry on the "close-of-cycle celebration" | ⛔ such a mobile surface exists | Home entry (QE4); the celebration entry is carried, 13.7-C2 |
+| Epic: the share copy *"Help your fellow teacher find TWT — invite if you think they'd find it useful"* | The brand is ⛔ hard-coded (the legal name is pending) | BigDev's own words (the words table), with the Pariwar's name from its passport |
+| PRD §4.12: every recruitment touchpoint says that members contribute when a colleague dies, and that the amount depends on how many contribute | BigDev 2026-12-25: *"message is sent by member not by trust"* | ⚠ A named DEPARTURE for the member's message only. The Trust's own page (`/invite`) carries the PRD's sentence (AC8) |
+| UX: a Telegram tile, visible quota counters | "Other apps" reaches Telegram; a counter turns inviting into a score | ⛔ Telegram tile, ⛔ counter |
+| "Routed to Story 13.8 onboarding shell" | 13.8 is `backlog` | 13.7 ships the path, a thin route shell and a plain public page; 13.8 fills them |
+| UX: "Sushil sees joined invitees that opt in", "quota refunded" | Tells a member about another person | ⛔ built. 13.8's, and a Panel question there |
+
+## Story
+
+As a **member who has found the Trust worth telling a colleague about**,
+I want **a quiet way to send a fellow teacher my own message with a link**,
+so that **they can look for themselves — and nobody is pushed: ⛔ me to invite, ⛔ them to join.**
+
+## Policy meaning (AI-10-1)
+
+*In the member's terms:* **"You can invite a teacher you know, if you want to. The message is yours and goes from your phone; the Trust
+does not see whom you send it to, and nothing changes for you if you never invite anyone."**
+Niyamavali check: this story writes ⛔ a rule and reads ⛔ a rule clause — there is ⛔ such predicate. It pays, owes and withholds nothing.
+
+## Rulings and decisions this stands on (quote, ⛔ paraphrase)
+
+- **`-309` item 5:** *"contacts who are ⛔ not members are listed ON THE PHONE for inviting through the share sheet — ⛔ nothing about them is sent to the Trust."*
+- **`-307` §2 item 4** (as changed by `-330` SW16): *"the phone's share sheet — the member's own message, ⛔ no DLT template"*; SW16: the home card *"Invite your colleagues to join"* is neutral.
+- **`-312` AL2 / AL3 / AL11 / AL16:** the app-link grammar, one path list, a plain fallback page that ⛔ never reads the code, a thin route shell.
+- **`-584` item 3 (Trustee-ratified), A as put:** *"A removed member is not sent news, surveys or renewal reminders, cannot use "people who know me" or answer nominee-link requests, and is not asked by a family whether they knew a member who died. A suspended member — still a member, waiting for a decision — is unchanged."* It names ⛔ inviting (see Q1 at the end).
+- **`-482`, dated 13.8 block:** 13.8 *"keeps the member-invite deep link, the adopter chain"*. ⇒ 13.7 MINTS the code; 13.8 RESOLVES it and writes `member_attribution`.
+- **13.3d-KD4** (names this row): a path that creates a member, or a registration draft on a number, must take the number check + lock. 13.7 creates ⛔ neither — stated, closed for this row.
+
+## §0 — whose decision is each edge? (template gate, run edge by edge)
+
+| Edge | Whose | Why |
+|---|---|---|
+| What the link carries, where the code is stored, the caps, the screen, the entry | BigDev | How it is built; ⛔ disclosure |
+| The member's own message naming the Trust | BigDev | Already so since 6.36c |
+| The member's own full name in their own message | BigDev | The member sends it, sees it first and can change it; ⛔ someone else's data |
+| ⛔ the inviter's name in the LINK or on the public page | — | ⛔ disclosure happens here |
+| Showing the inviter's name to whoever holds a link — incl. after the inviter's death, removal or ban | **Panel, in 13.8** | Disclosure about a person. Carried 13.7-C1 |
+| A removed member's link | BigDev's default + a confirm | QE5; Q1 at the end |
+
+## Build decisions — ANSWERED by BigDev, 2026-12-25 (`2026-12-25-640`)
+
+⭐ **QE1 A · QE2 = the FULL name, pre-filled (⛔ A) · QE3 A · QE4 A · QE5 A · QE6 A · QE7 A · QE8 A · QE9 A · QE10 A · QE11 A.** And: the name goes in ONLY with a link; without a link, today's message
+is unchanged. Build these; the other options are kept below as the record of what was refused.
+
+- **QE1 — what the link carries.** **A:** `https://<domain>/invite?c=<code>`, an opaque 12-character code per member. B: name + member id in the URL (epic) — breaks AL2, puts a name and an id in chat logs, edge logs and browser history.
+- **QE2 — the member's name in the message.** ⭐ **ANSWERED: pre-fill the FULL registered name** (⛔ a first name, ⛔ initials — ⛔ `splitFirstNameLastInitial`, ⛔ the Pariwar's name-presentation mode, which
+  shortens names for OTHER readers). Refused: ⛔ name (the first recommendation). The name comes WITH the link, from the same answer; a name that cannot be read ⇒ the message without its last part.
+- **QE3 — storage.** **A:** a new table `member_invite_links`, one row per member, created on first use. B: a code column on `members` — widens the projection table for a rarely used value. C: derive the code by HMAC — ⛔ erasable per member.
+- **QE4 — the entry.** **A:** a low-prominence Home entry *"Invite a colleague"*, always there (UX: "nav menu"), ⛔ card, ⛔ badge; the existing card (b) opens the same screen. B: show it only after the first confirmed contribution — "after my first confirmed contribution" is the story's persona, ⛔ an AC; it costs one more server read on Home, and hides the entry from members in lock-in.
+  "Always there" means for a member who has JOINED. Home is also open to a person who has ⛔ finished joining (`pending-kyc` / `pending-fee` — the "Finish joining" card), and every
+  invite message says "I am a member", which is ⛔ true of them yet. ⇒ in A and B the entry shows only when Home's existing next-step read has answered `nextStep: null`
+  (`useJoiningNextStepQuery`; ⛔ a new read; loading or failed with ⛔ data ⇒ ⛔ entry). ⚠ Card (b) already reaches such a person once they have given a workplace, with today's
+  words: ⛔ changed here, carried 13.7-C5.
+- **QE5 — who gets a link.** **A:** any member who has joined (⛔ in `NOT_JOINED_STATES`), is not in a terminal state (`MEMBER_POSTING_TERMINAL_STATES`) and is not removed (`notRemovedSql`); suspended unchanged. Anyone else keeps exactly today's message WITHOUT a link — ⛔ nothing they have now is taken away. A member reported dead: QE11. B: everyone signed in.
+- **QE6 — the caps.** **A:** WhatsApp: a line asking for up to 5 people at a time, ⛔ a counter. SMS: count composer OPENINGS on this phone per IST day, per account; at 100 the SMS button gives way to *"You've shared enough for today, thanks!"* while WhatsApp and Other apps stay. B: count on the server — a record of members' inviting, for a number that is still only openings. C: ⛔ SMS cap — departs from the AC.
+- **QE7 — the screen.** **A:** a normal screen at `/(settings)/invite-teachers` (the app has ⛔ bottom-sheet component in use). B: a Tamagui `Sheet`.
+- **QE8 — the find screen ("Not members yet — invite").** **A:** keeps its own OS share sheet per person and gains the same text + link. B: sends the member to the new screen, away from their list.
+- **QE9 — data rights.** **A:** erasure NULLs the code (the link goes dead; that a link existed stays); the data download shows the code and when it was made. B: leave it out of the download.
+- **QE10 — when links go live.** **A:** an env switch `INVITE_LINKS_ENABLED` on the API (exact `1`; anything else = off), turned on only when 13.8 is live AND roster Row 29 is closed — a new roster row. B: go live as soon as `APP_LINKS_BASE_URL` is set — that will be set for 6.27c, and until 13.8 lands an invitee would sign up with the inviter lost.
+- **QE11 — a member whose death has been reported.** The phone may be in the family's hands, and the message says "I am a member" in the dead member's name. `-333` D1 A (author-commit) already stops such an
+  account from using "people who know me", for the same reason. **A:** what is NEW here is ⛔ offered while a death report stands — the Home entry is hidden (`useFeeCardsGate`'s answer, which Home already
+  reads: `false` exactly while a report stands, and fail-closed) and the link is `null` (the ONE standing-report predicate, `packages/domain/src/claim/death-report.ts`). Card (b) and the linkless message stay as today,
+  so ⛔ anything anyone has now is taken away. A finding that the member is alive and innocent brings both back. Cost: a living member wrongly reported dead has ⛔ entry until the finding, and the entry appears
+  only after that read answers. B: the entry and the link stay for everyone, as if ⛔ report existed.
+
+## Invariants
+
+- **I1** Inviting is voluntary: ⛔ gate, step or reward depends on it anywhere.
+- **I2** ⛔ contacts access on the invite screen; ⛔ recipient data ever reaches the Trust; the Trust sends ⛔ anything.
+- **I3** ⛔ streaks, invite totals, leaderboards, social proof, timers, urgency, "are you sure?" on leaving, reminders to invite.
+- **I4** The link holds an opaque code only. The code and the member's name are ⛔ logged, ⛔ in an event, ⛔ in an audit line, ⛔ in an error, ⛔ stored on the phone.
+- **I5** The app ⛔ claims a message was sent or how many people got it — it does not know.
+- **I6** ⛔ `member_attribution` write, ⛔ member created, ⛔ code resolved in this story.
+- **I7** With links off, today's two invite callers send today's words, byte for byte.
+
+## Acceptance Criteria
+
+**AC1 — the invite screen.** Given a signed-in member opens *"Invite a colleague"* from Home, or taps *Invite* on home card (b),
+then `/(settings)/invite-teachers` shows, in this order: the heading; one line of dignified words; the exact message that will be sent (a
+preview); three buttons of EQUAL weight — WhatsApp, SMS, Other apps; and the header Back. Leaving costs one tap and asks nothing. Card (b) keeps its
+title, body, dismissal (30 days) and *"Add people who know you"* button. The Home entry is ⛔ shown to a person who has not finished joining (QE4) or, with QE11 A, while a death report stands.
+
+**AC2 — the message.** One builder in `lib/invite-share.ts`: with a link, `invite.message_link` — the Pariwar's name in the app's language, the link, the member's full name — or `invite.message_link_unsigned`
+when the name could not be read; without a link, today's `invite.message` / `invite.message_no_name` unchanged and ⛔ the member's name (I7). In those two the Trust's name comes from `configuredTrustName()` only. ⛔ an amount, ⛔ "guaranteed", ⛔ "insurance",
+⛔ urgency, ⛔ any word about what the inviter gains.
+
+**AC3 — the three channels.** WhatsApp: `https://wa.me/?text=<encoded>` (⛔ `whatsapp://`). SMS: the phone's composer with ⛔ recipient and the
+message as body. Other apps: `Share.share({ message })` through the existing guard. A rejected `openURL` shows one inline line (announced), and the
+other channels stay usable. ⛔ `canOpenURL`. ⛔ success message (I5). A double tap opens ONE target: all three channels share
+the one in-flight guard. `shareInvite` keeps its behaviour (a second call gets the SAME promise — pinned). The two new openers answer `{ channel, outcome: 'opened' | 'failed' | 'busy' }`:
+a tap while anything is in flight is `busy` — ⛔ counted, ⛔ an error line, ⛔ another channel's result.
+
+**AC4 — the caps (QE6 A).** WhatsApp shows *"Please share with up to 5 people at a time."* — our request, ⛔ stated as WhatsApp's rule. An SMS opening is counted only
+after `openURL` resolves, ONCE, inside the guarded call (⛔ in the screen's `.then`, where a double tap would count twice), in MMKV, per account, per IST calendar day. The 101st attempt that day is not possible: the SMS button is replaced by the
+quota-met words; the other two stay. The day turns over at 00:00 IST, also while the screen is open: re-read on focus, on return to the foreground and on press, and — while the quota-met words show, when there is ⛔ button to press — by one timer to the next IST midnight, cleared on unmount. Unreadable, malformed or
+future-dated stored data counts as 0. Sign-out does ⛔ clear today's count (it would reset the cap); the value holds only a date and a number (the key is per account, like the home cards').
+⛔ "X of 100" is ever shown (I3).
+
+**AC5 — the link.** `POST /api/v1/member/invite-link` (member session; strict empty body `{}`) answers `{ invite: null | { link, inviterName: string | null, pariwarNameEn, pariwarNameHi } }` — below, "`null`" means `invite: null`, so a name ⛔ travels without a link.
+Off switch, unset / invalid `APP_LINKS_BASE_URL`, a person who has not joined, a removed or terminal member, or (QE11 A) a standing death report ⇒ `200 { invite: null }` and ⛔ a row written. Otherwise the member's one code, created on
+first use, the same ever after; two concurrent first calls give the same link and one row. The URL is built by `buildAppLinkUrl`.
+`inviterName` is the session member's own full registered name: ciphertext read in the transaction, decrypted AFTER it commits, through `decryptKycField` → `publicNameTokens(…).join(' ')` → `normalisePublicName`
+(⛔ `resolveMemberFacingName`: it applies the presentation mode). ⛔ a profile, the erasure sentinel, a KMS failure ⇒ `inviterName: null` and still the link, ⛔ a 500; the log line carries the error's name only.
+The two Pariwar names come from the passport (`displayNameHi` / `displayNameEn`); ⛔ a passport row ⇒ `null`.
+`cache-control: private, no-store`; per-member rate limit; `logLevel: 'warn'`; ⛔ on the public allowlist; ids from the session, ⛔ the body.
+
+**AC6 — the phone and the link.** The screen asks for the link when it opens; buttons wait for the answer, at most 3 seconds (a named constant;
+⛔ the app's 15-second `CALL_TIMEOUT_MS`). Failure, timeout,
+offline or `null` ⇒ the linkless message, shown in the preview, and everything still works. The text sent is the preview as shown at the press; a late
+answer updates the preview. The answer (it now holds the member's name) is cached per `(pariwarId, memberId)` in memory only and cleared at all FOUR account-change sites of `session-context.tsx` (the two refresh handlers, `signIn`, `signOut`).
+
+**AC7 — the find screen (QE8 A).** *"Not members yet — invite"* keeps one OS share sheet per tap, the 30-second guard and its contacts in memory only; its message gains
+the link when there is one. The link is asked for once, when the list of people who are not members first has an entry — ⛔ on opening the screen, so a visit that invites no one creates ⛔ code. A tap on *Invite*
+⛔ waits: it uses the link if it has arrived, else the linkless message. ⛔ a request to the Trust carries a contact.
+
+**AC8 — opening a link.** `/invite` joins `app-link-paths.json`. In the app, `app/(invite)/invite.tsx` parses `c` with `parseAppLinkCode` and renders
+`InviteLandingSlot` — behind the login the app already asks for — plain words and one button to Home; ⛔ an API call; ⛔ the code read further, shown or logged. Without the app, `/invite` on the public
+site is a static bilingual page (Hindi first): a colleague may use the app to join, the PRD §4.12 sentence in the Trust's own voice (members contribute when a colleague dies; the amount depends on how many contribute), and store buttons only when configured. It ⛔ reads the
+code, names ⛔ anyone, and is `no-referrer`, in the PII matrix with `fields: []`, `search_indexing_policy: noindex` and `cache_policy: edge_cacheable` (the lockstep test wants all three). Its title is neutral and
+bilingual: a chat app may show it as the link's preview card. 13.8 fills both.
+
+**AC9 — data rights (QE9 A).** `anonymizeMember` NULLs `link_code`; the row stays; a later POST gives `{ invite: null }`, ⛔ a new code. The data download gains
+the invite link's code and creation time (`null` code once erased), in the strict contract. 
+
+**AC10 — the no-dark-pattern rule is mechanised and written down.** A source fence over the invite files fails on: a contacts import, a `referral` / `streak` /
+`leaderboard` / invite-total identifier, a timer other than the three named ones (the 30-second share guard, the 3-second link wait, the IST-midnight re-read), `Alert.alert`, a notification call. A copy test fails on urgency, reward, social-proof and amount words in
+BOTH languages. Each rule is proven RED once with a planted offender. The philosophy — *growth comes from trust between teachers, ⛔ from engagement
+engineering* — is written down in a short new file, `docs/invite-philosophy.md`, named in the header of `lib/invite-share.ts`.
+
+**AC11 — accessibility and language.** Every button, the Home entry included, has a role, a label and ≥48 dp height and wraps long Hindi; when the cap is met the words are announced once (`AnnouncedText`, `components/peer-request/announce.tsx`) and
+remain readable in place of the button. All words come from i18n, Hindi and English, and BigDev reads the Hindi before it ships.
+
+## The words (`2026-12-25-640` — all read and approved by BigDev, 2026-12-25)
+
+| Key (`known_people` namespace) | English | Hindi |
+|---|---|---|
+| `invite.entry` / `invite.sheet_title` | Invite a colleague | किसी साथी को आमंत्रित करें |
+| `invite.sheet_body` | If you think a colleague would find this useful, you can send them a message. | अगर आपको लगता है कि आपके किसी साथी के लिए यह उपयोगी होगा, तो आप उन्हें संदेश भेज सकते हैं। |
+| `invite.preview_label` | Your message (you can change it before sending) | आपका संदेश (भेजने से पहले आप इसे बदल सकते हैं) |
+| `invite.via_whatsapp` / `via_sms` / `via_other` | WhatsApp / SMS / Other apps | WhatsApp / SMS / दूसरे ऐप |
+| `invite.whatsapp_hint` | Please share with up to 5 people at a time. | कृपया एक बार में 5 लोगों तक ही भेजें। |
+| `invite.sms_enough` | You've shared enough for today, thanks! | आज के लिए इतना काफ़ी है, धन्यवाद! |
+| `invite.open_failed` | This could not be opened. Please try another way. | यह नहीं खुल सका। कृपया दूसरा तरीका आज़माएँ। |
+| `invite.message_link` (English: BigDev's words) | I am inviting you to join {pariwar_name}. Here we financially help each other during difficult times. {link} - {name} | आपको {pariwar_name} से जुड़ने का निमंत्रण है। यहाँ हम मुश्किल समय में एक-दूसरे की आर्थिक मदद करते हैं। {link} - {name} |
+| `invite.message_link_unsigned` | the same, ending after {link} | the same, ending after {link} |
+
+⚠ The Hindi message goes out in the inviter's own voice: ⛔ gendered forms ("कर रहा हूँ" / "कर रही हूँ").
+⚠ SMS length, measured with a 48-character link: English 167–178 characters = 2 parts (160 holds one); Hindi 165–175 = 3 parts (70 holds one, 67 each when joined). The member's operator may charge per part. Told to BigDev; the words stand.
+The landing and public-page words are drafted in Task 6 and read by BigDev with these.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 — governance and words FIRST (⛔ code before 0.1 is committed)**
+  - [x] 0.1 QE1–QE11 ANSWERED: `2026-12-25-640`, committed ALONE (`1a20c51dd`). It names the departures: the epic's member identifier in the link (QE1) and its own share sentence; PRD §4.12's sentence in the member's message; UX's address-book picker, counters and Telegram tile; 6.36c's "⛔ a link" in `invite-share.ts`.
+  - [x] 0.2 The screen words are approved, the title and intro as "colleague" (2026-12-25), the Hindi message too (*"Hindi is right"*).
+  - [x] 0.3 Q1: ⛔ asked now (BigDev, 2026-12-25) — open, ⛔ ruled.
+  - [ ] 0.4 New roster row (≥ 79) `member-invite-links-live`: (a) 13.8 done, (b) Row 29 closed, (c) both message forms opened on a real Android phone and an iPhone, (d) an app release that declares `/invite` is out (Android fixes its link paths in the build; an older app opens the browser page), (e) then `INVITE_LINKS_ENABLED=1`. Owner BigDev. It blocks ⛔ a merge.
+- [ ] **Task 1 — storage (AC5, AC9).** Migration ≥ `0252`, hand-written, on 0248's recipe: `member_invite_links` (`invite_link_id` PK, `member_id` UNIQUE FK cascade, `pariwar_id`, `link_code` text NULL UNIQUE, `created_at`); CHECK `^[0-9A-Za-z]{12}$`; guard trigger — INSERT needs a code; the ONLY update is code → NULL; grants `twt_app` SELECT, INSERT, UPDATE(`link_code`), `twt_service` SELECT; RLS ENABLE + FORCE with select / insert / update policies; ⛔ DELETE. Schema, branded id, policy file, policy-regression spec, breach-runbook line, logger censor entry for the code.
+- [ ] **Task 2 — domain (AC5).** `packages/domain/src/member/invite-link.ts`: `findOrCreateInviteLink(tx, …)` — gate (QE5, QE11) → `INSERT … ON CONFLICT (member_id) DO NOTHING` → SELECT; an existing row with a NULL code ⇒ `null`; a `link_code` collision ⇒ retry under a SAVEPOINT, bounded. Move the 12-base62 generator out of `claim/peer-mesh-request.ts` into one shared helper that both call (its second consumer now exists); its existing name, assertion and tests stay.
+- [ ] **Task 3 — API (AC5).** Move `resolveHttpsOrigin` / `resolveAppLinksOrigin` from `apps/jobs/src/scheduler/staff-email-config.ts` to `packages/contracts/src/app-links/origin.ts` (the API cannot import from jobs), re-exported where they were so jobs and its tests read unchanged. Correct the two notes that call the validator "jobs-side" (`app-links/paths.ts`, `app-links/README.md`). Config: `APP_LINKS_BASE_URL`, `INVITE_LINKS_ENABLED` (exact `1`, ⛔ trimmed — the `parseNomineeCallsClearedFlag` rule); both into the `api` service of `infra/dokploy/compose.yaml`, the switch as `${INVITE_LINKS_ENABLED:-}`. Module `apps/api/src/modules/member-invite/`; contract, OpenAPI entry + re-emit, api-client method; an audit line on first creation only, without the code or the name. The name and the Pariwar's names: AC5; a KMS outage degrades the NAME only.
+- [ ] **Task 4 — the phone's helper (AC2–AC4, AC7).** Extend `lib/invite-share.ts`: `inviteMessage(t, trustName, invite?)`, `openInviteWhatsApp`, `openInviteSms`, `shareInvite(t, trustName, invite?)` (`invite` is AC5's object and optional, so today's two-argument calls and their tests stand); new `lib/invite-sms-cap.ts` on the shape of `home-card-dismissals.ts` (injected storage + clock). IST day: move `todayInIst` (`lib/peer-request.ts`) and `msUntilNextIstMidnight` (`lib/field-worker-people-snapshot.ts`) to `lib/ist-day.ts`, re-exported where they were — ⛔ a third copy. The openers' outcomes and the count inside the guard: AC3, AC4. Correct the header lines that say "⛔ A link".
+- [ ] **Task 5 — the screen and entries (AC1, AC6, AC11).** `app/(settings)/invite-teachers.tsx`, `components/invite/*`, `InviteTeachersEntry` on Home beside `AnnouncementChannelsEntry` (its chromeless, low-prominence look, ⛔ its fixed `height={40}`: use `height="auto"`, `minH={48}` and the wrap shape of `ChannelLinkButtons.tsx`), shown per QE4 / QE11, card (b)'s button → `router.push`, the find screen's link, the query + `clearInviteLinkCache` at all four account-change sites of `session-context.tsx` (its header says three; `signIn` clears too).
+- [ ] **Task 6 — the link's landing (AC8).** All in ONE commit, the lockstep tests demand it: `app-link-paths.json` + `AppLinkPaths` + `DECLARED_KEYS`; `app/(invite)/{_layout,invite}.tsx` + `Stack.Screen` in the root layout; `InviteLandingSlot`; `apps/public/src/pages/invite.astro` + render module + `app-links` words; PII-matrix entry; exact ``Path(`/invite`)`` in the Traefik rule; `infra/dokploy/README.md`, `infra/cloudflare/README.md`, `packages/contracts/src/app-links/README.md`; a11y routes. ⛔ DLT URL line, though that README asks for one per path: the Trust ⛔ sends this link — say so there.
+- [ ] **Task 7 — data rights (AC9).** `anonymize.ts` (+ the counted tables / statements in `rtbf-anonymize.test.ts`), `assemble.ts`, the strict export contract and its fixtures.
+- [ ] **Task 8 — the fence and the philosophy (AC10);** new files added to `microcopy.yaml`, and BOTH `known_people.json` files to its `copy_globs` (they are ⛔ scanned today; a hit on an existing line goes to BigDev, ⛔ to the allow-list); `friction-budget.md` disposition (⛔ new friction).
+- [ ] **Task 9 — verify.** Root gates outside turbo; `turbo lint typecheck test`; live-DB legs; emulator pass (run it, ⛔ ask); mutate the legs you call "proven RED". Then the records, so that nothing carried is lost:
+  - [ ] 9.1 `epics.md`: a dated line under Story 13.7 (what was built, its departures) and an *INHERITED FROM 13.7* block under Story 13.8 with C1 and C3; existing text ⛔ rewritten.
+  - [ ] 9.2 `deferred-work.md`: 13.7-C1…C5, each with an owner or a trigger; a dated line on 13.3d-KD4 closing it for row `13-7` only.
+  - [ ] 9.3 `architecture.md` (the deep-link section): a dated line for `/invite`; the roster row of Task 0.4; the ledger. Then review.
+
+## Dev Notes
+
+### Files being changed — today / change / keep
+
+| File | Today | Change | Keep |
+|---|---|---|---|
+| `apps/mobile/lib/invite-share.ts` | `Share.share` of one message; module-level guard, 30 s | link parameter, two openers | the guard's semantics; both existing messages |
+| `components/workplace/InviteColleaguesCard.tsx` | *Invite* calls `shareInvite` | opens the screen | title, body, dismissal, *Add people* only when `canNamePeople` |
+| `app/(life-events)/known-people-find.tsx` | `await shareInvite(t, trustName)` per person | passes the link | contacts in memory only, dropped on unmount |
+| `lib/peer-request.ts`, `lib/field-worker-people-snapshot.ts` | own the IST-day helpers | re-export from `lib/ist-day.ts` | names and behaviour |
+| `lib/home-cards.ts` | order (c) (a) (e) (d) (f) (b) | ⛔ nothing | the order |
+| `packages/contracts/src/app-links/paths.ts` | one path | a second | the module-load check |
+| `lib/link-target.ts` | allowlist = every `APP_LINK_PATHS` value; the target is CLEARED on the signup branch | ⛔ nothing | ⚠ so a new teacher's code is lost at signup — 13.8's to solve (13.7-C3) |
+| `apps/jobs/.../staff-email-config.ts` | owns the origin validators | re-exports | names and behaviour |
+
+Tests that pin today's behaviour and must be re-pinned with a reason, ⛔ deleted: `home-prompt-cards-render.test.ts` (expects `Share.share` on card tap), `known-people-copy-keys.test.ts`,
+`packages/i18n/tests/known-people-copy.test.ts`, `app-link-route-map.test.ts`, `packages/contracts/tests/app-links.test.ts` (the iOS file's exact body), `packages/contracts/tests/public-pages.test.ts` (the exact route list),
+`apps/mobile/tests/unit/app-config.test.ts` (the Android filter's exact paths), `apps/public/tests/well-known-endpoints.test.ts` (its allowed strings), `apps/public/tests/a11y/axe.pw.ts` (the page language is `hi` for `/peer-request` only), the public lockstep tests.
+`home-cards.test.ts` pins `inviteMessage` and the guard (same promise, 30 seconds) and must stay green UNCHANGED apart from new legs.
+
+### Traps
+
+- **TR1** The sharer's screen must ⛔ be named `invite`: route groups are not URL segments, so `(settings)/invite.tsx` and `(invite)/invite.tsx` would both claim `/invite` and the route-map test fails.
+- **TR2** ⛔ use `lib/public-site.ts` for the link — it has an invented default host. The server builds the link, or there is none.
+- **TR3** On Android `Share.share` always resolves `sharedAction`; only iOS reports a dismissal (React Native docs). ⇒ ⛔ infer "shared" from it.
+- **TR4** The SMS body separator differs by platform in practice (`sms:?body=` / `sms:&body=`); the docs read for this story did ⛔ settle it ⇒ one small function, tested on both, before the box is ticked.
+- **TR5** WhatsApp's five-chat limit: third-party pages describe it for FORWARDING; ⛔ WhatsApp page was found stating it for a text opened by `wa.me`. ⇒ our words ask, they ⛔ describe WhatsApp.
+- **TR6** `encodeURIComponent` the whole message (Hindi, `&`, `?`, the link's own `?c=`).
+- **TR7** Fastify answers 400 to a JSON content type with an empty body — the client sends `{}`.
+- **TR8** `ON CONFLICT DO NOTHING` returns no row to the loser — always re-SELECT.
+- **TR9** Under FORCE RLS an erasure without an UPDATE policy changes 0 rows and says nothing.
+- **TR10** A new required export field breaks fixtures outside `tsc` (contracts tests). A new key in `assemble.ts` without the contract is refused at run time.
+- **TR11** `Linking.openURL` rejects — catch it at the call. Tamagui `Button` needs `accessible={true}` and the wrap shape of `ChannelLinkButtons.tsx`.
+- **TR12** The microcopy gate reads comments and test ids too; run `pnpm microcopy:test` as well as `:check`.
+- **TR13** ⛔ `VALUES`-style assertions after a rolled-back savepoint; ⛔ test DDL on a shared table (use a `pg_temp` clone).
+
+### Testing
+
+Name: the full name as registered ("K. S. Rao", a one-word name, a Hindi name); KMS down, ⛔ a profile, the sentinel ⇒ the link and the unsigned message; `invite: null` ⇒ ⛔ name anywhere in the text; the Pariwar's name follows the app's language. Domain (live DB): first call, second call, two concurrent first calls, not joined (both states), terminal, removed, suspended, death reported / found alive and innocent, erased, cross-tenant, code collision, each guard refusal by SQLSTATE. API: every `null` reason writes ⛔ a row;
+the switch at `0`, `true`, ` 1`; no code in logs or the audit row; login wall. Mobile: the cap at 99 / 100 / next IST day / corrupt / future date / two accounts; `openURL` rejected ⇒ not counted; a double tap on SMS counts ONE; SMS tapped while WhatsApp is opening ⇒ `busy`, ⛔ count, ⛔ error line; the quota words give way to the button at IST midnight with the screen open;
+the entry absent for a person who has not joined and while either Home read is loading or failed; the find screen makes ⛔ link request until there is someone to invite; preview equals sent text;
+each channel's exact URL; timeout ⇒ linkless; I7 byte equality. Public: page body the same with and without `?c=`. Device: WhatsApp and SMS on an emulator show the prefilled text; an iPhone leg goes to the roster row, ⛔ claimed here.
+
+### What earlier stories teach
+
+- **6.30 / 6.27:** a new path touches many places; the lockstep tests catch the route, the page, the matrix entry and the router rule, ⛔ the two infra READMEs.
+- **6.36c review:** double taps stacked two sheets — hence the guard; keep it.
+- **3.20 review:** a copy of erased data survived in the idempotency cache. This route uses ⛔ idempotency key (the unique row makes it repeatable) ⇒ ⛔ such copy.
+- **13.6 / 3.20:** parallel branches held the same next numbers — re-read the floors before each commit and expect to renumber.
+
+### Parallel work (2026-12-25)
+
+6.22f (being built) overlaps ⛔ mobile invite files; it shares only the migration and decision counters. 13.9 (story only) shares the counters and may touch
+`anonymize.ts` / `assemble.ts`. 13.8 must follow this story.
+
+### Latest tech
+
+React Native 0.83.6, Expo ~55 — ⛔ new dependency (⛔ `expo-sms`, ⛔ `expo-contacts` here). `Share.share` and `Linking` behaviour: https://reactnative.dev/docs/share, https://reactnative.dev/docs/linking.
+
+### References
+
+`epics.md` Story 13.7, 13.8, UX-DR29 · `ux-design-specification.md` Journey 6 and `<InviteShareSheet>` · `architecture.md` §4 deep links · PRD FR-87, §4.12 · decisions named above · roster Row 29 · `deferred-work.md` 13.3d-KD4 ·
+patterns: `ChannelLinkButtons.tsx`, `AnnouncementChannelsEntry.tsx`, `home-card-dismissals.ts`, `0248_member-designations.sql`, `peer-request.astro`, `member-home/routes.ts`.
+
+### Carried out of this story
+
+- **13.7-C1 → 13.8:** what a link holder is shown about the inviter, also after death, removal, ban or erasure — a Panel question.
+- **13.7-C2:** the invite entry on a close-of-cycle surface — when such a surface exists.
+- **13.7-C3 → 13.8:** the code surviving login → signup and an app install.
+- **13.7-C4:** a member asking for a NEW link (a link spread too far) — ⛔ in v1; the unique row allows it later only by a new rule.
+- **13.7-C5 → BigDev:** home card (b) and its "I am a member" message already reach a person who has given a workplace but has ⛔ finished joining (pre-existing, 6.36c). Trigger: the next change to the home cards.
+
+## Saved question — ⛔ asked now (BigDev, 2026-12-25); open, ⛔ ruled
+
+- **Q1 (confirm, ⛔ blocking):** `-584` item 3 lists what a removed member loses and does ⛔ name inviting. QE5 A gives a removed member ⛔ link but leaves the linkless invite they have today. Should the Panel be asked whether a removed member may invite at all?
+  **The fact that decides it:** a removed member can sign in only because the flag `termination_access_block` is off (its default). Once it is on they have ⛔ app, and the question is moot.
+  Nearest recorded reading: `-613` DL10 refuses a removed member every act that reaches another MEMBER through the Trust; an invite goes from their own phone to someone the Trust ⛔ knows.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- 2026-12-25 — Ultimate context engine analysis completed - comprehensive developer guide created. ⛔ code, ⛔ tests run.
+
+### File List
+
+### Change Log
+
+- 2026-12-25 v1.0 — story created.
+- 2026-12-25 v1.1 — second-pass validation, 16 findings applied: people who have not joined (QE4, QE5, C5); a member reported dead (new QE11); the tap guard's outcomes and the count (AC3, AC4); when the find screen asks for the link (AC7); 48 dp on the entry; four clear sites; the pinned tests by name; records tasks 9.1–9.3; Q1's deciding fact; the Hindi message; the smaller corrections. Task 0 still OPEN. ⛔ code, ⛔ tests run.
+- 2026-12-25 v1.2 — BigDev's answers (`2026-12-25-640`): all A except QE2 (the full name, only with a link); the message in BigDev's words, a named departure from PRD §4.12, whose sentence goes on the `/invite` page; "colleague" for "fellow teacher"; Q1 not asked now; Tasks 0.1–0.3 done, 0.4 open. v1.1's validation had missed PRD §4.12. The Hindi message approved; the landing and public-page words are still to be drafted and read (Task 6). ⛔ code, ⛔ tests run.

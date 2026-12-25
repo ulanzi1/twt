@@ -326,6 +326,24 @@ export const EVENT_TYPE_REGISTRY = {
       "The District Admin, having confirmed the member ALIVE, found them GUILTY of taking part in the false report of their own death (2026-09-21-238 cl.4) — annotation event (the 39th claim event); identity transition (state unchanged — a closable claim is closed by a separate claim.closed with trigger fraud_finding_guilty); carries finding_id + deceased_member_id, NO PII. The account-frozen overlay's STICKY freeze: a stream carrying it reads frozen whatever follows it (Story 6.22).",
     schema: claim.ClaimMemberFoundGuiltyPayloadSchema,
   },
+  'claim.nominee_disqualified': {
+    type: 'claim.nominee_disqualified',
+    description:
+      'A finding that one NOMINEE took part in a fraud (2026-09-21-240 cl.4; 2026-12-25-649 Q1, Q7), recorded by a District Admin who did not raise the doubt, or the Super Admin — the 44th claim event. From state_trustee_approved it moves the claim back to verifier_approved, to be approved again (DL5); from every other state an identity annotation. Written on the claim the finding was recorded on and on every other claim of the death it moves. NOT a member finding: no lock or freeze changes and no claim is closed. Carries finding_id + nominee_version_id + recorded_on_claim_case_id, NO PII (Story 6.22c).',
+    schema: claim.ClaimNomineeDisqualifiedPayloadSchema,
+  },
+  'claim.nominee_same_person_recorded': {
+    type: 'claim.nominee_same_person_recorded',
+    description:
+      'A District Admin who did not raise the doubt said that another declaration entry names the person already FOUND to have taken part (2026-12-25-649 Q1 (b)), so the finding reaches that entry too — the 45th claim event; the same transition as claim.nominee_disqualified. The system never compares names. Carries step_id + finding_id + nominee_version_id + recorded_on_claim_case_id, NO PII (Story 6.22c).',
+    schema: claim.ClaimNomineeSamePersonRecordedPayloadSchema,
+  },
+  'claim.succession_authorisation_withdrawn': {
+    type: 'claim.succession_authorisation_withdrawn',
+    description:
+      'A Trustee Panel member took back an agreement to pay a person who proved succession, before the cycle commit (2026-12-25-649 Q4 (d) A) — the 46th claim event; the same transition as claim.nominee_disqualified. Carries succession_claim_id + recorded_on_claim_case_id, NO PII (Story 6.22c).',
+    schema: claim.ClaimSuccessionAuthorisationWithdrawnPayloadSchema,
+  },
   'claim.death_certificate_reviewed': {
     type: 'claim.death_certificate_reviewed',
     description:

@@ -72,7 +72,7 @@ import {
 } from '../schema/nominee_corrections.js';
 import { nomineeDeterminations } from '../schema/nominee_determinations.js';
 import { NomineeCorrectionRefusedError } from './errors.js';
-import { getEffectiveNomineeDeclaration } from './nominee-effective.js';
+import { getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
 import { NOMINEE_NAME_CHECK_RECORDABLE_STATES } from './nominee-name-check.js';
 
 /** The raise/approve window — the name check's (reused, ⛔ never copied; `-242` c.2). */
@@ -105,7 +105,8 @@ function inWindow(state: string): boolean {
  */
 async function standingVersionOf(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId, rank: 1 | 2) {
   const effective = await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId);
-  if (effective.status !== 'effective') return null;
+  // ⚠ After a finding this is null for the person found, so their details can ⛔ longer be corrected — on purpose (Story 6.22c TR11).
+  if (payeeOfDeclaration(effective.status) !== 'nominees') return null;
   const entry = effective.entries.find((e) => e.declaredRank === rank);
   if (!entry) return null;
   const [row] = await db

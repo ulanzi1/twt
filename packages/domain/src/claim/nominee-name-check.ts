@@ -567,15 +567,25 @@ export async function assertNomineeNameCheckForApproval(
   // WAITS (409) — ⛔ never a denial: the system never decides that nothing changed (invariant 1), so even
   // an explicit "no discards" determination is a human act this gate requires.
   const effective = await readEffectiveFor(db, pariwarId, claimCaseId, deceasedMemberId);
-  if (effective.status !== 'effective') {
-    throw new NomineeDeterminationRequiredError(
-      claimCaseId,
-      effective.status === 'undetermined'
-        ? 'never_determined'
-        : effective.status === 'empty'
-          ? 'empty_declaration'
-          : effective.status,
-    );
+  switch (effective.status) {
+    case 'effective':
+      break;
+    case 'undetermined':
+      throw new NomineeDeterminationRequiredError(claimCaseId, 'never_determined');
+    case 'empty':
+      // ⭐ Story 6.22c (AC10, TR3) — a set emptied by a FINDING is a different wait from one the determination left empty.
+      throw new NomineeDeterminationRequiredError(
+        claimCaseId,
+        effective.emptiedBy === 'disqualification' ? 'no_honest_nominee' : 'empty_declaration',
+      );
+    case 'unversioned':
+    case 'incoherent':
+    case 'person_unconfirmed':
+      throw new NomineeDeterminationRequiredError(claimCaseId, effective.status);
+    default: {
+      const undecided: never = effective.status;
+      throw new Error(`[nominee-name-check] undecided declaration status ${String(undecided)}`);
+    }
   }
 
   // ⭐ Story 6.19c (`-251`, `-273` §8) — the ONE waiver: the name-check conjunct alone, and ONLY when the caller says so

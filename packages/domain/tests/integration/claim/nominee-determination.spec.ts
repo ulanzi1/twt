@@ -26,7 +26,6 @@ import {
   NOMINEE_DETERMINATION_MAX_VERSIONS,
   type RecordNomineeDeterminationInput,
 } from '../../../src/claim/index.js';
-import { bindScopedDb } from '../../../src/db.js';
 import {
   claimId as toClaimId,
   claimNomineeFindingId,
@@ -514,13 +513,14 @@ describe.skipIf(!hasDatabase)('Story 6.20 — the determination + the effective 
       [2, 25],
     ]);
 
-    await recordNomineeDisqualificationFinding(bindScopedDb(client), {
+    await recordNomineeDisqualificationFinding(client, {
       claimCaseId: cid,
       pariwarId: PARIWAR_A,
       findingId: claimNomineeFindingId(randomUUID()),
-      rank: 1,
+      nomineeVersionId: before.entries[0]!.versionId,
       actorId: randomUUID(),
       actorDisplay: 'Investigating Trustee',
+      actor: 'operator',
     });
     const after = await getEffectiveNomineeDeclaration(tx, PARIWAR_A, cid);
     expect(after.status).toBe('effective');
@@ -535,6 +535,9 @@ describe.skipIf(!hasDatabase)('Story 6.20 — the determination + the effective 
   it('⛔ the 6-22 finding writers refuse a blank display name, an unknown claim, and a DUPLICATE (both kinds)', async () => {
     const { client, tx, cid, mid } = await setup();
     await declare(tx, mid, 2, LONG_BEFORE);
+    // Story 6.22c — a nominee finding names a STANDING version, so the declaration is determined first.
+    await recordNomineeDetermination(client, await base(tx, cid, mid));
+    const secondVersion = (await getEffectiveNomineeDeclaration(tx, PARIWAR_A, cid)).entries[1]!.versionId;
     const { recordMemberInnocenceFinding, ClaimNomineeFindingRefusedError } = await import('../../../src/claim/index.js');
     const refused = (reason: string) => (err: unknown) => err instanceof ClaimNomineeFindingRefusedError && err.reason === reason;
     const innocence = (over: Record<string, unknown> = {}) =>
@@ -548,13 +551,14 @@ describe.skipIf(!hasDatabase)('Story 6.20 — the determination + the effective 
         ...over,
       });
     const disqualify = (over: Record<string, unknown> = {}) =>
-      recordNomineeDisqualificationFinding(bindScopedDb(client), {
+      recordNomineeDisqualificationFinding(client, {
         claimCaseId: cid,
         pariwarId: PARIWAR_A,
         findingId: claimNomineeFindingId(randomUUID()),
         actorId: randomUUID(),
         actorDisplay: 'Investigator',
-        rank: 2,
+        actor: 'operator',
+        nomineeVersionId: secondVersion,
         ...over,
       });
     await expect(innocence({ actorDisplay: ' ' })).rejects.toSatisfy(refused('missing_display'));

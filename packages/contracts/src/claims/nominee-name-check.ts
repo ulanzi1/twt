@@ -267,7 +267,7 @@ export const NomineeNameCheckResponse = z
     accounts_complete: z.boolean(),
     declared_nominees: z.array(NomineeNameCheckDeclaredNominee),
     /** Story 6.20 (AC5) — the effective as-at-death declaration's status; see the doc-block. */
-    declaration_status: z.enum(['effective', 'undetermined', 'unversioned', 'empty', 'incoherent']),
+    declaration_status: z.enum(['effective', 'undetermined', 'unversioned', 'empty', 'incoherent', 'person_unconfirmed']),
     nominee_declaration_token: z.string(),
     nominee_declared_at: z.string().nullable(),
     claim_filed_at: z.string(),

@@ -13,7 +13,8 @@
 // pre-death version is as much the member's own choice as the first.
 //   · a version with NO item does ⛔ not stand (fail-closed);
 //   · a standing `vacated` tombstone means the rank is EMPTY (T9 — a 2→1 before the death);
-//   · then (D17(c)) a Story-6-22 disqualification finding removes its rank and RE-RANKS the survivor.
+//   · then (D17(c); ⭐ Story 6.22c DL3) a disqualification finding removes the PERSON it names — matched by the ROOT of the standing
+//     version's correction chain, ⛔ by rank — and RE-RANKS the survivor.
 // The splits are DERIVED from the resulting rank set (`{1}` ⇒ 100, `{1,2}` ⇒ 75/25, R4) — ⛔ never read
 // off the versions' stored `split_pct`, which can come from DIFFERENT declarations on a 1→2 / 2→1
 // straddle (D17(a)).
@@ -22,7 +23,12 @@
 //   · `undetermined` — no live determination (a correction may have superseded it — D7);
 //   · `unversioned`  — a `member_nominees` rank has ⛔ no version (⛔ no backfill — a dev DB is reset);
 //   · `empty`        — nobody stands;
-//   · `incoherent`   — a standing set that is neither `{1}` nor `{1,2}` without a disqualification.
+//   · `incoherent`   — a standing set that is neither `{1}` nor `{1,2}` without a disqualification;
+//   · `person_unconfirmed` — ⭐ Story 6.22c (DL3, N1): a live finding exists and somebody stands who was ⛔ standing when it was recorded.
+//     Whether they are the person found is a District Admin's answer, ⛔ this module's: the claim waits until it is given.
+// `empty` says WHY (`emptiedBy`): only a set emptied by a FINDING opens the succession route (TR3).
+//
+// ⭐ Findings, answers and set-asides are read by (Pariwar, deceased member), ⛔ by claim (Story 6.22c DL16; `2026-12-25-649` Q7 A).
 // Each carries a TOKEN too, so a name check recorded against one of these states goes STALE the moment
 // a determination makes the declaration effective. ⭐ The fail-closed token also folds in each rank's
 // HIGHEST `version_no` (the version heads): a correction supersedes the determination AND appends a
@@ -54,6 +60,7 @@ import type {
   NomineeVersionId,
   PariwarId,
 } from '../ids/index.js';
+import { nomineeVersionRootSql } from './nominee-person.js';
 
 /** One rank of the effective declaration. ⛔ No name, ⛔ no ciphertext. */
 export interface EffectiveNomineeEntry {
@@ -73,7 +80,61 @@ export type EffectiveNomineeDeclarationStatus =
   | 'undetermined'
   | 'unversioned'
   | 'empty'
-  | 'incoherent';
+  | 'incoherent'
+  | 'person_unconfirmed';
+
+/**
+ * ⭐ Story 6.22c (AC14) — whom a declaration lets anybody write to, call, name or pay. EXHAUSTIVE on purpose: a new status does ⛔ compile until
+ * somebody has decided it HERE, and every consumer that acts toward a person asks THIS (⛔ `status !== 'effective'`, which silently swallows
+ * a new one).
+ */
+export type DeclarationPayee = 'nominees' | 'nobody';
+export function payeeOfDeclaration(status: EffectiveNomineeDeclarationStatus): DeclarationPayee {
+  switch (status) {
+    case 'effective':
+      return 'nominees';
+    case 'undetermined':
+    case 'unversioned':
+    case 'empty':
+    case 'incoherent':
+    // ⛔ Nobody while the question is open: one of those standing may be the person found.
+    case 'person_unconfirmed':
+      return 'nobody';
+    default: {
+      const undecided: never = status;
+      throw new Error(`[nominee-effective] undecided declaration status ${String(undecided)}`);
+    }
+  }
+}
+
+/** Why nobody stands: a finding removed at least one standing person and ⛔ other stands, or the determination left nobody. */
+export type NomineeDeclarationEmptiedBy = 'disqualification' | 'determination';
+
+/** Who a finding names, as the accessor needs it: ids only (⛔ a name). */
+export interface NomineeDisqualification {
+  readonly findingId: string;
+  /** The root of the person found. */
+  readonly rootVersionId: string;
+  /** The root of the nominee who stood beside them then — ⛔ ever asked about. */
+  readonly besideRootVersionId: string | null;
+  /** The answers and set-asides recorded in THIS finding's investigation. */
+  readonly steps: readonly {
+    readonly stepId: string;
+    readonly step: 'version_same_person' | 'version_different_person' | 'review_set_aside';
+    readonly rootVersionId: string;
+  }[];
+}
+
+/** One person the determination leaves standing, before any re-rank. */
+export interface StandingNominee {
+  readonly declaredRank: 1 | 2;
+  readonly versionId: NomineeVersionId;
+  readonly rootVersionId: NomineeVersionId;
+  /** The live finding that removes them, or `null`. */
+  readonly disqualifiedByFindingId: string | null;
+  /** The live findings for which nobody has said yet whether this is the person found. Empty for a removed person. */
+  readonly unansweredFindingIds: readonly string[];
+}
 
 export interface EffectiveNomineeDeclaration {
   readonly claimCaseId: ClaimId;
@@ -83,6 +144,14 @@ export interface EffectiveNomineeDeclaration {
   readonly determinationId: NomineeDeterminationId | null;
   /** Empty unless `status === 'effective'`. */
   readonly entries: readonly EffectiveNomineeEntry[];
+  /** Set iff `status === 'empty'`. */
+  readonly emptiedBy: NomineeDeclarationEmptiedBy | null;
+  /** Everybody the live determination leaves standing, the removed ones included. Empty when `unversioned` / `undetermined`. */
+  readonly standing: readonly StandingNominee[];
+  /** The roots of every person a LIVE finding for this death names, whether or not they stand here. */
+  readonly foundRootVersionIds: readonly string[];
+  /** The live findings for this death — set aside ones are ⛔ here. */
+  readonly liveFindingIds: readonly string[];
   /**
    * The STALENESS TOKEN a name check is recorded against (AC5). Derived from the status, the
    * determination id, each effective rank's VERSION ID and any disqualification — ⛔ never a name or a
@@ -136,6 +205,14 @@ interface RawStanding {
   version_no: number;
   kind: string;
   effective_at: string;
+  root_version_id: string;
+}
+
+interface RawFinding {
+  finding_id: string;
+  root_version_id: string;
+  beside_root_version_id: string | null;
+  steps: { step_id: string; step: NomineeDisqualification['steps'][number]['step']; root_version_id: string }[] | null;
 }
 
 type RawRow = {
@@ -145,36 +222,72 @@ type RawRow = {
   standing: RawStanding[] | null;
   projection_ranks: number[] | null;
   versioned_ranks: number[] | null;
-  disqualified_ranks: number[] | null;
-  disqualification_ids: string[] | null;
+  findings: RawFinding[] | null;
   version_heads: string[] | null;
 };
+
+/**
+ * Whom ONE finding still reaches. A review that sets it aside for the person it NAMES ends the whole finding; one that sets it aside for a
+ * person added by a "same person" answer releases that person only.
+ */
+function reachOf(f: NomineeDisqualification): { readonly live: boolean; readonly roots: ReadonlySet<string>; readonly settled: ReadonlySet<string> } {
+  const setAside = new Set(f.steps.filter((s) => s.step === 'review_set_aside').map((s) => s.rootVersionId));
+  if (setAside.has(f.rootVersionId)) return { live: false, roots: new Set(), settled: new Set() };
+  const same = f.steps.filter((s) => s.step === 'version_same_person').map((s) => s.rootVersionId);
+  const roots = new Set([f.rootVersionId, ...same].filter((r) => !setAside.has(r)));
+  // ⛔ Question left about: the person found, the one who stood beside them, and anybody answered about.
+  const settled = new Set([f.rootVersionId, ...f.steps.map((s) => s.rootVersionId)]);
+  if (f.besideRootVersionId !== null) settled.add(f.besideRootVersionId);
+  return { live: true, roots, settled };
+}
 
 /** Build the effective declaration from one raw row. Pure — exported for the unit tests. */
 export function resolveEffectiveNomineeDeclaration(input: {
   claimCaseId: string;
   deceasedMemberId: string;
   determinationId: string | null;
-  standing: readonly { rank: number; versionId: string; versionNo: number; kind: string; effectiveAt: Date }[];
+  standing: readonly {
+    rank: number;
+    versionId: string;
+    versionNo: number;
+    kind: string;
+    effectiveAt: Date;
+    /** The root of the version's correction chain (the version itself when it corrects nothing). */
+    rootVersionId: string;
+  }[];
   projectionRanks: readonly number[];
   versionedRanks: readonly number[];
-  disqualifiedRanks: readonly number[];
-  disqualificationIds: readonly string[];
+  /** Every `nominee_disqualified` finding for this DEATH in the Pariwar (DL16), with its answers and set-asides. */
+  findings: readonly NomineeDisqualification[];
   /** `rank:highest version_no` per versioned rank — folded into the FAIL-CLOSED token only. */
   versionHeads?: readonly string[];
 }): EffectiveNomineeDeclaration {
+  const reaches = input.findings.map((f) => ({ findingId: f.findingId, ...reachOf(f) }));
+  const live = reaches.filter((r) => r.live);
   const base = {
     claimCaseId: input.claimCaseId as ClaimId,
     deceasedMemberId: input.deceasedMemberId as MemberId,
     determinationId: (input.determinationId ?? null) as NomineeDeterminationId | null,
+    foundRootVersionIds: [...new Set(live.flatMap((r) => [...r.roots]))].sort(),
+    liveFindingIds: live.map((r) => r.findingId).sort(),
   };
-  const disq = [...input.disqualificationIds].sort().join(',');
+  // ⭐ The finding part of the token. `x=` is EVERY finding and `a=` every answer and set-aside, by id: a review that sets a finding aside must
+  // ⛔ bring the pre-finding token (and the old name check) back to life (DL13). With ⛔ finding both parts read exactly as before 6.22c.
+  const disq = input.findings.map((f) => f.findingId).sort().join(',');
+  const acts = input.findings.flatMap((f) => f.steps.map((s) => s.stepId)).sort().join(',');
+  const findingParts = acts === '' ? [`x=${disq}`] : [`x=${disq}`, `a=${acts}`];
   const heads = [...(input.versionHeads ?? [])].sort().join(',');
-  const failClosed = (status: Exclude<EffectiveNomineeDeclarationStatus, 'effective'>) => ({
+  const failClosed = (
+    status: Exclude<EffectiveNomineeDeclarationStatus, 'effective'>,
+    standing: readonly StandingNominee[] = [],
+    emptiedBy: NomineeDeclarationEmptiedBy | null = null,
+  ) => ({
     ...base,
     status,
     entries: [],
-    token: tokenOf([status, `d=${input.determinationId ?? '-'}`, `x=${disq}`, `h=${heads}`]),
+    emptiedBy,
+    standing,
+    token: tokenOf([status, `d=${input.determinationId ?? '-'}`, ...findingParts, `h=${heads}`]),
   });
 
   // D1 — a projection rank with ⛔ no version FAILS CLOSED (⛔ no backfill, ⛔ nothing fabricated).
@@ -182,19 +295,37 @@ export function resolveEffectiveNomineeDeclaration(input: {
   if (input.determinationId === null) return failClosed('undetermined');
 
   // D5 — the highest `stands` version per rank (the SQL already picked it); a vacated one empties the rank.
-  const survivors = input.standing
-    .filter((s) => s.kind === 'declared')
-    // D17(c) — a disqualified nominee is removed before the re-rank.
-    .filter((s) => !input.disqualifiedRanks.includes(s.rank))
-    .sort((a, b) => a.rank - b.rank);
-  if (survivors.length === 0) return failClosed('empty');
+  const declared = input.standing.filter((s) => s.kind === 'declared').sort((a, b) => a.rank - b.rank);
+  const people = declared.map((s) => {
+    // D17(c), ⭐ by PERSON — a disqualified nominee is removed before the re-rank.
+    const by = live.find((r) => r.roots.has(s.rootVersionId))?.findingId ?? null;
+    return {
+      row: s,
+      person: {
+        declaredRank: s.rank as 1 | 2,
+        versionId: s.versionId as NomineeVersionId,
+        rootVersionId: s.rootVersionId as NomineeVersionId,
+        disqualifiedByFindingId: by,
+        unansweredFindingIds: by !== null ? [] : live.filter((r) => !r.settled.has(s.rootVersionId)).map((r) => r.findingId).sort(),
+      } satisfies StandingNominee,
+    };
+  });
+  const standing = people.map((p) => p.person);
+  const survivors = people.filter((p) => p.person.disqualifiedByFindingId === null).map((p) => p.row);
+  if (survivors.length === 0) return failClosed('empty', standing, people.length > 0 ? 'disqualification' : 'determination');
 
   const rankSet = survivors.map((s) => s.rank);
   const isCoherent = rankSet.length === 1 ? rankSet[0] === 1 : rankSet[0] === 1 && rankSet[1] === 2;
-  // ⭐ D17(c): a lone rank-2 survivor is legitimate ONLY when rank 1 was disqualified — it is RE-RANKED
+  // ⭐ D17(c): a lone rank-2 survivor is legitimate ONLY when the person standing at rank 1 was disqualified — they are RE-RANKED
   // to rank 1, so there stays exactly ONE definition of a valid declaration ({1} or {1,2}).
-  const reRank = !isCoherent && rankSet.length === 1 && rankSet[0] === 2 && input.disqualifiedRanks.includes(1);
-  if (!isCoherent && !reRank) return failClosed('incoherent');
+  const reRank =
+    !isCoherent &&
+    rankSet.length === 1 &&
+    rankSet[0] === 2 &&
+    people.some((p) => p.row.rank === 1 && p.person.disqualifiedByFindingId !== null);
+  if (!isCoherent && !reRank) return failClosed('incoherent', standing);
+  // ⭐ Story 6.22c (N1) — somebody stands whom ⛔ human has told apart from a person found: the claim waits for the answer.
+  if (standing.some((p) => p.unansweredFindingIds.length > 0)) return failClosed('person_unconfirmed', standing);
 
   const entries: EffectiveNomineeEntry[] = survivors.map((s, i) => {
     const rank = (reRank ? 1 : s.rank) as 1 | 2;
@@ -211,11 +342,13 @@ export function resolveEffectiveNomineeDeclaration(input: {
     ...base,
     status: 'effective',
     entries,
+    emptiedBy: null,
+    standing,
     token: tokenOf([
       'effective',
       `d=${input.determinationId}`,
       ...entries.map((e) => `${e.rank}:${e.versionId}`),
-      `x=${disq}`,
+      ...findingParts,
     ]),
   };
 }
@@ -227,7 +360,8 @@ export function resolveEffectiveNomineeDeclaration(input: {
  * ⭐ Story 6.24b (RB15) — `asOf` selects the determination LIVE AT THAT INSTANT instead of the live one (half-open:
  * `decided_at <= asOf AND (superseded_at IS NULL OR superseded_at > asOf)` — a redetermination stamps the old row's
  * `superseded_at` and the new row's `decided_at` with the same `now()`, so at most one row matches), and bounds the
- * disqualification findings to `recorded_at <= asOf`. The selection RULE is the same — ⛔ a copy of it.
+ * disqualification findings to `recorded_at <= asOf` and (Story 6.22c) their answers and set-asides to `acted_at <= asOf`. The selection
+ * RULE is the same — ⛔ a copy of it.
  */
 async function readRaw(
   db: Db,
@@ -247,8 +381,8 @@ async function readRaw(
     at === null
       ? sql`d.superseded_at IS NULL`
       : sql`d.decided_at <= ${at}::timestamptz AND (d.superseded_at IS NULL OR d.superseded_at > ${at}::timestamptz)`;
-  const findingAt = (alias: string) =>
-    at === null ? sql`` : sql` AND ${sql.raw(alias)}.recorded_at <= ${at}::timestamptz`;
+  const findingAt = at === null ? sql`` : sql` AND f.recorded_at <= ${at}::timestamptz`;
+  const stepAt = at === null ? sql`` : sql` AND ns.acted_at <= ${at}::timestamptz`;
   const result = await db.execute<RawRow>(sql`
     SELECT c.claim_case_id,
            c.deceased_member_id,
@@ -256,7 +390,8 @@ async function readRaw(
            (
              SELECT json_agg(json_build_object(
                       'rank', s.rank, 'version_id', s.version_id, 'version_no', s.version_no,
-                      'kind', s.kind, 'effective_at', s.effective_at))
+                      'kind', s.kind, 'effective_at', s.effective_at,
+                      'root_version_id', ${nomineeVersionRootSql(sql`s.version_id`)}))
                FROM (
                  SELECT DISTINCT ON (v.rank) v.rank, v.version_id, v.version_no, v.kind, v.effective_at
                    FROM member_nominee_versions v
@@ -280,19 +415,27 @@ async function readRaw(
               WHERE v2.pariwar_id = c.pariwar_id AND v2.member_id = c.deceased_member_id
            ) AS versioned_ranks,
            (
-             SELECT array_agg(f.rank ORDER BY f.rank)
-               FROM claim_nominee_findings f
-              WHERE f.pariwar_id = c.pariwar_id
-                AND f.claim_case_id = c.claim_case_id
-                AND f.kind = 'nominee_disqualified'${findingAt('f')}
-           ) AS disqualified_ranks,
-           (
-             SELECT array_agg(f2.finding_id::text ORDER BY f2.finding_id)
-               FROM claim_nominee_findings f2
-              WHERE f2.pariwar_id = c.pariwar_id
-                AND f2.claim_case_id = c.claim_case_id
-                AND f2.kind = 'nominee_disqualified'${findingAt('f2')}
-           ) AS disqualification_ids,
+             SELECT json_agg(json_build_object(
+                      'finding_id', f.finding_id,
+                      'root_version_id', f.nominee_root_version_id,
+                      'beside_root_version_id', f.beside_root_version_id,
+                      'steps', (
+                        SELECT json_agg(json_build_object('step_id', ns.step_id, 'step', ns.step, 'root_version_id', ns.nominee_root_version_id))
+                          FROM claim_nominee_investigation_steps ft
+                          JOIN claim_nominee_investigation_steps ns
+                            ON ns.pariwar_id = ft.pariwar_id
+                           AND ns.investigation_id = ft.investigation_id
+                           AND ns.step IN ('version_same_person', 'version_different_person', 'review_set_aside')${stepAt}
+                         WHERE ft.pariwar_id = f.pariwar_id
+                           AND ft.finding_id = f.finding_id)))
+               FROM claims fc
+               JOIN claim_nominee_findings f
+                 ON f.pariwar_id = fc.pariwar_id
+                AND f.claim_case_id = fc.claim_case_id
+                AND f.kind = 'nominee_disqualified'${findingAt}
+              WHERE fc.pariwar_id = c.pariwar_id
+                AND fc.deceased_member_id = c.deceased_member_id
+           ) AS findings,
            (
              SELECT array_agg(h.rank || ':' || h.head_no ORDER BY h.rank)
                FROM (
@@ -324,11 +467,16 @@ function fromRaw(row: RawRow): EffectiveNomineeDeclaration {
       versionNo: Number(s.version_no),
       kind: s.kind,
       effectiveAt: new Date(s.effective_at),
+      rootVersionId: s.root_version_id,
     })),
     projectionRanks: (row.projection_ranks ?? []).map(Number),
     versionedRanks: (row.versioned_ranks ?? []).map(Number),
-    disqualifiedRanks: (row.disqualified_ranks ?? []).map(Number),
-    disqualificationIds: row.disqualification_ids ?? [],
+    findings: (row.findings ?? []).map((f) => ({
+      findingId: f.finding_id,
+      rootVersionId: f.root_version_id,
+      besideRootVersionId: f.beside_root_version_id,
+      steps: (f.steps ?? []).map((x) => ({ stepId: x.step_id, step: x.step, rootVersionId: x.root_version_id })),
+    })),
     versionHeads: row.version_heads ?? [],
   });
 }

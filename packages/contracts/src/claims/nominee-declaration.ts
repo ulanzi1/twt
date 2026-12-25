@@ -30,7 +30,15 @@ const IsoInstant = z.string();
 const CalendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a YYYY-MM-DD calendar date');
 
 /** The effective as-at-death declaration's status (mirrors the domain accessor's). */
-export const NomineeDeclarationStatus = z.enum(['effective', 'undetermined', 'unversioned', 'empty', 'incoherent']);
+export const NomineeDeclarationStatus = z.enum([
+  'effective',
+  'undetermined',
+  'unversioned',
+  'empty',
+  'incoherent',
+  // Story 6.22c — a finding exists and somebody stands whom no one has told apart from the person found: a District Admin says who they are.
+  'person_unconfirmed',
+]);
 export type NomineeDeclarationStatus = z.output<typeof NomineeDeclarationStatus>;
 
 // ── The timeline (AC3; D10, D12) — METADATA only ─────────────────────────────────────────────────

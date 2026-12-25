@@ -66,7 +66,7 @@ import {
 } from './claim-contact-check.js';
 import { CorrectionNumberUnverifiedError, currentCorrectionNumberHash, type CorrectionMobileSource } from './correction-crypto.js';
 import { istDateOf } from './correction-schedule.js';
-import { getEffectiveNomineeDeclaration } from './nominee-effective.js';
+import { getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
 import { getLatestNomineeNameCheck } from './nominee-name-check.js';
 import {
   getLiveCorrectionReturn,
@@ -618,7 +618,7 @@ export async function readCorrectionRecipients(
     people: [],
     contactLocale: locale,
   });
-  if (effective.status !== 'effective') return none('undetermined');
+  if (payeeOfDeclaration(effective.status) !== 'nominees') return none('undetermined');
   if (snapshot.contact === null) return none('no_contact_record');
   const agreement = await readClaimContactAgreementState(db, pariwarId, snapshot.contact.agreementConsentId);
   if (agreement !== 'live') return none('agreement_not_live');

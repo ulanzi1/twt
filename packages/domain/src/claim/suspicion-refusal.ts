@@ -33,7 +33,7 @@ import {
   istMidnightAt,
 } from '../cycle-calendar/holiday-resolver.js';
 import { SuspicionAppealPendingError } from './errors.js';
-import { getEffectiveNomineeDeclaration } from './nominee-effective.js';
+import { getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
 
 /**
  * The dedicated `-239` reason code (⛔ never `other` — the inheritance and every rule here must RECOGNISE it). Defined
@@ -281,7 +281,7 @@ export async function readSuspicionRefusalRecipient(
   const refused = standing[0];
   if (!refused) return null;
   const declaration = await getEffectiveNomineeDeclaration(db, pariwarId, refused.claimCaseId);
-  if (declaration.status !== 'effective') return { kind: 'none' };
+  if (payeeOfDeclaration(declaration.status) !== 'nominees') return { kind: 'none' };
   const rankOne = declaration.entries.find((e) => e.rank === 1);
   return rankOne ? { kind: 'at_death', versionId: rankOne.versionId } : { kind: 'none' };
 }

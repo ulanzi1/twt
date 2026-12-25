@@ -30,6 +30,7 @@ import {
   lockTruncateSetNowait,
   seedClaim,
   seedMember,
+  seedNomineeDeclaration,
 } from '../_helpers.js';
 
 const STEPS = 'claim_fraud_investigation_steps';
@@ -207,7 +208,7 @@ describe.skipIf(!hasDatabase)('migrations 0196 + 0197 + 0198 — the guilty find
   });
 
   it('⭐ N2 — at most ONE member finding per claim, of EITHER kind (23505); disqualifications are untouched', async () => {
-    const { tx, client, claimCaseId } = await seedClaimInScope();
+    const { tx, client, claimCaseId, memberId } = await seedClaimInScope();
     await tx.insert(schema.claimNomineeFindings).values(finding(claimCaseId, { kind: 'member_found_guilty' }));
     for (const kind of ['member_found_innocent', 'member_found_guilty'] as const) {
       const err = await failure(client, () => tx.insert(schema.claimNomineeFindings).values(finding(claimCaseId, { kind })));
@@ -215,7 +216,9 @@ describe.skipIf(!hasDatabase)('migrations 0196 + 0197 + 0198 — the guilty find
       expect(pgConstraint(err), kind).toBe('claim_nominee_findings_one_member_finding_per_claim_uq');
     }
     // A disqualification beside a member finding is a different index's business.
-    await tx.insert(schema.claimNomineeFindings).values(finding(claimCaseId, { kind: 'nominee_disqualified', rank: 1 }));
+    const [version] = await seedNomineeDeclaration(tx, PARIWAR_A, memberId, { ensureMember: false });
+    const person = { nomineeVersionId: version!.versionId, nomineeRootVersionId: version!.versionId };
+    await tx.insert(schema.claimNomineeFindings).values(finding(claimCaseId, { kind: 'nominee_disqualified', rank: 1, ...person }));
   });
 
   it('⭐ N1 — each step at most once per claim, and at most ONE found step of either kind (23505)', async () => {

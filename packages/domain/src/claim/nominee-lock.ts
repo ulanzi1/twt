@@ -18,8 +18,8 @@
 // ⭐ Story 6.22 (`2026-11-01-438`) is the PRODUCER: `claim/fraud-investigation-persist.ts` `recordFraudFinding` calls the
 // two MEMBER-finding writers below (innocent / guilty) on a flagged claim, after the member was confirmed alive. A DENIAL
 // alone ⛔ never releases the lock: the lock survives a denial and waits for the finding (AC11 — designed behaviour). The
-// GUILTY finding releases ⛔ lock (the leaf reads the innocent kind only — the Panel's Q1). The disqualification writer
-// still has ⛔ production caller (row `6-22c`).
+// GUILTY finding releases ⛔ lock (the leaf reads the innocent kind only — the Panel's Q1). The NOMINEE's disqualification writer
+// (Story 6.22c) is called by `claim/nominee-investigation-persist.ts`; it touches ⛔ death lock.
 //
 // ⭐ D3 — SERIALIZATION WITH INTAKE. The nominee-edit transaction takes `pg_advisory_xact_lock(
 // intakeAdvisoryLockKey(p, m))` FIRST, taking no other lock before it, then checks for a claim, then
@@ -35,14 +35,18 @@ import { and, eq, sql } from 'drizzle-orm';
 import type pg from 'pg';
 
 import { bindScopedDb, type Db } from '../db.js';
-import type { ClaimId, ClaimNomineeFindingId, MemberId, PariwarId } from '../ids/index.js';
+import type { ClaimId, ClaimNomineeFindingId, MemberId, NomineeVersionId, PariwarId } from '../ids/index.js';
 import { MEMBER_FINDING_UNIQUE_PREDICATE, claimNomineeFindings } from '../schema/claim_nominee_findings.js';
 import { claims, type ClaimRow } from '../schema/claims.js';
 import { isDeathReportStanding } from './death-report.js';
 import { ClaimNomineeFindingRefusedError, NomineeDeclarationLockedError } from './errors.js';
 import type { ClaimEventActor } from './events.js';
 import { intakeAdvisoryLockKey } from './icp.js';
+import { getEffectiveNomineeDeclaration } from './nominee-effective.js';
+import { readNomineeVersionRoot } from './nominee-person.js';
+import { CLAIM_STEPS_BACK_FROM, appendStepBackToDeath, lockClaimsOfDeath } from './nominee-vote-undo.js';
 import { projectClaimState } from './project.js';
+import { CLAIM_REVIEW_WINDOW_STATES } from './review-window.js';
 
 /**
  * Take the D3 advisory lock for `(pariwarId, memberId)` — the SAME key every claim intake takes for
@@ -276,39 +280,131 @@ export async function recordMemberGuiltFinding(
   return { eventVersion: projected.eventVersion, replayed: false };
 }
 
+// ── The NOMINEE finding (Story 6.22c; DL3, DL4, DL16, AC1) ──────────────────────────────────────────────────────────
+
+/** The states in which ⛔ claim of a death is being decided any more. Everything else — intake, review, an appeal — is OPEN. */
+export const NOMINEE_ACT_CLOSED_STATES = ['denied', 'closed', 'approved', 'settled'] as const;
+
+/** DL4 — a doubt may be RAISED here only: a District Admin has settled who counts, and the claim is ⛔ yet committed. */
+export const NOMINEE_DOUBT_RAISABLE_STATES = [...CLAIM_REVIEW_WINDOW_STATES, CLAIM_STEPS_BACK_FROM] as const;
+
+const isOpenClaim = (row: ClaimRow): boolean => !(NOMINEE_ACT_CLOSED_STATES as readonly string[]).includes(row.currentState);
+
 /**
- * Record a finding that ONE nominee is DISQUALIFIED for fraud (`2026-09-21-240` cl.4; D17(c)). The
- * effective accessor then removes that rank and RE-RANKS the survivor to rank 1 at 100%.
- * ⛔ Never a District Admin determination mark — that would give the District Admin a power no ruling
- * names. ⚠ ⛔ NO PRODUCTION CALLER until row `6-22c` lands; AC11(iv) drives it with a test-seeded finding. Its own
- * defects (an untargeted conflict, a `Db` rather than a client, ⛔ claim event, ⛔ state window, ⛔ rank-exists check) are
- * fixed with that producer (Story 6.22 DL12 — recorded, ⛔ fixed here: no caller).
- * A new finding changes the effective declaration and therefore its token, so any recorded name check
- * goes STALE (AC5).
+ * May an investigation of a nominee still be DECIDED, answered or reviewed on `claim`? `null` ⇒ yes. ⭐ DL16 (1): in ANY state of its own claim
+ * while another claim of the death is open — a doubt raised, then a `-239` refusal, then a new filing is the ordinary case, and the new claim
+ * waits for the answer. ⛔ Once the claim's payment is committed (`-649` Q5 A).
+ */
+export function nomineeActStateRefusal(claim: ClaimRow, all: readonly ClaimRow[]): 'claim_committed' | 'claim_not_open' | null {
+  if (claim.currentState === 'approved' || claim.currentState === 'settled') return 'claim_committed';
+  return all.some(isOpenClaim) ? null : 'claim_not_open';
+}
+
+export interface RecordNomineeDisqualificationInput extends RecordClaimNomineeFindingInput {
+  /** The version the finding is recorded on. Its CHAIN must stand on this claim; a correction since the doubt does ⛔ block it. */
+  readonly nomineeVersionId: string;
+  readonly auditId?: string;
+}
+
+export interface RecordNomineeDisqualificationResult extends RecordMemberFindingResult {
+  /** The claims of the death this finding took back from the final vote (DL5, DL16 (2)). Empty on a replay. */
+  readonly movedBackClaimIds: readonly ClaimId[];
+}
+
+/**
+ * Record a finding that ONE nominee is DISQUALIFIED for fraud (`2026-09-21-240` cl. 4; Story 6.22c DL3): the PERSON whose chain
+ * `nomineeVersionId` belongs to. The effective accessor then removes them on every claim of the death and RE-RANKS the survivor to rank 1
+ * at 100%. ⛔ A District Admin determination mark; ⛔ a member finding (N4: ⛔ release, ⛔ freeze, ⛔ close).
+ *
+ * AC15's order: the death's locks → a REPLAY (the same finding id, claim, version and actor: ⛔ row, ⛔ event) → the refusals. Every refusal
+ * is a {@link ClaimNomineeFindingRefusedError}; a finding id already used elsewhere is `finding_conflict`, ⛔ "duplicate" and ⛔ a 500.
+ * The declaration's token moves with the finding, so any recorded name check goes STALE (AC7).
  */
 export async function recordNomineeDisqualificationFinding(
-  db: Db,
-  input: Omit<RecordClaimNomineeFindingInput, 'actor'> & { readonly rank: 1 | 2 },
-): Promise<void> {
-  if (input.actorDisplay.trim() === '') {
-    throw new ClaimNomineeFindingRefusedError(input.claimCaseId, 'missing_display', 'a finding is attributed to a named human');
+  client: pg.PoolClient,
+  input: RecordNomineeDisqualificationInput,
+): Promise<RecordNomineeDisqualificationResult> {
+  const refuse = (reason: ClaimNomineeFindingRefusedError['reason'], detail: string) =>
+    new ClaimNomineeFindingRefusedError(input.claimCaseId, reason, detail);
+  if (input.actorDisplay.trim() === '') throw refuse('missing_display', 'a finding is attributed to a named human');
+  const locked = await lockClaimsOfDeath(client, input.pariwarId, input.claimCaseId);
+  if (!locked) throw refuse('claim_not_found', 'no such claim');
+  const { claim, all } = locked;
+  const db = bindScopedDb(client);
+  const same = (a: string | null, b: string) => a !== null && a.toLowerCase() === b.toLowerCase();
+
+  const [existing] = await db
+    .select()
+    .from(claimNomineeFindings)
+    .where(and(eq(claimNomineeFindings.pariwarId, input.pariwarId), eq(claimNomineeFindings.findingId, input.findingId)))
+    .limit(1);
+  if (existing) {
+    const isReplay =
+      existing.kind === 'nominee_disqualified' &&
+      same(existing.claimCaseId, claim.claimCaseId) &&
+      same(existing.nomineeVersionId, input.nomineeVersionId) &&
+      same(existing.recordedByActorId, input.actorId);
+    if (!isReplay) throw refuse('finding_conflict', 'that finding id is already used');
+    const version = await db.execute<{ event_version: string | number }>(sql`
+      SELECT e.event_version
+        FROM events_log e
+       WHERE e.stream_id = ${claim.claimCaseId}
+         AND e.event_type = 'claim.nominee_disqualified'
+         AND lower(e.payload ->> 'finding_id') = lower(${String(input.findingId)})
+       ORDER BY e.event_version DESC
+       LIMIT 1
+    `);
+    const row = version.rows?.[0];
+    if (!row) throw new Error(`[nominee-lock] finding ${input.findingId} is recorded but its claim.nominee_disqualified event is missing`);
+    return { eventVersion: Number(row.event_version), replayed: true, movedBackClaimIds: [] };
   }
-  const claimRow = await lockClaimRow(db, input.pariwarId, input.claimCaseId);
-  if (!claimRow) throw new ClaimNomineeFindingRefusedError(input.claimCaseId, 'claim_not_found', 'no such claim');
+
+  const stateRefusal = nomineeActStateRefusal(claim, all);
+  if (stateRefusal !== null) throw refuse(stateRefusal, `the claim is '${claim.currentState}'`);
+  const declaration = await getEffectiveNomineeDeclaration(db, input.pariwarId, claim.claimCaseId);
+  if (declaration.status === 'undetermined' || declaration.status === 'unversioned') {
+    throw refuse('not_determined', 'the District Admin settles who the nominees are first');
+  }
+  const root = await readNomineeVersionRoot(db, input.pariwarId, input.nomineeVersionId);
+  const person = declaration.standing.find((p) => root !== null && same(p.rootVersionId, root));
+  if (!person) throw refuse('not_a_standing_nominee', 'that person does not stand on this claim');
+  if (person.disqualifiedByFindingId !== null) throw refuse('duplicate', 'that person already has a live finding');
+  if (person.unansweredFindingIds.length > 0) {
+    throw refuse('person_unconfirmed', 'a District Admin first says whether this is the person already found');
+  }
+
   const inserted = await db
     .insert(claimNomineeFindings)
     .values({
       findingId: input.findingId,
-      claimCaseId: input.claimCaseId,
+      claimCaseId: claim.claimCaseId,
       pariwarId: input.pariwarId,
       kind: 'nominee_disqualified',
-      rank: input.rank,
+      rank: person.declaredRank,
+      nomineeVersionId: input.nomineeVersionId as NomineeVersionId,
+      nomineeRootVersionId: person.rootVersionId,
+      // The other person the determination leaves standing — a person found earlier included, so that ⛔ question is asked about them if a
+      // review ever sets that earlier finding aside.
+      besideRootVersionId: declaration.standing.find((p) => p !== person)?.rootVersionId ?? null,
       recordedByActorId: input.actorId,
       recordedByDisplay: input.actorDisplay,
     })
-    .onConflictDoNothing()
+    .onConflictDoNothing({ target: claimNomineeFindings.findingId })
     .returning({ findingId: claimNomineeFindings.findingId });
-  if (inserted.length === 0) {
-    throw new ClaimNomineeFindingRefusedError(input.claimCaseId, 'duplicate', `rank ${input.rank} is already disqualified`);
-  }
+  // The primary key is GLOBAL and the read above is tenant-scoped: only another Pariwar's row can be met here.
+  if (inserted.length === 0) throw refuse('finding_conflict', 'that finding id is already used');
+
+  const moved = await appendStepBackToDeath(client, {
+    pariwarId: input.pariwarId,
+    claim,
+    all,
+    eventType: 'claim.nominee_disqualified',
+    trigger: 'nominee_disqualification_finding',
+    ids: { finding_id: input.findingId, nominee_version_id: input.nomineeVersionId, recorded_on_claim_case_id: claim.claimCaseId },
+    actorId: input.actorId,
+    actorDisplay: input.actorDisplay,
+    actor: input.actor,
+    ...(input.auditId !== undefined ? { auditId: input.auditId } : {}),
+  });
+  return { eventVersion: moved.eventVersion, replayed: false, movedBackClaimIds: moved.movedBackClaimIds };
 }

@@ -37,7 +37,7 @@ import {
 } from '../schema/claim_contacts.js';
 import { consentRecords } from '../schema/consent_records.js';
 import { ClaimContactRequiredError, type ClaimContactRequiredReason } from './errors.js';
-import { getEffectiveNomineeDeclaration } from './nominee-effective.js';
+import { type EffectiveNomineeDeclaration, getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
 
 /** A claim's contact record AS STORED — the parent (or `null`) and its child rows. */
 export interface ClaimContactSnapshot {
@@ -93,6 +93,22 @@ export function correctionChainOf(versionId: string, index: VersionChainIndex): 
 }
 
 /** The row that COUNTS for `versionId` — its own, else the nearest one up its correction chain (W4a). Pure. */
+/**
+ * ⭐ Story 6.22c (AC8, AC14) — which of the member's CURRENT nominees a contact form may offer while the declaration is ⛔ effective: ⛔ the person
+ * a live finding names, and ⛔ anybody a District Admin has ⛔ yet told apart from them. With ⛔ finding for the death: all of them, as before.
+ */
+export function offerableProjectedNominees<T extends { readonly versionId: string }>(
+  declaration: Pick<EffectiveNomineeDeclaration, 'foundRootVersionIds' | 'standing'>,
+  projected: readonly T[],
+  index: VersionChainIndex,
+): T[] {
+  const withheld = new Set<string>([
+    ...declaration.foundRootVersionIds,
+    ...declaration.standing.filter((p) => p.unansweredFindingIds.length > 0).map((p) => p.rootVersionId as string),
+  ]);
+  return projected.filter((p) => !withheld.has(correctionChainOf(p.versionId, index).at(-1)!));
+}
+
 export function resolveContactRow(
   versionId: string,
   rows: readonly ClaimContactNomineeRow[],
@@ -185,7 +201,7 @@ export async function assertClaimContactRecorded(
   const reason = evaluateClaimContact({
     snapshot,
     agreement,
-    effectiveVersionIds: effective.status === 'effective' ? effective.entries.map((e) => e.versionId) : null,
+    effectiveVersionIds: payeeOfDeclaration(effective.status) === 'nominees' ? effective.entries.map((e) => e.versionId) : null,
     index,
   });
   if (reason !== null) throw new ClaimContactRequiredError(claimCaseId, reason);

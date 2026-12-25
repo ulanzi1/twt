@@ -64,6 +64,7 @@ import {
   EffectiveNomineeDeclarationClaimNotFoundError,
   getEffectiveNomineeDeclaration,
   getEffectiveNomineeDeclarationAsOf,
+  payeeOfDeclaration,
 } from './nominee-effective.js';
 import {
   hasSuspicionRefusalAppealLimitPassed,
@@ -541,7 +542,7 @@ function chainHeadThroughRoot(versionId: string, v: VersionsOfDeath): string {
 }
 
 const rankOneOf = (d: EffectiveNomineeDeclaration): string | null =>
-  d.status === 'effective' ? ((d.entries.find((e) => e.rank === 1)?.versionId as string | undefined) ?? null) : null;
+  payeeOfDeclaration(d.status) === 'nominees' ? ((d.entries.find((e) => e.rank === 1)?.versionId as string | undefined) ?? null) : null;
 
 const UNRESOLVED_NOMINEE: SuspicionNoticeRecipient = {
   versionId: null,

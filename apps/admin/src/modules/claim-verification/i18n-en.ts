@@ -475,6 +475,9 @@ export const verifierConsoleEn = {
       unversioned: 'This declaration has no recorded history and cannot be determined. Please contact support.',
       empty: 'Determined — no version stands. A claim cannot be approved with nobody standing.',
       incoherent: 'The standing versions do not form a valid declaration. Please redetermine.',
+      // Story 6.22c (copy 2) — the same words as the approval wait.
+      person_unconfirmed:
+        'Waiting — a District Admin or the Super Admin must say whether this nominee is the person found to have taken part.',
     },
     columns: {
       rank: 'Nominee',
@@ -744,12 +747,20 @@ export const verifierConsoleEn = {
         'The District Admin’s determination leaves no nominee standing, so this claim cannot go forward as it is. The District Admin must look at it again.',
       unversioned: 'This claim’s nominee declaration has no recorded history and cannot be determined. Please contact support.',
       incoherent: 'The District Admin must redetermine this claim’s nominees before it can go forward.',
+      // Story 6.22c (copy 2, 5).
+      person_unconfirmed:
+        'Waiting — a District Admin or the Super Admin must say whether this nominee is the person found to have taken part.',
+      no_honest_nominee: 'No nominee is left who can be paid. The helpline can record a person who proves succession.',
     } as Record<string, string>,
     approvalGate: {
       never_determined: 'Not yet determined. Open the nominee declaration history below and record a determination before approving.',
       empty_declaration: 'The determination leaves nobody standing, so this claim cannot be approved. Check the marks in the nominee declaration history below.',
       unversioned: 'This declaration has no recorded history and cannot be determined. Please contact support.',
       incoherent: 'The standing versions do not form a valid declaration. Redetermine in the nominee declaration history below.',
+      // Story 6.22c (copy 2, 5).
+      person_unconfirmed:
+        'Waiting — a District Admin or the Super Admin must say whether this nominee is the person found to have taken part.',
+      no_honest_nominee: 'No nominee is left who can be paid. The helpline can record a person who proves succession.',
     } as Record<string, string>,
     inheritedInspection: 'Carried over from the refused claim',
     postDeathRefusalUngrounded:

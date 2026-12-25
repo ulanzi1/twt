@@ -22,7 +22,7 @@ import type { Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
 import { claimNomineeBankAccounts } from '../schema/claim_nominee_bank_accounts.js';
 import { ClaimNomineeNameCheckedPayloadSchema } from './events.js';
-import { getEffectiveNomineeDeclarationBulk } from './nominee-effective.js';
+import { getEffectiveNomineeDeclarationBulk, payeeOfDeclaration } from './nominee-effective.js';
 import {
   type LiveAccountRef,
   type NomineeNameClericalReason,
@@ -155,7 +155,7 @@ export async function readNomineeNameCheckFlagsBulk(
       differenceReasons: currentAndPassing && check !== null ? nomineeNameCheckClericalReasons(check) : [],
       checkSendsBack: latestCheckSendsBack(check, current),
       liveAccounts,
-      declarationEffective: effective?.status === 'effective',
+      declarationEffective: effective !== undefined && payeeOfDeclaration(effective.status) !== 'nobody',
     });
   }
   return byClaim;

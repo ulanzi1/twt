@@ -1765,6 +1765,20 @@
       "when": 1798000920000,
       "tag": "0252_member-invite-links",
       "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1798000980000,
+      "tag": "0253_nominee-finding-follows-the-person",
+      "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1798001040000,
+      "tag": "0254_claim-nominee-investigation-steps",
+      "breakpoints": true
     }
   ]
 }

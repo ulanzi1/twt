@@ -32,7 +32,6 @@ import {
   raiseNomineeCorrection,
   type RaiseNomineeCorrectionInput,
 } from '../../../src/claim/index.js';
-import { bindScopedDb } from '../../../src/db.js';
 import { claimId as toClaimId, memberId as toMemberId, type ClaimId, type MemberId } from '../../../src/ids/index.js';
 import { projectMemberState } from '../../../src/member/project.js';
 import { listNomineeDeclarationVersions } from '../../../src/nominee/declaration-history.js';
@@ -474,13 +473,14 @@ describe.skipIf(!hasDatabase)('Story 6.20 — the nominee correction (:5433)', {
 
   it('⭐ D17(c) — after rank 1 is DISQUALIFIED the survivor is corrected by the rank it was DECLARED at', async () => {
     const { client, tx, cid } = await setup({ nominees: [{ relationship: 'spouse' }, { relationship: 'son' }] });
-    await recordNomineeDisqualificationFinding(bindScopedDb(client), {
+    await recordNomineeDisqualificationFinding(client, {
       claimCaseId: cid,
       pariwarId: PARIWAR_A,
       findingId: randomUUID() as never,
       actorId: randomUUID(),
       actorDisplay: 'Investigator',
-      rank: 1,
+      actor: 'operator',
+      nomineeVersionId: (await getEffectiveNomineeDeclaration(tx, PARIWAR_A, cid)).entries[0]!.versionId,
     });
     const e = await getEffectiveNomineeDeclaration(tx, PARIWAR_A, cid);
     expect(e.entries.map((x) => [x.rank, x.declaredRank])).toEqual([[1, 2]]);

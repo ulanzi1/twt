@@ -215,6 +215,16 @@ function reduce(state: ClaimLifecycleState, event: ClaimEventInput): ClaimLifecy
     case 'claim.member_found_guilty':
       return state;
 
+    // ⭐ Story 6.22c DL5 (`2026-12-25-649` Q2 (a) A) — THE ONE EDGE BACKWARDS: a nominee found to have taken part, a "same person" answer, or
+    // a succession authorisation taken back, on a claim past the final vote and ⛔ yet committed, sends it back to be approved again
+    // (`nominee-vote-undo.ts` supersedes what approved it, in the same transaction). Identity from every other state: a claim still in review
+    // simply has a new declaration, and `approved` / `settled` are ⛔ ever moved (Q5 A).
+    case 'claim.nominee_disqualified':
+    case 'claim.nominee_same_person_recorded':
+    case 'claim.succession_authorisation_withdrawn':
+      if (state === 'state_trustee_approved') return 'verifier_approved';
+      return state;
+
     // ANNOTATION: the District Admin ACCEPTED or REJECTED the current death certificate (Story 6.21a —
     // the 35th event; `2026-09-20-235` Y, `2026-09-20-236` BB). ⛔ A rejection is ⛔ NOT a denial: the
     // family is asked for another certificate and the claim WAITS (invariant 2). So there is ⛔ no edge to
@@ -433,6 +443,10 @@ export const claimStateMachine: StateMachine<ClaimLifecycleState, ClaimEventInpu
       { from: 'state_trustee_freeze', event: 'claim.state_trustee_approved', to: 'state_trustee_approved' },
       { from: 'state_trustee_freeze', event: 'claim.state_trustee_denied', to: 'denied' },
       { from: 'state_trustee_approved', event: 'claim.approved', to: 'approved' },
+      // Story 6.22c DL5 — the one edge backwards, for three events.
+      { from: 'state_trustee_approved', event: 'claim.nominee_disqualified', to: 'verifier_approved' },
+      { from: 'state_trustee_approved', event: 'claim.nominee_same_person_recorded', to: 'verifier_approved' },
+      { from: 'state_trustee_approved', event: 'claim.succession_authorisation_withdrawn', to: 'verifier_approved' },
       // R9 panel outcome (Story 6.14, D-A) — two edges from EACH of the six TRUSTEE_ROUTABLE_STATES 6.13's
       // routeToR9 permits: approved → state_trustee_approved (identity when already there), denied → denied.
       // The runtime authority is `reduce` (it branches on payload.outcome); these rows are documentation only.

@@ -830,6 +830,15 @@ export type ClaimFraudInvestigationStepId = Brand<'ClaimFraudInvestigationStepId
 export const claimFraudInvestigationStepId = uuidBrand('ClaimFraudInvestigationStepId');
 
 /**
+ * Per-row address of one step of a NOMINEE's investigation (`claim_nominee_investigation_steps.step_id` — Story 6.22c, DL2): the raise,
+ * the finding, an answer about another entry, the calls and the review. Supplied by the writer's caller, so a retry with the same id
+ * replays. An investigation's own id IS its `raised` step's id.
+ */
+export type ClaimNomineeInvestigationStepId = Brand<'ClaimNomineeInvestigationStepId'>;
+/** Smart constructor: validates UUID shape, returns a branded `ClaimNomineeInvestigationStepId`. */
+export const claimNomineeInvestigationStepId = uuidBrand('ClaimNomineeInvestigationStepId');
+
+/**
  * Per-row address of one fraud-register BAN (`fraud_register_bans.ban_id` — Story 6.22d, DL1): written at the referral in the
  * ban's ORIGIN Pariwar. PRODUCER-SUPPLIED (⛔ default) so a retried referral with the same id replays.
  */

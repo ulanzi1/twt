@@ -9,7 +9,8 @@ import { fraudInvestigationEn, verifierConsoleEn as t } from './i18n-en.js';
 
 /**
  * Story 6.20 (AC5) — the approval gate's `nominee_determination_required` 409, worded by its REASON
- * (`never_determined` | `empty_declaration` | `unversioned` | `incoherent`). Shared with the trustee
+ * (`never_determined` | `empty_declaration` | `unversioned` | `incoherent`, and since Story 6.22c
+ * `person_unconfirmed` | `no_honest_nominee`). Shared with the trustee
  * surfaces, which meet the same 409 when a correction supersedes the determination.
  */
 export function nomineeDeterminationRequiredMessage(err: ApiError): string {

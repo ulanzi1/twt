@@ -517,12 +517,27 @@ export class NomineeDeclarationLockedError extends Error {
  *   · `never_determined`  — no live determination (a correction may have superseded it — D7);
  *   · `empty_declaration` — every rank is discarded or vacated; nobody stands;
  *   · `unversioned`       — a `member_nominees` row has ⛔ no version (D1 fails closed; ⛔ no backfill);
- *   · `incoherent`        — the standing ranks are not `{1}` or `{1,2}` (D17). */
+ *   · `incoherent`        — the standing ranks are not `{1}` or `{1,2}` (D17);
+ *   · `person_unconfirmed` — ⭐ Story 6.22c (DL3): a finding exists and somebody stands whom ⛔ human has told apart from the person found;
+ *   · `no_honest_nominee` — ⭐ Story 6.22c (AC10): a FINDING left nobody to pay. The helpline can record a person who proves succession.
+ *     While the person found may still ask for a review, `reviewEndsOn` is its last day (DL14), so staff are ⛔ sent there too early. */
+export const NOMINEE_DETERMINATION_REQUIRED_REASONS = [
+  'never_determined',
+  'empty_declaration',
+  'unversioned',
+  'incoherent',
+  'person_unconfirmed',
+  'no_honest_nominee',
+] as const;
+export type NomineeDeterminationRequiredReason = (typeof NOMINEE_DETERMINATION_REQUIRED_REASONS)[number];
+
 export class NomineeDeterminationRequiredError extends Error {
   public readonly name = 'NomineeDeterminationRequiredError';
   public constructor(
     public readonly claimCaseId: string,
-    public readonly reason: 'never_determined' | 'empty_declaration' | 'unversioned' | 'incoherent',
+    public readonly reason: NomineeDeterminationRequiredReason,
+    /** `no_honest_nominee` only: the last IST day a review may still be asked for, or `null`. */
+    public readonly reviewEndsOn: string | null = null,
   ) {
     super(`[nominee-determination] claim ${claimCaseId} cannot be approved — the nominee determination is '${reason}'`);
   }
@@ -590,12 +605,28 @@ export class NomineeCorrectionRefusedError extends Error {
   }
 }
 
-/** AC2 / D17(c) — a Story-6-22 finding cannot be recorded against this claim. → 409. */
+/** AC2 / D17(c) — a Story-6-22 finding cannot be recorded against this claim. → 409. ⭐ Story 6.22c (AC1) — the NOMINEE finding's reasons:
+ *   · `duplicate`              — the person already has a live finding (a MEMBER finding: the claim already carries one);
+ *   · `finding_conflict`       — the finding id is already used by another finding, claim, person or actor;
+ *   · `not_a_standing_nominee` — the version's chain does ⛔ stand on this claim;
+ *   · `person_unconfirmed`     — ⛔ human has said yet whether they are the person already found;
+ *   · `not_determined`         — ⛔ live determination: who the nominees are is ⛔ settled;
+ *   · `claim_committed`        — the claim is `approved` / `settled` (`2026-12-25-649` Q5 A);
+ *   · `claim_not_open`         — it is refused or closed, and ⛔ other claim of the death is open. */
 export class ClaimNomineeFindingRefusedError extends Error {
   public readonly name = 'ClaimNomineeFindingRefusedError';
   public constructor(
     public readonly claimCaseId: string,
-    public readonly reason: 'claim_not_found' | 'duplicate' | 'missing_display',
+    public readonly reason:
+      | 'claim_not_found'
+      | 'duplicate'
+      | 'missing_display'
+      | 'finding_conflict'
+      | 'not_a_standing_nominee'
+      | 'person_unconfirmed'
+      | 'not_determined'
+      | 'claim_committed'
+      | 'claim_not_open',
     detail: string,
   ) {
     super(`[nominee-finding] claim ${claimCaseId}: ${reason} — ${detail}`);

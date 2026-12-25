@@ -18,19 +18,34 @@ const DET = '00000000-0000-4000-8000-0000000000d1';
 const V = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const T = new Date('2026-03-01T06:00:00.000Z');
 
-function resolve(over: Partial<Parameters<typeof resolveEffectiveNomineeDeclaration>[0]> = {}) {
+type Input = Parameters<typeof resolveEffectiveNomineeDeclaration>[0];
+type Standing = Omit<Input['standing'][number], 'rootVersionId'> & { rootVersionId?: string };
+
+/** A version that corrects nothing is its own root; a leg names another root only when it is about one (Story 6.22c DL3). */
+function resolve(over: Partial<Omit<Input, 'standing'>> & { standing?: readonly Standing[] } = {}) {
+  const { standing, ...rest } = over;
   return resolveEffectiveNomineeDeclaration({
     claimCaseId: CLAIM,
     deceasedMemberId: MEMBER,
     determinationId: DET,
-    standing: [{ rank: 1, versionId: V(1), versionNo: 1, kind: 'declared', effectiveAt: T }],
     projectionRanks: [1],
     versionedRanks: [1],
-    disqualifiedRanks: [],
-    disqualificationIds: [],
-    ...over,
+    findings: [],
+    ...rest,
+    standing: (standing ?? [{ rank: 1, versionId: V(1), versionNo: 1, kind: 'declared', effectiveAt: T }]).map((s) => ({
+      ...s,
+      rootVersionId: s.rootVersionId ?? s.versionId,
+    })),
   });
 }
+
+/** A finding against the person whose chain starts at `root`, recorded while `beside` also stood. */
+const finding = (findingId: string, root: string, beside: string | null, steps: Input['findings'][number]['steps'] = []) => ({
+  findingId,
+  rootVersionId: root,
+  besideRootVersionId: beside,
+  steps,
+});
 
 describe('versionStandsAt — the D6 cutoff (IST start of the certificate day)', () => {
   it('⭐ a change at 23:59:59.999 IST the day BEFORE the death STANDS', () => {
@@ -157,7 +172,7 @@ describe('resolveEffectiveNomineeDeclaration — the disqualified primary (D17(c
   };
 
   it('⭐ rank 1 disqualified ⇒ the survivor is RE-RANKED to rank 1 at 100% (⛔ never a lone {2})', () => {
-    const e = resolve({ ...two, disqualifiedRanks: [1], disqualificationIds: ['f1'] });
+    const e = resolve({ ...two, findings: [finding('f1', V(1), V(2))] });
     expect(e.status).toBe('effective');
     expect(e.entries).toEqual([
       { rank: 1, declaredRank: 2, versionId: V(2), versionNo: 1, effectiveAt: T, splitPct: 100 },
@@ -165,12 +180,13 @@ describe('resolveEffectiveNomineeDeclaration — the disqualified primary (D17(c
   });
 
   it('rank 2 disqualified ⇒ rank 1 alone at 100% (a secondary named at 25% would otherwise be the rest)', () => {
-    const e = resolve({ ...two, disqualifiedRanks: [2], disqualificationIds: ['f2'] });
+    const e = resolve({ ...two, findings: [finding('f2', V(2), V(1))] });
     expect(e.entries.map((x) => [x.rank, x.versionId, x.splitPct])).toEqual([[1, V(1), 100]]);
   });
 
   it('both disqualified ⇒ `empty` (the succession path is the fraud register\'s, ⛔ not 6.20\'s)', () => {
-    expect(resolve({ ...two, disqualifiedRanks: [1, 2], disqualificationIds: ['a', 'b'] }).status).toBe('empty');
+    const e = resolve({ ...two, findings: [finding('a', V(1), V(2)), finding('b', V(2), null)] });
+    expect([e.status, e.emptiedBy]).toEqual(['empty', 'disqualification']);
   });
 });
 
@@ -199,7 +215,7 @@ describe('the token (AC5) — ⛔ never a name', () => {
       projectionRanks: [1, 2],
       versionedRanks: [1, 2],
     };
-    expect(resolve({ ...two, disqualifiedRanks: [2], disqualificationIds: ['f'] }).token).not.toBe(
+    expect(resolve({ ...two, findings: [finding('f', V(2), V(1))] }).token).not.toBe(
       resolve(two).token,
     );
   });
@@ -216,8 +232,10 @@ describe('the token (AC5) — ⛔ never a name', () => {
     const base = { projectionRanks: [1, 2], versionedRanks: [1, 2] };
     expect(resolve({ ...base, standing: [r2, r1] }).token).toBe(resolve({ ...base, standing: [r1, r2] }).token);
     expect(resolve({ ...base, standing: [r2, r1] }).entries.map((e) => e.rank)).toEqual([1, 2]);
-    const x = { ...base, standing: [r1, r2], disqualifiedRanks: [2] };
-    expect(resolve({ ...x, disqualificationIds: ['b', 'a'] }).token).toBe(resolve({ ...x, disqualificationIds: ['a', 'b'] }).token);
+    const x = { ...base, standing: [r1, r2] };
+    const a = finding('a', V(2), V(1));
+    const b = finding('b', V(2), V(1));
+    expect(resolve({ ...x, findings: [b, a] }).token).toBe(resolve({ ...x, findings: [a, b] }).token);
   });
 
   it('⭐ a nominee ADDED or REMOVED moves it ({1} vs {1,2})', () => {
@@ -231,5 +249,116 @@ describe('the token (AC5) — ⛔ never a name', () => {
       versionedRanks: [1, 2],
     });
     expect(two.token).not.toBe(one.token);
+  });
+});
+
+describe('⭐ Story 6.22c — the finding follows the PERSON (DL3, N1; AC2)', () => {
+  const at = (rank: number, v: number, root = v): Standing => ({ rank, versionId: V(v), versionNo: v, kind: 'declared', effectiveAt: T, rootVersionId: V(root) });
+  const both = { projectionRanks: [1, 2], versionedRanks: [1, 2] };
+  const A = 1; // the person found
+  const B = 2; // the honest co-nominee
+  const step = (kind: Input['findings'][number]['steps'][number]['step'], root: number, id = `s-${kind}-${root}`) => ({ stepId: id, step: kind, rootVersionId: V(root) });
+  const F = (steps: Input['findings'][number]['steps'] = [], beside: string | null = V(B)) => finding('f', V(A), beside, steps);
+
+  it('⭐ (i) the ordinary two-nominee case needs ⛔ further act: the co-nominee who stood beside them is ⛔ asked about (TR4, the fifth)', () => {
+    const e = resolve({ ...both, standing: [at(1, A), at(2, B)], findings: [F()] });
+    expect(e.status).toBe('effective');
+    expect(e.entries.map((x) => [x.rank, x.versionId, x.splitPct])).toEqual([[1, V(B), 100]]);
+    expect(e.standing.map((p) => [p.declaredRank, p.disqualifiedByFindingId, p.unansweredFindingIds])).toEqual([
+      [1, 'f', []],
+      [2, null, []],
+    ]);
+    expect([e.foundRootVersionIds, e.liveFindingIds]).toEqual([[V(A)], ['f']]);
+  });
+
+  it('(iii) a CORRECTED version of the person found is still the person found', () => {
+    const e = resolve({ ...both, standing: [at(1, 9, A), at(2, B)], findings: [F()] });
+    expect(e.entries.map((x) => x.versionId)).toEqual([V(B)]);
+  });
+
+  it('⭐⭐ (iv) an EARLIER nominee stands at the same rank after a redetermination ⇒ `person_unconfirmed`, ⛔ dropped and ⛔ paid', () => {
+    const e = resolve({ ...both, standing: [at(1, 7), at(2, B)], findings: [F()] });
+    expect(e.status).toBe('person_unconfirmed');
+    expect(e.entries).toEqual([]);
+    expect(e.standing.find((p) => p.declaredRank === 1)!.unansweredFindingIds).toEqual(['f']);
+    expect(e.standing.find((p) => p.declaredRank === 2)!.unansweredFindingIds).toEqual([]);
+  });
+
+  it('(iv) answered DIFFERENT ⇒ they stand; answered SAME ⇒ disqualified, and the token moves each time', () => {
+    const waiting = resolve({ ...both, standing: [at(1, 7), at(2, B)], findings: [F()] });
+    const different = resolve({ ...both, standing: [at(1, 7), at(2, B)], findings: [F([step('version_different_person', 7)])] });
+    const same = resolve({ ...both, standing: [at(1, 7), at(2, B)], findings: [F([step('version_same_person', 7)])] });
+    expect(different.entries.map((x) => [x.rank, x.versionId, x.splitPct])).toEqual([
+      [1, V(7), 75],
+      [2, V(B), 25],
+    ]);
+    expect(same.entries.map((x) => [x.rank, x.versionId, x.splitPct])).toEqual([[1, V(B), 100]]);
+    expect(new Set([waiting.token, different.token, same.token]).size).toBe(3);
+  });
+
+  it('(iv) a RANK SWAP: the person found stands at rank 2 under another root ⇒ asked about; the one beside them is ⛔', () => {
+    // The member re-declared both, swapped: B's entry is now rank 1 with root 5, the found person's is rank 2 with root 6.
+    const e = resolve({ ...both, standing: [at(1, 5), at(2, 6)], findings: [F()] });
+    expect(e.status).toBe('person_unconfirmed');
+    // ⚠ BOTH are new roots: the system ⛔ decides that rank 1 "is" the honest one (N1).
+    expect(e.standing.map((p) => p.unansweredFindingIds)).toEqual([['f'], ['f']]);
+    const answered = resolve({
+      ...both,
+      standing: [at(1, 5), at(2, 6)],
+      findings: [F([step('version_different_person', 5), step('version_same_person', 6)])],
+    });
+    expect(answered.entries.map((x) => [x.rank, x.versionId, x.splitPct])).toEqual([[1, V(5), 100]]);
+  });
+
+  it('an answer is FOR ONE FINDING: a second finding asks again about the same entry', () => {
+    const second = finding('f2', V(B), null);
+    const e = resolve({
+      ...both,
+      standing: [at(1, 7)],
+      projectionRanks: [1],
+      findings: [F([step('version_different_person', 7)]), second],
+    });
+    expect(e.status).toBe('person_unconfirmed');
+    expect(e.standing[0]!.unansweredFindingIds).toEqual(['f2']);
+  });
+
+  it('⭐ (v) `emptiedBy`: both found, a lone nominee found, and one discarded + the other found are the FINDING; all discarded is the determination', () => {
+    const cause = (over: Parameters<typeof resolve>[0]) => {
+      const e = resolve({ ...both, ...over });
+      return [e.status, e.emptiedBy];
+    };
+    expect(cause({ standing: [at(1, A), at(2, B)], findings: [F(), finding('f2', V(B), null)] })).toEqual(['empty', 'disqualification']);
+    expect(cause({ standing: [at(1, A)], findings: [F([], null)] })).toEqual(['empty', 'disqualification']);
+    expect(cause({ standing: [] })).toEqual(['empty', 'determination']);
+    // Rank 2 discarded, rank 1 found.
+    expect(cause({ standing: [at(1, A)], findings: [F()] })).toEqual(['empty', 'disqualification']);
+    // ⭐ A finding exists, but the determination alone removed everybody: ⛔ the succession route (TR3).
+    expect(cause({ standing: [], findings: [F()] })).toEqual(['empty', 'determination']);
+    expect(resolve().emptiedBy).toBeNull();
+  });
+
+  it('⭐ a SET-ASIDE finding is ignored: the person stands again with their share, and the PRE-FINDING token does ⛔ come back', () => {
+    const before = resolve({ ...both, standing: [at(1, A), at(2, B)] });
+    const after = resolve({ ...both, standing: [at(1, A), at(2, B)], findings: [F([step('review_set_aside', A)])] });
+    expect(after.entries).toEqual(before.entries);
+    expect([after.liveFindingIds, after.foundRootVersionIds]).toEqual([[], []]);
+    expect(after.token).not.toBe(before.token);
+  });
+
+  it('a review sets aside the SAME-PERSON answer only for the person it added; at the finding\'s own person it ends the whole finding', () => {
+    const extended = [step('version_same_person', 7)];
+    const onlyAdded = resolve({ ...both, standing: [at(1, 7), at(2, B)], findings: [F([...extended, step('review_set_aside', 7)])] });
+    expect(onlyAdded.status).toBe('effective');
+    expect(onlyAdded.entries.map((x) => x.versionId)).toEqual([V(7), V(B)]);
+    expect([onlyAdded.liveFindingIds, onlyAdded.foundRootVersionIds]).toEqual([['f'], [V(A)]]);
+    const whole = resolve({ ...both, standing: [at(1, 7), at(2, B)], findings: [F([...extended, step('review_set_aside', A)])] });
+    expect(whole.entries.map((x) => x.versionId)).toEqual([V(7), V(B)]);
+    expect(whole.liveFindingIds).toEqual([]);
+  });
+
+  it('⭐ a claim with ⛔ finding keeps the EXACT token it had before Story 6.22c (a name check on file stays current)', () => {
+    // Computed at `a4e6ae200`, before this story touched the accessor.
+    expect(resolve().token).toBe('583f5b20f95bd7f51ff2d08908d62997');
+    expect(resolve({ determinationId: null, versionHeads: ['1:1'] }).token).toBe('d9006aba84b83e2be4837b56d28dffd8');
   });
 });

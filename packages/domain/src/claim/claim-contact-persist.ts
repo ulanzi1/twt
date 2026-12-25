@@ -41,6 +41,7 @@ import {
 import {
   claimantLinkCountsFor,
   evaluateClaimContact,
+  offerableProjectedNominees,
   readClaimContact,
   readClaimContactAgreementState,
   readVersionChainIndex,
@@ -48,7 +49,7 @@ import {
 } from './claim-contact-check.js';
 import { agreementOnFileNamesWhatsapp } from './claim-contact-whatsapp-basis.js';
 import { ClaimContactWriteRefusedError, NOMINEE_BANK_COLLECTABLE_STATES } from './errors.js';
-import { getEffectiveNomineeDeclaration } from './nominee-effective.js';
+import { getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
 import { getClaimCase, lockClaimCase } from './read.js';
 import { TRUSTEE_ROUTABLE_STATES } from './state-trustee-decision-persist.js';
 
@@ -178,10 +179,11 @@ export async function writeClaimContact(db: Db, input: WriteClaimContactInput): 
 
   // (2) What the write may bind to (W1 / W2) and what is stored.
   const effective = await getEffectiveNomineeDeclaration(db, input.pariwarId, input.claimCaseId);
-  const isEffective = effective.status === 'effective';
+  const isEffective = payeeOfDeclaration(effective.status) === 'nominees';
   const effectiveIds = effective.entries.map((e) => e.versionId as string);
-  const projected = await getProjectedNomineeVersions(db, input.pariwarId, deceased);
   const index = await readVersionChainIndex(db, input.pariwarId, deceased);
+  // ⛔ The person a finding names is ⛔ offered, on either surface (Story 6.22c AC8).
+  const projected = offerableProjectedNominees(effective, await getProjectedNomineeVersions(db, input.pariwarId, deceased), index);
   const snapshot = await readClaimContact(db, input.pariwarId, input.claimCaseId);
   const stored = snapshot.contact;
 
@@ -567,11 +569,14 @@ export async function readClaimContactPresence(
   if (!claimRow) return null;
   const deceased = claimRow.deceasedMemberId as MemberId;
   const effective = await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId);
-  const isEffective = effective.status === 'effective';
+  const isEffective = payeeOfDeclaration(effective.status) === 'nominees';
+  const index = await readVersionChainIndex(db, pariwarId, deceased);
   const allowed: { rank: 1 | 2; versionId: string }[] = isEffective
     ? effective.entries.map((e) => ({ rank: e.rank, versionId: e.versionId as string }))
-    : (await getProjectedNomineeVersions(db, pariwarId, deceased)).map((p) => ({ rank: p.rank, versionId: p.versionId as string }));
-  const index = await readVersionChainIndex(db, pariwarId, deceased);
+    : offerableProjectedNominees(effective, await getProjectedNomineeVersions(db, pariwarId, deceased), index).map((p) => ({
+        rank: p.rank,
+        versionId: p.versionId as string,
+      }));
   const snapshot = await readClaimContact(db, pariwarId, claimCaseId);
   const contact = snapshot.contact;
   const agreement: ClaimContactPresence['agreement'] =

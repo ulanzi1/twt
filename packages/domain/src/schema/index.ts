@@ -222,6 +222,8 @@ export * from './claim_death_certificate_reviews.js';
 // Story 6.22 (0197) — the fraud register's investigation record: one append-only row per step of one claim's
 // investigation (the helpline operator's flag; the District Admin's innocent / guilty finding). Tenant-isolated.
 export * from './claim_fraud_investigation_steps.js';
+// Story 6.22c (DL2) — the investigation of a NOMINEE: one append-only row per step (migration 0254).
+export * from './claim_nominee_investigation_steps.js';
 // Story 6.22d (0241) — the fraud register's BAN record: the ban (one per guilty finding, written in its ORIGIN Pariwar), its
 // append-only steps (referred → imposed | declined → lifted) and its keys (the memberships the ban ended + a mobile FLAG). Read
 // in the origin Pariwar OR in a Pariwar one of its keys names; written in the origin only.

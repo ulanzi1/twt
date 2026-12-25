@@ -12,7 +12,7 @@ import { isDeathReportStanding, isNomineeDeclarationLocked } from '../../../src/
 import { claimId as toClaimId, memberId as toMemberId, type MemberId } from '../../../src/ids/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, PARIWAR_B, enterAppScope, seedClaim } from '../_helpers.js';
+import { PARIWAR_A, PARIWAR_B, enterAppScope, seedClaim, seedNomineeDeclaration } from '../_helpers.js';
 
 type Tx = ReturnType<typeof getTx>['tx'];
 
@@ -95,12 +95,15 @@ describe.skipIf(!hasDatabase)('Story 6.38 — isDeathReportStanding (:5433)', { 
     const { client, tx } = getTx();
     const mid = toMemberId(randomUUID());
     const cid = await seedClaim(tx, PARIWAR_A, { deceasedMemberId: mid, currentState: 'denied' });
+    const [version] = await seedNomineeDeclaration(tx, PARIWAR_A, mid);
     await tx.insert(schema.claimNomineeFindings).values({
       findingId: randomUUID() as never,
       claimCaseId: toClaimId(cid),
       pariwarId: PARIWAR_A,
       kind: 'nominee_disqualified',
       rank: 1,
+      nomineeVersionId: version!.versionId,
+      nomineeRootVersionId: version!.versionId,
       recordedByActorId: 'investigator',
       recordedByDisplay: 'Investigator',
     });

@@ -307,6 +307,8 @@ describe.skipIf(!hasDatabase)('migration 0119 — nominee declaration history: R
       pariwarId: PARIWAR_A,
       kind: 'nominee_disqualified' as const,
       rank: 1,
+      nomineeVersionId: versionId,
+      nomineeRootVersionId: versionId,
       recordedByActorId: randomUUID(),
       recordedByDisplay: 'Investigator',
       ...over,
@@ -358,7 +360,7 @@ describe.skipIf(!hasDatabase)('migration 0119 — nominee declaration history: R
     expect(values).toEqual(['correction', 'member']);
   });
 
-  it('⭐ family 5 — ONE mark per version per determination (the items PK) and ONE disqualification per rank (23505)', async () => {
+  it('⭐ family 5 — ONE mark per version per determination (the items PK, 23505); a SECOND disqualification of one person is legal at the table (Story 6.22c, 0253)', async () => {
     const { tx, client, claimCaseId, versionId, determinationId } = await seedAllFive();
     await client.query('SAVEPOINT pk');
     await expect(
@@ -372,11 +374,15 @@ describe.skipIf(!hasDatabase)('migration 0119 — nominee declaration history: R
         pariwarId: PARIWAR_A,
         kind: 'nominee_disqualified',
         rank: 2,
+        nomineeVersionId: versionId,
+        nomineeRootVersionId: versionId,
         recordedByActorId: randomUUID(),
         recordedByDisplay: 'Investigator',
       });
+    // ⚠ CHANGED by Story 6.22c (DL3): 0119's per-rank unique index is dropped and ⛔ replaced — after a review sets a finding aside a second
+    // one is legal (`2026-12-25-649` Q1 (c) A). The writer refuses one for a person who already has a LIVE finding, under the claim lock.
     await dq();
-    await expect(dq()).rejects.toSatisfy((err: unknown) => pgCode(err) === '23505');
+    await dq();
   });
 
   it('⭐⭐ migration 0121 — a determination\'s SUPERSESSION is ONE-WAY: never revived, never re-stamped (23000); the RTBF scrub still works', async () => {

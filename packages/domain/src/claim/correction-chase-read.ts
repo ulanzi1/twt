@@ -70,7 +70,7 @@ import {
   correctionRunDay,
   istDateOf,
 } from './correction-schedule.js';
-import { getEffectiveNomineeDeclaration } from './nominee-effective.js';
+import { getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
 import { resolveClaimCorrectionState } from './state-trustee-decision-persist.js';
 
 export type CorrectionPersonStatus = 'reached' | 'dead' | 'unreachable' | 'not_yet';
@@ -249,7 +249,7 @@ async function readEffectiveNomineeRanks(
   claimCaseId: ClaimId,
 ): Promise<Map<string, 1 | 2>> {
   const effective = await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId);
-  if (effective.status !== 'effective') return new Map();
+  if (payeeOfDeclaration(effective.status) !== 'nominees') return new Map();
   const index = await readVersionChainIndex(db, pariwarId, effective.deceasedMemberId);
   return new Map(effective.entries.map((e) => [nomineePersonKey(e.versionId as string, index), e.rank] as const));
 }

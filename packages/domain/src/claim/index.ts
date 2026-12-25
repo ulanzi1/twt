@@ -62,6 +62,8 @@ export * from './nominee-name-check-persist.js';
 // D6 cutoff (D5), and the District Admin's DETERMINATION writer (D4). ⛔ `nominee-effective.ts` never
 // imports `events.ts` (T5(b)).
 export * from './nominee-lock.js';
+export * from './nominee-person.js';
+export * from './nominee-vote-undo.js';
 export * from './death-report.js';
 export * from './death-report-lock.js';
 export * from './intake-door.js';

@@ -56,7 +56,7 @@ import { insertMemberPosting } from '../../../src/member/posting.js';
 import { memberModerationActions } from '../../../src/schema/member_moderation_actions.js';
 import type { MemberLifecycleState } from '../../../src/schema/members.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { enterAppScope, seedMember } from '../_helpers.js';
+import { enterAppScope, seedMember, seedNomineeDeclaration } from '../_helpers.js';
 import { seedWorkplaceList } from '../member/_workplace-fixtures.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -972,10 +972,12 @@ describe.skipIf(!hasDatabase)('Story 6.36 — the workplace_named_v1 snapshot (A
       const w = await world();
       const dead = await member(w.p);
       const earlier = await fileClaim(w.p, dead, { createdAt: EARLIER, state: 'denied' });
+      const [version] = await seedNomineeDeclaration(getTx().tx, w.p, dead, { ensureMember: false });
       await client.query(
-        `INSERT INTO claim_nominee_findings (finding_id, claim_case_id, pariwar_id, kind, rank, recorded_by_actor_id, recorded_by_display)
-         VALUES (gen_random_uuid(), $1, $2, 'nominee_disqualified', 1, 'seed', 'Seed Investigator')`,
-        [earlier, w.p],
+        `INSERT INTO claim_nominee_findings (finding_id, claim_case_id, pariwar_id, kind, rank, nominee_version_id, nominee_root_version_id,
+                                             recorded_by_actor_id, recorded_by_display)
+         VALUES (gen_random_uuid(), $1, $2, 'nominee_disqualified', 1, $3, $3, 'seed', 'Seed Investigator')`,
+        [earlier, w.p, version!.versionId],
       );
       const now = await fileClaim(w.p, dead);
       expect((await anchor(w.p, dead, now)).filingDate).toBe('2026-03-01');

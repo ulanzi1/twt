@@ -139,6 +139,13 @@ describe('ClaimNomineeNameCheckedPayloadSchema (the 32nd claim event)', () => {
     // ⭐⭐ AMENDED BY STORY 6.22f (DL2, DL12; `2026-12-25-635`, `-639`) — ⛔ NOT LOOSENED, the same way: 6.22f mints TWO identity
     // annotations (the flag closed as "the death is real", and that doubt opened again), named in a NINTH frozen literal.
     const STORY_6_22F_CLAIM_EVENTS: readonly string[] = ['claim.fraud_flag_closed', 'claim.fraud_flag_reopened'];
+    // ⭐⭐ AMENDED BY STORY 6.22c (DL5; `2026-12-25-648`) — ⛔ NOT LOOSENED, the same way: 6.22c mints THREE events that take a claim
+    // back from the final vote (identity everywhere else), named in a TENTH frozen literal.
+    const STORY_6_22C_CLAIM_EVENTS: readonly string[] = [
+      'claim.nominee_disqualified',
+      'claim.nominee_same_person_recorded',
+      'claim.succession_authorisation_withdrawn',
+    ];
     const live = [...CLAIM_EVENT_TYPES] as string[];
 
     // ⭐ ADDED — exactly one, and it is the one AC3 names.
@@ -153,7 +160,8 @@ describe('ClaimNomineeNameCheckedPayloadSchema (the 32nd claim event)', () => {
           !STORY_6_22_CLAIM_EVENTS.includes(t) &&
           !STORY_6_39_CLAIM_EVENTS.includes(t) &&
           !STORY_6_39A_CLAIM_EVENTS.includes(t) &&
-          !STORY_6_22F_CLAIM_EVENTS.includes(t),
+          !STORY_6_22F_CLAIM_EVENTS.includes(t) &&
+          !STORY_6_22C_CLAIM_EVENTS.includes(t),
       ),
     ).toEqual(['claim.nominee_name_checked']);
     // Story 6.20 — its additions are EXACTLY its two, and both are live (a dropped one fails here too).

@@ -109,6 +109,21 @@ function requireIdentityTransition<T extends z.ZodRawShape>(shape: T) {
   });
 }
 
+/**
+ * Story 6.22c (DL5) — the ONE transition its three events may name besides identity: a claim past the final vote goes back to be approved
+ * again. Anything else in the two audit fields is a caller defect.
+ */
+function requireIdentityOrStepBack<T extends z.ZodRawShape>(shape: T) {
+  return z.object(shape).strict().refine(
+    (data) =>
+      data.from_state === 'state_trustee_approved' ? data.to_state === 'verifier_approved' : data.from_state === data.to_state,
+    {
+      message: 'payload must be an identity transition, or state_trustee_approved → verifier_approved',
+      path: ['to_state'],
+    },
+  );
+}
+
 // ── Intake + convergence ──────────────────────────────────────────────────────
 
 /**
@@ -812,6 +827,43 @@ export const ClaimMemberFoundGuiltyPayloadSchema = requireIdentityTransition({
   deceased_member_id: z.string().uuid(),
 });
 
+// ── Story 6.22c — a nominee who took part in a fraud (THREE events; the machine's one edge backwards) ─────────────────
+
+/**
+ * A finding that ONE nominee took part in a fraud (`2026-09-21-240` cl. 4; `2026-12-25-649` Q1, Q7). The 44th claim event. Written on the
+ * claim the finding was recorded on AND on every other claim of the death it moves (DL16) — `recorded_on_claim_case_id` says which.
+ * ⭐ In `state_trustee_approved` it moves the claim to `verifier_approved` (DL5); from every other state it is an identity annotation.
+ * ⛔ A MEMBER finding (N4): ⛔ release, ⛔ freeze, ⛔ close. ⛔ No PII: ids only — ⛔ note, ⛔ name, ⛔ the reason read out.
+ */
+export const ClaimNomineeDisqualifiedPayloadSchema = requireIdentityOrStepBack({
+  ...auditShape,
+  finding_id: z.string().uuid(),
+  nominee_version_id: z.string().uuid(),
+  recorded_on_claim_case_id: z.string().uuid(),
+});
+
+/**
+ * A District Admin said that another declaration entry names the person FOUND (`-649` Q1 (b)): the finding now reaches them. The 45th claim
+ * event; the same transition rule as `claim.nominee_disqualified`. ⛔ No PII: ids only.
+ */
+export const ClaimNomineeSamePersonRecordedPayloadSchema = requireIdentityOrStepBack({
+  ...auditShape,
+  step_id: z.string().uuid(),
+  finding_id: z.string().uuid(),
+  nominee_version_id: z.string().uuid(),
+  recorded_on_claim_case_id: z.string().uuid(),
+});
+
+/**
+ * A trustee took back their agreement to pay a person who proved succession (`-649` Q4 (d) A). The 46th claim event; the same transition rule.
+ * ⛔ No PII: the record's id only.
+ */
+export const ClaimSuccessionAuthorisationWithdrawnPayloadSchema = requireIdentityOrStepBack({
+  ...auditShape,
+  succession_claim_id: z.string().uuid(),
+  recorded_on_claim_case_id: z.string().uuid(),
+});
+
 // ── Story 6.21a — the death certificate's clear-date rule (ONE identity annotation) ───────────────
 
 /**
@@ -921,7 +973,10 @@ export const ClaimFeeBankDateRecordedPayloadSchema = requireIdentityTransition({
 // the finance officer's bank date for a joining fee recorded after the death. The gate reads the record ROW, ⛔ the event.
 // Story 6.22f adds the 42nd and 43rd — `claim.fraud_flag_closed` (DL2) and `claim.fraud_flag_reopened` (DL12), both IDENTITY
 // annotations with a no-op reducer: the flag closed as "the death is real" (⛔ a finding), and that doubt opened again, once. The
-// approval gate reads the STEP rows, ⛔ the events.)
+// approval gate reads the STEP rows, ⛔ the events.
+// Story 6.22c adds the 44th to the 46th — `claim.nominee_disqualified`, `claim.nominee_same_person_recorded` and
+// `claim.succession_authorisation_withdrawn` (DL5): identity from every state but `state_trustee_approved`, which each moves back to
+// `verifier_approved` — the machine's ONE edge backwards.)
 
 export const CLAIM_EVENT_TYPES = [
   'claim.intake_initiated',
@@ -940,6 +995,9 @@ export const CLAIM_EVENT_TYPES = [
   'claim.fraud_flag_closed',
   'claim.fraud_flag_reopened',
   'claim.member_found_guilty',
+  'claim.nominee_disqualified',
+  'claim.nominee_same_person_recorded',
+  'claim.succession_authorisation_withdrawn',
   'claim.death_certificate_reviewed',
   'claim.membership_checked',
   'claim.fee_bank_date_recorded',
@@ -969,11 +1027,19 @@ export const CLAIM_EVENT_TYPES = [
   'claim.closed',
 ] as const;
 
-/** The dotted `claim.*` event-type literal union (the 43 claim events). */
+/** The dotted `claim.*` event-type literal union (the 46 claim events). */
 export type ClaimEventType = (typeof CLAIM_EVENT_TYPES)[number];
 
+/** Story 6.22c DL5 — the events that take a claim back from the final vote. The reducer and the undo writer both read THIS list. */
+export const CLAIM_STEPS_BACK_EVENT_TYPES = [
+  'claim.nominee_disqualified',
+  'claim.nominee_same_person_recorded',
+  'claim.succession_authorisation_withdrawn',
+] as const satisfies readonly ClaimEventType[];
+export type ClaimStepsBackEventType = (typeof CLAIM_STEPS_BACK_EVENT_TYPES)[number];
+
 /**
- * type → payload-schema map. The ONE place the 43 events bind to their schemas;
+ * type → payload-schema map. The ONE place the 46 events bind to their schemas;
  * `EVENT_TYPE_REGISTRY` (packages/events) and the projector both consume it. The
  * `satisfies` keeps it exhaustive — adding a `ClaimEventType` without a schema is a
  * compile error.
@@ -995,6 +1061,9 @@ export const CLAIM_EVENT_PAYLOAD_SCHEMAS = {
   'claim.fraud_flag_closed': ClaimFraudFlagClosedPayloadSchema,
   'claim.fraud_flag_reopened': ClaimFraudFlagReopenedPayloadSchema,
   'claim.member_found_guilty': ClaimMemberFoundGuiltyPayloadSchema,
+  'claim.nominee_disqualified': ClaimNomineeDisqualifiedPayloadSchema,
+  'claim.nominee_same_person_recorded': ClaimNomineeSamePersonRecordedPayloadSchema,
+  'claim.succession_authorisation_withdrawn': ClaimSuccessionAuthorisationWithdrawnPayloadSchema,
   'claim.death_certificate_reviewed': ClaimDeathCertificateReviewedPayloadSchema,
   'claim.membership_checked': ClaimMembershipCheckedPayloadSchema,
   'claim.fee_bank_date_recorded': ClaimFeeBankDateRecordedPayloadSchema,

@@ -6,15 +6,23 @@
 //   · the FINDING — `claim.record_fraud_finding` at the deceased's SERVER-DERIVED district (`resolveNomineeNameCheckDistrict()`),
 //     then a FRESH step-up (`FRAUD_FINDING_STEP_UP_CONTEXT`, the ONE constant the admin caller imports) — AFTER the permission
 //     hook, so an unauthorized actor never reaches step-up;
-//   · the console read — `claim.verify` at the district (the console's own key); the work-list — `claim.record_fraud_finding`
-//     gated at the caller's own scope (`resolveQueueScopeStash`), each ROW then checked at its district in the handler.
+//   · ⭐ Story 6.22f — the CLOSE as "the death is real": `claim.close_fraud_flag` at that district, then its OWN fresh step-up; the
+//     one-time RE-OPEN: the finding's key, then its own;
+//   · the investigation read — `claim.verify` at the district (the console's own key), or the close key for a viewer without it (a
+//     Pariwar Admin, who closes from the work-list); the work-list — `claim.close_fraud_flag` (every finding-key role holds it) gated at
+//     the caller's own scope (`resolveQueueScopeStash`), each ROW then checked at its district in the handler.
 
 import {
   FRAUD_FINDING_STEP_UP_CONTEXT,
+  FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT,
+  FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT,
   FraudFindingRequest,
   FraudFindingResponse,
+  FraudFlagCloseResponse,
+  FraudFlagReopenResponse,
   FraudFlagRequest,
   FraudFlagResponse,
+  FraudFlagStepRequest,
   FraudInvestigationResponse,
   MemberFraudClaimsResponse,
   OpenFraudInvestigationsResponse,
@@ -27,10 +35,11 @@ import { z } from 'zod';
 import type { AppDeps } from '../../context.js';
 import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js';
 import { requireAdminSession } from '../auth/shared/session-guard.js';
-import { requirePermissionHook } from '../rbac/index.js';
+import { holdsPermission, requirePermissionHook } from '../rbac/index.js';
 import { requireStepUp } from '../step-up/gate.js';
 import {
   FRAUD_FINDING_KEY,
+  FRAUD_FLAG_CLOSE_KEY,
   FRAUD_FLAG_KEY,
   FRAUD_INVESTIGATION_READ_KEY,
   createFraudInvestigationHandlers,
@@ -55,9 +64,20 @@ export function registerFraudInvestigationRoutes(app: FastifyInstance, deps: App
   const canFlag = requirePermissionHook(deps, FRAUD_FLAG_KEY, { dimension: 'pariwar' });
   const canFind = requirePermissionHook(deps, FRAUD_FINDING_KEY, { dimension: 'district', resolveValue: districtFromStash });
   const findingStepUp = requireStepUp(deps, FRAUD_FINDING_STEP_UP_CONTEXT);
-  const canRead = requirePermissionHook(deps, FRAUD_INVESTIGATION_READ_KEY, { dimension: 'district', resolveValue: districtFromStash });
-  const resolveWorkListScope = resolveQueueScopeStash(FRAUD_FINDING_KEY);
-  const canReadWorkList = requirePermissionHook(deps, FRAUD_FINDING_KEY, {
+  const canClose = requirePermissionHook(deps, FRAUD_FLAG_CLOSE_KEY, { dimension: 'district', resolveValue: districtFromStash });
+  const closeStepUp = requireStepUp(deps, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+  const reopenStepUp = requireStepUp(deps, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
+  const canReadInConsole = requirePermissionHook(deps, FRAUD_INVESTIGATION_READ_KEY, { dimension: 'district', resolveValue: districtFromStash });
+  // ⭐ Story 6.22f — the read admits EITHER key: the one the caller holds chooses the hook (`holdsPermission` — 14.1a's precedent), so each keeps
+  // its own fail-closed check and audited denial, and ⛔ denial is recorded for a key the caller did not need. With neither: the console's.
+  const holdsConsoleKey = holdsPermission(FRAUD_INVESTIGATION_READ_KEY, { dimension: 'district', resolveValue: districtFromStash });
+  const holdsCloseKey = holdsPermission(FRAUD_FLAG_CLOSE_KEY, { dimension: 'district', resolveValue: districtFromStash });
+  const canRead = async function preHandler(request: FastifyRequest, reply: unknown): Promise<void> {
+    const viaClose = !(await holdsConsoleKey(request)) && (await holdsCloseKey(request));
+    await ((viaClose ? canClose : canReadInConsole) as (req: FastifyRequest, rep: unknown) => Promise<void>)(request, reply);
+  };
+  const resolveWorkListScope = resolveQueueScopeStash(FRAUD_FLAG_CLOSE_KEY);
+  const canReadWorkList = requirePermissionHook(deps, FRAUD_FLAG_CLOSE_KEY, {
     dimension: 'district',
     resolveDimension: (request: FastifyRequest): rbac.ScopeDimension => request.nomineeNameCheckQueueScope?.dimension ?? 'district',
     resolveValue: (request: FastifyRequest): string | null => request.nomineeNameCheckQueueScope?.value ?? null,
@@ -103,7 +123,27 @@ export function registerFraudInvestigationRoutes(app: FastifyInstance, deps: App
     h.getInvestigation,
   );
 
-  // (e) DL10 (iv) — the District Admin's work-list.
+  // (f) Story 6.22f DL3 — close the flag as "the death is real", behind its own fresh step-up.
+  r.post(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/fraud-investigation/close',
+    {
+      schema: { params: ClaimParam, body: FraudFlagStepRequest, response: { 200: FraudFlagCloseResponse, 201: FraudFlagCloseResponse }, tags: [TAG] },
+      preHandler: [adminSession, scope, resolveDistrict, canClose, closeStepUp],
+    },
+    h.postClose,
+  );
+
+  // (g) Story 6.22f DL12 — open that doubt again, once, behind its own fresh step-up.
+  r.post(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/fraud-investigation/reopen',
+    {
+      schema: { params: ClaimParam, body: FraudFlagStepRequest, response: { 200: FraudFlagReopenResponse, 201: FraudFlagReopenResponse }, tags: [TAG] },
+      preHandler: [adminSession, scope, resolveDistrict, canFind, reopenStepUp],
+    },
+    h.postReopen,
+  );
+
+  // (e) DL10 (iv) — the work-list.
   r.get(
     '/api/v1/p/:pariwarId/admin/fraud-investigations',
     {

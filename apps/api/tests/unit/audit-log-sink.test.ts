@@ -90,6 +90,9 @@ describe('authEventToAuditInput', () => {
       'admin_claim.fraud_flagged', 'admin_claim.fraud_flag_rejected',
       'admin_claim.fraud_finding_recorded', 'admin_claim.fraud_finding_rejected',
       'admin_claim.fraud_notes_read', 'admin_claim.fraud_claims_read',
+      // Story 6.22f — the close as "the death is real" and the one-time re-open.
+      'admin_claim.fraud_flag_closed', 'admin_claim.fraud_flag_close_rejected',
+      'admin_claim.fraud_flag_reopened', 'admin_claim.fraud_flag_reopen_rejected',
       // Story 6.22d (AC9) — the fraud register's member ban.
       'admin_fraud_ban.referred', 'admin_fraud_ban.refer_rejected',
       'admin_fraud_ban.imposed', 'admin_fraud_ban.impose_rejected',

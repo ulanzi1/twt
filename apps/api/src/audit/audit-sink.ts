@@ -652,6 +652,8 @@ export type AuthAuditEventType =
   // (⛔ never a note, ⛔ never a name — N6). Every refusal is its `_rejected` line with the reason code.
   //   fraud_flagged / fraud_flag_rejected — the helpline operator's flag (`claim.flag_fraud`).
   //   fraud_finding_recorded / fraud_finding_rejected — the District Admin's finding (`claim.record_fraud_finding`, step-up).
+  //   fraud_flag_closed / fraud_flag_close_rejected — the flag closed as "the death is real" (Story 6.22f; `claim.close_fraud_flag`, step-up).
+  //   fraud_flag_reopened / fraud_flag_reopen_rejected — that doubt opened again, once (Story 6.22f; the finding's key, its own step-up).
   //   fraud_notes_read — the console read DECRYPTED the investigation's notes (a holder of the finding key).
   //   fraud_claims_read — the helpline's per-member list of EVERY claim naming the member (code review 2026-11-02, RB9: the 6.21b
   //   `claims_read` precedent; ids and counts only).
@@ -659,6 +661,10 @@ export type AuthAuditEventType =
   | 'admin_claim.fraud_flag_rejected'
   | 'admin_claim.fraud_finding_recorded'
   | 'admin_claim.fraud_finding_rejected'
+  | 'admin_claim.fraud_flag_closed'
+  | 'admin_claim.fraud_flag_close_rejected'
+  | 'admin_claim.fraud_flag_reopened'
+  | 'admin_claim.fraud_flag_reopen_rejected'
   | 'admin_claim.fraud_notes_read'
   | 'admin_claim.fraud_claims_read'
   // ── Story 6.22d (AC9) — the fraud register's member ban. ids, the step, counts and reason codes ONLY (⛔ never the reasons, ⛔ never

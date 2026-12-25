@@ -6,6 +6,8 @@
 // ⛔ never a denial — and passes once a check passes. Then the deny reason's guard (DL9) on the two routes that take it.
 // A quiet world (⛔ no warnings) is made to WAIT by SUPERSEDING its live check (the writer's own stamp — a superseded
 // check counts for ⛔ nothing), and given each wait reason by a RAW check row (`seedMembershipCheck`).
+// ⭐ Story 6.22f (AC1) — the same routes, and `resolve_escalation`, WAIT for an OPEN fraud flag: 409 `<prefix>.fraud_flag_closure_required`
+// `{ reason: 'flag_open' }` (the last describe — this file owns the harness that reaches every approval route).
 
 import { randomUUID } from 'node:crypto';
 
@@ -399,5 +401,114 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
     await voidCheck(w.claimCaseId);
     expect((await cycleDecision(pa, w, { action: 'deny', reason_code: 'documents_insufficient', rationale: 'Insufficient.' })).statusCode).toBe(201);
     expect(await stateOf(w.claimCaseId)).toBe('denied');
+  });
+
+  // ── ⭐ Story 6.22f (AC1, AC14) — the FRAUD FLAG's wait on every approval route ─────────────────────────────────────
+
+  describe('Story 6.22f — an OPEN fraud flag holds every approval ROUTE (409, ⛔ 500, ⛔ a denial)', () => {
+    const flagged = (w: World) =>
+      inScope(w.pariwarId, (s) =>
+        claim.flagClaimForFraudInvestigation(s.client, {
+          claimCaseId: ids.claimId(w.claimCaseId), pariwarId: ids.pariwarId(w.pariwarId), stepId: ids.claimFraudInvestigationStepId(randomUUID()),
+          noteCiphertext: 'enc:v1:n', actorId: randomUUID(), actorDisplay: 'Helpline Operator', actor: 'operator',
+        }),
+      );
+    function expectFlagWaits(res: { statusCode: number; body: string }, prefix: string): void {
+      expect(res.statusCode, res.body).toBe(409);
+      expect(errOf(res.body)).toMatchObject({
+        code: `${prefix}.fraud_flag_closure_required`,
+        message: 'Waiting — a District Admin must record a finding or confirm the death is real.',
+        details: { reason: 'flag_open' },
+      });
+    }
+
+    it('the verifier decision waits and the claim does ⛔ move; a claim ALSO missing its membership check answers THAT first; a DENY goes through', async () => {
+      const w = await seedWorld();
+      const da = await staff(w.pariwarId, 'district_admin');
+      await flagged(w);
+      expectFlagWaits(await daApprove(da, w), 'verifier_decision');
+      expect(await stateOf(w.claimCaseId)).toBe('verification_in_progress');
+      await voidCheck(w.claimCaseId);
+      expectWaits(await daApprove(da, w), 'verifier_decision', 'not_checked');
+      expect((await daDecision(da, w, { outcome: 'denied', reason_code: 'other', rationale: 'No.' })).statusCode).toBe(201);
+    });
+
+    it('the final vote waits; and `resolve_escalation` → approved waits with the escalation still live, while → denied goes through', async () => {
+      const w = await seedWorld();
+      const da = await staff(w.pariwarId, 'district_admin');
+      expect((await daApprove(da, w)).statusCode).toBe(201);
+      await flagged(w);
+      const pa = await staff(w.pariwarId, 'pariwar_admin');
+      expectFlagWaits(await cycleDecision(pa, w, { action: 'approve' }), 'cycle_freeze');
+      expect(await stateOf(w.claimCaseId)).toBe('verifier_approved');
+
+      const e = await seedWorld();
+      const eda = await staff(e.pariwarId, 'district_admin');
+      expect((await daDecision(eda, e, { outcome: 'escalated', reason_code: 'r9_routed_to_voting', rationale: 'Please decide.' })).statusCode).toBe(201);
+      await flagged(e);
+      const epa = await staff(e.pariwarId, 'pariwar_admin');
+      expectFlagWaits(await cycleDecision(epa, e, { action: 'resolve_escalation', escalation_outcome: 'approved', rationale: 'Fine.' }), 'cycle_freeze');
+      const live = await td.pool.query(`SELECT 1 FROM claim_verifier_decisions WHERE claim_case_id = $1 AND outcome = 'escalated' AND superseded_at IS NULL`, [e.claimCaseId]);
+      expect(live.rowCount).toBe(1);
+      const denied = await cycleDecision(epa, e, { action: 'resolve_escalation', escalation_outcome: 'denied', reason_code: 'other', rationale: 'No.' });
+      expect(denied.statusCode, denied.body).toBe(201);
+    });
+
+    it('R9 finalize waits', async () => {
+      const w = await seedWorld();
+      await td.pool.query(
+        `INSERT INTO clause_versions (clause_version_id, clause_id, pariwar_id, version, effective_date, payload, benefit_mechanism)
+         VALUES (gen_random_uuid(), $1, $2, 1, now(), $3, 'pool')`,
+        [R9_CLAUSE, w.pariwarId, JSON.stringify({ rule_code: 'R9', voting_required: true, majority_required: true, on_pass: 'route_r9_voting' })],
+      );
+      await td.pool.query(
+        `INSERT INTO claim_state_trustee_decisions (claim_case_id, pariwar_id, phase, outcome, reason_code, actor_id, actor_display)
+         VALUES ($1, $2, 'routing', 'routed_to_r9', 'r9_special_case', $3, 'Router')`,
+        [w.claimCaseId, w.pariwarId, randomUUID()],
+      );
+      const pa = await staff(w.pariwarId, 'pariwar_admin');
+      const r9 = `/api/v1/p/${w.pariwarId}/admin/r9-voting/${w.claimCaseId}`;
+      expect((await pa.client.inject({ method: 'POST', url: `${r9}/open`, payload: { clause_id: R9_CLAUSE, panel_actor_ids: [pa.userId] } })).statusCode).toBe(201);
+      expect((await pa.client.inject({ method: 'POST', url: `${r9}/vote`, payload: { vote: 'approve', rationale: 'yes' } })).statusCode).toBe(201);
+      await flagged(w);
+      expect((await pa.client.inject({ method: 'POST', url: '/api/v1/auth/step-up/request', payload: { actionContext: 'r9_finalize' } })).statusCode).toBe(200);
+      expect((await pa.client.inject({ method: 'POST', url: '/api/v1/auth/step-up/verify', payload: { otp: adminStepUp.last?.code as string } })).statusCode).toBe(200);
+      expectFlagWaits(await pa.client.inject({ method: 'POST', url: `${r9}/finalize`, payload: {} }), 'r9_voting');
+    });
+
+    it('the two closure approvals wait: "no correction needed" and the Super Admin\'s escalation decision', async () => {
+      const w = await returned('family');
+      await inScope(w.pariwarId, (s) =>
+        claim.recordNoCorrectionNeeded(s.client, {
+          pariwarId: ids.pariwarId(w.pariwarId), claimCaseId: ids.claimId(w.claimCaseId), actorId: w.da.userId,
+          actorDisplay: 'Anita (District Admin)', now: new Date(), markNoteCiphertext: 'enc:v1:m', noteCiphertext: 'enc:v1:n',
+          setByRole: 'district_admin', hold: claim.isCorrectionClaimHeld,
+        }),
+      );
+      await td.pool.query(`UPDATE claim_correction_no_correction_records SET recorded_at = recorded_at - interval '1 minute' WHERE claim_case_id = $1`, [w.claimCaseId]);
+      await seedNomineeNameCheck(deps, w.pariwarId, w.claimCaseId);
+      await flagged(w);
+      expectFlagWaits(
+        await w.pa.client.inject({ method: 'POST', url: `${claimBase(w.pariwarId, w.claimCaseId)}/correction/no-correction-needed/approve`, payload: {} }),
+        'closure',
+      );
+
+      const x = await returned('staff');
+      await inScope(x.pariwarId, (s) =>
+        claim.escalateStaffCase(s.client, {
+          pariwarId: ids.pariwarId(x.pariwarId), claimCaseId: ids.claimId(x.claimCaseId),
+          now: new Date(`${cycleCalendar.addCalendarDays(x.day0, 90)}T04:30:00.000Z`),
+        }),
+      );
+      await flagged(x);
+      const sa = await staff(x.pariwarId, 'super_admin');
+      expectFlagWaits(
+        await sa.client.inject({
+          method: 'POST', url: `${claimBase(x.pariwarId, x.claimCaseId)}/correction/escalation/decision`,
+          payload: { decision: 'approve', reason: 'details_verified', note: 'Checked.' },
+        }),
+        'closure',
+      );
+    });
   });
 });

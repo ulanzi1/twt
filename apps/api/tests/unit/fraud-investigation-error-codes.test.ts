@@ -23,6 +23,18 @@ const ALL_REASONS = {
   missing_note: 400,
   missing_alive_confirmation: 400,
   missing_display: 409,
+  // Story 6.22f — every one a 409: the claim's own state, or who is acting, refuses the step.
+  already_closed: 409,
+  certificate_not_accepted: 409,
+  inspection_not_complete: 409,
+  closer_is_flagger: 409,
+  closer_is_reopener: 409,
+  district_admin_available: 409,
+  finder_is_closer: 409,
+  not_closed_as_real: 409,
+  already_reopened: 409,
+  reopener_is_closer: 409,
+  claim_not_awaiting_approval: 409,
 } as const satisfies Record<claim.FraudInvestigationRefusalReason, 400 | 404 | 409>;
 
 function wire(err: unknown): { code: string; statusCode: number } {

@@ -10,7 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { FRAUD_FINDING_STEP_UP_CONTEXT } from '@twt/contracts';
+import { FRAUD_FINDING_STEP_UP_CONTEXT, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT } from '@twt/contracts';
 import { claim, ids, member as memberDomain, nominee } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -31,6 +31,8 @@ type Json = Record<string, unknown>;
 
 const FLAG_NOTE = 'ZZ-FLAG-NOTE-PLAINTEXT';
 const FINDING_NOTE = 'ZZ-FINDING-NOTE-PLAINTEXT';
+const CLOSE_NOTE = 'ZZ-CLOSE-NOTE-PLAINTEXT';
+const REOPEN_NOTE = 'ZZ-REOPEN-NOTE-PLAINTEXT';
 
 describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (live DB)', { timeout: 60000 }, () => {
   let td: TestDeps;
@@ -168,10 +170,32 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       url: `${claimUrl(w, cid)}/fraud-investigation/finding`,
       payload: { step_id: randomUUID(), finding_id: randomUUID(), outcome: 'innocent', alive_confirmation: 'in_person', note: FINDING_NOTE, ...body },
     });
+  const closeOf = (a: Staff, w: World, body: Json = {}, cid = w.claimCaseId) =>
+    a.client.inject({ method: 'POST', url: `${claimUrl(w, cid)}/fraud-investigation/close`, payload: { step_id: randomUUID(), note: CLOSE_NOTE, ...body } });
+  const reopenOf = (a: Staff, w: World, body: Json = {}, cid = w.claimCaseId) =>
+    a.client.inject({ method: 'POST', url: `${claimUrl(w, cid)}/fraud-investigation/reopen`, payload: { step_id: randomUUID(), note: REOPEN_NOTE, ...body } });
   const errCode = (res: { json(): unknown }) => String(((res.json() as Json).error as Json | undefined)?.code);
   const stateOf = async (cid: string) => (await td.pool.query<{ s: string }>('SELECT current_state::text AS s FROM claims WHERE claim_case_id = $1', [cid])).rows[0]?.s;
   const auditsFor = (type: string, claimCaseId: string) =>
     td.auditSink.ofType(type).filter((e) => (e.context as Json | undefined)?.claim_case_id === claimCaseId.toLowerCase());
+
+  /** A fully approvable claim at `verification_in_progress` — `ground-inspection-required-routes.spec.ts`'s seed, copied. */
+  async function approvableWorld(): Promise<World> {
+    const w = await world();
+    const pid = ids.pariwarId(w.pariwarId);
+    const mid = ids.memberId(w.memberId);
+    await inScope(td, w.pariwarId, async (s) => {
+      const row = { rank: 1 as const, splitPct: 100 as const, relationship: 'spouse', nameCiphertext: 'enc:v1:n', mobileCiphertext: 'enc:v1:m', addressCiphertext: null };
+      await nominee.replaceMemberNominees(s.tx, { memberId: mid, pariwarId: pid, nominees: [row] });
+      await nominee.appendMemberDeclarationVersions(s.tx, {
+        memberId: mid, pariwarId: pid, plan: nominee.planDeclarationVersions(await nominee.getNomineeVersionHeads(s.tx, pid, mid), [1]),
+        nominees: [row], recordedAt: new Date(Date.now() - 400 * 86_400_000), eventVersion: null,
+      });
+    });
+    await drive(w, w.claimCaseId, TO_REVIEW.slice(0, 3));
+    await seedNomineeNameCheck(deps, w.pariwarId, w.claimCaseId);
+    return w;
+  }
 
   describe('AC3 — the flag and the helpline\'s list', () => {
     it('the operator lists EVERY claim naming the member (a denied and a settled one too), flags one (201, ⛔ state change), replays (200), and a second flag is 409', async () => {
@@ -228,37 +252,37 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
     });
   });
 
-  describe('AC3 — PQ7 (built C), the HTTP twin', () => {
-    /** A fully approvable claim at `verification_in_progress` — `ground-inspection-required-routes.spec.ts`'s seed, copied. */
-    async function approvableWorld(): Promise<World> {
-      const w = await world();
-      const pid = ids.pariwarId(w.pariwarId);
-      const mid = ids.memberId(w.memberId);
-      await inScope(td, w.pariwarId, async (s) => {
-        const row = { rank: 1 as const, splitPct: 100 as const, relationship: 'spouse', nameCiphertext: 'enc:v1:n', mobileCiphertext: 'enc:v1:m', addressCiphertext: null };
-        await nominee.replaceMemberNominees(s.tx, { memberId: mid, pariwarId: pid, nominees: [row] });
-        await nominee.appendMemberDeclarationVersions(s.tx, {
-          memberId: mid, pariwarId: pid, plan: nominee.planDeclarationVersions(await nominee.getNomineeVersionHeads(s.tx, pid, mid), [1]),
-          nominees: [row], recordedAt: new Date(Date.now() - 400 * 86_400_000), eventVersion: null,
-        });
-      });
-      await drive(w, w.claimCaseId, TO_REVIEW.slice(0, 3));
-      await seedNomineeNameCheck(deps, w.pariwarId, w.claimCaseId);
-      return w;
-    }
+  describe('AC3 — PQ7 (ruled A, `2026-11-21-477`), the HTTP twin — flipped by Story 6.22f', () => {
+    const daApprove = (da: Staff, w: World) =>
+      da.client.inject({ method: 'POST', url: `${claimUrl(w)}/verifier-decision`, payload: { outcome: 'approved', reason_code: 'r5_d_natural_death', rationale: 'Confirmed in person.' } });
+    const paVote = (pa: Staff, w: World) =>
+      pa.client.inject({ method: 'POST', url: `/api/v1/p/${w.pariwarId}/admin/cycle-freeze/decision`, payload: { claim_case_id: w.claimCaseId, action: 'approve' } });
 
-    it('⭐ a FLAGGED claim with ⛔ finding is still approved by the District Admin AND passes the final vote (a ruling of A or B flips this)', async () => {
+    it('⭐ a FLAGGED claim with ⛔ finding WAITS at the District Admin\'s approval (409) and at the final vote; closed as "the death is real" ⇒ both go through', async () => {
       const w = await approvableWorld();
-      expect((await flagOf(await staff(w, ['helpline_operator']), w)).statusCode).toBe(201);
+      const op = await staff(w, ['helpline_operator']);
+      expect((await flagOf(op, w)).statusCode).toBe(201);
       const da = await staff(w, ['district_admin']);
-      const approve = await da.client.inject({
-        method: 'POST', url: `${claimUrl(w)}/verifier-decision`, payload: { outcome: 'approved', reason_code: 'r5_d_natural_death', rationale: 'Confirmed in person.' },
-      });
+      const held = await daApprove(da, w);
+      expect(held.statusCode, held.body).toBe(409);
+      expect(errCode(held)).toBe('verifier_decision.fraud_flag_closure_required');
+      expect(await stateOf(w.claimCaseId)).toBe('verification_in_progress');
+
+      await stepUp(da, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect((await closeOf(da, w)).statusCode).toBe(201);
+      const approve = await daApprove(da, w);
       expect(approve.statusCode, approve.body).toBe(201);
+
+      // Opened again before the final vote (Story 6.22f DL12) ⇒ the vote waits; confirmed a second time ⇒ it goes through.
+      const da2 = await staff(w, ['district_admin']);
+      await stepUp(da2, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
+      expect((await reopenOf(da2, w)).statusCode).toBe(201);
       const pa = await staff(w, ['pariwar_admin']);
-      const vote = await pa.client.inject({
-        method: 'POST', url: `/api/v1/p/${w.pariwarId}/admin/cycle-freeze/decision`, payload: { claim_case_id: w.claimCaseId, action: 'approve' },
-      });
+      const heldVote = await paVote(pa, w);
+      expect(heldVote.statusCode, heldVote.body).toBe(409);
+      expect(errCode(heldVote)).toBe('cycle_freeze.fraud_flag_closure_required');
+      expect((await closeOf(da, w)).json()).toMatchObject({ step: 'death_reconfirmed', replayed: false });
+      const vote = await paVote(pa, w);
       expect(vote.statusCode, vote.body).toBeLessThan(300);
       expect(await stateOf(w.claimCaseId)).toBe('state_trustee_approved');
     });
@@ -414,7 +438,7 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       };
       const own = await rowFor(sa);
       expect(own).toMatchObject({ is_flagger: true }); // listed — ⛔ dropped — and labelled
-      expect(Object.keys(own!).sort()).toEqual(['claim_case_id', 'claim_filed_at', 'claim_state', 'flagged_at', 'is_flagger']);
+      expect(Object.keys(own!).sort()).toEqual(['can_open_console', 'claim_case_id', 'claim_filed_at', 'claim_state', 'flagged_at', 'is_flagger', 'reopened_at']);
       expect(await rowFor(await staff(w, ['district_admin']))).toMatchObject({ is_flagger: false });
       // The label tells the truth: the flagger's finding IS refused, the other District Admin's is not.
       await stepUp(sa, FRAUD_FINDING_STEP_UP_CONTEXT);
@@ -449,20 +473,22 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
   });
 
   // ── Code review 2026-11-02, chunk B — RB1: access ─────────────────────────────────────────────────────────────────────
-  describe('RB1 — access: the layers that guard the five routes', () => {
+  describe('RB1 — access: the layers that guard the routes (five of 6.22, two of 6.22f)', () => {
     /** One request per route, each with a body that would be VALID — so a refusal is the guard's, ⛔ the schema's. */
-    const fiveRoutes = (w: World): [string, string, Json?][] => [
+    const everyRoute = (w: World): [string, string, Json?][] => [
       ['POST', flagUrl(w), { step_id: randomUUID(), note: FLAG_NOTE }],
       ['POST', findUrl(w), { step_id: randomUUID(), finding_id: randomUUID(), outcome: 'innocent', alive_confirmation: 'in_person', note: FINDING_NOTE }],
       ['GET', consoleUrl(w)],
       ['GET', memberListUrl(w)],
       ['GET', workListUrl(w)],
+      ['POST', `${consoleUrl(w)}/close`, { step_id: randomUUID(), note: CLOSE_NOTE }],
+      ['POST', `${consoleUrl(w)}/reopen`, { step_id: randomUUID(), note: REOPEN_NOTE }],
     ];
 
     it('⭐ WITHOUT a session every route is 401', async () => {
       const w = await world();
       const anonymous = makeClient(app);
-      for (const [method, url, payload] of fiveRoutes(w)) {
+      for (const [method, url, payload] of everyRoute(w)) {
         const res = await anonymous.inject({ method: method as 'GET' | 'POST', url, ...(payload ? { payload } : {}) });
         expect(res.statusCode, `${method} ${url}`).toBe(401);
       }
@@ -477,7 +503,7 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
         expect((await both.client.inject({ method: 'GET', url })).statusCode, url).toBe(200);
       }
       await td.pool.query(`UPDATE admin_sessions SET sess = jsonb_set(sess, '{userId}', to_jsonb($1::text)) WHERE sess ->> 'userId' = $2`, [randomUUID(), both.userId]);
-      for (const [method, url, payload] of fiveRoutes(w)) {
+      for (const [method, url, payload] of everyRoute(w)) {
         const res = await both.client.inject({ method: method as 'GET' | 'POST', url, ...(payload ? { payload } : {}) });
         expect(res.statusCode, `${method} ${url}`).toBe(404);
       }
@@ -490,9 +516,10 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       const op = await staff(w, ['helpline_operator']);
       const da = await staff(w, ['district_admin']);
       const verifier = await staff(w, ['verifier']);
+      const pa = await staff(w, ['pariwar_admin']);
       await stepUp(da, FRAUD_FINDING_STEP_UP_CONTEXT);
       await stepUp(verifier, FRAUD_FINDING_STEP_UP_CONTEXT);
-      const [flag, find, consoleRead, list, work] = fiveRoutes(w);
+      const [flag, find, consoleRead, list, work, close, reopen] = everyRoute(w);
       const attempts: [string, Staff, [string, string, Json?]][] = [
         ['operator → console', op, consoleRead!],
         ['operator → finding', op, find!],
@@ -502,6 +529,13 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
         ['verifier → finding', verifier, find!],
         ['verifier → member list', verifier, list!],
         ['verifier → work-list', verifier, work!],
+        ['verifier → close', verifier, close!],
+        ['verifier → reopen', verifier, reopen!],
+        ['operator → close', op, close!],
+        ['operator → reopen', op, reopen!],
+        // Story 6.22f (DL10) — ⛔ the finding key for the Pariwar Admin: the finding and the re-open are refused at the key.
+        ['pariwar admin → finding', pa, find!],
+        ['pariwar admin → reopen', pa, reopen!],
       ];
       const codes = new Set<string>();
       for (const [label, who, [method, url, payload]] of attempts) {
@@ -535,13 +569,13 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       expect((await da.client.inject({ method: 'GET', url: consoleUrl(w) })).statusCode).toBe(200);
     });
 
-    it('⭐ CROSS-PARIWAR: staff of X reach NONE of Y\'s five routes (⛔ a body naming the claim); the same client reaches X', async () => {
+    it('⭐ CROSS-PARIWAR: staff of X reach NONE of Y\'s routes (⛔ a body naming the claim); the same client reaches X', async () => {
       const x = await world();
       const y = await world();
       expect((await flagOf(await staff(y, ['helpline_operator']), y)).statusCode).toBe(201);
       const both = await staff(x, ['helpline_operator', 'district_admin']);
       await stepUp(both, FRAUD_FINDING_STEP_UP_CONTEXT);
-      for (const [method, url, payload] of fiveRoutes(y)) {
+      for (const [method, url, payload] of everyRoute(y)) {
         const res = await both.client.inject({ method: method as 'GET' | 'POST', url, ...(payload ? { payload } : {}) });
         expect([403, 404], `${method} ${url}`).toContain(res.statusCode);
         expect(res.body).not.toContain(y.claimCaseId);
@@ -868,6 +902,180 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       expect(errCode(findRes)).toBe('fraud_investigation.missing_note');
       expect(auditsFor('admin_claim.fraud_finding_rejected', w.claimCaseId).map((e) => (e.context as Json).reason)).toEqual(['missing_note']); // audited (PD13)
       expect(await stepRows(w.claimCaseId)).toEqual(['flagged']);
+    });
+  });
+
+  describe('Story 6.22f — the close as "the death is real" and the one-time re-open, over HTTP', () => {
+    const reasonsOf = (type: string, w: World) => auditsFor(type, w.claimCaseId).map((e) => (e.context as Json).reason);
+    const viewerOf = async (a: Staff, w: World) => ((await a.client.inject({ method: 'GET', url: consoleUrl(w) })).json() as { viewer: Json }).viewer;
+
+    it('⭐ AC4 — step-up first (its OWN context); a blank note is 400; then 201: one step, ⛔ state change, the audit carries ⛔ note; a retry replays (200, ⛔ a second audit)', async () => {
+      const w = await approvableWorld();
+      expect((await flagOf(await staff(w, ['helpline_operator']), w)).statusCode).toBe(201);
+      const da = await staff(w, ['district_admin']);
+      expect(errCode(await closeOf(da, w))).toBe('auth.step_up_required');
+      await stepUp(da, FRAUD_FINDING_STEP_UP_CONTEXT); // the FINDING's code does ⛔ authorise the close
+      expect(errCode(await closeOf(da, w))).toBe('auth.step_up_required');
+      expect(await stepRows(w.claimCaseId)).toEqual(['flagged']);
+      await stepUp(da, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      const blank = await closeOf(da, w, { note: '\u200B ' });
+      expect([blank.statusCode, errCode(blank)]).toEqual([400, 'fraud_investigation.missing_note']);
+
+      expect(await viewerOf(da, w)).toEqual({
+        can_record_finding: true, is_flagger: false, can_close_flag: true, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null,
+      });
+      const step_id = randomUUID();
+      const first = await closeOf(da, w, { step_id });
+      expect(first.statusCode, first.body).toBe(201);
+      expect(first.json()).toEqual({ claim_case_id: w.claimCaseId, step_id, step: 'death_confirmed', claim_state: 'verification_in_progress', replayed: false });
+      expect((await closeOf(da, w, { step_id })).statusCode).toBe(200);
+      const audits = auditsFor('admin_claim.fraud_flag_closed', w.claimCaseId);
+      expect(audits).toHaveLength(1);
+      expect(audits[0]!.context).toEqual({ claim_case_id: w.claimCaseId, step_id, step: 'death_confirmed', claim_state: 'verification_in_progress' });
+      expect(JSON.stringify(td.auditSink)).not.toContain(CLOSE_NOTE);
+      expect(reasonsOf('admin_claim.fraud_flag_close_rejected', w)).toEqual(['missing_note']);
+      const read = await da.client.inject({ method: 'GET', url: consoleUrl(w) });
+      expect((read.json() as { steps: Json[] }).steps[1]).toMatchObject({ step: 'death_confirmed', alive_confirmation: null, note: { state: 'readable', value: CLOSE_NOTE } });
+      // The closer: ⛔ a finding, ⛔ the re-open — and is told why.
+      expect((read.json() as { viewer: Json }).viewer).toMatchObject({ can_record_finding: false, can_close_flag: false, can_reopen: false, reopen_blocked: 'reopener_is_closer' });
+      // Another District Admin: the finding stays theirs to record (AC5), and the doubt theirs to open again.
+      expect(await viewerOf(await staff(w, ['district_admin']), w)).toMatchObject({ can_record_finding: true, can_close_flag: false, close_blocked: null, can_reopen: true, reopen_blocked: null });
+    });
+
+    it('AC4 — each refusal is a typed 409, audited, ⛔ written: ⛔ flag, ⛔ certificate, the flagger (one PERSON holding both roles), a second close, after a finding', async () => {
+      const bare = await world();
+      const da = await staff(bare, ['district_admin']);
+      await stepUp(da, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect(errCode(await closeOf(da, bare))).toBe('fraud_investigation.not_flagged');
+      const both = await staff(bare, ['helpline_operator', 'district_admin']);
+      expect((await flagOf(both, bare)).statusCode).toBe(201);
+      const noCertificate = await closeOf(da, bare);
+      expect([noCertificate.statusCode, errCode(noCertificate)]).toEqual([409, 'fraud_investigation.certificate_not_accepted']);
+      expect(await viewerOf(da, bare)).toMatchObject({ can_close_flag: true, close_blocked: 'certificate_not_accepted' });
+      await stepUp(both, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect(errCode(await closeOf(both, bare))).toBe('fraud_investigation.closer_is_flagger');
+      expect(await viewerOf(both, bare)).toMatchObject({ can_close_flag: false, is_flagger: true });
+      expect(await stepRows(bare.claimCaseId)).toEqual(['flagged']);
+      expect(reasonsOf('admin_claim.fraud_flag_close_rejected', bare)).toEqual(['not_flagged', 'certificate_not_accepted', 'closer_is_flagger']);
+      expect(auditsFor('admin_claim.fraud_flag_closed', bare.claimCaseId)).toHaveLength(0);
+
+      await stepUp(da, FRAUD_FINDING_STEP_UP_CONTEXT);
+      expect((await findOf(da, bare)).statusCode).toBe(201);
+      await stepUp(da, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect(errCode(await closeOf(da, bare))).toBe('fraud_investigation.already_found');
+    });
+
+    it('AC4 / G9 — a member with ⛔ posted district: 403 for the District Admin AND the Super Admin (`6.22f-D4`)', async () => {
+      const w = await world({ posted: false });
+      expect((await flagOf(await staff(w, ['helpline_operator']), w)).statusCode).toBe(201);
+      for (const role of ['district_admin', 'super_admin'] as const) {
+        const a = await staff(w, [role]);
+        await stepUp(a, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+        const res = await closeOf(a, w);
+        expect([res.statusCode, errCode(res)], role).toEqual([403, 'authz.forbidden']);
+      }
+      expect(await stepRows(w.claimCaseId)).toEqual(['flagged']);
+    });
+
+    it('⭐ AC5a — PQ2 (ruled A): the ONLY District Admin flagged it ⇒ the Pariwar Admin sees the row (⛔ console), reads the case (notes withheld) and closes it; a second District Admin ⇒ 409, ⛔ row', async () => {
+      const w = await approvableWorld();
+      const flagger = await staff(w, ['helpline_operator', 'district_admin']);
+      expect((await flagOf(flagger, w)).statusCode).toBe(201);
+      const pa = await staff(w, ['pariwar_admin']);
+      const rows = async () => ((await pa.client.inject({ method: 'GET', url: workListUrl(w) })).json() as { items: Json[] }).items;
+      expect(await rows()).toEqual([expect.objectContaining({ claim_case_id: w.claimCaseId, can_open_console: false, is_flagger: false })]);
+      const read = await pa.client.inject({ method: 'GET', url: consoleUrl(w) });
+      expect(read.statusCode, read.body).toBe(200);
+      expect(read.json()).toMatchObject({ steps: [{ step: 'flagged', note: { state: 'withheld' } }], viewer: { can_close_flag: true, can_record_finding: false, can_reopen: false } });
+      expect(td.auditSink.ofType('authz.denied').filter((e) => e.actorId === pa.userId)).toEqual([]); // ⛔ a denial line for a key not needed
+
+      await stepUp(pa, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      const second = await staff(w, ['district_admin']);
+      const refused = await closeOf(pa, w);
+      expect([refused.statusCode, errCode(refused)]).toEqual([409, 'fraud_investigation.district_admin_available']);
+      expect(await rows()).toEqual([]);
+      expect(await viewerOf(pa, w)).toMatchObject({ can_close_flag: false });
+      await td.pool.query(`UPDATE users SET status = 'disabled' WHERE id = $1`, [second.userId]);
+      expect((await closeOf(pa, w)).statusCode).toBe(201);
+      expect(await rows()).toEqual([]);
+      // ⛔ The finding, ever (the KEY — ⛔ a step-up refusal in disguise).
+      await stepUp(pa, FRAUD_FINDING_STEP_UP_CONTEXT);
+      expect(errCode(await findOf(pa, w))).toBe('authz.forbidden');
+    });
+
+    it('AC5a — one PERSON who is Pariwar Admin AND District Admin of this district closes as a District Admin', async () => {
+      const w = await approvableWorld();
+      expect((await flagOf(await staff(w, ['helpline_operator']), w)).statusCode).toBe(201);
+      const both = await staff(w, ['pariwar_admin', 'district_admin']);
+      await stepUp(both, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect((await closeOf(both, w)).statusCode).toBe(201);
+    });
+
+    it('⭐ AC5 / AC6 — after the close the readers say `closed` (⛔ `found`) and the work-list drops it; ANOTHER District Admin records the finding, the closer may ⛔', async () => {
+      const w = await approvableWorld();
+      const op = await staff(w, ['helpline_operator']);
+      expect((await flagOf(op, w)).statusCode).toBe(201);
+      const da = await staff(w, ['district_admin']);
+      await stepUp(da, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect((await closeOf(da, w)).statusCode).toBe(201);
+      const helpline = async () => ((await op.client.inject({ method: 'GET', url: memberListUrl(w) })).json() as { claims: Json[] }).claims.find((c) => c.claim_case_id === w.claimCaseId)!.investigation;
+      const listed = async () => ((await da.client.inject({ method: 'GET', url: workListUrl(w) })).json() as { items: Json[] }).items.length;
+      expect([await helpline(), await listed()]).toEqual(['closed', 0]);
+      await stepUp(da, FRAUD_FINDING_STEP_UP_CONTEXT);
+      expect(errCode(await findOf(da, w))).toBe('fraud_investigation.finder_is_closer');
+      const da2 = await staff(w, ['district_admin']);
+      await stepUp(da2, FRAUD_FINDING_STEP_UP_CONTEXT);
+      expect((await findOf(da2, w)).json()).toMatchObject({ outcome: 'innocent', closed: true });
+      expect(await helpline()).toBe('found');
+      expect(await stateOf(w.claimCaseId)).toBe('closed');
+    });
+
+    it('⭐ AC15 — the re-open: its own step-up; ⛔ the closer; 201 and the row returns with its date; `reopened` on the helpline; a second one is `already_reopened`; ⛔ the re-opener closes', async () => {
+      const w = await approvableWorld();
+      const op = await staff(w, ['helpline_operator']);
+      expect((await flagOf(op, w)).statusCode).toBe(201);
+      const da = await staff(w, ['district_admin']);
+      const da2 = await staff(w, ['district_admin']);
+      await stepUp(da2, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
+      expect(errCode(await reopenOf(da2, w))).toBe('fraud_investigation.not_closed_as_real');
+      await stepUp(da, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect((await closeOf(da, w)).statusCode).toBe(201);
+      expect(errCode(await reopenOf(da, w))).toBe('auth.step_up_required'); // the CLOSE's code does ⛔ authorise it
+      await stepUp(da, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
+      expect(errCode(await reopenOf(da, w))).toBe('fraud_investigation.reopener_is_closer');
+      const step_id = randomUUID();
+      const opened = await reopenOf(da2, w, { step_id });
+      expect([opened.statusCode, opened.json()]).toEqual([201, { claim_case_id: w.claimCaseId, step_id, claim_state: 'verification_in_progress', replayed: false }]);
+      expect((await reopenOf(da2, w, { step_id })).statusCode).toBe(200);
+      expect(auditsFor('admin_claim.fraud_flag_reopened', w.claimCaseId)).toHaveLength(1);
+      expect(errCode(await reopenOf(da2, w))).toBe('fraud_investigation.already_reopened');
+      expect(reasonsOf('admin_claim.fraud_flag_reopen_rejected', w)).toEqual(['not_closed_as_real', 'reopener_is_closer', 'already_reopened']);
+      const list = (await da.client.inject({ method: 'GET', url: workListUrl(w) })).json() as { items: Json[] };
+      expect(list.items).toEqual([expect.objectContaining({ claim_case_id: w.claimCaseId, reopened_at: expect.any(String), can_open_console: true })]);
+      const claims = ((await op.client.inject({ method: 'GET', url: memberListUrl(w) })).json() as { claims: Json[] }).claims;
+      expect(claims).toEqual([expect.objectContaining({ investigation: 'reopened' })]);
+      await stepUp(da2, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect(errCode(await closeOf(da2, w))).toBe('fraud_investigation.closer_is_reopener');
+      expect(await viewerOf(da2, w)).toMatchObject({ can_close_flag: false, is_reopener: true, can_record_finding: true });
+      await stepUp(da, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect((await closeOf(da, w)).json()).toMatchObject({ step: 'death_reconfirmed' });
+      expect(await viewerOf(da2, w)).toMatchObject({ can_reopen: false, reopen_blocked: 'already_reopened' });
+      expect(await stepRows(w.claimCaseId)).toEqual(['flagged', 'death_confirmed', 'reopened', 'death_reconfirmed']);
+    });
+
+    it('AC15 — an `approved` claim: 409 `claim_not_awaiting_approval`, and the viewer is offered ⛔ re-open', async () => {
+      const w = await world();
+      expect((await flagOf(await staff(w, ['helpline_operator']), w)).statusCode).toBe(201);
+      await drive(w, w.claimCaseId, TO_APPROVED);
+      await td.pool.query(
+        `INSERT INTO claim_fraud_investigation_steps (step_id, claim_case_id, pariwar_id, deceased_member_id, step, note_ciphertext, actor_id, actor_display)
+         VALUES ($1, $2, $3, $4, 'death_confirmed', 'enc:v1:n', $5, 'Closer')`,
+        [randomUUID(), w.claimCaseId, w.pariwarId, w.memberId, randomUUID()],
+      );
+      const da = await staff(w, ['district_admin']);
+      expect(await viewerOf(da, w)).toMatchObject({ can_reopen: false, reopen_blocked: null });
+      await stepUp(da, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
+      expect(errCode(await reopenOf(da, w))).toBe('fraud_investigation.claim_not_awaiting_approval');
     });
   });
 });

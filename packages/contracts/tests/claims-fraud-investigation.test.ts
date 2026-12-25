@@ -6,12 +6,18 @@ import { describe, expect, it } from 'vitest';
 
 import {
   FRAUD_FINDING_STEP_UP_CONTEXT,
+  FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT,
+  FRAUD_FLAG_CLOSURE_REQUIRED_CODE_SUFFIX,
+  FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT,
   FraudAliveConfirmation,
   FraudFindingOutcome,
   FraudFindingRequest,
+  FraudFlagHistory,
   FraudFlagRequest,
+  FraudFlagStepRequest,
   FraudInvestigationNote,
   FraudInvestigationResponse,
+  FraudInvestigationStatus,
   FraudInvestigationStepKind,
   MemberFraudClaimsResponse,
   OpenFraudInvestigationsResponse,
@@ -25,10 +31,24 @@ describe('Story 6.22 — fraud-investigation contracts', () => {
     expect([...FraudAliveConfirmation.options]).toEqual([...schema.FRAUD_ALIVE_CONFIRMATIONS]);
     expect([...FraudFindingOutcome.options]).toEqual([...claim.FRAUD_FINDING_OUTCOMES]);
     expect([...FraudInvestigationStepKind.options]).toEqual([...schema.FRAUD_INVESTIGATION_STEPS]);
+    expect([...FraudInvestigationStatus.options]).toEqual([...claim.FRAUD_INVESTIGATION_STATUSES]); // Story 6.22f N1
   });
 
-  it('the step-up context is ONE exported constant (the route and the admin caller share it)', () => {
+  it('each step-up context is ONE exported constant (the route and the admin caller share it), and the three acts have THREE (Story 6.22f DL3)', () => {
     expect(FRAUD_FINDING_STEP_UP_CONTEXT).toBe('fraud_finding');
+    expect(FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT).toBe('fraud_flag_close');
+    expect(FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT).toBe('fraud_flag_reopen');
+  });
+
+  it('Story 6.22f — the approvers\' line is strict and carries ⛔ a note, ⛔ the flagger; a failed read is its own shape', () => {
+    const line = { available: true, status: 'flagged', flagged_at: AT, reopened_at: null, closed_at: null, closed_by_display: null };
+    expect(FraudFlagHistory.safeParse(line).success).toBe(true);
+    expect(FraudFlagHistory.safeParse({ available: false }).success).toBe(true);
+    expect(FraudFlagHistory.safeParse({ available: false, status: 'none' }).success).toBe(false);
+    for (const extra of [{ note: 'x' }, { flagged_by_display: 'X' }, { outcome: 'guilty' }]) expect(FraudFlagHistory.safeParse({ ...line, ...extra }).success).toBe(false);
+    expect(FraudFlagHistory.safeParse({ ...line, reopened_at: undefined }).success).toBe(false);
+    expect(FRAUD_FLAG_CLOSURE_REQUIRED_CODE_SUFFIX).toBe('.fraud_flag_closure_required');
+    expect(FraudFlagStepRequest.safeParse({ step_id: UUID, note: 'x', outcome: 'innocent' }).success).toBe(false);
   });
 
   it('the flag and finding requests are strict; a phone call is ⛔ proof of life; a missing proof passes the schema (the HANDLER refuses it, audited)', () => {
@@ -60,7 +80,7 @@ describe('Story 6.22 — fraud-investigation contracts', () => {
     const member = { claims: [{ claim_case_id: UUID, claim_state: 'denied', filed_at: AT, investigation: 'none' }] };
     expect(MemberFraudClaimsResponse.safeParse(member).success).toBe(true);
     expect(MemberFraudClaimsResponse.safeParse({ claims: [{ ...member.claims[0], claimant_name: 'X' }] }).success).toBe(false);
-    const list = { items: [{ claim_case_id: UUID, claim_state: 'verifier_review', claim_filed_at: AT, flagged_at: AT, is_flagger: false }] };
+    const list = { items: [{ claim_case_id: UUID, claim_state: 'verifier_review', claim_filed_at: AT, flagged_at: AT, reopened_at: null, is_flagger: false, can_open_console: true }] };
     expect(OpenFraudInvestigationsResponse.safeParse(list).success).toBe(true);
     expect(OpenFraudInvestigationsResponse.safeParse({ items: [{ ...list.items[0], district: 'Patna' }] }).success).toBe(false);
     // R2-6 — `is_flagger` is REQUIRED (a server that forgot it would render every row as finishable).
@@ -69,8 +89,14 @@ describe('Story 6.22 — fraud-investigation contracts', () => {
       claim_case_id: UUID,
       claim_state: 'verifier_review',
       steps: [{ step: 'flagged', actor_display: 'Helpline Operator', acted_at: AT, alive_confirmation: null, note: { state: 'withheld' } }],
-      viewer: { can_record_finding: false, is_flagger: false },
+      viewer: {
+        can_record_finding: false, is_flagger: false, can_close_flag: false, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null,
+      },
     };
     expect(FraudInvestigationResponse.safeParse(read).success).toBe(true);
+    // Story 6.22f — every viewer field is REQUIRED (a server that forgot one would hide or offer an act).
+    for (const k of Object.keys(read.viewer)) {
+      expect(FraudInvestigationResponse.safeParse({ ...read, viewer: { ...read.viewer, [k]: undefined } }).success, k).toBe(false);
+    }
   });
 });

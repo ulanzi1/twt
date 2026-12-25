@@ -9,7 +9,12 @@
 //   (d) GET  …/claims/:claimCaseId/fraud-investigation             — the console read (`claim.verify`, district): the notes
 //                                                                   WITHHELD UNIFORMLY unless the viewer holds the finding key
 //                                                                   at this district; a decrypting read is audited.
-//   (e) GET  …/fraud-investigations                                — the District Admin's work-list (per-row district check).
+//   (e) GET  …/fraud-investigations                                — the work-list of OPEN flags (per-row district check; a Pariwar
+//                                                                   Admin sees only the rows DL10 lets them close).
+//   (f) POST …/claims/:claimCaseId/fraud-investigation/close      — ⭐ Story 6.22f: "the death is real" (`claim.close_fraud_flag`,
+//                                                                   district, step-up `FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT`).
+//   (g) POST …/claims/:claimCaseId/fraud-investigation/reopen     — ⭐ Story 6.22f: the one-time re-open (the finding key, district,
+//                                                                   step-up `FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT`).
 //
 // ⛔ No Tier-1 in an audit context, a log line or an event (N6): ids, the outcome, `alive_confirmation`, reason codes.
 
@@ -18,8 +23,11 @@ import { isMemorialTextBlank } from '@twt/contracts';
 import type {
   FraudFindingRequest,
   FraudFindingResponse,
+  FraudFlagCloseResponse,
+  FraudFlagReopenResponse,
   FraudFlagRequest,
   FraudFlagResponse,
+  FraudFlagStepRequest,
   FraudInvestigationNote,
   FraudInvestigationResponse,
   MemberFraudClaimsResponse,
@@ -45,6 +53,8 @@ import { decryptFraudInvestigationNote, encryptFraudInvestigationNote } from './
 export const FRAUD_FLAG_KEY = 'claim.flag_fraud';
 /** The finding, the work-list and the console's note un-withholding — DISTRICT dimension. */
 export const FRAUD_FINDING_KEY = 'claim.record_fraud_finding';
+/** ⭐ Story 6.22f (DL10) — the close as "the death is real", the work-list, and (beside `claim.verify`) the investigation read. DISTRICT. */
+export const FRAUD_FLAG_CLOSE_KEY = 'claim.close_fraud_flag';
 /** The console read — the verifier console's own key (its holders already see the claim). */
 export const FRAUD_INVESTIGATION_READ_KEY = 'claim.verify';
 
@@ -63,8 +73,8 @@ async function resolveDisplay(deps: AppDeps, actorId: string): Promise<string> {
 
 const locator = (claimCaseId: string) => `claim:${claimCaseId.toLowerCase()}`;
 
-/** Did THIS caller flag it? Case-insensitive — ONE comparison for the console's `viewer.is_flagger` and the work-list's (R2-6). */
-const isFlaggedBy = (flaggerActorId: string, actorId: string) => flaggerActorId.toLowerCase() === actorId.toLowerCase();
+/** Did THIS caller act? Case-insensitive — ONE comparison for every `viewer.is_…` flag and the work-list's (R2-6). */
+const isSameActor = (stepActorId: string, actorId: string) => stepActorId.toLowerCase() === actorId.toLowerCase();
 
 /**
  * Does the note carry a visible character? `trim()` strips ordinary whitespace but ⛔ U+200B-U+200D, U+2060, U+2800 or the Hangul
@@ -136,17 +146,90 @@ async function readNote(deps: AppDeps, request: FastifyRequest, ciphertext: stri
 export function createFraudInvestigationHandlers(deps: AppDeps) {
   const enc = deps.encryption;
 
-  /** Does the caller hold the finding key at THIS claim's district (the per-claim gate's own predicate)? */
-  async function holdsFindingKeyAt(request: FastifyRequest, district: string | null): Promise<boolean> {
+  /** The grants of the caller that hold `key` at this district (the per-claim gate's own predicate, asked of ONE grant at a time). */
+  async function grantsHolding(request: FastifyRequest, key: string, district: string | null) {
     const { scopeTx, actorId } = scopeOf(request);
     const grants = request.scopeGrants ?? (await loadActorGrants(scopeTx, actorId));
     request.scopeGrants = grants;
-    return rbac.hasPermission(
-      grants,
-      FRAUD_FINDING_KEY,
-      { dimension: 'district', value: district, pariwarId: scopeTx.pariwarId },
-      { resolver: geoTreeResolverForRequest(request) },
-    );
+    const target = { dimension: 'district', value: district, pariwarId: scopeTx.pariwarId } as const;
+    const resolver = geoTreeResolverForRequest(request);
+    return grants.filter((g) => rbac.hasPermission([g], key, target, { resolver }));
+  }
+
+  /**
+   * ⭐ Story 6.22f DL10 — the authority the caller closes under: `holder` when ANY grant that carries the close key here is ⛔ a Pariwar
+   * Admin's (a District Admin of this district, the Super Admin); `pariwar_admin` when that is all they have — the domain then applies the
+   * one ruled case inside the write; `null` — ⛔ the key here.
+   */
+  async function closingAuthority(request: FastifyRequest, district: string | null): Promise<'holder' | 'pariwar_admin' | null> {
+    const holding = await grantsHolding(request, FRAUD_FLAG_CLOSE_KEY, district);
+    if (holding.length === 0) return null;
+    return holding.some((g) => g.role !== 'pariwar_admin') ? 'holder' : 'pariwar_admin';
+  }
+
+  /** ⭐ Story 6.22f — the close and the re-open are ONE request shape: the display name, the blank check, the encryption, ONE scope-tx, the
+   *  audits (a refusal too) and the refusal → HTTP map. `write` is the domain writer; ⛔ note, ⛔ name in an audit. */
+  async function runFlagStep(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    audits: { readonly done: 'admin_claim.fraud_flag_closed' | 'admin_claim.fraud_flag_reopened'; readonly rejected: 'admin_claim.fraud_flag_close_rejected' | 'admin_claim.fraud_flag_reopen_rejected' },
+    write: (
+      client: Parameters<typeof claimDomain.reopenFraudFlag>[0],
+      input: Parameters<typeof claimDomain.reopenFraudFlag>[1],
+    ) => Promise<claimDomain.FraudFlagStepResult>,
+  ): Promise<claimDomain.FraudFlagStepResult> {
+    const { scopeTx: outer, actorId } = scopeOf(request);
+    const { claimCaseId } = request.params as { claimCaseId: string };
+    const body = request.body as FraudFlagStepRequest;
+    const p = outer.pariwarId;
+
+    let result: claimDomain.FraudFlagStepResult | undefined;
+    let failure: unknown;
+    try {
+      const actorDisplay = await resolveDisplay(deps, actorId);
+      if (!hasVisibleText(body.note)) {
+        throw new claimDomain.FraudInvestigationRefusedError(claimCaseId, 'missing_note', 'every step carries a note');
+      }
+      const noteCiphertext = await encryptFraudInvestigationNote(body.note, p, enc);
+      const scopeTx = await openScopeTx(deps, p);
+      let ok = false;
+      try {
+        result = await write(scopeTx.client, {
+          claimCaseId: ids.claimId(claimCaseId),
+          pariwarId: ids.pariwarId(p),
+          stepId: ids.claimFraudInvestigationStepId(body.step_id),
+          noteCiphertext,
+          actorId,
+          actorDisplay,
+          actor: 'operator',
+        });
+        ok = true;
+      } finally {
+        await closeScopeTx(scopeTx, ok);
+      }
+    } catch (err) {
+      failure = err;
+    }
+    if (failure !== undefined || result === undefined) {
+      emitAuditBestEffort(deps, request, audits.rejected, {
+        actorId,
+        pariwarId: p,
+        resourceLocator: locator(claimCaseId),
+        context: { claim_case_id: claimCaseId.toLowerCase(), reason: auditReason(failure) },
+      });
+      if (failure instanceof AdminDisplayNameMissingError) throw failure;
+      return translateFraudRefusal(failure);
+    }
+    if (!result.replayed) {
+      emitAuditBestEffort(deps, request, audits.done, {
+        actorId,
+        pariwarId: p,
+        resourceLocator: locator(claimCaseId),
+        context: { claim_case_id: claimCaseId.toLowerCase(), step_id: result.stepId, step: result.step, claim_state: result.claimState },
+      });
+    }
+    void reply.status(result.replayed ? 200 : 201);
+    return result;
   }
 
   return {
@@ -330,10 +413,35 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
       const claimRow = await claimDomain.getClaimCase(scopeTx.tx, pariwarId, ids.claimId(claimCaseId));
       if (!claimRow) throw new NotFoundError('Claim not found', 'fraud_investigation.claim_not_found');
       const steps = await claimDomain.listFraudInvestigationSteps(scopeTx.tx, pariwarId, claimRow.claimCaseId);
-      const holder = await holdsFindingKeyAt(request, request.nomineeNameCheckDistrict ?? null);
-      const flag = steps.find((s) => s.step === 'flagged');
-      const found = steps.some((s) => s.step !== 'flagged');
-      const isFlagger = flag !== undefined && isFlaggedBy(flag.actorId, actorId);
+      const district = request.nomineeNameCheckDistrict ?? null;
+      const holder = (await grantsHolding(request, FRAUD_FINDING_KEY, district)).length > 0;
+      // ⭐ Story 6.22f N1 — the ONE definition of where the investigation stands; who did what, case-insensitively.
+      const status = claimDomain.fraudInvestigationStatus(steps.map((s) => s.step));
+      const open = claimDomain.isFraudFlagOpen(status);
+      const did = (is: (step: (typeof steps)[number]['step']) => boolean) => steps.some((s) => is(s.step) && isSameActor(s.actorId, actorId));
+      const isFlagger = did((s) => s === 'flagged');
+      const isReopener = did((s) => s === 'reopened');
+      const isCloser = did(claimDomain.isClosedStep);
+      // DL10, asked only where the answer matters: an OPEN flag, a viewer the chain does ⛔ bar.
+      let canCloseFlag = false;
+      if (open && !isFlagger && !isReopener) {
+        const authority = await closingAuthority(request, district);
+        canCloseFlag =
+          authority === 'holder' ||
+          (authority === 'pariwar_admin' && (await claimDomain.readPariwarAdminMayClose(scopeTx.tx, pariwarId, claimRow.claimCaseId)));
+      }
+      const closeBlocked = open ? await claimDomain.readFraudFlagCloseBlocker(scopeTx.tx, pariwarId, claimRow.claimCaseId) : null;
+      // DL12 — a CLOSED doubt, before approval, once, ⛔ by a closer. The two reasons a holder is told are named; a claim that is ⛔ awaiting
+      // approval simply offers ⛔ re-open.
+      const reopenable =
+        holder && status === 'closed' && !(claimDomain.FRAUD_FLAG_NOT_REOPENABLE_STATES as readonly string[]).includes(claimRow.currentState);
+      const reopenBlocked = !reopenable
+        ? null
+        : steps.some((s) => s.step === 'reopened')
+          ? ('already_reopened' as const)
+          : isCloser
+            ? ('reopener_is_closer' as const)
+            : null;
 
       const views = await Promise.all(
         steps.map(async (s) => ({
@@ -360,22 +468,33 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
         claim_case_id: String(claimRow.claimCaseId).toLowerCase(),
         claim_state: claimRow.currentState,
         steps: views,
-        viewer: { can_record_finding: holder && flag !== undefined && !found && !isFlagger, is_flagger: isFlagger },
+        viewer: {
+          // DL11 — a finding may follow a close, ⛔ by the flagger or a closer.
+          can_record_finding: holder && status !== 'none' && status !== 'found' && !isFlagger && !isCloser,
+          is_flagger: isFlagger,
+          can_close_flag: canCloseFlag,
+          close_blocked: closeBlocked,
+          is_reopener: isReopener,
+          can_reopen: reopenable && reopenBlocked === null,
+          reopen_blocked: reopenBlocked,
+        },
       };
     },
 
-    /** (e) GET — the District Admin's work-list: flagged claims with ⛔ finding, each inside the caller's districts. */
+    /** (e) GET — the work-list: claims whose flag is OPEN, each inside the caller's districts (Story 6.22f: a Pariwar Admin's rows are DL10's). */
     async getOpenInvestigations(request: FastifyRequest): Promise<OpenFraudInvestigationsResponse> {
       const { scopeTx, actorId, pariwarId } = scopeOf(request);
       const grants = request.scopeGrants ?? (await loadActorGrants(scopeTx, actorId));
       const geoTree = geoTreeResolverForRequest(request);
+      const holdsAt = (key: string, district: string | null) =>
+        rbac.hasPermission(grants, key, { dimension: 'district', value: district, pariwarId: scopeTx.pariwarId }, { resolver: geoTree });
       const limit = (request.query as { limit?: number } | undefined)?.limit;
       const rows = await claimDomain.listOpenFraudInvestigations(scopeTx.tx, pariwarId, {
         ...(limit !== undefined ? { limit } : {}),
         // ⭐ The per-claim gate's OWN predicate, per row, BEFORE the page limit (the correction queue's shape); a row
         // whose district cannot be resolved (`null`) is DROPPED — ⛔ shown.
-        isVisible: (row) =>
-          rbac.hasPermission(grants, FRAUD_FINDING_KEY, { dimension: 'district', value: row.district, pariwarId: scopeTx.pariwarId }, { resolver: geoTree }),
+        // ⭐ Story 6.22f DL10 — a holder of the close key ALONE (a Pariwar Admin) sees a row only where they may close it.
+        isVisible: (row) => holdsAt(FRAUD_FINDING_KEY, row.district) || (row.pariwarAdminMayClose && holdsAt(FRAUD_FLAG_CLOSE_KEY, row.district)),
       });
       return {
         items: rows.map((r) => ({
@@ -383,11 +502,49 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
           claim_state: r.currentState,
           claim_filed_at: r.claimFiledAt.toISOString(),
           flagged_at: r.flaggedAt.toISOString(),
+          reopened_at: r.reopenedAt?.toISOString() ?? null,
           // R2-6 — a row the CALLER flagged (a Super Admin holds both keys; one person may hold both roles) is labelled,
           // ⛔ dropped: another District Admin must record its finding (`finder_is_flagger`), and a lone Super Admin
           // must still see that it exists.
-          is_flagger: isFlaggedBy(r.flaggerActorId, actorId),
+          is_flagger: isSameActor(r.flaggerActorId, actorId),
+          // ⭐ Story 6.22f — a Pariwar Admin does ⛔ hold `claim.verify`: the console would refuse them, so the list itself carries the panel.
+          can_open_console: holdsAt(FRAUD_INVESTIGATION_READ_KEY, r.district),
         })),
+      };
+    },
+
+    /** (f) POST — ⭐ Story 6.22f: close the flag as "the death is real" (behind step-up). 201 new / 200 replay. */
+    async postClose(request: FastifyRequest, reply: FastifyReply): Promise<FraudFlagCloseResponse> {
+      // The route's gate admitted the caller; WHICH authority they act under decides whether DL10's rule binds (`null` ⇒ the rule binds).
+      const authority = (await closingAuthority(request, request.nomineeNameCheckDistrict ?? null)) ?? 'pariwar_admin';
+      const r = await runFlagStep(
+        request,
+        reply,
+        { done: 'admin_claim.fraud_flag_closed', rejected: 'admin_claim.fraud_flag_close_rejected' },
+        (client, input) => claimDomain.closeFraudFlagAsDeathConfirmed(client, { ...input, closingAs: authority }),
+      );
+      return {
+        claim_case_id: (request.params as { claimCaseId: string }).claimCaseId.toLowerCase(),
+        step_id: r.stepId,
+        step: r.step === 'death_reconfirmed' ? 'death_reconfirmed' : 'death_confirmed',
+        claim_state: r.claimState,
+        replayed: r.replayed,
+      };
+    },
+
+    /** (g) POST — ⭐ Story 6.22f: open a doubt closed as "the death is real" again, once (behind step-up). 201 new / 200 replay. */
+    async postReopen(request: FastifyRequest, reply: FastifyReply): Promise<FraudFlagReopenResponse> {
+      const r = await runFlagStep(
+        request,
+        reply,
+        { done: 'admin_claim.fraud_flag_reopened', rejected: 'admin_claim.fraud_flag_reopen_rejected' },
+        (client, input) => claimDomain.reopenFraudFlag(client, input),
+      );
+      return {
+        claim_case_id: (request.params as { claimCaseId: string }).claimCaseId.toLowerCase(),
+        step_id: r.stepId,
+        claim_state: r.claimState,
+        replayed: r.replayed,
       };
     },
   };

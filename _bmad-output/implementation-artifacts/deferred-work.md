@@ -17396,3 +17396,7 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
 - **3.17a-D2 — an old grace end can survive a fee-optional period.** The nightly run ends a grace when the fee is made optional again (3.17a AC10). If that failed on EVERY night of the
   period — or the member is reported dead or removed, whom the Panel left as they are (`-643`, cost accepted) — the old end still stands at the next flip and they can lapse on the
   first night. Nothing detects it (the "required since" reader was withdrawn, `-641` item 2). Owner: BigDev. **Trigger:** a Pariwar that went required → optional is about to be made required again.
+
+## Deferred from: code review of 3-17a-grace-when-fee-made-required (2026-12-25)
+
+- **3.17a-D3 — a `paid` audit is lost when the joining Confirm's second transaction fails.** `handlers.ts` emits `member_vyawastha_shulk.paid` after tx-2; tx-1 has by then committed the receipt and, from grace or lapsed, the return to `active`. A retry is idempotent and restores nothing, so no audit follows. `events_log` still records the move. The placement is older than 3.17a. Owner: BigDev. **Trigger:** the next story that changes the joining Confirm.

@@ -18,6 +18,7 @@ how the app finds out that a member is removed, which screens change, how it is 
 > **The ruling, verbatim as relayed by BigDev:** *"by DR and KB"* / *"option A"*. Recorded as Decision `2026-12-25-650` (committed alone).
 > **What it says:** a member the Trust has removed cannot invite colleagues from the app; if the Trust restores them, it comes back. Row `13-7a-removed-member-cannot-invite` builds it.
 > **⛔ Recorded:** which version of this note the Panel answered (the first, `a5559e50c`, or this one), and whether this one was sent before the ruling. Option A is the same, word for word, in both.
+> **Added 2026-12-25:** BigDev: *"ruled corrected one"* — the Panel answered THIS version, so it was sent before the ruling. The channel and the time are ⛔ recorded.
 > **Not covered:** a suspended member (unchanged); the news feed, survey list and fee cards (`-618`); what someone who opens a link is shown about an inviter later removed (Story 13.8).
 > Everything below is the question **as it was put**, unedited.
 

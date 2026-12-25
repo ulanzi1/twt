@@ -25,11 +25,13 @@ import appLinkPathsJson from './app-link-paths.json';
 /** The app-link paths, keyed. The literal types are declared by hand (a JSON import widens to `string`). */
 export interface AppLinkPaths {
   readonly peerRequest: '/peer-request';
+  /** Story 13.7 — a member's invite to a colleague (`2026-12-25-640` QE1 A). Story 13.8 resolves the code. */
+  readonly invite: '/invite';
 }
 export type AppLinkKey = keyof AppLinkPaths;
 export type AppLinkPath = AppLinkPaths[AppLinkKey];
 
-const DECLARED_KEYS: readonly AppLinkKey[] = ['peerRequest'];
+const DECLARED_KEYS: readonly AppLinkKey[] = ['peerRequest', 'invite'];
 
 function checkAppLinkPaths(raw: Readonly<Record<string, unknown>>): AppLinkPaths {
   const keys = Object.keys(raw).sort();
@@ -69,8 +71,8 @@ export const APP_LINK_CODE_PATTERN = /^[A-Za-z0-9]{12}$/;
 
 /**
  * True iff `baseUrl` is a BARE https origin — exactly what `URL.origin` gives back (lower-case host, ⛔ no
- * default port, path, trailing `/`, credentials, query or fragment). The jobs-side
- * `resolveHttpsOrigin` normalises a configured value into this form.
+ * default port, path, trailing `/`, credentials, query or fragment). `resolveHttpsOrigin`
+ * (`./origin.ts`) normalises a configured value into this form.
  */
 function isBareHttpsOrigin(baseUrl: string): boolean {
   let url: URL;

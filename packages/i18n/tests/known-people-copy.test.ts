@@ -19,6 +19,9 @@ const PARAMS: Record<string, Record<string, string | number>> = {
   'find.not_selected_a11y': { name: 'Meena K.' },
   'invite.action_a11y': { name: 'Meena K.' },
   'invite.message': { trust_name: 'Example Trust' },
+  // Story 13.7 — the message with a link: the Pariwar's name, the link, the member's full name.
+  'invite.message_link': { pariwar_name: 'Example Family', link: 'https://links.example.org/invite?c=Ab3dE5gH9kLm', name: 'K. S. Rao' },
+  'invite.message_link_unsigned': { pariwar_name: 'Example Family', link: 'https://links.example.org/invite?c=Ab3dE5gH9kLm' },
   'request.question': { name: 'Asha D.' },
   'request.will_see': { name: 'Asha D.' },
   'request.accepted': { name: 'Asha D.' },
@@ -70,6 +73,12 @@ describe('known_people copy (real t())', () => {
     expect(en('find.limited_access')).toBe('Only the contacts you shared are checked.');
     expect(en('invite.heading')).toBe('Not members yet — invite');
     expect(en('request.yes')).toBe('Yes, I know them');
+    // Story 13.7 (`2026-12-25-640`) — BigDev's words for the invite.
+    expect(en('invite.message_link')).toBe(
+      'I am inviting you to join Example Family. Here we financially help each other during difficult times. https://links.example.org/invite?c=Ab3dE5gH9kLm - K. S. Rao',
+    );
+    expect(en('invite.sheet_body')).toBe('If you think a colleague would find this useful, you can send them a message.');
+    expect(en('invite.sms_enough')).toBe("You've shared enough for today, thanks!");
   });
 
   it('WCAG 2.5.3 — each answer button\'s accessible name BEGINS with its visible text (en + hi), then names the person', () => {

@@ -54,6 +54,7 @@ A second Traefik router on `public`, `twt-public-app-links`, serves the app-link
 | `/.well-known/apple-app-site-association` | iOS Universal Links file (server endpoint, `application/json`) | `Path(...)` — exact |
 | `/.well-known/assetlinks.json` | Android App Links file | `Path(...)` — exact |
 | `/peer-request` | the plain fallback page (one `Path(...)` per entry of `packages/contracts/src/app-links/app-link-paths.json`) | `Path(...)` — exact |
+| `/invite` | the plain page for a member's invite link (Story 13.7) | `Path(...)` — exact |
 | `/_astro/*` | the site's hashed static CSS (public, data-free — ⛔ never a page); without it the fallback page is unstyled | `PathPrefix(...)` |
 
 ⛔ Never `PathPrefix(`/.well-known/`)` (ACME and any future well-known path would reach Astro); ⛔ never `PathPrefix(`/peer-request`)`
@@ -70,14 +71,16 @@ the page says "the app" and shows ⛔ no store button). Values are owed at roste
 | `APP_STORE_URL_ANDROID` / `APP_STORE_URL_IOS` | the store listing (`https://play.google.com/…` / `https://apps.apple.com/…` only); unset ⇒ ⛔ no button |
 | `APP_DISPLAY_NAME` | the app's display name on the fallback page — decided WITH the production identity; unset ⇒ "the app" |
 
-The `jobs` service gains `APP_LINKS_BASE_URL` (the Trust's domain as an https origin — read by Story 6.27c). ⚠ The `public`
+The `jobs` service gains `APP_LINKS_BASE_URL` (the Trust's domain as an https origin — read by Story 6.27c). ⭐ Story 13.7: the `api`
+service reads the SAME value, with `INVITE_LINKS_ENABLED` (exactly `1` ⇒ on; unset ⇒ off) — the member's invite link stays off until the
+roster row `member-invite-links-live` closes. ⚠ The `public`
 service's own `DATABASE_URL` / `PUBLIC_API_ORIGIN` are still ⛔ not wired in this file (a deferred-work item, outside 6.30), and the
 as-built `/p/` rule vs the root-level Astro pages mismatch is recorded, ⛔ not re-architected. The edge rule that keeps Cloudflare's
 challenges off the two files is `infra/cloudflare/waf.tf` (the `waf_custom` skip). Dev wires, operator applies (ADR-0011 §5) —
 roster Row 29 (g).
 
 ⚠ **The origin's access log.** Traefik's access log (Dokploy's "Requests" monitoring) records `RequestPath` WITH the query string,
-so `/peer-request?c=<code>` would be written at the origin even though the edge logs exclude it (`infra/cloudflare/README.md`,
+so `/peer-request?c=<code>` (and `/invite?c=<code>`) would be written at the origin even though the edge logs exclude it (`infra/cloudflare/README.md`,
 Logpush fields). The operator keeps Traefik access logging OFF on this deployment, or drops the query from it — recorded at roster
 Row 29 note (7).
 

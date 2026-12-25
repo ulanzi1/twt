@@ -6,5 +6,11 @@
   "body.home_screen": "The request is also on your app's home screen.",
   "body.no_app": "Don't have the app? Install it, then open the link in your message again — or call the helpline number in your message.",
   "store.android": "Install from Google Play",
-  "store.ios": "Install from the App Store"
+  "store.ios": "Install from the App Store",
+  "$comment.invite": "Story 13.7 (2026-12-25-640; AC8) — the plain page at /invite, shown on a phone WITHOUT the app to a colleague who opened a member's invite link. Static words only: it never reads the link's code, names no one, and says what PRD 4.12 asks of the Trust's own recruitment surfaces (members contribute when a colleague dies; the amount depends on how many contribute). No amount, no urgency, no promise. Story 13.8 fills the page.",
+  "invite.page_title": "An invitation",
+  "invite.body.app": "If you would like to join, you can do that in the app.",
+  "invite.body.named_app": "If you would like to join, you can do that in the {app_name} app.",
+  "invite.body.how_it_works": "When a colleague dies, members contribute to help the family. The amount depends on how many members contribute.",
+  "invite.body.choice": "Joining is your own choice."
 }

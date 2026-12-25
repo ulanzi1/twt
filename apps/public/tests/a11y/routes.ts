@@ -75,7 +75,7 @@ export interface ScanCase {
   readonly route: string;
   readonly state: string;
   readonly path: string | ((seed: SeedIds) => string);
-  /** `peer` = the second boot carrying the app-store env (`/peer-request`'s with-buttons state). */
+  /** `peer` = the second boot carrying the app-store env (`/peer-request`'s and `/invite`'s with-buttons states). */
   readonly server: 'main' | 'peer';
   readonly phase: Phase;
   readonly status: number;
@@ -542,7 +542,7 @@ const BLOG: A11yCase[] = [
   notFoundPage('/blog/[postId]', 'not-found', '/blog/00000000-0000-4000-8000-000000000000'),
 ];
 
-// ── /404, /500, /peer-request (no data) ──────────────────────────────────────────────────────────────────────────────
+// ── /404, /500, /peer-request, /invite (no data) ────────────────────────────────────────────────────────────────────────
 const STATIC: A11yCase[] = [
   scan({
     route: '/404',
@@ -585,6 +585,35 @@ const STATIC: A11yCase[] = [
     route: '/peer-request',
     state: 'store-buttons',
     path: '/peer-request',
+    server: 'peer',
+    phase: 'any',
+    status: 200,
+    locales: ['negotiated'],
+    reached: async (p) => {
+      await has(p, 'main > p > a[href^="https://play.google.com/"]');
+      await has(p, 'main > p > a[href^="https://apps.apple.com/"]');
+    },
+  }),
+  // Story 13.7 — the invite page: the same shape, the same two states.
+  scan({
+    route: '/invite',
+    state: 'no-store-buttons',
+    path: '/invite',
+    phase: 'any',
+    status: 200,
+    // ⛔ The page never reads the URL (Invariant 3) — `?lang=` changes nothing, so one locale variant.
+    locales: ['negotiated'],
+    reached: async (p) => {
+      await has(p, 'main > section[lang="hi"]');
+      await has(p, 'main > section[lang="en"]');
+      await hasNo(p, 'main a[href^="https://"]');
+      await hasNo(p, 'nav.lang-toggle');
+    },
+  }),
+  scan({
+    route: '/invite',
+    state: 'store-buttons',
+    path: '/invite',
     server: 'peer',
     phase: 'any',
     status: 200,

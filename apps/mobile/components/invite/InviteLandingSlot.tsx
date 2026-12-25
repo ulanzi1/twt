@@ -1,0 +1,32 @@
+// What a signed-in person sees when they open an invite link in the app (Story 13.7, AC8): plain words and one button to Home. The root
+// guard asks for a sign-in first, so ⛔ anyone without a session gets here. ⛔ An API call, ⛔ a word about who sent the link.
+// ⚠ `code` is TAKEN and ⛔ read: Story 13.8 fills this slot and is the one that resolves it.
+
+import { useT } from '@twt/i18n/react'
+import { Stack, useRouter } from 'expo-router'
+import { Button, H2, Paragraph, YStack } from 'tamagui'
+
+import { useKnownPeopleT } from '../../lib/known-people-i18n'
+
+export interface InviteLandingSlotProps {
+  readonly code: string | null
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the slot's contract with Story 13.8 (the header)
+export function InviteLandingSlot(_props: InviteLandingSlotProps): React.ReactElement {
+  const t = useT()
+  const kt = useKnownPeopleT()
+  const router = useRouter()
+  return (
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <YStack flex={1} p="$4" gap="$4" justify="center">
+        <H2>{kt('invite.landing_title')}</H2>
+        <Paragraph>{kt('invite.landing_body')}</Paragraph>
+        <Button theme="accent" height={56} accessible accessibilityRole="button" onPress={() => router.replace('/(tabs)')}>
+          {t('not_found.go_home')}
+        </Button>
+      </YStack>
+    </>
+  )
+}

@@ -445,6 +445,8 @@ describe('committed matrix — the POPULATED invariants (Story 11a.1)', () => {
         '/500',
         '/blog',
         '/blog/[postId]',
+        // Story 13.7 — a member's invite link opened without the app (`2026-12-25-640` AC8): `fields: []`, noindex, names ⛔ anyone.
+        '/invite',
         '/members',
         '/niyamavali',
         // Story 6.30 — the app-link fallback page (`2026-10-10-312` AL11): `fields: []`, noindex — it

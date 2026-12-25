@@ -376,6 +376,14 @@ function RootStack({ colorScheme, backgroundColor }: { colorScheme: ReturnType<t
           }}
         />
 
+        {/* Story 13.7 — the app-link route shell for `/invite` (13.8 fills it). */}
+        <Stack.Screen
+          name="(invite)"
+          options={{
+            headerShown: false,
+          }}
+        />
+
         <Stack.Screen
           name="modal"
           options={{

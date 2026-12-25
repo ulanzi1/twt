@@ -17,11 +17,11 @@
 
 import { t } from '@twt/i18n';
 
+import { appLinkStoreButtons, type AppLinkStoreButton, type AppLinkStoreEnv } from './app-link-store-buttons.js';
+
 /** The env this model reads — all optional, all public values (the `public` service's env). */
-export interface PeerRequestPageEnv {
+export interface PeerRequestPageEnv extends AppLinkStoreEnv {
   readonly APP_DISPLAY_NAME?: string;
-  readonly APP_STORE_URL_ANDROID?: string;
-  readonly APP_STORE_URL_IOS?: string;
 }
 
 export interface PeerRequestLanguageBlock {
@@ -29,12 +29,8 @@ export interface PeerRequestLanguageBlock {
   readonly paragraphs: readonly string[];
 }
 
-export interface PeerRequestStoreButton {
-  readonly platform: 'android' | 'ios';
-  readonly href: string;
-  /** Hindi first, then English — one bilingual button; each half rendered under its OWN `lang` (a screen reader voices each in its language). */
-  readonly labels: { readonly hi: string; readonly en: string };
-}
+/** Moved to `app-link-store-buttons.ts` when `/invite` became the second page to show them (Story 13.7); the name is kept. */
+export type PeerRequestStoreButton = AppLinkStoreButton;
 
 export interface PeerRequestPageModel {
   /** The page title AND `PublicShell`'s `trustName` (the same value, so the shell dedupes — ⛔ never a Trust name). */
@@ -43,27 +39,6 @@ export interface PeerRequestPageModel {
   readonly titleParts: { readonly hi: string; readonly en: string };
   readonly blocks: readonly PeerRequestLanguageBlock[];
   readonly storeButtons: readonly PeerRequestStoreButton[];
-}
-
-/** The two stores, each held to its own host — a mistyped or foreign URL shows ⛔ no button. */
-const STORE_HOSTS = {
-  android: 'play.google.com',
-  ios: 'apps.apple.com',
-} as const;
-
-function storeUrl(raw: string | undefined, platform: keyof typeof STORE_HOSTS): string | null {
-  const value = raw?.trim();
-  if (value === undefined || value === '') return null;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'https:' || url.hostname !== STORE_HOSTS[platform] || url.username !== '' || url.password !== '') {
-    return null;
-  }
-  return url.toString();
 }
 
 const tr = (lang: 'hi' | 'en', key: string, params?: Record<string, string>): string =>
@@ -81,22 +56,11 @@ export function buildPeerRequestPageModel(env: PeerRequestPageEnv): PeerRequestP
     ],
   });
 
-  const storeButtons: PeerRequestStoreButton[] = [];
-  for (const [platform, raw] of [
-    ['android', env.APP_STORE_URL_ANDROID],
-    ['ios', env.APP_STORE_URL_IOS],
-  ] as const) {
-    const href = storeUrl(raw, platform);
-    if (href !== null) {
-      storeButtons.push({ platform, href, labels: { hi: tr('hi', `store.${platform}`), en: tr('en', `store.${platform}`) } });
-    }
-  }
-
   const titleParts = { hi: tr('hi', 'page_title'), en: tr('en', 'page_title') };
   return {
     title: `${titleParts.hi} / ${titleParts.en}`,
     titleParts,
     blocks: [block('hi'), block('en')],
-    storeButtons,
+    storeButtons: appLinkStoreButtons(env),
   };
 }

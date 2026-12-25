@@ -142,7 +142,10 @@ describe('app.config — production', () => {
       {
         action: 'VIEW',
         autoVerify: true,
-        data: [{ scheme: 'https', host: 'links.example.org', path: '/peer-request' }],
+        data: [
+          { scheme: 'https', host: 'links.example.org', path: '/peer-request' },
+          { scheme: 'https', host: 'links.example.org', path: '/invite' }, // Story 13.7
+        ],
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ])

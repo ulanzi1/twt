@@ -1,0 +1,27 @@
+---
+// /invite — the plain page a colleague WITHOUT the app sees for a member's invite link (Story 13.7, AC8; `2026-12-25-640`).
+//
+// The link is `https://<domain>/invite?c=<code>`. ⛔ THIS PAGE NEVER READS, ECHOES OR RESOLVES THE CODE and names ⛔ anyone: ⛔ no
+// `Astro.url`, ⛔ no request, ⛔ no API call, ⛔ no database — every word comes from `buildInvitePageModel` (fixed copy + three public env
+// values), so the body is the same for every visitor. Both languages, Hindi first; `hideLanguageToggle` (the toggle would copy `?c=` into
+// its links); `branding={null}`; `noindex`; cacheable (⛔ no Vary); `no-referrer` so a store-link click ⛔ never carries the code away.
+// Declared in the PII matrix (`/invite`, `fields: []`). Story 13.8 fills this page.
+import PublicShell from '../layouts/PublicShell.astro';
+import { buildInvitePageModel } from '../lib/invite-render.js';
+
+const model = buildInvitePageModel(process.env);
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=300');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+---
+
+<PublicShell locale="hi" title={model.title} trustName={model.title} trustNameParts={model.titleParts} branding={null} noindex hideLanguageToggle>
+  {model.blocks.map((block) => (
+    <section lang={block.lang}>
+      {block.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+    </section>
+  ))}
+  {model.storeButtons.map((button) => (
+    <p><a href={button.href} rel="noopener noreferrer"><span lang="hi">{button.labels.hi}</span> / <span lang="en">{button.labels.en}</span></a></p>
+  ))}
+</PublicShell>

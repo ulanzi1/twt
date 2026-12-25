@@ -296,7 +296,7 @@ test('a11y-axe — every rendered public route × state × viewport has no unexe
       if (c.consumes !== null) {
         expect(s.requests.some((r) => r.endpoint === c.consumes), `the page consumed the stub's ${c.consumes} endpoint`).toBe(true);
       }
-      await expect(page.locator('html'), 'the document language').toHaveAttribute('lang', locale === 'hi' || c.route === '/peer-request' ? 'hi' : 'en');
+      await expect(page.locator('html'), 'the document language').toHaveAttribute('lang', locale === 'hi' || c.route === '/peer-request' || c.route === '/invite' ? 'hi' : 'en');
       await c.reached(page);
     } catch (err) {
       problems.push(`[${label}] did not reach its state at ${url}: ${err instanceof Error ? err.message.split('\n').slice(0, 6).join(' ') : String(err)}`);

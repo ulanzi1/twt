@@ -1,3 +1,4 @@
 {
-  "peerRequest": "/peer-request"
+  "peerRequest": "/peer-request",
+  "invite": "/invite"
 }

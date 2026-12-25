@@ -14,6 +14,7 @@ export {
   type AppLinkPath,
   type AppLinkSearchParams,
 } from './paths.js';
+export { resolveAppLinksOrigin, resolveHttpsOrigin } from './origin.js';
 export {
   IosAppId,
   AndroidPackage,

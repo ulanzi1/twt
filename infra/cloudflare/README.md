@@ -101,7 +101,7 @@ Apple's CDN and Android's verifier — bots by design. A challenge is not a clea
 verification then fails SILENTLY. `waf_custom`'s first rule skips, for EXACTLY those two
 paths: the rest of the ruleset, Browser Integrity Check and the zone security level (both
 always on — `zone.tf`), and Super Bot Fight Mode (`phases = ["http_request_sbfm"]`). ⛔ Never
-`/peer-request` (a human page — normal edge rules apply). ⚠ Free-plan **Bot Fight Mode**
+`/peer-request` or `/invite` (human pages — normal edge rules apply). ⚠ Free-plan **Bot Fight Mode**
 cannot be skipped by a rule: the operator records whether it is on (roster Row 29). The
 DPDPA reading (the skip is ⛔ not a material change to the cleared edge design) is the
 author's, recorded with its ground on Row 29; if questioned it goes to Row 3's owners. Prove
@@ -110,7 +110,7 @@ it on a real request at the device proof (`curl -A` a non-browser user agent).
 ### Logpush fields — ⛔ never `ClientRequestURI`
 
 `observability.tf` logs `ClientRequestPath`, which EXCLUDES the query string. An app link
-carries its code in the query (`/peer-request?c=<code>`, Story 6.30 AL4), so the code is ⛔ not
+carries its code in the query (`/peer-request?c=<code>`, Story 6.30 AL4; `/invite?c=<code>`, Story 13.7), so the code is ⛔ not
 in the edge logs as configured. ⛔ Never add `ClientRequestURI` to `logpull_options` — it
 carries the query. ⚠ This covers the EDGE only: the origin's Traefik access log records the path
 WITH its query — see `infra/dokploy/README.md` (App links) and roster Row 29 note (7).

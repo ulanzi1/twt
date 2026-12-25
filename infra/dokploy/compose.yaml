@@ -55,6 +55,11 @@ services:
       # (`parseNomineeCallsClearedFlag`); unset / empty / anything else ⇒ refused (fail closed). Set to 1 ONLY when roster
       # Row 34 (claim-contact-nominee-call-basis) closes on counsel's written basis (G1) — the operator applies.
       CLAIM_NOMINEE_CALLS_CLEARED: ${CLAIM_NOMINEE_CALLS_CLEARED:-}
+      # Story 13.7 (`2026-12-25-640` QE10 A) — a member's invite link. The base is the SAME project value jobs reads (an https ORIGIN,
+      # roster Row 29 (b)); the switch turns links on only at the exact value 1 (unset / empty / anything else ⇒ the app sends its
+      # message without a link). ⛔ Set it to 1 before the roster row `member-invite-links-live` closes (Story 13.8 live AND Row 29).
+      APP_LINKS_BASE_URL: ${APP_LINKS_BASE_URL}
+      INVITE_LINKS_ENABLED: ${INVITE_LINKS_ENABLED:-}
     labels:
       # Dokploy/Traefik path routing — the API surface.
       - "traefik.http.routers.twt-api.rule=PathPrefix(`/api/v1`)"
@@ -94,7 +99,7 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       SERVICE_DATABASE_URL: ${SERVICE_DATABASE_URL}
       # Story 6.30 (`2026-10-10-312` AL5) — the base of every app link a text carries: the Trust's domain as an
-      # https ORIGIN (roster Row 29 (b)). Validated by `resolveHttpsOrigin`; READ by Story 6.27c's sweep (until
+      # https ORIGIN (roster Row 29 (b)). Validated by `resolveAppLinksOrigin`; READ by Story 6.27c's sweep (until
       # then nothing reads it). ⛔ No code default.
       APP_LINKS_BASE_URL: ${APP_LINKS_BASE_URL}
       # Story 6.37 (`2026-10-17-345` MG10 / MG17; ADR-0041) — the MSG91 authkey's Secret Manager NAME (⛔ the key). The origin
@@ -145,4 +150,4 @@ services:
       # PathPrefix(`/peer-request`) (a plain string prefix — `/peer-requests` would match). Traefik Path()
       # matches the path only, ⛔ not the query. ⚠ The as-built `/p/` rule vs the root-level Astro pages mismatch is
       # RECORDED (6.30 F5), ⛔ not re-architected here. Dev wires, operator applies (ADR-0011 §5; Row 29 (g)).
-      - "traefik.http.routers.twt-public-app-links.rule=Path(`/.well-known/apple-app-site-association`) || Path(`/.well-known/assetlinks.json`) || Path(`/peer-request`) || PathPrefix(`/_astro/`)"
+      - "traefik.http.routers.twt-public-app-links.rule=Path(`/.well-known/apple-app-site-association`) || Path(`/.well-known/assetlinks.json`) || Path(`/peer-request`) || Path(`/invite`) || PathPrefix(`/_astro/`)"

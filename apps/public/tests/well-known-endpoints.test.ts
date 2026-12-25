@@ -142,7 +142,7 @@ describe('⛔ no member data — the bodies carry ONLY the identity values and t
     };
     walk(await (await call(aasaGet)).json());
     walk(await (await call(assetLinksGet)).json());
-    const allowed = new Set([IOS_ID, '/peer-request', 'org.example.fixture', FP, 'android_app', 'delegate_permission/common.handle_all_urls']);
+    const allowed = new Set([IOS_ID, '/peer-request', '/invite', 'org.example.fixture', FP, 'android_app', 'delegate_permission/common.handle_all_urls']);
     expect(strings.filter((value) => !allowed.has(value))).toEqual([]);
   });
 });

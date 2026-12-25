@@ -34,6 +34,7 @@ describe('the ONE path list — JSON ↔ TypeScript view', () => {
 
   it('holds the hand-declared literal (a JSON import widens to string)', () => {
     expect(APP_LINK_PATHS.peerRequest).toBe('/peer-request');
+    expect(APP_LINK_PATHS.invite).toBe('/invite'); // Story 13.7
   });
 
   it('has no duplicate paths', () => {
@@ -162,7 +163,7 @@ describe('the two verification-file bodies', () => {
     const body = buildAppleAppSiteAssociation([{ iosAppId: 'ABCDE12345.org.example.app' }]);
     expect(body).toEqual({
       applinks: {
-        details: [{ appIDs: ['ABCDE12345.org.example.app'], components: [{ '/': '/peer-request' }] }],
+        details: [{ appIDs: ['ABCDE12345.org.example.app'], components: [{ '/': '/peer-request' }, { '/': '/invite' }] }], // Story 13.7 — the second path
       },
     });
     const components = body.applinks.details[0]!.components;
@@ -222,4 +223,14 @@ describe('Story 6.27c (BF25) — the code a text carries: 0156\'s CHECK and APP_
   ])('%j — accepted by both or refused by both', (sample) => {
     expect(domain.test(sample)).toBe(APP_LINK_CODE_PATTERN.test(sample));
   });
+});
+
+describe('Story 13.7 (QE1 A) — a member\'s invite code: 0252\'s CHECK and APP_LINK_CODE_PATTERN agree', () => {
+  const domain = new RegExp(schema.MEMBER_INVITE_LINK_CODE_PATTERN);
+  it.each(['Ab3dE5gH9kLm', '000000000000', 'zzzzzzzzzzzz', 'Ab3dE5gH9kL', 'Ab3dE5gH9kLmN', 'Ab3dE5gH9kL-', 'Ab3dE5gH9kL ', 'Ab3dE5gH9kLé', ''])(
+    '%j — accepted by both or refused by both',
+    (sample) => {
+      expect(domain.test(sample)).toBe(APP_LINK_CODE_PATTERN.test(sample));
+    },
+  );
 });

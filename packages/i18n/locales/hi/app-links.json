@@ -6,5 +6,11 @@
   "body.home_screen": "यह अनुरोध आपके ऐप की होम स्क्रीन पर भी है।",
   "body.no_app": "ऐप नहीं है? उसे इंस्टॉल करें, फिर अपने संदेश वाला लिंक दोबारा खोलें — या अपने संदेश में दिए गए हेल्पलाइन नंबर पर कॉल करें।",
   "store.android": "Google Play से इंस्टॉल करें",
-  "store.ios": "App Store से इंस्टॉल करें"
+  "store.ios": "App Store से इंस्टॉल करें",
+  "$comment.invite": "Story 13.7 (AC8) — the /invite page's Hindi is AGENT-AUTHORED; BigDev reads it before the link goes live (roster row member-invite-links-live). Hindi comes first on the page.",
+  "invite.page_title": "एक निमंत्रण",
+  "invite.body.app": "अगर आप जुड़ना चाहें, तो ऐप में जुड़ सकते हैं।",
+  "invite.body.named_app": "अगर आप जुड़ना चाहें, तो {app_name} ऐप में जुड़ सकते हैं।",
+  "invite.body.how_it_works": "जब किसी साथी की मृत्यु होती है, तो सदस्य परिवार की मदद के लिए योगदान देते हैं। राशि इस पर निर्भर करती है कि कितने सदस्य योगदान देते हैं।",
+  "invite.body.choice": "जुड़ना आपकी अपनी इच्छा है।"
 }

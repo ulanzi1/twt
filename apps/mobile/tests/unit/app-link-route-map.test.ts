@@ -53,6 +53,27 @@ describe('(i) every app-link path has its own route', () => {
   })
 })
 
+describe('Story 13.7 — the /invite shell', () => {
+  const strip = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+  const shell = strip(readFileSync(path.join(APP, '(invite)/invite.tsx'), 'utf8'))
+  const slot = strip(readFileSync(path.join(APP, '../components/invite/InviteLandingSlot.tsx'), 'utf8'))
+
+  it('/invite is the shell in its own group (⛔ the sharer\'s screen — `(settings)/invite.tsx` would claim this path too: (ii))', () => {
+    expect(ROUTES.filter((route) => route.url === '/invite').map((route) => route.file)).toEqual(['(invite)/invite.tsx'])
+  })
+
+  it('parses c through parseAppLinkCode; ⛔ an API call or a log in the shell or the slot; the slot ⛔ reads the code', () => {
+    expect(shell).toContain('parseAppLinkCode(useLocalSearchParams())')
+    expect(shell).toContain('<InviteLandingSlot code={code} />')
+    for (const src of [shell, slot]) expect(src).not.toMatch(/member-api|api-client|useQuery|useMutation|fetch\(|console\./)
+    expect(slot).not.toMatch(/_props\.|props\.code|\{ code \}/)
+  })
+
+  it('the root Stack declares (invite) with headerShown: false', () => {
+    expect(strip(readFileSync(path.join(APP, '_layout.tsx'), 'utf8'))).toMatch(/<Stack\.Screen\s+name="\(invite\)"\s+options=\{\{\s*headerShown: false,?\s*\}\}/)
+  })
+})
+
 describe('(ii) ⛔ two files never claim the same app-link path', () => {
   it.each([...APP_LINK_PATH_LIST])('%s is claimed by exactly one file', (appLinkPath) => {
     expect(ROUTES.filter((route) => route.url === appLinkPath)).toHaveLength(1)

@@ -327,6 +327,20 @@ surfaces:
     cache_policy: edge_cacheable   # public, max-age=300 — the body never varies
     fields: []
 
+  # ── Story 13.7 — a member's invite link, opened without the app (`2026-12-25-640`; AC8) ─────────
+  - id: app-link-invite
+    route: /invite
+    description: >-
+      The plain page a colleague WITHOUT the app sees for a member's invite
+      link (`/invite?c=<code>`). Fixed bilingual words (Hindi first) and, when
+      configured, store buttons — NO data at all: it never reads, echoes or
+      resolves the code (no Astro.url read, no API call, no database), names
+      no one (not the inviter either — Story 13.8, a Panel question), and hides
+      PublicShell's language toggle. Referrer-Policy no-referrer.
+    search_indexing_policy: noindex
+    cache_policy: edge_cacheable   # public, max-age=300 — the body never varies
+    fields: []
+
   - id: server-error
     route: /500
     description: >-

@@ -215,7 +215,7 @@ const EN: Record<string, string> = {
   'helpline.fraud.status.none': 'Not flagged',
   'helpline.fraud.status.flagged': 'Flagged — waiting for a District Admin',
   'helpline.fraud.status.found': 'A finding is recorded',
-  // ⭐ Story 6.22f — APPROVED word for word (`2026-12-25-635`, `-639`).
+  // ⭐ Story 6.22f — APPROVED word for word (`2026-12-25-635`; `-638`, dated line).
   'helpline.fraud.status.closed': 'Closed — the death was confirmed',
   'helpline.fraud.status.reopened': 'Doubt opened again — waiting for a District Admin',
   'helpline.fraud.state.closed': 'Closed',

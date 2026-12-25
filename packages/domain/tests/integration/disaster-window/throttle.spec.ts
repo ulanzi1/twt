@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { DisasterBudgetExhaustedError, commitCycleFreeze, getCycleFreezeDisasterThrottle } from '../../../src/claim/index.js';
+import { DisasterBudgetExhaustedError, commitCycleFreeze, flagClaimForFraudInvestigation, getCycleFreezeDisasterThrottle } from '../../../src/claim/index.js';
 import type { Db } from '../../../src/db.js';
 import {
   computeDisasterBudget,
@@ -28,7 +28,7 @@ import {
   readClockNow,
 } from '../../../src/disaster-window/index.js';
 import { claims } from '../../../src/schema/claims.js';
-import { memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
+import { claimFraudInvestigationStepId as toStepId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { deriveFreezeMonth } from '../../../src/pool/spawn.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
@@ -374,6 +374,22 @@ describe.skipIf(!hasDatabase)('the disaster-window throttle at the commit (live 
     const out = await commit(client, pid);
     expect(out.commit.heldClaimIds).toEqual(preview!.wouldHoldClaimIds);
     expect(await getCycleFreezeDisasterThrottle(tx, pid)).toMatchObject({ committedThisMonth: 2, remaining: 0, wouldHoldClaimIds: [ids[2], ids[3], ids[4]] });
+  });
+
+  it('⭐ Story 6.22f AC3 — a claim with an OPEN fraud flag is a SKIP in the preview (⛔ held, ⛔ using a place) and in the commit', async () => {
+    const { client, tx } = getTx();
+    const pid = await freshScope();
+    const ids = await seedCommittable(client, pid, 3);
+    await declare(tx, pid, 1);
+    expect((await getCycleFreezeDisasterThrottle(tx, pid))!.wouldHoldClaimIds).toEqual([ids[1], ids[2]]);
+    await flagClaimForFraudInvestigation(client, {
+      claimCaseId: ids[0]!, pariwarId: pid, stepId: toStepId(randomUUID()), noteCiphertext: 'enc:v1:n', actorId: randomUUID(), actorDisplay: 'Helpline', actor: 'operator',
+    });
+    // The first claim waits, so the one place goes to the second and only the third is held.
+    expect((await getCycleFreezeDisasterThrottle(tx, pid))!.wouldHoldClaimIds).toEqual([ids[2]]);
+    const out = await commit(client, pid);
+    expect(out.committedClaimIds).toEqual([ids[1]]);
+    expect(out.commit.heldClaimIds).toEqual([ids[2]]);
   });
 
   it('AC6 — the preview applies the in-run one-payment-per-death rule (a later claim of a death it would commit is a skip, ⛔ a hold)', async () => {

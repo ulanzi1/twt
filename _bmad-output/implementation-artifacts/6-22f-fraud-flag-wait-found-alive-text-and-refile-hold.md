@@ -474,21 +474,21 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
         date"* (safe while Row 47 bars production steps; trigger Row 47's closure); `6.22f-D4` *"a flag on a member with no posted district can be neither found nor closed, and is not on the
         work-list"* (owner BigDev; trigger the first such flag); the `epics.md` entry for Story 6.22f (the 6.22d precedent — placement deliberate, Epic 6 retrospective `done`, ⛔
         "correct" it).
-- [ ] **Task 1 — The step and the close (DL2, DL3, DL10, DL11; AC4–AC6)** ⚠ `death_confirmed` is ALSO an unrelated ground-inspection answer key
+- [x] **Task 1 — The step and the close (DL2, DL3, DL10, DL11; AC4–AC6)** ⚠ `death_confirmed` is ALSO an unrelated ground-inspection answer key
       (`claims.ground-inspection.routes.ts`): scope every grep and pin to the fraud-step type.
-  - [ ] 1.1 Migration (next free number, READ LIVE; hand-written; journal entry — [[project_sibling_migration_when_order_shared_db]] if a
+  - [x] 1.1 Migration (next free number, READ LIVE; hand-written; journal entry — [[project_sibling_migration_when_order_shared_db]] if a
         sibling lands first): re-add `…_step_check` and `…_coherence_check` with `death_confirmed`, `reopened` and `death_reconfirmed` (DL12). ⛔ New index (N3). ⛔ edit 0197.
-  - [ ] 1.2 TS schema tuple, `listFraudInvestigationSteps` order map, RLS regression spec cases.
-  - [ ] 1.3 `closeFraudFlagAsDeathConfirmed` in `fraud-investigation-persist.ts` (DL3's and DL10's refusals; row lock only; replay); `finder_is_closer`
+  - [x] 1.2 TS schema tuple, `listFraudInvestigationSteps` order map, RLS regression spec cases.
+  - [x] 1.3 `closeFraudFlagAsDeathConfirmed` in `fraud-investigation-persist.ts` (DL3's and DL10's refusals; row lock only; replay); `finder_is_closer`
         in `recordFraudFinding` (DL11 — its order map and every reader let a finding win over a close); the new key and catalog bump (DL10); error reasons in `errors.ts`; the event (payload schema, `CLAIM_EVENT_TYPES`, schema map, registry, an
         explicit identity case in `state.ts`).
-  - [ ] 1.4 The ONE open-flag leaf `claim/fraud-flag-approval.ts` (N1) and every G6 reader moved onto it (status `none | flagged |
+  - [x] 1.4 The ONE open-flag leaf `claim/fraud-flag-approval.ts` (N1) and every G6 reader moved onto it (status `none | flagged |
         found | closed`).
-  - [ ] 1.5 Route + handler + step-up context + audit types + contracts (request/response, error codes) + `translateFraudRefusal`. The strict
+  - [x] 1.5 Route + handler + step-up context + audit types + contracts (request/response, error codes) + `translateFraudRefusal`. The strict
         `FraudInvestigationResponse.viewer` gains `can_close_flag` (DL10's rule, the flag is open, ⛔ the flagger — independent of the next field, so the
         disabled button still shows its reason) and `close_blocked: 'certificate_not_accepted' | 'inspection_not_complete' |
         null`, judged on the server. Add the new audit types to the hand list in `audit-log-sink.test.ts` (it does ⛔ go red).
-  - [ ] 1.6 Admin: `FraudInvestigationPanel.tsx` — a "Confirm the death is real" action for whoever DL10 allows, shown only while the flag is
+  - [x] 1.6 Admin: `FraudInvestigationPanel.tsx` — a "Confirm the death is real" action for whoever DL10 allows, shown only while the flag is
         open; after a close the finding form stays available to another holder (DL11); disabled with the reason from `viewer.close_blocked` (⛔ the console's `certificateAccepted`, which also requires a
         non-stale determination — F1 asks only for `accepted`); step-up via
         the shared `StepUpPanel.tsx`; the helpline status line; the work-list. Re-word the staff lines that name a finding as the
@@ -496,14 +496,14 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
         finding", `workList.empty`, `youFlagged`); every new code needs words in the CLOSE form, and `fraud-investigation.test.tsx` *"EVERY code
         the contract lists has words in the finding form"* gets an explicit close-only list. Component tests (each refusal mapped to copy, focus rules as
         6.22's panel).
-- [ ] **Task 2 — The wait (DL1, DL4; AC1–AC3)**
-  - [ ] 2.1 `assertNoOpenFraudFlagForApproval` in `assertClaimApprovable` (N4 position) and in `resolveEscalation` (`approved` only; correct the
+- [x] **Task 2 — The wait (DL1, DL4; AC1–AC3)**
+  - [x] 2.1 `assertNoOpenFraudFlagForApproval` in `assertClaimApprovable` (N4 position) and in `resolveEscalation` (`approved` only; correct the
         "⛔ No approval gate runs here" comment and the gate's own doc-block); `FraudFlagOpenError`; the four mappers; one
         message module; the `COMMIT_RECHECK_SKIPS` value and its re-check arm.
-  - [ ] 2.2 Flip and rename BOTH 6.22 PQ7 tests; one leg per site (copy `membership-check-approval.spec.ts`' six-site shape) + the
+  - [x] 2.2 Flip and rename BOTH 6.22 PQ7 tests; one leg per site (copy `membership-check-approval.spec.ts`' six-site shape) + the
         escalation + the waived
         approve + the order leg + the commit leg + the race leg.
-  - [ ] 2.3 DL4: the bulk `fraud_flag` read; contract field on the packet and in `cycle-freeze.ts`, `r9-voting.ts`, `correction-closure.ts` (both closure
+  - [x] 2.3 DL4: the bulk `fraud_flag` read; contract field on the packet and in `cycle-freeze.ts`, `r9-voting.ts`, `correction-closure.ts` (both closure
         shapes; the second is assembled in `claims.correction-escalation.handlers.ts`); fixtures of each gain the field;
         P1's `canApprove` / `approveBlockedReason`; the history line on `PendingCaseCard.tsx`, `R9CasePanel.tsx`,
         `EscalationPanel.tsx`, `PariwarClosureStrip.tsx`; the new 409's words in `nominee-errors.ts` with an `endsWith` arm in
@@ -530,12 +530,12 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
         route call); keys in `packages/i18n` en + hi (approved words only); the real-`t()` leg.
   - [ ] 4.5 Legs per AC9–AC11, incl. the N6 "nothing locked" assertions and the 6.19c specs unchanged.
 - [ ] **Task 5 — The helpdesk sentence (DL8; AC13)** — the line and its two tests.
-- [ ] **Task 8 — The one-time re-open (DL12; AC15)** — runs after Task 2 and before Task 6
-  - [ ] 8.1 `reopenFraudFlag` and the second close; the event, registry, `state.ts` case; error reasons.
-  - [ ] 8.2 Route `POST …/fraud-investigation/reopen`, the step-up context, audits, contracts (`reopened_at`, `can_reopen`), `translateFraudRefusal`.
-  - [ ] 8.3 Admin: the re-open action and the re-opened lines in `FraudInvestigationPanel.tsx`, the approvers' line, the helpline status — the seven
+- [x] **Task 8 — The one-time re-open (DL12; AC15)** — runs after Task 2 and before Task 6
+  - [x] 8.1 `reopenFraudFlag` and the second close; the event, registry, `state.ts` case; error reasons.
+  - [x] 8.2 Route `POST …/fraud-investigation/reopen`, the step-up context, audits, contracts (`reopened_at`, `can_reopen`), `translateFraudRefusal`.
+  - [x] 8.3 Admin: the re-open action and the re-opened lines in `FraudInvestigationPanel.tsx`, the approvers' line, the helpline status — the seven
         approved lines below, word for word. Add `reopenFraudFlag` to the two no-decision fences (TR12).
-  - [ ] 8.4 Legs per AC15.
+  - [x] 8.4 Legs per AC15.
 
   **The re-open's words (approved, `2026-12-25-638` dated line):**
   1. Button: *"Open this doubt again"*

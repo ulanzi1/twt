@@ -159,7 +159,7 @@ describe('the close — "Confirm the death is real" (AC4)', () => {
   });
 });
 
-describe('the one-time re-open (AC15; the words are approved — `2026-12-25-639`)', () => {
+describe('the one-time re-open (AC15; the words are approved — `2026-12-25-638`, dated line)', () => {
   it('⭐ the button and the sentence beside it, word for word; sent under its OWN context; the result is announced', async () => {
     await openPanel(investigation(CLOSED, { can_reopen: true }));
     expect(screen.getByRole('button', { name: 'Open this doubt again' })).toBe(screen.getByTestId('fraud-flag-reopen-submit'));

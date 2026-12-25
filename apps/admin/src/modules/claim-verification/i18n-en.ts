@@ -1351,7 +1351,7 @@ export const fraudInvestigationEn = {
   youFlagged: 'You flagged this claim, so someone else must record the finding or confirm the death is real.',
   youReopened: 'You opened this doubt again, so someone else must confirm the death is real. You can still record a finding.',
   // ── Story 6.22f ──
-  // The approvers' line. `waiting`, `waitingReopened`, `closed` and `closedAgain` are APPROVED word for word (`2026-12-25-638`, `-639`).
+  // The approvers' line. `waiting`, `waitingReopened`, `closed` and `closedAgain` are APPROVED word for word (`2026-12-25-638` and its dated line).
   approver: {
     waiting: 'Waiting — a District Admin must record a finding or confirm the death is real.',
     waitingReopened: (reopened: string) =>
@@ -1382,7 +1382,7 @@ export const fraudInvestigationEn = {
       'fraud_investigation.district_admin_available': 'A District Admin for this district can act on this claim, so they must confirm the death.',
     } as Record<string, string>,
   },
-  // `submit`, `intro`, `closerCannot` and `alreadyReopened` are APPROVED word for word (`2026-12-25-639`).
+  // `submit`, `intro`, `closerCannot` and `alreadyReopened` are APPROVED word for word (`2026-12-25-638`, dated line).
   reopen: {
     legend: 'Open this doubt again',
     intro: (closed: string) =>

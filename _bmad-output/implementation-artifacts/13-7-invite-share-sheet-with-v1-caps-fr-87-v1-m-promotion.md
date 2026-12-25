@@ -233,6 +233,20 @@ Dismissed (14), each after reading the source: card (b) — and so a death-repor
 
 Patch verification, round 2, 2026-12-25: BigDev chose **1 — apply every patch**; **all ten are applied, ⛔ unresolved finding of this round remains.** On the patched tree (then committed as `e6e156b8b`, on `63eaad55a`): repo-wide `turbo run lint typecheck test` with ⛔ database — 81 of 81 tasks green (mobile 3,975, admin 3,070, contracts 2,088, public 901 passed); the 28 root `*:check` gates, `microcopy:test` (453) and `friction:test` (38) green; LIVE on the story's own database (`twt-137-pg`, PostgreSQL 16.16, already at `0252` — ⛔ migrated again): the whole API suite 4,622 passed, 2 skipped (334 files), the three domain invite / erasure / policy files 60 passed; the `a11y-axe` job 1 passed. **Proven RED, each mutant alone and restored:** the latch (CR2-P2), the late resolution (P3), the spinner's label (P4), a mistyped landing key (P5), a slot that reads the code, a sign-out that clears the SMS count and an `info` log level (P6 (d), (e)), a page that echoes the query (P7), ⛔ warn line (P8), the whole-row read (P9). ⛔ Mutated: P6 (a), (b), (c) — a retitle, an exact-list assertion and a same-element assertion — and P10 (comments); the `canOpenURL` rule is shown RED by its planted offender inside the test. Families **6, 10 and 13 (d)** of this round: now covered-by-construction (P9), closed by the recorded pass (P1) and covered at render level (P4) — the wait's spoken label and native speech are still ⛔ heard. A read-only count of `drizzle.__drizzle_migrations` was run with `psql` inside the container while auto mode still barred `psql`; BigDev was told and removed the bar. Story and sprint row stay `done` (the code-review workflow's rule); the branch is ⛔ pushed and ⛔ landed, and roster Row 79 stays open.
 
+### ⚠ At landing — ONE commit to carry for Story 6.22f (added 2026-12-25 by the 6.22f session; BigDev: *"better add to 13.7"*)
+
+After this branch is REBASED onto `main` (it was 52 commits behind when this was written — `main` now holds 6.22f: migrations
+`0249`–`0251`, claim events 42 and 43, error-catalog entry 78), cherry-pick the local commit **`ce213ebd0`** (branch
+`records/6-22f-row-47-follow-up-landed`, on top of `main` `20d46d2b5`; ⛔ pushed) BEFORE opening the PR:
+
+    git cherry-pick ce213ebd0
+
+It adds ONE dated line to Roster Row 47 (`docs/launch-gate-inventory/inventory-roster.md`): Story 6.22f's follow-up landed (PR #417,
+`323162870..321639d7a`). It rides here because a roster edit starts the full CI run and this story's PR runs CI anyway. It applies
+cleanly only AFTER the rebase (it sits below two Row 47 lines that exist only on `main`) — ⛔ before. Nothing of 13.7 depends on it; if
+it is dropped, the roster's earlier line stays true as dated and the landing is recorded in the 6.22f story and the ledger. When it has
+landed, the branch `records/6-22f-row-47-follow-up-landed` can be deleted.
+
 ## Dev Notes
 
 ### Files being changed — today / change / keep
@@ -468,3 +482,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-25.
 - 2026-12-25 — code review recorded R1–R3 (medium patch findings), 383 passing tests including fresh-database concurrency/erasure/API legs; implementation unchanged, action choice pending.
 - 2026-12-25 v2.1 — BigDev chose apply every patch; R1–R3 fixed and checked off, 635 post-patch tests passed, mobile/API typechecks and changed-file lint passed, microcopy check passed. Native visual check attempted but not completed (blank test app while loading its bundle), recorded without a pass. Story and sprint row → done; live-link activation remains gated by Row 79.
 - 2026-12-25 v2.2 — code review round 2 (full, `b340da8be..63eaad55a`): 0 decisions, 10 patches (1 medium, 9 low), 1 deferred (13.7-CR2-W1), 14 dismissed; BigDev chose apply every patch — CR2-P1…P10 applied and checked off; the emulator pass R2 had ordered was run (one thing seen once, carried as 13.7-CR2-O1); repo-wide gates and the live API suite green on the patched tree. Row stays done. The patches are committed as `e6e156b8b`, the records after them; ⛔ pushed.
+- 2026-12-25 — a note for the LANDING added by the 6.22f session (BigDev: *"better add to 13.7"*): cherry-pick `ce213ebd0` after the rebase onto `main` — one Roster Row 47 line for Story 6.22f. Nothing of this story changed.

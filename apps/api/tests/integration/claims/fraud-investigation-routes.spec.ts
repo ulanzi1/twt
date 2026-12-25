@@ -982,7 +982,11 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       const flagger = await staff(w, ['helpline_operator', 'district_admin']);
       expect((await flagOf(flagger, w)).statusCode).toBe(201);
       const pa = await staff(w, ['pariwar_admin']);
-      const rows = async () => ((await pa.client.inject({ method: 'GET', url: workListUrl(w) })).json() as { items: Json[] }).items;
+      const listOf = async (a: Staff) => (await a.client.inject({ method: 'GET', url: workListUrl(w) })).json() as { items: Json[]; can_open_by_id: boolean };
+      const rows = async () => (await listOf(pa)).items;
+      // ⛔ The open-by-id box for a Pariwar Admin (the console refuses them); the CONTROL — a District Admin gets it.
+      expect((await listOf(pa)).can_open_by_id).toBe(false);
+      expect((await listOf(flagger)).can_open_by_id).toBe(true);
       expect(await rows()).toEqual([expect.objectContaining({ claim_case_id: w.claimCaseId, can_open_console: false, is_flagger: false })]);
       const read = await pa.client.inject({ method: 'GET', url: consoleUrl(w) });
       expect(read.statusCode, read.body).toBe(200);

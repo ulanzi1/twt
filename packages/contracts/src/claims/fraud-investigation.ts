@@ -239,7 +239,8 @@ export type MemberFraudClaimsResponse = z.output<typeof MemberFraudClaimsRespons
 /**
  * `GET …/admin/fraud-investigations` — claims whose flag is OPEN (Story 6.22f N1), in the viewer's districts; to a Pariwar Admin, only
  * those DL10 lets them close. `can_open_console` — the viewer holds `claim.verify` there; `false` ⇒ the row carries the panel itself (a
- * Pariwar Admin does ⛔ hold that key). `is_flagger` (R2-6):
+ * Pariwar Admin does ⛔ hold that key). `can_open_by_id` — the viewer holds it ANYWHERE in this Pariwar; `false` ⇒ ⛔ offer the open-by-id
+ * box, whose console would refuse them (each claim is still checked at its own district when opened). `is_flagger` (R2-6):
  * the VIEWER flagged this claim, so another District Admin must record its finding (`finder_is_flagger`) — the row is
  * ⛔ hidden for it (a lone Super Admin must still see the claim exists).
  */
@@ -259,6 +260,7 @@ export const OpenFraudInvestigationsResponse = z
         })
         .strict(),
     ),
+    can_open_by_id: z.boolean(),
   })
   .strict();
 export type OpenFraudInvestigationsResponse = z.output<typeof OpenFraudInvestigationsResponse>;

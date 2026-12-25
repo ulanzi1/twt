@@ -525,6 +525,12 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
           // ⭐ Story 6.22f — a Pariwar Admin does ⛔ hold `claim.verify`: the console would refuse them, so the list itself carries the panel.
           can_open_console: holdsAt(FRAUD_INVESTIGATION_READ_KEY, r.district),
         })),
+        // Each grant asked alone at its OWN scope, so a district grant counts (`resolveQueueScopeStash`'s shape).
+        can_open_by_id: grants.some(
+          (g) =>
+            g.pariwarId === scopeTx.pariwarId &&
+            rbac.hasPermission([g], FRAUD_INVESTIGATION_READ_KEY, { dimension: g.scopeDimension, value: g.scopeValue, pariwarId: g.pariwarId }),
+        ),
       };
     },
 

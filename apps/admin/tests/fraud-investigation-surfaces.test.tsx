@@ -70,7 +70,7 @@ describe('the work-list view', () => {
   ];
 
   it('⭐ lists each flagged claim — its state, both dates — and a `closed` one plainly "Closed" (⛔ the trigger-blind "another claim … goes ahead")', async () => {
-    getOpenFraudInvestigations.mockResolvedValue({ items });
+    getOpenFraudInvestigations.mockResolvedValue({ items, can_open_by_id: true });
     renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
     const rowA = await screen.findByTestId(`fraud-investigations-item-${A}`);
     expect(rowA).toHaveTextContent(verifierConsoleEn.nomineeDeclaration.refusals.claimStateLabels['verifier_review']!);
@@ -83,7 +83,7 @@ describe('the work-list view', () => {
   });
 
   it('⭐ each row\'s Open button has its own accessible name and takes the admin to THAT claim\'s verifier console', async () => {
-    getOpenFraudInvestigations.mockResolvedValue({ items });
+    getOpenFraudInvestigations.mockResolvedValue({ items, can_open_by_id: true });
     renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
     const openA = await screen.findByTestId(`fraud-investigations-open-${A}`);
     const openB = screen.getByTestId(`fraud-investigations-open-${B}`);
@@ -94,7 +94,7 @@ describe('the work-list view', () => {
   });
 
   it('an empty list says so; a 403 says only a District Admin can see it; any other failure is the generic line', async () => {
-    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [] });
+    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [], can_open_by_id: true });
     const first = renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
     expect(await screen.findByTestId('fraud-investigations-empty')).toHaveTextContent(t.workList.empty);
     expect(screen.getByRole('status')).toHaveTextContent(t.workList.empty); // R2-10 — announced, ⛔ a bare line
@@ -114,7 +114,7 @@ describe('the work-list view', () => {
   });
 
   it('⭐ a claim the VIEWER flagged is SHOWN with "another District Admin must record the finding" — ⛔ hidden; ⛔ that line on anyone else\'s (R2-6)', async () => {
-    getOpenFraudInvestigations.mockResolvedValue({ items: [{ ...items[0]!, is_flagger: true }, items[1]!] });
+    getOpenFraudInvestigations.mockResolvedValue({ items: [{ ...items[0]!, is_flagger: true }, items[1]!], can_open_by_id: true });
     renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
     const mine = await screen.findByTestId(`fraud-investigations-item-${A}`);
     expect(screen.getByTestId(`fraud-investigations-you-flagged-${A}`)).toHaveTextContent(t.youFlagged);
@@ -126,7 +126,7 @@ describe('the work-list view', () => {
   });
 
   it('⭐ Story 6.22f — a row the viewer cannot open in the console (a Pariwar Admin) carries the investigation IN the row, ⛔ a link that would be refused; a re-opened row says when', async () => {
-    getOpenFraudInvestigations.mockResolvedValue({ items: [{ ...items[0]!, can_open_console: false, reopened_at: '2026-11-05T05:30:00.000Z' }, items[1]!] });
+    getOpenFraudInvestigations.mockResolvedValue({ items: [{ ...items[0]!, can_open_console: false, reopened_at: '2026-11-05T05:30:00.000Z' }, items[1]!], can_open_by_id: true });
     renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
     const row = await screen.findByTestId(`fraud-investigations-item-${A}`);
     expect(row).toHaveTextContent(t.workList.reopenedOn);
@@ -140,7 +140,7 @@ describe('the work-list view', () => {
   });
 
   it('⭐ Story 6.22f (H6) — a claim that LEFT the list is opened by the id the helpline passes on (pasted with spaces, any case); ⛔ a non-id; ⛔ to someone the list refuses', async () => {
-    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [] });
+    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [], can_open_by_id: true });
     const first = renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
     await screen.findByTestId('fraud-investigations-empty');
     const input = screen.getByLabelText(t.workList.byId.label);
@@ -156,8 +156,15 @@ describe('the work-list view', () => {
     first.unmount();
 
     getOpenFraudInvestigations.mockRejectedValueOnce(new ApiError(403, 'auth.forbidden', 'x'));
-    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    const second = renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
     await screen.findByTestId('fraud-investigations-forbidden');
+    expect(screen.queryByTestId('fraud-investigations-by-id')).toBeNull();
+    second.unmount();
+
+    // A Pariwar Admin: the list loads, but the console would refuse them (found in the browser pass).
+    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [], can_open_by_id: false });
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    await screen.findByTestId('fraud-investigations-empty');
     expect(screen.queryByTestId('fraud-investigations-by-id')).toBeNull();
   });
 
@@ -179,7 +186,7 @@ describe('the work-list route', () => {
 
   it('a signed-in admin sees the list', async () => {
     getSession.mockResolvedValue({ userId: A, nationalGrants: [] });
-    getOpenFraudInvestigations.mockResolvedValue({ items: [] });
+    getOpenFraudInvestigations.mockResolvedValue({ items: [], can_open_by_id: true });
     renderWithClient(<FraudInvestigationsRoute />);
     expect(await screen.findByTestId('fraud-investigations-empty')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: t.workList.heading })).toBeInTheDocument();

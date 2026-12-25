@@ -94,7 +94,7 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
     <main className="mx-auto max-w-4xl p-4">
       <h1 className="text-lg font-semibold">{t.heading}</h1>
       <p className="mt-1 text-sm text-slate-600">{t.intro}</p>
-      {status === 403 ? null : <OpenClaimById pariwarId={pariwarId} />}
+      {list.data?.can_open_by_id === true ? <OpenClaimById pariwarId={pariwarId} /> : null}
       {list.isLoading ? (
         <p role="status" data-testid="fraud-investigations-loading" className="mt-4 text-sm">
           {t.loading}

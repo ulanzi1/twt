@@ -27,6 +27,7 @@ function presence(over: Partial<ClaimContactPresenceResponse> = {}): ClaimContac
     claimantNomineeVersionId: null,
     claimantIsAnAllowedNominee: false,
     claimantBlockNeeded: false,
+    claimantMustBeAuthorisedPerson: false,
     agreement: 'none',
     contactLocale: null,
     missing: 'no_record',

@@ -169,6 +169,8 @@ const NAMES: NomineeNameCheckResponse = {
   claim_filed_at: '2026-09-01T00:00:00.000Z',
   current_check: null,
   latest_check_is_stale: false,
+  only_person_to_pay: null,
+  must_say_no_account_of_found_person: false,
   correction_return: null,
   approval_name_highlight: null,
 };

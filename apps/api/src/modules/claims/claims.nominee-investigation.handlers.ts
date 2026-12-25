@@ -259,6 +259,7 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
         people,
         steps,
         can_decide: decides && inv.outcome === 'open' && !raisedIt,
+        can_answer: decides && inv.live && !raisedIt,
         viewer_raised_it: raisedIt,
       });
     }
@@ -303,6 +304,7 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
       standing,
       investigations: views,
       wait: wait === null ? null : nomineeFindingWaitDetails(wait),
+      review_ends_on_if_told_today: claim.nomineeReviewEndsOn(clock),
       may_tell_the_other: settled && declaration.status === 'effective' && declaration.liveFindingIds.length > 0,
     };
   }

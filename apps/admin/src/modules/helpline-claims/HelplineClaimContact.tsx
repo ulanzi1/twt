@@ -12,6 +12,7 @@
 // ⛔ The server decides everything; this card only builds a body from the fields the operator filled.
 
 import type { ClaimContactPresenceResponse, RecordHelplineClaimContactRequest } from '@twt/contracts';
+import { nomineeFindingEn } from '../nominee-finding/i18n-en.js';
 import { CLAIMANT_NOMINEE_RELATIONSHIP_CODES } from '@twt/contracts';
 import { t } from '@twt/i18n';
 import { useQueryClient } from '@tanstack/react-query';
@@ -30,6 +31,11 @@ import { formatIst, nomineeRelationshipLabel } from '../claim-verification/Nomin
 import { closedClaimStateLabel, verifierConsoleEn } from '../claim-verification/i18n-en.js';
 import { certificateClaimOption, resolveEn } from './i18n-en.js';
 
+/** Story 6.22c — the two refusals of the authorised person as claimant, or `null`. */
+function authorisedPersonRefusal(err: unknown): string | null {
+  return err instanceof ApiError && err.code.startsWith('claim_contact.') ? (nomineeFindingEn.contact.refusal[err.code.slice('claim_contact.'.length)] ?? null) : null;
+}
+
 /** Each refusal gets its OWN line — ⛔ never a raw code. */
 function refusalKey(err: unknown): string {
   if (err instanceof ApiError) {
@@ -46,7 +52,7 @@ function refusalKey(err: unknown): string {
   return 'helpline.contact.refusal.generic';
 }
 
-type ClaimantChoice = 'unchanged' | 'nominee' | 'someone_else';
+type ClaimantChoice = 'unchanged' | 'nominee' | 'someone_else' | 'authorised_person';
 
 export function HelplineClaimContact({
   pariwarId,
@@ -179,8 +185,10 @@ export function HelplineClaimContact({
       if (block.name === '' || block.mobile === '' || block.address === '') return { ok: false, reason: 'claimantIncomplete' };
       body.claimant = block;
     }
+    // ⭐ Story 6.22c (G13) — the server COPIES this person's details from their record: ⛔ typed again.
+    if (claimantChoice === 'authorised_person') body.claimantIsAuthorisedPerson = true;
     if (agreed) body.agreed = true;
-    const empty = !body.nominees && !body.claimant && !body.claimantNomineeVersionId && !body.agreed;
+    const empty = !body.nominees && !body.claimant && !body.claimantNomineeVersionId && !body.claimantIsAuthorisedPerson && !body.agreed;
     return empty ? { ok: false, reason: 'nothingToSave' } : { ok: true, body };
   }
 
@@ -398,7 +406,8 @@ export function HelplineClaimContact({
               ))}
               <fieldset>
                 <legend>{resolveEn('helpline.contact.claimantQuestion')}</legend>
-                {(['unchanged', 'nominee', 'someone_else'] as const).map((c) => (
+                {/* ⭐ Story 6.22c — on a succession payment the claimant is the person a trustee agreed to pay, and nobody else. */}
+                {(presence.claimantMustBeAuthorisedPerson ? (['unchanged', 'authorised_person'] as const) : (['unchanged', 'nominee', 'someone_else'] as const)).map((c) => (
                   <label key={c} className="mr-4">
                     <input
                       type="radio"
@@ -408,7 +417,7 @@ export function HelplineClaimContact({
                       onChange={() => setClaimantChoice(c)}
                       data-testid={`helpline-contact-claimant-${c}`}
                     />{' '}
-                    {resolveEn(`helpline.contact.claimantChoice.${c}`)}
+                    {c === 'authorised_person' ? nomineeFindingEn.contact.authorisedPerson : resolveEn(`helpline.contact.claimantChoice.${c}`)}
                   </label>
                 ))}
               </fieldset>
@@ -505,7 +514,7 @@ export function HelplineClaimContact({
           ) : null}
           {save.isError && saveStatusIsCurrent ? (
             <p role="alert" className="text-status-fail-fg" data-testid="helpline-contact-error">
-              {resolveEn(stepUpError ? 'helpline.contact.stepUpRequired' : refusalKey(save.error))}
+              {authorisedPersonRefusal(save.error) ?? resolveEn(stepUpError ? 'helpline.contact.stepUpRequired' : refusalKey(save.error))}
             </p>
           ) : null}
         </div>

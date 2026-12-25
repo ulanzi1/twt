@@ -40,6 +40,7 @@ import { BankDetailsCard } from './BankDetailsCard.js';
 import { HelplineCertificateReplacement } from './HelplineCertificateReplacement.js';
 import { HelplineAppeal } from './HelplineAppeal.js';
 import { HelplineFraudFlag } from './HelplineFraudFlag.js';
+import { HelplineNomineeFinding } from '../nominee-finding/HelplineNomineeFinding.js';
 import { HelplineClaimContact } from './HelplineClaimContact.js';
 import { HelplineConsoleShell, type HelplineIntakeResult } from './HelplineConsoleShell.js';
 import { HelplineNomineeCorrection } from './HelplineNomineeCorrection.js';
@@ -515,6 +516,8 @@ export function HelplineClaimPage({ pariwarId }: HelplineClaimPageProps): ReactE
       <HelplineAppeal pariwarId={pariwarId} memberId={selected?.memberId ?? null} identityConfirmed={identityConfirmed} />
       {/* Story 6.22 (DL5) — someone says the member named in a claim is ALIVE: the operator flags that claim. */}
       <HelplineFraudFlag pariwarId={pariwarId} memberId={selected?.memberId ?? null} identityConfirmed={identityConfirmed} />
+      {/* ⭐ Story 6.22c (AC9) — a doubt about a NOMINEE, the calls, and a person who proves succession. A fresh mount per member. */}
+      <HelplineNomineeFinding key={selected?.memberId ?? 'none'} pariwarId={pariwarId} memberId={selected?.memberId ?? null} identityConfirmed={identityConfirmed} />
       {/* Story 6.19a (AC1) — the claim's CONTACT RECORD and the family's agreement to be contacted. Its save sits
           behind the operator's own step-up, so a step-up 403 opens the page's panel (the bank card's treatment). */}
       <HelplineClaimContact

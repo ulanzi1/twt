@@ -191,6 +191,8 @@ export const NomineeInvestigationView = z
     people: z.array(InvestigatedPerson),
     steps: z.array(InvestigationStepView),
     can_decide: z.boolean(),
+    /** The viewer may say whether ANOTHER entry is the person this finding named. */
+    can_answer: z.boolean(),
     /** The viewer raised it, so somebody else must decide and answer. */
     viewer_raised_it: z.boolean(),
   })
@@ -213,6 +215,8 @@ export const NomineeInvestigationResponse = z
     wait: NomineeFindingWaitDetails.nullable(),
     /** The helpline may tell the other nominee now (H2): a finding stands and ⛔ review can still change it. */
     may_tell_the_other: z.boolean(),
+    /** The last day for a review if the person is told TODAY: what the operator says on the call is what the record will hold. */
+    review_ends_on_if_told_today: CalendarDate,
   })
   .strict();
 export type NomineeInvestigationResponse = z.output<typeof NomineeInvestigationResponse>;

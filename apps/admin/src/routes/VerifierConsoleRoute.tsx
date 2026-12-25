@@ -56,6 +56,8 @@ import {
 } from '../modules/claim-verification/nominee-errors.js';
 import { FraudFlagLine, fraudFlagBlockedReason } from '../modules/claim-verification/FraudFlagLine.js';
 import { FraudInvestigationPanel } from '../modules/claim-verification/FraudInvestigationPanel.js';
+import { NomineeFindingPanel } from '../modules/nominee-finding/NomineeFindingPanel.js';
+import { nomineeFindingApprovalMessage } from '../modules/nominee-finding/wait-words.js';
 import {
   MembershipCheckControl,
   type MembershipCheckDocument,
@@ -133,6 +135,9 @@ export function decisionErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.code === 'auth.step_up_required') return t.decision.stepUpRequired;
     if (err.code === 'admin.display_name_missing') return t.decision.displayNameMissing;
+    // ⭐ Story 6.22c (DL14) — the claim WAITS while a nominee is looked into (before the determination's own words).
+    const nomineeWords = nomineeFindingApprovalMessage(err);
+    if (nomineeWords !== undefined) return nomineeWords;
     if (DECISION_CONFLICT_CODES.has(err.code)) return t.decision.decisionConflict;
     // Story 6.20 (AC5) — the approval gate asks for the as-at-death DETERMINATION first. Name WHY (the
     // server's `details.reason`), so the District Admin knows what to do in the history — ⛔ not to retry,
@@ -589,6 +594,8 @@ export function VerifierConsoleRoute(): ReactElement {
               onDecision={submitDecision}
               onRevise={submitRevise}
               liveDecision={liveDecision}
+              // Story 6.22c (DL5) — a claim brought BACK to `verifier_approved` may carry ⛔ District Admin approval to revise.
+              noApprovalToRevise={liveComment?.outcome !== 'approved'}
               processing={decision.isPending || revise.isPending}
               error={decisionErrorText}
               // Story 6.18 (AC4) — approve is unavailable until the claim carries its two bank
@@ -746,6 +753,8 @@ export function VerifierConsoleRoute(): ReactElement {
                 A fresh mount per claim — ⛔ a carried-over finding form or a step-up hold. */}
             <FraudFlagLine flag={packet.fraudFlag} claimCaseId={claimCaseId} />
             <FraudInvestigationPanel key={claimCaseId} pariwarId={pariwarId} claimCaseId={claimCaseId} />
+            {/* ⭐ Story 6.22c (AC9) — a doubt about a NOMINEE: who is to be paid now and why, the raise, the finding, "the same person?". */}
+            <NomineeFindingPanel key={`nominee-${claimCaseId}`} pariwarId={pariwarId} claimCaseId={claimCaseId} audience="console" />
             {/* Story 6.18 (AC2/AC3) — the nominee name check, behind a disclosure. */}
             <section className="mt-4 border-t pt-4">
               <button

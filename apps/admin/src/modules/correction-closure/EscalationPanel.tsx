@@ -32,6 +32,7 @@ import { WithheldNote } from '../claim-verification/WithheldNote.js';
 import { correctionChaseEn } from '../correction-chase/i18n-en.js';
 import { ApprovalNameHighlightBadge } from './ApprovalNameHighlightBadge.js';
 import { FraudFlagLine, fraudFlagBlockedReason, fraudFlagLineId } from '../claim-verification/FraudFlagLine.js';
+import { NomineeFindingLine } from '../nominee-finding/NomineeFindingLine.js';
 import { FinallyApprovedElsewhereBanner } from '../cycle-freeze/FinallyApprovedElsewhereBanner.js';
 import { closureErrorText } from './errors.js';
 import { correctionClosureEn as t } from './i18n-en.js';
@@ -291,6 +292,8 @@ function DecisionForm({
         canClose
       />
       <FraudFlagLine flag={detail.fraud_flag} claimCaseId={detail.closure.claim_case_id} />
+      {/* ⭐ Story 6.22c (AC9) — who is paid after a finding against a nominee. */}
+      <NomineeFindingLine line={detail.nominee_finding} claimCaseId={detail.closure.claim_case_id} />
       {staffCase ? <p className="text-xs">{x.staffCaseNoClose}</p> : null}
       <label>
         {x.decision}{' '}

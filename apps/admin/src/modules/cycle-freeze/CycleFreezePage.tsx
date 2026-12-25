@@ -9,6 +9,7 @@
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 
+import { nomineeFindingApprovalMessage } from '../nominee-finding/wait-words.js';
 import { ApiError } from '../../api/client.js';
 import {
   claimContactRequiredMessage,
@@ -57,6 +58,9 @@ const DECISION_REFUSAL_COPY: Readonly<Record<string, string>> = {
 
 function errorMessage(error: unknown): string | undefined {
   if (!error) return undefined;
+  // ⭐ Story 6.22c (DL14, DL15) — the claim WAITS while a nominee is looked into; first, because two of these ride older codes.
+  const nomineeWords = error instanceof ApiError ? nomineeFindingApprovalMessage(error) : undefined;
+  if (nomineeWords !== undefined) return nomineeWords;
   // Story 6.20 (AC5) — a correction can supersede the determination after the verifier approved, so the
   // freeze meets the approval gate's 409 again. Say WHO must act, ⛔ not a raw code.
   // Story 6.21a (D7) — the approval waits for an ACCEPTED death certificate; worded for the trustee (⛔ never a refusal).

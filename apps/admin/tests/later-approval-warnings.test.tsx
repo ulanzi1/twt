@@ -109,7 +109,7 @@ const CASE: PendingCase = {
   under_correction: false,
   name_difference_reasons: [],
   approval_name_highlight: null,
-  fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
+  nominee_finding: 'none', fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
   finally_approved_elsewhere: null,
   approval_warnings: summary(),
 };
@@ -355,7 +355,7 @@ const r9Panel = (over: Partial<R9PanelResponse> = {}): R9PanelResponse => ({
   votes: [],
   tally: { approve_count: 0, deny_count: 0, cast_votes: 0, panel_size: 1, quorum_required: 1, provisional_outcome: 'denied', quorum_met: false },
   name_difference_reasons: [],
-  fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
+  nominee_finding: 'none', fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
   finally_approved_elsewhere: null,
   approval_warnings: summary(),
   reason_options: OPTIONS,
@@ -683,7 +683,7 @@ const detail = (over: Partial<EscalatedClosureDetailResponse> = {}): EscalatedCl
   family_part_done: false,
   name_check_state: 'passing',
   approve_path: 'full_gate',
-  fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
+  nominee_finding: 'none', fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
   finally_approved_elsewhere: null,
   approval_warnings: summary(),
   reason_options: OPTIONS,
@@ -775,7 +775,7 @@ const item = (over: Partial<QueueItem> = {}): QueueItem => ({
   family_run_day0: null,
   checked_after_record: true,
   held: false,
-  fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
+  nominee_finding: 'none', fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
   finally_approved_elsewhere: null,
   approval_warnings: summary(),
   ...over,
@@ -919,7 +919,7 @@ describe('Story 6.22f DL4 — each later-approver host holds its approve for an 
   });
 
   it('<PendingCaseCard> — closed as real: the history shows and Approve is open', () => {
-    card({ approval_warnings: QUIET, fraud_flag: SETTLED });
+    card({ approval_warnings: QUIET, nominee_finding: 'none', fraud_flag: SETTLED });
     expect(screen.getByTestId(lineId)).toHaveTextContent('Ravi confirmed the death is real on 4 Oct 2026.');
     expect(screen.getByTestId('cycle-freeze-approve')).toBeEnabled();
   });
@@ -956,7 +956,7 @@ describe('Story 6.22f DL4 — each later-approver host holds its approve for an 
   });
 
   it('the CONTROL — with ⛔ flag the closure list\'s approve is open and ⛔ line shows', () => {
-    wrap(<PariwarClosureList pariwarId={PARIWAR} reasonOptions={OPTIONS} items={[item({ approval_warnings: QUIET, fraud_flag: NONE })]} />);
+    wrap(<PariwarClosureList pariwarId={PARIWAR} reasonOptions={OPTIONS} items={[item({ approval_warnings: QUIET, nominee_finding: 'none', fraud_flag: NONE })]} />);
     expect(screen.queryByTestId(lineId)).toBeNull();
     expect(screen.getByTestId('no-correction-approve')).toBeEnabled();
   });

@@ -24,6 +24,7 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
 import { useEffect, useRef } from 'react';
 
+import { nomineeFindingEn } from '../modules/nominee-finding/i18n-en.js';
 import { ApiError } from '../api/client.js';
 import { useClaimsUnderCorrection, useSession } from '../api/hooks.js';
 import { verifierConsoleEn as t } from '../modules/claim-verification/i18n-en.js';
@@ -200,6 +201,12 @@ function CorrectionQueueView(): ReactElement {
                     className="rounded bg-status-warn-bg px-1.5 py-0.5 text-xs text-status-warn-fg"
                   >
                     {t.correctionQueue.badgeSentBackByCheck}
+                  </span>
+                ) : null}
+                {/* ⭐ Story 6.22c (AC7) — both accounts must be checked again after a finding against a nominee. */}
+                {item.recheck_after_finding ? (
+                  <span data-testid="queue-badge-recheck-after-finding" className="rounded bg-status-warn-bg px-1.5 py-0.5 text-xs text-status-warn-fg">
+                    {nomineeFindingEn.recheckBadge}
                   </span>
                 ) : null}
                 {/* ⭐ Story 6.23b (EA10) — the District Admin's approval waits on their late reason. */}

@@ -212,6 +212,7 @@ export const correctionChaseEn = {
       no_contact_record: 'The family’s contact details are not on this claim — the helpline can add them.',
       agreement_not_live: 'The family’s agreement to be contacted is not in force.',
       not_a_recipient: 'This person is not one of the people being reminded on this claim.',
+      nominee_withheld: 'This nominee was found to have taken part in a fraud, or staff must still say whether they are that person. Do not call them.',
       nominee_calls_not_cleared: 'A nominee cannot be phoned yet — post them a letter.',
       called_on_in_future: 'The date is in the future. Use today’s date or an earlier one.',
       called_on_before_filing: 'The date of the call is before the claim was filed. Check the date.',

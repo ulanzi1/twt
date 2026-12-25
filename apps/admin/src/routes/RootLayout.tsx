@@ -5,6 +5,7 @@
 // degrades to a recoverable message instead of a blank screen.
 
 import { fraudInvestigationEn } from '../modules/claim-verification/i18n-en.js';
+import { nomineeFindingEn } from '../modules/nominee-finding/i18n-en.js';
 import { fraudRegisterEn } from '../modules/fraud-register/i18n-en.js';
 import { identityCheckEn } from '../modules/identity-checks/i18n-en.js';
 import { Link, Outlet, useNavigate, useParams, useRouter } from '@tanstack/react-router';
@@ -129,6 +130,12 @@ function TopBar(): ReactElement {
           {pariwarId && (
             <Link to="/p/$pariwarId/fraud-investigations" params={{ pariwarId }} className="text-sm underline" data-testid="nav-fraud-investigations">
               {fraudInvestigationEn.workList.nav}
+            </Link>
+          )}
+          {/* Story 6.22c (N8) — the nominee work-list of every office that acts. The server's key check is the boundary. */}
+          {pariwarId && (
+            <Link to="/p/$pariwarId/nominee-work" params={{ pariwarId }} className="text-sm underline" data-testid="nav-nominee-work">
+              {nomineeFindingEn.nav}
             </Link>
           )}
           {/* Story 6.22d (AC11) — the fraud register (the member bans), UNGATED inside a Pariwar context: its keys are Pariwar grants

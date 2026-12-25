@@ -74,6 +74,8 @@ export interface VerificationDecisionStripProps {
    * note; the confirmation restates them. ⛔ Deny and Escalate are never gated (invariant 4).
    */
   approvalWarnings?: { kinds: readonly ApprovalWarningKind[]; reasonOptions: readonly ApprovalWarningReasonOption[] };
+  /** Story 6.22c (DL5) — the claim's live verifier decision is missing or ⛔ an approval: ⛔ offer to revise one. */
+  noApprovalToRevise?: boolean;
   /** Story 6.23a (NW7) — when non-null the revise control is REPLACED by its words (⛔ never a dead control). */
   reviseBlocked?: 'warning_approval_final' | 'warnings_not_current' | 'unavailable' | null;
   /**
@@ -98,9 +100,12 @@ export function VerificationDecisionStrip({
   approvalWarnings,
   reviseBlocked: reviseBlockedProp = null,
   ownVisitPending = false,
+  noApprovalToRevise = false,
 }: VerificationDecisionStripProps): ReactElement {
   const isActive = ACTIVE_STATES.has(claimState);
-  const isRevisable = REVISABLE_STATES.has(claimState);
+  // Story 6.22c (DL5) — `verifier_approved` ⛔ always means the District Admin approved: R9, or a claim reversed on appeal, may have got it there, and
+  // a finding against a nominee brings it back. There is then ⛔ approval of theirs to revise (a denial's revise is ⛔ touched).
+  const isRevisable = REVISABLE_STATES.has(claimState) && !(noApprovalToRevise && STATE_TO_OUTCOME[claimState] === 'approved');
 
   // The chosen outcome (in the revise window it is pinned to the live outcome).
   const revisionOutcome = STATE_TO_OUTCOME[claimState];

@@ -71,7 +71,7 @@ const detail = (claimCaseId: string): EscalatedClosureDetailResponse => ({
   family_part_done: false,
   name_check_state: 'passing',
   approve_path: 'full_gate',
-  fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
+  nominee_finding: 'none', fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
   finally_approved_elsewhere: null,
   approval_warnings: { available: true, kinds: ['post_death_version'], post_death: 'evaluated', waiting_for_district_admin: false, own_reason_excluded: false , own_visit_pending: false},
   reason_options: OPTIONS,

@@ -53,7 +53,7 @@ const PANEL_NO_SESSION: R9PanelResponse = {
   votes: [],
   tally: null,
   name_difference_reasons: [],
-  fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
+  nominee_finding: 'none', fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
   finally_approved_elsewhere: null,
   // Story 6.23b (EA7) — a quiet claim, and the Pariwar's list (read once per panel).
   approval_warnings: {
@@ -147,6 +147,8 @@ const NAMES: NomineeNameCheckResponse = {
     ],
   },
   latest_check_is_stale: false,
+  only_person_to_pay: null,
+  must_say_no_account_of_found_person: false,
   correction_return: null,
   approval_name_highlight: null,
 };

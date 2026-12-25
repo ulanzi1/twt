@@ -395,6 +395,23 @@ import {
   type FraudFlagStepRequest,
   FraudFlagResponse,
   FraudInvestigationResponse,
+  NomineeInvestigationResponse,
+  NomineeStepResponse,
+  NomineeWorkResponse,
+  SuccessionActResponse,
+  SuccessionPaperResponse,
+  SuccessionProofResponse,
+  SuccessionResponse,
+  type NomineeCallRequest,
+  type NomineeDoubtRequest,
+  type NomineeFindingRequest,
+  type NomineeNotReachedRequest,
+  type NomineePersonAnswerRequest,
+  type NomineeReviewRequest,
+  type SuccessionDecisionRequest,
+  type SuccessionDeclineRequest,
+  type SuccessionGivesWayRequest,
+  type SuccessionPersonRequest,
   MemberFraudClaimsResponse,
   OpenFraudInvestigationsResponse,
   // Story 6.22d — the fraud register's member ban (refer → impose / decline → lift) and the register page's read.
@@ -2405,6 +2422,63 @@ export function postFraudFlagReopen(pariwarId: string, claimCaseId: string, body
 /** The work-list: claims whose flag is OPEN and that the viewer may settle. */
 export function getOpenFraudInvestigations(pariwarId: string) {
   return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/fraud-investigations`, OpenFraudInvestigationsResponse);
+}
+
+// ── Story 6.22c — a nominee who may have taken part in a fraud, and payment on proof of succession ─────────────────
+
+export type NomineeInvestigationAudience = 'console' | 'helpline' | 'trustee';
+/** The ONE read, for three readers: each has its own route, its own key and its own withholding. Audited. */
+export function getNomineeInvestigation(pariwarId: string, claimCaseId: string, audience: NomineeInvestigationAudience) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/nominee-investigation${audience === 'console' ? '' : `/${audience}`}`, NomineeInvestigationResponse);
+}
+
+export type NomineeInvestigationAct =
+  | { readonly act: 'raise'; readonly body: NomineeDoubtRequest }
+  | { readonly act: 'finding'; readonly body: NomineeFindingRequest }
+  | { readonly act: 'answer'; readonly body: NomineePersonAnswerRequest }
+  | { readonly act: 'told' | 'review-asked'; readonly body: NomineeCallRequest }
+  | { readonly act: 'not-reached'; readonly body: NomineeNotReachedRequest }
+  | { readonly act: 'review'; readonly body: NomineeReviewRequest };
+/** One act (a retry with the same `step_id` and the same body replays). */
+export function postNomineeInvestigationAct(pariwarId: string, claimCaseId: string, { act, body }: NomineeInvestigationAct) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/nominee-investigation/${act}`, NomineeStepResponse, { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** What waits for the viewer's own offices. */
+export function getNomineeWork(pariwarId: string) {
+  return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/nominee-work`, NomineeWorkResponse);
+}
+
+export function getSuccession(pariwarId: string, claimCaseId: string) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/succession`, SuccessionResponse);
+}
+export function postSuccessionPerson(pariwarId: string, claimCaseId: string, body: SuccessionPersonRequest) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/succession`, SuccessionActResponse, { method: 'POST', body: JSON.stringify(body) });
+}
+export type SuccessionAct =
+  | { readonly act: 'gives-way'; readonly body: SuccessionGivesWayRequest }
+  | { readonly act: 'authorise' | 'withdraw'; readonly body: SuccessionDecisionRequest }
+  | { readonly act: 'decline'; readonly body: SuccessionDeclineRequest };
+export function postSuccessionAct(pariwarId: string, claimCaseId: string, successionClaimId: string, { act, body }: SuccessionAct) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/succession/${encodeURIComponent(successionClaimId)}/${act}`, SuccessionActResponse, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+/** ONE paper (multipart). `proofId` is minted by the caller, so a retry of the same upload replays. */
+export async function uploadSuccessionPaper(pariwarId: string, claimCaseId: string, successionClaimId: string, proofId: string, file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(
+    `${claimBase(pariwarId, claimCaseId)}/succession/${encodeURIComponent(successionClaimId)}/papers?proof_id=${encodeURIComponent(proofId)}`,
+    { method: 'POST', credentials: 'include', body: form },
+  );
+  await throwIfNotOk(res, 'Upload failed');
+  return SuccessionProofResponse.parse(await res.json());
+}
+/** A short-lived link to ONE paper. Each call is an audit line. */
+export function getSuccessionPaper(pariwarId: string, claimCaseId: string, proofId: string) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/succession/papers/${encodeURIComponent(proofId)}`, SuccessionPaperResponse);
 }
 
 // ── Story 6.22d — the fraud register's MEMBER BAN (AC11) ─────────────────────────────────────────────────────────

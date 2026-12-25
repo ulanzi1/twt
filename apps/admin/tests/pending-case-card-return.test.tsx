@@ -41,7 +41,7 @@ const CASE: PendingCase = {
   under_correction: false,
   name_difference_reasons: [],
   approval_name_highlight: null,
-  fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
+  nominee_finding: 'none', fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
   finally_approved_elsewhere: null,
   // Story 6.23b (EA7) — a quiet claim: the block every pending case now carries.
   approval_warnings: {
@@ -325,6 +325,8 @@ describe('<PendingCaseCard> — D3, the names disclosure', () => {
     claim_filed_at: '2026-09-01T00:00:00.000Z',
     current_check: null,
     latest_check_is_stale: false,
+    only_person_to_pay: null,
+    must_say_no_account_of_found_person: false,
     correction_return: null,
   };
 

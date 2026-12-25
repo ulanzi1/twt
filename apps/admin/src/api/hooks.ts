@@ -963,6 +963,9 @@ export function useForgetNomineeNameCheck(pariwarId: string, claimCaseId: string
 // (RB9) — both are on-demand audited reads; their keys are defined HERE, above the set (a `const` used before its definition is a TDZ throw).
 export const memberFraudClaimsKey = (pariwarId: string, memberId: string) => ['member-fraud-claims', pariwarId, memberId] as const;
 export const fraudInvestigationKey = (pariwarId: string, claimCaseId: string) => ['fraud-investigation', pariwarId, claimCaseId] as const;
+// Story 6.22c — both DECRYPT names, numbers and (for those who decide) staff notes, and are audited: the same on-demand class.
+export const nomineeInvestigationKey = (pariwarId: string, claimCaseId: string) => ['nominee-investigation', pariwarId, claimCaseId] as const;
+export const successionKey = (pariwarId: string, claimCaseId: string) => ['succession', pariwarId, claimCaseId] as const;
 // Story 6.22d — the fraud register's read is AUDITED and, in the origin Pariwar, DECRYPTS the steps' reasons: the same on-demand class.
 export const fraudRegisterKey = (pariwarId: string) => ['fraud-register', pariwarId] as const;
 
@@ -981,6 +984,8 @@ const AUDITED_ON_DEMAND_READ_PREFIXES: ReadonlySet<unknown> = new Set([
   fraudInvestigationKey('', '')[0],
   memberFraudClaimsKey('', '')[0],
   fraudRegisterKey('')[0],
+  nomineeInvestigationKey('', '')[0],
+  successionKey('', '')[0],
 ]);
 export function isNotAnAuditedOnDemandRead(query: Query): boolean {
   return !AUDITED_ON_DEMAND_READ_PREFIXES.has(query.queryKey[0]);
@@ -2763,6 +2768,50 @@ export function useOpenFraudInvestigations(pariwarId: string) {
     queryKey: openFraudInvestigationsKey(pariwarId),
     queryFn: () => api.getOpenFraudInvestigations(pariwarId),
   });
+}
+
+// ── Story 6.22c — a nominee who may have taken part in a fraud, and payment on proof of succession ─────────────────
+export const nomineeWorkKey = (pariwarId: string) => ['nominee-work', pariwarId] as const;
+
+/** Fetched ONLY while its panel is open: it decrypts and is audited (⛔ a window-focus or reconnect refetch). */
+export function useNomineeInvestigation(pariwarId: string, claimCaseId: string, audience: api.NomineeInvestigationAudience, enabled: boolean) {
+  return useQuery({
+    queryKey: [...nomineeInvestigationKey(pariwarId, claimCaseId), audience],
+    queryFn: () => api.getNomineeInvestigation(pariwarId, claimCaseId, audience),
+    enabled,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+export function useSuccession(pariwarId: string, claimCaseId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: successionKey(pariwarId, claimCaseId),
+    queryFn: () => api.getSuccession(pariwarId, claimCaseId),
+    enabled,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+/**
+ * What an act may have changed, by each read's OWN key: a deliberate act by the same human. ⛔ The work-list: its row holds the panel the person is
+ * working in, so the page refreshes it when that panel is closed.
+ */
+export function useRefreshAfterNomineeAct(pariwarId: string, claimCaseId: string): () => void {
+  const qc = useQueryClient();
+  return () => {
+    for (const queryKey of [
+      nomineeInvestigationKey(pariwarId, claimCaseId),
+      successionKey(pariwarId, claimCaseId),
+      nomineeNameCheckKey(pariwarId, claimCaseId),
+      verifierConsoleKey(pariwarId, claimCaseId),
+    ]) {
+      void qc.invalidateQueries({ queryKey });
+    }
+  };
+}
+/** The work-list (ids, states and dates only). */
+export function useNomineeWork(pariwarId: string) {
+  return useQuery({ queryKey: nomineeWorkKey(pariwarId), queryFn: () => api.getNomineeWork(pariwarId) });
 }
 
 // ── Story 6.22d — the fraud register's MEMBER BAN (AC11) ─────────────────────────────────────────────────────────

@@ -25,11 +25,14 @@ import type { WithheldNote as WithheldNoteDto } from '@twt/contracts';
 
 import { nameDifferenceReasonLabel, verifierConsoleEn as t } from './i18n-en.js';
 import { WithheldNote } from './WithheldNote.js';
+import { nomineeFindingEn } from '../nominee-finding/i18n-en.js';
 import { ApprovalNameHighlightBadge } from '../correction-closure/ApprovalNameHighlightBadge.js';
 
 export interface NomineeNameCheckSubmit {
   nominee_declaration_token: string;
   accounts: NomineeNameCheckEntry[];
+  /** ⭐ Story 6.22c (DL15) — sent only while a finding against a nominee stands. */
+  no_account_of_found_person?: boolean;
 }
 
 export interface NomineeNameCheckPanelProps {
@@ -96,6 +99,7 @@ export function NomineeNameCheckPanel(props: NomineeNameCheckPanelProps): React.
   const { data, loading, error, canCheck, onSubmit, processing } = props;
   const [verdicts, setVerdicts] = useState<Record<number, NomineeNameCheckVerdict | ''>>({});
   const [reasons, setReasons] = useState<Record<number, NomineeNameClericalReason | ''>>({});
+  const [neitherIsTheirs, setNeitherIsTheirs] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   /**
@@ -118,6 +122,7 @@ export function NomineeNameCheckPanel(props: NomineeNameCheckPanelProps): React.
   useEffect(() => {
     setVerdicts({});
     setReasons({});
+    setNeitherIsTheirs(false);
     setValidationError(null);
   }, [dataFingerprint]);
 
@@ -173,8 +178,19 @@ export function NomineeNameCheckPanel(props: NomineeNameCheckPanelProps): React.
           : {}),
       });
     }
+    // ⭐ Story 6.22c (DL15) — after a finding the District Admin says it in so many words. ⛔ Untick is "one of them is": then that account does
+    // ⛔ match the person to be paid, and the check sends the claim back.
+    const mustSay = data.must_say_no_account_of_found_person;
+    if (mustSay && !neitherIsTheirs && entries.every((e) => e.verdict !== 'does_not_match')) {
+      setValidationError(nomineeFindingEn.nameCheck.tickNeeded);
+      return;
+    }
     try {
-      await onSubmit({ nominee_declaration_token: data.nominee_declaration_token, accounts: entries });
+      await onSubmit({
+        nominee_declaration_token: data.nominee_declaration_token,
+        accounts: entries,
+        ...(mustSay ? { no_account_of_found_person: neitherIsTheirs } : {}),
+      });
     } catch {
       /* the caller's mutation hook owns `error` */
     }
@@ -206,6 +222,26 @@ export function NomineeNameCheckPanel(props: NomineeNameCheckPanelProps): React.
               ? t.nameCheck.resubmitted
               : t.nameCheck.awaitingCorrection}
           </p>
+        </div>
+      ) : null}
+
+      {/* ⭐ Story 6.22c (AC7, AC13; copy 7, 8) — BOTH accounts must be this one person's. ⛔ A comparison: a person reads the names. */}
+      {data.only_person_to_pay !== null ? (
+        <div role="note" className="rounded border border-status-warn-fg bg-status-warn-bg p-3 text-sm text-status-warn-fg" data-testid="name-check-only-person">
+          {data.only_person_to_pay.kind === 'successor' ? (
+            <>
+              <p>{nomineeFindingEn.nameCheck.successor}</p>
+              <p>
+                {nomineeFindingEn.nameCheck.successorName}: <NameValue value={data.only_person_to_pay.name} />
+              </p>
+            </>
+          ) : (
+            <p>
+              {data.only_person_to_pay.name.state === 'readable'
+                ? nomineeFindingEn.nameCheck.onlyNominee(data.only_person_to_pay.name.value)
+                : nomineeFindingEn.nameCheck.onlyNomineeUnreadable}
+            </p>
+          )}
         </div>
       ) : null}
 
@@ -411,6 +447,13 @@ export function NomineeNameCheckPanel(props: NomineeNameCheckPanelProps): React.
             <p data-testid="name-check-sent-back-hint" role="status" className="text-sm text-amber-800">
               {t.nameCheck.sentBackHint}
             </p>
+          ) : null}
+
+          {data.must_say_no_account_of_found_person ? (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={neitherIsTheirs} disabled={processing} onChange={(e) => setNeitherIsTheirs(e.target.checked)} data-testid="name-check-no-account-of-found" />
+              {nomineeFindingEn.nameCheck.tick}
+            </label>
           ) : null}
 
           <button

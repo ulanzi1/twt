@@ -34,6 +34,9 @@ import {
  * the verifier approved, so a vote / finalize meets the approval gate's 409 again: say WHO must act.
  */
 function errorMessage(error: unknown): string | undefined {
+  // ⭐ Story 6.22c (DL14, DL15) — the claim WAITS while a nominee is looked into; first, because two of these ride older codes.
+  const nomineeWords = error instanceof ApiError ? nomineeFindingApprovalMessage(error) : undefined;
+  if (nomineeWords !== undefined) return nomineeWords;
   // Story 6.21a (D7) — the approval waits for an ACCEPTED death certificate; worded for the trustee (⛔ never a refusal).
   if (error instanceof ApiError && error.code.endsWith('.death_certificate_acceptance_required')) {
     return trusteeDeathCertificateAcceptanceRequiredMessage(error);
@@ -77,6 +80,8 @@ import { NeighboursAnswersPanel } from '../claim-verification/NeighboursAnswersP
 import { WithheldNote } from '../claim-verification/WithheldNote.js';
 import { nameDifferenceReasonLabel, verifierConsoleEn as t } from '../claim-verification/i18n-en.js';
 import { FraudFlagLine, fraudFlagBlockedReason } from '../claim-verification/FraudFlagLine.js';
+import { NomineeFindingLine } from '../nominee-finding/NomineeFindingLine.js';
+import { nomineeFindingApprovalMessage } from '../nominee-finding/wait-words.js';
 import { FinallyApprovedElsewhereBanner } from '../cycle-freeze/FinallyApprovedElsewhereBanner.js';
 import {
   useCancelR9Session,
@@ -159,6 +164,8 @@ export function R9CasePanel({ pariwarId, claimCaseId }: R9CasePanelProps): React
       />
       {/* ⭐ Story 6.22f (DL4) — the claim's fraud flag. */}
       <FraudFlagLine flag={model.fraud_flag} claimCaseId={claimCaseId} />
+      {/* ⭐ Story 6.22c (AC9) — who is paid after a finding against a nominee. */}
+      <NomineeFindingLine line={model.nominee_finding} claimCaseId={claimCaseId} />
       <p className="text-xs opacity-60">
         Claim <code>{model.claim_case_id}</code> · deceased member <code>{model.deceased_member_id}</code> ·
         state <strong>{model.current_state}</strong>

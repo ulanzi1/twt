@@ -34,6 +34,8 @@ export const certificateRemindersEn = {
   cannotRemind: {
     no_contact_record: 'Cannot remind: there is no contact record for this claim — the helpline can add one.',
     agreement_not_live: 'Cannot remind: the family’s agreement to be contacted is not in force.',
+    // Story 6.22c.
+    nominee_withheld: 'Cannot remind: a nominee was found to have taken part in a fraud, and nobody else is on the contact record. The helpline can add them.',
   } as Record<string, string>,
   role: {
     nominee: 'nominee',

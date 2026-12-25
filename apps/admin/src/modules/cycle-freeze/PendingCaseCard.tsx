@@ -35,6 +35,7 @@ import {
 import { nameDifferenceReasonLabel, verifierConsoleEn, verifierReasonCodeLabel } from '../claim-verification/i18n-en.js';
 import { ApprovalNameHighlightBadge } from '../correction-closure/ApprovalNameHighlightBadge.js';
 import { FraudFlagLine, fraudFlagBlockedReason, fraudFlagLineId } from '../claim-verification/FraudFlagLine.js';
+import { NomineeFindingLine } from '../nominee-finding/NomineeFindingLine.js';
 import { FinallyApprovedElsewhereBanner } from './FinallyApprovedElsewhereBanner.js';
 
 type PendingCase = CycleFreezePendingResponse['ready_to_freeze'][number];
@@ -245,6 +246,8 @@ export function PendingCaseCard({
     <li className="rounded border p-3 flex flex-col gap-2">
       <FinallyApprovedElsewhereBanner elsewhere={elsewhere} pariwarId={pariwarId} claimCaseId={case_.claim_case_id} canClose />
       <FraudFlagLine flag={case_.fraud_flag} claimCaseId={case_.claim_case_id} />
+      {/* ⭐ Story 6.22c (AC9) — who is paid after a finding against a nominee. */}
+      <NomineeFindingLine line={case_.nominee_finding} claimCaseId={case_.claim_case_id} />
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
         <code className="font-mono text-xs opacity-80">{case_.claim_case_id}</code>
         <span className="rounded bg-black/5 px-1.5 py-0.5 text-xs">{case_.current_state}</span>

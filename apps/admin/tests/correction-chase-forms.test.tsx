@@ -719,6 +719,7 @@ describe('<CorrectionChasePanel> — a recorded delivery survives the refetch th
     },
     // Story 6.23b (EA10) — ⛔ waiting on a late warning reason.
     late_warning_awaiting_reason: false,
+    recheck_after_finding: false,
     late_warning_uncovered_count: 0,
   });
 

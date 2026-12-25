@@ -28,6 +28,7 @@ import { NeighboursAnswersPanel } from '../claim-verification/NeighboursAnswersP
 import { verifierConsoleEn } from '../claim-verification/i18n-en.js';
 import { WithheldNote } from '../claim-verification/WithheldNote.js';
 import { FraudFlagLine, fraudFlagBlockedReason, fraudFlagLineId } from '../claim-verification/FraudFlagLine.js';
+import { NomineeFindingLine } from '../nominee-finding/NomineeFindingLine.js';
 import { FinallyApprovedElsewhereBanner } from '../cycle-freeze/FinallyApprovedElsewhereBanner.js';
 import { closureErrorText } from './errors.js';
 import { correctionClosureEn as t } from './i18n-en.js';
@@ -265,6 +266,8 @@ export function NoCorrectionStrip({
         canClose
       />
       <FraudFlagLine flag={item.fraud_flag} claimCaseId={item.claim_case_id} />
+      {/* ⭐ Story 6.22c (AC9) — who is paid after a finding against a nominee. */}
+      <NomineeFindingLine line={item.nominee_finding} claimCaseId={item.claim_case_id} />
       <p className="text-xs">{item.checked_after_record === true ? n.checkedAfter : n.notChecked}</p>
       {/* ⭐ Story 6.27b (PM24) — the neighbours' answers, ON DEMAND, BEFORE the approve (⛔ inside a warnings-only branch). */}
       <NeighboursAnswersPanel

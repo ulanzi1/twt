@@ -478,6 +478,8 @@ export const verifierConsoleEn = {
       // Story 6.22c (copy 2) — the same words as the approval wait.
       person_unconfirmed:
         'Waiting — a District Admin or the Super Admin must say whether this nominee is the person found to have taken part.',
+      // Story 6.22c (copy 9c).
+      succession: 'No nominee is left who can be paid. A trustee agreed to pay a person who proved succession.',
     },
     columns: {
       rank: 'Nominee',

@@ -320,10 +320,13 @@ export const FLAG_DEFAULTS: Readonly<Record<string, FlagDefault>> = {
     owner: 'solo-builder',
     // A review date only (BigDev, `-524` item 1).
     deadBy: '2027-12-31',
-    // ⚠ ≤ 512 chars (the inventory caps `description`; see `termination_access_block`). The second and
-    // third sentences are the grace warning BigDev chose to show on the flags page (`-526` item 2).
+    // ⚠ ≤ 512 chars (the inventory caps `description`; see `termination_access_block`). ⭐ Story 3.17a (`2026-12-25-641` item 10, BigDev's
+    // words) — what turning it on and off DOES to members, true since that story built the 90 days and the return to active; it
+    // supersedes the warning of `-526` item 2 ("graced and lapsed on two days in a row"). "Use only the full state": in code a
+    // `canary` / `rollout` version whose cohort matches also turns it on (and one that matches nobody reads as optional, so it returns
+    // members to active) — a rule for the person flipping it, ⛔ enforced here.
     description:
-      'Off (the default) = the joining fee is optional: a member may finish joining without paying (Story 3.17). On = the joining fee is required in this Pariwar. Until a grace counted from that moment is built, a member whose renewal grace would have ended while the fee was optional is graced and lapsed on two days in a row. Only the Super Admin may change it, one Pariwar at a time (Decision 2026-11-28-525 P4); a global version is a governance violation.',
+      'Off (the default) = the joining fee is optional: a member may finish joining without paying (Story 3.17). On = the fee is required in this Pariwar: from the next nightly run, each member who has not paid for the year they are in has 90 days to pay, then lapses. Off again = members in grace or lapsed return to active. Use only the full state. Only the Super Admin may change it, one Pariwar at a time (Decision 2026-11-28-525 P4); a global version is a governance violation.',
     flipAuthority: 'super_admin',
   },
   // Story 13.3b (QB2 A — author-admitted by Decision `2026-12-08-563` item 2; ATTESTED by `2026-12-08-564` Q3 A: "Attested; a Super

@@ -234,7 +234,13 @@ describe('the SHIPPED governance_boundary.yaml', () => {
 // that person), and its `adr:` gains `2026-12-11-581`. ⛔ No rule, count, root, flag behaviour or attestation changed. ⚠ The same class of
 // edit BigDev authorised at validation ("Text edit + re-pin"); his confirmation of THIS second edit was given 2026-12-11 after the code review — BigDev: "close the remaining open item" (the session's reading: confirmed; ⛔ a hash or text change).
 // Prior hash: 2c85799c05615dddf0ed73605c91d51cc2e9add5fe680aeaa69306725173c135.
-const EXPECTED_BAR_HASH = '28c98eec37a186c02e93e33c032107a33dcb4cbc6772c1f7d696ac8cbf5864a6';
+// ⚖ UPDATED by Story 3.17a (2026-12-25) — RATIONALE + ADR TEXT ONLY: the `joining_fee_required` entry's "cost of turning it on" said a member
+// is graced and lapsed on two days in a row and a free member has no renewal date at all; both stopped being true with that story. It now
+// says what turning it on and off does (`2026-12-25-641` item 10; `-642` Q1 A, Q2 A, Q6 B; `-643`; `-644` F1 A), that the first flip waits on
+// roster Row 59's legs, and that only `full` is to be used; its `adr:` gains those four. ⛔ No rule, count, root, flag behaviour or
+// attestation changed.
+// Prior hash: 28c98eec37a186c02e93e33c032107a33dcb4cbc6772c1f7d696ac8cbf5864a6.
+const EXPECTED_BAR_HASH = '66695e05b7c093a8817d08bd2f0937b91bf0bd08794ea59fc544a422907c2ac6';
 
 describe('governance_boundary.yaml golden hash', () => {
   it('matches the frozen hash — a bar change requires deliberate attestation', () => {
@@ -320,7 +326,11 @@ describe('governance_boundary.yaml golden hash', () => {
 // State, fallback default, owner, review date, cohort and `flipAuthority` unchanged; the pinned sentence 'a global version is a governance
 // violation' kept. Confirmation: given 2026-12-11, as above.
 // Prior hash: c814b32d4e70aff56e770231f777fa113edaeab0c5d383b080a2ae29333b21ac.
-const EXPECTED_FLAG_DEFAULTS_HASH = '66fdd54b83cc99ffc8b42bd229ebb575bf7deda62b7c0c33c43a25f23d4e9c1b';
+// ⚖ UPDATED by Story 3.17a (2026-12-25) — `joining_fee_required`'s `description` ONLY (475 ≤ 512 characters, measured): BigDev's words of
+// `2026-12-25-641` item 10, superseding `-526` item 2's warning. State, fallback default, owner, review date, cohort and `flipAuthority`
+// unchanged.
+// Prior hash: 66fdd54b83cc99ffc8b42bd229ebb575bf7deda62b7c0c33c43a25f23d4e9c1b.
+const EXPECTED_FLAG_DEFAULTS_HASH = 'bad75052f0f4409e75362b91aa1d3300c524810776d159e28e0a6606bbc014cb';
 
 describe('FLAG_DEFAULTS golden hash', () => {
   it('matches the frozen hash — a seeded flag default cannot change unnoticed', () => {
@@ -406,10 +416,12 @@ describe('FLAG_DEFAULTS golden hash', () => {
     expect(flag?.deadBy).toBe('2027-12-31');
     // `-525` P4 enforced in code (`-526` item 1): the per-Pariwar flip route reads this field.
     expect(flag?.flipAuthority).toBe('super_admin');
-    // The grace warning BigDev chose to show on the flags page (`-526` item 2), word for word.
-    expect(flag?.description).toContain(
-      'On = the joining fee is required in this Pariwar. Until a grace counted from that moment is built, a member whose renewal grace would have ended while the fee was optional is graced and lapsed on two days in a row.',
+    // What turning it on and off does to members, as BigDev confirmed it for the flags page (`2026-12-25-641` item 10), word for word. ⭐ Story
+    // 3.17a CHANGED this deliberately: it replaces the warning of `-526` item 2, which stopped being true with that story.
+    expect(flag?.description).toBe(
+      'Off (the default) = the joining fee is optional: a member may finish joining without paying (Story 3.17). On = the fee is required in this Pariwar: from the next nightly run, each member who has not paid for the year they are in has 90 days to pay, then lapses. Off again = members in grace or lapsed return to active. Use only the full state. Only the Super Admin may change it, one Pariwar at a time (Decision 2026-11-28-525 P4); a global version is a governance violation.',
     );
+    expect(flag!.description!.length).toBeLessThanOrEqual(512);
   });
 
   // Story 13.3b — EDITED BY NAME: `field_worker_people_list` joins it (`-564` Q3 A, "a Super Admin turns it on").

@@ -229,11 +229,18 @@ allow:
       (c) It is ON only through a Pariwar-scoped version at `full` — a GLOBAL version in
       any state but `off` / `rolled_back` is a GOVERNANCE VIOLATION, not a configuration
       change (2026-11-28-524 item 1). ⚠ COST OF TURNING IT ON, shown in the flag's own
-      description: until a grace counted from that moment is built, a member whose renewal
-      grace would have ended while the fee was optional is graced and lapsed on two days in
-      a row; a free member has no renewal date at all (-515 Q3 A is not built).
+      description (Story 3.17a, 2026-12-25-641 item 10): from the next nightly run, each member
+      who has not paid for the year they are in - one who joined free included, once active
+      and with their identity confirmed - has 90 days to pay, then lapses (2026-11-27-515 Q3 A;
+      2026-12-25-642 Q1 A). A lapsed member's family is not helped except by the Panel's
+      exception (2026-12-25-644 F1 A; 2026-12-25-642 Q6 B) - the claim-side check of a lapse is
+      NOT built yet, and the first flip in any Pariwar waits on it and on the other legs of
+      roster Row 59. TURNED OFF AGAIN: on the next nightly
+      run members in grace or lapsed return to active, except one reported dead or removed
+      (2026-12-25-642 Q2 A, 2026-12-25-643). Use only `full`: in code a staged state whose
+      cohort matches also turns it on.
       Attested by 2026-11-28-525 P6 A (the -069 / -070 shape).
-    adr: Story 3.17 / Decision 2026-11-27-515 (Q1 B) + 2026-11-27-522 (F5 B) + 2026-11-28-524 + 2026-11-28-525 (P4, P6) + 2026-11-28-526 + 2026-11-28-527 (Part B)
+    adr: Story 3.17 / Decision 2026-11-27-515 (Q1 B) + 2026-11-27-522 (F5 B) + 2026-11-28-524 + 2026-11-28-525 (P4, P6) + 2026-11-28-526 + 2026-11-28-527 (Part B); Story 3.17a / Decision 2026-12-25-641 (item 10) + 2026-12-25-642 + 2026-12-25-643 + 2026-12-25-644
   - kind: member_flow
     artifact: field_worker_people_list
     rationale: >-

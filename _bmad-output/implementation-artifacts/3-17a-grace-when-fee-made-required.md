@@ -189,19 +189,19 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
   - [x] 2.4 Header comments; `graceWithoutEnd` and `restoredPaid` in the result, alarms, info line and job output.
   - [x] 2.5 `membership-year-seed.ts`: an option for `grace_ends_at`; `shiftMemberHistory` also moves `payload.grace_ends_at` (else a shifted member never lapses).
 - [x] **Task 3 — folded into Task 1 (v1.1).**
-- [ ] **Task 4 — The joining Confirm restores (AC6; ⛔ PQ)** — `handlers.ts` tx-1. ⛔ Change `enterLockIn`.
-  - [ ] 4.1 The two savepoints, the re-confirm repair, the UTR mapping (a `getReceiptByUtr` filtered by `memberId`, beside `getReceiptByTr`), the audit `kind`; mobile maps the 409 to `payment.error_utr_used` (that key only, after PQ4).
-  - [ ] 4.2 A tx-1 hook in `VyawasthaShulkHandlerTestHooks` (the existing one runs inside `enterLockIn`, in tx-2) so a leg can force the stream race.
-  - [ ] 4.3 `renewConfirm`: move `RELEASE SAVEPOINT` to after the append — today a failing append makes the `catch` roll back to a released savepoint and hides the real error.
-  - [ ] 4.4 Prose that becomes false: `handlers.ts` ("stores the receipt (tx-1) and emits nothing"), `(fee)/joining-fee.tsx` header, the `/confirm` description in `emit-openapi.ts`, the title of the "emits nothing" leg in `fee-optional.spec.ts` (it seeds only a joined member — add grace and lapsed legs).
-- [ ] **Task 5 — The status read (AC7; ⛔ PQ)** — `renewal-read.ts`, contract prose, OpenAPI regen, validity payload legs.
-- [ ] **Task 6 — Member surfaces (AC8, AC9; PQ4 ruled A; every word is final, `-642` / `-646`)**
-  - [ ] 6.1 The one hook; `renewalCardFor` gains `paid` in its input and `fee_due` in its answer; BOTH null guards in `RenewalStatusWidget`; `joiningFeeCardFor` takes the hook's answer; keys en + hi; `presenter.ts` (and the `vsInGrace` comment that leaves the question to this row).
-  - [ ] 6.2 The focus / foreground re-reads; the `(fee)/joining-fee` intro.
-  - [ ] 6.3 Small go-live items on the same path (DL9): `(renewal)/payment.tsx` also invalidates `memberValidityKey` (`3.19a-CR2-W1`); reword `fee-optional-for-status.ts`'s header (`3.19a-CR2-W3`).
+- [x] **Task 4 — The joining Confirm restores (AC6; ⛔ PQ)** — `handlers.ts` tx-1. ⛔ Change `enterLockIn`.
+  - [x] 4.1 The two savepoints, the re-confirm repair, the UTR mapping (a `getReceiptByUtr` filtered by `memberId`, beside `getReceiptByTr`), the audit `kind`; mobile maps the 409 to `payment.error_utr_used` (that key only, after PQ4).
+  - [x] 4.2 A tx-1 hook in `VyawasthaShulkHandlerTestHooks` (the existing one runs inside `enterLockIn`, in tx-2) so a leg can force the stream race.
+  - [x] 4.3 `renewConfirm`: move `RELEASE SAVEPOINT` to after the append — today a failing append makes the `catch` roll back to a released savepoint and hides the real error.
+  - [x] 4.4 Prose that becomes false: `handlers.ts` ("stores the receipt (tx-1) and emits nothing"), `(fee)/joining-fee.tsx` header, the `/confirm` description in `emit-openapi.ts`, the title of the "emits nothing" leg in `fee-optional.spec.ts` (it seeds only a joined member — add grace and lapsed legs).
+- [x] **Task 5 — The status read (AC7; ⛔ PQ)** — `renewal-read.ts`, contract prose, OpenAPI regen, validity payload legs.
+- [x] **Task 6 — Member surfaces (AC8, AC9; PQ4 ruled A; every word is final, `-642` / `-646`)**
+  - [x] 6.1 The one hook; `renewalCardFor` gains `paid` in its input and `fee_due` in its answer; BOTH null guards in `RenewalStatusWidget`; `joiningFeeCardFor` takes the hook's answer; keys en + hi; `presenter.ts` (and the `vsInGrace` comment that leaves the question to this row).
+  - [x] 6.2 The focus / foreground re-reads; the `(fee)/joining-fee` intro.
+  - [x] 6.3 Small go-live items on the same path (DL9): `(renewal)/payment.tsx` also invalidates `memberValidityKey` (`3.19a-CR2-W1`); reword `fee-optional-for-status.ts`'s header (`3.19a-CR2-W3`).
 - [x] **Task 7 — Back to optional (AC10; PQ2 ruled A, A — `-642`, `-643`)**
   - [x] 7.1 The event (28 → 29 types), schema, registry, reducer arm + `transitions` row, tick arm with the guards PQ2 rules; the count and coverage tests; confirm `door-input-fence.test.ts` stays green unedited.
-- [ ] **Task 8 — The switch's words (AC11; PQ1 and PQ2 ruled as the draft assumes — re-read 2026-12-25, no change)** — registry description and comment, `governance_boundary.yaml`, the `toContain` leg, both hashes.
+- [x] **Task 8 — The switch's words (AC11; PQ1 and PQ2 ruled as the draft assumes — re-read 2026-12-25, no change)** — registry description and comment, `governance_boundary.yaml`, the `toContain` leg, both hashes.
 - [ ] **Task 9 — Proof**
   - [ ] 9.1 Live-DB legs (Testing), AC12's measurements, AC13's reachability spec.
   - [ ] 9.2 `pnpm turbo lint typecheck test`, root gates incl. `pnpm microcopy:test`, `openapi` check, capability-bar gate; live suites on a fresh container.

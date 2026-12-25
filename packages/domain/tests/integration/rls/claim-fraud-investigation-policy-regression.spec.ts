@@ -409,11 +409,14 @@ describe.skipIf(!hasDatabase)('migrations 0196 + 0197 + 0198 — the guilty find
     const { client } = getTx();
     await client.query('SAVEPOINT tr');
     expect(await lockTruncateSetNowait(client, STEPS, { attempts: 300 })).toContain(STEPS);
-    const err = await client.query(`TRUNCATE ${STEPS}`).then(
+    // Story 6.22f — CASCADE since 0251: `claim_refile_confirmations.found_step_id` references the steps, so a bare TRUNCATE is refused
+    // by the FK (0A000) and never reaches the guard this leg is about. The message proves WHOSE guard refused.
+    const err = await client.query(`TRUNCATE ${STEPS} CASCADE`).then(
       () => undefined,
       (e: unknown) => e,
     );
     expect(pgCode(err)).toBe('23000');
+    expect(String((err as { message?: string }).message)).toContain(STEPS);
     await client.query('ROLLBACK TO SAVEPOINT tr');
   });
 

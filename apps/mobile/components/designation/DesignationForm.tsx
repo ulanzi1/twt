@@ -13,10 +13,15 @@
 // Each save is a NEW row; a retry of the SAME text reuses its `Idempotency-Key` (the server replays, ⛔ a second row); an edit mints a
 // new key.
 //
+// The field stays editable while a save runs, and the person can leave. An answer therefore acts ONLY while the form is mounted and the
+// field still holds the text that was sent: otherwise it is dropped (⛔ navigation, ⛔ a line, ⛔ "updated" beside unsaved text) and the
+// newer text waits for its own *Continue*.
+//
 // ── Accessibility (3.15a / 3.15b) ──────────────────────────────────────────────────────────────────────────────────────────────
 // The error line is plain `Text` (`accessibilityRole="alert"`, ⛔ a live region) SENT ONCE by `announce()` each time it is SET —
 // ONE effect keyed on a counter every set bumps (the `(life-events)/address.tsx` shape). Focus is KEPT on the field: the field is
-// ⛔ `disabled` while saving (tamagui maps it to `editable={false}`, and on Android focus would leave it).
+// ⛔ `disabled` while saving (tamagui maps it to `editable={false}`, and on Android focus would leave it), and
+// `submitBehavior="submit"` keeps it when the save is sent from the keyboard (a single-line input's default is to blur).
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ScrollView } from 'react-native'
@@ -32,7 +37,7 @@ import { memberAuth } from '../../lib/member-api'
 export interface DesignationFormProps {
   /** The submit button's words (`continue` on the step; `continue` too in Life Events — the screen owns the choice). */
   readonly submitLabel: string
-  /** Called with the value AS STORED once the save answered 200. */
+  /** Called with the value AS STORED once the save answered 200 — ⛔ if the field was edited since, or the form is gone. */
   readonly onSaved: (designation: string) => void
   /** Called on every edit of the field (Life Events clears its saved line). */
   readonly onEdit?: () => void
@@ -48,7 +53,17 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
   // Bumped by EVERY set of the line, the same words included — ⛔ by a clear.
   const [errorSet, setErrorSet] = useState(0)
   const touched = useRef(false)
+  // The field's text NOW (an async answer closes over an old render's `value`), and whether the form is still on screen.
+  const latest = useRef('')
+  const mounted = useRef(false)
   const keyRef = useRef<{ text: string; key: string } | null>(null)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   // Prefill a returning person's value — only while the field is untouched.
   useEffect(() => {
@@ -56,7 +71,9 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
     memberAuth
       .lifeEventsDesignation()
       .then((res) => {
-        if (!cancelled && !touched.current && res.designation !== null) setValue(res.designation)
+        if (cancelled || touched.current || res.designation === null) return
+        latest.current = res.designation
+        setValue(res.designation)
       })
       .catch(() => {
         // A failed read leaves the field empty — the person types it again; ⛔ an error line for a prefill.
@@ -79,6 +96,7 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
   function onChange(v: string): void {
     touched.current = true
     setError(null)
+    latest.current = v
     setValue(v)
     onEdit?.()
   }
@@ -93,16 +111,18 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
     }
     // A retry of the SAME text reuses its key (the server replays); an edit is a new save.
     if (keyRef.current === null || keyRef.current.text !== value) keyRef.current = { text: value, key: newIdempotencyKey() }
+    const current = (): boolean => mounted.current && latest.current === value
     setBusy(true)
     setError(null)
     try {
       const res = await memberAuth.lifeEventsUpdateDesignation({ designation: value }, { idempotencyKey: keyRef.current.key })
-      onSaved(res.designation ?? value)
+      if (current()) onSaved(res.designation ?? value)
     } catch (e) {
+      if (!current()) return
       const { key, namespace } = designationErrorKey(e)
       showError(t(key, undefined, { namespace }))
     } finally {
-      setBusy(false)
+      if (mounted.current) setBusy(false)
     }
   }
 
@@ -127,6 +147,7 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
           autoCorrect={false}
           accessibilityLabel={t('field_label')}
           testID="designation-field"
+          submitBehavior="submit"
           onSubmitEditing={() => void onSubmit()}
         />
 

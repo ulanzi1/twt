@@ -23,7 +23,7 @@ import {
   LifeEventsSummaryResponse,
   type LifeEventsSummaryResult,
   type MemberDesignationRequest,
-  MemberDesignationResponse,
+  type MemberDesignationResponse,
   type PostingHistoryQuery,
   type PostingHistoryResponse,
   type PostingUpdateRequest,
@@ -66,6 +66,12 @@ const TERMINAL_STATES: ReadonlySet<string> = new Set(memberDomain.MEMBER_POSTING
  * precedent (`claims.peer-request.handlers.ts`), outlives any member's retry window.
  */
 const POSTING_IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
+
+/** The recorded result of a designation save — the row's id (`{ designationId }`); `null` for anything else. */
+function storedDesignationId(stored: unknown): ids.MemberDesignationId | null {
+  const id = (stored as { designationId?: unknown } | null)?.designationId;
+  return typeof id === 'string' ? ids.memberDesignationId(id) : null;
+}
 
 /** The 422 messages — non-sensitive, ⛔ ever the member's input (they reach logs). ONE code per family (AC4). */
 const WORKPLACE_REFUSAL_MESSAGES: Record<memberDomain.WorkplaceRefusalCode, string> = {
@@ -205,6 +211,38 @@ export function createLifeEventsHandlers(deps: AppDeps) {
       );
     }
     return state;
+  }
+
+  /**
+   * The replay of a completed designation save: the first answer, READ from the row it wrote (Story 3.20, CR1-P1). An erased row answers
+   * what a fresh write by that member answers — 409 `life_events.member_terminal` (a designation is erased only by the RTBF, which
+   * leaves the member `anonymized`).
+   */
+  async function replayDesignation(
+    pariwarIdStr: string,
+    memberIdStr: string,
+    designationId: ids.MemberDesignationId,
+  ): Promise<MemberDesignationResponse> {
+    const scopeTx = await openScopeTx(deps, pariwarIdStr);
+    let ok = false;
+    try {
+      const designation = await memberDomain.getMemberDesignationById(
+        scopeTx.tx,
+        ids.pariwarId(pariwarIdStr),
+        ids.memberId(memberIdStr),
+        designationId,
+      );
+      ok = true;
+      if (designation === null) {
+        throw new ConflictError(
+          'Member is in a terminal state — Life Events updates are not permitted',
+          'life_events.member_terminal',
+        );
+      }
+      return { designation };
+    } finally {
+      await closeScopeTx(scopeTx, ok);
+    }
   }
 
   return {
@@ -717,8 +755,8 @@ export function createLifeEventsHandlers(deps: AppDeps) {
      * (its OWN key prefix — ⛔ a key replays across routes); (2) the scope transaction; (3) `assertMemberExistsAndNotTerminal`
      * (member exists → `claimDomain.lockAndReadDeathReport`, the claim-intake lock FIRST — ⛔ any other advisory lock before it,
      * ⛔ a bare `isDeathReportStanding` → terminal state); (4) the rule (`recordMemberDesignation` normalises and checks —
-     * 422 `life_events.designation_invalid`); (5) the INSERT; (6) COMMIT; (7) `recordResult`; (8) ONE audit line —
-     * `member.designation_recorded`, ⛔ the text. ⛔ A posting lock, ⛔ a domain event (⛔ consumer). 200 (⛔ 201 — the store keeps
+     * 422 `life_events.designation_invalid`); (5) the INSERT; (6) COMMIT; (7) `recordResult` — the row's ID, ⛔ the text (a replay reads the row, so an erased
+     * designation is ⛔ answered again); (8) ONE audit line — `member.designation_recorded`, ⛔ the text. ⛔ A posting lock, ⛔ a domain event (⛔ consumer). 200 (⛔ 201 — the store keeps
      * only the body, so a 201 would replay as 200).
      */
     async updateDesignation(request: FastifyRequest): Promise<MemberDesignationResponse> {
@@ -730,8 +768,8 @@ export function createLifeEventsHandlers(deps: AppDeps) {
       const claimOutcome = await idempotencyStore.claim(idemKey, POSTING_IDEMPOTENCY_TTL_SECONDS);
       if (claimOutcome === 'already_claimed') {
         const stored = await idempotencyStore.getResult(idemKey);
-        const replay = stored === null ? null : MemberDesignationResponse.safeParse(stored);
-        if (replay?.success) return replay.data;
+        const designationId = stored === null ? null : storedDesignationId(stored);
+        if (designationId !== null) return replayDesignation(pariwarIdStr, memberIdStr, designationId);
         throw new ConflictError(
           'A request with this Idempotency-Key is already in progress — please wait and retry',
           'life_events.idempotency_in_progress',
@@ -744,22 +782,22 @@ export function createLifeEventsHandlers(deps: AppDeps) {
       try {
         const memberId = ids.memberId(memberIdStr);
         const pariwarId = ids.pariwarId(pariwarIdStr);
-        let result: MemberDesignationResponse;
+        let recorded: Extract<memberDomain.RecordMemberDesignationResult, { kind: 'recorded' }>;
 
         const scopeTx = await openScopeTx(deps, pariwarIdStr);
         let ok = false;
         try {
           await assertMemberExistsAndNotTerminal(scopeTx, pariwarId, memberId);
-          const recorded = await memberDomain.recordMemberDesignation(scopeTx.tx, {
+          const outcome = await memberDomain.recordMemberDesignation(scopeTx.tx, {
             pariwarId,
             memberId,
             designation: body.designation,
           });
-          if (recorded.kind === 'invalid') {
+          if (outcome.kind === 'invalid') {
             // ⛔ The member's input in the message (it reaches logs).
             throw new ApiError(422, 'life_events.designation_invalid', 'That designation cannot be used');
           }
-          result = { designation: recorded.designation };
+          recorded = outcome;
           ok = true;
         } finally {
           await closeScopeTx(scopeTx, ok);
@@ -767,7 +805,8 @@ export function createLifeEventsHandlers(deps: AppDeps) {
 
         committed = true;
         try {
-          await idempotencyStore.recordResult(idemKey, result);
+          // ⛔ The text (CR1-P1): the store is a plain table no erasure reaches, and this write can land AFTER one.
+          await idempotencyStore.recordResult(idemKey, { designationId: recorded.designationId });
         } catch (err) {
           // The row is committed: the honest 200. A retry with this key answers 409 until the claim expires (⛔ a duplicate).
           request.log.error(
@@ -780,7 +819,7 @@ export function createLifeEventsHandlers(deps: AppDeps) {
           actorId: memberIdStr,
           pariwarId: pariwarIdStr,
         });
-        return result;
+        return { designation: recorded.designation };
       } finally {
         if (!claimSettled && !committed) await releaseClaimWithRetry(idemKey);
       }

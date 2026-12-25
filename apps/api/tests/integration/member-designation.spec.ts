@@ -6,15 +6,16 @@
 //   · member not found / a death report standing / terminal → 409 (the shared guard, `lockAndReadDeathReport` FIRST — the forced
 //     race proves the intake key is taken); the rule → 422 life_events.designation_invalid (and the claim RELEASED);
 //   · valid → 200, ONE row, stored NORMALISED; GET answers the newest; another Pariwar's member's row is invisible;
-//   · the audit line carries ⛔ the text.
+//   · the audit line carries ⛔ the text; the idempotency store holds the row's ID, ⛔ the text (CR1-P1) — an erased row replays as 409
+//     member_terminal, ⛔ the erased words.
 
 import { randomUUID } from 'node:crypto';
 
-import { idempotency } from '@twt/domain';
+import { idempotency, ids, member as memberDomain } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 
 import { signAccessToken } from '../../src/modules/auth/member/tokens.js';
-import { fileClaim, findInnocent, raceFirstIntake, seedMemberAt } from './_death-report-fixture.js';
+import { fileClaim, findInnocent, inScope, raceFirstIntake, seedMemberAt } from './_death-report-fixture.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from './_setup.js';
 
 const ACCESS_TTL_MS = 15 * 60 * 1000;
@@ -24,6 +25,7 @@ type Json = Record<string, unknown>;
 const ZWJ = String.fromCharCode(0x200d);
 const RLO = String.fromCharCode(0x202e);
 const PDF = String.fromCharCode(0x202c);
+const NUL = String.fromCharCode(0);
 
 function token(t: TestApp, memberId: string, pariwarId: string): string {
   return signAccessToken(t.app, { memberId, pariwarId, deviceId: 'test-device' }, ACCESS_TTL_MS);
@@ -62,6 +64,42 @@ async function rowsOf(t: TestApp, memberId: string): Promise<{ designation: stri
       [memberId],
     )
   ).rows;
+}
+
+/**
+ * Holds `recordResult` of ONE key open. The handler's INSERT needs KEY SHARE on the member's row (its foreign key), so `member` keeps
+ * that row until `claim` has locked the claim row the handler wrote; the INSERT then commits and `recordResult`'s UPDATE waits on `claim`.
+ */
+async function holdRecordResult(t: TestApp, memberId: string, idemKey: string) {
+  const until = async (what: string, check: () => Promise<boolean>): Promise<void> => {
+    for (let i = 0; i < 400; i += 1) {
+      if (await check()) return;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error(`timed out waiting for: ${what}`);
+  };
+  const member = await t.pool.connect();
+  const claim = await t.pool.connect();
+  let open = true;
+  await member.query('BEGIN');
+  await member.query('SELECT 1 FROM members WHERE member_id = $1 FOR UPDATE', [memberId]);
+  await claim.query('BEGIN');
+  return {
+    async untilCommitted(): Promise<void> {
+      await until('the claim row', async () => (await claim.query('SELECT 1 FROM idempotency_keys WHERE key = $1 FOR UPDATE', [idemKey])).rowCount === 1);
+      await member.query('COMMIT');
+      await until('the designation row to commit', async () => (await rowsOf(t, memberId)).length === 1);
+    },
+    /** Lets the UPDATE through. Safe to call twice (the test's `finally`). */
+    async release(): Promise<void> {
+      if (!open) return;
+      open = false;
+      for (const c of [member, claim]) {
+        await c.query('ROLLBACK').catch(() => undefined);
+        c.release();
+      }
+    },
+  };
 }
 
 describe.skipIf(!hasDatabase)('Story 3.20 — the designation routes (E2E, live DB)', { timeout: 30000 }, () => {
@@ -144,6 +182,67 @@ describe.skipIf(!hasDatabase)('Story 3.20 — the designation routes (E2E, live 
     }
   });
 
+  it('⭐ CR1-P1 — the store holds the row id, ⛔ the text; after an erasure the same key answers 409 member_terminal, ⛔ the erased words, ⛔ a row', async () => {
+    const t = await createTestApp();
+    try {
+      const { memberId, pariwarId } = await seedMemberAt(t, 'pending-fee');
+      const tok = token(t, memberId, pariwarId);
+      const key = randomUUID();
+      const idemKey = `life_events.designation_update:${pariwarId}:${memberId}:${key}`;
+      const post = () => call(t, 'POST', { token: tok, payload: { designation: 'Head Teacher' }, key });
+      expect((await post()).body).toEqual({ designation: 'Head Teacher' });
+      const { rows: written } = await t.pool.query<{ designation_id: string }>(
+        `SELECT designation_id FROM member_designations WHERE member_id = $1`,
+        [memberId],
+      );
+      const store = idempotency.createKeyedStore(t.pool);
+      expect(await store.getResult(idemKey)).toEqual({ designationId: written[0]!.designation_id });
+      // CONTROL — before the erasure the replay is the first answer.
+      expect(await post()).toMatchObject({ status: 200, body: { designation: 'Head Teacher' } });
+
+      await inScope(t, pariwarId, (s) =>
+        memberDomain.anonymizeMember(s.tx, t.deps.encryption, { memberId: ids.memberId(memberId), pariwarId: ids.pariwarId(pariwarId) }),
+      );
+      const replay = await post();
+      expect(replay.status).toBe(409);
+      expect(errCode(replay)).toBe('life_events.member_terminal');
+      expect(JSON.stringify(replay.body)).not.toContain('Head Teacher');
+      expect(await rowsOf(t, memberId)).toEqual([{ designation: null }]);
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('⭐ CR1-P1 — an erasure that lands BETWEEN the commit and `recordResult`: the late record leaves ⛔ text behind, the replay is refused', async () => {
+    const t = await createTestApp();
+    try {
+      const { memberId, pariwarId } = await seedMemberAt(t, 'pending-fee');
+      const tok = token(t, memberId, pariwarId);
+      const key = randomUUID();
+      const idemKey = `life_events.designation_update:${pariwarId}:${memberId}:${key}`;
+      const hold = await holdRecordResult(t, memberId, idemKey);
+      const first = call(t, 'POST', { token: tok, payload: { designation: 'Head Teacher' }, key });
+      try {
+        await hold.untilCommitted();
+        expect(await idempotency.createKeyedStore(t.pool).getResult(idemKey), 'the result is not recorded yet').toBeNull();
+        await inScope(t, pariwarId, (s) =>
+          memberDomain.anonymizeMember(s.tx, t.deps.encryption, { memberId: ids.memberId(memberId), pariwarId: ids.pariwarId(pariwarId) }),
+        );
+      } finally {
+        await hold.release();
+      }
+      expect((await first).status).toBe(200);
+      const { rows } = await t.pool.query<{ status: string; result: unknown }>(`SELECT status, result FROM idempotency_keys WHERE key = $1`, [idemKey]);
+      expect(rows[0]!.status).toBe('completed');
+      expect(JSON.stringify(rows[0]!.result)).not.toContain('Head Teacher');
+      const replay = await call(t, 'POST', { token: tok, payload: { designation: 'Head Teacher' }, key });
+      expect(replay.status).toBe(409);
+      expect(errCode(replay)).toBe('life_events.member_terminal');
+    } finally {
+      await teardown(t);
+    }
+  });
+
   it('the same key while the first is still running → 409 life_events.idempotency_in_progress, ⛔ a row', async () => {
     const t = await createTestApp();
     try {
@@ -165,7 +264,7 @@ describe.skipIf(!hasDatabase)('Story 3.20 — the designation routes (E2E, live 
     try {
       const { memberId, pariwarId } = await seedMemberAt(t, 'pending-fee');
       const tok = token(t, memberId, pariwarId);
-      for (const designation of ['क', 'Teacher 98765 43210', 'www.example.in', 'a@b.in', `${ZWJ}${ZWJ}`, '12', 'क'.repeat(81)]) {
+      for (const designation of ['क', 'Teacher 98765 43210', 'www.example.in', 'a@b.in', `${ZWJ}${ZWJ}`, '12', 'क'.repeat(81), `Head${NUL}Teacher`]) {
         const r = await call(t, 'POST', { token: tok, payload: { designation } });
         expect(r.status, designation).toBe(422);
         expect(errCode(r), designation).toBe('life_events.designation_invalid');

@@ -112,6 +112,20 @@ describe('Life Events → My designation (AC6)', () => {
     expect(screen.queryByTestId('designation-saved')).toBeNull()
   })
 
+  it('CR1-P2 — an edit while the save runs: ⛔ "updated" beside text that was not saved', async () => {
+    let resolve!: (v: { designation: string }) => void
+    mock.update.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    render(createElement(LifeEventsDesignationScreen))
+    await waitFor(() => expect(field().value).toBe('सहायक अध्यापक'))
+    type('लिपिक')
+    fireEvent.click(button())
+    type('प्रधानाध्यापक')
+    await act(async () => resolve({ designation: 'लिपिक' }))
+    expect(screen.queryByTestId('designation-saved')).toBeNull()
+    expect(mock.announce).not.toHaveBeenCalled()
+    expect(field().value).toBe('प्रधानाध्यापक')
+  })
+
   it('a claim filed for the member’s death refuses the change — the common after-death line, ⛔ "updated"', async () => {
     mock.update.mockRejectedValue(new ApiError(409, 'life_events.death_reported', 'x'))
     render(createElement(LifeEventsDesignationScreen))

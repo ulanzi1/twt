@@ -14,7 +14,7 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
-import type { MemberId, PariwarId } from '../ids/index.js';
+import type { MemberDesignationId, MemberId, PariwarId } from '../ids/index.js';
 import { memberDesignations } from '../schema/member_designations.js';
 import { hasSevenDigitRun } from './workplace.js';
 
@@ -40,6 +40,8 @@ const BIDI_CONTROLS = /[\u202a-\u202e\u2066-\u2069]/gu;
  * FILLERS that are letters or symbols by category yet render nothing (U+115F / U+1160 / U+3164 / U+FFA0, the braille blank U+2800).
  */
 const INVISIBLE_RE = /[\p{Cf}\p{M}\u115f\u1160\u3164\uffa0\u2800]/gu;
+/** ⛔ U+0000 — PostgreSQL text cannot hold it (SQLSTATE 22021): refused here, ⛔ a 500 at the INSERT (CR1-P4). */
+const NUL = String.fromCharCode(0);
 /** At least one LETTER must remain — a designation of digits or symbols alone is ⛔ a designation. */
 const LETTER_RE = /\p{L}/u;
 /** ⛔ A web address. Hermes-safe (⛔ lookbehind) — copied line for line into the app. */
@@ -57,7 +59,7 @@ export function normaliseDesignationText(text: string): string {
 
 /**
  * The rule, on the NORMALISED value: 2–80 code points; with every invisible removed something visible remains AND at least one
- * letter; ⛔ a seven-digit run (`hasSevenDigitRun` — every script's digits folded, separators between digits ignored); ⛔ a URL;
+ * letter; ⛔ U+0000 (the database cannot store it); ⛔ a seven-digit run (`hasSevenDigitRun` — every script's digits folded, separators between digits ignored); ⛔ a URL;
  * ⛔ an email. ⛔ Truncation — an over-long value is REFUSED, never cut.
  */
 export function isValidDesignationText(normalised: string): boolean {
@@ -65,13 +67,16 @@ export function isValidDesignationText(normalised: string): boolean {
   if (len < DESIGNATION_MIN || len > DESIGNATION_MAX) return false;
   const residue = normalised.replace(INVISIBLE_RE, '').trim();
   if (residue === '' || !LETTER_RE.test(residue)) return false;
+  if (normalised.includes(NUL)) return false;
   if (hasSevenDigitRun(normalised)) return false;
   if (URL_RE.test(normalised) || EMAIL_RE.test(normalised)) return false;
   return true;
 }
 
 /** The outcome of {@link recordMemberDesignation} — `invalid` maps to the route's 422 `life_events.designation_invalid`. */
-export type RecordMemberDesignationResult = { readonly kind: 'recorded'; readonly designation: string } | { readonly kind: 'invalid' };
+export type RecordMemberDesignationResult =
+  | { readonly kind: 'recorded'; readonly designationId: MemberDesignationId; readonly designation: string }
+  | { readonly kind: 'invalid' };
 
 /**
  * Normalise, check, and append ONE row (each save is a new row — the history is kept, `-424` Q2 (b) A's *"old entry cannot be
@@ -87,9 +92,33 @@ export async function recordMemberDesignation(
   const rows = await db
     .insert(memberDesignations)
     .values({ pariwarId: input.pariwarId, memberId: input.memberId, designation: normalised })
-    .returning({ designation: memberDesignations.designation });
+    .returning({ designationId: memberDesignations.designationId });
   if (!rows[0]) throw new Error('[recordMemberDesignation] insert returned no row — check session scope');
-  return { kind: 'recorded', designation: normalised };
+  return { kind: 'recorded', designationId: rows[0].designationId, designation: normalised };
+}
+
+/**
+ * ONE recorded designation by its id — the save's idempotent REPLAY reads the text from here (the store keeps only the id: a copy of the
+ * text there would outlive an erasure, CR1-P1). `null` when the row was erased, or is not this member's. In scope (RLS).
+ */
+export async function getMemberDesignationById(
+  db: Db,
+  pariwarId: PariwarId,
+  memberId: MemberId,
+  designationId: MemberDesignationId,
+): Promise<string | null> {
+  const rows = await db
+    .select({ designation: memberDesignations.designation })
+    .from(memberDesignations)
+    .where(
+      and(
+        eq(memberDesignations.pariwarId, pariwarId),
+        eq(memberDesignations.memberId, memberId),
+        eq(memberDesignations.designationId, designationId),
+      ),
+    )
+    .limit(1);
+  return rows[0]?.designation ?? null;
 }
 
 /**

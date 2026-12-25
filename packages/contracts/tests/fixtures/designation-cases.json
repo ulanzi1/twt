@@ -196,6 +196,18 @@
       "sides": "both"
     },
     {
+      "name": "U+0000 inside the text refused (the database cannot store it)",
+      "input": "Head\u0000Teacher",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "U+0000 at the edge refused (not trimmed away)",
+      "input": "Clerk\u0000",
+      "valid": false,
+      "sides": "both"
+    },
+    {
       "name": "a Bengali seven-digit run (the server folds every script's digits; the app only ASCII and Devanagari)",
       "input": "Clerk \u09ef\u09ee\u09ed\u09ec\u09eb\u09ea\u09e9",
       "valid": false,

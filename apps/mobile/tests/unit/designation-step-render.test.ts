@@ -61,7 +61,8 @@ vi.mock('tamagui', async () => {
     Text: container,
     YStack: container,
     Spinner: () => createElement('span', null, 'spinner'),
-    Input: ({ value, onChangeText, accessibilityLabel, testID, maxLength, disabled }: { value?: string; onChangeText?: (v: string) => void; accessibilityLabel?: string; testID?: string; maxLength?: number; disabled?: boolean }) =>
+    // `submitBehavior` + `onSubmitEditing` are carried as RN's single-line input behaves: Enter submits, and it BLURS unless 'submit'.
+    Input: ({ value, onChangeText, accessibilityLabel, testID, maxLength, disabled, submitBehavior, onSubmitEditing }: { value?: string; onChangeText?: (v: string) => void; accessibilityLabel?: string; testID?: string; maxLength?: number; disabled?: boolean; submitBehavior?: string; onSubmitEditing?: () => void }) =>
       createElement('input', {
         value,
         'aria-label': accessibilityLabel,
@@ -69,6 +70,11 @@ vi.mock('tamagui', async () => {
         'data-maxlength': maxLength,
         disabled,
         onChange: (e: { target: { value: string } }) => onChangeText?.(e.target.value),
+        onKeyDown: (e: { key: string; currentTarget: HTMLInputElement }) => {
+          if (e.key !== 'Enter') return
+          onSubmitEditing?.()
+          if (submitBehavior !== 'submit') e.currentTarget.blur()
+        },
       }),
     Button: (p: P) =>
       createElement(
@@ -177,6 +183,70 @@ describe('the designation step (render)', () => {
     expect(sentAs(mock.announce.mock.calls, words)).toHaveLength(1)
     expect(mock.replace).not.toHaveBeenCalled()
     expect(field()).not.toBeDisabled()
+  })
+
+  it('CR1-P2 — an edit while the save runs: the first answer does ⛔ move on nor drop the newer text; the next Continue saves IT', async () => {
+    let resolve!: (v: { designation: string }) => void
+    mock.update.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    render(createElement(SignupDesignationScreen))
+    await flush()
+    type('Clerk')
+    fireEvent.click(button())
+    type('Head Teacher')
+    await act(async () => resolve({ designation: 'Clerk' }))
+    expect(mock.replace).not.toHaveBeenCalled()
+    expect(field().value).toBe('Head Teacher')
+    expect(button()).toBeEnabled()
+    fireEvent.click(button())
+    await waitFor(() => expect(mock.replace).toHaveBeenCalledWith('/(signup)/nominees'))
+    expect(mock.update.mock.calls.map((c) => c[0])).toEqual([{ designation: 'Clerk' }, { designation: 'Head Teacher' }])
+  })
+
+  it('CR1-P2 — an edit while the save runs: the first save’s FAILURE says nothing about the newer text', async () => {
+    let reject!: (e: unknown) => void
+    mock.update.mockReturnValueOnce(new Promise((_r, j) => (reject = j)))
+    render(createElement(SignupDesignationScreen))
+    await flush()
+    type('Clerk')
+    fireEvent.click(button())
+    type('Head Teacher')
+    await act(async () => reject(new ApiError(422, 'life_events.designation_invalid', 'x')))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(mock.announce).not.toHaveBeenCalled()
+    expect(button()).toBeEnabled()
+  })
+
+  it.each([
+    ['success', (s: { resolve: (v: unknown) => void }) => s.resolve({ designation: 'Clerk' })],
+    ['failure', (s: { reject: (e: unknown) => void }) => s.reject(new TypeError('Network request failed'))],
+  ])('CR1-P3 — left the step while the save runs: its %s neither navigates nor speaks', async (_n, settle) => {
+    const s = {} as { resolve: (v: unknown) => void; reject: (e: unknown) => void }
+    mock.update.mockReturnValueOnce(new Promise((resolve, reject) => Object.assign(s, { resolve, reject })))
+    const view = render(createElement(SignupDesignationScreen))
+    await flush()
+    type('Clerk')
+    fireEvent.click(button())
+    expect(mock.update).toHaveBeenCalledTimes(1)
+    view.unmount()
+    await act(async () => settle(s))
+    await flush()
+    expect(mock.replace).not.toHaveBeenCalled()
+    expect(mock.announce).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['refused by the app', 'क', 0],
+    ['refused by the server', 'Clerk', 1],
+  ])('CR1-P5 — submitted from the keyboard and %s: the line is spoken and focus STAYS on the field', async (_n, text, calls) => {
+    mock.update.mockRejectedValue(new ApiError(422, 'life_events.designation_invalid', 'x'))
+    render(createElement(SignupDesignationScreen))
+    await flush()
+    type(text)
+    field().focus()
+    fireEvent.keyDown(field(), { key: 'Enter' })
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('en|designation:error_invalid'))
+    expect(mock.update).toHaveBeenCalledTimes(calls)
+    expect(field()).toHaveFocus()
   })
 
   it('a retry of the SAME text reuses its key (the server replays); an edit mints a new one', async () => {

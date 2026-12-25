@@ -1,3 +1,4 @@
+# last_updated: 2026-12-25q (STORY 6.22f - ready-for-dev -> IN-PROGRESS via bmad-dev-story, in the story's worktree. Task 0.1 preflight: git fetch origin; branch on origin/main 59edbdc04 (2cbb938de an ancestor); 2cbb938de..origin/main touches no app, package or script file (13.6 landing records only); the only decisions newer than -480 that name this story's questions are -635, -637, -638, -639 (this story's own); numbers READ LIVE across every branch and worktree: newest migration 0248 (3.20's, pushed, not on main) => this story starts at 0249; PERMISSION_CATALOG_VERSION 77 on every branch => 78; Niyamavali sha256 f9174635.. unchanged. baseline_commit 2cbb938de kept.)
 # last_updated: 2026-12-25p (STORY 6.22f - the re-open's seven staff lines APPROVED by BigDev ("words approved"); a dated line on Decision 2026-12-25-638; story v1.6. Nothing is open before dev-story. Records only.)
 # last_updated: 2026-12-25o (STORY 6.22f - the follow-up note RULED B, relayed by BigDev: Decision 2026-12-25-639 (Trustee-ratified, DR + KB; committed alone) - a doubt closed as "the death is real" may be opened again once, before approval. Story v1.5 (DL12, AC15, Task 8); note ruling block; roster Row 47; deferred-work 6.22f-D1; epics. Row stays ready-for-dev; no code. Records only.)
 # last_updated: 2026-12-25n (STORY 6.22f - the PQ5 follow-up note SENT by BigDev ("note sent"); channel, time and text as sent not recorded; no ruling yet; only Task 8 (the one-time re-open) waits. Row stays ready-for-dev. Records only.)
@@ -22876,7 +22877,8 @@ development_status:
   # 2026-12-25 - the follow-up note (PQ5) SENT (BigDev: "note sent"); awaiting the ruling. Only Task 8 waits.
   # 2026-12-25 - PQ5 RULED B (`2026-12-25-639`): the one-time re-open is IN this story (DL12, AC15, Task 8; v1.5). No Panel question is open; the re-open's staff words wait on BigDev (Task 8.3 only).
   # 2026-12-25 - the re-open's staff words APPROVED (v1.6). Nothing is open before dev-story.
-  6-22f-fraud-flag-wait-found-alive-text-and-refile-hold: ready-for-dev
+  # 2026-12-25 - DEV-STORY STARTED: Task 0.1 preflight done; ready-for-dev -> in-progress.
+  6-22f-fraud-flag-wait-found-alive-text-and-refile-hold: in-progress
   # ⭐ Opened 2026-09-28 by `2026-09-28-261` / `-262` / `-263` (the Panel's answers to the 6.20 confirmation note + eleven follow-ups,
   # Dhiraj Rahul + Kalpana Bharti). ⛔ None reopens 6.20 (`done`). ⛔ No story file yet — each flips via bmad-create-story.
   #   6-23 — D1 B (warn on a post-death version) · FQ1 B (a correction is LABELLED, not warned) · FQ2 A (approve over the warning = reason + note)

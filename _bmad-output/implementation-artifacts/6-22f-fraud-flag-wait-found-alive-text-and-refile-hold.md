@@ -4,7 +4,7 @@ baseline_commit: 2cbb938de
 
 # Story 6.22f: A flagged claim waits at every approval until a District Admin records a finding or confirms the death is real; a family whose claim is closed because the member is alive is texted once; a new claim for a member found innocent is held at filing
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- v1.1 — VALIDATED 2026-12-25 (`bmad-create-story validate 6.22f`): rebased onto `origin/main` `2cbb938de` (13.6 landed; ⛔ file this
 story reads in `claim/`, `modules/claims/`, `contracts/src/claims/`, the jobs sweep, claim-verification or mobile changed), 21 findings
@@ -444,8 +444,8 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — Governance FIRST, no code** ([[feedback_governance_commits_precede_implementation]])
-  - [ ] 0.1 Preflight: `git fetch origin`; `2cbb938de` is an ancestor of HEAD; `git diff --name-only 2cbb938de origin/main -- apps packages
+- [x] **Task 0 — Governance FIRST, no code** ([[feedback_governance_commits_precede_implementation]])
+  - [x] 0.1 Preflight: `git fetch origin`; `2cbb938de` is an ancestor of HEAD; `git diff --name-only 2cbb938de origin/main -- apps packages
         scripts` and `git log 2cbb938de..origin/main -- .decision-log.md _bmad-output docs/launch-gate-inventory` read (re-trace any G
         whose file moved, by FUNCTION); grep `.decision-log.md` entries NEWER than `-480` for `Q7`, `Q8`, `F1`, `fraud flag`, `re-fil`
         ([[feedback_check_later_rulings_before_calling_unruled]]); re-read every NUMBER live across branches AND worktrees;

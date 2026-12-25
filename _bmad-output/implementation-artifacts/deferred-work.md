@@ -17256,3 +17256,13 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
 - **6.22d-CR3-W1 — `involved` takes the first `flagged` / `found_guilty` row with no ORDER BY, as the writer's `readInvestigationActors` does** [`packages/domain/src/fraud-register/read.ts`, `persist.ts`] — `claim_fraud_investigation_steps` has a unique index on `(claim_case_id, step)`, so there is one row; revisit if that index is ever relaxed.
 - **6.22d-CR3-W2 — an already-open form's Send stays enabled while the register is stale; Cancel does not restore focus when its opener is disabled during a refetch** [`apps/admin/src/modules/fraud-register/FraudRegisterPage.tsx`] — the server is the gate and a re-send replays safely; focus lands on the page only for the length of the refetch.
 - **6.22d-CR3-W3 — `admin_fraud_ban.imposition_declined` / `.lifted` stay in the audit sink's emit-union although the chain now carries them** [`apps/api/src/audit/audit-sink.ts`] — dead entries, as `.referred` already is; remove with the next sink tidy.
+
+## Deferred from: code review of 3-20-designation-asked-at-registration (2026-12-25, round 2)
+
+- **3.20-CR2-W1** — contact details can pass the designation rule onto the public In Memoriam line: a zero-width character, slash,
+  comma or bracket splits the seven-digit run; a bare domain (no `http`/`www`) is accepted. Rule as AC2 specifies; `hasSevenDigitRun`
+  is shared with workplace text.
+- **3.20-CR2-W2** — no staff path corrects or takes down a member's designation; the member's own change is refused once a death is
+  reported and the app says to call the helpline. Pre-existing shape (no staff path writes a posting or address either).
+- **3.20-CR2-W3** — if `recordResult` fails after the COMMIT, a retry of the same text answers 409 `idempotency_in_progress` until the
+  key expires (`life-events/handlers.ts`). Shared handler shape; editing the text mints a new key.

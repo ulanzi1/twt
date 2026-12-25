@@ -3,7 +3,7 @@ baseline_commit: 59edbdc04
 ---
 # Story 3.20: A Member's Designation Is Asked at Registration — for Verification, Identification and the In Memoriam Line
 
-Status: review
+Status: in-progress
 
 <!-- v1.4 — 2026-12-24: RULED — Decision `2026-12-24-633` (Trustee-ratified, DR + KB, relayed; `7c3e86510`): Q1 A, Q2 A, Q3 B (WIDER
 than our A: plus member search / status and the helpdesk); its dated line (`7e9c16458`): Q4 B (the words WITHOUT the In Memoriam
@@ -290,6 +290,9 @@ these become the first life-events paths; then `pnpm contracts:emit-openapi`; �
 `lifeEventsUpdateDesignation(input, { idempotencyKey })` (the `lifeEventsUpdatePosting` signature). Per-outcome table, each row traced to its
 guard (footgun #89(b)):
 
+*(2026-12-25, CR2-P5: since CR1-P1 the store holds `{ designationId }`, ⛔ the body; a replay reads the row and answers 409
+`life_events.member_terminal` if it was erased.)*
+
 | Caller / world | Answer | Answered by |
 |---|---|---|
 | ⛔ session | 401 | `requireMemberSession` (valid body sent — footgun #67(g)) |
@@ -297,7 +300,7 @@ guard (footgun #89(b)):
 | body fails the contract (extra key, ⛔ string, > 1000) | 400 | zod, before the handler |
 | ⛔ `Idempotency-Key` | 400 `life_events.idempotency_key_required` | `requireIdempotencyKey` |
 | same key, first call still running | 409 `life_events.idempotency_in_progress` | idempotency claim |
-| same key replayed after success | the first answer, ⛔ a second row | idempotency store |
+| same key replayed after success | the first answer, ⛔ a second row; 409 `life_events.member_terminal` once that row is erased (CR1-P1; dated 2026-12-25, CR2-P5) | idempotency store (the row's ID) + the row |
 | member not found | 409 `life_events.member_not_found` | `assertMemberExistsAndNotTerminal` |
 | a death report stands | 409 `life_events.death_reported` | same guard — `lockAndReadDeathReport` |
 | member terminal | 409 `life_events.member_terminal` | same guard |
@@ -543,6 +546,48 @@ defect reproductions, not patch-regression passes. No new full turbo, device or 
 **Dismissed (1):** transaction-start timestamps versus last commit order. Concurrent overlapping calls can linearize in either
 order, and the specified current-value rule explicitly orders by `created_at`, then `designation_id`; no additional failing
 contract was established. Duplicate reports across review layers were merged, not counted as dismissals.
+
+#### Round 2 — 2026-12-25, `59edbdc04` → `56a7567a1`
+
+Code diff without tests, `openapi/` and records (2,231 lines; tests read for coverage). Blind Hunter, Edge Case Hunter, Acceptance
+Auditor; no layer failed. **1 decision-needed, 6 patch, 3 defer, 7 dismissed.** CR1-P1..P6: fixes present, no new defect found in them
+(CR1-P1 leaves the AC3 text stale — CR2-P5). No test, device or browser run by this round.
+
+- [ ] [Review][Decision] **CR2-D1 — MEDIUM: an invalid value leaves *Continue* greyed with no reason.** `disabled={busy || !valid}`
+  (`DesignationForm.tsx:163`, as AC4 says), so `error_empty` / `error_invalid` are reachable only from the keyboard's submit; and
+  `error_invalid` ("Please write it in letters") does not fit an over-long value, a phone number or a link. A required joining step.
+  **Decided 2026-12-25 (BigDev: *"3"*):** a message for each reason. The new words go to the Trustee Panel (Hindi drafts to BigDev
+  first); the note
+  `trustee-panel-routing-note-2026-12-25-3-20-designation-error-words.md` is written (`4bec0bff7`), ⛔ sent; no code for it. Stays open.
+- [x] [Review][Patch] **CR2-P1 — HIGH: designation also shows on the helpline death-claim intake and the helpdesk operator search**
+  [`apps/admin/src/modules/member-status/MemberSearchResults.tsx:54`]. The shared component is reused by `HelplineClaimPage.tsx:311`
+  and `HelpdeskOperatorPage.tsx:126`; `-633` Q3 B is the complete list and DL10 places the helpdesk on the ticket detail only. Make it
+  opt-in from `MemberSearchPage`, with a negative test on each of the other two pages (their fixtures set `designation: null`).
+- [x] [Review][Patch] **CR2-P2 — LOW: Life Events keeps "updated" beside a failed second save**
+  [`apps/mobile/components/designation/DesignationForm.tsx:115`]. A save clears only the error; the saved line is cleared only by an edit.
+- [x] [Review][Patch] **CR2-P3 — LOW: control characters other than U+0000 are stored** [`packages/domain/src/member/designation.ts:70`,
+  `apps/mobile/lib/designation.ts`]. A value carrying U+0001 or U+007F passes both rules; refuse `\p{Cc}` in both, with shared cases.
+- [x] [Review][Patch] **CR2-P4 — LOW: no API test reads `designation` from member search** [`apps/api/tests/integration/member-validity.spec.ts`].
+  A handler that always answered `null` would pass (AC8 (iii)).
+- [x] [Review][Patch] **CR2-P5 — LOW: AC3 and the route description still describe the pre-CR1-P1 replay** [AC3 text and outcome table;
+  `packages/contracts/scripts/emit-openapi.ts`]. A replay after erasure answers 409 `life_events.member_terminal`.
+- [x] [Review][Patch] **CR2-P6 — LOW: dead `listMemberDesignations` and a wrong fixture path** [`packages/domain/src/member/designation.ts:139`,
+  `:10`]. No caller (the export has its own read); the comment cites `designation-cases.ts`, the file is `.json`.
+- [x] [Review][Defer] **CR2-W1 — contact details can pass the rule onto the public line** [`designation.ts:48`, `workplace.ts:115`] —
+  deferred: the rule is as AC2 specifies and the digit check is shared with workplace text.
+- [x] [Review][Defer] **CR2-W2 — no staff path corrects or takes down a designation** — deferred, pre-existing: no staff path writes a
+  posting or address either.
+- [x] [Review][Defer] **CR2-W3 — a failed `recordResult` leaves the same key answering "in progress"**
+  [`apps/api/src/modules/life-events/handlers.ts:809`] — deferred, pre-existing shared handler shape; an edit mints a new key.
+
+**Dismissed (7):** joined members not asked (`-633` Q1 A); an old key replaying after another device's change; duplicate history rows
+(each save is a row, as specified); "Continue" on the Life Events button (as specified); a slow prefill; transaction-start ordering
+(dismissed in round 1); a resume passing nominees again (needs pre-3.20 data; no member has joined).
+
+**CR2-P1..P6 closed 2026-12-25** (`c57d72604`). Designation in the search results is opt-in from member search only; a save clears the
+"updated" line; both rules refuse every control character; member search has an API leg; AC3 and the route description name the
+erased-replay 409; the dead read is gone. The new legs for P1–P4 each went RED with its fix reverted. After: turbo typecheck + lint
+42/42; admin 3069, mobile 3864, contracts 2079 passed; the two API specs 19 passed (:5434). ⛔ Not run: `ci:local`, device, browser.
 
 ## Dev Notes
 

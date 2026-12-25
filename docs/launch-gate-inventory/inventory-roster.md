@@ -2777,7 +2777,7 @@ a production build, the browser console (⛔ captured), the member app.
 - **closure_evidence_link:** (empty)
 - **missed_target_escalation_log:** (empty)
 - **cross_story_discharge_path:** (a) Story 6.22c; (b), (d) BigDev sends, counsel answers, a follow-up row builds any difference; (c) BigDev with the Panel; (e) whoever closes deferral R4; (f) BigDev.
-- **notes:** "6-22c `done`" ≠ "a nominee can be disqualified in production". A family with no nominee for a reason other than fraud still waits for row `6-22h`; a member found ALIVE after approval is row `6-22g`'s.
+- **notes:** ⚠ 2026-12-26 (Story 6.22c, Tasks 1–5 and 7 built; ⛔ leg moves): **for BigDev to settle before go-live** — [`-354`](../../.decision-log.md#decision-2026-10-18-354) decision 5 (author-commit) says *"a call to a nominee waits for G1"* (counsel's written confirmation of the nominee's basis), and the later [`-649`](../../.decision-log.md#decision-2026-12-25-649) Q3 (b) A has the helpline call both nominees. The build does ⛔ read that switch (`claimNomineeCallsCleared`). Either counsel's G1 becomes a condition of this row, or a decision says these calls do not need it. Also: later calls are on ⛔ list (`6.22c-D1`). "6-22c `done`" ≠ "a nominee can be disqualified in production". A family with no nominee for a reason other than fraud still waits for row `6-22h`; a member found ALIVE after approval is row `6-22g`'s.
 
 ---
 

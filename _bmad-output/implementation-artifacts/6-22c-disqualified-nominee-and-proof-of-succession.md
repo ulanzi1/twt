@@ -397,29 +397,29 @@ its existing waiting line; confirm at Task 0.1 that it stays true for all four w
         PQ4 need at each Pariwar, the retention row, the admin step-up delivery that Row 47 records as a stub); dated lines on Row 47;
         `deferred-work.md` pointers; row `6-22e` told to reuse this outcome for a filing nominee, and that `-478` Q1 A will want a PAN from a
         succession payee; the `epics.md` entry (Epic 6, beside 6.22f; `epic-6-retrospective` stays `done`).
-- [ ] **Task 1 — The finding follows the person (AC1, AC2)**
-  - [ ] 1.1 Migration (hand-written; next free number): DL3's three columns; `rank_coherence_check` replaced and the per-rank unique index dropped; RLS
+- [x] **Task 1 — The finding follows the person (AC1, AC2)**
+  - [x] 1.1 Migration (hand-written; next free number): DL3's three columns; `rank_coherence_check` replaced and the per-rank unique index dropped; RLS
         regression spec. The table has no guard trigger, so none is replaced.
-  - [ ] 1.2 `readRaw` roots and found roots; the pure function by person; `person_unconfirmed` and `emptied_by`; `asOf` honours all three; the
+  - [x] 1.2 `readRaw` roots and found roots; the pure function by person; `person_unconfirmed` and `emptied_by`; `asOf` honours all three; the
         existing unit table extended. The new status reaches the contract enums
         (`nominee-name-check.ts`, `nominee-declaration.ts`), the error's reason union, the console map and every G8 arm in the same commit. The
         writer has no production caller until Task 2, so the status cannot arise before the act that answers it; a test seeds the answer.
-  - [ ] 1.3 The writer rebuilt on the member-finding shape; the event (schema, type list, registry, count tests), IDENTITY in the reducer
+  - [x] 1.3 The writer rebuilt on the member-finding shape; the event (schema, type list, registry, count tests), IDENTITY in the reducer
         (Task 3 adds the edge, so its payload schema must NOT use `requireIdentityTransition`); error mapping.
-  - [ ] 1.4 Specs that go red and may be edited ONLY to pass a version id or a client: `nominee-determination.spec.ts`,
+  - [x] 1.4 Specs that go red and may be edited ONLY to pass a version id or a client: `nominee-determination.spec.ts`,
         `nominee-correction.spec.ts`, `death-report.spec.ts`, `peer-mesh-workplace-snapshot.spec.ts`,
         `nominee-declaration-history-policy-regression.spec.ts`, `claim-fraud-investigation-policy-regression.spec.ts`.
-- [ ] **Task 2 — The investigation and the review (AC3, AC5, AC9, AC15)** — the table and guard; writers; keys, one catalog bump,
+- [x] **Task 2 — The investigation and the review (AC3, AC5, AC9, AC15)** — the table and guard; writers; keys, one catalog bump,
       step-up contexts; routes, contracts, audits; the console panel; the HELPLINE form (raise, review request, told); the trustee's review page;
       the same / different person act; the work-list.
-- [ ] **Task 3 — The wait and the vote gap (AC4, AC6, AC6b, AC7)** — DL14's leaf module; the seven approval acts; the `-251` arm (DL15); the
+- [x] **Task 3 — The wait and the vote gap (AC4, AC6, AC6b, AC7)** — DL14's leaf module; the seven approval acts; the `-251` arm (DL15); the
       four error mappers and one message module (copy 1–6); the two commit skips; DL5's edge with its undo rules and its re-traces; DL16's reads and its two rules; the
       correction-queue arm; the name-check panel and final-vote copy (7–9).
-- [ ] **Task 4 — The person found is out (AC8)** — DL9's one resolver, the elevation and code expiry, `readCertificateRecipients`.
-- [ ] **Task 5 — Proof of succession (AC10–AC14)** — two tables (no new document-type value); erasure and retention; the accessor
+- [x] **Task 4 — The person found is out (AC8)** — DL9's one resolver, the elevation and code expiry, `readCertificateRecipients`.
+- [x] **Task 5 — Proof of succession (AC10–AC14)** — two tables (no new document-type value); erasure and retention; the accessor
       status, the contact rule and every G8 arm; the helpline form and its upload route; the trustee's page and act; the withdrawal.
 - [ ] **Task 6 — Copy** — the table above, plus the nominee call script Hindi first, approved by BigDev BEFORE the Task that shows each line.
-- [ ] **Task 7 — Verify (AC16)** — the full gate; a real-browser pass of the raise, the finding, the review and the authorisation, each as the role
+- [x] **Task 7 — Verify (AC16)** — the full gate; a real-browser pass of the raise, the finding, the review and the authorisation, each as the role
       that does it, or recorded UN-ATTESTED. "Proven RED" only for legs actually mutated.
 - [ ] **Task 8 — Landing records** — `deferred-work.md` items closed by name: 6.20 chunk 1 *"The 6-22 finding writers"* (the disqualifier half);
       the 6.18 chunk 3 item on a member with zero nominees gets a dated line with PQ6's answer; the roster row; the ledger.
@@ -511,13 +511,227 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`, 2026-12-26.
+
 ### Debug Log References
+
+- Database: container `twt-622c-pg` (127.0.0.1:5446) only, with BigDev's permission for `db:migrate` on it. ⚠ `pnpm db:migrate` was run twice on it BEFORE that
+  permission was asked for; disclosed, then allowed.
+- `ci:local` (at `15e640083`, 44 entries in its summary): **3 red.** (1) `contracts-determinism`: the published API file was not regenerated. Fixed. (2) `integration-tests`:
+  `workplace.spec.ts` pinned the old erasure result (fixed) and `joining-next-step.spec.ts` counted rows of shared tables while other files committed (green
+  re-run beside the first one, one fork). (3) `test (unit)`: two determinism replays timed out under load; both green in their own jobs of the same run.
+  ⛔ `ci:local` was not run again as a whole. What it had not reached was run after the fixes: the unit suites of every package except domain and admin found
+  one more real defect (the work-list declared no page limit; fixed, its spec green), then the live-database set without domain (eight packages): 24 of 24 tasks
+  green (API 4,643, jobs 2,671, public 915, channels 468, validity 298, engine 144, events 60, queue 13).
+- Domain live suite in that `ci:local`: 10,605 passed, the 2 above red. Admin at the last code commit: 3,224 passed. Lint and typecheck: 21 of 21 packages at
+  `15e640083`; admin, API, domain and contracts linted again after the last fixes.
+- Proven RED by mutation: AC2 leg (iv) only. No other leg was mutated.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created. (v1.0; validated and rewritten as v1.1.)
+- **Built (2026-12-26):** Tasks 1–5 and 7. Migrations 0253–0256 (0252 is Story 13.7's); three tables; five keys in one catalog bump (78 → 79, 114 → 119 keys);
+  one event edge backwards (DL5); 19 staff routes; one admin panel for three readers and a work-list.
+- **Task 6 is OPEN:** the English staff wording waits for BigDev: `6-22c-staff-copy-for-approval.md` (266 lines, taken from the code). The Hindi was compared
+  with the approved text word for word.
+- **Readings made while building, for the reviewer:**
+  - DL2 says one review per investigation; the table allows one per PERSON in it, because `-649` Q1 (b) gives a person added by a "same person" answer a review too.
+  - The three failed calls are ONE record with three different days, the last of them today.
+  - A fifth wait, `relatives_disagree`: a second relative who comes forward AFTER a trustee's yes holds the approval and the commit.
+  - The wait is judged after every earlier refusal (DL14), so right after a finding an approver first meets the stale name check, then the wait.
+  - The authorised person becomes the claimant by COPY from their record (`claimantIsAuthorisedPerson`); typed details are refused.
+  - `may_tell_the_other`: the helpline sees the H2 script only once no review can change the finding (BigDev, 2026-12-25).
+  - An unreadable name, and the Trust's own name, are Hindi blanks in the lines read aloud.
+- **Browser pass (2026-12-26, Chrome on the Mac, made-up data, sign-in by a cookie helper, step-up codes read from the test server):** the raise (helpline), the
+  finding (District Admin), the call and the review request (helpline), the review (trustee), a relative and a paper (helpline), the authorisation (a second
+  trustee), and the name check's banner (District Admin). Each act checked in the database; events, audits and the log swept for names, numbers, notes and
+  addresses: none. It found two defects, both fixed with a test: English words inside a Hindi line, and *"The member declared no nominees"* after a finding.
+  **Not shown:** three failed calls, "same person?", a removed finding, a decline, a withdrawal, two relatives, the final-vote surfaces, a production build,
+  real storage, real step-up delivery. Those have component and route tests only.
+- **Not proven end to end:** the two erasure callers' deletion of the papers. The deletion itself and `anonymizeMember`'s keys are tested; no test drives a
+  whole erasure for a member with papers.
+- **AC13's "to an opened drive"** is proven to the COMMITTED claim (`succession.spec.ts`), not to a pool opening.
+- **Owed outside this repo (BigDev):** rows for the three tables in the retention matrix and the disclosure matrix.
 
 ### File List
+
+*Against the branch base `a4e6ae200`; records files are left out.*
+
+**New (51)**
+
+- `apps/admin/src/modules/nominee-finding/ActForm.tsx`
+- `apps/admin/src/modules/nominee-finding/HelplineNomineeFinding.tsx`
+- `apps/admin/src/modules/nominee-finding/NomineeFindingLine.tsx`
+- `apps/admin/src/modules/nominee-finding/NomineeFindingPanel.tsx`
+- `apps/admin/src/modules/nominee-finding/ReadOut.tsx`
+- `apps/admin/src/modules/nominee-finding/SuccessionSection.tsx`
+- `apps/admin/src/modules/nominee-finding/days.ts`
+- `apps/admin/src/modules/nominee-finding/i18n-en.ts`
+- `apps/admin/src/modules/nominee-finding/wait-words.ts`
+- `apps/admin/src/routes/NomineeWorkRoute.tsx`
+- `apps/admin/tests/nominee-finding.test.tsx`
+- `apps/admin/tests/nominee-work.test.tsx`
+- `apps/api/src/modules/claims/claims.nominee-investigation.handlers.ts`
+- `apps/api/src/modules/claims/claims.nominee-investigation.routes.ts`
+- `apps/api/src/modules/claims/claims.succession.handlers.ts`
+- `apps/api/src/modules/claims/nominee-finding-crypto.ts`
+- `apps/api/src/modules/claims/nominee-finding-line.ts`
+- `apps/api/src/modules/claims/nominee-finding-wait-message.ts`
+- `apps/api/src/modules/claims/succession-paper-erasure.ts`
+- `apps/api/tests/integration/claims/_nominee-finding-world.ts`
+- `apps/api/tests/integration/claims/handover-otp-nominee-finding.spec.ts`
+- `apps/api/tests/integration/claims/nominee-investigation-routes.spec.ts`
+- `apps/api/tests/integration/claims/succession-routes.spec.ts`
+- `packages/contracts/src/claims/nominee-finding-line.ts`
+- `packages/contracts/src/claims/nominee-investigation.ts`
+- `packages/contracts/tests/nominee-investigation.test.ts`
+- `packages/domain/migrations/0253_nominee-finding-follows-the-person.sql`
+- `packages/domain/migrations/0254_claim-nominee-investigation-steps.sql`
+- `packages/domain/migrations/0255_memorial-handover-survivor.sql`
+- `packages/domain/migrations/0256_claim-succession.sql`
+- `packages/domain/src/claim/nominee-finding-approval.ts`
+- `packages/domain/src/claim/nominee-handover.ts`
+- `packages/domain/src/claim/nominee-investigation-persist.ts`
+- `packages/domain/src/claim/nominee-investigation-read.ts`
+- `packages/domain/src/claim/nominee-person.ts`
+- `packages/domain/src/claim/nominee-vote-undo.ts`
+- `packages/domain/src/claim/succession-persist.ts`
+- `packages/domain/src/ids/same-id.ts`
+- `packages/domain/src/policies/claim-nominee-investigation-rls.ts`
+- `packages/domain/src/policies/claim-succession-rls.ts`
+- `packages/domain/src/schema/claim_nominee_investigation_steps.ts`
+- `packages/domain/src/schema/claim_succession.ts`
+- `packages/domain/tests/integration/claim/_nominee-finding-fixtures.ts`
+- `packages/domain/tests/integration/claim/nominee-disqualification.spec.ts`
+- `packages/domain/tests/integration/claim/nominee-finding-approval.spec.ts`
+- `packages/domain/tests/integration/claim/nominee-finding-concurrency.spec.ts`
+- `packages/domain/tests/integration/claim/nominee-finding-rtbf.spec.ts`
+- `packages/domain/tests/integration/claim/nominee-handover.spec.ts`
+- `packages/domain/tests/integration/claim/nominee-investigation.spec.ts`
+- `packages/domain/tests/integration/claim/succession.spec.ts`
+- `packages/domain/tests/integration/rls/claim-nominee-investigation-succession-policy-regression.spec.ts`
+
+**Modified (119)**
+
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/modules/certificate-reminders/i18n-en.ts`
+- `apps/admin/src/modules/claim-verification/NomineeNameCheckPanel.tsx`
+- `apps/admin/src/modules/claim-verification/VerificationDecisionStrip.tsx`
+- `apps/admin/src/modules/claim-verification/i18n-en.ts`
+- `apps/admin/src/modules/claim-verification/nominee-errors.ts`
+- `apps/admin/src/modules/correction-chase/i18n-en.ts`
+- `apps/admin/src/modules/correction-closure/EscalationPanel.tsx`
+- `apps/admin/src/modules/correction-closure/PariwarClosureStrip.tsx`
+- `apps/admin/src/modules/correction-closure/errors.ts`
+- `apps/admin/src/modules/cycle-freeze/CycleFreezePage.tsx`
+- `apps/admin/src/modules/cycle-freeze/PendingCaseCard.tsx`
+- `apps/admin/src/modules/helpline-claims/HelplineClaimContact.tsx`
+- `apps/admin/src/modules/helpline-claims/HelplineClaimPage.tsx`
+- `apps/admin/src/modules/r9-voting/R9CasePanel.tsx`
+- `apps/admin/src/router.tsx`
+- `apps/admin/src/routes/CorrectionQueueRoute.tsx`
+- `apps/admin/src/routes/RootLayout.tsx`
+- `apps/admin/src/routes/VerifierConsoleRoute.tsx`
+- `apps/admin/tests/correction-chase-forms.test.tsx`
+- `apps/admin/tests/correction-closure.test.tsx`
+- `apps/admin/tests/correction-queue.test.tsx`
+- `apps/admin/tests/cycle-freeze-page.test.tsx`
+- `apps/admin/tests/escalation-detail-claim-switch.test.tsx`
+- `apps/admin/tests/finally-approved-elsewhere.test.tsx`
+- `apps/admin/tests/helpline-bank-details.test.tsx`
+- `apps/admin/tests/helpline-claim-contact.test.tsx`
+- `apps/admin/tests/later-approval-warnings.test.tsx`
+- `apps/admin/tests/nominee-name-check-panel.test.tsx`
+- `apps/admin/tests/pending-case-card-return.test.tsx`
+- `apps/admin/tests/r9-case-panel.test.tsx`
+- `apps/admin/tests/verifier-console-route-name-check.test.tsx`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/modules/claims/claims.contact-call.handlers.ts`
+- `apps/api/src/modules/claims/claims.contact.handlers.ts`
+- `apps/api/src/modules/claims/claims.correction-closure.handlers.ts`
+- `apps/api/src/modules/claims/claims.correction-escalation.handlers.ts`
+- `apps/api/src/modules/claims/claims.cycle-freeze.handlers.ts`
+- `apps/api/src/modules/claims/claims.handlers.ts`
+- `apps/api/src/modules/claims/claims.nominee-name-check.handlers.ts`
+- `apps/api/src/modules/claims/claims.r9-voting.handlers.ts`
+- `apps/api/src/modules/claims/claims.service.ts`
+- `apps/api/src/modules/claims/claims.verification-decision.handlers.ts`
+- `apps/api/src/modules/claims/index.ts`
+- `apps/api/src/modules/member-data-rights/handlers.ts`
+- `apps/api/src/modules/memorial/handlers.ts`
+- `apps/api/src/modules/rtbf/handlers.ts`
+- `apps/api/tests/unit/audit-log-sink.test.ts`
+- `apps/jobs/tests/claim-suspicion-notice-no-decision.test.ts`
+- `apps/jobs/tests/claim-suspicion-staff-email-no-decision.test.ts`
+- `docs/runbooks/personal-data-breach-response.md`
+- `openapi/v1.yaml`
+- `packages/contracts/src/claims/certificate-reminder.ts`
+- `packages/contracts/src/claims/contact.ts`
+- `packages/contracts/src/claims/correction-closure.ts`
+- `packages/contracts/src/claims/cycle-freeze.ts`
+- `packages/contracts/src/claims/index.ts`
+- `packages/contracts/src/claims/nominee-declaration.ts`
+- `packages/contracts/src/claims/nominee-name-check.ts`
+- `packages/contracts/src/claims/r9-voting.ts`
+- `packages/contracts/src/memorial/dto.ts`
+- `packages/contracts/tests/approval-warnings-later-approvers.test.ts`
+- `packages/contracts/tests/english-script-name.test.ts`
+- `packages/contracts/tests/nominee-name-check-vocabulary-lockstep.test.ts`
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/claim/certificate-reminder-record.ts`
+- `packages/domain/src/claim/certificate-reminder.ts`
+- `packages/domain/src/claim/claim-contact-check.ts`
+- `packages/domain/src/claim/claim-contact-persist.ts`
+- `packages/domain/src/claim/commit-recheck.ts`
+- `packages/domain/src/claim/contact-call.ts`
+- `packages/domain/src/claim/correction-chase-read.ts`
+- `packages/domain/src/claim/correction-chase.ts`
+- `packages/domain/src/claim/correction-queue-read.ts`
+- `packages/domain/src/claim/errors.ts`
+- `packages/domain/src/claim/events.ts`
+- `packages/domain/src/claim/index.ts`
+- `packages/domain/src/claim/nominee-correction-persist.ts`
+- `packages/domain/src/claim/nominee-effective.ts`
+- `packages/domain/src/claim/nominee-lock.ts`
+- `packages/domain/src/claim/nominee-name-check-persist.ts`
+- `packages/domain/src/claim/nominee-name-check-read.ts`
+- `packages/domain/src/claim/nominee-name-check.ts`
+- `packages/domain/src/claim/state-trustee-decision-persist.ts`
+- `packages/domain/src/claim/state.ts`
+- `packages/domain/src/claim/suspicion-notice.ts`
+- `packages/domain/src/claim/suspicion-refusal.ts`
+- `packages/domain/src/encryption/field-classes.ts`
+- `packages/domain/src/encryption/index.ts`
+- `packages/domain/src/ids/index.ts`
+- `packages/domain/src/member/anonymize.ts`
+- `packages/domain/src/memorial/takedown.ts`
+- `packages/domain/src/memorial/vocab.ts`
+- `packages/domain/src/policies/index.ts`
+- `packages/domain/src/rbac/permissions.ts`
+- `packages/domain/src/rbac/roles.ts`
+- `packages/domain/src/schema/claim_contacts.ts`
+- `packages/domain/src/schema/claim_nominee_findings.ts`
+- `packages/domain/src/schema/index.ts`
+- `packages/domain/src/schema/memorial_submissions.ts`
+- `packages/domain/tests/claim/approval-warnings.test.ts`
+- `packages/domain/tests/claim/dpdpa-consent-events.test.ts`
+- `packages/domain/tests/claim/nominee-effective.test.ts`
+- `packages/domain/tests/claim/nominee-name-check-events.test.ts`
+- `packages/domain/tests/claim/nominee-name-no-comparison-fence.test.ts`
+- `packages/domain/tests/integration/_helpers.ts`
+- `packages/domain/tests/integration/claim/death-report.spec.ts`
+- `packages/domain/tests/integration/claim/nominee-correction.spec.ts`
+- `packages/domain/tests/integration/claim/nominee-determination.spec.ts`
+- `packages/domain/tests/integration/claim/peer-mesh-workplace-snapshot.spec.ts`
+- `packages/domain/tests/integration/member/workplace.spec.ts`
+- `packages/domain/tests/integration/rls/claim-fraud-investigation-policy-regression.spec.ts`
+- `packages/domain/tests/integration/rls/nominee-declaration-history-policy-regression.spec.ts`
+- `packages/domain/tests/member/rtbf-anonymize.test.ts`
+- `packages/domain/tests/rbac/permissions.test.ts`
+- `packages/events/src/registry.ts`
+- `packages/logger/src/censor-keys.ts`
+- `scripts/claim-adjudication-human-actor-invariant/check.ts`
 
 ## Commits before and after the two rebases (2026-12-25 onto `20d46d2b5`; 2026-12-26 onto `a4e6ae200`)
 
@@ -551,6 +765,7 @@ This file, the notes and Decisions `-648` / `-649` / `-651` cite the ids of the 
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-26 | 2.1 | Tasks 1–5 and 7 built and ticked; Dev Agent Record and File List written. Task 6 waits for BigDev on the English wording; Task 8 and `review` follow it. |
 | 2026-12-26 | 2.0 | `bmad-dev-story` started: Task 0.1 preflight and Task 0.5 records (roster Row 80). |
 | 2026-12-26 | 1.9 | The two reason sentences approved; rebased onto `a4e6ae200`. |
 | 2026-12-26 | 1.8 | The follow-up note ruled (`-651`), as suggested: a reason in H1 and H5; DL2, DL8, AC3 and AC11 carry it. Q2 A goes to row `6-22h`. |

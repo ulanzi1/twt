@@ -4,6 +4,15 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: development of Story 6.22c (2026-12-26)
+
+- **6.22c-D1 — nothing tells the helpline to make the LATER calls.** The work-list puts "call the nominee" on the helpline's list only for the first call (H1). The scripts for a
+  decided review (H3, H4), the other nominee (H2) and a relative's yes, no or taken-back yes (H5, H6, H8) show only when an operator opens that claim. No claim waits on them, so no
+  payment is held, but a person may never be told. Closing it needs a record of each call. ⭐ Trigger: before roster Row 80 closes; BigDev to say whether it is built or handled by hand.
+- **6.22c-D2 — the admin theme has no `status-warn` colours.** `bg-status-warn-bg` / `text-status-warn-fg` are used across the admin app and `packages/tokens/src/theme.css` defines
+  neither, so every warning box is plain. There before this story; seen in its browser pass. ⭐ Trigger: the next change to `packages/tokens`.
+- **6.22c-D3 — `joining-next-step.spec.ts` ("read-only") counts whole shared tables**, so any other file that commits meanwhile turns it red. ⭐ Trigger: its next red run.
+
 ## Seed for row 6-22g — a drive raised for a member found ALIVE after approval (Part C of Story 6.22c, moved 2026-12-25)
 
 BigDev, 2026-12-25, *"all"* (Story 6.22c DL0 A). Row `6-22g-drive-stopped-when-the-member-is-found-alive` is `backlog`; it has no story file. Read this section
@@ -5670,6 +5679,7 @@ Recorded under `2026-10-03-276` (CR1–CR15). ⛔ Q1–Q4 are ⛔ not here — `
 - The 6-22 finding writers: `recordNomineeDisqualificationFinding` takes a `Db`, emits no claim event, has no state window and no rank-exists check; both writers use an untargeted `onConflictDoNothing()` (a PK collision reads as "duplicate") and a same-id retry is not idempotent [`packages/domain/src/claim/nominee-lock.ts:160`, `:194`, `:214`] — deferred to Story 6-22 (no production caller until then)
   - *Appended 2026-11-01 (Story 6.22, `2026-11-01-438` item 12; DL16):* (a) / (b) Closed by 6.22 DL12; the disqualifier half — Resolved via explicit deferral to `6-22c` (trigger: its producer).
   - *Appended 2026-12-26 (Story 6.22c Task 0.5):* being built by Story 6.22c Task 1 (AC1); ⛔ closed until it lands.
+  - *Appended 2026-12-26 (Story 6.22c, Task 1 built):* BUILT on the story branch: the writer takes a transaction client, locks in the ruled order, names its conflict target, replays the same id, has a state window and appends its event. ⛔ Closed until it lands on `main`.
 - After an innocence release, a correction can still be raised/approved on the released claim and races a member declare (the correction path does not hold the D3 lock) [`packages/domain/src/claim/nominee-correction-persist.ts:300-306`] — deferred to Story 6-22 (the release has no production caller)
   - *Appended 2026-11-01 (Story 6.22, `2026-11-01-438` item 12; DL16):* Closed by 6.22 DL3 — unreachable: every released claim is `closed` or `approved` / `settled`, all outside `NOMINEE_CORRECTION_WINDOW_STATES`.
 - DB-level cross-table coherence is writer-enforced only: item `pariwar_id` vs its determination/version, version `pariwar_id` vs the member, correction target/applied vs member+rank, no FK on `nominee_determinations.deceased_member_id`; four FK columns unindexed; the append-only trigger's `pg_trigger_depth() > 1` exemption admits any trigger, not only the `members` cascade [`packages/domain/migrations/0119_nominee-declaration-history.sql:38`, `:118`, `:182-230`] — deferred, defence-in-depth hardening; RLS scopes every row and the writers validate

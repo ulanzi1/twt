@@ -32,7 +32,7 @@ GLYPHS: ⛔ = not / never; ⭐ = load-bearing; ⚠ = trap or cost.
 
 # Story 13.6: Field Worker Anti-Fraud — the System Notices Patterns, an Officer Decides (Assistive-Not-Auto-Punitive Invariant)
 
-Status: review
+Status: done
 
 ## ⭐⭐ WHAT THIS STORY IS, IN ONE PARAGRAPH
 
@@ -773,7 +773,10 @@ confirmed" — ⛔ as binding on workers.
   - [x] 7.2 Real-browser pass of the admin pages through the seeded launcher ([[project_admin_browser_pass_launcher]]): queue, panel,
         review, a 409, a District Admin's view, the End dialog's two reasons, the AC11 refusal (same Pariwar and another), the AC12 reminder.
   - [x] 7.3 Dev Record, File List, Change Log; row → review.
-- [ ] **Task 8 — landing records (AC10)** — only once landed.
+- [x] **Task 8 — landing records (AC10)** — only once landed. ⇒ ✅ DONE 2026-12-25 after the fast-forward (PR #414, `2abf09699..2cbb938de`; merged 2026-12-24
+      20:39 UTC = 2026-12-25 02:09 IST; `ci.yml` on the PR tip: run `51659163231`, 44/44; `main` run `51663183273`: 44/44; both on exactly `2cbb938de`; `code-escrow-mirror` red on that push, as on every
+      push to `main`). Row → done; `deferred-work.md` 3.15 D3 "Closed by Story 13.6", the build halves of 13.1c C2 and 13.1 C4 closed; roster
+      Row 76 dated ((c) ⏳ OPEN); epics LANDED line. ⛔ Nothing is live.
 
 ### Review Findings
 
@@ -1203,3 +1206,4 @@ Also proven load-bearing: the reach fence's new `ALLOWED` entry (removed ⇒ the
 | v1.9 | 2026-12-24 | REBASED onto `origin/main` `2abf09699` (Story 11b.6 landed) by a verified rebuild — 28 commits, shared records merged by base line position; `baseline_commit` → `2abf09699`; SHA map 2. Post-rebase: typecheck + lint 42/42 and the affected suites green (⛔ a full ci:local re-run). Row stays review. Not pushed. |
 | v1.10 | 2026-12-24 | Code review round 2 (the round-1 fix set): 0 decisions, 8 patches, 5 deferred (13.6-CR2-W1..W5), 11 dismissed. Patches applied in `861b0bf62` (resumed after a crash); patch 3 closed after its DB legs ran on a fresh database (mutant RED); the other mutant proofs NOT re-run — see the round 2 resolution. Row stays review. Not pushed. |
 | v1.11 | 2026-12-25 | Code review round 3 (the round-2 fix set `32f755203..59d1dbf82`): 0 decisions, 9 patches (all applied, code `bc39f859e`), 6 deferred (13.6-CR3-W1..W6), 11 dismissed. Every new leg RED on a mutant except as the round 3 resolution lists; DB legs on a fresh database. ⛔ ci:local. A real-browser pass of the queue (Show more, the held select's keys, Cancel after a committed failure) passed — see the round 3 resolution. Row stays review. Not pushed. |
+| v2.0 | 2026-12-25 | LANDED on `main` by fast-forward (PR #414, `2abf09699..2cbb938de`, 39 commits, SHAs unchanged; `ci.yml` on the PR tip: run `51659163231`, 44/44; `main` run `51663183273`: 44/44; both on exactly `2cbb938de`); Status `done`, row review → done; Task 8 ticked — the landing records (AC10), written in the commit that follows the landing. ⚠ Lines above that say "not pushed" / "⛔ landed" are as of their own commit and PREDATE the landing. ⛔ Nothing is live: roster Row 76 (c) is OPEN. |

@@ -32,20 +32,21 @@ so that a change the Trust makes never ends my membership — and my family's he
 | A never-paid member *"keeps the existing "Membership fee" card … — unchanged"* | `-586` item 2 (Trustee-ratified) ⇒ replacing it with `fee_due` NARROWS it (PQ4) |
 | ⛔ Fee cards on Home while a death report stands — it names THREE cards; `fee_due` is a fourth (our reading: the same rule; told as T2) | `2026-12-23-620` option A |
 
-**⛔ Ruled — routed by Task 0 (PQ1–PQ6; PQ6 decides nothing built here):** from which day the 90 days count, and for whom; what a graced or lapsed member becomes when the fee is
-optional again (3.17 W2 + W24); what a free member's first payment buys near their anniversary; the new member words; whether a LAPSED free member's family is helped.
+**✅ RULED 2026-12-25 (`2026-12-25-642`, Trustee-ratified, DR + KB):** PQ1 (a) A, (b) A · PQ2 A · PQ3 A (as built) · PQ4 A (the three existing lines stay) · **PQ5 B** (⛔ our reading: a free member who never paid and lapsed is still helped, judged by the day of Submit) · PQ6 B (a separate build). ⇒ **the (PQn) marks below are answered; build as written**, except:
+- ⛔ **Lift a member reported dead or removed (AC10)** — PQ2's second table was ⛔ answered. As written they are not lifted; the first flip BACK to optional waits on the answer.
+- ⛔ **The lapsed card's last sentence (AC8)** — untrue for a free member under PQ5 B; new words go back to the Panel. ⛔ Ship `fee_due.lapsed_body` before that.
 
-**Policy meaning (AI-10-1) — this story CHANGES who loses their membership, and when.** In the member's terms, CONFIRMED by BigDev 2026-12-25 (`-641`), to be adjusted to the ruling:
+**Policy meaning (AI-10-1) — this story CHANGES who loses their membership, and when.** ⚠ PQ5 B makes the last clause of the sentence BigDev confirmed (`-641`) untrue for a free member; `-642` PROPOSES a new one, ⛔ confirmed yet. As confirmed on `-641`:
 *"If the Trust makes the fee required in your Pariwar and the year you are in is not paid for, you have 90 days to pay, counted from when the app starts them (after your joining wait and
 identity check). The app shows this on Home. Your family can still be helped during those days. If you do not pay, your membership lapses, and your family is not helped until you pay."*
-The last clause waits on PQ5. ⚠ "The app shows this" does ⛔ hold while a death report stands (`-620`), while the gate read fails (`3.19b-D2`), or for a member who does not open the app (DL8).
+⚠ "The app shows this" does ⛔ hold while a death report stands (`-620`), while the gate read fails (`3.19b-D2`), or for a member who does not open the app (DL8).
 **Checked against the Niyamavali** (`docs/legal/niyamavali.md` in the main checkout; a rulebook, ⛔ ratified — [[feedback_niyamavali_rulebook_not_spec]]):
 - §2.3 *"A **[[3-month]] grace period** applies after the renewal due date."* — **AGREES** on the length; its words tie the start to the due date, which supports PQ1 B. It has no fee-optional mode.
 - §2.3 next sentence (R7(C), *"long gap → new-registration treatment"*) — **unruled, nothing built** (`-588` "Not decided here").
 - §2.5 *"A member who is terminated or lapses may re-attempt membership only after a [[12-month]] rejoin lock"* — **CONFLICTS** with "until you pay"; `-589` recorded it as superseded in effect by `-588` Q3 A.
 
 ⚠ **How a lapse reaches a family today: it does not, in code.** The claim door is OPEN for `lapsed-unpaid` (`intake-door.ts` `lifecycleRefusal` ⇒ `null`) and the membership check reads the joining act, ⛔ the lapse.
-PRD FR-1A says a lapsed member is *"not eligible to claim"*. ⛔ Built here: deferred item `3.17a-D1` (Task 0.5) and a Row 59 leg own it, after PQ5.
+PRD FR-1A says a lapsed member is *"not eligible to claim"*. ⛔ Built here: deferred item `3.17a-D1` (Task 0.5) and a Row 59 leg own it. PQ5 B ⇒ the check is owed for members who once paid only; the door stays open for a free member who never paid.
 
 ## What is broken today (traced at `b340da8be`)
 
@@ -81,7 +82,7 @@ ACs marked **(PQn)** are written to the recommended option; the ruling governs. 
 | No anchor, or still in `lock-in` / `pending-valid` | ⛔ — starts on the first tick after they become `active` | — |
 
 ⛔ "Since when has the fee been required" is ⛔ computed anywhere: the grace counts from the member's OWN entry (v1.1 — BigDev dropped AC3).
-⚠ If the Panel rules **PQ1 (a) B**, AC1 needs that fact or an equivalent (the year running when the fee became required) ⇒ re-plan AC1 before building.
+(PQ1 (a) ruled A ⇒ ⛔ re-plan.)
 
 **AC2 — One effective end, used by the tick and the status read.** `effectiveGraceEnd = the LATER of (the latest grace_entered's grace_ends_at, if any) and (P + 91 d, if P is set)`; "latest" = highest `event_version`.
 `grace_expired` fires only from `active-in-grace`, at `now ≥ effectiveGraceEnd`, with the fee required. ⇒ an event without the field (all of them today) reads `P + 91 d`, and a member who paid while in grace is never lapsed on
@@ -172,14 +173,14 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
   - [x] 0.1 Preflight: `git fetch origin`; re-read the next free ids LIVE in every worktree (at validation: Decision `-641`, roster row 80, ledger after `2026-12-25z`; peers hold migrations to `0252`; this story needs ⛔ migration). `ListAgents`.
   - [x] 0.2 **DONE 2026-12-25:** *"all as recommended, Hindi is fine"* ⇒ Decision `2026-12-25-641`, committed alone `8c7ab08fa`. As asked: BigDev answers DL1, DL2 and DL4–DL10 (DL3 is withdrawn), confirms the Policy-meaning sentence, and reads the AC11 description. Record one author-commit Decision, committed ALONE. It names what it supersedes: `-526` item 2 (the warning's words); `-619` DL2 *"The server path is unchanged (… ⛔ event past lock-in)"*.
   - [x] 0.3 **WRITTEN and SENT 2026-12-25** (BigDev: *"note sent"*; ⛔ ruled yet): `trustee-panel-routing-note-2026-12-25-3-17a-when-the-fee-is-made-required.md` (its Q1–Q6 = PQ1–PQ6; Q4 also asks about three existing lines); Hindi read by BigDev; E4 run, all as stated. As asked: BigDev reads the Hindi drafts (below), then the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (§0 gate first; run E4 before sending) with PQ1–PQ6 and T1–T3; committed ALONE; BigDev sends.
-  - [ ] 0.4 On the ruling: transcribe verbatim, a Trustee-ratified Decision ALONE that narrows BY NAME what the answers change (`-585` item 3's "count from the anniversary" for PQ1 (b); `-586` item 2 for PQ4; `-525` P2 A if PQ5 is A), then adjust the (PQn) ACs and tasks HERE before building them ([[feedback_spec_edits_must_propagate_to_tasks]]).
+  - [x] 0.4 **DONE 2026-12-25:** Decision `2026-12-25-642`, committed alone `e491b9771`. Still owed to the Panel: PQ2's second table, the lapsed card's words, the joined-free-then-paid-once case. As asked: On the ruling: transcribe verbatim, a Trustee-ratified Decision ALONE that narrows BY NAME what the answers change (`-585` item 3's "count from the anniversary" for PQ1 (b); `-586` item 2 for PQ4; `-525` P2 A if PQ5 is A), then adjust the (PQn) ACs and tasks HERE before building them ([[feedback_spec_edits_must_propagate_to_tasks]]).
   - [ ] 0.5 Dispose the deferred items in the table below (dated lines; "Closed by" only at landing); add `3.17a-D1` and `3.17a-D2`; correct the 2026-12-13 "THE one place" line in `deferred-work.md`. Roster Row 59: new leg **(g)** (DL8), a leg for PQ5 + `3.17a-D1`, and the pointers named in the table. `epics.md`: a Story 3.17a block after 3.17. PRD FR-1A and architecture §1.14 dated lines.
-- [ ] **Task 1 — The scan and the switch (AC4, AC4a)** — the lapsed and in-grace arms: ⛔ PQ; the never-paid arm: after PQ1
+- [ ] **Task 1 — The scan and the switch (AC4, AC4a)** — the lapsed and in-grace arms: ⛔ PQ; the never-paid arm: PQ1 (a) ruled A, build it
   - [ ] 1.0 FIRST scope the five unscoped ticks with `pariwarIds` (Trap 3) — the widened scan, AC6a and the lift would otherwise move other suites' members.
   - [ ] 1.1 `selectRenewalCandidates`: the widened `WHERE`; rewrite the DELIBERATE cross-tenant block (what it now returns, and why lapsed members are in it).
   - [ ] 1.2 `runRenewalLifecycleTick`: after the scan, one `isFeeRequired` call per distinct Pariwar with a never-paid, in-grace or lapsed row, inside the budget and the abort check. ⛔ Change `FeeRequiredReader` or `createJoiningFeeRequiredReader`.
   - [ ] 1.3 `classifyRenewalCandidate` takes "required?" (yes / no / unreadable) and gives an answer for every state × year × switch row; an exhaustive unit table, the SAME function before the transaction and under the key. No anchor and the fee required ⇒ `no-anchor` wins, even in grace: alarmed, ⛔ lapsed.
-- [ ] **Task 2 — The grace end (AC1, AC2, AC5; the never-paid and late-payer rows wait for PQ1)**
+- [ ] **Task 2 — The grace end (AC1, AC2, AC5; PQ1 ruled A, A: build every row)**
   - [ ] 2.1 `events.ts`: optional `grace_ends_at`; `packages/events/src/registry.ts` descriptions.
   - [ ] 2.2 A PURE `graceEndFor(...)` and `effectiveGraceEnd(...)` beside `membership-year.ts` (AC1's table and AC2 = their unit tests) and one reader for the latest recorded grace end, `at`-bounded or unbounded. ⛔ Touch the fold (`FOLD_RULE`, `BACK_PROVE_RULE_VERSION` stay).
   - [ ] 2.3 `renewal-scheduler.ts`: AC4a's order; AC6a's repair. Move `GRACE_END_OFFSET_DAYS` to one home (it is defined twice).
@@ -192,13 +193,13 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
   - [ ] 4.3 `renewConfirm`: move `RELEASE SAVEPOINT` to after the append — today a failing append makes the `catch` roll back to a released savepoint and hides the real error.
   - [ ] 4.4 Prose that becomes false: `handlers.ts` ("stores the receipt (tx-1) and emits nothing"), `(fee)/joining-fee.tsx` header, the `/confirm` description in `emit-openapi.ts`, the title of the "emits nothing" leg in `fee-optional.spec.ts` (it seeds only a joined member — add grace and lapsed legs).
 - [ ] **Task 5 — The status read (AC7; ⛔ PQ)** — `renewal-read.ts`, contract prose, OpenAPI regen, validity payload legs.
-- [ ] **Task 6 — Member surfaces (AC8, AC9; after PQ4)**
+- [ ] **Task 6 — Member surfaces (AC8, AC9; PQ4 ruled A — every key EXCEPT `fee_due.lapsed_body`, which waits for its new words)**
   - [ ] 6.1 The one hook; `renewalCardFor` gains `paid` in its input and `fee_due` in its answer; BOTH null guards in `RenewalStatusWidget`; `joiningFeeCardFor` takes the hook's answer; keys en + hi; `presenter.ts` (and the `vsInGrace` comment that leaves the question to this row).
   - [ ] 6.2 The focus / foreground re-reads; the `(fee)/joining-fee` intro.
   - [ ] 6.3 Small go-live items on the same path (DL9): `(renewal)/payment.tsx` also invalidates `memberValidityKey` (`3.19a-CR2-W1`); reword `fee-optional-for-status.ts`'s header (`3.19a-CR2-W3`).
-- [ ] **Task 7 — Back to optional (AC10; after PQ2)**
+- [ ] **Task 7 — Back to optional (AC10; PQ2 ruled A for living, not-removed members)**
   - [ ] 7.1 The event (28 → 29 types), schema, registry, reducer arm + `transitions` row, tick arm with the guards PQ2 rules; the count and coverage tests; confirm `door-input-fence.test.ts` stays green unedited.
-- [ ] **Task 8 — The switch's words (AC11; after PQ1 and PQ2 — re-read the draft against the ruling)** — registry description and comment, `governance_boundary.yaml`, the `toContain` leg, both hashes.
+- [ ] **Task 8 — The switch's words (AC11; PQ1 and PQ2 ruled as the draft assumes — re-read 2026-12-25, no change)** — registry description and comment, `governance_boundary.yaml`, the `toContain` leg, both hashes.
 - [ ] **Task 9 — Proof**
   - [ ] 9.1 Live-DB legs (Testing), AC12's measurements, AC13's reachability spec.
   - [ ] 9.2 `pnpm turbo lint typecheck test`, root gates incl. `pnpm microcopy:test`, `openapi` check, capability-bar gate; live suites on a fresh container.
@@ -207,7 +208,7 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
 
 ## Decisions for BigDev (DL — the author's)
 
-✅ **ANSWERED 2026-12-25 — every one (A), Decision `2026-12-25-641`.** DL2's late-grace half still waits on PQ1 (b).
+✅ **ANSWERED 2026-12-25 — every one (A), Decision `2026-12-25-641`.** DL2's late-grace half: PQ1 (b) ruled A (`-642`).
 
 | # | Question | Recommended | Other |
 |---|---|---|---|
@@ -223,6 +224,8 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
 | DL10 | A payment whose restoring event was lost | **(A)** The nightly run restores the member (AC6a), as well as a re-confirm. | (B) Re-confirm only; the member stays lapsed until they or staff notice ⇒ a deferred item and a Row 59 leg. |
 
 ## Questions for the Panel (PQ) and told lines
+
+✅ **ANSWERED — see "RULED" near the top and `2026-12-25-642`.** Kept below as drafted.
 
 - **PQ1 — From which day do the 90 days count?** Two groups, one answer each. Tell the Panel that its ruled words, *"the same 3-month grace a renewing member gets"*, can be read either way: a renewing member's grace follows their due date (B); the session's note beside the ruling said *"you will be told and have three months to pay"* (A). In the app
   "three months" is 90 days, for everyone.
@@ -299,9 +302,9 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
 | Item | Disposition |
 |---|---|
 | "Grace when the fee is made required" (i), (ii) | Closed at landing |
-| 3.17 W2 (first half), W24 | Closed at landing if PQ2 is A or B and built; if C, closed as ruled |
+| 3.17 W2 (first half), W24 | Closed at landing (PQ2 A) |
 | `3.19-D2` / Row 67 (e) | Closed at landing (DL4 A) |
-| `3.14-N2` | Closed at landing if PQ1 (b) is A |
+| `3.14-N2` | Closed at landing (PQ1 (b) A) |
 | `3.19-CR2-W3` | AC12's measurement; close or re-trigger on the figure |
 | 3.17 W9 / 3.8 W1 / `3.19-CR3-W2` | Re-deferred (DL7 A) |
 | 3.17 W12 (server half), W26; `3.19a-D2` (duplicate-UTR half) | Closed at landing (AC6). `3.19a-D2`'s "signup" payment note stays open |
@@ -309,7 +312,7 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
 | `3.19b-D2` (cards hide while the gate read fails) | ⛔ Here; `fee_due` inherits it — Row 59 pointer |
 | `3.14-R2c-W1` (a failed switch read answers "optional") | ⛔ Here (Trap 6) — Row 59 pointer |
 | `3.19b-D1` (other fee words on a reported member's phone) | ⛔ Here, but AC9 WIDENS it to never-paid members — a dated line saying so; stays under Row 46 |
-| **NEW `3.17a-D1`** — ⛔ claim-side check of a lapse at death, for any member (owed whichever way PQ5 goes), and the Panel's exception if PQ6 is B or C | Owner BigDev; after PQ5; before the first flip (Row 59 leg) |
+| **NEW `3.17a-D1`** — ⛔ claim-side check of a lapse at death, for a member who once paid (PQ5 B), with the Panel's exception and its five limits (PQ6 B). ⚠ First ask the Panel about a member who joined free, paid once later and then lapsed | Owner BigDev; needs its own ROW; before the first flip (Row 59 leg) |
 | **NEW `3.17a-D2`** — an old grace end survives an optional period in which every lift failed | Owner BigDev; trigger: a Pariwar goes required → optional → required, or PQ2 is ruled C |
 | 3.17 fix-diff review W17 (the R8 remainder: a staged state not explained in the description) | Closed by AC11 |
 | `3.19a-CR2-W1`, `-W3` | Closed (DL9 A) |
@@ -357,3 +360,4 @@ Domain (`member/`, `payment/receipt-read.ts`, the flag description), jobs glue, 
 | 2026-12-25 | v1.2 | Task 0.1–0.2 done: DL1, DL2, DL4–DL10 all (A), the Policy-meaning sentence, the switch's description and the Hindi confirmed (`-641`). The Panel note written, ⛔ sent (0.3). ⛔ Code; Task 0.5's records still open. |
 | 2026-12-25 | v1.3 | PQ6 added at BigDev's request (an exception for a lapsed member's family, decided by the Panel); PQ5 corrected (both answers need a claim check). Note updated, ⛔ sent. ⛔ Code. |
 | 2026-12-25 | v1.4 | Task 0.3 done: the Panel note SENT by BigDev (six questions). Waiting on the ruling (0.4). ⛔ Code. |
+| 2026-12-25 | v1.5 | The Panel RULED (`-642`): all as our readings except PQ5 B. PQ gates lifted; two parts still wait (a reported-dead or removed member at a flip back; the lapsed card's last sentence). ⛔ Re-plan. ⛔ Code. |

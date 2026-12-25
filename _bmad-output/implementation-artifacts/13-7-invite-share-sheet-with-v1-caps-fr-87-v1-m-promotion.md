@@ -501,3 +501,8 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-25.
   Checks: `ci:local` without a database on `ec05e2c0b` — 40 of 41 jobs green; the unit job failed on two 5-second timeouts in `helpline-claim-page.test.tsx` (⛔ touched by this branch; 29 of 29 alone), and
   re-run at concurrency 2: 39 of 39 tasks green. After the wording change: mobile 3,978 and i18n 138 tests, microcopy, lint of both and typecheck green. **⛔ Run since the rebase: the live-DB suites
   and the a11y scan** (they need `pnpm db:migrate`). ⛔ Pushed; ⛔ a PR.
+- 2026-12-26 v2.4 — **LANDED on `main` by fast-forward** (BigDev: *"land it when ci is green, push the records and pull main"*): PR #418 MERGED 2026-12-25T18:51:34Z (00:21 IST, 2026-12-26),
+  `a4e6ae200..492dbdba7`, 23 commits, SHAs unchanged. GitHub CI 44 / 44 on the PR head `492dbdba7` (run 51828672946) and 44 / 44 on the push to `main` (run 51832077911) — the first runs of the live-DB
+  suites and the a11y scan since the rebase, both green. Landed with `scripts/land.sh 418` after its dry run passed every check; `code-escrow-mirror` failed, as on every push. The main checkout was pulled to
+  `492dbdba7`. Merged is ⛔ live: invite links stay off until roster Row 79 is met. The carried Row 47 line of 6.22f landed with it (`ec05e2c0b`). Still open: row `13-7a-…` (`-650`, ⛔ built), 13.7-C1…C5,
+  13.7-CR2-W1, 13.7-CR2-O1. The changed message (v2.3) was ⛔ seen on an emulator or a phone. Records only.

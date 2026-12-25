@@ -17335,6 +17335,8 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
 
 ## Deferred from: Story 13.7 (the invite screen and a member's invite link) — build (2026-12-25, [`-640`](../../.decision-log.md#decision-2026-12-25-640), `story/13-7-invite-share-sheet`)
 
+*Appended 2026-12-26:* Story 13.7 LANDED on `main` — PR #418, `a4e6ae200..492dbdba7`. Merged is ⛔ live. The items below stay as written unless dated.
+
 - **13.7-C1 → row `13-8`** — what a link holder is shown about the inviter, also after the inviter's death, removal, ban or erasure. A PANEL question; homed in
   `epics.md` under Story 13.8. Owner: Story 13.8.
 - **13.7-C2** — the invite entry on a close-of-cycle surface (the UX's place for it). Trigger: such a mobile surface exists.
@@ -17351,6 +17353,8 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
   - *Appended 2026-12-25:* **DISCHARGED** — asked and ruled: `2026-12-25-650`, option A, a removed member cannot invite from the app. The build is row `13-7a-removed-member-cannot-invite`; ⛔ built.
 
 ## Deferred from: code review of 13-7-invite-share-sheet-with-v1-caps-fr-87-v1-m-promotion.md (2026-12-25, round 2, full, `b340da8be..63eaad55a`)
+
+*Appended 2026-12-26:* Story 13.7 LANDED on `main` — PR #418, `a4e6ae200..492dbdba7`. Merged is ⛔ live. The items below stay as written unless dated.
 
 - **13.7-CR2-W1** — home card (b)'s *Invite* button (`apps/mobile/components/workplace/InviteColleaguesCard.tsx`) keeps a fixed `height={56}` and a string child, the
   construction round 1's R2 replaced on the invite landing (AC11: a label must wrap). Pre-existing (Story 6.36c); 13.7 changed only its `onPress`. The Hindi label is short and

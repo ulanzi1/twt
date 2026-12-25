@@ -47,6 +47,9 @@ export function RefileHoldRelease({
       },
     });
   };
+  // ⛔ "could not be recorded" beside "one new claim has been let through": after a lost response the refreshed read is the answer.
+  const refused = release.isError ? refusalWords(release.error) : null;
+  const shownRefusal = refused === t.generic && waiting ? null : refused;
   if (!canRelease && !waiting && !release.isError) return null;
   return (
     <div className="flex flex-col gap-2" data-testid="refile-hold">
@@ -79,9 +82,9 @@ export function RefileHoldRelease({
           </button>
         </fieldset>
       ) : null}
-      {release.isError ? (
+      {shownRefusal !== null ? (
         <p role="alert" className="text-red-700" data-testid="refile-hold-refused">
-          {refusalWords(release.error)}
+          {shownRefusal}
         </p>
       ) : null}
     </div>

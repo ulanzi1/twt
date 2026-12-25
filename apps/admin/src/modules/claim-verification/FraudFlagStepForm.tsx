@@ -36,6 +36,7 @@ export function FraudFlagStepForm({
   pariwarId,
   claimCaseId,
   offered,
+  recorded,
   intro,
   blockedReason,
   locked,
@@ -46,6 +47,8 @@ export function FraudFlagStepForm({
   readonly pariwarId: string;
   readonly claimCaseId: string;
   readonly offered: boolean;
+  /** The steps on screen already show this act (someone's write of it, this one's included). */
+  readonly recorded: boolean;
   readonly intro: string;
   /** The act is this viewer's, but something is missing: the button is disabled and this says what. */
   readonly blockedReason: string | null;
@@ -142,7 +145,8 @@ export function FraudFlagStepForm({
       {pending !== null ? (
         <StepUpPanel context={CONTEXT[act]} pending={pending} onDone={() => setPending(null)} onCancel={() => setPending(null)} testId={`${testId}-step-up`} />
       ) : null}
-      {failed ? (
+      {/* ⛔ "could not be recorded" beside a history that shows the step (6.22 R2-3's rule): the check below still says which write it was. */}
+      {failed && (typed !== null || !recorded) ? (
         <p role="alert" className="text-red-700" data-testid={`${testId}-refused`}>
           {typed ?? t.stepGeneric}
         </p>

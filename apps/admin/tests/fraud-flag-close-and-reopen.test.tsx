@@ -144,11 +144,36 @@ describe('the close — "Confirm the death is real" (AC4)', () => {
     write('close');
     await screen.findByTestId('fraud-investigation-step-death_confirmed');
     expect(screen.queryByTestId('fraud-flag-close-form')).toBeNull();
+    // ⛔ "could not be recorded" under a history that shows the step; the check stays.
+    expect(screen.queryByTestId('fraud-flag-close-refused')).toBeNull();
     fireEvent.click(screen.getByTestId('fraud-flag-close-check-button'));
     await waitFor(() => expect(screen.getByTestId('fraud-finding-status')).toHaveTextContent(t.stepReplayed));
     const [first, second] = mocked.postFraudFlagClose.mock.calls.map((c) => c[2]);
     expect(second).toEqual(first);
     expect(screen.queryByTestId('fraud-flag-close-refused')).toBeNull();
+  });
+
+  it('a lost response and the refresh shows ⛔ close: the generic line stays beside the check', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    mocked.postFraudFlagClose.mockRejectedValueOnce(new Error('network down'));
+    write('close');
+    await waitFor(() => expect(mocked.getFraudInvestigation).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('fraud-flag-close-refused')).toHaveTextContent(t.stepGeneric);
+    expect(screen.getByTestId('fraud-flag-close-check-button')).toBeInTheDocument();
+  });
+
+  it.each(['approved', 'settled', 'denied', 'closed'])('a `%s` claim is awaiting ⛔ approval: the first approved sentence ALONE', async (state) => {
+    await openPanel({ ...investigation(FLAGGED, { can_close_flag: true }), claim_state: state });
+    const form = screen.getByTestId('fraud-flag-close-form');
+    expect(form).toHaveTextContent('Use this only when you have checked that the member has died.');
+    expect(form).not.toHaveTextContent('goes on to approval');
+  });
+
+  it('a claim still awaiting approval keeps both sentences', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    expect(screen.getByTestId('fraud-flag-close-form')).toHaveTextContent(
+      'Use this only when you have checked that the member has died. The claim stops waiting and goes on to approval.',
+    );
   });
 
   it('a 403 that is ⛔ a step-up says a retry cannot succeed', async () => {

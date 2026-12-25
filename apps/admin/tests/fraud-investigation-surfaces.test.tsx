@@ -11,7 +11,8 @@
 // (An earlier header here said the view could not be rendered because it "needs the router for `useNavigate`"; nine sibling tests
 // stub the router exactly as below.)
 
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,12 +35,16 @@ vi.mock('@tanstack/react-router', () => ({
 
 const getSession = vi.fn();
 const getOpenFraudInvestigations = vi.fn();
+const getFraudInvestigation = vi.fn();
+const postFraudFlagClose = vi.fn();
 vi.mock('../src/api/client.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
     getSession: () => getSession(),
     getOpenFraudInvestigations: (...a: unknown[]) => getOpenFraudInvestigations(...a),
+    getFraudInvestigation: (...a: unknown[]) => getFraudInvestigation(...a),
+    postFraudFlagClose: (...a: unknown[]) => postFraudFlagClose(...a),
   };
 });
 
@@ -48,7 +53,7 @@ const { RootLayout } = await import('../src/routes/RootLayout.js');
 const { fraudInvestigationEn: t, verifierConsoleEn } = await import('../src/modules/claim-verification/i18n-en.js');
 const { fraudInvestigationsPath } = await import('../src/routes/login-next.js');
 const { newUuid } = await import('../src/api/new-uuid.js');
-const { fraudInvestigationKey, memberFraudClaimsKey, isNotAnAuditedOnDemandRead, openFraudInvestigationsKey } = await import('../src/api/hooks.js');
+const { fraudInvestigationKey, memberFraudClaimsKey, isNotAnAuditedOnDemandRead, openFraudInvestigationsKey, createQueryClient } = await import('../src/api/hooks.js');
 
 const PARIWAR = '44444444-4444-4444-8444-444444444444';
 const A = '11111111-1111-4111-8111-111111111111';
@@ -60,6 +65,8 @@ beforeEach(() => {
   navigate.mockReset();
   getSession.mockReset();
   getOpenFraudInvestigations.mockReset();
+  getFraudInvestigation.mockReset();
+  postFraudFlagClose.mockReset();
   params = { pariwarId: PARIWAR };
 });
 
@@ -173,6 +180,64 @@ describe('the work-list view', () => {
     renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/login', search: { next: fraudInvestigationsPath(PARIWAR) } }));
     expect(fraudInvestigationsPath(PARIWAR.toUpperCase())).toBe(`/p/${PARIWAR}/fraud-investigations`);
+  });
+});
+
+describe('a close made in a row (Story 6.22f — the Pariwar Admin; the row leaves the list once the flag is closed)', () => {
+  const row = { claim_case_id: A, claim_state: 'verifier_review', claim_filed_at: FILED, flagged_at: FLAGGED, reopened_at: null, is_flagger: false, can_open_console: false };
+  const view = (steps: ('flagged' | 'death_confirmed')[]) => ({
+    claim_case_id: A,
+    claim_state: 'verifier_review',
+    steps: steps.map((step) => ({ step, actor_display: 'Ravi', acted_at: FLAGGED, alive_confirmation: null, note: { state: 'withheld' } })),
+    viewer: { can_record_finding: false, is_flagger: false, can_close_flag: steps.length === 1, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null, can_release_hold: false },
+    refile_hold: null,
+  });
+  const closedResult = { claim_case_id: A, step_id: B, step: 'death_confirmed', claim_state: 'verifier_review', replayed: false };
+
+  async function closeInTheRow(): Promise<void> {
+    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [row], can_open_by_id: false }).mockResolvedValue({ items: [], can_open_by_id: false });
+    getFraudInvestigation.mockResolvedValueOnce(view(['flagged'])).mockResolvedValue(view(['flagged', 'death_confirmed']));
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    fireEvent.click(await screen.findByTestId('fraud-investigation-disclosure'));
+    fireEvent.change(await screen.findByTestId('fraud-flag-close-note'), { target: { value: 'I went to the house.' } });
+    fireEvent.click(screen.getByTestId('fraud-flag-close-submit'));
+  }
+
+  it('⭐ the row goes; the list says it was done and takes the focus', async () => {
+    postFraudFlagClose.mockResolvedValueOnce(closedResult);
+    await closeInTheRow();
+    await screen.findByTestId('fraud-investigations-empty');
+    const done = screen.getByTestId('fraud-investigations-done');
+    expect(done).toHaveTextContent(t.close.done);
+    expect(done).toHaveFocus();
+  });
+
+  it('⭐ a lost response: the row STAYS with its check, which says what happened; then the row goes', async () => {
+    postFraudFlagClose.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce({ ...closedResult, replayed: true });
+    await closeInTheRow();
+    const check = await screen.findByTestId('fraud-flag-close-check-button');
+    await waitFor(() => expect(getOpenFraudInvestigations).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId(`fraud-investigations-item-${A}`)).toBeInTheDocument();
+    fireEvent.click(check);
+    await waitFor(() => expect(screen.getByTestId('fraud-investigations-done')).toHaveTextContent(t.stepReplayed));
+    await waitFor(() => expect(screen.queryByTestId(`fraud-investigations-item-${A}`)).toBeNull());
+  });
+
+  it('⭐ a failed background refresh keeps the rows and what is typed in one, with the load error above them', async () => {
+    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [row], can_open_by_id: false }).mockRejectedValue(new ApiError(500, 'http.internal', 'x'));
+    getFraudInvestigation.mockResolvedValue(view(['flagged']));
+    const client = createQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <FraudInvestigationsView pariwarId={PARIWAR} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByTestId('fraud-investigation-disclosure'));
+    fireEvent.change(await screen.findByTestId('fraud-flag-close-note'), { target: { value: 'half typed' } });
+    await client.invalidateQueries({ queryKey: openFraudInvestigationsKey(PARIWAR) });
+    expect(await screen.findByTestId('fraud-investigations-refresh-error')).toHaveTextContent(t.workList.loadError);
+    expect(screen.getByTestId('fraud-flag-close-note')).toHaveValue('half typed');
+    expect(screen.queryByTestId('fraud-investigations-error')).toBeNull();
   });
 });
 

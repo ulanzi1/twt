@@ -563,6 +563,12 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
         expect(res.statusCode).toBe(403);
         expect(res.body).not.toContain(FLAG_NOTE);
       }
+      // Story 6.22f AC4 / AC15 — the close and the re-open resolve the SAME district: the key refuses, ⛔ a step-up.
+      await stepUp(otherDa, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      await stepUp(otherDa, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
+      for (const refused of [await closeOf(otherDa, w), await reopenOf(otherDa, w)]) {
+        expect([refused.statusCode, errCode(refused)], refused.body).toEqual([403, 'authz.forbidden']);
+      }
       expect(await stepRows(w.claimCaseId)).toEqual(['flagged']);
       // POSITIVE CONTROL — the claim's own district.
       const da = await staff(w, ['district_admin']);
@@ -998,13 +1004,30 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       const refused = await closeOf(pa, w);
       expect([refused.statusCode, errCode(refused)]).toEqual([409, 'fraud_investigation.district_admin_available']);
       expect(await rows()).toEqual([]);
-      expect(await viewerOf(pa, w)).toMatchObject({ can_close_flag: false });
+      // ⛔ A claim the Pariwar Admin may no longer close is ⛔ theirs to read either.
+      expect((await pa.client.inject({ method: 'GET', url: consoleUrl(w) })).statusCode).toBe(403);
       await td.pool.query(`UPDATE users SET status = 'disabled' WHERE id = $1`, [second.userId]);
       expect((await closeOf(pa, w)).statusCode).toBe(201);
       expect(await rows()).toEqual([]);
       // ⛔ The finding, ever (the KEY — ⛔ a step-up refusal in disguise).
       await stepUp(pa, FRAUD_FINDING_STEP_UP_CONTEXT);
       expect(errCode(await findOf(pa, w))).toBe('authz.forbidden');
+    });
+
+    it('⭐ DL10 — the Pariwar Admin reads ⛔ any other claim: not a helpline-flagged one, not an unflagged one (403, audited; ⛔ who flagged on the wire)', async () => {
+      const flaggedByHelpline = await approvableWorld();
+      expect((await flagOf(await staff(flaggedByHelpline, ['helpline_operator']), flaggedByHelpline)).statusCode).toBe(201);
+      const unflagged = await approvableWorld();
+      for (const w of [flaggedByHelpline, unflagged]) {
+        const da = await staff(w, ['district_admin'], w.district, 'Named District Admin');
+        const pa = await staff(w, ['pariwar_admin']);
+        const refused = await pa.client.inject({ method: 'GET', url: consoleUrl(w) });
+        expect([refused.statusCode, errCode(refused)], refused.body).toEqual([403, 'authz.forbidden']);
+        expect(refused.body).not.toContain('helpline_operator');
+        expect(td.auditSink.ofType('authz.denied').filter((e) => e.actorId === pa.userId)).toHaveLength(1);
+        // The CONTROL — the district's own District Admin reads it.
+        expect((await da.client.inject({ method: 'GET', url: consoleUrl(w) })).statusCode).toBe(200);
+      }
     });
 
     it('AC5a — one PERSON who is Pariwar Admin AND District Admin of this district closes as a District Admin', async () => {

@@ -117,14 +117,22 @@ describe('the District Admin lets one new claim through (H6)', () => {
     expect(document.body.textContent).not.toContain(code);
   });
 
-  it('a lost response: the generic line, and the refresh — ⛔ a blind re-send — says whether one is waiting', async () => {
+  it('a lost response: the refresh — ⛔ a blind re-send — says one is waiting, and ⛔ "could not be recorded" beside it', async () => {
     await openPanel(held());
     mocked.getFraudInvestigation.mockResolvedValue(held({ waiting: true }));
     mocked.recordRefileConfirmation.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     release();
-    expect(await screen.findByTestId('refile-hold-refused')).toHaveTextContent(t.generic);
     expect(await screen.findByTestId('refile-hold-waiting')).toBeInTheDocument();
+    expect(screen.queryByTestId('refile-hold-refused')).toBeNull();
     expect(mocked.recordRefileConfirmation).toHaveBeenCalledTimes(1);
+  });
+
+  it('a lost response and the refresh shows ⛔ release waiting: the generic line', async () => {
+    await openPanel(held());
+    mocked.getFraudInvestigation.mockResolvedValue(held());
+    mocked.recordRefileConfirmation.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    release();
+    expect(await screen.findByTestId('refile-hold-refused')).toHaveTextContent(t.generic);
   });
 });
 

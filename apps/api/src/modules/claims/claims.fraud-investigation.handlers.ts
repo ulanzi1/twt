@@ -8,7 +8,8 @@
 //                                                                   district, step-up `FRAUD_FINDING_STEP_UP_CONTEXT`).
 //   (d) GET  …/claims/:claimCaseId/fraud-investigation             — the console read (`claim.verify`, district): the notes
 //                                                                   WITHHELD UNIFORMLY unless the viewer holds the finding key
-//                                                                   at this district; a decrypting read is audited.
+//                                                                   at this district; a decrypting read is audited. A close-key-only
+//                                                                   viewer (a Pariwar Admin) reads only the DL10 claims.
 //   (e) GET  …/fraud-investigations                                — the work-list of OPEN flags (per-row district check; a Pariwar
 //                                                                   Admin sees only the rows DL10 lets them close).
 //   (f) POST …/claims/:claimCaseId/fraud-investigation/close      — ⭐ Story 6.22f: "the death is real" (`claim.close_fraud_flag`,
@@ -18,7 +19,7 @@
 //
 // ⛔ No Tier-1 in an audit context, a log line or an event (N6): ids, the outcome, `alive_confirmation`, reason codes.
 
-import { claim as claimDomain, ids, member as memberDomain, rbac } from '@twt/domain';
+import { AuthorizationDeniedError, claim as claimDomain, ids, member as memberDomain, rbac } from '@twt/domain';
 import { isMemorialTextBlank } from '@twt/contracts';
 import type {
   FraudFindingRequest,
@@ -46,7 +47,7 @@ import {
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
-import { geoTreeResolverForRequest, loadActorGrants } from '../rbac/index.js';
+import { auditAuthorizationDenied, geoTreeResolverForRequest, loadActorGrants } from '../rbac/index.js';
 import { decryptFraudInvestigationNote, encryptFraudInvestigationNote } from './fraud-investigation-crypto.js';
 import { refileConfirmationVia } from './refile-confirmation-via.js';
 
@@ -413,9 +414,25 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
       const { claimCaseId } = request.params as { claimCaseId: string };
       const claimRow = await claimDomain.getClaimCase(scopeTx.tx, pariwarId, ids.claimId(claimCaseId));
       if (!claimRow) throw new NotFoundError('Claim not found', 'fraud_investigation.claim_not_found');
-      const steps = await claimDomain.listFraudInvestigationSteps(scopeTx.tx, pariwarId, claimRow.claimCaseId);
       const district = request.nomineeNameCheckDistrict ?? null;
       const holder = (await grantsHolding(request, FRAUD_FINDING_KEY, district)).length > 0;
+      // ⭐ Story 6.22f DL10 — a caller admitted on the CLOSE key alone (a Pariwar Admin) reads only a claim they may close (or closed under
+      // that rule): ⛔ who raised a doubt on any other claim. The denial is the console key's, audited like the hook's.
+      if (
+        !holder &&
+        (await grantsHolding(request, FRAUD_INVESTIGATION_READ_KEY, district)).length === 0 &&
+        !(await claimDomain.readPariwarAdminMayClose(scopeTx.tx, pariwarId, claimRow.claimCaseId))
+      ) {
+        const denial: rbac.AuthorizationDenial = {
+          actorId,
+          permissionKey: FRAUD_INVESTIGATION_READ_KEY,
+          requiredScope: 'district',
+          targetLocator: { dimension: 'district', value: district },
+        };
+        auditAuthorizationDenied(deps, request, actorId, scopeTx.pariwarId)(denial);
+        throw new AuthorizationDeniedError(denial);
+      }
+      const steps = await claimDomain.listFraudInvestigationSteps(scopeTx.tx, pariwarId, claimRow.claimCaseId);
       // ⭐ Story 6.22f N1 — the ONE definition of where the investigation stands; who did what, case-insensitively.
       const status = claimDomain.fraudInvestigationStatus(steps.map((s) => s.step));
       const open = claimDomain.isFraudFlagOpen(status);

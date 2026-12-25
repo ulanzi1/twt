@@ -44,6 +44,8 @@ const FOUND_STEPS: ReadonlySet<string> = new Set(['found_innocent', 'found_guilt
 const CLOSED_STEPS: ReadonlySet<string> = new Set(['death_confirmed', 'death_reconfirmed']);
 
 const COMMITTED_STATES: ReadonlySet<string> = new Set(['approved', 'settled']);
+/** A claim in one of these is awaiting ⛔ approval (the domain's `FRAUD_FLAG_NOT_REOPENABLE_STATES`). */
+const NOT_AWAITING_APPROVAL_STATES: ReadonlySet<string> = new Set(['approved', 'settled', 'denied', 'closed']);
 
 function NoteText({ note }: { note: FraudInvestigationNote }): ReactElement {
   // A note is free text of up to 2,000 characters: keep its line breaks.
@@ -89,7 +91,19 @@ export function resultWords(r: FraudFindingResponse): string {
   return [base, guilty ? t.result.guiltyStaysLocked : null, r.replayed ? t.result.replayed : null].filter(Boolean).join(' ');
 }
 
-export function FraudInvestigationPanel({ pariwarId, claimCaseId }: { pariwarId: string; claimCaseId: string }): ReactElement {
+export function FraudInvestigationPanel({
+  pariwarId,
+  claimCaseId,
+  onStepDone,
+  onStepBusy,
+}: {
+  pariwarId: string;
+  claimCaseId: string;
+  /** A panel that lives in a work-list row: a close removes that row, so the LIST says it was done and takes the focus. */
+  onStepDone?: (words: string) => void;
+  /** A close or re-open is in flight, held for a step-up, or waiting for its "check": the list keeps the row meanwhile. */
+  onStepBusy?: (busy: boolean) => void;
+}): ReactElement {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const read = useFraudInvestigation(pariwarId, claimCaseId, open);
@@ -112,6 +126,12 @@ export function FraudInvestigationPanel({ pariwarId, claimCaseId }: { pariwarId:
   const [releaseDone, setReleaseDone] = useState<string | null>(null);
   const [closeBusy, setCloseBusy] = useState(false);
   const [reopenBusy, setReopenBusy] = useState(false);
+
+  const stepBusy = closeBusy || reopenBusy;
+  useEffect(() => {
+    onStepBusy?.(stepBusy);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tells the list when it CHANGES; the callback's identity does not matter
+  }, [stepBusy]);
 
   // The form that held the focus unmounts on success: move focus to the line that says what happened (family 13 (d)).
   useEffect(() => {
@@ -225,22 +245,24 @@ export function FraudInvestigationPanel({ pariwarId, claimCaseId }: { pariwarId:
             pariwarId={pariwarId}
             claimCaseId={claimCaseId}
             offered={data.viewer.can_close_flag}
-            intro={t.close.intro}
+            recorded={lastClose !== undefined && !flagOpen}
+            intro={NOT_AWAITING_APPROVAL_STATES.has(data.claim_state) ? t.close.introNotAwaiting : t.close.intro}
             blockedReason={data.viewer.close_blocked === null ? null : t.close.blocked[data.viewer.close_blocked]!}
             locked={findingBusy || reopenBusy}
             onBusy={setCloseBusy}
-            onDone={setStepDone}
+            onDone={onStepDone ?? setStepDone}
           />
           <FraudFlagStepForm
             act="reopen"
             pariwarId={pariwarId}
             claimCaseId={claimCaseId}
             offered={data.viewer.can_reopen}
+            recorded={data.steps.some((s) => s.step === 'reopened')}
             intro={lastClose === undefined ? '' : t.reopen.intro(formatIstDate(lastClose.acted_at))}
             blockedReason={null}
             locked={findingBusy || closeBusy}
             onBusy={setReopenBusy}
-            onDone={setStepDone}
+            onDone={onStepDone ?? setStepDone}
           />
           {data.viewer.reopen_blocked !== null ? (
             <p className="text-xs" data-testid="fraud-investigation-reopen-blocked">

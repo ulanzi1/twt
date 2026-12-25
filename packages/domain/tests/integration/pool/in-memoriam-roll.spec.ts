@@ -729,6 +729,31 @@ describe.skipIf(!hasDatabase)('In Memoriam roll (Story 11b.6)', () => {
     });
   });
 
+  describe('Story 6.22f AC6 — a flag closed as "the death is real" is ⛔ a finding', () => {
+    it('⭐ the drive stays on the roll, on `/sahyog` and on its Sahyog Vivran page', async () => {
+      const { client, tx } = getTx();
+      const tc = await seedPinnedTc(tx, PARIWAR_A);
+      const m = await seedListed(tx, tc);
+      await seedFlag(tx, PARIWAR_A, m.claimCaseId, m.memberId);
+      await tx.insert(schema.claimFraudInvestigationSteps).values({
+        stepId: randomUUID() as never,
+        claimCaseId: m.claimCaseId as never,
+        pariwarId: PARIWAR_A as never,
+        deceasedMemberId: m.memberId as never,
+        step: 'death_confirmed',
+        findingId: null,
+        aliveConfirmation: null,
+        noteCiphertext: 'enc:v1:note',
+        actorId: randomUUID(),
+        actorDisplay: 'Test District Admin',
+      });
+      const [p] = await tx.select({ token: schema.pools.publicToken }).from(schema.pools).where(sql`pool_id = ${m.poolId}`);
+      expect(await listedIds(client, tx)).toContain(m.memberId);
+      expect((await poolDomain.listPublicSahyogDrivePools(tx, A, { limit: 50, now: NOW })).map((r) => r.poolId as string)).toContain(m.poolId);
+      expect(await poolDomain.readPublicSahyogVivran(tx, A, p!.token, { now: NOW })).not.toBeNull();
+    });
+  });
+
   describe("AC15 — `/sahyog` drops a drive at a finding on its OWN claim (`-625` Q4 A)", () => {
     async function sahyog(client: Client, tx: Db) {
       await enterAppScope(client, PARIWAR_A);

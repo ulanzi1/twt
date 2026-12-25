@@ -9,7 +9,7 @@
 //   · ⭐ Story 6.22f — the CLOSE as "the death is real": `claim.close_fraud_flag` at that district, then its OWN fresh step-up; the
 //     one-time RE-OPEN: the finding's key, then its own;
 //   · the investigation read — `claim.verify` at the district (the console's own key), or the close key for a viewer without it (a
-//     Pariwar Admin, who closes from the work-list); the work-list — `claim.close_fraud_flag` (every finding-key role holds it) gated at
+//     Pariwar Admin, who closes from the work-list — the handler then admits only a DL10 claim); the work-list — `claim.close_fraud_flag` (every finding-key role holds it) gated at
 //     the caller's own scope (`resolveQueueScopeStash`), each ROW then checked at its district in the handler.
 
 import {

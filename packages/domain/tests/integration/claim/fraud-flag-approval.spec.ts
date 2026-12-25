@@ -47,7 +47,7 @@ import {
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_A, driveClaimTo, enterAppScope, seedClauseVersion, seedNomineeNameCheck, seedRoleGrant } from '../_helpers.js';
-import { DA as CC_DA, SA as CC_SA, TRUSTEE as CC_PA, asSuperuser, decline, reachedClaim, request, returnedClaim, type Returned } from './_correction-closure-fixture.js';
+import { DA as CC_DA, SA as CC_SA, TRUSTEE as CC_PA, asSuperuser, decline, reachedClaim, request, returnedClaim, superAdmin, type Returned } from './_correction-closure-fixture.js';
 
 const OPERATOR = 'a3a3a3a3-0000-4000-8000-00000000f101';
 const DA = 'd3d3d3d3-0000-4000-8000-00000000f102';
@@ -246,6 +246,17 @@ describe.skipIf(!hasDatabase)('Story 6.22f — an open fraud flag holds every ap
       await request(client, c);
       await decline(client, c);
       await heldThenReleased({ client, pid: PARIWAR_A as PariwarId, cid: c.cid }, () => saApprove(client, c, 'name_difference_accepted'));
+    });
+
+    it('⭐ AC1 — the Super Admin\'s CLOSE and REFUSAL of an escalated closure are ⛔ gated: each goes through on the flagged claim', async () => {
+      const { client, tx } = getTx();
+      await enterAppScope(client, PARIWAR_A);
+      const c = await reachedClaim(client, tx);
+      await request(client, c);
+      await decline(client, c);
+      await flag({ client, pid: PARIWAR_A as PariwarId, cid: c.cid });
+      await goesThrough(client, () => superAdmin(client, c, 'close', 'family_silent_after_reached'));
+      await goesThrough(client, () => superAdmin(client, c, 'refuse', 'claim_not_payable'));
     });
 
     it('6 · "no correction needed" (D27)', async () => {

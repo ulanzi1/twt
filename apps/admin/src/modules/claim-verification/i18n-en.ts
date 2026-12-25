@@ -1365,6 +1365,8 @@ export const fraudInvestigationEn = {
   close: {
     legend: 'Confirm the death is real',
     intro: 'Use this only when you have checked that the member has died. The claim stops waiting and goes on to approval.',
+    // The approved line's FIRST sentence alone, for a claim that is not awaiting approval (nothing "goes on to approval").
+    introNotAwaiting: 'Use this only when you have checked that the member has died.',
     noteLabel: 'How did you confirm it? (required)',
     submit: 'Confirm the death is real',
     incomplete: 'Write how you confirmed the death.',

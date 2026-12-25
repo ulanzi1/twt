@@ -16,7 +16,6 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import {
-  FRAUD_FLAG_NOT_REOPENABLE_STATES,
   FraudInvestigationRefusedError,
   adjudicateClaim,
   closeFraudFlagAsDeathConfirmed,
@@ -43,6 +42,7 @@ import {
   type ClaimId,
   type PariwarId,
 } from '../../../src/ids/index.js';
+import { listFraudRegister } from '../../../src/fraud-register/index.js';
 import { getMemberAccountOverlay } from '../../../src/member/overlay.js';
 import { FRAUD_INVESTIGATION_STEPS, type FraudInvestigationStep } from '../../../src/schema/claim_fraud_investigation_steps.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
@@ -278,6 +278,18 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
     expect([await frozen(), await alive()]).toEqual([false, true]);
   });
 
+  it('⭐ AC6 — the fraud register lists ⛔ anything for a claim closed as "the death is real"', async () => {
+    const { client, tx } = getTx();
+    const { cid } = await claim(client);
+    const awaiting = async () => (await listFraudRegister(tx, PID)).awaitingReferral.some((r) => r.claimCaseId === cid);
+    await flag(client, cid);
+    await close(client, cid);
+    expect(await awaiting()).toBe(false);
+    // The control: a GUILTY finding on the same claim is listed.
+    await find(client, cid, 'guilty');
+    expect(await awaiting()).toBe(true);
+  });
+
   describe('AC5a — PQ2 (ruled A) — a Pariwar Admin closes in the ONE ruled case (`-637` Q2; DL10)', () => {
     const asPA = (client: Client, cid: ClaimId) => close(client, cid, { actorId: PA, closingAs: 'pariwar_admin' });
 
@@ -414,7 +426,8 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
       expect(await refused(client, cid, () => reopen(client, cid))).toBe('not_closed_as_real');
     });
 
-    it.each(FRAUD_FLAG_NOT_REOPENABLE_STATES)('⛔ `%s` ⇒ `claim_not_awaiting_approval`', async (state) => {
+    // ⛔ Written out: rows built from the production constant would lose their leg with the state.
+    it.each(['approved', 'settled', 'denied', 'closed'] as const)('⛔ `%s` ⇒ `claim_not_awaiting_approval`', async (state) => {
       const { client } = getTx();
       await enterAppScope(client, PID);
       const mid = randomUUID();

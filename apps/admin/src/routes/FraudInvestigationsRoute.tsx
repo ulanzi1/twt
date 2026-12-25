@@ -7,7 +7,9 @@
 
 import { useNavigate, useParams } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+
+import type { OpenFraudInvestigationsResponse } from '@twt/contracts';
 
 import { ApiError } from '../api/client.js';
 import { useOpenFraudInvestigations, useSession } from '../api/hooks.js';
@@ -88,13 +90,41 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
     if (status === 401) void navigate({ to: '/login', search: { next: fraudInvestigationsPath(pariwarId) } });
   }, [status, navigate, pariwarId]);
   const labels: Record<string, string> = verifierConsoleEn.nomineeDeclaration.refusals.claimStateLabels;
-  const items = list.data?.items ?? [];
+  // A close made in a row takes that row off the list. So the line that says it was done lives HERE and takes the focus, and a row
+  // whose close has not answered (a lost response) stays until it has: its "check" action is this viewer's only way to learn.
+  const [done, setDone] = useState<{ readonly words: string } | null>(null);
+  const [held, setHeld] = useState<ReadonlyMap<string, OpenFraudInvestigationsResponse['items'][number]>>(new Map());
+  const doneRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (done !== null) doneRef.current?.focus();
+  }, [done]);
+  const hold = (item: OpenFraudInvestigationsResponse['items'][number], busy: boolean) =>
+    setHeld((now) => {
+      if (busy === now.has(item.claim_case_id)) return now;
+      const next = new Map(now);
+      if (busy) next.set(item.claim_case_id, item);
+      else next.delete(item.claim_case_id);
+      return next;
+    });
+  const listed = list.data?.items ?? [];
+  const items = [...listed, ...[...held.values()].filter((h) => !listed.some((i) => i.claim_case_id === h.claim_case_id))];
 
   return (
     <main className="mx-auto max-w-4xl p-4">
       <h1 className="text-lg font-semibold">{t.heading}</h1>
       <p className="mt-1 text-sm text-slate-600">{t.intro}</p>
       {list.data?.can_open_by_id === true ? <OpenClaimById pariwarId={pariwarId} /> : null}
+      {/* Heard because it TAKES the focus (the row that held it is gone). */}
+      {done !== null ? (
+        <p role="status" tabIndex={-1} ref={doneRef} className="mt-2 text-sm" data-testid="fraud-investigations-done">
+          {done.words}
+        </p>
+      ) : null}
+      {list.isError && list.data !== undefined && status !== 403 ? (
+        <p role="alert" data-testid="fraud-investigations-refresh-error" className="mt-4 text-sm">
+          {t.loadError}
+        </p>
+      ) : null}
       {list.isLoading ? (
         <p role="status" data-testid="fraud-investigations-loading" className="mt-4 text-sm">
           {t.loading}
@@ -103,7 +133,7 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
         <p role="alert" data-testid="fraud-investigations-forbidden" className="mt-4 text-sm">
           {t.forbidden}
         </p>
-      ) : list.isError ? (
+      ) : list.isError && list.data === undefined ? (
         <p role="alert" data-testid="fraud-investigations-error" className="mt-4 text-sm">
           {t.loadError}
         </p>
@@ -140,7 +170,12 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
                   {t.open}
                 </button>
               ) : (
-                <FraudInvestigationPanel pariwarId={pariwarId} claimCaseId={item.claim_case_id} />
+                <FraudInvestigationPanel
+                  pariwarId={pariwarId}
+                  claimCaseId={item.claim_case_id}
+                  onStepDone={(words) => setDone({ words })}
+                  onStepBusy={(busy) => hold(item, busy)}
+                />
               )}
             </li>
           ))}

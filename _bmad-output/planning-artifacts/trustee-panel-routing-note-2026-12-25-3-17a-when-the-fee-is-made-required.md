@@ -1,6 +1,8 @@
 # Trustee Panel — when a Pariwar's fee is made required: who gets 90 days, from when, and what happens to a family
 
-> **Status: WRITTEN 2026-12-25, ⛔ NOT SENT** (BigDev sends). Written for Story 3.17a under decision `2026-12-25-641` (author-commit) item 11 and its dated line — six questions.
+> **Status: SENT 2026-12-25** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `2536f55d5` (six questions, Q6 included). E4 re-run after the send, every result as stated. ⛔ Ruled yet. This status line was added AFTER the send — it was never shown to the Panel.
+>
+> **Status (as written): WRITTEN 2026-12-25, ⛔ NOT SENT** (BigDev sends). Written for Story 3.17a under decision `2026-12-25-641` (author-commit) item 11 and its dated line — six questions.
 > **The parts of the story each question decides are ⛔ built before you answer it;** the rest may be built meanwhile.
 > ⭐ **Nothing is live.** The system is not in production; the fee is optional in every Pariwar.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-25).

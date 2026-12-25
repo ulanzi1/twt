@@ -17345,8 +17345,10 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
 - **13.7-C5** — home card (b)'s *Invite* (Story 6.36c) reaches a person who has given a workplace but has ⛔ finished joining, and the message says "I am a member".
   Pre-existing; since 13.7 the card opens the invite screen, where they still get that message without a link. Owner: BigDev. Trigger: the next change to the
   home cards.
+  - *Appended 2026-12-25:* the message no longer says "I am a member" (`-640`'s dated line); it says "here we … help each other". The reach is unchanged, so this stays OPEN.
 - **13.7-Q1 (saved, ⛔ asked — BigDev, 2026-12-25)** — may a REMOVED member invite at all? `-584` item 3 does not name inviting; today they keep the message without
   a link. Moot once `termination_access_block` is on. Trigger: BigDev puts it to the Panel, or the flag's flip.
+  - *Appended 2026-12-25:* **DISCHARGED** — asked and ruled: `2026-12-25-650`, option A, a removed member cannot invite from the app. The build is row `13-7a-removed-member-cannot-invite`; ⛔ built.
 
 ## Deferred from: code review of 13-7-invite-share-sheet-with-v1-caps-fr-87-v1-m-promotion.md (2026-12-25, round 2, full, `b340da8be..63eaad55a`)
 

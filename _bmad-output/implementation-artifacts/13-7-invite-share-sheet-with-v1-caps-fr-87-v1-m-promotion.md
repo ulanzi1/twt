@@ -99,6 +99,8 @@ is unchanged. Build these; the other options are kept below as the record of wha
 - **I5** The app ⛔ claims a message was sent or how many people got it — it does not know.
 - **I6** ⛔ `member_attribution` write, ⛔ member created, ⛔ code resolved in this story.
 - **I7** With links off, today's two invite callers send today's words, byte for byte.
+  - *Replaced 2026-12-25 (`-640`'s dated line; BigDev: "yes, use my words in both messages"):* without a link both callers send the SAME words as with one, ending after
+    them, with the Trust's configured name — ⛔ a link, ⛔ the member's name, ⛔ "I am a member of …". AC2's "unchanged" reads the same way.
 
 ## Acceptance Criteria
 
@@ -235,6 +237,8 @@ Patch verification, round 2, 2026-12-25: BigDev chose **1 — apply every patch*
 
 ### ⚠ At landing — ONE commit to carry for Story 6.22f (added 2026-12-25 by the 6.22f session; BigDev: *"better add to 13.7"*)
 
+> ✅ **DONE 2026-12-25:** the branch is rebased onto `main` `a4e6ae200` and `ce213ebd0` is cherry-picked as `ec05e2c0b`. The instruction below is history.
+
 After this branch is REBASED onto `main` (it was 52 commits behind when this was written — `main` now holds 6.22f: migrations
 `0249`–`0251`, claim events 42 and 43, error-catalog entry 78), cherry-pick the local commit **`ce213ebd0`** (branch
 `records/6-22f-row-47-follow-up-landed`, on top of `main` `20d46d2b5`; ⛔ pushed) BEFORE opening the PR:
@@ -327,6 +331,10 @@ patterns: `ChannelLinkButtons.tsx`, `AnnouncementChannelsEntry.tsx`, `home-card-
   - *Appended 2026-12-25 (after the rebase):* BigDev's view — a removed member may ⛔ invite people (*"if you need answer from Panel prepare the note"*). It IS the Panel's: it extends
     `-584` Q3 A's list and goes further than `-618` Q3 A, which left the in-app screens alone. **ASKED** — note `trustee-panel-routing-note-2026-12-25-13-7-removed-member-invites.md`
     (`a5559e50c`), SENT 2026-12-25 (BigDev: *"note sent"*); A suggested: ⛔ invite from the app. ⛔ Ruled; ⛔ built — B stands as built (the message without a link). It blocks ⛔ the landing.
+  - *Appended 2026-12-25 (later):* the note was CORRECTED in place at BigDev's word, to be sent again (`99349ab0c`): its deciding fact quoted the old message without a link, which
+    `-640`'s dated line has since replaced. The question and the suggestion (A) are unchanged.
+  - *Appended 2026-12-25:* **DISCHARGED — RULED by the Panel, option A** (`2026-12-25-650`, DR + KB): a removed member cannot invite from the app. ⛔ Built here: row
+    `13-7a-removed-member-cannot-invite`. A suspended member is unchanged.
 
 ## Dev Agent Record
 
@@ -486,3 +494,10 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-25.
 - 2026-12-25 v2.1 — BigDev chose apply every patch; R1–R3 fixed and checked off, 635 post-patch tests passed, mobile/API typechecks and changed-file lint passed, microcopy check passed. Native visual check attempted but not completed (blank test app while loading its bundle), recorded without a pass. Story and sprint row → done; live-link activation remains gated by Row 79.
 - 2026-12-25 v2.2 — code review round 2 (full, `b340da8be..63eaad55a`): 0 decisions, 10 patches (1 medium, 9 low), 1 deferred (13.7-CR2-W1), 14 dismissed; BigDev chose apply every patch — CR2-P1…P10 applied and checked off; the emulator pass R2 had ordered was run (one thing seen once, carried as 13.7-CR2-O1); repo-wide gates and the live API suite green on the patched tree. Row stays done. The patches are committed as `e6e156b8b`, the records after them; ⛔ pushed.
 - 2026-12-25 — a note for the LANDING added by the 6.22f session (BigDev: *"better add to 13.7"*): cherry-pick `ce213ebd0` after the rebase onto `main` — one Roster Row 47 line for Story 6.22f. Nothing of this story changed.
+- 2026-12-25 v2.3 — REBASED onto `main` `a4e6ae200` (52 commits; backup branch `backup/13-7-pre-rebase-2026-12-25`). Conflicts: `.decision-log.md`, `sprint-status.yaml`, `friction-budget.md`,
+  `_journal.json` (both sides kept), `rtbf-anonymize.test.ts` (6.22f and this story each added a table: 42 statements, 39 tables, 38 with ⛔ claims). Checked: `-640` byte-identical, `main`'s entries
+  untouched, every other file's changed lines equal to the backup's. **SHA map (cited above by the OLD ids):** `1a20c51dd` → `37dba6c8a` · `6c272e6e0` → `867313a77` · `68b282451` → `6385439b0` · `47feea496` → `0d27b3b6a` · `1751233e1` → `24b3faf4e` · `a89d238e2` → `af9cc0faf` · `d25771b2b` → `cf6751062` · `7fcfa0620` → `2df31e112` · `d64d49a00` → `8385f168e` · `63eaad55a` → `af22b63da` · `e6e156b8b` → `b6b8d314a` · `75cf86a4b` → `541c4bbe2` · `0d9623350` → `11ee23bad`.
+  Then: the message without a link uses BigDev's words (`c3294c866`); Q1 put to the Panel and ruled A (`-650`), its build in row `13-7a-…`.
+  Checks: `ci:local` without a database on `ec05e2c0b` — 40 of 41 jobs green; the unit job failed on two 5-second timeouts in `helpline-claim-page.test.tsx` (⛔ touched by this branch; 29 of 29 alone), and
+  re-run at concurrency 2: 39 of 39 tasks green. After the wording change: mobile 3,978 and i18n 138 tests, microcopy, lint of both and typecheck green. **⛔ Run since the rebase: the live-DB suites
+  and the a11y scan** (they need `pnpm db:migrate`). ⛔ Pushed; ⛔ a PR.

@@ -35,7 +35,7 @@ import { z } from 'zod';
 import type { AppDeps } from '../../context.js';
 import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js';
 import { requireAdminSession } from '../auth/shared/session-guard.js';
-import { holdsPermission, requirePermissionHook } from '../rbac/index.js';
+import { requireAnyPermissionHook, requirePermissionHook } from '../rbac/index.js';
 import { requireStepUp } from '../step-up/gate.js';
 import {
   FRAUD_FINDING_KEY,
@@ -67,15 +67,11 @@ export function registerFraudInvestigationRoutes(app: FastifyInstance, deps: App
   const canClose = requirePermissionHook(deps, FRAUD_FLAG_CLOSE_KEY, { dimension: 'district', resolveValue: districtFromStash });
   const closeStepUp = requireStepUp(deps, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
   const reopenStepUp = requireStepUp(deps, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
-  const canReadInConsole = requirePermissionHook(deps, FRAUD_INVESTIGATION_READ_KEY, { dimension: 'district', resolveValue: districtFromStash });
-  // ⭐ Story 6.22f — the read admits EITHER key: the one the caller holds chooses the hook (`holdsPermission` — 14.1a's precedent), so each keeps
-  // its own fail-closed check and audited denial, and ⛔ denial is recorded for a key the caller did not need. With neither: the console's.
-  const holdsConsoleKey = holdsPermission(FRAUD_INVESTIGATION_READ_KEY, { dimension: 'district', resolveValue: districtFromStash });
-  const holdsCloseKey = holdsPermission(FRAUD_FLAG_CLOSE_KEY, { dimension: 'district', resolveValue: districtFromStash });
-  const canRead = async function preHandler(request: FastifyRequest, reply: unknown): Promise<void> {
-    const viaClose = !(await holdsConsoleKey(request)) && (await holdsCloseKey(request));
-    await ((viaClose ? canClose : canReadInConsole) as (req: FastifyRequest, rep: unknown) => Promise<void>)(request, reply);
-  };
+  // ⭐ Story 6.22f — the read admits EITHER key (a Pariwar Admin who may close holds ⛔ the console's); with neither, the console's denial.
+  const canRead = requireAnyPermissionHook(deps, [FRAUD_INVESTIGATION_READ_KEY, FRAUD_FLAG_CLOSE_KEY], {
+    dimension: 'district',
+    resolveValue: districtFromStash,
+  });
   const resolveWorkListScope = resolveQueueScopeStash(FRAUD_FLAG_CLOSE_KEY);
   const canReadWorkList = requirePermissionHook(deps, FRAUD_FLAG_CLOSE_KEY, {
     dimension: 'district',

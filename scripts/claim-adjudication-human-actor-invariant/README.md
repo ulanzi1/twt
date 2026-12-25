@@ -13,7 +13,7 @@ Every claim-**adjudication** route must be composed with the **human-actor guard
 
 - **session** — an authenticated admin session (`requireAdminSession`).
 - **scope** — tenant scope resolution (`scopeResolutionHook`).
-- **permission** — a permission hook (`requirePermissionHook`).
+- **permission** — a permission hook (`requirePermissionHook`, or `requireAnyPermissionHook`, which enforces one of several keys through it).
 - **no forbidden actor** — no `system` / `service` / `machine` / `sie` / null-actor hook.
 
 ## Why it exists (defense-in-depth, not the security boundary)

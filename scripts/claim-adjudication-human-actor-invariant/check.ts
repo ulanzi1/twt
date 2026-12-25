@@ -259,11 +259,12 @@ const COVERAGE_SET: readonly CoverageEntry[] = [
     // ⭐ Story 6.22 — the fraud register's investigation. FIVE: the helpline operator's FLAG and their per-member claims
     // list, the District Admin's FINDING (step-up) — it closes a family's claim — the console read (decrypting the notes
     // for a finding-key holder) and the District Admin's work-list. Every one needs the authenticated-HUMAN chain — ⛔ no
-    // job ever flags or finds (`-261` D3 A: ⛔ a bare system "alive" mark). `fraud-investigation` matches all five.
+    // job ever flags or finds (`-261` D3 A: ⛔ a bare system "alive" mark). ⭐ Story 6.22f — + TWO writes: the CLOSE ("the death is real")
+    // and the one-time RE-OPEN, each a person's step-up act. `fraud-investigation` matches all seven.
     file: 'apps/api/src/modules/claims/claims.fraud-investigation.routes.ts',
     pathSubstrings: ['fraud-investigation'],
     owner: 'Story 6.22',
-    expectedMethods: ['post', 'get', 'post', 'get', 'get'],
+    expectedMethods: ['post', 'get', 'post', 'get', 'post', 'post', 'get'],
   },
   {
     // ⭐ Story 6.22d — the fraud register's MEMBER BAN. FIVE: the register read (it DECRYPTS the reasons in the origin Pariwar), the

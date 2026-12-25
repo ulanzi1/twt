@@ -38,6 +38,8 @@ const HOOK_FACTORY_CATEGORY: Record<string, 'session' | 'scope' | 'permission'> 
   requireAdminSession: 'session',
   scopeResolutionHook: 'scope',
   requirePermissionHook: 'permission',
+  // Story 6.22f — enforces ONE of several keys, always through `requirePermissionHook` (`apps/api/src/modules/rbac/index.ts`).
+  requireAnyPermissionHook: 'permission',
 };
 
 /** A forbidden actor-hook factory: a machine/service/system/SIE/null-actor principal on an adjudication

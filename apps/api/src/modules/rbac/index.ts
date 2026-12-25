@@ -191,6 +191,26 @@ export function holdsPermission(key: string, opts: RequirePermissionOptions = {}
   };
 }
 
+/**
+ * Story 6.22f — a pre-handler for a read that EITHER of several keys admits: it enforces ONE of them through `requirePermissionHook` itself —
+ * the first the caller holds, else the FIRST listed (its fail-closed check and audited denial). ⛔ A denial line for a key the caller did not
+ * need; ⛔ a path that passes without an enforced key. Same ordering rule: AFTER the session + scope resolution.
+ * ⚠ The claim-adjudication-human-actor gate counts this factory as a permission hook BECAUSE every path here ends in one — keep it so.
+ */
+export function requireAnyPermissionHook(deps: AppDeps, keys: readonly [string, ...string[]], opts: RequirePermissionOptions = {}): preHandlerHookHandler {
+  const gates = keys.map((key) => ({ holds: holdsPermission(key, opts), enforce: requirePermissionHook(deps, key, opts) }));
+  return async function preHandler(request: FastifyRequest, reply: unknown): Promise<void> {
+    let chosen = gates[0]!;
+    for (const gate of gates) {
+      if (await gate.holds(request)) {
+        chosen = gate;
+        break;
+      }
+    }
+    await (chosen.enforce as unknown as (req: FastifyRequest, rep: unknown) => Promise<void>)(request, reply);
+  };
+}
+
 // ── GLOBAL-scope gate (Story 1.15, AC-1a) — discharges D4-1.11a ────────────────
 //
 // `requirePermissionHook` above needs `request.scopeTx` (set from `/:pariwarId/`),

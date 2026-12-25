@@ -87,6 +87,19 @@ describe('scanAdjudicationRoutes — human-actor invariant gate teeth', () => {
     expect(findings.some((f) => /NO preHandler chain/.test(f.detail))).toBe(true);
   });
 
+  it('Story 6.22f — credits `requireAnyPermissionHook` (the either-key factory), and ⛔ a hand-written wrapper under a neutral name', () => {
+    const route = (binding: string) => `
+      function register(app, deps) {
+        const adminSession = requireAdminSession(deps);
+        const scope = scopeResolutionHook(deps);
+        ${binding}
+        r.get('/api/v1/p/:pariwarId/admin/claims/:claimCaseId/verifier-console', { preHandler: [adminSession, scope, canRead] }, h.read);
+      }`;
+    const run = (binding: string) => scanRouteRegistrations('x.ts', route(binding)).registrations.flatMap((reg) => evaluateAdjudicationRoute('x.ts', reg));
+    expect(run("const canRead = requireAnyPermissionHook(deps, ['claim.verify', 'claim.close_fraud_flag'], {});")).toEqual([]);
+    expect(run('const canRead = async function preHandler(request) {};').map((f) => f.detail).join()).toMatch(/missing the PERMISSION hook/);
+  });
+
   it('resolves the hook category through a directly-called factory in the array (inline requirePermissionHook)', () => {
     const src = `
       export function register(app, deps) {

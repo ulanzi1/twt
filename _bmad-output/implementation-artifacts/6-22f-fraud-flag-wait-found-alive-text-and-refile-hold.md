@@ -795,6 +795,35 @@ the two closure surfaces), the certificate accepted on the same page (CR2-P5 / C
 close (CR3-P2), a second release from one panel (CR2-P11), the helpline's card (CR3-P11), a screen reader, a production build, the
 mobile screen. The step-up panel did not appear (the seeded step-up was still in force).*
 
+#### Follow-up after the landing — five deferred review items, 2026-12-25 (branch `story/6-22f-deferred-follow-ups`, from `main` at `323162870`)
+
+BigDev, to the five drafts: *"all five are fine, build them and open pr"* — eight staff lines, recorded and committed ALONE first
+(`2026-12-25-635`, dated line, its lines 63–70; `d2d63c4e8`). Built in `58b5f1949`:
+
+- [x] `6.22f-CR3-W5` — after a lost response, once the refreshed steps show the step, the live region says *"This step is now recorded."* (the check's help stays beside it as plain text) [apps/admin/src/modules/claim-verification/FraudFlagStepForm.tsx]
+- [x] `6.22f-CR3-W3` — while a close or re-open is unresolved, the disabled "Hide" is described by *"Finish the step below before hiding this."* [apps/admin/src/modules/claim-verification/FraudInvestigationPanel.tsx]
+- [x] `6.22f-CR3-W2` — a district with ⛔ active District Admin: `waits_on: 'super_admin'` (a fourth value), the wait reason `flag_open_super_admin_only`, and lines 65–66 on the five approval surfaces and the 409. ⛔ For a member with ⛔ posted district (`6.22f-D4` — nobody can act there; the first line, as before) [packages/domain/src/claim/fraud-flag-approval.ts]
+- [x] `6.22f-CR3-W4` — the helpline's list carries `waits_on` (the approvers' own read, under its savepoint: a failed read is `null`), and its status reads lines 67–68 where the district's only District Admin raised the doubt or opened it again [apps/admin/src/modules/helpline-claims/HelplineFraudFlag.tsx]
+- [x] `6.22f-CR2-W1` — "Deaths you confirmed": a row says *"opened again on …"* or *"a finding was recorded later"* when the confirmation no longer stands (`since`, `reopened_at`), and a cut list says *"Showing your newest N."* (`confirmed_by_you_has_more`) [packages/domain/src/claim/read.ts; apps/admin/src/routes/FraudInvestigationsRoute.tsx]
+- [x] `6.22f-CR3-W1` (no new words) — a Pariwar Admin's close on a claim that WAS theirs and that someone else ended answers `no_longer_yours` (409), closed or found alike, in the existing words *"You can no longer act on this claim here. Reload the page."*; their OWN confirmation keeps its status answers [packages/domain/src/claim/fraud-investigation-persist.ts]
+- [x] The stale test comment above the CR2-P8 leg is corrected.
+
+*Three older API legs changed with it, because their test world's district has ⛔ District Admin — the new case: the R9 panel's
+flag line and the R9 finalize's 409 now read "only the Super Admin" there (`membership-check-required-routes.spec.ts`), and the
+helpline list's exact key set gained `waits_on`.*
+
+*What ran on `58b5f1949`. No database: typecheck and lint, the whole repository, 42 / 42 tasks; unit suites — admin 3,199, contracts
+2,082, API 1,720, domain 4,918, jobs 1,770, events 47, mobile 3,888; `microcopy:check`, `microcopy:test`, `i18n:check`, `pii:check`,
+the human-actor and access-wrapper gates, OpenAPI determinism. On a fresh `postgres:16.16-alpine`, migrated (removed after): the WHOLE
+domain suite, serial — 672 files, 10,499 passed, 1 skipped; the API's `tests/integration/claims`, serial — 51 files, 843 / 843.
+Mutants, each one piece removed: 16 (9 admin, 4 domain and 3 API on the live database) — all caught.*
+
+*⛔ Not run: the jobs live suite and the API's live suite outside `tests/integration/claims` (neither's code changed; CI runs them),
+`ci:local`, a browser pass of THESE changes, a screen reader, a device. ⛔ No code review of this follow-up.*
+
+*NOT addressed, as each deferred-work line now says: the only Super Admin re-opened (line 60); `6.22f-D6`'s two barred District
+Admins; the helpline's line for a district with ⛔ District Admin; paging past the cut "Deaths you confirmed" list.*
+
 ## Dev Notes
 
 ### Traps
@@ -1156,3 +1185,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
 | 2.7 | 2026-12-25 | LANDED on `main` by fast-forward — PR #416, `b340da8be..d98c0d29d`; CI 44 / 44 on the PR run and on the push to `main`. Status `review` → `done`. Deferred-work and Roster Row 47 dated. |
 | 2.8 | 2026-12-25 | After the landing: the two part-lines (CR2-P8, CR2-P9) approved and lines 59, 60 confirmed by BigDev (`2026-12-25-635`, dated line). Records only; nothing built changes. |
 | 2.9 | 2026-12-25 | After the landing: a browser pass of the screens review rounds 2 and 3 changed (made-up data; one fault injected) — recorded under Review Findings with what was not shown. Records only. |
+| 2.10 | 2026-12-25 | A follow-up on its own branch (`story/6-22f-deferred-follow-ups`): eight more approved staff lines for five deferred review items, and one answer for a Pariwar Admin's close on a doubt someone else ended (`6.22f-CR3-W1`..`W5`, `CR2-W1`). Roster Row 47 dated (the browser pass; the follow-up). ⛔ Landed when written. |

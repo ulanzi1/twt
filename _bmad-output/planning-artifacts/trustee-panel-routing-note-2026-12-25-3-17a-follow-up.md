@@ -1,6 +1,8 @@
 # Trustee Panel — follow-up: should every lapsed member be treated the same, one new line on the lapsed card, and may one trustee make an exception
 
-> **Status: WRITTEN 2026-12-25, ⛔ NOT SENT** (BigDev sends). It carries two points your ruling of 25 December (`2026-12-25-642`) left open, and one BigDev asks you to settle (F3). Written for Story 3.17a.
+> **Status: SENT 2026-12-25** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `7b1c4bdd0` (three questions, F3 included). E4 re-run after the send, every result as stated. ⛔ Ruled yet. This status line was added AFTER the send — it was never shown to the Panel.
+>
+> **Status (as written): WRITTEN 2026-12-25, ⛔ NOT SENT** (BigDev sends). It carries two points your ruling of 25 December (`2026-12-25-642`) left open, and one BigDev asks you to settle (F3). Written for Story 3.17a.
 > ⭐ **Nothing is live.** The system is not in production; the fee is optional in every Pariwar.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-25).
 > **New words for members** are in F2. BigDev has read the Hindi (2026-12-25: *"Hindi is fine."*).

@@ -20,7 +20,7 @@ by FUNCTION, not by line number — line numbers rot.
 §0 GATE (the routing template's, applied FIRST): the BEHAVIOUR is the Panel's and is RULED — `-477` Q7 A (a flagged claim waits at both
 approvals), Q8 (a) A (one text), Q8 (c) B (a hold at filing), as amended by `-480` F1 A (the District Admin may close a flag as "the death
 is real", ⛔ a third outcome) and F6 A (the staff label). WHERE it is built, the records, the keys and the copy keys are the AUTHOR's
-(DL0–DL9 — BigDev at Task 0.2). FOUR edges decide who is paid, how many people a ruled step needs, or what a family is told, and are
+(DL0–DL9 — BigDev, all A, `2026-12-25-635`). FOUR edges decide who is paid, how many people a ruled step needs, or what a family is told, and are
 ⛔ ruled — PQ1–PQ4, in ONE non-blocking note (Task 0.3); each has a BUILT side that is a go-live condition (roster Row 47), never a ruling.
 ⛔ TL line carries a choice ([[feedback_told_line_must_not_carry_panel_choice]]).
 
@@ -35,7 +35,7 @@ packages/domain/migrations/` — [[feedback_story_validate_footguns]] #88 (a), #
 `2026-12-25e` (same worktree); `PERMISSION_CATALOG_VERSION = 77` on `main` — this story mints ⛔ key; roster top row 76 — this story
 adds ⛔ row (Row 47 already gates it).
 
-LETTERS: **G** = found facts (G1–G16) · **N** = invariants (N1–N9) · **DL** = build decisions (DL0–DL9, PROPOSED, answered at Task 0.2) ·
+LETTERS: **G** = found facts (G1–G16) · **N** = invariants (N1–N9) · **DL** = build decisions (DL0–DL9, ANSWERED all A — `2026-12-25-635`) ·
 **PQ** = Panel questions (PQ1–PQ4) · **TR** = traps · **AC1–AC14**. -->
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** Story 6.22 built the fraud investigation's first half: a helpline operator FLAGS a death
@@ -254,7 +254,7 @@ The dev re-reads it at Task 0.1 and records the sha.
   rules apply."* — a guilty finding is also "alive" and lifts nothing (`death-report.ts` releases on innocence only). English only; pinned
   verbatim by `apps/admin/tests/helpdesk-responder-console.test.tsx` and `apps/admin/tests/helpdesk-detail-page-erasure.test.tsx`.
 
-## Build decisions — PROPOSED (BigDev answers at Task 0.2; recommended option first)
+## Build decisions — ANSWERED 2026-12-25, ALL A (`2026-12-25-635`; option B is kept as the rejected alternative)
 
 | DL | Question | Options (recommended first) | Cost of the recommendation |
 |---|---|---|---|
@@ -265,8 +265,8 @@ The dev re-reads it at Task 0.1 and records the sha.
 | **DL4 — The approvers see the flag's history** (F1 A's cost line: *"the approvals still see the flag's history"*) | Where | **A** — ONE contract object `fraud_flag` = `{ available: false }` (the read failed ⇒ Approve DISABLED, "could not be loaded" — ⛔ shown as "not flagged") or `{ available: true, status: 'none' \| 'flagged' \| 'closed_death_confirmed' \| 'found', flagged_at, closed_at, closed_by_display }` (`flagged_at` null on `none`; the two `closed_*` null unless `closed_death_confirmed`; ⛔ notes, ⛔ flagger name; `found` occurs on an `approved` claim; the packet spells it camelCase, `fraudFlag`) from ONE bulk read under a SAVEPOINT, on: the verifier-console packet (P1 — the panel already mounts there; the Approve button disabled with the reason, `canApprove` / `approveBlockedReason` chains), the cycle-freeze pending cards, the R9 case panel and the two closure surfaces; a one-line history *"Flagged by the helpline on {date}; a District Admin confirmed the death is real on {date}."* and, while open, *"Waiting — a District Admin must record a finding or confirm the death is real."* **B** — P1 only, and tell the Panel the final approvers do not see it. | Five surfaces × one line, one read (`VERIFIER_CONSOLE_MAX_READS` 36 → 37). B makes F1's accepted cost line untrue for six of seven approval sites ([[feedback_story_validate_footguns]] #45) — that would need a Panel line. |
 | **DL5 — The text** | Q8 (a) A's channel | **A** — 6.24b's outbox: a fourth purpose `closed_member_alive` (purpose CHECK and BOTH `0155` detail CHECKs re-added; the recheck vocabulary gains its reason), selector arm `current_state='closed' AND` a `claim.closed` event with trigger IN `CLAIM_CLOSED_FRAUD_TRIGGERS` (ONE fragment beside `closedByAppealSql`; explicit arms and a `never` check in the selector and `recheck`); sent in the filer's `contactLocale` (`LOCALES_OF` = `['hi','en']`); recipient `readRefusedFilerRecipient` (the filer — G12); message = the REGISTERED `closed_notice` (⛔ new DLT template, ⛔ new sheet row, ⛔ new config key — the same template id); the Hindi is the registered line, put to BigDev word for word at Task 0. ⇒ amends `-479` item 1 (ii)'s *"a new DLT template"* by name in the Task 0.4 entry (the Panel ruled *"the same one text"*; 6.22's PQ8 (a) A option said *"its DLT template reused"*). **B** — a new template with exactly the ruled words (⛔ number: *"Please call the helpline."* — the `appeal_notice` precedent), two new DLT rows 27 / 28, a new message. | A's text carries the helpline NUMBER, as every `closed_notice` does (`-295` — *"supplies the number the Panel told the family to call"*). B needs a DLT registration and Hindi review for a text the Panel called "the same". |
 | **DL6 — The hold** | Q8 (c) B's mechanism | **A** — widen 6.19c's re-file guard with a FOUND-ALIVE arm, to the rules H1–H8 below this table. **B** — store the filing (a new intake-attempt status `held`) and mint it on release. | A refuses the filing (⛔ claim, ⛔ lock — N6): ⛔ one is notified, the family calls, the helpline passes the claim id to the District Admin, and the claim is filed AGAIN after the release — PQ3 (a) asks the Panel. B mints a claim with ⛔ contact (G15) and needs a release queue, a new enum value and an override-like mint. |
-| **DL7 — What the family meets while held** | Copy (WHETHER they are told why is PQ3) | **A** — built to PQ3's suggestion: the app's re-file state gains a found-alive variant with ⛔ reason — title *"This claim cannot be filed yet"* (the shipped title *"This claim was closed"* is wrong here), body *"A District Admin must check this claim before it can be filed. Please call the helpline."* + the Hindi of both drafted at Task 0 and approved word for word by BigDev; the helpline operator's card (staff, author's) *"A District Admin must let this claim through before it can be filed — the member was found alive after an earlier claim. Give them this claim id: {id}."* — text only, ⛔ form; the District Admin's release form (H6) *"The member was found alive on this claim. A new claim for them cannot be filed until you let it through."*, button *"Let one new claim through"*. **B** — reuse the 6.19c copy as is. | New copy keys ×2 locales (mobile real-`t()` leg — [[feedback_stub_must_call_not_transcribe]]). B tells the family a false reason (*"no response"*). |
-| **DL8 — The helpdesk sentence** (Row 47 (a)) | New words (staff copy — author's) | **A** — *"… This stays so even if the claim is closed or refused; only a finding that the member is alive and innocent lifts it, and then the usual erasure rules apply."* (BigDev approves the line at Task 0.2); the two pinning tests updated. **B** — keep it and record "incomplete" on Row 47 (a). | One staff line. |
+| **DL7 — What the family meets while held** | Copy (WHETHER they are told why is PQ3) | **A** — built to PQ3's suggestion: the app's re-file state gains a found-alive variant with ⛔ reason — title *"This claim cannot be filed yet"* (the shipped title *"This claim was closed"* is wrong here), body *"A District Admin must check this claim before it can be filed. Please call the helpline."* + the Hindi *"यह दावा अभी दर्ज नहीं किया जा सकता"* / *"यह दावा दर्ज होने से पहले ज़िला प्रशासक को इसकी जाँच करनी होगी। कृपया हेल्पलाइन पर कॉल करें।"* (all approved word for word, `-635`); the helpline operator's card (staff, author's) *"A District Admin must let this claim through before it can be filed — the member was found alive after an earlier claim. Give them this claim id: {id}."* — text only, ⛔ form; the District Admin's release form (H6) *"The member was found alive on this claim. A new claim for them cannot be filed until you let it through."*, button *"Let one new claim through"*. **B** — reuse the 6.19c copy as is. | New copy keys ×2 locales (mobile real-`t()` leg — [[feedback_stub_must_call_not_transcribe]]). B tells the family a false reason (*"no response"*). |
+| **DL8 — The helpdesk sentence** (Row 47 (a)) | New words (staff copy — author's) | **A** — *"… This stays so even if the claim is closed or refused; only a finding that the member is alive and innocent lifts it, and then the usual erasure rules apply."* (approved, `-635`); the two pinning tests updated. **B** — keep it and record "incomplete" on Row 47 (a). | One staff line. |
 | **DL9 — `-147` cl. 3 re-read** (Row 47 (a)) | Record | **A** — record in the Task 0.4 entry: Q1 B (ratified) keeps `-438`'s result (a guilty member stays excluded; the `-146` sentence stays true); `death_confirmed` adds ⛔ freeze source or end (⛔ `claim.closed`); the hold adds ⛔ source (N6 — no claim is minted); the text touches neither ⇒ ⛔ change to the predicate or the sentence, ⛔ policy question. Each fact backed by an AC leg (AC6, AC10). | — |
 
 ### DL6 A — the hold's rules (one copy; every AC and Task points here)
@@ -296,11 +296,11 @@ The dev re-reads it at Task 0.1 and records the sha.
   `'member_found_alive'` on the staff routes (helpline intake, override), `'district_admin_check'` on the member route (N9) — and its
   own message (the shipped one says the family did not respond).
 
-## Panel questions — ONE non-blocking note at Task 0.3 (WRITTEN from the template by path; BigDev sends)
+## Panel questions — ONE non-blocking note (`trustee-panel-routing-note-2026-12-25-6-22f-flagged-claims-wait-and-hold.md`, WRITTEN 2026-12-25, ⛔ sent; its Q1–Q4 are PQ1–PQ4 and its text is the question as put)
 
 Each is a gap the ruled words leave; each has a BUILT side that holds go-live (roster Row 47 (b) / (c)), ⛔ build or merge.
 
-- **PQ1 — A claim flagged AFTER it was approved: is it still paid?** ⭐ THE ONE FACT: Q7 A makes a flagged claim wait at APPROVAL; a flag can
+- **PQ1 — A claim flagged AFTER it was approved: is it still paid?** (Members pay the family DIRECTLY once the drive opens; the Trust holds ⛔ money. The note also asks whether a drive ALREADY OPEN pauses.) ⭐ THE ONE FACT: Q7 A makes a flagged claim wait at APPROVAL; a flag can
   be raised on a claim already approved (6.22: *"any state"*), and nothing then stops its payment — and an innocent finding cannot close an
   approved claim (row `6-22c`). `-477` recorded *"under A a flagged claim is ⛔ payable"*, which holds only for a flag raised BEFORE
   approval; `-438` Consequence 1 (*"the flag must not go live while a flagged claim can be paid"*) is then unmet for the rest. Options:
@@ -323,7 +323,7 @@ Each is a gap the ruled words leave; each has a BUILT side that holds go-live (r
   **(b) Are they told why?** ⭐ THE ONE FACT: the filer may be the person who lied. Options: **A** no reason: *"A District Admin must check
   this claim before it can be filed. Please call the helpline."* (built) — cost: an honest family learns why only by calling. **B** say
   why: *"… because the member was found alive after an earlier claim."* — cost: tells a possible fraudster the hold's reason. *Built: A.
-  Suggest: A.* (The Hindi of the built line is BigDev's, approved before the note goes — [[user_bigdev_reads_hindi_member_copy]].)
+  Suggest: A.* (The Hindi of the built line: approved by BigDev 2026-12-25 — [[user_bigdev_reads_hindi_member_copy]].)
 - **PQ4 — A flag closed as "the death is real" by mistake: can it be put right?** ⭐ THE ONE FACT: if the member is in fact alive, that claim
   can ⛔ be flagged again and ⛔ finding can be recorded on it, and only an innocent finding on EVERY claim naming them unlocks a member —
   so the living member stays locked for ever. The cost the Panel accepted (`-480` F1 A) named only that *"a false claim"* gets through.
@@ -369,7 +369,7 @@ Each is a gap the ruled words leave; each has a BUILT side that holds go-live (r
    account overlay unchanged; `readClosedMemberAliveBulk` ⛔ counts it (the staff label stays off); `/sahyog`, Sahyog Vivran and In
    Memoriam still list the drive (`ALIVE_FINDING_STEPS` unchanged); the fraud-register reads ignore it. Every G6 reader shows `closed`
    (⛔ `found`); the work-list drops the claim; the helpline status (`helpline.fraud.status.closed`, new —
-   a missing key renders raw) reads *"Closed — the death was confirmed"* (staff copy, approved at Task 0.2).
+   a missing key renders raw) reads *"Closed — the death was confirmed"* (staff copy, approved — `-635`).
 7. **The text (Q8 (a) A).** A claim closed by its own fraud finding (innocent OR guilty) gets ONE `claim_suspicion_notices` row, purpose
    `closed_member_alive`, sent to the filer (`readRefusedFilerRecipient`) with the registered `closed_notice` text in the filer's locale;
    ⛔ a second (the UNIQUE); ⛔ row for: a found step on an already-closed claim, a claim closed `held_by` a found-alive claim, an
@@ -419,18 +419,18 @@ Each is a gap the ruled words leave; each has a BUILT side that holds go-live (r
         whose file moved, by FUNCTION); grep `.decision-log.md` entries NEWER than `-480` for `Q7`, `Q8`, `F1`, `fraud flag`, `re-fil`
         ([[feedback_check_later_rulings_before_calling_unruled]]); re-read every NUMBER live across branches AND worktrees;
         `ListAgents` + `git branch --show-current` before EVERY commit. Re-read the Niyamavali (record the sha).
-  - [ ] 0.2 BigDev answers DL0–DL9 (verbatim) and approves, word for word: DL7's family title and body (en + the Hindi drafted here), AC6's helpline status, the
+  - [x] 0.2 BigDev answers DL0–DL9 (verbatim) and approves, word for word: DL7's family title and body (en + the Hindi drafted here), AC6's helpline status, the
         `closed_notice` Hindi as registered (G12 — DL5 A), DL4's two staff lines, DL7's staff lines and button, and DL8's sentence. AMEND this
         story to the answers (every DL, AC, Task and Policy sentence that states a proposed option).
-  - [ ] 0.3 The Panel note (PQ1–PQ4) WRITTEN from `_bmad-output/planning-artifacts/trustee-panel-routing-note-TEMPLATE.md` (by path —
+  - [x] 0.3 The Panel note (PQ1–PQ4) WRITTEN from `_bmad-output/planning-artifacts/trustee-panel-routing-note-TEMPLATE.md` (by path —
         §0 first, THE ONE FACT, options with an honest cost on every option, evidence LAST); status WRITTEN, ⛔ sent; committed ALONE. The
         SENT line is BigDev's act ([[feedback_shown_to_panel_means_sent]]). When ruled: a Trustee-ratified entry, the note's ruling block,
-        then amend this story before the code that depends on it lands.
-  - [ ] 0.4 Decision (author-commit, next free id READ LIVE): DL0–DL9 as answered; DL5's amendment of `-479` item 1 (ii) BY NAME (*"a
+        then amend this story before the code that depends on it lands. — WRITTEN 2026-12-25 (`87e459443`); ⛔ sent; ⛔ ruled.
+  - [x] 0.4 Decision (author-commit, next free id READ LIVE): DL0–DL9 as answered; DL5's amendment of `-479` item 1 (ii) BY NAME (*"a
         new DLT template"* → the registered `closed_notice`, the same template); DL9's `-147` cl. 3 result; the approved words; ⛔ key minted.
         Stage in the scratchpad; anchor the insert on `^### Decision` ([[project_decision_log_writes_user_inserted]]); verify additive-only;
         committed ALONE.
-  - [ ] 0.5 Records, each dated: roster Row 47 — (a) "helpdesk sentence + `-147` re-read: BUILDING by `6-22f`", (b) "BUILDING; PQ1 open —
+  - [x] 0.5 Records, each dated: roster Row 47 — (a) "helpdesk sentence + `-147` re-read: BUILDING by `6-22f`", (b) "BUILDING; PQ1 open —
         Consequence 1 unmet for a claim flagged after approval until ruled; PQ2, PQ4 open for the close", (c) "BUILDING (text + hold); PQ3
         open"; Row 22 — the found-alive close is a FOURTH use of these texts, outside its counsel question and privacy-policy purpose until
         added; Row 23 — the `closed_notice` Hindi review now covers this use too; DLT sheet rows 9 / 10 — the use column gains "and a claim
@@ -605,6 +605,7 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
   DL0–DL9 PROPOSED; PQ1–PQ3 to be written at Task 0.3. Nothing built.
 - 2026-12-25 — validated (v1.1): two read-only verifiers plus the author's own trace; static reading, ⛔ tests run. BigDev: *"all"* (the 21
   findings). DL0–DL9 stay PROPOSED; PQ1–PQ4 to be written at Task 0.3. Nothing built.
+- 2026-12-25 — Task 0.2–0.5 done (v1.2): BigDev *"all A, words approved, note as suggested,"* ⇒ `2026-12-25-635`; the Panel note WRITTEN, ⛔ sent. Task 0.1 (preflight) is re-run at dev-story start.
 
 ### File List
 
@@ -614,3 +615,4 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
 |---|---|---|
 | 1.0 | 2026-12-25 | Created by `bmad-create-story 6.22f` at `2abf09699` in its own worktree; row `backlog` → `ready-for-dev`. |
 | 1.1 | 2026-12-25 | Validated; rebased onto `2cbb938de`; 21 findings applied (BigDev: *"all"*). Critical, all in the hold: a District Admin release form (none existed), both arms on one claim, the racing-intake test flips, confirmation notes scrubbed at erasure ⇒ DL6 restated as rules H1–H8. Added: the escalation approval as a seventh gated act (DL1, N4), N9 (the hold's reason is staff-only), the close by claim state, `available: false` on the approvers' flag line, the text's silent hand list, PQ3 split in two, PQ4 (a wrong "death is real" close), a fresh review of this pass's own diff (11 findings, all applied — H4 / H5 had locked a family out), PQ2's fact corrected, Rows 22 / 23 and the DLT sheet, the unnamed tests and files. |
+| 1.2 | 2026-12-25 | Task 0.2–0.5: DL0–DL9 ANSWERED, all A (BigDev: *"all A, words approved, note as suggested,"* — `2026-12-25-635`); the nine lines approved, the Hindi written into DL7; the Panel note WRITTEN, ⛔ sent; roster Rows 22, 23, 47, the DLT sheet, `deferred-work.md` and `epics.md` dated. |

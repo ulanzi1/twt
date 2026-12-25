@@ -4602,6 +4602,24 @@ another Pariwar's admins on a new outbox; the register page; the ground "financi
 note's suggestions, Hindi approved by BigDev. ⛔ A bar at joining (owed as `deferred-work.md` `6.22d-D1`); ⛔ the flagged-number notice
 (owed as `6.22d-F3`); ⛔ a change to the guilty finding or its locks.
 
+### Story 6.22f: A Flagged Claim Waits, the "Death Is Real" Close, the Found-Alive Text and the Hold at Filing `[PRIMITIVE]` `[SURFACE]`
+
+> ⚠ **Minted by an author-commit, ⛔ not by the original epic plan** — row `6-22f-fraud-flag-wait-found-alive-text-and-refile-hold`,
+> minted 2026-11-21 by [`-479`](../../.decision-log.md#decision-2026-11-21-479) to build
+> [`-477`](../../.decision-log.md#decision-2026-11-21-477) Q7 A, Q8 (a) A, Q8 (c) B as amended by
+> [`-480`](../../.decision-log.md#decision-2026-11-21-480) F1 A, F6 A. Build decisions:
+> [`-635`](../../.decision-log.md#decision-2026-12-25-635) (author-commit, 2026-12-25; DL0–DL9 all A). `epic-6-retrospective` is `done`;
+> this placement is deliberate, as for 6.22, 6.22b and 6.22d — do not "correct" it. Four edges are routed as ONE note (Q1–Q4, WRITTEN
+> 2026-12-25, ⛔ sent); go-live through roster Row 47.
+
+As a family whose claim is doubted, a member wrongly reported dead, and the staff who look into it,
+I want a flagged claim to wait at every approval until a District Admin records a finding or confirms the death is real, the person who
+filed a claim closed because the member is alive to be texted once, and a new claim for a member found innocent to be held until a
+District Admin lets it through,
+So that no false claim is approved while it is doubted and no real family waits for a finding that can never come.
+
+Acceptance criteria: the story file, AC1–AC14.
+
 ### Story 6.39: Before Any Drive Opens, Staff Check That the Person Who Died Is the Member — When Nobody Has Checked Their Identity — and That the Joining Fee Was Paid Before the Death `[PRIMITIVE]` `[SURFACE]`
 
 > ⚠ **Added 2026-10-31 (`bmad-create-story 6.39`)** — the row `6-39-identity-check-before-a-drive-for-an-unchecked-identity` was added by

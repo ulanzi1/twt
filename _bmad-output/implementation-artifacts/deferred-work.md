@@ -4,6 +4,13 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: Story 6.22f Task 0 (2026-12-25, `2026-12-25-635`; ⛔ built)
+
+- **6.22f-D1 — a flag closed as "the death is real" has no way back.** One flag per claim (`0197`) and, once built, one end per claim: a later doubt has no route, and a LIVING member so closed stays locked. Owner: the Panel; trigger: Q4's ruling (`trustee-panel-routing-note-2026-12-25-6-22f-flagged-claims-wait-and-hold.md`, WRITTEN, ⛔ sent).
+- **6.22f-D2 — a flag that cannot be closed as real.** On a denied, closed, approved or settled claim without an accepted certificate and a complete inspection the close is refused, unless a reversal re-opens the window; the row stays on the work-list. Owner: BigDev; trigger: the first such row.
+- **6.22f-D3 — the text's selector has ⛔ start date.** Any earlier fraud close would be texted on the first configured sweep. Safe while Roster Row 47 bars production steps. Trigger: Row 47's closure.
+- **6.22f-D4 — a flag on a member with no posted district** can be neither found nor closed, and is not on the work-list. Owner: BigDev; trigger: the first such flag.
+
 ## Deferred from: code review of 13-6-field-worker-anti-fraud-throttling-assistive-not-auto-punitive-invariant.md (2026-12-24, round 1, on `story/13-6-field-worker-anti-fraud-throttling` at `9ad2ddd37`; ⛔ landed)
 
 ⭐ *(2026-12-25) Story 13.6 LANDED (PR #414, `2abf09699..2cbb938de`). The "⛔ landed" in this heading and in the create-story heading below is as of their own commits. Landing closes none of the items in these two sections: each stays open with its own Trigger.*
@@ -2037,6 +2044,7 @@ Four items the round-2 review (baseline `b7b43c47`, HEAD `99010844`) found real 
   with the ruling. Carries `-147` cl. 3's re-examination (`-438`). ⚠ GO-LIVE condition for the guilty arm. Trigger: Q1's ruling.
   - *Appended 2026-11-21 (Trustee-ratified `2026-11-21-477`, DR + KB):* Q1 **B** — lift on innocence only, as built; `-438`'s declared narrowing ratified (`-423` Q1 (b) A / `-424` Q2 (a) A superseded for a guilty finding only). Not addressed: the 6.38 helpdesk sentence (*"only a finding that the member is alive lifts it"* — a guilty finding is also one, and lifts nothing), the `-147` cl. 3 re-read, and whether a guilty finding may be appealed (asked, ⛔ answered). Owner BigDev. Trigger: Row 47 (a).
   - *Appended 2026-11-21 (`2026-11-21-479`, author-commit):* the helpdesk sentence and the `-147` re-read are row `6-22f`'s; the appeal question is the follow-up note's F4.
+  - *Appended 2026-12-25 (`2026-12-25-635`, author-commit):* the sentence is approved and `-147` cl. 3 re-read (⛔ change); what is left is Story 6.22f's build.
   - *Appended 2026-11-21 (`2026-11-21-480` F4 A):* no separate appeal of a guilty finding — the termination's appeal is the route once row `6-22d` builds it; until then a wrongly found member has no route (the accepted cost).
   - *Appended 2026-12-23 (Story 6.22d, [`-622`](../../.decision-log.md#decision-2026-12-23-622)):* row `6-22d` is **BUILDING** the termination and with it F4 A's appeal route. What an allowed appeal gives back while a ban stands is the 6.22d note's Q3, and whether this lock outlasts the ban's decision (*"until the ban is decided"* vs the rejected C) is its Q5 (`trustee-panel-routing-note-2026-12-23-6-22d-member-ban.md`, WRITTEN `27d63aab3`, ⛔ sent).
   - *Appended 2026-12-24 (Trustee-ratified [`-623`](../../.decision-log.md#decision-2026-12-24-623), DR + KB):* the 6.22d note RULED — Q3 **A** (an allowed appeal goes before the Super Admin; a trustee gives a membership back only after a lift) and Q5 **A** (*"The lock stays for ever, whatever happens to the ban"* — the Panel's own reading of *"until the ban is decided"*). Both are what row `6-22d` builds; a wrongly found member's route is the appeal, the Super Admin's lift and a trustee's restore, and the lock stays even then. Status unchanged: this item's own trigger (Row 47 (a)) stands.
@@ -2056,12 +2064,14 @@ Four items the round-2 review (baseline `b7b43c47`, HEAD `99010844`) found real 
   - *Appended 2026-11-21 (Trustee-ratified `2026-11-21-477`, DR + KB):* Q7 **A** — a flagged claim waits at both approvals until a finding (⛔ our suggestion). Not addressed: the build (owner BigDev — the row), and a flag on a death that really happened, which the accepted cost says *"waits for ever"* unless a *"flag closed: the death is real"* step is ruled not a third outcome — a follow-up question for the Panel, owed BEFORE the build. Trigger: that ruling.
   - *Appended 2026-11-21 (`2026-11-21-479`, author-commit):* the build is row `6-22f`'s, gated on the follow-up note's F1 (`trustee-panel-routing-note-2026-11-21-fraud-register-follow-ups.md`, WRITTEN, ⛔ sent).
   - *Appended 2026-11-21 (`2026-11-21-480` F1 A):* the real-death case is ruled — the District Admin may close a flag as "the death is real", ⛔ a third outcome; what is left is row `6-22f`'s build.
+  - *Appended 2026-12-25 (`2026-12-25-635`):* build decided (seven approval acts and the commit); ⛔ built. A claim flagged AFTER approval is the 6.22f note's Q1 (WRITTEN, ⛔ sent).
 - **Q8 (PQ8) — a claim closed because the member is alive: ⛔ notice, ⛔ appeal, re-filing allowed; staff see *"Closed — the member was
   found alive"*** — built (a) B, (b) B, (c) A; suggested (a) B, (b) B, (c) B. As built the same filer can file again at once and re-lock
   the released member. ⚠ GO-LIVE condition for the close. Trigger: Q8's ruling.
   - *Appended 2026-11-21 (Trustee-ratified `2026-11-21-477`, DR + KB):* Q8 (a) **A** (texted once — ⛔ our suggestion), (b) **B**, (c) **B**. (b) is as built. Not addressed: (a) the one text (a new DLT template; English ruled, Hindi not) and (c) the hold at filing for a member found innocent — owner BigDev (the row); the staff label *"Closed — the member was found alive"* was ⛔ confirmed. Trigger: the row's build; the label's confirmation.
   - *Appended 2026-11-21 (`2026-11-21-479`, author-commit):* (a) and (c) are row `6-22f`'s build; the staff label waits on the follow-up note's F6.
   - *Appended 2026-11-21 (`2026-11-21-480` F6 A):* the staff label is confirmed; what is left is row `6-22f`'s build.
+  - *Appended 2026-12-25 (`2026-12-25-635`):* build decided (the text reuses the registered `closed_notice`; the hold refuses and stores nothing); ⛔ built. How the hold meets a family is the 6.22f note's Q3.
 - **Q9 (PQ9) — the proof of life a finding requires** — built `in_person | video_call | ground_inspection` (`FRAUD_ALIVE_CONFIRMATIONS`),
   suggested `in_person | video_call`. ⚠ GO-LIVE condition for the finding. Trigger: Q9's ruling.
   - *Appended 2026-11-21 (Trustee-ratified `2026-11-21-477`, DR + KB):* Q9 **C** — in person, video call or a ground inspection that found the member alive, as built. Closed by `2026-11-21-477` Q9 C — `FRAUD_ALIVE_CONFIRMATIONS` is the ruled list; no code edit needed (roster Row 47 (d) MET).

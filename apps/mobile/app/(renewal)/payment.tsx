@@ -7,7 +7,7 @@
 //   · NO wizard progress bar (a returning member, not a new signup)
 // On success, invalidates ['member', 'renewal-status'] and (Story 3.17a) the status screen's validity read, and navigates back to the home tab.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Linking, ScrollView } from 'react-native'
 
 import { useT } from '@twt/i18n/react'
@@ -35,6 +35,8 @@ export default function RenewalPaymentScreen() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
   const [utr, setUtr] = useState('')
+  // The field's LATEST value, as `FeePaymentBody`'s R52: a Confirm that fails after an edit did not fail on what is typed now.
+  const utrRef = useRef('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -82,7 +84,12 @@ export default function RenewalPaymentScreen() {
       ])
       router.replace('/(tabs)')
     } catch (err) {
-      setError((err as { code?: string }).code === UTR_ALREADY_USED ? t('payment.error_utr_used') : t('payment.error_generic'))
+      // CR2-P6 — the renewal may be stored although its reply was lost: the status screen asks again (Home re-reads on focus).
+      void queryClient.invalidateQueries({ queryKey: memberValidityKey })
+      // CR2-P4 — ⛔ the failure of the OLD reference beside a new one that was never tried.
+      if (utrRef.current.trim() === trimmedUtr) {
+        setError((err as { code?: string }).code === UTR_ALREADY_USED ? t('payment.error_utr_used') : t('payment.error_generic'))
+      }
     } finally {
       setBusy(false)
     }
@@ -153,6 +160,7 @@ export default function RenewalPaymentScreen() {
             value={utr}
             onChangeText={(v) => {
               setError(null)
+              utrRef.current = v
               setUtr(v)
             }}
             autoCapitalize="characters"

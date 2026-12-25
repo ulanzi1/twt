@@ -225,6 +225,8 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
       let idempotent = false;
       // Story 3.17a — this request appended the restoring payment event (the `paid` audit's `kind`).
       let restored = false;
+      // The payment the `paid` audit names: this request's new receipt, or the stored one that returned the member to `active`.
+      let auditedPayment: { utr: string; amountInr: number } | undefined;
       const scopeTx1 = await openScopeTx(deps, pariwarIdStr);
       let ok1 = false;
       try {
@@ -283,10 +285,14 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         };
         if (utrDuplicate && receipt === null) {
           // The same UTR under a NEW `tr` (3.17 W12 / W26): the member's OWN payment typed again is a re-confirm while they are still joining,
-          // or while it pays for a date still ahead. Their own OLD payment (last year's reference), or anyone else's, is refused as
-          // `renewConfirm` refuses it — ⛔ a success that bought nothing.
+          // or when it is their LATEST payment and pays for a date still ahead. Their own OLDER payment (last year's reference), or anyone
+          // else's, is refused as `renewConfirm` refuses it — ⛔ a success that bought nothing. ⭐ Code review round 2 (CR2-P3): "their latest",
+          // because `paidAhead` folds EVERY receipt — an old reference passed on the strength of a different payment, and a real second
+          // payment mistyped as the old one was answered as recorded.
           const own = await paymentDomain.getReceiptByUtr(scopeTx1.tx, pariwarId, memberId, body.utr);
-          if (own === null || !(JOINING_STATES.has(state) || (await paidAhead()))) {
+          const isLatest = async (): Promise<boolean> =>
+            (await paymentDomain.getLatestReceipt(scopeTx1.tx, pariwarId, memberId))?.receiptId === own?.receiptId;
+          if (own === null || !(JOINING_STATES.has(state) || ((await isLatest()) && (await paidAhead())))) {
             throw new ConflictError(
               'This payment reference has already been used within your trust',
               'vyawastha_shulk.utr_already_used',
@@ -304,8 +310,13 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
           };
           // ⭐ Story 3.17a (AC6) — from grace or lapsed the payment returns the member to `active`: a fresh receipt always; a re-confirm when
           // the stored payments reach past now (it repairs an append that was lost). Already `active` ⇒ ⛔ event.
+          if (!idempotent) auditedPayment = receipt;
           if (RESTORABLE_STATES.has(state) && (!idempotent || (await paidAhead()))) {
-            restored = await restoreByPayment(request, scopeTx1, { memberId, pariwarId, memberIdStr, state, receipt });
+            // ⭐ CR2-P3 — a repair names the LATEST payment, as the nightly run does (`renewal-scheduler.ts`, step (1)): an old `tr` sent again
+            // finds an old receipt, and the event is permanent.
+            const paidBy = idempotent ? ((await paymentDomain.getLatestReceipt(scopeTx1.tx, pariwarId, memberId)) ?? receipt) : receipt;
+            restored = await restoreByPayment(request, scopeTx1, { memberId, pariwarId, memberIdStr, state, receipt: paidBy });
+            if (restored) auditedPayment = paidBy;
           }
         }
         // The receipt (AR-67; D3), the restoring event, or nothing at all on a plain re-confirm — COMMIT either way (3.17a: a ROLLBACK
@@ -321,6 +332,24 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         throw err;
       }
       await closeScopeTx(scopeTx1, ok1);
+
+      // Fire-and-forget audit, right after tx-1's COMMIT — ⛔ after tx-2 (closes `3.17a-D3`): the receipt, and a return to `active`, are
+      // stored by now, and a retry after a tx-2 failure finds both and would audit neither. NO PII (masked UTR + amount).
+      //
+      // `paid` — fires iff a NEW receipt was persisted in this request (= !idempotent), ⭐ or this request returned the member to
+      //   `active` (Story 3.17a code review: a re-confirm that repairs a lost event moves them — AC6). ⛔ Never for a plain re-confirm.
+      //   UTR and amount are the STORED receipt's (a same-`tr` retry may carry a different UTR).
+      if (auditedPayment !== undefined) {
+        emitAuthAudit(deps, request, 'member_vyawastha_shulk.paid', {
+          actorId: memberIdStr,
+          pariwarId: pariwarIdStr,
+          context: {
+            masked_utr: maskUtr(auditedPayment.utr),
+            amount_inr: auditedPayment.amountInr,
+            ...(restored ? { kind: 'renewal' } : {}),
+          },
+        });
+      }
 
       // ── tx-2: evaluate the gate + (if satisfied) emit the two events + write the snapshot column ──
       const scopeTx2 = await openScopeTx(deps, pariwarIdStr);
@@ -373,30 +402,13 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         };
         ok2 = true;
 
-        // Fire-and-forget audits, AFTER ok2 — NO PII (masked UTR + amount; the snapshot is non-PII).
-        //
-        // `paid`  — fires iff a NEW receipt was persisted in this request (= !idempotent), ⭐ or this
-        //   request returned the member to `active` (Story 3.17a code review: a re-confirm that repairs a
-        //   lost event moves them — AC6). The `!idempotent || lockInEntered` original condition was wrong:
-        //   it fired even when idempotent and the member was already in lock-in (LOCK_IN_OR_PAST path).
-        //   UTR and amount are the STORED receipt's (a same-`tr` retry may carry a different UTR).
+        // Fire-and-forget audit, AFTER ok2 — NO PII (the snapshot is non-PII). (`paid` fired after tx-1, above.)
         //
         // `lock_in_entered` — fires iff projectMemberState was actually called for that event this
         //   request (lockInEnteredEventEmitted). The `!idempotent` original condition had two bugs:
         //   (1) suppressed the audit on policy-503 re-confirms where events WERE emitted (idempotent=true
         //       because same tr, but lock_in_entered happened for the first time); (2) fired spuriously
         //   on already-locked-in fresh-tr confirms (idempotent=false but LOCK_IN_OR_PAST, no events).
-        if (!idempotent || restored) {
-          emitAuthAudit(deps, request, 'member_vyawastha_shulk.paid', {
-            actorId: memberIdStr,
-            pariwarId: pariwarIdStr,
-            context: {
-              masked_utr: maskUtr(receiptView.utr),
-              amount_inr: receiptView.amountInr,
-              ...(restored ? { kind: 'renewal' } : {}),
-            },
-          });
-        }
         if (lockInEnteredEventEmitted && lockInDaysAtJoin !== undefined) {
           emitAuthAudit(deps, request, 'member.lock_in_entered', {
             actorId: memberIdStr,
@@ -432,7 +444,7 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
      * `setLockInDaysAtJoin`, through the SAME `enterLockIn` a payer's Confirm uses (I5). Where the fee is
      * required: 409 `vyawastha_shulk.fee_required`, nothing written. A switch that cannot be read: 503
      * `vyawastha_shulk.fee_switch_unavailable` (retryable), nothing written. The audit fires AFTER the COMMIT
-     * (unlike the confirm's, which fires before its `finally` close).
+     * (as the confirm's `paid`; the confirm's `lock_in_entered` fires before its `finally` close).
      */
     async submit(request: FastifyRequest): Promise<VyawasthaShulkSubmitResponse> {
       const { memberIdStr, pariwarIdStr } = memberCtx(request);
@@ -501,7 +513,7 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         throw err;
       }
 
-      // AFTER the COMMIT (F5: the confirm's audit fires before its COMMIT — Submit's must not). NO PII.
+      // AFTER the COMMIT (F5: the confirm's `lock_in_entered` audit fires before its COMMIT — Submit's must not). NO PII.
       if (entered.emitted && entered.lockInDaysAtJoin !== undefined) {
         emitAuthAudit(deps, request, 'member_vyawastha_shulk.submitted', {
           actorId: memberIdStr,

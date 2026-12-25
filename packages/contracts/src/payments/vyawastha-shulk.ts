@@ -101,7 +101,7 @@ export type VyawasthaShulkReceiptView = z.output<typeof VyawasthaShulkReceiptVie
  * Story 3.17a — from `active-in-grace` / `lapsed-unpaid` the Confirm also returns the member to `active` (the renewal event), whatever
  * the switch says; the response does not say so (⛔ a new key — installed apps parse it `.strict()`). A payment reference already used
  * in the Pariwar answers 409 `vyawastha_shulk.utr_already_used`, unless it is this member's own and they are still joining, or it
- * pays for a date still ahead.
+ * is their LATEST payment and pays for a date still ahead.
  */
 export const VyawasthaShulkConfirmResponse = z
   .object({

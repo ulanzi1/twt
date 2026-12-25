@@ -130,6 +130,7 @@ import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkS
 import { memberValidityKey } from '../../components/member-status/useMemberValidityQuery'
 import { RenewalStatusWidget } from '../../components/renewal/RenewalStatusWidget'
 import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery'
+import { CALL_TIMEOUT_MS } from '../../lib/with-timeout'
 
 const LOCALES = ['en', 'hi'] as const
 const tr = (key: string, params?: Record<string, unknown>) => realT(key, params as never, { locale: mock.locale, namespace: 'common' })
@@ -138,6 +139,7 @@ const fee = (over: Partial<Status> = {}): Status => ({ paid: false, lockInEntere
 const NONE: Renewal = { paid_through: null, days_until_lapse: null, in_renewal_grace: false, grace_remaining_days: null }
 const grace = (days: number | null): Renewal => ({ paid_through: null, days_until_lapse: days, in_renewal_grace: true, grace_remaining_days: days })
 const LAPSED: Renewal = { ...NONE, days_until_lapse: 0 }
+const JUST_PAID: Renewal = { ...NONE, paid_through: '2027-12-31T00:00:00.000Z', days_until_lapse: 460 }
 const PAID_LAPSED: Renewal = { ...LAPSED, paid_through: '2026-01-10T00:00:00.000Z' }
 
 let client: QueryClient
@@ -243,6 +245,8 @@ describe('AC8’s table — what Home shows, both components mounted', () => {
     ['paid · required · lapsed ⇒ the renewal card, ⛔ either fee card', true, fee({ paid: true }), PAID_LAPSED, []],
     ['paid · optional · past P ⇒ the request card', true, fee({ paid: true, feeOptional: true }), PAID_LAPSED, ['fee_request']],
     ['paid, no membership year (identity not confirmed)', true, fee({ paid: true }), NONE, []],
+    ['just paid, required: the renewal status NEW, the fee status still old ⇒ ⛔ "You joined without paying"', true, REQ, JUST_PAID, []],
+    ['just paid, optional: the same', true, OPT, JUST_PAID, []],
   ] as const)('%s', async (_name, gate, feeStatus, renewal, want) => {
     mock.homeCards.mockResolvedValue({ feeCards: gate })
     mock.status.mockResolvedValue(feeStatus)
@@ -334,6 +338,27 @@ describe('Home re-reads both statuses (focus, foreground)', () => {
     await settled()
     expect(shown()).toEqual(['fee_due'])
     expect([mock.status.mock.calls.length, mock.renewal.mock.calls.length]).toEqual([1, 1]) // the two components JOIN one read
+  })
+
+  it('a request that never settles is given up, and the next focus asks again (both reads)', async () => {
+    vi.useFakeTimers()
+    try {
+      mock.status.mockImplementation(() => never<Status>())
+      mock.renewal.mockImplementation(() => never<Renewal>())
+      home()
+      await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+      act(() => mock.focus())
+      expect([mock.status.mock.calls.length, mock.renewal.mock.calls.length]).toEqual([1, 1]) // joined, ⛔ a second request
+      await act(async () => { await vi.advanceTimersByTimeAsync(CALL_TIMEOUT_MS + 1) })
+      expect([status(vyawasthaShulkStatusKey), status(renewalStatusKey)]).toEqual(['error', 'error'])
+      mock.status.mockResolvedValue(fee())
+      mock.renewal.mockResolvedValue(grace(30))
+      act(() => mock.focus())
+      await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+      expect(shown()).toEqual(['fee_due'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('the listeners go with Home', async () => {
@@ -430,6 +455,87 @@ describe('the joining-fee screen', () => {
     })
     await waitFor(() => expect([status(vyawasthaShulkStatusKey), status(renewalStatusKey)]).toEqual(['error', 'error']))
     expect(intro()).toEqual(['fee_due.intro_lapsed'])
+  })
+
+  for (const renewalRead of ['in flight', 'failed'] as const) {
+    it(`the fee made required while the screen is open, the renewal re-read ${renewalRead} ⇒ ⛔ the held "You can pay it at any time"`, async () => {
+      mock.status.mockResolvedValue(fee({ feeOptional: true }))
+      mock.renewal.mockResolvedValue(NONE)
+      mock.intent.mockResolvedValue(INTENT)
+      app(createElement(JoiningFeeScreen))
+      await ready()
+      await waitFor(() => expect(intro()).toEqual(['fee_later.card_body']))
+      mock.status.mockResolvedValue(fee())
+      mock.renewal.mockImplementation(() => (renewalRead === 'failed' ? Promise.reject(new Error('down')) : never<Renewal>()))
+      await act(async () => {
+        void client.refetchQueries({ queryKey: renewalStatusKey })
+        await client.refetchQueries({ queryKey: vyawasthaShulkStatusKey })
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      expect(client.getQueryData(vyawasthaShulkStatusKey)).toEqual(fee())
+      expect(intro()).toEqual([])
+      // The renewal status answers ⇒ the true line.
+      mock.renewal.mockResolvedValue(grace(90))
+      await act(async () => {
+        await client.refetchQueries({ queryKey: renewalStatusKey }, { cancelRefetch: true })
+      })
+      await waitFor(() => expect(intro()).toEqual(['fee_due.intro_grace']))
+    })
+  }
+
+  for (const renewalRead of ['in flight', 'failed'] as const) {
+    it(`required all along, the 90 days not started: "You can pay it at any time" is true and STAYS while the renewal re-read is ${renewalRead}`, async () => {
+      mock.status.mockResolvedValue(fee())
+      mock.renewal.mockResolvedValue(NONE)
+      mock.intent.mockResolvedValue(INTENT)
+      app(createElement(JoiningFeeScreen))
+      await ready()
+      await waitFor(() => expect(intro()).toEqual(['fee_later.card_body']))
+      mock.renewal.mockImplementation(() => (renewalRead === 'failed' ? Promise.reject(new Error('down')) : never<Renewal>()))
+      await act(async () => {
+        void client.refetchQueries({ queryKey: renewalStatusKey })
+        await client.refetchQueries({ queryKey: vyawasthaShulkStatusKey })
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      expect(client.getQueryState(vyawasthaShulkStatusKey)?.fetchStatus).toBe('idle')
+      const renewal = client.getQueryState(renewalStatusKey)
+      expect(renewalRead === 'failed' ? renewal?.status : renewal?.fetchStatus).toBe(renewalRead === 'failed' ? 'error' : 'fetching')
+      expect(intro()).toEqual(['fee_later.card_body'])
+    })
+  }
+
+  it('a Confirm whose reply was lost: the status screen’s read is stale at once, on BOTH payment screens', async () => {
+    mock.status.mockResolvedValue(fee())
+    mock.renewal.mockResolvedValue(LAPSED)
+    mock.intent.mockResolvedValue(INTENT)
+    mock.renewIntent.mockResolvedValue(INTENT)
+    mock.confirm.mockRejectedValue(new Error('network'))
+    mock.renewConfirm.mockRejectedValue(new Error('network'))
+    for (const Screen of [JoiningFeeScreen, RenewalPaymentScreen]) {
+      client.setQueryData(memberValidityKey, { validity: {} })
+      expect(client.getQueryState(memberValidityKey)?.isInvalidated).toBe(false)
+      const { unmount } = app(createElement(Screen))
+      fireEvent.change(await ready(), { target: { value: '123456789012' } })
+      fireEvent.click(screen.getByLabelText(tr('payment.confirm_cta')))
+      expect(await screen.findByText(tr('payment.error_generic'))).toBeInTheDocument()
+      expect(client.getQueryState(memberValidityKey)?.isInvalidated).toBe(true)
+      unmount()
+    }
+  })
+
+  it('the renewal screen: the reference edited while Confirm runs ⇒ ⛔ the OLD one’s failure beside the new one', async () => {
+    mock.renewIntent.mockResolvedValue(INTENT)
+    let refuse!: (err: Error) => void
+    mock.renewConfirm.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = reject }))
+    app(createElement(RenewalPaymentScreen))
+    const field = await ready()
+    fireEvent.change(field, { target: { value: '123456789012' } })
+    fireEvent.click(screen.getByLabelText(tr('payment.confirm_cta')))
+    await waitFor(() => expect(mock.renewConfirm).toHaveBeenCalledTimes(1))
+    fireEvent.change(field, { target: { value: '999999999999' } })
+    await act(async () => { refuse(new ApiError(409, 'vyawastha_shulk.utr_already_used', 'x')) })
+    await waitFor(() => expect(screen.getByLabelText(tr('payment.confirm_cta'))).not.toBeDisabled())
+    expect(screen.queryByText(tr('payment.error_utr_used'))).toBeNull()
   })
 
   it('just paid, the renewal status answering first: ⛔ "You can pay it at any time" beside the old fee status', async () => {

@@ -16,7 +16,8 @@
 //                         payment at p in year k (k = 1 when p < A): P null or P ≤ G_{k-1} ⇒ P := G_k (it pays the year it falls
 //                         in — late, in grace, or after a lapse); else P := G_{j+1} where P = G_j (it pays the next unpaid year).
 //                         No anchor ⇒ P = null even if the member paid. EVERY receipt counts, with or without a state event (the
-//                         joining confirm stores a receipt and appends nothing from `lock-in` onward).
+//                         joining confirm stores a receipt and appends nothing from `lock-in`, `pending-valid` or `active`; from grace
+//                         or lapsed it appends the renewal event — Story 3.17a AC6 — unless that append is lost).
 //   everPaid              ≥ 1 receipt (`-587` DL5) — independent of the anchor.
 //
 // What a payment buys is the Panel's: `2026-12-13-588` Q2 A (each payment buys the next year not yet paid — prepayments add up) and

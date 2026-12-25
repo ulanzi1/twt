@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 
 import { memberAuth } from '../../lib/member-api'
+import { CALL_TIMEOUT_MS, withTimeout } from '../../lib/with-timeout'
 
 // Renewal-status read hook (Story 3.8, Task 6). Fetches the server-authoritative FR-12A renewal status
 // via the member-auth SDK (vyawasthaShulkRenewalStatus → GET /api/v1/member/vyawastha-shulk/
@@ -30,7 +31,9 @@ export function clearRenewalStatusCache(client: QueryClient): void {
 export function useRenewalStatusQuery(options?: { refetchOnMount?: 'always' }) {
   return useQuery({
     queryKey: renewalStatusKey,
-    queryFn: () => memberAuth.vyawasthaShulkRenewalStatus(),
+    // ⭐ 3.17a code review round 2 (CR2-P2) — bounded: Home's re-reads JOIN a read in flight (`cancelRefetch: false`), and the transport has ⛔
+    // timeout, so one request that never settled would be joined for ever.
+    queryFn: () => withTimeout(memberAuth.vyawasthaShulkRenewalStatus(), CALL_TIMEOUT_MS),
     ...(options?.refetchOnMount ? { refetchOnMount: options.refetchOnMount } : {}),
   })
 }

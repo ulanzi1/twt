@@ -240,7 +240,11 @@ describe('the SHIPPED governance_boundary.yaml', () => {
 // roster Row 59's legs, and that only `full` is to be used; its `adr:` gains those four. ⛔ No rule, count, root, flag behaviour or
 // attestation changed.
 // Prior hash: 28c98eec37a186c02e93e33c032107a33dcb4cbc6772c1f7d696ac8cbf5864a6.
-const EXPECTED_BAR_HASH = '66695e05b7c093a8817d08bd2f0937b91bf0bd08794ea59fc544a422907c2ac6';
+// ⚖ UPDATED AGAIN by Story 3.17a's code review round 2 (2026-12-25, CR2-D1 — BigDev: "1 B", keep the flags page's words and explain the
+// steps here) — RATIONALE TEXT ONLY: the `joining_fee_required` entry now says how `full` is reached (`canary`, then `rollout`, with an
+// empty cohort). ⛔ No rule, count, root, flag behaviour or attestation changed.
+// Prior hash: 66695e05b7c093a8817d08bd2f0937b91bf0bd08794ea59fc544a422907c2ac6.
+const EXPECTED_BAR_HASH = 'f31def35a3da3c88f797fb8d87732e3fb1d0728e5f2b42aec2ffe47a35cd539d';
 
 describe('governance_boundary.yaml golden hash', () => {
   it('matches the frozen hash — a bar change requires deliberate attestation', () => {
@@ -420,7 +424,7 @@ describe('FLAG_DEFAULTS golden hash', () => {
     expect(flag?.deadBy).toBe('2027-12-31');
     // `-525` P4 enforced in code (`-526` item 1): the per-Pariwar flip route reads this field.
     expect(flag?.flipAuthority).toBe('super_admin');
-    // What turning it on and off does to members, as BigDev confirmed it for the flags page (`2026-12-25-641` item 10), word for word. ⭐ Story
+    // What turning it on and off does to members, as BigDev confirmed it for the flags page (`2026-12-25-641` item 10 as changed by `2026-12-25-647` item 2), word for word. ⭐ Story
     // 3.17a CHANGED this deliberately: it replaces the warning of `-526` item 2, which stopped being true with that story.
     expect(flag?.description).toBe(
       'Off (the default) = the joining fee is optional: a member may finish joining without paying (Story 3.17). On = the fee is required in this Pariwar: from the next nightly run, each member who has not paid for the year they are in has 90 days to pay, then lapses. Off again = members in grace or lapsed return to active (not if reported dead or removed). Use only the full state. Only the Super Admin may change it, one Pariwar at a time (Decision 2026-11-28-525 P4); a global version is a governance violation.',

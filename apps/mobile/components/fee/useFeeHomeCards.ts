@@ -15,6 +15,8 @@
 //                                                                                                  status says required AND the last good
 //                                                                                                  renewal status is absent or shows it due
 //
+// A renewal status WITH a paid-through date beside a fee status that says "never paid" is an old fee status (just paid): neither card.
+//
 // ⚠ A switch the SERVER cannot read answers `feeOptional: true` as a success (3.14 R2c-W1): `fee_due` is then absent and `fee_later`
 // shows — recorded, ⛔ a new departure. ⚠ `fee_due` inherits the gate's fail-closed rule (`3.19b-D2`).
 //
@@ -86,6 +88,9 @@ export function feeLaterFor(
   feeCardsShown: boolean,
 ): boolean {
   if (!feeCardsShown || fee === undefined || !fee.lockInEntered || fee.paid) return false
+  // ⭐ Code review round 2 (CR2-P1) — a paid-through date proves a payment, whatever the fee status still says: just after paying, the
+  // renewal status can answer before the fee status does (or that read can fail). ⛔ "You joined without paying" to them.
+  if (renewal !== undefined && renewal.paid_through !== null) return false
   // Required: "You can pay it at any time" is shown only once we KNOW their 90 days have not started.
   return fee.feeOptional || (renewal !== undefined && feeDueStanding(renewal) === null)
 }

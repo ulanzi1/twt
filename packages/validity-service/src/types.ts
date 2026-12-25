@@ -83,7 +83,10 @@ export interface VyawasthaShulkStatusPayload {
   paidThrough: string | null;
   /** Story 3.19 (DL5) — at least one payment as of the read, independent of the membership year. */
   everPaid: boolean;
-  /** Days (ceil, >=0) to the grace-end/lapse boundary; null when `paidThrough` is null. */
+  /**
+   * Days (ceil, >=0) to the grace-end/lapse boundary. ⭐ Story 3.17a: can be SET while `paidThrough` is null — a member who never paid, in
+   * grace (the days left) or lapsed (0); null for every other member with no paid year, and in a grace with no known end.
+   */
   daysUntilLapse: number | null;
   /** True iff the replayed state is `active-in-grace` (the state is the authority, not date math). */
   inRenewalGrace: boolean;

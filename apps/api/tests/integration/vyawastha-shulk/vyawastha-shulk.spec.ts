@@ -416,6 +416,37 @@ describe.skipIf(!hasDatabase)('Vyawastha Shulk — E2E (:5433)', () => {
     }
   });
 
+  // ⭐ Story 3.17a code review round 2 (CR2-P7) — the case that closes 3.17 W12: the payer comes back after finishing the outstanding step,
+  // the app has a NEW `tr`, and they type the same UTR.
+  it('3.17a (AC6): own UTR under a NEW `tr` from `pending-fee`, the outstanding step done ⇒ joins on the ONE receipt, the event carrying its UTR', async () => {
+    const t = await createTestApp({ env: VPA_ENV });
+    try {
+      const { memberId, pariwarId } = await seedMemberPendingFee(t);
+      await seedNominee(t, pariwarId, memberId);
+      await seedTcConsent(t, pariwarId, memberId);
+      await seedLockInClause(t, pariwarId);
+      const tok = token(t, memberId, pariwarId);
+      const confirmWithNewTr = async () => {
+        const intent = await inject(t, 'POST', '/api/v1/member/vyawastha-shulk/intent', { token: tok });
+        return inject(t, 'POST', '/api/v1/member/vyawastha-shulk/confirm', { payload: { tr: String(intent.body.tr), utr: goodUtr }, token: tok });
+      };
+      const first = await confirmWithNewTr();
+      expect([first.status, first.body.lockInEntered, first.body.outstanding]).toEqual([200, false, ['medical']]);
+      await seedMedical(t, pariwarId, memberId);
+      const second = await confirmWithNewTr();
+      expect([second.status, second.body.lockInEntered]).toEqual([200, true]);
+      expect(await receiptCount(t, memberId)).toBe(1);
+      const joined = await t.pool.query<{ utr: string | null }>(
+        `SELECT payload->>'utr' AS utr FROM events_log
+          WHERE stream_id = $1 AND event_type = 'member.vyawastha_shulk_paid' AND payload->>'from_state' = 'pending-fee'`,
+        [memberId],
+      );
+      expect(joined.rows.map((r) => r.utr)).toEqual([goodUtr]);
+    } finally {
+      await teardown(t);
+    }
+  });
+
   // ⭐ Story 6.39 (`2026-11-21-475`) — a gate-failed confirm re-confirmed with the same `tr` and a CORRECTED UTR: the receipt keeps the
   // UTR first typed (idempotent on `tr`), and the `pending-fee → lock-in` event now names THAT receipt — so the claim's membership
   // check (DL3: event UTR → the member's receipt) can always find the joining fee. Before the fix the event carried the body's UTR.

@@ -153,6 +153,66 @@ describe.skipIf(!hasDatabase)('Story 3.17a — the joining Confirm restores a me
     expect(await stateOf(m)).toBe('lapsed-unpaid');
   });
 
+  // ⭐ Code review round 2 (CR2-P3) — TWO receipts: with one, "this payment pays ahead" and "some payment pays ahead" are the same thing.
+  describe('an OLDER own payment, while a different one covers the member', () => {
+    const twoPayments = async (state: 'active' | 'lapsed-unpaid') => {
+      const joinedAt = yearAnd(200);
+      const m = await seed({ state, joinedAt });
+      const [oldTr, oldUtr, utr] = [newTr(m), nextUtr(), nextUtr()];
+      await storeOnly(m, oldTr, oldUtr, joinedAt);
+      await storeOnly(m, newTr(m), utr);
+      return { m, oldTr, oldUtr, utr };
+    };
+
+    for (const state of ['active', 'lapsed-unpaid'] as const) {
+      it(`the OLD UTR under a new \`tr\`, ${state} ⇒ 409, nothing written; the LATEST one ⇒ 200`, async () => {
+        const { m, oldUtr, utr } = await twoPayments(state);
+        const before = await events(m);
+        const res = await confirm(m, newTr(m), oldUtr);
+        expect([res.status, res.code]).toEqual([409, 'vyawastha_shulk.utr_already_used']);
+        expect(await events(m)).toEqual(before);
+        expect(await receipts(m)).toEqual([oldUtr, utr]);
+        expect((await confirm(m, newTr(m), utr)).status).toBe(200);
+        expect(await stateOf(m)).toBe('active');
+      });
+    }
+
+    it('the OLD `tr` sent again, lapsed with the latest payment’s event lost ⇒ restored, the event and the audit naming the LATEST payment', async () => {
+      const { m, oldTr, oldUtr, utr } = await twoPayments('lapsed-unpaid');
+      expect((await confirm(m, oldTr, oldUtr)).status).toBe(200);
+      expect(await stateOf(m)).toBe('active');
+      expect((await renewals(m)).map((e) => e.payload['utr'])).toEqual([utr]);
+      expect(paidAudits(m).map((a) => a.context)).toEqual([{ masked_utr: `****${utr.slice(-4)}`, amount_inr: 110, kind: 'renewal' }]);
+    });
+  });
+
+  it('⭐ the second transaction FAILS after the first committed ⇒ the payment is audited all the same, once (`3.17a-D3`)', async () => {
+    const m = await seed({ state: 'lapsed-unpaid' });
+    const [tr, utr] = [newTr(m), nextUtr()];
+    const boom = new Error('tx-2 failed (test)');
+    let fail = true;
+    const h = createVyawasthaShulkHandlers(t.deps, {
+      afterJoiningStateRead: async () => {
+        if (fail) throw boom;
+      },
+    });
+    const noop = (): void => undefined;
+    const req = {
+      requestContext: { actorId: m.memberId, pariwarId: m.pariwarId, traceId: `trace-${randomUUID()}` },
+      body: { tr, utr },
+      log: { warn: noop, info: noop, error: noop, debug: noop, trace: noop, fatal: noop, child: () => ({}) },
+    } as unknown as FastifyRequest;
+    await expect(h.confirm(req)).rejects.toBe(boom);
+    expect(await stateOf(m)).toBe('active');
+    expect(await receipts(m)).toEqual([utr]);
+    const wanted = [{ masked_utr: `****${utr.slice(-4)}`, amount_inr: 110, kind: 'renewal' }];
+    expect(paidAudits(m).map((a) => a.context)).toEqual(wanted);
+    // The retry finds both stored: 200, ⛔ a second audit.
+    fail = false;
+    await h.confirm(req);
+    expect(paidAudits(m).map((a) => a.context)).toEqual(wanted);
+  });
+
   describe('the same UTR under a NEW `tr`', () => {
     it('own, from grace, paying past now ⇒ restored, COMMITTED, ⛔ second receipt', async () => {
       const m = await seed();
@@ -295,6 +355,50 @@ describe.skipIf(!hasDatabase)('Story 3.17a — the joining Confirm restores a me
       expect(await stateOf(m)).toBe('active');
       expect(await renewals(m)).toHaveLength(1);
       expect(await receipts(m)).toEqual([utr]);
+    });
+
+    it('⭐ a stream race whose winner MOVED the member out of grace ⇒ ⛔ a second renewal event, ⛔ an error line; the receipt kept', async () => {
+      const m = await seed();
+      const utr = nextUtr();
+      const attempts: number[] = [];
+      const other = await t.pool.connect();
+      let committed: Promise<void> | undefined;
+      const h = createVyawasthaShulkHandlers(t.deps, {
+        beforeRestoreAppend: async (attempt: number, scopeTx: ScopeTx) => {
+          attempts.push(attempt);
+          if (attempt !== 1) return;
+          const pid = (await scopeTx.client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+          await other.query('BEGIN');
+          await other.query(
+            `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+             SELECT $1, 'member.fee_requirement_lifted', '{"from_state":"active-in-grace","to_state":"active","trigger":"fee_requirement_lifted","actor":"system"}'::jsonb,
+                    max(event_version) + 1, NULL, $2 FROM events_log WHERE stream_id = $1`,
+            [m.memberId, m.pariwarId],
+          );
+          committed = (async () => {
+            for (let i = 0; i < 400; i += 1) {
+              const w = await t.pool.query<{ waiting: boolean }>(`SELECT cardinality(pg_blocking_pids($1)) > 0 AS waiting`, [pid]);
+              if (w.rows[0]!.waiting) break;
+              await new Promise((r) => setTimeout(r, 10));
+            }
+            await other.query('COMMIT');
+          })();
+        },
+      });
+      try {
+        const { req, error } = request(m, { tr: newTr(m), utr });
+        await h.confirm(req);
+        await committed;
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        await other.query('ROLLBACK').catch(() => undefined);
+        other.release();
+      }
+      expect(attempts).toEqual([1]);
+      expect(await renewals(m)).toEqual([]);
+      expect(await receipts(m)).toEqual([utr]);
+      expect(paidAudits(m)).toHaveLength(1);
+      expect(paidAudits(m)[0]!.context).not.toHaveProperty('kind');
     });
 
     for (const [name, make, tries] of [

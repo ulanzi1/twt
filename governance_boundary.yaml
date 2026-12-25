@@ -238,7 +238,9 @@ allow:
       roster Row 59. TURNED OFF AGAIN: on the next nightly
       run members in grace or lapsed return to active, except one reported dead or removed
       (2026-12-25-642 Q2 A, 2026-12-25-643). Use only `full`: in code a staged state whose
-      cohort matches also turns it on.
+      cohort matches also turns it on. `full` is the state to stop at - the flag's ladder has no
+      step from `off` to `full`, so the way up is `canary`, then `rollout`, then `full`, the first
+      two with an empty cohort, which serves nobody (Story 3.17a code review round 2, CR2-D1).
       Attested by 2026-11-28-525 P6 A (the -069 / -070 shape).
     adr: Story 3.17 / Decision 2026-11-27-515 (Q1 B) + 2026-11-27-522 (F5 B) + 2026-11-28-524 + 2026-11-28-525 (P4, P6) + 2026-11-28-526 + 2026-11-28-527 (Part B); Story 3.17a / Decision 2026-12-25-641 (item 10) + 2026-12-25-642 + 2026-12-25-643 + 2026-12-25-644
   - kind: member_flow

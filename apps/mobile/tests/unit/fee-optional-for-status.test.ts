@@ -1,6 +1,7 @@
 // Story 3.19a (AC6) — the status screen's wiring of the fee switch into the shared presenter (`feeOptionalForStatus`): the
-// fee-status read's `feeOptional` only once it SUCCEEDED; loading or failed ⇒ `undefined` (today's output). Plus a source pin
+// fee-status read's last GOOD `feeOptional` (kept through a failed re-read — Story 3.17a CR2-D2); none yet ⇒ `undefined`. Plus a source pin
 // that `app/(membership)/index.tsx` passes it — the screen has no rendering test.
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -9,17 +10,31 @@ import { feeOptionalForStatus } from '../../components/member-status/fee-optiona
 
 describe('Story 3.19a AC6 — `feeOptionalForStatus`', () => {
   it('success ⇒ the read’s own answer (true and false)', () => {
-    expect(feeOptionalForStatus({ isSuccess: true, data: { feeOptional: true } })).toBe(true)
-    expect(feeOptionalForStatus({ isSuccess: true, data: { feeOptional: false } })).toBe(false)
+    expect(feeOptionalForStatus({ data: { feeOptional: true } })).toBe(true)
+    expect(feeOptionalForStatus({ data: { feeOptional: false } })).toBe(false)
   })
 
-  it('loading (no data) ⇒ undefined', () => {
-    expect(feeOptionalForStatus({ isSuccess: false, data: undefined })).toBeUndefined()
+  it('loading, or failed with nothing stored ⇒ undefined', () => {
+    expect(feeOptionalForStatus({ data: undefined })).toBeUndefined()
   })
 
-  it('failed — also a failed REFETCH that keeps the last good data — ⇒ undefined', () => {
-    expect(feeOptionalForStatus({ isSuccess: false, data: undefined })).toBeUndefined()
-    expect(feeOptionalForStatus({ isSuccess: false, data: { feeOptional: true } })).toBeUndefined()
+  // Story 3.17a code review round 2 (CR2-D2, BigDev: A) — REPLACES 3.19a's "a failed REFETCH ⇒ undefined", against a REAL query.
+  it('a failed REFETCH keeps the last good answer', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    let up = true
+    const observer = new QueryObserver(client, {
+      queryKey: ['fee'],
+      queryFn: async () => {
+        if (!up) throw new Error('no signal')
+        return { feeOptional: true }
+      },
+    })
+    await observer.refetch()
+    up = false
+    const after = await observer.refetch()
+    expect(after.status).toBe('error')
+    expect(feeOptionalForStatus(after)).toBe(true)
+    client.clear()
   })
 
   it('the status screen passes it to the presenter (source pin)', () => {

@@ -60,6 +60,7 @@ export const VyawasthaShulkStatusDto = z
     paidThrough: Iso8601Datetime.nullable(),
     /** Story 3.19 (DL5) — at least one payment, independent of the membership year (a payer with no year yet is `true` with a null `paidThrough`). */
     everPaid: z.boolean(),
+    /** Story 3.17a — can be set while `paidThrough` is null: a member who never paid, in grace (the days left) or lapsed (0). */
     daysUntilLapse: z.number().int().nullable(),
     inRenewalGrace: z.boolean(),
     graceRemainingDays: z.number().int().nullable(),

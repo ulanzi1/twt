@@ -45,8 +45,8 @@ export interface PresenterOptions {
   variant: 'admin' | 'member';
   /**
    * Story 3.19a (AC6; Decision `2026-12-20-619` DL3 A) — the member's Pariwar fee is OPTIONAL, as the member app's fee-status read
-   * answered it (SUCCEEDED). `undefined` (the read loading or failed; the admin variant, which never passes it) ⇒ today's output,
-   * byte for byte. `true` ⇒ ⛔ "Days remaining until lapse" (nobody lapses while the fee is optional — `-585` item 4); and once
+   * last answered it (its last GOOD answer). `undefined` (none yet; the admin variant, which never passes it) ⇒ the output without the
+   * switch. `true` ⇒ ⛔ "Days remaining until lapse" (nobody lapses while the fee is optional — `-585` item 4); and once
    * the paid-for year has ended (`paidThrough` present ∧ `daysUntilLapse ≤ 91` ⇔ now ≥ P, the server's own figure) ⛔ the
    * paid-through line and `validityWindow.validThrough` null (so the screen's "Valid through" row goes) — Home's "Membership fee"
    * card is where the ask lives. The payload stays fee-switch-blind (`packages/validity-service` reads ⛔ the fee switch).
@@ -88,9 +88,9 @@ function lapsedNeverPaid(payload: MemberValidityPayloadDto): boolean {
  *                          10.10) an active moderation SUSPENSION. Both mean "standing withheld,
  *                          under review", which is why they share one headline state.
  *   3. expired-not-renew — not valid AND still in lock-in (a lock-in violation is terminal, not renewable).
- *   4. expired-renewable — not valid (or valid-but-inactive) with a renewal path: paid before + in grace
- *                          or lapsed-unpaid (renewal restores to active).
- *   5. pending-onboarding — the residual: never paid / mid-signup (no renewal path because never active).
+ *   4. expired-renewable — not valid (or valid-but-inactive) with a renewal path: in grace or lapsed-unpaid, whether they
+ *                          paid before or joined free (Story 3.17a) — paying restores both to active.
+ *   5. pending-onboarding — the residual: mid-signup, never active (never paid AND neither in grace nor lapsed).
  *   ⭐ Story 3.14 (`-584` Q2 (b) A) — awaiting-identity-confirmation: the lock-in has ended and staff have not yet confirmed a
  *      typed-in identity (the validity service's `identity_confirmation_pending` flag). Checked AFTER the terminated and
  *      suspended standings (they outrank it) and BEFORE the expired arms — without it this member read "Expired — you can

@@ -3270,7 +3270,7 @@ registry.registerPath({
     'joining event fires, and `outstanding` names the incomplete step(s). Story 3.17a: from active-in-grace or ' +
     'lapsed-unpaid the payment returns the member to active (member.vyawastha_shulk_paid, kind renewal), and a ' +
     're-confirm repairs a lost event. The same UTR under a new `tr` is a re-confirm for the member whose payment it is, ' +
-    'while they are joining or it pays for a date still ahead; otherwise 409 vyawastha_shulk.utr_already_used. 503 lock_in.policy_unavailable when ' +
+    'while they are joining, or when it is their latest payment and pays for a date still ahead; otherwise 409 vyawastha_shulk.utr_already_used. 503 lock_in.policy_unavailable when ' +
     'the gate passes but niy.lock-in.policy is unprovisioned (receipt kept; idempotent re-confirm ' +
     'completes once provisioned). Requires a member session.',
   tags: vyawasthaShulkTags,

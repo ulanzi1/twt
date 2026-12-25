@@ -320,11 +320,13 @@ export const FLAG_DEFAULTS: Readonly<Record<string, FlagDefault>> = {
     owner: 'solo-builder',
     // A review date only (BigDev, `-524` item 1).
     deadBy: '2027-12-31',
-    // ⚠ ≤ 512 chars (the inventory caps `description`; see `termination_access_block`). ⭐ Story 3.17a (`2026-12-25-641` item 10, BigDev's
-    // words) — what turning it on and off DOES to members, true since that story built the 90 days and the return to active; it
+    // ⚠ ≤ 512 chars (the inventory caps `description`; see `termination_access_block`). ⭐ Story 3.17a (`2026-12-25-641` item 10 as
+    // changed by `2026-12-25-647` item 2, BigDev's words) — what turning it on and off DOES to members, true since that story built the 90 days and the return to active; it
     // supersedes the warning of `-526` item 2 ("graced and lapsed on two days in a row"). "Use only the full state": in code a
     // `canary` / `rollout` version whose cohort matches also turns it on (and one that matches nobody reads as optional, so it returns
-    // members to active) — a rule for the person flipping it, ⛔ enforced here.
+    // members to active) — a rule for the person flipping it, ⛔ enforced here. ⭐ "Use only" = the state to STOP at: the ladder
+    // (`LEGAL_FLAG_STATE_TRANSITIONS`) has no `off` → `full` step, so the way up is `canary`, `rollout`, `full`, the first two with an
+    // EMPTY cohort (it serves nobody; the console re-sends the cohort in force, so check it is empty if one was ever written by the API). The description has no room for it (512) — 3.17a CR2-D1.
     description:
       'Off (the default) = the joining fee is optional: a member may finish joining without paying (Story 3.17). On = the fee is required in this Pariwar: from the next nightly run, each member who has not paid for the year they are in has 90 days to pay, then lapses. Off again = members in grace or lapsed return to active (not if reported dead or removed). Use only the full state. Only the Super Admin may change it, one Pariwar at a time (Decision 2026-11-28-525 P4); a global version is a governance violation.',
     flipAuthority: 'super_admin',

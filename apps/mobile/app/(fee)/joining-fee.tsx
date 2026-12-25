@@ -31,6 +31,7 @@ import { FeePaymentBody } from '../../components/fee/FeePaymentBody'
 import { invalidateJoiningReads } from '../../components/fee/invalidate-joining-reads'
 import { feeDueStanding, type FeeStatusForCards, type RenewalForCards } from '../../components/fee/useFeeHomeCards'
 import { useVyawasthaShulkStatusQuery } from '../../components/fee/useVyawasthaShulkStatusQuery'
+import { memberValidityKey } from '../../components/member-status/useMemberValidityQuery'
 import { useRenewalStatusQuery } from '../../components/renewal/useRenewalStatusQuery'
 
 /**
@@ -64,10 +65,17 @@ export default function JoiningFeeScreen() {
   // ⭐ 3.17a code review — the last line worked out from fresh answers STAYS while either read runs again, or fails: Home re-reads
   // on return to the foreground (the UPI app) and the intro must not blink out under the member's thumb. ⛔ Never worked out from
   // an old answer beside a new one (just after paying that read "You can pay it at any time").
-  const freshKey = joiningFeeIntroKey(freshData(feeStatus), freshData(renewalStatus))
-  const [heldKey, setHeldKey] = useState(freshKey)
-  if (freshKey !== null && freshKey !== heldKey) setHeldKey(freshKey)
-  const introKey = freshKey ?? heldKey
+  const freshFee = freshData(feeStatus)
+  const freshKey = joiningFeeIntroKey(freshFee, freshData(renewalStatus))
+  // ⭐ Code review round 2 (CR2-P5) — ⛔ held: a "You can pay it at any time" worked out while the fee was OPTIONAL, once a fresh fee status
+  // says REQUIRED and the renewal status cannot yet say whether their 90 days run (AC8). Dropped for good: the next fresh pair of answers
+  // names the line. The same line worked out while REQUIRED (their 90 days have not started) is held like any other, as Home holds its card.
+  const freshOptional = freshFee?.feeOptional === true
+  const [held, setHeld] = useState({ key: freshKey, optional: freshOptional })
+  const heldUntrue = freshKey === null && held.optional && freshFee !== undefined && !freshFee.feeOptional
+  if (freshKey !== null && (freshKey !== held.key || freshOptional !== held.optional)) setHeld({ key: freshKey, optional: freshOptional })
+  else if (heldUntrue) setHeld({ key: null, optional: false })
+  const introKey = freshKey ?? (heldUntrue ? null : held.key)
 
   async function onPaid(): Promise<void> {
     // Story 3.17 code review R6 — the same bounded wait as the signup step: ≤ ~2 s for Home's refetches, then home.
@@ -82,6 +90,8 @@ export default function JoiningFeeScreen() {
         intro={introKey === null ? '' : t(introKey)}
         confirmHint={t('joining_fee.confirm_hint')}
         onLockInEntered={onPaid}
+        // CR2-P6 — the payment may be stored although its reply was lost: the status screen asks again (Home re-reads on focus).
+        onConfirmFailed={() => void queryClient.invalidateQueries({ queryKey: memberValidityKey })}
       />
     </>
   )

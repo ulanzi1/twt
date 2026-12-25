@@ -116,6 +116,8 @@ export interface FeePaymentBodyProps {
   confirmHint?: string
   /** The member entered lock-in (or was already in it) — the caller navigates. */
   onLockInEntered: () => void | Promise<void>
+  /** Story 3.17a (CR2-P6) — Confirm failed, or its reply was lost (the payment may still be stored): the caller refreshes its own reads. */
+  onConfirmFailed?: () => void
   /** Story 3.17 — rendered in EVERY view (load-failed, loading, ready). */
   footer?: ReactNode
   /** Story 3.17 R1 — the caller's own action is in flight: Pay and Confirm are disabled. */
@@ -150,6 +152,7 @@ export function FeePaymentBody({
   intro,
   confirmHint,
   onLockInEntered,
+  onConfirmFailed,
   footer,
   locked,
   outcomeResetToken,
@@ -240,6 +243,7 @@ export function FeePaymentBody({
       // Receipt saved, but an earlier step is incomplete — surface which (announced live region).
       setOutstanding(res.outstanding)
     } catch (err) {
+      onConfirmFailed?.()
       // The receipt is persisted server-side regardless; a 503 lock_in.policy_unavailable means the
       // Pariwar's lock-in policy isn't provisioned yet — a graceful, idempotent retry completes it.
       // R52: only if the field STILL holds the UTR that was attempted. Edited meanwhile, the new value was never tried — Skip must stay

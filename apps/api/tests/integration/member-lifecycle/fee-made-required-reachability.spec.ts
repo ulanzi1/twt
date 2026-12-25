@@ -280,4 +280,17 @@ describe.skipIf(!hasDatabase)('Story 3.17a — the fee made required, end to end
     expect((await nightlyRun(m.pariwarId)).graceEntered).toBe(1);
     expect(await status(m)).toMatchObject({ days_until_lapse: 90, in_renewal_grace: true });
   });
+
+  // Code review round 2 (CR2-P7) — AC10: a staged version that matches nobody reads as optional, for the REAL reader, and DOES lift.
+  it('(d) in grace, the switch back at a STAGED state whose cohort matches nobody ⇒ active on the next run', async () => {
+    const { m, su } = await gracedFreeMember();
+    await flip(su, m, ['rolled_back', 'canary'], true);
+    const version = await t.pool.query<{ state: string }>(
+      `SELECT state::text AS state FROM feature_flag_versions WHERE pariwar_id = $1 AND flag_key = $2 ORDER BY version DESC LIMIT 1`,
+      [m.pariwarId, KEY],
+    );
+    expect(version.rows[0]!.state).toBe('canary'); // the version in force is the staged one, ⛔ the rollback
+    expect((await nightlyRun(m.pariwarId)).lifted).toBe(1);
+    expect(await stateOf(t, m.memberId, m.pariwarId)).toBe('active');
+  });
 });

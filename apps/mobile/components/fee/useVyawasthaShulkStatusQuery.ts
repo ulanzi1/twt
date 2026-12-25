@@ -6,6 +6,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 
 import { memberAuth } from '../../lib/member-api'
+import { CALL_TIMEOUT_MS, withTimeout } from '../../lib/with-timeout'
 
 export const vyawasthaShulkStatusKey = ['member', 'vyawastha-shulk-status'] as const
 
@@ -26,7 +27,9 @@ export function clearVyawasthaShulkStatusCache(client: QueryClient): void {
 export function useVyawasthaShulkStatusQuery(options?: { refetchOnMount?: 'always' }) {
   return useQuery({
     queryKey: vyawasthaShulkStatusKey,
-    queryFn: () => memberAuth.vyawasthaShulkStatus(),
+    // ⭐ 3.17a code review round 2 (CR2-P2) — bounded: Home's re-reads JOIN a read in flight (`cancelRefetch: false`), and the transport has ⛔
+    // timeout, so one request that never settled would be joined for ever.
+    queryFn: () => withTimeout(memberAuth.vyawasthaShulkStatus(), CALL_TIMEOUT_MS),
     ...(options?.refetchOnMount ? { refetchOnMount: options.refetchOnMount } : {}),
   })
 }

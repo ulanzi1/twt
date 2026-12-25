@@ -1,7 +1,9 @@
 // Story 6.22f (DL4) — ONE line for every approval surface (the verifier console, the cycle-freeze card, the R9 panel, the "no
 // correction needed" item, the Super Admin's escalation): the claim's fraud flag. While the flag is open the claim WAITS and the
 // surface disables its approve; a flag that could ⛔ not be read disables it too (⛔ "not flagged"). Decision SUPPORT: the approval
-// gate is the control (a forced request still meets the 409). ⛔ A note, ⛔ who flagged, ⛔ a finding's outcome.
+// gate is the control (a forced request still meets the 409). ⛔ A note, ⛔ a name, ⛔ a finding's outcome. (Two of the lines say
+// that the district's ONLY District Admin raised the doubt, or cannot confirm the death — approved as worded, `2026-12-25-635`,
+// dated line, its lines 59–60; they name ⛔ person.)
 
 import type { FraudFlagHistory } from '@twt/contracts';
 import type { ReactElement } from 'react';
@@ -11,11 +13,27 @@ import { fraudInvestigationEn } from './i18n-en.js';
 
 const t = fraudInvestigationEn.approver;
 
-/** Why an approve waits for the fraud flag, in words — or `null` when it does not. */
+/**
+ * What an OPEN flag waits on, in words (review round 2, CR2-D1 — `waits_on` is the server's):
+ *   · `district_admin`               — the approved lines of DL4;
+ *   · `pariwar_admin_or_super_admin` — the district's only District Admin raised the doubt (or re-opened it): they cannot confirm;
+ *   · `nothing`                      — the claim is ⛔ awaiting approval, so nothing waits (`-637` Q1 A).
+ */
+function openFlagWords(flag: Extract<FraudFlagHistory, { available: true }>): string {
+  const reopened = flag.reopened_at === null ? null : formatIstDate(flag.reopened_at);
+  if (flag.waits_on === 'nothing' && flag.flagged_at !== null) return t.notAwaiting(formatIstDate(flag.flagged_at));
+  if (flag.waits_on === 'pariwar_admin_or_super_admin') return reopened === null ? t.waitingNoDistrictAdmin : t.waitingReopenedNoDistrictAdmin(reopened);
+  return reopened === null ? t.waiting : t.waitingReopened(reopened);
+}
+
+/**
+ * Why an approve is ⛔ offered because of the fraud flag, in words — or `null` when the flag does not stand in its way. An OPEN flag
+ * always does (the approval gate refuses it in every claim state), so a claim that is ⛔ awaiting approval answers too.
+ */
 export function fraudFlagBlockedReason(flag: FraudFlagHistory): string | null {
   if (!flag.available) return t.unavailable;
   if (flag.status !== 'flagged') return null;
-  return flag.reopened_at !== null ? t.waitingReopened(formatIstDate(flag.reopened_at)) : t.waiting;
+  return openFlagWords(flag);
 }
 
 /** The id of the line, for the `aria-describedby` of a control it disables. */
@@ -36,7 +54,8 @@ function historyWords(flag: FraudFlagHistory): string | null {
 export function FraudFlagLine({ flag, claimCaseId }: { readonly flag: FraudFlagHistory; readonly claimCaseId: string }): ReactElement | null {
   const words = historyWords(flag);
   if (words === null) return null;
-  const waits = fraudFlagBlockedReason(flag) !== null;
+  // The warning colours say "this claim WAITS" — ⛔ on a claim that is not awaiting approval.
+  const waits = fraudFlagBlockedReason(flag) !== null && !(flag.available && flag.waits_on === 'nothing');
   return (
     <p
       role="note"

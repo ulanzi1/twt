@@ -441,11 +441,11 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
         expect(res.statusCode, res.body).toBe(200);
         return { flag: pick(JSON.parse(res.body) as Json), raw: res.body };
       };
-      const NONE = { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null };
+      const NONE = { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null };
       expect((await get()).flag).toEqual(NONE);
       await flagged(w);
       const shown = await get();
-      expect(shown.flag).toEqual({ ...NONE, status: 'flagged', flagged_at: expect.any(String) });
+      expect(shown.flag).toEqual({ ...NONE, status: 'flagged', flagged_at: expect.any(String), waits_on: 'district_admin' });
       expect(shown.raw).not.toContain('Helpline Operator');
       fault.flagHistory = true;
       try {
@@ -460,6 +460,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership-check wait on every
       );
       expect((await get()).flag).toEqual({
         available: true, status: 'closed_death_confirmed', flagged_at: expect.any(String), reopened_at: null, closed_at: expect.any(String), closed_by_display: 'Closing Admin',
+        waits_on: null,
       });
     }
     const itemOf = (key: string, w: World) => (json: Json) =>

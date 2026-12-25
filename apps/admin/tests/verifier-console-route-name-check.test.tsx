@@ -188,7 +188,7 @@ const mount = async (status: NameStatus): Promise<void> => {
   await screen.findByTestId('name-check-disclosure');
 };
 
-const NO_FLAG = { available: true as const, status: 'none' as const, flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null };
+const NO_FLAG = { available: true as const, status: 'none' as const, flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null };
 beforeEach(() => {
   fraudFlag = NO_FLAG;
   for (const f of [getSession, getVerifierConsole, getNomineeNameCheck, postNomineeNameCheck, postLateWarningReason])
@@ -781,7 +781,7 @@ describe('<VerifierConsoleRoute> — Story 6.22f (DL4), the fraud flag holds App
   });
 
   it.each([
-    ['open', { ...NO_FLAG, status: 'flagged' as const, flagged_at: '2026-10-01T05:30:00.000Z' }, line.waiting],
+    ['open', { ...NO_FLAG, status: 'flagged' as const, flagged_at: '2026-10-01T05:30:00.000Z', waits_on: 'district_admin' as const }, line.waiting],
     ['a failed read', { available: false as const }, line.unavailable],
   ])('⭐ %s ⇒ Approve disabled with the words (⛔ "not flagged"), and the line shows', async (_label, flag, words) => {
     fraudFlag = flag;
@@ -801,10 +801,14 @@ describe('<VerifierConsoleRoute> — Story 6.22f (DL4), the fraud flag holds App
   it('the decision\'s 409 `verifier_decision.fraud_flag_closure_required` reads as the words (⛔ a raw code)', async () => {
     const { decisionErrorMessage } = await import('../src/routes/VerifierConsoleRoute.js');
     expect(decisionErrorMessage(new ApiError(409, 'verifier_decision.fraud_flag_closure_required', 'server words', { reason: 'flag_open' }))).toBe(line.waiting);
+    // … and by who the claim waits on (review round 3, CR3-P4): the console passes the 409 on.
+    expect(decisionErrorMessage(new ApiError(409, 'verifier_decision.fraud_flag_closure_required', 'server words', { reason: 'flag_open_no_district_admin' }))).toBe(
+      line.waitingNoDistrictAdmin,
+    );
   });
 
   it('an EARLIER missing piece keeps its own words (the gate\'s order: the flag is last)', async () => {
-    fraudFlag = { ...NO_FLAG, status: 'flagged', flagged_at: '2026-10-01T05:30:00.000Z' };
+    fraudFlag = { ...NO_FLAG, status: 'flagged', flagged_at: '2026-10-01T05:30:00.000Z', waits_on: 'district_admin' };
     await mount({ ...PASSING, currentAndPassing: false });
     expect(screen.getByTestId('approve-blocked-reason')).toHaveTextContent(t.nameCheck.approveBlocked);
   });

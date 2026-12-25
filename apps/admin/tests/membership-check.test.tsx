@@ -839,7 +839,7 @@ const packet = (membershipCheckGate: Gate, items: VerifierReviewItem[] = [accept
     shepherd: { status: 'empty' },
     nomineeNameCheck: { available: true, accountsComplete: true, currentAndPassing: true, differenceReasons: [] },
     groundInspectionGate: { available: true, complete: true, waitReason: null },
-    fraudFlag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null },
+    fraudFlag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
     membershipCheckGate,
     suspicionRefusal: { available: true, keptApartFrom: [], finalApprovalWaits: null },
     otherClaimsForDeath: { available: true, total: 0, claims: [] },

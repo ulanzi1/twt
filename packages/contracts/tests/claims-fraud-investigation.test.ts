@@ -41,8 +41,11 @@ describe('Story 6.22 — fraud-investigation contracts', () => {
   });
 
   it('Story 6.22f — the approvers\' line is strict and carries ⛔ a note, ⛔ the flagger; a failed read is its own shape', () => {
-    const line = { available: true, status: 'flagged', flagged_at: AT, reopened_at: null, closed_at: null, closed_by_display: null };
+    const line = { available: true, status: 'flagged', flagged_at: AT, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: 'district_admin' };
     expect(FraudFlagHistory.safeParse(line).success).toBe(true);
+    // Review round 2, CR2-D1 — what an open flag waits on: three values or `null`, and REQUIRED (a screen must never guess it).
+    for (const waits_on of ['pariwar_admin_or_super_admin', 'nothing', null]) expect(FraudFlagHistory.safeParse({ ...line, waits_on }).success, String(waits_on)).toBe(true);
+    for (const waits_on of ['super_admin', '', undefined]) expect(FraudFlagHistory.safeParse({ ...line, waits_on }).success, String(waits_on)).toBe(false);
     expect(FraudFlagHistory.safeParse({ available: false }).success).toBe(true);
     expect(FraudFlagHistory.safeParse({ available: false, status: 'none' }).success).toBe(false);
     for (const extra of [{ note: 'x' }, { flagged_by_display: 'X' }, { outcome: 'guilty' }]) expect(FraudFlagHistory.safeParse({ ...line, ...extra }).success).toBe(false);

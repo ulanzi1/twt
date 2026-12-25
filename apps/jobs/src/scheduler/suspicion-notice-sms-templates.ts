@@ -5,7 +5,7 @@
 // The three once-ever texts of a `-239` suspicion refusal, each × `hi` / `en` (six DLT templates — 7–12 of
 // `docs/launch-gate-inventory/dlt-template-requests-6-19.md`):
 //   · `refusal_notice` — `-262` FQ7 B: to the nominee in place at the death;
-//   · `closed_notice`  — `-291` Q2 B: to the true nominee when an allowed appeal closes her claim; ⭐ and (Story 6.22f, `2026-11-21-478`
+//   · `closed_notice`  — `-291` Q2 B: to the true nominee when an allowed appeal closes her claim; ⭐ and (Story 6.22f, `2026-11-21-477`
 //     Q8 (a) A) to the filer when a claim is closed because the member was found alive — the SAME registered words, ⛔ a new template;
 //   · `appeal_notice`  — `-293` item 1 B: to the refused person, with the last date to appeal.
 // The en words are the Panel's, verbatim; `refusal_notice` and `closed_notice` add `{helpline}` — the per-Pariwar number 6.19's

@@ -625,10 +625,17 @@ describe('<HelplineFraudFlag> — code review 2026-11-02 (RC2, RC5, RC7, RC9)', 
     expect(mocked.postFraudFlag.mock.calls[0]![2].step_id).toMatch(UUID_V4);
   });
 
-  it.each(['flagged', 'found'] as const)('a claim whose investigation is `%s` has ⛔ a Flag button', async (investigation_) => {
+  // Story 6.22f (review round 2, CR2-P16) — every status the contract can send, RENDERED from the wire's value; the words written out
+  // (a key the screen builds and the copy lacks would show as a raw key).
+  it.each([
+    ['flagged', 'Flagged — waiting for a District Admin'],
+    ['found', 'A finding is recorded'],
+    ['closed', 'Closed — the death was confirmed'],
+    ['reopened', 'Doubt opened again — waiting for a District Admin'],
+  ] as const)('a claim whose investigation is `%s` reads in words and has ⛔ a Flag button', async (investigation_, words) => {
     mocked.getMemberFraudClaims.mockResolvedValue(list({ investigation: investigation_ }));
     renderWithClient(<HelplineFraudFlag pariwarId="p1" memberId={MEMBER} identityConfirmed={true} />);
-    expect(await screen.findByTestId(`helpline-fraud-status-${CLAIM}`)).toHaveTextContent(resolveEn(`helpline.fraud.status.${investigation_}`));
+    expect((await screen.findByTestId(`helpline-fraud-status-${CLAIM}`)).textContent).toBe(words);
     expect(screen.queryByTestId(`helpline-fraud-open-${CLAIM}`)).toBeNull();
   });
 

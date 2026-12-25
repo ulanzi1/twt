@@ -14,7 +14,7 @@
 //                                 appeal filed) ⇒ text the REFUSED filer (`readRefusedFilerRecipient` — RB7), in the claim's
 //                                 `contact_locale`, with the last date to appeal (the SAME `readStandingSuspicionRefusals`
 //                                 row's `appealUntil`).
-//   (d) `closed_member_alive`   — Story 6.22f (`2026-11-21-478` Q8 (a) A; DL5): the claim is `closed` by a `claim.closed` event whose
+//   (d) `closed_member_alive`   — Story 6.22f (`2026-11-21-477` Q8 (a) A; DL5): the claim is `closed` by a `claim.closed` event whose
 //                                 trigger is one of `CLAIM_CLOSED_FRAUD_TRIGGERS` — its OWN finding that the member is alive, innocent or
 //                                 guilty (⛔ a claim closed `held_by` a found one, ⛔ a finding that closed ⛔ claim) ⇒ text the FILER
 //                                 (`readRefusedFilerRecipient`) in the claim's `contact_locale`.

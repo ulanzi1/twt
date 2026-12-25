@@ -1155,8 +1155,12 @@ export type FraudInvestigationRefusalReason =
   /** The claim is `approved`, `settled`, `denied` or `closed` — ⛔ awaiting approval (`-639` rule 3). */
   | 'claim_not_awaiting_approval';
 
-/** Why an approval waits for the fraud flag — ONE reason (Story 6.22f DL1). */
-export const FRAUD_FLAG_WAIT_REASONS = ['flag_open'] as const;
+/**
+ * Why an approval waits for the fraud flag (Story 6.22f DL1). The flag is OPEN in both; the second says WHO can end the wait
+ * (review round 2, CR2-D1): `flag_open_no_district_admin` — the district's only District Admin raised the doubt or opened it again, so
+ * the confirming falls to the Pariwar Admin or the Super Admin (DL10; `2026-12-25-637` Q2, `-639` rule 6).
+ */
+export const FRAUD_FLAG_WAIT_REASONS = ['flag_open', 'flag_open_no_district_admin'] as const;
 export type FraudFlagWaitReason = (typeof FRAUD_FLAG_WAIT_REASONS)[number];
 
 /** Story 6.22f DL1 (`2026-11-21-477` Q7 A, `-480` F1 A, `2026-12-25-637`, `-639`) — a claim whose fraud flag is OPEN cannot be APPROVED.
@@ -1167,6 +1171,8 @@ export class FraudFlagOpenError extends Error {
   public constructor(
     public readonly claimCaseId: string,
     public readonly reason: FraudFlagWaitReason,
+    /** When the doubt was opened again (`-639`), or `null` — the words a screen shows for the wait differ after a re-open. */
+    public readonly reopenedAt: Date | null = null,
   ) {
     super(`[fraud-flag] claim ${claimCaseId} cannot be approved yet — its fraud flag is open ('${reason}')`);
   }

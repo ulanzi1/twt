@@ -29,6 +29,7 @@ import {
   listOpenFraudInvestigations,
   readClosedMemberAliveBulk,
   readFraudFlagHistoryBulk,
+  assertNoOpenFraudFlagForApproval,
   readFraudFlagOpen,
   recordFraudFinding,
   reopenFraudFlag,
@@ -353,6 +354,32 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
       await flag(client, cid, { actorId: DA });
       expect(await refused(client, cid, () => asPA(client, cid))).toBe('district_admin_available');
     });
+
+    it('⛔ a status oracle (CR2-P2): a claim that is ⛔ theirs answers `district_admin_available` whatever its investigation; a holder is told which', async () => {
+      const { client } = getTx();
+      const never = await claim(client);
+      const closed = await claim(client);
+      await flag(client, closed.cid);
+      await close(client, closed.cid);
+      const found = await claim(client);
+      await flag(client, found.cid);
+      await find(client, found.cid);
+      for (const c of [never, closed, found]) {
+        expect(await refused(client, c.cid, () => asPA(client, c.cid))).toBe('district_admin_available');
+      }
+      // The CONTROL — the same three claims, a holder: each is told where its investigation stands.
+      const asHolder = (cid: ClaimId) => refused(client, cid, () => close(client, cid, { actorId: PA, closingAs: 'holder' }));
+      expect([await asHolder(never.cid), await asHolder(closed.cid), await asHolder(found.cid)]).toEqual(['not_flagged', 'already_closed', 'already_found']);
+    });
+
+    it('where the claim IS theirs, a Pariwar Admin is told where it stands (CR2-P2\'s other side)', async () => {
+      const { client } = getTx();
+      const { cid, mid } = await claim(client);
+      await district(client, mid, `Zila-${randomUUID().slice(0, 8)}`, [{ id: DA }]);
+      await flag(client, cid, { actorId: DA });
+      await close(client, cid, { actorId: DA2 });
+      expect(await refused(client, cid, () => asPA(client, cid))).toBe('already_closed');
+    });
   });
 
   describe('AC5 — PQ4 (ruled B) — a finding after a close (`-637` Q4 B)', () => {
@@ -418,12 +445,26 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
       expect((await find(client, other.cid, 'innocent', { actorId: DA2 })).outcome).toBe('innocent');
     });
 
-    it('⛔ flag / an OPEN flag ⇒ `not_closed_as_real`; the second close needs a certificate and an inspection like the first', async () => {
+    it('⛔ flag / an OPEN flag ⇒ `not_closed_as_real`', async () => {
       const { client } = getTx();
       const { cid } = await claim(client);
       expect(await refused(client, cid, () => reopen(client, cid))).toBe('not_closed_as_real');
       await flag(client, cid);
       expect(await refused(client, cid, () => reopen(client, cid))).toBe('not_closed_as_real');
+    });
+
+    it('AC15 — the SECOND close needs the certificate and the inspection again, like the first (CR2-P16)', async () => {
+      const { client } = getTx();
+      // ⛔ Ready: the first close is PLANTED, so the writer's blocker is met for the first time at the second close.
+      const { cid, mid } = await claim(client, { ready: false });
+      await flag(client, cid);
+      await plantClose(client, cid, mid);
+      await reopen(client, cid);
+      expect(await refused(client, cid, () => close(client, cid, { actorId: PA }))).toBe('certificate_not_accepted');
+      await seedNomineeNameCheck(client, PID, cid, { inspection: 'skip', membershipCheck: 'skip' });
+      expect(await refused(client, cid, () => close(client, cid, { actorId: PA }))).toBe('inspection_not_complete');
+      await seedNomineeNameCheck(client, PID, cid, { reuseAccounts: true });
+      expect((await close(client, cid, { actorId: PA })).step).toBe('death_reconfirmed');
     });
 
     // ⛔ Written out: rows built from the production constant would lose their leg with the state.
@@ -503,18 +544,108 @@ describe.skipIf(!hasDatabase)('Story 6.22f — the close, the finding after it, 
       expect([await helpline(), (await line()).status]).toEqual(['none', 'none']);
       await flag(client, cid);
       expect(await helpline()).toBe('flagged');
-      expect(await line()).toEqual({ status: 'flagged', flaggedAt: expect.any(Date), reopenedAt: null, closedAt: null, closedByDisplay: null });
+      expect(await line()).toEqual({ status: 'flagged', flaggedAt: expect.any(Date), reopenedAt: null, closedAt: null, closedByDisplay: null, waitsOn: 'district_admin' });
       await close(client, cid, { display: 'Meena Kumari' });
       expect(await helpline()).toBe('closed');
-      expect(await line()).toMatchObject({ status: 'closed', closedAt: expect.any(Date), closedByDisplay: 'Meena Kumari', reopenedAt: null });
+      expect(await line()).toMatchObject({ status: 'closed', closedAt: expect.any(Date), closedByDisplay: 'Meena Kumari', reopenedAt: null, waitsOn: null });
       await reopen(client, cid);
       expect(await helpline()).toBe('reopened');
-      expect(await line()).toMatchObject({ status: 'reopened', reopenedAt: expect.any(Date), closedAt: null, closedByDisplay: null });
+      expect(await line()).toMatchObject({ status: 'reopened', reopenedAt: expect.any(Date), closedAt: null, closedByDisplay: null, waitsOn: 'district_admin' });
       await close(client, cid, { display: 'Ravi Shankar' });
-      expect(await line()).toMatchObject({ status: 'closed', reopenedAt: expect.any(Date), closedByDisplay: 'Ravi Shankar' });
+      expect(await line()).toMatchObject({ status: 'closed', reopenedAt: expect.any(Date), closedByDisplay: 'Ravi Shankar', waitsOn: null });
       await find(client, cid);
       expect(await helpline()).toBe('found');
-      expect(await line()).toMatchObject({ status: 'found', closedAt: null, closedByDisplay: null });
+      expect(await line()).toMatchObject({ status: 'found', closedAt: null, closedByDisplay: null, waitsOn: null });
+    });
+
+    // Review round 2, CR2-D1 — WHO an open flag waits on rides the approvers' line and the gate's refusal: the SAME rule the Pariwar
+    // Admin's close applies (`pariwarAdminMayCloseSql`), so the line never names a District Admin who cannot act.
+    describe('CR2-D1 — what an OPEN flag waits on', () => {
+      const waitsOn = async (cid: ClaimId) => (await readFraudFlagHistoryBulk(getTx().tx, PID, [cid])).get(cid)!.waitsOn;
+      const refusal = async (cid: ClaimId) =>
+        assertNoOpenFraudFlagForApproval(getTx().tx, PID, cid).then(
+          () => 'approvable',
+          (e: unknown) => ({ reason: (e as { reason?: string }).reason, reopened: (e as { reopenedAt?: Date | null }).reopenedAt instanceof Date }),
+        );
+
+      it('⭐ the district\'s ONLY District Admin flagged it ⇒ the Pariwar Admin or the Super Admin; one more District Admin there ⇒ a District Admin', async () => {
+        const { client } = getTx();
+        const { cid, mid } = await claim(client);
+        const d = `Zila-${randomUUID().slice(0, 8)}`;
+        await district(client, mid, d, [{ id: DA }]);
+        await flag(client, cid, { actorId: DA });
+        expect(await waitsOn(cid)).toBe('pariwar_admin_or_super_admin');
+        expect(await refusal(cid)).toEqual({ reason: 'flag_open_no_district_admin', reopened: false });
+        // The CONTROL — a second active District Admin of the district can act.
+        await client.query('SAVEPOINT one_more');
+        await client.query('RESET ROLE');
+        await seedRoleGrant(getTx().tx, PID, { userId: DA2, role: 'district_admin', scopeDimension: 'district', scopeValue: d });
+        await enterAppScope(client, PID);
+        expect(await waitsOn(cid)).toBe('district_admin');
+        expect(await refusal(cid)).toEqual({ reason: 'flag_open', reopened: false });
+        await client.query('ROLLBACK TO SAVEPOINT one_more');
+        expect(await waitsOn(cid)).toBe('pariwar_admin_or_super_admin');
+      });
+
+      it('⭐ the helpline flagged it and the only District Admin opened it AGAIN ⇒ the Pariwar Admin or the Super Admin, and the refusal carries when', async () => {
+        const { client } = getTx();
+        const { cid, mid } = await claim(client);
+        await district(client, mid, `Zila-${randomUUID().slice(0, 8)}`, [{ id: DA }]);
+        await flag(client, cid);
+        // A helpline flag, one District Admin who did ⛔ raise it: they can act.
+        expect(await waitsOn(cid)).toBe('district_admin');
+        expect(await refusal(cid)).toEqual({ reason: 'flag_open', reopened: false });
+        await close(client, cid, { actorId: PA });
+        expect([await waitsOn(cid), await refusal(cid)]).toEqual([null, 'approvable']);
+        await reopen(client, cid, { actorId: DA });
+        expect(await waitsOn(cid)).toBe('pariwar_admin_or_super_admin');
+        expect(await refusal(cid)).toEqual({ reason: 'flag_open_no_district_admin', reopened: true });
+      });
+
+      it('an ordinary re-open: the refusal still waits on a District Admin, and carries when the doubt was opened again', async () => {
+        const { client } = getTx();
+        const { cid } = await claim(client);
+        await flag(client, cid);
+        await close(client, cid);
+        await reopen(client, cid);
+        expect(await refusal(cid)).toEqual({ reason: 'flag_open', reopened: true });
+      });
+
+      // ⛔ Written out, like the re-open's four states: a row built from the production list would lose its leg with the state.
+      it.each(['approved', 'settled', 'denied', 'closed'] as const)('⭐ a flag on a `%s` claim waits on NOTHING (`-637` Q1 A)', async (state) => {
+        const { client } = getTx();
+        await enterAppScope(client, PID);
+        const cid = await claimAt(client, PID, randomUUID(), state);
+        await flag(client, cid);
+        expect(await waitsOn(cid)).toBe('nothing');
+      });
+
+      it('… whoever raised it: the district\'s only District Admin flags an `approved` claim ⇒ still NOTHING (⛔ "the Pariwar Admin must confirm")', async () => {
+        const { client } = getTx();
+        await enterAppScope(client, PID);
+        const mid = randomUUID();
+        const cid = await claimAt(client, PID, mid, 'approved');
+        await district(client, mid, `Zila-${randomUUID().slice(0, 8)}`, [{ id: DA }]);
+        await flag(client, cid, { actorId: DA });
+        expect(await waitsOn(cid)).toBe('nothing');
+        // The CONTROL — the same flagger and district, a claim still awaiting approval.
+        const waiting = await claimAt(client, PID, mid, 'verifier_approved');
+        await flag(client, waiting, { actorId: DA });
+        expect(await waitsOn(waiting)).toBe('pariwar_admin_or_super_admin');
+      });
+
+      it('a claim with ⛔ flag, a found one and a closed one wait on nothing at all (`null`); many claims answer in ONE read', async () => {
+        const { client, tx } = getTx();
+        const never = await claim(client);
+        const open = await claim(client);
+        await flag(client, open.cid);
+        const found = await claim(client);
+        await flag(client, found.cid);
+        await find(client, found.cid);
+        const all = await readFraudFlagHistoryBulk(tx, PID, [never.cid, open.cid, found.cid]);
+        expect([never.cid, open.cid, found.cid].map((c) => all.get(c)!.waitsOn)).toEqual([null, 'district_admin', null]);
+        expect([never.cid, open.cid, found.cid].map((c) => all.get(c)!.status)).toEqual(['none', 'flagged', 'found']);
+      });
     });
   });
 

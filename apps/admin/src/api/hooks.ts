@@ -2881,9 +2881,16 @@ export function usePostDeathCertificateReview(pariwarId: string, claimCaseId: st
       void refreshPacket();
       void qc.invalidateQueries({ queryKey: nomineeDeclarationKey(pariwarId, claimCaseId ?? '') });
       void qc.invalidateQueries({ queryKey: deathCertificateHistoryKey(pariwarId, claimCaseId ?? '') });
+      // Story 6.22f (review round 2, CR2-P5) — an OPEN investigation panel says "the death certificate must be accepted first" on the
+      // server's word (`viewer.close_blocked`); its disabled button can start ⛔ refresh of its own. Only a panel that is open refetches.
+      void qc.invalidateQueries({ queryKey: fraudInvestigationKey(pariwarId, claimCaseId ?? '') });
     },
     onError: (err: unknown) => {
-      if (err instanceof ApiError && DEATH_CERTIFICATE_REVIEW_STALE_CODES.has(err.code)) void refreshPacket();
+      if (err instanceof ApiError && DEATH_CERTIFICATE_REVIEW_STALE_CODES.has(err.code)) {
+        void refreshPacket();
+        // Someone else's review landed first: the certificate's standing changed, so the open panel's blocked reason may have too (CR3-P8).
+        void qc.invalidateQueries({ queryKey: fraudInvestigationKey(pariwarId, claimCaseId ?? '') });
+      }
     },
   });
 }

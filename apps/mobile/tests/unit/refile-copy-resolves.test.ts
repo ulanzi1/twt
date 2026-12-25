@@ -105,6 +105,16 @@ describe('Story 6.22f — the HELD variant', () => {
     const wizard = stripComments(read('app/(claim)/relationship.tsx'))
     expect(wizard).toContain('if (isRefileHeld(e.details)) {')
     expect(wizard).toContain("router.replace({ pathname: '/(claim)/refile-helpline', params: { variant: REFILE_HELD_VARIANT } })")
+    // ORDER (review round 2, CR2-P16): inside the 409's branch the held test comes FIRST and RETURNS before the plain replace. Moved
+    // below it, both strings above would still be in the file and the held words could never be reached.
+    const heldGoText = "router.replace({ pathname: '/(claim)/refile-helpline', params: { variant: REFILE_HELD_VARIANT } })"
+    const branch = wizard.indexOf('e.code === REFILE_REQUIRES_CONFIRMATION_CODE')
+    const heldAt = wizard.indexOf('if (isRefileHeld(e.details)) {')
+    const heldGo = wizard.indexOf(heldGoText)
+    const plainGo = wizard.indexOf("router.replace('/(claim)/refile-helpline')")
+    expect(branch).toBeGreaterThan(-1)
+    expect([branch < heldAt, heldAt < heldGo, heldGo < plainGo]).toEqual([true, true, true])
+    expect(wizard.slice(heldGo + heldGoText.length, plainGo).replace(/[\s;]+/g, '')).toBe('return}')
     expect(stripComments(read('app/(claim)/index.tsx'))).not.toMatch(/REFILE_HELD_VARIANT|variant/)
     expect(stripComments(read('app/(claim)/refile-helpline.tsx'))).toContain('refileCopyFor(useLocalSearchParams<{ variant?: string }>().variant)')
   })

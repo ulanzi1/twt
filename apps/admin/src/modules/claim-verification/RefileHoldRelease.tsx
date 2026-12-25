@@ -1,9 +1,10 @@
-// Story 6.22f (H6; `2026-11-21-478` Q8 (c) B) — the District Admin lets ONE new claim through for a member found alive on THIS claim.
+// Story 6.22f (H6; `2026-11-21-477` Q8 (c) B) — the District Admin lets ONE new claim through for a member found alive on THIS claim.
 //
 // Offered on the server's word only (`viewer.can_release_hold` — ⛔ the helpline, ⛔ a Super Admin), and ⛔ while a release is already waiting
 // (`refile_hold.open_confirmation`): then the panel says so instead. A required note, posted to the EXISTING confirmation route. The route
 // carries ⛔ step id, so a lost response is ⛔ re-sent blindly: the refresh shows whether a release is waiting, and a second one is refused in words.
 
+import { CORRECTION_CLOSURE_NOTE_MAX_CHARS } from '@twt/contracts';
 import { useId, useState, type ReactElement } from 'react';
 
 import { ApiError } from '../../api/client.js';
@@ -53,7 +54,11 @@ export function RefileHoldRelease({
   if (!canRelease && !waiting && !release.isError) return null;
   return (
     <div className="flex flex-col gap-2" data-testid="refile-hold">
-      {waiting ? <p data-testid="refile-hold-waiting">{t.waiting}</p> : null}
+      {/* Always mounted while this surface is: after a lost response the refresh puts the words here, and that CHANGE is what a
+          screen reader hears in place of the alert that goes (family 13 (d), CR2-P10). */}
+      <p role="status" data-testid="refile-hold-waiting">
+        {waiting ? t.waiting : ''}
+      </p>
       {canRelease && !waiting ? (
         <fieldset className="flex flex-col gap-2 rounded border p-3" disabled={release.isPending} data-testid="refile-hold-form">
           <legend className="font-semibold">{t.submit}</legend>
@@ -65,7 +70,8 @@ export function RefileHoldRelease({
             id={`${id}-note`}
             className="rounded border p-2"
             rows={3}
-            maxLength={2000}
+            // The route's OWN cap (`RefileConfirmationRequest`): a longer note is a 400 that no retry can pass (CR2-P4).
+            maxLength={CORRECTION_CLOSURE_NOTE_MAX_CHARS}
             value={note}
             aria-invalid={incomplete && note.trim() === ''}
             aria-describedby={incomplete ? `${id}-incomplete` : undefined}

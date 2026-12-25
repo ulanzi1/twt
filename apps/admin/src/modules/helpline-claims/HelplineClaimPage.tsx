@@ -216,7 +216,9 @@ export function HelplineClaimPage({ pariwarId }: HelplineClaimPageProps): ReactE
         onSuccess: (data) => {
           setResult(data);
           setStepUpRequired(false);
-          // The claim went through: "cannot be filed yet" is no longer true.
+          // The claim went through: "cannot be filed yet" is no longer true. ⛔ Cleared earlier (review round 3 withdrew round 2's
+          // CR2-P14): an attempt that fails for another reason does not say whether the claim is still held, and the card carries the
+          // claim id the operator must pass on.
           setRefile((prev) => (prev?.foundAlive === true ? null : prev));
         },
         onError: (err) => {

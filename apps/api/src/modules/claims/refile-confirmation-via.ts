@@ -2,7 +2,7 @@
 // handler and the investigation read's `viewer.can_release_hold` — so the form is offered exactly where the write is accepted.
 //
 //   · the NO-RESPONSE arm (`-254`): the role whose grant authorised the act — `district_admin`, or `helpline_operator` ⇒ `helpline`;
-//   · the FOUND-ALIVE arm (`-478` Q8 (c) B): `district_admin` if ANY of the actor's OWN District Admin grants covers the claim's district —
+//   · the FOUND-ALIVE arm (`-477` Q8 (c) B): `district_admin` if ANY of the actor's OWN District Admin grants covers the claim's district —
 //     else a person holding both roles would resolve to the helpline, whom the writer refuses. The writer decides the arm; this only names
 //     the person.
 // Any other role (a Super Admin's auto-derived key) ⇒ `null` — ⛔ recordable.

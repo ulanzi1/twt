@@ -417,15 +417,19 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
       const district = request.nomineeNameCheckDistrict ?? null;
       const holder = (await grantsHolding(request, FRAUD_FINDING_KEY, district)).length > 0;
       const steps = await claimDomain.listFraudInvestigationSteps(scopeTx.tx, pariwarId, claimRow.claimCaseId);
+      // ⭐ Story 6.22f N1 — the ONE definition of where the investigation stands.
+      const status = claimDomain.fraudInvestigationStatus(steps.map((s) => s.step));
+      const open = claimDomain.isFraudFlagOpen(status);
       // ⭐ Story 6.22f DL10 — a caller admitted on the CLOSE key alone (a Pariwar Admin) reads only a claim they may close, or one on which
-      // THEY confirmed the death (`2026-12-25-638`, dated line): ⛔ who raised a doubt on any other claim. The denial is the console key's,
-      // audited like the hook's.
+      // THEY confirmed the death (`2026-12-25-638`, dated line): ⛔ who raised a doubt on any other claim. "May close" needs an OPEN flag
+      // (review round 2, CR2-P1): once someone else has ended the doubt it is ⛔ theirs to read, as it is ⛔ on their work-list. The denial
+      // is the console key's, audited like the hook's.
       const confirmedByCaller = steps.some((s) => claimDomain.isClosedStep(s.step) && isSameActor(s.actorId, actorId));
       if (
         !holder &&
         !confirmedByCaller &&
         (await grantsHolding(request, FRAUD_INVESTIGATION_READ_KEY, district)).length === 0 &&
-        !(await claimDomain.readPariwarAdminMayClose(scopeTx.tx, pariwarId, claimRow.claimCaseId))
+        !(open && (await claimDomain.readPariwarAdminMayClose(scopeTx.tx, pariwarId, claimRow.claimCaseId)))
       ) {
         const denial: rbac.AuthorizationDenial = {
           actorId,
@@ -436,9 +440,7 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
         auditAuthorizationDenied(deps, request, actorId, scopeTx.pariwarId)(denial);
         throw new AuthorizationDeniedError(denial);
       }
-      // ⭐ Story 6.22f N1 — the ONE definition of where the investigation stands; who did what, case-insensitively.
-      const status = claimDomain.fraudInvestigationStatus(steps.map((s) => s.step));
-      const open = claimDomain.isFraudFlagOpen(status);
+      // Who did what, case-insensitively.
       const did = (is: (step: (typeof steps)[number]['step']) => boolean) => steps.some((s) => is(s.step) && isSameActor(s.actorId, actorId));
       const isFlagger = did((s) => s === 'flagged');
       const isReopener = did((s) => s === 'reopened');

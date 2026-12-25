@@ -87,7 +87,7 @@ const packet = (claimCaseId: string): VerifierConsolePacket =>
     // Story 6.26a (GI9) — the ground-inspection gate section (complete by default).
     groundInspectionGate: { available: true, complete: true, waitReason: null },
     // Story 6.39 (DL10) — the membership check has passed and this viewer cannot record one (the neutral default).
-    fraudFlag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null },
+    fraudFlag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
     membershipCheckGate: { available: true, passed: true, reason: null, viewer: { canCheckMembership: false } },
     suspicionRefusal: { available: true, keptApartFrom: [], finalApprovalWaits: null },
     otherClaimsForDeath: { available: true, total: 0, claims: [] },

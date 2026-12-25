@@ -5,7 +5,7 @@
 //   · `suspicion_refusal`     — FQ7 B: to the nominee the District Admin found in place at the death;
 //   · `closed_after_appeal`   — `-291` Q2 B: to the true nominee when an allowed appeal closes her claim;
 //   · `refusal_appeal_notice` — `-293` item 1 B: to the refused person, with the last date to appeal;
-//   · `closed_member_alive`   — Story 6.22f, `2026-11-21-478` Q8 (a) A: to the filer, when the claim is closed because the member was
+//   · `closed_member_alive`   — Story 6.22f, `2026-11-21-477` Q8 (a) A: to the filer, when the claim is closed because the member was
 //                               found alive. The REGISTERED `closed_notice` words (⛔ a new DLT template), in the filer's language.
 // ⛔ Never `dispatch()` — a DIRECT DLT SMS through the shared core (`sendClaimDltSms`, RB4), the sibling registry's words.
 //

@@ -349,5 +349,13 @@ describe.skipIf(!hasDatabase)('Story 6.22f — an open fraud flag holds every ap
     expect(await readFraudFlagOpen(db, ctx.pid, ctx.cid)).toBe(false);
     await enterAppScope(ctx.client, ctx.pid);
     expect(await readFraudFlagOpen(db, ctx.pid, ctx.cid)).toBe(true);
+    // … and as SUPERUSER, so RLS is ⛔ what hides it (CR2-P16): the fragment's OWN `pariwar_id` term decides.
+    await ctx.client.query('RESET ROLE');
+    expect(await readFraudFlagOpen(db, elsewhere, ctx.cid)).toBe(false);
+    expect(await readFraudFlagOpen(db, ctx.pid, ctx.cid)).toBe(true);
+    // The approvers' line is a statement of its OWN (raw SQL since review round 2): the same proof for it (round 3, CR3-P6).
+    const { readFraudFlagHistoryBulk } = await import('../../../src/claim/index.js');
+    expect((await readFraudFlagHistoryBulk(db, elsewhere, [ctx.cid])).get(String(ctx.cid).toLowerCase())).toMatchObject({ status: 'none', waitsOn: null });
+    expect((await readFraudFlagHistoryBulk(db, ctx.pid, [ctx.cid])).get(String(ctx.cid).toLowerCase())).toMatchObject({ status: 'flagged', waitsOn: 'district_admin' });
   });
 });

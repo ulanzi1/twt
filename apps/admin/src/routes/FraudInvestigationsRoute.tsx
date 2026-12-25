@@ -92,18 +92,35 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
   const labels: Record<string, string> = verifierConsoleEn.nomineeDeclaration.refusals.claimStateLabels;
   // A close made in a row takes that row off the list. So the line that says it was done lives HERE and takes the focus, and a row
   // whose close has not answered (a lost response) stays until it has: its "check" action is this viewer's only way to learn.
+  // A row whose panel is OPEN stays too (review round 2, CR2-P3): a close refused in words (someone else settled it; a second
+  // District Admin arrived) and a half-typed note would otherwise go with the row at the next refresh, with ⛔ a word of why.
   const [done, setDone] = useState<{ readonly words: string } | null>(null);
   const [held, setHeld] = useState<ReadonlyMap<string, { readonly item: OpenFraudInvestigationsResponse['items'][number]; readonly at: number }>>(new Map());
   const doneRef = useRef<HTMLParagraphElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (done !== null) doneRef.current?.focus();
   }, [done]);
-  const hold = (item: OpenFraudInvestigationsResponse['items'][number], at: number, busy: boolean) =>
+  const hold = (item: OpenFraudInvestigationsResponse['items'][number], at: number, busy: boolean) => {
+    // A kept row the server no longer lists goes the moment it is let go (its panel hidden) — and the button that holds the focus
+    // goes with it. The focus moves to the page's heading first, ⛔ to nowhere (review round 3, CR3-P7; family 13 (d)).
+    if (!busy && held.has(item.claim_case_id) && !(list.data?.items ?? []).some((i) => i.claim_case_id === item.claim_case_id)) {
+      headingRef.current?.focus();
+    }
     setHeld((now) => {
       if (busy === now.has(item.claim_case_id)) return now;
       const next = new Map(now);
       if (busy) next.set(item.claim_case_id, { item, at });
       else next.delete(item.claim_case_id);
+      return next;
+    });
+  };
+  // … but a close that was RECORDED lets its row go, though its panel is still open: the done line above is what is left.
+  const release = (claimCaseId: string) =>
+    setHeld((now) => {
+      if (!now.has(claimCaseId)) return now;
+      const next = new Map(now);
+      next.delete(claimCaseId);
       return next;
     });
   // A held row goes back WHERE IT WAS (⛔ to the end): the viewer is working in it.
@@ -117,9 +134,12 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
 
   return (
     <main className="mx-auto max-w-4xl p-4">
-      <h1 className="text-lg font-semibold">{t.heading}</h1>
+      <h1 className="text-lg font-semibold" tabIndex={-1} ref={headingRef}>
+        {t.heading}
+      </h1>
       <p className="mt-1 text-sm text-slate-600">{t.intro}</p>
-      {list.data?.can_open_by_id === true ? <OpenClaimById pariwarId={pariwarId} /> : null}
+      {/* ⛔ Beside the "only a District Admin or a Pariwar Admin" line: a refresh answered 403 and the earlier answer is still in hand (CR2-P12). */}
+      {list.data?.can_open_by_id === true && status !== 403 ? <OpenClaimById pariwarId={pariwarId} /> : null}
       {/* Heard because it TAKES the focus (the row that held it is gone). */}
       {done !== null ? (
         <p role="status" tabIndex={-1} ref={doneRef} className="mt-2 text-sm" data-testid="fraud-investigations-done">
@@ -179,8 +199,12 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
                 <FraudInvestigationPanel
                   pariwarId={pariwarId}
                   claimCaseId={item.claim_case_id}
-                  onStepDone={(words) => setDone({ words })}
+                  onStepDone={(words) => {
+                    setDone({ words });
+                    release(item.claim_case_id);
+                  }}
                   onStepBusy={(busy) => hold(item, index, busy)}
+                  rowLabel={`${stateWords(item.claim_state)}, ${t.filedOn} ${formatIst(item.claim_filed_at)}, ${t.flaggedOn} ${formatIst(item.flagged_at)}`}
                 />
               )}
             </li>
@@ -200,7 +224,11 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
                   {t.flaggedOn} {formatIst(item.flagged_at)} · {t.filedOn} {formatIst(item.claim_filed_at)} · {t.confirmed.on}{' '}
                   {formatIst(item.confirmed_at)}
                 </p>
-                <FraudInvestigationPanel pariwarId={pariwarId} claimCaseId={item.claim_case_id} />
+                <FraudInvestigationPanel
+                  pariwarId={pariwarId}
+                  claimCaseId={item.claim_case_id}
+                  rowLabel={`${stateWords(item.claim_state)}, ${t.filedOn} ${formatIst(item.claim_filed_at)}, ${t.confirmed.on} ${formatIst(item.confirmed_at)}`}
+                />
               </li>
             ))}
           </ul>

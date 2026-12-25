@@ -17,7 +17,7 @@
 // `claim/nominee-name-check.ts`, `claim/nominee-lock.ts` or `claim/fraud-investigation-persist.ts`, TRANSITIVELY — a runtime init
 // cycle the typecheck cannot see ([[project_type_only_import_cycle_trap]]). `approval-warnings.test.ts`' scan covers it.
 
-import { type SQL, and, eq, inArray, sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { ClaimId, PariwarId } from '../ids/index.js';
@@ -25,7 +25,6 @@ import {
   FRAUD_CLOSED_STEPS,
   FRAUD_FOUND_STEPS,
   type FraudInvestigationStep,
-  claimFraudInvestigationSteps,
 } from '../schema/claim_fraud_investigation_steps.js';
 import { FraudFlagOpenError } from './errors.js';
 
@@ -99,10 +98,39 @@ export async function readFraudFlagOpen(db: Db, pariwarId: PariwarId, claimCaseI
  * @throws FraudFlagOpenError (→ 409 `<prefix>.fraud_flag_closure_required`). ⛔ NOT a denial — the claim WAITS.
  */
 export async function assertNoOpenFraudFlagForApproval(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<void> {
-  if (await readFraudFlagOpen(db, pariwarId, claimCaseId)) throw new FraudFlagOpenError(claimCaseId, 'flag_open');
+  if (!(await readFraudFlagOpen(db, pariwarId, claimCaseId))) return;
+  // On the REFUSAL path only (review round 2, CR2-D1): who can end the wait, and whether the doubt was opened again — what the 409 says.
+  // The flag IS open, so the approval waits whatever this second read does: if it fails, the refusal is still the typed one, in its
+  // first words (review round 3, CR3-P5) — ⛔ a 500 in place of "the claim waits". The caller rolls its transaction back either way.
+  const history = await readFraudFlagHistoryBulk(db, pariwarId, [claimCaseId]).then(
+    (all) => all.get(String(claimCaseId).toLowerCase()),
+    () => undefined,
+  );
+  throw new FraudFlagOpenError(
+    claimCaseId,
+    history?.waitsOn === 'pariwar_admin_or_super_admin' ? 'flag_open_no_district_admin' : 'flag_open',
+    history?.reopenedAt ?? null,
+  );
 }
 
 // ── The approvers' line (DL4) ───────────────────────────────────────────────────────────────────────
+
+/**
+ * The states a claim is ⛔ awaiting approval in (`-639` rule 3; `-637` Q1 A — a flag on such a claim holds nothing).
+ * `state_trustee_approved` still awaits the cycle's commit ⇒ ⛔ here. ONE list: the re-open's refusal
+ * (`fraud-investigation-persist.ts`) and the approvers' line (`waitsOn: 'nothing'`) read it from HERE.
+ */
+export const FRAUD_FLAG_NOT_REOPENABLE_STATES = ['approved', 'settled', 'denied', 'closed'] as const;
+
+/**
+ * What an OPEN flag waits on (review round 2, CR2-D1) — `null` when the flag is ⛔ open:
+ *   · `district_admin`               — a District Admin records a finding or confirms the death (the ruling's ordinary case);
+ *   · `pariwar_admin_or_super_admin` — DL10: the district's only active District Admin flagged the claim or opened the doubt again,
+ *                                      so they cannot confirm the death (`pariwarAdminMayCloseSql` — the SAME rule the close applies);
+ *   · `nothing`                      — the claim is ⛔ awaiting approval: the investigation is open and nothing waits on it.
+ */
+export const FRAUD_FLAG_WAITS_ON = ['district_admin', 'pariwar_admin_or_super_admin', 'nothing'] as const;
+export type FraudFlagWaitsOn = (typeof FRAUD_FLAG_WAITS_ON)[number];
 
 /** A claim's flag history as every approver sees it — ⛔ a note, ⛔ the flagger's name, ⛔ the outcome of a finding. */
 export interface FraudFlagHistory {
@@ -113,14 +141,17 @@ export interface FraudFlagHistory {
   /** The LATEST close — set only while the status is `closed`. */
   readonly closedAt: Date | null;
   readonly closedByDisplay: string | null;
+  /** Set only while the flag is OPEN. */
+  readonly waitsOn: FraudFlagWaitsOn | null;
 }
 
-const NO_FLAG: FraudFlagHistory = { status: 'none', flaggedAt: null, reopenedAt: null, closedAt: null, closedByDisplay: null };
+const NO_FLAG: FraudFlagHistory = { status: 'none', flaggedAt: null, reopenedAt: null, closedAt: null, closedByDisplay: null, waitsOn: null };
 
 /**
  * ⭐ DL4 — the flag history of MANY claims, in ONE statement: a map keyed by the lower-case claim id, with an entry for EVERY id asked
  * for (`none` when there is ⛔ step). The caller runs it under a SAVEPOINT and shows a failed read as "could not be loaded", ⛔ as
- * "not flagged".
+ * "not flagged". Raw SQL with its OWN aliases (`ffh_s`, `ffh_c`): the claim's state and DL10's answer ride each step row, so it stays
+ * one statement (the verifier console's read ceiling counts it as one).
  */
 export async function readFraudFlagHistoryBulk(
   db: Db,
@@ -129,35 +160,55 @@ export async function readFraudFlagHistoryBulk(
 ): Promise<ReadonlyMap<string, FraudFlagHistory>> {
   const out = new Map<string, FraudFlagHistory>(claimCaseIds.map((id) => [String(id).toLowerCase(), NO_FLAG]));
   if (claimCaseIds.length === 0) return out;
-  const rows = await db
-    .select({
-      claimCaseId: claimFraudInvestigationSteps.claimCaseId,
-      step: claimFraudInvestigationSteps.step,
-      actedAt: claimFraudInvestigationSteps.actedAt,
-      actorDisplay: claimFraudInvestigationSteps.actorDisplay,
-    })
-    .from(claimFraudInvestigationSteps)
-    .where(
-      and(
-        eq(claimFraudInvestigationSteps.pariwarId, pariwarId),
-        inArray(claimFraudInvestigationSteps.claimCaseId, [...claimCaseIds]),
-      ),
-    );
+  const result = await db.execute<{
+    claim_case_id: string;
+    step: FraudInvestigationStep;
+    acted_at: Date | string;
+    actor_display: string;
+    claim_state: string;
+    pariwar_admin_may_close: boolean | null;
+  }>(sql`
+    SELECT ffh_s.claim_case_id::text AS claim_case_id, ffh_s.step, ffh_s.acted_at, ffh_s.actor_display,
+           ffh_c.current_state::text AS claim_state,
+           CASE WHEN ffh_s.step = 'flagged'
+                THEN ${pariwarAdminMayCloseSql(
+                  sql`ffh_s.pariwar_id`,
+                  sql`ffh_s.claim_case_id`,
+                  latestPostingDistrictSql(sql`ffh_s.pariwar_id`, sql`ffh_s.deceased_member_id`),
+                )}
+           END AS pariwar_admin_may_close
+      FROM claim_fraud_investigation_steps ffh_s
+      JOIN claims ffh_c ON ffh_c.pariwar_id = ffh_s.pariwar_id AND ffh_c.claim_case_id = ffh_s.claim_case_id
+     WHERE ffh_s.pariwar_id = ${pariwarId}
+       AND ffh_s.claim_case_id IN (${sql.join(claimCaseIds.map((id) => sql`${id}::uuid`), sql`, `)})
+  `);
+  const rows = result.rows ?? [];
   const byClaim = new Map<string, typeof rows>();
   for (const r of rows) {
-    const key = String(r.claimCaseId).toLowerCase();
+    const key = r.claim_case_id.toLowerCase();
     byClaim.set(key, [...(byClaim.get(key) ?? []), r]);
   }
+  const when = (v: Date | string): Date => (v instanceof Date ? v : new Date(v));
   for (const [key, steps] of byClaim) {
     const at = (step: FraudInvestigationStep) => steps.find((s) => s.step === step);
     const status = fraudInvestigationStatus(steps.map((s) => s.step));
     const close = status === 'closed' ? (at('death_reconfirmed') ?? at('death_confirmed')) : undefined;
+    const flagged = at('flagged');
+    const reopened = at('reopened');
+    const waitsOn: FraudFlagWaitsOn | null = !isFraudFlagOpen(status)
+      ? null
+      : (FRAUD_FLAG_NOT_REOPENABLE_STATES as readonly string[]).includes(steps[0]!.claim_state)
+        ? 'nothing'
+        : flagged?.pariwar_admin_may_close === true
+          ? 'pariwar_admin_or_super_admin'
+          : 'district_admin';
     out.set(key, {
       status,
-      flaggedAt: at('flagged')?.actedAt ?? null,
-      reopenedAt: at('reopened')?.actedAt ?? null,
-      closedAt: close?.actedAt ?? null,
-      closedByDisplay: close?.actorDisplay ?? null,
+      flaggedAt: flagged ? when(flagged.acted_at) : null,
+      reopenedAt: reopened ? when(reopened.acted_at) : null,
+      closedAt: close ? when(close.acted_at) : null,
+      closedByDisplay: close?.actor_display ?? null,
+      waitsOn,
     });
   }
   return out;

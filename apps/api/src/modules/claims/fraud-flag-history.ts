@@ -27,6 +27,7 @@ export function toFraudFlagHistoryDto(h: claim.FraudFlagHistory): FraudFlagHisto
     reopened_at: h.reopenedAt?.toISOString() ?? null,
     closed_at: h.closedAt?.toISOString() ?? null,
     closed_by_display: h.closedByDisplay,
+    waits_on: h.waitsOn,
   };
 }
 

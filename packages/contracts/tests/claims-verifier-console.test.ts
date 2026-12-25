@@ -167,7 +167,7 @@ describe('VerifierConsolePacket — full round-trip + ordering', () => {
       waitReason: 'certificate_check_required' as 'no_completed_inspection' | 'certificate_check_required' | null,
     },
     // Story 6.22f (DL4) — the claim's fraud flag, as every approver sees it.
-    fraudFlag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null },
+    fraudFlag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null },
     // Story 6.39 (DL10) — why the approval waits for the membership check, and may this viewer record one: NON-PII.
     membershipCheckGate: {
       available: true,

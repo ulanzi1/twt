@@ -1,5 +1,5 @@
 -- Migration 0250 — the text when a claim is closed because the member was found ALIVE (Story 6.22f, Task 3.1; DL5 A;
--- Trustee-ratified `2026-11-21-478` Q8 (a) A; author-commit `2026-12-25-635`).
+-- Trustee-ratified `2026-11-21-477` Q8 (a) A; author-commit `2026-12-25-635`).
 --
 -- `claim_suspicion_notices` (0151 / 0155) carries it as a FOURTH purpose, `closed_member_alive`: once per claim, EVER (the existing
 -- UNIQUE), the same outcomes, the same finished-row trigger, the same grants and RLS. ⛔ New column, ⛔ new table, ⛔ new outcome.

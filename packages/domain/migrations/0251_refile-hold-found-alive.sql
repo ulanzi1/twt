@@ -1,5 +1,5 @@
 -- Migration 0251 — the HOLD on a new claim for a member found alive (Story 6.22f, Task 4.1; DL6 A, H3; Trustee-ratified
--- `2026-11-21-478` Q8 (c) B; author-commit `2026-12-25-635`).
+-- `2026-11-21-477` Q8 (c) B; author-commit `2026-12-25-635`).
 --
 -- `claim_refile_confirmations` (0133) gains a SECOND key: a row now lets ONE new claim through either because an earlier claim was closed
 -- for no response (`closure_id`, `-254`) or because the member was found alive and innocent on an earlier claim (`found_step_id` — the

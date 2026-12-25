@@ -53,7 +53,7 @@ function errorMessage(error: unknown): string | undefined {
   }
   // ⭐ Story 6.22f (DL4) — the approval waits for the claim's fraud flag (⛔ never a refusal, ⛔ a raw code).
   if (error instanceof ApiError && error.code.endsWith('.fraud_flag_closure_required')) {
-    return fraudFlagClosureRequiredMessage();
+    return fraudFlagClosureRequiredMessage(error);
   }
   // ⭐ Story 6.24a (RF5) — the FINAL approval waits for another claim's suspicion appeal (⛔ never a refusal).
   if (error instanceof ApiError && error.code.endsWith('.suspicion_appeal_pending')) {

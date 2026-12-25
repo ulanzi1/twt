@@ -6,7 +6,7 @@
 
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { FraudInvestigationResponse, MemberSearchResultItem } from '@twt/contracts';
+import { CORRECTION_CLOSURE_NOTE_MAX_CHARS, RefileConfirmationRequest, type FraudInvestigationResponse, type MemberSearchResultItem } from '@twt/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as api from '../src/api/client.js';
@@ -108,21 +108,69 @@ describe('the District Admin lets one new claim through (H6)', () => {
     expect(screen.queryByTestId('refile-hold')).toBeNull();
   });
 
-  it.each(Object.entries(t.refusal))('`%s` is said in words, ⛔ the code', async (code, words) => {
+  // ⛔ Built from the copy map (a code the route answers and the map lacks would lose its leg — CR2-P16): the six codes
+  // `claims.refile-confirmation.handlers.ts` answers with, and the display-name refusal, WRITTEN OUT.
+  it.each([
+    ['refile_confirmation.already_confirmed', 409],
+    ['refile_confirmation.not_most_recent', 409],
+    ['refile_confirmation.district_admin_only', 409],
+    ['refile_confirmation.role_not_recordable', 403],
+    ['refile_confirmation.not_closed', 409],
+    ['refile_confirmation.not_found', 404],
+    ['admin.display_name_missing', 409],
+  ] as const)('`%s` (its own status, %s) is said in words, ⛔ the code, ⛔ the generic line', async (code, status) => {
     await openPanel(held());
     mocked.getFraudInvestigation.mockResolvedValue(held());
-    mocked.recordRefileConfirmation.mockRejectedValueOnce(new ApiError(409, code, 'server words'));
+    mocked.recordRefileConfirmation.mockRejectedValueOnce(new ApiError(status, code, 'server words'));
     release();
-    expect(await screen.findByTestId('refile-hold-refused')).toHaveTextContent(words);
+    const refused = await screen.findByTestId('refile-hold-refused');
+    expect(Object.prototype.hasOwnProperty.call(t.refusal, code), code).toBe(true);
+    expect(refused).toHaveTextContent(t.refusal[code]!);
+    expect(refused).not.toHaveTextContent(t.generic);
     expect(document.body.textContent).not.toContain(code);
+  });
+
+  it('the copy map names ⛔ code the route does not answer (the list above is the whole of it)', () => {
+    expect(Object.keys(t.refusal)).toHaveLength(7);
+  });
+
+  it('⭐ the note takes what the ROUTE takes — its own cap, ⛔ the investigation notes\' 2,000 (CR2-P4)', async () => {
+    await openPanel(held());
+    const cap = Number(screen.getByTestId('refile-hold-note').getAttribute('maxlength'));
+    expect(cap).toBe(CORRECTION_CLOSURE_NOTE_MAX_CHARS);
+    // The route's OWN schema, at the cap and one past it — ⛔ a constant compared with itself.
+    expect(RefileConfirmationRequest.safeParse({ note: 'x'.repeat(cap) }).success).toBe(true);
+    expect(RefileConfirmationRequest.safeParse({ note: 'x'.repeat(cap + 1) }).success).toBe(false);
+  });
+
+  it('⭐ a SECOND release from the same panel, in the same words, takes the focus again (family 13 (d); CR2-P11)', async () => {
+    await openPanel(held());
+    mocked.recordRefileConfirmation.mockResolvedValue({ confirmation_id: CLAIM, closed_claim_case_id: CLAIM, via: 'district_admin' });
+    // The release is used up by a filing before the refresh: the form is offered again.
+    mocked.getFraudInvestigation.mockResolvedValue(held());
+    release();
+    const status = screen.getByTestId('fraud-finding-status');
+    await waitFor(() => expect(status).toHaveFocus());
+    await waitFor(() => expect(screen.getByTestId('refile-hold-form')).toBeEnabled());
+    const note = screen.getByTestId('refile-hold-note');
+    note.focus();
+    expect(note).toHaveFocus();
+    release('A second claim, a second reason.');
+    await waitFor(() => expect(mocked.recordRefileConfirmation).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(status).toHaveFocus());
+    expect(status).toHaveTextContent(t.done);
   });
 
   it('a lost response: the refresh — ⛔ a blind re-send — says one is waiting, and ⛔ "could not be recorded" beside it', async () => {
     await openPanel(held());
     mocked.getFraudInvestigation.mockResolvedValue(held({ waiting: true }));
     mocked.recordRefileConfirmation.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const waiting = screen.getByTestId('refile-hold-waiting');
+    // Mounted and EMPTY before: what lands in it is a change a screen reader hears (family 13 (d), CR2-P10).
+    expect(waiting).toHaveAttribute('role', 'status');
+    expect(waiting).toBeEmptyDOMElement();
     release();
-    expect(await screen.findByTestId('refile-hold-waiting')).toBeInTheDocument();
+    await waitFor(() => expect(waiting).toHaveTextContent(t.waiting));
     expect(screen.queryByTestId('refile-hold-refused')).toBeNull();
     expect(mocked.recordRefileConfirmation).toHaveBeenCalledTimes(1);
   });
@@ -163,6 +211,20 @@ describe('the helpline operator\'s card, by the 409\'s reason (AC11)', () => {
     await user.click(screen.getByTestId('helpline-submit-intake'));
     await screen.findByTestId('helpline-intake-result');
     expect(screen.queryByTestId('refile-held-card')).toBeNull();
+  });
+
+  // Review round 3 WITHDREW round 2's CR2-P14 (the card cleared when a new attempt starts): an attempt that fails for another
+  // reason does not say whether the claim is still held, and the card is where the operator reads the claim id to pass on.
+  it('⭐ an attempt that fails for ANOTHER reason keeps the card and its claim id — it does not say the hold is over', async () => {
+    mocked.initiateHelplineClaim.mockRejectedValueOnce(refusal({ closed_claim_case_id: CLAIM, reason: 'member_found_alive' }));
+    const user = userEvent.setup();
+    renderWithClient(<HelplineClaimPage pariwarId={PARIWAR} />);
+    await file(user);
+    await screen.findByTestId('refile-held-card');
+    mocked.initiateHelplineClaim.mockRejectedValueOnce(new ApiError(500, 'http.internal', 'x'));
+    await user.click(screen.getByTestId('helpline-submit-intake'));
+    await waitFor(() => expect(mocked.initiateHelplineClaim).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('refile-held-announce')).toHaveTextContent(CLAIM);
   });
 
   it('closed for no response (⛔ `reason`): the 6.19c card and its form, unchanged', async () => {

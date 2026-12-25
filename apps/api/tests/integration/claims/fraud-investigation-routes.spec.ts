@@ -288,6 +288,69 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
     });
   });
 
+  describe('Review round 2, CR2-D1 — the wait says WHO can end it', () => {
+    const errOf = (res: { json(): unknown }) => (res.json() as Json).error as { code: string; message: string; details: Json };
+    const daApprove = (da: Staff, w: World) =>
+      da.client.inject({ method: 'POST', url: `${claimUrl(w)}/verifier-decision`, payload: { outcome: 'approved', reason_code: 'r5_d_natural_death', rationale: 'Confirmed in person.' } });
+    const paVote = (pa: Staff, w: World) =>
+      pa.client.inject({ method: 'POST', url: `/api/v1/p/${w.pariwarId}/admin/cycle-freeze/decision`, payload: { claim_case_id: w.claimCaseId, action: 'approve' } });
+
+    it('⭐ the district\'s ONLY District Admin raised the doubt ⇒ the 409 names the Pariwar Admin and the Super Admin; opened again by them ⇒ it says when, on the Indian calendar', async () => {
+      const w = await approvableWorld();
+      const only = await staff(w, ['helpline_operator', 'district_admin']);
+      expect((await flagOf(only, w)).statusCode).toBe(201);
+      const held = await daApprove(only, w);
+      expect(held.statusCode, held.body).toBe(409);
+      expect(errOf(held)).toMatchObject({
+        code: 'verifier_decision.fraud_flag_closure_required',
+        message: 'Waiting — the only District Admin for this district raised the doubt. The Pariwar Admin or the Super Admin must confirm the death is real, or the Super Admin must record a finding.',
+        details: { reason: 'flag_open_no_district_admin' },
+      });
+      expect(errOf(held).details).not.toHaveProperty('reopened_at');
+      expect(held.body).not.toContain('a District Admin must record a finding');
+
+      // The Pariwar Admin confirms (DL10); the District Admin approves; then THEY open the doubt again — and may ⛔ confirm it.
+      const pa = await staff(w, ['pariwar_admin']);
+      await stepUp(pa, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect((await closeOf(pa, w)).statusCode).toBe(201);
+      const approved = await daApprove(only, w);
+      expect(approved.statusCode, approved.body).toBe(201);
+      await stepUp(only, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
+      expect((await reopenOf(only, w)).statusCode).toBe(201);
+      const heldVote = await paVote(pa, w);
+      expect(heldVote.statusCode, heldVote.body).toBe(409);
+      const again = errOf(heldVote);
+      expect(again).toMatchObject({ code: 'cycle_freeze.fraud_flag_closure_required', details: { reason: 'flag_open_no_district_admin', reopened_at: expect.any(String) } });
+      const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(String(again.details.reopened_at)));
+      expect(again.message).toBe(
+        `Waiting — the doubt was opened again on ${day}. This district’s only District Admin cannot confirm the death, so the Pariwar Admin or the Super Admin must confirm it again, or a finding must be recorded.`,
+      );
+    });
+
+    it('the CONTROL — a helpline flag in a district with a District Admin: the first line, and after a re-open the opened-again line', async () => {
+      const w = await approvableWorld();
+      expect((await flagOf(await staff(w, ['helpline_operator']), w)).statusCode).toBe(201);
+      const da = await staff(w, ['district_admin']);
+      const held = await daApprove(da, w);
+      expect(errOf(held)).toMatchObject({
+        code: 'verifier_decision.fraud_flag_closure_required',
+        message: 'Waiting — a District Admin must record a finding or confirm the death is real.',
+        details: { reason: 'flag_open' },
+      });
+      await stepUp(da, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect((await closeOf(da, w)).statusCode).toBe(201);
+      expect((await daApprove(da, w)).statusCode).toBe(201);
+      const da2 = await staff(w, ['district_admin']);
+      await stepUp(da2, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
+      expect((await reopenOf(da2, w)).statusCode).toBe(201);
+      const heldVote = errOf(await paVote(await staff(w, ['pariwar_admin']), w));
+      expect(heldVote.details).toMatchObject({ reason: 'flag_open', reopened_at: expect.any(String) });
+      // The day is built with the formatter's own call, ⛔ a pattern: a month's short form is the runtime's ("Sept" has four letters).
+      const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(String(heldVote.details.reopened_at)));
+      expect(heldVote.message).toBe(`Waiting — the doubt was opened again on ${day}. A District Admin must record a finding, or the death must be confirmed again.`);
+    });
+  });
+
   describe('AC4 — the finding', () => {
     it('step-up first (⛔ written without it); un-flagged ⇒ 409; ⛔ proof of life / ⛔ note ⇒ 400; the flagger (one person with BOTH roles) ⇒ 409', async () => {
       const w = await world();
@@ -948,7 +1011,7 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       expect(await viewerOf(await staff(w, ['district_admin']), w)).toMatchObject({ can_record_finding: true, can_close_flag: false, close_blocked: null, can_reopen: true, reopen_blocked: null });
     });
 
-    it('AC4 — each refusal is a typed 409, audited, ⛔ written: ⛔ flag, ⛔ certificate, the flagger (one PERSON holding both roles), a second close, after a finding', async () => {
+    it('AC4 — each refusal is a typed 409, audited, ⛔ written: ⛔ flag, ⛔ certificate, the flagger (one PERSON holding both roles), after a finding', async () => {
       const bare = await world();
       const da = await staff(bare, ['district_admin']);
       await stepUp(da, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
@@ -1016,18 +1079,71 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
 
     it('⭐ DL10 — the Pariwar Admin reads ⛔ any other claim: not a helpline-flagged one, not an unflagged one (403, audited; ⛔ who flagged on the wire)', async () => {
       const flaggedByHelpline = await approvableWorld();
-      expect((await flagOf(await staff(flaggedByHelpline, ['helpline_operator']), flaggedByHelpline)).statusCode).toBe(201);
+      expect((await flagOf(await staff(flaggedByHelpline, ['helpline_operator'], flaggedByHelpline.district, 'Named Helpline Flagger'), flaggedByHelpline)).statusCode).toBe(201);
       const unflagged = await approvableWorld();
       for (const w of [flaggedByHelpline, unflagged]) {
         const da = await staff(w, ['district_admin'], w.district, 'Named District Admin');
         const pa = await staff(w, ['pariwar_admin']);
         const refused = await pa.client.inject({ method: 'GET', url: consoleUrl(w) });
         expect([refused.statusCode, errCode(refused)], refused.body).toEqual([403, 'authz.forbidden']);
-        expect(refused.body).not.toContain('helpline_operator');
+        expect(refused.body).not.toContain('Named Helpline Flagger');
         expect(td.auditSink.ofType('authz.denied').filter((e) => e.actorId === pa.userId)).toHaveLength(1);
         // The CONTROL — the district's own District Admin reads it.
         expect((await da.client.inject({ method: 'GET', url: consoleUrl(w) })).statusCode).toBe(200);
       }
+    });
+
+    it('⭐ CR2-P1 — a doubt someone ELSE ended is ⛔ the Pariwar Admin\'s to read (the district\'s only District Admin raised it); the Super Admin closes where they did ⛔ flag (AC5a); a second close is `already_closed`', async () => {
+      const w = await approvableWorld();
+      const flagger = await staff(w, ['helpline_operator', 'district_admin'], w.district, 'Named Flagger');
+      expect((await flagOf(flagger, w)).statusCode).toBe(201);
+      const pa = await staff(w, ['pariwar_admin']);
+      const readOf = () => pa.client.inject({ method: 'GET', url: consoleUrl(w) });
+      // The CONTROL — while the flag is OPEN the claim is theirs to close, so theirs to read.
+      expect((await readOf()).statusCode).toBe(200);
+      const sa = await staff(w, ['super_admin'], w.district, 'Named Super Admin');
+      await stepUp(sa, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      const closed = await closeOf(sa, w);
+      expect(closed.statusCode, closed.body).toBe(201);
+      expect(await stepRows(w.claimCaseId)).toEqual(['flagged', 'death_confirmed']);
+      // The district still has ONE District Admin, who raised the doubt — but the flag is ⛔ open any more.
+      const refused = await readOf();
+      expect([refused.statusCode, errCode(refused)], refused.body).toEqual([403, 'authz.forbidden']);
+      expect(refused.body).not.toContain('Named Flagger');
+      expect(refused.body).not.toContain('Named Super Admin');
+      // Their close on THIS claim still says where it stands — it was theirs to close while the doubt was open, and "already
+      // confirmed" is the true answer to a stale row (review round 3: a choice, recorded as `6.22f-CR3-W1`).
+      await stepUp(pa, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect(errCode(await closeOf(pa, w))).toBe('fraud_investigation.already_closed');
+      // Once the district has a second District Admin the claim is ⛔ theirs at all, and the answer is ONLY that (CR2-P2).
+      await staff(w, ['district_admin']);
+      expect(errCode(await closeOf(pa, w))).toBe('fraud_investigation.district_admin_available');
+      // A holder is told it is closed (the route's `already_closed`).
+      const da = await staff(w, ['district_admin']);
+      await stepUp(da, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      const again = await closeOf(da, w);
+      expect([again.statusCode, errCode(again)]).toEqual([409, 'fraud_investigation.already_closed']);
+      expect(await stepRows(w.claimCaseId)).toEqual(['flagged', 'death_confirmed']);
+    });
+
+    it('⭐ RB4\'s twin (family 8) — the close and the re-open by an actor with ⛔ display name: 409 `admin.display_name_missing`, a `_rejected` audit, ⛔ a step', async () => {
+      const w = await approvableWorld();
+      expect((await flagOf(await staff(w, ['helpline_operator']), w)).statusCode).toBe(201);
+      const nameless = await staff(w, ['district_admin'], w.district, null);
+      await stepUp(nameless, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      const close = await closeOf(nameless, w);
+      expect([close.statusCode, errCode(close)]).toEqual([409, 'admin.display_name_missing']);
+      expect(reasonsOf('admin_claim.fraud_flag_close_rejected', w)).toEqual(['missing_display']);
+      expect(await stepRows(w.claimCaseId)).toEqual(['flagged']);
+      // The CONTROL — a NAMED District Admin closes the same claim; the nameless one may then ⛔ open it again either.
+      const named = await staff(w, ['district_admin']);
+      await stepUp(named, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect((await closeOf(named, w)).statusCode).toBe(201);
+      await stepUp(nameless, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
+      const reopen = await reopenOf(nameless, w);
+      expect([reopen.statusCode, errCode(reopen)]).toEqual([409, 'admin.display_name_missing']);
+      expect(reasonsOf('admin_claim.fraud_flag_reopen_rejected', w)).toEqual(['missing_display']);
+      expect(await stepRows(w.claimCaseId)).toEqual(['flagged', 'death_confirmed']);
     });
 
     it('⭐ a Pariwar Admin LOOKS BACK at the death they confirmed — listed and readable after a second District Admin arrives; ⛔ another Pariwar Admin', async () => {

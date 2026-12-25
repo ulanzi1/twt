@@ -7,7 +7,7 @@
 //     auto-derived key) records ⛔ no confirmation — `-254` names the District Admin or the helpline — 403
 //     `refile_confirmation.role_not_recordable`.
 //   · ⭐ Story 6.22f (H4, H7) — the SAME route lets one new claim through for a member FOUND ALIVE on this claim: a District Admin only
-//     (`-478` Q8 (c) B); the helpline ⇒ 409 `refile_confirmation.district_admin_only`. The WRITER decides which of the two it records.
+//     (`-477` Q8 (c) B); the helpline ⇒ 409 `refile_confirmation.district_admin_only`. The WRITER decides which of the two it records.
 // The note is Tier-1 (`claim_refile_confirmation`); the audit line names the CLOSED claim and carries ⛔ no note.
 // ⭐ Story 6.24a (`-261` D4 B) keeps a suspicion refusal's new claim apart at the convergence candidate; the guard still
 // keys on the closures row, ⛔ never on `denied_no_appeal`, and FQ5's `closed` claim writes ⛔ no closures row (see

@@ -39,13 +39,16 @@ import { fraudInvestigationEn as t, verifierConsoleEn } from './i18n-en.js';
 const OUTCOMES = ['innocent', 'guilty'] as const;
 const ALIVE = ['in_person', 'video_call', 'ground_inspection'] as const;
 
-/** An approved or settled claim is COMMITTED: a finding is recorded but does not stop it (N5, DL3 step 6). */
 const FOUND_STEPS: ReadonlySet<string> = new Set(['found_innocent', 'found_guilty']);
 const CLOSED_STEPS: ReadonlySet<string> = new Set(['death_confirmed', 'death_reconfirmed']);
 
+/** An approved or settled claim is COMMITTED: a finding is recorded but does not stop it (N5, DL3 step 6). */
 const COMMITTED_STATES: ReadonlySet<string> = new Set(['approved', 'settled']);
-/** A claim in one of these is awaiting ⛔ approval (the domain's `FRAUD_FLAG_NOT_REOPENABLE_STATES`). */
-const NOT_AWAITING_APPROVAL_STATES: ReadonlySet<string> = new Set(['approved', 'settled', 'denied', 'closed']);
+/**
+ * A claim in one of these is awaiting ⛔ approval. The domain's `FRAUD_FLAG_NOT_REOPENABLE_STATES`, written out (the admin app does
+ * ⛔ import the domain); `fraud-flag-close-and-reopen.test.tsx` holds the two lists together.
+ */
+export const NOT_AWAITING_APPROVAL_STATES: ReadonlySet<string> = new Set(['approved', 'settled', 'denied', 'closed']);
 
 function NoteText({ note }: { note: FraudInvestigationNote }): ReactElement {
   // A note is free text of up to 2,000 characters: keep its line breaks.
@@ -96,13 +99,19 @@ export function FraudInvestigationPanel({
   claimCaseId,
   onStepDone,
   onStepBusy,
+  rowLabel,
 }: {
   pariwarId: string;
   claimCaseId: string;
   /** A panel that lives in a work-list row: a close removes that row, so the LIST says it was done and takes the focus. */
   onStepDone?: (words: string) => void;
-  /** A close or re-open is in flight, held for a step-up, or waiting for its "check": the list keeps the row meanwhile. */
+  /**
+   * The list keeps this panel's row while this is `true`: the panel is OPEN (a refusal in words, a half-typed note — review round 2,
+   * CR2-P3), or a close / re-open is in flight, held for a step-up, or waiting for its "check".
+   */
   onStepBusy?: (busy: boolean) => void;
+  /** In a list of rows: what tells THIS row's disclosure from the next one's, for a screen reader (CR2-P13). */
+  rowLabel?: string;
 }): ReactElement {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -121,19 +130,21 @@ export function FraudInvestigationPanel({
   const [result, setResult] = useState<FraudFindingResponse | null>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
   // Story 6.22f — what the last close / re-open did, in words; and whether one of them is in flight or held.
-  const [stepDone, setStepDone] = useState<string | null>(null);
+  const [stepDone, setStepDone] = useState<{ readonly words: string } | null>(null);
   // … and the last release of the hold: it follows a finding, so it is the newer news.
-  const [releaseDone, setReleaseDone] = useState<string | null>(null);
+  const [releaseDone, setReleaseDone] = useState<{ readonly words: string } | null>(null);
   const [closeBusy, setCloseBusy] = useState(false);
   const [reopenBusy, setReopenBusy] = useState(false);
 
   const stepBusy = closeBusy || reopenBusy;
+  const keepRow = open || stepBusy;
   useEffect(() => {
-    onStepBusy?.(stepBusy);
+    onStepBusy?.(keepRow);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tells the list when it CHANGES; the callback's identity does not matter
-  }, [stepBusy]);
+  }, [keepRow]);
 
-  // The form that held the focus unmounts on success: move focus to the line that says what happened (family 13 (d)).
+  // The form that held the focus unmounts on success: move focus to the line that says what happened (family 13 (d)). The two
+  // step lines are OBJECTS: a second result in the same words is still a NEW result, and takes the focus again (CR2-P11).
   useEffect(() => {
     if (result !== null || stepDone !== null || releaseDone !== null) statusRef.current?.focus();
   }, [result, stepDone, releaseDone]);
@@ -194,6 +205,10 @@ export function FraudInvestigationPanel({
         type="button"
         className="text-sm underline"
         aria-expanded={open}
+        aria-label={rowLabel === undefined ? undefined : `${open ? t.hide : t.show} — ${t.heading}: ${rowLabel}`}
+        // Hiding UNMOUNTS the close and re-open forms: a step in flight, held for a step-up or waiting for its "check" would lose
+        // its step id and its answer (CR2-P6). The finding form keeps its state in this component, so it needs ⛔ this.
+        disabled={open && stepBusy}
         data-testid="fraud-investigation-disclosure"
         onClick={() => {
           // ⭐ Closing FORGETS the decrypted notes; a reopen is a fresh, audited look.
@@ -209,13 +224,16 @@ export function FraudInvestigationPanel({
       ) : !data ? (
         // Only when there is NOTHING to show: a failed refresh with data in hand keeps the data (below).
         <p role="alert" data-testid="fraud-investigation-error">
-          {t.loadError}
+          {/* A 403 (the claim is ⛔ this viewer's any more — a stale work-list row) is ⛔ "just now": a retry cannot succeed (CR2-P12). */}
+          {read.error instanceof ApiError && read.error.status === 403 ? t.refusalForbidden : t.loadError}
         </p>
       ) : (
         <div className="mt-2 flex flex-col gap-3 text-sm">
           {read.isError ? (
             <p role="alert" className="text-xs" data-testid="fraud-investigation-refresh-error">
-              {t.refreshError}
+              {/* A 403 on the refresh: the claim is ⛔ this viewer's any more (someone else settled the doubt) — ⛔ "just now", and
+                  what is shown below is how it stood when they last could read it (review round 3, CR3-P3). */}
+              {read.error instanceof ApiError && read.error.status === 403 ? t.refusalForbidden : t.refreshError}
             </p>
           ) : null}
           {data.steps.length === 0 ? <p data-testid="fraud-investigation-not-flagged">{t.notFlagged}</p> : null}
@@ -239,7 +257,10 @@ export function FraudInvestigationPanel({
             ))}
           </ol>
           {flag && data.viewer.is_flagger && flagOpen ? <p data-testid="fraud-investigation-you-flagged">{t.youFlagged}</p> : null}
-          {data.viewer.is_reopener && flagOpen ? <p data-testid="fraud-investigation-you-reopened">{t.youReopened}</p> : null}
+          {/* The second sentence ("You can still record a finding.") is ⛔ true for a re-opener who ALSO flagged the claim (CR2-P8). */}
+          {data.viewer.is_reopener && flagOpen ? (
+            <p data-testid="fraud-investigation-you-reopened">{data.viewer.can_record_finding ? t.youReopened : t.youReopenedNoFinding}</p>
+          ) : null}
           <FraudFlagStepForm
             act="close"
             pariwarId={pariwarId}
@@ -247,10 +268,11 @@ export function FraudInvestigationPanel({
             offered={data.viewer.can_close_flag}
             recorded={lastClose !== undefined && !flagOpen}
             intro={NOT_AWAITING_APPROVAL_STATES.has(data.claim_state) ? t.close.introNotAwaiting : t.close.intro}
+            doneWordsFor={(state) => (NOT_AWAITING_APPROVAL_STATES.has(state) ? t.close.doneNotAwaiting : t.close.done)}
             blockedReason={data.viewer.close_blocked === null ? null : t.close.blocked[data.viewer.close_blocked]!}
             locked={findingBusy || reopenBusy}
             onBusy={setCloseBusy}
-            onDone={onStepDone ?? setStepDone}
+            onDone={onStepDone ?? ((words) => setStepDone({ words }))}
           />
           <FraudFlagStepForm
             act="reopen"
@@ -262,7 +284,7 @@ export function FraudInvestigationPanel({
             blockedReason={null}
             locked={findingBusy || closeBusy}
             onBusy={setReopenBusy}
-            onDone={onStepDone ?? setStepDone}
+            onDone={onStepDone ?? ((words) => setStepDone({ words }))}
           />
           {data.viewer.reopen_blocked !== null ? (
             <p className="text-xs" data-testid="fraud-investigation-reopen-blocked">
@@ -274,7 +296,7 @@ export function FraudInvestigationPanel({
             claimCaseId={claimCaseId}
             canRelease={data.viewer.can_release_hold}
             waiting={data.refile_hold?.open_confirmation ?? false}
-            onDone={setReleaseDone}
+            onDone={(words) => setReleaseDone({ words })}
           />
           {data.viewer.can_record_finding && result === null ? (
             <fieldset className="flex flex-col gap-2 rounded border p-3" data-testid="fraud-finding-form" disabled={formLocked}>
@@ -397,7 +419,7 @@ export function FraudInvestigationPanel({
       )}
       {/* Always mounted, so a screen reader hears the outcome when it lands (6.38 R4 P1); it takes focus on success (the form unmounts). */}
       <p role="status" tabIndex={-1} ref={statusRef} className="text-sm" data-testid="fraud-finding-status">
-        {releaseDone ?? (result !== null ? resultWords(result) : (stepDone ?? ''))}
+        {releaseDone?.words ?? (result !== null ? resultWords(result) : (stepDone?.words ?? ''))}
       </p>
     </section>
   );

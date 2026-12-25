@@ -14,7 +14,7 @@
 // `closed` is in `CLAIM_TERMINAL_STATES`, so `mostRecentTerminalClaim` / `hasLiveClaim` see it; a closed claim has ⛔ no
 // closures row ⇒ when it is the death's most recent terminal claim, this arm lets the death re-file freely.
 //
-// ⭐ THE SECOND ARM — Story 6.22f (`2026-11-21-478` Q8 (c) B; DL6 A, rules H1–H8): a member FOUND ALIVE AND INNOCENT on an earlier claim.
+// ⭐ THE SECOND ARM — Story 6.22f (`2026-11-21-477` Q8 (c) B; DL6 A, rules H1–H8): a member FOUND ALIVE AND INNOCENT on an earlier claim.
 // EVERY new claim for them is held until a DISTRICT ADMIN lets ONE through (⛔ the helpline — N7):
 //   · H1 — the key is F, the claim of the LATEST committed `found_innocent` STEP (`acted_at`, then `step_id`), whatever F's own state.
 //     Read under the intake key the mint holds; the finding's writer takes the same key FIRST, so a racing finding is seen or ⛔ there.

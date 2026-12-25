@@ -44,6 +44,7 @@ import { listStandingDeathReports, type StandingDeathReport } from './death-repo
 import { ClaimNomineeFindingRefusedError, FraudInvestigationRefusedError, type FraudInvestigationRefusalReason } from './errors.js';
 import type { ClaimEventActor } from './events.js';
 import {
+  FRAUD_FLAG_NOT_REOPENABLE_STATES,
   fraudInvestigationStatus,
   isClosedStep,
   isFoundStep,
@@ -569,9 +570,10 @@ export interface CloseFraudFlagInput extends EndStepInput {
  * ⭐ DL3 / DL10 — close the flag as "the death is real" (`2026-11-21-480` F1 A; `2026-12-25-637` Q2): the claim's approvals no longer wait
  * on it. Writes ONE step (`death_confirmed`; after a re-open, `death_reconfirmed`) and the `claim.fraud_flag_closed` annotation in one
  * transaction, under the claim's row lock only (like the flag — G2). Allowed in ANY claim state; it changes none, and it is ⛔ a
- * finding (N2). Refusals, in order: `claim_not_found` · a replay under the same step id by the same actor RETURNS · `not_flagged` ·
+ * finding (N2). Refusals, in order: `claim_not_found` · a replay under the same step id by the same actor RETURNS ·
+ * `district_admin_available` (a Pariwar Admin only — FIRST, so the claims that are ⛔ theirs all answer alike) · `not_flagged` ·
  * `already_found` (a finding ends the investigation for good) · `already_closed` · `closer_is_flagger` · `closer_is_reopener` ·
- * `district_admin_available` · `certificate_not_accepted` · `inspection_not_complete`.
+ * `certificate_not_accepted` · `inspection_not_complete`.
  */
 export async function closeFraudFlagAsDeathConfirmed(client: pg.PoolClient, input: CloseFraudFlagInput): Promise<FraudFlagStepResult> {
   requireNoteAndDisplay(input.claimCaseId, input.noteCiphertext, input.actorDisplay);
@@ -586,6 +588,11 @@ export async function closeFraudFlagAsDeathConfirmed(client: pg.PoolClient, inpu
   const replay = await replayEndStep(db, input, row, steps, FRAUD_CLOSED_STEPS, 'claim.fraud_flag_closed');
   if (replay) return replay;
 
+  // DL10 FIRST for a Pariwar Admin (review round 2, CR2-P2): where the claim is ⛔ theirs to close, the answer is the SAME whatever
+  // the investigation's status — ⛔ "not flagged" / "already found" / "already closed" about a claim they may ⛔ read.
+  if (input.closingAs !== 'holder' && !(await readPariwarAdminMayClose(db, input.pariwarId, row.claimCaseId))) {
+    refuse('district_admin_available', 'a Pariwar Admin closes only where the only District Admin of the district raised the doubt');
+  }
   const status = fraudInvestigationStatus(steps.map((s) => s.step));
   if (status === 'none') refuse('not_flagged', 'there is no flag to close');
   if (status === 'found') refuse('already_found', 'the investigation ended with a finding');
@@ -593,17 +600,14 @@ export async function closeFraudFlagAsDeathConfirmed(client: pg.PoolClient, inpu
   const did = (step: FraudInvestigationStep) => steps.some((s) => s.step === step && sameId(s.actorId, input.actorId));
   if (did('flagged')) refuse('closer_is_flagger', 'a different person must close the flag');
   if (did('reopened')) refuse('closer_is_reopener', 'the person who opened the doubt again cannot close it');
-  if (input.closingAs !== 'holder' && !(await readPariwarAdminMayClose(db, input.pariwarId, row.claimCaseId))) {
-    refuse('district_admin_available', 'a Pariwar Admin closes only where the only District Admin of the district raised the doubt');
-  }
   const blocker = await readFraudFlagCloseBlocker(db, input.pariwarId, row.claimCaseId);
   if (blocker !== null) refuse(blocker, 'the death is confirmed only on an accepted certificate and a complete inspection');
 
   return writeEndStep(client, db, input, row, status === 'reopened' ? 'death_reconfirmed' : 'death_confirmed');
 }
 
-/** The states a claim is ⛔ awaiting approval in (`-639` rule 3). `state_trustee_approved` still awaits the cycle's commit ⇒ ⛔ here. */
-export const FRAUD_FLAG_NOT_REOPENABLE_STATES = ['approved', 'settled', 'denied', 'closed'] as const;
+// The states a claim is ⛔ awaiting approval in (`-639` rule 3) are ONE list, `FRAUD_FLAG_NOT_REOPENABLE_STATES`, in the leaf
+// (`fraud-flag-approval.ts`): the approvers' line reads it too (review round 2, CR2-D1).
 
 /**
  * ⭐ DL12 (`2026-12-25-639`) — open a doubt closed as "the death is real" again, ONCE, so the claim waits again. Writes the `reopened`

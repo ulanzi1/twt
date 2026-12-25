@@ -7,6 +7,10 @@
 //   · one act at a time; a close does ⛔ remove another District Admin's finding form, and ⛔ reads as a finding;
 //   · `<FraudFlagLine>`: the approved sentences, word for word; the helpline's two new statuses.
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,7 +25,9 @@ import {
 import * as api from '../src/api/client.js';
 import { ApiError } from '../src/api/client.js';
 import { FraudFlagLine, fraudFlagBlockedReason } from '../src/modules/claim-verification/FraudFlagLine.js';
-import { FraudInvestigationPanel } from '../src/modules/claim-verification/FraudInvestigationPanel.js';
+import { FraudFlagStepForm } from '../src/modules/claim-verification/FraudFlagStepForm.js';
+import { fraudFlagClosureRequiredMessage } from '../src/modules/claim-verification/nominee-errors.js';
+import { FraudInvestigationPanel, NOT_AWAITING_APPROVAL_STATES } from '../src/modules/claim-verification/FraudInvestigationPanel.js';
 import { fraudInvestigationEn as t } from '../src/modules/claim-verification/i18n-en.js';
 import { resolveEn } from '../src/modules/helpline-claims/i18n-en.js';
 import { stepUpEn } from '../src/modules/workplaces/i18n-en.js';
@@ -146,6 +152,11 @@ describe('the close — "Confirm the death is real" (AC4)', () => {
     expect(screen.queryByTestId('fraud-flag-close-form')).toBeNull();
     // ⛔ "could not be recorded" under a history that shows the step; the check stays.
     expect(screen.queryByTestId('fraud-flag-close-refused')).toBeNull();
+    // … and the alert that went is ⛔ the last thing heard: the check's help lands in a live region (family 13 (d), CR2-P10).
+    const said = screen.getByTestId('fraud-flag-close-check-said');
+    expect(said).toHaveAttribute('role', 'status');
+    expect(said).toHaveTextContent(t.stepCheckHelp);
+    expect(within(screen.getByTestId('fraud-flag-close-check')).getAllByText(t.stepCheckHelp)).toHaveLength(1); // ⛔ said twice on screen
     fireEvent.click(screen.getByTestId('fraud-flag-close-check-button'));
     await waitFor(() => expect(screen.getByTestId('fraud-finding-status')).toHaveTextContent(t.stepReplayed));
     const [first, second] = mocked.postFraudFlagClose.mock.calls.map((c) => c[2]);
@@ -160,6 +171,134 @@ describe('the close — "Confirm the death is real" (AC4)', () => {
     await waitFor(() => expect(mocked.getFraudInvestigation).toHaveBeenCalledTimes(2));
     expect(screen.getByTestId('fraud-flag-close-refused')).toHaveTextContent(t.stepGeneric);
     expect(screen.getByTestId('fraud-flag-close-check-button')).toBeInTheDocument();
+    // The live region is there and EMPTY (the alert is what was heard); the help is plain text beside the button.
+    expect(screen.getByTestId('fraud-flag-close-check-said')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('fraud-flag-close-check')).toHaveTextContent(t.stepCheckHelp);
+  });
+
+  it.each([
+    [400, 'http.validation'],
+    [429, 'rate_limit.exceeded'],
+    [409, 'some.code_this_form_does_not_know'],
+  ] as const)('⭐ a %s with ⛔ words of its own was answered BEFORE a write: the generic line, ⛔ check, and the form stays as typed (CR2-P7)', async (status, code) => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true, can_record_finding: true }));
+    mocked.postFraudFlagClose.mockRejectedValueOnce(new ApiError(status, code, 'x'));
+    write('close', 'A note that took a while to write.');
+    expect(await screen.findByTestId('fraud-flag-close-refused')).toHaveTextContent(t.stepGeneric);
+    await waitFor(() => expect(mocked.getFraudInvestigation).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('fraud-flag-close-check')).toBeNull();
+    expect(screen.getByTestId('fraud-flag-close-form')).toBeEnabled();
+    expect(screen.getByTestId('fraud-flag-close-note')).toHaveValue('A note that took a while to write.');
+    expect(screen.getByTestId('fraud-finding-form')).toBeEnabled(); // ⛔ the other acts locked on a write that never was
+    expect(document.body.textContent).not.toContain(code);
+  });
+
+  it.each([408, 502] as const)('the CONTROL — a %s says ⛔ either way: it stays a lost response, with its check', async (status) => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    mocked.postFraudFlagClose.mockRejectedValueOnce(new ApiError(status, 'http.upstream', 'x'));
+    write('close');
+    expect(await screen.findByTestId('fraud-flag-close-check-button')).toBeInTheDocument();
+    expect(screen.getByTestId('fraud-flag-close-form')).toBeDisabled();
+  });
+
+  it.each([429, 401, 400] as const)('⭐ CR3-P1 — after a LOST response, a "check" answered %s keeps the check: the first send may have been written', async (status) => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    mocked.postFraudFlagClose
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockRejectedValueOnce(new ApiError(status, 'x.y', 'x'))
+      .mockResolvedValueOnce(closed({ replayed: true }));
+    // The refresh shows the step: the first send WAS written.
+    mocked.getFraudInvestigation.mockResolvedValue(investigation(CLOSED));
+    write('close');
+    fireEvent.click(await screen.findByTestId('fraud-flag-close-check-button'));
+    await waitFor(() => expect(mocked.postFraudFlagClose).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByTestId('fraud-flag-close-check-button')).toBeEnabled());
+    // ⛔ "could not be recorded" beside the recorded step, and the check is still there to learn what happened.
+    expect(screen.queryByTestId('fraud-flag-close-refused')).toBeNull();
+    fireEvent.click(screen.getByTestId('fraud-flag-close-check-button'));
+    await waitFor(() => expect(screen.getByTestId('fraud-finding-status')).toHaveTextContent(t.stepReplayed));
+    const sent = mocked.postFraudFlagClose.mock.calls.map((c) => c[2]);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(sent[2]).toEqual(sent[0]);
+  });
+
+  it('a form that goes away while busy tells its parent it is ⛔ busy any more (CR2-P6\'s other half)', async () => {
+    const onBusy = vi.fn();
+    mocked.postFraudFlagClose.mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'x'));
+    const view = renderWithClient(
+      <FraudFlagStepForm act="close" pariwarId="p1" claimCaseId={CLAIM} offered recorded={false} intro="" blockedReason={null} locked={false} onBusy={onBusy} onDone={() => undefined} />,
+    );
+    write('close');
+    await screen.findByTestId('fraud-flag-close-step-up');
+    expect(onBusy).toHaveBeenLastCalledWith(true);
+    view.unmount();
+    expect(onBusy).toHaveBeenLastCalledWith(false);
+  });
+
+  it('⭐ CR3-P2 — the done line follows the state the WRITE answered with, ⛔ the one the page read: refused meanwhile ⇒ the first sentence alone', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    mocked.postFraudFlagClose.mockResolvedValueOnce(closed({ claim_state: 'denied' }));
+    write('close');
+    await waitFor(() => expect(screen.getByTestId('fraud-finding-status').textContent).toBe('Recorded: the death is real.'));
+  });
+
+  it.each([
+    [403, t.refusalForbidden],
+    [500, t.refreshError],
+  ] as const)('CR3-P3 — a REFRESH answered %s with the steps still on screen: a 403 says they can no longer act here, ⛔ "just now"', async (status, words) => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    mocked.postFraudFlagClose.mockRejectedValueOnce(new ApiError(409, 'fraud_investigation.district_admin_available', 'x'));
+    mocked.getFraudInvestigation.mockRejectedValue(new ApiError(status, 'x.y', 'x'));
+    write('close');
+    expect((await screen.findByTestId('fraud-investigation-refresh-error')).textContent).toBe(words);
+    expect(screen.getByTestId('fraud-investigation-steps')).toBeInTheDocument();
+  });
+
+  it('⭐ while a close is held for its step-up the panel cannot be hidden — hiding would unmount the form and drop the step (CR2-P6)', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    const disclosure = screen.getByTestId('fraud-investigation-disclosure');
+    expect(disclosure).toBeEnabled();
+    mocked.postFraudFlagClose.mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'x'));
+    write('close');
+    await screen.findByTestId('fraud-flag-close-step-up');
+    expect(disclosure).toBeDisabled();
+    fireEvent.click(disclosure);
+    expect(screen.getByTestId('fraud-flag-close-step-up')).toBeInTheDocument();
+  });
+
+  it('a lost response keeps the panel open until its check has answered (CR2-P6)', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    mocked.postFraudFlagClose.mockRejectedValueOnce(new Error('network down')).mockResolvedValueOnce(closed({ replayed: true }));
+    mocked.getFraudInvestigation.mockResolvedValue(investigation(CLOSED));
+    write('close');
+    const check = await screen.findByTestId('fraud-flag-close-check-button');
+    expect(screen.getByTestId('fraud-investigation-disclosure')).toBeDisabled();
+    fireEvent.click(check);
+    await waitFor(() => expect(screen.getByTestId('fraud-finding-status')).toHaveTextContent(t.stepReplayed));
+    expect(screen.getByTestId('fraud-investigation-disclosure')).toBeEnabled();
+  });
+
+  it.each(['approved', 'settled', 'denied', 'closed'])('⭐ a `%s` claim was ⛔ waiting: once recorded, the done line is its first sentence ALONE (CR2-P9)', async (state) => {
+    await openPanel({ ...investigation(FLAGGED, { can_close_flag: true }), claim_state: state });
+    mocked.postFraudFlagClose.mockResolvedValueOnce(closed({ claim_state: state }));
+    write('close');
+    await waitFor(() => expect(screen.getByTestId('fraud-finding-status').textContent).toBe('Recorded: the death is real.'));
+  });
+
+  it('a claim still awaiting approval keeps both sentences of the done line', async () => {
+    await openPanel(investigation(FLAGGED, { can_close_flag: true }));
+    mocked.postFraudFlagClose.mockResolvedValueOnce(closed());
+    write('close');
+    await waitFor(() => expect(screen.getByTestId('fraud-finding-status').textContent).toBe('Recorded: the death is real. The claim no longer waits.'));
+  });
+
+  it('⭐ the admin\'s "not awaiting approval" states ARE the domain\'s `FRAUD_FLAG_NOT_REOPENABLE_STATES` (the admin app cannot import it — CR2-P16)', () => {
+    const source = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../packages/domain/src/claim/fraud-flag-approval.ts'), 'utf8');
+    const list = /export const FRAUD_FLAG_NOT_REOPENABLE_STATES = \[([^\]]+)\] as const;/.exec(source)?.[1];
+    expect(list).toBeDefined();
+    const domain = [...list!.matchAll(/'([a-z_0-9]+)'/g)].map((m) => m[1]!);
+    expect(domain.length).toBeGreaterThan(0);
+    expect([...NOT_AWAITING_APPROVAL_STATES].sort()).toEqual([...domain].sort());
   });
 
   it.each(['approved', 'settled', 'denied', 'closed'])('a `%s` claim is awaiting ⛔ approval: the first approved sentence ALONE', async (state) => {
@@ -207,6 +346,15 @@ describe('the one-time re-open (AC15; the words are approved — `2026-12-25-638
     expect(screen.queryByTestId('fraud-flag-close')).toBeNull();
   });
 
+  // ⚠ This sentence is the first half of an approved line shown ALONE (CR2-P8) — ⛔ read by BigDev in this place yet.
+  it('⭐ the ORIGINAL flagger who opened the doubt again may ⛔ record the finding — and is ⛔ told they can: the first sentence alone (CR2-P8)', async () => {
+    await openPanel(investigation([...CLOSED, step('reopened')], { is_flagger: true, is_reopener: true, can_record_finding: false }));
+    expect(screen.getByTestId('fraud-investigation-you-reopened').textContent).toBe('You opened this doubt again, so someone else must confirm the death is real.');
+    expect(screen.getByTestId('fraud-investigation-you-flagged')).toHaveTextContent(t.youFlagged);
+    expect(screen.queryByTestId('fraud-finding-form')).toBeNull();
+    expect(document.body.textContent).not.toContain('You can still record a finding');
+  });
+
   it('already opened again once — said word for word, ⛔ form; the finding form stays', async () => {
     await openPanel(investigation([...CLOSED, step('reopened'), step('death_reconfirmed')], { can_record_finding: true, reopen_blocked: 'already_reopened' }));
     expect(screen.getByTestId('fraud-investigation-reopen-blocked')).toHaveTextContent(
@@ -231,23 +379,57 @@ describe('every refusal has words (⛔ a raw code, ⛔ the generic line)', () =>
     }
   });
 
-  it('a typed refusal is shown and the panel refreshes; an edited note goes out under the same step', async () => {
+  it('a typed refusal is shown and the panel refreshes; a note edited after it goes out under the SAME step id', async () => {
     await openPanel(investigation(FLAGGED, { can_close_flag: true }));
     mocked.postFraudFlagClose.mockRejectedValue(new ApiError(409, 'fraud_investigation.district_admin_available', 'x'));
     write('close');
     expect(await screen.findByTestId('fraud-flag-close-refused')).toHaveTextContent(t.close.refusal['fraud_investigation.district_admin_available']!);
     await waitFor(() => expect(mocked.getFraudInvestigation).toHaveBeenCalledTimes(2));
+    write('close', 'I went to the house and met the family.');
+    await waitFor(() => expect(mocked.postFraudFlagClose).toHaveBeenCalledTimes(2));
+    const [first, second] = mocked.postFraudFlagClose.mock.calls.map((c) => c[2] as { step_id: string; note: string });
+    expect(second!.step_id).toBe(first!.step_id);
+    expect([first!.note, second!.note]).toEqual(['I went to the house.', 'I went to the house and met the family.']);
+  });
+
+  it.each([
+    [403, t.refusalForbidden],
+    [500, t.loadError],
+  ] as const)('a read answered %s: a 403 says a retry cannot succeed, anything else "just now" (CR2-P12)', async (status, words) => {
+    mocked.getFraudInvestigation.mockRejectedValue(new ApiError(status, 'x.y', 'x'));
+    renderWithClient(<FraudInvestigationPanel pariwarId="p1" claimCaseId={CLAIM} />);
+    fireEvent.click(screen.getByTestId('fraud-investigation-disclosure'));
+    expect((await screen.findByTestId('fraud-investigation-error')).textContent).toBe(words);
+  });
+
+  it('in a list of rows the disclosure is named for ITS row, and the name still starts with what is on the button (CR2-P13)', () => {
+    renderWithClient(<FraudInvestigationPanel pariwarId="p1" claimCaseId={CLAIM} rowLabel="Under review, Filed on 1 Oct 2026" />);
+    const button = screen.getByTestId('fraud-investigation-disclosure');
+    expect(button).toHaveAccessibleName(`${button.textContent} : Under review, Filed on 1 Oct 2026`.replace(' : ', ': '));
+  });
+
+  it('⛔ row ⇒ the button\'s own text is its name (the verifier console)', () => {
+    renderWithClient(<FraudInvestigationPanel pariwarId="p1" claimCaseId={CLAIM} />);
+    expect(screen.getByTestId('fraud-investigation-disclosure')).not.toHaveAttribute('aria-label');
   });
 });
 
 describe('<FraudFlagLine> — the approvers\' line (DL4; approved words)', () => {
   const flag = (over: Partial<Extract<FraudFlagHistory, { available: true }>> = {}): FraudFlagHistory => ({
-    available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, ...over,
+    available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null, ...over,
   });
   const cases: [string, FraudFlagHistory, string, boolean][] = [
-    ['open', flag({ status: 'flagged', flagged_at: AT }), 'Waiting — a District Admin must record a finding or confirm the death is real.', true],
+    ['open', flag({ status: 'flagged', flagged_at: AT, waits_on: 'district_admin' }), 'Waiting — a District Admin must record a finding or confirm the death is real.', true],
+    // Review round 2, CR2-D1 — the three lines approved on `2026-12-25-635`'s dated line (its 58–60), word for word.
+    ['open, on a claim that is ⛔ awaiting approval', flag({ status: 'flagged', flagged_at: AT, waits_on: 'nothing' }), 'Flagged by the helpline on 1 Oct 2026. The investigation is still open. This claim is not waiting for approval.', true],
+    ['open; the only District Admin raised the doubt', flag({ status: 'flagged', flagged_at: AT, waits_on: 'pariwar_admin_or_super_admin' }), 'Waiting — the only District Admin for this district raised the doubt. The Pariwar Admin or the Super Admin must confirm the death is real, or the Super Admin must record a finding.', true],
     [
-      'opened again', flag({ status: 'flagged', flagged_at: AT, reopened_at: CLOSED_AT }),
+      'opened again; the only District Admin cannot confirm', flag({ status: 'flagged', flagged_at: AT, reopened_at: CLOSED_AT, waits_on: 'pariwar_admin_or_super_admin' }),
+      'Waiting — the doubt was opened again on 4 Oct 2026. This district’s only District Admin cannot confirm the death, so the Pariwar Admin or the Super Admin must confirm it again, or a finding must be recorded.', true,
+    ],
+    ['opened again, on a claim that is ⛔ awaiting approval (it was refused meanwhile)', flag({ status: 'flagged', flagged_at: AT, reopened_at: CLOSED_AT, waits_on: 'nothing' }), 'Flagged by the helpline on 1 Oct 2026. The investigation is still open. This claim is not waiting for approval.', true],
+    [
+      'opened again', flag({ status: 'flagged', flagged_at: AT, reopened_at: CLOSED_AT, waits_on: 'district_admin' }),
       'Waiting — the doubt was opened again on 4 Oct 2026. A District Admin must record a finding, or the death must be confirmed again.', true,
     ],
     [
@@ -266,6 +448,29 @@ describe('<FraudFlagLine> — the approvers\' line (DL4; approved words)', () =>
     expect(screen.getByTestId(`fraud-flag-${CLAIM}`).textContent).toBe(words);
     expect(fraudFlagBlockedReason(f)).toBe(blocks ? words : null);
   });
+  it('⭐ CR2-D1 — the warning colours say "this claim WAITS": ⛔ on a claim that is not awaiting approval', () => {
+    const { unmount } = renderWithClient(<FraudFlagLine flag={flag({ status: 'flagged', flagged_at: AT, waits_on: 'nothing' })} claimCaseId={CLAIM} />);
+    expect(screen.getByTestId(`fraud-flag-${CLAIM}`).className).not.toContain('status-warn');
+    unmount();
+    for (const waits_on of ['district_admin', 'pariwar_admin_or_super_admin'] as const) {
+      const view = renderWithClient(<FraudFlagLine flag={flag({ status: 'flagged', flagged_at: AT, waits_on })} claimCaseId={CLAIM} />);
+      expect(screen.getByTestId(`fraud-flag-${CLAIM}`).className, waits_on).toContain('status-warn');
+      view.unmount();
+    }
+  });
+
+  it('⭐ CR2-D1 — the raced 409 reads as the line does: by WHO it waits on and whether the doubt was opened again; an unknown reason is the first line', () => {
+    const refused = (details?: Record<string, unknown>) => fraudFlagClosureRequiredMessage(new ApiError(409, 'cycle_freeze.fraud_flag_closure_required', 'server words', details));
+    expect(refused({ reason: 'flag_open' })).toBe('Waiting — a District Admin must record a finding or confirm the death is real.');
+    expect(refused({ reason: 'flag_open', reopened_at: CLOSED_AT })).toBe(
+      'Waiting — the doubt was opened again on 4 Oct 2026. A District Admin must record a finding, or the death must be confirmed again.',
+    );
+    expect(refused({ reason: 'flag_open_no_district_admin' })).toBe('Waiting — the only District Admin for this district raised the doubt. The Pariwar Admin or the Super Admin must confirm the death is real, or the Super Admin must record a finding.');
+    expect(refused({ reason: 'flag_open_no_district_admin', reopened_at: CLOSED_AT })).toBe('Waiting — the doubt was opened again on 4 Oct 2026. This district’s only District Admin cannot confirm the death, so the Pariwar Admin or the Super Admin must confirm it again, or a finding must be recorded.');
+    for (const odd of [undefined, {}, { reason: 'something_new' }, { reason: 'flag_open', reopened_at: 7 }]) expect(refused(odd)).toBe(t.approver.waiting);
+    expect(fraudFlagClosureRequiredMessage()).toBe(t.approver.waiting);
+  });
+
   it('⛔ flag ⇒ ⛔ line, and nothing blocks', () => {
     renderWithClient(<FraudFlagLine flag={flag()} claimCaseId={CLAIM} />);
     expect(screen.queryByTestId(`fraud-flag-${CLAIM}`)).toBeNull();

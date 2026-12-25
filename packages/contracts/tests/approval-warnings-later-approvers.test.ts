@@ -155,7 +155,7 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
     name_difference_reasons: [],
     approval_name_highlight: null,
     finally_approved_elsewhere: null, // Story 6.28 (OP14 (b))
-    fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null }, // Story 6.22f (DL4)
+    fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null }, // Story 6.22f (DL4)
   };
   it('CycleFreezePendingItem requires `approval_warnings`; the response carries `reason_options` ONCE', () => {
     expect(CycleFreezePendingItem.safeParse(pending).success).toBe(false);
@@ -222,7 +222,7 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
       checked_after_record: null,
       held: false,
       finally_approved_elsewhere: null, // Story 6.28 (OP14 (b))
-      fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null }, // Story 6.22f (DL4)
+      fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null }, // Story 6.22f (DL4)
     };
     expect(PariwarClosureQueueItemDto.safeParse(item).success).toBe(false);
     ok(PariwarClosureQueueItemDto.safeParse({ ...item, approval_warnings: null }));
@@ -325,7 +325,7 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
       tally: null,
       name_difference_reasons: [],
       finally_approved_elsewhere: null, // Story 6.28 (OP14 (b))
-      fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null }, // Story 6.22f (DL4)
+      fraud_flag: { available: true, status: 'none', flagged_at: null, reopened_at: null, closed_at: null, closed_by_display: null, waits_on: null }, // Story 6.22f (DL4)
     };
     expect(R9PanelResponse.safeParse(base).success).toBe(false);
     ok(R9PanelResponse.safeParse({ ...base, approval_warnings: SUMMARY, reason_options: [] }));

@@ -11,6 +11,7 @@ import { claim } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 
 import { hasVisibleText, translateFraudRefusal } from '../../src/modules/claims/claims.fraud-investigation.handlers.js';
+import { fraudFlagClosureRequiredDetails, fraudFlagClosureRequiredMessage } from '../../src/modules/claims/fraud-flag-closure-required-message.js';
 
 /** EXHAUSTIVE over the domain's reasons: adding one to `FraudInvestigationRefusalReason` is a compile error here until it is listed. */
 const ALL_REASONS = {
@@ -88,5 +89,41 @@ describe('Story 6.22 — a note needs a visible character (RB11)', () => {
     ['punctuation counts as visible, as everywhere else in the repo (the rule is about what DRAWS, ⛔ what is meaningful)', '—', true],
   ] as const)('%s', (_label, note, visible) => {
     expect(hasVisibleText(note)).toBe(visible);
+  });
+});
+
+// Story 6.22f, review round 2 (CR2-D1) — the approval WAIT's words: one of FOUR approved sentences, by who can end the wait and
+// whether the doubt was opened again. The closure surfaces show the message as written, so it is pinned word for word; the date is
+// the admin's own format on the Indian calendar.
+describe('the approval wait for an open fraud flag — its words and its details', () => {
+  const REOPENED = new Date('2026-10-04T20:30:00.000Z'); // 5 Oct in India, 4 Oct in UTC
+
+  it('⭐ each reason, before and after a re-open, is its approved sentence — the date on the INDIAN calendar', () => {
+    expect(fraudFlagClosureRequiredMessage('flag_open')).toBe('Waiting — a District Admin must record a finding or confirm the death is real.');
+    expect(fraudFlagClosureRequiredMessage('flag_open', REOPENED)).toBe(
+      'Waiting — the doubt was opened again on 5 Oct 2026. A District Admin must record a finding, or the death must be confirmed again.',
+    );
+    expect(fraudFlagClosureRequiredMessage('flag_open_no_district_admin')).toBe(
+      'Waiting — the only District Admin for this district raised the doubt. The Pariwar Admin or the Super Admin must confirm the death is real, or the Super Admin must record a finding.',
+    );
+    expect(fraudFlagClosureRequiredMessage('flag_open_no_district_admin', REOPENED)).toBe(
+      'Waiting — the doubt was opened again on 5 Oct 2026. This district’s only District Admin cannot confirm the death, so the Pariwar Admin or the Super Admin must confirm it again, or a finding must be recorded.',
+    );
+  });
+
+  it('every reason the domain can give has words (⛔ `undefined` on a 409)', () => {
+    for (const reason of claim.FRAUD_FLAG_WAIT_REASONS) {
+      expect(fraudFlagClosureRequiredMessage(reason)).toMatch(/^Waiting — /);
+      expect(fraudFlagClosureRequiredMessage(reason, REOPENED)).toMatch(/^Waiting — the doubt was opened again on 5 Oct 2026\./);
+    }
+    expect(claim.FRAUD_FLAG_WAIT_REASONS).toEqual(['flag_open', 'flag_open_no_district_admin']);
+  });
+
+  it('the details carry the reason, and the re-open\'s moment ONLY after a re-open', () => {
+    expect(fraudFlagClosureRequiredDetails(new claim.FraudFlagOpenError('c', 'flag_open'))).toEqual({ reason: 'flag_open' });
+    expect(fraudFlagClosureRequiredDetails(new claim.FraudFlagOpenError('c', 'flag_open_no_district_admin', REOPENED))).toEqual({
+      reason: 'flag_open_no_district_admin',
+      reopened_at: '2026-10-04T20:30:00.000Z',
+    });
   });
 });

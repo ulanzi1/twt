@@ -8,7 +8,7 @@
 //             row — AC5's 40P01 order, proven with a NOWAIT probe rather than a timing race).
 //   AC6 (c) — a SECOND INTAKE racing an uncommitted finding waits on the intake key — ⛔ never absorbed into the claim the finding
 //             closed (`tryConverge` (3b) / (3c) takes ⛔ claim-row lock, so without the finding's intake key it would converge into
-//             it). ⭐ FLIPPED by Story 6.22f (AC9, TR7): it is then HELD (`-478` Q8 (c) B), ⛔ minted; the other order mints.
+//             it). ⭐ FLIPPED by Story 6.22f (AC9, TR7): it is then HELD (`-477` Q8 (c) B), ⛔ minted; the other order mints.
 //   AC5     — the finding and an appeal writer (`initiateAppeal`) on ONE claim, both orders: one waits, ⛔ 40P01; finding
 //             first ⇒ the appeal is REFUSED by its own state guard; appeal first ⇒ the finding closes the claim AND its
 //             journey.

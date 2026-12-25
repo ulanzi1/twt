@@ -74,7 +74,7 @@ import {
 } from './later-approval-warnings.js';
 import { readFraudFlagHistoryDtos } from './fraud-flag-history.js';
 import { groundInspectionRequiredMessage } from './ground-inspection-required-message.js';
-import { fraudFlagClosureRequiredMessage } from './fraud-flag-closure-required-message.js';
+import { fraudFlagClosureRequiredDetails, fraudFlagClosureRequiredMessage } from './fraud-flag-closure-required-message.js';
 import {
   DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_MESSAGE,
   FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE,
@@ -183,7 +183,7 @@ function translateCycleFreezeError(err: unknown): never {
   }
   // ⭐ Story 6.22f (DL1; `2026-11-21-477` Q7 A, `-480` F1 A) — the approval WAITS for the fraud flag to end. ⛔ NOT a denial.
   if (err instanceof claim.FraudFlagOpenError) {
-    throw new ConflictError(fraudFlagClosureRequiredMessage(err.reason), 'cycle_freeze.fraud_flag_closure_required', { reason: err.reason });
+    throw new ConflictError(fraudFlagClosureRequiredMessage(err.reason, err.reopenedAt), 'cycle_freeze.fraud_flag_closure_required', fraudFlagClosureRequiredDetails(err));
   }
   // ⭐ Story 6.39 (DL9) — the deny reason `fee_paid_after_death` needs a current membership check that found it.
   // A refusal of the REASON, ⛔ of the denial: the same denial with another reason goes through.

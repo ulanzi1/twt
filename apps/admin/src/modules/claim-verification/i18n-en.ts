@@ -1350,8 +1350,11 @@ export const fraudInvestigationEn = {
   noteUnreadable: 'This note could not be shown just now.',
   youFlagged: 'You flagged this claim, so someone else must record the finding or confirm the death is real.',
   youReopened: 'You opened this doubt again, so someone else must confirm the death is real. You can still record a finding.',
+  // `youReopened`'s FIRST sentence alone, for a re-opener who may ⛔ record the finding (they also flagged the claim) — review round 2, CR2-P8.
+  youReopenedNoFinding: 'You opened this doubt again, so someone else must confirm the death is real.',
   // ── Story 6.22f ──
-  // The approvers' line. `waiting`, `waitingReopened`, `closed` and `closedAgain` are APPROVED word for word (`2026-12-25-638` and its dated line).
+  // The approvers' line, APPROVED word for word: `waiting` — `2026-12-25-635` (its line 4); `waitingReopened`, `closed` and `closedAgain` —
+  // `2026-12-25-638` and its dated line.
   approver: {
     waiting: 'Waiting — a District Admin must record a finding or confirm the death is real.',
     waitingReopened: (reopened: string) =>
@@ -1361,6 +1364,16 @@ export const fraudInvestigationEn = {
       `Flagged by the helpline on ${flagged}; opened again on ${reopened}; ${name} confirmed the death is real on ${closed}.`,
     found: 'A finding is recorded on this claim.',
     unavailable: 'Whether this claim is flagged could not be loaded just now, so it cannot be approved. Reload the page.',
+    // ⭐ Review round 2, CR2-D1 — where `waiting` is ⛔ true. APPROVED word for word (`2026-12-25-635`, dated line: its lines 58–60).
+    // An OPEN flag on a claim that is ⛔ awaiting approval (approved, settled, refused, closed): nothing waits (`-637` Q1 A).
+    notAwaiting: (flagged: string) => `Flagged by the helpline on ${flagged}. The investigation is still open. This claim is not waiting for approval.`,
+    // The district's ONLY District Admin flagged the claim: ⛔ District Admin can act (DL10; `-637` Q2).
+    waitingNoDistrictAdmin:
+      'Waiting — the only District Admin for this district raised the doubt. The Pariwar Admin or the Super Admin must confirm the death is real, or the Super Admin must record a finding.',
+    // … and after a re-open (`-639` rule 6): that District Admin flagged it or opened it again, so they cannot CONFIRM. ⛔ Who may record
+    // the finding — the re-opener may, the flagger may ⛔.
+    waitingReopenedNoDistrictAdmin: (reopened: string) =>
+      `Waiting — the doubt was opened again on ${reopened}. This district’s only District Admin cannot confirm the death, so the Pariwar Admin or the Super Admin must confirm it again, or a finding must be recorded.`,
   },
   close: {
     legend: 'Confirm the death is real',
@@ -1371,6 +1384,8 @@ export const fraudInvestigationEn = {
     submit: 'Confirm the death is real',
     incomplete: 'Write how you confirmed the death.',
     done: 'Recorded: the death is real. The claim no longer waits.',
+    // `done`'s FIRST sentence alone, for a claim that is not awaiting approval (it was ⛔ waiting) — review round 2, CR2-P9.
+    doneNotAwaiting: 'Recorded: the death is real.',
     blocked: {
       certificate_not_accepted: 'The death certificate must be accepted first.',
       inspection_not_complete: 'The ground inspection must be complete first.',

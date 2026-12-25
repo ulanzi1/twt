@@ -12,7 +12,7 @@
 // stub the router exactly as below.)
 
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, fireEvent } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -37,6 +37,7 @@ const getSession = vi.fn();
 const getOpenFraudInvestigations = vi.fn();
 const getFraudInvestigation = vi.fn();
 const postFraudFlagClose = vi.fn();
+const postDeathCertificateReview = vi.fn();
 vi.mock('../src/api/client.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
@@ -45,6 +46,7 @@ vi.mock('../src/api/client.js', async (importOriginal) => {
     getOpenFraudInvestigations: (...a: unknown[]) => getOpenFraudInvestigations(...a),
     getFraudInvestigation: (...a: unknown[]) => getFraudInvestigation(...a),
     postFraudFlagClose: (...a: unknown[]) => postFraudFlagClose(...a),
+    postDeathCertificateReview: (...a: unknown[]) => postDeathCertificateReview(...a),
   };
 });
 
@@ -53,7 +55,8 @@ const { RootLayout } = await import('../src/routes/RootLayout.js');
 const { fraudInvestigationEn: t, verifierConsoleEn } = await import('../src/modules/claim-verification/i18n-en.js');
 const { fraudInvestigationsPath } = await import('../src/routes/login-next.js');
 const { newUuid } = await import('../src/api/new-uuid.js');
-const { fraudInvestigationKey, memberFraudClaimsKey, isNotAnAuditedOnDemandRead, openFraudInvestigationsKey, createQueryClient } = await import('../src/api/hooks.js');
+const { fraudInvestigationKey, memberFraudClaimsKey, isNotAnAuditedOnDemandRead, openFraudInvestigationsKey, createQueryClient, usePostDeathCertificateReview } =
+  await import('../src/api/hooks.js');
 
 const PARIWAR = '44444444-4444-4444-8444-444444444444';
 const A = '11111111-1111-4111-8111-111111111111';
@@ -67,6 +70,7 @@ beforeEach(() => {
   getOpenFraudInvestigations.mockReset();
   getFraudInvestigation.mockReset();
   postFraudFlagClose.mockReset();
+  postDeathCertificateReview.mockReset();
   params = { pariwarId: PARIWAR };
 });
 
@@ -239,6 +243,87 @@ describe('a close made in a row (Story 6.22f — the Pariwar Admin; the row leav
     expect(order).toEqual([`fraud-investigations-item-${A}`, `fraud-investigations-item-${B}`]);
   });
 
+  it('⭐ a close REFUSED in words keeps its row, its words and its note after the refresh drops the claim from the list; hiding the panel lets it go (CR2-P3)', async () => {
+    const after = { ...row, claim_case_id: B, can_open_console: true };
+    // Someone else settled it (or a second District Admin arrived): the server no longer lists A.
+    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [row], can_open_by_id: false }).mockResolvedValue({ items: [after], can_open_by_id: false });
+    getFraudInvestigation.mockResolvedValue(view(['flagged']));
+    postFraudFlagClose.mockRejectedValueOnce(new ApiError(409, 'fraud_investigation.district_admin_available', 'x'));
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    fireEvent.click(await screen.findByTestId('fraud-investigation-disclosure'));
+    fireEvent.change(await screen.findByTestId('fraud-flag-close-note'), { target: { value: 'I went to the house.' } });
+    fireEvent.click(screen.getByTestId('fraud-flag-close-submit'));
+    // The refreshed list is ON SCREEN (its new row is) …
+    await screen.findByTestId(`fraud-investigations-item-${B}`);
+    // … and A is still there, saying why.
+    expect(screen.getByTestId(`fraud-investigations-item-${A}`)).toBeInTheDocument();
+    expect(screen.getByTestId('fraud-flag-close-refused')).toHaveTextContent(t.close.refusal['fraud_investigation.district_admin_available']!);
+    expect(screen.getByTestId('fraud-flag-close-note')).toHaveValue('I went to the house.');
+    expect(screen.queryByTestId('fraud-investigations-done')).toBeNull();
+    fireEvent.click(screen.getByTestId('fraud-investigation-disclosure'));
+    await waitFor(() => expect(screen.queryByTestId(`fraud-investigations-item-${A}`)).toBeNull());
+    // The button that held the focus went with the row: the focus is on the page's heading, ⛔ nowhere (CR3-P7).
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('the CONTROL — hiding the panel of a row that is STILL listed keeps the focus on its button', async () => {
+    getOpenFraudInvestigations.mockResolvedValue({ items: [row], can_open_by_id: false });
+    getFraudInvestigation.mockResolvedValue(view(['flagged']));
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    const disclosure = await screen.findByTestId('fraud-investigation-disclosure');
+    disclosure.focus();
+    fireEvent.click(disclosure);
+    await screen.findByTestId('fraud-flag-close-note');
+    fireEvent.click(disclosure);
+    await waitFor(() => expect(screen.queryByTestId('fraud-flag-close-note')).toBeNull());
+    expect(disclosure).toHaveFocus();
+  });
+
+  it('⭐ a SUCCESSFUL background refresh that drops a row keeps it while its panel is open with a half-typed note (CR2-P3)', async () => {
+    const after = { ...row, claim_case_id: B, can_open_console: true };
+    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [row], can_open_by_id: false }).mockResolvedValue({ items: [after], can_open_by_id: false });
+    getFraudInvestigation.mockResolvedValue(view(['flagged']));
+    const client = createQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <FraudInvestigationsView pariwarId={PARIWAR} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByTestId('fraud-investigation-disclosure'));
+    fireEvent.change(await screen.findByTestId('fraud-flag-close-note'), { target: { value: 'half typed' } });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: openFraudInvestigationsKey(PARIWAR) });
+    });
+    // The refreshed list is ON SCREEN (its new row is) — and the row being worked in is still there, as typed.
+    await screen.findByTestId(`fraud-investigations-item-${B}`);
+    expect(screen.getByTestId('fraud-flag-close-note')).toHaveValue('half typed');
+  });
+
+  it('the CONTROL — a row whose panel is CLOSED goes with the refresh that drops it', async () => {
+    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [row], can_open_by_id: false }).mockResolvedValue({ items: [], can_open_by_id: false });
+    const client = createQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <FraudInvestigationsView pariwarId={PARIWAR} />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId(`fraud-investigations-item-${A}`);
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: openFraudInvestigationsKey(PARIWAR) });
+    });
+    await waitFor(() => expect(screen.queryByTestId(`fraud-investigations-item-${A}`)).toBeNull());
+  });
+
+  it('each row\'s disclosure has its OWN accessible name (CR2-P13)', async () => {
+    const other = { ...row, claim_case_id: B, claim_filed_at: '2026-09-03T05:30:00.000Z' };
+    getOpenFraudInvestigations.mockResolvedValue({ items: [row, other], can_open_by_id: false });
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    const buttons = await screen.findAllByTestId('fraud-investigation-disclosure');
+    const names = buttons.map((b) => b.getAttribute('aria-label'));
+    expect(new Set(names).size).toBe(2);
+    for (const b of buttons) expect(b.getAttribute('aria-label')!.startsWith(b.textContent!)).toBe(true); // the label is IN the name
+  });
+
   it('⭐ a failed background refresh keeps the rows and what is typed in one, with the load error above them', async () => {
     getOpenFraudInvestigations.mockResolvedValueOnce({ items: [row], can_open_by_id: false }).mockRejectedValue(new ApiError(500, 'http.internal', 'x'));
     getFraudInvestigation.mockResolvedValue(view(['flagged']));
@@ -275,6 +360,60 @@ describe('the deaths you confirmed (Story 6.22f — a Pariwar Admin looks back)'
     renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
     await screen.findByTestId('fraud-investigations-empty');
     expect(screen.queryByTestId('fraud-investigations-confirmed')).toBeNull();
+  });
+});
+
+describe('a refresh the server refuses (CR2-P12)', () => {
+  it('⭐ a 403 after an earlier answer: the open-by-id box goes with the rows — ⛔ beside "only a District Admin or a Pariwar Admin"', async () => {
+    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [], can_open_by_id: true }).mockRejectedValue(new ApiError(403, 'auth.forbidden', 'x'));
+    const client = createQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <FraudInvestigationsView pariwarId={PARIWAR} />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('fraud-investigations-by-id-input');
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: openFraudInvestigationsKey(PARIWAR) });
+    });
+    expect(await screen.findByTestId('fraud-investigations-forbidden')).toHaveTextContent(t.workList.forbidden);
+    expect(screen.queryByTestId('fraud-investigations-by-id-input')).toBeNull();
+  });
+});
+
+describe('accepting the certificate (CR2-P5)', () => {
+  it('⭐ refreshes the investigation read of THAT claim — an open panel\'s "the death certificate must be accepted first" is the server\'s word', async () => {
+    const client = createQueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    postDeathCertificateReview.mockResolvedValueOnce({});
+    const { result } = renderHook(() => usePostDeathCertificateReview(PARIWAR, A), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    await act(async () => {
+      await result.current.mutateAsync({} as never);
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: fraudInvestigationKey(PARIWAR, A) });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: fraudInvestigationKey(PARIWAR, B) });
+  });
+
+  it('… and so does a review that someone else\'s review beat (a stale code): the certificate\'s standing changed all the same (CR3-P8)', async () => {
+    const client = createQueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    postDeathCertificateReview.mockRejectedValue(new ApiError(409, 'death_certificate_review.stale_certificate', 'x'));
+    const { result } = renderHook(() => usePostDeathCertificateReview(PARIWAR, A), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    await act(async () => {
+      await result.current.mutateAsync({} as never).catch(() => undefined);
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: fraudInvestigationKey(PARIWAR, A) });
+    // The CONTROL — any other failure changes nothing the panel shows.
+    invalidate.mockClear();
+    postDeathCertificateReview.mockRejectedValue(new ApiError(500, 'http.internal', 'x'));
+    await act(async () => {
+      await result.current.mutateAsync({} as never).catch(() => undefined);
+    });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: fraudInvestigationKey(PARIWAR, A) });
   });
 });
 

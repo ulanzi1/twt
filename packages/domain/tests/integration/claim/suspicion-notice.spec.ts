@@ -783,6 +783,20 @@ describe.skipIf(!hasDatabase)('Story 6.24b — the suspicion notices, domain (:5
       expect(due.has(open)).toBe(false);
     });
 
+    it('AC5 with AC7 — a finding recorded AFTER a "death is real" close closes the claim, and the ONE text is then due (CR2-P16)', async () => {
+      const { client } = getTx();
+      await enterAppScope(client, PARIWAR_A);
+      const cid = await claimAt(client, PARIWAR_A, randomUUID(), 'verifier_approved');
+      await flag(client, cid);
+      await closeFraudFlagAsDeathConfirmed(client, { ...actor(cid, 'd2d2d2d2-0000-4000-8000-00000000f002'), closingAs: 'holder' });
+      await client.query('RESET ROLE');
+      expect((await dueIds(client, 'closed_member_alive')).has(cid)).toBe(false);
+      await enterAppScope(client, PARIWAR_A);
+      expect((await find(client, cid, 'innocent')).close).toMatchObject({ closed: true });
+      await client.query('RESET ROLE');
+      expect((await dueIds(client, 'closed_member_alive')).has(cid)).toBe(true);
+    });
+
     it('an in-flight row whose claim is ⛔ closed by a finding ⇒ finished `error` / `exhausted:recheck_not_closed_by_fraud_finding`', async () => {
       const { client, tx } = getTx();
       const cid = await seedClaim(tx, PARIWAR_A, { currentState: 'closed' });

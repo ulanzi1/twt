@@ -146,7 +146,7 @@ export function decisionErrorMessage(err: unknown): string {
     // ⛔ a raw code). For a fee paid after the death the console's words carry the instruction: deny with the reason.
     if (err.code === 'verifier_decision.membership_check_required') return membershipCheckRequiredMessage(err, 'console');
     // Story 6.22f (DL4) — the fraud flag, after the membership check: the claim waits.
-    if (err.code === 'verifier_decision.fraud_flag_closure_required') return fraudFlagClosureRequiredMessage();
+    if (err.code === 'verifier_decision.fraud_flag_closure_required') return fraudFlagClosureRequiredMessage(err);
     // Story 6.39 (DL9) — the deny reason "Fee paid after the death" needs a membership check that found it.
     if (err.code === 'verifier_decision.fee_paid_after_death_not_shown') return feePaidAfterDeathNotShownMessage();
     // ⭐ Story 6.39b (DL8) — the twin guard.

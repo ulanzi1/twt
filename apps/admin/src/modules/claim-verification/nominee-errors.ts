@@ -4,6 +4,7 @@
 import { isMembershipCheckWaitReason } from '@twt/contracts';
 
 import { ApiError } from '../../api/client.js';
+import { formatIstDate } from '../identity-checks/format.js';
 import { fraudInvestigationEn, verifierConsoleEn as t } from './i18n-en.js';
 
 /**
@@ -108,9 +109,19 @@ export function membershipCheckRequiredMessage(err: ApiError, surface: 'console'
   return (isMembershipCheckWaitReason(reason) ? words[reason] : undefined) ?? words.not_checked!;
 }
 
-/** ⭐ Story 6.22f (DL4) — the approval gate's `….fraud_flag_closure_required` 409, the same words on every screen: the claim WAITS. */
-export function fraudFlagClosureRequiredMessage(): string {
-  return fraudInvestigationEn.approver.waiting;
+/**
+ * ⭐ Story 6.22f (DL4) — the approval gate's `….fraud_flag_closure_required` 409, the same words on every screen: the claim WAITS.
+ * Review round 2 (CR2-D1): the words follow the 409's `details` — WHO it waits on (`reason`) and whether the doubt was opened again
+ * (`reopened_at`) — so a raced refusal reads as the flag line does once the page is refreshed. An unknown or absent reason is the
+ * first line (⛔ a raw code, ⛔ a blank). ALL five approval surfaces word it here (`closureErrorText` calls this too): ⛔ the
+ * API's message, whose date the server printed.
+ */
+export function fraudFlagClosureRequiredMessage(err?: ApiError): string {
+  const a = fraudInvestigationEn.approver;
+  const details = (err?.details ?? {}) as { reason?: unknown; reopened_at?: unknown };
+  const reopened = typeof details.reopened_at === 'string' ? formatIstDate(details.reopened_at) : null;
+  if (details.reason === 'flag_open_no_district_admin') return reopened === null ? a.waitingNoDistrictAdmin : a.waitingReopenedNoDistrictAdmin(reopened);
+  return reopened === null ? a.waiting : a.waitingReopened(reopened);
 }
 
 /** ⭐ Story 6.39b — `….died_within_joining_wait_not_shown` (DL8) — the deny reason needs the gate to show the wait. */

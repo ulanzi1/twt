@@ -20,7 +20,7 @@ import { memberNomineeVersions } from './member_nominee_versions.js';
 
 /**
  * What a notice is FOR — one text each, once per claim, ever. ⚠ LOCKSTEP with the purpose CHECK (0151; `closed_member_alive` — Story
- * 6.22f, 0250: the filer's text when the claim is closed because the member was found ALIVE, `2026-11-21-478` Q8 (a) A).
+ * 6.22f, 0250: the filer's text when the claim is closed because the member was found ALIVE, `2026-11-21-477` Q8 (a) A).
  */
 export const SUSPICION_NOTICE_PURPOSES = ['suspicion_refusal', 'closed_after_appeal', 'refusal_appeal_notice', 'closed_member_alive'] as const;
 export type SuspicionNoticePurpose = (typeof SUSPICION_NOTICE_PURPOSES)[number];

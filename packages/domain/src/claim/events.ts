@@ -681,7 +681,7 @@ export type ClaimClosedHeldTrigger = (typeof CLAIM_CLOSED_HELD_TRIGGERS)[number]
  * member it names is ALIVE (the FRAUD arm — ⛔ `held_by_claim_case_id`; it carries the `finding_id`):
  *   · `fraud_finding_innocent` — the District Admin found the member innocent (`-238` cl. 1);
  *   · `fraud_finding_guilty` — found guilty (`-238` cl. 4); the claim is closed so it can never be paid.
- * ⚠ Named so they do ⛔ spell a finding kind (the erasure / death-report source fence). ⭐ TEXTED since Story 6.22f (`2026-11-21-478`
+ * ⚠ Named so they do ⛔ spell a finding kind (the erasure / death-report source fence). ⭐ TEXTED since Story 6.22f (`2026-11-21-477`
  * Q8 (a) A): the filer gets ONE text — 6.24b's outbox, purpose `closed_member_alive`, keyed on THESE triggers. OP10 (`one-payment-per-death.ts`) excludes them from its held-by join.
  */
 export const CLAIM_CLOSED_FRAUD_TRIGGERS = ['fraud_finding_innocent', 'fraud_finding_guilty'] as const;

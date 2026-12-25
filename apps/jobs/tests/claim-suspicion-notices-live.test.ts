@@ -592,7 +592,7 @@ describe.skipIf(!hasDatabase)('Story 6.24b — the suspicion notices (live DB, o
     expect(h.sent.filter((m) => m.body.includes('बंद कर दिया गया है'))).toHaveLength(1);
   });
 
-  // ── (d) Story 6.22f (AC7, AC8; `2026-11-21-478` Q8 (a) A) — the filer, when the member was found alive ─────────────────
+  // ── (d) Story 6.22f (AC7, AC8; `2026-11-21-477` Q8 (a) A) — the filer, when the member was found alive ─────────────────
   /** Flag `cid`, then record the finding (the REAL writers) — the claim closes. */
   async function foundAlive(d: Death, cid: string, outcome: 'innocent' | 'guilty'): Promise<void> {
     await onOwnTx(pool, d.pariwarId, async (client) => {

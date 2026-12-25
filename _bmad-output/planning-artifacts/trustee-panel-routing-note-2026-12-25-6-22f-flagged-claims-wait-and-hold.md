@@ -1,6 +1,9 @@
 # Trustee Panel routing note — a doubted death claim: payment after approval, who may close the doubt, a held new claim, and putting a mistake right
 
-> **Status: WRITTEN 2026-12-25; ⛔ sent.** Written from Story 6.22f, Task 0.3, on
+> **Status: RULED — relayed by BigDev 2026-12-25, Decision `2026-12-25-637` (Trustee-ratified, DR + KB).** When and how the note was sent,
+> and whether the text sent was this file, is ⛔ recorded. The original status line follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-25; ⛔ sent.** Written from Story 6.22f, Task 0.3, on
 > `story/6-22f-fraud-flag-wait-found-alive-text-and-refile-hold`. BigDev approved the family's English and Hindi words in Q3 and the
 > suggestions below on 2026-12-25 (*"all A, words approved, note as suggested,"*).
 > ⚠ **"Planned" below means specified and ⛔ built: no code exists yet.** ⛔ No member uses the system yet. Nothing here blocks building
@@ -27,10 +30,18 @@ lets it through. ⛔ None of these is re-asked.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-25, Decision `2026-12-25-637` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, the answer goes into this block **and** into `.decision-log.md` as a new
-> decision. Everything below is then kept **unedited** as the questions **as they were put**.
+> Verbatim: *"by DR and KB / Q1 A, Q2 A the family waits for Pariwar Admin or Super Admin. Q3 (a) A, Q3 (b) A, Q4 B"*
+>
+> - **Q1 A** (⛔ our suggestion) — nothing more stops when a claim is doubted after approval. The 1 November go-live condition is dropped
+>   for such a claim.
+> - **Q2 A, widened** — a different person closes the doubt; where the only District Admin raised it, the Pariwar Admin **or** the Super Admin.
+> - **Q3 (a) A, (b) A** — refused for now, then filed again; no reason given.
+> - **Q4 B** — a District Admin, not the one who closed it, may still record a finding.
+> - ⚠ **Not covered:** a district with no District Admin at all; whether the Pariwar Admin may record a finding (only the close was asked).
+>
+> ⭐ Everything below is kept **unedited** as the questions **as they were put**.
 
 ---
 

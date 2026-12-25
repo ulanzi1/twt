@@ -7,8 +7,10 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 ## Deferred from: Story 6.22f Task 0 (2026-12-25, `2026-12-25-635`; ⛔ built)
 
 - **6.22f-D1 — a flag closed as "the death is real" has no way back.** One flag per claim (`0197`) and, once built, one end per claim: a later doubt has no route, and a LIVING member so closed stays locked. Owner: the Panel; trigger: Q4's ruling (`trustee-panel-routing-note-2026-12-25-6-22f-flagged-claims-wait-and-hold.md`, WRITTEN, ⛔ sent).
+  - *Appended 2026-12-25 (Trustee-ratified `2026-12-25-637` Q4 B):* a finding may follow the close, by a District Admin other than the closer; what is left is Story 6.22f's build (DL11). Still open: ⛔ built.
 - **6.22f-D2 — a flag that cannot be closed as real.** On a denied, closed, approved or settled claim without an accepted certificate and a complete inspection the close is refused, unless a reversal re-opens the window; the row stays on the work-list. Owner: BigDev; trigger: the first such row.
 - **6.22f-D3 — the text's selector has ⛔ start date.** Any earlier fraud close would be texted on the first configured sweep. Safe while Roster Row 47 bars production steps. Trigger: Row 47's closure.
+- **6.22f-D5 — a district with no District Admin.** A flag there is closed or found by the Super Admin only; `2026-12-25-637` Q2 gives the Pariwar Admin the close only where the ONLY District Admin RAISED the doubt. Owner: the Panel; trigger: the first flag in such a district.
 - **6.22f-D4 — a flag on a member with no posted district** can be neither found nor closed, and is not on the work-list. Owner: BigDev; trigger: the first such flag.
 
 ## Deferred from: code review of 13-6-field-worker-anti-fraud-throttling-assistive-not-auto-punitive-invariant.md (2026-12-24, round 1, on `story/13-6-field-worker-anti-fraud-throttling` at `9ad2ddd37`; ⛔ landed)
@@ -2065,6 +2067,7 @@ Four items the round-2 review (baseline `b7b43c47`, HEAD `99010844`) found real 
   - *Appended 2026-11-21 (`2026-11-21-479`, author-commit):* the build is row `6-22f`'s, gated on the follow-up note's F1 (`trustee-panel-routing-note-2026-11-21-fraud-register-follow-ups.md`, WRITTEN, ⛔ sent).
   - *Appended 2026-11-21 (`2026-11-21-480` F1 A):* the real-death case is ruled — the District Admin may close a flag as "the death is real", ⛔ a third outcome; what is left is row `6-22f`'s build.
   - *Appended 2026-12-25 (`2026-12-25-635`):* build decided (seven approval acts and the commit); ⛔ built. A claim flagged AFTER approval is the 6.22f note's Q1 (WRITTEN, ⛔ sent).
+  - *Appended 2026-12-25 (Trustee-ratified `2026-12-25-637` Q1 A):* a claim flagged after approval is ⛔ stopped; `-438` Consequence 1 superseded for it.
 - **Q8 (PQ8) — a claim closed because the member is alive: ⛔ notice, ⛔ appeal, re-filing allowed; staff see *"Closed — the member was
   found alive"*** — built (a) B, (b) B, (c) A; suggested (a) B, (b) B, (c) B. As built the same filer can file again at once and re-lock
   the released member. ⚠ GO-LIVE condition for the close. Trigger: Q8's ruling.

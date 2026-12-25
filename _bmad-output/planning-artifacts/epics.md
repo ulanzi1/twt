@@ -4609,8 +4609,8 @@ note's suggestions, Hindi approved by BigDev. ⛔ A bar at joining (owed as `def
 > [`-477`](../../.decision-log.md#decision-2026-11-21-477) Q7 A, Q8 (a) A, Q8 (c) B as amended by
 > [`-480`](../../.decision-log.md#decision-2026-11-21-480) F1 A, F6 A. Build decisions:
 > [`-635`](../../.decision-log.md#decision-2026-12-25-635) (author-commit, 2026-12-25; DL0–DL9 all A). `epic-6-retrospective` is `done`;
-> this placement is deliberate, as for 6.22, 6.22b and 6.22d — do not "correct" it. Four edges are routed as ONE note (Q1–Q4, WRITTEN
-> 2026-12-25, ⛔ sent); go-live through roster Row 47.
+> this placement is deliberate, as for 6.22, 6.22b and 6.22d — do not "correct" it. Four edges were routed as ONE note and RULED by
+> [`-637`](../../.decision-log.md#decision-2026-12-25-637) (Q1 A, Q2 A widened, Q3 A / A, Q4 B); go-live through roster Row 47.
 
 As a family whose claim is doubted, a member wrongly reported dead, and the staff who look into it,
 I want a flagged claim to wait at every approval until a District Admin records a finding or confirms the death is real, the person who

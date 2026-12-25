@@ -1,6 +1,10 @@
 # Trustee Panel routing note — what a person is told when their designation is not accepted
 
-> **Status: WRITTEN 2026-12-25, not yet sent** (BigDev sends). BigDev read the Hindi below and approved it as drafts (2026-12-25: *"Hindi is fine"*). Written for Story 3.20,
+> **Status: SENT 2026-12-25** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this
+> file as committed in `7b1aaf704`. E4 re-run after the send on `7b1aaf704` — 6 commands, all as expected (the last returns nothing);
+> ⛔ not run on the text as sent (that text is not known). ⛔ No ruling yet. The original status line follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-25, not yet sent** (BigDev sends). BigDev read the Hindi below and approved it as drafts (2026-12-25: *"Hindi is fine"*). Written for Story 3.20,
 > after its second code review (finding CR2-D1; BigDev chose to write a message for each reason).
 
 ---

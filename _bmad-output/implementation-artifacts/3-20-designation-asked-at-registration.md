@@ -558,7 +558,7 @@ Auditor; no layer failed. **1 decision-needed, 6 patch, 3 defer, 7 dismissed.** 
   `error_invalid` ("Please write it in letters") does not fit an over-long value, a phone number or a link. A required joining step.
   **Decided 2026-12-25 (BigDev: *"3"*):** a message for each reason. The new words go to the Trustee Panel (Hindi drafts to BigDev
   first); the note
-  `trustee-panel-routing-note-2026-12-25-3-20-designation-error-words.md` is written (`4bec0bff7`), ⛔ sent; no code for it. Stays open.
+  `trustee-panel-routing-note-2026-12-25-3-20-designation-error-words.md` is written (`4bec0bff7`) and SENT (2026-12-25, BigDev: *"note sent"*); ⛔ ruled; no code for it. Stays open.
 - [x] [Review][Patch] **CR2-P1 — HIGH: designation also shows on the helpline death-claim intake and the helpdesk operator search**
   [`apps/admin/src/modules/member-status/MemberSearchResults.tsx:54`]. The shared component is reused by `HelplineClaimPage.tsx:311`
   and `HelpdeskOperatorPage.tsx:126`; `-633` Q3 B is the complete list and DL10 places the helpdesk on the ticket detail only. Make it

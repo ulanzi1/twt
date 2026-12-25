@@ -34,7 +34,7 @@ so that a change the Trust makes never ends my membership — and my family's he
 
 **✅ RULED 2026-12-25 (`2026-12-25-642`, Trustee-ratified, DR + KB):** PQ1 (a) A, (b) A · PQ2 A · PQ3 A (as built) · PQ4 A (the three existing lines stay) · **PQ5 B** (⛔ our reading: a free member who never paid and lapsed is still helped, judged by the day of Submit) · PQ6 B (a separate build). ⇒ **the (PQn) marks below are answered; build as written**, except:
 - ✅ **A member reported dead or removed is ⛔ lifted (AC10)** — PQ2's second table ruled A the same day (`2026-12-25-643`). Build as written.
-- ⛔ **The lapsed card's last sentence (AC8)** — untrue for a free member under PQ5 B; new words go back to the Panel. ⛔ Ship `fee_due.lapsed_body` before that.
+- ⛔ **The lapsed card's last sentence (AC8)** — untrue for a free member under PQ5 B; new words go back to the Panel: F2 of `trustee-panel-routing-note-2026-12-25-3-17a-follow-up.md` (Hindi read by BigDev; ⛔ sent). Proposed `fee_due.lapsed_body`: *"Your membership has lapsed because the membership fee was not paid. Pay it to restore your membership."* · *"सदस्यता शुल्क न देने के कारण आपकी सदस्यता समाप्त हो गई है। अपनी सदस्यता फिर से चालू करने के लिए शुल्क दें।"* ⛔ Ship it before the ruling. F1 of the same note (whose family loses the help after a lapse) decides nothing built here.
 
 **Policy meaning (AI-10-1) — this story CHANGES who loses their membership, and when.** ⚠ PQ5 B makes the last clause of the sentence BigDev confirmed (`-641`) untrue for a free member; `-642` PROPOSES a new one, ⛔ confirmed yet. As confirmed on `-641`:
 *"If the Trust makes the fee required in your Pariwar and the year you are in is not paid for, you have 90 days to pay, counted from when the app starts them (after your joining wait and
@@ -362,3 +362,4 @@ Domain (`member/`, `payment/receipt-read.ts`, the flag description), jobs glue, 
 | 2026-12-25 | v1.4 | Task 0.3 done: the Panel note SENT by BigDev (six questions). Waiting on the ruling (0.4). ⛔ Code. |
 | 2026-12-25 | v1.5 | The Panel RULED (`-642`): all as our readings except PQ5 B. PQ gates lifted; two parts still wait (a reported-dead or removed member at a flip back; the lapsed card's last sentence). ⛔ Re-plan. ⛔ Code. |
 | 2026-12-25 | v1.6 | PQ2's second table RULED A (`-643`): reported-dead and removed members are not lifted. One part still waits: the lapsed card's last sentence. ⛔ Code. |
+| 2026-12-25 | v1.7 | Follow-up Panel note WRITTEN, ⛔ sent (F1 whose family loses the help after a lapse; F2 the lapsed card's new last sentence, Hindi read by BigDev). ⛔ Code. |

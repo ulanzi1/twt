@@ -1,6 +1,6 @@
 // Story 13.7 (Task 4; AC2, AC3, AC4) — the invite message with a link and the two new openers, on the REAL copy (`t()` from the catalogs).
-//   · the message: the Pariwar's name in the app's language, the link, the FULL name; ⛔ name ⇒ it ends at the link; ⛔ link ⇒ today's two
-//     messages byte for byte and ⛔ a name (I7);
+//   · the message: the Pariwar's name in the app's language, the link, the FULL name; ⛔ name ⇒ it ends at the link; ⛔ link ⇒ the same
+//     words with the Trust's configured name, ending after them, and ⛔ the member's name (I7; `-640` dated line);
 //   · each channel's exact URL, the whole message encoded (Hindi, `&`, `?`, the link's own `?c=`);
 //   · ONE guard for all three: a tap while anything is opening is `busy` — ⛔ a second target, ⛔ counted; a rejected `openURL` is `failed`, ⛔
 //     counted; the count runs once, inside the guarded call, only after the composer opened.
@@ -41,11 +41,11 @@ describe('the message (AC2)', () => {
     expect(inviteMessage(tr('en'), null, invite({ inviterName: null }))).toBe(`I am inviting you to join Bihar Family. Here we financially help each other during difficult times. ${LINK}`)
     expect(inviteMessage(tr('hi'), null, invite({ inviterName: null, locale: 'hi' })).endsWith(LINK)).toBe(true)
   })
-  it.each([undefined, null])('⛔ link (%s) ⇒ today\'s messages, byte for byte (I7)', (none) => {
-    expect(inviteMessage(tr('en'), 'The Trust', none)).toBe('I am a member of The Trust. Please join too.')
-    expect(inviteMessage(tr('en'), null, none)).toBe("I am a member of our teachers' trust. Please join too.")
-    expect(inviteMessage(tr('hi'), 'The Trust', none)).toBe('मैं The Trust का सदस्य हूँ। आप भी जुड़ें।')
-    expect(inviteMessage(tr('hi'), null, none)).toBe('मैं हमारे शिक्षक ट्रस्ट का सदस्य हूँ। आप भी जुड़ें।')
+  it.each([undefined, null])('⛔ link (%s) ⇒ the same words with the Trust\'s name, ⛔ a link, ⛔ the member\'s name, ⛔ "I am a member" (I7)', (none) => {
+    expect(inviteMessage(tr('en'), 'The Trust', none)).toBe('I am inviting you to join The Trust. Here we financially help each other during difficult times.')
+    expect(inviteMessage(tr('en'), null, none)).toBe("I am inviting you to join our teachers' trust. Here we financially help each other during difficult times.")
+    expect(inviteMessage(tr('hi'), 'The Trust', none)).toBe('आपको The Trust से जुड़ने का निमंत्रण है। यहाँ हम मुश्किल समय में एक-दूसरे की आर्थिक मदद करते हैं।')
+    expect(inviteMessage(tr('hi'), null, none)).toBe('आपको हमारे शिक्षक ट्रस्ट से जुड़ने का निमंत्रण है। यहाँ हम मुश्किल समय में एक-दूसरे की आर्थिक मदद करते हैं।')
   })
 })
 
@@ -148,6 +148,6 @@ describe('ONE guard for the three channels (AC3, AC4)', () => {
   it('the share sheet gets the same message as the builder — with a link and without', async () => {
     await shareInvite(tr('en'), 'The Trust', invite())
     await shareInvite(tr('en'), 'The Trust')
-    expect(rn.share.mock.calls).toEqual([[{ message: inviteMessage(tr('en'), 'The Trust', invite()) }], [{ message: 'I am a member of The Trust. Please join too.' }]])
+    expect(rn.share.mock.calls).toEqual([[{ message: inviteMessage(tr('en'), 'The Trust', invite()) }], [{ message: 'I am inviting you to join The Trust. Here we financially help each other during difficult times.' }]])
   })
 })

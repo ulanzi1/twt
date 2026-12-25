@@ -107,7 +107,7 @@ import { PEER_REQUEST_DEHYDRATE_OPTIONS } from '../../components/peer-request/pe
 const LINK = 'https://links.example.org/invite?c=Ab3dE5gH9kLm'
 const INVITE = { invite: { link: LINK, inviterName: 'Sushil Kumar', pariwarNameEn: 'Bihar Family', pariwarNameHi: 'बिहार परिवार' } }
 const WITH_LINK = `I am inviting you to join Bihar Family. Here we financially help each other during difficult times. ${LINK} - Sushil Kumar`
-const LINKLESS = 'I am a member of The Trust. Please join too.'
+const LINKLESS = 'I am inviting you to join The Trust. Here we financially help each other during difficult times.'
 const NOW = new Date('2026-12-24T18:29:30.000Z') // 23:59:30 IST
 const opened = (count: number) => mock.store.set(inviteSmsKey('m'), JSON.stringify({ date: '2026-12-24', count }))
 

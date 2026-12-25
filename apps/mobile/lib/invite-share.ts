@@ -4,7 +4,8 @@
 // ⭐ ONE helper for every invite in the app: the invite screen (`(settings)/invite-teachers` — WhatsApp, SMS, Other apps) and 6.36b's find
 // screen (*"Not members yet — invite"* — one OS share sheet per tap). The words are `known_people.invite.*` (the caller passes
 // `useKnownPeopleT()`'s `t`).
-//   · WITHOUT a link: today's two messages, byte for byte (I7) — the Trust's name from config (`configuredTrustName()`; `null` ⇒ `_no_name`);
+//   · WITHOUT a link: the same words, ending after them (`-640` dated line — ⛔ 6.36c's "I am a member of …" any more) — the Trust's name from
+//     config (`configuredTrustName()`; `null` ⇒ `_no_name`), since the Pariwar's names come only with a link (I7);
 //   · WITH a link (Story 13.7 — it supersedes 6.36c's "⛔ a link", which said only that none existed yet): the Pariwar's name in the app's
 //     language, the link and the member's full name — or ⛔ name when it could not be read. ⛔ A name without a link.
 // ⛔ The Trust sends anything, and ⛔ learns whom the member writes to or whether they did (I2, I5); ⛔ "invite all" (Apple 5.1.2(v)).
@@ -22,7 +23,7 @@ export interface InviteWithLink extends MemberInviteLink {
   readonly locale: Locale
 }
 
-/** The ONE message builder: with a link, the link's message; without one, today's two (I7). */
+/** The ONE message builder: with a link, the link's message; without one, the same words with the Trust's name (I7). */
 export function inviteMessage(t: KnownPeopleT, trustName: string | null, invite?: InviteWithLink | null): string {
   if (invite != null) {
     const params = { pariwar_name: invite.locale === 'hi' ? invite.pariwarNameHi : invite.pariwarNameEn, link: invite.link }

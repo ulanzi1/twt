@@ -73,7 +73,8 @@ describe('known_people copy (real t())', () => {
     expect(en('find.limited_access')).toBe('Only the contacts you shared are checked.');
     expect(en('invite.heading')).toBe('Not members yet — invite');
     expect(en('request.yes')).toBe('Yes, I know them');
-    // Story 13.7 (`2026-12-25-640`) — BigDev's words for the invite.
+    // Story 13.7 (`2026-12-25-640`) — BigDev's words for the invite; since its dated line the message WITHOUT a link uses them too.
+    expect(en('invite.message')).toBe('I am inviting you to join Example Trust. Here we financially help each other during difficult times.');
     expect(en('invite.message_link')).toBe(
       'I am inviting you to join Example Family. Here we financially help each other during difficult times. https://links.example.org/invite?c=Ab3dE5gH9kLm - K. S. Rao',
     );

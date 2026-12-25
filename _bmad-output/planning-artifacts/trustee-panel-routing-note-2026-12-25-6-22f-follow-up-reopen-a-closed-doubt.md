@@ -1,6 +1,9 @@
 # Trustee Panel routing note — follow-up: may a doubt closed as "the death is real" be opened again, so the claim waits?
 
-> **Status: SENT 2026-12-25** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file
+> **Status: SENT and RULED 2026-12-25 — option B, Decision `2026-12-25-639` (Trustee-ratified, DR + KB).** The earlier status lines follow,
+> unedited.
+>
+> **Status (at the send): SENT 2026-12-25** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file
 > as committed in `e4908220f` (unchanged since). E4 was re-run after the send and holds. ⛔ No ruling yet. The original status line
 > follows, unedited.
 >
@@ -20,10 +23,14 @@ approved; two different people always settle a doubt.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-25, Decision `2026-12-25-639` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, the answer goes into this block **and** into `.decision-log.md` as a new
-> decision. Everything below is then kept **unedited** as the question **as it was put**.
+> Verbatim: *"by DR and KB / option B"* — the suggestion, with its six rules as put. The Panel added no words, so the person who first
+> raised the doubt may also be the one to open it again, if they are a District Admin.
+>
+> ⚠ **Not covered:** whether the family is told that their claim waits again.
+>
+> ⭐ Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

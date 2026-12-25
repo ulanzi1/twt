@@ -21,8 +21,8 @@ by FUNCTION, not by line number — line numbers rot.
 approvals), Q8 (a) A (one text), Q8 (c) B (a hold at filing), as amended by `-480` F1 A (the District Admin may close a flag as "the death
 is real", ⛔ a third outcome) and F6 A (the staff label). WHERE it is built, the records, the keys and the copy keys are the AUTHOR's
 (DL0–DL9 — BigDev, all A, `2026-12-25-635`). FOUR edges decided who is paid, how many people a ruled step needs, or what a family is told: PQ1–PQ4, RULED by the Panel
-(`2026-12-25-637`): A · A widened · (a) A, (b) A · B. The ruling added DL10 and DL11 — ANSWERED (`2026-12-25-638`). ONE
-question is open: PQ5, the re-open (Task 8), on which nothing else waits.
+(`2026-12-25-637`): A · A widened · (a) A, (b) A · B. The ruling added DL10 and DL11 — ANSWERED (`2026-12-25-638`). PQ5,
+the one-time re-open, RULED B (`2026-12-25-639`) — DL12, AC15, Task 8. ⛔ Panel question is open.
 ⛔ TL line carries a choice ([[feedback_told_line_must_not_carry_panel_choice]]).
 
 GLYPH REGISTER: `⛔` negates the word it precedes · `⭐` emphasis / action · `⚠` a hazard. ⛔ `file:NNN` cites into `.decision-log.md`,
@@ -37,7 +37,7 @@ packages/domain/migrations/` — [[feedback_story_validate_footguns]] #88 (a), #
 adds ⛔ row (Row 47 already gates it).
 
 LETTERS: **G** = found facts (G1–G16) · **N** = invariants (N1–N9) · **DL** = build decisions (DL0–DL9, ANSWERED all A — `2026-12-25-635`) ·
-**PQ** = Panel questions (PQ1–PQ4) · **TR** = traps · **AC1–AC14**. -->
+**PQ** = Panel questions (PQ1–PQ4) · **TR** = traps · **AC1–AC15**. -->
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** Story 6.22 built the fraud investigation's first half: a helpline operator FLAGS a death
 > claim, a District Admin confirms the member alive and finds them innocent or guilty, and the false claim is closed. It deliberately
@@ -111,6 +111,9 @@ This story introduces TWO predicates that gate a family's benefit, and CHANGES o
    Added by `-637`: ***"If the only District Admin raised the doubt, a Pariwar Admin or the Super Admin can confirm it. A doubt raised after
    your claim is approved does not stop contributions."*** And for the member: ***"If you are alive and a claim about you was wrongly
    confirmed as a real death, a different District Admin can still look into it and release your record."***
+   Added by `-639`: ***"If the death was confirmed but a different District Admin later has reason to think the member is alive, they may open
+   the doubt again, once, before the claim is approved. The claim then waits until they record what they found or the death is confirmed a
+   second time."***
 2. **The hold at filing (Q8 (c) B)** — `-477`'s draft *"If the member was found alive after an earlier claim, a new claim for them waits
    until a District Admin lets it through."* RE-WRITTEN to the build (DL6 A; PQ3 (a) A, `-637`): ***"If an investigation found the member alive
    and innocent after an earlier claim, a new claim for them cannot be filed until a District Admin has let it through; until then the
@@ -125,15 +128,15 @@ The dev re-reads it at Task 0.1 and records the sha.
 
 ## ⭐ The invariants
 
-- **N1 — ONE "open flag" definition.** A claim's flag is OPEN iff it has a `flagged` step and ⛔ `found_innocent`, `found_guilty` or
-  `death_confirmed` step. ONE SQL fragment / pure function in a LEAF module; the gate, the commit re-check, the work-list, the console
+- **N1 — ONE "open flag" definition.** A claim's flag is OPEN iff it has a `flagged` step, ⛔ found step, and either ⛔ `death_confirmed` step
+  or a `reopened` step with ⛔ `death_reconfirmed` step (`-639`). ONE SQL fragment / pure function in a LEAF module; the gate, the commit re-check, the work-list, the console
   "why it waits" and every status reader derive from it. ⛔ `step !== 'flagged'` as "found" anywhere (G6).
 - **N2 — The close is ⛔ a finding.** `death_confirmed` writes ⛔ `claim_nominee_findings` row, ⛔ `finding_id`, ⛔ `alive_confirmation`,
   ⛔ `claim.closed`, ⛔ release, ⛔ freeze change; it is NEVER counted by `readClosedMemberAliveBulk`, `pool/public-read.ts`
   `ALIVE_FINDING_STEPS`, the In Memoriam / Sahyog predicates, the fraud-register readers, or the staff label (`-238` cl. 4 *"⛔ No third
   outcome"*).
 - **N3 — One FINDING per investigation; a close may be followed by one** (PQ4 B, `-637`). At most one of `found_innocent` / `found_guilty`,
-  ever, and at most one `death_confirmed`; a finding may FOLLOW a close, a close may ⛔ follow a finding. Enforced in the writers and by the
+  ever, and at most one each of `death_confirmed`, `reopened`, `death_reconfirmed`, in that order; a finding may FOLLOW a close, a close may ⛔ follow a finding. Enforced in the writers and by the
   two indexes `0197` already has (`one_step_per_claim_uq`, `one_finding_per_claim_uq`) — ⛔ new index. A finding wins wherever both exist.
 - **N4 — ONE assert, TWO call points:** in `assertClaimApprovable`'s OUTER body (both steps — six writers and the `-251` waived approve
   inherit it) and in `resolveEscalation` on `outcome: 'approved'` only (G1). A denial / refusal never waits on it, at any site.
@@ -274,7 +277,8 @@ The dev re-reads it at Task 0.1 and records the sha.
 | **DL8 — The helpdesk sentence** (Row 47 (a)) | New words (staff copy — author's) | **A** — *"… This stays so even if the claim is closed or refused; only a finding that the member is alive and innocent lifts it, and then the usual erasure rules apply."* (approved, `-635`); the two pinning tests updated. **B** — keep it and record "incomplete" on Row 47 (a). | One staff line. |
 | **DL9 — `-147` cl. 3 re-read** (Row 47 (a)) | Record | **A** — record in the Task 0.4 entry: Q1 B (ratified) keeps `-438`'s result (a guilty member stays excluded; the `-146` sentence stays true); `death_confirmed` adds ⛔ freeze source or end (⛔ `claim.closed`); the hold adds ⛔ source (N6 — no claim is minted); the text touches neither ⇒ ⛔ change to the predicate or the sentence, ⛔ policy question. Each fact backed by an AC leg (AC6, AC10). | — |
 | **DL10 — The Pariwar Admin's close** (`-637` Q2) — ANSWERED A, `-638` | When, and with what key | **A** — ONE new key `claim.close_fraud_flag` (district dimension; `district_admin`, `pariwar_admin`, + `super_admin`; ONE catalog bump). The writer, inside its transaction, lets a `pariwar_admin` close ONLY when the flagger is an active District Admin covering the claim's district AND ⛔ other active District Admin covers it (`role_grants` ⋈ active users); else 409 `district_admin_available`. ⛔ Finding key for the Pariwar Admin. The work-list shows them those rows only; `viewer.can_close_flag` follows the same rule. **B** — the Pariwar Admin may close any flag they did ⛔ raise. | A is the Panel's words exactly; a district with ⛔ District Admin still waits for the Super Admin (⛔ covered by `-637`). B is simpler and WIDER than the ruling ⇒ back to the Panel. |
-| **DL11 — The finding after a close** (`-637` Q4) — ANSWERED, `-638`: A is built now; B is ADDED to it if the Panel agrees (PQ5) | Shape | **A** — the existing finding route, key, proof of life and step-up; allowed on a flag closed as `death_confirmed`; refuses the flagger (`finder_is_flagger`) and the closer (`finder_is_closer`, new). Everything a finding does follows (release or guilty lock, the claim closed if closable, the one text). The flag is ⛔ re-opened, so approvals do ⛔ wait meanwhile. `viewer.can_record_finding` is true after a close for anyone else with the key. **B** — A, plus an optional one-time RE-OPEN that makes the claim wait again (Task 8). | A alone: a claim can be approved while the second District Admin is still checking, and under PQ1 A nothing then stops the money. B can make a real family wait twice ⇒ PQ5. |
+| **DL11 — The finding after a close** (`-637` Q4) — ANSWERED, `-638`: A; and B, ruled by `-639`, is DL12 | Shape | **A** — the existing finding route, key, proof of life and step-up; allowed on a flag closed as `death_confirmed`; refuses the flagger (`finder_is_flagger`) and the closer (`finder_is_closer`, new). Everything a finding does follows (release or guilty lock, the claim closed if closable, the one text). The flag is ⛔ re-opened, so approvals do ⛔ wait meanwhile. `viewer.can_record_finding` is true after a close for anyone else with the key. **B** — A, plus an optional one-time RE-OPEN that makes the claim wait again (Task 8). | A alone: a claim can be approved while the second District Admin is still checking, and under PQ1 A nothing then stops the money. B can make a real family wait twice ⇒ PQ5. |
+| **DL12 — The one-time re-open** (`-639`; build shape by the author of record under `-638` item 3) | Shape | Steps `reopened` and `death_reconfirmed` in the SAME migration as `death_confirmed` (Task 1.1), each once per claim by the existing `one_step_per_claim_uq`; each a Tier-1 note, ⛔ finding. `reopenFraudFlag` (claim row lock): the finding's key, district-checked, a reason, its own step-up `fraud_flag_reopen`; refuses `not_closed_as_real`, `already_reopened`, `already_found`, `reopener_is_closer`, `claim_not_awaiting_approval` (`approved`, `settled`, `denied`, `closed`; `state_trustee_approved` is still awaiting the commit ⇒ allowed), `missing_note`. The SECOND close is DL3's writer and preconditions again, writing `death_reconfirmed`; it refuses the flagger and the re-opener (`closer_is_reopener`), and applies DL10 to whoever is barred (the only District Admin raised OR re-opened it). A finding may follow at any point, ⛔ by the flagger or by anyone who closed; the RE-OPENER may record it. Event `claim.fraud_flag_reopened`; the second close re-uses `claim.fraud_flag_closed`. `fraud_flag` gains `reopened_at`; `viewer` gains `can_reopen`. | Two more step values for every reader — all through N1's one definition. ⛔ Family message (⛔ asked). |
 
 ### DL6 A — the hold's rules (one copy; every AC and Task points here)
 
@@ -343,9 +347,8 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
   *Built: A. Suggest: B.* Holds go-live of the close (roster Row 47 (b)). (Build note: a ruling of B amends `-480` F1 A by name and
   replaces N3's one-end index.)
 
-- **PQ5 — May a flag closed as "the death is real" be opened again, once, so the claim waits?** In its own note
-  (`trustee-panel-routing-note-2026-12-25-6-22f-follow-up-reopen-a-closed-doubt.md`, SENT 2026-12-25, ⛔ ruled yet — its text is the question
-  as put). Suggest: B (yes). Until ruled, ⛔ built; ⛔ go-live condition — without it `-637` Q4 B is met by the direct finding.
+- **PQ5 — May a flag closed as "the death is real" be opened again, once, so the claim waits?** RULED **B** (`2026-12-25-639`), with the six
+  rules of its own note (`trustee-panel-routing-note-2026-12-25-6-22f-follow-up-reopen-a-closed-doubt.md`). Built by DL12, AC15, Task 8.
 
 ## Acceptance Criteria
 
@@ -424,11 +427,20 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
 13. **The helpdesk sentence (DL8).** The line reads as approved; both pinning tests updated; ⛔ other helpdesk line changes.
 14. **Gates and pins.** `approval-warnings.test.ts`' transitive leaf scan includes the new module (N8); a source pin that
     `assertClaimApprovable` calls it once; `resolveEscalation` calls the assert (source pin); the contracts lockstep (`FraudInvestigationStepKind`), the error-code set test, the audit-type
-    list, the event count (`dpdpa-consent-events.test.ts` 41 → 42) and the frozen vocabulary (a `STORY_6_22F_CLAIM_EVENTS`
-    literal in `nominee-name-check-events.test.ts`), `VERIFIER_CONSOLE_MAX_READS` 36 → 37 at its four pins, the permission catalog (77 → 78, one key — READ LIVE; `permissions.test.ts`), the two no-decision fences (TR12) and the RLS regression spec (the new CHECK arm, an unknown
+    list, the event count (`dpdpa-consent-events.test.ts` 41 → 43: closed, re-opened) and the frozen vocabulary (a `STORY_6_22F_CLAIM_EVENTS`
+    literal in `nominee-name-check-events.test.ts`), `VERIFIER_CONSOLE_MAX_READS` 36 → 37 at its four pins, the permission catalog (77 → 78, one key — READ LIVE; `permissions.test.ts`), the two no-decision fences (TR12) and the RLS regression spec (the three new CHECK arms, an unknown
     step still refused) updated; the "gates nothing" doc lines (G5) rewritten. `pnpm typecheck` (every package — tests included,
     [[feedback_typecheck_after_writing_tests]]), `turbo lint`, `turbo test`, `pnpm microcopy:test` and `ci:local` green before the PR
     ([[feedback_run_turbo_lint_and_test_before_pr]]).
+15. **The one-time re-open (DL12; PQ5 B).** On a claim awaiting approval whose flag was closed as real, a District Admin who did ⛔ close it
+    re-opens it with a reason: the claim then waits at all seven acts and the commit (AC1's shape — one leg at P1, one at a final site, one
+    at the commit) and returns to the work-list; every G6 reader shows it open. The closer → 409 `reopener_is_closer`; a second re-open →
+    `already_reopened`, also after the second close; an approved, settled, denied or closed claim → `claim_not_awaiting_approval`; each ⛔ write
+    with a `_rejected` audit. The ORIGINAL flagger, holding the District Admin role, may re-open. It ends by a finding (the re-opener may record it)
+    or by a second close, which needs the certificate and inspection again, refuses the flagger and the re-opener, and lets the Pariwar Admin act only
+    where the only District Admin raised or re-opened it. After the second close the claim approves, and a direct finding is still possible. Races on
+    the claim row, both orders: re-open vs approval (approval first ⇒ `claim_not_awaiting_approval` or, before the commit, the commit holds it);
+    re-open vs finding (finding first ⇒ `already_found`).
 
 ## Tasks / Subtasks
 
@@ -465,7 +477,7 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
 - [ ] **Task 1 — The step and the close (DL2, DL3, DL10, DL11; AC4–AC6)** ⚠ `death_confirmed` is ALSO an unrelated ground-inspection answer key
       (`claims.ground-inspection.routes.ts`): scope every grep and pin to the fraud-step type.
   - [ ] 1.1 Migration (next free number, READ LIVE; hand-written; journal entry — [[project_sibling_migration_when_order_shared_db]] if a
-        sibling lands first): re-add `…_step_check` and `…_coherence_check` with `death_confirmed`. ⛔ New index (N3). ⛔ edit 0197.
+        sibling lands first): re-add `…_step_check` and `…_coherence_check` with `death_confirmed`, `reopened` and `death_reconfirmed` (DL12). ⛔ New index (N3). ⛔ edit 0197.
   - [ ] 1.2 TS schema tuple, `listFraudInvestigationSteps` order map, RLS regression spec cases.
   - [ ] 1.3 `closeFraudFlagAsDeathConfirmed` in `fraud-investigation-persist.ts` (DL3's and DL10's refusals; row lock only; replay); `finder_is_closer`
         in `recordFraudFinding` (DL11 — its order map and every reader let a finding win over a close); the new key and catalog bump (DL10); error reasons in `errors.ts`; the event (payload schema, `CLAIM_EVENT_TYPES`, schema map, registry, an
@@ -518,19 +530,18 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
         route call); keys in `packages/i18n` en + hi (approved words only); the real-`t()` leg.
   - [ ] 4.5 Legs per AC9–AC11, incl. the N6 "nothing locked" assertions and the 6.19c specs unchanged.
 - [ ] **Task 5 — The helpdesk sentence (DL8; AC13)** — the line and its two tests.
-- [ ] **Task 8 — The re-open (PQ5) — ⛔ START until the Panel rules B; runs before Task 6 if ruled in time, else a new row**
-      Shape if ruled: two step values, `reopened` and `death_reconfirmed` (each once per claim by the existing `one_step_per_claim_uq`);
-      N1's fragment becomes OPEN iff `flagged`, ⛔ found, and (⛔ `death_confirmed` or (`reopened` and ⛔ `death_reconfirmed`)) — ONE place, so the
-      gate, the commit and every reader follow; `reopenFraudFlag` under the finding's key with a reason and its own step-up, refused for the
-      closer (`reopener_is_closer`), a second time, and on an `approved` / `settled` / `denied` / `closed` claim; the second close refuses the
-      re-opener and applies DL10 with the RE-OPENER in the flagger's place. Staff words to BigDev; an AC and its Policy sentence written then.
-      ⭐ Write N1's fragment in Task 1.4 so this is a one-line change.
+- [ ] **Task 8 — The one-time re-open (DL12; AC15)** — runs after Task 2 and before Task 6
+  - [ ] 8.1 `reopenFraudFlag` and the second close; the event, registry, `state.ts` case; error reasons.
+  - [ ] 8.2 Route `POST …/fraud-investigation/reopen`, the step-up context, audits, contracts (`reopened_at`, `can_reopen`), `translateFraudRefusal`.
+  - [ ] 8.3 Admin: the re-open action and the re-opened lines in `FraudInvestigationPanel.tsx`, the approvers' line, the helpline status — ⚠ words
+        need BigDev's approval first. Add `reopenFraudFlag` to the two no-decision fences (TR12).
+  - [ ] 8.4 Legs per AC15.
 - [ ] **Task 6 — Verify (AC14)** — typecheck all packages; `turbo lint` + `turbo test`; `pnpm microcopy:check`, `pnpm i18n:check`,
       `pnpm microcopy:test`; `ci:local`. A real-browser pass of the close and the console wait, OR recorded UN-ATTESTED
       ([[feedback_record_unattested_no_backfill]]; [[project_agent_chrome_cannot_reach_localhost]]). Say "proven RED" only for legs actually
       mutated ([[feedback_say_proven_red_only_for_legs_actually_mutated]]).
 - [ ] **Task 7 — Landing records** — Row 47 dated lines (each leg BUILT, ⛔ MET until the PQs are ruled and the Hindi approved); the
-      `deferred-work.md` 6.22 Q7 / Q8 items "Closed by 6.22f" for what is built, `6.22f-D1` "Closed by 6.22f" (DL11)
+      `deferred-work.md` 6.22 Q7 / Q8 items "Closed by 6.22f" for what is built, `6.22f-D1` "Closed by 6.22f" (DL11, DL12)
       ([[feedback_closure_language_precision]]); the ledger.
 
 ## Dev Notes
@@ -577,7 +588,7 @@ Each PQ's built side has ONE test named for it (`PQ1 (ruled A) …`, `PQ2 (ruled
 
 ### What this story does not do
 
-It does not stop payment of a claim already approved when flagged (PQ1 A, `-637`); does not re-open a flag closed as "the death is real" unless PQ5 is ruled B (Task 8); does not let a Pariwar
+It does not stop payment of a claim already approved when flagged (PQ1 A, `-637`); does not re-open a flag more than once, or after approval; does not tell the family that their claim waits (⛔ asked); does not let a Pariwar
 Admin record a finding; does not store or announce a held filing (PQ3 (a) A); does not change who may flag, the finding's proof
 of life, the release or the guilty arm; does not add a second flag to a claim; does not text anyone on a `death_confirmed` close, a
 convergence close or any non-fraud close; does not register a new DLT template (DL5 A); does not hold a guilty member's later report; does
@@ -634,6 +645,7 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
 - 2026-12-25 — Task 0.2–0.5 done (v1.2): BigDev *"all A, words approved, note as suggested,"* ⇒ `2026-12-25-635`; the Panel note WRITTEN, ⛔ sent. Task 0.1 (preflight) is re-run at dev-story start.
 - 2026-12-25 — the Panel RULED (`-637`); story amended to it (v1.3). DL10, DL11 and DL4's re-worded line put to BigDev.
 - 2026-12-25 — answered (`-638`): DL10 A; DL11 A now, B if ruled; the line approved. PQ5's note WRITTEN, ⛔ sent (v1.4).
+- 2026-12-25 — PQ5 RULED B (`-639`); DL12, AC15 and Task 8 written (v1.5). The re-open's staff words put to BigDev.
 
 ### File List
 
@@ -646,3 +658,4 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
 | 1.2 | 2026-12-25 | Task 0.2–0.5: DL0–DL9 ANSWERED, all A (BigDev: *"all A, words approved, note as suggested,"* — `2026-12-25-635`); the nine lines approved, the Hindi written into DL7; the Panel note WRITTEN, ⛔ sent; roster Rows 22, 23, 47, the DLT sheet, `deferred-work.md` and `epics.md` dated. |
 | 1.3 | 2026-12-25 | The Panel's ruling (`2026-12-25-637`): PQ1 A, PQ2 A widened, PQ3 (a) A (b) A, PQ4 B. N3 restated (a finding may follow a close; ⛔ new index), AC5 rewritten, AC5a, DL10, DL11 added (PROPOSED), DL3's "⛔ new key" amended. |
 | 1.4 | 2026-12-25 | `2026-12-25-638`: DL10 A, DL11 (direct finding now; the re-open preferred, gated on PQ5), the approvers' closed line approved; PQ5 and Task 8 added. |
+| 1.5 | 2026-12-25 | The Panel's ruling on PQ5 (`2026-12-25-639`, B): N1 and N3 extended, DL12, AC15, Task 8, the Policy sentence; events 41 → 43. |

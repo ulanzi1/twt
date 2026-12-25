@@ -343,13 +343,33 @@ Domain (`member/`, `payment/receipt-read.ts`, the flag description), jobs glue, 
 
 ## Dev Agent Record
 
+### Implementation Plan
+
+- `member/renewal-grace.ts` (new, beside `membership-year.ts`) is the one place a grace end is decided (AC1), combined (AC2) and read; the tick and the status read both call it.
+- The tick reads the switch once per Pariwar before the candidates, on a scope transaction of its own, and keeps the answer for the whole tick; `classifyRenewalCandidate(state, year, now, fee)` is the same function before the transaction and under the key. Called with `'unreadable'` it gives exactly the answers that do not need the switch.
+- `components/fee/useFeeHomeCards.ts` (new) is the one decision for both Home components; the pure deciders moved there from `RenewalStatusWidget`.
+- Two result lists beyond the story's `graceWithoutEnd` and `restoredPaid`: `liftHeld` (reported dead or removed, ⛔ alarmed) and `switchReadFailed` (AC4's failure outside the reader, alarmed by the job); and a count, `lifted`.
+
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), Claude Code.
+
 ### Debug Log References
+
+- **AC12, measured 2026-12-25** (throwaway `postgres:16.16-alpine`, a local 8 GB Mac; 20 000 members in 12 Pariwars: 12 000 active and never paid, 1 500 in grace, 1 500 lapsed, 5 000 payers not due):
+  the widened scan returned 15 000 rows in **88 ms** (`EXPLAIN (ANALYZE, BUFFERS)`: 135 388 shared hits, no disk reads; both `NOT EXISTS` / `EXISTS` arms run as hashed subplans over one sequential scan of `events_log` and one of the receipts), 125 ms seen by the client.
+  One real tick graced **12 000** free members (13 500 candidates): 145.5 s, **10.8 ms per candidate**, 0 failed, 0 unprocessed ⇒ at that rate the 40-minute budget holds about 222 000 candidates, so a first flip of 12 000 takes ONE tick and no payer missed a reminder. ⚠ The database was local: each candidate makes about twenty round trips, so production is slower by its network time — ⛔ measured.
+- **Mutations, each run and RED** (14): always `P + 91 d` for a payer; drop the never-paid scan arm; drop the in-grace scan arm; classify before the lift; drop "the later of"; lift a reported-dead or removed member; reminders on `P`, not `B`; drop the Confirm's append; roll tx-1 back on an idempotent path; accept the member's own old UTR; no second try after a race; release the savepoint before the renewal append; restore the component's null guard; a lapsed never-paid member reads null.
+- The one full `ci:local` run was stopped by Claude Code for low memory after lint, typecheck and build passed and most unit suites had; the remaining jobs were run one by one (Completion Notes).
 
 ### Completion Notes List
 
 - 2026-12-25 — Ultimate context engine analysis completed - comprehensive developer guide created. ⛔ Code, ⛔ decision entry, ⛔ Panel note yet.
+- **Task 1, 2, 7** — the scan returns every member in grace or lapsed and every active member with no receipt; one switch read per Pariwar; the order of AC4a; `grace_ends_at` on the event; the lift. Changed deliberately beyond Trap 2's list, found by running the suites: `renewal-tick-controls.spec.ts` "never-paid" leg (now asks with the fee optional), `member-renewal-fee-optional.test.ts` (the reminder controls are members graced on time).
+- **Task 4** — `confirm-restores.spec.ts` (new). A same-`tr` belonging to another member is still 409 `receipt_not_found`.
+- **Task 5, 6** — the joining-fee intro follows Home's own rule: while the fee is optional a member still in grace reads the `fee_later` line, ⛔ "now required" (it would be untrue until the next nightly run). The renewal payment screen maps the used-reference 409 too.
+- **Task 8** — the switch's description is `-641` item 10, word for word (475 characters); both golden hashes re-pinned with their reasons.
+- **AC13** — `fee-made-required-reachability.spec.ts` (new): real Submit, real lock-in tick, the Super Admin's flips through the real route (`canary` → `rollout` → `full`; back by `rolled_back`), the production reader.
 
 ### File List
 

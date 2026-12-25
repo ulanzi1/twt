@@ -3102,6 +3102,9 @@ choice is implementation.
 - Push notification payloads carry deep-link URIs.
 - URI scheme + path conventions in `packages/contracts/deep-links/` so backend and
   frontend share the URL grammar.
+- *(2026-12-25, Story 13.7, [`-640`](../../.decision-log.md#decision-2026-12-25-640))* The `https://` app links are a separate grammar
+  (`packages/contracts/src/app-links/`, Story 6.30): `<origin><path>?c=<opaque code>`, one path list. It now has TWO paths — `/peer-request`
+  and `/invite` (a member's invite to a colleague). `/invite` carries ⛔ a name and ⛔ a member id; the Trust ⛔ sends it.
 
 **Deep-link landing checks.** Push-notification deep links may arrive after session
 expiry, scope change, or RBAC revocation. Landing pages check three layers before

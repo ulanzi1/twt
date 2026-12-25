@@ -3,7 +3,7 @@ baseline_commit: b340da8be
 ---
 # Story 13.7: The Invite Sheet — a Member Invites a Fellow Teacher, Quietly, with Their Own Message and an Invite Link
 
-Status: ready-for-dev
+Status: review
 
 <!-- v1.0 — 2026-12-25 by bmad-create-story in worktree `.claude/worktrees/13-7-invite-share-sheet`, branch `story/13-7-invite-share-sheet`,
 on `origin/main` `b340da8be`. v1.1 — 2026-12-25, validated by a second pass (`bmad-create-story validate 13.7`); see the Change Log.
@@ -177,23 +177,23 @@ The landing and public-page words are drafted in Task 6 and read by BigDev with 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — governance and words FIRST (⛔ code before 0.1 is committed)**
+- [x] **Task 0 — governance and words FIRST (⛔ code before 0.1 is committed)**
   - [x] 0.1 QE1–QE11 ANSWERED: `2026-12-25-640`, committed ALONE (`1a20c51dd`). It names the departures: the epic's member identifier in the link (QE1) and its own share sentence; PRD §4.12's sentence in the member's message; UX's address-book picker, counters and Telegram tile; 6.36c's "⛔ a link" in `invite-share.ts`.
   - [x] 0.2 The screen words are approved, the title and intro as "colleague" (2026-12-25), the Hindi message too (*"Hindi is right"*).
   - [x] 0.3 Q1: ⛔ asked now (BigDev, 2026-12-25) — open, ⛔ ruled.
-  - [ ] 0.4 New roster row (≥ 79) `member-invite-links-live`: (a) 13.8 done, (b) Row 29 closed, (c) both message forms opened on a real Android phone and an iPhone, (d) an app release that declares `/invite` is out (Android fixes its link paths in the build; an older app opens the browser page), (e) then `INVITE_LINKS_ENABLED=1`. Owner BigDev. It blocks ⛔ a merge.
-- [ ] **Task 1 — storage (AC5, AC9).** Migration ≥ `0252`, hand-written, on 0248's recipe: `member_invite_links` (`invite_link_id` PK, `member_id` UNIQUE FK cascade, `pariwar_id`, `link_code` text NULL UNIQUE, `created_at`); CHECK `^[0-9A-Za-z]{12}$`; guard trigger — INSERT needs a code; the ONLY update is code → NULL; grants `twt_app` SELECT, INSERT, UPDATE(`link_code`), `twt_service` SELECT; RLS ENABLE + FORCE with select / insert / update policies; ⛔ DELETE. Schema, branded id, policy file, policy-regression spec, breach-runbook line, logger censor entry for the code.
-- [ ] **Task 2 — domain (AC5).** `packages/domain/src/member/invite-link.ts`: `findOrCreateInviteLink(tx, …)` — gate (QE5, QE11) → `INSERT … ON CONFLICT (member_id) DO NOTHING` → SELECT; an existing row with a NULL code ⇒ `null`; a `link_code` collision ⇒ retry under a SAVEPOINT, bounded. Move the 12-base62 generator out of `claim/peer-mesh-request.ts` into one shared helper that both call (its second consumer now exists); its existing name, assertion and tests stay.
-- [ ] **Task 3 — API (AC5).** Move `resolveHttpsOrigin` / `resolveAppLinksOrigin` from `apps/jobs/src/scheduler/staff-email-config.ts` to `packages/contracts/src/app-links/origin.ts` (the API cannot import from jobs), re-exported where they were so jobs and its tests read unchanged. Correct the two notes that call the validator "jobs-side" (`app-links/paths.ts`, `app-links/README.md`). Config: `APP_LINKS_BASE_URL`, `INVITE_LINKS_ENABLED` (exact `1`, ⛔ trimmed — the `parseNomineeCallsClearedFlag` rule); both into the `api` service of `infra/dokploy/compose.yaml`, the switch as `${INVITE_LINKS_ENABLED:-}`. Module `apps/api/src/modules/member-invite/`; contract, OpenAPI entry + re-emit, api-client method; an audit line on first creation only, without the code or the name. The name and the Pariwar's names: AC5; a KMS outage degrades the NAME only.
-- [ ] **Task 4 — the phone's helper (AC2–AC4, AC7).** Extend `lib/invite-share.ts`: `inviteMessage(t, trustName, invite?)`, `openInviteWhatsApp`, `openInviteSms`, `shareInvite(t, trustName, invite?)` (`invite` is AC5's object and optional, so today's two-argument calls and their tests stand); new `lib/invite-sms-cap.ts` on the shape of `home-card-dismissals.ts` (injected storage + clock). IST day: move `todayInIst` (`lib/peer-request.ts`) and `msUntilNextIstMidnight` (`lib/field-worker-people-snapshot.ts`) to `lib/ist-day.ts`, re-exported where they were — ⛔ a third copy. The openers' outcomes and the count inside the guard: AC3, AC4. Correct the header lines that say "⛔ A link".
-- [ ] **Task 5 — the screen and entries (AC1, AC6, AC11).** `app/(settings)/invite-teachers.tsx`, `components/invite/*`, `InviteTeachersEntry` on Home beside `AnnouncementChannelsEntry` (its chromeless, low-prominence look, ⛔ its fixed `height={40}`: use `height="auto"`, `minH={48}` and the wrap shape of `ChannelLinkButtons.tsx`), shown per QE4 / QE11, card (b)'s button → `router.push`, the find screen's link, the query + `clearInviteLinkCache` at all four account-change sites of `session-context.tsx` (its header says three; `signIn` clears too).
-- [ ] **Task 6 — the link's landing (AC8).** All in ONE commit, the lockstep tests demand it: `app-link-paths.json` + `AppLinkPaths` + `DECLARED_KEYS`; `app/(invite)/{_layout,invite}.tsx` + `Stack.Screen` in the root layout; `InviteLandingSlot`; `apps/public/src/pages/invite.astro` + render module + `app-links` words; PII-matrix entry; exact ``Path(`/invite`)`` in the Traefik rule; `infra/dokploy/README.md`, `infra/cloudflare/README.md`, `packages/contracts/src/app-links/README.md`; a11y routes. ⛔ DLT URL line, though that README asks for one per path: the Trust ⛔ sends this link — say so there.
-- [ ] **Task 7 — data rights (AC9).** `anonymize.ts` (+ the counted tables / statements in `rtbf-anonymize.test.ts`), `assemble.ts`, the strict export contract and its fixtures.
-- [ ] **Task 8 — the fence and the philosophy (AC10);** new files added to `microcopy.yaml`, and BOTH `known_people.json` files to its `copy_globs` (they are ⛔ scanned today; a hit on an existing line goes to BigDev, ⛔ to the allow-list); `friction-budget.md` disposition (⛔ new friction).
-- [ ] **Task 9 — verify.** Root gates outside turbo; `turbo lint typecheck test`; live-DB legs; emulator pass (run it, ⛔ ask); mutate the legs you call "proven RED". Then the records, so that nothing carried is lost:
-  - [ ] 9.1 `epics.md`: a dated line under Story 13.7 (what was built, its departures) and an *INHERITED FROM 13.7* block under Story 13.8 with C1 and C3; existing text ⛔ rewritten.
-  - [ ] 9.2 `deferred-work.md`: 13.7-C1…C5, each with an owner or a trigger; a dated line on 13.3d-KD4 closing it for row `13-7` only.
-  - [ ] 9.3 `architecture.md` (the deep-link section): a dated line for `/invite`; the roster row of Task 0.4; the ledger. Then review.
+  - [x] 0.4 New roster row (≥ 79) `member-invite-links-live`: (a) 13.8 done, (b) Row 29 closed, (c) both message forms opened on a real Android phone and an iPhone, (d) an app release that declares `/invite` is out (Android fixes its link paths in the build; an older app opens the browser page), (e) then `INVITE_LINKS_ENABLED=1`. Owner BigDev. It blocks ⛔ a merge.
+- [x] **Task 1 — storage (AC5, AC9).** Migration ≥ `0252`, hand-written, on 0248's recipe: `member_invite_links` (`invite_link_id` PK, `member_id` UNIQUE FK cascade, `pariwar_id`, `link_code` text NULL UNIQUE, `created_at`); CHECK `^[0-9A-Za-z]{12}$`; guard trigger — INSERT needs a code; the ONLY update is code → NULL; grants `twt_app` SELECT, INSERT, UPDATE(`link_code`), `twt_service` SELECT; RLS ENABLE + FORCE with select / insert / update policies; ⛔ DELETE. Schema, branded id, policy file, policy-regression spec, breach-runbook line, logger censor entry for the code.
+- [x] **Task 2 — domain (AC5).** `packages/domain/src/member/invite-link.ts`: `findOrCreateInviteLink(tx, …)` — gate (QE5, QE11) → `INSERT … ON CONFLICT (member_id) DO NOTHING` → SELECT; an existing row with a NULL code ⇒ `null`; a `link_code` collision ⇒ retry under a SAVEPOINT, bounded. Move the 12-base62 generator out of `claim/peer-mesh-request.ts` into one shared helper that both call (its second consumer now exists); its existing name, assertion and tests stay.
+- [x] **Task 3 — API (AC5).** Move `resolveHttpsOrigin` / `resolveAppLinksOrigin` from `apps/jobs/src/scheduler/staff-email-config.ts` to `packages/contracts/src/app-links/origin.ts` (the API cannot import from jobs), re-exported where they were so jobs and its tests read unchanged. Correct the two notes that call the validator "jobs-side" (`app-links/paths.ts`, `app-links/README.md`). Config: `APP_LINKS_BASE_URL`, `INVITE_LINKS_ENABLED` (exact `1`, ⛔ trimmed — the `parseNomineeCallsClearedFlag` rule); both into the `api` service of `infra/dokploy/compose.yaml`, the switch as `${INVITE_LINKS_ENABLED:-}`. Module `apps/api/src/modules/member-invite/`; contract, OpenAPI entry + re-emit, api-client method; an audit line on first creation only, without the code or the name. The name and the Pariwar's names: AC5; a KMS outage degrades the NAME only.
+- [x] **Task 4 — the phone's helper (AC2–AC4, AC7).** Extend `lib/invite-share.ts`: `inviteMessage(t, trustName, invite?)`, `openInviteWhatsApp`, `openInviteSms`, `shareInvite(t, trustName, invite?)` (`invite` is AC5's object and optional, so today's two-argument calls and their tests stand); new `lib/invite-sms-cap.ts` on the shape of `home-card-dismissals.ts` (injected storage + clock). IST day: move `todayInIst` (`lib/peer-request.ts`) and `msUntilNextIstMidnight` (`lib/field-worker-people-snapshot.ts`) to `lib/ist-day.ts`, re-exported where they were — ⛔ a third copy. The openers' outcomes and the count inside the guard: AC3, AC4. Correct the header lines that say "⛔ A link".
+- [x] **Task 5 — the screen and entries (AC1, AC6, AC11).** `app/(settings)/invite-teachers.tsx`, `components/invite/*`, `InviteTeachersEntry` on Home beside `AnnouncementChannelsEntry` (its chromeless, low-prominence look, ⛔ its fixed `height={40}`: use `height="auto"`, `minH={48}` and the wrap shape of `ChannelLinkButtons.tsx`), shown per QE4 / QE11, card (b)'s button → `router.push`, the find screen's link, the query + `clearInviteLinkCache` at all four account-change sites of `session-context.tsx` (its header says three; `signIn` clears too).
+- [x] **Task 6 — the link's landing (AC8).** All in ONE commit, the lockstep tests demand it: `app-link-paths.json` + `AppLinkPaths` + `DECLARED_KEYS`; `app/(invite)/{_layout,invite}.tsx` + `Stack.Screen` in the root layout; `InviteLandingSlot`; `apps/public/src/pages/invite.astro` + render module + `app-links` words; PII-matrix entry; exact ``Path(`/invite`)`` in the Traefik rule; `infra/dokploy/README.md`, `infra/cloudflare/README.md`, `packages/contracts/src/app-links/README.md`; a11y routes. ⛔ DLT URL line, though that README asks for one per path: the Trust ⛔ sends this link — say so there.
+- [x] **Task 7 — data rights (AC9).** `anonymize.ts` (+ the counted tables / statements in `rtbf-anonymize.test.ts`), `assemble.ts`, the strict export contract and its fixtures.
+- [x] **Task 8 — the fence and the philosophy (AC10);** new files added to `microcopy.yaml`, and BOTH `known_people.json` files to its `copy_globs` (they are ⛔ scanned today; a hit on an existing line goes to BigDev, ⛔ to the allow-list); `friction-budget.md` disposition (⛔ new friction).
+- [x] **Task 9 — verify.** Root gates outside turbo; `turbo lint typecheck test`; live-DB legs; emulator pass (run it, ⛔ ask); mutate the legs you call "proven RED". Then the records, so that nothing carried is lost:
+  - [x] 9.1 `epics.md`: a dated line under Story 13.7 (what was built, its departures) and an *INHERITED FROM 13.7* block under Story 13.8 with C1 and C3; existing text ⛔ rewritten.
+  - [x] 9.2 `deferred-work.md`: 13.7-C1…C5, each with an owner or a trigger; a dated line on 13.3d-KD4 closing it for row `13-7` only.
+  - [x] 9.3 `architecture.md` (the deep-link section): a dated line for `/invite`; the roster row of Task 0.4; the ledger. Then review.
 
 ## Dev Notes
 
@@ -277,16 +277,144 @@ patterns: `ChannelLinkButtons.tsx`, `AnnouncementChannelsEntry.tsx`, `home-card-
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story`, 2026-12-25.
+
 ### Debug Log References
+
+- **Live DB** (own fresh containers, migrated through `0252`; before the last heading fix, which touches mobile only): domain 10,418 passed / 1 skipped (670 files); API 4,615 / 2 skipped (334 files); jobs 2,665 (117 files). 0 failed.
+- **No DB:** full mobile, public, contracts and i18n suites green; `tsc` on domain, contracts, api, jobs, mobile; ESLint on every touched file; the 28 root `*:check` gates and their tests; i18n parity, PII scrape, OpenAPI determinism, `db:check`.
+- **Proven RED — 28 mutants, each alone, each caught.** Phone (16): the tap guard; the count before the composer opened; an unencoded message; iOS's SMS separator; the cap at 101; a future date counted; a UTC day; ⛔ 3-second bound; the name kept in the persisted cache; the find screen asking on open; ⛔ midnight timer; ⛔ re-read on press; the entry without the death check, without the joined check; `busy` shown as an error; the link kept after sign-out. Server (12): ⛔ intake key on a first use; a removed member; a person not joined; an existing link under a standing report; a code collision rethrown; the erasure keeping the code; a trimmed switch; an audit line per call; the erasure sentinel shown; a KMS failure escaping; the error's message logged; a cacheable answer. The nine source and five copy rules of AC10 are proven RED inside their own test by planted offenders.
+- **Emulator (Pixel_9, Android 15; this worktree's bundle, a real API), 2026-12-25:**
+  - signed out, `/invite?c=…` → login → the landing screen, plain words, one button to Home;
+  - Home: the entry between Telegram and data download, 48 dp, the neighbours' look; it opens the screen;
+  - the screen in Hindi: header Back, heading, line, the whole message with the Pariwar's Hindi name, the link and the full name, three equal buttons;
+  - SMS: a fast double tap opened ONE composer (one `sms:` start in the log) with the whole message and ⛔ recipient, editable; the phone's count read 1; the name and the code were ⛔ in the app's storage file;
+  - Other apps: the phone's share sheet with the same message; WhatsApp: `https://wa.me/…` handed to the browser — ⛔ WhatsApp on the emulator, so what WhatsApp itself shows is ⛔ seen (Row 79 (c));
+  - the cap: with the constant set to 2 for the look alone (restored, `git diff` empty), the words stood in the button's place and the other two stayed;
+  - the API stopped, font 2×: today's message without a link, every label wrapped. FOUND: the heading's top vowel signs were cut at 2× → a taller line height on both new headings.
+  - after that fix, a second boot: the invite screen's heading is whole at 2× (the landing's heading has the same change, ⛔ re-seen);
+  - a death report filed for the member: the Home entry is gone, its neighbours stay; the invite screen, opened by its address, shows today's message without a link while the server is up.
+  - ⛔ Seen on a device: home card (b) and the find screen (render tests only), a person who has not finished joining (render + API tests), an iPhone, TalkBack (not run — non-blocking, `-568`).
+- **Repo-wide, on the final tree:** `turbo run lint typecheck` and `turbo run test` (no DB) — all green.
+- **Accessibility scan** (`test:a11y`, the built public site): `/invite` in both states at 360 and 1280 px, with every other route — 0 violations.
 
 ### Completion Notes List
 
 - 2026-12-25 — Ultimate context engine analysis completed - comprehensive developer guide created. ⛔ code, ⛔ tests run.
+- 2026-12-25 — BUILT, Tasks 0.4–9. Choices made while building, inside the answered decisions:
+  - **A first use takes the claim intake key** (`lockAndReadDeathReport`), the key every erasure takes too: without it a first use could commit a live code after the erasure's scrub. A later use takes ⛔ lock.
+  - **`findOrCreateInviteLink` takes the pooled client**, ⛔ a `Db`: the lock helper and the savepoint need it.
+  - **The entry adds ⛔ request to Home:** `useJoiningNextStepAnswer` only watches the "Finish joining" card's read (`enabled: false`); a second active reader would have cancelled and repeated it on every focus.
+  - **`gcTime: 0` for the link:** the repo's one rule for "never on disk"; the answer goes when the screen closes, so each opening asks once.
+  - **The openers take the message text itself**, so what is sent is the preview of that press.
+  - The store buttons of the two public pages share one module (`app-link-store-buttons.ts`).
+  - The logger also censors `inviteLink` and `inviterName`, beside `linkCode`.
+- **The words drafted in Task 6 — READ and APPROVED by BigDev, 2026-12-25** (*"Words are fine"*): the `/invite` page (`app-links.json` `invite.*`) and the app's landing (`known_people.json` `invite.landing_*`), Hindi and English, as built (AC11).
 
 ### File List
+
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/architecture.md`
+- `_bmad-output/planning-artifacts/epics.md`
+- `apps/api/.env.example`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/config.ts`
+- `apps/api/src/modules/member-invite/handlers.ts` (new)
+- `apps/api/src/modules/member-invite/index.ts` (new)
+- `apps/api/src/modules/member-invite/routes.ts` (new)
+- `apps/api/src/server.ts`
+- `apps/api/tests/integration/member-invite-link.spec.ts` (new)
+- `apps/jobs/src/scheduler/staff-email-config.ts`
+- `apps/jobs/tests/data-export.test.ts`
+- `apps/mobile/app/(invite)/_layout.tsx` (new)
+- `apps/mobile/app/(invite)/invite.tsx` (new)
+- `apps/mobile/app/(life-events)/known-people-find.tsx`
+- `apps/mobile/app/(settings)/invite-teachers.tsx` (new)
+- `apps/mobile/app/(tabs)/index.tsx`
+- `apps/mobile/app/_layout.tsx`
+- `apps/mobile/components/fee/useJoiningNextStepQuery.ts`
+- `apps/mobile/components/invite/InviteChannels.tsx` (new)
+- `apps/mobile/components/invite/InviteLandingSlot.tsx` (new)
+- `apps/mobile/components/invite/InviteTeachersEntry.tsx` (new)
+- `apps/mobile/components/invite/invite-link-cache.ts` (new)
+- `apps/mobile/components/invite/useInviteLink.ts` (new)
+- `apps/mobile/components/invite/useInviteSmsCap.ts` (new)
+- `apps/mobile/components/workplace/InviteColleaguesCard.tsx`
+- `apps/mobile/lib/field-worker-people-snapshot.ts`
+- `apps/mobile/lib/invite-share.ts`
+- `apps/mobile/lib/invite-sms-cap.ts` (new)
+- `apps/mobile/lib/ist-day.ts` (new)
+- `apps/mobile/lib/peer-request.ts`
+- `apps/mobile/lib/session-context.tsx`
+- `apps/mobile/tests/unit/app-config.test.ts`
+- `apps/mobile/tests/unit/app-link-route-map.test.ts`
+- `apps/mobile/tests/unit/fee-status-cache-clear.test.ts`
+- `apps/mobile/tests/unit/home-prompt-cards-render.test.ts`
+- `apps/mobile/tests/unit/invite-no-dark-patterns.test.ts` (new)
+- `apps/mobile/tests/unit/invite-share-link.test.ts` (new)
+- `apps/mobile/tests/unit/invite-sms-cap.test.ts` (new)
+- `apps/mobile/tests/unit/invite-teachers-render.test.ts` (new)
+- `apps/mobile/tests/unit/known-people-copy-keys.test.ts`
+- `apps/mobile/tests/unit/known-people-find-render.test.ts`
+- `apps/public/src/lib/app-link-store-buttons.ts` (new)
+- `apps/public/src/lib/invite-render.ts` (new)
+- `apps/public/src/lib/peer-request-render.ts`
+- `apps/public/src/pages/invite.astro` (new)
+- `apps/public/tests/a11y/axe.pw.ts`
+- `apps/public/tests/a11y/routes.ts`
+- `apps/public/tests/invite-page.test.ts` (new)
+- `apps/public/tests/well-known-endpoints.test.ts`
+- `docs/invite-philosophy.md` (new)
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `docs/runbooks/personal-data-breach-response.md`
+- `friction-budget.md`
+- `infra/cloudflare/README.md`
+- `infra/dokploy/README.md`
+- `infra/dokploy/compose.yaml`
+- `microcopy.yaml`
+- `openapi/v1.yaml`
+- `packages/api-client/src/index.ts`
+- `packages/contracts/public-pages/public-vs-private-matrix.yaml`
+- `packages/contracts/scripts/emit-openapi.ts`
+- `packages/contracts/src/app-links/README.md`
+- `packages/contracts/src/app-links/app-link-paths.json`
+- `packages/contracts/src/app-links/index.ts`
+- `packages/contracts/src/app-links/origin.ts` (new)
+- `packages/contracts/src/app-links/paths.ts`
+- `packages/contracts/src/data-export/data-export.ts`
+- `packages/contracts/src/members/index.ts`
+- `packages/contracts/src/members/invite-link.ts` (new)
+- `packages/contracts/tests/app-links.test.ts`
+- `packages/contracts/tests/public-pages.test.ts`
+- `packages/domain/migrations/0252_member-invite-links.sql` (new)
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/app-link-code.ts` (new)
+- `packages/domain/src/claim/death-report-lock.ts`
+- `packages/domain/src/claim/peer-mesh-request.ts`
+- `packages/domain/src/data-export/assemble.ts`
+- `packages/domain/src/ids/index.ts`
+- `packages/domain/src/member/anonymize.ts`
+- `packages/domain/src/member/index.ts`
+- `packages/domain/src/member/invite-link.ts` (new)
+- `packages/domain/src/policies/index.ts`
+- `packages/domain/src/policies/member-invite-links-rls.ts` (new)
+- `packages/domain/src/schema/index.ts`
+- `packages/domain/src/schema/member_invite_links.ts` (new)
+- `packages/domain/tests/app-link-code.test.ts` (new)
+- `packages/domain/tests/integration/member/invite-link.spec.ts` (new)
+- `packages/domain/tests/integration/rls/member-invite-links-policy-regression.spec.ts` (new)
+- `packages/domain/tests/member/rtbf-anonymize.test.ts`
+- `packages/i18n/locales/en/app-links.json`
+- `packages/i18n/locales/en/known_people.json`
+- `packages/i18n/locales/hi/app-links.json`
+- `packages/i18n/locales/hi/known_people.json`
+- `packages/i18n/tests/known-people-copy.test.ts`
+- `packages/logger/src/censor-keys.ts`
 
 ### Change Log
 
 - 2026-12-25 v1.0 — story created.
 - 2026-12-25 v1.1 — second-pass validation, 16 findings applied: people who have not joined (QE4, QE5, C5); a member reported dead (new QE11); the tap guard's outcomes and the count (AC3, AC4); when the find screen asks for the link (AC7); 48 dp on the entry; four clear sites; the pinned tests by name; records tasks 9.1–9.3; Q1's deciding fact; the Hindi message; the smaller corrections. Task 0 still OPEN. ⛔ code, ⛔ tests run.
 - 2026-12-25 v1.2 — BigDev's answers (`2026-12-25-640`): all A except QE2 (the full name, only with a link); the message in BigDev's words, a named departure from PRD §4.12, whose sentence goes on the `/invite` page; "colleague" for "fellow teacher"; Q1 not asked now; Tasks 0.1–0.3 done, 0.4 open. v1.1's validation had missed PRD §4.12. The Hindi message approved; the landing and public-page words are still to be drafted and read (Task 6). ⛔ code, ⛔ tests run.
+- 2026-12-25 v2.0 — built (Tasks 0.4–9); row in-progress → review. The landing and public-page words approved by BigDev.

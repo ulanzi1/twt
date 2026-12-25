@@ -2734,5 +2734,5 @@ a production build, the browser console (⛔ captured), the member app.
 - **closure_evidence_link:** (pending).
 - **missed_target_escalation_log:** (empty)
 - **cross_story_discharge_path:** (a) Story 13.8 — with its Panel question, what a link holder is shown about the inviter (13.7-C1); (b) Row 29; (c)–(e) BigDev.
-- **notes:** also owed before a link is sent: BigDev's reading of the `/invite` page's words and the app's landing words, Hindi and English (drafted by Story 13.7, Task 6). The two access-log notes of Row 29 (7) cover `/invite?c=<code>` as they cover `/peer-request`. ⛔ A DLT URL-whitelisting line: the Trust ⛔ sends this link.
+- **notes:** the `/invite` page's words and the app's landing words, Hindi and English, were read and approved by BigDev on 2026-12-25 (*"Words are fine"*). The two access-log notes of Row 29 (7) cover `/invite?c=<code>` as they cover `/peer-request`. ⛔ A DLT URL-whitelisting line: the Trust ⛔ sends this link.
 - **dated lines (appended later — the criteria above are never edited):**

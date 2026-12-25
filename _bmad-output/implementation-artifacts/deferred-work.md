@@ -629,6 +629,8 @@ Research document: `_bmad-output/research/fr-100-benefit-mechanism-tag-verificat
 
 - **13.3d-KD4 — rows `13-9`, `13-7`, `13-8`.** Any new path that creates a member, or a registration draft on a number, must call the same check and take the
   same lock — observed, not planned. Owner: those rows.
+  ⭐ 2026-12-25 — **closed for row `13-7` ONLY**: Story 13.7 creates ⛔ member and ⛔ registration draft (its one write is `member_invite_links`, for an
+  existing member). Rows `13-8` and `13-9` stay open as written.
 
 - **13.3d-KD6 — `auth.member_withdrawn` has no mobile mapping.** A withdrawn member who signs in sees "invalid code". Pre-existing, untouched by 13.3d,
   observed, not planned.
@@ -17328,3 +17330,20 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
   reported and the app says to call the helpline. Pre-existing shape (no staff path writes a posting or address either).
 - **3.20-CR2-W3** — if `recordResult` fails after the COMMIT, a retry of the same text answers 409 `idempotency_in_progress` until the
   key expires (`life-events/handlers.ts`). Shared handler shape; editing the text mints a new key.
+
+---
+
+## Deferred from: Story 13.7 (the invite screen and a member's invite link) — build (2026-12-25, [`-640`](../../.decision-log.md#decision-2026-12-25-640), `story/13-7-invite-share-sheet`)
+
+- **13.7-C1 → row `13-8`** — what a link holder is shown about the inviter, also after the inviter's death, removal, ban or erasure. A PANEL question; homed in
+  `epics.md` under Story 13.8. Owner: Story 13.8.
+- **13.7-C2** — the invite entry on a close-of-cycle surface (the UX's place for it). Trigger: such a mobile surface exists.
+- **13.7-C3 → row `13-8`** — the code surviving login → signup and an app install (`lib/link-target.ts` clears the target on the signup branch). Homed in
+  `epics.md` under Story 13.8. Owner: Story 13.8.
+- **13.7-C4** — a member asking for a NEW link because the old one spread too far. ⛔ In v1: 0252's guard refuses a changed code and the row is unique per member, so
+  it needs a new rule and a migration. Trigger: the first such request.
+- **13.7-C5** — home card (b)'s *Invite* (Story 6.36c) reaches a person who has given a workplace but has ⛔ finished joining, and the message says "I am a member".
+  Pre-existing; since 13.7 the card opens the invite screen, where they still get that message without a link. Owner: BigDev. Trigger: the next change to the
+  home cards.
+- **13.7-Q1 (saved, ⛔ asked — BigDev, 2026-12-25)** — may a REMOVED member invite at all? `-584` item 3 does not name inviting; today they keep the message without
+  a link. Moot once `termination_access_block` is on. Trigger: BigDev puts it to the Panel, or the flag's flip.

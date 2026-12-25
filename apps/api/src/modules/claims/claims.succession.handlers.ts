@@ -22,7 +22,7 @@ import {
   type SuccessionProofResponse,
   type SuccessionResponse,
 } from '@twt/contracts';
-import { claim, disasterWindow, encryption, ids, rbac } from '@twt/domain';
+import { claim, encryption, ids, rbac } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -235,7 +235,7 @@ export function createSuccessionHandlers(deps: AppDeps) {
       if (!row) throw new NotFoundError('Not found', 'succession.claim_not_found');
       const grants = request.scopeGrants ?? (await loadActorGrants(scopeTx, actorId));
       const holds = (key: string) => rbac.hasPermission(grants, key, { dimension: 'pariwar', value: pariwarId, pariwarId }, { resolver: geoTreeResolverForRequest(request) });
-      const trustee = holds(SUCCESSION_DECIDE_KEY) && (await disasterWindow.holdsPariwarRole(scopeTx.tx, actorId, pariwarId, 'trustee_panel'));
+      const trustee = holds(SUCCESSION_DECIDE_KEY) && (await claim.isTrusteePanelMember(scopeTx.tx, actorId, pariwarId));
       const declaration = await claim.getEffectiveNomineeDeclaration(scopeTx.tx, pariwarId, row.claimCaseId);
       const people = await claim.listSuccessionClaims(scopeTx.tx, pariwarId, row.claimCaseId);
       const { investigations } = await claim.readNomineeInvestigationsOfDeath(scopeTx.tx, pariwarId, row.deceasedMemberId);

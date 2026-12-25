@@ -19,7 +19,7 @@ import type {
   NomineeWorkResponse,
   ReadableErasable,
 } from '@twt/contracts';
-import { claim, disasterWindow, encryption, ids, kyc, nominee, rbac } from '@twt/domain';
+import { claim, encryption, ids, kyc, nominee, rbac } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -174,7 +174,7 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
       rbac.hasPermission(grants, key, { dimension: 'district', value: district, pariwarId }, { resolver: geoTreeResolverForRequest(request) });
     const decides = audience === 'console' && holdsAtDistrict(NOMINEE_FINDING_KEY);
     const mayRaise = audience !== 'trustee' && holdsAtDistrict(NOMINEE_DOUBT_KEY);
-    const isTrustee = audience === 'trustee' && (await disasterWindow.holdsPariwarRole(scopeTx.tx, actorId, pariwarId, 'trustee_panel'));
+    const isTrustee = audience === 'trustee' && (await claim.isTrusteePanelMember(scopeTx.tx, actorId, pariwarId));
     const readsNotes = decides || audience === 'trustee';
 
     const { records, clock } = await claim.readNomineeStepRecords(scopeTx.tx, pariwarId, row.deceasedMemberId);
@@ -374,7 +374,7 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
       const grants = request.scopeGrants ?? (await loadActorGrants(scopeTx, actorId));
       const resolver = geoTreeResolverForRequest(request);
       const here = (key: string) => rbac.hasPermission(grants, key, { dimension: 'pariwar', value: pariwarId, pariwarId }, { resolver });
-      const trustee = await disasterWindow.holdsPariwarRole(scopeTx.tx, actorId, pariwarId, 'trustee_panel');
+      const trustee = await claim.isTrusteePanelMember(scopeTx.tx, actorId, pariwarId);
       const { items, truncated } = await claim.listNomineeWork(scopeTx.tx, pariwarId);
       const out: NomineeWorkResponse['items'] = [];
       for (const i of items) {

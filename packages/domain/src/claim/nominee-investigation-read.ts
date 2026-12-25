@@ -1,6 +1,7 @@
 // The READS of a nominee's investigation: one claim's (the console, the helpline, the trustee's page) and the three work-lists (Story 6.22c;
 // AC9; N8 — every state a claim is put in is on somebody's list). Ciphertext AS STORED; the API decrypts, or withholds, per reader.
 
+import { holdsPariwarRole } from '../rbac-grants/holds-pariwar-role.js';
 import { sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
@@ -179,3 +180,9 @@ export async function listNomineeWork(db: Db, pariwarId: PariwarId): Promise<{ r
   }
   return { items: items.sort((a, b) => a.since.getTime() - b.since.getTime()), truncated };
 }
+
+/**
+ * Does the VIEWER hold a trustee's OFFICE at this Pariwar — the predicate the review's and the authorisation's writers refuse on (a derived
+ * `super_admin` holds the keys and ⛔ the office), so a screen never offers an act its own writer refuses.
+ */
+export const isTrusteePanelMember = (db: Db, actorId: string, pariwarId: PariwarId): Promise<boolean> => holdsPariwarRole(db, actorId, pariwarId, 'trustee_panel');

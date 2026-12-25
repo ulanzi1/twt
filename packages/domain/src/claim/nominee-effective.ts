@@ -105,8 +105,8 @@ export function payeeOfDeclaration(status: EffectiveNomineeDeclarationStatus): D
     case 'unversioned':
     case 'empty':
     case 'incoherent':
-    // ⛔ Nobody while the question is open: one of those standing may be the person found.
     case 'person_unconfirmed':
+      // `person_unconfirmed` — ⛔ anybody while the question is open: one of those standing may be the person found.
       return 'nobody';
     default: {
       const undecided: never = status;

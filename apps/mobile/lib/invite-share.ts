@@ -104,15 +104,20 @@ export function smsInviteUrl(message: string, os: string): string {
 async function openTarget(channel: InviteOpening['channel'], url: string, onOpened: () => void): Promise<InviteOpening> {
   if (open !== null) return { channel, outcome: 'busy' }
   let outcome: InviteOpening['outcome'] = 'failed'
+  // Review round 2 (CR2-P3) — set once this call has answered. An `openURL` that settles only AFTER the guard gave up is too late: the
+  // member was already told "could not be opened", so it is ⛔ counted and changes ⛔ answer.
+  let answered = false
   await guarded(async () => {
     try {
       await Linking.openURL(url)
     } catch {
       return // nothing on this phone could open it
     }
+    if (answered) return
     outcome = 'opened'
     onOpened()
   })
+  answered = true
   return { channel, outcome }
 }
 

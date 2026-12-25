@@ -66,7 +66,13 @@ describe('Story 13.7 — the /invite shell', () => {
     expect(shell).toContain('parseAppLinkCode(useLocalSearchParams())')
     expect(shell).toContain('<InviteLandingSlot code={code} />')
     for (const src of [shell, slot]) expect(src).not.toMatch(/member-api|api-client|useQuery|useMutation|fetch\(|console\./)
-    expect(slot).not.toMatch(/_props\.|props\.code|\{ code \}/)
+    // Review round 2 (CR2-P6 (d)) — by NAME, ⛔ by three spellings: the parameter is the unused `_props`, and `code` is written exactly
+    // once in the file's code — in the props interface. A destructured, renamed or spread use would add a second.
+    expect(slot).toMatch(/export function InviteLandingSlot\(_props: InviteLandingSlotProps\)/)
+    expect(slot.match(/\b_props\b/g)).toHaveLength(1)
+    expect(slot.match(/\bcode\b/g)).toHaveLength(1)
+    expect(slot).toMatch(/readonly code: string \| null/)
+    expect(slot).not.toMatch(/\.\.\.\s*_?props|arguments\b/)
   })
 
   it('the root Stack declares (invite) with headerShown: false', () => {

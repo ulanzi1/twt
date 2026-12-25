@@ -40,6 +40,8 @@ const SOURCE_RULES: Record<string, RegExp> = {
   alert: /Alert\.alert|\bAlert\b.*react-native/,
   notification: /expo-notifications|scheduleNotification|sendPush|Notifications\./i,
   interval: /setInterval|requestAnimationFrame/,
+  // Review round 2 (CR2-P6 (e)) — AC3: ⛔ `canOpenURL` (a declared-scheme list, and still ⛔ proof): a rejected `openURL` is told instead.
+  canOpenURL: /canOpenURL/,
 }
 
 function sourceOffences(rel: string, src: string): string[] {
@@ -86,6 +88,7 @@ describe('the source fence (AC10)', () => {
     ['alert', "Alert.alert('Are you sure?')"],
     ['notification', 'Notifications.scheduleNotificationAsync({})'],
     ['interval', 'setInterval(tick, 1000)'],
+    ['canOpenURL', "if (await Linking.canOpenURL('sms:')) open()"],
     ['timer', 'setTimeout(nudge, 5000)'],
   ])('RED on a planted offender: %s', (rule, planted) => {
     expect(sourceOffences('components/invite/InviteChannels.tsx', `${read('components/invite/InviteChannels.tsx')}\n${planted}\n`)).toContain(rule)

@@ -28,6 +28,8 @@ const FILES = [
 ]
 /** Keys the `workplace` files call through the `known_people` t under another name (`kt('…')` — card (b)). */
 const VIA_KT = { file: 'components/workplace/InviteColleaguesCard.tsx', keys: ['card.add_people'] }
+/** Review round 2 (CR2-P5) — the invite landing calls this catalog as `kt('…')` too (its `t` is the common one, for the Home button). */
+const LANDING_KT = { file: 'components/invite/InviteLandingSlot.tsx', keys: ['invite.landing_title', 'invite.landing_body'] }
 
 /** The literal keys passed to `t('…')` in a source file. */
 function literalKeys(src: string): string[] {
@@ -45,6 +47,13 @@ describe('the known_people keys the app uses', () => {
     expect(literalKeys("t('no.such_key')")).toEqual(['no.such_key'])
     // Story 13.7 — the screen's keys are really scanned.
     for (const key of ['invite.entry', 'invite.sheet_body', 'invite.sms_enough', 'invite.message_link', 'invite.open_failed']) expect(keys).toContain(key)
+    // Review round 2 (CR2-P5) — the landing's keys, read from the source, in BOTH locales (a key the catalog lacks comes back as itself).
+    const landing = [...readFileSync(join(MOBILE, LANDING_KT.file), 'utf8').matchAll(/\bkt\(\s*'([a-z_]+(?:\.[a-z_]+)*)'/g)].map((m) => m[1]!)
+    expect(landing).toEqual(LANDING_KT.keys)
+    for (const key of landing) {
+      expect(en[key], key).toBeDefined()
+      for (const locale of ['en', 'hi'] as const) expect(t(key, undefined, { locale, namespace: 'known_people' }), key).not.toBe(key)
+    }
     // Story 6.36c — the card (b) keys, read from the source (⛔ a stale list), in BOTH locales.
     const kt = [...readFileSync(join(MOBILE, VIA_KT.file), 'utf8').matchAll(/\bkt\(\s*'([a-z_]+(?:\.[a-z_]+)*)'/g)].map((m) => m[1]!)
     expect(kt).toEqual(VIA_KT.keys)

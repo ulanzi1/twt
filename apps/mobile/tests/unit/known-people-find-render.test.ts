@@ -12,7 +12,7 @@
 import '@testing-library/jest-dom/vitest'
 import { createElement, Fragment, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -150,8 +150,9 @@ afterEach(() => {
 })
 
 /** The screen under a fresh query client (Story 13.7 — it now asks for the member's invite link). */
+let client: QueryClient
 function renderFind() {
-  const client = new QueryClient()
+  client = new QueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
   return render(createElement(KnownPeopleFindScreen), { wrapper })
 }
@@ -871,10 +872,40 @@ describe('Story 13.7 (AC7) — the invite link on "Not members yet — invite"',
     const button = await screen.findByRole('button', { name: 'invite.action_a11y:Sita' })
     await userEvent.click(button)
     expect(mock.share.mock.calls).toEqual([[{ message: 'invite.message_no_name' }]])
-    answer(INVITE)
-    await waitFor(async () => {
-      await userEvent.click(button)
-      expect(mock.share).toHaveBeenLastCalledWith({ message: 'invite.message_link:Sushil Kumar' })
+    // Review round 2 (CR2-P6 (b)) — the link ARRIVES first (the query holds it), THEN one tap: exactly one more sheet, with the link's message.
+    await act(async () => {
+      answer(INVITE)
+      await Promise.resolve()
     })
+    await waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ['invite-link'] })[0]?.state.status).toBe('success'))
+    await userEvent.click(button)
+    expect(mock.share.mock.calls).toEqual([[{ message: 'invite.message_no_name' }], [{ message: 'invite.message_link:Sushil Kumar' }]])
+  })
+
+  it('review round 2 (CR2-P2) — a FAILED ask is ⛔ repeated when the contacts are checked again ("asked for once")', async () => {
+    mock.read.mockResolvedValue({ kind: 'read', access: 'limited', prepared: { checked: CHECKED, truncated: false } })
+    mock.shareMore.mockResolvedValue(true)
+    mock.inviteLink.mockRejectedValue(new Error('offline'))
+    await toMatches()
+    await screen.findByText('invite.heading')
+    await waitFor(() => expect(client.getQueryCache().findAll({ queryKey: ['invite-link'] })[0]?.state.status).toBe('error'))
+    expect(mock.inviteLink).toHaveBeenCalledTimes(1)
+    // The re-check is HELD, so the `checking` phase is really drawn (the list is gone) before `matches` comes back — with both answered in
+    // one tick React batches the two phases and the screen never leaves `matches`, which proves nothing.
+    let recheck: (v: unknown) => void = () => undefined
+    mock.match.mockReturnValueOnce(new Promise((resolve) => (recheck = resolve)))
+    await userEvent.click(screen.getByRole('button', { name: 'find.add_more' }))
+    await waitFor(() => expect(screen.queryByText('invite.heading')).toBeNull())
+    await act(async () => {
+      recheck({ matched: [0, 1] })
+      await Promise.resolve()
+    })
+    await screen.findByText('invite.heading')
+    await screen.findByRole('button', { name: 'invite.action_a11y:Sita' })
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))))
+    expect(mock.inviteLink).toHaveBeenCalledTimes(1)
+    // … and the invite still works, without a link.
+    await userEvent.click(screen.getByRole('button', { name: 'invite.action_a11y:Sita' }))
+    expect(mock.share).toHaveBeenLastCalledWith({ message: 'invite.message_no_name' })
   })
 })

@@ -126,6 +126,25 @@ describe('ONE guard for the three channels (AC3, AC4)', () => {
       vi.useRealTimers()
     }
   })
+  it('review round 2 (CR2-P3) — an openURL that resolves AFTER the guard gave up is ⛔ counted: the member was already told it failed', async () => {
+    vi.useFakeTimers()
+    try {
+      const gate = held()
+      rn.openURL.mockReturnValueOnce(gate.promise)
+      const counted = vi.fn()
+      const slow = openInviteSms('m', counted)
+      await vi.advanceTimersByTimeAsync(INVITE_SHARE_GUARD_MS)
+      expect(await slow).toEqual({ channel: 'sms', outcome: 'failed' })
+      gate.settle()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(counted).not.toHaveBeenCalled()
+      // a control: the next opening, in time, IS counted.
+      expect((await openInviteSms('m', counted)).outcome).toBe('opened')
+      expect(counted).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   it('the share sheet gets the same message as the builder — with a link and without', async () => {
     await shareInvite(tr('en'), 'The Trust', invite())
     await shareInvite(tr('en'), 'The Trust')

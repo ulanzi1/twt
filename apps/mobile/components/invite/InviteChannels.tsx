@@ -1,7 +1,8 @@
 // The message the member is about to send, and the three ways to send it (Story 13.7, Task 5; AC1, AC3, AC4, AC6, AC11).
 //
 // The preview IS the text sent: each button sends the `message` of the render it was pressed in. The three buttons are EQUAL — one shape,
-// ⛔ a primary. While the link may still arrive (≤ 3 s) a Spinner stands for the preview and the buttons wait.
+// ⛔ a primary. While the link may still arrive (≤ 3 s) a Spinner stands for the preview — NAMED for a screen reader (review round 2,
+// CR2-P4: `loading`, the house label) — and the buttons wait.
 // ⛔ A count, ⛔ "sent" (the app cannot know — I5), ⛔ a question on leaving (I3). WhatsApp's line is OUR request, ⛔ WhatsApp's rule (TR5).
 // Once today's SMS cap is met its words stand where the button was, spoken once; WhatsApp and Other apps stay.
 // A button that could not open its app says so in one line, spoken; the next press clears it. A press while something is already opening
@@ -74,7 +75,7 @@ export function InviteChannels(): React.ReactElement {
           {t('invite.preview_label')}
         </Text>
         <YStack p="$3" borderWidth={1} borderColor="$borderColor" rounded="$4">
-          {waiting ? <Spinner testID="invite-waiting" /> : <AnnouncedText testID="invite-preview" text={message} fontSize="$4" color="$color" />}
+          {waiting ? <Spinner testID="invite-waiting" accessibilityLabel={t('loading')} /> : <AnnouncedText testID="invite-preview" text={message} fontSize="$4" color="$color" />}
         </YStack>
       </YStack>
       <YStack gap="$3">

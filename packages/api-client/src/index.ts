@@ -750,7 +750,8 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
     /**
      * Story 13.7 (`2026-12-25-640`) — the session member's ONE invite link, their own full name and the Pariwar's names, or
      * `{ invite: null }` when there is no link to give (the answer never says why). The body is ALWAYS `{}`: ⛔ a contact, a number or a
-     * channel is ever sent (I2). Repeatable. `signal` aborts the request (the app's 3-second wait) (auth).
+     * channel is ever sent (I2). Repeatable. `signal` is the caller's own abort signal (the app passes its query's; ⛔ aborted at
+     * the app's 3-second wait — a late answer is still used) (auth).
      */
     memberInviteLink(signal?: AbortSignal): Promise<MemberInviteLinkResult> {
       return call(`${MEMBER_HOME_BASE}/invite-link`, MemberInviteLinkResponse, {}, true, 'POST', undefined, undefined, signal);

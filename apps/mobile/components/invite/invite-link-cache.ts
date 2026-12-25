@@ -7,8 +7,19 @@ import type { QueryClient } from '@tanstack/react-query'
 
 export const inviteLinkKey = (pariwarId: string | undefined, memberId: string | undefined) => ['invite-link', 'v1', pariwarId, memberId] as const
 
-/** ⛔ persisted; asked for once per opening of a screen (⛔ re-read while it is open — the link never changes). */
-export const INVITE_LINK_CACHE_OPTIONS = { gcTime: 0, staleTime: Infinity, meta: { persist: false } } as const
+/**
+ * ⛔ persisted; asked for once per opening of a screen (⛔ re-read while it is open — the link never changes). `staleTime: Infinity` alone
+ * does ⛔ keep a FAILED ask from being repeated (a query with ⛔ data is always stale), so the three re-read triggers are switched off by name
+ * (review round 2, CR2-P2).
+ */
+export const INVITE_LINK_CACHE_OPTIONS = {
+  gcTime: 0,
+  staleTime: Infinity,
+  refetchOnReconnect: false,
+  refetchOnWindowFocus: false,
+  retryOnMount: false,
+  meta: { persist: false },
+} as const
 
 /** Remove every invite-link query (an account change). */
 export function clearInviteLinkCache(client: QueryClient): void {

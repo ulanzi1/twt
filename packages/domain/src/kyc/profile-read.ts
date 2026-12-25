@@ -35,3 +35,17 @@ export async function getMemberKycProfile(
     .limit(1);
   return rows[0] ?? null;
 }
+
+/**
+ * The member's NAME ciphertext alone, AS STORED — `null` when there is ⛔ profile row. For a reader that needs the name and ⛔ else
+ * (Story 13.7's invite link — review round 2, CR2-P9: `getMemberKycProfile` loads every column, the date-of-birth ciphertext among
+ * them). Tenant-scoped (RLS + the explicit predicate). ⛔ Decrypts — the caller does, outside its transaction.
+ */
+export async function getMemberNameCiphertext(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<string | null> {
+  const rows = await db
+    .select({ nameCiphertext: memberKycProfiles.nameCiphertext })
+    .from(memberKycProfiles)
+    .where(and(eq(memberKycProfiles.pariwarId, pariwarId), eq(memberKycProfiles.memberId, memberId)))
+    .limit(1);
+  return rows[0]?.nameCiphertext ?? null;
+}

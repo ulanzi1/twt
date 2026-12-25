@@ -13,6 +13,8 @@ import { createElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { t as translate } from '@twt/i18n'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mock = vi.hoisted(() => ({
@@ -83,7 +85,7 @@ vi.mock('tamagui', async () => {
   return {
     H2: ({ children }: P) => h('h2', null, children),
     Paragraph: box, Text: box, YStack: box,
-    Spinner: ({ testID }: P) => h('span', { 'data-testid': testID }),
+    Spinner: ({ testID, accessibilityLabel }: P & { accessibilityLabel?: string }) => h('span', { 'data-testid': testID, 'aria-label': accessibilityLabel }),
     Button: ({ children, onPress, disabled, testID, accessible, accessibilityRole, accessibilityLabel, accessibilityState, ...style }: P & Record<string, unknown>) =>
       h('button', {
         onClick: onPress as () => void, disabled: disabled as boolean, 'data-testid': testID, 'aria-label': accessibilityLabel as string,
@@ -197,14 +199,14 @@ describe('the text sent IS the preview (AC3, AC6)', () => {
     await tick(10_000)
     expect(mock.link).toHaveBeenCalledTimes(1)
   })
-  it.each(['ios', 'android'] as const)('on %s, the 3 s fallback and a LATE answer are announced with focus staying on the channel button', async (os) => {
+  it.each(['ios', 'android'] as const)('on %s, the 3 s fallback and a LATE answer are announced, and the pressed button is ⛔ remounted (native focus needs a device)', async (os) => {
     mock.os = os
     let answer: (v: unknown) => void = () => undefined
     mock.link.mockReturnValue(new Promise((resolve) => (answer = resolve)))
     await screenUp()
     expect(INVITE_LINK_WAIT_MS).toBe(3_000)
     await tick(INVITE_LINK_WAIT_MS - 1)
-    expect(screen.getByTestId('invite-waiting')).toBeInTheDocument()
+    expect(screen.getByTestId('invite-waiting')).toHaveAttribute('aria-label', 'Loading…') // review round 2 (CR2-P4) — the wait has a name
     expect(mock.announce).not.toHaveBeenCalled()
     for (const id of ['invite-whatsapp', 'invite-sms', 'invite-other']) expect(screen.getByTestId(id)).toBeDisabled()
     expect(screen.getByTestId('invite-sms').getAttribute('data-a11y')).toBe('true/button/{"disabled":true}')
@@ -219,7 +221,9 @@ describe('the text sent IS the preview (AC3, AC6)', () => {
     answer(INVITE)
     await tick()
     expect(preview()).toBe(WITH_LINK)
-    expect(document.activeElement).toBe(whatsapp)
+    // Review round 2 (CR2-P6 (c)) — what this CAN show: the late answer redraws the preview and leaves the button the SAME element (a
+    // remount would drop a screen reader's focus). Where native focus actually rests is ⛔ shown by jsdom.
+    expect(screen.getByTestId('invite-whatsapp')).toBe(whatsapp)
     expect(screen.getByTestId('invite-preview')).toHaveAttribute('aria-live', 'polite')
     expect(mock.announce.mock.calls).toEqual(os === 'ios' ? [[LINKLESS], [WITH_LINK]] : [])
     await press('invite-whatsapp')
@@ -305,6 +309,16 @@ describe('a channel that could not open (AC3)', () => {
 })
 
 describe('the invite landing (AC8, AC11)', () => {
+  it.each([
+    ['en', 'An invitation', 'This link invites a colleague to join. You are already signed in to the app, so you do not need to do anything here.'],
+    ['hi', 'एक निमंत्रण', 'यह लिंक किसी साथी को जुड़ने का निमंत्रण देता है। आप ऐप में पहले से साइन इन हैं, इसलिए आपको यहाँ कुछ करने की ज़रूरत नहीं है।'],
+  ] as const)('review round 2 (CR2-P5) — its words in %s come from the REAL catalog (a mistyped key would show the key)', (locale, title, body) => {
+    mock.locale = locale
+    mount(createElement(InviteLandingSlot, { code: 'Ab3dE5gH9kLm' }))
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(title)
+    expect(screen.getByText(body)).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/invite\.landing_|Ab3dE5gH9kLm/)
+  })
   it('its Hindi Home label can wrap in a growing button and still takes the member Home', () => {
     mock.locale = 'hi'
     mount(createElement(InviteLandingSlot, { code: 'Ab3dE5gH9kLm' }))
@@ -324,16 +338,20 @@ describe('the invite landing (AC8, AC11)', () => {
 
 describe('the Home entry (AC1; QE4 A, QE11 A)', () => {
   const entry = () => mount(createElement(InviteTeachersEntry))
-  it('a joined member, ⛔ a standing report: a quiet labelled button ≥ 48 dp; it opens the screen; ⛔ a request of its own', async () => {
+  it('a joined member, ⛔ a standing report: a quiet labelled button ≥ 48 dp; it opens the screen; ⛔ a joining or link request on mount', async () => {
     client.setQueryData(joiningNextStepKey, { nextStep: null })
     entry()
     const button = screen.getByRole('button', { name: 'Invite a colleague' })
     expect(JSON.parse(button.getAttribute('data-style')!)).toMatchObject({ chromeless: true, height: 'auto', minH: 48, noTextWrap: true })
     fireEvent.click(button)
     expect(mock.push).toHaveBeenCalledWith('/(settings)/invite-teachers')
-    await act(async () => mock.focus())
+    await tick()
     expect(mock.nextStep).not.toHaveBeenCalled()
     expect(mock.link).not.toHaveBeenCalled()
+    // Review round 2 (CR2-P6 (a)) — and ⛔ on a later focus or foreground either, BY CONSTRUCTION: the entry's joining observer is
+    // `enabled: false` and it registers ⛔ focus effect of its own (the gate's reads are the fee cards', mocked here).
+    expect(client.getQueryCache().find({ queryKey: joiningNextStepKey })!.observers.map((o) => o.options.enabled)).toEqual([false])
+    expect(readFileSync(join(__dirname, '../../components/invite/InviteTeachersEntry.tsx'), 'utf8')).not.toMatch(/useFocusEffect|AppState|refetch\(/)
   })
   it('it FOLLOWS the card\'s read: absent while there is ⛔ answer, there once the member has joined', async () => {
     entry()

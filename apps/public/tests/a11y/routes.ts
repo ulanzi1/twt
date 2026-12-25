@@ -543,6 +543,8 @@ const BLOG: A11yCase[] = [
 ];
 
 // ── /404, /500, /peer-request, /invite (no data) ────────────────────────────────────────────────────────────────────────
+/** A made-up code in the app-link grammar (12 base62) — ⛔ a member's. */
+const INVITE_FIXTURE_CODE = 'Ab3dE5gH9kLm';
 const STATIC: A11yCase[] = [
   scan({
     route: '/404',
@@ -608,6 +610,26 @@ const STATIC: A11yCase[] = [
       await has(p, 'main > section[lang="en"]');
       await hasNo(p, 'main a[href^="https://"]');
       await hasNo(p, 'nav.lang-toggle');
+    },
+  }),
+  // Story 13.7 review round 2 (CR2-P7) — the page AS A LINK HOLDER OPENS IT (`/invite?c=<code>`), RENDERED: the code is ⛔ anywhere in the
+  // document, and the body is byte-for-byte the body of `/invite`. (`invite-page.test.ts` proves it by source scan; `PublicShell` does read
+  // `Astro.url`, for the language toggle this page switches off — this is the leg that would see a shell that began to echo it.)
+  scan({
+    route: '/invite',
+    state: 'opened-with-a-code',
+    path: `/invite?c=${INVITE_FIXTURE_CODE}`,
+    phase: 'any',
+    status: 200,
+    locales: ['negotiated'],
+    reached: async (p) => {
+      await has(p, 'main > section[lang="hi"]');
+      expect(new URL(p.url()).searchParams.get('c'), 'the request really carried the code').toBe(INVITE_FIXTURE_CODE);
+      const withCode = await (await p.request.get(p.url())).text();
+      const without = await (await p.request.get(new URL('/invite', p.url()).href)).text();
+      expect(withCode, 'the code is nowhere in the served document').not.toContain(INVITE_FIXTURE_CODE);
+      expect(await p.content(), 'nor in the rendered one').not.toContain(INVITE_FIXTURE_CODE);
+      expect(withCode, 'the same document with and without the code').toBe(without);
     },
   }),
   scan({

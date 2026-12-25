@@ -68,6 +68,7 @@ vi.mock('expo-router', () => ({ useFocusEffect: () => undefined, useRouter: () =
 import { feeCardsKey } from '../../components/fee/fee-cards-cache'
 import { joiningNextStepKey } from '../../components/fee/joining-next-step-cache'
 import { inviteLinkKey } from '../../components/invite/invite-link-cache'
+import { inviteSmsKey } from '../../lib/invite-sms-cap'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
 import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
 import { memberValidityKey } from '../../components/member-status/useMemberValidityQuery'
@@ -104,7 +105,10 @@ function seedMemberA(): void {
   // Story 13.7 (AC6) — A's invite link and FULL NAME (in memory only; they must never reach B's invite message).
   queryClient.setQueryData(inviteLinkKey('p-a', A), { invite: { link: 'https://links.example.org/invite?c=Ab3dE5gH9kLm', inviterName: 'Member A', pariwarNameEn: 'P', pariwarNameHi: 'प' } })
   queryClient.setQueryData(CONTROL_KEY, { events: [] })
+  // Story 13.7 review round 2 (CR2-P6 (e); AC4) — A's SMS count for today, on the phone: an account change must LEAVE it (a clear would reset the cap).
+  mock.store.set(inviteSmsKey(A), SMS_COUNT)
 }
+const SMS_COUNT = JSON.stringify({ date: '2026-12-25', count: 7 })
 function expectBothGone(label: string): void {
   expect(has(vyawasthaShulkStatusKey), `${label}: the fee-status read is gone from the cache`).toBe(false)
   expect(has(lockInStatusKey), `${label}: the lock-in-status read is gone from the cache`).toBe(false)
@@ -129,6 +133,8 @@ function expectBothGone(label: string): void {
   expect(queryClient.getQueryCache().findAll({ queryKey: ['fee-cards'] }), `${label}: the fee-cards gate is gone`).toHaveLength(0)
   // Story 13.7 (AC6) — A's invite link and name are gone too.
   expect(queryClient.getQueryCache().findAll({ queryKey: ['invite-link'] }), `${label}: the invite link is gone`).toHaveLength(0)
+  // Story 13.7 review round 2 (CR2-P6 (e); AC4) — today's SMS count is ⛔ cleared: a date and a number, kept per account.
+  expect(mock.store.get(inviteSmsKey(A)), `${label}: the SMS count stays`).toBe(SMS_COUNT)
   // The clear is SCOPED: an unrelated member read is untouched (⛔ a `queryClient.clear()`).
   expect(has(CONTROL_KEY), `${label}: the control key survives`).toBe(true)
 }

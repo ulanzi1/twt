@@ -8,6 +8,7 @@
 //   · the name: a one-word, an initials and a Hindi name in full; the erasure sentinel, ⛔ profile, a KMS failure ⇒ `null` WITH the link, 200.
 
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
 
 import { MemberInviteLinkResponse, parseAppLinkCode } from '@twt/contracts';
@@ -127,6 +128,12 @@ describe.skipIf(!hasDatabase)('Story 13.7 — POST /member/invite-link', { timeo
     expect(lines[0]).toMatchObject({ actorId: who.memberId, pariwarId: who.pariwarId });
     expect(JSON.stringify(lines[0])).not.toMatch(new RegExp(`${code}|Rao`));
     expect(logs.join('\n')).not.toMatch(new RegExp(`${code}|Rao`));
+    // Review round 2 (CR2-P6 (e)) — `logLevel: 'warn'` on the route: ⛔ an info line per invite (the request lines name the URL). The
+    // control: the SAME logger does write info request lines for a route without the pin.
+    const requestLines = (path: string) => logs.filter((line) => line.includes(`"url":"${path}"`) && /"level":(10|20|30)\b/.test(line));
+    expect(requestLines(URL_PATH)).toEqual([]);
+    await t.app.inject({ method: 'GET', url: '/api/v1/_meta/health' });
+    expect(requestLines('/api/v1/_meta/health').length).toBeGreaterThan(0);
   });
 
   it.each([
@@ -223,4 +230,37 @@ describe.skipIf(!hasDatabase)('Story 13.7 — the switch (QE10 A): anything but 
       await teardown(t);
     }
   });
+});
+
+describe.skipIf(!hasDatabase)('Story 13.7 review round 2 (CR2-P8) — the switch ON with ⛔ usable base says so ONCE at start', { timeout: 30000 }, () => {
+  const ALARM = 'config:app_links_base_url_invalid';
+  async function startLines(env: Record<string, string>): Promise<string[]> {
+    const lines: string[] = [];
+    const app = await createTestApp({ env, logStream: new Writable({ write: (chunk, _enc, done) => (lines.push(String(chunk)), done()) }) });
+    await teardown(app);
+    return lines.filter((line) => line.includes(ALARM));
+  }
+  it.each([
+    ['a base with a path', { INVITE_LINKS_ENABLED: '1', APP_LINKS_BASE_URL: 'https://user:SECRET@links.example.org/x' }],
+    ['⛔ base at all', { INVITE_LINKS_ENABLED: '1' }],
+  ])('%s: ONE warn line, naming the two settings and ⛔ the raw value', async (_label, env) => {
+    const lines = await startLines(env);
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0]!)).toMatchObject({ level: 40, alarm: ALARM });
+    expect(lines[0]).toMatch(/INVITE_LINKS_ENABLED.*APP_LINKS_BASE_URL/);
+    expect(lines[0]).not.toMatch(/SECRET|links\.example\.org/);
+  });
+  it.each([
+    ['the switch on with a good base', ON],
+    ['the switch off with a bad base', { INVITE_LINKS_ENABLED: '0', APP_LINKS_BASE_URL: 'http://links.example.org' }],
+    ['neither set', {}],
+  ])('%s: ⛔ line', async (_label, env) => {
+    expect(await startLines(env)).toEqual([]);
+  });
+});
+
+it('Story 13.7 review round 2 (CR2-P9) — the handler reads the name\'s ciphertext ALONE, ⛔ the whole KYC profile row (family 6)', () => {
+  const src = readFileSync(new URL('../../src/modules/member-invite/handlers.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  expect(src).toMatch(/kycDomain\.getMemberNameCiphertext\(scopeTx\.tx, pariwarId, memberId\)/);
+  expect(src).not.toMatch(/getMemberKycProfile/);
 });

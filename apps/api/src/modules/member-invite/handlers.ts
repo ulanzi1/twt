@@ -59,7 +59,8 @@ export function createMemberInviteHandlers(deps: AppDeps): MemberInviteHandlers 
         // The passport FIRST: ⛔ names ⇒ ⛔ message to put a link in ⇒ ⛔ a row written.
         const passport = await passportDomain.getPariwarPassport(scopeTx.tx, pariwarId);
         const invite = passport === null ? null : await memberDomain.findOrCreateInviteLink(scopeTx.client, { pariwarId, memberId });
-        const ciphertext = invite === null ? null : ((await kycDomain.getMemberKycProfile(scopeTx.tx, pariwarId, memberId))?.nameCiphertext ?? null);
+        // The name's ciphertext ALONE (review round 2, CR2-P9 — ⛔ the whole profile row: nothing else of it is used here).
+        const ciphertext = invite === null ? null : await kycDomain.getMemberNameCiphertext(scopeTx.tx, pariwarId, memberId);
         ok = true;
         await closeScopeTx(scopeTx, true);
         if (passport === null || invite === null) return NO_INVITE;

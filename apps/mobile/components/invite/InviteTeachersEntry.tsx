@@ -1,7 +1,8 @@
 // "Invite a colleague" — the understated Home entry (Story 13.7, Task 5; AC1; `2026-12-25-640` QE4 A, QE11 A). Chromeless and low-prominence,
 // beside the announcement-channels entry: always there, ⛔ a card, ⛔ a badge, ⛔ a reminder (I3).
 //
-// Shown ONLY when Home's own two reads say so — ⛔ a read of its own:
+// Shown ONLY when Home's own two reads say so — ⛔ a NEW request: the joining answer is only watched (`enabled: false`), and
+// `useFeeCardsGate()` is the fee cards' own reader mounted once more (its re-reads JOIN theirs — the same query, `cancelRefetch: false`):
 //   · the member has JOINED (`useJoiningNextStepAnswer` ⇒ `nextStep: null`) — the message says "I am a member", ⛔ yet true of anyone else;
 //   · the member is ⛔ named as deceased by a standing claim (`useFeeCardsGate`, `false` exactly while one stands, and fail-closed) — the phone may be in the family's hands.
 // Loading, or failed with ⛔ data ⇒ ⛔ entry.

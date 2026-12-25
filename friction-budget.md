@@ -3570,4 +3570,4 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 4. **Home:** the fee status and the renewal status are read again on focus and on return to the foreground (two small requests, joined between the two cards; ⛔ a spinner).
 5. **The status screen:** a lapsed member who never paid reads "Expired - you can renew" instead of "Pending onboarding".
 
-⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). `apps/public` is ⛔ touched => the page-weight baseline is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).
+⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). Seen on a device (`Pixel_9`, Hindi, 2026-12-25): the card with 90 days, on the last day and lapsed; the payment screen from each; the used-reference line; Home after paying from grace and from lapse; the status screen lapsed; no card while a death report stands. ⛔ Seen: TalkBack (non-blocking, `-568`). `apps/public` is ⛔ touched => the page-weight baseline is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).

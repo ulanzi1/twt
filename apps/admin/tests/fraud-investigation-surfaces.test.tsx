@@ -257,6 +257,27 @@ describe('a close made in a row (Story 6.22f — the Pariwar Admin; the row leav
   });
 });
 
+describe('the deaths you confirmed (Story 6.22f — a Pariwar Admin looks back)', () => {
+  const mine = { claim_case_id: A, claim_state: 'closed', claim_filed_at: FILED, flagged_at: FLAGGED, confirmed_at: FLAGGED };
+
+  it('⭐ listed under their own heading with the investigation in the row, even when ⛔ claim is waiting', async () => {
+    getOpenFraudInvestigations.mockResolvedValue({ items: [], can_open_by_id: false, confirmed_by_you: [mine] });
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    const row = await screen.findByTestId(`fraud-investigations-confirmed-${A}`);
+    expect(screen.getByRole('heading', { name: t.workList.confirmed.heading })).toBeInTheDocument();
+    expect(row).toHaveTextContent(t.workList.confirmed.on);
+    expect(row.querySelector('[data-testid="fraud-investigation-disclosure"]')).not.toBeNull();
+    expect(screen.getByTestId('fraud-investigations-empty')).toBeInTheDocument();
+  });
+
+  it('⛔ section when there is none', async () => {
+    getOpenFraudInvestigations.mockResolvedValue({ items: [], can_open_by_id: false, confirmed_by_you: [] });
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    await screen.findByTestId('fraud-investigations-empty');
+    expect(screen.queryByTestId('fraud-investigations-confirmed')).toBeNull();
+  });
+});
+
 describe('the work-list route', () => {
   it('a signed-out visitor is redirected to sign-in with `next`; ⛔ the list is read', async () => {
     getSession.mockRejectedValue(new ApiError(401, 'auth.unauthorized', 'x'));

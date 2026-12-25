@@ -1030,6 +1030,26 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       }
     });
 
+    it('⭐ a Pariwar Admin LOOKS BACK at the death they confirmed — listed and readable after a second District Admin arrives; ⛔ another Pariwar Admin', async () => {
+      const w = await approvableWorld();
+      const flagger = await staff(w, ['helpline_operator', 'district_admin']);
+      expect((await flagOf(flagger, w)).statusCode).toBe(201);
+      const pa = await staff(w, ['pariwar_admin']);
+      await stepUp(pa, FRAUD_FLAG_CLOSE_STEP_UP_CONTEXT);
+      expect((await closeOf(pa, w)).statusCode).toBe(201);
+      await staff(w, ['district_admin']);
+      const listOf = async (a: Staff) => (await a.client.inject({ method: 'GET', url: workListUrl(w) })).json() as { items: Json[]; confirmed_by_you: Json[] };
+      expect(await listOf(pa)).toMatchObject({ items: [], confirmed_by_you: [{ claim_case_id: w.claimCaseId }] });
+      const read = await pa.client.inject({ method: 'GET', url: consoleUrl(w) });
+      expect(read.statusCode, read.body).toBe(200);
+      expect(read.json()).toMatchObject({ steps: [{ step: 'flagged', note: { state: 'withheld' } }, { step: 'death_confirmed', note: { state: 'withheld' } }] });
+      const other = await staff(w, ['pariwar_admin']);
+      expect((await listOf(other)).confirmed_by_you).toEqual([]);
+      expect((await other.client.inject({ method: 'GET', url: consoleUrl(w) })).statusCode).toBe(403);
+      // ⛔ A District Admin's own page is unchanged: the console opens theirs.
+      expect((await listOf(flagger)).confirmed_by_you).toEqual([]);
+    });
+
     it('AC5a — one PERSON who is Pariwar Admin AND District Admin of this district closes as a District Admin', async () => {
       const w = await approvableWorld();
       expect((await flagOf(await staff(w, ['helpline_operator']), w)).statusCode).toBe(201);

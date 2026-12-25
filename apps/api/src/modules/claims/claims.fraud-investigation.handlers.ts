@@ -416,10 +416,14 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
       if (!claimRow) throw new NotFoundError('Claim not found', 'fraud_investigation.claim_not_found');
       const district = request.nomineeNameCheckDistrict ?? null;
       const holder = (await grantsHolding(request, FRAUD_FINDING_KEY, district)).length > 0;
-      // ⭐ Story 6.22f DL10 — a caller admitted on the CLOSE key alone (a Pariwar Admin) reads only a claim they may close (or closed under
-      // that rule): ⛔ who raised a doubt on any other claim. The denial is the console key's, audited like the hook's.
+      const steps = await claimDomain.listFraudInvestigationSteps(scopeTx.tx, pariwarId, claimRow.claimCaseId);
+      // ⭐ Story 6.22f DL10 — a caller admitted on the CLOSE key alone (a Pariwar Admin) reads only a claim they may close, or one on which
+      // THEY confirmed the death (`2026-12-25-638`, dated line): ⛔ who raised a doubt on any other claim. The denial is the console key's,
+      // audited like the hook's.
+      const confirmedByCaller = steps.some((s) => claimDomain.isClosedStep(s.step) && isSameActor(s.actorId, actorId));
       if (
         !holder &&
+        !confirmedByCaller &&
         (await grantsHolding(request, FRAUD_INVESTIGATION_READ_KEY, district)).length === 0 &&
         !(await claimDomain.readPariwarAdminMayClose(scopeTx.tx, pariwarId, claimRow.claimCaseId))
       ) {
@@ -432,7 +436,6 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
         auditAuthorizationDenied(deps, request, actorId, scopeTx.pariwarId)(denial);
         throw new AuthorizationDeniedError(denial);
       }
-      const steps = await claimDomain.listFraudInvestigationSteps(scopeTx.tx, pariwarId, claimRow.claimCaseId);
       // ⭐ Story 6.22f N1 — the ONE definition of where the investigation stands; who did what, case-insensitively.
       const status = claimDomain.fraudInvestigationStatus(steps.map((s) => s.step));
       const open = claimDomain.isFraudFlagOpen(status);
@@ -528,7 +531,22 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
         // ⭐ Story 6.22f DL10 — a holder of the close key ALONE (a Pariwar Admin) sees a row only where they may close it.
         isVisible: (row) => holdsAt(FRAUD_FINDING_KEY, row.district) || (row.pariwarAdminMayClose && holdsAt(FRAUD_FLAG_CLOSE_KEY, row.district)),
       });
+      // ⭐ A close-key-only caller's way back to the deaths THEY confirmed; anyone with the console opens theirs there.
+      const listed = new Set(rows.map((r) => String(r.claimCaseId).toLowerCase()));
+      const confirmed = await claimDomain.listDeathsConfirmedBy(scopeTx.tx, pariwarId, actorId, {
+        ...(limit !== undefined ? { limit } : {}),
+        isVisible: (row) => holdsAt(FRAUD_FLAG_CLOSE_KEY, row.district) && !holdsAt(FRAUD_INVESTIGATION_READ_KEY, row.district),
+      });
       return {
+        confirmed_by_you: confirmed
+          .filter((r) => !listed.has(String(r.claimCaseId).toLowerCase()))
+          .map((r) => ({
+            claim_case_id: String(r.claimCaseId).toLowerCase(),
+            claim_state: r.currentState,
+            claim_filed_at: r.claimFiledAt.toISOString(),
+            flagged_at: r.flaggedAt.toISOString(),
+            confirmed_at: r.confirmedAt.toISOString(),
+          })),
         items: rows.map((r) => ({
           claim_case_id: String(r.claimCaseId).toLowerCase(),
           claim_state: r.currentState,

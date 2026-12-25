@@ -346,3 +346,62 @@ export async function listOpenFraudInvestigations(
   }
   return out.slice(0, pageSize);
 }
+
+export interface ConfirmedDeathClaim {
+  readonly claimCaseId: ClaimId;
+  readonly currentState: string;
+  readonly claimFiledAt: Date;
+  readonly flaggedAt: Date;
+  /** This person's LATEST "the death is real" on the claim. */
+  readonly confirmedAt: Date;
+  readonly district: string | null;
+}
+
+/**
+ * ⭐ Story 6.22f (`2026-12-25-638`, dated line) — the claims on which `actorId` recorded "the death is real", newest first: a Pariwar Admin's
+ * only way back to their own confirmation, since a closed flag leaves the work-list and the console refuses them. `isVisible` is REQUIRED
+ * (as above) and runs BEFORE the page limit, over at most `OPEN_FRAUD_INVESTIGATIONS_MAX_LIMIT` of the newest. ⛔ PII.
+ */
+export async function listDeathsConfirmedBy(
+  db: Db,
+  pariwarId: PariwarId,
+  actorId: string,
+  opts: { readonly limit?: number; readonly isVisible: (row: { readonly district: string | null }) => boolean },
+): Promise<ConfirmedDeathClaim[]> {
+  const pageSize = clampLimit(opts.limit, { default: OPEN_FRAUD_INVESTIGATIONS_DEFAULT_LIMIT, cap: OPEN_FRAUD_INVESTIGATIONS_MAX_LIMIT });
+  const result = await db.execute<{
+    claim_case_id: string;
+    current_state: string;
+    created_at: Date | string;
+    flagged_at: Date | string;
+    confirmed_at: Date | string;
+    district: string | null;
+  }>(sql`
+    SELECT c.claim_case_id::text AS claim_case_id, c.current_state, c.created_at, f.acted_at AS flagged_at, m.confirmed_at,
+           ${latestPostingDistrictSql(sql`c.pariwar_id`, sql`c.deceased_member_id`)} AS district
+      FROM (
+        SELECT s.claim_case_id, max(s.acted_at) AS confirmed_at
+          FROM claim_fraud_investigation_steps s
+         WHERE s.pariwar_id = ${pariwarId}
+           AND s.step IN ('death_confirmed', 'death_reconfirmed')
+           AND lower(s.actor_id) = lower(${actorId})
+         GROUP BY s.claim_case_id
+      ) m
+      JOIN claims c ON c.pariwar_id = ${pariwarId} AND c.claim_case_id = m.claim_case_id
+      JOIN claim_fraud_investigation_steps f ON f.pariwar_id = c.pariwar_id AND f.claim_case_id = c.claim_case_id AND f.step = 'flagged'
+     ORDER BY m.confirmed_at DESC, c.claim_case_id ASC
+     LIMIT ${OPEN_FRAUD_INVESTIGATIONS_MAX_LIMIT}
+  `);
+  const at = (v: Date | string) => (v instanceof Date ? v : new Date(v));
+  return (result.rows ?? [])
+    .filter((r) => opts.isVisible({ district: r.district }))
+    .slice(0, pageSize)
+    .map((r) => ({
+      claimCaseId: r.claim_case_id as ClaimId,
+      currentState: r.current_state,
+      claimFiledAt: at(r.created_at),
+      flaggedAt: at(r.flagged_at),
+      confirmedAt: at(r.confirmed_at),
+      district: r.district,
+    }));
+}

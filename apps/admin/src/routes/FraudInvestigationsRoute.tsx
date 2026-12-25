@@ -111,6 +111,9 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
   for (const h of [...held.values()].sort((a, b) => a.at - b.at)) {
     if (!items.some((i) => i.claim_case_id === h.item.claim_case_id)) items.splice(h.at, 0, h.item);
   }
+  // The deaths this viewer confirmed (⛔ one still held above): their only way back to what they recorded.
+  const confirmed = (list.data?.confirmed_by_you ?? []).filter((c) => !items.some((i) => i.claim_case_id === c.claim_case_id));
+  const stateWords = (state: string) => (state === 'closed' ? fraudInvestigationEn.result.closedPlain : (labels[state] ?? '—'));
 
   return (
     <main className="mx-auto max-w-4xl p-4">
@@ -184,6 +187,25 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
           ))}
         </ul>
       )}
+      {confirmed.length > 0 && status !== 403 ? (
+        <section className="mt-6" aria-labelledby="fraud-investigations-confirmed-heading" data-testid="fraud-investigations-confirmed">
+          <h2 id="fraud-investigations-confirmed-heading" className="font-semibold">
+            {t.confirmed.heading}
+          </h2>
+          <ul className="mt-2 flex flex-col gap-3">
+            {confirmed.map((item) => (
+              <li key={item.claim_case_id} className="rounded border p-3 text-sm" data-testid={`fraud-investigations-confirmed-${item.claim_case_id}`}>
+                <p className="font-medium">{stateWords(item.claim_state)}</p>
+                <p className="text-xs">
+                  {t.flaggedOn} {formatIst(item.flagged_at)} · {t.filedOn} {formatIst(item.claim_filed_at)} · {t.confirmed.on}{' '}
+                  {formatIst(item.confirmed_at)}
+                </p>
+                <FraudInvestigationPanel pariwarId={pariwarId} claimCaseId={item.claim_case_id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </main>
   );
 }

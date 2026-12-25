@@ -1514,6 +1514,11 @@ export const fraudInvestigationEn = {
     reopenedOn: 'opened again on',
     filedOn: 'claim filed on',
     open: 'Open the claim',
+    // Story 6.22f — a Pariwar Admin looks back at the deaths they confirmed (`2026-12-25-638`, dated line).
+    confirmed: {
+      heading: 'Deaths you confirmed',
+      on: 'you confirmed on',
+    },
     // Story 6.22f (H6) — a claim whose finding is recorded has left this list; the helpline passes on its id.
     byId: {
       label: 'Open a claim by its id',

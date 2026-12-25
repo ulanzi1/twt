@@ -261,6 +261,18 @@ export const OpenFraudInvestigationsResponse = z
         .strict(),
     ),
     can_open_by_id: z.boolean(),
+    /** Claims the CALLER confirmed the death on and can ⛔ open in the console (a Pariwar Admin) — newest first, ⛔ one also in `items`. */
+    confirmed_by_you: z.array(
+      z
+        .object({
+          claim_case_id: z.string().uuid(),
+          claim_state: z.string(),
+          claim_filed_at: z.string().datetime(),
+          flagged_at: z.string().datetime(),
+          confirmed_at: z.string().datetime(),
+        })
+        .strict(),
+    ),
   })
   .strict();
 export type OpenFraudInvestigationsResponse = z.output<typeof OpenFraudInvestigationsResponse>;

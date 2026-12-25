@@ -80,7 +80,7 @@ describe('Story 6.22 — fraud-investigation contracts', () => {
     const member = { claims: [{ claim_case_id: UUID, claim_state: 'denied', filed_at: AT, investigation: 'none' }] };
     expect(MemberFraudClaimsResponse.safeParse(member).success).toBe(true);
     expect(MemberFraudClaimsResponse.safeParse({ claims: [{ ...member.claims[0], claimant_name: 'X' }] }).success).toBe(false);
-    const list = { items: [{ claim_case_id: UUID, claim_state: 'verifier_review', claim_filed_at: AT, flagged_at: AT, reopened_at: null, is_flagger: false, can_open_console: true }], can_open_by_id: true };
+    const list = { items: [{ claim_case_id: UUID, claim_state: 'verifier_review', claim_filed_at: AT, flagged_at: AT, reopened_at: null, is_flagger: false, can_open_console: true }], can_open_by_id: true, confirmed_by_you: [{ claim_case_id: UUID, claim_state: 'closed', claim_filed_at: AT, flagged_at: AT, confirmed_at: AT }] };
     expect(OpenFraudInvestigationsResponse.safeParse(list).success).toBe(true);
     expect(OpenFraudInvestigationsResponse.safeParse({ ...list, items: [{ ...list.items[0], district: 'Patna' }] }).success).toBe(false);
     // R2-6 — `is_flagger` is REQUIRED (a server that forgot it would render every row as finishable).

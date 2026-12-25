@@ -10,7 +10,8 @@
 //   · P10 — a picked contact with ⛔ Indian mobile, and a search that matches nobody, each SAY so;
 //   · P11 — a busy button keeps its accessible name; P12 — ⛔ a saved name written after the screen has gone.
 import '@testing-library/jest-dom/vitest'
-import { createElement, Fragment } from 'react'
+import { createElement, Fragment, type ReactNode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -26,6 +27,8 @@ const mock = vi.hoisted(() => ({
   pick: vi.fn(),
   shareMore: vi.fn(),
   match: vi.fn(),
+  inviteLink: vi.fn(),
+  share: vi.fn(async () => ({})),
   platform: 'ios',
   mine: null as unknown,
 }))
@@ -47,6 +50,9 @@ vi.mock('../../lib/known-people-contacts', () => ({
   shareMoreContacts: mock.shareMore,
 }))
 vi.mock('../../lib/known-people-api', () => ({ knownPeopleApi: { contactMatches: mock.match } }))
+// Story 13.7 (AC7) — the member's invite link: the REAL hook over a real query client; ⛔ a network.
+vi.mock('../../lib/member-api', () => ({ memberAuth: { memberInviteLink: mock.inviteLink } }))
+vi.mock('@twt/i18n/react', () => ({ useLocale: () => ({ locale: 'en', setLocale: () => undefined }), useT: () => (key: string) => key }))
 vi.mock('../../lib/known-people-notice', () => ({ handKnownPeopleNotice: mock.handed }))
 vi.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ back: mock.back, push: vi.fn() }) }))
 vi.mock('../../lib/known-people-i18n', () => ({
@@ -72,7 +78,7 @@ vi.mock('react-native', async () => {
         return mock.platform
       },
     },
-    Share: { share: vi.fn(async () => ({})) },
+    Share: { share: mock.share },
     AccessibilityInfo: { announceForAccessibility: mock.announce },
   }
 })
@@ -136,14 +142,22 @@ beforeEach(() => {
   mock.match.mockResolvedValue({ matched: [0, 1] })
   mock.ask.mockImplementation(async (v: { mobile: string }) => ({ link: { linkId: `link-${v.mobile}`, label: 'asked', name: null, askedAt: '2026-10-15T00:00:00.000Z' } }))
   mock.refresh.mockResolvedValue(undefined)
+  mock.inviteLink.mockResolvedValue({ invite: null })
 })
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
 })
 
+/** The screen under a fresh query client (Story 13.7 — it now asks for the member's invite link). */
+function renderFind() {
+  const client = new QueryClient()
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+  return render(createElement(KnownPeopleFindScreen), { wrapper })
+}
+
 async function toMatches(): Promise<void> {
-  render(createElement(KnownPeopleFindScreen))
+  renderFind()
   await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
   await screen.findByText('find.matches_heading')
 }
@@ -170,7 +184,7 @@ describe('P2 — every outcome is shown AND spoken', () => {
 
   it('a refused check is SPOKEN as an alert (⛔ a bare role="alert")', async () => {
     mock.match.mockRejectedValue(new FakeApiError(429, 'known_people.daily_limit'))
-    render(createElement(KnownPeopleFindScreen))
+    renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('error.daily_limit')
     expect(mock.announce).toHaveBeenCalledWith('error.daily_limit')
@@ -178,7 +192,7 @@ describe('P2 — every outcome is shown AND spoken', () => {
 
   it('a denied permission says so (spoken) and offers the iOS picker', async () => {
     mock.read.mockResolvedValue({ kind: 'denied' })
-    render(createElement(KnownPeopleFindScreen))
+    renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     expect(await screen.findByText('find.permission_denied')).toBeInTheDocument()
     expect(mock.announce).toHaveBeenCalledWith('find.permission_denied')
@@ -252,7 +266,7 @@ describe('P10 / P11 / P12', () => {
   it('P10 — a picked contact with ⛔ Indian mobile SAYS so (⛔ a silent tap)', async () => {
     mock.read.mockResolvedValue({ kind: 'denied' })
     mock.pick.mockResolvedValue({ checked: [], truncated: false })
-    render(createElement(KnownPeopleFindScreen))
+    renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     await userEvent.click(await screen.findByRole('button', { name: 'action.choose_contact' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('find.no_mobile')
@@ -332,7 +346,7 @@ describe('fix-diff review round 2', () => {
 
   it('"Ask them" is disabled once more are ticked than the free slots (a reload lowered them) — ⛔ asks spent on a sure refusal', async () => {
     mock.mine = mineQuery({ items: [], freeSlots: 2 })
-    const view = render(createElement(KnownPeopleFindScreen))
+    const view = renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     await screen.findByText('find.matches_heading')
     await userEvent.click(screen.getByRole('checkbox', { name: 'find.not_selected_a11y:Meena' }))
@@ -413,7 +427,7 @@ describe('fix-diff review round 3', () => {
 
   it('more ticks than free slots (a reload lowered them): "Ask them" is disabled AND the reason is spoken', async () => {
     mock.mine = mineQuery({ items: [], freeSlots: 2 })
-    const view = render(createElement(KnownPeopleFindScreen))
+    const view = renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     await screen.findByText('find.matches_heading')
     await userEvent.click(screen.getByRole('checkbox', { name: 'find.not_selected_a11y:Meena' }))
@@ -441,7 +455,7 @@ describe('fix-diff review round 3', () => {
   it('the picker: a failing picker SAYS so; its outcome is ⛔ held behind the reload', async () => {
     mock.read.mockResolvedValue({ kind: 'denied' })
     mock.pick.mockRejectedValueOnce(new Error('picker unavailable'))
-    render(createElement(KnownPeopleFindScreen))
+    renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     await userEvent.click(await screen.findByRole('button', { name: 'action.choose_contact' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('error.generic')
@@ -492,7 +506,7 @@ describe('fix-diff review round 4', () => {
 
   it('the picker: a SIGN-OUT while it is open, or between two numbers, asks ⛔ further and speaks nothing', async () => {
     mock.read.mockResolvedValue({ kind: 'denied' })
-    render(createElement(KnownPeopleFindScreen))
+    renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     let resolvePick: (v: unknown) => void = () => undefined
     mock.pick.mockImplementationOnce(() => new Promise((r) => (resolvePick = r)))
@@ -518,7 +532,7 @@ describe('fix-diff review round 4', () => {
     mock.read.mockResolvedValue({ kind: 'denied' })
     let finish: () => void = () => undefined
     mock.ask.mockImplementationOnce(() => new Promise((resolve) => (finish = () => resolve({ link: { linkId: 'l1', label: 'asked', name: null, askedAt: 'x' } }))))
-    render(createElement(KnownPeopleFindScreen))
+    renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     await userEvent.type(await screen.findByRole('textbox', { name: 'type.label' }), '9876543210')
     await userEvent.click(screen.getByRole('button', { name: 'type.submit' }))
@@ -532,7 +546,7 @@ describe('fix-diff review round 4', () => {
     let settle: (v: unknown) => void = () => undefined
     const refetch = vi.fn(() => new Promise((r) => (settle = r)))
     mock.mine = mineQuery(undefined, { isError: true, errorUpdatedAt: 3, refetch })
-    const view = render(createElement(KnownPeopleFindScreen))
+    const view = renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     await screen.findByText('find.matches_heading')
     await userEvent.click(screen.getByRole('button', { name: 'retry' }))
@@ -592,7 +606,7 @@ describe('fix-diff review round 5', () => {
       if (v.mobile === CHECKED[0]!.number) throw new FakeApiError(409, 'known_people.cannot_ask_now')
       return { link: { linkId: 'l-r', label: 'asked', name: null, askedAt: 'x' } }
     })
-    const view = render(createElement(KnownPeopleFindScreen))
+    const view = renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     await screen.findByText('find.matches_heading')
     await userEvent.click(screen.getByRole('checkbox', { name: 'find.not_selected_a11y:Meena' }))
@@ -624,7 +638,7 @@ describe('fix-diff review round 6', () => {
       [mineQuery({ items: [], freeSlots: 2 }), 'find.select_hint:2'],
     ] as const) {
       mock.mine = mineQuery(undefined, { isLoading: true, isFetching: true })
-      const view = render(createElement(KnownPeopleFindScreen))
+      const view = renderFind()
       await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
       await screen.findByText('find.matches_heading')
       expect(mock.announce).toHaveBeenLastCalledWith('find.matches_count:2')
@@ -672,7 +686,7 @@ describe('fix-diff review round 6', () => {
 
   it('the picker: an account change while it was open silences its no-mobile and failure messages', async () => {
     mock.read.mockResolvedValue({ kind: 'denied' })
-    render(createElement(KnownPeopleFindScreen))
+    renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     mock.pick.mockImplementationOnce(async () => {
       clearSavedNames() // signed out while the picker was open
@@ -695,7 +709,7 @@ describe('fix-diff review round 6', () => {
     mock.mine = mineQuery(undefined, { isLoading: true, isFetching: true })
     let resolveMatch: (v: unknown) => void = () => undefined
     mock.match.mockImplementationOnce(() => new Promise((r) => (resolveMatch = r)))
-    const view = render(createElement(KnownPeopleFindScreen))
+    const view = renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     await waitFor(() => expect(mock.match).toHaveBeenCalled())
     mock.mine = mineQuery({ items: [], freeSlots: 3 }) // the list loaded while the check was out
@@ -718,7 +732,7 @@ describe('fix-diff review round 7', () => {
     const refetch = vi.fn(() => new Promise((r) => (settle = r)))
     mock.mine = mineQuery(undefined, { isError: true, errorUpdatedAt: 3, refetch })
     mock.read.mockResolvedValue({ kind: 'read', access: 'limited', prepared: { checked: CHECKED, truncated: false } })
-    const view = render(createElement(KnownPeopleFindScreen))
+    const view = renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     await screen.findByText('find.matches_heading')
     await userEvent.click(screen.getByRole('button', { name: 'retry' }))
@@ -730,7 +744,7 @@ describe('fix-diff review round 7', () => {
     let settle: (v: unknown) => void = () => undefined
     const refetch = vi.fn(() => new Promise((r) => (settle = r)))
     mock.mine = mineQuery({ items: [], freeSlots: 3 }, { isError: true, errorUpdatedAt: 5, refetch })
-    render(createElement(KnownPeopleFindScreen))
+    renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     await screen.findByText('find.matches_heading')
     await userEvent.click(screen.getByRole('button', { name: 'retry' }))
@@ -781,7 +795,7 @@ describe('fix-diff review round 7', () => {
     let settle: (v: unknown) => void = () => undefined
     const refetch = vi.fn(() => new Promise((r) => (settle = r)))
     mock.mine = mineQuery({ items: [], freeSlots: 3 }, { isError: true, errorUpdatedAt: 5, refetch })
-    const view = render(createElement(KnownPeopleFindScreen))
+    const view = renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     await screen.findByText('find.matches_heading')
     await userEvent.click(screen.getByRole('checkbox', { name: 'find.not_selected_a11y:Meena' }))
@@ -797,7 +811,7 @@ describe('fix-diff review round 7', () => {
 
   it('the picker: a no-mobile contact picked AFTER a sign-out is ⛔ spoken (pinned before any other tap)', async () => {
     mock.read.mockResolvedValue({ kind: 'denied' })
-    render(createElement(KnownPeopleFindScreen))
+    renderFind()
     await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
     mock.pick.mockImplementationOnce(async () => {
       clearSavedNames()
@@ -828,5 +842,39 @@ describe('fix-diff review round 7', () => {
     await toMatches()
     expect(mock.announce).toHaveBeenCalledWith('find.matches_count:2 error.not_available')
     expect(screen.queryByRole('button', { name: 'retry' })).toBeNull()
+  })
+})
+
+describe('Story 13.7 (AC7) — the invite link on "Not members yet — invite"', () => {
+  const INVITE = { invite: { link: 'https://links.example.org/invite?c=Ab3dE5gH9kLm', inviterName: 'Sushil Kumar', pariwarNameEn: 'Bihar Family', pariwarNameHi: 'बिहार परिवार' } }
+
+  it('⛔ asked for on opening the screen, nor when everyone checked is a member; asked ONCE when there is first someone to invite', async () => {
+    mock.match.mockResolvedValue({ matched: [0, 1, 2] })
+    const { unmount } = renderFind()
+    expect(mock.inviteLink).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'note.continue' }))
+    await screen.findByText('find.matches_heading')
+    expect(mock.inviteLink).not.toHaveBeenCalled()
+    unmount()
+    mock.match.mockResolvedValue({ matched: [0, 1] })
+    await toMatches()
+    await screen.findByText('invite.heading')
+    await waitFor(() => expect(mock.inviteLink).toHaveBeenCalledTimes(1))
+    // ⛔ a contact goes to the Trust: the call carries its abort signal and ⛔ else.
+    expect(mock.inviteLink.mock.calls).toEqual([[expect.any(AbortSignal)]])
+  })
+
+  it('a tap ⛔ waits: the linkless message before the link arrives, the link\'s message after — ONE sheet per tap', async () => {
+    let answer: (v: unknown) => void = () => undefined
+    mock.inviteLink.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    await toMatches()
+    const button = await screen.findByRole('button', { name: 'invite.action_a11y:Sita' })
+    await userEvent.click(button)
+    expect(mock.share.mock.calls).toEqual([[{ message: 'invite.message_no_name' }]])
+    answer(INVITE)
+    await waitFor(async () => {
+      await userEvent.click(button)
+      expect(mock.share).toHaveBeenLastCalledWith({ message: 'invite.message_link:Sushil Kumar' })
+    })
   })
 })

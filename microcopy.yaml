@@ -349,6 +349,15 @@ scope:
     - apps/mobile/components/peer-request/*.ts
     - apps/mobile/lib/peer-request.ts
     - apps/mobile/lib/peer-request-api.ts
+    # ⭐ Story 13.7 (AC10) — the invite: the message helper, the SMS cap, the screen, its parts, the Home entry, home card (b) and the
+    # link's landing. The strings are in `known_people.json` / `app-links.json` (copy_globs below).
+    - apps/mobile/lib/invite-share.ts
+    - apps/mobile/lib/invite-sms-cap.ts
+    - apps/mobile/app/(settings)/invite-teachers.tsx
+    - apps/mobile/app/(invite)/invite.tsx
+    - apps/mobile/components/invite/*.tsx
+    - apps/mobile/components/invite/*.ts
+    - apps/mobile/components/workplace/InviteColleaguesCard.tsx
     # ⭐ Story 3.3c (KB8, `-382`) — the manual KYC screen (the member's own name, English-only at input) and its pure
     # message-key module. `kyc.tsx` raises exactly its two pre-existing hex literals (allow-listed below).
     - apps/mobile/app/(signup)/kyc.tsx
@@ -652,6 +661,10 @@ scope:
     # other member surface; ⛔ no number, ⛔ no urgency.
     - packages/i18n/locales/hi/app-links.json
     - packages/i18n/locales/en/app-links.json
+    # ⭐ Story 13.7 (AC10) — the `known_people` namespace: people who know me (6.36b / 6.36c) and the member's invite. Unscanned until
+    # this row. ⚠ Several of its lines are ruled words — a hit on an EXISTING line goes to BigDev, ⛔ to the allow-list.
+    - packages/i18n/locales/hi/known_people.json
+    - packages/i18n/locales/en/known_people.json
     # Story 12.5b (`2026-11-22-489` QE14; `-486` R5) — the `marketplace` namespace: the ONE member sentence shown before an offer
     # that uses the partner's own page opens in the phone's browser. The English is the Panel's, VERBATIM — if a rule here ever
     # flags it, do NOT reword ratified text and do NOT allow-list it silently: raise it with BigDev (the story's QE14).

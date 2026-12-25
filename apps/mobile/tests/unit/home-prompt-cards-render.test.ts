@@ -3,7 +3,7 @@
 // native primitives (the 6.36b render harness): the real container, cards, dismissals and answer handler run; native
 // layout and a real screen reader still need a device ([[feedback_record_unattested_no_backfill]]).
 //   · ONE card at a time, in order; "Not now" hides it (MMKV) and shows the next; ⛔ a card on load / error;
-//   · (b) "Invite" opens ONE share sheet; "Add people who know you" ONLY for a member who may name people;
+//   · (b) "Invite" opens the invite screen (re-pinned by Story 13.7 — it opened the share sheet itself); "Add people who know you" ONLY for a member who may name people;
 //   · the answer: Yes ⇒ the route with a key, the prompts / history / summary refetched, the confirmation spoken; No;
 //     a 409 stale and a 409 closed each read their own words; a retry of the same press reuses its key.
 // ⚠ Code review round 2:
@@ -155,13 +155,15 @@ describe('<HomePromptCards> (AC6; RV7)', () => {
     expect(mock.push).toHaveBeenLastCalledWith('/(life-events)/known-people')
   })
 
-  it('(b) "Invite" opens ONE share sheet; "Add people who know you" ONLY when the member may name people', async () => {
+  // ⭐ RE-PINNED by Story 13.7 (AC1): the card's button now opens the invite screen, where the member sees the message first.
+  it('(b) "Invite" opens the invite screen, ⛔ a share sheet; "Add people who know you" ONLY when the member may name people', async () => {
     mock.prompts = ok({ ...NONE, hasWorkplace: true, canNamePeople: false })
     const a = render(createElement(HomePromptCards))
     expect(screen.queryByText('card.add_people')).toBeNull()
     await userEvent.click(screen.getByText('card.invite_action'))
-    expect(mock.share).toHaveBeenCalledTimes(1)
-    expect(mock.share).toHaveBeenCalledWith({ message: 'invite.message_no_name' })
+    expect(mock.push).toHaveBeenCalledTimes(1)
+    expect(mock.push).toHaveBeenCalledWith('/(settings)/invite-teachers')
+    expect(mock.share).not.toHaveBeenCalled()
     a.unmount()
     mock.prompts = ok({ ...NONE, hasWorkplace: true, canNamePeople: true })
     render(createElement(HomePromptCards))

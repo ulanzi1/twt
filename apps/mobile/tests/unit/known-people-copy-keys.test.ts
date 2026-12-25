@@ -21,6 +21,10 @@ const FILES = [
   'components/known-people/ReplaceNamedCard.tsx',
   'components/known-people/CampaignCard.tsx',
   'lib/invite-share.ts',
+  // Story 13.7 — the invite screen, its Home entry.
+  'app/(settings)/invite-teachers.tsx',
+  'components/invite/InviteChannels.tsx',
+  'components/invite/InviteTeachersEntry.tsx',
 ]
 /** Keys the `workplace` files call through the `known_people` t under another name (`kt('…')` — card (b)). */
 const VIA_KT = { file: 'components/workplace/InviteColleaguesCard.tsx', keys: ['card.add_people'] }
@@ -39,6 +43,8 @@ describe('the known_people keys the app uses', () => {
     expect(keys).toContain('request.question')
     for (const key of keys) expect(en[key], key).toBeDefined()
     expect(literalKeys("t('no.such_key')")).toEqual(['no.such_key'])
+    // Story 13.7 — the screen's keys are really scanned.
+    for (const key of ['invite.entry', 'invite.sheet_body', 'invite.sms_enough', 'invite.message_link', 'invite.open_failed']) expect(keys).toContain(key)
     // Story 6.36c — the card (b) keys, read from the source (⛔ a stale list), in BOTH locales.
     const kt = [...readFileSync(join(MOBILE, VIA_KT.file), 'utf8').matchAll(/\bkt\(\s*'([a-z_]+(?:\.[a-z_]+)*)'/g)].map((m) => m[1]!)
     expect(kt).toEqual(VIA_KT.keys)

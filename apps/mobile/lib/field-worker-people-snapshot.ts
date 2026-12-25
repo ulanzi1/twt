@@ -254,11 +254,6 @@ export function clearOtherFieldWorkerPeopleSnapshots(keepFieldWorkerId: string, 
   for (const id of heldWorkerIds(storage)) if (id !== keepFieldWorkerId) clearFieldWorkerPeopleSnapshot(id, storage)
 }
 
-const IST_OFFSET_MS = 330 * 60 * 1000
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** Milliseconds until the next IST midnight (≥ 1) — the open people screen re-reads its copy then, so its names drop on time (I11). */
-export function msUntilNextIstMidnight(now: Date = new Date()): number {
-  const intoIstDay = (now.getTime() + IST_OFFSET_MS) % DAY_MS
-  return Math.max(1, DAY_MS - intoIstDay)
-}
+// The open people screen re-reads its copy at the next IST midnight, so its names drop on time (I11). The helper lives in
+// `lib/ist-day.ts` since Story 13.7 (one copy); re-exported so this file's callers read unchanged.
+export { msUntilNextIstMidnight } from './ist-day'

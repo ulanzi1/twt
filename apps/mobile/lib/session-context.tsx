@@ -7,8 +7,8 @@
 //
 // Story 6.35 (2026-10-23, LS3 / LS5) — the app language is reconciled with the member's server record HERE: ONE effect
 // keyed on `session?.memberId` (sign-in AND start with a stored session) and ONE app-level `AppState` → `active`
-// listener (the resync), both calling `syncAppLanguage` (`lib/app-language.ts`). The three member-data clear paths
-// (sign-out and the two refresh handlers below) do NOT clear the language keys (`app-language.v1`, `app-language.pending.v1`):
+// listener (the resync), both calling `syncAppLanguage` (`lib/app-language.ts`). The FOUR member-data clear paths
+// (sign-in, sign-out and the two refresh handlers below) do NOT clear the language keys (`app-language.v1`, `app-language.pending.v1`):
 // they are a PHONE setting, like the OS language, and are kept DELIBERATELY — a pending choice tagged with another member
 // is dropped by `syncAppLanguage` itself.
 //
@@ -56,6 +56,8 @@ import { clearOffersCache } from '../components/offer-shelf/offers-cache'
 import { clearHomeSectionsCache } from '../components/offer-shelf/home-sections-cache'
 // Story 3.19b — the fee-cards gate (never persisted; cleared on every account change, directly after the home-sections gate).
 import { clearFeeCardsCache } from '../components/fee/fee-cards-cache'
+// Story 13.7 — the member's invite link and full name (in memory only; cleared on every account change).
+import { clearInviteLinkCache } from '../components/invite/invite-link-cache'
 import { clearAnswerKeys } from '../components/workplace/suggestion-answer-key-cache'
 import { clearSavedNames } from './known-people-saved-names'
 // Story 3.15b code review P1 — the per-text announcement counter keys on the announced STRING, which can hold another member's name.
@@ -148,6 +150,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearOffersCache(queryClient)
       clearHomeSectionsCache(queryClient)
       clearFeeCardsCache(queryClient)
+      clearInviteLinkCache(queryClient)
       clearSavedNames()
       // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
       resetAnnouncementRepeats()
@@ -180,6 +183,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearOffersCache(queryClient)
       clearHomeSectionsCache(queryClient)
       clearFeeCardsCache(queryClient)
+      clearInviteLinkCache(queryClient)
       clearSavedNames()
       // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
       resetAnnouncementRepeats()
@@ -211,6 +215,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearOffersCache(queryClient)
     clearHomeSectionsCache(queryClient)
     clearFeeCardsCache(queryClient)
+    clearInviteLinkCache(queryClient)
     // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
     resetAnnouncementRepeats()
     // Story 6.36c (fix-review) — the dismissal key is namespaced per account (`lib/home-card-dismissals`), so a
@@ -247,6 +252,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearOffersCache(queryClient)
     clearHomeSectionsCache(queryClient)
     clearFeeCardsCache(queryClient)
+    clearInviteLinkCache(queryClient)
     clearSavedNames()
     // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
     resetAnnouncementRepeats()

@@ -1,26 +1,44 @@
-// The invite — ONE share sheet per tap, with the member's OWN editable message (Story 6.36c, Task 6.4; RV5; `-309` item 5).
+// The invite — the member's OWN message, sent from their own phone (Story 6.36c, Task 6.4; RV5; `-309` item 5; extended by Story 13.7,
+// `2026-12-25-640`). Why it is built this quietly: `docs/invite-philosophy.md`.
 //
-// ⭐ ONE helper, two callers: 6.36b's find screen (*"Not members yet — invite"*) and 6.36c's home card (b). The message is
-// `known_people.invite.*` (the caller passes `useKnownPeopleT()`'s `t` — card (b) lives in `components/workplace/` with
-// `workplace` copy, but the MESSAGE is the people-who-know-me namespace's). The Trust's name comes from config
-// (`configuredTrustName()` — ⛔ `null` ⇒ the `_no_name` copy). ⛔ A link: no app / store link exists in config. ⛔ The Trust
-// sends anything; ⛔ "invite all" (Apple 5.1.2(v)); ⛔ anything about a non-member sent to the Trust.
+// ⭐ ONE helper for every invite in the app: the invite screen (`(settings)/invite-teachers` — WhatsApp, SMS, Other apps) and 6.36b's find
+// screen (*"Not members yet — invite"* — one OS share sheet per tap). The words are `known_people.invite.*` (the caller passes
+// `useKnownPeopleT()`'s `t`).
+//   · WITHOUT a link: today's two messages, byte for byte (I7) — the Trust's name from config (`configuredTrustName()`; `null` ⇒ `_no_name`);
+//   · WITH a link (Story 13.7 — it supersedes 6.36c's "⛔ a link", which said only that none existed yet): the Pariwar's name in the app's
+//     language, the link and the member's full name — or ⛔ name when it could not be read. ⛔ A name without a link.
+// ⛔ The Trust sends anything, and ⛔ learns whom the member writes to or whether they did (I2, I5); ⛔ "invite all" (Apple 5.1.2(v)).
+// ⛔ `canOpenURL` (a declared-scheme list, and still ⛔ proof): an `openURL` that rejects is told to the member instead.
 
-import { Share } from 'react-native'
+import { Linking, Platform, Share } from 'react-native'
+
+import type { MemberInviteLink } from '@twt/contracts'
+import type { Locale } from '@twt/i18n'
 
 export type KnownPeopleT = (key: string, params?: Record<string, string | number>) => string
 
-/** The message text the share sheet opens with. */
-export function inviteMessage(t: KnownPeopleT, trustName: string | null): string {
+/** The server's invite (AC5) and the app's language — which of the Pariwar's two names the message uses. */
+export interface InviteWithLink extends MemberInviteLink {
+  readonly locale: Locale
+}
+
+/** The ONE message builder: with a link, the link's message; without one, today's two (I7). */
+export function inviteMessage(t: KnownPeopleT, trustName: string | null, invite?: InviteWithLink | null): string {
+  if (invite != null) {
+    const params = { pariwar_name: invite.locale === 'hi' ? invite.pariwarNameHi : invite.pariwarNameEn, link: invite.link }
+    return invite.inviterName === null
+      ? t('invite.message_link_unsigned', params)
+      : t('invite.message_link', { ...params, name: invite.inviterName })
+  }
   return trustName === null ? t('invite.message_no_name') : t('invite.message', { trust_name: trustName })
 }
 
-/** The share sheet this helper has open, if any — the in-flight guard below (code review round 2). */
+/** The share sheet — or, since Story 13.7, the WhatsApp / SMS app — this helper is opening, if any: the ONE in-flight guard below. */
 let open: Promise<void> | null = null
 
-async function openSheet(t: KnownPeopleT, trustName: string | null): Promise<void> {
+async function openSheet(message: string): Promise<void> {
   try {
-    await Share.share({ message: inviteMessage(t, trustName) })
+    await Share.share({ message })
   } catch {
     // the member closed the share sheet
   }
@@ -33,24 +51,80 @@ async function openSheet(t: KnownPeopleT, trustName: string | null): Promise<voi
 export const INVITE_SHARE_GUARD_MS = 30_000
 
 /**
- * Open ONE share sheet with the invite. Closing the sheet is ⛔ an error.
- * ⚠ Code review round 2 — ONE sheet per tap: a second tap (or the other caller) while a sheet is still opening / open
- * gets the SAME promise back, ⛔ a second `Share.share` — a double tap used to stack two sheets. Module-level, so it
- * guards both callers (the find screen and home card (b)) with ONE rule. The guard is released when the sheet settles
- * or, at the latest, after `INVITE_SHARE_GUARD_MS` (fix-diff review — the returned promise resolves then too, so ⛔ a
- * caller hangs), and only by the call that set it; release is always a later tick, so ⛔ before it is set.
+ * Run ONE opening under the module-level guard. The guard is released when the opening settles or, at the latest, after
+ * `INVITE_SHARE_GUARD_MS` (fix-diff review — the returned promise resolves then too, so ⛔ a caller hangs), and only by the call that set
+ * it; release is always a later tick, so ⛔ before it is set. `run` must ⛔ reject.
  */
-export function shareInvite(t: KnownPeopleT, trustName: string | null): Promise<void> {
-  if (open !== null) return open
-  const guarded: Promise<void> = new Promise<void>((resolve) => {
+function guarded(run: () => Promise<void>): Promise<void> {
+  const mine: Promise<void> = new Promise<void>((resolve) => {
     const release = () => {
       clearTimeout(bound)
-      if (open === guarded) open = null
+      if (open === mine) open = null
       resolve()
     }
     const bound = setTimeout(release, INVITE_SHARE_GUARD_MS)
-    void openSheet(t, trustName).then(release)
+    void run().then(release)
   })
-  open = guarded
-  return guarded
+  open = mine
+  return mine
+}
+
+/**
+ * Open ONE share sheet with the invite. Closing the sheet is ⛔ an error, and ⛔ told apart from sharing (Android answers "shared" either
+ * way — TR3).
+ * ⚠ Code review round 2 — ONE sheet per tap: a second tap (or the other caller) while anything is still opening / open gets the SAME
+ * promise back, ⛔ a second `Share.share` — a double tap used to stack two sheets.
+ */
+export function shareInvite(t: KnownPeopleT, trustName: string | null, invite?: InviteWithLink | null): Promise<void> {
+  if (open !== null) return open
+  return guarded(() => openSheet(inviteMessage(t, trustName, invite)))
+}
+
+// ── WhatsApp and SMS (Story 13.7; AC3) ─────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * `opened` — the other app took the message (⛔ sent: the app cannot know, I5); `failed` — it could not be opened; `busy` — something was
+ * already opening, so this tap did nothing: ⛔ an error, ⛔ counted, ⛔ another channel's result.
+ */
+export interface InviteOpening {
+  readonly channel: 'whatsapp' | 'sms'
+  readonly outcome: 'opened' | 'failed' | 'busy'
+}
+
+/** WhatsApp's own web link — it opens the app where there is one (⛔ `whatsapp://`: that scheme must be declared, and fails without the app). */
+export function whatsAppInviteUrl(message: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(message)}`
+}
+
+/** The phone's SMS composer with ⛔ recipient. The body separator differs by platform: iOS reads `&body=`, Android `?body=` (TR4). */
+export function smsInviteUrl(message: string, os: string): string {
+  return `sms:${os === 'ios' ? '&' : '?'}body=${encodeURIComponent(message)}`
+}
+
+async function openTarget(channel: InviteOpening['channel'], url: string, onOpened: () => void): Promise<InviteOpening> {
+  if (open !== null) return { channel, outcome: 'busy' }
+  let outcome: InviteOpening['outcome'] = 'failed'
+  await guarded(async () => {
+    try {
+      await Linking.openURL(url)
+    } catch {
+      return // nothing on this phone could open it
+    }
+    outcome = 'opened'
+    onOpened()
+  })
+  return { channel, outcome }
+}
+
+/** Open WhatsApp with `message` — the text the member just saw; they choose the chats there. */
+export function openInviteWhatsApp(message: string): Promise<InviteOpening> {
+  return openTarget('whatsapp', whatsAppInviteUrl(message), () => undefined)
+}
+
+/**
+ * Open the SMS composer with `message`. `onOpened` runs ONCE, INSIDE the guarded call and only after `openURL` resolved — the daily cap's
+ * one counting place (AC4: ⛔ in the screen's `.then`, where a double tap would count twice). It must ⛔ throw.
+ */
+export function openInviteSms(message: string, onOpened: () => void): Promise<InviteOpening> {
+  return openTarget('sms', smsInviteUrl(message, Platform.OS), onOpened)
 }

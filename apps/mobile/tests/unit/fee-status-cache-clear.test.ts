@@ -67,6 +67,7 @@ vi.mock('expo-router', () => ({ useFocusEffect: () => undefined, useRouter: () =
 
 import { feeCardsKey } from '../../components/fee/fee-cards-cache'
 import { joiningNextStepKey } from '../../components/fee/joining-next-step-cache'
+import { inviteLinkKey } from '../../components/invite/invite-link-cache'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
 import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
 import { memberValidityKey } from '../../components/member-status/useMemberValidityQuery'
@@ -100,6 +101,8 @@ function seedMemberA(): void {
   queryClient.setQueryData(memberValidityKey, { validity: { memberId: A } })
   // Story 3.19b (AC7) — A's fee-cards gate (in memory only; a `true` must never reach B's Home).
   queryClient.setQueryData(feeCardsKey('p-a', A), { feeCards: true })
+  // Story 13.7 (AC6) — A's invite link and FULL NAME (in memory only; they must never reach B's invite message).
+  queryClient.setQueryData(inviteLinkKey('p-a', A), { invite: { link: 'https://links.example.org/invite?c=Ab3dE5gH9kLm', inviterName: 'Member A', pariwarNameEn: 'P', pariwarNameHi: 'प' } })
   queryClient.setQueryData(CONTROL_KEY, { events: [] })
 }
 function expectBothGone(label: string): void {
@@ -124,6 +127,8 @@ function expectBothGone(label: string): void {
   expect(persistedKeys(), label).not.toContain(JSON.stringify(memberValidityKey))
   // Story 3.19b (AC7) — A's fee-cards gate is gone too.
   expect(queryClient.getQueryCache().findAll({ queryKey: ['fee-cards'] }), `${label}: the fee-cards gate is gone`).toHaveLength(0)
+  // Story 13.7 (AC6) — A's invite link and name are gone too.
+  expect(queryClient.getQueryCache().findAll({ queryKey: ['invite-link'] }), `${label}: the invite link is gone`).toHaveLength(0)
   // The clear is SCOPED: an unrelated member read is untouched (⛔ a `queryClient.clear()`).
   expect(has(CONTROL_KEY), `${label}: the control key survives`).toBe(true)
 }

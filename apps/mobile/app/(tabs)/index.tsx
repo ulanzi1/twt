@@ -31,6 +31,7 @@ import { HomePromptCards } from 'components/home/HomePromptCards'
 import { AnnouncementChannelsCard } from 'components/home/AnnouncementChannelsCard'
 import { IdentityCheckNoticeCard } from 'components/identity-check/IdentityCheckNoticeCard'
 import { AnnouncementChannelsEntry } from 'components/notifications/AnnouncementChannelsEntry'
+import { InviteTeachersEntry } from 'components/invite/InviteTeachersEntry'
 
 // Tab 1 — home. The My Pool card (Story 8.2 — the first Epic-8 SURFACE) is now the TOPMOST element:
 // for an `active` member assigned to a pool whose cycle alert is `live` it renders the contribution
@@ -132,6 +133,9 @@ export default function YogdaanTab() {
         <TelegramNotificationSettingsEntry />
         {/* Story 5.14 — understated entry into the Trust's announcement channels (shown only while a link exists). */}
         <AnnouncementChannelsEntry />
+        {/* Story 13.7 (QE4 A, QE11 A) — "Invite a colleague": always there and always quiet (⛔ card, ⛔ badge) for a member who has JOINED;
+            absent until Home's own two reads say so, and while a death report stands. */}
+        <InviteTeachersEntry />
         {/* Story 3.11 — understated DPDPA data-export entry (a member right, framed neutrally). */}
         <DataExportEntry />
         <SignOutEntry />

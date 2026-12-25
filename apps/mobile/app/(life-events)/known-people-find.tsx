@@ -35,6 +35,7 @@ import { useKnownPeopleT } from '../../lib/known-people-i18n'
 import { handKnownPeopleNotice } from '../../lib/known-people-notice'
 import { saveSavedNameIfCurrent, savedNamesGeneration } from '../../lib/known-people-saved-names'
 import { newIdempotencyKey } from '../../lib/idempotency-key'
+import { useInviteLink } from '../../components/invite/useInviteLink'
 import { shareInvite } from '../../lib/invite-share'
 import { normalizeMobileOnPhone } from '../../lib/phone-normalize'
 import { useSession } from '../../lib/session-context'
@@ -75,6 +76,8 @@ export default function KnownPeopleFindScreen() {
   const say = (text: string, kind: 'status' | 'error') => setMessage({ text, kind, seq: (messageSeq.current += 1) })
 
   const trustName = configuredTrustName()
+  // Story 13.7 (AC7) — asked for ONCE, when there is first someone to invite (⛔ on opening the screen: a visit that invites no one makes ⛔ code).
+  const { invite: inviteLink } = useInviteLink(phase.kind === 'matches' && phase.notMatched.length > 0)
   // ⭐ `null` while the namer's list is loading, failed or denied — ⛔ 0, which said *"You have named three people"* and
   // refused every tick (review round 2, P8).
   const freeSlots = mine.data && !isDenied(mine.data) ? mine.data.freeSlots : null
@@ -358,7 +361,8 @@ export default function KnownPeopleFindScreen() {
   /** ONE share sheet per tap, the member's own (editable) message — ⛔ the Trust sends anything (Apple 5.1.2(v)). ⭐ The
    *  ONE invite helper (Story 6.36c RV5 — the home card shares it). */
   async function invite(): Promise<void> {
-    await shareInvite(t, trustName)
+    // Story 13.7 (AC7) — the link when it has arrived, else the message without one; ⛔ a tap ever waits for it.
+    await shareInvite(t, trustName, inviteLink)
   }
 
   const shownMatches = phase.kind === 'matches' ? filterBySavedName(phase.matched, query) : []

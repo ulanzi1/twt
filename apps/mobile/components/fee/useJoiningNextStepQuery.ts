@@ -33,3 +33,16 @@ export function useJoiningNextStepQuery() {
   }, [refetch]))
   return query
 }
+
+/**
+ * Story 13.7 (QE4 A) — the SAME answer, WATCHED and ⛔ asked for: Home's "Finish joining" card is the one reader (above), and the invite
+ * entry beside it only follows what that card learned. `enabled: false` ⇒ ⛔ a request of its own, on mount or on focus (a second active
+ * reader would cancel and repeat the first one's re-read).
+ */
+export function useJoiningNextStepAnswer() {
+  return useQuery({
+    queryKey: joiningNextStepKey,
+    queryFn: () => withTimeout(memberAuth.memberJoiningNextStep(), CALL_TIMEOUT_MS),
+    enabled: false,
+  })
+}

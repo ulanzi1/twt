@@ -97,10 +97,8 @@ export function toDisplayDate(iso: string): string {
   return `${d}-${m}-${y}`
 }
 
-/** Today in IST as `YYYY-MM-DD` (a fixed +05:30 — India has no DST). */
-export function todayInIst(now: Date): string {
-  return new Date(now.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10)
-}
+// `todayInIst` lives in `lib/ist-day.ts` since Story 13.7 (one copy); re-exported so this file's callers read unchanged.
+export { todayInIst } from './ist-day'
 
 // ── the save line ──────────────────────────────────────────────────────────────────────────────────────────────────
 

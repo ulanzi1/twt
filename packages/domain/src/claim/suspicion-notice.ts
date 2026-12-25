@@ -2,7 +2,7 @@
 // AC7b; `2026-10-07-292` RF11 / RF12, `2026-10-07-293` item 1 B, `2026-10-08-295` RB2, RB3, RB5, RB7, RB8, RB10, RB13,
 // RB15, RB18). Transport-free; ⛔ nothing here decrypts (the jobs child does, AFTER the claiming commit).
 //
-// Three purposes, each ONCE per claim, EVER (0151's UNIQUE `(pariwar_id, claim_case_id, purpose)`):
+// Four purposes, each ONCE per claim, EVER (0151's UNIQUE `(pariwar_id, claim_case_id, purpose)`):
 //   (a) `suspicion_refusal`     — FQ7 B: RF1 STANDS on the claim ⇒ text the rank-1 nominee of its EFFECTIVE determination
 //                                 (RF9's rule — the version's OWN mobile), in Hindi.
 //   (b) `closed_after_appeal`   — `-291` Q2 B: the claim is `closed` by a `claim.closed` event whose trigger is
@@ -14,6 +14,10 @@
 //                                 appeal filed) ⇒ text the REFUSED filer (`readRefusedFilerRecipient` — RB7), in the claim's
 //                                 `contact_locale`, with the last date to appeal (the SAME `readStandingSuspicionRefusals`
 //                                 row's `appealUntil`).
+//   (d) `closed_member_alive`   — Story 6.22f (`2026-11-21-478` Q8 (a) A; DL5): the claim is `closed` by a `claim.closed` event whose
+//                                 trigger is one of `CLAIM_CLOSED_FRAUD_TRIGGERS` — its OWN finding that the member is alive, innocent or
+//                                 guilty (⛔ a claim closed `held_by` a found one, ⛔ a finding that closed ⛔ claim) ⇒ text the FILER
+//                                 (`readRefusedFilerRecipient`) in the claim's `contact_locale`.
 //
 // ⭐ THE DEDUP IS THE TABLE + THE CLAIM-ROW LOCK (a pg-boss `singletonKey` is a label only). `beginSuspicionNotice` locks the
 // claim row, RE-CHECKS the purpose's predicate under it, resolves the recipient and claims the row — ONE transaction; the
@@ -54,6 +58,7 @@ import { type ChainVersion, chainHeadOf } from './certificate-reminder.js';
 import { correctionChainOf, readClaimContact } from './claim-contact-check.js';
 import { CORRECTION_SEND_LEASE_MS } from './correction-reminder-record.js';
 import type { CorrectionMobileSource } from './correction-crypto.js';
+import { CLAIM_CLOSED_FRAUD_TRIGGERS } from './events.js';
 import {
   type EffectiveNomineeDeclaration,
   EffectiveNomineeDeclarationClaimNotFoundError,
@@ -103,6 +108,7 @@ function toDate(v: Date | string): Date {
 export const SUSPICION_NOTICE_RECHECK_REASONS = [
   'not_standing',
   'not_closed_by_appeal',
+  'not_closed_by_fraud_finding',
   'appeal_time_limit_passed',
   'appeal_open',
   'appeal_upheld_final',
@@ -244,6 +250,42 @@ const closedByAppealSql = (alias: string) => sql`EXISTS (
 )`;
 
 /**
+ * ⭐ Story 6.22f (N5; DL5) — the claim is `closed` BY ITS OWN finding that the member is alive: the ONE definition, for the selector and
+ * the locked re-check. ⛔ `readClosingEvent` (it answers only for a close that names a held-by claim, which a fraud close ⛔ has).
+ */
+const closedByFraudFindingSql = (alias: string) => sql`(${sql.raw(alias)}.current_state = 'closed' AND EXISTS (
+  SELECT 1 FROM events_log sn_e
+   WHERE sn_e.pariwar_id = ${sql.raw(alias)}.pariwar_id
+     AND sn_e.stream_id = ${sql.raw(alias)}.claim_case_id
+     AND sn_e.event_type = 'claim.closed'
+     AND sn_e.payload->>'trigger' IN (${sql.join(CLAIM_CLOSED_FRAUD_TRIGGERS.map((trigger) => sql`${trigger}`), sql`, `)})
+))`;
+
+/** ⛔ A purpose without its own arm — a compile error at every switch below (it would otherwise fall into another purpose's rule). */
+function unknownPurpose(purpose: never): never {
+  throw new Error(`[suspicion-notice] unknown purpose ${String(purpose)}`);
+}
+
+/** The purpose's predicate over the claim row `sn_c` — one explicit arm each. */
+function duePredicateSql(purpose: SuspicionNoticePurpose): SQL {
+  switch (purpose) {
+    case 'suspicion_refusal':
+      return standingSuspicionRefusalSql('sn_c');
+    case 'closed_after_appeal':
+      return sql`(sn_c.current_state = 'closed' AND ${closedByAppealSql('sn_c')})`;
+    case 'refusal_appeal_notice':
+      // (c) — RF1 stands AND (a PREFILTER only — the locked re-check decides) ⛔ appeal anchor of any status.
+      return sql`(${standingSuspicionRefusalSql('sn_c')} AND NOT EXISTS (
+                SELECT 1 FROM claim_appeals sn_a
+                 WHERE sn_a.pariwar_id = sn_c.pariwar_id AND sn_a.claim_case_id = sn_c.claim_case_id))`;
+    case 'closed_member_alive':
+      return closedByFraudFindingSql('sn_c');
+    default:
+      return unknownPurpose(purpose);
+  }
+}
+
+/**
  * ⭐ RB10 — the claims due a notice of `purpose`, one keyset page (cross-tenant — the BYPASSRLS pool only; `allow` (tests)
  * narrows it to some Pariwars). "Finished" = `outcome <> 'attempting'`; a claim with an `attempting` row is ALWAYS
  * returned. (c) is filtered in TS by `hasSuspicionRefusalAppealLimitPassed` (⛔ a SQL re-derivation of the 90 days); the
@@ -269,15 +311,7 @@ export async function selectDueSuspicionNotices(
 ): Promise<DueSuspicionNoticePage> {
   const size = clampLimit(input.limit, { default: SUSPICION_NOTICE_PAGE_CAP, cap: SUSPICION_NOTICE_PAGE_CAP });
   const finished = noticeRowSql('sn_c', input.purpose, sql`sn_n.outcome <> 'attempting'`);
-  const predicate =
-    input.purpose === 'suspicion_refusal'
-      ? standingSuspicionRefusalSql('sn_c')
-      : input.purpose === 'closed_after_appeal'
-        ? sql`(sn_c.current_state = 'closed' AND ${closedByAppealSql('sn_c')})`
-        : // (c) — RF1 stands AND (a PREFILTER only — the locked re-check decides) ⛔ appeal anchor of any status.
-          sql`(${standingSuspicionRefusalSql('sn_c')} AND NOT EXISTS (
-                SELECT 1 FROM claim_appeals sn_a
-                 WHERE sn_a.pariwar_id = sn_c.pariwar_id AND sn_a.claim_case_id = sn_c.claim_case_id))`;
+  const predicate = duePredicateSql(input.purpose);
   const projections =
     input.purpose === 'refusal_appeal_notice'
       ? sql`, ${suspicionChainStartedAtSql(sql`sn_c.pariwar_id`, sql`sn_c.claim_case_id`)} AS chain_started_at, clock_timestamp() AS clock`
@@ -520,7 +554,8 @@ const UNRESOLVED_NOMINEE: SuspicionNoticeRecipient = {
  * ⭐ `-293` item 1 B (RB7) — the REFUSED FILER of `claimCaseId`: a non-nominee claimant at their contact mobile; a
  * nominee-claimant at the mobile on the HEAD of the correction chain their linked version belongs to (a correction is the
  * SAME person's entry corrected — the post-death one in the Panel's scenario); ⛔ no contact record ⇒ unresolved. Locale =
- * the claim's own `contact_locale`. ⛔ Never `readCorrectionRecipients`; ⛔ no filing-agreement gate (`-293` names none).
+ * the claim's own `contact_locale`. ⭐ Story 6.22f (DL5) — ALSO the filer of a claim closed because the member was found alive.
+ * ⛔ Never `readCorrectionRecipients`; ⛔ no filing-agreement gate (`-293` names none).
  * It RETURNS ciphertext — so it lives here, ⛔ in the ref-only `suspicion-refusal.ts`.
  */
 export async function readRefusedFilerRecipient(
@@ -689,21 +724,34 @@ async function recheck(
   claim: { readonly currentState: string; readonly deceasedMemberId: MemberId },
   purpose: SuspicionNoticePurpose,
 ): Promise<Recheck> {
-  if (purpose === 'suspicion_refusal') {
-    return (await isSuspicionRefusalStanding(db, pariwarId, claimCaseId))
-      ? { ok: true, appealUntil: null }
-      : { ok: false, reason: 'not_standing' };
+  switch (purpose) {
+    case 'suspicion_refusal':
+      return (await isSuspicionRefusalStanding(db, pariwarId, claimCaseId))
+        ? { ok: true, appealUntil: null }
+        : { ok: false, reason: 'not_standing' };
+    case 'closed_after_appeal': {
+      const closedByAppeal = claim.currentState === 'closed' && (await readClosingEvent(db, pariwarId, claimCaseId)) !== null;
+      return closedByAppeal ? { ok: true, appealUntil: null } : { ok: false, reason: 'not_closed_by_appeal' };
+    }
+    case 'refusal_appeal_notice': {
+      // (c) — 6.24a's ONE derivation (RB13): this claim's row → `not_filed` folds in the anchor AND the 90 days.
+      // Both ids are lower-case (Postgres prints them so; the caller normalises its own — `beginSuspicionNotice`).
+      const own = (await readStandingSuspicionRefusals(db, pariwarId, claim.deceasedMemberId)).find((r) => r.claimCaseId === claimCaseId);
+      if (!own) return { ok: false, reason: 'not_standing' };
+      if (own.appeal !== 'not_filed') return { ok: false, reason: `appeal_${own.appeal}` as const };
+      return { ok: true, appealUntil: own.appealUntil };
+    }
+    case 'closed_member_alive': {
+      // (d) — the selector's OWN definition, on the locked claim.
+      const closed = await db.execute<{ due: boolean }>(sql`
+        SELECT ${closedByFraudFindingSql('sn_c')} AS due FROM claims sn_c
+         WHERE sn_c.pariwar_id = ${pariwarId} AND sn_c.claim_case_id = ${claimCaseId}
+      `);
+      return closed.rows?.[0]?.due === true ? { ok: true, appealUntil: null } : { ok: false, reason: 'not_closed_by_fraud_finding' };
+    }
+    default:
+      return unknownPurpose(purpose);
   }
-  if (purpose === 'closed_after_appeal') {
-    const closedByAppeal = claim.currentState === 'closed' && (await readClosingEvent(db, pariwarId, claimCaseId)) !== null;
-    return closedByAppeal ? { ok: true, appealUntil: null } : { ok: false, reason: 'not_closed_by_appeal' };
-  }
-  // (c) — 6.24a's ONE derivation (RB13): this claim's row → `not_filed` folds in the anchor AND the 90 days.
-  // Both ids are lower-case (Postgres prints them so; the caller normalises its own — `beginSuspicionNotice`).
-  const own = (await readStandingSuspicionRefusals(db, pariwarId, claim.deceasedMemberId)).find((r) => r.claimCaseId === claimCaseId);
-  if (!own) return { ok: false, reason: 'not_standing' };
-  if (own.appeal !== 'not_filed') return { ok: false, reason: `appeal_${own.appeal}` as const };
-  return { ok: true, appealUntil: own.appealUntil };
 }
 
 /**
@@ -803,10 +851,13 @@ export async function beginSuspicionNotice(
       return { kind: 'no_target', reason: resolved.reason };
     }
     recipient = resolved.recipient;
-  } else {
+  } else if (purpose === 'refusal_appeal_notice' || purpose === 'closed_member_alive') {
+    // (c), (d) — the person who FILED the claim, in the language their contact record holds.
     const filer = await readRefusedFilerRecipient(db, pariwarId, claimCaseId);
     recipient = filer.recipient;
     locale = filer.locale;
+  } else {
+    return unknownPurpose(purpose);
   }
 
   // Claim the row — INSERT `attempting`, or re-claim the existing one (own retry at once; another job's past the lease).

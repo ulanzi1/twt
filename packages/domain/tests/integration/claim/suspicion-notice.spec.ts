@@ -22,6 +22,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CORRECTION_SEND_LEASE_MS,
+  closeFraudFlagAsDeathConfirmed,
   SUSPICION_NOTICE_NAME_DETAILS,
   SUSPICION_NOTICE_NO_TARGET_DETAILS,
   SUSPICION_NOTICE_PAGE_CAP,
@@ -33,6 +34,8 @@ import {
   beginSuspicionNotice,
   expireExhaustedSuspicionNotices,
   finaliseSuspicionNotice,
+  flagClaimForFraudInvestigation,
+  recordFraudFinding,
   isSuspicionNoticeDetail,
   listStalledSuspicionNoticeScopes,
   parkHeldSuspicionNotices,
@@ -47,7 +50,14 @@ import {
   suspicionRefusalAppealUntil,
 } from '../../../src/claim/index.js';
 import { bindScopedDb } from '../../../src/db.js';
-import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId, type ClaimId } from '../../../src/ids/index.js';
+import {
+  claimFraudInvestigationStepId as toStepId,
+  claimId as toClaimId,
+  claimNomineeFindingId as toFindingId,
+  memberId as toMemberId,
+  pariwarId as toPariwarId,
+  type ClaimId,
+} from '../../../src/ids/index.js';
 import { listNomineeDeclarationVersions } from '../../../src/nominee/declaration-history.js';
 import * as schema from '../../../src/schema/index.js';
 import type { SuspicionNoticePurpose } from '../../../src/schema/claim_suspicion_notices.js';
@@ -60,6 +70,7 @@ import {
   seedClaim,
   seedNomineeDeclaration,
 } from '../_helpers.js';
+import { claimAt, emitClaim } from './_one-payment-fixtures.js';
 import { appealAtStage, openAppeal, refusedClaim, reverseAtStage1, seedAppealPanel, stage3 } from './_suspicion-refusal-fixtures.js';
 
 type Client = ReturnType<typeof getTx>['client'];
@@ -679,6 +690,113 @@ describe.skipIf(!hasDatabase)('Story 6.24b — the suspicion notices, domain (:5
   });
 
   // ── Story 6.29 (`2026-10-10-302`) ────────────────────────────────────────────────────────────────────────────────
+  // ── (d) `closed_member_alive` — Story 6.22f (AC7; N5; DL5) ─────────────────────────────────────────────────────────
+  describe('(d) `closed_member_alive` — the filer of a claim closed by its OWN finding that the member is alive', () => {
+    const actor = (cid: ClaimId, actorId: string) => ({
+      claimCaseId: cid, pariwarId: pid, stepId: toStepId(randomUUID()), noteCiphertext: 'enc:v1:n', actorId, actorDisplay: 'Asha Devi', actor: 'operator' as const,
+    });
+    const flag = (client: Client, cid: ClaimId) => flagClaimForFraudInvestigation(client, actor(cid, 'a2a2a2a2-0000-4000-8000-00000000f001'));
+    const find = (client: Client, cid: ClaimId, outcome: 'innocent' | 'guilty') =>
+      recordFraudFinding(client, { ...actor(cid, 'd2d2d2d2-0000-4000-8000-00000000f003'), outcome, aliveConfirmation: 'in_person', findingId: toFindingId(randomUUID()) });
+    /** A claim in `state`, flagged and then found (the REAL writers). */
+    async function found(client: Client, state: 'verifier_review' | 'approved' | 'settled' | 'closed', outcome: 'innocent' | 'guilty' = 'innocent') {
+      await enterAppScope(client, PARIWAR_A);
+      const mid = randomUUID();
+      const cid = await claimAt(client, PARIWAR_A, mid, state);
+      await flag(client, cid);
+      const result = await find(client, cid, outcome);
+      await client.query('RESET ROLE');
+      return { cid, mid, result };
+    }
+
+    it.each(['innocent', 'guilty'] as const)('⭐ closed by its own `%s` finding ⇒ due; begun to the filer, in the claim\'s `contact_locale`; finished ⇒ ⛔ due again', async (outcome) => {
+      const { client } = getTx();
+      const { cid, mid, result } = await found(client, 'verifier_review', outcome);
+      expect(result.close).toMatchObject({ closed: true });
+      await contact(client, cid, mid, { locale: 'en' });
+      expect((await dueIds(client, 'closed_member_alive')).get(cid)).toBe(false);
+      // ⛔ the OTHER closing text: 6.24b's (b) is for a claim an allowed appeal closed.
+      expect((await dueIds(client, 'closed_after_appeal')).has(cid)).toBe(false);
+      const begun = await begin(client, cid, 'closed_member_alive');
+      expect(begun).toMatchObject({
+        kind: 'begun', locale: 'en', appealUntil: null,
+        recipient: { source: 'claim_contact', mobileCiphertext: 'enc:v1:claimant-mobile', versionId: null, unresolved: null },
+      });
+      if (begun.kind !== 'begun') throw new Error('not begun');
+      await finaliseSuspicionNotice(getTx().tx, { pariwarId: pid, noticeId: begun.noticeId, jobId: 'job-1', outcome: 'accepted' });
+      expect((await dueIds(client, 'closed_member_alive')).has(cid)).toBe(false);
+      expect(await begin(client, cid, 'closed_member_alive', { jobId: 'job-2' })).toEqual({ kind: 'already_final' });
+    });
+
+    it('a nominee-claimant ⇒ the head of their linked version\'s chain; ⛔ contact record ⇒ unresolved `no_contact_record`', async () => {
+      const { client, tx } = getTx();
+      const a = await found(client, 'verifier_review');
+      await seedNomineeDeclaration(tx, PARIWAR_A, a.mid, { declaredAt: new Date('2026-01-10T06:00:00.000Z') });
+      const [version] = await listNomineeDeclarationVersions(tx, pid, toMemberId(a.mid));
+      await contact(client, a.cid, a.mid, { claimantVersionId: version!.versionId });
+      expect(await begin(client, a.cid, 'closed_member_alive')).toMatchObject({ kind: 'begun', locale: 'hi', recipient: { source: 'member_nominee', versionId: version!.versionId } });
+      const b = await found(client, 'verifier_review');
+      expect(await begin(client, b.cid, 'closed_member_alive')).toMatchObject({ kind: 'begun', recipient: { unresolved: 'no_contact_record' } });
+    });
+
+    it.each(['approved', 'settled'] as const)('⛔ N5 — an `%s` claim its finding did ⛔ close: ⛔ due, and `not_due` at the lock (⛔ row)', async (state) => {
+      const { client } = getTx();
+      const { cid, result } = await found(client, state);
+      expect(result.close).toMatchObject({ closed: false, reason: 'committed' });
+      expect((await dueIds(client, 'closed_member_alive')).has(cid)).toBe(false);
+      expect(await begin(client, cid, 'closed_member_alive')).toEqual({ kind: 'not_due' });
+      expect(await noticeOf(client, cid, 'closed_member_alive')).toEqual([]);
+    });
+
+    it('⛔ N5 — a claim closed EARLIER by another claim\'s appeal, then found alive ⇒ ⛔ due (its close is ⛔ a finding)', async () => {
+      const { client } = getTx();
+      const { cid, result } = await found(client, 'closed');
+      expect(result.close).toMatchObject({ closed: false, reason: 'already_closed' });
+      expect((await dueIds(client, 'closed_member_alive')).has(cid)).toBe(false);
+      expect(await begin(client, cid, 'closed_member_alive')).toEqual({ kind: 'not_due' });
+    });
+
+    it('⛔ N5 — a claim closed `held_by` a claim LATER found alive ⇒ ⛔ due (`-318` Q3 A: ⛔ text for that close)', async () => {
+      const { client } = getTx();
+      const { cid: paid, mid } = await found(client, 'approved');
+      await enterAppScope(client, PARIWAR_A);
+      const held = await claimAt(client, PARIWAR_A, randomUUID(), 'verifier_review');
+      await emitClaim(client, PARIWAR_A, held, mid, 'verifier_review', 'closed', 'claim.closed', {
+        trigger: 'death_already_finally_approved', held_by_claim_case_id: paid, deceased_member_id: mid,
+      });
+      await client.query('RESET ROLE');
+      expect((await dueIds(client, 'closed_member_alive')).has(held)).toBe(false);
+      expect(await begin(client, held, 'closed_member_alive')).toEqual({ kind: 'not_due' });
+    });
+
+    it('⛔ N5 — a flag closed as "the death is real" (`death_confirmed`), and one still OPEN ⇒ ⛔ due', async () => {
+      const { client } = getTx();
+      await enterAppScope(client, PARIWAR_A);
+      const confirmed = await claimAt(client, PARIWAR_A, randomUUID(), 'verifier_approved');
+      await flag(client, confirmed);
+      await closeFraudFlagAsDeathConfirmed(client, { ...actor(confirmed, 'd2d2d2d2-0000-4000-8000-00000000f002'), closingAs: 'holder' });
+      const open = await claimAt(client, PARIWAR_A, randomUUID(), 'verifier_review');
+      await flag(client, open);
+      await client.query('RESET ROLE');
+      const due = await dueIds(client, 'closed_member_alive');
+      expect(due.has(confirmed)).toBe(false);
+      expect(due.has(open)).toBe(false);
+    });
+
+    it('an in-flight row whose claim is ⛔ closed by a finding ⇒ finished `error` / `exhausted:recheck_not_closed_by_fraud_finding`', async () => {
+      const { client, tx } = getTx();
+      const cid = await seedClaim(tx, PARIWAR_A, { currentState: 'closed' });
+      await attemptingRow(client, cid, 'closed_member_alive');
+      expect(await begin(client, cid, 'closed_member_alive')).toEqual({ kind: 'expired', detail: 'exhausted:recheck_not_closed_by_fraud_finding' });
+      expect(await noticeOf(client, cid, 'closed_member_alive')).toMatchObject([{ outcome: 'error', detail: 'exhausted:recheck_not_closed_by_fraud_finding' }]);
+    });
+
+    it('⛔ an unknown purpose is REFUSED by the selector (⛔ read as another purpose\'s rule)', async () => {
+      const { client } = getTx();
+      await expect(selectDueSuspicionNotices(client, { purpose: 'nope' as never, after: null, limit: 10, allow: ALLOW })).rejects.toThrow(/unknown purpose/);
+    });
+  });
+
   describe('⭐ 6.29 RN5 — the `detail` grammar: ONE builder, a sanitised gateway code, the writers assert', () => {
     it('every builder output (iterated from the EXPORTED arrays) matches the grammar 0155 CHECKs', () => {
       const built = [

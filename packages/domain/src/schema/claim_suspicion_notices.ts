@@ -18,8 +18,11 @@ import { CERTIFICATE_REMINDER_OUTCOMES } from './claim_certificate_reminder.js';
 import { claims } from './claims.js';
 import { memberNomineeVersions } from './member_nominee_versions.js';
 
-/** What a notice is FOR — one text each, once per claim, ever. ⚠ LOCKSTEP with 0151's purpose CHECK. */
-export const SUSPICION_NOTICE_PURPOSES = ['suspicion_refusal', 'closed_after_appeal', 'refusal_appeal_notice'] as const;
+/**
+ * What a notice is FOR — one text each, once per claim, ever. ⚠ LOCKSTEP with the purpose CHECK (0151; `closed_member_alive` — Story
+ * 6.22f, 0250: the filer's text when the claim is closed because the member was found ALIVE, `2026-11-21-478` Q8 (a) A).
+ */
+export const SUSPICION_NOTICE_PURPOSES = ['suspicion_refusal', 'closed_after_appeal', 'refusal_appeal_notice', 'closed_member_alive'] as const;
 export type SuspicionNoticePurpose = (typeof SUSPICION_NOTICE_PURPOSES)[number];
 
 /**
@@ -32,11 +35,11 @@ export type SuspicionNoticeOutcome = (typeof SUSPICION_NOTICE_OUTCOMES)[number];
 /**
  * ⭐ `-302` RN5 — the GRAMMAR of `detail` / `first_detail`: every value `suspicionNoticeDetail` builds, ⛔ anything else (⛔ a space,
  * ⛔ `+`, ⛔ a run of 7+ digits anywhere — a bare phone number). A gateway `<code>` is `[A-Za-z0-9_.-]{1,64}` (sanitised by the
- * builder). ⚠ LOCKSTEP with 0155's two `*_vocabulary_check` CHECKs (a spec pins the catalog's pattern to this string) and asserted
+ * builder). ⚠ LOCKSTEP with the two `*_vocabulary_check` CHECKs (0155, re-added by 0250; a spec pins the catalog's pattern to this string) and asserted
  * by the writers (`suspicion-notice.ts`). ⛔ Backslashes — the same string must read the same in a JS `RegExp` and a PG ARE.
  */
 export const SUSPICION_NOTICE_DETAIL_PATTERN =
-  '^(?!.*[0-9]{7})(exhausted:(attempting_three_days|recheck_(not_standing|not_closed_by_appeal|appeal_(time_limit_passed|open|upheld_final)))|no_target:(not_effective|no_contact_record|no_sendable_number|closed_no_determination)|excluded:claimant_discarded_version|name:(none|erased|unresolvable)|decrypt_failed:(kyc|tier1)|hash_failed:tier1|config_unavailable:secret_manager|config:(dlt_template_id_missing|helpline_number_missing|sms_gateway_unconfigured|sms_messaging_unavailable|secret_manager_[A-Za-z0-9_]{1,64})|(invalid_number|carrier_reject|rate_limited|api_unavailable|dlt_template_not_approved|auth|unknown):[A-Za-z0-9_.-]{1,64})$';
+  '^(?!.*[0-9]{7})(exhausted:(attempting_three_days|recheck_(not_standing|not_closed_by_appeal|not_closed_by_fraud_finding|appeal_(time_limit_passed|open|upheld_final)))|no_target:(not_effective|no_contact_record|no_sendable_number|closed_no_determination)|excluded:claimant_discarded_version|name:(none|erased|unresolvable)|decrypt_failed:(kyc|tier1)|hash_failed:tier1|config_unavailable:secret_manager|config:(dlt_template_id_missing|helpline_number_missing|sms_gateway_unconfigured|sms_messaging_unavailable|secret_manager_[A-Za-z0-9_]{1,64})|(invalid_number|carrier_reject|rate_limited|api_unavailable|dlt_template_not_approved|auth|unknown):[A-Za-z0-9_.-]{1,64})$';
 
 export const claimSuspicionNotices = pgTable(
   'claim_suspicion_notices',
@@ -81,7 +84,7 @@ export const claimSuspicionNotices = pgTable(
     index('claim_suspicion_notices_attempting_idx').on(t.agingSince, t.claimedAt).where(sql`"outcome" = 'attempting'`),
     check(
       'claim_suspicion_notices_purpose_check',
-      sql`${t.purpose} IN ('suspicion_refusal', 'closed_after_appeal', 'refusal_appeal_notice')`,
+      sql`${t.purpose} IN ('suspicion_refusal', 'closed_after_appeal', 'refusal_appeal_notice', 'closed_member_alive')`,
     ),
     check(
       'claim_suspicion_notices_outcome_check',

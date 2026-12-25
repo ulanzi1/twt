@@ -510,11 +510,11 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
         `CycleFreezePage.tsx` and `R9CasePanel.tsx` and the `verifier_decision.*` arm in `VerifierConsoleRoute.tsx` (⛔ arm ⇒ the raw code shows);
         an `available: false` leg per surface; tests per surface (a negative leg first
         waits for the data — [[feedback_story_validate_footguns]] #91 (a)).
-- [ ] **Task 3 — The text (DL5; AC7–AC8)**
-  - [ ] 3.1 Migration: the purpose CHECK and both detail CHECKs; schema tuple; the detail grammar.
-  - [ ] 3.2 The selector arm (ONE fragment), the locked re-check in `beginSuspicionNotice`, `MESSAGE_OF` → `closed_notice`,
+- [x] **Task 3 — The text (DL5; AC7–AC8)**
+  - [x] 3.1 Migration: the purpose CHECK and both detail CHECKs; schema tuple; the detail grammar.
+  - [x] 3.2 The selector arm (ONE fragment), the locked re-check in `beginSuspicionNotice`, `MESSAGE_OF` → `closed_notice`,
         `LOCALES_OF`, `SUSPICION_NOTICE_SWEEP_PURPOSES`; explicit arms + `never`; its own closing-event read (⛔ `readClosingEvent`).
-  - [ ] 3.3 Rewrite the *"⛔ Never texted"* comments (G10, G12) and widen `$comment.suspicion_sms` / `$comment.closed` (en, hi) to name this use. Legs per N5 shape, the config-gap hold, once-ever, the guilty arm.
+  - [x] 3.3 Rewrite the *"⛔ Never texted"* comments (G10, G12) and widen `$comment.suspicion_sms` / `$comment.closed` (en, hi) to name this use. Legs per N5 shape, the config-gap hold, once-ever, the guilty arm.
 - [ ] **Task 4 — The hold (DL6, DL7; AC9–AC11)**
   - [ ] 4.1 Migration (H3): `found_step_id`, nullable `closure_id`, the one-of CHECK, the two partial uniques, `GRANT UPDATE
         (note_ciphertext)` to `twt_app`; schema. `member/anonymize.ts`: ONE statement keyed on `deceased_member_id`, outside the has-claims

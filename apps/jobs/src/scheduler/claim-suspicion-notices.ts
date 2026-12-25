@@ -1,10 +1,12 @@
 // The SUSPICION NOTICES — the daily SWEEP and the SMS CHILD — Story 6.24b (Task 5; AC7b, AC9b; `2026-10-07-292` RF11 /
 // RF12, `2026-10-07-293` item 1 B, `2026-10-08-295` RB3, RB5, RB12, RB15, RB18; Story 6.29 — `2026-10-10-302` RN2, RN3, RN5, RN10).
 //
-// The three once-ever texts of a `-239` suspicion refusal (each ONCE per claim, EVER — 0151's UNIQUE):
+// Four once-ever texts (each ONCE per claim, EVER — 0151's UNIQUE) — three of a `-239` suspicion refusal, one of a fraud close:
 //   · `suspicion_refusal`     — FQ7 B: to the nominee the District Admin found in place at the death;
 //   · `closed_after_appeal`   — `-291` Q2 B: to the true nominee when an allowed appeal closes her claim;
-//   · `refusal_appeal_notice` — `-293` item 1 B: to the refused person, with the last date to appeal.
+//   · `refusal_appeal_notice` — `-293` item 1 B: to the refused person, with the last date to appeal;
+//   · `closed_member_alive`   — Story 6.22f, `2026-11-21-478` Q8 (a) A: to the filer, when the claim is closed because the member was
+//                               found alive. The REGISTERED `closed_notice` words (⛔ a new DLT template), in the filer's language.
 // ⛔ Never `dispatch()` — a DIRECT DLT SMS through the shared core (`sendClaimDltSms`, RB4), the sibling registry's words.
 //
 // ── The sweep, daily 10:00 IST ─────────────────────────────────────────────────────────────────────────────────
@@ -85,21 +87,28 @@ export interface SuspicionNoticePayload {
   readonly purpose: Purpose;
 }
 
-/** The purposes, in the order the sweep runs them. */
-export const SUSPICION_NOTICE_SWEEP_PURPOSES = ['suspicion_refusal', 'closed_after_appeal', 'refusal_appeal_notice'] as const satisfies readonly Purpose[];
+/** The purposes, in the order the sweep runs them. ⚠ A hand list: a purpose left out COMPILES and is ⛔ sent — a test pins it to the full set. */
+export const SUSPICION_NOTICE_SWEEP_PURPOSES = [
+  'suspicion_refusal',
+  'closed_after_appeal',
+  'refusal_appeal_notice',
+  'closed_member_alive',
+] as const satisfies readonly Purpose[];
 
 /** Each purpose's message (RB1). */
 const MESSAGE_OF: Readonly<Record<Purpose, SuspicionNoticeSmsMessage>> = {
   suspicion_refusal: 'refusal_notice',
   closed_after_appeal: 'closed_notice',
   refusal_appeal_notice: 'appeal_notice',
+  closed_member_alive: 'closed_notice',
 };
 
-/** The locales a purpose may send in — `hi` for (a) / (b) (RF11); BOTH for (c) (its `contact_locale`, read under the lock). */
+/** The locales a purpose may send in — `hi` for (a) / (b) (RF11); BOTH for (c) and (d) (the `contact_locale`, read under the lock). */
 const LOCALES_OF: Readonly<Record<Purpose, readonly SuspicionNoticeSmsLocale[]>> = {
   suspicion_refusal: ['hi'],
   closed_after_appeal: ['hi'],
   refusal_appeal_notice: ['hi', 'en'],
+  closed_member_alive: ['hi', 'en'],
 };
 
 function alarmOf(deps: ClaimSuspicionNoticeDeps): (m: string) => void {

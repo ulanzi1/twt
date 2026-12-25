@@ -34,6 +34,7 @@ import { buildJobsEncryptionDeps } from '../src/deps.js';
 import { ClaimCorrectionTransientError } from '../src/scheduler/claim-correction-reminders.js';
 import type { ClaimDltSmsPreflight } from '../src/scheduler/claim-dlt-sms-send.js';
 import {
+  SUSPICION_NOTICE_SWEEP_PURPOSES,
   runSuspicionNoticeChild,
   runSuspicionNoticeSweep,
   type ClaimSuspicionNoticeDeps,
@@ -591,6 +592,73 @@ describe.skipIf(!hasDatabase)('Story 6.24b — the suspicion notices (live DB, o
     expect(h.sent.filter((m) => m.body.includes('बंद कर दिया गया है'))).toHaveLength(1);
   });
 
+  // ── (d) Story 6.22f (AC7, AC8; `2026-11-21-478` Q8 (a) A) — the filer, when the member was found alive ─────────────────
+  /** Flag `cid`, then record the finding (the REAL writers) — the claim closes. */
+  async function foundAlive(d: Death, cid: string, outcome: 'innocent' | 'guilty'): Promise<void> {
+    await onOwnTx(pool, d.pariwarId, async (client) => {
+      const actor = (actorId: string) => ({
+        claimCaseId: ids.claimId(cid), pariwarId: ids.pariwarId(d.pariwarId), stepId: ids.claimFraudInvestigationStepId(randomUUID()),
+        noteCiphertext: 'enc:v1:n', actorId, actorDisplay: 'Asha Devi', actor: 'operator' as const,
+      });
+      await claim.flagClaimForFraudInvestigation(client, actor(randomUUID()));
+      await claim.recordFraudFinding(client, { ...actor(randomUUID()), outcome, aliveConfirmation: 'in_person', findingId: ids.claimNomineeFindingId(randomUUID()) });
+    });
+  }
+
+  it('⭐ (d) every purpose is SWEPT — the hand list equals the full set (a purpose left out compiles and is ⛔ sent)', () => {
+    expect([...SUSPICION_NOTICE_SWEEP_PURPOSES].sort()).toEqual([...schema.SUSPICION_NOTICE_PURPOSES].sort());
+  });
+
+  it.each([
+    ['innocent', 'en', 'Your claim for Ramesh Kumar Sharma has been closed. Please call the helpline 1800123456.'],
+    ['guilty', 'hi', 'Ramesh Kumar Sharma के लिए आपका दावा बंद कर दिया गया है। कृपया हेल्पलाइन 1800123456 पर कॉल करें।'],
+  ] as const)('⭐ (d) found %s ⇒ swept end to end: ONE registered `closed_notice` text to the FILER in `%s`; a second run sends ⛔', async (outcome, locale, words) => {
+    const own = isolated();
+    const d = await seedDeath({ pariwarId: own });
+    const c = await claimOf(d, 'verifier_review');
+    await contact(d, c, { linked: null, locale });
+    await foundAlive(d, c, outcome);
+    const h = harness({ allow: [own] });
+    expect(await tick(h, [c])).toEqual([{ payload: { claimCaseId: c, purpose: 'closed_member_alive' }, result: { status: 'sent', outcome: 'accepted' } }]);
+    expect(h.sent.map((m) => m.body)).toEqual([words]);
+    expect(textsTo(h, CLAIMANT)).toHaveLength(1);
+    expect(await rowsOf(c)).toMatchObject([{ purpose: 'closed_member_alive', outcome: 'accepted', detail: null, attempt_count: 1 }]);
+    expect(await tick(h, [c])).toEqual([]);
+    expect(h.sent).toHaveLength(1);
+  });
+
+  it.each(['hi', 'en'] as const)('⭐ (d) RB12 — the `%s` template id UNSET ⇒ HELD: ⛔ child, ⛔ row, the alarm names the claim; set ⇒ sent next run', async (missing) => {
+    const own = isolated();
+    const d = await seedDeath({ pariwarId: own });
+    const c = await claimOf(d, 'verifier_review');
+    await contact(d, c, { linked: null });
+    await foundAlive(d, c, 'innocent');
+    const key = SUSPICION_NOTICE_SMS_TEMPLATES.closed_notice[missing].dltTemplateIdConfigKey;
+    const h = harness({ allow: [own], config: { [key]: null } });
+    expect(await tick(h, [c])).toEqual([]);
+    expect(await rowsOf(c)).toEqual([]);
+    expect(h.alarms.some((a) => a.includes('closed_member_alive') && a.includes(c))).toBe(true);
+    h.config[key] = '64b0c0ffee0123456789a051';
+    expect(await tick(h, [c])).toMatchObject([{ result: { status: 'sent' } }]);
+    expect(h.sent).toHaveLength(1);
+  });
+
+  it('(d) ⛔ contact record, or an ERASED name ⇒ `no_target`, ⛔ text', async () => {
+    const own = isolated();
+    const a = await seedDeath({ pariwarId: own });
+    const ca = await claimOf(a, 'verifier_review');
+    await foundAlive(a, ca, 'innocent');
+    const b = await seedDeath({ pariwarId: own, kycName: '[anonymized]' });
+    const cb = await claimOf(b, 'verifier_review');
+    await contact(b, cb, { linked: null });
+    await foundAlive(b, cb, 'innocent');
+    const h = harness({ allow: [own] });
+    await tick(h, [ca, cb]);
+    expect(h.sent).toEqual([]);
+    expect(await rowsOf(ca)).toMatchObject([{ outcome: 'no_target', detail: 'no_target:no_contact_record' }]);
+    expect(await rowsOf(cb)).toMatchObject([{ outcome: 'no_target', detail: 'name:erased' }]);
+  });
+
   it('⭐ RB18 — a closed claim filed by the POST-DEATH nominee ⇒ a `no_target` row + ONE alarm, ⛔ text; silent on the second run', async () => {
     const d = await seedDeath();
     const s = await refusedS(d);
@@ -966,10 +1034,11 @@ describe.skipIf(!hasDatabase)('Story 6.24b — the suspicion notices (live DB, o
     const h = harness({ allow: [own], preflight: { memo, readsWithSendKey: true } });
     await tick(h, claims);
     for (const cid of claims) expect((await rowsOf(cid)).find((r) => r.purpose === 'suspicion_refusal')).toMatchObject({ outcome: 'accepted' });
-    // the sweep reads each purpose's templates (refusal hi, closed hi, appeal hi + en) ONCE; the children's guards and sends are hits
-    expect([...read.values()]).toEqual([1, 1, 1, 1]);
+    // the sweep reads each purpose's templates (refusal hi, closed hi + en — en since Story 6.22f, appeal hi + en) ONCE; the children's guards and sends are hits
+    // FIVE templates: the two-locale purposes add `appeal_notice` en and (Story 6.22f) `closed_notice` en to the three Hindi ones.
+    expect([...read.values()]).toEqual([1, 1, 1, 1, 1]);
     await tick(h, claims);
-    expect([...read.values()]).toEqual([1, 1, 1, 1]);
+    expect([...read.values()]).toEqual([1, 1, 1, 1, 1]);
   });
 
   it('⚠ edge (i) — config vanishing between the child\'s check and the SEND ⇒ `error` + alarm (the shared core\'s fail-closed)', async () => {

@@ -10,10 +10,14 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULING — 2026-12-25 ([Decision `2026-12-25-634`](../../.decision-log.md#decision-2026-12-25-634), Trustee-ratified)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, it is transcribed into this block **and** into `.decision-log.md` as a new
-> decision id. Everything below is then kept **unedited** as the question **as it was put**.
+> **As relayed by BigDev:** *"by DR and KB"* / *"option A"* — Dhiraj Rahul and Kalpana Bharti.
+>
+> - **A** (our suggestion): the same for every Pariwar, and not in the directory. Everyone is asked when joining; no Pariwar's member
+>   directory shows it. A Pariwar that wants it in its directory must come back to the Panel.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

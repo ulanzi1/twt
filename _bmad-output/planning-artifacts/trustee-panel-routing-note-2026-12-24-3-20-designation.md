@@ -23,6 +23,7 @@
 > - **Q4 — B** (⛔ our suggestion, which was A): the words as drafted, **without** the In Memoriam sentence.
 > - **Q5 — A** (our suggestion): the field worker's checklist gains "Designation: given / not yet".
 > - ⏳ **C1** (please confirm — one detail for every Pariwar, not a directory field): ⛔ answered in either relay. C2–C4: told, ⛔ objection.
+>   ⭐ 2026-12-25 (dated line): C1 asked again on its own note and ANSWERED — option A ([`2026-12-25-634`](../../.decision-log.md#decision-2026-12-25-634)).
 >
 > Everything below is kept **unedited** as the questions **as they were put**.
 

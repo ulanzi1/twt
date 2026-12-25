@@ -427,8 +427,8 @@ designation; still behind `IN_MEMORIAM_ENABLED`); the breach runbook's "Members:
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 (governance FIRST — AC0)** — 0.1 DL entry ✅ `-632` (`251e79816`) · 0.2/0.3 routing note (PQ1–PQ5, C1–C4) ✅ `9ca730672`, SENT ✅ 2026-12-24, ruling recorded ✅ `-633` (`7c3e86510`, `7e9c16458`); ⏳ C1 · 0.4 Niyamavali
-  re-run. Before each governance commit: `git fetch origin`, `git worktree list`, `git show <each local and remote story branch>:.decision-log.md
+- [x] **Task 0 (governance FIRST — AC0)** — 0.1 DL entry ✅ `-632` (`251e79816`) · 0.2/0.3 routing note (PQ1–PQ5, C1–C4) ✅ `9ca730672`, SENT ✅ 2026-12-24, ruling recorded ✅ `-633` (`7c3e86510`, `7e9c16458`); C1 ✅ option A, `2026-12-25-634` (`52d1a245f`) · 0.4 Niyamavali
+  re-run ✅ (`-632`'s dated line). Before each governance commit: `git fetch origin`, `git worktree list`, `git show <each local and remote story branch>:.decision-log.md
   | grep -m1 '^### Decision'` AND a grep for the highest id (13-6's log is not in date order at its head) — take the next free id.
 - [x] **Task 1 — storage (AC1)**: migration + journal, schema file + index export, policy file + index export, branded id, RLS / grants /
   guard / CHECKs / index, `CENSOR_KEYS`. Live legs in `packages/domain/tests/integration/rls/member-designations-policy-regression.spec.ts`:
@@ -755,7 +755,9 @@ Claude Opus 5.5 (`claude-opus-5-5`), Claude Code, `bmad-dev-story 3.20` (2026-12
 - 2026-12-25: ✅ Resolved review findings [MEDIUM] CR1-P2, CR1-P3 — a save's answer acts only while the form is mounted AND the field holds
   the text sent; CR1-P4 — U+0000 refused by both rules (422); CR1-P5 — `submitBehavior="submit"`. ✅ [LOW] CR1-P6 — AC6's wording.
 - 2026-12-25: C1 asked again on its own — `trustee-panel-routing-note-2026-12-25-3-20-designation-same-for-every-pariwar.md`
-  (`8f3a9c234`), SENT (`3b55215bb`); ⛔ ruled. Task 0 stays open for it.
+  (`8f3a9c234`), SENT (`3b55215bb`).
+- 2026-12-25: C1 RULED — option A, `2026-12-25-634` (Trustee-ratified, DR + KB; `52d1a245f`): one detail, the same in every Pariwar, in ⛔
+  directory. ⛔ Code change (the build is option A). Task 0 closed. ⚠ AC10's `architecture.md` §2.7 dated line cites `-634` at landing.
 
 - 2026-12-25 dev-story: Tasks 1–8 built and committed on the branch (`fac5456a1`, `261953190`, `e7c98a58c` — the earlier session;
   `7f68fa15d`, `997cf12e6`, `85c847494`, `495fa8c6c`, `d288d3ffa`, `2ae53f0e3` — this one). Migration is **`0248`** (13-6's unpushed
@@ -861,3 +863,4 @@ Records: this story file, `_bmad-output/implementation-artifacts/sprint-status.y
 - 2026-12-25 v1.8 — REBASED onto `59edbdc04` (verified rebuild; SHA map; `baseline_commit` moved). Addressed code review findings — 6 items
   resolved (CR1-P1–P6, `e7d491bac`; AC6 wording). C1 note sent, ⛔ ruled. Row stays in-progress: the full live suites and the resume device leg
   are owed on the rebased tree. Ledger `2026-12-25f`.
+- 2026-12-25 v1.9 — C1 RULED: option A (`2026-12-25-634`, `52d1a245f`, alone); Task 0 ticked; ⛔ code change. Ledger `2026-12-25g`.

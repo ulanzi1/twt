@@ -3,7 +3,7 @@ baseline_commit: 59edbdc04
 ---
 # Story 3.20: A Member's Designation Is Asked at Registration — for Verification, Identification and the In Memoriam Line
 
-Status: review
+Status: done
 
 <!-- v1.4 — 2026-12-24: RULED — Decision `2026-12-24-633` (Trustee-ratified, DR + KB, relayed; `7c3e86510`): Q1 A, Q2 A, Q3 B (WIDER
 than our A: plus member search / status and the helpdesk); its dated line (`7e9c16458`): Q4 B (the words WITHOUT the In Memoriam
@@ -474,7 +474,7 @@ designation; still behind `IN_MEMORIAM_ENABLED`); the breach runbook's "Members:
   pass yourself ([[feedback_run_emulator_pass_without_asking]]): join → workplace → designation (a Devanagari value with a conjunct; the
   NFC line on Hermes) → nominees; kill mid-step → "Continue joining" lands on designation; Life Events change; TalkBack non-blocking
   (`-568`).
-- [ ] **Task 10 — records (AC10)** at review / landing.
+- [x] **Task 10 — records (AC10)** at review / landing.
 
 ### Review Findings
 
@@ -939,3 +939,6 @@ Records: this story file, `_bmad-output/implementation-artifacts/sprint-status.y
 - 2026-12-25 v1.9 — C1 RULED: option A (`2026-12-25-634`, `52d1a245f`, alone); Task 0 ticked; ⛔ code change. Ledger `2026-12-25g`.
 - 2026-12-25 v2.0 — Task 9 DONE (full live suites on the rebased tree, 0 failed; the resume device leg). Row in-progress → REVIEW; Task 10
   (landing records) open by its own text. Ledger `2026-12-25h`.
+- 2026-12-25 v3.0 — LANDED on `main` by fast-forward (PR #415, `59edbdc04..7ed130ad4`; `ci.yml` PR run `51734162635` and `main` run
+  `51737741117`, 44/44 on `7ed130ad4`). Task 10 done; review → done. **Not live:** Row 77 (a), (b) open; `IN_MEMORIAM_ENABLED` off. **Not
+  run:** `ci:local` on the final tree (advisory); a device or screen-reader pass of the per-reason messages (`-636`). Ledger `2026-12-25m`.

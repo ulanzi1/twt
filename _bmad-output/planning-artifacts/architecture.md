@@ -1595,6 +1595,9 @@ endpoint; role modification requires Super Admin scope; trustee discretion logge
     the posting began) is a **posting fact** on `member_postings`, platform-common like
     `District` — ⛔ not the Pariwar-selected `School` directory attribute; Tier 3; used to
     choose who is asked about a death, ⛔ never an RBAC scope, ⛔ never public.
+  - ⚠ **ANNOTATED 2026-12-25 — Story 3.20 (`2026-12-24-626` F1; `-632` DL1; `-634`).** A member's **designation** is one detail every
+    member gives when joining, the same in every Pariwar, kept in `member_designations` — ⛔ a directory attribute, ⛔ an RBAC scope.
+    This amends, for designation only, the sentence above *"`School` and `Designation` are **not fixed member columns**"*.
 
 **Baseline:** Managed Postgres TDE (DB-level encryption with KMS-managed keys) underlies
 all tiers — protects against disk theft. Application-layer encryption on Tier 1 + 2 is
@@ -1838,6 +1841,8 @@ on observed traffic patterns; bootstrap ceilings are not "unlimited until Catego
 - **RTBF (FR-96) mechanics:**
   - Soft-delete: member row's PII columns (Tier 1 + Tier 2 ciphertext) zeroed; Tier 3
     fields retained for historical contribution records.
+    - ⚠ **ANNOTATED 2026-12-25 — Story 3.20 (`-632` DL5).** `member_designations.designation` (Tier 3) is **erased** at RTBF: a
+      designation is not a contribution record. The rows are kept.
   - Anonymization: contributions remain in the public Sahyog List as "an anonymous
     member"; verifier role references anonymized.
   - Identifier retention: Aadhaar HMAC hash retained for the 12-month rejoin lock

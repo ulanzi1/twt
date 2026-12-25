@@ -604,6 +604,17 @@ a held row moved to the BOTTOM of the list after a lost reply — it now keeps i
 admin suite 3,137). ⛔ Not shown: the re-open form's lost reply, the approval and helpline screens, a screen reader, a production build.
 `ci:local` was NOT re-run after this fix.*
 
+*Appended 2026-12-25 — the LOOK-BACK (BigDev: "I think Pariwar Admin should be able to look back at their own confirmation";
+`2026-12-25-638`, dated line). The DL10 read also admits a claim on which the Pariwar Admin recorded "the death is real", and the
+flagged-claims page lists those under "Deaths you confirmed" (the work-list's new `confirmed_by_you`; `listDeathsConfirmedBy`; only for
+a viewer who cannot open the claim's console; the newest 50). This replaces the consequence noted above: a District Admin change no
+longer ends their read of a claim they confirmed. They see later steps too (a re-open, a finding); notes stay withheld. Run: typecheck,
+lint, contracts 2,082, admin 3,139, API and domain unit suites, the copy, PII-scrape, OpenAPI, human-actor and access-wrapper gates; on
+a fresh database the API route spec 48 / 48 (the look-back leg red with the wider read removed) and the domain fraud specs 133; seen in
+Chrome (made-up data): the section, the two steps of a confirmed claim in a district with a second District Admin, and a claim moving
+into the section when confirmed from its row. ⛔ `ci:local` not re-run. ⚠ The two new screen lines ("Deaths you confirmed", "you
+confirmed on") are the author's, ⛔ approved yet.*
+
 ## Dev Notes
 
 ### Traps
@@ -950,3 +961,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
 | 2.1 | 2026-12-25 | Code review (`b340da8be...cfc8d8a7f`, production code): 10 patches, 8 dismissed; all applied; the live-DB legs run and passing. Status `review` → `done` (REVIEW complete, ⛔ landed). `ci:local` ⛔ green (Review Findings). |
 | 2.2 | 2026-12-25 | The author-written staff lines read and approved by BigDev (`2026-12-25-635`, dated line); two comments that called them unapproved or approved early are corrected. |
 | 2.3 | 2026-12-25 | Browser pass of the review's screen changes; one fault in the review's own patch found (a held row jumped to the bottom) and fixed. |
+| 2.4 | 2026-12-25 | A Pariwar Admin can look back at a death they confirmed (`2026-12-25-638`, dated line): the wider read and "Deaths you confirmed". |

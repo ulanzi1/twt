@@ -755,6 +755,10 @@ a device. An earlier unit run in this session was stopped by the machine for low
 numbers above).*
 
 *⛔ Read by BigDev yet: the two part-lines of CR2-P8 and CR2-P9, and what CR2-P10 announces (`6.22f-CR3-W5`).*
+  *Appended 2026-12-25, after the landing:* both part-lines READ and APPROVED, and lines 59 and 60 CONFIRMED as worded (BigDev:
+  *"part-lines are fine, lines 59 and 60 are fine"* — `2026-12-25-635`, dated line, its lines 61–62). What CR2-P10 announces
+  (`6.22f-CR3-W5`) is ⛔ answered still. ⚠ One comment is now stale and ⛔ corrected (a source file, so it rides the next change to
+  it): `apps/admin/tests/fraud-flag-close-and-reopen.test.tsx`, above the CR2-P8 leg, still says "⛔ read by BigDev in this place yet".
 
 *Status `in-progress` → `review`: every decision and patch of rounds 2 and 3 is closed; landing is Task-level work still owed.*
 
@@ -1123,3 +1127,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
 | 2.5 | 2026-12-25 | Code review round 2, the whole branch (`b340da8be...f5f27cb5c`, three chunks, three layers each): 1 decision (CR2-D1, BigDev's — new staff words; OPEN), 16 patches applied, 6 deferred (`6.22f-CR2-W1`..`W6`), 48 dismissed. The live-database legs ⛔ run. Status `done` → `in-progress`. |
 | 2.6 | 2026-12-25 | CR2-D1 approved and BUILT (what an open flag waits on: `waits_on`, a second wait reason, three new approver lines — `2026-12-25-635`, dated line). Code review round 3 on the round-2 fix set and that build: 12 patches applied (one a regression in CR2-P7; CR2-P14 withdrawn), 6 deferred (`6.22f-CR3-W1`..`W6`), 14 dismissed. The live-database legs run on a fresh container. Status `in-progress` → `review`. |
 | 2.7 | 2026-12-25 | LANDED on `main` by fast-forward — PR #416, `b340da8be..d98c0d29d`; CI 44 / 44 on the PR run and on the push to `main`. Status `review` → `done`. Deferred-work and Roster Row 47 dated. |
+| 2.8 | 2026-12-25 | After the landing: the two part-lines (CR2-P8, CR2-P9) approved and lines 59, 60 confirmed by BigDev (`2026-12-25-635`, dated line). Records only; nothing built changes. |

@@ -33,7 +33,7 @@ so that a change the Trust makes never ends my membership — and my family's he
 | ⛔ Fee cards on Home while a death report stands — it names THREE cards; `fee_due` is a fourth (our reading: the same rule; told as T2) | `2026-12-23-620` option A |
 
 **✅ RULED 2026-12-25 (Trustee-ratified, DR + KB) — build the (PQn)-marked parts as written.**
-- ⚠ **ONE HOLD: the words of the five `fee_due` lines** (grace, last day, lapsed, both payment-screen intros). BigDev wants politer ones; the Panel is asked in `trustee-panel-routing-note-2026-12-25-3-17a-politer-fee-words.md` (⛔ sent). Build the card with the approved words' keys, ⛔ land it before the answer. The title, the button, the hint and `payment.error_utr_used` are ruled.
+- ⚠ **ONE HOLD: the words of the five `fee_due` lines** (grace, last day, lapsed, both payment-screen intros). BigDev wants politer ones; the Panel is asked in `trustee-panel-routing-note-2026-12-25-3-17a-politer-fee-words.md` (SENT 2026-12-25, ⛔ ruled yet). Build the card with the approved words' keys, ⛔ land it before the answer. The title, the button, the hint and `payment.error_utr_used` are ruled.
 - `-642`: PQ1 (a) A, (b) A · PQ2 A · PQ3 A (as built) · PQ4 A (the three existing lines stay) · PQ6 B (a separate build). `-643`: PQ2's second question A — a member reported dead or removed is ⛔ lifted (AC10).
 - `-644` (the follow-up note): **F1 A SUPERSEDES PQ5 B** — no lapsed member's family is helped, except by the Panel's exception, open to every lapsed member. **F2 A** — `fee_due.lapsed_body` is: *"Your membership has lapsed because the membership fee was not paid. Pay it to restore your membership."* · *"सदस्यता शुल्क न देने के कारण आपकी सदस्यता समाप्त हो गई है। अपनी सदस्यता फिर से चालू करने के लिए शुल्क दें।"* **F3 A** — one trustee alone may decide the exception.
 - ⛔ Built here: the claim-side check of a lapse and the exception (`3.17a-D1`, row `6-39c`). They must exist before the first fee-required flip.
@@ -370,3 +370,4 @@ Domain (`member/`, `payment/receipt-read.ts`, the flag description), jobs glue, 
 | 2026-12-25 | v1.10 | Follow-up Panel note SENT by BigDev (F1, F2, F3). Waiting on the ruling. ⛔ Code. |
 | 2026-12-25 | v1.11 | The Panel RULED the follow-up note: F1 A, F2 A, F3 A (`-644`); PQ5 B superseded; the lapsed card's words approved. ⛔ Panel question left in this story. ⛔ Code. |
 | 2026-12-25 | v1.12 | Task 0.5 done; the Policy-meaning sentence confirmed; row `6-39c` minted (`-645`). The politer `fee_due` words go to the Panel (note written, ⛔ sent) — the one hold. Task 1 may start. ⛔ Code. |
+| 2026-12-25 | v1.13 | The politer-words note SENT by BigDev. Waiting on the ruling; it holds only the five `fee_due` lines. ⛔ Code. |

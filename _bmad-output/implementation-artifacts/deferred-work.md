@@ -4,6 +4,140 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Seed for row 6-22g — a drive raised for a member found ALIVE after approval (Part C of Story 6.22c, moved 2026-12-25)
+
+BigDev, 2026-12-25, *"all"* (Story 6.22c DL0 A). Row `6-22g-drive-stopped-when-the-member-is-found-alive` is `backlog`; it has no story file. Read this section
+before `bmad-create-story 6.22g`. (1) is Part C as Story 6.22c v1.0 had it, word for word; (2) is what its validation found, and WINS where
+the two differ. G / N / DL / PQ / AC / TR numbers are v1.0's. `N8` = every member-facing ask reads one shared "this drive's claim has an alive
+finding" rule. Traced at `42efd302d`; no test was run.
+
+### (1) As v1.0 had it
+
+- **G12 ✔ — The finding stops nothing.** `closeClaimOnFraudFinding` returns `{ closed: false, reason: 'committed' }` for `approved` /
+  `settled`. After the commit re-check, ⛔ code in the money path reads claim state or a finding.
+- **G13 ✔ — A drive is open because of the CYCLE's alert, ⛔ the pool's state.** One alert covers every pool of the cycle. Its only close is
+  the hourly sweep after day 15. `pool.opened_for_contributions`, `pool.closed`, `pool.settled`, `claim.settled` and `alert.settled` have ⛔
+  production emitter ⇒ every production pool stays `spawned`, and `settled` is unreachable today. ⛔ stop, pause or cancel exists for one
+  drive or for a cycle. `finalizeCycleIfComplete` needs exactly N pools, so skipping one at spawn would leave the whole cycle unopened.
+- **G14 ✔ — What members still meet.** `resolveMemberLivePool` (`modules/member-pool/handlers.ts`; member `active` ∧ alert `live` ∧
+  assigned) feeds the My Pool card, the contributor list, the UPI `intent`, `nomineeAccounts` (full bank details), `attest` and
+  self-verify. The cycle-open notice, the day 5 / 10 / 13 / 14 reminders and the channel post (`contribution-notify-triggers.ts`,
+  `announcement-channel-post.ts`) do ⛔ check either. `payment/handlers.ts` names this residual itself: *"if an approval is ever reversed
+  WHILE its cycle is still `live`, this handler would keep serving coordinates"*.
+- **G15 ✔ — ⚠ Not paying counts against the member.** `opportunitySequenceCtes` (`contribution/facts.ts`) counts every assignment whose cycle
+  alert closed with no live confirmation. It feeds the member's own missed-cycle list and the R7 facts (automatic lock-in is behind
+  `restoration_discipline_imposition`, default OFF; the facts accrue anyway). ⇒ a member who rightly did not pay for a living person is
+  recorded as having missed a cycle.
+- **G16 — The innocent member stays half-released.** `isDeathReportStanding` clears, but the account overlay holds (the approved claim's
+  stream has ⛔ `claim.closed` / `settled` / `denied_no_appeal`): off the directory, no cycle-open SMS, partner offers refused. They are still
+  in the contribution roster, and nothing excludes them from their OWN drive's pool.
+- **G17 ✔ — The approved claim blocks the future.** `approved` is ⛔ in `CLAIM_TERMINAL_STATES`, so `getConvergenceCandidate` still returns
+  it: a new filing for that member is folded into the old claim and never reaches 6.22f's hold. An overridden one is closed at the mint as
+  "already paid" (`readPaymentCommittedClaim`). ⇒ when that member really dies, their family cannot be paid. (`settled` leaves the
+  candidates — `icp.ts`' comment saying otherwise is wrong.)
+- **G18 — The public half is done.** `/sahyog`, Sahyog Vivran, its photo route and In Memoriam already hide a drive after either finding.
+  `memberDrivePredicate` and `readMemberDriveDetail` (the in-app list and detail) do ⛔ carry the fragment (latent: pools never leave
+  `spawned`). `readPariwarSahyogTotals` still counts it.
+
+| DL | Options | Cost of the recommendation |
+|---|---|---|
+| **DL10 — (C) The stop** | **A — derived, ⛔ a new pool state:** a drive is stopped iff its claim has a `found_*` step, read through one leaf fragment moved out of `pool/public-read.ts`. `resolveMemberLivePool` reports the assignment as stopped, `intent` and `nomineeAccounts` serve nothing, and every notice and reminder skips it. ⚠ `attest` and self-verify stay OPEN for a stopped drive until the window closes, so a member who already paid can still record it. **B** — a `pool.stopped` event and state. | Each ask must carry the fragment (N8). B must repair the pool lifecycle first (G13) and still races the spawn. |
+| **DL11 — (C) The approved claim** | **A** — `approved` + a fraud finding ⇒ `claim.closed` with the existing `fraud_finding_*` trigger: one new edge, for those two triggers only. That one move also ends the freeze for an innocent member (a guilty one stays frozen by the sticky annotation), removes the convergence candidate, frees the death for a later real claim, and sends the ruled closing text (`-477` Q8 (a) A). **B** — leave it `approved` and patch each reader. | It overturns the comment *"closing a committed claim would strand a spawned pool"*: safe only WITH DL10, in the same release. `isClaimClosable` is shared; ⛔ widen it — the edge is the fraud path's alone. |
+| **DL12 — (C) The missed cycle** | **A** — an assignment whose drive was stopped is ⛔ a missed opportunity in `opportunitySequenceCtes`, judged at the read's `at` instant (`acted_at <= at`), for every past and future read; a CONFIRMED payment still counts as given. Built to PQ5 (b). **B** — excuse only from the finding onward. | Changes a hashed validity payload: past answers for such members change. |
+
+14. **The drive stops (PQ5 (a) A, DL10).** After an innocent OR guilty finding on an approved claim: the My Pool card shows PQ5 (c)'s line,
+    ⛔ amount or name; `intent` and `nomineeAccounts` return ⛔ account and ⛔ link; ⛔ notice, reminder or channel post names the drive.
+    `attest` and self-verify still accept a payment already made. Other pools of the cycle are unaffected, and a member with a second
+    live drive sees that one. A finding BETWEEN the commit and the spawn: all N pools spawn, the cycle opens, and this drive is stopped
+    from the start.
+15. **Nobody is marked down (PQ5 (b) A, DL12).** A stopped drive is ⛔ a missed cycle in the member's list or in any R7 fact, whether the
+    finding came before or after the cycle closed; a confirmed payment still counts as given; a genuine miss in another cycle still counts.
+16. **The claim closes and the member is released (DL11).** The approved claim becomes `closed` with the fraud trigger. Innocent ⇒ ⛔ longer
+    frozen in all three overlay readers; guilty ⇒ still frozen. A later filing for that member is ⛔ merged into the old claim, meets
+    6.22f's hold, and after a District Admin's release can be approved and paid. The filer gets the one closing text. ⛔ other trigger can
+    close an approved claim (a leg per existing close path).
+17. **The in-app drive list, the drive detail and the staff totals** read the same fragment (N8), and the test names pinning `committed` are
+    flipped by name (TR9), ⛔ deleted.
+
+**PQ5 (a)–(c), as drafted** (its (d), a NOMINEE found after approval, stays in Story 6.22c): when a member is found ALIVE after the claim was approved: (a) does the
+drive stop asking for money? **A** — it stops at once (departs from *"an opened drive is never withdrawn"*, `-625` Q1 A, and must say so; a
+wrong finding stops a real family's drive and cannot be undone). **B** — it runs to its end (more people pay for a death that did not happen).
+(b) are members who had not paid marked as having missed it? **A** — never. **B** — counted (marked down for not paying a false claim). (c) what are
+members told? **A** — one line, *"This drive has been closed. You do not need to give to it."*, and those who gave are told the helpline can
+answer (it raises questions about money the Trust never held). **B** — it disappears without a word.
+
+**Policy sentence, drafted:** *"If the member turns out to be alive, you are no longer asked to give to that drive, and not having given to it is never
+counted against you."*
+
+**Tests that pin today's behaviour (v1.0's TR9):** `fraud-investigation.spec.ts`, `suspicion-notice.spec.ts`, `refile-hold-found-alive.spec.ts`,
+`fraud-convergence-door.spec.ts` (domain, claim); `overlay-three-readers.spec.ts` (`approvedInnocent`), `directory-read.spec.ts` (e),
+`offer-section-presence.spec.ts`; `fraud-investigation-routes.spec.ts` (api); `fraud-investigation.test.tsx` (admin).
+
+### (2) What the validation found (2026-12-25)
+
+**Critical**
+
+1. **Closing the approved claim lifts the one-payment block.** `assertNoOtherFinalApprovalForDeath` and `closeClaimIfDeathPaid` hold another claim of the
+   death only while the first reads `state_trustee_approved` / `approved` / `settled`. A denied sibling keeps its appeal
+   (`mayCloseForPaidDeath`); allowed, it could be approved and open a second drive for a living person. The gap is on `main` today for
+   unapproved claims too: see `6.22c-V1` below, which should land first.
+2. **One "stopped" answer from `resolveMemberLivePool` cannot serve every caller.** It returns ONE pool, the first assignment in the
+   soonest-closing live cycle, and a member can have several. If it skips the stopped drive, `attest` answers `contribution.tr_mismatch`, and
+   `pay.tsx` (`isStalePoolError`) then fetches a fresh intent and attests with the NEW `tr`: a payment made to the stopped drive is recorded
+   against the other one. If it does not skip, the stopped drive hides the second. ⇒ Two resolvers: the *ask* one (card, contributors, `intent`,
+   `nomineeAccounts`) skips stopped drives and says "stopped" only when no other live assignment exists; the *record* one (`attest`, both
+   self-verify calls) resolves by the submitted `tr` / `pool_id` across all live assignments, stopped ones included. A two-live-cycle leg each.
+3. **A member who already paid has no way in.** `tr` reaches the app only in an available intent, and self-verify opens from the full card. ⇒ The
+   stopped card carries `pool_id`, `tr`, `myContribution` and an "I already paid" entry, with no amount, name or account; BigDev-approved words.
+4. **`-086` Q2 (Trustee-ratified, 2026-08-07) already defines a skipped cycle**: *"the member was assigned to it and it closed with no live, unreversed
+   confirmation"* (Niyamavali §3.1's note). v1.0 called the Niyamavali silent: wrong. DL12 and PQ5 (b) A NARROW that definition and must say so.
+5. **DL11 closes a claim the Panel's words left out.** `-477` Q1 B: *"(unless it had already been approved or paid — see Q7)"*; Q8's text and "not appealable"
+   were ruled for claims closed that way. ⇒ The note must also ask whether the approved claim closes for good, whether the filer is texted, and whether
+   there is an appeal. The decision supersedes `-439` item 1 and `-438` item 3 by name, and re-runs the `-147` cl. 3 fence (a new way the freeze ends).
+
+**Should fix**
+
+6. `ActiveContributionCardResponse` is a strict union on `assigned`; the stopped line fits neither arm. `intent` and `nomineeAccounts` need a new
+   unavailable reason. Say what an older installed app and a card already saved on the phone show.
+7. Notices not named: the pending-match retry sweep (runs over `live` AND `closed` alerts and says "retry"), and the matcher's confirmed and mismatch
+   notices. Suggested: cycle-open and reminders skipped; pending-match skipped or reworded; confirmed and mismatch continue.
+8. Skipping a pool only in the sweeps makes `runContributionNotifyRecoverySweep` re-enqueue every hour and misses queued jobs. Re-read the stop at send
+   time; leave stopped pools out of the EXPECTED count only; do not filter `listCycleBindingCandidates` (its count feeds the curated pool names). The
+   channel post's skip detail is a CHECK (`0190`): a new value needs a migration. Say what the per-cycle day-14 post does.
+9. Staff totals: applying the rule to all of `readPariwarSahyogTotals` drops gifts really given. Leave them, or exclude stopped drives from the two
+   DRIVE counts only.
+10. `suspicion-refusal.test.ts` and `one-payment-per-death.test.ts` must pass UNEDITED (v1.0 told the dev to flip them, which invites widening
+    `isClaimClosable`). The reducer reads the trigger: `approved` + a trigger in `CLAIM_CLOSED_FRAUD_TRIGGERS` ⇒ `closed`, anything else ⇒ unchanged.
+    `settled` still answers `committed`.
+11. `NO_FINDING_ON_DRIVE_CLAIM` is tied to an unaliased `"pools"` and has no time bound. The shared rule is a leaf function taking the alias and an
+    optional `at`, importing only drizzle and the schema, with an explicit `pariwar_id` (the jobs role bypasses RLS).
+12. DL12: answers for instants BEFORE the finding do not change (v1.0 said they do). Paid but unconfirmed ⇒ excused; confirmed ⇒ stays; otherwise the row
+    leaves the sequence. The SQL-equals-pure suite needs a leg. The validity cache may lag by its 60 seconds.
+13. A mistaken finding, then a release and a new claim, asks members twice for one death (`-318` Q2 A). Put that cost in PQ5 (a) and show the releasing
+    District Admin that an earlier drive ran.
+14. 6.22f's hold follows `found_innocent` only: after a GUILTY finding, once the claim is closed, a new filing meets no hold. AC16 promised it for both.
+15. Staff words that become false: `form.intro`, `committedWarning`, `committedInnocent`, `committedGuilty` (`claim-verification/i18n-en.ts`),
+    `FraudInvestigationPanel.tsx`, `contracts/claims/fraud-investigation.ts`, and the comments in `payment/handlers.ts` and `icp.ts`.
+16. Recovering money already given was assigned to row `6-22c` (`-438` DL17, `-439` item 1). Not built; whether it is "pursued outside the system" for a living
+    member is a question, not something `-318` Q2 A settled.
+
+**Minor:** a pending cross-channel attempt on the closed claim must be filed again; the living member can be in their own drive's pool (test it); the
+passbook, the Contribution Note and the card's `SahyogVivranEntry` still name them; `resolveAmountTransition` can read a stopped pool; claims found
+alive while `approved` before the release stay `approved` (state "no production rows" or repair them).
+
+**Confirmed:** closing drops no money already given (no contribution reader joins claim state); all N pools still spawn when the finding falls between the
+commit and the spawn; the guilty freeze survives the close; the steps table is readable where the facts query runs.
+
+## Deferred from: validation of Story 6.22c (2026-12-25, at `42efd302d`)
+
+- **6.22c-V1 — a member found alive on one claim can still have ANOTHER claim approved.** On `main` today: `closeClaimOnFraudFinding` closes only the claim
+  the finding is on; `assertClaimApprovable` and the commit re-check look for an open flag on THIS claim and never for an alive finding on the member's
+  other claims; 6.22f's hold runs only when a claim is filed. So a second claim for the same member, open or denied with its appeal allowed, could
+  be approved and open a drive for a living person. Read in the code by two verifiers, not reproduced; what stands in the way today is human (the finder is shown the member's other
+  claims, and staff can flag the second one). Suggested: a conjunct in the gate, in `resolveEscalation` and in
+  `recheckCommitCandidate` — a claim filed before an alive finding on any claim of that member waits until a District Admin releases it. What the family
+  is told, and who may release it, may be the Panel's. Owner: BigDev. Trigger: its own fix, before Roster Row 47 closes and before `6-22g`.
+
 ## Deferred from: Story 6.22f Task 0 (2026-12-25, `2026-12-25-635`; ⛔ built)
 
 - **6.22f-D1 — a flag closed as "the death is real" has no way back.** One flag per claim (`0197`) and, once built, one end per claim: a later doubt has no route, and a LIVING member so closed stays locked. Owner: the Panel; trigger: Q4's ruling (`trustee-panel-routing-note-2026-12-25-6-22f-flagged-claims-wait-and-hold.md`, WRITTEN, ⛔ sent).

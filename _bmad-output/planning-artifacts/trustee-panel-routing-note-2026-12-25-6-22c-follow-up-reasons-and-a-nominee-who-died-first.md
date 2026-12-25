@@ -1,6 +1,9 @@
 # Trustee Panel routing note — follow-up: is a person told why, and what if one of two nominees died first?
 
-> **Status: WRITTEN 2026-12-25; ⛔ sent.** Follows your answers of 25 December on a nominee who took part in a fraud (Decision `2026-12-25-649`).
+> **Status: SENT by BigDev, relayed 2026-12-26** (*"note sent"*); ⛔ ruled yet. The file stands as committed at `f419a8305`; whether the text sent was that file is
+> ⛔ recorded. ⛔ Edit the questions below. The original status follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-25; ⛔ sent.** Follows your answers of 25 December on a nominee who took part in a fraud (Decision `2026-12-25-649`).
 > Written from Story 6.22c on `story/6-22c-disqualified-nominee-and-proof-of-succession`. BigDev asked for it; BigDev has ⛔ yet read it.
 > ⚠ **"Planned" below means specified and ⛔ built.** No member uses the system yet.
 

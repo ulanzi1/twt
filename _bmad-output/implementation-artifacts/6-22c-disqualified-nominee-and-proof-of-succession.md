@@ -341,7 +341,7 @@ reuse its outcome (record it on the row).
 ### What the helpline says on the calls (Hindi is what is spoken)
 
 ✅ ALL the Hindi below is APPROVED (BigDev, 2026-12-25; the second and third dated lines on `-648`). The English is a gloss, not approved. ⏳ H1 and H5 may gain ONE sentence, the
-reason, if the Panel says so: `trustee-panel-routing-note-2026-12-25-6-22c-follow-up-reasons-and-a-nominee-who-died-first.md` Q1 (WRITTEN, not sent). Build them so that a reason can be added.
+reason, if the Panel says so: `trustee-panel-routing-note-2026-12-25-6-22c-follow-up-reasons-and-a-nominee-who-died-first.md` Q1 (SENT, relayed 2026-12-26; not ruled yet). Build them so that a reason can be added.
 
 Shown to the operator to read out, on the helpline's form for that step. `{…}` is filled by the system. `/` = the operator's own form.
 
@@ -499,7 +499,7 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 
 ## Open questions for BigDev
 
-1. Read the follow-up note and send it. 2. Read counsel's three questions and send them: using the succession payment for a real family waits on the answers.
+1. Relay the Panel's answer to the follow-up note (sent, relayed 2026-12-26). 2. Read counsel's three questions and send them: using the succession payment for a real family waits on the answers.
 
 ## Dev Agent Record
 

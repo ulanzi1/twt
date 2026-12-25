@@ -139,7 +139,7 @@ route for all three"*. After Story 6.22c, whose records, trustee act, proofs, co
 - **To design:** who records that a nominee died before the member, and on what paper. Such a nominee still counts as declared (`status: 'effective'`), and
   only the District Admin's name check stops the claim, so this cause does not come through `empty`.
 - **To trace:** whether a member with no nominee at all can reach verification (the 6.18 chunk 3 item below says it is not shown).
-- **For the Panel, WRITTEN 2026-12-25, not sent** (`trustee-panel-routing-note-2026-12-25-6-22c-follow-up-reasons-and-a-nominee-who-died-first.md` Q2): with TWO nominees, one of whom died before the member, what does the living one receive? ⚠ The 75/25 split is stored and
+- **For the Panel, SENT (relayed 2026-12-26), not ruled yet** (`trustee-panel-routing-note-2026-12-25-6-22c-follow-up-reasons-and-a-nominee-who-died-first.md` Q2): with TWO nominees, one of whom died before the member, what does the living one receive? ⚠ The 75/25 split is stored and
   shown but applied nowhere: a claim has two accounts and each member chooses one, so "their share" cannot be built without new payment work.
 - Until it lands these claims cannot be approved, as today.
 

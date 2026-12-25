@@ -3562,3 +3562,12 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 
 ⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]); the page-weight baseline is unchanged and is ⛔ ratcheted
 ([[project_friction_budget_baseline_ratchet]]).
+
+**Story 3.17a disposition (declaration affirmed, no new row; `2026-11-27-515` Q3 A, `2026-12-25-641` DL6 A, `2026-12-25-642` Q4 A, `2026-12-25-644` F2 A, `2026-12-25-646`; 2026-12-25, branch `story/3-17a-grace-when-fee-made-required`):** where the Trust makes the membership fee required in a Pariwar, a member who joined without paying is told so on Home and has 90 days to pay. The files are `apps/mobile/components/fee/{useFeeHomeCards.ts,JoiningFeeHomeCard.tsx,FeePaymentBody.tsx}`, `components/renewal/{RenewalStatusWidget.tsx,useRenewalStatusQuery.ts}`, `components/member-status/fee-optional-for-status.ts`, `app/(fee)/joining-fee.tsx`, `app/(renewal)/payment.tsx`, `packages/ui/src/member-status/presenter.ts`, `packages/i18n/locales/{en,hi}/common.json` (nine keys) and their tests.
+1. **The card (`fee_due`):** it REPLACES the "Membership fee" card this member already had (never both), with the same button and the same payment screen; only the words change (the days left, the last day, or lapsed). ⛔ A step, a form, a prompt or a push added. The fee itself becoming required is the Panel's act per Pariwar, ⛔ this change.
+2. **Friction REMOVED:** paying from that button now returns a member in grace or lapsed to active - before, they paid and stayed lapsed (`3.19-D2`); and the same payment reference typed again is accepted as the payment it is, instead of a generic error.
+3. **One new error line:** a payment reference already used by someone else, or by this member for an earlier year, says so and says what to do; before, the generic failure line.
+4. **Home:** the fee status and the renewal status are read again on focus and on return to the foreground (two small requests, joined between the two cards; ⛔ a spinner).
+5. **The status screen:** a lapsed member who never paid reads "Expired - you can renew" instead of "Pending onboarding".
+
+⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). `apps/public` is ⛔ touched => the page-weight baseline is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).

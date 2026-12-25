@@ -14,6 +14,7 @@
 // use and an erasure serialise (`acquireErasureLocks` takes it too), so ⛔ a code is made after the erasure's scrub.
 // ⭐ From Story 3.14a the renewal tick withholds the reminders (DL1 A, `2026-12-13-589` / `-590`): it KEEPS this answer and pushes
 // no renewal reminder while a report stands — its Day-0 marker, grace and lapse still run (it still refuses nothing).
+// ⭐ From Story 3.17a (`2026-12-25-643`) the same answer also holds back the return to `active` when the fee becomes optional again.
 
 import type pg from 'pg';
 

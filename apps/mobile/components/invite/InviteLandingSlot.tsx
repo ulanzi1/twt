@@ -1,5 +1,6 @@
 // What a signed-in person sees when they open an invite link in the app (Story 13.7, AC8): plain words and one button to Home. The root
 // guard asks for a sign-in first, so ⛔ anyone without a session gets here. ⛔ An API call, ⛔ a word about who sent the link.
+// The taller `lineHeight` keeps the Hindi vowel signs whole at a large font size (seen cut at 2× on the emulator, 2026-12-25).
 // ⚠ `code` is TAKEN and ⛔ read: Story 13.8 fills this slot and is the one that resolves it.
 
 import { useT } from '@twt/i18n/react'
@@ -21,7 +22,7 @@ export function InviteLandingSlot(_props: InviteLandingSlotProps): React.ReactEl
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <YStack flex={1} p="$4" gap="$4" justify="center">
-        <H2>{kt('invite.landing_title')}</H2>
+        <H2 lineHeight="$10">{kt('invite.landing_title')}</H2>
         <Paragraph>{kt('invite.landing_body')}</Paragraph>
         <Button theme="accent" height={56} accessible accessibilityRole="button" onPress={() => router.replace('/(tabs)')}>
           {t('not_found.go_home')}

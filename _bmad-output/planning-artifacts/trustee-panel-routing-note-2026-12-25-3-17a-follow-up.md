@@ -1,4 +1,4 @@
-# Trustee Panel — follow-up: whose family loses the help after a lapse, and one new line on the lapsed card
+# Trustee Panel — follow-up: should every lapsed member be treated the same, and one new line on the lapsed card
 
 > **Status: WRITTEN 2026-12-25, ⛔ NOT SENT** (BigDev sends). It carries the two points your ruling of 25 December (`2026-12-25-642`) left open. Written for Story 3.17a.
 > ⭐ **Nothing is live.** The system is not in production; the fee is optional in every Pariwar.
@@ -19,7 +19,7 @@
 
 # The question
 
-**In one sentence:** You ruled that the family of a member who joined free, never paid and lapsed is still helped, while the family of a member "who once paid and lapsed" is not; **our note did not point out that this makes paying even once worse than never paying — so we ask whose family should lose the help after a lapse (F1), and we bring you the new line for the lapsed card (F2).**
+**In one sentence:** You ruled that the family of a member who joined free, never paid and lapsed is still helped, while the family of a member "who once paid and lapsed" is not; **our note did not point out that this makes paying even once worse than never paying. BigDev believes a member who never paid and a member who paid and then lapsed should be treated equally — so we ask whether you agree, and which way (F1), and we bring you the new line for the lapsed card (F2).**
 
 **Why it cannot be decided without you:** F1 decides whether a family is helped. F2 is what a member reads.
 
@@ -27,33 +27,37 @@
 
 **The fee is optional from the first day, so almost every early member joins while it is optional — some pay, some do not.** On 27 November you ruled that for all of them *"paying, or paying late, never changes"* how they are judged. The words of our last note would let paying change it.
 
-*Example — three members who join on the same day, while the fee is optional. The fee is made required later; none of them pays again; all three lapse, and then die:*
+A lapse means the same thing for every member: the fee was due, they had 90 days, and they did not pay.
 
-| Member | Paid? | Under the words of our last note |
-|---|---|---|
-| Mohan | Never | His family **is** helped |
-| Ramesh | Once, some months after joining | His family is **not** helped |
-| Sunita | Once, on the day she joined | Her family is **not** helped |
+*Example — four members. None of them pays when the fee falls due; all four lapse, and then die:*
+
+| Member | Joined | Paid before? | Under the words of our last note |
+|---|---|---|---|
+| Mohan | While the fee was optional | Never | His family **is** helped |
+| Ramesh | While the fee was optional | Once, some months later | His family is **not** helped |
+| Sunita | While the fee was optional | Once, on the day she joined | Her family is **not** helped |
+| Kavita | While the fee was required | Yes, to join | Her family is **not** helped |
 
 ---
 
 # What you are choosing between
 
-### F1 — After a lapse, whose family is no longer helped?
+### F1 — Should every lapsed member be treated the same?
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Only a member who joined by paying while the fee was required.** Everyone who joined while it was optional is judged by the day they pressed Submit, whether they paid or not. | Mohan, Ramesh and Sunita are all helped. Paying never makes a family worse off. | It changes a cost you accepted on 25 December (that a member who once paid and lapsed is not helped). It covers almost every early member, so for them a lapse does not affect the family's help, and they have less reason to pay. |
-| **B** | **Anyone who paid on joining. A member who joined without paying stays protected, even if they paid later.** | Mohan and Ramesh are helped; Sunita is not. | Sunita, who paid at once, is treated worse than Ramesh, who paid later. |
-| **C** | **Anyone who ever paid** — the words of our last note. | Only Mohan is helped. | A member who never pays keeps the help; one who pays once and lapses loses it. It gives people a reason not to pay at all. |
+| **A** | **Yes — none is helped, except by your own exception** (Q6: only the Panel, within the five limits), which is then open to all of them. | Mohan, Ramesh, Sunita and Kavita are treated alike. A genuine case of any of them can come to you. | It changes your answer to Q5 of 25 December, and narrows your 28 November answer (*"stays covered exactly as when they joined"*) once a free member has lapsed. A family can be refused over ₹110. |
+| **B** | **Yes — all are helped.** A lapse never stops a family's claim. | All four families are helped. | It changes what you accepted on 25 December for members who once paid. Making the fee required would then have no effect on a family's help, so there is little reason to pay. Your exception (Q6) would no longer be needed. |
+| **C** | **No — it depends on the rule when they joined.** Whoever joined while the fee was optional is helped, paid or not; whoever joined by paying while it was required is not. | Mohan, Ramesh and Sunita are helped; Kavita is not. | Two members who lapse on the same day are treated differently. It covers almost every early member, so they have less reason to pay. |
+| **D** | **No — keep the words of our last note.** | Only Mohan is helped. | Paying once leaves a family worse off than never paying. It gives people a reason not to pay at all. |
 
-**Our reading:** **A** — it is the only one where paying never hurts a family, and it follows what you ruled in November: a member is judged by the rule in force when they joined.
+**Our reading:** **A** — it treats everyone the same, nobody is worse off for having paid, the fee still means something, and a genuine case can still be helped by you. We know you chose otherwise in Q5; we ask again only because our note did not show you this unequal result.
 
-**What it means for your exception (Q6 B, the five limits):** it stays as you ruled, for the members whose family would otherwise lose the help — under A, those who joined by paying while the fee was required.
+**Under every option** a member who dies *during* the 90 days is still covered, and paying before the death restores the member.
 
 ### F2 — The card after a lapse: a new last sentence
 
-You approved the card on 25 December, except its last sentence, which said a payment lets the family *"again receive your colleagues' support"*. For a member whose family never lost the help, that is not true.
+You approved the card on 25 December, except its last sentence, which said a payment lets the family *"again receive your colleagues' support"*. If your answer to F1 lets some families keep the help, that is not true for them. The line below is true whatever you answer to F1.
 
 | | English | Hindi |
 |---|---|---|
@@ -61,10 +65,10 @@ You approved the card on 25 December, except its last sentence, which said a pay
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Use the new line.** | The card is true for every member who sees it. | It does not say that the family can still be helped. |
-| **B** | **Use the new line and add that the family can still be helped.** | The member knows exactly where they stand. | It tells people that not paying costs the family nothing. The extra words come back to you with their Hindi. |
+| **A** | **Use the new line.** | The card is true for every member who sees it. | It does not say what a lapse means for the family. |
+| **B** | **Use the new line and add what a lapse means for the family,** following your answer to F1. | The member knows exactly where the family stands. | The extra words come back to you with their Hindi, and the card waits for them. |
 
-**Our reading:** **A** — it is true, short, and does not invite anyone to stop paying.
+**Our reading:** **A** — it is true under every answer to F1, and short.
 
 ---
 
@@ -79,14 +83,14 @@ You approved the card on 25 December, except its last sentence, which said a pay
 # How much to trust this note
 
 - **Earlier versions of this question:** Q5 of our 25 December note. It gave the cost of your answer as *"the family of a member who once paid and lapsed is not helped"*, but did not say that this makes paying once worse than never paying, nor that your 27 November ruling points the other way.
-- **Corrected in this note:** our first idea was B. We changed it when we checked how a member who pays on joining is recorded: while the fee is optional, exactly like one who does not pay.
+- **Corrected in this note:** our first idea was to protect only a member who did not pay on joining. We dropped it because, while the fee is optional, the app records a member who pays on joining exactly like one who does not — and because it still treated lapsed members unequally.
 - **Still uncertain:** (1) that your 27 November words reach a lapse is **our** reading — they were about a late payment, before any lapse was possible; (2) we have no figures for how many members would be in each group.
 
 ---
 
 # In plain English
 
-You decided that a member let in free does not cost their family the help by lapsing. But as we wrote it, someone who joined at the same time and paid the fee once would lose that protection. We think that is not what anyone wants. We suggest that everyone who joined while the fee was optional is treated the same, paid or not (F1); the cost is that a lapse then matters little for early members. We also ask you to approve one new sentence on the card (F2).
+You decided that a member let in free does not cost their family the help by lapsing. But as we wrote it, someone who had paid the fee once would lose that protection. We think a lapse should mean the same for everyone. That can be done two ways: no lapsed member's family is helped unless you decide a genuine case deserves it, or all of them are helped. We suggest the first (F1), because the second makes the fee mean very little. We also ask you to approve one new sentence on the card (F2).
 
 *If this section and the evidence below ever disagree, the evidence is the record.*
 
@@ -105,12 +109,13 @@ You decided that a member let in free does not cost their family the help by lap
 
 ## E2 — What is NOT ratified
 
-- Whose family loses the help after a lapse, for a member who joined while the fee was optional and paid at least once (F1) — recorded as "Not covered" on `-642`.
+- A member who joined free, later paid once and then lapsed — recorded as "Not covered" on `-642`. Whether all lapsed members are treated alike has never been put to you.
+- **What each option would change:** A supersedes `-642` item 6 (Q5 B) and narrows `-525` P2 A; B supersedes the cost accepted with it, and `-642` item 7 falls away; C changes that same cost for members who joined while the fee was optional.
 - The last sentence of the lapsed card (F2) — same.
 
 ## E3 — What the code actually does
 
-- **While the fee is optional, a payer's Confirm is recorded as a Submit:** `apps/api/src/modules/vyawastha-shulk/handlers.ts` (`confirm`) chooses the joining event `paid` only where the fee is required, else `submitted`. So "joined while the fee was optional" can be read from the recorded joining event; "paid on joining" (option B) needs the payment records as well.
+- **While the fee is optional, a payer's Confirm is recorded as a Submit:** `apps/api/src/modules/vyawastha-shulk/handlers.ts` (`confirm`) chooses the joining event `paid` only where the fee is required, else `submitted`. So option C can be read from the recorded joining event.
 - **⚠ One exception, by design:** if the fee switch could not be read at that moment, a payer is recorded as `paid` for good (`-524` item 3).
 - **No claim is refused for a lapse today**, for any member (`packages/domain/src/claim/intake-door.ts`).
 

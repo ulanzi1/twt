@@ -93,21 +93,24 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
   // A close made in a row takes that row off the list. So the line that says it was done lives HERE and takes the focus, and a row
   // whose close has not answered (a lost response) stays until it has: its "check" action is this viewer's only way to learn.
   const [done, setDone] = useState<{ readonly words: string } | null>(null);
-  const [held, setHeld] = useState<ReadonlyMap<string, OpenFraudInvestigationsResponse['items'][number]>>(new Map());
+  const [held, setHeld] = useState<ReadonlyMap<string, { readonly item: OpenFraudInvestigationsResponse['items'][number]; readonly at: number }>>(new Map());
   const doneRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (done !== null) doneRef.current?.focus();
   }, [done]);
-  const hold = (item: OpenFraudInvestigationsResponse['items'][number], busy: boolean) =>
+  const hold = (item: OpenFraudInvestigationsResponse['items'][number], at: number, busy: boolean) =>
     setHeld((now) => {
       if (busy === now.has(item.claim_case_id)) return now;
       const next = new Map(now);
-      if (busy) next.set(item.claim_case_id, item);
+      if (busy) next.set(item.claim_case_id, { item, at });
       else next.delete(item.claim_case_id);
       return next;
     });
-  const listed = list.data?.items ?? [];
-  const items = [...listed, ...[...held.values()].filter((h) => !listed.some((i) => i.claim_case_id === h.claim_case_id))];
+  // A held row goes back WHERE IT WAS (⛔ to the end): the viewer is working in it.
+  const items = [...(list.data?.items ?? [])];
+  for (const h of [...held.values()].sort((a, b) => a.at - b.at)) {
+    if (!items.some((i) => i.claim_case_id === h.item.claim_case_id)) items.splice(h.at, 0, h.item);
+  }
 
   return (
     <main className="mx-auto max-w-4xl p-4">
@@ -144,7 +147,7 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
         </p>
       ) : (
         <ul className="mt-4 flex flex-col gap-3" data-testid="fraud-investigations-list">
-          {items.map((item) => (
+          {items.map((item, index) => (
             <li key={item.claim_case_id} className="rounded border p-3 text-sm" data-testid={`fraud-investigations-item-${item.claim_case_id}`}>
               {/* ⛔ The trigger-blind staff label ("another claim … goes ahead", G9) is FALSE for a claim a guilty finding closed. */}
               <p className="font-medium">{item.claim_state === 'closed' ? fraudInvestigationEn.result.closedPlain : (labels[item.claim_state] ?? '—')}</p>
@@ -174,7 +177,7 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
                   pariwarId={pariwarId}
                   claimCaseId={item.claim_case_id}
                   onStepDone={(words) => setDone({ words })}
-                  onStepBusy={(busy) => hold(item, busy)}
+                  onStepBusy={(busy) => hold(item, index, busy)}
                 />
               )}
             </li>

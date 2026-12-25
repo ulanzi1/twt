@@ -223,6 +223,22 @@ describe('a close made in a row (Story 6.22f — the Pariwar Admin; the row leav
     await waitFor(() => expect(screen.queryByTestId(`fraud-investigations-item-${A}`)).toBeNull());
   });
 
+  it('⭐ a held row keeps its PLACE: after a lost response it does ⛔ jump below the rows that are left', async () => {
+    const after = { ...row, claim_case_id: B, can_open_console: true };
+    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [row, after], can_open_by_id: false }).mockResolvedValue({ items: [after], can_open_by_id: false });
+    getFraudInvestigation.mockResolvedValueOnce(view(['flagged'])).mockResolvedValue(view(['flagged', 'death_confirmed']));
+    postFraudFlagClose.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    fireEvent.click(await screen.findByTestId('fraud-investigation-disclosure'));
+    fireEvent.change(await screen.findByTestId('fraud-flag-close-note'), { target: { value: 'I went to the house.' } });
+    fireEvent.click(screen.getByTestId('fraud-flag-close-submit'));
+    await screen.findByTestId('fraud-flag-close-check-button');
+    await waitFor(() => expect(getOpenFraudInvestigations).toHaveBeenCalledTimes(2));
+    await screen.findByTestId('fraud-investigation-step-death_confirmed');
+    const order = [...screen.getByTestId('fraud-investigations-list').querySelectorAll(':scope > li')].map((li) => li.getAttribute('data-testid'));
+    expect(order).toEqual([`fraud-investigations-item-${A}`, `fraud-investigations-item-${B}`]);
+  });
+
   it('⭐ a failed background refresh keeps the rows and what is typed in one, with the load error above them', async () => {
     getOpenFraudInvestigations.mockResolvedValueOnce({ items: [row], can_open_by_id: false }).mockRejectedValue(new ApiError(500, 'http.internal', 'x'));
     getFraudInvestigation.mockResolvedValue(view(['flagged']));

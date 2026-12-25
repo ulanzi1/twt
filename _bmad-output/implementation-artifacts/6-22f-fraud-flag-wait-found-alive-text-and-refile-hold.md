@@ -37,7 +37,7 @@ packages/domain/migrations/` — [[feedback_story_validate_footguns]] #88 (a), #
 adds ⛔ row (Row 47 already gates it).
 
 LETTERS: **G** = found facts (G1–G16) · **N** = invariants (N1–N9) · **DL** = build decisions (DL0–DL9, ANSWERED all A — `2026-12-25-635`) ·
-**PQ** = Panel questions (PQ1–PQ4) · **TR** = traps · **AC1–AC15**. -->
+**PQ** = Panel questions (PQ1–PQ5, all RULED) · **TR** = traps · **AC1–AC15**. -->
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** Story 6.22 built the fraud investigation's first half: a helpline operator FLAGS a death
 > claim, a District Admin confirms the member alive and finds them innocent or guilty, and the false claim is closed. It deliberately
@@ -533,9 +533,18 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
 - [ ] **Task 8 — The one-time re-open (DL12; AC15)** — runs after Task 2 and before Task 6
   - [ ] 8.1 `reopenFraudFlag` and the second close; the event, registry, `state.ts` case; error reasons.
   - [ ] 8.2 Route `POST …/fraud-investigation/reopen`, the step-up context, audits, contracts (`reopened_at`, `can_reopen`), `translateFraudRefusal`.
-  - [ ] 8.3 Admin: the re-open action and the re-opened lines in `FraudInvestigationPanel.tsx`, the approvers' line, the helpline status — ⚠ words
-        need BigDev's approval first. Add `reopenFraudFlag` to the two no-decision fences (TR12).
+  - [ ] 8.3 Admin: the re-open action and the re-opened lines in `FraudInvestigationPanel.tsx`, the approvers' line, the helpline status — the seven
+        approved lines below, word for word. Add `reopenFraudFlag` to the two no-decision fences (TR12).
   - [ ] 8.4 Legs per AC15.
+
+  **The re-open's words (approved, `2026-12-25-638` dated line):**
+  1. Button: *"Open this doubt again"*
+  2. Beside it: *"The death was confirmed on {date}. If you now have reason to think the member is alive, you can open the doubt again, once. The claim will wait until it is settled."*
+  3. Approvers, waiting: *"Waiting — the doubt was opened again on {date}. A District Admin must record a finding, or the death must be confirmed again."*
+  4. Approvers, confirmed again: *"Flagged by the helpline on {date}; opened again on {date}; {name} confirmed the death is real on {date}."*
+  5. Helpline status: *"Doubt opened again — waiting for a District Admin"*
+  6. The closer tries: *"You confirmed this death, so someone else must open the doubt again."*
+  7. Already re-opened once: *"This doubt has already been opened again once. If the member is alive, a District Admin can still record a finding."*
 - [ ] **Task 6 — Verify (AC14)** — typecheck all packages; `turbo lint` + `turbo test`; `pnpm microcopy:check`, `pnpm i18n:check`,
       `pnpm microcopy:test`; `ci:local`. A real-browser pass of the close and the console wait, OR recorded UN-ATTESTED
       ([[feedback_record_unattested_no_backfill]]; [[project_agent_chrome_cannot_reach_localhost]]). Say "proven RED" only for legs actually
@@ -645,7 +654,7 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
 - 2026-12-25 — Task 0.2–0.5 done (v1.2): BigDev *"all A, words approved, note as suggested,"* ⇒ `2026-12-25-635`; the Panel note WRITTEN, ⛔ sent. Task 0.1 (preflight) is re-run at dev-story start.
 - 2026-12-25 — the Panel RULED (`-637`); story amended to it (v1.3). DL10, DL11 and DL4's re-worded line put to BigDev.
 - 2026-12-25 — answered (`-638`): DL10 A; DL11 A now, B if ruled; the line approved. PQ5's note WRITTEN, ⛔ sent (v1.4).
-- 2026-12-25 — PQ5 RULED B (`-639`); DL12, AC15 and Task 8 written (v1.5). The re-open's staff words put to BigDev.
+- 2026-12-25 — PQ5 RULED B (`-639`); DL12, AC15 and Task 8 written (v1.5). The re-open's staff words put to BigDev, and APPROVED the same day (*"words approved"*; v1.6).
 
 ### File List
 
@@ -659,3 +668,4 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
 | 1.3 | 2026-12-25 | The Panel's ruling (`2026-12-25-637`): PQ1 A, PQ2 A widened, PQ3 (a) A (b) A, PQ4 B. N3 restated (a finding may follow a close; ⛔ new index), AC5 rewritten, AC5a, DL10, DL11 added (PROPOSED), DL3's "⛔ new key" amended. |
 | 1.4 | 2026-12-25 | `2026-12-25-638`: DL10 A, DL11 (direct finding now; the re-open preferred, gated on PQ5), the approvers' closed line approved; PQ5 and Task 8 added. |
 | 1.5 | 2026-12-25 | The Panel's ruling on PQ5 (`2026-12-25-639`, B): N1 and N3 extended, DL12, AC15, Task 8, the Policy sentence; events 41 → 43. |
+| 1.6 | 2026-12-25 | The re-open's seven staff lines approved (BigDev: *"words approved"*) and written into Task 8. |

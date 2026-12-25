@@ -1,3 +1,4 @@
+# last_updated: 2026-12-25p (STORY 6.22f - the re-open's seven staff lines APPROVED by BigDev ("words approved"); a dated line on Decision 2026-12-25-638; story v1.6. Nothing is open before dev-story. Records only.)
 # last_updated: 2026-12-25o (STORY 6.22f - the follow-up note RULED B, relayed by BigDev: Decision 2026-12-25-639 (Trustee-ratified, DR + KB; committed alone) - a doubt closed as "the death is real" may be opened again once, before approval. Story v1.5 (DL12, AC15, Task 8); note ruling block; roster Row 47; deferred-work 6.22f-D1; epics. Row stays ready-for-dev; no code. Records only.)
 # last_updated: 2026-12-25n (STORY 6.22f - the PQ5 follow-up note SENT by BigDev ("note sent"); channel, time and text as sent not recorded; no ruling yet; only Task 8 (the one-time re-open) waits. Row stays ready-for-dev. Records only.)
 # last_updated: 2026-12-25m (STORY 6.22f - Decision 2026-12-25-638 (author-commit, committed alone): DL10 A (one new key claim.close_fraud_flag), DL11 direct finding now + one-time re-open preferred, gated on the Panel; the approvers' closed line approved. Follow-up note trustee-panel-routing-note-2026-12-25-6-22f-follow-up-reopen-a-closed-doubt.md WRITTEN, not sent. Story v1.4 (PQ5, Task 8); deferred-work 6.22f-D1 appended. Row stays ready-for-dev; no code. Records only.)
@@ -22874,6 +22875,7 @@ development_status:
   # 2026-12-25 - DL10 A, DL11 answered (`2026-12-25-638`); story v1.4. Follow-up note (PQ5, the one-time re-open) WRITTEN, not sent; only Task 8 waits on it. READY for dev-story.
   # 2026-12-25 - the follow-up note (PQ5) SENT (BigDev: "note sent"); awaiting the ruling. Only Task 8 waits.
   # 2026-12-25 - PQ5 RULED B (`2026-12-25-639`): the one-time re-open is IN this story (DL12, AC15, Task 8; v1.5). No Panel question is open; the re-open's staff words wait on BigDev (Task 8.3 only).
+  # 2026-12-25 - the re-open's staff words APPROVED (v1.6). Nothing is open before dev-story.
   6-22f-fraud-flag-wait-found-alive-text-and-refile-hold: ready-for-dev
   # ⭐ Opened 2026-09-28 by `2026-09-28-261` / `-262` / `-263` (the Panel's answers to the 6.20 confirmation note + eleven follow-ups,
   # Dhiraj Rahul + Kalpana Bharti). ⛔ None reopens 6.20 (`done`). ⛔ No story file yet — each flips via bmad-create-story.

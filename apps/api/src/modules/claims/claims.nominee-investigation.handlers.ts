@@ -42,7 +42,6 @@ export const SUCCESSION_RECORD_KEY = 'claim.record_succession_claim';
 export const NOMINEE_CONSOLE_READ_KEY = 'claim.verify';
 
 const CLASS = encryption.CLAIM_NOMINEE_INVESTIGATION_FIELD_CLASS;
-const sameActor = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export function adminScope(request: FastifyRequest) {
   const scopeTx = request.scopeTx;
@@ -219,7 +218,7 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
     const views: NomineeInvestigationResponse['investigations'] = [];
     for (const inv of investigations) {
       const mine = records.filter((r) => r.investigationId === inv.investigationId);
-      const raisedIt = sameActor(inv.raisedByActorId, actorId);
+      const raisedIt = claim.isSameActorId(inv.raisedByActorId, actorId);
       const told = mine.find((r) => r.step === 'found_took_part')?.toldReasonCiphertext ?? null;
       const people: InvestigatedPerson[] = inv.people.map((p) => ({
         person_id: p.rootVersionId,
@@ -385,7 +384,7 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
           case 'decide':
           case 'identify':
             shown = rbac.hasPermission(grants, NOMINEE_FINDING_KEY, { dimension: 'district', value: i.district, pariwarId }, { resolver });
-            notYours = i.investigation !== null && sameActor(i.investigation.raisedByActorId, actorId);
+            notYours = i.investigation !== null && claim.isSameActorId(i.investigation.raisedByActorId, actorId);
             break;
           case 'tell':
             shown = here(NOMINEE_DOUBT_KEY);

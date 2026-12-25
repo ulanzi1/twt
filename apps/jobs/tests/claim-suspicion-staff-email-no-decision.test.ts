@@ -61,6 +61,21 @@ const FORBIDDEN = [
   // ⭐ Story 6.22f (TR12) — the close as "the death is real" and the one-time re-open: STAFF acts.
   'closeFraudFlagAsDeathConfirmed',
   'reopenFraudFlag',
+  // ⭐ Story 6.22c (AC16) — a nominee's investigation and payment on proof of succession: every one is a named PERSON's act.
+  'raiseNomineeDoubt',
+  'recordNomineeFinding',
+  'recordNomineeDisqualificationFinding',
+  'answerNomineePerson',
+  'recordNomineeTold',
+  'recordNomineeNotReached',
+  'recordNomineeReviewAsked',
+  'decideNomineeReview',
+  'recordSuccessionClaim',
+  'addSuccessionProof',
+  'recordSuccessionYield',
+  'authoriseSuccession',
+  'declineSuccession',
+  'withdrawSuccession',
   // ⭐ Story 6.22d (`-622` DL10 A; ADR-0052) — the fraud register BAN's writers: the files this fence scans ⛔ refer, ⛔ impose, ⛔ decline, ⛔ lift a ban.
   'referFraudBan',
   'recordFraudBanImposed',
@@ -167,6 +182,21 @@ describe('⛔ Invariant 4 — the staff email calls ⛔ decision writer, emits �
       // ⭐ Story 6.22f (TR12) — the close and the re-open, each by NAME.
       ['closeFraudFlagAsDeathConfirmed', 'await claim.closeFraudFlagAsDeathConfirmed(client, input);'],
       ['reopenFraudFlag', 'await claim.reopenFraudFlag(client, input);'],
+      // ⭐ Story 6.22c — each by NAME.
+      ['raiseNomineeDoubt', 'await claim.raiseNomineeDoubt(client, input);'],
+      ['recordNomineeFinding', 'await claim.recordNomineeFinding(client, input);'],
+      ['recordNomineeDisqualificationFinding', 'await claim.recordNomineeDisqualificationFinding(client, input);'],
+      ['answerNomineePerson', 'await claim.answerNomineePerson(client, input);'],
+      ['recordNomineeTold', 'await claim.recordNomineeTold(client, input);'],
+      ['recordNomineeNotReached', 'await claim.recordNomineeNotReached(client, input);'],
+      ['recordNomineeReviewAsked', 'await claim.recordNomineeReviewAsked(client, input);'],
+      ['decideNomineeReview', 'await claim.decideNomineeReview(client, input);'],
+      ['recordSuccessionClaim', 'await claim.recordSuccessionClaim(client, input);'],
+      ['addSuccessionProof', 'await claim.addSuccessionProof(client, input);'],
+      ['recordSuccessionYield', 'await claim.recordSuccessionYield(client, input);'],
+      ['authoriseSuccession', 'await claim.authoriseSuccession(client, input);'],
+      ['declineSuccession', 'await claim.declineSuccession(client, input);'],
+      ['withdrawSuccession', 'await claim.withdrawSuccession(client, input);'],
       ['insert', 'await client.query(`INSERT INTO claim_nominee_findings (finding_id) VALUES ($1)`, [id]);'],
       ['update', 'await client.query(`UPDATE claim_fraud_investigation_steps SET note_ciphertext = $1`, [x]);'],
       // ⭐ Story 6.22d (DL10 A) — the ban: each writer by NAME, and its three tables by WRITE form.

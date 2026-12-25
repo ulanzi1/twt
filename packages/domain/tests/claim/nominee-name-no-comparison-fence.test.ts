@@ -72,6 +72,15 @@ const FENCED_FILES = [
   'packages/domain/src/claim/nominee-person.ts',
   'packages/domain/src/claim/nominee-finding-approval.ts',
   'packages/domain/src/claim/nominee-investigation-persist.ts',
+  // … its surfaces and Part B: a nominee's, a relative's and the bank's names are SHOWN to a person here, side by side, ⛔ compared (AC7, AC11).
+  'apps/api/src/modules/claims/claims.nominee-investigation.handlers.ts',
+  'apps/api/src/modules/claims/claims.succession.handlers.ts',
+  'apps/api/src/modules/claims/nominee-finding-line.ts',
+  'packages/contracts/src/claims/nominee-investigation.ts',
+  'apps/admin/src/modules/nominee-finding/NomineeFindingPanel.tsx',
+  'apps/admin/src/modules/nominee-finding/SuccessionSection.tsx',
+  'packages/domain/src/claim/succession-persist.ts',
+  'packages/domain/src/claim/nominee-handover.ts',
   'packages/domain/src/claim/nominee-determination-persist.ts',
   'packages/domain/src/nominee/declaration-history.ts',
   // The timeline READ + its handler/route (they DECRYPT by design — D10 — so they sit under
@@ -225,7 +234,7 @@ describe('⛔ the no-comparison fence (Trap 1, `-226` cl.5)', () => {
     // Code review patch (2026-10-02, corrected 2026-10-03): exact count, ⛔ a floor — AND every entry unique. The
     // count alone can't catch a duplicate standing in for a dropped file (one of each keeps the length at 34).
     expect(new Set(FENCED_FILES).size, 'a FENCED_FILES entry is duplicated').toBe(FENCED_FILES.length);
-    expect(FENCED_FILES.length).toBe(68); // Story 6.22c FROM 65 (+3 — the person's chain, the wait's leaf and the investigation's writers); Story 6.39 FROM 62 (+3 — the membership check's handler, its wire contract and the console control that shows the name on record beside the death documents); Story 6.33 FROM 56 (+6 — the chain helpers, the versions reader / parser / writer, the chain's handlers and the ONE word function); Story 6.32 FROM 54 (+2 — the inspector's questionnaire definition and its save / reads module); Story 6.31 FROM 53 (+1 — the WhatsApp reminder's module, T15); Story 6.27c FROM 52 (+1 — the neighbours' text module, BF16); Story 6.27d FROM 50 (+2 — the discrepancy comparison and the inspection writers' module); Story 6.27a FROM 41 (+9 — the reply writer, the answer window and the seven questionnaire-engine files); Story 6.25 FROM 39 (+2 — the staff email's domain module and its identity-read sibling, RE11 / ADR-0040); Story 6.24b FROM 38 (+1 — the suspicion notices' domain module, RB8); Story 6.24a FROM 36 (+2 — the suspicion refusal's read and its closure writer); Story 6.23a FROM 34 (+2 — the warnings module and the late-reason writer); Story 6.19c raised it FROM 26 (+1 domain module), then 27 → 32 (the highlight's read + its four wire / route surfaces), then 32 → 34 (its two admin render sites); Story 6.21a FROM 23 (+3 modules); Story 6.20 FROM 16 (+7)
+    expect(FENCED_FILES.length).toBe(76); // Story 6.22c FROM 65 (+11 — the person's chain, the wait's leaf, the investigation's writers, and the surfaces and succession modules); Story 6.39 FROM 62 (+3 — the membership check's handler, its wire contract and the console control that shows the name on record beside the death documents); Story 6.33 FROM 56 (+6 — the chain helpers, the versions reader / parser / writer, the chain's handlers and the ONE word function); Story 6.32 FROM 54 (+2 — the inspector's questionnaire definition and its save / reads module); Story 6.31 FROM 53 (+1 — the WhatsApp reminder's module, T15); Story 6.27c FROM 52 (+1 — the neighbours' text module, BF16); Story 6.27d FROM 50 (+2 — the discrepancy comparison and the inspection writers' module); Story 6.27a FROM 41 (+9 — the reply writer, the answer window and the seven questionnaire-engine files); Story 6.25 FROM 39 (+2 — the staff email's domain module and its identity-read sibling, RE11 / ADR-0040); Story 6.24b FROM 38 (+1 — the suspicion notices' domain module, RB8); Story 6.24a FROM 36 (+2 — the suspicion refusal's read and its closure writer); Story 6.23a FROM 34 (+2 — the warnings module and the late-reason writer); Story 6.19c raised it FROM 26 (+1 domain module), then 27 → 32 (the highlight's read + its four wire / route surfaces), then 32 → 34 (its two admin render sites); Story 6.21a FROM 23 (+3 modules); Story 6.20 FROM 16 (+7)
   });
 
   it('⭐⭐ POSITIVE CONTROL — the scanner actually FIRES on a planted violation of every pattern', () => {

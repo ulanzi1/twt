@@ -1,6 +1,6 @@
 # Trustee Panel routing note — what a person is told when their designation is not accepted
 
-> **Status: WRITTEN 2026-12-25, not yet sent** (BigDev sends). ⛔ The Hindi below has not yet been read by BigDev. Written for Story 3.20,
+> **Status: WRITTEN 2026-12-25, not yet sent** (BigDev sends). BigDev read the Hindi below and approved it as drafts (2026-12-25: *"Hindi is fine"*). Written for Story 3.20,
 > after its second code review (finding CR2-D1; BigDev chose to write a message for each reason).
 
 ---
@@ -65,7 +65,7 @@ they are still typing.
   and our note then did not say that the button stays greyed with no explanation.
 - **Corrected in this note:** nothing since it was written. The two messages marked "approved" were not on the page you were shown on
   24 December; the record counts them as approved with the other drafts.
-- **Still uncertain:** the Hindi is a draft. "Long number" is used because seven digits may be a phone number or a staff number. Nobody
+- **Still uncertain:** the Hindi is a draft (BigDev has read it; yours is the final say). "Long number" is used because seven digits may be a phone number or a staff number. Nobody
   has yet seen these messages on a phone, or heard them with a screen reader.
 
 ---

@@ -6,8 +6,11 @@ baseline_commit: 42efd302d
 
 Status: ready-for-dev
 
-<!-- v1.2 — DL1–DL9, DL13–DL16 ANSWERED (BigDev, 2026-12-25: "wait for the Panel, accept all as recommended"): Decision `2026-12-25-648` (author-commit).
-The Panel note was SENT by BigDev on 2026-12-25, not ruled yet; its Q1–Q7 are PQ1–PQ7, and ITS wording is what the Panel rules on. ⛔ Code Tasks 2–5 before the ruling.
+<!-- v1.3 — PQ1–PQ7 RULED (Trustee-ratified, DR + KB, 2026-12-25: Decision `2026-12-25-649`, `f86ac6142`), every one as suggested. All Tasks may be coded,
+in order; DL17 is BigDev's to answer before Task 5.
+
+v1.2 — DL1–DL9, DL13–DL16 ANSWERED (BigDev, 2026-12-25: "wait for the Panel, accept all as recommended"): Decision `2026-12-25-648` (author-commit).
+The Panel note's Q1–Q7 are PQ1–PQ7; ITS wording is what the Panel ruled on.
 
 v1.1 — VALIDATED 2026-12-25 by `bmad-create-story validate 6.22c` (four read-only verifiers; the criticals re-read by hand at `42efd302d`;
 no test was run). Worktree `.claude/worktrees/6-22c-disqualified-nominee`, branch `story/6-22c-disqualified-nominee-and-proof-of-succession`, cut
@@ -17,7 +20,7 @@ from `origin/main` `42efd302d`. ⚠ The branch tracks `origin/main`: push the fi
 DL0 IS ANSWERED (BigDev, 2026-12-25: "all"): Part C — a drive raised for a member found ALIVE after approval — moved whole to row `6-22g`; its
 facts, decisions, ACs and Panel questions are in `deferred-work.md`, "Seed for row 6-22g". Build none of it here.
 
-§0 GATE. RULED by the Panel: the ladder (`-240` cl. 4). The AUTHOR's: records, keys, states, screens. The PANEL's, and not ruled: PQ1–PQ7.
+§0 GATE. RULED by the Panel: the ladder (`-240` cl. 4). The AUTHOR's: records, keys, states, screens. The PANEL's, now ruled: PQ1–PQ7 (`-649`).
 
 GLYPH REGISTER: `⛔` negates the word it precedes (used in quotations and labels) · `⭐` emphasis · `⚠` a hazard. Bare `DLn` / `PQn` / `Gn` mean
 THIS story's.
@@ -33,7 +36,7 @@ PARTS: **A** the disqualified nominee · **B** proof of succession. -->
 > whole amount, and that when no honest nominee is left the State Trustee may authorise payment to a person who produces proof of
 > succession (`-240` cl. 4). The arithmetic for the first half shipped in Story 6.20, but nobody can record the finding that triggers it,
 > and nothing exists for the second: today such a claim can never be approved. **Part A** builds the finding against a nominee, **Part B**
-> the succession payment. ⚠ Most of what these parts DO to people is not ruled yet (PQ1–PQ7), so only Task 1 may be coded before the Panel answers.
+> the succession payment. What these parts DO to people was ruled on 2026-12-25 (`-649`).
 
 **What already ships and this story REUSES — rebuild none of it:**
 
@@ -62,7 +65,8 @@ so that nobody who cheated is paid and a family that did nothing wrong is not le
 
 | Ruling | Verbatim | Type ⇒ use here |
 |---|---|---|
-| `2026-09-21-240` cl. 4 | *"A DISQUALIFIED NOMINEE — the ladder. Two nominees and **one** involved ⇒ **the other receives the whole amount**. Where ⛔ **no** honest nominee remains (both involved, or a lone nominee involved) the **State Trustee** may authorise payment to a person who produces **proof of succession**. ⛔ No legal-heir schema is built."* Not covered: *"What document satisfies 'proof of succession', and who bears the cost of obtaining it."* | Trustee-ratified ⇒ Parts A, B. It carries no time limit ⇒ PQ5 |
+| ⭐ `2026-12-25-649` | Q1–Q7, each option as put: see "The Panel's answers" below. | Trustee-ratified ⇒ the actors, the wait, the review, the succession payment. It narrows `-251` cl. 1 and limits `-240` cl. 4 by name |
+| `2026-09-21-240` cl. 4 | *"A DISQUALIFIED NOMINEE — the ladder. Two nominees and **one** involved ⇒ **the other receives the whole amount**. Where ⛔ **no** honest nominee remains (both involved, or a lone nominee involved) the **State Trustee** may authorise payment to a person who produces **proof of succession**. ⛔ No legal-heir schema is built."* Not covered: *"What document satisfies 'proof of succession', and who bears the cost of obtaining it."* | Trustee-ratified ⇒ Parts A, B. Limited to findings before approval, and extended to other families with no nominee, by `-649` |
 | Same, the option as put (B; A and C not taken) | *"Same ladder — but where ⛔ no honest nominee remains, the **State Trustee** may authorise payment to a person who produces proof of succession."* Cost: *"case-by-case and slow, and the Trust would be weighing succession documents it has ⛔ never handled"*. Rejected A: *"the claim is refused and ⛔ nobody is paid"*. Rejected C: *"Build a proper legal-heir capability"*. | ⇒ Part B is one authorised person, not an heirs system |
 | `-240` Consequence 1 | *"the surviving nominee is RE-RANKED to rank 1 … Do ⛔ not widen the coherence rule to admit a lone `{2}`"* | ⇒ N2 |
 | `-240` Consequence 5 | *"A `state_trustee`-imposed route is RANK-ORDER BLOCKED in this codebase"* | ⇒ DL7: the `state_trustee` role cannot hold a Pariwar key |
@@ -83,14 +87,15 @@ co-nominee). This story is about FRAUD and leaves the murder rule on its R9 rout
 
 ## 📜 Policy meaning (AI-10-1)
 
-DRAFTS, each true only of the side this story proposes. Re-write them when the Panel rules (Task 0.4), before any code.
+The sentences to build to, from `2026-12-25-649`:
 
-1. **The disqualified nominee (NEW producer of a shipped, inert predicate).** *"If an investigation finds that a nominee took part in a
-   fraud on this claim, that person is paid nothing and the other nominee receives the whole amount."*
-2. **The wait (NEW, PQ2, PQ3).** *"While staff look into whether a nominee took part in a fraud, and while that nominee may still ask for a
-   review, the claim cannot be approved."*
-3. **No honest nominee (CHANGES the approval gate — today such a claim can never be approved).** *"If no nominee is left who can be paid, a
-   trustee may agree to pay one person who proves they succeed the member; until then nobody is paid on the claim."*
+1. **The disqualified nominee (NEW producer of a shipped, inert predicate).** *"If an investigation finds that a nominee took part in a fraud, that
+   person is paid nothing on any claim for that death, and the other nominee receives the whole amount; if it is found only after the claim was
+   approved, the drive is not changed."*
+2. **The wait (NEW).** *"While staff look into it, and for 15 days in which that nominee may ask a trustee to look again, the claim cannot be
+   approved."*
+3. **No nominee left (CHANGES the approval gate — today such a claim can never be approved).** *"If no nominee is left who can be paid, a trustee may
+   agree to pay one person who proves they succeed the member; if relatives disagree, nobody is paid until they agree or bring a court's paper."*
 
 **Checked against the Niyamavali** (`docs/legal/niyamavali.md`, git-ignored, main checkout, sha256 `f9174635…`, 2026-12-25): 1 — §2.4 says
 75/25 for two nominees, so 100% to one departs from it by `-240`'s ruling, and *"Multi-nominee disputes are resolved at State Trustee
@@ -180,7 +185,7 @@ discretion"* is consistent; 2 — SILENT; 3 — SILENT on heirs. The ruling is t
 
 ## Build decisions — ✅ ANSWERED: option A on every row (BigDev 2026-12-25; `2026-12-25-648`)
 
-⚠ Every row "built to PQn" is the PLANNED side and re-opens if the Panel rules otherwise. DL15 narrows `-251`: it has no force until PQ2 (b) is ruled A.
+Every row "built to PQn" was confirmed by the ruling (`-649`), DL15 included. DL17 is new and PROPOSED.
 
 | DL | Options | Cost of the recommendation |
 |---|---|---|
@@ -192,35 +197,42 @@ discretion"* is consistent; 2 — SILENT; 3 — SILENT on heirs. The ruling is t
 | **DL5 — Going back after the final vote (G6, G14)** | **A — one new reducer edge `state_trustee_approved` → `verifier_approved`**, for `claim.nominee_disqualified`, `claim.nominee_same_person_recorded` and `claim.succession_authorisation_withdrawn` (each identity from every other state, each appended to every claim it moves). At `verifier_approved` the claim is already in the cycle-freeze ready list, votable, returnable, and open to a new name check and to account correction; v1.0's target, `state_trustee_freeze`, is on no list. In the same transaction: **supersede EVERY live `frozen_vote` and `r9_outcome` row** (`routeToR9` accepts `state_trustee_approved` without superseding the vote, so one claim can carry both; the correction-closure approvals, `-251`'s included, write a `frozen_vote` row through `writeApprovalChain`, so such a claim goes on through the ordinary vote and the FULL gate). **If a `routing` row is live, keep it,** supersede any unfinished session with its votes, and write no second row. **Otherwise, if the approval was R9's,** supersede the finalised session with its votes and write a `routing` row (reason `r9_special_case`, the acting person's id and display), so the panel, not one Pariwar Admin, decides again. Commit re-check gains `nominee_investigation_open` and a backstop `nominee_declaration_changed`, DEFINED AS: the status is not `effective` or `succession`, OR a nominee finding, a same-person answer or a withdrawal is newer than the LATEST live approving row (`frozen_vote` or `r9_outcome`). Never "the name check is current" (G12). **B** — leave it at `state_trustee_approved` and send it to R9. | The claim machine's first edge backwards. Re-trace: `FINALLY_APPROVED_CLAIM_STATES` (another claim of the death may now win), `NEVER_REENTERS` (`certificate-reminder.ts`, now false for this state), and every reader that takes `verifier_approved` to mean "the District Admin approved" (an R9 claim may never have been; for a `reversed`-origin claim the live verifier decision is still `denied`, and `VerificationDecisionStrip.tsx` would offer to revise it: hide that). |
 | **DL6 — How a succession payee enters the gate** | **A** — a new accessor status `succession` (from `empty` ∧ `emptied_by = 'disqualification'` ∧ a live authorisation) carrying the authorisation id, `entries: []`, its id in the token. `assertNomineeNameCheckForApproval` accepts `effective` or `succession`; the District Admin compares both holder names with the authorised person's. With no authorisation: a new reason `no_honest_nominee`. The contact rule for `succession`: the claimant block must be the authorised person's (name, mobile, address), `writeClaimContact` may replace the claimant side in the add-only states, and no projected nominee is offered (G13). Every consumer in G8 gets an explicit arm. **B** — write the payee as a fake nominee version. | A new status in about twenty consumers. B falsifies the member's own declaration and defeats Story 6.20. |
 | **DL7 — Keys** | **A** — new keys in ONE catalog bump: `claim.raise_nominee_doubt` (DISTRICT dimension — at pariwar dimension a District Admin's grant is inert; how the helpline's pariwar-wide grant satisfies it is settled by the RBAC containment rule and tested), `claim.record_nominee_finding` (district, step-up; also DL3's answers), `claim.record_succession_claim` (helpline), `claim.decide_nominee_review` and `claim.authorise_succession_payment` (Pariwar, step-up, enforced by `holdsPariwarRole` in the writer). The last two also gate the trustee's OWN reads of the claim, the finding's note and the proof. Seeding follows PQ1, PQ3, PQ4. **B** — reuse `claim.flag_fraud` / `claim.record_fraud_finding`. | Five keys. B hands a power the Panel ruled for one act to another act without a ruling. |
-| **DL8 — The succession record** | **A** — `claim_succession_claims`: name, mobile, address, stated relationship and note (Tier-1, except a bounded relationship code), `deceased_member_id`, status `recorded → authorised \| declined`, `authorised → withdrawn`; at most ONE live `authorised` per claim (partial unique index). **And `claim_succession_proofs`**, append-only: many files per recorded person, each its own object key, no OCR, uploaded through the helpline's own route. The helpline does it all for the family; no app screen. Recorded, authorised, declined and withdrawn in DL4's states; a withdrawal at `state_trustee_approved` takes DL5's edge. Any change to the declaration voids an authorisation for good: a new one is needed even if the set empties again. **B** — a note and a file only. | Two tables of personal data about non-members: erasure, retention, the disclosure schedule and counsel (AC12). |
+| **DL8 — The succession record** | **A** — `claim_succession_claims`: name, mobile, address, stated relationship and note (Tier-1, except a bounded relationship code), `deceased_member_id`, status `recorded → authorised \| declined`, `authorised → withdrawn`; at most ONE live `authorised` per claim (partial unique index). **And `claim_succession_proofs`**, append-only: many files per recorded person, each its own object key, no OCR, uploaded through the helpline's own route. The helpline does it all for the family; no app screen. Recorded, authorised, declined and withdrawn in DL4's states; a withdrawal at `state_trustee_approved` takes DL5's edge. Any change to the declaration voids an authorisation for good: a new one is needed even if the set empties again. More than one person may be `recorded`; while two are live the claim waits (PQ4 (c)) until the others are marked as agreeing, or a court's paper is recorded, by the helpline with a note the trustee reads. **B** — a note and a file only. | Two tables of personal data about non-members: erasure, retention, the disclosure schedule and counsel (AC12). |
 | **DL9 — What the disqualified person can still do** | **A** — one resolver, `resolveClaimNomineeRecipient(member)`, used by `sendHandoverOtp`, `resolveHandoverNominee` and the reminders: (1) the `-239` branch first, unchanged; (2) otherwise, if any claim of the death that is not closed or denied has a live finding, the rank-1 person of that claim's effective declaration, or nobody; (3) otherwise as today. When the finding names the current recipient, its transaction also expires the member's `claim_handover` elevation and burns any unused handover code. `readCertificateRecipients` drops people by found root. Built to PQ3 (c). **B** — leave as is. | A survivor in the middle of an upload must ask for a new code. A claim with no finding must behave byte for byte as today. |
-| **DL13 — The nominee's review (PQ3 (a) A)** | **A** — three more steps on DL2's table: `review_asked` (recorded by the helpline for the person, once, inside the ruled days), then `review_upheld` or `review_set_aside`, by a Trustee Panel member who neither raised nor found. The days end by the clock, never by a job. A set-aside makes the accessor ignore that finding, and its id goes into the declaration token as its own part (else the pre-finding token, and the old name check, come back to life); the `asOf` read bounds it by `acted_at`. The finding row is never edited. **B** — a separate appeal table on the 6.16 pattern. | The honest nominee waits those days on every finding. If PQ3 (a) is ruled B, DL13 and AC5 are cut whole. |
+| **DL13 — The nominee's review (PQ3 (a) A)** | **A** — three more steps on DL2's table: `review_asked` (recorded by the helpline for the person, once, inside the ruled days), then `review_upheld` or `review_set_aside`, by a Trustee Panel member who neither raised nor found. The 15 days start on the day the person is told or of the third failed call (each on a different day, IST) and end by the clock, never by a job. A set-aside makes the accessor ignore that finding, and its id goes into the declaration token as its own part (else the pre-finding token, and the old name check, come back to life); the `asOf` read bounds it by `acted_at`. The finding row is never edited. **B** — a separate appeal table on the 6.16 pattern. | The honest nominee waits those days on every finding. If PQ3 (a) is ruled B, DL13 and AC5 are cut whole. |
 | **DL14 — The gate conjunct** | **A** — one leaf module, `claim/nominee-finding-approval.ts`, answering the first of: `nominee_investigation_open` · `nominee_person_unconfirmed` · `nominee_review_period` (with its end date, or "not told yet") · `nominee_review_undecided`. Called in `assertClaimApprovable` right after 6.22f's flag check, in `resolveEscalation` for `approved`, and in the commit re-check. ⚠ `assertNomineeNameCheckForApproval` runs BEFORE it in the gate and throws `NomineeDeterminationRequiredError` for every non-`effective` status, so there `person_unconfirmed` is a new REASON on that error (same words); and `no_honest_nominee` carries the review's end date while the days run, so staff are not sent to record a successor too early. **B** — four separate asserts. | None beyond the module. Every earlier refusal keeps its code and order. |
 | **DL15 — The `-251` approve (G12)** | **A** — after a live finding, or for `succession`, the waiver does not apply until a name check NEWER than the finding or the authorisation exists; its result may still be a mismatch the Super Admin accepts, except that an account in the name of the person found is never accepted (the District Admin ticks that neither is; no name matching). Confirmed by PQ2 (b). **B** — leave the waiver whole. | It narrows `-251`, a Trustee ruling, in one case: say so by name, never as a reading. |
 | **DL16 — Other claims for the same death (G15)** | **A** — the accessor and DL14 read findings, answers and open investigations by (Pariwar, deceased member), not by claim. Two rules keep that from stranding a claim: **(1)** an investigation can be decided, answered and reviewed in ANY state of its own claim while another claim of the death is open, and stays on the work-list until then (raised, then a `-239` refusal, then filed again is the ordinary case); **(2)** a finding, a same-person answer or a withdrawal applies DL5 to EVERY claim of the death at `state_trustee_approved`, each under its own keys, in the order `closeClaimsOfPaidDeath` walks them. Built to PQ7. **B** — one claim only, with a warning line to approvers on the other. | A mistaken finding follows the person to every claim of that death, until it is set aside. |
 
+| **DL17 — The other three families (PQ6 A) — ⏳ PROPOSED** | **A — a new row `6-22h`, after this story:** a family whose nominees were all set aside at the determination, who named none, or whose nominee died before the member. The Panel accepted *"it would come later"*. This story builds the route so that a cause is a VALUE (`emptied_by`), never "the set is empty", and `6-22h` adds causes. **B** — build all three here. | A real family of this kind waits for `6-22h`. It needs its own answers first: who records that a nominee died before the member and on what paper; what stops staff discarding nominees to open the route (TR3); whether a member can really have none; and, for the Panel, what the LIVING one of two nominees receives. |
+
 (DL10–DL12 moved to `6-22g` with Part C. The numbers are not reused.)
 
-## Panel questions — SENT 2026-12-25, not ruled yet: `trustee-panel-routing-note-2026-12-25-6-22c-disqualified-nominee-and-proof-of-succession.md`
+## The Panel's answers (`2026-12-25-649`, Trustee-ratified; the questions and costs as put are in the note)
 
-| PQ | Question, in plain words | ⭐ The one fact | Options and honest costs (suggestion first) |
-|---|---|---|---|
-| **PQ1** | (a) Who may say that a nominee took part in a fraud, and who decides it? (b) If the nominees are settled again and a different entry stands, who says whether it is the same person? (c) After "did not take part", may it be raised again? | You have ruled this for a member, and for the person who files. You have not ruled it for a nominee who did not file. The finding takes away the money, and it is also the ground on which that person can later be barred for life. The system cannot tell whether two entries name one person. | (a) **A** — as you ruled for the filer: the helpline operator or the District Admin raises it; a DIFFERENT person, a District Admin, decides: took part / did not. Where the district's only District Admin raised it, or there is none, the Super Admin decides. *Cost: in such a district the family waits for the Super Admin. A report made before the District Admin has settled who the nominees were cannot be recorded yet.* **B** — the District Admin raises, a Trustee Panel member decides. *Cost: slower; the trustee is further from the facts; and with your review (question 3) and the payment (question 4) a Pariwar would need up to three trustees.* **C** — the District Admin alone. *Cost: one person can take away the money and open the way to a lifetime bar; and for a nominee who also filed, it replaces your answer of 21 November that a different person decides.* (b) **A** — a District Admin who did not raise the doubt (the Super Admin where there is none), and that person has the same right to a review. *Cost: the family waits once more.* **B** — a Trustee Panel member. *Cost: slower.* (c) **A** — once more, as you ruled for a doubt about a death. *Cost: later proof cannot be used.* **B** — any number of times. *Cost: the family can be made to wait again and again.* |
-| **PQ2** | (a) While that is being looked into, does the claim wait? (b) On 27 September you let the Super Admin approve a claim despite a name problem. Does that still hold once a nominee is found to have taken part? | Members pay the nominee's account directly. Money already given cannot be taken back. | (a) **A** — yes, at every approval, and also between the final vote and the opening of the drive; if the person is found to have taken part, a vote already cast is taken again. *Cost: an honest co-nominee waits for somebody else's investigation, with no time limit.* **B** — no; approvers see a warning and must give a reason. *Cost: the person can be paid before the answer.* (b) **A** — the Super Admin may still approve, but only after the District Admin has checked again and neither account is in the found person's name. *Cost: it narrows your 27 September answer for these claims.* **B** — unchanged. *Cost: the person you said is not paid can be paid.* |
-| **PQ3** | (a) May a nominee found to have taken part object — within how many days, and from when? (b) Is each nominee told, and in what words? (c) Does the person found still get the filing code and the reminders? | The finding takes away everything they would have received and can lead to a lifetime bar. Unlike a banned member they have no other appeal. | (a) **A** — one review by a Trustee Panel member before the claim is approved, asked for within 15 days (our suggestion; you set the number), counted from **(i)** the day they are told — *cost: someone never reached holds the claim for ever* — or **(ii)** the day of the finding — *cost: the days can end before they know* — or **(iii)** (our suggestion) the day they are told or the day of the third failed call, each on a different day — *cost: someone not reached may still lose their chance*. *Cost of each: the family waits those days.* **B** — none. *Cost: a wrong finding cannot be put right.* (b) **A** — the helpline calls each of them. The person found is told that staff decided they took part, and that they may ask for a review. The other is told only that they are now the one to be paid, with no reason, as you ruled on 25 December for a held claim. *Cost: the honest nominee learns the reason only by asking; someone not reached does not know.* **B** — the honest nominee is told the reason too. *Cost: the Trust tells one person that another was found to have cheated.* **C** — one neutral text each. *Cost: it may warn a fraudster.* (c) **A** — no; the other nominee gets them. *Cost: if nobody is left, no code can be sent and everything goes through the helpline.* **B** — yes. *Cost: a person found to have cheated can still enter the bank details.* |
-| **PQ4** | When no honest nominee is left: (a) which trustee agrees to the payment, (b) on what proof, and who pays for getting it, (c) what if two relatives come, (d) what can a refused person do, and may a trustee take back an agreement? | You said "the State Trustee"; no working role with that name can act on one Pariwar's claim, and you have named two different stand-ins for two other acts. | (a) **A** — a Trustee Panel member who had no part in the finding or its review. *Cost: with the review, a Pariwar needs two trustees; with one, these claims wait.* **B** — a Pariwar Admin. *Cost: they may also cast the final vote on the same claim.* **C** — two people. *Cost: slower, and more trustees.* (b) **A** — any document the trustee finds sufficient, recorded with a reason; the family pays for it. *Cost: two families may be treated differently.* **B** — only a court's succession certificate. *Cost: time and court fees for a grieving family; and our understanding, for counsel to confirm, is that such a certificate covers what was owed to the person who died, which members' gifts after the death may not be.* **C** — a list you set. *Cost: a family without a listed paper is not paid.* For any: if the Trust bears the fee, *cost: it needs a fund for it*. (c) **A** — one person is paid; if the relatives disagree the claim waits until they agree or bring a court paper. *Cost: it may wait for ever.* **B** — the trustee chooses. *Cost: the Trust decides a family dispute and may choose wrongly.* (d) **A** — they are told by the helpline, may bring more papers and ask again; an agreement can be taken back until the drive opens. *Cost: no higher person looks at it.* **B** — a second trustee looks again. *Cost: one more trustee.* |
-| **PQ5** | What if a nominee is found to have taken part after the claim is approved and members are already paying? | You ruled that "the other receives the whole amount", with no time limit. The drive pays the account on it directly. | **A** — nothing changes in the system; the Trust pursues it outside, as you ruled on 11 October for a wrongly paid family (two claims for one death; this would extend it). *Cost: the drive goes on paying that person, and the honest nominee does not get the whole amount.* **B** — the drive stops. *Cost: the honest nominee receives nothing more either.* **C** — the drive goes on, with the accounts changed to the honest nominee's. *Cost: the system cannot do this today; it is a separate piece of work, and members who already paid see a different name.* |
-| **PQ6** | Does the succession route also serve a family left with no nominee for another reason: every nominee discarded, or none ever named? And what if the nominee died before the member? | Your ruling speaks only of nominees who took part in a fraud. | **A** — yes, the same route. *Cost: more cases reach a trustee, and it is more work to build: today's design opens the route only after a fraud finding.* **B** — no. *Cost: a claim with no nominee standing can never be approved.* A nominee who died first is different: the declaration still counts and the claim stops at the name check, because the accounts cannot be theirs; it needs your answer too. Built until ruled: B. |
-| **PQ7** | If another claim for the same death is open, or is filed later, does the finding count there too? | Today a finding is tied to one claim. On another claim for the same death that person would be paid. | **A** — yes, on every claim for that death in the Pariwar. *Cost: a mistaken finding follows them until a review sets it aside.* **B** — no; approvers are warned and it is investigated again. *Cost: the person can be paid if nobody acts on the warning.* |
+| PQ | Ruled | What to build |
+|---|---|---|
+| **PQ1** (a) A · (b) A · (c) A | The helpline or a District Admin raises; a DIFFERENT District Admin decides. "Same person?" is answered by a District Admin who did not raise. After "did not take part", once more. | The Super Admin decides where the only District Admin raised, or there is none. A person found through "same person" has the same right to a review. |
+| **PQ2** (a) A · (b) A | The claim waits at every approval and until the drive opens; after a finding a vote is taken again. The Super Admin's approve needs a check made after the finding, with neither account in the found person's name. | DL5, DL14, DL15. |
+| **PQ3** (a) A, 15 days, (iii) · (b) A · (c) A | One review, by a Trustee Panel member who neither raised nor decided. Days run from being told, or from the third failed call. The helpline calls both; the honest nominee is given no reason, even if they ask. The person found gets no code and no reminders. | DL9, DL13. After a set-aside the person must be able to get a NEW filing code. |
+| **PQ4** (a) A · (b) A · (c) A · (d) A | A Trustee Panel member with no part in the finding or its review; any paper they find sufficient, with a written reason, at the family's cost; one person; relatives who disagree wait; a refused person may ask again; a yes can be taken back until the drive opens. | DL6–DL8. |
+| **PQ5** A | After approval nothing changes in the system. | DL4's `claim_committed`. |
+| **PQ6** A | The same route for families with no nominee for another reason. | DL17. ⚠ v1.2 planned B. |
+| **PQ7** A | The finding counts on every claim for that death in the Pariwar. | DL16. |
 
-⚠ PQ1 (a) C supersedes `-478` Q4 B for a filing nominee, PQ2 (b) A narrows `-251`, and PQ5 A and B both limit `-240` cl. 4: each option must say so. ⚠ A
-nominee who ALSO filed must not get two contradictory findings: until row `6-22e` is built this story's investigation is the only one; that
-row must reuse its outcome (record it on the row). ⚠ No Told line may carry any of these choices
-([[feedback_told_line_must_not_carry_panel_choice]]).
+**Not covered by the ruling — do not infer:** what the living one of two nominees receives when the other died first; how long papers and notes are kept
+(counsel); who pursues a wrong payment outside.
+
+**Build readings, named in `-649`:** (1) at most TWO investigations of one person for one death, whether the first ended in "did not take part" or was
+set aside; (2) "until the drive opens" = until the cycle COMMIT, when the claim becomes `approved`; (3) a second person coming forward is enough for
+"disagree".
+
+A nominee who ALSO filed must not get two contradictory findings: until row `6-22e` is built this story's investigation is the only one; that row must
+reuse its outcome (record it on the row).
 
 ## Acceptance Criteria
 
-*Written to the suggested side of each PQ. When a ruling differs, amend the AC, the DL, the Task and the Policy sentence together.*
+*Each AC follows the ruling (`-649`); a PQ in brackets names the answer it builds.*
 
 **Part A — the disqualified nominee**
 
@@ -240,15 +252,15 @@ row must reuse its outcome (record it on the row). ⚠ No Told line may carry an
    finding key at the claim's district, behind a step-up, with a note. `found_took_part` writes AC1's finding in the same transaction;
    `found_not_took_part` writes no finding row and leaves the token unchanged. The raiser is refused as finder. Where the district's only
    District Admin raised, or there is none, a Super Admin can record the finding, and the wait says who it is waiting for (6.22f's `waits_on`
-   is the pattern). After a set-aside, and after `found_not_took_part` as PQ1 (c) allows, the person may be raised again as a new investigation, and a second `found_took_part` is recorded. If the person raised
+   is the pattern). After a set-aside, or after `found_not_took_part`, the person may be raised ONCE more as a new investigation, in which a second `found_took_part` can be recorded; a third raise for that death is refused (`nominee_already_raised_twice`), on any claim. If the person raised
    no longer stands after a redetermination, the raise can still be ended, and does not hold the claim for ever. One open investigation per
    person; two concurrent findings ⇒ exactly one. Cross-Pariwar and out-of-district callers are refused.
 4. **The wait (PQ2 (a) A, DL14).** Each of DL14's four reasons refuses with 409 at every approval: the six callers of `assertClaimApprovable` AND
    `resolveEscalation`. A denial never waits. Every earlier refusal keeps its code and order. The commit skips and keeps such a claim.
 5. **The review (PQ3 (a) A, DL13).** Inside the ruled days the claim passes no approval; asked once, a review is decided by a Trustee Panel member
    who neither raised nor found. Upheld ⇒ the claim goes on. Set aside ⇒ the person stands again with their share, the name check is `stale`
-   even when no check was recorded in between, and the finding row is unchanged. The days start as PQ3 (a) rules (planned: when told, or at the third failed call); until then the claim waits and is on the helpline's
-   list to call. After the days end with no review asked, the claim goes on without any staff act.
+   even when no check was recorded in between, and the finding row is unchanged. The 15 days start when the helpline records that the person was told, or records the third failed call on a third different day; until then the claim waits and is on the helpline's
+   list to call. After a set-aside the person can be sent a new filing code. After the days end with no review asked, the claim goes on without any staff act.
 6. **Between the vote and the commit (DL5).** `found_took_part` at `state_trustee_approved` moves the claim to `verifier_approved` and it cannot
    commit. One leg per way it was approved: **a vote** — it is in the cycle-freeze ready list, and after a fresh name check it can be voted
    again; **R9** — it is routed again, a new session opens (no `R9SessionExistsError`), and a Pariwar Admin cannot vote it through; **`-251`** —
@@ -277,10 +289,11 @@ row must reuse its outcome (record it on the row). ⚠ No Told line may carry an
 
 **Part B — proof of succession**
 
-10. **The dead end has a name.** With `emptied_by: 'disqualification'` and no authorisation, approval refuses with reason `no_honest_nominee`
+10. **The dead end has a name.** (Fraud only, under DL17 A.) With `emptied_by: 'disqualification'` and no authorisation, approval refuses with reason `no_honest_nominee`
     and copy that names the next step; `empty_declaration` keeps its code and copy for the determination case.
-11. **Recording and authorising (PQ4, DL8).** The helpline records one person and uploads one or more proofs; a later upload never replaces an
-    earlier one. A Trustee Panel member of that Pariwar who neither raised, found nor decided the review, nor recorded the person, authorises
+11. **Recording and authorising (PQ4, DL8).** The helpline records a person and uploads one or more proofs; a later upload never replaces an
+    earlier one. While two people are live, authorising is refused (`relatives_disagree`) until the helpline records that the others agree or that
+    a court's paper decides it. A declined person can be recorded again with more papers. A Trustee Panel member of that Pariwar who neither raised, found nor decided the review, nor recorded the person, authorises
     or declines behind a step-up, with a reason. A derived `super_admin` is refused (`not_trustee`). A person found to have taken part on
     this death cannot be recorded (staff confirm it by an explicit tick; no name matching). At most one live authorisation (DB unique + a
     two-connection race leg). An authorisation is refused while an honest nominee stands, while review days run or while a review is
@@ -314,17 +327,18 @@ row must reuse its outcome (record it on the row). ⚠ No Told line may carry an
 |---|---|---|
 | 1 | Approvers, 409 `nominee_investigation_open` | *"Waiting — staff are looking into whether a nominee took part in a fraud."* |
 | 2 | 409 `nominee_person_unconfirmed` | *"Waiting — a District Admin or the Super Admin must say whether this nominee is the person found to have taken part."* |
-| 3 | 409 `nominee_review_period` | *"Waiting — the nominee may ask for a review until {date}."* · before the days start (PQ3 (a) (i) or (iii)): *"Waiting — the nominee has not been told yet."* |
+| 3 | 409 `nominee_review_period` | *"Waiting — the nominee may ask for a review until {date}."* · before the days start: *"Waiting — the nominee has not been told yet."* |
 | 4 | 409 `nominee_review_undecided` | *"Waiting — a Trustee Panel member must decide the review."* |
 | 5 | 409 `no_honest_nominee` | *"No nominee is left who can be paid. The helpline can record a person who proves succession."* |
 | 6 | `-251` approve refused (DL15) | *"A nominee was found to have taken part. The District Admin must check both accounts again first."* |
 | 7 | Name-check panel, survivor | *"Only {name} is to be paid. Both accounts must be in this person's name."* |
 | 8 | Name-check panel, succession | *"Both accounts must be in the name of the person the trustee agreed to pay."* |
+| 5b | 409 `relatives_disagree` (the trustee's page) | *"More than one relative has come forward. They must agree, or bring a court's paper."* |
 | 9a | Final-vote line, a nominee survives | *"One nominee was found to have taken part in a fraud. The other nominee receives the whole amount."* |
 | 9b | Same, nobody survives | *"No nominee is left who can be paid."* |
 | 9c | Same, an authorised person | *"A trustee agreed to pay a person who proved succession."* |
 
-What the helpline says to each nominee, and to a person refused, is drafted Hindi first after PQ3 (b) and PQ4 (d) are ruled. The family's app shows
+What the helpline says to each nominee, and to a person refused, is drafted Hindi first at Task 6. Its substance is ruled (PQ3 (b), PQ4 (d)); the helpline does not give the honest nominee a reason, even if asked. The family's app shows
 its existing waiting line; confirm at Task 0.1 that it stays true for all four waits.
 
 ## Tasks / Subtasks
@@ -340,14 +354,15 @@ its existing waiting line; confirm at Task 0.1 that it stays true for all four w
         honest cost on EVERY option, evidence LAST), PQ1–PQ7; show BigDev the two draft-document clauses quoted above; committed ALONE,
         status WRITTEN, not sent. BigDev sends it. Add to counsel's list: is a succession certificate obtainable for contributions given
         after the death; may the Trust pay on another document; may it hold these papers about non-members, for how long, and who deletes them.
-  - [ ] 0.4 (the DLs' half DONE: `2026-12-25-648`, `571849048`; the ruling's half waits) Decisions, each committed ALONE before the code it governs: the DLs (author-commit, naming the row `6-22g` and the new keys, and that
+  - [x] 0.4 (the DLs: `2026-12-25-648`, `571849048`; the ruling: `2026-12-25-649`, `f86ac6142`; the note's block and this story amended) Decisions, each committed ALONE before the code it governs: the DLs (author-commit, naming the row `6-22g` and the new keys, and that
         RECOVERING money already given is a named non-build: `-438` DL17 gave *"committed-claim recovery"* to this row); then the ruling
         (Trustee-ratified, naming what it narrows or supersedes), the note's ruling block, and this story amended everywhere it reaches.
+  - [ ] 0.4b BigDev answers DL17 (before Task 5).
   - [ ] 0.5 Records: a NEW roster row for this story's go-live (the rulings, counsel's answers, the number of `trustee_panel` accounts PQ3 and
         PQ4 need at each Pariwar, the retention row, the admin step-up delivery that Row 47 records as a stub); dated lines on Row 47;
         `deferred-work.md` pointers; row `6-22e` told to reuse this outcome for a filing nominee, and that `-478` Q1 A will want a PAN from a
         succession payee; the `epics.md` entry (Epic 6, beside 6.22f; `epic-6-retrospective` stays `done`).
-- [ ] **Task 1 — The finding follows the person (AC1, AC2; waits on no PQ)**
+- [ ] **Task 1 — The finding follows the person (AC1, AC2)**
   - [ ] 1.1 Migration (hand-written; next free number): DL3's three columns; `rank_coherence_check` replaced and the per-rank unique index dropped; RLS
         regression spec. The table has no guard trigger, so none is replaced.
   - [ ] 1.2 `readRaw` roots and found roots; the pure function by person; `person_unconfirmed` and `emptied_by`; `asOf` honours all three; the
@@ -359,14 +374,14 @@ its existing waiting line; confirm at Task 0.1 that it stays true for all four w
   - [ ] 1.4 Specs that go red and may be edited ONLY to pass a version id or a client: `nominee-determination.spec.ts`,
         `nominee-correction.spec.ts`, `death-report.spec.ts`, `peer-mesh-workplace-snapshot.spec.ts`,
         `nominee-declaration-history-policy-regression.spec.ts`, `claim-fraud-investigation-policy-regression.spec.ts`.
-- [ ] **Task 2 — The investigation and the review (AC3, AC5, AC9, AC15; after PQ1, PQ3)** — the table and guard; writers; keys, one catalog bump,
+- [ ] **Task 2 — The investigation and the review (AC3, AC5, AC9, AC15)** — the table and guard; writers; keys, one catalog bump,
       step-up contexts; routes, contracts, audits; the console panel; the HELPLINE form (raise, review request, told); the trustee's review page;
       the same / different person act; the work-list.
-- [ ] **Task 3 — The wait and the vote gap (AC4, AC6, AC6b, AC7; after PQ2, PQ3, PQ7)** — DL14's leaf module; the seven approval acts; the `-251` arm (DL15); the
+- [ ] **Task 3 — The wait and the vote gap (AC4, AC6, AC6b, AC7)** — DL14's leaf module; the seven approval acts; the `-251` arm (DL15); the
       four error mappers and one message module (copy 1–6); the two commit skips; DL5's edge with its undo rules and its re-traces; DL16's reads and its two rules; the
       correction-queue arm; the name-check panel and final-vote copy (7–9).
-- [ ] **Task 4 — The person found is out (AC8; after PQ3)** — DL9's one resolver, the elevation and code expiry, `readCertificateRecipients`.
-- [ ] **Task 5 — Proof of succession (AC10–AC14; after PQ4, PQ6)** — two tables (no new document-type value); erasure and retention; the accessor
+- [ ] **Task 4 — The person found is out (AC8)** — DL9's one resolver, the elevation and code expiry, `readCertificateRecipients`.
+- [ ] **Task 5 — Proof of succession (AC10–AC14; after DL17)** — two tables (no new document-type value); erasure and retention; the accessor
       status, the contact rule and every G8 arm; the helpline form and its upload route; the trustee's page and act; the withdrawal.
 - [ ] **Task 6 — Copy** — the table above, plus the nominee call script Hindi first, approved by BigDev BEFORE the Task that shows each line.
 - [ ] **Task 7 — Verify (AC16)** — the full gate; a real-browser pass of the raise, the finding, the review and the authorisation, each as the role
@@ -453,7 +468,8 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 
 ## Open questions for BigDev
 
-1. Relay the Panel's ruling when it comes (Task 0.4). 2. Read counsel's three questions and send them. 3. Task 1 waits on neither.
+1. **DL17** — the three other families of PQ6 in a new row `6-22h` after this story (recommended), or all here? 2. Read counsel's three questions
+and send them: using the succession payment for a real family waits on the answers.
 
 ## Dev Agent Record
 
@@ -472,5 +488,6 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-25 | 1.3 | PQ1–PQ7 ruled (`-649`), all as suggested; the question table replaced by the answers; policy sentences, DL8, DL13, AC3, AC5, AC10, AC11, copy and Task gates amended. PQ6 A departs from the plan ⇒ DL17 PROPOSED. Three build readings named. |
 | 2026-12-25 | 1.2 | DL1–DL9 and DL13–DL16 answered A (`-648`); the Panel note and counsel's questions written, not sent. While writing: PQ3 (a) gained a third start for the days (told, or the third failed call), because (i) can hold a claim for ever and (ii) can run out unseen; DL2, AC5 and copy 3 follow it. |
 | 2026-12-25 | 1.1 | Validated: 13 critical, 14 enhancements, 4 optimizations; BigDev *"all"*. DL0 A: Part C moved to row `6-22g` (seed in `deferred-work.md`). DL2, DL3, DL5–DL9, DL13 rewritten; DL14–DL16, G12–G16, N8 and the copy table added; PQ5 is now the nominee found after approval, PQ7 is new, every option has a cost. ACs renumbered 1–16. DL5 returns a claim to `verifier_approved`, not `state_trustee_freeze`. A fresh review of the rewrite (6 high, 5 medium, 3 low) is fixed in this version. No code, no decision, no note; no test run. |

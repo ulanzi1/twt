@@ -1,5 +1,7 @@
 # Trustee Panel routing note — a nominee who took part in a fraud, and paying a person who proves succession
 
+> **Status: RULED — relayed by BigDev 2026-12-25, Decision `2026-12-25-649` (Trustee-ratified, DR + KB).** Earlier status lines follow, unedited.
+>
 > **Status: SENT by BigDev, 2026-12-25** (*"note sent to the Panel"*); ⛔ ruled yet. The file stands as committed at `1f996b16a`; whether the text
 > sent was that file is ⛔ recorded. ⛔ Edit the questions below: a change now is a follow-up note. The original status follows, unedited.
 >
@@ -28,10 +30,17 @@ the State Trustee may authorise payment to a person who produces proof of succes
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-25, Decision `2026-12-25-649` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision
-> id. ⭐ Everything below is then kept **unedited** as the questions **as they were put**.
+> Verbatim: *"by DR and KB / Q1 (a) A, (b) A, (c) A / Q2 (a) A, (b) A / Q3 (a) A, 15 days, (iii), (b) A, (c) A / Q4 (a) A, (b) A, (c) A, (d) A /
+> Q5 A / Q6 A / Q7 A"*
+>
+> - Every answer is our suggestion, as put. Q6 A departs from what was planned until you answered (B).
+> - It narrows the 27 September answer (Q2 (b)) and limits *"the other receives the whole amount"* to findings before approval (Q5).
+> - ⚠ **Not covered:** what the living one of two nominees receives when the other died before the member; raising a doubt again after a review set
+>   the finding aside; how long papers are kept (counsel).
+>
+> ⭐ Everything below is kept **unedited** as the questions **as they were put**.
 
 ---
 

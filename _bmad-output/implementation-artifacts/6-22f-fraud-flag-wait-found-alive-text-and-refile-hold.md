@@ -4,7 +4,7 @@ baseline_commit: 2cbb938de
 
 # Story 6.22f: A flagged claim waits at every approval until a District Admin records a finding or confirms the death is real; a family whose claim is closed because the member is alive is texted once; a new claim for a member found innocent is held at filing
 
-Status: in-progress
+Status: review
 
 <!-- v1.1 — VALIDATED 2026-12-25 (`bmad-create-story validate 6.22f`): rebased onto `origin/main` `2cbb938de` (13.6 landed; ⛔ file this
 story reads in `claim/`, `modules/claims/`, `contracts/src/claims/`, the jobs sweep, claim-verification or mobile changed), 21 findings
@@ -545,11 +545,11 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
   5. Helpline status: *"Doubt opened again — waiting for a District Admin"*
   6. The closer tries: *"You confirmed this death, so someone else must open the doubt again."*
   7. Already re-opened once: *"This doubt has already been opened again once. If the member is alive, a District Admin can still record a finding."*
-- [ ] **Task 6 — Verify (AC14)** — typecheck all packages; `turbo lint` + `turbo test`; `pnpm microcopy:check`, `pnpm i18n:check`,
+- [x] **Task 6 — Verify (AC14)** — typecheck all packages; `turbo lint` + `turbo test`; `pnpm microcopy:check`, `pnpm i18n:check`,
       `pnpm microcopy:test`; `ci:local`. A real-browser pass of the close and the console wait, OR recorded UN-ATTESTED
       ([[feedback_record_unattested_no_backfill]]; [[project_agent_chrome_cannot_reach_localhost]]). Say "proven RED" only for legs actually
       mutated ([[feedback_say_proven_red_only_for_legs_actually_mutated]]).
-- [ ] **Task 7 — Landing records** — Row 47 dated lines (each leg BUILT, ⛔ MET until the PQs are ruled and the Hindi approved); the
+- [x] **Task 7 — Landing records** — Row 47 dated lines (each leg BUILT, ⛔ MET until the PQs are ruled and the Hindi approved); the
       `deferred-work.md` 6.22 Q7 / Q8 items "Closed by 6.22f" for what is built, `6.22f-D1` "Closed by 6.22f" (DL11, DL12)
       ([[feedback_closure_language_precision]]); the ledger.
 
@@ -643,7 +643,17 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
+
 ### Debug Log References
+
+- Rebased 2026-12-25 from `59edbdc04` onto `b340da8be` (3.20 landed; `0248`), 26 commits, by a verified replay (every commit's +/- lines equal per file but the
+  erasure pins; 641 decision entries unaltered). Backup: local branch `backup/6-22f-pre-rebase-2026-12-25`. ⚠ Commit messages written before it cite ledger letters
+  `25f`, `25l`, `25m`, since relabelled `25t`, `25u`, `25v` (⚠ `25u` / `25v` are also on the unlanded `story/13-7-invite-share-sheet`: whichever lands second relabels). ⚠ For review, diff from `b340da8be` (`git merge-base origin/main HEAD`), ⛔ the frontmatter's
+  `baseline_commit` — that now also spans 13.6's and 3.20's commits.
+- Found by the gates: the human-actor gate could ⛔ see the either-key read's permission hook. Found by the full run: 0251's foreign key made a bare
+  `TRUNCATE` of the steps table fail before its guard (the table stayed protected; the test had stopped proving the guard — now `CASCADE`, naming the guard).
+  Found by the browser pass: a Pariwar Admin was offered the open-by-id box, whose console refuses them (`can_open_by_id`).
 
 ### Completion Notes List
 
@@ -655,8 +665,223 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
 - 2026-12-25 — the Panel RULED (`-637`); story amended to it (v1.3). DL10, DL11 and DL4's re-worded line put to BigDev.
 - 2026-12-25 — answered (`-638`): DL10 A; DL11 A now, B if ruled; the line approved. PQ5's note WRITTEN, ⛔ sent (v1.4).
 - 2026-12-25 — PQ5 RULED B (`-639`); DL12, AC15 and Task 8 written (v1.5). The re-open's staff words put to BigDev, and APPROVED the same day (*"words approved"*; v1.6).
+- 2026-12-25 — **BUILT (dev-story; Tasks 1–5 and 8).** What was built, and the choices the spec left to the build:
+  - **The wait.** ONE definition of a flag's standing (`fraud-flag-approval.ts`, a leaf module — N8), read inside `assertClaimApprovable`, by
+    `resolveEscalation` and by the cycle commit. R9 holds only an APPROVING finalize, ⛔ the votes. The closure queue shows the flag on every row
+    but blocks only the "no correction needed" approve.
+  - **The close and the re-open.** `reopen` is allowed at `state_trustee_approved`, the appeal stages and `reversed`; refused at exactly
+    `approved`, `settled`, `denied`, `closed`. `closingAs` is `holder` when any grant other than `pariwar_admin` holds the close key at the district.
+    A Pariwar Admin closes only where the district has exactly ONE active District Admin and that person raised or re-opened the doubt; two
+    District Admins both barred ⇒ the Super Admin (`6.22f-D6`).
+  - **The Pariwar Admin's screen.** They lack `claim.verify`, so the investigation read admits EITHER key and the work-list opens the panel in the row
+    (`can_open_console: false`); notes stay withheld from them.
+  - **The hold.** A mint consumes EVERY open row on each claim that satisfied an arm. The release route carries ⛔ step id: a lost response is ⛔ re-sent —
+    the refresh shows whether a release is waiting. ⛔ Step-up on the release (the existing 6.19c route, unchanged). The helpline's held card clears
+    once the claim is filed. ⭐ ADDED beyond the task's letter: the work-list opens a claim by the id the helpline passes on — once a finding is
+    recorded the claim leaves the list, and the only other way to it was typing the address (Task 4.4 asked that this be confirmed). Offered only to
+    a holder of the console's key (`can_open_by_id`).
+  - **The gate that caught a real gap.** `claim-adjudication-human-actor` could not see a permission hook on the either-key read (a hand-written
+    wrapper). It is now a named factory, `requireAnyPermissionHook`, that always ends in `requirePermissionHook`; the gate credits it by name, still
+    refuses a hand-written wrapper (a test), and enrols the two new writes (5 → 7 routes).
+  - **Pins moved:** `VERIFIER_CONSOLE_MAX_READS` 36 → 37, the permission catalog 77 → 78, events 41 → 43.
+  - ⚠ **Staff lines ⛔ in the approved lists, author-written — for BigDev to read:** `approver.unavailable`, `approver.found`, the close form's words other
+    than its button, `youFlagged`, `youReopened`, the work-list and helpline intros as re-worded, the open-by-id box, the release form's words other
+    than `intro` / `submit`, `heldHeading`, and the server's 409 messages. Every family-facing word is an approved one.
+- 2026-12-25 — **VERIFIED (Task 6), on the rebased tree at `968964e44`, database fresh from `0001` to `0251`.** The jobs of `ci:local` run in PARTS, ⛔ the one command:
+  lint and typecheck 42 / 42; every static gate green; unit suites 20 / 20 tasks (admin 3,126, mobile 3,888, contracts 2,082); live-DB suites serially: api
+  4,618, jobs 2,671, public 915, channels 468, validity-service 298, niyamavali-engine 144, events 60, queue 13 — all passed; domain 10,475 passed, ONE failed;
+  `a11y-axe` passed.
+  - ⚠ The one failure is ⛔ this story's: `joining-next-step.spec.ts` (3.18) "read-only" compares counts over the WHOLE database, so a parallel spec's commit
+    breaks it. Alone on a quiet database it passes 28 / 28; while another suite was writing it failed once and passed once.
+  - Before the rebase two others failed under heavy machine load — a 3.14 lock-in timing bound and a 6.36a CLI timeout; both passed alone, and in this run.
+  - ⛔ Mutants were run, so ⛔ leg here is called "proven RED".
+- 2026-12-25 — **Browser pass (Task 6; made-up data; sign-in by a cookie helper, step-up by the capturing stub).** In BigDev's Chrome: the work-list; the console wait
+  (approve disabled, the reason shown); the close through its step-up (⛔ written before the code); the held filing (409); the closed claim opened by its id; the
+  release; ONE claim filed (a second intake joined the same claim). In a scripted Chromium: also the empty-note refusal, the closer refused the re-open, the re-open
+  by another District Admin, the second close, the approval after it, and the Pariwar Admin's close in the row. ⛔ Seen: the box hidden from a Pariwar Admin
+  (fixed after the pass; tested at three layers), the cycle-freeze / R9 / closure / escalation lines and the helpline's held card in a browser (component tests only),
+  the app's *"This claim cannot be filed yet"* screen on a device or emulator, a screen reader, the finding after a close, the text (⛔ sent until its DLT ids exist).
+
 
 ### File List
+
+**Records**
+
+- `.decision-log.md`
+- `_bmad-output/implementation-artifacts/6-22f-fraud-flag-wait-found-alive-text-and-refile-hold.md` (new)
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-25-6-22f-flagged-claims-wait-and-hold.md` (new)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-25-6-22f-follow-up-reopen-a-closed-doubt.md` (new)
+- `docs/launch-gate-inventory/dlt-template-requests-6-19.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `friction-budget.md`
+
+**apps/admin**
+
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/modules/claim-verification/FraudFlagLine.tsx` (new)
+- `apps/admin/src/modules/claim-verification/FraudFlagStepForm.tsx` (new)
+- `apps/admin/src/modules/claim-verification/FraudInvestigationPanel.tsx`
+- `apps/admin/src/modules/claim-verification/RefileHoldRelease.tsx` (new)
+- `apps/admin/src/modules/claim-verification/i18n-en.ts`
+- `apps/admin/src/modules/claim-verification/nominee-errors.ts`
+- `apps/admin/src/modules/correction-closure/EscalationPanel.tsx`
+- `apps/admin/src/modules/correction-closure/PariwarClosureStrip.tsx`
+- `apps/admin/src/modules/correction-closure/RefileConfirmationCard.tsx`
+- `apps/admin/src/modules/correction-closure/i18n-en.ts`
+- `apps/admin/src/modules/correction-closure/index.ts`
+- `apps/admin/src/modules/cycle-freeze/CycleFreezePage.tsx`
+- `apps/admin/src/modules/cycle-freeze/PendingCaseCard.tsx`
+- `apps/admin/src/modules/helpdesk/i18n-en.ts`
+- `apps/admin/src/modules/helpline-claims/HelplineClaimPage.tsx`
+- `apps/admin/src/modules/helpline-claims/i18n-en.ts`
+- `apps/admin/src/modules/r9-voting/R9CasePanel.tsx`
+- `apps/admin/src/routes/FraudInvestigationsRoute.tsx`
+- `apps/admin/src/routes/VerifierConsoleRoute.tsx`
+- `apps/admin/tests/_fraud-flag-codes.ts` (new)
+- `apps/admin/tests/correction-closure.test.tsx`
+- `apps/admin/tests/cycle-freeze-page.test.tsx`
+- `apps/admin/tests/death-certificate-review.test.tsx`
+- `apps/admin/tests/escalation-detail-claim-switch.test.tsx`
+- `apps/admin/tests/finally-approved-elsewhere.test.tsx`
+- `apps/admin/tests/fraud-flag-close-and-reopen.test.tsx` (new)
+- `apps/admin/tests/fraud-investigation-surfaces.test.tsx`
+- `apps/admin/tests/fraud-investigation.test.tsx`
+- `apps/admin/tests/helpdesk-detail-page-erasure.test.tsx`
+- `apps/admin/tests/helpdesk-responder-console.test.tsx`
+- `apps/admin/tests/later-approval-warnings.test.tsx`
+- `apps/admin/tests/membership-check.test.tsx`
+- `apps/admin/tests/nominee-declaration-route.test.tsx`
+- `apps/admin/tests/pending-case-card-return.test.tsx`
+- `apps/admin/tests/r9-case-panel.test.tsx`
+- `apps/admin/tests/refile-hold.test.tsx` (new)
+- `apps/admin/tests/verifier-console-route-name-check.test.tsx`
+- `apps/admin/tests/verifier-console.test.tsx`
+
+**apps/api**
+
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/modules/claims/claims.convergence.handlers.ts`
+- `apps/api/src/modules/claims/claims.correction-closure.handlers.ts`
+- `apps/api/src/modules/claims/claims.correction-escalation.handlers.ts`
+- `apps/api/src/modules/claims/claims.cycle-freeze.handlers.ts`
+- `apps/api/src/modules/claims/claims.fraud-investigation.handlers.ts`
+- `apps/api/src/modules/claims/claims.fraud-investigation.routes.ts`
+- `apps/api/src/modules/claims/claims.r9-voting.handlers.ts`
+- `apps/api/src/modules/claims/claims.refile-confirmation.handlers.ts`
+- `apps/api/src/modules/claims/claims.refile-confirmation.routes.ts`
+- `apps/api/src/modules/claims/claims.service.ts`
+- `apps/api/src/modules/claims/claims.verification-decision.handlers.ts`
+- `apps/api/src/modules/claims/claims.verifier-console.handlers.ts`
+- `apps/api/src/modules/claims/correction-closure-crypto.ts`
+- `apps/api/src/modules/claims/fraud-flag-closure-required-message.ts` (new)
+- `apps/api/src/modules/claims/fraud-flag-history.ts` (new)
+- `apps/api/src/modules/claims/refile-confirmation-via.ts` (new)
+- `apps/api/src/modules/rbac/index.ts`
+- `apps/api/src/types.ts`
+- `apps/api/tests/integration/claims/fraud-investigation-routes.spec.ts`
+- `apps/api/tests/integration/claims/membership-check-required-routes.spec.ts`
+- `apps/api/tests/integration/claims/suspicion-refusal-routes.spec.ts`
+- `apps/api/tests/integration/claims/verifier-console-ground-inspection.spec.ts`
+- `apps/api/tests/integration/claims/verifier-console.spec.ts`
+- `apps/api/tests/unit/audit-log-sink.test.ts`
+- `apps/api/tests/unit/fraud-investigation-error-codes.test.ts`
+
+**apps/jobs**
+
+- `apps/jobs/src/scheduler/claim-suspicion-notices.ts`
+- `apps/jobs/src/scheduler/suspicion-notice-sms-templates.ts`
+- `apps/jobs/tests/claim-suspicion-notice-no-decision.test.ts`
+- `apps/jobs/tests/claim-suspicion-notices-live.test.ts`
+- `apps/jobs/tests/claim-suspicion-staff-email-no-decision.test.ts`
+
+**apps/mobile**
+
+- `apps/mobile/app/(claim)/refile-helpline.tsx`
+- `apps/mobile/app/(claim)/relationship.tsx`
+- `apps/mobile/lib/refile-helpline-copy.ts`
+- `apps/mobile/tests/unit/refile-copy-resolves.test.ts`
+
+**packages/contracts**
+
+- `packages/contracts/src/claims/correction-closure.ts`
+- `packages/contracts/src/claims/cycle-freeze.ts`
+- `packages/contracts/src/claims/death-certificate.ts`
+- `packages/contracts/src/claims/fraud-flag-history.ts` (new)
+- `packages/contracts/src/claims/fraud-investigation.ts`
+- `packages/contracts/src/claims/index.ts`
+- `packages/contracts/src/claims/r9-voting.ts`
+- `packages/contracts/src/claims/verifier-console.ts`
+- `packages/contracts/tests/approval-warnings-later-approvers.test.ts`
+- `packages/contracts/tests/claims-fraud-investigation.test.ts`
+- `packages/contracts/tests/claims-verifier-console.test.ts`
+- `packages/contracts/tests/nominee-name-check-vocabulary-lockstep.test.ts`
+
+**packages/domain**
+
+- `packages/domain/migrations/0249_fraud-flag-closed-and-reopened.sql` (new)
+- `packages/domain/migrations/0250_closed-member-alive-notice.sql` (new)
+- `packages/domain/migrations/0251_refile-hold-found-alive.sql` (new)
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/claim/commit-recheck.ts`
+- `packages/domain/src/claim/errors.ts`
+- `packages/domain/src/claim/events.ts`
+- `packages/domain/src/claim/fraud-flag-approval.ts` (new)
+- `packages/domain/src/claim/fraud-investigation-persist.ts`
+- `packages/domain/src/claim/icp.ts`
+- `packages/domain/src/claim/index.ts`
+- `packages/domain/src/claim/membership-check-approval.ts`
+- `packages/domain/src/claim/nominee-name-check.ts`
+- `packages/domain/src/claim/read.ts`
+- `packages/domain/src/claim/refile-guard.ts`
+- `packages/domain/src/claim/state-trustee-decision-persist.ts`
+- `packages/domain/src/claim/state.ts`
+- `packages/domain/src/claim/suspicion-notice.ts`
+- `packages/domain/src/encryption/field-classes.ts`
+- `packages/domain/src/encryption/index.ts`
+- `packages/domain/src/member/anonymize.ts`
+- `packages/domain/src/rbac/permissions.ts`
+- `packages/domain/src/rbac/roles.ts`
+- `packages/domain/src/schema/claim_correction_closure.ts`
+- `packages/domain/src/schema/claim_fraud_investigation_steps.ts`
+- `packages/domain/src/schema/claim_suspicion_notices.ts`
+- `packages/domain/tests/claim/approval-warnings.test.ts`
+- `packages/domain/tests/claim/dpdpa-consent-events.test.ts`
+- `packages/domain/tests/claim/fraud-flag-source-pins.test.ts` (new)
+- `packages/domain/tests/claim/nominee-name-check-events.test.ts`
+- `packages/domain/tests/integration/claim/fraud-flag-approval.spec.ts` (new)
+- `packages/domain/tests/integration/claim/fraud-flag-close.spec.ts` (new)
+- `packages/domain/tests/integration/claim/fraud-investigation-concurrency.spec.ts`
+- `packages/domain/tests/integration/claim/fraud-investigation.spec.ts`
+- `packages/domain/tests/integration/claim/refile-hold-found-alive.spec.ts` (new)
+- `packages/domain/tests/integration/claim/suspicion-notice.spec.ts`
+- `packages/domain/tests/integration/claim/suspicion-refusal.spec.ts`
+- `packages/domain/tests/integration/disaster-window/subtractive-property.spec.ts`
+- `packages/domain/tests/integration/disaster-window/throttle.spec.ts`
+- `packages/domain/tests/integration/rls/claim-correction-closure-policy-regression.spec.ts`
+- `packages/domain/tests/integration/rls/claim-fraud-investigation-policy-regression.spec.ts`
+- `packages/domain/tests/member/rtbf-anonymize.test.ts`
+- `packages/domain/tests/rbac/permissions.test.ts`
+- `packages/domain/tests/rbac/roles.test.ts`
+
+**packages/events**
+
+- `packages/events/src/registry.ts`
+
+**packages/i18n**
+
+- `packages/i18n/locales/en/claim.json`
+- `packages/i18n/locales/hi/claim.json`
+
+**scripts/claim-adjudication-human-actor-invariant**
+
+- `scripts/claim-adjudication-human-actor-invariant/README.md`
+- `scripts/claim-adjudication-human-actor-invariant/check.ts`
+- `scripts/claim-adjudication-human-actor-invariant/lib.test.ts`
+- `scripts/claim-adjudication-human-actor-invariant/lib.ts`
 
 ## Change Log
 
@@ -669,3 +894,4 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
 | 1.4 | 2026-12-25 | `2026-12-25-638`: DL10 A, DL11 (direct finding now; the re-open preferred, gated on PQ5), the approvers' closed line approved; PQ5 and Task 8 added. |
 | 1.5 | 2026-12-25 | The Panel's ruling on PQ5 (`2026-12-25-639`, B): N1 and N3 extended, DL12, AC15, Task 8, the Policy sentence; events 41 → 43. |
 | 1.6 | 2026-12-25 | The re-open's seven staff lines approved (BigDev: *"words approved"*) and written into Task 8. |
+| 2.0 | 2026-12-25 | BUILT via `bmad-dev-story`: Tasks 1–8. Migrations `0249`–`0251`, catalog 77 → 78, events 41 → 43. Rebased onto `b340da8be`. Browser pass run; its one finding fixed. Status `in-progress` → `review`. |

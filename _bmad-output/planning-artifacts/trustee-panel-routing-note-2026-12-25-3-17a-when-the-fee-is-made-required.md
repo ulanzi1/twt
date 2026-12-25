@@ -13,6 +13,13 @@
 
 ---
 
+> ## ✅ RULED 2026-12-25 — Q1 (a) A, Q1 (b) A, Q2 A, Q3 A, Q4 A, Q5 B, Q6 B (`-642`, Trustee-ratified, DR + KB)
+>
+> Relayed by BigDev: *"by DR and KB / Q1 (a) A, Q1(b) A, Q2 A, Q3 A, Q4 A, Q5 B, Q6 B"*. Recorded as decision [`2026-12-25-642`](../../.decision-log.md#decision-2026-12-25-642), committed alone `e491b9771`. Every answer is our reading EXCEPT **Q5 B**: the family of a member who joined free, never paid and lapsed is still helped.
+> ⚠ **⛔ answered:** Q2's second table (a member reported dead, or removed). ⚠ **⛔ pointed out in this note:** a member who joined free, later paid ONCE and then lapsed is worse off under Q5 B's words than one who never paid. Both go back to the Panel, with the new last sentence of the lapsed card.
+>
+> The "awaiting" block just below is kept as written. Everything below is kept **unedited** as the question **as it was put**.
+
 > ## ⏳ AWAITING PANEL RULING
 >
 > ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into

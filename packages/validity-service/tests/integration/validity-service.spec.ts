@@ -299,6 +299,29 @@ describe.skipIf(!hasDatabase)('validity-service — canonical payload (live DB, 
     expect(afterAdmin - afterSelf).toBe(1);
   });
 
+  it('Story 3.17a (AC7): a member who NEVER paid — in grace the recorded days, lapsed 0, ⛔ a paid-through date; returned to active, nothing', async () => {
+    const pariwarId = ids.pariwarId(randomUUID());
+    const memberId = ids.memberId(randomUUID());
+    track(pariwarId, memberId);
+    await seedActiveMember(pariwarId, memberId, new Date('2024-06-01T00:00:00Z'));
+    await seedR12(pariwarId);
+    const audit = (from: string, to: string, trigger: string) => ({ from_state: from, to_state: to, trigger, actor: 'system' });
+    await seedEvent(pariwarId, memberId, 5, 'member.grace_entered', new Date('2025-01-01T00:00:00Z'), {
+      ...audit('active', 'active-in-grace', 'grace_entered'),
+      grace_ends_at: '2025-04-01T00:00:00.000Z',
+    });
+    await seedEvent(pariwarId, memberId, 6, 'member.grace_expired', new Date('2025-04-01T00:00:00Z'), audit('active-in-grace', 'lapsed-unpaid', 'grace_expired'));
+    await seedEvent(pariwarId, memberId, 7, 'member.fee_requirement_lifted', new Date('2025-05-01T00:00:00Z'), audit('lapsed-unpaid', 'active', 'fee_requirement_lifted'));
+    const at = async (iso: string) => {
+      const p = await getValidityAt(deps, { pariwarId, memberId }, new Date(iso), { internal: true });
+      return { isValid: p.isValid, ...p.vyawasthaShulkStatus };
+    };
+    const never = { paidThrough: null, everPaid: false };
+    expect(await at('2025-01-02T00:00:00Z')).toEqual({ isValid: true, ...never, daysUntilLapse: 89, inRenewalGrace: true, graceRemainingDays: 89 });
+    expect(await at('2025-04-02T00:00:00Z')).toEqual({ isValid: false, ...never, daysUntilLapse: 0, inRenewalGrace: false, graceRemainingDays: null });
+    expect(await at('2025-05-02T00:00:00Z')).toEqual({ isValid: true, ...never, daysUntilLapse: null, inRenewalGrace: false, graceRemainingDays: null });
+  });
+
   it('is idempotent: identical pinned-instant evaluations are byte-identical', async () => {
     const pariwarId = ids.pariwarId(randomUUID());
     const memberId = ids.memberId(randomUUID());

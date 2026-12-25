@@ -510,7 +510,7 @@ describe.skipIf(!hasDatabase)('Story 6.24a — the refile after a suspicion refu
       // terminal claim is the CLOSED R.
       await emit(client, PARIWAR_A, s, mid, 'reversed', 'state_trustee_freeze', 'claim.state_trustee_frozen');
       await emit(client, PARIWAR_A, s, mid, 'state_trustee_freeze', 'denied', 'claim.state_trustee_denied');
-      expect(await assertRefileAllowed(tx, PARIWAR_A, mid)).toBeNull();
+      expect(await assertRefileAllowed(tx, PARIWAR_A, mid)).toEqual([]); // ⛔ confirmation to consume
       expect((await tryConverge(client, intake(mid, 'member_app'))).minted).toBe(true);
     });
 

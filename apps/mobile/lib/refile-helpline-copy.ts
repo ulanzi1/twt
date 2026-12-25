@@ -15,7 +15,35 @@ export const REFILE_HELPLINE_COPY = {
   back: 'refile.back',
 } as const
 
-export type RefileHelplineCopyKey = (typeof REFILE_HELPLINE_COPY)[keyof typeof REFILE_HELPLINE_COPY]
+/**
+ * ⭐ Story 6.22f (DL7, N9) — the HELD variant: a District Admin must check the claim first. It says ⛔ why (the filer's phone is never told that
+ * the member was found alive). Reached ONLY from the wizard's 409 — a phone still holding the closed claim keeps the screen above.
+ */
+export const REFILE_HELD_COPY = {
+  ...REFILE_HELPLINE_COPY,
+  title: 'refile.held_title',
+  body: 'refile.held_body',
+} as const
+
+/** The route param that asks for the held variant. */
+export const REFILE_HELD_VARIANT = 'held'
+
+/** The member route's 409 `details.reason` for that hold (the contracts package's `REFILE_HOLD_REASON_MEMBER` — cross-checked in the test). */
+export const REFILE_HOLD_REASON = 'district_admin_check'
+
+/** Does this 409's `details` ask for the held variant? Anything else keeps the shipped screen. */
+export function isRefileHeld(details: unknown): boolean {
+  return typeof details === 'object' && details !== null && (details as { reason?: unknown }).reason === REFILE_HOLD_REASON
+}
+
+/** The copy a `variant` param selects — ⛔ an unknown one never blanks the screen. */
+export function refileCopyFor(variant: unknown): typeof REFILE_HELPLINE_COPY | typeof REFILE_HELD_COPY {
+  return variant === REFILE_HELD_VARIANT ? REFILE_HELD_COPY : REFILE_HELPLINE_COPY
+}
+
+export type RefileHelplineCopyKey =
+  | (typeof REFILE_HELPLINE_COPY)[keyof typeof REFILE_HELPLINE_COPY]
+  | (typeof REFILE_HELD_COPY)[keyof typeof REFILE_HELD_COPY]
 
 /** The wizard submit's 409 code that routes to this state (the API's `claim.refile_requires_confirmation`). */
 export const REFILE_REQUIRES_CONFIRMATION_CODE = 'claim.refile_requires_confirmation'

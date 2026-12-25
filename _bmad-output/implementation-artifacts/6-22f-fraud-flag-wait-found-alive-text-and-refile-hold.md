@@ -515,21 +515,21 @@ Each was a gap the ruled words leave; each has a BUILT side that holds go-live (
   - [x] 3.2 The selector arm (ONE fragment), the locked re-check in `beginSuspicionNotice`, `MESSAGE_OF` → `closed_notice`,
         `LOCALES_OF`, `SUSPICION_NOTICE_SWEEP_PURPOSES`; explicit arms + `never`; its own closing-event read (⛔ `readClosingEvent`).
   - [x] 3.3 Rewrite the *"⛔ Never texted"* comments (G10, G12) and widen `$comment.suspicion_sms` / `$comment.closed` (en, hi) to name this use. Legs per N5 shape, the config-gap hold, once-ever, the guilty arm.
-- [ ] **Task 4 — The hold (DL6, DL7; AC9–AC11)**
-  - [ ] 4.1 Migration (H3): `found_step_id`, nullable `closure_id`, the one-of CHECK, the two partial uniques, `GRANT UPDATE
+- [x] **Task 4 — The hold (DL6, DL7; AC9–AC11)**
+  - [x] 4.1 Migration (H3): `found_step_id`, nullable `closure_id`, the one-of CHECK, the two partial uniques, `GRANT UPDATE
         (note_ciphertext)` to `twt_app`; schema. `member/anonymize.ts`: ONE statement keyed on `deceased_member_id`, outside the has-claims
         block; pins — `rtbf-anonymize.test.ts` 39 → 40, 35 → 36 and the distinct-table set 36 → 37 (add the table to the expected list), `claim-correction-closure-policy-regression.spec.ts`' frozen list (drop
         `note_ciphertext`, add `found_step_id`).
-  - [ ] 4.2 `refile-guard.ts`: H1, H2 (the list), H4, H5; key on the STEP table (N8); `icp.ts` — both mints consume the list. ⛔ Change to
+  - [x] 4.2 `refile-guard.ts`: H1, H2 (the list), H4, H5; key on the STEP table (N8); `icp.ts` — both mints consume the list. ⛔ Change to
         `readRefileRequiresConfirmation`'s 6.19c answer (G14); rewrite the file header's "re-files freely".
-  - [ ] 4.3 API: H7 in `resolveRefileScope` / the handler; H8 at the three mint handlers (a `revealRefusalReason`-style option, true on staff
+  - [x] 4.3 API: H7 in `resolveRefileScope` / the handler; H8 at the three mint handlers (a `revealRefusalReason`-style option, true on staff
         routes only); `district_admin_only`; `viewer.can_release_hold` + `refile_hold`; contracts.
-  - [ ] 4.4 Admin: the release form in `FraudInvestigationPanel.tsx` (confirm that a District Admin can open F by id when it is `closed`); the
+  - [x] 4.4 Admin: the release form in `FraudInvestigationPanel.tsx` (confirm that a District Admin can open F by id when it is `closed`); the
         helpline card by reason, text only on this arm. Mobile: the wizard's 409 branch in `relationship.tsx` reads `details.reason` and opens
         `refile-helpline` with a variant param (confirm the mobile `ApiError` exposes `details`; `refile-copy-resolves.test.ts` pins the literal
         route call); keys in `packages/i18n` en + hi (approved words only); the real-`t()` leg.
-  - [ ] 4.5 Legs per AC9–AC11, incl. the N6 "nothing locked" assertions and the 6.19c specs unchanged.
-- [ ] **Task 5 — The helpdesk sentence (DL8; AC13)** — the line and its two tests.
+  - [x] 4.5 Legs per AC9–AC11, incl. the N6 "nothing locked" assertions and the 6.19c specs unchanged.
+- [x] **Task 5 — The helpdesk sentence (DL8; AC13)** — the line and its two tests.
 - [x] **Task 8 — The one-time re-open (DL12; AC15)** — runs after Task 2 and before Task 6
   - [x] 8.1 `reopenFraudFlag` and the second close; the event, registry, `state.ts` case; error reasons.
   - [x] 8.2 Route `POST …/fraud-investigation/reopen`, the step-up context, audits, contracts (`reopened_at`, `can_reopen`), `translateFraudRefusal`.

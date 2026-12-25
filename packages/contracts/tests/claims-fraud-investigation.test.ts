@@ -90,13 +90,18 @@ describe('Story 6.22 — fraud-investigation contracts', () => {
       claim_state: 'verifier_review',
       steps: [{ step: 'flagged', actor_display: 'Helpline Operator', acted_at: AT, alive_confirmation: null, note: { state: 'withheld' } }],
       viewer: {
-        can_record_finding: false, is_flagger: false, can_close_flag: false, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null,
+        can_record_finding: false, is_flagger: false, can_close_flag: false, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null, can_release_hold: false,
       },
+      refile_hold: null,
     };
     expect(FraudInvestigationResponse.safeParse(read).success).toBe(true);
     // Story 6.22f — every viewer field is REQUIRED (a server that forgot one would hide or offer an act).
     for (const k of Object.keys(read.viewer)) {
       expect(FraudInvestigationResponse.safeParse({ ...read, viewer: { ...read.viewer, [k]: undefined } }).success, k).toBe(false);
     }
+    // Story 6.22f (H6) — the hold: required (nullable), and ⛔ field beyond whether a release is waiting.
+    expect(FraudInvestigationResponse.safeParse({ ...read, refile_hold: { open_confirmation: true } }).success).toBe(true);
+    expect(FraudInvestigationResponse.safeParse({ ...read, refile_hold: undefined }).success).toBe(false);
+    expect(FraudInvestigationResponse.safeParse({ ...read, refile_hold: { open_confirmation: true, confirmed_by_display: 'x' } }).success).toBe(false);
   });
 });

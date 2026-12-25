@@ -12,6 +12,23 @@ import { useRecordRefileConfirmation } from '../../api/hooks.js';
 import { closureErrorText } from './errors.js';
 import { correctionClosureEn as t } from './i18n-en.js';
 
+/**
+ * ⭐ Story 6.22f (DL7, N7) — the SAME 409 when the member was found alive on an earlier claim: TEXT ONLY. The helpline may ⛔ let the claim through
+ * (the server refuses it), so the card gives the operator the claim id to pass to a District Admin, and ⛔ form.
+ */
+export function RefileHeldCard({ foundClaimCaseId }: { foundClaimCaseId: string }): ReactElement {
+  const r = t.refile;
+  return (
+    <section role="region" aria-label={r.heldHeading} className="mt-3 rounded border p-3 text-sm" data-testid="refile-held-card">
+      <h3 className="font-semibold">{r.heldHeading}</h3>
+      {/* Mounted by the 409, so it is an ALERT (announced on insertion — the card above's reason). */}
+      <p role="alert" data-testid="refile-held-announce">
+        {r.heldBody(foundClaimCaseId)}
+      </p>
+    </section>
+  );
+}
+
 export function RefileConfirmationCard(props: {
   pariwarId: string;
   closedClaimCaseId: string;

@@ -56,6 +56,7 @@ import { memberNomineeVersions } from '../schema/member_nominee_versions.js';
 import { nomineeCorrections } from '../schema/nominee_corrections.js';
 import { nomineeDeterminations } from '../schema/nominee_determinations.js';
 import { claimDeathCertificateReviews } from '../schema/claim_death_certificate_reviews.js';
+import { claimRefileConfirmations } from '../schema/claim_correction_closure.js';
 import { claimFraudInvestigationSteps } from '../schema/claim_fraud_investigation_steps.js';
 import { fraudRegisterBanSteps } from '../schema/fraud_register_bans.js';
 import { claimFeeBankDates } from '../schema/claim_fee_bank_dates.js';
@@ -75,6 +76,7 @@ import { memorialSubmissions } from '../schema/memorial_submissions.js';
 import { memorialWithdrawals } from '../schema/memorial_withdrawals.js';
 import {
   CLAIM_FRAUD_INVESTIGATION_FIELD_CLASS,
+  CLAIM_REFILE_CONFIRMATION_FIELD_CLASS,
   FRAUD_REGISTER_BAN_FIELD_CLASS,
   CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS,
   CLAIM_FEE_BANK_DATE_FIELD_CLASS,
@@ -366,6 +368,15 @@ export async function anonymizeMember(
     .update(claimFraudInvestigationSteps)
     .set({ noteCiphertext: fraudSentinel })
     .where(eq(claimFraudInvestigationSteps.deceasedMemberId, memberId));
+
+  // ── ⭐ Story 6.22f (H3, AC10) — the RE-FILE CONFIRMATIONS' notes, keyed on the REPORTED member: the District Admin's note on letting one
+  // new claim through after the member was found alive, and any helpline note on the same death → sentinel (the column is NOT NULL). The
+  // confirmation, its key, the attribution and the claim that used it are the record, kept. The column-level UPDATE grant exists for
+  // exactly this (0251); the per-command UPDATE policy since 0133. Reachable for the member the finding released.
+  await client
+    .update(claimRefileConfirmations)
+    .set({ noteCiphertext: await encSentinel(pariwarId, CLAIM_REFILE_CONFIRMATION_FIELD_CLASS, enc) })
+    .where(eq(claimRefileConfirmations.deceasedMemberId, memberId));
 
   // ── ⭐ Story 6.22d (AC1, DL1) — the fraud register BAN's step reasons, keyed on the ban's ORIGIN SUBJECT (the member found
   // guilty in THIS Pariwar): the referral, imposition, decline and lift reasons → sentinel (the column is NOT NULL — ⛔ a NULL).

@@ -2730,6 +2730,16 @@ export function useReopenFraudFlag(pariwarId: string, claimCaseId: string) {
   return useFraudFlagStep(pariwarId, claimCaseId, api.postFraudFlagReopen);
 }
 
+/** Story 6.22f (H6) — let ONE new claim through for a member found alive on this claim (the re-file confirmation route). */
+export function useReleaseRefileHold(pariwarId: string, claimCaseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (note: string) => api.recordRefileConfirmation(pariwarId, claimCaseId, note),
+    // On SETTLE: after a lost response the refreshed read says whether a release is waiting.
+    onSettled: () => void qc.invalidateQueries({ queryKey: fraudInvestigationKey(pariwarId, claimCaseId) }),
+  });
+}
+
 function useFraudFlagStep<R>(
   pariwarId: string,
   claimCaseId: string,

@@ -113,9 +113,10 @@ declare module 'fastify' {
     /**
      * Story 6.19c (AC15) — the scope the RE-FILE CONFIRMATION route gates this caller at: a caller holding
      * `claim.confirm_refile` at a pariwar-or-broader grant is gated at `pariwar`; any other at the CLOSED claim's
-     * server-derived posting district (`null` fails closed).
+     * server-derived posting district (`null` fails closed). ⭐ Story 6.22f (H7) — `foundAlive`: the claim a found-alive hold keys on,
+     * gated at its district for EVERY caller.
      */
-    refileConfirmationScope?: { dimension: 'district' | 'pariwar'; value: string | null };
+    refileConfirmationScope?: { dimension: 'district' | 'pariwar'; value: string | null; foundAlive: boolean };
     /** Story 6.11 — the deceased member's server-derived latest posting district, resolved by the
      *  `resolveDecisionDistrict` preHandler so `requirePermissionHook`'s (synchronous) district
      *  resolveValue reads it for the `claim.approve` gate (the client NEVER submits the authz

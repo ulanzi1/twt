@@ -60,7 +60,7 @@ import { resolveClaimIntakeDoor } from './intake-door.js';
 import { projectClaimState } from './project.js';
 import { intakeAdvisoryLockKey } from './icp-lock.js';
 import { CLAIM_TERMINAL_STATES } from './read.js';
-import { assertRefileAllowed, consumeRefileConfirmation } from './refile-guard.js';
+import { assertRefileAllowed, consumeRefileConfirmations } from './refile-guard.js';
 import { closeClaimIfDeathPaid } from './suspicion-refusal-persist.js';
 import { standingSuspicionRefusalSql } from './suspicion-refusal.js';
 
@@ -323,7 +323,8 @@ export async function tryConverge(
     // closure row, ⛔ not `denied_no_appeal` (a stage-3 uphold re-files freely). ⭐ Story 6.24a (RF2) reaches this branch
     // too — a refile while a suspicion refusal stands has ⛔ no candidate and so mints HERE, through this same guard
     // (it keys on a closures row, ⛔ not a suspicion refusal — see `refile-guard.ts`).
-    const refileConfirmationId = await assertRefileAllowed(db, input.pariwarId, input.deceasedMemberId);
+    // ⭐ Story 6.22f (H1, H2) — and a member found alive and innocent on an earlier claim: a District Admin's release, consumed too.
+    const refileConfirmationIds = await assertRefileAllowed(db, input.pariwarId, input.deceasedMemberId);
     const claimCaseId = toClaimId(randomUUID());
     const deceasedMemberIdStr = String(input.deceasedMemberId);
 
@@ -366,9 +367,7 @@ export async function tryConverge(
       auditId: input.auditId,
     });
 
-    if (refileConfirmationId !== null) {
-      await consumeRefileConfirmation(db, input.pariwarId, refileConfirmationId, claimCaseId);
-    }
+    await consumeRefileConfirmations(db, input.pariwarId, refileConfirmationIds, claimCaseId);
 
     const attemptId = toIntakeAttemptId(randomUUID());
     await db.insert(intakeAttempts).values({
@@ -664,7 +663,8 @@ export async function overrideIntakeAttempt(
   // ⭐ Story 6.19c (AC15, T9) — the SECOND mint path takes the SAME re-file guard, under the same intake lock: a death
   // whose most recent terminal claim was closed for no response mints a separate claim only with a recorded
   // confirmation, consumed below. ⛔ Never a 500 — the override handler maps the 409.
-  const refileConfirmationId = await assertRefileAllowed(db, input.pariwarId, input.deceasedMemberId);
+  // ⭐ Story 6.22f (H2) — the found-alive arm holds here too; a held attempt stays `pending`.
+  const refileConfirmationIds = await assertRefileAllowed(db, input.pariwarId, input.deceasedMemberId);
 
   // (a) Append the AC4 override ledger row (reason + actor + against-claim).
   await db.insert(convergenceOverrides).values({
@@ -715,9 +715,7 @@ export async function overrideIntakeAttempt(
     auditId: input.auditId,
   });
 
-  if (refileConfirmationId !== null) {
-    await consumeRefileConfirmation(db, input.pariwarId, refileConfirmationId, newClaimCaseId);
-  }
+  await consumeRefileConfirmations(db, input.pariwarId, refileConfirmationIds, newClaimCaseId);
 
   // (c) Flip the attempt overridden_separate → superseded by the NEW distinct claim.
   await db

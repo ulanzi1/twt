@@ -9,6 +9,8 @@
 // ⛔ a fixed district gate would refuse a pariwar-ceiling operator on a deceased with ⛔ no resolvable district
 // (`scopeContains` fails a `null` target closed before it reads the grant). A claim of another Pariwar resolves ⛔ no
 // district and ⛔ no row: the gate fails closed, or the writer 404s.
+// ⭐ Story 6.22f (H7) — the claim a FOUND-ALIVE hold keys on is ALWAYS gated at its district, even for a Pariwar-wide grant: only a
+// District Admin covering that district lets a new claim through (the writer refuses the helpline there).
 
 import { RefileConfirmationRequest, RefileConfirmationResponse } from '@twt/contracts';
 import { claim, ids, member as memberDomain, rbac } from '@twt/domain';
@@ -21,7 +23,8 @@ import { UnauthorizedError } from '../../http-errors.js';
 import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js';
 import { requireAdminSession } from '../auth/shared/session-guard.js';
 import { loadActorGrants, requirePermissionHook } from '../rbac/index.js';
-import { REFILE_CONFIRM_KEY, createRefileConfirmationHandlers } from './claims.refile-confirmation.handlers.js';
+import { createRefileConfirmationHandlers } from './claims.refile-confirmation.handlers.js';
+import { REFILE_CONFIRM_KEY } from './refile-confirmation-via.js';
 
 const TAG = 'claim-refile-confirmation';
 
@@ -35,6 +38,11 @@ function resolveRefileScope(): preHandlerHookHandler {
     if (!scopeTx || !actorId) throw new UnauthorizedError('Authentication required', 'auth.session_required');
     const grants = request.scopeGrants ?? (await loadActorGrants(scopeTx, actorId));
     request.scopeGrants = grants;
+    const { claimCaseId } = request.params as { claimCaseId: string };
+    const pariwarId = ids.pariwarId(scopeTx.pariwarId);
+    const claimRow = await claim.getClaimCase(scopeTx.tx, pariwarId, ids.claimId(claimCaseId));
+    const hold = claimRow ? await claim.readFoundAliveHold(scopeTx.tx, pariwarId, claimRow.deceasedMemberId) : null;
+    const foundAlive = claimRow !== undefined && hold?.foundClaimCaseId === claimRow.claimCaseId;
     // ⚠ ONLY a grant whose role carries the key, at its OWN scope, may choose the target (the 6.18 queue's lesson).
     const broad = grants.some(
       (g) =>
@@ -42,15 +50,12 @@ function resolveRefileScope(): preHandlerHookHandler {
         (g.scopeDimension === 'pariwar' || g.scopeDimension === 'global') &&
         rbac.hasPermission([g], REFILE_CONFIRM_KEY, { dimension: g.scopeDimension, value: g.scopeValue, pariwarId: g.pariwarId }),
     );
-    if (broad) {
-      request.refileConfirmationScope = { dimension: 'pariwar', value: scopeTx.pariwarId };
+    if (broad && !foundAlive) {
+      request.refileConfirmationScope = { dimension: 'pariwar', value: scopeTx.pariwarId, foundAlive };
       return;
     }
-    const { claimCaseId } = request.params as { claimCaseId: string };
-    const pariwarId = ids.pariwarId(scopeTx.pariwarId);
-    const claimRow = await claim.getClaimCase(scopeTx.tx, pariwarId, ids.claimId(claimCaseId));
     const posting = claimRow ? await memberDomain.getMemberPostingLatest(scopeTx.tx, pariwarId, claimRow.deceasedMemberId) : null;
-    request.refileConfirmationScope = { dimension: 'district', value: posting?.district ?? null };
+    request.refileConfirmationScope = { dimension: 'district', value: posting?.district ?? null, foundAlive };
   };
 }
 

@@ -10,24 +10,26 @@
 // CATEGORY (no response reached the correction) — ⛔ no case-specific note or date from the closed claim is shown.
 // Clarified 2026-10-02 (code review, Decision 2) — this comment previously said "no reason," which overstated what's
 // withheld; the copy was human-reviewed and accepted as written (commit `45449354`).
+// ⭐ Story 6.22f (DL7) — the `held` variant (the wizard's 409 only): a District Admin must check the claim first; it gives ⛔ reason.
 // Accessibility (family 13): the message is ONE labelled container (`accessible={true}`) and is ANNOUNCED on arrival;
 // both buttons have real handlers.
 
 import { useEffect } from 'react'
 
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Button, H2, Paragraph, YStack } from 'tamagui'
 
 import { CallHelplineCTA } from '../../components/common/CallHelplineCTA'
 import { announce } from '../../lib/announce'
 import { useClaimT } from '../../lib/claim-i18n'
-import { REFILE_HELPLINE_COPY } from '../../lib/refile-helpline-copy'
+import { refileCopyFor } from '../../lib/refile-helpline-copy'
 
 export default function RefileHelplineScreen(): React.ReactElement {
   const t = useClaimT()
   const router = useRouter()
-  const title = t(REFILE_HELPLINE_COPY.title)
-  const body = t(REFILE_HELPLINE_COPY.body)
+  const copy = refileCopyFor(useLocalSearchParams<{ variant?: string }>().variant)
+  const title = t(copy.title)
+  const body = t(copy.body)
 
   useEffect(() => {
     announce(`${title}. ${body}`)
@@ -39,9 +41,9 @@ export default function RefileHelplineScreen(): React.ReactElement {
         <H2>{title}</H2>
         <Paragraph>{body}</Paragraph>
       </YStack>
-      <CallHelplineCTA label={t(REFILE_HELPLINE_COPY.call)} chromeless={false} theme="accent" height={56} />
-      <Button chromeless accessibilityLabel={t(REFILE_HELPLINE_COPY.back)} onPress={() => router.replace('/(tabs)')}>
-        {t(REFILE_HELPLINE_COPY.back)}
+      <CallHelplineCTA label={t(copy.call)} chromeless={false} theme="accent" height={56} />
+      <Button chromeless accessibilityLabel={t(copy.back)} onPress={() => router.replace('/(tabs)')}>
+        {t(copy.back)}
       </Button>
     </YStack>
   )

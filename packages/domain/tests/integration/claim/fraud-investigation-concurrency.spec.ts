@@ -6,9 +6,9 @@
 //   AC6 (b) — the claim's `appeal:` key is built from the DB ROW's id (TR11): held under the lower-case id, a finding sent
 //             with the UPPER-case id still waits — and, while it waits, it holds ⛔ the claim row (the keys come BEFORE the
 //             row — AC5's 40P01 order, proven with a NOWAIT probe rather than a timing race).
-//   AC6 (c) — a SECOND INTAKE racing an uncommitted finding waits on the intake key and then MINTS a new standing claim —
-//             ⛔ never absorbed into the claim the finding closed (`tryConverge` (3b) / (3c) takes ⛔ claim-row lock, so
-//             without the finding's intake key it would converge into it).
+//   AC6 (c) — a SECOND INTAKE racing an uncommitted finding waits on the intake key — ⛔ never absorbed into the claim the finding
+//             closed (`tryConverge` (3b) / (3c) takes ⛔ claim-row lock, so without the finding's intake key it would converge into
+//             it). ⭐ FLIPPED by Story 6.22f (AC9, TR7): it is then HELD (`-478` Q8 (c) B), ⛔ minted; the other order mints.
 //   AC5     — the finding and an appeal writer (`initiateAppeal`) on ONE claim, both orders: one waits, ⛔ 40P01; finding
 //             first ⇒ the appeal is REFUSED by its own state guard; appeal first ⇒ the finding closes the claim AND its
 //             journey.
@@ -28,6 +28,7 @@ import {
   AppealNotDeniedError,
   FraudFlagOpenError,
   FraudInvestigationRefusedError,
+  RefileRequiresConfirmationError,
   closeFraudFlagAsDeathConfirmed,
   flagClaimForFraudInvestigation,
   initiateAppeal,
@@ -231,9 +232,21 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the finding\'s lock order (two con
     await b.commit();
   });
 
-  it('AC6 (c) — a SECOND INTAKE racing an uncommitted finding waits, then MINTS a new standing claim — ⛔ absorbed into the closed one', { timeout: TIMEOUT }, async () => {
+  it('⭐ AC6 (c), flipped by 6.22f AC9 — a SECOND INTAKE racing an uncommitted INNOCENT finding waits, then is HELD: ⛔ absorbed, ⛔ claim, ⛔ attempt, ⛔ event', { timeout: TIMEOUT }, async () => {
     const pid = freshPariwar();
     const { cid, mid } = await flaggedClaim(pid);
+    const written = () =>
+      onOwnTx(pid, async (c) =>
+        (
+          await c.query(
+            `SELECT (SELECT count(*) FROM claims WHERE deceased_member_id = $1)::int AS claims,
+                    (SELECT count(*) FROM intake_attempts WHERE deceased_member_id = $1)::int AS attempts,
+                    (SELECT count(*) FROM events_log WHERE event_type = 'claim.intake_initiated')::int AS intakes`,
+            [mid],
+          )
+        ).rows[0],
+      );
+    const before = await written();
     const a = await openTx(pid);
     await find(a.client, pid, cid); // holds the intake key, uncommitted
     const b = await openTx(pid);
@@ -246,14 +259,38 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the finding\'s lock order (two con
     await waitUntilBlocked(b.backendPid);
     await a.commit();
     const out = await intake;
+    expect(out.ok).toBe(false);
+    const refusal = (out as { error: unknown }).error;
+    expect(refusal).toBeInstanceOf(RefileRequiresConfirmationError);
+    expect(refusal).toMatchObject({ reason: 'member_found_alive', closedClaimCaseId: cid.toLowerCase() });
+    await b.commit(); // ⭐ COMMITTED, ⛔ rolled back — so "nothing written" is the guard's doing.
+    expect(await written()).toEqual(before);
+    expect(await stateOf(pid, cid)).toBe('closed');
+  });
+
+  it('6.22f AC9 — the other order: an INTAKE first, uncommitted; the finding waits, then releases ONLY its own claim — the new one stands', { timeout: TIMEOUT }, async () => {
+    const pid = freshPariwar();
+    // The flagged claim is DENIED, so it is ⛔ a convergence candidate and the second intake mints.
+    const { cid, mid } = await flaggedClaim(pid, 'denied');
+    const a = await openTx(pid);
+    const minted = await tryConverge(a.client, {
+      pariwarId: pid, deceasedMemberId: toMemberId(mid), intakeChannel: 'member_app', actor: 'member',
+      claimantActorId: null, trigger: 'test_intake', actorId: null, auditId: randomUUID(),
+    });
+    expect(minted.minted).toBe(true);
+    const b = await openTx(pid);
+    const finding = settle(find(b.client, pid, cid));
+    await waitUntilBlocked(b.backendPid);
+    await a.commit();
+    const out = await finding;
     if (!out.ok) {
       await b.rollback();
       throw out.error;
     }
     await b.commit();
-    expect(out.value.minted).toBe(true);
-    expect(out.value.claimCaseId.toLowerCase()).not.toBe(cid.toLowerCase());
-    expect(await stateOf(pid, cid)).toBe('closed');
+    expect(out.value.close).toEqual({ closed: true });
+    expect(out.value.otherStandingClaims.map((r) => r.claimCaseId.toLowerCase())).toEqual([minted.claimCaseId.toLowerCase()]);
+    expect(await stateOf(pid, minted.claimCaseId)).toBe('intake_converged');
   });
 
   it('AC5 — finding FIRST, then the appeal writer: the appeal waits, ⛔ 40P01, and is REFUSED by its own state guard', { timeout: TIMEOUT }, async () => {

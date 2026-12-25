@@ -70,6 +70,8 @@ export {
   MEMORIAL_FIELD_CLASS,
   // Story 6.22 (DL1 / DL15) — the fraud investigation's flag and finding notes.
   CLAIM_FRAUD_INVESTIGATION_FIELD_CLASS,
+  // Story 6.22f (H3) — a re-file confirmation's note (relocated from the API for the erasure).
+  CLAIM_REFILE_CONFIRMATION_FIELD_CLASS,
   FRAUD_REGISTER_BAN_FIELD_CLASS,
   // Story 6.39 (DL1 / DL14) — the membership check's optional staff note.
   CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS,

@@ -19,7 +19,7 @@ import { CLAIM_CORRECTION_MARK_FIELD_CLASS } from './correction-chase-crypto.js'
 
 export const CLAIM_CORRECTION_CLOSURE_FIELD_CLASS = 'claim_correction_closure';
 export const CLAIM_CORRECTION_DIRECTION_FIELD_CLASS = 'claim_correction_direction';
-export const CLAIM_REFILE_CONFIRMATION_FIELD_CLASS = 'claim_refile_confirmation';
+export const CLAIM_REFILE_CONFIRMATION_FIELD_CLASS = encryption.CLAIM_REFILE_CONFIRMATION_FIELD_CLASS;
 export const CLAIM_CLOSURE_LETTER_FIELD_CLASS = 'claim_closure_letter';
 
 export type ClosureFieldClass =

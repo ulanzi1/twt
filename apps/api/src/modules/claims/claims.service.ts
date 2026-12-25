@@ -35,7 +35,7 @@
 // (ClaimStreamConcurrencyError → return the existing claim), though the advisory lock
 // means it should never be reached in practice.
 
-import { CLAIM_INTAKE_REFUSED_CODE, REFILE_REQUIRES_CONFIRMATION_CODE } from '@twt/contracts';
+import { CLAIM_INTAKE_REFUSED_CODE, REFILE_HOLD_REASON_MEMBER, REFILE_HOLD_REASON_STAFF, REFILE_REQUIRES_CONFIRMATION_CODE } from '@twt/contracts';
 import { claim, ids, nominee as nomineeDomain, schema } from '@twt/domain';
 import type pg from 'pg';
 
@@ -292,9 +292,25 @@ export interface IntakeAttribution {
  * CLOSED claim's id (the family's own claim — the helpline's confirmation card records against it). ⛔ Never a reason
  * or a note. Mapped at the three mint handlers: the member app, the helpline (both through `initiateIntake`) and the
  * convergence override. A no-op for any other error.
+ *
+ * ⭐ Story 6.22f (H8, N9) — the FOUND-ALIVE hold answers the SAME code against the found claim, with a `reason` and words of its own.
+ * `revealReason` is TRUE on the STAFF routes only (`member_found_alive`); the member route says `district_admin_check` — the filer's phone is
+ * ⛔ never told, in the details or the message, that the member was found alive.
  */
-export function translateRefileRequiresConfirmation(err: unknown): void {
+export function translateRefileRequiresConfirmation(err: unknown, opts: { readonly revealReason: boolean }): void {
   if (err instanceof claim.RefileRequiresConfirmationError) {
+    if (err.reason === 'member_found_alive') {
+      throw new ConflictError(
+        opts.revealReason
+          ? 'The member was found alive after an earlier claim — a District Admin must let a new claim through before it can be filed'
+          : 'A District Admin must check this claim before it can be filed',
+        REFILE_REQUIRES_CONFIRMATION_CODE,
+        {
+          closed_claim_case_id: err.closedClaimCaseId.toLowerCase(),
+          reason: opts.revealReason ? REFILE_HOLD_REASON_STAFF : REFILE_HOLD_REASON_MEMBER,
+        },
+      );
+    }
     throw new ConflictError(
       'This claim was closed because the family did not respond — a new claim needs a re-file confirmation recorded by the District Admin or the helpline',
       // Code review patch (2026-10-02): the contracts package's canonical constant, ⛔ a literal — the mobile
@@ -332,7 +348,7 @@ export async function initiateIntake(
     auditId: string;
     /** Channel + attribution overrides (Story 6.3). Defaults to member-app (Story 6.2). */
     attribution?: Partial<IntakeAttribution>;
-    /** Story 6.38 (DL8) — put the claim door's refusal REASON on the 409's wire. ⭐ The helpline route ONLY. */
+    /** Story 6.38 (DL8) — put the claim door's refusal REASON (and, 6.22f H8, the hold's) on the 409's wire. ⭐ The helpline route ONLY. */
     revealRefusalReason?: boolean;
   },
 ): Promise<IntakeOutcome> {
@@ -371,7 +387,8 @@ export async function initiateIntake(
     // ⭐ Story 6.19c (AC15, D19) — the death's most recent terminal claim was CLOSED for no response and ⛔ no re-file
     // confirmation waits: a 409, ⛔ never a 500 — at BOTH callers (the member app and the helpline) through this one
     // core. The member app routes it to the calm "please call the helpline" state; the helpline's card records one.
-    translateRefileRequiresConfirmation(err);
+    // ⭐ Story 6.22f — or the member was found alive on an earlier claim; the reason on the helpline's wire only.
+    translateRefileRequiresConfirmation(err, { revealReason: input.revealRefusalReason === true });
     // ⭐ Story 6.38 (DL8) — the claim door refused (⛔ a member at the first report): a 409 at BOTH callers, the reason on
     // the helpline's wire only.
     translateClaimIntakeRefused(err, { withReason: input.revealRefusalReason === true });

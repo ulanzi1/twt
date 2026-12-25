@@ -6,7 +6,8 @@
 //                                    Super Admin's decision, the closure-notice OUTBOX (`-273` §5) and the people
 //                                    owed a closure letter (`-274` 2).
 //   · `claim_correction_directions` — the Super Admin's directions to a named admin, and their responses (D18).
-//   · `claim_refile_confirmations`  — a person's recorded confirmation that a closed claim may be filed again (D19).
+//   · `claim_refile_confirmations`  — a person's recorded confirmation that a closed claim may be filed again (D19); and a District
+//                                    Admin's release of ONE new claim for a member found alive (Story 6.22f, 0251).
 //   · `claim_closure_letters`       — the posted closure letters, ONE per person per closure (`-274` 2).
 //   · `claim_correction_no_correction_records` — the District Admin's "no correction needed" record (D27; 0136).
 //
@@ -20,9 +21,11 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, date, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { piiColumn } from '../encryption/column.js';
-import type { ClaimId, MemberId, PariwarId, TrusteeDecisionId } from '../ids/index.js';
+import { CLAIM_REFILE_CONFIRMATION_FIELD_CLASS } from '../encryption/field-classes.js';
+import type { ClaimFraudInvestigationStepId, ClaimId, MemberId, PariwarId, TrusteeDecisionId } from '../ids/index.js';
 import { claims } from './claims.js';
 import { claimCorrectionMarks, claimCorrectionRuns } from './claim_correction_chase.js';
+import { claimFraudInvestigationSteps } from './claim_fraud_investigation_steps.js';
 import { claimStateTrusteeDecisions } from './claim_state_trustee_decisions.js';
 
 // ── The vocabularies (⚠ LOCKSTEP with the migrations' CHECKs) ──────────────────────────────────────────────────
@@ -194,7 +197,7 @@ export const claimCorrectionDirections = pgTable(
 
 export type ClaimCorrectionDirectionRow = typeof claimCorrectionDirections.$inferSelect;
 
-// ── claim_refile_confirmations (0133) ──────────────────────────────────────────────────────────────────────────
+// ── claim_refile_confirmations (0133; 0251 — the found-alive arm) ──────────────────────────────────────────────────────────────────────────
 
 export const claimRefileConfirmations = pgTable(
   'claim_refile_confirmations',
@@ -206,13 +209,16 @@ export const claimRefileConfirmations = pgTable(
       .notNull()
       .$type<ClaimId>()
       .references(() => claims.claimCaseId, { onDelete: 'cascade' }),
-    closureId: uuid('closure_id')
-      .notNull()
-      .references(() => claimCorrectionClosures.closureId, { onDelete: 'cascade' }),
+    /** The `closed` closures row the guard keyed on — NULL on a found-alive release (0251: EXACTLY one of the two keys). */
+    closureId: uuid('closure_id').references(() => claimCorrectionClosures.closureId, { onDelete: 'cascade' }),
+    /** ⭐ Story 6.22f (H3) — the `found_innocent` step this release answers; NULL on a 6.19c confirmation. */
+    foundStepId: uuid('found_step_id')
+      .$type<ClaimFraudInvestigationStepId>()
+      .references(() => claimFraudInvestigationSteps.stepId, { onDelete: 'cascade' }),
     via: text('via').notNull().$type<RefileConfirmationVia>(),
     confirmedByActor: text('confirmed_by_actor').notNull(),
     confirmedByDisplay: text('confirmed_by_display').notNull(),
-    noteCiphertext: piiColumn(1, 'claim_refile_confirmation')('note_ciphertext').notNull(),
+    noteCiphertext: piiColumn(1, CLAIM_REFILE_CONFIRMATION_FIELD_CLASS)('note_ciphertext').notNull(),
     consumedByClaimCaseId: uuid('consumed_by_claim_case_id')
       .$type<ClaimId>()
       .references(() => claims.claimCaseId, { onDelete: 'cascade' }),
@@ -220,11 +226,16 @@ export const claimRefileConfirmations = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().default(sql`clock_timestamp()`),
   },
   (t) => [
-    uniqueIndex('claim_refile_confirmations_one_open_per_claim_uq')
+    // 0251 (H3) — one OPEN row per claim PER ARM.
+    uniqueIndex('claim_refile_confirmations_one_open_closure_uq')
       .on(t.closedClaimCaseId)
-      .where(sql`"consumed_at" IS NULL`),
+      .where(sql`"consumed_at" IS NULL AND "closure_id" IS NOT NULL`),
+    uniqueIndex('claim_refile_confirmations_one_open_found_uq')
+      .on(t.closedClaimCaseId)
+      .where(sql`"consumed_at" IS NULL AND "found_step_id" IS NOT NULL`),
     index('claim_refile_confirmations_pariwar_member_idx').on(t.pariwarId, t.deceasedMemberId),
     check('claim_refile_confirmations_via_check', sql`${t.via} IN ('district_admin', 'helpline')`),
+    check('claim_refile_confirmations_one_key_check', sql`(${t.closureId} IS NULL) <> (${t.foundStepId} IS NULL)`),
   ],
 );
 

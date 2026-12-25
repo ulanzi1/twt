@@ -203,8 +203,14 @@ export const FraudInvestigationResponse = z
         can_reopen: z.boolean(),
         /** Why a holder of the finding key may ⛔ open a CLOSED doubt again; `null` ⇒ they may, or it does ⛔ apply. */
         reopen_blocked: z.enum(['reopener_is_closer', 'already_reopened']).nullable(),
+        /** ⭐ Story 6.22f (H6) — the viewer may let ONE new claim through: the hold keys on THIS claim, and they are a District Admin of its
+         *  district (⛔ the helpline, ⛔ a Super Admin). ⛔ Says nothing about a release already waiting (`refile_hold`). */
+        can_release_hold: z.boolean(),
       })
       .strict(),
+    /** ⭐ Story 6.22f (H1) — this claim holds every new claim for its member (found alive and innocent on it, latest); `null` ⇒ it does ⛔.
+     *  `open_confirmation` — a release is recorded and ⛔ used yet: the next claim goes through. */
+    refile_hold: z.object({ open_confirmation: z.boolean() }).strict().nullable(),
   })
   .strict();
 export type FraudInvestigationResponse = z.output<typeof FraudInvestigationResponse>;

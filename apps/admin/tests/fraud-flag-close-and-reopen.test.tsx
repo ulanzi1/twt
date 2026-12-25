@@ -57,7 +57,8 @@ function investigation(steps: Step[], viewer: Partial<FraudInvestigationResponse
     claim_case_id: CLAIM,
     claim_state: 'verifier_review',
     steps,
-    viewer: { can_record_finding: false, is_flagger: false, can_close_flag: false, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null, ...viewer },
+    viewer: { can_record_finding: false, is_flagger: false, can_close_flag: false, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null, can_release_hold: false, ...viewer },
+    refile_hold: null,
   };
 }
 

@@ -1401,6 +1401,27 @@ export const fraudInvestigationEn = {
       'fraud_investigation.claim_not_awaiting_approval': 'This claim is no longer waiting for approval, so the doubt cannot be opened again.',
     } as Record<string, string>,
   },
+  // ⭐ Story 6.22f (DL7) — the hold on a new claim, on the claim the member was found alive on. `intro` and `submit` are APPROVED word for word
+  // (`2026-12-25-635`); the rest is the author's staff copy.
+  release: {
+    intro: 'The member was found alive on this claim. A new claim for them cannot be filed until you let it through.',
+    noteLabel: 'Why should a new claim be allowed? (required)',
+    submit: 'Let one new claim through',
+    submitting: 'Recording…',
+    incomplete: 'Write why a new claim should be allowed.',
+    done: 'Recorded: one new claim can now be filed for this member.',
+    waiting: 'One new claim has been let through. It has not been filed yet.',
+    generic: 'This could not be recorded just now. Reload the page to see whether a new claim has been let through.',
+    refusal: {
+      'refile_confirmation.already_confirmed': 'One new claim has already been let through and not filed yet.',
+      'refile_confirmation.not_most_recent': 'The member has since been found alive on a later claim. Let the new claim through there.',
+      'refile_confirmation.district_admin_only': 'Only a District Admin for this district can let a new claim through.',
+      'refile_confirmation.role_not_recordable': 'Only a District Admin for this district can let a new claim through.',
+      'refile_confirmation.not_closed': 'This claim does not hold a new claim back. Reload the page.',
+      'refile_confirmation.not_found': 'This claim could not be found.',
+      'admin.display_name_missing': 'Your account has no display name yet, so it cannot record this. Ask the Super Admin.',
+    } as Record<string, string>,
+  },
   // Shared by the close and the re-open (each form looks in its own words first).
   stepRefusal: {
     'fraud_investigation.not_flagged': 'This claim has not been flagged.',
@@ -1491,5 +1512,12 @@ export const fraudInvestigationEn = {
     reopenedOn: 'opened again on',
     filedOn: 'claim filed on',
     open: 'Open the claim',
+    // Story 6.22f (H6) — a claim whose finding is recorded has left this list; the helpline passes on its id.
+    byId: {
+      label: 'Open a claim by its id',
+      help: 'Use this when the helpline gives you a claim id — for example, to let a new claim through.',
+      invalid: 'That is not a claim id. Check it and try again.',
+      submit: 'Open',
+    },
   },
 } as const;

@@ -61,7 +61,7 @@ vi.mock('../src/api/client.js', async () => {
 const mocked = vi.mocked(api);
 
 const viewer = (over: Partial<FraudInvestigationResponse['viewer']> = {}): FraudInvestigationResponse['viewer'] => ({
-  can_record_finding: false, is_flagger: false, can_close_flag: false, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null, ...over,
+  can_record_finding: false, is_flagger: false, can_close_flag: false, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null, can_release_hold: false, ...over,
 });
 
 function investigation(over: Partial<FraudInvestigationResponse> = {}): FraudInvestigationResponse {
@@ -70,6 +70,7 @@ function investigation(over: Partial<FraudInvestigationResponse> = {}): FraudInv
     claim_state: 'verifier_review',
     steps: [{ step: 'flagged', actor_display: 'Hema (Helpline)', acted_at: AT, alive_confirmation: null, note: { state: 'readable', value: 'Caller says she met him today.' } }],
     viewer: viewer({ can_record_finding: true, is_flagger: false }),
+    refile_hold: null,
     ...over,
   };
 }

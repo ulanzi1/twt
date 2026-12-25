@@ -234,6 +234,11 @@ export const correctionClosureEn = {
     note: 'The confirmation (required)',
     submit: 'Record the confirmation',
     recorded: 'Confirmation recorded — you can file the claim now.',
+    // ⭐ Story 6.22f (DL7) — the member was found alive after an earlier claim: text only, ⛔ form (a District Admin's act). `heldBody` is
+    // APPROVED word for word (`2026-12-25-635`).
+    heldHeading: 'This claim cannot be filed yet',
+    heldBody: (claimId: string) =>
+      `A District Admin must let this claim through before it can be filed — the member was found alive after an earlier claim. Give them this claim id: ${claimId}.`,
   },
   /** `-273` §7 — the highlight on a Super Admin approval made without a current passing name check. */
   highlight: {

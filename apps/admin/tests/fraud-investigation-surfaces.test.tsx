@@ -139,6 +139,28 @@ describe('the work-list view', () => {
     expect(other).not.toHaveTextContent(t.workList.reopenedOn);
   });
 
+  it('⭐ Story 6.22f (H6) — a claim that LEFT the list is opened by the id the helpline passes on (pasted with spaces, any case); ⛔ a non-id; ⛔ to someone the list refuses', async () => {
+    getOpenFraudInvestigations.mockResolvedValueOnce({ items: [] });
+    const first = renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    await screen.findByTestId('fraud-investigations-empty');
+    const input = screen.getByLabelText(t.workList.byId.label);
+    fireEvent.change(input, { target: { value: 'claim 12' } });
+    fireEvent.click(screen.getByTestId('fraud-investigations-by-id-submit'));
+    expect(screen.getByRole('alert')).toHaveTextContent(t.workList.byId.invalid);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: `  ${B.toUpperCase()} ` } });
+    fireEvent.click(screen.getByTestId('fraud-investigations-by-id-submit'));
+    expect(navigate).toHaveBeenCalledWith({ to: '/p/$pariwarId/claims/$claimCaseId/verify', params: { pariwarId: PARIWAR, claimCaseId: B } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    first.unmount();
+
+    getOpenFraudInvestigations.mockRejectedValueOnce(new ApiError(403, 'auth.forbidden', 'x'));
+    renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);
+    await screen.findByTestId('fraud-investigations-forbidden');
+    expect(screen.queryByTestId('fraud-investigations-by-id')).toBeNull();
+  });
+
   it('⭐ a 401 sends the admin to sign-in, asking to come BACK to this list (the `next` the sign-in now follows)', async () => {
     getOpenFraudInvestigations.mockRejectedValue(new ApiError(401, 'auth.unauthorized', 'x'));
     renderWithClient(<FraudInvestigationsView pariwarId={PARIWAR} />);

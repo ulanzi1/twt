@@ -216,3 +216,9 @@ export const FIELD_WORKER_LOGIN_FIELD_CLASS = 'field_worker_login';
  * only the story's own text. A caller can NEVER pass a Pariwar into this hash: the helpers (`field-worker-login.ts`) set it inside.
  */
 export const FIELD_WORKER_LOGIN_NAMESPACE = '00000000-0000-0000-0000-000000000002';
+
+/**
+ * ⭐ Story 6.22f (H3, AC10) — a re-file confirmation's NOTE (`claim_refile_confirmations.note_ciphertext`). 6.19c declared the value in the
+ * API; it moves HERE because the erasure (`member/anonymize.ts`) now replaces the note under the same class. ⛔ Never re-declare it.
+ */
+export const CLAIM_REFILE_CONFIRMATION_FIELD_CLASS = 'claim_refile_confirmation';

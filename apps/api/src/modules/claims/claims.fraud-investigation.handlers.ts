@@ -48,6 +48,7 @@ import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { geoTreeResolverForRequest, loadActorGrants } from '../rbac/index.js';
 import { decryptFraudInvestigationNote, encryptFraudInvestigationNote } from './fraud-investigation-crypto.js';
+import { refileConfirmationVia } from './refile-confirmation-via.js';
 
 /** The flag + the helpline's per-member list — PARIWAR dimension (the operator is ⛔ district-scoped). */
 export const FRAUD_FLAG_KEY = 'claim.flag_fraud';
@@ -443,6 +444,18 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
             ? ('reopener_is_closer' as const)
             : null;
 
+      // ⭐ H1, H6 — is THIS the claim the member's found-alive hold keys on? Then a District Admin of its district may let one new claim through.
+      const hold = status === 'found' ? await claimDomain.readFoundAliveHold(scopeTx.tx, pariwarId, claimRow.deceasedMemberId) : null;
+      const isHoldClaim = hold !== null && hold.foundClaimCaseId === claimRow.claimCaseId;
+      const canReleaseHold =
+        isHoldClaim &&
+        refileConfirmationVia(
+          request.scopeGrants ?? (await loadActorGrants(scopeTx, actorId)),
+          { dimension: 'district', value: district, foundAlive: true },
+          scopeTx.pariwarId,
+          { resolver: geoTreeResolverForRequest(request) },
+        ) === 'district_admin';
+
       const views = await Promise.all(
         steps.map(async (s) => ({
           step: s.step,
@@ -477,7 +490,9 @@ export function createFraudInvestigationHandlers(deps: AppDeps) {
           is_reopener: isReopener,
           can_reopen: reopenable && reopenBlocked === null,
           reopen_blocked: reopenBlocked,
+          can_release_hold: canReleaseHold,
         },
+        refile_hold: isHoldClaim ? { open_confirmation: hold.confirmationId !== null } : null,
       };
     },
 

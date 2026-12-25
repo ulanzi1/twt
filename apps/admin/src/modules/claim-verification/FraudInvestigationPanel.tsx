@@ -20,6 +20,7 @@
 //
 // ⭐ Story 6.22f — two more acts, each its own form (`FraudFlagStepForm`): CLOSE the flag as "the death is real", and open the doubt
 // again ONCE. A close is ⛔ a finding: the finding form stays for another District Admin (DL11). Only one act runs at a time.
+// And once the member is found innocent here, the release of the hold on a new claim (`RefileHoldRelease`, H6).
 
 import { FRAUD_FINDING_STEP_UP_CONTEXT, type FraudFindingResponse, type FraudInvestigationNote } from '@twt/contracts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -32,6 +33,7 @@ import { holdOnce, needsStepUp, StepUpPanel, type PendingWrite } from '../workpl
 import { formatIstDate } from '../identity-checks/format.js';
 import { FraudFlagStepForm } from './FraudFlagStepForm.js';
 import { formatIst } from './NomineeDeclarationPanel.js';
+import { RefileHoldRelease } from './RefileHoldRelease.js';
 import { fraudInvestigationEn as t, verifierConsoleEn } from './i18n-en.js';
 
 const OUTCOMES = ['innocent', 'guilty'] as const;
@@ -106,13 +108,15 @@ export function FraudInvestigationPanel({ pariwarId, claimCaseId }: { pariwarId:
   const statusRef = useRef<HTMLParagraphElement>(null);
   // Story 6.22f — what the last close / re-open did, in words; and whether one of them is in flight or held.
   const [stepDone, setStepDone] = useState<string | null>(null);
+  // … and the last release of the hold: it follows a finding, so it is the newer news.
+  const [releaseDone, setReleaseDone] = useState<string | null>(null);
   const [closeBusy, setCloseBusy] = useState(false);
   const [reopenBusy, setReopenBusy] = useState(false);
 
   // The form that held the focus unmounts on success: move focus to the line that says what happened (family 13 (d)).
   useEffect(() => {
-    if (result !== null || stepDone !== null) statusRef.current?.focus();
-  }, [result, stepDone]);
+    if (result !== null || stepDone !== null || releaseDone !== null) statusRef.current?.focus();
+  }, [result, stepDone, releaseDone]);
 
   const send = (body: FindingBody) => {
     idsRef.current ??= { stepId: newUuid(), findingId: newUuid() };
@@ -243,6 +247,13 @@ export function FraudInvestigationPanel({ pariwarId, claimCaseId }: { pariwarId:
               {data.viewer.reopen_blocked === 'reopener_is_closer' ? t.reopen.closerCannot : t.reopen.alreadyReopened}
             </p>
           ) : null}
+          <RefileHoldRelease
+            pariwarId={pariwarId}
+            claimCaseId={claimCaseId}
+            canRelease={data.viewer.can_release_hold}
+            waiting={data.refile_hold?.open_confirmation ?? false}
+            onDone={setReleaseDone}
+          />
           {data.viewer.can_record_finding && result === null ? (
             <fieldset className="flex flex-col gap-2 rounded border p-3" data-testid="fraud-finding-form" disabled={formLocked}>
               <legend className="font-semibold">{t.form.legend}</legend>
@@ -364,7 +375,7 @@ export function FraudInvestigationPanel({ pariwarId, claimCaseId }: { pariwarId:
       )}
       {/* Always mounted, so a screen reader hears the outcome when it lands (6.38 R4 P1); it takes focus on success (the form unmounts). */}
       <p role="status" tabIndex={-1} ref={statusRef} className="text-sm" data-testid="fraud-finding-status">
-        {result !== null ? resultWords(result) : (stepDone ?? '')}
+        {releaseDone ?? (result !== null ? resultWords(result) : (stepDone ?? ''))}
       </p>
     </section>
   );

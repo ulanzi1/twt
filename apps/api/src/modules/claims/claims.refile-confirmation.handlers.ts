@@ -6,13 +6,15 @@
 //     under: `district_admin` → `district_admin`, `helpline_operator` → `helpline`. ⛔ Any other role (a `super_admin`'s
 //     auto-derived key) records ⛔ no confirmation — `-254` names the District Admin or the helpline — 403
 //     `refile_confirmation.role_not_recordable`.
+//   · ⭐ Story 6.22f (H4, H7) — the SAME route lets one new claim through for a member FOUND ALIVE on this claim: a District Admin only
+//     (`-478` Q8 (c) B); the helpline ⇒ 409 `refile_confirmation.district_admin_only`. The WRITER decides which of the two it records.
 // The note is Tier-1 (`claim_refile_confirmation`); the audit line names the CLOSED claim and carries ⛔ no note.
 // ⭐ Story 6.24a (`-261` D4 B) keeps a suspicion refusal's new claim apart at the convergence candidate; the guard still
 // keys on the closures row, ⛔ never on `denied_no_appeal`, and FQ5's `closed` claim writes ⛔ no closures row (see
 // `refile-guard.ts`).
 
 import type { RefileConfirmationRequest, RefileConfirmationResponse } from '@twt/contracts';
-import { claim, rbac, schema } from '@twt/domain';
+import { claim, schema } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -21,8 +23,7 @@ import { geoTreeResolverForRequest, loadActorGrants } from '../rbac/index.js';
 import { contextOf } from './claims.correction-chase.handlers.js';
 import { actorDisplayOf, auditClaim, inWriteTx } from './claims.correction-closure.handlers.js';
 import { CLAIM_REFILE_CONFIRMATION_FIELD_CLASS, encryptClosureField } from './correction-closure-crypto.js';
-
-export const REFILE_CONFIRM_KEY = 'claim.confirm_refile';
+import { refileConfirmationVia } from './refile-confirmation-via.js';
 
 /** The confirmation's refusals — `refile_confirmation.<code>` (`not_found` → 404), ⭐ exhaustive. */
 function translateRefileError(err: unknown): never {
@@ -39,6 +40,11 @@ function translateRefileError(err: unknown): never {
         );
       case 'already_confirmed':
         throw new ConflictError('A re-file confirmation is already recorded and waiting to be used', 'refile_confirmation.already_confirmed');
+      case 'district_admin_only':
+        throw new ConflictError(
+          'The member was found alive on this claim — only a District Admin can let a new claim through',
+          'refile_confirmation.district_admin_only',
+        );
       default: {
         const unreachable: never = err.refusal;
         throw new ConflictError('The confirmation cannot be recorded', `refile_confirmation.${String(unreachable)}`);
@@ -54,16 +60,9 @@ export function createRefileConfirmationHandlers(deps: AppDeps) {
     async recordRefileConfirmation(request: FastifyRequest, reply: FastifyReply): Promise<RefileConfirmationResponse> {
       const ctx = contextOf(request);
       const body = request.body as RefileConfirmationRequest;
-      const target = request.refileConfirmationScope ?? { dimension: 'district' as const, value: null };
+      const target = request.refileConfirmationScope ?? { dimension: 'district' as const, value: null, foundAlive: false };
       const grants = request.scopeGrants ?? (await loadActorGrants(request.scopeTx!, ctx.actorId));
-      const role = rbac.matchingGrantRole(
-        grants,
-        REFILE_CONFIRM_KEY,
-        { dimension: target.dimension, value: target.value, pariwarId: ctx.pariwarIdStr },
-        { resolver: geoTreeResolverForRequest(request) },
-      );
-      const via: schema.RefileConfirmationVia | null =
-        role === 'district_admin' ? 'district_admin' : role === 'helpline_operator' ? 'helpline' : null;
+      const via = refileConfirmationVia(grants, target, ctx.pariwarIdStr, { resolver: geoTreeResolverForRequest(request) });
       if (via === null) {
         throw new ForbiddenError(
           'A re-file confirmation is recorded by a District Admin or the helpline',

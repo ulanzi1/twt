@@ -334,7 +334,7 @@ describe.skipIf(!hasDatabase)('the correction closure — migrations 0131–0135
     const frozen: Record<Table, readonly string[]> = {
       claim_correction_closures: ['closure_id', 'claim_case_id', 'pariwar_id', 'return_decision_id', 'origin', 'request_family_run_id', 'requested_by_actor', 'requested_by_display', 'request_note_ciphertext', 'requested_at', 'created_at'],
       claim_correction_directions: ['direction_id', 'closure_id', 'claim_case_id', 'directed_to_actor', 'directed_to_role', 'kind', 'text_ciphertext', 'created_by_actor', 'created_by_display', 'created_at'],
-      claim_refile_confirmations: ['confirmation_id', 'deceased_member_id', 'closed_claim_case_id', 'closure_id', 'via', 'confirmed_by_actor', 'confirmed_by_display', 'note_ciphertext', 'created_at'],
+      claim_refile_confirmations: ['confirmation_id', 'deceased_member_id', 'closed_claim_case_id', 'closure_id', 'found_step_id', 'via', 'confirmed_by_actor', 'confirmed_by_display', 'created_at'],
       claim_closure_letters: ['letter_id', 'closure_id', 'claim_case_id', 'person_key', 'posted_on', 'tracking_number_ciphertext', 'recorded_by_actor', 'recorded_by_display', 'created_at'],
     };
     for (const table of TABLES) {
@@ -475,7 +475,7 @@ describe.skipIf(!hasDatabase)('the correction closure — migrations 0131–0135
       const { client } = getTx();
       const s = await seedClosure(client, PARIWAR_A);
       const open = { ...validRow.claim_refile_confirmations(s), consumed_by_claim_case_id: null, consumed_at: null };
-      await expectPgError(client, () => insertRow(client, 'claim_refile_confirmations', open), UNIQUE('claim_refile_confirmations_one_open_per_claim_uq'));
+      await expectPgError(client, () => insertRow(client, 'claim_refile_confirmations', open), UNIQUE('claim_refile_confirmations_one_open_closure_uq'));
       await expectAccepted(client, () => insertRow(client, 'claim_refile_confirmations', validRow.claim_refile_confirmations(s)));
       await expectPgError(client, () => insertRow(client, 'claim_refile_confirmations', { ...open, via: 'member' }), CHECK('claim_refile_confirmations_via_check'));
       await expectPgError(
@@ -488,6 +488,25 @@ describe.skipIf(!hasDatabase)('the correction closure — migrations 0131–0135
         () => insertRow(client, 'claim_refile_confirmations', { ...validRow.claim_refile_confirmations(s), consumed_by_claim_case_id: s.closedClaim }),
         CHECK('claim_refile_confirmations_consumed_by_new_claim_check'),
       );
+    });
+
+    it('⭐ 0251 (Story 6.22f H3) — EXACTLY one key; ONE open row per claim PER ARM; the step is a foreign key', async () => {
+      const { client } = getTx();
+      const s = await seedClosure(client, PARIWAR_A);
+      const stepId = randomUUID();
+      await client.query(
+        `INSERT INTO claim_fraud_investigation_steps (step_id, claim_case_id, pariwar_id, deceased_member_id, step, note_ciphertext, actor_id, actor_display)
+         VALUES ($1, $2, $3, $4, 'flagged', 'enc:v1:n', 'op', 'Op')`,
+        [stepId, s.closedClaim, PARIWAR_A, randomUUID()],
+      );
+      const open = { ...validRow.claim_refile_confirmations(s), consumed_by_claim_case_id: null, consumed_at: null };
+      const found = { ...open, closure_id: null, found_step_id: stepId };
+      await expectPgError(client, () => insertRow(client, 'claim_refile_confirmations', { ...open, closure_id: null }), CHECK('claim_refile_confirmations_one_key_check'));
+      await expectPgError(client, () => insertRow(client, 'claim_refile_confirmations', { ...found, closure_id: s.closedClosureId }), CHECK('claim_refile_confirmations_one_key_check'));
+      await expectPgError(client, () => insertRow(client, 'claim_refile_confirmations', { ...found, found_step_id: randomUUID() }), FK('claim_refile_confirmations_found_step_id_fk'));
+      // The seeded OPEN closure-arm row does ⛔ stand in its way; a second found-arm one is refused.
+      expect((await insertRow(client, 'claim_refile_confirmations', found)).rowCount).toBe(1);
+      await expectPgError(client, () => insertRow(client, 'claim_refile_confirmations', found), UNIQUE('claim_refile_confirmations_one_open_found_uq'));
     });
 
     it('⭐ `-274` 2 — ONE closure letter per person per closure; the delivery is all-or-nothing and ⛔ before the posting', async () => {

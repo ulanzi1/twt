@@ -2,10 +2,12 @@
 // name, ⛔ a note. Each row opens the verifier console, where the finding is recorded (the console is entered by claim id, so
 // without this list a flag would reach no one). ⭐ Story 6.22f — a Pariwar Admin sees the few rows only they can settle (the one District
 // Admin raised the doubt). They do ⛔ hold the console's key (`can_open_console: false`), so the investigation opens in the row.
+// ⭐ Story 6.22f (H6) — and a claim is opened by the ID the helpline passes on: once the member is found alive the claim leaves this list, yet it
+// is where a District Admin lets a new claim through. Without the field the only way there is to type the address.
 
 import { useNavigate, useParams } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { ApiError } from '../api/client.js';
 import { useOpenFraudInvestigations, useSession } from '../api/hooks.js';
@@ -28,6 +30,56 @@ export function FraudInvestigationsRoute(): ReactElement {
   return <FraudInvestigationsView pariwarId={pariwarId} />;
 }
 
+const CLAIM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** ⛔ Check here that the claim exists or is the viewer's: the console's own read answers that. */
+function OpenClaimById({ pariwarId }: { pariwarId: string }): ReactElement {
+  const navigate = useNavigate();
+  const [value, setValue] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const id = useId();
+  return (
+    <form
+      className="mt-4 flex flex-col gap-1 rounded border p-3 text-sm"
+      data-testid="fraud-investigations-by-id"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const claimCaseId = value.trim().toLowerCase();
+        const ok = CLAIM_ID.test(claimCaseId);
+        setInvalid(!ok);
+        if (ok) void navigate({ to: '/p/$pariwarId/claims/$claimCaseId/verify', params: { pariwarId, claimCaseId } });
+      }}
+    >
+      <label htmlFor={`${id}-claim`} className="font-medium">
+        {t.byId.label}
+      </label>
+      <p id={`${id}-help`} className="text-xs">
+        {t.byId.help}
+      </p>
+      <div className="flex gap-2">
+        <input
+          id={`${id}-claim`}
+          className="w-96 rounded border px-2 py-1 font-mono text-xs"
+          autoComplete="off"
+          value={value}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? `${id}-help ${id}-invalid` : `${id}-help`}
+          onChange={(e) => setValue(e.target.value)}
+          data-testid="fraud-investigations-by-id-input"
+        />
+        <button type="submit" className="rounded border px-3 py-1" data-testid="fraud-investigations-by-id-submit">
+          {t.byId.submit}
+        </button>
+      </div>
+      {invalid ? (
+        <p role="alert" id={`${id}-invalid`} className="text-red-700">
+          {t.byId.invalid}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
 export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): ReactElement {
   const navigate = useNavigate();
   const list = useOpenFraudInvestigations(pariwarId);
@@ -42,6 +94,7 @@ export function FraudInvestigationsView({ pariwarId }: { pariwarId: string }): R
     <main className="mx-auto max-w-4xl p-4">
       <h1 className="text-lg font-semibold">{t.heading}</h1>
       <p className="mt-1 text-sm text-slate-600">{t.intro}</p>
+      {status === 403 ? null : <OpenClaimById pariwarId={pariwarId} />}
       {list.isLoading ? (
         <p role="status" data-testid="fraud-investigations-loading" className="mt-4 text-sm">
           {t.loading}

@@ -39,6 +39,7 @@ import {
   nomineeCorrections,
   claimDeathCertificateReviews,
   claimFraudInvestigationSteps,
+  claimRefileConfirmations,
   fraudRegisterBanSteps,
   claimMembershipChecks,
   claimFeeBankDates,
@@ -302,7 +303,9 @@ describe('anonymizeMember — field-level PII overwrite (DB-free)', () => {
     // ⭐ MOVED AGAIN by Story 6.22d (AC1): THIRTY-SIX tables, THIRTY-NINE statements. `fraud_register_ban_steps` — the ban
     // steps' reasons (Tier-1) — ONE statement keyed on the ban's ORIGIN subject (`fraud_register_bans.subject_member_id`).
     // ⭐ MOVED AGAIN by Story 3.20 (AC9; DL5 A): THIRTY-SEVEN tables, FORTY statements — `member_designations`' typed text → NULL.
-    expect(captured).toHaveLength(40); // Story 3.20 — 39 → 40: `member_designations`; Story 6.22d (AC1) — 38 → 39: the ban steps' reasons; Story 3.16 (DL7 (c)) — 37 → 38: the identity photos marked `erased`
+    // ⭐ MOVED AGAIN by Story 6.22f (H3, AC10): THIRTY-EIGHT tables, FORTY-ONE statements. `claim_refile_confirmations` — the note on letting a
+    // new claim through (Tier-1) — ONE statement keyed on `deceased_member_id` (⛔ inside the has-claims block).
+    expect(captured).toHaveLength(41); // Story 6.22f (H3) — 40 → 41: the re-file confirmations' notes; Story 3.20 — 39 → 40: `member_designations`; Story 6.22d (AC1) — 38 → 39: the ban steps' reasons; Story 3.16 (DL7 (c)) — 37 → 38: the identity photos marked `erased`
     const tables = captured.map((c) => c.table);
     for (const t of [
       memberIdentities,
@@ -324,6 +327,7 @@ describe('anonymizeMember — field-level PII overwrite (DB-free)', () => {
       claimDeathCertificateReviews,
       claimFraudInvestigationSteps, // Story 6.22 (DL15)
       fraudRegisterBanSteps, // Story 6.22d (AC1)
+      claimRefileConfirmations, // Story 6.22f (H3)
       claimMembershipChecks, // Story 6.39 (DL14)
       claimFeeBankDates, // Story 6.39a (AC11)
       memberIdentityValidations, // Story 3.13 (DL14)
@@ -353,7 +357,7 @@ describe('anonymizeMember — field-level PII overwrite (DB-free)', () => {
     expect(tables.filter((t) => t === dataExports)).toHaveLength(2);
     expect(tables.filter((t) => t === dataExportDeliveryGrants)).toHaveLength(2);
     expect(tables.filter((t) => t === memberModerationAppeals)).toHaveLength(2);
-    expect(new Set(tables).size).toBe(37); // Story 3.20 — 36 → 37: `member_designations`; Story 6.22d (AC1) — 35 → 36: `fraud_register_ban_steps`; Story 3.16 (DL7 (c)) — 34 → 35: `member_identity_documents`; Story 6.39a (AC11) — 33 → 34: `claim_fee_bank_dates`; Story 3.13 (DL14) — 32 → 33: `member_identity_validations`; Story 12.5b (QE8) — 31 → 32: `marketplace_partner_form_visits` (a DELETE); Story 12.5 (QE16) — 30 → 31: `marketplace_lead_handoffs`; Story 6.39 (DL14) — 29 → 30: `claim_membership_checks`; Story 6.22 (DL15) — 28 → 29: `claim_fraud_investigation_steps`; Story 6.32 (AC9) — 27 → 28: `claim_ground_inspection_answers`; Story 11b.4 (MA15) — 24 → 27: the three memorial tables; Story 6.36e (NE10) — 23 → 24: `member_nominee_links`; Story 6.36b (SW17) — 22 → 23: `member_known_people`; Story 6.36a (AC9) — 21 → 22: `workplace_requests`; Story 6.27d (PM17 d) — 20 → 21: `claim_ground_inspection_discrepancy_notes`; Story 6.27a (PM17) — 19 → 20: `claim_peer_mesh_reply_answers`
+    expect(new Set(tables).size).toBe(38); // Story 6.22f (H3) — 37 → 38: `claim_refile_confirmations`; Story 3.20 — 36 → 37: `member_designations`; Story 6.22d (AC1) — 35 → 36: `fraud_register_ban_steps`; Story 3.16 (DL7 (c)) — 34 → 35: `member_identity_documents`; Story 6.39a (AC11) — 33 → 34: `claim_fee_bank_dates`; Story 3.13 (DL14) — 32 → 33: `member_identity_validations`; Story 12.5b (QE8) — 31 → 32: `marketplace_partner_form_visits` (a DELETE); Story 12.5 (QE16) — 30 → 31: `marketplace_lead_handoffs`; Story 6.39 (DL14) — 29 → 30: `claim_membership_checks`; Story 6.22 (DL15) — 28 → 29: `claim_fraud_investigation_steps`; Story 6.32 (AC9) — 27 → 28: `claim_ground_inspection_answers`; Story 11b.4 (MA15) — 24 → 27: the three memorial tables; Story 6.36e (NE10) — 23 → 24: `member_nominee_links`; Story 6.36b (SW17) — 22 → 23: `member_known_people`; Story 6.36a (AC9) — 21 → 22: `workplace_requests`; Story 6.27d (PM17 d) — 20 → 21: `claim_ground_inspection_discrepancy_notes`; Story 6.27a (PM17) — 19 → 20: `claim_peer_mesh_reply_answers`
   });
 
   it('⭐ Story 6.26a (GI13): the inspection\'s date and time of death → sentinel, the date\'s blind index → NULL', async () => {
@@ -389,6 +393,14 @@ describe('anonymizeMember — field-level PII overwrite (DB-free)', () => {
     // supersession stamp are governance history (and the column grant covers ⛔ anything else but the stamp).
     expect(Object.keys(found[0]!.set)).toEqual(['noteCiphertext']);
     expect(typeof found[0]!.set.noteCiphertext).toBe('string');
+  });
+
+  it('⭐ Story 6.22f (H3, AC10): a re-file confirmation\'s note → sentinel in ONE statement — ONLY the note', async () => {
+    const { captured, pariwar } = await run();
+    const found = captured.filter((c) => c.table === claimRefileConfirmations);
+    expect(found).toHaveLength(1);
+    expect(Object.keys(found[0]!.set)).toEqual(['noteCiphertext']);
+    expect(await dec(found[0]!.set.noteCiphertext as string, pariwar, 'claim_refile_confirmation')).toBe(ANONYMIZED_SENTINEL);
   });
 
   it('⭐ Story 6.39a (AC11): the bank-date record\'s note → sentinel in ONE statement — ONLY the note (the bank date, the reason and the payment are kept)', async () => {
@@ -469,7 +481,7 @@ describe('anonymizeMember — field-level PII overwrite (DB-free)', () => {
     expect(captured.map((c) => c.table)).not.toContain(claimPeerMeshReplyAnswers); // Story 6.27a — ⛔ claims, ⛔ answers
     expect(captured.map((c) => c.table)).not.toContain(claimGroundInspectionDiscrepancyNotes); // Story 6.27d — ⛔ claims, ⛔ notes
     expect(captured.map((c) => c.table)).not.toContain(claimGroundInspectionAnswers); // Story 6.32 — ⛔ claims, ⛔ family answers
-    expect(captured).toHaveLength(36); // Story 3.20 — 35 → 36: `member_designations` (⛔ claim-scoped — keyed on the member); Story 6.22d — 34 → 35: the ban steps' reasons (⛔ claim-scoped — keyed on the origin subject); Story 3.16 — 33 → 34: the identity photos (⛔ claim-scoped — keyed on the member); Story 6.39a — 32 → 33: the bank-date record's note (⛔ claim-scoped — keyed on the member); Story 3.13 — 31 → 32: the identity check's note (⛔ claim-scoped — keyed on the member); Story 12.5b — 30 → 31: the partner-form visit records (⛔ claim-scoped — keyed on the member); Story 12.5 — 29 → 30: the lead handoffs (⛔ claim-scoped — keyed on the member); Story 6.39 — 28 → 29: the membership check's note (⛔ claim-scoped — keyed on the member); Story 6.22 — 27 → 28: the investigation steps (⛔ claim-scoped — keyed on the member); Story 11b.4 — 24 → 27: the memorial scrub is ⛔ claim-scoped; Story 6.36e — 23 → 24: `member_nominee_links`; Story 6.36b — 22 → 23: `member_known_people`; Story 6.36a — 21 → 22: `workplace_requests` (⛔ claim-scoped)
+    expect(captured).toHaveLength(37); // Story 6.22f — 36 → 37: the re-file confirmations' notes (⛔ claim-scoped — keyed on the member); Story 3.20 — 35 → 36: `member_designations` (⛔ claim-scoped — keyed on the member); Story 6.22d — 34 → 35: the ban steps' reasons (⛔ claim-scoped — keyed on the origin subject); Story 3.16 — 33 → 34: the identity photos (⛔ claim-scoped — keyed on the member); Story 6.39a — 32 → 33: the bank-date record's note (⛔ claim-scoped — keyed on the member); Story 3.13 — 31 → 32: the identity check's note (⛔ claim-scoped — keyed on the member); Story 12.5b — 30 → 31: the partner-form visit records (⛔ claim-scoped — keyed on the member); Story 12.5 — 29 → 30: the lead handoffs (⛔ claim-scoped — keyed on the member); Story 6.39 — 28 → 29: the membership check's note (⛔ claim-scoped — keyed on the member); Story 6.22 — 27 → 28: the investigation steps (⛔ claim-scoped — keyed on the member); Story 11b.4 — 24 → 27: the memorial scrub is ⛔ claim-scoped; Story 6.36e — 23 → 24: `member_nominee_links`; Story 6.36b — 22 → 23: `member_known_people`; Story 6.36a — 21 → 22: `workplace_requests` (⛔ claim-scoped)
   });
 
   it('⭐ Story 6.36a (AC9): the typed workplace → NULL and an open request → closed, in ONE statement, ONLY the member\'s rows', async () => {

@@ -24,7 +24,7 @@ import { useClaimT } from '../../lib/claim-i18n'
 import { useClaimMemberName } from '../../lib/use-claim-member-name'
 import { loadClaimDraft, saveClaimDraft } from '../../lib/claim-draft'
 import { CLAIM_INTAKE_REFUSED_CODE } from '../../lib/cannot-file-copy'
-import { REFILE_REQUIRES_CONFIRMATION_CODE } from '../../lib/refile-helpline-copy'
+import { isRefileHeld, REFILE_HELD_VARIANT, REFILE_REQUIRES_CONFIRMATION_CODE } from '../../lib/refile-helpline-copy'
 import { useSession } from '../../lib/session-context'
 
 const RELATIONSHIPS = ['spouse', 'child', 'parent', 'sibling', 'other'] as const
@@ -86,6 +86,11 @@ export default function RelationshipScreen(): React.ReactElement {
       // Story 6.19c (`-273` §9) — the death's last claim was closed for no response and ⛔ no re-file confirmation is
       // recorded (a phone without the filed-claim pointer reaches the wizard): the SAME calm helpline state.
       if (e instanceof ApiError && e.code === REFILE_REQUIRES_CONFIRMATION_CODE) {
+        // ⭐ Story 6.22f (DL7) — or a District Admin must check the claim first: the same state, its own words, ⛔ reason.
+        if (isRefileHeld(e.details)) {
+          router.replace({ pathname: '/(claim)/refile-helpline', params: { variant: REFILE_HELD_VARIANT } })
+          return
+        }
         router.replace('/(claim)/refile-helpline')
         return
       }

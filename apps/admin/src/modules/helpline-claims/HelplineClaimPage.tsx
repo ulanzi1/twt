@@ -18,7 +18,7 @@ import type {
   MemberSearchRequest,
   MemberSearchResultItem,
 } from '@twt/contracts';
-import { CLAIM_INTAKE_REFUSED_CODE, isClaimIntakeRefusalReason } from '@twt/contracts';
+import { CLAIM_INTAKE_REFUSED_CODE, REFILE_HOLD_REASON_STAFF, isClaimIntakeRefusalReason } from '@twt/contracts';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -45,7 +45,7 @@ import { HelplineConsoleShell, type HelplineIntakeResult } from './HelplineConso
 import { HelplineNomineeCorrection } from './HelplineNomineeCorrection.js';
 import { HelplinePeerRequests } from './HelplinePeerRequests.js';
 import { readBackScript, resolveEn } from './i18n-en.js';
-import { RefileConfirmationCard } from '../correction-closure/RefileConfirmationCard.js';
+import { RefileConfirmationCard, RefileHeldCard } from '../correction-closure/RefileConfirmationCard.js';
 
 function messageOf(err: unknown): string | undefined {
   if (err instanceof ApiError) return err.message;
@@ -128,7 +128,8 @@ export function HelplineClaimPage({ pariwarId }: HelplineClaimPageProps): ReactE
   const [escalated, setEscalated] = useState(false);
   // ⭐ Story 6.19c (AC15, D19) — the death's last claim was closed for no response: the intake 409s with the CLOSED
   // claim's id, and the re-file confirmation card records against it.
-  const [refileClaimId, setRefileClaimId] = useState<string | null>(null);
+  // ⭐ Story 6.22f (H8) — or the member was found ALIVE on that claim (`details.reason`): a District Admin's act, so the card is text only.
+  const [refile, setRefile] = useState<{ claimId: string; foundAlive: boolean } | null>(null);
 
   const results: readonly MemberSearchResultItem[] = useMemo(
     () => search.data?.results ?? [],
@@ -149,7 +150,7 @@ export function HelplineClaimPage({ pariwarId }: HelplineClaimPageProps): ReactE
     setStepUpRequired(false);
     setOtp('');
     setEscalated(false);
-    setRefileClaimId(null);
+    setRefile(null);
     requestStepUp.reset();
     verifyStepUp.reset();
     // Story 6.38 (DL9): a failed submit's error must ⛔ outlive a change of member — a refusal for member A shown beside
@@ -215,6 +216,8 @@ export function HelplineClaimPage({ pariwarId }: HelplineClaimPageProps): ReactE
         onSuccess: (data) => {
           setResult(data);
           setStepUpRequired(false);
+          // The claim went through: "cannot be filed yet" is no longer true.
+          setRefile((prev) => (prev?.foundAlive === true ? null : prev));
         },
         onError: (err) => {
           // A step-up-required 403 is the SIGNAL to elevate — not a hard error (AC4).
@@ -222,8 +225,9 @@ export function HelplineClaimPage({ pariwarId }: HelplineClaimPageProps): ReactE
             setStepUpRequired(true);
           }
           if (err instanceof ApiError && err.code === REFILE_REQUIRES_CONFIRMATION_CODE) {
-            const closed = (err.details as { closed_claim_case_id?: unknown } | undefined)?.closed_claim_case_id;
-            if (typeof closed === 'string') setRefileClaimId(closed);
+            const details = err.details as { closed_claim_case_id?: unknown; reason?: unknown } | undefined;
+            const claimId = details?.closed_claim_case_id;
+            if (typeof claimId === 'string') setRefile({ claimId, foundAlive: details?.reason === REFILE_HOLD_REASON_STAFF });
           }
         },
       },
@@ -392,9 +396,11 @@ export function HelplineClaimPage({ pariwarId }: HelplineClaimPageProps): ReactE
 
   return (
     <>
-      {refileClaimId !== null ? (
-        <RefileConfirmationCard pariwarId={pariwarId} closedClaimCaseId={refileClaimId} />
-      ) : null}
+      {refile === null ? null : refile.foundAlive ? (
+        <RefileHeldCard foundClaimCaseId={refile.claimId} />
+      ) : (
+        <RefileConfirmationCard pariwarId={pariwarId} closedClaimCaseId={refile.claimId} />
+      )}
       <HelplineConsoleShell
         lookupSlot={lookupSlot}
         selected={selected}

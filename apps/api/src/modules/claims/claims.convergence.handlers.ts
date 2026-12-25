@@ -211,7 +211,8 @@ export function createConvergenceHandlers(deps: AppDeps) {
         });
       } catch (err) {
         // ⭐ Story 6.19c (AC15, T9) — the override MINTS too, so it is guarded like `tryConverge`: a 409, ⛔ a 500.
-        translateRefileRequiresConfirmation(err);
+        // Staff see the found-alive hold's reason (6.22f H8), as they see the door's below.
+        translateRefileRequiresConfirmation(err, { revealReason: true });
         // ⭐ Story 6.22 DL9 (b) — the override's door: the claim door's refusal (with its reason — staff see it, as at the
         // helpline intake) and a `closed` against-claim, each a 409, ⛔ a 500.
         translateClaimIntakeRefused(err, { withReason: true });

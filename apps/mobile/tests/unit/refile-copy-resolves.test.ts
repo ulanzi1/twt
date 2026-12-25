@@ -8,11 +8,23 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { REFILE_REQUIRES_CONFIRMATION_CODE as CANONICAL_REFILE_REQUIRES_CONFIRMATION_CODE } from '@twt/contracts'
+import {
+  REFILE_HOLD_REASON_MEMBER,
+  REFILE_HOLD_REASON_STAFF,
+  REFILE_REQUIRES_CONFIRMATION_CODE as CANONICAL_REFILE_REQUIRES_CONFIRMATION_CODE,
+} from '@twt/contracts'
 import { t } from '@twt/i18n'
 import { describe, expect, it } from 'vitest'
 
-import { REFILE_HELPLINE_COPY, REFILE_REQUIRES_CONFIRMATION_CODE } from '../../lib/refile-helpline-copy'
+import {
+  isRefileHeld,
+  REFILE_HELD_COPY,
+  REFILE_HELD_VARIANT,
+  REFILE_HELPLINE_COPY,
+  REFILE_HOLD_REASON,
+  REFILE_REQUIRES_CONFIRMATION_CODE,
+  refileCopyFor,
+} from '../../lib/refile-helpline-copy'
 
 const LOCALES = ['en', 'hi'] as const
 const mobileRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -60,5 +72,40 @@ describe('Story 6.19c — the re-file state', () => {
     expect(wizard).toContain("router.replace('/(claim)/refile-helpline')")
     const fetcher = stripComments(read('lib/fetch-claim-entry-outcome.ts'))
     expect(fetcher).toContain('data.refile_requires_confirmation')
+  })
+})
+
+// ⭐ Story 6.22f (DL7, AC11; N9) — a District Admin must check the claim first. The words are the approved ones, word for word
+// (`2026-12-25-635`), through the REAL `t()`; the screen says ⛔ why.
+describe('Story 6.22f — the HELD variant', () => {
+  const say = (key: string, locale: 'en' | 'hi') => t(key, undefined, { locale, namespace: 'claim' })
+
+  it('PQ3 (b) (ruled A) — both locales read exactly as approved, and give ⛔ reason', () => {
+    expect([say(REFILE_HELD_COPY.title, 'en'), say(REFILE_HELD_COPY.body, 'en')]).toEqual([
+      'This claim cannot be filed yet',
+      'A District Admin must check this claim before it can be filed. Please call the helpline.',
+    ])
+    expect([say(REFILE_HELD_COPY.title, 'hi'), say(REFILE_HELD_COPY.body, 'hi')]).toEqual([
+      'यह दावा अभी दर्ज नहीं किया जा सकता',
+      'यह दावा दर्ज होने से पहले ज़िला प्रशासक को इसकी जाँच करनी होगी। कृपया हेल्पलाइन पर कॉल करें।',
+    ])
+    for (const locale of LOCALES) for (const key of Object.values(REFILE_HELD_COPY)) expect(say(key, locale).trim().length, `${locale} :: ${key}`).toBeGreaterThan(0)
+    expect(Object.values(REFILE_HELD_COPY).map((k) => say(k, 'en')).join(' ')).not.toMatch(/alive|fraud|innocent|closed/i)
+  })
+
+  it('only the MEMBER route\'s reason opens it; any other 409 keeps the shipped screen', () => {
+    expect(REFILE_HOLD_REASON).toBe(REFILE_HOLD_REASON_MEMBER)
+    expect(isRefileHeld({ closed_claim_case_id: 'x', reason: REFILE_HOLD_REASON_MEMBER })).toBe(true)
+    for (const other of [undefined, null, 'held', {}, { closed_claim_case_id: 'x' }, { reason: REFILE_HOLD_REASON_STAFF }]) expect(isRefileHeld(other)).toBe(false)
+    expect(refileCopyFor(REFILE_HELD_VARIANT)).toBe(REFILE_HELD_COPY)
+    for (const other of [undefined, 'x', ['held']]) expect(refileCopyFor(other)).toBe(REFILE_HELPLINE_COPY)
+  })
+
+  it('the wizard passes the variant, the entry gate ⛔ (G14), and the screen reads it', () => {
+    const wizard = stripComments(read('app/(claim)/relationship.tsx'))
+    expect(wizard).toContain('if (isRefileHeld(e.details)) {')
+    expect(wizard).toContain("router.replace({ pathname: '/(claim)/refile-helpline', params: { variant: REFILE_HELD_VARIANT } })")
+    expect(stripComments(read('app/(claim)/index.tsx'))).not.toMatch(/REFILE_HELD_VARIANT|variant/)
+    expect(stripComments(read('app/(claim)/refile-helpline.tsx'))).toContain('refileCopyFor(useLocalSearchParams<{ variant?: string }>().variant)')
   })
 })

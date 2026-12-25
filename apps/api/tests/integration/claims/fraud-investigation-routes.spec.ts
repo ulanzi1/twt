@@ -922,7 +922,7 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       expect([blank.statusCode, errCode(blank)]).toEqual([400, 'fraud_investigation.missing_note']);
 
       expect(await viewerOf(da, w)).toEqual({
-        can_record_finding: true, is_flagger: false, can_close_flag: true, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null,
+        can_record_finding: true, is_flagger: false, can_close_flag: true, close_blocked: null, is_reopener: false, can_reopen: false, reopen_blocked: null, can_release_hold: false,
       });
       const step_id = randomUUID();
       const first = await closeOf(da, w, { step_id });
@@ -1076,6 +1076,140 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation routes (li
       expect(await viewerOf(da, w)).toMatchObject({ can_reopen: false, reopen_blocked: null });
       await stepUp(da, FRAUD_FLAG_REOPEN_STEP_UP_CONTEXT);
       expect(errCode(await reopenOf(da, w))).toBe('fraud_investigation.claim_not_awaiting_approval');
+    });
+  });
+
+  // ── Story 6.22f — a new claim for a member found alive, over HTTP (AC9–AC11; H6–H8, N7, N9) ─────────────────────────────────────
+  describe('Story 6.22f — the hold on a new claim for a member found alive', () => {
+    const RELEASE_NOTE = 'ZZ-RELEASE-NOTE-PLAINTEXT';
+    const readOf = async (a: Staff, w: World) => (await a.client.inject({ method: 'GET', url: consoleUrl(w) })).json() as { viewer: Json; refile_hold: Json | null };
+    const releaseOf = (a: Staff, w: World, note = RELEASE_NOTE, cid = w.claimCaseId) =>
+      a.client.inject({ method: 'POST', url: `${claimUrl(w, cid)}/refile-confirmation`, payload: { note } });
+    const detailsOf = (res: { json(): unknown }) => ((res.json() as Json).error as Json).details;
+    const confirmations = async (w: World) =>
+      (await td.pool.query<{ via: string; found: boolean; used_by: string | null }>(
+        'SELECT via, found_step_id IS NOT NULL AS found, consumed_by_claim_case_id::text AS used_by FROM claim_refile_confirmations WHERE deceased_member_id = $1', [w.memberId],
+      )).rows;
+    const claimsOf = async (w: World) => (await td.pool.query('SELECT 1 FROM claims WHERE deceased_member_id = $1', [w.memberId])).rowCount;
+    const helplineIntake = async (op: Staff, w: World) => {
+      await stepUp(op, 'claim_file');
+      return op.client.inject({
+        method: 'POST', url: `/api/v1/p/${w.pariwarId}/admin/claims/intake`,
+        payload: { deceasedMemberId: w.memberId, relationship: 'spouse', identityReadBackConfirmed: true, lookupMethod: 'memberId' },
+      });
+    };
+    /** A claim flagged by `op` and found innocent by `finder` — the REAL routes. */
+    async function foundAlive(w: World): Promise<{ op: Staff; finder: Staff }> {
+      const op = await staff(w, ['helpline_operator']);
+      expect((await flagOf(op, w)).statusCode).toBe(201);
+      const finder = await staff(w, ['district_admin']);
+      await stepUp(finder, FRAUD_FINDING_STEP_UP_CONTEXT);
+      expect((await findOf(finder, w)).statusCode).toBe(201);
+      return { op, finder };
+    }
+
+    it('⭐ AC9 / AC10 — the helpline: 409 with the claim id and the reason, ⛔ claim; it may ⛔ release; the District Admin does, from the panel\'s facts; ONE claim goes through', async () => {
+      const w = await world();
+      const { op, finder } = await foundAlive(w);
+      const refused = await helplineIntake(op, w);
+      expect([refused.statusCode, errCode(refused)]).toEqual([409, 'claim.refile_requires_confirmation']);
+      expect(detailsOf(refused)).toEqual({ closed_claim_case_id: w.claimCaseId, reason: 'member_found_alive' });
+      expect(await claimsOf(w)).toBe(1);
+
+      const byHelpline = await releaseOf(op, w);
+      expect([byHelpline.statusCode, errCode(byHelpline)]).toEqual([409, 'refile_confirmation.district_admin_only']);
+      expect(await confirmations(w)).toEqual([]);
+
+      // F is `closed` — a District Admin still opens it by id, the console AND the investigation in it (Task 4.4).
+      expect(await stateOf(w.claimCaseId)).toBe('closed');
+      const page = await finder.client.inject({ method: 'GET', url: `${claimUrl(w)}/verifier-console` });
+      expect(page.statusCode, page.body).toBe(200);
+      const before = await readOf(finder, w);
+      expect(before).toMatchObject({ viewer: { can_release_hold: true }, refile_hold: { open_confirmation: false } });
+      const released = await releaseOf(finder, w);
+      expect(released.statusCode, released.body).toBe(201);
+      expect(released.json()).toMatchObject({ closed_claim_case_id: w.claimCaseId, via: 'district_admin' });
+      expect(JSON.stringify(td.auditSink)).not.toContain(RELEASE_NOTE);
+      expect(await readOf(finder, w)).toMatchObject({ refile_hold: { open_confirmation: true } });
+      expect(errCode(await releaseOf(finder, w))).toBe('refile_confirmation.already_confirmed');
+
+      const minted = await helplineIntake(op, w);
+      expect(minted.statusCode, minted.body).toBe(200);
+      const newClaim = (minted.json() as { claimCaseId: string }).claimCaseId;
+      expect(await confirmations(w)).toEqual([{ via: 'district_admin', found: true, used_by: newClaim }]);
+      expect(await readOf(finder, w)).toMatchObject({ refile_hold: { open_confirmation: false } }); // held again
+    });
+
+    it('⭐ H7 — one PERSON holding the helpline (Pariwar) AND the District Admin role releases as a District Admin', async () => {
+      const w = await world();
+      await foundAlive(w);
+      const both = await staff(w, ['helpline_operator', 'district_admin']);
+      expect(await readOf(both, w)).toMatchObject({ viewer: { can_release_hold: true } });
+      expect((await releaseOf(both, w)).json()).toMatchObject({ via: 'district_admin' });
+    });
+
+    it('⭐ N7 — ⛔ a Super Admin (403), ⛔ another district\'s District Admin (403), ⛔ a verifier; each offered ⛔ form and writes ⛔', async () => {
+      const w = await world();
+      await foundAlive(w);
+      const sa = await staff(w, ['super_admin']);
+      expect(await readOf(sa, w)).toMatchObject({ viewer: { can_release_hold: false }, refile_hold: { open_confirmation: false } });
+      const bySuper = await releaseOf(sa, w);
+      expect([bySuper.statusCode, errCode(bySuper)]).toEqual([403, 'refile_confirmation.role_not_recordable']);
+      expect((await releaseOf(await staff(w, ['district_admin'], `D-${randomUUID().slice(0, 8)}`), w)).statusCode).toBe(403);
+      const verifier = await staff(w, ['verifier']);
+      expect(await readOf(verifier, w)).toMatchObject({ viewer: { can_release_hold: false } });
+      expect((await releaseOf(verifier, w)).statusCode).toBe(403);
+      expect(await confirmations(w)).toEqual([]);
+    });
+
+    it('a claim that holds nothing: `refile_hold: null`, ⛔ form, and a release is `not_closed`', async () => {
+      const w = await world();
+      const da = await staff(w, ['district_admin']);
+      expect(await readOf(da, w)).toMatchObject({ viewer: { can_release_hold: false }, refile_hold: null });
+      const res = await releaseOf(da, w);
+      expect([res.statusCode, errCode(res)]).toEqual([409, 'refile_confirmation.not_closed']);
+    });
+
+    it('PQ3 (b) (ruled A) — ⭐ the MEMBER route says a District Admin must check, and ⛔ `member_found_alive` anywhere in its body (N9); ⛔ claim', async () => {
+      const w = await world();
+      const { finder } = await foundAlive(w);
+      const headers = {
+        origin: 'http://localhost:3001',
+        authorization: `Bearer ${signAccessToken(app, { memberId: w.memberId, pariwarId: w.pariwarId, deviceId: 'test-device' }, 15 * 60 * 1000)}`,
+      };
+      const post = (url: string, payload: Json) => app.inject({ method: 'POST', url, payload, headers });
+      expect((await post('/api/v1/member/nominees', { nominees: [{ name: 'Asha Devi', relationship: 'spouse', mobile: '9876543210' }] })).statusCode).toBe(200);
+      expect((await post('/api/v1/member/claims/handover-otp', {})).statusCode).toBe(200);
+      expect((await post('/api/v1/member/claims/handover-otp/verify', { code: td.stepUpDelivery.last?.code })).statusCode).toBe(200);
+      const refused = await post('/api/v1/member/claims/intake', { relationship: 'spouse' });
+      expect([refused.statusCode, errCode(refused)]).toEqual([409, 'claim.refile_requires_confirmation']);
+      expect(detailsOf(refused)).toEqual({ closed_claim_case_id: w.claimCaseId, reason: 'district_admin_check' });
+      expect(refused.body).not.toMatch(/alive|innocent|fraud/i);
+      expect(await claimsOf(w)).toBe(1);
+      expect((await releaseOf(finder, w)).statusCode).toBe(201);
+      expect((await post('/api/v1/member/claims/intake', { relationship: 'spouse' })).statusCode).toBe(200);
+    });
+
+    it('AC9 — the staff OVERRIDE beside an `approved` found claim: the same 409, with the reason; ⛔ a 500, the attempt still pending', async () => {
+      const w = await world();
+      await drive(w, w.claimCaseId, TO_APPROVED);
+      const pending = await inScope(td, w.pariwarId, (s) =>
+        claim.tryConverge(s.client, {
+          pariwarId: ids.pariwarId(w.pariwarId), deceasedMemberId: ids.memberId(w.memberId), intakeChannel: 'member_app', actor: 'member',
+          claimantActorId: null, trigger: 'seed', actorId: null, auditId: randomUUID(),
+        }),
+      );
+      const { op } = await foundAlive(w);
+      await stepUp(op, 'claim_file');
+      const res = await op.client.inject({
+        method: 'POST',
+        url: `/api/v1/p/${w.pariwarId}/admin/claims/convergence/override`,
+        payload: { intakeAttemptId: pending.intakeAttemptId, againstClaimCaseId: w.claimCaseId, reason: 'a separate case, confirmed by phone' },
+      });
+      expect([res.statusCode, errCode(res)]).toEqual([409, 'claim.refile_requires_confirmation']);
+      expect(detailsOf(res)).toEqual({ closed_claim_case_id: w.claimCaseId, reason: 'member_found_alive' });
+      const { rows } = await td.pool.query<{ s: string }>('SELECT attempt_status AS s FROM intake_attempts WHERE intake_attempt_id = $1', [pending.intakeAttemptId]);
+      expect(rows[0]!.s).toBe('pending');
     });
   });
 });

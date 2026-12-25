@@ -207,6 +207,13 @@ export type MemberDeathCertificateStatusResponse = z.output<typeof MemberDeathCe
  */
 export const REFILE_REQUIRES_CONFIRMATION_CODE = 'claim.refile_requires_confirmation';
 
+/**
+ * ⭐ Story 6.22f (H8, N9) — that 409's `details.reason` when the member was found alive on an earlier claim (absent ⇒ the last claim was closed
+ * for no response). Two values for ONE fact: staff routes say why; the MEMBER route names only the check that is needed.
+ */
+export const REFILE_HOLD_REASON_STAFF = 'member_found_alive';
+export const REFILE_HOLD_REASON_MEMBER = 'district_admin_check';
+
 /** One of the selected deceased member's live claims, with its D1 status (the helpline list, D5). */
 export const DeathCertificateHelplineClaimStatus = z
   .object({

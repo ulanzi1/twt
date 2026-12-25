@@ -7,6 +7,6 @@ export { ClosureLettersOwedList } from './ClosureLettersOwed.js';
 export { DirectionInboxList } from './DirectionInbox.js';
 export { EscalatedClosureList, EscalationDetail } from './EscalationPanel.js';
 export { PariwarClosureList, ClosureRequestStrip, NoCorrectionStrip } from './PariwarClosureStrip.js';
-export { RefileConfirmationCard } from './RefileConfirmationCard.js';
+export { RefileConfirmationCard, RefileHeldCard } from './RefileConfirmationCard.js';
 export { closureErrorText } from './errors.js';
 export { correctionClosureEn } from './i18n-en.js';

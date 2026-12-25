@@ -10,6 +10,8 @@
 // under it, so a tick and staff's confirm serialise; it does NOT refuse on a standing report, DL4 A), and ⭐ Story 3.19 (DL7 (B)):
 // the renewal tick (`member/renewal-scheduler.ts`) and BOTH receipt writers (`renewConfirm`, the joining Confirm's receipt insert —
 // `apps/api/src/modules/vyawastha-shulk/handlers.ts`) — a payment and the tick serialise; none refuses on a standing report.
+// ⭐ Story 13.7 (QE11 A): a member's FIRST invite link (`member/invite-link.ts`) — ⛔ link while a report stands, and the key makes a first
+// use and an erasure serialise (`acquireErasureLocks` takes it too), so ⛔ a code is made after the erasure's scrub.
 // ⭐ From Story 3.14a the renewal tick withholds the reminders (DL1 A, `2026-12-13-589` / `-590`): it KEEPS this answer and pushes
 // no renewal reminder while a report stands — its Day-0 marker, grace and lapse still run (it still refuses nothing).
 

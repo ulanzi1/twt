@@ -72,6 +72,11 @@ describe.skipIf(!hasDatabase)('data-export build + vacuum — live DB (:5433)', 
         [memberId, pariwarId],
       );
       await client.query(`UPDATE member_designations SET designation = NULL WHERE member_id = $1 AND designation = 'सहायक अध्यापक'`, [memberId]);
+      // Story 13.7 (AC9) — the member's invite link, as the first use writes it.
+      await client.query(
+        `INSERT INTO member_invite_links (member_id, pariwar_id, link_code, created_at) VALUES ($1, $2, $3, '2026-06-21T05:00:00Z')`,
+        [memberId, pariwarId, randomUUID().replaceAll('-', '').slice(0, 12)],
+      );
       const res = await client.query<{ export_id: string }>(
         `INSERT INTO data_exports (member_id, pariwar_id, status, requested_at)
          VALUES ($1, $2, 'pending', now()) RETURNING export_id`,
@@ -142,13 +147,15 @@ describe.skipIf(!hasDatabase)('data-export build + vacuum — live DB (:5433)', 
         'profile.json',
       ]);
       // Story 6.35 (LS12 (a)) — the strict-parsed profile carries the member's chosen language (`null` ⇒ never chose).
-      const profile = JSON.parse(await zip.file('profile.json')!.async('string')) as { preferredLanguage: unknown; designations: unknown };
+      const profile = JSON.parse(await zip.file('profile.json')!.async('string')) as { preferredLanguage: unknown; designations: unknown; inviteLink: unknown };
       expect(profile.preferredLanguage).toBeNull();
       // Story 3.20 (AC9; DL6 A) — every designation and when, OLDEST first; the erased one is `null`, its row kept.
       expect(profile.designations).toEqual([
         { designation: null, recordedAt: '2026-06-01T05:00:00.000Z' },
         { designation: 'प्रधानाध्यापक', recordedAt: '2026-06-20T05:00:00.000Z' },
       ]);
+      // Story 13.7 (AC9; QE9 A) — the invite link's code and when it was made, through the STRICT contract.
+      expect(profile.inviteLink).toEqual({ code: expect.stringMatching(/^[0-9A-Za-z]{12}$/), createdAt: '2026-06-21T05:00:00.000Z' });
     } finally {
       await cleanup(memberId);
     }

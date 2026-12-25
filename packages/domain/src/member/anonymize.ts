@@ -71,6 +71,7 @@ import { claims } from '../schema/claims.js';
 import { memberWithdrawals } from '../schema/member_withdrawals.js';
 import { workplaceRequests } from '../schema/workplace_requests.js';
 import { memberDesignations } from '../schema/member_designations.js';
+import { memberInviteLinks } from '../schema/member_invite_links.js';
 import { memorialReviewDecisions } from '../schema/memorial_review_decisions.js';
 import { memorialSubmissions } from '../schema/memorial_submissions.js';
 import { memorialWithdrawals } from '../schema/memorial_withdrawals.js';
@@ -188,6 +189,8 @@ async function encSentinel(
  * (`member_postings.district`, `member_attribution`, payments, consents, events).
  * ⭐ Story 3.20 (`2026-12-24-632` DL5 A) — ERASES every `member_designations.designation` (member-typed free text → NULL; the rows
  * — that a designation was given, and when — are RETAINED).
+ * ⭐ Story 13.7 (`2026-12-25-640` QE9 A) — ERASES the member's `member_invite_links.link_code` (the link goes dead; the row — that a
+ * link existed, and since when — is RETAINED, so ⛔ a new code is ever made for them).
  *
  * Runs under the caller's RLS scope-tx (tenant-isolated). Does NOT touch `members.state` or the event
  * stream — the caller projects `member.rtbf_anonymized` (`withdrawn → anonymized`) in the SAME tx.
@@ -589,6 +592,21 @@ export async function anonymizeMember(
         eq(memberDesignations.pariwarId, pariwarId),
         eq(memberDesignations.memberId, memberId),
         sql`${memberDesignations.designation} IS NOT NULL`,
+      ),
+    );
+
+  // ── ⭐ Story 13.7 (AC9; `2026-12-25-640` QE9 A) — member_invite_links: the opaque code in the member's own invite link → NULL, in ONE
+  // statement (0252's guard admits exactly that). The link they sent goes dead. ⛔ The ROW is retained: `findOrCreateInviteLink` reads a
+  // NULL code as "erased" and ⛔ ever makes a second one. ⚠ The WHERE skips a row already erased (the guard refuses a second erasure,
+  // which would abort a re-run).
+  await client
+    .update(memberInviteLinks)
+    .set({ linkCode: null })
+    .where(
+      and(
+        eq(memberInviteLinks.pariwarId, pariwarId),
+        eq(memberInviteLinks.memberId, memberId),
+        sql`${memberInviteLinks.linkCode} IS NOT NULL`,
       ),
     );
 

@@ -37,6 +37,8 @@ export * from './address.js';
 export * from './posting.js';
 // Story 3.20 — a member's designation: the rule (free text, normalised), the append-only write and the reads (DL2 A).
 export * from './designation.js';
+// Story 13.7 — a member's invite link: the ONE opaque code, created on first use for a member who has one to give (QE5 A, QE11 A).
+export * from './invite-link.js';
 // Story 6.36a — where each member works: the list reads, the *"isn't listed"* request writer, the posting history.
 export * from './workplace.js';
 // Story 11a.3 — the PUBLIC Member Directory roster read (the FIRST directory read in the repo:

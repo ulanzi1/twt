@@ -47,6 +47,8 @@ export * from './member-addresses-rls.js';
 export * from './member-postings-rls.js';
 // Story 3.20 (0248) — member_designations tenant-isolation policies (select / insert / update, ⛔ `FOR ALL`, ⛔ DELETE).
 export * from './member-designations-rls.js';
+// Story 13.7 (0252) — member_invite_links tenant-isolation policies (select / insert / update, ⛔ `FOR ALL`, ⛔ DELETE).
+export * from './member-invite-links-rls.js';
 // Story 6.36a (0161) — the workplace list, district spellings, import batches and requests: per-command tenant isolation
 // (SELECT + INSERT + UPDATE — the UPDATE legs narrowed by 0161's column grants); ⛔ no DELETE leg, ⛔ no `FOR ALL`.
 export * from './workplaces-rls.js';

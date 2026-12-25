@@ -85,6 +85,7 @@ import { memberNominees } from '../schema/member_nominees.js';
 import { memberNomineeVersions } from '../schema/member_nominee_versions.js';
 import { nomineeDeterminationItems, nomineeDeterminations } from '../schema/nominee_determinations.js';
 import { memberDesignations } from '../schema/member_designations.js';
+import { memberInviteLinks } from '../schema/member_invite_links.js';
 import { memberPostings } from '../schema/member_postings.js';
 import { workplaceRequests } from '../schema/workplace_requests.js';
 import { workplaces } from '../schema/workplaces.js';
@@ -269,6 +270,24 @@ export async function readMemberDesignations(
     .where(and(eq(memberDesignations.pariwarId, input.pariwarId), eq(memberDesignations.memberId, input.memberId)))
     .orderBy(asc(memberDesignations.createdAt), asc(memberDesignations.designationId));
   return rows.map((r) => ({ designation: r.designation ?? null, recordedAt: r.createdAt.toISOString() }));
+}
+
+/**
+ * Story 13.7 (AC9; `2026-12-25-640` QE9 A) — the member's invite link: its opaque code and when it was made; `null` when they never made
+ * one, `code: null` once erased. Its own function so the jobs-login leg runs EXACTLY this read (0252 grants `twt_service` SELECT; the
+ * {@link readMemberDesignations} posture — roster Row 26 is OPEN).
+ */
+export async function readMemberInviteLink(
+  client: Db,
+  input: { readonly pariwarId: PariwarId; readonly memberId: MemberId },
+): Promise<{ code: string | null; createdAt: string } | null> {
+  const rows = await client
+    .select({ code: memberInviteLinks.linkCode, createdAt: memberInviteLinks.createdAt })
+    .from(memberInviteLinks)
+    .where(and(eq(memberInviteLinks.pariwarId, input.pariwarId), eq(memberInviteLinks.memberId, input.memberId)))
+    .limit(1);
+  const row = rows[0];
+  return row === undefined ? null : { code: row.code ?? null, createdAt: row.createdAt.toISOString() };
 }
 
 export async function assembleMemberExport(
@@ -687,6 +706,8 @@ export async function assembleMemberExportWithPolicy(
     })),
     // Story 3.20 (AC9; DL6 A) — every designation the member gave and when, oldest first; an erased value is `null`.
     designations: await readMemberDesignations(client, { pariwarId, memberId }),
+    // Story 13.7 (AC9; QE9 A) — the code of the member's own invite link and when it was made; ⛔ whom they invited (the Trust does not know).
+    inviteLink: await readMemberInviteLink(client, { pariwarId, memberId }),
     workplaceRequests: workplaceRequestRows.map((r) => ({
       district: r.district,
       typedName: r.typedName ?? null,

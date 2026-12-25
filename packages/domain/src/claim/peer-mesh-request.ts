@@ -23,12 +23,11 @@
 // ⛔ NOTHING here writes a claim decision, event or state (AC5b — ⛔ new event; invariant 7).
 // ⚠ ⛔ Never a Drizzle correlated subquery — raw SQL with explicit `pr_` aliases ([[project_epic6_drizzle_correlated_subquery_bug]]).
 
-import { randomBytes } from 'node:crypto';
-
 import { type SQL, sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type pg from 'pg';
 
+import { generateAppLinkCode } from '../app-link-code.js';
 import { addCalendarDays, istDateOf, istMidnightAt } from '../cycle-calendar/holiday-resolver.js';
 import { bindScopedDb, type Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId, PeerMeshPingId, PeerMeshSelectionId } from '../ids/index.js';
@@ -129,25 +128,15 @@ function assertDetail(detail: string | null): void {
 
 // ── The link code (PM21 (a); BF25) ─────────────────────────────────────────────────────────────────────────────────────
 
-const LINK_CODE_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-const LINK_CODE_LENGTH = 12;
 const LINK_CODE_PATTERN = new RegExp(PEER_MESH_LINK_CODE_PATTERN);
 
 /**
- * A fresh link code — 12 base62 characters from the CSPRNG (`crypto.randomBytes`), modulo bias avoided by rejection
- * sampling (the telegram-opt-in precedent). ⛔ A credential (PM21 (a) — the by-link read also needs the member's session);
- * ⛔ ever logged. Asserts its own form (0156's CHECK, `APP_LINK_CODE_PATTERN` — pinned equal by a contracts test).
+ * A fresh link code — 12 base62 characters from the CSPRNG (`generateAppLinkCode` — the ONE generator, shared with the member's
+ * invite link since Story 13.7). ⛔ A credential (PM21 (a) — the by-link read also needs the member's session); ⛔ ever logged.
+ * Asserts its own form (0156's CHECK, `APP_LINK_CODE_PATTERN` — pinned equal by a contracts test).
  */
 export function generatePeerRequestLinkCode(): string {
-  const limit = Math.floor(256 / LINK_CODE_ALPHABET.length) * LINK_CODE_ALPHABET.length;
-  let code = '';
-  while (code.length < LINK_CODE_LENGTH) {
-    const bytes = randomBytes(LINK_CODE_LENGTH * 2);
-    for (const b of bytes) {
-      if (code.length >= LINK_CODE_LENGTH) break;
-      if (b < limit) code += LINK_CODE_ALPHABET[b % LINK_CODE_ALPHABET.length];
-    }
-  }
+  const code = generateAppLinkCode();
   if (!LINK_CODE_PATTERN.test(code)) throw new Error('[peer-mesh-request] generated a link code outside its form');
   return code;
 }

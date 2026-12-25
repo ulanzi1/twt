@@ -106,6 +106,9 @@ export * from './member_postings.js';
 // Story 3.20 (0248) — a member's designation: one detail every member gives at joining (Tier 3 free text; APPEND-ONLY; NULL only
 // after erasure). ⛔ A directory attribute, ⛔ an RBAC scope (`2026-12-24-632` DL1 A).
 export * from './member_designations.js';
+// Story 13.7 (0252) — a member's invite link: ONE opaque app-link code per member, created on first use; NULL only after erasure.
+// ⛔ A record of inviting (⛔ a count, ⛔ a recipient). Story 13.8 resolves the code.
+export * from './member_invite_links.js';
 // Story 6.36a (0161) — where each member works: the Pariwar's school / office list, its canonical district spellings, the
 // import batches, and the member's *"isn't listed"* requests. Tenant-isolated; ⛔ no DELETE. A posting fact, ⛔ never an RBAC
 // scope, ⛔ never public (`2026-10-14-330` SW2).

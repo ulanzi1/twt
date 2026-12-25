@@ -305,6 +305,11 @@ export type MemberDesignationId = Brand<'MemberDesignationId'>;
 /** Smart constructor: validates UUID shape, returns a branded `MemberDesignationId`. */
 export const memberDesignationId = uuidBrand('MemberDesignationId');
 
+/** Per-row address of a member's invite link (`member_invite_links.invite_link_id`; Story 13.7, 0252) — ⛔ the code in the link. */
+export type MemberInviteLinkId = Brand<'MemberInviteLinkId'>;
+/** Smart constructor: validates UUID shape, returns a branded `MemberInviteLinkId`. */
+export const memberInviteLinkId = uuidBrand('MemberInviteLinkId');
+
 // ── Device-token id (Story 5.2, Task 3) ───────────────────────────────────────
 // NEW branded id per the §Naming "branding mandatory on a new ID's first PR" discipline
 // (L3700-3708): `DeviceTokenId` is the per-row address of a member/admin push device-token

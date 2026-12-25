@@ -248,6 +248,8 @@ export const ProfileSection = z
     ),
     // Story 3.20 (AC9; `2026-12-24-632` DL6 A) — every designation the member gave and when, OLDEST first; `null` once erased (DL5 A).
     designations: z.array(z.object({ designation: z.string().nullable(), recordedAt: Iso8601Datetime }).strict()),
+    // Story 13.7 (AC9; `2026-12-25-640` QE9 A) — the member's own invite link: its opaque code and when it was made. `null` = never made one; `code: null` once erased.
+    inviteLink: z.object({ code: z.string().nullable(), createdAt: Iso8601Datetime }).strict().nullable(),
     // Story 6.36a (AC9) — every *"my workplace isn't listed"* request, with the text the member typed (NULL once erased).
     workplaceRequests: z.array(
       z

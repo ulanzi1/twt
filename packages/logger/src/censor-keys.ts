@@ -123,6 +123,9 @@ export const CENSOR_KEYS: readonly string[] = [
   'privatekey', // credential
   'xturnstileresponse', // credential (the Turnstile header)
   'turnstiletoken', // credential
+  'linkcode', // an app link's opaque code (`member_invite_links.link_code`, Story 13.7; also the neighbours' `claim_peer_mesh_pings.link_code`)
+  'invitelink', // the whole invite link (it holds the code — Story 13.7)
+  'invitername', // tier 2 (the inviting member's own name in the invite-link answer — Story 13.7)
 ];
 
 /**

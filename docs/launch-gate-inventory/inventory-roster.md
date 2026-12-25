@@ -807,6 +807,7 @@
   - ⭐ *Annotated 2026-12-10 (Story 11b.5b LANDED) under [Decision 2026-12-10-575](../../.decision-log.md#decision-2026-12-10-575) (Trustee-ratified):* (r)'s **11b-5b leg is MET** — row `11b-5b-kinship-named-relative-removal` is **`done`** (landed on `main` by fast-forward, PR #387, `00ed4c26..ad83cdd8`; `ci.yml` 42 / 42 on the PR tip and on `main`'s own run, attempt 2). ⚠ ⛔ NOT (r) as a whole: row `11b-5c-member-app-shows-the-memorial` is still `backlog`, and (s) the non-author Hindi review (K-1 / K-2 / K-9 / K-10 widened by name), (t), a screen-reader pass of the operator screens and the TalkBack legs stand. The row stays `open`; the memorial stays dark behind `MEMORIAL_AUTHORSHIP_ENABLED`.
   - ⭐ *Annotated 2026-12-19 by Story 11b.8 (Task 9.3, AC11) under [Decision 2026-12-19-615](../../.decision-log.md#decision-2026-12-19-615) (author-commit):* the member-app memorial (row `11b-5c`, (r)'s remaining leg) and every other later Epic 11b surface — before this surface goes live: re-run Rows 73 (f) and 74 (j) — the harness, the axe scan (add the route to the matrix with `renders: true` ⇒ the job demands a case), the keyboard / zoom / colour / equivalence legs and the AT legs. ⛔ No leg of this row is changed; Rows 73 / 74 gate go-live on their own legs.
   - ⭐ *Annotated 2026-12-20 (Story 11b.5c LANDED) under [Decision 2026-12-19-617](../../.decision-log.md#decision-2026-12-19-617) (author-commit; dated notes 11–15):* (r)'s **11b-5c leg is MET** — row `11b-5c-member-app-shows-the-memorial` is **`done`** (landed on `main` by fast-forward, PR #407, `e47e1242a..23466be50`; `ci.yml` 44 / 44 on the PR tip, `main`'s own run attempt 1 RED (test: apps/mobile field-worker-people-render.test.ts, Story 13.3f - the page still showed Loading when the assertion ran; a file this branch does not touch, a diff read and not a root cause, recorded 11b.5c-CF1; 43/44), re-ran only that job: attempt 2 GREEN 44/44). **(r) as a whole is MET**: `-426` / `-428` recorded ✅, row `11b-5b` `done` since 2026-12-10 ✅, row `11b-5c` `done` ✅, R1–R3 answered (`-432`: A, A, A — ⛔ no v5) ✅. ⚠ ⛔ NOT the row: it stays `open`; (s) the non-author Hindi review (the reused heading and photo-fallback strings now also appear in the app beside the dead member's name — the tone-review row names them, ⛔ not attested by anyone), (t), the screen-reader and TalkBack legs (non-blocking — `-568`; TalkBack and iOS VoiceOver were ⛔ not run on the new screen, font scale 2.0 PARTIAL — the Hindi headings clip, `11b.5c-DEV-D1`) and the sequencing items stand. The memorial stays dark behind `MEMORIAL_AUTHORSHIP_ENABLED`; v4's *"members in the app"* now has code behind it, ⛔ not live.
+  - ⭐ *Annotated 2026-12-26 by Story 7.12 (Task 7.1) under [Decision 2026-12-26-652](../../.decision-log.md#decision-2026-12-26-652) (author-commit):* the producer (f) waits for — production code that closes a pool — is **BUILT** on `story/7-12-pool-open-close-and-settle-producers` (`alert.closeCycleAlert`, in the Day-15 close's own transaction). ⚠ This is ⛔ (f) MET: it is met when row `7-12-pool-open-close-and-settle-producers` has landed on `main` — a dated line will say so then. That the sweeps really RUN in production is Row 81 (a)'s. The row stays `open`.
 
 ## Row 42 — Story 6.32: the family's answers at the ground inspection may be collected (decision-authored, `-413`)
 
@@ -2745,4 +2746,31 @@ a production build, the browser console (⛔ captured), the member app.
 - **missed_target_escalation_log:** (empty)
 - **cross_story_discharge_path:** (a) Story 13.8 — with its Panel question, what a link holder is shown about the inviter (13.7-C1); (b) Row 29; (c)–(e) BigDev.
 - **notes:** the `/invite` page's words and the app's landing words, Hindi and English, were read and approved by BigDev on 2026-12-25 (*"Words are fine"*). The two access-log notes of Row 29 (7) cover `/invite?c=<code>` as they cover `/peer-request`. ⛔ A DLT URL-whitelisting line: the Trust ⛔ sends this link.
+- **dated lines (appended later — the criteria above are never edited):**
+
+---
+
+## Row 81 — Story 7.12: drives open, close and are marked Verified by themselves (decision-authored, `-652`)
+
+> **Appended 2026-12-26 by Story 7.12 (Task 7.1)** under [Decision 2026-12-26-652](../../.decision-log.md#decision-2026-12-26-652)
+> (author-commit, BigDev). Row 80 is claimed by Story 6.22c (its own branch); the later lander renumbers. It blocks no build and no merge
+> ([[project_not_in_production_merge_is_not_golive]]).
+
+### Row 81 — `drives-open-close-and-settle-live`
+
+- **gate_name:** ⛔ the first real Sahyog Drive in production until every criterion below is met.
+- **architecture_source_line:** N/A — **decision-authored**: [`-652`](../../.decision-log.md#decision-2026-12-26-652); it builds on [`-193`](../../.decision-log.md#decision-2026-09-04-193) (what "Verified" means) and FR-22 (the Day-15 close).
+- **owner:** BigDev.
+- **support:** whoever deploys — (a); row `7-14-staff-statement-upload-screen` — (b); the journey walk's owner (AI-11b-11) — (c); the Trustee Panel, through row `6-22g-drive-stopped-when-the-member-is-found-alive` — (d).
+- **closure_criteria:** ALL, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the jobs process is deployed, and the four sweeps are SEEN running there: cycle open, Day-15 close, statement matching, settling. (Tests prove what they do; ⛔ that they run.)
+  **(b)** ⏳ OPEN — staff can upload a family's bank statement from a screen. Without it, a drive whose family stops uploading stays "Closed" for good.
+  **(c)** ⏳ OPEN — the walk through a whole drive, as the member, the family and staff (AI-11b-11), has been done.
+  **(d)** ⏳ OPEN — what happens to a drive whose member is found alive after approval has been ruled.
+- **target_date:** before the first real cycle is frozen in production (relative-to-fact).
+- **current_status:** `open`.
+- **closure_evidence_link:** (pending).
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) the first deployment; (b) row `7-14`; (c) AI-11b-11; (d) row `6-22g` — the Panel's.
+- **notes:** the settle sweep logs how many pools wait and why (`tail_open`, `no_statement`, `unresolved_contributions`, `pool_not_closed`). A `pool_not_closed` count above zero in production is a defect. Row `7-13-paying-member-after-the-close` (a member who paid late on Day 15 cannot enter the payment number) is ⛔ a criterion here; the walk in (c) will meet it.
 - **dated lines (appended later — the criteria above are never edited):**

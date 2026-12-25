@@ -203,28 +203,28 @@ nothing -> after it, pool and alert are `settled`. It also reads the drive throu
   - [x] 0.2 BigDev answered DL1-DL12 (all as recommended) and minted the three rows in "Stops", 2026-12-26.
   - [x] 0.3 Author-commit `2026-12-26-652`, committed alone before code (`7187d9f19`). If a rebase renumbers it, fix the id here, in the ledger and in the rows.
   - [x] 0.4 Baseline: run the specs listed under "Tests that will feel this" and record the result.
-- [ ] **Task 1 - Move a cycle's pools together** (AC1, AC2, AC3)
-  - [ ] 1.1 New `packages/domain/src/pool/lifecycle.ts`: `advanceCyclePools(client, { pariwarId, cycleId, from, eventType, trigger })`. Reads the cycle's pools `ORDER BY pool_index`, filters `pariwar_id` itself (the jobs pool bypasses RLS), appends through `projectPoolState`, returns counts per state. Retry that re-reads the state on every attempt (AC3) + typed exhaustion error in `pool/errors.ts`.
-  - [ ] 1.2 Call it from `mintAndOpenAlert` / `openCycleAlert`, including the redelivery arm. Alert event first, then pools.
-  - [ ] 1.3 Call it from `closeCycleAlert`; add the "still spawned" count to its result; alarm in `close-cycle-alert.ts`.
-- [ ] **Task 2 - The checking period** (AC4)
-  - [ ] 2.1 `resolveActiveNomineePool` and `resolveLivePoolByClaim` accept `live` and `closed`, `live` first. Rename the second one to say what it does; fix its one caller.
-  - [ ] 2.2 `runReconciliationMatch` and `runReconciliationMatchSweep` accept `closed`, with the paging, the settled-pool skip and the read-statement skip of AC4. Keep the no-op for every other state.
-  - [ ] 2.3 `resolveAlertLiveWindow` returns Indian calendar dates (`istDateOf` from `cycle-calendar`). Do not add another IST offset.
-  - [ ] 2.4 No mismatch push when the alert is not `live`; `runPendingMatchRetrySweep` scans `live` only (DL9).
-  - [ ] 2.5 `reconciliation.statement-read` (DL10): strict schema `{ poolId, statementEventId, readAt }`, no member data, in `reconciliation/events.ts` (type list and schema map) and the registry. Its writer goes in a **new file**: `matcher-invariants.test.ts` pins `matcher-write.ts` to its two emitters. Pool stream, so SAVEPOINT retry. Readers use a set of statement ids, so a duplicate is harmless.
-  - [ ] 2.6 One UTR, one confirmation (DL11): the worker passes `matchPool` the live confirmed UTRs with their member, and adds to it across the pools of a run. Read them in `matcher-reads.ts`: `matcher-invariants.test.ts` fails if `matcher.ts`, `matcher-write.ts` or `matcher-worker.ts` names the reversal event. `matchPool` stays pure.
-- [ ] **Task 3 - Settle** (AC5)
-  - [ ] 3.1 New read in `packages/domain/src/reconciliation/settlement-read.ts`: per pool, `{ ready: true } | { ready: false, reason }`, with reasons `tail_open`, `no_statement`, `unresolved_contributions`. Set-based per cycle: a pool can hold thousands of members, so no query per member. **Do not reuse `listPendingMatchMembersForPool`**: it stops at 500 rows, counts a mismatch as resolved, and would call a large drive ready. Put the shared "is it resolved?" function here (AC5).
-  - [ ] 3.2 New `packages/domain/src/alert/settle.ts`: `settleCycleIfReconciled(client, { cycleId, now })`, locking the alert row, settling ready pools, then the alert when all its pools are `settled`, including ones settled earlier. Holiday windows from `listHolidayWindowsForTail`; the close instant from the `alert.closed` event.
-  - [ ] 3.3 New `apps/jobs/src/scheduler/settle-cycle.ts`, shaped like `close-cycle-alert.ts`; `QUEUE_NAMES.SETTLE_CYCLE_SWEEP`; registered in `boot.ts`.
-  - [ ] 3.4 The scan pages through all closed cycles in one run (keyset on `created_at, alert_id`, the batch size is the page size): one that can never settle must not hide the next. Test with a page of one and two cycles, the older one stuck.
-- [ ] **Task 4 - The review queue** (AC6). Extend the existing single scan in `listOpenReconciliationCases`; do not add a second one. The detail read uses the shared function and returns `open`, the reason and `raisedAt` for a case with no mismatch event. Check the admin list and detail render a null reason. Add a Trustee-Lite leg: 60 derived rows and one dated case, the dated case still shows.
-- [ ] **Task 5 - "Closed on"** (AC7). Change `DRIVE_CLOSED_AT`, rewrite both doc-blocks, keep `DRIVE_MASKING_FROM` as its own name. Update `in-memoriam-roll-source-fence.test.ts` and the two public-pages specs only where the meaning changed.
-- [ ] **Task 6 - The end-to-end gate and the corrected record** (AC8, AC9)
+- [x] **Task 1 - Move a cycle's pools together** (AC1, AC2, AC3)
+  - [x] 1.1 New `packages/domain/src/pool/lifecycle.ts`: `advanceCyclePools(client, { pariwarId, cycleId, from, eventType, trigger })`. Reads the cycle's pools `ORDER BY pool_index`, filters `pariwar_id` itself (the jobs pool bypasses RLS), appends through `projectPoolState`, returns counts per state. Retry that re-reads the state on every attempt (AC3) + typed exhaustion error in `pool/errors.ts`.
+  - [x] 1.2 Call it from `mintAndOpenAlert` / `openCycleAlert`, including the redelivery arm. Alert event first, then pools.
+  - [x] 1.3 Call it from `closeCycleAlert`; add the "still spawned" count to its result; alarm in `close-cycle-alert.ts`.
+- [x] **Task 2 - The checking period** (AC4)
+  - [x] 2.1 `resolveActiveNomineePool` and `resolveLivePoolByClaim` accept `live` and `closed`, `live` first. Rename the second one to say what it does; fix its one caller.
+  - [x] 2.2 `runReconciliationMatch` and `runReconciliationMatchSweep` accept `closed`, with the paging, the settled-pool skip and the read-statement skip of AC4. Keep the no-op for every other state.
+  - [x] 2.3 `resolveAlertLiveWindow` returns Indian calendar dates (`istDateOf` from `cycle-calendar`). Do not add another IST offset.
+  - [x] 2.4 No mismatch push when the alert is not `live`; `runPendingMatchRetrySweep` scans `live` only (DL9).
+  - [x] 2.5 `reconciliation.statement-read` (DL10): strict schema `{ poolId, statementEventId, readAt }`, no member data, in `reconciliation/events.ts` (type list and schema map) and the registry. Its writer goes in a **new file**: `matcher-invariants.test.ts` pins `matcher-write.ts` to its two emitters. Pool stream, so SAVEPOINT retry. Readers use a set of statement ids, so a duplicate is harmless.
+  - [x] 2.6 One UTR, one confirmation (DL11): the worker passes `matchPool` the live confirmed UTRs with their member, and adds to it across the pools of a run. Read them in `matcher-reads.ts`: `matcher-invariants.test.ts` fails if `matcher.ts`, `matcher-write.ts` or `matcher-worker.ts` names the reversal event. `matchPool` stays pure.
+- [x] **Task 3 - Settle** (AC5)
+  - [x] 3.1 New read in `packages/domain/src/reconciliation/settlement-read.ts`: per pool, `{ ready: true } | { ready: false, reason }`, with reasons `tail_open`, `no_statement`, `unresolved_contributions`. Set-based per cycle: a pool can hold thousands of members, so no query per member. **Do not reuse `listPendingMatchMembersForPool`**: it stops at 500 rows, counts a mismatch as resolved, and would call a large drive ready. Put the shared "is it resolved?" function here (AC5).
+  - [x] 3.2 New `packages/domain/src/alert/settle.ts`: `settleCycleIfReconciled(client, { cycleId, now })`, locking the alert row, settling ready pools, then the alert when all its pools are `settled`, including ones settled earlier. Holiday windows from `listHolidayWindowsForTail`; the close instant from the `alert.closed` event.
+  - [x] 3.3 New `apps/jobs/src/scheduler/settle-cycle.ts`, shaped like `close-cycle-alert.ts`; `QUEUE_NAMES.SETTLE_CYCLE_SWEEP`; registered in `boot.ts`.
+  - [x] 3.4 The scan pages through all closed cycles in one run (keyset on `created_at, alert_id`, the batch size is the page size): one that can never settle must not hide the next. Test with a page of one and two cycles, the older one stuck.
+- [x] **Task 4 - The review queue** (AC6). Extend the existing single scan in `listOpenReconciliationCases`; do not add a second one. The detail read uses the shared function and returns `open`, the reason and `raisedAt` for a case with no mismatch event. Check the admin list and detail render a null reason. Add a Trustee-Lite leg: 60 derived rows and one dated case, the dated case still shows.
+- [x] **Task 5 - "Closed on"** (AC7). Change `DRIVE_CLOSED_AT`, rewrite both doc-blocks, keep `DRIVE_MASKING_FROM` as its own name. Update `in-memoriam-roll-source-fence.test.ts` and the two public-pages specs only where the meaning changed.
+- [x] **Task 6 - The end-to-end gate and the corrected record** (AC8, AC9)
 - [ ] **Task 7 - Records** (AC10)
-  - [ ] 7.1 Roster: dated line on Row 41 (f); new row `drives-open-close-and-settle-live`: (a) the jobs process is deployed with the open, close, match and settle sweeps seen running; (b) staff can upload a statement from a screen; (c) the journey walk (AI-11b-11) has been done; (d) row `6-22g`, a member found alive after approval, is ruled.
-  - [ ] 7.2 `deferred-work.md`, dated lines, nothing deleted: 11b.4 (13) (its trigger has fired); 8.14's `alert.settled` item (closed by this story); the 8.9-tail item on "no deposit after the window" (the staff half is built, the member half is not); the untested operator / trustee actor branch (still not triggered: the actor is `system`).
+  - [x] 7.1 Roster: dated line on Row 41 (f); new row `drives-open-close-and-settle-live`: (a) the jobs process is deployed with the open, close, match and settle sweeps seen running; (b) staff can upload a statement from a screen; (c) the journey walk (AI-11b-11) has been done; (d) row `6-22g`, a member found alive after approval, is ruled.
+  - [x] 7.2 `deferred-work.md`, dated lines, nothing deleted: 11b.4 (13) (its trigger has fired); 8.14's `alert.settled` item (closed by this story); the 8.9-tail item on "no deposit after the window" (the staff half is built, the member half is not); the untested operator / trustee actor branch (still not triggered: the actor is `system`).
   - [ ] 7.3 `sprint-status.yaml`: the row, `AI-11b-2`, and the rows BigDev approves.
 - [ ] **Task 8 - Full checks**: `pnpm turbo lint test typecheck`, then `ci:local` on :5433, before opening a PR.
 
@@ -325,11 +325,131 @@ No library is added or upgraded, so no outside documentation was needed.
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-26.
+
 ### Debug Log References
+
+**Test database.** `twt-test-pg` no longer exists, so a container `twt-712-pg` (`postgres:16.16-alpine`, CI's image) was started on :5433.
+Suites that run at the same time each get their own database, cloned from the migrated one: the jobs sweeps scan across tenants and would
+otherwise change another suite's rows.
+
+**Task 0.4 baseline** (before any change): 449 + 92 + 234 + 66 + 107 tests green over the listed specs.
+
+**Mutations actually run** (each restored afterwards):
+
+| Mutation | Result |
+|---|---|
+| `advanceCyclePools` does not re-read the pool's state | RED (3 tests) |
+| retry exhaustion throws the shared `PoolStreamConcurrencyError` | RED (1) |
+| one attempt only, no retry | RED (2) |
+| matcher runs on `live` only | RED (18, unit) |
+| mismatch push sent after the close | RED (1) |
+| a settled pool still gets verdicts | RED (1) |
+| `statement-read` written although a verdict of the pool failed | RED (5) |
+| a read statement is fetched again | RED (1) |
+| the closed-cycle scan stops after one page | RED (1) |
+| the confirmed UTR is not carried between the pools of one run | **SURVIVED - equivalent.** Within one run the matcher always resolves a UTR to the row that sorts first, so the entry id already decides it. The UTR rule does its work across runs. Kept, as Task 2.6 asks for it |
+
+**AC9 - the end-to-end gate with each producer removed:**
+
+| Removed | Result |
+|---|---|
+| open | RED: expected `live/live`, got `live/spawned` |
+| close | RED: expected `closed/closed`, got `closed/live` |
+| settle | RED: expected `settled/settled`, got `closed/closed` |
+| matcher change (`live` only) | RED (both tests; the first attempt timed out under machine load and was run again) |
+
+And with `DRIVE_CLOSED_AT` back on the latest event: RED.
 
 ### Completion Notes List
 
+- **Task 1.** `pool/lifecycle.ts` moves a cycle's pools; `mintAndOpenAlert` and `closeCycleAlert` call it after the alert's own event. On a
+  redelivery the alert row is locked and its state read again, so a close running at the same moment cannot leave a pool opened under a
+  closed alert (the story did not name that race).
+- **Task 2.** `resolveLivePoolByClaim` is now `resolveStatementPoolByClaim`; both upload paths choose a pool with one function. The
+  worker's result field `live` became `ran`, because it is now true for a closed cycle too. A statement whose file parses to no rows is not
+  marked as read, and alarms.
+- **Task 3.** The keyset cursor travels as text: a JS date loses the microseconds, and the same page would come back for ever. The settle
+  result has a fourth reason, `pool_not_closed`, for a pool still `spawned` or `live` under a closed alert (old development data).
+- **Task 4.** A member who sent a screenshot and has no mismatch event keeps their own, dated `self_verify` row; they do not get a second,
+  derived one. In the detail, a pool's transcription request no longer dates a member's case. Admin already renders a null reason.
+- **Task 5.** `DRIVE_CLOSED_AT` and `DRIVE_MASKING_FROM` now answer alike and keep separate names.
+- **Roster.** Row 41 (f) has a "BUILT, not landed" line; its MET line is written at landing (AC10).
+
 ### File List
+
+**Source**
+
+- `apps/api/src/modules/reconciliation-review/handlers.ts` (modified)
+- `apps/api/src/modules/reconciliation/routes.ts` (modified)
+- `apps/jobs/src/boot.ts` (modified)
+- `apps/jobs/src/matcher/matcher-worker.ts` (modified)
+- `apps/jobs/src/scheduler/close-cycle-alert.ts` (modified)
+- `apps/jobs/src/scheduler/closed-cycles.ts` (new)
+- `apps/jobs/src/scheduler/contribution-notify-triggers.ts` (modified)
+- `apps/jobs/src/scheduler/settle-cycle.ts` (new)
+- `apps/public/src/pages/sahyog-vivran/[driveToken].astro` (modified)
+- `apps/public/src/pages/sahyog.astro` (modified)
+- `packages/domain/src/alert/events.ts` (modified)
+- `packages/domain/src/alert/index.ts` (modified)
+- `packages/domain/src/alert/project.ts` (modified)
+- `packages/domain/src/alert/settle.ts` (new)
+- `packages/domain/src/alert/state.ts` (modified)
+- `packages/domain/src/claim/nominee-bank-masking.ts` (modified)
+- `packages/domain/src/memorial/resolve.ts` (modified)
+- `packages/domain/src/nominee-console/read.ts` (modified)
+- `packages/domain/src/pool/errors.ts` (modified)
+- `packages/domain/src/pool/events.ts` (modified)
+- `packages/domain/src/pool/index.ts` (modified)
+- `packages/domain/src/pool/lifecycle.ts` (new)
+- `packages/domain/src/pool/public-read.ts` (modified)
+- `packages/domain/src/pool/sahyog-vivran-read.ts` (modified)
+- `packages/domain/src/pool/state.ts` (modified)
+- `packages/domain/src/reconciliation/events.ts` (modified)
+- `packages/domain/src/reconciliation/index.ts` (modified)
+- `packages/domain/src/reconciliation/matcher-reads.ts` (modified)
+- `packages/domain/src/reconciliation/matcher.ts` (modified)
+- `packages/domain/src/reconciliation/read.ts` (modified)
+- `packages/domain/src/reconciliation/reconciliation-review-read.ts` (modified)
+- `packages/domain/src/reconciliation/settlement-read.ts` (new)
+- `packages/domain/src/reconciliation/statement-read-write.ts` (new)
+- `packages/domain/src/schema/alerts.ts` (modified)
+- `packages/domain/src/schema/pools.ts` (modified)
+- `packages/events/src/registry.ts` (modified)
+- `packages/queue/src/index.ts` (modified)
+
+**Tests**
+
+- `apps/api/tests/integration/public-pages/in-memoriam.spec.ts` (modified)
+- `apps/api/tests/integration/public-pages/sahyog-vivran.spec.ts` (modified)
+- `apps/api/tests/integration/reconciliation/_staff.ts` (new)
+- `apps/api/tests/integration/reconciliation/review-derived-case.spec.ts` (new)
+- `apps/api/tests/integration/reconciliation/upload-core.spec.ts` (modified)
+- `apps/jobs/tests/close-cycle-alert-live.test.ts` (modified)
+- `apps/jobs/tests/contribution-notify-triggers.test.ts` (modified)
+- `apps/jobs/tests/pool-lifecycle-live.test.ts` (new)
+- `apps/jobs/tests/reconciliation-match.test.ts` (modified)
+- `apps/jobs/tests/settle-cycle.test.ts` (new)
+- `packages/domain/tests/integration/alert/alert-stream-concurrency.spec.ts` (modified)
+- `packages/domain/tests/integration/alert/settle-cycle.spec.ts` (new)
+- `packages/domain/tests/integration/pool/_cycle-fixture.ts` (new)
+- `packages/domain/tests/integration/pool/cycle-lifecycle-concurrency.spec.ts` (new)
+- `packages/domain/tests/integration/pool/cycle-lifecycle.spec.ts` (new)
+- `packages/domain/tests/integration/reconciliation/matcher.spec.ts` (modified)
+- `packages/domain/tests/integration/reconciliation/review-queue-read.spec.ts` (modified)
+- `packages/domain/tests/integration/reconciliation/statement-pool.spec.ts` (new)
+- `packages/domain/tests/reconciliation/matcher.test.ts` (modified)
+- `packages/domain/tests/reconciliation/payment-resolution.test.ts` (new)
+
+**Records and docs**
+
+- `.decision-log.md` (modified)
+- `_bmad-output/implementation-artifacts/7-12-pool-open-close-and-settle-producers.md` (new)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modified)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified)
+- `_bmad-output/planning-artifacts/epics.md` (modified)
+- `docs/adr/ADR-0035-reconciliation-matcher-mechanism.md` (modified)
+- `docs/launch-gate-inventory/inventory-roster.md` (modified)
 
 ## Change Log
 

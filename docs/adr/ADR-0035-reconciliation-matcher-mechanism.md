@@ -192,6 +192,23 @@ a new decision):
   invariant is made executable by the Story 9.5 fence `packages/domain/tests/contribution/canonical-financial-truth.test.ts`
   (single-authority-constant scan + the live-DB reversal-consumer proof) and documented in architecture.md §3.6.
 
+### Addendum (Story 7.12, 2026-12-26) — the matcher works after the close, and records what it has read
+
+Author-commit `2026-12-26-652` (BigDev). The matching rule, the units, the reasons and the monotonic invariant above are unchanged.
+
+- **D5 / D7 — it runs on `closed` cycles too, until a drive is `settled`.** The run and the sweep stopped at the close, so a payment
+  made on Day 15 whose statement arrived on Day 16 was never matched. A late confirmation counts (Trustee Panel, 2026-08-05 and
+  2026-08-07). The deposit must still be dated on or before the close day; only the statement may be late. The sweep takes the `live`
+  cycles first, then pages through every `closed` one.
+- **The window is compared in Indian calendar dates**, which is what banks print. It was UTC, a day behind between 00:00 and 05:29 IST.
+- **D5 — no mismatch push after the close.** The verdict is recorded; the screen the push opens no longer works.
+- **`reconciliation.statement-read`** (pool stream, one per statement, no member data): written at the end of a run for each statement
+  whose rows are saved and whose pool has every verdict written. Such a file is not fetched again; its rows are still matched. A drive
+  settles only once a statement uploaded at or after its close has one.
+- **One UTR backs one live confirmation in a cycle.** Exclusivity went by entry id, and an entry id contains the row number, so an
+  overlapping statement gave the same deposit a new id and could confirm a second member.
+- **`no_statement_entry` is still never emitted.** After the close the review queue derives those cases for a trustee to decide.
+
 ## Governance principles
 
 ### Decision-support scope: what is automated, and what is never auto-resolved
@@ -334,6 +351,7 @@ resilience port are ratified as shipped.
 
 | Date | Change | Author | Notes |
 |---|---|---|---|
+| 2026-12-26 | Addendum (Story 7.12) | BigDev (Solo Builder) | The matcher runs on closed cycles until the drive settles; Indian dates; `reconciliation.statement-read`; one UTR, one confirmation. `.decision-log.md` Decision `2026-12-26-652`. |
 | 2026-08-01 | drafted → ratified | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |
 | 2026-08-01 | Pre-ratification revision | BigDev (Solo Builder) | Trustee-requested revisions ahead of presentation: added a "## Governance principles" section with two subsections — "Decision-support scope" (the deterministic-exact-match-only automation posture; every anomaly requires human adjudication via Story 9.8; a stricter human-gate-on-every-confirmation posture is named as a future, trustee-invocable operating-model change, not today's shipped behavior — verified against `apps/jobs/src/matcher/matcher-worker.ts` before writing this, since an earlier draft of the request would have misdescribed the shipped system) and "Recovery, not automatic reversal" (making the existing Story 7.6 pool-bound-payment invariant + Story 9.8 facilitate-recovery outcome-inertness explicit, and distinguishing "reversal" as a ledger correction from a financial transaction). Also added the "Forward-looking: Donation Contribution Statement" section (planned, not built, not yet scoped to a story). Refined per a second trustee pass: availability restated as an explicit governance-intent "shall be available" clause naming the nominee and authorized administrators as the two primary audiences (trustee read-only access retained as an additional line); contents list tightened to contributor name / contribution amount / contribution date / UTR-reference / cycle / nominee / pool. |
 | 2026-07-26 | (initial draft) | BigDev (Solo Builder) | Authored under Story 9.4 (UTR matching engine) closure. |

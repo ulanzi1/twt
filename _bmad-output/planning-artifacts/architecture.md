@@ -1320,6 +1320,9 @@ and audit-logged.
 > MEMBERS (⛔ receipts), takes the claim-intake key per member and reads state and `P` unbounded; grace, lapse and reminders only where the
 > Pariwar's fee is required (`-524` item 6). Reworded at Story 3.19's landing (2026-12-13): this IS what the code does; ⛔ not deployed (roster Row 67).
 
+> **2026-12-25 (Story 3.17a, [`-641`](../../.decision-log.md#decision-2026-12-25-641) … [`-644`](../../.decision-log.md#decision-2026-12-25-644); ⛔ built yet):** the end of a grace is recorded on the event that starts it; a grace that starts late runs 90 days from
+> its own start. A new system transition `active_in_grace` / `lapsed_unpaid` → `active` fires when the Pariwar's fee stops being required. A member who has paid but whose restoring event is missing is restored by the renewal job.
+
 **Cache invalidation invariant (Cross-Cutting #18, §1.10).** FR-12A validity-
 service caches invalidate on any member-state transition. Transition emission
 and cache-invalidation event are in the same transaction; consumers see a
@@ -1329,6 +1332,9 @@ consistent view.
 filed while the member is in `active_in_grace`, eligibility resolves against
 member-state at filing time. A subsequent `active_in_grace` → `lapsed_unpaid`
 transition does not retroactively invalidate a filed claim.
+
+> **2026-12-25 ([`-644`](../../.decision-log.md#decision-2026-12-25-644) F1 A, Trustee-ratified):** a claim is refused when the member had lapsed before they died, except by the Trustee Panel's exception. The ruling speaks of the day of DEATH, the text above of
+> FILING; Story 6.39c settles this text and builds the check. ⛔ Built yet.
 
 **Audit-log emission (Cross-Cutting #2).** Every member-state transition
 emits a structured event with `from_state`, `to_state`, `trigger`, `actor`

@@ -2388,6 +2388,18 @@ submitted member; Story 6.39's fee half, for a member with no receipt, becomes "
 purpose) — `claim_membership_checks.fee_receipt_id` nullable with a CHECK tying it to that outcome; paying voluntarily stays possible. When
 OFF, every test of today's behaviour stays green unchanged. The AI-10-1 Policy-meaning note is mandatory (it changes who is covered).
 
+### Story 3.17a: When a Pariwar's Fee Is Made Required, Every Member Who Owes It Gets a Full 90 Days to Pay `[PRIMITIVE]` `[SURFACE]`
+
+> ⚠ **Added 2026-12-25** — row `3-17a-grace-when-fee-made-required`, minted 2026-12-12 by [`-582`](../../.decision-log.md#decision-2026-12-12-582) item 12. Specification: [`-641`](../../.decision-log.md#decision-2026-12-25-641) (author),
+> [`-642`](../../.decision-log.md#decision-2026-12-25-642), [`-643`](../../.decision-log.md#decision-2026-12-25-643), [`-644`](../../.decision-log.md#decision-2026-12-25-644) (Trustee-ratified, DR + KB). Story file
+> `3-17a-grace-when-fee-made-required.md`. ⛔ Built yet.
+
+As a member who joined without paying (or whose paid year ended) while the fee was optional, I want a full 90 days to pay once the fee is required, and to be told so in the app, so that a change the Trust makes never ends my
+membership before I had a fair chance to pay.
+
+**Acceptance Criteria (in brief):** the 90 days count from the night the app starts them; a member graced on time keeps today's dates; the end is recorded on the grace event; the nightly run finds every member who owes, first-year members included; paying from either payment screen restores a member in
+grace or lapsed; the status read never says "lapsed" before it is so; a new Home card with the Panel's words; when the fee is optional again, members in grace or lapsed are ordinary members the next night, except one reported dead or removed. ⛔ Here: the check of a lapse at claim time (Story 6.39c).
+
 ### Story 3.18: A Person Who Left Joining Part-Way Can Get Back to the Step They Stopped At `[SURFACE]`
 
 > ⚠ **Added 2026-12-10** (BigDev, during the 13.4 session: "write it as small story"). Story file
@@ -4719,6 +4731,17 @@ open), or the fee half.
 > `trustee-panel-routing-note-2026-12-01-joining-wait-family-words.md` is written (⛔ sent).
 
 ---
+
+### Story 6.39c: Before Any Drive Opens, Staff Check That the Membership Had Not Lapsed at the Death — and One Trustee May Make an Exception `[PRIMITIVE]` `[SURFACE]`
+
+> ⚠ **Added 2026-12-25** — row `6-39c-lapse-check-at-claim-time-and-the-panel-exception` (`backlog`) minted by author-commit [`-645`](../../.decision-log.md#decision-2026-12-25-645), to build [`-644`](../../.decision-log.md#decision-2026-12-25-644) F1 A (*"none is helped, except by your own
+> exception"*, for every lapsed member) and F3 A (*"one trustee is enough, to allow it or to refuse it"*), and [`-642`](../../.decision-log.md#decision-2026-12-25-642) item 7 (the five limits). A stub — `bmad-create-story` writes it. Builds on Story 6.39 / 6.39b's membership check and the
+> trustees' own accounts (`-597` item 5). Holds roster Row 59 leg (h).
+
+As a family, and as the officer who checks a claim, I want the membership check to say whether the membership had lapsed on the day the person died, and a genuine case to reach a trustee, so that every lapsed member is treated the same and a family with a real reason can still be helped.
+
+**To settle at create-story:** the day of DEATH, ⛔ of filing, decides (architecture §1.14 speaks of filing); a death on the very day of the lapse; an exception must pass the membership check at every approval and at the monthly commit; the last appeal step is a Pariwar Admin's today; a trustee related to
+the family, or who took part in the refusal; no trustee able to act; the family's words (English and Hindi, to the Panel before use); `deferred-work.md` `3.14a-D2`. The AI-10-1 Policy-meaning note is mandatory.
 
 ### Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused `[SURFACE]`
 

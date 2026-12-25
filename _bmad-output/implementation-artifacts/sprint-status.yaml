@@ -1,3 +1,4 @@
+# last_updated: 2026-12-25ao (STORY 3.17a - TASK 0.5 DONE (BigDev: "all yes"): author-commit `2026-12-25-645` `a7e25fd8d` (policy sentence confirmed; NEW ROW 6-39c-lapse-check-at-claim-time-and-the-panel-exception, backlog); Panel note `trustee-panel-routing-note-2026-12-25-3-17a-politer-fee-words.md` `f53f413db` WRITTEN, NOT sent (the five fee_due lines wait on it, nothing else); deferred-work dated lines on 22 items + `3.17a-D1` / `-D2`; roster Row 59 legs (g), (h), Row 67 (e) line; epics 3.17a block + 6.39c stub; PRD FR-1A and architecture 1.14 lines. Story v1.12. Row 3-17a stays ready-for-dev: Task 1 may start. Records only.)
 # last_updated: 2026-12-25an (STORY 3.17a - the Panel RULED the follow-up note (DR + KB, relayed): F1 A, F2 A, F3 A -> Decision `2026-12-25-644` committed alone `da7c5682c`; it supersedes Q5 B of `-642`. No Panel question left in this story; story v1.11. Open for BigDev: the Policy-meaning sentence; a ROW for the claim-side lapse check with the Panel's exception (before the first fee-required flip). Task 0.5 records open. Row stays ready-for-dev. Records only.)
 # last_updated: 2026-12-25al (STORY 3.17a - the follow-up Panel note SENT (BigDev: "note sent"), F1-F3, file as committed at `7b1c4bdd0`; E4 re-run after the send, all as stated; NOT ruled. Story v1.10. Row stays ready-for-dev. Records only.)
 # last_updated: 2026-12-25ak (STORY 3.17a - follow-up Panel note gains F3 at BigDev's request: may ONE trustee alone make the exception for a lapsed member's family (suggested: yes; other option: one records, another confirms). BigDev confirmed F1 A as the suggestion. NOT sent. Story v1.9. Records only.)
@@ -23398,6 +23399,10 @@ development_status:
   # ⭐ 2026-12-01 (ledger `2026-12-01k`): CODE REVIEW ROUND 2 on the patch diff — 5 patches applied (R6–R10; R6 restores a planted check round 1 wrongly removed), 7 dismissed; stays done.
   # ⭐ 2026-12-01 (ledger `2026-12-01o`): LANDED on `main` at `1aa4c4ae` (PR #364, fast-forward); Task 9 done; Row 60 (a) MET, Row 60 stays open on (c). Row stays done.
   6-39b-joining-wait-at-claim-time: done
+  # 6-39c — NEW 2026-12-25 (author-commit `2026-12-25-645` item 2; BigDev: "all yes"): the claim's membership check refuses a member who had LAPSED when they died, for every lapsed member (`-644` F1 A), and ONE trustee
+  # may make the Panel's exception (`-644` F3 A) within five limits (`-642` item 7). The family's words go to the Panel before use. Judge the day of DEATH. Needs row 3-17a (what makes a lapse reachable) and the trustees' own
+  # accounts (`-597` item 5). Holds the FIRST FEE-REQUIRED FLIP: roster Row 59 leg (h). AI-10-1 Policy meaning mandatory.
+  6-39c-lapse-check-at-claim-time-and-the-panel-exception: backlog
   # 6-40 — a family can open their own claim's status and the reason it was refused: mount `AppealStatusCard` and settle the claimant
   # identity (the member appeal routes 404 for every production claim — deferred-work 6.19c item). Minted by author-commit `2026-12-01-535`
   # item 10 (BigDev: "Yes — add a backlog row (Recommended)"). Before go-live: roster Row 60 (c)'s member half waits on it.

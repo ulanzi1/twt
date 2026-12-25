@@ -7,7 +7,7 @@ Status: ready-for-dev
 
 <!-- v1.0 — created 2026-12-25 by bmad-create-story in worktree `.claude/worktrees/3-17a-grace-fee-required`, branch
 `story/3-17a-grace-when-fee-made-required`, baseline `b340da8be` (= `origin/main`, fetched 2026-12-25). v1.1 — validated 2026-12-25
-(three fresh-context verifiers; BigDev: "apply all, drop AC3"). Task 0 OPEN.
+(three fresh-context verifiers; BigDev: "apply all, drop AC3"). Task 0 DONE 2026-12-25 (v1.12): decisions `-641` … `-645`; Task 1 may start.
 
 Glyph register: `⛔` NEGATES the words after it ("⛔ API change" = no API change) · `⭐` = action / emphasis · `⚠` = hazard. -->
 
@@ -32,15 +32,16 @@ so that a change the Trust makes never ends my membership — and my family's he
 | A never-paid member *"keeps the existing "Membership fee" card … — unchanged"* | `-586` item 2 (Trustee-ratified) ⇒ replacing it with `fee_due` NARROWS it (PQ4) |
 | ⛔ Fee cards on Home while a death report stands — it names THREE cards; `fee_due` is a fourth (our reading: the same rule; told as T2) | `2026-12-23-620` option A |
 
-**✅ RULED 2026-12-25 (Trustee-ratified, DR + KB) — nothing in this story waits on the Panel. Build the (PQn)-marked parts as written.**
+**✅ RULED 2026-12-25 (Trustee-ratified, DR + KB) — build the (PQn)-marked parts as written.**
+- ⚠ **ONE HOLD: the words of the five `fee_due` lines** (grace, last day, lapsed, both payment-screen intros). BigDev wants politer ones; the Panel is asked in `trustee-panel-routing-note-2026-12-25-3-17a-politer-fee-words.md` (⛔ sent). Build the card with the approved words' keys, ⛔ land it before the answer. The title, the button, the hint and `payment.error_utr_used` are ruled.
 - `-642`: PQ1 (a) A, (b) A · PQ2 A · PQ3 A (as built) · PQ4 A (the three existing lines stay) · PQ6 B (a separate build). `-643`: PQ2's second question A — a member reported dead or removed is ⛔ lifted (AC10).
 - `-644` (the follow-up note): **F1 A SUPERSEDES PQ5 B** — no lapsed member's family is helped, except by the Panel's exception, open to every lapsed member. **F2 A** — `fee_due.lapsed_body` is: *"Your membership has lapsed because the membership fee was not paid. Pay it to restore your membership."* · *"सदस्यता शुल्क न देने के कारण आपकी सदस्यता समाप्त हो गई है। अपनी सदस्यता फिर से चालू करने के लिए शुल्क दें।"* **F3 A** — one trustee alone may decide the exception.
-- ⛔ Built here: the claim-side check of a lapse and the exception (`3.17a-D1`, its own row). They must exist before the first fee-required flip.
+- ⛔ Built here: the claim-side check of a lapse and the exception (`3.17a-D1`, row `6-39c`). They must exist before the first fee-required flip.
 
-**Policy meaning (AI-10-1) — this story CHANGES who loses their membership, and when.** `-644` PROPOSES adding *"— unless the Trustee Panel decides otherwise in a genuine case"* to the end of the sentence BigDev confirmed on `-641`; ⛔ confirmed yet. As confirmed on `-641`:
-*"If the Trust makes the fee required in your Pariwar and the year you are in is not paid for, you have 90 days to pay, counted from when the app starts them (after your joining wait and
-identity check). The app shows this on Home. Your family can still be helped during those days. If you do not pay, your membership lapses, and your family is not helped until you pay."*
-⚠ "The app shows this" does ⛔ hold while a death report stands (`-620`), while the gate read fails (`3.19b-D2`), or for a member who does not open the app (DL8).
+**Policy meaning (AI-10-1) — this story CHANGES who loses their membership, and when.** In the member's terms, CONFIRMED by BigDev 2026-12-25 (`2026-12-25-645` item 1; a record, ⛔ app copy):
+*"If the Trust makes the fee required in your Pariwar and the year you are in is not paid for, you have 90 days to pay, counted from when the app starts them (after your joining wait and identity check). The app shows a fee card on Home. Your family can still be helped during those days. If you do not pay, your
+membership lapses, and your family is not helped until you pay — unless the Trustee Panel decides otherwise in a genuine case."*
+⚠ "The app shows a fee card" does ⛔ hold while a death report stands (`-620`), while the gate read fails (`3.19b-D2`), or for a member who does not open the app (DL8).
 **Checked against the Niyamavali** (`docs/legal/niyamavali.md` in the main checkout; a rulebook, ⛔ ratified — [[feedback_niyamavali_rulebook_not_spec]]):
 - §2.3 *"A **[[3-month]] grace period** applies after the renewal due date."* — **AGREES** on the length; its words tie the start to the due date, which supports PQ1 B. It has no fee-optional mode.
 - §2.3 next sentence (R7(C), *"long gap → new-registration treatment"*) — **unruled, nothing built** (`-588` "Not decided here").
@@ -174,8 +175,8 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
   - [x] 0.1 Preflight: `git fetch origin`; re-read the next free ids LIVE in every worktree (at validation: Decision `-641`, roster row 80, ledger after `2026-12-25z`; peers hold migrations to `0252`; this story needs ⛔ migration). `ListAgents`.
   - [x] 0.2 **DONE 2026-12-25:** *"all as recommended, Hindi is fine"* ⇒ Decision `2026-12-25-641`, committed alone `8c7ab08fa`. As asked: BigDev answers DL1, DL2 and DL4–DL10 (DL3 is withdrawn), confirms the Policy-meaning sentence, and reads the AC11 description. Record one author-commit Decision, committed ALONE. It names what it supersedes: `-526` item 2 (the warning's words); `-619` DL2 *"The server path is unchanged (… ⛔ event past lock-in)"*.
   - [x] 0.3 **WRITTEN and SENT 2026-12-25** (BigDev: *"note sent"*; ⛔ ruled yet): `trustee-panel-routing-note-2026-12-25-3-17a-when-the-fee-is-made-required.md` (its Q1–Q6 = PQ1–PQ6; Q4 also asks about three existing lines); Hindi read by BigDev; E4 run, all as stated. As asked: BigDev reads the Hindi drafts (below), then the Panel note from `trustee-panel-routing-note-TEMPLATE.md` (§0 gate first; run E4 before sending) with PQ1–PQ6 and T1–T3; committed ALONE; BigDev sends.
-  - [x] 0.4 **DONE 2026-12-25:** Decision `2026-12-25-642`, committed alone `e491b9771`. PQ2's second table: A, Decision `2026-12-25-643`. The lapsed card's words and the equal treatment of lapsed members: F1 A, F2 A, F3 A, Decision `2026-12-25-644`. Nothing is still owed to the Panel for this story. As asked: On the ruling: transcribe verbatim, a Trustee-ratified Decision ALONE that narrows BY NAME what the answers change (`-585` item 3's "count from the anniversary" for PQ1 (b); `-586` item 2 for PQ4; `-525` P2 A if PQ5 is A), then adjust the (PQn) ACs and tasks HERE before building them ([[feedback_spec_edits_must_propagate_to_tasks]]).
-  - [ ] 0.5 Dispose the deferred items in the table below (dated lines; "Closed by" only at landing); add `3.17a-D1` and `3.17a-D2`; correct the 2026-12-13 "THE one place" line in `deferred-work.md`. Roster Row 59: new leg **(g)** (DL8), a leg for PQ5 + `3.17a-D1`, and the pointers named in the table. `epics.md`: a Story 3.17a block after 3.17. PRD FR-1A and architecture §1.14 dated lines.
+  - [x] 0.4 **DONE 2026-12-25:** Decision `2026-12-25-642`, committed alone `e491b9771`. PQ2's second table: A, Decision `2026-12-25-643`. The lapsed card's words and the equal treatment of lapsed members: F1 A, F2 A, F3 A, Decision `2026-12-25-644`. Still with the Panel: the politer words (`2026-12-25-645` item 3). As asked: On the ruling: transcribe verbatim, a Trustee-ratified Decision ALONE that narrows BY NAME what the answers change (`-585` item 3's "count from the anniversary" for PQ1 (b); `-586` item 2 for PQ4; `-525` P2 A if PQ5 is A), then adjust the (PQn) ACs and tasks HERE before building them ([[feedback_spec_edits_must_propagate_to_tasks]]).
+  - [x] 0.5 **DONE 2026-12-25** (Row 59 legs (g), (h); row `6-39c` minted by `2026-12-25-645`). As asked: Dispose the deferred items in the table below (dated lines; "Closed by" only at landing); add `3.17a-D1` and `3.17a-D2`; correct the 2026-12-13 "THE one place" line in `deferred-work.md`. Roster Row 59: new leg **(g)** (DL8), a leg for PQ5 + `3.17a-D1`, and the pointers named in the table. `epics.md`: a Story 3.17a block after 3.17. PRD FR-1A and architecture §1.14 dated lines.
 - [ ] **Task 1 — The scan and the switch (AC4, AC4a)** — the lapsed and in-grace arms: ⛔ PQ; the never-paid arm: PQ1 (a) ruled A, build it
   - [ ] 1.0 FIRST scope the five unscoped ticks with `pariwarIds` (Trap 3) — the widened scan, AC6a and the lift would otherwise move other suites' members.
   - [ ] 1.1 `selectRenewalCandidates`: the widened `WHERE`; rewrite the DELIBERATE cross-tenant block (what it now returns, and why lapsed members are in it).
@@ -194,7 +195,7 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
   - [ ] 4.3 `renewConfirm`: move `RELEASE SAVEPOINT` to after the append — today a failing append makes the `catch` roll back to a released savepoint and hides the real error.
   - [ ] 4.4 Prose that becomes false: `handlers.ts` ("stores the receipt (tx-1) and emits nothing"), `(fee)/joining-fee.tsx` header, the `/confirm` description in `emit-openapi.ts`, the title of the "emits nothing" leg in `fee-optional.spec.ts` (it seeds only a joined member — add grace and lapsed legs).
 - [ ] **Task 5 — The status read (AC7; ⛔ PQ)** — `renewal-read.ts`, contract prose, OpenAPI regen, validity payload legs.
-- [ ] **Task 6 — Member surfaces (AC8, AC9; PQ4 ruled A, the lapsed card's line by `-644` F2 A — every key)**
+- [ ] **Task 6 — Member surfaces (AC8, AC9; PQ4 ruled A; the five `fee_due` body / intro lines wait for the politer-words answer before landing)**
   - [ ] 6.1 The one hook; `renewalCardFor` gains `paid` in its input and `fee_due` in its answer; BOTH null guards in `RenewalStatusWidget`; `joiningFeeCardFor` takes the hook's answer; keys en + hi; `presenter.ts` (and the `vsInGrace` comment that leaves the question to this row).
   - [ ] 6.2 The focus / foreground re-reads; the `(fee)/joining-fee` intro.
   - [ ] 6.3 Small go-live items on the same path (DL9): `(renewal)/payment.tsx` also invalidates `memberValidityKey` (`3.19a-CR2-W1`); reword `fee-optional-for-status.ts`'s header (`3.19a-CR2-W3`).
@@ -368,3 +369,4 @@ Domain (`member/`, `payment/receipt-read.ts`, the flag description), jobs glue, 
 | 2026-12-25 | v1.9 | Follow-up note: BigDev confirmed F1 A as the suggestion (*"not helped, except by the Panel's exception"*); F3 ADDED at BigDev's request — may one trustee alone make the exception (suggestion: yes). ⛔ Built in this story. ⛔ Sent. ⛔ Code. |
 | 2026-12-25 | v1.10 | Follow-up Panel note SENT by BigDev (F1, F2, F3). Waiting on the ruling. ⛔ Code. |
 | 2026-12-25 | v1.11 | The Panel RULED the follow-up note: F1 A, F2 A, F3 A (`-644`); PQ5 B superseded; the lapsed card's words approved. ⛔ Panel question left in this story. ⛔ Code. |
+| 2026-12-25 | v1.12 | Task 0.5 done; the Policy-meaning sentence confirmed; row `6-39c` minted (`-645`). The politer `fee_due` words go to the Panel (note written, ⛔ sent) — the one hold. Task 1 may start. ⛔ Code. |

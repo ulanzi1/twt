@@ -245,6 +245,9 @@ A Bihar government teacher can register, complete KYC, pay ₹110, and become a 
 
 #### FR-1A: Annual Vyawastha Shulk renewal with 3-month grace
 
+> **2026-12-25 — RULED (Trustee-ratified, `2026-12-25-642`, `-643`, `-644`; Story 3.17a, ⛔ built yet):** where a Pariwar's fee is made REQUIRED, a member who joined without paying, and a payer whose grace starts late, get 90 days from the night the app starts them; on-time members keep the dates below. When the fee is
+> made optional again, members in grace or lapsed are ordinary members the next night (⛔ one reported dead or removed). *"Not eligible to claim"* after a lapse holds for every member, except by the Trustee Panel's exception (one trustee, five limits — Story 6.39c). The text below is kept as written.
+
 Members renew the ₹110 Vyawastha Shulk annually after year 1. **First-time signup is mandatory-upfront** (no grace; ₹110 required to activate `pending-fee` → `lock-in` per FR-1). **All renewals** get a **3-month grace** after expiry during which `is_active` is preserved.
 
 **Consequences (testable):**

@@ -768,6 +768,33 @@ push before it (`MIRROR_DESTINATION_URL is unset` — Story 0.3 Task 8), ⛔ thi
 Status `review` → `done`. Merged is ⛔ live: Roster Rows 22, 23 and 47 stay open, and the lines above marked "⛔ run", "⛔ read by
 BigDev yet" and "⛔ seen" stand as written.*
 
+*Browser pass of the screens rounds 2 and 3 changed, 2026-12-25, after the landing (BigDev: "ok tie up the loose ends"). Chrome on the
+Mac; made-up data; sign-in by a cookie helper; a seeded API on a fresh throwaway `postgres:16.16-alpine` (migrated; removed after);
+the tree at `42efd302d`. Real clicks unless said. SEEN:*
+- *The Pariwar Admin's flagged-claims page: four rows, four DIFFERENT disclosure names (state, filing time, flagged time); ⛔ open-by-id box.*
+- *A close REFUSED in words (a second District Admin was added to the district after the page loaded): the row STAYS with "A District
+  Admin for this district can act on this claim, so they must confirm the death." and the typed note; above the steps "You can no
+  longer act on this claim here. Reload the page." (the panel's refresh answered 403). Hiding the panel ⇒ the row goes and the focus
+  is on the page's heading (`document.activeElement` = the `h1`).*
+- *A close from a row ⇒ the row goes, "Recorded: the death is real. The claim no longer waits." holds the focus, and the claim is
+  listed under "Deaths you confirmed".*
+- *A LOST reply (FAULT INJECTED — `window.fetch` replaced: the first close was sent and its answer dropped, the second answered a made-up
+  429, the third let through): the row stays with its "check", ⛔ "could not be recorded", the status region carries the check's help,
+  the row's disclosure is disabled while the other rows' are not; the check answered 429 ⇒ the check is STILL there, ⛔ "could not be
+  recorded"; the check again ⇒ "…It had already been recorded, so nothing new was written." with the focus, the row gone, two claims
+  under "Deaths you confirmed". In the database: ONE `death_confirmed` step on that claim.*
+- *The verifier console, the three CR2-D1 lines word for word: line 59 (a District Admin who is the district's only one and flagged the
+  claim) with the warning colours and "1. Approve" disabled, the line as its reason; line 60 with its date ("…opened again on 25 Dec
+  2026. This district’s only District Admin cannot confirm the death…"); line 58 on an `approved` claim flagged afterwards, WITHOUT the
+  warning colours.*
+- *The release form: its note field is capped at 1,000; released ⇒ "Recorded: one new claim can now be filed for this member." holds the
+  focus, "One new claim has been let through. It has not been filed yet." replaces the form; ONE found-arm row in the database.*
+
+*⛔ Not shown: the raced 409 on a screen (Approve was already disabled by the line), the four other approval surfaces (cycle-freeze, R9,
+the two closure surfaces), the certificate accepted on the same page (CR2-P5 / CR3-P8), a claim refused between the page's read and the
+close (CR3-P2), a second release from one panel (CR2-P11), the helpline's card (CR3-P11), a screen reader, a production build, the
+mobile screen. The step-up panel did not appear (the seeded step-up was still in force).*
+
 ## Dev Notes
 
 ### Traps
@@ -1128,3 +1155,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
 | 2.6 | 2026-12-25 | CR2-D1 approved and BUILT (what an open flag waits on: `waits_on`, a second wait reason, three new approver lines — `2026-12-25-635`, dated line). Code review round 3 on the round-2 fix set and that build: 12 patches applied (one a regression in CR2-P7; CR2-P14 withdrawn), 6 deferred (`6.22f-CR3-W1`..`W6`), 14 dismissed. The live-database legs run on a fresh container. Status `in-progress` → `review`. |
 | 2.7 | 2026-12-25 | LANDED on `main` by fast-forward — PR #416, `b340da8be..d98c0d29d`; CI 44 / 44 on the PR run and on the push to `main`. Status `review` → `done`. Deferred-work and Roster Row 47 dated. |
 | 2.8 | 2026-12-25 | After the landing: the two part-lines (CR2-P8, CR2-P9) approved and lines 59, 60 confirmed by BigDev (`2026-12-25-635`, dated line). Records only; nothing built changes. |
+| 2.9 | 2026-12-25 | After the landing: a browser pass of the screens review rounds 2 and 3 changed (made-up data; one fault injected) — recorded under Review Findings with what was not shown. Records only. |

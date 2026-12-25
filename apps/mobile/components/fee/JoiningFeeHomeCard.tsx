@@ -4,6 +4,9 @@
 //   (a) "Membership fee" — a member who JOINED (lock-in or past: the status's `lockInEntered`) with ⛔ payment on record
 //       (`paid: false`). Opens `(fee)/joining-fee` OUTSIDE the wizard: paying stays possible at any time (`-515` Q1 B).
 //       Its words never say "optional" — they must stay true if the fee is later made required. Unchanged by 3.18.
+//       ⭐ Story 3.17a (AC8; `2026-12-25-642` PQ4 A): once the fee is REQUIRED and this member's 90 days run (or have run out), the
+//       `fee_due` card in `RenewalStatusWidget`'s slot replaces it — `useFeeHomeCards` decides for both. Its words stay for a member
+//       whose 90 days have not started.
 //   (b) "Finish joining" — Story 3.18 (DL1): ANY member who has not joined (the server's next step is not `null`), whatever the
 //       fee switch, `pending-kyc` or `pending-fee`. Opens the FIRST outstanding step (`GET /member/joining/next-step`, DL2) —
 //       the button "Continue joining" is the line the Panel was told (`-579` T2). ⛔ the lock-in clock read, ⛔ `feeOptional`.
@@ -16,16 +19,15 @@
 // from the day a claim for the member's death is filed until a District Admin finds the member alive and innocent — it shows only
 // when the fee-cards gate (`useFeeCardsGate`) holds a fresh `true` (fail-closed: loading / failed / 4xx / timeout ⇒ no card (a) —
 // `3.19b-D2`). Card (b) is UNCHANGED: it is ⛔ a fee card and ⛔ named by `-620` (and a standing report cannot meet it — the claim
-// door refuses `pending-kyc` / `pending-fee`). The gate is called BEFORE `useJoiningNextStepQuery` (its focus effect registers first).
+// door refuses `pending-kyc` / `pending-fee`). The gate (inside `useFeeHomeCards`) is called BEFORE `useJoiningNextStepQuery` (its focus effect registers first).
 
 import type { MemberJoiningNextStep } from '@twt/contracts'
 import { useT } from '@twt/i18n/react'
 import { useRouter, type Href } from 'expo-router'
 import { Button, Text, YStack } from 'tamagui'
 
-import { useFeeCardsGate } from './useFeeCardsGate'
+import { useFeeHomeCards } from './useFeeHomeCards'
 import { useJoiningNextStepQuery } from './useJoiningNextStepQuery'
-import { useVyawasthaShulkStatusQuery } from './useVyawasthaShulkStatusQuery'
 
 export const JOINING_FEE_HREF = '/(fee)/joining-fee'
 
@@ -45,15 +47,14 @@ export const FINISH_JOINING_HREFS = {
 } as const satisfies Record<MemberJoiningNextStep, Href>
 
 /**
- * Which card, if any — pure, for the legs. `nextStep` `undefined` = loading or failed (DL5). `feeCardsShown` — Story 3.19b: the
- * fee-cards gate's answer; `false` hides card (a) only (`-620`), ⛔ card (b).
+ * Which card, if any — pure, for the legs. `feeLater` — `useFeeHomeCards`'s answer for card (a) (the fee status, the renewal status and
+ * the 3.19b gate, whose `false` hides card (a) only, ⛔ card (b)). `nextStep` `undefined` = loading or failed (DL5).
  */
 export function joiningFeeCardFor(
-  status: { paid: boolean; lockInEntered: boolean } | undefined,
+  feeLater: boolean,
   nextStep: MemberJoiningNextStep | null | undefined,
-  feeCardsShown: boolean,
 ): 'fee_later' | 'finish_joining' | null {
-  if (feeCardsShown && status !== undefined && status.lockInEntered && !status.paid) return 'fee_later'
+  if (feeLater) return 'fee_later'
   if (nextStep !== undefined && nextStep !== null) return 'finish_joining'
   return null
 }
@@ -61,13 +62,12 @@ export function joiningFeeCardFor(
 export function JoiningFeeHomeCard() {
   const t = useT()
   const router = useRouter()
-  const status = useVyawasthaShulkStatusQuery()
-  const { feeCardsShown } = useFeeCardsGate()
+  const { feeLater } = useFeeHomeCards()
   const next = useJoiningNextStepQuery()
   // R1: a cached destination may precede completed identity. Never offer it while refreshing, after a failure, or before
   // this observer has received an answer (including a persisted-cache cold start paused offline).
   const nextStep = next.isError || next.fetchStatus !== 'idle' || !next.isFetchedAfterMount ? undefined : next.data?.nextStep
-  const card = joiningFeeCardFor(status.data, nextStep, feeCardsShown)
+  const card = joiningFeeCardFor(feeLater, nextStep)
   if (card === null) return null
 
   const prefix = card

@@ -2,9 +2,10 @@
 // AC2/AC4). A read surface showing the renewal state + a "Renew membership" CTA that opens the UPI Intent.
 //
 // ── Self-suppression ────────────────────────────────────────────────────────────────────────────────
-// Renders ONLY for a PAID member whose renewal is due — `paid_through` present AND `days_until_lapse ≤ 91`
+// Renders for a member who NEVER paid once the fee is due from them (⭐ Story 3.17a, the end of this section), and
+// for a PAID member whose renewal is due — `paid_through` present AND `days_until_lapse ≤ 91`
 // (⇔ now ≥ valid_through, i.e. the renewal-due Day 0 has been reached; a far-from-renewal member has
-// days_until_lapse > 91 and is suppressed). Never-paid / pre-lock-in members (paid_through null) and
+// days_until_lapse > 91 and is suppressed). Pre-lock-in members and
 // freshly-renewed members (valid_through ~ +365d) render nothing. Fail-soft: a loading/error/absent
 // status renders nothing — the home content below stays untouched (mirrors the 3.7 widget).
 // ⭐ Story 3.14 (`2026-12-12-584` Q2 (c2), Trustee-ratified): ⛔ renewal card while the Pariwar's joining fee is OPTIONAL — nobody
@@ -24,6 +25,10 @@
 // the request card — are hidden from the day a claim for the member's death is filed until a District Admin finds the member alive
 // and innocent: `renewalCardFor` answers null unless the fee-cards gate (`useFeeCardsGate`) holds a fresh `true` (fail-closed:
 // loading / failed / 4xx / timeout ⇒ nothing — `3.19b-D2`). Everything else in both arms is unchanged.
+// ⭐ Story 3.17a (AC8; `2026-12-25-642` PQ4 A, `-644` F2 A, `-646`) — a THIRD card, `fee_due`: a member who joined free, where the fee is now
+// REQUIRED, while their 90 days run ("within {count} days"; "today" on the last day) and once they have lapsed. ⛔ A "valid until"
+// line — they have no paid year. Its button opens the joining-fee screen (DL6 A). The decision is `useFeeHomeCards`'s, shared with
+// `JoiningFeeHomeCard`, which hides `fee_later` while this card shows. A REMOVED member who can still sign in sees it (`-618` Q3 A).
 //
 // ── Tone (UX spec lines 973/977-979) ────────────────────────────────────────────────────────────────
 // Calm passbook strip, same register as the 3.7 lock-in widget: hairline rules, no red, NO urgency
@@ -40,36 +45,7 @@ import { useRouter } from 'expo-router'
 import { Button, Paragraph, Text, YStack } from 'tamagui'
 
 import { JOINING_FEE_HREF } from '../fee/JoiningFeeHomeCard'
-import { useFeeCardsGate } from '../fee/useFeeCardsGate'
-import { useVyawasthaShulkStatusQuery } from '../fee/useVyawasthaShulkStatusQuery'
-import { useRenewalStatusQuery } from './useRenewalStatusQuery'
-
-/** The renewal-due window: once now ≥ valid_through, days_until_lapse ≤ 91 (the grace span). */
-export const RENEWAL_DUE_THRESHOLD_DAYS = 91
-
-/**
- * Which card this slot shows — pure, for the legs (Story 3.19a AC1; the outcome table IS this function).
- * `fee` is the fee-status read's data ONLY once it SUCCEEDED (`undefined` = loading / refetching-after-error / failed ⇒ nothing);
- * `renewal` is the renewal-status read's `data` as TanStack holds it (a failed refetch keeps the last good data — both arms, as
- * the fee-required arm always has). `feeCardsShown` — Story 3.19b: the fee-cards gate's answer; `false` ⇒ null, before the rest.
- */
-export function renewalCardFor(
-  fee: { feeOptional: boolean } | undefined,
-  renewal: { paid_through: string | null; days_until_lapse: number | null } | undefined,
-  feeCardsShown: boolean,
-): 'renewal' | 'fee_request' | null {
-  if (!feeCardsShown) return null
-  if (fee === undefined) return null
-  if (
-    renewal === undefined ||
-    renewal.paid_through === null ||
-    renewal.days_until_lapse === null ||
-    renewal.days_until_lapse > RENEWAL_DUE_THRESHOLD_DAYS
-  ) {
-    return null
-  }
-  return fee.feeOptional ? 'fee_request' : 'renewal'
-}
+import { feeDueStanding, useFeeHomeCards } from '../fee/useFeeHomeCards'
 
 /** Format a date per locale, ALWAYS in Latin numerals (operational figure; amendment-A2). */
 function formatDate(iso: string, locale: string): string {
@@ -89,18 +65,47 @@ function formatDate(iso: string, locale: string): string {
 export function RenewalStatusWidget() {
   const t = useT()
   const { locale } = useLocale()
-  const { data } = useRenewalStatusQuery()
-  const feeStatus = useVyawasthaShulkStatusQuery()
-  const { feeCardsShown } = useFeeCardsGate()
+  const { slot: card, renewal: data } = useFeeHomeCards()
   const router = useRouter()
 
-  // Self-suppress unless the fee switch is KNOWN, the member has paid AND the paid-for year has ended (3.8 AC2/AC4; 3.14; 3.19a), and
-  // (3.19b) the fee-cards gate holds a fresh `true` — ⛔ while a death report stands.
-  // Fail-soft on loading/error/absent — render nothing, leave the home content untouched.
-  const card = renewalCardFor(feeStatus.isSuccess ? feeStatus.data : undefined, data, feeCardsShown)
-  if (card === null || !data || data.paid_through === null || data.days_until_lapse === null) {
-    return null
+  // Self-suppress unless `useFeeHomeCards` names a card (the fee switch KNOWN, the paid-for year ended or a first payment due, and the
+  // 3.19b gate holding a fresh `true` — ⛔ while a death report stands). Fail-soft on loading/error/absent — render nothing.
+  if (card === null || !data) return null
+
+  if (card === 'fee_due') {
+    const due = feeDueStanding(data)
+    if (due === null) return null // unreachable: the slot names `fee_due` only with a standing
+    const cta = t('fee_due.card_cta')
+    return (
+      <YStack gap={4} px={16} py={12} testID="fee_due-card">
+        <Text accessible accessibilityRole="header" fontFamily="$body" fontSize="$4" fontWeight="500" color="$color">
+          {t('fee_due.card_title')}
+        </Text>
+        {/* The status line — announced politely, as the renewal card's. The count is operational: LATIN numerals (amendment-A2). */}
+        <Text fontFamily="$body" fontSize="$2" color="$colorPress" accessibilityRole="text" accessibilityLiveRegion="polite">
+          {due.kind === 'lapsed'
+            ? t('fee_due.lapsed_body')
+            : due.days <= 1
+              ? t('fee_due.last_day_body')
+              : t('fee_due.grace_body', { count: due.days })}
+        </Text>
+        <Button
+          accessible={true}
+          accessibilityRole="button"
+          accessibilityLabel={cta}
+          accessibilityHint={t('fee_due.card_cta_hint')}
+          height={48}
+          onPress={() => router.push(JOINING_FEE_HREF)}
+          testID="fee_due-card-cta"
+        >
+          {cta}
+        </Button>
+      </YStack>
+    )
   }
+
+  // The other two cards are a PAID member's: both read the paid-through date's figures.
+  if (data.paid_through === null || data.days_until_lapse === null) return null
 
   if (card === 'fee_request') {
     // Story 3.19a — the request card: the `fee_later` card's shape (`JoiningFeeHomeCard.tsx`), ⛔ a live region (a request, not

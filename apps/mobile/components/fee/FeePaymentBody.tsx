@@ -41,6 +41,9 @@ import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
 import { memberAuth } from '../../lib/member-api'
 
+/** Story 3.17a (AC6) — the 409 for a payment reference already used in the Pariwar (somebody else's, or this member's own old one). */
+export const UTR_ALREADY_USED = 'vyawastha_shulk.utr_already_used'
+
 interface Intent {
   upiUrl: string
   tr: string
@@ -135,8 +138,8 @@ export interface ConfirmState {
    * A UTR is typed and Confirm has NOT failed on it since it was last edited: the member is mid-attestation — Confirm is their way
    * on, ⛔ skipping.
    * ⚠ R45 / R50 (the adversarial review, rounds 2 and 3): once a Confirm FAILS this is `false` again although the UTR is still in the
-   * field — Confirm is no way on for a payer who returns after an outstanding step (their same UTR hits the unmapped
-   * one-UTR-per-Pariwar constraint, W12), so a Skip that stayed off would strand them. It is its OWN flag (`confirmFailed`), NOT "an
+   * field — Confirm may be no way on for that reference (since Story 3.17a a payer who returns after an outstanding step CAN confirm
+   * the same UTR again; somebody else's reference is refused), so a Skip that stayed off would strand them. It is its OWN flag (`confirmFailed`), NOT "an
    * error is showing": the caller's action starting clears the banner (R13), Pay clears it, and a Pay failure sets one — none of
    * those says anything about whether Confirm failed. Typing, or a new Confirm, turns it back on.
    */
@@ -243,10 +246,13 @@ export function FeePaymentBody({
       // off (the member is mid-attestation again) and the failure of the OLD value must not be shown beside the new one.
       if (utrRef.current.trim() === attempted) {
         setConfirmFailed(true)
+        const code = (err as { code?: string }).code
         setError(
-          (err as { code?: string }).code === 'lock_in.policy_unavailable'
+          code === 'lock_in.policy_unavailable'
             ? t('payment.policy_unavailable')
-            : t('payment.error_generic'),
+            : code === UTR_ALREADY_USED
+              ? t('payment.error_utr_used')
+              : t('payment.error_generic'),
         )
       }
     } finally {

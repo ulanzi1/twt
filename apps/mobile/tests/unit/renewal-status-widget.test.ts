@@ -100,7 +100,8 @@ vi.mock('tamagui', async () => {
 })
 
 import { JOINING_FEE_HREF } from '../../components/fee/JoiningFeeHomeCard'
-import { RenewalStatusWidget, renewalCardFor } from '../../components/renewal/RenewalStatusWidget'
+import { renewalCardFor } from '../../components/fee/useFeeHomeCards'
+import { RenewalStatusWidget } from '../../components/renewal/RenewalStatusWidget'
 import { feeCardsKey } from '../../components/fee/fee-cards-cache'
 
 const tr = (key: string) => realT(key, undefined, { locale: mock.locale, namespace: 'common' })
@@ -273,8 +274,8 @@ describe('Story 3.19a AC2 / AC3 — the request card: words, button, a11y shape'
 })
 
 describe('Story 3.19a — `renewalCardFor`, pure (AC1 rows + the fail-soft inputs)', () => {
-  const OPT = { feeOptional: true }
-  const REQ = { feeOptional: false }
+  const OPT = { paid: true, feeOptional: true }
+  const REQ = { paid: true, feeOptional: false }
   it.each([
     ['row 1, now = P', OPT, at(91), 'fee_request'],
     ['row 1, past P', OPT, at(0), 'fee_request'],

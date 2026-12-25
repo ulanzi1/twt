@@ -9,9 +9,10 @@ import { memberAuth } from '../../lib/member-api'
 // response is Zod-validated inside the SDK.
 //
 // Day-granular + calm — no per-second ticking. ⚠ The mobile client sets `refetchOnWindowFocus: false` and
-// `refetchOnReconnect: false` (`lib/query-client.ts`), so this read is ⛔ refetched on screen focus or reconnect: it refetches
-// when stale (1 h) on a remount, or when a payment screen invalidates it (`(renewal)/payment.tsx`; Story 3.19a —
-// `invalidateJoiningReads` after a joining-fee payment).
+// `refetchOnReconnect: false` (`lib/query-client.ts`), so TanStack itself ⛔ refetches this read on screen focus or reconnect: it
+// refetches when stale (1 h) on a remount, or when a payment screen invalidates it (`(renewal)/payment.tsx`; Story 3.19a —
+// `invalidateJoiningReads` after a joining-fee payment). ⭐ Story 3.17a — HOME re-reads it on focus and on return to the foreground
+// (`fee/useFeeHomeCards.ts`).
 
 export const renewalStatusKey = ['member', 'renewal-status'] as const
 
@@ -25,9 +26,11 @@ export function clearRenewalStatusCache(client: QueryClient): void {
   client.removeQueries({ queryKey: renewalStatusKey })
 }
 
-export function useRenewalStatusQuery() {
+/** `refetchOnMount: 'always'` — Story 3.17a: for the joining-fee screen, which picks its intro from it (`useVyawasthaShulkStatusQuery`'s option). */
+export function useRenewalStatusQuery(options?: { refetchOnMount?: 'always' }) {
   return useQuery({
     queryKey: renewalStatusKey,
     queryFn: () => memberAuth.vyawasthaShulkRenewalStatus(),
+    ...(options?.refetchOnMount ? { refetchOnMount: options.refetchOnMount } : {}),
   })
 }

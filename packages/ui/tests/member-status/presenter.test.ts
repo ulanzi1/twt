@@ -492,3 +492,40 @@ describe('Story 3.19a (AC6; `-619` DL3 A) — `feeOptional`: the status screen w
     expect(m.validityWindow.validThrough).toBe(P);
   });
 });
+
+describe('Story 3.17a (AC9) — a member who joined free, in grace or lapsed because the fee became required', () => {
+  const never = (daysUntilLapse: number | null, inRenewalGrace: boolean): MemberValidityPayloadDto['vyawasthaShulkStatus'] => ({
+    paidThrough: null,
+    everPaid: false,
+    daysUntilLapse,
+    inRenewalGrace,
+    graceRemainingDays: inRenewalGrace ? daysUntilLapse : null,
+  });
+  const notValid = { isValid: false, isActive: false };
+  const inGrace = { isValid: true, isActive: false };
+  const keys = (payload: MemberValidityPayloadDto, variant: 'member' | 'admin', feeOptional?: boolean) =>
+    buildMemberStatusViewModel(payload, { variant, ...(feeOptional === undefined ? {} : { feeOptional }) })
+      .sections.find((s) => s.id === 'vyawastha-shulk')!
+      .detailKeys.map((k) => k.split('.').at(-1));
+
+  for (const variant of ['member', 'admin'] as const) {
+    it(`lapsed ⇒ "Expired — you can renew", ⛔ "Pending onboarding"; "no payment on record" only (${variant})`, () => {
+      const p = basePayload({ ...notValid, vyawasthaShulkStatus: never(0, false) });
+      expect(buildMemberStatusViewModel(p, { variant }).headlineState).toBe('expired-renewable');
+      expect(keys(p, variant)).toEqual(['vsNeverPaid']);
+    });
+    it(`in grace ⇒ the grace headline and line beside "no payment on record", ⛔ "Days remaining until lapse." (${variant})`, () => {
+      const p = basePayload({ ...inGrace, vyawasthaShulkStatus: never(40, true) });
+      expect(buildMemberStatusViewModel(p, { variant }).headlineState).toBe('expired-renewable');
+      expect(keys(p, variant)).toEqual(['vsNeverPaid', 'vsInGrace']);
+    });
+  }
+
+  it('the controls: never paid and never lapsed (no figure) stays "Pending onboarding"; a lock-in violation stays not renewable', () => {
+    expect(deriveHeadlineState(basePayload({ ...notValid, vyawasthaShulkStatus: never(null, false) }))).toBe('pending-onboarding');
+    const inLockIn = basePayload().lockInStatus;
+    expect(
+      deriveHeadlineState(basePayload({ ...notValid, vyawasthaShulkStatus: never(0, false), lockInStatus: { ...inLockIn, state: 'in-lock-in' } })),
+    ).toBe('expired-not-renewable');
+  });
+});

@@ -139,6 +139,7 @@ import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery
 import { joiningFeeIntroKey } from '../../app/(fee)/joining-fee'
 import { feeCardsKey } from '../../components/fee/fee-cards-cache'
 import { joiningFeeCardFor } from '../../components/fee/JoiningFeeHomeCard'
+import { feeLaterFor } from '../../components/fee/useFeeHomeCards'
 
 const tr = (key: string) => realT(key, undefined, { locale: mock.locale, namespace: 'common' })
 const LOCKED: LockIn = { state: 'lock-in', lockIn: { daysRemaining: 12, unlockDate: '2026-12-10T00:00:00.000Z', clauseId: 'niy.lock-in.policy' } }
@@ -163,6 +164,8 @@ beforeEach(() => {
   mock.homeCards.mockResolvedValue({ feeCards: true })
   // Story 3.18 — a joined member's next step is `null` (card (a)'s legs, unchanged, run with it).
   mock.next.mockResolvedValue({ nextStep: null })
+  // Story 3.17a — Home's cards and the joining-fee screen read the renewal status too: a member who never paid, nothing due.
+  mock.renewal.mockResolvedValue({ paid_through: null, days_until_lapse: null, in_renewal_grace: false, grace_remaining_days: null })
 })
 afterEach(() => {
   cleanup()
@@ -187,8 +190,10 @@ describe('Story 3.17 — card (a) "Membership fee" (DL6 (a))', () => {
     expect(screen.queryByTestId('finish_joining-card')).toBeNull()
   })
 
-  it('shown also where the fee is REQUIRED (its words never say "optional")', async () => {
+  // ⭐ Story 3.17a (AC8) — only once the renewal status says their 90 days have NOT started (`fee-due-card.test.ts` has the whole table).
+  it('shown also where the fee is REQUIRED and no grace has started (its words never say "optional")', async () => {
     mock.status.mockResolvedValue(st({ paid: false, lockInEntered: true, feeOptional: false }))
+    mock.renewal.mockResolvedValue({ paid_through: null, days_until_lapse: null, in_renewal_grace: false, grace_remaining_days: null })
     mock.lockIn.mockResolvedValue(LOCKED)
     app(createElement(JoiningFeeHomeCard))
     expect(await screen.findByTestId('fee_later-card')).toBeInTheDocument()
@@ -499,10 +504,11 @@ describe('Story 3.19a AC3 — the joining-fee screen for a member who HAS paid (
   const INTENT = { upiUrl: 'upi://pay', tr: 'tr-1', amountInr: 110, vpa: 'twt@upi' }
   const ready = async () => screen.findByLabelText(tr('payment.utr_label'))
 
-  it('`joiningFeeIntroKey` — paid ⇒ the ruled body; unpaid ⇒ `fee_later.card_body`; unknown / failed ⇒ ⛔ intro', () => {
-    expect(joiningFeeIntroKey(true)).toBe('fee_request.card_body')
-    expect(joiningFeeIntroKey(false)).toBe('fee_later.card_body')
-    expect(joiningFeeIntroKey(undefined)).toBeNull()
+  // (Story 3.17a's rows — the fee REQUIRED — are in `fee-due-card.test.ts`.)
+  it('`joiningFeeIntroKey` — paid ⇒ the ruled body; unpaid, the fee optional ⇒ `fee_later.card_body`; unknown / failed ⇒ ⛔ intro', () => {
+    expect(joiningFeeIntroKey({ paid: true, feeOptional: true }, undefined)).toBe('fee_request.card_body')
+    expect(joiningFeeIntroKey({ paid: false, feeOptional: true }, undefined)).toBe('fee_later.card_body')
+    expect(joiningFeeIntroKey(undefined, undefined)).toBeNull()
   })
 
   it.each(['en', 'hi'] as const)('(a) `paid: true` ⇒ the ruled body as the intro (%s)', async (locale) => {
@@ -611,7 +617,8 @@ describe('Story 3.17 code review R57 — where the card sits on Home (AC 11: "mo
 
 describe('Story 3.19b (AC4, AC6) — card (a) hidden while a death report stands; card (b) unchanged', () => {
   const STATUS = { paid: false, lockInEntered: true }
-  // The pure decider (no test called it before 3.19b): every other input set to show the card.
+  // The pure deciders (no test called them before 3.19b): every other input set to show the card. ⭐ Story 3.17a split the decision — card
+  // (a) is `feeLaterFor` (shared with `fee_due`), then `joiningFeeCardFor` picks between (a) and (b).
   it.each([
     // [status, nextStep, feeCardsShown, want]
     [STATUS, null, true, 'fee_later'],
@@ -623,8 +630,9 @@ describe('Story 3.19b (AC4, AC6) — card (a) hidden while a death report stands
     [{ paid: false, lockInEntered: false }, 'medical', false, 'finish_joining'], // card (b) ⛔ a fee card — unchanged
     [STATUS, 'payment', false, 'finish_joining'], // the gate's `false` falls through to (b) (synthetic — the claim door refuses pending-*)
     [STATUS, undefined, false, null],
-  ] as const)('joiningFeeCardFor(%j, %j, %s) → %s', (status, nextStep, shown, want) => {
-    expect(joiningFeeCardFor(status, nextStep, shown)).toBe(want)
+  ] as const)('the fee optional: status %j, next step %j, the gate %s → %s', (status, nextStep, shown, want) => {
+    const feeLater = feeLaterFor(status === undefined ? undefined : { ...status, feeOptional: true }, undefined, shown)
+    expect(joiningFeeCardFor(feeLater, nextStep)).toBe(want)
   })
 
   const KEY = () => feeCardsKey(mock.session.pariwarId, mock.session.memberId)

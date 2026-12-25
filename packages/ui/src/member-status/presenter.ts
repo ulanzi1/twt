@@ -69,6 +69,15 @@ function feeOptionalPaidYearEnded(payload: MemberValidityPayloadDto, feeOptional
 }
 
 /**
+ * Story 3.17a (AC9) — a member who NEVER paid and has LAPSED: the status read gives 0 days outside grace with no paid-through date only
+ * from `lapsed-unpaid` (`renewal-read.ts`'s table).
+ */
+function lapsedNeverPaid(payload: MemberValidityPayloadDto): boolean {
+  const vs = payload.vyawasthaShulkStatus;
+  return !vs.everPaid && !vs.inRenewalGrace && vs.daysUntilLapse === 0;
+}
+
+/**
  * Derive the headline state from the canonical payload. Ordered most-severe-first so the surfaced label
  * is the strongest applicable standing:
  *   0. terminated        — (Story 10.10) a moderation TERMINATION. The most severe standing there is:
@@ -123,8 +132,9 @@ export function deriveHeadlineState(payload: MemberValidityPayloadDto): Headline
   if (!isValid) {
     // A lock-in violation (still inside the lock-in window but not valid) is not renewal-restorable.
     if (lockInStatus.state === 'in-lock-in') return 'expired-not-renewable';
-    // Paid before → the lapse is renewable; never paid → never onboarded.
-    return everPaid ? 'expired-renewable' : 'pending-onboarding';
+    // Paid before → the lapse is renewable; never paid → never onboarded — ⭐ Story 3.17a (AC9; `-642` PQ4 A keeps the words): unless they
+    // joined free and LAPSED because the fee became required (paying restores them too).
+    return everPaid || lapsedNeverPaid(payload) ? 'expired-renewable' : 'pending-onboarding';
   }
 
   // Valid but not narrowly active: in renewal grace is a renewable-expired standing; else still onboarding.
@@ -134,8 +144,9 @@ export function deriveHeadlineState(payload: MemberValidityPayloadDto): Headline
 
 /**
  * Build the Vyawastha Shulk section (b). Story 3.19a (AC6): `feeOptional` per `PresenterOptions` — ⛔ `vsDaysUntilLapse` while
- * optional; ⛔ `vsPaidThrough` once the paid-for year has ended (an empty titled section — the 3.19 AC10 shape). ⛔ Changed here
- * (row `3-17a`'s ground): `vsInGrace` for a member graced while the fee was required and then made optional.
+ * optional; ⛔ `vsPaidThrough` once the paid-for year has ended (an empty titled section — the 3.19 AC10 shape). `vsInGrace` stays for a
+ * member graced while the fee was required and then made optional: the next nightly run returns them to `active` (Story 3.17a AC10,
+ * `2026-12-25-642` PQ2 A), so the line lasts a day at most — longer only for a member reported dead or removed, who is not returned.
  */
 function vyawasthaShulkSection(payload: MemberValidityPayloadDto, feeOptional: boolean | undefined): PanelSection {
   const vs = payload.vyawasthaShulkStatus;
@@ -143,6 +154,9 @@ function vyawasthaShulkSection(payload: MemberValidityPayloadDto, feeOptional: b
   let status: PanelSection['status'] = 'ok';
   if (!vs.everPaid) {
     detailKeys.push(DETAIL_KEYS.vsNeverPaid);
+    // Story 3.17a (AC9) — a member who joined free can be in grace. ⛔ `vsDaysUntilLapse`: the line has no number in it, and once they have
+    // lapsed it would be wrong.
+    if (vs.inRenewalGrace) detailKeys.push(DETAIL_KEYS.vsInGrace);
     status = 'warn';
   } else if (vs.paidThrough === null) {
     // Story 3.19 (AC10) — paid, but no membership year yet (identity not confirmed): NO detail line. ⛔ `vsNeverPaid` ("No

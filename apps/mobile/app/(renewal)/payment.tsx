@@ -5,7 +5,7 @@
 //   · NO reference-code port seam (renewal-only — field-worker attribution is signup-only)
 //   · NO lock-in gate echo (`renewed` boolean is sufficient)
 //   · NO wizard progress bar (a returning member, not a new signup)
-// On success, invalidates ['member', 'renewal-status'] and navigates back to the home tab.
+// On success, invalidates ['member', 'renewal-status'] and (Story 3.17a) the status screen's validity read, and navigates back to the home tab.
 
 import { useEffect, useState } from 'react'
 import { Linking, ScrollView } from 'react-native'
@@ -15,6 +15,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Stack, useRouter } from 'expo-router'
 import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
+import { UTR_ALREADY_USED } from '../../components/fee/FeePaymentBody'
+import { memberValidityKey } from '../../components/member-status/useMemberValidityQuery'
 import { renewalStatusKey } from '../../components/renewal/useRenewalStatusQuery'
 import { memberAuth } from '../../lib/member-api'
 
@@ -73,10 +75,14 @@ export default function RenewalPaymentScreen() {
     setError(null)
     try {
       await memberAuth.vyawasthaShulkRenewConfirm({ tr: intent.tr, utr: trimmedUtr })
-      await queryClient.invalidateQueries({ queryKey: renewalStatusKey })
+      // Story 3.17a (`3.19a-CR2-W1`) — the status screen's read too: paying moves its "Valid through" and its headline.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: renewalStatusKey }),
+        queryClient.invalidateQueries({ queryKey: memberValidityKey }),
+      ])
       router.replace('/(tabs)')
-    } catch {
-      setError(t('payment.error_generic'))
+    } catch (err) {
+      setError((err as { code?: string }).code === UTR_ALREADY_USED ? t('payment.error_utr_used') : t('payment.error_generic'))
     } finally {
       setBusy(false)
     }

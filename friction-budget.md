@@ -3545,3 +3545,20 @@ this disposition ⇒ the page-weight baseline is unchanged and is ⛔ ratcheted 
 3. **A flagged claim waits for approval** until a District Admin settles the flag (staff-side); the family is ⛔ told by the app that it waits (⛔ asked of the Panel - recorded in the story). One text goes to the filer when a claim is closed because the member was found alive, in words already registered.
 
 ⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). ⛔ Seen on a device yet. `apps/public` is ⛔ touched => the page-weight baseline is unchanged and ⛔ ratcheted.
+
+**Story 13.7 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-25-640` QE4 A / QE6 A / QE7 A / QE8 A; 2026-12-25, branch `story/13-7-invite-share-sheet`):** the invite adds ⛔ friction to anything a member must do — it is an option nobody is
+asked to take (`docs/invite-philosophy.md`). The member-facing changes:
+
+1. **A quiet Home entry, *"Invite a colleague"*** (`components/invite/InviteTeachersEntry.tsx`) — one more line among the settings-style entries, for a
+   member who has joined; ⛔ a card, ⛔ a badge, ⛔ a reminder, and ⛔ a request of its own.
+2. **The invite screen** (`app/(settings)/invite-teachers.tsx`, `components/invite/`) — the message, then WhatsApp, SMS or Other apps, equal; Back costs
+   one tap and asks nothing. Home card (b)'s *Invite* now opens it instead of the phone's share sheet: ⚠ ONE more tap on that path, in exchange for
+   seeing the message before choosing how to send it. Optional and member-initiated, so ⛔ a ledger row.
+3. **The SMS day cap** — after 100 composer openings in a day the button gives way to *"You've shared enough for today, thanks!"*; the other two ways
+   stay. It protects the people who would receive the messages; ⛔ a member meets it in ordinary use.
+4. **A wait of at most 3 seconds** for the member's link when the screen opens; without an answer the buttons work with today's message.
+5. **The find screen** (`app/(life-events)/known-people-find.tsx`) — unchanged taps; its message gains the link when there is one.
+6. **`/invite`** — in the app a plain page with one button to Home; on the public site a static page (`apps/public/src/pages/invite.astro`): ⛔ script, ⛔ form.
+
+⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]); the page-weight baseline is unchanged and is ⛔ ratcheted
+([[project_friction_budget_baseline_ratchet]]).

@@ -2708,3 +2708,31 @@ a production build, the browser console (⛔ captured), the member app.
 - **notes:** a release hold, ⛔ a feature flag. The public In Memoriam use needs no new hold (`-627` IM9: `IN_MEMORIAM_ENABLED` is off).
 - **dated lines (appended later — the criteria above are never edited):**
   - **2026-12-25 — Story 3.20 LANDED on `main`** (PR #415, `59edbdc04..7ed130ad4`, fast-forward).** (a), (b) ⏳ OPEN.
+
+---
+
+## Row 79 — Story 13.7: a member's invite carries a link (decision-authored, `-640`)
+
+> **Appended 2026-12-25 by Story 13.7 (Task 0.4)** under [Decision 2026-12-25-640](../../.decision-log.md#decision-2026-12-25-640) QE10 A
+> (author-commit, BigDev). Row 78 is claimed by Story 13.9 (its own branch); the later lander renumbers. It blocks no build and no merge —
+> until it closes the app sends today's message, without a link ([[project_not_in_production_merge_is_not_golive]]).
+
+### Row 79 — `member-invite-links-live`
+
+- **gate_name:** ⛔ `INVITE_LINKS_ENABLED=1` in production until (a)–(d) are met.
+- **architecture_source_line:** N/A — **decision-authored**: [`-640`](../../.decision-log.md#decision-2026-12-25-640) QE10 A; `-312` AL2 (the app-link grammar).
+- **owner:** BigDev.
+- **support:** row `13-7-invite-share-sheet-with-v1-caps-fr-87-v1-m-promotion` — what is built; row `13-8-…` — who resolves the code.
+- **closure_criteria:** ALL, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — Story 13.8 is live: an opened link leads somewhere, and the inviter is recorded at signup (until then an invitee would sign up with the inviter lost).
+  **(b)** ⏳ OPEN — Row 29 is closed (the Trust's domain, the app identity, the two verification files, the store listings).
+  **(c)** ⏳ OPEN — both message forms (with and without a name) opened from the invite screen on a REAL Android phone and a REAL iPhone: WhatsApp and the SMS composer show the whole message, Hindi included. (An emulator pass is in the story; the iPhone's `sms:&body=` form is ⛔ proven by it.)
+  **(d)** ⏳ OPEN — an app release that declares `/invite` is out (Android fixes its link paths in the build; an older app opens the browser page).
+  **(e)** ⏳ OPEN — then the operator sets `INVITE_LINKS_ENABLED=1` on the `api` service, with `APP_LINKS_BASE_URL` set there to the value jobs reads.
+- **target_date:** before a member's message carries a link (relative-to-fact).
+- **current_status:** `open`.
+- **closure_evidence_link:** (pending).
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) Story 13.8 — with its Panel question, what a link holder is shown about the inviter (13.7-C1); (b) Row 29; (c)–(e) BigDev.
+- **notes:** also owed before a link is sent: BigDev's reading of the `/invite` page's words and the app's landing words, Hindi and English (drafted by Story 13.7, Task 6). The two access-log notes of Row 29 (7) cover `/invite?c=<code>` as they cover `/peer-request`. ⛔ A DLT URL-whitelisting line: the Trust ⛔ sends this link.
+- **dated lines (appended later — the criteria above are never edited):**

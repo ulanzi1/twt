@@ -252,7 +252,7 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
 
   "Pariwar" is left out on purpose: in Hindi it reads as "family". ⛔ "cover" (`-583`). Ask also whether these stay: *"You are in the renewal grace window."* and *"Expired — you can renew"* for someone who never paid; and *"You can pay it at any time."* for a free member in a fee-required Pariwar whose 90 days have not started.
 - **PQ5 — A member who joined free, did not pay in the 90 days, lapsed, and then dies: is the family helped?** Two of your rulings point different ways (our reading). Neither names a lapse, but the second answered how the claim is judged *"meanwhile, or later"*, and you accepted that *"refused if the fee was never paid"* does ⛔ apply to them *"even while the fee is required again"*. So A narrows it: the fee ruling's cost, *"a lapsed member's family is ⛔ helped"* (`-515` Q3 A), and *"A member you let join free stays covered exactly as when they joined"* (`-525` P2 A). **A (our reading):** not helped — the second
-  ruling is about how joining is judged, the lapse is a separate, later fact. *Cost:* a family is refused over ₹110. **B:** still judged by the day of Submit only. *Cost:* the lapse then has no effect on a free member's family, while a payer who lapses loses the help. Either way nothing in the app refuses such a claim today: A needs a build (`3.17a-D1`) before the first flip.
+  ruling is about how joining is judged, the lapse is a separate, later fact. *Cost:* a family is refused over ₹110. **B:** still judged by the day of Submit only. *Cost:* the lapse then has no effect on a free member's family, while a payer who lapses loses the help. Nothing in the app refuses a claim for a lapse today, for ANY member ⇒ BOTH answers need a build (`3.17a-D1`) before the first flip: A for every lapsed member, B for lapsed payers only. B also needs new `fee_due.lapsed_body` words.
 - **Told (⛔ asked):** T1 reminder pushes are not delivered yet, and the fee will not be made required anywhere until they are (DL8 A). T2 a member **reported dead** gets no reminder and no fee card, this new one included (your 13 and 23 December answers); a **removed** member gets no reminder but still sees the card while they can sign in (your 19 December answer); for both, the 90 days still run. T3 paying from either payment
   screen restores a lapsed member; if the app fails to do it at once, the nightly run does.
 
@@ -307,7 +307,7 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
 | `3.19b-D2` (cards hide while the gate read fails) | ⛔ Here; `fee_due` inherits it — Row 59 pointer |
 | `3.14-R2c-W1` (a failed switch read answers "optional") | ⛔ Here (Trap 6) — Row 59 pointer |
 | `3.19b-D1` (other fee words on a reported member's phone) | ⛔ Here, but AC9 WIDENS it to never-paid members — a dated line saying so; stays under Row 46 |
-| **NEW `3.17a-D1`** — ⛔ claim-side check of a lapse at death | Owner BigDev; after PQ5; before the first flip (Row 59 leg) |
+| **NEW `3.17a-D1`** — ⛔ claim-side check of a lapse at death, for any member (owed whichever way PQ5 goes) | Owner BigDev; after PQ5; before the first flip (Row 59 leg) |
 | **NEW `3.17a-D2`** — an old grace end survives an optional period in which every lift failed | Owner BigDev; trigger: a Pariwar goes required → optional → required, or PQ2 is ruled C |
 | 3.17 fix-diff review W17 (the R8 remainder: a staged state not explained in the description) | Closed by AC11 |
 | `3.19a-CR2-W1`, `-W3` | Closed (DL9 A) |

@@ -39,7 +39,7 @@ export interface DesignationFormProps {
   readonly submitLabel: string
   /** Called with the value AS STORED once the save answered 200 — ⛔ if the field was edited since, or the form is gone. */
   readonly onSaved: (designation: string) => void
-  /** Called on every edit of the field (Life Events clears its saved line). */
+  /** Called on every edit of the field, and when a save starts (Life Events clears its saved line). */
   readonly onEdit?: () => void
   /** A line shown under the title (Life Events' saved line); the step passes none. */
   readonly status?: ReactNode
@@ -114,6 +114,8 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
     const current = (): boolean => mounted.current && latest.current === value
     setBusy(true)
     setError(null)
+    // An earlier save's "updated" line must ⛔ stand beside this one's refusal.
+    onEdit?.()
     try {
       const res = await memberAuth.lifeEventsUpdateDesignation({ designation: value }, { idempotencyKey: keyRef.current.key })
       if (current()) onSaved(res.designation ?? value)

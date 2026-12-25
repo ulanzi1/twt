@@ -17,12 +17,18 @@ export interface MemberSearchResultsProps {
   items: readonly MemberSearchResultItem[];
   selectedId: string | null;
   onSelect: (memberId: string) => void;
+  /**
+   * Story 3.20 (`-633` Q3 B; DL10) — ONLY the member search page passes it. This list is also the lookup on the helpline claim intake
+   * and the helpdesk operator console, which are ⛔ on the ruled list: the default shows ⛔ designation.
+   */
+  showDesignation?: boolean;
 }
 
 export function MemberSearchResults({
   items,
   selectedId,
   onSelect,
+  showDesignation = false,
 }: MemberSearchResultsProps): ReactElement {
   if (items.length === 0) {
     return <p role="status" className="text-sm opacity-70">No members matched.</p>;
@@ -51,7 +57,7 @@ export function MemberSearchResults({
                 <span className="text-xs opacity-60">
                   {m.maskedMobile ?? 'no mobile'}
                   {/* Story 3.20 (`-633` Q3 B; DL10) — the designation, to tell apart two people with the same name; ⛔ a label. */}
-                  {m.designation !== null ? <span data-testid={`member-row-designation-${m.memberId}`}> · {m.designation}</span> : null} ·{' '}
+                  {showDesignation && m.designation !== null ? <span data-testid={`member-row-designation-${m.memberId}`}> · {m.designation}</span> : null} ·{' '}
                   <code>{m.memberId.slice(0, 8)}…</code>
                 </span>
               </span>

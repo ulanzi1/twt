@@ -7,11 +7,11 @@
 // `normalisePublicName`'s recorded `प्रज्‍ञा` → `प्रज्ञा` bug is the reason). The domain cannot import that API file, so its
 // character classes are COPIED here.
 // ⚠ LOCKSTEP, rule for rule, with the app's mirror `apps/mobile/lib/designation.ts`; the shared cases are
-// `packages/contracts/tests/fixtures/designation-cases.ts` (both suites run them). 0248's CHECKs are a WEAKER literal backstop.
+// `packages/contracts/tests/fixtures/designation-cases.json` (both suites run them). 0248's CHECKs are a WEAKER literal backstop.
 //
 // ⛔ The text ever in an event, audit line, log or error message (the logger censors the key `designation`).
 
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { MemberDesignationId, MemberId, PariwarId } from '../ids/index.js';
@@ -40,8 +40,8 @@ const BIDI_CONTROLS = /[\u202a-\u202e\u2066-\u2069]/gu;
  * FILLERS that are letters or symbols by category yet render nothing (U+115F / U+1160 / U+3164 / U+FFA0, the braille blank U+2800).
  */
 const INVISIBLE_RE = /[\p{Cf}\p{M}\u115f\u1160\u3164\uffa0\u2800]/gu;
-/** ⛔ U+0000 — PostgreSQL text cannot hold it (SQLSTATE 22021): refused here, ⛔ a 500 at the INSERT (CR1-P4). */
-const NUL = String.fromCharCode(0);
+/** ⛔ A control character. Whitespace ones are already spaces by here; U+0000 is one PostgreSQL text cannot hold (SQLSTATE 22021). */
+const CONTROL_RE = /\p{Cc}/u;
 /** At least one LETTER must remain — a designation of digits or symbols alone is ⛔ a designation. */
 const LETTER_RE = /\p{L}/u;
 /** ⛔ A web address. Hermes-safe (⛔ lookbehind) — copied line for line into the app. */
@@ -59,7 +59,7 @@ export function normaliseDesignationText(text: string): string {
 
 /**
  * The rule, on the NORMALISED value: 2–80 code points; with every invisible removed something visible remains AND at least one
- * letter; ⛔ U+0000 (the database cannot store it); ⛔ a seven-digit run (`hasSevenDigitRun` — every script's digits folded, separators between digits ignored); ⛔ a URL;
+ * letter; ⛔ a control character; ⛔ a seven-digit run (`hasSevenDigitRun` — every script's digits folded, separators between digits ignored); ⛔ a URL;
  * ⛔ an email. ⛔ Truncation — an over-long value is REFUSED, never cut.
  */
 export function isValidDesignationText(normalised: string): boolean {
@@ -67,7 +67,7 @@ export function isValidDesignationText(normalised: string): boolean {
   if (len < DESIGNATION_MIN || len > DESIGNATION_MAX) return false;
   const residue = normalised.replace(INVISIBLE_RE, '').trim();
   if (residue === '' || !LETTER_RE.test(residue)) return false;
-  if (normalised.includes(NUL)) return false;
+  if (CONTROL_RE.test(normalised)) return false;
   if (hasSevenDigitRun(normalised)) return false;
   if (URL_RE.test(normalised) || EMAIL_RE.test(normalised)) return false;
   return true;
@@ -133,17 +133,4 @@ export async function getMemberDesignationLatest(db: Db, pariwarId: PariwarId, m
     .orderBy(desc(memberDesignations.createdAt), desc(memberDesignations.designationId))
     .limit(1);
   return rows[0]?.designation ?? null;
-}
-
-/** Every designation the member recorded, OLDEST first (the data export's order — `asc(createdAt), asc(designationId)`). */
-export async function listMemberDesignations(
-  db: Db,
-  pariwarId: PariwarId,
-  memberId: MemberId,
-): Promise<{ designation: string | null; createdAt: Date }[]> {
-  return db
-    .select({ designation: memberDesignations.designation, createdAt: memberDesignations.createdAt })
-    .from(memberDesignations)
-    .where(and(eq(memberDesignations.pariwarId, pariwarId), eq(memberDesignations.memberId, memberId)))
-    .orderBy(asc(memberDesignations.createdAt), asc(memberDesignations.designationId));
 }

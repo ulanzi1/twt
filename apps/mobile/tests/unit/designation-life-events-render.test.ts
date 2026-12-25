@@ -112,6 +112,17 @@ describe('Life Events → My designation (AC6)', () => {
     expect(screen.queryByTestId('designation-saved')).toBeNull()
   })
 
+  it('CR2-P2 — a second save that FAILS clears the earlier "updated" line', async () => {
+    render(createElement(LifeEventsDesignationScreen))
+    await waitFor(() => expect(field().value).toBe('सहायक अध्यापक'))
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.getByTestId('designation-saved')).toBeInTheDocument())
+    mock.update.mockRejectedValueOnce(new TypeError('Network request failed'))
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('designation:save_failed'))
+    expect(screen.queryByTestId('designation-saved')).toBeNull()
+  })
+
   it('CR1-P2 — an edit while the save runs: ⛔ "updated" beside text that was not saved', async () => {
     let resolve!: (v: { designation: string }) => void
     mock.update.mockReturnValueOnce(new Promise((r) => (resolve = r)))

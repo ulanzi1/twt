@@ -1764,7 +1764,8 @@ registry.registerPath({
     'trimming, bidi controls removed, spaces collapsed — an interior joiner is kept) and checks it: 2 to 80 characters, a ' +
     'visible letter, no run of seven digits, no web or email address — else 422 life_events.designation_invalid. A REQUIRED ' +
     'Idempotency-Key header (400 life_events.idempotency_key_required without it); a replay with the same key answers the ' +
-    'first answer and writes no second row (409 life_events.idempotency_in_progress while the first is still running). ' +
+    'first answer and writes no second row (409 life_events.idempotency_in_progress while the first is still running; ' +
+    '409 life_events.member_terminal if that row has since been erased). ' +
     'Refused with 409 once a death is reported for the member (life_events.death_reported — the family asks staff, ' +
     'Decision 2026-10-31-424 Q2 (b) A), when the member is not found (life_events.member_not_found) or is in a terminal ' +
     'state (life_events.member_terminal). Audited without the text. Rate-limited per member. Requires a member session.',

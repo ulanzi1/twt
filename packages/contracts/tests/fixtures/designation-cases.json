@@ -208,6 +208,31 @@
       "sides": "both"
     },
     {
+      "name": "U+0001 inside the text refused (a control character)",
+      "input": "Head\u0001Teacher",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "U+007F at the edge refused",
+      "input": "Clerk\u007f",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "U+0085 refused (a control character that \\s does not collapse)",
+      "input": "Head\u0085Teacher",
+      "valid": false,
+      "sides": "both"
+    },
+    {
+      "name": "a tab is collapsed to a space, not refused",
+      "input": "Head\tTeacher",
+      "valid": true,
+      "stored": "Head Teacher",
+      "sides": "both"
+    },
+    {
       "name": "a Bengali seven-digit run (the server folds every script's digits; the app only ASCII and Devanagari)",
       "input": "Clerk \u09ef\u09ee\u09ed\u09ec\u09eb\u09ea\u09e9",
       "valid": false,

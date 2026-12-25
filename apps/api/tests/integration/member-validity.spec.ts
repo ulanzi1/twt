@@ -20,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { AppDeps } from '../../src/context.js';
 import * as service from '../../src/modules/auth/admin/admin-auth.service.js';
+import { seedMemberAt } from './_death-report-fixture.js';
 import { buildServer } from '../../src/server.js';
 import { buildTestDeps, hasDatabase, makeClient, type TestDeps } from './_setup.js';
 import { FakeWebAuthnProvider } from './_webauthn-fake.js';
@@ -167,6 +168,21 @@ describe.skipIf(!hasDatabase)('Member-validity + admin member-search (Story 4.7)
     expect(Array.isArray((res.json() as { results?: unknown[] }).results)).toBe(true);
     // D5-A: the search (which bulk-decrypts identity for display) left an audit trail.
     expect(await countAudits(userId, 'member.search', pariwarId)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('Story 3.20 (AC8 (iii)) — member search answers the member’s CURRENT designation', async () => {
+    const { memberId, pariwarId } = await seedMemberAt(td, 'pending-fee');
+    await td.pool.query(
+      `INSERT INTO member_designations (member_id, pariwar_id, designation) VALUES ($1, $2, 'सहायक अध्यापक')`,
+      [memberId, pariwarId],
+    );
+    const { client, userId } = await authenticate();
+    await grantPariwarAdmin(userId, pariwarId);
+
+    const res = await client.inject({ method: 'POST', url: `${adminBase(pariwarId)}/search`, payload: { by: 'memberId', value: memberId } });
+
+    expect(res.statusCode, res.body).toBe(200);
+    expect((res.json() as { results: { designation: string | null }[] }).results.map((r) => r.designation)).toEqual(['सहायक अध्यापक']);
   });
 
   it('admin member-search with NO grant in the Pariwar is denied, fail-closed (never 200)', async () => {

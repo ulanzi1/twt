@@ -25,8 +25,8 @@ const EDGE_INVISIBLE_OR_SPACE =
 const BIDI_CONTROLS = /[\u202a-\u202e\u2066-\u2069]/gu
 const INVISIBLE_RE = /[\p{Cf}\p{M}\u115f\u1160\u3164\uffa0\u2800]/gu
 const LETTER_RE = /\p{L}/u
-// U+0000 — the database cannot store it.
-const NUL = String.fromCharCode(0)
+// A control character (whitespace ones are already spaces by here); U+0000 the database cannot store.
+const CONTROL_RE = /\p{Cc}/u
 const URL_RE = /(https?:\/\/|www\.)\S/i
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/
 
@@ -35,13 +35,13 @@ export function normaliseDesignationText(text: string): string {
   return text.normalize('NFC').replace(BIDI_CONTROLS, '').replace(EDGE_INVISIBLE_OR_SPACE, '').replace(/\s+/g, ' ')
 }
 
-/** The server's rule on the normalised value (2–80 code points, a visible letter, ⛔ U+0000, ⛔ seven digits, ⛔ a URL, ⛔ an email). */
+/** The server's rule on the normalised value (2–80 code points, a visible letter, ⛔ a control character, ⛔ seven digits, ⛔ a URL, ⛔ an email). */
 export function isValidDesignationText(normalised: string): boolean {
   const len = [...normalised].length
   if (len < DESIGNATION_MIN || len > DESIGNATION_MAX) return false
   const residue = normalised.replace(INVISIBLE_RE, '').trim()
   if (residue === '' || !LETTER_RE.test(residue)) return false
-  if (normalised.includes(NUL)) return false
+  if (CONTROL_RE.test(normalised)) return false
   // `hasSevenDigitRun`'s line — ⛔ a lookbehind (Hermes); the captured digit is put back.
   if (/[0-9]{7}/.test(asciiDigits(normalised).replace(/([0-9])[\s.-]+(?=[0-9])/g, '$1'))) return false
   if (URL_RE.test(normalised) || EMAIL_RE.test(normalised)) return false

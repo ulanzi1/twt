@@ -78,7 +78,7 @@ describe('<MemberStatusPanel> (admin variant)', () => {
 
   it('Story 3.20 (DL10) — each search result shows the designation beside the mobile; nothing when none', () => {
     const other = { ...identity, memberId: '22222222-2222-2222-2222-222222222222', designation: null };
-    render(<MemberSearchResults items={[identity, other]} selectedId={null} onSelect={() => undefined} />);
+    render(<MemberSearchResults items={[identity, other]} selectedId={null} onSelect={() => undefined} showDesignation />);
     expect(screen.getByTestId(`member-row-designation-${identity.memberId}`)).toHaveTextContent('सहायक अध्यापक');
     expect(screen.queryByTestId(`member-row-designation-${other.memberId}`)).toBeNull();
     expect(screen.getByTestId(`member-row-${other.memberId}`).textContent).not.toContain('सहायक');

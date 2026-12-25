@@ -30,7 +30,8 @@ const MEMBER_A: MemberSearchResultItem = {
   maskedMobile: '+91·····4210',
   aadhaarMasked: 'XXXX1234',
   verificationStrength: 'aadhaar_kyc',
-  designation: null,
+  // Story 3.20 — set on purpose: this screen is ⛔ on `-633` Q3 B's list and must ⛔ show it.
+  designation: 'सहायक अध्यापक',
   nomineeSummary: [],
   contributionSection: { status: 'producer_unavailable', producer: 'story-10-24' },
   claimSection: { status: 'producer_unavailable', producer: 'epic-6' },
@@ -75,6 +76,13 @@ async function searchAndGetBothResults(user: ReturnType<typeof userEvent.setup>)
 }
 
 describe('<HelplineClaimPage> — selection-reset safety gate (Review Finding)', () => {
+  it('Story 3.20 (`-633` Q3 B; DL10) — the caller lookup shows ⛔ designation', async () => {
+    const user = userEvent.setup();
+    renderWithClient(<HelplineClaimPage pariwarId="99999999-9999-9999-9999-999999999999" />);
+    await searchAndGetBothResults(user);
+    expect(screen.queryByText(/सहायक अध्यापक/)).not.toBeInTheDocument();
+  });
+
   it('keeps the caller and identity confirmation while peer answers are queued', async () => {
     const answers = [{ questionKey: 'has_died', value: { codes: ['died'] }, savedAt: 'now' }];
     const request = { pingId: '44444444-4444-4444-4444-444444444444', memberName: 'A member', answers, submitted: false, questionnaire: {

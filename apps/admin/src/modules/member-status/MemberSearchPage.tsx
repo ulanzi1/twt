@@ -88,7 +88,7 @@ export function MemberSearchPage({ pariwarId, initialMemberId }: MemberSearchPag
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide opacity-70">Results</h2>
           {search.isPending && <p role="status">Searching…</p>}
           {search.data && (
-            <MemberSearchResults items={results} selectedId={selectedId} onSelect={setSelectedId} />
+            <MemberSearchResults items={results} selectedId={selectedId} onSelect={setSelectedId} showDesignation />
           )}
         </section>
 

@@ -1,5 +1,7 @@
 # Trustee Panel routing note — follow-up: is a person told why, and what if one of two nominees died first?
 
+> **Status: RULED — relayed by BigDev 2026-12-26, Decision `2026-12-26-651` (Trustee-ratified, DR + KB).** Earlier status lines follow, unedited.
+>
 > **Status: SENT by BigDev, relayed 2026-12-26** (*"note sent"*); ⛔ ruled yet. The file stands as committed at `f419a8305`; whether the text sent was that file is
 > ⛔ recorded. ⛔ Edit the questions below. The original status follows, unedited.
 >
@@ -18,10 +20,13 @@ relative may bring more papers and ask again; a family with **no** nominee left 
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-26, Decision `2026-12-26-651` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id. ⭐ Everything below is
-> then kept **unedited** as the questions **as they were put**.
+> Verbatim: *"by DR and KB / Q1 (a) A, (b) A; Q2 A"* — every answer our suggestion, as put.
+>
+> ⚠ **Not covered:** a nominee who died AFTER the member; how the Trust learns that a nominee died first; the 75/25 split in every other claim.
+>
+> ⭐ Everything below is kept **unedited** as the questions **as they were put**.
 
 ---
 

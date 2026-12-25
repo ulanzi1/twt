@@ -19,7 +19,7 @@ import { ApiError, postNomineeInvestigationAct, type NomineeInvestigationAct, ty
 import { nomineeInvestigationKey, successionKey, useNomineeInvestigation, useRefreshAfterNomineeAct } from '../../api/hooks.js';
 import { formatIst } from '../claim-verification/NomineeDeclarationPanel.js';
 import { ActForm, type ActField } from './ActForm.js';
-import { ReadOut, ReadableText, valueOf } from './ReadOut.js';
+import { ReadOut, ReadableText, spokenName, valueOf } from './ReadOut.js';
 import { SuccessionSection } from './SuccessionSection.js';
 import { dayWords, dayWordsHi } from './days.js';
 import { nomineeCallsHi as hi, nomineeFindingEn as t } from './i18n-en.js';
@@ -98,7 +98,7 @@ function Standing({ person, alone, shared }: { readonly person: StandingNominee;
 function Investigation({ inv, audience, shared }: { readonly inv: NomineeInvestigationView; readonly audience: NomineeInvestigationAudience; readonly shared: Shared }): ReactElement {
   const { data, send, done, refresh } = shared;
   const reason = valueOf(inv.told_reason);
-  const member = nameOr(data.member_name);
+  const member = spokenName(data.member_name, 'member');
   return (
     <li className="flex flex-col gap-2 rounded border p-3" data-testid={`nominee-investigation-${inv.investigation_id}`}>
       <p className="font-medium">
@@ -168,7 +168,7 @@ function Investigation({ inv, audience, shared }: { readonly inv: NomineeInvesti
             {helpline && p.review === 'not_told' ? (
               <>
                 <p className="font-medium">{t.calls.heading}</p>
-                <ReadOut testId="nominee-call-before" lines={[hi.before(name)]} />
+                <ReadOut testId="nominee-call-before" lines={[hi.before(spokenName(p.name, 'name'))]} />
                 <ReadOut testId="nominee-call-wrong-person" heading={t.calls.beforeNote} lines={[hi.wrongPerson]} />
                 {reason === null ? (
                   <p role="alert">{t.calls.noReason}</p>
@@ -212,8 +212,8 @@ function Investigation({ inv, audience, shared }: { readonly inv: NomineeInvesti
                 onRefused={refresh}
               />
             ) : null}
-            {audience === 'helpline' && p.review === 'upheld' ? <ReadOut testId="nominee-call-h3" lines={[hi.before(name), hi.h3]} /> : null}
-            {audience === 'helpline' && p.review === 'set_aside' ? <ReadOut testId="nominee-call-h4" lines={[hi.before(name), hi.h4]} /> : null}
+            {audience === 'helpline' && p.review === 'upheld' ? <ReadOut testId="nominee-call-h3" lines={[hi.before(spokenName(p.name, 'name')), hi.h3]} /> : null}
+            {audience === 'helpline' && p.review === 'set_aside' ? <ReadOut testId="nominee-call-h4" lines={[hi.before(spokenName(p.name, 'name')), hi.h4]} /> : null}
             {p.can_review ? (
               <ActForm
                 testId="nominee-review"
@@ -289,12 +289,12 @@ function OpenPanel({ pariwarId, claimCaseId, audience, onDone }: { pariwarId: st
       {audience === 'helpline' && data.may_tell_the_other ? (
         <section className="flex flex-col gap-2" data-testid="nominee-call-other">
           <h4 className="font-semibold">{t.calls.toOther}</h4>
-          <ReadOut testId="nominee-call-h2" lines={[hi.before(nameOr(left[0]?.name ?? null)), hi.h2(nameOr(data.member_name))]} />
+          <ReadOut testId="nominee-call-h2" lines={[hi.before(spokenName(left[0]?.name ?? null, 'name')), hi.h2(spokenName(data.member_name, 'member'))]} />
           <ReadOut testId="nominee-call-h2a" heading={t.calls.ifAsked} lines={[hi.h2a]} />
         </section>
       ) : null}
       {audience !== 'console' && (data.nobody_left || data.declaration_status === 'succession') ? (
-        <SuccessionSection pariwarId={pariwarId} claimCaseId={claimCaseId} audience={audience} memberName={valueOf(data.member_name)} onDone={onDone} />
+        <SuccessionSection pariwarId={pariwarId} claimCaseId={claimCaseId} audience={audience} memberName={spokenName(data.member_name, 'member')} onDone={onDone} />
       ) : null}
     </div>
   );

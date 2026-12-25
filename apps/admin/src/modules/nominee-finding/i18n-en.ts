@@ -324,6 +324,8 @@ export const nomineeFindingEn = {
 
 /** What the operator SAYS. `{…}` of the approved lines are arguments; `/` stays, for the operator's own form. */
 export const nomineeCallsHi = {
+  /** A name that could ⛔ be read is a BLANK for the operator to fill, in Hindi — ⛔ the screen's English "could not be read" in a sentence said aloud. */
+  blank: { name: '(नाम)', member: '(सदस्य का नाम)' },
   before: (name: string) => `नमस्ते। मैं (अपने ट्रस्ट का नाम) की हेल्पलाइन से बोल रहा/रही हूँ। क्या मेरी बात ${name} जी से हो रही है?`,
   wrongPerson: 'कोई बात नहीं, मैं बाद में फ़ोन करूँगा/करूँगी।',
   h1: (member: string, reason: string, date: string) =>

@@ -3,10 +3,13 @@
 import type { DeciderNote, ReadableErasable } from '@twt/contracts';
 import type { ReactElement } from 'react';
 
-import { nomineeFindingEn as t } from './i18n-en.js';
+import { nomineeCallsHi, nomineeFindingEn as t } from './i18n-en.js';
 
 /** The value itself, or `null` when there is ⛔ one to say aloud. */
 export const valueOf = (v: DeciderNote | ReadableErasable | null): string | null => (v !== null && v.state === 'readable' ? v.value : null);
+
+/** A name inside a line that is SAID: the name, or the Hindi blank. */
+export const spokenName = (v: DeciderNote | ReadableErasable | null, blank: keyof typeof nomineeCallsHi.blank): string => valueOf(v) ?? nomineeCallsHi.blank[blank];
 
 export function ReadableText({ value }: { readonly value: DeciderNote | ReadableErasable }): ReactElement {
   if (value.state === 'readable') return <span className="whitespace-pre-wrap">{value.value}</span>;

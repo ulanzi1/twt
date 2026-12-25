@@ -175,6 +175,17 @@ describe('the helpline calls (AC5; the approved Hindi)', () => {
     await waitFor(() => expect(mocked.postNomineeInvestigationAct.mock.calls[0]![2]).toMatchObject({ act: 'not-reached', body: { failed_call_dates: ['2026-12-20', '2026-12-22', '2026-12-26'] } }));
   });
 
+  it('⭐ a name that cannot be read is a Hindi BLANK in every line said aloud, ⛔ the screen\'s English words (found in the browser pass)', async () => {
+    const gone = { state: 'unreadable' as const };
+    const f = found('not_told');
+    await open('helpline', view({ member_name: { state: 'anonymized' }, may_tell_the_other: true, standing: [standing({ name: gone })], investigations: [{ ...f, people: [{ ...f.people[0]!, name: gone }] }] }));
+    const said = ['nominee-call-before', 'nominee-call-h1', 'nominee-call-h2'].map((id) => [...screen.getByTestId(id).querySelectorAll('[lang="hi"]')].map((e) => e.textContent).join(' '));
+    for (const line of said) expect(line).not.toMatch(/[A-Za-z]/);
+    expect(said[0]).toContain(hi.blank.name);
+    expect(said[1]).toContain(hi.blank.member);
+    expect(said[2]).toContain(hi.blank.member);
+  });
+
   it('⭐ H2 only when the server says so (BigDev 2026-12-25); H3 / H4 after the review', async () => {
     await open('helpline', view({ standing: [standing({ found: true }), standing({ person_id: P2, declared_rank: 2, name: readable('Sita Devi') })], investigations: [found('may_ask')] }));
     expect(screen.queryByTestId('nominee-call-other')).toBeNull();
@@ -306,6 +317,16 @@ describe('the approval surfaces (AC4, AC7, AC9)', () => {
     click('name-check-no-account-of-found');
     click('name-check-submit');
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ no_account_of_found_person: true })));
+  });
+
+  it('⭐ nobody left after a finding: ⛔ "the member declared no nominees" (found in the browser pass)', () => {
+    const props = { canCheck: true, onSubmit: vi.fn() };
+    const left = { ...read, declared_nominees: [], declaration_status: 'succession' as const, only_person_to_pay: { kind: 'successor' as const, name: readable('Anil Prasad') } };
+    const { rerender } = render(<NomineeNameCheckPanel data={left} {...props} />);
+    expect(screen.getByTestId('name-check-only-person').textContent).toContain('Anil Prasad');
+    expect(screen.getByTestId('name-check-no-nominees').textContent).toBe('No nominee is left who can be paid.');
+    rerender(<NomineeNameCheckPanel data={{ ...left, only_person_to_pay: null, must_say_no_account_of_found_person: false }} {...props} />);
+    expect(screen.getByTestId('name-check-no-nominees').textContent).toBe('The member declared no nominees.');
   });
 
   it('with ⛔ finding the check is what it was: ⛔ banner, ⛔ tick, ⛔ field sent', async () => {

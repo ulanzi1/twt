@@ -113,7 +113,8 @@ export function SuccessionSection({
   readonly pariwarId: string;
   readonly claimCaseId: string;
   readonly audience: 'helpline' | 'trustee';
-  readonly memberName: string | null;
+  /** As it is SAID: the name, or the Hindi blank. */
+  readonly memberName: string;
   readonly onDone: (words: string) => void;
 }): ReactElement {
   const read = useSuccession(pariwarId, claimCaseId, true);
@@ -121,7 +122,6 @@ export function SuccessionSection({
   if (read.isLoading) return <p role="status">{en.loading}</p>;
   if (read.data === undefined) return <p role="alert">{en.loadError}</p>;
   const data = read.data;
-  const member = memberName ?? '—';
   const done = (words: string, moved: number) => {
     onDone(moved === 0 ? words : `${words} ${en.againApprove(moved)}`);
     refresh();
@@ -186,9 +186,9 @@ export function SuccessionSection({
               </ol>
               {/* What the helpline says, and only once a trustee's answer stands. */}
               {trustee ? null : p.status === 'declined' && valueOf(told) !== null ? (
-                <ReadOut testId={`succession-h5-${p.succession_claim_id}`} lines={[hi.h5(member, valueOf(told)!)]} />
+                <ReadOut testId={`succession-h5-${p.succession_claim_id}`} lines={[hi.h5(memberName, valueOf(told)!)]} />
               ) : p.status === 'authorised' ? (
-                <ReadOut testId={`succession-h6-${p.succession_claim_id}`} lines={[hi.h6(member)]} />
+                <ReadOut testId={`succession-h6-${p.succession_claim_id}`} lines={[hi.h6(memberName)]} />
               ) : p.status === 'withdrawn' ? (
                 <ReadOut testId={`succession-h8-${p.succession_claim_id}`} lines={[hi.h8]} />
               ) : null}

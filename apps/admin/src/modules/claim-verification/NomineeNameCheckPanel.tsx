@@ -287,7 +287,8 @@ export function NomineeNameCheckPanel(props: NomineeNameCheckPanelProps): React.
             // ⭐ AC2 — "the member declared nobody" is a FACT the District Admin needs stated, not an
             // empty box they might read as a loading failure.
             <p className="text-sm text-slate-700" data-testid="name-check-no-nominees">
-              {t.nameCheck.noNominees}
+              {/* ⭐ Story 6.22c — after a finding an empty list is ⛔ "the member declared no nominees": they did, and nobody is left. */}
+              {data.must_say_no_account_of_found_person ? nomineeFindingEn.finalVote.nobody_left : t.nameCheck.noNominees}
             </p>
           ) : (
             <ul className="space-y-3">

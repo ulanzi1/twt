@@ -824,6 +824,13 @@ Mutants, each one piece removed: 16 (9 admin, 4 domain and 3 API on the live dat
 *NOT addressed, as each deferred-work line now says: the only Super Admin re-opened (line 60); `6.22f-D6`'s two barred District
 Admins; the helpline's line for a district with ⛔ District Admin; paging past the cut "Deaths you confirmed" list.*
 
+*The follow-up LANDED on `main`, 2026-12-25 (BigDev: "land it and pull main, push the records"): PR #417 MERGED 2026-12-25T17:14:57Z by fast-forward, `323162870..321639d7a`, 3 commits, SHAs unchanged; GitHub CI 44 / 44 on the PR head `321639d7a` (run 51816297574) and 44 / 44 on the push to `main` (run 51820307366). Landed with
+`scripts/land.sh 417` after its dry run passed every check; the `code-escrow-mirror` workflow failed on this push as on every push
+before it (`MIRROR_DESTINATION_URL` unset — Story 0.3 Task 8). The main checkout was pulled to `321639d7a`. Merged is ⛔ live. What
+the follow-up's block says was ⛔ run, ⛔ seen and NOT addressed stands as written; it had ⛔ code review. Roster Row 47's last line
+says the follow-up was "⛔ landed when this line was written" — true as dated; the roster was ⛔ edited again (a roster edit starts a
+full CI run for text).*
+
 ## Dev Notes
 
 ### Traps
@@ -1186,3 +1193,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`.
 | 2.8 | 2026-12-25 | After the landing: the two part-lines (CR2-P8, CR2-P9) approved and lines 59, 60 confirmed by BigDev (`2026-12-25-635`, dated line). Records only; nothing built changes. |
 | 2.9 | 2026-12-25 | After the landing: a browser pass of the screens review rounds 2 and 3 changed (made-up data; one fault injected) — recorded under Review Findings with what was not shown. Records only. |
 | 2.10 | 2026-12-25 | A follow-up on its own branch (`story/6-22f-deferred-follow-ups`): eight more approved staff lines for five deferred review items, and one answer for a Pariwar Admin's close on a doubt someone else ended (`6.22f-CR3-W1`..`W5`, `CR2-W1`). Roster Row 47 dated (the browser pass; the follow-up). ⛔ Landed when written. |
+| 2.11 | 2026-12-25 | The follow-up LANDED on `main` by fast-forward — PR #417, `323162870..321639d7a`; CI 44 / 44 on the PR run and on the push to `main`. Deferred-work dated. Records only. |

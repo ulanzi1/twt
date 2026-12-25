@@ -338,7 +338,10 @@ reuse its outcome (record it on the row).
 | 9b | Same, nobody survives | *"No nominee is left who can be paid."* |
 | 9c | Same, an authorised person | *"A trustee agreed to pay a person who proved succession."* |
 
-### What the helpline says on the calls — ⏳ DRAFTS, BigDev approves (Hindi is what is spoken)
+### What the helpline says on the calls (Hindi is what is spoken)
+
+✅ The main Hindi words of H1–H8 are APPROVED (BigDev, 2026-12-25; the exact lines are the second dated line on `-648`). ⏳ Not shown to BigDev yet, so still drafts: the
+greeting, each call's opening, the closing sentence of H1, the last clause of H2, H4's new-code sentence, H6's bank-account sentence, H7's first sentence, and the English.
 
 Shown to the operator to read out, on the helpline's form for that step. `{…}` is filled by the system. `/` = the operator's own form.
 
@@ -496,7 +499,7 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 
 ## Open questions for BigDev
 
-1. The three build readings in "The Panel's answers": confirm or change. 1b. The call wording H1–H8, and when H2 is called. 2. Read counsel's three questions and send them: using the succession payment for a real family waits on the answers.
+1. The three build readings in "The Panel's answers": confirm or change. 1b. The remaining call lines, and when H2 is called. 1c. Whether to ask the Panel if people are told the grounds. 2. Read counsel's three questions and send them: using the succession payment for a real family waits on the answers.
 
 ## Dev Agent Record
 
@@ -531,6 +534,7 @@ This file, the note and Decisions `-648` / `-649` cite the OLD ids; the decision
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-25 | 1.6 | The main Hindi words of H1–H8 approved (BigDev). |
 | 2026-12-25 | 1.5 | Rebased onto `20d46d2b5` (6.22f's follow-up landed); the helpline call wording H1–H8 drafted, not approved. |
 | 2026-12-25 | 1.4 | DL17 answered A; row `6-22h` minted. |
 | 2026-12-25 | 1.3 | PQ1–PQ7 ruled (`-649`), all as suggested; the question table replaced by the answers; policy sentences, DL8, DL13, AC3, AC5, AC10, AC11, copy and Task gates amended. PQ6 A departs from the plan ⇒ DL17 PROPOSED. Three build readings named. |

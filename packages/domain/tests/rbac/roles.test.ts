@@ -261,6 +261,8 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
     // `-238` cl. 3 — "operator flags → District Admin verifies and confirms": two keys, two holders.
     expect(holdersOf('claim.flag_fraud')).toEqual(['helpline_operator', 'super_admin']);
     expect(holdersOf('claim.record_fraud_finding')).toEqual(['district_admin', 'super_admin']);
+    // Story 6.22f (`2026-12-25-638` item 1; `-637` Q2) — the close admits the Pariwar Admin too (the domain applies the one ruled case).
+    expect(holdersOf('claim.close_fraud_flag')).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
     // Story 13.1 (`-441` Q1 A) — the District Admin (own district) and the Pariwar Admin (the fill-in).
     expect(holdersOf('field_worker.register')).toEqual(['district_admin', 'pariwar_admin', 'super_admin']);
     // Story 13.1a (`2026-11-04-446` AD6; `-443` Q4 A) — the Pariwar Admin approves; both officers read a code and see workers.

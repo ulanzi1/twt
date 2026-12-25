@@ -6,9 +6,12 @@
 //   · `flagged`        — the helpline operator flags the claim as possibly about a LIVING member (DL4);
 //   · `found_innocent` — the District Admin, having confirmed the member ALIVE, finds them innocent (DL3) — the
 //                        `member_found_innocent` finding (`claim_nominee_findings`) it wrote is `finding_id`;
-//   · `found_guilty`   — the same, guilty — `member_found_guilty`.
+//   · `found_guilty`   — the same, guilty — `member_found_guilty`;
+//   · `death_confirmed` / `reopened` / `death_reconfirmed` — ⭐ Story 6.22f (migration 0249; `-480` F1 A, `-637`, `-639`): the flag closed
+//                        as "the death is real", that doubt opened again ONCE, and closed a second time. ⛔ None of them is a
+//                        finding: ⛔ `finding_id`, ⛔ `alive_confirmation` (the coherence CHECK's third arm).
 // Each step at most ONCE per claim, and at most ONE found step of either kind (N1, N2). The chain ORDER (a finding needs
-// a flag, by a different person) is enforced by the domain writer (`claim/fraud-investigation-persist.ts`), ⛔ a trigger.
+// a flag, by a different person; a finding may follow a close, ⛔ the reverse) is enforced by the domain writer (`claim/fraud-investigation-persist.ts`), ⛔ a trigger.
 //
 // ── Append-only (migration 0197, HAND-AUTHORED — the 0122 template) ─────────────────────────────────────────────────
 //   · UPDATE — refused unless ONLY `note_ciphertext` changed (the DPDPA-RTBF scrub, DL15 — the house sentinel, ⛔ NULL);
@@ -34,10 +37,24 @@ import { claims } from './claims.js';
 /**
  * The steps of one claim's investigation. ⛔ No third outcome (`-238` cl. 4). ⛔ Widened by `6-22d` (DL13 A, `-622`): the ban's
  * refer / impose / decline / lift steps live in their OWN register (`fraud_register_ban_steps`, migration 0241) — a ban is a
- * PERSON's sanction, not a claim step — so 6.22's RD5 is ⛔ triggered. A later widening is a TEXT CHECK (⛔ `ALTER TYPE`).
+ * PERSON's sanction, not a claim step — so 6.22's RD5 is ⛔ triggered. Widened by Story 6.22f (migration 0249) with the three steps that
+ * are ⛔ outcomes. A later widening is a TEXT CHECK (⛔ `ALTER TYPE`).
  */
-export const FRAUD_INVESTIGATION_STEPS = ['flagged', 'found_innocent', 'found_guilty'] as const;
+export const FRAUD_INVESTIGATION_STEPS = [
+  'flagged',
+  'found_innocent',
+  'found_guilty',
+  'death_confirmed',
+  'reopened',
+  'death_reconfirmed',
+] as const;
 export type FraudInvestigationStep = (typeof FRAUD_INVESTIGATION_STEPS)[number];
+
+/** The FINDINGS — the two outcomes. ⛔ "any step but a flag" (Story 6.22f TR1). */
+export const FRAUD_FOUND_STEPS = ['found_innocent', 'found_guilty'] as const satisfies readonly FraudInvestigationStep[];
+
+/** The closes as "the death is real" — the first, and the second after a re-open. ⛔ Findings (Story 6.22f N2). */
+export const FRAUD_CLOSED_STEPS = ['death_confirmed', 'death_reconfirmed'] as const satisfies readonly FraudInvestigationStep[];
 
 /**
  * How the District Admin confirmed the member ALIVE before a finding (DL3; N1 — ⛔ a bare staff "alive" mark, `-261` D3 A).

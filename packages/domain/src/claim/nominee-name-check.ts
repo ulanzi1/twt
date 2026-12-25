@@ -31,6 +31,7 @@ import {
 // import-free window only), so this import cannot close a runtime init cycle.
 import { assertLateWarningsCovered } from './approval-warnings.js';
 import { assertDeathCertificateAcceptedForApproval } from './death-certificate-approval.js';
+import { assertNoOpenFraudFlagForApproval } from './fraud-flag-approval.js';
 import { assertGroundInspectionCompleteForApproval } from './ground-inspection-approval.js';
 import { assertMembershipCheckedForApproval } from './membership-check-approval.js';
 import { assertNoOtherFinalApprovalForDeath } from './one-payment-per-death.js';
@@ -358,9 +359,11 @@ export async function readNomineeNameCheckSnapshot(
  * post-approval correction) and `finalizeR9Outcome` (P4 — R9 bypasses P1 entirely). A claim that
  * reached `state_trustee_approved` without passing one of these would be committed by a
  * `commitCycleFreeze` that deliberately carries NO check of its own.
- * ⛔ `resolveEscalation` is NOT gated separately: it can only reach `verifier_approved`, which must
+ * ⛔ `resolveEscalation` does NOT call this gate: it can only reach `verifier_approved`, which must
  * still pass P3 before anything is committed. Gating it too would refuse an escalation resolution
  * for a claim whose accounts are not yet collected — which cl.7 forbids, because such a claim WAITS.
+ * ⭐ ONE conjunct it does run by itself (Story 6.22f DL1, N4): an OPEN fraud flag. The accounts reason does ⛔ apply to it, and the
+ * ruling holds BOTH approvals — so `resolveEscalation` calls `assertNoOpenFraudFlagForApproval` directly on an `approved` outcome.
  *
  * ⛔⛔ THIS GATE COMPARES NO NAMES. It asks three questions about PROCESS — are there two accounts,
  * is there a check, was it made about today's data — and the third is answered by timestamps. A
@@ -397,6 +400,11 @@ export async function readNomineeNameCheckSnapshot(
  *                                            ⛔ NOT a denial. Runs after the ground inspection and BEFORE the final-only
  *                                            conjuncts and the late-warning wait; at BOTH steps; it reaches all six call
  *                                            sites and the waived approve from HERE, ONCE.
+ * @throws FraudFlagOpenError                 ⭐ Story 6.22f DL1 (`2026-11-21-477` Q7 A, `-480` F1 A, `2026-12-25-639`) — the claim's fraud
+ *                                            flag is OPEN: ⛔ finding yet, and ⛔ closed as "the death is real" (or opened again since).
+ *                                            The claim WAITS (→ 409) — ⛔ NOT a denial. Runs after the membership check and BEFORE the
+ *                                            final-only conjuncts; at BOTH steps; it reaches all six call sites and the waived approve
+ *                                            from HERE, ONCE.
  * @throws LateWarningReasonRequiredError     ⭐ Story 6.23b EA2 (`-277` Q3 B) — the LAST conjunct: a warning that
  *                                            appeared after the District Admin's approval has ⛔ no District Admin
  *                                            reason yet (⛔ counting a late reason an approving actor recorded —
@@ -442,6 +450,9 @@ export async function assertClaimApprovable(
   // reason — so it binds BOTH steps and the `-251` waived approve, BY CONSTRUCTION. AFTER the ground inspection and
   // BEFORE the final-only conjuncts: every earlier refusal keeps its code and order, and the late-warning wait stays LAST.
   await assertMembershipCheckedForApproval(db, pariwarId, claimCaseId, deceasedMemberId);
+  // ⭐ Story 6.22f DL1 (`2026-11-21-477` Q7 A, `-480` F1 A) — an OPEN fraud flag, at BOTH steps, OUTSIDE the inner helper for the 6.26a GI1
+  // reason. AFTER the membership check and BEFORE the final-only conjuncts: every earlier refusal keeps its code and order.
+  await assertNoOpenFraudFlagForApproval(db, pariwarId, claimCaseId);
   // ⭐ Story 6.24a RF5 — the suspicion appeal's wait, FINAL approvals only; OUTSIDE the inner helper for the 6.26a GI1
   // reason. It takes RF15's per-death key FIRST inside itself and ⛔ never waits on another claim's lock (Trap 8).
   if (opts.step === 'final') {

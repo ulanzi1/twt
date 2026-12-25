@@ -1042,7 +1042,17 @@ export function permissionKey(value: string): PermissionKey {
 // `field_worker.read_brought_in_counts` (the 13.4 page — a different disclosure, F3 A), ⛔ `field_worker.read_log` (the worker's stream — a
 // pattern is ⛔ an event, I1), ⛔ `member.moderate` (member subjects only — F9), ⛔ `field_worker.suspend` / `.terminate` (a review DOES
 // nothing to the worker — I1). 76 / 111 READ LIVE at `8c84557cb`. `defaultRoleBundles` stays 13 — ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 77 as const;
+//
+// ⭐ Story 6.22f (the fraud flag closed as "the death is real" — `2026-11-21-480` F1 A; AUTHOR-COMMIT `2026-12-25-638` item 1, DL10 A; the
+// WHO is the Panel's, `2026-12-25-637` Q2) — 77 → 78 in ONE bump, ONE key (113 → 114): `claim.close_fraud_flag` — close a claim's fraud
+// flag as "the death is real" (step-up `fraud_flag_close`), and see that work on the list. DISTRICT dimension (the deceased's server-derived
+// posting district); `district_admin` (own district) and `pariwar_admin` (+ derived super_admin). ⚠ Holding it only ADMITS a Pariwar
+// Admin: the domain lets them close ONLY where every active District Admin of the district flagged or re-opened the claim
+// (`pariwarAdminMayCloseSql`), judged in the write's transaction — else 409 `district_admin_available`. REUSE CHECK — ⛔
+// `claim.record_fraud_finding` (it would let a Pariwar Admin find a member innocent or guilty: `-637` ⛔ covers that), ⛔ `claim.flag_fraud`
+// (raising a doubt is ⛔ ending one). The one-time re-open (`-639`) reuses `claim.record_fraud_finding` (DL12), ⛔ this key.
+// 77 / 113 READ LIVE at `59edbdc04`. `defaultRoleBundles` stays 13 — ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 78 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1781,6 +1791,10 @@ export const SEED_PERMISSION_KEYS = [
   // district) + `pariwar_admin` (any) (+ derived super_admin). Appended at the END — ⛔ a reorder.
   'field_worker.read_signals',
   'field_worker.review_signal',
+  // Story 6.22f (`2026-12-25-638` item 1; the WHO `-637` Q2) — close a claim's fraud flag as "the death is real". district-dimension;
+  // `district_admin` + `pariwar_admin` (+ derived super_admin); the domain narrows the Pariwar Admin to the one ruled case. Appended at
+  // the END — ⛔ a reorder.
+  'claim.close_fraud_flag',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

@@ -2,7 +2,8 @@
 //
 // Extracted VERBATIM, in the same order, from `commitCycleFreeze`'s loop (Stories 6.13, 6.18, 6.24a RF7, 6.39 DL6, 6.28 OP3):
 // a candidate is committable only if it is still `state_trustee_approved`, carries ⛔ live R9 routing row, ⛔ live correction
-// return, ⛔ standing suspicion refusal it must wait on, a COMPLETE ground inspection, a PASSING membership check, and its death
+// return, ⛔ standing suspicion refusal it must wait on, a COMPLETE ground inspection, a PASSING membership check, ⛔ OPEN fraud flag
+// (Story 6.22f DL1), and its death
 // has ⛔ payment-committed claim. The function takes ⛔ lock: `commitCycleFreeze` calls it UNDER its per-claim locks (the
 // authority); the cycle-freeze pending preview calls it WITHOUT locks (a preview — the commit decides).
 //
@@ -20,6 +21,7 @@ import {
   type ClaimStateTrusteeDecisionRow,
   claimStateTrusteeDecisions,
 } from '../schema/claim_state_trustee_decisions.js';
+import { readFraudFlagOpen } from './fraud-flag-approval.js';
 import { groundInspectionApprovalState, readGroundInspectionApprovalFacts } from './ground-inspection-approval.js';
 import { membershipCheckApprovalState } from './membership-check-approval.js';
 import { readPaymentCommittedClaim } from './one-payment-per-death.js';
@@ -67,6 +69,8 @@ export const COMMIT_RECHECK_SKIPS = [
   'suspicion_appeal_wait',
   'ground_inspection_incomplete',
   'membership_check_failed',
+  // ⭐ Story 6.22f DL1 — a claim flagged after its final vote (or re-opened then) waits here for the flag to end.
+  'fraud_flag_open',
   'death_already_paid',
 ] as const;
 export type CommitRecheckSkip = (typeof COMMIT_RECHECK_SKIPS)[number];
@@ -114,6 +118,10 @@ export async function recheckCommitCandidate(
   if (!(await membershipCheckApprovalState(db, pariwarId, claimCaseId, claim.deceasedMemberId)).passed) {
     return 'membership_check_failed';
   }
+  // ⭐ 6.22f DL1 (`2026-11-21-477` Q7 A, `-480` F1 A) — an OPEN fraud flag, the gate's OWN predicate: a claim flagged AFTER its final vote
+  // passed every approval gate, and the commit is where it BECOMES `approved`. SKIP-AND-KEEP — it stays `state_trustee_approved` until
+  // the flag ends, and the next commit takes it. ⛔ A lock: the flag writer takes the claim row lock `commitCycleFreeze` already holds.
+  if (await readFraudFlagOpen(db, pariwarId, claimCaseId)) return 'fraud_flag_open';
   // 6.28 OP3 (`2026-10-11-319`) — one payment per death, re-checked at the payout milestone (defence in depth — OP2's gate is
   // the control): SKIP-AND-KEEP a candidate whose death already has a PAYMENT-COMMITTED claim (`approved` / `settled`).
   // ⛔ No in-run set: `current_state` is projected in THIS transaction, so a claim committed earlier in this run already reads

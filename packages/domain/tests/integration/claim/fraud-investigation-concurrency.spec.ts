@@ -12,6 +12,9 @@
 //   AC5     — the finding and an appeal writer (`initiateAppeal`) on ONE claim, both orders: one waits, ⛔ 40P01; finding
 //             first ⇒ the appeal is REFUSED by its own state guard; appeal first ⇒ the finding closes the claim AND its
 //             journey.
+//   Story 6.22f (AC3) — the flag and an APPROVAL on one claim, both orders, serialize on the claim row: a flag committed first
+//             is SEEN by the approval's gate; an approval committed first leaves the flag on the approved claim (`-637` Q1 A).
+//             And one winner for two closes, two re-opens, and a close against a finding.
 //
 // ⚠ OWN-COMMITTING: a FRESH random Pariwar per test; cleanup table by table in replica mode — fixture cleanup ONLY.
 
@@ -23,12 +26,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { appealAdvisoryLockKey } from '../../../src/claim/appeal-lock.js';
 import {
   AppealNotDeniedError,
+  FraudFlagOpenError,
   FraudInvestigationRefusedError,
+  closeFraudFlagAsDeathConfirmed,
   flagClaimForFraudInvestigation,
   initiateAppeal,
   intakeAdvisoryLockKey,
   recordFraudFinding,
+  reopenFraudFlag,
   tryConverge,
+  voteOnFrozenClaim,
 } from '../../../src/claim/index.js';
 import { bindScopedDb, setPariwarScope } from '../../../src/db.js';
 import {
@@ -49,6 +56,7 @@ const hasDatabase = Boolean(DATABASE_URL);
 const TIMEOUT = 60_000;
 const OPERATOR = 'a8a8a8a8-0000-4000-8000-000000000001';
 const DA = 'd8d8d8d8-0000-4000-8000-000000000002';
+const TRUSTEE = 'b8b8b8b8-0000-4000-8000-000000000003';
 
 describe.skipIf(!hasDatabase)('Story 6.22 — the finding\'s lock order (two connections, own-committing)', () => {
   let pool: pg.Pool;
@@ -395,5 +403,67 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the finding\'s lock order (two con
     expect(out.value.replayed).toBe(true);
     expect(out.value.eventVersion).toBe(firstValue.eventVersion);
     expect(await ledger(pid, cid)).toMatchObject({ flagSteps: 1, flaggedEvents: 1 });
+  });
+
+  // ── Story 6.22f — the flag against an approval; the close and the re-open (AC1, AC3, AC15) ──────────────────────────────
+
+  /** An approvable claim awaiting its FINAL vote (certificate, accounts, name check, inspection and membership check in place). */
+  async function approvableClaim(pid: PariwarId, flagged: boolean): Promise<ClaimId> {
+    const cid = await onOwnTx(pid, (c) => claimAt(c, pid, randomUUID(), 'verifier_approved'));
+    if (flagged) await onOwnTx(pid, (c) => flag(c, pid, cid));
+    return cid;
+  }
+  const finalVote = (c: pg.PoolClient, pid: PariwarId, cid: ClaimId) =>
+    voteOnFrozenClaim(c, {
+      claimCaseId: cid, pariwarId: pid, outcome: 'approved', reasonCode: null, rationaleCiphertext: null, actorId: TRUSTEE, actorDisplay: 'Pariwar Admin', actor: 'trustee',
+    });
+  const closeWith = (c: pg.PoolClient, pid: PariwarId, cid: ClaimId, actorId = DA) =>
+    closeFraudFlagAsDeathConfirmed(c, {
+      claimCaseId: cid, pariwarId: pid, stepId: toStepId(randomUUID()), noteCiphertext: 'enc:v1:close', actorId, actorDisplay: 'District Admin', actor: 'operator', closingAs: 'holder',
+    });
+  const reopenWith = (c: pg.PoolClient, pid: PariwarId, cid: ClaimId, actorId: string) =>
+    reopenFraudFlag(c, {
+      claimCaseId: cid, pariwarId: pid, stepId: toStepId(randomUUID()), noteCiphertext: 'enc:v1:reopen', actorId, actorDisplay: 'District Admin', actor: 'operator',
+    });
+  const stepsOf = (pid: PariwarId, cid: string) =>
+    onOwnTx(pid, async (c) =>
+      (await c.query<{ step: string }>('SELECT step FROM claim_fraud_investigation_steps WHERE claim_case_id = $1 ORDER BY acted_at, step', [cid])).rows.map((r) => r.step),
+    );
+
+  it('⭐ 6.22f AC3 — the FLAG first, uncommitted: the approval WAITS on the row, then SEES the flag and is refused (`flag_open`)', { timeout: TIMEOUT }, async () => {
+    const pid = freshPariwar();
+    const cid = await approvableClaim(pid, false);
+    const { out } = await race(pid, (c) => flag(c, pid, cid), (c) => finalVote(c, pid, cid));
+    expect(out.ok).toBe(false);
+    expect((out as { error: unknown }).error).toBeInstanceOf(FraudFlagOpenError);
+    expect(await stateOf(pid, cid)).toBe('verifier_approved');
+  });
+
+  it('⭐ 6.22f AC3 — the APPROVAL first, uncommitted: the flag waits, then lands on the approved claim (⛔ lost, ⛔ refused)', { timeout: TIMEOUT }, async () => {
+    const pid = freshPariwar();
+    const cid = await approvableClaim(pid, false);
+    const { out } = await race(pid, (c) => finalVote(c, pid, cid), (c) => flag(c, pid, cid));
+    if (!out.ok) throw out.error;
+    expect(out.value.claimState).toBe('state_trustee_approved');
+    expect(await stateOf(pid, cid)).toBe('state_trustee_approved');
+    expect(await stepsOf(pid, cid)).toEqual(['flagged']);
+  });
+
+  it('6.22f AC1 / AC15 — two closes at once, then two re-opens at once: ONE of each', { timeout: TIMEOUT }, async () => {
+    const pid = freshPariwar();
+    const cid = await approvableClaim(pid, true);
+    const closes = await race(pid, (c) => closeWith(c, pid, cid), (c) => closeWith(c, pid, cid, TRUSTEE));
+    expect(refusalReason(closes.out as { ok: false; error: unknown })).toBe('already_closed');
+    const reopens = await race(pid, (c) => reopenWith(c, pid, cid, OPERATOR), (c) => reopenWith(c, pid, cid, TRUSTEE));
+    expect(refusalReason(reopens.out as { ok: false; error: unknown })).toBe('already_reopened');
+    expect(await stepsOf(pid, cid)).toEqual(['flagged', 'death_confirmed', 'reopened']);
+  });
+
+  it('6.22f AC2 — a FINDING first, uncommitted: the close waits, then is `already_found`', { timeout: TIMEOUT }, async () => {
+    const pid = freshPariwar();
+    const cid = await approvableClaim(pid, true);
+    const { out } = await race(pid, (c) => find(c, pid, cid), (c) => closeWith(c, pid, cid, TRUSTEE));
+    expect(refusalReason(out as { ok: false; error: unknown })).toBe('already_found');
+    expect(await stepsOf(pid, cid)).toEqual(['flagged', 'found_innocent']);
   });
 });

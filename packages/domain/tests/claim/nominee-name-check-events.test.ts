@@ -136,6 +136,9 @@ describe('ClaimNomineeNameCheckedPayloadSchema (the 32nd claim event)', () => {
     // ⭐⭐ AMENDED BY STORY 6.39a (DL12, `2026-11-27-510`) — ⛔ NOT LOOSENED, the same way: 6.39a mints ONE identity
     // annotation (the finance officer's bank date), named in an EIGHTH frozen literal.
     const STORY_6_39A_CLAIM_EVENTS: readonly string[] = ['claim.fee_bank_date_recorded'];
+    // ⭐⭐ AMENDED BY STORY 6.22f (DL2, DL12; `2026-12-25-635`, `-639`) — ⛔ NOT LOOSENED, the same way: 6.22f mints TWO identity
+    // annotations (the flag closed as "the death is real", and that doubt opened again), named in a NINTH frozen literal.
+    const STORY_6_22F_CLAIM_EVENTS: readonly string[] = ['claim.fraud_flag_closed', 'claim.fraud_flag_reopened'];
     const live = [...CLAIM_EVENT_TYPES] as string[];
 
     // ⭐ ADDED — exactly one, and it is the one AC3 names.
@@ -149,7 +152,8 @@ describe('ClaimNomineeNameCheckedPayloadSchema (the 32nd claim event)', () => {
           !STORY_6_36_CLAIM_EVENTS.includes(t) &&
           !STORY_6_22_CLAIM_EVENTS.includes(t) &&
           !STORY_6_39_CLAIM_EVENTS.includes(t) &&
-          !STORY_6_39A_CLAIM_EVENTS.includes(t),
+          !STORY_6_39A_CLAIM_EVENTS.includes(t) &&
+          !STORY_6_22F_CLAIM_EVENTS.includes(t),
       ),
     ).toEqual(['claim.nominee_name_checked']);
     // Story 6.20 — its additions are EXACTLY its two, and both are live (a dropped one fails here too).
@@ -170,6 +174,8 @@ describe('ClaimNomineeNameCheckedPayloadSchema (the 32nd claim event)', () => {
     expect(STORY_6_39_CLAIM_EVENTS.filter((t) => !live.includes(t))).toEqual([]);
     // Story 6.39a — its addition is EXACTLY its one, and it is live.
     expect(STORY_6_39A_CLAIM_EVENTS.filter((t) => !live.includes(t))).toEqual([]);
+    // Story 6.22f — its additions are EXACTLY its two, and both are live.
+    expect(STORY_6_22F_CLAIM_EVENTS.filter((t) => !live.includes(t))).toEqual([]);
     // REMOVED — ⛔ none. A rename is an add AND a delete, and only checking additions would read a
     // rename as a clean addition.
     expect(PRE_6_18_CLAIM_EVENTS.filter((t) => !live.includes(t))).toEqual([]);

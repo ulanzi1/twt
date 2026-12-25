@@ -75,6 +75,7 @@ import {
   isClaimUnderCorrection,
   readNomineeNameCheckSnapshot,
 } from './nominee-name-check.js';
+import { assertNoOpenFraudFlagForApproval } from './fraud-flag-approval.js';
 import { projectClaimState } from './project.js';
 import {
   isTrusteeReasonCodeValidForOutcome,
@@ -1132,11 +1133,17 @@ export async function resolveEscalation(
   );
 
   // ⭐ Story 6.23b EA3 (`-277` Q2 C; Trap 1) — THE ONE RULE at an escalation's APPROVAL, BEFORE the supersession below
-  // (⛔ nothing written before a refusal). ⛔ No approval gate runs here (`-226` cl.7 — the gate's own doc-block), so
+  // (⛔ nothing written before a refusal). ⛔ The approval GATE does not run here (`-226` cl.7 — the gate's own doc-block; its ONE
+  // conjunct that does is the open fraud flag, below), so
   // the warnings are the reader's as they stand: `post_death_version` only from a CURRENT determination, else just the
   // 90-day keys. Safe — the claim still reaches the final vote, where the gate runs and EA4 asks again, exactly.
   // ⭐ Story 6.27b BD4 (`-327` decision 2) — FIRST, before the gate and any warnings read: an approver whose OWN ground visit on the claim is pending is refused, unconditionally (⛔ kind on the refusal).
   if (input.outcome === 'approved') await assertActorMayApprove(db, input.pariwarId, input.claimCaseId, input.actorId);
+  // ⭐ Story 6.22f DL1 / N4 (`2026-11-21-477` Q7 A: *"wait at both approvals"*) — this is the FIRST approval of an escalated claim, in
+  // place of the District Admin's, so an OPEN fraud flag holds it here too. `approved` only (a denial never waits), under the claim row
+  // lock, BEFORE any write: a refusal leaves the escalated row live. `-226` cl.7's reason (the accounts may not be collected yet) does
+  // ⛔ apply to a flag.
+  if (input.outcome === 'approved') await assertNoOpenFraudFlagForApproval(db, input.pariwarId, input.claimCaseId);
   const warningRule =
     input.outcome === 'approved'
       ? await checkLaterApprovalWarningReason(db, input.pariwarId, input.claimCaseId, warningReasonCode, input.rationaleCiphertext)

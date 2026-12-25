@@ -24,9 +24,9 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { commitCycleFreeze, recheckCommitCandidate } from '../../../src/claim/index.js';
+import { commitCycleFreeze, flagClaimForFraudInvestigation, recheckCommitCandidate } from '../../../src/claim/index.js';
 import type { Db } from '../../../src/db.js';
-import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
+import { claimFraudInvestigationStepId as toStepId, claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId, CycleFreezeCommitId, PariwarId } from '../../../src/ids/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { enterAppScope, seedDeathCertificate, seedPool } from '../_helpers.js';
@@ -115,6 +115,11 @@ async function buildFixture(client: Client, tx: Db): Promise<Fixture> {
       [failing['membership_check_failed']],
     ),
   );
+  // an OPEN fraud flag — raised after the final vote (Story 6.22f DL1).
+  failing['fraud_flag_open'] = await claimAt(client, pid, toMemberId(randomUUID()), 'state_trustee_approved');
+  await flagClaimForFraudInvestigation(client, {
+    claimCaseId: failing['fraud_flag_open'], pariwarId: pid, stepId: toStepId(randomUUID()), noteCiphertext: 'enc:v1:n', actorId: randomUUID(), actorDisplay: 'Fixture', actor: 'operator',
+  });
   // an already-paid death — another claim of the same death is `approved`.
   const paidMid = toMemberId(randomUUID());
   failing['death_already_paid'] = await claimAt(client, pid, paidMid, 'state_trustee_approved');

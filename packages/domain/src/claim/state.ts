@@ -194,8 +194,19 @@ function reduce(state: ClaimLifecycleState, event: ClaimEventInput): ClaimLifecy
       return state;
 
     // ANNOTATION: the helpline operator FLAGGED the claim for a fraud investigation (Story 6.22 — the 38th event;
-    // `2026-09-21-238` cl. 3). It gates NOTHING (the built side of the Panel's Q7) — identity from any state.
+    // `2026-09-21-238` cl. 3). Identity from any state: the claim WAITS at approval while the flag is open (Story 6.22f, `-477`
+    // Q7 A) — the approval gate reads the STEP rows; ⛔ never here.
     case 'claim.fraud_flagged':
+      return state;
+
+    // ANNOTATION: the flag was CLOSED as "the death is real" (Story 6.22f — the 42nd event; `2026-11-21-480` F1 A). ⛔ A finding, ⛔ a
+    // lifecycle state: the claim stays where it is and its approvals no longer wait on the flag. Identity.
+    case 'claim.fraud_flag_closed':
+      return state;
+
+    // ANNOTATION: a doubt so closed was OPENED AGAIN, once, before approval (Story 6.22f — the 43rd event; `2026-12-25-639`): the
+    // approvals wait again. ⛔ Never a lifecycle state. Identity.
+    case 'claim.fraud_flag_reopened':
       return state;
 
     // ANNOTATION: the District Admin found the member GUILTY (Story 6.22 — the 39th event; `-238` cl. 4). ⛔ Never a

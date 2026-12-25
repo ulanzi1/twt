@@ -1110,7 +1110,7 @@ export class ClaimIntakeRefusedError extends Error {
 
 // ── Story 6.22 — the fraud register's investigation (the flag and the finding) ─────────────────────────
 
-/** Why a fraud-investigation step was refused (Story 6.22 DL3 / DL4). Each is its own API code
+/** Why a fraud-investigation step was refused (Story 6.22 DL3 / DL4; Story 6.22f DL3, DL10–DL12). Each is its own API code
  *  `fraud_investigation.<reason>`; ⛔ one of them is a denial of the claim. */
 export type FraudInvestigationRefusalReason =
   /** ⛔ such claim in this Pariwar. → 404. */
@@ -1130,9 +1130,49 @@ export type FraudInvestigationRefusalReason =
   /** A finding needs HOW the member was confirmed alive (N1; the Panel's Q9). → 400. */
   | 'missing_alive_confirmation'
   /** A step is attributed to a named human ([[project_admin_display_name_attribution]]). → 409. */
-  | 'missing_display';
+  | 'missing_display'
+  // ── ⭐ Story 6.22f — the close as "the death is real", the finding after it, and the one-time re-open. All → 409. ──
+  /** The flag is already closed as "the death is real" (DL3). */
+  | 'already_closed'
+  /** The claim's death certificate is ⛔ accepted (`-480` F1 A; the ONE status definition). */
+  | 'certificate_not_accepted'
+  /** The claim's ground inspection is ⛔ complete (`-480` F1 A; the ONE "complete" definition). */
+  | 'inspection_not_complete'
+  /** The closer is the person who flagged the claim (`-637` Q2: *"a different person must close it"*). */
+  | 'closer_is_flagger'
+  /** The closer is the person who opened the doubt again (`-639` rule 2). */
+  | 'closer_is_reopener'
+  /** A Pariwar Admin may close ONLY where every District Admin of the district flagged or re-opened it (`-637` Q2, DL10). */
+  | 'district_admin_available'
+  /** The finder is a person who closed the flag as "the death is real" (`-637` Q4 B). */
+  | 'finder_is_closer'
+  /** A re-open needs a flag that is closed as "the death is real" (DL12). */
+  | 'not_closed_as_real'
+  /** The doubt was already opened again once (`-639` rule 1) — also after the second close. */
+  | 'already_reopened'
+  /** The re-opener is the person who closed the flag (`-639` rule 2). */
+  | 'reopener_is_closer'
+  /** The claim is `approved`, `settled`, `denied` or `closed` — ⛔ awaiting approval (`-639` rule 3). */
+  | 'claim_not_awaiting_approval';
 
-/** Story 6.22 — a flag or a finding cannot be recorded on this claim. The API maps `reason` to its status and code. */
+/** Why an approval waits for the fraud flag — ONE reason (Story 6.22f DL1). */
+export const FRAUD_FLAG_WAIT_REASONS = ['flag_open'] as const;
+export type FraudFlagWaitReason = (typeof FRAUD_FLAG_WAIT_REASONS)[number];
+
+/** Story 6.22f DL1 (`2026-11-21-477` Q7 A, `-480` F1 A, `2026-12-25-637`, `-639`) — a claim whose fraud flag is OPEN cannot be APPROVED.
+ *  ⛔ NEVER a denial: the claim WAITS until a District Admin records a finding or the death is confirmed. Every approval handler maps it
+ *  to 409 `<prefix>.fraud_flag_closure_required` `{ reason: 'flag_open' }`. */
+export class FraudFlagOpenError extends Error {
+  public readonly name = 'FraudFlagOpenError';
+  public constructor(
+    public readonly claimCaseId: string,
+    public readonly reason: FraudFlagWaitReason,
+  ) {
+    super(`[fraud-flag] claim ${claimCaseId} cannot be approved yet — its fraud flag is open ('${reason}')`);
+  }
+}
+
+/** Story 6.22 — a flag, a finding, a close or a re-open cannot be recorded on this claim. The API maps `reason` to its status and code. */
 export class FraudInvestigationRefusedError extends Error {
   public readonly name = 'FraudInvestigationRefusedError';
   public constructor(

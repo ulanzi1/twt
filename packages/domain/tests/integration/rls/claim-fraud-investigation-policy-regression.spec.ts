@@ -1,4 +1,4 @@
-// Migrations 0196 + 0197 + 0198 — the guilty member finding, the fraud investigation STEPS table, and the step-to-finding tie:
+// Migrations 0196 + 0197 + 0198 (+ 0249, Story 6.22f: the three steps that are ⛔ findings) — the guilty member finding, the fraud investigation STEPS table, and the step-to-finding tie:
 // RLS + DB-level backstops (Story 6.22, Task 1.3 / AC1; DL1, DL2; N1, N2; code review 2026-11-02 RA5).
 //
 // ⚠ These assert the CONSTRAINTS DIRECTLY — ⛔ never inferred through the finding writers. Each backstop the writers
@@ -192,6 +192,11 @@ describe.skipIf(!hasDatabase)('migrations 0196 + 0197 + 0198 — the guilty find
       ['flag WITH a finding', 'claim_fraud_investigation_steps_coherence_check', () => s({ findingId: f!.findingId })],
       ['flag WITH a proof of life', 'claim_fraud_investigation_steps_coherence_check', () => s({ aliveConfirmation: 'video_call' })],
       ['found without its finding', 'claim_fraud_investigation_steps_coherence_check', () => s({ step: 'found_innocent', aliveConfirmation: 'in_person' })],
+      // ⭐ Story 6.22f (0249) — the three steps that are ⛔ findings: ⛔ finding, ⛔ proof of life.
+      ...(['death_confirmed', 'reopened', 'death_reconfirmed'] as const).flatMap((st): [string, string, () => Promise<unknown>][] => [
+        [`${st} WITH a finding`, 'claim_fraud_investigation_steps_coherence_check', () => s({ step: st, findingId: f!.findingId })],
+        [`${st} WITH a proof of life`, 'claim_fraud_investigation_steps_coherence_check', () => s({ step: st, aliveConfirmation: 'in_person' })],
+      ]),
       ['found without a proof of life', 'claim_fraud_investigation_steps_coherence_check', () => s({ step: 'found_guilty', findingId: f!.findingId })],
     ];
     for (const [label, name, attempt] of legs) {
@@ -231,6 +236,28 @@ describe.skipIf(!hasDatabase)('migrations 0196 + 0197 + 0198 — the guilty find
     );
     expect(pgCode(both)).toBe('23505');
     expect(pgConstraint(both)).toBe('claim_fraud_investigation_steps_one_finding_per_claim_uq');
+  });
+
+  it('⭐ 0249 (Story 6.22f) — the TS tuple and the SQL CHECK name the SAME steps; the full history fits on ONE claim, each new step once (23505)', async () => {
+    const { rows } = await getTx().client.query<{ def: string }>(
+      `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'claim_fraud_investigation_steps_step_check' AND conrelid = '${STEPS}'::regclass`,
+    );
+    expect([...rows[0]!.def.matchAll(/'([^']+)'/g)].map((m) => m[1]!).sort()).toEqual([...schema.FRAUD_INVESTIGATION_STEPS].sort());
+
+    const { tx, client, claimCaseId, memberId } = await seedClaimInScope();
+    const insert = (over: Partial<schema.ClaimFraudInvestigationStepInsert>) =>
+      tx.insert(schema.claimFraudInvestigationSteps).values(step(claimCaseId, memberId, over)).returning();
+    await insert({});
+    for (const st of ['death_confirmed', 'reopened', 'death_reconfirmed'] as const) {
+      const [row] = await insert({ step: st });
+      expect(row!.findingKind, st).toBeNull(); // GENERATED — the composite FK leaves it unconstrained, as a flag
+      const again = await failure(client, () => insert({ step: st }));
+      expect(pgCode(again), st).toBe('23505');
+      expect(pgConstraint(again), st).toBe('claim_fraud_investigation_steps_one_step_per_claim_uq');
+    }
+    // A finding may FOLLOW a close (`2026-12-25-637` Q4 B) — ⛔ index stands in its way.
+    const [f] = await tx.insert(schema.claimNomineeFindings).values(finding(claimCaseId)).returning();
+    expect(await insert({ step: 'found_innocent', findingId: f!.findingId, aliveConfirmation: 'in_person' })).toHaveLength(1);
   });
 
   it('⭐ 0198 — a found step points at ITS OWN claim\'s finding (23503): another claim\'s finding is refused, and its own is accepted', async () => {

@@ -133,7 +133,10 @@ export * from './one-payment-per-death.js';
 // per-death reversal key; and the two leaves it needs without an import cycle (`appeal-lock.ts` is re-exported through
 // `appeal-persist.ts`, `appeal-panel-session.ts` through `appeal-panel-persist.ts`).
 export * from './suspicion-refusal-persist.js';
-// Story 6.22 — the fraud register's investigation: the helpline operator's flag and the District Admin's finding.
+// Story 6.22f — the fraud flag's standing (ONE definition), the approval conjunct it feeds, the approvers' line and DL10's rule. A LEAF.
+export * from './fraud-flag-approval.js';
+// Story 6.22 — the fraud register's investigation: the helpline operator's flag and the District Admin's finding; Story 6.22f — the
+// close as "the death is real" and the one-time re-open.
 export * from './fraud-investigation-persist.js';
 // Story 6.39 — the staff membership check before any drive (`2026-10-31-424` Q1 (a) C, `2026-10-31-430` Q1 B): the
 // import-free fee-date / death-date comparison (the API handler calls it — it opens the certificate's date); the

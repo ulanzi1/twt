@@ -3,7 +3,7 @@
 //   AC2 — the leaf is blind to guilt (named for the Panel's Q1 — a ruling of A flips it visibly); `listStandingDeathReports`
 //         lists exactly what `isDeathReportStanding` counts.
 //   AC3 — the flag (any state, once; a same-id replay; ⛔ state change) and the Q7-named leg: a flagged claim with ⛔ finding
-//         still passes BOTH approval gates (the built side C).
+//         WAITS at BOTH approval gates (Story 6.22f — ruled A, `2026-11-21-477`; until then it passed, built C).
 //   AC4 (domain half) — innocent ⇒ the finding, the release annotation, `claim.closed` (`fraud_finding_innocent`, ⛔ held_by),
 //         the found step, in one transaction; the member unlocked unless another claim stands (listed in the result); an
 //         `approved` claim is ⛔ closed (`committed`) and its overlay stays ON.
@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
+  FraudFlagOpenError,
   FraudInvestigationRefusedError,
   assertClaimApprovable,
   flagClaimForFraudInvestigation,
@@ -160,7 +161,7 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation: flag, fin
       expect(await refusal(flag(client, toClaimId(randomUUID())))).toBe('claim_not_found');
     });
 
-    it('⭐ PQ7 (built C) — a FLAGGED claim with ⛔ finding still passes BOTH approval gates (a ruling of A or B flips this)', async () => {
+    it('⭐ PQ7 (ruled A, `2026-11-21-477`) — a FLAGGED claim with ⛔ finding WAITS at BOTH approval gates (built C until Story 6.22f; THIS is the test that flipped)', async () => {
       const { client, tx } = getTx();
       await enterAppScope(client, PID);
       const mid = randomUUID();
@@ -170,7 +171,7 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation: flag, fin
       await flag(client, atReview);
       await expect(
         assertClaimApprovable(tx, PID, atReview, toMemberId(mid), { approvingActorIds: [DA], step: 'district_admin' }),
-      ).resolves.toBeUndefined();
+      ).rejects.toBeInstanceOf(FraudFlagOpenError);
 
       const mid2 = randomUUID();
       const atApproved = toClaimId(randomUUID());
@@ -179,7 +180,7 @@ describe.skipIf(!hasDatabase)('Story 6.22 — the fraud investigation: flag, fin
       await flag(client, atApproved);
       await expect(
         assertClaimApprovable(tx, PID, atApproved, toMemberId(mid2), { approvingActorIds: [DA], step: 'final' }),
-      ).resolves.toBeUndefined();
+      ).rejects.toBeInstanceOf(FraudFlagOpenError);
     });
   });
 

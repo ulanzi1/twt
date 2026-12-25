@@ -25,7 +25,13 @@ import { clampLimit } from '../pagination.js';
 import { claimFraudInvestigationSteps } from '../schema/claim_fraud_investigation_steps.js';
 import { eventsLog } from '../schema/events_log.js';
 import { claims, type ClaimRow } from '../schema/claims.js';
-import { memberPostings } from '../schema/member_postings.js';
+import {
+  type FraudInvestigationStatus,
+  fraudFlagOpenSql,
+  fraudInvestigationStatus,
+  latestPostingDistrictSql,
+  pariwarAdminMayCloseSql,
+} from './fraud-flag-approval.js';
 import { type ClaimLifecycleState, replayClaimState } from './state.js';
 import { standingSuspicionRefusalSql } from './suspicion-refusal.js';
 
@@ -184,9 +190,6 @@ function claimsNamingMemberWhere(pariwarId: PariwarId, deceasedMemberId: MemberI
 
 // ── Story 6.22 — the fraud investigation's two lists (DL5, DL10 (iv)) ───────────────────────────────────
 
-/** Where a claim's investigation stands — read from the STEP table (⛔ the finding kind — TR2). */
-export type FraudInvestigationStatus = 'none' | 'flagged' | 'found';
-
 /** The helpline's per-member list: ⛔ more than this, newest first. */
 export const FRAUD_FLAG_CLAIMS_DEFAULT_LIMIT = 20;
 export const FRAUD_FLAG_CLAIMS_MAX_LIMIT = 50;
@@ -229,20 +232,14 @@ export async function listClaimsNamingMemberForFraudFlag(
         ),
       ),
     );
-  const status = new Map<string, FraudInvestigationStatus>();
-  for (const s of steps) {
-    const key = String(s.claimCaseId).toLowerCase();
-    if (s.step === 'flagged') {
-      if (!status.has(key)) status.set(key, 'flagged');
-    } else {
-      status.set(key, 'found');
-    }
-  }
+  // ⭐ Story 6.22f N1 — the ONE definition of where an investigation stands (⛔ "any step but a flag is a finding" — TR1).
   return rows.map((r) => ({
     claimCaseId: r.claimCaseId,
     currentState: r.currentState,
     filedAt: r.createdAt,
-    investigation: status.get(String(r.claimCaseId).toLowerCase()) ?? 'none',
+    investigation: fraudInvestigationStatus(
+      steps.filter((s) => String(s.claimCaseId).toLowerCase() === String(r.claimCaseId).toLowerCase()).map((s) => s.step),
+    ),
   }));
 }
 
@@ -258,12 +255,21 @@ export interface OpenFraudInvestigation {
   readonly district: string | null;
   /** The FLAG step's actor — the route compares it to the caller (R2-6: a row the viewer flagged, which they can ⛔ finish). */
   readonly flaggerActorId: string;
+  /** Story 6.22f (`-639`) — when the doubt was opened again, else `null`. */
+  readonly reopenedAt: Date | null;
+}
+
+/** What a caller's scope predicate judges a work-list row on. */
+export interface OpenFraudInvestigationScope {
+  readonly district: string | null;
+  /** ⭐ Story 6.22f DL10 — every active District Admin of the district flagged or re-opened this claim, so a Pariwar Admin may close it. */
+  readonly pariwarAdminMayClose: boolean;
 }
 
 /**
- * ⭐ Story 6.22 (DL10 (iv)) — the District Admin's WORK-LIST: claims FLAGGED with ⛔ finding yet, oldest flag first, each
- * inside the caller's scope (`isVisible` — the route passes `rbac.hasPermission(claim.record_fraud_finding)` at the row's
- * district, the per-claim gate's own predicate). The filter runs BEFORE the page limit (keyset batches — the correction
+ * ⭐ Story 6.22 (DL10 (iv)); Story 6.22f N1 — the WORK-LIST: claims whose flag is OPEN (`fraudFlagOpenSql` — flagged, or opened again
+ * after a close; a close as "the death is real" drops the claim, a re-open returns it), oldest flag first, each inside the caller's
+ * scope (`isVisible` — the route passes the finding key at the row's district, or the close key where DL10 lets a Pariwar Admin act). The filter runs BEFORE the page limit (keyset batches — the correction
  * queue's shape), so a District Admin's own rows are never crowded out by rows they cannot see. ⛔ PII.
  *
  * ⚠ `isVisible` is REQUIRED: this reads across every district of the Pariwar, and a reader that could be called without a
@@ -280,7 +286,7 @@ export interface OpenFraudInvestigation {
 export async function listOpenFraudInvestigations(
   db: Db,
   pariwarId: PariwarId,
-  opts: { readonly limit?: number; readonly isVisible: (row: { readonly district: string | null }) => boolean },
+  opts: { readonly limit?: number; readonly isVisible: (row: OpenFraudInvestigationScope) => boolean },
 ): Promise<OpenFraudInvestigation[]> {
   const pageSize = clampLimit(opts.limit, { default: OPEN_FRAUD_INVESTIGATIONS_DEFAULT_LIMIT, cap: OPEN_FRAUD_INVESTIGATIONS_MAX_LIMIT });
   const scanBatch = Math.max(pageSize, OPEN_FRAUD_INVESTIGATIONS_DEFAULT_LIMIT);
@@ -296,34 +302,36 @@ export async function listOpenFraudInvestigations(
       flagged_at_exact: string;
       district: string | null;
       flagger_actor_id: string;
+      reopened_at: Date | string | null;
+      pariwar_admin_may_close: boolean;
     }>(sql`
-      SELECT c.claim_case_id::text AS claim_case_id, c.current_state, c.created_at,
-             f.acted_at AS flagged_at, f.acted_at::text AS flagged_at_exact, f.actor_id AS flagger_actor_id,
-             (SELECT p.district
-                FROM ${memberPostings} p
-               WHERE p.member_id = c.deceased_member_id AND p.pariwar_id = c.pariwar_id
-               ORDER BY p.created_at DESC, p.posting_id DESC
-               LIMIT 1) AS district
-        FROM claim_fraud_investigation_steps f
-        JOIN claims c ON c.pariwar_id = f.pariwar_id AND c.claim_case_id = f.claim_case_id
-       WHERE f.pariwar_id = ${pariwarId}
-         AND f.step = 'flagged'
-         AND NOT EXISTS (
-           SELECT 1 FROM claim_fraud_investigation_steps fs
-            WHERE fs.pariwar_id = f.pariwar_id
-              AND fs.claim_case_id = f.claim_case_id
-              AND fs.step IN ('found_innocent', 'found_guilty')
-         )
-         AND ${cursor}
-       ORDER BY f.acted_at ASC, f.claim_case_id ASC
-       LIMIT ${scanBatch}
+      SELECT w.claim_case_id, w.current_state, w.created_at, w.flagged_at, w.flagged_at_exact, w.flagger_actor_id, w.reopened_at,
+             w.district,
+             ${pariwarAdminMayCloseSql(sql`${pariwarId}::uuid`, sql`w.claim_case_id::uuid`, sql`w.district`)} AS pariwar_admin_may_close
+        FROM (
+          SELECT c.claim_case_id::text AS claim_case_id, c.current_state, c.created_at,
+                 f.acted_at AS flagged_at, f.acted_at::text AS flagged_at_exact, f.actor_id AS flagger_actor_id,
+                 (SELECT r.acted_at
+                    FROM claim_fraud_investigation_steps r
+                   WHERE r.pariwar_id = f.pariwar_id AND r.claim_case_id = f.claim_case_id AND r.step = 'reopened') AS reopened_at,
+                 ${latestPostingDistrictSql(sql`c.pariwar_id`, sql`c.deceased_member_id`)} AS district
+            FROM claim_fraud_investigation_steps f
+            JOIN claims c ON c.pariwar_id = f.pariwar_id AND c.claim_case_id = f.claim_case_id
+           WHERE f.pariwar_id = ${pariwarId}
+             AND f.step = 'flagged'
+             AND ${fraudFlagOpenSql(sql`f.pariwar_id`, sql`f.claim_case_id`)}
+             AND ${cursor}
+           ORDER BY f.acted_at ASC, f.claim_case_id ASC
+           LIMIT ${scanBatch}
+        ) w
+       ORDER BY w.flagged_at ASC, w.claim_case_id::uuid ASC
     `);
     const rows = batch.rows ?? [];
     if (rows.length === 0) break;
     const last = rows[rows.length - 1]!;
     after = { flaggedAtExact: last.flagged_at_exact, claimCaseId: last.claim_case_id };
     for (const r of rows) {
-      if (!opts.isVisible({ district: r.district })) continue;
+      if (!opts.isVisible({ district: r.district, pariwarAdminMayClose: r.pariwar_admin_may_close })) continue;
       out.push({
         claimCaseId: r.claim_case_id as ClaimId,
         currentState: r.current_state,
@@ -331,6 +339,7 @@ export async function listOpenFraudInvestigations(
         flaggedAt: r.flagged_at instanceof Date ? r.flagged_at : new Date(r.flagged_at),
         district: r.district,
         flaggerActorId: r.flagger_actor_id,
+        reopenedAt: r.reopened_at === null ? null : r.reopened_at instanceof Date ? r.reopened_at : new Date(r.reopened_at),
       });
     }
     if (out.length >= pageSize || rows.length < scanBatch) break;

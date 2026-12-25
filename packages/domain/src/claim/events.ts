@@ -764,16 +764,36 @@ export const ClaimNomineeLockReleasedPayloadSchema = requireIdentityTransition({
   finding_id: z.string().uuid(),
 });
 
-// ── Story 6.22 — the fraud register's investigation (two IDENTITY annotations) ───────────────────
+// ── Story 6.22 — the fraud register's investigation (IDENTITY annotations; two more from Story 6.22f) ───────────────────
 
 /**
  * The helpline operator FLAGGED this claim for a fraud investigation — the claim may be about a member who is ALIVE
  * (`2026-09-21-238` cl. 3 *"operator flags"*; Story 6.22 DL4). The 38th claim event. An IDENTITY annotation: the
  * `flagged` row in `claim_fraud_investigation_steps` and this event are written in ONE transaction; ⛔ no state.
- * ⚠ The flag gates NOTHING (the built side of the Panel's Q7) — ⛔ no approval gate reads it.
+ * ⭐ Story 6.22f (`2026-11-21-477` Q7 A) — while the flag is OPEN every approval WAITS; the gate reads the STEP rows
+ * (`fraud-flag-approval.ts`), ⛔ this event.
  * ⛔ No PII: the step's id only (the operator's note lives encrypted in the row).
  */
 export const ClaimFraudFlaggedPayloadSchema = requireIdentityTransition({
+  ...auditShape,
+  step_id: z.string().uuid(),
+});
+
+/**
+ * ⭐ Story 6.22f (DL2; `2026-11-21-480` F1 A) — the flag is CLOSED as "the death is real". The 42nd claim event. An IDENTITY
+ * annotation written with the `death_confirmed` step — and, after a re-open, with the `death_reconfirmed` one (the step id tells them
+ * apart). ⛔ A finding (`-238` cl. 4): ⛔ state, ⛔ release, ⛔ freeze change, ⛔ `finding_id`. ⛔ No PII: the step's id only.
+ */
+export const ClaimFraudFlagClosedPayloadSchema = requireIdentityTransition({
+  ...auditShape,
+  step_id: z.string().uuid(),
+});
+
+/**
+ * ⭐ Story 6.22f (DL12; `2026-12-25-639`) — a doubt closed as "the death is real" is OPENED AGAIN, once, before approval, so the claim
+ * waits again. The 43rd claim event. An IDENTITY annotation written with the `reopened` step. ⛔ No PII: the step's id only.
+ */
+export const ClaimFraudFlagReopenedPayloadSchema = requireIdentityTransition({
   ...auditShape,
   step_id: z.string().uuid(),
 });
@@ -891,14 +911,17 @@ export const ClaimFeeBankDateRecordedPayloadSchema = requireIdentityTransition({
 // Story 6.36 adds the 37th — `claim.peer_mesh_none_to_ask` (SW25), a LIFECYCLE TRANSITION (`documents_pending →
 // verification_in_progress`, the pinged edge) emitted when nobody can be asked, so the claim goes on to the inspection.
 // Story 6.22 adds the 38th and 39th — `claim.fraud_flagged` (DL4) and `claim.member_found_guilty` (DL3), both IDENTITY
-// annotations with a no-op reducer: the helpline operator's flag (it gates nothing — the Panel's Q7) and the District
+// annotations with a no-op reducer: the helpline operator's flag (while open, every approval waits — Story 6.22f) and the District
 // Admin's guilty finding (the overlay's STICKY freeze reads it). `claim.closed` gains the two FRAUD triggers — ⛔ a new
 // event.
 // Story 6.39 adds the 40th — `claim.membership_checked` (DL11), an IDENTITY annotation with a no-op reducer recording
 // the District Admin's membership check before any drive. The approval gates read the check ROW, ⛔ the event; a
 // failing check is ⛔ a denial (N5).
 // Story 6.39a adds the 41st — `claim.fee_bank_date_recorded` (DL12), an IDENTITY annotation with a no-op reducer recording
-// the finance officer's bank date for a joining fee recorded after the death. The gate reads the record ROW, ⛔ the event.)
+// the finance officer's bank date for a joining fee recorded after the death. The gate reads the record ROW, ⛔ the event.
+// Story 6.22f adds the 42nd and 43rd — `claim.fraud_flag_closed` (DL2) and `claim.fraud_flag_reopened` (DL12), both IDENTITY
+// annotations with a no-op reducer: the flag closed as "the death is real" (⛔ a finding), and that doubt opened again, once. The
+// approval gate reads the STEP rows, ⛔ the events.)
 
 export const CLAIM_EVENT_TYPES = [
   'claim.intake_initiated',
@@ -914,6 +937,8 @@ export const CLAIM_EVENT_TYPES = [
   'claim.nominee_determination_recorded',
   'claim.nominee_lock_released',
   'claim.fraud_flagged',
+  'claim.fraud_flag_closed',
+  'claim.fraud_flag_reopened',
   'claim.member_found_guilty',
   'claim.death_certificate_reviewed',
   'claim.membership_checked',
@@ -944,11 +969,11 @@ export const CLAIM_EVENT_TYPES = [
   'claim.closed',
 ] as const;
 
-/** The dotted `claim.*` event-type literal union (the 40 claim events). */
+/** The dotted `claim.*` event-type literal union (the 43 claim events). */
 export type ClaimEventType = (typeof CLAIM_EVENT_TYPES)[number];
 
 /**
- * type → payload-schema map. The ONE place the 40 events bind to their schemas;
+ * type → payload-schema map. The ONE place the 43 events bind to their schemas;
  * `EVENT_TYPE_REGISTRY` (packages/events) and the projector both consume it. The
  * `satisfies` keeps it exhaustive — adding a `ClaimEventType` without a schema is a
  * compile error.
@@ -967,6 +992,8 @@ export const CLAIM_EVENT_PAYLOAD_SCHEMAS = {
   'claim.nominee_determination_recorded': ClaimNomineeDeterminationRecordedPayloadSchema,
   'claim.nominee_lock_released': ClaimNomineeLockReleasedPayloadSchema,
   'claim.fraud_flagged': ClaimFraudFlaggedPayloadSchema,
+  'claim.fraud_flag_closed': ClaimFraudFlagClosedPayloadSchema,
+  'claim.fraud_flag_reopened': ClaimFraudFlagReopenedPayloadSchema,
   'claim.member_found_guilty': ClaimMemberFoundGuiltyPayloadSchema,
   'claim.death_certificate_reviewed': ClaimDeathCertificateReviewedPayloadSchema,
   'claim.membership_checked': ClaimMembershipCheckedPayloadSchema,

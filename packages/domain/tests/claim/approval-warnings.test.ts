@@ -510,6 +510,8 @@ describe('NW1 — import discipline, TRANSITIVELY (`-279` A12)', () => {
     // ⭐ Story 6.39 (DL5, TR4) — the membership check's LEAF: `nominee-name-check.ts` imports its conjunct, so it must
     // reach ⛔ the gate module, ⛔ the event graph and ⛔ the nominee lock (a runtime init cycle typecheck cannot see).
     'claim/membership-check-approval.ts',
+    // ⭐ Story 6.22f (N8, TR3) — the fraud flag's LEAF: the gate, the cycle commit's re-check and the reads import it.
+    'claim/fraud-flag-approval.ts',
     // ⭐ Story 6.27a (PM23 (a)) — the questionnaire engine: 6.27b's warning SQL reads its key list, so it is fenced like
     // the gate's own modules (the event-response mapping lives in `claim/peer-mesh-reply.ts`, ⛔ never here).
     'questionnaires/index.ts',

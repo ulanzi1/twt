@@ -297,8 +297,20 @@ export const EVENT_TYPE_REGISTRY = {
   'claim.fraud_flagged': {
     type: 'claim.fraud_flagged',
     description:
-      'The helpline operator FLAGGED this claim for a fraud investigation — it may be about a member who is ALIVE (2026-09-21-238 cl.3, "operator flags") — annotation event (the 38th claim event); identity transition (state unchanged); carries step_id only, NO PII (the note lives encrypted in claim_fraud_investigation_steps). It gates nothing: no approval gate reads it (pending the Panel, Q7) (Story 6.22).',
+      'The helpline operator FLAGGED this claim for a fraud investigation — it may be about a member who is ALIVE (2026-09-21-238 cl.3, "operator flags") — annotation event (the 38th claim event); identity transition (state unchanged); carries step_id only, NO PII (the note lives encrypted in claim_fraud_investigation_steps). While the flag is open every approval of the claim waits (2026-11-21-477 Q7 A; the gate reads the step rows, not this event) (Story 6.22, 6.22f).',
     schema: claim.ClaimFraudFlaggedPayloadSchema,
+  },
+  'claim.fraud_flag_closed': {
+    type: 'claim.fraud_flag_closed',
+    description:
+      'The fraud flag on this claim was CLOSED as "the death is real" (2026-11-21-480 F1 A) by a District Admin — or, where the only District Admin of the district raised or re-opened the doubt, a Pariwar Admin or the Super Admin (2026-12-25-637 Q2) — annotation event (the 42nd claim event); identity transition (state unchanged). NOT a finding: no one is found innocent or guilty, no lock or freeze changes. Written for the first close and for the second one after a re-open; carries step_id only, NO PII (Story 6.22f).',
+    schema: claim.ClaimFraudFlagClosedPayloadSchema,
+  },
+  'claim.fraud_flag_reopened': {
+    type: 'claim.fraud_flag_reopened',
+    description:
+      'A doubt closed as "the death is real" was OPENED AGAIN, once, before the claim was approved, by a District Admin who did not close it (2026-12-25-639), so the claim waits again — annotation event (the 43rd claim event); identity transition (state unchanged); carries step_id only, NO PII (Story 6.22f).',
+    schema: claim.ClaimFraudFlagReopenedPayloadSchema,
   },
   'claim.member_found_guilty': {
     type: 'claim.member_found_guilty',

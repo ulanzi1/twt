@@ -144,6 +144,8 @@ const CLAIM_REVIEW_DEATH_CERTIFICATE = permissionKey('claim.review_death_certifi
 // District Admin FINDS (district, step-up). Two different people — `-238` cl. 3; the domain refuses the same actor.
 const CLAIM_FLAG_FRAUD = permissionKey('claim.flag_fraud');
 const CLAIM_RECORD_FRAUD_FINDING = permissionKey('claim.record_fraud_finding');
+// Story 6.22f (`2026-12-25-638` item 1; `-637` Q2) — close the flag as "the death is real" (district, step-up).
+const CLAIM_CLOSE_FRAUD_FLAG = permissionKey('claim.close_fraud_flag');
 // Story 6.39 (`2026-11-21-472` DL7) — the District Admin's membership check before any drive (district).
 const CLAIM_CHECK_MEMBERSHIP = permissionKey('claim.check_membership');
 // Story 6.39a (`2026-11-27-510` DL8) — the finance officer's bank date for a joining fee recorded after the death (the list
@@ -623,6 +625,9 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // Story 13.6 (QE6 A; `-630` Q4 A) — the patterns to check about a worker's code, and recording a finding — any district.
       FIELD_WORKER_READ_SIGNALS,
       FIELD_WORKER_REVIEW_SIGNAL,
+      // Story 6.22f (`2026-12-25-638` item 1; `-637` Q2) — close a claim's fraud flag as "the death is real". The key only ADMITS: the
+      // domain lets this role close ONLY where the district's District Admin(s) all flagged or re-opened the claim. ⛔ The finding.
+      CLAIM_CLOSE_FRAUD_FLAG,
       // Story 3.13 (DL6, DL6a) — check a typed-in identity in life, any district (incl. a member with no posting — the gate's
       // dimension moves with the caller); reveal the member's number to arrange it (`-502` Q3 B).
       MEMBER_VALIDATE_IDENTITY,
@@ -692,6 +697,8 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       CLAIM_RECORD_NO_CORRECTION_NEEDED,
       // Story 6.22 — the FINDING on a flagged claim (district; step-up). ⛔ The flag: that is the helpline operator's.
       CLAIM_RECORD_FRAUD_FINDING,
+      // Story 6.22f — close the flag as "the death is real" (district; its own step-up). ⛔ A finding.
+      CLAIM_CLOSE_FRAUD_FLAG,
       // Story 6.39 (DL7) — the MEMBERSHIP CHECK before any drive (`-424` Q1 (a) C, `-430` Q1 B); district-dimension
       // against the deceased's server-derived posting district — the same person who accepts the certificate.
       CLAIM_CHECK_MEMBERSHIP,

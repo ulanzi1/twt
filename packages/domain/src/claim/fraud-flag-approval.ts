@@ -1,0 +1,203 @@
+// The FRAUD FLAG's standing — ONE definition — and its APPROVAL CONJUNCT: Story 6.22f (DL1, DL4, DL10; N1, N4, N8).
+// Transport-free, read-only.
+//
+// `2026-11-21-477` Q7 A (Trustee-ratified): *"A flagged claim cannot be approved until the District Admin records a finding."*
+// AMENDED by `2026-11-21-480` F1 A (or closes the flag as "the death is real"), `2026-12-25-637` Q2 / Q4 B (who may close; a finding
+// may follow a close) and `2026-12-25-639` (a closed doubt may be opened again, once, so the claim waits again).
+// ⇒ while a claim's flag is OPEN every approval WAITS (a typed 409), ⛔ never a denial; a refusal never waits on it.
+//
+// ⭐ ONE DEFINITION (N1). A flag is OPEN iff the claim has a `flagged` step, ⛔ found step, and either ⛔ `death_confirmed` step or a
+// `reopened` step with ⛔ `death_reconfirmed` step. Two spellings of it live HERE, side by side, and nowhere else:
+//   · `fraudInvestigationStatus` — pure, over a claim's step names (the console, the helpline's list, the approvers' line, the writers);
+//   · `fraudFlagOpenSql`         — the same rule as SQL (the gate, the cycle commit's re-check, the District Admin's work-list).
+// `tests/integration/claim/fraud-flag-close.spec.ts` drives BOTH over every combination of steps the writers can produce.
+// ⛔ `step !== 'flagged'` means "found" ⛔ anywhere any more (TR1) — `death_confirmed` is ⛔ a finding (N2).
+//
+// ⚠⚠ IMPORT DISCIPLINE (N8, TR3): `nominee-name-check.ts` imports THIS module ⇒ it must ⛔ never reach `claim/events.ts`,
+// `claim/nominee-name-check.ts`, `claim/nominee-lock.ts` or `claim/fraud-investigation-persist.ts`, TRANSITIVELY — a runtime init
+// cycle the typecheck cannot see ([[project_type_only_import_cycle_trap]]). `approval-warnings.test.ts`' scan covers it.
+
+import { type SQL, and, eq, inArray, sql } from 'drizzle-orm';
+
+import type { Db } from '../db.js';
+import type { ClaimId, PariwarId } from '../ids/index.js';
+import {
+  FRAUD_CLOSED_STEPS,
+  FRAUD_FOUND_STEPS,
+  type FraudInvestigationStep,
+  claimFraudInvestigationSteps,
+} from '../schema/claim_fraud_investigation_steps.js';
+import { FraudFlagOpenError } from './errors.js';
+
+/**
+ * Where a claim's investigation stands:
+ *   · `none`     — never flagged;
+ *   · `flagged`  — flagged, ⛔ ended: OPEN, the claim waits;
+ *   · `closed`   — closed as "the death is real" (once, or again after a re-open): ⛔ open, ⛔ a finding;
+ *   · `reopened` — closed once, then opened again (`-639`): OPEN, the claim waits again;
+ *   · `found`    — the member was found innocent or guilty. A finding wins over an earlier close (`-637` Q4 B).
+ */
+export const FRAUD_INVESTIGATION_STATUSES = ['none', 'flagged', 'reopened', 'closed', 'found'] as const;
+export type FraudInvestigationStatus = (typeof FRAUD_INVESTIGATION_STATUSES)[number];
+
+/** Is this step a FINDING? ⛔ Never "anything but a flag" (TR1). */
+export function isFoundStep(step: FraudInvestigationStep): boolean {
+  return (FRAUD_FOUND_STEPS as readonly string[]).includes(step);
+}
+
+/** Is this step a close as "the death is real" (the first or the second)? */
+export function isClosedStep(step: FraudInvestigationStep): boolean {
+  return (FRAUD_CLOSED_STEPS as readonly string[]).includes(step);
+}
+
+/** ⭐ THE definition (N1), over the names of ONE claim's steps, in any order. Pure. */
+export function fraudInvestigationStatus(steps: Iterable<FraudInvestigationStep>): FraudInvestigationStatus {
+  const has = new Set(steps);
+  if (!has.has('flagged')) return 'none';
+  if (has.has('found_innocent') || has.has('found_guilty')) return 'found';
+  if (has.has('death_reconfirmed')) return 'closed';
+  if (has.has('reopened')) return 'reopened';
+  return has.has('death_confirmed') ? 'closed' : 'flagged';
+}
+
+/** Does the claim WAIT (N1)? Pure. */
+export function isFraudFlagOpen(status: FraudInvestigationStatus): boolean {
+  return status === 'flagged' || status === 'reopened';
+}
+
+/**
+ * ⭐ THE definition (N1) as a boolean SQL expression over ONE claim. The arguments are raw SQL (a bound parameter, or an outer
+ * column); the alias `ff_s` is unique to this fragment. ⛔ NULL: a claim with ⛔ step is `false`.
+ */
+export function fraudFlagOpenSql(pariwarId: SQL, claimCaseId: SQL): SQL {
+  return sql`COALESCE((
+    SELECT bool_or(ff_s.step = 'flagged')
+       AND NOT bool_or(ff_s.step IN ('found_innocent', 'found_guilty'))
+       AND NOT bool_or(ff_s.step = 'death_reconfirmed')
+       AND (NOT bool_or(ff_s.step = 'death_confirmed') OR bool_or(ff_s.step = 'reopened'))
+      FROM claim_fraud_investigation_steps ff_s
+     WHERE ff_s.pariwar_id = ${pariwarId}
+       AND ff_s.claim_case_id = ${claimCaseId}
+  ), false)`;
+}
+
+/** Is the claim's fraud flag open NOW? One statement, RLS-scoped with the explicit `pariwar_id` predicate. ⛔ Lock. */
+export async function readFraudFlagOpen(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<boolean> {
+  const result = await db.execute<{ open: boolean }>(
+    sql`SELECT ${fraudFlagOpenSql(sql`${pariwarId}::uuid`, sql`${claimCaseId}::uuid`)} AS open`,
+  );
+  return result.rows?.[0]?.open === true;
+}
+
+/**
+ * ⭐ THE CONJUNCT (DL1, N4). TWO call points: `assertClaimApprovable`'s OUTER body (both steps — the six approval writers and the
+ * `-251` waived approve inherit it) and `resolveEscalation` on an `approved` outcome (the seventh approval, which runs ⛔ gate).
+ * Called inside the caller's transaction AFTER the claim row lock: the flag writer takes the same row lock, so a flag committed
+ * first is SEEN here, and an approval committed first means the flag lands on an approved claim (`-637` Q1 A) — ⛔ a lock of its own.
+ * It writes NOTHING and refuses nothing: a denial, an escalation, a route to R9 and a return ⛔ never call it.
+ *
+ * @throws FraudFlagOpenError (→ 409 `<prefix>.fraud_flag_closure_required`). ⛔ NOT a denial — the claim WAITS.
+ */
+export async function assertNoOpenFraudFlagForApproval(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<void> {
+  if (await readFraudFlagOpen(db, pariwarId, claimCaseId)) throw new FraudFlagOpenError(claimCaseId, 'flag_open');
+}
+
+// ── The approvers' line (DL4) ───────────────────────────────────────────────────────────────────────
+
+/** A claim's flag history as every approver sees it — ⛔ a note, ⛔ the flagger's name, ⛔ the outcome of a finding. */
+export interface FraudFlagHistory {
+  readonly status: FraudInvestigationStatus;
+  readonly flaggedAt: Date | null;
+  /** When the doubt was opened again (`-639`); stays set after the second close. */
+  readonly reopenedAt: Date | null;
+  /** The LATEST close — set only while the status is `closed`. */
+  readonly closedAt: Date | null;
+  readonly closedByDisplay: string | null;
+}
+
+const NO_FLAG: FraudFlagHistory = { status: 'none', flaggedAt: null, reopenedAt: null, closedAt: null, closedByDisplay: null };
+
+/**
+ * ⭐ DL4 — the flag history of MANY claims, in ONE statement: a map keyed by the lower-case claim id, with an entry for EVERY id asked
+ * for (`none` when there is ⛔ step). The caller runs it under a SAVEPOINT and shows a failed read as "could not be loaded", ⛔ as
+ * "not flagged".
+ */
+export async function readFraudFlagHistoryBulk(
+  db: Db,
+  pariwarId: PariwarId,
+  claimCaseIds: readonly ClaimId[],
+): Promise<ReadonlyMap<string, FraudFlagHistory>> {
+  const out = new Map<string, FraudFlagHistory>(claimCaseIds.map((id) => [String(id).toLowerCase(), NO_FLAG]));
+  if (claimCaseIds.length === 0) return out;
+  const rows = await db
+    .select({
+      claimCaseId: claimFraudInvestigationSteps.claimCaseId,
+      step: claimFraudInvestigationSteps.step,
+      actedAt: claimFraudInvestigationSteps.actedAt,
+      actorDisplay: claimFraudInvestigationSteps.actorDisplay,
+    })
+    .from(claimFraudInvestigationSteps)
+    .where(
+      and(
+        eq(claimFraudInvestigationSteps.pariwarId, pariwarId),
+        inArray(claimFraudInvestigationSteps.claimCaseId, [...claimCaseIds]),
+      ),
+    );
+  const byClaim = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const key = String(r.claimCaseId).toLowerCase();
+    byClaim.set(key, [...(byClaim.get(key) ?? []), r]);
+  }
+  for (const [key, steps] of byClaim) {
+    const at = (step: FraudInvestigationStep) => steps.find((s) => s.step === step);
+    const status = fraudInvestigationStatus(steps.map((s) => s.step));
+    const close = status === 'closed' ? (at('death_reconfirmed') ?? at('death_confirmed')) : undefined;
+    out.set(key, {
+      status,
+      flaggedAt: at('flagged')?.actedAt ?? null,
+      reopenedAt: at('reopened')?.actedAt ?? null,
+      closedAt: close?.actedAt ?? null,
+      closedByDisplay: close?.actorDisplay ?? null,
+    });
+  }
+  return out;
+}
+
+// ── Who may close (DL10) ────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The member's latest posting district — the claim's authorization scope — as a scalar SQL expression. The arguments are outer
+ * columns. (The tie-break note lives on `listOpenFraudInvestigations`.)
+ */
+export function latestPostingDistrictSql(pariwarId: SQL, memberId: SQL): SQL {
+  return sql`(SELECT ff_p.district
+        FROM member_postings ff_p
+       WHERE ff_p.member_id = ${memberId} AND ff_p.pariwar_id = ${pariwarId}
+       ORDER BY ff_p.created_at DESC, ff_p.posting_id DESC
+       LIMIT 1)`;
+}
+
+/**
+ * ⭐ DL10 (`2026-12-25-637` Q2, `-638` item 1; `-639` rule 6) — may a PARIWAR ADMIN close this claim's flag? TRUE only where the
+ * district's District Admin(s) are all BARRED: at least one active District Admin covers the district, and EVERY one who does is the
+ * person who flagged the claim or who opened the doubt again. ⇒ `false` where another District Admin is there to act; where the
+ * flagger is a helpline operator; and where the district has ⛔ active District Admin at all (`-637`: ⛔ covered — it waits for the
+ * Super Admin; `6.22f-D5`).
+ * "Covers" = a `district_admin` grant scoped to exactly this district in this Pariwar (the role's ceiling is the district), held by an
+ * `active` user — the case-sensitive TEXT compare RBAC binds on.
+ */
+export function pariwarAdminMayCloseSql(pariwarId: SQL, claimCaseId: SQL, district: SQL): SQL {
+  const covering = sql`FROM role_grants ff_g
+        JOIN users ff_u ON ff_u.id = ff_g.user_id AND ff_u.status = 'active'
+       WHERE ff_g.pariwar_id = ${pariwarId}
+         AND ff_g.role = 'district_admin'
+         AND ff_g.scope_dimension = 'district'
+         AND ff_g.scope_value = ${district}`;
+  const barred = sql`EXISTS (
+         SELECT 1 FROM claim_fraud_investigation_steps ff_b
+          WHERE ff_b.pariwar_id = ${pariwarId}
+            AND ff_b.claim_case_id = ${claimCaseId}
+            AND ff_b.step IN ('flagged', 'reopened')
+            AND lower(ff_b.actor_id) = ff_g.user_id::text)`;
+  return sql`(EXISTS (SELECT 1 ${covering} AND ${barred}) AND NOT EXISTS (SELECT 1 ${covering} AND NOT ${barred}))`;
+}

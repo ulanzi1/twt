@@ -346,7 +346,7 @@ reuse its outcome (record it on the row).
 
 ### What the helpline says on the calls (Hindi is what is spoken)
 
-✅ ALL the Hindi below is APPROVED (BigDev, 2026-12-25; the second and third dated lines on `-648`). The English is a gloss, not approved. ⏳ EXCEPT two new sentences (`-651`), DRAFTS:
+✅ ALL the Hindi below is APPROVED (BigDev, 2026-12-25; the second and third dated lines on `-648`). The English is a gloss, not approved. Two sentences were added after `-651` and are approved too (BigDev, 2026-12-26):
 in H1, after *"…आप शामिल थे।"*: *"जाँच में यह पाया गया है: {कारण}"* (*"This is what was found: {reason}"*); in H5, after *"…मंज़ूरी नहीं मिली है।"*: *"इसकी वजह यह है: {कमी}"* (*"The
 reason is this: {what was missing}"*). The operator reads `{…}` as the District Admin or the trustee wrote it; the forms ask for it in Hindi.
 
@@ -505,7 +505,7 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 
 ## Open questions for BigDev
 
-1. Approve the two new Hindi sentences (H1, H5). 2. Read counsel's three questions and send them: using the succession payment for a real family waits on the answers.
+1. Read counsel's three questions and send them: using the succession payment for a real family waits on the answers.
 
 ## Dev Agent Record
 
@@ -519,27 +519,39 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 
 ### File List
 
-## Commits before and after the rebase (2026-12-25, onto `20d46d2b5`)
+## Commits before and after the two rebases (2026-12-25 onto `20d46d2b5`; 2026-12-26 onto `a4e6ae200`)
 
-This file, the note and Decisions `-648` / `-649` cite the OLD ids; the decisions are not edited. `backup/6-22c-pre-rebase-2026-12-25` (local) keeps them.
+This file, the notes and Decisions `-648` / `-649` / `-651` cite the ids of the day they were written; the decisions are not edited. The local branches
+`backup/6-22c-pre-rebase-2026-12-25` and `backup/6-22c-pre-rebase-2026-12-26` keep the old commits.
 
-| Old | New | |
-|---|---|---|
-| `cf0ce61e6` | `0bde59dc4` | records(6.22c): story created (v1.0) and validated (v1.1) |
-| `571849048` | `499a85358` | decision(2026-12-25-648): author-commit |
-| `1f996b16a` | `55869db0e` | note(6.22c): Trustee Panel routing note WRITTEN, not sent |
-| `dcdd16046` | `a20d819b6` | records(6.22c): build decisions answered (-648), Panel note and counse |
-| `01a01a9e5` | `d2b7a5eb6` | records(6.22c): the Panel note SENT by BigDev 2026-12-25 (as committed |
-| `f86ac6142` | `671d4a080` | decision(2026-12-25-649): Trustee-ratified (DR + KB) |
-| `10a950b03` | `81b3ee6b9` | records(6.22c): the Panel's ruling (-649) carried into the note's ruli |
-| `4748ced4f` | `a7a88b5e1` | decision(2026-12-25-648): dated line |
-| `083aec40a` | `37fb17a2b` | records(6.22c): row 6-22h minted backlog, its seed in deferred-work; t |
+| First | After 12-25 | Now | |
+|---|---|---|---|
+| `cf0ce61e6` | `0bde59dc4` | `fe7f8a1a8` | records(6.22c): story created (v1.0) and validated (v1.1) |
+| `571849048` | `499a85358` | `1b9cd0f2e` | decision(2026-12-25-648): author-commit |
+| `1f996b16a` | `55869db0e` | `1b22d761e` | note(6.22c): Trustee Panel routing note WRITTEN, not sent |
+| `dcdd16046` | `a20d819b6` | `b80cdb4bc` | records(6.22c): build decisions answered (-648), Panel note and counse |
+| `01a01a9e5` | `d2b7a5eb6` | `a6de2e9d3` | records(6.22c): the Panel note SENT by BigDev 2026-12-25 (as committed |
+| `f86ac6142` | `671d4a080` | `4e20c6904` | decision(2026-12-25-649): Trustee-ratified (DR + KB) |
+| `10a950b03` | `81b3ee6b9` | `2220d115a` | records(6.22c): the Panel's ruling (-649) carried into the note's ruli |
+| `4748ced4f` | `a7a88b5e1` | `3bd4dcf1f` | decision(2026-12-25-648): dated line |
+| `083aec40a` | `37fb17a2b` | `0cd79ff94` | records(6.22c): row 6-22h minted backlog, its seed in deferred-work; t |
+| — | `3136d6090` | `852d569e3` | records(6.22c): rebased onto 20d46d2b5 |
+| — | `6d95f6d07` | `a2172535a` | decision(2026-12-25-648): dated line |
+| — | `9d60ffada` | `3aa965a48` | records(6.22c): the main Hindi call words approved; story v1.6; ledger |
+| — | `407284ce4` | `16bab83b3` | decision(2026-12-25-648): dated line |
+| — | `f419a8305` | `75aa91511` | note(6.22c): follow-up Panel note WRITTEN, not sent |
+| — | `d02742d49` | `4581648c0` | records(6.22c): call wording and build readings settled, the follow-up |
+| — | `12f5396f5` | `5deaf5e6a` | records(6.22c): the follow-up Panel note SENT by BigDev (as committed  |
+| — | `2590aa670` | `4766f7866` | decision(2026-12-26-651): Trustee-ratified (DR + KB) |
+| — | `e25a5a347` | `7eef05b1d` | records(6.22c): the follow-up ruling (-651) carried into the note's ru |
+| — | `752ab0b52` | `2ef572069` | decision(2026-12-25-648): dated line |
 
 ## Change Log
 
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-26 | 1.9 | The two reason sentences approved; rebased onto `a4e6ae200`. |
 | 2026-12-26 | 1.8 | The follow-up note ruled (`-651`), as suggested: a reason in H1 and H5; DL2, DL8, AC3 and AC11 carry it. Q2 A goes to row `6-22h`. |
 | 2026-12-25 | 1.7 | All the Hindi call wording approved; H2 is called after the 15 days or the review; the three build readings confirmed; the follow-up note written, not sent. |
 | 2026-12-25 | 1.6 | The main Hindi words of H1–H8 approved (BigDev). |

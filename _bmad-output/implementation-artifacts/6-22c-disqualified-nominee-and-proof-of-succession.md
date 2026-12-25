@@ -223,7 +223,7 @@ Every row "built to PQn" was confirmed by the ruling (`-649`), DL15 included.
 **Not covered by the ruling — do not infer:** what the living one of two nominees receives when the other died first; how long papers and notes are kept
 (counsel); who pursues a wrong payment outside.
 
-**Build readings, named in `-649`:** (1) at most TWO investigations of one person for one death, whether the first ended in "did not take part" or was
+**Build readings, named in `-649` and CONFIRMED by BigDev 2026-12-25 (not the Panel's words):** (1) at most TWO investigations of one person for one death, whether the first ended in "did not take part" or was
 set aside; (2) "until the drive opens" = until the cycle COMMIT, when the claim becomes `approved`; (3) a second person coming forward is enough for
 "disagree".
 
@@ -340,8 +340,8 @@ reuse its outcome (record it on the row).
 
 ### What the helpline says on the calls (Hindi is what is spoken)
 
-✅ The main Hindi words of H1–H8 are APPROVED (BigDev, 2026-12-25; the exact lines are the second dated line on `-648`). ⏳ Not shown to BigDev yet, so still drafts: the
-greeting, each call's opening, the closing sentence of H1, the last clause of H2, H4's new-code sentence, H6's bank-account sentence, H7's first sentence, and the English.
+✅ ALL the Hindi below is APPROVED (BigDev, 2026-12-25; the second and third dated lines on `-648`). The English is a gloss, not approved. ⏳ H1 and H5 may gain ONE sentence, the
+reason, if the Panel says so: `trustee-panel-routing-note-2026-12-25-6-22c-follow-up-reasons-and-a-nominee-who-died-first.md` Q1 (WRITTEN, not sent). Build them so that a reason can be added.
 
 Shown to the operator to read out, on the helpline's form for that step. `{…}` is filled by the system. `/` = the operator's own form.
 
@@ -364,7 +364,7 @@ as a failed call.
 **What is ruled:** H1, H2, H2a (PQ3 (b) A); that H5 is told and may ask again, H8 (PQ4 (d) A); H7's rule (PQ4 (c) A). H3, H4 and H6 follow from them. **Not ruled, so not in the words:** what
 was found against the person (H1), and why the papers were not enough (H5).
 
-**Proposed, BigDev decides:** H2 is called only when the 15 days, or the review, are over. Called earlier, it promises the whole amount to somebody who
+**Decided (BigDev, 2026-12-25):** H2 is called only when the 15 days, or the review, are over. Called earlier, it promises the whole amount to somebody who
 loses part of it if the review clears the other nominee.
 
  The family's app shows
@@ -499,7 +499,7 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 
 ## Open questions for BigDev
 
-1. The three build readings in "The Panel's answers": confirm or change. 1b. The remaining call lines, and when H2 is called. 1c. Whether to ask the Panel if people are told the grounds. 2. Read counsel's three questions and send them: using the succession payment for a real family waits on the answers.
+1. Read the follow-up note and send it. 2. Read counsel's three questions and send them: using the succession payment for a real family waits on the answers.
 
 ## Dev Agent Record
 
@@ -534,6 +534,7 @@ This file, the note and Decisions `-648` / `-649` cite the OLD ids; the decision
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-25 | 1.7 | All the Hindi call wording approved; H2 is called after the 15 days or the review; the three build readings confirmed; the follow-up note written, not sent. |
 | 2026-12-25 | 1.6 | The main Hindi words of H1–H8 approved (BigDev). |
 | 2026-12-25 | 1.5 | Rebased onto `20d46d2b5` (6.22f's follow-up landed); the helpline call wording H1–H8 drafted, not approved. |
 | 2026-12-25 | 1.4 | DL17 answered A; row `6-22h` minted. |

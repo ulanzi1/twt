@@ -7,7 +7,7 @@ baseline_commit: 42efd302d
 Status: ready-for-dev
 
 <!-- v1.3 — PQ1–PQ7 RULED (Trustee-ratified, DR + KB, 2026-12-25: Decision `2026-12-25-649`, `f86ac6142`), every one as suggested. All Tasks may be coded,
-in order; DL17 is BigDev's to answer before Task 5.
+in order. DL17 ANSWERED A (BigDev, "yes"): the three other families of PQ6 are row `6-22h`; build none of them here.
 
 v1.2 — DL1–DL9, DL13–DL16 ANSWERED (BigDev, 2026-12-25: "wait for the Panel, accept all as recommended"): Decision `2026-12-25-648` (author-commit).
 The Panel note's Q1–Q7 are PQ1–PQ7; ITS wording is what the Panel ruled on.
@@ -185,7 +185,7 @@ discretion"* is consistent; 2 — SILENT; 3 — SILENT on heirs. The ruling is t
 
 ## Build decisions — ✅ ANSWERED: option A on every row (BigDev 2026-12-25; `2026-12-25-648`)
 
-Every row "built to PQn" was confirmed by the ruling (`-649`), DL15 included. DL17 is new and PROPOSED.
+Every row "built to PQn" was confirmed by the ruling (`-649`), DL15 included.
 
 | DL | Options | Cost of the recommendation |
 |---|---|---|
@@ -204,7 +204,7 @@ Every row "built to PQn" was confirmed by the ruling (`-649`), DL15 included. DL
 | **DL15 — The `-251` approve (G12)** | **A** — after a live finding, or for `succession`, the waiver does not apply until a name check NEWER than the finding or the authorisation exists; its result may still be a mismatch the Super Admin accepts, except that an account in the name of the person found is never accepted (the District Admin ticks that neither is; no name matching). Confirmed by PQ2 (b). **B** — leave the waiver whole. | It narrows `-251`, a Trustee ruling, in one case: say so by name, never as a reading. |
 | **DL16 — Other claims for the same death (G15)** | **A** — the accessor and DL14 read findings, answers and open investigations by (Pariwar, deceased member), not by claim. Two rules keep that from stranding a claim: **(1)** an investigation can be decided, answered and reviewed in ANY state of its own claim while another claim of the death is open, and stays on the work-list until then (raised, then a `-239` refusal, then filed again is the ordinary case); **(2)** a finding, a same-person answer or a withdrawal applies DL5 to EVERY claim of the death at `state_trustee_approved`, each under its own keys, in the order `closeClaimsOfPaidDeath` walks them. Built to PQ7. **B** — one claim only, with a warning line to approvers on the other. | A mistaken finding follows the person to every claim of that death, until it is set aside. |
 
-| **DL17 — The other three families (PQ6 A) — ⏳ PROPOSED** | **A — a new row `6-22h`, after this story:** a family whose nominees were all set aside at the determination, who named none, or whose nominee died before the member. The Panel accepted *"it would come later"*. This story builds the route so that a cause is a VALUE (`emptied_by`), never "the set is empty", and `6-22h` adds causes. **B** — build all three here. | A real family of this kind waits for `6-22h`. It needs its own answers first: who records that a nominee died before the member and on what paper; what stops staff discarding nominees to open the route (TR3); whether a member can really have none; and, for the Panel, what the LIVING one of two nominees receives. |
+| **DL17 — The other three families (PQ6 A)** | ✅ **A — ANSWERED 2026-12-25 (dated line on `-648`): a new row `6-22h`, after this story:** a family whose nominees were all set aside at the determination, who named none, or whose nominee died before the member. The Panel accepted *"it would come later"*. This story builds the route so that a cause is a VALUE (`emptied_by`), never "the set is empty", and `6-22h` adds causes. **B** — build all three here. | A real family of this kind waits for `6-22h`. It needs its own answers first: who records that a nominee died before the member and on what paper; what stops staff discarding nominees to open the route (TR3); whether a member can really have none; and, for the Panel, what the LIVING one of two nominees receives. |
 
 (DL10–DL12 moved to `6-22g` with Part C. The numbers are not reused.)
 
@@ -289,7 +289,7 @@ reuse its outcome (record it on the row).
 
 **Part B — proof of succession**
 
-10. **The dead end has a name.** (Fraud only, under DL17 A.) With `emptied_by: 'disqualification'` and no authorisation, approval refuses with reason `no_honest_nominee`
+10. **The dead end has a name.** (Fraud only; the other causes are row `6-22h`.) With `emptied_by: 'disqualification'` and no authorisation, approval refuses with reason `no_honest_nominee`
     and copy that names the next step; `empty_declaration` keeps its code and copy for the determination case.
 11. **Recording and authorising (PQ4, DL8).** The helpline records a person and uploads one or more proofs; a later upload never replaces an
     earlier one. While two people are live, authorising is refused (`relatives_disagree`) until the helpline records that the others agree or that
@@ -357,7 +357,7 @@ its existing waiting line; confirm at Task 0.1 that it stays true for all four w
   - [x] 0.4 (the DLs: `2026-12-25-648`, `571849048`; the ruling: `2026-12-25-649`, `f86ac6142`; the note's block and this story amended) Decisions, each committed ALONE before the code it governs: the DLs (author-commit, naming the row `6-22g` and the new keys, and that
         RECOVERING money already given is a named non-build: `-438` DL17 gave *"committed-claim recovery"* to this row); then the ruling
         (Trustee-ratified, naming what it narrows or supersedes), the note's ruling block, and this story amended everywhere it reaches.
-  - [ ] 0.4b BigDev answers DL17 (before Task 5).
+  - [x] 0.4b DL17 answered A; row `6-22h` minted `backlog`; its seed is in `deferred-work.md`.
   - [ ] 0.5 Records: a NEW roster row for this story's go-live (the rulings, counsel's answers, the number of `trustee_panel` accounts PQ3 and
         PQ4 need at each Pariwar, the retention row, the admin step-up delivery that Row 47 records as a stub); dated lines on Row 47;
         `deferred-work.md` pointers; row `6-22e` told to reuse this outcome for a filing nominee, and that `-478` Q1 A will want a PAN from a
@@ -381,7 +381,7 @@ its existing waiting line; confirm at Task 0.1 that it stays true for all four w
       four error mappers and one message module (copy 1–6); the two commit skips; DL5's edge with its undo rules and its re-traces; DL16's reads and its two rules; the
       correction-queue arm; the name-check panel and final-vote copy (7–9).
 - [ ] **Task 4 — The person found is out (AC8)** — DL9's one resolver, the elevation and code expiry, `readCertificateRecipients`.
-- [ ] **Task 5 — Proof of succession (AC10–AC14; after DL17)** — two tables (no new document-type value); erasure and retention; the accessor
+- [ ] **Task 5 — Proof of succession (AC10–AC14)** — two tables (no new document-type value); erasure and retention; the accessor
       status, the contact rule and every G8 arm; the helpline form and its upload route; the trustee's page and act; the withdrawal.
 - [ ] **Task 6 — Copy** — the table above, plus the nominee call script Hindi first, approved by BigDev BEFORE the Task that shows each line.
 - [ ] **Task 7 — Verify (AC16)** — the full gate; a real-browser pass of the raise, the finding, the review and the authorisation, each as the role
@@ -420,7 +420,8 @@ Live-database legs run with `env -u DATABASE_URL …` or a fresh container ([[pr
 
 ### What this story does not do
 
-It does not stop a drive for a member found alive, close an approved claim or change a missed cycle (row `6-22g`). It does not ban a nominee
+It does not stop a drive for a member found alive, close an approved claim or change a missed cycle (row `6-22g`). It does not open the succession
+route for a family with no nominee for any reason but fraud (row `6-22h`). It does not ban a nominee
 or a filer, collect PAN or Aadhaar, or investigate the person who FILED (row `6-22e`, counsel-gated). It does not change the finding about a
 member, the murder exclusion (R9), or who may flag a death. It does not return, recover or credit money. It does not split a succession payment
 between relatives, and does not decide who a member's heirs are. **It does not touch `-239`:** a nominee changed after the death still means the
@@ -468,8 +469,7 @@ disagree on its fee. Do not put a fee or a duration in front of the Panel as fac
 
 ## Open questions for BigDev
 
-1. **DL17** — the three other families of PQ6 in a new row `6-22h` after this story (recommended), or all here? 2. Read counsel's three questions
-and send them: using the succession payment for a real family waits on the answers.
+1. The three build readings in "The Panel's answers": confirm or change. 2. Read counsel's three questions and send them: using the succession payment for a real family waits on the answers.
 
 ## Dev Agent Record
 
@@ -488,6 +488,7 @@ and send them: using the succession payment for a real family waits on the answe
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-25 | 1.4 | DL17 answered A; row `6-22h` minted. |
 | 2026-12-25 | 1.3 | PQ1–PQ7 ruled (`-649`), all as suggested; the question table replaced by the answers; policy sentences, DL8, DL13, AC3, AC5, AC10, AC11, copy and Task gates amended. PQ6 A departs from the plan ⇒ DL17 PROPOSED. Three build readings named. |
 | 2026-12-25 | 1.2 | DL1–DL9 and DL13–DL16 answered A (`-648`); the Panel note and counsel's questions written, not sent. While writing: PQ3 (a) gained a third start for the days (told, or the third failed call), because (i) can hold a claim for ever and (ii) can run out unseen; DL2, AC5 and copy 3 follow it. |
 | 2026-12-25 | 1.1 | Validated: 13 critical, 14 enhancements, 4 optimizations; BigDev *"all"*. DL0 A: Part C moved to row `6-22g` (seed in `deferred-work.md`). DL2, DL3, DL5–DL9, DL13 rewritten; DL14–DL16, G12–G16, N8 and the copy table added; PQ5 is now the nominee found after approval, PQ7 is new, every option has a cost. ACs renumbered 1–16. DL5 returns a claim to `verifier_approved`, not `state_trustee_freeze`. A fresh review of the rewrite (6 high, 5 medium, 3 low) is fixed in this version. No code, no decision, no note; no test run. |

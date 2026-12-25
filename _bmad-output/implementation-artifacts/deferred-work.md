@@ -128,6 +128,20 @@ alive while `approved` before the release stay `approved` (state "no production 
 **Confirmed:** closing drops no money already given (no contribution reader joins claim state); all N pools still spawn when the finding falls between the
 commit and the spawn; the guilty freeze survives the close; the steps table is readable where the facts query runs.
 
+## Seed for row 6-22h — the succession payment for a family with no nominee for another reason (minted 2026-12-25)
+
+Row `6-22h-succession-payment-when-no-nominee-is-left-for-another-reason`, `backlog`, no story file. Ruled: `2026-12-25-649` Q6 A (Trustee-ratified), *"Yes, the same
+route for all three"*. After Story 6.22c, whose records, trustee act, proofs, contact rule and gate it reuses; it adds CAUSES to that route.
+
+- **The three families:** every nominee set aside when the District Admin settled who counts; none ever named; the nominee died before the member.
+- **The hazard:** opening the route on "nobody stands" lets staff set nominees aside in order to pay an outsider (6.22c TR3). Each cause needs its own recorded,
+  human fact, and a reviewer who did not make the determination.
+- **To design:** who records that a nominee died before the member, and on what paper. Such a nominee still counts as declared (`status: 'effective'`), and
+  only the District Admin's name check stops the claim, so this cause does not come through `empty`.
+- **To trace:** whether a member with no nominee at all can reach verification (the 6.18 chunk 3 item below says it is not shown).
+- **For the Panel, not asked yet:** with TWO nominees, one of whom died before the member, does the living one receive the whole amount or their share?
+- Until it lands these claims cannot be approved, as today.
+
 ## Deferred from: validation of Story 6.22c (2026-12-25, at `42efd302d`)
 
 - **6.22c-V1 — a member found alive on one claim can still have ANOTHER claim approved.** On `main` today: `closeClaimOnFraudFinding` closes only the claim
@@ -5691,6 +5705,7 @@ Recorded under `2026-10-03-276` (CR1–CR15). ⛔ Q1–Q4 are ⛔ not here — `
 ## Deferred from: code review of 6-18-nominee-holder-name-on-the-verification-console — production code, **CHUNK 3 of 3** (2026-09-23b)
 
 - **What a name check MEANS when the member declared ZERO nominees is unspecified.** The panel says "The member declared no nominees" (AC2 met), yet the District Admin can still record "matches the declared nominee" (`NomineeNameCheckPanel.tsx:140-247`); AC3 is silent. ⚠ Possibly the Panel's (who the Trust pays when nobody was declared) — but ⛔ route nothing until it is shown a zero-nominee claim can REACH verification. ⭐ Trigger: that reachability trace, or any claim-filing change that permits filing without a nominee.
+  - *Appended 2026-12-25 (Trustee-ratified `2026-12-25-649` Q6 A):* who the Trust pays is RULED — the succession route of Story 6.22c serves such a family; built by row `6-22h`. The reachability trace, and what a name check means there, are still open and ride that row.
 - ⚠ **LINKED INSIDE A PARIWAR CONTEXT 2026-09-30 by Story 6.19b (Task 8, AC8b / D11); ⛔ no entry point from `/`** — **Nothing in the admin app links to the correction queue** (`/p/$pariwarId/claims/under-correction`). The admin nav links it ONLY on a `/p/<pariwarId>/…` page (`RootLayout.tsx`, `nav-correction-queue` — rendered only when the URL carries a `pariwarId`); `/` lands on `/audit/integrity`, which has ⛔ no link, so a District Admin still needs one Pariwar URL to reach it (corrected by the 6.19b third-pass review, 2026-10-01 — it was recorded "✅ BUILT"). `?claim=<id>` scrolls to and highlights a row (the staff push names the queue; it cannot deep-link — `render.ts` is on the never-edit list). *(First text: D4 = A built it so the District Admin need not learn a claim id out of band; today they must know the URL. ⭐ Trigger: an admin navigation pass, or Story 6-19 (its reminders should deep-link here).)*
   - ⭐ **Story 6.19c (AC8c, 2026-10-01) — its new queues are reachable from the nav:** the Pariwar Admin's closure decisions, the named directee's inbox and the closure letters INSIDE a Pariwar context (`nav-closure-decisions`, `nav-direction-inbox`, `nav-closure-letters`); the Super Admin's held claims inside a Pariwar AND from the TOP LEVEL (`nav-escalations-top` → `/correction/escalations`, a Pariwar picker — a global role, ⛔ never a cross-tenant read). ⚠ The correction queue itself still has ⛔ no entry point from `/` — unchanged.
 

@@ -1,12 +1,12 @@
 # Trustee Panel — when a Pariwar's fee is made required: who gets 90 days, from when, and what happens to a family
 
-> **Status: WRITTEN 2026-12-25, ⛔ NOT SENT** (BigDev sends). Written for Story 3.17a under decision `2026-12-25-641` (author-commit) item 11 — five questions.
+> **Status: WRITTEN 2026-12-25, ⛔ NOT SENT** (BigDev sends). Written for Story 3.17a under decision `2026-12-25-641` (author-commit) item 11 and its dated line — six questions.
 > **The parts of the story each question decides are ⛔ built before you answer it;** the rest may be built meanwhile.
 > ⭐ **Nothing is live.** The system is not in production; the fee is optional in every Pariwar.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-25).
 > **New words for members** are in Question 4. BigDev has read the Hindi (2026-12-25: *"Hindi is fine"*).
 
-**§0 gate (applied before writing):** each question is the Panel's — what the Trust OWES a member or a family (Q1, Q2, Q3, Q5), and ratified words that must be narrowed or that pull apart (Q1 (b), Q4, Q5).
+**§0 gate (applied before writing):** each question is the Panel's — what the Trust OWES a member or a family (Q1, Q2, Q3, Q5, Q6), and ratified words that must be narrowed or that pull apart (Q1 (b), Q4, Q5).
 **Split out and ⛔ asked (ours, decided in `-641`):** where the end date is stored, how the nightly job finds people, how a payment restores a member, which screen a button opens.
 
 ---
@@ -21,8 +21,8 @@
 
 # The question
 
-**In one sentence:** You ruled that if the fee is made required, a member who joined free gets the same 3 months to pay as a renewing member, and lapses if they do not; **to build that we need five answers: from which day the time counts (Q1), what happens if the fee is made optional again (Q2),
-what a first payment buys (Q3), the words the member reads (Q4), and whether the family of a free member who lapsed is helped (Q5).**
+**In one sentence:** You ruled that if the fee is made required, a member who joined free gets the same 3 months to pay as a renewing member, and lapses if they do not; **to build that we need six answers: from which day the time counts (Q1), what happens if the fee is made optional again (Q2),
+what a first payment buys (Q3), the words the member reads (Q4), whether the family of a free member who lapsed is helped (Q5), and whether the Panel may ever make an exception for a lapsed member (Q6).**
 
 **Why it cannot be decided without you:** each answer decides whether, and from which day, a member can lose their membership — and so whether their family can be helped.
 
@@ -36,7 +36,7 @@ In the app "three months" is **90 days**, for everyone, as it is today for a ren
 
 # What you are choosing between
 
-All five matter only once a Super Admin makes the fee required in a Pariwar.
+All six matter only once a Super Admin makes the fee required in a Pariwar.
 
 ### Q1 — From which day do the 90 days count?
 
@@ -124,6 +124,29 @@ and accepted that *"refused if the fee was never paid"* does not apply to them *
 
 **Our reading:** **A** — your 28 November answer was about how *joining* is judged; a lapse is a later, separate fact. **This is the question we are least sure of.** Under both options a member who dies *during* the 90 days is still covered. **Both options need new work before any Pariwar requires the fee:** today the app does not refuse a claim because of a lapse, for any member — under A the check covers everyone who lapsed, under B only those who once paid.
 
+### Q6 — May the family of a lapsed member ever be helped, in a genuine case?
+
+Some members will lapse for a reason they could not control — they were in hospital, their payment failed, the Trust never warned them. Today there is no way to help such a family. This question is about **an exception**, not the rule:
+
+- **If you choose A in Q5,** no lapsed member's family is helped as a rule, whether the member joined free or once paid. Q6 is then the only way a genuine case can be helped, for both.
+- **If you choose B in Q5,** a free member's family is helped anyway. Q6 then matters only for a member who once paid and lapsed.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** | **Never.** | The same answer for every lapsed member. | A genuine case is refused over ₹110, and nobody can put it right. |
+| **B** | **Only by the Panel, within five limits** (below). | A family with a real reason can ask, and you decide. | You must judge hard cases and treat them alike. It needs new work in the app before it can be used. |
+| **C** | **Whenever the Panel thinks it right, no limits.** | You are free to help anyone. | The hardest to keep fair, and the likeliest to encourage people not to pay. It needs the same new work. |
+
+**The five limits in B — so that nobody gains by lapsing on purpose:**
+
+1. **The rule stays as you decide it in Q5.** The app never promises an exception.
+2. **Only the Panel decides,** on the family's appeal, with written reasons. No single officer can do it. (A refusal can be appealed only once.)
+3. **The reason must be one the member could not control, with proof** — for example a stay in hospital, a payment that failed, or a warning the Trust never sent. Forgetting, or not wanting to pay, does not count.
+4. **The member died within 90 days of the lapse.** Someone who stays lapsed for years cannot use it. *(90 days is our suggestion; you may choose another number.)*
+5. **Paying the missed ₹110 after the death changes nothing.** Otherwise a member could skip the fee and leave the family to pay it only if they die.
+
+**Our reading:** **B** — it leaves room for a genuine case, and a member who lapses on purpose can count on nothing. If you choose B or C, the words the family reads come back to you with their Hindi.
+
 ---
 
 # For your information — say if you disagree
@@ -144,17 +167,17 @@ and accepted that *"refused if the fee was never paid"* does not apply to them *
 
 # How much to trust this note
 
-- **Earlier versions of this question:** none sent to you. Our first draft had four questions; it did not ask Q5, and it put the "neighbour" cost in Q3 on the wrong option.
+- **Earlier versions of this question:** none sent to you. Our first draft had four questions; it did not ask Q5 or Q6 (Q6 was added on 25 December, at BigDev's suggestion), and it put the "neighbour" cost in Q3 on the wrong option.
 - **Corrected in this note:** the first draft told you a removed member sees no fee card. That was wrong (your 19 December answer keeps it). An earlier version of Q5 said only option A needs a new claim check; both do. It also said "three full months"; the app counts 90 days.
 - **Still uncertain:** (1) that the two rulings in Q5 pull apart is **our** reading; (2) nothing in the app refuses a claim because of a lapse today, for any member, so either answer to Q5 means new work before the first Pariwar requires the fee; (3) we have no figures for how many members would be affected; (4) the rulebook speaks of a 12-month wait after a lapse before
-  rejoining (§2.5) — we read your 13 December answer (a payment restores the member) as standing in its place, and do not ask about it here.
+  rejoining (§2.5) — we read your 13 December answer (a payment restores the member) as standing in its place, and do not ask about it here; (5) for Q6: on 28 November you were offered an exception for accidents in the 15-day joining wait and chose the option without one — so A here would be consistent with that, and we suggest B knowing it; the 90 days in Q6 is our number, with no figures behind it.
 
 ---
 
 # In plain English
 
 When a Pariwar starts to require the fee, members who joined free must be told and given time. We suggest: everyone who has not paid gets 90 days from the night the app starts them (Q1); if the fee becomes optional again, everyone is simply a member again, except someone reported dead or removed, who stays as they are (Q2); a payment covers the membership year the person is in, as for everyone else (Q3); and the
-card on their phone says plainly how many days are left and where to pay (Q4). The hardest question is the last: if a free member does not pay, lapses, and then dies, is the family helped? We suggest no, the same as for a member who once paid and lapsed — but two of your own answers can be read differently, so we ask rather than assume (Q5).
+card on their phone says plainly how many days are left and where to pay (Q4). The hardest question is Q5: if a free member does not pay, lapses, and then dies, is the family helped? We suggest no, the same as for a member who once paid and lapsed — but two of your own answers can be read differently, so we ask rather than assume (Q5). And because a good member can lapse for a reason beyond their control, we ask whether you want to keep a narrow way to help such a family, decided only by you (Q6); we suggest yes, with limits that make lapsing on purpose pointless.
 
 *If this section and the evidence below ever disagree, the evidence is the record.*
 
@@ -180,7 +203,14 @@ card on their phone says plainly how many days are left and where to pay (Q4). T
 > **`-590`** (Trustee-ratified; no reminders while a death report stands) · **`-618`** (`2026-12-19-618`, Trustee-ratified) — **Q1 A**: *"Stop the renewal reminders only. The membership year, grace and lapse carry on as for anyone."* **Q3 A**: *"Only the pushes stop. The news feed, the survey list and the fee cards inside the app stay as they are until the sign-in switch is
 > turned on."* · **`-620`** (`2026-12-23-620`, Trustee-ratified) — **option A**: *"Hide all three from the day a claim for the member's death is filed; show them again only when a District Admin finds the member alive and innocent."* The new card is a fourth; that the same rule reaches it is our reading (T2).
 
+> **`-527`** (`2026-11-28-527`, Trustee-ratified) — **Q1 A**: the joining wait applies to claims; the accident exception (option B of that question) was ⛔ chosen. **`-511`** (`2026-11-27-511`, Trustee-ratified) — cost of Q1 B, accepted: *"a claim can be appealed only once"*.
+>
+> **The Niyamavali** (`docs/legal/niyamavali.md`, private; a rulebook, ⛔ ratified) — §5.3 (R5(D)): *"The Core Team / Trustee Panel retains **full discretion** over eligibility and disbursement. **No member has a legal claim to any sum; the commitment is purely ethical.**"* Part 9: a three-stage appeal, the last being *"Trustee discretion"*.
+> §3.1 R7(G), on missed CONTRIBUTIONS (⛔ the fee): *"Personal events do not excuse a missed contribution"*.
+
 ## E2 — What is NOT ratified
+
+- Any exception for a member who lapsed (Q6): no entry of the log covers one.
 
 - The day a free member's grace starts (Q1 (a)); any start other than the anniversary for a payer (Q1 (b)).
 - What happens to a graced or lapsed member when the fee is made optional again (Q2): told, ⛔ asked, on 12 December (`-584` T3); 3.17 W2 and W24 in `deferred-work.md`.
@@ -195,6 +225,7 @@ card on their phone says plainly how many days are left and where to pay (Q4). T
 - **Warned one night, lapsed the next:** grace is entered at `now ≥ P + 1 day` and expires at `now ≥ P + 91 days`, one step per nightly run (same file).
 - **Back to optional:** the tick returns before any transition when the fee is not required (same file) — a graced or lapsed member stays as they are.
 - **No claim check on a lapse:** `lifecycleRefusal` (`packages/domain/src/claim/intake-door.ts`) answers "open" for a lapsed member, and nothing else under `packages/domain/src/claim` names the lapsed state. The PRD (⛔ a ruling) says a lapsed member is *"not eligible to claim"*.
+- **An appeal alone could not help (Q6):** every approval needs a current, passing membership check (`assertMembershipCheckedForApproval`, called by the approval helper in `packages/domain/src/claim/nominee-name-check.ts`), and the monthly commit re-checks it (`commit-recheck.ts`). A lapse check built the same way (our assumption) would still block a claim whose appeal was allowed.
 - **Reminders are prepared, not delivered:** the queue ends in a no-op worker (`apps/jobs/src/member-renewal-lifecycle.ts`).
 - **The staff claim screen shows today's status:** `assembleValidity` in `apps/api/src/modules/claims/claims.verifier-console.handlers.ts` (`3.14a-D2`).
 - **Q3's arithmetic:** 10 February to 1 March is 19 days in a common year (20 in a leap year).
@@ -217,6 +248,10 @@ grep -A1 "joining_fee_required: {" packages/domain/src/feature-flags/registry.ts
 grep -nE "return 'never-paid'|addUtcDays\(paidThrough, (1|GRACE_END_OFFSET_DAYS)\)|if \(!feeRequired\) return" packages/domain/src/member/renewal-scheduler.ts
 # E3 — ONE file: intake-door.ts
 grep -rlE "lapsed-unpaid|grace_expired" packages/domain/src/claim
+# E1 — each prints 1; then E3 — the approval helper and the monthly re-check both read the membership check
+for d in 2026-11-28-527 2026-11-27-511; do grep -c "^### Decision $d:" .decision-log.md; done
+grep -n "await assertMembershipCheckedForApproval" packages/domain/src/claim/nominee-name-check.ts
+grep -n "await membershipCheckApprovalState" packages/domain/src/claim/commit-recheck.ts
 # E3 — the no-op reminder worker
 grep -n "no-op sink" apps/jobs/src/member-renewal-lifecycle.ts
 # E3 — the console computes at "now"

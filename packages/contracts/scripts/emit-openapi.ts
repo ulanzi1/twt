@@ -137,6 +137,8 @@ const {
   MemberAssistedCodeResponse,
   MemberAssistedCodeStatusResponse,
   // Story 3.18 — the step a person who has not joined stopped at (the Home "Finish joining" card).
+  MemberInviteLinkRequest,
+  MemberInviteLinkResponse,
   MemberJoiningNextStepResponse,
   // Story 3.20 — a member's designation (the joining step and Life Events).
   MemberDesignationRequest,
@@ -3368,6 +3370,31 @@ registry.registerPath({
   responses: {
     200: { description: 'The next step, or null', content: jsonOf(MemberJoiningNextStepResponseSchema) },
     401: errorResponse('Authentication required'),
+  } as Parameters<typeof registry.registerPath>[0]['responses'],
+});
+
+// ── Story 13.7 — the member's own invite link ───────────────────────────────────────────────────────
+const MemberInviteLinkRequestSchema = MemberInviteLinkRequest.openapi('MemberInviteLinkRequest');
+const MemberInviteLinkResponseSchema = MemberInviteLinkResponse.openapi('MemberInviteLinkResponse');
+registry.register('MemberInviteLinkRequest', MemberInviteLinkRequestSchema);
+registry.register('MemberInviteLinkResponse', MemberInviteLinkResponseSchema);
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/member/invite-link',
+  summary: 'The member’s own invite link, for a message they send from their own phone (Story 13.7)',
+  description:
+    'Answers the session member’s ONE invite link (an opaque code, created on first use, the same ever after), their own full ' +
+    'registered name (null when it cannot be read) and the Pariwar’s names; or { invite: null } when there is no link to give ' +
+    '(links are not switched on, the person has not joined, has left, was removed, or their death has been reported — the ' +
+    'answer does not say which). Nothing about whom the member invites is sent or stored. Repeatable without an ' +
+    'Idempotency-Key. Cache-Control: private, no-store. Requires a member session.',
+  tags: ['member-invite'],
+  request: { body: { content: jsonOf(MemberInviteLinkRequestSchema), required: true } },
+  responses: {
+    200: { description: 'The invite, or null', content: jsonOf(MemberInviteLinkResponseSchema) },
+    400: errorResponse('Validation failed (the body must be an empty object)'),
+    401: errorResponse('Authentication required'),
+    429: errorResponse('Too many requests'),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

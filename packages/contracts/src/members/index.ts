@@ -29,3 +29,5 @@ export * from './home-sections.js';
 export * from './joining-next-step.js';
 // Story 3.20 — a member's designation (GET / POST /member/life-events/designation; free text, the rule server-side).
 export * from './designation.js';
+// Story 13.7 — the member's own invite link (POST /member/invite-link; an opaque code, ⛔ a recipient).
+export * from './invite-link.js';

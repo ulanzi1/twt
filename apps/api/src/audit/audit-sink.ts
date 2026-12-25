@@ -215,6 +215,10 @@ export type AuthAuditEventType =
   // the joining step or the Life Events change). Emitted AFTER the commit. ⛔ Context: the designation is member-typed Tier 3 text
   // and is ⛔ never in an audit line.
   | 'member.designation_recorded'
+  // Story 13.7 (AC5; Decision 2026-12-25-640) — the member's invite link was made, on their FIRST use of the invite screen
+  // (`POST /api/v1/member/invite-link`). Emitted AFTER the commit and ONLY for that first creation (a later read of the same link is ⛔
+  // line — I3: ⛔ a record of inviting). ⛔ Context: ⛔ the code, ⛔ a name.
+  | 'member.invite_link_created'
   // ── People who know me (Story 6.36b, 6.36a SW10–SW14) ──────────────────────────────────────
   // Resource `member:<id>` (the OTHER member of the link; the caller for a match). Context carries COUNTS and how a person
   // was found ONLY — ⛔ a number, ⛔ a name (I4). A match's KMS line is separate (`kms.compute_hmac`, `contact_match:n=…`).

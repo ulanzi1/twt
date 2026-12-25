@@ -9,6 +9,7 @@
 // env literal in prod (AC-1).
 
 import { MSG91_DEFAULT_API_ORIGIN, parseSmsGatewayOrigin } from '@twt/channels';
+import { resolveAppLinksOrigin } from '@twt/contracts';
 import { claim as claimDomain, nomineeConsole } from '@twt/domain';
 
 const MIN_SESSION_SECRET_LEN = 32;
@@ -169,6 +170,14 @@ export interface ApiConfig {
    * ⛔ read under `packages/domain/src/claim`. Uncleared ⇒ the call routes and the number reveal refuse a nominee.
    */
   readonly claimNomineeCallsCleared: boolean;
+  /**
+   * Story 13.7 (QE10 A, `2026-12-25-640`) — a member's invite link. `origin` = `APP_LINKS_BASE_URL` as a bare https origin the app's
+   * verified domain can match (`resolveAppLinksOrigin`; unset / invalid ⇒ `null`); `enabled` = `INVITE_LINKS_ENABLED` is EXACTLY `1` (⛔
+   * trimmed; the `parseNomineeCallsClearedFlag` rule). Either missing ⇒ `POST /member/invite-link` answers `{ invite: null }`, ⛔ row is
+   * written, and the app sends today's message without a link. The operator sets it to 1 only when roster row
+   * `member-invite-links-live` closes (Story 13.8 live AND Row 29).
+   */
+  readonly inviteLinks: { readonly enabled: boolean; readonly origin: string | null };
   /**
    * Member-JWT signing key (Story 3.2, §2.4). The private key NAME (never the value)
    * for Secret Manager + a local-dev env fallback var name (mirror the argon2 pepper).
@@ -447,6 +456,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     // Story 6.37c (LD11) — the nominee-call switch (default ⛔ cleared). Name + parse rule shared with apps/jobs's
     // boot.ts through the domain's `CLAIM_NOMINEE_CALLS_CLEARED_ENV_VAR`/`parseNomineeCallsClearedFlag` (review D5).
     claimNomineeCallsCleared: claimDomain.parseNomineeCallsClearedFlag(env[claimDomain.CLAIM_NOMINEE_CALLS_CLEARED_ENV_VAR]),
+    // Story 13.7 (QE10 A) — ⛔ a boot failure on a bad base: the invite is not worth the API's start (the answer is just "no link").
+    inviteLinks: { enabled: env['INVITE_LINKS_ENABLED'] === '1', origin: resolveAppLinksOrigin(env['APP_LINKS_BASE_URL']) },
     memberJwt: {
       algorithm: 'ES256',
       privateKeySecretName: env['MEMBER_JWT_PRIVATE_KEY_SECRET_NAME'] ?? 'twt-dev-member-jwt-private-key',

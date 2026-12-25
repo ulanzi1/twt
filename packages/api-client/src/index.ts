@@ -57,6 +57,7 @@ import {
   MemberFullSession,
   MemberHomeSectionsResponse,
   MemberIdentityCheckNoticeResponse,
+  MemberInviteLinkResponse,
   MemberJoiningNextStepResponse,
   MemberLockInStatusResponse,
   MemberLanguageResponse,
@@ -124,6 +125,7 @@ import {
   type MedicalDisclosureStatusResponse as MedicalStatusResult,
   type MemberHomeSectionsResponse as MemberHomeSectionsResult,
   type MemberIdentityCheckNoticeResponse as MemberIdentityCheckNoticeResult,
+  type MemberInviteLinkResponse as MemberInviteLinkResult,
   type MemberJoiningNextStepResponse as MemberJoiningNextStepResult,
   type MemberLockInStatusResponse as MemberLockInStatusResult,
   type MemberLanguageResponse as MemberLanguageResult,
@@ -742,6 +744,16 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
      */
     memberHomeSections(signal?: AbortSignal): Promise<MemberHomeSectionsResult> {
       return call(`${MEMBER_HOME_BASE}/home-sections`, MemberHomeSectionsResponse, undefined, true, 'GET', undefined, undefined, signal);
+    },
+
+    // ── The member's own invite link (Story 13.7) ────────────────────────────────
+    /**
+     * Story 13.7 (`2026-12-25-640`) — the session member's ONE invite link, their own full name and the Pariwar's names, or
+     * `{ invite: null }` when there is no link to give (the answer never says why). The body is ALWAYS `{}`: ⛔ a contact, a number or a
+     * channel is ever sent (I2). Repeatable. `signal` aborts the request (the app's 3-second wait) (auth).
+     */
+    memberInviteLink(signal?: AbortSignal): Promise<MemberInviteLinkResult> {
+      return call(`${MEMBER_HOME_BASE}/invite-link`, MemberInviteLinkResponse, {}, true, 'POST', undefined, undefined, signal);
     },
 
     // ── The member's chosen app language (Story 6.35) ────────────────────────────

@@ -33,6 +33,7 @@ import { registerKnownPeopleModule } from './modules/known-people/index.js';
 import { registerModulesShelfModule } from './modules/modules-shelf/index.js';
 import { registerLifeEventsModule } from './modules/life-events/index.js';
 import { registerMemberAttributionModule } from './modules/member-attribution/index.js';
+import { registerMemberInviteModule } from './modules/member-invite/index.js';
 import { registerMemberLanguageModule } from './modules/member-language/index.js';
 import { registerNomineeLinksModule } from './modules/nominee-links/index.js';
 import { registerMedicalModule } from './modules/medical/index.js';
@@ -378,6 +379,7 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
   registerLifeEventsModule(app, deps);
   // Story 6.35 — the member's chosen app language (GET / PUT /api/v1/member/language).
   registerMemberLanguageModule(app, deps);
+  registerMemberInviteModule(app, deps); // Story 13.7 — POST /member/invite-link
   // Story 6.36b — PEOPLE WHO KNOW ME (6.36a SW10–SW14): contact matching (positions only), asking up to three members,
   // the member's list, the requests naming the member, answering and withdrawing. `active` members only.
   registerKnownPeopleModule(app, deps);

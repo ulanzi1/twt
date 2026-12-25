@@ -4403,6 +4403,41 @@ components:
       required:
         - nextStep
       additionalProperties: false
+    MemberInviteLinkRequest:
+      type: object
+      properties: {}
+      additionalProperties: false
+    MemberInviteLinkResponse:
+      type: object
+      properties:
+        invite:
+          type:
+            - object
+            - "null"
+          properties:
+            link:
+              type: string
+              format: uri
+            inviterName:
+              type:
+                - string
+                - "null"
+              minLength: 1
+            pariwarNameEn:
+              type: string
+              minLength: 1
+            pariwarNameHi:
+              type: string
+              minLength: 1
+          required:
+            - link
+            - inviterName
+            - pariwarNameEn
+            - pariwarNameHi
+          additionalProperties: false
+      required:
+        - invite
+      additionalProperties: false
     BulkExecuteRequest:
       type: object
       properties:
@@ -19651,6 +19686,43 @@ paths:
                 $ref: "#/components/schemas/MemberJoiningNextStepResponse"
         "401":
           description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/member/invite-link:
+    post:
+      summary: The member’s own invite link, for a message they send from their own phone (Story 13.7)
+      description: "Answers the session member’s ONE invite link (an opaque code, created on first use, the same ever after), their own full registered name (null when it cannot be read) and the Pariwar’s names; or { invite: null } when there is no link to give (links are not switched on, the person has not joined, has left, was removed, or their death has been reported — the answer does not say which). Nothing about whom the member invites is sent or stored. Repeatable without an Idempotency-Key. Cache-Control: private, no-store. Requires a member session."
+      tags:
+        - member-invite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberInviteLinkRequest"
+      responses:
+        "200":
+          description: The invite, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberInviteLinkResponse"
+        "400":
+          description: Validation failed (the body must be an empty object)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many requests
           content:
             application/json:
               schema:

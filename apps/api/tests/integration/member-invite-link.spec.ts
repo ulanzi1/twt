@@ -1,0 +1,195 @@
+// Story 13.7 (Task 3; AC5; Decision `2026-12-25-640`) — POST /api/v1/member/invite-link through `app.inject` (live DB). Each test mints its
+// OWN Pariwar (the handler commits).
+//   · ⛔ session → 401 (a valid body); a body with anything in it → 400; the per-member limit → 429;
+//   · a joined member → the link in the app-link grammar, their FULL name, the Pariwar's two names; `private, no-store`; the same link ever
+//     after; ONE audit line for the first creation, ⛔ one later, ⛔ code or name in it; ⛔ either in any log line;
+//   · every `null` reason → `{ invite: null }` and ⛔ a row: the switch at `0` / `true` / ` 1` / unset, an unset or bad base, ⛔ passport, not
+//     joined, removed, a standing death report (a finding of innocence brings a link);
+//   · the name: a one-word, an initials and a Hindi name in full; the erasure sentinel, ⛔ profile, a KMS failure ⇒ `null` WITH the link, 200.
+
+import { randomUUID } from 'node:crypto';
+import { Writable } from 'node:stream';
+
+import { MemberInviteLinkResponse, parseAppLinkCode } from '@twt/contracts';
+import { encryption, ids, member as memberDomain } from '@twt/domain';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { signAccessToken } from '../../src/modules/auth/member/tokens.js';
+import { fileClaim, findInnocent, inScope, seedMemberAt, terminate, type SeedLifecycleState } from './_death-report-fixture.js';
+import { createTestApp, hasDatabase, teardown, type TestApp } from './_setup.js';
+
+const URL_PATH = '/api/v1/member/invite-link';
+const ON = { INVITE_LINKS_ENABLED: '1', APP_LINKS_BASE_URL: 'https://links.example.org' };
+type Json = Record<string, unknown>;
+type Who = { memberId: string; pariwarId: string };
+
+async function passport(t: TestApp, pariwarId: string): Promise<void> {
+  await t.pool.query(
+    `INSERT INTO pariwar_passport (pariwar_id, display_name_en, display_name_hi, legal_name, branding_bundle, locale_default)
+     VALUES ($1, 'Bihar Family', 'बिहार परिवार', 'Fixture', $2, 'hi') ON CONFLICT (pariwar_id) DO NOTHING`,
+    [pariwarId, JSON.stringify({ logo_url: 'https://x/l.png', primary_color: '#0A3D62', secondary_color: '#FFFFFF' })],
+  );
+}
+async function named(t: TestApp, who: Who, name: string | null): Promise<void> {
+  const ct = name === null ? 'enc:v1:not-a-real-envelope' : await encryption.encryptKycField(name, who.pariwarId, t.deps.encryption);
+  await t.pool.query(`DELETE FROM member_kyc_profiles WHERE member_id = $1`, [who.memberId]);
+  await t.pool.query(
+    `INSERT INTO member_kyc_profiles (member_id, pariwar_id, name_ciphertext, dob_ciphertext, verification_strength, source) VALUES ($1, $2, $3, $3, 'self_declared', 'manual')`,
+    [who.memberId, who.pariwarId, ct],
+  );
+}
+async function member(t: TestApp, state: SeedLifecycleState = 'lock-in'): Promise<Who> {
+  const who = await seedMemberAt(t, state);
+  await passport(t, who.pariwarId);
+  return who;
+}
+async function post(t: TestApp, who: Who | null, payload: unknown = {}): Promise<{ status: number; body: Json; headers: Json }> {
+  const res = await t.app.inject({
+    method: 'POST',
+    url: URL_PATH,
+    payload: payload as Json,
+    headers: {
+      origin: 'http://localhost:3001',
+      ...(who === null ? {} : { authorization: `Bearer ${signAccessToken(t.app, { memberId: who.memberId, pariwarId: who.pariwarId, deviceId: 'test-device' }, 900_000)}` }),
+    },
+  });
+  return { status: res.statusCode, body: res.json() as Json, headers: res.headers as Json };
+}
+const rowsOf = async (t: TestApp, who: Who) => (await t.pool.query('SELECT link_code FROM member_invite_links WHERE member_id = $1', [who.memberId])).rows;
+const invite = (r: { body: Json }) => MemberInviteLinkResponse.parse(r.body).invite;
+
+describe.skipIf(!hasDatabase)('Story 13.7 — POST /member/invite-link', { timeout: 30000 }, () => {
+  let t: TestApp;
+  const logs: string[] = [];
+  beforeAll(async () => {
+    t = await createTestApp({ env: ON, logStream: new Writable({ write: (chunk, _enc, done) => (logs.push(String(chunk)), done()) }) });
+  });
+  afterAll(async () => {
+    await teardown(t);
+  });
+
+  it('⛔ session → 401; a body that carries anything → 400 (I2 — ⛔ a contact can be sent)', async () => {
+    expect((await post(t, null)).status).toBe(401);
+    const who = await member(t);
+    for (const body of [{ phone: '9999999999' }, { member_id: randomUUID() }, []]) expect((await post(t, who, body)).status, JSON.stringify(body)).toBe(400);
+    expect(await rowsOf(t, who)).toEqual([]);
+  });
+
+  it('a joined member: the link, their full name, the Pariwar\'s names; the same link ever after; ONE audit line; ⛔ the code or the name logged', async () => {
+    const who = await member(t);
+    await named(t, who, 'K. S. Rao');
+    const auditBefore = t.auditSink.ofType('member.invite_link_created').length;
+    const first = await post(t, who);
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(first.headers['cache-control']).toBe('private, no-store');
+    const got = invite(first)!;
+    expect(got).toEqual({ link: expect.any(String), inviterName: 'K. S. Rao', pariwarNameEn: 'Bihar Family', pariwarNameHi: 'बिहार परिवार' });
+    const url = new URL(got.link);
+    expect(`${url.origin}${url.pathname}`).toBe('https://links.example.org/invite');
+    const code = parseAppLinkCode(Object.fromEntries(url.searchParams))!;
+    expect(got.link).toBe(`https://links.example.org/invite?c=${code}`);
+    expect(await rowsOf(t, who)).toEqual([{ link_code: code }]);
+    expect(invite(await post(t, who))).toEqual(got);
+
+    const lines = t.auditSink.ofType('member.invite_link_created').slice(auditBefore);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ actorId: who.memberId, pariwarId: who.pariwarId });
+    expect(JSON.stringify(lines[0])).not.toMatch(new RegExp(`${code}|Rao`));
+    expect(logs.join('\n')).not.toMatch(new RegExp(`${code}|Rao`));
+  });
+
+  it.each([
+    ['one word', 'गुड्डी', 'गुड्डी'],
+    ['a long Hindi name', 'श्रीमती सावित्री देवी यादव', 'श्रीमती सावित्री देवी यादव'],
+    ['the erasure sentinel', memberDomain.ANONYMIZED_SENTINEL, null],
+    ['an unreadable envelope', null, null],
+  ])('the name — %s', async (_label, stored, shown) => {
+    const who = await member(t);
+    await named(t, who, stored);
+    const got = invite(await post(t, who))!;
+    expect(got.inviterName).toBe(shown);
+    expect(got.link).toMatch(/\/invite\?c=[0-9A-Za-z]{12}$/);
+  });
+
+  it('⛔ profile, or KMS down: the link WITHOUT a name, 200 — the log carries the error\'s NAME only', async () => {
+    const [bare, down] = [await member(t), await member(t)];
+    expect(invite(await post(t, bare))).toMatchObject({ link: expect.any(String), inviterName: null });
+    await named(t, down, 'Sushil Kumar');
+    const spy = vi.spyOn(t.deps.encryption.kms, 'decryptDek').mockRejectedValue(Object.assign(new Error('SECRET-DETAIL'), { name: 'KmsDown', code: 14 }));
+    logs.length = 0;
+    const r = await post(t, down);
+    spy.mockRestore();
+    expect(r.status).toBe(200);
+    expect(invite(r)).toMatchObject({ link: expect.any(String), inviterName: null });
+    expect(logs.join('\n')).toContain('KmsDown');
+    expect(logs.join('\n')).not.toMatch(/SECRET-DETAIL|Sushil/);
+    expect(invite(await post(t, down))?.inviterName).toBe('Sushil Kumar'); // control: the same member, KMS back
+  });
+
+  it('⛔ passport, not joined, removed, death reported ⇒ `{ invite: null }`, ⛔ a row; a finding of innocence brings a link', async () => {
+    const noPassport = await seedMemberAt(t, 'lock-in');
+    const notJoined = await member(t, 'pending-fee');
+    const removed = await member(t);
+    await terminate(t, removed.pariwarId, removed.memberId);
+    const reported = await member(t);
+    const claimId = await fileClaim(t, reported.pariwarId, reported.memberId);
+    for (const [label, who] of Object.entries({ noPassport, notJoined, removed, reported })) {
+      const r = await post(t, who);
+      expect(r.status, label).toBe(200);
+      expect(r.body, label).toEqual({ invite: null });
+      expect(await rowsOf(t, who), label).toEqual([]);
+    }
+    await findInnocent(t, reported.pariwarId, claimId);
+    expect(invite(await post(t, reported))).not.toBeNull();
+  });
+
+  it('two first calls at once: the same link, ONE row, ONE audit line', async () => {
+    const who = await member(t);
+    const before = t.auditSink.ofType('member.invite_link_created').length;
+    const [a, b] = await Promise.all([post(t, who), post(t, who)]);
+    expect(invite(a)!.link).toBe(invite(b)!.link);
+    expect(await rowsOf(t, who)).toHaveLength(1);
+    expect(t.auditSink.ofType('member.invite_link_created')).toHaveLength(before + 1);
+  });
+
+  it('erased: `{ invite: null }`, ⛔ a new code', async () => {
+    const who = await member(t);
+    expect(invite(await post(t, who))).not.toBeNull();
+    await inScope(t, who.pariwarId, (s) => memberDomain.anonymizeMember(s.tx, t.deps.encryption, { memberId: ids.memberId(who.memberId), pariwarId: ids.pariwarId(who.pariwarId) }));
+    expect((await post(t, who)).body).toEqual({ invite: null });
+    expect(await rowsOf(t, who)).toEqual([{ link_code: null }]);
+  });
+});
+
+describe.skipIf(!hasDatabase)('Story 13.7 — the switch (QE10 A): anything but exactly `1`, or ⛔ a usable base ⇒ ⛔ link, ⛔ a row', { timeout: 30000 }, () => {
+  it.each([
+    ['unset', { APP_LINKS_BASE_URL: ON.APP_LINKS_BASE_URL }],
+    ['0', { ...ON, INVITE_LINKS_ENABLED: '0' }],
+    ['true', { ...ON, INVITE_LINKS_ENABLED: 'true' }],
+    ['" 1"', { ...ON, INVITE_LINKS_ENABLED: ' 1' }],
+    ['the base unset', { INVITE_LINKS_ENABLED: '1' }],
+    ['the base http', { ...ON, APP_LINKS_BASE_URL: 'http://links.example.org' }],
+    ['the base with a port', { ...ON, APP_LINKS_BASE_URL: 'https://links.example.org:8443' }],
+  ])('%s', async (_label, env) => {
+    const t = await createTestApp({ env });
+    try {
+      const who = await member(t);
+      expect((await post(t, who)).body).toEqual({ invite: null });
+      expect(await rowsOf(t, who)).toEqual([]);
+    } finally {
+      await teardown(t);
+    }
+  });
+
+  it('the per-member limit → 429', async () => {
+    const t = await createTestApp({ env: { ...ON, WRITE_RATE_MAX: '2' } });
+    try {
+      const [who, other] = [await member(t), await member(t)];
+      const statuses = [await post(t, who), await post(t, who), await post(t, who)].map((r) => r.status);
+      expect(statuses).toEqual([200, 200, 429]);
+      expect((await post(t, other)).status).toBe(200); // per MEMBER, ⛔ per address
+    } finally {
+      await teardown(t);
+    }
+  });
+});

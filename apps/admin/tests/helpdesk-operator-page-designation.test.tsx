@@ -1,5 +1,5 @@
 // Story 3.20 (`-633` Q3 B; DL10) — the helpdesk operator console's member lookup reuses the search results list and is ⛔ one of the
-// screens that shows a designation (the helpdesk shows it on the ticket detail only).
+// screens that shows a designation (the helpdesk shows it on the ticket detail only). The member search page is one: its leg is the control.
 
 import type { MemberSearchResultItem } from '@twt/contracts';
 import { screen } from '@testing-library/react';
@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { HelpdeskOperatorPage } from '../src/modules/helpdesk/HelpdeskOperatorPage.js';
+import { MemberSearchPage } from '../src/modules/member-status/MemberSearchPage.js';
 import { renderWithClient } from './_helpers.js';
 
 const MEMBER: MemberSearchResultItem = {
@@ -39,5 +40,15 @@ describe('<HelpdeskOperatorPage> — the member lookup', () => {
     await user.click(screen.getByTestId('member-search-submit'));
     expect(await screen.findByTestId(`member-row-${MEMBER.memberId}`)).toHaveTextContent('Asha Devi');
     expect(screen.queryByText(/सहायक अध्यापक/)).not.toBeInTheDocument();
+  });
+});
+
+describe('<MemberSearchPage> — the search results (`-633` Q3 B)', () => {
+  it('shows the designation beside the member found', async () => {
+    const user = userEvent.setup();
+    renderWithClient(<MemberSearchPage pariwarId="99999999-9999-9999-9999-999999999999" />);
+    await user.selectOptions(screen.getByLabelText('Search by'), 'pariwar');
+    await user.click(screen.getByTestId('member-search-submit'));
+    expect(await screen.findByTestId(`member-row-designation-${MEMBER.memberId}`)).toHaveTextContent('सहायक अध्यापक');
   });
 });

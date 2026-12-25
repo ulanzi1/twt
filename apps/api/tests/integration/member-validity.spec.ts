@@ -173,7 +173,8 @@ describe.skipIf(!hasDatabase)('Member-validity + admin member-search (Story 4.7)
   it('Story 3.20 (AC8 (iii)) — member search answers the member’s CURRENT designation', async () => {
     const { memberId, pariwarId } = await seedMemberAt(td, 'pending-fee');
     await td.pool.query(
-      `INSERT INTO member_designations (member_id, pariwar_id, designation) VALUES ($1, $2, 'सहायक अध्यापक')`,
+      `INSERT INTO member_designations (member_id, pariwar_id, designation, created_at)
+         VALUES ($1, $2, 'लिपिक', now() - interval '1 day'), ($1, $2, 'सहायक अध्यापक', now())`,
       [memberId, pariwarId],
     );
     const { client, userId } = await authenticate();

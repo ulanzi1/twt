@@ -269,6 +269,41 @@ describe('the designation step (render)', () => {
     expect(mock.update).not.toHaveBeenCalled()
   })
 
+  it('`2026-12-25-636` — done, then leaving the field: the line is spoken ONCE', async () => {
+    render(createElement(SignupDesignationScreen))
+    await flush()
+    type('क')
+    fireEvent.keyDown(field(), { key: 'Enter' })
+    fireEvent.blur(field())
+    await flush()
+    expect(sentAs(mock.announce.mock.calls, 'en|designation:error_short')).toHaveLength(1)
+  })
+
+  it('`2026-12-25-636` — a line raised over the empty field goes when the stored value arrives', async () => {
+    let resolve!: (v: { designation: string }) => void
+    mock.get.mockReturnValue(new Promise((r) => (resolve = r)))
+    render(createElement(SignupDesignationScreen))
+    fireEvent.blur(field())
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+    await act(async () => resolve({ designation: 'Head Teacher' }))
+    expect(field().value).toBe('Head Teacher')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it.each([
+    ['leaving the field', () => fireEvent.blur(field())],
+    ['the done key', () => fireEvent.keyDown(field(), { key: 'Enter' })],
+  ])('`2026-12-25-636` — an edit made while a save runs is told why on %s', async (_n, act_) => {
+    mock.update.mockReturnValueOnce(new Promise(() => {}))
+    render(createElement(SignupDesignationScreen))
+    await flush()
+    type('Clerk')
+    fireEvent.click(button())
+    type('क')
+    act_()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('en|designation:error_short'))
+  })
+
   it('`2026-12-25-636` — leaving the field with an accepted value says nothing', async () => {
     render(createElement(SignupDesignationScreen))
     await flush()

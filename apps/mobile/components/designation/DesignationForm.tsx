@@ -76,6 +76,8 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
         if (cancelled || touched.current || res.designation === null) return
         latest.current = res.designation
         setValue(res.designation)
+        // A line raised while the field was still empty no longer describes it.
+        setError(null)
       })
       .catch(() => {
         // A failed read leaves the field empty — the person types it again; ⛔ an error line for a prefill.
@@ -107,16 +109,20 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
   const valid = problem === null
 
   // `2026-12-25-636` — a refused value is told why when the person leaves the field or presses the keyboard's done key, ⛔ while typing.
-  function explain(): void {
-    if (problem !== null) showError(t(`error_${problem}`))
+  function explain(repeat: boolean): void {
+    if (problem === null) return
+    const text = t(`error_${problem}`)
+    // Leaving the field after the done key must ⛔ speak the same line a second time.
+    if (repeat || text !== error) showError(text)
   }
 
   async function onSubmit(): Promise<void> {
-    if (busy) return
+    // ⚠ Before the `busy` guard: a refused edit made while a save runs is still told why.
     if (!valid) {
-      explain()
+      explain(true)
       return
     }
+    if (busy) return
     // A retry of the SAME text reuses its key (the server replays); an edit is a new save.
     if (keyRef.current === null || keyRef.current.text !== value) keyRef.current = { text: value, key: newIdempotencyKey() }
     const current = (): boolean => mounted.current && latest.current === value
@@ -158,9 +164,7 @@ export function DesignationForm({ submitLabel, onSaved, onEdit, status }: Design
           accessibilityLabel={t('field_label')}
           testID="designation-field"
           submitBehavior="submit"
-          onBlur={() => {
-            if (!busy) explain()
-          }}
+          onBlur={() => explain(false)}
           onSubmitEditing={() => void onSubmit()}
         />
 

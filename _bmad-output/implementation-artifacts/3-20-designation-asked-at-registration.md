@@ -3,7 +3,7 @@ baseline_commit: 2abf09699
 ---
 # Story 3.20: A Member's Designation Is Asked at Registration — for Verification, Identification and the In Memoriam Line
 
-Status: review
+Status: in-progress
 
 <!-- v1.4 — 2026-12-24: RULED — Decision `2026-12-24-633` (Trustee-ratified, DR + KB, relayed; `7c3e86510`): Q1 A, Q2 A, Q3 B (WIDER
 than our A: plus member search / status and the helpdesk); its dated line (`7e9c16458`): Q4 B (the words WITHOUT the In Memoriam
@@ -468,6 +468,81 @@ designation; still behind `IN_MEMORIAM_ENABLED`); the breach runbook's "Members:
   (`-568`).
 - [ ] **Task 10 — records (AC10)** at review / landing.
 
+### Review Findings
+
+Code review round 1 — 2026-12-25, baseline `2abf09699` → `da5f87697`. Full review: Blind Hunter, Edge Case Hunter and
+Acceptance Auditor, followed by source/caller verification and deduplication. **0 decision-needed, 6 patch, 0 defer, 1 dismissed.**
+No implementation patches applied. These are engineering corrections; none needs a new Trustee Panel decision. The authorized
+carried work (C1, the resume device leg after 13.6 lands, and Task 10 landing records) remains carried.
+
+**Disposition (2026-12-25):** BigDev selected **2 — Leave as action items**. CR1-P1–CR1-P6 remain unchecked;
+0 issues fixed. Story and sprint row: `review` → `in-progress`. Records only; implementation unchanged.
+
+- [ ] [Review][Patch] **CR1-P1 — HIGH: erase the designation's idempotency-cache copy and prevent replay/recreation after RTBF**
+  [`apps/api/src/modules/life-events/handlers.ts:770`]. The handler stores `{ designation }` in `idempotency_keys.result` for
+  24 hours, but `anonymizeMember` clears only `member_designations.designation`. The replay at handler line 734 returns before
+  the terminal-state guard. Reproduced through the actual API with a fresh member: save `Teacher` → 200; real withdrawal,
+  `anonymizeMember` and RTBF projection; GET → `{ designation: null }`; replay the original key with the still-valid access
+  JWT → 200 `{ designation: 'Teacher' }`; a fresh key → 409 `life_events.member_terminal`. A separate rollback-only DB probe
+  confirmed the retained cache text. AC9 / `-632` DL5 A; invariant families 1, 6 and 9. Cover both existing completed keys and
+  the post-commit `recordResult` racing erasure; preserve duplicate-write protection without retaining/re-disclosing erased text.
+- [ ] [Review][Patch] **CR1-P2 — MEDIUM: ignore save completion when the field has a newer edit**
+  [`apps/mobile/components/designation/DesignationForm.tsx:100`]. The field stays editable while a POST runs. Submit `Clerk`,
+  type `Head Teacher` before it answers, then resolve the first save: signup still advances to nominees and discards the new
+  edit; Life Events instead displays/announces “updated” beside text that has not been saved. The signup path was reproduced
+  with a held promise against the actual component; the Life Events callback was traced. Track the submitted revision and
+  suppress stale success/navigation, keeping input focus. AC4 / AC6; invariant families 2 and 13(d).
+- [ ] [Review][Patch] **CR1-P3 — MEDIUM: ignore asynchronous save completion after the form unmounts**
+  [`apps/mobile/components/designation/DesignationForm.tsx:99`]. Leaving signup while the POST is pending does not cancel or
+  invalidate its completion callback; it later calls the signup screen's `router.replace('/(signup)/nominees')` after the
+  member has left. Reproduced by submitting, unmounting, and resolving the held promise: `router.replace` still runs. The GET
+  has an unmount guard; the POST needs equivalent lifecycle handling for success/error/UI effects. AC4.
+- [ ] [Review][Patch] **CR1-P4 — MEDIUM: reject U+0000 before attempting to store a designation**
+  [`packages/domain/src/member/designation.ts:63`]. `Head` + U+0000 + `Teacher` passes the normalizer, domain rule, mobile mirror
+  and request contract. PostgreSQL text rejects it with SQLSTATE 22021. Reproduced through the actual POST: 500 and no row,
+  rather than the typed 422 refusal. Add the storage-validity check to both validation rules and the shared cases. AC2 / AC3.
+- [ ] [Review][Patch] **CR1-P5 — MEDIUM: preserve field focus when submitting with the keyboard**
+  [`apps/mobile/components/designation/DesignationForm.tsx:130`]. `onSubmitEditing` invokes the save, but neither
+  `submitBehavior="submit"` nor `blurOnSubmit={false}` is supplied and no failure path restores focus. The installed Tamagui
+  native Input forwards both props unchanged; the installed React Native TextInput defaults a single-line field to
+  `blurAndSubmit`. Thus keyboard submission blurs before a local/server/network refusal, contrary to AC4's focus-kept
+  requirement. Verified from the installed native implementations; no new device-focus run claimed. The render mock omits
+  `onSubmitEditing` and cannot catch this path. AC4 / 3.15a; invariant family 13.
+- [ ] [Review][Patch] **CR1-P6 — LOW: reconcile AC6's navigation wording with the accepted completion behavior**
+  [`_bmad-output/implementation-artifacts/3-20-designation-asked-at-registration.md:350`]. AC6 says save → saved line “and back”;
+  the implementation, render test and Completion Notes explicitly stay on the screen and announce the saved line. Update the
+  acceptance wording to the recorded stay-and-announce behavior so subsequent audits do not evaluate conflicting instructions.
+  This navigation detail is an engineering choice under the routing template §0, not an unanswered Panel ruling.
+
+**Verification:** 667 existing tests passed: mobile 210; domain unit/source-fence 95; contracts 163; logger derivation 7;
+API live integration 112; domain live integration 80. Live suites used the existing local test DB on :5433 and
+`--no-file-parallelism`; initial sandbox EPERM connection failures were rerun successfully with approved local access.
+Three additional temporary reproduction tests passed (pending edit, unmount redirect, NUL → API 500); temporary files were
+removed. The independent cache reproduction used real domain transitions and the API, as described in CR1-P1. These are
+defect reproductions, not patch-regression passes. No new full turbo, device or browser verification is claimed.
+
+**Invariant-checklist disposition (touched families):**
+
+| Family | Verdict / evidence |
+|---|---|
+| 1 — state/terminal guards | **REAL GAP:** CR1-P1 replay after erasure. Fresh writes covered by `member-designation.spec.ts` terminal/death/intake-race legs; no new reducer event. |
+| 2 — concurrency/idempotency | **REAL GAP:** CR1-P2 stale UI success. Server replay/pending/release legs plus the existing real multi-client `idempotency/keyed-store.spec.ts` concurrent claim/run tests cover duplicate prevention by composition. |
+| 3 — tenant/actor boundaries | **Covered by test/construction:** designation policy-regression cross-tenant/unscoped probes and API foreign-Pariwar read; verified member token supplies both IDs, strict input accepts only text. |
+| 4 — event consumers | **Not constructible here:** AC3 deliberately introduces no domain event or event consumer; audit carries identifiers only. |
+| 5 — DB backstops | **Covered by test:** `member-designations-policy-regression.spec.ts` directly checks guard, grants, CHECKs, RLS ENABLE/FORCE, per-command/fail-closed policies, index and FK cascade. |
+| 6 — projections/snapshots | **REAL GAP:** CR1-P1 cached plaintext survives erasure. Other field-picked reads covered by roll close-time/erased-value, search decoy/correlation and export ordering/isolation tests. |
+| 7 — aggregates | **Covered by construction:** scalar subqueries and `EXISTS` add no join fan-out; existing deduplication/count paths remain intact. |
+| 8 — audit/attribution | **Covered by test/construction:** API one-audit/no-text/replay legs; member mutation, not an admin write, and AC3 specifies post-commit audit. |
+| 9 — deliberate bypasses | **REAL GAP:** CR1-P1 replay bypass exposes erased text. Other departures (resume-only predicate, no lock-in change/event/posting lock) are documented. |
+| 10 — closure honesty | **Covered with CR1-P6 record correction:** known carried work and un-attested device/browser/TalkBack legs are disclosed. |
+| 11 — policy meaning | **Covered:** member-facing predicate sentence and `-632`'s dated Task 0.4 Niyamavali check; server lock-in exclusion is explicit. |
+| 12 — cross-member ownership | **Covered by construction/test:** token-derived member scope, scoped cache prefix, explicit member/tenant read predicates, loaded claim/ticket subject IDs, search decoy and export isolation tests. |
+| 13 — semantic accessibility | **REAL GAP:** CR1-P5 keyboard focus and CR1-P2 stale success announcement. Native controls have labels/real handlers; error/saved announcements otherwise have render coverage. No new grouping/measurable-role gap found. |
+
+**Dismissed (1):** transaction-start timestamps versus last commit order. Concurrent overlapping calls can linearize in either
+order, and the specified current-value rule explicitly orders by `created_at`, then `designation_id`; no additional failing
+contract was established. Duplicate reports across review layers were merged, not counted as dismissals.
+
 ## Dev Notes
 
 ### What exists (read before editing — current state, change, keep)
@@ -731,3 +806,7 @@ Records: this story file, `_bmad-output/implementation-artifacts/sprint-status.y
   approved by BigDev as drafted (the worker's line; the admin words). Row stays in-progress.
 - 2026-12-25 v1.6 — row in-progress → REVIEW (BigDev: move to review, C1 carried). The owed device leg (resume via *Continue joining*)
   runs after 13.6 has landed (BigDev). Ledger `2026-12-25c`.
+- 2026-12-25 v1.7 — code review round 1: 0 decision-needed, 6 patch (1 high, 4 medium, 1 low), 0 defer, 1 dismissed.
+  BigDev selected option 2, leave as action items; CR1-P1–CR1-P6 remain unchecked. 667 existing focused tests passed plus
+  3 temporary defect reproductions; the cache retention/replay defect independently reproduced through real domain transitions
+  and the API. No implementation fixes. Story and sprint row review → in-progress; ledger `2026-12-25e`. Records only.

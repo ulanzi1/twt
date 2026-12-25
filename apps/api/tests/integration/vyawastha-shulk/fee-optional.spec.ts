@@ -6,7 +6,8 @@
 //   · AC 2 — where the fee is REQUIRED (a Pariwar-scoped `joining_fee_required` at `full`): Submit 409, nothing
 //     written; `/status` `feeOptional: false`. (Today's confirm is `vyawastha-shulk.spec.ts`, unchanged.)
 //   · AC 4 — a payer's Confirm while optional joins by `member.joining_submitted`; a switch read error at the
-//     Confirm counts as REQUIRED (today's event); a Confirm from lock-in-or-past stores the receipt only.
+//     Confirm counts as REQUIRED (today's event); a Confirm from lock-in stores the receipt only (3.17a: from grace or
+//     lapsed it returns the member to active — `confirm-restores.spec.ts`).
 //   · AC 5 — ONE joining event: two joining acts for one member, the first held by a deterministic barrier
 //     AFTER its state read while the second is started, leave exactly one joining event and one
 //     `member.lock_in_entered`, and no 500. The barrier waits until the second is BLOCKED on the member's
@@ -590,7 +591,8 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the joining fee optional by defaul
     }
   });
 
-  it('AC 4: a Confirm from lock-in-or-past stores the receipt and emits nothing — optional or required (and each arm really IS what it says)', async () => {
+  // ⭐ Story 3.17a (Task 4.4) — "past" here is `lock-in` itself: from grace or lapsed the Confirm now RESTORES (`confirm-restores.spec.ts`).
+  it('AC 4: a Confirm from lock-in stores the receipt and emits nothing — optional or required (and each arm really IS what it says)', async () => {
     const t = await createTestApp({ env: VPA_ENV });
     try {
       for (const required of [false, true]) {
@@ -621,7 +623,7 @@ describe.skipIf(!hasDatabase)('Story 3.17 — the joining fee optional by defaul
           'member.lock_in_entered',
         ]);
 
-        // (3) The leg's own claim: a Confirm from lock-in-or-past stores the receipt and emits nothing, in either arm.
+        // (3) The leg's own claim: a Confirm from lock-in stores the receipt and emits nothing, in either arm.
         const before = await types(t, joined.memberId);
         const intent = await inject(t, 'POST', `${BASE}/intent`, { token: tok });
         const confirm = await inject(t, 'POST', `${BASE}/confirm`, { token: tok, payload: { tr: String(intent.body['tr']), utr: nextUtr() } });

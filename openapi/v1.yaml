@@ -19548,7 +19548,7 @@ paths:
   /api/v1/member/vyawastha-shulk/confirm:
     post:
       summary: Signup fee — self-attest the UTR → persist the receipt + the GATED lock-in transition
-      description: "Persists a vyawastha_shulk_receipts row ALWAYS (AR-67 indefinite retention; idempotent on the `tr` — a re-confirm returns the existing receipt without a second insert or re-emit). ⛔ code is captured here (Story 3.15: a helper’s code is recorded at POST /api/v1/member/signup/assisted-code). Then evaluates the 5-condition lock-in gate (KYC + nominees + medical + T&C + the receipt); emits the joining event (pending-fee → lock-in) + member.lock_in_entered (with the FR-8 lock_in_days_at_join snapshot) ONLY when all five hold — the joining event is member.vyawastha_shulk_paid where the joining fee is required in the Pariwar (joining_fee_required on, or unreadable), and member.joining_submitted while it is optional (the default — a payer’s Confirm is their Submit; Story 3.17). Otherwise the receipt persists, no event fires, and `outstanding` names the incomplete step(s). 503 lock_in.policy_unavailable when the gate passes but niy.lock-in.policy is unprovisioned (receipt kept; idempotent re-confirm completes once provisioned). Requires a member session."
+      description: "Persists a vyawastha_shulk_receipts row ALWAYS (AR-67 indefinite retention; idempotent on the `tr` — a re-confirm returns the existing receipt without a second insert or re-emit). ⛔ code is captured here (Story 3.15: a helper’s code is recorded at POST /api/v1/member/signup/assisted-code). Then evaluates the 5-condition lock-in gate (KYC + nominees + medical + T&C + the receipt); emits the joining event (pending-fee → lock-in) + member.lock_in_entered (with the FR-8 lock_in_days_at_join snapshot) ONLY when all five hold — the joining event is member.vyawastha_shulk_paid where the joining fee is required in the Pariwar (joining_fee_required on, or unreadable), and member.joining_submitted while it is optional (the default — a payer’s Confirm is their Submit; Story 3.17). Otherwise the receipt persists, no joining event fires, and `outstanding` names the incomplete step(s). Story 3.17a: from active-in-grace or lapsed-unpaid the payment returns the member to active (member.vyawastha_shulk_paid, kind renewal), and a re-confirm repairs a lost event. The same UTR under a new `tr` is a re-confirm for the member whose payment it is, while they are joining or it pays for a date still ahead; otherwise 409 vyawastha_shulk.utr_already_used. 503 lock_in.policy_unavailable when the gate passes but niy.lock-in.policy is unprovisioned (receipt kept; idempotent re-confirm completes once provisioned). Requires a member session."
       tags: *a115
       requestBody:
         required: true
@@ -19576,7 +19576,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Member not found / terminal state
+          description: Member not found / terminal state / the payment reference is already used (vyawastha_shulk.utr_already_used)
           content:
             application/json:
               schema:
@@ -19730,7 +19730,7 @@ paths:
   /api/v1/member/vyawastha-shulk/renewal-status:
     get:
       summary: Renewal — the canonical FR-12A vyawastha_shulk_status payload
-      description: "Returns the renewal/validity status Epic 4’s Validity Service (FR-12A) consumes: paid_through (Story 3.19: the membership year’s paid-through date — the end of the last membership year the member’s payments cover; not a receipt’s own valid_through), days_until_lapse (ceil-clamped days to the paid_through + 91d grace-end/lapse boundary), in_renewal_grace (true iff the member’s state is active-in-grace), and grace_remaining_days. Computed live per request → within the ≤60s freshness invariant. Requires a member session."
+      description: "Returns the renewal/validity status Epic 4’s Validity Service (FR-12A) consumes: paid_through (Story 3.19: the membership year’s paid-through date — the end of the last membership year the member’s payments cover; not a receipt’s own valid_through), days_until_lapse (ceil-clamped days to the grace-end/lapse boundary: for a member in grace the end recorded when the grace started, or paid_through + 91d if later; 0 once lapsed; 91 for an active member past that boundary — due, not lapsed), in_renewal_grace (true iff the member’s state is active-in-grace), and grace_remaining_days. Story 3.17a: the day counts can be set while paid_through is null — a member who never paid can be in grace, or lapsed, where the Pariwar requires the fee. Computed live per request → within the ≤60s freshness invariant. Requires a member session."
       tags: *a115
       responses:
         "200":

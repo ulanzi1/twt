@@ -41,6 +41,31 @@ export async function getReceiptByTr(
 }
 
 /**
+ * Resolve a MEMBER's receipt by its UTR within a Pariwar — Story 3.17a (AC6): a payment reference already used in the Pariwar (the
+ * `(pariwar_id, utr)` UNIQUE constraint) is either this member's own payment typed again under a new `tr`, or somebody else's. The
+ * `memberId` filter is the answer: null ⇒ not theirs (⛔ whose it is).
+ */
+export async function getReceiptByUtr(
+  db: Db,
+  pariwarId: PariwarId,
+  memberId: MemberId,
+  utr: string,
+): Promise<VyawasthaShulkReceiptRow | null> {
+  const rows = await db
+    .select()
+    .from(vyawasthaShulkReceipts)
+    .where(
+      and(
+        eq(vyawasthaShulkReceipts.pariwarId, pariwarId),
+        eq(vyawasthaShulkReceipts.memberId, memberId),
+        eq(vyawasthaShulkReceipts.utr, utr),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/**
  * Resolve a member's LATEST receipt within a Pariwar (newest `paid_at` first) — backs the status
  * read's `paid` / `validThrough`. Returns null when the member has never paid. Tenant-scoped.
  */

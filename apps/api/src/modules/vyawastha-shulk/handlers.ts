@@ -4,7 +4,7 @@
 //   · intent  — build a SERVER-authoritative UPI Intent URL (VPA + amount from config; never
 //               client-named — R4) + the `tr` idempotency nonce. No DB; the OS UPI app handles payment.
 //   · confirm — THE load-bearing path. Self-attest the UTR → ALWAYS persist the AR-67 receipt (D3),
-//               then evaluate the 5-condition
+//               ⭐ Story 3.17a: return a member in grace or lapsed to `active` in the same transaction, then evaluate the 5-condition
 //               lock-in gate (AC2) and emit member.vyawastha_shulk_paid + member.lock_in_entered ONLY
 //               when all five hold (R2). The receipt and the gated transition run in TWO scope-txs so a
 //               gate-fail / policy-503 leaves the receipt durably committed (R2 ordering decision).
@@ -50,6 +50,7 @@ import type { AppDeps } from '../../context.js';
 import { ConflictError, ServiceUnavailableError, UnauthorizedError } from '../../http-errors.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
+import type { ScopeTx } from '../../types.js';
 import { enterLockIn, LOCK_IN_OR_PAST, TERMINAL_STATES, type EnterLockInInput, type JoiningEvent } from './enter-lock-in.js';
 import { joiningFeeAccessLogger, readJoiningFeeRequired } from './joining-fee-seam.js';
 
@@ -57,7 +58,19 @@ import { joiningFeeAccessLogger, readJoiningFeeRequired } from './joining-fee-se
 export interface VyawasthaShulkHandlerTestHooks {
   /** Awaited inside `enterLockIn` after the advisory lock + state read, before any append. */
   afterJoiningStateRead?: EnterLockInInput['afterStateRead'];
+  /**
+   * Story 3.17a (Task 4.2) — awaited in the joining Confirm's tx-1, inside the append's SAVEPOINT and before each try of the event that
+   * restores a member in grace or lapsed: a leg forces the stream race here (`afterJoiningStateRead` runs in tx-2).
+   */
+  beforeRestoreAppend?: (attempt: number, scopeTx: ScopeTx) => Promise<void>;
 }
+
+/** Story 3.17a (AC6) — a payment by EITHER route returns a member in one of these to `active`. */
+const RESTORABLE_STATES = new Set<memberDomain.MemberLifecycleState>(['active-in-grace', 'lapsed-unpaid']);
+/** Story 3.17a (AC6) — states before a first `active`: the member's own payment reference typed again is the same joining payment. */
+const JOINING_STATES = new Set<memberDomain.MemberLifecycleState>(['pending-fee', 'lock-in', 'pending-valid']);
+/** Story 3.17a (AC6) — tries of the restoring append against a stream race before the nightly run is left to repair it. */
+const RESTORE_APPEND_TRIES = 3;
 
 /**
  * States a RENEWAL confirm accepts — a renewing member is already POST-lock-in (Story 3.8, Task 4).
@@ -84,6 +97,62 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
       throw new UnauthorizedError('Authentication required', 'auth.session_required');
     }
     return { memberIdStr, pariwarIdStr };
+  }
+
+  /**
+   * Story 3.17a (AC6, closes `3.19-D2`) — in the joining Confirm's tx-1, under the intake key: append `member.vyawastha_shulk_paid`
+   * (kind renewal) with the STORED receipt's UTR, so a member in grace or lapsed who pays from Home's own button is `active` again —
+   * whatever the fee switch says. ⛔ The receipt is never lost to this append: it runs in its OWN savepoint, released only after it
+   * succeeds. A stream race re-reads the state and tries again while the member is still in grace or lapsed. Still failing ⇒ false: the
+   * receipt commits and the nightly renewal run restores the member (`renewal-scheduler.ts`, AC6a).
+   */
+  async function restoreByPayment(
+    request: FastifyRequest,
+    scopeTx: ScopeTx,
+    input: {
+      memberId: ids.MemberId;
+      pariwarId: ids.PariwarId;
+      memberIdStr: string;
+      state: memberDomain.MemberLifecycleState;
+      receipt: { utr: string; amountInr: number };
+    },
+  ): Promise<boolean> {
+    let state = input.state;
+    for (let attempt = 1; attempt <= RESTORE_APPEND_TRIES; attempt += 1) {
+      await scopeTx.client.query('SAVEPOINT joining_confirm_restore');
+      try {
+        if (hooks.beforeRestoreAppend) await hooks.beforeRestoreAppend(attempt, scopeTx);
+        await memberDomain.projectMemberState(scopeTx.client, {
+          memberId: input.memberId,
+          pariwarId: input.pariwarId,
+          eventType: 'member.vyawastha_shulk_paid',
+          payload: {
+            from_state: state,
+            to_state: 'active',
+            trigger: 'vyawastha_shulk_paid',
+            actor: 'member',
+            utr: input.receipt.utr,
+            amount_inr: input.receipt.amountInr,
+            kind: 'renewal',
+          },
+          actorId: input.memberIdStr,
+        });
+        await scopeTx.client.query('RELEASE SAVEPOINT joining_confirm_restore');
+        return true;
+      } catch (err) {
+        await scopeTx.client.query('ROLLBACK TO SAVEPOINT joining_confirm_restore');
+        await scopeTx.client.query('RELEASE SAVEPOINT joining_confirm_restore');
+        if (!(err instanceof memberDomain.MemberStreamConcurrencyError)) break;
+        state = await memberDomain.getCurrentMemberState(scopeTx.tx, input.memberId);
+        if (!RESTORABLE_STATES.has(state)) return false; // the other writer moved them — nothing left to restore
+      }
+    }
+    // ⛔ The error itself: a failed insert's message can carry its parameters (the UTR).
+    request.log.error(
+      { memberId: input.memberIdStr },
+      '[vyawastha-shulk] the payment is stored but the member was not returned to active — the nightly renewal run repairs it',
+    );
+    return false;
   }
 
   return {
@@ -153,6 +222,8 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
       //    its own signup step (`modules/member-attribution/`), the ONE writer of `member_attribution` (N6). ──
       let receiptView: VyawasthaShulkConfirmResponse['receipt'] | undefined;
       let idempotent = false;
+      // Story 3.17a — this request appended the restoring payment event (the `paid` audit's `kind`).
+      let restored = false;
       const scopeTx1 = await openScopeTx(deps, pariwarIdStr);
       let ok1 = false;
       try {
@@ -178,8 +249,12 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         // `member/membership-year.ts` (Story 3.19, `-585`).
         const validThrough = new Date(now);
         validThrough.setFullYear(now.getFullYear() + 1);
+        // ⭐ Story 3.17a (AC6) — the insert has its OWN savepoint, so a duplicate no longer aborts tx-1: every idempotent path COMMITs it.
+        let receipt: Awaited<ReturnType<typeof paymentDomain.getReceiptByTr>> = null;
+        let utrDuplicate = false;
+        await scopeTx1.client.query('SAVEPOINT joining_confirm_insert');
         try {
-          const row = await paymentDomain.insertVyawasthaShulkReceipt(scopeTx1.tx, {
+          receipt = await paymentDomain.insertVyawasthaShulkReceipt(scopeTx1.tx, {
             memberId,
             pariwarId,
             tr: body.tr,
@@ -188,25 +263,53 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
             paymentMethod: 'upi_intent',
             validThrough,
           });
-          receiptView = {
-            paidAt: row.paidAt.toISOString(),
-            validThrough: row.validThrough.toISOString(),
-            amountInr: row.amountInr,
-            utr: row.utr,
-            paymentMethod: row.paymentMethod,
-          };
-          // Receipt inserted — commit it (AR-67; D3).
-          ok1 = true;
+          await scopeTx1.client.query('RELEASE SAVEPOINT joining_confirm_insert');
         } catch (err) {
-          // Same-`tr` re-confirm (AC1): the UNIQUE violation marks the idempotent path — do NOT insert
-          // a second receipt or re-capture; load the existing receipt below and re-evaluate lock-in.
-          // (The tx is aborted after this error; closeScopeTx COMMIT becomes a no-op ROLLBACK.)
-          if (paymentDomain.isReceiptTrDuplicate(err)) {
-            idempotent = true;
-          } else {
-            throw err;
+          await scopeTx1.client.query('ROLLBACK TO SAVEPOINT joining_confirm_insert');
+          await scopeTx1.client.query('RELEASE SAVEPOINT joining_confirm_insert');
+          utrDuplicate = paymentDomain.isReceiptPariwarUtrDuplicate(err);
+          if (!utrDuplicate && !paymentDomain.isReceiptTrDuplicate(err)) throw err;
+          // Same-`tr` re-confirm (AC1): do NOT insert a second receipt — carry the stored one and re-evaluate lock-in. Filtered by
+          // memberId (P3): another member's `tr` finds nothing here, and tx-2 answers 409 `receipt_not_found`. Looked up FIRST for a UTR
+          // violation too — which of the two constraints Postgres reports is not ours to rely on.
+          receipt = await paymentDomain.getReceiptByTr(scopeTx1.tx, pariwarId, memberId, body.tr);
+          idempotent = true;
+        }
+        // P after this payment (unbounded, under the intake key). A fresh receipt from grace or lapsed always pays past `now`.
+        const paidAhead = async (): Promise<boolean> => {
+          const { paidThrough } = await memberDomain.getMembershipYear(scopeTx1.tx, pariwarId, memberId, null);
+          return paidThrough !== null && paidThrough.getTime() > now.getTime();
+        };
+        if (utrDuplicate && receipt === null) {
+          // The same UTR under a NEW `tr` (3.17 W12 / W26): the member's OWN payment typed again is a re-confirm while they are still joining,
+          // or while it pays for a date still ahead. Their own OLD payment (last year's reference), or anyone else's, is refused as
+          // `renewConfirm` refuses it — ⛔ a success that bought nothing.
+          const own = await paymentDomain.getReceiptByUtr(scopeTx1.tx, pariwarId, memberId, body.utr);
+          if (own === null || !(JOINING_STATES.has(state) || (await paidAhead()))) {
+            throw new ConflictError(
+              'This payment reference has already been used within your trust',
+              'vyawastha_shulk.utr_already_used',
+            );
+          }
+          receipt = own;
+        }
+        if (receipt !== null) {
+          receiptView = {
+            paidAt: receipt.paidAt.toISOString(),
+            validThrough: receipt.validThrough.toISOString(),
+            amountInr: receipt.amountInr,
+            utr: receipt.utr,
+            paymentMethod: receipt.paymentMethod,
+          };
+          // ⭐ Story 3.17a (AC6) — from grace or lapsed the payment returns the member to `active`: a fresh receipt always; a re-confirm when
+          // the stored payments reach past now (it repairs an append that was lost). Already `active` ⇒ ⛔ event.
+          if (RESTORABLE_STATES.has(state) && (!idempotent || (await paidAhead()))) {
+            restored = await restoreByPayment(request, scopeTx1, { memberId, pariwarId, memberIdStr, state, receipt });
           }
         }
+        // The receipt (AR-67; D3), the restoring event, or nothing at all on a plain re-confirm — COMMIT either way (3.17a: a ROLLBACK
+        // here would silently undo the repair).
+        ok1 = true;
       } catch (err) {
         await closeScopeTx(scopeTx1, false);
         emitAuthAudit(deps, request, 'member_vyawastha_shulk.failure', {
@@ -227,31 +330,11 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
       let lockInEnteredEventEmitted = false;
       let lockInPolicyVersion: string | undefined;
       try {
-        // For an idempotent re-confirm the receipt was not (re)created in tx-1 — load it now.
-        // P3: Filter by memberId to prevent cross-member receipt exposure (member B submitting member
-        // A's tr would otherwise retrieve A's row and enter lock-in on A's behalf).
-        if (idempotent) {
-          const existing = await paymentDomain.getReceiptByTr(
-            scopeTx2.tx,
-            pariwarId,
-            memberId,
-            body.tr,
-          );
-          if (!existing) {
-            // Vanishingly unlikely (the duplicate proved a row exists) — treat as a not-found.
-            throw new ConflictError('Receipt not found', 'vyawastha_shulk.receipt_not_found');
-          }
-          receiptView = {
-            paidAt: existing.paidAt.toISOString(),
-            validThrough: existing.validThrough.toISOString(),
-            amountInr: existing.amountInr,
-            utr: existing.utr,
-            paymentMethod: existing.paymentMethod,
-          };
-        }
+        // tx-1 carried the receipt here — the stored one on a re-confirm, found by `tr` or, under a new `tr`, by UTR (Story 3.17a: ⛔
+        // re-read by `body.tr`, which names no receipt then). None ⇒ this `tr` is ANOTHER member's receipt (P3 — the lookup filters by
+        // memberId, so member B can never enter lock-in on member A's payment).
         if (!receiptView) {
-          // Unreachable: tx-1 set it on the fresh path, the block above on the idempotent path.
-          throw new Error('[vyawastha-shulk] receipt view missing after persistence');
+          throw new ConflictError('Receipt not found', 'vyawastha_shulk.receipt_not_found');
         }
 
         // P7 (kept, inside `enterLockIn`): terminal states are re-checked at tx-2 — a concurrent withdrawal
@@ -262,7 +345,8 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
         // policy (503 when unprovisioned), then the joining event. Where the fee is REQUIRED (or the switch read
         // errored): today's joining `member.vyawastha_shulk_paid` with the STORED receipt's UTR (`-475`). Where it
         // is optional (the default): `member.joining_submitted` — a payer's Confirm is their Submit (DL2). A
-        // Confirm from `LOCK_IN_OR_PAST` stores the receipt (tx-1) and emits nothing, either way (DL6 (a)).
+        // Confirm from `LOCK_IN_OR_PAST` stores the receipt (tx-1) and emits nothing HERE, either way (DL6 (a)) — ⭐ Story 3.17a: from grace
+        // or lapsed, tx-1 has already returned the member to `active` (`restoreByPayment`).
         const joiningEvent: JoiningEvent = feeRequired
           ? { kind: 'paid', utr: receiptView.utr, amountInr }
           : { kind: 'submitted' };
@@ -304,7 +388,7 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
           emitAuthAudit(deps, request, 'member_vyawastha_shulk.paid', {
             actorId: memberIdStr,
             pariwarId: pariwarIdStr,
-            context: { masked_utr: maskUtr(body.utr), amount_inr: amountInr },
+            context: { masked_utr: maskUtr(body.utr), amount_inr: amountInr, ...(restored ? { kind: 'renewal' } : {}) },
           });
         }
         if (lockInEnteredEventEmitted && lockInDaysAtJoin !== undefined) {
@@ -633,7 +717,6 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
               paymentMethod: 'upi_intent',
               validThrough,
             });
-            await scopeTx.client.query(`RELEASE SAVEPOINT renewal_confirm_insert`);
             // Emit the renewal transition in the SAME scope-tx (atomic with the receipt). The reducer
             // routes active-in-grace/lapsed-unpaid → active and is identity from active — NEVER through
             // pending-fee → lock-in, so AC3's "no re-lock-in" holds by construction. actorId = member.
@@ -652,6 +735,9 @@ export function createVyawasthaShulkHandlers(deps: AppDeps, hooks: VyawasthaShul
               },
               actorId: memberIdStr,
             });
+            // ⭐ Story 3.17a (Task 4.3) — released only AFTER the append: released before it, a failing append made the `catch` below roll back
+            // to a savepoint that no longer existed, and that error hid the real one.
+            await scopeTx.client.query(`RELEASE SAVEPOINT renewal_confirm_insert`);
             renewed = true;
           } catch (insertErr) {
             await scopeTx.client.query(`ROLLBACK TO SAVEPOINT renewal_confirm_insert`);

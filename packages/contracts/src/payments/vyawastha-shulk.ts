@@ -97,6 +97,11 @@ export type VyawasthaShulkReceiptView = z.output<typeof VyawasthaShulkReceiptVie
  * `member.vyawastha_shulk_paid` where the fee is REQUIRED in the member's Pariwar (or the switch cannot be read),
  * and `member.joining_submitted` while it is OPTIONAL (the default — a payer's Confirm is their Submit). The
  * receipt is stored either way; `member.lock_in_entered` follows either joining event.
+ *
+ * Story 3.17a — from `active-in-grace` / `lapsed-unpaid` the Confirm also returns the member to `active` (the renewal event), whatever
+ * the switch says; the response does not say so (⛔ a new key — installed apps parse it `.strict()`). A payment reference already used
+ * in the Pariwar answers 409 `vyawastha_shulk.utr_already_used`, unless it is this member's own and they are still joining, or it
+ * pays for a date still ahead.
  */
 export const VyawasthaShulkConfirmResponse = z
   .object({
@@ -188,11 +193,15 @@ export type VyawasthaShulkStatusResponse = z.output<typeof VyawasthaShulkStatusR
  *                             membership year the member's payments cover — counted from the later of the
  *                             lock-in start and the identity-confirmed date, `-585`; ⛔ a receipt's own
  *                             `valid_through`); null when never paid or when there is no membership year yet.
- *   · `days_until_lapse`    — ceil-clamped days to the grace-end/lapse boundary (`paid_through + 91d`);
- *                             null when `paid_through` is null. (The domain field is `daysUntilGraceEnds` — the API
+ *   · `days_until_lapse`    — ceil-clamped days to the grace-end/lapse boundary. ⭐ Story 3.17a: for a member in grace, the
+ *                             end recorded when their grace started, or `paid_through + 91d` if that is later; 0 once
+ *                             lapsed (unless a stored payment already reaches past now); 91 for an `active` member past
+ *                             that boundary (due, ⛔ lapsed); otherwise `paid_through + 91d`. ⚠ It can be SET while
+ *                             `paid_through` is null: a member who NEVER paid can be in grace, or lapsed, where their
+ *                             Pariwar requires the fee. null when neither says anything. (The domain field is `daysUntilGraceEnds` — the API
  *                             handler maps the rename; this wire vocabulary is fixed by PRD line 252.)
  *   · `in_renewal_grace`    — true iff the member's replayed state is `active-in-grace`.
- *   · `grace_remaining_days`— `days_until_lapse` while in grace; null outside grace.
+ *   · `grace_remaining_days`— `days_until_lapse` while in grace (null for an old grace with no known end); null outside grace.
  * Computed live per request (no cache) → trivially within the ≤60s freshness invariant (freeze row 11).
  */
 export const VyawasthaShulkRenewalStatusResponse = z

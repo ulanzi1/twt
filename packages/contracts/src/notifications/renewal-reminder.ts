@@ -18,7 +18,7 @@ import { z } from 'zod';
 
 import { Iso8601Datetime } from '../_common/primitives.js';
 
-/** The four renewal-reminder offsets (days past `valid_through`) — the FR-1A cadence (AC1). */
+/** The four renewal-reminder offsets (days past the nudge's `valid_through`) — the FR-1A cadence (AC1). */
 export const RenewalReminderOffsetDays = z.union([
   z.literal(30),
   z.literal(60),
@@ -32,7 +32,8 @@ export type RenewalReminderOffsetDays = z.output<typeof RenewalReminderOffsetDay
  * `pariwar_id` let the dispatcher resolve the recipient + tenant; `reminder_offset_days` selects the
  * copy variant; `valid_through` is the renewal-due anchor (also the reminder cycle key) — ⭐ Story 3.19: the
  * membership-year date the member is paid through (P, `member/membership-year.ts`), ⛔ a receipt's own
- * horizon (the field name is kept); and
+ * horizon (the field name is kept); ⭐ Story 3.17a: for a grace that started late, or a member who never paid, the
+ * end of THAT grace minus 91 days (their reminders follow their own 90 days, `member/renewal-grace.ts`); and
  * `grace_remaining_days` lets the dispatcher render the calm "you have N days of grace" framing.
  */
 export const RenewalReminderNudge = z

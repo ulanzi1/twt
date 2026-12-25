@@ -3,8 +3,9 @@
 // Reached from TWO home cards, both "Pay the fee": the "Membership fee" card for a member in lock-in or past whose status says
 // `paid: false` (Story 3.17, `fee_later`), and — Story 3.19a (`2026-12-12-586` option A; DL2 A, "same button as today") — the
 // "Membership fee" REQUEST card for a member who HAS paid, whose paid-for year has ended, while the fee is optional
-// (`fee_request`, in `RenewalStatusWidget`'s slot). The server path is TODAY's confirm from lock-in-or-past: the receipt is
-// stored and ⛔ event is emitted (a payment after joining changes no claim outcome — `-522` F4 A); for a paid member the fold
+// (`fee_request`, in `RenewalStatusWidget`'s slot). The server path is the joining Confirm from lock-in-or-past: the
+// receipt is stored; ⭐ Story 3.17a: from grace or lapsed it also returns the member to `active` (from every other state ⛔ event is
+// emitted). A payment after joining changes no claim outcome by itself (`-522` F4 A); for a paid member the fold
 // moves the paid-through date to the end of the current membership year. The body is the signup step's (`FeePaymentBody`) —
 // ⛔ wizard chrome, ⛔ "Continue without paying".
 //

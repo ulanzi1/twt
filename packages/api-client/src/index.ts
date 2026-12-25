@@ -631,7 +631,8 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
      * passes (else `outstanding` names the incomplete steps). Story 3.17 — the joining event is
      * member.vyawastha_shulk_paid where the joining fee is REQUIRED in the member's Pariwar (or the switch
      * cannot be read), and member.joining_submitted while it is OPTIONAL (a payer's Confirm is their
-     * Submit). ⛔ code is captured here (Story 3.15 moved it to `assistedCodeRecord`). Idempotent on `tr` (auth).
+     * Submit). Story 3.17a — from grace or lapsed it also returns the member to active; 409 `vyawastha_shulk.utr_already_used` when
+     * the reference is somebody else's, or this member's own old payment. ⛔ code is captured here (Story 3.15 moved it to `assistedCodeRecord`). Idempotent on `tr` (auth).
      */
     vyawasthaShulkConfirm(input: VyawasthaShulkConfirmRequest): Promise<VyawasthaShulkConfirmResult> {
       return call(`${VYAWASTHA_SHULK_BASE}/confirm`, VyawasthaShulkConfirmResponse, input, true);
@@ -676,7 +677,8 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
     /**
      * Read the member's canonical renewal status — the FR-12A `vyawastha_shulk_status` payload
      * (`paid_through`, `days_until_lapse`, `in_renewal_grace`, `grace_remaining_days`). Computed live
-     * server-side (≤60s fresh). Backs the home-screen renewal widget; self-suppresses when not paid (auth).
+     * server-side (≤60s fresh). Backs the home-screen renewal widget. Story 3.17a — the day counts can be set while `paid_through` is
+     * null (a member who never paid, in grace or lapsed) (auth).
      */
     vyawasthaShulkRenewalStatus(): Promise<VyawasthaShulkRenewalStatusResult> {
       return call(

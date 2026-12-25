@@ -15355,6 +15355,7 @@ violation.
 
 ⚠ Recorded by the `bmad-code-review` re-review of **Group B** (API boundary, 4 files). ⛔ Groups C / D remain ⛔ not re-reviewed.
 
+- *2026-12-25 (Epic 11b retrospective): the item below is still on `main`, re-checked in the code. Its owner is now row `11b-23-nominee-name-read-under-the-wrong-encryption-class` (`backlog`). OPEN.*
 - **⛔⛔ P0-SHAPED, PRE-EXISTING: THE MEMBER DRIVE LIST AND THE PUBLIC SAHYOG INDEX DECRYPT THE NOMINEE HOLDER
   NAME UNDER THE ⛔ WRONG FIELD CLASS ⇒ `nomineeName` IS **ALWAYS `null`** ON REAL DATA — and ⛔ the tests are
   GREEN because the FIXTURES ENCRYPT IN THE READER'S WRONG CLASS.**

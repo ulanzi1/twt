@@ -201,7 +201,7 @@ nothing -> after it, pool and alert are `settled`. It also reads the drive throu
 - [x] **Task 0 - Before any code**
   - [x] 0.1 `git fetch`; diff `492dbdba7..origin/main` over the files in "Files to change". Re-read what moved. Check 6.22c and any `6-22g` story for new drive rulings.
   - [x] 0.2 BigDev answered DL1-DL12 (all as recommended) and minted the three rows in "Stops", 2026-12-26.
-  - [x] 0.3 Author-commit `2026-12-26-652`, committed alone before code (`7187d9f19`). If a rebase renumbers it, fix the id here, in the ledger and in the rows.
+  - [x] 0.3 Author-commit `2026-12-26-652`, committed alone before code (`1730c4d2c`). If a rebase renumbers it, fix the id here, in the ledger and in the rows.
   - [x] 0.4 Baseline: run the specs listed under "Tests that will feel this" and record the result.
 - [x] **Task 1 - Move a cycle's pools together** (AC1, AC2, AC3)
   - [x] 1.1 New `packages/domain/src/pool/lifecycle.ts`: `advanceCyclePools(client, { pariwarId, cycleId, from, eventType, trigger })`. Reads the cycle's pools `ORDER BY pool_index`, filters `pariwar_id` itself (the jobs pool bypasses RLS), appends through `projectPoolState`, returns counts per state. Retry that re-reads the state on every attempt (AC3) + typed exhaustion error in `pool/errors.ts`.
@@ -361,6 +361,10 @@ otherwise change another suite's rows.
 
 And with `DRIVE_CLOSED_AT` back on the latest event: RED.
 
+**Task 8 - full checks: NOT complete.** Affected suites, 1,640 tests, green. Root gate checks, 28 of 28 green. `ci:local` on the rebased tree
+(`3043cb59c`): `lint` and `typecheck` green, then the run was stopped during `build` because the machine ran out of memory (two other
+sessions were testing). Not run there: `build`, the full unit suite, the live-database job and the accessibility job.
+
 ### Completion Notes List
 
 - **Task 1.** `pool/lifecycle.ts` moves a cycle's pools; `mintAndOpenAlert` and `closeCycleAlert` call it after the alert's own event. On a
@@ -458,3 +462,4 @@ And with `DRIVE_CLOSED_AT` back on the latest event: RED.
 | 2026-12-26 | v1.0 | Created by `bmad-create-story 7-12` at `a4e6ae200`. DL1-DL9 proposed, not answered. Nothing was run; findings are from reading. |
 | 2026-12-26 | v1.1 | Validated; 15 findings applied (BigDev: "all"). DL4 (c) and (d) changed; DL9 widened; DL10-DL12 and F10-F12 added; AC3-AC6, AC8, AC9 and Tasks 0-4 follow. Fast-forwarded to `492dbdba7`. F10 was run on the built matcher; everything else is from reading. |
 | 2026-12-26 | v1.2 | DL1-DL12 answered, all as recommended (`2026-12-26-652`); three rows minted; Tasks 0.2 and 0.3 done. |
+| 2026-12-26 | v2.0 | Tasks 1-7 built via `bmad-dev-story 7-12`; rebased onto `9b45ca74b`. Task 8 open: the full `ci:local` has not finished. |

@@ -119,10 +119,10 @@ and accepted that *"refused if the fee was never paid"* does not apply to them *
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Not helped,** if the member died after the lapse and before paying. | A free member and a paying member who lapse are treated alike. | A family is refused over ₹110. It narrows your 28 November answer. It needs a check that does not exist today. |
-| **B** | **Helped,** judged only by the day the member pressed Submit. | A free member's family never loses the help. | The lapse then means nothing for a free member's family, while the family of a member who once paid and lapsed is not helped. |
+| **A** | **Not helped,** if the member died after the lapse and before paying. | A free member and a paying member who lapse are treated alike. | A family is refused over ₹110. It narrows your 28 November answer. |
+| **B** | **Helped,** judged only by the day the member pressed Submit. | A free member's family never loses the help. | The lapse then means nothing for a free member's family, while the family of a member who once paid and lapsed is not helped. The card after a lapse (Q4) needs new words for a free member; they come back to you with their Hindi. |
 
-**Our reading:** **A** — your 28 November answer was about how *joining* is judged; a lapse is a later, separate fact. **This is the question we are least sure of.** Under both options a member who dies *during* the 90 days is still covered.
+**Our reading:** **A** — your 28 November answer was about how *joining* is judged; a lapse is a later, separate fact. **This is the question we are least sure of.** Under both options a member who dies *during* the 90 days is still covered. **Both options need new work before any Pariwar requires the fee:** today the app does not refuse a claim because of a lapse, for any member — under A the check covers everyone who lapsed, under B only those who once paid.
 
 ---
 
@@ -145,8 +145,8 @@ and accepted that *"refused if the fee was never paid"* does not apply to them *
 # How much to trust this note
 
 - **Earlier versions of this question:** none sent to you. Our first draft had four questions; it did not ask Q5, and it put the "neighbour" cost in Q3 on the wrong option.
-- **Corrected in this note:** the first draft told you a removed member sees no fee card. That was wrong (your 19 December answer keeps it). It also said "three full months"; the app counts 90 days.
-- **Still uncertain:** (1) that the two rulings in Q5 pull apart is **our** reading; (2) nothing in the app refuses a claim because of a lapse today, for any member, so Q5 A means new work before the first Pariwar requires the fee; (3) we have no figures for how many members would be affected; (4) the rulebook speaks of a 12-month wait after a lapse before
+- **Corrected in this note:** the first draft told you a removed member sees no fee card. That was wrong (your 19 December answer keeps it). An earlier version of Q5 said only option A needs a new claim check; both do. It also said "three full months"; the app counts 90 days.
+- **Still uncertain:** (1) that the two rulings in Q5 pull apart is **our** reading; (2) nothing in the app refuses a claim because of a lapse today, for any member, so either answer to Q5 means new work before the first Pariwar requires the fee; (3) we have no figures for how many members would be affected; (4) the rulebook speaks of a 12-month wait after a lapse before
   rejoining (§2.5) — we read your 13 December answer (a payment restores the member) as standing in its place, and do not ask about it here.
 
 ---

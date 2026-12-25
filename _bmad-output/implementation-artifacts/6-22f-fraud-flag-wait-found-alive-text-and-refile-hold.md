@@ -1,12 +1,15 @@
 ---
-baseline_commit: 2abf09699
+baseline_commit: 2cbb938de
 ---
 
 # Story 6.22f: A flagged claim waits at every approval until a District Admin records a finding or confirms the death is real; a family whose claim is closed because the member is alive is texted once; a new claim for a member found innocent is held at filing
 
 Status: ready-for-dev
 
-<!-- v1.0 — created 2026-12-25 by `bmad-create-story 6.22f` in worktree `.claude/worktrees/6-22f-fraud-flag-wait`, branch
+<!-- v1.1 — VALIDATED 2026-12-25 (`bmad-create-story validate 6.22f`): rebased onto `origin/main` `2cbb938de` (13.6 landed; ⛔ file this
+story reads in `claim/`, `modules/claims/`, `contracts/src/claims/`, the jobs sweep, claim-verification or mobile changed), 21 findings
+applied (Change Log). Numbers and line facts below were re-read at `2cbb938de`.
+v1.0 — created 2026-12-25 by `bmad-create-story 6.22f` in worktree `.claude/worktrees/6-22f-fraud-flag-wait`, branch
 `story/6-22f-fraud-flag-wait-found-alive-text-and-refile-hold`, cut from `origin/main` `2abf09699` (`git fetch origin` 2026-12-24;
 peer sessions were live in the main checkout, so it was ⛔ switched — [[feedback_shared_tree_branch_switch]]). ⚠ The branch's upstream
 is whatever `git worktree add -b … origin/main` set — check `git rev-parse --abbrev-ref @{u}` before the first push and push with an
@@ -17,8 +20,8 @@ by FUNCTION, not by line number — line numbers rot.
 §0 GATE (the routing template's, applied FIRST): the BEHAVIOUR is the Panel's and is RULED — `-477` Q7 A (a flagged claim waits at both
 approvals), Q8 (a) A (one text), Q8 (c) B (a hold at filing), as amended by `-480` F1 A (the District Admin may close a flag as "the death
 is real", ⛔ a third outcome) and F6 A (the staff label). WHERE it is built, the records, the keys and the copy keys are the AUTHOR's
-(DL0–DL9 — BigDev at Task 0.2). THREE edges decide who is paid, how many people a ruled step needs, or what a family is told, and are
-⛔ ruled — PQ1–PQ3, in ONE non-blocking note (Task 0.3); each has a BUILT side that is a go-live condition (roster Row 47), never a ruling.
+(DL0–DL9 — BigDev at Task 0.2). FOUR edges decide who is paid, how many people a ruled step needs, or what a family is told, and are
+⛔ ruled — PQ1–PQ4, in ONE non-blocking note (Task 0.3); each has a BUILT side that is a go-live condition (roster Row 47), never a ruling.
 ⛔ TL line carries a choice ([[feedback_told_line_must_not_carry_panel_choice]]).
 
 GLYPH REGISTER: `⛔` negates the word it precedes · `⭐` emphasis / action · `⚠` a hazard. ⛔ `file:NNN` cites into `.decision-log.md`,
@@ -27,13 +30,13 @@ GLYPH REGISTER: `⛔` negates the word it precedes · `⭐` emphasis / action ·
 
 NUMBERS: this file claims none. Decision id, migration number, ledger letter are each "the next free one" at the commit that takes it,
 READ LIVE across every branch AND every worktree (`git worktree list`; `git show <branch>:<file>`; `git ls-tree <branch>
-packages/domain/migrations/` — [[feedback_story_validate_footguns]] #88 (a), #93). Snapshot at creation (2026-12-25): newest decision
-`-633` (worktree `3-20-designation`, unpushed) ⇒ `-634`; newest migration `0248` (same worktree) ⇒ `0249`; newest ledger letter
-`2026-12-24an` (worktree `13-6-field-worker-anti-fraud`); `PERMISSION_CATALOG_VERSION = 76` on `main` (77 on `13-6`) — this story mints
-⛔ key; roster top row 75 (57 rows on `13-6`) — this story adds ⛔ row (Row 47 already gates it).
+packages/domain/migrations/` — [[feedback_story_validate_footguns]] #88 (a), #93). Snapshot at validation (2026-12-25): newest decision
+`-633` (worktree `3-20-designation`, unpushed) ⇒ `-634`; newest migration `0248` (same worktree) ⇒ `0249`; ledger letters run to
+`2026-12-25e` (same worktree); `PERMISSION_CATALOG_VERSION = 77` on `main` — this story mints ⛔ key; roster top row 76 — this story
+adds ⛔ row (Row 47 already gates it).
 
-LETTERS: **G** = found facts (G1–G16) · **N** = invariants (N1–N8) · **DL** = build decisions (DL0–DL9, PROPOSED, answered at Task 0.2) ·
-**PQ** = Panel questions (PQ1–PQ3) · **TR** = traps · **AC1–AC14**. -->
+LETTERS: **G** = found facts (G1–G16) · **N** = invariants (N1–N9) · **DL** = build decisions (DL0–DL9, PROPOSED, answered at Task 0.2) ·
+**PQ** = Panel questions (PQ1–PQ4) · **TR** = traps · **AC1–AC14**. -->
 
 > **WHAT THIS STORY IS, IN ONE PARAGRAPH.** Story 6.22 built the fraud investigation's first half: a helpline operator FLAGS a death
 > claim, a District Admin confirms the member alive and finds them innocent or guilty, and the false claim is closed. It deliberately
@@ -51,8 +54,9 @@ LETTERS: **G** = found facts (G1–G16) · **N** = invariants (N1–N8) · **DL*
   {routes,handlers}.ts`, the console panel `FraudInvestigationPanel.tsx`, the helpline form `HelplineFraudFlag.tsx`, the work-list
   `FraudInvestigationsRoute.tsx`, the keys `claim.flag_fraud` (pariwar) and `claim.record_fraud_finding` (district; `district_admin` +
   `super_admin`), the step-up context `fraud_finding`.
-- The ONE approval gate: `assertClaimApprovable` (`claim/nominee-name-check.ts`) — called by all SIX approval writers; a conjunct added
-  in its OUTER body reaches all six and the `-251` waived approve BY CONSTRUCTION (the 6.26a / 6.39 precedent). The commit re-check
+- The approval gate `assertClaimApprovable` (`claim/nominee-name-check.ts`) — called by SIX approval writers; a conjunct added in its
+  OUTER body reaches all six and the `-251` waived approve BY CONSTRUCTION (the 6.26a / 6.39 precedent). ⚠ A SEVENTH approval,
+  `resolveEscalation`, calls ⛔ gate (G1). The commit re-check
   `recheckCommitCandidate` (`claim/commit-recheck.ts`, `COMMIT_RECHECK_SKIPS`).
 - The F1 preconditions as ONE definition each: `DeathCertificateStatus` = `accepted` (`claim/death-certificate-approval.ts`) and
   `groundInspectionApprovalState(…).complete` (`claim/ground-inspection-approval.ts`) — ⛔ a second copy of either.
@@ -63,7 +67,7 @@ LETTERS: **G** = found facts (G1–G16) · **N** = invariants (N1–N8) · **DL*
 - The hold: Story 6.19c's re-file guard `assertRefileAllowed` / `readRefileGuard` / `readRefileRequiresConfirmation`
   (`claim/refile-guard.ts`), its confirmation table `claim_refile_confirmations` (`0133`), the writer `recordRefileConfirmation`, the
   route `claims.refile-confirmation.{routes,handlers}.ts` (key `claim.confirm_refile`, per-request dimension), the 409
-  `claim.refile_requires_confirmation`, the console card `RefileConfirmationCard.tsx`, the mobile state `apps/mobile/lib/refile-helpline-copy.ts`.
+  `claim.refile_requires_confirmation`, the HELPLINE card `RefileConfirmationCard.tsx` (⛔ District Admin surface exists — G14), the mobile state `apps/mobile/lib/refile-helpline-copy.ts`.
 
 ## Story
 
@@ -101,12 +105,12 @@ This story introduces TWO predicates that gate a family's benefit, and CHANGES o
 
 1. **The flag's wait (Q7 A as amended by F1 A)** — `-480`'s sentence, kept: *"If the helpline has raised a doubt that the member has
    really died, your claim cannot be approved until a District Admin has either recorded what they found or confirmed that the death is
-   real."* ⚠ Built scope, stated so it is not over-read: it holds the claim at all six approval steps AND at the cycle commit that turns a
+   real."* ⚠ Built scope, stated so it is not over-read: it holds the claim at all seven approval acts (the escalation resolution included) AND at the cycle commit that turns a
    final vote into `approved` (DL1). It does ⛔ stop a claim that was ALREADY approved before it was flagged — that is PQ1, unruled.
 2. **The hold at filing (Q8 (c) B)** — `-477`'s draft *"If the member was found alive after an earlier claim, a new claim for them waits
-   until a District Admin lets it through."* RE-WRITTEN to the build (DL6 A, pending PQ3): ***"If an investigation found the member alive
+   until a District Admin lets it through."* RE-WRITTEN to the build (DL6 A, pending PQ3 (a)): ***"If an investigation found the member alive
    and innocent after an earlier claim, a new claim for them cannot be filed until a District Admin has let it through; until then the
-   family is asked to call the helpline."*** (A member found GUILTY is ⛔ held — the ruling names innocence; a guilty member's later report
+   family is asked to call the helpline, and once it is let through the claim is filed again."*** (A member with ONLY guilty findings is ⛔ held — the ruling names innocence; a guilty member's later report
    meets the intake door only through a ban, row `6-22d`'s DL8.)
 3. **The text (Q8 (a) A)** gates no benefit — no predicate.
 
@@ -126,41 +130,51 @@ The dev re-reads it at Task 0.1 and records the sha.
   outcome"*).
 - **N3 — One END per investigation.** A claim has at most one of `found_innocent` / `found_guilty` / `death_confirmed` — enforced in the
   writers AND by a DB partial unique index (G4).
-- **N4 — The gate is one conjunct in `assertClaimApprovable`'s OUTER body**, both steps, so every approval site and the `-251` waived
-  approve inherit it; a denial / refusal never waits on it (every site gates the `approved` outcome only).
+- **N4 — ONE assert, TWO call points:** in `assertClaimApprovable`'s OUTER body (both steps — six writers and the `-251` waived approve
+  inherit it) and in `resolveEscalation` on `outcome: 'approved'` only (G1). A denial / refusal never waits on it, at any site.
 - **N5 — The text goes ONLY on a claim closed BY its own fraud finding** (`claim.closed` with trigger in `CLAIM_CLOSED_FRAUD_TRIGGERS`,
   innocent or guilty) — ⛔ a found step on an already-closed claim, ⛔ a claim closed `held_by` a claim later found alive (`-318` Q3 A: ⛔
   text for that close), ⛔ an `approved` / `settled` claim the finding did not close. Once per claim, ever.
-- **N6 — The hold writes nothing and locks nothing.** A held filing is refused BEFORE the mint (no claim, no `claim.intake_initiated`, so
+- **N6 — The hold writes nothing and locks nothing.** A held filing is refused BEFORE the mint (no claim, no attempt, no `claim.intake_initiated`; the route's own
+  `_failed` audit line is still written; so
   ⛔ account freeze and ⛔ death lock on the released member — the point of the ruling: the filer cannot re-lock them).
 - **N7 — Only a District Admin lets a held claim through** (the ruling's actor): the found-alive arm refuses a `via: 'helpline'`
-  confirmation (6.19c's arm keeps both).
+  confirmation (6.19c's arm keeps both), and a Super Admin gets the shipped 403 `role_not_recordable`.
+- **N9 — The reason a filing is held is STAFF-ONLY** until PQ3 (b) is ruled: the member route's 409 carries a neutral value, never
+  `member_found_alive`, in code, details or message (the `translateClaimIntakeRefused` rule: a reason the screen hides but the wire
+  carries is a disclosure).
 - **N8 — The two leaf-import rules hold.** The new gate module imports only schema / db / ids / `errors.ts` / other leaves — ⛔
   `claim/events.ts`, `nominee-name-check.ts`, `nominee-lock.ts`, `fraud-investigation-persist.ts` (transitively; the
   `approval-warnings.test.ts` scan); ⛔ new file spells `'member_found_innocent'` (6.22 TR2's fence — key on the STEP table).
 
-## Found facts (traced at `2abf09699`)
+## Found facts (traced at `2abf09699`; the cited code is unchanged at `2cbb938de`)
 
 - **G1 — The gate.** `assertClaimApprovable` runs, in order: certificate accepted → nominee / name check → ground inspection → membership
   check → (final only) suspicion-appeal wait, one-final-approval-per-death → late-warning wait LAST. Doc: called inside the caller's tx,
   AFTER the claim row lock. Six writers: P1 `adjudicateClaim` (`verifier-decision-persist.ts`, `step: 'district_admin'`), P3
   `voteOnFrozenClaim` (`state-trustee-decision-persist.ts`, final), P4 `finalizeR9Outcome` (`r9-voting-persist.ts`, final), and three in
   `correction-closure.ts` — `decideEscalatedClosure` (full and `waived_251`) and `approveNoCorrectionNeeded` (final).
+  ⚠ **A seventh approval is UNGATED:** `resolveEscalation` (`state-trustee-decision-persist.ts`, action `resolve_escalation`) with
+  `approved` emits `claim.verifier_approved` in place of the District Admin's P1 approval and calls ⛔ `assertClaimApprovable` — on
+  purpose, because the claim's accounts may ⛔ be collected yet (`-226` cl. 7). That reason does ⛔ apply to an open flag.
 - **G2 — The race is already serialised.** `flagClaimForFraudInvestigation` locks the claim row `FOR UPDATE` (`lockClaimRow`) and takes ⛔
   advisory key; every approval writer takes its advisory key, then the same row lock. A flag committed first is SEEN by the approval; an
-  approval committed first means the flag lands on an approved claim (PQ1). ⛔ New lock is needed for the gate.
+  approval committed first means the flag lands on an approved claim (PQ1). `resolveEscalation` takes the trustee key and the claim row first too; `commitCycleFreeze` locks
+  each claim row before its re-check, in both the ordinary and the disaster-window path. ⛔ New lock is needed for the gate.
 - **G3 — The commit gap.** `recheckCommitCandidate` re-checks R9 routing, correction, suspicion appeal, ground inspection, membership and
   payment — ⛔ the fraud steps. A claim flagged at `state_trustee_approved` (after the final vote) is committed to `approved`.
 - **G4 — The step table.** `0197`: `CHECK (step IN ('flagged','found_innocent','found_guilty'))`; a NULL-safe coherence CHECK (flagged ⇒
   `finding_id` and `alive_confirmation` NULL; found ⇒ both NOT NULL); `one_step_per_claim_uq (claim_case_id, step)` (one flag per claim,
   ever); `one_finding_per_claim_uq … WHERE step IN ('found_innocent','found_guilty')`; the append-only guard names COLUMNS (⛔ step values)
-  — a new value needs ⛔ guard change. `0198`'s generated `finding_kind` is NULL for any other step, so the composite FK leaves a new step
+  — a new value needs ⛔ guard change (re-check at Task 1.1). `0198`'s generated `finding_kind` is NULL for any other step, so the composite FK leaves a new step
   unconstrained. TS: `FRAUD_INVESTIGATION_STEPS` tuple; `listFraudInvestigationSteps`' order map is a `Record<FraudInvestigationStep,
   number>` (a compile error on widening — good). Hand-written migrations (⛔ `db:generate`; the snapshot froze at 0020).
 - **G5 — Today the flag gates nothing, on purpose and pinned.** `fraud-investigation-persist.ts` header and the flag writer's doc,
   `events.ts`' `ClaimFraudFlaggedPayloadSchema` doc, `packages/events/src/registry.ts`' `claim.fraud_flagged` description; and
   `packages/domain/tests/integration/claim/fraud-investigation.spec.ts` *"⭐ PQ7 (built C) — a FLAGGED claim with ⛔ finding still passes
-  BOTH approval gates (a ruling of A or B flips this)"* — it FLIPS here.
+  BOTH approval gates (a ruling of A or B flips this)"* and its HTTP twin in `apps/api/tests/integration/claims/fraud-investigation-routes.spec.ts` *"⭐ a FLAGGED
+  claim with ⛔ finding is still approved by the District Admin AND passes the final vote (a ruling of A or B flips this)"* — BOTH FLIP
+  here. Also in comments: `claim/state.ts` (the flag's case).
 - **G6 — "Not flagged ⇒ found" readers.** `claim/read.ts` `FraudInvestigationStatus = 'none' | 'flagged' | 'found'` and
   `listClaimsNamingMemberForFraudFlag`' mapping; `claims.fraud-investigation.handlers.ts` (`steps.some((s) => s.step !== 'flagged')` →
   `can_record_finding`); `FraudInvestigationPanel.tsx` (same test). The work-list `listOpenFraudInvestigations`' SQL (`step='flagged' AND
@@ -169,7 +183,11 @@ The dev re-reads it at Task 0.1 and records the sha.
   `fraud-register/read.ts`, `fraud-register/persist.ts`.
 - **G7 — The F1 preconditions exist as single definitions.** `DeathCertificateStatus` (`missing | awaiting_review | accepted |
   rejected`, one read `DeathCertificateSnapshot`) and `groundInspectionApprovalState` (pure, over `readGroundInspectionApprovalFacts` —
-  complete ⇔ VISITED ∧ ORIGINAL_SEEN). Both modules are leaves.
+  complete ⇔ VISITED ∧ ORIGINAL_SEEN — an inherited visit
+  counts, but the claim needs its own original-certificate check). Reads: `deathCertificateStatus(await readDeathCertificateSnapshot(…))`.
+  Both are writable only in `CLAIM_REVIEW_WINDOW_STATES` (inspections also at `state_trustee_approved` while R9-routed), while a flag is
+  allowed in ANY state ⇒ a claim flagged when `denied` / `closed` without them can ⛔ be closed as "the death is real" (⛔ approval
+  deadlock: such a claim is not awaiting approval; a reversed denial re-enters the window).
 - **G8 — Wait-error shape.** `MembershipCheckRequiredError` / `GroundInspectionRequiredError` (`errors.ts`, `name` + `claimCaseId` +
   `reason`) → 409 `<prefix>.<x>_required` with `{ reason }`, mapped in FOUR handlers or it is a 500:
   `claims.verification-decision.handlers.ts`, `claims.cycle-freeze.handlers.ts`, `claims.r9-voting.handlers.ts`,
@@ -180,8 +198,11 @@ The dev re-reads it at Task 0.1 and records the sha.
   (`CycleFreezePage.tsx`, `R9CasePanel.tsx` match `endsWith('.<x>_required')`; wording helpers `nominee-errors.ts`).
 - **G9 — Who can close.** `claim.record_fraud_finding` is held by `district_admin` and `super_admin` (pinned `roles.test.ts`); the finding
   route is `[adminSession, scope, resolveDistrict, canFind, findingStepUp]`. The flag key `claim.flag_fraud` is seeded on the helpline
-  operator only (6.22 DL4) — so a District Admin never flags; ONLY a `super_admin` can hold both keys. The finding refuses
-  `finder_is_flagger`.
+  operator only (6.22 DL4). ONE PERSON CAN HOLD BOTH KEYS: a `super_admin`, and anyone granted both roles (`-438` item 3; the routes spec
+  drives `['helpline_operator','district_admin']`). `-478` Q4 B also lets a District Admin raise a post-death fraud (row `6-22e`, ⛔ built).
+  The finding refuses `finder_is_flagger`. ⚠ A flag is allowed on a member with ⛔ posted district, but the finding (and DL3's close, same
+  key and district) is then 403 for BOTH roles, and the open work-list drops the row — so its wait cannot be ended until the member has a
+  posting (⛔ new deadlock: the District Admin's own approval is refused there already).
 - **G10 — The found-alive close.** `recordFraudFinding` (one tx: intake key → `takeClaimClosureKeys` → row lock) → `closeClaimOnFraudFinding`
   (`suspicion-refusal-persist.ts`) → `claim.closed` with trigger `fraud_finding_innocent` / `fraud_finding_guilty`
   (`CLAIM_CLOSED_FRAUD_TRIGGERS`, `events.ts`), whose comment says *"⛔ Never texted (the built side of the Panel's Q8 (a))"* — it changes
@@ -190,10 +211,13 @@ The dev re-reads it at Task 0.1 and records the sha.
   payment or settlement on a flag; an innocent finding on an `approved` claim does not close it (row `6-22c`). `-477` recorded *"under A a
   flagged claim is ⛔ payable, so that Consequence stands"* — ⚠ true only for a claim flagged BEFORE approval. ⇒ PQ1.
 - **G12 — The text substrate.** `claim_suspicion_notices`: `SUSPICION_NOTICE_PURPOSES = ['suspicion_refusal','closed_after_appeal',
-  'refusal_appeal_notice']` + mirror CHECK; once-ever UNIQUE `(pariwar_id, claim_case_id, purpose)`; outcomes 0138's eight; `detail`
+  'refusal_appeal_notice']` + mirror CHECK; the detail CHECKs are TWO (`detail`, `first_detail` — `0155`); once-ever UNIQUE `(pariwar_id, claim_case_id, purpose)`; outcomes 0138's eight; `detail`
   closed grammar `SUSPICION_NOTICE_DETAIL_PATTERN`. Selector `selectDueSuspicionNotices` (cross-tenant BYPASSRLS read); the
   `closed_after_appeal` arm = `current_state='closed' AND closedByAppealSql` (`claim.closed` with `payload->>'trigger' =
-  'suspicion_appeal_allowed'`) — the template for a fraud-trigger arm. Sweep daily 10:00 IST; `MESSAGE_OF` maps purpose → message;
+  'suspicion_appeal_allowed'`) — the template for a fraud-trigger arm. Sweep daily 10:00 IST; `MESSAGE_OF` maps purpose → message; `LOCALES_OF` purpose → locales (`closed_after_appeal` = `['hi']` only);
+  ⚠ `SUSPICION_NOTICE_SWEEP_PURPOSES` is a hand list with `satisfies readonly Purpose[]` — a purpose left out COMPILES and is never sent;
+  ⚠ the selector and `recheck` fall through to the appeal-notice arm for an unknown purpose; ⚠ `readClosingEvent` returns null without a
+  `held_by` ⇒ ⛔ reusable here;
   config-gap hold (a gap never uses up the slot — 6.24b RB12); the child decrypts the KYC name, `resolveMemberFacingDeceasedName` (mode,
   `-181`), `smsMemberName` (60-code-point rule, two 30-char boxes), then `sendClaimDltSms` (correlation kind `sn`). Filer:
   `readRefusedFilerRecipient` — a non-nominee claimant's `claim_contacts` mobile, a nominee-claimant's chain-head nominee mobile; locale
@@ -212,9 +236,16 @@ The dev re-reads it at Task 0.1 and records the sha.
   tx. `claim_refile_confirmations`: `closure_id` NOT NULL FK; `via IN ('district_admin','helpline')`; one OPEN confirmation per closed
   claim (partial unique on `consumed_at IS NULL`); Tier-1 note. Key `claim.confirm_refile` (district for a District Admin, pariwar for the
   helpline). The mobile routing bit `readRefileRequiresConfirmation` → `refile-helpline-copy.ts`, whose copy states the NO-RESPONSE reason
-  (wrong for a found-alive hold). Pinned today: `fraud-investigation-concurrency.spec.ts` *"a SECOND INTAKE racing an uncommitted finding
-  waits, then MINTS a new standing claim"* — it stays true (the hold keys on a COMMITTED innocent step; a racing intake that commits first
-  is a new claim with its own flag path).
+  (wrong for a found-alive hold). ⚠ **The card is the HELPLINE's only:** `RefileConfirmationCard` mounts in `HelplineClaimPage.tsx`
+  after that page's own intake is refused; intake needs `claim.file`, which the District Admin's bundle lacks ⇒ ⛔ District Admin screen,
+  work-list or notice for a held filing exists. ⚠ **One OPEN confirmation per closed claim** (`one_open_per_claim_uq`), and one claim CAN
+  carry both a `closed` closures row and a `found_innocent` step (closed for no response ⇒ `denied`, flaggable, closable by a finding).
+  ⚠ **The guard returns ONE id or null** and both mints consume one. ⚠ **`readRefileRequiresConfirmation` is mostly unreachable for this
+  arm:** the app tests `claim_closed` FIRST (→ the shipped `closed-helpline` screen), and `MemberDeathCertificateStatusResponse` is
+  `.strict()` and client-parsed (a new field breaks installed apps). ⚠ **RED:** `fraud-investigation-concurrency.spec.ts` *"AC6 (c) — a
+  SECOND INTAKE racing an uncommitted finding waits, then MINTS…"* — the finding is INNOCENT and holds the intake key, so the waiting
+  intake reads the committed step and is now REFUSED. ⚠ **`member/anonymize.ts` does ⛔ touch this table** (`0133`: *"No RTBF path reaches
+  it"*; `twt_app` may update only the two consumption columns).
 - **G15 — Intake attempts cannot hold a filing.** `intake_attempts` carries member, channel, claimant actor and status
   (`pending | converged | overridden_separate`, a pgEnum) — ⛔ the claimant contact (written after the mint by `writeClaimContact`). A
   "parked attempt minted later" would mint a claim with ⛔ contact. ⇒ DL6.
@@ -227,16 +258,43 @@ The dev re-reads it at Task 0.1 and records the sha.
 
 | DL | Question | Options (recommended first) | Cost of the recommendation |
 |---|---|---|---|
-| **DL0 — Scope** | One story or split? | **A** — ONE story: the wait (+ commit), the close, the approvers' view of the flag, the text, the hold, the helpdesk sentence, the `-147` re-read. **B** — split the text (needs only BigDev's Hindi) into `6-22g`. | PQ1–PQ3 built to their suggested sides; a different ruling re-opens code (one test per PQ, named for it). |
-| **DL1 — Where the wait lives** | Gate shape | **A** — a NEW leaf `claim/fraud-flag-approval.ts`: `FRAUD_FLAG_OPEN_SQL` fragment + `readFraudFlagApprovalState` + `assertNoOpenFraudFlagForApproval` → `FraudFlagOpenError` (`reason: 'flag_open'`); called in `assertClaimApprovable`'s OUTER body right AFTER the membership check, BOTH steps; AND a new `COMMIT_RECHECK_SKIPS` value `fraud_flag_open` in `recheckCommitCandidate` (a claim flagged after the final vote is ⛔ committed to `approved` — it stays `state_trustee_approved` until the flag ends, then the next commit takes it). 409 code `<prefix>.fraud_flag_closure_required` in all FOUR mappers, one message module. **B** — gate only, ⛔ commit re-check. | A holds a claim whose vote is done (the commit is where it BECOMES `approved` — inside "cannot be approved"). B lets a claim flagged between the vote and the commit be approved — a hole in the ruled words. |
+| **DL0 — Scope** | One story or split? | **A** — ONE story: the wait (+ escalation, + commit), the close, the approvers' view of the flag, the text, the hold, the helpdesk sentence, the `-147` re-read. **B** — split the text (needs only BigDev's Hindi) into `6-22g`. | PQ1–PQ4 built to the sides each names; a different ruling re-opens code (one test per PQ, named for it). |
+| **DL1 — Where the wait lives** | Gate shape | **A** — a NEW leaf `claim/fraud-flag-approval.ts`: `FRAUD_FLAG_OPEN_SQL` fragment + `readFraudFlagApprovalState` + `assertNoOpenFraudFlagForApproval` → `FraudFlagOpenError` (`reason: 'flag_open'`); called in `assertClaimApprovable`'s OUTER body right AFTER the membership check, BOTH steps; in `resolveEscalation` for `approved`, right after `assertActorMayApprove` and before any write (its 409 through `translateCycleFreezeError`); AND a new `COMMIT_RECHECK_SKIPS` value `fraud_flag_open` in `recheckCommitCandidate` (a claim flagged after the final vote is ⛔ committed to `approved` — it stays `state_trustee_approved` until the flag ends, then the next commit takes it). 409 code `<prefix>.fraud_flag_closure_required` in all FOUR mappers, one message module. **B** — the six gate callers only: ⛔ escalation, ⛔ commit re-check. | A holds a claim whose vote is done (the commit is where it BECOMES `approved` — inside "cannot be approved"), and stops an escalated claim one step earlier than the final vote would. B lets a flagged claim take its FIRST approval through an escalation (the ruling says "wait at BOTH approvals") and lets a claim flagged between the vote and the commit be approved — a hole in the ruled words. |
 | **DL2 — The close's record** | How F1 A is stored | **A** — a new step value `death_confirmed` on `claim_fraud_investigation_steps` (migration: re-add the step CHECK and the coherence CHECK with a third arm `step='death_confirmed' AND finding_id IS NULL AND alive_confirmation IS NULL`; a partial unique index `one_end_per_claim_uq … WHERE step IN ('found_innocent','found_guilty','death_confirmed')`); a Tier-1 note (`note_ciphertext`, existing field class); a new annotation event `claim.fraud_flag_closed` (payload: step id, actor, ⛔ note); audits `admin_claim.fraud_flag_closed` / `_rejected`; contracts' `FraudInvestigationStepKind` + status `'closed'`. **B** — a separate table. | One more value every step reader must place (G6 — N1, N2). B duplicates the RLS, guard, erasure and the one-per-claim rule. |
-| **DL3 — Who closes, and the checks** | F1 A's actor and preconditions | **A** — the finding's key `claim.record_fraud_finding` (district; ⛔ new key, ⛔ catalog bump) on a new route `POST …/claims/:claimCaseId/fraud-investigation/close` with `resolveDistrict, canFind` and a NEW step-up context `fraud_flag_close`; the writer `closeFraudFlagAsDeathConfirmed` (row lock only, like the flag — G2; replay by step id + actor) refuses: `not_flagged`, `already_found`, `already_closed`, `missing_note`, `certificate_not_accepted` (status ≠ `accepted`, from the ONE read), `inspection_not_complete` (⛔ `groundInspectionApprovalState(…).complete`), and — per PQ2's suggestion — `closer_is_flagger`. `recordFraudFinding` gains `already_closed`. **B** — reuse the `fraud_finding` step-up context. | A new step-up context (`packages/contracts`) and its pins. B lets one step-up code authorise either act within its window. |
-| **DL4 — The approvers see the flag's history** (F1 A's cost line: *"the approvals still see the flag's history"*) | Where | **A** — ONE contract object `fraud_flag` (`{ status: 'flagged' \| 'closed_death_confirmed', flagged_at, closed_at, closed_by_display }` — ⛔ notes, ⛔ flagger name) from ONE bulk read, on: the verifier-console packet (P1 — the panel already mounts there; the Approve button disabled with the reason, `canApprove` / `approveBlockedReason` chains), the cycle-freeze pending cards, the R9 case panel and the two closure surfaces; a one-line history *"Flagged by the helpline on {date}; a District Admin confirmed the death is real on {date}."* and, while open, *"Waiting — a District Admin must record a finding or confirm the death is real."* **B** — P1 only, and tell the Panel the final approvers do not see it. | Five surfaces × one line, one read. B makes F1's accepted cost line untrue for five of six approval sites ([[feedback_story_validate_footguns]] #45) — that would need a Panel line. |
-| **DL5 — The text** | Q8 (a) A's channel | **A** — 6.24b's outbox: a fourth purpose `closed_member_alive` (CHECK re-added; the detail grammar's recheck vocabulary gains its reason), selector arm `current_state='closed' AND` a `claim.closed` event with trigger IN `CLAIM_CLOSED_FRAUD_TRIGGERS` (ONE fragment beside `closedByAppealSql`); recipient `readRefusedFilerRecipient` (the filer — G12); message = the REGISTERED `closed_notice` (⛔ new DLT template, ⛔ new sheet row, ⛔ new config key — the same template id); the Hindi is the registered line, put to BigDev word for word at Task 0. ⇒ amends `-479` item 1 (ii)'s *"a new DLT template"* by name in the Task 0.4 entry (the Panel ruled *"the same one text"*; 6.22's PQ8 (a) A option said *"its DLT template reused"*). **B** — a new template with exactly the ruled words (⛔ number: *"Please call the helpline."* — the `appeal_notice` precedent), two new DLT rows 27 / 28, a new message. | A's text carries the helpline NUMBER, as every `closed_notice` does (`-295` — *"supplies the number the Panel told the family to call"*). B needs a DLT registration and Hindi review for a text the Panel called "the same". |
-| **DL6 — The hold** | Q8 (c) B's mechanism | **A** — widen 6.19c's re-file guard with a FOUND-ALIVE arm: when the member has a COMMITTED `found_innocent` step on any claim in the Pariwar, a mint needs an UNCONSUMED confirmation on the most recent such claim (else 409 `claim.refile_requires_confirmation` with `details.reason: 'member_found_alive'` — the existing code, so every mapper and the mobile routing already handle it; the 6.19c arm answers `reason: 'closed_no_response'`); `claim_refile_confirmations` gains `found_step_id` (nullable FK to the step) with `closure_id` made nullable and a CHECK *exactly one of the two*; `recordRefileConfirmation` accepts a found-innocent claim and REFUSES `via: 'helpline'` on that arm (`refile_confirmation.district_admin_only` — N7); EVERY new claim is held (a consumed confirmation lets ONE mint through; the next new claim needs another). **B** — a new intake-attempt status `held` minted on release. | A refuses the filing (⛔ claim, ⛔ lock — N6) and the claim is filed after the District Admin's confirmation (by the helpline or the app); the family's "waits" is a call, ⛔ a stored queue entry — PQ3 tells the Panel how the hold meets a family. B mints a claim with ⛔ contact (G15) and needs a release UI, a new enum value and an override-like mint. |
-| **DL7 — What the family meets while held** | Copy (WHETHER they are told why is PQ3) | **A** — built to PQ3's suggestion: the app's re-file state gains a found-alive variant with ⛔ reason — en *"A District Admin must check this claim before it can be filed. Please call the helpline."* + Hindi drafted at Task 0 and approved word for word by BigDev; the helpline operator's card (staff, author's) *"A District Admin must let this claim through before it can be filed — the member was found alive after an earlier claim."*; the District Admin's card the same with the Confirm form. **B** — reuse the 6.19c copy as is. | New copy keys ×2 locales (mobile real-`t()` leg — [[feedback_stub_must_call_not_transcribe]]). B tells the family a false reason (*"no response"*). |
+| **DL3 — Who closes, and the checks** | F1 A's actor and preconditions | **A** — the finding's key `claim.record_fraud_finding` (district; ⛔ new key, ⛔ catalog bump) on a new route `POST …/claims/:claimCaseId/fraud-investigation/close` with `resolveDistrict, canFind` and a NEW step-up context `fraud_flag_close`; the writer `closeFraudFlagAsDeathConfirmed` (row lock only, like the flag — G2; replay by step id + actor) refuses: `not_flagged`, `already_found`, `already_closed`, `missing_note`, `certificate_not_accepted` (status ≠ `accepted`, from the ONE read), `inspection_not_complete` (⛔ `groundInspectionApprovalState(…).complete`), and — per PQ2's suggestion — `closer_is_flagger`. It is allowed in ANY claim state when those hold, and changes ⛔ claim state (AC4's table). Step-up contexts are free strings: export ONE constant, used by the route and `StepUpPanel`, pinned in the contracts test. `recordFraudFinding` gains `already_closed`. **B** — reuse the `fraud_finding` step-up context. | A new step-up context (`packages/contracts`) and its pins. B lets one step-up code authorise either act within its window. |
+| **DL4 — The approvers see the flag's history** (F1 A's cost line: *"the approvals still see the flag's history"*) | Where | **A** — ONE contract object `fraud_flag` = `{ available: false }` (the read failed ⇒ Approve DISABLED, "could not be loaded" — ⛔ shown as "not flagged") or `{ available: true, status: 'none' \| 'flagged' \| 'closed_death_confirmed' \| 'found', flagged_at, closed_at, closed_by_display }` (`flagged_at` null on `none`; the two `closed_*` null unless `closed_death_confirmed`; ⛔ notes, ⛔ flagger name; `found` occurs on an `approved` claim; the packet spells it camelCase, `fraudFlag`) from ONE bulk read under a SAVEPOINT, on: the verifier-console packet (P1 — the panel already mounts there; the Approve button disabled with the reason, `canApprove` / `approveBlockedReason` chains), the cycle-freeze pending cards, the R9 case panel and the two closure surfaces; a one-line history *"Flagged by the helpline on {date}; a District Admin confirmed the death is real on {date}."* and, while open, *"Waiting — a District Admin must record a finding or confirm the death is real."* **B** — P1 only, and tell the Panel the final approvers do not see it. | Five surfaces × one line, one read (`VERIFIER_CONSOLE_MAX_READS` 36 → 37). B makes F1's accepted cost line untrue for six of seven approval sites ([[feedback_story_validate_footguns]] #45) — that would need a Panel line. |
+| **DL5 — The text** | Q8 (a) A's channel | **A** — 6.24b's outbox: a fourth purpose `closed_member_alive` (purpose CHECK and BOTH `0155` detail CHECKs re-added; the recheck vocabulary gains its reason), selector arm `current_state='closed' AND` a `claim.closed` event with trigger IN `CLAIM_CLOSED_FRAUD_TRIGGERS` (ONE fragment beside `closedByAppealSql`; explicit arms and a `never` check in the selector and `recheck`); sent in the filer's `contactLocale` (`LOCALES_OF` = `['hi','en']`); recipient `readRefusedFilerRecipient` (the filer — G12); message = the REGISTERED `closed_notice` (⛔ new DLT template, ⛔ new sheet row, ⛔ new config key — the same template id); the Hindi is the registered line, put to BigDev word for word at Task 0. ⇒ amends `-479` item 1 (ii)'s *"a new DLT template"* by name in the Task 0.4 entry (the Panel ruled *"the same one text"*; 6.22's PQ8 (a) A option said *"its DLT template reused"*). **B** — a new template with exactly the ruled words (⛔ number: *"Please call the helpline."* — the `appeal_notice` precedent), two new DLT rows 27 / 28, a new message. | A's text carries the helpline NUMBER, as every `closed_notice` does (`-295` — *"supplies the number the Panel told the family to call"*). B needs a DLT registration and Hindi review for a text the Panel called "the same". |
+| **DL6 — The hold** | Q8 (c) B's mechanism | **A** — widen 6.19c's re-file guard with a FOUND-ALIVE arm, to the rules H1–H8 below this table. **B** — store the filing (a new intake-attempt status `held`) and mint it on release. | A refuses the filing (⛔ claim, ⛔ lock — N6): ⛔ one is notified, the family calls, the helpline passes the claim id to the District Admin, and the claim is filed AGAIN after the release — PQ3 (a) asks the Panel. B mints a claim with ⛔ contact (G15) and needs a release queue, a new enum value and an override-like mint. |
+| **DL7 — What the family meets while held** | Copy (WHETHER they are told why is PQ3) | **A** — built to PQ3's suggestion: the app's re-file state gains a found-alive variant with ⛔ reason — title *"This claim cannot be filed yet"* (the shipped title *"This claim was closed"* is wrong here), body *"A District Admin must check this claim before it can be filed. Please call the helpline."* + the Hindi of both drafted at Task 0 and approved word for word by BigDev; the helpline operator's card (staff, author's) *"A District Admin must let this claim through before it can be filed — the member was found alive after an earlier claim. Give them this claim id: {id}."* — text only, ⛔ form; the District Admin's release form (H6) *"The member was found alive on this claim. A new claim for them cannot be filed until you let it through."*, button *"Let one new claim through"*. **B** — reuse the 6.19c copy as is. | New copy keys ×2 locales (mobile real-`t()` leg — [[feedback_stub_must_call_not_transcribe]]). B tells the family a false reason (*"no response"*). |
 | **DL8 — The helpdesk sentence** (Row 47 (a)) | New words (staff copy — author's) | **A** — *"… This stays so even if the claim is closed or refused; only a finding that the member is alive and innocent lifts it, and then the usual erasure rules apply."* (BigDev approves the line at Task 0.2); the two pinning tests updated. **B** — keep it and record "incomplete" on Row 47 (a). | One staff line. |
 | **DL9 — `-147` cl. 3 re-read** (Row 47 (a)) | Record | **A** — record in the Task 0.4 entry: Q1 B (ratified) keeps `-438`'s result (a guilty member stays excluded; the `-146` sentence stays true); `death_confirmed` adds ⛔ freeze source or end (⛔ `claim.closed`); the hold adds ⛔ source (N6 — no claim is minted); the text touches neither ⇒ ⛔ change to the predicate or the sentence, ⛔ policy question. Each fact backed by an AC leg (AC6, AC10). | — |
+
+### DL6 A — the hold's rules (one copy; every AC and Task points here)
+
+- **H1 — When.** The member has a COMMITTED `found_innocent` step on any claim in the Pariwar. The key claim **F** = the claim of the
+  LATEST such step (`acted_at`, then `step_id`), whatever F's claim state (an `approved` / `settled` F is ⛔ in state `closed` and still
+  counts). EVERY new claim is held, one release per mint. Keyed per Pariwar, as every death lock is.
+- **H2 — Where.** `assertRefileAllowed`, so both mint paths, under the intake key and AFTER the claim door. It returns the LIST of
+  confirmation ids to consume (possibly empty), and each mint consumes all of them in its own transaction.
+- **H3 — The record.** `claim_refile_confirmations` gains `found_step_id` (FK to the step); `closure_id` becomes nullable; CHECK *exactly
+  one of the two*; `one_open_per_claim_uq` is REPLACED by two partial uniques — one open row per claim per arm.
+- **H4 — Which arm a write records.** The writer decides, ⛔ the request, in this order: the claim IS F ⇒ the found arm (`via: 'helpline'`
+  ⇒ `district_admin_only`); else it has a `closed` closures row ⇒ 6.19c's arm unchanged, EVEN IF it also has a found step; else it has a
+  `found_innocent` step ⇒ `not_most_recent`; else `not_closed`. (Refusing every non-F found claim would lock a family out for good: the
+  death's latest closed-for-no-response claim can be an OLDER found claim.)
+- **H5 — Both arms on ONE claim:** an open FOUND-arm release satisfies both (a District Admin satisfies `-254` too); an earlier open
+  helpline confirmation ⛔ satisfies the found arm, ⛔ blocks its release, and is consumed with it. 6.19c's arm accepts an open row of
+  EITHER arm on its claim, including a release recorded while that claim was F. On DIFFERENT claims both are needed; the
+  409 names the found arm's claim first.
+- **H6 — The District Admin's surface.** A release form (note required) in `FraudInvestigationPanel` on F, from the strict response's new
+  `viewer.can_release_hold` (the claim is F AND H7 resolves `via` to `district_admin`; false for a Super Admin)
+  and `refile_hold: { open_confirmation } | null`, posting to the existing confirmation route. Reached by the
+  claim id the helpline passes on.
+- **H7 — Role.** On the found arm `resolveRefileScope` resolves the DISTRICT target even for a Pariwar-wide grant, and `via` is
+  `district_admin` if ANY of the actor's `district_admin` grants covers it — else a person holding both roles resolves to `helpline`.
+- **H8 — The wire.** The 409 code is unchanged; the 6.19c arm's `details` stay `{ closed_claim_case_id }`; the found arm adds `reason` —
+  `'member_found_alive'` on the staff routes (helpline intake, override), `'district_admin_check'` on the member route (N9) — and its
+  own message (the shipped one says the family did not respond).
 
 ## Panel questions — ONE non-blocking note at Task 0.3 (WRITTEN from the template by path; BigDev sends)
 
@@ -251,71 +309,104 @@ Each is a gap the ruled words leave; each has a BUILT side that holds go-live (r
   claim (a new hold before money moves — a separate build, row `6-22c`'s territory) — cost: a real family flagged after approval waits for
   the District Admin; a second build. *Built: A. Suggest: B.*
 - **PQ2 — May the person who closed a flag as "the death is real" be the person who flagged it?** (`-480`'s own NOT covered.) ⭐ THE ONE
-  FACT: only a Super Admin can hold both keys today (the helpline operator flags; District Admins never do); the finding already refuses
-  its flagger (`-238` cl. 3's two people). Options: **A** ⛔ — the closer must differ from the flagger, as for a finding (built) — cost: a
-  Super Admin who flagged must leave the close to someone else. **B** anyone with the key — cost: one person could both raise and dismiss a
+  FACT: one person can hold both jobs — a Super Admin, or someone given both the helpline and the District Admin role; and the Panel has
+  also let a District Admin raise a fraud after a real death (`-478` Q4 B, ⛔ built). The finding already refuses its flagger (`-238` cl. 3's two people). Options: **A** ⛔ — the closer must differ from the flagger, as for a finding (built) — cost: whoever
+  flagged must leave the close to someone else; a district with ONE District Admin who also flagged waits for a Super Admin. **B** anyone with the key — cost: one person could both raise and dismiss a
   doubt about a death. *Built: A. Suggest: A.*
-- **PQ3 — How the hold meets a family, and are they told why?** ⭐ THE ONE FACT: the filer may be the person who lied, and the hold is the
-  only thing that stops them locking the member again; as built the claim is ⛔ filed while it is held (⛔ lock on the member) — the family
-  is asked to call the helpline, the District Admin lets it through, and the claim is then filed. Options: **A** no reason given: *"A
-  District Admin must check this claim before it can be filed. Please call the helpline."* (built) — cost: an honest family learns why only
-  by calling. **B** say why: *"… because the member was found alive after an earlier claim."* — cost: tells a possible fraudster the hold's
-  reason. *Built: A. Suggest: A.* (The Hindi of the built line is BigDev's, approved before the note goes — [[user_bigdev_reads_hindi_member_copy]].)
+- **PQ3 — How the hold meets a family.** Two parts.
+  **(a) Is the filing refused, or kept waiting?** You ruled that the new claim *"is held at filing until a District Admin lets it through"*.
+  ⭐ THE ONE FACT: as built nothing is stored — the family is asked to call the helpline, the helpline passes it to the District Admin, and
+  after the release the family files AGAIN. Options: **A** refused, then filed again (built) — cost: nobody is notified; a family that does
+  not call waits for ever, and files twice; a wrong filer who files first uses up the release. **B** the filing is kept and goes in by
+  itself when the District Admin lets it through, who sees it on a list — cost: a second build, and the family's contact details must be
+  taken at the held filing. *Built: A. Suggest: A* — because the family must speak to a person either way.
+  **(b) Are they told why?** ⭐ THE ONE FACT: the filer may be the person who lied. Options: **A** no reason: *"A District Admin must check
+  this claim before it can be filed. Please call the helpline."* (built) — cost: an honest family learns why only by calling. **B** say
+  why: *"… because the member was found alive after an earlier claim."* — cost: tells a possible fraudster the hold's reason. *Built: A.
+  Suggest: A.* (The Hindi of the built line is BigDev's, approved before the note goes — [[user_bigdev_reads_hindi_member_copy]].)
+- **PQ4 — A flag closed as "the death is real" by mistake: can it be put right?** ⭐ THE ONE FACT: if the member is in fact alive, that claim
+  can ⛔ be flagged again and ⛔ finding can be recorded on it, and only an innocent finding on EVERY claim naming them unlocks a member —
+  so the living member stays locked for ever. The cost the Panel accepted (`-480` F1 A) named only that *"a false claim"* gets through.
+  Options: **A** nothing more (as built) — cost: that member has no way back. **B** a District Admin (⛔ the one who closed it) may still
+  record a finding after such a close — cost: a family told nothing is wrong can later have its claim closed; a small second build;
+  and it would change your answer of 21 November (F1 A), under which the investigation ends when the flag is closed.
+  *Built: A. Suggest: B.* Holds go-live of the close (roster Row 47 (b)). (Build note: a ruling of B amends `-480` F1 A by name and
+  replaces N3's one-end index.)
 
 ## Acceptance Criteria
 
-1. **The wait, at all six sites (Q7 A / F1 A).** With an OPEN flag (N1) on a claim, each of the six approval writers refuses an `approved`
+1. **The wait, at all seven approval acts (Q7 A / F1 A).** With an OPEN flag (N1) on a claim, each of the six gate callers AND `resolveEscalation` refuses an `approved`
    outcome with 409 `<prefix>.fraud_flag_closure_required` `{ reason: 'flag_open' }` (mapped in all four handlers — ⛔ 500), at both
-   `district_admin` and `final` steps and on the `-251` waived approve; a DENIAL / refusal at each site is ⛔ gated. The 6.22 test *"PQ7
-   (built C)"* is FLIPPED to assert the refusal at both steps, and RENAMED *"PQ7 (ruled A)"*. Order: after the membership check, before the
+   `district_admin` and `final` steps and on the `-251` waived approve; a DENIAL / refusal at each site is ⛔ gated. The 6.22 PQ7 tests — the
+   domain leg AND its HTTP twin (G5) — are FLIPPED to assert the refusal at both steps, and RENAMED *"PQ7 (ruled A)"*. An escalation
+   refused by the flag writes nothing (the escalated row stays live). Order: after the membership check, before the
    final-only conjuncts (an existing earlier refusal keeps its code — a claim missing a certificate AND flagged answers the certificate
    first; one order leg).
 2. **The wait ends.** After `death_confirmed` the claim passes the conjunct and approves through every other conjunct unchanged (one
    leg at P1, one at a final site). After `found_innocent` / `found_guilty` the flag is ⛔ open (a pure-function leg — such a claim is
    closed by its finding, so it never reaches approval). A claim with ⛔ flag is unaffected (existing approval specs pass UNEDITED).
-3. **The commit (DL1 A).** A claim flagged at `state_trustee_approved` is skipped by the commit with `fraud_flag_open` (and so by the
-   pending preview); after the close it commits. A race leg: a flag and an approval of one claim, concurrently — whichever commits first,
+3. **The commit (DL1 A).** A claim flagged at `state_trustee_approved` is skipped by the commit with `fraud_flag_open` (and by
+   the pending preview — which runs only while a disaster window is active, so its leg seeds one); after the close it commits. A race leg: a flag and an approval of one claim, concurrently — whichever commits first,
    the other sees it (G2); ⛔ an approved claim with a flag recorded before the approval's read.
 4. **The close (F1 A).** `POST …/fraud-investigation/close` (District Admin of the member's district, step-up `fraud_flag_close`, a note)
    on a flagged claim whose certificate is `accepted` and whose ground inspection is complete writes ONE `death_confirmed` step (note
    Tier-1), the `claim.fraud_flag_closed` annotation and the audit, in one tx; the claim's state is unchanged. Each refusal of DL3 is a typed
-   409 (`missing_note` 400) with ⛔ write and a `_rejected` audit; the certificate and inspection refusals read the ONE definitions (G7 — a
-   source pin that the module imports them, ⛔ re-implements). Idempotent replay by step id + actor.
+   409 (`missing_note` 400) with ⛔ write and a `_rejected` audit; `closer_is_flagger` is driven by ONE person holding both roles; the certificate and inspection refusals read the ONE definitions (G7 — a
+   source pin that the module imports them, ⛔ re-implements). A member with ⛔ posted district: 403 for the District Admin AND the Super
+   Admin (one leg — G9, `6.22f-D4`). Idempotent replay by step id + actor.
+   By claim state — the close is allowed in EVERY state when the preconditions hold, and changes none:
+
+   | Claim state | Close | Leg |
+   |---|---|---|
+   | before the review window | refused until the certificate is accepted and the inspection complete | one |
+   | the review window | allowed when both hold | one |
+   | `state_trustee_approved` / `approved` / `settled` | allowed while both STILL hold (an inherited visit can vanish after the vote — `commit-recheck.ts`); else refused (`6.22f-D2`) | `approved` |
+   | `denied` / `closed` | allowed if both were recorded; else refused, and the row stays on the work-list (`6.22f-D2`) | `denied`, both ways |
 5. **One end (N3).** A finding after a close → 409 `fraud_investigation.already_closed`; a close after a finding → `already_found`; a
    concurrent close + finding of one claim → exactly one end row (the writers serialise on the row; the DB index is the backstop — a leg
    that inserts both directly as superuser and gets 23505).
 6. **The close is ⛔ a finding (N2).** After `death_confirmed`: ⛔ `claim_nominee_findings` row; `isDeathReportStanding` unchanged; the
    account overlay unchanged; `readClosedMemberAliveBulk` ⛔ counts it (the staff label stays off); `/sahyog`, Sahyog Vivran and In
    Memoriam still list the drive (`ALIVE_FINDING_STEPS` unchanged); the fraud-register reads ignore it. Every G6 reader shows `closed`
-   (⛔ `found`); the work-list drops the claim; the helpline status reads *"Closed — the death was confirmed"* (staff copy).
+   (⛔ `found`); the work-list drops the claim; the helpline status (`helpline.fraud.status.closed`, new —
+   a missing key renders raw) reads *"Closed — the death was confirmed"* (staff copy, approved at Task 0.2).
 7. **The text (Q8 (a) A).** A claim closed by its own fraud finding (innocent OR guilty) gets ONE `claim_suspicion_notices` row, purpose
    `closed_member_alive`, sent to the filer (`readRefusedFilerRecipient`) with the registered `closed_notice` text in the filer's locale;
    ⛔ a second (the UNIQUE); ⛔ row for: a found step on an already-closed claim, a claim closed `held_by` a found-alive claim, an
    `approved` / `settled` claim a finding did not close, a `death_confirmed` close (N5 — one leg each). A config gap holds the row (RB12),
-   ⛔ uses it up. An erased / unresolvable name → `no_target` (existing).
+   ⛔ uses it up. An erased / unresolvable name → `no_target` (existing); so does a claim closed
+   before its contact was recorded (⛔ alarm — stated, accepted). The sweep is driven end to end for the new purpose (⛔ only the selector —
+   the hand list in G12 fails silently), and an unknown purpose is a compile error in the selector and `recheck`.
 8. **The text's words.** The en string sent is byte-identical to the Panel's line plus the helpline number (`closed_notice`); the lockstep
    test and the sixteen-row sheet test pass UNEDITED (⛔ new template — DL5 A). The comments that say a fraud close is *"⛔ Never texted"*
    (`events.ts`, the registry description) are rewritten.
-9. **The hold (Q8 (c) B).** For a member with a committed `found_innocent` step, a new intake at BOTH mint paths (`tryConverge`'s
-   no-candidate branch; `overrideIntakeAttempt`) is refused 409 `claim.refile_requires_confirmation` `{ reason: 'member_found_alive' }` and
-   writes ⛔ claim, ⛔ attempt, ⛔ event (N6 — assert the member's overlay and `isDeathReportStanding` stay released). After a District
-   Admin's confirmation on the found claim, ONE mint passes and consumes it; the NEXT new claim is held again. A convergence onto a standing
-   claim is ⛔ held (no mint). A GUILTY member is ⛔ held (one leg). The 6.19c arm keeps its behaviour and code (`reason:
-   'closed_no_response'`), and a death with BOTH arms needs both confirmations (one leg).
-10. **Only a District Admin lets it through (N7).** `recordRefileConfirmation` on a found-innocent claim: a District Admin of the member's
-    district succeeds (note Tier-1; the CHECK *exactly one of closure / found step*); a helpline operator gets 409
-    `refile_confirmation.district_admin_only` with ⛔ write; a claim neither closed-for-no-response nor found innocent → `not_closed`
-    (existing). Erasure: the new column is handled in `member/anonymize.ts` with the row (the table is already in it — assert the count test).
-11. **What the family and staff see while held (DL7, PQ3 built).** The mobile re-file state shows the found-alive variant (⛔ reason) in
-    both locales through the real `t()`; the routing bit carries the reason; the helpline card and the District Admin's card show DL7's
-    staff lines; the District Admin's Confirm form is the existing one. `pnpm microcopy:check` and `pnpm i18n:check` pass (admin copy
+9. **The hold (Q8 (c) B) — rules H1–H8.** For a member with a committed `found_innocent` step, a new intake is refused 409
+   `claim.refile_requires_confirmation` and writes ⛔ claim, ⛔ attempt, ⛔ event (N6 — assert the member's overlay and `isDeathReportStanding`
+   stay released), at BOTH mint paths. The override leg needs a non-`closed` against-claim, e.g. an `approved` found one (a `closed` one is refused
+   earlier by `IntakeOverrideAgainstClosedClaimError`) and a member who passes the door; its attempt stays `pending`. After a release on F
+   ONE mint passes and consumes it; the NEXT is held again. A convergence onto a standing claim is ⛔ held. A member with ONLY guilty findings is ⛔ held. The
+   6.19c arm keeps its behaviour, code and exact `details`. Both arms: on ONE claim a single release passes, also with an older open helpline
+   confirmation present (H5); on two claims both are needed — incl. F = the later-found claim while an OLDER found claim is the
+   latest closed-for-no-response one: its helpline confirmation is still recordable, and the family can file (H4). The race, both orders: finding first ⇒ the waiting intake is REFUSED (the
+   flipped 6.22 leg); intake first ⇒ it mints, and the finding still releases only its own claim. Wire: the member route's body contains
+   ⛔ `member_found_alive` anywhere (N9); the staff routes' does.
+10. **Only a District Admin lets it through (N7, H4, H6, H7).** The release is done from the District Admin's panel (H6) and by a person
+    holding BOTH roles; a helpline-only operator gets 409 `refile_confirmation.district_admin_only`, a Super Admin 403
+    `role_not_recordable`, each with ⛔ write; a claim neither closed-for-no-response nor found innocent → `not_closed`; an older found claim with ⛔ `closed` closures row
+    → `not_most_recent`. The DB refuses a row with both or neither key. **Erasure:** a found-innocent member who later leaves and is erased
+    has every such note replaced by the sentinel (an RTBF leg as `twt_app`, so a missing GRANT fails it).
+11. **What the family and staff see while held (DL7, PQ3 built).** The app shows the held variant (own title and body, ⛔ reason) in both
+    locales through the real `t()`, reached ONLY from the wizard's 409 `details.reason` — ⛔ change to the certificate-status GET (G14); a
+    phone still holding the closed claim keeps the shipped "please call the helpline" screen, and its family files through the helpline.
+    The helpline card is text with the claim id and ⛔ form; the District Admin's panel has the release form (H6). `pnpm microcopy:check` and `pnpm i18n:check` pass (admin copy
     avoids the bare word "report" — 6.22 TR16).
 12. **The staff label stays true.** *"Closed — the member was found alive"* appears exactly where it does today; ⛔ on a `death_confirmed`
     claim (AC6).
 13. **The helpdesk sentence (DL8).** The line reads as approved; both pinning tests updated; ⛔ other helpdesk line changes.
 14. **Gates and pins.** `approval-warnings.test.ts`' transitive leaf scan includes the new module (N8); a source pin that
-    `assertClaimApprovable` calls it once; the contracts lockstep (`FraudInvestigationStepKind`), the error-code set test, the audit-type
-    list, the event count (`dpdpa-consent-events.test.ts` 41 → 42) and the RLS regression spec (the new CHECK arm, the new index, an unknown
+    `assertClaimApprovable` calls it once; `resolveEscalation` calls the assert (source pin); the contracts lockstep (`FraudInvestigationStepKind`), the error-code set test, the audit-type
+    list, the event count (`dpdpa-consent-events.test.ts` 41 → 42) and the frozen vocabulary (a `STORY_6_22F_CLAIM_EVENTS`
+    literal in `nominee-name-check-events.test.ts`), `VERIFIER_CONSOLE_MAX_READS` 36 → 37 at its four pins, the two no-decision fences (TR12) and the RLS regression spec (the new CHECK arm, the new index, an unknown
     step still refused) updated; the "gates nothing" doc lines (G5) rewritten. `pnpm typecheck` (every package — tests included,
     [[feedback_typecheck_after_writing_tests]]), `turbo lint`, `turbo test`, `pnpm microcopy:test` and `ci:local` green before the PR
     ([[feedback_run_turbo_lint_and_test_before_pr]]).
@@ -323,15 +414,15 @@ Each is a gap the ruled words leave; each has a BUILT side that holds go-live (r
 ## Tasks / Subtasks
 
 - [ ] **Task 0 — Governance FIRST, no code** ([[feedback_governance_commits_precede_implementation]])
-  - [ ] 0.1 Preflight: `git fetch origin`; `2abf09699` is an ancestor of HEAD; `git diff --name-only 2abf09699 origin/main -- apps packages
-        scripts` and `git log 2abf09699..origin/main -- .decision-log.md _bmad-output docs/launch-gate-inventory` read (re-trace any G
+  - [ ] 0.1 Preflight: `git fetch origin`; `2cbb938de` is an ancestor of HEAD; `git diff --name-only 2cbb938de origin/main -- apps packages
+        scripts` and `git log 2cbb938de..origin/main -- .decision-log.md _bmad-output docs/launch-gate-inventory` read (re-trace any G
         whose file moved, by FUNCTION); grep `.decision-log.md` entries NEWER than `-480` for `Q7`, `Q8`, `F1`, `fraud flag`, `re-fil`
         ([[feedback_check_later_rulings_before_calling_unruled]]); re-read every NUMBER live across branches AND worktrees;
         `ListAgents` + `git branch --show-current` before EVERY commit. Re-read the Niyamavali (record the sha).
-  - [ ] 0.2 BigDev answers DL0–DL9 (verbatim) and approves, word for word: DL7's family line (en + the Hindi drafted here), the
-        `closed_notice` Hindi as registered (G12 — DL5 A), DL4's two staff lines, DL7's two staff lines and DL8's sentence. AMEND this
+  - [ ] 0.2 BigDev answers DL0–DL9 (verbatim) and approves, word for word: DL7's family title and body (en + the Hindi drafted here), AC6's helpline status, the
+        `closed_notice` Hindi as registered (G12 — DL5 A), DL4's two staff lines, DL7's staff lines and button, and DL8's sentence. AMEND this
         story to the answers (every DL, AC, Task and Policy sentence that states a proposed option).
-  - [ ] 0.3 The Panel note (PQ1–PQ3) WRITTEN from `_bmad-output/planning-artifacts/trustee-panel-routing-note-TEMPLATE.md` (by path —
+  - [ ] 0.3 The Panel note (PQ1–PQ4) WRITTEN from `_bmad-output/planning-artifacts/trustee-panel-routing-note-TEMPLATE.md` (by path —
         §0 first, THE ONE FACT, options with an honest cost on every option, evidence LAST); status WRITTEN, ⛔ sent; committed ALONE. The
         SENT line is BigDev's act ([[feedback_shown_to_panel_means_sent]]). When ruled: a Trustee-ratified entry, the note's ruling block,
         then amend this story before the code that depends on it lands.
@@ -340,51 +431,80 @@ Each is a gap the ruled words leave; each has a BUILT side that holds go-live (r
         Stage in the scratchpad; anchor the insert on `^### Decision` ([[project_decision_log_writes_user_inserted]]); verify additive-only;
         committed ALONE.
   - [ ] 0.5 Records, each dated: roster Row 47 — (a) "helpdesk sentence + `-147` re-read: BUILDING by `6-22f`", (b) "BUILDING; PQ1 open —
-        Consequence 1 unmet for a claim flagged after approval until ruled", (c) "BUILDING (text + hold); PQ3 open"; `deferred-work.md` —
+        Consequence 1 unmet for a claim flagged after approval until ruled; PQ2, PQ4 open for the close", (c) "BUILDING (text + hold); PQ3
+        open"; Row 22 — the found-alive close is a FOURTH use of these texts, outside its counsel question and privacy-policy purpose until
+        added; Row 23 — the `closed_notice` Hindi review now covers this use too; DLT sheet rows 9 / 10 — the use column gains "and a claim
+        closed by a fraud finding (`-477` Q8 (a) A)" (⛔ text or id change); `deferred-work.md` —
         the 6.22 Q7 and Q8 items "BUILDING by 6.22f", and a NEW item `6.22f-D1` *"a flag closed as 'the death is real' can never be raised
-        again on that claim (one flag per claim, 0197) — a later doubt has no route"* (owner BigDev; trigger a staff report or a Panel
-        question); the `epics.md` entry for Story 6.22f (the 6.22d precedent — placement deliberate, Epic 6 retrospective `done`, ⛔
+        again on that claim (one flag per claim, 0197) — a later doubt has no route"* — and a living member so closed stays locked — (owner the Panel; trigger PQ4's ruling); `6.22f-D2` *"a flag on a denied, closed, approved or settled claim
+        without an accepted certificate and a complete inspection cannot be closed as real unless a reversal re-opens the window; it stays on
+        the work-list"* (owner BigDev;
+        trigger the first such row); `6.22f-D3` *"any earlier fraud close would be texted on the first configured sweep — the selector has ⛔ start
+        date"* (safe while Row 47 bars production steps; trigger Row 47's closure); `6.22f-D4` *"a flag on a member with no posted district can be neither found nor closed, and is not on the
+        work-list"* (owner BigDev; trigger the first such flag); the `epics.md` entry for Story 6.22f (the 6.22d precedent — placement deliberate, Epic 6 retrospective `done`, ⛔
         "correct" it).
 - [ ] **Task 1 — The step and the close (DL2, DL3; AC4–AC6)**
   - [ ] 1.1 Migration (next free number, READ LIVE; hand-written; journal entry — [[project_sibling_migration_when_order_shared_db]] if a
         sibling lands first): re-add `…_step_check` and `…_coherence_check` with `death_confirmed`; add `one_end_per_claim_uq`. ⛔ edit 0197.
-  - [ ] 1.2 TS schema tuple, `listFraudInvestigationSteps` order map, RLS regression spec cases.
+  - [ ] 1.2 TS schema tuple, `listFraudInvestigationSteps` order map, RLS regression spec cases (run its existing `one_finding_per_claim_uq` leg:
+        the new index overlaps it).
   - [ ] 1.3 `closeFraudFlagAsDeathConfirmed` in `fraud-investigation-persist.ts` (DL3's refusals; row lock only; replay); `already_closed`
-        in `recordFraudFinding`; error reasons in `errors.ts`; the event (payload schema, `CLAIM_EVENT_TYPES`, schema map, registry).
+        in `recordFraudFinding`; error reasons in `errors.ts`; the event (payload schema, `CLAIM_EVENT_TYPES`, schema map, registry, an
+        explicit identity case in `state.ts`).
   - [ ] 1.4 The ONE open-flag leaf `claim/fraud-flag-approval.ts` (N1) and every G6 reader moved onto it (status `none | flagged |
         found | closed`).
-  - [ ] 1.5 Route + handler + step-up context + audit types + contracts (request/response, error codes) + `translateFraudRefusal`.
+  - [ ] 1.5 Route + handler + step-up context + audit types + contracts (request/response, error codes) + `translateFraudRefusal`. The strict
+        `FraudInvestigationResponse.viewer` gains `can_close_flag` (holds the key here, the flag is open, ⛔ the flagger — independent of the next field, so the
+        disabled button still shows its reason) and `close_blocked: 'certificate_not_accepted' | 'inspection_not_complete' |
+        null`, judged on the server. Add the new audit types to the hand list in `audit-log-sink.test.ts` (it does ⛔ go red).
   - [ ] 1.6 Admin: `FraudInvestigationPanel.tsx` — a "Confirm the death is real" action for the District Admin, shown only while the flag is
-        open; disabled with the reason when the certificate is not accepted or the inspection not complete (from the packet); step-up via
-        the shared `StepUpPanel.tsx`; the helpline status line; the work-list. Component tests (each refusal mapped to copy, focus rules as
+        open; disabled with the reason from `viewer.close_blocked` (⛔ the console's `certificateAccepted`, which also requires a
+        non-stale determination — F1 asks only for `accepted`); step-up via
+        the shared `StepUpPanel.tsx`; the helpline status line; the work-list. Re-word the staff lines that name a finding as the
+        only end (`helpline-claims/i18n-en.ts` "then confirms the member is alive…", `claim-verification/i18n-en.ts` "Open one to record the
+        finding", `workList.empty`, `youFlagged`); every new code needs words in the CLOSE form, and `fraud-investigation.test.tsx` *"EVERY code
+        the contract lists has words in the finding form"* gets an explicit close-only list. Component tests (each refusal mapped to copy, focus rules as
         6.22's panel).
 - [ ] **Task 2 — The wait (DL1, DL4; AC1–AC3)**
-  - [ ] 2.1 `assertNoOpenFraudFlagForApproval` in `assertClaimApprovable` (N4 position); `FraudFlagOpenError`; the four mappers; one
+  - [ ] 2.1 `assertNoOpenFraudFlagForApproval` in `assertClaimApprovable` (N4 position) and in `resolveEscalation` (`approved` only; correct the
+        "⛔ No approval gate runs here" comment and the gate's own doc-block); `FraudFlagOpenError`; the four mappers; one
         message module; the `COMMIT_RECHECK_SKIPS` value and its re-check arm.
-  - [ ] 2.2 Flip and rename the 6.22 PQ7 test; one leg per site (copy `membership-check-approval.spec.ts`' six-site shape) + the waived
+  - [ ] 2.2 Flip and rename BOTH 6.22 PQ7 tests; one leg per site (copy `membership-check-approval.spec.ts`' six-site shape) + the
+        escalation + the waived
         approve + the order leg + the commit leg + the race leg.
-  - [ ] 2.3 DL4: the bulk `fraud_flag` read; contract field on the verifier-console packet and the pending / R9 / closure read models;
-        P1's `canApprove` / `approveBlockedReason`; the history line on the five final surfaces; tests per surface (a negative leg first
+  - [ ] 2.3 DL4: the bulk `fraud_flag` read; contract field on the packet and in `cycle-freeze.ts`, `r9-voting.ts`, `correction-closure.ts` (both closure
+        shapes; the second is assembled in `claims.correction-escalation.handlers.ts`); fixtures of each gain the field;
+        P1's `canApprove` / `approveBlockedReason`; the history line on `PendingCaseCard.tsx`, `R9CasePanel.tsx`,
+        `EscalationPanel.tsx`, `PariwarClosureStrip.tsx`; the new 409's words in `nominee-errors.ts` with an `endsWith` arm in
+        `CycleFreezePage.tsx` and `R9CasePanel.tsx` and the `verifier_decision.*` arm in `VerifierConsoleRoute.tsx` (⛔ arm ⇒ the raw code shows);
+        an `available: false` leg per surface; tests per surface (a negative leg first
         waits for the data — [[feedback_story_validate_footguns]] #91 (a)).
 - [ ] **Task 3 — The text (DL5; AC7–AC8)**
-  - [ ] 3.1 Migration: the purpose CHECK; schema tuple; the detail grammar.
-  - [ ] 3.2 The selector arm (ONE fragment), the locked re-check in `beginSuspicionNotice`, `MESSAGE_OF` → `closed_notice`.
-  - [ ] 3.3 Rewrite the *"⛔ Never texted"* comments (G10, G12). Legs per N5 shape, the config-gap hold, once-ever, the guilty arm.
+  - [ ] 3.1 Migration: the purpose CHECK and both detail CHECKs; schema tuple; the detail grammar.
+  - [ ] 3.2 The selector arm (ONE fragment), the locked re-check in `beginSuspicionNotice`, `MESSAGE_OF` → `closed_notice`,
+        `LOCALES_OF`, `SUSPICION_NOTICE_SWEEP_PURPOSES`; explicit arms + `never`; its own closing-event read (⛔ `readClosingEvent`).
+  - [ ] 3.3 Rewrite the *"⛔ Never texted"* comments (G10, G12) and widen `$comment.suspicion_sms` / `$comment.closed` (en, hi) to name this use. Legs per N5 shape, the config-gap hold, once-ever, the guilty arm.
 - [ ] **Task 4 — The hold (DL6, DL7; AC9–AC11)**
-  - [ ] 4.1 Migration: `found_step_id` + nullable `closure_id` + the one-of CHECK; schema; `member/anonymize.ts` / count test.
-  - [ ] 4.2 `refile-guard.ts`: the found-alive arm in `readRefileGuard` / `assertRefileAllowed` / `readRefileRequiresConfirmation` (key on
-        the STEP table — N8); the error's `reason`; `recordRefileConfirmation`'s arm and `district_admin_only`.
-  - [ ] 4.3 API: the reason on the 409 `details`; the confirmation route's new refusal; contracts.
-  - [ ] 4.4 Admin: `RefileConfirmationCard.tsx` + `HelplineClaimPage.tsx` copy by reason. Mobile: the found-alive variant in
-        `refile-helpline-copy.ts` and its state, keys in `packages/i18n` en + hi (approved words only), the real-`t()` leg.
-  - [ ] 4.5 Legs per AC9–AC10, both mint paths, the N6 "nothing locked" assertions, the 6.19c arm unchanged.
+  - [ ] 4.1 Migration (H3): `found_step_id`, nullable `closure_id`, the one-of CHECK, the two partial uniques, `GRANT UPDATE
+        (note_ciphertext)` to `twt_app`; schema. `member/anonymize.ts`: ONE statement keyed on `deceased_member_id`, outside the has-claims
+        block; pins — `rtbf-anonymize.test.ts` 39 → 40, 35 → 36 and the distinct-table set 36 → 37 (add the table to the expected list), `claim-correction-closure-policy-regression.spec.ts`' frozen list (drop
+        `note_ciphertext`, add `found_step_id`).
+  - [ ] 4.2 `refile-guard.ts`: H1, H2 (the list), H4, H5; key on the STEP table (N8); `icp.ts` — both mints consume the list. ⛔ Change to
+        `readRefileRequiresConfirmation`'s 6.19c answer (G14); rewrite the file header's "re-files freely".
+  - [ ] 4.3 API: H7 in `resolveRefileScope` / the handler; H8 at the three mint handlers (a `revealRefusalReason`-style option, true on staff
+        routes only); `district_admin_only`; `viewer.can_release_hold` + `refile_hold`; contracts.
+  - [ ] 4.4 Admin: the release form in `FraudInvestigationPanel.tsx` (confirm that a District Admin can open F by id when it is `closed`); the
+        helpline card by reason, text only on this arm. Mobile: the wizard's 409 branch in `relationship.tsx` reads `details.reason` and opens
+        `refile-helpline` with a variant param (confirm the mobile `ApiError` exposes `details`; `refile-copy-resolves.test.ts` pins the literal
+        route call); keys in `packages/i18n` en + hi (approved words only); the real-`t()` leg.
+  - [ ] 4.5 Legs per AC9–AC11, incl. the N6 "nothing locked" assertions and the 6.19c specs unchanged.
 - [ ] **Task 5 — The helpdesk sentence (DL8; AC13)** — the line and its two tests.
 - [ ] **Task 6 — Verify (AC14)** — typecheck all packages; `turbo lint` + `turbo test`; `pnpm microcopy:check`, `pnpm i18n:check`,
       `pnpm microcopy:test`; `ci:local`. A real-browser pass of the close and the console wait, OR recorded UN-ATTESTED
       ([[feedback_record_unattested_no_backfill]]; [[project_agent_chrome_cannot_reach_localhost]]). Say "proven RED" only for legs actually
       mutated ([[feedback_say_proven_red_only_for_legs_actually_mutated]]).
 - [ ] **Task 7 — Landing records** — Row 47 dated lines (each leg BUILT, ⛔ MET until the PQs are ruled and the Hindi approved); the
-      `deferred-work.md` 6.22 Q7 / Q8 items "Closed by 6.22f" for what is built, PQ1 named "Not addressed"
+      `deferred-work.md` 6.22 Q7 / Q8 items "Closed by 6.22f" for what is built, PQ1 and PQ4 named "Not addressed"
       ([[feedback_closure_language_precision]]); the ledger.
 
 ## Dev Notes
@@ -408,7 +528,7 @@ Each is a gap the ruled words leave; each has a BUILT side that holds go-live (r
   as the behaviour (a reader trusting them would undo the gate).
 - **TR7 — The hold keys on a COMMITTED step.** Read it under the intake lock the mint already holds (the finding writer takes the same
   intake key first — G10), so a finding committing during an intake is either seen or not, never half. The 6.22 concurrency spec's
-  "racing intake MINTS" leg stays true and must pass unedited.
+  "racing intake … MINTS" leg goes RED by design — flip it (AC9), ⛔ weaken the guard to keep it green.
 - **TR8 — `closure_id` nullable is a schema loosening.** Every reader of `claim_refile_confirmations.closureId` (grep) must handle NULL;
   6.19c's arm still requires a closure row; the CHECK makes exactly one key non-null.
 - **TR9 — RLS masks the tenant predicate** (6.22 TR4, [[feedback_story_validate_footguns]] #83 (b)): run the cross-Pariwar legs of the
@@ -417,7 +537,9 @@ Each is a gap the ruled words leave; each has a BUILT side that holds go-live (r
   six tone regexes over every new label ([[project_microcopy_gate_scans_admin_code]]; #88 (c)).
 - **TR11 — Response schemas are PARSED** (`serializerCompiler`): a new contracts enum value must be in every OUTPUT schema that can carry
   it, or a stored `death_confirmed` 500s the read ([[feedback_story_validate_footguns]] #29 (a)).
-- **TR12 — Existing tests that pin what this story flips** (#90 (b)): the 6.22 PQ7 leg; the helpdesk string ×2; the 6.19c guard specs
+- **TR12 — Existing tests that pin what this story flips** (#90 (b)): both 6.22 PQ7 legs; the racing-intake leg (TR7); the pins in AC14 and
+  Task 4.1; ⚠ two that stay GREEN while blind — `claim-suspicion-notice-no-decision.test.ts` and `claim-suspicion-staff-email-no-decision.test.ts`
+  list every fraud writer by name: add `closeFraudFlagAsDeathConfirmed` with a positive-control plant; the helpdesk string ×2; the 6.19c guard specs
   that assert a `closed`-state claim "re-files freely" (they stay true for a NON-fraud close — re-read each); any `toHaveLength` over
   `SUSPICION_NOTICE_PURPOSES` / `FRAUD_INVESTIGATION_STEPS` / `COMMIT_RECHECK_SKIPS`. Grep `tests/` for each value you change.
 
@@ -425,11 +547,12 @@ Each is a gap the ruled words leave; each has a BUILT side that holds go-live (r
 
 Domain integration specs beside 6.22's (`packages/domain/tests/integration/claim/`), API route specs
 (`apps/api/tests/integration/claims/`), jobs tests (`apps/jobs/tests/`), admin component tests (`apps/admin/tests/`), mobile unit tests.
-Each PQ's built side has ONE test named for it (`PQ1 (built A) …`, `PQ2 (built A) …`, `PQ3 (built A) …`) so a ruling visibly flips it.
+Each PQ's built side has ONE test named for it (`PQ1 (built A) …`, `PQ2 (built A) …`, `PQ3 (a) (built A) …`, `PQ3 (b) (built A) …`, `PQ4 (built A) …`) so a ruling visibly flips it.
 
 ### What this story does not do
 
-It does not stop payment of a claim already approved when flagged (PQ1 — unruled); does not change who may flag, the finding, its proof
+It does not stop payment of a claim already approved when flagged (PQ1 — unruled); does not reopen a flag closed as "the death is real"
+(PQ4 — unruled); does not store or announce a held filing (PQ3 (a)); does not change who may flag, the finding, its proof
 of life, the release or the guilty arm; does not add a second flag to a claim; does not text anyone on a `death_confirmed` close, a
 convergence close or any non-fraud close; does not register a new DLT template (DL5 A); does not hold a guilty member's later report; does
 not build the ban, the identifier set, filer bans or deletion (`6-22d` / `6-22e`); does not touch `isDeathReportStanding`.
@@ -437,12 +560,12 @@ not build the ban, the identifier set, filer bans or deletion (`6-22d` / `6-22e`
 ### Project Structure Notes
 
 - Domain: `packages/domain/src/claim/{fraud-flag-approval.ts (new), fraud-investigation-persist.ts, nominee-name-check.ts,
-  commit-recheck.ts, read.ts, errors.ts, events.ts, suspicion-notice.ts, refile-guard.ts, index.ts}`, `schema/
+  state-trustee-decision-persist.ts, commit-recheck.ts, icp.ts, state.ts, read.ts, errors.ts, events.ts, suspicion-notice.ts, refile-guard.ts, index.ts}`, `schema/
   {claim_fraud_investigation_steps.ts, claim_suspicion_notices.ts, claim_correction_closure.ts}`, `member/anonymize.ts`,
   `packages/events/src/registry.ts`; migrations `packages/domain/migrations/` + `meta/_journal.json`.
 - API: `apps/api/src/modules/claims/{claims.fraud-investigation.routes.ts, claims.fraud-investigation.handlers.ts,
   claims.verification-decision.handlers.ts, claims.cycle-freeze.handlers.ts, claims.r9-voting.handlers.ts,
-  claims.correction-closure.handlers.ts, claims.verifier-console.handlers.ts, claims.refile-confirmation.handlers.ts, claims.service.ts}`,
+  claims.correction-closure.handlers.ts, claims.correction-escalation.handlers.ts, claims.convergence.handlers.ts, claims.verifier-console.handlers.ts, claims.refile-confirmation.{routes,handlers}.ts, claims.service.ts}`,
   a new `fraud-flag-closure-required-message.ts`; `apps/api/src/audit/audit-sink.ts`.
 - Contracts: `packages/contracts/src/claims/{fraud-investigation.ts, verifier-console.ts, …read models of DL4, refile …}`.
 - Jobs: `apps/jobs/src/scheduler/claim-suspicion-notices.ts`.
@@ -450,12 +573,12 @@ not build the ban, the identifier set, filer bans or deletion (`6-22d` / `6-22e`
   `routes/VerifierConsoleRoute.tsx`, `modules/cycle-freeze/CycleFreezePage.tsx`, `modules/r9-voting/R9CasePanel.tsx`, the closure
   surfaces, `modules/helpline-claims/{HelplineClaimPage.tsx, i18n-en.ts}`, `modules/correction-closure/RefileConfirmationCard.tsx`,
   `routes/FraudInvestigationsRoute.tsx`, `modules/helpdesk/i18n-en.ts`.
-- Mobile: `apps/mobile/lib/refile-helpline-copy.ts`, `claim-entry-gate.ts`; `packages/i18n/locales/{en,hi}/*.json`.
+- Mobile: `apps/mobile/lib/refile-helpline-copy.ts`, `apps/mobile/app/(claim)/{relationship,refile-helpline}.tsx`; `packages/i18n/locales/{en,hi}/*.json`.
 - ⚠ Epic placement: Epic 6 (the 6.22 / 6.22b / 6.22d precedent — `epic-6-retrospective` stays `done`).
 
 ### Parallel work (checked 2026-12-25)
 
-Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud` (migrations to `0247`, catalog 77), `3-20-designation`
+Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud` (LANDED `2cbb938de`; migrations to `0247`, catalog 77), `3-20-designation`
 (migrations to `0248`, decision `-633`). None touches the claim approval gate, the fraud steps, the suspicion outbox or the re-file guard
 (grep at Task 0.1 again). 11b.6 added `ALIVE_FINDING_STEPS` and the `/sahyog` conjunct — TR2.
 
@@ -468,7 +591,7 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
   `trustee-panel-routing-note-2026-11-21-fraud-register-follow-ups.md` (F1, F6 as put).
 - Stories: `6-22-…` (TR2–TR4, TR16, the panel and routes), `6-22d-…` (format, DL8's door), `6-24b` (the outbox), `6-19c` (the guard),
   `6-26a` / `6-39` (the conjunct precedent), `6-21a` (the certificate status), `6-38` (the helpdesk sentence).
-- Roster: Row 47 (a)–(c). DLT sheet: `docs/launch-gate-inventory/dlt-template-requests-6-19.md` (rows 9 / 10).
+- Roster: Row 47 (a)–(c), Rows 22 and 23. DLT sheet: `docs/launch-gate-inventory/dlt-template-requests-6-19.md` (rows 9 / 10).
 
 ## Dev Agent Record
 
@@ -480,6 +603,8 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
 
 - 2026-12-25 — Ultimate context engine analysis completed — comprehensive developer guide created (`bmad-create-story 6.22f`, v1.0).
   DL0–DL9 PROPOSED; PQ1–PQ3 to be written at Task 0.3. Nothing built.
+- 2026-12-25 — validated (v1.1): two read-only verifiers plus the author's own trace; static reading, ⛔ tests run. BigDev: *"all"* (the 21
+  findings). DL0–DL9 stay PROPOSED; PQ1–PQ4 to be written at Task 0.3. Nothing built.
 
 ### File List
 
@@ -488,3 +613,4 @@ Peer worktrees: `11b-6-in-memoriam-roll` (landed), `13-6-field-worker-anti-fraud
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-25 | Created by `bmad-create-story 6.22f` at `2abf09699` in its own worktree; row `backlog` → `ready-for-dev`. |
+| 1.1 | 2026-12-25 | Validated; rebased onto `2cbb938de`; 21 findings applied (BigDev: *"all"*). Critical, all in the hold: a District Admin release form (none existed), both arms on one claim, the racing-intake test flips, confirmation notes scrubbed at erasure ⇒ DL6 restated as rules H1–H8. Added: the escalation approval as a seventh gated act (DL1, N4), N9 (the hold's reason is staff-only), the close by claim state, `available: false` on the approvers' flag line, the text's silent hand list, PQ3 split in two, PQ4 (a wrong "death is real" close), a fresh review of this pass's own diff (11 findings, all applied — H4 / H5 had locked a family out), PQ2's fact corrected, Rows 22 / 23 and the DLT sheet, the unnamed tests and files. |

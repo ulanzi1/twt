@@ -139,6 +139,12 @@ export interface MatchPoolInput {
    * entry is `entry_already_claimed`, never a second confirmation and never silently dropped.
    */
   readonly claimedEntryIds?: ReadonlySet<string>;
+  /**
+   * UTR → member, for every UTR that already backs a LIVE confirmation in this cycle (Story 7.12, DL11): from a prior run, or from an
+   * earlier pool of this one. `claimedEntryIds` alone is ⛔ not enough — an entry id contains the row number, so the same deposit has a
+   * different id in a later, overlapping statement. One UTR backs one member's confirmation: anyone else is `entry_already_claimed`.
+   */
+  readonly confirmedUtrs?: ReadonlyMap<string, string>;
 }
 
 /** A confirmed contribution (a full match). The worker appends `contribution.confirmed` from this. */
@@ -234,6 +240,8 @@ export function matchPool(input: MatchPoolInput): MatchPoolResult {
   // attestation (in canonical sort order) to resolve to a given entry wins deterministically; any later
   // attestation resolving to the same entry is `entry_already_claimed`, never a second confirmation.
   const claimed = new Set(input.claimedEntryIds ?? []);
+  // The same rule by UTR (Story 7.12, DL11) — see `MatchPoolInput.confirmedUtrs`.
+  const utrOwner = new Map(input.confirmedUtrs ?? []);
 
   for (const att of attestations) {
     const base = {
@@ -263,7 +271,8 @@ export function matchPool(input: MatchPoolInput): MatchPoolResult {
     // Exclusivity — one physical deposit backs exactly one confirmation, ever. A second attestation (a
     // duplicate/forwarded UTR across members, or a duplicate CSV row) resolving to an already-claimed entry
     // is found-and-rejected, not a second confirmation and not a silent drop.
-    if (claimed.has(entry.entryId)) {
+    const owner = utrOwner.get(att.utr);
+    if (claimed.has(entry.entryId) || (owner !== undefined && owner !== att.memberId)) {
       mismatches.push({ ...base, reason: 'entry_already_claimed', entryId: entry.entryId });
       continue;
     }
@@ -302,6 +311,7 @@ export function matchPool(input: MatchPoolInput): MatchPoolResult {
     // (c) FULL MATCH. The sender-VPA arm is defense-in-depth only (Decision D3 — never blocks). Claim the
     //     entry so no later attestation in this run can bind to it again.
     claimed.add(entry.entryId);
+    utrOwner.set(att.utr, att.memberId);
     confirmations.push({ ...base, entryId: entry.entryId, senderVpaCheck: SENDER_VPA_CHECK_UNAVAILABLE });
   }
 

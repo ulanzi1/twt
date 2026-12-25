@@ -8,20 +8,28 @@
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
+import { istDateOf } from '../cycle-calendar/holiday-resolver.js';
 import type { Db } from '../db.js';
 import type { AlertId, ClaimId, CycleFreezeCommitId, PariwarId, PoolId } from '../ids/index.js';
 import { alerts, type AlertLifecycleState } from '../schema/alerts.js';
-import { pools } from '../schema/pools.js';
+import { pools, type PoolLifecycleState } from '../schema/pools.js';
 import { eventsLog } from '../schema/events_log.js';
-import { CONFIRMED_EVENT_TYPE, CONFIRMED_PAYLOAD_MEMBER_KEY, CONFIRMED_PAYLOAD_POOL_KEY } from '../contribution/read.js';
+import {
+  CONFIRMED_EVENT_TYPE,
+  CONFIRMED_PAYLOAD_MEMBER_KEY,
+  CONFIRMED_PAYLOAD_POOL_KEY,
+  REVERSED_CONFIRMED_EVENT_ID_KEY,
+} from '../contribution/read.js';
 import { CONTRIBUTION_MISMATCH_EVENT_TYPE } from '../contribution/history.js';
 import { CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE } from '../contribution/write.js';
 import {
+  RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
 } from './events.js';
 import type { MatcherAttestation } from './matcher.js';
 
-/** The cycle's alert (the contribution-window anchor). The matcher only works LIVE alerts (AC1 cron scope). */
+/** The cycle's alert (the contribution-window anchor). The matcher works `live` and `closed` alerts (Story 7.12, DL3). */
 export interface CycleAlert {
   readonly alertId: AlertId;
   readonly currentState: AlertLifecycleState;
@@ -29,8 +37,8 @@ export interface CycleAlert {
 
 /**
  * Resolve the cycle's alert (1:1 with the cycle via the `alerts_cycle_id_uq` index). `null` when no alert has
- * been minted yet (a cycle whose cycle-open trigger has not run). The worker checks `currentState === 'live'`
- * before doing any matching work — a producer-less/alert-less tick is a cheap no-op (AC1 cron scope note).
+ * been minted yet (a cycle whose cycle-open trigger has not run). The worker checks that `currentState` is `live` or `closed`
+ * before doing any matching work — any other tick is a cheap no-op (AC1 cron scope note).
  */
 export async function getCycleAlert(
   db: Db,
@@ -52,6 +60,8 @@ export interface CyclePool {
   readonly fixedAmount: number;
   /** The pool's canonical identifier — a stable, NON-PII reference the D6 confirmed-notify seam surfaces. */
   readonly poolCanonicalIdentifier: string;
+  /** Story 7.12 — a pool already `settled` gets no new verdict, though its rows still serve wrong-pool detection. */
+  readonly currentState: PoolLifecycleState;
 }
 
 /**
@@ -68,6 +78,7 @@ export async function listCyclePools(
       claimCaseId: pools.claimCaseId,
       fixedAmount: pools.fixedAmount,
       poolCanonicalIdentifier: pools.poolCanonicalIdentifier,
+      currentState: pools.currentState,
     })
     .from(pools)
     .where(and(eq(pools.pariwarId, pariwarId), eq(pools.cycleId, cycleId)))
@@ -77,6 +88,7 @@ export async function listCyclePools(
     claimCaseId: r.claimCaseId,
     fixedAmount: r.fixedAmount,
     poolCanonicalIdentifier: r.poolCanonicalIdentifier,
+    currentState: r.currentState,
   }));
 }
 
@@ -137,6 +149,66 @@ export async function listPoolStatementUploads(
       objectKey: r.objectKey,
       parsed: r.parsed === true,
     });
+  }
+  return out;
+}
+
+/**
+ * The `reconciliation.statement-uploaded` event ids the matcher has FINISHED with, over a set of pools (Story 7.12, DL10) — one
+ * `reconciliation.statement-read` each. A SET, so a duplicate event is harmless. Tenant-scoped.
+ */
+export async function listReadStatementEventIds(
+  db: Db,
+  { pariwarId, poolIds }: { readonly pariwarId: PariwarId; readonly poolIds: readonly PoolId[] },
+): Promise<ReadonlySet<string>> {
+  if (poolIds.length === 0) return new Set();
+  const rows = await db
+    .select({ statementEventId: sql<string | null>`${eventsLog.payload} ->> 'statementEventId'` })
+    .from(eventsLog)
+    .where(
+      and(
+        eq(eventsLog.pariwarId, pariwarId),
+        inArray(eventsLog.streamId, [...poolIds]),
+        eq(eventsLog.eventType, RECONCILIATION_STATEMENT_READ_EVENT_TYPE),
+      ),
+    );
+  const out = new Set<string>();
+  for (const r of rows) if (typeof r.statementEventId === 'string') out.add(r.statementEventId);
+  return out;
+}
+
+/**
+ * The UTRs that back a LIVE confirmation on this alert stream, with the member each belongs to (Story 7.12, DL11). An entry id
+ * contains the row number, so the SAME deposit gets a NEW id in a later, overlapping statement and {@link listConfirmedEntryIds}
+ * cannot see it is the same money; the UTR can. A confirmation walked back by a trustee frees its UTR. Tenant-scoped.
+ */
+export async function listLiveConfirmedUtrs(
+  db: Db,
+  { pariwarId, alertId }: { readonly pariwarId: PariwarId; readonly alertId: AlertId },
+): Promise<ReadonlyMap<string, string>> {
+  const rows = await db
+    .select({
+      eventType: eventsLog.eventType,
+      eventId: eventsLog.eventId,
+      memberId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY}`,
+      utr: sql<string | null>`${eventsLog.payload} ->> 'utr'`,
+      reversedConfirmedEventId: sql<string | null>`${eventsLog.payload} ->> ${REVERSED_CONFIRMED_EVENT_ID_KEY}`,
+    })
+    .from(eventsLog)
+    .where(
+      and(
+        eq(eventsLog.pariwarId, pariwarId),
+        eq(eventsLog.streamId, alertId),
+        inArray(eventsLog.eventType, [CONFIRMED_EVENT_TYPE, RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE]),
+      ),
+    )
+    .orderBy(asc(eventsLog.eventVersion));
+  const reversed = new Set(rows.map((r) => r.reversedConfirmedEventId));
+  const out = new Map<string, string>();
+  for (const r of rows) {
+    if (r.eventType !== CONFIRMED_EVENT_TYPE || reversed.has(r.eventId)) continue;
+    if (typeof r.utr !== 'string' || r.utr.length === 0 || typeof r.memberId !== 'string') continue;
+    if (!out.has(r.utr)) out.set(r.utr, r.memberId);
   }
   return out;
 }
@@ -286,9 +358,9 @@ export async function listConfirmedEntryIds(
 
 /** The AC2 secondary timestamp window, resolved from the alert's OWN lifecycle (no new config). */
 export interface AlertLiveWindow {
-  /** The `alert.live` event's occurredAt (contribution window opened) — undefined if never observed. */
+  /** The INDIAN calendar date (`YYYY-MM-DD`) of `alert.live` — undefined if never observed. */
   readonly startInclusive?: string;
-  /** The `alert.closed` event's occurredAt (contribution window closed) — undefined while still live. */
+  /** The INDIAN calendar date (`YYYY-MM-DD`) of `alert.closed` — undefined while still live. */
   readonly endInclusive?: string;
 }
 
@@ -297,6 +369,9 @@ export interface AlertLiveWindow {
  * `alert.closed`) rather than a new config constant — a deposit must fall within the alert's own live period.
  * An alert still `live` (no `alert.closed` yet) resolves an open-ended window (`endInclusive` undefined —
  * `inWindow` treats an absent bound as unbounded on that side). Tenant-scoped.
+ *
+ * ⭐ Story 7.12 (AC4) — the bounds are INDIAN calendar dates, because the bank prints Indian dates and the matcher compares date with
+ * date. A UTC date is one day behind between 00:00 and 05:29 IST, so a deposit dated the close day itself was refused.
  */
 export async function resolveAlertLiveWindow(
   db: Db,
@@ -315,12 +390,12 @@ export async function resolveAlertLiveWindow(
   let startInclusive: string | undefined;
   let endInclusive: string | undefined;
   for (const r of rows) {
-    const iso = r.occurredAt.toISOString();
-    if (r.eventType === 'alert.live' && (startInclusive === undefined || iso < startInclusive)) {
-      startInclusive = iso;
+    const date = istDateOf(r.occurredAt);
+    if (r.eventType === 'alert.live' && (startInclusive === undefined || date < startInclusive)) {
+      startInclusive = date;
     }
-    if (r.eventType === 'alert.closed' && (endInclusive === undefined || iso > endInclusive)) {
-      endInclusive = iso;
+    if (r.eventType === 'alert.closed' && (endInclusive === undefined || date > endInclusive)) {
+      endInclusive = date;
     }
   }
   return { startInclusive, endInclusive };

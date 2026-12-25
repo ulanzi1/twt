@@ -171,7 +171,7 @@ export const CHILD_RETRY_DELAY_SECONDS = 60;
  *  reminder sweep (09:30 daily) so the three crons don't all fire on the same minute. */
 export const DEFAULT_PENDING_MATCH_RETRY_SWEEP_CRON = '50 * * * *'; // hourly at :50 IST
 
-/** Max reconciling (`live`/`closed`) alerts one pending-match sweep run considers (Story 9.10). Mirrors
+/** Max `live` alerts one pending-match sweep run considers (Story 9.10; `live` only since Story 7.12). Mirrors
  *  the deadline sweep's bound shape, tuned independently — a full batch is ALARMED, never silently capped. */
 export const DEFAULT_PENDING_MATCH_SWEEP_ALERT_LIMIT = 500;
 
@@ -1603,12 +1603,11 @@ export async function runDeadlineReminderSweep(
  * `ORDER BY cycle_id`, bounded + alarmed batch, per-pool try/catch so one pool's failure never costs its
  * siblings.
  *
- * ── Why `live` AND `closed` (unlike the deadline sweep's `live`-only) ─────────────────────────────────
- * A payment attested near the Day-15 close can still be pending-match INTO the reconciliation TAIL
- * (Story 8.9 + the Story 9.4/9.5 matcher runs on live+closed cycles). This mirrors the Story 9.8
- * review-read bound (`live`/`closed`, excluding `settled` done + pre-live) — intentionally duplicated as
- * a literal here rather than extracted to a shared const (each read owns its own tenant/state predicate
- * by convention; see Dev Notes "Reconciliation window").
+ * ── Why `live` ONLY (Story 7.12, DL9 — `2026-12-26-652`) ────────────────────────────────────────────
+ * Until 7.12 this scanned `closed` too, because a payment attested near the Day-15 close can still be pending. It can, and the
+ * matcher now does work closed cycles — but the reminder says "check status or retry", its screen stops working at the close, and
+ * a member who "retries" pays twice. So it ⛔ goes out after the close. Departs, by name, from Story 9.10 and (after the close only)
+ * from `2026-10-23-389` FS1 (d). The cost: a member who paid on Day 15 sees "not confirmed yet" only in their passbook.
  *
  * Per pool: resolve AC-1's pending-match members ({@link contributionDomain.listPendingMatchMembersForPool}),
  * bucket each by tier off `now − oldestUnresolvedAttestedAt` (AC2's thresholds), and `enqueuePoolBatch`
@@ -1628,7 +1627,7 @@ export async function runPendingMatchRetrySweep(
   const { rows } = await deps.pool.query<{ alert_id: string; cycle_id: string; pariwar_id: string }>(
     `SELECT a.alert_id, a.cycle_id, a.pariwar_id
        FROM alerts a
-      WHERE a.current_state IN ('live', 'closed')
+      WHERE a.current_state = 'live'
       ORDER BY a.cycle_id ASC
       LIMIT $1`,
     [limit],

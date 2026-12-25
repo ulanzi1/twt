@@ -645,6 +645,13 @@ export const EVENT_TYPE_REGISTRY = {
       'A member uploaded a payment screenshot from the Story 9.7 <SelfVerifySurface> recovery path. On the ALERT stream (Decision D2); payload poolId + memberId + alertId + objectKey + mismatchReason (nullable — a "Trouble with UTR?" fallback has no live mismatch) + contentType + uploadedAt. PURE EVIDENCE INTAKE (AC4): the Story 9.8 review-queue input; it changes no reconciliation outcome (no auto-confirm, no remap, no matcher re-run). The member stays red/mismatch until the 9.4 matcher or the 9.8 trustee confirms.',
     schema: reconciliation.ReconciliationSelfVerifyScreenshotUploadedPayloadSchema,
   },
+  // ── Story 7.12 — the matcher's "I have finished with this statement" (DL10), on the POOL stream ──────
+  'reconciliation.statement-read': {
+    type: 'reconciliation.statement-read',
+    description:
+      'The matcher has finished with one uploaded statement: fetched, its rows saved, every verdict of the pool written (Story 7.12). On the POOL stream (stream_id = pool_id), one per statement, no member data. Emitter: the reconciliation matcher worker (apps/jobs) via reconciliation.appendStatementRead. A drive settles only after a statement uploaded at or after its close has one.',
+    schema: reconciliation.ReconciliationStatementReadPayloadSchema,
+  },
   // ── Story 9.8 (Decision D1) — the trustee REJECT verdict ─────────────────────────────────────────────
   // The human-triage reject outcome, appended on the ALERT stream (Decision D2). A NEW reconciliation.*
   // type DELIBERATELY (NOT contribution.invalid): a fourth contribution.* type would trip Story 8.10's

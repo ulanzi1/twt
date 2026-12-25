@@ -747,10 +747,11 @@ describe('Story 9.10 AC2/AC5/AC6 — the pending-match retry sweep buckets by ti
 
   const NOW_SWEEP = new Date('2026-08-01T00:00:00.000Z');
 
-  it('scans BOTH live and closed alerts (the reconciliation-tail bound, unlike the live-only deadline sweep)', async () => {
+  it('Story 7.12 (DL9): scans LIVE alerts only — ⛔ "check or retry" after the close, when the screen no longer works', async () => {
     const queryFn = vi.fn().mockResolvedValue({ rows: [] });
     await runPendingMatchRetrySweep(deps({ pool: { query: queryFn } }), { send: vi.fn(), insert: vi.fn() });
-    expect(queryFn.mock.calls[0]![0]).toMatch(/current_state IN \('live', 'closed'\)/);
+    expect(queryFn.mock.calls[0]![0]).toMatch(/current_state = 'live'/);
+    expect(queryFn.mock.calls[0]![0]).not.toMatch(/closed/);
   });
 
   it("an attestation ≥4h old but <24h → enqueues ONLY the soft tier batch", async () => {

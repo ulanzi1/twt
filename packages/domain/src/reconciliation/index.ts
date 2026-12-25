@@ -14,7 +14,7 @@ export * from './events.js';
 // the audit context only, never a relational column (Decision D5). Mirrored in @twt/contracts.
 export * from './review-reason-codes.js';
 // Story 9.3 (Task 2) — the DB-scoped read the upload transport needs: the STAFF-path pool resolver
-// (resolveLivePoolByClaim).
+// (resolveStatementPoolByClaim) + the shared choice of a pool that accepts statements (Story 7.12).
 export * from './read.js';
 // Story 9.4 (Task 1) — the PURE UTR matching engine (`matchPool`): primary UTR match + destination-first
 // secondary + amount (paise units) + the D3 sender-VPA {available:false} seam. Deterministic + order-invariant.
@@ -29,6 +29,9 @@ export * from './matcher-reads.js';
 // appendReconciliationMismatch (red), on the alert stream (D2). NO reversal emitter exists (AC5b — the
 // monotonic invariant is structural; the only un-confirm path is the Story 9.8 trustee compensating event).
 export * from './matcher-write.js';
+// Story 7.12 (DL10) — `reconciliation.statement-read`: the matcher has finished with a statement. ⛔ In matcher-write.ts, which exports
+// exactly the two verdict emitters.
+export * from './statement-read-write.js';
 // Story 9.7 (Task 3) — the self-verify screenshot-upload evidence WRITE primitive
 // (appendSelfVerifyScreenshotUploaded), on the alert stream (D2). PURE EVIDENCE INTAKE (AC4): it emits
 // no verdict, remaps nothing, and triggers no matcher run. Kept out of matcher-write.ts so the 9.4

@@ -1,0 +1,48 @@
+// Every cycle whose alert is `closed` but not yet `settled`, a page at a time — Story 7.12 (AC4, AC5). Shared by the matcher's
+// recovery sweep and the settle sweep.
+//
+// ⭐ WHY IT PAGES INSTEAD OF CAPPING. A drive whose family never uploads another statement stays `closed` for good (DL5). Under a plain
+// `LIMIT n` over the oldest cycles, n such drives would fill every run and no newer cycle would ever be reached. So one run walks
+// ALL of them; the batch size is only the page size.
+//
+// ⚠ The cursor's `created_at` travels as TEXT. A JS `Date` holds milliseconds and the column holds microseconds, so a `Date` cursor
+// sorts BEFORE the row it came from and the same page comes back for ever.
+//
+// Cross-tenant by design: the pool is the BYPASSRLS service pool (the close sweep's posture).
+
+import type pg from 'pg';
+
+interface PageRow extends ClosedCycleRow {
+  readonly created_key: string;
+}
+
+export interface ClosedCycleRow {
+  readonly alert_id: string;
+  readonly cycle_id: string;
+  readonly pariwar_id: string;
+}
+
+export async function* pageClosedCycles(
+  pool: Pick<pg.Pool, 'query'>,
+  pageSize: number,
+): AsyncGenerator<readonly ClosedCycleRow[], void, undefined> {
+  const size = Math.max(1, pageSize);
+  let createdAfter: string | null = null;
+  let alertIdAfter: string | null = null;
+  for (;;) {
+    const page: pg.QueryResult<PageRow> = await pool.query<PageRow>(
+      `SELECT alert_id, cycle_id, pariwar_id, created_at::text AS created_key
+         FROM alerts
+        WHERE current_state = 'closed'
+          AND ($1::timestamptz IS NULL OR (created_at, alert_id) > ($1::timestamptz, $2::uuid))
+        ORDER BY created_at ASC, alert_id ASC
+        LIMIT $3`,
+      [createdAfter, alertIdAfter, size],
+    );
+    if (page.rows.length > 0) yield page.rows;
+    const last = page.rows.at(-1);
+    if (last === undefined || page.rows.length < size) return;
+    createdAfter = last.created_key;
+    alertIdAfter = last.alert_id;
+  }
+}

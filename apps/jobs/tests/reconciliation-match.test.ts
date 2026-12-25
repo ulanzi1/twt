@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolStatementUploadsMock, listAlertAttestationsMock, listExistingVerdictKeysMock, listConfirmedEntryIdsMock, resolveAlertLiveWindowMock, persistStatementEntriesMock, listEntriesForPoolsMock, hasConfirmedContributionMock, appendConfirmedMock, appendMismatchMock, createKeyedStoreMock, parseStatementMock, getBytesMock } =
+const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolStatementUploadsMock, listAlertAttestationsMock, listExistingVerdictKeysMock, listConfirmedEntryIdsMock, resolveAlertLiveWindowMock, persistStatementEntriesMock, listEntriesForPoolsMock, hasConfirmedContributionMock, appendConfirmedMock, appendMismatchMock, listReadStatementEventIdsMock, listLiveConfirmedUtrsMock, appendStatementReadMock, createKeyedStoreMock, parseStatementMock, getBytesMock } =
   vi.hoisted(() => ({
     withPariwarScopeMock: vi.fn(),
     getCycleAlertMock: vi.fn(),
@@ -25,6 +25,9 @@ const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolSta
     hasConfirmedContributionMock: vi.fn(),
     appendConfirmedMock: vi.fn(),
     appendMismatchMock: vi.fn(),
+    listReadStatementEventIdsMock: vi.fn(),
+    listLiveConfirmedUtrsMock: vi.fn(),
+    appendStatementReadMock: vi.fn(),
     createKeyedStoreMock: vi.fn(),
     parseStatementMock: vi.fn(),
     getBytesMock: vi.fn(),
@@ -51,6 +54,9 @@ vi.mock('@twt/domain', async (importOriginal) => {
       hasConfirmedContribution: hasConfirmedContributionMock,
       appendConfirmedContribution: appendConfirmedMock,
       appendReconciliationMismatch: appendMismatchMock,
+      listReadStatementEventIds: listReadStatementEventIdsMock,
+      listLiveConfirmedUtrs: listLiveConfirmedUtrsMock,
+      appendStatementRead: appendStatementReadMock,
     },
   };
 });
@@ -104,7 +110,7 @@ beforeEach(() => {
   createKeyedStoreMock.mockReturnValue(fakeStore('acquired'));
   getCycleAlertMock.mockResolvedValue({ alertId: ALERT_ID, currentState: 'live' });
   listCyclePoolsMock.mockResolvedValue([
-    { poolId: POOL_ID, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-001' },
+    { poolId: POOL_ID, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-001', currentState: 'live' },
   ]);
   listPoolStatementUploadsMock.mockResolvedValue([]);
   listAlertAttestationsMock.mockResolvedValue([]);
@@ -116,6 +122,9 @@ beforeEach(() => {
   hasConfirmedContributionMock.mockResolvedValue(false);
   appendConfirmedMock.mockResolvedValue('confirmed-event-id');
   appendMismatchMock.mockResolvedValue('mismatch-event-id');
+  listReadStatementEventIdsMock.mockResolvedValue(new Set<string>());
+  listLiveConfirmedUtrsMock.mockResolvedValue(new Map<string, string>());
+  appendStatementReadMock.mockResolvedValue(true);
 });
 
 describe('enqueueReconciliationMatch', () => {
@@ -131,10 +140,15 @@ describe('enqueueReconciliationMatch', () => {
 });
 
 describe('runReconciliationMatch — control flow', () => {
-  it('is a no-op when the cycle alert is not live (AC1 cron scope)', async () => {
-    getCycleAlertMock.mockResolvedValue({ alertId: ALERT_ID, currentState: 'published' });
-    const result = await runReconciliationMatch(baseDeps(), envelope());
-    expect(result.live).toBe(false);
+  it('is a no-op when the cycle alert is neither live nor closed (AC1 cron scope; Story 7.12)', async () => {
+    for (const currentState of ['draft', 'frozen', 'published', 'settled']) {
+      getCycleAlertMock.mockResolvedValue({ alertId: ALERT_ID, currentState });
+      const result = await runReconciliationMatch(baseDeps(), envelope());
+      expect(result.ran).toBe(false);
+    }
+    getCycleAlertMock.mockResolvedValue(null);
+    expect((await runReconciliationMatch(baseDeps(), envelope())).ran).toBe(false);
+    expect(listCyclePoolsMock).not.toHaveBeenCalled();
     expect(appendConfirmedMock).not.toHaveBeenCalled();
   });
 
@@ -162,7 +176,7 @@ describe('runReconciliationMatch — control flow', () => {
     expect(parseStatementMock).toHaveBeenCalled();
     expect(persistStatementEntriesMock).toHaveBeenCalled();
     expect(appendConfirmedMock).toHaveBeenCalledTimes(1);
-    expect(result).toMatchObject({ live: true, confirmed: 1, mismatched: 0 });
+    expect(result).toMatchObject({ ran: true, confirmed: 1, mismatched: 0 });
   });
 
   it('emits a wrong-pool mismatch (red) but never a no_statement_entry (pending stays yellow)', async () => {
@@ -249,7 +263,7 @@ describe('runReconciliationMatch — control flow', () => {
     expect(parseStatementMock).not.toHaveBeenCalled();
     expect(persistStatementEntriesMock).not.toHaveBeenCalled();
     expect(onAlarm).toHaveBeenCalledWith(expect.stringMatching(/blob fetch failed/));
-    expect(result.live).toBe(true); // the run completes (deferred to the next tick), never crashes.
+    expect(result.ran).toBe(true); // the run completes (deferred to the next tick), never crashes.
   });
 
   it('D6 — enqueues the confirmed-notify seam best-effort; a failed enqueue never fails the confirm', async () => {
@@ -354,16 +368,201 @@ describe('runReconciliationMatch — control flow', () => {
 
     const result = await runReconciliationMatch(baseDeps({ onAlarm }), envelope());
 
-    expect(result).toMatchObject({ live: true }); // never crashes the whole run.
+    expect(result).toMatchObject({ ran: true }); // never crashes the whole run.
     expect(appendConfirmedMock).not.toHaveBeenCalled();
     expect(onAlarm).toHaveBeenCalledWith(expect.stringMatching(/claim failed/));
   });
 });
 
+// ── Story 7.12 (AC4) — the checking period after the close ───────────────────────────────────────
+
+describe('runReconciliationMatch — after the close (Story 7.12)', () => {
+  const POOL_2 = '00000000-0000-4000-8000-0000000000b2';
+  const STATEMENT = '00000000-0000-4000-8000-0000000000d1';
+  const upload = (over: Record<string, unknown> = {}) => ({
+    statementEventId: STATEMENT, poolId: POOL_ID, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey: 'k1', parsed: true, ...over,
+  });
+  const attestation = (memberId: string, utr: string, poolId = POOL_ID) => ({
+    attestationEventId: `att-${memberId}`, memberId, poolId, alertId: ALERT_ID, tr: `tr-${memberId}`, utr,
+  });
+  const credit = (entryId: string, utr: string, over: Record<string, unknown> = {}) => ({
+    entryId, poolId: POOL_ID, transactionIdUtr: utr, amount: 100_000, transactionDate: '2026-07-10', senderVpa: null, entryType: 'credit', ...over,
+  });
+  const PARSED_ROW = {
+    entry_id: randomUUID(), bank_code: 'sbi', transaction_date: '2026-07-10', transaction_id_utr: '100000000001', sender_vpa: null, sender_name: null,
+    amount: 100_000, description: '', entry_type: 'credit', running_balance: null, source_account: null, raw_row: [], parser_version: 'sbi@1',
+  };
+
+  beforeEach(() => {
+    getCycleAlertMock.mockResolvedValue({ alertId: ALERT_ID, currentState: 'closed' });
+    listCyclePoolsMock.mockResolvedValue([
+      { poolId: POOL_ID, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-001', currentState: 'closed' },
+    ]);
+    getBytesMock.mockResolvedValue(new Uint8Array([1]));
+    parseStatementMock.mockReturnValue({ entries: [PARSED_ROW], rejected: [] });
+  });
+
+  it('a late statement still confirms, pushes "confirmed", and is marked as read — LAST', async () => {
+    listPoolStatementUploadsMock.mockResolvedValue([upload()]);
+    listAlertAttestationsMock.mockResolvedValue([attestation('m1', '100000000001')]);
+    listEntriesForPoolsMock.mockResolvedValue([credit('e1', '100000000001')]);
+    const enqueueConfirmedNotify = vi.fn().mockResolvedValue(undefined);
+    const result = await runReconciliationMatch(baseDeps({ enqueueConfirmedNotify, now: () => new Date('2026-07-16T04:00:00Z') }), envelope());
+    expect(result).toMatchObject({ ran: true, confirmed: 1, statementsRead: 1 });
+    expect(enqueueConfirmedNotify).toHaveBeenCalledTimes(1);
+    expect(appendStatementReadMock).toHaveBeenCalledTimes(1);
+    expect(appendStatementReadMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ poolId: POOL_ID, payload: { poolId: POOL_ID, statementEventId: STATEMENT, readAt: '2026-07-16T04:00:00.000Z' } }),
+    );
+    expect(appendStatementReadMock.mock.invocationCallOrder[0]!).toBeGreaterThan(appendConfirmedMock.mock.invocationCallOrder[0]!);
+  });
+
+  it('DL9 — a mismatch is recorded without a push; the same mismatch on a live cycle does push', async () => {
+    listAlertAttestationsMock.mockResolvedValue([attestation('mw', '100000000002')]);
+    listEntriesForPoolsMock.mockResolvedValue([credit('ew', '100000000002', { poolId: POOL_2 })]);
+    const enqueueMismatchNotify = vi.fn().mockResolvedValue(undefined);
+    expect(await runReconciliationMatch(baseDeps({ enqueueMismatchNotify }), envelope())).toMatchObject({ mismatched: 1 });
+    expect(enqueueMismatchNotify).not.toHaveBeenCalled();
+    getCycleAlertMock.mockResolvedValue({ alertId: ALERT_ID, currentState: 'live' });
+    // The worker adds to the set it was given; the second run starts from a clean one.
+    listExistingVerdictKeysMock.mockResolvedValue({ confirmed: new Set<string>(), mismatched: new Set<string>() });
+    await runReconciliationMatch(baseDeps({ enqueueMismatchNotify }), envelope());
+    expect(enqueueMismatchNotify).toHaveBeenCalledTimes(1);
+  });
+
+  it('a statement already read is not fetched again — but its saved rows are still matched', async () => {
+    listPoolStatementUploadsMock.mockResolvedValue([upload()]);
+    listReadStatementEventIdsMock.mockResolvedValue(new Set([STATEMENT]));
+    listAlertAttestationsMock.mockResolvedValue([attestation('m1', '100000000001')]);
+    listEntriesForPoolsMock.mockResolvedValue([credit('e1', '100000000001')]);
+    const result = await runReconciliationMatch(baseDeps(), envelope());
+    expect(getBytesMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ confirmed: 1, statementsRead: 0 });
+    expect(appendStatementReadMock).not.toHaveBeenCalled();
+  });
+
+  it('DL12 — a pool already `settled` gets no new verdict, and its rows still make another pool’s payment wrong_pool', async () => {
+    listCyclePoolsMock.mockResolvedValue([
+      { poolId: POOL_ID, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-001', currentState: 'settled' },
+      { poolId: POOL_2, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-002', currentState: 'closed' },
+    ]);
+    listAlertAttestationsMock.mockResolvedValue([attestation('done', '100000000001'), attestation('other', '100000000002', POOL_2)]);
+    listEntriesForPoolsMock.mockResolvedValue([credit('e1', '100000000001'), credit('e2', '100000000002')]);
+    await runReconciliationMatch(baseDeps(), envelope());
+    expect(appendConfirmedMock).not.toHaveBeenCalled();
+    expect(appendMismatchMock).toHaveBeenCalledTimes(1);
+    expect(appendMismatchMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ payload: expect.objectContaining({ memberId: 'other', reason: 'wrong_pool' }) }),
+    );
+  });
+
+  it('DL11 — the live confirmed UTRs reach the matcher: a new entry id does not confirm a second member', async () => {
+    listAlertAttestationsMock.mockResolvedValue([attestation('b', '100000000001')]);
+    listEntriesForPoolsMock.mockResolvedValue([credit('e-new', '100000000001')]);
+    listLiveConfirmedUtrsMock.mockResolvedValue(new Map([['100000000001', 'a']]));
+    await runReconciliationMatch(baseDeps(), envelope());
+    expect(appendConfirmedMock).not.toHaveBeenCalled();
+    expect(appendMismatchMock.mock.calls[0]![1].payload).toMatchObject({ memberId: 'b', reason: 'entry_already_claimed' });
+  });
+
+  it('DL11 — and across the pools of ONE run', async () => {
+    listCyclePoolsMock.mockResolvedValue([
+      { poolId: POOL_ID, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-001', currentState: 'closed' },
+      { poolId: POOL_2, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-002', currentState: 'closed' },
+    ]);
+    listAlertAttestationsMock.mockResolvedValue([attestation('a', '100000000001'), attestation('b', '100000000001', POOL_2)]);
+    // Two rows, two ids, one UTR; `e1` is pool 1's, `e0` (sorts first) pool 2's.
+    listEntriesForPoolsMock.mockResolvedValue([credit('e1', '100000000001'), credit('e0', '100000000001', { poolId: POOL_2 })]);
+    await runReconciliationMatch(baseDeps(), envelope());
+    // Both resolve to the row that sorts first (pool 2's): it is `b`'s own deposit, and the wrong pool for `a`. ⚠ Within ONE run the entry
+    // id alone already decides this; the UTR carries the rule across runs (the test above).
+    expect(appendConfirmedMock.mock.calls.map((c) => c[1].payload.memberId)).toEqual(['b']);
+    expect(appendMismatchMock.mock.calls.map((c) => [c[1].payload.memberId, c[1].payload.reason])).toEqual([['a', 'wrong_pool']]);
+  });
+
+  describe('nothing is marked as read when the run could not finish', () => {
+    beforeEach(() => {
+      listPoolStatementUploadsMock.mockResolvedValue([upload()]);
+      listAlertAttestationsMock.mockResolvedValue([attestation('m1', '100000000001')]);
+      listEntriesForPoolsMock.mockResolvedValue([credit('e1', '100000000001')]);
+    });
+    const storageCall = () => new ResilientCall('bank-statement-storage', { attempts: 1, sleep: async () => undefined });
+    const cases: [string, () => void][] = [
+      ['the fetch failed', () => getBytesMock.mockRejectedValue(new Error('down'))],
+      ['the parse crashed', () => parseStatementMock.mockImplementation(() => { throw new Error('bad'); })],
+      ['the parse found no rows', () => parseStatementMock.mockReturnValue({ entries: [], rejected: [] })],
+      ['the save failed', () => persistStatementEntriesMock.mockRejectedValue(new Error('db'))],
+      ['the confirmation append failed', () => appendConfirmedMock.mockRejectedValue(new Error('db'))],
+      ['another run holds the claim', () => createKeyedStoreMock.mockReturnValue(fakeStore('already_claimed'))],
+      ['the claim itself failed', () => createKeyedStoreMock.mockReturnValue({ ...fakeStore(), claim: vi.fn().mockRejectedValue(new Error('db')) })],
+      ['the mismatch append failed', () => {
+        listEntriesForPoolsMock.mockResolvedValue([credit('e1', '100000000001', { amount: 1 })]);
+        appendMismatchMock.mockRejectedValue(new Error('db'));
+      }],
+      ['the upload never parsed', () => listPoolStatementUploadsMock.mockResolvedValue([upload({ parsed: false })])],
+    ];
+    it('control: the same run, nothing failing, does mark it', async () => {
+      expect(await runReconciliationMatch(baseDeps(), envelope())).toMatchObject({ statementsRead: 1 });
+    });
+    for (const [name, arrange] of cases) {
+      it(name, async () => {
+        arrange();
+        expect(await runReconciliationMatch(baseDeps({ storageCall: storageCall() }), envelope())).toMatchObject({ ran: true, statementsRead: 0 });
+        expect(appendStatementReadMock).not.toHaveBeenCalled();
+      });
+    }
+    it('an already-written verdict does not hold it back', async () => {
+      listExistingVerdictKeysMock.mockResolvedValue({ confirmed: new Set([`${POOL_ID}:m1`]), mismatched: new Set<string>() });
+      expect(await runReconciliationMatch(baseDeps(), envelope())).toMatchObject({ confirmed: 0, statementsRead: 1 });
+    });
+    it('one pool’s failure does not hold back another pool’s statement', async () => {
+      listCyclePoolsMock.mockResolvedValue([
+        { poolId: POOL_ID, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-001', currentState: 'closed' },
+        { poolId: POOL_2, claimCaseId: randomUUID(), fixedAmount: 1000, poolCanonicalIdentifier: 'P-002', currentState: 'closed' },
+      ]);
+      listPoolStatementUploadsMock.mockImplementation(async (_db: unknown, { poolId }: { poolId: string }) =>
+        [poolId === POOL_ID ? upload() : upload({ poolId: POOL_2, statementEventId: '00000000-0000-4000-8000-0000000000d2' })]);
+      appendConfirmedMock.mockRejectedValue(new Error('db'));
+      await runReconciliationMatch(baseDeps(), envelope());
+      expect(appendStatementReadMock.mock.calls.map((c) => c[1].poolId)).toEqual([POOL_2]);
+    });
+    it('a failing append alarms and never fails the run', async () => {
+      appendStatementReadMock.mockRejectedValue(new Error('db'));
+      const onAlarm = vi.fn();
+      expect(await runReconciliationMatch(baseDeps({ onAlarm }), envelope())).toMatchObject({ confirmed: 1, statementsRead: 0 });
+      expect(onAlarm).toHaveBeenCalledWith(expect.stringMatching(/statement-read append failed/));
+    });
+  });
+});
+
+/** A pool double that answers the LIVE scan with `live`, and the closed scan page by page from `closed`. */
+function sweepPool(live: { cycle_id: string; pariwar_id: string }[], closed: string[] = []) {
+  const query = vi.fn(async (sqlText: string, params: unknown[]) => {
+    if (/current_state = 'live'/.test(sqlText)) return { rows: live };
+    const size = params[2] as number;
+    const start = params[1] === null ? 0 : closed.indexOf(params[1] as string) + 1;
+    return {
+      rows: closed.slice(start, start + size).map((id) => ({ alert_id: id, cycle_id: id, pariwar_id: PARIWAR_ID, created_key: `t-${id}` })),
+    };
+  });
+  return { query };
+}
+
 describe('runReconciliationMatchSweep', () => {
+  it('Story 7.12 — takes the live cycles first, then EVERY closed one, a page at a time', async () => {
+    const send = vi.fn().mockResolvedValue('job-id');
+    const closed = Array.from({ length: 5 }, () => randomUUID());
+    const pool = sweepPool([{ cycle_id: CYCLE_ID, pariwar_id: PARIWAR_ID }], closed);
+    const n = await runReconciliationMatchSweep(baseDeps({ pool: pool as unknown as ReconciliationMatchDeps['pool'], sweepLimit: 2 }), { send });
+    expect(n).toBe(6);
+    expect(send.mock.calls.map((c) => c[1].payload.cycleId)).toEqual([CYCLE_ID, ...closed]);
+  });
+
   it('re-enqueues one job per live alert (cross-tenant scan)', async () => {
     const send = vi.fn().mockResolvedValue('job-id');
-    const pool = { query: vi.fn().mockResolvedValue({ rows: [{ cycle_id: CYCLE_ID, pariwar_id: PARIWAR_ID }] }) };
+    const pool = sweepPool([{ cycle_id: CYCLE_ID, pariwar_id: PARIWAR_ID }]);
     const reEnqueued = await runReconciliationMatchSweep(baseDeps({ pool: pool as unknown as ReconciliationMatchDeps['pool'] }), { send });
     expect(reEnqueued).toBe(1);
     expect(send).toHaveBeenCalledWith(QUEUE_NAMES.RECONCILIATION_MATCH, expect.anything(), { singletonKey: CYCLE_ID });
@@ -372,7 +571,7 @@ describe('runReconciliationMatchSweep', () => {
   it('alarms (non-silently) when the batch cap is hit', async () => {
     const send = vi.fn().mockResolvedValue('job-id');
     const rows = Array.from({ length: DEFAULT_MATCHER_SWEEP_LIMIT }, () => ({ cycle_id: randomUUID(), pariwar_id: PARIWAR_ID }));
-    const pool = { query: vi.fn().mockResolvedValue({ rows }) };
+    const pool = sweepPool(rows);
     const onAlarm = vi.fn();
     await runReconciliationMatchSweep(baseDeps({ pool: pool as unknown as ReconciliationMatchDeps['pool'], onAlarm }), { send });
     expect(onAlarm).toHaveBeenCalledWith(expect.stringMatching(/batch cap/));

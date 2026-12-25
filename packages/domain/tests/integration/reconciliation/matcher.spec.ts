@@ -22,6 +22,8 @@ import {
   listConfirmedEntryIds,
   listCyclePools,
   listExistingVerdictKeys,
+  listLiveConfirmedUtrs,
+  listReadStatementEventIds,
   resolveAlertLiveWindow,
   verdictKey,
 } from '../../../src/reconciliation/matcher-reads.js';
@@ -31,6 +33,8 @@ import {
   appendConfirmedContribution,
   appendReconciliationMismatch,
 } from '../../../src/reconciliation/matcher-write.js';
+import { appendConfirmationReversed } from '../../../src/reconciliation/reconciliation-review-write.js';
+import { appendStatementRead } from '../../../src/reconciliation/statement-read-write.js';
 import { attestContributionUtr } from '../../../src/contribution/write.js';
 import { listConfirmedContributorsForPool } from '../../../src/contribution/read.js';
 import { listMemberContributionHistory } from '../../../src/contribution/history.js';
@@ -386,17 +390,104 @@ describe.skipIf(!hasDatabase)('UTR matcher — live-DB pipeline (PARIWAR_A scope
     await client.query(
       `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id, occurred_at)
        VALUES ($1, 'alert.live', '{}'::jsonb, 101, NULL, $2, $3)`,
-      [alertId, PARIWAR_A, '2026-07-01T00:00:00.000Z'],
+      [alertId, PARIWAR_A, '2026-06-30T20:00:00.000Z'], // 01:30 on 1 July in India
     );
     const openOnly = await resolveAlertLiveWindow(tx, { pariwarId: PARIWAR_A, alertId: toAlertId(alertId) });
-    expect(openOnly).toEqual({ startInclusive: '2026-07-01T00:00:00.000Z' });
+    // Story 7.12 — Indian calendar dates, because that is what the bank prints. In UTC this was still 30 June.
+    expect(openOnly).toEqual({ startInclusive: '2026-07-01' });
 
     await client.query(
       `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id, occurred_at)
        VALUES ($1, 'alert.closed', '{}'::jsonb, 102, NULL, $2, $3)`,
-      [alertId, PARIWAR_A, '2026-07-15T00:00:00.000Z'],
+      [alertId, PARIWAR_A, '2026-07-14T20:00:00.000Z'], // 01:30 on 15 July in India
     );
     const closed = await resolveAlertLiveWindow(tx, { pariwarId: PARIWAR_A, alertId: toAlertId(alertId) });
-    expect(closed).toEqual({ startInclusive: '2026-07-01T00:00:00.000Z', endInclusive: '2026-07-15T00:00:00.000Z' });
+    expect(closed).toEqual({ startInclusive: '2026-07-01', endInclusive: '2026-07-15' });
+
+    // Story 7.12 (AC4; F4) — the effect at both edges: a deposit dated the open / close day is in, the day outside is not.
+    const poolId = randomUUID();
+    const verdict = (transactionDate: string): string => {
+      const r = matchPool({
+        poolId,
+        fixedAmount: FIXED_INR,
+        window: closed,
+        attestations: [{ attestationEventId: 'a', memberId: 'm', poolId, alertId, tr: 't', utr: '400000000001' }],
+        entries: [{ entryId: 'e', poolId, transactionIdUtr: '400000000001', amount: AMOUNT_PAISE, transactionDate, senderVpa: null, entryType: 'credit' }],
+      });
+      return r.confirmations.length === 1 ? 'confirmed' : r.mismatches[0]!.reason;
+    };
+    expect(verdict('2026-06-30')).toBe('no_statement_entry');
+    expect(verdict('2026-07-01')).toBe('confirmed');
+    expect(verdict('2026-07-15')).toBe('confirmed');
+    expect(verdict('2026-07-16')).toBe('no_statement_entry');
+  });
+
+  it('Story 7.12 (DL10) — statement-read: once per statement, on the pool stream, no member data', async () => {
+    const { client, tx } = getTx();
+    const poolId = toPoolId(await seedPool(tx, PARIWAR_A, { currentState: 'closed' }));
+    const other = toPoolId(await seedPool(tx, PARIWAR_A, { currentState: 'closed' }));
+    await enterAppScope(client, PARIWAR_A);
+    await client.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+       VALUES ($1, 'pool.spawned', '{}'::jsonb, 1, NULL, $2)`,
+      [poolId, PARIWAR_A],
+    );
+    const statementEventId = randomUUID();
+    const payload = { poolId, statementEventId, readAt: '2026-07-16T04:00:00.000Z' };
+    const scope = { pariwarId: PARIWAR_A, poolIds: [poolId, other] };
+    expect([...(await listReadStatementEventIds(tx, scope))]).toEqual([]);
+
+    expect(await appendStatementRead(client, { pariwarId: PARIWAR_A, poolId, payload })).toBe(true);
+    expect(await appendStatementRead(client, { pariwarId: PARIWAR_A, poolId, payload })).toBe(false);
+    expect([...(await listReadStatementEventIds(tx, scope))]).toEqual([statementEventId]);
+    expect([...(await listReadStatementEventIds(tx, { pariwarId: PARIWAR_A, poolIds: [other] }))]).toEqual([]);
+    const { rows } = await client.query<{ payload: unknown; actor_id: string | null }>(
+      "SELECT payload, actor_id FROM events_log WHERE stream_id = $1 AND event_type = 'reconciliation.statement-read'",
+      [poolId],
+    );
+    expect(rows).toEqual([{ payload, actor_id: null }]);
+
+    await expect(
+      appendStatementRead(client, { pariwarId: PARIWAR_A, poolId: other, payload }),
+    ).rejects.toThrow(/does not match the target pool stream/);
+    await expect(
+      appendStatementRead(client, { pariwarId: PARIWAR_A, poolId, payload: { ...payload, memberId: randomUUID() } as never }),
+    ).rejects.toThrow();
+  });
+
+  it('Story 7.12 (DL11) — listLiveConfirmedUtrs: a live confirmation owns its UTR; a reversed one frees it; a fresh one takes it back', async () => {
+    const { client, tx } = getTx();
+    const cycleId = randomUUID();
+    const alertId = toAlertId(await seedAlert(tx, PARIWAR_A, { cycleId, currentState: 'closed' }));
+    const poolId = randomUUID();
+    await enterAppScope(client, PARIWAR_A);
+    const memberId = randomUUID();
+    const utr = '500000000001';
+    const confirm = (): Promise<string> =>
+      appendConfirmedContribution(client, {
+        pariwarId: PARIWAR_A,
+        alertId,
+        payload: {
+          poolId, memberId, alertId, utr, confirmedAt: '2026-07-11T09:00:00.000Z',
+          matchProvenance: {
+            bankStatementEntryId: randomUUID(), idempotencyKey: 'k', matcherRun: 'r',
+            senderVpaCheck: { available: false, reason: 'member_vpa_not_collected' },
+          },
+        },
+      });
+    const read = async (): Promise<[string, string][]> => [...(await listLiveConfirmedUtrs(tx, { pariwarId: PARIWAR_A, alertId }))];
+
+    const first = await confirm();
+    expect(await read()).toEqual([[utr, memberId]]);
+    await appendConfirmationReversed(client, {
+      pariwarId: PARIWAR_A, alertId, actorId: randomUUID(),
+      payload: {
+        poolId, memberId, alertId, reversedConfirmedEventId: first, reasonCode: 'confirmed_in_error',
+        attestedByActorIds: ['trustee-1'], reversedAt: '2026-07-12T09:00:00.000Z',
+      },
+    });
+    expect(await read()).toEqual([]);
+    await confirm();
+    expect(await read()).toEqual([[utr, memberId]]);
   });
 });

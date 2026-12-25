@@ -6,7 +6,7 @@
 //   (1) resolveActiveNomineePool — "is this member a validated nominee with an ACTIVE pool?" The gate.
 //       The nominee-mid-pool identity EXTENDS the claim_handover / Ravi-mode session model (§2.3 has no
 //       nominee-self primitive — decision #3): after handover the acting member session IS the deceased
-//       member's, so a "validated nominee with an active pool" = a `live` pool whose originating claim's
+//       member's, so a "validated nominee with an active pool" = a `live` or `closed` pool whose originating claim's
 //       `deceased_member_id` equals the acting member. No new nominee-role primitive, no new identity
 //       column (cf. [[project_membership_number_deferred_feature]]) — the pool↔claim↔deceased links
 //       already exist. WRITE actions (the Story 9.3 upload) will additionally be
@@ -23,11 +23,12 @@
 // Tenant-scoped (every query leads with `pariwar_id`, RLS-aware). DB-touching, so it lives in @twt/domain
 // (NEVER imported by @twt/contracts — the bundle boundary, [[project_contracts_domain_bundle_boundary]]).
 
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type { MemberId, PariwarId, PoolId } from '../ids/index.js';
 import { RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE } from '../reconciliation/events.js';
+import { STATEMENT_POOL_STATES, chooseStatementPool } from '../reconciliation/read.js';
 import { claims } from '../schema/claims.js';
 import { eventsLog } from '../schema/events_log.js';
 import { pools, type PoolRow } from '../schema/pools.js';
@@ -41,34 +42,34 @@ export const POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE = 'pool.opened_for_contrib
 
 /** The resolved active-nominee pool + the pool-count context the identity resolvers need. */
 export interface ActiveNomineePool {
-  /** The `live` pool row whose originating claim's deceased member is the acting nominee. */
+  /** The `live` (or `closed`, not yet `settled`) pool whose originating claim's deceased member is the acting nominee. */
   readonly pool: PoolRow;
   /** The number of pools spawned in this pool's cycle (the curated-name registry position context). */
   readonly poolCount: number;
   /**
-   * How many `live` pools matched this nominee before the deterministic choice was applied. Expected to be
+   * How many pools IN THE CHOSEN POOL'S STATE matched this nominee before the deterministic choice was applied. Expected to be
    * 1 in v1 (one death → one claim → one pool); the caller should log when this is `> 1` (Review fix) so a
-   * multi-pool nominee — whose OTHER live pool(s) get no console today — is not silently invisible.
+   * multi-pool nominee — whose OTHER pool(s) get no console today — is not silently invisible.
    */
   readonly liveCount: number;
 }
 
 /**
  * Resolve the acting member's ACTIVE-pool nominee context, or `null` (AC1 — the console self-suppresses on
- * null). "Validated nominee with an active pool" = a `live` pool whose originating claim's
- * `deceased_member_id` is the acting member (the Ravi-mode session-as-deceased identity, decision #3).
+ * null). "Validated nominee with an active pool" = a pool that still accepts statements (Story 7.12: `live`, or `closed` and
+ * not yet `settled`) whose originating claim's `deceased_member_id` is the acting member (the Ravi-mode
+ * session-as-deceased identity, decision #3).
  *
- * If more than one `live` pool matches (a deceased member with multiple concurrent active pools — not
- * expected in v1: one death → one claim → one pool), the LOWEST `pool_index` in the most-recent cycle is
- * chosen deterministically (ordered by `created_at` desc, then `pool_index` asc) so the console is stable.
- * `poolCount` is the number of pools in the CHOSEN pool's cycle (the curated-name position context).
+ * If more than one matches (not expected in v1: one death → one claim → one pool), {@link chooseStatementPool} decides — a
+ * `live` pool first, then the most recent, then the LOWEST `pool_index` — so the console is stable and names the same pool the
+ * upload files against. `poolCount` is the number of pools in the CHOSEN pool's cycle (the curated-name position context).
  */
 export async function resolveActiveNomineePool(
   db: Db,
   { pariwarId, memberId }: { readonly pariwarId: PariwarId; readonly memberId: MemberId },
 ): Promise<ActiveNomineePool | null> {
-  // (1) The live pool(s) whose originating claim names this member as the deceased. A join pools→claims on
-  //     (pariwar_id, claim_case_id) + claims.deceased_member_id == memberId + pool is `live`. Tenant-scoped.
+  // (1) The pool(s) still accepting statements whose originating claim names this member as the deceased. A join pools→claims
+  //     on (pariwar_id, claim_case_id) + claims.deceased_member_id == memberId. Tenant-scoped.
   const rows = await db
     .select({ pool: pools })
     .from(pools)
@@ -80,20 +81,11 @@ export async function resolveActiveNomineePool(
       and(
         eq(pools.pariwarId, pariwarId),
         eq(claims.deceasedMemberId, memberId),
-        eq(pools.currentState, 'live'),
+        inArray(pools.currentState, [...STATEMENT_POOL_STATES]),
       ),
     );
-  if (rows.length === 0) return null;
-
-  // Deterministic choice: most-recent cycle first (created_at desc), then lowest pool_index. Done in JS
-  // over the (small) matched set rather than an ORDER BY + LIMIT so the poolCount computation below sees
-  // every sibling in the chosen cycle.
-  const chosen = [...rows]
-    .map((r) => r.pool)
-    .sort((a, b) => {
-      const byCreated = b.createdAt.getTime() - a.createdAt.getTime();
-      return byCreated !== 0 ? byCreated : a.poolIndex - b.poolIndex;
-    })[0]!;
+  const chosen = chooseStatementPool(rows.map((r) => r.pool));
+  if (chosen === null) return null;
 
   // (2) The pool-count for the chosen pool's cycle (the curated-name registry position context). Counts
   //     ALL pools in the cycle (not just live ones) — the naming registry reserves N names at spawn.
@@ -101,9 +93,12 @@ export async function resolveActiveNomineePool(
     .select({ poolId: pools.poolId })
     .from(pools)
     .where(and(eq(pools.pariwarId, pariwarId), eq(pools.cycleId, chosen.cycleId)));
-  const poolCount = cycleRows.length;
 
-  return { pool: chosen, poolCount, liveCount: rows.length };
+  return {
+    pool: chosen,
+    poolCount: cycleRows.length,
+    liveCount: rows.filter((r) => r.pool.currentState === chosen.currentState).length,
+  };
 }
 
 /**

@@ -99,8 +99,9 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       let ok = false;
       try {
-        // The pool is the nominee's ACTIVE pool (the Ravi-mode session-as-deceased identity). Not a
-        // validated nominee with a live pool ⇒ a dignified 404 (no cross-pool existence oracle).
+        // The pool is the nominee's ACTIVE pool (the Ravi-mode session-as-deceased identity): `live`, or `closed` and
+        // still being checked (Story 7.12). Not a validated nominee with such a pool ⇒ a dignified 404 (no
+        // cross-pool existence oracle).
         const active = await nomineeConsole.resolveActiveNomineePool(scopeTx.tx, { pariwarId, memberId });
         if (active === null) {
           throw new NotFoundError('No active pool to reconcile', 'reconciliation.no_active_pool');
@@ -153,7 +154,8 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
         throw new BadRequestError('A claim is required to file a statement', 'reconciliation.claim_required');
       }
       const pariwarId = ids.pariwarId(scopeTx.pariwarId);
-      const pool = await reconciliation.resolveLivePoolByClaim(scopeTx.tx, {
+      // Story 7.12 (AC4) — the claim's pool while it is `live` or `closed`; a `settled` one answers 404.
+      const pool = await reconciliation.resolveStatementPoolByClaim(scopeTx.tx, {
         pariwarId,
         claimCaseId: ids.claimId(claimCaseIdStr),
       });

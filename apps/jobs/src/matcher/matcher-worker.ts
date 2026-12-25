@@ -7,26 +7,38 @@
 // invalid.
 //
 // ── The run (per cycle) ────────────────────────────────────────────────────────────────────────────
-//   Phase 1 — resolve the cycle's alert; do work ONLY when it is `live` (AC1 cron scope — a producer-less
-//             tick is a cheap no-op). Load the cycle's pools, each pool's statement-uploaded provenance, the
+//   Phase 1 — resolve the cycle's alert; do work ONLY when it is `live` or `closed` (Story 7.12, DL3 — see below;
+//             any other state is a cheap no-op). Load the cycle's pools, each pool's statement-uploaded provenance, the
 //             alert's attestations, and the already-emitted verdict keys (the monotonic + dedup guards).
 //   Phase 2 — for each pool's `parsed` statement upload: FETCH the blob (AR-45-wrapped — Task 5), re-parse it
 //             (byte-identical replay via the Story 9.2 parseStatement), and idempotently PERSIST the entries
 //             (Decision D4). Per-blob failure isolation (§5.3): a storage outage / parse crash on one blob is
 //             audit-logged + skipped, never a whole-run crash (deferred to the next tick — the cron heals).
 //   Phase 3 — load the cycle's persisted entries (cross-pool, for wrong-pool detection) and run `matchPool`
-//             per pool.
+//             per pool. ⛔ A pool already `settled` gets no new verdict; its rows still count for the others' wrong-pool check.
 //   Phase 4 — EMIT each verdict, guarded by the three-layer monotonic invariant (AC5): the keyed-store claim
 //             (concurrent ticks), the monotonic pre-read (`contribution.confirmed` exists ⇒ no re-emit, no
 //             red-after-green), and the append-only events_log (a direct un-confirm fails at the DB).
+//
+//   Phase 5 — record `reconciliation.statement-read` for each statement this run FINISHED with (Story 7.12, DL10): rows saved,
+//             and every verdict of that pool written or already there. A read statement is never fetched again.
+//
+// ── Why it runs on a `closed` cycle too (Story 7.12, DL3) ──────────────────────────────────────────
+// A payment made on Day 15 appears in a statement that arrives on Day 16 or later. Until 7.12 the worker stopped at the close, so that
+// payment was never matched and the member was recorded as having missed the drive — against the Panel's ruling that a late
+// confirmation counts (2026-08-05, 2026-08-07). The DEPOSIT must still be dated on or before the close day (the window below, in Indian
+// dates); only the STATEMENT may be late. There is ⛔ no cut-off date: matching ends when the drive is `settled`.
+//
+// After the close a mismatch is RECORDED but its push is ⛔ sent (DL9): it opens a screen that no longer works, and "check or retry" could
+// make a member pay twice. A confirmation still sends its push.
 //
 // ── What the worker deliberately does NOT emit ─────────────────────────────────────────────────────
 //   · a `no_statement_entry` mismatch — the pure matcher classifies it (a UTR with no in-window deposit),
 //     but the LIVE matcher never emits it: during the open window a member who attested before their nominee
 //     uploaded the statement is legitimately PENDING (yellow), not failed. Emitting red there would flip
 //     every fresh attester to a mismatch. Only a deposit FOUND-and-REJECTED (wrong_pool / amount_mismatch)
-//     is a live mismatch. The post-close "still no deposit" determination is a reconciliation-tail concern
-//     (Story 8.9 tail / a future story), not 9.4's live matcher.
+//     is a live mismatch. After the close, the "still no deposit" cases are DERIVED by the review queue for a trustee
+//     to decide (Story 7.12, AC6) — still ⛔ an event from here.
 //   · ANY reversal / un-confirm event — the matcher NEVER un-confirms (AC5b). The ONLY un-confirm path is
 //     the Story 9.8 trustee-attested `reconciliation.confirmation-reversed`. There is no reversal emitter in
 //     this worker's or the domain writer's code path (the structural half of the monotonic invariant).
@@ -38,6 +50,7 @@ import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
+import { pageClosedCycles } from '../scheduler/closed-cycles.js';
 import { ResilientCall, StorageUnavailableError } from './resilience.js';
 
 /** Default recovery-sweep cadence (IST) — the contracted "cron 6×/day" (every 4h). Overridable via env. */
@@ -47,7 +60,7 @@ export const MATCHER_SWEEP_TZ = 'Asia/Kolkata';
 /** Default parser slug (mirrors apps/api's RECONCILIATION_PARIWAR_SLUG default). */
 export const DEFAULT_MATCHER_PARSER_SLUG = 'bihar';
 
-/** Max cycles one recovery-sweep run re-enqueues. Bounds the scan; a full batch is logged (no silent cap). */
+/** Max LIVE cycles one recovery-sweep run re-enqueues (a full batch is logged — no silent cap), and the PAGE size over closed ones. */
 export const DEFAULT_MATCHER_SWEEP_LIMIT = 500;
 
 /** Keyed-store claim TTL for one verdict emit (seconds). Sized with HEADROOM over a single append + its
@@ -132,13 +145,15 @@ export interface ReconciliationMatchPayload {
 /** Result of one RECONCILIATION_MATCH run (stored in the pg-boss job `output`). NON-PII — counts only. */
 export interface ReconciliationMatchResult {
   readonly cycleId: string;
-  /** `false` when the cycle's alert is not `live` (the no-op path — AC1 cron scope). */
-  readonly live: boolean;
+  /** `false` on the no-op path: the cycle's alert is neither `live` nor `closed` (AC1 cron scope; Story 7.12, DL3). */
+  readonly ran: boolean;
   readonly entriesPersisted: number;
   readonly confirmed: number;
   readonly mismatched: number;
   /** Skipped verdicts (already confirmed / already mismatched / claimed by a concurrent tick). */
   readonly noop: number;
+  /** Story 7.12 — statements this run finished with (`reconciliation.statement-read` written). */
+  readonly statementsRead: number;
 }
 
 /** The envelope context a RECONCILIATION_MATCH enqueue carries (from the upload post-commit or the sweep). */
@@ -179,7 +194,7 @@ function matchClaimKey(pariwarId: string, alertId: string, memberId: string, ent
 
 /**
  * The RECONCILIATION_MATCH worker body. Drive it in isolation with a fake pool + storage. Loads the cycle's
- * live-alert context, re-parses + persists statements, matches per pool, and emits the verdicts idempotently
+ * alert context, re-parses + persists statements, matches per pool, and emits the verdicts idempotently
  * + monotonically. Throws only on a missing pariwarId (a real defect — pg-boss retries/DLQs); a per-blob /
  * per-verdict failure is isolated (audit-logged + skipped), never a whole-run crash (AC8).
  */
@@ -203,31 +218,47 @@ export async function runReconciliationMatch(
   const nowIso = (): string => (deps.now?.() ?? new Date()).toISOString();
   const matcherRun = envelope.traceId || `matcher:${cycleId}`;
 
-  // ── Phase 1 — resolve the live-alert context (a cheap no-op when the alert is not live) ──────────────
+  // ── Phase 1 — resolve the alert context (a cheap no-op unless the alert is live or closed) ───────────
   const ctx = await withPariwarScope(deps.pool, pariwarIdStr, async (db) => {
     const alert = await reconciliation.getCycleAlert(db, { pariwarId, cycleId: cycleFreezeId });
-    if (alert === null || alert.currentState !== 'live') return null;
+    if (alert === null || (alert.currentState !== 'live' && alert.currentState !== 'closed')) return null;
     const pools = await reconciliation.listCyclePools(db, { pariwarId, cycleId: cycleFreezeId });
     const uploadsByPool = new Map<string, reconciliation.StatementUpload[]>();
     for (const p of pools) {
       uploadsByPool.set(p.poolId, await reconciliation.listPoolStatementUploads(db, { pariwarId, poolId: p.poolId }));
     }
+    const readStatementIds = await reconciliation.listReadStatementEventIds(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
     const attestations = await reconciliation.listAlertAttestations(db, { pariwarId, alertId: alert.alertId });
     const existing = await reconciliation.listExistingVerdictKeys(db, { pariwarId, alertId: alert.alertId });
     const claimedEntryIds = await reconciliation.listConfirmedEntryIds(db, { pariwarId, alertId: alert.alertId });
+    const confirmedUtrs = await reconciliation.listLiveConfirmedUtrs(db, { pariwarId, alertId: alert.alertId });
     const window = await reconciliation.resolveAlertLiveWindow(db, { pariwarId, alertId: alert.alertId });
-    return { alertId: alert.alertId, pools, uploadsByPool, attestations, existing, claimedEntryIds, window };
+    return {
+      alertId: alert.alertId,
+      alertLive: alert.currentState === 'live',
+      pools,
+      uploadsByPool,
+      readStatementIds,
+      attestations,
+      existing,
+      claimedEntryIds,
+      confirmedUtrs,
+      window,
+    };
   });
 
   if (ctx === null) {
-    return { cycleId, live: false, entriesPersisted: 0, confirmed: 0, mismatched: 0, noop: 0 };
+    return { cycleId, ran: false, entriesPersisted: 0, confirmed: 0, mismatched: 0, noop: 0, statementsRead: 0 };
   }
 
   // ── Phase 2 — re-parse + persist each pool's parsed statement uploads (AR-45 blob fetch, §5.3 isolation) ─
   let entriesPersisted = 0;
+  /** Statements whose rows are saved, by pool — the Phase 5 candidates. */
+  const savedByPool = new Map<string, string[]>();
   for (const p of ctx.pools) {
     for (const up of ctx.uploadsByPool.get(p.poolId) ?? []) {
       if (!up.parsed) continue; // a fallback/unparseable upload has no matchable entries.
+      if (ctx.readStatementIds.has(up.statementEventId)) continue; // finished with already — its saved rows are matched below.
       let bytes: Uint8Array;
       try {
         bytes = await storageCall.run(() => deps.bankStatementStorage.getBytes(up.objectKey));
@@ -256,6 +287,12 @@ export async function runReconciliationMatch(
         entriesPersisted += await withPariwarScope(deps.pool, pariwarIdStr, (db) =>
           reconciliation.persistStatementEntries(db, rows),
         );
+        if (rows.length > 0) {
+          savedByPool.set(p.poolId, [...(savedByPool.get(p.poolId) ?? []), up.statementEventId]);
+        } else {
+          // The upload said the file had rows; this parse found none. ⛔ "Read": a statement with no rows never counts (DL4 (c)).
+          alarm(`[jobs] reconciliation-match: statement ${up.statementEventId} (pool ${p.poolId}) parsed to no rows — not marked as read`);
+        }
       } catch (err) {
         alarm(`[jobs] reconciliation-match: entry persist failed for pool ${p.poolId} — ${String(err)}`);
       }
@@ -282,8 +319,13 @@ export async function runReconciliationMatch(
   // ticks (ctx.claimedEntryIds) and grown as EACH pool's matchPool call claims entries — pools share the one
   // cross-pool `entries` array, so a later pool in this same run must see an earlier pool's claim.
   const claimedEntryIds = new Set(ctx.claimedEntryIds);
+  // Story 7.12 (DL11) — and the same spine by UTR, which survives an overlapping statement giving the deposit a new entry id.
+  const confirmedUtrs = new Map(ctx.confirmedUtrs);
+  /** Pools with a verdict this run could not write (or could not know): their statements are ⛔ marked as read. */
+  const unfinishedPools = new Set<string>();
 
   for (const p of ctx.pools) {
+    if (p.currentState === 'settled') continue; // finished (DL12) — no new verdict.
     const result = reconciliation.matchPool({
       poolId: p.poolId,
       attestations: attByPool.get(p.poolId) ?? [],
@@ -291,8 +333,12 @@ export async function runReconciliationMatch(
       fixedAmount: p.fixedAmount,
       window: ctx.window,
       claimedEntryIds,
+      confirmedUtrs,
     });
-    for (const c of result.confirmations) claimedEntryIds.add(c.entryId);
+    for (const c of result.confirmations) {
+      claimedEntryIds.add(c.entryId);
+      confirmedUtrs.set(c.utr, c.memberId);
+    }
 
     // Confirmations (green).
     for (const c of result.confirmations) {
@@ -309,10 +355,12 @@ export async function runReconciliationMatch(
         // A transient keyed-store failure is isolated to THIS verdict (§5.3 posture) — never a whole-run
         // crash; the next tick retries (the claim was never acquired, so nothing to release).
         alarm(`[jobs] reconciliation-match: claim failed for member ${c.memberId} pool ${c.poolId} — ${String(err)}`);
+        unfinishedPools.add(p.poolId);
         continue;
       }
       if (claim !== 'acquired') {
         noop += 1; // a concurrent tick owns this verdict.
+        unfinishedPools.add(p.poolId); // …and whether it gets written is ⛔ known here.
         continue;
       }
       try {
@@ -369,6 +417,7 @@ export async function runReconciliationMatch(
       } catch (err) {
         // The append/commit failed — release the claim so a retry can re-emit; never a whole-run crash.
         await store.release(key).catch(() => undefined);
+        unfinishedPools.add(p.poolId);
         alarm(`[jobs] reconciliation-match: confirm append failed for member ${c.memberId} pool ${c.poolId} — ${String(err)}`);
       }
     }
@@ -397,10 +446,12 @@ export async function runReconciliationMatch(
         mismatchClaim = await store.claim(key, claimTtl);
       } catch (err) {
         alarm(`[jobs] reconciliation-match: claim failed for member ${m.memberId} pool ${m.poolId} — ${String(err)}`);
+        unfinishedPools.add(p.poolId);
         continue;
       }
       if (mismatchClaim !== 'acquired') {
         noop += 1;
+        unfinishedPools.add(p.poolId);
         continue;
       }
       try {
@@ -440,7 +491,9 @@ export async function runReconciliationMatch(
         // confirmed seam above: a failed enqueue NEVER fails the committed mismatch verdict (the 4h
         // recovery sweep re-runs the mismatch path and heals a dropped job). The push deep-links to
         // contributions/:pool_id (→ the red card → the <SelfVerifySurface> recovery entry).
-        if (deps.enqueueMismatchNotify) {
+        // Story 7.12 (DL9) — ONLY while the alert is `live`: after the close that screen no longer works, and "retry" could make a
+        // member pay twice. The verdict itself is recorded either way.
+        if (deps.enqueueMismatchNotify && ctx.alertLive) {
           try {
             await deps.enqueueMismatchNotify({
               pariwarId: pariwarIdStr,
@@ -457,16 +510,38 @@ export async function runReconciliationMatch(
         }
       } catch (err) {
         await store.release(key).catch(() => undefined);
+        unfinishedPools.add(p.poolId);
         alarm(`[jobs] reconciliation-match: mismatch append failed for member ${m.memberId} pool ${m.poolId} — ${String(err)}`);
       }
     }
   }
 
+  // ── Phase 5 — record the statements this run finished with (Story 7.12, DL10) ───────────────────────
+  // LAST, so the event is never ahead of the work it vouches for. Failing here writes nothing; the next run reads the file again.
+  let statementsRead = 0;
+  for (const p of ctx.pools) {
+    if (unfinishedPools.has(p.poolId)) continue;
+    for (const statementEventId of savedByPool.get(p.poolId) ?? []) {
+      try {
+        const appended = await withPariwarScope(deps.pool, pariwarIdStr, (_db, client) =>
+          reconciliation.appendStatementRead(client, {
+            pariwarId,
+            poolId: p.poolId,
+            payload: { poolId: p.poolId, statementEventId, readAt: nowIso() },
+          }),
+        );
+        if (appended) statementsRead += 1;
+      } catch (err) {
+        alarm(`[jobs] reconciliation-match: statement-read append failed for ${statementEventId} (pool ${p.poolId}) — ${String(err)}`);
+      }
+    }
+  }
+
   getLogger().info(
-    { component: 'jobs', cycleId, live: true, entriesPersisted, confirmed, mismatched, noop },
+    { component: 'jobs', cycleId, ran: true, alertLive: ctx.alertLive, entriesPersisted, confirmed, mismatched, noop, statementsRead },
     'reconciliation-match',
   );
-  return { cycleId, live: true, entriesPersisted, confirmed, mismatched, noop };
+  return { cycleId, ran: true, entriesPersisted, confirmed, mismatched, noop, statementsRead };
 }
 
 interface LiveAlertRow {
@@ -476,8 +551,9 @@ interface LiveAlertRow {
 
 /**
  * The RECOVERY sweep body (Decision D7 — the contracted "cron 6×/day"). Scans (cross-tenant, on the BYPASSRLS
- * service pool) for `live` alerts and re-enqueues RECONCILIATION_MATCH per cycle. Bounded per run; a full
- * batch is logged so the cap is never silent. Returns the number of cycles re-enqueued.
+ * service pool) for `live` alerts and re-enqueues RECONCILIATION_MATCH per cycle; that scan is bounded per run and a full
+ * batch is logged so the cap is never silent. THEN it walks EVERY `closed` alert, page by page (Story 7.12, DL3), so a drive that
+ * is never fully checked cannot hide a newer one. Returns the number of cycles re-enqueued.
  */
 export async function runReconciliationMatchSweep(
   deps: ReconciliationMatchDeps,
@@ -496,7 +572,7 @@ export async function runReconciliationMatchSweep(
   );
 
   let reEnqueued = 0;
-  for (const row of rows) {
+  const reEnqueue = async (row: LiveAlertRow): Promise<void> => {
     try {
       await enqueueReconciliationMatch(boss, {
         cycleId: row.cycle_id,
@@ -509,6 +585,13 @@ export async function runReconciliationMatchSweep(
     } catch (err) {
       alarm(`[jobs] reconciliation-match-sweep: failed to re-enqueue cycle ${row.cycle_id} — ${String(err)}`);
     }
+  };
+  for (const row of rows) await reEnqueue(row);
+
+  let closedScanned = 0;
+  for await (const page of pageClosedCycles(deps.pool, limit)) {
+    closedScanned += page.length;
+    for (const row of page) await reEnqueue(row);
   }
 
   if (rows.length >= limit) {
@@ -517,7 +600,7 @@ export async function runReconciliationMatchSweep(
         `the next tick will pick them up (raise sweepLimit if this recurs)`,
     );
   }
-  getLogger().info({ component: 'jobs', reEnqueued, scanned: rows.length, limit }, 'reconciliation-match-sweep');
+  getLogger().info({ component: 'jobs', reEnqueued, scanned: rows.length, closedScanned, limit }, 'reconciliation-match-sweep');
   return reEnqueued;
 }
 

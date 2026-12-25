@@ -445,6 +445,57 @@ describe('AC4 — property: order-invariance + no double confirm', () => {
   });
 });
 
+// ── Story 7.12 (DL11 / F10) — one UTR backs one member's confirmation ───────────────────────────────
+
+describe('DL11 — an overlapping statement gives the same deposit a new entry id, and still confirms nobody else', () => {
+  const UTR = '999999999999';
+  // The four orderings: which attestation sorts first × which entry id sorts first.
+  for (const [memberFirst, a, b] of [['A', 'att-1', 'att-2'], ['B', 'att-2', 'att-1']] as const) {
+    for (const [entryFirst, oldId, newId] of [['the first statement', 'e1', 'e2'], ['the second statement', 'e2', 'e1']] as const) {
+      it(`A already confirmed, B typed the same UTR — ${memberFirst}'s attestation first, ${entryFirst}'s row first`, () => {
+        const result = matchPool({
+          poolId: POOL_A,
+          fixedAmount: 1000,
+          attestations: [
+            att({ attestationEventId: a, memberId: 'A', utr: UTR }),
+            att({ attestationEventId: b, memberId: 'B', utr: UTR }),
+          ],
+          entries: [entry({ entryId: oldId, transactionIdUtr: UTR }), entry({ entryId: newId, transactionIdUtr: UTR })],
+          claimedEntryIds: new Set([oldId]),
+          confirmedUtrs: new Map([[UTR, 'A']]),
+        });
+        expect(result.confirmations.filter((c) => c.memberId === 'B')).toEqual([]);
+        expect(result.mismatches.filter((m) => m.memberId === 'B')).toEqual([
+          expect.objectContaining({ reason: 'entry_already_claimed', entryId: expect.any(String) }),
+        ]);
+      });
+    }
+  }
+
+  it('nobody confirmed yet, the row present twice: ONE of the two is confirmed, never both', () => {
+    const result = matchPool({
+      poolId: POOL_A,
+      fixedAmount: 1000,
+      attestations: [att({ attestationEventId: 'att-1', memberId: 'A', utr: UTR }), att({ attestationEventId: 'att-2', memberId: 'B', utr: UTR })],
+      entries: [entry({ entryId: 'e1', transactionIdUtr: UTR }), entry({ entryId: 'e2', transactionIdUtr: UTR })],
+    });
+    expect(result.confirmations.map((c) => c.memberId)).toEqual(['A']);
+    expect(result.mismatches).toEqual([expect.objectContaining({ memberId: 'B', reason: 'entry_already_claimed' })]);
+  });
+
+  it('the owner themselves is not refused by their own UTR', () => {
+    const result = matchPool({
+      poolId: POOL_A,
+      fixedAmount: 1000,
+      attestations: [att({ attestationEventId: 'att-1', memberId: 'A', utr: UTR })],
+      entries: [entry({ entryId: 'e2', transactionIdUtr: UTR })],
+      confirmedUtrs: new Map([[UTR, 'A']]),
+    });
+    expect(result.mismatches).toEqual([]);
+    expect(result.confirmations).toHaveLength(1);
+  });
+});
+
 // ── deterministic PRNG helpers (Date.now/Math.random-free shuffle) ────────────────────────────────────
 
 function mulberry(seed: number): () => number {

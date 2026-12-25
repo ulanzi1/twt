@@ -222,6 +222,26 @@ export type ReconciliationContributionRejectedPayload = z.infer<
   typeof ReconciliationContributionRejectedPayloadSchema
 >;
 
+/**
+ * `reconciliation.statement-read` payload (Story 7.12, DL10) — the matcher has FINISHED with one uploaded statement: its file was
+ * fetched, its rows are saved, and every verdict of that pool is written. On the POOL stream, one per statement.
+ *
+ * ⭐ WHY AN EVENT. An upload's `parsed: true` says only that the API could read the file, and saved bank rows cannot say it either (a
+ * re-uploaded file adds none — `ON CONFLICT DO NOTHING`). A drive may be marked checked only once a statement uploaded after its close
+ * has been read, so "read" needs its own honest signal. Producer: the matcher worker, at the END of a run (`statement-read-write.ts`).
+ *
+ * ⛔ No member data. `.strict()`.
+ */
+export const ReconciliationStatementReadPayloadSchema = z
+  .object({
+    poolId: z.string().uuid(),
+    /** The `reconciliation.statement-uploaded` event id of the statement that was read. */
+    statementEventId: z.string().uuid(),
+    readAt: z.string().datetime(),
+  })
+  .strict();
+export type ReconciliationStatementReadPayload = z.infer<typeof ReconciliationStatementReadPayloadSchema>;
+
 // ── The reconciliation-event vocabulary + the type→schema map (single source) ─────────────────────────
 
 export const RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE = 'reconciliation.statement-uploaded' as const;
@@ -236,6 +256,8 @@ export const RECONCILIATION_SELF_VERIFY_SCREENSHOT_UPLOADED_EVENT_TYPE =
 /** Story 9.8 (Decision D1) — the trustee REJECT verdict (NOT `contribution.invalid`; the case-closed marker). */
 export const RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE =
   'reconciliation.contribution-rejected' as const;
+/** Story 7.12 (DL10) — the matcher has finished with a statement (the settled test's "has been read"). */
+export const RECONCILIATION_STATEMENT_READ_EVENT_TYPE = 'reconciliation.statement-read' as const;
 
 export const RECONCILIATION_EVENT_TYPES = [
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
@@ -243,6 +265,7 @@ export const RECONCILIATION_EVENT_TYPES = [
   RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
   RECONCILIATION_SELF_VERIFY_SCREENSHOT_UPLOADED_EVENT_TYPE,
   RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
 ] as const;
 
 /** The dotted `reconciliation.*` event-type literal union (Story 9.3 lands the first two). */
@@ -261,4 +284,5 @@ export const RECONCILIATION_EVENT_PAYLOAD_SCHEMAS = {
   [RECONCILIATION_SELF_VERIFY_SCREENSHOT_UPLOADED_EVENT_TYPE]:
     ReconciliationSelfVerifyScreenshotUploadedPayloadSchema,
   [RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE]: ReconciliationContributionRejectedPayloadSchema,
+  [RECONCILIATION_STATEMENT_READ_EVENT_TYPE]: ReconciliationStatementReadPayloadSchema,
 } as const satisfies Record<ReconciliationEventType, z.ZodTypeAny>;

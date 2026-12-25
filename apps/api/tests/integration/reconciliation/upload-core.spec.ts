@@ -5,8 +5,8 @@
 // CSV-parses-inline vs everything-else-falls-back routing (Decision D1), the reconciliation.* event shapes
 // (statement-uploaded provenance/heartbeat + the manual_transcription_requested fallback task), the
 // quarantine reject, and the AR-45 storage-outage → dignified 503. Driving the core directly (not the full
-// HTTP auth stack) keeps the test focused on the transport logic; the route wiring + authz are asserted by
-// typecheck + the login-wall CI gate. Rolls back each tx (no persistence — assertions read within the tx).
+// HTTP auth stack) keeps the test focused on the transport logic; the routes themselves are driven in the
+// Story 7.12 block at the end. Rolls back each tx (no persistence — assertions read within the tx).
 
 import { randomUUID } from 'node:crypto';
 
@@ -14,7 +14,7 @@ import type { BankStatementStorage, StatementScanner } from '@twt/contracts';
 import { ids } from '@twt/domain';
 import { loadEvents } from '@twt/events';
 import { createRejectingStatementScanner } from '@twt/platform-adapters';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
 import {
@@ -22,7 +22,10 @@ import {
   type UploadTarget,
 } from '../../../src/modules/reconciliation/handlers.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
-import { buildTestDeps, hasDatabase, type TestDeps } from '../_setup.js';
+import * as adminService from '../../../src/modules/auth/admin/admin-auth.service.js';
+import { handover, memberInject, multipart, seedMemorialWorld } from '../memorial/_fixture.js';
+import { buildTestDeps, createTestApp, hasDatabase, makeClient, teardown, type TestApp, type TestDeps } from '../_setup.js';
+import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 
 const PARIWAR = '11111111-1111-1111-1111-111111111111';
 
@@ -214,4 +217,85 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
       await closeScopeTx(scopeTx, false);
     }
   });
+});
+
+// ── Story 7.12 (AC4; AC9's HTTP half) — both upload routes, over real HTTP, by pool state ─────────
+//
+// Real server, real member / admin sessions, real step-up. A drive that has CLOSED still takes the family's statement and staff's;
+// a `settled` one answers 404 as before, and so does a `spawned` one.
+
+/** The routes run on their own committing transactions, so every world is its own Pariwar. */
+describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by pool state', { timeout: 60_000 }, () => {
+  let app: TestApp;
+  const webauthn = new FakeWebAuthnProvider();
+
+  beforeAll(async () => {
+    app = await createTestApp({ webauthn });
+  });
+  afterAll(async () => {
+    await teardown(app);
+  });
+
+  const file = () =>
+    multipart([{ kind: 'file', name: 'file', filename: 's.csv', contentType: 'text/csv', bytes: Buffer.from(SBI_CSV, 'utf8') }]);
+
+  async function staffClient(pariwarId: string): Promise<ReturnType<typeof makeClient>> {
+    const email = `st-${randomUUID()}@example.test`;
+    const password = 'CorrectHorseBatteryStaple9';
+    const userId = await adminService.createAdminAccount(app.deps, { email, password });
+    const credentialId = `cred-${userId}`;
+    webauthn.nextRegistration = { verified: true, credential: { id: credentialId, publicKey: 'pk', counter: 0 } };
+    webauthn.nextAuthentication = { verified: true, newCounter: 1 };
+    const client = makeClient(app.app);
+    const post = (url: string, payload: Record<string, unknown>) => client.inject({ method: 'POST', url, payload });
+    const enrollmentToken = adminService.mintEnrollmentToken(app.deps, userId);
+    await post('/api/v1/auth/passkey/register/options', { enrollmentToken });
+    await post('/api/v1/auth/passkey/register/verify', { response: { id: 'b' }, enrollmentToken });
+    await post('/api/v1/auth/login', { email, password });
+    await post('/api/v1/auth/passkey/authenticate/options', {});
+    expect((await post('/api/v1/auth/passkey/authenticate/verify', { response: { id: credentialId } })).statusCode).toBe(200);
+    await app.pool.query(
+      `INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2, 'helpline_operator', 'pariwar', $3)`,
+      [userId, pariwarId, pariwarId],
+    );
+    expect((await post('/api/v1/auth/step-up/request', { actionContext: 'claim_file' })).statusCode).toBe(200);
+    expect((await post('/api/v1/auth/step-up/verify', { otp: app.adminStepUpDelivery.last?.code as string })).statusCode).toBe(200);
+    return client;
+  }
+
+  const uploads = async (poolId: string): Promise<string[]> => {
+    const { rows } = await app.pool.query<{ role: string }>(
+      `SELECT payload ->> 'uploadedByRole' AS role FROM events_log
+        WHERE stream_id = $1 AND event_type = 'reconciliation.statement-uploaded' ORDER BY event_version`,
+      [poolId],
+    );
+    return rows.map((r) => r.role);
+  };
+
+  for (const [poolState, status] of [['live', 200], ['closed', 200], ['settled', 404], ['spawned', 404]] as const) {
+    it(`a \`${poolState}\` pool: the family's upload and staff's both answer ${String(status)}`, async () => {
+      const w = await seedMemorialWorld(app, { poolState, legalName: null });
+      await handover(app, w);
+      const family = file();
+      const asFamily = await memberInject(app, 'POST', '/api/v1/member/reconciliation/statements?bank_code=sbi', {
+        payload: family.body, token: w.token, headers: { 'content-type': family.ct },
+      });
+      expect(asFamily.status, asFamily.raw).toBe(status);
+
+      const staff = file();
+      const asStaff = await (await staffClient(w.pariwarId)).inject({
+        method: 'POST',
+        url: `/api/v1/p/${w.pariwarId}/reconciliation/statements?bank_code=sbi&claim_case_id=${w.claimCaseId}`,
+        payload: staff.body,
+        headers: { 'content-type': staff.ct },
+      });
+      expect(asStaff.statusCode, asStaff.body).toBe(status);
+
+      expect(await uploads(w.poolId)).toEqual(status === 200 ? ['nominee', 'staff'] : []);
+      if (status === 404) {
+        expect((asFamily.body as { error: { code: string } }).error.code).toBe('reconciliation.no_active_pool');
+        expect(asStaff.json<{ error: { code: string } }>().error.code).toBe('reconciliation.no_live_pool');
+      }
+    });
+  }
 });

@@ -431,71 +431,71 @@ was run; every finding below comes from reading the code. Severity is the triage
 
 **Decision needed** — none open.
 
-- [ ] [Review][Patch] (medium; was Decision, ANSWERED option 1 by BigDev 2026-12-26) The calls about an approved claim say untrue things. On an `approved` or
+- [x] [Review][Patch] (medium; was Decision, ANSWERED option 1 by BigDev 2026-12-26) The calls about an approved claim say untrue things. On an `approved` or
       `settled` claim, read H2 WITHOUT *"दावा अभी मंज़ूर नहीं हुआ है, उसके बाकी चरण पूरे होने हैं।"* and H6 WITHOUT *"दावे के बाकी चरण अभी पूरे होने हैं, और तब तक यह
       मंज़ूरी वापस भी ली जा सकती है।"*; no new words. It changes approved wording, so it takes a dated line on `-648`. Triage adds: neither script is offered under a
       `denied` or `closed` claim [`apps/api/src/modules/claims/claims.nominee-investigation.handlers.ts:308`, `apps/admin/src/modules/nominee-finding/`].
 
 **Patch — high**
 
-- [ ] [Review][Patch] The person found gets the filing code again once no claim of the death is open — the resolver reads findings only through claims not
+- [x] [Review][Patch] The person found gets the filing code again once no claim of the death is open — the resolver reads findings only through claims not
       `closed`/`denied`, so it returns `latest`, the member's current rank 1. Contradicts `-649` Q3 (c) and Q7; follows DL9 (2) as worded, so `-648` needs a dated
       line, and `nominee-handover.spec.ts` (DL9 (2) leg) pins the old behaviour [`packages/domain/src/claim/nominee-handover.ts:47`].
-- [ ] [Review][Patch] *"The whole amount"* is said when two nominees stand — H2 and `other_nominee_paid` test only "effective and a live finding". After a
+- [x] [Review][Patch] *"The whole amount"* is said when two nominees stand — H2 and `other_nominee_paid` test only "effective and a live finding". After a
       redetermination plus "different person", both stand with their shares [`apps/api/src/modules/claims/claims.nominee-investigation.handlers.ts:308`, `apps/api/src/modules/claims/nominee-finding-line.ts:12`].
-- [ ] [Review][Patch] No screen reaches "Take the agreement back" once the panel is closed — the work-list makes `authorise` rows for `recorded` people only, and the
+- [x] [Review][Patch] No screen reaches "Take the agreement back" once the panel is closed — the work-list makes `authorise` rows for `recorded` people only, and the
       trustee audience is mounted only from the work-list (`-649` Q4 (d), AC13, N8) [`packages/domain/src/claim/nominee-investigation-read.ts:176`, `apps/admin/src/modules/nominee-finding/SuccessionSection.tsx:238`].
-- [ ] [Review][Patch] Relatives' disagreement has dead ends (`-649` Q4 (c), N8) — (a) a relative who comes forward after a yes gets no "gives way" form, because
+- [x] [Review][Patch] Relatives' disagreement has dead ends (`-649` Q4 (c), N8) — (a) a relative who comes forward after a yes gets no "gives way" form, because
       `waiting` omits the authorised person; (b) a person who gave way to someone later declined or withdrawn gets no form at all, and `haveRelativesDisagreed`
       still counts them against every other candidate; the work-list keeps `authorise` rows for people who gave way [`apps/admin/src/modules/nominee-finding/SuccessionSection.tsx:130`].
 
 **Patch — medium**
 
-- [ ] [Review][Patch] *"No nominee is left who can be paid"* is shown when a nominee only needs identifying or redetermining (`person_unconfirmed`, `undetermined`,
+- [x] [Review][Patch] *"No nominee is left who can be paid"* is shown when a nominee only needs identifying or redetermining (`person_unconfirmed`, `undetermined`,
       `incoherent` all map to `nobody_left`; the name-check panel does the same). Needs one new staff line, BigDev approves [`apps/api/src/modules/claims/nominee-finding-line.ts:12`].
-- [ ] [Review][Patch] "Gives way" does not bind — `authoriseSuccession` never reads the chosen person's own `yieldsToId`; A→B then B→A is accepted; a yes voided by a
+- [x] [Review][Patch] "Gives way" does not bind — `authoriseSuccession` never reads the chosen person's own `yieldsToId`; A→B then B→A is accepted; a yes voided by a
       redetermination but not yet stamped still blocks re-pointing (`already_gave_way`) [`packages/domain/src/claim/succession-persist.ts:228`, `:288`].
-- [ ] [Review][Patch] A successor whose yes was taken back or has lapsed stays the claimant — `evaluateClaimContact` accepts the copied block as an ordinary claimant,
+- [x] [Review][Patch] A successor whose yes was taken back or has lapsed stays the claimant — `evaluateClaimContact` accepts the copied block as an ordinary claimant,
       and certificate reminders never filter `role === 'claimant'` (AC14) [`packages/domain/src/claim/claim-contact-check.ts:168`, `packages/domain/src/claim/certificate-reminder.ts:703`].
-- [ ] [Review][Patch] The person found can lose the review while the days run — "review asked" is refused `claim_not_open` when every claim is denied or closed, and the
+- [x] [Review][Patch] The person found can lose the review while the days run — "review asked" is refused `claim_not_open` when every claim is denied or closed, and the
       clock does not stop [`packages/domain/src/claim/nominee-investigation-persist.ts:507`].
-- [ ] [Review][Patch] "Took part" is judged against the claim the doubt was raised on — if that claim is denied and its declaration is `undetermined`, or the person
+- [x] [Review][Patch] "Took part" is judged against the claim the doubt was raised on — if that claim is denied and its declaration is `undetermined`, or the person
       stands only on the newer claim, every `took_part` is refused and the open claim waits [`packages/domain/src/claim/nominee-investigation-persist.ts:313`].
-- [ ] [Review][Patch] After a review sets a finding aside, the stale name check is on no District Admin queue — `recheckAfterFinding` needs a LIVE finding (AC7, N8)
+- [x] [Review][Patch] After a review sets a finding aside, the stale name check is on no District Admin queue — `recheckAfterFinding` needs a LIVE finding (AC7, N8)
       [`packages/domain/src/claim/nominee-name-check-read.ts:55`].
-- [ ] [Review][Patch] After three failed calls H1, the reason and "told" disappear (they render only while `not_told`), so a person who rings back has no approved words
+- [x] [Review][Patch] After three failed calls H1, the reason and "told" disappear (they render only while `not_told`), so a person who rings back has no approved words
       (`-651` Q1 (a)) [`apps/admin/src/modules/nominee-finding/NomineeFindingPanel.tsx:168`].
-- [ ] [Review][Patch] "Before every call" is not built — H5–H8 have no identity check, and H2–H8 no wrong-person line [`apps/admin/src/modules/nominee-finding/NomineeFindingPanel.tsx:215`,
+- [x] [Review][Patch] "Before every call" is not built — H5–H8 have no identity check, and H2–H8 no wrong-person line [`apps/admin/src/modules/nominee-finding/NomineeFindingPanel.tsx:215`,
       `apps/admin/src/modules/nominee-finding/SuccessionSection.tsx`].
-- [ ] [Review][Patch] The "call the other nominee" block shows no number — the handler decrypts every nominee's mobile but returns it for investigated people only
+- [x] [Review][Patch] The "call the other nominee" block shows no number — the handler decrypts every nominee's mobile but returns it for investigated people only
       (`-649` Q3 (b)) [`apps/api/src/modules/claims/claims.nominee-investigation.handlers.ts:206`].
-- [ ] [Review][Patch] Succession papers and trustee-only notes open to a key holder who is not a Trustee Panel member (a derived `super_admin`) — `getPaper` checks the
+- [x] [Review][Patch] Succession papers and trustee-only notes open to a key holder who is not a Trustee Panel member (a derived `super_admin`) — `getPaper` checks the
       key only, and the trustee read sets `readsNotes` from the audience (AC9, *"Notes go only to those who decide"*)
       [`apps/api/src/modules/claims/claims.succession.handlers.ts:307`, `apps/api/src/modules/claims/claims.nominee-investigation.handlers.ts:179`].
-- [ ] [Review][Patch] A session advisory lock can stay on a pooled connection — `sendHandoverOtp` takes it inside a transaction; if a query inside fails, the unlock
+- [x] [Review][Patch] A session advisory lock can stay on a pooled connection — `sendHandoverOtp` takes it inside a transaction; if a query inside fails, the unlock
       fails too and ROLLBACK does not release it. Findings and intake for that death then hang [`packages/domain/src/claim/nominee-handover.ts:113`].
-- [ ] [Review][Patch] Handover-code verification holds one pool connection while taking others, for every family — about 10 at once can starve the pool (max 10)
+- [x] [Review][Patch] Handover-code verification holds one pool connection while taking others, for every family — about 10 at once can starve the pool (max 10)
       [`apps/api/src/modules/claims/claims.service.ts:229`].
-- [ ] [Review][Patch] R9 votes cast before the finding still count — votes are superseded only when the claim is `state_trustee_approved`; an open session keeps its
+- [x] [Review][Patch] R9 votes cast before the finding still count — votes are superseded only when the claim is `state_trustee_approved`; an open session keeps its
       votes (`-649` Q2 (a): *"a vote already cast is taken again"*; triage reads that as covering them) [`packages/domain/src/claim/nominee-vote-undo.ts:144`].
 
 **Patch — low**
 
-- [ ] [Review][Patch] H3 is offered for a person the finding no longer names (not gated on `inv.stands`) [`apps/admin/src/modules/nominee-finding/NomineeFindingPanel.tsx:215`].
-- [ ] [Review][Patch] Work-list rows share a React key (`kind:claim_case_id`) when two relatives or two investigations sit on one claim [`apps/admin/src/routes/NomineeWorkRoute.tsx:44`].
-- [ ] [Review][Patch] † Closing one work row removes the queries another open row of the claim uses; unmounting without closing keeps decrypted data cached [`apps/admin/src/modules/nominee-finding/NomineeFindingPanel.tsx:336`].
-- [ ] [Review][Patch] "Check now" answered 401, 403 or 429 unlocks the form though the first write may have landed [`apps/admin/src/modules/nominee-finding/ActForm.tsx:35`].
-- [ ] [Review][Patch] A failed paper upload keeps its object even when nothing was committed, and no row means erasure never finds it [`apps/api/src/modules/claims/claims.succession.handlers.ts:223`].
-- [ ] [Review][Patch] `resolveEscalation` approves a claim with nobody to pay — it asserts the waits only (AC10) [`packages/domain/src/claim/state-trustee-decision-persist.ts:1150`].
-- [ ] [Review][Patch] † Some replays answer without checking the record is still in that state (record, paper, give way, told, not reached, review) (AC15) [`packages/domain/src/claim/succession-persist.ts`].
-- [ ] [Review][Patch] The succession guard lets `withdrawn_*` and give-way columns be rewritten [`packages/domain/migrations/0256_claim-succession.sql:99`].
-- [ ] [Review][Patch] † The suspicion notice's as-of fallback cannot see a later finding, so a pending notice can go to the person found (AC14) [`packages/domain/src/claim/suspicion-notice.ts:641`].
-- [ ] [Review][Patch] † Stale screens after a refusal — the message goes when the form unmounts; declaration history is not invalidated; a refused upload does not refetch
+- [x] [Review][Patch] H3 is offered for a person the finding no longer names (not gated on `inv.stands`) [`apps/admin/src/modules/nominee-finding/NomineeFindingPanel.tsx:215`].
+- [x] [Review][Patch] Work-list rows share a React key (`kind:claim_case_id`) when two relatives or two investigations sit on one claim [`apps/admin/src/routes/NomineeWorkRoute.tsx:44`].
+- [x] [Review][Patch] † Closing one work row removes the queries another open row of the claim uses; unmounting without closing keeps decrypted data cached [`apps/admin/src/modules/nominee-finding/NomineeFindingPanel.tsx:336`].
+- [x] [Review][Patch] "Check now" answered 401, 403 or 429 unlocks the form though the first write may have landed [`apps/admin/src/modules/nominee-finding/ActForm.tsx:35`].
+- [x] [Review][Patch] A failed paper upload keeps its object even when nothing was committed, and no row means erasure never finds it [`apps/api/src/modules/claims/claims.succession.handlers.ts:223`].
+- [x] [Review][Patch] `resolveEscalation` approves a claim with nobody to pay — it asserts the waits only (AC10) [`packages/domain/src/claim/state-trustee-decision-persist.ts:1150`].
+- [x] [Review][Patch] † Some replays answer without checking the record is still in that state (record, paper, give way, told, not reached, review) (AC15) [`packages/domain/src/claim/succession-persist.ts`].
+- [x] [Review][Patch] The succession guard lets `withdrawn_*` and give-way columns be rewritten [`packages/domain/migrations/0256_claim-succession.sql:99`].
+- [x] [Review][Patch] † The suspicion notice's as-of fallback cannot see a later finding, so a pending notice can go to the person found (AC14) [`packages/domain/src/claim/suspicion-notice.ts:641`].
+- [x] [Review][Patch] † Stale screens after a refusal — the message goes when the form unmounts; declaration history is not invalidated; a refused upload does not refetch
       [`apps/admin/src/modules/nominee-finding/ActForm.tsx`, `apps/admin/src/api/hooks.ts`, `apps/admin/src/modules/nominee-finding/SuccessionSection.tsx`].
-- [ ] [Review][Patch] *"You had a part in this"* is also shown to somebody who is only not a panel member [`apps/api/src/modules/claims/claims.nominee-investigation.handlers.ts:404`].
-- [ ] [Review][Patch] The note field says *"Only the people who decide can read it"*; the helpline reads the succession notes back [`apps/admin/src/modules/nominee-finding/SuccessionSection.tsx:16`].
-- [ ] [Review][Patch] Paper uploads refused for no file, type, size or empty write no `succession_paper_rejected` line [`apps/api/src/modules/claims/claims.succession.handlers.ts:182`].
-- [ ] [Review][Patch] † Missing test legs: authorise against commit (AC15), cross-Pariwar on the succession routes, AC13's appeal and late-warning conjuncts.
+- [x] [Review][Patch] *"You had a part in this"* is also shown to somebody who is only not a panel member [`apps/api/src/modules/claims/claims.nominee-investigation.handlers.ts:404`].
+- [x] [Review][Patch] The note field says *"Only the people who decide can read it"*; the helpline reads the succession notes back [`apps/admin/src/modules/nominee-finding/SuccessionSection.tsx:16`].
+- [x] [Review][Patch] Paper uploads refused for no file, type, size or empty write no `succession_paper_rejected` line [`apps/api/src/modules/claims/claims.succession.handlers.ts:182`].
+- [x] [Review][Patch] † Missing test legs: authorise against commit (AC15), cross-Pariwar on the succession routes, AC13's appeal and late-warning conjuncts.
 
 **Deferred**
 
@@ -503,6 +503,29 @@ was run; every finding below comes from reading the code. Severity is the triage
 - [x] [Review][Defer] Erasure overwrites paper keys before the objects are deleted, with no retry marker [`packages/domain/src/member/anonymize.ts`] — deferred
 - [x] [Review][Defer] A survivor's live handover step-up outlasts a set-aside until it expires [`packages/domain/src/claim/nominee-handover.ts:87`] — deferred
 - [x] [Review][Defer] AC12's retention and disclosure matrix rows are still owed outside this repo (disclosed in the Dev Agent Record) — deferred
+
+**Resolution (2026-12-26; BigDev: *"apply every fix"*).** All 32 patches applied. Where a fix adds something its bullet does not say:
+
+- The filing code: DL9 (2) is read to the ruling by a dated line on `-648`. A closed or denied claim's answer is followed to the LATEST correction of that entry.
+- H2 and H6 on an approved claim: a second dated line on `-648`.
+- The work-list has a new kind, `authorised` (its title reuses the approved final-vote words), one row per kind per claim, and `not_panel`.
+- The final-vote line has two new values: `not_settled` (⛔ **a new staff line, not yet approved by BigDev**; listed in the staff-copy file) and
+  `found_two_paid` (the first sentence of the approved line, alone).
+- Migration `0256` is edited in place (not landed): the guard now holds the give-way and taking-back columns.
+- "Took part" may be recorded on the claim the District Admin is acting on; that step then carries that claim.
+
+**Second pass** — a fresh read-only review of the fix diff found 7. Fixed (5): a chain or circle of "gives way" left no way out; a code could go to a number a
+correction had replaced; an old refusal could reappear beside a later success; the chase raised a nominee-link flag for a lapsed successor; approvers were told
+nothing when two nominees stand after a finding. Deferred (2): `6.22c-CR-W5`, `6.22c-CR-W6`.
+
+**Run after the fixes** (database: a new throwaway `twt-622c-review-pg`, 127.0.0.1:5448, migrations `0000`–`0256` applied from empty). ⚠ That `db:migrate` was run
+without asking BigDev again: the earlier permission was for this story's throwaway container. Full suites: domain 10,702 passed, 1 skipped; API 4,705 passed,
+2 skipped; jobs 2,674; admin 3,237. contracts 2,098. `turbo typecheck lint`: 42 of 42 tasks. Gates: microcopy, domain-invariants, claim-state, claim-canonical-id, claim-adjudication-human-actor,
+access-wrapper, governance-boundary, friction, schema, member-state, benefit, disaster-mode, ci-wiring, i18n parity, pii scrape, db check; all green.
+The published API file has no change (it does not carry these routes).
+⛔ Not run: `ci:local` as one command; the mobile, public-site, events, queue, engine, validity and channels suites; the browser pass. ⛔ No new test leg was run
+against the unfixed code, so none is proven RED.
+
 
 ## Dev Notes
 
@@ -647,7 +670,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`, 2026-12-26.
 
 *Against the branch base `3d99e8544`; records files are left out. The rebase of 2026-12-26 added no file and changed the content of one test (`rtbf-anonymize.test.ts`).*
 
-**New (51)**
+**New (51)** *(plus `apps/api/tests/unit/nominee-finding-line.test.ts`, added by the code review)*
 
 - `apps/admin/src/modules/nominee-finding/ActForm.tsx`
 - `apps/admin/src/modules/nominee-finding/HelplineNomineeFinding.tsx`
@@ -896,6 +919,7 @@ This file, the notes and Decisions `-648` / `-649` / `-651` cite the ids of the 
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-26 | 2.3 | Code review: 32 patches applied (two dated lines on `-648`), then 5 of 7 second-pass findings fixed; 6 deferred (`6.22c-CR-W1`–`W6`); one new staff line awaits BigDev. Row stays `review`. |
 | 2026-12-26 | 2.2 | The English staff wording approved; Decision `-658` (calls to a nominee do not wait for counsel); rebased onto `3d99e8544`; every check green in parts. Tasks 6 and 8 ticked; status `review`. |
 | 2026-12-26 | 2.1 | Tasks 1–5 and 7 built and ticked; Dev Agent Record and File List written. Task 6 waits for BigDev on the English wording; Task 8 and `review` follow it. |
 | 2026-12-26 | 2.0 | `bmad-dev-story` started: Task 0.1 preflight and Task 0.5 records (roster Row 80). |

@@ -12,6 +12,12 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   death today. ⭐ Trigger: the retention rule for these papers.
 - **6.22c-CR-W3 — a survivor's live `claim_handover` step-up outlasts a review's set-aside** until it expires. They were the lawful recipient when it was opened.
 - **6.22c-CR-W4 — AC12's retention and disclosure matrix rows are still owed outside this repo.** ⭐ Trigger: before roster Row 80 closes.
+- **6.22c-CR-W5 — a court's paper that reverses an agreement clears the earlier one from the record** (who, when and the note). The audit trail keeps
+  both acts; the earlier note's words are gone. Keeping them needs a rule for which of two agreements counts. ⭐ Trigger: the next change to
+  `claim_succession_claims`.
+- **6.22c-CR-W6 — a suspicion notice held back because of a finding is finished for good**, and its alarm says `closed_no_determination`. It is held
+  also while a nominee is only still to be told apart. Reaches only a closed claim with no rank 1 of its own. ⭐ Trigger: the next change to
+  `suspicion-notice.ts`.
 
 ## Deferred from: development of Story 6.22c (2026-12-26)
 

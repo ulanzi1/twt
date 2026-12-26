@@ -332,3 +332,13 @@ Written 2026-12-26 from the code itself (`apps/admin/src/modules/nominee-finding
 264. The person the trustee agreed to pay (their details are copied from that record)
 265. No trustee has agreed to pay a person on this claim.
 266. This person’s details can no longer be read.
+
+## Added by the code review of 2026-12-26 — ⛔ NOT YET APPROVED
+
+One new line, shown at the final vote and at the name check where a finding stands and a nominee still has to be identified or determined again (the screens said
+*"No nominee is left who can be paid"* there):
+
+267. A nominee was found to have taken part in a fraud. Who is to be paid is not settled yet.
+
+Two other places the review changed reuse approved lines and need nothing: the work-list row where a yes can be taken back (*"A trustee agreed to pay a person who
+proved succession."*), and the row shown to somebody who is not a panel member (*"Only a Trustee Panel member of this Pariwar can do this."*).

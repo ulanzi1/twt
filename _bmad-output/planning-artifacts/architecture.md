@@ -1336,6 +1336,10 @@ transition does not retroactively invalidate a filed claim.
 > **2026-12-25 ([`-644`](../../.decision-log.md#decision-2026-12-25-644) F1 A, Trustee-ratified):** a claim is refused when the member had lapsed before they died, except by the Trustee Panel's exception. The ruling speaks of the day of DEATH, the text above of
 > FILING; Story 6.39c settles this text and builds the check. ⛔ Built yet.
 
+> **2026-12-26 (Story 6.39c, [`-656`](../../.decision-log.md#decision-2026-12-26-656), Trustee-ratified; built on its branch, ⛔ landed yet):** a lapse is judged on the day of DEATH, and for a lapse the "at filing time" text above yields to it. The membership check
+> replays the member's events up to the START of the day of death (Indian calendar), payments included; whatever happened on that day counts as after the death. A lapse, a payment or a restore written later changes nothing. The claim door is unchanged: a lapsed member's claim can be filed, so
+> that it can be refused and appealed. The other uses of "at filing time" (grace, pool, validity) stand.
+
 **Audit-log emission (Cross-Cutting #2).** Every member-state transition
 emits a structured event with `from_state`, `to_state`, `trigger`, `actor`
 (`member`, `system`, `trustee`), `timestamp`, and `pariwar_id`.

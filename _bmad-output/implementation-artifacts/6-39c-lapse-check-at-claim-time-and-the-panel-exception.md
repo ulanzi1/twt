@@ -3,7 +3,7 @@ baseline_commit: 6d443ca4a
 ---
 # Story 6.39c: Before Any Drive Opens, Staff Check That the Membership Had Not Lapsed at the Death — and One Trustee May Make an Exception
 
-Status: in-progress
+Status: review
 
 <!-- v1.0 — 2026-12-26 by bmad-create-story, in worktree `.claude/worktrees/6-39c-lapse-check`, branch
 `story/6-39c-lapse-check-at-claim-time-and-the-panel-exception` (no upstream: push with an explicit refspec), on `origin/main` `6d443ca4a`.
@@ -265,69 +265,69 @@ the appeal rows and `claim.reversed` with its stage and reason stay.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — decisions first (before any code)**
-  - [ ] 0.1 `git fetch origin`; if 6.22c has landed, rebase first (it changes most of the files below). `pnpm install`. Re-read every number in the header.
+- [x] **Task 0 — decisions first (before any code)**
+  - [x] 0.1 `git fetch origin`; if 6.22c has landed, rebase first (it changes most of the files below). `pnpm install`. Re-read every number in the header.
   - [x] 0.2 (DONE 2026-12-26: `2026-12-26-654`, `2b99f8789`) BigDev answers DL1–DL15, the staff words S1–S18, the Policy-meaning sentence, and reads the W1 and W2 Hindi. Record as one author-commit, committed ALONE.
   - [x] 0.3 (WRITTEN, SENT and RULED 2026-12-26, `2026-12-26-656`, `2f7e1fc3e`: `trustee-panel-routing-note-2026-12-26-6-39c-lapse-check-and-exception.md`; E4 run, every result as stated) Write the Panel note from the template (W1, W2, Q1–Q6, the "told" lines). Run its E4 commands. Commit it; BigDev sends.
   - [x] 0.4 (DONE 2026-12-26: `2026-12-26-657`, row `6-39d` minted, Row 59 legs (h) and (i)) Roster Row 59 (h): add what must be true before the first flip — the Pariwar's appeal flow `cleared` (F13), admin step-up codes delivered (Row 47), calls to a nominee cleared (Row 34: many claimants are nominees), a trustee with their own Trustee Panel account, the Panel's answers. Dated lines: `deferred-work.md` `3.17a-D1` and `3.14a-D2` ("in progress", ⛔ "closed").
-- [ ] **Task 1 — the lapse reader (AC1; DL1–DL3)**
-  - [ ] 1.1 `member/renewal-grace.ts`: receive `paidSinceGraceSql` from `renewal-scheduler.ts` with ONE optional upper bound, applied strictly (`<`) to BOTH `r2.paid_at` and the grace subquery's `eg.occurred_at` (else a grace written after the death changes the answer), and a pure
+- [x] **Task 1 — the lapse reader (AC1; DL1–DL3)**
+  - [x] 1.1 `member/renewal-grace.ts`: receive `paidSinceGraceSql` from `renewal-scheduler.ts` with ONE optional upper bound, applied strictly (`<`) to BOTH `r2.paid_at` and the grace subquery's `eg.occurred_at` (else a grace written after the death changes the answer), and a pure
         `paymentOutranksLapse({ paidThrough, at, paidSinceGrace })`. The scheduler imports both; its behaviour and tests are unchanged.
-  - [ ] 1.2 NEW `member/lapse-at-death.ts`: `readLapseAtDeath(client, pariwarId, memberId, deathDate)` — the `pg.PoolClient` (`scopeTx.client`), because `paidSinceGraceSql` is a string with `$n` placeholders; `bindScopedDb(client)` for the Drizzle reads. Bound = `istMidnightAt(deathDate)`. One read of the member's events with
+  - [x] 1.2 NEW `member/lapse-at-death.ts`: `readLapseAtDeath(client, pariwarId, memberId, deathDate)` — the `pg.PoolClient` (`scopeTx.client`), because `paidSinceGraceSql` is a string with `$n` placeholders; `bindScopedDb(client)` for the Drizzle reads. Bound = `istMidnightAt(deathDate)`. One read of the member's events with
         `lt(occurredAt, bound)` and the explicit `pariwar_id`, ordered by `event_version`, folded with `replayMemberState`. ⛔ `getMemberStateAt`: its bound is inclusive. The lapse event is the last `member.grace_expired` in that set. For the year use `getMembershipYear(…, at)` with `at` 1 ms before the bound (its own bound is
         inclusive to the millisecond).
-  - [ ] 1.3 The 90 days: `deathDate <= addCalendarDays(lapsedOn, 90)`, both `YYYY-MM-DD`.
-- [ ] **Task 2 — the check (AC2)**
-  - [ ] 2.1 Migration: two nullable columns on `claim_membership_checks` — `lapse_outcome` (CHECK: the three values) and `grace_expired_event_id` (no FK to `events_log`, the `lock_in_entered_event_id` precedent) — and a coherence CHECK that a NULL outcome cannot slip through: `(grace_expired_event_id IS NOT NULL) = COALESCE(lapse_outcome IN ('lapsed_within_90_days','lapsed_over_90_days'), false)`.
+  - [x] 1.3 The 90 days: `deathDate <= addCalendarDays(lapsedOn, 90)`, both `YYYY-MM-DD`.
+- [x] **Task 2 — the check (AC2)**
+  - [x] 2.1 Migration: two nullable columns on `claim_membership_checks` — `lapse_outcome` (CHECK: the three values) and `grace_expired_event_id` (no FK to `events_log`, the `lock_in_entered_event_id` precedent) — and a coherence CHECK that a NULL outcome cannot slip through: `(grace_expired_event_id IS NOT NULL) = COALESCE(lapse_outcome IN ('lapsed_within_90_days','lapsed_over_90_days'), false)`.
         ⛔ DEFAULT. REPLACE `claim_membership_checks_reject_mutation()` starting from **0224's body**, plus two lines. Re-check that no later migration replaced it.
-  - [ ] 2.2 Schema tuple, contracts mirror and the lockstep test. Preview fields: `lapse_found` (`null` = no readable date of death yet, `false` = unreadable, `true`; the `joining_wait_found` shape, and part of `recordable`), `lapse_outcome`, `lapsed_on`, `days_from_lapse_to_death`, `lapse_blocks_approval` (lapsed, AND neither the fee nor the wait already blocks, AND no honoured
+  - [x] 2.2 Schema tuple, contracts mirror and the lockstep test. Preview fields: `lapse_found` (`null` = no readable date of death yet, `false` = unreadable, `true`; the `joining_wait_found` shape, and part of `recordable`), `lapse_outcome`, `lapsed_on`, `days_from_lapse_to_death`, `lapse_blocks_approval` (lapsed, AND neither the fee nor the wait already blocks, AND no honoured
         exception), `lapse_exception_allowed_on` (nullable), each with its `superRefine` rule. `lapse_outcome` (nullable) also on `MembershipCheckLiveCheck` and `MembershipCheckWriteResponse`: both are `.strict()`.
-  - [ ] 2.3 Handler: compute in `getPreview` and `postCheck` beside the wait. Writer: take the outcome and the event id, and re-assert under the lock that the event is a `member.grace_expired` on this member's stream (F5: nothing else can have changed); a failure is `stale`. `assertMembershipCheckShape` gains the outcome ⇔ event rule. `lapse_unreadable` joins `MembershipCheckRefusedError`'s reasons, the API's `REFUSAL_MESSAGES`, and the admin's `refused` map (by hand).
-  - [ ] 2.4 `claim.membership_checked` gains an OPTIONAL `lapse_outcome` (old events must still replay). Audit lines gain the outcome and the event id.
-- [ ] **Task 3 — the gate and the refusal (AC3, AC4)**
-  - [ ] 3.1 `errors.ts` `MEMBERSHIP_CHECK_WAIT_REASONS` + the contracts mirror, in AC3's order.
-  - [ ] 3.2 `membership-check-approval.ts`: the outcome joins the live-check row, and the allowed exception joins the SAME statement as an `EXISTS (…)` with its own alias, every column qualified (Pariwar, deceased member, `grace_expired_event_id` = the check's, `decision = 'allowed'`, not on a claim released as found alive). For the last, export a fragment from `death-report.ts` (its private `standingReportWhereFor` works on alias `c`: join `claims c` on the exception's `claim_case_id`). The transitive scan allows that import; add it to the header rule of `membership-check-approval.ts`. ⛔ The literal `'member_found_innocent'` in a new
+  - [x] 2.3 Handler: compute in `getPreview` and `postCheck` beside the wait. Writer: take the outcome and the event id, and re-assert under the lock that the event is a `member.grace_expired` on this member's stream (F5: nothing else can have changed); a failure is `stale`. `assertMembershipCheckShape` gains the outcome ⇔ event rule. `lapse_unreadable` joins `MembershipCheckRefusedError`'s reasons, the API's `REFUSAL_MESSAGES`, and the admin's `refused` map (by hand).
+  - [x] 2.4 `claim.membership_checked` gains an OPTIONAL `lapse_outcome` (old events must still replay). Audit lines gain the outcome and the event id.
+- [x] **Task 3 — the gate and the refusal (AC3, AC4)**
+  - [x] 3.1 `errors.ts` `MEMBERSHIP_CHECK_WAIT_REASONS` + the contracts mirror, in AC3's order.
+  - [x] 3.2 `membership-check-approval.ts`: the outcome joins the live-check row, and the allowed exception joins the SAME statement as an `EXISTS (…)` with its own alias, every column qualified (Pariwar, deceased member, `grace_expired_event_id` = the check's, `decision = 'allowed'`, not on a claim released as found alive). For the last, export a fragment from `death-report.ts` (its private `standingReportWhereFor` works on alias `c`: join `claims c` on the exception's `claim_case_id`). The transitive scan allows that import; add it to the header rule of `membership-check-approval.ts`. ⛔ The literal `'member_found_innocent'` in a new
         file: `erasure-and-death-report-fence.test.ts` pins its list.
         ⛔ A scalar subquery: two claims of one death may both hold an `allowed` row, and it would throw at every approval. ⛔ A fourth read. ⛔ An import beyond the file's allowed list: it must stay a leaf (the transitive import scan in `approval-warnings.test.ts`).
-  - [ ] 3.3 Two one-line migrations, `ALTER TYPE … ADD VALUE IF NOT EXISTS 'lapsed_before_death'`, one per enum. ⛔ Use the value in any SQL of the same run.
-  - [ ] 3.4 Every twin of `died_within_joining_wait`. Find them with `git grep -nE "died_within_joining_wait|DIED_WITHIN_JOINING_WAIT|within_joining_wait|WithinJoiningWait"` and give each one an answer: tuples and compat maps in both vocabularies, their contracts mirrors, `verifier-decision-persist.ts` (adjudicate AND revise),
+  - [x] 3.3 Two one-line migrations, `ALTER TYPE … ADD VALUE IF NOT EXISTS 'lapsed_before_death'`, one per enum. ⛔ Use the value in any SQL of the same run.
+  - [x] 3.4 Every twin of `died_within_joining_wait`. Find them with `git grep -nE "died_within_joining_wait|DIED_WITHIN_JOINING_WAIT|within_joining_wait|WithinJoiningWait"` and give each one an answer: tuples and compat maps in both vocabularies, their contracts mirrors, `verifier-decision-persist.ts` (adjudicate AND revise),
         `voteOnFrozenClaim`, `resolveEscalation`, `isSuperAdminRefusalReasonCode` (it ADMITS a new code by default), the two API translators, `membership-check-required-message.ts`, `nominee-errors.ts`, `PendingCaseCard.tsx` (both places), `CycleFreezePage.tsx`, `VerifierConsoleRoute.tsx`, the `refusal_reason` ternary in `claims.appeal.handlers.ts` (an unknown reason silently becomes `null`), its enum in `contracts/src/claims/appeal.ts`, both `IN` lists in `membership-check-read.ts`. The guard: `assertLapsedBeforeDeathShown` →
         `LapsedBeforeDeathNotShownError` → `<prefix>.lapsed_before_death_not_shown`.
-  - [ ] 3.5 The final vote's extra guards, for the reason `lapsed_before_death` only: the live check is the one a trustee sent back (DL8a) → `LapseRecheckPendingError` (`cycle_freeze.lapse_recheck_pending`); an appeal row exists, the check says within 90 days and no decision exists by DL5's key → `LapseExceptionUndecidedError`. The second one also at `finalizeR9Outcome` (denied) and the Super Admin's refusal (DL9a). Both mapped in
+  - [x] 3.5 The final vote's extra guards, for the reason `lapsed_before_death` only: the live check is the one a trustee sent back (DL8a) → `LapseRecheckPendingError` (`cycle_freeze.lapse_recheck_pending`); an appeal row exists, the check says within 90 days and no decision exists by DL5's key → `LapseExceptionUndecidedError`. The second one also at `finalizeR9Outcome` (denied) and the Super Admin's refusal (DL9a). Both mapped in
         `claims.cycle-freeze.handlers.ts`, the R9 and the closure handlers (an unmapped domain error is a 500) and in `CycleFreezePage.tsx`.
-  - [ ] 3.6 ⭐ F14: one helper that retires the claim's live `frozen_vote` row, **whatever its outcome**, when the claim row read under the lock says `reversed`: a conditional UPDATE in the same transaction before the new row, called by `voteOnFrozenClaim` AND `insertDecisionRow`'s chains (`correction-closure.ts`). ⛔ At the reversal: the appeal still
+  - [x] 3.6 ⭐ F14: one helper that retires the claim's live `frozen_vote` row, **whatever its outcome**, when the claim row read under the lock says `reversed`: a conditional UPDATE in the same transaction before the new row, called by `voteOnFrozenClaim` AND `insertDecisionRow`'s chains (`correction-closure.ts`). ⛔ At the reversal: the appeal still
         reads that row. (An `approved` row is live too when R9 refused a claim after the vote; 6.22c's `nominee-vote-undo.ts` does not reach it.) It fixes every refusal, not only a lapse.
-  - [ ] 3.7 DL6's rule for the two general reasons at its four sites, and the two revise rules (onto: S18; off: S14) in `reviseDecision`.
-- [ ] **Task 4 — the exception (AC5–AC8, AC11)**
-  - [ ] 4.1 Migration + schema + RLS: `claim_lapse_exceptions` — id, claim, Pariwar, deceased member, `membership_check_id`, `grace_expired_event_id`, `decision` (`allowed` | `refused` | `check_again`), `reason_code` (set exactly when `allowed`), `exception_reasons_ciphertext` NOT NULL, `exception_proof_ciphertext` (set exactly when `allowed`),
+  - [x] 3.7 DL6's rule for the two general reasons at its four sites, and the two revise rules (onto: S18; off: S14) in `reviseDecision`.
+- [x] **Task 4 — the exception (AC5–AC8, AC11)**
+  - [x] 4.1 Migration + schema + RLS: `claim_lapse_exceptions` — id, claim, Pariwar, deceased member, `membership_check_id`, `grace_expired_event_id`, `decision` (`allowed` | `refused` | `check_again`), `reason_code` (set exactly when `allowed`), `exception_reasons_ciphertext` NOT NULL, `exception_proof_ciphertext` (set exactly when `allowed`),
         `family_contact` (`asked` | `could_not_reach`; NULL exactly for `check_again`; `asked` for `allowed`), `not_involved_confirmed` (CHECK true), who, display name, when. Write each CHECK so a NULL cannot pass it (2.1's shape).
         Partial UNIQUE (claim, `grace_expired_event_id`) WHERE the decision is `allowed` or `refused`; UNIQUE (`membership_check_id`) WHERE it is `check_again`. Append-only guard, delete and truncate refused, column UPDATE granted on the two ciphertexts and `reason_code` only; the guard function lets `reason_code` change only from a non-NULL value to `erased`, the proof only when it is not NULL, and compares every other column with `IS DISTINCT FROM`.
         The POST carries the id the page minted, stored as the primary key: the same id, actor and decision → the first result; the same id otherwise → 409.
         The plain tenant SELECT policy and `GRANT SELECT` to `twt_app` (as `0212`): the gate reads it on every approval path. New branded id and field class. Add both ciphertext stems to `packages/logger/src/censor-keys.ts`.
-  - [ ] 4.2 The new claim event `claim.lapse_exception_decided`: an identity annotation (ids and the decision, ⛔ the reason code). Appended BEFORE the appeal transition, at the state the claim is in. Registry entry and the pinned counts.
-  - [ ] 4.3 `readStandingMembershipRefusal` answers only for a `denied` claim. Widen the ONE statement so a caller may ask while the claim is in an appeal stage, add the third reason, and let it say when the standing refusal is the R9 panel's (`claim.r9_outcome`) or carries `other` or `standing_not_met` — for DL7 (b) only; the family card must still get `null` for those. ⛔ A second copy of the
+  - [x] 4.2 The new claim event `claim.lapse_exception_decided`: an identity annotation (ids and the decision, ⛔ the reason code). Appended BEFORE the appeal transition, at the state the claim is in. Registry entry and the pinned counts.
+  - [x] 4.3 `readStandingMembershipRefusal` answers only for a `denied` claim. Widen the ONE statement so a caller may ask while the claim is in an appeal stage, add the third reason, and let it say when the standing refusal is the R9 panel's (`claim.r9_outcome`) or carries `other` or `standing_not_met` — for DL7 (b) only; the family card must still get `null` for those. ⛔ A second copy of the
         "which denial stands" walk. One function answers "does a trustee decide this appeal?", used by Stage 1, the case read, Trustee-Lite and the trustee's list.
-  - [ ] 4.4 `appeal-persist.ts`: split the shared tail of `reviewAppealStage1` (locks, transition, hook, anchor, decision row, the two closure calls) into a core both writers call. Stage 1 has no uphold branch: take it from `decideAppealStage3` (`upheld_final` + `claim.denied_no_appeal` with `deceased_member_id`), or the dead member's account stays locked. Stage 1 gains the DL7 refusal, read under the claim-row lock.
-  - [ ] 4.5 NEW `claim/lapse-exception-persist.ts` `decideLapseException`. Lock order, the reversal's: `acquireSuspicionReversalLockForClaim` (takes the death's intake key) → the appeal lock → the claim row. Take the first for EVERY outcome, since DL5's one decision per lapse depends on it. Then authority, then the replay, then the claim's facts.
-  - [ ] 4.6 Key, role bundle, catalog bump, step-up constant `LAPSE_EXCEPTION_STEP_UP_CONTEXT` in contracts, audit types (`…_read`, `…_contact_read`, `…_decided`, `…_rejected`).
-  - [ ] 4.7 Routes in a new file: `GET …/admin/claims/lapse-exceptions` (paged, both lists), `GET` and `POST …/admin/claims/:claimCaseId/lapse-exception`. The case `GET` decrypts the claimant's NAME only (`decryptClaimContactField` for their own block, `decryptNomineeField` for a nominee version). A third act shows the mobile (`resolveCorrectionMobile`, both sources) behind step-up, `no-store`, an audit line and `config.claimNomineeCallsCleared`; ⛔ the address, ⛔ a nominee who is not the claimant. The POST carries the step-up and calls `assertAppealFlowLive` (F13). Enrol the file in `scripts/claim-adjudication-human-actor-invariant/check.ts`. Share `readDeathDate` with the check's handler: ⛔ a second place that opens the date.
-  - [ ] 4.8 The two `apps/jobs/tests/claim-suspicion-*-no-decision.test.ts` fences list every decision writer and table: add `decideLapseException` and `claim_lapse_exceptions`. `member/anonymize.ts` + its pinned counts; the breach runbook's table list; the data export needs nothing (`assemble.ts` reads no claim table); check that its `events_log` read does not carry the new event to the member's file, and write down the answer.
-  - [ ] 4.9 The District Admin's correction queue: a FOURTH reason, `lapse_recheck` (DL8a), in `candidateBatch` AND `qualifyingRows`, the contract, and the queue page (S16). Its arm is ONE SQL fragment used by the column and the WHERE, as `lateArm` is: state `reversed` and a `check_again` row whose `membership_check_id` is the claim's unsuperseded check.
+  - [x] 4.4 `appeal-persist.ts`: split the shared tail of `reviewAppealStage1` (locks, transition, hook, anchor, decision row, the two closure calls) into a core both writers call. Stage 1 has no uphold branch: take it from `decideAppealStage3` (`upheld_final` + `claim.denied_no_appeal` with `deceased_member_id`), or the dead member's account stays locked. Stage 1 gains the DL7 refusal, read under the claim-row lock.
+  - [x] 4.5 NEW `claim/lapse-exception-persist.ts` `decideLapseException`. Lock order, the reversal's: `acquireSuspicionReversalLockForClaim` (takes the death's intake key) → the appeal lock → the claim row. Take the first for EVERY outcome, since DL5's one decision per lapse depends on it. Then authority, then the replay, then the claim's facts.
+  - [x] 4.6 Key, role bundle, catalog bump, step-up constant `LAPSE_EXCEPTION_STEP_UP_CONTEXT` in contracts, audit types (`…_read`, `…_contact_read`, `…_decided`, `…_rejected`).
+  - [x] 4.7 Routes in a new file: `GET …/admin/claims/lapse-exceptions` (paged, both lists), `GET` and `POST …/admin/claims/:claimCaseId/lapse-exception`. The case `GET` decrypts the claimant's NAME only (`decryptClaimContactField` for their own block, `decryptNomineeField` for a nominee version). A third act shows the mobile (`resolveCorrectionMobile`, both sources) behind step-up, `no-store`, an audit line and `config.claimNomineeCallsCleared`; ⛔ the address, ⛔ a nominee who is not the claimant. The POST carries the step-up and calls `assertAppealFlowLive` (F13). Enrol the file in `scripts/claim-adjudication-human-actor-invariant/check.ts`. Share `readDeathDate` with the check's handler: ⛔ a second place that opens the date.
+  - [x] 4.8 The two `apps/jobs/tests/claim-suspicion-*-no-decision.test.ts` fences list every decision writer and table: add `decideLapseException` and `claim_lapse_exceptions`. `member/anonymize.ts` + its pinned counts; the breach runbook's table list; the data export needs nothing (`assemble.ts` reads no claim table); check that its `events_log` read does not carry the new event to the member's file, and write down the answer.
+  - [x] 4.9 The District Admin's correction queue: a FOURTH reason, `lapse_recheck` (DL8a), in `candidateBatch` AND `qualifyingRows`, the contract, and the queue page (S16). Its arm is ONE SQL fragment used by the column and the WHERE, as `lateArm` is: state `reversed` and a `check_again` row whose `membership_check_id` is the claim's unsuperseded check.
         `CorrectionQueueRoute.tsx`: a row with neither a return nor a `does_not_match` shows no `CorrectionChasePanel` and no `ClosureColumn`, whichever of the other two reasons listed it.
-- [ ] **Task 5 — staff and family screens (AC2, AC5, AC9, AC10; DL13, DL15)**
-  - [ ] 5.1 `MembershipCheckControl.tsx` and `i18n-en.ts`. S1 in `approveBlocked`, S2 in `finalVoteGate`, S3 in `r9Gate` and the API's `membership-check-required-message.ts`, S4 in all of them. The three admin maps are `Record<string, string>`, so the compiler will not catch a missing one; the `toEqual` pins do. S5, S6, S11: the control's body, from the preview.
+- [x] **Task 5 — staff and family screens (AC2, AC5, AC9, AC10; DL13, DL15)**
+  - [x] 5.1 `MembershipCheckControl.tsx` and `i18n-en.ts`. S1 in `approveBlocked`, S2 in `finalVoteGate`, S3 in `r9Gate` and the API's `membership-check-required-message.ts`, S4 in all of them. The three admin maps are `Record<string, string>`, so the compiler will not catch a missing one; the `toEqual` pins do. S5, S6, S11: the control's body, from the preview.
         S10: the body and `refused.lapse_unreadable`. S7: `reasonCodes`. S8, S14, S15, S18: `nominee-errors.ts` and both pages' mappers. S9, S17: `CycleFreezePage.tsx`. S16: 4.9.
-  - [ ] 5.2 `AppealPage` / `AppealStageControls`: the case read gains `trustee_decides`; S13 replaces the Stage 1 controls. Trustee-Lite's open-appeal list (`trustee-lite/handlers.ts`, `listOpenAppealCasesForPariwar`) leaves these out.
-  - [ ] 5.3 NEW `apps/admin/src/modules/lapse-exceptions/` + route + navigation link. Model: `FraudRegisterPage` (ids minted when the form opens, the step-up hold dropped on any edit, focus returned, refusals as sentences).
-  - [ ] 5.4 `SignalsPanel.tsx`: S12.
-  - [ ] 5.5 Mobile: `lib/appeal-status.ts` and its strict contract mirror, the card, both locale files (the TWO W1 keys, word for word) with a `$comment` citing `-656` item 13. ⛔ No new key for W2.
-  - [ ] 5.6 AC13, its own commit, for every claim: remove `appealReversal` from the public contract (`public-pages/sahyog-vivran.ts`), the read (`readAppealReversal` and its call in `pool/sahyog-vivran-read.ts`), the public handler (the DTO and its audit line), the page's client guard, model, labels and block (`apps/public`), the three `appeal_*` fields in
+  - [x] 5.2 `AppealPage` / `AppealStageControls`: the case read gains `trustee_decides`; S13 replaces the Stage 1 controls. Trustee-Lite's open-appeal list (`trustee-lite/handlers.ts`, `listOpenAppealCasesForPariwar`) leaves these out.
+  - [x] 5.3 NEW `apps/admin/src/modules/lapse-exceptions/` + route + navigation link. Model: `FraudRegisterPage` (ids minted when the form opens, the step-up hold dropped on any edit, focus returned, refusals as sentences).
+  - [x] 5.4 `SignalsPanel.tsx`: S12.
+  - [x] 5.5 Mobile: `lib/appeal-status.ts` and its strict contract mirror, the card, both locale files (the TWO W1 keys, word for word) with a `$comment` citing `-656` item 13. ⛔ No new key for W2.
+  - [x] 5.6 AC13, its own commit, for every claim: remove `appealReversal` from the public contract (`public-pages/sahyog-vivran.ts`), the read (`readAppealReversal` and its call in `pool/sahyog-vivran-read.ts`), the public handler (the DTO and its audit line), the page's client guard, model, labels and block (`apps/public`), the three `appeal_*` fields in
         `public-vs-private-matrix.yaml` and `surface-fields.ts`, and the `appeal.*`, `label.appeal_*` and `disposition.*` keys in both `sahyog-vivran.json` files. Take every hit of `git grep -nE "appealReversal|appeal_reversal|appeal_disposition"`; ⛔ the claim module's own `disposition_category`. Put a dated line on the header comments that call `claim.reversed` a "publish hook".
         Ruled: `-656` item 11.
-- [ ] **Task 6 — tests** (below), then mutate every leg you call "proven RED".
-- [ ] **Task 7 — verify.** `env -u DATABASE_URL pnpm turbo run lint typecheck test`; the root gates outside turbo (`pnpm microcopy:check`, `microcopy:test`, `friction:check`, `friction:test`); the live-DB legs on a throwaway `postgres:16.16-alpine`; the OpenAPI emit; then the admin browser pass and the emulator pass on the card, in Hindi too. Record
+- [x] **Task 6 — tests** (below), then mutate every leg you call "proven RED".
+- [x] **Task 7 — verify.** `env -u DATABASE_URL pnpm turbo run lint typecheck test`; the root gates outside turbo (`pnpm microcopy:check`, `microcopy:test`, `friction:check`, `friction:test`); the live-DB legs on a throwaway `postgres:16.16-alpine`; the OpenAPI emit; then the admin browser pass and the emulator pass on the card, in Hindi too. Record
       what was and was not seen.
-- [ ] **Task 8 — records.** Architecture §1.14: a dated line that a lapse is judged on the day of DEATH, and the "at filing time" text yields for it (existing text kept). Dated lines in PRD FR-1A and FR-43A (its three-stage appeal: a lapse refusal goes to one trustee; its public display: removed by `-656` item 11), the draft rulebook's §6.5 (a private file, ⛔ in git: BigDev's copy), `docs/appeal-procedural-fairness/README.md` (counsel's pack) and `epics.md`. `deferred-work.md`: close `3.17a-D1` and `3.14a-D2` at landing only; add the items below. Story 11b.17's F3 (is the appeal shown to members?): answered by `-656` item 11 (dated line written 2026-12-26); mark it closed at landing. Roster Row 59 (h):
+- [x] **Task 8 — records.** Architecture §1.14: a dated line that a lapse is judged on the day of DEATH, and the "at filing time" text yields for it (existing text kept). Dated lines in PRD FR-1A and FR-43A (its three-stage appeal: a lapse refusal goes to one trustee; its public display: removed by `-656` item 11), the draft rulebook's §6.5 (a private file, ⛔ in git: BigDev's copy), `docs/appeal-procedural-fairness/README.md` (counsel's pack) and `epics.md`. `deferred-work.md`: close `3.17a-D1` and `3.14a-D2` at landing only; add the items below. Story 11b.17's F3 (is the appeal shown to members?): answered by `-656` item 11 (dated line written 2026-12-26); mark it closed at landing. Roster Row 59 (h):
       what is met and what still waits. Friction-budget disposition. Ledger and row.
 
 **New deferred items to write:** (1) an allowed exception cannot be taken back (DL14); (2) proof is described, not stored (DL11); (3) the finance officer's bank date covers the JOINING fee only (⛔ a deferral any more: `-656` item 12 rules that the bank's date counts for a renewal too ⇒ row `6-39d` (`-657`), Row 59 leg (i)); (4) the helpline has no words for a lapse, before filing or after a refusal (join `6.39b-DL13a`, widened by `-592` item 8, owed before go-live); (5) the appeal decision rows' rationale is not
@@ -391,16 +391,235 @@ covered by erasure, even after a false death report (F12; older than this story)
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story 6.39c`, 2026-12-26.
+
 ### Debug Log References
+
+- **Rebased** onto `origin/main` `305baea30` (6.22c and 7.12 landed) before any code: eleven record commits, content equal. SHAs, old → new: `1bccf19d1`→`14b873afa`, `9fdbcb806`→`67408ecb2`, `2b99f8789`→`335235b86`, `2b1cca5f5`→`8004a3a90`, `b94e349f2`→`88740bb2b`, `0adac0a0d`→`d6b21298a`,
+  `cabbf78fd`→`ad01fcafa`, `2f7e1fc3e`→`97fedb334`, `b4d71722d`→`11111d306`, `c7f83ce4a`→`b8fbb3077`, `d3619edc6`→`986309d1b`. Local backup: `backup/6-39c-pre-rebase-2026-12-26`.
+- **Databases:** throwaway `postgres:16.16-alpine` only (`twt-6-39c-pg`, :5474), migrations `0257`–`0260` applied to it. BigDev's own database was not used.
+- **Mutants (proven RED, one at a time, file restored after each): 56.** Task 1 (13): the bound, the receipts, the 90 days and the rest of the story's list for the reader. The gate and the guards (20): the lapse-event match, the within-90 condition, DL5's over-90 rule, the found-alive exclusion, the Stage 1 refusal, the undecided guard, DL8a's wait (the final vote
+  and the trustee's list), DL9a (R9 and closure), `holdsPariwarRole`, the per-lapse refusal, `allowed_before`, the writer's 90 days, F14 (the vote), DL7 (b), the general-reason guards, the case-blind actor compare, Trustee-Lite's list. The API and the screens (20): the go-live gate, the office check, "any claim id opens a case", the reason code in the audit line,
+  could-not-reach without a number, the number's standing check and `no-store`, the 90-day label, the unreadable record, the family's line, the queue field; the held act, a refusal's body, the number's own step-up, the stale re-read, the S6 key, the S10 form, the queue's chase actions; "Good news" after a second refusal and on a closed claim. Races (3): F14 on the
+  closure, the death's key, the lock order. ⛔ Other legs are called "proven RED".
+- **Suites on the final code (2026-12-26):** `env -u DATABASE_URL pnpm turbo run lint typecheck test` 81 / 81 tasks. On the throwaway Postgres 16.16: API 4,733 passed; jobs 2,723 passed; domain 10,882 passed and 1 failed: `announcement-activity-read.spec.ts`, ⛔ touched here. It reads the two newest cycles of a fixed Pariwar, and suites run earlier on the same
+  database had left newer ones. It passes on a fresh database (`twt-6-39c-ci-pg`, :5475, migrated from zero through `0260`), which is what CI uses. Every root `*:check` gate, `microcopy:test` and the four invariant suites run by hand: green; the friction gate is green once this record commit names the surface. The OpenAPI file did not change. ⛔ Run: `ci:local`, CI.
+- **What the first full runs found, all fixed:** two unclamped page sizes and a hook the human-actor gate could not read; three lint errors; the pins this story moves (the check's shapes, the deny reasons, the erasure counts, the public floor's example); the date-of-death fence, which now follows the shared helper `claim-death-date.ts` and names its only callers.
+- **Admin browser pass (2026-12-26, headless Chromium, ⛔ BigDev's Chrome: its extension was not connected; the real API on the throwaway database, made-up claims).** Seen: the check's lapse line and note (S5, S6); Approve blocked with S1; "Other" refused with S15; the new reason (S7) denies the claim; S12; the trustees' page for a District Admin (refused, in words) and for a
+  trustee: both lists, a case within 90 days and one over (two choices only), a missing answer named, the step-up code, "allowed" and "sent back"; the claimant's number behind its own code, and the sentence when calls to a nominee are not cleared; S11; the claim back on the final voter's page after the exception; S16 on the correction queue; S2 on Approve and S17 on Deny at the
+  final vote; 420 px wide without sideways scrolling. The audit lines held ids and codes only.
+  ⛔ Seen in the browser: S3, S9, S10, S13 (`6.39c-D7`), S14, S18, the R9 and closure pages, a trustee who had a part. Those rest on tests.
+- **Emulator pass (2026-12-26, Pixel_9, Android debug build of this branch).** Seen: the line within 90 days (Hindi, equal to the approved text) and the review filed from the phone; the line over 90 days (Hindi, also at 2x font); a claim refused again after a won appeal (English): the final-no words with the outside-remedy line, ⛔ "Good news".
+  ⛔ Seen: the two new lines in English and the final-no in Hindi (existing keys and unit tests cover them); TalkBack (non-blocking, `-568`); iOS.
+- **Cleaned up:** the launcher spec, the Android build folder, the `.env` copy, the servers and the emulator.
 
 ### Completion Notes List
 
+**Built.** The membership check reads whether the membership had lapsed at the start of the day of death, records it, and holds the claim at every approval and at the monthly commit. Staff end such a claim with "Membership lapsed before the death". The family's appeal goes to one trustee, on a new page: allow an exception (within 90 days), refuse for good, or send the check
+back. The family's card has the Panel's two lines. The public page no longer says how any claim was approved (AC13, its own commit).
+
+**Choices made while building — for BigDev to know:**
+1. **DL9's second way in reaches one more state.** Story 6.22c, landed after the story was written, can take a claim whose appeal is spent back from the final vote to `verifier_approved`. Such a claim would have been held with nobody able to decide it. So a trustee may decide it in `reversed`, `verifier_approved` or `state_trustee_freeze`, and the DL9a hold covers the same three.
+2. **`lapse_recheck` is the FIFTH reason on the District Admin's list,** not the fourth (6.22c added one). A row with neither a return nor a recorded mismatch shows no chase and no closure actions, whichever reason listed it; so 6.22c's fresh-name-check row loses those buttons too, as Task 4.9 says.
+3. **Reading asks for the office too, not only deciding.** A Super Admin gets 403 on the trustees' list and cases. A claim no trustee was ever asked about answers 404, so the page is no way to read a member's dates by claim id.
+4. **The claimant's number has its own step-up code,** apart from the decision's. "Could not reach" is refused when there was no usable number to try: the page then says to ask in person, by letter or through the helpline.
+5. **An earlier "yes" on another claim of the same lapse** blocks a refusal within 90 days (`allowed_before`): the claim already passes this half.
+6. **S14 is one sentence in two forms:** an escalation's denial tells the officer to approve the escalation and refuse at the final vote, because the reason cannot be used there.
+7. **The data export needs nothing** (Task 4.8): it reads the member's own events, and `claim.lapse_exception_decided` is on the claim's.
+8. **The OpenAPI file did not change:** none of these contracts is published in it.
+
+**⛔ Approved yet — the trustee page's own words** (`apps/admin/src/modules/lapse-exceptions/i18n-en.ts`; DL15: listed for BigDev). English, staff only. The main ones:
+
+| Where | Words |
+|---|---|
+| Navigation, heading | "Lapsed memberships" · "Claims refused because the membership had lapsed" |
+| Introduction | "One trustee decides each case and writes the reasons. An exception is possible only when the member died within 90 days of the lapse, and only for a reason the member could not control. Every trustee can see every decision." |
+| Lists | "Waiting for a decision" · "Decided" · "The family has appealed." · "The family has already used its appeal. The claim waits for your decision." |
+| Outcomes | "Allow an exception — the lapse no longer stops this claim" · "Refuse — the claim stays refused, and this is final" (after a spent appeal: "Refuse — the final vote can then refuse the claim") · "Send the membership check back — the dates may be wrong" |
+| Why the member could not pay | "The member was in hospital" · "The member tried to pay and the payment failed" · "The Trust did not send the warning" · "Another reason the member could not control" |
+| Questions | "Write your reasons" · "What proof did you see?" (hint: which papers, from whom, what they say; no phone number, no address) · "Did you ask the family?" "Yes, I asked them" / "I tried and could not reach them" |
+| Confirmation | "I am not related to this family, and I had no part in this refusal." |
+| Had a part | "You had a part in this claim: you decided it, recorded its membership check or filed its appeal. Another trustee must decide." |
+| No number | "… Ask them in person, by letter or through the helpline." (four openings, one per cause) |
+
+**Task 8, one part is BigDev's:** the draft rulebook's §6.5 is a private file outside git; ⛔ edited here. `3.17a-D1`, `3.14a-D2` and 11b.17's F3 close at the landing, ⛔ now.
+
+**Go-live, unchanged:** roster Row 59 leg (h) stays open (the appeal flow cleared by counsel, admin step-up codes delivered, a trustee's own account, calls to a nominee, Row 34). Nothing here turns a fee on.
+
 ### File List
+
+**New:**
+- `apps/admin/src/modules/lapse-exceptions/LapseCase.tsx`
+- `apps/admin/src/modules/lapse-exceptions/LapseExceptionsPage.tsx`
+- `apps/admin/src/modules/lapse-exceptions/i18n-en.ts`
+- `apps/admin/src/modules/lapse-exceptions/index.ts`
+- `apps/admin/tests/lapse-exceptions.test.tsx`
+- `apps/api/src/modules/claims/appeal-flow-live.ts`
+- `apps/api/src/modules/claims/claim-death-date.ts`
+- `apps/api/src/modules/claims/claims.lapse-exception.handlers.ts`
+- `apps/api/src/modules/claims/claims.lapse-exception.routes.ts`
+- `apps/api/src/modules/claims/lapse-exception-crypto.ts`
+- `apps/api/tests/integration/claims/lapse-exception-routes.spec.ts`
+- `apps/api/tests/unit/lapse-guard-messages.test.ts`
+- `packages/contracts/src/claims/lapse-exception.ts`
+- `packages/contracts/tests/claims-lapse-exception.test.ts`
+- `packages/domain/migrations/0257_claim-membership-check-lapse.sql`
+- `packages/domain/migrations/0258_lapsed-before-death-reason.sql`
+- `packages/domain/migrations/0259_lapsed-before-death-trustee-reason.sql`
+- `packages/domain/migrations/0260_claim-lapse-exceptions.sql`
+- `packages/domain/src/claim/lapse-claimant-read.ts`
+- `packages/domain/src/claim/lapse-exception-persist.ts`
+- `packages/domain/src/claim/lapse-exception-read.ts`
+- `packages/domain/src/member/lapse-at-death.ts`
+- `packages/domain/src/policies/claim-lapse-exception-rls.ts`
+- `packages/domain/src/schema/claim_lapse_exceptions.ts`
+- `packages/domain/tests/claim/lapse-case-outcomes.test.ts`
+- `packages/domain/tests/integration/claim/lapse-exception-concurrency.spec.ts`
+- `packages/domain/tests/integration/claim/lapse-exception-people.spec.ts`
+- `packages/domain/tests/integration/claim/lapse-exception.spec.ts`
+- `packages/domain/tests/integration/member/lapse-at-death.spec.ts`
+- `packages/domain/tests/integration/rls/claim-lapse-exception-policy-regression.spec.ts`
+
+**Changed:**
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/modules/claim-appeal/AppealPage.tsx`
+- `apps/admin/src/modules/claim-appeal/AppealStageControls.tsx`
+- `apps/admin/src/modules/claim-appeal/i18n-en.ts`
+- `apps/admin/src/modules/claim-verification/MembershipCheckControl.tsx`
+- `apps/admin/src/modules/claim-verification/SignalsPanel.tsx`
+- `apps/admin/src/modules/claim-verification/i18n-en.ts`
+- `apps/admin/src/modules/claim-verification/nominee-errors.ts`
+- `apps/admin/src/modules/cycle-freeze/CycleFreezePage.tsx`
+- `apps/admin/src/modules/cycle-freeze/PendingCaseCard.tsx`
+- `apps/admin/src/modules/r9-voting/R9CasePanel.tsx`
+- `apps/admin/src/router.tsx`
+- `apps/admin/src/routes/CorrectionQueueRoute.tsx`
+- `apps/admin/src/routes/RootLayout.tsx`
+- `apps/admin/src/routes/VerifierConsoleRoute.tsx`
+- `apps/admin/tests/appeal-controls.test.tsx`
+- `apps/admin/tests/correction-chase-forms.test.tsx`
+- `apps/admin/tests/correction-closure.test.tsx`
+- `apps/admin/tests/correction-queue.test.tsx`
+- `apps/admin/tests/fee-bank-dates.test.tsx`
+- `apps/admin/tests/membership-check.test.tsx`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/context.ts`
+- `apps/api/src/modules/claims/claims.appeal.handlers.ts`
+- `apps/api/src/modules/claims/claims.correction-closure.handlers.ts`
+- `apps/api/src/modules/claims/claims.cycle-freeze.handlers.ts`
+- `apps/api/src/modules/claims/claims.membership-check.handlers.ts`
+- `apps/api/src/modules/claims/claims.nominee-name-check.handlers.ts`
+- `apps/api/src/modules/claims/claims.r9-voting.handlers.ts`
+- `apps/api/src/modules/claims/claims.verification-decision.handlers.ts`
+- `apps/api/src/modules/claims/index.ts`
+- `apps/api/src/modules/claims/membership-check-required-message.ts`
+- `apps/api/src/modules/public-pages/handlers.ts`
+- `apps/api/src/modules/public-pages/routes.ts`
+- `apps/api/tests/integration/_nominee-name-check-fixture.ts`
+- `apps/api/tests/integration/claims/_fee-bank-date-world.ts`
+- `apps/api/tests/integration/claims/membership-check-bank-date-routes.spec.ts`
+- `apps/api/tests/integration/claims/membership-check.spec.ts`
+- `apps/api/tests/integration/public-pages/sahyog-vivran-memorial-photo.spec.ts`
+- `apps/api/tests/integration/public-pages/sahyog-vivran.spec.ts`
+- `apps/jobs/tests/claim-suspicion-notice-no-decision.test.ts`
+- `apps/jobs/tests/claim-suspicion-staff-email-no-decision.test.ts`
+- `apps/mobile/components/claim/AppealStatusCard.tsx`
+- `apps/mobile/lib/appeal-status.ts`
+- `apps/mobile/tests/unit/appeal-status-section-render.test.ts`
+- `apps/mobile/tests/unit/appeal-status.test.ts`
+- `apps/public/src/lib/sahyog-vivran-render.ts`
+- `apps/public/src/lib/sahyog-vivran.server.ts`
+- `apps/public/src/lib/surface-fields.ts`
+- `apps/public/src/pages/sahyog-vivran/[driveToken].astro`
+- `apps/public/tests/a11y/routes.ts`
+- `apps/public/tests/integration/public-pages/family-memorial-render.spec.ts`
+- `apps/public/tests/integration/public-pages/scrape-test.spec.ts`
+- `apps/public/tests/member-drive-detail-field-floor.test.ts`
+- `apps/public/tests/sahyog-serves.test.ts`
+- `apps/public/tests/sahyog-vivran-client.test.ts`
+- `apps/public/tests/sahyog-vivran-copy.test.ts`
+- `apps/public/tests/sahyog-vivran-render.test.ts`
+- `docs/runbooks/personal-data-breach-response.md`
+- `packages/contracts/public-pages/public-vs-private-matrix.yaml`
+- `packages/contracts/src/claims/appeal.ts`
+- `packages/contracts/src/claims/cycle-freeze.ts`
+- `packages/contracts/src/claims/index.ts`
+- `packages/contracts/src/claims/membership-check.ts`
+- `packages/contracts/src/claims/nominee-name-check.ts`
+- `packages/contracts/src/claims/verification-decision.ts`
+- `packages/contracts/src/contributions/member-drive-detail.ts`
+- `packages/contracts/src/public-pages/sahyog-vivran.ts`
+- `packages/contracts/tests/approval-warnings-later-approvers.test.ts`
+- `packages/contracts/tests/claims-membership-check.test.ts`
+- `packages/contracts/tests/claims-suspicion-refusal.test.ts`
+- `packages/contracts/tests/claims-verifier-decision.test.ts`
+- `packages/contracts/tests/public-pages-sahyog-vivran.test.ts`
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/claim/appeal-persist.ts`
+- `packages/domain/src/claim/appeal-read.ts`
+- `packages/domain/src/claim/appeal.ts`
+- `packages/domain/src/claim/correction-closure.ts`
+- `packages/domain/src/claim/correction-queue-read.ts`
+- `packages/domain/src/claim/death-report.ts`
+- `packages/domain/src/claim/errors.ts`
+- `packages/domain/src/claim/events.ts`
+- `packages/domain/src/claim/index.ts`
+- `packages/domain/src/claim/membership-check-approval.ts`
+- `packages/domain/src/claim/membership-check-persist.ts`
+- `packages/domain/src/claim/membership-check-read.ts`
+- `packages/domain/src/claim/r9-voting-persist.ts`
+- `packages/domain/src/claim/state-trustee-decision-persist.ts`
+- `packages/domain/src/claim/state-trustee-decision.ts`
+- `packages/domain/src/claim/state.ts`
+- `packages/domain/src/claim/verifier-decision-persist.ts`
+- `packages/domain/src/claim/verifier-decision.ts`
+- `packages/domain/src/encryption/field-classes.ts`
+- `packages/domain/src/encryption/index.ts`
+- `packages/domain/src/ids/index.ts`
+- `packages/domain/src/member/anonymize.ts`
+- `packages/domain/src/member/index.ts`
+- `packages/domain/src/member/renewal-grace.ts`
+- `packages/domain/src/member/renewal-scheduler.ts`
+- `packages/domain/src/policies/index.ts`
+- `packages/domain/src/pool/index.ts`
+- `packages/domain/src/pool/sahyog-vivran-read.ts`
+- `packages/domain/src/rbac/permissions.ts`
+- `packages/domain/src/rbac/roles.ts`
+- `packages/domain/src/schema/claim_membership_checks.ts`
+- `packages/domain/src/schema/index.ts`
+- `packages/domain/tests/claim/dpdpa-consent-events.test.ts`
+- `packages/domain/tests/claim/membership-check-bank-date-gate.test.ts`
+- `packages/domain/tests/claim/membership-checked-event.test.ts`
+- `packages/domain/tests/claim/nominee-name-check-events.test.ts`
+- `packages/domain/tests/claim/nominee-name-no-comparison-fence.test.ts`
+- `packages/domain/tests/claim/verifier-decision.test.ts`
+- `packages/domain/tests/integration/_helpers.ts`
+- `packages/domain/tests/integration/claim/fee-bank-date-check.spec.ts`
+- `packages/domain/tests/integration/claim/fee-bank-date-concurrency.spec.ts`
+- `packages/domain/tests/integration/claim/membership-check-approval.spec.ts`
+- `packages/domain/tests/integration/claim/membership-check-concurrency.spec.ts`
+- `packages/domain/tests/integration/claim/membership-check-joining-token.spec.ts`
+- `packages/domain/tests/integration/rls/claim-fee-bank-date-policy-regression.spec.ts`
+- `packages/domain/tests/integration/rls/claim-membership-check-policy-regression.spec.ts`
+- `packages/domain/tests/member/rtbf-anonymize.test.ts`
+- `packages/domain/tests/pool/sahyog-vivran-read.test.ts`
+- `packages/domain/tests/rbac/permissions.test.ts`
+- `packages/events/src/registry.ts`
+- `packages/i18n/locales/en/claim.json`
+- `packages/i18n/locales/en/sahyog-vivran.json`
+- `packages/i18n/locales/hi/claim.json`
+- `packages/i18n/locales/hi/sahyog-vivran.json`
+- `packages/logger/src/censor-keys.ts`
+- `scripts/claim-adjudication-human-actor-invariant/check.ts`
+
+**Records:** this story file, `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/planning-artifacts/architecture.md`, `_bmad-output/planning-artifacts/epics.md`, `_bmad-output/planning-artifacts/prds/prd-TWT-2026-05-22/prd.md`, `docs/appeal-procedural-fairness/README.md`, `docs/launch-gate-inventory/inventory-roster.md`, `friction-budget.md`.
 
 ## Change Log
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-26 | v2.0 | BUILT (`bmad-dev-story 6.39c`), row `review`. Rebased onto `305baea30` first. Migrations `0257`–`0260`; key `claim.decide_lapse_exception` (catalog 80); AC13 in its own commit. 56 mutants RED. Browser pass (headless Chromium) and emulator pass (Hindi and English) done. Two older faults found and deferred (`6.39c-D7`, `-D8`). The trustee page's own words wait for BigDev. ⛔ Reviewed, ⛔ pushed. |
 | 2026-12-26 | v1.6 | Task 0.4 done: row `6-39d` minted for Q6 A (`2026-12-26-657`, committed alone); roster Row 59 leg (h) made exact, leg (i) added; `3.17a-D1` and `3.14a-D2` marked in progress. |
 | 2026-12-26 | v1.5 | THE PANEL RULED (`2026-12-26-656`, DR + KB, committed alone): all as suggested except W2, which is A, the existing words. AC9, Tasks 5.5 and 5.6 and the tests follow; the two W2 drafts are not used. Q6 A needs its own row (BigDev's). ⛔ Open Panel question left. |
 | 2026-12-26 | v1.4 | The Panel note SENT (BigDev: *"note sent"*; channel and time not recorded). ⛔ Ruled yet. |

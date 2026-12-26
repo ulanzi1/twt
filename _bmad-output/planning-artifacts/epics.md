@@ -4773,6 +4773,8 @@ the family, or who took part in the refusal; no trustee able to act; the family'
 > (an older fault); a claim sent back for a new check shows on the District Admin's list; over 90 days, with the appeal used, no trustee is needed. The Panel note is now W1, W2, Q1–Q6 (Q6: a renewal paid before the death but entered after it). ⛔ Built yet.
 >
 > ⭐ **2026-12-26 — the Panel ruled the note** (`2026-12-26-656`, DR + KB; ledger `2026-12-26y`): all as suggested, except W2 (the existing words after a final no). Added to this story: the public page shows nothing about how any claim was approved. ⛔ In this story: the finance officer's bank date for a renewal (Q6 A), which needs its own row before the first fee-required flip. ⛔ Built yet.
+>
+> ⭐ **2026-12-26 — BUILT on its branch** (`story/6-39c-lapse-check-at-claim-time-and-the-panel-exception`, row `review`; story v2.0). ⛔ Reviewed, ⛔ landed yet. Roster Row 59 leg (h) stays open.
 
 ### Story 6.39d: A Renewal Paid Before the Death but Entered After It Is Judged by the Bank's Date `[PRIMITIVE]` `[SURFACE]`
 

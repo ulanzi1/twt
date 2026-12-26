@@ -247,6 +247,9 @@ A Bihar government teacher can register, complete KYC, pay ₹110, and become a 
 
 > **2026-12-25 — RULED (Trustee-ratified, `2026-12-25-642`, `-643`, `-644`; Story 3.17a, ⛔ built yet):** where a Pariwar's fee is made REQUIRED, a member who joined without paying, and a payer whose grace starts late, get 90 days from the night the app starts them; on-time members keep the dates below. When the fee is
 > made optional again, members in grace or lapsed are ordinary members the next night (⛔ one reported dead or removed). *"Not eligible to claim"* after a lapse holds for every member, except by the Trustee Panel's exception (one trustee, five limits — Story 6.39c). The text below is kept as written.
+>
+> **2026-12-26 — RULED (Trustee-ratified, `2026-12-26-656`; Story 6.39c, built on its branch, ⛔ landed yet):** the lapse is judged on the day of death. A death on the very day of the lapse is helped; a payment made on the day of death counts as after it. One trustee may allow an exception for a death within 90 days of the
+> lapse, for a reason the member could not control, after asking the family.
 
 Members renew the ₹110 Vyawastha Shulk annually after year 1. **First-time signup is mandatory-upfront** (no grace; ₹110 required to activate `pending-fee` → `lock-in` per FR-1). **All renewals** get a **3-month grace** after expiry during which `is_active` is preserved.
 
@@ -768,6 +771,10 @@ When a claim is denied (R7/R8 failure, R9 special-case exclusion, R11 concealmen
 - Each stage's decision + rationale + reviewer identity are public on Sahyog Vivran (FR-77) if the appeal results in the claim being approved post-appeal — social accountability for the reversal. Denials remain visible only to the family + audit trail (PII shielding per FR-74).
 - The appeal flow is intentionally separate from R9 special-case voting (FR-43) — R9 is *pre-decision* trustee voting for ambiguous claims; FR-43A is *post-decision* appeal of a denial.
 - No formal time limit on the family's right to appeal — grief-aware. But each stage has a trust-side SLA so a stalled appeal doesn't sit indefinitely.
+
+> ⚠ **ANNOTATION 2026-12-26 (`2026-12-26-656`, Trustee-ratified; Story 6.39c) — two changes. ⭐ Annotated, ⛔ not rewritten.** (1) An appeal of a refusal for a LAPSED membership does not go through the three stages: ONE trustee decides it (allow an exception, refuse for good, or send the membership
+> check back). The same holds when the R9 panel, or a general reason ("other", "not in good standing"), refused a claim whose membership had lapsed. (2) *"Each stage's decision + rationale + reviewer identity are public on Sahyog Vivran"* is WITHDRAWN for every claim (item 11): an approved claim looks the
+> same whatever way it was approved. The records are kept.
 
 > ⚠ **ANNOTATION 2026-10-07 (`2026-10-07-291` Q1 A) — the time limit is NARROWED for ONE refusal. ⭐ Annotated, ⛔ not rewritten.**
 > A claim refused because the nominee was changed on or after the death (`-239`, reason `post_death_nominee_change`) can be appealed

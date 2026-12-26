@@ -32,6 +32,10 @@ counsel-facing narrative + the go-live gate.
   ⚠ **Narrowed 2026-10-07 (`2026-10-07-291` Q1 A, Trustee-ratified) for ONE reason:** a refusal on suspicion of a
   post-death nominee change (`post_death_nominee_change`) can be appealed within **90 days** of the refusal only —
   then 409 `appeal.suspicion_refusal_time_limit_passed`. Every other refusal: unchanged. (Story 6.24, RF14.)
+- **⚠ One refusal does not use the ladder (2026-12-26, `2026-12-25-644` F3 A and `2026-12-26-656` Q2 A, Trustee-ratified; Story 6.39c).** Where the membership had LAPSED before the death, the family's one appeal goes to ONE trustee of the Pariwar, never to stages 1–3 (409 `appeal.trustee_decides`). The
+  trustee must hold their own Trustee Panel account, must not have refused the claim, recorded its membership check or filed the appeal, and confirms they are not related to the family. They ask the family before a final answer, write their reasons, and choose: allow an exception (only for a death
+  within 90 days of the lapse, for a reason the member could not control, with the proof described), refuse for good (`upheld_final`), or send the membership check back. Every trustee can see every decision. A family whose appeal was already spent on another refusal is still looked at once by a trustee
+  (Q3 (a)). It waits for the same go-live gate (§3). For counsel: one person, not a panel, gives the final internal answer here.
 - **Exactly one appeal journey per claim, ever (D-F).** Enforced by an unconditional `UNIQUE (claim_case_id)`
   on `claim_appeals`. After a Stage-3 uphold the claim is NOT re-appealable.
 - **Trust-side per-stage SLA (D-H).** Each stage carries a configurable, Pariwar-scoped SLA duration,
@@ -40,6 +44,9 @@ counsel-facing narrative + the go-live gate.
   internal/trust-side ONLY and NEVER blocks the claimant.
 
 ## 2. Public accountability without PII (D-A reconciliation)
+
+> ⚠ **WITHDRAWN 2026-12-26 (`2026-12-26-656` item 11, Trustee-ratified; `-655`; Story 6.39c AC13), for every claim.** The public page of a drive says nothing about a refusal, an appeal, its stage, date or reason, a panel or an exception: an approved claim looks the same whatever way it was
+> approved. The stage, the disposition tag and the `claim.reversed` event stay as internal records. The text below is kept as the record of what was built until then.
 
 PRD §4.6 asks for the reversal's decision + rationale + reviewer identity to be public on Sahyog Vivran. This
 is **reconciled, not implemented verbatim** — publishing the Tier-1 rationale ciphertext or an individually

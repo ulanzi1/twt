@@ -1549,6 +1549,8 @@ observes these.
     (`pariwar_appeal_config.legal_review_status`; until then a family can file its one appeal and nobody can answer it, and no production code sets it); admin step-up codes really delivered (deferral R4, the dependency named on Row 47); Row 34 (calls to a nominee) closed, or BigDev's written acceptance that a claimant who is a nominee is asked another way.
     **(i)** ⏳ OPEN — owner BigDev: row `6-39d` landed — a renewal paid before the death but entered after it is judged by the bank's date, confirmed by the finance officer (`-656` item 12).
     The open item `3.14a-D2` named above is taken by row `6-39c` (a line under the validity panel).
+  - **2026-12-26 — Story 6.39c BUILT on its branch, row `review` (⛔ landed).** Leg **(h)** stays ⏳ OPEN: everything named in the line above still waits (the landing, a trustee's own account, the appeal flow `cleared`, step-up codes delivered, Row 34). Added to the open items the flip must not walk past: `6.39c-D3` (the helpline's words), `6.39c-D5` (the dead
+    member's account after a second refusal), `6.39c-D7` (the claim-appeal screen has no address in the admin app; ⛔ the trustees' page).
 
 ### Row 60 — `joining-wait-claim-check`
 

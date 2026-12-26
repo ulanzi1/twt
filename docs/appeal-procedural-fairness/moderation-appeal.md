@@ -31,7 +31,7 @@ reference, not a reusable path."*
 | **Stages** | Three (District Admin → State Trustee panel → Trustee) | **One** — a single internal review |
 | **Exhaustion** | Exactly one journey per claim, **ever** | One **open** appeal per act at a time; **re-filing after a determination is permitted** |
 | **Deadline** | — | **None.** No time limit runs |
-| **Publication** | A reversed denial publishes to *Sahyog Vivran* | **None.** Member-private + audit |
+| **Publication** | Nothing public since 2026-12-26 (`2026-12-26-656` item 11); before that, a reversed denial published to *Sahyog Vivran* | **None.** Member-private + audit |
 | **Go-live gate** | `pariwar_appeal_config.legal_review_status`, fail-closed | ⛔ **None** — see §3 |
 | **Table / id** | `claim_appeals` / `AppealId` | `member_moderation_appeals` / `MemberModerationAppealId` |
 
@@ -94,6 +94,9 @@ depend on the access that termination removes."*
 ## 2. Public accountability — deliberately NONE
 
 ⛔ **A moderation appeal and its outcome are member-private + audit.** Nothing publishes them.
+
+⚠ **2026-12-26 (`2026-12-26-656` item 11, Trustee-ratified):** a claim's reversed denial is **not** published any more either — the public page says nothing about
+an appeal. The sentence below about Part 9 is history; the rule for Part 8 is unchanged.
 
 ⚠ **Recorded as a decided absence, not an omission** (Decision `2026-08-15-121` clause 15). Part 9's
 reversed denial publishes a `disposition_category` to *Sahyog Vivran*; that publication is

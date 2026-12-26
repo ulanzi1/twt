@@ -11,7 +11,7 @@
 
 The internal 3-stage claim-denial appeal flow — **Stage 1** (a District Admin reviewer who is **not** the
 original verifier/decider) → **Stage 2** (a State Trustee panel vote) → **Stage 3** (Trustee discretion,
-final) — with a reversed denial emitting the `claim.reversed` publish hook for Sahyog Vivran (Epic 11b).
+final) — with a reversed denial emitting the `claim.reversed` publish hook for Sahyog Vivran (Epic 11b). ⚠ 2026-12-26 (`2026-12-26-656` item 11): no public page reads it; an appeal is not published.
 
 This document is the procedural-fairness spec section the Story 0.13 legal-counsel engagement reviews before
 the flow may go LIVE. It carries the structurally-visible PENDING-LEGAL-REVIEW marker above (the Story 0.4
@@ -90,6 +90,8 @@ identifying reviewer name would leak PII / encrypted content and expose reviewer
 3. **The D-A `disposition_category` taxonomy + its public wording template.** Counsel confirms that no
    category/stage/timing combination could re-identify a reviewer or leak rationale, and ratifies the public
    wording template Epic 11b renders.
+   ⚠ **2026-12-26 (`2026-12-26-656` item 11, Trustee-ratified):** there is no public wording any more — the public page says nothing about an appeal. Counsel is
+   not asked to ratify a template. The category taxonomy stays, as an internal record; the question about re-identifying a reviewer stands for that record.
 
 ## 5. Closure status (per [[feedback_closure_language_precision]])
 

@@ -180,6 +180,7 @@ each is built on the side marked *built* (Q6 likewise). Every one must be answer
   `refused` with no change of state. It serves Q3 (a), and it is what makes `check_again` safe: if the new check still finds a lapse, the family has not lost its chance. Until that decision
   exists, the final vote may not use `lapsed_before_death` (409 `cycle_freeze.lapse_exception_undecided`). **Over 90 days this does not apply:** no exception is possible, so the final vote refuses without a trustee.
 - **DL9a — with a spent appeal, nobody ends the claim for a lapse ahead of the trustee.** The same undecided rule holds back an R9 panel's "no" at `finalizeR9Outcome` and a Super Admin's closure refusal that gives a general reason, on a `reversed` claim, within 90 days, while no decision exists (S9). The claim
+  ⚠ 2026-12-26 (`-665`, code review): the R9 "no" and a general refusal also wait for the membership check wherever one can be recorded; a sent-back check holds them whatever it said.
   stays `reversed`, so DL9 is open; after the trustee's answer both may go ahead. Another specific reason is never held.
 - **DL10 — who may decide.** Key `claim.decide_lapse_exception` (`trustee_panel` only) + step-up. The key only admits: the domain requires a `trustee_panel` grant AT this Pariwar (`holdsPariwarRole`), so a Super Admin is refused. Also
   refused: anyone in `getOriginalDeciderActorIds` (compare with `isSameActorId`: `isOriginalDecider` is a raw `Set.has`), the person who recorded the live membership check, and the person who filed the appeal. This compares ACCOUNTS; the confirmation covers the person.
@@ -237,6 +238,7 @@ each is built on the side marked *built* (Q6 likewise). Every one must be answer
 all six approval sites, the `-251` arm, R9, closure and the monthly commit follow without edits of their own. The facts stay THREE counted reads.
 
 **AC4 — staff can end it.** `lapsed_before_death` is offered on the District Admin's denial and the final vote only, and accepted only while the gate answers exactly that (DL6). While it answers that, `other` and `standing_not_met` are refused at the District Admin's denial, the final vote and the escalation's denial (DL6). ⛔ Changed: every other reason stays ungated. The Super Admin's closure refusal takes the general reasons as today, except that with a spent appeal it waits for the trustee (DL9a).
+⚠ 2026-12-26 (`-665`, code review): "every other reason stays ungated" no longer covers the R9 panel's "no", nor `other` / `standing_not_met` while the check is missing or out of date.
 
 **AC5 — only a trustee decides the appeal.** On an appeal DL7 gives to a trustee, Stage 1 review is refused and the appeals page shows S13 instead of its controls. The Pariwar Admin's Trustee-Lite list of open appeals leaves it out. An appeal of any other refusal works as today.
 
@@ -367,7 +369,7 @@ _**Chunk 2 of 3** (API, admin, mobile, wording; 2026-12-26, at `404c0372d`). Thr
 - [x] [Review][Decision] RESOLVED, yes. (low) The withheld-nominee line ends *"Do not call them."*; the other three say *"Ask them another way: in person, by letter or through the helpline."*, and the approved table gives that ending to all four [`apps/admin/src/modules/lapse-exceptions/i18n-en.ts` → `number.none`]
 - [x] [Review][Patch] (medium) A refused or unknown-outcome decision loses its sentence when the case reloads: `actError` lives in the form keyed by check id and outcomes, so `check_changed`, `not_waiting` and the rest wipe their own message (the test mocks an identical reload) [`LapseCase.tsx` → `CaseActs`]
 - [x] [Review][Patch] (medium) Nothing tests that opening a case writes its audit line (AC10); deleting the `emitAuthAudit` call stays green [`apps/api/tests/integration/claims/lapse-exception-routes.spec.ts`]
-- [x] [Review][Patch] (medium) Much of the guard wiring is untested: the R9 and closure handlers and the escalation's S15 flag over HTTP; the messages on the cycle-freeze page, the R9 panel and `PendingCaseCard`'s option filter
+- [x] [Review][Patch] (medium) Much of the guard wiring is untested (R9 and closure done at the error mappers only, ⛔ over HTTP): the R9 and closure handlers and the escalation's S15 flag over HTTP; the messages on the cycle-freeze page, the R9 panel and `PendingCaseCard`'s option filter
 - [x] [Review][Patch] (low) "I tried and could not reach them" is offered when there is no number, and the server then refuses it [`LapseCase.tsx`]
 - [x] [Review][Patch] (low) The success notice says the claim goes back to approval or to the District Admin when the decision closed it (the death was already paid); needs a sentence, BigDev's to approve [`LapseCase.tsx` → `send`]
 - [x] [Review][Patch] (low) A case that 404s on reload stays on screen as "may be old", with a Reload that cannot work [`LapseCase.tsx`]
@@ -384,6 +386,29 @@ Dismissed (7): the "suspicion appeal" log line on a lapse exception (cannot fire
 
 **Patched 2026-12-26, then the patches were reviewed by the same three layers before the commit** (nothing above medium). That round added: a test that the review line holds until the claim is approved; a dropped "could not reach" choice when its radio goes; focus on a case that is gone; the list's own "Reload the list" button; the cursor's offset limit; two comments and three tests made exact. Left as they are: the R9 and closure wiring is tested at their error mappers, not over HTTP; a number that can never be read answers "try again" (the trustee asks another way and records "asked"); between the final vote and the monthly commit a sent-back claim shows "Good news" (the vote is the approval).
 **Three new staff phrases await BigDev's approval:** *"The decision is recorded. The claim is closed, because this death was already paid."* · *"This list could not be reloaded, so what is shown may be old."* · *"Reload the list"*.
+
+_**Chunk 3 of 3** (the public page, AC13; 2026-12-26, at `ac1505a3c`). Three read-only layers. Traced from code; no tests were run. No path was found that still shows the public how a claim was approved._
+
+- [x] [Review][Patch] (medium) Records still say a reversal is public: `epics.md` FR-43A, Story 6.16 and Story 11b.3 carry no dated line (Task 8), and the appeal README §4 item 3 still asks counsel to ratify the public wording
+- [x] [Review][Patch] (medium) The Trap 19 leg can no longer fail: it counts one audit action that nothing writes, so a per-request audit line on the anonymous photo route would pass [`apps/api/tests/integration/public-pages/sahyog-vivran-memorial-photo.spec.ts`]
+- [x] [Review][Patch] (low) The a11y "no appeal field" check cannot fail: its fixture sends no appeal data [`apps/public/tests/a11y/routes.ts`]
+- [x] [Review][Patch] (low) "Two drives that differ only in a won appeal" never checks that the appeal was seeded [`apps/api/tests/integration/public-pages/sahyog-vivran.spec.ts`]
+- [x] [Review][Patch] (low) The capital-id leg ends in a query that cannot return a row [same spec]
+- [x] [Review][Patch] (low) The financial-truth gate still allows `claim.reversed`, a read that no longer exists [`scripts/sahyog-vivran-financial-truth/lib.ts`]
+- [x] [Review][Patch] (low) Stale and broken comments, though Task 5.6 is ticked: the read's header and docstring, two handler comments, the member drive-detail contract, the pool index, and the "publish hook" comments in the event registry, claim module and claim routes
+- [x] [Review][Patch] (low) No client-level test that the public app accepts an older API's extra `appealReversal` key [`apps/public/tests/sahyog-vivran-client.test.ts`]
+
+Dismissed (5): an old public app against the new API cannot load a drive page (nothing is deployed; **when it is, deploy `apps/public` first**); pages cached just before the change keep the block for up to 5 minutes; the `⛔` glyph carrying a negation (repo convention); no HTML-to-HTML comparison (the contract and page model hold no field to render); the blanked close instant in the two-drive comparison (the two drives close at different instants).
+
+**Patched 2026-12-26, then the patches were reviewed by the same three layers before the commit.** That round found one break in the patches themselves: the extra key put into the accessibility fixture is refused by the test server's strict schema, so the browser check would have failed. The key and the check it supported are both gone (the render test covers an older API's extra key). It also added: the second appeal paper's dated line, the gate's planted `claim.reversed` leg, and comments that still called the tag public or named a removed function. Not seen by the Trap 19 leg: a write not awaited before the response, and a KMS decrypt line.
+
+_**All the patches together** (2026-12-26): the same three layers over every fix since `6a8bc2c6d`, after the full checks passed. Nothing high; no dead end found._
+
+⚠ **Correction to the two dismissals above about older app builds.** They say the app imports the type only. ⛔ True of the app's own files; the API client it calls does `schema.parse` on a `.strict()` schema, so a build older than the API loses the **whole appeal card**, for every claim (`being_reviewed_again`, and the two new `refusal_reason` values). Nothing is deployed. Recorded as `6.39c-CR-W5`.
+
+- [x] [Review][Patch] (low) The 404 focus test passed without the fix
+- [x] [Review][Patch] (low) Records: `-665` (a dated line), AC4 and DL9a annotated, the appeal papers, the `6-41` note's Q4 and "Told"
+- [ ] [Review][Decision] (medium) A lapse found after a family already WON its appeal, never sent back (AC8, DL9): the card still says "Good news" while a trustee decides, and after a "no" until the final vote refuses it. Should it show the review line too, as a sent-back claim does (`-669`)? Put to the Panel inside the `6-41` note's Q4 as built
 
 
 ## Tests
@@ -678,6 +703,7 @@ back. The family's card has the Panel's two lines. The public page no longer say
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-26 | v2.7 | Code review, chunk 3 of 3 (the public page): eight patches. All three chunks reviewed. |
 | 2026-12-26 | v2.6 | Code review, chunk 2 of 3 (API, admin, mobile): fifteen patches, two decisions (`2026-12-26-669`). Chunk 3 not reviewed; row stays `review`. |
 | 2026-12-26 | v2.5 | Code review, chunk 1 of 3 (domain): ten patches, one decision (`2026-12-26-665`). Chunks 2 and 3 not reviewed; row stays `review`. |
 | 2026-12-26 | v2.4 | `6.39c-D3` is owned by the new row `6-41` (`2026-12-26-664`, committed alone); its Panel note is written, ⛔ sent. ⛔ Code. |

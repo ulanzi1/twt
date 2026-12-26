@@ -116,6 +116,11 @@ The app's line for a won appeal said *"Good news"* here. We have already changed
 
 **Our reading:** **A** — it is true at every point until the claim is decided.
 
+**Where the won-appeal line can still show, whatever you choose for a sent-back check as built today:**
+
+1. Between the final vote and the monthly commit, a sent-back claim shows it again. That vote can still be taken back.
+2. A family wins its appeal on another point, and only afterwards is a lapse found. Nothing is sent back, so the line stays while a trustee decides, and even after a "no", until the final vote refuses the claim. **If you choose A, please say whether it should cover this family too.** We suggest yes.
+
 ---
 
 # Told, not asked
@@ -126,6 +131,7 @@ Please object if any of this is not what you meant.
 2. **A refusal on suspicion** of a change of nominee keeps the words you gave it. They accuse no one and give no reason.
 3. **After a final no** the helpline reads the words the app shows then, as you chose on 26 December, with the line about seeking help outside.
 4. **The app does not get the words of Q3** in this work. They are for the phone, where the family has a person to ask.
+5. **Correcting what we told you about lapse refusals.** We said such an appeal goes to a trustee. In four uncommon cases it can still go to the usual reviewers: the death certificate was never accepted; the member's record cannot be read; the Super Admin refused it while closing an unfinished correction; or a staff member gave one reason and later changed it to "other".
 
 ---
 
@@ -150,7 +156,7 @@ Please object if any of this is not what you meant.
 
 A family's claim is refused. If they used the app on the member's phone, they can read why. If they used the telephone, today nobody can tell them.
 
-We suggest the helpline reads out the same lines you have approved, but only to the person who made the claim, because the operator cannot see who is calling. We suggest the reason stays visible while a review is going on, so that the family knows what to answer. And before a family files, we suggest the operator gently says what will be checked, in the same words to everyone, so that a refusal is less of a shock and no stranger learns anything.
+We suggest the helpline reads out the same lines you have approved, but only to the person who made the claim, because the operator cannot see who is calling. When a trustee sends a lapse check back, we suggest the app says a reviewer is looking at the claim, not "good news". We suggest the reason stays visible while a review is going on, so that the family knows what to answer. And before a family files, we suggest the operator gently says what will be checked, in the same words to everyone, so that a refusal is less of a shock and no stranger learns anything.
 
 *If this section and the evidence below ever disagree, the evidence is the record.*
 
@@ -187,7 +193,8 @@ We suggest the helpline reads out the same lines you have approved, but only to 
 - **The claimant's name and mobile** are on the claim's contact record (`claim_contacts`), or are a nominee's own. It can be written before a decision, ⛔ once the claim is refused (`claimContactHelplineWriteMode`).
 - **The app shows the reason only while an appeal can be filed** (`apps/mobile/lib/appeal-status.ts`, `eligibleKeyOf`), to the member's own account (`-592` item 1).
 - **The lapse lines** are built on the branch of Story 6.39c, ⛔ landed.
-- **Built under this note:** ⛔ nothing.
+- **Built under this note:** ⛔ nothing. Q4's option A is built ahead of the answer (`2026-12-26-669`, Story 6.39c, ⛔ landed).
+- **Q4's sources:** `-654` DL8 (a sent-back check marks the appeal won), `-656` Q2 A (the trustee may send it back), `-669`.
 
 ## E4 — Commands to re-verify every claim
 

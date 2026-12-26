@@ -97,6 +97,7 @@ Inputs reconciled per the 2026-05-27 Sprint Change Proposal: the Sprint Change P
 - **FR-42: Member status banner on claim review (WI-39).** Trustee-Lite signals panel loads in ~5s: KYC validity, Vyawastha Shulk status, contribution history + 90% rule, last login, attribution chain, claim history, lock-in status, special-rule flags. One indexed query; no N+1. Approve/Reject/Escalate actions require brief rationale text (audit-logged).
 - **FR-43: Special-case routing per Niyamavali R9.** Suicide / murder-with-nominee-accused / multiple-deaths-same-date / foreign-death → State Trustee voting workflow. Rule-engine-driven (FR-7), not hardcoded.
 - **FR-43A: Internal claim-denial appeal flow (v1-M).** Structured `denial_reason` (Niyamavali clause + free-text). Three-stage appeal: Stage 1 = District Admin review (different individual from original decision); Stage 2 = State Trustee panel vote (majority per R9); Stage 3 = Trustee discretion (R5(D), R10(D)). Post-approval reversal decisions publicly visible on Sahyog Vivran; denials only visible to family + audit. Separate from FR-43 (pre-decision R9 voting).
+  - ⚠ **2026-12-26 (`2026-12-26-656` item 11, Trustee-ratified; Story 6.39c AC13):** the public page shows ⛔ nothing about how a claim was approved, for every claim. Replaces the public-visibility half of the sentence above; who sees a denial is unchanged.
 
 **Admin UI — RBAC, Audit, News/Blog, Bulk Ops, Helpdesk (§4.7)**
 
@@ -3366,6 +3367,8 @@ So that the R14 concealment-penalty discipline (flag, never auto-deny) is preser
 As a claimant whose claim was denied,
 I want a structured 3-stage internal appeal process — Stage 1 (District Admin reviewer ≠ original) → Stage 2 (State Trustee panel vote) → Stage 3 (Trustee discretion) — with reversed denials emitting a publish hook for Sahyog Vivran,
 So that procedural fairness is enforced and reversed claims are publicly transparent.
+
+> ⚠ **2026-12-26 (`2026-12-26-656` item 11, Trustee-ratified; Story 6.39c AC13):** the public page shows ⛔ nothing about how a claim was approved, for every claim. Replaces "publicly transparent" and the reversal narrative below. The `claim.reversed` event stays, as a record.
 
 **Acceptance Criteria:**
 
@@ -7356,6 +7359,8 @@ So that public transparency exists for trust legitimacy while member-only sensit
 **When** Story 6.16 emits `claim.reversed` event for a previously-denied claim
 **Then** the publish hook consumer routes the claim to Sahyog Vivran publication queue; the per-claim Sahyog Vivran surface includes a "Reversed by appeal" narrative with appeal-stage attribution + reversal date
 **And** the appeal lineage is visible (deny → appeal stage → reversal); audit-logged via Story 1.10
+
+> ⚠ **2026-12-26 (`2026-12-26-656` item 11, Trustee-ratified; Story 6.39c AC13):** the public page shows ⛔ nothing about how a claim was approved, for every claim. The criterion above is **withdrawn**: ⛔ narrative, ⛔ lineage and ⛔ disclosure audit line. ⛔ Rebuild it from this story.
 
 **Given** the **per-data-class publication basis** (⭐ SUPERSEDES the consent-gating invariant — see the 2026-08-29 block below)
 **When** the Sahyog Vivran surface renders any person's information

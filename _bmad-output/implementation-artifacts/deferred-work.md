@@ -17775,4 +17775,5 @@ Baroda, Bank of India, the cooperative bank. No sample shows whether an account 
 ## Deferred from: code review of 6-39c-lapse-check-at-claim-time-and-the-panel-exception.md, chunk 2 (2026-12-26)
 
 - **6.39c-CR-W4 — a trustee can record a final answer on a lapse while the date of death or the lapse date reads "not on record"** (the date cannot be read, or the member's record has changed since the check). The check's within-90 answer is still shown. Blocking it would leave a damaged record with no decision possible. Owner: BigDev. **Trigger:** before the first fee-required flip in any Pariwar.
+- **6.39c-CR-W5 — an app build older than the API loses the family's whole appeal card.** `MemberAppealStatusResponse` is `.strict()` and the API client parses it; this story adds a required key (`being_reviewed_again`) and two `refusal_reason` values. A new app against an old API fails the same way. Nothing is deployed. Owner: BigDev. **Trigger:** the first API deployment while any build of the member app is installed — release both together.
 

@@ -8,7 +8,7 @@ Status: ready-for-dev
 <!-- v1.0 - 2026-12-27 by bmad-create-story, in worktree `.claude/worktrees/6-16a-claim-appeal-screen`, branch
 `story/6-16a-claim-appeal-screen-staff-can-use` (no upstream: push with an explicit refspec), on `origin/main` `d2744a477`.
 v1.1 - 2026-12-27, validated by a second pass: 15 findings, all applied (BigDev: "all").
-Read from the code; no tests were run. v1.2 - 2026-12-27: DL1-DL18, the staff words and the left-open list ANSWERED by BigDev, all as suggested (`2026-12-27-680`).
+Read from the code; no tests were run. v1.2 - 2026-12-27: DL1-DL18, the staff words and the left-open list ANSWERED by BigDev, all as suggested (`2026-12-27-680`). v1.3 - DL19 added the same day (its dated line).
 
 NUMBERS (read 2026-12-27 over `main` and every local worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: `-672` on `main`, `-675` (11b.24), `-676` (7.17) => `-677` to `-679` were then taken there too; this story holds `-680`; next >= `-681`.
@@ -85,7 +85,7 @@ existing rule reaching two writers it missed, and no benefit depends on it. Stat
 - **F18** **"Late" has two meanings.** The Trustee worklist turns red when N days have passed; `computeStageSlaStatus` says late when MORE than N whole days have, a day later.
 - **F19** A panel member's note is hidden until the reader has voted. Somebody who is not on the panel never votes, so the person making the final decision can never read them, even after the panel vote is closed.
 - **F20** ⭐ **A claim can be stuck for good (`6.39c-D6`).** Refused by R9, won on appeal, sent to R9 again: the finished R9 session is still live, so no new one can be opened, and a claim marked for R9 cannot be voted on (`ClaimAlreadyRoutedError`). It needs a won appeal, so it becomes possible when appeals are switched on. Two rows block it, not one: the finished session (the queue leaves the claim out and `openR9VotingSession` refuses) and the live `r9_outcome` decision row (a second outcome would break the one-live-row-per-phase index). `undoFinalApproval` (`nominee-vote-undo.ts`, 6.22c) retires both for its own case.
-- **F21** The same dead end exists with no appeal: R9 APPROVES a claim and somebody presses "Route to R9" on it before the cycle is committed. ⛔ Fixed here: BigDev is asked (left open, 9).
+- **F21** The same dead end exists with no appeal: R9 APPROVES a claim and somebody presses "Route to R9" on it before the cycle is committed. Fixed by DL19.
 
 ## Build decisions: APPROVED (BigDev, 2026-12-27, `2026-12-27-680`)
 
@@ -122,8 +122,10 @@ Each is the author's to make (§0 of the Panel template: no change to who decide
   *Cost:* the District Admin of that district can read them too. The other side: the person making the final decision sees only the closing note.
 - **DL17 - one rule for "late":** when N days have passed since the step began, on the list, the case, the names-and-decisions list and the Trustee worklist. One pure function.
   *Cost:* an "SLA breach" mark on the existing decisions list can appear up to a day earlier than today.
-- **DL18 - a claim R9 refused can go to R9 again after a won appeal (`6.39c-D6`).** The old refusal is retired as `retireVoteAfterReversal` retires the final vote's: when a `reversed` claim is voted on, closed by a correction chain, or sent to R9. ⛔ At the reversal itself, ⛔ in any other state, ⛔ for an R9 approval (F21).
+- **DL18 - a claim R9 refused can go to R9 again after a won appeal (`6.39c-D6`).** The old refusal is retired as `retireVoteAfterReversal` retires the final vote's: when a `reversed` claim is voted on, closed by a correction chain, or sent to R9. ⛔ At the reversal itself, ⛔ in any other state, ⛔ for an R9 approval (DL19).
   *Cost:* one more rule in the final vote and in the referral. Nothing is deleted: the old session, its votes and its row stay as history, and still count for "took part".
+- **DL19 - a claim R9 has approved cannot be sent to R9 again (F21).** The server refuses while a live `r9_outcome` row says `approved`, and the card offers no "Route to R9". A finding against a nominee still sends the claim back to the panel: `undoFinalApproval` retires that row and writes its own referral, not through `routeToR9`.
+  *Cost:* a Pariwar Admin cannot ask R9 to think again after it approves; today that only strands the claim. A claim the FINAL VOTE approved can still be sent to R9, as today.
 
 ### Staff words: APPROVED word for word (`-680` item 6; English, staff only; there is no S13 here, because S13 is 6.39c's approved sentence)
 
@@ -162,6 +164,7 @@ Each is the author's to make (§0 of the Panel template: no change to who decide
 | S32 | panel notes hidden | The members' reasons are hidden until the vote is closed. A panel member sees them after voting. |
 | S33 | a trustee decided | A trustee decided this appeal. |
 | S34 | no display name | Your account has no display name. Please ask the Super Admin to add one. (the Bank statements page's words) |
+| S35 | R9 already approved (Cycle freeze page) | (DRAFT, BigDev has not approved it) The R9 panel has already approved this claim, so it cannot be sent to R9 again. |
 
 A count of 1 takes the singular ("1 day"). A date in S12 is a day, without the time.
 
@@ -188,6 +191,7 @@ Every server code of `translateAppealError` gets a plain sentence in the same ta
 16. **The whole journey, seen in a browser,** on a throwaway database with the switch set to `cleared`: a District Admin finds and passes on an appeal; a Pariwar Admin chooses a panel by name; two members vote; one closes the vote with a code; a third step is decided with a code, once each way; the refuser sees S14; a cancelled panel is chosen again. Keyboard only for one full pass.
 17. **The record.** README §3 has DL14's list; `6.39c-D5`, `6.39c-D6` and `6.39c-D7` are closed with a dated line; what this story leaves open has an owner (below).
 18. **R9 can decide again (DL18).** Through the real writers: a claim R9 refused, won on appeal and sent to R9 again is on the R9 queue, a new panel opens, and it can be decided both ways: a second refusal lets the account go (AC14), an approval goes on to the cycle commit. The page shows the SECOND refusal as the one that stands. The same claim can instead be decided by the final vote, and a later finding against a nominee does not send it to R9 for the old refusal's sake. An R9 refusal under an open appeal is untouched: the case still shows it.
+19. **R9's approval is not referred again (DL19).** After R9 approves, sending the claim to R9 is refused (409 `cycle_freeze.r9_already_approved`, S35), nothing is written, the card has no "Route to R9", and the claim is still committed with the cycle. A claim approved by the final vote only can still be sent. After a finding against a nominee the claim is back with the panel and can be decided, as today.
 
 ## Tasks / Subtasks
 
@@ -201,6 +205,8 @@ Every server code of `translateAppealError` gets a plain sentence in the same ta
   - [ ] 1.3 Both writers' results gain `deniedNoAppeal`; put it as `denied_no_appeal` in the two audit contexts, as `claims.correction-escalation.handlers.ts` does.
   - [ ] 1.4 (AC18; DL18) Widen `retireVoteAfterReversal`: on a `reversed` claim it also retires a live FINISHED R9 session whose outcome is `denied`, its votes (`supersedeR9VotingSession`) and the live `r9_outcome` row. Its three callers then need nothing; `routeToR9` calls the R9 half after its guards and before its row. No new lock: every writer that touches a finished
     session holds the claim row, as these do (say so where the helper's comment asks for the `r9:` key). The import of `r9-voting-persist.ts` closes no cycle today (checked by a script); if typecheck or a run says otherwise, move the helper to a leaf.
+  - [ ] 1.5 (AC19; DL19) `routeToR9`: under the claim lock, before any write, refuse a live `phase = 'r9_outcome'`, `outcome = 'approved'` row with its own typed error; map it in `claims.cycle-freeze.handlers.ts` and give it S35 in `CycleFreezePage`'s `DECISION_REFUSAL_COPY`. `getCycleFreezePending` reads the same rows for the page in one query (the `routedClaimIds` shape);
+    the case gains `r9_approved` (contract, handler, `PendingCaseCard`: no referral button).
 - [ ] **Task 2 - One answer to "whose turn is it" (AC3, AC7; DL3)**
   - [ ] 2.1 New pure module `packages/domain/src/claim/appeal-work.ts`: `appealWork({ claimState, trusteeDecides, session, votes, viewer })` returning `nextStep` (`review | open_panel | vote | close_vote | final_decision | trustee | null`) and `forViewer`, `hasVoted`, `mayVote`, `mayClose`, `mayCancel`. `mayVote` stays true for a member who has voted, until the vote is closed; `forViewer` does not. Unit-test the whole table.
   - [ ] 2.2 `mayCancel` mirrors `cancelAppealPanel`: on the panel and, once a vote is cast, also holding `claim.appeal_final`.
@@ -239,16 +245,16 @@ Every server code of `translateAppealError` gets a plain sentence in the same ta
 - [ ] **Task 9 - Gates.** `claim-adjudication-human-actor`, the 6.16 entry: `pathSubstrings` become `admin/claims/:claimCaseId/appeal`, `appeal/cases`, `appeal/reviewers`, `appeal/decisions-by-reviewer`; `expectedMethods` 5 `get` and 7 `post`. The first one covers the case read (it now decrypts names and notes), `stage2/eligible` and the operator's
   filing route, which has the full chain: correct the comment that says it is left out. ⛔ A bare `/appeal`: it would match the member's routes. `COVERAGE_FLOOR` does not change (same file). Run `pnpm microcopy:check` and `microcopy:test`: "receipt", "report" and "invoice" fail in admin copy, test ids and comments.
 - [ ] **Task 10 - Tests** (below), then turbo lint, typecheck and test, then the browser pass (AC16).
-- [ ] **Task 11 - Records (AC17).** `deferred-work.md`: `6.39c-D5`, `-D6`, `-D7` closed. (Done 2026-12-27 with `-680`: README §3's list, rows `6-42` and `6-43`, the deferred items `6.16a-D1` to `-D6`, the pointer on roster Row 59.) README §3: this story's own condition met; epics; ledger; the row.
+- [ ] **Task 11 - Records (AC17).** `deferred-work.md`: `6.39c-D5`, `-D6`, `-D7` and `6.16a-D6` closed. (Done 2026-12-27 with `-680`: README §3's list, rows `6-42` and `6-43`, the deferred items `6.16a-D1` to `-D6`, the pointer on roster Row 59.) README §3: this story's own condition met; epics; ledger; the row.
 
 ## Tests
 
-- **Domain, live database.** AC14 through the real writers (6.39c's rule: legs that only append events hid a real fault): refuse, appeal, reverse, refuse again, once by the final vote and once by R9. The R9 leg needs a current membership check (`assertMembershipCheckedBeforeRefusal`): `lapse-exception.spec.ts` has the fixture. AC18 the same way, starting from an R9 refusal; its controls: an R9 refusal still under appeal keeps its session, and a claim never refused by R9 is routed as today. Controls: a first refusal; a second open claim; a replay.
+- **Domain, live database.** AC14 through the real writers (6.39c's rule: legs that only append events hid a real fault): refuse, appeal, reverse, refuse again, once by the final vote and once by R9. The R9 leg needs a current membership check (`assertMembershipCheckedBeforeRefusal`): `lapse-exception.spec.ts` has the fixture. AC18 the same way, starting from an R9 refusal; its controls: an R9 refusal still under appeal keeps its session, and a claim never refused by R9 is routed as today. AC19: the existing legs "R9-APPROVED: routed again to the panel" and "voted, THEN routed, THEN R9-approved" (`nominee-finding-approval.spec.ts`) pass UNEDITED; a rendered card with and without `r9_approved`. Controls: a first refusal; a second open claim; a replay.
 - **Domain, list.** Two districts, three steps, more hidden rows than one page, equal timestamps, a lapse appeal, another Pariwar's appeal, a member with no posting.
 - **Late.** One second before and after N days, through the list, the case and the worklist, with the Pariwar's own days.
 - **API.** An appeal a trustee allowed, refused and sent back: S33's flag, no facts, and in neither of DL7's reads; an ordinary appeal with a later lapse decision still shows its steps. The panel's notes: before voting, after voting, and after closing for somebody not on the panel; a pending visit still withholds them. Each role against each route; AC13 by counting `authz.denied` lines; AC5 for five kinds of refusal; AC6 with a pending visit and with a failed check, asserting the decrypt was not called; a step-up for one act does not open the other.
 - **Admin.** A 403 for a code, a 400 and a broad invalidation read the case no second time. Every form through a rendered page with the client mocked, not the bare component: 6.16's component tests stayed green for five months while the page was unreachable. One test renders the real router at `/p/<id>/claim-appeals`. F5 (a), (b), (c) each get a test that fails on today's code.
-- **Turn each guard off once and see the test fail,** at least: the event call in each writer, the "appeal spent" test, visibility before the limit, the trustee exclusion, took-part, the withheld check, the disposition rule, the form key, the trustee-decided rule, the closed-vote rule, each half of the R9 retirement (the session, the row). Say "proven red" only for those actually broken.
+- **Turn each guard off once and see the test fail,** at least: the event call in each writer, the "appeal spent" test, visibility before the limit, the trustee exclusion, took-part, the withheld check, the disposition rule, the form key, the trustee-decided rule, the closed-vote rule, each half of the R9 retirement (the session, the row), the R9-approved refusal. Say "proven red" only for those actually broken.
 - Existing files to update: `appeal-controls.test.tsx`, `appeal-page.test.tsx`, `trustee-lite.test.tsx`, `signals.test.ts`, `trustee-lite.spec.ts`, `appeal.spec.ts` (API and domain), `suspicion-refusal-helpline-appeal.test.tsx`; and `packages/contracts/tests/claims-suspicion-refusal.test.ts`, whose sample case read lacks the new required fields (contracts tests are outside `tsc`, so it fails only when run).
 - `env -u DATABASE_URL` before any unscoped test run. Check the machine's load first; one heavy run at a time.
 
@@ -274,10 +280,10 @@ Every server code of `translateAppealError` gets a plain sentence in the same ta
 | Change | Files |
 |---|---|
 | New | `packages/domain/src/claim/{last-refusal,appeal-work}.ts` · `apps/admin/src/routes/ClaimAppealsRoute.tsx` · the split forms in `apps/admin/src/modules/claim-appeal/` · tests |
-| Domain | `claim/{appeal-read,appeal-eligibility,membership-check-read,state-trustee-decision-persist,r9-voting-persist,correction-closure,index}.ts` · `trustee-lite/{signals,types}.ts` |
-| Contracts | `claims/{appeal,index}.ts` · `trustee-lite/dto.ts` |
+| Domain | `claim/{appeal-read,appeal-eligibility,membership-check-read,state-trustee-decision-persist,r9-voting-persist,correction-closure,cycle-freeze-read,index}.ts` · `trustee-lite/{signals,types}.ts` |
+| Contracts | `claims/{appeal,cycle-freeze,index}.ts` · `trustee-lite/dto.ts` |
 | API | `modules/claims/claims.appeal.{handlers,routes}.ts` · `modules/claims/{claims.cycle-freeze,claims.r9-voting,claims.lapse-exception}.handlers.ts` · `modules/rbac/index.ts` · `modules/trustee-lite/handlers.ts` · `audit/audit-sink.ts` |
-| Admin | `router.tsx` · `routes/RootLayout.tsx` · `api/{client,hooks}.ts` · `modules/claim-appeal/*` · `modules/trustee-lite/crossLinks.ts` |
+| Admin | `router.tsx` · `routes/RootLayout.tsx` · `api/{client,hooks}.ts` · `modules/claim-appeal/*` · `modules/trustee-lite/crossLinks.ts` · `modules/cycle-freeze/{CycleFreezePage,PendingCaseCard}.tsx` |
 | Gate, docs | `scripts/claim-adjudication-human-actor-invariant/check.ts` · `docs/appeal-procedural-fairness/README.md` · the roster · `deferred-work.md` |
 
 **Must keep working:** the family's own appeal routes and the helpline's filing; the trustees' lapse page, which shares `applyAppealStage1Outcome` and the switch; a reversal closing the other claims of a death (`heldClaimsAuditContext`); the finalize replay.
@@ -298,7 +304,7 @@ Found by walking an appeal from the family's request to its answer. None is buil
 | 6 | A district with one District Admin can almost never do step 1 (F6) | A condition for `cleared` (DL14) |
 | 7 | No production code can set `cleared` | `6.16a-D3`, with counsel's answer |
 | 8 | The R9 panel is still chosen by typed ids | Later: `6.16a-D4` |
-| 9 | A claim R9 APPROVED and sent to R9 again is stuck for good (F21) | ⛔ Answered: `6.16a-D6`, asked 2026-12-27 |
+| 9 | A claim R9 APPROVED and sent to R9 again is stuck for good (F21) | Built here: DL19 |
 | 10 | If every member of a panel loses their access, nobody can vote, close or cancel | Later: `6.16a-D5` |
 
 ### References
@@ -330,3 +336,4 @@ Found by walking an appeal from the family's request to its answer. None is buil
 | 2026-12-27 | v1.0 | Created by `bmad-create-story 6.16a`. DL1-DL14 and the staff words proposed, not answered. Not validated. |
 | 2026-12-27 | v1.1 | Validated: 15 findings, all applied (BigDev: "all"). F6 corrected (the bar covers everybody who decided or voted, not only who refused); F17-F20 and DL15-DL17 added; DL14 gains a second reviewer per district and `6.39c-D6`; S12, S14, S15, S18, S20, S24, S27, S29 reworded, S31-S34 new; AC5-AC7, AC14, AC15, AC17 and their tasks. DL1-DL17 still await BigDev at Task 0.2. |
 | 2026-12-27 | v1.2 | BigDev answered everything as suggested (`2026-12-27-680`). `6.39c-D6` moved into this story (DL18, AC18, Task 1.4); rows `6-42` and `6-43` minted; F21 found while tracing it and left open. |
+| 2026-12-27 | v1.3 | F21 is fixed here (BigDev: "yes"; dated line on `-680`): DL19, AC19, Task 1.5. S35 is drafted and waits for BigDev. `origin/main` moved to `325fe5afd` (Story 7.17's records): Task 0.1 rebases. |

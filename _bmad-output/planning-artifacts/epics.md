@@ -4637,6 +4637,8 @@ Acceptance criteria: the story file, AC1–AC15.
 
 ### Story 6.22c: A Nominee Who Took Part in a Fraud Is Not Paid, and Payment on Proof of Succession Where No Honest Nominee Is Left `[PRIMITIVE]` `[SURFACE]`
 
+> ⭐ **2026-12-26 — BUILT and LANDED** on `main` (PR #424, `e705b7e3e..b36f5c8fe`, fast-forward, 45 commits, SHAs unchanged, `scripts/land.sh 424`; `ci.yml` on the PR tip run `51940405679`, 52/52; `main` run `51941589689` on the landed tip, 52/52). ⛔ Merged ≠ live: roster Row 80 stays `open`. Follow-up rows: `6-22g`, `6-22h`; deferred `6.22c-CR-W1`–`W8`.
+
 > ⚠ **Minted by an author-commit, ⛔ not by the original epic plan** — row `6-22c-disqualified-nominee-and-proof-of-succession`, minted
 > 2026-11-01 by [`-438`](../../.decision-log.md#decision-2026-11-01-438) item 1 to build
 > [`-240`](../../.decision-log.md#decision-2026-09-21-240) cl. 4. Build decisions:

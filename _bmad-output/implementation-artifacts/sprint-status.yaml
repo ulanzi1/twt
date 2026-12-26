@@ -1,3 +1,4 @@
+# last_updated: 2026-12-26ba (STORY 6.22c LANDED on main by fast-forward - PR #424, e705b7e3e..b36f5c8fe, 45 commits, SHAs unchanged; CI 52/52 on the PR tip (run 51940405679) and on main (run 51941589689); code-escrow-mirror red as before. Row review -> done. Roster Row 80 stays open: (a) not recorded as met (API route specs run as superuser - BigDev to say), (b)-(e) open. Records only.)
 # last_updated: 2026-12-26ay (STORY 6.22c - TARGETED REVIEW and BROWSER PASS after the rebase (BigDev 'yes, do all 3'): 4 review faults and 1 screen fault fixed; deferred 6.22c-CR-W7, W8. The pass was headless Chromium, not BigDev's Chrome; the final-vote line was not shown. Full suites last run BEFORE the rebase; CI on the PR is the first full run on the rebased code. Row stays review. NOT PUSHED - BigDev decides.)
 # last_updated: 2026-12-26ax (STORY 6.22c - REBASED onto origin/main e705b7e3e (7.12 and 13.7a landed): forty-two commits replayed, lines equal, decisions and roster Rows 80 and 81 byte-identical, migrations 0253-0256 unchanged; this story's 26i relabelled 26aw; SHA map in the story; local backup backup/6-22c-pre-rebase-2026-12-26c. Row stays review. Not pushed.)
 # last_updated: 2026-12-26av-2 (STORY 6.22c - BigDev approved the one new staff line the code review added (a dated line on Decision 2026-12-25-648). Row stays review; not rebased, not pushed.)
@@ -22903,7 +22904,7 @@ development_status:
   # convergence residual (the ALSO line above, first half), moved to row `6-22g`. Kept here: the disqualifier producer and the State Trustee's payment on proof of succession.
   # 2026-12-25 - Build decisions answered (`2026-12-25-648`); Panel note Q1-Q7 RULED 2026-12-25, all as suggested (`2026-12-25-649`; ledger 2026-12-25bh). DL17 answered A: the other three families of Q6 are row `6-22h` (ledger 2026-12-25bg).
   # 2026-12-26 - `bmad-dev-story 6.22c` STARTED: ready-for-dev -> in-progress. Go-live row: roster Row 80.
-  6-22c-disqualified-nominee-and-proof-of-succession: review
+  6-22c-disqualified-nominee-and-proof-of-succession: done
   # Minted 2026-12-25 by Story 6.22c DL0 A (BigDev 'all'); the decision entry is Story 6.22c Task 0.4's. No story file yet. SCOPE: a claim already `approved` when the
   # member is found alive - stop the drive's asks, do not count it as a missed cycle, close the claim, release an innocent member, and let a later real claim through.
   # Read deferred-work.md 'Seed for row 6-22g' first. Waits on Panel questions not written yet. `6.22c-V1` (deferred-work.md) should land before it.

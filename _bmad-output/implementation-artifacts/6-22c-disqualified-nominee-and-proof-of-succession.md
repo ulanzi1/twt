@@ -4,7 +4,7 @@ baseline_commit: 42efd302d
 
 # Story 6.22c: A nominee found to have taken part in a fraud is not paid and the other nominee gets the whole amount; where no honest nominee is left a State Trustee may authorise payment on proof of succession
 
-Status: review
+Status: done
 
 <!-- v1.8 — the follow-up note RULED (`2026-12-26-651`): the person found hears a short reason, a refused relative hears what was missing.
 
@@ -543,6 +543,10 @@ against the unfixed code, so none is proven RED.
 - After these fixes: admin 42 and domain 32 of this story's tests, both packages' typecheck and lint, and the microcopy gate. ⛔ The full suites were last run
   BEFORE the rebase onto 7.12; the pull request's CI is the first full run on the rebased code.
 
+**Landed (2026-12-26; BigDev: *"land when ci is green, push the records and pull main"*).** PR #424, `e705b7e3e..b36f5c8fe`, fast-forward, 45 commits, SHAs unchanged, `scripts/land.sh 424`; `ci.yml` on the PR tip run `51940405679`, 52/52; `main` run `51941589689` on the landed tip, 52/52. `code-escrow-mirror` red on the push as on the ones before it
+(`MIRROR_DESTINATION_URL` unset, Story 0.3 Task 8). This supersedes "Landed, pushed" being still to come, and "not pushed" in the lines above. ⛔ Merged is not live:
+roster Row 80 stays `open`.
+
 ## Dev Notes
 
 ### Traps
@@ -988,6 +992,7 @@ This file, the notes and Decisions `-648` / `-649` / `-651` cite the ids of the 
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-26 | 2.5 | LANDED on `main` (PR #424, `e705b7e3e..b36f5c8fe`; CI 52/52 on the PR tip and on `main`). `review` -> `done`. Records only. |
 | 2026-12-26 | 2.4 | Rebased onto `e705b7e3e`; targeted review (4 fixed, `6.22c-CR-W7`, `W8` deferred) and a headless browser pass (1 fixed). Row stays `review`; not pushed. |
 | 2026-12-26 | 2.3 | Code review: 32 patches applied (two dated lines on `-648`), then 5 of 7 second-pass findings fixed; 6 deferred (`6.22c-CR-W1`–`W6`); one new staff line awaits BigDev. Row stays `review`. |
 | 2026-12-26 | 2.2 | The English staff wording approved; Decision `-658` (calls to a nominee do not wait for counsel); rebased onto `3d99e8544`; every check green in parts. Tasks 6 and 8 ticked; status `review`. |

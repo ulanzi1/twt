@@ -211,8 +211,8 @@ The registry, the matcher's header and `settlement-read.ts`'s header match the c
 - [x] **Task 4 - The admin page** (AC1, AC2, AC4): `modules/bank-statements/`, its route, the router entry, the header link, client and hooks. Copy in its own `i18n-en.ts`.
 - [x] **Task 5 - The review page** (AC6, AC7): the three warnings, the banks line, the new words, the link. Setting aside also reloads the review list and the open case.
 - [x] **Task 6 - The end-to-end gate** (AC9), with the mutations run and recorded.
-- [ ] **Task 7 - Browser pass** on the real API: add a statement as a helpline operator, set one aside as a finance officer, keyboard only once.
-- [ ] **Task 8 - Records** (AC10): ADR addendum, `deferred-work.md` dated line on the 7.12 item, the story's Stops, the ledger.
+- [x] **Task 7 - Browser pass** on the real API: add a statement as a helpline operator, set one aside as a finance officer, keyboard only once.
+- [x] **Task 8 - Records** (AC10): ADR addendum, `deferred-work.md` dated line on the 7.12 item, the story's Stops, the ledger.
 - [ ] **Task 9 - Full checks**: `pnpm turbo lint test typecheck`, the root gates, then `ci:local` on :5433, before a PR.
 
 ## Dev Notes
@@ -332,10 +332,21 @@ Claude Opus 5.6 (`claude-opus-5-6`)
   - SBI's file is Excel with a password, not CSV, and has no "Value Date" column. Saved as CSV, `sbi@1` returns 12 rows, all 12 of them withdrawals
     taken as deposits with the BALANCE as the amount, and no payment number. It would count as READ.
   - ANSWERED by BigDev (`-663`): AC11 is added here, and row `7-19-read-a-statement-from-any-bank` is minted. The Panel note on the five-bank list is written, not sent.
+- 2026-12-26: Task 7, the browser pass: headless Chromium through Playwright 1.60 (not BigDev's Chrome) on the real API, a seeded :5433 database and the dev build. The sign-in key, file storage and code
+  delivery were test stand-ins, and the statement's two failures were seeded, not produced by the matcher.
+  - Seen: the helpline, keyboard only, from the button to the answer, step-up included (the test tool chose the file; a person's file dialog was not used); a PDF refused before
+    sending; the real SBI column order answered "no payments could be read"; a good file read (2 lines). The finance officer, keyboard only, set one aside; the member's case then
+    showed the warning and the banks line on Reject, with the button still enabled. District Admin: no access. Close returns the focus. 375 px wide: no sideways scroll.
+  - A fault was injected: the server answered 200 and the reply was dropped. The page said the file may have been added, and the list showed it. (A first try had never reached the
+    server; it was redone.)
+  - Checked in the database: who and why on the set-aside, `staff` on the uploads; no name in the audit lines.
+  - Found, older than this story: `7.14-W1` in `deferred-work.md`. NOT shown: a screen reader, a production build, the other refusals on screen (tests only).
+- 2026-12-26: Task 8, records: ADR-0035 addendum, a dated note on ADR-0033 (its SBI assumption is wrong), `deferred-work.md`, the parsers' README. Row 81 (b) is NOT
+  marked met: that waits for the landing (AC10).
 - 2026-12-26: Task 6 built: two journeys in `pool-lifecycle-live.test.ts` (settles after the set-aside; a drive with only the broken file never does). They call
   the domain write; the HTTP half is `statement-drives.spec.ts`.
 - 2026-12-26: Tasks 4 and 5 built: the page at `/p/$pariwarId/bank-statements`, its header link, the three warnings, the banks line and the link from a takeover row.
-  Not seen in a browser yet (Task 7). The English staff wording in `modules/bank-statements/i18n-en.ts` was written by the session; BigDev has not read it.
+  BigDev approved the staff wording (dated line on `-663`): four lines shown, the rest pointed to.
   Nine mutations against the two new admin test files: all RED.
 - 2026-12-26: Task 3 built: the drives list, the set-aside route, and the case detail's three facts, proved over HTTP for the helpline operator, finance officer,
   Pariwar Admin and District Admin (403). `missing_statement` can be `failed` on an open drive's takeover row too. `closed_at` is when the close was RECORDED.
@@ -351,6 +362,7 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 - `packages/events/src/registry.ts`
 - `packages/contracts/src/reconciliation/{index,statement-set-aside,reconciliation-review}.ts` (`statement-set-aside.ts` new); `apps/admin/src/routes/ReconciliationReviewRoute.tsx` (one status word)
 - `apps/jobs/src/matcher/matcher-worker.ts`
+- `docs/adr/{ADR-0033-bank-statement-intake-pipeline,ADR-0035-reconciliation-matcher-mechanism}.md`, `packages/bank-parsers/README.md`, `packages/domain/src/schema/bank_statement_entries.ts` (a comment)
 - `packages/bank-parsers/src/{read-statement,factory,registry,index}.ts`, `packages/bank-parsers/tests/read-statement.test.ts` (`read-statement*` new)
 - `apps/api/src/modules/reconciliation/{handlers,index}.ts`, `apps/api/src/{config,server}.ts` (the last three: comments only)
 - `apps/api/tests/integration/reconciliation/{upload-core,statement-drives}.spec.ts` (`statement-drives` new)
@@ -376,3 +388,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-26 | 1.3 | Dev started: row in-progress. Tasks 1 and 2 done; Task 0.5 not done as written. Real sample statements received and tried |
 | 2026-12-26 | 1.4 | AC11 and Task 2.3 added and built (`-663`): a file counts as read only when its headings and running balance prove it. Row `7-19` minted |
 | 2026-12-26 | 1.5 | Tasks 3, 4, 5 and 6 done. Open: 7 (browser), 8 (records), 9 (full checks) |
+| 2026-12-26 | 1.6 | Tasks 7 (browser pass) and 8 (records) done; staff wording approved. Open: 0.5 as written, and 9 (full checks) |

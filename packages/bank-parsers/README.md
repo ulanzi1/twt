@@ -56,6 +56,11 @@ All 5 v1 banks are **CSV-only** (architecture §3.6 Option C). There is **no PDF
 PDF/OCR is Phase-2, triggered by the first non-CSV bank; it carries its own pacing
 property (own worker pool / own latency budget) documented in the intake-pipeline ADR.
 
+## Which function to call (Story 7.14)
+
+`readStatement(pariwar, bank, input)`: the reading AND its proof (headings where the parser expects them, every running balance following from the one
+before). The upload route and the matcher call this. `parseStatement` is the raw reading the golden files pin; never treat its result as a statement that was read.
+
 ## Adding a bank — trustee-attested admission (AC4, Story 7.5-style)
 
 The allowlist is a **closed set** (exactly 5 today). Admitting a 6th bank is a SINGLE

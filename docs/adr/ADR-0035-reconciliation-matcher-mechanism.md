@@ -227,6 +227,22 @@ Author-commit `2026-12-26-652` (BigDev). The matching rule, the units, the reaso
   `utrFromMember`, which is nobody's deposit. While the alert is `live` the window ends on Day 15 counted from the freeze. Entries are
   inserted 1,000 rows at a time.
 
+### Addendum (Story 7.14, 2026-12-26) — failed files, files set aside, and whose line it is
+
+Author-commit, Decisions `2026-12-26-659` and `2026-12-26-663`. Nothing the Panel ratified changes: the exact-match rule, the monotonic confirmation and the emission policy
+stand.
+
+1. **Two new events on the pool stream.** `reconciliation.statement-read-failed`: the matcher tried a file and could not fetch, parse or save it; at most one per file per
+   Indian day of the worker's own clock; never for a file the open breaker skipped. `reconciliation.statement-set-aside`: a person, with one of three fixed reasons, after
+   failures on two different Indian days. A file set aside is never fetched again, no longer holds its drive, and never counts as the statement from after the close.
+2. **The saved line id has the drive in it.** `entry_id` is UUIDv5 over the pool id and the parser's id (`deriveStatementLineId`), so one file added to two drives is saved for
+   both. This replaces "keyed on the parser's `entry_id`" above. The parsers' own ids and the golden files are unchanged; re-reading a file for the same drive still adds nothing.
+3. **A member's own drive first.** `matchPool` looks for the number among the lines of the member's drive, then the others; `wrong_pool` means it is in another drive ALONE.
+   *Not repaired:* while a file sits in the wrong drive, a member of that drive who paid the other family is confirmed on it (row `7-16`).
+4. **A file whose rows are saved is never fetched again.** Only its verdicts are still owed.
+5. **Read means proved.** The upload route and the matcher call `readStatement`: the headings must be where the parser expects them and each running balance must follow from
+   the one before. Anything else is a file that cannot be parsed.
+
 ## Governance principles
 
 ### Decision-support scope: what is automated, and what is never auto-resolved
@@ -369,6 +385,7 @@ resilience port are ratified as shipped.
 
 | Date | Change | Author | Notes |
 |---|---|---|---|
+| 2026-12-26 | Addendum (Story 7.14) | BigDev (Solo Builder) | Failed and set-aside files; the drive in the saved line id; own drive first; saved rows never refetched; a reading must prove itself. `.decision-log.md` Decisions `2026-12-26-659`, `2026-12-26-663`. |
 | 2026-12-26 | Addendum (Story 7.12, review round 2) | BigDev (Solo Builder) | Unread statements hold a drive; upload takes the payment-decision lock; `empty` reads; `utrFromMember`; Day 15 while live; chunked inserts. `.decision-log.md` Decision `2026-12-26-652`, second dated line. |
 | 2026-12-26 | Addendum (Story 7.12) | BigDev (Solo Builder) | The matcher runs on closed cycles until the drive settles; Indian dates; `reconciliation.statement-read`; one UTR, one confirmation. `.decision-log.md` Decision `2026-12-26-652`. |
 | 2026-08-01 | drafted → ratified | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |

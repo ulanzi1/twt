@@ -17704,6 +17704,14 @@ closure criterion of Row 81.
 `7-18-a-late-statement-for-each-family-account` (Row 81 (g)). **No real sample statement exists for any of the five banks** (ADR-0033's open risk): BigDev was asked
 for one per bank, CSV and PDF. Trigger: the files arrive; compare them with each parser's columns before `7-18` and `7-16` are written.
 
+*(2026-12-26, Story 7.14, `2026-12-26-663`)* **BUILT on the 7.14 branch, not landed:** setting a failing file aside. **The samples arrived** (SBI, HDFC, ICICI, Axis, Canara, Indian
+Bank): none reads correctly today, and none can be misread any more. Owner of reading them: row `7-19-read-a-statement-from-any-bank` (Row 81 (h)). Still missing: PNB, Bank of
+Baroda, Bank of India, the cooperative bank. No sample shows whether an account number can be read from a file, which `7-16` and `7-18` would like to know: BigDev removed them.
+
+- **7.14-W1 — the shared step-up panel drops the keyboard focus** (`apps/admin/src/modules/workplaces/StepUpPanel.tsx`; seen in Chromium 2026-12-26, older than 7.14). Pressing "Send the code"
+  disables that button while it sends, so the focus falls to the page. Tab still reaches the code box, but a screen-reader user is not told where they are. It affects every page that
+  uses the panel. Trigger: the next change to that file.
+
 ## Deferred from: code review of 13-7a-removed-member-cannot-invite (2026-12-26)
 
 - **13.7a-CR-W1** — the invite screen's link spinner (`invite-waiting`, `apps/mobile/components/invite/InviteChannels.tsx`) has an

@@ -41,7 +41,7 @@ import type { BankStatementEntryId, ClaimId, PariwarId, PoolId } from '../ids/in
 export const bankStatementEntries = pgTable(
   'bank_statement_entries',
   {
-    // The deterministic UUIDv5 entry id (Story 9.2 `deriveBankStatementEntryId`) — NOT DB-defaulted, so a
+    // The deterministic UUIDv5 id of this line FOR THIS DRIVE (Story 7.14 `deriveStatementLineId`, over the parser's own id) — NOT DB-defaulted, so a
     // re-parse reproduces it and the upsert is idempotent. The `bank_statement_entry_id` idempotency-key
     // component (Story 9.4 keyed-store claim).
     entryId: uuid('entry_id').primaryKey().$type<BankStatementEntryId>(),

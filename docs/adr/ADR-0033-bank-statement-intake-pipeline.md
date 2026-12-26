@@ -83,6 +83,11 @@ when a real export arrives, diff it against the assumed columns, regenerate the 
 files, and flip this note. This does NOT decay silently — it is carried as an OPEN RISK with a
 named trigger, not a closed item.
 
+**2026-12-26 — THE TRIGGER FIRED for SBI (Story 7.14; author-commit `2026-12-26-663`).** Real files arrived from six banks; only SBI is one of the five. The assumption is
+**wrong for SBI**: its file is Excel, not CSV, and has no "Value Date" column, so `sbi@1` would misread it saved as CSV. It is no longer possible for such a file to count as
+read (`readStatement`, ADR-0035's addendum of the same day). The SBI parser and its golden files are NOT regenerated: row `7-19-read-a-statement-from-any-bank` replaces reading
+by position. PNB, Bank of Baroda, Bank of India and the cooperative bank stay **un-attested**. The five-bank list above stands until the Panel rules on the note of 2026-12-26.
+
 ## Alternatives considered
 
 - **PDF + OCR path in v1.** Deferred (Decision D2, not rejected) — all 5 v1 banks are
@@ -151,6 +156,7 @@ note above.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-26 | Dated note | BigDev (Solo Builder) | Real files arrived; the SBI format assumption is wrong; the other four stay un-attested. Decision `2026-12-26-663`. |
 | 2026-08-01 | drafted → ratified | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day, with the baseline-format-assumption risk explicitly carried forward, not resolved. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |
 | 2026-08-01 | Pre-ratification revision | BigDev (Solo Builder) | Added the cross-reference note distinguishing bank-recorded "reversal" line items from the TWT-side ledger-correction meaning of "reversal" defined in ADR-0035, requested ahead of presentation. |
 | 2026-07-26 | (initial draft) | BigDev (Solo Builder) | Authored under Story 9.2 (5-bank CSV-first allowlist + 50-golden-file regime + parser sandbox) |

@@ -5189,6 +5189,24 @@ So that my payment is not taken for missing because only the other account was l
 
 ---
 
+### Story 7.19: Read a Statement from Any Bank `[CORRECTIVE]`
+
+> Added 2026-12-26 by Decision `2026-12-26-663` (row 7-19). Required before the first real drive (Row 81 (h)). The full acceptance criteria are written by its own create-story.
+> Waits for the Panel to replace ADR-0033's five-bank list.
+
+As a nominee whose account is at any bank in India,
+I want to send the one file my bank gives me,
+So that the payments made to my family are checked without anyone typing them in.
+
+**Acceptance Criteria:**
+
+**Given** a statement from any bank, as Excel, CSV, text or a PDF whose text can be read
+**When** the family sends that one file, with its password the first time if it is locked
+**Then** its deposits are read, and it counts as read only when each running balance follows from the one before; otherwise it goes to staff
+**And** the password is kept on the server, encrypted, is not asked again for that drive, and is deleted once the drive's checking is done
+
+---
+
 ## Epic 8: Sushil's Contribution Loop (Yogdaan Bahi + My Pool + UPI Intent + Contribution Note)
 
 **The defining experience SM-1 measures.** This epic is *Sushil's surface* (per Sally). Yogdaan Bahi is the passbook he opens at a chai stall to feel proud. The My Pool card is the home-screen anchor for the 15-day cycle. The UPI Intent flow is the 90-second loop the brief commits to. The Contribution Note PDF is the artifact, never "receipt" or "invoice." Design budget is explicitly NOT shared with Epic 9's reconciliation engine.

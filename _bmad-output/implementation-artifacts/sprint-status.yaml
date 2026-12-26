@@ -1,3 +1,4 @@
+# last_updated: 2026-12-26bg (STORY 7.14 - DEV STARTED via bmad-dev-story 7.14, row ready-for-dev -> in-progress, rebased onto main 7afcfc473. Tasks 1 and 2 done: the matcher records failed files, a person's set-aside is written in the domain, a file added to the wrong drive is repaired by adding it to the right one. Real statements from six banks arrived: none reads correctly today. BigDev (`-663`): a file counts as read only when its headings and running balance prove it (built); row 7-19 MINTED (any bank, any common format, password kept on the server until the checking is done), Row 81 (h); the Panel note on the five-bank list WRITTEN, not sent. Tasks 3 to 9 open.)
 # last_updated: 2026-12-26am (STORY 7.14 - two rows MINTED for the gaps it leaves open (BigDev, "yes", `-660`): 7-17 staff read a stored statement and type in its deposits; 7-18 a late statement for each family account. Row 81 criteria (f) and (g). Order: 7-14, 7-17, then 7-18 and 7-16. BigDev is asked for real sample statements. 7-14 stays ready-for-dev; no code. al is held by the 13.7a branch.)
 # last_updated: 2026-12-26ak (STORY 7.14 - VALIDATED via bmad-create-story validate 7.14 (story v1.1): 11 findings applied, 4 critical. DL1-DL10 ANSWERED by BigDev, "all" (`-659`): a file has "failed" only after two Indian days; the trustee is also warned about empty and untranscribed files. Row 7-16 MINTED (withdraw a statement added to the wrong drive), Row 81 (e). Row stays ready-for-dev. By reading only: no code, no story test was run. ai and aj are held by the 13.9, 13.7a and 11b.23 branches.)
 # last_updated: 2026-12-26ah (STORY 7.14 - CREATED via bmad-create-story 7.14 on its own worktree, branch story/7-14-staff-statement-upload-screen, from main e34e308eb: row backlog -> ready-for-dev, story v1.0. One "Bank statements" page: the helpline adds a statement, a reviewer sets aside a file that failed, and the trustee is warned before a reject. Found by reading: failures are recorded nowhere; a file added to the wrong drive spoils the right one; one of the family's two accounts is enough for "read after the close". DL1-DL10 are PROPOSED to BigDev; four stops named, no row minted. No code; nothing was run.)
@@ -23534,7 +23535,7 @@ development_status:
   # it never counts as the late statement; the trustee is warned before rejecting an unmatched member). Wanted before the first real drive.
   # 2026-12-26: CREATED by bmad-create-story 7.14 (v1.0, own worktree, at e34e308eb): backlog -> ready-for-dev. DL1-DL10 PROPOSED, answered at Task 0.2.
   # 2026-12-26: VALIDATED (v1.1): 11 findings applied; DL1-DL10 ANSWERED (`2026-12-26-659`). Next: Task 0.1 / 0.4, then dev.
-  7-14-staff-statement-upload-screen: ready-for-dev
+  7-14-staff-statement-upload-screen: in-progress
   # Emit claim.settled after the drive is Verified, once its three readers are ready (the new-claim form, the degraded-mode SMS, the helpline list).
   7-15-claim-settled-after-its-drive: backlog
   # 2026-12-26: minted by `2026-12-26-659` (validation of 7.14). A GOOD bank statement added to the wrong drive cannot be taken back: it counts as that
@@ -23547,6 +23548,10 @@ development_status:
   # 2026-12-26: minted by `2026-12-26-660`. Today one account's statement is enough for "read after the close" (`-652` DL4 (c)). New family wording ("which
   # account?") probably needs a Panel note. Required before the first real drive (Row 81 (g)).
   7-18-a-late-statement-for-each-family-account: backlog
+  # 2026-12-26: minted by `2026-12-26-663`. Real files: none of six banks reads correctly today. Any bank, Excel / CSV / text / readable PDF, proved by the running
+  # balance; password kept on the server until the checking is done; ready-made libraries. The Panel note on the five-bank list is written, not sent.
+  # Required before the first real drive (Row 81 (h)).
+  7-19-read-a-statement-from-any-bank: backlog
   epic-7-retrospective: done
 
   # ==========================================================================

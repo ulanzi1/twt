@@ -4,7 +4,7 @@ baseline_commit: e34e308eb
 
 # Story 7.14: Staff add a family's bank statement, and set aside one that cannot be read `[SURFACE / CORRECTIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 7.14 at e34e308eb (= origin/main), worktree .claude/worktrees/7-14-staff-statement-upload,
@@ -179,26 +179,31 @@ A `takeover` row links to the Bank statements page.
 - The `setAside` test in `poolsWithLateStatementRead` is proved in `payment-resolution.test.ts` instead: no real flow makes a file both read and set aside.
 - The HTTP half (routes, roles, step-up, refusals) is proved in `apps/api`, for each of: helpline operator, finance officer, Pariwar Admin, District Admin (403).
 
+**AC11 - A file must prove its own reading** (added by `2026-12-26-663`). Both callers, the upload route and the matcher, read through `readStatement`: the headings must be where the
+bank's parser expects them, and every running balance must follow from the one before (oldest or newest first). Otherwise the upload answers `fallback`, and the matcher
+records a `parse` failure. A file with one line has only its headings checked.
+
 **AC10 - Records.** Row 81 (b) gets a dated MET line **at landing**, not before; (e), (f) and (g), rows `7-16` to `7-18`, stay open. ADR-0035 gets a dated addendum (the two events, the saved id, own drive first).
 The registry, the matcher's header and `settlement-read.ts`'s header match the code. Every item in Stops has an owner.
 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 - Before any code**
-  - [ ] 0.1 `git fetch`; diff `e34e308eb..origin/main` over "Files to change"; re-read what moved.
+  - [x] 0.1 `git fetch`; diff `e34e308eb..origin/main` over "Files to change"; re-read what moved.
   - [x] 0.2 BigDev answered DL1-DL10 (2026-12-26, with the validation findings). The ACs and tasks below carry the changes.
   - [x] 0.3 The decision, `2026-12-26-659`, is committed alone, before code (`bbcde8bae`; the hash changes on a rebase).
-  - [ ] 0.4 Reproduce F4 on :5433 with the real matcher, before fixing it. If it does not reproduce, stop and take DL6 back to BigDev.
+  - [x] 0.4 Reproduce F4 on :5433 with the real matcher, before fixing it. If it does not reproduce, stop and take DL6 back to BigDev.
   - [ ] 0.5 Baseline: run the specs under "Tests that will feel this" and record the result.
-- [ ] **Task 1 - The two events** (AC3, AC4, AC5)
-  - [ ] 1.1 Schemas, type list and map in `reconciliation/events.ts`; `packages/events/src/registry.ts`; the reason codes in domain, mirrored in contracts with a lockstep test.
-  - [ ] 1.2 Writers beside `appendStatementRead`, on `withStreamVersionRetry`. Not in `matcher-write.ts`: a test pins its two exports.
-  - [ ] 1.3 `ReadStatements.setAside`; the two pool functions, `poolsWithLateStatementRead` with its new signature; the shared "has it failed?" (AC3) and "what
+- [x] **Task 1 - The two events** (AC3, AC4, AC5)
+  - [x] 1.1 Schemas, type list and map in `reconciliation/events.ts`; `packages/events/src/registry.ts`; the reason codes in domain, mirrored in contracts with a lockstep test.
+  - [x] 1.2 Writers beside `appendStatementRead`, on `withStreamVersionRetry`. Not in `matcher-write.ts`: a test pins its two exports.
+  - [x] 1.3 `ReadStatements.setAside`; the two pool functions, `poolsWithLateStatementRead` with its new signature; the shared "has it failed?" (AC3) and "what
     is missing" (AC6) functions. Then the callers: `readPoolSettlement`, `listOpenReconciliationCases`, `getReconciliationCaseDetail`, and
     `payment-resolution.test.ts`, which calls both functions.
-- [ ] **Task 2 - The matcher** (AC3, AC5, AC8)
-  - [ ] 2.1 Record failures at the three Phase 2 catch sites; skip set-aside files; never fetch a file whose rows are saved (AC3).
-  - [ ] 2.2 The per-drive saved id and own-drive-first matching.
+- [x] **Task 2 - The matcher** (AC3, AC5, AC8)
+  - [x] 2.1 Record failures at the three Phase 2 catch sites; skip set-aside files; never fetch a file whose rows are saved (AC3).
+  - [x] 2.3 (`-663`) `readStatement` in `packages/bank-parsers`, used by the upload route and the matcher (AC11).
+  - [x] 2.2 The per-drive saved id and own-drive-first matching.
 - [ ] **Task 3 - The API** (AC1, AC4, AC6, AC7)
   - [ ] 3.1 The list read in domain (`reconciliation/statement-drives-read.ts`), its contract, handler and route.
   - [ ] 3.2 The set-aside route and handler; new audit types in `audit-sink.ts`.
@@ -299,14 +304,54 @@ Every stop has a row: `7-16` (`2026-12-26-659`), `7-17` and `7-18` (`2026-12-26-
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`)
+
 ### Debug Log References
+
+- Task 0.1: rebased onto `origin/main` `7afcfc473` (backup branch `backup/7-14-pre-rebase-2026-12-26`); both decision entries byte-identical.
+  Hash map: `bbcde8bae` -> `4738b95e3`, `7f16d5b8a` -> `5887e52c3`, `2988efd60` -> `5ef0bd693`, `690f2e430` -> `fe3656533`. Of "Files to change",
+  only `registry.ts`, `router.tsx` and `RootLayout.tsx` had moved on main (6.22c), by additions.
+- Task 0.4: F4 REPRODUCED on :5433 with the real matcher before the fix: the file read in A, then added to B, saved 0 of its 2 lines for B.
+- Task 0.5: NOT done as written. No baseline was run before the change. The jobs, domain, contracts and events specs were run after it; the api and
+  admin specs on the list have not been run yet, except the writers fence.
+- Eight mutations RED (2026-12-26): `setAside` out of each pool function; one failed day enough; own drive not first; saved id without the drive;
+  the worker's set-aside skip out; a breaker skip recorded as a failure; a saved file fetched again. AC9's own mutations are still to run (Task 6).
 
 ### Completion Notes List
 
 - 2026-12-26: created by `bmad-create-story 7.14`; comprehensive developer guide. No code; no test was run.
 - 2026-12-26: validated by reading the code at `e34e308eb`; 11 findings applied. No code; no test was run.
+- 2026-12-26: Tasks 1 and 2 built. `appendStatementRead` now reads the stream's head BEFORE the statement's events: the old order could have
+  let a read and a set-aside both be written.
+- Changed on purpose (AC8): one payment number typed by members of two drives, with a line in each drive. The first drive's member is confirmed and
+  the other is `entry_already_claimed`; before, the line with the lower id won.
+- F10 case (ii) of DL6 no longer depends on which drive's file was read first: with the file in both drives, the member of A is now always confirmed.
+- Part of Task 3 is written but not wired or tested: the case detail's AC7 facts and `family-banks-read.ts`.
+- **REAL SAMPLE STATEMENTS RECEIVED** (`-660` item 4), outside git: SBI, HDFC, ICICI, Axis, Canara, Indian Bank. Run through the five parsers:
+  - None reads correctly under its own bank. Only SBI is one of the five; no sample yet for PNB, BoB, BoI or the cooperative bank.
+  - SBI's file is Excel with a password, not CSV, and has no "Value Date" column. Saved as CSV, `sbi@1` returns 12 rows, all 12 of them withdrawals
+    taken as deposits with the BALANCE as the amount, and no payment number. It would count as READ.
+  - ANSWERED by BigDev (`-663`): AC11 is added here, and row `7-19-read-a-statement-from-any-bank` is minted. The Panel note on the five-bank list is written, not sent.
+- 2026-12-26: AC11 built. Four more mutations RED: headings not asked; balance not asked; newest first forgotten; a missing balance accepted. The six real
+  spreadsheet and text samples were tried against all five parsers: 30 of 30 refused. So until `7-19`, those files all go to staff.
 
 ### File List
+
+(Tasks 1 and 2; the rest follows.)
+
+- `packages/domain/src/reconciliation/{events,settlement-read,statement-read-write,entries,matcher,matcher-reads,reconciliation-review-read,index}.ts`
+- `packages/domain/src/reconciliation/family-banks-read.ts` (new)
+- `packages/events/src/registry.ts`
+- `packages/contracts/src/reconciliation/{index,statement-set-aside,reconciliation-review}.ts` (`statement-set-aside.ts` new); `apps/admin/src/routes/ReconciliationReviewRoute.tsx` (one status word)
+- `apps/jobs/src/matcher/matcher-worker.ts`
+- `packages/bank-parsers/src/{read-statement,factory,registry,index}.ts`, `packages/bank-parsers/tests/read-statement.test.ts` (`read-statement*` new)
+- `apps/api/src/modules/reconciliation/{handlers,index}.ts`, `apps/api/src/{config,server}.ts` (the last three: comments only)
+- `apps/api/tests/integration/reconciliation/upload-core.spec.ts`
+- `packages/domain/tests/reconciliation/{payment-resolution,matcher,matcher-invariants}.test.ts`
+- `packages/domain/tests/integration/reconciliation/statement-set-aside.spec.ts` (new)
+- `packages/contracts/tests/reconciliation.test.ts`
+- `apps/jobs/tests/reconciliation-match.test.ts`, `apps/jobs/tests/statement-wrong-drive-live.test.ts` (new)
+- `apps/api/tests/unit/back-prove-input-writers-fence.test.ts`
 
 ### Change Log
 
@@ -315,3 +360,5 @@ Every stop has a row: `7-16` (`2026-12-26-659`), `7-17` and `7-18` (`2026-12-26-
 | 2026-12-26 | 1.0 | Created. DL1-DL10 proposed; four stops named, none minted |
 | 2026-12-26 | 1.1 | Validated: 11 findings applied (4 critical). DL1-DL10 answered (`-659`): "failed" needs two days (DL3); what a wrong-drive file still does is named (DL6); the warning covers empty and untranscribed files (DL7); the banks line counts accounts (DL8). A file with saved rows is never fetched again (AC3). AC9 reordered. Row `7-16` minted |
 | 2026-12-26 | 1.2 | Every stop has a row: `7-17` and `7-18` minted (`-660`). No acceptance criterion changed except AC10's list of what stays open |
+| 2026-12-26 | 1.3 | Dev started: row in-progress. Tasks 1 and 2 done; Task 0.5 not done as written. Real sample statements received and tried |
+| 2026-12-26 | 1.4 | AC11 and Task 2.3 added and built (`-663`): a file counts as read only when its headings and running balance prove it. Row `7-19` minted |

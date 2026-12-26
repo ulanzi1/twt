@@ -2770,6 +2770,7 @@ a production build, the browser console (⛔ captured), the member app.
 - **cross_story_discharge_path:** (a) the note `trustee-panel-routing-note-2026-12-26-13-9-registration-drafts.md`; (h) row `13-9a`; the rest as named.
 - **notes:** switching it off stops NEW drafts only: a person can still read, refuse and finish one already started, and the deletion job keeps running.
 - **dated lines (appended later — the criteria above are never edited):**
+  - **2026-12-26 — (d), (e), dated (⛔ met).** The text's words are approved, English and Hindi (BigDev, `-661` dated lines), and templates 27–28 are written on the DLT request sheet; ⛔ submitted. (e) stays open for the new screens.
 
 ---
 

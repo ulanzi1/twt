@@ -122,7 +122,7 @@ The amount each member is asked to give is one of the most important numbers in 
 - Whether the person making the change may name themselves: `-124` cl.9, author-committed: *"put to the Panel as scheduled and **not ruled**"*.
 - The product plan already asks for it, for emergencies. PRD FR-15: *"explicitly-flagged emergency adjustments which require multi-trustee approval"*. The plan is not a ruling.
 - The nearest built example is the disaster window: one trustee records the decision, another confirms it (`2026-12-16-598` DL2, BigDev's build decision, ⛔ ratified, ⛔ about the amount).
-- The draft Deed, cl.10(b): *"a fixed per-Pool amount determined by the Board"*; cl.20(c), among the Board's powers: *"open Pools, fix per-Pool amounts"*. Unsigned draft, kept outside this repository.
+- The draft Deed, cl.10(b) and cl.20(c), give the setting of the per-pool amount to the Board. Cited by number only: it is an unsigned draft, kept outside this repository.
 
 ## E3 — What the code actually does (read at `7afcfc473`, not run)
 

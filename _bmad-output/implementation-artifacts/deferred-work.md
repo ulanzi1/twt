@@ -17496,3 +17496,10 @@ message the story lists as a stop (FR-19) is 14.2-D-6 above, owner BigDev.
 *(2026-12-26, Story 7.12, `2026-12-26-652`, third dated line)* **A statement that keeps failing to be read holds its drive, with no way to
 set it aside.** Owner: row `7-14-staff-statement-upload-screen`, whose scope now covers it. Wanted before the first real drive; ⛔ not yet a
 closure criterion of Row 81.
+
+## Deferred from: code review of 13-7a-removed-member-cannot-invite (2026-12-26)
+
+- **13.7a-CR-W1** — the invite screen's link spinner (`invite-waiting`, `apps/mobile/components/invite/InviteChannels.tsx`) has an
+  `accessibilityLabel` and no `accessible`, so a screen reader is ⛔ told it is loading (checklist family 13 (a); from Story 13.7, whose
+  comment says the wait is named). The fix is one word and a test assertion. Trigger: the next change to that file.
+

@@ -1,5 +1,5 @@
 ---
-baseline_commit: c86fe164b
+baseline_commit: e34e308eb
 ---
 # Story 13.7a: A Member the Trust Has Removed Cannot Invite from the App
 
@@ -10,7 +10,7 @@ Status: review
 
 NUMBERS (read 2026-12-26 over the local worktrees — RE-READ before every commit; the later lander renumbers):
   · Decisions: 6.22c's branch holds `-651`, 7.12's holds `-652`; `-653` is THIS story's entry (committed, not pushed) => next >= `-654`.
-  · Ledger letter: `2026-12-26k` is on `main`; this story holds `2026-12-26l`, `m` and `n`.
+  · Ledger letter: `2026-12-26k` is on `main`; this story holds `2026-12-26l`, `m`, `n`, `s` and `aj`.
   · Migration: none. Roster row: none. Permission key: none. Member words: none new.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the
@@ -169,6 +169,43 @@ the workplace question's answer is in flight (that answer re-reads the prompts i
   - [x] 7.3 `docs/invite-philosophy.md`: one line under "What the app never does" — it never offers inviting to a member the Trust has removed. `friction-budget.md`: a disposition (no new friction).
   - [x] 7.4 Update the header of `moderation/removed.ts`: its list of readers gains the invite. Then the ledger and the row.
 
+### Review Findings
+
+`bmad-code-review 13.7a`, 2026-12-26, on the branch rebased onto `origin/main` `e34e308eb`. Three read-only layers (Blind Hunter, Edge Case
+Hunter, Acceptance Auditor with the load-bearing-invariant checklist). No decision for BigDev or the Panel. All six are low.
+
+- [x] [Review][Patch] A re-read on focus or return to front replaces the "Could not load" line and "Try again" with the spinner; only the button's own retry holds the row (AC6, Task 4.4) [`apps/mobile/app/(settings)/invite-teachers.tsx:51`]
+- [x] [Review][Patch] The loading spinner's label is on a View that is not an accessibility element, so it is never announced; `app/(signup)/assisted.tsx` passes `accessible` for this reason (checklist family 13 (a)) [`apps/mobile/app/(settings)/invite-teachers.tsx:76`]
+- [x] [Review][Patch] The header still reads "Invite a colleague" for a removed member (spinner, error, and before leaving), against the completion note that they see no invitation flash by [`apps/mobile/app/(settings)/invite-teachers.tsx:86`]
+- [x] [Review][Patch] The Home comment above the invite line says "Home's own two reads"; there are three, and it is also absent for a removed member [`apps/mobile/app/(tabs)/index.tsx:137`]
+- [x] [Review][Patch] The disposition says a person who has not finished joining no longer sees "Invite a colleague"; that line was already hidden from them (`-640` QE4 A) [`friction-budget.md`, Story 13.7a item 1]
+- [x] [Review][Patch] The records cite commit SHAs from before the rebase (`970cab726`, `5f609efcf`, `537801be4`) with no SHA map, and do not say the recorded runs were on the old base; the NUMBERS block omits ledger letter `s` [this file; `sprint-status.yaml`]
+
+**Over the fix diff** (the same three layers on the patches; everything low), all applied:
+
+- [x] [Review][Patch] The new re-read legs asserted the button and not the error line, so hiding the line passed them.
+- [x] [Review][Patch] The `Stack.Screen` mock could not tell `title: undefined` (the header shows the route name) from `''`.
+- [x] [Review][Patch] The first fix showed and spoke a failure from BEFORE the screen opened (the query is Home's too) while the screen's own read ran; the row now counts from `openedAt`.
+- [x] [Review][Patch] Task 4.4 says to hold a local `retrying` flag. **Dated note, 2026-12-26:** the flag is gone. The row stands on `isError` or a failure counted since the screen opened (`errorUpdateCount`, which survives TanStack's reset to `pending`), and the button is disabled on `isFetching`, so it covers the hook's own re-reads as well as the button's.
+- [x] [Review][Defer] The link spinner `invite-waiting` has a label and no `accessible` [`apps/mobile/components/invite/InviteChannels.tsx`] — deferred, from Story 13.7 (13.7a-CR-W1).
+
+**Dismissed, 11:** a member named by a death claim still sees card (b) (`-640` QE11 A: *"today's card and message stay"*) · `canInvite` is `true` for a withdrawn member (AC2, `-653`) · the strict schema across versions (Dev Notes; nothing is live) · an answer held as `true` (cost 1) · an endless spinner when signed out (the root guard goes to the login) · the screen reads while Home is paused (Task 4.1) · a paused read is dropped (every outcome of the answer re-reads) · a re-read can change the card under a finger (only when the server's state changed; BD5) · the entry needs the card container to fetch (Home always draws both) · one read per focus (Dev Notes) · a return to the front joins a read already running (AC5).
+
+**What was run.** On the rebased tree, before the patches: lint; typecheck 21 / 21; mobile 4 060; API 1 721 + the fence = 1 722 (`DATABASE_URL` unset); the microcopy and friction gates. One whole `turbo run lint typecheck test` stopped at 74 / 79 for lack of memory, so the rest ran one package at a time. After the patches: mobile typecheck and lint, mobile 4 063, `microcopy:check`, `friction:check`; 8 mutants over the patched screen, all red. ⛔ Run: the admin and jobs unit tests, any live-database leg, and the emulator — the header title and the spinner's label were ⛔ seen on a device.
+
+### SHA map (rebase onto `origin/main` `e34e308eb`, 2026-12-26)
+
+The records above and the sprint-status lines written before this review cite the branch's commits as they were on `c86fe164b`. The diffs are unchanged (checked file by file; the `-653` entry byte-identical). `baseline_commit` was `c86fe164b`.
+
+| Before | After |
+|---|---|
+| `970cab726` | `9460246c6` |
+| `2d551f556` | `78475921d` |
+| `5f609efcf` | `fd2f36230` |
+| `814331776` | `2b42796e3` |
+| `537801be4` | `2453b23d1` |
+| `c431b0889` | `f50bf2f02` |
+
 ## Tests
 
 | File | Legs |
@@ -295,3 +332,4 @@ Changed — records:
 - **v1.1 — 2026-12-26** — BigDev answered Q1: A (`2026-12-26-653`). `canInvite` also requires having joined; AC1, the policy sentence, Tasks 0.1, 1.2, 6, 7.1 and the tests changed with it. 13.7-C5 closes when this is built.
 - **v1.2 — 2026-12-26** — validated by a second pass (`bmad-create-story validate 13.7a`; BigDev: *"all"*). The re-reading hook gets its own file and its own test; the invite screen re-checks too (BD5 widened, `-653` dated line); the reason for the pause corrected; four test files' traps named, `offer-section-render` among them; Q1 A gets an HTTP leg; Task 1.2's SQL written whole. No code, no tests run.
 - **v1.3 — 2026-12-26** — built via `bmad-dev-story 13.7a`: Tasks 0–7 done, code in `537801be4`; 20 mutants red; the emulator pass run. Row in-progress -> review. Not pushed, not landed.
+- **v1.4 — 2026-12-26** — `bmad-code-review 13.7a` on the branch rebased onto `e34e308eb` (BigDev: *"rebase first"*, then option 1): 0 decisions, 6 patches applied, then 4 from the fix diff; 1 deferred (13.7a-CR-W1); 11 dismissed; SHA map; the fixes are `527d91da4`. Row stays review. Not landed.

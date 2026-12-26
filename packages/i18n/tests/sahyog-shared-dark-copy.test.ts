@@ -10,6 +10,9 @@
 //
 // ⇒ **B AUTHORS THE COPY; ANOTHER STORY LIGHTS IT UP.** `{amount}` is story D's field, and
 // `{nominee_name}` is story D's AC7 — ⛔ NEITHER is on a public wire today.
+// ⚠ CORRECTED 2026-12-26 (Story 11b.23, second code review): "today" was 2026-09-06 (Story 11b.12, `a35330bf2`). BOTH have been on the public `/sahyog` wire
+// since Story 11b.14 (2026-09-07), and the fences in this file were narrowed then (see the dated NARROWED notes below). The real
+// nominee name first READ BACK on that wire with Story 11b.23: until then the list decrypted it with the wrong class and sent `null`.
 //
 // ⚠⛔ AND THAT IS WHY THE SECOND HALF OF THIS FILE EXISTS — ⭐ THOUGH ⛔ NOT FOR THE REASON THE
 // STORY GAVE. Story 11b.12's AC9 states that *"`t()` interpolates an unsupplied token to nothing ⇒

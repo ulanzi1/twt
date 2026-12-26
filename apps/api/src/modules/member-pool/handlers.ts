@@ -533,6 +533,11 @@ async function resolveDriveList(
     // `2026-09-08-207` cl.1 closed. ⛔ Dropping just the bad row (the per-field pattern) would hide
     // that channel reopening rather than surface it — 5xx-ing the request is what gets it into
     // monitoring/alerts immediately, rather than silently shipping degraded-but-plausible data.
+    // ⚠ CORRECTED 2026-12-26 (Story 11b.23, second code review) — "a decrypt failure is ... transient ... self-heals on retry" is
+    // NOT ALWAYS TRUE, and the sentence above is kept only as the 2026-09-09 reasoning. A value read with the wrong field class
+    // fails on every retry: the nominee's name on this very list did, from 11b.15 until 11b.23, and looked like "no bank details".
+    // The per-name posture below (omit the name, keep the row) stands; what does not stand is reading a `null` name as proof of a
+    // passing fault.
     // [Review][Patch] — THIRD pass: `driveTargetInr`'s null → ABSENT translation is written ⛔ ONCE
     // and reused by the wire entry below. ⚠ It used to appear TWICE — here and at the spread — so
     // changing one would have made the guard validate a shape the wire does ⛔ not carry.

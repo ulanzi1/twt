@@ -13,16 +13,31 @@
 //
 // ⚠ ITS LIMIT: it reads the NAME of the first argument. A value passed through a plainly named variable or parameter escapes it (the
 // public single-drive page's own `soft(...)` helper already works that way), and so do a computed key (`row[key]`) and an argument that
-// is itself an expression (`x ?? y`, or a call, as in a direct `decryptTier1(parseEnvelope(x), ...)`). The real proof that the name reads
-// back is the live-database test, `tests/integration/contributions/nominee-name-on-drive-lists.spec.ts`.
+// is itself an expression (`x ?? y`, `await row.x`, or a call, as in a direct `decryptTier1(parseEnvelope(x), ...)`). The real proof that
+// the name reads back is the live-database test, `tests/integration/contributions/nominee-name-on-drive-lists.spec.ts`.
+//
+// More limits (second code review, 11b.23-CR2-P5):
+//   - It knows a decrypt helper by its NAME starting with `decrypt`. A helper imported under another name
+//     (`import { decryptKycField as readName }`), a wrapper called something else, or one reached through `.call` / `.bind` is not seen.
+//   - It reads the FIRST argument only. A ciphertext passed inside an object or an array, or in another position, is not seen.
+//   - It checks the CLASS only, by the helper's name. The right helper given the wrong Pariwar id (the id as typed in an address, not the
+//     lower-case branded one) passes here; the capital-letters test in `sahyog-vivran.spec.ts` is what guards that, for one route
+//     (the family memorial has its own, in `sahyog-vivran-memorial.spec.ts`).
+//   - It can flag CORRECT code. The match is on the end of a name, so a later table with a column of the same name, or one ending in
+//     it (another `ifscCiphertext`, a `payeeIfscCiphertext`), written under its own class, would be flagged. The answer then is to NARROW this fence to this table's reads,
+//     never to move that reader to the nominee helper: that would create the very defect this file exists to stop.
 
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { schema } from '@twt/domain';
+import { encryption, schema } from '@twt/domain';
 import * as ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+
+import { CLAIM_NOMINEE_BANK_FIELD_CLASS, type EncryptionDeps } from '../../src/context.js';
+import { decryptNomineeBankField, encryptNomineeBankField } from '../../src/modules/claims/nominee-bank-crypto.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const SOURCE_ROOTS = ['apps/api/src', 'apps/jobs/src', 'packages/domain/src'] as const;
@@ -168,5 +183,39 @@ describe('Story 11b.23 — nominee-bank values are read with the class they were
 
   it('control — a quoted example is not counted as a known correct call either', () => {
     expect(nomineeBankDecrypts("const hint = 'decryptNomineeBankField(row.ifscCiphertext, p, enc)';")).toEqual([]);
+  });
+});
+
+// Second code review, 11b.23-CR2-P3. Every fixture that writes a real ciphertext now goes through `encryptNomineeBankField` (AC 5), so
+// the fixtures can no longer notice the class label itself changing: writer, readers and fixtures would all move together, every value
+// already stored would stop reading, and every other test would stay green. This is the one place the label is spelled by hand against
+// the WRITER, on purpose.
+describe('Story 11b.23 — the class label itself is pinned, apart from the helper', () => {
+  const STORED_CLASS = 'claim_nominee_bank';
+
+  it("a value written by the real writer reads back under the label spelled by hand and through the read helper, and not as the member's", async () => {
+    const enc: EncryptionDeps = {
+      kms: encryption.createFakeKmsProvider({ kekBytes: randomBytes(32), hmacKeyBytes: randomBytes(32) }),
+      kekRef: { resourceName: 'projects/t/locations/l/keyRings/r/cryptoKeys/kek' },
+      hmacKeyRef: { resourceName: 'projects/t/locations/l/keyRings/r/cryptoKeys/hmac' },
+    };
+    const pariwarId = randomUUID();
+    const stored = await encryptNomineeBankField('Kamla Devi Verma', pariwarId, enc);
+    const read = (fieldClass: string): Promise<Uint8Array> =>
+      encryption.decryptTier1(encryption.parseEnvelope(stored), { pariwarId, fieldClass }, enc.kms, enc.kekRef);
+
+    expect(Buffer.from(await read(STORED_CLASS)).toString('utf-8')).toBe('Kamla Devi Verma');
+    // The read helper the fence trusts by NAME really reads under the writer's class.
+    expect(await decryptNomineeBankField(stored, pariwarId, enc)).toBe('Kamla Devi Verma');
+    // Control: the label is really part of what is checked, so the lines above could have failed. Same call, only the label differs.
+    await expect(read('member_kyc')).rejects.toThrow();
+    // And the defect itself, replayed with the real member reader: this is the call both lists made.
+    await expect(encryption.decryptKycField(stored, pariwarId, enc)).rejects.toThrow();
+  });
+
+  it("the helper's constant is that label, and it is the one the schema declares for the table's columns", () => {
+    expect(CLAIM_NOMINEE_BANK_FIELD_CLASS).toBe(STORED_CLASS);
+    // `CIPHERTEXT_PROPERTIES` is the schema's columns filtered on the same label; without the holder name the schema has moved away from it.
+    expect(CIPHERTEXT_PROPERTIES).toContain('accountHolderNameCiphertext');
   });
 });

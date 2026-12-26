@@ -372,6 +372,60 @@ describe('⭐ AC5 / family 13 — every labelled container is an accessibility e
     expect(row).toContain('entry.deceasedMemberName ?? entry.poolLetterCode')
     expect(row).not.toMatch(/if \(entry\.deceasedMemberName === null\) return null/)
   })
+
+  it("Story 11b.23 (second code review, CR2-P2) — a nominee's name is on the visible line AND in the spoken label; with none, the district stands alone", () => {
+    // Story 11b.23 made this line reachable on real data: until then the list read the name with the wrong class and every row
+    // arrived with `nomineeName: null`. This harness cannot mount the row, so it proves the three joins a mount would show: the
+    // wire carries a name or `null`; the component builds ONE string from it and uses that same string on the screen and in the
+    // label; and the real copy, in both languages, puts the whole name in that string.
+    expect(MemberDriveListEntry.shape.nomineeName.isNullable()).toBe(true)
+
+    const row = listCode.slice(listCode.indexOf('function DriveRow'))
+    // With no name the line is the district alone: no label, no separator, and no `t()` call left with a token it cannot fill.
+    expect(row).toMatch(
+      /const districtLine =\s*entry\.nomineeName === null\s*\?\s*districtText\s*:\s*t\(\s*'row\.district_nominee'/,
+    )
+    // All three params, by the names the copy asks for: `t()` THROWS on a token it is not given, which would take the list down.
+    expect(row).toMatch(/\bdistrict:\s*districtText\b/)
+    expect(row).toMatch(/\bnominee_label:\s*t\(\s*'nominee\.label'/)
+    expect(row).toMatch(/\bnominee:\s*entry\.nomineeName\b/)
+    // The SAME string is spoken and shown: it is one of the parts the label is joined from, and it is rendered.
+    const labelStart = row.indexOf('const rowA11y = [')
+    expect(labelStart, 'the row label is no longer built as `const rowA11y = [`').toBeGreaterThan(-1)
+    // The end is checked too: with no `.join(` after it the slice would run on to the markup below, where `{districtLine}` is
+    // rendered, and this would pass with the line gone from the label.
+    const labelEnd = row.indexOf('.join(', labelStart)
+    expect(labelEnd, 'the row label is no longer joined with `.join(`').toBeGreaterThan(labelStart)
+    expect(row.slice(labelStart, labelEnd)).toMatch(/\bdistrictLine\b/)
+    expect(row).toContain('accessibilityLabel={rowA11y}')
+    // Rendered as the text of its own `<Text>`, not merely passed somewhere as a prop.
+    expect(row).toMatch(/<Text\b[^>]*>\s*\{districtLine\}\s*<\/Text>/)
+    // The copy cannot shorten a name (`t()` only substitutes), so the one place a long name could be cut is the row's markup.
+    // No text in the row is clamped to a number of lines; a 200-character name wraps (seen on the emulator, Story 11b.23 Task 5.2).
+    expect(row).not.toMatch(/numberOfLines|ellipsizeMode/)
+
+    const LONG_NAME = Array.from({ length: 20 }, () => 'Lakshminarayan').join(' ').slice(0, 200)
+    expect(LONG_NAME).toHaveLength(200)
+    for (const locale of ['en', 'hi'] as const) {
+      const label = t('nominee.label', undefined, { locale, namespace: NS })
+      expect(label.length).toBeGreaterThan(0)
+      for (const name of ['Kamla Devi Verma', LONG_NAME]) {
+        const line = t(
+          'row.district_nominee',
+          { district: 'Lucknow', nominee_label: label, nominee: name },
+          { locale, namespace: NS },
+        )
+        // The whole name goes into the string, with the district and the word that says whose name it is.
+        expect(line).toContain(name)
+        expect(line).toContain('Lucknow')
+        expect(line).toContain(label)
+      }
+      // The copy itself must hold all three tokens: `t()` ignores a param the string has no place for, so a string that lost
+      // `{nominee}` would drop the name without any error.
+      const copy = getCatalog(locale, NS)?.['row.district_nominee'] ?? ''
+      for (const token of ['{district}', '{nominee_label}', '{nominee}']) expect(copy).toContain(token)
+    }
+  })
 })
 
 describe('⭐⭐ [Review][Patch] code review of 11b-15 (2026-09-09) — the read is genuinely paginated, and a background refetch failure does not hide cached data', () => {

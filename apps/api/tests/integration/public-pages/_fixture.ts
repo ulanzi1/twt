@@ -3,7 +3,7 @@
 // helper the spec proves, ⛔ not a second copy that can drift. Extracted BEHAVIOUR-NEUTRAL: with none of the new options set,
 // every write below is byte-for-byte what the spec's module-local `seedDrives` wrote (a fresh `randomUUID()` Pariwar, every
 // close at `now() - interval '2 days'`, every posting at `now() - interval '10 days'`, `pool_index = poolIds.length`, a fresh
-// `cycle_id` per pool, ⛔ no nominee bank row unless `nomineeName` is passed).
+// `cycle_id` per pool, ⛔ no nominee bank row unless one of the three nominee options below is passed).
 //
 // ⭐ The options Story 11b.8 added (DL5 — the world must look like a Pariwar's real history, ⛔ one cycle closed in one instant):
 //   · `opts.pariwarId` — seed INTO an existing Pariwar (chunked calls build one world). The clause-pinning T&C version is then
@@ -34,6 +34,9 @@ import type { TestApp } from '../_setup.js';
 // change in the domain and ⛔ zero changes here.
 // ⚠ A clause row is test-database-only (`pool/public-read.ts`, beside the constant): ⛔ never in a real environment.
 
+/** What `nomineeCiphertextCorrupt` stores: not an envelope, so no class and no key can read it. */
+export const CORRUPT_NOMINEE_CIPHERTEXT = 'not-a-valid-ciphertext';
+
 export interface SeedDriveSpec {
   legalName: string;
   district?: string;
@@ -55,7 +58,8 @@ export interface SeedDriveSpec {
   /**
    * ⭐⭐ Story 11b.14 (AC7(b)) — the NOMINEE's account-holder name, stored as a REAL Tier-1
    * ciphertext so `handlers.ts`'s decrypt branch actually EXECUTES. Encrypted with `encryptNomineeBankField`, the real
-   * writer's own helper (class `claim_nominee_bank`) — ⛔ never `encryptKycField` (Story 11b.23).
+   * writer's own helper (class `claim_nominee_bank`) — ⛔ never `encryptKycField` (Story 11b.23), except when
+   * {@link nomineeNameWrongClass} asks for exactly that value.
    *
    * ⚠⛔ **IT DID ⛔ NOT EXIST UNTIL THE 2026-09-07 REVIEW.** `SeedDriveSpec` carried ⛔ no nominee
    * option at all, so every drive in this suite had `nomineeAccountHolderNameCiphertext === null`,
@@ -63,7 +67,8 @@ export interface SeedDriveSpec {
    * **PRE-STORY** index while reporting itself as the post-story figure. ⛔ Leave this unset and
    * the decrypt is ⛔ not exercised at the API level at all.
    *
-   * ⭐ `null` (the default) is the 6.8 **AC3** ABSENCE SIGNAL: bank details were never collected.
+   * ⭐ Unset (the default) is the 6.8 **AC3** ABSENCE SIGNAL: bank details were never collected, so ⛔ no bank row is
+   * written. ⚠ Unless a failure option below is set: either one writes a bank row ON ITS OWN, with or without this name.
    * ⭐ `'\u0000invalid'` is ⛔ not special-cased here — pass {@link nomineeCiphertextCorrupt} to
    * exercise the *"OMIT THE NAME, ⛔ KEEP THE ROW"* arm.
    */
@@ -71,11 +76,14 @@ export interface SeedDriveSpec {
   /**
    * ⭐ Store an UNDECRYPTABLE ciphertext, to exercise the ruled failure posture: the row SURVIVES
    * and ⛔ only the name is omitted (`handlers.ts` — *"OMIT THE NAME, KEEP THE ROW"*).
+   * ⚠ It writes a bank row even when {@link nomineeName} is unset, holding {@link CORRUPT_NOMINEE_CIPHERTEXT}; a name passed with it is
+   * ⛔ not stored, and it wins over {@link nomineeNameWrongClass}.
    */
   nomineeCiphertextCorrupt?: boolean;
   /**
    * Story 11b.23 — encrypt the SAME name as `member_kyc` (`encryptKycField`), a value the real writer can never produce.
    * ⛔ It exists ONLY for that story's AC 4(b): both drive lists must show NO name for it. Never use it to make a name appear.
+   * ⚠ It writes a bank row even when {@link nomineeName} is unset (a default name is then encrypted).
    */
   nomineeNameWrongClass?: boolean;
   /**
@@ -201,7 +209,7 @@ export async function seedDrives(
         const holderName = d.nomineeName ?? 'Sunita Devi Sharma';
         const holderCiphertext =
           d.nomineeCiphertextCorrupt === true
-            ? 'not-a-valid-ciphertext'
+            ? CORRUPT_NOMINEE_CIPHERTEXT
             : d.nomineeNameWrongClass === true
               ? await encryption.encryptKycField(holderName, pariwarId, t.deps.encryption)
               : await encryptNomineeBankField(holderName, pariwarId, t.deps.encryption);

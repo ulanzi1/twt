@@ -8,7 +8,7 @@
 // (which is what turns into the route's 5xx at the Fastify layer). This file closes that gap, mirrors
 // `active-contribution-card.test.ts`'s mocked-`@twt/domain` pattern (the sibling handler in the same
 // module) rather than standing up a live-DB + KMS harness for a handler-wiring assertion, and also
-// pins the two DELIBERATE exceptions to that rule: a per-field KYC decrypt failure degrades ONE field
+// pins the two DELIBERATE exceptions to that rule: a single name's decrypt failure degrades ONE field
 // (not the page), and a domain row that violates `satisfiesMemberDriveLiveRowPairing` is treated as a
 // genuine (not per-field) failure.
 
@@ -188,18 +188,23 @@ describe('driveList — DELIBERATELY NOT FAIL-SOFT, and the exception is narrowe
     wireScopeTx()
     // A `closed` row carrying a non-null `confirmedPercentage` — the exact shape the public wire may
     // NEVER carry off-Live (`2026-09-08-207` cl.1).
-    listMemberPariwarDrives.mockResolvedValue([liveRow({ status: 'closed', confirmedPercentage: 50 })])
+    listMemberPariwarDrives.mockResolvedValue([
+      liveRow({ status: 'closed', confirmedPercentage: 50, nomineeAccountHolderNameCiphertext: 'ct-nominee' }),
+    ])
     countMemberPariwarDrives.mockResolvedValue(1)
     poolLetterCode.mockReturnValue('A')
     decryptKycField.mockResolvedValue('Rajesh Sharma')
+    decryptNomineeBankField.mockResolvedValue('Sunita Devi')
 
     const h = createMemberPoolHandlers(deps())
     await expect(h.driveList(fakeRequest())).rejects.toThrow(/satisfiesMemberDriveLiveRowPairing/)
     // [Review][Patch] — code review of 11b-15 (2026-09-09), SECOND pass: the guard was moved BEFORE
-    // the KYC decrypts (an efficiency fix, same pass) — proves it, rather than merely proving the
+    // both name decrypts (an efficiency fix, same pass) — proves it, rather than merely proving the
     // request eventually rejects. A malformed row should never pay for a KMS round-trip it's about
     // to reject anyway.
     expect(decryptKycField).not.toHaveBeenCalled()
+    // The row carries BOTH ciphertexts (11b.23-CR-P5): with a null nominee this line could not fail.
+    expect(decryptNomineeBankField).not.toHaveBeenCalled()
   })
 
   it('⭐⭐ [Review][Patch] the MIRROR pairing violation — a `live` row with a NULL `confirmedPercentage` — also throws', async () => {
@@ -209,13 +214,18 @@ describe('driveList — DELIBERATELY NOT FAIL-SOFT, and the exception is narrowe
     // the predicate would have gone undetected by the suite before this test existed.
     vi.clearAllMocks()
     wireScopeTx()
-    listMemberPariwarDrives.mockResolvedValue([liveRow({ confirmedPercentage: null })])
+    listMemberPariwarDrives.mockResolvedValue([
+      liveRow({ confirmedPercentage: null, nomineeAccountHolderNameCiphertext: 'ct-nominee' }),
+    ])
     countMemberPariwarDrives.mockResolvedValue(1)
     poolLetterCode.mockReturnValue('A')
     decryptKycField.mockResolvedValue('Rajesh Sharma')
+    decryptNomineeBankField.mockResolvedValue('Sunita Devi')
 
     const h = createMemberPoolHandlers(deps())
     await expect(h.driveList(fakeRequest())).rejects.toThrow(/satisfiesMemberDriveLiveRowPairing/)
+    expect(decryptKycField).not.toHaveBeenCalled()
+    expect(decryptNomineeBankField).not.toHaveBeenCalled()
   })
 })
 

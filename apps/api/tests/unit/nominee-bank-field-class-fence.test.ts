@@ -8,18 +8,21 @@
 // on the END of the name, ignoring case, so an alias (`nomineeAccountHolderNameCiphertext`) and a new column are covered with no list
 // to keep.
 //
-// ⚠ ITS LIMIT: it reads text. A value passed through a plainly named variable or parameter escapes it (the public single-drive page's
-// own `soft(...)` helper already works that way), and so does a direct `decryptTier1(parseEnvelope(x), ...)`. The real proof that the
-// name reads back is the live-database test, `tests/integration/contributions/nominee-name-on-drive-lists.spec.ts`.
+// It reads the parsed code, not the text (code review 11b.23-CR-P1; the first version was a regex): a comment or a quoted example is
+// not a call, and `accounts[0]!.xCiphertext` and `row['xCiphertext']` are read like `row.xCiphertext`.
+//
+// ⚠ ITS LIMIT: it reads the NAME of the first argument. A value passed through a plainly named variable or parameter escapes it (the
+// public single-drive page's own `soft(...)` helper already works that way), and so do a computed key (`row[key]`) and an argument that
+// is itself an expression (`x ?? y`, or a call, as in a direct `decryptTier1(parseEnvelope(x), ...)`). The real proof that the name reads
+// back is the live-database test, `tests/integration/contributions/nominee-name-on-drive-lists.spec.ts`.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { schema } from '@twt/domain';
+import * as ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-
-import { stripComments } from './_strip-comments.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const SOURCE_ROOTS = ['apps/api/src', 'apps/jobs/src', 'packages/domain/src'] as const;
@@ -36,19 +39,53 @@ const CIPHERTEXT_PROPERTIES = Object.entries(schema.claimNomineeBankAccounts)
 
 interface Call {
   readonly helper: string;
+  /** The first argument as written. */
   readonly argument: string;
+  /** The last name in the first argument: `accountHolderNameCiphertext` for `accounts[0]!.accountHolderNameCiphertext`. */
+  readonly property: string;
 }
 
-/**
- * Every `decrypt…(` call in `source` whose first argument ends in one of the table's ciphertext names. The first argument may start on
- * the next line (both broken calls did), be reached through an object (`row.`, `r?.`), and carry a trailing `!` or `as string`.
- */
+/** `x` out of `(x)`, `x!`, `x as T`, `<T>x` and `x satisfies T`. */
+function unwrap(e: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(e) ||
+    ts.isNonNullExpression(e) ||
+    ts.isAsExpression(e) ||
+    ts.isTypeAssertionExpression(e) ||
+    ts.isSatisfiesExpression(e)
+    ? unwrap(e.expression)
+    : e;
+}
+
+/** The last name of `x`, `a.x`, `a?.x`, `a[0]!.x` or `a['x']`, seen through `!`, a cast and brackets; `null` for anything else. */
+function lastName(expression: ts.Expression): string | null {
+  const e = unwrap(expression);
+  if (ts.isIdentifier(e)) return e.text;
+  if (ts.isPropertyAccessExpression(e)) return e.name.text;
+  if (ts.isElementAccessExpression(e) && ts.isStringLiteralLike(e.argumentExpression)) return e.argumentExpression.text;
+  return null;
+}
+
+const NAMES_A_CIPHERTEXT = new RegExp(`(?:${CIPHERTEXT_PROPERTIES.join('|')})$`, 'i');
+const MAY_HOLD_ONE = new RegExp(CIPHERTEXT_PROPERTIES.join('|'), 'i');
+
+/** Every call of a `decrypt…` helper in `source` whose first argument's last name ends in one of the table's ciphertext names. */
 function nomineeBankDecrypts(source: string): Call[] {
-  const call = new RegExp(
-    String.raw`\b(decrypt\w*)\s*\(\s*((?:\w+\s*[!?]?\.\s*)*\w*(?:${CIPHERTEXT_PROPERTIES.join('|')}))\s*!?\s*(?:as\s+\w+\s*)?[,)]`,
-    'gi',
-  );
-  return [...stripComments(source).matchAll(call)].map((m) => ({ helper: m[1] as string, argument: m[2] as string }));
+  if (!MAY_HOLD_ONE.test(source)) return []; // nothing to find — skip the parse
+  const file = ts.createSourceFile('scanned.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const calls: Call[] = [];
+  const visit = (node: ts.Node): void => {
+    const first = ts.isCallExpression(node) ? node.arguments[0] : undefined;
+    if (ts.isCallExpression(node) && first !== undefined) {
+      const helper = lastName(node.expression);
+      const property = lastName(first);
+      if (helper !== null && /^decrypt/i.test(helper) && property !== null && NAMES_A_CIPHERTEXT.test(property)) {
+        calls.push({ helper, argument: first.getText(file), property });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return calls;
 }
 
 const violations = (source: string): Call[] => nomineeBankDecrypts(source).filter((c) => !ALLOWED.has(c.helper));
@@ -90,6 +127,17 @@ describe('Story 11b.23 — nominee-bank values are read with the class they were
     );
   });
 
+  // The check above asks only for SOME call per file, and the members' file also has single-drive calls, which alone would satisfy it.
+  it.each([
+    ['the public list', 'apps/api/src/modules/public-pages/handlers.ts'],
+    ["the members' list", 'apps/api/src/modules/member-pool/handlers.ts'],
+  ])("control — %s: its own holder-name call is seen, with the writer's helper", (_label, file) => {
+    const source = scanned.find((s) => s.file === file)?.source ?? '';
+    // `nomineeAccountHolderNameCiphertext` is the alias only the two LIST reads give the column.
+    const calls = nomineeBankDecrypts(source).filter((c) => c.property === 'nomineeAccountHolderNameCiphertext');
+    expect(calls.map((c) => c.helper)).toEqual(['decryptNomineeBankField']);
+  });
+
   it.each([
     [
       'the public list as it was, split over lines',
@@ -100,6 +148,9 @@ describe('Story 11b.23 — nominee-bank values are read with the class they were
     ['a non-null mark', 'decryptMobile(row.ifscCiphertext!, pariwarId, enc)'],
     ['a cast', 'decryptNomineeField(\n  row.nameDifferenceNoteCiphertext as string,\n  p,\n)'],
     ['an optional chain', 'decryptKycField(rows[0]?.x ?? 1); decryptKycField(row?.accountNumberCiphertext, p, enc)'],
+    ['an indexed account', 'decryptKycField(accounts[0]!.accountHolderNameCiphertext, p, enc)'],
+    ['a literal property key', "decryptKycField(row['accountHolderNameCiphertext'], p, enc)"],
+    ['a call inside a template literal', 'log(`${decryptKycField(row.vpaCiphertext, p, enc)}`)'],
   ])('control — a planted violation is caught: %s', (_label, planted) => {
     expect(violations(planted)).toHaveLength(1);
   });
@@ -109,7 +160,13 @@ describe('Story 11b.23 — nominee-bank values are read with the class they were
     ['the right helper, fail-soft', 'decryptNomineeBankFieldSoft(\n  account.ifscCiphertext,\n  p,\n)'],
     ["the deceased member's own name", 'decryptKycField(row.deceasedNameCiphertext, pariwarId, enc)'],
     ['a comment', '// decryptKycField(row.nomineeAccountHolderNameCiphertext, …) was the defect'],
+    ['a quoted example', "const hint = 'decryptKycField(row.accountHolderNameCiphertext, p, enc)';"],
+    ['an example in a template literal', 'const hint = `decryptKycField(row.accountHolderNameCiphertext, p, enc)`;'],
   ])('control — allowed code is not flagged: %s', (_label, allowed) => {
     expect(violations(allowed)).toEqual([]);
+  });
+
+  it('control — a quoted example is not counted as a known correct call either', () => {
+    expect(nomineeBankDecrypts("const hint = 'decryptNomineeBankField(row.ifscCiphertext, p, enc)';")).toEqual([]);
   });
 });

@@ -315,9 +315,9 @@ export function createMemberPoolHandlers(deps: AppDeps) {
      * propagates, the route 5xxs, and the client renders its ruled error state.
      *
      * ⚠⛔ **AND THE EXCEPTION IS NAMED, ⛔ NOT LEFT IMPLICIT — [Review][Decision] resolved 2026-09-09,
-     * code review of this story.** A single KYC field's decrypt (the deceased name, the nominee name)
-     * is caught INDIVIDUALLY inside `resolveDriveList`'s bounded map and downgraded to `null` for
-     * that ONE field, with a warn log — the row SURVIVES. ⭐ **This is the deliberate, narrower
+     * code review of this story.** A single name's decrypt (the deceased member's, a `member_kyc`
+     * field; the nominee's, a `claim_nominee_bank` field — corrected by Story 11b.23) is caught
+     * INDIVIDUALLY inside `resolveDriveList`'s bounded map and downgraded to `null` for that ONE field, with a warn log — the row SURVIVES. ⭐ **This is the deliberate, narrower
      * fail-soft exception to the rule above, ⛔ not a contradiction of it**: the route/read failure
      * this doc-block promises 5xxs stays fail-loud (a failed list/count query, a failed
      * presentation-mode read, or the transaction aborting); an individual field's decrypt failure

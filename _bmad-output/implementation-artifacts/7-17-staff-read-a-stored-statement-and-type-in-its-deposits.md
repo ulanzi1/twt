@@ -14,8 +14,8 @@ v1.0 (2026-12-27) - CREATED by bmad-create-story 7-17 at 488072619 (= origin/mai
 branch story/7-17-staff-read-a-stored-statement-and-type-in-its-deposits. Upstream is origin/main: push the first time with an explicit refspec.
 
 NUMBERS, taken 2026-12-27 over main and the four open story branches. Re-take each one immediately before writing it:
-  decision id: next free -676 (11b.24 holds up to -675, 6.39c up to -672) | roster row: no new row (Row 81 (f) gets dated lines)
-  migration: next free 0261 (6.39c holds up to 0260) | ledger letter: 27g (11b.24 holds up to 27f)
+  decision id: -676 TAKEN by this story (the owners of two stops); next free -677 (11b.24 holds up to -675) | roster row: no new row (Row 81 (f) gets dated lines)
+  migration: next free 0261 (6.39c holds up to 0260) | ledger letter: 27g and 27h taken here (11b.24 holds up to 27f)
   permission key: NONE under DL2 as suggested | feature flag: NONE | ADR: NONE new (ADR-0034 and ADR-0035 get addenda)
 Code pointers were read at 488072619 and will drift: re-read the FUNCTION they name.
 Every fact below was found by READING code. Nothing was run.
@@ -73,7 +73,7 @@ lines. Under C, or any role that holds neither key today, a grant is needed: sto
 | **DL4** Opening | The opening is written to the audit log FIRST; then a link that works for 5 minutes. PDF, JPEG and PNG show on the page; a CSV shows as a plain table; anything else (Excel, HEIC) downloads | ADR-0034's signed link. Cost: a downloaded Excel stays on that person's computer; the page asks them to delete it |
 | **DL5** What is typed | Deposits only, and only those dated inside the drive's days: date, amount, payment number (or "no 12-digit number is shown"). No names. At most 300 lines | The family's other money is not copied. Cost: withdrawals are not typed, so the running balance cannot prove the typing as it proves a file (`-663`). A file with more than 300 deposits must wait for `7-19` |
 | **DL6** The check | The checker opens the file, counts its deposits and enters the count BEFORE the typed lines are shown; the server refuses if it differs. Then they compare line by line. The checker, never the typist, is shown which numbers match no number a member entered: read those again. They accept, or send it back with a fixed reason. They cannot edit | The count catches a missed line. A wrong digit is the worst error: that member would look as if they had not paid. Cost: about as much reading as typing it twice, but less typing. A wrong digit both people miss still gets through |
-| **DL7** The last day covered | The typist enters the last day the statement covers; the checker confirms it. A hand-read file counts as the statement from after the close only if it reaches the drive's last day | Closes F7 for these files. Cost: stricter than for a file the system reads, which has the same hole. Not fixed here: row `7-18` or `7-19` must take it |
+| **DL7** The last day covered | The typist enters the last day the statement covers; the checker confirms it. A hand-read file counts as the statement from after the close only if it reaches the drive's last day | Closes F7 for these files. Cost: stricter than for a file the system reads, which has the same hole. Not fixed here: row `7-18` takes it (`2026-12-27-676`) |
 | **DL8** Drafts | None. The page warns before it is closed. Lines that were sent back come back filled in | Simple; an admin session lasts 12 hours without use. Cost: a crash loses what was typed |
 | **DL9** Closing a request | A reviewer (`reconciliation.review`) can close a request without typing, with a fixed reason. **"The same file has been read since"**: they pick which statement; the warning goes (`7.14-CR-W2`). **"It is not a bank statement"**: the warning goes, because it hides no deposit. **"It cannot be read", "the stored file is missing"**: whoever decides a member's payment is still warned, in the set-aside words. No undo | The first is what BigDev moved here. The others would otherwise leave the request open for good. Cost: in the first two cases one person's judgement removes a warning; who and why is kept |
 | **DL10** Any file, any bank, from staff | Staff can add PDF, JPEG, PNG, Excel or CSV, and choose "Another bank". The family's app does not change: its bank list goes with `7-19` | Row 81 (f) names a bank outside the five. Cost: until `7-19`, a family at another bank must send its file through the helpline |
@@ -264,7 +264,7 @@ Say "proven red" only of a mutation you ran.
 
 ### What this story does not do
 
-- No reading of pictures by machine, no password, no change to the family's app: rows `7-19` and the rows below.
+- No reading of pictures by machine, no password, no change to the family's app: row `7-19` takes the last two.
 - No change to when a drive is Verified, except that a hand-read file must reach the last day (DL7).
 - No correction of accepted lines. A missed or wrong line is repaired by adding the file again and reading it again; a line that should not be there stays until row `7-16`.
 - No message to the family when the reading is done.
@@ -273,8 +273,8 @@ Say "proven red" only of a mutation you ran.
 
 | Stop | Effect | Owner |
 |---|---|---|
-| A file the SYSTEM reads can also stop before the last day (F7) | Members who paid after it stops can be offered for rejection | **No owner yet.** Suggested: row `7-18`, which already changes the "after the close" test. BigDev to say |
-| The safety scan passes every file (F12). Until now nobody opened these files; from this story staff do | A harmful file reaches a staff computer. Chrome shows a PDF in its own sandbox; a downloaded Excel has no such guard | **No owner yet.** Suggested: a go-live row. BigDev to say |
+| A file the SYSTEM reads can also stop before the last day (F7) | Members who paid after it stops can be offered for rejection | Row `7-18-a-late-statement-for-each-family-account` (`2026-12-27-676`) |
+| The safety scan passes every file (F12). Until now nobody opened these files; from this story staff do | A harmful file reaches a staff computer. Chrome shows a PDF in its own sandbox; a downloaded Excel has no such guard | Roster Row 81 (i), owner BigDev: a real scan before the first real drive (`2026-12-27-676`). No build row yet |
 | A locked file cannot be opened by staff (DL11) | That family's file waits | Row `7-19` |
 | A wrong accepted line cannot be taken back | It can confirm the wrong member only if its number is exactly theirs | Row `7-16` |
 | More than 300 deposits in a photo or scan | Nobody can enter it | Row `7-19` for readable files; a scan that long has no answer yet |
@@ -306,3 +306,4 @@ Say "proven red" only of a mutation you ran.
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-27 | 1.0 | Created. DL1 to DL12 proposed; PQ1's note written, not sent; two stops without an owner |
+| 2026-12-27 | 1.1 | Both stops have an owner (`2026-12-27-676`): row `7-18`, and Row 81 (i). No acceptance criterion changed. DL1 to DL12 still not answered |

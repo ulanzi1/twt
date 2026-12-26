@@ -5240,6 +5240,12 @@ So that my payment is not taken for missing because only the other account was l
 **When** a statement from after the close has been read for only one of them
 **Then** the drive is not Verified, no member is listed as having no statement entry, and staff see which account is missing
 
+*Added 2026-12-27 (`2026-12-27-676`; found by Story 7.17):*
+
+**Given** a closed drive and a statement the system read, uploaded after the close
+**When** the file stops before the drive's last day to pay
+**Then** it does not count as the statement from after the close, and staff see that it stops too early
+
 ---
 
 ### Story 7.19: Read a Statement from Any Bank `[CORRECTIVE]`

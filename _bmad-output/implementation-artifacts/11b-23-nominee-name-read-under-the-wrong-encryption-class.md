@@ -1,0 +1,278 @@
+---
+baseline_commit: e34e308eb
+---
+
+# Story 11b.23: The nominee's name shows on both drive lists `[CORRECTIVE]`
+
+Status: ready-for-dev
+
+<!--
+v1.0 (2026-12-26) - CREATED by bmad-create-story 11b.23 at e34e308eb (= origin/main), worktree
+.claude/worktrees/11b-23-nominee-name-read-under-the-wrong-encryption-class, branch
+story/11b-23-nominee-name-read-under-the-wrong-encryption-class. Upstream is origin/main: push the first time with an explicit refspec.
+The worktree has no node_modules yet: run `pnpm install` in it first.
+
+NUMBERS: decision id: NONE needed | migration: NONE | permission key: NONE | feature flag: NONE | ADR: NONE | roster row: NONE (a dated line on Row 73)
+v1.1 (2026-12-26) - VALIDATED by reading (bmad-create-story validate, fresh context); eight changes, listed in the Change Log. No test was run.
+Ledger letter: re-take it immediately before writing; three other sessions were writing entries on 2026-12-26.
+Code pointers (file:line) were read at e34e308eb and will drift: re-read the FUNCTION they name.
+[run] = executed at create-story. Everything else about the code was found by reading, not by running it.
+-->
+
+## Story
+
+As a **member or a visitor looking at the list of Sahyog Drives**,
+I want each drive to show the name of the nominee it is for,
+so that the list says who the money goes to, as the Trustee Panel ruled it should.
+
+## The defect
+
+The nominee's name is stored encrypted, and part of the encryption is a label (the *field class*). It is written with the label
+`claim_nominee_bank`. Two lists read it with the label `member_kyc`. A wrong label makes decryption fail, every time.
+
+| | Where | Label |
+|---|---|---|
+| The only writer | `encryptNomineeBankField`, `apps/api/src/modules/claims/nominee-bank-crypto.ts` | `claim_nominee_bank` |
+| **Public list - broken** | `sahyogDrive` handler, `apps/api/src/modules/public-pages/handlers.ts:453` (`encryption.decryptKycField`) | `member_kyc` |
+| **Members' list - broken** | `resolveDriveList`, `apps/api/src/modules/member-pool/handlers.ts:668` (`decryptKycField`) | `member_kyc` |
+| Single-drive pages, pay screen, staff name check - correct | `decryptNomineeBankField` / `decryptNomineeBankFieldSoft` | `claim_nominee_bank` |
+
+[run] On the built domain package with the fake KMS, a value encrypted as `claim_nominee_bank` reads back with that class, and
+`decryptKycField` throws `Unsupported state or unable to authenticate data`.
+
+Both lists catch the error, log it, and show no name. That looks the same as "no bank details collected", so nobody noticed.
+
+**Why every test is green:** the fixture makes the same mistake as the reader. `seedDrives` (`tests/integration/public-pages/_fixture.ts:195`)
+writes the name with `encryptKycField`, a value production can never hold. The members' list has no live-database test with a nominee at all;
+its one nominee test (`tests/unit/member-drive-list-handler.test.ts`) mocks `decryptKycField` and asserts that the **wrong** helper is called.
+
+**Source:** Epic 11b retrospective, action **AI-11b-1**. First recorded 2026-09-14 (`deferred-work.md`, "GROUP B re-review" of 11b-17).
+
+**Done when:** a name written by the real writer shows on both lists.
+
+## Rulings this story relies on (quoted; do not re-open)
+
+- **`2026-09-07-205` cl.1** (Trustee-ratified): *"The public Sahyog Drive INDEX row carries the nominee's name"*, full form, under the label
+  **"Nominee Name"**. cl.3: up to fifty names on one public page was put to the Panel *"and ACCEPTED"*.
+- **`-205` cl.4 and cl.9:** no foreign key, no match rule, no `member_nominees` join; no other bank value reaches the list; no hiding by claim outcome.
+- **`-205` cl.5:** *"OMIT THE NAME, KEEP THE ROW"* when a name cannot be decrypted.
+- **`2026-09-07-206` cl.2** (Trustee-ratified): the name shows on **Live, Closed and Verified** rows.
+- **`2026-09-13-215`:** the two accounts may carry two different holder names. The list shows the first account's; decrypting only one stays correct.
+
+This story makes a ruled disclosure work. It decides nothing new, so it needs no decision entry and no Panel note.
+
+**Say it plainly in the landing record:** once this lands, `/sahyog` and the members' list show nominee names from real claims for the first time.
+Nothing is in production. `D5-subject` (i), the open question of whose consent covers the account holder's name, stays **OPEN** and is not touched here.
+
+## Policy meaning (AI-10-1)
+
+No predicate that gates a member's access to a benefit is added or changed. Which drives are listed, and who may see them, stay as they are.
+
+## Acceptance Criteria
+
+1. **Public list.** `GET /api/v1/p/:pariwarId/public-pages/sahyog-drive` returns `nomineeName` equal to the first account's holder name, for a
+   name written with `encryptNomineeBankField`.
+2. **Members' list.** `GET /api/v1/member/drive-list` returns the same `nomineeName` for the same drive.
+3. **Real writer, end to end.** One live-database test records the two accounts through the real route
+   (`POST /api/v1/member/claims/:claimCaseId/nominee-bank`) with **two different** holder names, then reads the drive on four surfaces: both lists
+   and both single-drive routes. All four give the first account's name. The second name appears on neither list. The field is `nomineeName` on both
+   lists and on `GET /api/v1/member/drive-detail/:driveToken`; on the public single-drive route it is
+   `drive.nomineeBankAccounts[0].accountHolderName`.
+4. **A bad value still costs only the name.** On **each** list, for (a) a corrupt value and (b) a value encrypted as `member_kyc`: status 200, the
+   row is present, `nomineeName` is `null`, and the text of `NOMINEE_BANK_DECRYPT_FAILED_SENTINEL` is not in the body. A drive with no bank
+   details also gives `null`.
+5. **Fixtures use the writer's helper.** Every API test fixture that stores a readable holder name encrypts it with `encryptNomineeBankField`. None
+   spells the class by hand, and none uses `encryptKycField` for it, with **one** deliberate exception: the wrong-class value AC 4(b) needs, written
+   only through the `seedDrives` option `nomineeNameWrongClass`.
+6. **A fence.** A unit test fails if any file under `apps/api/src`, `apps/jobs/src` or `packages/domain/src` passes a nominee-bank ciphertext
+   property to a decrypt helper other than
+   `decryptNomineeBankField` or `decryptNomineeBankFieldSoft`. It has a planted violation that it must catch.
+7. **Nothing else moves.** No change to contracts, page copy, SQL, migrations, permissions, cache headers, rate limits, decrypt concurrency or the
+   number of decrypts per row. The single-drive handlers change in comments only. **One side effect is expected and stays:** each nominee decrypt now
+   succeeds, so it writes one key-use row to the audit chain (see "What will look different"). The KMS audit hook is not removed, skipped or batched.
+8. **No comment is left false.** The comments listed in Task 4 are true after the fix.
+9. **Seen on a screen.** The name is seen on `/sahyog` in a browser (Live and Closed rows, 360 and 1280 px, English and Hindi) and on the drive list
+   in the Android emulator. What was not seen is recorded as not seen.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 - Before code**
+  - [ ] 0.1 `git fetch origin`. Re-read the two readers and `_fixture.ts` if `main` moved past `e34e308eb`.
+  - [ ] 0.2 `pnpm install` in the worktree. Use absolute paths inside it; never `cd` to the main checkout.
+  - [ ] 0.3 Check whether `11b-18` or `11b-24` has started. `11b-18` edits the drive target, near these handlers.
+
+- [ ] **Task 1 - Make the tests able to see the bug (AC 3, 4, 5). Do this FIRST and watch it fail.**
+  - [ ] 1.1 `apps/api/tests/integration/public-pages/_fixture.ts`: encrypt the holder name with `encryptNomineeBankField`. Update the header line and
+        the `nomineeName` doc-block to say which class it uses. Add the option `nomineeNameWrongClass?: boolean`, which encrypts the same name with
+        `encryptKycField`; its doc-block says it exists only for AC 4(b).
+  - [ ] 1.2 `apps/api/tests/real-data-test/real-data-world.test.ts:670` (memorial drives): the same change. This is the second wrong-class seeder.
+        Add `encryptNomineeBankField` to the file's `realWriters` list (near line 889). CI skips this file and only type-checks it; the posture `ii` run in
+        Task 5.2 is what exercises this change.
+  - [ ] 1.3 `apps/api/tests/integration/contributions/member-drive-detail.spec.ts` and `public-pages/sahyog-vivran.spec.ts`: replace the local `enc`
+        helper that spells `fieldClass: 'claim_nominee_bank'` with `encryptNomineeBankField`. The stored values are equivalent.
+  - [ ] 1.4 New `apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts` with the AC 3 and AC 4 legs (see "Building the test").
+  - [ ] 1.5 Run the changed specs **before** touching the handlers. Expected red: the two name legs in `sahyog-drive.spec.ts` (the decrypt leg and
+        the p95 leg's `nomineeName !== null` check), the list legs of AC 3, and the AC 4(b) legs on **both** lists (today's readers decrypt the wrong-class
+        value and show it). Expected green before and after, as controls: the corrupt-value and no-bank-details legs, and both single-drive legs.
+        Record the output.
+
+- [ ] **Task 2 - The fix (AC 1, 2, 4, 7)**
+  - [ ] 2.1 Public list: call `decryptNomineeBankField(row.nomineeAccountHolderNameCiphertext, pariwarId, deps.encryption)`.
+  - [ ] 2.2 Members' list: the same call.
+  - [ ] 2.3 Keep both `catch` blocks, both log lines and `.trim() || null` as they are.
+  - [ ] 2.4 `tests/unit/member-drive-list-handler.test.ts`: mock `../../src/modules/claims/nominee-bank-crypto.js` with `importActual` plus an override of
+        `decryptNomineeBankField`. The nominee leg asserts the new helper was called with `'ct-nominee'` and `decryptKycField` was **not** called.
+        Add a success leg.
+
+- [ ] **Task 3 - The fence (AC 6)**
+  - [ ] 3.1 New `apps/api/tests/unit/nominee-bank-field-class-fence.test.ts`. Take the property names from the schema, not a typed list: the keys of
+        `schema.claimNomineeBankAccounts` whose `piiColumn` class is `claim_nominee_bank` (see `piiConfigOf` in
+        `packages/domain/tests/schema/claim-nominee-bank-vpa.test.ts`). Match any property or variable whose
+        name **ends in** one of those keys, ignoring case. That covers the alias `nomineeAccountHolderNameCiphertext`, and later aliases, with no typed list.
+  - [ ] 3.2 Scan `apps/api/src`, `apps/jobs/src` and `packages/domain/src` (`decryptKycField` is callable from all three; the last two have no
+        nominee-bank decrypt today) with `stripComments` from `tests/unit/_strip-comments.ts`. Match a decrypt helper whose **first argument** ends in one of
+        those names, including when the call is split over lines, as both broken calls are.
+  - [ ] 3.3 Controls: a planted `encryption.decryptKycField(\n row.nomineeAccountHolderNameCiphertext,` must be caught, and the scan must find at least
+        the known correct calls (an empty scan must fail).
+  - [ ] 3.4 State its limit in the header: it reads text. A value passed through a plain variable escapes it, as the public single-drive `soft(...)`
+        helper already does, and so does a direct `decryptTier1(parseEnvelope(x), ...)`. AC 3 is the real proof.
+
+- [ ] **Task 4 - Comments that are, or become, false (AC 8)**
+  - [ ] 4.1 `member-pool/handlers.ts`, in `resolveDriveDetail` above `nomineeName:`: the block "THE SURFACES ARE NOT SYMMETRIC TODAY". After the fix
+        they are. Replace it with the current fact and one dated line naming this story.
+  - [ ] 4.2 The wrong reason *"EQUAL destinations for the SAME nominee"*, corrected by `-215` on the member side only, still stands at:
+        `public-pages/handlers.ts:431`, `packages/domain/src/pool/public-read.ts:678`,
+        `packages/domain/tests/integration/pool/sahyog-drive-public-read.spec.ts:65` and `:240`, `sahyog-drive.spec.ts:825`. The same false reason is in
+        `apps/api/tests/integration/contributions/member-drive-detail.spec.ts:55` (*"the SAME nominee" twice*), beside a sentence that contradicts it.
+        The true reason: the row has room for one name; the accounts are a payment channel for the claim and may name two people. **Comments only. The one-decrypt behaviour is right.**
+  - [ ] 4.3 Search `apps packages` for other text that says the list name is always `null` or is read as KYC. Include `packages/contracts/src`.
+  - [ ] 4.4 `packages/i18n/locales/{en,hi}/sahyog-shared.json`, `$comment.index_line`: *"RENDERED NOWHERE YET"* and *"BOTH dark"* have been false since
+        11b.14. Correct that sentence with a dated note, in both files. **Only the `$comment` changes; no copy string does.** Then run the i18n suite.
+
+- [ ] **Task 5 - Prove it**
+  - [ ] 5.1 Mutants, each run and recorded: (M1) public reader back to `decryptKycField`; (M2) member reader back; (M3) both readers **and** `_fixture.ts`
+        back. M3 is today's `main`: AC 3 and AC 4(b) must go red. Say "proven RED" only for legs that were run against their mutant.
+  - [ ] 5.2 Browser pass and emulator pass (AC 9). Seed with the Real Data Test world, which after Task 1 uses the right class: `REAL_DATA_TEST=1
+        REAL_DATA_POSTURE=i DATABASE_URL=<a THROWAWAY database> pnpm --filter @twt/api exec vitest run tests/real-data-test/real-data-world.test.ts`
+        (the file's header has the rest). It keeps listening while you look. Run it again with posture `ii`, the only one that seeds the memorial drives
+        of Task 1.2. For the emulator add `REAL_DATA_PORT=3000` (the sign-in code is then at `GET /otp` on port 3001).
+        **The run deletes and rewrites tracked Row 73 evidence** in `_bmad-output/research/epic-11b-validation-gates-evidence/real-data/`. This is a look
+        at the pages, not the Row 73 (a) re-run: afterwards `git restore` that folder, delete any new `done-*` file in it, and do not record the leg as run.
+        In the app, check that the row's spoken label includes the name.
+  - [ ] 5.3 Before a PR: `turbo lint typecheck test`, then the live-database suites, then the root gates.
+
+- [ ] **Task 6 - Records**
+  - [ ] 6.1 `deferred-work.md`: mark the wrong-class item closed by this story's edit, except its last sentence (see "Out of scope"). Mark the
+        "`-215`'s correction is landed in the MEMBER path and NOT in the PUBLIC one" item closed by Task 4.2.
+  - [ ] 6.2 `inventory-roster.md` Row 73: a dated line. The 2026-12-19 harness runs showed the nominee's name only because the seed used the reader's
+        class; the real application would have shown none. The re-run already owed under (a) must use the corrected seed. No leg changes state.
+  - [ ] 6.3 `epics.md`: a short Story 11b.23 section after 11b.22, so AI-11b-7's backlog does not grow.
+  - [ ] 6.4 `sprint-status.yaml`: the row, and AI-11b-1 -> `done` when it lands.
+
+## Dev Notes
+
+### Choices made here (the author's; change them if the code says otherwise)
+
+| | Choice | Why |
+|---|---|---|
+| C1 | Use `decryptNomineeBankField`, which throws, not `...Soft` | Both lists already catch, log with the pool or component, and return `null`. `Soft` returns a **text** on failure, `[unavailable — could not be shown]`, which would be published as a person's name unless every caller remembers to filter it |
+| C2 | Pass the branded `pariwarId`, as today | `ids.pariwarId()` lower-cases, and the Pariwar id is part of the encryption context. `pariwarIdStr` is the raw URL text on the public route |
+| C3 | Keep `.trim() \|\| null` | Intake accepts English-script names only (`EnglishScriptName`), so an invisible-only name cannot be entered. The single-drive half of that question is a separate deferred item |
+| C4 | A narrow fence for this one table | It catches this exact mistake. A check over every encrypted column is a bigger design (see "Out of scope") |
+
+### What will look different
+
+- **Live rows:** the "Nominee Name" cell fills in.
+- **Closed and Verified rows:** the cell fills in, and the summary sentence changes. No family name is published today (no clause is pinned), so with no
+  nominee either, `selectIndexLineVariant` returned `null` and **no sentence showed**. Now the `no_family` sentence does:
+  *"{amount} contributed by colleagues for {nominee_name}."*
+- **Audit chain:** `decryptTier1` calls the KMS audit hook only after the key service accepts the value, and each call is one row under the
+  deployment-wide audit lock. A wrong-class read is refused first, so today these reads write **nothing**. After the fix each uncached `/sahyog` page and
+  each members' list page adds one row per drive with bank details, up to 50. The write does not hold up the response. The Panel accepted the extra
+  decrypts (`-205` cl.5), and `driveDetail`'s doc-block already explains why the hook stays. State this in the landing record.
+- **Members' app:** the district line becomes *"{district} · Nominee: {name}"*, and the spoken label includes it.
+
+All of this copy is ratified and already built; no page code changes. Render tests and the `a11y-axe` job already cover rows with names, including
+200-character ones.
+
+### Building the test (Task 1.4)
+
+- `tests/integration/claims/nominee-bank.spec.ts` has the whole real path: `seedMember`, `declareNominee`, `establishHandoverTrust`, `setupClaim`
+  (to `intake_converged`), then the POST. Those helpers are private to that file. Move them to a shared `_` helper file; **never import from a spec**.
+- Bank details can be recorded only in the collectable states, so `seedDrives` (an `approved` claim) cannot be used for the AC 3 leg. Record the bank
+  details first, then insert the `live` pool row for that claim, as `seedDrives` does (`app.pool_state_writer`). Say in the test that the pool row is
+  seeded. If the claim's state has to move, use `projectClaimState`, never an `UPDATE`.
+- Read the members' list with a **second** member's session in the same Pariwar (`signAccessToken`, as in `member-name-form-parity.spec.ts`).
+- Find the row by its identifier, never `items[0]`. Never assert a global count.
+- For AC 4, a separate drive per case, all in one Pariwar through `seedDrives` (`nomineeCiphertextCorrupt`, `nomineeNameWrongClass`, and neither), so
+  one seed serves both lists.
+- AC 4(b) is the leg that matters most for the future: it goes red if someone reverts the reader **and** the fixture together.
+
+### Traps
+
+1. **Fixing the reader alone turns `sahyog-drive.spec.ts` red**, which invites reverting the right change. The fixture is what is wrong.
+2. **Do not "align" the single-drive pages to the lists.** They are the correct ones.
+3. **Do not touch `decryptKycField` on the deceased member's name.** It is in the same two functions, a few lines away, and is correct.
+4. **A shell `DATABASE_URL` points at :5432.** Unit runs: `env -u DATABASE_URL ...`. Live runs use the :5433 test container
+   (`docs/runbooks/test-runbook.md`). Live specs skip silently without a URL: check the count of tests that ran.
+5. Test files are type-checked by `apps/api`'s `tsc`, not by vitest. Run `typecheck` after writing them.
+
+### Files
+
+| File | Change |
+|---|---|
+| `apps/api/src/modules/public-pages/handlers.ts` | One call, one import, one comment. **Keep:** kill switch first, one bounded map, basis check before the deceased name's decrypt |
+| `apps/api/src/modules/member-pool/handlers.ts` | One call, one import, one comment. **Keep:** the live-row check before any decrypt, halved concurrency, `catch` around the decrypt only |
+| `packages/domain/src/pool/public-read.ts` | Comment only |
+| `apps/api/tests/integration/public-pages/_fixture.ts`, `sahyog-vivran.spec.ts`, `sahyog-drive.spec.ts` | Seed helper, the `nomineeNameWrongClass` option; comment |
+| `apps/api/tests/integration/contributions/member-drive-detail.spec.ts` | Seed helper; comment |
+| `apps/api/tests/real-data-test/real-data-world.test.ts` | Seed helper; `realWriters` list |
+| `packages/i18n/locales/{en,hi}/sahyog-shared.json` | `$comment.index_line` only |
+| `apps/api/tests/integration/claims/nominee-bank.spec.ts` | Helpers moved out, behaviour unchanged |
+| `apps/api/tests/unit/member-drive-list-handler.test.ts` | Mock the right helper |
+| `packages/domain/tests/integration/pool/sahyog-drive-public-read.spec.ts` | Comments only |
+| NEW `apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts` | AC 3, AC 4 |
+| NEW `apps/api/tests/unit/nominee-bank-field-class-fence.test.ts` | AC 6 |
+
+Domain specs that store placeholder text such as `'enc:v1:holder-1'` never decrypt it. Leave them.
+
+No new library and no version change, so no outside research was needed.
+
+### Out of scope
+
+- **A repo-wide check that every reader uses its writer's class.** The deferred item calls this *"the durable fix"*. At create-story every
+  `decryptKycField` call in the source of `apps` and `packages` was read by argument name, and only these two were given nominee data. Calls whose argument is just
+  `ct` or `ciphertext` were not traced to their column. Keep this sentence open in `deferred-work.md` with a trigger: the next new encrypted column.
+- An account number shown without its IFSC when one field fails (single-drive page); the holder name not passing through `normalisePublicName` there; the
+  *"A family may choose"* sentence (AI-11b-8). Each has its own record.
+
+### Lessons applied from earlier 11b stories
+
+- A fixture that repeats the reader's mistake is the costliest kind of vacuous test (retrospective, section 4): hence Task 1 before Task 2.
+- A pattern fix is tested in both directions (AI-11b-6): the right class reads, the wrong class does not.
+- `done` was recorded too early in at least six stories: tick a box only when its evidence is in the record below.
+
+### References
+
+- `_bmad-output/implementation-artifacts/epic-11b-retro-2026-12-25.md` sections 4, 5 (item 1) and 7 (AI-11b-1)
+- `_bmad-output/implementation-artifacts/deferred-work.md`, code review of 11b-17, GROUP B re-review and the item before it
+- `.decision-log.md`: `2026-09-04-190` cl.2, `2026-09-07-205`, `2026-09-07-206` cl.2, `2026-09-13-215`
+- `packages/domain/src/encryption/envelope.ts` (the class is bound with `setAAD` on both sides), `field-classes.ts`, `member-fields.ts`
+- `packages/domain/src/claim/nominee-bank-persist.ts` (the sole writer of the table; collectable states)
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
+
+## Change Log
+
+| Date | Version | Change |
+|---|---|---|
+| 2026-12-26 | 1.0 | Created by `bmad-create-story`. Ultimate context engine analysis completed - comprehensive developer guide created. No code written |
+| 2026-12-26 | 1.1 | Validated in a fresh context, by reading; no test run. Audit-chain growth stated (AC 7, "What will look different"); AC 5 allows the one wrong-class value AC 4(b) needs, through a named fixture option; fence matches by name ending and scans three source roots; Task 1.5 lists the AC 4(b) legs as expected red, and the controls; two more false comments (`member-drive-detail.spec.ts:55`, `sahyog-shared.json`); browser-pass seed named; AC 3 names the response fields |

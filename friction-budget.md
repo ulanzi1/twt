@@ -3571,3 +3571,11 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 5. **The status screen:** a lapsed member who never paid reads "Expired - you can renew" instead of "Pending onboarding".
 
 ⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). Seen on a device (`Pixel_9`, Hindi, 2026-12-25): the card with 90 days, on the last day and lapsed; the payment screen from each; the used-reference line; Home after paying from grace and from lapse; the status screen lapsed; no card while a death report stands. ⛔ Seen: TalkBack (non-blocking, `-568`). `apps/public` is ⛔ touched => the page-weight baseline is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).
+
+**Story 7.12 disposition (declaration affirmed, ⛔ new row, ⛔ row retired, ⛔ row amended; `2026-12-26-652` DL3, DL4, DL9; 2026-12-26, branch `story/7-12-pool-open-close-and-settle-producers`):** drives now really open, close and are marked Verified. In `apps/public` only two code comments change (`src/pages/sahyog.astro`, `src/pages/sahyog-vivran/[driveToken].astro`): ⛔ a word, step or script on a page. `apps/mobile` is ⛔ touched. What members and families meet differently comes from the server:
+
+1. **The family a drive is for:** after Day 15 their upload screen stays open until the drive is Verified (before, it would have disappeared at the close). REAL friction, named by DL4 (c): a drive is Verified only once a statement uploaded AFTER the close has been read, so a family that uploaded just before the close uploads ONCE more. It protects the public sentence *"Every contribution has been checked against bank records"*. ⛔ An upload is forced: without one the drive stays Closed.
+2. **A member who paid in time:** nothing to do. A payment number entered before the close still counts when the bank statement arrives later.
+3. **Fewer messages after the close (DL9):** a mismatch sends ⛔ push and the pending-payment reminders stop, because "retry" could make a member pay twice. Cost: a member whose payment is still unconfirmed sees it in the passbook and is ⛔ told.
+
+⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]); the page-weight baseline is unchanged and is ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).

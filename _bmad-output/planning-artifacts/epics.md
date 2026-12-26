@@ -5202,7 +5202,7 @@ So that it does not stand in for the right family's statement, or confirm a paym
 
 ### Story 7.17: Staff Read a Stored Statement and Type In Its Deposits `[SURFACE / CORRECTIVE]`
 
-> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-17). Required before the first real drive (Row 81 (f)). It builds the staff half of Story 9.3's "Hum aapke liye padh lenge". The full acceptance criteria are written by its own create-story.
+> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-17). Required before the first real drive (Row 81 (f)). It builds the staff half of Story 9.3's "Hum aapke liye padh lenge". The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md` (created 2026-12-27; its build decisions are proposed, and who types and who checks is a Panel question, not ruled).
 
 As a member of the Trust's staff,
 I want to open a bank statement the system could not read and type in its deposits,

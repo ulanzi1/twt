@@ -17708,6 +17708,8 @@ for one per bank, CSV and PDF. Trigger: the files arrive; compare them with each
 Bank): none reads correctly today, and none can be misread any more. Owner of reading them: row `7-19-read-a-statement-from-any-bank` (Row 81 (h)). Still missing: PNB, Bank of
 Baroda, Bank of India, the cooperative bank. No sample shows whether an account number can be read from a file, which `7-16` and `7-18` would like to know: BigDev removed them.
 
+*(2026-12-26, Story 7.14, landed)* "Not landed" above is out of date: 7.14 is on `main` at `f115ac84d` (PR #426). Setting a failing file aside is built and landed.
+
 - **7.14-W1 — the shared step-up panel drops the keyboard focus** (`apps/admin/src/modules/workplaces/StepUpPanel.tsx`; seen in Chromium 2026-12-26, older than 7.14). Pressing "Send the code"
   disables that button while it sends, so the focus falls to the page. Tab still reaches the code box, but a screen-reader user is not told where they are. It affects every page that
   uses the panel. Trigger: the next change to that file.

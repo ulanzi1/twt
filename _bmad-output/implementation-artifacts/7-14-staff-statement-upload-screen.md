@@ -4,7 +4,13 @@ baseline_commit: e34e308eb
 
 # Story 7.14: Staff add a family's bank statement, and set aside one that cannot be read `[SURFACE / CORRECTIVE]`
 
-Status: review
+Status: done
+
+**Landed (2026-12-26; BigDev: *"land when ci is green, push the records and pull main"*).** PR #426, `7afcfc473..f115ac84d`, fast-forward, 20 commits, SHAs
+unchanged, `scripts/land.sh 426`. `ci.yml` on the PR tip run `51980688158`, 52/52; on `main` run `51982470130`, 52/52, first attempt. `code-escrow-mirror`
+was red on the push as on the ones before it (`MIRROR_DESTINATION_URL` unset, Story 0.3 Task 8). This supersedes "Not pushed", "until it lands" and "the other
+live-database lanes ... were NOT run again" in the lines below: CI ran them. **Still not done:** "Done when" was never walked on screen; no screen reader and no
+production build were run; Task 0.5 (a baseline before the change) was not done. Merged is not live: nothing is in production.
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 7.14 at e34e308eb (= origin/main), worktree .claude/worktrees/7-14-staff-statement-upload,
@@ -449,3 +455,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-26 | 1.7 | Task 9 done, full checks green in parts. Status review. 0.5 was not done as written |
 | 2026-12-26 | 1.8 | Records only: the Panel ruled any bank in India (`2026-12-26-666`), for row `7-19`. Nothing in this story changes |
 | 2026-12-26 | 1.9 | Code review: 12 patches applied; `2026-12-26-667` (BigDev) widens DL7 to a failed or unread file, narrows AC7's "a later statement answers it" to the same bank for the warning, and keeps the setter's name looked up when shown. New staff wording: the fourth warning and the closed-form line |
+| 2026-12-26 | 2.0 | Landed on `main` (PR #426, `f115ac84d`); status review -> done. Roster Row 81 (b) marked met by a dated line |

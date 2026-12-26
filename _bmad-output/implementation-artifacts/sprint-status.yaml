@@ -1,3 +1,4 @@
+# last_updated: 2026-12-26br (STORY 7.14 LANDED on main by fast-forward - PR #426, 7afcfc473..f115ac84d, 20 commits, SHAs unchanged, scripts/land.sh 426; BigDev: 'land when ci is green, push the records and pull main'. ci.yml on the PR tip run 51980688158, 52/52; main run 51982470130, 52/52, first attempt. code-escrow-mirror red on the push as before (MIRROR_DESTINATION_URL unset). Story v2.0 and row review -> DONE; roster Row 81 (b) MET by a dated line. Not walked on screen end to end; merged is not live: nothing is in production. Next in order: 7-17, then 7-18 and 7-16; 7-19 before the first real drive.)
 # last_updated: 2026-12-26bq (STORY 7.14 - BigDev moved one low case to row 7-17 (7.14-CR-W2: a wrong bank pick leaves the trustee's waiting warning up); epics 7.17 gains a criterion; `-667` second dated line. 7-14 stays review. Records only.)
 # last_updated: 2026-12-26bp (STORY 7.14 - CODE REVIEW via bmad-code-review 7.14, three layers: 3 decisions (BigDev, "1A 2A 3A" -> `-667`, committed alone b3a730af0), 12 patches applied (089bf3deb), 1 deferred (7.14-CR-W1), 7 dismissed; the fix diff reviewed by the three layers, then its second round once. Row stays REVIEW. Not pushed. bl, bm, bo are other branches'.)
 # last_updated: 2026-12-26bk (ROW 7-19 - the Panel RULED (DR + KB, relayed): option A, any bank in India -> Decision 2026-12-26-666, committed alone; it supersedes ADR-0033's five-bank list. Nothing holds 7-19's create-story. 7-14 stays review. Records only.)
@@ -23543,7 +23544,8 @@ development_status:
   # 2026-12-26: VALIDATED (v1.1): 11 findings applied; DL1-DL10 ANSWERED (`2026-12-26-659`). Next: Task 0.1 / 0.4, then dev.
   # 2026-12-26: BUILT by bmad-dev-story 7.14 (v1.7): in-progress -> review. Not pushed, not landed. Next: code review.
   # 2026-12-26: CODE REVIEWED (v1.9, `-667`): 12 patches applied. Stays review until it lands. Not pushed.
-  7-14-staff-statement-upload-screen: review
+  # 2026-12-26: LANDED (PR #426, f115ac84d), review -> done. Roster Row 81 (b) met.
+  7-14-staff-statement-upload-screen: done
   # Emit claim.settled after the drive is Verified, once its three readers are ready (the new-claim form, the degraded-mode SMS, the helpline list).
   7-15-claim-settled-after-its-drive: backlog
   # 2026-12-26: minted by `2026-12-26-659` (validation of 7.14). A GOOD bank statement added to the wrong drive cannot be taken back: it counts as that

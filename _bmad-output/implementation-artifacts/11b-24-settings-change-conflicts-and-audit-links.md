@@ -1,5 +1,5 @@
 ---
-baseline_commit: 7afcfc473
+baseline_commit: 488072619
 ---
 
 # Story 11b.24: A stale settings change is refused, and every stored audit id is real `[CORRECTIVE]`
@@ -15,6 +15,12 @@ v1.1 (2026-12-26) - DL1-DL3 ANSWERED by BigDev ("yes to all"): Decision 2026-12-
 
 v1.2 (2026-12-26) - VALIDATED by bmad-create-story validate at 7afcfc473 (still origin/main): 13 findings (5 must fix), BigDev "all", all applied.
 One pass by one session, by reading, plus two small probes (a repeated header in Node 22; a failed refetch in query-core 5.101.0).
+
+v1.3 (2026-12-26) - REBASED onto origin/main 488072619 (Story 7.14 landed). Every file's changed lines equal the pre-rebase ones. 7.14 moved none of the
+code this story describes: it only added to client.ts, hooks.ts, router.tsx and audit-sink.ts. The two probes and the reading stand as made at 7afcfc473.
+Commit map, old -> new (records written before the rebase cite the old ids; backup branch backup/11b-24-pre-rebase-2026-12-26):
+a727facbb -> a96c0f779, f0d2988f3 -> c7030d298, a7633aa85 -> d59c6611a, 98f58e2f0 -> 558436d42, 98dab3f5d -> 9805e2e5a, ede80fcf0 -> b6a390bc5,
+604ec58d8 -> a547b3e34, 37944ba0f -> 6fdb5909d, 74ab04615 -> d6e883789, cccbae193 -> 541bdc208, c73ebb1bb -> 1d3a93d45
 
 NUMBERS: decision id: 2026-12-26-668 (re-check on any rebase) | migration: NONE | permission key: NONE | feature flag: NONE | ADR: NONE | roster row: NONE
 No test was run for this story: everything about the code was found by reading at 7afcfc473, except the two probes named above.
@@ -137,11 +143,11 @@ only new refusal is to staff, for a page that is out of date.
 ## Tasks / Subtasks
 
 - [ ] **Task 0 - Before code**
-  - [ ] 0.1 `git fetch origin`; re-read the functions named here if `main` moved past `7afcfc473`. `pnpm install`. Absolute paths; never `cd` to the
+  - [ ] 0.1 `git fetch origin`; re-read the functions named here if `main` moved past `488072619`. `pnpm install`. Absolute paths; never `cd` to the
         main checkout. Check whether `11b-18` (drive target) has started.
   - [x] 0.2 *(Done 2026-12-26: `-668`, `a727facbb`.)* BigDev answers DL1-DL3. Write **one** author-commit entry in `.decision-log.md` and commit it **alone**, before any code. It applies
         `-201` cl.1-4 to the contribution amount, records DL3, and carries the approved words. It supersedes nothing.
-  - [ ] 0.3 Peers on 2026-12-26: `6-39c` and `7-14` both edit `apps/admin/src/api/client.ts` and `hooks.ts`; `6-39c` also edits
+  - [ ] 0.3 Peer on 2026-12-26: `6-39c` edits `apps/admin/src/api/client.ts` and `hooks.ts`, and
         `packages/domain/src/claim/errors.ts`. Expect small conflicts; keep the new error class out of `claim/errors.ts` (Task 1.1).
 
 - [ ] **Task 1 - Domain: the version check (AC 1-4)**
@@ -408,3 +414,4 @@ Read `packages/domain/tests` integration notes before adding an own-committing t
 | v1.0 | 2026-12-26 | Created by `bmad-create-story 11b.24` at `7afcfc473`. DL1-DL3 open. Not validated by a second pass. |
 | v1.1 | 2026-12-26 | DL1-DL3 answered, all as recommended (`-668`, `a727facbb`). Words approved. Task 0.2 done. The second-approval question named as out of scope. |
 | v1.2 | 2026-12-26 | Validated by `bmad-create-story validate`: 13 findings, BigDev *"all"*. **Must fix:** the form named as the pattern repeats defect 1 when an edit is undone; a reload after a lost connection hides the amount forms; two approved messages could contradict each other; a date left in the form refused the person's own next save; existing refusal tests would pass because the version is missing. **Also:** repeated keys, load and save words separated, no false "changed" message after one's own save, response built before the commit, gateway errors, no audit line for a refused key, the version carried by a `23505`, three test notes. New section "Screen rules". No decision, wording or scope changed; `-668` stands. |
+| v1.3 | 2026-12-26 | Rebased onto `main` `488072619` (7.14 landed). Baseline and commit map updated; no requirement changed. |

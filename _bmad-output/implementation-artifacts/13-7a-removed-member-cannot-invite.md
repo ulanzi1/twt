@@ -3,7 +3,7 @@ baseline_commit: e34e308eb
 ---
 # Story 13.7a: A Member the Trust Has Removed Cannot Invite from the App
 
-Status: review
+Status: done
 
 <!-- v1.0 — 2026-12-26 by bmad-create-story in worktree `.claude/worktrees/13-7a-removed-member-cannot-invite`, branch
 `story/13-7a-removed-member-cannot-invite`, on `origin/main` `c86fe164b`. v1.2 — validated by a second pass, 2026-12-26 (read from the code; no tests run).
@@ -335,3 +335,4 @@ Changed — records:
 - **v1.3 — 2026-12-26** — built via `bmad-dev-story 13.7a`: Tasks 0–7 done, code in `537801be4`; 20 mutants red; the emulator pass run. Row in-progress -> review. Not pushed, not landed.
 - **v1.4 — 2026-12-26** — `bmad-code-review 13.7a` on the branch rebased onto `e34e308eb` (BigDev: *"rebase first"*, then option 1): 0 decisions, 6 patches applied, then 4 from the fix diff; 1 deferred (13.7a-CR-W1); 11 dismissed; SHA map; the fixes are `527d91da4`. Row stays review. Not landed.
 - **v1.5 — 2026-12-26** — 13.7a-CR-W1 fixed on PR #423 (BigDev), `c5a77ae74`: the invite link's loading spinner is `accessible`. Mobile 4 063, typecheck, lint, microcopy and friction green; no second review round for the one property; not seen on a device.
+- **v1.6 — 2026-12-26** — LANDED on main by fast-forward (BigDev: *"land when ci is green, push the records and pull main"*): PR #423, `e34e308eb..fb6a7a114`, 10 commits, with `scripts/land.sh 423`. CI `ci.yml` 52 / 52 on the PR tip (run 51927157752) and 52 / 52 on the push to main (run 51928556436); `code-escrow-mirror` failed as on every push. Row review -> done. ⛔ Not seen on a device since the emulator pass: the two review changes to the invite screen (the header, the spinners' labels).

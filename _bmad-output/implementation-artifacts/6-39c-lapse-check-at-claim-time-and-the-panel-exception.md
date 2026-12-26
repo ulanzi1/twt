@@ -361,27 +361,29 @@ A revision of a denial's reason is made only on a `denied` claim, so `-665` cann
 
 _**Chunk 2 of 3** (API, admin, mobile, wording; 2026-12-26, at `404c0372d`). Three read-only layers. Traced from code; no tests were run. Chunk 3 (the public page, AC13) is still to review._
 
-- [ ] [Review][Patch] (high) From decision 1 (BigDev: option 1; `2026-12-26-669`) — a sent-back claim shows the review line, ⛔ "Good news", until it is approved; the question is the `6-41` note's Q4 [server field on the appeal status; `apps/mobile/lib/appeal-status.ts`]
-- [ ] [Review][Patch] (low) From decision 2 (BigDev: yes; `-669`) — the withheld-nominee line ends with the approved "Ask them another way…" sentence [`lapse-exceptions/i18n-en.ts`]
+- [x] [Review][Patch] (high) From decision 1 (BigDev: option 1; `2026-12-26-669`) — a sent-back claim shows the review line, ⛔ "Good news", until it is approved; the question is the `6-41` note's Q4 [server field on the appeal status; `apps/mobile/lib/appeal-status.ts`]
+- [x] [Review][Patch] (low) From decision 2 (BigDev: yes; `-669`) — the withheld-nominee line ends with the approved "Ask them another way…" sentence [`lapse-exceptions/i18n-en.ts`]
 - [x] [Review][Decision] RESOLVED, option 1. (high) After a trustee sends the check back, the family's card says *"Good news — the earlier decision was overturned and your claim is being taken forward again."* `check_again` sets the appeal `reversed` (DL8), so `deriveAppealView` shows the reversed line, although nothing has been decided and the appeal is spent [`apps/mobile/lib/appeal-status.ts`]
 - [x] [Review][Decision] RESOLVED, yes. (low) The withheld-nominee line ends *"Do not call them."*; the other three say *"Ask them another way: in person, by letter or through the helpline."*, and the approved table gives that ending to all four [`apps/admin/src/modules/lapse-exceptions/i18n-en.ts` → `number.none`]
-- [ ] [Review][Patch] (medium) A refused or unknown-outcome decision loses its sentence when the case reloads: `actError` lives in the form keyed by check id and outcomes, so `check_changed`, `not_waiting` and the rest wipe their own message (the test mocks an identical reload) [`LapseCase.tsx` → `CaseActs`]
-- [ ] [Review][Patch] (medium) Nothing tests that opening a case writes its audit line (AC10); deleting the `emitAuthAudit` call stays green [`apps/api/tests/integration/claims/lapse-exception-routes.spec.ts`]
-- [ ] [Review][Patch] (medium) Much of the guard wiring is untested: the R9 and closure handlers and the escalation's S15 flag over HTTP; the messages on the cycle-freeze page, the R9 panel and `PendingCaseCard`'s option filter
-- [ ] [Review][Patch] (low) "I tried and could not reach them" is offered when there is no number, and the server then refuses it [`LapseCase.tsx`]
-- [ ] [Review][Patch] (low) The success notice says the claim goes back to approval or to the District Admin when the decision closed it (the death was already paid); needs a sentence, BigDev's to approve [`LapseCase.tsx` → `send`]
-- [ ] [Review][Patch] (low) A case that 404s on reload stays on screen as "may be old", with a Reload that cannot work [`LapseCase.tsx`]
-- [ ] [Review][Patch] (low) A failed reload of either list is silent, so a decided case stays under "Waiting" [`LapseExceptionsPage.tsx`]
-- [ ] [Review][Patch] (low) Focus falls to the page body on "Close the case" after a decision [`LapseExceptionsPage.tsx`]
-- [ ] [Review][Patch] (low) The revealed number is not announced and focus is lost (checklist family 13d) [`LapseCase.tsx`]
-- [ ] [Review][Patch] (low) A hand-made cursor with 30 February passes the check and gives a 500 [`claims.lapse-exception.handlers.ts` → `decodeCursor`]
-- [ ] [Review][Patch] (low) A failed number read is swallowed with no log line, and the trustee is told they did not ask the family [`claims.lapse-exception.handlers.ts` → `decide`]
-- [ ] [Review][Patch] (low) The held-claims log line says "suspicion appeal" for a lapse exception too [`claims.appeal.handlers.ts`]
-- [ ] [Review][Patch] (low) S12 (the console's validity line) and the appeals page's `trusteeDecides` wiring have no test
-- [ ] [Review][Patch] (low) Weak legs: cross-Pariwar accepts any status from 403; the refusal-sentence test loops over its own table; the Trustee-Lite HTTP leg checks no status; no real `next_cursor` is sent back; no test presses Cancel on the step-up
+- [x] [Review][Patch] (medium) A refused or unknown-outcome decision loses its sentence when the case reloads: `actError` lives in the form keyed by check id and outcomes, so `check_changed`, `not_waiting` and the rest wipe their own message (the test mocks an identical reload) [`LapseCase.tsx` → `CaseActs`]
+- [x] [Review][Patch] (medium) Nothing tests that opening a case writes its audit line (AC10); deleting the `emitAuthAudit` call stays green [`apps/api/tests/integration/claims/lapse-exception-routes.spec.ts`]
+- [x] [Review][Patch] (medium) Much of the guard wiring is untested: the R9 and closure handlers and the escalation's S15 flag over HTTP; the messages on the cycle-freeze page, the R9 panel and `PendingCaseCard`'s option filter
+- [x] [Review][Patch] (low) "I tried and could not reach them" is offered when there is no number, and the server then refuses it [`LapseCase.tsx`]
+- [x] [Review][Patch] (low) The success notice says the claim goes back to approval or to the District Admin when the decision closed it (the death was already paid); needs a sentence, BigDev's to approve [`LapseCase.tsx` → `send`]
+- [x] [Review][Patch] (low) A case that 404s on reload stays on screen as "may be old", with a Reload that cannot work [`LapseCase.tsx`]
+- [x] [Review][Patch] (low) A failed reload of either list is silent, so a decided case stays under "Waiting" [`LapseExceptionsPage.tsx`]
+- [x] [Review][Patch] (low) Focus falls to the page body on "Close the case" after a decision [`LapseExceptionsPage.tsx`]
+- [x] [Review][Patch] (low) The revealed number is not announced and focus is lost (checklist family 13d) [`LapseCase.tsx`]
+- [x] [Review][Patch] (low) A hand-made cursor with 30 February passes the check and gives a 500 [`claims.lapse-exception.handlers.ts` → `decodeCursor`]
+- [x] [Review][Patch] (low) A failed number read is swallowed with no log line, and the trustee is told they did not ask the family [`claims.lapse-exception.handlers.ts` → `decide`]
+- [x] [Review][Patch] (low) S12 (the console's validity line) and the appeals page's `trusteeDecides` wiring have no test
+- [x] [Review][Patch] (low) Weak legs: cross-Pariwar accepts any status from 403; the refusal-sentence test loops over its own table; the Trustee-Lite HTTP leg checks no status; no real `next_cursor` is sent back; no test presses Cancel on the step-up
 - [x] [Review][Defer] (low) A trustee can record a final answer while the date of death or the lapse date reads "not on record" [`claims.lapse-exception.handlers.ts` → `getCase`] — deferred, `6.39c-CR-W4`: whether to block it is a choice (a damaged record would then block the case for good)
 
-Dismissed (6): the "already recorded" notice not naming the decision; a step-up code for a stored number that cannot be read; older app builds and the new enum values (type import only); the closure screen (it shows the server's words); the within-90 line after an earlier refusal (the Panel's W1 words); "0 days before the death" (not reachable by DL1).
+Dismissed (7): the "suspicion appeal" log line on a lapse exception (cannot fire: it needs a suspicion refusal, which no trustee decides); the "already recorded" notice not naming the decision; a step-up code for a stored number that cannot be read; older app builds and the new enum values (type import only); the closure screen (it shows the server's words); the within-90 line after an earlier refusal (the Panel's W1 words); "0 days before the death" (not reachable by DL1).
+
+**Patched 2026-12-26, then the patches were reviewed by the same three layers before the commit** (nothing above medium). That round added: a test that the review line holds until the claim is approved; a dropped "could not reach" choice when its radio goes; focus on a case that is gone; the list's own "Reload the list" button; the cursor's offset limit; two comments and three tests made exact. Left as they are: the R9 and closure wiring is tested at their error mappers, not over HTTP; a number that can never be read answers "try again" (the trustee asks another way and records "asked"); between the final vote and the monthly commit a sent-back claim shows "Good news" (the vote is the approval).
+**Three new staff phrases await BigDev's approval:** *"The decision is recorded. The claim is closed, because this death was already paid."* · *"This list could not be reloaded, so what is shown may be old."* · *"Reload the list"*.
 
 
 ## Tests
@@ -676,6 +678,7 @@ back. The family's card has the Panel's two lines. The public page no longer say
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-26 | v2.6 | Code review, chunk 2 of 3 (API, admin, mobile): fifteen patches, two decisions (`2026-12-26-669`). Chunk 3 not reviewed; row stays `review`. |
 | 2026-12-26 | v2.5 | Code review, chunk 1 of 3 (domain): ten patches, one decision (`2026-12-26-665`). Chunks 2 and 3 not reviewed; row stays `review`. |
 | 2026-12-26 | v2.4 | `6.39c-D3` is owned by the new row `6-41` (`2026-12-26-664`, committed alone); its Panel note is written, ⛔ sent. ⛔ Code. |
 | 2026-12-26 | v2.3 | REBASED onto `7afcfc473` (11b.23); one of its tests follows AC13. `6.39c-D5` joins row `6-16a` (a dated line on `-662`). Row stays `review`. |

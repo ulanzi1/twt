@@ -661,7 +661,8 @@ export const DRIVE_TARGET_VERSION_CONFLICT_CODE = 'pariwar.drive_target_version_
  * changed the target since the caller last read it, and proceeding would **silently overwrite their
  * change with the caller's rationale recorded as its justification**.
  *
- * ⚠⛔ WHY THIS EXISTS HERE AND ⛔ NOT ON THE PRECEDENT. `-201` records that the masking module's
+ * ⚠⛔ WHY THIS EXISTED HERE FIRST, AND ⛔ NOT ON THE PRECEDENT (which has it too since Story 11b.24, as does the contribution
+ * amount). `-201` records that the masking module's
  * advisory lock — added by a review pass so a losing writer would stop hitting the unique index with
  * a bare `23505` → opaque 500 — **removed the only collision that was preventing a silent
  * overwrite**, converting a race into a QUEUE in which both writers succeed as N and N+1 and the

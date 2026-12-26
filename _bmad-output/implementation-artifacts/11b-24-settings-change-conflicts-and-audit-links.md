@@ -4,7 +4,7 @@ baseline_commit: 488072619
 
 # Story 11b.24: A stale settings change is refused, and every stored audit id is real `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 11b.24 at 7afcfc473 (= origin/main, fetched), worktree

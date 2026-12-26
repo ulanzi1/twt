@@ -1722,6 +1722,8 @@ export function useApplyFixedAmountEmergency(pariwarId: string) {
 // ── Reconciliation review-queue hooks (Story 9.8) — cache-disabled reads + step-up-gated actions ──
 
 export const reconciliationQueueKey = (pariwarId: string) => ['reconciliation-queue', pariwarId] as const;
+/** Every open case of the Pariwar (a prefix of {@link reconciliationCaseKey}). */
+export const reconciliationCasesKey = (pariwarId: string) => ['reconciliation-case', pariwarId] as const;
 export const reconciliationCaseKey = (pariwarId: string, caseKey: string) =>
   ['reconciliation-case', pariwarId, caseKey] as const;
 
@@ -1743,6 +1745,47 @@ export function useReconciliationCase(pariwarId: string, caseKey: string | null)
       return api.getReconciliationCase(pariwarId, caseKey);
     },
     enabled: pariwarId.length > 0 && caseKey !== null && caseKey.length > 0,
+  });
+}
+
+// ── The Bank statements page (Story 7.14) ──
+export const statementDrivesKey = (pariwarId: string) => ['statement-drives', pariwarId] as const;
+
+export function useStatementDrives(pariwarId: string) {
+  return useQuery({ queryKey: statementDrivesKey(pariwarId), queryFn: () => api.getStatementDrives(pariwarId), enabled: pariwarId.length > 0 });
+}
+
+/**
+ * A statement changes this page, the review list (what a drive is missing) and every open case (its warnings). Reloaded on EVERY answer but a
+ * step-up: a refusal means the list on screen is out of date, and a lost answer may have been written.
+ */
+function useStatementsChanged(pariwarId: string) {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: statementDrivesKey(pariwarId) });
+    void qc.invalidateQueries({ queryKey: reconciliationQueueKey(pariwarId) });
+    void qc.invalidateQueries({ queryKey: reconciliationCasesKey(pariwarId) });
+  };
+}
+const isStepUp = (err: unknown): boolean => err instanceof ApiError && err.code === 'auth.step_up_required';
+
+export function useAddStatement(pariwarId: string) {
+  const changed = useStatementsChanged(pariwarId);
+  return useMutation({
+    mutationFn: (v: { claimCaseId: string; bankCode: string; file: File }) => api.addStatement(pariwarId, v.claimCaseId, v.bankCode, v.file),
+    onSuccess: changed,
+    onError: (err) => (isStepUp(err) ? undefined : changed()),
+    gcTime: 0, // ⛔ the family's file kept in the mutation cache
+  });
+}
+
+export function useSetStatementAside(pariwarId: string) {
+  const changed = useStatementsChanged(pariwarId);
+  return useMutation({
+    mutationFn: (v: { statementEventId: string; reasonCode: import('@twt/contracts').StatementSetAsideReasonCode }) =>
+      api.setStatementAside(pariwarId, v.statementEventId, v.reasonCode),
+    onSuccess: changed,
+    onError: (err) => (isStepUp(err) ? undefined : changed()),
   });
 }
 

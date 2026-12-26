@@ -6,6 +6,7 @@
 // Plus the pure gate view's three states.
 
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 const confirmMutate = vi.fn();
@@ -14,6 +15,7 @@ const recoverMutate = vi.fn();
 const reverseMutate = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
+  Link: (p: { children: ReactNode; to: string; 'data-testid'?: string }) => <a href={p.to} data-testid={p['data-testid']}>{p.children}</a>,
   useParams: () => ({ pariwarId: '11111111-1111-1111-1111-111111111111' }),
 }));
 

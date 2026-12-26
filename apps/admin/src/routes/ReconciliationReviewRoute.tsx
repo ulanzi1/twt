@@ -20,7 +20,7 @@ import {
   type ReconciliationReviewOutcome,
   type ReconciliationReviewReasonCode,
 } from '@twt/contracts';
-import { useParams } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 
@@ -33,6 +33,7 @@ import {
   useSession,
   useVerifyStepUp,
 } from '../api/hooks.js';
+import { bankStatementsEn } from '../modules/bank-statements/index.js';
 import { SahyogTotalsStrip } from '../modules/sahyog-totals/SahyogTotalsStrip.js';
 
 /** English admin-chrome labels (the reason-code machine tokens rendered human-readable). */
@@ -66,6 +67,18 @@ const t = {
     unread: 'A statement is waiting to be read',
   } as Record<string, string>,
   unavailable: 'unavailable',
+  openStatements: 'Open bank statements',
+  // Story 7.14 (AC7, DL7, DL8) — what the trustee is told before rejecting anyone. None of it blocks an action.
+  unchecked: {
+    set_aside: "A bank statement for this drive could not be read and was set aside. This member's payment may have been in it.",
+    empty: "A bank statement for this drive was opened, but no payments could be read from it. This member's payment may have been in it.",
+    awaiting_transcription: "A bank statement for this drive is still waiting for staff to read it. This member's payment may have been in it.",
+  },
+  accounts: (n: number, banks: string) => (n === 1 ? `The family has 1 bank account: ${banks}.` : `The family has ${String(n)} bank accounts: ${banks}.`),
+  noAccounts: 'No bank account is recorded for the family.',
+  banksRead: (banks: string) => `Statements read since the drive closed: ${banks}.`,
+  noBanksRead: 'No statement has been read since the drive closed.',
+  sameBank: 'Two of the accounts are at the same bank, so this screen cannot tell which one was read.',
 };
 
 /** Pure gate: decide loading / redirecting / allowed from session state. */
@@ -110,6 +123,48 @@ function ReconReasonDropdown({
   );
 }
 
+const WARNING_ID = 'recon-statement-warning';
+
+/** Does this case have a statement warning? Only an OPEN member case: a decided one has nothing left to warn about. */
+function warningsOf(d: ReconciliationCaseDetail): string[] {
+  const u = d.unchecked_statements;
+  if (d.member_id === null || d.status !== 'open' || u === undefined) return [];
+  return [
+    ...(u.set_aside > 0 ? [t.unchecked.set_aside] : []),
+    ...(u.empty > 0 ? [t.unchecked.empty] : []),
+    ...(u.awaiting_transcription > 0 ? [t.unchecked.awaiting_transcription] : []),
+  ];
+}
+
+/** Story 7.14 (AC7) — the warnings and the banks line, ABOVE the actions whichever one is chosen. */
+function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): ReactElement | null {
+  const warnings = warningsOf(d);
+  const banks = d.family_banks ?? [];
+  const read = d.banks_read_since_close ?? null; // null while the drive is open
+  const showBanks = d.member_id !== null && d.status === 'open' && read !== null;
+  if (warnings.length === 0 && !showBanks) return null;
+  const names = banks.map((b) => (b.branch ? `${b.bank_name} (${b.branch})` : b.bank_name)).join('; ');
+  const same = new Set(banks.map((b) => b.bank_name.trim().toLowerCase())).size < banks.length;
+  return (
+    <div className="flex flex-col gap-1 rounded border p-2 text-sm" data-testid="recon-statement-facts">
+      {warnings.length > 0 ? (
+        <div id={WARNING_ID} className="font-medium" data-testid="recon-statement-warning">
+          {warnings.map((w) => (
+            <p key={w}>{w}</p>
+          ))}
+        </div>
+      ) : null}
+      {showBanks ? (
+        <p data-testid="recon-family-banks">
+          {banks.length === 0 ? t.noAccounts : t.accounts(banks.length, names)}{' '}
+          {read.length === 0 ? t.noBanksRead : t.banksRead(read.map((code) => bankStatementsEn.bankNames[code] ?? code).join(', '))}
+          {same ? ` ${t.sameBank}` : ''}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /** The four-action panel with the step-up client loop (submit → 403 → OTP → re-submit). */
 function CaseActions({ pariwarId, detail }: { pariwarId: string; detail: ReconciliationCaseDetail }): ReactElement {
   const actions = useReconciliationActions(pariwarId);
@@ -125,6 +180,8 @@ function CaseActions({ pariwarId, detail }: { pariwarId: string; detail: Reconci
   const [errText, setErrText] = useState<string | undefined>(undefined);
 
   const stepUpContext = `reconciliation_review_${outcome}`;
+  // Story 7.14 (AC7) — a screen reader hears the warning on the button that acts.
+  const described = warningsOf(detail).length > 0 ? { 'aria-describedby': WARNING_ID } : {};
 
   const submit = (): void => {
     setErrText(undefined);
@@ -254,7 +311,7 @@ function CaseActions({ pariwarId, detail }: { pariwarId: string; detail: Reconci
               onChange={(e) => setOtp(e.target.value)}
             />
           </label>
-          <button type="button" className="rounded border px-2 py-1 text-sm" data-testid="recon-verify" onClick={verify}>
+          <button type="button" className="rounded border px-2 py-1 text-sm" data-testid="recon-verify" onClick={verify} {...described}>
             Verify & submit
           </button>
           <button
@@ -267,7 +324,7 @@ function CaseActions({ pariwarId, detail }: { pariwarId: string; detail: Reconci
           </button>
         </div>
       ) : (
-        <button type="button" className="self-start rounded bg-slate-800 px-3 py-1 text-sm text-white" data-testid="recon-submit" onClick={submit}>
+        <button type="button" className="self-start rounded bg-slate-800 px-3 py-1 text-sm text-white" data-testid="recon-submit" onClick={submit} {...described}>
           {t.actions[outcome]}
         </button>
       )}
@@ -326,6 +383,7 @@ function CaseDetailPanel({ pariwarId, caseKey }: { pariwarId: string; caseKey: s
         <img src={d.screenshot_url} alt="Member payment screenshot" className="max-w-xs rounded border" data-testid="recon-screenshot" />
       ) : null}
 
+      <StatementFacts detail={d} />
       {/* Keyed on case_key: a stale bank-entry id / rationale / reason code selected for a PRIOR case must
           never survive a switch to a different case (React only resets local state on a key change). */}
       <CaseActions key={d.case_key} pariwarId={pariwarId} detail={d} />
@@ -379,6 +437,11 @@ export function ReconciliationReviewRoute(): ReactElement {
                       <br />
                       <span className="text-xs text-slate-500">deadline {r.deadline_at ?? '—'}</span>
                     </button>
+                    {r.case_type === 'takeover' ? (
+                      <Link to="/p/$pariwarId/bank-statements" params={{ pariwarId }} className="text-sm underline" data-testid={`recon-open-statements-${r.case_key}`}>
+                        {t.openStatements}
+                      </Link>
+                    ) : null}
                   </li>
                 ))}
               </ul>

@@ -40,6 +40,7 @@ import { WorkplacesRoute } from './routes/WorkplacesRoute.js';
 import { NomineeRefusalsRoute } from './routes/NomineeRefusalsRoute.js';
 import { FraudInvestigationsRoute } from './routes/FraudInvestigationsRoute.js';
 import { NomineeWorkRoute } from './routes/NomineeWorkRoute.js';
+import { BankStatementsRoute } from './routes/BankStatementsRoute.js';
 import { FraudRegisterRoute } from './modules/fraud-register/index.js';
 import { IdentityCheckDetailRoute } from './modules/identity-checks/IdentityCheckDetailPage.js';
 import { IdentityChecksRoute } from './modules/identity-checks/IdentityChecksPage.js';
@@ -535,6 +536,13 @@ const reconciliationReviewRoute = createRoute({
   component: ReconciliationReviewRoute,
 });
 
+// Story 7.14 (DL1) — the drives with their bank statements: the helpline adds one, a reviewer sets one aside.
+const bankStatementsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/p/$pariwarId/bank-statements',
+  component: BankStatementsRoute,
+});
+
 // Story 10.11 — the Trustee-Lite worklist: every trustee-attention item across six sources, in one
 // list, each row cross-linking to the surface where the trustee actually acts.
 const trusteeLiteRoute = createRoute({
@@ -642,6 +650,7 @@ const routeTree = rootRoute.addChildren([
   r9VotingRoute,
   fixedAmountRoute,
   reconciliationReviewRoute,
+  bankStatementsRoute,
   trusteeLiteRoute,
   moderationAppealsRoute,
   memorialReviewRoute,

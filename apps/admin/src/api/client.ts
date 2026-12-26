@@ -464,6 +464,10 @@ import {
   IdentityDocumentLinkResponse,
   type IdentityCheckAadhaarDestroyRequest,
   type IdentityCheckDocumentsReviewRequest,
+  BankStatementUploadResponse,
+  StatementDrivesResponse,
+  StatementSetAsideResponse,
+  type StatementSetAsideReasonCode,
 } from '@twt/contracts';
 // Story 13.1a — the field-worker console (register, approve, find a worker and read their code).
 import {
@@ -2892,6 +2896,36 @@ export function applyFixedAmountEmergency(
     method: 'POST',
     body: JSON.stringify(body),
   });
+}
+
+// ── The Bank statements page (Story 7.14) ─────────────────────────────────
+
+/** GET every open or closed drive with its statements, and what THIS person may do. */
+export function getStatementDrives(pariwarId: string): Promise<StatementDrivesResponse> {
+  return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/reconciliation/drives`, StatementDrivesResponse);
+}
+
+/** POST a family's statement to the claim's drive — the EXISTING staff route (Story 9.3). Step-up context `claim_file`. */
+export async function addStatement(pariwarId: string, claimCaseId: string, bankCode: string, file: File): Promise<BankStatementUploadResponse> {
+  const form = new FormData();
+  form.append('file', file);
+  const query = new URLSearchParams({ bank_code: bankCode, claim_case_id: claimCaseId });
+  const res = await fetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/reconciliation/statements?${query.toString()}`, {
+    method: 'POST',
+    credentials: 'include',
+    body: form,
+  });
+  await throwIfNotOk(res, 'Upload did not go through');
+  return BankStatementUploadResponse.parse(await res.json());
+}
+
+/** POST a statement that keeps failing aside. Step-up context `statement_set_aside`. */
+export function setStatementAside(pariwarId: string, statementEventId: string, reasonCode: StatementSetAsideReasonCode): Promise<StatementSetAsideResponse> {
+  return apiFetch(
+    `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/reconciliation/statements/${encodeURIComponent(statementEventId)}/set-aside`,
+    StatementSetAsideResponse,
+    { method: 'POST', body: JSON.stringify({ reason_code: reasonCode }) },
+  );
 }
 
 // ── Reconciliation review-queue surface (Story 9.8) ───────────────────────────

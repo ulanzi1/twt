@@ -1,0 +1,453 @@
+// The Bank statements page's list — Story 7.14 (AC1, AC2, AC4; DL1, DL2).
+//
+//   · The helpline ADDS a statement: bank, file, then a confirm step that NAMES the person, the drive and the bank. A file cannot yet be
+//     taken back from a wrong drive (row 7-16), so the confirm step is the only guard.
+//   · A reviewer SETS ASIDE a statement that cannot be read: a reason, and the consequence in words. ⛔ Undo.
+//   Each button shows only to those who may use it (`canUpload`, `canSetAside`); each route checks its own key.
+//   · A 403 `auth.step_up_required` HOLDS the write and the shared `StepUpPanel` re-sends the SAME file or reason.
+//   · ONE form open at a time. While a write is in flight or held, the form is locked, no other opens, and the list on screen is FROZEN: a
+//     reload in that time could unmount the form and take the write's answer with it.
+//   · ONE outcome line, above the list and focused: any answer closes the form, because the list is reloaded with it.
+//   ⛔ Colour alone: every state is WORDS.
+
+import { useNavigate } from '@tanstack/react-router';
+import {
+  STATEMENT_SET_ASIDE_REASON_CODES,
+  type BankStatementUploadResponse,
+  type DriveStatement,
+  type StatementDrive,
+  type StatementSetAsideReasonCode,
+} from '@twt/contracts';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+
+import { ApiError } from '../../api/client.js';
+import { useAddStatement, useSetStatementAside } from '../../api/hooks.js';
+import { holdKey, needsStepUp, StepUpPanel, type PendingWrite } from '../workplaces/StepUpPanel.js';
+import { isAlreadySetAside, setAsideOutcome, uploadOutcome } from './errors.js';
+import { bankStatementsEn as t, fill } from './i18n-en.js';
+
+type Open = { readonly kind: 'add'; readonly poolId: string } | { readonly kind: 'set-aside'; readonly statementId: string } | null;
+interface Notice {
+  readonly kind: 'done' | 'refused';
+  readonly text: string;
+  /** Bumped per notice, so the same words a second time are announced again. */
+  readonly seq: number;
+}
+/** A write's answer. It always closes the form: the list on screen may no longer be true. */
+type OnOutcome = (kind: Notice['kind'], text: string) => void;
+
+const fmt = (iso: string): string => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+const day = (iso: string): string => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' });
+const nameOf = (d: StatementDrive): string => d.deceased_name ?? t.nameUnavailable;
+const bankOf = (code: string): string => t.bankNames[code] ?? code;
+
+/** The in-flight / held state both forms share: the lock, the step-up hold, and where the focus goes. */
+function useWrite(onBusyChange: (busy: boolean) => void) {
+  const [sending, setSending] = useState(false);
+  const [pending, setPending] = useState<PendingWrite>(null);
+  const busy = sending || pending !== null;
+  useEffect(() => {
+    onBusyChange(busy);
+  }, [busy, onBusyChange]);
+  useEffect(() => () => onBusyChange(false), [onBusyChange]);
+  // Real Chrome drops the focus to <body> when the focused button is disabled (jsdom keeps it): it returns to the form's button once the
+  // form is usable again, and moves into the step-up panel when a write is held.
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const wasBusy = useRef(false);
+  const held = pending === null ? null : holdKey(pending);
+  useEffect(() => {
+    if (held !== null) panelRef.current?.querySelector<HTMLElement>('button, input')?.focus();
+    else if (wasBusy.current && !busy) submitRef.current?.focus();
+    wasBusy.current = busy;
+  }, [held, busy]);
+  return { busy, sending, setSending, pending, setPending, submitRef, panelRef };
+}
+
+function Held({ write, context }: { write: ReturnType<typeof useWrite>; context: string }): ReactElement | null {
+  if (write.pending === null) return null;
+  return (
+    <div ref={write.panelRef} className="contents">
+      <StepUpPanel
+        key={holdKey(write.pending)}
+        context={context}
+        pending={write.pending}
+        onDone={() => write.setPending(null)}
+        onCancel={() => write.setPending(null)}
+        testId="bank-statements-step-up"
+      />
+    </div>
+  );
+}
+
+interface FormProps {
+  readonly pariwarId: string;
+  readonly drive: StatementDrive;
+  readonly onClose: () => void;
+  readonly onOutcome: OnOutcome;
+  readonly onBusyChange: (busy: boolean) => void;
+}
+
+const isCsv = (file: File): boolean => /\.csv$/i.test(file.name);
+
+function AddStatementForm({ pariwarId, drive, onClose, onOutcome, onBusyChange }: FormProps): ReactElement {
+  const add = useAddStatement(pariwarId);
+  const navigate = useNavigate();
+  const write = useWrite(onBusyChange);
+  const [bank, setBank] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [prompt, setPrompt] = useState<{ field: 'bank' | 'file'; text: string } | null>(null);
+  const firstRef = useRef<HTMLSelectElement>(null);
+  const confirmRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus();
+    else firstRef.current?.focus();
+  }, [confirming]);
+
+  const next = (): void => {
+    if (bank === '') return setPrompt({ field: 'bank', text: t.add.prompts.bank });
+    if (file === null) return setPrompt({ field: 'file', text: t.add.prompts.file });
+    if (!isCsv(file)) return setPrompt({ field: 'file', text: t.add.prompts.fileType });
+    setPrompt(null);
+    setConfirming(true);
+  };
+  const send = (chosen: File): void => {
+    write.setSending(true);
+    add.mutate(
+      { claimCaseId: drive.claim_case_id, bankCode: bank, file: chosen },
+      {
+        onSuccess: (res: BankStatementUploadResponse) => {
+          write.setSending(false);
+          if (res.outcome === 'parsed') {
+            onOutcome('done', fill(t.add.parsed, { read: String(res.summary.rows_parsed), skipped: String(res.summary.rows_rejected) }));
+          } else {
+            onOutcome('refused', t.add.fallback); // ⛔ the family's "we will read it for you": staff are the ones who read it
+          }
+        },
+        onError: (err) => {
+          write.setSending(false);
+          if (needsStepUp(err)) {
+            write.setPending({ owner: 'add', target: drive.pool_id, id: Date.now(), label: t.add.submit, retry: () => send(chosen) });
+            return;
+          }
+          if (err instanceof ApiError && err.status === 401) void navigate({ to: '/login' });
+          onOutcome('refused', uploadOutcome(err).text);
+        },
+      },
+    );
+  };
+
+  const promptId = `add-statement-prompt-${drive.pool_id}`;
+  const invalid = (f: 'bank' | 'file') => (prompt?.field === f ? { 'aria-invalid': true as const, 'aria-describedby': promptId } : {});
+  return (
+    <div className="flex flex-col gap-2 rounded border p-3" role="group" aria-labelledby={`drive-${drive.pool_id}`} data-testid="add-statement-form">
+      <fieldset disabled={write.busy} aria-busy={write.sending || undefined} className="flex flex-col gap-2">
+        {/* Kept mounted behind the confirm step: a file input that unmounts loses its file. */}
+        <div hidden={confirming} className={confirming ? '' : 'flex flex-col gap-2'}>
+          <label className="flex flex-col text-sm">
+            {t.add.bank}
+            <select
+              ref={firstRef}
+              className="w-fit rounded border p-1"
+              value={bank}
+              onChange={(e) => {
+                setPrompt(null);
+                setBank(e.target.value);
+              }}
+              data-testid="add-statement-bank"
+              {...invalid('bank')}
+            >
+              <option value="">{t.add.choose}</option>
+              {Object.entries(t.bankNames).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col text-sm">
+            {t.add.file}
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) => {
+                setPrompt(null);
+                setFile(e.target.files?.[0] ?? null);
+              }}
+              data-testid="add-statement-file"
+              {...invalid('file')}
+            />
+          </label>
+          {prompt !== null ? (
+            <p key={prompt.text} id={promptId} role="alert" className="text-sm" data-testid="add-statement-prompt">
+              {prompt.text}
+            </p>
+          ) : null}
+          <div className="flex gap-3">
+            <button type="button" className="rounded border px-3 py-1 text-sm" onClick={next} data-testid="add-statement-next">
+              {t.add.next}
+            </button>
+            <button type="button" className="text-sm underline" onClick={onClose}>
+              {t.close}
+            </button>
+          </div>
+        </div>
+        {confirming && file !== null ? (
+          <>
+            <p ref={confirmRef} tabIndex={-1} className="text-sm font-medium" data-testid="add-statement-confirm">
+              {fill(t.add.confirm, { name: nameOf(drive), drive: drive.pool_canonical_identifier, bank: bankOf(bank) })}
+            </p>
+            <p className="text-sm">{file.name}</p>
+            <div className="flex gap-3">
+              <button
+                ref={write.submitRef}
+                type="button"
+                className="rounded bg-accent px-3 py-1 text-sm font-semibold text-white"
+                onClick={() => send(file)}
+                data-testid="add-statement-submit"
+              >
+                {t.add.submit}
+              </button>
+              <button type="button" className="text-sm underline" onClick={() => setConfirming(false)}>
+                {t.back}
+              </button>
+            </div>
+          </>
+        ) : null}
+      </fieldset>
+      {write.sending ? <p role="status">{t.add.sending}</p> : null}
+      <Held write={write} context="claim_file" />
+    </div>
+  );
+}
+
+function SetAsideForm({ pariwarId, drive, statement, onClose, onOutcome, onBusyChange }: FormProps & { readonly statement: DriveStatement }): ReactElement {
+  const act = useSetStatementAside(pariwarId);
+  const navigate = useNavigate();
+  const write = useWrite(onBusyChange);
+  const [reason, setReason] = useState<StatementSetAsideReasonCode | null>(null);
+  const [prompted, setPrompted] = useState(false);
+  const firstRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    firstRef.current?.focus();
+  }, []);
+  const id = statement.statement_event_id;
+  const send = (chosen: StatementSetAsideReasonCode): void => {
+    write.setSending(true);
+    act.mutate(
+      { statementEventId: id, reasonCode: chosen },
+      {
+        onSuccess: () => {
+          write.setSending(false);
+          onOutcome('done', t.setAside.done);
+        },
+        onError: (err) => {
+          write.setSending(false);
+          if (needsStepUp(err)) {
+            write.setPending({ owner: 'set-aside', target: id, id: Date.now(), label: t.setAside.submit, retry: () => send(chosen) });
+            return;
+          }
+          if (err instanceof ApiError && err.status === 401) void navigate({ to: '/login' });
+          if (isAlreadySetAside(err)) onOutcome('done', t.setAside.done);
+          else onOutcome('refused', setAsideOutcome(err).text);
+        },
+      },
+    );
+  };
+  const promptId = `set-aside-prompt-${id}`;
+  return (
+    <div className="flex flex-col gap-2 rounded border p-3" role="group" aria-labelledby={`statement-${id}`} data-testid="set-aside-form">
+      <fieldset disabled={write.busy} aria-busy={write.sending || undefined} className="flex flex-col gap-2">
+        <fieldset className="flex flex-col gap-1" role="radiogroup" {...(prompted ? { 'aria-invalid': true, 'aria-describedby': promptId } : {})}>
+          <legend className="text-sm">{t.setAside.legend}</legend>
+          {STATEMENT_SET_ASIDE_REASON_CODES.map((code, i) => (
+            <label key={code} className="flex items-center gap-2 text-sm">
+              <input
+                ref={i === 0 ? firstRef : undefined}
+                type="radio"
+                name={`set-aside-${id}`}
+                checked={reason === code}
+                onChange={() => {
+                  setPrompted(false);
+                  setReason(code);
+                }}
+                data-testid={`set-aside-reason-${code}`}
+              />
+              {t.setAside.reasons[code]}
+            </label>
+          ))}
+        </fieldset>
+        <p id={`set-aside-consequence-${id}`} className="text-sm font-medium" data-testid="set-aside-consequence">
+          {t.setAside.confirm}
+        </p>
+        {prompted ? (
+          <p id={promptId} role="alert" className="text-sm">
+            {t.setAside.prompt}
+          </p>
+        ) : null}
+        <div className="flex gap-3">
+          <button
+            ref={write.submitRef}
+            type="button"
+            className="rounded bg-accent px-3 py-1 text-sm font-semibold text-white"
+            aria-describedby={`set-aside-consequence-${id}`}
+            onClick={() => (reason === null ? setPrompted(true) : send(reason))}
+            data-testid="set-aside-submit"
+          >
+            {t.setAside.submit}
+          </button>
+          <button type="button" className="text-sm underline" onClick={onClose}>
+            {t.close}
+          </button>
+        </div>
+      </fieldset>
+      <Held write={write} context="statement_set_aside" />
+      <span className="sr-only">{fill(t.drive, { name: nameOf(drive), drive: drive.pool_canonical_identifier })}</span>
+    </div>
+  );
+}
+
+/** What happened to a statement, beyond its status word. */
+function detailOf(s: DriveStatement): string | null {
+  if (s.set_aside !== null) {
+    return fill(t.setAsideBy, { reason: t.setAside.reasons[s.set_aside.reason_code], date: fmt(s.set_aside.at), who: s.set_aside.by ?? t.someone });
+  }
+  if (s.failures !== null) {
+    return s.status === 'failed'
+      ? fill(t.failedTwice, { first: day(s.failures.first_at), last: day(s.failures.last_at) })
+      : fill(t.failedOnce, { first: day(s.failures.first_at) });
+  }
+  return s.status === 'read' ? fill(t.rows, { count: String(s.rows_read) }) : null;
+}
+
+export interface StatementDrivesListProps {
+  readonly pariwarId: string;
+  readonly drives: readonly StatementDrive[];
+  readonly truncated: boolean;
+  readonly canUpload: boolean;
+  readonly canSetAside: boolean;
+}
+
+export function StatementDrivesList(props: StatementDrivesListProps): ReactElement {
+  const { pariwarId, canUpload, canSetAside } = props;
+  const [open, setOpen] = useState<Open>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const [frozen, setFrozen] = useState<readonly StatementDrive[] | null>(null);
+  useEffect(() => {
+    setFrozen((prev) => (busy ? (prev ?? props.drives) : null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot is taken when `busy` turns on, not on each new list
+  }, [busy]);
+  const drives = frozen ?? props.drives;
+
+  useEffect(() => {
+    if (notice !== null && open === null) noticeRef.current?.focus();
+  }, [notice, open]);
+  // A form that was closed WITHOUT an outcome gives the focus back to the button that opened it.
+  const openers = useRef(new Map<string, HTMLButtonElement>());
+  const closeForm = (key: string) => (): void => {
+    setOpen(null);
+    requestAnimationFrame(() => openers.current.get(key)?.focus());
+  };
+  const opener = (key: string) => (el: HTMLButtonElement | null): void => {
+    if (el) openers.current.set(key, el);
+    else openers.current.delete(key);
+  };
+  const show = (next: Open): void => {
+    setNotice(null);
+    setOpen(next);
+  };
+  const onOutcome: OnOutcome = (kind, text) => {
+    setNotice((prev) => ({ kind, text, seq: (prev?.seq ?? 0) + 1 }));
+    setOpen(null);
+  };
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="bank-statements-list">
+      {notice !== null ? (
+        <p key={notice.seq} ref={noticeRef} tabIndex={-1} role={notice.kind === 'done' ? 'status' : 'alert'} data-testid="bank-statements-notice">
+          {notice.text}
+        </p>
+      ) : null}
+      {props.truncated ? (
+        <p role="status" className="text-sm" data-testid="bank-statements-truncated">
+          {t.truncated}
+        </p>
+      ) : null}
+      {drives.length === 0 ? <p data-testid="bank-statements-empty">{t.empty}</p> : null}
+      <ul className="flex flex-col gap-4">
+        {drives.map((d) => (
+          <li key={d.pool_id} className="flex flex-col gap-2 border-b pb-4" data-testid={`drive-row-${d.pool_id}`}>
+            <h2 id={`drive-${d.pool_id}`} className="text-base font-semibold">
+              {fill(t.drive, { name: nameOf(d), drive: d.pool_canonical_identifier })}
+            </h2>
+            <p className="text-sm">{d.closed_at === null ? t.open : fill(t.closedOn, { date: fmt(d.closed_at) })}</p>
+            <p className="text-sm">
+              {d.family_banks.length === 0
+                ? t.noBanks
+                : `${t.banks}: ${d.family_banks.map((b) => (b.branch ? `${b.bank_name} (${b.branch})` : b.bank_name)).join('; ')}`}
+            </p>
+            {d.missing_statement !== null ? (
+              <p className="text-sm font-medium" data-testid="drive-missing">
+                {t.missing[d.missing_statement]}
+              </p>
+            ) : null}
+            {d.statements.length === 0 ? <p className="text-sm">{t.noStatements}</p> : null}
+            <ul className="flex flex-col gap-2 pl-4">
+              {d.statements.map((s) => {
+                const key = s.statement_event_id;
+                const detail = detailOf(s);
+                return (
+                  <li key={key} className="flex flex-col gap-1 text-sm" data-testid={`statement-${key}`}>
+                    <p id={`statement-${key}`}>
+                      {fill(t.statement, { bank: bankOf(s.bank_code), date: fmt(s.uploaded_at), who: s.uploaded_by === 'staff' ? t.byStaff : t.byFamily })}
+                      {' — '}
+                      <span className="font-medium">{t.status[s.status]}</span>
+                    </p>
+                    {detail !== null ? <p className="text-slate-600">{detail}</p> : null}
+                    {canSetAside && s.status === 'failed' ? (
+                      open?.kind === 'set-aside' && open.statementId === key ? (
+                        <SetAsideForm pariwarId={pariwarId} drive={d} statement={s} onClose={closeForm(key)} onOutcome={onOutcome} onBusyChange={setBusy} />
+                      ) : (
+                        <button
+                          ref={opener(key)}
+                          type="button"
+                          className="w-fit underline"
+                          disabled={busy}
+                          aria-describedby={`statement-${key}`}
+                          onClick={() => show({ kind: 'set-aside', statementId: key })}
+                          data-testid="set-aside-open"
+                        >
+                          {t.setAside.open}
+                        </button>
+                      )
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            {canUpload ? (
+              open?.kind === 'add' && open.poolId === d.pool_id ? (
+                <AddStatementForm pariwarId={pariwarId} drive={d} onClose={closeForm(d.pool_id)} onOutcome={onOutcome} onBusyChange={setBusy} />
+              ) : (
+                <button
+                  ref={opener(d.pool_id)}
+                  type="button"
+                  className="w-fit rounded border px-3 py-1 text-sm"
+                  disabled={busy}
+                  aria-describedby={`drive-${d.pool_id}`}
+                  onClick={() => show({ kind: 'add', poolId: d.pool_id })}
+                  data-testid="add-statement-open"
+                >
+                  {t.add.open}
+                </button>
+              )
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

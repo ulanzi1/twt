@@ -18,6 +18,7 @@ import { activeDisasterWindowsKey, hasAuditVerify, hasBreachManage, hasPariwarPr
 import { correctionChaseEn } from '../modules/correction-chase/i18n-en.js';
 import { correctionClosureEn } from '../modules/correction-closure/i18n-en.js';
 import { certificateRemindersEn } from '../modules/certificate-reminders/i18n-en.js';
+import { bankStatementsEn } from '../modules/bank-statements/i18n-en.js';
 import { feeBankDatesEn } from '../modules/fee-bank-dates/i18n-en.js';
 import { approvalWarningReasonsEn } from '../modules/approval-warning-reasons/i18n-en.js';
 import { questionnaireVersionsEn } from '../modules/questionnaire-versions/i18n-en.js';
@@ -175,6 +176,12 @@ function TopBar(): ReactElement {
           {pariwarId && (
             <Link to="/p/$pariwarId/certificate-reminders" params={{ pariwarId }} className="text-sm underline" data-testid="nav-certificate-reminders">
               {certificateRemindersEn.nav}
+            </Link>
+          )}
+          {/* Story 7.14 (DL1) — the drives' bank statements, inside a Pariwar context. UNGATED: the server's 403 is the boundary. */}
+          {pariwarId && (
+            <Link to="/p/$pariwarId/bank-statements" params={{ pariwarId }} className="text-sm underline" data-testid="nav-bank-statements">
+              {bankStatementsEn.nav}
             </Link>
           )}
           {/* Story 6.39a (DL10) — the finance officer's bank dates, inside a Pariwar context only. UNGATED: the server's 403 is

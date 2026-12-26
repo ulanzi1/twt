@@ -204,12 +204,12 @@ The registry, the matcher's header and `settlement-read.ts`'s header match the c
   - [x] 2.1 Record failures at the three Phase 2 catch sites; skip set-aside files; never fetch a file whose rows are saved (AC3).
   - [x] 2.3 (`-663`) `readStatement` in `packages/bank-parsers`, used by the upload route and the matcher (AC11).
   - [x] 2.2 The per-drive saved id and own-drive-first matching.
-- [ ] **Task 3 - The API** (AC1, AC4, AC6, AC7)
-  - [ ] 3.1 The list read in domain (`reconciliation/statement-drives-read.ts`), its contract, handler and route.
-  - [ ] 3.2 The set-aside route and handler; new audit types in `audit-sink.ts`.
-  - [ ] 3.3 The case detail's three fields; `missing_statement: 'failed'`.
-- [ ] **Task 4 - The admin page** (AC1, AC2, AC4): `modules/bank-statements/`, its route, the router entry, the header link, client and hooks. Copy in its own `i18n-en.ts`.
-- [ ] **Task 5 - The review page** (AC6, AC7): the three warnings, the banks line, the new words, the link. Setting aside also reloads the review list and the open case.
+- [x] **Task 3 - The API** (AC1, AC4, AC6, AC7)
+  - [x] 3.1 The list read in domain (`reconciliation/statement-drives-read.ts`), its contract, handler and route.
+  - [x] 3.2 The set-aside route and handler; new audit types in `audit-sink.ts`.
+  - [x] 3.3 The case detail's three fields; `missing_statement: 'failed'`.
+- [x] **Task 4 - The admin page** (AC1, AC2, AC4): `modules/bank-statements/`, its route, the router entry, the header link, client and hooks. Copy in its own `i18n-en.ts`.
+- [x] **Task 5 - The review page** (AC6, AC7): the three warnings, the banks line, the new words, the link. Setting aside also reloads the review list and the open case.
 - [ ] **Task 6 - The end-to-end gate** (AC9), with the mutations run and recorded.
 - [ ] **Task 7 - Browser pass** on the real API: add a statement as a helpline operator, set one aside as a finance officer, keyboard only once.
 - [ ] **Task 8 - Records** (AC10): ADR addendum, `deferred-work.md` dated line on the 7.12 item, the story's Stops, the ledger.
@@ -326,12 +326,16 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 - Changed on purpose (AC8): one payment number typed by members of two drives, with a line in each drive. The first drive's member is confirmed and
   the other is `entry_already_claimed`; before, the line with the lower id won.
 - F10 case (ii) of DL6 no longer depends on which drive's file was read first: with the file in both drives, the member of A is now always confirmed.
-- Part of Task 3 is written but not wired or tested: the case detail's AC7 facts and `family-banks-read.ts`.
 - **REAL SAMPLE STATEMENTS RECEIVED** (`-660` item 4), outside git: SBI, HDFC, ICICI, Axis, Canara, Indian Bank. Run through the five parsers:
   - None reads correctly under its own bank. Only SBI is one of the five; no sample yet for PNB, BoB, BoI or the cooperative bank.
   - SBI's file is Excel with a password, not CSV, and has no "Value Date" column. Saved as CSV, `sbi@1` returns 12 rows, all 12 of them withdrawals
     taken as deposits with the BALANCE as the amount, and no payment number. It would count as READ.
   - ANSWERED by BigDev (`-663`): AC11 is added here, and row `7-19-read-a-statement-from-any-bank` is minted. The Panel note on the five-bank list is written, not sent.
+- 2026-12-26: Tasks 4 and 5 built: the page at `/p/$pariwarId/bank-statements`, its header link, the three warnings, the banks line and the link from a takeover row.
+  Not seen in a browser yet (Task 7). The English staff wording in `modules/bank-statements/i18n-en.ts` was written by the session; BigDev has not read it.
+  Nine mutations against the two new admin test files: all RED.
+- 2026-12-26: Task 3 built: the drives list, the set-aside route, and the case detail's three facts, proved over HTTP for the helpline operator, finance officer,
+  Pariwar Admin and District Admin (403). `missing_statement` can be `failed` on an open drive's takeover row too. `closed_at` is when the close was RECORDED.
 - 2026-12-26: AC11 built. Four more mutations RED: headings not asked; balance not asked; newest first forgotten; a missing balance accepted. The six real
   spreadsheet and text samples were tried against all five parsers: 30 of 30 refused. So until `7-19`, those files all go to staff.
 
@@ -346,7 +350,13 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 - `apps/jobs/src/matcher/matcher-worker.ts`
 - `packages/bank-parsers/src/{read-statement,factory,registry,index}.ts`, `packages/bank-parsers/tests/read-statement.test.ts` (`read-statement*` new)
 - `apps/api/src/modules/reconciliation/{handlers,index}.ts`, `apps/api/src/{config,server}.ts` (the last three: comments only)
-- `apps/api/tests/integration/reconciliation/upload-core.spec.ts`
+- `apps/api/tests/integration/reconciliation/{upload-core,statement-drives}.spec.ts` (`statement-drives` new)
+- `packages/domain/src/reconciliation/statement-drives-read.ts`, `packages/contracts/src/reconciliation/statement-drives.ts` (new)
+- `apps/api/src/modules/reconciliation/{routes,statement-drives.handlers}.ts` (handlers new), `apps/api/src/modules/reconciliation-review/handlers.ts`, `apps/api/src/audit/audit-sink.ts`
+- `packages/domain/tests/integration/reconciliation/statement-drives-read.spec.ts` (new)
+- `apps/admin/src/modules/bank-statements/{StatementDrivesList.tsx,errors.ts,i18n-en.ts,index.ts}`, `apps/admin/src/routes/BankStatementsRoute.tsx` (new)
+- `apps/admin/src/{router.tsx,routes/RootLayout.tsx,routes/ReconciliationReviewRoute.tsx,api/client.ts,api/hooks.ts}`
+- `apps/admin/tests/{bank-statements,reconciliation-statement-warnings}.test.tsx` (new), `apps/admin/tests/reconciliation-review.test.tsx`
 - `packages/domain/tests/reconciliation/{payment-resolution,matcher,matcher-invariants}.test.ts`
 - `packages/domain/tests/integration/reconciliation/statement-set-aside.spec.ts` (new)
 - `packages/contracts/tests/reconciliation.test.ts`
@@ -362,3 +372,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-26 | 1.2 | Every stop has a row: `7-17` and `7-18` minted (`-660`). No acceptance criterion changed except AC10's list of what stays open |
 | 2026-12-26 | 1.3 | Dev started: row in-progress. Tasks 1 and 2 done; Task 0.5 not done as written. Real sample statements received and tried |
 | 2026-12-26 | 1.4 | AC11 and Task 2.3 added and built (`-663`): a file counts as read only when its headings and running balance prove it. Row `7-19` minted |
+| 2026-12-26 | 1.5 | Tasks 3, 4 and 5 done. Open: 6 (end to end), 7 (browser), 8 (records), 9 (full checks) |

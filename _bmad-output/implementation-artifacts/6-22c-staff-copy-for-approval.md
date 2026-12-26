@@ -333,7 +333,7 @@ Written 2026-12-26 from the code itself (`apps/admin/src/modules/nominee-finding
 265. No trustee has agreed to pay a person on this claim.
 266. This person’s details can no longer be read.
 
-## Added by the code review of 2026-12-26 — ⛔ NOT YET APPROVED
+## Added by the code review of 2026-12-26 — APPROVED by BigDev, 2026-12-26 (a dated line on `2026-12-25-648`)
 
 One new line, shown at the final vote and at the name check where a finding stands and a nominee still has to be identified or determined again (the screens said
 *"No nominee is left who can be paid"* there):

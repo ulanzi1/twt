@@ -509,7 +509,7 @@ was run; every finding below comes from reading the code. Severity is the triage
 - The filing code: DL9 (2) is read to the ruling by a dated line on `-648`. A closed or denied claim's answer is followed to the LATEST correction of that entry.
 - H2 and H6 on an approved claim: a second dated line on `-648`.
 - The work-list has a new kind, `authorised` (its title reuses the approved final-vote words), one row per kind per claim, and `not_panel`.
-- The final-vote line has two new values: `not_settled` (⛔ **a new staff line, not yet approved by BigDev**; listed in the staff-copy file) and
+- The final-vote line has two new values: `not_settled` (a new staff line, approved by BigDev 2026-12-26; listed in the staff-copy file) and
   `found_two_paid` (the first sentence of the approved line, alone).
 - Migration `0256` is edited in place (not landed): the guard now holds the give-way and taking-back columns.
 - "Took part" may be recorded on the claim the District Admin is acting on; that step then carries that claim.

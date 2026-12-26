@@ -41,7 +41,7 @@ export const nomineeFindingEn = {
     other_nominee_paid: 'One nominee was found to have taken part in a fraud. The other nominee receives the whole amount.',
     // The first sentence of the approved line, alone: two nominees are being paid, so the second sentence is ⛔ true.
     found_two_paid: 'One nominee was found to have taken part in a fraud.',
-    // ⚠ NEW with the code review of 2026-12-26 — BigDev has ⛔ approved this line yet.
+    // NEW with the code review of 2026-12-26; approved by BigDev the same day (`2026-12-25-648` dated line).
     not_settled: 'A nominee was found to have taken part in a fraud. Who is to be paid is not settled yet.',
     nobody_left: 'No nominee is left who can be paid.',
     successor_paid: 'A trustee agreed to pay a person who proved succession.',

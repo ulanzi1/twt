@@ -1700,9 +1700,9 @@ describe.skipIf(!hasDatabase)('public Sahyog Vivran route (:5433)', { timeout: 3
           expect(lines.rowCount).toBe(0);
           const { drive } = res.json() as { drive: Record<string, unknown> };
           // The two facts that name the drive differ by construction; everything else must be equal.
-          const { poolCanonicalIdentifier: _id, closedAt: _at, ...rest } = drive;
           expect(res.body).not.toMatch(/appeal|revers|disposition/i);
-          return rest;
+          expect(Object.keys(drive)).toEqual(expect.arrayContaining(['poolCanonicalIdentifier', 'closedAt']));
+          return { ...drive, poolCanonicalIdentifier: '(differs)', closedAt: '(differs)' };
         };
         const won = await answer({ stage: 2, category: 'procedural_correction' });
         const plain = await answer();

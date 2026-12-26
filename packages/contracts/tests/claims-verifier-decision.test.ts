@@ -58,13 +58,16 @@ describe('outcome↔reason-code compatibility (AC8)', () => {
     // Story 6.20 (D14) — the `-239` refusal on suspicion is a DENY-only code.
     // Story 6.39 (DL9 (a)) — so is `fee_paid_after_death` (the joining fee was paid after the date of death).
     // Story 6.39b (DL8) — and `died_within_joining_wait` (the member died within the joining wait).
+    // Story 6.39c (DL6) — and `lapsed_before_death` (the membership had lapsed before the death).
     expect(reasonCodesForOutcome('denied').sort()).toEqual(
-      ['concealment_flag_uphold', 'died_within_joining_wait', 'fee_paid_after_death', 'other', 'post_death_nominee_change'].sort(),
+      ['concealment_flag_uphold', 'died_within_joining_wait', 'fee_paid_after_death', 'lapsed_before_death', 'other', 'post_death_nominee_change'].sort(),
     );
     expect(isReasonCodeValidForOutcome('approved', 'fee_paid_after_death')).toBe(false);
     expect(isReasonCodeValidForOutcome('escalated', 'fee_paid_after_death')).toBe(false);
     expect(isReasonCodeValidForOutcome('approved', 'died_within_joining_wait')).toBe(false);
     expect(isReasonCodeValidForOutcome('escalated', 'died_within_joining_wait')).toBe(false);
+    expect(isReasonCodeValidForOutcome('approved', 'lapsed_before_death')).toBe(false);
+    expect(isReasonCodeValidForOutcome('escalated', 'lapsed_before_death')).toBe(false);
     expect(reasonCodesForOutcome('escalated').sort()).toEqual(['other', 'r9_routed_to_voting'].sort());
   });
 
@@ -75,6 +78,7 @@ describe('outcome↔reason-code compatibility (AC8)', () => {
         'concealment_flag_uphold',
         'died_within_joining_wait',
         'fee_paid_after_death',
+        'lapsed_before_death',
         'other',
         'post_death_nominee_change',
         'r5_d_natural_death',

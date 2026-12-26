@@ -166,9 +166,9 @@ describe('⭐⭐ Story 11b.17 AC2 — the member drive DETAIL meets the PUBLIC S
     );
     const detailOnly = PUBLIC_DETAIL_FIELD_IDS.filter((id) => !indexIds.has(id));
     expect(detailOnly.length).toBeGreaterThan(0);
-    // ⭐ A clear example: the contributors' names exist on the DETAIL and ⛔ nowhere on the index (⭐ Story 6.39c (AC13; `2026-12-26-656` item 11) removed the first example, the
-    // appeal lineage).
-    expect(detailOnly).toContain('contributor_name');
+    // ⭐ A clear example: the amount raised is on the DETAIL and ⛔ nowhere on the index (Story 6.39c (AC13; `2026-12-26-656` item 11) removed the first
+    // example, the appeal lineage).
+    expect(detailOnly).toContain('amount_raised_inr');
   });
 
   it('⭐⭐ EVERY public DETAIL field id has a DECLARED member counterpart — ⛔ no id may be unmapped', () => {

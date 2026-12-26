@@ -44,8 +44,7 @@ describe('Story 6.39c — the lapse exception contracts', () => {
     expect(LapseExceptionRequest.safeParse({ ...request, reason_code: schema.LAPSE_EXCEPTION_ERASED_REASON_CODE }).success).toBe(false);
     for (const key of ['lapsed_on', 'date_of_death', 'lapse_outcome']) expect(LapseExceptionRequest.safeParse({ ...request, [key]: '2026-01-01' }).success, key).toBe(false);
     expect(LapseExceptionRequest.safeParse({ ...request, reasons: '   ' }).success).toBe(false);
-    const { not_involved_confirmed: _dropped, ...without } = request;
-    expect(LapseExceptionRequest.safeParse(without).success).toBe(false);
+    expect(LapseExceptionRequest.safeParse({ ...request, not_involved_confirmed: undefined }).success).toBe(false);
   });
 
   it('after an erasure the case still parses: `erased` is a value the VIEW may carry', () => {

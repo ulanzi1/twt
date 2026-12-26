@@ -367,7 +367,14 @@ export async function listDecidedLapseCases(
   const page = rows.slice(0, limit);
   const last = page.at(-1);
   return {
-    items: page.map(({ at: _at, ...row }) => row),
+    items: page.map((row) => ({
+      exceptionId: row.exceptionId,
+      claimCaseId: row.claimCaseId,
+      deceasedMemberId: row.deceasedMemberId,
+      decision: row.decision,
+      decidedByDisplay: row.decidedByDisplay,
+      decidedAt: row.decidedAt,
+    })),
     next: rows.length > limit && last ? { at: last.at, id: last.exceptionId } : null,
   };
 }

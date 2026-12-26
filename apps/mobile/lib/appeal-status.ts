@@ -21,7 +21,7 @@ export interface MemberAppealStatus {
    *  fee ⛔ paid before the death, or for a death within the joining wait; ⭐ Story 6.39c (`2026-12-26-656` W1 B) — or for a membership that
    *  had lapsed before the death, over or within 90 days before it; `null` for every other refusal. */
   refusal_reason: 'not_a_member_when_died' | 'not_through_joining_wait' | 'membership_had_lapsed' | 'membership_had_lapsed_within_90' | null
-  /** ⭐ `2026-12-26-669` — a trustee sent the lapse check back and the claim is ⛔ approved or refused yet. */
+  /** ⭐ `2026-12-26-669`, `2026-12-27-672` — the appeal was won but the claim is ⛔ good news yet: a lapse check was sent back, or a lapse still stands. */
   being_reviewed_again: boolean
 }
 
@@ -84,7 +84,7 @@ export function deriveAppealView(status: MemberAppealStatus): AppealView {
   // ⭐ Story 6.39c (AC9; `2026-12-26-656` item 14) — the family WON its one appeal and the claim was then refused again, for any reason: ⛔ "Good news", but the
   // words of a final no with the outside-remedy line. A claim closed since (for no response, or because the death was already paid) shows neither.
   const refusedAgain = status.appeal_status === 'reversed' && status.claim_state === 'denied' && notClosed
-  // ⭐ `-669` — a check sent back marks the appeal `reversed` with the claim ⛔ approved: the review line, ⛔ "Good news".
+  // ⭐ `-669`, `-672` — the appeal reads `reversed` but the claim is still being looked at: the review line, ⛔ "Good news".
   const sentBack = status.being_reviewed_again && notClosed
   const showReversed = status.appeal_status === 'reversed' && status.claim_state !== 'denied' && status.claim_state !== 'closed' && notClosed && !sentBack
   // A closure is ⛔ an exhausted appeal: the family files again through the helpline (the re-file state), ⛔ appeals.

@@ -104,7 +104,7 @@ describe('deriveAppealView (AC7)', () => {
     expect(v.showExhausted).toBe(false)
   })
 
-  it('⭐ `-669` — a lapse check sent back reads as being looked at, ⛔ "Good news": the appeal says `reversed` but nothing is decided', () => {
+  it('⭐ `-669`, `-672` — a claim still being looked at after a won appeal reads so, ⛔ "Good news": the appeal says `reversed` but nothing is decided', () => {
     for (const claim_state of ['reversed', 'verifier_approved', 'state_trustee_freeze']) {
       const v = deriveAppealView({ ...base, claim_state, appeal_status: 'reversed', current_stage: '1', being_reviewed_again: true })
       expect([v.showReversed, v.statusKey, v.showExhausted, v.showFileAffordance], claim_state).toEqual([false, 'appeal.status_stage1', false, false])

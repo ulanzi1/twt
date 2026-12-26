@@ -28,7 +28,7 @@ import {
   commitCycleFreeze,
   decideEscalatedClosure,
   decideLapseException,
-  isSentBackAndUndecided,
+  isWonAppealStillUnderReview,
   escalateClaim,
   escalateStaffCase,
   finalizeR9Outcome,
@@ -894,8 +894,7 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
   it('`-669` — a sent-back claim is "being looked at" short of the final vote, whatever a trustee answers since; ⛔ once voted; ⛔ a claim never sent back', async () => {
     const at = await office();
     const c = await appealed('lapsed_within_90_days', { at });
-    const other = await spent('lapsed_within_90_days', { at });
-    const looked = (claim: Ctx, currentState: string) => isSentBackAndUndecided(claim.tx, claim.pid, { claimCaseId: claim.cid, currentState });
+    const looked = (claim: Ctx, currentState: string) => isWonAppealStillUnderReview(claim.tx, claim.pid, { claimCaseId: claim.cid, deceasedMemberId: toMemberId(claim.mid), currentState });
     await decide(c, 'check_again');
     for (const s of ['reversed', 'verifier_approved', 'state_trustee_freeze']) expect(await looked(c, s), s).toBe(true);
     for (const s of ['state_trustee_approved', 'approved', 'denied', 'closed']) expect(await looked(c, s), s).toBe(false);
@@ -904,7 +903,32 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
     expect(await looked(c, await state(c)), 'allowed, not yet voted').toBe(true);
     await vote(c);
     expect(await looked(c, await state(c))).toBe(false);
-    expect(await looked(other, 'reversed'), 'a won appeal that was never sent back').toBe(false);
+  });
+
+  it('`-672` — a lapse found after a won appeal reads as "being looked at" until an exception excuses it; ⛔ a claim with no lapse', async () => {
+    const at = await office();
+    const looked = async (c: Ctx) => isWonAppealStillUnderReview(c.tx, c.pid, { claimCaseId: c.cid, deceasedMemberId: toMemberId(c.mid), currentState: await state(c) });
+    // Nothing found yet: the won appeal is good news.
+    const c = await spent('not_lapsed', { at });
+    expect(await looked(c)).toBe(false);
+    await check(c, 'lapsed_within_90_days');
+    expect(await looked(c), 'a trustee has not decided').toBe(true);
+    await reReviewed(c);
+    expect(await looked(c), 'a stale check still says lapsed').toBe(true);
+    await check(c, 'lapsed_within_90_days');
+    await undone(c, async () => {
+      await decide(c, 'refused');
+      expect(await looked(c), 'refused, the final vote yet to act').toBe(true);
+      await vote(c, 'lapsed_before_death');
+      expect(await looked(c), 'refused for good').toBe(false);
+    });
+    await decide(c, 'allowed');
+    expect(await looked(c), 'excused').toBe(false);
+    const over = await spent('lapsed_over_90_days', { at });
+    expect(await looked(over)).toBe(true);
+    // An appeal that is still open is ⛔ a won one.
+    const open = await appealed('lapsed_within_90_days', { at });
+    expect(await isWonAppealStillUnderReview(open.tx, open.pid, { claimCaseId: open.cid, deceasedMemberId: toMemberId(open.mid), currentState: 'reversed' })).toBe(false);
   });
 
   // ── AC10 — the lists ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────

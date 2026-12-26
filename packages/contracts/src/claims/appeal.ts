@@ -340,8 +340,8 @@ export const MemberAppealStatusResponse = z
       .enum(['not_a_member_when_died', 'not_through_joining_wait', 'membership_had_lapsed', 'membership_had_lapsed_within_90'])
       .nullable(),
     /**
-     * ⭐ `2026-12-26-669` — a trustee sent the lapse check back and the claim is ⛔ approved or refused yet: the card shows the review line, ⛔ the won-appeal line, although
-     * the appeal reads `reversed`.
+     * ⭐ `2026-12-26-669`, `2026-12-27-672` — the appeal reads `reversed` but the claim is ⛔ good news yet (a lapse check was sent back, or a lapse still stands
+     * against the claim): the card shows the review line, ⛔ the won-appeal line.
      */
     being_reviewed_again: z.boolean(),
   })

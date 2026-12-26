@@ -411,7 +411,7 @@ export function createAppealHandlers(deps: AppDeps) {
                   ? ('membership_had_lapsed_within_90' as const)
                   : ('membership_had_lapsed' as const)
                 : null;
-        const beingReviewedAgain = await claim.isSentBackAndUndecided(tx.tx, pariwarId, claimRow);
+        const beingReviewedAgain = await claim.isWonAppealStillUnderReview(tx.tx, pariwarId, claimRow);
         ok = true;
         void reply.status(200);
         return {

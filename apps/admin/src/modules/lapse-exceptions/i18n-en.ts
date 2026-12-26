@@ -9,7 +9,7 @@ export const lapseExceptionsEn = {
   missingPariwar: 'Missing Pariwar in route — cannot load the page.',
   loading: 'Loading…',
   loadError: 'The list could not be loaded. Reload the page.',
-  // Drafted by the code review; ⛔ yet approved by BigDev word for word.
+  // Approved by BigDev word for word (`2026-12-27-672`).
   listRefreshFailed: 'This list could not be reloaded, so what is shown may be old.',
   listRetry: 'Reload the list',
   noAccess: 'Only a Trustee Panel member of this Pariwar can open this page.',
@@ -129,7 +129,7 @@ export const lapseExceptionsEn = {
     refused: 'The refusal is recorded.',
     check_again: 'The membership check is sent back to the District Admin.',
     replayed: 'This decision was already recorded.',
-    // Drafted by the code review; ⛔ yet approved by BigDev word for word.
+    // Approved by BigDev word for word (`2026-12-27-672`).
     closed: 'The decision is recorded. The claim is closed, because this death was already paid.',
   },
   errors: {

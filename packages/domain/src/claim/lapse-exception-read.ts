@@ -101,22 +101,35 @@ export async function isLapseRecheckPending(db: Db, pariwarId: PariwarId, claimC
 }
 
 /**
- * ⭐ `2026-12-26-669` — a trustee sent this claim's check back and the claim stands short of the final vote: the family's card says it is being looked at, ⛔
- * "Good news" (DL8 marks the appeal `reversed`, but the claim is not approved). It stays so UNTIL the claim is approved (or refused), whatever a trustee has
- * answered since. The words themselves are asked of the Panel (the `6-41` note, Q4).
+ * ⭐ `2026-12-26-669`, widened by `2026-12-27-672` — the family WON its appeal and the claim, short of the final vote, is ⛔ good news yet: the card says it is
+ * being looked at (DL8 and the ordinary reviewers mark the appeal `reversed`; nothing is approved). Two cases:
+ *   · a trustee sent this claim's check back — until the claim is approved or refused, whatever was answered since;
+ *   · the live check says the membership had lapsed and no allowed exception excuses it (within 90 days or over; a stale check too) — so the family is
+ *     ⛔ told "Good news" while a trustee decides, or after a "no" the final vote has yet to act on. An allowed exception (within 90 days only: over 90 none
+ *     is possible) brings "Good news" back.
+ * The words themselves are asked of the Panel (the `6-41` note, Q4).
  */
-export async function isSentBackAndUndecided(
+export async function isWonAppealStillUnderReview(
   db: Db,
   pariwarId: PariwarId,
-  claim: { readonly claimCaseId: ClaimId; readonly currentState: string },
+  claim: { readonly claimCaseId: ClaimId; readonly deceasedMemberId: MemberId; readonly currentState: string },
 ): Promise<boolean> {
   if (!(LAPSE_AFTER_APPEAL_STATES as readonly string[]).includes(claim.currentState)) return false;
-  const [row] = await db
+  const [appeal] = await db
+    .select({ status: claimAppeals.status })
+    .from(claimAppeals)
+    .where(and(eq(claimAppeals.pariwarId, pariwarId), eq(claimAppeals.claimCaseId, claim.claimCaseId)))
+    .limit(1);
+  if (appeal?.status !== 'reversed') return false;
+  const [sentBack] = await db
     .select({ id: claimLapseExceptions.exceptionId })
     .from(claimLapseExceptions)
     .where(and(eq(claimLapseExceptions.pariwarId, pariwarId), eq(claimLapseExceptions.claimCaseId, claim.claimCaseId), eq(claimLapseExceptions.decision, 'check_again')))
     .limit(1);
-  return row !== undefined;
+  if (sentBack !== undefined) return true;
+  const facts = await readMembershipCheckFacts(db, pariwarId, claim.claimCaseId, claim.deceasedMemberId);
+  const lapse = facts.liveCheck?.lapseOutcome;
+  return lapse === 'lapsed_over_90_days' || (lapse === 'lapsed_within_90_days' && !facts.lapseExceptionAllowed);
 }
 
 /** S17 — the final vote may not refuse a claim for the lapse while the check is one a trustee sent back. @throws LapseRecheckPendingError */

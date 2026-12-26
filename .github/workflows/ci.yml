@@ -5,6 +5,12 @@ name: CI
 # `.decision-log.md` (pii-scrape), `friction-budget.md` (friction-budget) and `docs/launch-gate-inventory/`
 # (dlt-typed-variables), which re-include the run. Order matters: a later pattern overrides an earlier one.
 # ⚠ Keep this list and the hook's GATE_INPUTS / DOCS in lockstep — when a new gate starts reading a doc, add it to BOTH.
+#
+# TEXT-ONLY changes (BigDev 2026-12-26) — a change to nothing but text that includes one of those gate-read files starts this
+# workflow, but only `changes` and the three gates that read them run; every other job is skipped. 17 of the 40 newest runs on
+# `main` were such changes, each a full run. How: `changes` decides (scripts/ci-changes.sh), `install` is skipped, and every
+# job that needs `install` is skipped with it. ⚠ A NEW job must `needs: install` — unless it reads one of those text files, then
+# `needs: changes`. `scripts/ci-wiring/` pins this and the test shards below.
 on:
   pull_request:
     branches:
@@ -43,10 +49,31 @@ env:
   TURBO_TELEMETRY_DISABLED: 1
 
 jobs:
+  changes:
+    name: changes (is this change text only?)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the last successful run on this branch
+    outputs:
+      text_only: ${{ steps.classify.outputs.text_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # a pull request's merge commit AND its base
+      - id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-changes.sh >> "$GITHUB_OUTPUT"
+
   install:
     name: install
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    needs: changes
+    # Skipped on a text-only change, and with it every job that needs it.
+    if: needs.changes.outputs.text_only != 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -58,6 +85,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - run: pnpm ci-wiring:test
 
   lint:
     name: lint
@@ -96,7 +124,7 @@ jobs:
       - run: pnpm turbo run typecheck
 
   test:
-    name: test
+    name: test (${{ matrix.shard }})
     runs-on: ubuntu-latest
     # 20 (was 10, BigDev 2026-10-12): the suite runs 6.5–10 min and was cancelled at the limit on main and on PRs
     # #275 / #278 with every task green — the integration-tests job's 20 is the precedent.
@@ -105,7 +133,24 @@ jobs:
     # run-to-run, this job's time has GROWN since the last raise (6.5–10 min → 11.8–17.6 min). 30 is 1.7× the longest run seen.
     # ⚠ A cap cancels a PASSING job as readily as a failing one: a cancelled run is not a red run.
     timeout-minutes: 30
-    needs: [install, build]
+    # `needs: install` only (was [install, build]): nothing is handed over from `build` — every turbo task here was a cache miss —
+    # so waiting for it only added its ~4 minutes.
+    needs: install
+    # SPLIT (BigDev 2026-12-26): one job took 16–24 min. The heaviest packages get a runner each and `rest` is everything they do
+    # NOT name, by exclusion, so a new package is tested without touching this list. ⚠ Naming a package in a shard means
+    # excluding it from `rest` — scripts/ci-wiring/ fails if the two disagree.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: api
+            filters: --filter=@twt/api
+          - shard: domain
+            filters: --filter=@twt/domain
+          - shard: jobs + contracts
+            filters: --filter=@twt/jobs --filter=@twt/contracts
+          - shard: rest
+            filters: --filter=!@twt/api --filter=!@twt/domain --filter=!@twt/jobs --filter=!@twt/contracts
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -126,7 +171,7 @@ jobs:
       # same reason (real CPU share per package instead of cascading timeouts); this job never got
       # the same cap. [Review][Patch] Discovered when Story 10.12's PR CI hit this twice in a row on
       # two unrelated files (tests/db.test.ts, then tests/unit/contribution-note-render.test.ts).
-      - run: pnpm turbo run test --concurrency=4
+      - run: pnpm turbo run test --concurrency=4 ${{ matrix.filters }}
 
   build:
     name: build
@@ -306,7 +351,7 @@ jobs:
     name: pii-scrape (FR-74 Public-vs-Private matrix gate)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: install
+    needs: changes # reads a text file, so it runs on a text-only change too
     # FR-74 PII scrape gate (Story 1.16b): consumes the Public-vs-Private
     # visibility matrix (packages/contracts/public-pages/public-vs-private-matrix.yaml)
     # and runs the 4 tier-leak rules + naked-PII detector against available render
@@ -338,7 +383,7 @@ jobs:
     name: friction-budget (UX-DR3 friction-as-budget gate)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: install
+    needs: changes # reads a text file, so it runs on a text-only change too
     # Repo-global friction-budget gate (Story 1.16a): friction-budget.yaml metric
     # ceilings (bundle bytes + page-weight, baseline-of-record) + friction-budget.md
     # named-payer declaration ledger. Architecture Principle #8 (line 294) + §4.11.1
@@ -1077,7 +1122,7 @@ jobs:
     name: dlt-typed-variables (every SMS template variable is typed for TRAI)
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: install
+    needs: changes # reads a text file, so it runs on a text-only change too
     # Story 6.34 AC6 (TV7; `2026-10-12-322` C2): ⛔ a braced typed tag in registered text (the sheets' template rows,
     # the registry files' code lines); the marker, its identifier DLT_VAR and the template-id key prefix only in the
     # shape-tested registries (scripts/dlt-typed-variables/lib.ts REGISTRY_FILES). Line scan of the TRACKED
@@ -1188,7 +1233,7 @@ jobs:
       - run: pnpm --filter @twt/channels test:determinism
 
   integration-tests:
-    name: integration-tests (RLS + multi-tenant + events_log)
+    name: integration-tests (RLS + multi-tenant + events_log — ${{ matrix.shard }})
     runs-on: ubuntu-latest
     # 20 → 30 (BigDev 2026-10-24): PR #300 ran 19m48s; PR #301 was cancelled at 20m19s with every finished package green.
     # 30 → 45 (2026-11-23): run 45197309422 (PR #342) — the `Run integration tests` step PASSED in 29m20s and the job was
@@ -1197,6 +1242,26 @@ jobs:
     # the ratio the 20 → 30 step used. ⚠ A cap cancels a PASSING job as readily as a failing one: a cancelled run is not a red run.
     timeout-minutes: 45
     needs: install
+    # SPLIT (BigDev 2026-12-26): one job took 29–37 min, @twt/api alone 11–14 of them. Each shard has its OWN Postgres container,
+    # so shards cannot disturb each other's rows; inside a shard the packages still run one at a time (the ⚠ note at the run
+    # step). `--shard=n/m` is vitest's own split of the test files. ⚠ scripts/ci-wiring/ fails if a package with DB-gated specs
+    # is in no shard, or a split package's parts do not add up to the whole.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: domain
+            filters: --filter=@twt/domain
+          - shard: api 1 of 2
+            filters: --filter=@twt/api
+            args: -- --shard=1/2
+          - shard: api 2 of 2
+            filters: --filter=@twt/api
+            args: -- --shard=2/2
+          - shard: jobs
+            filters: --filter=@twt/jobs
+          - shard: services
+            filters: --filter=@twt/events --filter=@twt/queue --filter=@twt/niyamavali-engine --filter=@twt/validity-service --filter=@twt/channels --filter=@twt/public
     # Live-DB integration tests: events_log RLS policy regression +
     # cross-Pariwar adversarial leak test (Story 1.6) + events_log
     # append/replay/append-only (Story 1.3). Story 1.6 commits this Postgres 16
@@ -1252,8 +1317,8 @@ jobs:
         # harness). @twt/channels joined at Story 5.1 (the dispatch audit-lines spec:
         # real writeAuditEntry dispatch + per-channel HMAC-not-raw-PII hash).
         #
-        # ⚠ `--concurrency=1` IS LOAD-BEARING, NOT A PERFORMANCE KNOB. All eight filtered packages
-        # share ONE Postgres service container. Turbo's default (10) runs them simultaneously, and
+        # ⚠ `--concurrency=1` IS LOAD-BEARING, NOT A PERFORMANCE KNOB. All the packages of one shard
+        # share ONE Postgres service container (until 2026-12-26 all nine shared one). Turbo's default (10) runs them simultaneously, and
         # several of them (@twt/domain, @twt/api, @twt/channels, @twt/validity-service, @twt/jobs)
         # write to the ONE global `audit_log_entries` chain via writeAuditEntry. That defeats
         # apps/jobs/vitest.config.ts's `fileParallelism: false` from OUTSIDE the package: it
@@ -1264,7 +1329,7 @@ jobs:
         # `scripts/ci-local.sh:74` has carried this cap since the Epic-7 oversubscription fix; it was
         # never mirrored here, so the local pre-push mirror could not reproduce the failure. Keep the
         # two invocations in sync — a cap of 4 is NOT equivalent, it merely lowers the failure rate.
-        run: pnpm turbo run test --concurrency=1 --filter=@twt/domain --filter=@twt/events --filter=@twt/jobs --filter=@twt/api --filter=@twt/queue --filter=@twt/niyamavali-engine --filter=@twt/validity-service --filter=@twt/channels --filter=@twt/public
+        run: pnpm turbo run test --concurrency=1 ${{ matrix.filters }} ${{ matrix.args }}
 
   a11y-axe:
     name: a11y-axe (axe-core over every rendered public page — Story 11b.8)

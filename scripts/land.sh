@@ -18,6 +18,8 @@
 #   2  `ci.yml`'s newest pull_request run for the PR head SHA is completed, `success`, with every job success or skipped.
 #      When that SHA has NO run at all, the change must be docs-only — the same rule as `.githooks/pre-push` and the `paths`
 #      filter at the top of `.github/workflows/ci.yml` (keep the three in lockstep): CI skips a docs-only change by design.
+#      A SKIPPED job is accepted only when the PR changes nothing but text (scripts/ci-text-only.sh, the rule ci.yml's
+#      `changes` job uses): on such a change ci.yml runs only the gates that read text files. On code, a skip is a failure.
 #   3  origin/main is an ancestor of the tip — a clean fast-forward (main requires linear history; no rebase, no merge commit)
 #   4  no `ci.yml` run is in progress on main. ci.yml's concurrency group cancels an in-progress run for the same ref when a
 #      newer push arrives, so landing now would throw away the previous landing's evidence. Wait for it to finish.
@@ -30,6 +32,7 @@
 
 WORKFLOW=ci.yml
 BASE=main
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" # before any cd: the path may be relative
 # the docs-only rule — IDENTICAL to DOCS / GATE_INPUTS in .githooks/pre-push
 DOCS_RE='(\.md$|^_bmad-output/|^docs/)'
 GATE_INPUTS_RE='^(\.decision-log\.md|friction-budget\.md|docs/launch-gate-inventory/.*)$'
@@ -49,9 +52,9 @@ pr_info() { # PR -> "STATE<TAB>BASE<TAB>TIP<TAB>HEADREF"
 ci_run_for() { # TIP -> id of the newest pull_request run of ci.yml at exactly that SHA, or nothing
   gh run list --workflow "$WORKFLOW" --commit "$1" --event pull_request --limit 1 --json databaseId --jq '.[0].databaseId // empty'
 }
-run_summary() { # RUN ID -> "STATUS<TAB>CONCLUSION<TAB>HEADSHA<TAB>OK<TAB>TOTAL"  (OK = jobs that are success or skipped)
+run_summary() { # RUN ID -> "STATUS<TAB>CONCLUSION<TAB>HEADSHA<TAB>OK<TAB>TOTAL<TAB>SKIPPED"  (OK = jobs that are success or skipped)
   gh run view "$1" --json status,conclusion,headSha,jobs \
-    --jq '[.status,.conclusion,.headSha,([.jobs[]|select(.conclusion=="success" or .conclusion=="skipped")]|length),(.jobs|length)]|@tsv'
+    --jq '[.status,.conclusion,.headSha,([.jobs[]|select(.conclusion=="success" or .conclusion=="skipped")]|length),(.jobs|length),([.jobs[]|select(.conclusion=="skipped")]|length)]|@tsv'
 }
 main_runs_in_progress() { # -> how many ci.yml runs on main are not completed
   gh run list --workflow "$WORKFLOW" --branch "$BASE" --limit 10 --json status --jq '[.[]|select(.status!="completed")]|length'
@@ -60,6 +63,13 @@ main_runs_in_progress() { # -> how many ci.yml runs on main are not completed
 main_last_finished() { # -> "ID<TAB>CONCLUSION<TAB>HEADSHA" of the newest ci.yml run on main that has finished, or nothing
   gh run list --workflow "$WORKFLOW" --branch "$BASE" --limit 10 --json databaseId,status,conclusion,headSha \
     --jq '([.[]|select(.status=="completed")][0] // empty)|[.databaseId,.conclusion,.headSha]|@tsv'
+}
+
+text_only() { # TIP -> 0 if the PR changes nothing but text, by the same rule as ci.yml's `changes` job
+  local base files
+  base=$(git merge-base "origin/$BASE" "$1") || return 1
+  files=$(git diff --name-only --no-renames "$base" "$1") || return 1
+  [ "$(printf '%s\n' "$files" | bash "$HERE/ci-text-only.sh")" = true ]
 }
 
 docs_only() { # TIP -> 0 if every file the PR changes vs main is documentation (and none is a file a gate reads)
@@ -103,12 +113,14 @@ main() {
   else fail "the PR is $state and targets $base (need OPEN, targeting $BASE)"; fi
 
   # 2 — the CI run at exactly this tip
-  local run st concl sha ok total
+  local run st concl sha ok total skipped
   run=$(ci_run_for "$tip" || true)
   if [ -n "$run" ]; then
-    IFS=$'\t' read -r st concl sha ok total <<< "$(run_summary "$run")"
+    IFS=$'\t' read -r st concl sha ok total skipped <<< "$(run_summary "$run")"
     if [ "$st" = completed ] && [ "$concl" = success ] && [ "$sha" = "$tip" ] && [ "${total:-0}" -gt 0 ] && [ "$ok" = "$total" ]; then
-      pass "$WORKFLOW run $run: success, $ok/$total jobs, on exactly ${tip:0:8}"
+      if [ "${skipped:-0}" = 0 ]; then pass "$WORKFLOW run $run: success, $ok/$total jobs, on exactly ${tip:0:8}"
+      elif text_only "$tip"; then pass "$WORKFLOW run $run: success, $((ok - skipped)) jobs run and $skipped skipped (the change is text only), on exactly ${tip:0:8}"
+      else fail "$WORKFLOW run $run: success, but $skipped of $total jobs were SKIPPED and the change is not text only — the code was not tested"; fi
     else
       fail "$WORKFLOW run $run: status=$st conclusion=$concl head=${sha:0:8} jobs ok ${ok:-?}/${total:-?} (need completed, success, head ${tip:0:8}, every job ok)"
     fi

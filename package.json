@@ -83,6 +83,7 @@
     "partner-boundary:test": "vitest run scripts/partner-boundary-invariant",
     "seed:tc": "tsx scripts/seed-placeholder-tc.ts",
     "provision:admin": "tsx scripts/provision-admin.ts",
+    "ci-wiring:test": "vitest run scripts/ci-wiring",
     "ci:local": "bash scripts/ci-local.sh"
   },
   "devDependencies": {

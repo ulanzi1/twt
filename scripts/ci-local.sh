@@ -2,6 +2,10 @@
 #
 # ci-local.sh — local mirror of .github/workflows/ci.yml
 #
+# ⭐ 2026-12-26: ci.yml now SPLITS `test` and `integration-tests` into shards and adds `changes` (which skips jobs on a text-only
+# change). Here each stays ONE run over the same packages: one machine, one database. `ci-wiring` (a step of ci.yml's `install`
+# job) checks that the shards still cover everything this file runs. The job counts below predate the split.
+#
 # Runs every CI job that needs no external service (41 jobs), plus the two live-DB jobs
 # `integration-tests` and `a11y-axe` (43 in all) when DATABASE_URL is set — every ci.yml job but `install`
 # (44 jobs at Story 11b.8; `pnpm install` is a precondition here, ⛔ a job). ⚠ The header said "18 jobs … the 19th"
@@ -41,6 +45,7 @@ run() {
 }
 
 # ── static jobs (no external services) ────────────────────────────────────────
+run "ci-wiring"             "pnpm ci-wiring:test"
 run "lint"                  "pnpm turbo run lint"
 run "typecheck"             "pnpm turbo run typecheck"
 run "build"                 "pnpm turbo run build"

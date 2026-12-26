@@ -88,6 +88,13 @@ case_ "S12 no run, docs-only change: REAL landing"                    0 tip   "$
 case_ "S13 no run, but the change is code"                            1 base  "$W" "$CODE" "$(PI OPEN "$CODE")" "" "" 0
 case_ "S14 no run, docs-only but touches a gate-input file"           1 base  "$W" "$GATE" "$(PI OPEN "$GATE")" "" "" 0
 
+# a run with SKIPPED jobs (ci.yml runs only the text gates on a text-only change): fine for text, never for code
+SKIPSUM() { printf 'completed\tsuccess\t%s\t52\t52\t48' "$1"; }
+case_ "S24 48 of 52 jobs skipped, text-only change: lands"            0 tip   "$W" "$GATE" "$(PI OPEN "$GATE")" 101 "$(SKIPSUM "$GATE")" 0
+said "4 jobs run and 48 skipped (the change is text only)" "how many ran and how many were skipped"
+case_ "S25 48 of 52 jobs skipped, but the change is CODE: refused"    1 base  "$W" "$CODE" "$(PI OPEN "$CODE")" 101 "$(SKIPSUM "$CODE")" 0
+said "the code was not tested" "that the code was not tested"
+
 # S15: the tip exists only on refs/pull/7/head — a fresh file:// clone does not have it, so land.sh must fetch it
 git clone -q "file://$T/remote.git" "$T/work2" 2> /dev/null
 if git -C "$T/work2" cat-file -e "$PRONLY^{commit}" 2> /dev/null; then echo "  !! SETUP PROBLEM: work2 already has the tip, S15 would prove nothing"; failn=$((failn + 1)); fi

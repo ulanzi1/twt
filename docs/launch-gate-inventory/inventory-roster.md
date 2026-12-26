@@ -1551,6 +1551,7 @@ observes these.
     The open item `3.14a-D2` named above is taken by row `6-39c` (a line under the validity panel).
   - **2026-12-26 — Story 6.39c BUILT on its branch, row `review` (⛔ landed).** Leg **(h)** stays ⏳ OPEN: everything named in the line above still waits (the landing, a trustee's own account, the appeal flow `cleared`, step-up codes delivered, Row 34). Added to the open items the flip must not walk past: `6.39c-D3` (the helpline's words), `6.39c-D5` (the dead
     member's account after a second refusal), `6.39c-D7` (the claim-appeal screen has no address in the admin app; ⛔ the trustees' page).
+    **Added the same day ([`-662`](../../.decision-log.md#decision-2026-12-26-662), author-commit):** row `6-16a-claim-appeal-screen-staff-can-use` is `done` before the appeal flow is `cleared` in any Pariwar, so leg (h)'s "appeal flow `cleared`" waits for it too.
 
 ### Row 60 — `joining-wait-claim-check`
 

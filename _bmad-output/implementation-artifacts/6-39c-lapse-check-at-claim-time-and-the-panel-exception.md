@@ -619,6 +619,7 @@ back. The family's card has the Panel's two lines. The public page no longer say
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-26 | v2.2 | `6.39c-D7` is owned by the new row `6-16a` (`2026-12-26-662`, committed alone). ⛔ Code. |
 | 2026-12-26 | v2.1 | BigDev approved the trustee page's words with one change ("Ask them another way: …"); changed in the code, seen by tests only. `6.39c-D7` made exact. |
 | 2026-12-26 | v2.0 | BUILT (`bmad-dev-story 6.39c`), row `review`. Rebased onto `305baea30` first. Migrations `0257`–`0260`; key `claim.decide_lapse_exception` (catalog 80); AC13 in its own commit. 56 mutants RED. Browser pass (headless Chromium) and emulator pass (Hindi and English) done. Two older faults found and deferred (`6.39c-D7`, `-D8`). The trustee page's own words wait for BigDev. ⛔ Reviewed, ⛔ pushed. |
 | 2026-12-26 | v1.6 | Task 0.4 done: row `6-39d` minted for Q6 A (`2026-12-26-657`, committed alone); roster Row 59 leg (h) made exact, leg (i) added; `3.17a-D1` and `3.14a-D2` marked in progress. |

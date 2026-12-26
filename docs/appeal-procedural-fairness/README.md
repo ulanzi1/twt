@@ -73,6 +73,8 @@ identifying reviewer name would leak PII / encrypted content and expose reviewer
   a `superseded-YYYY-MM-DD.md` snapshot, the Story 0.4 discipline) → THEN, per Pariwar, an authorized operator
   sets `legal_review_status = 'cleared'`. The flip is the go-live action, tracked separately from
   implementation completion.
+- **⚠ One condition of our own, besides counsel's (2026-12-26, author-commit [`-662`](../../.decision-log.md#decision-2026-12-26-662)):** the staff screen must work first. Story 6.16's screen has no address in the admin app and cannot ask for the step-up code
+  that closing the Stage 2 vote and deciding Stage 3 need. Row `6-16a-claim-appeal-screen-staff-can-use` is `done` before any Pariwar is set to `cleared`. (An appeal about a lapse has its own page, Story 6.39c.)
 
 ## 4. Counsel-review items (MUST be resolved before go-live)
 

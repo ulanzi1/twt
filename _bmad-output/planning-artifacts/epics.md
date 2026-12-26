@@ -3387,6 +3387,17 @@ So that procedural fairness is enforced and reversed claims are publicly transpa
 
 ---
 
+### Story 6.16a: Staff Can Open and Decide a Family's Appeal in the Admin App `[SURFACE]`
+
+> ⚠ **Added 2026-12-26** — row `6-16a-claim-appeal-screen-staff-can-use` (`backlog`) minted by author-commit [`-662`](../../.decision-log.md#decision-2026-12-26-662), from Story 6.39c's browser pass (`6.39c-D7`). A stub — `bmad-create-story` writes it. ⛔ Who decides each step changes. It is `done` before the appeal flow is `cleared` in any Pariwar.
+
+As a District Admin or Pariwar Admin, I want to find a waiting appeal, open it and decide my step in the admin app, so that a family that asks for a review gets an answer.
+
+**To settle at create-story:** the address and the menu link, and who sees them; one list for both offices (a District Admin's is by district; the Trustee worklist's read is for the whole Pariwar); the step-up code for closing the Stage 2 vote and deciding Stage 3 (the trustees' page of Story 6.39c is a model); choosing panel members by name; an
+appeal only a trustee decides stays off the list (S13 shows if its claim is opened); counsel's open question on Stages 2 and 3 (`docs/appeal-procedural-fairness/README.md` §4 item 1).
+
+---
+
 ### Story 6.17: Block-Dimension Ground-Inspection Gate `[SURFACE]`
 
 > ⚠ **Minted by Story 1.18 Task 1 (Decision `2026-08-12-102`), governance-first.** `epic-6-retrospective`

@@ -17503,3 +17503,5 @@ closure criterion of Row 81.
   `accessibilityLabel` and no `accessible`, so a screen reader is ⛔ told it is loading (checklist family 13 (a); from Story 13.7, whose
   comment says the wait is named). The fix is one word and a test assertion. Trigger: the next change to that file.
 
+*(2026-12-26, 13.7a-CR-W1)* **CLOSED** — fixed on PR #423 (BigDev: *"yes, add it to the PR"*), `c5a77ae74`, with a test leg that goes red without it. Not heard on a device.
+

@@ -197,12 +197,12 @@ Three layers, in parallel, by reading only: no test was run and no file was chan
 first review (`d9db53db1`, `04b7c34a3`), which had not been reviewed. Both list readers and the lower-case change in `sahyogVivran` were found
 correct; AC 1-6 and AC 8 (Task 4's list) are met at the tip; P1-P6 and W1 are resolved. No decision is needed. Six patches, three deferred, fifteen dismissed.
 
-- [ ] [Review][Patch] **11b.23-CR2-P1 · Medium · Task 5.3** — Rebase, re-letter, and run the full checks on the rebased tip. `origin/main` is at `b36f5c8fe` (6.22c), 45 commits past this branch's base. A trial merge conflicts only in `sprint-status.yaml`; the code merges cleanly. Ledger letter `2026-12-26aw` is now used by both this branch (`0935bc728`) and 6.22c, so this branch's entry needs a new letter. The runtime change `04b7c34a3` has had no full run (the 4,744-test run was on `d9db53db1`), and the other packages' suites, the live suites outside the API and `a11y-axe` have not been run since the build. [_bmad-output/implementation-artifacts/sprint-status.yaml]
-- [ ] [Review][Patch] **11b.23-CR2-P2 · Medium · checklist family 13 (d), AC 9** — The members' app row has no automated test with a nominee name. `apps/mobile/tests/unit/drive-list-render.test.ts` never renders one, so the line *"{district} · Nominee: {name}"* and the spoken label that carries it rest on the one emulator pass. This story is what makes that line reachable on real data. Add a leg with a name (the line and the row's `accessibilityLabel` include it) and one without (district only). "What will look different" says render tests already cover rows with names; that is true of the public site only, so correct the sentence. [apps/mobile/components/drive-list/MemberDriveList.tsx:571, apps/mobile/tests/unit/drive-list-render.test.ts]
-- [ ] [Review][Patch] **11b.23-CR2-P3 · Low · AC 5 side effect** — Nothing now pins the class label apart from the helper. Task 1.3 replaced the two fixtures that spelled `fieldClass: 'claim_nominee_bank'` by hand; they were the only tests that would fail if `CLAIM_NOMINEE_BANK_FIELD_CLASS` changed. Today a change to that constant moves the writer, all readers and every fixture together: every stored value becomes unreadable and every test stays green. AC 4(b) proves only that the class is not `member_kyc`. Add one assertion that the constant equals the class the schema declares for the table's columns. [apps/api/src/context.ts:201, apps/api/tests/unit/nominee-bank-field-class-fence.test.ts:31]
-- [ ] [Review][Patch] **11b.23-CR2-P4 · Low · AC 8** — Two comments are still false. (a) `member-pool/handlers.ts:528`, a sentence this branch re-worded, still says a decrypt failure is *"an external system's transient fault that self-heals on retry"*; this story is the counter-example (a wrong class fails for ever). (b) `packages/i18n/tests/sahyog-shared-dark-copy.test.ts:11` still says of `{amount}` and `{nominee_name}` *"NEITHER is on a public wire today"*, false since 11b.14 and the twin of the sentence Task 4.4 corrected. [apps/api/src/modules/member-pool/handlers.ts:528, packages/i18n/tests/sahyog-shared-dark-copy.test.ts:11]
-- [ ] [Review][Patch] **11b.23-CR2-P5 · Low · AC 6, Task 3.4** — The fence's header leaves out limits it has. It does not see: a helper imported under another name or one whose name does not start with `decrypt`; a ciphertext passed inside an object or array, or not as the first argument; `await row.x` as the argument. It checks the class only, never the Pariwar id passed with it. And it can flag correct code: a later table with a column of the same name (another `ifscCiphertext`) would be reported, and the header should say that the answer then is to narrow the fence, never to move that reader to the nominee helper. Header text only. [apps/api/tests/unit/nominee-bank-field-class-fence.test.ts:14]
-- [ ] [Review][Patch] **11b.23-CR2-P6 · Low · checklist family 10** — Record sentences the review fixes left behind, in this file: AC 7 still reads *"The single-drive handlers change in comments only"* with no note of the W1 exception beside it (add a dated note, do not rewrite the AC); *"The fix is two calls"* and the Files table row for `public-pages/handlers.ts` leave out `04b7c34a3`; *"It reads text and covers one table"* (also in the `deferred-work.md` append) is no longer true of the fence, which parses code; Task 3.2 still names `stripComments`; the File List does not mark `sahyog-vivran.spec.ts` as carrying a CR-W1 test; the "Not seen" line leaves out English Live rows on the emulator, and that the Verified row and the memorial drive's name in the browser were read from page text; "Rulings this story relies on" quotes no clause for the members' list (`2026-09-04-190` cl.3, *"member > public, never less"*, is the one the contract cites).
+- [x] [Review][Patch] **11b.23-CR2-P1 · Medium · Task 5.3** — Rebase, re-letter, and run the full checks on the rebased tip. `origin/main` is at `b36f5c8fe` (6.22c), 45 commits past this branch's base. A trial merge conflicts only in `sprint-status.yaml`; the code merges cleanly. Ledger letter `2026-12-26aw` is now used by both this branch (`0935bc728`) and 6.22c, so this branch's entry needs a new letter. The runtime change `04b7c34a3` has had no full run (the 4,744-test run was on `d9db53db1`), and the other packages' suites, the live suites outside the API and `a11y-axe` have not been run since the build. [_bmad-output/implementation-artifacts/sprint-status.yaml]
+- [x] [Review][Patch] **11b.23-CR2-P2 · Medium · checklist family 13 (d), AC 9** — The members' app row has no automated test with a nominee name. `apps/mobile/tests/unit/drive-list-render.test.ts` never renders one, so the line *"{district} · Nominee: {name}"* and the spoken label that carries it rest on the one emulator pass. This story is what makes that line reachable on real data. Add a leg with a name (the line and the row's `accessibilityLabel` include it) and one without (district only). "What will look different" says render tests already cover rows with names; that is true of the public site only, so correct the sentence. [apps/mobile/components/drive-list/MemberDriveList.tsx:571, apps/mobile/tests/unit/drive-list-render.test.ts]
+- [x] [Review][Patch] **11b.23-CR2-P3 · Low · AC 5 side effect** — Nothing now pins the class label apart from the helper. Task 1.3 replaced the two fixtures that spelled `fieldClass: 'claim_nominee_bank'` by hand; they were the only tests that would fail if `CLAIM_NOMINEE_BANK_FIELD_CLASS` changed. Today a change to that constant moves the writer, all readers and every fixture together: every stored value becomes unreadable and every test stays green. AC 4(b) proves only that the class is not `member_kyc`. Add one assertion that the constant equals the class the schema declares for the table's columns. [apps/api/src/context.ts:201, apps/api/tests/unit/nominee-bank-field-class-fence.test.ts:31]
+- [x] [Review][Patch] **11b.23-CR2-P4 · Low · AC 8** — Two comments are still false. (a) `member-pool/handlers.ts:528`, a sentence this branch re-worded, still says a decrypt failure is *"an external system's transient fault that self-heals on retry"*; this story is the counter-example (a wrong class fails for ever). (b) `packages/i18n/tests/sahyog-shared-dark-copy.test.ts:11` still says of `{amount}` and `{nominee_name}` *"NEITHER is on a public wire today"*, false since 11b.14 and the twin of the sentence Task 4.4 corrected. [apps/api/src/modules/member-pool/handlers.ts:528, packages/i18n/tests/sahyog-shared-dark-copy.test.ts:11]
+- [x] [Review][Patch] **11b.23-CR2-P5 · Low · AC 6, Task 3.4** — The fence's header leaves out limits it has. It does not see: a helper imported under another name or one whose name does not start with `decrypt`; a ciphertext passed inside an object or array, or not as the first argument; `await row.x` as the argument. It checks the class only, never the Pariwar id passed with it. And it can flag correct code: a later table with a column of the same name (another `ifscCiphertext`) would be reported, and the header should say that the answer then is to narrow the fence, never to move that reader to the nominee helper. Header text only. [apps/api/tests/unit/nominee-bank-field-class-fence.test.ts:14]
+- [x] [Review][Patch] **11b.23-CR2-P6 · Low · checklist family 10** — Record sentences the review fixes left behind, in this file: AC 7 still reads *"The single-drive handlers change in comments only"* with no note of the W1 exception beside it (add a dated note, do not rewrite the AC); *"The fix is two calls"* and the Files table row for `public-pages/handlers.ts` leave out `04b7c34a3`; *"It reads text and covers one table"* (also in the `deferred-work.md` append) is no longer true of the fence, which parses code; Task 3.2 still names `stripComments`; the File List does not mark `sahyog-vivran.spec.ts` as carrying a CR-W1 test; the "Not seen" line leaves out English Live rows on the emulator, and that the Verified row and the memorial drive's name in the browser were read from page text; "Rulings this story relies on" quotes no clause for the members' list (`2026-09-04-190` cl.3, *"member > public, never less"*, is the one the contract cites).
 - [x] [Review][Defer] **11b.23-CR2-W1 · High at go-live** — On the three other public routes a Pariwar id typed in capitals can write an audit row that can never be verified. `memberDirectory`, `sahyogDrive` and `inMemoriam` pass the id as typed to the abuse check, which writes it into the audit chain; the chain's hash is computed over the id as typed and Postgres stores it lower-case. One anonymous request with a capital-letters id and `page=40` is enough (`deep_page_access` fires on a single request), and the table is append-only. Traced by reading, not run. `04b7c34a3` fixed the same fault for `sahyogVivran`'s line only. The record `R13.3a-8` says *"No live defect: every current caller passes a DB-sourced, token-signed or branded id"*; these three callers show that sentence is wrong. [apps/api/src/modules/public-pages/handlers.ts:184, :378, :621; packages/domain/src/audit/write.ts:156] — deferred, pre-existing
 - [x] [Review][Defer] **11b.23-CR2-W2 · Low** — A key-service outage shows on both lists as "no nominee name", and `/sahyog` caches that page for five minutes. Both lists turn every decrypt failure into `null`; the single-drive pages, In Memoriam and the contributor reads tell an outage from one bad value and fail the request instead. The code is old (the deceased member's name on the same lists behaves the same way) but it could not be seen while the name was always `null`. [apps/api/src/modules/public-pages/handlers.ts:455, apps/api/src/modules/member-pool/handlers.ts:668] — deferred, pre-existing
 - [x] [Review][Defer] **11b.23-CR2-W3 · Low** — The memorial writer encrypts with the Pariwar id from the member's session, not a branded one. If that id ever carried capitals (the one source found by reading is `DEFAULT_SIGNUP_PARIWAR_ID` set that way), the public page can no longer read such a memorial from any address; before `04b7c34a3` a direct API call with the same capitals could. Not traced to a real deployment value. [apps/api/src/modules/memorial/handlers.ts:644] — deferred, pre-existing
@@ -373,6 +373,61 @@ than the build's run: the 13 tests added here). `turbo run lint typecheck`: 42 o
 The other packages' tests, the live-database suites outside the API and `a11y-axe` were
 **not re-run**: nothing outside `apps/api` changed. No new browser or emulator pass: no runtime code changed.
 
+**Second review follow-ups CR2-P1..P6** (2026-12-26; BigDev chose option 1, apply every patch).
+
+| | Broken on purpose | Legs that went RED |
+|---|---|---|
+| CR2-P2 | `districtLine` taken out of the row's spoken label | the new members'-row test |
+| CR2-P2 | the English copy without `{nominee}` | the same test |
+| CR2-P2 | the "no name" arm removed | the same test |
+| CR2-P2 | the line clamped to one line (`numberOfLines={1}`) | the same test |
+| CR2-P2 | the visible `<Text>` removed, the string kept only as a prop | the same test |
+| CR2-P2 | one param mis-keyed in the component (`nomineeLabel`) | the same test |
+| CR2-P3 | `CLAIM_NOMINEE_BANK_FIELD_CLASS` changed (to another label, then to `member_kyc`) | both new class-label tests, each time |
+
+Each was run and each file put back. Not broken on purpose, so not called proven: CR2-P4 (two comments) and CR2-P5 (header text).
+
+**The patches were reviewed before they were committed:** one independent pass over the patch diff, by reading. No blocker. It found eight
+weaknesses in the new tests and all were taken: the label slice had no check on its end and could pass with the line gone from the label; the
+200-character leg could not fail by itself (the row's markup is now checked for a line clamp); `{districtLine}` could match a prop; only one of
+the three copy params was checked in the component; the wrong-class control used a hand-spelled label only (the real member reader is called
+too); the read helper the fence trusts by name was not exercised; one date in a corrected comment was a day out; four header phrases were loose.
+
+**CR2-P1 - the rebase.** `origin/main` had moved twice, to `305baea30` (6.22c landed, PR #424). Ten commits replayed with one stop, in
+`sprint-status.yaml`'s newest-first lines; both sides kept, this branch on top. Checked afterwards: for each of the 25 files, the changed lines
+against `origin/main` are the same set as against the old base, and the sprint file parses (362 rows). Local backup:
+`backup/11b-23-pre-rebase-2026-12-26b`. Ledger entry `2026-12-26aw` is re-lettered `2026-12-26bb`: 6.22c holds `aw` on `main`. The second
+ledger's `2026-12-26at` is also held by the unmerged `story/13-9-...`; not re-lettered here, whichever lands second yields.
+
+**Commit ids written above this line are the ids BEFORE this rebase.** The map:
+
+| Before | After | Commit |
+|---|---|---|
+| `8f052498f` | `22674e4e0` | story: created and validated |
+| `aca6e09cc` | `ce8e7f8cb` | fix: the nominee's name shows on both drive lists |
+| `73c0e964f` | `e7769fb1a` | records: built |
+| `dd5a5c542` | `3a740170e` | records: first review, six actions left open |
+| `d9db53db1` | `8fa4021d7` | test: first review P1-P6 |
+| `0935bc728` | `6eeaf16d2` | records: P1-P6 resolved |
+| `04b7c34a3` | `6c5c72e05` | fix: 11b.23-CR-W1 |
+| `8e31da34e` | `80ca41da3` | records: CR-W1 closed |
+| `67bf2e979` | `c5c5c218b` | test: second review CR2-P2..P5 |
+| `23bb51e10` | `09beb4104` | records: second review findings |
+
+`dea94ae16` (the friction-budget disposition) was made after the rebase and has one id.
+
+**Full checks on the rebased branch**, in parts, not as one `ci:local` run; own PostgreSQL 16.16 container, a fresh database per lane, removed
+afterwards. Run on `09beb4104`, except the last line, which ran on `dea94ae16` (one paragraph of `friction-budget.md` later):
+
+- `turbo run build lint typecheck`: 63 of 63 tasks.
+- Live database: domain 10,808 passed, 1 skipped; api 2,369 + 2,397 = **4,766 passed**, 2 skipped; jobs 2,723; events 60; queue 13;
+  niyamavali-engine 144; validity-service 299; channels 468; public 923. No failure.
+- Without a database, `turbo run test`: 39 of 39 tasks (21 of them from turbo's cache).
+- The root gates of `scripts/ci-local.sh`: 36 run. **`friction-budget` FAILED the first time:** the new test file sits under `apps/mobile` and
+  no disposition had been written. One was added (`dea94ae16`) and the gate then passed. The other 35 passed the first time.
+- `determinism-replay`, `channels-determinism` and `a11y-axe` (1 passed): green, on `dea94ae16`.
+- No new browser or emulator pass: no page code and no runtime behaviour changed in this pass (one comment in `member-pool/handlers.ts`).
+
 ### Completion Notes List
 
 - ✅ Resolved review finding [Medium]: **P1** - the fence now parses the TypeScript instead of matching text (this replaces Task 3.2's `stripComments`), so an
@@ -392,6 +447,17 @@ The other packages' tests, the live-database suites outside the API and `a11y-ax
   live specs that touch the public pages, 349 passed; the 50 API unit files that read source or name these pages, 710 passed;
   `turbo run lint typecheck` 42 of 42; eight root gates that scan these files. The full 4,744-test run above was on `d9db53db1`, before this
   change, and was not repeated.
+
+- ✅ Resolved second-review finding [Medium]: **CR2-P1** - rebased onto `origin/main` `305baea30`, ledger `aw` re-lettered `bb`, full checks
+  run on the rebased branch (above).
+- ✅ Resolved second-review finding [Medium]: **CR2-P2** - the members' app row is tested with a nominee's name: the visible line, the spoken
+  label, both languages. The sentence that said render tests already covered it is corrected.
+- ✅ Resolved second-review finding [Low]: **CR2-P3** - the class label is pinned apart from the helper, in the fence file.
+- ✅ Resolved second-review finding [Low]: **CR2-P4** - two comments corrected with dated notes.
+- ✅ Resolved second-review finding [Low]: **CR2-P5** - the fence header states four more limits.
+- ✅ Resolved second-review finding [Low]: **CR2-P6** - the record sentences corrected in place, each with a dated note.
+- **Deferred by the second review, not built here:** 11b.23-CR2-W1 (a capital-letters Pariwar id on three other public routes can write an
+  audit row that can never be verified; **before any public page goes live**), CR2-W2, CR2-W3. All three are in `deferred-work.md`.
 
 - **The fix is two calls.** *(True of the build. Since the first review there is one more runtime change, CR-W1 above: the public single-drive
   handler uses the lower-case Pariwar id, `04b7c34a3`.)* Both lists now use `decryptNomineeBankField`. The `catch` blocks, log lines, `.trim() || null`, concurrency, SQL and
@@ -433,6 +499,7 @@ The other packages' tests, the live-database suites outside the API and `a11y-ax
 - `docs/launch-gate-inventory/inventory-roster.md`
 - `apps/mobile/tests/unit/drive-list-render.test.ts` (second review, CR2-P2)
 - `packages/i18n/tests/sahyog-shared-dark-copy.test.ts` (comment; second review, CR2-P4)
+- `friction-budget.md` (a disposition: one test file under `apps/mobile`, no new row)
 - this file
 
 ## Change Log
@@ -445,3 +512,5 @@ The other packages' tests, the live-database suites outside the API and `a11y-ax
 | 2026-12-26 | 1.3 | Code review of `e705b7e3e..73c0e964f`. BigDev chose option 2. P1–P6 remain open and W1 is deferred. Story and sprint moved from review to in-progress. No implementation changes. |
 | 2026-12-26 | 1.4 | Addressed code review findings - 6 items resolved (P1-P6), each new check seen to fail when what it guards is broken. Tests and comments only; no runtime change. W1 stays deferred. Status in-progress -> review |
 | 2026-12-26 | 1.5 | 11b.23-CR-W1 closed (`04b7c34a3`): the public single-drive page uses the lower-case Pariwar id. BigDev approved the exception to AC 7. Status stays review |
+| 2026-12-26 | 1.6 | Second code review of `e705b7e3e..8e31da34e` (three layers, by reading): 0 decisions, 6 patches, 3 deferred (11b.23-CR2-W1..W3), 15 dismissed. Findings written; no code |
+| 2026-12-26 | 1.7 | Second-review patches CR2-P1..P6 applied (BigDev: option 1): tests and comments only, no runtime change; each new test seen to fail when what it guards is broken; the patch diff reviewed before the commit. Rebased onto `origin/main` `305baea30` (commit map in the Dev Agent Record); full checks green in parts. Status stays review |

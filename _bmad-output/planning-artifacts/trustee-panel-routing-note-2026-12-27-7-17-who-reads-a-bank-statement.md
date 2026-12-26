@@ -57,15 +57,16 @@ the person's name and the time.
 # How much to trust this note
 
 - **Earlier versions of this question:** none. It was named as open on 26 December, twice (`-660` item 1; `-666`, "Not covered").
-- **Corrected in this note:** nothing yet.
-- **Still uncertain:** how many files will need this. A planned piece of work (row `7-19`) will let the system read most files itself. Photos, scans and damaged files
-  will still need a person.
+- **Corrected in this note, 27 December, before it was sent:** it said that photos and scans would be typed in. BigDev has since decided that they are refused (`2026-12-27-678`). The words the
+  family will read then come to you in a separate note.
+- **Still uncertain:** how many files will need this. A planned piece of work (row `7-19`) will let the system read most files itself. A bank file
+  it cannot prove, for example one with a damaged line, will still need a person.
 
 ---
 
 # In plain English
 
-Some families will send a photo or a scan of their bank statement. The computer cannot read those, so the app tells the family: *"someone from our team will read it for
+Sometimes a family sends its bank's own file and the computer cannot be sure it read it correctly. The app then tells the family: *"someone from our team will read it for
 you within a day or two."* Today nobody can.
 
 We are building a page where one staff member opens the file and types in the deposits, and a second staff member compares each line with the file. Only then do the lines

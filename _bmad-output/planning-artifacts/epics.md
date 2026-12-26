@@ -5270,6 +5270,16 @@ So that the payments made to my family are checked without anyone typing them in
 **Then** its deposits are read, and it counts as read only when each running balance follows from the one before; otherwise it goes to staff
 **And** the password is kept on the server, encrypted, is not asked again for that drive, and is deleted once the drive's checking is done
 
+*Added 2026-12-27 (`2026-12-27-678`):*
+
+**Given** a photo or any other picture, or a PDF with no readable text
+**When** the family or staff try to add it as a bank statement
+**Then** it is refused and never stored, no request goes to staff, and they are told to send the file the bank gives (the family's words go to the Trustee Panel first; the refusal is not switched on for families before that)
+
+**Given** a family that has only a paper statement or a passbook
+**When** its file is refused
+**Then** the helpline has a stated way to help it (settled by this story's create-story)
+
 ---
 
 ### Story 7.23: A Real Safety Scan of Uploaded Files `[CORRECTIVE]`

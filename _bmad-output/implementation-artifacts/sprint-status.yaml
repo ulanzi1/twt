@@ -1,3 +1,4 @@
+# last_updated: 2026-12-27o (STATEMENT FILES - BigDev: no photos; Excel, CSV, text or readable PDF only, a picture-only PDF refused too; row 7-19 is NEXT and 7-17 after it -> `2026-12-27-678`, committed alone. The family's refusal words go to the Panel first (7-19's create-story writes the note). Story 7.17 v1.5: do-not-start line, DL10 withdrawn, to be validated again after 7-19; its Panel note corrected before sending, still not sent. 27n is the 6.16a branch's. Records only.)
 # last_updated: 2026-12-27m (ROW 7-24 MINTED (BigDev, "A is fine" -> `2026-12-27-677`, committed alone): 7-24-accept-a-16-character-payment-number, backlog, required before the first real drive (Row 81 (j)). Counted on real samples: 26 of 28 NEFT deposits carry a 16-character number, which FR-28 refuses. Story 7.17 v1.4: staff may type one. DL1-DL12 still not answered; the Panel note still not sent. 27l is the 6.16a branch's; 27k is also held by 11b.24, the later lander relabels. Records only.)
 # last_updated: 2026-12-27k (STORY 7.17 - VALIDATED via bmad-create-story validate 7.17, story v1.3: 17 fixes (BigDev, "all"), among them a signed link that trusted the uploader's file type, no lock on sending typed lines, no way to read sent-back lines back, a wrong PNB test, and AC9 against `-667` item 1. Two answers (A1: record the first day covered and tell the trustee, row 7-18 makes the rule; B1: a file that shows no days uses its first and last line) -> `2026-12-27-676`, second dated line, committed alone. Branch rebased onto d2744a477 (6.39c landed), not pushed. DL1-DL12 still not answered; the Panel note still not sent; row stays ready-for-dev. No code; only the CSV reader was run, on made-up bytes.)
 # last_updated: 2026-12-27i (ROW 7-23 MINTED (BigDev, 'yes' -> `2026-12-27-676`, dated line): 7-23-a-real-safety-scan-of-uploaded-files, backlog, required before the first real drive (Row 81 (i)). Numbered 7-23 because 7-20 to 7-22 are held by another branch. Story 7.17 v1.2; its DL1-DL12 still not answered. Records only.)
@@ -23595,6 +23596,7 @@ development_status:
   # 2026-12-27: CREATED by bmad-create-story 7-17 (v1.0, own worktree, at 488072619): backlog -> ready-for-dev. DL1-DL12 PROPOSED, not answered. PQ1 (who types,
   # who checks) is the Panel's: note written, not sent; Tasks 4 to 6 wait for the ruling.
   # 2026-12-27: VALIDATED (v1.3), rebased onto d2744a477. 17 fixes; A1 and B1 answered (`-676`, second dated line). DL1-DL12 still not answered; the note not sent.
+  # 2026-12-27: ⛔ DO NOT START before 7-19 lands; then validate again (`2026-12-27-678`). v1.5: no photos; DL10 withdrawn.
   7-17-staff-read-a-stored-statement-and-type-in-its-deposits: ready-for-dev
   # 2026-12-26: minted by `2026-12-26-660`. Today one account's statement is enough for "read after the close" (`-652` DL4 (c)). New family wording ("which
   # account?") probably needs a Panel note. Required before the first real drive (Row 81 (g)).
@@ -23606,6 +23608,8 @@ development_status:
   # Required before the first real drive (Row 81 (h)).
   # 2026-12-26: the Panel note is SENT (BigDev, "note sent"); not ruled. Its create-story waits for the ruling.
   # 2026-12-26: RULED, option A, any bank in India (`2026-12-26-666`, Trustee-ratified, DR + KB). Nothing holds its create-story.
+  # 2026-12-27: NEXT, before 7-17 (BigDev, `2026-12-27-678`). Also refuses photos and picture-only PDFs, for the family and staff; the family's new words need a Panel note
+  # first, and a family with only paper needs a stated way to be helped.
   7-19-read-a-statement-from-any-bank: backlog
   # 2026-12-27: minted by `2026-12-27-676`, dated line. Today's scan passes every file; from 7-17 staff open them. Nine other uploads call no scan at all: its create-story
   # decides about those. Required before the first real drive (Row 81 (i)). 7-20 to 7-22 are held by another branch.

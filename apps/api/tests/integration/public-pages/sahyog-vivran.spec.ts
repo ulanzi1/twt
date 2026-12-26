@@ -1913,7 +1913,7 @@ describe.skipIf(!hasDatabase)('public Sahyog Vivran route (:5433)', { timeout: 3
       }
     });
 
-    it('11b.23-CR-W1 — the Pariwar id in CAPITALS gives the same drive: the same names, and the audit line keeps the lower-case id', async () => {
+    it('11b.23-CR-W1 — the Pariwar id in CAPITALS gives the same drive: the same names, and the same answer throughout', async () => {
       // The id is part of the encryption context and every value is written with the lower-case form, so decrypting with the id
       // as typed in the address failed and the page showed no name (200, `null`).
       const t = await createTestApp();
@@ -1936,14 +1936,14 @@ describe.skipIf(!hasDatabase)('public Sahyog Vivran route (:5433)', { timeout: 3
           { accountRank: 2, accountHolderName: 'Suresh Prasad Yadav' },
         ]);
         expect(names(upper)).toEqual(names(lower));
-        // Each of the two requests disclosed the reversal, so each wrote one line — both name the Pariwar the same way.
-        const { rows } = await t.pool.query<{ resource_locator: string }>(
-          `SELECT resource_locator FROM audit_log_entries
-            WHERE action = 'public_pages.sahyog_vivran.appeal_reversal_disclosed' AND pariwar_id = $1`,
-          [pariwarId],
+        // The whole answer is the same, ⛔ only the names. (Until Story 6.39c this read the Pariwar id off the audit line about a won appeal; the page
+        // says nothing about an appeal any more (AC13; `2026-12-26-656` item 11), so there is ⛔ line to read.)
+        expect(upper.json()).toEqual(lower.json());
+        const { rows } = await t.pool.query(
+          `SELECT resource_locator FROM audit_log_entries WHERE action LIKE '%appeal_reversal%' AND resource_locator ILIKE $1`,
+          [`%${pariwarId}%`],
         );
-        const locator = `pariwar/${pariwarId}/public-pages/sahyog-vivran/${id}`;
-        expect(rows.map((r) => r.resource_locator)).toEqual([locator, locator]);
+        expect(rows).toEqual([]);
       } finally {
         await teardown(t);
       }

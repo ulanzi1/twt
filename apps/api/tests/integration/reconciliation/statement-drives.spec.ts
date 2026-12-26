@@ -127,7 +127,7 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
     expect(done.statusCode, done.body).toBe(201);
     expect(done.json()).toMatchObject({ statement_event_id: w.bad, pool_id: w.poolId, reason_code: 'file_unreadable', actor_display: 'Asha Reviewer' });
     const again = await setAside(reviewer, w, w.bad);
-    expect([again.statusCode, again.json().error?.code ?? again.body]).toEqual([409, 'reconciliation.statement_already_set_aside']);
+    expect([again.statusCode, again.json<{ error?: { code?: string } }>().error?.code]).toEqual([409, 'reconciliation.statement_already_set_aside']);
     expect(await setAsideEvents(w)).toBe(1);
     const drive = (await list(reviewer, w)).body!.drives[0]!;
     expect(drive.missing_statement).toBe('after_close'); // it never was the statement from after the close

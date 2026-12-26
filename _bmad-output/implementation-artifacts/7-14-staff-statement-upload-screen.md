@@ -13,7 +13,7 @@ v1.1 (2026-12-26) - VALIDATED: 11 findings applied. DL1-DL10 ANSWERED by BigDev 
 
 NUMBERS, taken 2026-12-26 over main and the four open story branches. Re-take each one immediately before writing it:
   decision id: -659 TAKEN by this story (highest seen elsewhere: -658, 6.22c's branch) | roster row: no new row (Row 81 gets dated lines)
-  sprint row: 7-16 minted by -659 | ledger letter: main holds ag, this branch ah and ak
+  sprint rows: 7-16 minted by -659, 7-17 and 7-18 by -660 | ledger letter: main holds ag, this branch ah, ak and am
   migration: NONE expected | permission key: NONE | feature flag: NONE | ADR: NONE new (ADR-0035 gets an addendum)
 Code pointers were read at e34e308eb and will drift: re-read the FUNCTION they name.
 Every fact below was found by READING code. Nothing was run. F4 must be reproduced first (Task 0.4).
@@ -75,7 +75,7 @@ It changes item 1 of the second dated line (*"A file that keeps failing to load 
 | **DL7** The warning | On every open member case of a drive with a file whose deposits nobody could check: one **set aside**, one read as **empty**, or one **still waiting for transcription**, each in its own words. Shown before the reject button. It does not block | Item 4 of the ruling asks for the first. The other two hide deposits in the same way |
 | **DL8** Two accounts (F5) | On the same cases, one line of facts: how many accounts the family has and at which banks, and which banks' statements have been read since the close. When two accounts are at the same bank, it says the screen cannot tell which one was read. **The rule for Verified does not change** | A trustee can see that one bank's statement is missing. Cost: a person must notice; nothing stops them |
 | **DL9** The family | Told nothing new. No message, no new wording. The "nothing waits on you" panel stays hidden after the close | New family wording would be the Panel's. Cost: staff must phone the family for a new statement |
-| **DL10** Opening the stored file | **Not here.** Staff cannot open a PDF the family sent; they must get a CSV. A new row is proposed (see Stops) | It opens a family's full bank statement to staff: its own decision. Cost: a family that can only send PDFs still needs help outside the system |
+| **DL10** Opening the stored file | **Not here.** Staff cannot open a PDF the family sent; they must get a CSV. Row `7-17` builds it | It opens a family's full bank statement to staff: its own decision. Cost: until `7-17`, a family that can only send PDFs still needs help outside the system |
 
 **Panel gate (template section 0): no Panel question as decided.** DL2's alternative and any new family wording (DL9) would be the Panel's: stop
 and write a note.
@@ -179,7 +179,7 @@ A `takeover` row links to the Bank statements page.
 - The `setAside` test in `poolsWithLateStatementRead` is proved in `payment-resolution.test.ts` instead: no real flow makes a file both read and set aside.
 - The HTTP half (routes, roles, step-up, refusals) is proved in `apps/api`, for each of: helpline operator, finance officer, Pariwar Admin, District Admin (403).
 
-**AC10 - Records.** Row 81 (b) gets a dated MET line **at landing**, not before; (e), row `7-16`, stays open. ADR-0035 gets a dated addendum (the two events, the saved id, own drive first).
+**AC10 - Records.** Row 81 (b) gets a dated MET line **at landing**, not before; (e), (f) and (g), rows `7-16` to `7-18`, stay open. ADR-0035 gets a dated addendum (the two events, the saved id, own drive first).
 The registry, the matcher's header and `settlement-read.ts`'s header match the code. Every item in Stops has an owner.
 
 ## Tasks / Subtasks
@@ -276,13 +276,13 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 
 ### Stops found on the journey (for AI-11b-11's one list)
 
-`2026-12-26-659` minted row `7-16` for the last one. The other three are not minted: their owners are still BigDev's to approve.
+Every stop has a row: `7-16` (`2026-12-26-659`), `7-17` and `7-18` (`2026-12-26-660`). All three are required before the first real drive. None is built here.
 
 | Stop | Effect | Owner |
 |---|---|---|
-| Staff cannot open a PDF or photo the family sent: nothing calls the stored file's read link | The "Statement transcription" row can be cleared only by a CSV got another way | Proposed: a new row, staff open a stored statement |
-| A family whose bank is not one of the five cannot upload, and neither can staff | That drive can never be Verified | Proposed: the same new row, or a sixth bank (trustee-attested, per the bank-parsers README) |
-| One account's statement satisfies the "after the close" test (F5) | Members who paid into the other account look unmatched. DL8 only shows it | BigDev: is the facts line enough before the first real drive? |
+| Staff cannot open a PDF or photo the family sent: nothing calls the stored file's read link | The "Statement transcription" row can be cleared only by a CSV got another way | Row `7-17-staff-read-a-stored-statement-and-type-in-its-deposits` (Row 81 (f)) |
+| A family whose bank is not one of the five cannot upload, and neither can staff | That drive can never be Verified | Row `7-17`: typed lines need no parser |
+| One account's statement satisfies the "after the close" test (F5) | Members who paid into the other account look unmatched. DL8 only shows it | Row `7-18-a-late-statement-for-each-family-account` (Row 81 (g)) |
 | A good file added to the wrong drive stays there, even after DL6 | It counts as that drive's late statement, so rejections may be invited too early; and it can confirm a member who paid the wrong family. The ruling lets only a **failed** file be set aside | Row `7-16-withdraw-a-statement-added-to-the-wrong-drive`, before the first real drive (Row 81 (e)) |
 
 ### References
@@ -314,3 +314,4 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 |---|---|---|
 | 2026-12-26 | 1.0 | Created. DL1-DL10 proposed; four stops named, none minted |
 | 2026-12-26 | 1.1 | Validated: 11 findings applied (4 critical). DL1-DL10 answered (`-659`): "failed" needs two days (DL3); what a wrong-drive file still does is named (DL6); the warning covers empty and untranscribed files (DL7); the banks line counts accounts (DL8). A file with saved rows is never fetched again (AC3). AC9 reordered. Row `7-16` minted |
+| 2026-12-26 | 1.2 | Every stop has a row: `7-17` and `7-18` minted (`-660`). No acceptance criterion changed except AC10's list of what stays open |

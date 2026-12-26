@@ -17699,6 +17699,11 @@ closure criterion of Row 81.
 ((b), widened). **And a good statement added to the wrong drive cannot be taken back.** Owner: row
 `7-16-withdraw-a-statement-added-to-the-wrong-drive`, a criterion of Row 81 too ((e)).
 
+*(2026-12-26, Story 7.14, `2026-12-26-660`)* Three more of 7.14's stops have owners. **Nobody can open a stored statement, and a bank outside the five cannot be read:** row
+`7-17-staff-read-a-stored-statement-and-type-in-its-deposits` (Row 81 (f)). **One account's statement is enough for "read after the close":** row
+`7-18-a-late-statement-for-each-family-account` (Row 81 (g)). **No real sample statement exists for any of the five banks** (ADR-0033's open risk): BigDev was asked
+for one per bank, CSV and PDF. Trigger: the files arrive; compare them with each parser's columns before `7-18` and `7-16` are written.
+
 ## Deferred from: code review of 13-7a-removed-member-cannot-invite (2026-12-26)
 
 - **13.7a-CR-W1** — the invite screen's link spinner (`invite-waiting`, `apps/mobile/components/invite/InviteChannels.tsx`) has an

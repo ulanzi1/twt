@@ -5153,6 +5153,42 @@ So that it does not stand in for the right family's statement, or confirm a paym
 
 ---
 
+### Story 7.17: Staff Read a Stored Statement and Type In Its Deposits `[SURFACE / CORRECTIVE]`
+
+> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-17). Required before the first real drive (Row 81 (f)). It builds the staff half of Story 9.3's "Hum aapke liye padh lenge". The full acceptance criteria are written by its own create-story.
+
+As a member of the Trust's staff,
+I want to open a bank statement the system could not read and type in its deposits,
+So that a family with a PDF, or with a bank that is not one of the five, is not left with a drive that can never be Verified.
+
+**Acceptance Criteria:**
+
+**Given** a stored statement waiting for transcription
+**When** permitted staff open it
+**Then** they can read the file, and the opening is logged
+
+**Given** deposits typed in from that file
+**When** a different person has checked them against it
+**Then** they are matched as any other statement's deposits are, and the statement counts as read
+
+---
+
+### Story 7.18: A Late Statement for Each of the Family's Accounts `[CORRECTIVE]`
+
+> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-18). Required before the first real drive (Row 81 (g)). The full acceptance criteria are written by its own create-story.
+
+As a member who paid into one of a family's two accounts,
+I want a drive to be marked Verified only after both accounts' statements have been checked,
+So that my payment is not taken for missing because only the other account was looked at.
+
+**Acceptance Criteria:**
+
+**Given** a family with two accounts and a closed drive
+**When** a statement from after the close has been read for only one of them
+**Then** the drive is not Verified, no member is listed as having no statement entry, and staff see which account is missing
+
+---
+
 ## Epic 8: Sushil's Contribution Loop (Yogdaan Bahi + My Pool + UPI Intent + Contribution Note)
 
 **The defining experience SM-1 measures.** This epic is *Sushil's surface* (per Sally). Yogdaan Bahi is the passbook he opens at a chai stall to feel proud. The My Pool card is the home-screen anchor for the 15-day cycle. The UPI Intent flow is the 90-second loop the brief commits to. The Contribution Note PDF is the artifact, never "receipt" or "invoice." Design budget is explicitly NOT shared with Epic 9's reconciliation engine.

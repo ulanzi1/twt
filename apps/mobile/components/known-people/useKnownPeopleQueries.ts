@@ -174,18 +174,35 @@ export function useRestartKnownPeopleLists(): () => Promise<{ readonly restored:
 }
 
 /**
- * Story 6.36c (AC5, AC6) — the home prompts: which ONE reminder card to show. `gcTime: 0` (⛔ persisted), the read timeout,
- * ⛔ a call before the session has loaded. 200 for ANY member session (RV2) — a failure simply shows ⛔ card.
+ * The home prompts' ONE set of query options (Story 13.7a) — every reader of that key uses these: `gcTime: 0` (⛔ persisted), the read
+ * timeout, ⛔ a call before the session has loaded (`enabled`).
  */
-export function useKnownPeoplePromptsQuery() {
+export function useKnownPeoplePromptsOptions() {
   const { pariwarId, memberId, ready } = useIds()
-  return useQuery({
+  return {
     ...KNOWN_PEOPLE_CACHE_OPTIONS,
     queryKey: knownPeoplePromptsKey(pariwarId, memberId),
-    queryFn: ({ signal }) => withReadTimeout(signal, (s) => knownPeopleApi.prompts({ signal: s })),
+    queryFn: ({ signal }: { signal: AbortSignal }) => withReadTimeout(signal, (s) => knownPeopleApi.prompts({ signal: s })),
     enabled: ready,
     retry: retryKnownPeople,
-  })
+  }
+}
+
+/**
+ * Story 6.36c (AC5, AC6) — the home prompts: which ONE reminder card to show. 200 for ANY member session (RV2) — a failure simply shows
+ * ⛔ card. Read on mount and after a write; Home and the invite screen also re-read it while in front (`useHomePromptsQuery.ts`).
+ */
+export function useKnownPeoplePromptsQuery() {
+  return useQuery(useKnownPeoplePromptsOptions())
+}
+
+/**
+ * Story 13.7a (AC3) — the SAME answer, WATCHED and ⛔ asked for: Home's card container is the reader, and the invite entry follows what it
+ * learned. ⚠ The options are the shared ones, `gcTime: 0` included: TanStack keeps the LONGEST `gcTime` of a query's watchers, so one
+ * with the app's default (7 days) would let the answer be written to the phone's disk cache.
+ */
+export function useKnownPeoplePromptsAnswer() {
+  return useQuery({ ...useKnownPeoplePromptsOptions(), enabled: false })
 }
 
 /** The writes. Each invalidates both lists on success (the other side's view changes too) — and the home prompts (6.36c). */

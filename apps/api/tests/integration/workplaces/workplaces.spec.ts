@@ -820,6 +820,7 @@ describe.skipIf(!hasDatabase)('Story 6.36c — workplaces, the queue, the answer
         transferReview: false,
         replaceNeeded: false,
         canNamePeople: true,
+        canInvite: true,
         campaign: null,
       });
     });

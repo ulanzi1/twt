@@ -189,6 +189,8 @@ export type KnownPeopleErrorCode = (typeof KNOWN_PEOPLE_ERROR_CODES)[keyof typeo
  * `GET /api/v1/member/known-people/prompts` — which reminder cards the home can show. ⭐ The ONE route of this module that
  * answers 200 to ANY member session (RV2): a member who may ⛔ name people gets every people flag `false`. ⛔ A name, ⛔ a
  * count of people, ⛔ why someone can no longer be asked; ⛔ a flag about other members at a workplace.
+ * `canInvite` (Story 13.7a; `2026-12-25-650`) — may the app offer this member a way to invite a colleague. `false` ⛔ says why: ⛔ a
+ * second field, ⛔ a reason, ⛔ different words on the phone.
  */
 export const KnownPeoplePromptsResponse = z
   .object({
@@ -201,6 +203,7 @@ export const KnownPeoplePromptsResponse = z
     transferReview: z.boolean(),
     replaceNeeded: z.boolean(),
     canNamePeople: z.boolean(),
+    canInvite: z.boolean(),
     campaign: z.object({ campaignId: z.string().uuid() }).strict().nullable(),
   })
   .strict();

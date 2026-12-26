@@ -33,6 +33,7 @@ const mock = vi.hoisted(() => ({
   push: vi.fn(),
   announce: vi.fn(),
   keys: 0,
+  paused: [] as (boolean | undefined)[],
   // The controllable focus (fix-diff review): `blur()` runs the focus effect's cleanup, `focus()` runs it again.
   blur: () => undefined as void,
   focus: () => undefined as void,
@@ -44,7 +45,14 @@ class FakeApiError extends Error {
   }
 }
 
-vi.mock('../../components/known-people/useKnownPeopleQueries', () => ({ useKnownPeoplePromptsQuery: () => mock.prompts }))
+// Story 13.7a — the hook is mocked WHOLE (with all of TanStack below), so this file proves what is DRAWN and the pause Home asks for;
+// the re-read itself runs in `home-prompts-query.test.ts`.
+vi.mock('../../components/known-people/useHomePromptsQuery', () => ({
+  useHomePromptsQuery: (paused?: boolean) => {
+    mock.paused.push(paused)
+    return mock.prompts
+  },
+}))
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: mock.invalidate }) }))
 vi.mock('../../lib/member-api', () => ({ memberAuth: { answerWorkplaceSuggestion: mock.answer } }))
 // `useFocusEffect` — Home's focus tracking. ⛔ A no-op (fix-diff review): the screen mounts FOCUSED (the effect runs,
@@ -86,12 +94,14 @@ vi.mock('../../lib/mmkv', () => ({
 vi.mock('react-native', () => ({ Share: { share: mock.share }, Platform: { OS: 'ios' }, AccessibilityInfo: { announceForAccessibility: mock.announce } }))
 vi.mock('tamagui', async () => {
   const { createElement } = await import('react')
-  const container = ({ children }: { children?: React.ReactNode }) => createElement('div', null, children)
+  const container = ({ children, shrink, text }: { children?: React.ReactNode; shrink?: number; text?: string }) =>
+    createElement('div', { 'data-style': JSON.stringify({ shrink, text }) }, children)
   return {
     Text: container,
     XStack: container,
     YStack: container,
-    Button: ({ children, onPress, disabled }: { children: React.ReactNode; onPress?: () => void; disabled?: boolean }) => createElement('button', { onClick: onPress, disabled }, children),
+    Button: ({ children, onPress, disabled, height, minH, noTextWrap, accessible, accessibilityLabel }: { children: React.ReactNode; onPress?: () => void; disabled?: boolean } & Record<string, unknown>) =>
+      createElement('button', { onClick: onPress, disabled, 'data-shape': JSON.stringify({ height, minH, noTextWrap, accessible, accessibilityLabel }) }, children),
   }
 })
 
@@ -100,13 +110,14 @@ import { knownPeopleListKey, knownPeoplePromptsKey } from '../../components/know
 import { clearAnswerKeys } from '../../components/workplace/suggestion-answer-key-cache'
 import { clearSessionSuggestionDismissals, homeCardDismissalsKey } from '../../lib/home-card-dismissals'
 
-const NONE = { noWorkplace: false, hasWorkplace: false, suggestedWorkplace: null, transferReview: false, replaceNeeded: false, canNamePeople: false, campaign: null }
+const NONE = { noWorkplace: false, hasWorkplace: false, suggestedWorkplace: null, transferReview: false, replaceNeeded: false, canNamePeople: false, canInvite: false, campaign: null }
 const SUGGESTION = { requestId: 'r-1', workplaceId: 'w-1', name: 'GMS RAMPUR', district: 'Patna' }
 const ok = (data: unknown) => ({ data, isError: false })
 
 beforeEach(() => {
   mock.store.clear()
   mock.keys = 0
+  mock.paused.length = 0
   for (const f of [mock.answer, mock.invalidate, mock.share, mock.push, mock.announce]) f.mockClear()
   mock.answer.mockReset()
   // The two module-level stores (sign-out clears them in the app) — ⛔ leaking between tests (code review round 2).
@@ -126,13 +137,13 @@ describe('<HomePromptCards> (AC6; RV7)', () => {
   })
 
   it('code review round 2 — a failed BACKGROUND refetch (the data kept) still shows the card', () => {
-    mock.prompts = { data: { ...NONE, hasWorkplace: true }, isError: true }
+    mock.prompts = { data: { ...NONE, hasWorkplace: true, canInvite: true }, isError: true }
     render(createElement(HomePromptCards))
     expect(screen.getByText('card.invite_title')).toBeInTheDocument()
   })
 
   it('ONE card at a time, in order; "Not now" stores the dismissal and shows the next', async () => {
-    mock.prompts = ok({ ...NONE, replaceNeeded: true, transferReview: true, hasWorkplace: true, canNamePeople: true })
+    mock.prompts = ok({ ...NONE, replaceNeeded: true, transferReview: true, hasWorkplace: true, canNamePeople: true, canInvite: true })
     render(createElement(HomePromptCards))
     expect(screen.getByText('card.replace_title')).toBeInTheDocument()
     expect(screen.queryByText('card.transfer_title')).toBeNull()
@@ -157,7 +168,7 @@ describe('<HomePromptCards> (AC6; RV7)', () => {
 
   // ⭐ RE-PINNED by Story 13.7 (AC1): the card's button now opens the invite screen, where the member sees the message first.
   it('(b) "Invite" opens the invite screen, ⛔ a share sheet; "Add people who know you" ONLY when the member may name people', async () => {
-    mock.prompts = ok({ ...NONE, hasWorkplace: true, canNamePeople: false })
+    mock.prompts = ok({ ...NONE, hasWorkplace: true, canNamePeople: false, canInvite: true })
     const a = render(createElement(HomePromptCards))
     expect(screen.queryByText('card.add_people')).toBeNull()
     await userEvent.click(screen.getByText('card.invite_action'))
@@ -165,9 +176,27 @@ describe('<HomePromptCards> (AC6; RV7)', () => {
     expect(mock.push).toHaveBeenCalledWith('/(settings)/invite-teachers')
     expect(mock.share).not.toHaveBeenCalled()
     a.unmount()
-    mock.prompts = ok({ ...NONE, hasWorkplace: true, canNamePeople: true })
+    mock.prompts = ok({ ...NONE, hasWorkplace: true, canNamePeople: true, canInvite: true })
     render(createElement(HomePromptCards))
     expect(screen.getByText('card.add_people')).toBeInTheDocument()
+    // Story 13.7a (BD6; 13.7-CR2-W1) — both labels can wrap in a growing, labelled button.
+    for (const label of ['card.invite_action', 'card.add_people']) {
+      const button = screen.getByText(label).closest('button')!
+      expect(JSON.parse(button.getAttribute('data-shape')!), label).toEqual({ height: 'auto', minH: 56, noTextWrap: true, accessible: true, accessibilityLabel: label })
+      expect(JSON.parse(screen.getByText(label).getAttribute('data-style')!), label).toEqual({ shrink: 1, text: 'center' })
+    }
+  })
+
+  it('Story 13.7a (AC4) — a member with a workplace who may ⛔ invite: ⛔ card (b), ⛔ a card in its place; the prompts change ⇒ it comes back', () => {
+    mock.prompts = ok({ ...NONE, hasWorkplace: true, canInvite: false })
+    const { container, rerender } = render(createElement(HomePromptCards))
+    expect(container).toBeEmptyDOMElement()
+    mock.prompts = ok({ ...NONE, hasWorkplace: true, canInvite: true })
+    rerender(createElement(HomePromptCards))
+    expect(screen.getByText('card.invite_title')).toBeInTheDocument()
+    mock.prompts = ok({ ...NONE, hasWorkplace: true, canInvite: false })
+    rerender(createElement(HomePromptCards))
+    expect(container).toBeEmptyDOMElement()
   })
 })
 
@@ -255,6 +284,9 @@ describe('the confirm question (AC4)', () => {
     })
     const notNow = screen.getByText('card.dismiss').closest('button')!
     expect(notNow).toBeDisabled()
+    // Story 13.7a (Task 3.2) — Home asks for ⛔ re-read while the answer is out…
+    expect(mock.paused[0]).toBe(false)
+    expect(mock.paused.at(-1)).toBe(true)
     fireEvent.click(notNow)
     expect(screen.getByText('question.text:GMS RAMPUR,Patna')).toBeInTheDocument() // ⛔ dismissed
     // REJECTS (fix-diff review: it used to RESOLVE with the error, so the leg ran the success path).
@@ -264,6 +296,7 @@ describe('the confirm question (AC4)', () => {
     })
     expect(screen.getByText('refusal.suggestion_stale')).toBeInTheDocument()
     expect(screen.getByText('card.dismiss').closest('button')!).not.toBeDisabled()
+    expect(mock.paused.at(-1)).toBe(false) // …and lifts the pause once it settles
   })
 
   it('code review round 2 — the suggestion\'s "Not now" is SESSION-only: ⛔ MMKV, kept across a remount, gone after the sign-out clear', async () => {

@@ -39,6 +39,7 @@ const NONE: KnownPeoplePromptsResponse = {
   transferReview: false,
   replaceNeeded: false,
   canNamePeople: false,
+  canInvite: false,
   campaign: null,
 }
 const SUGGESTION = { requestId: 'r-1', workplaceId: 'w-1', name: 'GMS RAMPUR', district: 'Patna' }
@@ -49,6 +50,7 @@ const ALL: KnownPeoplePromptsResponse = {
   transferReview: true,
   replaceNeeded: true,
   canNamePeople: true,
+  canInvite: true,
   campaign: { campaignId: 'c-1' },
 }
 
@@ -65,9 +67,17 @@ describe('the ONE card (RV7)', () => {
     expect(chooseHomeCard({ ...NONE, replaceNeeded: true }, never)?.kind).toBe('replace')
     expect(chooseHomeCard({ ...NONE, transferReview: true }, never)?.kind).toBe('transfer')
     expect(chooseHomeCard({ ...NONE, campaign: { campaignId: 'c-1' } }, never)?.kind).toBe('campaign')
-    expect(chooseHomeCard({ ...NONE, hasWorkplace: true }, never)?.kind).toBe('invite')
+    expect(chooseHomeCard({ ...NONE, hasWorkplace: true, canInvite: true }, never)?.kind).toBe('invite')
     expect(chooseHomeCard(NONE, never)).toBeNull()
     expect(chooseHomeCard(undefined, never)).toBeNull()
+  })
+
+  it('Story 13.7a (AC4) — the invite card needs a workplace AND `canInvite`; ⛔ a card in its place; every other card and the order unchanged', () => {
+    const never = () => false
+    expect(chooseHomeCard({ ...NONE, hasWorkplace: true, canInvite: false }, never)).toBeNull()
+    expect(chooseHomeCard({ ...NONE, hasWorkplace: false, canInvite: true }, never)).toBeNull()
+    expect(applicableCards({ ...ALL, canInvite: false }).map((c) => c.kind)).toEqual(['suggestion', 'replace', 'transfer', 'campaign'])
+    expect(applicableCards({ ...ALL, suggestedWorkplace: null, canInvite: false }).map((c) => c.kind)).toEqual(['add_workplace', 'replace', 'transfer', 'campaign'])
   })
 
   it('the order: suggestion → add → replace → transfer → campaign → invite; each dismissal reveals the next', () => {

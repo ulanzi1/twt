@@ -36,7 +36,8 @@ export function applicableCards(p: KnownPeoplePromptsResponse): HomeCard[] {
   if (p.replaceNeeded) out.push({ kind: 'replace', key: 'replace' })
   if (p.transferReview) out.push({ kind: 'transfer', key: 'transfer' })
   if (p.campaign !== null) out.push({ kind: 'campaign', key: `campaign:${p.campaign.campaignId}` })
-  if (p.hasWorkplace) out.push({ kind: 'invite', key: 'invite' })
+  // Story 13.7a — ⛔ for a member the Trust has removed (`-650`) or a person who has ⛔ finished joining (`-653` Q1 A). `hasWorkplace` keeps its meaning (BD2).
+  if (p.hasWorkplace && p.canInvite) out.push({ kind: 'invite', key: 'invite' })
   return out
 }
 

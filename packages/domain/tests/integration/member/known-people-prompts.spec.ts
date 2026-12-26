@@ -7,7 +7,9 @@
 //   · replaceNeeded (an ACCEPTED link to a withdrawn or claim-named person — ⛔ a late renewal, ⛔ an `asked` link);
 //   · campaign (LIVE + a free slot + ⛔ ask since its start — RV4);
 //   · RV1: a claim-named `active` member ⇒ the people flags false, the workplace flags as anyone's; `active-in-grace` ⇒ the
-//     workplace flags only; `withdrawn` ⇒ all false;
+//     workplace flags only; `withdrawn` ⇒ every card flag false;
+//   · Story 13.7a — canInvite: joined AND ⛔ removed (a suspended, a restored, a withdrawn, an in-grace and a claim-named
+//     member are as anyone); ⛔ joined, with a workplace ⇒ false; another Pariwar's member ⇒ false;
 //   · ⛔ a flag depends on OTHER members at the workplace (SW16 (2)).
 
 import { randomUUID } from 'node:crypto';
@@ -42,8 +44,11 @@ const NONE: KnownPeoplePrompts = {
   transferReview: false,
   replaceNeeded: false,
   canNamePeople: false,
+  canInvite: false,
   campaign: null,
 };
+/** What a person with no flag of their own gets: joined, ⛔ removed ⇒ they may invite (Story 13.7a, AC2). */
+const MEMBER: KnownPeoplePrompts = { ...NONE, canInvite: true };
 
 async function member(pariwarId: string, state: MemberLifecycleState = 'active'): Promise<MemberId> {
   return toMemberId(await seedMember(getTx().tx, pariwarId, { state }));
@@ -106,7 +111,7 @@ describe.skipIf(!hasDatabase)('Story 6.36c — the home prompts (live DB)', { ti
       const { client } = getTx();
       const list = await seedWorkplaceList(client, LIST);
       const none = await member(list.pariwarId);
-      expect(await prompts(list, none)).toEqual({ ...NONE, noWorkplace: true, canNamePeople: true });
+      expect(await prompts(list, none)).toEqual({ ...MEMBER, noWorkplace: true, canNamePeople: true });
 
       const districtOnly = await member(list.pariwarId);
       await posting(client, list.pariwarId, districtOnly, { agoDays: 400 });
@@ -115,22 +120,22 @@ describe.skipIf(!hasDatabase)('Story 6.36c — the home prompts (live DB)', { ti
       const unlisted = await member(list.pariwarId);
       const r = await request(client, list.pariwarId, unlisted, 'pending');
       await posting(client, list.pariwarId, unlisted, { requestId: r, agoDays: 2 });
-      expect(await prompts(list, unlisted)).toEqual({ ...NONE, noWorkplace: true, canNamePeople: true });
+      expect(await prompts(list, unlisted)).toEqual({ ...MEMBER, noWorkplace: true, canNamePeople: true });
 
       const retired = await member(list.pariwarId);
       await posting(client, list.pariwarId, retired, { workplaceId: list.ids['W1']!, agoDays: 900 });
       await posting(client, list.pariwarId, retired, { isRetirement: true, agoDays: 2 });
-      expect(await prompts(list, retired)).toEqual({ ...NONE, canNamePeople: true });
+      expect(await prompts(list, retired)).toEqual({ ...MEMBER, canNamePeople: true });
 
       const working = await member(list.pariwarId);
       await posting(client, list.pariwarId, working, { workplaceId: list.ids['W1']!, agoDays: 400 });
-      expect(await prompts(list, working)).toEqual({ ...NONE, hasWorkplace: true, canNamePeople: true });
+      expect(await prompts(list, working)).toEqual({ ...MEMBER, hasWorkplace: true, canNamePeople: true });
     });
 
     it('RV8: ⛔ noWorkplace in a Pariwar with ⛔ imported list', async () => {
       const p = randomUUID();
       const m = await member(p);
-      expect(await prompts(p, m)).toEqual({ ...NONE, canNamePeople: true });
+      expect(await prompts(p, m)).toEqual({ ...MEMBER, canNamePeople: true });
     });
 
     it('hasWorkplace: a workplace since DELISTED still counts', async () => {
@@ -188,7 +193,7 @@ describe.skipIf(!hasDatabase)('Story 6.36c — the home prompts (live DB)', { ti
       await posting(client, list.pariwarId, m, { workplaceId: list.ids['W1']!, agoDays: 400 });
       await posting(client, list.pariwarId, m, { agoDays: 200 }); // a district-only posting between is skipped
       await posting(client, list.pariwarId, m, { workplaceId: list.ids['W2']!, agoDays: 5 });
-      expect(await prompts(list, m)).toEqual({ ...NONE, hasWorkplace: true, canNamePeople: true, transferReview: true });
+      expect(await prompts(list, m)).toEqual({ ...MEMBER, hasWorkplace: true, canNamePeople: true, transferReview: true });
     });
 
     it('⛔ the same workplace again; ⛔ older than 30 days; ⛔ a first workplace; ⛔ after a retirement', async () => {
@@ -222,7 +227,7 @@ describe.skipIf(!hasDatabase)('Story 6.36c — the home prompts (live DB)', { ti
       const r = await request(client, list.pariwarId, m, 'confirmed', list.ids['W1']);
       await posting(client, list.pariwarId, m, { requestId: r, agoDays: 10 });
       await posting(client, list.pariwarId, m, { workplaceId: list.ids['W1']!, agoDays: 1 }); // the confirming posting (⛔ request id)
-      expect(await prompts(list, m)).toEqual({ ...NONE, hasWorkplace: true, canNamePeople: true });
+      expect(await prompts(list, m)).toEqual({ ...MEMBER, hasWorkplace: true, canNamePeople: true });
     });
   });
 
@@ -235,7 +240,7 @@ describe.skipIf(!hasDatabase)('Story 6.36c — the home prompts (live DB)', { ti
         const named = await member(list.pariwarId, kind === 'withdrawn' ? 'withdrawn' : 'active');
         await link(client, list.pariwarId, m, named, 'accepted');
         if (kind === 'claim') await seedClaim(tx, list.pariwarId, { deceasedMemberId: named });
-        expect(await prompts(list, m), kind).toEqual({ ...NONE, noWorkplace: true, canNamePeople: true, replaceNeeded: true });
+        expect(await prompts(list, m), kind).toEqual({ ...MEMBER, noWorkplace: true, canNamePeople: true, replaceNeeded: true });
       }
     });
 
@@ -257,7 +262,7 @@ describe.skipIf(!hasDatabase)('Story 6.36c — the home prompts (live DB)', { ti
       const c = await campaign(client, list.pariwarId, -2, 5);
       const m = await member(list.pariwarId);
       await link(client, list.pariwarId, m, await member(list.pariwarId), 'accepted', 10); // asked BEFORE the start — still shows
-      expect(await prompts(list, m)).toEqual({ ...NONE, noWorkplace: true, canNamePeople: true, campaign: { campaignId: c } });
+      expect(await prompts(list, m)).toEqual({ ...MEMBER, noWorkplace: true, canNamePeople: true, campaign: { campaignId: c } });
     });
 
     it('⛔ after an ask since the start; ⛔ with ⛔ free slot (3 accepted, or 1 accepted + 2 asked); ⛔ scheduled; ⛔ ended', async () => {
@@ -304,20 +309,20 @@ describe.skipIf(!hasDatabase)('Story 6.36c — the home prompts (live DB)', { ti
       await posting(client, list.pariwarId, m, { workplaceId: list.ids['W2']!, agoDays: 1 });
       await link(client, list.pariwarId, m, await member(list.pariwarId, 'withdrawn'), 'accepted');
       await seedClaim(tx, list.pariwarId, { deceasedMemberId: m });
-      expect(await prompts(list, m)).toEqual({ ...NONE, hasWorkplace: true });
+      expect(await prompts(list, m)).toEqual({ ...MEMBER, hasWorkplace: true });
     });
 
-    it('`active-in-grace`: the workplace flags only; `withdrawn` / `anonymized`: all false', async () => {
+    it('`active-in-grace`: the workplace flags only; `withdrawn` / `anonymized`: every card flag false (`canInvite` as anyone — Story 13.7a, AC2)', async () => {
       const { client } = getTx();
       const list = await seedWorkplaceList(client, LIST);
       await campaign(client, list.pariwarId, 0, 5);
       const grace = await member(list.pariwarId, 'active-in-grace');
-      expect(await prompts(list, grace)).toEqual({ ...NONE, noWorkplace: true });
+      expect(await prompts(list, grace)).toEqual({ ...MEMBER, noWorkplace: true });
       for (const state of ['withdrawn', 'anonymized'] as const) {
         const m = await member(list.pariwarId, state);
         const r = await request(client, list.pariwarId, m, 'suggested', list.ids['W1']);
         await posting(client, list.pariwarId, m, { requestId: r, agoDays: 1 });
-        expect(await prompts(list, m), state).toEqual(NONE);
+        expect(await prompts(list, m), state).toEqual(MEMBER);
       }
     });
 
@@ -352,6 +357,7 @@ describe.skipIf(!hasDatabase)('Story 6.36c — the home prompts (live DB)', { ti
 
 const SUSPEND = 'member.moderation.suspended';
 const TERMINATE = 'member.moderation.terminated';
+const RESTORE = 'member.moderation.restored';
 
 async function moderate(client: Client, pariwarId: string, memberId: string, eventTypes: readonly string[]): Promise<void> {
   for (const eventType of eventTypes) {
@@ -380,10 +386,30 @@ describe.skipIf(!hasDatabase)('Story 3.14b — the home prompts and a removed me
     };
     const removed = await seed([SUSPEND, TERMINATE]);
     const suspended = await seed([SUSPEND]);
-    expect(await prompts(list, removed)).toEqual({ ...NONE, hasWorkplace: true });
+    // Story 13.7a (`-650`) — and ⛔ invite: `canInvite` false while the workplace flag stays as anyone's (BD2).
+    expect(await prompts(list, removed)).toEqual({ ...NONE, hasWorkplace: true, canInvite: false });
     const s = await prompts(list, suspended);
-    expect(s).toMatchObject({ hasWorkplace: true, transferReview: true, replaceNeeded: true, canNamePeople: true });
+    expect(s).toMatchObject({ hasWorkplace: true, transferReview: true, replaceNeeded: true, canNamePeople: true, canInvite: true });
     expect(s.campaign).not.toBeNull();
+    // Story 13.7a (AC2) — a member the Trust took back, and one never moderated, get everything a member gets.
+    for (const moderation of [[SUSPEND, TERMINATE, RESTORE], []]) {
+      const back = await prompts(list, await seed(moderation));
+      expect(back, moderation.join(' → ')).toEqual(s);
+      expect(back.canInvite, moderation.join(' → ')).toBe(true);
+    }
+  });
+
+  it('Story 13.7a (Q1 A) — a person who has ⛔ finished joining, WITH a workplace: `canInvite` false, `hasWorkplace` true; every joined state ⇒ true', async () => {
+    const { client } = getTx();
+    const list = await seedWorkplaceList(client, LIST);
+    const invite = async (state: MemberLifecycleState) => {
+      const m = await member(list.pariwarId, state);
+      await posting(client, list.pariwarId, m, { workplaceId: list.ids['W1']!, agoDays: 3 });
+      const p = await prompts(list, m);
+      return { hasWorkplace: p.hasWorkplace, canInvite: p.canInvite };
+    };
+    for (const state of ['pending-kyc', 'pending-fee'] as const) expect(await invite(state), state).toEqual({ hasWorkplace: true, canInvite: false });
+    for (const state of ['lock-in', 'active', 'active-in-grace', 'lapsed-unpaid'] as const) expect(await invite(state), state).toEqual({ hasWorkplace: true, canInvite: true });
   });
 
   it('replaceNeeded: an ACCEPTED link to a person since REMOVED ⇒ true; to a SUSPENDED one ⇒ false', async () => {
@@ -393,7 +419,7 @@ describe.skipIf(!hasDatabase)('Story 3.14b — the home prompts and a removed me
     const removedNamed = await member(list.pariwarId);
     await link(client, list.pariwarId, namerA, removedNamed, 'accepted');
     await moderate(client, list.pariwarId, removedNamed, [SUSPEND, TERMINATE]);
-    expect(await prompts(list, namerA)).toEqual({ ...NONE, noWorkplace: true, canNamePeople: true, replaceNeeded: true });
+    expect(await prompts(list, namerA)).toEqual({ ...MEMBER, noWorkplace: true, canNamePeople: true, replaceNeeded: true });
 
     const namerB = await member(list.pariwarId);
     const suspendedNamed = await member(list.pariwarId);

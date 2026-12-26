@@ -7,6 +7,8 @@
 // predicate, read by news dispatch, survey dispatch, the renewal reminders, "people who know me" (both sides), nominee-link
 // answering and the peer-mesh send gate — every one of them calls THIS file (`-613`; the source fence
 // `apps/api/tests/unit/moderation-removed-fence.test.ts` fails a seventh hand copy of "terminated").
+// Later readers: a member's invite link (`member/invite-link.ts`, Story 13.7) and whether the app offers inviting at all
+// (`member/known-people-prompts.ts` `canInvite`, Story 13.7a — `2026-12-25-650`: a removed member cannot invite from the app).
 //
 // ── The rule ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // REMOVED ⇔ the LATEST of the three moderation ACTION events (`MODERATION_EVENT_TYPES` — suspended / terminated / restored) on the

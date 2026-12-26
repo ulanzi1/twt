@@ -89,7 +89,7 @@ vi.mock('tamagui', async () => {
 import WorkplaceScreen from '../../app/(life-events)/posting'
 import { clearAnswerKeys } from '../../components/workplace/suggestion-answer-key-cache'
 
-const NONE = { noWorkplace: true, hasWorkplace: false, suggestedWorkplace: null, transferReview: false, replaceNeeded: false, canNamePeople: false, campaign: null }
+const NONE = { noWorkplace: true, hasWorkplace: false, suggestedWorkplace: null, transferReview: false, replaceNeeded: false, canNamePeople: false, canInvite: true, campaign: null }
 const SUGGESTION = { requestId: 'r-1', workplaceId: 'w-1', name: 'GMS RAMPUR', district: 'Patna' }
 const ok = (data: unknown) => ({ data, isError: false })
 const baseHistory = () => ({

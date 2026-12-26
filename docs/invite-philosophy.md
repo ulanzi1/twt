@@ -19,6 +19,7 @@ only thing the app may lean on.
 - It never hurries anyone: no timers, no "only today", no "your colleagues have already joined", no reminder to invite.
 - It never claims a message was sent. The app does not know.
 - Nothing in the app depends on having invited anyone.
+- It never offers inviting to a member the Trust has removed. If the Trust takes them back, it does again. (Story 13.7a; Decision `2026-12-25-650`.)
 
 **What a colleague sees**
 

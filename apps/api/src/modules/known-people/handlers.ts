@@ -271,8 +271,8 @@ export function createKnownPeopleHandlers(deps: AppDeps) {
      * GET /api/v1/member/known-people/prompts — Story 6.36c (AC5): which reminder cards the home can show, in ONE read. ⭐ RV2 —
      * the ONE route here that answers 200 to ANY member session: the workplace flags are for whoever the posting route serves,
      * and every people flag is gated INSIDE the read by `knownPeopleUserSql` (Story 3.14b — the caller AND ⛔ removed; false for
-     * anyone else — ⛔ a 403). A read —
-     * ⛔ an audit line, ⛔ a name, ⛔ a count of people.
+     * anyone else — ⛔ a 403). `canInvite` (Story 13.7a) is about the caller ALONE — joined and ⛔ removed, gated inside the read too;
+     * `false` ⛔ says why. A read — ⛔ an audit line, ⛔ a name, ⛔ a count of people.
      */
     async prompts(request: FastifyRequest): Promise<KnownPeoplePromptsResponse> {
       const { memberId, pariwarId } = memberCtx(request);
@@ -284,6 +284,7 @@ export function createKnownPeopleHandlers(deps: AppDeps) {
         transferReview: p.transferReview,
         replaceNeeded: p.replaceNeeded,
         canNamePeople: p.canNamePeople,
+        canInvite: p.canInvite,
         campaign: p.campaign,
       };
     },

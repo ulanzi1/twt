@@ -14,6 +14,7 @@ const PROMPTS = {
   transferReview: false,
   replaceNeeded: false,
   canNamePeople: true,
+  canInvite: true,
   campaign: null,
 };
 const SUMMARY = {

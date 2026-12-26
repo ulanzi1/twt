@@ -11,7 +11,9 @@
 // Re-examination trigger (code review round 2): this exception holds ONLY while EVERY people flag on the prompts is gated by
 // `knownPeopleCallerSql` — re-examine it if a people flag is ever added without `knownPeopleCallerSql`. (Story 3.14b: the prompts now
 // read `knownPeopleUserSql` — the caller predicate AND ⛔ removed — and ask / answer gate on `isKnownPeopleUser`; the two lists and the
-// two exits keep the caller predicate — `2026-12-19-613` DL10 A.) The two lists declare a
+// two exits keep the caller predicate — `2026-12-19-613` DL10 A.) Re-examined for Story 13.7a's `canInvite`: ⛔ a people flag — it is
+// about the caller alone (joined and ⛔ removed), it discloses nothing about another person, and it is gated inside the read
+// (`notRemovedSql`); the exception stands. The two lists declare a
 // bounded `limit` (the forced-pagination invariant); the requests list pages by a `cursor` (review 2026-10-15 R3). ⛔ A Turnstile gate: an `active` member is KYC'd and paid, and the
 // matching path carries its own DB-backed caps (6.36a SW12).
 

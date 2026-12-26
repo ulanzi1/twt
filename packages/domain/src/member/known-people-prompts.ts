@@ -10,7 +10,11 @@
 //        member would get a card whose screen answers 403).
 //        ⭐ Story 3.14b (AC6; `-584` Q3 A): read through `knownPeopleUserSql` (the caller AND ⛔ removed — moderation status
 //        `terminated`): a REMOVED member gets none of the four (every one invites them to reach another person). The
-//        workplace flags do not depend on it.
+//        workplace flags do not depend on it;
+//   (iii) `canInvite` (Story 13.7a; `2026-12-25-650`, `2026-12-26-653`) — may the app offer this person a way to invite a colleague:
+//        they have JOINED (⛔ `NOT_JOINED_STATES`) AND are ⛔ removed (the ONE predicate, `notRemovedSql`). A SUSPENDED member and one
+//        the Trust took back are as anyone. ⛔ Narrower than that here: a withdrawn, an in-grace and a claim-named member keep their
+//        own rules (`-640` QE4, QE5, QE11), read where those live. `false` ⛔ says why.
 // ⛔ No flag depends on whether OTHER members are at a workplace (SW16 (2) — ⛔ a disclosure). `replaceNeeded` is ONE
 // boolean for a named person who left the Trust and one reported dead (`namedUnavailableSql` reads both the SAME) — ⛔ a
 // name, ⛔ a count, ⛔ why. ONE clock per question: the DB's (`clock_timestamp()`, `IST_TODAY`).
@@ -24,6 +28,8 @@ import { knownPeopleCampaignId, workplaceId as toWorkplaceId, workplaceRequestId
 import type { KnownPeopleCampaignId, MemberId, PariwarId, WorkplaceId, WorkplaceRequestId } from '../ids/index.js';
 import { liveCampaignSql } from './known-people-campaigns.js';
 import { KNOWN_PEOPLE_MAX_LIVE, knownPeopleUserSql, liveKnownPersonSql, namedUnavailableSql } from './known-people.js';
+import { NOT_JOINED_STATES } from './joining-next-step.js';
+import { notRemovedSql } from './moderation/removed.js';
 import { MEMBER_POSTING_TERMINAL_STATES } from './posting.js';
 import { staleSuggestionSql } from './workplace.js';
 
@@ -42,6 +48,7 @@ export interface KnownPeoplePrompts {
   readonly transferReview: boolean;
   readonly replaceNeeded: boolean;
   readonly canNamePeople: boolean;
+  readonly canInvite: boolean;
   readonly campaign: { readonly campaignId: KnownPeopleCampaignId } | null;
 }
 
@@ -52,6 +59,7 @@ const NONE: KnownPeoplePrompts = {
   transferReview: false,
   replaceNeeded: false,
   canNamePeople: false,
+  canInvite: false,
   campaign: null,
 };
 
@@ -64,6 +72,7 @@ const NONE: KnownPeoplePrompts = {
  *   · `suggestedWorkplace` — the member's request in state `suggested` (at most one is open), with the workplace — ⛔ when
  *     the suggestion is STALE (`staleSuggestionSql`; code review round 2);
  *   · `canNamePeople` — the caller predicate itself;
+ *   · `canInvite` — joined AND ⛔ removed (the header's (iii); Story 13.7a);
  *   · `transferReview` — the latest posting names workplace W, the most recent EARLIER posting that names a workplace
  *     names a DIFFERENT one, and the latest was recorded within 30 days (⛔ after a retirement — it names ⛔ workplace; ⛔
  *     for a first confirmed *"isn't listed"* — there is ⛔ earlier workplace);
@@ -75,9 +84,11 @@ const NONE: KnownPeoplePrompts = {
  */
 export async function readKnownPeoplePrompts(db: Db, pariwarId: PariwarId, memberId: MemberId): Promise<KnownPeoplePrompts> {
   const terminal = sql.join(MEMBER_POSTING_TERMINAL_STATES.map((s) => sql`${s}`), sql`, `);
+  const notJoined = sql.join(NOT_JOINED_STATES.map((s) => sql`${s}`), sql`, `);
   const r = await db.execute<{
     posting_ok: boolean;
     caller: boolean;
+    can_invite: boolean;
     has_list: boolean;
     has_posting: boolean;
     latest_workplace_id: string | null;
@@ -94,7 +105,8 @@ export async function readKnownPeoplePrompts(db: Db, pariwarId: PariwarId, membe
     asked_since_campaign: boolean;
   }>(sql`
     WITH me AS (
-      SELECT m.state NOT IN (${terminal}) AS posting_ok, ${knownPeopleUserSql(sql`m`)} AS caller
+      SELECT m.state NOT IN (${terminal}) AS posting_ok, ${knownPeopleUserSql(sql`m`)} AS caller,
+             (m.state NOT IN (${notJoined}) AND ${notRemovedSql(sql`m.pariwar_id`, sql`m.member_id`)}) AS can_invite
         FROM members m WHERE m.pariwar_id = ${pariwarId} AND m.member_id = ${memberId}
     ),
     latest AS (
@@ -125,7 +137,7 @@ export async function readKnownPeoplePrompts(db: Db, pariwarId: PariwarId, membe
        WHERE c.pariwar_id = ${pariwarId} AND ${liveCampaignSql(sql`c`)}
        ORDER BY c.starts_on DESC, c.campaign_id LIMIT 1
     )
-    SELECT me.posting_ok, me.caller,
+    SELECT me.posting_ok, me.caller, me.can_invite,
       EXISTS (SELECT 1 FROM workplace_districts d WHERE d.pariwar_id = ${pariwarId}) AS has_list,
       EXISTS (SELECT 1 FROM latest) AS has_posting,
       (SELECT l.workplace_id FROM latest l) AS latest_workplace_id,
@@ -170,6 +182,7 @@ export async function readKnownPeoplePrompts(db: Db, pariwarId: PariwarId, membe
           }
         : null,
     canNamePeople: caller,
+    canInvite: row.can_invite === true,
     transferReview:
       caller &&
       latestNamesWorkplace &&

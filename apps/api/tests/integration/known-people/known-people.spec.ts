@@ -190,6 +190,8 @@ describe.skipIf(!hasDatabase)('Story 6.36b — people who know me (member routes
       const prompts = await call('GET', `${BASE}/prompts`, { tok });
       expect(prompts.status, state).toBe(200);
       expect(prompts.body, state).toMatchObject({ canNamePeople: false, transferReview: false, replaceNeeded: false, campaign: null });
+      // Story 13.7a (Q1 A) — a person who has ⛔ finished joining may ⛔ invite; the others are as anyone.
+      expect(prompts.body['canInvite'], state).toBe(state !== 'pending-fee');
     }
     expect((await call('GET', `${BASE}/prompts`)).status).toBe(401);
     expect((await call('GET', BASE)).status).toBe(401);
@@ -552,7 +554,7 @@ describe.skipIf(!hasDatabase)('Story 6.36b — people who know me (member routes
       [openToMe, acceptedByMe, p, asker, me, keeper, answeredBefore, asker2],
     );
     // Before the removal: served (the positive control), and a completed ask whose key is replayed below.
-    expect((await call('GET', `${BASE}/prompts`, { tok })).body).toMatchObject(ALL_THREE);
+    expect((await call('GET', `${BASE}/prompts`, { tok })).body).toMatchObject({ ...ALL_THREE, canInvite: true });
     const askKey = randomUUID();
     const asked = await call('POST', BASE, { tok, key: askKey, payload: { mobile: target, foundBy: 'typed' } });
     expect(asked.status).toBe(201);
@@ -595,11 +597,17 @@ describe.skipIf(!hasDatabase)('Story 6.36b — people who know me (member routes
     const prompts = await call('GET', `${BASE}/prompts`, { tok });
     expect(prompts.status).toBe(200);
     expect(prompts.body).toMatchObject({ canNamePeople: false, transferReview: false, replaceNeeded: false, campaign: null });
+    // Story 13.7a (`-650`) — ⛔ invite either, while the workplace flag stays (BD2).
+    expect(prompts.body).toMatchObject({ canInvite: false, hasWorkplace: true });
 
-    // A SUSPENDED member: unchanged — asks and is asked.
+    // A SUSPENDED member: unchanged — asks and is asked, and may invite.
     const suspended = await seed(p, { mobile: nextMobile(), name: 'Rekha Kumari' });
     await moderate(p, suspended, ['member.moderation.suspended']);
+    expect((await call('GET', `${BASE}/prompts`, { tok: token(suspended, p) })).body).toMatchObject({ canInvite: true });
     expect((await call('POST', BASE, { tok: token(suspended, p), payload: { mobile: target, foundBy: 'typed' } })).status).toBe(201);
+    // Story 13.7a — the Trust takes the removed member back ⇒ they may invite again.
+    await moderate(p, me, ['member.moderation.restored']);
+    expect((await call('GET', `${BASE}/prompts`, { tok })).body).toMatchObject({ canInvite: true, hasWorkplace: true });
     void targetId;
   });
 

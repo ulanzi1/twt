@@ -29,6 +29,11 @@
 //   · it hides only when there is ⛔ DATA (`q.data === undefined`) — a failed BACKGROUND refetch keeps the data it had,
 //     and used to blank the cards (`q.isError`) for as long as the error lasted.
 //   · the session-only suggestion dismissals moved to `lib/home-card-dismissals.ts`, so sign-out can clear them.
+//
+// Story 13.7a (`2026-12-25-650`, `-653` BD5) — the prompts are read again when Home gains focus and when the app returns to the front
+// (`useHomePromptsQuery`), so a removal takes card (b) and the "Invite a colleague" line away, and a restoration brings both back, without a
+// restart. PAUSED while the question's answer is in flight: a re-read landing then can take the question off the screen, and the next card
+// would show with "Not now" disabled until the answer ends. Nothing is lost — the answer re-reads the prompts itself when it settles.
 
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 
@@ -40,7 +45,7 @@ import { useSession } from '../../lib/session-context'
 import { CampaignCard } from '../known-people/CampaignCard'
 import { ReplaceNamedCard } from '../known-people/ReplaceNamedCard'
 import { TransferReviewCard } from '../known-people/TransferReviewCard'
-import { useKnownPeoplePromptsQuery } from '../known-people/useKnownPeopleQueries'
+import { useHomePromptsQuery } from '../known-people/useHomePromptsQuery'
 import { AddWorkplaceCard } from '../workplace/AddWorkplaceCard'
 import { InviteColleaguesCard } from '../workplace/InviteColleaguesCard'
 import { WorkplaceSuggestionCard } from '../workplace/WorkplaceSuggestionCard'
@@ -48,12 +53,13 @@ import { SuggestionOutcomeLine, useEvictStaleAnswerKeys, type SuggestionOutcome 
 
 export function HomePromptCards(): React.ReactElement | null {
   const { session } = useSession()
-  const q = useKnownPeoplePromptsQuery()
   // A dismissal lives in MMKV (or the in-session set, for a suggestion); bumping this re-reads it so the next card (if
   // any) shows at once.
   const [, setDismissals] = useState(0)
   // The confirm question's own answer() is in flight — "Not now" must ⛔ dismiss a press already under way.
   const [answering, setAnswering] = useState(false)
+  // Story 13.7a — re-read on focus and on return to the front (header), ⛔ while that answer is in flight.
+  const q = useHomePromptsQuery(answering)
   // Code review round 2 — the answer's outcome line, kept HERE so the prompts refetch can ⛔ unmount it (header).
   const [outcome, setOutcome] = useState<SuggestionOutcome | null>(null)
   useEvictStaleAnswerKeys(q.data)

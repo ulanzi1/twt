@@ -106,7 +106,7 @@ describe('the answer (AC4)', () => {
 describe('the prompts (AC5) and the campaign (AC7)', () => {
   it('the prompts: the exact key set; strict', () => {
     expect(Object.keys(KnownPeoplePromptsResponse.shape).sort()).toEqual(
-      ['campaign', 'canNamePeople', 'hasWorkplace', 'noWorkplace', 'replaceNeeded', 'suggestedWorkplace', 'transferReview'].sort(),
+      ['campaign', 'canInvite', 'canNamePeople', 'hasWorkplace', 'noWorkplace', 'replaceNeeded', 'suggestedWorkplace', 'transferReview'].sort(),
     );
     const ok = {
       noWorkplace: false,
@@ -115,10 +115,15 @@ describe('the prompts (AC5) and the campaign (AC7)', () => {
       transferReview: false,
       replaceNeeded: true,
       canNamePeople: true,
+      canInvite: true,
       campaign: { campaignId: ID },
     };
     expect(KnownPeoplePromptsResponse.safeParse(ok).success).toBe(true);
     expect(KnownPeoplePromptsResponse.safeParse({ ...ok, replaceCount: 1 }).success).toBe(false);
+    // Story 13.7a — `canInvite` is REQUIRED (⛔ optional: a missing answer must never read as "may invite").
+    const without: Record<string, unknown> = { ...ok };
+    delete without['canInvite'];
+    expect(KnownPeoplePromptsResponse.safeParse(without).success).toBe(false);
   });
 
   it('the campaign: two dates; the codes; the wire', () => {

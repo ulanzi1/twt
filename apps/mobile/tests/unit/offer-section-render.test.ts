@@ -190,6 +190,7 @@ vi.mock('../../components/peer-request/PeerRequestEntry', () => ({ PeerRequestEn
 vi.mock('../../components/known-people/KnownPeopleRequestEntry', () => ({ KnownPeopleRequestEntry: () => null }))
 vi.mock('../../components/nominee-links/NomineeLinkRequestEntry', () => ({ NomineeLinkRequestEntry: () => null }))
 vi.mock('../../components/home/HomePromptCards', () => ({ HomePromptCards: () => null }))
+vi.mock('../../components/invite/InviteTeachersEntry', () => ({ InviteTeachersEntry: () => null }))
 vi.mock('../../components/home/AnnouncementChannelsCard', () => ({ AnnouncementChannelsCard: () => null }))
 vi.mock('../../components/identity-check/IdentityCheckNoticeCard', () => ({ IdentityCheckNoticeCard: () => null }))
 vi.mock('../../components/notifications/AnnouncementChannelsEntry', () => ({ AnnouncementChannelsEntry: () => null }))

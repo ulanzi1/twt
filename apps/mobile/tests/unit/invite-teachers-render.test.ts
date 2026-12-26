@@ -7,7 +7,12 @@
 //   · the cap: the words replace the SMS button at the 100th opening, spoken once; the button comes back at IST midnight with the screen
 //     open, on focus and on foreground; a cap met since the button was drawn opens ⛔ composer;
 //   · a failed opening: one spoken line, cleared by the next press; `busy` changes nothing;
-//   · the entry: only for a member who has joined and has ⛔ standing death report; absent while either read is loading or failed; ⛔ a request.
+//   · the entry: only for a member who has joined, has ⛔ standing death report and is ⛔ removed (Story 13.7a); absent while any of the three
+//     reads is loading or failed; ⛔ a request;
+//   · Story 13.7a (AC6) — who may ⛔ invite: ⛔ anything to send, ⛔ a link request, back to Home while focused; asked again on opening, focus and
+//     foreground; a re-read running or failed keeps the channels; ⛔ answer ⇒ the spinner, or the line and "Try again".
+// ⚠ The focus effects and foreground listeners are SETS (the screen's re-read and the SMS cap each have one — a single slot would let one
+//   displace the other), and a focus ENDS the running effect first, as a navigator does. `useRouter` answers ONE object, as expo-router's does.
 import '@testing-library/jest-dom/vitest'
 import { createElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -29,14 +34,24 @@ const mock = vi.hoisted(() => ({
   os: 'ios' as 'ios' | 'android',
   locale: 'en' as 'en' | 'hi',
   feeCardsShown: true,
-  focus: () => undefined as void,
-  foreground: () => undefined as void,
+  prompts: vi.fn(),
+  dismissTo: vi.fn(),
+  effects: new Set<{ focus: () => void; blur: () => void }>(),
+  focused: true,
+  listeners: new Set<(s: string) => void>(),
 }))
+const blurAll = () => { mock.focused = false; for (const e of [...mock.effects]) e.blur() }
+const fire = {
+  blur: blurAll,
+  focus: () => { blurAll(); mock.focused = true; for (const e of [...mock.effects]) e.focus() },
+  foreground: () => { for (const l of [...mock.listeners]) l('active') },
+}
 
 vi.mock('../../lib/mmkv', () => ({
   mmkvStorage: { getItem: (k: string) => mock.store.get(k) ?? null, setItem: (k: string, v: string) => void mock.store.set(k, v), removeItem: (k: string) => void mock.store.delete(k) },
 }))
 vi.mock('../../lib/member-api', () => ({ memberAuth: { memberInviteLink: mock.link, memberJoiningNextStep: mock.nextStep } }))
+vi.mock('../../lib/known-people-api', () => ({ knownPeopleApi: { prompts: mock.prompts } }))
 vi.mock('../../lib/session-context', () => ({ useSession: () => ({ session: { memberId: 'm', pariwarId: 'p' }, isLoading: false }) }))
 vi.mock('../../lib/trust-name', () => ({ configuredTrustName: () => 'The Trust' }))
 vi.mock('../../components/fee/useFeeCardsGate', () => ({ useFeeCardsGate: () => ({ feeCardsShown: mock.feeCardsShown }) }))
@@ -46,13 +61,16 @@ vi.mock('@twt/i18n/react', () => ({
 }))
 vi.mock('expo-router', async () => {
   const { useEffect, createElement: h } = await import('react')
+  const router = { push: mock.push, replace: mock.replace, dismissTo: mock.dismissTo }
   return {
     Stack: { Screen: ({ options }: { options: { title: string } }) => h('title', null, options.title) },
-    useRouter: () => ({ push: mock.push, replace: mock.replace }),
+    useRouter: () => router,
     useFocusEffect: (effect: () => void | (() => void)) => {
       useEffect(() => {
-        mock.focus = () => void effect()
-        return effect()
+        let dispose = mock.focused ? effect() : undefined // expo-router: a CHANGED effect runs only while focused
+        const entry = { blur: () => { dispose?.(); dispose = undefined }, focus: () => { dispose = effect() } }
+        mock.effects.add(entry)
+        return () => { mock.effects.delete(entry); dispose?.() }
       }, [effect])
     },
   }
@@ -67,8 +85,8 @@ vi.mock('react-native', async () => {
     AccessibilityInfo: { announceForAccessibility: mock.announce },
     AppState: {
       addEventListener: (_e: string, cb: (s: string) => void) => {
-        mock.foreground = () => cb('active')
-        return { remove: () => undefined }
+        mock.listeners.add(cb)
+        return { remove: () => void mock.listeners.delete(cb) }
       },
     },
   }
@@ -102,6 +120,7 @@ import { InviteLandingSlot } from '../../components/invite/InviteLandingSlot'
 import { INVITE_LINK_WAIT_MS } from '../../components/invite/useInviteLink'
 import { smsInviteUrl, whatsAppInviteUrl } from '../../lib/invite-share'
 import { INVITE_SMS_DAILY_CAP, inviteSmsKey } from '../../lib/invite-sms-cap'
+import { knownPeoplePromptsKey } from '../../components/known-people/known-people-cache'
 import { PEER_REQUEST_DEHYDRATE_OPTIONS } from '../../components/peer-request/peer-request-cache'
 
 const LINK = 'https://links.example.org/invite?c=Ab3dE5gH9kLm'
@@ -110,6 +129,11 @@ const WITH_LINK = `I am inviting you to join Bihar Family. Here we financially h
 const LINKLESS = 'I am inviting you to join The Trust. Here we financially help each other during difficult times.'
 const NOW = new Date('2026-12-24T18:29:30.000Z') // 23:59:30 IST
 const opened = (count: number) => mock.store.set(inviteSmsKey('m'), JSON.stringify({ date: '2026-12-24', count }))
+
+/** Story 13.7a — the prompts answer the screen and the entry read. */
+const MAY = { noWorkplace: false, hasWorkplace: true, suggestedWorkplace: null, transferReview: false, replaceNeeded: false, canNamePeople: false, canInvite: true, campaign: null }
+const MAY_NOT = { ...MAY, canInvite: false }
+const PROMPTS = knownPeoplePromptsKey('p', 'm')
 
 let client: QueryClient
 const mount = (el: React.ReactElement) => render(createElement(QueryClientProvider, { client }, el))
@@ -133,8 +157,14 @@ beforeEach(() => {
   mock.link.mockReset().mockResolvedValue(INVITE)
   mock.nextStep.mockReset()
   mock.openURL.mockReset().mockResolvedValue(undefined)
-  for (const f of [mock.share, mock.push, mock.replace, mock.announce]) f.mockClear()
+  for (const f of [mock.share, mock.push, mock.replace, mock.announce, mock.dismissTo]) f.mockClear()
+  mock.effects.clear()
+  mock.focused = true
+  mock.listeners.clear()
   client = new QueryClient()
+  // A member who may invite, coming from Home, which already holds the answer; the screen re-asks at once and hears the same.
+  client.setQueryData(PROMPTS, MAY)
+  mock.prompts.mockReset().mockResolvedValue(MAY)
 })
 afterEach(() => {
   cleanup()
@@ -161,6 +191,137 @@ describe('the screen (AC1, AC11)', () => {
   })
 })
 
+describe('who may ⛔ invite (Story 13.7a, AC6; `2026-12-25-650`)', () => {
+  /** The next prompts read, held open; the returned function answers it. */
+  const hold = () => {
+    let answer!: (v: unknown) => void
+    mock.prompts.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    return async (v: unknown) => {
+      answer(v)
+      await tick()
+    }
+  }
+  const nothingToSend = () => {
+    for (const id of ['invite-whatsapp', 'invite-sms', 'invite-other', 'invite-preview', 'invite-waiting']) expect(screen.queryByTestId(id), id).toBeNull()
+    expect(screen.queryAllByRole('button')).toEqual([])
+    expect(document.querySelector('main')!.textContent).toBe('') // ⛔ a word: they are ⛔ told why
+    expect(mock.announce).not.toHaveBeenCalled()
+  }
+
+  it('already known when the screen opens: ⛔ anything to send, ⛔ a link request, back to Home — before the re-read answers', async () => {
+    client.setQueryData(PROMPTS, MAY_NOT)
+    const answer = hold()
+    await screenUp()
+    nothingToSend()
+    expect(mock.dismissTo.mock.calls).toEqual([['/(tabs)']])
+    await answer(MAY_NOT)
+    nothingToSend()
+    expect(mock.dismissTo).toHaveBeenCalledTimes(1)
+    expect(mock.link).not.toHaveBeenCalled()
+  })
+
+  it('learned on opening: the channels stand while the read runs, then go, and the screen leaves', async () => {
+    const answer = hold()
+    await screenUp()
+    expect(mock.prompts).toHaveBeenCalledTimes(1) // the screen asked again, once
+    expect(screen.getByTestId('invite-whatsapp')).toBeEnabled()
+    expect(mock.dismissTo).not.toHaveBeenCalled()
+    mock.announce.mockClear() // the preview was spoken while it stood
+    await answer(MAY_NOT)
+    nothingToSend()
+    expect(mock.dismissTo.mock.calls).toEqual([['/(tabs)']])
+  })
+
+  it.each(['focus', 'foreground'] as const)('learned on %s, while the screen is open (the member comes back from WhatsApp)', async (how) => {
+    await screenUp()
+    const whatsapp = screen.getByTestId('invite-whatsapp')
+    const answer = hold()
+    await act(async () => fire[how]())
+    expect(mock.prompts).toHaveBeenCalledTimes(2)
+    // A re-read IN FLIGHT leaves the channels as they are — the SAME element, ⛔ remounted — and asks for ⛔ second link.
+    expect(screen.getByTestId('invite-whatsapp')).toBe(whatsapp)
+    expect(mock.link).toHaveBeenCalledTimes(1)
+    expect(mock.dismissTo).not.toHaveBeenCalled()
+    mock.announce.mockClear()
+    await answer(MAY_NOT)
+    nothingToSend()
+    expect(mock.dismissTo.mock.calls).toEqual([['/(tabs)']])
+  })
+
+  it('⛔ focused: it draws nothing to send and leaves ONLY once it is in front again', async () => {
+    await screenUp()
+    await act(async () => fire.blur())
+    mock.announce.mockClear()
+    await act(async () => void client.setQueryData(PROMPTS, MAY_NOT))
+    await tick()
+    nothingToSend()
+    expect(mock.dismissTo).not.toHaveBeenCalled()
+    mock.prompts.mockResolvedValue(MAY_NOT)
+    await act(async () => fire.focus())
+    expect(mock.dismissTo.mock.calls).toEqual([['/(tabs)']])
+  })
+
+  it('a re-read that FAILS (offline) keeps the channels — the same element — with ⛔ error line', async () => {
+    mock.prompts.mockRejectedValue(new Error('offline'))
+    await screenUp()
+    const whatsapp = screen.getByTestId('invite-whatsapp')
+    await tick(4_000) // two retries: 1 s, then 2 s
+    expect(client.getQueryState(PROMPTS)!.status).toBe('error')
+    expect(mock.prompts).toHaveBeenCalledTimes(3)
+    expect(screen.getByTestId('invite-whatsapp')).toBe(whatsapp)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(mock.dismissTo).not.toHaveBeenCalled()
+    await press('invite-whatsapp')
+    expect(mock.openURL).toHaveBeenCalledWith(whatsAppInviteUrl(WITH_LINK))
+  })
+
+  it('⛔ answer yet: the named spinner, ⛔ a channel, ⛔ a link request — then the screen once it is `true`', async () => {
+    client.removeQueries({ queryKey: PROMPTS })
+    const answer = hold()
+    await screenUp()
+    expect(screen.getByTestId('invite-loading')).toHaveAttribute('aria-label', 'Loading…')
+    expect(screen.queryAllByRole('button')).toEqual([])
+    expect(mock.link).not.toHaveBeenCalled()
+    await answer(MAY)
+    await tick(1) // the link, asked for only now
+    expect(screen.queryByTestId('invite-loading')).toBeNull()
+    expect(preview()).toBe(WITH_LINK)
+    expect(mock.dismissTo).not.toHaveBeenCalled()
+  })
+
+  it('failed with ⛔ answer: the line, spoken; "Try again" stays (the same button, disabled) while it runs; a second failure is spoken again; then it works', async () => {
+    client.removeQueries({ queryKey: PROMPTS })
+    mock.prompts.mockRejectedValue(new Error('offline'))
+    await screenUp()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await tick(4_000)
+    const LINE = 'Could not load. Please try again.'
+    expect(screen.getByRole('alert')).toHaveTextContent(LINE)
+    expect(mock.announce.mock.calls).toEqual([[LINE]])
+    expect(mock.link).not.toHaveBeenCalled()
+    const button = screen.getByRole('button', { name: 'Try again' })
+    expect(JSON.parse(button.getAttribute('data-style')!)).toMatchObject({ height: 'auto', minH: 56, noTextWrap: true })
+
+    await press('invite-retry')
+    expect(client.getQueryState(PROMPTS)!.status).toBe('pending') // TanStack forgot the error…
+    expect(screen.getByTestId('invite-retry')).toBe(button) // …the row did not
+    expect(button).toBeDisabled()
+    expect(button.getAttribute('data-a11y')).toBe('true/button/{"disabled":true,"busy":true}')
+    await tick(4_000)
+    expect(screen.getByTestId('invite-retry')).toBe(button)
+    expect(button).toBeEnabled()
+    expect(mock.announce.mock.calls).toEqual([[LINE], [LINE]])
+
+    const answer = hold()
+    await press('invite-retry')
+    expect(button).toBeDisabled()
+    await answer(MAY)
+    await tick(1)
+    expect(screen.queryByTestId('invite-retry')).toBeNull()
+    expect(preview()).toBe(WITH_LINK)
+  })
+})
+
 describe('the text sent IS the preview (AC3, AC6)', () => {
   it('each channel carries exactly the previewed message; ⛔ "sent" is ever claimed', async () => {
     await screenUp()
@@ -176,7 +337,7 @@ describe('the text sent IS the preview (AC3, AC6)', () => {
   })
   it('the link is asked for ONCE per opening, with ⛔ anything but a signal; the answer is kept OUT of the persisted cache', async () => {
     await screenUp()
-    await act(async () => mock.focus())
+    await act(async () => fire.focus())
     expect(mock.link).toHaveBeenCalledTimes(1)
     expect(mock.link.mock.calls[0]).toEqual([expect.any(AbortSignal)])
     const [q] = client.getQueryCache().findAll({ queryKey: ['invite-link'] })
@@ -260,7 +421,7 @@ describe('the SMS cap (AC4)', () => {
     opened(INVITE_SMS_DAILY_CAP)
     await screenUp()
     mock.store.clear()
-    await act(async () => mock[how]())
+    await act(async () => fire[how]())
     expect(screen.getByTestId('invite-sms')).toBeInTheDocument()
   })
   it('a cap met since the button was drawn: the press opens ⛔ composer and shows the words', async () => {
@@ -348,6 +509,8 @@ describe('the Home entry (AC1; QE4 A, QE11 A)', () => {
     await tick()
     expect(mock.nextStep).not.toHaveBeenCalled()
     expect(mock.link).not.toHaveBeenCalled()
+    expect(mock.prompts).not.toHaveBeenCalled() // Story 13.7a — the third answer is watched too
+    expect(client.getQueryCache().find({ queryKey: PROMPTS })!.observers.map((o) => o.options.enabled)).toEqual([false])
     // Review round 2 (CR2-P6 (a)) — and ⛔ on a later focus or foreground either, BY CONSTRUCTION: the entry's joining observer is
     // `enabled: false` and it registers ⛔ focus effect of its own (the gate's reads are the fee cards', mocked here).
     expect(client.getQueryCache().find({ queryKey: joiningNextStepKey })!.observers.map((o) => o.options.enabled)).toEqual([false])
@@ -368,5 +531,33 @@ describe('the Home entry (AC1; QE4 A, QE11 A)', () => {
     mock.feeCardsShown = false
     entry()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+  it('Story 13.7a (AC3) — ⛔ while the prompts have ⛔ answered, ⛔ for a member who may ⛔ invite; it follows a removal and a restoration', async () => {
+    client.setQueryData(joiningNextStepKey, { nextStep: null })
+    client.removeQueries({ queryKey: PROMPTS })
+    entry()
+    const answered = async (v: unknown) => {
+      await act(async () => void client.setQueryData(PROMPTS, v))
+      await tick()
+    }
+    expect(screen.queryByRole('button')).toBeNull()
+    await answered(MAY)
+    expect(screen.getByRole('button', { name: 'Invite a colleague' })).toBeInTheDocument()
+    await answered(MAY_NOT)
+    expect(screen.queryByRole('button')).toBeNull()
+    await answered(MAY)
+    expect(screen.getByRole('button')).toBeInTheDocument()
+    expect(mock.prompts).not.toHaveBeenCalled()
+  })
+  it('Story 13.7a — watching the answer does ⛔ make it storable: `gcTime` stays 0 and the phone\'s disk cache leaves it out', () => {
+    client.setQueryData(joiningNextStepKey, { nextStep: null })
+    client.removeQueries({ queryKey: PROMPTS })
+    client.setDefaultOptions({ queries: { gcTime: 7 * 86_400_000 } }) // the app's default, which a careless watcher would bring
+    client.getQueryCache().build(client, { queryKey: PROMPTS, gcTime: 0 }).setData(MAY) // as Home's reader keeps it
+    entry()
+    expect(screen.getByRole('button')).toBeInTheDocument()
+    const query = client.getQueryCache().find({ queryKey: PROMPTS })!
+    expect(query.gcTime).toBe(0)
+    expect(PEER_REQUEST_DEHYDRATE_OPTIONS.shouldDehydrateQuery!(query as never)).toBe(false)
   })
 })

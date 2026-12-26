@@ -50,6 +50,9 @@ const listAccountFrozenMemberIds = vi.fn<(db: unknown, memberIds: readonly strin
   () => Promise.resolve(new Set<string>()),
 );
 
+// Story 7.12 (DL9; code review round 1, P3) — is the alert still live when the message goes out? Yes, unless a test says so.
+const isAlertLive = vi.fn<(db: unknown, input: { pariwarId: string; alertId: string }) => Promise<boolean>>();
+
 vi.mock('@twt/domain', async (importActual) => {
   const actual = await importActual<typeof import('@twt/domain')>();
   return {
@@ -57,7 +60,7 @@ vi.mock('@twt/domain', async (importActual) => {
     // Every read in these workers runs inside `withPariwarScope`; the fake just invokes the callback
     // with a marker handle so the workers' own logic is what is exercised.
     withPariwarScope,
-    alert: { ...actual.alert, resolveCycleOpenTimeCritical },
+    alert: { ...actual.alert, resolveCycleOpenTimeCritical, isAlertLive },
     pool: { ...actual.pool, listCycleBindingCandidates, getCycleFreezeCommittedAt },
     claim: { ...actual.claim, getCycleFreezeDisasterHold },
     disasterWindow: { ...actual.disasterWindow, getActiveDisasterWindow },
@@ -210,6 +213,8 @@ beforeEach(() => {
   resolvePublicNamePresentationMode.mockResolvedValue('full_name');
   listActedMemberIdsForPool.mockResolvedValue({ confirmed: [], attested: [] });
   listPendingMatchMembersForPool.mockResolvedValue([]);
+  isAlertLive.mockReset();
+  isAlertLive.mockResolvedValue(true);
   claim.mockResolvedValue('acquired');
   recordResult.mockResolvedValue(undefined);
   release.mockResolvedValue(undefined);
@@ -980,6 +985,59 @@ describe('Story 9.7 (FR-30/FR-32) — the contribution-MISMATCH seam the matcher
 });
 
 // ─── Story 10.17 D4 — the alert builders stay MODERATION-BLIND ─────────────────────────────────────
+
+describe('Story 7.12 DL9 (code review round 1, P3) — a message queued while the drive was live is not sent after it closed', () => {
+  const mismatch = () => envelope({ alertId: ALERT, poolId: POOL_A, memberId: M1, reason: 'wrong_pool' }) as never;
+
+  it.each(['pending_match', 'pending_match_escalated'])('%s: nobody is claimed or told, and the job is done', async (kind) => {
+    isAlertLive.mockResolvedValue(false);
+    const result = await runContributionNotifyChild(deps(), envelope(childPayload({ kind, memberIds: [M1, M2] })) as never);
+    expect(result).toMatchObject({ attempted: 0, delivered: 0, suppressed: 2, alreadySent: 0 });
+    expect(isAlertLive).toHaveBeenCalledWith(expect.anything(), { pariwarId: PARIWAR, alertId: ALERT });
+    expect(claim).not.toHaveBeenCalled();
+    expect(fanOutAlertToMembers).not.toHaveBeenCalled();
+  });
+
+  it('a drive that closes in the MIDDLE of a large pool: the rest are not told', async () => {
+    isAlertLive.mockResolvedValueOnce(true).mockResolvedValue(false);
+    const result = await runContributionNotifyChild(
+      deps({ memberChunkSize: 1 }),
+      envelope(childPayload({ kind: 'pending_match', memberIds: [M1, M2, M3] })) as never,
+    );
+    expect(result).toMatchObject({ attempted: 1, delivered: 1, suppressed: 2 });
+    expect(fanOutAlertToMembers.mock.calls.map((c) => c[2])).toEqual([[M1]]);
+  });
+
+  it('a mismatch: not claimed, not sent — on the first attempt and on a RETRY after the close', async () => {
+    fanOutAlertToMembers.mockResolvedValueOnce({ results: [], retry: [M1] });
+    await expect(runContributionMismatchNotify(deps(), mismatch())).rejects.toThrow(/fan-out failed/); // live: tried, to be retried
+    claim.mockClear();
+    fanOutAlertToMembers.mockClear();
+    isAlertLive.mockResolvedValue(false);
+    expect(await runContributionMismatchNotify(deps(), mismatch())).toEqual({ alertId: ALERT, memberId: M1, delivered: false, alreadySent: false });
+    expect(claim).not.toHaveBeenCalled();
+    expect(fanOutAlertToMembers).not.toHaveBeenCalled();
+  });
+
+  it('a failed read is retried, never guessed: nobody is claimed or told', async () => {
+    isAlertLive.mockRejectedValue(new Error('db'));
+    await expect(runContributionMismatchNotify(deps(), mismatch())).rejects.toThrow('db');
+    await expect(runContributionNotifyChild(deps(), envelope(childPayload({ kind: 'pending_match', memberIds: [M1] })) as never)).rejects.toThrow('db');
+    expect(claim).not.toHaveBeenCalled();
+    expect(fanOutAlertToMembers).not.toHaveBeenCalled();
+  });
+
+  it('"confirmed" still goes out after the close, and the other kinds do not ask', async () => {
+    isAlertLive.mockResolvedValue(false);
+    const confirmed = await runContributionConfirmedNotify(
+      deps(),
+      envelope({ alertId: ALERT, poolId: POOL_A, memberId: M1, amountPaise: 110_000, periodLabel: 'P' }) as never,
+    );
+    expect(confirmed).toMatchObject({ delivered: true });
+    expect(await runContributionNotifyChild(deps(), envelope(childPayload({ memberIds: [M1] })) as never)).toMatchObject({ delivered: 1 });
+    expect(isAlertLive).not.toHaveBeenCalled();
+  });
+});
 
 describe('Story 10.17 D4 — a suspended member receives the SAME contribution alert, byte for byte', () => {
   // ── The epic line this answers ────────────────────────────────────────────────────────────────

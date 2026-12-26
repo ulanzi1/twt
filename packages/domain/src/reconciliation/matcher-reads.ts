@@ -6,7 +6,7 @@
 // precedent). The worker owns the EVENT APPENDS (via @twt/events) + the AR-45 blob fetch; this module is
 // transport-free.
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 
 import { istDateOf } from '../cycle-calendar/holiday-resolver.js';
 import type { Db } from '../db.js';
@@ -181,10 +181,11 @@ export async function listReadStatementEventIds(
  * The UTRs that back a LIVE confirmation on this alert stream, with the member each belongs to (Story 7.12, DL11). An entry id
  * contains the row number, so the SAME deposit gets a NEW id in a later, overlapping statement and {@link listConfirmedEntryIds}
  * cannot see it is the same money; the UTR can. A confirmation walked back by a trustee frees its UTR. Tenant-scoped.
+ * `utr` narrows the read to that one number — the same rule, asked at the moment of writing (`matcher-write.ts`).
  */
 export async function listLiveConfirmedUtrs(
   db: Db,
-  { pariwarId, alertId }: { readonly pariwarId: PariwarId; readonly alertId: AlertId },
+  { pariwarId, alertId, utr }: { readonly pariwarId: PariwarId; readonly alertId: AlertId; readonly utr?: string },
 ): Promise<ReadonlyMap<string, string>> {
   const rows = await db
     .select({
@@ -200,6 +201,9 @@ export async function listLiveConfirmedUtrs(
         eq(eventsLog.pariwarId, pariwarId),
         eq(eventsLog.streamId, alertId),
         inArray(eventsLog.eventType, [CONFIRMED_EVENT_TYPE, RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE]),
+        ...(utr === undefined
+          ? []
+          : [or(eq(eventsLog.eventType, RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE), sql`${eventsLog.payload} ->> 'utr' = ${utr}`)]),
       ),
     )
     .orderBy(asc(eventsLog.eventVersion));

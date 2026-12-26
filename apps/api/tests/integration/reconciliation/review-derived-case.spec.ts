@@ -43,7 +43,7 @@ describe.skipIf(!hasDatabase)('Story 7.12 — a derived no_statement_entry case 
            VALUES ($1, $2, $3, $4::jsonb, $5, $6, now() - make_interval(days => $7))`,
           [id, stream, type, JSON.stringify(payload), version, w.pariwarId, daysAgo],
         );
-      await put(alertId, 1, 'contribution.utr-attested', { poolId: w.poolId, memberId, tr: 'tr', utr: '900000000001' }, 21);
+      await put(alertId, 1, 'contribution.utr-attested', { poolId: w.poolId, memberId, tr: `tr-${randomUUID()}`, utr: '900000000001' }, 21);
       await put(alertId, 2, 'alert.closed', {}, 20);
       await put(w.poolId, 1, 'reconciliation.statement-uploaded', { poolId: w.poolId, uploadedByRole: 'staff' }, 19, statementEventId);
       await put(w.poolId, 2, 'reconciliation.statement-read', { poolId: w.poolId, statementEventId }, 19);

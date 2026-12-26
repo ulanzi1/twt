@@ -837,6 +837,17 @@ function idempotencyScope(payload: ContributionNotifyChildPayload): string {
   return 'cycle_open';
 }
 
+/**
+ * Story 7.12 (DL9; code review round 1, P3) — is the alert STILL live, asked right before a "check or retry" message goes out? The sweep
+ * and the matcher asked when they queued the job, and a job can wait or be retried until after the close. A failed read throws, so
+ * the job is retried: ⛔ a guess.
+ */
+function alertStillLive(deps: ContributionNotifyTriggerDeps, pariwarId: string, alertId: string): Promise<boolean> {
+  return withPariwarScope(deps.pool, pariwarId, (db: Db) =>
+    alertDomain.isAlertLive(db, { pariwarId: ids.pariwarId(pariwarId), alertId: ids.alertId(alertId) }),
+  );
+}
+
 function memberKey(alertId: string, memberId: string, scope: string): string {
   return `contribution.notify:${alertId}:${memberId}:${scope}`;
 }
@@ -1173,8 +1184,21 @@ export async function runContributionNotifyChild(
     if (closure === 'failed') closureOwed.push(memberId);
   };
 
+  // Story 7.12 (DL9) — the pending-match reminders stop at the close. Asked per CHUNK: a large pool takes minutes, and the drive can
+  // close in the middle. BEFORE the claim, so nobody is recorded as told.
+  const onlyWhileLive = p.kind === 'pending_match' || p.kind === 'pending_match_escalated';
+  let notSentAfterClose = 0;
+
   for (let i = 0; i < p.memberIds.length; i += chunkSize) {
     const chunk = p.memberIds.slice(i, i + chunkSize);
+    if (onlyWhileLive && !(await alertStillLive(deps, pariwarId, p.alertId))) {
+      notSentAfterClose = p.memberIds.length - i;
+      getLogger().info(
+        { component: 'jobs', alertId: p.alertId, poolId: p.poolId, kind: p.kind, notSentAfterClose },
+        'contribution-notify-child: the drive is no longer live — reminders not sent',
+      );
+      break;
+    }
 
     // Claim each member BEFORE sending — the claim IS the at-most-once guarantee.
     const claimed: string[] = [];
@@ -1240,7 +1264,7 @@ export async function runContributionNotifyChild(
     attempted,
     delivered,
     inAppOnly,
-    suppressed: suppressedMembers.size,
+    suppressed: suppressedMembers.size + notSentAfterClose,
     alreadySent,
   };
   getLogger().info({ component: 'jobs', result }, 'contribution-notify-child');
@@ -1826,6 +1850,15 @@ export async function runContributionMismatchNotify(
   const ttl = deps.memberIdempotencyTtlSeconds ?? DEFAULT_MEMBER_IDEMPOTENCY_TTL_SECONDS;
   const scope = `mismatch:${p.reason}`;
   const key = memberKey(p.alertId, p.memberId, scope);
+
+  // Story 7.12 (DL9) — ⛔ after the close: the message opens a screen that no longer works. Before the claim: nobody was told.
+  if (!(await alertStillLive(deps, pariwarId, p.alertId))) {
+    getLogger().info(
+      { component: 'jobs', alertId: p.alertId, poolId: p.poolId, reason: p.reason },
+      'contribution-mismatch-notify: the drive is no longer live — not sent',
+    );
+    return { alertId: p.alertId, memberId: p.memberId, delivered: false, alreadySent: false };
+  }
 
   if ((await store.claim(key, ttl)) !== 'acquired') {
     return { alertId: p.alertId, memberId: p.memberId, delivered: false, alreadySent: true };

@@ -570,10 +570,18 @@ function actionResponse(
   };
 }
 
-/** Map a domain write error (a busy-stream retry-exhaustion) to a dignified 503/409; rethrow the rest. */
+/** Map a domain write error (a busy stream, a UTR already used) to a dignified 409; rethrow the rest. */
 function translateWriteError(err: unknown): never {
   if (err instanceof reconciliation.ReconciliationReviewAppendRetryExhaustedError) {
     throw new ConflictError('This case is busy — reload and try again', 'reconciliation_review.stream_busy');
+  }
+  // Story 7.12 (DL11) — one UTR backs one member's confirmation in a cycle, for a trustee too. If the other one is the mistake, it is
+  // reversed first.
+  if (err instanceof reconciliation.UtrAlreadyConfirmedError) {
+    throw new ConflictError(
+      'This payment number is already confirmed for another member in this drive’s cycle. Reverse that confirmation first if it is the wrong one.',
+      'reconciliation_review.utr_already_confirmed',
+    );
   }
   throw err;
 }

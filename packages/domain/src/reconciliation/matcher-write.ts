@@ -22,6 +22,8 @@ import { eventsLog } from '../schema/events_log.js';
 import { isPoolStreamVersionConflict } from '../pool/errors.js';
 import { CONFIRMED_EVENT_TYPE } from '../contribution/read.js';
 import { CONTRIBUTION_MISMATCH_EVENT_TYPE } from '../contribution/history.js';
+import { listLiveConfirmedUtrs } from './matcher-reads.js';
+import { UtrAlreadyConfirmedError, lockPaymentDecisions } from './payment-decision.js';
 import {
   ContributionConfirmedPayloadSchema,
   ContributionReconciliationMismatchPayloadSchema,
@@ -112,6 +114,11 @@ function assertPayloadAlert(alertId: AlertId, payloadAlertId: string): void {
  * payload (`.strict()`) — the load-bearing camelCase `poolId`/`memberId` forward-contract keys + the match
  * provenance. Idempotency/monotonicity is the caller's (the keyed-store claim + the pre-read) — this
  * primitive only appends. Returns the appended event id.
+ *
+ * ⭐ Story 7.12 (DL11) — ONE UTR backs ONE member's live confirmation in a cycle, and it is enforced HERE, under the payment-decision
+ * lock, so it holds for every caller: two matcher runs at once, and a trustee's manual confirm.
+ *
+ * @throws UtrAlreadyConfirmedError when another member's live confirmation has this UTR. Nothing was written.
  */
 export async function appendConfirmedContribution(
   client: pg.PoolClient,
@@ -119,6 +126,10 @@ export async function appendConfirmedContribution(
 ): Promise<string> {
   const payload = ContributionConfirmedPayloadSchema.parse(input.payload);
   assertPayloadAlert(input.alertId, payload.alertId);
+  await lockPaymentDecisions(client, input.alertId);
+  const { pariwarId, alertId } = input;
+  const owner = (await listLiveConfirmedUtrs(bindScopedDb(client), { pariwarId, alertId, utr: payload.utr })).get(payload.utr);
+  if (owner !== undefined && owner !== payload.memberId) throw new UtrAlreadyConfirmedError(alertId, owner);
   return appendAlertVerdict(client, {
     pariwarId: input.pariwarId,
     alertId: input.alertId,

@@ -19,6 +19,9 @@
 //   Phase 4 — EMIT each verdict, guarded by the three-layer monotonic invariant (AC5): the keyed-store claim
 //             (concurrent ticks), the monotonic pre-read (`contribution.confirmed` exists ⇒ no re-emit, no
 //             red-after-green), and the append-only events_log (a direct un-confirm fails at the DB).
+//             ⭐ Phase 1 is a SNAPSHOT, taken before the files are fetched. What it decided is asked again in the verdict's own
+//             transaction, under the payment-decision lock (Story 7.12, code review round 1): is the pool settled, is this member
+//             confirmed, does another member's confirmation hold this UTR, is the alert still live?
 //
 //   Phase 5 — record `reconciliation.statement-read` for each statement this run FINISHED with (Story 7.12, DL10): rows saved,
 //             and every verdict of that pool written or already there. A read statement is never fetched again.
@@ -43,7 +46,7 @@
 //     the Story 9.8 trustee-attested `reconciliation.confirmation-reversed`. There is no reversal emitter in
 //     this worker's or the domain writer's code path (the structural half of the monotonic invariant).
 
-import { idempotency, ids, reconciliation, withPariwarScope } from '@twt/domain';
+import { alert as alertDomain, idempotency, ids, reconciliation, withPariwarScope } from '@twt/domain';
 import { parseStatement } from '@twt/bank-parsers';
 import type { BankStatementStorage } from '@twt/contracts';
 import { getLogger } from '@twt/logger';
@@ -364,19 +367,16 @@ export async function runReconciliationMatch(
         continue;
       }
       try {
-        // Re-check the monotonic pre-read inside the claim (a concurrent tick may have just confirmed).
-        const already = await withPariwarScope(deps.pool, pariwarIdStr, (db) =>
-          reconciliation.hasConfirmedContribution(db, { pariwarId, poolId: c.poolId, memberId: c.memberId }),
-        );
-        if (already) {
-          await store.recordResult(key, { skipped: 'already_confirmed' }).catch(() => undefined);
-          noop += 1;
-          continue;
-        }
-        await withPariwarScope(deps.pool, pariwarIdStr, (_db, client) =>
-          reconciliation.appendConfirmedContribution(client, {
+        // Asked again in the append's OWN transaction, under the lock: the drive may have settled, or another run confirmed this
+        // member, since Phase 1. The UTR's owner is asked by the writer itself.
+        const verdict = await withPariwarScope(deps.pool, pariwarIdStr, async (_db, client) => {
+          const allowed = await reconciliation.claimMatcherVerdict(client, {
+            pariwarId, alertId: ctx.alertId, poolId: p.poolId, memberId: c.memberId,
+          });
+          if (allowed !== 'write') return allowed;
+          await reconciliation.appendConfirmedContribution(client, {
             pariwarId,
-            alertId: ids.alertId(ctx.alertId),
+            alertId: ctx.alertId,
             payload: {
               poolId: c.poolId,
               memberId: c.memberId,
@@ -390,8 +390,14 @@ export async function runReconciliationMatch(
                 senderVpaCheck: c.senderVpaCheck,
               },
             },
-          }),
-        );
+          });
+          return allowed;
+        });
+        if (verdict !== 'write') {
+          await store.recordResult(key, { skipped: verdict }).catch(() => undefined);
+          noop += 1;
+          continue;
+        }
         await store.recordResult(key, { confirmed: true }).catch(() => undefined);
         (ctx.existing.confirmed as Set<string>).add(vkey);
         confirmed += 1;
@@ -418,6 +424,13 @@ export async function runReconciliationMatch(
         // The append/commit failed — release the claim so a retry can re-emit; never a whole-run crash.
         await store.release(key).catch(() => undefined);
         unfinishedPools.add(p.poolId);
+        if (err instanceof reconciliation.UtrAlreadyConfirmedError) {
+          // Another run (or a trustee) confirmed someone else with this UTR first (DL11). ⛔ A fault: the next run sees that
+          // confirmation and records this member as `entry_already_claimed`. The later pools of THIS run see the real owner.
+          confirmedUtrs.set(c.utr, err.ownerMemberId);
+          noop += 1;
+          continue;
+        }
         alarm(`[jobs] reconciliation-match: confirm append failed for member ${c.memberId} pool ${c.poolId} — ${String(err)}`);
       }
     }
@@ -455,10 +468,15 @@ export async function runReconciliationMatch(
         continue;
       }
       try {
-        await withPariwarScope(deps.pool, pariwarIdStr, (_db, client) =>
-          reconciliation.appendReconciliationMismatch(client, {
+        // The same questions, in the same way: ⛔ a red on a settled drive, ⛔ a red after a green another run has just written.
+        const verdict = await withPariwarScope(deps.pool, pariwarIdStr, async (db, client) => {
+          const allowed = await reconciliation.claimMatcherVerdict(client, {
+            pariwarId, alertId: ctx.alertId, poolId: p.poolId, memberId: m.memberId,
+          });
+          if (allowed !== 'write') return allowed;
+          await reconciliation.appendReconciliationMismatch(client, {
             pariwarId,
-            alertId: ids.alertId(ctx.alertId),
+            alertId: ctx.alertId,
             payload: {
               poolId: m.poolId,
               memberId: m.memberId,
@@ -481,8 +499,14 @@ export async function runReconciliationMatch(
                   }
                 : {}),
             },
-          }),
-        );
+          });
+          return (await alertDomain.isAlertLive(db, { pariwarId, alertId: ctx.alertId })) ? 'written_live' : 'written';
+        });
+        if (verdict === 'pool_settled' || verdict === 'already_confirmed') {
+          await store.recordResult(key, { skipped: verdict }).catch(() => undefined);
+          noop += 1;
+          continue;
+        }
         await store.recordResult(key, { mismatch: m.reason }).catch(() => undefined);
         (ctx.existing.mismatched as Set<string>).add(mismatchVkey);
         mismatched += 1;
@@ -492,8 +516,9 @@ export async function runReconciliationMatch(
         // recovery sweep re-runs the mismatch path and heals a dropped job). The push deep-links to
         // contributions/:pool_id (→ the red card → the <SelfVerifySurface> recovery entry).
         // Story 7.12 (DL9) — ONLY while the alert is `live`: after the close that screen no longer works, and "retry" could make a
-        // member pay twice. The verdict itself is recorded either way.
-        if (deps.enqueueMismatchNotify && ctx.alertLive) {
+        // member pay twice. The verdict itself is recorded either way. Asked when the verdict was written, ⛔ when the run began; the
+        // notify job asks once more before it sends.
+        if (deps.enqueueMismatchNotify && verdict === 'written_live') {
           try {
             await deps.enqueueMismatchNotify({
               pariwarId: pariwarIdStr,

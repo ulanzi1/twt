@@ -9,6 +9,10 @@
 // event — pools settle before their alert. So it takes `SELECT … FOR UPDATE` on the alert row before it reads anything: a second run
 // waits, then reads what the first one did.
 //
+// ── And the payment-decision lock before that (code review round 1, P1) ───────────────────────────
+// The row lock stops another settle, ⛔ a trustee: a reversal only appends to the alert's stream. Read the payments, let a reversal commit,
+// and the drive was settled over it. So settling takes the lock every payment decision takes, and reads the payments under it.
+//
 // ── Why it lives in `alert/` ──────────────────────────────────────────────────────────────
 // It needs the alert, the pools and the reconciliation reads. `pool/` imports nothing from `alert/`, and must ⛔ start to (a runtime
 // import cycle typecheck cannot see).
@@ -21,6 +25,7 @@ import { listHolidayWindowsForTail } from '../cycle-calendar/read.js';
 import { bindScopedDb } from '../db.js';
 import type { AlertId } from '../ids/index.js';
 import { advanceCyclePools, withStreamVersionRetry } from '../pool/lifecycle.js';
+import { lockPaymentDecisions } from '../reconciliation/payment-decision.js';
 import { readPoolSettlement, type SettlementWaitReason } from '../reconciliation/settlement-read.js';
 import { alerts, type AlertLifecycleState } from '../schema/alerts.js';
 import { eventsLog } from '../schema/events_log.js';
@@ -65,7 +70,8 @@ export async function settleCycleIfReconciled(client: pg.PoolClient, input: Sett
   const alertId = deriveAlertId(input.cycleId);
   const waiting = { tail_open: 0, no_statement: 0, unresolved_contributions: 0, pool_not_closed: 0 };
 
-  // (1) The lock, before ANY other read.
+  // (1) The locks, before ANY other read: no payment is decided, and no other run settles, until this transaction ends.
+  await lockPaymentDecisions(client, alertId);
   const [alert] = await db.select().from(alerts).where(eq(alerts.alertId, alertId)).for('update');
   if (!alert) throw new Error(`[settleCycleIfReconciled] no alert for cycle ${input.cycleId} (expected alert ${alertId})`);
   if (alert.currentState !== 'closed') {

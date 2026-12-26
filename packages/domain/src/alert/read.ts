@@ -53,3 +53,19 @@ export async function listLiveAlertsForPariwar(
     .orderBy(asc(alerts.cycleId));
   return rows;
 }
+
+/**
+ * Is this alert `live` right now? For work that was queued while it was and may run after it closed (Story 7.12, DL9): a message that
+ * says "check or retry" must ⛔ go out once the screen it opens has stopped working. An unknown alert is ⛔ live. Tenant-scoped.
+ */
+export async function isAlertLive(
+  db: Db,
+  { pariwarId, alertId }: { readonly pariwarId: PariwarId; readonly alertId: AlertId },
+): Promise<boolean> {
+  const rows = await db
+    .select({ currentState: alerts.currentState })
+    .from(alerts)
+    .where(and(eq(alerts.pariwarId, pariwarId), eq(alerts.alertId, alertId)))
+    .limit(1);
+  return rows[0]?.currentState === 'live';
+}

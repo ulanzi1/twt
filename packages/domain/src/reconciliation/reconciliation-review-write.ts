@@ -14,7 +14,7 @@
 //
 // Both appends run inside the caller's already-open pariwar-scoped transaction (the scope-tx contract),
 // with the SAME bounded (stream_id, event_version) SAVEPOINT retry the alert stream needs (many appenders
-// race). `actorId` is the deciding TRUSTEE (attribution; the apps/api boundary writes the matching audit).
+// race). Both take the payment-decision lock first, so a drive cannot settle over a decision being written (Story 7.12). `actorId` is the deciding TRUSTEE (attribution; the apps/api boundary writes the matching audit).
 
 import { desc, eq, sql } from 'drizzle-orm';
 import type pg from 'pg';
@@ -31,6 +31,7 @@ import {
   type ReconciliationConfirmationReversedPayload,
   type ReconciliationContributionRejectedPayload,
 } from './events.js';
+import { lockPaymentDecisions } from './payment-decision.js';
 
 const MAX_VERSION_RETRIES = 8;
 
@@ -62,6 +63,7 @@ async function appendAlertEvent(
     readonly payload: unknown;
   },
 ): Promise<string> {
+  await lockPaymentDecisions(client, input.alertId);
   const db = bindScopedDb(client);
   for (let attempt = 0; attempt < MAX_VERSION_RETRIES; attempt += 1) {
     const head = await db

@@ -8,7 +8,11 @@
 // ⚠ The cursor's `created_at` travels as TEXT. A JS `Date` holds milliseconds and the column holds microseconds, so a `Date` cursor
 // sorts BEFORE the row it came from and the same page comes back for ever.
 //
-// Cross-tenant by design: the pool is the BYPASSRLS service pool (the close sweep's posture).
+// DELIBERATE: this read crosses tenants. It runs on the BYPASSRLS service pool, as the close sweep's does, because one worker serves
+// every Pariwar and has to find each one's closed cycles; there is no request and no person behind it. It returns ids only (alert,
+// cycle, Pariwar) — no member or payment data — and each caller then does its work for one row in that row's own Pariwar scope.
+// Re-examine this if: a worker is ever dedicated to one Pariwar or a group of them; the jobs process stops using a role that
+// bypasses RLS; an API or any other caller acting for a person wants this scan; or a column beyond these ids is added to it.
 
 import type pg from 'pg';
 

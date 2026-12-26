@@ -428,7 +428,7 @@ back. The family's card has the Panel's two lines. The public page no longer say
 7. **The data export needs nothing** (Task 4.8): it reads the member's own events, and `claim.lapse_exception_decided` is on the claim's.
 8. **The OpenAPI file did not change:** none of these contracts is published in it.
 
-**⛔ Approved yet — the trustee page's own words** (`apps/admin/src/modules/lapse-exceptions/i18n-en.ts`; DL15: listed for BigDev). English, staff only. The main ones:
+**✅ APPROVED by BigDev 2026-12-26, with one change (a dated line on `2026-12-26-654`) — the trustee page's own words** (`apps/admin/src/modules/lapse-exceptions/i18n-en.ts`; DL15: listed for BigDev). English, staff only. The main ones:
 
 | Where | Words |
 |---|---|
@@ -440,7 +440,7 @@ back. The family's card has the Panel's two lines. The public page no longer say
 | Questions | "Write your reasons" · "What proof did you see?" (hint: which papers, from whom, what they say; no phone number, no address) · "Did you ask the family?" "Yes, I asked them" / "I tried and could not reach them" |
 | Confirmation | "I am not related to this family, and I had no part in this refusal." |
 | Had a part | "You had a part in this claim: you decided it, recorded its membership check or filed its appeal. Another trustee must decide." |
-| No number | "… Ask them in person, by letter or through the helpline." (four openings, one per cause) |
+| No number | "… Ask them another way: in person, by letter or through the helpline." (four openings, one per cause) |
 
 **Task 8, one part is BigDev's:** the draft rulebook's §6.5 is a private file outside git; ⛔ edited here. `3.17a-D1`, `3.14a-D2` and 11b.17's F3 close at the landing, ⛔ now.
 
@@ -619,6 +619,7 @@ back. The family's card has the Panel's two lines. The public page no longer say
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-26 | v2.1 | BigDev approved the trustee page's words with one change ("Ask them another way: …"); changed in the code, seen by tests only. `6.39c-D7` made exact. |
 | 2026-12-26 | v2.0 | BUILT (`bmad-dev-story 6.39c`), row `review`. Rebased onto `305baea30` first. Migrations `0257`–`0260`; key `claim.decide_lapse_exception` (catalog 80); AC13 in its own commit. 56 mutants RED. Browser pass (headless Chromium) and emulator pass (Hindi and English) done. Two older faults found and deferred (`6.39c-D7`, `-D8`). The trustee page's own words wait for BigDev. ⛔ Reviewed, ⛔ pushed. |
 | 2026-12-26 | v1.6 | Task 0.4 done: row `6-39d` minted for Q6 A (`2026-12-26-657`, committed alone); roster Row 59 leg (h) made exact, leg (i) added; `3.17a-D1` and `3.14a-D2` marked in progress. |
 | 2026-12-26 | v1.5 | THE PANEL RULED (`2026-12-26-656`, DR + KB, committed alone): all as suggested except W2, which is A, the existing words. AC9, Tasks 5.5 and 5.6 and the tests follow; the two W2 drafts are not used. Q6 A needs its own row (BigDev's). ⛔ Open Panel question left. |

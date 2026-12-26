@@ -1,0 +1,294 @@
+---
+baseline_commit: d2744a477
+---
+# Story 6.16a: Staff Can Open and Decide a Family's Appeal in the Admin App
+
+Status: ready-for-dev
+
+<!-- v1.0 - 2026-12-27 by bmad-create-story, in worktree `.claude/worktrees/6-16a-claim-appeal-screen`, branch
+`story/6-16a-claim-appeal-screen-staff-can-use` (no upstream: push with an explicit refspec), on `origin/main` `d2744a477`.
+Read from the code; no tests were run. NOT validated. The build decisions DL1-DL14 and the staff words are PROPOSED: BigDev answers them at Task 0.
+
+NUMBERS (read 2026-12-27 over `main` and every local worktree - RE-READ before every commit; the later lander renumbers):
+  - Decisions: `-672` on `main`, `-675` (11b.24), `-676` (7.17) => next >= `-677`.
+  - Migrations: `main` ends at `0260`. This story needs NONE.
+  - Permission catalog: 80 on `main`. This story adds NO key and no bump.
+  - Claim event types: none added. Audit event types: one added (`admin_appeal.case_read`).
+  - Ledger: this file's creation is `2026-12-27l` (`k` is used on two other branches).
+
+Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by id / item / row key, never by line number.
+Line numbers into code rot too: re-locate by function name. -->
+
+## Story
+
+As **a District Admin or a Pariwar Admin**,
+I want **to find an appeal that waits for me, open it, see why the claim was refused, and decide my step in the admin app**,
+so that **a family that asks us to look at its claim again gets an answer.**
+
+**In short.** Story 6.16 built the three steps of an appeal on the server, and a screen that no page of the admin app ever opened. This story gives the screen an
+address and a menu link, a list of the open appeals, the reasons for the refusal, the step-up code two of the acts need, and a panel chosen by name. It also makes one
+existing rule hold everywhere: when a claim is refused for good, the dead member's account is let go.
+
+**Why it matters now.** Appeals are switched off in every Pariwar until counsel clears them. By `2026-12-26-662` this row is `done` before that switch is set anywhere.
+
+⛔ **Not changed by this story: who decides each step, how many people sit on a panel, how votes are counted, and what the family reads.**
+
+## The rulings this story works under
+
+| Source | What it says | Status |
+|---|---|---|
+| `2026-12-26-662` | The scope: *"an address and a menu link; the waiting appeals as a list that opens the case …; ⛔ the appeals only a trustee decides, `-656` item 4; the step-up code for the two acts that need it; panel members chosen by name; the whole journey seen in a browser."* Ready before `legal_review_status` is `cleared` in any Pariwar | author-commit |
+| `-662`, dated line | *"a claim refused AGAIN after a won appeal, by the final vote or the District Admin, lets the dead member's account go, as every other last refusal does … An existing rule applied where it was missed, ⛔ a new one."* | author-commit |
+| `2026-12-26-656` item 4 | An appeal about a lapsed membership: *"One trustee, for all of it"* | Trustee-ratified |
+| `-656` item 11 | *"Every approved claim looks the same, however it was approved. The page says nothing about a refusal, an appeal, a panel or an exception."* | Trustee-ratified |
+| `2026-12-26-654` item 3 (S13) | *"This person's membership had lapsed before the death. Only a trustee can decide this appeal."* | author-commit, word for word |
+| Story 6.16 D-B, D-C, D-D | At least 2 people on a panel; steps 1 and 2 reverse or pass on, only step 3 may uphold; the step 1 reviewer took no part in the refusal | ratified by BigDev 2026-07-15 |
+| `docs/appeal-procedural-fairness/README.md` §4 item 1 | Whether steps 2 and 3 also exclude somebody who took part is **counsel's open question** | open |
+
+## Policy meaning (AI-10-1)
+
+This story introduces and changes **no** predicate that gates a member's access to a benefit. DL9 ends the hold on a dead member's account after a last refusal; that is an
+existing rule reaching two writers it missed, and no benefit depends on it. Stated so that the absence is not read as an unasked question. Not checked against the Niyamavali: there is no sentence to check.
+
+## What is true today (traced on `d2744a477`)
+
+**The screen**
+- **F1** `AppealPage` (`apps/admin/src/modules/claim-appeal/`) is imported by no route.
+- **F2** Closing the panel vote and deciding step 3 are behind `requireStepUp` (`appeal_stage2_finalize`, `appeal_stage3_decide`). The page has no step-up panel, so both can only fail. The two context strings are private constants of `claims.appeal.routes.ts`.
+- **F3** The page shows the claim's raw state and forms. It shows **nothing about the case**: not the person's name, not who refused the claim, when, or why, and not what an earlier step decided.
+  A District Admin can open the claim's check page (`claim.verify`). **A Pariwar Admin cannot** (that role does not hold `claim.verify`), so the people who decide steps 2 and 3 have nothing to decide on.
+- **F4** The page never draws the panel's names or the votes, though the API returns both (`session.panel`, `votes`).
+- **F5** Three faults in the forms, each a real refusal or a wrong record:
+  (a) pick "Reverse", pick a disposition, change to "Do not reverse", submit: the disposition is still sent and the contract answers 400. The same at step 3, and when closing a vote whose tally changed;
+  (b) "Reverse the denial" is **already selected** when the form opens;
+  (c) one text box serves the vote, the closing note and the cancel note, so a member's private vote note can be saved as the panel's closing note. The form's state also survives a change of claim or step.
+- **F6** A reviewer learns that they took part in the refusal only **after** they press Submit (`appeal.reviewer_conflict`).
+- **F7** Everybody sees every form: a Pariwar Admin sees the step 1 form (they lack `claim.appeal_review`), and somebody not on the panel sees the vote form.
+- **F8** The page's words say a reversal *"republishes the claim to Sahyog Vivran"* and call the disposition *"public"*. Since `-656` item 11 both are false.
+- **F9** Cancelling a panel asks for a written reason, which `postStage2Cancel` never reads or stores. Its "reason code" is free text (64 characters) that goes into the audit line, which is never erased.
+
+**The server**
+- **F10** `GET …/claims/:claimCaseId/appeal` tries three permission hooks in turn (`requireAnyAppealAccess`). Each miss writes an `authz.denied` audit line, so **every** time a District Admin opens an appeal, two false "denied" lines are written. `requireAnyPermissionHook` (6.22f) was built to avoid this, but takes one scope for all keys.
+- **F11** `listOpenAppealCasesForPariwar` reads the whole Pariwar, carries no district, stops at 50 (cap 200) without saying there are more, and leaves out the appeals a trustee decides.
+- **F12** The Trustee worklist's appeal rows link to the claim's check page (`crossLinkKind: 'claim_verify'`), which **refuses every Pariwar Admin**. Its deadlines use the default days, not the Pariwar's `pariwar_appeal_config`, so the two pages could disagree.
+- **F13** Step 1 is checked at the dead member's posting district. With no posting on record the check fails for everybody, a Super Admin too (`isResourceLocatorResolved`).
+
+**The dead member's account (`6.39c-D5`)**
+- **F14** `claim.denied_no_appeal` is written by a step 3 uphold, a trustee's final no on a lapse, and the two correction chains (`writeClosureChain`, `writeRefusalChain`). It is **not** written by `voteOnFrozenClaim` (the final vote) or `finalizeR9Outcome` (the R9 panel).
+- **F15** ⭐ **A District Admin cannot refuse a claim after a won appeal.** `verifier_denied` moves a claim only from `verifier_review`, and no event leads from `reversed` back there (`state.ts`); `adjudicateClaim` and `resolveEscalation` refuse every other state. So `-662`'s *"or the District Admin"* names a path that does not exist.
+- **F16** ⭐ **The R9 panel can, and `-662` does not name it.** A claim refused by the District Admin or the final vote, won on appeal, sent to R9 (`routeToR9` accepts `reversed`) and refused there ends `denied` with its appeal spent, and the account stays held.
+
+## Build decisions: PROPOSED (BigDev answers at Task 0.2)
+
+Each is the author's to make (§0 of the Panel template: no change to who decides, who is paid, or what a family is told). None goes to the Trustee Panel. The recommended side is written; the cost is of the recommended side.
+
+- **DL1 - the address.** `/p/$pariwarId/claim-appeals`, with `?claim=<id>` opening one case. A link "Claim appeals" is shown to everybody inside a Pariwar; the server's 403 is the gate and the page says who can open it (the lapse page's pattern; a Pariwar grant is not in `nationalGrants`).
+  *Cost:* staff who cannot use the page see its link, as with a dozen others.
+- **DL2 - one list, two parts.** "Waiting for you" and "Waiting for somebody else". A row is listed exactly when that person may open the case (the same three keys, at the same scopes, as the case read): a District Admin sees their own districts, a Pariwar Admin all of them. Longest wait in the current step first. Appeals only a trustee decides are left out.
+  *Cost:* a District Admin also sees their district's appeals at steps 2 and 3, where they can do nothing. They could already read those through the API.
+- **DL3 - the server says what the person may do.** The case answers `next_step` and a `viewer` block; the page repeats no rule. One pure function decides it for the list and the case.
+  *Cost:* none beyond the contract change; the page and the API ship together.
+- **DL4 - ⭐ the case shows why the claim was refused.** The dead member's name; who refused, when, the reason and their note (for an R9 refusal, the count and each "no" note); and each earlier step of the appeal with its note. This is what 6.16's contract already said the case page is for (*"read the full rationale via the per-claim case view"*) and never built.
+  Shown only when an appeal was made, and not on an appeal a trustee decides. Every opening is recorded. Notes are withheld from a reader whose own ground visit on the claim is pending, as on every other page.
+  *Cost:* a District Admin who reviews now reads the note of the Pariwar Admin or R9 members who refused. That is new for them. Without it (the other side) steps 2 and 3 are decided blind.
+- **DL5 - step-up** through the shared `StepUpPanel`. The two context strings move to `@twt/contracts`.
+- **DL6 - ⭐ the panel is chosen by name,** from the people who may sit on it (active, with a display name). Next to a name the page says "took part in the refusal" where that is so, and **stops nobody**: whether they may sit is counsel's question. The same line is shown to a person who is about to make the final decision.
+  *Cost:* it shows a fact counsel has not ruled on. Without it, the person choosing cannot know.
+- **DL7 - "decisions by one person" is chosen by name too,** from those who have decided a step here, and is shown only to those who may use it (`claim.appeal_vote`).
+  *Cost:* one more small read. The other side, leaving the typed id, keeps the fault `-662` names.
+- **DL8 - cancelling a panel** asks for one of three reasons (`wrong_members`, `member_cannot_act`, `other`) and no longer asks for a text the server throws away.
+  *Cost:* "other" explains nothing. Keeping the text would need a column and an erasure rule.
+- **DL9 - ⭐ the account is let go after a last refusal by the final vote AND by the R9 panel.** One small helper, used by both and by `writeRefusalChain`. Nothing is added for the District Admin (F15). The decision entry says so and corrects `-662`'s sentence by a dated line.
+  *Cost:* none known. No claim in production is in this state: no appeal can have been won.
+- **DL10 - the forms.** Nothing selected in advance; one note per act; the disposition is sent only with a reversal; the form is keyed by claim, step and panel.
+- **DL11 - the staff words** S1-S30 below, English only. S13 of 6.39c and the paragraph about help outside the Trust (counsel's wording, README §4 item 2) stay word for word.
+- **DL12 - the Trustee worklist** links an appeal to this page and counts its days from the Pariwar's own settings.
+- **DL13 - while appeals are switched off** the page opens, lists and shows the case, says so in words, and offers no form.
+- **DL14 - ⭐ README §3 gains the full list of what must be true before `cleared`,** not only this row: admin step-up codes are really delivered (deferral **R4**: today every environment only logs them, so in production **nobody could close a vote or make a final decision**); at least two people who can sit on a panel; and somebody other than the refuser who can review step 1 in each district.
+  *Cost:* the switch waits for R4 as well. Today only roster Row 59 (h) names R4, and that row is about the fee, not about switching appeals on.
+
+### Staff words: PROPOSED (English, staff only; there is no S13 here, because S13 is 6.39c's approved sentence)
+
+| # | Where | Words |
+|---|---|---|
+| S1 | menu, heading | Claim appeals |
+| S2 | intro | A family can ask, once, for a refused claim to be looked at again. An appeal has up to three steps: a District Admin's review, a panel vote, and a final decision. |
+| S3 | no access | You cannot open claim appeals here. District Admins see the appeals of their own district. Pariwar Admins see all of them. |
+| S4 | switched off | Appeals cannot be decided in this Pariwar yet, because the legal review is not finished. Families can still ask. |
+| S5 | list 1 / empty | Waiting for you / No appeal is waiting for you. |
+| S6 | list 2 / empty | Waiting for somebody else / No other appeal is open. |
+| S7 | step: review | A District Admin has to review it. |
+| S8 | step: open panel | A panel has to be chosen. |
+| S9 | step: vote | The panel is voting: {cast} of {size} have voted. |
+| S10 | step: close vote | The panel vote can be closed: {cast} of {size} have voted. |
+| S11 | step: final | The final decision has to be made. |
+| S12 | wait / late | In this step for {n} days. / Late: in this step for {n} days, and we aim for {m}. |
+| S14 | took part (step 1) | You took part in refusing this claim, so you cannot review it. Another District Admin of this district, or a Super Admin, has to. |
+| S15 | took part (mark) | took part in the refusal |
+| S16 | no district | No district is on record for this member, so nobody can review this appeal. Tell the Super Admin. |
+| S17 | opening is recorded | Opening an appeal is recorded. |
+| S18 | refusal | Refused by {name} on {date} / Refused by a special-case panel on {date}: {approve} for, {deny} against |
+| S19 | step 1 choices | Reverse the refusal / Do not reverse: pass it to the panel |
+| S20 | step 1 note | If you do not reverse, the family is not refused yet. The appeal goes to a panel. |
+| S21 | disposition | Why the refusal is reversed (kept in our records, not shown to the public) |
+| S22 | note label | Your reasons (needed, up to 500 characters; seen only by staff who handle this appeal) |
+| S23 | choose panel | Choose at least two people. The panel cannot be changed after it is opened, only cancelled. |
+| S24 | too few | Only {n} person in this Pariwar can sit on a panel, and it needs two. Ask the Super Admin to add another Pariwar Admin. |
+| S25 | vote choices | Reverse the refusal / Let the refusal stand |
+| S26 | close the vote | The refusal is reversed only if more than half of the whole panel votes to reverse. Otherwise the appeal goes to the final decision. |
+| S27 | not yet voted, on closing | {names} have not voted. If you close now, their votes count as not reversing. |
+| S28 | final choices | Reverse the refusal / The refusal stands (this is the last step) |
+| S29 | outcomes | The refusal is reversed. The claim goes back to the final vote. / Passed on: the appeal goes to the panel. / The panel did not reverse it: the appeal goes to the final decision. / The refusal stands. This was the last step. / The panel is cancelled. A new one has to be chosen. / The refusal is reversed, but another claim for this death is already approved for payment, so this claim is closed. |
+| S30 | unsure | We could not tell whether this was saved. The appeal is shown again below as it stands now: check it before you press again. |
+
+Every server code of `translateAppealError` gets a plain sentence in the same table; a raw code is never shown. Dates are Indian time (`when()` of `LapseCase.tsx`).
+
+## Acceptance Criteria
+
+1. **The page has an address and a link.** Inside a Pariwar the menu shows "Claim appeals"; it opens `/p/<id>/claim-appeals`. A signed-out person goes to sign-in. A 403 shows S3, not an outage. `?claim=` accepts a UUID or nothing.
+2. **The list is each person's own.** Given open appeals in two districts and at all three steps: a District Admin sees exactly those of their district(s); a Pariwar Admin sees all; somebody with none of the three keys gets 403; an appeal of another Pariwar is never listed. An appeal only a trustee decides is in nobody's list.
+3. **"Waiting for you" is true.** An appeal is there exactly when the person can do its next act now: step 1 and they hold the review key there and took no part; step 2 with no panel and they hold the vote key; a vote and they are on the panel and have not voted; a vote that can be closed and they are on the panel; step 3 and they hold the final key. Everything else they may open is in the other part. The two parts never share a row.
+4. **Nothing is lost past a page.** Both parts page by cursor, longest wait first. Rows a person may not see never use up their page, and a page that is not the last says so. The list names nobody, gives no reason, and writes no audit line.
+5. **The case says why.** With an appeal on the claim, the page shows the name, the refusal (who, when, reason in words, note) and every earlier step with its note, for each way a claim is refused: by the District Admin, on an escalation, by the final vote, by R9, by the Super Admin. With no appeal: none of it (`facts` is `null`) and the page says no appeal was made. On an appeal a trustee decides: S13 and no facts. One `admin_appeal.case_read` line per opening, with ids and codes only; `no-store`; no refetch on focus.
+6. **Withheld means withheld.** A reader whose own ground visit on the claim is pending, or whose check failed, sees `WithheldNote` in place of every note of AC5. No withheld note is decrypted. The rule that another panel member's note is hidden until you have voted stays.
+7. **Only the right form.** The page shows a form only where `viewer` allows it. A District Admin who took part sees S14 before typing anything. Somebody not on the panel sees its names and who has voted, and no vote form.
+8. **The forms send what is on screen.** Nothing is selected when a form opens. Changing "Reverse" to the other choice after picking a disposition sends no disposition. The vote note, the closing note and the choice of cancel reason are separate. Opening another claim, or a step moving on, starts an empty form.
+9. **The code is asked for, and works.** Closing the vote and deciding step 3 answer 403 `auth.step_up_required`, open the shared step-up panel naming what waits, and after a right code send exactly the act that was held. Editing the form drops the held act. Every other act needs no code.
+10. **The panel is chosen by name.** The picker lists active, named holders of the vote key in this Pariwar and nobody of another Pariwar, marks those who took part (S15) without stopping them, and needs two. With fewer than two it shows S24 and no button. No id is typed anywhere on the page except to open a claim by its number.
+11. **After an act** the outcome is said (S29) in a region that was already on the page, focus lands on the heading or the notice and never on the page body, and both lists, the case and the Trustee worklist are read again. A `closed` claim after a reversal gets its own sentence. When the answer is lost, S30 is shown with the case as it now stands.
+12. **Switched off.** While `legal_review_status` is not `cleared`, S4 is shown on the list and the case, and there is no form. The server still answers 503 to every decision.
+13. **No false denial lines.** Opening a case or the list with any one of the three keys writes no `authz.denied` line. With none, exactly one.
+14. **The account is let go.** Through the real writers: a claim refused, won on appeal, then refused by (a) the final vote, (b) the R9 panel, gains one `claim.denied_no_appeal` naming the dead member, in the same transaction, and `getMemberAccountOverlay` no longer says frozen. A first refusal writes none, by either. If another claim of the same death is still open, the account stays held. A finalised R9 session replayed writes no second event.
+15. **The Trustee worklist** opens this page on the right claim, and its days match this page's when the Pariwar has its own settings.
+16. **The whole journey, seen in a browser,** on a throwaway database with the switch set to `cleared`: a District Admin finds and passes on an appeal; a Pariwar Admin chooses a panel by name; two members vote; one closes the vote with a code; a third step is decided with a code, once each way; the refuser sees S14; a cancelled panel is chosen again. Keyboard only for one full pass.
+17. **The record.** README §3 has DL14's list; `6.39c-D5` and `6.39c-D7` are closed with a dated line; what this story leaves open has an owner (below).
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 - Before any code**
+  - [ ] 0.1 `git fetch`; re-read NUMBERS; check that `11b-24` and `7-17` (both touch the admin app and the ledger) have not landed; rebase if they have.
+  - [ ] 0.2 Put DL1-DL14, the staff words and the "Left open" list to BigDev in one message, each with its cost. DL4, DL6, DL9 and DL14 by name.
+  - [ ] 0.3 Commit the decision entry ALONE, before any code: the answers, F15 and F16, and a dated line on `-662` (its *"or the District Admin"* names no path; R9 is added).
+- [ ] **Task 1 - The account is let go (AC14; DL9)**
+  - [ ] 1.1 New leaf `packages/domain/src/claim/last-refusal.ts`: `emitDeniedNoAppealIfAppealSpent(client, db, base, trigger)`. It reads `claim_appeals` for the claim and, when there is a row, projects `claim.denied_no_appeal` with `deceased_member_id`. Import only `project`, the schemas and types: `correction-closure.ts` imports `state-trustee-decision-persist.ts`, so a helper in either would close a cycle.
+  - [ ] 1.2 Call it in `voteOnFrozenClaim` after the decision row (outcome `denied`) and in `finalizeR9Outcome` after its row (outcome `denied`). Replace the inline copy in `writeRefusalChain`. Keep the returned `eventVersion` the refusal's own.
+  - [ ] 1.3 Put `denied_no_appeal` in the two audit contexts, as `claims.correction-escalation.handlers.ts` does.
+- [ ] **Task 2 - One answer to "whose turn is it" (AC3, AC7; DL3)**
+  - [ ] 2.1 New pure module `packages/domain/src/claim/appeal-work.ts`: `appealWork({ claimState, trusteeDecides, session, votes, viewer })` returning `nextStep` (`review | open_panel | vote | close_vote | final_decision | trustee | null`) and `forViewer`, `mayVote`, `mayClose`, `mayCancel`. Unit-test the whole table.
+  - [ ] 2.2 `mayCancel` mirrors `cancelAppealPanel`: on the panel and, once a vote is cast, also holding `claim.appeal_final`.
+- [ ] **Task 3 - The list (AC2-AC4, AC13; DL2)**
+  - [ ] 3.1 `listAppealCasesForStaff(db, pariwarId, { part, limit, after, viewerActorId, isVisible, viewerKeys })` in `appeal-read.ts`: keyset on `(claim_appeals.updated_at, appeal_id)` with the exact timestamp text (the `LapseListCursor` pattern: a JS `Date` drops microseconds), the district by `latestPostingDistrictSql`, the live panel's size / votes / "am I on it" / "have I voted", and "did I take part". Scan in batches; filter by visibility and part BEFORE the page limit (`listOpenFraudInvestigations` is the model). `isVisible` is required.
+  - [ ] 3.2 Share the "a trustee decides it" exclusion with `listOpenAppealCasesForPariwar`; do not write it twice.
+  - [ ] 3.3 "Took part" must equal `isOriginalDecider` (step 1's own rule). Pin the two against each other in one test, for a verifier, a final voter, an R9 voter, and a superseded decision of each.
+  - [ ] 3.4 `GET …/admin/claims/appeal/cases?part=for_you|others&limit&cursor`, `no-store`, with `appeal_flow_live`. A malformed cursor is a 400: move the lapse handler's cursor code to a shared file and use it in both.
+- [ ] **Task 4 - The gate (AC13)**
+  - [ ] 4.1 Let `requireAnyPermissionHook` take scope options per key (review at the claim's district, vote and final at the Pariwar). Its existing callers do not change.
+  - [ ] 4.2 Replace `requireAnyAppealAccess` with it on the case read. A Pariwar Admin must still open a case whose member has no posting (F13).
+  - [ ] 4.3 The list has no single district: choose the gate target as `resolveQueueScopeStash` does, among grants whose role carries the key.
+- [ ] **Task 5 - The case (AC5-AC7, AC12; DL3, DL4, DL13)**
+  - [ ] 5.1 Domain read `readRefusalUnderAppeal`: which refusal stands, by the SAME walk as `readStandingRefusal` (share its `fr_denial` fragment; do not write a second), returning the row's office, name, time, reason code and stored note, and for R9 the count and each live "no" vote. After a won appeal and a second refusal it must return the second one. On a claim whose appeal was won and that is not refused, no refusal stands: `refusal` is `null` and the page shows the appeal's steps only.
+  - [ ] 5.2 Extend `AdminAppealCaseResponse`: `next_step`, `appeal_flow_live`, `viewer`, `facts` (name, refusal, earlier decisions) or `null`. A name is a `ReadableErasable`. Each note is a value plus its `…_withheld` partner, tied with `refineWithheldPair`.
+  - [ ] 5.3 Decrypt with each table's own class: `decryptVerifierRationale`, `decryptTrusteeRationale`, the R9 vote class, the appeal decision class. Read `readClaimsHiddenFromReader` once, before any decrypt.
+  - [ ] 5.4 New audit type `admin_appeal.case_read`: claim id, step, part. No name, note or reason text.
+- [ ] **Task 6 - Names (AC10; DL6, DL7, DL8)**
+  - [ ] 6.1 `GET …/claims/:claimCaseId/appeal/stage2/eligible` (`claim.appeal_vote`): copy the shape of `resolveEligibleFixedAmountAttestors`; the verdict is `hasPermission`, never the role name. Return `actor_id`, `display`, `took_part`, `is_you`.
+  - [ ] 6.2 `GET …/admin/claims/appeal/reviewers` (`claim.appeal_vote`): the people in `claim_appeal_decisions` with their latest saved name.
+  - [ ] 6.3 Cancel's contract: `reason_code` becomes the three-value enum and `rationale` is removed. Update the 6.16 API tests that send one.
+  - [ ] 6.4 Step-up contexts exported from `packages/contracts/src/claims/appeal.ts` and used by the routes and the page.
+- [ ] **Task 7 - The page (AC1, AC7-AC12; DL1, DL5, DL10, DL11)**
+  - [ ] 7.1 `routes/ClaimAppealsRoute.tsx`, the route in `router.tsx` with `validateSearch`, the link in `RootLayout.tsx` after "nav-lapse-exceptions".
+  - [ ] 7.2 Rebuild `AppealPage` on `LapseExceptionsPage` / `LapseCase` (list, open case, focus return, always-mounted status). Split `AppealStageControls` into one form per act. Keep them prop-driven.
+  - [ ] 7.3 `StepUpPanel` with `useHoldGenerations`; import it from `workplaces` as the lapse page does.
+  - [ ] 7.4 Reason words. The District Admin's codes: `verifierReasonCodeLabel` (it falls back to the raw code). Two of the final vote's codes have words only in `correction-closure/i18n-en.ts` (`standing_not_met`, `documents_insufficient`): use those, do not write them twice. `concealment_upheld` has **none** today: add it and show it to BigDev with the staff words. `r9_panel_denied` is S18.
+  - [ ] 7.5 The hooks refresh the case, both lists and the Trustee worklist on success and on error.
+  - [ ] 7.6 Remove every sentence that says an appeal is published.
+- [ ] **Task 8 - The Trustee worklist (AC15; DL12)**
+  - [ ] 8.1 Add `claim_appeal` to `TRUSTEE_CROSS_LINK_KINDS` (contracts) and its domain twin, use it for appeal rows, and add the target to `crossLinks.ts`.
+  - [ ] 8.2 Pass the Pariwar's days (`getAppealConfig`) as `appealSlaDays`; `normalizeTrusteeSignals` already takes them.
+- [ ] **Task 9 - Gates.** `claim-adjudication-human-actor`: add `appeal/cases` and `appeal/reviewers` to the 6.16 entry and raise its `expectedMethods` (`appeal/stage2/eligible` matches already). The case read now decrypts names and notes, so enrol it too; if the path match pulls in the operator's filing route, enrol that and correct the comment. `COVERAGE_FLOOR` does not change (same file). Run `pnpm microcopy:check` and `microcopy:test`: "receipt", "report" and "invoice" fail in admin copy, test ids and comments.
+- [ ] **Task 10 - Tests** (below), then turbo lint, typecheck and test, then the browser pass (AC16).
+- [ ] **Task 11 - Records (AC17).** README §3; `deferred-work.md` (`6.39c-D5`, `6.39c-D7` closed; the open list below, each with an owner and a trigger); roster Row 59 (h) pointer; epics; ledger; the row.
+
+## Tests
+
+- **Domain, live database.** AC14 through the real writers (6.39c's rule: legs that only append events hid a real fault): refuse, appeal, reverse, refuse again, once by the final vote and once by R9. The R9 leg needs a current membership check (`assertMembershipCheckedBeforeRefusal`): `lapse-exception.spec.ts` has the fixture. Controls: a first refusal; a second open claim; a replay.
+- **Domain, list.** Two districts, three steps, more hidden rows than one page, equal timestamps, a lapse appeal, another Pariwar's appeal, a member with no posting.
+- **API.** Each role against each route; AC13 by counting `authz.denied` lines; AC5 for five kinds of refusal; AC6 with a pending visit and with a failed check, asserting the decrypt was not called; a step-up for one act does not open the other.
+- **Admin.** Every form through a rendered page with the client mocked, not the bare component: 6.16's component tests stayed green for five months while the page was unreachable. One test renders the real router at `/p/<id>/claim-appeals`. F5 (a), (b), (c) each get a test that fails on today's code.
+- **Turn each guard off once and see the test fail,** at least: the event call in each writer, the "appeal spent" test, visibility before the limit, the trustee exclusion, took-part, the withheld check, the disposition rule, the form key. Say "proven red" only for those actually broken.
+- Existing files to update: `appeal-controls.test.tsx`, `appeal-page.test.tsx`, `trustee-lite.test.tsx`, `signals.test.ts`, `trustee-lite.spec.ts`, `appeal.spec.ts` (API and domain), `suspicion-refusal-helpline-appeal.test.tsx`.
+- `env -u DATABASE_URL` before any unscoped test run. Check the machine's load first; one heavy run at a time.
+
+## Dev Notes
+
+**Do not**
+- change `state.ts`, an event schema, `computeAppealOutcome`, a permission key, a role, or any guard in `appeal-persist.ts` / `appeal-panel-persist.ts`;
+- stop, warn off or reorder anybody at steps 2 and 3 because they took part (counsel's);
+- change a word the family reads, or add an event or notice to the family;
+- write `pariwar_appeal_config` from production code;
+- add a migration. If one seems needed, stop and ask.
+
+**Traps**
+- `claim_appeals.updated_at` is the moment the CURRENT step began (`OpenAppealCase.stageEnteredAt`). It moves, so a row can move between pages: a cursor by position would skip rows, a keyset does not.
+- After a panel vote closes without reversing, the same person may at once be offered the final decision. The form must be a new, empty one (AC8), and S30 matters most here.
+- `holdsAppealFinal` and `assertPanelAuthorized` read `role_grants` under the Pariwar's row-level security; the picker must run in the same scope transaction. A Super Admin counts only with a grant row in this Pariwar.
+- An error in a read inside a scope transaction aborts all of it: wrap decision-support reads in `underSavepoint`, as `getHelplineAppealClaims` does.
+- The appeal routes are not in the OpenAPI file (nor were 6.16's). Leave that as it is; the new list still takes a bounded `limit`.
+- `AdminAppealCaseResponse` is `.strict()`: a fixture missing a new field fails at run time, and contracts tests are outside `tsc`.
+
+**Files**
+
+| Change | Files |
+|---|---|
+| New | `packages/domain/src/claim/{last-refusal,appeal-work}.ts` · `apps/admin/src/routes/ClaimAppealsRoute.tsx` · the split forms in `apps/admin/src/modules/claim-appeal/` · tests |
+| Domain | `claim/{appeal-read,membership-check-read,state-trustee-decision-persist,r9-voting-persist,correction-closure,index}.ts` · `trustee-lite/{signals,types}.ts` |
+| Contracts | `claims/{appeal,index}.ts` · `trustee-lite/dto.ts` |
+| API | `modules/claims/claims.appeal.{handlers,routes}.ts` · `modules/claims/{claims.cycle-freeze,claims.r9-voting,claims.lapse-exception}.handlers.ts` · `modules/rbac/index.ts` · `modules/trustee-lite/handlers.ts` · `audit/audit-sink.ts` |
+| Admin | `router.tsx` · `routes/RootLayout.tsx` · `api/{client,hooks}.ts` · `modules/claim-appeal/*` · `modules/trustee-lite/crossLinks.ts` |
+| Gate, docs | `scripts/claim-adjudication-human-actor-invariant/check.ts` · `docs/appeal-procedural-fairness/README.md` · the roster · `deferred-work.md` |
+
+**Must keep working:** the family's own appeal routes and the helpline's filing; the trustees' lapse page, which shares `applyAppealStage1Outcome` and the switch; a reversal closing the other claims of a death (`heldClaimsAuditContext`); the finalize replay.
+
+**No library is added or upgraded,** so no version research was needed: React, TanStack Router and Query, Fastify, Zod and Drizzle are used exactly as in 6.39c.
+
+### Left open: the rest of the journey, as one list for BigDev
+
+Found by walking an appeal from the family's request to its answer. None is built here. Each needs an owner's word at Task 0.2.
+
+| # | What | Suggested |
+|---|---|---|
+| 1 | Admin step-up codes are only logged, never delivered (R4) | A condition for `cleared` (DL14) |
+| 2 | Nothing tells staff that an appeal has arrived. A Pariwar Admin sees late ones in the lists | A staff email later, on 6.25's pattern |
+| 3 | Nobody messages the family with the outcome; it is only on the app's card. A family that asked through the helpline may never see it | Its own row, before `cleared`; the words are the Panel's |
+| 4 | The family cannot say why, or send a new paper, when it asks (`InitiateAppealRequest` is empty). A reviewer can choose "New evidence presented" with nothing presented | Its own row; what the family is asked is the Panel's |
+| 5 | A Pariwar Admin deciding steps 2 and 3 cannot open the claim's papers | See whether DL4 is enough after the first real appeals |
+| 6 | A district whose only District Admin refused the claim waits for a Super Admin holding a grant in that Pariwar | Check per Pariwar before `cleared` (DL14) |
+| 7 | No production code can set `cleared` | Decide who does it and how, with counsel's answer |
+| 8 | The R9 panel is still chosen by typed ids | The next story that changes R9 (with `6.39c-D6`) |
+
+### References
+
+- `.decision-log.md` `-662` (with its dated line), `-656` items 4, 11, 14, `-654` item 3, `-655`, `-665`
+- `deferred-work.md` `6.39c-D4`, `-D5`, `-D6`, `-D7`, `6.39c-CR-W1`; the item "ADMIN step-up OTP-over-SMS" (deferral R4); in code, `adminStepUpDelivery` in `apps/api/src/deps.ts`
+- `docs/appeal-procedural-fairness/README.md` §1, §3, §4; roster Row 59 (h)
+- `epics.md` Stories 6.16 and 6.16a; PRD FR-43A (its public-display bullet fell away with `-656` item 11)
+- Models: `apps/admin/src/modules/lapse-exceptions/`, `apps/admin/src/modules/workplaces/StepUpPanel.tsx`, `apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx`, `packages/domain/src/pool/fixed-amount-panel.ts`, `packages/domain/src/claim/read.ts` (`listOpenFraudInvestigations`), `apps/api/src/modules/claims/hidden-reader-notes.ts`
+- Story 6.16 (its Review Findings) and Story 6.39c (tasks 4 and 5, and `6.39c-D1` to `-D8`)
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- 2026-12-27 - Ultimate context engine analysis completed - comprehensive developer guide created.
+
+### File List
+
+## Change Log
+
+| Date | Version | What |
+|---|---|---|
+| 2026-12-27 | v1.0 | Created by `bmad-create-story 6.16a`. DL1-DL14 and the staff words proposed, not answered. Not validated. |

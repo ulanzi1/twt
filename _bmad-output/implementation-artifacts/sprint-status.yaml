@@ -1,3 +1,4 @@
+# last_updated: 2026-12-27l (k is used on two other branches) (STORY 6.16a - CREATED via bmad-create-story 6.16a on its own worktree, baseline main d2744a477: row backlog -> ready-for-dev, story v1.0, NOT validated. DL1-DL14, the staff words and the eight left-open items are proposed, not answered (Task 0.2). Found: the R9 panel can also refuse a claim after a won appeal and leaves the dead member's account held, while a District Admin cannot refuse one then (-662 names the District Admin, not R9); a Pariwar Admin deciding steps 2 and 3 is shown nothing about the refusal; three faults in the forms; admin step-up codes (R4) are not a listed condition for switching appeals on. Records only.)
 # last_updated: 2026-12-27ab (STORY 11b.24 - LANDED on main by fast-forward: PR #429, 325fe5afd..76809af8a. PR run green on the tip; main's run 52059419556 red on attempt 1 (one mobile test, field-worker-visits-render; nothing under apps/mobile changed), 52/52 on attempt 2; code-escrow-mirror red as on the previous tip. Row review -> done; AI-11b-3 done. Records only.)
 # last_updated: 2026-12-27aa (STORY 11b.24 - ci:local on the rebased tip: two jobs failed first (one mobile test under load; Story 3.18's read-only leg), the leg fixed in 311e5e585 (test only), both jobs then passed run separately; the other 41 passed in the first run. Row stays review. Records only.)
 # last_updated: 2026-12-27z (STORY 11b.24 - REBASED onto main 325fe5afd; records conflicts only; this branch's ids 27a and 27k relabelled 27x and 27y; SHA map in the story, v1.6. Row stays review. Records only.)
@@ -22816,7 +22817,7 @@ development_status:
   # 6-16a — NEW 2026-12-26 (author-commit `2026-12-26-662`; BigDev: "add it"): 6-16's staff screen has no address in the admin app and cannot ask for the step-up code Stages 2 and 3 need (`6.39c-D7`). An address, a list, the code, panel members by name;
   # and `6.39c-D5` (BigDev, same day): a claim refused again after a won appeal lets the dead member's account go.
   # ⛔ Who decides changes. `done` BEFORE `pariwar_appeal_config` is set to `cleared` in any Pariwar (appeal README §3; roster Row 59 leg (h)).
-  6-16a-claim-appeal-screen-staff-can-use: backlog
+  6-16a-claim-appeal-screen-staff-can-use: ready-for-dev
   # Minted by Story 1.18 Task 1 (Decision 2026-08-12-102), governance-first. Epic 6 is RETROSPECTED;
   # adding a story here is the SAME deliberate act that placed 1-18 in Epic 1 -- this extends Story
   # 6.7's ground-inspection gate (FR-40), so it belongs to Epic 6. Do NOT "correct" the placement and

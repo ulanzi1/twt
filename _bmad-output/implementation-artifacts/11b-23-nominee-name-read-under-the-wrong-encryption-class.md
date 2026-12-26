@@ -4,7 +4,16 @@ baseline_commit: e34e308eb
 
 # Story 11b.23: The nominee's name shows on both drive lists `[CORRECTIVE]`
 
-Status: review
+Status: done
+
+**Landed (2026-12-26; BigDev: *"once Github ci run is success, land it, push the records and pull main"*).** PR #425, `305baea30..70929d787`, fast-forward, 12 commits, SHAs unchanged, `scripts/land.sh 425`; `ci.yml` on the PR tip run `51950460564`, 52/52; `main` run `51952166375` on the landed tip: attempt 1 51/52, attempt 2 52/52. The one red job on
+attempt 1 was `integration-tests (domain)`: `packages/domain/tests/integration/claim/peer-mesh-request-concurrency.spec.ts` (Story 6.27c), a
+two-connection race test this story does not touch; it passed on the PR run of the same commit and in this branch's own live run. Only that
+job was re-run. It is recorded as `11b.23-CF1` in `deferred-work.md`. `code-escrow-mirror` was red on the push as on the ones before it
+(`MIRROR_DESTINATION_URL` unset, Story 0.3 Task 8). This supersedes "Not pushed" and "until this lands" in the lines below.
+**`/sahyog` and the members' drive list now show nominee names from real claims for the first time** (`-205` cl.1, `-206` cl.2, `-190` cl.3).
+Each uncached list page writes one key-use audit row per drive with bank details, up to 50 (AC 7). Merged is not live: nothing is in
+production, `D5-subject` (i) stays OPEN, and deferred item `11b.23-CR2-W1` is owed before any public page goes live. AI-11b-1 is `done`.
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 11b.23 at e34e308eb (= origin/main), worktree
@@ -514,3 +523,4 @@ afterwards. Run on `09beb4104`, except the last line, which ran on `dea94ae16` (
 | 2026-12-26 | 1.5 | 11b.23-CR-W1 closed (`04b7c34a3`): the public single-drive page uses the lower-case Pariwar id. BigDev approved the exception to AC 7. Status stays review |
 | 2026-12-26 | 1.6 | Second code review of `e705b7e3e..8e31da34e` (three layers, by reading): 0 decisions, 6 patches, 3 deferred (11b.23-CR2-W1..W3), 15 dismissed. Findings written; no code |
 | 2026-12-26 | 1.7 | Second-review patches CR2-P1..P6 applied (BigDev: option 1): tests and comments only, no runtime change; each new test seen to fail when what it guards is broken; the patch diff reviewed before the commit. Rebased onto `origin/main` `305baea30` (commit map in the Dev Agent Record); full checks green in parts. Status stays review |
+| 2026-12-26 | 1.8 | LANDED on `main` (PR #425, `305baea30..70929d787`; CI 52/52 on the PR tip; `main` 52/52 on attempt 2, one unrelated race test red on attempt 1). `review` -> `done`; AI-11b-1 `done`. Records only |

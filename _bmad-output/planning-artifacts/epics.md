@@ -7962,6 +7962,7 @@ So that I never read the same words — "N confirmed" — twice on one page for 
 ### Story 11b.23: The Nominee's Name Shows on Both Drive Lists `[CORRECTIVE]`
 
 > **SECTIONED 2026-12-26 (Story 11b.23 Task 6.3).** The row came from the Epic 11b retrospective (action **AI-11b-1**); this section is here so a `sprint-planning` run cannot drop it.
+> **2026-12-26 — BUILT and LANDED** on `main` (PR #425, `305baea30..70929d787`, fast-forward, 12 commits, SHAs unchanged, `scripts/land.sh 425`; `ci.yml` on the PR tip run `51950460564`, 52/52; `main` run `51952166375` on the landed tip: attempt 1 51/52, attempt 2 52/52). AI-11b-1 is `done`. Merged is not live: nothing is in production, and deferred item `11b.23-CR2-W1` is owed before any public page goes live.
 
 As **a member or a visitor looking at the list of Sahyog Drives**,
 I want each drive to show the name of the nominee it is for,

@@ -35,18 +35,21 @@ import {
   listDecidedLapseCases,
   listWaitingLapseCases,
   membershipCheckApprovalState,
+  noCorrectionHold,
   openR9VotingSession,
   prepareAppealCiphertext,
   prepareR9VoteCiphertext,
   readStandingMembershipRefusal,
   readStandingRefusal,
   resolveEscalation,
+  returnToDistrictAdmin,
   reviewAppealStage1,
   reviseDecision,
   routeToR9,
   stepClaimBackAfterFinalVote,
   trusteeDecidesAppeal,
   voteOnFrozenClaim,
+  writeCorrectionMark,
 } from '../../../src/claim/index.js';
 import {
   type ClaimId,
@@ -57,6 +60,7 @@ import {
   memberId as toMemberId,
   pariwarId as toPariwarId,
 } from '../../../src/ids/index.js';
+import { addCalendarDays } from '../../../src/cycle-calendar/holiday-resolver.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import {
@@ -66,10 +70,11 @@ import {
   seedAcceptedDeathCertificate,
   seedClauseVersion,
   seedMembershipCheck,
+  seedNomineeDeclaration,
   seedNomineeNameCheck,
   seedRoleGrant,
 } from '../_helpers.js';
-import { SA, returnedClaim } from './_correction-closure-fixture.js';
+import { SA, returnedClaim, tenAmIst } from './_correction-closure-fixture.js';
 
 const DA = 'd6d6d6d6-0000-4000-8000-00000000039c';
 const PA = 'a6a6a6a6-0000-4000-8000-00000000039c';
@@ -401,6 +406,29 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
       await appeal(r9);
       await stage1(r9);
       expect((await vote(r9)).claimState).toBe('state_trustee_approved');
+    });
+
+    it('⭐ F14 — the correction closure too: a claim refused at the final vote, reversed, returned and escalated can be refused by the Super Admin', async () => {
+      const { client, tx, pid } = await office();
+      const c = await claimWith('not_lapsed', { at: { client, tx, pid }, state: 'verifier_approved' });
+      await seedNomineeDeclaration(tx, pid, c.mid);
+      await vote(c, 'documents_insufficient');
+      await appeal(c);
+      await stage1(c);
+      expect(await state(c)).toBe('reversed');
+      await returnToDistrictAdmin(client, { claimCaseId: c.cid, pariwarId: pid, reasonCode: 'other', rationaleCiphertext: 'enc:v1:return', actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee' });
+      const mark = await writeCorrectionMark(client, {
+        pariwarId: pid, claimCaseId: c.cid, mustAct: 'staff', actorId: PA, actorDisplay: 'Pariwar Admin', setByRole: 'pariwar_admin', noteCiphertext: null, isReturnMark: true, hold: noCorrectionHold,
+      });
+      const day = (n: number) => tenAmIst(addCalendarDays(mark.openedRun!.day0, n));
+      await escalateStaffCase(client, { pariwarId: pid, claimCaseId: c.cid, now: day(90) });
+      const out = await decideEscalatedClosure(client, {
+        pariwarId: pid, claimCaseId: c.cid, actorId: SA, actorDisplay: 'Super Admin One', now: day(100), decision: 'refuse',
+        reason: schema.CLOSURE_SUPER_ADMIN_REASONS.refused[0], refusalReasonCode: 'documents_insufficient', noteCiphertext: 'enc:v1:n', decisionRationaleCiphertext: 'enc:v1:r',
+      });
+      expect(out.chain?.claimState).toBe('denied');
+      const votes = await client.query<{ live: boolean }>(`SELECT superseded_at IS NULL AS live FROM claim_state_trustee_decisions WHERE claim_case_id = $1 AND phase = 'frozen_vote' ORDER BY superseded_at NULLS LAST`, [c.cid]);
+      expect(votes.rows.map((r) => r.live)).toEqual([false, true]);
     });
 
     it('writes ONE row, the event BEFORE the appeal’s, ⛔ PII in it; the appeal decision row carries the fixed reason', async () => {

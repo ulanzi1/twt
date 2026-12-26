@@ -21,7 +21,7 @@
 //             red-after-green), and the append-only events_log (a direct un-confirm fails at the DB).
 //             ⭐ Phase 1 is a SNAPSHOT, taken before the files are fetched. What it decided is asked again in the verdict's own
 //             transaction, under the payment-decision lock (Story 7.12, code review round 1): is the pool settled, is this member
-//             confirmed, does another member's confirmation hold this UTR, is the alert still live?
+//             confirmed, does another member's confirmation hold this deposit, is the alert still live?
 //
 //   Phase 5 — record `reconciliation.statement-read` for each statement this run FINISHED with (Story 7.12, DL10): rows saved,
 //             and every verdict of that pool written or already there. A read statement is never fetched again.
@@ -368,7 +368,7 @@ export async function runReconciliationMatch(
       }
       try {
         // Asked again in the append's OWN transaction, under the lock: the drive may have settled, or another run confirmed this
-        // member, since Phase 1. The UTR's owner is asked by the writer itself.
+        // member, since Phase 1. The deposit's owner is asked by the writer itself.
         const verdict = await withPariwarScope(deps.pool, pariwarIdStr, async (_db, client) => {
           const allowed = await reconciliation.claimMatcherVerdict(client, {
             pariwarId, alertId: ctx.alertId, poolId: p.poolId, memberId: c.memberId,
@@ -424,8 +424,8 @@ export async function runReconciliationMatch(
         // The append/commit failed — release the claim so a retry can re-emit; never a whole-run crash.
         await store.release(key).catch(() => undefined);
         unfinishedPools.add(p.poolId);
-        if (err instanceof reconciliation.UtrAlreadyConfirmedError) {
-          // Another run (or a trustee) confirmed someone else with this UTR first (DL11). ⛔ A fault: the next run sees that
+        if (err instanceof reconciliation.PaymentAlreadyConfirmedError) {
+          // Another run (or a trustee) confirmed someone else with this deposit first (DL11). ⛔ A fault: the next run sees that
           // confirmation and records this member as `entry_already_claimed`. The later pools of THIS run see the real owner.
           confirmedUtrs.set(c.utr, err.ownerMemberId);
           noop += 1;

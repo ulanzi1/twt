@@ -838,8 +838,8 @@ function idempotencyScope(payload: ContributionNotifyChildPayload): string {
 }
 
 /**
- * Story 7.12 (DL9; code review round 1, P3) — is the alert STILL live, asked right before a "check or retry" message goes out? The sweep
- * and the matcher asked when they queued the job, and a job can wait or be retried until after the close. A failed read throws, so
+ * Story 7.12 (DL9; P3, F2) — is the alert STILL live, asked right before a message that asks the member to do something about a drive goes
+ * out? Whoever queued the job asked then, and a job can wait or be retried until after the close. A failed read throws, so
  * the job is retried: ⛔ a guess.
  */
 function alertStillLive(deps: ContributionNotifyTriggerDeps, pariwarId: string, alertId: string): Promise<boolean> {
@@ -1184,18 +1184,18 @@ export async function runContributionNotifyChild(
     if (closure === 'failed') closureOwed.push(memberId);
   };
 
-  // Story 7.12 (DL9) — the pending-match reminders stop at the close. Asked per CHUNK: a large pool takes minutes, and the drive can
-  // close in the middle. BEFORE the claim, so nobody is recorded as told.
-  const onlyWhileLive = p.kind === 'pending_match' || p.kind === 'pending_match_escalated';
+  // Story 7.12 (DL9; F2) — every kind here asks the member to pay, or to check a payment, for a drive that takes neither once it has
+  // closed. Asked per CHUNK: a large pool takes minutes, and the drive can close in the middle. BEFORE the claim, so nobody is
+  // recorded as told. ⚠ A bridge row this job still owes a closure is then left to its own 30-minute expiry.
   let notSentAfterClose = 0;
 
   for (let i = 0; i < p.memberIds.length; i += chunkSize) {
     const chunk = p.memberIds.slice(i, i + chunkSize);
-    if (onlyWhileLive && !(await alertStillLive(deps, pariwarId, p.alertId))) {
+    if (!(await alertStillLive(deps, pariwarId, p.alertId))) {
       notSentAfterClose = p.memberIds.length - i;
       getLogger().info(
         { component: 'jobs', alertId: p.alertId, poolId: p.poolId, kind: p.kind, notSentAfterClose },
-        'contribution-notify-child: the drive is no longer live — reminders not sent',
+        'contribution-notify-child: the drive is no longer live — not sent',
       );
       break;
     }

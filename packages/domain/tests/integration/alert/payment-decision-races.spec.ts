@@ -14,7 +14,7 @@ import { bindScopedDb, setPariwarScope } from '../../../src/db.js';
 import { memberId as toMemberId, pariwarId as toPariwarId, type PoolId } from '../../../src/ids/index.js';
 import { deriveContributionReference } from '../../../src/pool/index.js';
 import { appendConfirmedContribution } from '../../../src/reconciliation/matcher-write.js';
-import { UtrAlreadyConfirmedError, claimMatcherVerdict } from '../../../src/reconciliation/payment-decision.js';
+import { PaymentAlreadyConfirmedError, claimMatcherVerdict } from '../../../src/reconciliation/payment-decision.js';
 import { appendConfirmationReversed, appendReconciliationReject } from '../../../src/reconciliation/reconciliation-review-write.js';
 import { appendStatementRead } from '../../../src/reconciliation/statement-read-write.js';
 import { CLOSE_AT, poolStates, seedCycleCommit, spawnToFrozen, streamEvents, type SpawnedCycle } from '../pool/_cycle-fixture.js';
@@ -109,13 +109,13 @@ describe.skipIf(!DATABASE_URL)('Story 7.12 — payment decisions and settling ta
           ...scope, poolId, memberId: toMemberId(memberId), utr, actorId: memberId,
           tr: deriveContributionReference({ memberId: toMemberId(memberId), alertId: cycle.alertId }),
         }),
-      confirm: (c: pg.PoolClient) =>
+      confirm: (c: pg.PoolClient, line: { utr?: string; entryId?: string } = {}) =>
         appendConfirmedContribution(c, {
           ...scope,
           payload: {
-            ...who, utr, confirmedAt: at,
+            ...who, utr: line.utr ?? utr, confirmedAt: at,
             matchProvenance: {
-              bankStatementEntryId: randomUUID(), idempotencyKey: 'k', matcherRun: 'r',
+              bankStatementEntryId: line.entryId ?? randomUUID(), idempotencyKey: 'k', matcherRun: 'r',
               senderVpaCheck: { available: false, reason: 'member_vpa_not_collected' },
             },
           },
@@ -223,7 +223,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.12 — payment decisions and settling ta
       await seenBlockedBy(two, one);
       await one.client.query('COMMIT');
       const err = await losing;
-      expect(err).toBeInstanceOf(UtrAlreadyConfirmedError);
+      expect(err).toBeInstanceOf(PaymentAlreadyConfirmedError);
       expect(err).toMatchObject({ ownerMemberId: a.memberId });
       // Neither the number nor either member reaches a log line through the message.
       for (const secret of ['700000000002', a.memberId, b.memberId]) expect((err as Error).message).not.toContain(secret);
@@ -234,7 +234,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.12 — payment decisions and settling ta
     const second = (await inTx((c) => streamEvents(c, cycle.alertId))).filter((e) => e.type === 'contribution.confirmed');
     expect(second).toHaveLength(2);
     await inTx((c) => a.reverse(c, confirmedA));
-    await expect(inTx((c) => b.confirm(c))).rejects.toBeInstanceOf(UtrAlreadyConfirmedError); // one confirmation of theirs still stands
+    await expect(inTx((c) => b.confirm(c))).rejects.toBeInstanceOf(PaymentAlreadyConfirmedError); // one confirmation of theirs still stands
     const { rows } = await pool.query<{ event_id: string }>(
       `SELECT event_id FROM events_log WHERE stream_id = $1 AND event_type = 'contribution.confirmed' AND event_id <> $2`,
       [cycle.alertId, confirmedA],
@@ -247,6 +247,17 @@ describe.skipIf(!DATABASE_URL)('Story 7.12 — payment decisions and settling ta
     const [one, two] = [await liveCycle(), await liveCycle()];
     await inTx((c) => payer(one, one.poolIds[0]!, '700000000003').confirm(c));
     await inTx((c) => payer(two, two.poolIds[0]!, '700000000003').confirm(c));
+  }, 20_000);
+
+  it('F1 — one bank LINE backs one member too, whatever number is recorded; a line of their own does not clash', async () => {
+    const cycle = await liveCycle();
+    const [a, b] = [payer(cycle, cycle.poolIds[0]!, '700000000004'), payer(cycle, cycle.poolIds[0]!, '700000000005')];
+    const entryId = randomUUID();
+    const confirmedA = await inTx((c) => a.confirm(c, { entryId }));
+    await expect(inTx((c) => b.confirm(c, { entryId }))).rejects.toMatchObject({ name: 'PaymentAlreadyConfirmedError', ownerMemberId: a.memberId });
+    await inTx((c) => b.confirm(c)); // the same number, another line
+    await inTx((c) => a.reverse(c, confirmedA));
+    await inTx((c) => payer(cycle, cycle.poolIds[0]!, '700000000006').confirm(c, { entryId })); // freed
   }, 20_000);
 
   it('P4 — the matcher asks under the same lock: write on an open drive, never on a confirmed payment or a settled drive', async () => {

@@ -177,16 +177,17 @@ export async function listReadStatementEventIds(
   return out;
 }
 
-/**
- * The UTRs that back a LIVE confirmation on this alert stream, with the member each belongs to (Story 7.12, DL11). An entry id
- * contains the row number, so the SAME deposit gets a NEW id in a later, overlapping statement and {@link listConfirmedEntryIds}
- * cannot see it is the same money; the UTR can. A confirmation walked back by a trustee frees its UTR. Tenant-scoped.
- * `utr` narrows the read to that one number — the same rule, asked at the moment of writing (`matcher-write.ts`).
- */
-export async function listLiveConfirmedUtrs(
+/** The deposit behind a confirmation: the number recorded with it, and the statement line it names. */
+export interface ConfirmedDeposit {
+  readonly utr: string;
+  readonly entryId: string;
+}
+
+/** The LIVE confirmations on this alert stream, oldest first — one walked back by a trustee is ⛔ among them. Tenant-scoped. */
+async function listLiveConfirmations(
   db: Db,
-  { pariwarId, alertId, utr }: { readonly pariwarId: PariwarId; readonly alertId: AlertId; readonly utr?: string },
-): Promise<ReadonlyMap<string, string>> {
+  { pariwarId, alertId, deposit }: { readonly pariwarId: PariwarId; readonly alertId: AlertId; readonly deposit?: ConfirmedDeposit },
+): Promise<{ readonly memberId: string; readonly utr: string | null }[]> {
   const rows = await db
     .select({
       eventType: eventsLog.eventType,
@@ -201,20 +202,51 @@ export async function listLiveConfirmedUtrs(
         eq(eventsLog.pariwarId, pariwarId),
         eq(eventsLog.streamId, alertId),
         inArray(eventsLog.eventType, [CONFIRMED_EVENT_TYPE, RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE]),
-        ...(utr === undefined
+        ...(deposit === undefined
           ? []
-          : [or(eq(eventsLog.eventType, RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE), sql`${eventsLog.payload} ->> 'utr' = ${utr}`)]),
+          : [
+              or(
+                eq(eventsLog.eventType, RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE),
+                sql`${eventsLog.payload} ->> 'utr' = ${deposit.utr}`,
+                sql`${eventsLog.payload} -> 'matchProvenance' ->> 'bankStatementEntryId' = ${deposit.entryId}`,
+              ),
+            ]),
       ),
     )
     .orderBy(asc(eventsLog.eventVersion));
   const reversed = new Set(rows.map((r) => r.reversedConfirmedEventId));
+  return rows.flatMap((r) =>
+    r.eventType === CONFIRMED_EVENT_TYPE && !reversed.has(r.eventId) && typeof r.memberId === 'string'
+      ? [{ memberId: r.memberId, utr: r.utr }]
+      : [],
+  );
+}
+
+/**
+ * The UTRs that back a LIVE confirmation on this alert stream, with the member each belongs to (Story 7.12, DL11). An entry id
+ * contains the row number, so the SAME deposit gets a NEW id in a later, overlapping statement and {@link listConfirmedEntryIds}
+ * cannot see it is the same money; the UTR can. A confirmation walked back by a trustee frees its UTR. Tenant-scoped.
+ */
+export async function listLiveConfirmedUtrs(
+  db: Db,
+  { pariwarId, alertId }: { readonly pariwarId: PariwarId; readonly alertId: AlertId },
+): Promise<ReadonlyMap<string, string>> {
   const out = new Map<string, string>();
-  for (const r of rows) {
-    if (r.eventType !== CONFIRMED_EVENT_TYPE || reversed.has(r.eventId)) continue;
-    if (typeof r.utr !== 'string' || r.utr.length === 0 || typeof r.memberId !== 'string') continue;
-    if (!out.has(r.utr)) out.set(r.utr, r.memberId);
+  for (const { memberId, utr } of await listLiveConfirmations(db, { pariwarId, alertId })) {
+    if (utr !== null && utr.length > 0 && !out.has(utr)) out.set(utr, memberId);
   }
   return out;
+}
+
+/**
+ * ANOTHER member whose live confirmation already rests on this deposit — the same number, or the same statement line — or `null`. The
+ * rule of {@link listLiveConfirmedUtrs}, asked at the moment of writing (`matcher-write.ts`). Tenant-scoped.
+ */
+export async function findOtherOwnerOfDeposit(
+  db: Db,
+  input: { readonly pariwarId: PariwarId; readonly alertId: AlertId; readonly memberId: string; readonly deposit: ConfirmedDeposit },
+): Promise<string | null> {
+  return (await listLiveConfirmations(db, input)).find((c) => c.memberId !== input.memberId)?.memberId ?? null;
 }
 
 /**
@@ -364,7 +396,7 @@ export async function listConfirmedEntryIds(
 export interface AlertLiveWindow {
   /** The INDIAN calendar date (`YYYY-MM-DD`) of `alert.live` — undefined if never observed. */
   readonly startInclusive?: string;
-  /** The INDIAN calendar date (`YYYY-MM-DD`) of `alert.closed` — undefined while still live. */
+  /** The INDIAN calendar date (`YYYY-MM-DD`) of Day 15 (`alert.closed`'s `close_at`) — undefined while still live. */
   readonly endInclusive?: string;
 }
 
@@ -376,13 +408,20 @@ export interface AlertLiveWindow {
  *
  * ⭐ Story 7.12 (AC4) — the bounds are INDIAN calendar dates, because the bank prints Indian dates and the matcher compares date with
  * date. A UTC date is one day behind between 00:00 and 05:29 IST, so a deposit dated the close day itself was refused.
+ *
+ * ⭐ Story 7.12 (W3) — the last day is Day 15 ITSELF, `alert.closed`'s `close_at`. The event is recorded by an hourly job, and one recorded
+ * after midnight let in payments made on Day 16. A close with no `close_at` (older than 7.12) falls back to its recording time.
  */
 export async function resolveAlertLiveWindow(
   db: Db,
   { pariwarId, alertId }: { readonly pariwarId: PariwarId; readonly alertId: AlertId },
 ): Promise<AlertLiveWindow> {
   const rows = await db
-    .select({ eventType: eventsLog.eventType, occurredAt: eventsLog.occurredAt })
+    .select({
+      eventType: eventsLog.eventType,
+      occurredAt: eventsLog.occurredAt,
+      closeAt: sql<string | null>`${eventsLog.payload} ->> 'close_at'`,
+    })
     .from(eventsLog)
     .where(
       and(
@@ -394,7 +433,7 @@ export async function resolveAlertLiveWindow(
   let startInclusive: string | undefined;
   let endInclusive: string | undefined;
   for (const r of rows) {
-    const date = istDateOf(r.occurredAt);
+    const date = istDateOf(r.eventType === 'alert.closed' && r.closeAt !== null ? new Date(r.closeAt) : r.occurredAt);
     if (r.eventType === 'alert.live' && (startInclusive === undefined || date < startInclusive)) {
       startInclusive = date;
     }

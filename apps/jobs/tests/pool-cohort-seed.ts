@@ -54,6 +54,8 @@ export interface SeedPoolCohortInput {
   readonly cycleCount: number;
   /** The non-production Pariwar id the cohort is seeded under. */
   readonly pariwarId: string;
+  /** The cycles' freeze instant. Default {@link SEED_COMMITTED_AT}. A test that pays "today" needs a drive whose Day 15 is still ahead. */
+  readonly committedAt?: Date;
 }
 
 export interface SeededPoolCohort {
@@ -91,7 +93,7 @@ function memberValuesList(rowCount: number): string {
  * is legitimate here.
  */
 export async function seedPoolCohort(pool: pg.Pool, input: SeedPoolCohortInput): Promise<SeededPoolCohort> {
-  const { scale, n, cycleCount, pariwarId } = input;
+  const { scale, n, cycleCount, pariwarId, committedAt = SEED_COMMITTED_AT } = input;
   if (!Number.isInteger(scale) || scale < 1) throw new Error(`[seedPoolCohort] scale must be ≥ 1, got ${scale}`);
   if (!Number.isInteger(n) || n < 1) throw new Error(`[seedPoolCohort] n must be ≥ 1, got ${n}`);
   if (!Number.isInteger(cycleCount) || cycleCount < 1) {
@@ -148,12 +150,12 @@ export async function seedPoolCohort(pool: pg.Pool, input: SeedPoolCohortInput):
       `INSERT INTO cycle_freeze_commits
          (commit_id, pariwar_id, actor_id, actor_display, committed_claim_ids, committed_at, created_at)
        VALUES ($1, $2, 'system:seed-7-9', 'System (7.9 harness)', $3::uuid[], $4, now())`,
-      [cycleId, pariwarId, frozenClaims.map((f) => f.claimCaseId), SEED_COMMITTED_AT.toISOString()],
+      [cycleId, pariwarId, frozenClaims.map((f) => f.claimCaseId), committedAt.toISOString()],
     );
     cycles.push({ cycleId, frozenClaims });
   }
 
-  return { pariwarId, committedAt: SEED_COMMITTED_AT, memberIds, cycles };
+  return { pariwarId, committedAt, memberIds, cycles };
 }
 
 /**

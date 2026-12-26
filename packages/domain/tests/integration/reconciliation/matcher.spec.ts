@@ -422,6 +422,19 @@ describe.skipIf(!hasDatabase)('UTR matcher — live-DB pipeline (PARIWAR_A scope
     expect(verdict('2026-07-16')).toBe('no_statement_entry');
   });
 
+  it('Story 7.12 (W3) — the last deposit date is Day 15 itself (`close_at`), not the day an hourly or late job recorded the close', async () => {
+    const { client, tx } = getTx();
+    const alertId = await seedAlert(tx, PARIWAR_A, { cycleId: randomUUID(), currentState: 'closed' });
+    // Day 15 ends at 23:50 on 15 July in India; the job recorded it at 00:10 on the 16th.
+    await client.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id, occurred_at)
+       VALUES ($1, 'alert.closed', $2::jsonb, 102, NULL, $3, $4)`,
+      [alertId, JSON.stringify({ close_at: '2026-07-15T18:20:00.000Z' }), PARIWAR_A, '2026-07-15T18:40:00.000Z'],
+    );
+    await enterAppScope(client, PARIWAR_A);
+    expect(await resolveAlertLiveWindow(tx, { pariwarId: PARIWAR_A, alertId: toAlertId(alertId) })).toEqual({ endInclusive: '2026-07-15' });
+  });
+
   it('Story 7.12 (DL10) — statement-read: once per statement, on the pool stream, no member data', async () => {
     const { client, tx } = getTx();
     const poolId = toPoolId(await seedPool(tx, PARIWAR_A, { currentState: 'closed' }));

@@ -535,7 +535,7 @@ describe('runReconciliationMatch — after the close (Story 7.12)', () => {
       // Both entered the same UTR; `loser` is matched first, in pool 1, and the database already has `owner`'s confirmation.
       listAlertAttestationsMock.mockResolvedValue([attestation('loser', '100000000001'), attestation('owner', '100000000001', POOL_2)]);
       listEntriesForPoolsMock.mockResolvedValue([credit('e1', '100000000001')]);
-      appendConfirmedMock.mockRejectedValueOnce(new reconciliation.UtrAlreadyConfirmedError(ids.alertId(ALERT_ID), 'owner'));
+      appendConfirmedMock.mockRejectedValueOnce(new reconciliation.PaymentAlreadyConfirmedError(ids.alertId(ALERT_ID), 'owner'));
       const matched = vi.spyOn(reconciliation, 'matchPool');
       const store = fakeStore();
       createKeyedStoreMock.mockReturnValue(store);

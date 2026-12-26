@@ -154,6 +154,7 @@ describe.skipIf(!hasDatabase)('closeCycleAlert — the close-of-cycle emitter (S
       to_state: 'closed',
       trigger: CLOSE_OF_CYCLE_TRIGGER,
       actor: 'system',
+      close_at: CLOSE_AT.toISOString(), // Story 7.12 (W3) — Day 15 itself; `occurred_at` stays the recording time
     });
     // NULL actor_id = system, the documented convention the cycle-open trigger also uses.
     expect(events.at(-1)!.actorId).toBeNull();

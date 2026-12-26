@@ -12,6 +12,8 @@
 // ── The clock ────────────────────────────────────────────────────────────────────
 // The sweeps take an injected `now`, but `events_log.occurred_at` is the database's. So the alert opens and closes at the REAL time,
 // the checking period is counted from the stored `alert.closed`, and the deposit is dated from the DATABASE's Indian date.
+// The cycles are frozen NOW, so today's deposit is inside the fifteen days: the last deposit date is Day 15 itself (`close_at`), ⛔ the
+// day the close was recorded.
 //
 // Own-committing, under a fresh Pariwar per suite; membership, never global counts.
 
@@ -62,7 +64,7 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
   beforeAll(async () => {
     created = createDb(DATABASE_URL!, { ssl: false, max: 8 });
     pool = created.pool;
-    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: 3, pariwarId });
+    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: 3, pariwarId, committedAt: new Date() });
     // The claim each drive is for, and the person it is for: the public and member readers start from them.
     await pool.query(
       `INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'active', 1)`,
@@ -269,6 +271,24 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
       'pool.spawned', 'pool.opened_for_contributions', 'pool.closed',
       'reconciliation.statement-uploaded', 'reconciliation.statement-read', 'pool.settled',
     ]);
+  }, 60_000);
+
+  it('W3 — a close recorded two days late does not let in a payment made after Day 15', async () => {
+    const cycle = { cycleId: randomUUID(), frozenClaims: [{ claimCaseId: randomUUID() }] };
+    await pool.query(
+      `INSERT INTO cycle_freeze_commits (commit_id, pariwar_id, actor_id, actor_display, committed_claim_ids, committed_at, created_at)
+       VALUES ($1, $2, 'system:seed-7-12', 'System (7.12)', $3::uuid[], $4, now())`,
+      [cycle.cycleId, pariwarId, [cycle.frozenClaims[0]!.claimCaseId], new Date(Date.now() - (CYCLE_WINDOW_DAYS + 2) * MS_PER_DAY)],
+    );
+    const drive = await openDrive(cycle);
+    const utr = '800000000714';
+    await payAndEnterUtr(drive, utr);
+    await runCloseCycleAlertSweep({ pool });
+    expect(await states(cycle.cycleId)).toBe('closed/closed');
+    await uploadStatement(cycle, drive.poolId, utr); // the deposit is dated today; Day 15 was two days ago
+    expect(await runReconciliationMatch({ pool, bankStatementStorage: storage }, envelope(cycle.cycleId))).toMatchObject({
+      ran: true, confirmed: 0, statementsRead: 1,
+    });
   }, 60_000);
 
   it('Task 3.4 — with a page of ONE, an older drive that can never settle does not hide the next', async () => {

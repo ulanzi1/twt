@@ -1,8 +1,9 @@
 // Payment decisions take turns — Story 7.12, code review round 1 (P1, P2, P4).
 //
-// Three questions about a cycle's payments are answered by reading the alert's stream and then writing to it:
+// Four questions about a cycle's payments are answered by reading the alert's stream and then writing to it:
 //   · "is every payment of this drive resolved?"        → `pool.settled` (`alert/settle.ts`);
-//   · "does this UTR already back someone's payment?"   → `contribution.confirmed` (the matcher, or a trustee);
+//   · "does this deposit already back someone else?"    → `contribution.confirmed` (the matcher, or a trustee);
+//   · "is this case really there, and still open?"      → a trustee's decision (`apps/api`, reconciliation-review);
 //   · "may the matcher still write a verdict here?"     → any matcher verdict.
 // Between the read and the write another writer could change the answer: a reversal committed after the payments were read still got
 // its drive settled, and two runs each confirmed a different member for one UTR (both reproduced, 2026-12-26). The `(stream_id,
@@ -33,16 +34,16 @@ export async function lockPaymentDecisions(client: pg.PoolClient, alertId: Alert
 }
 
 /**
- * This UTR already backs another member's LIVE confirmation in the cycle (DL11). ⛔ The UTR and the members are in the message: it reaches
+ * This deposit already backs another member's LIVE confirmation in the cycle (DL11). ⛔ The UTR and the members are in the message: it reaches
  * logs. `ownerMemberId` is for the caller's own bookkeeping.
  */
-export class UtrAlreadyConfirmedError extends Error {
+export class PaymentAlreadyConfirmedError extends Error {
   constructor(
     readonly alertId: AlertId,
     readonly ownerMemberId: string,
   ) {
-    super(`[payment-decision] the UTR already backs another member's live confirmation on alert ${alertId}`);
-    this.name = 'UtrAlreadyConfirmedError';
+    super(`[payment-decision] the deposit already backs another member's live confirmation on alert ${alertId}`);
+    this.name = 'PaymentAlreadyConfirmedError';
   }
 }
 

@@ -139,7 +139,16 @@ export type AlertLivePayload = z.infer<typeof AlertLivePayloadSchema>;
  *  Reducer arm + this schema: Story 8.1. EMITTER: Story 8.14 (`alert.closeCycleAlert`, driven by the
  *  apps/jobs close-of-cycle sweep). ⚠ This slot was attributed to Story 8.9 for four stories while no
  *  emitter existed anywhere — 8.9 owns the post-close reconciliation TAIL, never this transition. */
-export const AlertClosedPayloadSchema = z.object({ ...auditShape }).strict();
+export const AlertClosedPayloadSchema = z
+  .object({
+    ...auditShape,
+    /**
+     * Story 7.12 (W3) — the hard Day-15 instant itself. `occurred_at` is when the hourly job RECORDED the close, which can be the next
+     * Indian day. ⭐ "Was this payment made in time?" reads THIS; ⛔ the recording time. Optional: a close recorded before 7.12 has none.
+     */
+    close_at: z.string().datetime().optional(),
+  })
+  .strict();
 export type AlertClosedPayload = z.infer<typeof AlertClosedPayloadSchema>;
 
 /** `alert.settled` → `settled` (terminal — every pool of the cycle has been checked; ⛔ a payout, the Trust pays nobody).

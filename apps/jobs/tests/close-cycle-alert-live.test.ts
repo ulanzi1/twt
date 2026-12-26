@@ -219,6 +219,8 @@ describe.skipIf(!hasDatabase)('close-of-cycle emitter — END-TO-END (live DB :5
       to_state: 'closed',
       trigger: alertDomain.CLOSE_OF_CYCLE_TRIGGER,
       actor: 'system',
+      // Story 7.12 (W3) — Day 15 itself, beside the recording time in `occurred_at`.
+      close_at: new Date(cohort.committedAt.getTime() + CYCLE_WINDOW_DAYS * MS_PER_DAY).toISOString(),
     });
     expect(alertDomain.AlertClosedPayloadSchema.safeParse(closedEvents[0]!.payload).success).toBe(true);
     expect(closedEvents[0]!.actor_id).toBeNull();

@@ -681,6 +681,12 @@ export interface ReconciliationCaseDetail {
   readonly caseKey: string;
   readonly caseType: ReconciliationCaseType;
   readonly status: ReconciliationCaseStatus;
+  /**
+   * Story 7.12 (W1) — is there really a case for this member in this pool? A case key is only text, and `status` answers `open` for any
+   * member. `true` on the LIST's own terms (a mismatch, a screenshot, a reversed payment, or an entered number no statement matches
+   * once the checking period is over), or when the payment has been decided. `null` for a pool-level key. ⛔ A trustee's decision without it.
+   */
+  readonly memberCaseExists: boolean | null;
   readonly poolId: PoolId;
   readonly alertId: AlertId | null;
   readonly memberId: string | null;
@@ -824,8 +830,10 @@ export async function getReconciliationCaseDetail(
   // A pool-level case (memberId === null: takeover/manual_transcription) has NO member-scoped provenance
   // of its own — it must never fold another member's mismatch/screenshot/confirmed/rejected events off the
   // shared alert/pool stream (a cross-member data leak + a false confirmed/rejected status for this case).
-  const belongsToMember = (rowMember: string | null): boolean =>
-    memberId !== null && typeof rowMember === 'string' && rowMember === memberId;
+  // Story 7.12 (W1) — and ⛔ this member's events in ANOTHER pool of the cycle: they share the alert's stream.
+  const belongsToMember = (r: { readonly pMemberId: string | null; readonly pPoolId: string | null }): boolean =>
+    memberId !== null && r.pMemberId === memberId && r.pPoolId === poolId;
+  let caseMarked = false;
 
   for (const r of rows) {
     switch (r.eventType) {
@@ -833,13 +841,14 @@ export async function getReconciliationCaseDetail(
         if (closeInstant === undefined || r.occurredAt > closeInstant) closeInstant = r.occurredAt;
         break;
       case CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE:
-        if (belongsToMember(r.pMemberId) && (attestationAt === null || r.occurredAt >= attestationAt)) {
+        if (belongsToMember(r) && (attestationAt === null || r.occurredAt >= attestationAt)) {
           attestationUtr = r.utr ?? attestationUtr;
           attestationAt = r.occurredAt;
         }
         break;
       case CONTRIBUTION_MISMATCH_EVENT_TYPE:
-        if (belongsToMember(r.pMemberId)) {
+        if (belongsToMember(r)) {
+          caseMarked = true;
           if (raisedAt === null || r.occurredAt >= raisedAt) {
             raisedAt = r.occurredAt;
             mismatchReason = r.reason ?? mismatchReason;
@@ -854,7 +863,8 @@ export async function getReconciliationCaseDetail(
         }
         break;
       case RECONCILIATION_SELF_VERIFY_SCREENSHOT_UPLOADED_EVENT_TYPE:
-        if (belongsToMember(r.pMemberId)) {
+        if (belongsToMember(r)) {
+          caseMarked = true;
           if (screenshotAt === null || r.occurredAt >= screenshotAt) {
             screenshotObjectKey = r.objectKey ?? screenshotObjectKey;
             screenshotAt = r.occurredAt;
@@ -882,7 +892,7 @@ export async function getReconciliationCaseDetail(
       case CONFIRMED_EVENT_TYPE:
       case 'reconciliation.confirmation-reversed':
       case RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE:
-        if (belongsToMember(r.pMemberId)) {
+        if (belongsToMember(r)) {
           paymentEvents.push({
             eventType: r.eventType,
             eventId: r.eventId,
@@ -932,6 +942,7 @@ export async function getReconciliationCaseDetail(
     if (isNoStatementEntry(verdict)) {
       mismatchReason = NO_STATEMENT_ENTRY;
       raisedAt = verdict.checkingEndedAt;
+      caseMarked = true;
     }
   } else if (caseType === 'takeover') {
     raisedAt =
@@ -969,6 +980,7 @@ export async function getReconciliationCaseDetail(
     caseKey,
     caseType,
     status,
+    memberCaseExists: memberId === null ? null : caseMarked || payment !== undefined,
     poolId: poolId as PoolId,
     alertId,
     memberId,

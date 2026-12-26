@@ -989,9 +989,12 @@ describe('Story 9.7 (FR-30/FR-32) — the contribution-MISMATCH seam the matcher
 describe('Story 7.12 DL9 (code review round 1, P3) — a message queued while the drive was live is not sent after it closed', () => {
   const mismatch = () => envelope({ alertId: ALERT, poolId: POOL_A, memberId: M1, reason: 'wrong_pool' }) as never;
 
-  it.each(['pending_match', 'pending_match_escalated'])('%s: nobody is claimed or told, and the job is done', async (kind) => {
+  it.each<[string, Record<string, unknown>]>([
+    ['pending_match', {}], ['pending_match_escalated', {}], ['cycle_open', {}], ['cycle_open', { timeCritical: true }],
+    ['deadline_reminder', { cycleDay: 10 }], ['deadline_reminder', { cycleDay: 14 }], // F2 — "please contribute" stops at the close too
+  ])('%s %o: nobody is claimed or told, and the job is done', async (kind, extra) => {
     isAlertLive.mockResolvedValue(false);
-    const result = await runContributionNotifyChild(deps(), envelope(childPayload({ kind, memberIds: [M1, M2] })) as never);
+    const result = await runContributionNotifyChild(deps(), envelope(childPayload({ kind, ...extra, memberIds: [M1, M2] })) as never);
     expect(result).toMatchObject({ attempted: 0, delivered: 0, suppressed: 2, alreadySent: 0 });
     expect(isAlertLive).toHaveBeenCalledWith(expect.anything(), { pariwarId: PARIWAR, alertId: ALERT });
     expect(claim).not.toHaveBeenCalled();
@@ -1027,14 +1030,13 @@ describe('Story 7.12 DL9 (code review round 1, P3) — a message queued while th
     expect(fanOutAlertToMembers).not.toHaveBeenCalled();
   });
 
-  it('"confirmed" still goes out after the close, and the other kinds do not ask', async () => {
+  it('"confirmed" still goes out after the close, and does not ask', async () => {
     isAlertLive.mockResolvedValue(false);
     const confirmed = await runContributionConfirmedNotify(
       deps(),
       envelope({ alertId: ALERT, poolId: POOL_A, memberId: M1, amountPaise: 110_000, periodLabel: 'P' }) as never,
     );
     expect(confirmed).toMatchObject({ delivered: true });
-    expect(await runContributionNotifyChild(deps(), envelope(childPayload({ memberIds: [M1] })) as never)).toMatchObject({ delivered: 1 });
     expect(isAlertLive).not.toHaveBeenCalled();
   });
 });

@@ -412,6 +412,61 @@ describe.skipIf(!hasDatabase)('listOpenReconciliationCases — live-DB (Story 9.
       expect(await detailOf(rows[0]!.caseKey)).toMatchObject({ status: 'rejected' });
     });
 
+    // ── W1 — a trustee may only decide a case that is really there ──
+    describe('memberCaseExists: the detail knows a real member case from an invented one', () => {
+      const exists = async (c: { poolId: string }, memberId: string, now = AFTER) =>
+        (await detailOf(buildCaseKey('mismatch', c.poolId, memberId), now))?.memberCaseExists;
+
+      it('a member who never paid into the drive: no case, though the pool is real', async () => {
+        const c = await closedCycle();
+        await c.attest(randomUUID());
+        await c.statement(LATER);
+        await app();
+        expect(await exists(c, randomUUID())).toBe(false);
+      });
+
+      it('an entered payment is no case before the checking period ends, or without a late statement; then it is', async () => {
+        const c = await closedCycle();
+        const memberId = randomUUID();
+        await c.attest(memberId);
+        await app();
+        expect(await exists(c, memberId)).toBe(false); // no statement
+        await getTx().client.query('RESET ROLE');
+        await c.statement(LATER);
+        await app();
+        expect(await exists(c, memberId, new Date(TAIL_END.getTime() - 1))).toBe(false);
+        expect(await exists(c, memberId, TAIL_END)).toBe(true);
+      });
+
+      it('a member’s case in ANOTHER pool of the same cycle is not a case in this one', async () => {
+        const c = await closedCycle();
+        const memberId = randomUUID();
+        const { tx } = getTx();
+        await seedEvent(tx, PARIWAR_A, {
+          streamId: c.alertId, eventType: CONTRIBUTION_MISMATCH_EVENT_TYPE,
+          payload: { poolId: randomUUID(), memberId, alertId: c.alertId, reason: 'wrong_pool' }, occurredAt: LATER,
+        });
+        await app();
+        expect(await detailOf(buildCaseKey('mismatch', c.poolId, memberId))).toMatchObject({ memberCaseExists: false, mismatchReason: null });
+      });
+
+      it('a mismatch, a screenshot, a confirmed, a rejected and a reversed payment are all real cases; a pool case has no member', async () => {
+        const c = await closedCycle();
+        const { tx } = getTx();
+        const [flagged, shown, green, refused, undone] = Array.from({ length: 5 }, () => randomUUID()) as [string, string, string, string, string];
+        const mark = (eventType: string, memberId: string, extra: Record<string, unknown>) =>
+          seedEvent(tx, PARIWAR_A, { streamId: c.alertId, eventType, payload: { poolId: c.poolId, memberId, alertId: c.alertId, ...extra }, occurredAt: LATER });
+        await mark(CONTRIBUTION_MISMATCH_EVENT_TYPE, flagged, { reason: 'wrong_pool' });
+        await mark(RECONCILIATION_SELF_VERIFY_SCREENSHOT_UPLOADED_EVENT_TYPE, shown, { objectKey: 'k' });
+        await c.confirm(green);
+        await c.reject(refused);
+        await c.reverse(undone, await c.confirm(undone));
+        await app();
+        for (const memberId of [flagged, shown, green, refused, undone]) expect(await exists(c, memberId)).toBe(true);
+        expect((await detailOf(buildCaseKey('takeover', c.poolId, null)))?.memberCaseExists).toBeNull();
+      });
+    });
+
     const missing: [string, (c: Awaited<ReturnType<typeof closedCycle>>) => Promise<void>][] = [
       ['no statement', async () => undefined],
       ['one uploaded after the close, not read', (c) => c.statement(LATER, { read: false })],

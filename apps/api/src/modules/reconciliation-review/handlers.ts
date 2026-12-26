@@ -28,10 +28,11 @@ import {
   type ReconciliationRejectRequest,
   type ReconciliationReverseRequest,
 } from '@twt/contracts';
-import { cycleCalendar, ids, member as memberDomain, reconciliation } from '@twt/domain';
+import { contribution, cycleCalendar, ids, member as memberDomain, reconciliation } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
+import type { ScopeTx } from '../../types.js';
 import type { AuthAuditEventType } from '../../audit/audit-sink.js';
 import {
   AdminDisplayNameMissingError,
@@ -256,6 +257,7 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
           new BadRequestError('Reason code is not valid for confirm', 'reconciliation_review.invalid_reason_code'),
         );
       }
+      if (detail.memberCaseExists === false) auditedReject(request, ctx, caseKey, 'confirm', body.reason_code, noOpenCase());
       if (detail.status !== 'open') {
         auditedReject(
           request,
@@ -287,7 +289,8 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
           new BadRequestError('The member has no UTR attestation to confirm', 'reconciliation_review.no_attestation'),
         );
       }
-      if (!detail.bankEntries.some((e) => e.entryId === body.bank_statement_entry_id)) {
+      const line = detail.bankEntries.find((e) => e.entryId === body.bank_statement_entry_id);
+      if (line === undefined) {
         auditedReject(
           request,
           ctx,
@@ -306,6 +309,7 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
       let ok = false;
       let eventId: string;
       try {
+        await assertStillOpen(scopeTx, ctx, caseKey, ids.alertId(detail.alertId));
         eventId = await reconciliation.appendConfirmedContribution(scopeTx.client, {
           pariwarId: ctx.pariwarId,
           alertId: ids.alertId(detail.alertId),
@@ -313,7 +317,12 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
             poolId: detail.poolId,
             memberId: detail.memberId,
             alertId: detail.alertId,
-            utr,
+            // The number of the DEPOSIT the trustee picked — it is what "one deposit, one member" is checked on. The member's own typing
+            // is used only when the line has no usable number. Nothing shows this to the member: they see what they typed.
+            utr:
+              line.transactionIdUtr !== null && contribution.CONTRIBUTION_UTR_REGEX.test(line.transactionIdUtr)
+                ? line.transactionIdUtr
+                : utr,
             confirmedAt: now.toISOString(),
             matchProvenance: {
               bankStatementEntryId: body.bank_statement_entry_id,
@@ -352,6 +361,7 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
           new BadRequestError('Reason code is not valid for reject', 'reconciliation_review.invalid_reason_code'),
         );
       }
+      if (detail.memberCaseExists === false) auditedReject(request, ctx, caseKey, 'reject', body.reason_code, noOpenCase());
       if (detail.status !== 'open') {
         auditedReject(
           request,
@@ -378,6 +388,7 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
       let ok = false;
       let eventId: string;
       try {
+        await assertStillOpen(scopeTx, ctx, caseKey, ids.alertId(detail.alertId));
         eventId = await reconciliation.appendReconciliationReject(scopeTx.client, {
           pariwarId: ctx.pariwarId,
           alertId: ids.alertId(detail.alertId),
@@ -422,6 +433,7 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
           new BadRequestError('Reason code is not valid for recover', 'reconciliation_review.invalid_reason_code'),
         );
       }
+      if (detail.memberCaseExists === false) auditedReject(request, ctx, caseKey, 'recover', body.reason_code, noOpenCase());
       if (detail.status !== 'open') {
         auditedReject(
           request,
@@ -501,6 +513,7 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
       let ok = false;
       let eventId: string;
       try {
+        await assertStillConfirmed(scopeTx, ctx, caseKey, ids.alertId(detail.alertId), body.reversed_confirmed_event_id);
         eventId = await reconciliation.appendConfirmationReversed(scopeTx.client, {
           pariwarId: ctx.pariwarId,
           alertId: ids.alertId(detail.alertId),
@@ -536,8 +549,11 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
     ctx: ActorContext,
     caseKey: string,
   ): Promise<reconciliation.ReconciliationCaseDetail> {
-    const scopeTx = request.scopeTx;
-    if (!scopeTx) throw new UnauthorizedError('Authentication required', 'auth.session_required');
+    if (!request.scopeTx) throw new UnauthorizedError('Authentication required', 'auth.session_required');
+    return readCase(request.scopeTx, ctx, caseKey);
+  }
+
+  async function readCase(scopeTx: ScopeTx, ctx: ActorContext, caseKey: string): Promise<reconciliation.ReconciliationCaseDetail> {
     const holidayWindows = await cycleCalendar.listHolidayWindows(scopeTx.tx, ctx.pariwarId, {});
     const detail = await reconciliation.getReconciliationCaseDetail(scopeTx.tx, {
       pariwarId: ctx.pariwarId,
@@ -548,6 +564,36 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
     if (detail === null) throw new BadRequestError('Unknown or malformed case', 'reconciliation_review.unknown_case');
     return detail;
   }
+
+  /**
+   * Story 7.12 (W1) — the case AGAIN, in the decision's own transaction and under the payment-decision lock: another trustee or the matcher
+   * may have decided it since it was loaded. Whoever comes second is told, ⛔ recorded on top.
+   */
+  async function assertStillOpen(scopeTx: ScopeTx, ctx: ActorContext, caseKey: string, alertId: ids.AlertId): Promise<void> {
+    await reconciliation.lockPaymentDecisions(scopeTx.client, alertId);
+    const fresh = await readCase(scopeTx, ctx, caseKey);
+    if (fresh.memberCaseExists !== true) throw noOpenCase();
+    if (fresh.status !== 'open') throw new ConflictError('This case is already resolved', 'reconciliation_review.already_resolved');
+  }
+
+  /** The same for a reversal: the confirmation it names must still be the live one. */
+  async function assertStillConfirmed(
+    scopeTx: ScopeTx,
+    ctx: ActorContext,
+    caseKey: string,
+    alertId: ids.AlertId,
+    confirmedEventId: string,
+  ): Promise<void> {
+    await reconciliation.lockPaymentDecisions(scopeTx.client, alertId);
+    if ((await readCase(scopeTx, ctx, caseKey)).confirmedEventId !== confirmedEventId) {
+      throw new ConflictError('This case has no live confirmation to reverse', 'reconciliation_review.not_reversible');
+    }
+  }
+}
+
+/** Story 7.12 (W1) — the key names a member who has no case in this drive. */
+function noOpenCase(): ConflictError {
+  return new ConflictError('There is no open case for this member in this drive', 'reconciliation_review.no_open_case');
 }
 
 function actionResponse(
@@ -570,17 +616,16 @@ function actionResponse(
   };
 }
 
-/** Map a domain write error (a busy stream, a UTR already used) to a dignified 409; rethrow the rest. */
+/** Map a domain write error (a busy stream, a deposit already used) to a dignified 409; rethrow the rest. */
 function translateWriteError(err: unknown): never {
   if (err instanceof reconciliation.ReconciliationReviewAppendRetryExhaustedError) {
     throw new ConflictError('This case is busy — reload and try again', 'reconciliation_review.stream_busy');
   }
-  // Story 7.12 (DL11) — one UTR backs one member's confirmation in a cycle, for a trustee too. If the other one is the mistake, it is
-  // reversed first.
-  if (err instanceof reconciliation.UtrAlreadyConfirmedError) {
+  // Story 7.12 (DL11) — one deposit confirms one member in a cycle, for a trustee too. If the other one is the mistake, it is reversed first.
+  if (err instanceof reconciliation.PaymentAlreadyConfirmedError) {
     throw new ConflictError(
-      'This payment number is already confirmed for another member in this drive’s cycle. Reverse that confirmation first if it is the wrong one.',
-      'reconciliation_review.utr_already_confirmed',
+      'This deposit is already confirmed for another member. If that is the mistake, reverse it first.',
+      'reconciliation_review.payment_already_confirmed',
     );
   }
   throw err;

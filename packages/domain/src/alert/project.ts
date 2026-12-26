@@ -637,9 +637,11 @@ export interface CloseCycleAlertResult {
  * back-dated `occurred_at` would require modifying `projectAlertState`, which AC1 freezes — and every
  * other alert lifecycle event records when it was written, not when it became due. The sweep runs
  * hourly, so the two differ by at most one tick, and every downstream consumer of the close instant
- * (`contribution/facts.ts`, the matcher window, the review-queue ordering) uses it for windowing and
+ * (`contribution/facts.ts`, the review-queue ordering) uses it for windowing and
  * ordering, never as the member-facing deadline — that stays `committed_at + CYCLE_WINDOW_DAYS`,
  * untouched by this story (AC5).
+ * ⭐ Story 7.12 (W3) — one tick can cross midnight, and the matcher asked "was this deposit made in time?" of the recording day. The
+ * payload now carries `close_at`, and the matcher's window reads that; `occurred_at` is unchanged for everyone else.
  *
  * Runs on the CALLER's transaction/client (the {@link openCycleAlert} contract) — it does NOT open or
  * commit its own.
@@ -721,6 +723,7 @@ export async function closeCycleAlert(
       to_state: 'closed',
       trigger: CLOSE_OF_CYCLE_TRIGGER,
       actor: 'system',
+      close_at: input.closeAt.toISOString(),
     },
     actorId: null,
   });

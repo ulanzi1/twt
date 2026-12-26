@@ -568,7 +568,7 @@ export const EVENT_TYPE_REGISTRY = {
   'alert.closed': {
     type: 'alert.closed',
     description:
-      'Contribution window closed (live → closed) at FR-22\'s hard Day-15 boundary. Story 8.1 authored the reducer arm + registered the type; Story 8.14 built the EMITTER (@twt/domain alert.closeCycleAlert, driven by the apps/jobs close-of-cycle sweep — the PRIMARY producer, since a time boundary has nothing to hook post-commit). No more contributions accepted. Story 8.9 governs the post-close RECONCILIATION TAIL only; it does not move this boundary.',
+      'Contribution window closed (live → closed) at FR-22\'s hard Day-15 boundary. Story 8.1 authored the reducer arm + registered the type; Story 8.14 built the EMITTER (@twt/domain alert.closeCycleAlert, driven by the apps/jobs close-of-cycle sweep — the PRIMARY producer, since a time boundary has nothing to hook post-commit). No more contributions accepted. Carries close_at, the Day-15 instant itself (Story 7.12); occurred_at is when the sweep recorded it. Story 8.9 governs the post-close RECONCILIATION TAIL only; it does not move this boundary.',
     schema: alert.AlertClosedPayloadSchema,
   },
   'alert.settled': {

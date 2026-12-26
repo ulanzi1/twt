@@ -33,7 +33,7 @@ describe.skipIf(!DATABASE_URL)('a matcher run overtaken while it fetches a file 
   beforeAll(async () => {
     created = createDb(DATABASE_URL!, { ssl: false, max: 8 });
     pool = created.pool;
-    cohort = await seedPoolCohort(pool, { scale: 2, n: 1, cycleCount: 2, pariwarId });
+    cohort = await seedPoolCohort(pool, { scale: 2, n: 1, cycleCount: 2, pariwarId, committedAt: new Date() });
   }, 60_000);
 
   afterAll(async () => {

@@ -52,7 +52,7 @@ const LAPSE_REASON_REQUIRED_ESCALATION_MESSAGE =
 const LAPSE_REASON_AFTER_APPEAL_MESSAGE = 'The reason cannot be changed to this one after an appeal.';
 const LAPSE_RECHECK_PENDING_MESSAGE = 'A trustee asked for a new membership check. The District Admin must record it first.';
 const LAPSE_EXCEPTION_UNDECIDED_MESSAGE = 'This family has already used its appeal. A trustee must first decide whether to make an exception.';
-// `2026-12-26-665` — drafted by the code review; ⛔ yet approved by BigDev word for word.
+// `2026-12-26-665` — approved by BigDev word for word (a dated line on `-665`).
 const REFUSAL_NEEDS_CHECK_MESSAGE = 'The District Admin must record the membership check before this refusal. It shows whether the membership had lapsed before the death.';
 
 /**

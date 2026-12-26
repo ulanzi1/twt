@@ -29,7 +29,7 @@ describe('Story 6.39c — translateLapseGuard', () => {
     [new claim.RefusalNeedsMembershipCheckError(ID), 'membership_check_needed_to_refuse', 'The District Admin must record the membership check before this refusal. It shows whether the membership had lapsed before the death.'],
   ] as const;
 
-  it('each guard is a 409 with its own code and its words (approved, but for `-665`’s draft), under every prefix', () => {
+  it('each guard is a 409 with its own code and the approved words, under every prefix', () => {
     for (const prefix of ['verifier_decision', 'cycle_freeze', 'closure', 'r9_voting'] as const) {
       for (const [err, code, words] of guards) expect(caught(err, prefix)).toEqual([409, `${prefix}.${code}`, words]);
     }

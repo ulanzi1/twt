@@ -357,7 +357,7 @@ Dismissed (9): `check_again` using the one appeal (ruled, `-656` Q2 A, DL8); thr
 - a second hold added at the final vote did nothing that `-665` does not already do, and was removed;
 - the "page of one" and lapse-guard test titles and comments were made exact.
 
-A revision of a denial's reason is made only on a `denied` claim, so `-665` cannot hold it (the first dated line). Still open: `deferred-work.md` `6.39c-CR-W1..W3`. **For BigDev:** the new staff words are a draft, not yet approved: *"The District Admin must record the membership check before this refusal. It shows whether the membership had lapsed before the death."*
+A revision of a denial's reason is made only on a `denied` claim, so `-665` cannot hold it (the first dated line). Still open: `deferred-work.md` `6.39c-CR-W1..W3`. **The new staff words are approved** (BigDev, 2026-12-26: *"words are fine"*): *"The District Admin must record the membership check before this refusal. It shows whether the membership had lapsed before the death."*
 
 
 ## Tests

@@ -1193,7 +1193,7 @@ export const verifierConsoleEn = {
       lapse_reason_after_appeal: 'The reason cannot be changed to this one after an appeal.',
       lapse_recheck_pending: 'A trustee asked for a new membership check. The District Admin must record it first.',
       lapse_exception_undecided: 'This family has already used its appeal. A trustee must first decide whether to make an exception.',
-      // `2026-12-26-665` — not yet approved word for word.
+      // `2026-12-26-665` — approved word for word.
       membership_check_needed_to_refuse: 'The District Admin must record the membership check before this refusal. It shows whether the membership had lapsed before the death.',
     } as Record<string, string>,
   },

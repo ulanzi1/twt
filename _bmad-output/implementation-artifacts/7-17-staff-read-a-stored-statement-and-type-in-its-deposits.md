@@ -15,7 +15,7 @@ branch story/7-17-staff-read-a-stored-statement-and-type-in-its-deposits. Upstre
 
 NUMBERS, taken 2026-12-27 over main and the four open story branches. Re-take each one immediately before writing it:
   decision id: -676 TAKEN by this story (the owners of two stops); next free -677 (11b.24 holds up to -675) | roster row: no new row (Row 81 (f) gets dated lines)
-  migration: next free 0261 (6.39c holds up to 0260) | ledger letter: 27g and 27h taken here (11b.24 holds up to 27f)
+  migration: next free 0261 (6.39c holds up to 0260) | ledger letter: 27g, 27h and 27i taken here (11b.24 holds up to 27f)
   permission key: NONE under DL2 as suggested | feature flag: NONE | ADR: NONE new (ADR-0034 and ADR-0035 get addenda)
 Code pointers were read at 488072619 and will drift: re-read the FUNCTION they name.
 Every fact below was found by READING code. Nothing was run.
@@ -274,7 +274,7 @@ Say "proven red" only of a mutation you ran.
 | Stop | Effect | Owner |
 |---|---|---|
 | A file the SYSTEM reads can also stop before the last day (F7) | Members who paid after it stops can be offered for rejection | Row `7-18-a-late-statement-for-each-family-account` (`2026-12-27-676`) |
-| The safety scan passes every file (F12). Until now nobody opened these files; from this story staff do | A harmful file reaches a staff computer. Chrome shows a PDF in its own sandbox; a downloaded Excel has no such guard | Roster Row 81 (i), owner BigDev: a real scan before the first real drive (`2026-12-27-676`). No build row yet |
+| The safety scan passes every file (F12). Until now nobody opened these files; from this story staff do | A harmful file reaches a staff computer. Chrome shows a PDF in its own sandbox; a downloaded Excel has no such guard | Roster Row 81 (i), owner BigDev: a real scan before the first real drive (`2026-12-27-676`). Built by row `7-23-a-real-safety-scan-of-uploaded-files` |
 | A locked file cannot be opened by staff (DL11) | That family's file waits | Row `7-19` |
 | A wrong accepted line cannot be taken back | It can confirm the wrong member only if its number is exactly theirs | Row `7-16` |
 | More than 300 deposits in a photo or scan | Nobody can enter it | Row `7-19` for readable files; a scan that long has no answer yet |
@@ -307,3 +307,4 @@ Say "proven red" only of a mutation you ran.
 |---|---|---|
 | 2026-12-27 | 1.0 | Created. DL1 to DL12 proposed; PQ1's note written, not sent; two stops without an owner |
 | 2026-12-27 | 1.1 | Both stops have an owner (`2026-12-27-676`): row `7-18`, and Row 81 (i). No acceptance criterion changed. DL1 to DL12 still not answered |
+| 2026-12-27 | 1.2 | The safety scan has a build row, `7-23` (`-676`, dated line). No acceptance criterion changed |

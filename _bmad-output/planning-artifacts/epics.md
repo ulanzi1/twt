@@ -5266,6 +5266,27 @@ So that the payments made to my family are checked without anyone typing them in
 
 ---
 
+### Story 7.23: A Real Safety Scan of Uploaded Files `[CORRECTIVE]`
+
+> Added 2026-12-27 by Decision `2026-12-27-676`, dated line (row 7-23). Required before the first real drive (Row 81 (i)). The full acceptance criteria are written by its own create-story.
+> Today's scan passes every file. It is called for bank statements and members' payment screenshots only; nine other uploads call none, and its create-story decides about them.
+
+As a member of the Trust's staff who opens files that families and members send,
+I want each file checked for harmful content before it is stored,
+So that opening a family's bank statement cannot harm the Trust's computers.
+
+**Acceptance Criteria:**
+
+**Given** a bank statement or a payment screenshot that carries harmful content
+**When** it is uploaded
+**Then** it is refused and never stored, the refusal is recorded, and the person is asked for a fresh copy
+
+**Given** the scanner is not working
+**When** a file is uploaded
+**Then** it is not stored unscanned, and the person is asked to try again shortly
+
+---
+
 ## Epic 8: Sushil's Contribution Loop (Yogdaan Bahi + My Pool + UPI Intent + Contribution Note)
 
 **The defining experience SM-1 measures.** This epic is *Sushil's surface* (per Sally). Yogdaan Bahi is the passbook he opens at a chai stall to feel proud. The My Pool card is the home-screen anchor for the 15-day cycle. The UPI Intent flow is the 90-second loop the brief commits to. The Contribution Note PDF is the artifact, never "receipt" or "invoice." Design budget is explicitly NOT shared with Epic 9's reconciliation engine.

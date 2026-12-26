@@ -625,6 +625,7 @@ back. The family's card has the Panel's two lines. The public page no longer say
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-26 | v2.4 | `6.39c-D3` is owned by the new row `6-41` (`2026-12-26-664`, committed alone); its Panel note is written, ⛔ sent. ⛔ Code. |
 | 2026-12-26 | v2.3 | REBASED onto `7afcfc473` (11b.23); one of its tests follows AC13. `6.39c-D5` joins row `6-16a` (a dated line on `-662`). Row stays `review`. |
 | 2026-12-26 | v2.2 | `6.39c-D7` is owned by the new row `6-16a` (`2026-12-26-662`, committed alone). ⛔ Code. |
 | 2026-12-26 | v2.1 | BigDev approved the trustee page's words with one change ("Ask them another way: …"); changed in the code, seen by tests only. `6.39c-D7` made exact. |

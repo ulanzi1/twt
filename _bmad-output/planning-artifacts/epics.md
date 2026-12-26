@@ -4826,6 +4826,14 @@ built (6.39's `appeal.refused_not_member`, 6.39b's `appeal.refused_within_wait`)
 
 ---
 
+### Story 6.41: The Helpline Can Tell a Family Why Its Claim Was Refused, and What Will Be Checked Before It Files `[SURFACE]`
+
+> ⚠ **Added 2026-12-26** — row `6-41-helpline-words-for-a-refused-claim` (`backlog`) minted by author-commit [`-664`](../../.decision-log.md#decision-2026-12-26-664), for work already owed before go-live (`2026-12-01-535` item 9; `6.39b-DL13a`; `6.39c-D3`). A stub — `bmad-create-story` writes it AFTER the Panel answers `trustee-panel-routing-note-2026-12-26-6-41-helpline-words-for-a-refused-claim.md` (WRITTEN, ⛔ sent).
+
+As a family that filed by phone, I want the helpline to tell me why the claim was refused and what will be checked before I file, so that I hear the same truth as a family that used the app.
+
+**The Panel's:** who may hear the reason on the phone (Q1); the reason while a review is going on (Q2); the words before filing (Q3). **To settle at create-story:** how the operator checks the claimant without seeing more than needed, a claim with no claimant on record, and the audit of each reason told.
+
 ## Epic 7: Pool Engine & Cycle Spawn
 
 At trustee bulk-approval (cycle freeze), the engine atomically spawns N pools per cycle, names them from a culture-rooted curated list (Mahabharata seed + extensions), assigns every active member deterministically (`hash(member_id + cycle_id) % N`), snapshots the `fixed_amount`, and emits all events. **Replay-verifiable, idempotent, partitioned for capacity.** Saga decomposition targets the < 60s p95 envelope at N=50 / M=4L. Pre-launch measured-validation gate (Sprint Change Proposal Item 15) must close before Phase 1.

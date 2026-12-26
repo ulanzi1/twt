@@ -1,0 +1,199 @@
+# Trustee Panel — what the helpline tells a caller about a refused claim, and what it says before a family files one
+
+> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT.** BigDev reads the Hindi first, then sends. You were told twice that these words would come to you before going live. Written for row `6-41-helpline-words-for-a-refused-claim`.
+> ⭐ **Nothing is live.** The system is not in production.
+> **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-26).
+
+**§0 gate (applied before writing):** each question decides what the Trust tells about a person, or to whom. **Split out and ⛔ asked (ours):** how the operator's screen looks, how the operator finds the claim, the staff's own words, and which row builds it (`2026-12-26-664`).
+
+---
+
+> ## ⏳ AWAITING PANEL RULING
+>
+> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into
+> `.decision-log.md` as a new decision id. ⭐ Everything below is then kept **unedited** as the question
+> **as it was put** ([[feedback_supersede_never_reinterpret]]).
+
+---
+
+# The question
+
+**In one sentence:** You approved the lines a family reads in the app when its claim is refused; **we ask you who may hear those lines on the phone, whether they are still shown while a review is going on, and what the helpline says before a family files.**
+
+**Why it cannot be decided without you:** each answer decides what the Trust tells about a person who has died, and to whom.
+
+**How to answer:** one letter for each. If you agree with all our suggestions, "all as suggested" is enough.
+
+| | In short | We suggest |
+|---|---|---|
+| Q1 | Who may hear the reason on the phone | A |
+| Q2 | The reason while a review is going on | B |
+| Q3 | What the helpline says before a family files | A |
+
+## The one fact that decides it
+
+**The helpline does not know who is calling.** Before it opens a member's refused claims, the operator only asks the caller to confirm the member's name. A neighbour can do that. The app is different: the reason is seen only by someone signed in to the member's own account.
+
+---
+
+# What you are choosing between
+
+## Q1 — Who may hear the reason on the phone
+
+Today the helpline can say that a claim was refused and can file the appeal, but it does not know the reason. So a family that filed by phone may never hear it.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** | **Only the claimant.** The operator checks the caller against the claimant's name and phone number on the claim. That person hears the same line the app shows. Anyone else hears the short line below. | The family that made the claim hears the truth. A neighbour does not. | Some refused claims have no claimant on record. That family hears only the short line. |
+| **B** | **Any caller who confirms the member's name,** as today for the rest of the call. | Every family hears the reason, with no more questions. | A neighbour can learn that a fee was not paid. |
+| **C** | **Nobody.** The helpline gives no reason. | Nothing private is told on the phone. | A family that filed by phone does not hear why, and must appeal without knowing what to answer. |
+
+**The short line, for anyone who is not the claimant (option A):**
+
+| English | Hindi |
+|---|---|
+| This claim was not approved. We can tell the reason only to the person who made the claim. Please ask them to call us. | यह दावा स्वीकृत नहीं हुआ। इसका कारण हम केवल उसी व्यक्ति को बता सकते हैं जिसने दावा किया है। कृपया उनसे कहें कि वे हमें कॉल करें। |
+
+**The lines the claimant hears are the ones you have already approved for the app,** word for word:
+
+| When | English | Hindi |
+|---|---|---|
+| The fee came after the death | This claim was not approved: the person was not a member of the Trust when they died. If you believe that was a mistake, you can ask us to look at it again. | यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय वे ट्रस्ट के सदस्य नहीं थे। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं। |
+| The joining wait was not over | This claim was not approved: the person had not yet completed the waiting period after joining when they died. If you believe that was a mistake, you can ask us to look at it again. | यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु के समय तक सदस्य बनने के बाद की उनकी प्रतीक्षा अवधि पूरी नहीं हुई थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं। |
+| The membership had lapsed, more than 90 days before the death | This claim was not approved: the person's membership had lapsed before they died, because the membership fee was not paid. If you believe that was a mistake, you can ask us to look at it again. | यह दावा स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं। |
+| The membership had lapsed, within 90 days of the death | This claim was not approved: the person's membership had lapsed before they died, because the membership fee was not paid. If you believe that was a mistake, or if something they could not control stopped them from paying, you can ask us to look at it again. | यह दावा स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, या वे किसी ऐसे कारण से शुल्क नहीं दे सके जो उनके वश में नहीं था, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं। |
+
+For every other refusal the app gives no reason, and the helpline would give none either.
+
+**Our reading:** **A** — a family that filed by phone should hear the same truth as one that used the app, and a stranger should not.
+
+## Q2 — The reason while a review is going on
+
+Once a family asks for a review, the app stops showing the reason. It says only that a reviewer is looking at the claim. The helpline would do the same.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** | **As today:** no reason while the review is going on. | One short message at a time. | A family that has forgotten the reason, or never read it, cannot find out what to answer. |
+| **B** | **The reason stays, in the app and on the phone.** The line about the review is shown below it. | The family can read or hear the reason again until the review is decided. | A small change in the app. The family sees the refusal every time it looks. |
+
+Under B only the first sentence is kept, up to the full stop. The part about asking us to look again is left out, because the family has already asked.
+
+**Our reading:** **B** — the family may be asked for its side during the review, and needs to know what the review is about.
+
+## Q3 — What the helpline says before a family files
+
+Today a family can file any claim and is told nothing about these checks. It may hear of them for the first time when the claim is refused.
+
+| | Option | What changes for a person | Cost |
+|---|---|---|---|
+| **A** | **The same words to every caller,** below. They name the checks, and say nothing about this member. | The family is not taken by surprise, and nothing private is told. | A grieving family hears about checks that will not matter for most of them. |
+| **B** | **A warning only when our records show a problem,** naming it. | Most families hear nothing. | It tells an unknown caller something private, before any officer has checked it. A family may give up on a claim that would have been approved. |
+| **C** | **Nothing is said.** | The call is shorter. | The refusal comes as a surprise. |
+
+| | English | Hindi |
+|---|---|---|
+| **The words (option A)** | We can file this claim now. Before a claim is approved, we check the person's membership on the day they died: that they had joined, that the waiting period after joining was over, and that the membership had not lapsed. If one of these was missing, the claim may not be approved. You could then ask us to look at it again. | हम यह दावा अभी दर्ज कर सकते हैं। दावा स्वीकृत करने से पहले हम देखते हैं कि मृत्यु के दिन उनकी सदस्यता कैसी थी: वे सदस्य बन चुके थे, सदस्य बनने के बाद की प्रतीक्षा अवधि पूरी हो चुकी थी, और उनकी सदस्यता समाप्त नहीं हुई थी। यदि इनमें से कोई बात पूरी न हो, तो हो सकता है कि दावा स्वीकृत न हो। तब आप हमसे इसे फिर से देखने के लिए कह सकेंगे। |
+
+**Our reading:** **A** — the same words for everyone tell a stranger nothing, and the family can still file.
+
+---
+
+# Told, not asked
+
+Please object if any of this is not what you meant.
+
+1. **Nobody is stopped from filing.** Under every option of Q3 the family can still file the claim.
+2. **A refusal on suspicion** of a change of nominee keeps the words you gave it. They accuse no one and give no reason.
+3. **After a final no** the helpline reads the words the app shows then, as you chose on 26 December, with the line about seeking help outside.
+4. **The app does not get the words of Q3** in this work. They are for the phone, where the family has a person to ask.
+
+---
+
+# What is at stake right now
+
+- **Live today:** nothing.
+- **Blocked:** the helpline's words are not built until you answer, and they must be ready before going live. No other work waits for them.
+- **If nothing is decided:** the helpline goes on giving no reason, and the system does not go live.
+
+---
+
+# How much to trust this note
+
+- **Earlier versions of this question:** none was sent. Two earlier notes said these words would come to you: in December, about claims filed by phone, and on 26 December, about a lapsed membership.
+- **Corrected in this note:** we first planned to ask only whether you approve the words. Reading the helpline's screens showed that the caller is never checked, so the first question became who may hear them.
+- **Still uncertain:** (1) we do not know how many refused claims will have no claimant on record; (2) checking a name and a phone number is not proof: someone close to the family may know both; (3) our lawyer has not said on what basis we may phone a nominee. That is about calls we make. Here the claimant calls us, and we have not asked the lawyer about it.
+
+---
+
+# In plain English
+
+A family's claim is refused. If they used the app on the member's phone, they can read why. If they used the telephone, today nobody can tell them.
+
+We suggest the helpline reads out the same lines you have approved, but only to the person who made the claim, because the operator cannot see who is calling. We suggest the reason stays visible while a review is going on, so that the family knows what to answer. And before a family files, we suggest the operator gently says what will be checked, in the same words to everyone, so that a refusal is less of a shock and no stranger learns anything.
+
+*If this section and the evidence below ever disagree, the evidence is the record.*
+
+---
+---
+
+# EVIDENCE — for the record, ⛔ not for the meeting
+
+## E1 — What is already ratified, verbatim
+
+> **`-424`** (`2026-10-31-424`, Trustee-ratified) — item 5, **Q3 B**: *"When a claim is refused at the door, the caller (helpline) and the app are told one reason for every case: "the person was not a member of the Trust when they died""*. Cost, accepted: *"Tells the caller that the person was not a member — a small disclosure, the same for every case."*
+>
+> **`-473`** (`2026-11-21-473`, Trustee-ratified) — **Q3 B**: the same general reason after filing, for a fee paid after the death. It lists as ⛔ ruled: *"The helpline's words, a text message, and whether the existing appeal line stays beside it"*.
+>
+> **`-527`** (`2026-11-28-527`, Trustee-ratified) — **Q3 A**, the joining wait: *"The family is told the truth of why."*
+>
+> **`-536`** (`2026-12-01-536`, Trustee-ratified) — **Q1 B**: the joining-wait line, without the number of days.
+>
+> **`-593`** (`2026-12-15-593`, Trustee-ratified) — **Q1 A**; cost, accepted: *"the helpline's appeal screen shows its staff ⛔ reason either, so until its words after a refusal are settled, such a family may hear ⛔ reason at all."*
+>
+> **`-656`** (`2026-12-26-656`, Trustee-ratified) — items 13 (**W1 B**, the two lapse lines) and 14 (**W2 A**, the existing words after a final no).
+
+## E2 — What is NOT ratified
+
+- `-593` item 3 (a): the helpline's words after a refusal and before filing *"stay OWED BEFORE GO-LIVE, ⛔ ruled"*.
+- `-592` item 7 (author-commit): the reason during an appeal is kept as built; showing it is *"a disclosure"*, to be raised with this note (Q2).
+- ⛔ Ever asked: what the helpline checks about a caller before it tells anything (Q1).
+- **What an answer would change:** Q1 B extends `-424` Q3 B's *"small disclosure"* to more exact reasons; Q3 B would tell a caller, before filing, what `-424` Q3 B tells only at a refusal. Q1 A, Q2 B and Q3 A depart from no ratified text.
+
+## E3 — What the code actually does
+
+- **The caller check** is the read-back of the member's name (`readback.identity.script`), confirmed by the operator on the page only (`HelplineAppeal.tsx`: *"the read-back gate is CLIENT-SIDE ONLY"*). ⛔ Question about who is calling.
+- **The helpline's list of refused claims** carries ids, states and a date; ⛔ a reason (`packages/contracts/src/claims/appeal.ts`, `HelplineAppealClaimsResponse`).
+- **The claimant's name and mobile** are on the claim's contact record (`claim_contacts`), or are a nominee's own. It can be written before a decision, ⛔ once the claim is refused (`claimContactHelplineWriteMode`).
+- **The app shows the reason only while an appeal can be filed** (`apps/mobile/lib/appeal-status.ts`, `eligibleKeyOf`), to the member's own account (`-592` item 1).
+- **The lapse lines** are built on the branch of Story 6.39c, ⛔ landed.
+- **Built under this note:** ⛔ nothing.
+
+## E4 — Commands to re-verify every claim
+
+```
+# E1 — each prints 1
+for d in 2026-10-31-424 2026-11-21-473 2026-11-28-527 2026-12-01-536 2026-12-15-592 2026-12-15-593 2026-12-26-656 2026-12-26-664; do grep -c "^### Decision $d:" .decision-log.md; done
+# E1, E2 — each prints at least 1
+grep -cF 'Tells the caller that the person was not a member — a small disclosure, the same for every case.' .decision-log.md
+grep -cF 'The helpline'"'"'s words, a text message, and whether the existing appeal line stays beside it' .decision-log.md
+grep -cF 'The family is told the truth of why.' .decision-log.md
+grep -cF 'such a family may hear ⛔ reason at all.' .decision-log.md
+grep -cF 'stay OWED BEFORE GO-LIVE, ⛔ ruled' .decision-log.md
+# E3 — the check is of the member's name (one line), and on the page only (one line)
+grep -n '"readback.identity.script"' packages/i18n/locales/en/claim.json
+grep -n 'CLIENT-SIDE ONLY' apps/admin/src/modules/helpline-claims/HelplineAppeal.tsx
+# E3 — the helpline's list has no reason (prints 0)
+sed -n '/^export const HelplineAppealClaimsResponse/,/^export type HelplineAppealClaimsResponse/p' packages/contracts/src/claims/appeal.ts | grep -c 'reason'
+# E3 — a refused claim's contact record cannot be written: the window is these two lists (ten names), and neither names 'denied'
+{ sed -n '/^export const NOMINEE_BANK_COLLECTABLE_STATES/,/^\]/p' packages/domain/src/claim/errors.ts; sed -n '/^export const TRUSTEE_ROUTABLE_STATES/,/^\]/p' packages/domain/src/claim/state-trustee-decision-persist.ts; } | grep "^  '"
+# Q1 — the approved lines are quoted word for word (each prints "ok")
+python3 -c "
+import json
+n=open('_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-26-6-41-helpline-words-for-a-refused-claim.md',encoding='utf-8').read()
+for l in ('en','hi'):
+    j=json.load(open('packages/i18n/locales/%s/claim.json'%l,encoding='utf-8'))
+    for k in ('refused_not_member','refused_within_wait','refused_lapsed','refused_lapsed_within_90'): print(l,k,'ok' if '| '+j['appeal.'+k]+' |' in n else 'DIFFERS')
+"
+# the drafts are in no app file yet (nothing)
+grep -rlF 'We can tell the reason only to the person who made the claim' packages/i18n/locales apps/admin/src apps/mobile
+```

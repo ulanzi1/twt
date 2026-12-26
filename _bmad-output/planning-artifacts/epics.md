@@ -4774,6 +4774,16 @@ the family, or who took part in the refusal; no trustee able to act; the family'
 >
 > ⭐ **2026-12-26 — the Panel ruled the note** (`2026-12-26-656`, DR + KB; ledger `2026-12-26y`): all as suggested, except W2 (the existing words after a final no). Added to this story: the public page shows nothing about how any claim was approved. ⛔ In this story: the finance officer's bank date for a renewal (Q6 A), which needs its own row before the first fee-required flip. ⛔ Built yet.
 
+### Story 6.39d: A Renewal Paid Before the Death but Entered After It Is Judged by the Bank's Date `[PRIMITIVE]` `[SURFACE]`
+
+> ⚠ **Added 2026-12-26** — row `6-39d-bank-date-for-a-renewal-entered-after-the-death` (`backlog`) minted by author-commit [`-657`](../../.decision-log.md#decision-2026-12-26-657), to build [`-656`](../../.decision-log.md#decision-2026-12-26-656) item 12 (Trustee-ratified, Q6 A): *"The same as for the joining fee: the finance officer
+> confirms the bank's date, and the member counts as paid."* A stub — `bmad-create-story` writes it. Extends Story 6.39a's record; feeds Story 6.39c's lapse check, and comes after it. Holds roster Row 59 leg (i).
+
+As a family whose member paid the yearly fee in time, and as the finance officer, I want the date the money reached the Trust's bank to count, even when the payment was entered in the app only after the death, so that nobody who paid in time is treated as lapsed.
+
+**To settle at create-story:** our reading that [`-511`](../../.decision-log.md#decision-2026-11-27-511)'s edges come with it (the same payment reference only; a bank date on the day of death counts as after; one finance officer is enough; also once an appeal sends a refused claim back); how a renewal gets into the app at all once the
+member is dead, and by whom; which year the payment covers; what happens to a trustee's decision already made for that lapse; a Trustee-ratified answer must hold also over 90 days after the lapse, where no exception is possible. The AI-10-1 Policy-meaning note is mandatory.
+
 ### Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused `[SURFACE]`
 
 > ⚠ **Added 2026-12-01** — row `6-40-family-appeal-card-and-claimant-identity` (`backlog`) minted by author-commit

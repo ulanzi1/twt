@@ -97,7 +97,7 @@ extends the one BigDev confirmed in `-645` item 1; CONFIRMED by BigDev in `-654`
 
 ## The Panel note — RULED 2026-12-26 (`-656`)
 
-**Every side marked *built* is the Panel's answer, except two: W2 is A (the existing words, ⛔ the new drafts), and Q6 is A (the finance officer's bank date for a renewal), which is ⛔ built in this story: it needs its own row before the first fee-required flip. The tables below are kept as the question was put.**
+**Every side marked *built* is the Panel's answer, except two: W2 is A (the existing words, ⛔ the new drafts), and Q6 is A (the finance officer's bank date for a renewal), which is ⛔ built in this story: it is row `6-39d` (`-657`), before the first fee-required flip. The tables below are kept as the question was put.**
 
 **Written: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-26-6-39c-lapse-check-and-exception.md`. That file is what the Panel is asked; the tables here are the working copy, shorter in places. If they differ, the note decides.**
 
@@ -269,7 +269,7 @@ the appeal rows and `claim.reversed` with its stage and reason stay.
   - [ ] 0.1 `git fetch origin`; if 6.22c has landed, rebase first (it changes most of the files below). `pnpm install`. Re-read every number in the header.
   - [x] 0.2 (DONE 2026-12-26: `2026-12-26-654`, `2b99f8789`) BigDev answers DL1–DL15, the staff words S1–S18, the Policy-meaning sentence, and reads the W1 and W2 Hindi. Record as one author-commit, committed ALONE.
   - [x] 0.3 (WRITTEN, SENT and RULED 2026-12-26, `2026-12-26-656`, `2f7e1fc3e`: `trustee-panel-routing-note-2026-12-26-6-39c-lapse-check-and-exception.md`; E4 run, every result as stated) Write the Panel note from the template (W1, W2, Q1–Q6, the "told" lines). Run its E4 commands. Commit it; BigDev sends.
-  - [ ] 0.4 Roster Row 59 (h): add what must be true before the first flip — the Pariwar's appeal flow `cleared` (F13), admin step-up codes delivered (Row 47), calls to a nominee cleared (Row 34: many claimants are nominees), a trustee with their own Trustee Panel account, the Panel's answers. Dated lines: `deferred-work.md` `3.17a-D1` and `3.14a-D2` ("in progress", ⛔ "closed").
+  - [x] 0.4 (DONE 2026-12-26: `2026-12-26-657`, row `6-39d` minted, Row 59 legs (h) and (i)) Roster Row 59 (h): add what must be true before the first flip — the Pariwar's appeal flow `cleared` (F13), admin step-up codes delivered (Row 47), calls to a nominee cleared (Row 34: many claimants are nominees), a trustee with their own Trustee Panel account, the Panel's answers. Dated lines: `deferred-work.md` `3.17a-D1` and `3.14a-D2` ("in progress", ⛔ "closed").
 - [ ] **Task 1 — the lapse reader (AC1; DL1–DL3)**
   - [ ] 1.1 `member/renewal-grace.ts`: receive `paidSinceGraceSql` from `renewal-scheduler.ts` with ONE optional upper bound, applied strictly (`<`) to BOTH `r2.paid_at` and the grace subquery's `eg.occurred_at` (else a grace written after the death changes the answer), and a pure
         `paymentOutranksLapse({ paidThrough, at, paidSinceGrace })`. The scheduler imports both; its behaviour and tests are unchanged.
@@ -330,7 +330,7 @@ the appeal rows and `claim.reversed` with its stage and reason stay.
 - [ ] **Task 8 — records.** Architecture §1.14: a dated line that a lapse is judged on the day of DEATH, and the "at filing time" text yields for it (existing text kept). Dated lines in PRD FR-1A and FR-43A (its three-stage appeal: a lapse refusal goes to one trustee; its public display: removed by `-656` item 11), the draft rulebook's §6.5 (a private file, ⛔ in git: BigDev's copy), `docs/appeal-procedural-fairness/README.md` (counsel's pack) and `epics.md`. `deferred-work.md`: close `3.17a-D1` and `3.14a-D2` at landing only; add the items below. Story 11b.17's F3 (is the appeal shown to members?): answered by `-656` item 11 (dated line written 2026-12-26); mark it closed at landing. Roster Row 59 (h):
       what is met and what still waits. Friction-budget disposition. Ledger and row.
 
-**New deferred items to write:** (1) an allowed exception cannot be taken back (DL14); (2) proof is described, not stored (DL11); (3) the finance officer's bank date covers the JOINING fee only (⛔ a deferral any more: `-656` item 12 rules that the bank's date counts for a renewal too ⇒ its own ROW, built before the first fee-required flip; Task 0.4 names it on Row 59 (h)); (4) the helpline has no words for a lapse, before filing or after a refusal (join `6.39b-DL13a`, widened by `-592` item 8, owed before go-live); (5) the appeal decision rows' rationale is not
+**New deferred items to write:** (1) an allowed exception cannot be taken back (DL14); (2) proof is described, not stored (DL11); (3) the finance officer's bank date covers the JOINING fee only (⛔ a deferral any more: `-656` item 12 rules that the bank's date counts for a renewal too ⇒ row `6-39d` (`-657`), Row 59 leg (i)); (4) the helpline has no words for a lapse, before filing or after a refusal (join `6.39b-DL13a`, widened by `-592` item 8, owed before go-live); (5) the appeal decision rows' rationale is not
 covered by erasure, even after a false death report (F12; older than this story); (6) a claim denied again after a won appeal emits no `claim.denied_no_appeal`, so the dead member's account stays locked (older than this story; confirmed for the final vote and the District Admin's denial; `writeRefusalChain` shows the fix); (7) a claim reversed after an R9 refusal cannot be sent to R9 again: the finished session stays live (older than this story).
 
 ## Tests
@@ -401,6 +401,7 @@ covered by erasure, even after a false death report (F12; older than this story)
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-26 | v1.6 | Task 0.4 done: row `6-39d` minted for Q6 A (`2026-12-26-657`, committed alone); roster Row 59 leg (h) made exact, leg (i) added; `3.17a-D1` and `3.14a-D2` marked in progress. |
 | 2026-12-26 | v1.5 | THE PANEL RULED (`2026-12-26-656`, DR + KB, committed alone): all as suggested except W2, which is A, the existing words. AC9, Tasks 5.5 and 5.6 and the tests follow; the two W2 drafts are not used. Q6 A needs its own row (BigDev's). ⛔ Open Panel question left. |
 | 2026-12-26 | v1.4 | The Panel note SENT (BigDev: *"note sent"*; channel and time not recorded). ⛔ Ruled yet. |
 | 2026-12-26 | v1.3 | BigDev: an approved claim must look the same whatever way it was approved (`2026-12-26-655`, committed alone). Q5 rewritten for every claim, in the note (still ⛔ sent) and here; AC13 and Task 5.6 added: the appeal leaves the public page. Not reviewed by a second reader. |

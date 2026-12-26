@@ -887,6 +887,59 @@ Thirty-two commits. Each was rebuilt as its own merge and compared with the orig
 | `5d3b1fb09` | `8b58a7ce8` | fix(6.22c): two defects the browser pass found - a name that cannot be |
 | `386ee4323` | `d9d9ae899` | records(6.22c): Tasks 1-5 and 7 built and ticked (story v2.1); the Eng |
 
+### The fourth rebase (2026-12-26, onto `e705b7e3e`)
+
+Forty-two commits, from base `3d99e8544` (stories 7.12 and 13.7a had landed). Replayed one at a time, `.decision-log.md` rebuilt for each commit as this branch's own
+entries above `main`'s. Checked: authors, dates, messages and every changed line equal to the originals (one roster row is inserted before Row 81, which `main`
+added at the end of the file; git therefore shows its blank line and rule differently); this story's four decision entries and all of `main`'s byte-identical;
+roster Rows 80 and 81 byte-identical. No migration on `main`, so `0253`–`0256` stand. Ledger `2026-12-26i` was taken by both this story and 7.12: this story's is
+RELABELLED `2026-12-26aw`. Local backup: `backup/6-22c-pre-rebase-2026-12-26c`. Ids written above before this rebase are in the left column.
+
+| Before | Now | |
+|---|---|---|
+| `240768c2e` | `c5d5675ae` | records(6.22c): story created (v1.0) and validated (v1.1) - a nominee  |
+| `6f92d2712` | `d647d0360` | decision(2026-12-25-648): author-commit - Story 6.22c's build decision |
+| `2d0170cd9` | `d717a0c8f` | note(6.22c): Trustee Panel routing note WRITTEN, not sent - Q1-Q7: who |
+| `2065cbbf2` | `1dd49e206` | records(6.22c): build decisions answered (-648), Panel note and counse |
+| `98ce878cc` | `98da911dd` | records(6.22c): the Panel note SENT by BigDev 2026-12-25 (as committed |
+| `115dc44cb` | `9244aa12d` | decision(2026-12-25-649): Trustee-ratified (DR + KB) - Story 6.22c's n |
+| `7484868fc` | `e92e606a3` | records(6.22c): the Panel's ruling (-649) carried into the note's ruli |
+| `3d1630df1` | `ffb6eae66` | decision(2026-12-25-648): dated line - DL17 A (BigDev): the three othe |
+| `c5115ba54` | `2fc164302` | records(6.22c): row 6-22h minted backlog, its seed in deferred-work; t |
+| `9cb72beb9` | `bd4a5e520` | records(6.22c): rebased onto 20d46d2b5 - old and new commit ids mapped |
+| `0dd93f45e` | `98c753248` | decision(2026-12-25-648): dated line - the helpline's call wording H1- |
+| `64f6434b1` | `9eae2c8c9` | records(6.22c): the main Hindi call words approved; story v1.6; ledger |
+| `fa29b2d1c` | `7de3b2014` | decision(2026-12-25-648): dated line - the rest of the Hindi call word |
+| `f9745e695` | `2714ac13c` | note(6.22c): follow-up Panel note WRITTEN, not sent - Q1 is the person |
+| `acdbbb9c2` | `e3e109fa6` | records(6.22c): call wording and build readings settled, the follow-up |
+| `8489ece7e` | `aaeb99173` | records(6.22c): the follow-up Panel note SENT by BigDev (as committed  |
+| `b4f8c5cc7` | `8f165bf02` | decision(2026-12-26-651): Trustee-ratified (DR + KB) - Story 6.22c's f |
+| `2779b813c` | `ec9743990` | records(6.22c): the follow-up ruling (-651) carried into the note's ru |
+| `26d85f71b` | `47cebf499` | decision(2026-12-25-648): dated line - the two reason sentences of cal |
+| `468ab4f2a` | `243909521` | records(6.22c): the two reason sentences approved; rebased onto a4e6ae |
+| `4848b2aa1` | `2929a7abf` | records(6.22c): dev started - row 6-22c in-progress; Task 0.1 prefligh |
+| `f9b274d1b` | `6c6e42c8b` | feat(6.22c): Task 1 - a finding against a nominee follows the PERSON,  |
+| `1f7dd5d39` | `13a734b6a` | feat(6.22c): Tasks 2-3, domain half - the nominee's investigation, the |
+| `de13326f4` | `bfeab6b1d` | feat(6.22c): Tasks 4-5, domain half - the person found is out of the l |
+| `cf3ae498e` | `e4731e66a` | feat(6.22c): Tasks 2-5, the wire - five permission keys (catalog 79, 1 |
+| `a8c216cfe` | `e50cc125e` | test(6.22c): the investigation, succession and filing-code routes over |
+| `62ea7a08f` | `a99ac800a` | feat(6.22c): Tasks 2-6, the staff screens - console, helpline and trus |
+| `e0d377d97` | `1ce4b1841` | test(6.22c): erasure of the three new tables proven live; the job, com |
+| `08e35e85a` | `28cdc1a48` | fix(6.22c): the trustee-office read leaves the disaster-window namespa |
+| `d0a372572` | `c5cd9061d` | fix(6.22c): what local CI found - the work-list declares its page limi |
+| `8b58a7ce8` | `d38190ffb` | fix(6.22c): two defects the browser pass found - a name that cannot be |
+| `d9d9ae899` | `e02f8aa87` | records(6.22c): Tasks 1-5 and 7 built and ticked (story v2.1); the Eng |
+| `53854e37d` | `6a260ea11` | decision(2026-12-26-658): author-commit - the helpline's calls to a no |
+| `8276414fd` | `e808898cd` | decision(2026-12-25-648): dated line - the English staff wording of St |
+| `a52813dd0` | `19bb04854` | records(6.22c): development done - row in-progress -> review, story v2 |
+| `bbb9338e0` | `5d274c60d` | decision(2026-12-25-648): dated line - DL9 (2) read to the ruling: a f |
+| `37abdc121` | `b4dbe1a20` | decision(2026-12-25-648): dated line - calls H2 and H6 drop their last |
+| `f93d045a8` | `186e4384f` | records(6.22c): code review - 32 patches, 4 deferred (6.22c-CR-W1..W4) |
+| `b8ef3cb43` | `cc4f3add7` | fix(6.22c): code review - the person found stays without the filing co |
+| `e1580b4fe` | `133d471fb` | records(6.22c): code review fixes applied - 32 patches and 5 second-pa |
+| `3a028cf6d` | `376eb9c6f` | decision(2026-12-25-648): dated line - the new staff line of Story 6.2 |
+| `69e346640` | `1dbab36e4` | records(6.22c): the new staff line approved; records and one comment |
+
 ## Commits before and after the two rebases (2026-12-25 onto `20d46d2b5`; 2026-12-26 onto `a4e6ae200`)
 
 This file, the notes and Decisions `-648` / `-649` / `-651` cite the ids of the day they were written; the decisions are not edited. The local branches

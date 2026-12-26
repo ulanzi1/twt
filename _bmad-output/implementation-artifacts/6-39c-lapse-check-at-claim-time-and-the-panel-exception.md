@@ -333,6 +333,33 @@ the appeal rows and `claim.reversed` with its stage and reason stay.
 **New deferred items to write:** (1) an allowed exception cannot be taken back (DL14); (2) proof is described, not stored (DL11); (3) the finance officer's bank date covers the JOINING fee only (⛔ a deferral any more: `-656` item 12 rules that the bank's date counts for a renewal too ⇒ row `6-39d` (`-657`), Row 59 leg (i)); (4) the helpline has no words for a lapse, before filing or after a refusal (join `6.39b-DL13a`, widened by `-592` item 8, owed before go-live); (5) the appeal decision rows' rationale is not
 covered by erasure, even after a false death report (F12; older than this story); (6) a claim denied again after a won appeal emits no `claim.denied_no_appeal`, so the dead member's account stays locked (older than this story; confirmed for the final vote and the District Admin's denial; `writeRefusalChain` shows the fix); (7) a claim reversed after an R9 refusal cannot be sent to R9 again: the finished session stays live (older than this story).
 
+### Review Findings
+
+_`bmad-code-review 6.39c`, 2026-12-26, **chunk 1 of 3** (domain, migrations, claim contracts; `7afcfc473...6a8bc2c6d`). Three read-only layers. Traced from code; no tests were run. Chunk 2 (API, admin, mobile) and chunk 3 (the public page, AC13) are still to review._
+
+- [x] [Review][Patch] (high) From the decision below (BigDev, 2026-12-26: option 1) — refuse `other` / `standing_not_met` (District Admin first and revised, final vote, escalation) and an R9 "no" until the claim has a current membership check, wherever one can be recorded: certificate accepted, claim in the check's states (⛔ an R9 "no" from `state_trustee_approved`), member's record readable. The Super Admin's closure refusal is unchanged [`membership-check-approval.ts` → `assertGeneralReasonHidesNoLapse`; `r9-voting-persist.ts` → `finalizeR9Outcome`]
+- [x] [Review][Decision] RESOLVED, option 1 (the patch above). (high) With no current membership check, a lapsed claim refused behind `other`, `standing_not_met` or by R9 never reaches a trustee — `assertGeneralReasonHidesNoLapse` and `trusteeDecidesAppeal` (b) act only while the gate answers exactly `lapsed_before_death`, and `not_checked`, `stale`, `bank_date_recorded`, `wait_not_checked` and `lapse_not_checked` are answered first. A District Admin's denial and an R9 "no" need no check. No check can be recorded in `denied` or in appeal, so the ordinary reviewers take the appeal. The code follows DL6 / DL7 as written, but `-656`'s note told the Panel that such an appeal goes to a trustee.
+- [x] [Review][Patch] (medium) The R9 "no" and the Super Admin's general refusal do not wait after `check_again` (AC8, DL9a): a sent-back check that said over 90 days lets them end the claim with the appeal spent; one that said within 90 holds them with S9 ("a trustee must first decide") while the trustee has nothing to act on [`packages/domain/src/claim/lapse-exception-read.ts` → `assertLapseDecidedBeforeRefusal`]
+- [x] [Review][Patch] (medium) A stale check lifts the trustee-first hold on a `reversed` claim with a spent appeal: after a certificate re-review or a new bank date, the R9 "no", the closure's general refusal and a final-vote `other` go through before any trustee looks. Hold them until a current check is recorded [`lapse-exception-read.ts` → `isLapseUndecidedAfterAppeal`]
+- [x] [Review][Patch] (medium) The erasure leg "another member's row is not touched" cannot fail: the other member is in another Pariwar, so RLS hides the row and removing the member filter from the UPDATE stays green [`packages/domain/tests/integration/claim/lapse-exception-people.spec.ts`]
+- [x] [Review][Patch] (low) Migration `0257`'s two CHECKs and two new guard lines have no direct test [`packages/domain/tests/integration/rls/claim-membership-check-policy-regression.spec.ts`]
+- [x] [Review][Patch] (low) A replayed `exception_id` with a different reason code, family contact or check id answers success and keeps the first values; answer `id_conflict` [`lapse-exception-persist.ts` → `decideLapseException`]
+- [x] [Review][Patch] (low) No test drives the writer's lapse-event check (another member's or a non-`grace_expired` event) or the outcome-and-event shape rule [`membership-check-persist.ts` → `recordMembershipCheck`]
+- [x] [Review][Patch] (low) The Trustee-Lite "page of one" leg passes about one run in three even without the read-on loop (equal `updated_at`, random `appeal_id`) [`packages/domain/tests/integration/claim/lapse-exception.spec.ts`]
+- [x] [Review][Patch] (low) The lapse reader is never tested with a member who never paid, or in `pending-valid` (AC1) [`packages/domain/tests/integration/member/lapse-at-death.spec.ts`]
+- [x] [Review][Patch] (low) The AC7 leg's title says an unconfirmed identity still waits; its body never sets one [`lapse-exception.spec.ts`]
+
+Dismissed (9): `check_again` using the one appeal (ruled, `-656` Q2 A, DL8); three that need the live check to change during a denial or an appeal (not reachable: no check, certificate review or bank date can be recorded there); the reasons column being writable by the app role (the house erasure idiom); request-body keys not censored (bodies are not logged); no number to try (ruled, DL10a); older app builds and the new enum values (the app imports the type only); claims past the final vote with a pre-`0257` check (nothing is deployed).
+
+**Patched 2026-12-26, then the patches were reviewed by the same three layers before the commit.** That round changed four things:
+- an admin test pins the list of refusal messages and had not been given the new one;
+- the two waits added to DL9a (a sent-back check, a stale check) held even where no check can be recorded, so a claim R9 had routed, with its certificate rejected, could be neither approved nor refused. They now hold only where one can be (a second dated line on `-665`);
+- a second hold added at the final vote did nothing that `-665` does not already do, and was removed;
+- the "page of one" and lapse-guard test titles and comments were made exact.
+
+A revision of a denial's reason is made only on a `denied` claim, so `-665` cannot hold it (the first dated line). Still open: `deferred-work.md` `6.39c-CR-W1..W3`. **For BigDev:** the new staff words are a draft, not yet approved: *"The District Admin must record the membership check before this refusal. It shows whether the membership had lapsed before the death."*
+
+
 ## Tests
 
 | Where | Legs |
@@ -625,6 +652,7 @@ back. The family's card has the Panel's two lines. The public page no longer say
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-26 | v2.5 | Code review, chunk 1 of 3 (domain): ten patches, one decision (`2026-12-26-665`). Chunks 2 and 3 not reviewed; row stays `review`. |
 | 2026-12-26 | v2.4 | `6.39c-D3` is owned by the new row `6-41` (`2026-12-26-664`, committed alone); its Panel note is written, ⛔ sent. ⛔ Code. |
 | 2026-12-26 | v2.3 | REBASED onto `7afcfc473` (11b.23); one of its tests follows AC13. `6.39c-D5` joins row `6-16a` (a dated line on `-662`). Row stays `review`. |
 | 2026-12-26 | v2.2 | `6.39c-D7` is owned by the new row `6-16a` (`2026-12-26-662`, committed alone). ⛔ Code. |

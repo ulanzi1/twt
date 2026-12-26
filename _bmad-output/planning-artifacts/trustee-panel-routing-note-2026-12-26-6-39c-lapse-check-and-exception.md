@@ -1,6 +1,8 @@
 # Trustee Panel — a claim for a member whose membership had lapsed: the open edges of the check, of your exception, and the words the family reads
 
-> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). It asks what your rulings of 25 December (`2026-12-25-642`, `2026-12-25-644`) left open. Written for Story 6.39c.
+> **Status: SENT 2026-12-26** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `0adac0a0d` (the version with Q5 for every claim). E4 re-run after the send, every result as stated. ⛔ Ruled yet. This status line was added AFTER the send — it was never shown to the Panel.
+>
+> **Status (as written): WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). It asks what your rulings of 25 December (`2026-12-25-642`, `2026-12-25-644`) left open. Written for Story 6.39c.
 > ⭐ **Nothing is live.** The system is not in production; the fee is optional in every Pariwar, so nobody can lapse yet.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-26).
 > **New words for families** are in W1 and W2. BigDev has read the Hindi (2026-12-26: *"all good"*).

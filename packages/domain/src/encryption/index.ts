@@ -78,6 +78,8 @@ export {
   FRAUD_REGISTER_BAN_FIELD_CLASS,
   // Story 6.39 (DL1 / DL14) — the membership check's optional staff note.
   CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS,
+  // Story 6.39c (DL11a) — a trustee's reasons and proof note on a lapse.
+  CLAIM_LAPSE_EXCEPTION_FIELD_CLASS,
   // Story 6.39a (DL1) — the bank-date record's required staff note.
   CLAIM_FEE_BANK_DATE_FIELD_CLASS,
   // Story 3.13 (DL1 / DL14) — the identity check's staff note.

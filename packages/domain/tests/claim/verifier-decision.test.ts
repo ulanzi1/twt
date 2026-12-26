@@ -38,6 +38,8 @@ describe('REASON_CODE_OUTCOME_COMPAT — the single domain source of truth (AC8)
       // Story 6.39b (DL8) — the member died within the joining wait. `denied` ONLY (the writers accept it only while the gate
       // answers `within_joining_wait`).
       died_within_joining_wait: ['denied'],
+      // Story 6.39c (DL6) — the membership had lapsed before the death. `denied` ONLY (accepted only while the gate answers it).
+      lapsed_before_death: ['denied'],
       r9_routed_to_voting: ['escalated'],
       other: ['approved', 'denied', 'escalated'],
     };

@@ -146,6 +146,9 @@ describe('ClaimNomineeNameCheckedPayloadSchema (the 32nd claim event)', () => {
       'claim.nominee_same_person_recorded',
       'claim.succession_authorisation_withdrawn',
     ];
+    // ⭐⭐ AMENDED BY STORY 6.39c (DL8; `2026-12-26-654`) — ⛔ NOT LOOSENED, the same way: 6.39c mints ONE identity annotation (a trustee's decision on a
+    // lapsed membership), named in an ELEVENTH frozen literal.
+    const STORY_6_39C_CLAIM_EVENTS: readonly string[] = ['claim.lapse_exception_decided'];
     const live = [...CLAIM_EVENT_TYPES] as string[];
 
     // ⭐ ADDED — exactly one, and it is the one AC3 names.
@@ -161,9 +164,11 @@ describe('ClaimNomineeNameCheckedPayloadSchema (the 32nd claim event)', () => {
           !STORY_6_39_CLAIM_EVENTS.includes(t) &&
           !STORY_6_39A_CLAIM_EVENTS.includes(t) &&
           !STORY_6_22F_CLAIM_EVENTS.includes(t) &&
-          !STORY_6_22C_CLAIM_EVENTS.includes(t),
+          !STORY_6_22C_CLAIM_EVENTS.includes(t) &&
+          !STORY_6_39C_CLAIM_EVENTS.includes(t),
       ),
     ).toEqual(['claim.nominee_name_checked']);
+    expect(STORY_6_39C_CLAIM_EVENTS.filter((t) => !live.includes(t))).toEqual([]);
     // Story 6.20 — its additions are EXACTLY its two, and both are live (a dropped one fails here too).
     expect(STORY_6_20_CLAIM_EVENTS.filter((t) => !live.includes(t))).toEqual([]);
     expect(live.filter((t) => STORY_6_20_CLAIM_EVENTS.includes(t)).sort()).toEqual(

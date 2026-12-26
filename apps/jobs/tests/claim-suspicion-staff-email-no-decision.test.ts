@@ -76,6 +76,8 @@ const FORBIDDEN = [
   'authoriseSuccession',
   'declineSuccession',
   'withdrawSuccession',
+  // ⭐ Story 6.39c — ONE trustee decides about a lapsed membership (`2026-12-25-644` F3 A).
+  'decideLapseException',
   // ⭐ Story 6.22d (`-622` DL10 A; ADR-0052) — the fraud register BAN's writers: the files this fence scans ⛔ refer, ⛔ impose, ⛔ decline, ⛔ lift a ban.
   'referFraudBan',
   'recordFraudBanImposed',
@@ -121,6 +123,8 @@ const DECISION_TABLE_NAMES = [
   'fraud_register_ban_keys',
   // ⭐ Story 6.39 — the staff membership check before any drive: a STAFF act (`-424` Q1 (a) C) — ⛔ a job ever records one.
   'claim_membership_checks',
+  // ⭐ Story 6.39c — a trustee's decision about a lapsed membership: a PERSON's act — ⛔ a job ever records one.
+  'claim_lapse_exceptions',
   // ⭐ Story 6.39a — the finance officer's bank date for a joining fee: a STAFF act (`-473` Q2 B) — ⛔ a job ever records one.
   'claim_fee_bank_dates',
   'cycle_freeze_commits',
@@ -197,6 +201,7 @@ describe('⛔ Invariant 4 — the staff email calls ⛔ decision writer, emits �
       ['authoriseSuccession', 'await claim.authoriseSuccession(client, input);'],
       ['declineSuccession', 'await claim.declineSuccession(client, input);'],
       ['withdrawSuccession', 'await claim.withdrawSuccession(client, input);'],
+      ['decideLapseException', 'await claim.decideLapseException(client, input);'],
       ['insert', 'await client.query(`INSERT INTO claim_nominee_findings (finding_id) VALUES ($1)`, [id]);'],
       ['update', 'await client.query(`UPDATE claim_fraud_investigation_steps SET note_ciphertext = $1`, [x]);'],
       // ⭐ Story 6.22d (DL10 A) — the ban: each writer by NAME, and its three tables by WRITE form.

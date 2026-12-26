@@ -1120,6 +1120,9 @@ export async function joiningWaitFor(
   };
 }
 
+/** ⭐ Story 6.39c — the `lapse` a DIRECT call of `recordMembershipCheck` passes for a member who had not lapsed. */
+export const NOT_LAPSED = { outcome: 'not_lapsed', graceExpiredEventId: null } as const;
+
 // ── Story 6.39 — the membership check before any drive (DL13) ───────────────────────────────────────────────────
 // ⭐ TEST-ONLY RAW INSERTS. The approval gate reads ONLY the live check row, the claim's current accepted review id and
 // the deceased's KYC row — so a fixture that must reach an approval seeds the row directly, ⛔ through the API handler
@@ -1141,6 +1144,10 @@ export interface SeedMembershipCheckOptions {
    * before 6.39b — the gate answers `wait_not_checked`, or `fee_after_death` for a blocking fee).
    */
   readonly waitOutcome?: schema.MembershipCheckJoiningWaitOutcome | null;
+  /** ⭐ Story 6.39c — the lapse half. Default `not_lapsed`; `null` ⇒ a check recorded before 6.39c (the gate answers `lapse_not_checked`). */
+  readonly lapseOutcome?: schema.MembershipCheckLapseOutcome | null;
+  /** The lapse event a lapsed check names (⛔ FK: any uuid). Default: a random one per check. */
+  readonly graceExpiredEventId?: string;
 }
 
 /**
@@ -1161,6 +1168,8 @@ export async function seedMembershipCheck(tx: Db, opts: SeedMembershipCheckOptio
     opts.noteCiphertext !== undefined ? opts.noteCiphertext : identityOutcome === 'not_confirmed' ? 'enc:v1:membership-check-note' : null;
   const waitOutcome =
     opts.waitOutcome !== undefined ? opts.waitOutcome : feeOutcome === 'before_death' ? 'wait_completed' : 'within_wait';
+  const lapseOutcome = opts.lapseOutcome !== undefined ? opts.lapseOutcome : 'not_lapsed';
+  const lapsed = lapseOutcome === 'lapsed_within_90_days' || lapseOutcome === 'lapsed_over_90_days';
 
   const [live] = await tx
     .select()
@@ -1178,7 +1187,9 @@ export async function seedMembershipCheck(tx: Db, opts: SeedMembershipCheckOptio
       live.feeOutcome === feeOutcome &&
       live.identityOutcome === identityOutcome &&
       live.identityReason === identityReason &&
-      live.joiningWaitOutcome === waitOutcome
+      live.joiningWaitOutcome === waitOutcome &&
+      live.lapseOutcome === lapseOutcome &&
+      (!lapsed || (opts.graceExpiredEventId !== undefined && live.graceExpiredEventId === opts.graceExpiredEventId))
     ) {
       return live.checkId as string;
     }
@@ -1234,6 +1245,8 @@ export async function seedMembershipCheck(tx: Db, opts: SeedMembershipCheckOptio
       joiningWaitOutcome: waitOutcome,
       joiningWaitDays: waitOutcome === null ? null : 15,
       lockInEnteredEventId: waitOutcome === null ? null : randomUUID(),
+      lapseOutcome,
+      graceExpiredEventId: lapsed ? (opts.graceExpiredEventId ?? randomUUID()) : null,
       decidedByActorId: randomUUID(),
       decidedByDisplay: 'Test District Admin',
     })

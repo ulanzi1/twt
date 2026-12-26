@@ -81,6 +81,16 @@ export const MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES = ['wait_completed', 'within
 export type MembershipCheckJoiningWaitOutcome = (typeof MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES)[number];
 
 /**
+ * ⭐ Story 6.39c (0257, DL2) — the LAPSE half's result: had the membership lapsed on the day of death (`2026-12-25-644` F1 A)? `not_lapsed`; or lapsed,
+ * the death within 90 days of the lapse (day 90 included — the Panel's limit 4) or later. Computed by the SYSTEM (`member/lapse-at-death.ts`), ⛔
+ * typed by staff. Keeping limit 4 on the check means a corrected certificate date judges it again by itself. NULL on a check recorded before
+ * 6.39c — the gate answers `lapse_not_checked` for it (fail closed, DL4).
+ * ⚠ LOCKSTEP with migration 0257's `claim_membership_checks_lapse_outcome_check` and `@twt/contracts`' `MEMBERSHIP_CHECK_LAPSE_OUTCOMES`.
+ */
+export const MEMBERSHIP_CHECK_LAPSE_OUTCOMES = ['not_lapsed', 'lapsed_within_90_days', 'lapsed_over_90_days'] as const;
+export type MembershipCheckLapseOutcome = (typeof MEMBERSHIP_CHECK_LAPSE_OUTCOMES)[number];
+
+/**
  * The identity half's result (DL8). `not_required` iff the deceased's identity was already checked (DL4);
  * otherwise the staff member's judgment. `not_confirmed` makes the claim WAIT — ⛔ it never denies (N5).
  * ⚠ LOCKSTEP with 0212's `…_identity_outcome_check` and the contracts mirror.
@@ -147,6 +157,11 @@ export const claimMembershipChecks = pgTable(
     joiningWaitOutcome: text('joining_wait_outcome').$type<MembershipCheckJoiningWaitOutcome>(),
     joiningWaitDays: smallint('joining_wait_days'),
     lockInEnteredEventId: uuid('lock_in_entered_event_id'),
+
+    // ⭐ Story 6.39c (0257, DL2) — the lapse half: the outcome, and the `member.grace_expired` event the lapse was read from — set
+    // exactly when the outcome is a lapse (the coherence CHECK). ⛔ FK to `events_log`. ⛔ A date.
+    lapseOutcome: text('lapse_outcome').$type<MembershipCheckLapseOutcome>(),
+    graceExpiredEventId: uuid('grace_expired_event_id'),
 
     // N2 at the time of the check. The GATE re-reads the KYC record each time — this column is the record of
     // what the staff member was asked, ⛔ the gate's source.

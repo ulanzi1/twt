@@ -38,8 +38,10 @@ import {
   MEMBERSHIP_CHECK_IDENTITY_OUTCOMES,
   MEMBERSHIP_CHECK_IDENTITY_REASONS,
   MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES,
+  MEMBERSHIP_CHECK_LAPSE_OUTCOMES,
 } from '../schema/claim_membership_checks.js';
 import { FEE_BANK_DATE_REASON_CODES } from '../schema/claim_fee_bank_dates.js';
+import { LAPSE_EXCEPTION_DECISIONS } from '../schema/claim_lapse_exceptions.js';
 import { SHEPHERD_ASSIGNMENT_REASONS } from '../schema/claim_shepherd_assignments.js';
 import { CLAIM_INTAKE_CHANNELS, CLAIM_LIFECYCLE_STATES } from '../schema/claims.js';
 // ⚠ VALUE imports (the claim-time consent-type tuples), ⛔ not types — `schema/consent_records.ts`
@@ -647,6 +649,8 @@ export const appealDispositionCategorySchema = z.enum([
  * (1|2|3) + `disposition_category` (a bounded NON-PII tag — NEVER rationale text or a reviewer identity) drive
  * the "Reversed by appeal" narrative. The `appeal_stageN_reviewed(reversed)` event is the DECISION (carries
  * reviewer attribution + Tier-1 rationale in the metadata row, never public); THIS is the PUBLISH SIGNAL.
+ * 2026-12-26 — Story 6.39c (AC13; `2026-12-26-656` item 11, Trustee-ratified): ⛔ published any more. The public page says nothing about an appeal, for every
+ * claim, and nothing reads this event for it. The event, its stage and its tag stay as the record.
  */
 export const ClaimReversedPayloadSchema = requireIdentityTransition({
   ...auditShape,
@@ -912,6 +916,8 @@ export const ClaimMembershipCheckedPayloadSchema = requireIdentityTransition({
   // ⭐ Story 6.39b (DL12) — the joining-wait half's outcome (a code). OPTIONAL: an event written before 6.39b has none, and the
   // schema is `.strict()` and replays old rows. ⛔ The length, ⛔ a date (N8).
   joining_wait_outcome: z.enum(MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES).optional(),
+  // ⭐ Story 6.39c (Task 2.4) — the lapse half's outcome (a code). OPTIONAL, as above: older events have none. ⛔ The event id, ⛔ a date.
+  lapse_outcome: z.enum(MEMBERSHIP_CHECK_LAPSE_OUTCOMES).optional(),
 });
 
 // ── Story 6.39a — the finance officer's bank date for a joining fee recorded after the death ─────────────────────
@@ -933,7 +939,24 @@ export const ClaimFeeBankDateRecordedPayloadSchema = requireIdentityTransition({
   superseded_record_id: z.string().uuid().nullable(),
 });
 
-// ── The 41-event vocabulary + the type→schema map (single source) ─────────────
+// ── Story 6.39c — a trustee's decision on a lapse ───────────────────────────────────────────────────────────────
+
+/**
+ * A trustee DECIDED about a membership that had lapsed before the death (`2026-12-25-644` F3 A; built by `2026-12-26-654` DL8). The 47th claim event. An IDENTITY
+ * annotation, appended BEFORE the appeal's own transition, at the state the claim is in; the row in `claim_lapse_exceptions` and this event are
+ * written in ONE transaction, and the reducer is a no-op. The approval gate reads the ROW, ⛔ this event.
+ * ⛔ PII discipline (DL11a): ids and the decision only — ⛔ the reason CODE (`hospital_stay` is a fact about a named person's health, and this log is
+ * never scrubbed), ⛔ the reasons, ⛔ the proof note, ⛔ whether the family was reached, ⛔ a date.
+ */
+export const ClaimLapseExceptionDecidedPayloadSchema = requireIdentityTransition({
+  ...auditShape,
+  exception_id: z.string().uuid(),
+  membership_check_id: z.string().uuid(),
+  grace_expired_event_id: z.string().uuid(),
+  decision: z.enum(LAPSE_EXCEPTION_DECISIONS),
+});
+
+// ── The 47-event vocabulary + the type→schema map (single source) ─────────────
 // (Story 6.1 committed the 20 state-advancing events; Story 6.6 added the 21st —
 // `claim.peer_mesh_responded`; Story 6.7 added the 22nd — `claim.ground_inspection_completed`;
 // Story 6.8 added the 23rd — `claim.nominee_bank_recorded`; Story 6.9 added the 24th —
@@ -979,7 +1002,8 @@ export const ClaimFeeBankDateRecordedPayloadSchema = requireIdentityTransition({
 // approval gate reads the STEP rows, ⛔ the events.
 // Story 6.22c adds the 44th to the 46th — `claim.nominee_disqualified`, `claim.nominee_same_person_recorded` and
 // `claim.succession_authorisation_withdrawn` (DL5): identity from every state but `state_trustee_approved`, which each moves back to
-// `verifier_approved` — the machine's ONE edge backwards.)
+// `verifier_approved` — the machine's ONE edge backwards.
+// Story 6.39c adds the 47th — `claim.lapse_exception_decided` (DL8), an IDENTITY annotation with a no-op reducer: a trustee's decision on a lapse.)
 
 export const CLAIM_EVENT_TYPES = [
   'claim.intake_initiated',
@@ -1004,6 +1028,7 @@ export const CLAIM_EVENT_TYPES = [
   'claim.death_certificate_reviewed',
   'claim.membership_checked',
   'claim.fee_bank_date_recorded',
+  'claim.lapse_exception_decided',
   'claim.dpdpa_consent_recorded',
   'claim.dpdpa_consent_revoked',
   'claim.verifier_reviewing',
@@ -1070,6 +1095,7 @@ export const CLAIM_EVENT_PAYLOAD_SCHEMAS = {
   'claim.death_certificate_reviewed': ClaimDeathCertificateReviewedPayloadSchema,
   'claim.membership_checked': ClaimMembershipCheckedPayloadSchema,
   'claim.fee_bank_date_recorded': ClaimFeeBankDateRecordedPayloadSchema,
+  'claim.lapse_exception_decided': ClaimLapseExceptionDecidedPayloadSchema,
   'claim.dpdpa_consent_recorded': ClaimDpdpaConsentRecordedPayloadSchema,
   'claim.dpdpa_consent_revoked': ClaimDpdpaConsentRevokedPayloadSchema,
   'claim.verifier_reviewing': ClaimVerifierReviewingPayloadSchema,

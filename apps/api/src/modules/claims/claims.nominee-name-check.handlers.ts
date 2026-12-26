@@ -644,6 +644,8 @@ export function createNomineeNameCheckHandlers(deps: AppDeps) {
           late_warning_awaiting_reason: row.lateWarningAwaitingReason,
           // ⭐ Story 6.22c (AC7) — both accounts must be checked again after a finding against a nominee.
           recheck_after_finding: row.recheckAfterFinding,
+          // ⭐ Story 6.39c (DL8a) — a trustee sent the membership check back.
+          lapse_recheck: row.lapseRecheck,
           late_warning_uncovered_count: row.lateWarningUncoveredCount,
         })),
       );

@@ -90,9 +90,13 @@ import { hasLiveRoutedRow } from './r9-routing.js';
 import {
   DIED_WITHIN_JOINING_WAIT_REASON_CODE,
   FEE_PAID_AFTER_DEATH_REASON_CODE,
+  LAPSED_BEFORE_DEATH_REASON_CODE,
   assertFeePaidAfterDeathShown,
+  assertGeneralReasonHidesNoLapse,
+  assertLapsedBeforeDeathShown,
   assertWithinJoiningWaitShown,
 } from './membership-check-approval.js';
+import { assertLapseDecidedBeforeRefusal, assertNoLapseRecheckPending } from './lapse-exception-read.js';
 import { COMMIT_BATCH_CAP, getLiveReturnRow, recheckCommitCandidate } from './commit-recheck.js';
 import { getActiveDisasterWindow } from '../disaster-window/active.js';
 import { computeDisasterBudget, disasterPriorityOrderBy, orderClaimsForDisasterBudget } from '../disaster-window/budget.js';
@@ -529,6 +533,32 @@ function assertReasonCode(outcome: StateTrusteeDecisionOutcome, reasonCode: Stat
   }
 }
 
+/**
+ * ⭐ Story 6.39c (F14, Task 3.6) — retire the claim's live `frozen_vote` row, WHATEVER its outcome, when the claim row read under the lock says `reversed`.
+ * One live row per claim and phase is allowed, and nothing retired the old one after a won appeal, so a claim refused at the final vote could never be
+ * voted on again (409 for good). An `approved` row is live too when the R9 panel refused the claim after the vote. A no-op in every other state.
+ * ⛔ At the reversal itself: the appeal still reads that row (it says which denial stands). Called just before the new row, by the final vote AND the correction
+ * chains (`correction-closure.ts`), in their transaction.
+ */
+export async function retireVoteAfterReversal(
+  db: Db,
+  pariwarId: PariwarId,
+  claimRow: { readonly claimCaseId: ClaimId; readonly currentState: string },
+): Promise<void> {
+  if (claimRow.currentState !== 'reversed') return;
+  await db
+    .update(claimStateTrusteeDecisions)
+    .set({ supersededAt: sql`now()` })
+    .where(
+      and(
+        eq(claimStateTrusteeDecisions.pariwarId, pariwarId),
+        eq(claimStateTrusteeDecisions.claimCaseId, claimRow.claimCaseId),
+        eq(claimStateTrusteeDecisions.phase, 'frozen_vote'),
+        isNull(claimStateTrusteeDecisions.supersededAt),
+      ),
+    );
+}
+
 // ── Vote (open-freeze + per-claim approve/deny, AC2/AC3) ──────────────────────
 
 /**
@@ -569,6 +599,14 @@ export async function voteOnFrozenClaim(
   if (input.reasonCode === DIED_WITHIN_JOINING_WAIT_REASON_CODE) {
     await assertWithinJoiningWaitShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
   }
+  // ⭐ Story 6.39c (DL6, DL8a, DL9) — `lapsed_before_death`: only while the gate answers it; not while the check is one a trustee sent back; and, once the
+  // family's appeal is spent, not ahead of the trustee's decision. And a GENERAL reason never in its place. BEFORE any write below.
+  if (input.reasonCode === LAPSED_BEFORE_DEATH_REASON_CODE) {
+    await assertLapsedBeforeDeathShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
+    await assertNoLapseRecheckPending(db, input.pariwarId, input.claimCaseId);
+    await assertLapseDecidedBeforeRefusal(db, input.pariwarId, claimRow);
+  }
+  await assertGeneralReasonHidesNoLapse(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId, input);
 
   // Story 6.18 (AC11) — a LIVE return blocks the vote until the claim is RESUBMITTED, and when it is,
   // THE SAME TRANSACTION supersedes the return row and proceeds.
@@ -692,6 +730,9 @@ export async function voteOnFrozenClaim(
       actor: input.actor,
     },
   });
+
+  // (b2) ⭐ Story 6.39c (F14) — a claim back from a WON appeal still carries the vote that refused it: retire it, or this vote collides with it.
+  await retireVoteAfterReversal(db, input.pariwarId, claimRow);
 
   // (c) Insert the DECISION-METADATA row in the SAME tx (AC0), carrying the R14 snapshot for a concealment
   //     decision (AC3). The partial-unique 23505 is the backstop.
@@ -1103,8 +1144,12 @@ export async function resolveEscalation(
   // ⭐ Story 6.39 (DL9 (b)) — `fee_paid_after_death` is the FINAL VOTE's reason, ⛔ an escalation resolution's: refused
   // here as not valid for this decision (the Pariwar Admin denies an escalated claim with another reason; the District
   // Admin's own denial carries the verifier code).
-  if (input.reasonCode === FEE_PAID_AFTER_DEATH_REASON_CODE || input.reasonCode === DIED_WITHIN_JOINING_WAIT_REASON_CODE) {
-    // ⭐ Story 6.39b (DL8) — `died_within_joining_wait` likewise.
+  if (
+    input.reasonCode === FEE_PAID_AFTER_DEATH_REASON_CODE ||
+    input.reasonCode === DIED_WITHIN_JOINING_WAIT_REASON_CODE ||
+    input.reasonCode === LAPSED_BEFORE_DEATH_REASON_CODE
+  ) {
+    // ⭐ Story 6.39b (DL8) — `died_within_joining_wait` likewise; ⭐ Story 6.39c (DL6) — `lapsed_before_death` too.
     throw new TrusteeReasonCodeError(input.outcome, input.reasonCode, 'this reason is recorded on the final-vote denial only');
   }
   const warningReasonCode = input.warningReasonCode ?? null;
@@ -1133,6 +1178,9 @@ export async function resolveEscalation(
     input.claimCaseId,
     input.reasonCode,
   );
+
+  // ⭐ Story 6.39c (DL6; S15) — a general reason may not stand in for a lapse: approve the escalation, then refuse in the final vote with its own reason.
+  await assertGeneralReasonHidesNoLapse(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId, input);
 
   // ⭐ Story 6.23b EA3 (`-277` Q2 C; Trap 1) — THE ONE RULE at an escalation's APPROVAL, BEFORE the supersession below
   // (⛔ nothing written before a refusal). ⛔ The approval GATE does not run here (`-226` cl.7 — the gate's own doc-block; its ONE

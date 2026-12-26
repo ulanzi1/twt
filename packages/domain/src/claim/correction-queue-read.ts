@@ -18,7 +18,8 @@
 // final approval WAITS for theirs (6.23a's late reason), and without this row nobody would tell them (the failure this
 // header describes, again). There is ⛔ no new table, ⛔ no new
 // event and ⛔ no new state; a claim enters and leaves this list purely by the facts already
-// recorded elsewhere. AC11's "⛔ no new route, ⛔ no new key" is about the RESUBMISSION, which stays
+// recorded elsewhere. ⭐ Story 6.39c (DL8a) adds one more, ⛔ a correction either: a trustee sent the membership check back ("the dates look wrong"), and
+// the claim waits for a new one. AC11's "⛔ no new route, ⛔ no new key" is about the RESUBMISSION, which stays
 // derived — the District Admin's fresh check IS the resubmission, and nothing here writes anything.
 //
 // ⛔⛔ TRAP 4 — WHAT THIS READ MAY CARRY. Ranks, timestamps, states, reason codes, staff display
@@ -41,6 +42,7 @@ import { memberPostings } from '../schema/member_postings.js';
 import { readClaimApprovalWarningsBulk, uncoveredKeys, withoutPeerWarnings } from './approval-warnings.js';
 import { readOwnVisitPendingClaimIds } from './approver-own-visit.js';
 import { readNomineeNameCheckFlagsBulk } from './nominee-name-check-read.js';
+import { lapseRecheckPendingSql } from './lapse-exception-read.js';
 import { inheritedGroundInspectionSourceSql } from './nominee-refusal-read.js';
 import { liveRoutedToR9Exists } from './r9-routing.js';
 import { otherOpenClaimForDeathExistsSql } from './one-payment-per-death.js';
@@ -104,6 +106,10 @@ export interface ClaimUnderCorrectionRow {
    * the District Admin must compare BOTH holder names with the person who is now to be paid. ⛔ A correction yet, ⛔ a refusal.
    */
   readonly recheckAfterFinding: boolean;
+  /**
+   * ⭐ Story 6.39c (DL8a; S16) — a trustee sent the claim's live membership check back: the District Admin must record it again. ⛔ A correction, ⛔ a refusal.
+   */
+  readonly lapseRecheck: boolean;
   /**
    * How many current keys no District Admin row covers. ⭐ `null` = COULD ⛔ NOT BE COUNTED — set ONLY on the fault
    * path above (code review round 2, BigDev *"1"*): ⛔ never `0` for an unknown (invariant 7).
@@ -229,6 +235,9 @@ async function candidateBatch(
                )
              )
         )`;
+  // ⭐ Story 6.39c (DL8a) — a trustee sent the live membership check back. ONE fragment for the column AND the WHERE, as `lateArm` is; the claim is `reversed`
+  // then (the trustee's answer was given on the open appeal), and a new check ends it.
+  const lapseRecheckArm = sql`("claims"."current_state" = 'reversed' AND ${lapseRecheckPendingSql(sql`"claims"."pariwar_id"`, sql`"claims"."claim_case_id"`)})`;
   return (
     db
       .select({
@@ -255,6 +264,8 @@ async function candidateBatch(
         // `readLateWarningArm` enrichment read fails — otherwise a late-warning-only candidate silently drops out of the
         // page on a fault, which is exactly what EA10's "⛔ never none waiting" invariant forbids.
         lateWarningCandidate: sql<boolean>`${lateArm}`,
+        // Exact, ⛔ a candidate: the fragment IS the condition.
+        lapseRecheck: sql<boolean>`${lapseRecheckArm}`,
       })
       .from(claims)
       .where(
@@ -280,6 +291,7 @@ async function candidateBatch(
                AND e.payload -> 'accounts' @> '[{"verdict":"does_not_match"}]'::jsonb
           )
           OR ${lateArm}
+          OR ${lapseRecheckArm}
           OR EXISTS (
             SELECT 1 FROM claims nq_c
               JOIN claim_nominee_findings nq_f ON nq_f.pariwar_id = nq_c.pariwar_id AND nq_f.claim_case_id = nq_c.claim_case_id
@@ -448,7 +460,7 @@ async function qualifyingRows(
     const lateWarningUncoveredCount = faultCandidate ? null : w === undefined ? 0 : uncoveredKeys(w).length;
     const lateWarningAwaitingReason = faultCandidate || (lateWarningUncoveredCount ?? 0) > 0;
     const recheckAfterFinding = f?.recheckAfterFinding ?? false;
-    if (!hasLiveUnresubmittedReturn && !sentBackByCheck && !lateWarningAwaitingReason && !recheckAfterFinding) continue;
+    if (!hasLiveUnresubmittedReturn && !sentBackByCheck && !lateWarningAwaitingReason && !recheckAfterFinding && !c.lapseRecheck) continue;
 
     out.push({
       claimCaseId: c.claimCaseId,
@@ -464,6 +476,7 @@ async function qualifyingRows(
       lateWarningAwaitingReason,
       lateWarningUncoveredCount,
       recheckAfterFinding,
+      lapseRecheck: c.lapseRecheck,
     });
   }
   return out;

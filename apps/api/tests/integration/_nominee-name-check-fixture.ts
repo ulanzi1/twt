@@ -236,6 +236,10 @@ export interface SeedMembershipCheckOptions {
    * `wait_completed`); `null` ⇒ the three columns NULL (a check recorded before 6.39b). Part of the reuse match.
    */
   readonly waitOutcome?: 'wait_completed' | 'within_wait' | null;
+  /** ⭐ Story 6.39c — the lapse half. Default `not_lapsed`; `null` ⇒ a check recorded before 6.39c (the gate: `lapse_not_checked`). */
+  readonly lapseOutcome?: 'not_lapsed' | 'lapsed_within_90_days' | 'lapsed_over_90_days' | null;
+  /** The lapse event a lapsed check names (⛔ FK). Default: a random one per check. */
+  readonly graceExpiredEventId?: string;
 }
 
 /**
@@ -250,8 +254,10 @@ export async function seedMembershipCheck(scopeTx: ScopeTx, opts: SeedMembership
   const identityOutcome = opts.identityOutcome ?? 'confirmed';
   const identityReason = identityOutcome === 'not_confirmed' ? (opts.identityReason ?? 'other') : null;
   const waitOutcome = opts.waitOutcome !== undefined ? opts.waitOutcome : feeOutcome === 'before_death' ? 'wait_completed' : 'within_wait';
-  const live = await c.query<{ check_id: string; death_certificate_review_id: string; fee_outcome: string; identity_outcome: string; identity_reason: string | null; joining_wait_outcome: string | null }>(
-    `SELECT check_id, death_certificate_review_id, fee_outcome, identity_outcome, identity_reason, joining_wait_outcome
+  const lapseOutcome = opts.lapseOutcome !== undefined ? opts.lapseOutcome : 'not_lapsed';
+  const lapsed = lapseOutcome === 'lapsed_within_90_days' || lapseOutcome === 'lapsed_over_90_days';
+  const live = await c.query<{ check_id: string; death_certificate_review_id: string; fee_outcome: string; identity_outcome: string; identity_reason: string | null; joining_wait_outcome: string | null; lapse_outcome: string | null; grace_expired_event_id: string | null }>(
+    `SELECT check_id, death_certificate_review_id, fee_outcome, identity_outcome, identity_reason, joining_wait_outcome, lapse_outcome, grace_expired_event_id
        FROM claim_membership_checks WHERE pariwar_id = $1 AND claim_case_id = $2 AND superseded_at IS NULL`,
     [opts.pariwarId, opts.claimCaseId],
   );
@@ -262,7 +268,9 @@ export async function seedMembershipCheck(scopeTx: ScopeTx, opts: SeedMembership
       row.fee_outcome === feeOutcome &&
       row.identity_outcome === identityOutcome &&
       row.identity_reason === identityReason &&
-      row.joining_wait_outcome === waitOutcome
+      row.joining_wait_outcome === waitOutcome &&
+      row.lapse_outcome === lapseOutcome &&
+      (!lapsed || (opts.graceExpiredEventId !== undefined && row.grace_expired_event_id === opts.graceExpiredEventId))
     ) {
       return row.check_id;
     }
@@ -287,9 +295,9 @@ export async function seedMembershipCheck(scopeTx: ScopeTx, opts: SeedMembership
     `INSERT INTO claim_membership_checks
        (claim_case_id, pariwar_id, deceased_member_id, death_certificate_review_id, fee_receipt_id, fee_outcome,
         identity_required, identity_outcome, identity_reason, note_ciphertext, decided_by_actor_id, decided_by_display,
-        joining_wait_outcome, joining_wait_days, lock_in_entered_event_id)
+        joining_wait_outcome, joining_wait_days, lock_in_entered_event_id, lapse_outcome, grace_expired_event_id)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'Anita (District Admin)', $12,
-             CASE WHEN $12::text IS NULL THEN NULL ELSE 15 END, CASE WHEN $12::text IS NULL THEN NULL ELSE gen_random_uuid() END)
+             CASE WHEN $12::text IS NULL THEN NULL ELSE 15 END, CASE WHEN $12::text IS NULL THEN NULL ELSE gen_random_uuid() END, $13, $14)
      RETURNING check_id`,
     [
       opts.claimCaseId,
@@ -306,6 +314,9 @@ export async function seedMembershipCheck(scopeTx: ScopeTx, opts: SeedMembership
       randomUUID(),
       // Story 6.39b (TR3) — the three together (the lock-in id names ⛔ real event: a raw row tests the gate, ⛔ the writer).
       waitOutcome,
+      // Story 6.39c — the lapse half: an event exactly when it is a lapse.
+      lapseOutcome,
+      lapsed ? (opts.graceExpiredEventId ?? randomUUID()) : null,
     ],
   );
   return inserted.rows[0]!.check_id;

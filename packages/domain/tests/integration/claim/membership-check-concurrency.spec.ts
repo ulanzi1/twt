@@ -32,7 +32,7 @@ import {
 import { bindScopedDb, setPariwarScope } from '../../../src/db.js';
 import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId } from '../../../src/ids/index.js';
-import { seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedMember } from '../_helpers.js';
+import { NOT_LAPSED, seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedMember } from '../_helpers.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
@@ -182,6 +182,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — membership check two-connection co
     feeReceiptId: c.receiptId,
     feeOutcome: 'before_death',
     joiningWait: { outcome: 'wait_completed', lengthDays: 15, lockInEnteredEventId: c.lockInEventId }, // Story 6.39b
+    lapse: NOT_LAPSED, // Story 6.39c
     // Each District Admin opened the check BEFORE either recorded — each saw ⛔ live check.
     expectedLiveCheckId: null,
     computedAgainstFeeBankDateId: null, // Story 6.39a — AC5 kind (i): the new required input
@@ -247,8 +248,8 @@ describe.skipIf(!hasDatabase)('Story 6.39 — membership check two-connection co
         holder.query(
           `INSERT INTO claim_membership_checks (claim_case_id, pariwar_id, deceased_member_id, death_certificate_review_id, fee_receipt_id,
              fee_outcome, identity_required, identity_outcome, decided_by_actor_id, decided_by_display,
-             joining_wait_outcome, joining_wait_days, lock_in_entered_event_id)
-           VALUES ($1, $2, $3, $4, $5, 'before_death', true, 'confirmed', $6, 'A raw writer', 'wait_completed', 15, $7)`,
+             joining_wait_outcome, joining_wait_days, lock_in_entered_event_id, lapse_outcome)
+           VALUES ($1, $2, $3, $4, $5, 'before_death', true, 'confirmed', $6, 'A raw writer', 'wait_completed', 15, $7, 'not_lapsed')`,
           [ready.cid, PARIWAR, ready.mid, ready.reviewId, ready.receiptId, randomUUID(), ready.lockInEventId],
         ),
       (waiter) => recordMembershipCheck(waiter, input(ready, 'confirmed')),

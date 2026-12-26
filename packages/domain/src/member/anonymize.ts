@@ -63,6 +63,7 @@ import { claimSuccessionClaims, claimSuccessionProofs } from '../schema/claim_su
 import { fraudRegisterBanSteps } from '../schema/fraud_register_bans.js';
 import { claimFeeBankDates } from '../schema/claim_fee_bank_dates.js';
 import { claimMembershipChecks } from '../schema/claim_membership_checks.js';
+import { LAPSE_EXCEPTION_ERASED_REASON_CODE, claimLapseExceptions } from '../schema/claim_lapse_exceptions.js';
 import { memberIdentityValidations } from '../schema/member_identity_validations.js';
 import { claimWarningApprovals } from '../schema/claim_warning_approvals.js';
 import { claimGroundInspections } from '../schema/claim_ground_inspections.js';
@@ -83,6 +84,7 @@ import {
   CLAIM_SUCCESSION_FIELD_CLASS,
   CLAIM_REFILE_CONFIRMATION_FIELD_CLASS,
   FRAUD_REGISTER_BAN_FIELD_CLASS,
+  CLAIM_LAPSE_EXCEPTION_FIELD_CLASS,
   CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS,
   CLAIM_FEE_BANK_DATE_FIELD_CLASS,
   MEMBER_IDENTITY_VALIDATION_FIELD_CLASS,
@@ -419,6 +421,19 @@ export async function anonymizeMember(
     .update(claimSuccessionProofs)
     .set({ objectKeyCiphertext: successionSentinel })
     .where(eq(claimSuccessionProofs.deceasedMemberId, memberId));
+
+  // ── ⭐ Story 6.39c (AC11) — a trustee's decision about a lapsed membership, by the same key: the reasons → sentinel, the proof note → sentinel WHERE PRESENT,
+  // and the reason CODE → `erased` WHERE PRESENT (`hospital_stay` says something about a named person's health; ⛔ another real reason, which would be a false
+  // record). The decision, its date and who made it are the record, kept. 0260's column grant and guard exist for exactly this.
+  const lapseSentinel = await encSentinel(pariwarId, CLAIM_LAPSE_EXCEPTION_FIELD_CLASS, enc);
+  await client
+    .update(claimLapseExceptions)
+    .set({
+      exceptionReasonsCiphertext: lapseSentinel,
+      exceptionProofCiphertext: sql`CASE WHEN ${claimLapseExceptions.exceptionProofCiphertext} IS NULL THEN NULL ELSE ${lapseSentinel} END`,
+      reasonCode: sql`CASE WHEN ${claimLapseExceptions.reasonCode} IS NULL THEN NULL ELSE ${LAPSE_EXCEPTION_ERASED_REASON_CODE} END`,
+    })
+    .where(eq(claimLapseExceptions.deceasedMemberId, memberId));
 
   // ── ⭐ Story 6.22f (H3, AC10) — the RE-FILE CONFIRMATIONS' notes, keyed on the REPORTED member: the District Admin's note on letting one
   // new claim through after the member was found alive, and any helpline note on the same death → sentinel (the column is NOT NULL). The

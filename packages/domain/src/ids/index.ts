@@ -873,6 +873,14 @@ export type ClaimMembershipCheckId = Brand<'ClaimMembershipCheckId'>;
 export const claimMembershipCheckId = uuidBrand('ClaimMembershipCheckId');
 
 /**
+ * Per-row address of one trustee's decision on a lapse (`claim_lapse_exceptions.exception_id` — Story 6.39c, DL8). Producer-supplied: the
+ * page mints it when the form opens, so a repeat of the same request answers with the first result.
+ */
+export type ClaimLapseExceptionId = Brand<'ClaimLapseExceptionId'>;
+/** Smart constructor: validates UUID shape, returns a branded `ClaimLapseExceptionId`. */
+export const claimLapseExceptionId = uuidBrand('ClaimLapseExceptionId');
+
+/**
  * Per-row address of one bank-date record (`claim_fee_bank_dates.record_id` — Story 6.39a, DL1): the finance officer's
  * record of the date the Trust's own bank statement shows a claim's joining fee arrived, matched to the joining payment
  * by its reference. At most one live per claim.

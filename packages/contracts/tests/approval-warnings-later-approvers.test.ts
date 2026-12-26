@@ -285,6 +285,7 @@ describe('the read DTOs carry the block (EA7, RD11, RD20) — every field REQUIR
       },
       late_warning_awaiting_reason: false,
       recheck_after_finding: false,
+      lapse_recheck: false, // Story 6.39c (DL8a)
       late_warning_uncovered_count: 0,
     };
     ok(ClaimUnderCorrectionItem.safeParse(fullItem));

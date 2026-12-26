@@ -712,6 +712,15 @@ export type AuthAuditEventType =
   | 'admin_claim.membership_checked'
   | 'admin_claim.membership_check_rejected'
   | 'admin_claim.membership_check_read'
+  // ── Story 6.39c (DL11a) — one trustee's decision about a lapsed membership. ids, the outcome and refusal codes ONLY (⛔ the reason CODE — it can be a fact about
+  // a person's health, and this log is never scrubbed; ⛔ the reasons, ⛔ the proof note, ⛔ a name, a number or a date), with a `claim:<uuid>` resourceLocator.
+  //   lapse_exception_read — a case was opened: names, both dates and the earlier reasons were shown. ⛔ A line for the list (it shows none of them).
+  //   lapse_exception_contact_read — the claimant's number was shown.
+  //   lapse_exception_decided / lapse_exception_rejected — the decision, or its refusal with the reason code.
+  | 'admin_claim.lapse_exception_read'
+  | 'admin_claim.lapse_exception_contact_read'
+  | 'admin_claim.lapse_exception_decided'
+  | 'admin_claim.lapse_exception_rejected'
   // ── Story 6.39a (DL12) — the finance officer's bank date for a joining fee recorded after the death. ids, the reason code
   // and refusal codes ONLY (⛔ the bank date, ⛔ the typed statement reference, ⛔ the note, ⛔ a name — N6), with a
   // `claim:<uuid>` resourceLocator. ⛔ Read audit for the list (it shows ⛔ Tier-1).

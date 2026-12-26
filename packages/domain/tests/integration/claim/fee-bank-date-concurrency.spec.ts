@@ -24,7 +24,7 @@ import { istDateOf } from '../../../src/cycle-calendar/holiday-resolver.js';
 import { bindScopedDb, setPariwarScope } from '../../../src/db.js';
 import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import type { ClaimId } from '../../../src/ids/index.js';
-import { seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedMember } from '../_helpers.js';
+import { NOT_LAPSED, seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedMember } from '../_helpers.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
@@ -214,6 +214,7 @@ describe.skipIf(!hasDatabase)('Story 6.39a — bank date two-connection concurre
     feeOutcome,
     // Story 6.39b — the member's real wait; the outcome fits the fee (N5: a blocking fee is within the wait).
     joiningWait: { outcome: feeOutcome === 'after_death' ? ('within_wait' as const) : ('wait_completed' as const), lengthDays: 15, lockInEnteredEventId: ready.lockInEventId },
+    lapse: NOT_LAPSED, // Story 6.39c
     identityOutcome: 'confirmed' as const,
     identityReason: null,
     noteCiphertext: null,

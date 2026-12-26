@@ -227,9 +227,9 @@ export function feeBankDateWorld(ctx: WorldCtx) {
     const { rows } = await td.pool.query<{ check_id: string }>(
       `INSERT INTO claim_membership_checks (claim_case_id, pariwar_id, deceased_member_id, death_certificate_review_id, fee_receipt_id,
          fee_outcome, fee_date_source, fee_bank_date_id, identity_required, identity_outcome, decided_by_actor_id, decided_by_display, decided_at,
-         joining_wait_outcome, joining_wait_days, lock_in_entered_event_id)
+         joining_wait_outcome, joining_wait_days, lock_in_entered_event_id, lapse_outcome)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, 'not_required', $9, 'Anita (District Admin)', $10, $11,
-               CASE WHEN $11::text IS NULL THEN NULL ELSE 15 END, CASE WHEN $11::text IS NULL THEN NULL ELSE gen_random_uuid() END)
+               CASE WHEN $11::text IS NULL THEN NULL ELSE 15 END, CASE WHEN $11::text IS NULL THEN NULL ELSE gen_random_uuid() END, 'not_lapsed')
        RETURNING check_id`,
       [
         w.claimCaseId, w.pariwarId, w.memberId, rid, w.receiptId,

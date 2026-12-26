@@ -39,6 +39,14 @@ export const MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES = ['wait_completed', 'within
 export const MembershipCheckJoiningWaitOutcome = z.enum(MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES);
 export type MembershipCheckJoiningWaitOutcome = z.output<typeof MembershipCheckJoiningWaitOutcome>;
 
+/**
+ * ⭐ Story 6.39c (DL2) — the lapse half's result: had the membership lapsed on the day of death, and did the death come within 90 days of the lapse
+ * (day 90 included)? Computed by the server; ⛔ a request field.
+ */
+export const MEMBERSHIP_CHECK_LAPSE_OUTCOMES = ['not_lapsed', 'lapsed_within_90_days', 'lapsed_over_90_days'] as const;
+export const MembershipCheckLapseOutcome = z.enum(MEMBERSHIP_CHECK_LAPSE_OUTCOMES);
+export type MembershipCheckLapseOutcome = z.output<typeof MembershipCheckLapseOutcome>;
+
 /** The identity half's result — `not_required` iff the identity was already checked. */
 export const MEMBERSHIP_CHECK_IDENTITY_OUTCOMES = ['not_required', 'confirmed', 'not_confirmed'] as const;
 export const MembershipCheckIdentityOutcome = z.enum(MEMBERSHIP_CHECK_IDENTITY_OUTCOMES);
@@ -67,6 +75,9 @@ export const MEMBERSHIP_CHECK_WAIT_REASONS = [
   // ⭐ Story 6.39b (DL6) — a check recorded before the joining wait was checked; a death within the joining wait.
   'wait_not_checked',
   'within_joining_wait',
+  // ⭐ Story 6.39c (DL4) — a check recorded before lapses were checked; a membership that had lapsed before the death.
+  'lapse_not_checked',
+  'lapsed_before_death',
   'identity_not_confirmed',
 ] as const;
 export const MembershipCheckWaitReason = z.enum(MEMBERSHIP_CHECK_WAIT_REASONS);
@@ -83,6 +94,8 @@ export const MEMBERSHIP_CHECK_REQUIRED_CODE_SUFFIX = '.membership_check_required
 export const FEE_PAID_AFTER_DEATH_NOT_SHOWN_CODE_SUFFIX = '.fee_paid_after_death_not_shown';
 /** ⭐ Story 6.39b (DL8) — the twin guard's 409 suffix, for the reason `died_within_joining_wait`. */
 export const DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_CODE_SUFFIX = '.died_within_joining_wait_not_shown';
+/** ⭐ Story 6.39c (DL6) — the third guard's 409 suffix, for the reason `lapsed_before_death`. */
+export const LAPSED_BEFORE_DEATH_NOT_SHOWN_CODE_SUFFIX = '.lapsed_before_death_not_shown';
 
 /** How the deceased's identity record stands — plaintext, ⛔ a name. */
 export const MEMBERSHIP_CHECK_KYC_ROUTES = [
@@ -134,6 +147,8 @@ export const MembershipCheckWriteResponse = z
     fee_outcome: MembershipCheckFeeOutcome,
     /** ⭐ Story 6.39b (DL7) — the joining-wait half the server computed and recorded. */
     joining_wait_outcome: MembershipCheckJoiningWaitOutcome,
+    /** ⭐ Story 6.39c — the lapse half the server computed and recorded. */
+    lapse_outcome: MembershipCheckLapseOutcome.nullable(),
     identity_required: z.boolean(),
     identity_outcome: MembershipCheckIdentityOutcome,
     identity_reason: MembershipCheckIdentityReason.nullable(),
@@ -150,6 +165,8 @@ export const MembershipCheckLiveCheck = z
     fee_outcome: MembershipCheckFeeOutcome,
     /** ⭐ Story 6.39b (DL7) — `null` for a check recorded before the joining wait was checked (the gate: `wait_not_checked`). */
     joining_wait_outcome: MembershipCheckJoiningWaitOutcome.nullable(),
+    /** ⭐ Story 6.39c — `null` for a check recorded before lapses were checked (the gate: `lapse_not_checked`). */
+    lapse_outcome: MembershipCheckLapseOutcome.nullable(),
     identity_required: z.boolean(),
     identity_outcome: MembershipCheckIdentityOutcome,
     identity_reason: MembershipCheckIdentityReason.nullable(),
@@ -243,6 +260,23 @@ export const MembershipCheckPreviewResponse = z
      * `joining_wait_outcome` is `null`. The console's wait note keys on THIS, ⛔ on the outcome (TR11).
      */
     wait_blocks_approval: z.boolean().nullable(),
+    /**
+     * ⭐ Story 6.39c (AC2) — the LAPSE. `null` while there is no readable date of death to ask about. `false` — the member's record cannot answer: the
+     * check cannot be recorded (the POST answers 409 `membership_check.lapse_unreadable`) — tell the Super Admin.
+     */
+    lapse_found: z.boolean().nullable(),
+    lapse_outcome: MembershipCheckLapseOutcome.nullable(),
+    /** The day of the lapse, Indian calendar — set iff the membership had lapsed. Staff-only. */
+    lapsed_on: DateShape.nullable(),
+    /** Whole days from the lapse to the death (≥ 1) — set iff the membership had lapsed. */
+    days_from_lapse_to_death: z.number().int().positive().nullable(),
+    /**
+     * Does the LAPSE — ⛔ the fee, ⛔ the wait — stop the drive? SERVER-computed, the gate's order: lapsed, neither of them already blocks, and no trustee's
+     * exception stands for this lapse. `null` iff `lapse_outcome` is `null`.
+     */
+    lapse_blocks_approval: z.boolean().nullable(),
+    /** The day a trustee allowed an exception for THIS lapse — `null` unless one stands and the death was within 90 days. */
+    lapse_exception_allowed_on: DateShape.nullable(),
     /** Must the staff member judge the identity? */
     identity_required: z.boolean(),
     kyc_route: MembershipCheckKycRoute,
@@ -287,6 +321,23 @@ export const MembershipCheckPreviewResponse = z
     }
     if (v.joining_wait_outcome === 'within_wait' && !v.fee_blocks_approval && v.wait_blocks_approval !== true) {
       issue('wait_blocks_approval', 'a death within the wait that the fee does not block is blocked by the wait');
+    }
+    // ⭐ Story 6.39c (AC2) — the lapse's fields, as `getPreview` builds them.
+    const lapsed = v.lapse_outcome === 'lapsed_within_90_days' || v.lapse_outcome === 'lapsed_over_90_days';
+    if ((v.lapse_found === null) !== (v.date_of_death === null)) issue('lapse_found', 'the lapse is asked about exactly when there is a date of death');
+    if ((v.lapse_found === true) !== (v.lapse_outcome !== null)) issue('lapse_outcome', 'a lapse half that was read has an outcome, and only then');
+    if (lapsed !== (v.lapsed_on !== null)) issue('lapsed_on', 'a lapse names its day, and nothing else does');
+    if (lapsed !== (v.days_from_lapse_to_death !== null)) issue('days_from_lapse_to_death', 'a lapse names the days to the death, and nothing else does');
+    if (v.days_from_lapse_to_death !== null && lapsed && (v.days_from_lapse_to_death <= 90) !== (v.lapse_outcome === 'lapsed_within_90_days')) {
+      issue('days_from_lapse_to_death', 'the days and the 90-day outcome agree');
+    }
+    if (v.lapse_exception_allowed_on !== null && v.lapse_outcome !== 'lapsed_within_90_days') {
+      issue('lapse_exception_allowed_on', 'an exception stands only for a death within 90 days of the lapse');
+    }
+    const lapseBlocks =
+      v.lapse_outcome === null ? null : lapsed && !v.fee_blocks_approval && v.wait_blocks_approval !== true && v.lapse_exception_allowed_on === null;
+    if (v.lapse_blocks_approval !== lapseBlocks) {
+      issue('lapse_blocks_approval', 'the lapse blocks exactly when it is one, nothing before it blocks, and no exception stands');
     }
   });
 export type MembershipCheckPreviewResponse = z.output<typeof MembershipCheckPreviewResponse>;

@@ -102,7 +102,9 @@ import { correctionRunDay, istDateOf, isCorrectionRunExpired } from './correctio
 import type { ClaimEventActor } from './events.js';
 import { assertClaimApprovable, readNomineeNameCheckApprovalState } from './nominee-name-check.js';
 import { projectClaimState } from './project.js';
-import { TRUSTEE_VOTABLE_STATES, resolveClaimCorrectionState } from './state-trustee-decision-persist.js';
+import { assertLapseDecidedBeforeRefusal } from './lapse-exception-read.js';
+import { GENERAL_DENIAL_REASON_CODES } from './membership-check-approval.js';
+import { TRUSTEE_VOTABLE_STATES, resolveClaimCorrectionState, retireVoteAfterReversal } from './state-trustee-decision-persist.js';
 import { isTrusteeReasonCodeValidForOutcome, type StateTrusteeReasonCode } from './state-trustee-decision.js';
 import { hasLiveRoutedRow } from './r9-routing.js';
 
@@ -633,6 +635,8 @@ async function insertDecisionRow(
   outcome: 'approved' | 'denied',
   reasonCode: StateTrusteeReasonCode | null,
 ): Promise<string> {
+  // ⭐ Story 6.39c (F14) — a claim back from a won appeal still carries the vote that refused it.
+  await retireVoteAfterReversal(input.db, input.pariwarId, input.claimRow);
   try {
     const [row] = await input.db
       .insert(claimStateTrusteeDecisions)
@@ -1289,7 +1293,8 @@ export function isClosureReasonValidFor(decision: ClosureSuperAdminDecision, rea
  * other acts — `r9_panel_denied` (a panel VOTE's outcome), `concealment_upheld` (needs the live concealment signal
  * the vote resolves — ⛔ this surface's) and ⭐ Story 6.39's `fee_paid_after_death` (the FINAL VOTE's reason, accepted
  * there only while the live membership check says so — ⛔ this surface's: DL9 (b), DL12) — and ⭐ Story 6.39b's
- * `died_within_joining_wait`, for the same reason (DL8; TR17: the exclusion list ADMITS a new deny-only code by default).
+ * `died_within_joining_wait`, for the same reason (DL8; TR17: the exclusion list ADMITS a new deny-only code by default) — and ⭐ Story
+ * 6.39c's `lapsed_before_death` (DL6). The general reasons stay open here: this act has no other way out (DL9a holds them for the trustee instead).
  * Pure.
  */
 export function isSuperAdminRefusalReasonCode(code: string): code is StateTrusteeReasonCode {
@@ -1298,6 +1303,7 @@ export function isSuperAdminRefusalReasonCode(code: string): code is StateTruste
     code !== 'concealment_upheld' &&
     code !== 'fee_paid_after_death' &&
     code !== 'died_within_joining_wait' &&
+    code !== 'lapsed_before_death' &&
     isTrusteeReasonCodeValidForOutcome('denied', code as StateTrusteeReasonCode)
   );
 }
@@ -1410,6 +1416,10 @@ export async function decideEscalatedClosure(
   }
 
   if (input.decision === 'refuse') {
+    // ⭐ Story 6.39c (DL9a) — with the family's appeal spent, a GENERAL reason waits for the trustee; another specific reason is never held.
+    if ((GENERAL_DENIAL_REASON_CODES as readonly string[]).includes(input.refusalReasonCode)) {
+      await assertLapseDecidedBeforeRefusal(db, input.pariwarId, claimRow);
+    }
     const chain = await writeRefusalChain(chainInput, input.refusalReasonCode as StateTrusteeReasonCode);
     const endedRun = await endOpenRunDecided(chainInput, chase);
     const [closure] = await db

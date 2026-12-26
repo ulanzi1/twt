@@ -54,6 +54,7 @@ import {
   DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_MESSAGE,
   FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE,
   membershipCheckRequiredMessage,
+  translateLapseGuard,
 } from './membership-check-required-message.js';
 import { DEATH_ALREADY_FINALLY_APPROVED_MESSAGE } from './death-already-finally-approved-message.js';
 import { suspicionAppealPendingMessage } from './suspicion-appeal-pending-message.js';
@@ -129,6 +130,8 @@ function translateDecisionError(err: unknown): never {
   if (err instanceof claim.WithinJoiningWaitNotShownError) {
     throw new ConflictError(DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_MESSAGE, 'verifier_decision.died_within_joining_wait_not_shown');
   }
+  // ⭐ Story 6.39c (DL6) — the lapse's guards on the District Admin's denial and its revision.
+  translateLapseGuard(err, 'verifier_decision');
   // ⭐ Story 6.26a (GI11) — the claim WAITS for its ground inspection (`-263` FQ9 A) — ⛔ never a 500, ⛔ never a denial.
   if (err instanceof claim.GroundInspectionRequiredError) {
     throw new ConflictError(groundInspectionRequiredMessage(err.reason), 'verifier_decision.ground_inspection_required', {

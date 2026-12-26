@@ -149,6 +149,14 @@ export const FRAUD_REGISTER_BAN_FIELD_CLASS = 'fraud_register_ban';
 export const CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS = 'claim_membership_check';
 
 /**
+ * ⭐ NEW (Story 6.39c, DL11 / DL11a) — a trustee's decision on a lapse: their written reasons and the note of the proof seen
+ * (`claim_lapse_exceptions.exception_reasons_ciphertext`, `.exception_proof_ciphertext`). Keys on the claim's REAL `pariwarId`; matches
+ * `piiColumn(1, CLAIM_LAPSE_EXCEPTION_FIELD_CLASS)`. Declared ONCE here — the API's handlers (through `apps/api/src/context.ts`'s
+ * re-export) and `anonymizeMember`'s scrub both bind it. ⛔ Never re-declare it.
+ */
+export const CLAIM_LAPSE_EXCEPTION_FIELD_CLASS = 'claim_lapse_exception';
+
+/**
  * ⭐ NEW (Story 6.39a, DL1) — the bank-date record's Tier-1 field class: the finance officer's REQUIRED note (which
  * statement, which line, what was seen — `claim_fee_bank_dates.note_ciphertext`). Keys on the claim's REAL `pariwarId`;
  * matches `piiColumn(1, CLAIM_FEE_BANK_DATE_FIELD_CLASS)`. Declared ONCE here — the API's handlers (through

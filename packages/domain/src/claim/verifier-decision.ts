@@ -55,6 +55,9 @@ export const VERIFIER_REASON_CODES = [
   // Admin ENDS the claim with this dedicated code. `denied` ONLY, and accepted ONLY while the gate answers
   // `within_joining_wait` (`assertWithinJoiningWaitShown`). Migration 0225 adds the pgEnum value.
   'died_within_joining_wait',
+  // ⭐ Story 6.39c (DL6, `2026-12-25-644` F1 A) — the membership had LAPSED before the death. `denied` ONLY, and accepted ONLY while the gate answers
+  // `lapsed_before_death` (`assertLapsedBeforeDeathShown`). Migration 0258 adds the pgEnum value.
+  'lapsed_before_death',
   // Escalate family.
   'r9_routed_to_voting', // routed to State-Trustee voting/discretion → escalate
   // Any-outcome escape hatch (mandatory free-text rationale).
@@ -80,6 +83,7 @@ export const REASON_CODE_OUTCOME_COMPAT: Readonly<
   post_death_nominee_change: ['denied'],
   fee_paid_after_death: ['denied'],
   died_within_joining_wait: ['denied'],
+  lapsed_before_death: ['denied'],
   r9_routed_to_voting: ['escalated'],
   other: ['approved', 'denied', 'escalated'],
 };

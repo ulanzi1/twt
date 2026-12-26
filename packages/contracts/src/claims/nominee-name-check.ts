@@ -443,6 +443,8 @@ export const ClaimUnderCorrectionItem = z
     late_warning_awaiting_reason: z.boolean(),
     /** ⭐ Story 6.22c (AC7) — a nominee was found to have taken part: both accounts must be checked again. */
     recheck_after_finding: z.boolean(),
+    /** ⭐ Story 6.39c (DL8a) — a trustee asked for a new membership check: the dates may be wrong. */
+    lapse_recheck: z.boolean(),
     /**
      * How many current keys no District Admin reason covers. ⭐ `null` = COULD ⛔ NOT BE COUNTED: the late arm failed
      * (`late_warnings_unavailable`) and only the cheap candidate test kept the row — it MAY wait (code review round 2,

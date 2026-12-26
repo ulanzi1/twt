@@ -38,12 +38,18 @@ import {
   type MembershipCheckIdentityOutcome,
   type MembershipCheckIdentityReason,
   type MembershipCheckJoiningWaitOutcome,
+  type MembershipCheckLapseOutcome,
   claimMembershipChecks,
 } from '../schema/claim_membership_checks.js';
 import { LockInEnteredPayloadSchema } from '../member/events.js';
 import { eventsLog } from '../schema/events_log.js';
 import { vyawasthaShulkReceipts } from '../schema/vyawastha_shulk_receipts.js';
-import { DIED_WITHIN_JOINING_WAIT_REASON_CODE, FEE_PAID_AFTER_DEATH_REASON_CODE } from './membership-check-approval.js';
+import {
+  DIED_WITHIN_JOINING_WAIT_REASON_CODE,
+  FEE_PAID_AFTER_DEATH_REASON_CODE,
+  type GENERAL_DENIAL_REASON_CODES,
+  LAPSED_BEFORE_DEATH_REASON_CODE,
+} from './membership-check-approval.js';
 
 /**
  * The joining receipt, as the comparison needs it. `paidAt` is the SERVER instant of the member's self-attest.
@@ -220,6 +226,8 @@ export interface LiveMembershipCheckView {
   readonly feeOutcome: MembershipCheckFeeOutcome;
   /** ⭐ Story 6.39b — the joining-wait half; `null` on a check recorded before 6.39b. */
   readonly joiningWaitOutcome: MembershipCheckJoiningWaitOutcome | null;
+  /** ⭐ Story 6.39c — the lapse half; `null` on a check recorded before 6.39c. */
+  readonly lapseOutcome: MembershipCheckLapseOutcome | null;
   readonly identityRequired: boolean;
   readonly identityOutcome: MembershipCheckIdentityOutcome;
   readonly identityReason: MembershipCheckIdentityReason | null;
@@ -240,6 +248,7 @@ export async function getLiveMembershipCheck(
       deathCertificateReviewId: claimMembershipChecks.deathCertificateReviewId,
       feeOutcome: claimMembershipChecks.feeOutcome,
       joiningWaitOutcome: claimMembershipChecks.joiningWaitOutcome,
+      lapseOutcome: claimMembershipChecks.lapseOutcome,
       identityRequired: claimMembershipChecks.identityRequired,
       identityOutcome: claimMembershipChecks.identityOutcome,
       identityReason: claimMembershipChecks.identityReason,
@@ -258,42 +267,53 @@ export async function getLiveMembershipCheck(
   return row ? { ...row, hasNote: row.hasNote === true } : null;
 }
 
-/** ⭐ Story 6.39b (DL9) — the two deny reasons a family is TOLD about (each in its own words, ⛔ the code). */
-export type StandingMembershipRefusalReason = typeof FEE_PAID_AFTER_DEATH_REASON_CODE | typeof DIED_WITHIN_JOINING_WAIT_REASON_CODE;
+/** ⭐ Story 6.39b (DL9), 6.39c (DL6) — the deny reasons a family is TOLD about (each in its own words, ⛔ the code). */
+export type StandingMembershipRefusalReason =
+  | typeof FEE_PAID_AFTER_DEATH_REASON_CODE
+  | typeof DIED_WITHIN_JOINING_WAIT_REASON_CODE
+  | typeof LAPSED_BEFORE_DEATH_REASON_CODE;
 
-export interface StandingMembershipRefusal {
-  readonly reason: StandingMembershipRefusalReason;
-}
+export type StandingMembershipRefusal =
+  | { readonly reason: typeof FEE_PAID_AFTER_DEATH_REASON_CODE | typeof DIED_WITHIN_JOINING_WAIT_REASON_CODE }
+  | {
+      readonly reason: typeof LAPSED_BEFORE_DEATH_REASON_CODE;
+      /**
+       * ⭐ Story 6.39c (AC9) — did the live membership check put the death within 90 days of the lapse? The family's line says whether a reason outside the
+       * member's control can still matter (`2026-12-26-656` W1 B). `false` when the check cannot say.
+       */
+      readonly lapsedWithin90Days: boolean;
+    };
+
+/** ⭐ Story 6.39c (DL7) — which refusal STANDS on a claim, as far as a lapse is concerned: a membership reason, the R9 panel's, or a general one. */
+export type StandingRefusal =
+  | ({ readonly kind: 'membership' } & StandingMembershipRefusal)
+  | { readonly kind: 'r9_panel' }
+  | { readonly kind: 'general'; readonly reason: (typeof GENERAL_DENIAL_REASON_CODES)[number] };
 
 /**
- * ⭐ `2026-11-21-473` Q3 B (built `-474` item 4) and ⭐ Story 6.39b (`2026-11-28-527` Q3 A; DL9 — GENERALISED from
- * the former boolean read of the fee reason alone, ⛔ a second read) — does the claim's refusal STAND on one of the two membership
- * reasons, and which? Feeds the family's appeal card: `fee_paid_after_death` ⇒ the door's general reason (*"the person was
- * not a member of the Trust when they died"*); `died_within_joining_wait` ⇒ the joining-wait line (the Panel's words, ⛔ a
- * number — `2026-12-01-536` Q1 B). ⛔ The reason code itself never leaves the server. A reason is returned iff:
- *   · the claim is `denied`, AND
- *   · the transition that MADE it `denied` (the stream's latest event into `denied` from another state — ⛔ an identity
+ * ⭐ THE ONE "which denial stands" walk (`-474` item 4; 6.39b DL9; widened by ⭐ Story 6.39c Task 4.3 — ⛔ a second copy). The refusal is the one that made the
+ * claim `denied`:
+ *   · the transition that MADE it `denied` is the stream's latest event into `denied` from another state — ⛔ an identity
  *     annotation such as a revise or `claim.denied_no_appeal`, ⛔ an appeal's `upheld` review, which upholds the denial
- *     it reviewed) was the P1 verifier's denial (`claim.verifier_denied`)
- *     whose LIVE verifier decision is `denied` with that reason, OR the final vote's (`claim.state_trustee_denied`)
- *     whose LIVE `frozen_vote` decision is `denied` with that reason (DL9 / 6.39b DL8 give each reason to BOTH
- *     vocabularies). On the trustee side ONLY the final vote can carry either: the escalation resolution refuses both, the
- *     correction-closure chains write their own codes (both are excluded there), and R9's denial is always
- *     `r9_panel_denied` — hence `phase = 'frozen_vote'`.
+ *     it reviewed;
+ *   · `claim.verifier_denied` ⇒ the P1 verifier's LIVE denied decision; ⭐ 6.39c — or, when there is none, the ESCALATION's (its denial emits the same event,
+ *     supersedes the escalated verifier row and writes ⛔ new one: the reason is on the trustee row, phase `escalation_resolution`);
+ *   · `claim.state_trustee_denied` ⇒ the final vote's LIVE `frozen_vote` denied decision (the Super Admin's closure refusal writes one too);
+ *   · ⭐ 6.39c — `claim.r9_outcome` ⇒ the R9 panel's (its row always says `r9_panel_denied`).
  *   Keying on the denial that produced the CURRENT state is what `-474` item 4's "its LIVE denial" means: an allowed
  *   appeal leaves the old decision row live (the RF1 / F3 precedent), so a LATER denial for another reason ⛔ inherits
- *   its words — and a genuine refusal by the final vote AFTER a reversal is ⛔ blanked (code review 2026-11-21). An
- *   escalation's denial also emits `claim.verifier_denied`, but `resolveEscalation` supersedes the escalated verifier row
- *   and writes ⛔ new one, so there is ⛔ live verifier decision to match (and both reasons are refused there anyway).
- * ONE statement (⛔ a second read or walk).
- * RLS-scoped with the explicit `pariwar_id` predicate on every table. ⛔ No ciphertext.
+ *   its words — and a genuine refusal by the final vote AFTER a reversal is ⛔ blanked (code review 2026-11-21).
+ * `null` — the refusal gives another specific reason, or the claim is not refused. Asked of a `denied` claim; with `whileUnderAppeal`, of one in an appeal stage
+ * too (the refusal being appealed). ONE statement. RLS-scoped with the explicit `pariwar_id` predicate on every table. ⛔ No ciphertext.
  */
-export async function readStandingMembershipRefusal(
+export async function readStandingRefusal(
   db: Db,
   pariwarId: PariwarId,
   claimCaseId: ClaimId,
-): Promise<StandingMembershipRefusal | null> {
-  const result = await db.execute<{ reason: string | null }>(sql`
+  opts: { readonly whileUnderAppeal?: boolean } = {},
+): Promise<StandingRefusal | null> {
+  const states = opts.whileUnderAppeal === true ? ['denied', 'appeal_stage_1', 'appeal_stage_2', 'appeal_stage_3'] : ['denied'];
+  const result = await db.execute<{ reason: string | null; lapse_outcome: string | null }>(sql`
     WITH fr_denial AS (
       -- The transition that made the claim denied: the latest event into denied from another state. An appeal
       -- review (claim.appeal_stageN_reviewed, decision upheld) also lands in denied, but it UPHOLDS the denial
@@ -310,14 +330,20 @@ export async function readStandingMembershipRefusal(
     )
     SELECT
       CASE (SELECT event_type FROM fr_denial)
-        WHEN 'claim.verifier_denied' THEN (
+        WHEN 'claim.verifier_denied' THEN COALESCE((
           SELECT fr_v.reason_code::text FROM claim_verifier_decisions fr_v
            WHERE fr_v.pariwar_id = fr_c.pariwar_id
              AND fr_v.claim_case_id = fr_c.claim_case_id
              AND fr_v.superseded_at IS NULL
              AND fr_v.outcome = 'denied'
-             AND fr_v.reason_code::text IN (${FEE_PAID_AFTER_DEATH_REASON_CODE}, ${DIED_WITHIN_JOINING_WAIT_REASON_CODE})
-           LIMIT 1)
+           LIMIT 1), (
+          SELECT fr_x.reason_code::text FROM claim_state_trustee_decisions fr_x
+           WHERE fr_x.pariwar_id = fr_c.pariwar_id
+             AND fr_x.claim_case_id = fr_c.claim_case_id
+             AND fr_x.superseded_at IS NULL
+             AND fr_x.phase = 'escalation_resolution'
+             AND fr_x.outcome = 'denied'
+           LIMIT 1))
         WHEN 'claim.state_trustee_denied' THEN (
           SELECT fr_t.reason_code::text FROM claim_state_trustee_decisions fr_t
            WHERE fr_t.pariwar_id = fr_c.pariwar_id
@@ -325,17 +351,51 @@ export async function readStandingMembershipRefusal(
              AND fr_t.superseded_at IS NULL
              AND fr_t.phase = 'frozen_vote'
              AND fr_t.outcome = 'denied'
-             AND fr_t.reason_code::text IN (${FEE_PAID_AFTER_DEATH_REASON_CODE}, ${DIED_WITHIN_JOINING_WAIT_REASON_CODE})
            LIMIT 1)
-      END AS reason
+        WHEN 'claim.r9_outcome' THEN 'r9_panel_denied'
+      END AS reason,
+      (SELECT fr_m.lapse_outcome FROM claim_membership_checks fr_m
+        WHERE fr_m.pariwar_id = fr_c.pariwar_id
+          AND fr_m.claim_case_id = fr_c.claim_case_id
+          AND fr_m.superseded_at IS NULL) AS lapse_outcome
       FROM claims fr_c
      WHERE fr_c.pariwar_id = ${pariwarId}::uuid
        AND fr_c.claim_case_id = ${claimCaseId}::uuid
-       AND fr_c.current_state = 'denied'
+       AND fr_c.current_state IN (${sql.join(states.map((s) => sql`${s}`), sql`, `)})
   `);
   const row = result.rows?.[0];
-  if (!row) return null;
-  if (row.reason === FEE_PAID_AFTER_DEATH_REASON_CODE) return { reason: FEE_PAID_AFTER_DEATH_REASON_CODE };
-  if (row.reason === DIED_WITHIN_JOINING_WAIT_REASON_CODE) return { reason: DIED_WITHIN_JOINING_WAIT_REASON_CODE };
-  return null;
+  switch (row?.reason) {
+    case FEE_PAID_AFTER_DEATH_REASON_CODE:
+    case DIED_WITHIN_JOINING_WAIT_REASON_CODE:
+      return { kind: 'membership', reason: row.reason };
+    case LAPSED_BEFORE_DEATH_REASON_CODE:
+      return { kind: 'membership', reason: row.reason, lapsedWithin90Days: row.lapse_outcome === 'lapsed_within_90_days' };
+    case 'r9_panel_denied':
+      return { kind: 'r9_panel' };
+    case 'other':
+    case 'standing_not_met':
+      return { kind: 'general', reason: row.reason };
+    default:
+      return null;
+  }
+}
+
+/**
+ * ⭐ `2026-11-21-473` Q3 B (built `-474` item 4) and ⭐ Story 6.39b (`2026-11-28-527` Q3 A; DL9) — does the claim's refusal STAND on one of the membership
+ * reasons, and which? Feeds the family's appeal card: `fee_paid_after_death` ⇒ the door's general reason (*"the person was
+ * not a member of the Trust when they died"*); `died_within_joining_wait` ⇒ the joining-wait line (the Panel's words, ⛔ a
+ * number — `2026-12-01-536` Q1 B); ⭐ Story 6.39c — `lapsed_before_death` ⇒ one of the two lapse lines (`2026-12-26-656` W1 B). ⛔ The reason code itself never
+ * leaves the server. `null` for every other refusal, the R9 panel's and the general reasons included: the family card keeps its plain line for those.
+ * It is {@link readStandingRefusal}, narrowed — ⛔ a second read or walk.
+ */
+export async function readStandingMembershipRefusal(
+  db: Db,
+  pariwarId: PariwarId,
+  claimCaseId: ClaimId,
+): Promise<StandingMembershipRefusal | null> {
+  const standing = await readStandingRefusal(db, pariwarId, claimCaseId);
+  if (standing?.kind !== 'membership') return null;
+  return standing.reason === LAPSED_BEFORE_DEATH_REASON_CODE
+    ? { reason: standing.reason, lapsedWithin90Days: standing.lapsedWithin90Days }
+    : { reason: standing.reason };
 }

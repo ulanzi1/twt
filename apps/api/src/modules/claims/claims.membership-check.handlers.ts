@@ -27,6 +27,9 @@
 // within the wait. The preview SHOWS the wait's length, last day and outcome; the POST recomputes them and refuses
 // `joining_wait_unreadable` when the length cannot be read (fail closed — N4); the writer re-asserts the length under the
 // lock. ⛔ A request field (N3); ⛔ a date in an audit line (N8).
+// ⭐ Story 6.39c (AC2, DL1) — the LAPSE: had the membership lapsed on the day of death, read from the member's recorded events and receipts
+// (`member.readLapseAtDeath`, asked with the accepted date this handler opens). The preview SHOWS the day of the lapse and the days between; the POST works
+// it out again and refuses `lapse_unreadable` when the record cannot answer. ⛔ A request field; ⛔ a date in the row, an event, a log or an audit line.
 // ⭐ EVERY refusal is audited `_rejected` with its reason code; the success and the read with ids and outcome codes
 // ONLY — ⛔ never either date, ⛔ never the note, ⛔ never a name (N7). Mutations audit AFTER the transaction closes.
 
@@ -49,14 +52,12 @@ import {
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
-import { decryptDeathCertificateReviewField } from './death-certificate-crypto.js';
+import { readDeathDate } from './claim-death-date.js';
 import { encryptMembershipCheckNote } from './membership-check-crypto.js';
 
 /** DL7 — the District Admin's membership-check key (minted in `2026-11-21-472`). Gates BOTH routes. */
 export const MEMBERSHIP_CHECK_KEY = 'claim.check_membership';
 
-type Log = FastifyRequest['log'];
-type Db = Parameters<typeof claimDomain.getClaimCase>[0];
 type RefusalReason = ConstructorParameters<typeof claimDomain.MembershipCheckRefusedError>[1];
 
 function scopeOf(request: FastifyRequest) {
@@ -93,6 +94,8 @@ const REFUSAL_MESSAGES: Record<RefusalReason, string> = {
   same_person: "You recorded the bank's date on this claim, so another person must record this check.",
   // Story 6.39b (DL10 item 6 — `2026-12-01-535` item 2, approved word for word).
   joining_wait_unreadable: "The member's joining wait could not be read. Please tell the Super Admin.",
+  // Story 6.39c (S10 — `2026-12-26-654` item 3, approved word for word).
+  lapse_unreadable: "The member's record of fees and lapses could not be read. Please tell the Super Admin.",
 };
 
 /** Map a refusal onto HTTP: `membership_check.<reason>` — 404 `not_found`, 400 `invalid_outcome`, else 409. */
@@ -134,36 +137,15 @@ function emitAuthAuditBestEffort(
   }
 }
 
-/** The accepted certificate's date of death, as this handler can use it. */
-type DeathDate =
-  | { readonly state: 'none' }
-  | { readonly state: 'readable'; readonly reviewId: string; readonly date: string }
-  | { readonly state: 'unreadable' | 'anonymized'; readonly reviewId: string };
+/** ⭐ Story 6.39c (DL2) — the reader's answer as the check's outcome code; `null` ⇒ the record cannot answer. */
+function lapseOutcomeOf(lapse: memberDomain.LapseAtDeath): 'not_lapsed' | 'lapsed_within_90_days' | 'lapsed_over_90_days' | null {
+  if (lapse.kind === 'unreadable') return null;
+  if (lapse.kind === 'not_lapsed') return 'not_lapsed';
+  return lapse.within90Days ? 'lapsed_within_90_days' : 'lapsed_over_90_days';
+}
 
 export function createMembershipCheckHandlers(deps: AppDeps) {
   const enc = deps.encryption;
-
-  /**
-   * Open the CURRENT accepted certificate's date of death. `none` while there is no accepted review; `anonymized` for
-   * the RTBF sentinel (it DECRYPTS cleanly — it must be named, or it would be compared as a date); `unreadable` for a
-   * failed / empty decrypt or a value that is not a real calendar date. ⛔ The date is never logged.
-   */
-  async function readDeathDate(db: Db, pariwarId: ids.PariwarId, claimCaseId: ids.ClaimId, p: string, log: Log): Promise<DeathDate> {
-    const accepted = await claimDomain.getCurrentAcceptedDeathCertificate(db, pariwarId, claimCaseId);
-    if (!accepted) return { state: 'none' };
-    const reviewId = accepted.reviewId as string;
-    let value: string;
-    try {
-      value = await decryptDeathCertificateReviewField(accepted.acceptedDateCiphertext, p, enc);
-    } catch (err) {
-      // ⚠ The class name only — ⛔ never the ciphertext or a fragment of a decrypt.
-      log.warn({ err: err instanceof Error ? err.name : 'unknown', claimCaseId }, 'membership-check: accepted certificate date unreadable');
-      return { state: 'unreadable', reviewId };
-    }
-    if (value === memberDomain.ANONYMIZED_SENTINEL) return { state: 'anonymized', reviewId };
-    if (value === '' || !cycleCalendar.isRealCalendarDate(value)) return { state: 'unreadable', reviewId };
-    return { state: 'readable', reviewId, date: value };
-  }
 
   return {
     /**
@@ -178,7 +160,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
       const claimRow = await claimDomain.getClaimCase(scopeTx.tx, pariwarId, cid);
       if (!claimRow) throw new NotFoundError('Claim not found', 'membership_check.not_found');
 
-      const deathDate = await readDeathDate(scopeTx.tx, pariwarId, cid, p, request.log);
+      const deathDate = await readDeathDate(scopeTx.tx, pariwarId, cid, enc, request.log);
       if (deathDate.state === 'unreadable' || deathDate.state === 'anonymized') {
         emitAuthAuditBestEffort(deps, request, 'admin_claim.membership_check_rejected', {
           actorId,
@@ -230,6 +212,16 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           ? claimDomain.compareDeathWithJoiningWait(comparedDate, wait.lengthDays, deathDate.date)
           : null;
 
+      // ⭐ Story 6.39c (AC2) — the lapse, asked only with a readable date of death. ⛔ A 409 on the GET for an unreadable record (the POST's).
+      const lapse = deathDate.state === 'readable' ? await memberDomain.readLapseAtDeath(scopeTx.client, pariwarId, claimRow.deceasedMemberId, deathDate.date) : null;
+      const lapseOutcome = lapse === null ? null : lapseOutcomeOf(lapse);
+      const lapsed = lapse?.kind === 'lapsed' ? lapse : null;
+      const counted =
+        lapsed?.within90Days === true
+          ? await claimDomain.readCountedLapseDecision(scopeTx.tx, pariwarId, claimRow.deceasedMemberId, lapsed.graceExpiredEventId)
+          : null;
+      const exceptionAllowedOn = counted?.decision === 'allowed' ? cycleCalendar.istDateOf(counted.decidedAt) : null;
+
       // ⭐ Records WHO opened the certificate's date on WHICH claim — ⛔ never the date, ⛔ never the fee's date.
       emitAuthAuditBestEffort(deps, request, 'admin_claim.membership_check_read', {
         actorId,
@@ -250,6 +242,9 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           joining_wait_outcome: waitOutcome,
           joining_wait_days: wait?.lengthDays ?? null,
           lock_in_entered_event_id: wait?.lockInEnteredEventId ?? null,
+          // Story 6.39c (Task 2.4) — the lapse's outcome and its event; ⛔ a date, ⛔ the days.
+          lapse_outcome: lapseOutcome,
+          grace_expired_event_id: lapsed?.graceExpiredEventId ?? null,
           live_check_id: live?.checkId ?? null,
         },
       });
@@ -281,6 +276,13 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
         joining_wait_outcome: waitOutcome,
         // The gate's order (N5): the wait blocks only what the fee does not already block.
         wait_blocks_approval: waitOutcome === null ? null : waitOutcome === 'within_wait' && !feeBlocks,
+        lapse_found: lapse === null ? null : lapse.kind !== 'unreadable',
+        lapse_outcome: lapseOutcome,
+        lapsed_on: lapsed?.lapsedOn ?? null,
+        days_from_lapse_to_death: lapsed?.daysFromLapseToDeath ?? null,
+        // The gate's order again: only what neither the fee nor the wait already blocks, and no trustee's exception lets through.
+        lapse_blocks_approval: lapseOutcome === null ? null : lapsed !== null && !feeBlocks && waitOutcome !== 'within_wait' && exceptionAllowedOn === null,
+        lapse_exception_allowed_on: exceptionAllowedOn,
         identity_required: claimDomain.isIdentityCheckRequired(kyc),
         kyc_route: claimDomain.membershipCheckKycRoute(kyc),
         // The district the route's permission check resolved — the deceased's latest posting (may be absent).
@@ -292,6 +294,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
               check_id: live.checkId,
               fee_outcome: live.feeOutcome,
               joining_wait_outcome: live.joiningWaitOutcome,
+              lapse_outcome: live.lapseOutcome,
               identity_required: live.identityRequired,
               identity_outcome: live.identityOutcome,
               identity_reason: live.identityReason,
@@ -345,7 +348,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           if (!claimDomain.isInMembershipCheckWindow(claimRow.currentState as string)) {
             throw refuse('window_closed', `the claim is '${claimRow.currentState as string}'`);
           }
-          const deathDate = await readDeathDate(scopeTx.tx, pariwarId, cid, p, request.log);
+          const deathDate = await readDeathDate(scopeTx.tx, pariwarId, cid, enc, request.log);
           if (deathDate.state === 'none') {
             throw refuse('certificate_not_accepted', 'the claim has no current accepted death certificate');
           }
@@ -364,6 +367,11 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           // ⭐ Story 6.39b (DL7, N4) — the member's joining wait: ⛔ readable length ⇒ the check cannot be recorded.
           const wait = await claimDomain.readJoiningWaitLength(scopeTx.tx, pariwarId, claimRow.deceasedMemberId, act.eventVersion);
           if (wait === null) throw refuse('joining_wait_unreadable', "the member's joining wait cannot be read (no readable lock-in record after the joining record)");
+
+          // ⭐ Story 6.39c (AC2) — had the membership lapsed on the day of death? ⛔ Readable record ⇒ the check cannot be recorded.
+          const lapse = await memberDomain.readLapseAtDeath(scopeTx.client, pariwarId, claimRow.deceasedMemberId, deathDate.date);
+          const lapseOutcome = lapseOutcomeOf(lapse);
+          if (lapseOutcome === null) throw refuse('lapse_unreadable', "the member's record cannot say whether the membership had lapsed on the day of death");
 
           // ⭐ Story 6.39a (DL6) — the bank-date record considered: still the one the staff member saw (a currency token).
           // ⛔ Story 3.17 — never for a member who joined without a payment (there is no payment to name, DL10).
@@ -397,6 +405,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
             computedAgainstFeeBankDateId: bankDate?.recordId ?? null,
             feeOutcome,
             joiningWait: { outcome: waitOutcome, lengthDays: wait.lengthDays, lockInEnteredEventId: wait.lockInEnteredEventId },
+            lapse: { outcome: lapseOutcome, graceExpiredEventId: lapse.kind === 'lapsed' ? lapse.graceExpiredEventId : null },
             identityOutcome: body.identity_outcome,
             identityReason,
             noteCiphertext: noteCt,
@@ -456,6 +465,9 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
           joining_wait_outcome: result.joiningWaitOutcome,
           joining_wait_days: result.joiningWaitDays,
           lock_in_entered_event_id: result.lockInEnteredEventId,
+          // Story 6.39c (Task 2.4) — the lapse's outcome and its event; ⛔ a date.
+          lapse_outcome: result.lapseOutcome,
+          grace_expired_event_id: result.graceExpiredEventId,
           // Story 6.39a (DL12) — which date the outcome came from (a code).
           fee_date_source: result.feeDateSource,
           fee_bank_date_id: result.feeBankDateId,
@@ -472,6 +484,7 @@ export function createMembershipCheckHandlers(deps: AppDeps) {
         death_certificate_review_id: result.deathCertificateReviewId,
         fee_outcome: result.feeOutcome,
         joining_wait_outcome: result.joiningWaitOutcome,
+        lapse_outcome: result.lapseOutcome,
         identity_required: result.identityRequired,
         identity_outcome: result.identityOutcome,
         identity_reason: result.identityReason,

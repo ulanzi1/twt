@@ -27,6 +27,7 @@ import type pg from 'pg';
 
 import { bindScopedDb, type Db } from '../db.js';
 import type { ClaimId, PariwarId, VerifierDecisionId } from '../ids/index.js';
+import { claimAppeals } from '../schema/claim_appeals.js';
 import { claims } from '../schema/claims.js';
 import {
   type ClaimVerifierDecisionRow,
@@ -42,14 +43,23 @@ import {
   readClaimApprovalWarnings,
 } from './approval-warnings.js';
 import { assertClaimContactRecorded } from './claim-contact-check.js';
-import { SuspicionReasonLockedError, WarningReasonUngroundedError } from './errors.js';
+import {
+  LapseReasonAfterAppealError,
+  LapseReasonRequiredError,
+  SuspicionReasonLockedError,
+  WarningReasonUngroundedError,
+} from './errors.js';
 import { intakeAdvisoryLockKey } from './icp-lock.js';
 import { POST_DEATH_NOMINEE_CHANGE_REASON_CODE } from './suspicion-refusal.js';
 import {
   DIED_WITHIN_JOINING_WAIT_REASON_CODE,
   FEE_PAID_AFTER_DEATH_REASON_CODE,
+  LAPSED_BEFORE_DEATH_REASON_CODE,
   assertFeePaidAfterDeathShown,
+  assertGeneralReasonHidesNoLapse,
+  assertLapsedBeforeDeathShown,
   assertWithinJoiningWaitShown,
+  membershipCheckApprovalState,
 } from './membership-check-approval.js';
 import { assertClaimApprovable } from './nominee-name-check.js';
 import { projectClaimState } from './project.js';
@@ -387,6 +397,11 @@ export async function adjudicateClaim(
   if (input.reasonCode === DIED_WITHIN_JOINING_WAIT_REASON_CODE) {
     await assertWithinJoiningWaitShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
   }
+  // ⭐ Story 6.39c (DL6) — the third: `lapsed_before_death` only while the gate answers it, and a GENERAL reason never in its place.
+  if (input.reasonCode === LAPSED_BEFORE_DEATH_REASON_CODE) {
+    await assertLapsedBeforeDeathShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
+  }
+  await assertGeneralReasonHidesNoLapse(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId, input);
 
   // (a) Enter review in the write path when still gathering signals (D-C) — approve/deny ONLY.
   if (claimRow.currentState === 'verification_in_progress') {
@@ -689,6 +704,24 @@ export async function reviseDecision(
   if (input.reasonCode === DIED_WITHIN_JOINING_WAIT_REASON_CODE) {
     await assertWithinJoiningWaitShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
   }
+  // ⭐ Story 6.39c (DL6) — ONTO `lapsed_before_death`: not once the claim has an appeal (S18 — it was made against another reason, and only a trustee may judge
+  // this one); otherwise only while the gate answers it. OFF it: not while the gate still answers it (S14), whatever the new reason — the family's
+  // appeal would leave the trustee. Keeping the reason (a note-only revise) is neither. A general reason is refused as on the first decision.
+  if (input.reasonCode === LAPSED_BEFORE_DEATH_REASON_CODE) {
+    if (live.reasonCode !== LAPSED_BEFORE_DEATH_REASON_CODE) {
+      const [appeal] = await db
+        .select({ appealId: claimAppeals.appealId })
+        .from(claimAppeals)
+        .where(and(eq(claimAppeals.pariwarId, input.pariwarId), eq(claimAppeals.claimCaseId, input.claimCaseId)))
+        .limit(1);
+      if (appeal) throw new LapseReasonAfterAppealError(input.claimCaseId);
+    }
+    await assertLapsedBeforeDeathShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
+  } else if (live.reasonCode === LAPSED_BEFORE_DEATH_REASON_CODE) {
+    const gate = await membershipCheckApprovalState(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
+    if (!gate.passed && gate.reason === 'lapsed_before_death') throw new LapseReasonRequiredError(input.claimCaseId);
+  }
+  await assertGeneralReasonHidesNoLapse(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId, input);
   // ⭐ Story 6.23a (NW7; NW18) — an APPROVAL on a warned claim is FINAL in its words: a revise would re-record an
   //    approval over a warning with ⛔ no reason channel, or replace a written note. AFTER the window / live /
   //    same-outcome guards (a revise that cannot happen is refused for its real reason). Something new about a warned

@@ -30,7 +30,7 @@ import { MembershipCheckRefusedError, recordMembershipCheck, type RecordMembersh
 import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { driveClaimTo, enterAppScope, joiningWaitFor, seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedMember } from '../_helpers.js';
+import { NOT_LAPSED, driveClaimTo, enterAppScope, joiningWaitFor, seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedMember } from '../_helpers.js';
 
 const DA = 'd6d6d6d6-0000-4000-8000-0000003917a1';
 
@@ -116,6 +116,7 @@ type Tokens = { readonly feeReceiptId: string | null; readonly joiningSubmittedE
 const record = async (w: World, tokens: Tokens) =>
   recordMembershipCheck(w.client, {
     joiningWait: await joiningWaitFor(getTx().tx, w.pid, w.mid, 'before_death'), // Story 6.39b
+    lapse: NOT_LAPSED, // Story 6.39c
     claimCaseId: toClaimId(w.cid),
     pariwarId: toPariwarId(w.pid),
     computedAgainstReviewId: w.reviewId,

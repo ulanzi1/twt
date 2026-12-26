@@ -18,6 +18,9 @@ const facts = (over: {
   identityOutcome?: 'not_required' | 'confirmed' | 'not_confirmed';
   /** Story 6.39b — `undefined` key ⇒ the default `wait_completed`; pass `null` / any string explicitly. */
   joiningWaitOutcome?: string | null;
+  /** Story 6.39c — likewise: the default is `not_lapsed`. */
+  lapseOutcome?: string | null;
+  lapseExceptionAllowed?: boolean;
 } = {}): MembershipCheckFacts => ({
   liveCheck: {
     checkId: 'c' as never,
@@ -27,14 +30,16 @@ const facts = (over: {
     identityRequired: true,
     identityOutcome: over.identityOutcome ?? 'confirmed',
     joiningWaitOutcome: 'joiningWaitOutcome' in over ? (over.joiningWaitOutcome as never) : 'wait_completed',
+    lapseOutcome: 'lapseOutcome' in over ? (over.lapseOutcome as never) : 'not_lapsed',
   },
+  lapseExceptionAllowed: over.lapseExceptionAllowed ?? false,
   currentAcceptedReviewId: (over.reviewCurrent === false ? 'OTHER' : 'R') as never,
   liveFeeBankDateId: (over.liveFeeBankDateId ?? null) as never,
   kyc: null,
 });
 
 describe('the gate — `bank_date_recorded` (DL7, N4)', () => {
-  it('the precedence is not_checked → stale → bank_date_recorded → fee_after_death → wait_not_checked → within_joining_wait → identity_not_confirmed (Story 6.39b DL6)', () => {
+  it('the precedence is not_checked → stale → bank_date_recorded → fee_after_death → wait_not_checked → within_joining_wait → lapse_not_checked → lapsed_before_death → identity_not_confirmed (Story 6.39b DL6; 6.39c DL4)', () => {
     expect([...MEMBERSHIP_CHECK_WAIT_REASONS]).toEqual([
       'not_checked',
       'stale',
@@ -42,6 +47,8 @@ describe('the gate — `bank_date_recorded` (DL7, N4)', () => {
       'fee_after_death',
       'wait_not_checked',
       'within_joining_wait',
+      'lapse_not_checked',
+      'lapsed_before_death',
       'identity_not_confirmed',
     ]);
   });
@@ -130,5 +137,49 @@ describe('N6 — the fee rule is unchanged (Story 6.39b AC13)', () => {
   it('⭐ the blocking fee outcomes are exactly `-473` Q1 B\'s two — pinned by value (this file\'s gate is edited)', async () => {
     const { MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES } = await import('../../src/claim/membership-check-approval.js');
     expect([...MEMBERSHIP_CHECK_BLOCKING_FEE_OUTCOMES]).toEqual(['after_death', 'same_day']);
+  });
+});
+
+// ── Story 6.39c (AC3, AC7; DL4) — the lapse at the gate. Pure; the live legs (whose exception counts) are in `lapse-exception.spec.ts`.
+describe('the gate — a lapsed membership (Story 6.39c DL4)', () => {
+  const gate = (over: Parameters<typeof facts>[0]) => resolveMembershipCheckApprovalState(facts(over));
+  const held = { passed: false, reason: 'lapsed_before_death' };
+
+  it('`not_lapsed` passes; a lapse within or over 90 days ⇒ `lapsed_before_death`', () => {
+    expect(gate({ lapseOutcome: 'not_lapsed' })).toEqual({ passed: true });
+    expect(gate({ lapseOutcome: 'lapsed_within_90_days' })).toEqual(held);
+    expect(gate({ lapseOutcome: 'lapsed_over_90_days' })).toEqual(held);
+  });
+
+  it('fail CLOSED: a NULL lapse (a check recorded before 6.39c), an UNKNOWN string, `undefined` ⇒ `lapse_not_checked` — an exception does not help', () => {
+    for (const lapseOutcome of [null, 'lapsed', '', 'NOT_LAPSED', undefined]) {
+      for (const lapseExceptionAllowed of [false, true]) {
+        expect(gate({ lapseOutcome, lapseExceptionAllowed }), String(lapseOutcome)).toEqual({ passed: false, reason: 'lapse_not_checked' });
+      }
+    }
+  });
+
+  it('a trustee’s allowed exception passes a lapse WITHIN 90 days, ⛔ one over 90 (limit 4: a corrected date can end it)', () => {
+    expect(gate({ lapseOutcome: 'lapsed_within_90_days', lapseExceptionAllowed: true })).toEqual({ passed: true });
+    expect(gate({ lapseOutcome: 'lapsed_over_90_days', lapseExceptionAllowed: true })).toEqual(held);
+  });
+
+  it('AC7 — the exception passes the lapse half and NOTHING else: every other half still holds the claim', () => {
+    const allowed = { lapseOutcome: 'lapsed_within_90_days', lapseExceptionAllowed: true };
+    expect(gate({ ...allowed, reviewCurrent: false })).toEqual({ passed: false, reason: 'stale' });
+    expect(gate({ ...allowed, liveFeeBankDateId: R1 })).toEqual({ passed: false, reason: 'bank_date_recorded' });
+    expect(gate({ ...allowed, feeOutcome: 'after_death' })).toEqual({ passed: false, reason: 'fee_after_death' });
+    expect(gate({ ...allowed, joiningWaitOutcome: 'within_wait' })).toEqual({ passed: false, reason: 'within_joining_wait' });
+    expect(gate({ ...allowed, identityOutcome: 'not_confirmed' })).toEqual({ passed: false, reason: 'identity_not_confirmed' });
+  });
+
+  it('the order, each neighbour pair: the fee and the wait answer BEFORE the lapse, the lapse BEFORE the identity', () => {
+    for (const lapseOutcome of [null, 'lapsed_within_90_days'] as const) {
+      expect(gate({ lapseOutcome, feeOutcome: 'same_day' })).toEqual({ passed: false, reason: 'fee_after_death' });
+      expect(gate({ lapseOutcome, joiningWaitOutcome: null })).toEqual({ passed: false, reason: 'wait_not_checked' });
+      expect(gate({ lapseOutcome, joiningWaitOutcome: 'within_wait' })).toEqual({ passed: false, reason: 'within_joining_wait' });
+    }
+    expect(gate({ lapseOutcome: null, identityOutcome: 'not_confirmed' })).toEqual({ passed: false, reason: 'lapse_not_checked' });
+    expect(gate({ lapseOutcome: 'lapsed_over_90_days', identityOutcome: 'not_confirmed' })).toEqual(held);
   });
 });

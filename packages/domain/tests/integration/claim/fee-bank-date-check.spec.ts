@@ -34,7 +34,7 @@ import { istDateOf } from '../../../src/cycle-calendar/holiday-resolver.js';
 import { claimId as toClaimId, memberId as toMemberId, pariwarId as toPariwarId, type ClaimId, type CycleFreezeCommitId, type PariwarId } from '../../../src/ids/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { driveClaimTo, enterAppScope, joiningWaitFor, seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedNomineeNameCheck } from '../_helpers.js';
+import { NOT_LAPSED, driveClaimTo, enterAppScope, joiningWaitFor, seedAcceptedDeathCertificate, seedEvent, seedLockInEntered, seedNomineeNameCheck } from '../_helpers.js';
 import { asSuperuser } from './_correction-closure-fixture.js';
 
 const DA = 'd6d6d6d6-0000-4000-8000-00000039a001';
@@ -123,6 +123,7 @@ async function rawCheck(
       claimCaseId: ctx.cid, pariwarId: ctx.pid, deceasedMemberId: ctx.mid as never, deathCertificateReviewId: ctx.reviewId as never,
       feeReceiptId: (over.feeReceiptId ?? ctx.receiptId) as never, feeOutcome, feeDateSource: over.feeDateSource ?? 'recorded',
       joiningWaitOutcome: wait.outcome, joiningWaitDays: wait.lengthDays, lockInEnteredEventId: wait.lockInEnteredEventId,
+      lapseOutcome: 'not_lapsed', // Story 6.39c
       feeBankDateId: (over.feeBankDateId ?? null) as never, identityRequired: true, identityOutcome: 'confirmed', identityReason: null,
       noteCiphertext: null, decidedByActorId: DA, decidedByDisplay: 'Anita (District Admin)',
     })
@@ -160,6 +161,7 @@ const check = async (
     feeOutcome: 'before_death', identityOutcome: 'confirmed', identityReason: null, noteCiphertext: null,
     // Story 6.39b — the member's REAL wait as the handler would pass it (the writer re-asserts it).
     joiningWait: await joiningWaitFor(ctx.tx, ctx.pid, ctx.mid, over.feeOutcome ?? 'before_death'),
+    lapse: NOT_LAPSED, // Story 6.39c
     actorId: DA, actorDisplay: 'Anita (District Admin)', actor: 'operator', ...over,
   });
 

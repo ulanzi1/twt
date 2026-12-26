@@ -331,9 +331,13 @@ export const MemberAppealStatusResponse = z
      *     words (*"…the person was not a member of the Trust when they died…"*);
      *   · `not_through_joining_wait` — likewise for a death within the member's joining wait (`died_within_joining_wait`): the
      *     card names the reason in the Panel's words — WITHOUT the number of days (`2026-12-01-536` Q1 B);
+     *   · ⭐ Story 6.39c (`2026-12-26-656` W1 B) — `membership_had_lapsed` / `membership_had_lapsed_within_90` — likewise for a membership that had lapsed before the
+     *     death (`lapsed_before_death`), over or within 90 days before it: the second line says a reason outside the member's control can matter;
      *   · else `null`. ⛔ The reason CODE never leaves the server; every other refusal stays `null` (no reason shown).
      */
-    refusal_reason: z.enum(['not_a_member_when_died', 'not_through_joining_wait']).nullable(),
+    refusal_reason: z
+      .enum(['not_a_member_when_died', 'not_through_joining_wait', 'membership_had_lapsed', 'membership_had_lapsed_within_90'])
+      .nullable(),
   })
   .strict();
 export type MemberAppealStatusResponse = z.output<typeof MemberAppealStatusResponse>;
@@ -411,6 +415,8 @@ export const AdminAppealCaseResponse = z
   .object({
     claim_case_id: z.string().uuid(),
     claim_state: z.string(),
+    /** ⭐ Story 6.39c (AC5) — the appeal is about a lapsed membership: only a trustee decides it, and stage-1 review is refused (409 `appeal.trustee_decides`). */
+    trustee_decides: z.boolean(),
     /** The journey anchor, or null when no appeal has been filed. */
     journey: z
       .object({

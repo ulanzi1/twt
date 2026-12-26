@@ -24,6 +24,9 @@
 //       lock-in event or length than the handler computed with ⇒ `stale` (a DEFENCE — `enterLockIn` writes both events in one
 //       transaction, so it is unreachable in production; `stale`'s certificate words are untrue for it, acknowledged). The
 //       OUTCOME is the handler's, stored as passed — ⛔ recomputed here (G3: ⛔ date reaches this file);
+//   (4c) ⭐ Story 6.39c (Task 2.3) — the LAPSE: the outcome is the handler's (it opens the certificate's date; `member/lapse-at-death.ts` answers). For a
+//       lapse, the `member.grace_expired` event it names must be on THIS member's stream ⇒ else `stale`. Nothing else can have moved: for one
+//       date of death the answer never changes, and (3) re-asserts the review the date came from;
 //   (5) the IDENTITY — re-read under the lock (DL4): an unchecked identity must be judged, a checked one must not;
 //   (5b) the LIVE CHECK — still the one the staff member saw (`expectedLiveCheckId`; `null` = none): ⛔ a re-check
 //       supersedes a check its writer never saw ⇒ `check_changed` (code review 2026-11-21); a 23505 on the
@@ -59,13 +62,16 @@ import {
   type MembershipCheckIdentityOutcome,
   type MembershipCheckIdentityReason,
   type MembershipCheckJoiningWaitOutcome,
+  type MembershipCheckLapseOutcome,
   MEMBERSHIP_CHECK_FEE_OUTCOMES,
   MEMBERSHIP_CHECK_IDENTITY_OUTCOMES,
   MEMBERSHIP_CHECK_IDENTITY_REASONS,
   MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES,
+  MEMBERSHIP_CHECK_LAPSE_OUTCOMES,
   claimMembershipChecks,
 } from '../schema/claim_membership_checks.js';
 import { claims } from '../schema/claims.js';
+import { eventsLog } from '../schema/events_log.js';
 import { deathCertificateStatus, readDeathCertificateSnapshot } from './death-certificate-approval.js';
 import { MembershipCheckRefusedError } from './errors.js';
 import type { ClaimEventActor } from './events.js';
@@ -103,6 +109,12 @@ export function isOneLiveCheckViolation(err: unknown): boolean {
   return code === '23505' && constraint === CLAIM_MEMBERSHIP_CHECK_ONE_LIVE_INDEX;
 }
 
+/** ⭐ Story 6.39c — the lapse half as the handler passes it. */
+export interface MembershipCheckLapse {
+  readonly outcome: MembershipCheckLapseOutcome;
+  readonly graceExpiredEventId: string | null;
+}
+
 /** The fields of a check that do not depend on HOW the deceased joined. */
 interface RecordMembershipCheckCommon {
   readonly claimCaseId: ClaimId;
@@ -130,6 +142,11 @@ interface RecordMembershipCheckCommon {
     readonly lengthDays: number;
     readonly lockInEnteredEventId: string;
   };
+  /**
+   * ⭐ Story 6.39c (DL2) — the lapse half, computed by the handler (N3): the outcome and, for a lapse, the `member.grace_expired` event it was read
+   * from (`null` for `not_lapsed`). ⛔ Never from the request.
+   */
+  readonly lapse: MembershipCheckLapse;
   /** The staff member's judgment — or `not_required` when the identity is already checked. */
   readonly identityOutcome: MembershipCheckIdentityOutcome;
   /** `not_confirmed` only. */
@@ -176,6 +193,9 @@ export interface RecordMembershipCheckResult {
   readonly joiningWaitOutcome: MembershipCheckJoiningWaitOutcome;
   readonly joiningWaitDays: number;
   readonly lockInEnteredEventId: string;
+  /** ⭐ Story 6.39c — the lapse half as stored (a code and an id; ⛔ a date). */
+  readonly lapseOutcome: MembershipCheckLapseOutcome;
+  readonly graceExpiredEventId: string | null;
   /** Story 6.39a (DL6) — which fee date the outcome came from, and the bank-date record considered (or `null`). */
   readonly feeDateSource: MembershipCheckFeeDateSource;
   readonly feeBankDateId: ClaimFeeBankDateId | null;
@@ -195,6 +215,8 @@ export type MembershipCheckShape = Pick<
   readonly feeOutcome?: MembershipCheckFeeOutcome;
   /** ⭐ Story 6.39b — likewise absent before the comparison; the writer always passes it. */
   readonly joiningWait?: RecordMembershipCheckCommon['joiningWait'];
+  /** ⭐ Story 6.39c — likewise. */
+  readonly lapse?: MembershipCheckLapse;
 };
 
 /**
@@ -233,6 +255,14 @@ export function assertMembershipCheckShape(input: MembershipCheckShape): void {
       w.outcome === 'wait_completed'
     ) {
       throw refuse('invalid_outcome', 'a fee on or after the death with a completed joining wait cannot both be true');
+    }
+  }
+  // ⭐ Story 6.39c — the lapse half: a known outcome, and an event exactly when it is a lapse (0257's CHECK is the backstop).
+  if (input.lapse !== undefined) {
+    const l = input.lapse;
+    if (!(MEMBERSHIP_CHECK_LAPSE_OUTCOMES as readonly string[]).includes(l.outcome)) throw refuse('invalid_outcome', 'an unknown lapse outcome');
+    if ((l.outcome !== 'not_lapsed') !== (l.graceExpiredEventId !== null)) {
+      throw refuse('invalid_outcome', 'a lapse names the event it was read from, and nothing else does');
     }
   }
   if (input.identityOutcome === 'not_confirmed') {
@@ -328,6 +358,23 @@ export async function recordMembershipCheck(
     throw refuse('stale', "the member's joining wait changed after the check was opened — open it again");
   }
 
+  // (4c) ⭐ Story 6.39c — the lapse names a real `member.grace_expired` of THIS member.
+  const lapseEventId = input.lapse.graceExpiredEventId?.toLowerCase() ?? null;
+  if (lapseEventId !== null) {
+    const [lapseEvent] = await db
+      .select({ eventId: eventsLog.eventId })
+      .from(eventsLog)
+      .where(
+        and(
+          eq(eventsLog.pariwarId, input.pariwarId),
+          eq(eventsLog.streamId, claimRow.deceasedMemberId),
+          eq(eventsLog.eventId, lapseEventId),
+          eq(eventsLog.eventType, 'member.grace_expired'),
+        ),
+      );
+    if (!lapseEvent) throw refuse('stale', "the lapse the check was computed from is not on the member's record — open it again");
+  }
+
   // (5) The identity half — re-read under the lock (DL4): judged iff nobody has checked it.
   const identityRequired = isIdentityCheckRequired(
     await readDeceasedKycStanding(db, input.pariwarId, claimRow.deceasedMemberId),
@@ -408,6 +455,8 @@ export async function recordMembershipCheck(
       joiningWaitOutcome: input.joiningWait.outcome,
       joiningWaitDays: wait.lengthDays,
       lockInEnteredEventId: wait.lockInEnteredEventId,
+      lapseOutcome: input.lapse.outcome,
+      graceExpiredEventId: lapseEventId,
       identityRequired,
       identityOutcome: input.identityOutcome,
       identityReason,
@@ -444,6 +493,8 @@ export async function recordMembershipCheck(
       identity_reason: identityReason,
       // ⭐ Story 6.39b (DL12) — the wait half's outcome code (⛔ the length, ⛔ a date).
       joining_wait_outcome: input.joiningWait.outcome,
+      // ⭐ Story 6.39c (Task 2.4) — the lapse half's outcome code (⛔ the event id, ⛔ a date).
+      lapse_outcome: input.lapse.outcome,
     },
     actorId: input.actorId,
     ...(input.auditId !== undefined ? { auditId: input.auditId } : {}),
@@ -458,6 +509,8 @@ export async function recordMembershipCheck(
     joiningWaitOutcome: input.joiningWait.outcome,
     joiningWaitDays: wait.lengthDays,
     lockInEnteredEventId: wait.lockInEnteredEventId,
+    lapseOutcome: input.lapse.outcome,
+    graceExpiredEventId: lapseEventId,
     feeDateSource,
     feeBankDateId,
     identityRequired,

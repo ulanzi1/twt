@@ -70,6 +70,10 @@ export * from './nominee-handover.js';
 export * from './nominee-investigation-read.js';
 export * from './succession-persist.js';
 export * from './death-report.js';
+// Story 6.39c — a trustee's decision on a lapse: the reads, the two guards that keep others from deciding first, and the ONE writer.
+export * from './lapse-exception-read.js';
+export * from './lapse-exception-persist.js';
+export * from './lapse-claimant-read.js';
 export * from './death-report-lock.js';
 export * from './intake-door.js';
 export * from './nominee-effective.js';

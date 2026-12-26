@@ -1066,7 +1066,14 @@ export function permissionKey(value: string): PermissionKey {
 // `claim.record_fraud_finding` (they were ruled for whether the MEMBER is alive; reuse would hand that power to another act without a
 // ruling), ⛔ `claim.approve` (⛔ an approval), ⛔ `member.impose_fraud_ban` (a sanction on a member). 78 / 114 READ LIVE at `a4e6ae200`.
 // `defaultRoleBundles` stays 13 — ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 79 as const;
+//
+// ⭐ Story 6.39c (one trustee decides about a lapsed membership — `2026-12-25-644` F3 A, `2026-12-26-656` Q2 A; AUTHOR-COMMIT `2026-12-26-654`, DL10) — 79 → 80
+// in ONE bump, ONE key (119 → 120): `claim.decide_lapse_exception` — the trustees' list and one case, the claimant's number (step-up `lapse_exception_contact`),
+// and the decision (step-up `lapse_exception`). PARIWAR dimension; `trustee_panel` ONLY. It only ADMITS: the domain lets an account decide only through a
+// `trustee_panel` grant AT this Pariwar (`holdsPariwarRole` — a derived `super_admin` is refused) and never one who had a part in the refusal. REUSE CHECK — ⛔
+// `claim.appeal_vote` / `claim.appeal_review` (the ordinary ladder, whose holders the ruling takes this away from), ⛔ `claim.authorise_succession_payment` /
+// `claim.decide_nominee_review` (other questions; a holder of one was never asked about this). 79 / 119 READ LIVE at `305baea30`. `defaultRoleBundles` stays 13.
+export const PERMISSION_CATALOG_VERSION = 80 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1815,6 +1822,8 @@ export const SEED_PERMISSION_KEYS = [
   'claim.record_succession_claim',
   'claim.decide_nominee_review',
   'claim.authorise_succession_payment',
+  // Story 6.39c (`2026-12-26-654` DL10; the WHO `2026-12-25-644` F3 A) — see the catalog note above. Appended at the END — ⛔ a reorder.
+  'claim.decide_lapse_exception',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

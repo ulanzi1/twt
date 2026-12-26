@@ -366,14 +366,16 @@ describe.skipIf(!hasDatabase)('migration 0212 — claim_membership_checks: RLS +
   it('⛔ TRUNCATE is refused (23000)', { timeout: 60000 }, async () => {
     const { client } = getTx();
     await client.query('SAVEPOINT tr');
-    // All-or-nothing NOWAIT (`lockTruncateSetNowait`): this side ⛔ never waits while holding part of the set. The
-    // table is a leaf (nothing references it), so the set is the table alone.
-    expect(await lockTruncateSetNowait(client, TABLE, { attempts: 300 })).toEqual([TABLE]);
+    // All-or-nothing NOWAIT (`lockTruncateSetNowait`): this side ⛔ never waits while holding part of the set. ⭐ Story
+    // 6.39c — `claim_lapse_exceptions` references this table (the check a trustee read), so the CASCADE set is both.
+    expect(await lockTruncateSetNowait(client, TABLE, { attempts: 300 })).toEqual(['claim_lapse_exceptions', TABLE]);
     const err = await client.query(`TRUNCATE ${TABLE} CASCADE`).then(
       () => undefined,
       (e: unknown) => e,
     );
     expect(pgCode(err)).toBe('23000');
+    // The other table's guard raises 23000 too, so the MESSAGE says whose this was.
+    expect(String((err as Error).message)).toMatch(/claim_membership_checks is append-only/);
     await client.query('ROLLBACK TO SAVEPOINT tr');
   });
 

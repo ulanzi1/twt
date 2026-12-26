@@ -64,6 +64,7 @@ import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import {
   PARIWAR_A,
+  NOT_LAPSED,
   driveClaimTo,
   ensurePassedMembershipCheck,
   enterAppScope,
@@ -525,7 +526,8 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
       const outcomeOf = (feeOutcome: schema.MembershipCheckFeeOutcome) =>
         resolveMembershipCheckApprovalState({
           // Story 6.39b — the wait over (the fee half is what this leg pins).
-          liveCheck: { checkId: 'c' as never, deathCertificateReviewId: 'r' as never, feeOutcome, feeBankDateId: null, identityRequired: true, identityOutcome: 'confirmed', joiningWaitOutcome: 'wait_completed' },
+          liveCheck: { checkId: 'c' as never, deathCertificateReviewId: 'r' as never, feeOutcome, feeBankDateId: null, identityRequired: true, identityOutcome: 'confirmed', joiningWaitOutcome: 'wait_completed', lapseOutcome: 'not_lapsed' },
+          lapseExceptionAllowed: false, // Story 6.39c
           currentAcceptedReviewId: 'R' as never,
           liveFeeBankDateId: null,
           kyc: null,
@@ -1026,6 +1028,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check approval gate
         feeOutcome: 'before_death', identityOutcome: 'confirmed', identityReason: null, noteCiphertext: null,
         // Story 6.39b — the member's REAL wait as the handler would pass it (the writer re-asserts it).
         joiningWait: await joiningWaitFor(ctx.tx, ctx.pid, ctx.mid, over.feeOutcome ?? 'before_death'),
+        lapse: NOT_LAPSED, // Story 6.39c
         actorId: DA, actorDisplay: 'Anita (District Admin)', actor: 'operator', ...over,
       });
     const refused = (reason: string) => (e: unknown) => e instanceof MembershipCheckRefusedError && e.reason === reason;

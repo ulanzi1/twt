@@ -58,6 +58,7 @@ export type AppealPanelOutcome = (typeof APPEAL_PANEL_OUTCOMES)[number];
  * Tier-1 rationale ciphertext or an individually-identifying reviewer name. The exact member list + its
  * public wording template is a D-G legal-counsel sign-off item (Task 10); kept easy to extend via migration.
  * Set ONLY alongside a `reversed` decision — never populated for `advance`/`upheld`.
+ * 2026-12-26 — Story 6.39c (AC13; `2026-12-26-656` item 11): the tag is ⛔ shown to the public any more; it stays on the record.
  */
 export const APPEAL_DISPOSITION_CATEGORIES = [
   'new_evidence_presented',

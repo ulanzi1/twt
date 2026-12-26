@@ -88,7 +88,7 @@ import { groundInspectionRequiredMessage } from './ground-inspection-required-me
 import { fraudFlagClosureRequiredDetails, fraudFlagClosureRequiredMessage } from './fraud-flag-closure-required-message.js';
 import { readNomineeFindingLines } from './nominee-finding-line.js';
 import { translateNomineeFindingWait } from './nominee-finding-wait-message.js';
-import { membershipCheckRequiredMessage } from './membership-check-required-message.js';
+import { membershipCheckRequiredMessage, translateLapseGuard } from './membership-check-required-message.js';
 import { DEATH_ALREADY_FINALLY_APPROVED_MESSAGE } from './death-already-finally-approved-message.js';
 import { suspicionAppealPendingMessage } from './suspicion-appeal-pending-message.js';
 
@@ -226,6 +226,8 @@ export function translateClosureError(err: unknown): never {
       reason: err.reason,
     });
   }
+  // ⭐ Story 6.39c (DL9a) — a general refusal waits while a trustee has yet to decide about the lapse.
+  translateLapseGuard(err, 'closure');
   // ⭐ Story 6.22f (DL1; `2026-11-21-477` Q7 A, `-480` F1 A) — the approval WAITS for the fraud flag to end. ⛔ NOT a denial.
   // ⭐ Story 6.22c (DL14, DL15) — the claim WAITS while a nominee is looked into; BEFORE the generic determination / name-check arms below.
   translateNomineeFindingWait(err, 'closure');

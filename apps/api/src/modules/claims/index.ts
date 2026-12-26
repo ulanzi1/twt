@@ -25,6 +25,7 @@ import { registerDeathCertificateRoutes } from './claims.death-certificate.route
 import { registerFraudInvestigationRoutes } from './claims.fraud-investigation.routes.js';
 import { registerNomineeInvestigationRoutes } from './claims.nominee-investigation.routes.js';
 import { registerMembershipCheckRoutes } from './claims.membership-check.routes.js';
+import { registerLapseExceptionRoutes } from './claims.lapse-exception.routes.js';
 import { registerFeeBankDateRoutes } from './claims.fee-bank-date.routes.js';
 import { registerClaimContactRoutes } from './claims.contact.routes.js';
 import { registerCorrectionChaseRoutes } from './claims.correction-chase.routes.js';
@@ -66,6 +67,8 @@ export function registerClaimsModule(app: FastifyInstance, deps: AppDeps): void 
   // Story 6.39 — the staff membership check before any drive (`-424` Q1 (a) C, `-430` Q1 B): the District Admin's
   // preview (both dates, the comparison the system made) and the recorded check.
   registerMembershipCheckRoutes(app, deps);
+  // Story 6.39c — one trustee decides about a claim whose membership had lapsed before the death.
+  registerLapseExceptionRoutes(app, deps);
   // Story 6.39a — the finance officer's bank date for a joining fee recorded after the death (`-473` Q2 B): the list of
   // claims held on their fee and the recorded date (step-up). The membership check then compares it (DL6).
   registerFeeBankDateRoutes(app, deps);

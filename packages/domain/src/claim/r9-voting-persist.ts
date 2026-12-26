@@ -62,6 +62,7 @@ import {
 import { R9ApproveVotesNeedWarningReasonError, WarningReasonUngroundedError } from './errors.js';
 import { type ClaimEventActor } from './events.js';
 import { assertClaimContactRecorded } from './claim-contact-check.js';
+import { assertLapseDecidedBeforeRefusal } from './lapse-exception-read.js';
 import { assertClaimApprovable } from './nominee-name-check.js';
 import { projectClaimState } from './project.js';
 import { R9_OUTCOME_FROM_STATES } from './state.js';
@@ -673,6 +674,9 @@ export async function finalizeR9Outcome(client: pg.PoolClient, input: R9WriteBas
   const panelSize = session.panelActorIds.length;
   const { outcome, approve_count, deny_count } = computeR9Outcome(liveVotes, panelSize, session.votingRequirement);
   const toState = outcome === 'approved' ? 'state_trustee_approved' : 'denied';
+
+  // ⭐ Story 6.39c (DL9a) — a panel's "no" on a claim whose appeal is spent waits while a trustee has yet to decide about the lapse. BEFORE any write.
+  if (outcome === 'denied') await assertLapseDecidedBeforeRefusal(db, input.pariwarId, claimRow);
 
   // P4 — the nominee NAME CHECK gate (Story 6.18, AC4; `2026-09-19-226` cl.3-cl.5, cl.7).
   // ⭐ R9 IS ITS OWN PATH TO `state_trustee_approved` AND BYPASSES P1 ENTIRELY — a claim can be

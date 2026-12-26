@@ -834,6 +834,10 @@ export const MEMBERSHIP_CHECK_WAIT_REASONS = [
   // `fee_after_death`, whatever the wait column says; BEFORE the identity: it cannot go ahead whoever died.
   'wait_not_checked',
   'within_joining_wait',
+  // ⭐ Story 6.39c (DL4) — the lapse half, the wait's own shape: a check recorded before it was built (or an unknown value), then a membership that
+  // had lapsed before the death. AFTER the fee and the wait (someone who never became a member did not lapse), BEFORE the identity.
+  'lapse_not_checked',
+  'lapsed_before_death',
   'identity_not_confirmed',
 ] as const;
 export type MembershipCheckWaitReason = (typeof MEMBERSHIP_CHECK_WAIT_REASONS)[number];
@@ -854,6 +858,11 @@ export type MembershipCheckWaitReason = (typeof MEMBERSHIP_CHECK_WAIT_REASONS)[n
  *                                (its `joining_wait_outcome` is NULL — or anything but the two known values): check again;
  *   · `within_joining_wait`    — ⭐ Story 6.39b (`2026-11-28-527` Q1 A): the member died within the joining wait — it can
  *                                never pass; a person refuses the claim with `died_within_joining_wait` (N7);
+ *   · `lapse_not_checked`      — ⭐ Story 6.39c (DL4): the live check was recorded before lapses were checked (its
+ *                                `lapse_outcome` is NULL — or anything but the three known values): check again;
+ *   · `lapsed_before_death`    — ⭐ Story 6.39c (`2026-12-25-644` F1 A): the membership had lapsed before the death, and no
+ *                                trustee's exception stands for that lapse. A person refuses the claim with
+ *                                `lapsed_before_death`; the family's appeal goes to one trustee;
  *   · `identity_not_confirmed` — staff could not yet confirm the person who died is the member. */
 export class MembershipCheckRequiredError extends Error {
   public readonly name = 'MembershipCheckRequiredError';
@@ -889,7 +898,9 @@ export class MembershipCheckRequiredError extends Error {
  *   · `joining_wait_unreadable`  — ⭐ Story 6.39b (DL7, N4): the member's joining wait cannot be read — ⛔ readable
  *                                  `member.lock_in_entered` after the joining event (fail closed; the staff line says
  *                                  "Please tell the Super Admin."). A different length or lock-in event under the lock is
- *                                  `stale` (a defence: `enterLockIn` writes both events in one transaction). */
+ *                                  `stale` (a defence: `enterLockIn` writes both events in one transaction);
+ *   · `lapse_unreadable`         — ⭐ Story 6.39c (AC1): the member's record cannot say whether the membership had lapsed on the
+ *                                  day of death (withdrawn or erased by then). Fail closed; the staff line says the same. */
 export class MembershipCheckRefusedError extends Error {
   public readonly name = 'MembershipCheckRefusedError';
   public constructor(
@@ -906,10 +917,94 @@ export class MembershipCheckRefusedError extends Error {
       | 'missing_display'
       | 'bank_date_changed'
       | 'same_person'
-      | 'joining_wait_unreadable',
+      | 'joining_wait_unreadable'
+      | 'lapse_unreadable',
     detail: string,
   ) {
     super(`[membership-check] claim ${claimCaseId}: ${reason} — ${detail}`);
+  }
+}
+
+/** ⭐ Story 6.39c (DL6) — the deny reason `lapsed_before_death` was used on a claim whose membership check gate does ⛔ answer `lapsed_before_death`.
+ *  → 409 `<prefix>.lapsed_before_death_not_shown`. A GUARD on the REASON, ⛔ on the denial. */
+export class LapsedBeforeDeathNotShownError extends Error {
+  public readonly name = 'LapsedBeforeDeathNotShownError';
+  public constructor(public readonly claimCaseId: string) {
+    super(
+      `[membership-check] claim ${claimCaseId}: the reason 'lapsed_before_death' needs a current membership check that found the membership had lapsed before the death`,
+    );
+  }
+}
+
+/** ⭐ Story 6.39c (DL6; S14, S15) — a GENERAL deny reason (`other`, `standing_not_met`) was used while the gate answers `lapsed_before_death`: the lapse has its
+ *  own reason, and only that one takes the family's appeal to a trustee. → 409 `<prefix>.lapse_reason_required`. */
+export class LapseReasonRequiredError extends Error {
+  public readonly name = 'LapseReasonRequiredError';
+  public constructor(public readonly claimCaseId: string) {
+    super(`[membership-check] claim ${claimCaseId}: the membership had lapsed before the death — a general reason may not stand in for it`);
+  }
+}
+
+/** ⭐ Story 6.39c (DL6; S18) — a District Admin's refusal cannot be revised ONTO `lapsed_before_death` once the claim has an appeal: the appeal was judged,
+ *  or is being judged, on the reason it was made against. → 409 `verifier_decision.lapse_reason_after_appeal`. */
+export class LapseReasonAfterAppealError extends Error {
+  public readonly name = 'LapseReasonAfterAppealError';
+  public constructor(public readonly claimCaseId: string) {
+    super(`[membership-check] claim ${claimCaseId}: the reason cannot be changed to 'lapsed_before_death' after an appeal`);
+  }
+}
+
+/** ⭐ Story 6.39c (DL8a; S17) — a trustee sent the live membership check back ("the dates look wrong"): until a new one is recorded, the final vote may not
+ *  refuse the claim for the lapse. → 409 `cycle_freeze.lapse_recheck_pending`. */
+export class LapseRecheckPendingError extends Error {
+  public readonly name = 'LapseRecheckPendingError';
+  public constructor(public readonly claimCaseId: string) {
+    super(`[lapse-exception] claim ${claimCaseId}: a trustee asked for a new membership check — it must be recorded first`);
+  }
+}
+
+/** ⭐ Story 6.39c (DL9, DL9a; S9) — the family's one appeal is spent, the membership had lapsed within 90 days of the death, and no trustee has decided: nobody
+ *  ends the claim for it ahead of them. → 409 `<prefix>.lapse_exception_undecided` (`cycle_freeze.` / `r9_voting.` / `closure.`). */
+export class LapseExceptionUndecidedError extends Error {
+  public readonly name = 'LapseExceptionUndecidedError';
+  public constructor(public readonly claimCaseId: string) {
+    super(`[lapse-exception] claim ${claimCaseId}: a trustee must first decide whether to make an exception for the lapse`);
+  }
+}
+
+/** ⭐ Story 6.39c (AC6) — why a trustee's decision about a lapse is refused. → 409 `lapse_exception.<reason>` (404 `not_found`; 400 `invalid_decision`; 403 `not_trustee`):
+ *   · `not_waiting`      — nothing about this claim waits for a trustee now (the appeal ended, it is about something else, or a decision exists);
+ *   · `check_changed`    — the live membership check is ⛔ the one the trustee read;
+ *   · `over_90_days`     — an exception, but the member died more than 90 days after the lapse (the Panel's limit 4);
+ *   · `refused_before`   — an exception, but a trustee already refused one for this lapse, on this claim or another (`-656` Q3 (b) A);
+ *   · `allowed_before`   — a "no", but a trustee already allowed an exception for this lapse (Q3 (c) A);
+ *   · `family_not_asked` — a final answer before the family was asked, or "could not reach" with an exception or with no number to try;
+ *   · `not_trustee`      — the actor holds ⛔ Trustee Panel role at this Pariwar (a Super Admin holds the key, and is refused here);
+ *   · `had_a_part`       — the actor decided the claim, recorded its live membership check, or filed the appeal;
+ *   · `id_conflict`      — the id was used for another decision, or by another trustee;
+ *   · `missing_display`  — the trustee's account has no display name. */
+export type LapseExceptionRefusal =
+  | 'not_found'
+  | 'not_waiting'
+  | 'check_changed'
+  | 'over_90_days'
+  | 'refused_before'
+  | 'allowed_before'
+  | 'family_not_asked'
+  | 'not_trustee'
+  | 'had_a_part'
+  | 'id_conflict'
+  | 'invalid_decision'
+  | 'missing_display';
+
+export class LapseExceptionRefusedError extends Error {
+  public readonly name = 'LapseExceptionRefusedError';
+  public constructor(
+    public readonly claimCaseId: string,
+    public readonly reason: LapseExceptionRefusal,
+    detail: string,
+  ) {
+    super(`[lapse-exception] claim ${claimCaseId}: ${reason} — ${detail}`);
   }
 }
 

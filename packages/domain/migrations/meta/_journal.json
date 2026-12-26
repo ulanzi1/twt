@@ -1793,6 +1793,34 @@
       "when": 1798001160000,
       "tag": "0256_claim-succession",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1798286400000,
+      "tag": "0257_claim-membership-check-lapse",
+      "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "7",
+      "when": 1798286460000,
+      "tag": "0258_lapsed-before-death-reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "7",
+      "when": 1798286520000,
+      "tag": "0259_lapsed-before-death-trustee-reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1798286580000,
+      "tag": "0260_claim-lapse-exceptions",
+      "breakpoints": true
     }
   ]
 }

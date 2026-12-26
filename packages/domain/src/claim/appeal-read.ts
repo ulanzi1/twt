@@ -11,10 +11,10 @@
 //
 // Claim STATE is ALWAYS derived from event replay (via getClaimCase / the reducer), NEVER these tables.
 
-import { and, asc, desc, eq, gte, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 
 import { type Db } from '../db.js';
-import type { ClaimId, PariwarId } from '../ids/index.js';
+import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
 import { claimAppeals, type ClaimAppealRow } from '../schema/claim_appeals.js';
 import { claimAppealDecisions, type ClaimAppealDecisionRow } from '../schema/claim_appeal_decisions.js';
@@ -25,6 +25,7 @@ import {
 import { type ClaimAppealPanelVoteRow, claimAppealPanelVotes } from '../schema/claim_appeal_panel_votes.js';
 import { claims } from '../schema/claims.js';
 import { type AppealStage } from './appeal.js';
+import { trusteeDecidesAppeal } from './lapse-exception-read.js';
 
 /** Default + hard ceiling for the AC6 audit-query page (forced pagination + the domain limit-clamp gate). */
 const AUDIT_QUERY_DEFAULT = 50;
@@ -115,13 +116,42 @@ export interface OpenAppealCase {
  * it does NOT perturb `getAppealDecisionsByReviewer`'s `(reviewer_actor_id, stage, decided_at)` index
  * usage — that read is over a different table (`claim_appeal_decisions`).
  */
+// ⭐ Story 6.39c (DL7; Task 5.2) — ⛔ an appeal only a trustee decides (a lapsed membership): it is on the trustees' own list, and nobody here could act on it.
+// The exact question (`trusteeDecidesAppeal`) is asked only where the live check says lapsed; a page that loses some reads on, so none is hidden behind them.
 export async function listOpenAppealCasesForPariwar(
   db: Db,
   pariwarId: PariwarId,
   opts: { limit?: number } = {},
 ): Promise<OpenAppealCase[]> {
-  const rows = await db
+  const limit = clampLimit(opts.limit, { default: OPEN_APPEALS_DEFAULT, cap: OPEN_APPEALS_CAP });
+  const open: OpenAppealCase[] = [];
+  for (let offset = 0; ; offset += limit) {
+    const rows = await readOpenAppealRows(db, pariwarId, limit, offset);
+    for (const { currentState, checkSaysLapsed, ...row } of rows) {
+      if (checkSaysLapsed) {
+        const claim = { claimCaseId: row.claimCaseId as ClaimId, deceasedMemberId: row.deceasedMemberId as MemberId, currentState };
+        if (await trusteeDecidesAppeal(db, pariwarId, claim)) continue;
+      }
+      open.push(row);
+      if (open.length === limit) return open;
+    }
+    if (rows.length < limit) return open;
+  }
+}
+
+async function readOpenAppealRows(
+  db: Db,
+  pariwarId: PariwarId,
+  limit: number,
+  offset: number,
+): Promise<(OpenAppealCase & { readonly currentState: string; readonly checkSaysLapsed: boolean })[]> {
+  return db
     .select({
+      currentState: claims.currentState,
+      checkSaysLapsed: sql<boolean>`EXISTS (
+        SELECT 1 FROM claim_membership_checks oal_mc
+         WHERE oal_mc.pariwar_id = ${claimAppeals.pariwarId} AND oal_mc.claim_case_id = ${claimAppeals.claimCaseId}
+           AND oal_mc.superseded_at IS NULL AND oal_mc.grace_expired_event_id IS NOT NULL)`,
       appealId: claimAppeals.appealId,
       claimCaseId: claimAppeals.claimCaseId,
       deceasedMemberId: claims.deceasedMemberId,
@@ -137,17 +167,8 @@ export async function listOpenAppealCasesForPariwar(
     )
     .where(and(eq(claimAppeals.pariwarId, pariwarId), eq(claimAppeals.status, 'open')))
     .orderBy(asc(claimAppeals.updatedAt), asc(claimAppeals.appealId))
-    .limit(clampLimit(opts.limit, { default: OPEN_APPEALS_DEFAULT, cap: OPEN_APPEALS_CAP }));
-
-  return rows.map((r) => ({
-    appealId: r.appealId,
-    claimCaseId: r.claimCaseId,
-    deceasedMemberId: r.deceasedMemberId,
-    stage: r.stage,
-    stageEnteredAt: r.stageEnteredAt,
-    initiatedAt: r.initiatedAt,
-    initiatedOnBehalf: r.initiatedOnBehalf,
-  }));
+    .limit(limit)
+    .offset(offset);
 }
 
 export interface AppealDecisionsByReviewerOpts {

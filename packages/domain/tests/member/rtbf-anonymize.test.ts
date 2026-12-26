@@ -42,6 +42,7 @@ import {
   claimNomineeInvestigationSteps,
   claimSuccessionClaims,
   claimSuccessionProofs,
+  claimLapseExceptions,
   claimRefileConfirmations,
   fraudRegisterBanSteps,
   claimMembershipChecks,
@@ -171,6 +172,12 @@ describe('anonymizeMember — field-level PII overwrite (DB-free)', () => {
     );
     expect(set(claimSuccessionProofs)).toEqual(['objectKeyCiphertext']);
     expect(set(claimNomineeInvestigationSteps)).toEqual(['noteCiphertext', 'toldReasonCiphertext']);
+  });
+
+  it('⭐ Story 6.39c (AC11): a trustee\'s decision — the reasons, the proof note and the reason CODE are scrubbed; the decision and who made it are not named', async () => {
+    const captured: Captured[] = [];
+    await anonymizeMember(mockClient(captured), { kms, kekRef }, { memberId: toMemberId(randomUUID()), pariwarId: toPariwarId(randomUUID()) });
+    expect(Object.keys(captured.find((c) => c.table === claimLapseExceptions)!.set).sort()).toEqual(['exceptionProofCiphertext', 'exceptionReasonsCiphertext', 'reasonCode']);
   });
 
   /** Decrypt a captured sentinel envelope with its field-class context → plaintext. */
@@ -327,7 +334,9 @@ describe('anonymizeMember — field-level PII overwrite (DB-free)', () => {
     // ⭐ MOVED AGAIN by Story 6.22c (AC12): FORTY-TWO tables, FORTY-FIVE statements. `claim_nominee_investigation_steps` (every step's note and the
     // reason read out), `claim_succession_claims` (a NON-member's name, mobile, address and every note) and `claim_succession_proofs` (each
     // paper's storage key) — ONE statement each, keyed on `deceased_member_id` (⛔ inside the has-claims block).
-    expect(captured).toHaveLength(45); // Story 6.22c (AC12) — 42 → 45: a nominee's investigation, the people who prove succession, their papers; Story 13.7 — 41 → 42: `member_invite_links`; Story 6.22f (H3) — 40 → 41: the re-file confirmations' notes; Story 3.20 — 39 → 40: `member_designations`; Story 6.22d (AC1) — 38 → 39: the ban steps' reasons; Story 3.16 (DL7 (c)) — 37 → 38: the identity photos marked `erased`
+    // ⭐ MOVED AGAIN by Story 6.39c (AC11): FORTY-THREE tables, FORTY-SIX statements. `claim_lapse_exceptions` — the trustee's reasons, the proof note and the reason
+    // code (a fact about a person's health) — ONE statement keyed on `deceased_member_id` (⛔ inside the has-claims block).
+    expect(captured).toHaveLength(46); // Story 6.39c (AC11) — 45 → 46: a trustee's decision about a lapse; Story 6.22c (AC12) — 42 → 45: a nominee's investigation, the people who prove succession, their papers; Story 13.7 — 41 → 42: `member_invite_links`; Story 6.22f (H3) — 40 → 41: the re-file confirmations' notes; Story 3.20 — 39 → 40: `member_designations`; Story 6.22d (AC1) — 38 → 39: the ban steps' reasons; Story 3.16 (DL7 (c)) — 37 → 38: the identity photos marked `erased`
     const tables = captured.map((c) => c.table);
     for (const t of [
       memberIdentities,
@@ -354,6 +363,7 @@ describe('anonymizeMember — field-level PII overwrite (DB-free)', () => {
       fraudRegisterBanSteps, // Story 6.22d (AC1)
       claimRefileConfirmations, // Story 6.22f (H3)
       claimMembershipChecks, // Story 6.39 (DL14)
+      claimLapseExceptions, // Story 6.39c (AC11)
       claimFeeBankDates, // Story 6.39a (AC11)
       memberIdentityValidations, // Story 3.13 (DL14)
       claimWarningApprovals,
@@ -383,7 +393,7 @@ describe('anonymizeMember — field-level PII overwrite (DB-free)', () => {
     expect(tables.filter((t) => t === dataExports)).toHaveLength(2);
     expect(tables.filter((t) => t === dataExportDeliveryGrants)).toHaveLength(2);
     expect(tables.filter((t) => t === memberModerationAppeals)).toHaveLength(2);
-    expect(new Set(tables).size).toBe(42); // Story 6.22c (AC12) — 39 → 42: `claim_nominee_investigation_steps`, `claim_succession_claims`, `claim_succession_proofs`; Story 13.7 — 38 → 39: `member_invite_links`; Story 6.22f (H3) — 37 → 38: `claim_refile_confirmations`; Story 3.20 — 36 → 37: `member_designations`; Story 6.22d (AC1) — 35 → 36: `fraud_register_ban_steps`; Story 3.16 (DL7 (c)) — 34 → 35: `member_identity_documents`; Story 6.39a (AC11) — 33 → 34: `claim_fee_bank_dates`; Story 3.13 (DL14) — 32 → 33: `member_identity_validations`; Story 12.5b (QE8) — 31 → 32: `marketplace_partner_form_visits` (a DELETE); Story 12.5 (QE16) — 30 → 31: `marketplace_lead_handoffs`; Story 6.39 (DL14) — 29 → 30: `claim_membership_checks`; Story 6.22 (DL15) — 28 → 29: `claim_fraud_investigation_steps`; Story 6.32 (AC9) — 27 → 28: `claim_ground_inspection_answers`; Story 11b.4 (MA15) — 24 → 27: the three memorial tables; Story 6.36e (NE10) — 23 → 24: `member_nominee_links`; Story 6.36b (SW17) — 22 → 23: `member_known_people`; Story 6.36a (AC9) — 21 → 22: `workplace_requests`; Story 6.27d (PM17 d) — 20 → 21: `claim_ground_inspection_discrepancy_notes`; Story 6.27a (PM17) — 19 → 20: `claim_peer_mesh_reply_answers`
+    expect(new Set(tables).size).toBe(43); // Story 6.39c (AC11) — 42 → 43: `claim_lapse_exceptions`; Story 6.22c (AC12) — 39 → 42: `claim_nominee_investigation_steps`, `claim_succession_claims`, `claim_succession_proofs`; Story 13.7 — 38 → 39: `member_invite_links`; Story 6.22f (H3) — 37 → 38: `claim_refile_confirmations`; Story 3.20 — 36 → 37: `member_designations`; Story 6.22d (AC1) — 35 → 36: `fraud_register_ban_steps`; Story 3.16 (DL7 (c)) — 34 → 35: `member_identity_documents`; Story 6.39a (AC11) — 33 → 34: `claim_fee_bank_dates`; Story 3.13 (DL14) — 32 → 33: `member_identity_validations`; Story 12.5b (QE8) — 31 → 32: `marketplace_partner_form_visits` (a DELETE); Story 12.5 (QE16) — 30 → 31: `marketplace_lead_handoffs`; Story 6.39 (DL14) — 29 → 30: `claim_membership_checks`; Story 6.22 (DL15) — 28 → 29: `claim_fraud_investigation_steps`; Story 6.32 (AC9) — 27 → 28: `claim_ground_inspection_answers`; Story 11b.4 (MA15) — 24 → 27: the three memorial tables; Story 6.36e (NE10) — 23 → 24: `member_nominee_links`; Story 6.36b (SW17) — 22 → 23: `member_known_people`; Story 6.36a (AC9) — 21 → 22: `workplace_requests`; Story 6.27d (PM17 d) — 20 → 21: `claim_ground_inspection_discrepancy_notes`; Story 6.27a (PM17) — 19 → 20: `claim_peer_mesh_reply_answers`
   });
 
   it('⭐ Story 6.26a (GI13): the inspection\'s date and time of death → sentinel, the date\'s blind index → NULL', async () => {

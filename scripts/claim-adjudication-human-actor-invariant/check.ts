@@ -277,6 +277,15 @@ const COVERAGE_SET: readonly CoverageEntry[] = [
     expectedMethods: ['post', 'post', 'post', 'post', 'post', 'post', 'post', 'get', 'get', 'get', 'get', 'get', 'post', 'post', 'post', 'post', 'post', 'post', 'get'],
   },
   {
+    // ⭐ Story 6.39c — ONE trustee's decision about a lapsed membership. FOUR: the list and the case (it opens names, both dates and earlier reasons), the
+    // claimant's number (step-up) and the decision (step-up). The Panel ruled a trustee who writes reasons (`2026-12-25-644` F3 A): ⛔ no job ever decides.
+    // `lapse-exception` matches all four.
+    file: 'apps/api/src/modules/claims/claims.lapse-exception.routes.ts',
+    pathSubstrings: ['lapse-exception'],
+    owner: 'Story 6.39c',
+    expectedMethods: ['get', 'get', 'get', 'post'],
+  },
+  {
     // ⭐ Story 6.22d — the fraud register's MEMBER BAN. FIVE: the register read (it DECRYPTS the reasons in the origin Pariwar), the
     // Pariwar Admin's REFER, a Trustee Panel member's IMPOSE (it ENDS every membership the person holds) and DECLINE (step-up), and
     // the Super Admin's LIFT (step-up). Every one needs the authenticated-HUMAN chain — the Panel ruled three different PEOPLE's
@@ -399,7 +408,7 @@ function main(): void {
 
   // ⭐ ANTI-VACUITY FLOOR. Without it, deleting an entry shrinks the gate's scope in silence and it
   // still reports success. Raise this DELIBERATELY when enrolling, ⛔ never to make the gate quiet.
-  const COVERAGE_FLOOR = 23; // Story 6.22c raised it 22 → 23 (claims.nominee-investigation.routes.ts). Story 6.22d raised it 21 → 22 (fraud-register/routes.ts — outside claims/, named explicitly). Story 6.39a raised it 20 → 21 (claims.fee-bank-date.routes.ts). Story 6.39 raised it 19 → 20 (claims.membership-check.routes.ts). Story 6.22 raised it 16 → 19 — to the set's LIVE length (claims.fraud-investigation.routes.ts; the set held 18 at `91ea2c81` while the floor lagged at 16 — two earlier enrolments never raised it). Story 6.19d raised it 15 → 16 (claims.certificate-reminder.routes.ts). Story 6.19c raised it 12 → 15 (claims.correction-closure / claims.correction-escalation / claims.refile-confirmation .routes.ts). Story 6.19b raised it 11 → 12 (claims.correction-chase.routes.ts). Story 6.19a raised it 10 → 11 (claims.contact.routes.ts). Story 6.21a raised it 9 → 10 (claims.death-certificate.routes.ts). Story 6.20 raised it 8 → 9 (claims.nominee-declaration.routes.ts). ⚠ The count was 8 at 2026-09-21 — a first draft guessed 9 and the floor caught it.
+  const COVERAGE_FLOOR = 24; // Story 6.39c raised it 23 → 24 (claims.lapse-exception.routes.ts). Story 6.22c raised it 22 → 23 (claims.nominee-investigation.routes.ts). Story 6.22d raised it 21 → 22 (fraud-register/routes.ts — outside claims/, named explicitly). Story 6.39a raised it 20 → 21 (claims.fee-bank-date.routes.ts). Story 6.39 raised it 19 → 20 (claims.membership-check.routes.ts). Story 6.22 raised it 16 → 19 — to the set's LIVE length (claims.fraud-investigation.routes.ts; the set held 18 at `91ea2c81` while the floor lagged at 16 — two earlier enrolments never raised it). Story 6.19d raised it 15 → 16 (claims.certificate-reminder.routes.ts). Story 6.19c raised it 12 → 15 (claims.correction-closure / claims.correction-escalation / claims.refile-confirmation .routes.ts). Story 6.19b raised it 11 → 12 (claims.correction-chase.routes.ts). Story 6.19a raised it 10 → 11 (claims.contact.routes.ts). Story 6.21a raised it 9 → 10 (claims.death-certificate.routes.ts). Story 6.20 raised it 8 → 9 (claims.nominee-declaration.routes.ts). ⚠ The count was 8 at 2026-09-21 — a first draft guessed 9 and the floor caught it.
   if (COVERAGE_SET.length < COVERAGE_FLOOR) {
     missingCoverage.push(
       `COVERAGE_SET has ${COVERAGE_SET.length} entries but the floor is ${COVERAGE_FLOOR} — an entry was ` +

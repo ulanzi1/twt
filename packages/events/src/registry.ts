@@ -362,6 +362,12 @@ export const EVENT_TYPE_REGISTRY = {
       "The Trust's finance officer RECORDED the date the Trust's own bank statement shows the claim's joining fee arrived, matched to the joining payment by its reference (2026-11-21-473 Q2 B: staff may use the bank's date when the Trust's own bank statement shows the money arrived before the death; they record that they did, with a reason, and it is audited — built 2026-11-27-510) — annotation event (the 41st claim event); identity transition (state unchanged — it decides nothing; the District Admin's next membership check compares the dates); carries record_id + fee_receipt_id + reason_code + superseded_record_id, NO PII (no bank date, no payment reference, no note, no name — the Tier-1 note lives in claim_fee_bank_dates). The approval gate reads the record row, not this event (Story 6.39a).",
     schema: claim.ClaimFeeBankDateRecordedPayloadSchema,
   },
+  'claim.lapse_exception_decided': {
+    type: 'claim.lapse_exception_decided',
+    description:
+      "A TRUSTEE decided about a membership that had lapsed before the death (2026-12-25-644 F3 A: one trustee is enough, to allow an exception or to refuse it; 2026-12-26-656 Q2 A) — annotation event (the 47th claim event); identity transition (state unchanged: the appeal's own review event moves the claim, in the same transaction, and a decision after a spent appeal moves nothing); carries exception_id + membership_check_id + grace_expired_event_id + decision (allowed / refused / check_again), NO PII (no reason code — it can be a fact about a person's health —, no reasons, no proof note, no contact, no date: those live in claim_lapse_exceptions only). The approval gate reads the row, not this event (Story 6.39c).",
+    schema: claim.ClaimLapseExceptionDecidedPayloadSchema,
+  },
   'claim.dpdpa_consent_recorded': {
     type: 'claim.dpdpa_consent_recorded',
     description:

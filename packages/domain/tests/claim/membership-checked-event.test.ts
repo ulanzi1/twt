@@ -43,3 +43,26 @@ describe('claim.membership_checked — the joining-wait field (Story 6.39b DL12)
     }
   });
 });
+
+describe('claim.membership_checked — the lapse field (Story 6.39c Task 2.4)', () => {
+  it('⭐ payloads written BEFORE 6.39c (⛔ lapse_outcome; with or without the wait) still parse — the replay leg', () => {
+    expect(ClaimMembershipCheckedPayloadSchema.parse(OLD)).toEqual(OLD);
+    const from639b = { ...OLD, joining_wait_outcome: 'wait_completed' } as const;
+    expect(ClaimMembershipCheckedPayloadSchema.parse(from639b)).toEqual(from639b);
+  });
+
+  it('a NEW payload carries each outcome code; ⛔ an unknown code, a null, the lapse EVENT or a DATE', () => {
+    for (const lapse_outcome of ['not_lapsed', 'lapsed_within_90_days', 'lapsed_over_90_days'] as const) {
+      expect(ClaimMembershipCheckedPayloadSchema.parse({ ...OLD, lapse_outcome })).toMatchObject({ lapse_outcome });
+    }
+    for (const extra of [
+      { lapse_outcome: 'lapsed' },
+      { lapse_outcome: null },
+      { grace_expired_event_id: '6b1f0b7e-2c56-4b55-9d0b-3a0a2b1c4d5e' },
+      { lapsed_on: '2026-05-01' },
+      { days_from_lapse_to_death: 10 },
+    ]) {
+      expect(ClaimMembershipCheckedPayloadSchema.safeParse({ ...OLD, ...extra }).success, JSON.stringify(extra)).toBe(false);
+    }
+  });
+});

@@ -77,6 +77,19 @@ export function noStandingDeathReportSql(pariwarId: SQL, memberId: SQL): SQL {
 }
 
 /**
+ * ⭐ Story 6.39c (DL5) — the SAME predicate for ONE claim a row of the caller's own query names: does THIS claim's death report still stand? A
+ * trustee's decision on a lapse made on a claim released as found alive counts for nothing. {@link standingReportWhereFor}, ⛔ a second copy.
+ */
+export function standingDeathReportOnClaimSql(pariwarId: SQL, memberId: SQL, claimCaseId: SQL): SQL {
+  return sql`EXISTS (
+    SELECT 1
+      FROM claims c
+     WHERE ${standingReportWhereFor(pariwarId, memberId)}
+       AND c.claim_case_id = ${claimCaseId}
+  )`;
+}
+
+/**
  * Does ANY claim exist for the member as the deceased, in ANY state, that ⛔ no `member_found_innocent` finding has
  * released? Tenant-scoped (RLS + the explicit predicate): a claim in another Pariwar is a miss.
  */

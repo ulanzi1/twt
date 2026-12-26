@@ -300,9 +300,12 @@ describe('PERMISSION_CATALOG', () => {
     // claim.authorise_succession_payment — trustee_panel ONLY (a derived super_admin is refused by the domain); `2026-12-25-648` item 8 (DL7 A), the
     // WHO `-649` Q1, Q3, Q4; ONE bump; 114 -> 119 keys. Reuse-check: not claim.flag_fraud / record_fraud_finding (ruled for whether the MEMBER is
     // alive), not claim.approve, not member.impose_fraud_ban. 78 / 114 READ LIVE at a4e6ae200).
-    expect(PERMISSION_CATALOG_VERSION).toBe(79);
+    // 80 at Story 6.39c +1 (claim.decide_lapse_exception — trustee_panel ONLY (a derived super_admin is refused by the domain), pariwar dimension: one
+    // trustee decides about a lapsed membership; `2026-12-26-654` DL10, the WHO `2026-12-25-644` F3 A; 119 -> 120 keys. Reuse-check: not claim.appeal_* (the
+    // ladder the ruling takes this from), not claim.authorise_succession_payment. 79 / 119 READ LIVE at 305baea30).
+    expect(PERMISSION_CATALOG_VERSION).toBe(80);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(119);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(120);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

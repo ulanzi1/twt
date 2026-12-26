@@ -49,7 +49,6 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
-  ServiceUnavailableError,
   UnauthorizedError,
 } from '../../http-errors.js';
 import type { AuthAuditEventType } from '../../audit/audit-sink.js';
@@ -57,6 +56,7 @@ import { emitAuthAudit } from '../auth/shared/audit.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { underSavepoint } from './later-approval-warnings.js';
+import { assertAppealFlowLive } from './appeal-flow-live.js';
 import { readClaimsHiddenFromReader, withheldReasonOn } from './hidden-reader-notes.js';
 import {
   decryptAppealRationale,
@@ -105,6 +105,10 @@ function translateAppealError(err: unknown): never {
   }
   if (err instanceof claim.AppealNoJourneyError) {
     throw new ConflictError('This claim has no appeal journey', 'appeal.no_journey');
+  }
+  // ⭐ Story 6.39c (DL7, AC5; S13) — an appeal about a lapsed membership is a trustee's.
+  if (err instanceof claim.AppealTrusteeDecidesError) {
+    throw new ConflictError("This person's membership had lapsed before the death. Only a trustee can decide this appeal.", 'appeal.trustee_decides');
   }
   if (err instanceof claim.AppealReviewerConflictError) {
     throw new ConflictError('You already adjudicated this claim — a Stage-1 reviewer must be independent', 'appeal.reviewer_conflict');
@@ -177,6 +181,30 @@ interface AdminAppealContext {
   actorDisplay: string;
 }
 
+/**
+ * ⭐ Story 6.24a RF6 — a reversal of a `-239` refusal CLOSES the death's other claims in its own transaction. A claim it
+ * could ⛔ never close (its payment committed / paid — Story 6.28 OP13 made a claim past only the final vote closable;
+ * REACHABLE, `2026-10-08-294` §2 — Invariant 3's after-payment residual, Q2 A) is RECORDED, ⛔ never silently:
+ * an error-level log with ids only, and the ids in the reversal's own audit line (returned here as audit context).
+ */
+export function heldClaimsAuditContext(
+  request: FastifyRequest,
+  claimCaseId: string,
+  held: claim.CloseClaimsHeldBySuspicionAppealResult | undefined,
+): Record<string, unknown> {
+  if (!held || !held.applied) return {};
+  for (const n of held.notClosed) {
+    request.log.error(
+      { claim_case_id: claimCaseId, held_claim_case_id: n.claimCaseId, held_claim_state: n.state },
+      'suspicion appeal allowed: another claim of the death has its payment committed (approved / settled) — NOT closed',
+    );
+  }
+  return {
+    held_claims_closed: held.closed,
+    held_claims_not_closed: held.notClosed.map((n) => ({ claim_case_id: n.claimCaseId, state: n.state })),
+  };
+}
+
 export function createAppealHandlers(deps: AppDeps) {
   /** Establish the admin request context + resolve the R5 display snapshot FIRST (fail-closed on missing). */
   async function adminContextOf(request: FastifyRequest): Promise<AdminAppealContext> {
@@ -188,44 +216,8 @@ export function createAppealHandlers(deps: AppDeps) {
     return { actorId, pariwarId: ids.pariwarId(scopeTx.pariwarId), pariwarIdStr: scopeTx.pariwarId, actorDisplay };
   }
 
-  /** The D-G go-live gate (AC8) — fail-closed until counsel clears the Pariwar's appeal flow. Called INSIDE
-   *  each stage-write's scope-tx (reads pariwar_appeal_config under the scope). Absent config ⇒ fail-closed. */
-  async function assertAppealFlowLive(tx: { tx: Parameters<typeof claim.getAppealConfig>[0] }, pariwarId: ids.PariwarId): Promise<void> {
-    const config = await claim.getAppealConfig(tx.tx, pariwarId);
-    if (config.legalReviewStatus !== 'cleared') {
-      throw new ServiceUnavailableError(
-        'The appeal flow is pending legal review for this Pariwar and is not yet live',
-        'appeal.pending_legal_review',
-      );
-    }
-  }
-
   function audit(request: FastifyRequest, type: AuthAuditEventType, actorId: string, pariwarId: ids.PariwarId, context: Record<string, unknown>): void {
     emitAuthAudit(deps, request, type, { actorId, pariwarId, context });
-  }
-
-  /**
-   * ⭐ Story 6.24a RF6 — a reversal of a `-239` refusal CLOSES the death's other claims in its own transaction. A claim it
-   * could ⛔ never close (its payment committed / paid — Story 6.28 OP13 made a claim past only the final vote closable;
-   * REACHABLE, `2026-10-08-294` §2 — Invariant 3's after-payment residual, Q2 A) is RECORDED, ⛔ never silently:
-   * an error-level log with ids only, and the ids in the reversal's own audit line (returned here as audit context).
-   */
-  function heldClaimsAuditContext(
-    request: FastifyRequest,
-    claimCaseId: string,
-    held: claim.CloseClaimsHeldBySuspicionAppealResult | undefined,
-  ): Record<string, unknown> {
-    if (!held || !held.applied) return {};
-    for (const n of held.notClosed) {
-      request.log.error(
-        { claim_case_id: claimCaseId, held_claim_case_id: n.claimCaseId, held_claim_state: n.state },
-        'suspicion appeal allowed: another claim of the death has its payment committed (approved / settled) — NOT closed',
-      );
-    }
-    return {
-      held_claims_closed: held.closed,
-      held_claims_not_closed: held.notClosed.map((n) => ({ claim_case_id: n.claimCaseId, state: n.state })),
-    };
   }
 
   function toDecisionResponse(decision: claim.AppealDecisionResult['decision'], claimState: string, reversed: boolean): AppealDecisionResponse {
@@ -407,13 +399,18 @@ export function createAppealHandlers(deps: AppDeps) {
         // ⭐ Story 6.39 (`2026-11-21-473` Q3 B; `-474` item 4) and ⭐ Story 6.39b (`-527` Q3 A; `-535` item 7, amending `-474`
         // item 4) — the reason a family is told, as a closed value (⛔ the reason code): the fee refusal ⇒ "not a member when
         // they died"; the joining-wait refusal ⇒ "not through the joining wait" (the Panel's words carry ⛔ number — `-536` Q1 B).
+        // ⭐ Story 6.39c (AC9; `2026-12-26-656` W1 B) — a lapse ⇒ one of two lines: within 90 days of it, a reason outside the member's control can still matter.
         const standing = await claim.readStandingMembershipRefusal(tx.tx, pariwarId, claimCaseId);
         const refusalReason =
           standing?.reason === 'fee_paid_after_death'
             ? ('not_a_member_when_died' as const)
             : standing?.reason === 'died_within_joining_wait'
               ? ('not_through_joining_wait' as const)
-              : null;
+              : standing?.reason === 'lapsed_before_death'
+                ? standing.lapsedWithin90Days
+                  ? ('membership_had_lapsed_within_90' as const)
+                  : ('membership_had_lapsed' as const)
+                : null;
         ok = true;
         void reply.status(200);
         return {
@@ -775,11 +772,15 @@ export function createAppealHandlers(deps: AppDeps) {
           sla = { stage: currentStage, sla_days: status.slaDays, elapsed_days: status.elapsedDays, breached: status.breached };
         }
 
+        // ⭐ Story 6.39c (AC5) — the page shows the trustee line instead of the stage-1 controls.
+        const trusteeDecides = await claim.trusteeDecidesAppeal(tx.tx, ctx.pariwarId, claimRow);
+
         ok = true;
         void reply.status(200);
         return {
           claim_case_id: claimCaseId,
           claim_state: claimRow.currentState,
+          trustee_decides: trusteeDecides,
           journey: journey
             ? { status: journey.status, current_stage: journey.currentStage, initiated_on_behalf: journey.initiatedOnBehalf }
             : null,

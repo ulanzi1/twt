@@ -152,6 +152,8 @@ const CLAIM_RECORD_NOMINEE_FINDING = permissionKey('claim.record_nominee_finding
 const CLAIM_RECORD_SUCCESSION_CLAIM = permissionKey('claim.record_succession_claim');
 const CLAIM_DECIDE_NOMINEE_REVIEW = permissionKey('claim.decide_nominee_review');
 const CLAIM_AUTHORISE_SUCCESSION_PAYMENT = permissionKey('claim.authorise_succession_payment');
+// Story 6.39c (`2026-12-25-644` F3 A) — ONE trustee decides about a lapsed membership.
+const CLAIM_DECIDE_LAPSE_EXCEPTION = permissionKey('claim.decide_lapse_exception');
 // Story 6.39 (`2026-11-21-472` DL7) — the District Admin's membership check before any drive (district).
 const CLAIM_CHECK_MEMBERSHIP = permissionKey('claim.check_membership');
 // Story 6.39a (`2026-11-27-510` DL8) — the finance officer's bank date for a joining fee recorded after the death (the list
@@ -1101,6 +1103,8 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // of both (+ derived super_admin, refused by the domain).
       CLAIM_DECIDE_NOMINEE_REVIEW,
       CLAIM_AUTHORISE_SUCCESSION_PAYMENT,
+      // Story 6.39c (`-644` F3 A) — an exception for a lapsed membership. The ONLY holder (+ derived super_admin, refused by the domain).
+      CLAIM_DECIDE_LAPSE_EXCEPTION,
       MEMBER_VIEW_FRAUD_BANS,
     ],
     scopeCeiling: 'pariwar',

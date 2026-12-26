@@ -81,6 +81,7 @@ import {
   DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_MESSAGE,
   FEE_PAID_AFTER_DEATH_NOT_SHOWN_MESSAGE,
   membershipCheckRequiredMessage,
+  translateLapseGuard,
 } from './membership-check-required-message.js';
 import { DEATH_ALREADY_FINALLY_APPROVED_MESSAGE } from './death-already-finally-approved-message.js';
 import { suspicionAppealPendingMessage } from './suspicion-appeal-pending-message.js';
@@ -198,6 +199,8 @@ function translateCycleFreezeError(err: unknown): never {
   if (err instanceof claim.WithinJoiningWaitNotShownError) {
     throw new ConflictError(DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_MESSAGE, 'cycle_freeze.died_within_joining_wait_not_shown');
   }
+  // ⭐ Story 6.39c (DL6, DL8a, DL9) — the lapse's guards on the final vote and the escalation.
+  translateLapseGuard(err, 'cycle_freeze');
   // ⭐ Story 6.26a (GI11) — the claim WAITS for its ground inspection (`-263` FQ9 A) — ⛔ never a 500, ⛔ never a denial.
   if (err instanceof claim.GroundInspectionRequiredError) {
     throw new ConflictError(groundInspectionRequiredMessage(err.reason), 'cycle_freeze.ground_inspection_required', {
@@ -642,6 +645,8 @@ export function createCycleFreezeHandlers(
         await closeClaimsAfterFinalStop(deps, request.log, refused.err, {
           pariwarId: ctx.pariwarId, claimCaseId, actorId: ctx.actorId, site: 'cycle_freeze.vote',
         });
+        // ⭐ Story 6.39c (S15) — on an escalation the way round is different: approve it, then refuse in the final vote.
+        translateLapseGuard(refused.err, 'cycle_freeze', { escalation: body.action === 'resolve_escalation' });
         return translateCycleFreezeError(refused.err);
       }
       // Every `switch` case above either assigns `result` or throws before `ok = true` — guarded explicitly

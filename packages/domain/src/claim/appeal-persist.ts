@@ -49,6 +49,7 @@ import {
 import { appealAdvisoryLockKey } from './appeal-lock.js';
 import { acquireSuspicionAppealLock, readSuspicionChainStart } from './suspicion-refusal.js';
 import { type ClaimEventActor } from './events.js';
+import { trusteeDecidesAppeal } from './lapse-exception-read.js';
 import { projectClaimState } from './project.js';
 import {
   type CloseClaimIfDeathPaidResult,
@@ -103,6 +104,15 @@ export class AppealReviewerConflictError extends Error {
       `[appeal] reviewer ${reviewerActorId} already adjudicated claim ${claimCaseId} (original verifier / ` +
         `state-trustee decider / R9 panel voter) — a Stage-1 appeal reviewer must be independent (D-D)`,
     );
+  }
+}
+
+/** ⭐ Story 6.39c (DL7, AC5) — thrown by Stage-1 review when the appeal is about a lapsed membership: only a trustee decides it
+ *  (`lapse-exception-persist.ts`). Route → 409 `appeal.trustee_decides`. */
+export class AppealTrusteeDecidesError extends Error {
+  public readonly name = 'AppealTrusteeDecidesError';
+  public constructor(public readonly claimCaseId: string) {
+    super(`[appeal] claim ${claimCaseId}: the membership had lapsed before the death — a trustee decides this appeal`);
   }
 }
 
@@ -399,13 +409,40 @@ export async function reviewAppealStage1(
   const anchor = await getAnchor(db, input.pariwarId, input.claimCaseId);
   if (!anchor) throw new AppealNoJourneyError(input.claimCaseId);
 
+  // ⭐ Story 6.39c (DL7; `2026-12-26-656` Q2 A) — an appeal about a LAPSE is a trustee's, for all of it. Read under the claim-row lock.
+  if (await trusteeDecidesAppeal(db, input.pariwarId, claimRow)) throw new AppealTrusteeDecidesError(input.claimCaseId);
+
   // D-D reviewer-conflict — the reviewer must not be an original decider (verifier / state-trustee / R9 voter).
   const deciders = await getOriginalDeciderActorIds(db, input.pariwarId, input.claimCaseId);
   if (isOriginalDecider(deciders, input.reviewerActorId)) {
     throw new AppealReviewerConflictError(input.claimCaseId, input.reviewerActorId);
   }
 
-  const toState = input.decision === 'reversed' ? 'reversed' : 'appeal_stage_2';
+  return applyAppealStage1Outcome(client, db, input, { claimRow, anchor });
+}
+
+/** What the shared stage-1 core writes: the ordinary reviewer's two outcomes, and ⭐ Story 6.39c's `upheld` (a trustee's final "no" on a lapse). */
+export interface ApplyAppealStage1Input extends AppealDecisionWriteBase {
+  readonly decision: 'reversed' | 'advance' | 'upheld';
+}
+
+/**
+ * ⭐ Story 6.39c (Task 4.4) — the tail of a stage-1 decision, shared by `reviewAppealStage1` and the trustee's `decideLapseException`: the reviewed transition, the
+ * `claim.reversed` hook, the anchor, the two closure calls and the decision row. ⛔ Locks and ⛔ guards here: the caller holds the reversal keys (for a
+ * reversal), the appeal key and the claim row, has read the anchor, and has decided WHO may decide.
+ *
+ * `upheld` is relaxed for ONE writer (DL8). The reducer has always taken it at stage 1; "stage 1 never upholds" (6.16 D-C) is a writer's rule, and
+ * `reviewAppealStage1`'s own input type still keeps it for the ordinary reviewer. It writes what stage 3's uphold writes: `claim.denied_no_appeal`
+ * with the dead member's id (else their account stays locked for good) and the anchor `upheld_final`.
+ */
+export async function applyAppealStage1Outcome(
+  client: pg.PoolClient,
+  db: Db,
+  input: ApplyAppealStage1Input,
+  locked: { readonly claimRow: typeof claims.$inferSelect; readonly anchor: ClaimAppealRow },
+): Promise<AppealDecisionResult> {
+  const { claimRow, anchor } = locked;
+  const toState = input.decision === 'reversed' ? 'reversed' : input.decision === 'upheld' ? 'denied' : 'appeal_stage_2';
   const projected = await projectClaimState(client, {
     claimCaseId: input.claimCaseId,
     pariwarId: input.pariwarId,
@@ -416,7 +453,8 @@ export async function reviewAppealStage1(
     payload: {
       from_state: 'appeal_stage_1',
       to_state: toState,
-      trigger: input.decision === 'reversed' ? 'appeal_stage1_reverse' : 'appeal_stage1_advance',
+      trigger:
+        input.decision === 'reversed' ? 'appeal_stage1_reverse' : input.decision === 'upheld' ? 'appeal_stage1_uphold' : 'appeal_stage1_advance',
       actor: input.actor,
       decision: input.decision,
     },
@@ -459,6 +497,28 @@ export async function reviewAppealStage1(
       actorId: input.reviewerActorId,
       ...(input.auditId !== undefined ? { auditId: input.auditId } : {}),
     });
+  } else if (input.decision === 'upheld') {
+    await projectClaimState(client, {
+      claimCaseId: input.claimCaseId,
+      pariwarId: input.pariwarId,
+      deceasedMemberId: claimRow.deceasedMemberId,
+      intakeChannels: claimRow.intakeChannels,
+      claimantActorId: claimRow.claimantActorId,
+      eventType: 'claim.denied_no_appeal',
+      payload: {
+        from_state: 'denied',
+        to_state: 'denied',
+        trigger: 'appeal_exhausted_stage1_uphold',
+        actor: input.actor,
+        deceased_member_id: claimRow.deceasedMemberId,
+      },
+      actorId: input.reviewerActorId,
+      ...(input.auditId !== undefined ? { auditId: input.auditId } : {}),
+    });
+    await db
+      .update(claimAppeals)
+      .set({ status: 'upheld_final', updatedAt: sql`now()` })
+      .where(eq(claimAppeals.appealId, anchor.appealId));
   } else {
     await db
       .update(claimAppeals)

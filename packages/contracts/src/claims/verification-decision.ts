@@ -47,6 +47,9 @@ export const VerifierReasonCode = z.enum([
   // ⭐ Story 6.39b (DL8) — the member died within the joining wait: the District Admin's DENY-only reason (the domain accepts
   // it only while the gate answers `within_joining_wait`). Mirrors the domain tuple + 0225.
   'died_within_joining_wait',
+  // ⭐ Story 6.39c (DL6) — the membership had LAPSED before the death (deny only; the writer accepts it only while the gate answers
+  // `lapsed_before_death`). Mirrors the domain tuple + 0258.
+  'lapsed_before_death',
   'r9_routed_to_voting',
   'other',
 ]);
@@ -70,6 +73,7 @@ export const REASON_CODE_OUTCOME_COMPAT: Readonly<
   post_death_nominee_change: ['denied'],
   fee_paid_after_death: ['denied'],
   died_within_joining_wait: ['denied'],
+  lapsed_before_death: ['denied'],
   r9_routed_to_voting: ['escalated'],
   other: ['approved', 'denied', 'escalated'],
 };

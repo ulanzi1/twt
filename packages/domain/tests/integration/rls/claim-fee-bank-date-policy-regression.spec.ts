@@ -373,8 +373,9 @@ describe.skipIf(!hasDatabase)('migration 0219 — claim_fee_bank_dates: RLS + DB
   it('⛔ TRUNCATE is refused (23000)', { timeout: 60000 }, async () => {
     const { client } = getTx();
     await client.query('SAVEPOINT tr');
-    // All-or-nothing NOWAIT: `claim_membership_checks` references this table (`fee_bank_date_id`), so the CASCADE set is both.
-    expect(await lockTruncateSetNowait(client, TABLE, { attempts: 300 })).toEqual([TABLE, CHECKS]);
+    // All-or-nothing NOWAIT: `claim_membership_checks` references this table (`fee_bank_date_id`), and ⭐ Story 6.39c's
+    // `claim_lapse_exceptions` references that one, so the CASCADE set is all three.
+    expect(await lockTruncateSetNowait(client, TABLE, { attempts: 300 })).toEqual([TABLE, 'claim_lapse_exceptions', CHECKS]);
     const err = await client.query(`TRUNCATE ${TABLE} CASCADE`).then(
       () => undefined,
       (e: unknown) => e,

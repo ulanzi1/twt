@@ -90,6 +90,8 @@ export const CENSOR_KEYS: readonly string[] = [
   'toldmissing', // tier 1 (`claim_succession_claims` — what the helpline reads out; Story 6.22c)
   'yieldnote', // tier 1 (`claim_succession_claims`; Story 6.22c)
   'withdrawalnote', // tier 1 (`claim_succession_claims`; Story 6.22c)
+  'exceptionreasons', // tier 1 (`claim_lapse_exceptions` — why a trustee decided as they did; Story 6.39c)
+  'exceptionproof', // tier 1 (`claim_lapse_exceptions` — the proof a trustee saw; Story 6.39c)
   'attestation', // tier 1 (`data_export_delivery_grants`)
   // ── Tier 2 (architecture §2.7) — eHRMS ID and member name
   'ehrms', // tier 2

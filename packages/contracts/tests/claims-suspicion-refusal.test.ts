@@ -85,7 +85,7 @@ describe('Story 6.24a — the wire changes', () => {
   });
 
   it('the admin case read REQUIRES `suspicion_appeal_limit` (nullable)', () => {
-    const base = { claim_case_id: '11111111-1111-4111-8111-111111111111', claim_state: 'denied', journey: null, session: null, votes: [], tally: null, sla: null };
+    const base = { claim_case_id: '11111111-1111-4111-8111-111111111111', claim_state: 'denied', trustee_decides: false, journey: null, session: null, votes: [], tally: null, sla: null };
     expect(AdminAppealCaseResponse.safeParse({ ...base, suspicion_appeal_limit: null }).success).toBe(true);
     expect(AdminAppealCaseResponse.safeParse({ ...base, suspicion_appeal_limit: { appeal_until: '2026-12-30', passed: false } }).success).toBe(true);
     expect(AdminAppealCaseResponse.safeParse(base).success).toBe(false);

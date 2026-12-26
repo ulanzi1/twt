@@ -13,6 +13,8 @@ import {
   MEMBERSHIP_CHECK_IDENTITY_REASONS,
   MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES,
   MEMBERSHIP_CHECK_KYC_ROUTES,
+  MEMBERSHIP_CHECK_LAPSE_OUTCOMES,
+  LAPSED_BEFORE_DEATH_NOT_SHOWN_CODE_SUFFIX,
   MEMBERSHIP_CHECK_REQUIRED_CODE_SUFFIX,
   MEMBERSHIP_CHECK_WAIT_REASONS,
   MembershipCheckGateStatus,
@@ -30,13 +32,14 @@ describe('Story 6.39 — the membership check vocabulary', () => {
     expect([...MEMBERSHIP_CHECK_FEE_OUTCOMES]).toEqual([...schema.MEMBERSHIP_CHECK_FEE_OUTCOMES]);
     expect([...MEMBERSHIP_CHECK_FEE_DATE_SOURCES]).toEqual([...schema.MEMBERSHIP_CHECK_FEE_DATE_SOURCES]); // Story 6.39a
     expect([...MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES]).toEqual([...schema.MEMBERSHIP_CHECK_JOINING_WAIT_OUTCOMES]); // Story 6.39b
+    expect([...MEMBERSHIP_CHECK_LAPSE_OUTCOMES]).toEqual([...schema.MEMBERSHIP_CHECK_LAPSE_OUTCOMES]); // Story 6.39c
     expect([...MEMBERSHIP_CHECK_IDENTITY_OUTCOMES]).toEqual([...schema.MEMBERSHIP_CHECK_IDENTITY_OUTCOMES]);
     expect([...MEMBERSHIP_CHECK_IDENTITY_REASONS]).toEqual([...schema.MEMBERSHIP_CHECK_IDENTITY_REASONS]);
     expect([...MEMBERSHIP_CHECK_WAIT_REASONS]).toEqual([...claim.MEMBERSHIP_CHECK_WAIT_REASONS]);
     expect([...MEMBERSHIP_CHECK_KYC_ROUTES]).toEqual([...claim.MEMBERSHIP_CHECK_KYC_ROUTES]);
   });
 
-  it('the wait-reason precedence is the gate\'s (DL5; Story 6.39a DL7; Story 6.39b DL6): not_checked → stale → bank_date_recorded → fee_after_death → wait_not_checked → within_joining_wait → identity_not_confirmed', () => {
+  it('the wait-reason precedence is the gate\'s (DL5; Story 6.39a DL7; Story 6.39b DL6; Story 6.39c DL4): not_checked → stale → bank_date_recorded → fee_after_death → wait_not_checked → within_joining_wait → lapse_not_checked → lapsed_before_death → identity_not_confirmed', () => {
     expect([...MEMBERSHIP_CHECK_WAIT_REASONS]).toEqual([
       'not_checked',
       'stale',
@@ -44,6 +47,8 @@ describe('Story 6.39 — the membership check vocabulary', () => {
       'fee_after_death',
       'wait_not_checked',
       'within_joining_wait',
+      'lapse_not_checked',
+      'lapsed_before_death',
       'identity_not_confirmed',
     ]);
   });
@@ -52,6 +57,7 @@ describe('Story 6.39 — the membership check vocabulary', () => {
     expect(MEMBERSHIP_CHECK_REQUIRED_CODE_SUFFIX).toBe('.membership_check_required');
     expect(FEE_PAID_AFTER_DEATH_NOT_SHOWN_CODE_SUFFIX).toBe('.fee_paid_after_death_not_shown');
     expect(DIED_WITHIN_JOINING_WAIT_NOT_SHOWN_CODE_SUFFIX).toBe('.died_within_joining_wait_not_shown'); // Story 6.39b
+    expect(LAPSED_BEFORE_DEATH_NOT_SHOWN_CODE_SUFFIX).toBe('.lapsed_before_death_not_shown'); // Story 6.39c
   });
 
   it('the guard admits the wait reasons and nothing else', () => {
@@ -137,7 +143,16 @@ describe('Story 6.39 — the preview and the console section', () => {
     joining_wait_last_day: '2026-03-24',
     joining_wait_outcome: 'within_wait',
     wait_blocks_approval: false,
+    // ⭐ Story 6.39c (AC2) — the lapse: read, and there was none.
+    lapse_found: true,
+    lapse_outcome: 'not_lapsed',
+    lapsed_on: null,
+    days_from_lapse_to_death: null,
+    lapse_blocks_approval: false,
+    lapse_exception_allowed_on: null,
   };
+  // ⛔ readable date of death ⇒ ⛔ lapse asked about.
+  const noLapse = { lapse_found: null, lapse_outcome: null, lapse_blocks_approval: null };
 
   it('parses a full preview, and one with no accepted certificate and no receipt', () => {
     expect(MembershipCheckPreviewResponse.safeParse(preview).success).toBe(true);
@@ -156,6 +171,7 @@ describe('Story 6.39 — the preview and the console section', () => {
         joining_wait_last_day: null,
         joining_wait_outcome: null,
         wait_blocks_approval: null,
+        ...noLapse,
       }).success,
     ).toBe(true);
   });
@@ -174,7 +190,7 @@ describe('Story 6.39 — the preview and the console section', () => {
       { fee_outcome: 'before_death', fee_blocks_approval: false, joining_wait_outcome: 'wait_completed', wait_blocks_approval: false },
       { fee_outcome: 'before_death', fee_blocks_approval: false, joining_wait_outcome: 'within_wait', wait_blocks_approval: true },
       { joining_wait_found: false, joining_wait_days: null, joining_wait_last_day: null, joining_wait_outcome: null, wait_blocks_approval: null },
-      { date_of_death: null, fee_outcome: null, fee_blocks_approval: false, joining_wait_outcome: null, wait_blocks_approval: null },
+      { date_of_death: null, fee_outcome: null, fee_blocks_approval: false, joining_wait_outcome: null, wait_blocks_approval: null, ...noLapse },
     ];
     for (const over of ok) expect(MembershipCheckPreviewResponse.safeParse({ ...preview, ...over }).success, JSON.stringify(over)).toBe(true);
   });
@@ -194,6 +210,47 @@ describe('Story 6.39 — the preview and the console section', () => {
       ['an unknown outcome', { joining_wait_outcome: 'nearly' }],
     ];
     for (const [label, over] of bad) expect(MembershipCheckPreviewResponse.safeParse({ ...preview, ...over }).success, label).toBe(false);
+  });
+
+  // ── ⭐ Story 6.39c (AC2) — the lapse's preview fields and their cross-field rules ────────────────────────────────────
+  const passing = { ...preview, fee_outcome: 'before_death', fee_blocks_approval: false, joining_wait_outcome: 'wait_completed', wait_blocks_approval: false };
+  const lapsed = { ...passing, lapse_outcome: 'lapsed_within_90_days', lapsed_on: '2025-12-10', days_from_lapse_to_death: 90, lapse_blocks_approval: true };
+
+  it('⭐ Story 6.39c — each lapse field is REQUIRED (nullable, ⛔ optional)', () => {
+    for (const key of ['lapse_found', 'lapse_outcome', 'lapsed_on', 'days_from_lapse_to_death', 'lapse_blocks_approval', 'lapse_exception_allowed_on']) {
+      const without: Record<string, unknown> = { ...preview };
+      delete without[key];
+      expect(MembershipCheckPreviewResponse.safeParse(without).success, key).toBe(false);
+    }
+  });
+
+  it('⭐ Story 6.39c — the shapes: lapsed and blocking; day 90 within, day 91 over; an exception lets it through; the fee already blocks; the record unreadable', () => {
+    const ok: Record<string, unknown>[] = [
+      lapsed,
+      { ...lapsed, lapse_outcome: 'lapsed_over_90_days', days_from_lapse_to_death: 91 },
+      { ...lapsed, lapse_exception_allowed_on: '2026-04-01', lapse_blocks_approval: false },
+      { ...lapsed, fee_outcome: 'after_death', fee_blocks_approval: true, joining_wait_outcome: 'within_wait', lapse_blocks_approval: false },
+      { ...passing, lapse_found: false, lapse_outcome: null, lapse_blocks_approval: null },
+    ];
+    for (const shape of ok) expect(MembershipCheckPreviewResponse.safeParse(shape).success, JSON.stringify(shape)).toBe(true);
+  });
+
+  it('⛔ Story 6.39c — incoherent lapse shapes', () => {
+    const bad: [string, Record<string, unknown>][] = [
+      ['lapsed yet not blocking', { ...lapsed, lapse_blocks_approval: false }],
+      ['blocking beside a standing exception', { ...lapsed, lapse_exception_allowed_on: '2026-04-01' }],
+      ['an exception over 90 days', { ...lapsed, lapse_outcome: 'lapsed_over_90_days', days_from_lapse_to_death: 91, lapse_exception_allowed_on: '2026-04-01', lapse_blocks_approval: false }],
+      ['91 days called within', { ...lapsed, days_from_lapse_to_death: 91 }],
+      ['90 days called over', { ...lapsed, lapse_outcome: 'lapsed_over_90_days' }],
+      ['lapsed without its day', { ...lapsed, lapsed_on: null }],
+      ['lapsed without the days', { ...lapsed, days_from_lapse_to_death: null }],
+      ['not lapsed, with a day', { ...passing, lapsed_on: '2025-12-10' }],
+      ['not lapsed, yet blocking', { ...passing, lapse_blocks_approval: true }],
+      ['unreadable, with an outcome', { ...passing, lapse_found: false }],
+      ['not asked, with a date of death', { ...passing, ...noLapse }],
+      ['the lapse blocks what the fee already blocks', { ...lapsed, fee_outcome: 'after_death', fee_blocks_approval: true, joining_wait_outcome: 'within_wait' }],
+    ];
+    for (const [label, shape] of bad) expect(MembershipCheckPreviewResponse.safeParse(shape).success, label).toBe(false);
   });
 
   it('the preview MUST say whether the fee stops the drive (`fee_blocks_approval` — N1: the console holds ⛔ copy of the rule)', () => {
@@ -231,11 +288,15 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
   };
   // ⭐ Story 6.39b (`-535` item 7 / `-536` AMEND `-474` item 4's "ONE closed value") — the leg rewritten, and renamed: TWO closed
   // values, each its own family words; ⛔ a length (`-536` Q1 B — the words carry ⛔ number).
-  it('AC16 / 6.39b AC8 — `refusal_reason` is REQUIRED, nullable, and a CLOSED value (two) — ⛔ the reason code, ⛔ a length', () => {
+  // ⭐ Story 6.39c (`2026-12-26-656` W1 B) — FOUR closed values: a lapse has two lines, over and within 90 days.
+  it('AC16 / 6.39b AC8 / 6.39c AC9 — `refusal_reason` is REQUIRED, nullable, and a CLOSED value (four) — ⛔ the reason code, ⛔ a length', () => {
+    for (const own of ['membership_had_lapsed', 'membership_had_lapsed_within_90']) {
+      expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: own }).success, own).toBe(true);
+    }
     expect(MemberAppealStatusResponse.safeParse(appeal).success).toBe(true);
     expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: null }).success).toBe(true);
     expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: 'not_through_joining_wait' }).success).toBe(true);
-    for (const leak of ['fee_paid_after_death', 'died_within_joining_wait', 'within_joining_wait', 'post_death_nominee_change', 'other']) {
+    for (const leak of ['fee_paid_after_death', 'died_within_joining_wait', 'within_joining_wait', 'lapsed_before_death', 'lapsed_within_90_days', 'post_death_nominee_change', 'other']) {
       expect(MemberAppealStatusResponse.safeParse({ ...appeal, refusal_reason: leak }).success, leak).toBe(false);
     }
     // ⛔ The wait's length on the member read (`.strict()`) — the Panel chose the words without it.
@@ -309,6 +370,13 @@ describe('Story 3.17 (R37) — the preview of a check judged by Submit', () => {
     joining_wait_last_day: '2026-05-04',
     joining_wait_outcome: 'within_wait',
     wait_blocks_approval: true,
+    // Story 6.39c (AC2) — the lapse was read, and there was none.
+    lapse_found: true,
+    lapse_outcome: 'not_lapsed',
+    lapsed_on: null,
+    days_from_lapse_to_death: null,
+    lapse_blocks_approval: false,
+    lapse_exception_allowed_on: null,
   };
   const bankDate = {
     record_id: REVIEW,
@@ -338,6 +406,9 @@ describe('Story 3.17 (R37) — the preview of a check judged by Submit', () => {
         // Story 6.39b — ⛔ death date ⇒ ⛔ wait outcome (the length and the last day are still known).
         joining_wait_outcome: null,
         wait_blocks_approval: null,
+        lapse_found: null, // Story 6.39c
+        lapse_outcome: null,
+        lapse_blocks_approval: null,
       }).success,
     ).toBe(true);
   });

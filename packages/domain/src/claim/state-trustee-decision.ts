@@ -124,6 +124,9 @@ export const STATE_TRUSTEE_REASON_CODES = [
   // reason. `denied` ONLY; accepted on the final vote ONLY, and only while the gate answers `within_joining_wait`.
   // Migration 0226 adds the pgEnum value.
   'died_within_joining_wait',
+  // ⭐ Story 6.39c (DL6) — the membership had LAPSED before the death: the final-vote denial's twin of the District Admin's reason. `denied` ONLY; accepted
+  // on the final vote ONLY, and only while the gate answers `lapsed_before_death`. Migration 0259 adds the pgEnum value.
+  'lapsed_before_death',
   // Any-outcome (deny/route) escape hatch — mandatory free-text rationale.
   'other',
 ] as const;
@@ -158,6 +161,8 @@ export const TRUSTEE_REASON_CODE_OUTCOME_COMPAT: Readonly<
   fee_paid_after_death: ['denied'],
   // ⭐ Story 6.39b (DL8) — deny only; narrowed by the writers exactly as `fee_paid_after_death` is.
   died_within_joining_wait: ['denied'],
+  // ⭐ Story 6.39c (DL6) — likewise.
+  lapsed_before_death: ['denied'],
   // ⭐ `other` is the ONLY code valid for a return (AC11): `-227` cl.10 asks for a NOTE explaining
   // the discrepancy, ⛔ not a category — the Panel named no return-reason vocabulary, and inventing
   // one here would be this story deciding a question nobody ruled.

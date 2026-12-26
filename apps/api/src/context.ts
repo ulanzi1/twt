@@ -285,6 +285,13 @@ export const CLAIM_FRAUD_INVESTIGATION_FIELD_CLASS = encryptionRuntime.CLAIM_FRA
 export const CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS = encryptionRuntime.CLAIM_MEMBERSHIP_CHECK_FIELD_CLASS;
 
 /**
+ * Field-class namespace for a trustee's Tier-1 words on a lapse (Story 6.39c, DL11a) — the written reasons and the note of the proof seen
+ * (`claim_lapse_exceptions`). Declared ONCE in `@twt/domain` `encryption` (the erasure scrub binds the same value); re-exported here.
+ * ⛔ NEVER in an event, a log line or an audit context.
+ */
+export const CLAIM_LAPSE_EXCEPTION_FIELD_CLASS = encryptionRuntime.CLAIM_LAPSE_EXCEPTION_FIELD_CLASS;
+
+/**
  * Field-class namespace for the bank-date record's Tier-1 note (Story 6.39a, DL1) — the finance officer's REQUIRED note
  * (which statement, which line, what was seen — `claim_fee_bank_dates.note_ciphertext`). Declared ONCE in `@twt/domain`
  * `encryption` (the erasure scrub binds the same value); re-exported here. ⛔ NEVER in an event, a log line or an audit

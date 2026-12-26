@@ -245,6 +245,11 @@ function reduce(state: ClaimLifecycleState, event: ClaimEventInput): ClaimLifecy
     case 'claim.fee_bank_date_recorded':
       return state;
 
+    // ANNOTATION: a trustee DECIDED about a lapsed membership (Story 6.39c, DL8). It moves nothing itself: the appeal's own review does, in the same
+    // transaction, and a decision after a spent appeal moves no state at all. Identity.
+    case 'claim.lapse_exception_decided':
+      return state;
+
     // ANNOTATION: claim-time DPDPA consent recorded (Story 6.9 — the 24th event). Claim-time capture
     // of the granular DPDPA consents via the Story 2.7 registry; it does NOT advance the primary state
     // (an annotation captured across the pre-adjudication window, like nominee_bank_recorded). Identity.
@@ -378,6 +383,7 @@ function reduce(state: ClaimLifecycleState, event: ClaimEventInput): ClaimLifecy
     // a requireIdentityTransition). It advances NOTHING — deliberately NOT in the transitions table below —
     // and is deliberately ABSENT from member/overlay.ts ACCOUNT_UNFREEZE_EVENT_TYPES (a reversed claim
     // re-enters approval, so the deceased member's freeze persists until `settled`/`denied_no_appeal`).
+    // 2026-12-26 — Story 6.39c (AC13; `2026-12-26-656` item 11): no public page reads it any more; it is a record.
     case 'claim.reversed':
       return state;
 

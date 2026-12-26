@@ -235,6 +235,9 @@ export * from './fraud_ban_pariwar_admin_emails.js';
 // append-only, tenant-isolated. It stores the OUTCOME of the fee-date / death-date comparison and of the identity
 // judgment — ⛔ either date.
 export * from './claim_membership_checks.js';
+// Story 6.39c (0260) — a trustee's decision on a lapse: one row per decision, append-only, tenant-isolated. The reasons, the proof note
+// AND the reason code are personal data, and live here only.
+export * from './claim_lapse_exceptions.js';
 // Story 6.39a (0219) — the finance officer's record of the date the Trust's bank statement shows a joining fee arrived:
 // one LIVE row per claim (a new record supersedes), append-only, tenant-isolated. ⛔ The typed reference (N3).
 export * from './claim_fee_bank_dates.js';

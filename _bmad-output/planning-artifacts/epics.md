@@ -4842,7 +4842,7 @@ As a family that filed by phone, I want the helpline to tell me why the claim wa
 
 ### Story 6.42: A Family Is Told the Outcome of Its Appeal `[SURFACE]`
 
-> ⚠ **Added 2026-12-27** — row `6-42-family-is-told-the-outcome-of-its-appeal` (`backlog`) minted by author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 5, found walking an appeal from the family's request to its answer (Story 6.16a). A stub — `bmad-create-story` writes it AFTER the Panel has given the words. ⛔ Appeals are switched on in any Pariwar before it is `done`.
+> ⚠ **Added 2026-12-27** — row `6-42-family-is-told-the-outcome-of-its-appeal` (`backlog`) minted by author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 5, found walking an appeal from the family's request to its answer (Story 6.16a). A stub — `bmad-create-story` writes it AFTER the Panel has given the words. The note is WRITTEN, ⛔ sent: `trustee-panel-routing-note-2026-12-27-6-42-6-43-answer-and-review.md` (Q1, Q2). ⛔ Appeals are switched on in any Pariwar before it is `done`.
 
 As a family that asked for a refused claim to be looked at again, I want to be told when there is an answer, so that I do not have to keep opening the app, and hear it even if I asked by phone.
 
@@ -4850,7 +4850,7 @@ As a family that asked for a refused claim to be looked at again, I want to be t
 
 ### Story 6.43: A Family Can Say Why It Appeals, and Send a Paper `[SURFACE]`
 
-> ⚠ **Added 2026-12-27** — row `6-43-family-says-why-it-appeals-and-can-send-a-paper` (`backlog`) minted by author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 5. A stub — `bmad-create-story` writes it AFTER the Panel has said what the family is asked. Its date is BigDev's; ⛔ a condition for switching appeals on.
+> ⚠ **Added 2026-12-27** — row `6-43-family-says-why-it-appeals-and-can-send-a-paper` (`backlog`) minted by author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 5. A stub — `bmad-create-story` writes it AFTER the Panel has said what the family is asked. The note is WRITTEN, ⛔ sent: the same one as Story 6.42's (Q3–Q5). Its date is BigDev's; ⛔ a condition for switching appeals on.
 
 As a family that appeals, I want to say why and to send a new paper, so that the people who look again have something new to look at.
 

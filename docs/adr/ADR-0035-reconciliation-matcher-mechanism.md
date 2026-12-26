@@ -220,6 +220,12 @@ Author-commit `2026-12-26-652` (BigDev). The matching rule, the units, the reaso
   whether the drive has settled since its run began. It is not the alert row's lock: closing appends to the stream first and updates
   the row after, so holding the row while waiting for the stream could deadlock.
 - **`no_statement_entry` is still never emitted.** After the close the review queue derives those cases for a trustee to decide.
+- **Code review round 2, 2026-12-26** (`-652`, second dated line). A drive waits for every readable statement, so the upload takes the
+  payment-decision lock too and asks under it whether the pool has settled. A file that yields no rows is recorded `empty`: it holds
+  nothing back, is ⛔ the late statement, and is fetched again. A member already confirmed is not passed to `matchPool`, and a reversed
+  confirmation frees its statement line as it frees its number. A bank line with no number records the member's typed one as
+  `utrFromMember`, which is nobody's deposit. While the alert is `live` the window ends on Day 15 counted from the freeze. Entries are
+  inserted 1,000 rows at a time.
 
 ## Governance principles
 
@@ -363,6 +369,7 @@ resilience port are ratified as shipped.
 
 | Date | Change | Author | Notes |
 |---|---|---|---|
+| 2026-12-26 | Addendum (Story 7.12, review round 2) | BigDev (Solo Builder) | Unread statements hold a drive; upload takes the payment-decision lock; `empty` reads; `utrFromMember`; Day 15 while live; chunked inserts. `.decision-log.md` Decision `2026-12-26-652`, second dated line. |
 | 2026-12-26 | Addendum (Story 7.12) | BigDev (Solo Builder) | The matcher runs on closed cycles until the drive settles; Indian dates; `reconciliation.statement-read`; one UTR, one confirmation. `.decision-log.md` Decision `2026-12-26-652`. |
 | 2026-08-01 | drafted → ratified | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |
 | 2026-08-01 | Pre-ratification revision | BigDev (Solo Builder) | Trustee-requested revisions ahead of presentation: added a "## Governance principles" section with two subsections — "Decision-support scope" (the deterministic-exact-match-only automation posture; every anomaly requires human adjudication via Story 9.8; a stricter human-gate-on-every-confirmation posture is named as a future, trustee-invocable operating-model change, not today's shipped behavior — verified against `apps/jobs/src/matcher/matcher-worker.ts` before writing this, since an earlier draft of the request would have misdescribed the shipped system) and "Recovery, not automatic reversal" (making the existing Story 7.6 pool-bound-payment invariant + Story 9.8 facilitate-recovery outcome-inertness explicit, and distinguishing "reversal" as a ledger correction from a financial transaction). Also added the "Forward-looking: Donation Contribution Statement" section (planned, not built, not yet scoped to a story). Refined per a second trustee pass: availability restated as an explicit governance-intent "shall be available" clause naming the nominee and authorized administrators as the two primary audiences (trustee read-only access retained as an additional line); contents list tightened to contributor name / contribution amount / contribution date / UTR-reference / cycle / nominee / pool. |

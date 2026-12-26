@@ -17471,3 +17471,21 @@ Both were there before Story 7.12, were found by reading, and were not reproduce
   change these. It needs a job delayed or retried across the close. Owner: BigDev. **Trigger:** row `7-13-paying-member-after-the-close`,
   or the next change to those reminders. Fix: the same check at sending (`alertStillLive`).
   - 2026-12-26 — **FIXED in Story 7.12** (`6da913284`; `-652`, dated line). Closes at landing. Every kind of per-drive message now asks at sending.
+
+## Deferred from: code review of 7-12-pool-open-close-and-settle-producers, round 2 (2026-12-26)
+
+- **7.12-CR2-W1 — a manual confirm accepts a debit, a reversal line or a deposit dated after Day 15.** `postConfirm` takes any line
+  of the pool; the matcher refuses all three. Older than 7.12. Owner: BigDev.
+- **7.12-CR2-W2 — one bank line with no payment number can back two members across overlapping statements.** It gets a new entry id in
+  the later file, so neither check matches. Older than 7.12; narrows what 7.12-F1's fix claims. Owner: BigDev.
+- **7.12-CR2-W3 — a busy alert stream at the close is counted as "already closed".** `closeCycleAlert`'s append does not retry and
+  the sweep raises no alarm, so the alert and its pools stay `live` until the next hourly run. Older than 7.12. Owner: BigDev.
+- **7.12-CR2-W4 — a member whose payment a trustee rejected stays a matcher candidate.** A late confirmation counts, so this is wanted
+  for their own deposit. But a member rejected for typing ANOTHER member's number can still be confirmed on it, and the real payer
+  flagged `entry_already_claimed`, when the rejected member's attestation id sorts first. A trustee can reverse and confirm the payer.
+  Older than 7.12. Owner: BigDev.
+
+
+*(2026-12-26, Story 7.12, code review round 2, P10)* Row `7-13-paying-member-after-the-close` also covers the member half of "no deposit
+after the window": telling a member whose payment number matches no statement line. Its scope did not say so until now. The close-of-cycle
+message the story lists as a stop (FR-19) is 14.2-D-6 above, owner BigDev.

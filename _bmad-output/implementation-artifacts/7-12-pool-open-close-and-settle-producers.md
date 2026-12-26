@@ -319,6 +319,115 @@ unchanged); 9 REAL GAP P5; 10 covered by the built-not-landed roster record and 
 meaning sentence plus the existing late-confirmation/skip end-to-end assertion; 12 REAL GAP W1 (pre-existing, deferred at High severity).
 Untouched families skipped. References to existing tests in this verdict are source inspections unless listed in the validation run above.
 
+#### Code review round 2, 2026-12-26 — full branch `6d443ca4a..6fb1130c3`, in three chunks
+
+Chunks: (A) open / close / settle and public dates, (B) matcher, upload and messages, (C) payment decisions and the review queue.
+Blind Hunter, Edge Case Hunter and Acceptance Auditor ran on each chunk (nine reviews), all completed, all read-only.
+**5 decision-needed, 10 patch, 3 defer, 15 dismissed.** Verified by reading the code; **nothing was run or reproduced**.
+Severity is this triage's. No Panel question is raised by the findings as they stand; new family-facing wording under D2 would be one.
+
+**D1-D5 answered by BigDev, 2026-12-26: *"all as recommended"*.** They are now patches (15 in all). D1, D3 and D4 change what
+`-652` says (DL4 (c), AC6, DL7): write its dated line, committed alone, before the code.
+
+- [x] [Review][Patch] **7.12-CR2-D1 — Medium: one read statement counts even while a newer one is still unread.**
+  `settlement-read.ts:226` needs ANY one post-close statement read. A second upload can be unread (fetch or parse failed, run not
+  yet due, waiting for transcription) while the drive settles, or while the queue invites a trustee to reject members whose deposit is
+  in that file. A settled drive gets no more verdicts. A re-uploaded pre-close file, or one adding no rows for this pool, also counts.
+  The code matches DL4 (c) as worded. Options: keep; or also require every parsed post-close upload to be read (then a file that can
+  never be read blocks the drive for good).
+  **ANSWERED, patch:** wait for every parsed post-close upload, both to settle and to list `no_statement_entry` rows. A file that
+  parses to no rows does not block. A file that keeps failing to load still does.
+- [x] [Review][Patch] **7.12-CR2-D2 — High: a closed drive can tell the family that nothing waits on them.**
+  The nominee console now shows closed pools. `computeStaffTakeover` (`nominee-console/handlers.ts:115`) puts up "Someone from our
+  team is looking after today's reconciliation for you, so nothing waits on you" once the family has not uploaded for 7 days, and a
+  closed pool is at least 15 days old. The drive cannot settle without a statement uploaded after the close, and staff have no upload
+  screen (row 7-14). Options: hide the panel on a closed pool; new wording asking for one more statement; or hold until 7-14.
+  **ANSWERED, patch:** hide the takeover panel on a closed pool. No new wording.
+- [x] [Review][Patch] **7.12-CR2-D3 — Medium: a payment reversed after its drive settled is on no staff list.**
+  `reconciliation-review-read.ts:282` skips settled pools. The reverse route allows it, the member reads "being re-checked by our
+  team", and the admin screen can only open a case from the list. Two clauses of AC6 meet here: "a reversed payment is listed … until
+  a trustee confirms or rejects it" and "a pool already `settled` has no row of any kind". DL12 keeps the drive Verified either way.
+  **ANSWERED, patch:** list a reversed payment until a trustee decides it, on a settled pool or cycle too. The drive stays
+  Verified (DL12). Narrows AC6's "no row of any kind".
+- [x] [Review][Patch] **7.12-CR2-D4 — Low: "Closed on" can show the day after Day 15.**
+  `DRIVE_CLOSED_AT` (`pool/public-read.ts:473`) reads when `pool.closed` was recorded. When Day 15 ends after the 23:10 run, or the
+  job is down, the public and member pages show a later date, and the matcher refuses a deposit dated that day (W3 moved only its
+  window to `close_at`). DL7 words the date as the close event's. Option: show `close_at`'s date.
+  **ANSWERED, patch:** "Closed on" and the district read at the same instant show the Day-15 date (`close_at`). Amends DL7.
+- [x] [Review][Patch] **7.12-CR2-D5 — Medium: where the derived rows sit in the queue fails both ways.**
+  They sort after everything (`reconciliation-review-read.ts:612`). `takeover` rows for families that never upload never clear, the
+  admin screen asks for no limit (50) and shows no truncation notice, so 50 of them hide every `no_statement_entry` case for good.
+  Trustee-Lite re-sorts by deadline (`trustee-lite/signals.ts:116`), so there the same rows rank ABOVE a case still in time.
+  **ANSWERED, patch:** keep 10 of the 50 places for derived rows; on Trustee-Lite rank them below dated cases.
+- [x] [Review][Patch] **7.12-CR2-P1 — Medium: members already decided still take deposits inside a matcher run.**
+  [`matcher-worker.ts:324`] The worker passes `matchPool` every attestation. A member confirmed by a trustee on another line, or
+  reversed, can "claim" a second member's line and number; the write is skipped, but that member is flagged `entry_already_claimed`
+  and is never confirmed automatically. `listConfirmedEntryIds` (`matcher-reads.ts:372`) also keeps a reversed confirmation's line as
+  taken, though the writer treats it as free. No test runs the matcher after a manual confirm or a reversal.
+- [x] [Review][Patch] **7.12-CR2-P2 — Medium: a bank line with no number still refuses the real payer.**
+  [`reconciliation-review/handlers.ts:292`] The confirm records the member's TYPED number when the line has none. If that number
+  backs someone else, the trustee gets "already confirmed for another member" for a different deposit, and the reverse order makes a
+  typed number "own" a deposit. Check such a line by entry id only, and do not treat its recorded number as taken.
+- [x] [Review][Patch] **7.12-CR2-P3 — Low: the Day-15 last date is not applied until the close is recorded.**
+  [`matcher-reads.ts:415`] While the alert is still `live` the window is open-ended, so a late or failed close lets a Day-16 deposit
+  be confirmed, for good. The run's window is also read once, before the files. W3 covered only the recorded close.
+- [x] [Review][Patch] **7.12-CR2-P4 — Low: no test fails if the manual confirm stops asking again when it writes.**
+  [`review-decision-guards.spec.ts:166`] The two race tests overtake a reject and a reverse only.
+- [x] [Review][Patch] **7.12-CR2-P5 — Low: no test fails if the redelivery path's alert-row lock is removed.**
+  [`alert/project.ts:305`] AC3 / invariant family 2. The settle's `FOR UPDATE` is now behind the advisory lock, so the test named
+  "the second WAITS on the alert row" would stay green without it.
+- [x] [Review][Patch] **7.12-CR2-P6 — Low: an unmatched number with a screenshot carries no `no_statement_entry` reason.**
+  [`reconciliation-review-read.ts:539`] AC6 first bullet. It stays a `self_verify` row, dated at the upload.
+- [x] [Review][Patch] **7.12-CR2-P7 — Low: the `takeover` row does not say what is missing.**
+  [`reconciliation-review-read.ts:597`] AC6 first bullet. Null reason; the screen reads only "Staff takeover".
+- [x] [Review][Patch] **7.12-CR2-P8 — Low: `suppressed` counts some members twice after a mid-job close.**
+  [`contribution-notify-triggers.ts:1195`] Log and result only.
+- [x] [Review][Patch] **7.12-CR2-P9 — Low: comments still say the old thing.**
+  `schema/alerts.ts:61`, `alert/state.ts:21-28`, `pool/public-read.ts:104`, `pool/state.ts:21` (AC8); `queue/src/index.ts:305`,
+  `nominee-console/handlers.ts:56`, `reconciliation/routes.ts:14` still say `live` only. The new comment at
+  `close-cycle-alert.ts:246` says an alert-stream conflict means the alert IS closed; see CR2-W3.
+- [x] [Review][Patch] **7.12-CR2-P10 — Low: two records name the wrong owner.**
+  The FR-19 stop says "no owner"; `deferred-work.md` 14.2-D-6 says BigDev. The member half of "no deposit after the window" is given
+  to row 7-13, whose scope does not mention it.
+- [x] [Review][Defer] **7.12-CR2-W1 — Medium: a manual confirm accepts a debit, a reversal line or a late deposit.**
+  [`reconciliation-review/handlers.ts:292`] — deferred, pre-existing. The matcher refuses all three. Owner: BigDev.
+- [x] [Review][Defer] **7.12-CR2-W2 — Low: one deposit with no number can confirm two members across overlapping statements.**
+  [`reconciliation-review/handlers.ts:292`] — deferred, pre-existing. It gets a new entry id and has no number to compare. The F1
+  records say one deposit counts once; that holds only for lines with a number.
+- [x] [Review][Defer] **7.12-CR2-W3 — Low: a busy alert stream at the close is counted as "already closed", with no alarm.**
+  [`close-cycle-alert.ts:246`] — deferred, pre-existing. The close append does not retry, so a member's UTR can take the version slot
+  and the alert (now with its pools) stays `live` until the next hourly run.
+
+**Dismissed (15):** matcher confirming over a standing rejection (a late confirmation, as ruled); a reversed row keeping its old reason
+(AC6 as written); `foldPaymentStates` order with two live confirmations (not reachable); counting from the recorded close (the safer
+cut); `advanceCyclePools` not self-guarding (its callers guard); logs not naming stuck drives (the queue does); sweep growth;
+`pool_count` unchecked at settle; cross-tenant sweeps in tests (CI runs packages one at a time); unreleased savepoints; a partly
+rejected file marked read; the repeated zero-row alarm (intended); the console gate returning closed pools (two callers, both meant
+to); a screenshot with no UTR (direct API only); the 200-row holiday-window cap.
+
+**All 15 patches applied, 2026-12-26** (BigDev chose "apply every patch").
+
+- **D1, correction to its answered line:** the ruling is every READABLE statement of the drive, whenever uploaded (the second dated line),
+  ⛔ only those from after the close.
+- **D5 / P6:** an unmatched number with a screenshot stays the member's own `self_verify` case, in its own place and dated at the
+  upload. It now says `no_statement_entry`. The reserved places and the low Trustee-Lite rank are for the derived rows.
+- **The second dated line supersedes, where they differ:** AC5 / DL4 (c) (the unread-statement condition), AC6 ("a settled pool has no
+  row of any kind": a reversed payment is listed), DL7 ("Closed on" reads `close_at`).
+- **The stops table:** the FR-19 close-of-cycle message has an owner, BigDev (`deferred-work.md` 14.2-D-6). Row `7-13` also covers
+  telling a member whose payment number matches no statement line.
+
+**The fix diff was then reviewed** (three read-only reviewers over the uncommitted changes). Fixed from it:
+
+- **High:** a statement of about 5,000 rows or more could never be saved (one INSERT, 13 values a row), so under D1 it would have held
+  its drive for good. Now saved 1,000 rows at a time.
+- **Medium:** an upload in flight while the drive settled was still filed. It asks again under the lock: 404, stored file removed.
+- **Medium:** the takeover row asked for a statement that had arrived and was only unread.
+- **Low:** an `empty` file was never fetched again, so a parser fix could not recover it; the queue kept scanning cycles whose reversal
+  was already decided; stale comments; two missing tests (a reversal on a Verified drive over HTTP, the district's instant).
+- **Not changed:** a standing rejection does not stop the matcher confirming that member later (ruled: a late confirmation counts) — see
+  `7.12-CR2-W4`. A walked-back line can now confirm another member who typed its number (P1, intended). The queue's reversal cap is
+  unordered at 500.
+
 ## Dev Notes
 
 ### Traps
@@ -531,6 +640,23 @@ niyamavali-engine 144, events 60, queue 13; the restoration gate 3 of 3 on `twt_
 one timeout, in `platform-adapters` (`IdentityDocumentStorage`, 5,074 ms against a 5-second limit), while the determinism and browser runs
 shared the machine. This branch does not touch that package; the file alone passes 8 of 8 in 1.3 s.
 
+**Code review round 2 (`7aedcab22`), 2026-12-26.** The new tests were written first and failed on the old code (the settle specs partly
+only because the expected counts gained `unread_statement`), except the redelivery row-lock test, the upload lock's and the
+confirm re-check's, which pin guards and were proven by removing each:
+
+| Mutation (each restored afterwards) | Result |
+|---|---|
+| the manual confirm does not ask again under the lock | RED (1) |
+| the redelivery takes no alert-row lock | RED (1) |
+| the upload takes no payment-decision lock | RED (1) |
+
+**Full checks on `7aedcab22`'s tree**, every `ci:local` job one at a time: lint, typecheck, build; unit suites; the root gates; both
+determinism runs; the accessibility scan. Live database, fresh: domain 10,681, api 4,704, jobs 2,720, public 923, channels 468,
+validity-service 299, niyamavali-engine 144, events 60, queue 13; the restoration gate on `twt_dev`. Two tests failed once and passed
+when their file was run alone, both in code this story does not touch: `joining-next-step.spec.ts` (3.18, counts rows in a shared table;
+28 of 28 alone) and `kyc-documents.spec.ts` (3.16, a lock-wait timing leg; 30 of 30 alone). `restoration-discipline-production-path-live`
+refuses any database but `twt_dev` and was run there.
+
 ### Completion Notes List
 
 - **Task 1.** `pool/lifecycle.ts` moves a cycle's pools; `mintAndOpenAlert` and `closeCycleAlert` call it after the alert's own event. On a
@@ -662,4 +788,5 @@ shared the machine. This branch does not touch that package; the file alone pass
 | 2026-12-26 | v2.1 | Task 8 done; row in-progress -> review. Rebased onto `6d443ca4a` (SHA map above). Two gaps the full run found are fixed: the 14.6 writers fence and the friction-budget disposition. Not pushed; no code review yet. |
 | 2026-12-26 | v2.2 | Code review round 1: 0 decisions, 5 patches left as action items by BigDev option 2, 3 pre-existing deferrals, 0 dismissed. P1-P5 remain unchecked; 0 implementation fixes. 372 focused tests passed; the settlement/reversal and duplicate-UTR races reproduced against PostgreSQL. Story and sprint row review -> in-progress. Records only; not pushed. |
 | 2026-12-26 | v2.3 | Addressed code review findings: 5 items resolved (P1-P5, `7b5999e7b`); 15 mutations run, all RED; every `ci:local` job green, run in parts. W1-W3 still deferred; `7.12-F1` and `7.12-F2` recorded. Row in-progress -> review. Not pushed. |
+| 2026-12-26 | v2.5 | Code review round 2 over the whole branch: 5 questions answered by BigDev (all as recommended; `-652` second dated line), 15 patches applied (`7aedcab22`), the fix diff reviewed twice until only Low items remained; 3 older items deferred, plus `7.12-CR2-W4`. Row stays `review`. Not pushed. |
 | 2026-12-26 | v2.4 | W1, F1, F2 and W3 fixed (`6da913284`; decision `-652`, dated line); 11 mutations run, all RED; every `ci:local` job green, run in parts, one unit timeout re-run. Only W2 stays deferred. Row stays `review`. Not pushed. |

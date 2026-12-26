@@ -1,6 +1,6 @@
 # Trustee Panel — may members be asked, by a poll, what the contribution amount should be?
 
-> **Status: READY TO SEND, 2026-12-26, ⛔ NOT SENT** (BigDev reads it and sends it). It follows the note of the same day, *"should a second person approve a change to the contribution amount?"*, which is sent and not answered yet. That note still stands; please answer both.
+> **Status: SENT to the Panel by BigDev, 2026-12-26** (*"note sent"*; channel and time not recorded), as committed at `cccbae193`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here. It follows the note of the same day, *"should a second person approve a change to the contribution amount?"*, which is sent and not answered yet. That note still stands; please answer both.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Checked:** every command in E4 was run on 2026-12-26 on the code at `7afcfc473`, and each result is as stated. If it is sent on a later day, run them again first.
 

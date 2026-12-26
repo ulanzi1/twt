@@ -5346,7 +5346,7 @@ So that members are only ever asked for an amount the Trust chose.
 
 ### Story 7.21: Two Trustees Decide the Amount, and Members May Be Asked by a Poll `[GOVERNANCE]`
 
-> Added 2026-12-26 by BigDev (`2026-12-26-670` item 5). **WAITS for the Panel's rulings on two notes of 2026-12-26:** the second approval (sent) and the member poll (written). The criteria below are BigDev's proposal and are to be amended to the rulings before the story is written. Reuse Story 10.15's polls; its rule that a poll binds nothing stands unless the Panel says otherwise.
+> Added 2026-12-26 by BigDev (`2026-12-26-670` item 5). **WAITS for the Panel's rulings on two notes of 2026-12-26:** the second approval and the member poll (both sent, neither ruled yet). The criteria below are BigDev's proposal and are to be amended to the rulings before the story is written. Reuse Story 10.15's polls; its rule that a poll binds nothing stands unless the Panel says otherwise.
 
 As a member who is asked to contribute,
 I want to be asked which amount I prefer and to see what others chose,

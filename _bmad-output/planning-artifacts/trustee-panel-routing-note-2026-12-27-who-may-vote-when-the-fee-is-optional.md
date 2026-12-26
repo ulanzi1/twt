@@ -1,6 +1,6 @@
 # Trustee Panel — may a member vote in a poll if they joined without paying the joining fee?
 
-> **Status: READY TO SEND, 2026-12-27, ⛔ NOT SENT** (BigDev reads it and sends it). One question. It corrects a mistake in our poll note, which you answered on 27 December (S1 to S5, all A). Your other answers stand.
+> **Status: SENT to the Panel by BigDev, 2026-12-27** (*"note sent"*; channel and time not recorded), as committed at `af5426517`. **⛔ NOT RULED yet.** The question, options and suggestion are frozen from here. One question. It corrects a mistake in our poll note, which you answered on 27 December (S1 to S5, all A). Your other answers stand.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Checked:** every command in E4 was run on 2026-12-27 on the code at `488072619`, and each result is as stated.
 

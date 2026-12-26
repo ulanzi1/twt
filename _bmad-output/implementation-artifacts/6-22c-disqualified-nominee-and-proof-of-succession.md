@@ -527,6 +527,22 @@ The published API file has no change (it does not carry these routes).
 against the unfixed code, so none is proven RED.
 
 
+**Targeted review and browser pass after the rebase (2026-12-26; BigDev: *"yes, do all 3"*).**
+
+- One read-only reviewer over the five unreviewed second-pass fixes and over what 7.12 and 13.7a changed underneath (from code, no test). Fixed: an open claim
+  could send the filing code to a number since corrected (medium); a court's paper for somebody who had given way could not be recorded from any screen
+  (medium); a yes was offered that the writer always refuses, and a declined person could read "agreed that another is paid" (low). Deferred:
+  `6.22c-CR-W7`, `6.22c-CR-W8`. 7.12: no pool or alert can exist for a claim taken back from the final vote; nothing in it assumes two nominees or a split.
+- Browser pass, ⛔ NOT in BigDev's Chrome (the connected browser was on another computer): headless Chromium (Playwright) against the admin dev server and a
+  seeded API on `twt-622c-pg`, then torn down. Shown: the helpline's first call after three failed calls; H2 with the number, and without its last sentence on
+  an approved claim; H3; the identity check; a chain of three relatives and recording "gives way"; the trustee opening a paper, agreeing from the work-list,
+  finding the take-back row again after a reload, taking it back; H6 and H8; a super_admin seeing the panel-only line, no note and no paper; a court's paper
+  reversing an agreement; the District Admin's "only X is to be paid" name check. Set up by fixture, ⛔ through the screens: the claim state forced to
+  `approved`; the finding's date moved back five days. Found and fixed: the same "a note is on file" line twice on one person. ⛔ Not shown: the final-vote
+  line on any approver screen (the District Admin's approval was refused for a missing contact record, which was not seeded); a production build.
+- After these fixes: admin 42 and domain 32 of this story's tests, both packages' typecheck and lint, and the microcopy gate. ⛔ The full suites were last run
+  BEFORE the rebase onto 7.12; the pull request's CI is the first full run on the rebased code.
+
 ## Dev Notes
 
 ### Traps
@@ -972,6 +988,7 @@ This file, the notes and Decisions `-648` / `-649` / `-651` cite the ids of the 
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-26 | 2.4 | Rebased onto `e705b7e3e`; targeted review (4 fixed, `6.22c-CR-W7`, `W8` deferred) and a headless browser pass (1 fixed). Row stays `review`; not pushed. |
 | 2026-12-26 | 2.3 | Code review: 32 patches applied (two dated lines on `-648`), then 5 of 7 second-pass findings fixed; 6 deferred (`6.22c-CR-W1`–`W6`); one new staff line awaits BigDev. Row stays `review`. |
 | 2026-12-26 | 2.2 | The English staff wording approved; Decision `-658` (calls to a nominee do not wait for counsel); rebased onto `3d99e8544`; every check green in parts. Tasks 6 and 8 ticked; status `review`. |
 | 2026-12-26 | 2.1 | Tasks 1–5 and 7 built and ticked; Dev Agent Record and File List written. Task 6 waits for BigDev on the English wording; Task 8 and `review` follow it. |

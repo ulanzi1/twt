@@ -18,6 +18,11 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **6.22c-CR-W6 — a suspicion notice held back because of a finding is finished for good**, and its alarm says `closed_no_determination`. It is held
   also while a nominee is only still to be told apart. Reaches only a closed claim with no rank 1 of its own. ⭐ Trigger: the next change to
   `suspicion-notice.ts`.
+- **6.22c-CR-W7 — "gives way" cannot be taken back** except by a court's paper the other way, or by a trustee declining the person named (who is then
+  told something was "missing"). A family that simply changes its mind has no act. ⭐ Trigger: before roster Row 80 closes.
+- **6.22c-CR-W8 — a person paid on proof of succession can never upload the family's bank statement** (no handover code goes to them), and cannot author
+  the memorial. Story 7.12 settles a drive only with a statement, so such a drive stays "Closed" unless staff upload it. Roster Row 81 (b) / row `7-14`
+  already require the staff screen. ⭐ Trigger: `7-14` before the first succession drive.
 
 ## Deferred from: development of Story 6.22c (2026-12-26)
 

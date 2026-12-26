@@ -27,5 +27,7 @@ export function FixedAmountRoute(): ReactElement {
   if (session.isLoading) return <p role="status">Checking your session…</p>;
   if (session.isError) return <p role="status">Redirecting to sign in…</p>;
   if (!pariwarId) return <p role="alert">Missing Pariwar in route — cannot load fixed-amount schedule.</p>;
-  return <FixedAmountPage pariwarId={pariwarId} />;
+  // `key`: a move to another Pariwar starts a new page. Typed values and a version number belong to ONE Pariwar's schedule, and the
+  // next one can have the same version number (Story 11b.24).
+  return <FixedAmountPage key={pariwarId} pariwarId={pariwarId} />;
 }

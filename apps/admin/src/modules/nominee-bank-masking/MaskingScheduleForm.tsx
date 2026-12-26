@@ -33,9 +33,13 @@ export interface MaskingScheduleFormProps {
   onSubmit: (payload: {
     setting: { mode: 'after_days'; maskAfterDays: number } | { mode: 'permanent' };
     rationale: string;
+    /** The version of the setting the person was looking at when they began this edit, ⛔ not the newest one loaded since. */
+    expectedVersion: number | null;
   }) => void;
   pending: boolean;
   submitError?: string;
+  /** Shown only when there is nothing more important to say: the form shows ONE message at a time (Story 11b.24, S4). */
+  savedMessage?: string;
   /**
    * The setting CURRENTLY IN FORCE, or `null` when the Pariwar has never configured a window.
    *
@@ -49,6 +53,8 @@ export interface MaskingScheduleFormProps {
    * free to change it. The status panel above is what states what is in force.
    */
   currentSetting: { mode: 'after_days'; maskAfterDays: number } | { mode: 'permanent' } | null;
+  /** The `version` of `currentSetting`; `null` when the Pariwar has no schedule yet. */
+  currentVersion: number | null;
   /**
    * Bumped by the parent after every successful change. A stale rationale carried over in the
    * textarea would otherwise be silently resubmittable as the justification for a DIFFERENT setting
@@ -83,7 +89,9 @@ export function MaskingScheduleForm({
   onSubmit,
   pending,
   submitError,
+  savedMessage,
   currentSetting,
+  currentVersion,
   resetToken,
 }: MaskingScheduleFormProps): ReactElement {
   const seed = seedFrom(currentSetting);
@@ -93,22 +101,37 @@ export function MaskingScheduleForm({
     handleSubmit,
     watch,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormValues>({
     defaultValues: { days: seed.days, rationale: '' },
     mode: 'onChange',
   });
 
-  // ⚠ Re-seeds on `resetToken` (after a successful save) AND whenever the setting in force changes —
-  // ⛔ the second dependency is not optional: after a save the freshly-refetched setting IS the new
-  // truth, and resetting to a stale seed would put the form back into the same lying state this
-  // component was changed to prevent.
+  // ── FOLLOW OR FREEZE, BOTH HALVES TOGETHER (Story 11b.24, S1-S3) ────────────────────────────────
+  // What the form was last filled from. The setting shown and the version sent always come from the SAME fill.
+  const [base, setBase] = useState({ mode: seed.mode, version: currentVersion, resetToken });
+  // ⚠ The radio is a separate `useState`, so react-hook-form's `isDirty` does not see it: a radio-only change is an edit too.
+  const editing = isDirty || mode !== base.mode;
+  const saved = resetToken !== base.resetToken;
+  const follow = saved || !editing;
+
+  // ⭐ ONE effect fills mode, days and version. Not being edited: the form follows the newest setting. Being edited: nothing moves, so
+  // a newer setting neither wipes the text nor lends its version to an answer written about the older one. When an edit is UNDONE,
+  // `follow` turns true and the newer setting and its version arrive together. ⛔ Never one without the other: the new version beside
+  // the old value would let the next save replace the newer setting without a refusal.
+  // After a successful save (`resetToken`) the form is always filled again, with an empty reason.
+  const settingDays = currentSetting?.mode === 'after_days' ? currentSetting.maskAfterDays : null;
   useEffect(() => {
+    if (!follow) return;
     const next = seedFrom(currentSetting);
     reset({ days: next.days, rationale: '' });
     setMode(next.mode);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset() runs on an explicit parent bump or a change in the setting in force
-  }, [resetToken, currentSetting?.mode, currentSetting?.mode === 'after_days' ? currentSetting.maskAfterDays : null]);
+    setBase({ mode: next.mode, version: currentVersion, resetToken });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `currentSetting` is read through its two parts; reset() is stable
+  }, [follow, resetToken, currentVersion, currentSetting?.mode, settingDays]);
+
+  // ⛔ Not while a save is in progress: the newer version is then usually this person's own.
+  const changedWhileEditing = !follow && !pending && currentVersion !== base.version;
 
   const rationale = watch('rationale');
   const days = watch('days');
@@ -126,6 +149,7 @@ export function MaskingScheduleForm({
           ? { mode: 'permanent' }
           : { mode: 'after_days', maskAfterDays: parsedDays },
       rationale: values.rationale.trim(),
+      expectedVersion: base.version,
     });
   });
 
@@ -220,6 +244,20 @@ export function MaskingScheduleForm({
       {submitError && (
         <p role="alert" className="text-sm text-status-fail-fg" data-testid="nominee-bank-masking-submit-error">
           {submitError}
+        </p>
+      )}
+      {!submitError && changedWhileEditing && (
+        <p
+          role="status"
+          className="rounded border border-status-warn-fg/40 bg-status-warn-fg/5 p-2 text-sm"
+          data-testid="nominee-bank-masking-changed-while-editing"
+        >
+          {t('nomineeBankMasking.form.changedWhileEditing')}
+        </p>
+      )}
+      {!submitError && !changedWhileEditing && savedMessage && (
+        <p role="status" className="text-sm" data-testid="nominee-bank-masking-saved">
+          {savedMessage}
         </p>
       )}
     </form>

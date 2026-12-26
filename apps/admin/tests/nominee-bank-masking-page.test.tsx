@@ -18,9 +18,11 @@
 //   · a 403 surfaces as a readable page error naming the RULING, and ⛔ does NOT hide the form
 //     (there is no client-side capability check, and there must not be one).
 
-import { screen, waitFor } from '@testing-library/react';
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NomineeBankMaskingScheduleResponse } from '@twt/contracts';
 import { ApiError } from '../src/api/client.js';
@@ -213,6 +215,7 @@ describe('MaskingSchedulePage — the change form', () => {
     expect(client.setNomineeBankMaskingSchedule.mock.calls[0]![1]).toEqual({
       setting: { mode: 'after_days', maskAfterDays: 0 },
       rationale: 'Board resolution',
+      expectedVersion: null,
     });
   });
 
@@ -234,6 +237,7 @@ describe('MaskingSchedulePage — the change form', () => {
     expect(client.setNomineeBankMaskingSchedule.mock.calls[0]![1]).toEqual({
       setting: { mode: 'permanent' },
       rationale: 'Board resolution',
+      expectedVersion: null,
     });
   });
 
@@ -254,6 +258,7 @@ describe('MaskingSchedulePage — the change form', () => {
     expect(client.setNomineeBankMaskingSchedule.mock.calls[0]![1]).toEqual({
       setting: { mode: 'after_days', maskAfterDays: 30 },
       rationale: 'Board resolution',
+      expectedVersion: null,
     });
   });
 
@@ -340,5 +345,245 @@ describe('Story 11b.8 — focus after a successful Save', () => {
     await user.click(screen.getByTestId('nominee-bank-masking-submit'));
     await screen.findByTestId('nominee-bank-masking-saved');
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Change the setting' })));
+  });
+});
+
+// ── Story 11b.24 — a stale save is refused, and the page never makes one by accident (AC 9, 10; screen rules S1-S7) ──
+describe('Story 11b.24 — the version the person saw', () => {
+  const CONFLICT = 'nominee_bank_masking.version_conflict';
+  const WORDS = {
+    conflict:
+      'This setting has changed since you started, so your change was not saved. Reload the page to see the current setting, then make your change again if you still want it.',
+    changed:
+      'This setting changed while you were editing. Your text is still here, but it cannot be saved over the newer setting. Reload the page to start from the current one.',
+    hint: 'If this number changes before you save, your change is refused instead of replacing the newer setting.',
+    saving: 'This change is already being saved. Wait a few seconds and try again. If this message stays, reload the page.',
+    noConnection:
+      'We could not reach the server, so we do not know whether your change was saved. Try again without changing anything: it will not be saved twice.',
+  };
+  const days = (n: number, version: number) =>
+    schedule({ setting: { mode: 'after_days', maskAfterDays: n }, configured: true, version });
+  const permanent = (version: number) => schedule({ setting: { mode: 'permanent' }, configured: true, version });
+
+  const byId = (id: string) => screen.getByTestId(`nominee-bank-masking-${id}`);
+  const maybe = (id: string) => screen.queryByTestId(`nominee-bank-masking-${id}`);
+  const saves = () => client.setNomineeBankMaskingSchedule.mock.calls as [string, Record<string, unknown>, string][];
+  const checked = (id: string) => (byId(id) as HTMLInputElement).checked;
+
+  /** The person comes back to the tab: every query on the page is read again. */
+  async function reload(next: NomineeBankMaskingScheduleResponse | Error): Promise<void> {
+    if (next instanceof Error) client.getNomineeBankMaskingSchedule.mockRejectedValue(next);
+    else client.getNomineeBankMaskingSchedule.mockResolvedValue(next);
+    const before = client.getNomineeBankMaskingSchedule.mock.calls.length;
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(client.getNomineeBankMaskingSchedule.mock.calls.length).toBeGreaterThan(before));
+    if (!(next instanceof Error)) await waitFor(() => expect(byId('version').textContent).toBe(String(next.version)));
+  }
+  async function open(current: NomineeBankMaskingScheduleResponse) {
+    const user = userEvent.setup();
+    renderPage(current);
+    await screen.findByTestId('nominee-bank-masking-submit');
+    return user;
+  }
+
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
+  });
+
+  it('says under the version what it is for', async () => {
+    await open(days(30, 3));
+    expect(byId('version-hint').textContent).toBe(WORDS.hint);
+  });
+
+  it('⭐⭐ a newer setting during an edit: the text stays, the page says so, and the OLDER version is sent', async () => {
+    const user = await open(days(30, 3));
+    await user.type(byId('rationale'), 'Board resolution');
+    expect(maybe('changed-while-editing')).toBeNull();
+    await reload(permanent(4));
+
+    expect(byId('changed-while-editing').textContent).toBe(WORDS.changed);
+    expect(byId('rationale')).toHaveValue('Board resolution');
+    expect(byId('days')).toHaveValue('30');
+    expect(checked('mode-after-days')).toBe(true);
+
+    client.setNomineeBankMaskingSchedule.mockRejectedValue(new ApiError(409, CONFLICT, 'server words'));
+    await user.click(byId('submit'));
+    expect((await screen.findByTestId('nominee-bank-masking-submit-error')).textContent).toBe(WORDS.conflict);
+    expect(saves()[0]![1]).toMatchObject({ expectedVersion: 3, setting: { mode: 'after_days', maskAfterDays: 30 } });
+    // One message at a time, and the person's text is still there.
+    expect(maybe('changed-while-editing')).toBeNull();
+    expect(byId('rationale')).toHaveValue('Board resolution');
+  });
+
+  it('⭐ choosing the other radio button, with nothing typed, is an edit too', async () => {
+    const user = await open(days(30, 3));
+    await user.click(byId('mode-permanent'));
+    await reload(days(7, 4));
+    expect(byId('changed-while-editing')).toBeTruthy();
+    expect(checked('mode-permanent')).toBe(true);
+    await user.type(byId('rationale'), 'r');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]![1]).toMatchObject({ expectedVersion: 3, setting: { mode: 'permanent' } });
+  });
+
+  it('a form nobody is editing follows the newest setting, value and version', async () => {
+    const user = await open(days(30, 3));
+    await reload(days(7, 4));
+    expect(byId('days')).toHaveValue('7');
+    expect(maybe('changed-while-editing')).toBeNull();
+    await user.type(byId('rationale'), 'r');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]![1]).toMatchObject({ expectedVersion: 4, setting: { mode: 'after_days', maskAfterDays: 7 } });
+  });
+
+  it.each(['text', 'radio'] as const)('⭐⭐ an UNDONE edit (%s): the newest setting is shown AND its version is sent', async (kind) => {
+    const user = await open(days(30, 3));
+    if (kind === 'text') await user.type(byId('days'), '5');
+    else await user.click(byId('mode-permanent'));
+    await reload(days(7, 4));
+    expect(byId('changed-while-editing')).toBeTruthy();
+
+    if (kind === 'text') await user.type(byId('days'), '{Backspace}');
+    else await user.click(byId('mode-after-days'));
+    // ⛔ The new version beside the old "30" would let the next save replace the newer setting without a refusal.
+    await waitFor(() => expect(byId('days')).toHaveValue('7'));
+    expect(maybe('changed-while-editing')).toBeNull();
+
+    await user.type(byId('rationale'), 'r');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]![1]).toMatchObject({ expectedVersion: 4, setting: { mode: 'after_days', maskAfterDays: 7 } });
+  });
+
+  it('⭐⭐ two saves in a row send N and then N+1, also when the reload after the first one fails', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockResolvedValueOnce(permanent(4)).mockResolvedValueOnce(permanent(5));
+    client.getNomineeBankMaskingSchedule.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await user.click(byId('mode-permanent'));
+    await user.type(byId('rationale'), 'first');
+    await user.click(byId('submit'));
+    await screen.findByTestId('nominee-bank-masking-saved');
+    expect(checked('mode-permanent')).toBe(true);
+    expect(byId('rationale')).toHaveValue('');
+    expect(maybe('changed-while-editing')).toBeNull();
+
+    await user.type(byId('rationale'), 'second');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    expect(saves().map((c) => c[1]['expectedVersion'])).toEqual([3, 4]);
+    expect(saves()[0]![2]).not.toBe(saves()[1]![2]);
+  });
+
+  it('⭐ an unchanged retry keeps its key; an edited one gets a new key', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockRejectedValue(new TypeError('Failed to fetch'));
+    await user.type(byId('rationale'), 'r');
+    const press = async (n: number) => {
+      await user.click(byId('submit'));
+      await waitFor(() => expect(saves()).toHaveLength(n));
+      await screen.findByTestId('nominee-bank-masking-submit-error');
+    };
+    await press(1);
+    await press(2);
+    await user.type(byId('rationale'), ' more');
+    await press(3);
+    const keys = saves().map((c) => c[2]);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it.each([
+    ['the conflict', new ApiError(409, CONFLICT, 'x'), WORDS.conflict],
+    ['a save still running', new ApiError(409, 'nominee_bank_masking.idempotency_in_progress', 'x'), WORDS.saving],
+    ['no display name', new ApiError(409, 'admin.display_name_missing', 'x'), /no display name set/],
+    ['a 409 nobody planned for', new ApiError(409, 'something.else', 'x'), /^Something went wrong on the server/],
+    ['no answer', new TypeError('Failed to fetch'), WORDS.noConnection],
+    ['a gateway answer', new ApiError(503, 'http.503', 'x'), WORDS.noConnection],
+    ['a server fault', new ApiError(500, 'internal.error', 'x'), /^Something went wrong on the server/],
+  ])('⭐ %s has its own words, and only the conflict reads the setting again', async (_label, error, words) => {
+    const user = await open(days(30, 3));
+    const loads = client.getNomineeBankMaskingSchedule.mock.calls.length;
+    client.setNomineeBankMaskingSchedule.mockRejectedValue(error);
+    await user.type(byId('rationale'), 'r');
+    await user.click(byId('submit'));
+    const shown = (await screen.findByTestId('nominee-bank-masking-submit-error')).textContent ?? '';
+    if (typeof words === 'string') expect(shown).toBe(words);
+    else expect(shown).toMatch(words);
+    expect(client.getNomineeBankMaskingSchedule.mock.calls.length - loads).toBe(words === WORDS.conflict ? 1 : 0);
+  });
+
+  it('⭐ offline: the save is not held in silence, the words are shown, and a later reload does not hide the form or the text', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockRejectedValue(new TypeError('Failed to fetch'));
+    await user.type(byId('rationale'), 'Board resolution');
+    act(() => onlineManager.setOnline(false));
+    await user.click(byId('submit'));
+    expect((await screen.findByTestId('nominee-bank-masking-submit-error')).textContent).toBe(WORDS.noConnection);
+
+    // The save had in fact landed: the page now loads version 4, the person's own. "Cannot be saved" would be wrong advice here.
+    act(() => onlineManager.setOnline(true));
+    await reload(permanent(4));
+    expect(byId('submit-error').textContent).toBe(WORDS.noConnection);
+    expect(maybe('changed-while-editing')).toBeNull();
+    expect(byId('rationale')).toHaveValue('Board resolution');
+  });
+
+  it('⛔ a failed first LOAD never says we do not know whether a change was saved', async () => {
+    client.getNomineeBankMaskingSchedule.mockRejectedValue(new ApiError(503, 'http.503', 'x'));
+    renderWithClient(<MaskingSchedulePage pariwarId={PARIWAR} />);
+    expect((await screen.findByTestId('nominee-bank-masking-status-error')).textContent).not.toMatch(/could not reach/);
+  });
+
+  it('⛔ "changed while editing" is not said while the save itself is running', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockReturnValue(new Promise(() => {}));
+    await user.type(byId('rationale'), 'r');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(byId('submit')).toBeDisabled());
+    await reload(days(30, 4));
+    expect(maybe('changed-while-editing')).toBeNull();
+  });
+
+  it('one message at a time: "saved" gives way when a newer setting arrives under the next edit', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockResolvedValue(days(30, 4));
+    client.getNomineeBankMaskingSchedule.mockResolvedValue(days(30, 4));
+    await user.type(byId('rationale'), 'r');
+    await user.click(byId('submit'));
+    await screen.findByTestId('nominee-bank-masking-saved');
+    await user.type(byId('rationale'), 'next');
+    await reload(days(9, 5));
+    expect(byId('changed-while-editing')).toBeTruthy();
+    expect(maybe('saved')).toBeNull();
+  });
+
+  it('a move to another Pariwar clears the last save`s error', async () => {
+    const user = userEvent.setup();
+    client.getNomineeBankMaskingSchedule.mockResolvedValue(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockRejectedValue(new ApiError(409, CONFLICT, 'x'));
+    function Host() {
+      const [id, setId] = useState(PARIWAR);
+      return (
+        <>
+          <button onClick={() => setId('22222222-2222-2222-2222-222222222222')}>move</button>
+          <MaskingSchedulePage pariwarId={id} />
+        </>
+      );
+    }
+    renderWithClient(<Host />);
+    await user.type(await screen.findByTestId('nominee-bank-masking-rationale'), 'r');
+    await user.click(byId('submit'));
+    await screen.findByTestId('nominee-bank-masking-submit-error');
+    await user.click(screen.getByText('move'));
+    await waitFor(() => expect(maybe('submit-error')).toBeNull());
+    expect(await screen.findByTestId('nominee-bank-masking-rationale')).toHaveValue('');
   });
 });

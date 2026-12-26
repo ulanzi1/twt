@@ -635,6 +635,9 @@ export function useSetDirectoryPublicationStatus(pariwarId: string) {
 export const nomineeBankMaskingScheduleKey = (pariwarId: string) =>
   ['nominee-bank-masking-schedule', pariwarId] as const;
 
+/** The setting is not the one the person was shown (409, Story 11b.24). */
+export const NOMINEE_BANK_MASKING_VERSION_CONFLICT = 'nominee_bank_masking.version_conflict';
+
 /** The Pariwar's current masking schedule. */
 export function useNomineeBankMaskingSchedule(pariwarId: string) {
   return useQuery({
@@ -643,15 +646,26 @@ export function useNomineeBankMaskingSchedule(pariwarId: string) {
   });
 }
 
-/** Set the schedule (every direction), then refresh the query. */
+/**
+ * Set the schedule (every direction), then refresh the query.
+ * Story 11b.24: the PAGE supplies the `Idempotency-Key` (`attemptKey`). After an error the query is refreshed ONLY for a version
+ * conflict: after a lost answer a reload would show the person their own change as somebody's newer one.
+ * `networkMode: 'always'` — by default a save made offline is held, silently, until the connection returns; the person must be told.
+ */
 export function useSetNomineeBankMaskingSchedule(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Parameters<typeof api.setNomineeBankMaskingSchedule>[1]) =>
-      api.setNomineeBankMaskingSchedule(pariwarId, body),
+    networkMode: 'always',
+    mutationFn: (vars: { body: Parameters<typeof api.setNomineeBankMaskingSchedule>[1]; idempotencyKey: string }) =>
+      api.setNomineeBankMaskingSchedule(pariwarId, vars.body, vars.idempotencyKey),
     onSuccess: (row) => {
       qc.setQueryData(nomineeBankMaskingScheduleKey(pariwarId), row);
       void qc.invalidateQueries({ queryKey: nomineeBankMaskingScheduleKey(pariwarId) });
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === NOMINEE_BANK_MASKING_VERSION_CONFLICT) {
+        void qc.invalidateQueries({ queryKey: nomineeBankMaskingScheduleKey(pariwarId) });
+      }
     },
   });
 }
@@ -1703,23 +1717,43 @@ export function useFixedAmountEligibleAttestors(pariwarId: string) {
   });
 }
 
-/** POST a STANDARD (90-day-notice) change; refetches the schedule on success. */
+/** The schedule's newest version is not the one the person was shown (409, Story 11b.24). */
+export const FIXED_AMOUNT_VERSION_CONFLICT = 'pool.fixed_amount_version_conflict';
+
+/**
+ * What both amount writes share (Story 11b.24). ⚠ `onSuccess` RETURNS the refetch, so the save stays pending until the page holds the
+ * new schedule. After an error the schedule is fetched again ONLY for a version conflict, and that promise is ⛔ not returned: the
+ * person must see the refusal even if the fetch hangs. `networkMode: 'always'` — a save made offline fails and says so, instead of
+ * being held silently until the connection returns.
+ */
+function fixedAmountWriteOptions(qc: QueryClient, pariwarId: string) {
+  const refetch = (): Promise<void> => qc.invalidateQueries({ queryKey: fixedAmountViewKey(pariwarId) });
+  return {
+    networkMode: 'always' as const,
+    onSuccess: () => refetch(),
+    onError: (error: Error) => {
+      if (error instanceof ApiError && error.code === FIXED_AMOUNT_VERSION_CONFLICT) void refetch();
+    },
+  };
+}
+
+/** POST a STANDARD (90-day-notice) change; refetches the schedule on success. The PAGE supplies the key (`attemptKey`). */
 export function useScheduleFixedAmountChange(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Parameters<typeof api.scheduleFixedAmountChange>[1]) =>
-      api.scheduleFixedAmountChange(pariwarId, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: fixedAmountViewKey(pariwarId) }),
+    ...fixedAmountWriteOptions(qc, pariwarId),
+    mutationFn: (vars: { body: Parameters<typeof api.scheduleFixedAmountChange>[1]; idempotencyKey: string }) =>
+      api.scheduleFixedAmountChange(pariwarId, vars.body, vars.idempotencyKey),
   });
 }
 
-/** POST an EMERGENCY override (step-up-gated); refetches the schedule on success. */
+/** POST an EMERGENCY override (step-up-gated); refetches the schedule on success. The PAGE supplies the key (`attemptKey`). */
 export function useApplyFixedAmountEmergency(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Parameters<typeof api.applyFixedAmountEmergency>[1]) =>
-      api.applyFixedAmountEmergency(pariwarId, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: fixedAmountViewKey(pariwarId) }),
+    ...fixedAmountWriteOptions(qc, pariwarId),
+    mutationFn: (vars: { body: Parameters<typeof api.applyFixedAmountEmergency>[1]; idempotencyKey: string }) =>
+      api.applyFixedAmountEmergency(pariwarId, vars.body, vars.idempotencyKey),
   });
 }
 
@@ -3373,7 +3407,7 @@ export function useHelplineSavePeerAnswer(pariwarId: string, memberId: string | 
       // Terminal window/ownership/access changes must refresh and hide the obsolete request. ⭐ Story 6.33 (R7) — ⛔ a
       // VERSION change: the card's own reload (`onReload`) refetches the list itself, and the rebuilt card applies the unsent
       // answers the previous card MIRRORED into the shared hand-over (review RV7), so a refetch here would only duplicate it.
-      if (error instanceof api.ApiError && error.code !== 'peer_request.questionnaire_version_stale' && (
+      if (error instanceof ApiError && error.code !== 'peer_request.questionnaire_version_stale' && (
         error.status === 404 || error.status === 409 || error.status === 401 ||
         (error.status === 403 && error.code !== 'auth.step_up_required')
       )) void qc.invalidateQueries({ queryKey: key });
@@ -4117,7 +4151,7 @@ export function useOpenBreachIncident() {
     },
     onError: (error: unknown) => {
       // Saved, but the confirmation was lost: the list shows the incident.
-      if (error instanceof api.ApiError && error.code === 'idempotency.record_failed') void qc.invalidateQueries({ queryKey: breachListKey });
+      if (error instanceof ApiError && error.code === 'idempotency.record_failed') void qc.invalidateQueries({ queryKey: breachListKey });
     },
   });
 }
@@ -4141,8 +4175,8 @@ export function useAppendBreachEntry(incidentId: string) {
     onError: (error: unknown) => {
       // Closed meanwhile ⇒ show the closed state. Saved-but-unconfirmed (503), any other server failure, or no answer at all
       // (the connection dropped — the write may have committed) ⇒ re-read, so the timeline shows what WAS saved.
-      const unsure = !(error instanceof api.ApiError) || error.status >= 500;
-      if (unsure || (error instanceof api.ApiError && error.code === 'breach.incident_closed')) {
+      const unsure = !(error instanceof ApiError) || error.status >= 500;
+      if (unsure || (error instanceof ApiError && error.code === 'breach.incident_closed')) {
         void qc.invalidateQueries({ queryKey: breachDetailKey(incidentId) });
       }
     },

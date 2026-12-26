@@ -584,6 +584,14 @@ async function apiFetch<T>(
 }
 
 /**
+ * True when a save may or may not have happened: no answer came, the answer could not be read, or a gateway answered for the server
+ * (Story 11b.24, S7). ⚠ For SAVES only: after a failed load there is nothing to be unsure about.
+ */
+export function isOutcomeUnknown(error: unknown): boolean {
+  return error instanceof ApiError ? [502, 503, 504].includes(error.status) : Boolean(error);
+}
+
+/**
  * Code review patch (2026-10-02): the shared error-parsing tail of a multipart upload — `apiFetch` itself can't
  * be reused for these (it unconditionally sets `content-type: application/json`, which breaks a `FormData` body's
  * browser-generated multipart boundary header). Extracted so `uploadGroundInspectionPhoto` and
@@ -1328,15 +1336,17 @@ export function getNomineeBankMaskingSchedule(
   );
 }
 
-/** PUT the governed change (every direction); returns the updated schedule. */
+/** PUT the governed change (every direction); returns the updated schedule. `idempotencyKey`: one per attempt, minted by the PAGE
+ *  (`attemptKey`), so a retry of the same body returns the first answer (Story 11b.24). */
 export function setNomineeBankMaskingSchedule(
   pariwarId: string,
   body: SetNomineeBankMaskingRequest,
+  idempotencyKey: string,
 ): Promise<NomineeBankMaskingSchedule> {
   return apiFetch(
     `${nomineeBankMaskingBase(pariwarId)}/schedule`,
     NomineeBankMaskingScheduleResponse,
-    { method: 'PUT', body: JSON.stringify(body) },
+    { method: 'PUT', headers: { 'idempotency-key': idempotencyKey }, body: JSON.stringify(body) },
   );
 }
 
@@ -2910,9 +2920,11 @@ export function getFixedAmountEligibleAttestors(
 export function scheduleFixedAmountChange(
   pariwarId: string,
   body: FixedAmountSchedulePayload,
+  idempotencyKey: string,
 ): Promise<FixedAmountScheduleResult> {
   return apiFetch(`${fixedAmountBase(pariwarId)}/schedule`, PoolFixedAmountScheduleResponse, {
     method: 'POST',
+    headers: { 'idempotency-key': idempotencyKey },
     body: JSON.stringify(body),
   });
 }
@@ -2921,9 +2933,11 @@ export function scheduleFixedAmountChange(
 export function applyFixedAmountEmergency(
   pariwarId: string,
   body: FixedAmountEmergencyPayload,
+  idempotencyKey: string,
 ): Promise<FixedAmountEmergencyResult> {
   return apiFetch(`${fixedAmountBase(pariwarId)}/emergency`, PoolFixedAmountEmergencyResponse, {
     method: 'POST',
+    headers: { 'idempotency-key': idempotencyKey },
     body: JSON.stringify(body),
   });
 }

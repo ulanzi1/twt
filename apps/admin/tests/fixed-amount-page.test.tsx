@@ -11,11 +11,13 @@
 //
 // The api-client module is mocked so the real hooks, real query cache and real component run.
 
-import { screen, waitFor } from '@testing-library/react';
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PoolFixedAmountView } from '@twt/contracts';
+import { ApiError } from '../src/api/client.js';
 import { FixedAmountPage } from '../src/modules/pool-fixed-amount/FixedAmountPage.js';
 import { renderWithClient } from './_helpers.js';
 
@@ -64,44 +66,21 @@ const ATTESTORS = {
   ],
 };
 
-// ⚠ Hoisted alongside the mocks: `vi.mock`'s factory is lifted to the top of the module, so an
-// ApiError declared normally would not exist yet when the factory runs. The page compares against the
-// class IDENTITY (`err instanceof ApiError`), so the test and the mocked module must share ONE class —
-// defining a second copy inside the factory would make every `instanceof` in the page silently false.
-const { ApiError, mocks } = vi.hoisted(() => {
-  class ApiError extends Error {
-    public constructor(
-      public readonly status: number,
-      public readonly code: string,
-      message: string,
-    ) {
-      super(message);
-      this.name = 'ApiError';
-    }
-    public get isUnauthorized(): boolean {
-      return this.status === 401;
-    }
-    public get isForbidden(): boolean {
-      return this.status === 403;
-    }
-  }
-  return {
-    ApiError,
-    mocks: {
-      getFixedAmountView: vi.fn(),
-      getFixedAmountEligibleAttestors: vi.fn(),
-      scheduleFixedAmountChange: vi.fn(),
-      applyFixedAmountEmergency: vi.fn(),
-      requestStepUp: vi.fn(),
-      verifyStepUp: vi.fn(),
-    },
-  };
-});
+const mocks = vi.hoisted(() => ({
+  getFixedAmountView: vi.fn(),
+  getFixedAmountEligibleAttestors: vi.fn(),
+  scheduleFixedAmountChange: vi.fn(),
+  applyFixedAmountEmergency: vi.fn(),
+  requestStepUp: vi.fn(),
+  verifyStepUp: vi.fn(),
+}));
 
-vi.mock('../src/api/client.js', async () => {
-  const actual = await vi.importActual<Record<string, unknown>>('../src/api/client.js');
-  return { ...actual, ...mocks, ApiError };
-});
+// ⚠ The page compares against the class IDENTITY (`err instanceof ApiError`), and so does the client's own `isOutcomeUnknown`. So the
+// tests throw the REAL `ApiError`: with a second copy of the class every `instanceof` in the page would silently be false.
+vi.mock('../src/api/client.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/api/client.js')>()),
+  ...mocks,
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -110,6 +89,7 @@ beforeEach(() => {
   mocks.requestStepUp.mockResolvedValue({ sent: true });
   mocks.verifyStepUp.mockResolvedValue({ verified: true });
   mocks.applyFixedAmountEmergency.mockResolvedValue(EMERGENCY_RESULT);
+  mocks.scheduleFixedAmountChange.mockResolvedValue({ entry: { ...EMERGENCY_RESULT.entry, change_type: 'standard' } });
 });
 
 /** Fill the emergency form's non-panel fields, leaving the panel selection to the test. */
@@ -262,5 +242,254 @@ describe('FixedAmountPage — the step-up loop still works (AC5 regression)', ()
     expect(mocks.applyFixedAmountEmergency.mock.calls[1]![1]).toMatchObject({
       panel_actor_ids: [ALICE, BHARAT].sort(),
     });
+    // Story 11b.24 — the re-send is the SAME attempt: same body (so the same version) and same key.
+    expect(mocks.applyFixedAmountEmergency.mock.calls[1]).toEqual(mocks.applyFixedAmountEmergency.mock.calls[0]);
+  });
+});
+
+// ── Story 11b.24 — a stale save is refused, and the page never makes one by accident (AC 9, 10; screen rules S1-S7) ──
+describe('Story 11b.24 — the version the person saw', () => {
+  const CONFLICT = 'pool.fixed_amount_version_conflict';
+  const WORDS = {
+    conflict:
+      'The contribution amount has changed since you started, so your change was not saved. Reload the page to see the current amount and any scheduled change, then enter yours again if you still want it.',
+    changed:
+      'The contribution amount changed while you were editing. What you typed is still here, but it cannot be saved over the newer change. Reload the page to start from the current one.',
+    saving: 'This change is already being saved. Wait a few seconds and try again. If this message stays, reload the page.',
+    noConnection:
+      'We could not reach the server, so we do not know whether your change was saved. Try again without changing anything: it will not be saved twice.',
+  };
+
+  const entry = (version: number, change_type: 'standard' | 'emergency' = 'standard') => ({
+    version,
+    fixed_amount: 300 + version,
+    effective_from: '2026-08-16T00:00:00.000Z',
+    effective_until: null,
+    change_type,
+    created_by_actor: ALICE,
+    created_at: '2026-08-16T00:00:00.000Z',
+    emergency_record: null,
+  });
+  /** A schedule whose newest version is `newest`; `inForce` is lower when a change is scheduled ahead. */
+  const viewAt = (newest: number, inForce = newest): PoolFixedAmountView => ({
+    ...BASE_VIEW,
+    effective_version: inForce,
+    schedule: Array.from({ length: newest }, (_, i) => entry(newest - i)),
+  });
+
+  const FORMS = {
+    standard: { region: 'Standard change', button: 'Schedule change', mock: mocks.scheduleFixedAmountChange, type: 'standard' },
+    emergency: { region: 'Emergency override', button: 'Apply emergency override', mock: mocks.applyFixedAmountEmergency, type: 'emergency' },
+  } as const;
+  type Form = keyof typeof FORMS;
+  const EACH: [Form][] = [['standard'], ['emergency']];
+
+  const inForm = (f: Form) => within(screen.getByRole('region', { name: FORMS[f].region }));
+  const amountOf = (f: Form) => inForm(f).getByLabelText(/New amount/);
+  const dateOf = (f: Form) => inForm(f).getByLabelText<HTMLInputElement>(/Effective from/);
+  const calls = (f: Form) => FORMS[f].mock.mock.calls as [string, Record<string, unknown>, string][];
+  const versionsSent = (f: Form) => calls(f).map((c) => c[1]['expected_version']);
+  const answer = (f: Form, version: number) => ({ entry: entry(version, FORMS[f].type) });
+
+  async function open(view: PoolFixedAmountView) {
+    mocks.getFixedAmountView.mockResolvedValue(view);
+    const user = userEvent.setup();
+    renderWithClient(<FixedAmountPage pariwarId={PARIWAR} />);
+    await screen.findByLabelText('Alice Trustee');
+    await screen.findByRole('region', { name: 'Standard change' });
+    return user;
+  }
+  type User = Awaited<ReturnType<typeof open>>;
+  async function fill(user: User, f: Form): Promise<void> {
+    await user.type(amountOf(f), '350');
+    if (f === 'emergency') {
+      await user.type(inForm(f).getByLabelText(/Documented reason/), 'Reserve adequacy');
+      await user.click(screen.getByLabelText('Alice Trustee'));
+      await user.click(screen.getByLabelText('Bharat Trustee'));
+    }
+  }
+  async function save(user: User, f: Form): Promise<void> {
+    const before = calls(f).length;
+    await user.click(inForm(f).getByRole('button', { name: FORMS[f].button }));
+    await waitFor(() => expect(calls(f)).toHaveLength(before + 1));
+  }
+  /** The person comes back to the tab: every query on the page is read again. */
+  async function reload(next: PoolFixedAmountView | Error): Promise<void> {
+    if (next instanceof Error) mocks.getFixedAmountView.mockRejectedValue(next);
+    else mocks.getFixedAmountView.mockResolvedValue(next);
+    const before = mocks.getFixedAmountView.mock.calls.length;
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(mocks.getFixedAmountView.mock.calls.length).toBeGreaterThan(before));
+    if (!(next instanceof Error)) {
+      await within(screen.getByRole('region', { name: 'Schedule history' })).findByText(`v${String(next.schedule[0]!.version)}`);
+    }
+  }
+
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
+  });
+
+  it.each(EACH)('%s: no schedule yet — null is sent', async (f) => {
+    const user = await open({ ...BASE_VIEW, effective_amount: null, effective_version: null });
+    await fill(user, f);
+    await save(user, f);
+    expect(versionsSent(f)).toEqual([null]);
+  });
+
+  it.each(EACH)('⭐⭐ %s: with a change scheduled ahead, the NEWEST version is sent, not the one in force', async (f) => {
+    const user = await open(viewAt(2, 1));
+    await fill(user, f);
+    await save(user, f);
+    expect(versionsSent(f)).toEqual([2]);
+  });
+
+  it.each(EACH)('⭐⭐ %s: a newer version during an edit — the text stays, the form says so, and the OLDER version is sent', async (f) => {
+    const user = await open(viewAt(3));
+    await fill(user, f);
+    expect(screen.queryByText(WORDS.changed)).toBeNull();
+    await reload(viewAt(4));
+    expect(inForm(f).getByText(WORDS.changed)).toBeInTheDocument();
+    expect(amountOf(f)).toHaveValue('350');
+    // The other form is not being edited, so it says nothing.
+    expect(inForm(f === 'standard' ? 'emergency' : 'standard').queryByText(WORDS.changed)).toBeNull();
+
+    FORMS[f].mock.mockRejectedValue(new ApiError(409, CONFLICT, 'server words'));
+    await save(user, f);
+    expect(versionsSent(f)).toEqual([3]);
+    expect(await inForm(f).findByText(WORDS.conflict)).toBeInTheDocument();
+    expect(inForm(f).queryByText(WORDS.changed)).toBeNull();
+    expect(amountOf(f)).toHaveValue('350');
+  });
+
+  it.each([
+    ['the standard date', 'standard', (u: User) => changeDate(u, 'standard')],
+    ['the emergency date', 'emergency', (u: User) => changeDate(u, 'emergency')],
+    ['the emergency reason', 'emergency', (u: User) => u.type(inForm('emergency').getByLabelText(/Documented reason/), 'x')],
+    ['a ticked trustee', 'emergency', (u: User) => u.click(screen.getByLabelText('Alice Trustee'))],
+  ] as const)('%s alone counts as an edit', async (_label, f, edit) => {
+    const user = await open(viewAt(3));
+    await edit(user);
+    await reload(viewAt(4));
+    expect(inForm(f).getByText(WORDS.changed)).toBeInTheDocument();
+  });
+  async function changeDate(user: User, f: Form): Promise<void> {
+    await user.clear(dateOf(f));
+    await user.type(dateOf(f), '2031-01-01T10:00');
+  }
+
+  it.each(EACH)('%s: an UNDONE edit follows again — the newest version is sent', async (f) => {
+    const user = await open(viewAt(3));
+    await user.type(amountOf(f), '9');
+    await reload(viewAt(4));
+    await user.clear(amountOf(f));
+    expect(screen.queryByText(WORDS.changed)).toBeNull();
+    await fill(user, f);
+    await save(user, f);
+    expect(versionsSent(f)).toEqual([4]);
+  });
+
+  it.each(EACH)('⭐⭐ %s: two saves in a row send N and then N+1 — date changed, and the reload after the first one FAILED', async (f) => {
+    const user = await open(viewAt(3));
+    const start = dateOf(f).value;
+    FORMS[f].mock.mockResolvedValueOnce(answer(f, 4)).mockResolvedValueOnce(answer(f, 5));
+    mocks.getFixedAmountView.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await fill(user, f);
+    await changeDate(user, f);
+    await save(user, f);
+    // The whole form starts again, date and ticks included.
+    await waitFor(() => expect(amountOf(f)).toHaveValue(''));
+    expect(Math.abs(Date.parse(dateOf(f).value) - Date.parse(start))).toBeLessThan(5 * 60_000);
+    expect(screen.getByLabelText('Alice Trustee')).not.toBeChecked();
+    expect(inForm('emergency').getByLabelText(/Documented reason/)).toHaveValue('');
+    expect(screen.queryByText(WORDS.changed)).toBeNull();
+
+    await fill(user, f);
+    await save(user, f);
+    expect(versionsSent(f)).toEqual([3, 4]);
+    expect(calls(f)[0]![2]).not.toBe(calls(f)[1]![2]);
+  });
+
+  it('a save in one form is a newer version for the other: untouched it follows, being edited it says so', async () => {
+    const user = await open(viewAt(3));
+    mocks.scheduleFixedAmountChange.mockResolvedValue(answer('standard', 4));
+    await user.type(amountOf('emergency'), '9');
+    await fill(user, 'standard');
+    mocks.getFixedAmountView.mockResolvedValue(viewAt(4));
+    await save(user, 'standard');
+    expect(await inForm('emergency').findByText(WORDS.changed)).toBeInTheDocument();
+    expect(inForm('standard').queryByText(WORDS.changed)).toBeNull();
+    expect(await inForm('standard').findByText(/Scheduled version 4/)).toBeInTheDocument();
+  });
+
+  it.each(EACH)('⭐ %s: an unchanged retry keeps its key; an edited one gets a new key', async (f) => {
+    const user = await open(viewAt(3));
+    FORMS[f].mock.mockRejectedValue(new TypeError('Failed to fetch'));
+    await fill(user, f);
+    for (let n = 0; n < 2; n += 1) {
+      await save(user, f);
+      await inForm(f).findByText(WORDS.noConnection);
+      await waitFor(() => expect(inForm(f).getByRole('button', { name: FORMS[f].button })).toBeEnabled());
+    }
+    await user.type(amountOf(f), '0');
+    await save(user, f);
+    const keys = calls(f).map((c) => c[2]);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it.each(
+    EACH.flatMap(([f]) =>
+      (
+        [
+          ['the conflict', new ApiError(409, CONFLICT, 'x'), WORDS.conflict],
+          ['a save still running', new ApiError(409, 'pool.fixed_amount_idempotency_in_progress', 'x'), WORDS.saving],
+          ['a gateway answer', new ApiError(502, 'http.502', 'x'), WORDS.noConnection],
+          ['any other refusal', new ApiError(400, 'pool.fixed_amount_notice_too_short', 'At least 90 days'), 'pool.fixed_amount_notice_too_short: At least 90 days'],
+        ] as const
+      ).map(([label, error, words]) => [f, label, error, words] as const),
+    ),
+  )('%s: %s has its own words, and only the conflict reads the schedule again', async (f, _label, error, words) => {
+    const user = await open(viewAt(3));
+    const loads = mocks.getFixedAmountView.mock.calls.length;
+    FORMS[f].mock.mockRejectedValue(error);
+    await fill(user, f);
+    await save(user, f);
+    expect(await inForm(f).findByText(words)).toBeInTheDocument();
+    expect(mocks.getFixedAmountView.mock.calls.length - loads).toBe(words === WORDS.conflict ? 1 : 0);
+  });
+
+  it.each(EACH)('⭐⭐ %s: a lost connection — the save and every load after it fail; forms, text and the right words all stay', async (f) => {
+    const user = await open(viewAt(3));
+    FORMS[f].mock.mockRejectedValue(new TypeError('Failed to fetch'));
+    await fill(user, f);
+    act(() => onlineManager.setOnline(false)); // the save is not held in silence until the connection returns
+    await save(user, f);
+    expect(await inForm(f).findByText(WORDS.noConnection)).toBeInTheDocument();
+
+    act(() => onlineManager.setOnline(true));
+    await reload(new TypeError('Failed to fetch'));
+    expect(await screen.findByText('Failed to fetch')).toBeInTheDocument(); // the load's own words, above the forms
+    expect(inForm(f).getByText(WORDS.noConnection)).toBeInTheDocument();
+    expect(amountOf(f)).toHaveValue('350');
+
+    // The save had in fact landed, and the next load shows the person's own version 4. "Cannot be saved" would be wrong advice.
+    await reload(viewAt(4));
+    expect(inForm(f).getByText(WORDS.noConnection)).toBeInTheDocument();
+    expect(screen.queryByText(WORDS.changed)).toBeNull();
+  });
+
+  it('⛔ a failed first LOAD hides the forms and never says we do not know whether a change was saved', async () => {
+    mocks.getFixedAmountView.mockRejectedValue(new ApiError(503, 'http.503', 'Service Unavailable'));
+    renderWithClient(<FixedAmountPage pariwarId={PARIWAR} />);
+    expect(await screen.findByText('http.503: Service Unavailable')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Standard change' })).toBeNull();
+    expect(screen.queryByText(WORDS.noConnection)).toBeNull();
+    expect(screen.queryByText('Loading schedule…')).toBeNull();
   });
 });

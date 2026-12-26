@@ -62,6 +62,10 @@ const EN: Record<string, string> = {
   'nomineeBankMasking.status.inForceSince': 'In force since',
   'nomineeBankMasking.status.lastRationale': 'Reason given',
   'nomineeBankMasking.status.version': 'Setting version',
+  // Story 11b.24 — these five are BigDev's approved words (`2026-12-26-668` item 2). ⛔ "Somebody else" is avoided on purpose: the
+  // other change may be the person's own, made in another tab.
+  'nomineeBankMasking.status.versionHint':
+    'If this number changes before you save, your change is refused instead of replacing the newer setting.',
 
   // ── The change form ─────────────────────────────────────────────────────────
   'nomineeBankMasking.form.heading': 'Change the setting',
@@ -88,6 +92,14 @@ const EN: Record<string, string> = {
   'nomineeBankMasking.result.saved':
     'Saved. This is now the setting of record for this Pariwar. The public pages will catch up as their cached copies expire — see the note above.',
   'nomineeBankMasking.error.heading': 'That change did not go through',
+  'nomineeBankMasking.form.changedWhileEditing':
+    'This setting changed while you were editing. Your text is still here, but it cannot be saved over the newer setting. Reload the page to start from the current one.',
+  'nomineeBankMasking.error.versionConflict':
+    'This setting has changed since you started, so your change was not saved. Reload the page to see the current setting, then make your change again if you still want it.',
+  'nomineeBankMasking.error.stillSaving':
+    'This change is already being saved. Wait a few seconds and try again. If this message stays, reload the page.',
+  'nomineeBankMasking.error.noConnection':
+    'We could not reach the server, so we do not know whether your change was saved. Try again without changing anything: it will not be saved twice.',
   'nomineeBankMasking.error.forbidden':
     'Your account does not hold the permission this control requires. It is granted to super administrators only, because the Trustee Panel ruled that this setting is held by the Trust centrally rather than by each Pariwar.',
   // ⚠ A 409 — the acting administrator has no display name on their user record. ⛔ NOT a server

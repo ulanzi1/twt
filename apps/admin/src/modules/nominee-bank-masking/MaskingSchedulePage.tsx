@@ -21,10 +21,13 @@
 import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
-import { ApiError } from '../../api/client.js';
+import { ApiError, isOutcomeUnknown } from '../../api/client.js';
 import {
+  attemptKey,
+  NOMINEE_BANK_MASKING_VERSION_CONFLICT,
   useNomineeBankMaskingSchedule,
   useSetNomineeBankMaskingSchedule,
+  type AttemptKey,
 } from '../../api/hooks.js';
 import { resolveEn as t } from './i18n-en.js';
 import { MaskingScheduleForm } from './MaskingScheduleForm.js';
@@ -33,27 +36,38 @@ export interface MaskingSchedulePageProps {
   pariwarId: string;
 }
 
-function errorMessage(error: unknown): string | undefined {
+/** A failed LOAD. */
+function loadErrorMessage(error: unknown): string | undefined {
   if (!error) return undefined;
   if (error instanceof ApiError) {
     // The one denial an operator is most likely to hit gets copy that explains it — and names the
     // RULING, because "you lack a permission" invites a catalog edit and "the Panel ruled this is
     // held centrally" does not.
     if (error.status === 403) return t('nomineeBankMasking.error.forbidden');
-    // ⭐ THE DESIGNED LIST IS 400/401/403/409, AND EACH NOW GETS ITS OWN ANSWER (review 2026-09-03).
-    // ⛔ Previously every non-403 fell through to `unexpected`, whose copy says the change "may not
-    // have been saved" and tells the operator to reload. For a 409 that is BOTH unhelpful and untrue:
-    // the display name is resolved BEFORE the domain write, so nothing was written and no reload will
-    // ever fix it — the fix is on the operator's own user record.
-    if (error.status === 409) return t('nomineeBankMasking.error.displayNameMissing');
-    if (error.status === 400) return t('nomineeBankMasking.error.invalid');
-    // ⚠ 401 keeps the generic copy deliberately: a session that expired mid-form IS resolved by
-    // reloading, which is exactly what `unexpected` instructs.
-    // Anything else is genuinely unexpected — curated copy, ⛔ not the raw server code/message,
-    // which may carry internal detail.
+    // Anything else gets curated copy, ⛔ not the raw server code/message, which may carry internal
+    // detail. ⚠ 401 keeps it deliberately: an expired session IS resolved by reloading.
     return t('nomineeBankMasking.error.unexpected');
   }
   return error instanceof Error ? error.message : 'Something went wrong.';
+}
+
+/**
+ * A failed SAVE. ⛔ Kept apart from the load (Story 11b.24, S7): only a save can leave the person not knowing whether it happened.
+ * ⚠ THREE different 409s share the status and ⛔ must not share words, so they are told apart by `code`. Until 11b.24 every 409 read
+ * as "your user record has no display name set". An unknown one gets the general words rather than a wrong cause.
+ */
+function saveErrorMessage(error: unknown): string | undefined {
+  if (!error) return undefined;
+  if (isOutcomeUnknown(error)) return t('nomineeBankMasking.error.noConnection');
+  if (error instanceof ApiError) {
+    if (error.code === NOMINEE_BANK_MASKING_VERSION_CONFLICT) return t('nomineeBankMasking.error.versionConflict');
+    if (error.code === 'nominee_bank_masking.idempotency_in_progress') return t('nomineeBankMasking.error.stillSaving');
+    // ⛔ Nothing was written and no reload will fix it: the name is resolved BEFORE the write, and the
+    // fix is on the operator's own user record.
+    if (error.code === 'admin.display_name_missing') return t('nomineeBankMasking.error.displayNameMissing');
+    if (error.status === 400) return t('nomineeBankMasking.error.invalid');
+  }
+  return loadErrorMessage(error); // the ruling for a 403, the general words for the rest
 }
 
 function formatTimestamp(iso: string): string {
@@ -92,11 +106,17 @@ export function MaskingSchedulePage({ pariwarId }: MaskingSchedulePageProps): Re
   // cleared rationale) and real Chrome drops focus to <body>; the change section's heading takes it (`tabIndex -1`).
   const changeHeadingRef = useRef<HTMLHeadingElement>(null);
   const [resetToken, setResetToken] = useState(0);
+  // One `Idempotency-Key` per attempt: the same body keeps its key, so a retry after a lost answer is not a second change; an edited
+  // body gets a new one, or the server would answer it with the first body's result.
+  const attempt = useRef<AttemptKey | null>(null);
 
-  // Client-side nav between two Pariwars' pages does not remount this component — clear the
-  // per-tenant "Saved" banner so it can never leak from the previous Pariwar's view.
+  // Client-side nav between two Pariwars' pages does not remount this component — clear the per-tenant
+  // "Saved" banner, the last save's error and its key, so none can leak from the previous Pariwar's view.
   useEffect(() => {
     setSaved(false);
+    attempt.current = null;
+    change.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset() is stable; this runs on a change of Pariwar only
   }, [pariwarId]);
 
   return (
@@ -131,7 +151,7 @@ export function MaskingSchedulePage({ pariwarId }: MaskingSchedulePageProps): Re
           <p role="status">{t('nomineeBankMasking.status.loading')}</p>
         ) : schedule.isError ? (
           <p role="alert" className="text-status-fail-fg" data-testid="nominee-bank-masking-status-error">
-            {errorMessage(schedule.error)}
+            {loadErrorMessage(schedule.error)}
           </p>
         ) : schedule.data ? (
           <div className="flex flex-col gap-2">
@@ -178,6 +198,9 @@ export function MaskingSchedulePage({ pariwarId }: MaskingSchedulePageProps): Re
                     {schedule.data.version ?? '—'}
                   </dd>
                 </dl>
+                <p className="text-xs opacity-60" data-testid="nominee-bank-masking-version-hint">
+                  {t('nomineeBankMasking.status.versionHint')}
+                </p>
               </>
             )}
           </div>
@@ -203,26 +226,27 @@ export function MaskingSchedulePage({ pariwarId }: MaskingSchedulePageProps): Re
             // SATISFIED by that mistake; none of them can catch it. The form showing the truth is what
             // catches it.
             currentSetting={schedule.data.setting}
+            currentVersion={schedule.data.version}
             pending={change.isPending}
-            submitError={errorMessage(change.error)}
+            submitError={saveErrorMessage(change.error)}
+            savedMessage={saved && !change.isPending ? t('nomineeBankMasking.result.saved') : undefined}
             resetToken={resetToken}
-            onSubmit={(payload) =>
-              change.mutate(payload, {
-                onSuccess: () => {
-                  setSaved(true);
-                  changeHeadingRef.current?.focus();
-                  // Clears the form so a prior submit's text can never be silently resubmitted as
-                  // the justification for a DIFFERENT setting.
-                  setResetToken((n) => n + 1);
+            onSubmit={(body) =>
+              change.mutate(
+                { body, idempotencyKey: attemptKey(attempt, body) },
+                {
+                  onSuccess: () => {
+                    attempt.current = null;
+                    setSaved(true);
+                    changeHeadingRef.current?.focus();
+                    // Clears the form so a prior submit's text can never be silently resubmitted as
+                    // the justification for a DIFFERENT setting.
+                    setResetToken((n) => n + 1);
+                  },
                 },
-              })
+              )
             }
           />
-          {saved && !change.isPending && !change.error && (
-            <p role="status" className="mt-3 text-sm" data-testid="nominee-bank-masking-saved">
-              {t('nomineeBankMasking.result.saved')}
-            </p>
-          )}
         </section>
       )}
     </div>

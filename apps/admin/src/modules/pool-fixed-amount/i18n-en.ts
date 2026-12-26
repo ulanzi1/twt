@@ -50,6 +50,17 @@ const EN: Record<string, string> = {
   // product cannot keep (Decision `2026-08-16-123` clause 14).
   'fixedAmount.panel.recordNote':
     'The trustees you select are written permanently into the immutable Emergency Adjustment Record.',
+
+  // ── Saving (Story 11b.24) — BigDev's approved words (`2026-12-26-668` item 2) ─────────────────
+  // ⛔ "Somebody else" is avoided on purpose: the other change may be the person's own, in another tab or in this page's other form.
+  'fixedAmount.save.versionConflict':
+    'The contribution amount has changed since you started, so your change was not saved. Reload the page to see the current amount and any scheduled change, then enter yours again if you still want it.',
+  'fixedAmount.save.changedWhileEditing':
+    'The contribution amount changed while you were editing. What you typed is still here, but it cannot be saved over the newer change. Reload the page to start from the current one.',
+  'fixedAmount.save.stillSaving':
+    'This change is already being saved. Wait a few seconds and try again. If this message stays, reload the page.',
+  'fixedAmount.save.noConnection':
+    'We could not reach the server, so we do not know whether your change was saved. Try again without changing anything: it will not be saved twice.',
 };
 
 export function resolveEn(key: string): string {

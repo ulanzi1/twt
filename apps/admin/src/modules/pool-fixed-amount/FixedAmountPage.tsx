@@ -9,16 +9,19 @@
 // requireStepUp on the emergency route); a non-holder / un-elevated actor sees the API 403 here.
 
 import type { ReactElement } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { ApiError } from '../../api/client.js';
+import { ApiError, isOutcomeUnknown } from '../../api/client.js';
 import {
+  attemptKey,
+  FIXED_AMOUNT_VERSION_CONFLICT,
   useApplyFixedAmountEmergency,
   useFixedAmountEligibleAttestors,
   useFixedAmountView,
   useRequestStepUp,
   useScheduleFixedAmountChange,
   useVerifyStepUp,
+  type AttemptKey,
 } from '../../api/hooks.js';
 import { resolveEn as t } from './i18n-en.js';
 
@@ -33,6 +36,37 @@ function errorMessage(error: unknown): string | undefined {
   if (!error) return undefined;
   if (error instanceof ApiError) return `${error.code}: ${error.message}`;
   return error instanceof Error ? error.message : 'Something went wrong.';
+}
+
+/**
+ * A failed SAVE (Story 11b.24, S7). ⛔ Kept apart from `errorMessage`, which also serves the load: only a save can leave the person not
+ * knowing whether it happened.
+ */
+function saveErrorMessage(error: unknown): string | undefined {
+  if (!error) return undefined;
+  if (isOutcomeUnknown(error)) return t('fixedAmount.save.noConnection');
+  if (error instanceof ApiError) {
+    if (error.code === FIXED_AMOUNT_VERSION_CONFLICT) return t('fixedAmount.save.versionConflict');
+    if (error.code === 'pool.fixed_amount_idempotency_in_progress') return t('fixedAmount.save.stillSaving');
+  }
+  return errorMessage(error);
+}
+
+/**
+ * The version one form sends (Story 11b.24, S2): it follows `newest` while the form is not being edited, and stays where it was while
+ * it is. So a change that arrives during an edit is refused by the server instead of being replaced by a decision made without it.
+ * (State set during render, ⛔ not an effect: no render ever pairs an unedited form with an old version.)
+ */
+function useSeenVersion(newest: number | null, editing: boolean): number | null {
+  const [seen, setSeen] = useState(newest);
+  if (!editing && seen !== newest) setSeen(newest);
+  return editing ? seen : newest;
+}
+
+/** The higher of two versions; `null` only when there is neither. */
+function newer(a: number | null, b: number | null): number | null {
+  if (a === null || b === null) return a ?? b;
+  return Math.max(a, b);
 }
 
 /** A `Date` N days from now, formatted for a `datetime-local` input (`YYYY-MM-DDTHH:mm`). */
@@ -66,11 +100,14 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
 
   // Standard-change form.
   const [stdAmount, setStdAmount] = useState('');
-  const [stdEffectiveFrom, setStdEffectiveFrom] = useState(() => defaultStandardEffectiveFrom());
+  // `…Start` is the date the form was opened with: a date the person has not touched is not an edit.
+  const [stdStart, setStdStart] = useState(() => defaultStandardEffectiveFrom());
+  const [stdEffectiveFrom, setStdEffectiveFrom] = useState(stdStart);
 
   // Emergency-override form.
   const [emgAmount, setEmgAmount] = useState('');
-  const [emgEffectiveFrom, setEmgEffectiveFrom] = useState(() => new Date().toISOString().slice(0, 16));
+  const [emgStart, setEmgStart] = useState(() => localDatetimeInDays(0));
+  const [emgEffectiveFrom, setEmgEffectiveFrom] = useState(emgStart);
   const [emgReason, setEmgReason] = useState('');
   // ⭐ Story 10.13 (AC2) — the panel is now a SELECTION over the eligible-attestor directory, not free
   // text. A Set (not an array) so toggling is O(1) and a double-click cannot produce a duplicate at all
@@ -93,11 +130,56 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
   const [stepUpRequired, setStepUpRequired] = useState(false);
   const [otp, setOtp] = useState('');
 
+  // ── A stale save is refused, and a retry is not a second change (Story 11b.24, `2026-12-26-668`) ──
+  // The version to send is the NEWEST in the schedule, ⛔ not `effective_version`: a change scheduled ahead is newer than the amount in
+  // force. After a save its own answer counts too, so the person is not refused because of their own last change when the reload
+  // after it failed.
+  const [savedVersion, setSavedVersion] = useState<number | null>(null);
+  const newestVersion = newer(view.data?.schedule[0]?.version ?? null, savedVersion);
+  const stdEditing = stdAmount !== '' || stdEffectiveFrom !== stdStart;
+  const emgEditing = emgAmount !== '' || emgReason !== '' || emgPanel.size > 0 || emgEffectiveFrom !== emgStart;
+  const stdVersion = useSeenVersion(newestVersion, stdEditing);
+  const emgVersion = useSeenVersion(newestVersion, emgEditing);
+  // One `Idempotency-Key` per attempt: the same body keeps its key, an edited one gets a new key.
+  const stdAttempt = useRef<AttemptKey | null>(null);
+  const emgAttempt = useRef<AttemptKey | null>(null);
+
+  // After a successful save the WHOLE form starts again, date included: a date left behind would count as an edit and keep the old
+  // version, and the person's next change would be refused.
+  const resetStandard = (): void => {
+    const start = defaultStandardEffectiveFrom();
+    setStdAmount('');
+    setStdStart(start);
+    setStdEffectiveFrom(start);
+  };
+  const resetEmergency = (): void => {
+    const start = localDatetimeInDays(0);
+    setEmgAmount('');
+    setEmgStart(start);
+    setEmgEffectiveFrom(start);
+    setEmgReason('');
+    setEmgPanel(new Set());
+  };
+
   const submitStandard = (): void => {
     const amount = Number(stdAmount);
     if (!Number.isInteger(amount) || amount <= 0) return;
     if (!stdEffectiveFrom) return; // an emptied date field must not reach `new Date('')` (Invalid Date)
-    standard.mutate({ fixed_amount: amount, effective_from: new Date(stdEffectiveFrom).toISOString() });
+    const body = {
+      expected_version: stdVersion,
+      fixed_amount: amount,
+      effective_from: new Date(stdEffectiveFrom).toISOString(),
+    };
+    standard.mutate(
+      { body, idempotencyKey: attemptKey(stdAttempt, body) },
+      {
+        onSuccess: ({ entry }) => {
+          stdAttempt.current = null;
+          setSavedVersion((v) => newer(v, entry.version));
+          resetStandard();
+        },
+      },
+    );
   };
 
   /** The selected roster, ordered deterministically so two identical selections submit identically. */
@@ -119,15 +201,21 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
     const panel = panelActorIds();
     // A lone actor is not a "panel" (POOL_FIXED_AMOUNT_PANEL_MIN — server rejects too).
     if (panel.length < 2 || emgReason.trim() === '') return;
+    const body = {
+      expected_version: emgVersion,
+      fixed_amount: amount,
+      effective_from: new Date(emgEffectiveFrom).toISOString(),
+      documented_reason: emgReason.trim(),
+      panel_actor_ids: panel,
+    };
     emergency.mutate(
+      // The step-up re-send below passes the same body, so it carries the same version and the same key.
+      { body, idempotencyKey: attemptKey(emgAttempt, body) },
       {
-        fixed_amount: amount,
-        effective_from: new Date(emgEffectiveFrom).toISOString(),
-        documented_reason: emgReason.trim(),
-        panel_actor_ids: panel,
-      },
-      {
-        onSuccess: () => {
+        onSuccess: ({ entry }) => {
+          emgAttempt.current = null;
+          setSavedVersion((v) => newer(v, entry.version));
+          resetEmergency();
           setStepUpRequired(false);
           setOtp('');
           requestStepUp.reset();
@@ -156,6 +244,15 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
   const data = view.data;
   const eligible = attestors.data?.attestors ?? [];
 
+  // ONE message per form, the first that applies (S4): a save error, then "changed while editing", then the last success.
+  // ⛔ "Changed while editing" is not said while a save is in progress: the newer version is then usually the person's own.
+  const stdError = saveErrorMessage(standard.error);
+  const stdChanged = !stdError && stdEditing && !standard.isPending && stdVersion !== newestVersion;
+  // A step-up-required 403 is the signal to elevate, ⛔ not an error to show.
+  const stepUpSignal = emergency.error instanceof ApiError && emergency.error.code === 'auth.step_up_required';
+  const emgError = stepUpSignal ? undefined : saveErrorMessage(emergency.error);
+  const emgChanged = !emgError && emgEditing && !emergency.isPending && emgVersion !== newestVersion;
+
   return (
     <div className="flex flex-col gap-6">
       <header>
@@ -163,17 +260,20 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
         <p className="text-sm opacity-70">{t('fixedAmount.header.subtitle')}</p>
       </header>
 
-      {view.isLoading ? (
-        <p role="status">Loading schedule…</p>
-      ) : view.isError ? (
+      {/* ⚠ A failed RELOAD sets `isError` while the schedule is still held. The forms are hidden only when there is no schedule at all:
+          one lost connection must not take away what the person typed, or the message about their save (Story 11b.24, S6). */}
+      {view.isError && (
         <p role="alert" className="text-status-fail-fg">
           {errorMessage(view.error)}
         </p>
+      )}
+      {!data ? (
+        !view.isError && <p role="status">Loading schedule…</p>
       ) : (
         <>
           <section aria-label="Current effective amount" className="rounded border p-4">
             <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide opacity-70">Effective now</h2>
-            {data && data.effective_amount !== null ? (
+            {data.effective_amount !== null ? (
               <p className="text-sm">
                 ₹{data.effective_amount} (schedule version {data.effective_version})
               </p>
@@ -193,7 +293,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
             <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide opacity-70">
               {t('fixedAmount.scheduled.heading')}
             </h2>
-            {data && data.upcoming ? (
+            {data.upcoming ? (
               <>
                 <p className="text-sm">
                   ₹{data.upcoming.fixed_amount} {t('fixedAmount.scheduled.from')}{' '}
@@ -240,15 +340,20 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
                 Schedule change
               </button>
             </div>
-            {standard.isSuccess && (
+            {standard.isSuccess && !stdChanged && (
               <p role="status" className="mt-2 text-sm text-status-ok-fg">
                 Scheduled version {standard.data?.entry.version} — ₹{standard.data?.entry.fixed_amount} effective{' '}
                 {standard.data ? new Date(standard.data.entry.effective_from).toLocaleDateString() : ''}.
               </p>
             )}
-            {standard.isError && (
+            {stdError && (
               <p role="alert" className="mt-2 text-sm text-status-fail-fg">
-                {errorMessage(standard.error)}
+                {stdError}
+              </p>
+            )}
+            {stdChanged && (
+              <p role="status" className="mt-2 text-sm text-status-warn-fg">
+                {t('fixedAmount.save.changedWhileEditing')}
               </p>
             )}
           </section>
@@ -392,23 +497,27 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
               </div>
             )}
 
-            {emergency.isSuccess && (
+            {emergency.isSuccess && !emgChanged && (
               <p role="status" className="mt-2 text-sm text-status-ok-fg">
                 Emergency override applied — version {emergency.data?.entry.version}, ₹
                 {emergency.data?.entry.fixed_amount}.
               </p>
             )}
-            {emergency.isError &&
-              !(emergency.error instanceof ApiError && emergency.error.code === 'auth.step_up_required') && (
-                <p role="alert" className="mt-2 text-sm text-status-fail-fg">
-                  {errorMessage(emergency.error)}
-                </p>
-              )}
+            {emgError && (
+              <p role="alert" className="mt-2 text-sm text-status-fail-fg">
+                {emgError}
+              </p>
+            )}
+            {emgChanged && (
+              <p role="status" className="mt-2 text-sm text-status-warn-fg">
+                {t('fixedAmount.save.changedWhileEditing')}
+              </p>
+            )}
           </section>
 
           <section aria-label="Schedule history" className="rounded border p-4">
             <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">Schedule history</h2>
-            {!data || data.schedule.length === 0 ? (
+            {data.schedule.length === 0 ? (
               <p className="text-sm opacity-60">No schedule entries yet.</p>
             ) : (
               <ul className="flex flex-col gap-2">
@@ -449,7 +558,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
                 ))}
               </ul>
             )}
-            {data?.schedule_has_more && (
+            {data.schedule_has_more && (
               <p className="mt-2 text-xs opacity-60">Older entries exist and are not shown on this page.</p>
             )}
           </section>

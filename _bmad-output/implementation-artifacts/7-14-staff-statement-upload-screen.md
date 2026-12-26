@@ -1,0 +1,316 @@
+---
+baseline_commit: e34e308eb
+---
+
+# Story 7.14: Staff add a family's bank statement, and set aside one that cannot be read `[SURFACE / CORRECTIVE]`
+
+Status: ready-for-dev
+
+<!--
+v1.0 (2026-12-26) - CREATED by bmad-create-story 7.14 at e34e308eb (= origin/main), worktree .claude/worktrees/7-14-staff-statement-upload,
+branch story/7-14-staff-statement-upload-screen. Upstream is origin/main: push the first time with an explicit refspec.
+v1.1 (2026-12-26) - VALIDATED: 11 findings applied. DL1-DL10 ANSWERED by BigDev (`2026-12-26-659`); DL3, DL6, DL7 and DL8 changed. No code yet.
+
+NUMBERS, taken 2026-12-26 over main and the four open story branches. Re-take each one immediately before writing it:
+  decision id: -659 TAKEN by this story (highest seen elsewhere: -658, 6.22c's branch) | roster row: no new row (Row 81 gets dated lines)
+  sprint row: 7-16 minted by -659 | ledger letter: main holds ag, this branch ah and ak
+  migration: NONE expected | permission key: NONE | feature flag: NONE | ADR: NONE new (ADR-0035 gets an addendum)
+Code pointers were read at e34e308eb and will drift: re-read the FUNCTION they name.
+Every fact below was found by READING code. Nothing was run. F4 must be reproduced first (Task 0.4).
+-->
+
+## Story
+
+As a **member of the Trust's staff looking after a Sahyog Drive**,
+I want to add the family's bank statement from a screen, and to set aside a file that keeps failing to be read,
+so that a drive is not left "Closed" for good because a family stopped uploading or a stored file was damaged.
+
+## Why this story exists
+
+- A closed drive becomes "Verified" only after a statement uploaded **after the close** has been read, and no readable statement is still unread
+  (`2026-12-26-652`, DL4 and its second dated line).
+- The staff upload route has existed since Story 9.3. **No screen calls it.**
+- A file that keeps failing to load holds its drive, and only a developer can free it. `-652`'s third dated line gives this row the fix.
+- Roster **Row 81 (b)** needs both before the first real drive.
+
+**Done when:** on real code, a drive whose family never uploads after the close, and which also has one file that cannot be read, goes from
+Closed to Verified using only the screens.
+
+## The ruling this story builds (`2026-12-26-652`, third dated line; quoted, do not re-open)
+
+1. *"Only a file that has actually FAILED can be set aside, ⛔ one still waiting its turn."*
+2. *"A person does it, gives a reason, and it is recorded. ⛔ No automatic give-up after a number of tries."*
+3. *"A file set aside stops holding the drive and ⛔ never counts as the statement from after the close: the family or staff still have to upload
+   a good one."*
+4. *"Every entered payment still needs a confirmation or a standing rejection. A member whose deposit was only in the bad file shows as
+   unmatched, so the screen warns the trustee before anyone is rejected."*
+
+It changes item 1 of the second dated line (*"A file that keeps failing to load does block"*) **when this story builds it**.
+
+## What create-story found (this shapes the story)
+
+| # | Fact at `e34e308eb` | Where |
+|---|---|---|
+| F1 | **No ordinary role can do the whole job.** Upload needs `claim.file` (helpline operator). The review list that shows the stuck drive needs `reconciliation.review` (Pariwar Admin, finance officer). Only the Super Admin has both | `rbac/roles.ts`; `reconciliation/routes.ts`; `reconciliation-review/routes.ts` |
+| F2 | The upload route takes a `claim_case_id`. Nothing lists drives with that id for a helpline operator | `reconciliation/routes.ts` |
+| F3 | **"Has failed" is recorded nowhere.** A failed fetch, parse or save only writes a log alarm. Item 1 of the ruling cannot be enforced today | `matcher-worker.ts`, Phase 2 |
+| F4 | **A file added to the wrong drive spoils the right one.** A bank line's id is made from bank + parser version + row number + row text: no drive in it, and it is the table's primary key. The rows stay with the first drive; adding the same file to the right drive saves nothing, yet still counts as "read". Those members are marked `wrong_pool`, and a trustee cannot confirm them, because the lines are not in their drive. The family's route finds the drive itself; **this screen lets a person choose, so the mistake becomes possible here** | `bank-statement/schema.ts` `deriveBankStatementEntryId`; `entries.ts` `persistStatementEntries`; `matcher.ts` (`entries.find`, any drive, lowest id first) |
+| F5 | **A family has two bank accounts; one account's statement is enough** for "a statement from after the close was read". Members who paid into the other account then appear as "No statement entry", ready to reject. An upload records the bank, not the account | `claim_nominee_bank_accounts.ts`; `settlement-read.ts` |
+| F6 | The matcher's storage breaker opens after 5 failed files, and later files in that run are **never tried**. That is "waiting", not "failed" | `apps/jobs/src/matcher/resilience.ts` (`circuit_open`) |
+| F7 | A statement can also stay unread because a **verdict** could not be written, though its rows are saved. The file is good: it must not be set aside. **But the matcher fetches it again on every run**, so if the stored file is then lost it can never finish and can never be set aside: the drive is stuck for good | `matcher-worker.ts`, `unfinishedPools` |
+| F8 | "Is a statement missing or waiting?" is worked out in three places: the settle read, the review list, the case detail. The list has one more inline copy (`lateOnItsWay`) | `settlement-read.ts`; `reconciliation-review-read.ts` |
+| F9 | **The settle read asks for the late statement first.** A closed drive with only a broken file waits as `no_statement`, before and after it is set aside. `unread_statement` shows only once a good late statement has been read | `settlement-read.ts` `readPoolSettlement` |
+| F10 | **No parser reads the account number**: `source_account` is always null. So nothing in a file says whose account, or which drive, it belongs to | `packages/bank-parsers/bihar/*/parse.ts` |
+
+## Build decisions - ANSWERED (BigDev, 2026-12-26, `2026-12-26-659`)
+
+| DL | Decision | Why, and the cost |
+|---|---|---|
+| **DL1** Where | One new page, **"Bank statements"**, at `/p/$pariwarId/bank-statements`, linked in the admin header. Either key opens it. It lists every open or closed drive: the late member's name, the drive's identifier, state, close date, the family's banks, and each statement with its status | The people who can act see the same facts. Cost: the finance officer and helpline operator see the late member's name (both already see member names) |
+| **DL2** Who | **Unchanged keys.** Adding a statement: `claim.file`. Setting one aside: `reconciliation.review`. Each button shows only to those who may use it | The person who supplies a statement is not the person who sets one aside or confirms payments on it. Cost: a Pariwar Admin who sees a stuck drive must ask the helpline to add the statement. **Letting reviewers upload too would put both in one hand: that is the Panel's question, not ours** |
+| **DL3** "Failed" | The matcher records a failure: a new event, at most one per file per Indian day, with the stage (`fetch`, `parse`, `save`). A file skipped by the breaker (F6) is not a failure. **"Failed" means failures on two different Indian days.** After one day it is still "waiting", and the screen shows the failure's date | Makes item 1 of the ruling checkable. One short storage outage cannot make good files look broken, and there is no undo (DL5). No migration. Cost: a file that really is broken waits a day longer |
+| **DL4** The reason | One of three fixed reasons, recorded: `stored_file_missing`, `file_unreadable`, `good_copy_added`. No free text | The log is permanent and free text can carry personal data. Cost: no room for an unusual reason |
+| **DL5** Undo | None. A file set aside is never fetched again. If it was good after all, add it again | Simple, and honest: a new upload is a new statement |
+| **DL6** Wrong drive | Fix F4 here, two small changes: (a) a saved line's id includes its drive; (b) the matcher looks in the member's own drive first, and calls `wrong_pool` only if the number is in another drive alone. Plus a confirm step naming the drive before sending | Adding the file to the right drive then repairs it. Without it, one wrong click needs a developer. Cost: touches the matcher. **Still not repaired:** (i) the wrong drive counts that file as its own late statement; (ii) a member of the wrong drive who paid the other family by mistake is confirmed on it, and the matcher cannot tell (F10). Row `7-16` owns both. (iii) Until the file is added to the right drive, that drive's members may be told "wrong pool" |
+| **DL7** The warning | On every open member case of a drive with a file whose deposits nobody could check: one **set aside**, one read as **empty**, or one **still waiting for transcription**, each in its own words. Shown before the reject button. It does not block | Item 4 of the ruling asks for the first. The other two hide deposits in the same way |
+| **DL8** Two accounts (F5) | On the same cases, one line of facts: how many accounts the family has and at which banks, and which banks' statements have been read since the close. When two accounts are at the same bank, it says the screen cannot tell which one was read. **The rule for Verified does not change** | A trustee can see that one bank's statement is missing. Cost: a person must notice; nothing stops them |
+| **DL9** The family | Told nothing new. No message, no new wording. The "nothing waits on you" panel stays hidden after the close | New family wording would be the Panel's. Cost: staff must phone the family for a new statement |
+| **DL10** Opening the stored file | **Not here.** Staff cannot open a PDF the family sent; they must get a CSV. A new row is proposed (see Stops) | It opens a family's full bank statement to staff: its own decision. Cost: a family that can only send PDFs still needs help outside the system |
+
+**Panel gate (template section 0): no Panel question as decided.** DL2's alternative and any new family wording (DL9) would be the Panel's: stop
+and write a note.
+
+## Policy meaning (AI-10-1)
+
+No predicate that gates a benefit is added. One thing changes: which files hold a drive. In the member's words: *"If the bank statement that
+shows your payment cannot be read, nobody marks your payment as missing by machine: a trustee decides, and is told first that a statement was
+unreadable."* **Not checked against the Niyamavali again for this story.** 7.12 checked its definition of "a skip" on 2026-12-26, and the test for
+Verified is unchanged here.
+
+## Acceptance Criteria
+
+**AC1 - The list.** `GET /api/v1/p/:pariwarId/admin/reconciliation/drives`: admin session, scope, then
+`requireAnyPermissionHook(deps, ['claim.file', 'reconciliation.review'], { dimension: 'pariwar' })`.
+- One row per pool in `STATEMENT_POOL_STATES` (`live`, `closed`). Never `spawned` (it would disclose an approval early, `-196`) or `settled`.
+- Each row: `pool_id`, `claim_case_id`, `pool_canonical_identifier`, the late member's name (null when it cannot be decrypted, never a 500), state,
+  close date, the family's banks (`bank_name`, `branch` only), what is missing, and its statements.
+- Each statement: id, when, by the family or by staff, `bank_code`, rows read, and ONE status, first match wins: `set_aside`, `read`, `empty`,
+  `needs_transcription` (upload `parsed: false`), `failed` (DL3: failures on two Indian days, and no saved rows), `waiting`. A failed or waiting one
+  adds its first and latest failure, if any; a set-aside one its reason, date and who.
+- "Who" is a display name, looked up at read time from the event's `actor_id` (`getDisplayName`), once per different person. No name found: the page
+  says "a member of staff", never an id.
+- **Never returned:** an account number, IFSC, holder name, object key, payment number or statement row.
+- Order: closed drives that need something first (oldest close first), then other closed, then live. Limit 50, cap 200, `truncated` **shown on the page**.
+- `can_upload` and `can_set_aside` come from the server (`holdsPermission`). Set-based reads: no query per drive or per statement.
+- The read is audited (row count only).
+
+**AC2 - Add a statement.** With `can_upload`, each row has "Add a bank statement": pick the bank (the five codes, none preselected), pick the file, then a
+confirm step naming the late member, the drive and the bank. It calls the **existing** route; its contract and permission do not change.
+- The picker accepts CSV only, and a file with another extension is refused on the page with words, before anything is sent.
+- A 403 `auth.step_up_required` holds the upload and re-sends the same file after the code (context `claim_file`), with the shared `StepUpPanel`.
+- `parsed`: rows read and rows skipped, "It will be checked shortly", and the list reloads. `fallback`: says plainly that no payments could be read from
+  the file and the drive still needs a statement. **Not** the family's "we will read it for you": staff are the ones who read it.
+- Each refusal has its own words: settled meanwhile (`reconciliation.no_live_pool`), too large, refused by the scan, empty, storage unavailable, busy.
+  A lost connection says the file **may** have been added, and reloads the list. It is never called a failure.
+
+**AC3 - A failure is recorded.** When the matcher cannot fetch, parse or save a file, it appends `reconciliation.statement-read-failed`
+(`{ poolId, statementEventId, stage, failedAt }`, strict, pool stream, actor null).
+- At most one per statement per Indian calendar day, asked again on every append attempt. The day is `istDateOf(failedAt)`, from the worker's
+  injected clock, for this rule and for DL3's two days. Never `occurred_at`: that is the database's clock, and it cannot be injected.
+- One shared function answers "has this file failed?" (two different days). AC1, AC4 and AC6 all call it.
+- **Not** written for: a `circuit_open` skip (F6), a verdict that could not be written (F7), an `empty` file, or a file already read or set aside.
+- Failing to record it only alarms. The run goes on, and today's alarms stay.
+- **A file whose rows are already saved is never fetched again (F7).** The matcher reads which statements have rows (by `statement_event_id`; a save is all
+  or nothing), treats them as saved, and finishes them once their verdicts are written. Test: rows saved, a verdict fails, the stored file is
+  deleted; the next run records the file as read, with no failure event.
+
+**AC4 - Set a file aside.** `POST /api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/set-aside` with `{ reason_code }`: admin session,
+scope, `reconciliation.review` at the Pariwar, step-up context `statement_set_aside`. It appends `reconciliation.statement-set-aside`
+(`{ poolId, statementEventId, reasonCode, setAsideAt }`, strict, pool stream, `actor_id` = the person).
+- It takes `lockPaymentDecisions` first, then asks everything again under it. 409, each with its own code, when the file: has not failed on two different Indian days;
+  has been read (with rows or `empty`); has saved rows (F7); is already set aside; or its drive has settled. An unknown id, one from another
+  Pariwar, or an event that is not an upload: one uniform 404.
+- The actor's display name is resolved first; missing means 409, nothing written (the 6.11 pattern).
+- The page asks for a reason and one confirmation, which says the family or staff must still add a good statement. Audited, refusals included.
+- The button shows only on a `failed` file. A lost response, then "already set aside", reloads the list and is not shown as an error.
+
+**AC5 - What setting aside does.** One place decides it: `ReadStatements` gains a **required** `setAside` set. `poolsWithLateStatementRead` takes only a set
+of ids today, so the new field would not reach it: **change it to take the whole `ReadStatements`**. Then every caller of both functions fails to compile
+until it passes one.
+- `poolsWithUnreadStatement`: a set-aside file does not hold the drive.
+- `poolsWithLateStatementRead`: a set-aside file never counts, even if a read event for it exists.
+- The matcher never fetches it, and `appendStatementRead` refuses it, asked on every attempt. A read and a set-aside racing on two real connections
+  leave exactly **one** of the two events.
+- With a good late statement read, the drive goes from `unread_statement` to settled, or to showing its unmatched members. With none, it waits as
+  `no_statement`, as it did before (F9).
+
+**AC6 - The review list says what is wrong.** `missing_statement` gains `failed` (DL3's meaning): "A statement cannot be read". It wins over `after_close` and
+`unread`: it needs a decision that nobody would otherwise know to make. `after_close` needs a person too, and the Bank statements page shows both. The list, the case detail and AC1 all call **one** shared function in `settlement-read.ts`; the inline `lateOnItsWay` goes.
+A `takeover` row links to the Bank statements page.
+
+**AC7 - The trustee is warned.** The case detail gains, additive-optional: `unchecked_statements` (`{ set_aside, empty, awaiting_transcription }`, counts),
+`family_banks` (one entry per account), and `banks_read_since_close`. On an open **member** case:
+- one sentence for each count above zero, each ending *"This member's payment may have been in it."*:
+  - set aside: *"A bank statement for this drive could not be read and was set aside."*
+  - empty: *"A bank statement for this drive was opened, but no payments could be read from it."* Not counted once the same file has been read with rows;
+  - awaiting transcription: *"A bank statement for this drive is still waiting for staff to read it."* Counted by the list's own rule: a **later** statement
+    that has been read answers it;
+- the warning stands above the actions, whichever action tab is chosen, and is tied to the submit button with `aria-describedby`;
+- on a closed drive: the banks line (DL8), with its extra sentence when two accounts are at the same bank;
+- neither blocks an action, and the reject route does not change.
+
+**AC8 - A file in the wrong drive can be repaired (F4, DL6).**
+- `mapParsedEntriesToRows` derives the saved id from the drive and the parser's id (UUIDv5, a new pinned namespace). The parsers, their `entry_id` and
+  the 250 golden files do not change. Re-reading a file for the same drive still adds nothing.
+- `matchPool` looks for the number among its own pool's credits first, then the others. It stays pure and independent of input order.
+- Test, both upload orders and both id orders: B's file added to drive A and to drive B: B's members are confirmed, and no deposit confirms two
+  members. A number found **only** in another drive is still `wrong_pool`.
+- **One case this does not fix, pinned by its own test so nobody reads it as fixed:** a member of A who paid B's family by mistake is confirmed in A, because
+  B's file sits in A too. The same happens today. The test names row `7-16`.
+
+**AC9 - End to end, on a live database, no seeded state.** Extend the 7.12 journey, in this order (F9 decides it):
+1. spawn, open, a member's number, close; a file whose stored bytes are gone;
+2. the matcher runs with its clock on two different Indian days: two failure events. After the first, setting aside is refused (409);
+3. a staff upload after the close: read, and the member is confirmed;
+4. past the checking period the settle sweep waits with **`unread_statement`**: only the broken file holds the drive;
+5. set aside; the matcher runs again and does **not** ask storage for that file (count the calls for its key); the sweep settles the drive.
+- A second drive with only the broken file: the sweep says `no_statement` before and after the set-aside, and the drive never settles.
+- Mutations, each must go **red** here: the failure event not written; the `setAside` test removed from `poolsWithUnreadStatement`; the matcher's skip removed.
+- The `setAside` test in `poolsWithLateStatementRead` is proved in `payment-resolution.test.ts` instead: no real flow makes a file both read and set aside.
+- The HTTP half (routes, roles, step-up, refusals) is proved in `apps/api`, for each of: helpline operator, finance officer, Pariwar Admin, District Admin (403).
+
+**AC10 - Records.** Row 81 (b) gets a dated MET line **at landing**, not before; (e), row `7-16`, stays open. ADR-0035 gets a dated addendum (the two events, the saved id, own drive first).
+The registry, the matcher's header and `settlement-read.ts`'s header match the code. Every item in Stops has an owner.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 - Before any code**
+  - [ ] 0.1 `git fetch`; diff `e34e308eb..origin/main` over "Files to change"; re-read what moved.
+  - [x] 0.2 BigDev answered DL1-DL10 (2026-12-26, with the validation findings). The ACs and tasks below carry the changes.
+  - [x] 0.3 The decision, `2026-12-26-659`, is committed alone, before code (`bbcde8bae`; the hash changes on a rebase).
+  - [ ] 0.4 Reproduce F4 on :5433 with the real matcher, before fixing it. If it does not reproduce, stop and take DL6 back to BigDev.
+  - [ ] 0.5 Baseline: run the specs under "Tests that will feel this" and record the result.
+- [ ] **Task 1 - The two events** (AC3, AC4, AC5)
+  - [ ] 1.1 Schemas, type list and map in `reconciliation/events.ts`; `packages/events/src/registry.ts`; the reason codes in domain, mirrored in contracts with a lockstep test.
+  - [ ] 1.2 Writers beside `appendStatementRead`, on `withStreamVersionRetry`. Not in `matcher-write.ts`: a test pins its two exports.
+  - [ ] 1.3 `ReadStatements.setAside`; the two pool functions, `poolsWithLateStatementRead` with its new signature; the shared "has it failed?" (AC3) and "what
+    is missing" (AC6) functions. Then the callers: `readPoolSettlement`, `listOpenReconciliationCases`, `getReconciliationCaseDetail`, and
+    `payment-resolution.test.ts`, which calls both functions.
+- [ ] **Task 2 - The matcher** (AC3, AC5, AC8)
+  - [ ] 2.1 Record failures at the three Phase 2 catch sites; skip set-aside files; never fetch a file whose rows are saved (AC3).
+  - [ ] 2.2 The per-drive saved id and own-drive-first matching.
+- [ ] **Task 3 - The API** (AC1, AC4, AC6, AC7)
+  - [ ] 3.1 The list read in domain (`reconciliation/statement-drives-read.ts`), its contract, handler and route.
+  - [ ] 3.2 The set-aside route and handler; new audit types in `audit-sink.ts`.
+  - [ ] 3.3 The case detail's three fields; `missing_statement: 'failed'`.
+- [ ] **Task 4 - The admin page** (AC1, AC2, AC4): `modules/bank-statements/`, its route, the router entry, the header link, client and hooks. Copy in its own `i18n-en.ts`.
+- [ ] **Task 5 - The review page** (AC6, AC7): the three warnings, the banks line, the new words, the link. Setting aside also reloads the review list and the open case.
+- [ ] **Task 6 - The end-to-end gate** (AC9), with the mutations run and recorded.
+- [ ] **Task 7 - Browser pass** on the real API: add a statement as a helpline operator, set one aside as a finance officer, keyboard only once.
+- [ ] **Task 8 - Records** (AC10): ADR addendum, `deferred-work.md` dated line on the 7.12 item, the story's Stops, the ledger.
+- [ ] **Task 9 - Full checks**: `pnpm turbo lint test typecheck`, the root gates, then `ci:local` on :5433, before a PR.
+
+## Dev Notes
+
+### Traps
+
+1. **The upload route rides the middleware's transaction**, and the matcher is told only in `onResponse`. Keep both; add nothing that commits early.
+2. **`apiFetch` breaks a multipart body** (it sets a JSON content type). Copy the `FormData` + `throwIfNotOk` shape in `apps/admin/src/api/client.ts`.
+3. **Lock order:** `lockPaymentDecisions` before any stream slot. A 23505 aborts the transaction, hence the SAVEPOINT retry; every attempt re-reads.
+4. **`parsed: true` means the API could read the file**, not the matcher. `rowsParsed` comes from the upload event.
+5. **A pre-close file can hold the drive too**, so a file on a `live` drive may be set aside as well.
+6. **Rows saved are not "rows inserted".** The matcher calls a file read when it has rows, even if every one was already there.
+7. **`contracts` cannot import `domain`.** The new enums are declared twice and pinned by a test.
+8. **`missing_statement` is a strict enum on the wire.** An old admin tab gets a parse error on `failed` until reloaded. Accepted: nothing is in production.
+9. **`microcopy` scans admin code, comments and test ids:** "receipt", "report" and "invoice" fail.
+10. **The writers fence** (`back-prove-input-writers-fence.test.ts`) counts `events_log` insert sites: 25. Review and re-pin it on purpose; never supply `occurred_at`.
+11. **`human-actor` and `access-wrapper` gates** read the `preHandler` array statically: write the chain out on each route, no shared constant.
+12. **Real Chrome drops focus** when a focused button is disabled; jsdom does not. Check focus in Task 7, not only in tests.
+13. **Raw SQL timestamps are strings.** Indian day: `istDateOf` from `cycle-calendar`. Do not add another offset.
+
+### Files to change
+
+| File | Today | Change | Must keep |
+|---|---|---|---|
+| `packages/domain/src/reconciliation/events.ts`, `packages/events/src/registry.ts` | Six `reconciliation.*` types | Two more | Existing schemas unchanged |
+| `packages/domain/src/reconciliation/statement-read-write.ts` | Writes "read", once | Refuses a set-aside file; the two new writers beside it | `empty` then a read with rows is allowed |
+| `packages/domain/src/reconciliation/settlement-read.ts` | DL4's conditions; reads two statement event types | `setAside`; the shared "missing" function | DL4's order of reasons; nothing from the queue |
+| `packages/domain/src/reconciliation/reconciliation-review-read.ts` | List and detail | AC6, AC7 | Order, the one-in-five rule, case keys, `memberCaseExists` |
+| `packages/domain/src/reconciliation/{entries,matcher,matcher-reads}.ts` | Line id without a drive; first match in any drive | AC8; the set-aside read; the "rows are saved" read | `matchPool` pure; one number, one member |
+| `packages/domain/src/reconciliation/statement-drives-read.ts` | new | AC1 | - |
+| `apps/jobs/src/matcher/matcher-worker.ts` | Alarms on a bad file; fetches every file not yet marked read | AC3, AC5 | Per-file isolation; no reversal event named here |
+| `apps/api/src/modules/reconciliation/{routes,handlers}.ts` | Two upload routes | The list and set-aside routes | Both upload routes as they are |
+| `apps/api/src/modules/reconciliation-review/handlers.ts` | Queue, detail, four actions | Three detail fields | The four actions |
+| `packages/contracts/src/reconciliation/` | Upload and review DTOs | New DTOs; additive fields | `.strict()` |
+| `apps/admin/src/routes/ReconciliationReviewRoute.tsx` | List and case | AC6, AC7 | Step-up loop; case-keyed state |
+| `apps/admin/src/{router.tsx,routes/RootLayout.tsx}` | - | The page and its link | **6.22c edits both on its branch**: whoever lands second rebases |
+
+Patterns to copy: `modules/fee-bank-dates/` (a page for one role, its error words, lost writes, `StepUpPanel`), `requireAnyPermissionHook` as used in
+`claims.fraud-investigation.routes.ts`, and the fail-soft name decrypt in `reconciliation-review/handlers.ts`. No new library.
+
+### Tests that will feel this
+
+`domain/tests/reconciliation/{payment-resolution,matcher,matcher-invariants}.test.ts`;
+`domain/tests/integration/reconciliation/{matcher,review-queue-read,statement-pool}.spec.ts`;
+`domain/tests/integration/alert/{settle-cycle,payment-decision-races}.spec.ts`; `jobs/tests/{reconciliation-match,reconciliation-match-resilience}.test.ts`;
+`jobs/tests/{matcher-races-live,pool-lifecycle-live}.test.ts`; `api/tests/integration/reconciliation/*.spec.ts`;
+`api/tests/unit/back-prove-input-writers-fence.test.ts`; `contracts/tests/{reconciliation,reconciliation-review}.test.ts`; `events/tests/smoke.test.ts`;
+`admin/tests/{reconciliation-review,trustee-lite}.test.tsx`. Specs that pin a saved line's id equal to the parser's change on purpose (AC8).
+
+Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. `vitest -t` is a regex: parentheses match nothing and report green. Call a test
+"proven red" only if you ran that mutation. Fixtures: `apps/api/tests/integration/memorial/_fixture.ts` and `reconciliation/_staff.ts`.
+
+### Lessons carried from 7.12
+
+- Its review found the same thing twice: a check made early must be asked **again under the lock** when writing. AC4 and AC5 follow that.
+- A fix to one reader missed another that answered the same question. Hence one shared function (AC6) and a required field (AC5).
+- Review the fix diff as well as the first diff.
+
+### What this story does not do
+
+- No change to who may upload, confirm or reject; no new permission key.
+- No change to when a drive is Verified, beyond a set-aside file no longer holding it.
+- No automatic give-up, no manual "mark as Verified", no message to a family or a member.
+- No way to withdraw a good file added to the wrong drive: row `7-16`.
+- No fix for `7.12-CR2-W1` to `W4` (manual-confirm rules, busy stream at the close). Their owner stays BigDev.
+
+### Stops found on the journey (for AI-11b-11's one list)
+
+`2026-12-26-659` minted row `7-16` for the last one. The other three are not minted: their owners are still BigDev's to approve.
+
+| Stop | Effect | Owner |
+|---|---|---|
+| Staff cannot open a PDF or photo the family sent: nothing calls the stored file's read link | The "Statement transcription" row can be cleared only by a CSV got another way | Proposed: a new row, staff open a stored statement |
+| A family whose bank is not one of the five cannot upload, and neither can staff | That drive can never be Verified | Proposed: the same new row, or a sixth bank (trustee-attested, per the bank-parsers README) |
+| One account's statement satisfies the "after the close" test (F5) | Members who paid into the other account look unmatched. DL8 only shows it | BigDev: is the facts line enough before the first real drive? |
+| A good file added to the wrong drive stays there, even after DL6 | It counts as that drive's late statement, so rejections may be invited too early; and it can confirm a member who paid the wrong family. The ruling lets only a **failed** file be set aside | Row `7-16-withdraw-a-statement-added-to-the-wrong-drive`, before the first real drive (Row 81 (e)) |
+
+### References
+
+- [Source: `.decision-log.md`, `2026-12-26-652`, its three dated lines; `2026-12-26-659`, this story's answers]
+- [Source: `docs/launch-gate-inventory/inventory-roster.md`, Row 81 (b) and its dated line]
+- [Source: `_bmad-output/implementation-artifacts/7-12-pool-open-close-and-settle-producers.md`, DL4, DL5, DL10, code review round 2]
+- [Source: `_bmad-output/implementation-artifacts/deferred-work.md`, the 7.12 sections]
+- [Source: `docs/adr/ADR-0035-reconciliation-matcher-mechanism.md`, the 7.12 addendum; `docs/adr/ADR-0034-object-storage-tier-policy.md`]
+- [Source: `packages/bank-parsers/README.md`, "Adding a bank"]
+- [Source: PRD FR-29, FR-30, FR-50]
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- 2026-12-26: created by `bmad-create-story 7.14`; comprehensive developer guide. No code; no test was run.
+- 2026-12-26: validated by reading the code at `e34e308eb`; 11 findings applied. No code; no test was run.
+
+### File List
+
+### Change Log
+
+| Date | Version | Change |
+|---|---|---|
+| 2026-12-26 | 1.0 | Created. DL1-DL10 proposed; four stops named, none minted |
+| 2026-12-26 | 1.1 | Validated: 11 findings applied (4 critical). DL1-DL10 answered (`-659`): "failed" needs two days (DL3); what a wrong-drive file still does is named (DL6); the warning covers empty and untranscribed files (DL7); the banks line counts accounts (DL8). A file with saved rows is never fetched again (AC3). AC9 reordered. Row `7-16` minted |

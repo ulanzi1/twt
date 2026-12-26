@@ -17695,6 +17695,10 @@ message the story lists as a stop (FR-19) is 14.2-D-6 above, owner BigDev.
 set it aside.** Owner: row `7-14-staff-statement-upload-screen`, whose scope now covers it. Wanted before the first real drive; ⛔ not yet a
 closure criterion of Row 81.
 
+*(2026-12-26, Story 7.14, `2026-12-26-659`)* The line above is out of date in one point: setting a file aside IS a closure criterion of Row 81 since the same day
+((b), widened). **And a good statement added to the wrong drive cannot be taken back.** Owner: row
+`7-16-withdraw-a-statement-added-to-the-wrong-drive`, a criterion of Row 81 too ((e)).
+
 ## Deferred from: code review of 13-7a-removed-member-cannot-invite (2026-12-26)
 
 - **13.7a-CR-W1** — the invite screen's link spinner (`invite-waiting`, `apps/mobile/components/invite/InviteChannels.tsx`) has an

@@ -5109,6 +5109,50 @@ So that what the Trust shows about the drive is true, and a payment made in time
 
 ---
 
+### Story 7.14: Staff Add a Family's Bank Statement, and Set Aside One That Cannot Be Read `[SURFACE / CORRECTIVE]`
+
+> Added 2026-12-26 by Decision `2026-12-26-652` (row 7-14; widened by its third dated line). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-14-staff-statement-upload-screen.md`.
+
+As a member of the Trust's staff looking after a Sahyog Drive,
+I want to add the family's bank statement from a screen, and to set aside a file that keeps failing to be read,
+So that a drive is not left "Closed" for good because a family stopped uploading or a stored file was damaged.
+
+**Acceptance Criteria:**
+
+**Given** an open or closed drive
+**When** permitted staff add the family's bank statement from the admin screen
+**Then** it is accepted and matched exactly as the family's own upload is
+
+**Given** a statement that the matcher has tried and failed to read on two different Indian days
+**When** a permitted person sets it aside with a reason
+**Then** it is recorded, it no longer holds the drive, and it never counts as the statement from after the close
+
+**Given** a drive with a statement set aside
+**When** a trustee opens an unmatched member's case
+**Then** the screen warns that the payment may have been in that statement, before the member is rejected
+
+---
+
+### Story 7.16: Withdraw a Bank Statement Added to the Wrong Drive `[CORRECTIVE]`
+
+> Added 2026-12-26 by Decision `2026-12-26-659` (row 7-16). Required before the first real drive (Row 81 (e)). The full acceptance criteria are written by its own create-story.
+
+As a member of the Trust's staff who added a family's bank statement to the wrong Sahyog Drive,
+I want to take it back,
+So that it does not stand in for the right family's statement, or confirm a payment that family never received.
+
+**Acceptance Criteria:**
+
+**Given** a statement that was read but belongs to another drive
+**When** a permitted person withdraws it with a reason
+**Then** it is recorded, its lines no longer match any payment, and it does not count as the statement from after the close
+
+**Given** a payment already confirmed on that statement
+**When** the statement is withdrawn
+**Then** the payment is not changed silently (who decides it again, and how, is settled by this story's create-story)
+
+---
+
 ## Epic 8: Sushil's Contribution Loop (Yogdaan Bahi + My Pool + UPI Intent + Contribution Note)
 
 **The defining experience SM-1 measures.** This epic is *Sushil's surface* (per Sally). Yogdaan Bahi is the passbook he opens at a chai stall to feel proud. The My Pool card is the home-screen anchor for the 15-day cycle. The UPI Intent flow is the 90-second loop the brief commits to. The Contribution Note PDF is the artifact, never "receipt" or "invoice." Design budget is explicitly NOT shared with Epic 9's reconciliation engine.

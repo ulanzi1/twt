@@ -17756,6 +17756,7 @@ Baroda, Bank of India, the cooperative bank. No sample shows whether an account 
   first erasure of a member whose claim had an appeal.
 - **6.39c-D5 — a claim denied AGAIN after a won appeal leaves the dead member's account locked.** Neither the final vote's nor the District Admin's denial then emits `claim.denied_no_appeal`; `writeRefusalChain` (`correction-closure.ts`) shows the fix. Older than this story. Owner: BigDev. **Trigger:** before the
   first real appeal (the Pariwar's appeal flow `cleared`).
+  - 2026-12-26 — **OWNED by row `6-16a-claim-appeal-screen-staff-can-use`** (BigDev: *"yes add D5 to row 6-16a"*; the dated line on [`-662`](../../.decision-log.md#decision-2026-12-26-662)). ⛔ Closed until it lands.
 - **6.39c-D6 — a claim reversed after an R9 refusal cannot be sent to the R9 panel again:** the finished session stays live. Older than this story. Owner: BigDev. **Trigger:** the next story that changes R9 voting.
 - **6.39c-D7 — the claim-appeal screen has no address in the admin app.** `AppealPage` (`apps/admin/src/modules/claim-appeal/`, Story 6.16) is imported by no route, so no officer can open Stages 1 to 3 in the app, and S13's sentence there is proven by component tests only. Older than this story. An appeal about a
   lapse is not affected: the trustees decide it on their own page. Found by 6.39c's browser pass. Owner: BigDev. **Trigger:** before any Pariwar's appeal flow is `cleared`.

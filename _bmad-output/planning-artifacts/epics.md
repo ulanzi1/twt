@@ -3396,6 +3396,8 @@ As a District Admin or Pariwar Admin, I want to find a waiting appeal, open it a
 **To settle at create-story:** the address and the menu link, and who sees them; one list for both offices (a District Admin's is by district; the Trustee worklist's read is for the whole Pariwar); the step-up code for closing the Stage 2 vote and deciding Stage 3 (the trustees' page of Story 6.39c is a model); choosing panel members by name; an
 appeal only a trustee decides stays off the list (S13 shows if its claim is opened); counsel's open question on Stages 2 and 3 (`docs/appeal-procedural-fairness/README.md` §4 item 1).
 
+**Also in this story (`6.39c-D5`, 2026-12-26):** a claim refused again after a won appeal, by the final vote or the District Admin, emits `claim.denied_no_appeal`, so the dead member's account does not stay locked.
+
 ---
 
 ### Story 6.17: Block-Dimension Ground-Inspection Gate `[SURFACE]`

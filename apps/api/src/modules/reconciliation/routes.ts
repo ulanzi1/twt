@@ -16,6 +16,10 @@
 import {
   BankStatementUploadRequest,
   BankStatementUploadResponse,
+  StatementDrivesQuery,
+  StatementDrivesResponse,
+  StatementSetAsideRequest,
+  StatementSetAsideResponse,
 } from '@twt/contracts';
 import { ids, nomineeConsole, reconciliation } from '@twt/domain';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -29,15 +33,19 @@ import { requireMemberStepUp } from '../auth/member/member-step-up.gate.js';
 import { requireMemberSession } from '../auth/shared/member-session-guard.js';
 import { requireAdminSession } from '../auth/shared/session-guard.js';
 import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js';
-import { requirePermissionHook } from '../rbac/index.js';
+import { requireAnyPermissionHook, requirePermissionHook } from '../rbac/index.js';
 import { requireStepUp } from '../step-up/gate.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { createReconciliationHandlers, type UploadTarget } from './handlers.js';
+import { createStatementDrivesHandlers } from './statement-drives.handlers.js';
 
 const RECONCILIATION_TAG = 'reconciliation';
 
 /** Story 6.3 claim-filing permission key (catalog) — REUSED for the staff path (Decision D4, no new key). */
 const CLAIM_FILE_KEY = 'claim.file';
+/** Story 7.14 (DL2) — the reviewer's key: who may set a statement aside. Unchanged; ⛔ a new key. */
+const RECONCILIATION_REVIEW_KEY = 'reconciliation.review';
+const STATEMENT_SET_ASIDE_STEP_UP_CONTEXT = 'statement_set_aside';
 /** The admin step-up action context the staff upload requires (the operator's OWN fresh admin step-up). */
 const CLAIM_FILE_STEP_UP_CONTEXT = 'claim_file';
 /** The member WRITE step-up (extends the claim_handover / Ravi-mode elevation — Story 9.1's documented seam). */
@@ -47,6 +55,7 @@ const CLAIM_HANDOVER_ACTION_CONTEXT = 'claim_handover';
 const MemberUploadQuery = BankStatementUploadRequest.pick({ bank_code: true }).strict();
 const StaffUploadQuery = BankStatementUploadRequest; // bank_code + claim_case_id
 const PariwarParam = z.object({ pariwarId: z.string().uuid() }).strict();
+const StatementParam = z.object({ pariwarId: z.string().uuid(), statementEventId: z.string().uuid() }).strict();
 
 /**
  * Per-request post-commit enqueue handoff (Decision D6/D7 — the enqueue-primary MUST fire after the scope-tx
@@ -60,6 +69,7 @@ const pendingMatchEnqueue = new WeakMap<FastifyRequest, { readonly cycleId: stri
 
 export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps): void {
   const h = createReconciliationHandlers(deps);
+  const drives = createStatementDrivesHandlers(deps);
   const r = app.withTypeProvider<ZodTypeProvider>();
   const memberSession = requireMemberSession(deps);
   const adminSession = requireAdminSession(deps);
@@ -181,6 +191,32 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
       pendingMatchEnqueue.set(request, { cycleId: pool.cycleId, pariwarId });
       return body;
     },
+  );
+
+  // ── The Bank statements page (Story 7.14) ───────────────────────────────────────────
+  // AC1 — either key opens the list: the helpline adds a statement, a reviewer sets one aside (DL1, DL2).
+  r.get(
+    '/api/v1/p/:pariwarId/admin/reconciliation/drives',
+    {
+      schema: { params: PariwarParam, querystring: StatementDrivesQuery, response: { 200: StatementDrivesResponse }, tags: [RECONCILIATION_TAG] },
+      preHandler: [adminSession, scope, requireAnyPermissionHook(deps, [CLAIM_FILE_KEY, RECONCILIATION_REVIEW_KEY], { dimension: 'pariwar' })],
+    },
+    drives.getDrives,
+  );
+
+  // AC4 — a person sets aside a statement that keeps failing. ⛔ Undo (DL5).
+  r.post(
+    '/api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/set-aside',
+    {
+      schema: { params: StatementParam, body: StatementSetAsideRequest, response: { 201: StatementSetAsideResponse }, tags: [RECONCILIATION_TAG] },
+      preHandler: [
+        adminSession,
+        scope,
+        requirePermissionHook(deps, RECONCILIATION_REVIEW_KEY, { dimension: 'pariwar' }),
+        requireStepUp(deps, STATEMENT_SET_ASIDE_STEP_UP_CONTEXT),
+      ],
+    },
+    drives.postSetAside,
   );
 }
 

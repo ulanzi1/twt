@@ -845,6 +845,13 @@ export type AuthAuditEventType =
   | 'admin_reconciliation.recovery_facilitated'
   | 'admin_reconciliation.confirmation_reversed'
   | 'admin_reconciliation.action_rejected'
+  // Story 7.14 — the Bank statements page. Context: a row COUNT for the read; statement_event_id + pool_id + reason codes for the act.
+  //   statements_read              — the list of drives with their statements was read (it shows the late members' names).
+  //   statement_set_aside          — a person set aside a statement that kept failing (reconciliation.statement-set-aside).
+  //   statement_set_aside_rejected — that act was refused, with the reason.
+  | 'admin_reconciliation.statements_read'
+  | 'admin_reconciliation.statement_set_aside'
+  | 'admin_reconciliation.statement_set_aside_rejected'
   // ── Trustee-Lite list + signals surface (Story 10.11, FR-57 / Epic 10) ─────────
   // The read-only trustee worklist that aggregates six existing sources. ONE line, on the ONE route.
   // Context is NON-PII and deliberately COARSE: which sections resolved for this caller, the total

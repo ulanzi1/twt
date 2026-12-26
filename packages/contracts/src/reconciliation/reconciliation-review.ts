@@ -22,6 +22,8 @@
 
 import { z } from 'zod';
 
+import { FamilyBank, MissingStatement } from './statement-drives.js';
+
 /** The four trustee actions (value-aligned with the domain `RECONCILIATION_REVIEW_OUTCOMES`). */
 export const RECONCILIATION_REVIEW_OUTCOMES = ['confirm', 'reject', 'recover', 'reverse'] as const;
 export const ReconciliationReviewOutcome = z.enum(RECONCILIATION_REVIEW_OUTCOMES);
@@ -154,7 +156,7 @@ export const ReconciliationQueueRow = z
      * must decide about it; `after_close`: none from after the close has been
      * read; `unread`: another readable one is still waiting). Null/absent otherwise. Additive-optional.
      */
-    missing_statement: z.enum(['failed', 'after_close', 'unread']).nullable().optional(),
+    missing_statement: MissingStatement.nullable().optional(),
   })
   .strict();
 export type ReconciliationQueueRow = z.output<typeof ReconciliationQueueRow>;
@@ -244,6 +246,19 @@ export const ReconciliationCaseDetail = z
       .strict()
       .nullable()
       .optional(),
+    /** Story 7.14 (DL7) — how many of the drive's files hold deposits nobody could check. Facts for the trustee; they block nothing. */
+    unchecked_statements: z
+      .object({
+        set_aside: z.number().int().nonnegative(),
+        empty: z.number().int().nonnegative(),
+        awaiting_transcription: z.number().int().nonnegative(),
+      })
+      .strict()
+      .optional(),
+    /** Story 7.14 (DL8) — one entry per account of the family. */
+    family_banks: z.array(FamilyBank).optional(),
+    /** Story 7.14 (DL8) — the banks (codes) whose statements have been read since the close; `null` while the drive is open. */
+    banks_read_since_close: z.array(z.string()).nullable().optional(),
   })
   .strict();
 export type ReconciliationCaseDetail = z.output<typeof ReconciliationCaseDetail>;

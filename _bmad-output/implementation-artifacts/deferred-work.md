@@ -6315,6 +6315,8 @@ test surfaced**. ⚠⛔ ⛔ None is a functional defect, and ⛔ none is fixed h
   reversed claims) and it is ⛔ **NOT** a disclosure leak — the error runs toward saying LESS.
   **Trigger:** ⭐ **a Trustee Panel ruling on whether the appeal lineage is member-visible** — or the
   Epic 11b retrospective, whichever comes first. ⛔ Do ⛔ not close it by adding the fields.
+  > ⭐ **2026-12-26 — ANSWERED by the Panel ([`2026-12-26-656`](../../.decision-log.md#decision-2026-12-26-656) item 11, Q5 A): ⛔ shown to members, and ⛔ to the public either** — *"Every approved claim looks the same, however it was approved."* The member
+  > side needs no change; Story 6.39c Task 5.6 takes the fields off the public page. Closed when that lands.
 
 ---
 

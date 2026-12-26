@@ -11,6 +11,12 @@
 
 ---
 
+> ## ✅ RULED 2026-12-26 — Q1 A · B · A, Q2 A, Q3 A · A · A · A, Q4 A · A, Q5 A, Q6 A, W1 B, W2 A (`-656`, Trustee-ratified, DR + KB)
+>
+> Relayed by BigDev: *"by DR and KB"*, with the answer table filled in. Recorded as decision [`2026-12-26-656`](../../.decision-log.md#decision-2026-12-26-656), committed alone `2f7e1fc3e`. Every answer is our reading **except W2**: the Panel chose A, the words the app already uses. The "told" lines were neither answered nor objected to.
+>
+> The "awaiting" block just below is kept as written. Everything below is kept **unedited** as the question **as it was put**.
+
 > ## ⏳ AWAITING PANEL RULING
 >
 > ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into

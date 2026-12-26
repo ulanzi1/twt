@@ -4771,6 +4771,8 @@ the family, or who took part in the refusal; no trustee able to act; the family'
 >
 > ⭐ **2026-12-26 — validated, story v1.1** (ledger `2026-12-26q`; BigDev: "all"). Added: the trustee asks the family before any final answer; a lapsed claim refused by the R9 panel or with a general reason goes to the trustee too; a claim refused at the final vote can be voted on again after a won appeal
 > (an older fault); a claim sent back for a new check shows on the District Admin's list; over 90 days, with the appeal used, no trustee is needed. The Panel note is now W1, W2, Q1–Q6 (Q6: a renewal paid before the death but entered after it). ⛔ Built yet.
+>
+> ⭐ **2026-12-26 — the Panel ruled the note** (`2026-12-26-656`, DR + KB; ledger `2026-12-26y`): all as suggested, except W2 (the existing words after a final no). Added to this story: the public page shows nothing about how any claim was approved. ⛔ In this story: the finance officer's bank date for a renewal (Q6 A), which needs its own row before the first fee-required flip. ⛔ Built yet.
 
 ### Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused `[SURFACE]`
 

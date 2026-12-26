@@ -43,12 +43,13 @@ pass the lapse half at every approval and at the monthly commit; every other che
 | `2026-12-25-642` item 7 (Q6 B), the five limits | (1) *"The rule stays … The app never promises an exception."* (2) *"Only the Panel decides, on the family's appeal, with written reasons. No single officer can do it. (A refusal can be appealed only once.)"* (3) *"The reason must be one the member could not control, with proof — for example a stay in hospital, a payment that failed, or a warning the Trust never sent. Forgetting, or not wanting to pay, does not count."* (4) *"The member died within 90 days of the lapse."* (5) *"Paying the missed ₹110 after the death changes nothing."* | Trustee-ratified; limit 2 is read with F3: one trustee is the Panel for this |
 | `-642` Q1 (a), (b) | 90 days *"from the night the app starts them"* | Trustee-ratified: the RECORDED lapse decides, not a date worked out from the payment |
 | `2026-12-25-643` | Fee made optional again: a member reported dead or removed *"stay[s] as they are"* | Trustee-ratified |
+| ⭐ `2026-12-26-656` | The Panel's answers to this story's note: Q1 A · B · A; Q2 A; Q3 A · A · A · A; Q4 A · A; Q5 A; Q6 A; W1 B; **W2 A**. Each is transcribed there as put; read it before Task 1 | Trustee-ratified (DR + KB) |
 | `-645` item 2 | What this row builds: (a) the check, (b) the exception, (c) the words, *"to the Panel first"* | author-commit |
 | `2026-11-21-473` Q1 B; `2026-11-28-527` Q2 A | The day of death: what happens ON that day counts as after the death | Trustee-ratified, for the fee and the wait; ⛔ for a lapse (Q1 below) |
 | `2026-12-16-597` item 5 | DR and KB each get their own Trustee Panel account | Trustee-ratified |
 
-**Not covered by any ruling (`-644`, "Not covered"):** the family's words; a trustee related to the family, or who took part in the refusal; no trustee able to act; a
-death on the day of the lapse. They are the Panel note below.
+**Was not covered by `-644`; now ruled by `-656`:** the family's words; a trustee related to the family, or who took part in the refusal; no trustee able to act; a
+death on the day of the lapse.
 
 ## Policy meaning (AI-10-1)
 
@@ -94,7 +95,9 @@ extends the one BigDev confirmed in `-645` item 1; CONFIRMED by BigDev in `-654`
 - **F17 — the claimant's name and mobile are stored** (`claim_contacts`: their own block, or the nominee version they are), and there is an audited way to show a number: `claims.contact-call.handlers.ts` `readNumber` (fresh step-up, `no-store`, one audit line). ⚠ It refuses a NOMINEE until counsel answers (roster Row 34, open; `nominee_calls_not_cleared`), and a claimant is often a nominee.
 - **F18 — the family's card is mounted** (6.40), for a claim filed in the app on that phone. A family that filed by the helpline, or uses another phone, does not see it (`-593` Q1 A).
 
-## The Panel note — ONE note (BigDev sends)
+## The Panel note — RULED 2026-12-26 (`-656`)
+
+**Every side marked *built* is the Panel's answer, except two: W2 is A (the existing words, ⛔ the new drafts), and Q6 is A (the finance officer's bank date for a renewal), which is ⛔ built in this story: it needs its own row before the first fee-required flip. The tables below are kept as the question was put.**
 
 **Written: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-26-6-39c-lapse-check-and-exception.md`. That file is what the Panel is asked; the tables here are the working copy, shorter in places. If they differ, the note decides.**
 
@@ -118,14 +121,14 @@ each is built on the side marked *built* (Q6 likewise). Every one must be answer
 | **W1** | The words a refused family reads. | The lapse, and that they may ask again if it was a mistake. *Cost: a family with a real reason is not told that a reason can matter.* | The same for a death more than 90 days after the lapse. Within the 90 days it adds: if something outside the member's control stopped the payment. *Cost: your limit 1 says the app never promises an exception. This promises none, but more families ask, and some will hope in vain.* | B |
 | **W2** | A family wins its appeal, and the claim is then refused again. Today the app would still say *"Good news — the earlier decision was overturned…"*. | The words you already use after a final no: *"After a full review, the earlier decision stands…"*. *Cost: not true here: the earlier decision was changed, and the claim was then refused again.* | **New words,** with the reason when it is the lapse. *Cost: the family reads a reason it can no longer appeal.* **Built (draft).** | B |
 
-**W1 drafts** (⛔ used before the Panel approves; BigDev read the Hindi on 2026-12-26). The key and the server's value depend on the check: over 90 days → line 1; within 90 days → line 2. If the Panel answers A, line 1 serves both.
+**W1 — APPROVED by the Panel, word for word** (`-656` item 13, answer B). The key and the server's value depend on the check: over 90 days → line 1; within 90 days → line 2.
 
 | | English | Hindi |
 |---|---|---|
 | 1 · `appeal.refused_lapsed` | This claim was not approved: the person's membership had lapsed before they died, because the membership fee was not paid. If you believe that was a mistake, you can ask us to look at it again. | यह दावा स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं। |
 | 2 · `appeal.refused_lapsed_within_90` | This claim was not approved: the person's membership had lapsed before they died, because the membership fee was not paid. If you believe that was a mistake, or if something they could not control stopped them from paying, you can ask us to look at it again. | यह दावा स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, या वे किसी ऐसे कारण से शुल्क नहीं दे सके जो उनके वश में नहीं था, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं। |
 
-**W2 drafts** (same status):
+**W2 — ⛔ USED: the Panel chose the existing words** (`-656` item 14: `appeal.upheld_final` with the outside-remedy line). Kept for the record:
 
 | | English | Hindi |
 |---|---|---|
@@ -248,8 +251,8 @@ check decides afresh whether the 90 days still hold.
 check is recorded; until then it is on the District Admin's correction queue. The R9 panel's "no" and the Super Admin's general refusal wait in the same way (DL9a). Over 90 days the final vote refuses it at once.
 
 **AC9 — the family's card.** `refusal_reason` gains two closed values, `membership_had_lapsed` (over 90 days) and `membership_had_lapsed_within_90`, shown as `appeal.refused_lapsed` and `appeal.refused_lapsed_within_90` in place of the plain line. They are sent for a standing `lapsed_before_death` refusal only; an R9 refusal or a general
-reason keeps the plain line. The reason code never leaves the server. And a claim refused AGAIN after a won appeal no longer reads *"Good news…"*: when `claim_state` is `denied`, the appeal is `reversed`, `closed_no_response` is false and `appeal_status` is not `closed`, the card shows `appeal.refused_again`
-(`appeal.refused_again_lapsed` when the reason is the lapse) with the existing outside-remedy line. A claim closed for no response shows neither the *"Good news"* line nor the outside-remedy line (`-273` §9), and a claim whose `claim_state` is `closed` (the death was already paid, DL8) does not show *"Good news"* either.
+reason keeps the plain line. The reason code never leaves the server. And a claim refused AGAIN after a won appeal no longer reads *"Good news…"*: when `claim_state` is `denied`, the appeal is `reversed`, `closed_no_response` is false and `appeal_status` is not `closed`, the card shows the existing `appeal.upheld_final` words with the existing outside-remedy line
+(`-656` item 14, for any refusal). ⛔ New words: the Panel accepted that these do not say why. A claim closed for no response shows neither the *"Good news"* line nor the outside-remedy line (`-273` §9), and a claim whose `claim_state` is `closed` (the death was already paid, DL8) does not show *"Good news"* either.
 
 **AC10 — every trustee can see every decision.** A page lists the cases waiting for a decision, and those decided: who, when, which outcome, the reasons and the proof note. It is paged. The list shows no reasons and no contact; opening a case shows them and writes one audit line (ids and the outcome only, ⛔ the reason code). A trustee opens it from the navigation; a non-holder gets the 403 words.
 
@@ -265,7 +268,7 @@ the appeal rows and `claim.reversed` with its stage and reason stay.
 - [ ] **Task 0 — decisions first (before any code)**
   - [ ] 0.1 `git fetch origin`; if 6.22c has landed, rebase first (it changes most of the files below). `pnpm install`. Re-read every number in the header.
   - [x] 0.2 (DONE 2026-12-26: `2026-12-26-654`, `2b99f8789`) BigDev answers DL1–DL15, the staff words S1–S18, the Policy-meaning sentence, and reads the W1 and W2 Hindi. Record as one author-commit, committed ALONE.
-  - [x] 0.3 (WRITTEN and SENT 2026-12-26, ⛔ ruled yet: `trustee-panel-routing-note-2026-12-26-6-39c-lapse-check-and-exception.md`; E4 run, every result as stated) Write the Panel note from the template (W1, W2, Q1–Q6, the "told" lines). Run its E4 commands. Commit it; BigDev sends.
+  - [x] 0.3 (WRITTEN, SENT and RULED 2026-12-26, `2026-12-26-656`, `2f7e1fc3e`: `trustee-panel-routing-note-2026-12-26-6-39c-lapse-check-and-exception.md`; E4 run, every result as stated) Write the Panel note from the template (W1, W2, Q1–Q6, the "told" lines). Run its E4 commands. Commit it; BigDev sends.
   - [ ] 0.4 Roster Row 59 (h): add what must be true before the first flip — the Pariwar's appeal flow `cleared` (F13), admin step-up codes delivered (Row 47), calls to a nominee cleared (Row 34: many claimants are nominees), a trustee with their own Trustee Panel account, the Panel's answers. Dated lines: `deferred-work.md` `3.17a-D1` and `3.14a-D2` ("in progress", ⛔ "closed").
 - [ ] **Task 1 — the lapse reader (AC1; DL1–DL3)**
   - [ ] 1.1 `member/renewal-grace.ts`: receive `paidSinceGraceSql` from `renewal-scheduler.ts` with ONE optional upper bound, applied strictly (`<`) to BOTH `r2.paid_at` and the grace subquery's `eg.occurred_at` (else a grace written after the death changes the answer), and a pure
@@ -317,17 +320,17 @@ the appeal rows and `claim.reversed` with its stage and reason stay.
   - [ ] 5.2 `AppealPage` / `AppealStageControls`: the case read gains `trustee_decides`; S13 replaces the Stage 1 controls. Trustee-Lite's open-appeal list (`trustee-lite/handlers.ts`, `listOpenAppealCasesForPariwar`) leaves these out.
   - [ ] 5.3 NEW `apps/admin/src/modules/lapse-exceptions/` + route + navigation link. Model: `FraudRegisterPage` (ids minted when the form opens, the step-up hold dropped on any edit, focus returned, refusals as sentences).
   - [ ] 5.4 `SignalsPanel.tsx`: S12.
-  - [ ] 5.5 Mobile: `lib/appeal-status.ts` and its strict contract mirror, the card, both locale files (four keys) with a `$comment` naming the draft status until the Panel answers W1 and W2.
+  - [ ] 5.5 Mobile: `lib/appeal-status.ts` and its strict contract mirror, the card, both locale files (the TWO W1 keys, word for word) with a `$comment` citing `-656` item 13. ⛔ No new key for W2.
   - [ ] 5.6 AC13, its own commit, for every claim: remove `appealReversal` from the public contract (`public-pages/sahyog-vivran.ts`), the read (`readAppealReversal` and its call in `pool/sahyog-vivran-read.ts`), the public handler (the DTO and its audit line), the page's client guard, model, labels and block (`apps/public`), the three `appeal_*` fields in
         `public-vs-private-matrix.yaml` and `surface-fields.ts`, and the `appeal.*`, `label.appeal_*` and `disposition.*` keys in both `sahyog-vivran.json` files. Take every hit of `git grep -nE "appealReversal|appeal_reversal|appeal_disposition"`; ⛔ the claim module's own `disposition_category`. Put a dated line on the header comments that call `claim.reversed` a "publish hook".
-        ⚠ If the Panel answers B or C, this task is reverted or changed before go-live.
+        Ruled: `-656` item 11.
 - [ ] **Task 6 — tests** (below), then mutate every leg you call "proven RED".
 - [ ] **Task 7 — verify.** `env -u DATABASE_URL pnpm turbo run lint typecheck test`; the root gates outside turbo (`pnpm microcopy:check`, `microcopy:test`, `friction:check`, `friction:test`); the live-DB legs on a throwaway `postgres:16.16-alpine`; the OpenAPI emit; then the admin browser pass and the emulator pass on the card, in Hindi too. Record
       what was and was not seen.
-- [ ] **Task 8 — records.** Architecture §1.14: a dated line that a lapse is judged on the day of DEATH, and the "at filing time" text yields for it (existing text kept). Dated lines in PRD FR-1A and FR-43A (its three-stage appeal: a lapse refusal goes to one trustee; its public display: only after the Panel answers Q5), `docs/appeal-procedural-fairness/README.md` (counsel's pack) and `epics.md`. `deferred-work.md`: close `3.17a-D1` and `3.14a-D2` at landing only; add the items below. Story 11b.17's F3 (is the appeal shown to members?): a dated line, closed only by the Panel's answer to Q5. Roster Row 59 (h):
+- [ ] **Task 8 — records.** Architecture §1.14: a dated line that a lapse is judged on the day of DEATH, and the "at filing time" text yields for it (existing text kept). Dated lines in PRD FR-1A and FR-43A (its three-stage appeal: a lapse refusal goes to one trustee; its public display: removed by `-656` item 11), the draft rulebook's §6.5 (a private file, ⛔ in git: BigDev's copy), `docs/appeal-procedural-fairness/README.md` (counsel's pack) and `epics.md`. `deferred-work.md`: close `3.17a-D1` and `3.14a-D2` at landing only; add the items below. Story 11b.17's F3 (is the appeal shown to members?): answered by `-656` item 11 (dated line written 2026-12-26); mark it closed at landing. Roster Row 59 (h):
       what is met and what still waits. Friction-budget disposition. Ledger and row.
 
-**New deferred items to write:** (1) an allowed exception cannot be taken back (DL14); (2) proof is described, not stored (DL11); (3) the finance officer's bank date covers the JOINING fee only (Q6: if the Panel answers A, this is a ROW before the first flip, ⛔ a deferral); (4) the helpline has no words for a lapse, before filing or after a refusal (join `6.39b-DL13a`, widened by `-592` item 8, owed before go-live); (5) the appeal decision rows' rationale is not
+**New deferred items to write:** (1) an allowed exception cannot be taken back (DL14); (2) proof is described, not stored (DL11); (3) the finance officer's bank date covers the JOINING fee only (⛔ a deferral any more: `-656` item 12 rules that the bank's date counts for a renewal too ⇒ its own ROW, built before the first fee-required flip; Task 0.4 names it on Row 59 (h)); (4) the helpline has no words for a lapse, before filing or after a refusal (join `6.39b-DL13a`, widened by `-592` item 8, owed before go-live); (5) the appeal decision rows' rationale is not
 covered by erasure, even after a false death report (F12; older than this story); (6) a claim denied again after a won appeal emits no `claim.denied_no_appeal`, so the dead member's account stays locked (older than this story; confirmed for the final vote and the District Admin's denial; `writeRefusalChain` shows the fix); (7) a claim reversed after an R9 refusal cannot be sent to R9 again: the finished session stays live (older than this story).
 
 ## Tests
@@ -341,7 +344,7 @@ covered by erasure, even after a false death report (F12; older than this story)
 | API: `membership-check*.spec.ts`, `appeal.spec.ts`, `cycle-freeze.spec.ts` | Preview and POST; Stage 1 → 409 for a lapse refusal, 201 for another; the final vote's undecided guard; end-to-end legs through the REAL writers, ⛔ events only: check → deny → appeal → trustee allows → freeze → vote → **commit** → `approved`, once with the District Admin's denial and once with the FINAL VOTE's (F14); `check_again` → queue → new check → trustee → vote; an R9 refusal of a lapsed claim → trustee; `other` and `standing_not_met` refused at their sites; both revise rules; with a spent appeal, an R9 "no" and a Super Admin refusal wait for the trustee (DL9a); vote approve → R9 deny → reversed → vote |
 | Admin | The three gate maps; the control's result lines; the trustee page (hold, edit, cancel, refusals); S13 |
 | Public page | AC13: the public answer and HTML of a drive whose claim won an appeal equal those of one that did not; the contract refuses an `appealReversal` key. Existing suites change on purpose: `sahyog-vivran*` in `apps/public/tests`, `apps/api/tests/integration/public-pages`, `packages/contracts/tests`, `packages/domain/tests/pool`; `scrape-test`, `family-memorial-render`, the a11y routes, `scripts/microcopy/sahyog-vivran.test.ts` |
-| Mobile | Both W1 lines; both W2 lines; a claim closed for no response shows none of them; a real-`t()` leg in both languages |
+| Mobile | Both W1 lines; a claim refused again after a won appeal (for the lapse, and for another reason) shows `appeal.upheld_final` and the outside-remedy line, ⛔ "Good news"; a claim closed for no response shows none of them; a real-`t()` leg in both languages |
 | RLS + RTBF | The new table, like `claim-fee-bank-date-policy-regression.spec.ts` |
 
 **Fixtures that insert a membership check by hand and will now be held as `lapse_not_checked`:** `packages/domain/tests/integration/_helpers.ts`, `apps/api/tests/integration/_nominee-name-check-fixture.ts`, `apps/api/tests/integration/claims/_fee-bank-date-world.ts`, `membership-check-bank-date-routes.spec.ts`,
@@ -398,6 +401,7 @@ covered by erasure, even after a false death report (F12; older than this story)
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-26 | v1.5 | THE PANEL RULED (`2026-12-26-656`, DR + KB, committed alone): all as suggested except W2, which is A, the existing words. AC9, Tasks 5.5 and 5.6 and the tests follow; the two W2 drafts are not used. Q6 A needs its own row (BigDev's). ⛔ Open Panel question left. |
 | 2026-12-26 | v1.4 | The Panel note SENT (BigDev: *"note sent"*; channel and time not recorded). ⛔ Ruled yet. |
 | 2026-12-26 | v1.3 | BigDev: an approved claim must look the same whatever way it was approved (`2026-12-26-655`, committed alone). Q5 rewritten for every claim, in the note (still ⛔ sent) and here; AC13 and Task 5.6 added: the appeal leaves the public page. Not reviewed by a second reader. |
 | 2026-12-26 | v1.2 | Task 0.2 done: DL1–DL15, S1–S18 and the Policy sentence decided as proposed (`2026-12-26-654`, committed alone). Task 0.3: the Panel note written, not sent. Task 0.4 still open. |

@@ -12,7 +12,7 @@
 > ## ✅ RULED 2026-12-27 — Decision `2026-12-27-674`
 >
 > Relayed by BigDev: *"by DR and KB / S1 A, S2 A, S3 A, S4 A, S5 A"*. **All as suggested.**
-> ⚠ **S4 has a mistake of ours:** it says *"paid the joining fee"*, but the fee is optional today. That one point went back to the Panel in `trustee-panel-routing-note-2026-12-27-who-may-vote-when-the-fee-is-optional.md`.
+> ⚠ **S4 has a mistake of ours:** it says *"paid the joining fee"*, but the fee is optional today. That one point went back to the Panel and is settled by `2026-12-27-675`: every member who has joined may vote, fee paid or not.
 > Everything below is kept **unedited** as the question **as it was put**.
 
 ---

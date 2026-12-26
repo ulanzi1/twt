@@ -1,6 +1,6 @@
 # Trustee Panel — may a member vote in a poll if they joined without paying the joining fee?
 
-> **Status: SENT to the Panel by BigDev, 2026-12-27** (*"note sent"*; channel and time not recorded), as committed at `af5426517`. **⛔ NOT RULED yet.** The question, options and suggestion are frozen from here. One question. It corrects a mistake in our poll note, which you answered on 27 December (S1 to S5, all A). Your other answers stand.
+> **Status: SENT to the Panel by BigDev, 2026-12-27** (*"note sent"*; channel and time not recorded), as committed at `af5426517`. **RULED 2026-12-27.** The question, options and suggestion are frozen from here. One question. It corrects a mistake in our poll note, which you answered on 27 December (S1 to S5, all A). Your other answers stand.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Checked:** every command in E4 was run on 2026-12-27 on the code at `488072619`, and each result is as stated.
 
@@ -8,11 +8,10 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-27 — Decision `2026-12-27-675`
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into
-> `.decision-log.md` as a new decision id. ⭐ Everything below is then kept **unedited** as the question
-> **as it was put** ([[feedback_supersede_never_reinterpret]]).
+> Relayed by BigDev: *"by DR and KB / option A"*. **Every member who has joined may vote, whether they paid the fee or not.**
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

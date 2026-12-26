@@ -5371,7 +5371,7 @@ So that no one person decides alone what every member is asked to pay.
 
 ### Story 7.22: Polls on the Trust's Choices, Approved by a Trustee, with Results Members Can See `[GOVERNANCE / SURFACE]`
 
-> Added 2026-12-26 by BigDev (`2026-12-26-671`). **RULED `2026-12-27-674` (S1 A to S5 A).** **WAITS for one answer:** may a member who joined without paying the optional fee vote (S4's edge; note of 2026-12-27)? Extend Story 10.15's polls; do not build a second poll system. Its rule that a poll decides nothing stands.
+> Added 2026-12-26 by BigDev (`2026-12-26-671`). **RULED `2026-12-27-674` (S1 A to S5 A).** **S4 as amended by `2026-12-27-675`: every member who has joined may vote, fee paid or not.** Nothing is waiting for the Panel. Extend Story 10.15's polls; do not build a second poll system. Its rule that a poll decides nothing stands.
 
 As a member,
 I want to be asked about the choices the Trust faces, with what each would mean, and to see what others chose,
@@ -5384,7 +5384,7 @@ So that the trustees decide knowing what members think.
 **Then** it can open; without that approval it cannot, and it is never about a particular member, family or claim
 
 **Given** an open poll
-**When** a member who may vote (S4 A, with the open edge) votes, their waiting period over or not
+**When** a member who has joined votes, fee paid or not, waiting period over or not
 **Then** they see the share of each choice and the number of votes so far, never who voted for what
 
 **Given** a finished poll, about any matter

@@ -150,10 +150,11 @@ export const ReconciliationQueueRow = z
      */
     overpayment_excess_paise: z.number().int().nullable().optional(),
     /**
-     * Story 7.12 — on a closed drive's takeover row: which statement holds it up (`after_close`: none from after the close has been
+     * Story 7.12 — on a drive's takeover row: what is wrong with its statements (`failed`, Story 7.14: one cannot be read, and a person
+     * must decide about it; `after_close`: none from after the close has been
      * read; `unread`: another readable one is still waiting). Null/absent otherwise. Additive-optional.
      */
-    missing_statement: z.enum(['after_close', 'unread']).nullable().optional(),
+    missing_statement: z.enum(['failed', 'after_close', 'unread']).nullable().optional(),
   })
   .strict();
 export type ReconciliationQueueRow = z.output<typeof ReconciliationQueueRow>;

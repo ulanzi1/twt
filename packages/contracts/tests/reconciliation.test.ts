@@ -12,6 +12,7 @@ import {
   BankCodeSchema,
   BankStatementFallbackAck,
   BankStatementFallbackReason,
+  STATEMENT_SET_ASIDE_REASON_CODES,
   BankStatementUploadRequest,
   BankStatementUploadResponse,
   ParseResultSummary,
@@ -113,5 +114,9 @@ describe('reconciliation upload-transport contract (Story 9.3)', () => {
     expect([...BankStatementFallbackReason.options].sort()).toEqual(
       [...reconciliation.ReconciliationFallbackReason.options].sort(),
     );
+  });
+
+  it('LOCKSTEP: the reasons for setting a statement aside are the domain’s, in the same order (Story 7.14)', () => {
+    expect(STATEMENT_SET_ASIDE_REASON_CODES).toEqual(reconciliation.STATEMENT_SET_ASIDE_REASON_CODES);
   });
 });

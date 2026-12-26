@@ -36,3 +36,5 @@ export type { BankParseResult, RejectedRow } from './normalize.js';
 // re-exported here. `parseStatement` is the only public entry point so every
 // caller is forced through the (pariwar, bank_code) allowlist/registry gate
 // (AC1/AC4) — a direct per-bank export would let a consumer bypass it.
+// Story 7.14 — the reading PLUS its proof (headings, running balance). ⭐ What the upload route and the matcher call.
+export { readStatement } from './read-statement.js';

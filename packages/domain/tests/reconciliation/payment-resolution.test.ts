@@ -4,11 +4,18 @@ import { describe, expect, it } from 'vitest';
 
 import {
   foldPaymentStates,
+  foldStatementFacts,
+  hasStatementFailed,
   isPaymentResolved,
+  isTranscriptionAnswered,
+  missingStatementOf,
   paymentKey,
   poolsWithLateStatementRead,
   poolsWithUnreadStatement,
+  statementStatus,
+  statementsWithFailedDays,
   type PaymentEvent,
+  type StatementEvent,
 } from '../../src/reconciliation/settlement-read.js';
 
 const CONFIRMED = 'contribution.confirmed';
@@ -71,6 +78,8 @@ describe('foldPaymentStates', () => {
   });
 });
 
+const none = { withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>() };
+
 describe('poolsWithLateStatementRead', () => {
   const closedAt = new Date('2026-07-30T18:00:00Z');
   const upload = (statementEventId: string, poolId: string, at: string, readable = true) => ({ statementEventId, poolId, uploadedAt: new Date(at), readable });
@@ -82,20 +91,121 @@ describe('poolsWithLateStatementRead', () => {
         upload('after', 'P3', '2026-08-01T00:00:00Z'),
         upload('after-unread', 'P4', '2026-08-01T00:00:00Z'),
       ],
-      new Set(['before', 'at', 'after']),
+      { ...none, withRows: new Set(['before', 'at', 'after']) },
       closedAt,
     );
     expect([...got].sort()).toEqual(['P2', 'P3']);
+  });
+
+  it('⭐ Story 7.14 — a statement SET ASIDE never counts, even if a read event for it exists', () => {
+    const got = poolsWithLateStatementRead(
+      [upload('aside', 'P1', '2026-08-01T00:00:00Z'), upload('good', 'P2', '2026-08-01T00:00:00Z')],
+      { ...none, withRows: new Set(['aside', 'good']), setAside: new Set(['aside']) },
+      closedAt,
+    );
+    expect([...got]).toEqual(['P2']);
   });
 });
 
 describe('poolsWithUnreadStatement (code review round 2)', () => {
   const upload = (statementEventId: string, poolId: string, readable = true) => ({ statementEventId, poolId, uploadedAt: new Date(0), readable });
-  it('holds a pool for any READABLE statement that is neither read nor read as empty — whenever it was uploaded', () => {
+  it('holds a pool for any READABLE statement that is neither read, nor read as empty, nor set aside — whenever it was uploaded', () => {
     const got = poolsWithUnreadStatement(
-      [upload('read', 'P1'), upload('empty', 'P2'), upload('waiting', 'P3'), upload('transcribe', 'P4', false)],
-      { withRows: new Set(['read']), empty: new Set(['empty']) },
+      [upload('read', 'P1'), upload('empty', 'P2'), upload('waiting', 'P3'), upload('transcribe', 'P4', false), upload('aside', 'P5')],
+      { withRows: new Set(['read']), empty: new Set(['empty']), setAside: new Set(['aside']) },
     );
     expect([...got]).toEqual(['P3']);
+  });
+});
+
+// ── Story 7.14 ────────────────────────────────────────────────────────
+
+describe('hasStatementFailed (DL3): failures on two different INDIAN days', () => {
+  const at = (...iso: string[]) => iso.map((s) => new Date(s));
+  it.each([
+    ['none', at(), false],
+    ['one', at('2026-12-26T06:00:00Z'), false],
+    ['three in one Indian day', at('2026-12-25T18:30:00Z', '2026-12-26T06:00:00Z', '2026-12-26T18:29:59Z'), false],
+    ['one UTC date, two Indian days', at('2026-12-26T18:29:59Z', '2026-12-26T18:30:00Z'), true],
+    ['two days, a week apart', at('2026-12-19T06:00:00Z', '2026-12-26T06:00:00Z'), true],
+  ])('%s', (_name, failures, failed) => {
+    expect(hasStatementFailed(failures)).toBe(failed);
+  });
+});
+
+describe('one statement’s story: foldStatementFacts, statementStatus, missingStatementOf', () => {
+  const P = 'P';
+  const closedAt = new Date('2026-07-30T18:00:00Z');
+  const base = { eventVersion: 0, streamId: P, occurredAt: closedAt, statementEventId: null, parsed: null, empty: null, failedAt: null };
+  let v = 0;
+  const upload = (id: string, over: Partial<StatementEvent> = {}): StatementEvent => ({
+    ...base, eventType: 'reconciliation.statement-uploaded', eventId: id, eventVersion: (v += 1), parsed: 'true', ...over,
+  });
+  const about = (type: 'read' | 'read-failed' | 'set-aside', id: string, over: Partial<StatementEvent> = {}): StatementEvent => ({
+    ...base, eventType: `reconciliation.statement-${type}`, eventId: `e${String((v += 1))}`, eventVersion: v, statementEventId: id, ...over,
+  });
+  const failedTwice = (id: string) => [
+    about('read-failed', id, { failedAt: '2026-08-02T06:00:00Z' }),
+    about('read-failed', id, { failedAt: '2026-08-01T06:00:00Z' }),
+  ];
+  const statusIn = (events: StatementEvent[], id: string, saved: string[] = []) => {
+    const facts = foldStatementFacts(events);
+    return statementStatus(facts.uploads.find((u) => u.statementEventId === id)!, facts, new Set(saved));
+  };
+
+  it('the FIRST that holds wins, in the declared order', () => {
+    expect(statusIn([upload('s')], 's')).toBe('waiting');
+    expect(statusIn([upload('s'), failedTwice('s')[0]!], 's')).toBe('waiting');
+    expect(statusIn([upload('s'), ...failedTwice('s')], 's')).toBe('failed');
+    expect(statusIn([upload('s', { parsed: 'false' }), ...failedTwice('s')], 's')).toBe('needs_transcription');
+    expect(statusIn([upload('s'), ...failedTwice('s'), about('read', 's', { empty: 'true' })], 's')).toBe('empty');
+    expect(statusIn([upload('s'), about('read', 's', { empty: 'true' }), about('read', 's')], 's')).toBe('read');
+    expect(statusIn([upload('s'), ...failedTwice('s'), about('set-aside', 's')], 's')).toBe('set_aside');
+    expect(statusIn([upload('s'), about('read', 's'), about('set-aside', 's')], 's')).toBe('set_aside');
+  });
+
+  it('F7 — a file whose rows are SAVED is waiting, never failed, whatever failed later', () => {
+    expect(statusIn([upload('s'), ...failedTwice('s')], 's', ['s'])).toBe('waiting');
+  });
+
+  it('keeps the failures oldest first, and asks for saved rows only where they matter', () => {
+    const facts = foldStatementFacts([upload('a'), upload('b'), upload('c'), ...failedTwice('a'), failedTwice('b')[0]!, ...failedTwice('c'), about('set-aside', 'c')]);
+    expect(facts.failures.get('a')?.map((d) => d.toISOString())).toEqual(['2026-08-01T06:00:00.000Z', '2026-08-02T06:00:00.000Z']);
+    expect(statementsWithFailedDays(facts)).toEqual(['a']);
+  });
+
+  const missing = (events: StatementEvent[], opts: { closed?: boolean; saved?: string[] } = {}) =>
+    missingStatementOf({ poolId: P, facts: foldStatementFacts(events), savedRows: new Set(opts.saved ?? []), closedAt: opts.closed === false ? null : closedAt });
+  const early = { occurredAt: new Date('2026-07-20T00:00:00Z') };
+
+  it('AC6 — what is missing', () => {
+    expect(missing([])).toBe('after_close');
+    expect(missing([upload('old', early), about('read', 'old')])).toBe('after_close');
+    expect(missing([upload('old', early)])).toBe('after_close'); // a waiting file from BEFORE the close is not the late one
+    expect(missing([upload('late')])).toBe('unread');
+    expect(missing([upload('late'), about('read', 'late')])).toBeNull();
+    expect(missing([upload('late'), about('read', 'late'), upload('old', early)])).toBe('unread');
+    expect(missing([upload('late'), about('read', 'late', { empty: 'true' })])).toBe('after_close');
+    expect(missing([upload('late')], { closed: false })).toBeNull();
+  });
+
+  it('AC6 — `failed` wins over both, on an open drive too; set aside, the drive says what it said before', () => {
+    expect(missing([upload('bad'), ...failedTwice('bad')])).toBe('failed');
+    expect(missing([upload('late'), about('read', 'late'), upload('bad', early), ...failedTwice('bad')])).toBe('failed');
+    expect(missing([upload('bad'), ...failedTwice('bad')], { closed: false })).toBe('failed');
+    expect(missing([upload('bad'), ...failedTwice('bad')], { saved: ['bad'] })).toBe('unread');
+    expect(missing([upload('bad'), ...failedTwice('bad'), about('set-aside', 'bad')])).toBe('after_close');
+    expect(missing([upload('late'), about('read', 'late'), upload('bad'), ...failedTwice('bad'), about('set-aside', 'bad')])).toBeNull();
+    expect(missing([{ ...upload('bad'), streamId: 'OTHER' }, ...failedTwice('bad')])).toBe('after_close'); // another drive's file
+  });
+
+  it('a transcription request is answered by a LATER statement that was read, and not by one set aside', () => {
+    const request = 5;
+    const facts = (...events: StatementEvent[]) => foldStatementFacts(events);
+    expect(isTranscriptionAnswered(P, request, facts(upload('s', { eventVersion: 4 }), about('read', 's')))).toBe(false);
+    expect(isTranscriptionAnswered(P, request, facts(upload('s', { eventVersion: 6 })))).toBe(false);
+    expect(isTranscriptionAnswered(P, request, facts(upload('s', { eventVersion: 6 }), about('read', 's')))).toBe(true);
+    expect(isTranscriptionAnswered(P, request, facts(upload('s', { eventVersion: 6 }), about('read', 's'), about('set-aside', 's')))).toBe(false);
+    expect(isTranscriptionAnswered('OTHER', request, facts(upload('s', { eventVersion: 6 }), about('read', 's')))).toBe(false);
   });
 });

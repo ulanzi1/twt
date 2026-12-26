@@ -256,13 +256,16 @@ export function matchPool(input: MatchPoolInput): MatchPoolResult {
     // (a) PRIMARY — the first in-window CREDIT entry (by sorted entry_id) whose UTR equals the attestation's.
     //     A null-UTR entry can never match (the schema's "never confirms a UTR-less row"); a debit/charge/
     //     reversal row is never a match candidate either — only a credit is a real incoming deposit.
-    const entry = entries.find(
+    //     ⭐ The member's OWN drive first (Story 7.14, AC8): the same file may sit in another drive by mistake, and `wrong_pool` is said
+    //     only when the number is in another drive ALONE.
+    const matches = entries.filter(
       (e) =>
         e.transactionIdUtr !== null &&
         e.transactionIdUtr === att.utr &&
         e.entryType === 'credit' &&
         inWindow(e, input.window),
     );
+    const entry = matches.find((e) => e.poolId === att.poolId) ?? matches[0];
     if (entry === undefined) {
       mismatches.push({ ...base, reason: 'no_statement_entry', entryId: null });
       continue;

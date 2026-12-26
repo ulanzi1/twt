@@ -496,6 +496,55 @@ describe('DL11 — an overlapping statement gives the same deposit a new entry i
   });
 });
 
+// ── Story 7.14 (AC8) — the member's own drive first ───────────────────────────────────
+
+describe('Story 7.14 (AC8) — one file sitting in two drives', () => {
+  const UTR = '777777777777';
+  const run = (entries: MatcherEntry[], poolId = POOL_B, over: Partial<MatchPoolInput> = {}) =>
+    matchPool({ poolId, fixedAmount: 1000, attestations: [att({ attestationEventId: 'att-1', poolId, utr: UTR })], entries, ...over });
+
+  it.each([
+    ['the wrong drive has the lower id', 'e1', 'e2'],
+    ['the wrong drive has the higher id', 'e2', 'e1'],
+  ])('confirms the member on THEIR drive’s line, in both input orders — %s', (_name, inA, inB) => {
+    const lines = [entry({ entryId: inA, poolId: POOL_A, transactionIdUtr: UTR }), entry({ entryId: inB, poolId: POOL_B, transactionIdUtr: UTR })];
+    for (const entries of [lines, [...lines].reverse()]) {
+      const result = run(entries);
+      expect(result.mismatches).toEqual([]);
+      expect(result.confirmations).toEqual([expect.objectContaining({ poolId: POOL_B, entryId: inB })]);
+    }
+  });
+
+  it('a number in another drive ALONE is still `wrong_pool`', () => {
+    expect(run([entry({ entryId: 'e1', poolId: POOL_A, transactionIdUtr: UTR })]).mismatches).toEqual([
+      expect.objectContaining({ reason: 'wrong_pool', entryId: 'e1' }),
+    ]);
+  });
+
+  it('their own drive’s line outside the window, or not a deposit, does not hide the other drive’s', () => {
+    const other = entry({ entryId: 'e1', poolId: POOL_A, transactionIdUtr: UTR });
+    expect(run([other, entry({ entryId: 'e2', poolId: POOL_B, transactionIdUtr: UTR, entryType: 'debit' })]).mismatches[0]?.reason).toBe('wrong_pool');
+    expect(
+      run([other, entry({ entryId: 'e2', poolId: POOL_B, transactionIdUtr: UTR, transactionDate: '2026-08-10' })], POOL_B, {
+        window: { endInclusive: '2026-07-30' },
+      }).mismatches[0]?.reason,
+    ).toBe('wrong_pool');
+  });
+
+  it('no deposit confirms two members: the second drive’s member with the same number is `entry_already_claimed`', () => {
+    const lines = [entry({ entryId: 'e1', poolId: POOL_A, transactionIdUtr: UTR }), entry({ entryId: 'e2', poolId: POOL_B, transactionIdUtr: UTR })];
+    const first = run(lines, POOL_A);
+    expect(first.confirmations).toHaveLength(1);
+    const second = matchPool({
+      poolId: POOL_B, fixedAmount: 1000, entries: lines,
+      attestations: [att({ attestationEventId: 'att-2', memberId: 'someone-else', poolId: POOL_B, utr: UTR })],
+      claimedEntryIds: new Set(['e1']), confirmedUtrs: new Map([[UTR, first.confirmations[0]!.memberId]]),
+    });
+    expect(second.confirmations).toEqual([]);
+    expect(second.mismatches[0]?.reason).toBe('entry_already_claimed');
+  });
+});
+
 // ── deterministic PRNG helpers (Date.now/Math.random-free shuffle) ────────────────────────────────────
 
 function mulberry(seed: number): () => number {

@@ -156,7 +156,7 @@ export interface ApiConfig {
   readonly nomineeTakeoverThresholdDays: number;
   /**
    * Story 9.3 — the parser-namespace pariwar SLUG the bank-statement transport resolves a runtime
-   * `pariwar_id` (UUID) to before calling `parseStatement(slug, bank_code, …)`. The `@twt/bank-parsers`
+   * `pariwar_id` (UUID) to before calling `readStatement(slug, bank_code, …)`. The `@twt/bank-parsers`
    * registry keys on the stable SLUG (`bihar`), never a per-environment provisioned UUID (ADR-0033 /
    * bank-allowlist.yaml). v1 is single-slug (TWT-Bihar), so this is one configurable value
    * (`RECONCILIATION_PARIWAR_SLUG`, default `bihar`); a per-Pariwar slug MAP is the forward seam that

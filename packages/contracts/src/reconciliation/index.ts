@@ -18,3 +18,5 @@ export * from './self-verify-screenshot-storage.js';
 // value-aligned from @twt/domain, kept in lockstep by reconciliation-review.test.ts) + the queue/case
 // read responses + the four action requests (confirm/reject/recover/reverse).
 export * from './reconciliation-review.js';
+// Story 7.14 — why a person set a statement aside (three fixed codes, in lockstep with @twt/domain).
+export * from './statement-set-aside.js';

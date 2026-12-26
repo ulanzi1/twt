@@ -33,8 +33,10 @@ export * from './matcher-write.js';
 export * from './payment-decision.js';
 // Story 7.12 (AC5; DL4) — when a drive is CHECKED, and the one answer to "is this payment resolved?".
 export * from './settlement-read.js';
-// Story 7.12 (DL10) — `reconciliation.statement-read`: the matcher has finished with a statement. ⛔ In matcher-write.ts, which exports
-// exactly the two verdict emitters.
+// Story 7.14 (DL8) — the bank and branch of each of the family's accounts.
+export * from './family-banks-read.js';
+// Story 7.12 (DL10), Story 7.14 — what became of a statement: read, failed, set aside. ⛔ In matcher-write.ts, which exports exactly the
+// two verdict emitters.
 export * from './statement-read-write.js';
 // Story 9.7 (Task 3) — the self-verify screenshot-upload evidence WRITE primitive
 // (appendSelfVerifyScreenshotUploaded), on the alert stream (D2). PURE EVIDENCE INTAKE (AC4): it emits

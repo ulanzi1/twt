@@ -25,6 +25,7 @@ import { CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE } from '../contribution/write.js';
 import {
   RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
 } from './events.js';
 import type { MatcherAttestation } from './matcher.js';
@@ -177,6 +178,25 @@ export async function listReadStatementEventIds(
   const out = new Set<string>();
   for (const r of rows) if (typeof r.statementEventId === 'string') out.add(r.statementEventId);
   return out;
+}
+
+/** The statements a person has SET ASIDE, over a set of pools (Story 7.14, AC5): the matcher never fetches one again. Tenant-scoped. */
+export async function listSetAsideStatementEventIds(
+  db: Db,
+  { pariwarId, poolIds }: { readonly pariwarId: PariwarId; readonly poolIds: readonly PoolId[] },
+): Promise<ReadonlySet<string>> {
+  if (poolIds.length === 0) return new Set();
+  const rows = await db
+    .select({ statementEventId: sql<string | null>`${eventsLog.payload} ->> 'statementEventId'` })
+    .from(eventsLog)
+    .where(
+      and(
+        eq(eventsLog.pariwarId, pariwarId),
+        inArray(eventsLog.streamId, [...poolIds]),
+        eq(eventsLog.eventType, RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE),
+      ),
+    );
+  return new Set(rows.flatMap((r) => r.statementEventId ?? []));
 }
 
 /** The deposit behind a confirmation: the number recorded with it, and the statement line it names. */

@@ -6,7 +6,8 @@
 //   (a) the pool and its alert are `closed`                                   — the caller (`alert/settle.ts`) checks this;
 //   (b) the calendar-aware checking period has passed;
 //   (c) at least one statement uploaded AT OR AFTER the close has been READ by the matcher (with rows), and ⛔ readable statement of the
-//       pool, whenever uploaded, is still unread (`-652`, second dated line);
+//       pool, whenever uploaded, is still unread (`-652`, second dated line) — except one a person has SET ASIDE after it kept failing
+//       (its third dated line, Story 7.14), which holds nothing and ⛔ counts as the late statement either;
 //   (d) every member who entered a UTR for the pool has a live confirmation or a standing rejection.
 //
 // ⛔ NEVER computed from the review queue: its `takeover` and `manual_transcription` rows do not mean "a payment is unresolved", so
@@ -25,13 +26,17 @@ import {
   hasLiveConfirmation,
 } from '../contribution/read.js';
 import { CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE } from '../contribution/write.js';
+import { istDateOf } from '../cycle-calendar/holiday-resolver.js';
 import type { Db } from '../db.js';
 import type { AlertId, PariwarId, PoolId } from '../ids/index.js';
+import { bankStatementEntries } from '../schema/bank_statement_entries.js';
 import { eventsLog } from '../schema/events_log.js';
 import {
   RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
   RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_READ_FAILED_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
 } from './events.js';
 
@@ -152,38 +157,224 @@ export interface UploadedStatement {
   readonly readable: boolean;
 }
 
-/** The matcher's `reconciliation.statement-read` events, split by whether the file had rows. */
+/** What has happened to the uploaded statements since: read (with rows, or `empty`), or set aside by a person. */
 export interface ReadStatements {
   readonly withRows: ReadonlySet<string>;
   readonly empty: ReadonlySet<string>;
+  /** Story 7.14 (AC5) — set aside by a person. REQUIRED, so that a reader which forgets it does not compile. */
+  readonly setAside: ReadonlySet<string>;
+}
+
+/** The matcher can read it, and it has ⛔ been dealt with: not read, not `empty`, not set aside. The ONE meaning of "unread". */
+function isUnread(u: Pick<UploadedStatement, 'statementEventId' | 'readable'>, read: ReadStatements): boolean {
+  const id = u.statementEventId;
+  return u.readable && !read.withRows.has(id) && !read.empty.has(id) && !read.setAside.has(id);
+}
+
+/** Read, with rows, and ⛔ set aside — a file set aside never counts, even if a read event for it exists. */
+function countsAsRead(statementEventId: string, read: ReadStatements): boolean {
+  return read.withRows.has(statementEventId) && !read.setAside.has(statementEventId);
 }
 
 /**
  * The pools holding a statement the matcher can read and has ⛔ yet — whenever it was uploaded. Deposits in it are unchecked, so the
- * drive neither settles nor offers a member for rejection (`-652`, second dated line). PURE.
+ * drive neither settles nor offers a member for rejection (`-652`, second dated line). A statement SET ASIDE by a person holds nothing
+ * (its third dated line, Story 7.14). PURE.
  */
 export function poolsWithUnreadStatement(uploads: Iterable<UploadedStatement>, read: ReadStatements): ReadonlySet<string> {
   const out = new Set<string>();
-  for (const u of uploads) {
-    if (u.readable && !read.withRows.has(u.statementEventId) && !read.empty.has(u.statementEventId)) out.add(u.poolId);
-  }
+  for (const u of uploads) if (isUnread(u, read)) out.add(u.poolId);
   return out;
 }
 
 /**
  * The pools for which DL4 (c) holds: a statement uploaded AT OR AFTER the close — by the family or by staff — that the matcher has
- * read. ⛔ An earlier statement says nothing about the payments that came after it, however completely it was read. PURE.
+ * read. ⛔ An earlier statement says nothing about the payments that came after it, however completely it was read. ⛔ One set aside. PURE.
  */
 export function poolsWithLateStatementRead(
   uploads: Iterable<UploadedStatement>,
-  readStatementEventIds: ReadonlySet<string>,
+  read: ReadStatements,
   closedAt: Date,
 ): ReadonlySet<string> {
   const out = new Set<string>();
   for (const u of uploads) {
-    if (u.uploadedAt.getTime() >= closedAt.getTime() && readStatementEventIds.has(u.statementEventId)) out.add(u.poolId);
+    if (u.uploadedAt.getTime() >= closedAt.getTime() && countsAsRead(u.statementEventId, read)) out.add(u.poolId);
   }
   return out;
+}
+
+// ── One statement's story (Story 7.14) ─────────────────────────────────────────────
+
+/** The pool-stream event types that say what happened to a statement. Every reader scans exactly these. */
+export const STATEMENT_EVENT_TYPES = [
+  RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_READ_FAILED_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
+] as const;
+
+/** One pool-stream event about a statement. Any other event type is ignored, so a wider scan can be passed as it is. */
+export interface StatementEvent {
+  readonly eventType: string;
+  readonly eventId: string;
+  readonly eventVersion: number;
+  readonly streamId: string;
+  readonly occurredAt: Date;
+  /** `payload.statementEventId` — on every type but the upload itself. */
+  readonly statementEventId: string | null;
+  /** `payload.parsed`, on an upload: `'true'` / `'false'`. */
+  readonly parsed: string | null;
+  /** `payload.empty`, on a read: `'true'` or absent. */
+  readonly empty: string | null;
+  /** `payload.failedAt`, on a failure. */
+  readonly failedAt: string | null;
+}
+
+/** The columns of a {@link StatementEvent}, for any reader of the pool stream. */
+export const STATEMENT_EVENT_COLUMNS = {
+  eventType: eventsLog.eventType,
+  eventId: eventsLog.eventId,
+  eventVersion: eventsLog.eventVersion,
+  streamId: eventsLog.streamId,
+  occurredAt: eventsLog.occurredAt,
+  statementEventId: sql<string | null>`${eventsLog.payload} ->> 'statementEventId'`,
+  parsed: sql<string | null>`${eventsLog.payload} ->> 'parsed'`,
+  empty: sql<string | null>`${eventsLog.payload} ->> 'empty'`,
+  failedAt: sql<string | null>`${eventsLog.payload} ->> 'failedAt'`,
+} as const;
+
+export interface FoldedStatement extends UploadedStatement {
+  /** Its place on the pool stream — "a LATER statement" is decided by it, ⛔ by a clock that can tie. */
+  readonly version: number;
+}
+
+/** Every statement of the scanned pools, and what became of each. */
+export interface StatementFacts {
+  readonly uploads: readonly FoldedStatement[];
+  readonly read: ReadStatements;
+  /** When the matcher failed on it, oldest first, by the matcher's own clock. */
+  readonly failures: ReadonlyMap<string, readonly Date[]>;
+}
+
+/** Fold pool-stream events into {@link StatementFacts}. PURE; the order of `events` does not matter. */
+export function foldStatementFacts(events: Iterable<StatementEvent>): StatementFacts {
+  const uploads: FoldedStatement[] = [];
+  const read = { withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>() };
+  const failures = new Map<string, Date[]>();
+  for (const e of events) {
+    if (e.eventType === RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE) {
+      uploads.push({
+        statementEventId: e.eventId, poolId: e.streamId, uploadedAt: e.occurredAt, version: e.eventVersion, readable: e.parsed === 'true',
+      });
+      continue;
+    }
+    if (!e.statementEventId) continue;
+    if (e.eventType === RECONCILIATION_STATEMENT_READ_EVENT_TYPE) {
+      (e.empty === 'true' ? read.empty : read.withRows).add(e.statementEventId);
+    } else if (e.eventType === RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE) {
+      read.setAside.add(e.statementEventId);
+    } else if (e.eventType === RECONCILIATION_STATEMENT_READ_FAILED_EVENT_TYPE && e.failedAt !== null) {
+      const at = new Date(e.failedAt);
+      const held = failures.get(e.statementEventId);
+      if (held) held.push(at);
+      else failures.set(e.statementEventId, [at]);
+    }
+  }
+  uploads.sort((a, b) => (a.poolId < b.poolId ? -1 : a.poolId > b.poolId ? 1 : a.version - b.version));
+  for (const at of failures.values()) at.sort((a, b) => a.getTime() - b.getTime());
+  return { uploads, read, failures };
+}
+
+/**
+ * Has this statement FAILED? Only after failures on TWO different Indian days (`2026-12-26-659`, DL3): one short storage outage must not make
+ * good files look broken, and setting one aside cannot be undone. ⭐ The ONE answer, for the list, the review queue and the write. PURE.
+ */
+export function hasStatementFailed(failedAt: Iterable<Date>): boolean {
+  const days = new Set<string>();
+  for (const at of failedAt) days.add(istDateOf(at));
+  return days.size >= 2;
+}
+
+export const STATEMENT_STATUSES = ['set_aside', 'read', 'empty', 'needs_transcription', 'failed', 'waiting'] as const;
+export type StatementStatus = (typeof STATEMENT_STATUSES)[number];
+
+/**
+ * One statement's status — the FIRST that holds, in the order of {@link STATEMENT_STATUSES}. `savedRows` are the statements whose rows are in
+ * the database: such a file is good, only its verdicts are unfinished, so it is `waiting` and ⛔ `failed` (Story 7.14, F7). PURE.
+ */
+export function statementStatus(
+  u: Pick<UploadedStatement, 'statementEventId' | 'readable'>,
+  facts: Pick<StatementFacts, 'read' | 'failures'>,
+  savedRows: ReadonlySet<string>,
+): StatementStatus {
+  const id = u.statementEventId;
+  if (facts.read.setAside.has(id)) return 'set_aside';
+  if (facts.read.withRows.has(id)) return 'read';
+  if (facts.read.empty.has(id)) return 'empty';
+  if (!u.readable) return 'needs_transcription';
+  if (!savedRows.has(id) && hasStatementFailed(facts.failures.get(id) ?? [])) return 'failed';
+  return 'waiting';
+}
+
+/** The statements whose failures alone would make them `failed` — the only ones for which `savedRows` has to be asked. PURE. */
+export function statementsWithFailedDays(facts: StatementFacts): string[] {
+  return facts.uploads
+    .filter((u) => isUnread(u, facts.read) && hasStatementFailed(facts.failures.get(u.statementEventId) ?? []))
+    .map((u) => u.statementEventId);
+}
+
+/**
+ * What is wrong with a drive's statements, or `null` (Story 7.12 AC6, Story 7.14 AC6).
+ *   · `failed`      — one cannot be read, and a person must decide about it. FIRST: nobody would otherwise know to. On an open drive too.
+ *   · `after_close` — closed, and none uploaded since the close has been read or is on its way.
+ *   · `unread`      — closed, and a readable one is still waiting its turn.
+ */
+export type MissingStatement = 'failed' | 'after_close' | 'unread';
+
+/** The ONE answer to "what is missing?", for the review queue, the case detail and the Bank statements page. PURE. */
+export function missingStatementOf(input: {
+  readonly poolId: string;
+  readonly facts: StatementFacts;
+  readonly savedRows: ReadonlySet<string>;
+  /** The cycle's `alert.closed` instant; `null` while it is open. */
+  readonly closedAt: Date | null;
+}): MissingStatement | null {
+  const { facts, closedAt } = input;
+  const own = facts.uploads.filter((u) => u.poolId === input.poolId);
+  if (own.some((u) => statementStatus(u, facts, input.savedRows) === 'failed')) return 'failed';
+  if (closedAt === null) return null;
+  const unread = own.filter((u) => isUnread(u, facts.read));
+  if (poolsWithLateStatementRead(own, facts.read, closedAt).size > 0) return unread.length > 0 ? 'unread' : null;
+  return unread.some((u) => u.uploadedAt.getTime() >= closedAt.getTime()) ? 'unread' : 'after_close';
+}
+
+/** Has a LATER statement of the pool been read? It then answers a transcription request made at `version` on that pool's stream. PURE. */
+export function isTranscriptionAnswered(poolId: string, version: number, facts: Pick<StatementFacts, 'uploads' | 'read'>): boolean {
+  return facts.uploads.some((u) => u.poolId === poolId && u.version > version && countsAsRead(u.statementEventId, facts.read));
+}
+
+/** Of these statements, the ones with rows saved in the database. A save is all or nothing. Tenant-scoped. */
+export async function listStatementsWithSavedRows(
+  db: Db,
+  { pariwarId, poolIds, statementEventIds }: {
+    readonly pariwarId: PariwarId;
+    readonly poolIds: readonly PoolId[];
+    /** Omitted ⇒ every statement of the pools. */
+    readonly statementEventIds?: readonly string[];
+  },
+): Promise<ReadonlySet<string>> {
+  if (poolIds.length === 0 || statementEventIds?.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ id: bankStatementEntries.statementEventId })
+    .from(bankStatementEntries)
+    .where(
+      and(
+        eq(bankStatementEntries.pariwarId, pariwarId),
+        inArray(bankStatementEntries.poolId, [...poolIds]),
+        ...(statementEventIds === undefined ? [] : [inArray(bankStatementEntries.statementEventId, [...statementEventIds])]),
+      ),
+    );
+  return new Set(rows.map((r) => r.id));
 }
 
 // ── The settle read ────────────────────────────────────────────────────
@@ -219,34 +410,19 @@ export async function readPoolSettlement(
     return verdicts;
   }
 
-  const statementRows = await db
-    .select({
-      eventType: eventsLog.eventType,
-      eventId: eventsLog.eventId,
-      streamId: eventsLog.streamId,
-      occurredAt: eventsLog.occurredAt,
-      statementEventId: sql<string | null>`${eventsLog.payload} ->> 'statementEventId'`,
-      parsed: sql<string | null>`${eventsLog.payload} ->> 'parsed'`,
-      empty: sql<string | null>`${eventsLog.payload} ->> 'empty'`,
-    })
-    .from(eventsLog)
-    .where(
-      and(
-        eq(eventsLog.pariwarId, input.pariwarId),
-        inArray(eventsLog.streamId, [...input.poolIds]),
-        inArray(eventsLog.eventType, [RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE, RECONCILIATION_STATEMENT_READ_EVENT_TYPE]),
+  const { uploads, read } = foldStatementFacts(
+    await db
+      .select(STATEMENT_EVENT_COLUMNS)
+      .from(eventsLog)
+      .where(
+        and(
+          eq(eventsLog.pariwarId, input.pariwarId),
+          inArray(eventsLog.streamId, [...input.poolIds]),
+          inArray(eventsLog.eventType, [...STATEMENT_EVENT_TYPES]),
+        ),
       ),
-    );
-  const uploads: UploadedStatement[] = [];
-  const read = { withRows: new Set<string>(), empty: new Set<string>() };
-  for (const r of statementRows) {
-    if (r.eventType === RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE) {
-      uploads.push({ statementEventId: r.eventId, poolId: r.streamId, uploadedAt: r.occurredAt, readable: r.parsed === 'true' });
-    } else if (r.statementEventId) {
-      (r.empty === 'true' ? read.empty : read.withRows).add(r.statementEventId);
-    }
-  }
-  const lateRead = poolsWithLateStatementRead(uploads, read.withRows, input.closedAt);
+  );
+  const lateRead = poolsWithLateStatementRead(uploads, read, input.closedAt);
   const unread = poolsWithUnreadStatement(uploads, read);
 
   const paymentRows = await db

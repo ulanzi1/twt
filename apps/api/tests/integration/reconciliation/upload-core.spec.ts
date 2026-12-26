@@ -186,6 +186,28 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
     expect(eventTypes).toContain('reconciliation.manual_transcription_requested');
   });
 
+  it('Story 7.14 — a file the parser would MISREAD (the real SBI column order) goes to staff, and is not recorded as read', async () => {
+    t = buildTestDeps({ env: { DATABASE_URL: process.env['DATABASE_URL'] } });
+    const poolId = randomUUID();
+    const actorId = randomUUID();
+    // A CSV with the SBI header but a garbage row that yields zero entries.
+    const badCsv = [
+      'Date,Details,Ref No/Cheque No,Debit,Credit,Balance',
+      '03/10/2026,WDL TFR UPI/DR/800000000031/SHOP/SBIN/x,,300.00,,700.00',
+      '04/10/2026,WDL TFR UPI/DR/800000000032/SHOP/SBIN/x,,200.00,,500.00',
+    ].join('\n');
+    const { res, eventTypes } = await run(
+      t.deps,
+      fakeRequest(Buffer.from(badCsv, 'utf8'), 'text/csv', actorId),
+      makeTarget(poolId, actorId),
+    );
+    expect(res.outcome).toBe('fallback');
+    if (res.outcome === 'fallback') {
+      expect(res.fallback.reason).toBe('parse_failed');
+    }
+    expect(eventTypes).toContain('reconciliation.manual_transcription_requested');
+  });
+
   it('AC4: a virus-flagged file is QUARANTINED — rejected before store/parse, no events, nothing stored', async () => {
     const scanner: StatementScanner = createRejectingStatementScanner({ reason: 'eicar' });
     t = buildTestDeps({ statementScanner: scanner, env: { DATABASE_URL: process.env['DATABASE_URL'] } });

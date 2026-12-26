@@ -8,7 +8,7 @@
 // ── The upload core (AC1) ───────────────────────────────────────────────────────────────────────────
 // guard/authz (route + pool resolution) → read the multipart file → MIME/byte-cap/emptiness → VIRUS-SCAN
 // (AR-45-wrapped) → STORE the raw bytes (AR-45-wrapped; Decision D2 — the blob, never the entries) → run
-// `parseStatement` INLINE over the buffer (~5s, HTTP 200 sync — contrast 6.5's async 202 OCR) → emit
+// `readStatement` INLINE over the buffer (~5s, HTTP 200 sync — contrast 6.5's async 202 OCR) → emit
 // `reconciliation.statement-uploaded` (the metadata row + audit provenance + the engagement heartbeat,
 // Decision D6) → return the `ParseResultSummary` (parsed) OR route to the "Hum aapke liye padh lenge"
 // human fallback (unparseable), which ALSO raises `reconciliation.manual_transcription_requested` (AC2/AC3).
@@ -22,7 +22,7 @@
 // ── AR-45 (AC4) ─────────────────────────────────────────────────────────────────────────────────────
 // The two EXTERNAL calls — the object-storage `put` + the virus-scan — are wrapped with retry-with-backoff
 // + timeout + a circuit-breaker (`ResilientCall`). A storage/scanner outage degrades to a dignified 503
-// (`ServiceUnavailableError` — "please try again shortly"), audit-logged, NEVER a 500 wall. `parseStatement`
+// (`ServiceUnavailableError` — "please try again shortly"), audit-logged, NEVER a 500 wall. `readStatement`
 // is a PURE local call (no AR-45 — the story's "no resilience theatre around local calls" caveat).
 
 import { randomUUID } from 'node:crypto';
@@ -31,7 +31,7 @@ import {
   BankStatementParseError,
   UnsupportedBankError,
   isSupported,
-  parseStatement,
+  readStatement,
   type BankParseResult,
 } from '@twt/bank-parsers';
 import {
@@ -287,7 +287,7 @@ export function createReconciliationHandlers(deps: AppDeps) {
         outcome = { outcome: 'fallback', fallback: { reason: fallbackReason, slaHours: RECON_FALLBACK_SLA_HOURS } };
       } else {
         try {
-          const result = parseStatement(slug, target.bankCode, buffer);
+          const result = readStatement(slug, target.bankCode, buffer);
           const summary = toSummary(target.bankCode, result);
           summaryForEvent = summary;
           if (result.entries.length > 0) {

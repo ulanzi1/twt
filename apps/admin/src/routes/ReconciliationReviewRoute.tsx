@@ -61,6 +61,7 @@ const t = {
   } as Record<string, string>,
   actions: { confirm: 'Confirm', reject: 'Reject', recover: 'Facilitate recovery', reverse: 'Reverse' },
   missingStatement: {
+    failed: 'A statement cannot be read',
     after_close: 'Needs a statement uploaded after the drive closed',
     unread: 'A statement is waiting to be read',
   } as Record<string, string>,

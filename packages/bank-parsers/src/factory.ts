@@ -52,7 +52,10 @@ export interface BankParserConfig {
 }
 
 /** A bank parser: pure `(input) => BankParseResult` (entries + skip-with-record rejects). */
-export type BankParser = (input: string | Buffer) => BankParseResult;
+export type BankParser = ((input: string | Buffer) => BankParseResult) & {
+  /** Where this parser expects each column — what `readStatement` holds a file's headings against (Story 7.14). */
+  readonly columns: BankColumns;
+};
 
 function cell(row: readonly string[], index: number | undefined): string {
   if (index === undefined) return '';
@@ -67,7 +70,7 @@ function cell(row: readonly string[], index: number | undefined): string {
 export function defineBankParser(config: BankParserConfig): BankParser {
   const { bankCode, parserVersion, columns } = config;
 
-  return (input: string | Buffer): BankParseResult => {
+  const parse = (input: string | Buffer): BankParseResult => {
     const text = decodeInput(input);
     const { rows } = readCsv(text);
     const entries: BankStatementEntry[] = [];
@@ -151,4 +154,5 @@ export function defineBankParser(config: BankParserConfig): BankParser {
 
     return { entries, rejected };
   };
+  return Object.assign(parse, { columns });
 }

@@ -271,7 +271,7 @@ export async function buildServer(deps: AppDeps, opts: BuildServerOptions = {}):
   registerMemorialTakedownModule(app, deps);
   // Story 9.3 — the FIRST reconciliation SURFACE + transport (the transport Story 9.2 deferred): the
   // <BankStatementUpload> dual upload endpoints (member Ravi-mode + staff claim.file) that run
-  // parseStatement inline over the uploaded buffer, store the raw blob (Tier-1, AR-45-wrapped), virus-scan,
+  // readStatement inline over the uploaded buffer, store the raw blob (Tier-1, AR-45-wrapped), virus-scan,
   // emit the reconciliation.statement-uploaded provenance/engagement event + the "padh lenge" fallback task,
   // and return the ParseResultSummary. Closes the Story 9.1 engagement-writer seam (resolveLastEngagedAt).
   registerReconciliationModule(app, deps);

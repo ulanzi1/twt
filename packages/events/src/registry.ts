@@ -671,6 +671,18 @@ export const EVENT_TYPE_REGISTRY = {
       'The matcher has finished with one uploaded statement: fetched, its rows saved, every verdict of the pool written (Story 7.12) — or, with `empty`, a file that yielded no rows. On the POOL stream (stream_id = pool_id), one per statement (a read with rows may follow an empty one), no member data. Emitter: the reconciliation matcher worker (apps/jobs) via reconciliation.appendStatementRead. A drive settles only after a statement uploaded at or after its close has one.',
     schema: reconciliation.ReconciliationStatementReadPayloadSchema,
   },
+  'reconciliation.statement-read-failed': {
+    type: 'reconciliation.statement-read-failed',
+    description:
+      'The matcher tried one uploaded statement and could not fetch, parse or save it (Story 7.14; 2026-12-26-659). On the POOL stream, at most one per statement per Indian day of `failedAt`; actor null. Two different days make the statement FAILED, which is what lets a person set it aside. Payload poolId + statementEventId + stage + failedAt, NO PII.',
+    schema: reconciliation.ReconciliationStatementReadFailedPayloadSchema,
+  },
+  'reconciliation.statement-set-aside': {
+    type: 'reconciliation.statement-set-aside',
+    description:
+      'A person set aside a statement that keeps failing to be read (Story 7.14; 2026-12-26-652, third dated line). On the POOL stream; actor_id is the person. It no longer holds the drive, is never fetched again, and NEVER counts as the statement from after the close. Payload poolId + statementEventId + reasonCode (one of three) + setAsideAt, NO PII, no free text.',
+    schema: reconciliation.ReconciliationStatementSetAsidePayloadSchema,
+  },
   // ── Story 9.8 (Decision D1) — the trustee REJECT verdict ─────────────────────────────────────────────
   // The human-triage reject outcome, appended on the ALERT stream (Decision D2). A NEW reconciliation.*
   // type DELIBERATELY (NOT contribution.invalid): a fourth contribution.* type would trip Story 8.10's

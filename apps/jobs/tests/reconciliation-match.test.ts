@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolStatementUploadsMock, listAlertAttestationsMock, listExistingVerdictKeysMock, listConfirmedEntryIdsMock, resolveAlertLiveWindowMock, persistStatementEntriesMock, listEntriesForPoolsMock, claimMatcherVerdictMock, isAlertLiveMock, appendConfirmedMock, appendMismatchMock, listReadStatementEventIdsMock, listLiveConfirmedUtrsMock, appendStatementReadMock, createKeyedStoreMock, parseStatementMock, getBytesMock } =
+const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolStatementUploadsMock, listAlertAttestationsMock, listExistingVerdictKeysMock, listConfirmedEntryIdsMock, resolveAlertLiveWindowMock, persistStatementEntriesMock, listEntriesForPoolsMock, claimMatcherVerdictMock, isAlertLiveMock, appendConfirmedMock, appendMismatchMock, listReadStatementEventIdsMock, listLiveConfirmedUtrsMock, appendStatementReadMock, appendStatementReadFailedMock, listSetAsideMock, listSavedMock, createKeyedStoreMock, parseStatementMock, getBytesMock } =
   vi.hoisted(() => ({
     withPariwarScopeMock: vi.fn(),
     getCycleAlertMock: vi.fn(),
@@ -29,6 +29,9 @@ const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolSta
     listReadStatementEventIdsMock: vi.fn(),
     listLiveConfirmedUtrsMock: vi.fn(),
     appendStatementReadMock: vi.fn(),
+    appendStatementReadFailedMock: vi.fn(),
+    listSetAsideMock: vi.fn(),
+    listSavedMock: vi.fn(),
     createKeyedStoreMock: vi.fn(),
     parseStatementMock: vi.fn(),
     getBytesMock: vi.fn(),
@@ -59,11 +62,14 @@ vi.mock('@twt/domain', async (importOriginal) => {
       listReadStatementEventIds: listReadStatementEventIdsMock,
       listLiveConfirmedUtrs: listLiveConfirmedUtrsMock,
       appendStatementRead: appendStatementReadMock,
+      appendStatementReadFailed: appendStatementReadFailedMock,
+      listSetAsideStatementEventIds: listSetAsideMock,
+      listStatementsWithSavedRows: listSavedMock,
     },
   };
 });
 
-vi.mock('@twt/bank-parsers', () => ({ parseStatement: parseStatementMock }));
+vi.mock('@twt/bank-parsers', () => ({ readStatement: parseStatementMock }));
 
 import {
   DEFAULT_MATCHER_SWEEP_LIMIT,
@@ -129,6 +135,9 @@ beforeEach(() => {
   listReadStatementEventIdsMock.mockResolvedValue(new Set<string>());
   listLiveConfirmedUtrsMock.mockResolvedValue(new Map<string, string>());
   appendStatementReadMock.mockResolvedValue(true);
+  appendStatementReadFailedMock.mockResolvedValue(true);
+  listSetAsideMock.mockResolvedValue(new Set<string>());
+  listSavedMock.mockResolvedValue(new Set<string>());
 });
 
 describe('enqueueReconciliationMatch', () => {
@@ -502,10 +511,10 @@ describe('runReconciliationMatch — after the close (Story 7.12)', () => {
     // Two rows, two ids, one UTR; `e1` is pool 1's, `e0` (sorts first) pool 2's.
     listEntriesForPoolsMock.mockResolvedValue([credit('e1', '100000000001'), credit('e0', '100000000001', { poolId: POOL_2 })]);
     await runReconciliationMatch(baseDeps(), envelope());
-    // Both resolve to the row that sorts first (pool 2's): it is `b`'s own deposit, and the wrong pool for `a`. ⚠ Within ONE run the entry
-    // id alone already decides this; the UTR carries the rule across runs (the test above).
-    expect(appendConfirmedMock.mock.calls.map((c) => c[1].payload.memberId)).toEqual(['b']);
-    expect(appendMismatchMock.mock.calls.map((c) => [c[1].payload.memberId, c[1].payload.reason])).toEqual([['a', 'wrong_pool']]);
+    // Story 7.14 (AC8) — each resolves to the row of their OWN pool, so only the UTR says it is one deposit: the first pool's member has it.
+    // (Until 7.14 both resolved to the row that sorts first, whichever pool it was in.)
+    expect(appendConfirmedMock.mock.calls.map((c) => c[1].payload.memberId)).toEqual(['a']);
+    expect(appendMismatchMock.mock.calls.map((c) => [c[1].payload.memberId, c[1].payload.reason])).toEqual([['b', 'entry_already_claimed']]);
   });
 
   describe('code review round 1 — what changed since the run began is asked when the verdict is written', () => {
@@ -647,6 +656,85 @@ function sweepPool(live: { cycle_id: string; pariwar_id: string }[], closed: str
   });
   return { query };
 }
+
+describe('runReconciliationMatch — a file that cannot be read (Story 7.14)', () => {
+  const NOW = new Date('2026-12-26T06:00:00.000Z');
+  const up = (statementEventId: string, objectKey = statementEventId) => ({
+    statementEventId, poolId: POOL_ID, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey, parsed: true,
+  });
+  const deps = (over: Partial<ReconciliationMatchDeps> = {}) =>
+    baseDeps({ now: () => NOW, storageCall: new ResilientCall('bank-statement-storage', { attempts: 1, sleep: async () => undefined }), ...over });
+  const failures = () => appendStatementReadFailedMock.mock.calls.map((c) => (c[1] as { payload: { statementEventId: string; stage: string; failedAt: string } }).payload);
+  const readIds = () => appendStatementReadMock.mock.calls.map((c) => (c[1] as { payload: { statementEventId: string } }).payload.statementEventId);
+  const oneEntry = { entry_id: randomUUID(), bank_code: 'sbi', transaction_id_utr: '1', sender_vpa: null, amount: 1, transaction_date: '2026-07-10', entry_type: 'credit', source_account: null, parser_version: 'sbi@1' };
+
+  it.each(['fetch', 'parse', 'save'] as const)('AC3 — a failed %s is recorded with its stage and the worker’s own clock; the next file is still read', async (stage) => {
+    listPoolStatementUploadsMock.mockResolvedValue([up('bad'), up('good')]);
+    getBytesMock.mockImplementation(async (key: string) => {
+      if (stage === 'fetch' && key === 'bad') throw new Error('no such object');
+      return new Uint8Array([key === 'bad' ? 0 : 1]);
+    });
+    parseStatementMock.mockImplementation((_s: string, _b: string, bytes: Buffer) => {
+      if (stage === 'parse' && bytes[0] === 0) throw new Error('unreadable');
+      return { entries: [oneEntry], rejected: [] };
+    });
+    persistStatementEntriesMock.mockImplementation(async (_db: unknown, rows: { statementEventId: string }[]) => {
+      if (stage === 'save' && rows[0]?.statementEventId === 'bad') throw new Error('insert failed');
+      return rows.length;
+    });
+    const onAlarm = vi.fn();
+    await runReconciliationMatch(deps({ onAlarm }), envelope());
+    expect(failures()).toEqual([{ poolId: POOL_ID, statementEventId: 'bad', stage, failedAt: NOW.toISOString() }]);
+    expect(onAlarm).toHaveBeenCalledTimes(1); // today's alarm stays
+    expect(readIds()).toEqual(['good']);
+  });
+
+  it('F6 — a file the open breaker SKIPPED has not failed: only the five that were tried are recorded', async () => {
+    listPoolStatementUploadsMock.mockResolvedValue(['1', '2', '3', '4', '5', '6', '7'].map((id) => up(id)));
+    getBytesMock.mockRejectedValue(new Error('down'));
+    await runReconciliationMatch(deps(), envelope());
+    expect(failures().map((f) => f.statementEventId)).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('an EMPTY file is not a failure', async () => {
+    listPoolStatementUploadsMock.mockResolvedValue([up('empty')]);
+    getBytesMock.mockResolvedValue(new Uint8Array([1]));
+    parseStatementMock.mockReturnValue({ entries: [], rejected: [] });
+    await runReconciliationMatch(deps(), envelope());
+    expect(failures()).toEqual([]);
+  });
+
+  it('failing to RECORD a failure only alarms: the run goes on', async () => {
+    listPoolStatementUploadsMock.mockResolvedValue([up('bad'), up('good')]);
+    getBytesMock.mockImplementation(async (key: string) => {
+      if (key === 'bad') throw new Error('gone');
+      return new Uint8Array([1]);
+    });
+    parseStatementMock.mockReturnValue({ entries: [oneEntry], rejected: [] });
+    appendStatementReadFailedMock.mockRejectedValue(new Error('stream busy'));
+    const onAlarm = vi.fn();
+    expect(await runReconciliationMatch(deps({ onAlarm }), envelope())).toMatchObject({ ran: true, statementsRead: 1 });
+    expect(onAlarm).toHaveBeenCalledWith(expect.stringMatching(/statement-read-failed append failed/));
+  });
+
+  it('AC5 — a file SET ASIDE is never asked of storage, and never recorded as read', async () => {
+    listPoolStatementUploadsMock.mockResolvedValue([up('aside')]);
+    listSetAsideMock.mockResolvedValue(new Set(['aside']));
+    await runReconciliationMatch(deps(), envelope());
+    expect(getBytesMock).not.toHaveBeenCalled();
+    expect(readIds()).toEqual([]);
+  });
+
+  it('F7 — a file whose rows are SAVED is not fetched again; it is finished once its verdicts are written', async () => {
+    listPoolStatementUploadsMock.mockResolvedValue([up('saved')]);
+    listSavedMock.mockResolvedValue(new Set(['saved']));
+    getBytesMock.mockRejectedValue(new Error('the stored file is gone'));
+    await runReconciliationMatch(deps(), envelope());
+    expect(getBytesMock).not.toHaveBeenCalled();
+    expect(failures()).toEqual([]);
+    expect(readIds()).toEqual(['saved']);
+  });
+});
 
 describe('runReconciliationMatchSweep', () => {
   it('Story 7.12 — takes the live cycles first, then EVERY closed one, a page at a time', async () => {

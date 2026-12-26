@@ -64,22 +64,30 @@ import {
 import { DEFAULT_STAFF_TAKEOVER_THRESHOLD_DAYS, computeStaffTakeover } from '../nominee-console/takeover.js';
 import { POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE } from '../nominee-console/read.js';
 import { listEntriesForPools } from './entries.js';
+import { listFamilyBanks, type FamilyBank } from './family-banks-read.js';
 import {
+  STATEMENT_EVENT_COLUMNS,
+  STATEMENT_EVENT_TYPES,
   foldPaymentStates,
+  foldStatementFacts,
   isPaymentResolved,
+  isTranscriptionAnswered,
+  listStatementsWithSavedRows,
+  missingStatementOf,
   paymentKey,
   poolsWithLateStatementRead,
   poolsWithUnreadStatement,
+  statementStatus,
+  statementsWithFailedDays,
+  type MissingStatement,
   type PaymentEvent,
   type PaymentState,
-  type UploadedStatement,
 } from './settlement-read.js';
 import {
   RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
   RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE,
   RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE,
   RECONCILIATION_SELF_VERIFY_SCREENSHOT_UPLOADED_EVENT_TYPE,
-  RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
 } from './events.js';
 
@@ -208,10 +216,10 @@ export interface ReconciliationCaseRow {
   /** Story 7.12 — on a derived `no_statement_entry` row only: it sorts after every other, here and on Trustee-Lite. */
   readonly derived?: true;
   /**
-   * Story 7.12 — on a closed drive's `takeover` row only: which statement holds it up. `after_close`: none from after the close has been
-   * read. `unread`: one has, but another readable file is still waiting.
+   * Story 7.12 — on a drive's `takeover` row only: what is wrong with its statements, by {@link missingStatementOf}. `failed` (Story
+   * 7.14): one cannot be read, and a person must decide. `after_close`: none from after the close has been read. `unread`: one is waiting.
    */
-  readonly missingStatement?: 'after_close' | 'unread' | null;
+  readonly missingStatement?: MissingStatement | null;
 }
 
 export interface ListOpenReconciliationCasesResult {
@@ -353,20 +361,13 @@ export async function listOpenReconciliationCases(
   const closedAlertIds = alertRows.filter((a) => a.currentState === 'closed').map((a) => a.alertId as string);
   const eventRows = await db
     .select({
-      eventType: eventsLog.eventType,
-      eventId: eventsLog.eventId,
-      eventVersion: eventsLog.eventVersion,
-      streamId: eventsLog.streamId,
-      occurredAt: eventsLog.occurredAt,
-      statementEventId: sql<string | null>`${eventsLog.payload} ->> 'statementEventId'`,
+      ...STATEMENT_EVENT_COLUMNS,
       poolId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_POOL_KEY}`,
       memberId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY}`,
       reason: sql<string | null>`${eventsLog.payload} ->> 'reason'`,
       mismatchReason: sql<string | null>`${eventsLog.payload} ->> 'mismatchReason'`,
       objectKey: sql<string | null>`${eventsLog.payload} ->> 'objectKey'`,
       uploadedByRole: sql<string | null>`${eventsLog.payload} ->> 'uploadedByRole'`,
-      parsed: sql<string | null>`${eventsLog.payload} ->> 'parsed'`,
-      empty: sql<string | null>`${eventsLog.payload} ->> 'empty'`,
       reversedConfirmedEventId: sql<string | null>`${eventsLog.payload} ->> ${REVERSED_CONFIRMED_EVENT_ID_KEY}`,
       // Story 9.11 — the carried over/under amounts (TEXT→int); NULL for legacy / non-amount_mismatch rows.
       depositedAmountPaise: sql<number | null>`(${eventsLog.payload} ->> 'depositedAmountPaise')::int`,
@@ -387,8 +388,7 @@ export async function listOpenReconciliationCases(
             // The reversal + clock events (deadline + takeover derivation); reject/confirmed above.
             'reconciliation.confirmation-reversed',
             POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE,
-            RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
-            RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
+            ...STATEMENT_EVENT_TYPES,
             'alert.closed',
           ]),
           and(eq(eventsLog.eventType, CONTRIBUTION_UTR_ATTESTED_EVENT_TYPE), inArray(eventsLog.streamId, closedAlertIds)),
@@ -399,8 +399,8 @@ export async function listOpenReconciliationCases(
   // (4) Fold the scan into per-(pool,member) member cases + per-pool cases + resolution/clock indexes.
   const paymentStates = foldPaymentStates(eventRows);
   const attested = new Map<string, { poolId: string; memberId: string }>(); // closed cycles only — see the scan
-  const uploads: (UploadedStatement & { readonly version: number })[] = [];
-  const read = { withRows: new Set<string>(), empty: new Set<string>() };
+  const statements = foldStatementFacts(eventRows);
+  const { uploads, read } = statements;
 
   interface MemberCaseAccum {
     poolId: string;
@@ -431,14 +431,6 @@ export async function listOpenReconciliationCases(
         if (typeof r.memberId === 'string' && r.memberId.length > 0) {
           attested.set(paymentKey(poolId, r.memberId), { poolId, memberId: r.memberId });
         }
-        break;
-      }
-      case RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE: {
-        uploads.push({ statementEventId: r.eventId, poolId, uploadedAt: r.occurredAt, version: r.eventVersion, readable: r.parsed === 'true' });
-        break;
-      }
-      case RECONCILIATION_STATEMENT_READ_EVENT_TYPE: {
-        if (typeof r.statementEventId === 'string') (r.empty === 'true' ? read.empty : read.withRows).add(r.statementEventId);
         break;
       }
       case CONTRIBUTION_MISMATCH_EVENT_TYPE: {
@@ -550,10 +542,11 @@ export async function listOpenReconciliationCases(
   for (const cyc of cycleByAlert.values()) {
     if (cyc.closeInstant === undefined) continue;
     const ofCycle = uploads.filter((u) => poolToAlert.get(u.poolId) === cyc.alertId);
-    for (const poolId of poolsWithLateStatementRead(ofCycle, read.withRows, cyc.closeInstant)) lateStatementRead.add(poolId);
+    for (const poolId of poolsWithLateStatementRead(ofCycle, read, cyc.closeInstant)) lateStatementRead.add(poolId);
   }
   const unreadStatement = poolsWithUnreadStatement(uploads, read);
   const statementsChecked = (poolId: string): boolean => lateStatementRead.has(poolId) && !unreadStatement.has(poolId);
+  const savedRows = await listStatementsWithSavedRows(db, { pariwarId, poolIds, statementEventIds: statementsWithFailedDays(statements) });
 
   // (6) Emit rows. A member case whose payment is not resolved is OPEN.
   const rows: ReconciliationCaseRow[] = [];
@@ -629,7 +622,7 @@ export async function listOpenReconciliationCases(
   for (const [poolId, acc] of transcriptionCases) {
     if (!poolToAlert.has(poolId)) continue; // settled
     // Story 7.12 — a LATER statement on this pool that has been read answers the request.
-    if (uploads.some((u) => u.poolId === poolId && u.version > acc.version && read.withRows.has(u.statementEventId))) continue;
+    if (isTranscriptionAnswered(poolId, acc.version, statements)) continue;
     const alertId = poolToAlert.get(poolId) ?? null;
     rows.push({
       caseKey: buildCaseKey('manual_transcription', poolId, null),
@@ -659,23 +652,8 @@ export async function listOpenReconciliationCases(
       now,
     });
     if (raisedAt === null) continue;
-    const closed = cyc?.closeInstant !== undefined;
-    // "Missing" only when there is none: one that has arrived from after the close and is not yet read is WAITING.
-    const lateOnItsWay = uploads.some(
-      (u) =>
-        u.poolId === poolId &&
-        u.readable &&
-        cyc?.closeInstant !== undefined &&
-        u.uploadedAt >= cyc.closeInstant &&
-        !read.withRows.has(u.statementEventId) &&
-        !read.empty.has(u.statementEventId),
-    );
     rows.push({
-      missingStatement: !closed
-        ? null
-        : lateStatementRead.has(poolId)
-          ? unreadStatement.has(poolId) ? 'unread' : null
-          : lateOnItsWay ? 'unread' : 'after_close',
+      missingStatement: missingStatementOf({ poolId, facts: statements, savedRows, closedAt: cyc?.closeInstant ?? null }),
       caseKey: buildCaseKey('takeover', poolId, null),
       caseType: 'takeover',
       poolId: poolId as PoolId,
@@ -799,6 +777,23 @@ export interface ReconciliationCaseDetail {
    * (never an inline compare); `excessPaise` = deposited − expected (positive over-payment, negative under).
    */
   readonly amountMismatch: { readonly direction: AmountMismatchDirection; readonly excessPaise: number } | null;
+  /** Story 7.14 (AC6) — what is wrong with the drive's statements: the list's own answer. */
+  readonly missingStatement: MissingStatement | null;
+  /** Story 7.14 (AC7) — the drive's files whose deposits nobody could check. */
+  readonly uncheckedStatements: UncheckedStatements;
+  /** Story 7.14 (AC7, DL8) — one entry per account of the family. ⛔ Number, holder or IFSC. */
+  readonly familyBanks: readonly FamilyBank[];
+  /** Story 7.14 (AC7, DL8) — the bank codes whose statements have been read since the close; `null` while the drive is open. */
+  readonly banksReadSinceClose: readonly string[] | null;
+}
+
+/** How many of a drive's statements hold deposits nobody could check (Story 7.14, DL7). */
+export interface UncheckedStatements {
+  readonly setAside: number;
+  /** Opened, and no payments could be read from it. ⛔ One since read with rows. */
+  readonly empty: number;
+  /** Waiting for staff to read it by hand: the list's own rule, so a LATER statement that has been read answers it. */
+  readonly awaitingTranscription: number;
 }
 
 /**
@@ -847,15 +842,9 @@ export async function getReconciliationCaseDetail(
   const streamIds = [poolId, ...(alertId ? [alertId] : [])];
   const rows = await db
     .select({
-      eventType: eventsLog.eventType,
-      eventId: eventsLog.eventId,
-      eventVersion: eventsLog.eventVersion,
-      streamId: eventsLog.streamId,
-      occurredAt: eventsLog.occurredAt,
-      statementEventId: sql<string | null>`${eventsLog.payload} ->> 'statementEventId'`,
+      ...STATEMENT_EVENT_COLUMNS,
       uploadedByRole: sql<string | null>`${eventsLog.payload} ->> 'uploadedByRole'`,
-      parsed: sql<string | null>`${eventsLog.payload} ->> 'parsed'`,
-      empty: sql<string | null>`${eventsLog.payload} ->> 'empty'`,
+      bankCode: sql<string | null>`${eventsLog.payload} ->> 'bankCode'`,
       pPoolId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_POOL_KEY}`,
       pMemberId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY}`,
       utr: sql<string | null>`${eventsLog.payload} ->> 'utr'`,
@@ -883,8 +872,7 @@ export async function getReconciliationCaseDetail(
           CONTRIBUTION_MISMATCH_EVENT_TYPE,
           RECONCILIATION_SELF_VERIFY_SCREENSHOT_UPLOADED_EVENT_TYPE,
           RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE,
-          RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
-          RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
+          ...STATEMENT_EVENT_TYPES,
           POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE,
           CONFIRMED_EVENT_TYPE,
           RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE,
@@ -909,8 +897,10 @@ export async function getReconciliationCaseDetail(
   let screenshotAt: Date | null = null;
   // Story 7.12 — the member's payment events in THIS pool, folded by the shared function below.
   const paymentEvents: PaymentEvent[] = [];
-  const uploads: UploadedStatement[] = [];
-  const read = { withRows: new Set<string>(), empty: new Set<string>() };
+  const statements = foldStatementFacts(rows);
+  const { uploads, read } = statements;
+  const transcriptionRequests: number[] = []; // their versions on the pool stream
+  const bankOf = new Map<string, string>(); // statement → the bank it was uploaded for
   let hasMismatchEvent = false;
   let poolOpenAt: Date | undefined;
   let lastNomineeEngagedAt: Date | null = null;
@@ -965,16 +955,14 @@ export async function getReconciliationCaseDetail(
         break;
       case RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE:
         notes.push({ kind: 'manual_transcription', at: r.occurredAt, detail: r.reason ?? null });
+        transcriptionRequests.push(r.eventVersion);
         // ⛔ A member's case: the request is the POOL's, and would put its own date on every member of that pool.
         if (memberId === null && (raisedAt === null || r.occurredAt >= raisedAt)) raisedAt = r.occurredAt;
         break;
       case RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE:
         notes.push({ kind: 'statement_uploaded', at: r.occurredAt, detail: null });
-        uploads.push({ statementEventId: r.eventId, poolId: r.streamId, uploadedAt: r.occurredAt, readable: r.parsed === 'true' });
+        if (r.bankCode !== null) bankOf.set(r.eventId, r.bankCode);
         if (r.uploadedByRole === 'nominee') lastNomineeEngagedAt = latest(lastNomineeEngagedAt, r.occurredAt);
-        break;
-      case RECONCILIATION_STATEMENT_READ_EVENT_TYPE:
-        if (typeof r.statementEventId === 'string') (r.empty === 'true' ? read.empty : read.withRows).add(r.statementEventId);
         break;
       case POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE:
         if (poolOpenAt === undefined || r.occurredAt < poolOpenAt) poolOpenAt = r.occurredAt;
@@ -1025,7 +1013,7 @@ export async function getReconciliationCaseDetail(
   // Story 7.12 (AC6) — a case with no mismatch event of its own answers with the LIST's reason and `raisedAt`, ⛔ null.
   const statementsChecked =
     closeInstant !== undefined &&
-    poolsWithLateStatementRead(uploads, read.withRows, closeInstant).has(poolId) &&
+    poolsWithLateStatementRead(uploads, read, closeInstant).has(poolId) &&
     !poolsWithUnreadStatement(uploads, read).has(poolId);
   if (payment?.resolution === 'reversed') {
     raisedAt = latest(raisedAt, payment.lastReversedAt);
@@ -1060,6 +1048,28 @@ export async function getReconciliationCaseDetail(
   ) {
     mismatchReason = NO_STATEMENT_ENTRY;
   }
+
+  // Story 7.14 (AC7) — deposits nobody could check, and which of the family's banks have been read. Facts for the trustee; they block nothing.
+  const savedRows = await listStatementsWithSavedRows(db, {
+    pariwarId, poolIds: [poolId as PoolId], statementEventIds: statementsWithFailedDays(statements),
+  });
+  const statusOf = (u: (typeof uploads)[number]) => statementStatus(u, statements, savedRows);
+  const uncheckedStatements: UncheckedStatements = {
+    setAside: uploads.filter((u) => statusOf(u) === 'set_aside').length,
+    empty: uploads.filter((u) => statusOf(u) === 'empty').length,
+    awaitingTranscription: transcriptionRequests.filter((version) => !isTranscriptionAnswered(poolId, version, statements)).length,
+  };
+  const banksReadSinceClose =
+    closeInstant === undefined
+      ? null
+      : [
+          ...new Set(
+            uploads
+              .filter((u) => u.uploadedAt.getTime() >= closeInstant.getTime() && statusOf(u) === 'read')
+              .flatMap((u) => bankOf.get(u.statementEventId) ?? []),
+          ),
+        ].sort();
+  const familyBanks = (await listFamilyBanks(db, { pariwarId, claimCaseIds: [poolCtx.claimCaseId] })).get(poolCtx.claimCaseId) ?? [];
 
   const attestation =
     memberId === null
@@ -1097,6 +1107,10 @@ export async function getReconciliationCaseDetail(
     notes: notes.sort((a, b) => a.at.getTime() - b.at.getTime()),
     confirmedEventId: payment?.liveConfirmedEventId ?? null,
     amountMismatch,
+    missingStatement: missingStatementOf({ poolId, facts: statements, savedRows, closedAt: closeInstant ?? null }),
+    uncheckedStatements,
+    familyBanks,
+    banksReadSinceClose,
   };
 }
 

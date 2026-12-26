@@ -24,7 +24,7 @@ import {
   RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
   ReconciliationConfirmationReversedPayloadSchema,
 } from '../../src/reconciliation/events.js';
-import { mapParsedEntriesToRows } from '../../src/reconciliation/entries.js';
+import { deriveStatementLineId, mapParsedEntriesToRows } from '../../src/reconciliation/entries.js';
 import type { BankStatementEntry } from '../../src/bank-statement/schema.js';
 import * as matcherWrite from '../../src/reconciliation/matcher-write.js';
 
@@ -207,7 +207,8 @@ describe('Task 2 — mapParsedEntriesToRows', () => {
       [entry],
     );
     expect(row).toMatchObject({
-      entryId: entry.entry_id,
+      // Story 7.14 (AC8) — the saved id has the drive in it. A FROZEN vector: changing it would save every stored file's lines twice.
+      entryId: 'dd65744c-740b-5015-86ae-394c19672e00',
       poolId: '00000000-0000-4000-8000-0000000000a1',
       transactionIdUtr: '100000000001',
       amount: 100_000,
@@ -215,6 +216,16 @@ describe('Task 2 — mapParsedEntriesToRows', () => {
       entryType: 'credit',
       parserVersion: 'sbi@1',
     });
+  });
+
+  it('⭐ Story 7.14 (AC8) — the same line saved for two drives has two ids; for one drive, always the same one', () => {
+    const id = (poolId: string, entryId = entry.entry_id) => deriveStatementLineId(poolId as never, entryId);
+    const [a, b] = ['00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b2'];
+    expect(id(a)).toBe(id(a));
+    expect(id(a)).not.toBe(id(b));
+    expect(id(a)).not.toBe(id(a, '00000000-0000-4000-8000-0000000000d5'));
+    expect(id(a)).not.toBe(entry.entry_id);
+    expect(id(a)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 
   it('DROPS the free-text PII (sender_name / description / raw_row / running_balance) — minimal footprint', () => {

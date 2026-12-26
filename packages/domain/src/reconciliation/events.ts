@@ -248,6 +248,53 @@ export const ReconciliationStatementReadPayloadSchema = z
   .strict();
 export type ReconciliationStatementReadPayload = z.infer<typeof ReconciliationStatementReadPayloadSchema>;
 
+/** Where the matcher failed on a statement's file: fetching it, parsing it, or saving its rows (Story 7.14, DL3). */
+export const STATEMENT_READ_FAILURE_STAGES = ['fetch', 'parse', 'save'] as const;
+export const StatementReadFailureStage = z.enum(STATEMENT_READ_FAILURE_STAGES);
+export type StatementReadFailureStage = z.output<typeof StatementReadFailureStage>;
+
+/**
+ * `reconciliation.statement-read-failed` payload (Story 7.14, AC3) — the matcher TRIED one uploaded statement and could not fetch, parse or
+ * save it. On the POOL stream, at most one per statement per Indian calendar day. Until 7.14 a failure was only a log alarm, so nobody
+ * could be asked to deal with the file. ⛔ Not written for a file the storage breaker skipped: nobody tried that one.
+ *
+ * ⛔ No member data, ⛔ the error's own text (it can name an object key). `.strict()`.
+ */
+export const ReconciliationStatementReadFailedPayloadSchema = z
+  .object({
+    poolId: z.string().uuid(),
+    /** The `reconciliation.statement-uploaded` event id of the statement that could not be read. */
+    statementEventId: z.string().uuid(),
+    stage: StatementReadFailureStage,
+    /** The worker's own clock. ⭐ The Indian day of THIS decides, ⛔ `occurred_at`. */
+    failedAt: z.string().datetime(),
+  })
+  .strict();
+export type ReconciliationStatementReadFailedPayload = z.infer<typeof ReconciliationStatementReadFailedPayloadSchema>;
+
+/**
+ * Why a person set a statement aside (Story 7.14, DL4). Fixed reasons and ⛔ free text: the log is permanent, and free text can carry
+ * personal data. Mirrored in `@twt/contracts`, pinned by its lockstep test.
+ */
+export const STATEMENT_SET_ASIDE_REASON_CODES = ['stored_file_missing', 'file_unreadable', 'good_copy_added'] as const;
+export const StatementSetAsideReasonCode = z.enum(STATEMENT_SET_ASIDE_REASON_CODES);
+export type StatementSetAsideReasonCode = z.output<typeof StatementSetAsideReasonCode>;
+
+/**
+ * `reconciliation.statement-set-aside` payload (Story 7.14, AC4) — a person decided that a statement which keeps FAILING no longer holds its
+ * drive. On the POOL stream; `actor_id` is the person. ⛔ Undo: a good copy is added again, as a new statement. It never counts as the
+ * statement from after the close. `.strict()`.
+ */
+export const ReconciliationStatementSetAsidePayloadSchema = z
+  .object({
+    poolId: z.string().uuid(),
+    statementEventId: z.string().uuid(),
+    reasonCode: StatementSetAsideReasonCode,
+    setAsideAt: z.string().datetime(),
+  })
+  .strict();
+export type ReconciliationStatementSetAsidePayload = z.infer<typeof ReconciliationStatementSetAsidePayloadSchema>;
+
 // ── The reconciliation-event vocabulary + the type→schema map (single source) ─────────────────────────
 
 export const RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE = 'reconciliation.statement-uploaded' as const;
@@ -264,6 +311,10 @@ export const RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE =
   'reconciliation.contribution-rejected' as const;
 /** Story 7.12 (DL10) — the matcher has finished with a statement (the settled test's "has been read"). */
 export const RECONCILIATION_STATEMENT_READ_EVENT_TYPE = 'reconciliation.statement-read' as const;
+/** Story 7.14 (AC3) — the matcher tried a statement and could not read it. */
+export const RECONCILIATION_STATEMENT_READ_FAILED_EVENT_TYPE = 'reconciliation.statement-read-failed' as const;
+/** Story 7.14 (AC4) — a person set aside a statement that keeps failing. */
+export const RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE = 'reconciliation.statement-set-aside' as const;
 
 export const RECONCILIATION_EVENT_TYPES = [
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
@@ -272,6 +323,8 @@ export const RECONCILIATION_EVENT_TYPES = [
   RECONCILIATION_SELF_VERIFY_SCREENSHOT_UPLOADED_EVENT_TYPE,
   RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_READ_FAILED_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
 ] as const;
 
 /** The dotted `reconciliation.*` event-type literal union (Story 9.3 lands the first two). */
@@ -291,4 +344,6 @@ export const RECONCILIATION_EVENT_PAYLOAD_SCHEMAS = {
     ReconciliationSelfVerifyScreenshotUploadedPayloadSchema,
   [RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE]: ReconciliationContributionRejectedPayloadSchema,
   [RECONCILIATION_STATEMENT_READ_EVENT_TYPE]: ReconciliationStatementReadPayloadSchema,
+  [RECONCILIATION_STATEMENT_READ_FAILED_EVENT_TYPE]: ReconciliationStatementReadFailedPayloadSchema,
+  [RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE]: ReconciliationStatementSetAsidePayloadSchema,
 } as const satisfies Record<ReconciliationEventType, z.ZodTypeAny>;

@@ -6,6 +6,11 @@
 // this module is transport-free + parser-free — it maps the Story 9.2 `BankStatementEntry` shape to rows
 // and reads them back as the pure-matcher `MatcherEntry` projection.
 //
+// ── The saved id has the DRIVE in it (Story 7.14, AC8) ─────────────────────────────
+// A parser's `entry_id` says which line of which file, ⛔ which drive. Used as the primary key it left a file's lines with the FIRST drive
+// it was added to: adding the same file to the right drive saved nothing, though it still counted as read. So the saved id is derived from
+// the drive AND the parser's id ({@link deriveStatementLineId}). The parsers and their golden files are unchanged.
+//
 // ── Idempotent on the deterministic entry_id (AC4) ────────────────────────────
 // `persistStatementEntries` is an `ON CONFLICT (entry_id) DO NOTHING` upsert. A re-parse of the same blob
 // reproduces identical `entry_id`s (Story 9.2 `deriveBankStatementEntryId`), so a re-run — a redelivered
@@ -18,10 +23,12 @@
 // re-derivable on demand. Only the matcher-load-bearing + provenance columns persist here (see the table
 // header + the matcher-mechanism ADR).
 
+import { createHash } from 'node:crypto';
+
 import { and, eq, inArray } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
-import type { ClaimId, PariwarId, PoolId } from '../ids/index.js';
+import { bankStatementEntryId, type BankStatementEntryId, type ClaimId, type PariwarId, type PoolId } from '../ids/index.js';
 import type { BankStatementEntry } from '../bank-statement/schema.js';
 import {
   bankStatementEntries,
@@ -40,6 +47,22 @@ export interface StatementEntryProvenance {
   readonly claimCaseId: ClaimId;
 }
 
+/** UUIDv5 namespace of a SAVED statement line. ⛔ Never change it: every re-read of a stored file would save its lines a second time. */
+export const STATEMENT_LINE_NAMESPACE = '6f0d1c1e-7a14-5b6e-9d0b-3c5a7e140714';
+
+/** The id one parsed line is saved under for ONE drive: UUIDv5 over `<pool id>|<parser's entry id>`. Deterministic (Story 7.14, AC8). */
+export function deriveStatementLineId(poolId: PoolId, parsedEntryId: string): BankStatementEntryId {
+  const bytes = createHash('sha1')
+    .update(Buffer.from(STATEMENT_LINE_NAMESPACE.replaceAll('-', ''), 'hex'))
+    .update(`${poolId}|${parsedEntryId}`, 'utf8')
+    .digest()
+    .subarray(0, 16);
+  bytes[6] = (bytes[6]! & 0x0f) | 0x50; // version 5
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80; // RFC-4122 variant
+  const hex = bytes.toString('hex');
+  return bankStatementEntryId(`${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`);
+}
+
 /**
  * Map Story-9.2 `BankStatementEntry` rows to `bank_statement_entries` insert rows under a statement's
  * provenance (PURE — no DB). Drops the free-text PII (`sender_name`/`description`/`raw_row`/`running_balance`)
@@ -50,7 +73,7 @@ export function mapParsedEntriesToRows(
   entries: readonly BankStatementEntry[],
 ): BankStatementEntryInsertRow[] {
   return entries.map((e) => ({
-    entryId: e.entry_id as BankStatementEntryInsertRow['entryId'],
+    entryId: deriveStatementLineId(provenance.poolId, e.entry_id),
     pariwarId: provenance.pariwarId,
     poolId: provenance.poolId,
     statementEventId: provenance.statementEventId,

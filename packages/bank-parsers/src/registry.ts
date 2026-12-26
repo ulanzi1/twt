@@ -14,7 +14,7 @@ import { parseBob } from '../bihar/bob/parse.js';
 import { parseBoi } from '../bihar/boi/parse.js';
 import { parseCooperative } from '../bihar/cooperative/parse.js';
 import { UnsupportedBankError, BankStatementParseError } from './errors.js';
-import type { BankParser } from './factory.js';
+import type { BankColumns, BankParser } from './factory.js';
 import type { BankParseResult } from './normalize.js';
 
 type BankCode = bankStatement.BankCode;
@@ -55,6 +55,13 @@ export function registeredPairs(): RegistryKey[] {
 /** Whether a `(pariwar, bank_code)` has a registered parser (the allowlist membership test). */
 export function isSupported(pariwar: string, bankCode: string): boolean {
   return REGISTRY.has(keyOf(pariwar, bankCode));
+}
+
+/** Where the bank's parser expects each column (Story 7.14). @throws UnsupportedBankError on a miss. */
+export function columnsOf(pariwar: string, bankCode: string): BankColumns {
+  const parser = REGISTRY.get(keyOf(pariwar, bankCode));
+  if (!parser) throw new UnsupportedBankError(pariwar, bankCode);
+  return parser.columns;
 }
 
 /**

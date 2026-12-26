@@ -11,9 +11,11 @@
 //             any other state is a cheap no-op). Load the cycle's pools, each pool's statement-uploaded provenance, the
 //             alert's attestations, and the already-emitted verdict keys (the monotonic + dedup guards).
 //   Phase 2 — for each pool's `parsed` statement upload: FETCH the blob (AR-45-wrapped — Task 5), re-parse it
-//             (byte-identical replay via the Story 9.2 parseStatement), and idempotently PERSIST the entries
+//             (byte-identical replay via the `readStatement`), and idempotently PERSIST the entries
 //             (Decision D4). Per-blob failure isolation (§5.3): a storage outage / parse crash on one blob is
 //             audit-logged + skipped, never a whole-run crash (deferred to the next tick — the cron heals).
+//             Story 7.14: a failure is also RECORDED, at most once per Indian day (`reconciliation.statement-read-failed`), so that a
+//             person can set aside a file that keeps failing. A file set aside is never fetched; nor is one whose rows are already saved.
 //   Phase 3 — load the cycle's persisted entries (cross-pool, for wrong-pool detection) and run `matchPool`
 //             per pool. ⛔ A pool already `settled` gets no new verdict; its rows still count for the others' wrong-pool check.
 //   Phase 4 — EMIT each verdict, guarded by the three-layer monotonic invariant (AC5): the keyed-store claim
@@ -48,7 +50,7 @@
 //     this worker's or the domain writer's code path (the structural half of the monotonic invariant).
 
 import { alert as alertDomain, idempotency, ids, reconciliation, withPariwarScope } from '@twt/domain';
-import { parseStatement } from '@twt/bank-parsers';
+import { readStatement } from '@twt/bank-parsers';
 import { CYCLE_WINDOW_DAYS, type BankStatementStorage } from '@twt/contracts';
 import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
@@ -232,6 +234,8 @@ export async function runReconciliationMatch(
       uploadsByPool.set(p.poolId, await reconciliation.listPoolStatementUploads(db, { pariwarId, poolId: p.poolId }));
     }
     const readStatementIds = await reconciliation.listReadStatementEventIds(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
+    const setAsideIds = await reconciliation.listSetAsideStatementEventIds(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
+    const savedStatementIds = await reconciliation.listStatementsWithSavedRows(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
     const attestations = await reconciliation.listAlertAttestations(db, { pariwarId, alertId: alert.alertId });
     const existing = await reconciliation.listExistingVerdictKeys(db, { pariwarId, alertId: alert.alertId });
     const claimedEntryIds = await reconciliation.listConfirmedEntryIds(db, { pariwarId, alertId: alert.alertId });
@@ -244,6 +248,8 @@ export async function runReconciliationMatch(
       pools,
       uploadsByPool,
       readStatementIds,
+      setAsideIds,
+      savedStatementIds,
       attestations,
       existing,
       claimedEntryIds,
@@ -262,10 +268,27 @@ export async function runReconciliationMatch(
   const savedByPool = new Map<string, string[]>();
   /** Statements that read as NO rows, by pool: dealt with, and no verdict depends on them. */
   const emptyByPool = new Map<string, string[]>();
+  /** Story 7.14 (AC3) — record that a file could not be read. Failing to record it only alarms: the run goes on. */
+  const recordFailure = async (poolId: ids.PoolId, statementEventId: string, stage: reconciliation.StatementReadFailureStage): Promise<void> => {
+    try {
+      await withPariwarScope(deps.pool, pariwarIdStr, (_db, client) =>
+        reconciliation.appendStatementReadFailed(client, { pariwarId, poolId, payload: { poolId, statementEventId, stage, failedAt: nowIso() } }),
+      );
+    } catch (err) {
+      alarm(`[jobs] reconciliation-match: statement-read-failed append failed for ${statementEventId} (pool ${poolId}) — ${String(err)}`);
+    }
+  };
   for (const p of ctx.pools) {
     for (const up of ctx.uploadsByPool.get(p.poolId) ?? []) {
       if (!up.parsed) continue; // a fallback/unparseable upload has no matchable entries.
       if (ctx.readStatementIds.has(up.statementEventId)) continue; // finished with already — its saved rows are matched below.
+      if (ctx.setAsideIds.has(up.statementEventId)) continue; // a person decided: never fetched again (Story 7.14).
+      if (ctx.savedStatementIds.has(up.statementEventId)) {
+        // Its rows are saved (a save is all or nothing) and only a verdict was missing: ⛔ fetch it again. If the stored file were lost
+        // meanwhile, a good statement could never be finished with (Story 7.14, F7).
+        savedByPool.set(p.poolId, [...(savedByPool.get(p.poolId) ?? []), up.statementEventId]);
+        continue;
+      }
       let bytes: Uint8Array;
       try {
         bytes = await storageCall.run(() => deps.bankStatementStorage.getBytes(up.objectKey));
@@ -276,14 +299,17 @@ export async function runReconciliationMatch(
             `${err instanceof StorageUnavailableError ? `${err.dependency}:${err.kind}` : String(err)} ` +
             `(deferred to the next tick)`,
         );
+        // Skipped by the open breaker: nobody tried this file, so it has ⛔ failed.
+        if (!(err instanceof StorageUnavailableError && err.kind === 'circuit_open')) await recordFailure(p.poolId, up.statementEventId, 'fetch');
         continue;
       }
       let parsed;
       try {
-        parsed = parseStatement(parserSlug, up.bankCode, Buffer.from(bytes));
+        parsed = readStatement(parserSlug, up.bankCode, Buffer.from(bytes));
       } catch (err) {
         // A parse crash on one blob → skip that blob (§5.3 failure isolation), never a whole-run crash.
         alarm(`[jobs] reconciliation-match: re-parse failed for pool ${p.poolId} (${up.statementEventId}) — ${String(err)}`);
+        await recordFailure(p.poolId, up.statementEventId, 'parse');
         continue;
       }
       const rows = reconciliation.mapParsedEntriesToRows(
@@ -304,6 +330,7 @@ export async function runReconciliationMatch(
         }
       } catch (err) {
         alarm(`[jobs] reconciliation-match: entry persist failed for pool ${p.poolId} — ${String(err)}`);
+        await recordFailure(p.poolId, up.statementEventId, 'save');
       }
     }
   }

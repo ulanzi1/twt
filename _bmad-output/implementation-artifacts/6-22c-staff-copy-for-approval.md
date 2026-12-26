@@ -1,5 +1,7 @@
 # Story 6.22c — the English staff wording, for BigDev to approve (Task 6)
 
+**APPROVED AS WRITTEN by BigDev, 2026-12-26** (a dated line on Decision `2026-12-25-648`). A later change to any line needs its own approval.
+
 Written 2026-12-26 from the code itself (`apps/admin/src/modules/nominee-finding/i18n-en.ts`), so what is here is what the screens show.
 
 - **Drafted in the story already (its copy table), some with a few words added:** lines 1–11, 13 and 15. Added: who must decide (lines 1 and 2).

@@ -4,7 +4,7 @@ baseline_commit: 42efd302d
 
 # Story 6.22c: A nominee found to have taken part in a fraud is not paid and the other nominee gets the whole amount; where no honest nominee is left a State Trustee may authorise payment on proof of succession
 
-Status: in-progress
+Status: review
 
 <!-- v1.8 — the follow-up note RULED (`2026-12-26-651`): the person found hears a short reason, a refused relative hears what was missing.
 
@@ -418,10 +418,10 @@ its existing waiting line; confirm at Task 0.1 that it stays true for all four w
 - [x] **Task 4 — The person found is out (AC8)** — DL9's one resolver, the elevation and code expiry, `readCertificateRecipients`.
 - [x] **Task 5 — Proof of succession (AC10–AC14)** — two tables (no new document-type value); erasure and retention; the accessor
       status, the contact rule and every G8 arm; the helpline form and its upload route; the trustee's page and act; the withdrawal.
-- [ ] **Task 6 — Copy** — the table above, plus the nominee call script Hindi first, approved by BigDev BEFORE the Task that shows each line.
+- [x] **Task 6 — Copy** — the table above, plus the nominee call script Hindi first, approved by BigDev BEFORE the Task that shows each line. (The Hindi was. The English was approved as written on 2026-12-26, AFTER the screens were built: `8276414fd`, a dated line on `-648`.)
 - [x] **Task 7 — Verify (AC16)** — the full gate; a real-browser pass of the raise, the finding, the review and the authorisation, each as the role
       that does it, or recorded UN-ATTESTED. "Proven RED" only for legs actually mutated.
-- [ ] **Task 8 — Landing records** — `deferred-work.md` items closed by name: 6.20 chunk 1 *"The 6-22 finding writers"* (the disqualifier half);
+- [x] **Task 8 — Landing records** — `deferred-work.md` items closed by name: 6.20 chunk 1 *"The 6-22 finding writers"* (the disqualifier half);
       the 6.18 chunk 3 item on a member with zero nominees gets a dated line with PQ6's answer; the roster row; the ledger.
 
 ## Dev Notes
@@ -526,14 +526,24 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`, 2026-12-26.
 - Domain live suite in that `ci:local`: 10,605 passed, the 2 above red. Admin at the last code commit: 3,224 passed. Lint and typecheck: 21 of 21 packages at
   `15e640083`; admin, API, domain and contracts linted again after the last fixes.
 - Proven RED by mutation: AC2 leg (iv) only. No other leg was mutated.
+- **After the rebase onto `3d99e8544` (2026-12-26, at `8276414fd`):** every job of `ci:local` run and green on the first try, in PARTS, ⛔ as one command: typecheck, build and lint (63 of 63 tasks);
+  the 36 gate checks; the live-database suites on a fresh container (`twt-622c-verify-pg`, 127.0.0.1:5447, migrations 0000–0256 applied from empty), one database per lane, two forks each: domain 10,686,
+  API 4,700, jobs 2,674, events 60, queue 13, engine 144, validity 299, channels 468, public 923; the unit suites of the packages with no database tests (admin 3,224, mobile 4,039, contracts
+  2,098 and nine smaller ones); the two determinism replays, alone; the accessibility scan of the public pages (every route, state and viewport; no violation).
+  Three tests are marked skipped in those suites (domain 1, API 2), none of them this story's. ⛔ Run separately: the database packages' unit suites WITHOUT a database (the same files ran with one).
+- ⛔ Repeated after the rebase: the browser pass.
 
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created. (v1.0; validated and rewritten as v1.1.)
 - **Built (2026-12-26):** Tasks 1–5 and 7. Migrations 0253–0256 (0252 is Story 13.7's); three tables; five keys in one catalog bump (78 → 79, 114 → 119 keys);
   one event edge backwards (DL5); 19 staff routes; one admin panel for three readers and a work-list.
-- **Task 6 is OPEN:** the English staff wording waits for BigDev: `6-22c-staff-copy-for-approval.md` (266 lines, taken from the code). The Hindi was compared
-  with the approved text word for word.
+- **Task 6 (2026-12-26):** BigDev approved the English staff wording as written: `6-22c-staff-copy-for-approval.md` (266 lines; compared with the code again before it was
+  put, no difference). The Hindi was compared with the approved text word for word.
+- **A call to a nominee and counsel (Decision `2026-12-26-658`, `53854e37d`, author-commit):** BigDev chose *"The Panel's ruling is enough"*. This story's calls to a nominee do not wait for
+  counsel's written basis; roster Row 34 stands for every other call to a nominee. No code changed.
+- **Task 8:** roster Row 80 leg (f) met, legs (a)–(e) open; a dated note on Row 34; the 6.20 item *"The 6-22 finding writers"* closed by name, taking effect at the landing. The 6.18 item on a
+  member with zero nominees already has its dated line (row `6-22h`). ⛔ Landed, ⛔ pushed: the landing's own facts are written when it happens.
 - **Readings made while building, for the reviewer:**
   - DL2 says one review per investigation; the table allows one per PERSON in it, because `-649` Q1 (b) gives a person added by a "same person" answer a review too.
   - The three failed calls are ONE record with three different days, the last of them today.
@@ -555,7 +565,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`, 2026-12-26.
 
 ### File List
 
-*Against the branch base `a4e6ae200`; records files are left out.*
+*Against the branch base `3d99e8544`; records files are left out. The rebase of 2026-12-26 added no file and changed the content of one test (`rtbf-anonymize.test.ts`).*
 
 **New (51)**
 
@@ -733,6 +743,47 @@ Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`, 2026-12-26.
 - `packages/logger/src/censor-keys.ts`
 - `scripts/claim-adjudication-human-actor-invariant/check.ts`
 
+### The third rebase (2026-12-26, onto `3d99e8544`)
+
+Thirty-two commits. Each was rebuilt as its own merge and compared with the original: author, message and every changed line equal, except the counts in
+`rtbf-anonymize.test.ts` (Story 13.7 added one table: 45 statements, 42 tables, 41 without a claim). Decisions `-648`, `-649` and `-651` byte-identical. Migration numbers unchanged (0252 is Story
+13.7's, landed). Local backup: `backup/6-22c-pre-rebase-2026-12-26b`. Ids written above before this rebase are in the left column.
+
+| Before | Now | |
+|---|---|---|
+| `fe7f8a1a8` | `240768c2e` | records(6.22c): story created (v1.0) and validated (v1.1) - a nominee  |
+| `1b9cd0f2e` | `6f92d2712` | decision(2026-12-25-648): author-commit - Story 6.22c's build decision |
+| `1b22d761e` | `2d0170cd9` | note(6.22c): Trustee Panel routing note WRITTEN, not sent - Q1-Q7: who |
+| `b80cdb4bc` | `2065cbbf2` | records(6.22c): build decisions answered (-648), Panel note and counse |
+| `a6de2e9d3` | `98ce878cc` | records(6.22c): the Panel note SENT by BigDev 2026-12-25 (as committed |
+| `4e20c6904` | `115dc44cb` | decision(2026-12-25-649): Trustee-ratified (DR + KB) - Story 6.22c's n |
+| `2220d115a` | `7484868fc` | records(6.22c): the Panel's ruling (-649) carried into the note's ruli |
+| `3bd4dcf1f` | `3d1630df1` | decision(2026-12-25-648): dated line - DL17 A (BigDev): the three othe |
+| `0cd79ff94` | `c5115ba54` | records(6.22c): row 6-22h minted backlog, its seed in deferred-work; t |
+| `852d569e3` | `9cb72beb9` | records(6.22c): rebased onto 20d46d2b5 - old and new commit ids mapped |
+| `a2172535a` | `0dd93f45e` | decision(2026-12-25-648): dated line - the helpline's call wording H1- |
+| `3aa965a48` | `64f6434b1` | records(6.22c): the main Hindi call words approved; story v1.6; ledger |
+| `16bab83b3` | `fa29b2d1c` | decision(2026-12-25-648): dated line - the rest of the Hindi call word |
+| `75aa91511` | `f9745e695` | note(6.22c): follow-up Panel note WRITTEN, not sent - Q1 is the person |
+| `4581648c0` | `acdbbb9c2` | records(6.22c): call wording and build readings settled, the follow-up |
+| `5deaf5e6a` | `8489ece7e` | records(6.22c): the follow-up Panel note SENT by BigDev (as committed  |
+| `4766f7866` | `b4f8c5cc7` | decision(2026-12-26-651): Trustee-ratified (DR + KB) - Story 6.22c's f |
+| `7eef05b1d` | `2779b813c` | records(6.22c): the follow-up ruling (-651) carried into the note's ru |
+| `2ef572069` | `26d85f71b` | decision(2026-12-25-648): dated line - the two reason sentences of cal |
+| `2c12eb68a` | `468ab4f2a` | records(6.22c): the two reason sentences approved; rebased onto a4e6ae |
+| `91542be3d` | `4848b2aa1` | records(6.22c): dev started - row 6-22c in-progress; Task 0.1 prefligh |
+| `a260d6c66` | `f9b274d1b` | feat(6.22c): Task 1 - a finding against a nominee follows the PERSON,  |
+| `1bb5214e0` | `1f7dd5d39` | feat(6.22c): Tasks 2-3, domain half - the nominee's investigation, the |
+| `61469acd2` | `de13326f4` | feat(6.22c): Tasks 4-5, domain half - the person found is out of the l |
+| `cbb37b5e3` | `cf3ae498e` | feat(6.22c): Tasks 2-5, the wire - five permission keys (catalog 79, 1 |
+| `c7785db58` | `a8c216cfe` | test(6.22c): the investigation, succession and filing-code routes over |
+| `86c7b6c55` | `62ea7a08f` | feat(6.22c): Tasks 2-6, the staff screens - console, helpline and trus |
+| `5c854a818` | `e0d377d97` | test(6.22c): erasure of the three new tables proven live; the job, com |
+| `15e640083` | `08e35e85a` | fix(6.22c): the trustee-office read leaves the disaster-window namespa |
+| `872b28e4a` | `d0a372572` | fix(6.22c): what local CI found - the work-list declares its page limi |
+| `5d3b1fb09` | `8b58a7ce8` | fix(6.22c): two defects the browser pass found - a name that cannot be |
+| `386ee4323` | `d9d9ae899` | records(6.22c): Tasks 1-5 and 7 built and ticked (story v2.1); the Eng |
+
 ## Commits before and after the two rebases (2026-12-25 onto `20d46d2b5`; 2026-12-26 onto `a4e6ae200`)
 
 This file, the notes and Decisions `-648` / `-649` / `-651` cite the ids of the day they were written; the decisions are not edited. The local branches
@@ -765,6 +816,7 @@ This file, the notes and Decisions `-648` / `-649` / `-651` cite the ids of the 
 | Date | Version | Change |
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created at `42efd302d`. Row backlog → ready-for-dev. DL0–DL13 PROPOSED; PQ1–PQ6 to be written at Task 0.3. No code, no decision, no note. |
+| 2026-12-26 | 2.2 | The English staff wording approved; Decision `-658` (calls to a nominee do not wait for counsel); rebased onto `3d99e8544`; every check green in parts. Tasks 6 and 8 ticked; status `review`. |
 | 2026-12-26 | 2.1 | Tasks 1–5 and 7 built and ticked; Dev Agent Record and File List written. Task 6 waits for BigDev on the English wording; Task 8 and `review` follow it. |
 | 2026-12-26 | 2.0 | `bmad-dev-story` started: Task 0.1 preflight and Task 0.5 records (roster Row 80). |
 | 2026-12-26 | 1.9 | The two reason sentences approved; rebased onto `a4e6ae200`. |

@@ -207,6 +207,13 @@ Author-commit `2026-12-26-652` (BigDev). The matching rule, the units, the reaso
   settles only once a statement uploaded at or after its close has one.
 - **One UTR backs one live confirmation in a cycle.** Exclusivity went by entry id, and an entry id contains the row number, so an
   overlapping statement gave the same deposit a new id and could confirm a second member.
+  It is enforced when the confirmation is written, for the matcher and for a trustee's manual confirm (409
+  `reconciliation_review.utr_already_confirmed`; reverse the wrong one first).
+- **Payment decisions and settling take turns** (code review round 1, 2026-12-26). A confirmation, a rejection, a reversal and the
+  settle each take one advisory lock per alert before they read what they decide on, and hold it until they commit. The stream's
+  version retry does not do this: its loser writes at the next version without asking again. The matcher also asks, under that lock,
+  whether the drive has settled since its run began. It is not the alert row's lock: closing appends to the stream first and updates
+  the row after, so holding the row while waiting for the stream could deadlock.
 - **`no_statement_entry` is still never emitted.** After the close the review queue derives those cases for a trustee to decide.
 
 ## Governance principles

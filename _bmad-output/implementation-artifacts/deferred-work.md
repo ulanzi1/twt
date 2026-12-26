@@ -17448,3 +17448,19 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
   explicitly accepted that tradeoff, and 7.12 AC9 uses the stored event clock. Neither decision is reopened. Owner: BigDev.
   **Trigger:** the close-deadline persistence/reader correction. Preserve recording time and use a separate authoritative business
   deadline for payment eligibility. Source-verified during review; no new delayed-sweep reproduction was run.
+- 2026-12-26 — **P1-P5 of that review are fixed** (`7b5999e7b`). W1-W3 stay open. The fix touches the review actions only where P1 and P2
+  asked: a shared lock, and a 409 when the payment number is already another member's. Whether that counts as W1's trigger ("the next
+  change to reconciliation review actions") is BigDev's to say; W1 must in any case close before staff use the derived cases.
+
+## Found while fixing the code review of 7-12-pool-open-close-and-settle-producers.md (2026-12-26)
+
+Both were there before Story 7.12, were found by reading, and were not reproduced.
+
+- **7.12-F1 — a trustee can confirm one deposit for two members when their payment numbers differ.** The manual confirm accepts any bank
+  line of the pool. If a member typed the wrong number and the trustee picks a line that already backs someone else, both are
+  confirmed: the new check compares payment numbers, not lines. The matcher itself cannot do this. Owner: BigDev. **Trigger:** with
+  W1, the next change to the manual confirm. Fix: refuse a line that backs another member's live confirmation.
+- **7.12-F2 — a "please contribute" message can still go out after the drive closed.** The cycle-open and deadline reminders
+  check that the drive is live when they are queued, not when they are sent. DL9 covers only "check or retry" messages, so P3 did not
+  change these. It needs a job delayed or retried across the close. Owner: BigDev. **Trigger:** row `7-13-paying-member-after-the-close`,
+  or the next change to those reminders. Fix: the same check at sending (`alertStillLive`).

@@ -4,7 +4,7 @@ baseline_commit: 492dbdba7
 
 # Story 7.12: Pools open, close and settle in production `[SUBSTRATE / CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 7-12 at a4e6ae200 (= origin/main), worktree
@@ -237,7 +237,9 @@ Blind Hunter, Edge Case Hunter and Acceptance Auditor all completed. Findings ar
 **Disposition (BigDev, 2026-12-26): option 2 — leave as action items.** P1-P5 remain unchecked; no implementation fixes were
 authorized or applied. W1-W3 remain recorded as pre-existing deferrals. Story and sprint row move from `review` to `in-progress`.
 
-- [ ] [Review][Patch] **7.12-CR1-P1 — High: serialize settlement with payment decisions.**
+**Later the same day:** BigDev ran `bmad-dev-story 7.12` again; P1-P5 fixed in `7b5999e7b`. Not reviewed a second time yet.
+
+- [x] [Review][Patch] **7.12-CR1-P1 — High: serialize settlement with payment decisions.**
   [`packages/domain/src/alert/settle.ts:92`](../../packages/domain/src/alert/settle.ts#L92). AC5 / DL4(d), invariant families 1 and 2.
   Readiness is computed once, then the ready pools are settled. The alert-row lock serializes settlers, but
   `appendConfirmationReversed` writes `events_log` without that lock. A reversal can commit after the payment read and BEFORE
@@ -246,7 +248,7 @@ authorized or applied. W1-W3 remain recorded as pre-existing deferrals. Story an
   committed as alert-stream version 7 -> settle resumed and emitted `alert.settled` as version 8. Result: `poolsSettled: 1`,
   `alertSettled: true`, all waiting counts zero. This is a reversal BEFORE settlement, so DL12's later-reversal rule does not cover it.
   Share serialization with payment decision writers and re-read readiness under that protection; add the two-connection regression.
-- [ ] [Review][Patch] **7.12-CR1-P2 — High: enforce one UTR owner at confirmation commit.**
+- [x] [Review][Patch] **7.12-CR1-P2 — High: enforce one UTR owner at confirmation commit.**
   [`apps/jobs/src/matcher/matcher-worker.ts:323`](../../apps/jobs/src/matcher/matcher-worker.ts#L323). AC4 / DL11, invariant family 2.
   `confirmedUtrs` is a Phase-1 snapshot. The durable claim remains per member and entry (:350), and the later pre-read checks only
   that member. Two overlapping runs can select different first members when the second snapshot includes a newly attested,
@@ -255,7 +257,7 @@ authorized or applied. W1-W3 remain recorded as pre-existing deferrals. Story an
   the alert contained two live confirmations for distinct members with UTR `123456789012`. Stream version retries do not enforce
   ownership. Lock the cycle/UTR (or otherwise serialize the relevant writers), re-read the live owner in the confirmation's own
   transaction, and test this interleaving, including the manual confirmation path.
-- [ ] [Review][Patch] **7.12-CR1-P3 — Medium: suppress pending and mismatch messages when the delivery job runs after close.**
+- [x] [Review][Patch] **7.12-CR1-P3 — Medium: suppress pending and mismatch messages when the delivery job runs after close.**
   [`apps/jobs/src/matcher/matcher-worker.ts:496`](../../apps/jobs/src/matcher/matcher-worker.ts#L496) and
   [`apps/jobs/src/scheduler/contribution-notify-triggers.ts:1630`](../../apps/jobs/src/scheduler/contribution-notify-triggers.ts#L1630).
   AC4 / DL9, invariant families 1 and 2. These guards control enqueueing using an earlier state. `runContributionNotifyChild`
@@ -263,7 +265,7 @@ authorized or applied. W1-W3 remain recorded as pre-existing deferrals. Story an
   live and delayed or retried until after close still sends the forbidden check/retry or mismatch message and unavailable recovery
   link. The matcher can also enqueue after close using its pre-fetch `ctx.alertLive`. Add a delivery-time live-state guard and
   delayed/retried-job coverage. Confirmed notifications remain permitted after close.
-- [ ] [Review][Patch] **7.12-CR1-P4 — Medium: recheck the settled-pool guard inside the matcher verdict transaction.**
+- [x] [Review][Patch] **7.12-CR1-P4 — Medium: recheck the settled-pool guard inside the matcher verdict transaction.**
   [`apps/jobs/src/matcher/matcher-worker.ts:328`](../../apps/jobs/src/matcher/matcher-worker.ts#L328). AC4, invariant family 1.
   The only settled-pool check uses the pool state read in Phase 1, before blob IO and separate per-verdict transactions. A closed
   pool can settle while the run is paused; the resumed worker still appends a new verdict. A concrete eligible path is a standing
@@ -272,7 +274,7 @@ authorized or applied. W1-W3 remain recorded as pre-existing deferrals. Story an
   guard. Re-read pool state in the append transaction under serialization shared with settlement; do not append a matcher verdict
   once settled. Add a paused-run/settlement regression. This is separate from P1's incorrect readiness: here settlement can be
   correct, but the in-flight matcher mutates an already final pool afterward.
-- [ ] [Review][Patch] **7.12-CR1-P5 — Low: document when the new cross-tenant scan must be reconsidered.**
+- [x] [Review][Patch] **7.12-CR1-P5 — Low: document when the new cross-tenant scan must be reconsidered.**
   [`apps/jobs/src/scheduler/closed-cycles.ts:11`](../../apps/jobs/src/scheduler/closed-cycles.ts#L11). Invariant family 9.
   The header explains the deliberate BYPASSRLS service scan, but lacks the checklist's explicit DELIBERATE block and re-examination
   trigger. Record its rationale and the change in worker/tenant authorization topology that would require revisiting it. No new
@@ -478,6 +480,32 @@ byte-identical. Conflicts: the decision log, the ledger and `friction-budget.md`
 | `96516d5d0` | `baaedf08f` | | `457648b45` | `9d0dbf39f` |
 | `d885d2683` | `f2eb88c3c` | | | |
 
+**Code review round 1 fixes (`7b5999e7b`), 2026-12-26.** Written test first: P1, P2 and P4 were red on the old code for the review's own reasons (a
+drive settled over a reversal; two confirmations for one UTR; a verdict on a settled drive).
+
+| Mutation (each restored afterwards) | Result |
+|---|---|
+| settle takes no payment lock | RED (3) |
+| reject / reverse take no lock | RED (2) |
+| confirm takes no lock | RED (1) |
+| confirm does not ask who owns the UTR | RED (1) |
+| the one-UTR read ignores reversals | RED (1) |
+| the matcher's last question takes no lock | RED (1) |
+| ... or ignores a settled pool | RED (2) |
+| the confirm arm ignores its answer | RED (2) |
+| the mismatch arm ignores its answer | RED (2) |
+| the mismatch push uses the state from the start of the run | RED (1) |
+| a lost UTR race is an alarm | RED (1) |
+| the real UTR owner is not carried to later pools | RED (1) |
+| pending reminders: no check when sending | RED (4) |
+| pending reminders: asked once, not per chunk | RED (1) |
+| mismatch message: no check when sending | RED (2) |
+
+**Full checks on `7b5999e7b`**, run in parts and not as one `pnpm ci:local`: lint and typecheck 42 of 42 tasks; build 21 of 21; the 35 root
+gates; both determinism runs; the accessibility scan. Live database, on fresh databases: domain 10,654, api 4,695, jobs 2,712, public 923,
+channels 468, validity-service 299, niyamavali-engine 144, events 60, queue 13. `restoration-discipline-production-path-live` refuses any
+database not named `twt_dev`, so it ran there: 3 of 3. Unit suites: 39 of 39 tasks.
+
 ### Completion Notes List
 
 - **Task 1.** `pool/lifecycle.ts` moves a cycle's pools; `mintAndOpenAlert` and `closeCycleAlert` call it after the alert's own event. On a
@@ -492,6 +520,18 @@ byte-identical. Conflicts: the decision log, the ledger and `friction-budget.md`
   derived one. In the detail, a pool's transcription request no longer dates a member's case. Admin already renders a null reason.
 - **Task 5.** `DRIVE_CLOSED_AT` and `DRIVE_MASKING_FROM` now answer alike and keep separate names.
 - **Roster.** Row 41 (f) has a "BUILT, not landed" line; its MET line is written at landing (AC10).
+- ✅ Resolved review finding [High]: **P1**, settlement and payment decisions take turns. Confirm, reject, reverse and settle each take one
+  advisory lock per alert before they read (`reconciliation/payment-decision.ts`). Not the alert row's lock: closing writes to the stream
+  first and the row after, so that could deadlock.
+- ✅ Resolved review finding [High]: **P2**, one UTR owner, enforced when the confirmation is written. A second matcher run gives way without
+  an alarm. A trustee's manual confirm answers 409 `reconciliation_review.utr_already_confirmed` until the other one is reversed.
+- ✅ Resolved review finding [Medium]: **P3**, pending-match and mismatch messages check that the drive is live when they are sent, for each
+  chunk of a large pool. "Confirmed" still goes out after the close.
+- ✅ Resolved review finding [Medium]: **P4**, the matcher asks again, in the verdict's own transaction, whether the drive has settled. This
+  covers mismatches as well, and stops a mismatch written just after another run's confirmation.
+- ✅ Resolved review finding [Low]: **P5**, `closed-cycles.ts` has its DELIBERATE block and says when to re-examine it.
+- **Found on the way.** `review-derived-case.spec.ts` (this story's) passed only once per database: a fixed `tr` under a unique index. Fixed, and
+  run twice. Two older gaps are recorded, not fixed: `7.12-F1` and `7.12-F2` in `deferred-work.md`.
 
 ### File List
 
@@ -510,6 +550,7 @@ byte-identical. Conflicts: the decision log, the ledger and `friction-budget.md`
 - `packages/domain/src/alert/events.ts` (modified)
 - `packages/domain/src/alert/index.ts` (modified)
 - `packages/domain/src/alert/project.ts` (modified)
+- `packages/domain/src/alert/read.ts` (modified)
 - `packages/domain/src/alert/settle.ts` (new)
 - `packages/domain/src/alert/state.ts` (modified)
 - `packages/domain/src/claim/nominee-bank-masking.ts` (modified)
@@ -525,9 +566,12 @@ byte-identical. Conflicts: the decision log, the ledger and `friction-budget.md`
 - `packages/domain/src/reconciliation/events.ts` (modified)
 - `packages/domain/src/reconciliation/index.ts` (modified)
 - `packages/domain/src/reconciliation/matcher-reads.ts` (modified)
+- `packages/domain/src/reconciliation/matcher-write.ts` (modified)
 - `packages/domain/src/reconciliation/matcher.ts` (modified)
+- `packages/domain/src/reconciliation/payment-decision.ts` (new)
 - `packages/domain/src/reconciliation/read.ts` (modified)
 - `packages/domain/src/reconciliation/reconciliation-review-read.ts` (modified)
+- `packages/domain/src/reconciliation/reconciliation-review-write.ts` (modified)
 - `packages/domain/src/reconciliation/settlement-read.ts` (new)
 - `packages/domain/src/reconciliation/statement-read-write.ts` (new)
 - `packages/domain/src/schema/alerts.ts` (modified)
@@ -540,15 +584,18 @@ byte-identical. Conflicts: the decision log, the ledger and `friction-budget.md`
 - `apps/api/tests/integration/public-pages/in-memoriam.spec.ts` (modified)
 - `apps/api/tests/integration/public-pages/sahyog-vivran.spec.ts` (modified)
 - `apps/api/tests/integration/reconciliation/_staff.ts` (new)
+- `apps/api/tests/integration/reconciliation/review-confirm-utr-owner.spec.ts` (new)
 - `apps/api/tests/integration/reconciliation/review-derived-case.spec.ts` (new)
 - `apps/api/tests/integration/reconciliation/upload-core.spec.ts` (modified)
 - `apps/api/tests/unit/back-prove-input-writers-fence.test.ts` (modified)
 - `apps/jobs/tests/close-cycle-alert-live.test.ts` (modified)
 - `apps/jobs/tests/contribution-notify-triggers.test.ts` (modified)
+- `apps/jobs/tests/matcher-races-live.test.ts` (new)
 - `apps/jobs/tests/pool-lifecycle-live.test.ts` (new)
 - `apps/jobs/tests/reconciliation-match.test.ts` (modified)
 - `apps/jobs/tests/settle-cycle.test.ts` (new)
 - `packages/domain/tests/integration/alert/alert-stream-concurrency.spec.ts` (modified)
+- `packages/domain/tests/integration/alert/payment-decision-races.spec.ts` (new)
 - `packages/domain/tests/integration/alert/settle-cycle.spec.ts` (new)
 - `packages/domain/tests/integration/pool/_cycle-fixture.ts` (new)
 - `packages/domain/tests/integration/pool/cycle-lifecycle-concurrency.spec.ts` (new)
@@ -580,3 +627,4 @@ byte-identical. Conflicts: the decision log, the ledger and `friction-budget.md`
 | 2026-12-26 | v2.0 | Tasks 1-7 built via `bmad-dev-story 7-12`; rebased onto `9b45ca74b`. Task 8 open: the full `ci:local` has not finished. |
 | 2026-12-26 | v2.1 | Task 8 done; row in-progress -> review. Rebased onto `6d443ca4a` (SHA map above). Two gaps the full run found are fixed: the 14.6 writers fence and the friction-budget disposition. Not pushed; no code review yet. |
 | 2026-12-26 | v2.2 | Code review round 1: 0 decisions, 5 patches left as action items by BigDev option 2, 3 pre-existing deferrals, 0 dismissed. P1-P5 remain unchecked; 0 implementation fixes. 372 focused tests passed; the settlement/reversal and duplicate-UTR races reproduced against PostgreSQL. Story and sprint row review -> in-progress. Records only; not pushed. |
+| 2026-12-26 | v2.3 | Addressed code review findings: 5 items resolved (P1-P5, `7b5999e7b`); 15 mutations run, all RED; every `ci:local` job green, run in parts. W1-W3 still deferred; `7.12-F1` and `7.12-F2` recorded. Row in-progress -> review. Not pushed. |

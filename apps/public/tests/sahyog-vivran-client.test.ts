@@ -88,6 +88,12 @@ describe('fetchSahyogVivran — the request', () => {
     expect([...calls[0]!.url.searchParams.keys()]).toEqual([]);
   });
 
+  it('⭐ Story 6.39c (AC13) — an OLDER API that still sends `appealReversal` is read as a drive, ⛔ an outage (the public app ships first)', async () => {
+    stubFetch(() => json({ ...OK_BODY, drive: { ...OK_BODY.drive, appealReversal: { stage: 2, reversedAt: '2026-09-01T00:00:00.000Z', dispositionCategory: 'procedural_correction' } } }));
+    const res = await fetchSahyogVivran({ driveToken: 'P-1', forwardedFor: null });
+    expect(res.ok).toBe(true);
+  });
+
   it('⭐ PATH-ENCODES the identifier — it arrives from a URL segment a visitor controls', async () => {
     // ⚠ An unencoded `/` or `?` would re-shape the upstream request into a different route entirely.
     const { calls } = stubFetch(() => json(OK_BODY));

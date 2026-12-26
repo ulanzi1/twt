@@ -250,6 +250,7 @@ export * from './concealment-review.js';
 // write-paths: Stage-1/3 single-decider (appeal-persist.ts) + the Stage-2 panel (appeal-panel-persist.ts —
 // the R9 pattern MINUS the clause registry). All emit the pre-defined Story 6.1 appeal events via
 // projectClaimState + the new claim.reversed publish hook (D-A); the reducer stays TOTAL.
+// ⚠ Since Story 6.39c (2026-12-26) no public page reads `claim.reversed`; the event stays as a record.
 export * from './appeal.js';
 export * from './appeal-eligibility.js';
 export * from './appeal-persist.js';

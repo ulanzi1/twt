@@ -48,7 +48,8 @@ export const AppealPanelOutcome = z.enum(['reversed', 'advance']);
 export type AppealPanelOutcome = z.output<typeof AppealPanelOutcome>;
 
 /** The bounded NON-PII public disposition tag (value-aligned with the domain `appeal_disposition_category`;
- *  D-A). The exact taxonomy + its public wording template is a D-G legal-counsel sign-off item. */
+ *  D-A). The exact taxonomy + its public wording template is a D-G legal-counsel sign-off item.
+ *  2026-12-26 (Story 6.39c; `2026-12-26-656` item 11): the tag is ⛔ public any more, so there is no wording template to sign off. */
 export const AppealDispositionCategory = z.enum([
   'new_evidence_presented',
   'procedural_correction',

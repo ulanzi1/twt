@@ -40,20 +40,10 @@
 //     cannot be transferred to"*. ⚠ The safety question is **WHO SEES IT** (`-199`), ⛔ never **how
 //     much of it**.
 //
-// ⚠⛔⛔ **AND ⛔ ONE ABSENCE ON THIS WIRE IS ⛔ NOT A RULING — ⭐ THE HEADING ABOVE IS TRUE OF THE FOUR
-// ITEMS LISTED, AND ⛔ NOT OF THIS FIFTH.** Read the heading as *"each absence LISTED above"*.
-//   · ⚠ **NO APPEAL LINEAGE** — ⛔ no `appealReversal`, ⛔ no `appeal_reversal_stage`, ⛔ no
-//     `appeal_disposition_category`, ⛔ no `appeal_reversal_at`. ⭐ The PUBLIC Sahyog Vivran detail
-//     page **DOES** carry them (`PublicSahyogVivranAppealReversal`, `sahyog-vivran-read.ts`'s
-//     `readAppealReversal`) ⇒ on these three field ids the member surface sits **BELOW** the public
-//     one, which is the ⛔ one axis this whole story exists to invert.
-//   · ⭐ **ANSWERED 2026-12-26** (`2026-12-26-656` item 11, Trustee-ratified; Story 6.39c AC13): ⛔ the fields here, and ⛔ on the public page any more —
-//     an approved claim looks the same whatever way it was approved. The two bullets around this one are kept as the record.
-//   · ⛔⛔ **THIS IS AN OPEN, ROUTED QUESTION — ⛔ NOT a ruled exclusion and ⛔ NOT an oversight.** It is
-//     this story's **F3**, recorded with a live trigger in `deferred-work.md` (*"a Trustee Panel ruling
-//     on whether the appeal lineage is member-visible"*). ⛔ Do ⛔ NOT read the register above as
-//     licence to treat the response as complete-by-ruling, and ⛔ do ⛔ not add the fields until that
-//     ruling lands ([[feedback_closure_language_precision]]).
+// ⭐ **AND A FIFTH ABSENCE, RULED LATER than the four above:**
+//   · ⭐ **NO APPEAL LINEAGE** — ⛔ no `appealReversal`, ⛔ no `appeal_reversal_stage`, ⛔ no `appeal_disposition_category`, ⛔ no `appeal_reversal_at`.
+//     RULED 2026-12-26 (`2026-12-26-656` item 11, Trustee-ratified; Story 6.39c AC13): an approved claim looks the same whatever way it was approved,
+//     here and on the public page. It was this story's **F3**, an open question until then. ⛔ Add the fields.
 
 import { z } from 'zod';
 

@@ -130,7 +130,7 @@ export function mintPoolPublicToken(): string {
  * rather than papered over: a crash between the row UPDATE and the audit append leaves a rotated
  * address with ⛔ no audit line. ⭐ The failure is ⛔ not silent — the append throws and the caller
  * sees it; ⛔ do ⛔ not wrap this in a try/catch that swallows it, which is what would make the gap
- * invisible. (`writeAppealReversalDisclosureAudit` swallows deliberately because a PAGE RENDER must
+ * invisible. (`writeAppealReversalDisclosureAudit` (removed by Story 6.39c) swallows deliberately because a PAGE RENDER must
  * not fail for an audit; a ROTATION is the opposite case — the write is the point.)
  *
  * ⛔⛔ **(2) THERE IS ⛔ NO `events_log` APPEND, ⛔ DELIBERATELY.** `POOL_EVENT_TYPES` is a CLOSED
@@ -163,7 +163,7 @@ export async function rotatePoolPublicToken(
     .set({ publicToken: nextToken, updatedAt: new Date() })
     .where(and(eq(pools.pariwarId, pariwarId), eq(pools.poolId, poolId)))
     // ⭐⛔ THE CANONICAL IDENTIFIER, ⛔ NOT THE TOKEN, IS WHAT THE AUDIT LINE NAMES — `-184` cl.2 and
-    // the same rule `handlers.ts` follows for the appeal-reversal disclosure. Writing a live public
+    // the same rule `handlers.ts` follows for the appeal-reversal disclosure (removed by Story 6.39c). Writing a live public
     // ADDRESS into the durable audit chain would both leak it and make the record unjoinable to
     // every other audit line, which all key on `P-YYYY-MM-###`.
     .returning({

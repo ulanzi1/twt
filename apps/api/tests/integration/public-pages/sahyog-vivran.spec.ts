@@ -1698,6 +1698,9 @@ describe.skipIf(!hasDatabase)('public Sahyog Vivran route (:5433)', { timeout: 3
           expect(res.statusCode).toBe(200);
           const lines = await t.pool.query(`SELECT 1 FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE '%appeal_reversal%'`, [pariwarId]);
           expect(lines.rowCount).toBe(0);
+          // Non-vacuity: the won drive really carries a won appeal, and the other really does not.
+          const reversed = await t.pool.query(`SELECT 1 FROM events_log WHERE pariwar_id = $1 AND event_type = 'claim.reversed'`, [pariwarId]);
+          expect(reversed.rowCount).toBe(appeal ? 1 : 0);
           const { drive } = res.json() as { drive: Record<string, unknown> };
           // The two facts that name the drive differ by construction; everything else must be equal.
           expect(res.body).not.toMatch(/appeal|revers|disposition/i);
@@ -1939,11 +1942,6 @@ describe.skipIf(!hasDatabase)('public Sahyog Vivran route (:5433)', { timeout: 3
         // The whole answer is the same, ⛔ only the names. (Until Story 6.39c this read the Pariwar id off the audit line about a won appeal; the page
         // says nothing about an appeal any more (AC13; `2026-12-26-656` item 11), so there is ⛔ line to read.)
         expect(upper.json()).toEqual(lower.json());
-        const { rows } = await t.pool.query(
-          `SELECT resource_locator FROM audit_log_entries WHERE action LIKE '%appeal_reversal%' AND resource_locator ILIKE $1`,
-          [`%${pariwarId}%`],
-        );
-        expect(rows).toEqual([]);
       } finally {
         await teardown(t);
       }

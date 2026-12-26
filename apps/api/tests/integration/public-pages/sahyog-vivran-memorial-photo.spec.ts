@@ -223,8 +223,9 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the memorial photo route (live D
     expect((await t.app.inject({ method: 'GET', url: `${PHOTO(w, token)}?v=2` })).statusCode).toBe(400);
   });
 
-  // Story 6.39c (AC13; `2026-12-26-656` item 11): the PAGE wrote one until the public appeal block was removed; now neither does.
-  it('⭐ Trap 19 — neither the photo route nor the page writes an appeal-reversal audit line, even on a drive whose claim won an appeal', async () => {
+  // ⚠ Trap 19: an audit line takes a GLOBAL advisory lock, so this anonymous route writes ⛔ NONE — whatever its action name.
+  // ⛔ Not seen here: a write not awaited before the response, and a decrypt's KMS line (the test app wires no KMS audit hook).
+  it('⭐ Trap 19 — the photo route adds ⛔ no line to this Pariwar’s audit log or the auth sink, even on a drive whose claim won an appeal', async () => {
     const png = await sharp({ create: { width: 40, height: 50, channels: 3, background: { r: 1, g: 2, b: 3 } } }).png().toBuffer();
     const { w, token } = await approvedWith({ bytes: png, contentType: 'image/png', filename: 'r.png' });
     await rows(
@@ -233,14 +234,15 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the memorial photo route (live D
        VALUES ($1, 'claim.reversed', $2::jsonb, 7, $3, now() - interval '5 days')`,
       [w.claimCaseId, JSON.stringify({ reversed_at_stage: 2, disposition_category: 'procedural_correction' }), w.pariwarId],
     );
-    const count = async () =>
-      Number(
-        (await rows<{ n: string }>(t, `SELECT count(*)::text AS n FROM audit_log_entries WHERE pariwar_id = $1 AND action = 'public_pages.sahyog_vivran.appeal_reversal_disclosed'`, [w.pariwarId]))[0]!.n,
-      );
-    const before = await count();
-    expect((await t.app.inject({ method: 'GET', url: PAGE(w, token) })).statusCode).toBe(200);
+    const written = async () => [
+      Number((await rows<{ n: string }>(t, 'SELECT count(*)::text AS n FROM audit_log_entries WHERE pariwar_id = $1', [w.pariwarId]))[0]!.n),
+      (t.deps.auditSink as unknown as { events: readonly unknown[] }).events.length,
+    ];
+    // The control: the fixture's own acts wrote lines, so a count of them can move.
+    expect((await written())[0]).toBeGreaterThan(0);
+    const before = await written();
     expect((await t.app.inject({ method: 'GET', url: PHOTO(w, token) })).statusCode).toBe(200);
-    expect(await count()).toBe(before);
+    expect(await written()).toEqual(before);
   });
 
   it('⭐ `-160` cl.4(e) — the Pariwar PUBLICATION KILL SWITCH off ⇒ the photo is the SAME empty 404 as an unknown token (and it was a 200 a moment before)', async () => {

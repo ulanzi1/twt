@@ -673,7 +673,7 @@ describe.skipIf(!hasDatabase)('⭐⭐ 11b.17 — the member drive DETAIL, live',
 
     const line = written[0]!;
     // ⭐ ATTRIBUTED — ⚠⛔ a **NAMED DEPARTURE** from the anonymous public precedent
-    // (`writeAppealReversalDisclosureAudit` writes `actorId: null` and says *"⛔ do not widen this to
+    // (`writeAppealReversalDisclosureAudit` (removed by Story 6.39c) writes `actorId: null` and says *"⛔ do not widen this to
     // log every request"*). ⛔ Both axes are argued at AC5, ⛔ not claimed as inheritance.
     expect(line.actorId).toBe(f.requester);
     expect(line.pariwarId).toBe(f.pariwarId);

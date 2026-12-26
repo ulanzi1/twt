@@ -86,10 +86,9 @@ export * from './delivered-total.js';
 export * from './sahyog-totals.js';
 // Story 11b.3 (Task 2 + Task 5) — the PER-CLAIM Sahyog Vivran read: ONE drive resolved as of ONE
 // instant, on a WIDER visible-drive predicate than the index's (`live` + `closed` + `settled`,
-// D4(b)). (The appeal lineage it also
-// derived is REMOVED — Story 6.39c AC13, `2026-12-26-656` item 11.) Transport-free, audit-free and — unlike the
-// index — with ⛔ NOTHING to decrypt: it returns ⛔ no name, ⛔ no ciphertext and ⛔ no member,
-// claim or pool identifier. ⛔ It decides a RENDER, never a BENEFIT.
+// D4(b)). (The appeal lineage it also derived is REMOVED — Story 6.39c AC13, `2026-12-26-656` item 11.)
+// Transport-free and audit-free. It returns ⛔ no member, claim or pool identifier; its one Tier-1 read is the nominee bank block's ciphertext
+// (Story 11b.3a), which the API decrypts. ⛔ It decides a RENDER, never a BENEFIT.
 export * from './sahyog-vivran-read.js';
 // Story 11b.15 (Task 2) — the MEMBER'S DRIVE LIST read: one bounded, paginated page of every drive
 // in the member's OWN Pariwar at `live` + `closed` + `settled`, resolved in ONE set-based query.

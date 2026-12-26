@@ -391,7 +391,7 @@ export function createMemberPoolHandlers(deps: AppDeps) {
      * 200 with absent keys ([[feedback_trace_reachability_before_escalating]]).
      *
      * ⭐⭐ **AC5 — EXACTLY ONE AUDIT LINE, PER DETAIL OPEN. ⛔ NOT ONE PER COORDINATE READ.**
-     * ⚠⛔ **A NAMED DEPARTURE from the anonymous public precedent** (`writeAppealReversalDisclosureAudit`
+     * ⚠⛔ **A NAMED DEPARTURE from the anonymous public precedent** (`writeAppealReversalDisclosureAudit` (removed by Story 6.39c)
      * writes `actorId: null` and says *"⛔ Do not widen this to log every request"*): this line is
      * **ATTRIBUTED** and it is on a **HIGH-VOLUME** browsing path, and both are argued at AC5 rather
      * than claimed as inheritance. ⭐ It names the member, the drive (by its **CANONICAL IDENTIFIER**
@@ -899,7 +899,7 @@ async function resolveDriveDetail(
   // ⛔ **NOT one per coordinate read** — AC4 renders FIVE coordinates × TWO accounts = TEN of those,
   // and a per-coordinate rule would take the deployment-wide advisory lock ten times on the ordinary
   // browsing path (≈17 lines per open instead of ≈8). ⭐ ONE line, ONE open.
-  // ⚠⛔ **A NAMED DEPARTURE** from `writeAppealReversalDisclosureAudit`'s anonymous posture — see the
+  // ⚠⛔ **A NAMED DEPARTURE** from `writeAppealReversalDisclosureAudit` (removed by Story 6.39c)'s anonymous posture — see the
   // handler's doc-block; this is ATTRIBUTED and HIGH-VOLUME, and both halves are argued rather than
   // inherited.
   // ⛔⛔ **THE CONTEXT NAMES THE CANONICAL IDENTIFIER, ⛔ NEVER THE PUBLIC TOKEN** — a token in the
@@ -920,7 +920,7 @@ async function resolveDriveDetail(
   // ⚠ The file already stated the mechanism 100 lines above the new sink entry — *"THE LINE IS A
   // COUNTER, ⛔ NOT A FORENSIC RECORD … ⛔ Never describe this event as carrying the query context"*
   // (`audit-sink.ts`) — ⭐ the claim, ⛔ not the sink, was the thing that was wrong.
-  // ⭐ `writeAppealReversalDisclosureAudit` (`public-pages/handlers.ts`) is the precedent AC5 itself
+  // ⭐ `writeAppealReversalDisclosureAudit` (removed by Story 6.39c) (`public-pages/handlers.ts`) is the precedent AC5 itself
   // names, and IT uses a real locator; this line adopts the same half it had dropped.
   //
   // ⛔⛔ **LOWERCASED DELIBERATELY, ⛔ NOT COSMETICALLY.** `RESOURCE_LOCATOR_PATTERN` is

@@ -168,7 +168,7 @@ export type AuthAuditEventType =
   // deployment-wide `pg_advisory_xact_lock(AUDIT_CHAIN_LOCK_KEY)` by ten on the ORDINARY browsing path.
   //
   // ⚠⛔⛔ **A NAMED DEPARTURE, ⛔ NOT INHERITED POSTURE.** The nearest precedent —
-  // `writeAppealReversalDisclosureAudit` (`public-pages/handlers.ts`) — writes `actorId: null,
+  // `writeAppealReversalDisclosureAudit` (removed by Story 6.39c) (`public-pages/handlers.ts`) — writes `actorId: null,
   // actorRole: null` (*"the caller is an anonymous visitor"*) and its own doc-block says *"⛔ Do not
   // widen this to log every request."* ⇒ this line departs on BOTH axes (ATTRIBUTED, and
   // HIGH-VOLUME) and the departure is argued at the story's AC5 rather than claimed as inheritance.

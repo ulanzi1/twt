@@ -64,16 +64,13 @@ export interface FinancialTruthFinding {
  *     `reconciliation.*` event, deliberately OFF the 8.10 `contribution.*` fence, so ⛔ never try to
  *     select or exclude these two by prefix.
  *   · `pool.closed` / `pool.settled` — AC3's SETTLEMENT-STATE source, the pool's own lifecycle stream.
- *   · `claim.reversed` — Story 6.16's PUBLISH SIGNAL, derived at render time (D12(a)). ⚠ It carries
- *     ⛔ NO financial content at all: `reversed_at_stage` + a bounded NON-PII `disposition_category`.
- *     It is allowed here because the read joins it, ⛔ not because it bears on money.
+ *   · ⛔ `claim.reversed` — REMOVED by Story 6.39c (AC13; `2026-12-26-656` item 11): the public read no longer looks at it, so a read that does is refused.
  */
 export const ALLOWED_EVENT_TYPES: readonly string[] = [
   'contribution.confirmed',
   'reconciliation.confirmation-reversed',
   'pool.closed',
   'pool.settled',
-  'claim.reversed',
 ];
 
 /**

@@ -778,8 +778,8 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
       // ⭐ ONE INSTANT FOR THE WHOLE REQUEST, ⛔ never `new Date()` per read — the same rule the two
       // handlers above state at length. Here it binds the as-of reads inside the domain accessor:
       // the drive's close instant and the confirmed-contribution count.
-      // A second clock would let a confirmation land between them so the page
-      // described different instants. From `deps.clock()` so tests can pin it.
+      // A second clock would let a confirmation land between them, so the parts of the page
+      // would describe different instants. From `deps.clock()` so tests can pin it.
       const now = deps.clock();
 
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
@@ -1383,7 +1383,7 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
      * ⭐⭐ STORY 11b.4a — THE FAMILY MEMORIAL'S PHOTO (MP4 / MP5; `-391` item 2). Its OWN route, so a take-down, the switch and the
      * kill switch reach the photo on every uncached request (⛔ never a signed URL embedded in an edge-cached page — it would outlive them —
      * Trap 2).
-     * ⚠⛔ **⛔ NEVER THE PAGE HANDLER'S FLOW (Trap 19):** ⛔ no contributor read and ⛔ an audit line per request (a global
+     * ⚠⛔ **⛔ NEVER THE PAGE HANDLER'S FLOW (Trap 19):** ⛔ no contributor read and ⛔ no audit line per request (it takes a global
      * advisory lock). It resolves token → pool through the NARROW domain read
      * (`readPublicMemorialPhotoTarget` — the page's own `SAHYOG_VIVRAN_VISIBLE_POOL_STATES`, imported), under the SAME kill
      * switch, and checks erasure WITHOUT a decrypt (`members.state = 'anonymized'` — every erasure path projects it).

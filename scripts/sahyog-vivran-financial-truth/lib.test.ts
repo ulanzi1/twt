@@ -36,6 +36,11 @@ describe('rule (1) — the canonical event surface', () => {
     expect(findings[0]!.detail).toContain('contribution.utr-attested');
   });
 
+  it('⛔ FAILS on a planted `claim.reversed` read — the public page says nothing about an appeal (Story 6.39c)', () => {
+    const findings = scanFinancialTruth('read.ts', `const t = 'claim.reversed';`, DOMAIN);
+    expect(findings.map((f) => f.rule)).toEqual(['event_surface']);
+  });
+
   it('⛔ FAILS on a planted `contribution.reconciliation-mismatch` read', () => {
     const findings = scanFinancialTruth(
       'read.ts',

@@ -1,12 +1,10 @@
 // The PER-CLAIM SAHYOG VIVRAN read — Story 11b.3 (Task 2 + Task 5; AC1, AC3, AC5).
 //
 // ONE drive's own page, bounded by ONE `now` parameter: its public identity, its district, its
-// close/settle instant, its CONFIRMED contribution count, its Pool-Reality-#2 outcome, and — when
-// the claim reached this drive BY APPEAL — the non-PII reversal lineage.
-// ⚠ THE SHARED `now` IS A BOUND, ⛔ NOT A SNAPSHOT: the drive read and the appeal-reversal read
-// (below) are two separate round trips, not one transaction — a write landing between them is
-// visible to the second query without having been reflected in the first. What `now` guarantees is
-// only that NEITHER query considers anything that occurred after it (review finding).
+// close/settle instant, its CONFIRMED contribution count and its Pool-Reality-#2 outcome. ⛔ Nothing about how the claim was approved
+// (Story 6.39c AC13; `2026-12-26-656` item 11).
+// ⚠ THE SHARED `now` IS A BOUND, ⛔ NOT A SNAPSHOT: the reads are separate round trips, not one transaction — a write landing between
+// two of them is visible to the later one only. What `now` guarantees is that ⛔ none considers anything that occurred after it.
 //
 // ── ⚠⭐ AMENDED BY STORY 11b.3a — THIS READ NOW SELECTS TIER-1 CIPHERTEXT ────────────
 // ⛔⛔ THE PARAGRAPH BELOW USED TO SAY *"it selects no Tier-1 column at all"* and *"there is nothing
@@ -408,9 +406,8 @@ export interface ReadSahyogVivranOptions {
  * `domain-accessor-invariants` gate clamps every DYNAMIC limit, and there is none here: this read is
  * single-row by its unique key ([[project_domain_limit_clamp_and_savepoint_retry]]).
  *
- * ⚠ ONE `now` FEEDS EVERY TIME-BOUNDED FRAGMENT,  A second clock
- * would let a confirmation land between the two queries so the page and its lineage described
- * different instants.
+ * ⚠ ONE `now` FEEDS EVERY TIME-BOUNDED FRAGMENT. A second clock would let a confirmation land between two of them, so the parts of
+ * one page would describe different instants.
  *
  * ⚠ THE JOIN TO `claims` IS PART OF THE PREDICATE and it is the SUBJECT FACT, ⛔ not a convenience.
  * ⛔ An INNER join on purpose: a pool with no claim has no subject and no drive to publish.
@@ -450,7 +447,7 @@ export async function readPublicSahyogVivran(
       poolCanonicalIdentifier: pools.poolCanonicalIdentifier,
       currentState: pools.currentState,
       fixedAmount: pools.fixedAmount,
-      // ⚠ INTERNAL ONLY — the stream key for the appeal read below. ⛔ It is never returned and
+      // ⚠ INTERNAL ONLY — the claim key for the nominee bank read below. ⛔ It is never returned and
       // ⛔ never serialized: a per-entity claim identifier on a public wire is an enumeration
       // primitive in its own right (11a.3, control 5).
       claimCaseId: pools.claimCaseId,

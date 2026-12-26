@@ -1019,7 +1019,7 @@ jobs:
     # load-bearing commitment. TS-AST scan of the Sahyog Vivran read path (domain read + wire DTO +
     # the public-pages API boundary + the SSR client and its pure render module). Three rules: the
     # event-type surface is exactly [contribution.confirmed, reconciliation.confirmation-reversed,
-    # pool.closed, pool.settled, claim.reversed]; no attestation-derived accessor is imported; and no
+    # pool.closed, pool.settled]; no attestation-derived accessor is imported; and no
     # amount operand appears on the RENDER path (D1(c): re-deriving confirmedCount x fixedAmount
     # locally is REFUSED, the amount lands at 11b.3b behind the @twt/ui fence). AST, not a line scan,
     # so the files may NAME the prohibited types in comments in order to forbid them. As 11b.3a and

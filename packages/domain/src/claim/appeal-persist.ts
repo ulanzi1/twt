@@ -266,7 +266,8 @@ async function insertDecisionRow(
   return rows[0]!;
 }
 
-/** Emit the `claim.reversed` publish-hook event (D-A) in the SAME tx as the reviewed(reversed) transition —
+/** Since Story 6.39c (2026-12-26) no public page reads this event; it stays as a record.
+ *  Emit the `claim.reversed` publish-hook event (D-A) in the SAME tx as the reviewed(reversed) transition —
  *  identity at `reversed`, non-PII (audit shape + reversed_at_stage + disposition_category ONLY). */
 async function emitReversedHook(
   client: pg.PoolClient,

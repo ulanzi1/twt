@@ -483,7 +483,7 @@ export const EVENT_TYPE_REGISTRY = {
   'claim.reversed': {
     type: 'claim.reversed',
     description:
-      'Appeal reversal → the Sahyog Vivran publish hook (Story 6.16, D-A — the 31st claim event). Identity annotation appended in the same tx as an appeal_stageN_reviewed(reversed) transition; the SOLE subscription point Epic 11b routes to the Sahyog Vivran publication queue. Carries reversed_at_stage + a NON-PII disposition_category tag; changes no state, does NOT unfreeze the account.',
+      'Appeal reversal → the Sahyog Vivran publish hook (Story 6.16, D-A — the 31st claim event). Identity annotation appended in the same tx as an appeal_stageN_reviewed(reversed) transition; designed as the SOLE subscription point for Epic 11b. Carries reversed_at_stage + a NON-PII disposition_category tag; changes no state, does NOT unfreeze the account. 2026-12-26 (Story 6.39c AC13): no public page reads it any more; it stays as a record.',
     schema: claim.ClaimReversedPayloadSchema,
   },
   'claim.settled': {

@@ -970,7 +970,7 @@ export const ClaimLapseExceptionDecidedPayloadSchema = requireIdentityTransition
 // adds the 30th — `claim.concealment_assessed` (D-E), an IDENTITY annotation whose reducer is a no-op.
 // Story 6.16 adds the 31st — `claim.reversed` (D-A), the Sahyog Vivran PUBLISH HOOK: an IDENTITY annotation
 // appended in the SAME tx as an `appeal_stageN_reviewed(reversed)` transition, valid ONLY at `reversed`, the
-// SOLE subscription point Epic 11b consumes. It carries `reversed_at_stage` + a NON-PII `disposition_category`
+// SOLE subscription point Epic 11b consumes. ⚠ Since Story 6.39c (2026-12-26) no public page reads it; it stays as a record. It carries `reversed_at_stage` + a NON-PII `disposition_category`
 // tag; it changes no state and does NOT unfreeze the account. Story 6.18 adds the 32nd —
 // `claim.nominee_name_checked` (AC3), an IDENTITY annotation recording the District Admin's per-account
 // verdict on the nominee name (`2026-09-19-226` cl.3/cl.5). The AC4 approval gates READ it; the reducer

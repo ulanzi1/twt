@@ -11,8 +11,8 @@
 Three rules, over the files that are the Sahyog Vivran read path today (`check.ts` `SCAN_FILES`), plus one refusal:
 
 1. **Event surface.** Every event-type-shaped string literal must be on `ALLOWED_EVENT_TYPES`:
-   `contribution.confirmed` · `reconciliation.confirmation-reversed` · `pool.closed` · `pool.settled`
-   · `claim.reversed`.
+   `contribution.confirmed` · `reconciliation.confirmation-reversed` · `pool.closed` · `pool.settled`.
+   (`claim.reversed` was removed by Story 6.39c: the public page says nothing about an appeal.)
    It is an **allowlist**, not a deny-list — AC3's list of prohibited framings is explicitly
    open-ended (*"any aggregate mixing confirmed and unconfirmed counts"*), so a deny-list would only
    ever catch the sources somebody already thought of.

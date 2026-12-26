@@ -354,6 +354,7 @@ describe('a reload, a closed claim and focus (code review)', () => {
     decideLapseException.mockRejectedValue(refusedWith('lapse_exception.not_waiting'));
     await openCase();
     fillAllowed();
+    screen.getByTestId('lapse-reasons').focus(); // the panel focused its heading on open: move off it, or the check below cannot fail
     click('lapse-submit');
     expect((await screen.findByTestId('lapse-case-load-error')).textContent).toBe(t.errors['lapse_exception.not_found']);
     expect(screen.queryByTestId('lapse-case-member')).toBeNull();

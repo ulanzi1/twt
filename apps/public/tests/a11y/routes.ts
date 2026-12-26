@@ -1000,8 +1000,6 @@ const SAHYOG_VIVRAN: A11yCase[] = [
     status: 200,
     consumes: 'vivran',
     reached: async (p) => {
-      // ⭐ Story 6.39c (AC13; `2026-12-26-656` item 11) — ⛔ nothing about how the claim was approved.
-      await hasNo(p, '[data-field^="appeal_"]');
       // two nominee groups, one of them unnamed (a failed decrypt) — it keeps its group, ⛔ its name row
       await has(p, 'section[aria-label] > section[role="group"]', 2);
       await has(p, 'section[aria-label] > section[role="group"] [data-field="nominee_account_holder_name"]', 1);

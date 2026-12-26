@@ -1,3 +1,4 @@
+# last_updated: 2026-12-26ag (STORY 7.12 - LANDED on main by fast-forward: PR #422, 3d99e8544..17df321b8, 25 commits; PR run 51913441310 and main run 51916590722 52/52; row review -> done; AI-11b-2 done; Row 41 (f) MET. Row 81 stays open (deployment, staff upload screen incl. set-aside, journey walk, found-alive ruling). code-escrow-mirror red as on the earlier pushes.)
 # last_updated: 2026-12-26ae (STORY 7.12 - REBASED onto main 3d99e8544 (BigDev, "rebase it"): 24 commits, identical changes, no conflicts; SHA map in the story. Branch pushed; row stays review.)
 # last_updated: 2026-12-26ad (STORY 7.12 - BigDev: Row 81 (b) widened by a dated line: staff must also be able to set aside a statement that keeps failing, before the first real drive; row 7-14 builds it; no code.)
 # last_updated: 2026-12-26ac (STORY 7.12 - BigDev: a statement that keeps failing can be SET ASIDE by a person, built in row 7-14 (`-652` third dated line); 7-14's scope widened; no code; 7.12's row unchanged at review.)
@@ -23469,7 +23470,8 @@ development_status:
   # 2026-12-26: code review round 1, P1-P5 FIXED (v2.3, 7b5999e7b): in-progress -> review. Not landed.
   # 2026-12-26: W1, F1, F2 and W3 FIXED too (v2.4, 6da913284; `-652` dated line). Only W2 deferred. Next: code review round 2.
   # 2026-12-26: code review round 2 — 5 questions answered (`-652` second dated line), 15 patches applied, fix diff reviewed. Not landed.
-  7-12-pool-open-close-and-settle-producers: review
+  # 2026-12-26: LANDED (PR #422, 17df321b8; CI 52/52 on the PR tip and on main): review -> done.
+  7-12-pool-open-close-and-settle-producers: done
   # 2026-12-26: three rows added by `2026-12-26-652` (stops found while tracing 7-12).
   # A member who paid late on Day 15 cannot enter the UTR once the drive closes. First task: reproduce pay.tsx sending an old UTR to another live drive.
   # 2026-12-26 (7.12 review round 2): also covers telling a member whose payment number matches no statement line.
@@ -24608,7 +24610,7 @@ action_items:
   - epic: 11b
     action: "AI-11b-2: Story 7-12: open, close and settle pools in production, with its launch-gate row"
     owner: "Winston / BigDev"
-    status: in-progress
+    status: done
   - epic: 11b
     action: "AI-11b-3: Story 11b-24: refuse stale changes to the contribution amount and bank masking; make the stored audit ids real"
     owner: "Amelia"

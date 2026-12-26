@@ -814,6 +814,7 @@
 > **Appended 2026-10-28 by Story 6.32 (Task 0.4) under [Decision 2026-10-28-413](../../.decision-log.md#decision-2026-10-28-413)**
 > IQ11 (the next free row — the roster's highest on `main` is 41). Like Rows 17–41 the row has no architecture source line; it cites the decision
 > that created it. It blocks no build and no merge — nothing is in production ([[project_not_in_production_merge_is_not_golive]]).
+  - ⭐ *Annotated 2026-12-26 (Story 7.12 LANDED) under [Decision 2026-12-26-652](../../.decision-log.md#decision-2026-12-26-652):* **(f) is MET** — row `7-12-pool-open-close-and-settle-producers` is **`done`**, landed on `main` by fast-forward (PR #422, `3d99e8544..17df321b8`; `ci.yml` 52 / 52 on the PR tip, run 51913441310, and 52 / 52 on `main`'s own run 51916590722). Production code now closes a pool. That the sweeps really RUN in production is Row 81 (a)'s. This row stays `open` on its other criteria.
 
 ### Row 42 — `ground-inspection-family-answers-live`
 

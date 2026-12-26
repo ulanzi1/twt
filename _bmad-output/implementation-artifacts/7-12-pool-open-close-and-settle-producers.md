@@ -4,7 +4,7 @@ baseline_commit: 492dbdba7
 
 # Story 7.12: Pools open, close and settle in production `[SUBSTRATE / CORRECTIVE]`
 
-Status: review
+Status: done
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 7-12 at a4e6ae200 (= origin/main), worktree
@@ -807,4 +807,5 @@ with identical changes and no conflicts (`git range-diff`). Every SHA cited abov
 | 2026-12-26 | v2.2 | Code review round 1: 0 decisions, 5 patches left as action items by BigDev option 2, 3 pre-existing deferrals, 0 dismissed. P1-P5 remain unchecked; 0 implementation fixes. 372 focused tests passed; the settlement/reversal and duplicate-UTR races reproduced against PostgreSQL. Story and sprint row review -> in-progress. Records only; not pushed. |
 | 2026-12-26 | v2.3 | Addressed code review findings: 5 items resolved (P1-P5, `7b5999e7b`); 15 mutations run, all RED; every `ci:local` job green, run in parts. W1-W3 still deferred; `7.12-F1` and `7.12-F2` recorded. Row in-progress -> review. Not pushed. |
 | 2026-12-26 | v2.5 | Code review round 2 over the whole branch: 5 questions answered by BigDev (all as recommended; `-652` second dated line), 15 patches applied (`7aedcab22`), the fix diff reviewed twice until only Low items remained; 3 older items deferred, plus `7.12-CR2-W4`. Row stays `review`. Not pushed. |
+| 2026-12-26 | v2.6 | LANDED on `main` by fast-forward (PR #422, `3d99e8544..17df321b8`): `ci.yml` 52 / 52 on the PR tip and on `main`'s own run 51916590722. Row `review` -> `done`; roster Row 41 (f) MET. The "Not pushed" notes above are of their own dates. |
 | 2026-12-26 | v2.4 | W1, F1, F2 and W3 fixed (`6da913284`; decision `-652`, dated line); 11 mutations run, all RED; every `ci:local` job green, run in parts, one unit timeout re-run. Only W2 stays deferred. Row stays `review`. Not pushed. |

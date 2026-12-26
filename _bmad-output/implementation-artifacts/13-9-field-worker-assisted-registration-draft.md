@@ -1,5 +1,5 @@
 ---
-baseline_commit: 7ed130ad4
+baseline_commit: e34e308eb
 ---
 
 <!--
@@ -9,21 +9,25 @@ v1.0 - created 2026-12-25 by bmad-create-story, on branch `story/13-9-field-work
 v1.1 - 2026-12-25, `bmad-create-story validate 13.9`: three fresh-context read-only verifiers (server; governance; apps) plus the author's own
 pass; BigDev: "all". The branch was moved forward to `origin/main` `7ed130ad4` first (Story 3.20 landed DURING the pass).
 
-TWO FACTS, KEPT APART: (1) the pin `7ed130ad4` is an ancestor of HEAD (durable); (2) the code claims below were read at `59edbdc04` on
-2026-12-25 and the 3.20 surfaces re-read at `7ed130ad4` (perishable - re-check each F by FUNCTION at Task 0.1 after
-`git diff --name-only 7ed130ad4..origin/main -- packages apps scripts`).
+v1.2 - 2026-12-26, `bmad-create-story 13.9` run again: the file already existed, so it was REFRESHED, not rewritten. Rebased onto `origin/main`
+`e34e308eb` (158 commits: 6.22f, 13.7, 3.17a, 7.12). See "Re-check at e34e308eb". No QE or PQ was answered in between.
+
+TWO FACTS, KEPT APART: (1) the pin `e34e308eb` is an ancestor of HEAD (durable); (2) the code claims below were read at `59edbdc04` on
+2026-12-25 and the 3.20 surfaces at `7ed130ad4`; at `e34e308eb` only the files that had CHANGED were re-read (perishable - re-check each F by
+FUNCTION at Task 0.1 after `git diff --name-only e34e308eb..origin/main -- packages apps scripts`).
 
 ADDRESSING RULE: never cite a line number into `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` or the roster. Decisions by id
 and item, deferred work by item id, the ledger by row key, the roster by row and leg. Code is cited by function; a `:line` is a hint.
 
-NUMBER FLOORS (2026-12-25, over every local branch, remote ref AND the uncommitted files of every worktree - re-take before each commit;
-the later lander renumbers):
-- decision >= `-640` (`-636` on main; up to `-639` on 6-22f, unmerged)
-- migration >= `0250` (`0248` on main; `0249` COMMITTED on 6-22f)
-- roster row >= 78 (77 is Story 3.20's, claimed in its story text, not yet appended at the pin)
-- `PERMISSION_CATALOG_VERSION` 77 on main, 78 on 6-22f: this story's is >= 79 if 6-22f lands first
+NUMBER FLOORS (2026-12-26, over every local branch, remote ref AND the files of every worktree - re-take before each commit; the later
+lander renumbers):
+- decision >= `-659` (`-652` on main; `-653` on 13-7a, `-654`..`-657` on 6-39c, `-658` on 6-22c, all unmerged)
+- migration >= `0257` (`0252` on main; up to `0256` on 6-22c)
+- roster row 78: RESERVED for this story by the text of Row 79 on main; 79 and 81 are taken, 80 is 6.22c's
+- `PERMISSION_CATALOG_VERSION` 78 on main, 79 on 6-22c: this story's is >= 80 if 6-22c lands first
+- ADR >= `0053` (`0052` is the last)
 - DLT templates 27 (hi) / 28 (en); 26 is the last on every ref
-- ledger letter `2026-12-25t` or later (`r` and `s` are this story's)
+- ledger letter `2026-12-26aj` or later (`ai` is this story's; `ah` is 7-14's)
 -->
 
 # Story 13.9: A Field Worker Starts a Registration; the Person Reviews and Submits It `[SURFACE]`
@@ -166,6 +170,24 @@ filled-in screen "Please check it". It is a rulebook, not a spec.
 | WHICH District Admin is told, and who when there is none | Panel - to whom | PQ7 |
 | The words of the text and screens | BigDev; Hindi read by BigDev first | Task 0.2 |
 | Data-processor contract, storage basis, erasing a draft | Counsel | Row 78 legs |
+
+## Re-check at `e34e308eb` (v1.2, 2026-12-26)
+
+The files this story touches were compared `7ed130ad4..e34e308eb`, and the diffs of those that changed were read (not the whole files). Facts about
+unchanged files were not re-read. **No fact fell.** The rulings on main since the old pin say nothing about drafts; their one mention of a field worker
+is that `-650` does not cover a worker's own code message. What moved:
+
+- **Home (3.17a, 13.7).** `JoiningFeeHomeCard` now asks `useFeeHomeCards`; card (b), "Continue joining", is unchanged, and so is AC6. New:
+  `InviteTeachersEntry` WATCHES the next-step answer through `useJoiningNextStepAnswer` (`enabled: false`). The card is the one active reader of
+  that query: the draft check on Home must use its OWN key and must not become a second reader.
+- **Account changes (13.7).** `session-context.tsx` has FOUR clear sites (sign-in, sign-out, two refresh handlers). `clearInviteLinkCache` and
+  `invite-link-cache.ts` (its own file, `gcTime: 0`, keyed per account) are the closest precedent for the person's draft query (AC17).
+- **Paying (3.17a).** `enterLockIn` itself did not change and still has two callers (F32). It returns "entered" from THREE places (already
+  entered, the normal end, the lost-race backstop): see AC11.
+- **Erasure, censor list, catalog, audit union, `boot.ts`, `server.ts`, `emit-openapi.ts` (6.22f, 13.7, 3.17a, 7.12).** Additions, or prose, in the places
+  this story edits; same shapes.
+- **Active branches that touch the same files:** 13-7a (`(tabs)/index.tsx`, the invite entry) and 6-22c (`anonymize.ts`, `permissions.ts`,
+  `roles.ts`, `censor-keys.ts`). Expect rebase conflicts there, not design ones.
 
 ## Facts verified for this row (F) - at `59edbdc04`, 2026-12-25; the 3.20 surfaces at `7ed130ad4`
 
@@ -480,7 +502,8 @@ route** (DigiLocker or typing): that act, on the server, is the trigger; nothing
 **AC11 - Submit.** When joining is submitted (BOTH callers of `enterLockIn`: Submit, and a payer's Confirm), the same transaction deletes the draft
 found by the member's own stored blind index, **decided or not**, and marks unadopted photos for deletion. The worker then sees only the people list's
 progress. The clean-up runs inside a SAVEPOINT: if it fails it is rolled back alone, Submit still commits, and the hourly job (AC12) deletes the draft at
-the latest on day 30. Tested by making the clean-up throw. A person can reach Submit with the draft UNDECIDED (AC6's read failed every time), so
+the latest on day 30. Tested by making the clean-up throw. It runs on every path of `enterLockIn` that answers "entered", so a repeated Submit
+also clears a draft an earlier failure left behind. A person can reach Submit with the draft UNDECIDED (AC6's read failed every time), so
 "the draft is accepted" is not what stops the worker: AC3's check on the member's state is.
 
 **AC12 - Deletion after 30 days.** An hourly job deletes every draft past `expires_at`, whatever its state, and its photos: row deleted and photos
@@ -546,7 +569,7 @@ and finds neither.
 
 ### Part 1 - everything except photos
 
-- [ ] **Task 1 - Schema (AC1, 5, 13, 16; I7, I8, I10).** Migration >= `0250`:
+- [ ] **Task 1 - Schema (AC1, 5, 13, 16; I7, I8, I10).** Migration >= `0257` (re-take the floor):
   - [ ] `registration_drafts`: `draft_id` PK, `pariwar_id`, `field_worker_id` (composite FK), `mobile_ciphertext`, `mobile_blind_index` (the
     member index - F22), `person_name_ciphertext`, `details_ciphertext`, `workplace_ciphertext`, `designation_ciphertext`,
     `nominees_ciphertext`, `started_at`, `expires_at`, `accepted_at`, `accepted_member_id` (pair CHECK), `stopped_at` (CHECK: name and contents all
@@ -595,7 +618,8 @@ and finds neither.
   before its step mapping. After Continue, and after "This wasn't me", go to the step `getJoiningNextStep` names. It is NOT a wizard step and not a `MEMBER_JOINING_NEXT_STEPS` value. Prefill props on `WorkplacePicker`, the
   designation step, `NomineeForm`, typed identity AND `IdentityDocumentsFlow`'s details; the "This wasn't me" line in `(signup)/_layout` and on the Home card
   (AC8); the cache clear at
-  every account-change site (AC17). It shows no "Step N of M" line, on purpose.
+  all FOUR account-change sites, from a cache file of its own on the `invite-link-cache.ts` pattern (AC17); the Home check on its own query key,
+  never a second reader of the next-step query. It shows no "Step N of M" line, on purpose.
 - [ ] **Task 9 - Admin (AC13).** The kind's text in `derive.ts` and `i18n-en.ts`; `NoticeList` gains **View worker** for this kind, mounting `WorkerDetail` in
   place. Email: subject and body in `packages/i18n/locales/{en,hi}/field_worker.json`, the link UNCHANGED (F27).
 - [ ] **Task 9a - The pinned lists.** Each goes red, or silently misses the new code, unless changed in the same commit as its cause:
@@ -608,6 +632,7 @@ and finds neither.
   - `microcopy.yaml`: mobile screens are listed one by one; a new screen is unscanned until added.
   - `field-worker-identity-query-path.test.ts`: its domain directories are a hand list; add `registration-draft/`.
   - `fee-status-cache-clear.test.ts` and `identity-check-notice-copy.test.ts`: they pin the order and count of the cache clears.
+    Seed a draft for member A in the first, as 13.7 did for the invite link, and expect it gone at all four sites.
   - `identity-documents-consent-pin.test.ts` (Part 2): new consent words need a new consent version.
   - `permissions.test.ts`, `roles.test.ts` (the exact worker bundle).
 
@@ -719,6 +744,8 @@ and finds neither.
   before and after the text is claimed, then start again (one text, one day 30); Stop between the claim and the sweep's
   re-read, then start again (the person IS texted once); a save on a stopped draft is 404; a repeat start at the cap; no name in any `idempotency_keys.result`; `expires_at`
   unmoved by edits.
+- **Fixtures write through the real writer:** a new encryption class is written by one module and read by two others. A test that encrypts its own
+  fixture passes while production cannot decrypt (Epic 11b retrospective, AI-11b-1: the nominee name never showed on two lists).
 - **Fences:** a schema test that the worker response has no content key; a source scan for health terms in draft and worker files; the
   attribution one-writer test unedited; `identity-documents-fence`, `number-role-order`, `login-wall`, `field-worker-identity-query-path`
   updated by name.
@@ -736,6 +763,8 @@ and finds neither.
 - **13.3b / 13.3c:** the switch must clear the phone's copy when it goes off; a refusal placed before the audit wrapper writes no false audit line.
 - **13.1b:** an `accepted` text is not a delivered text; at-most-once means an unclear result is final.
 - **3.16:** the gate has not yet passed a real card on a device (roster record), so Part 2 must not claim it has.
+- **13.7 (landed 2026-12-26):** a failed query is always stale in TanStack, so a screen that must ask ONCE has to switch off the reconnect, focus and
+  mount re-reads by name; large Hindi headings needed room for their vowel signs (seen cut at 2x on the emulator).
 - **3.20 (landed 2026-12-25):** a Panel "required" is enforced by the app's steps, not the server's lock-in gate: so a draft can be SAVED without a
   designation, the worker's app shows it missing, and the person cannot finish joining in the app without it (AC3). Its replay stored the text at first;
   the fix stores an id (CR1-P1).
@@ -773,6 +802,8 @@ New: `packages/domain/src/registration-draft/`, `packages/contracts/src/registra
   deadlock in TR8 is reasoned, not reproduced. A fourth fresh reviewer then read the PATCH: 4 high, 8 medium, 6 low, all in the pass's own text, all fixed (the
   stopped state carried through; the refusal line on every step; what the worker still sees after a refusal; AC2's order). Those last fixes were NOT
   independently re-read.
+- v1.2, 2026-12-26: rebased and re-checked against `e34e308eb` by the author alone, changed files only. No independent validation of these edits, no test
+  run, no code written.
 
 ### File List
 
@@ -782,3 +813,4 @@ New: `packages/domain/src/registration-draft/`, `packages/contracts/src/registra
 |---|---|---|
 | 2026-12-25 | 1.0 | Story created; row `13-9` backlog to ready-for-dev; QE1-QE13 and PQ1-PQ7 open; DLT request 27-28 drafted, not filed |
 | 2026-12-25 | 1.1 | `validate 13.9`, 9 critical + 18 should-fix + small items, all applied (BigDev: "all"). "This wasn't me" until Submit; the worker's delete becomes Stop; caps before the number; no name in saved responses; no draft on either phone's disk; jobs grants spelled out; the email link kept, a new ADR for the eighth kind; QE14, QE16 and PQ8-PQ14 added, PQ2 restated as a narrowing, PQ5 and PQ7 block. Rebased onto `7ed130ad4` (3.20 landed) |
+| 2026-12-26 | 1.2 | Rebased onto `e34e308eb`; number floors re-taken; changed files re-read (Home, account changes, `enterLockIn`, erasure); AC11, Tasks 1, 8, 9a and the test notes amended. QE1-QE16 and PQ1-PQ14 still open |

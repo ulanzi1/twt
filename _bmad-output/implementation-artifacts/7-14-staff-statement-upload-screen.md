@@ -4,7 +4,7 @@ baseline_commit: e34e308eb
 
 # Story 7.14: Staff add a family's bank statement, and set aside one that cannot be read `[SURFACE / CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 7.14 at e34e308eb (= origin/main), worktree .claude/worktrees/7-14-staff-statement-upload,
@@ -193,7 +193,8 @@ The registry, the matcher's header and `settlement-read.ts`'s header match the c
   - [x] 0.2 BigDev answered DL1-DL10 (2026-12-26, with the validation findings). The ACs and tasks below carry the changes.
   - [x] 0.3 The decision, `2026-12-26-659`, is committed alone, before code (`bbcde8bae`; the hash changes on a rebase).
   - [x] 0.4 Reproduce F4 on :5433 with the real matcher, before fixing it. If it does not reproduce, stop and take DL6 back to BigDev.
-  - [ ] 0.5 Baseline: run the specs under "Tests that will feel this" and record the result.
+  - [ ] 0.5 Baseline: run the specs under "Tests that will feel this" and record the result. *(NOT done, and it can no longer be done as written: no run was made before the
+    change. In its place: `main` at `7afcfc473` was 52/52 on GitHub, and Task 9 ran all of these specs after the change.)*
 - [x] **Task 1 - The two events** (AC3, AC4, AC5)
   - [x] 1.1 Schemas, type list and map in `reconciliation/events.ts`; `packages/events/src/registry.ts`; the reason codes in domain, mirrored in contracts with a lockstep test.
   - [x] 1.2 Writers beside `appendStatementRead`, on `withStreamVersionRetry`. Not in `matcher-write.ts`: a test pins its two exports.
@@ -213,7 +214,7 @@ The registry, the matcher's header and `settlement-read.ts`'s header match the c
 - [x] **Task 6 - The end-to-end gate** (AC9), with the mutations run and recorded.
 - [x] **Task 7 - Browser pass** on the real API: add a statement as a helpline operator, set one aside as a finance officer, keyboard only once.
 - [x] **Task 8 - Records** (AC10): ADR addendum, `deferred-work.md` dated line on the 7.12 item, the story's Stops, the ledger.
-- [ ] **Task 9 - Full checks**: `pnpm turbo lint test typecheck`, the root gates, then `ci:local` on :5433, before a PR.
+- [x] **Task 9 - Full checks**: `pnpm turbo lint test typecheck`, the root gates, then `ci:local` on :5433, before a PR.
 
 ## Dev Notes
 
@@ -312,8 +313,7 @@ Claude Opus 5.6 (`claude-opus-5-6`)
   Hash map: `bbcde8bae` -> `4738b95e3`, `7f16d5b8a` -> `5887e52c3`, `2988efd60` -> `5ef0bd693`, `690f2e430` -> `fe3656533`. Of "Files to change",
   only `registry.ts`, `router.tsx` and `RootLayout.tsx` had moved on main (6.22c), by additions.
 - Task 0.4: F4 REPRODUCED on :5433 with the real matcher before the fix: the file read in A, then added to B, saved 0 of its 2 lines for B.
-- Task 0.5: NOT done as written. No baseline was run before the change. The jobs, domain, contracts and events specs were run after it; the api and
-  admin specs on the list have not been run yet, except the writers fence.
+- Task 0.5: NOT done as written. No baseline was run before the change; see the note on the task.
 - Eight mutations RED (2026-12-26): `setAside` out of each pool function; one failed day enough; own drive not first; saved id without the drive;
   the worker's set-aside skip out; a breaker skip recorded as a failure; a saved file fetched again. AC9's own mutations (Task 6), against the journey: failure event not written, `setAside` out of `poolsWithUnreadStatement`,
   matcher skip removed. All RED. (The second first ran against `dist`, which the tests do not load, and changed nothing; it was repeated in `src`.)
@@ -332,6 +332,13 @@ Claude Opus 5.6 (`claude-opus-5-6`)
   - SBI's file is Excel with a password, not CSV, and has no "Value Date" column. Saved as CSV, `sbi@1` returns 12 rows, all 12 of them withdrawals
     taken as deposits with the BALANCE as the amount, and no payment number. It would count as READ.
   - ANSWERED by BigDev (`-663`): AC11 is added here, and row `7-19-read-a-statement-from-any-bank` is minted. The Panel note on the five-bank list is written, not sent.
+- 2026-12-26: Task 9, every job of `ci-local.sh`, in PARTS and not as one run, on a fresh `postgres:16.16-alpine`: all green at the end. First results that were red, and why:
+  - `typecheck`, `build`, `crypto-check`: one untyped line in this story's `statement-drives.spec.ts`. Fixed (`1b4cd47b4`); the three jobs and `lint` re-run green. The other 36 static
+    jobs were green before that one-line test fix and were not run again.
+  - `test (unit)`: one mobile test and five in admin's `helpline-claim-page.test.tsx` failed at a load of 72. Both files pass alone; the mobile file is `11b.5c-CF1` in
+    `deferred-work.md`. The cause is taken to be overload, not proved. The failure stopped the job, so admin, mobile, api, jobs and domain were run again IN FULL, two at a time: green.
+  - Live database, three lanes, each on its own copy: domain 10,839, api 4,776, jobs 2,737, and events, queue, niyamavali-engine, channels, validity-service and public. The
+    accessibility scan is green.
 - 2026-12-26: Task 7, the browser pass: headless Chromium through Playwright 1.60 (not BigDev's Chrome) on the real API, a seeded :5433 database and the dev build. The sign-in key, file storage and code
   delivery were test stand-ins, and the statement's two failures were seeded, not produced by the matcher.
   - Seen: the helpline, keyboard only, from the button to the answer, step-up included (the test tool chose the file; a person's file dialog was not used); a PDF refused before
@@ -355,7 +362,7 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 
 ### File List
 
-(Tasks 1 and 2; the rest follows.)
+(Every file changed on the branch.)
 
 - `packages/domain/src/reconciliation/{events,settlement-read,statement-read-write,entries,matcher,matcher-reads,reconciliation-review-read,index}.ts`
 - `packages/domain/src/reconciliation/family-banks-read.ts` (new)
@@ -377,6 +384,8 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 - `packages/contracts/tests/reconciliation.test.ts`
 - `apps/jobs/tests/reconciliation-match.test.ts`, `apps/jobs/tests/statement-wrong-drive-live.test.ts` (new), `apps/jobs/tests/pool-lifecycle-live.test.ts`
 - `apps/api/tests/unit/back-prove-input-writers-fence.test.ts`
+- `docs/launch-gate-inventory/inventory-roster.md` (Row 81), `.decision-log.md` (`-659`, `-660`, `-663`), and records under `_bmad-output/`: the epics, `deferred-work.md`, the sprint file,
+  the Panel note for row `7-19`
 
 ### Change Log
 
@@ -389,3 +398,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-26 | 1.4 | AC11 and Task 2.3 added and built (`-663`): a file counts as read only when its headings and running balance prove it. Row `7-19` minted |
 | 2026-12-26 | 1.5 | Tasks 3, 4, 5 and 6 done. Open: 7 (browser), 8 (records), 9 (full checks) |
 | 2026-12-26 | 1.6 | Tasks 7 (browser pass) and 8 (records) done; staff wording approved. Open: 0.5 as written, and 9 (full checks) |
+| 2026-12-26 | 1.7 | Task 9 done, full checks green in parts. Status review. 0.5 was not done as written |

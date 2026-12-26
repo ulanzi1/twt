@@ -379,7 +379,7 @@ Read `packages/domain/tests` integration notes before adding an own-committing t
   locator: open 11b.3a review items, AI-11b-5.
 - An idempotency key on the directory switch (10.30's deferred item keeps its trigger).
 - Real member notifications for an amount change. The hook is still a placeholder.
-- **Whether a second person must approve a change to the amount.** Today one person can make it alone. That is the Panel's question; the draft note is
+- **Whether a second person must approve a change to the amount.** Today one person can make it alone. That is the Panel's question; the note, sent 2026-12-26 and not ruled yet, is
   `trustee-panel-routing-note-2026-12-26-second-approval-for-the-contribution-amount.md`. Do not build any part of it here.
 
 ### References

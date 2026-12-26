@@ -1,6 +1,6 @@
 # Trustee Panel — should a second person approve a change to the contribution amount?
 
-> **Status: READY TO SEND, 2026-12-26, ⛔ NOT SENT** (BigDev reads it and sends it). It was raised by BigDev while Story 11b.24 was being written; it is ⛔ part of that story, and that story does not wait for it.
+> **Status: SENT to the Panel by BigDev, 2026-12-26** (*"note sent"*; channel and time not recorded), as committed at `604ec58d8`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here. It was raised by BigDev while Story 11b.24 was being written; it is ⛔ part of that story, and that story does not wait for it.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Checked:** every command in E4 was run on 2026-12-26 at `7afcfc473`, and each result is as stated. If it is sent on a later day, run them again first.
 

@@ -1,6 +1,6 @@
 # Trustee Panel — what the helpline tells a caller about a refused claim, and what it says before a family files one
 
-> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT.** BigDev reads the Hindi first, then sends. You were told twice that these words would come to you before going live. Written for row `6-41-helpline-words-for-a-refused-claim`.
+> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). BigDev has read the Hindi of the two new lines (2026-12-26: *"hindi is finr"* [sic]). You were told twice that these words would come to you before going live. Written for row `6-41-helpline-words-for-a-refused-claim`.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-26).
 

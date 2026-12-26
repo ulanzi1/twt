@@ -23532,7 +23532,7 @@ development_status:
   # 2026-12-15h: LANDED on `main` at `8b767d88` (PR #397) — review -> done.
   6-40-family-appeal-card-and-claimant-identity: done
   # 6-41 — NEW 2026-12-26 (author-commit `2026-12-26-664`; BigDev: "yes add it"): what the helpline says before a family files (`-535` item 9) and after a refusal (`6.39b-DL13a`), the lapse in both (`6.39c-D3`). ⛔ create-story before the Panel
-  # answers `trustee-panel-routing-note-2026-12-26-6-41-helpline-words-for-a-refused-claim.md` (WRITTEN, ⛔ sent). Due BEFORE GO-LIVE; roster Rows 59, 60.
+  # answers `trustee-panel-routing-note-2026-12-26-6-41-helpline-words-for-a-refused-claim.md` (WRITTEN, Hindi read by BigDev 2026-12-26, ⛔ sent). Due BEFORE GO-LIVE; roster Rows 59, 60.
   6-41-helpline-words-for-a-refused-claim: backlog
   epic-6-retrospective: done
 

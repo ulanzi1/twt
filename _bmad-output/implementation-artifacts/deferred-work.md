@@ -17700,3 +17700,7 @@ closure criterion of Row 81.
 
 *(2026-12-26, 13.7a-CR-W1)* **CLOSED** — fixed on PR #423 (BigDev: *"yes, add it to the PR"*), `c5a77ae74`, with a test leg that goes red without it. Not heard on a device.
 
+## Deferred from: code review of 11b-23-nominee-name-read-under-the-wrong-encryption-class.md (2026-12-26)
+
+- **11b.23-CR-W1 — An uppercase Pariwar UUID hides the nominee on the public drive detail page.** A live API test using the real bank-details writer returned the first holder's name on the public list and `null` on the public detail route for the same uppercase UUID. Both requests returned 200. The lowercase detail request returned both names. In `apps/api/src/modules/public-pages/handlers.ts:1116–1119`, the detail reader passes the raw `pariwarIdStr` to `decryptNomineeBankFieldSoft`. The writer and list use the canonical lowercase ID. This predates 11b.23 and AC 7 limits single-drive edits to comments. On the next change to the public detail reader, use the canonical `pariwarId` already computed there and test both UUID forms with the same drive token.
+

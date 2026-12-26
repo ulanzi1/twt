@@ -6318,6 +6318,7 @@ test surfaced**. ⚠⛔ ⛔ None is a functional defect, and ⛔ none is fixed h
   Epic 11b retrospective, whichever comes first. ⛔ Do ⛔ not close it by adding the fields.
   > ⭐ **2026-12-26 — ANSWERED by the Panel ([`2026-12-26-656`](../../.decision-log.md#decision-2026-12-26-656) item 11, Q5 A): ⛔ shown to members, and ⛔ to the public either** — *"Every approved claim looks the same, however it was approved."* The member
   > side needs no change; Story 6.39c Task 5.6 takes the fields off the public page. Closed when that lands.
+  > 2026-12-27 — Story 6.39c LANDED on `main` (PR #427): **Closed by** Story 6.39c (AC13) — the public page carries no appeal lineage. 11b.17's F3 is discharged.
 
 ---
 
@@ -17400,6 +17401,7 @@ Under [`-589`](../../.decision-log.md#decision-2026-12-13-589) (author-commit). 
   fee-required (no lapse can happen before).
   - 2026-12-25 — Story 3.17a Task 0.5: ⛔ in row `3-17a`, though its trigger is this story's first flip: a member who dies IN their 90 days would read "Not valid" to staff after the lapse. Best taken by the new row `6-39c` (it judges the lapse at the day of death). Named in roster Row 59's 2026-12-25 line.
   - 2026-12-26 — IN PROGRESS in Story 6.39c (DL13, S12): one line under the panel says it shows today's standing and points to the membership check. ⛔ Closed until it lands.
+  - 2026-12-27 — Story 6.39c LANDED on `main` (PR #427, `488072619..80d48f44c`): **Closed by** Story 6.39c (DL13: the line under the panel). The panel is ⛔ recomputed for the day of death.
 - **3.14a-D3 — A reported member can be assigned to the pool for their OWN death claim.** Pool assignment hashes the whole roster
   (`packages/domain/src/pool/assign.ts`, *"verdict-blind"*); the roster reads `is_assignable` only and cannot see a death (AI-7-2, left standing for
   the donor roster by `-584` item 3). Part of the "deceased on the roster" gap. Changing it changes who is asked to contribute — likely a Panel
@@ -17618,6 +17620,7 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
   trustee decides, `-644` F3 A). Built by the new row `6-39c-lapse-check-at-claim-time-and-the-panel-exception` (`-645` item 2). ⚠ An allowed appeal alone would not help: every
   approval needs a passing membership check, and the last appeal step is a Pariwar Admin's today. Owner: BigDev. **Trigger:** before the first fee-required flip in any Pariwar (roster Row 59 leg (h)).
   - 2026-12-26 — IN PROGRESS in Story 6.39c (story file v1.6; the Panel ruled its open edges, `2026-12-26-656`). A renewal entered after the death is row `6-39d` (`2026-12-26-657`). ⛔ Closed until they land.
+  - 2026-12-27 — Story 6.39c LANDED on `main` (PR #427): a claim is now checked for a lapse at the day of death. **Stays OPEN**, as the line above says, until row `6-39d` lands too.
 - **3.17a-D2 — an old grace end can survive a fee-optional period.** The nightly run ends a grace when the fee is made optional again (3.17a AC10). If that failed on EVERY night of the
   period — or the member is reported dead or removed, whom the Panel left as they are (`-643`, cost accepted) — the old end still stands at the next flip and they can lapse on the
   first night. Nothing detects it (the "required since" reader was withdrawn, `-641` item 2). Owner: BigDev. **Trigger:** a Pariwar that went required → optional is about to be made required again.

@@ -1553,6 +1553,7 @@ observes these.
     member's account after a second refusal), `6.39c-D7` (the claim-appeal screen has no address in the admin app; ⛔ the trustees' page).
     **Added the same day ([`-662`](../../.decision-log.md#decision-2026-12-26-662), author-commit):** row `6-16a-claim-appeal-screen-staff-can-use` is `done` before the appeal flow is `cleared` in any Pariwar, so leg (h)'s "appeal flow `cleared`" waits for it too.
     **And ([`-664`](../../.decision-log.md#decision-2026-12-26-664), author-commit):** `6.39c-D3` is owned by row `6-41-helpline-words-for-a-refused-claim`, due before go-live (Row 60's open item too).
+  - **2026-12-27 — Story 6.39c LANDED on `main`** (PR #427, `488072619..80d48f44c`, fast-forward, 49 commits, SHAs unchanged, `scripts/land.sh 427`; `ci.yml` on the PR tip run `51994712547`, 52/52; `main`'s own run for the landed tip run `51996405605`, 52/52 on its first attempt (`code-escrow-mirror` red as on earlier landings: its secret is unset)). Leg **(h)**: "row `6-39c` landed" is MET. Leg (h) stays ⏳ OPEN: a trustee's own account, the appeal flow `cleared` (and row `6-16a`), admin step-up codes delivered, Row 34. **Added to the open items the flip must not walk past:** `6.39c-CR-W1`, `-W2`, `-W3`, `-W4`, and `-W5` (the app and the API are released together). ⛔ Merged ≠ live: no Pariwar's fee is required.
 
 ### Row 60 — `joining-wait-claim-check`
 

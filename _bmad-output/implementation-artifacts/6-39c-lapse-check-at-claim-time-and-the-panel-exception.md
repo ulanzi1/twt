@@ -3,7 +3,7 @@ baseline_commit: 6d443ca4a
 ---
 # Story 6.39c: Before Any Drive Opens, Staff Check That the Membership Had Not Lapsed at the Death — and One Trustee May Make an Exception
 
-Status: review
+Status: done
 
 <!-- v1.0 — 2026-12-26 by bmad-create-story, in worktree `.claude/worktrees/6-39c-lapse-check`, branch
 `story/6-39c-lapse-check-at-claim-time-and-the-panel-exception` (no upstream: push with an explicit refspec), on `origin/main` `6d443ca4a`.
@@ -705,6 +705,7 @@ back. The family's card has the Panel's two lines. The public page no longer say
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-27 | v2.9 | **LANDED on `main`** (PR #427, `488072619..80d48f44c`, fast-forward, 49 commits, SHAs unchanged, `scripts/land.sh 427`; `ci.yml` on the PR tip run `51994712547`, 52/52; `main`'s own run for the landed tip run `51996405605`, 52/52 on its first attempt (`code-escrow-mirror` red as on earlier landings: its secret is unset)). Row `done`. Merged is not live: no Pariwar's fee is required. `3.14a-D2` and 11b.17's F3 closed; `3.17a-D1` stays open for `6-39d`. The draft rulebook's §6.5 is still BigDev's. |
 | 2026-12-27 | v2.8 | BigDev: a lapse standing after a won appeal reads as "being looked at" too; the three staff phrases approved (`2026-12-27-672`). Review complete; row stays `review` until it lands. |
 | 2026-12-26 | v2.7 | Code review, chunk 3 of 3 (the public page): eight patches. All three chunks reviewed. |
 | 2026-12-26 | v2.6 | Code review, chunk 2 of 3 (API, admin, mobile): fifteen patches, two decisions (`2026-12-26-669`). Chunk 3 not reviewed; row stays `review`. |

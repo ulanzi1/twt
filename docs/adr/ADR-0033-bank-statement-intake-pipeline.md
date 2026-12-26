@@ -88,6 +88,10 @@ named trigger, not a closed item.
 read (`readStatement`, ADR-0035's addendum of the same day). The SBI parser and its golden files are NOT regenerated: row `7-19-read-a-statement-from-any-bank` replaces reading
 by position. PNB, Bank of Baroda, Bank of India and the cooperative bank stay **un-attested**. The five-bank list above stands until the Panel rules on the note of 2026-12-26.
 
+**2026-12-26 — THE FIVE-BANK LIST IS SUPERSEDED (Trustee-ratified, DR + KB, [Decision `2026-12-26-666`](../../.decision-log.md#decision-2026-12-26-666)).** A family may send a statement from any bank in India. A file is accepted
+only when its running balance proves it was read correctly; otherwise staff read it. The closed allowlist, the rejection of other banks and the trustee-attested admission of each new
+bank, as written in this ADR, no longer stand. The rest of the ADR does. The code still has the five parsers and `bank-allowlist.yaml` until row `7-19` replaces them.
+
 ## Alternatives considered
 
 - **PDF + OCR path in v1.** Deferred (Decision D2, not rejected) — all 5 v1 banks are
@@ -156,6 +160,7 @@ note above.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-26 | Superseded in part | Dhiraj Rahul + Kalpana Bharti (relayed by BigDev) | The five-bank list and the per-bank approval: any bank in India. Decision `2026-12-26-666`. |
 | 2026-12-26 | Dated note | BigDev (Solo Builder) | Real files arrived; the SBI format assumption is wrong; the other four stay un-attested. Decision `2026-12-26-663`. |
 | 2026-08-01 | drafted → ratified | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day, with the baseline-format-assumption risk explicitly carried forward, not resolved. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |
 | 2026-08-01 | Pre-ratification revision | BigDev (Solo Builder) | Added the cross-reference note distinguishing bank-recorded "reversal" line items from the TWT-side ledger-correction meaning of "reversal" defined in ADR-0035, requested ahead of presentation. |

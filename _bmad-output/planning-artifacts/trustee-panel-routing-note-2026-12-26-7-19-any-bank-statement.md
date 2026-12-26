@@ -1,5 +1,7 @@
 # Trustee Panel routing note — may a family send a statement from any bank?
 
+> **Status: RULED — relayed by BigDev 2026-12-26, Decision `2026-12-26-666` (Trustee-ratified, DR + KB).** Earlier status lines follow, unedited.
+>
 > **Status: SENT by BigDev, relayed 2026-12-26** (*"note sent"*); not ruled yet. The file stands as committed at `749928068`; whether the text sent was that file is not
 > recorded. The questions below are frozen: a change is a follow-up note. The original status follows, unedited.
 >
@@ -13,9 +15,13 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-26, Decision `2026-12-26-666` (Trustee-ratified, DR + KB)
 >
-> Nothing is recorded here yet.
+> Verbatim: *"by DR and KB / option A - Any bank"* — our suggestion, as put.
+>
+> **Not covered:** the password of a locked file; PDF files that are only pictures; who types in deposits.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

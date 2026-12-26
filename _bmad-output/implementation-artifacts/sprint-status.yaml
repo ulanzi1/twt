@@ -1,3 +1,4 @@
+# last_updated: 2026-12-26bk (ROW 7-19 - the Panel RULED (DR + KB, relayed): option A, any bank in India -> Decision 2026-12-26-666, committed alone; it supersedes ADR-0033's five-bank list. Nothing holds 7-19's create-story. 7-14 stays review. Records only.)
 # last_updated: 2026-12-26bj (STORY 7.14 - full checks green, run in parts on a fresh database: row in-progress -> REVIEW, story v1.7. One type error in the story's own spec fixed; the first unit run was red under load and its five packages were re-run in full. Task 0.5 (a baseline before the change) was not done. Not pushed. Next: bmad-code-review 7.14.)
 # last_updated: 2026-12-26bi (STORY 7.14 - Tasks 3 to 8 done: the Bank statements page, setting a file aside, the trustee's warnings, the end-to-end journey, a browser pass in headless Chromium, the records. Staff wording approved by BigDev. Row stays in-progress: Task 9 (full checks) open; not pushed. ADR-0033's SBI format assumption recorded as wrong; row 7-19 owns it.)
 # last_updated: 2026-12-26bh (ROW 7-19 - the Panel note on the five-bank list SENT by BigDev ("note sent"), as committed at 749928068 (whether the text sent was that file is not recorded); not ruled. 7-14 stays in-progress; nothing in it waits for the ruling. Records only.)
@@ -23556,6 +23557,7 @@ development_status:
   # balance; password kept on the server until the checking is done; ready-made libraries. The Panel note on the five-bank list is written, not sent.
   # Required before the first real drive (Row 81 (h)).
   # 2026-12-26: the Panel note is SENT (BigDev, "note sent"); not ruled. Its create-story waits for the ruling.
+  # 2026-12-26: RULED, option A, any bank in India (`2026-12-26-666`, Trustee-ratified, DR + KB). Nothing holds its create-story.
   7-19-read-a-statement-from-any-bank: backlog
   epic-7-retrospective: done
 

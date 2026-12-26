@@ -120,6 +120,7 @@ integer-paise money, and deterministic UUIDv5 `entry_id` stand as shipped.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-26 | Superseded in part | Dhiraj Rahul + Kalpana Bharti (relayed by BigDev) | Only the sentence that adding a bank is a trustee-attested change: any bank in India may be sent. Decision `2026-12-26-666`. |
 | 2026-08-01 | drafted → ratified | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |
 | 2026-08-01 | Pre-ratification revision | BigDev (Solo Builder) | Added the cross-reference note distinguishing bank-recorded "reversal" line items from the TWT-side ledger-correction meaning of "reversal" defined in ADR-0035, requested ahead of presentation. |
 | 2026-07-26 | (initial draft) | BigDev (Solo Builder) | Authored under Story 9.2 (bank-statement intake transport + normalization schema) |

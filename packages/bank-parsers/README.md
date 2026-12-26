@@ -63,6 +63,9 @@ before). The upload route and the matcher call this. `parseStatement` is the raw
 
 ## Adding a bank — trustee-attested admission (AC4, Story 7.5-style)
 
+> **Superseded 2026-12-26 (Decision `2026-12-26-666`, Trustee-ratified): a family may send a statement from ANY bank in India.** Do not add a sixth bank this way: row
+> `7-19-read-a-statement-from-any-bank` replaces the list. What follows describes the code as it still is.
+
 The allowlist is a **closed set** (exactly 5 today). Admitting a 6th bank is a SINGLE
 reviewed change that MUST carry ALL of:
 

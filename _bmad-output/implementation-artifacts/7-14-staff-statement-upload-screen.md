@@ -399,3 +399,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-26 | 1.5 | Tasks 3, 4, 5 and 6 done. Open: 7 (browser), 8 (records), 9 (full checks) |
 | 2026-12-26 | 1.6 | Tasks 7 (browser pass) and 8 (records) done; staff wording approved. Open: 0.5 as written, and 9 (full checks) |
 | 2026-12-26 | 1.7 | Task 9 done, full checks green in parts. Status review. 0.5 was not done as written |
+| 2026-12-26 | 1.8 | Records only: the Panel ruled any bank in India (`2026-12-26-666`), for row `7-19`. Nothing in this story changes |

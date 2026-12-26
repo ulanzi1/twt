@@ -204,8 +204,8 @@ answer.*
 - A worker may stop a draft. If a text had gone, its contents are deleted, but the person can still press "This wasn't me", so that a worker cannot hide it.
 - If the worker is later suspended or ended, the person can still finish. As you ruled on 22 November, nothing tells them about the worker's state.
 - **ID photos come second**, in a separate piece of work. Until then people photograph their own documents.
-- **The text costs four to five SMS parts for each person** in the present draft; a shorter version is being considered. You accepted *"one paid text per registration"*; we had
-  not told you it is several parts long.
+- **The text is charged as three SMS parts for each person** (four when the worker's name is very long). You accepted *"one paid text per registration"*; we had not told you it is
+  several parts long. It says: *"TWT: field worker {name} started a registration for you. Open the TWT app with this number to finish or refuse it. Deleted in 30 days if not finished."*
 
 ---
 

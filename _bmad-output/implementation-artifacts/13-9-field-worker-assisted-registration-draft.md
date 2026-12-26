@@ -38,7 +38,7 @@ lander renumbers):
 Status: ready-for-dev
 
 > **Part 1 may be BUILT, except the text itself.** The build questions are answered (`2026-12-26-661`, all option A). Still open: BigDev's words for the
-> text (Task 0.2: Task 6's template cannot be finished without them) and the Panel's PQ1-PQ14, which hold go-live, not the build. This row is Part 1;
+> text's Hindi and the screens (Task 0.2: Task 6's Hindi template cannot be finished without it) and the Panel's PQ1-PQ14, which hold go-live, not the build. This row is Part 1;
 > **Part 2 (photos: AC10, Tasks 10-13, I11) is row `13-9a`** and gets its own create-story.
 
 ## What this story is, in one paragraph
@@ -546,7 +546,13 @@ and finds neither.
 
 - [ ] **0.1** `git fetch`; re-take every number floor over all refs AND worktrees; re-check each F by function; re-quote the decisions by id. (Closed in
   v1.1: the Niyamavali check; `districtAdminsOf` in the member's transaction; 3.20 landed.)
-- [ ] **0.2** (QE1-QE16 ANSWERED 2026-12-26; the WORDS are still open, and so is the choice between the long and the short text.) Put the words below to BigDev. **The DLT request was due at create-story (`-523` item 3) and is NOT filed:** the
+- [ ] **0.2** (QE1-QE16 ANSWERED 2026-12-26. TEXT: BigDev chose the SHORT one, `-661` dated line; its HINDI is a draft BigDev has not read. The screen words are open.)
+  - **BUILD THESE, not the long drafts below:**
+    - 28 en (CHOSEN): `TWT: field worker {#var#}{#var#} started a registration for you. Open the TWT app with this number to finish or refuse it. Deleted in 30 days if not finished.`
+    - 27 hi (DRAFT, for BigDev to read): `TWT: फील्ड वर्कर {#var#}{#var#} ने आपका रजिस्ट्रेशन शुरू किया है। इसे पूरा करने या मना करने के लिए इसी नंबर से TWT ऐप खोलें। 30 दिन में पूरा न होने पर हटा दिया जाएगा।`
+    - Fixed words: 144 (en) and 152 (hi) characters, Unicode: 3 SMS parts with a name up to 30 letters, 4 with one of 60.
+
+  Kept as it was put: **The DLT request was due at create-story (`-523` item 3) and is NOT filed:** the
   words are BigDev's to approve, and that sheet is what gets copied into the registry portal, so unapproved words do not go on it. Nothing is
   lost meanwhile: the sheet records that the Trust is not yet registered and no template can be submitted. **Draft words, NOT approved:**
   - 27 hi: `TWT: फील्ड वर्कर {#var#}{#var#} ने आपका रजिस्ट्रेशन शुरू किया है। इसे पूरा करने के लिए इसी नंबर से TWT ऐप में लॉग इन करें। 30 दिन में पूरा न होने पर यह हटा दिया जाएगा। यह आपने नहीं करवाया? ऐप में "यह मैंने नहीं करवाया" दबाएँ।`
@@ -827,3 +833,4 @@ New: `packages/domain/src/registration-draft/`, `packages/contracts/src/registra
 | 2026-12-25 | 1.1 | `validate 13.9`, 9 critical + 18 should-fix + small items, all applied (BigDev: "all"). "This wasn't me" until Submit; the worker's delete becomes Stop; caps before the number; no name in saved responses; no draft on either phone's disk; jobs grants spelled out; the email link kept, a new ADR for the eighth kind; QE14, QE16 and PQ8-PQ14 added, PQ2 restated as a narrowing, PQ5 and PQ7 block. Rebased onto `7ed130ad4` (3.20 landed) |
 | 2026-12-26 | 1.2 | Rebased onto `e34e308eb`; number floors re-taken; changed files re-read (Home, account changes, `enterLockIn`, erasure); AC11, Tasks 1, 8, 9a and the test notes amended. QE1-QE16 and PQ1-PQ14 still open |
 | 2026-12-26 | 1.3 | QE1-QE14, QE16 answered, all A (`-661`); Part 2 is row `13-9a`; PQ11 gains an option about pay; the ADR moved to Task 9; Row 78 appended; Panel note written, not sent. Open: the text's words, PQ1-PQ14 |
+| 2026-12-26 | 1.4 | The short text chosen (`-661` dated line); its Hindi drafted, not read; DLT 27-28 still not filed |

@@ -5,7 +5,7 @@
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-26).
 > **New words for families** are in W1 and W2. BigDev has read the Hindi (2026-12-26: *"all good"*).
 
-**§0 gate (applied before writing):** each question decides whose family is helped (Q1, Q3, Q6), who may act for you (Q2, Q4), what the public sees (Q5) or what a family is told (W1, W2). **Split out and ⛔ asked (ours, decided in `2026-12-26-654`):** how the check is built, the staff's words, how the trustee's page works, that proof is written down and not uploaded.
+**§0 gate (applied before writing):** each question decides whose family is helped (Q1, Q3, Q6), who may act for you (Q2, Q4), what the public sees about a family's claim (Q5) or what a family is told (W1, W2). **Split out and ⛔ asked (ours, decided in `2026-12-26-654`; our position on Q5 is `2026-12-26-655`, ⛔ a ruling):** how the check is built, the staff's words, how the trustee's page works, that proof is written down and not uploaded.
 
 ---
 
@@ -31,7 +31,7 @@
 | Q2 | Who looks at the family's appeal | A |
 | Q3 (a) (b) (c) (d) | A second look, or a second claim | A · A · A · A |
 | Q4 (a) (b) | A trustee who is related, or no trustee free | A · A |
-| Q5 | What the public page shows | A |
+| Q5 | Whether the public sees how a claim was approved | A |
 | Q6 | A renewal paid before the death but entered after it | A |
 | W1 · W2 | The family's words | B · B |
 
@@ -147,16 +147,19 @@ For example, one trustee is ill and the other is related to the family.
 
 **Our reading:** **A**.
 
-## Q5 — What does the public page show, when a collection opens by an exception?
+## Q5 — May the public see HOW a claim was approved?
 
-Today, when any refused claim wins its appeal, the public page of its collection says so.
+This is about every claim, not only a lapse. As the page is built today, when a refused claim wins its appeal and its collection opens, the public page says "Reversed at appeal stage 1" (or 2, or 3), the date, and a general reason. That came from our first product plan. **We never asked you about it.** Nothing is live, so no family's appeal has been shown to anyone.
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Show it like any other won appeal:** "Reversed at appeal stage 1", the date, and "The claim was reconsidered on its merits". Never the lapse, and never the trustee. | The public is told that a refusal was changed, and nothing about the member's fee. | People may ask why. In the case of Q3 (a) the page shows the earlier appeal, not the exception. A claim sent back to be checked again also shows as reversed, if its collection opens. |
-| **B** | **Show nothing.** | The family's case draws no attention. | The public is not told that a refusal was changed, although it is told for every other claim. |
+| **A** | **No. Every approved claim looks the same,** however it was approved. The page says nothing about a refusal, an appeal, a panel or an exception. | People see a family that needs help, not how the Trust decided. | The public, and the members who are asked to pay, are not told that a refusal was changed, or that one trustee allowed an exception. Only the trustees, the claim's staff and the audit can see it. One sentence in the draft rulebook must change. |
+| **B** | **Only "Approved after an appeal".** No stage, reason or date. | The public knows that a refusal was changed, and nothing more. | The family is still marked out from others, and people may wonder what was wrong with the claim. |
+| **C** | **As built today:** the stage, the date and a general reason. | The public sees the most. | It shows the Trust's inner steps, which mean little to a reader, and may set opinion against the family. For a lapse, "stage 1" would mislead: a trustee decided, not the usual reviewer. |
 
-**Our reading:** **A** — the same rule for every family.
+The answer would hold for the members' app too, which shows nothing about an appeal today.
+
+**Our reading:** **A** (BigDev's principle) — once a claim is approved, it should go out for donations like any other. How it was approved must not set opinion for or against the family. Every decision stays on record, and every trustee can see it.
 
 ## Q6 — The member paid the renewal before they died, but it was entered in the app after the death
 
@@ -229,7 +232,7 @@ Please object if any of this is not what you meant.
 # How much to trust this note
 
 - **Earlier versions of this question:** none was sent. Your 25 December ruling listed these points as not covered: the family's words, a related trustee, no trustee able to act, and a death on the day of the lapse. The others we found while planning the work.
-- **Corrected before sending:** our first draft had one line for every refused family, which would have hinted at an exception after 90 days, when none is possible (W1). It suggested option A for W2, before we saw that those words would not be true. It left Q6 to a trustee without telling you that this goes against your own words.
+- **Corrected before sending:** our first draft had one line for every refused family, which would have hinted at an exception after 90 days, when none is possible (W1). It suggested option A for W2, before we saw that those words would not be true. It left Q6 to a trustee without telling you that this goes against your own words. And Q5 asked only about exceptions, and spoke of today's page as if it were settled; BigDev asked who had decided it, and we found that you were never asked.
 - **Still uncertain:** (1) we have no figures for how many families will meet any of these cases; (2) Q3 (a) stretches your second limit, and only you can say whether that is what you meant; (3) our question to the lawyer about phoning a nominee is written but, by our record, not yet sent, and a claimant is often a nominee.
 
 ---
@@ -238,7 +241,7 @@ Please object if any of this is not what you meant.
 
 A member stops paying, gets 90 days, still does not pay, and the membership lapses. If the member then dies, the family is not helped, unless a trustee finds a real reason. That is your rule.
 
-Real life has edges. Someone dies on the very day of the lapse, or pays on the very day they die. A family uses its only appeal before the lapse is even noticed. A trustee turns out to be a cousin. We suggest giving the family the benefit of the doubt on the day of the lapse, sending every such appeal straight to one trustee, letting one answer stand for one death and one lapse, and never letting anyone but an unrelated trustee decide. For a renewal that the bank can prove, we suggest trusting the bank, not a person's judgement.
+Real life has edges. Someone dies on the very day of the lapse, or pays on the very day they die. A family uses its only appeal before the lapse is even noticed. A trustee turns out to be a cousin. We suggest giving the family the benefit of the doubt on the day of the lapse, sending every such appeal straight to one trustee, letting one answer stand for one death and one lapse, and never letting anyone but an unrelated trustee decide. Once a claim is approved, we suggest it looks like every other claim: the public should see a family that needs help, not how the Trust reached its decision. For a renewal that the bank can prove, we suggest trusting the bank, not a person's judgement.
 
 Last, we ask you to approve four short lines for the family. They say honestly why the claim was refused, and what the family can still do.
 
@@ -261,11 +264,13 @@ Last, we ask you to approve four short lines for the family. They say honestly w
 >
 > **`-527`** (`2026-11-28-527`, Trustee-ratified) — **Q3 A**: *"The family is told the truth of why."* (the joining wait)
 
+> **`-121`** (`2026-08-15-121`, the ratified §8.8 on a member's own appeal) — mentions the publication only as a contrast: *"⚠ Contrast Part 9, where a reversed claim denial is published to the *Sahyog Vivran*"*. It decides nothing about it.
+
 ## E2 — What is NOT ratified
 
 - `-644` lists as not covered: the words a refused family reads (W1); a trustee related to the family or who took part in the refusal, and no trustee able to act (Q4); the same-day edge (Q1 (a)).
-- ⛔ Ever asked: a renewal payment on the day of death (Q1 (b)); a death between the switch and the night's work (Q1 (c)); who hears the appeal (Q2); Q3; Q5 for an exception; a renewal entered late (Q6); W2.
-- **What an answer would change:** Q1 (b) A departs from the day-of-death rule of `-473` Q1 B; Q1 (c) B narrows `-642` item 3; Q3 (a) A widens `-642` item 7's second limit; Q4 (b) B departs from it; Q6 B narrows `-644` item 1's *"paying before the death restores the member"*.
+- ⛔ Ever asked: a renewal payment on the day of death (Q1 (b)); a death between the switch and the night's work (Q1 (c)); who hears the appeal (Q2); Q3; Q5, for any claim; a renewal entered late (Q6); W2.
+- **What an answer would change:** Q1 (b) A departs from the day-of-death rule of `-473` Q1 B; Q1 (c) B narrows `-642` item 3; Q3 (a) A widens `-642` item 7's second limit; Q4 (b) B departs from it; Q6 B narrows `-644` item 1's *"paying before the death restores the member"*. Q5 A or B changes no ratified ruling: the display rests on PRD FR-43A, Story 6.16 D-A and `2026-09-02-176` (author-commits), and on the draft rulebook §6.5 (⛔ ratified), whose sentence *"Post-approval outcomes and reversals are publicly visible … (consent-gated)"* would be changed under A.
 
 ## E3 — What the code actually does
 
@@ -274,7 +279,7 @@ Last, we ask you to approve four short lines for the family. They say honestly w
 - **One appeal per claim, ever:** a unique index on the claim (`packages/domain/src/schema/claim_appeals.ts`).
 - **No trustee in the appeal:** the last step is `claim.appeal_final`, held by `pariwar_admin` (`packages/domain/src/rbac/roles.ts`).
 - **The finance officer's bank date covers the joining fee only** (Story 6.39a, `claim_fee_bank_dates`).
-- **A won appeal is public:** stage, date and one of three fixed reasons (`packages/i18n/locales/en/sahyog-vivran.json`).
+- **A won appeal is shown on the drive's public page** for any claim: stage, date and one of three fixed reasons (`packages/domain/src/pool/sahyog-vivran-read.ts` `readAppealReversal`; `packages/i18n/locales/en/sahyog-vivran.json`). It has ⛔ consent check of its own. The members' app does ⛔ carry it (`packages/contracts/src/contributions/member-drive-detail.ts`, recorded there as an open question).
 - **"Good news" depends only on the appeal's status,** ⛔ on the claim's (`apps/mobile/lib/appeal-status.ts`, `showReversed`).
 - **Built under this note:** ⛔ nothing yet.
 
@@ -282,7 +287,7 @@ Last, we ask you to approve four short lines for the family. They say honestly w
 
 ```
 # E1 — each prints 1
-for d in 2026-11-21-473 2026-11-27-511 2026-11-28-527 2026-12-25-642 2026-12-25-644 2026-12-26-654; do grep -c "^### Decision $d:" .decision-log.md; done
+for d in 2026-11-21-473 2026-11-27-511 2026-11-28-527 2026-12-25-642 2026-12-25-644 2026-12-26-654 2026-12-26-655 2026-08-15-121 2026-09-02-176; do grep -c "^### Decision $d:" .decision-log.md; done
 # E1 — each prints at least 1
 grep -cF 'The app never promises an exception.' .decision-log.md
 grep -cF 'No single officer can do it. (A refusal can be appealed only once.)' .decision-log.md
@@ -302,7 +307,12 @@ grep -n "DEFAULT_RENEWAL_LIFECYCLE_CRON = " apps/jobs/src/member-renewal-lifecyc
 grep -n "claim_appeals_one_per_claim_uq" packages/domain/src/schema/claim_appeals.ts
 # E3 — the key is defined and granted once, in the pariwar_admin bundle (two lines)
 grep -n "CLAIM_APPEAL_FINAL" packages/domain/src/rbac/roles.ts
-# E3 / Q5 — the public words (two lines)
+# E3 / Q5 — the public read exists (one line); -176 is an author-commit (at least 1); the public words (two lines)
+grep -n "^async function readAppealReversal" packages/domain/src/pool/sahyog-vivran-read.ts
+grep -A3 '^### Decision 2026-09-02-176:' .decision-log.md | grep -c 'Author-committed (BigDev)'
+# E3 / Q5 — ⛔ earlier Panel note names the appeal fields (nothing)
+grep -lE 'appeal_reversal|appealReversal|[Rr]eversed at appeal' $(ls _bmad-output/planning-artifacts/trustee-panel-routing-note-*.md | grep -v 6-39c-lapse)
+# E3 / Q5 — the public words
 grep -nE '"(appeal.stage|disposition.reconsideration_on_merits)"' packages/i18n/locales/en/sahyog-vivran.json
 # W2 — today's words, and what they depend on (two lines, then one)
 grep -nE '"appeal\.(reversed|upheld_final)"' packages/i18n/locales/en/claim.json

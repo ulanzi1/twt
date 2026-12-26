@@ -239,6 +239,8 @@ authorized or applied. W1-W3 remain recorded as pre-existing deferrals. Story an
 
 **Later the same day:** BigDev ran `bmad-dev-story 7.12` again; P1-P5 fixed in `7b5999e7b`. Not reviewed a second time yet.
 
+**And after that:** BigDev, *"yes, fix W1, F1, F2 and W3"*: fixed in `6da913284` (decision `-652`, dated line). Only W2 stays deferred.
+
 - [x] [Review][Patch] **7.12-CR1-P1 — High: serialize settlement with payment decisions.**
   [`packages/domain/src/alert/settle.ts:92`](../../packages/domain/src/alert/settle.ts#L92). AC5 / DL4(d), invariant families 1 and 2.
   Readiness is computed once, then the ready pools are settled. The alert-row lock serializes settlers, but
@@ -506,6 +508,29 @@ gates; both determinism runs; the accessibility scan. Live database, on fresh da
 channels 468, validity-service 299, niyamavali-engine 144, events 60, queue 13. `restoration-discipline-production-path-live` refuses any
 database not named `twt_dev`, so it ran there: 3 of 3. Unit suites: 39 of 39 tasks.
 
+**W1, F1, F2 and W3 (`6da913284`), 2026-12-26.** Written test first: all four were red on the old code. The F1 test also showed a side effect
+of P2: a member who typed someone else's number but made their own deposit was refused on that deposit.
+
+| Mutation (each restored afterwards) | Result |
+|---|---|
+| W1: another pool's case counts as this one | RED (1) |
+| W1: every member has a case | RED (3) |
+| W1: a decided payment is no case | RED (1) |
+| W1: confirm / reject not asked again when written | RED (1) |
+| W1: reversal not asked again when written | RED (1) |
+| W1: recover not checked | RED (1) |
+| F1: the statement line is not compared | RED (1) |
+| F1: the confirm records what the member typed | RED (1) |
+| F2: only "check or retry" messages ask | RED (4) |
+| W3: the window reads the recording time | RED (1) |
+| W3: the close does not record Day 15 | RED (1) |
+
+**Full checks on `6da913284`**, run in parts: lint and typecheck 42 of 42 tasks; build; the 35 root gates; both determinism
+runs; the accessibility scan. Live database, on fresh databases: domain 10,660, api 4,699, jobs 2,717, public 923, channels 468, validity-service 299,
+niyamavali-engine 144, events 60, queue 13; the restoration gate 3 of 3 on `twt_dev`. Unit suites 39 of 39 tasks **on the second run**: the first had
+one timeout, in `platform-adapters` (`IdentityDocumentStorage`, 5,074 ms against a 5-second limit), while the determinism and browser runs
+shared the machine. This branch does not touch that package; the file alone passes 8 of 8 in 1.3 s.
+
 ### Completion Notes List
 
 - **Task 1.** `pool/lifecycle.ts` moves a cycle's pools; `mintAndOpenAlert` and `closeCycleAlert` call it after the alert's own event. On a
@@ -530,8 +555,15 @@ database not named `twt_dev`, so it ran there: 3 of 3. Unit suites: 39 of 39 tas
 - ✅ Resolved review finding [Medium]: **P4**, the matcher asks again, in the verdict's own transaction, whether the drive has settled. This
   covers mismatches as well, and stops a mismatch written just after another run's confirmation.
 - ✅ Resolved review finding [Low]: **P5**, `closed-cycles.ts` has its DELIBERATE block and says when to re-examine it.
+- **W1.** The case detail says whether a member really has a case in that pool (`memberCaseExists`), on the review list's own terms. Confirm,
+  reject and recover answer 409 `no_open_case` without one. Confirm, reject and reverse ask again under the payment-decision lock.
+- **F1.** One deposit, one member, checked on the number and on the statement line. A manual confirm records the line's own number; members
+  still see the number they typed. The 409 code is now `payment_already_confirmed` (never released under its first name).
+- **F2.** All per-drive messages (cycle open, day 5 to 14 reminders, pending match, mismatch) ask whether the drive is live when they are sent.
+- **W3.** `alert.closed` carries `close_at` (additive, no migration), and the last deposit date is that day. The end-to-end test's cycles are now
+  frozen on the day it runs; it used a freeze in May, which only worked while the recording time was read.
 - **Found on the way.** `review-derived-case.spec.ts` (this story's) passed only once per database: a fixed `tr` under a unique index. Fixed, and
-  run twice. Two older gaps are recorded, not fixed: `7.12-F1` and `7.12-F2` in `deferred-work.md`.
+  run twice. Two older gaps, `7.12-F1` and `7.12-F2`, were recorded then and fixed in the next round.
 
 ### File List
 
@@ -584,17 +616,19 @@ database not named `twt_dev`, so it ran there: 3 of 3. Unit suites: 39 of 39 tas
 - `apps/api/tests/integration/public-pages/in-memoriam.spec.ts` (modified)
 - `apps/api/tests/integration/public-pages/sahyog-vivran.spec.ts` (modified)
 - `apps/api/tests/integration/reconciliation/_staff.ts` (new)
-- `apps/api/tests/integration/reconciliation/review-confirm-utr-owner.spec.ts` (new)
+- `apps/api/tests/integration/reconciliation/review-decision-guards.spec.ts` (new)
 - `apps/api/tests/integration/reconciliation/review-derived-case.spec.ts` (new)
 - `apps/api/tests/integration/reconciliation/upload-core.spec.ts` (modified)
 - `apps/api/tests/unit/back-prove-input-writers-fence.test.ts` (modified)
 - `apps/jobs/tests/close-cycle-alert-live.test.ts` (modified)
 - `apps/jobs/tests/contribution-notify-triggers.test.ts` (modified)
 - `apps/jobs/tests/matcher-races-live.test.ts` (new)
+- `apps/jobs/tests/pool-cohort-seed.ts` (modified)
 - `apps/jobs/tests/pool-lifecycle-live.test.ts` (new)
 - `apps/jobs/tests/reconciliation-match.test.ts` (modified)
 - `apps/jobs/tests/settle-cycle.test.ts` (new)
 - `packages/domain/tests/integration/alert/alert-stream-concurrency.spec.ts` (modified)
+- `packages/domain/tests/integration/alert/close-of-cycle.spec.ts` (modified)
 - `packages/domain/tests/integration/alert/payment-decision-races.spec.ts` (new)
 - `packages/domain/tests/integration/alert/settle-cycle.spec.ts` (new)
 - `packages/domain/tests/integration/pool/_cycle-fixture.ts` (new)
@@ -628,3 +662,4 @@ database not named `twt_dev`, so it ran there: 3 of 3. Unit suites: 39 of 39 tas
 | 2026-12-26 | v2.1 | Task 8 done; row in-progress -> review. Rebased onto `6d443ca4a` (SHA map above). Two gaps the full run found are fixed: the 14.6 writers fence and the friction-budget disposition. Not pushed; no code review yet. |
 | 2026-12-26 | v2.2 | Code review round 1: 0 decisions, 5 patches left as action items by BigDev option 2, 3 pre-existing deferrals, 0 dismissed. P1-P5 remain unchecked; 0 implementation fixes. 372 focused tests passed; the settlement/reversal and duplicate-UTR races reproduced against PostgreSQL. Story and sprint row review -> in-progress. Records only; not pushed. |
 | 2026-12-26 | v2.3 | Addressed code review findings: 5 items resolved (P1-P5, `7b5999e7b`); 15 mutations run, all RED; every `ci:local` job green, run in parts. W1-W3 still deferred; `7.12-F1` and `7.12-F2` recorded. Row in-progress -> review. Not pushed. |
+| 2026-12-26 | v2.4 | W1, F1, F2 and W3 fixed (`6da913284`; decision `-652`, dated line); 11 mutations run, all RED; every `ci:local` job green, run in parts, one unit timeout re-run. Only W2 stays deferred. Row stays `review`. Not pushed. |

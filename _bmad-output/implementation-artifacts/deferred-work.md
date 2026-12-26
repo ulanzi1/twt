@@ -17438,6 +17438,8 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
   Present at baseline `6d443ca4a`; family 12 REAL GAP, deferred as pre-existing, not downgraded. Owner: BigDev. **Trigger:** the next
   change to reconciliation review actions, before staff use the new derived cases. Validate case existence and ownership in the
   mutation transaction; keep reversal available for an actual confirmation.
+  - 2026-12-26 — **FIXED in Story 7.12** (`6da913284`; `-652`, dated line). Closes at landing. Confirm, reject and recover need a real case on the review list's own terms; confirm, reject and
+    reverse ask again inside the write. Another pool's case no longer counts as this one's.
 - **7.12-CR1-W2 — Medium: review cases beyond an unordered 500-cycle scan cannot be reached.**
   `reconciliation-review-read.ts:256` has `LIMIT 500` without continuation. The truncation flag warns but cannot retrieve the omitted
   cycles. Present at baseline; DL5's indefinite closed drives make continued accumulation explicit. Owner: BigDev. **Trigger:** the
@@ -17448,6 +17450,8 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
   explicitly accepted that tradeoff, and 7.12 AC9 uses the stored event clock. Neither decision is reopened. Owner: BigDev.
   **Trigger:** the close-deadline persistence/reader correction. Preserve recording time and use a separate authoritative business
   deadline for payment eligibility. Source-verified during review; no new delayed-sweep reproduction was run.
+  - 2026-12-26 — **FIXED in Story 7.12** (`6da913284`; `-652`, dated line). Closes at landing. `alert.closed` carries `close_at` and the matcher's window ends on it. ⛔ Only a delayed sweep: the
+    job is hourly, so an ordinary close due just before midnight was recorded the next day.
 - 2026-12-26 — **P1-P5 of that review are fixed** (`7b5999e7b`). W1-W3 stay open. The fix touches the review actions only where P1 and P2
   asked: a shared lock, and a 409 when the payment number is already another member's. Whether that counts as W1's trigger ("the next
   change to reconciliation review actions") is BigDev's to say; W1 must in any case close before staff use the derived cases.
@@ -17460,7 +17464,10 @@ Both were there before Story 7.12, were found by reading, and were not reproduce
   line of the pool. If a member typed the wrong number and the trustee picks a line that already backs someone else, both are
   confirmed: the new check compares payment numbers, not lines. The matcher itself cannot do this. Owner: BigDev. **Trigger:** with
   W1, the next change to the manual confirm. Fix: refuse a line that backs another member's live confirmation.
+  - 2026-12-26 — **FIXED in Story 7.12** (`6da913284`; `-652`, dated line). Closes at landing. Reproduced first. The confirm records the line's own number, and a line or number that backs
+    someone else is refused.
 - **7.12-F2 — a "please contribute" message can still go out after the drive closed.** The cycle-open and deadline reminders
   check that the drive is live when they are queued, not when they are sent. DL9 covers only "check or retry" messages, so P3 did not
   change these. It needs a job delayed or retried across the close. Owner: BigDev. **Trigger:** row `7-13-paying-member-after-the-close`,
   or the next change to those reminders. Fix: the same check at sending (`alertStillLive`).
+  - 2026-12-26 — **FIXED in Story 7.12** (`6da913284`; `-652`, dated line). Closes at landing. Every kind of per-drive message now asks at sending.

@@ -385,7 +385,7 @@ _**Chunk 2 of 3** (API, admin, mobile, wording; 2026-12-26, at `404c0372d`). Thr
 Dismissed (7): the "suspicion appeal" log line on a lapse exception (cannot fire: it needs a suspicion refusal, which no trustee decides); the "already recorded" notice not naming the decision; a step-up code for a stored number that cannot be read; older app builds and the new enum values (type import only); the closure screen (it shows the server's words); the within-90 line after an earlier refusal (the Panel's W1 words); "0 days before the death" (not reachable by DL1).
 
 **Patched 2026-12-26, then the patches were reviewed by the same three layers before the commit** (nothing above medium). That round added: a test that the review line holds until the claim is approved; a dropped "could not reach" choice when its radio goes; focus on a case that is gone; the list's own "Reload the list" button; the cursor's offset limit; two comments and three tests made exact. Left as they are: the R9 and closure wiring is tested at their error mappers, not over HTTP; a number that can never be read answers "try again" (the trustee asks another way and records "asked"); between the final vote and the monthly commit a sent-back claim shows "Good news" (the vote is the approval).
-**Three new staff phrases await BigDev's approval:** *"The decision is recorded. The claim is closed, because this death was already paid."* · *"This list could not be reloaded, so what is shown may be old."* · *"Reload the list"*.
+**Three new staff phrases, approved by BigDev 2026-12-27** (`-672`): *"The decision is recorded. The claim is closed, because this death was already paid."* · *"This list could not be reloaded, so what is shown may be old."* · *"Reload the list"*.
 
 _**Chunk 3 of 3** (the public page, AC13; 2026-12-26, at `ac1505a3c`). Three read-only layers. Traced from code; no tests were run. No path was found that still shows the public how a claim was approved._
 
@@ -408,7 +408,8 @@ _**All the patches together** (2026-12-26): the same three layers over every fix
 
 - [x] [Review][Patch] (low) The 404 focus test passed without the fix
 - [x] [Review][Patch] (low) Records: `-665` (a dated line), AC4 and DL9a annotated, the appeal papers, the `6-41` note's Q4 and "Told"
-- [ ] [Review][Decision] (medium) A lapse found after a family already WON its appeal, never sent back (AC8, DL9): the card still says "Good news" while a trustee decides, and after a "no" until the final vote refuses it. Should it show the review line too, as a sent-back claim does (`-669`)? Put to the Panel inside the `6-41` note's Q4 as built
+- [x] [Review][Decision] RESOLVED, yes (BigDev, 2026-12-27; `-672`). (medium) A lapse found after a family already WON its appeal, never sent back (AC8, DL9): the card said "Good news" while a trustee decided
+- [x] [Review][Patch] (medium) From that decision: the review line while a lapse stands against a won-appeal claim short of the final vote [`lapse-exception-read.ts` → `isWonAppealStillUnderReview`]
 
 
 ## Tests
@@ -703,6 +704,7 @@ back. The family's card has the Panel's two lines. The public page no longer say
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-27 | v2.8 | BigDev: a lapse standing after a won appeal reads as "being looked at" too; the three staff phrases approved (`2026-12-27-672`). Review complete; row stays `review` until it lands. |
 | 2026-12-26 | v2.7 | Code review, chunk 3 of 3 (the public page): eight patches. All three chunks reviewed. |
 | 2026-12-26 | v2.6 | Code review, chunk 2 of 3 (API, admin, mobile): fifteen patches, two decisions (`2026-12-26-669`). Chunk 3 not reviewed; row stays `review`. |
 | 2026-12-26 | v2.5 | Code review, chunk 1 of 3 (domain): ten patches, one decision (`2026-12-26-665`). Chunks 2 and 3 not reviewed; row stays `review`. |

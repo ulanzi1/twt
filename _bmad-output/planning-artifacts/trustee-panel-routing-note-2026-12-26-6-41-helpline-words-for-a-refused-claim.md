@@ -1,6 +1,6 @@
 # Trustee Panel — what the helpline tells a caller about a refused claim, and what it says before a family files one
 
-> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). BigDev has read the Hindi of the two new lines (2026-12-26: *"hindi is finr"* [sic]). You were told twice that these words would come to you before going live. Written for row `6-41-helpline-words-for-a-refused-claim`. **Q4 was added on 2026-12-26** after a code review (`2026-12-26-669`); it uses only lines already in the app.
+> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). BigDev has read the Hindi of the two new lines (2026-12-26: *"hindi is finr"* [sic]). You were told twice that these words would come to you before going live. Written for row `6-41-helpline-words-for-a-refused-claim`. **Q4 was added on 2026-12-26** after a code review (`2026-12-26-669`); it uses only lines already in the app. Widened on 2026-12-27 to a lapse found after a won appeal (`2026-12-27-672`).
 > ⭐ **Nothing is live.** The system is not in production.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-26).
 
@@ -18,7 +18,7 @@
 
 # The question
 
-**In one sentence:** You approved the lines a family reads in the app when its claim is refused; **we ask you who may hear those lines on the phone, whether they are still shown while a review is going on, what the helpline says before a family files, and what a family reads when a trustee sends a membership check back.**
+**In one sentence:** You approved the lines a family reads in the app when its claim is refused; **we ask you who may hear those lines on the phone, whether they are still shown while a review is going on, what the helpline says before a family files, and what a family reads when its appeal succeeded but a lapse still stands, or a membership check was sent back.**
 
 **Why it cannot be decided without you:** each answer decides what the Trust tells about a person who has died, and to whom.
 
@@ -29,7 +29,7 @@
 | Q1 | Who may hear the reason on the phone | A |
 | Q2 | The reason while a review is going on | B |
 | Q3 | What the helpline says before a family files | A |
-| Q4 | What a family reads when its lapse check is sent back | A |
+| Q4 | What a family reads while a lapse still stands after its appeal | A |
 
 ## The one fact that decides it
 
@@ -97,17 +97,19 @@ Today a family can file any claim and is told nothing about these checks. It may
 
 **Our reading:** **A** — the same words for everyone tell a stranger nothing, and the family can still file.
 
-## Q4 — What a family reads when a trustee sends the membership check back
+## Q4 — What a family reads while a lapse still stands after its appeal
 
 A family appeals a claim refused because the membership had lapsed. The trustee thinks the dates may be wrong and sends the check back to staff. The family's one appeal is now used. Nothing is decided: the claim may be approved, or refused again.
 
 The app's line for a won appeal said *"Good news"* here. We have already changed that to the review line, until the claim is approved.
 
+The same happens to a family that won its appeal on another point, where a lapse is found only afterwards. Nothing is sent back, but the claim may still be refused. We have changed that one too: the review line, until a trustee allows an exception, a new check finds no lapse, or the claim is refused. Where the death was more than 90 days after the lapse no exception is possible, so the line stays until the final refusal. **Your answer covers both families.**
+
 | | Option | What the family reads | Cost |
 |---|---|---|---|
 | **A** | **The review line,** as built now. | The first line below. | It does not say that the appeal is used, or that a mistake in the dates is being checked. |
 | **B** | **The line for a won appeal.** | The second line below. | A family told "good news" may then be refused. |
-| **C** | **New words,** saying the dates are being checked and the answer may still be no. We would write them and bring them to you. | New words. | One more round before it is settled. A grieving family reads that it may still be refused. |
+| **C** | **New words,** saying the claim is being checked again and the answer may still be no. We would write them and bring them to you. | New words. | One more round before it is settled. A grieving family reads that it may still be refused. |
 
 | | English | Hindi |
 |---|---|---|
@@ -116,10 +118,7 @@ The app's line for a won appeal said *"Good news"* here. We have already changed
 
 **Our reading:** **A** — it is true at every point until the claim is decided.
 
-**Where the won-appeal line can still show, whatever you choose for a sent-back check as built today:**
-
-1. Between the final vote and the monthly commit, a sent-back claim shows it again. That vote can still be taken back.
-2. A family wins its appeal on another point, and only afterwards is a lapse found. Nothing is sent back, so the line stays while a trustee decides, and even after a "no", until the final vote refuses the claim. **If you choose A, please say whether it should cover this family too.** We suggest yes.
+**Where the won-appeal line can still show, as built today:** between the final vote and the monthly commit, a sent-back claim shows it again. That vote can still be taken back.
 
 ---
 
@@ -193,8 +192,8 @@ We suggest the helpline reads out the same lines you have approved, but only to 
 - **The claimant's name and mobile** are on the claim's contact record (`claim_contacts`), or are a nominee's own. It can be written before a decision, ⛔ once the claim is refused (`claimContactHelplineWriteMode`).
 - **The app shows the reason only while an appeal can be filed** (`apps/mobile/lib/appeal-status.ts`, `eligibleKeyOf`), to the member's own account (`-592` item 1).
 - **The lapse lines** are built on the branch of Story 6.39c, ⛔ landed.
-- **Built under this note:** ⛔ nothing. Q4's option A is built ahead of the answer (`2026-12-26-669`, Story 6.39c, ⛔ landed).
-- **Q4's sources:** `-654` DL8 (a sent-back check marks the appeal won), `-656` Q2 A (the trustee may send it back), `-669`.
+- **Built under this note:** ⛔ nothing. Q4's option A is built ahead of the answer (`2026-12-26-669`, widened by `2026-12-27-672`, Story 6.39c, ⛔ landed).
+- **Q4's sources:** `-654` DL8 (a sent-back check marks the appeal won) and DL9 (a lapse found after a won appeal), `-656` Q2 A (the trustee may send it back) and Q3 (a), `-669`, `-672`.
 
 ## E4 — Commands to re-verify every claim
 

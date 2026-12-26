@@ -674,13 +674,13 @@ export const NO_LATER_ALIVE_FINDING = sql<boolean>`NOT EXISTS (
  * (`2026-08-20-143` cl.1, D6(a)). The value stays ciphertext until `apps/api` resolves it, exactly
  * as `deceasedNameCiphertext` does on this same row.
  *
- * ⭐⭐ **ONE ACCOUNT, ⛔ NOT TWO — AND THE REASON IS A RULING, ⛔ not an optimisation.** The two
- * accounts are **EQUAL PAYMENT DESTINATIONS for the SAME nominee** — an RBI per-account-cap
- * workaround, ⛔ not one row per declared nominee ([[project_nominee_bank_disbursement_channel]];
- * 6.8 **D1**). ⇒ there is ⛔ ONE name to publish, and decrypting the second would be a Tier-1
- * decrypt **with no authorising purpose**, which this handler's own basis-before-decrypt rule
- * forbids. ⭐ `ORDER BY account_rank` makes the choice **deterministic**, so *"page N is the same
- * page N on every request"* survives.
+ * ⭐⭐ **ONE ACCOUNT, ⛔ NOT TWO — BECAUSE A LIST ROW HAS ROOM FOR ONE NAME.** Decrypting the second
+ * would be a Tier-1 decrypt **with no authorising purpose**, which this handler's own
+ * basis-before-decrypt rule forbids. ⚠ ⛔ NOT because both accounts belong to one person: they are a
+ * payment channel for the CLAIM (⛔ no link to a declared nominee — 6.8 **D1**) and may carry two
+ * DIFFERENT holder names (`2026-09-13-215`; this reason corrected by Story 11b.23, 2026-12-26).
+ * ⭐ `ORDER BY account_rank` makes the choice **deterministic**, so *"page N is the same page N on
+ * every request"* survives.
  * ⚠ ⭐ **THIS CORRECTS AC7(b)'s VOLUME FRAMING A SECOND TIME, ⛔ measured, ⛔ not assumed:** the step
  * is **50 → up to 100** (one name + one nominee per row), ⛔ not the *"up to 150"* an earlier
  * estimate carried on the assumption that both accounts would be decrypted.

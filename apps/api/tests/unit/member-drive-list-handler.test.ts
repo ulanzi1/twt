@@ -35,6 +35,13 @@ vi.mock('@twt/domain', async (importActual) => {
 const decryptKycField = vi.fn()
 vi.mock('../../src/modules/kyc/kyc-crypto.js', () => ({ decryptKycField }))
 
+// Story 11b.23 — the nominee's name has its OWN helper (class `claim_nominee_bank`). `importActual` keeps the rest of the module real.
+const decryptNomineeBankField = vi.fn()
+vi.mock('../../src/modules/claims/nominee-bank-crypto.js', async (importActual) => ({
+  ...(await importActual<typeof import('../../src/modules/claims/nominee-bank-crypto.js')>()),
+  decryptNomineeBankField,
+}))
+
 const openScopeTx = vi.fn()
 const closeScopeTx = vi.fn()
 vi.mock('../../src/modules/multi-tenant/scope-tx.js', () => ({ openScopeTx, closeScopeTx }))
@@ -133,7 +140,9 @@ describe('driveList — DELIBERATELY NOT FAIL-SOFT, and the exception is narrowe
     // ⚠⛔ Before this test only the DECEASED-name decrypt failure path was exercised, despite the
     // diff's own claim that both decrypts "ride the SAME bounded map" with identical catch-and-degrade
     // behaviour. This drives a row with a nominee ciphertext PRESENT and the deceased-name ciphertext
-    // ABSENT, so the one `decryptKycField` call that fires is unambiguously the nominee one.
+    // ABSENT, so the one decrypt that fires is unambiguously the nominee one.
+    // ⚠ Story 11b.23 (2026-12-26): this test used to assert that `decryptKycField` got the nominee value — it
+    // pinned the WRONG helper, whose class can never read what the real writer stores.
     vi.clearAllMocks()
     wireScopeTx()
     listMemberPariwarDrives.mockResolvedValue([
@@ -141,14 +150,34 @@ describe('driveList — DELIBERATELY NOT FAIL-SOFT, and the exception is narrowe
     ])
     countMemberPariwarDrives.mockResolvedValue(1)
     poolLetterCode.mockReturnValue('A')
-    decryptKycField.mockRejectedValue(new Error('simulated KMS failure'))
+    decryptNomineeBankField.mockRejectedValue(new Error('simulated KMS failure'))
 
     const h = createMemberPoolHandlers(deps())
     const res = await h.driveList(fakeRequest())
     expect(res.items).toHaveLength(1)
     expect(res.items[0]?.deceasedMemberName).toBeNull()
     expect(res.items[0]?.nomineeName).toBeNull()
-    expect(decryptKycField).toHaveBeenCalledWith('ct-nominee', PARIWAR_ID, expect.anything())
+    expect(decryptNomineeBankField).toHaveBeenCalledWith('ct-nominee', PARIWAR_ID, expect.anything())
+    expect(decryptKycField).not.toHaveBeenCalled()
+  })
+
+  it('Story 11b.23 — a readable nominee name reaches the row, each name through its OWN helper', async () => {
+    vi.clearAllMocks()
+    wireScopeTx()
+    listMemberPariwarDrives.mockResolvedValue([liveRow({ nomineeAccountHolderNameCiphertext: 'ct-nominee' })])
+    countMemberPariwarDrives.mockResolvedValue(1)
+    poolLetterCode.mockReturnValue('A')
+    decryptKycField.mockResolvedValue('Rajesh Sharma')
+    decryptNomineeBankField.mockResolvedValue('Sunita Devi')
+
+    const h = createMemberPoolHandlers(deps())
+    const res = await h.driveList(fakeRequest())
+    expect(res.items[0]?.nomineeName).toBe('Sunita Devi')
+    expect(res.items[0]?.deceasedMemberName).toBe('Rajesh Sharma')
+    expect(decryptNomineeBankField).toHaveBeenCalledTimes(1)
+    expect(decryptNomineeBankField).toHaveBeenCalledWith('ct-nominee', PARIWAR_ID, expect.anything())
+    expect(decryptKycField).toHaveBeenCalledTimes(1)
+    expect(decryptKycField).toHaveBeenCalledWith('ct-name', PARIWAR_ID, expect.anything())
   })
 
   it('⛔⛔ [Review][Patch] a row violating `satisfiesMemberDriveLiveRowPairing` throws — the STRUCTURAL guard added by this review', async () => {

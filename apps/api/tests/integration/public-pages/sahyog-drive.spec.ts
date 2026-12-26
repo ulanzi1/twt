@@ -822,8 +822,8 @@ describe.skipIf(!hasDatabase)('public Sahyog Drive route (:5433)', { timeout: 30
 //     directions: this index ALREADY performed up to **50** Tier-1 decrypts per request (the
 //     deceased member's KYC name), so the baseline was never 1-2;
 //   · the 2026-09-06 correction read **50 → ~150** (50 names + 50 rows × TWO accounts) — ⚠ also
-//     wrong, because the two accounts are EQUAL destinations for the SAME nominee and the domain
-//     read returns exactly ONE ciphertext per row.
+//     wrong, because a row has room for one name and the domain read returns exactly ONE ciphertext
+//     per row, the first account's (the two accounts may name two different people, `2026-09-13-215`).
 // ⇒ ⭐ **the true step is 50 → up to 100 per request, a 2×.**
 //
 // ⭐ THE REMEDY IS THE DISCIPLINE ALREADY INSTALLED ON THIS EXACT CALL PATH —

@@ -52,6 +52,7 @@ import { isEnglishScriptName } from '@twt/contracts';
 import { alert as alertDomain, encryption, ids, member as memberDomain, memorial, pool as poolDomain, schema } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 
+import { encryptNomineeBankField } from '../../src/modules/claims/nominee-bank-crypto.js';
 import { closeScopeTx, openScopeTx } from '../../src/modules/multi-tenant/scope-tx.js';
 import { __resetDirectoryAbuseCounters } from '../../src/modules/public-pages/index.js';
 import { hasDatabase, type TestApp } from '../integration/_setup.js';
@@ -670,7 +671,7 @@ describe.skipIf(!ENABLED || !hasDatabase)(`Story 11b.8 — the Real Data Test wo
                    (claim_case_id, pariwar_id, account_rank, account_holder_name_ciphertext,
                     account_number_ciphertext, ifsc_ciphertext, bank_name, branch)
                  VALUES ($1, $2, 1, $3, $4, $5, 'Test Bank', 'Test Branch')`,
-                [w.claimCaseId, pariwarId, await encryption.encryptKycField(nominee, pariwarId, t.deps.encryption), 'ct-acct-1', 'ct-ifsc-1'],
+                [w.claimCaseId, pariwarId, await encryptNomineeBankField(nominee, pariwarId, t.deps.encryption), 'ct-acct-1', 'ct-ifsc-1'],
               );
               const tc = await s.client.query<{ tc_version_id: string }>(
                 `SELECT pc.tc_version_id FROM terms_and_conditions_pinned_clauses pc
@@ -887,6 +888,7 @@ describe.skipIf(!ENABLED || !hasDatabase)(`Story 11b.8 — the Real Data Test wo
           realWriters: [
             'projectMemberState (the emulator member: signup -> kyc -> fee -> lock-in expired => active)',
             'encryptKycField / encryptMobile / mobileBlindIndex',
+            "encryptNomineeBankField (the nominee's name, the class the real bank-details writer uses)",
             '(ii) POST /api/v1/member/nominees, handover OTP, multipart Send (photo + kinship), POST memorial-reviews decision (trustee_panel), recordMemorialTakedownRequest + decideMemorialTakedown',
           ],
           apiCrossCheck: apiCheck,

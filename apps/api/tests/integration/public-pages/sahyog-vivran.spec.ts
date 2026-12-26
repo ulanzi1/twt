@@ -33,6 +33,7 @@ import {
 } from '@twt/domain';
 import { describe, expect, it, vi } from 'vitest';
 
+import { encryptNomineeBankField } from '../../../src/modules/claims/nominee-bank-crypto.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 
 // ⭐ A SWITCHABLE fault on the KYC-profile read — the route's ONE per-row DB statement (sixth review
@@ -392,15 +393,7 @@ async function seedDrive(t: TestApp, spec: SeedSpec): Promise<{ pariwarId: strin
     // write path uses (`claim_nominee_bank`). ⛔ Not a plaintext shortcut: the route DECRYPTS, so a
     // fixture that stored plaintext would prove the decrypt path works when it does not.
     for (const acct of spec.nomineeBank ?? []) {
-      const enc = (v: string) =>
-        encryption
-          .encryptTier1(
-            Buffer.from(v, 'utf-8'),
-            { pariwarId, fieldClass: 'claim_nominee_bank' },
-            t.deps.encryption.kms,
-            t.deps.encryption.kekRef,
-          )
-          .then((ct) => encryption.serializeEnvelope(ct));
+      const enc = (v: string) => encryptNomineeBankField(v, pariwarId, t.deps.encryption);
       await scopeTx.tx.insert(schema.claimNomineeBankAccounts).values({
         claimCaseId: ids.claimId(claimCaseId),
         pariwarId: pid,

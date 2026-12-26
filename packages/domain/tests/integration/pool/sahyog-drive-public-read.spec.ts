@@ -62,9 +62,9 @@ async function seedDrive(
     assignedMembers?: number;
     /**
      * ⭐ Story 11b.14 (AC7) — how many `claim_nominee_bank_accounts` rows the CLAIM carries.
-     * ⚠ Two is the composite-PK ceiling and they are **EQUAL destinations for the SAME nominee** —
-     * an RBI per-account-cap workaround, ⛔ not one row per declared nominee (6.8 D1). ⇒ the read
-     * must return exactly ONE ciphertext however many rows exist.
+     * ⚠ Two is the composite-PK ceiling. They are a payment channel for the CLAIM, ⛔ not one row per
+     * declared nominee (6.8 D1), and may name two DIFFERENT people (`2026-09-13-215`). A list row has
+     * room for one name ⇒ the read must return exactly ONE ciphertext however many rows exist.
      * ⭐ `0` (the default) is the 6.8 **AC3** ABSENCE SIGNAL: bank details were never collected.
      */
     nomineeAccounts?: number;
@@ -237,10 +237,9 @@ describe.skipIf(!hasDatabase)('Sahyog Drive public pool index (Story 11b.1)', ()
     // ─────────────────────────────────────────────────────────────────────────────────────────
     it('⭐⭐ returns the nominee ciphertext — ⭐ EXACTLY ONE, from the LOWEST rank', async () => {
       const { client, tx } = getTx();
-      // ⚠ TWO accounts — the composite-PK ceiling. ⭐ They are EQUAL destinations for the SAME
-      // nominee (an RBI per-account-cap workaround, ⛔ not one row per declared nominee — 6.8 D1),
-      // so there is ⛔ ONE name to publish and decrypting the second would be a Tier-1 decrypt with
-      // ⛔ no authorising purpose.
+      // ⚠ TWO accounts — the composite-PK ceiling. ⭐ They may name two DIFFERENT people
+      // (`2026-09-13-215`), but a list row has room for ONE name, so decrypting the second would be a
+      // Tier-1 decrypt with ⛔ no authorising purpose.
       const drive = await seedDrive(tx, PARIWAR_A, { nomineeAccounts: 2 });
 
       await enterAppScope(client, PARIWAR_A);

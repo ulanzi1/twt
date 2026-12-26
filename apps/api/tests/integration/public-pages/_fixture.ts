@@ -11,13 +11,16 @@
 //   · per drive `closedAt` — the close/settle event's instant, with the district posting back-dated 10 days BEFORE it
 //     (`DECEASED_DISTRICT` is frozen as of the close: a posting after it renders "Not recorded");
 //   · per drive `cycleId` + `poolIndex` — the pool index runs PER CYCLE (A, B, C …), ⛔ not one counter across the world;
-//   · `nomineeName` (already present — Story 11b.14) is the nominee's account-holder name, a real Tier-1 ciphertext.
+//   · `nomineeName` (already present — Story 11b.14) is the nominee's account-holder name, a real Tier-1 ciphertext — since
+//     Story 11b.23 (2026-12-26) under the class the ONLY real writer uses (`claim_nominee_bank`, `encryptNomineeBankField`).
+//     Before that it was `member_kyc`, a value production can never hold, and it hid that both drive lists read the wrong class.
 // Explicit values only. Live DB (callers guard with `describe.skipIf`).
 
 import { randomUUID } from 'node:crypto';
 
 import { encryption, ids, kyc, member as memberDomain, pool, schema } from '@twt/domain';
 
+import { encryptNomineeBankField } from '../../../src/modules/claims/nominee-bank-crypto.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import type { TestApp } from '../_setup.js';
 
@@ -51,7 +54,8 @@ export interface SeedDriveSpec {
   publicToken?: string;
   /**
    * ⭐⭐ Story 11b.14 (AC7(b)) — the NOMINEE's account-holder name, stored as a REAL Tier-1
-   * ciphertext so `handlers.ts`'s decrypt branch actually EXECUTES.
+   * ciphertext so `handlers.ts`'s decrypt branch actually EXECUTES. Encrypted with `encryptNomineeBankField`, the real
+   * writer's own helper (class `claim_nominee_bank`) — ⛔ never `encryptKycField` (Story 11b.23).
    *
    * ⚠⛔ **IT DID ⛔ NOT EXIST UNTIL THE 2026-09-07 REVIEW.** `SeedDriveSpec` carried ⛔ no nominee
    * option at all, so every drive in this suite had `nomineeAccountHolderNameCiphertext === null`,
@@ -69,6 +73,11 @@ export interface SeedDriveSpec {
    * and ⛔ only the name is omitted (`handlers.ts` — *"OMIT THE NAME, KEEP THE ROW"*).
    */
   nomineeCiphertextCorrupt?: boolean;
+  /**
+   * Story 11b.23 — encrypt the SAME name as `member_kyc` (`encryptKycField`), a value the real writer can never produce.
+   * ⛔ It exists ONLY for that story's AC 4(b): both drive lists must show NO name for it. Never use it to make a name appear.
+   */
+  nomineeNameWrongClass?: boolean;
   /**
    * ⭐ Story 11b.8 — the close/settle event's instant (default: `now() - interval '2 days'`, the extracted behaviour). The
    * district posting is then back-dated to 10 days BEFORE this instant (default: `now() - interval '10 days'`). Ignored for a
@@ -188,15 +197,14 @@ export async function seedDrives(
       // shape (no bank details) stays the 6.8 AC3 absence signal every other test in this file
       // relies on. ⭐ The holder name is a REAL Tier-1 ciphertext (or a deliberately corrupt one),
       // so the handler's decrypt runs for real rather than being skipped by a null.
-      if (d.nomineeName !== undefined || d.nomineeCiphertextCorrupt === true) {
+      if (d.nomineeName !== undefined || d.nomineeCiphertextCorrupt === true || d.nomineeNameWrongClass === true) {
+        const holderName = d.nomineeName ?? 'Sunita Devi Sharma';
         const holderCiphertext =
           d.nomineeCiphertextCorrupt === true
             ? 'not-a-valid-ciphertext'
-            : await encryption.encryptKycField(
-                d.nomineeName ?? 'Sunita Devi Sharma',
-                pariwarId,
-                t.deps.encryption,
-              );
+            : d.nomineeNameWrongClass === true
+              ? await encryption.encryptKycField(holderName, pariwarId, t.deps.encryption)
+              : await encryptNomineeBankField(holderName, pariwarId, t.deps.encryption);
         await scopeTx.client.query(
           `INSERT INTO claim_nominee_bank_accounts
              (claim_case_id, pariwar_id, account_rank, account_holder_name_ciphertext,

@@ -41,6 +41,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
+import { encryptNomineeBankField } from '../../../src/modules/claims/nominee-bank-crypto.js';
 import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/scope-tx.js';
 import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
 
@@ -52,9 +53,8 @@ const DETAIL = (driveToken: string): string =>
 const AUDIT_TYPE = 'member_drive_detail.coordinates_viewed';
 
 /** The two accounts' plaintexts. ⚠ DIFFERENT per account on EVERY field that can be — which is the
- *  whole ground `-213` cl.1 gives for rendering both (the holder name is *"the SAME nominee"* twice,
- *  but the account number and IFSC ⛔ DIFFER, so the second decrypt returns information the first
- *  does ⛔ not carry). ⭐ Deliberately DIFFERING holder names too: `#decision-2026-09-13-215` records
+ *  whole ground for rendering both: the second decrypt returns information the first does ⛔ not
+ *  carry (`-213` cl.1). ⭐ Deliberately DIFFERING holder names too: `#decision-2026-09-13-215` records
  *  that as a **LEGITIMATE STATE** (⛔ no FK, ⛔ no `nominee_rank`, ⛔ no match rule) ⇒ the surface must
  *  **SURFACE BOTH AND PICK NEITHER**. */
 const ACCOUNTS = [
@@ -254,15 +254,7 @@ async function seedDrive(
     // ⭐⭐ THE COORDINATES — Tier-1 ciphertext, encrypted through the REAL envelope under the
     // `claim_nominee_bank` field class, exactly as `claims`' own write path does. ⛔ A plaintext
     // fixture would prove nothing about the decrypt this surface performs.
-    const enc = (v: string): Promise<string> =>
-      encryption
-        .encryptTier1(
-          Buffer.from(v, 'utf-8'),
-          { pariwarId, fieldClass: 'claim_nominee_bank' },
-          t.deps.encryption.kms,
-          t.deps.encryption.kekRef,
-        )
-        .then((ct) => encryption.serializeEnvelope(ct));
+    const enc = (v: string): Promise<string> => encryptNomineeBankField(v, pariwarId, t.deps.encryption);
     for (const acct of opts.accounts ?? ACCOUNTS) {
       await scopeTx.tx.insert(schema.claimNomineeBankAccounts).values({
         claimCaseId: ids.claimId(claimCaseId),

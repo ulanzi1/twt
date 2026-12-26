@@ -71,7 +71,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { decryptDeathCertificateReviewField } from '../claims/death-certificate-crypto.js';
-import { decryptNomineeBankFieldSoft } from '../claims/nominee-bank-crypto.js';
+import { decryptNomineeBankField, decryptNomineeBankFieldSoft } from '../claims/nominee-bank-crypto.js';
 import { DIRECTORY_DECRYPT_CONCURRENCY, mapWithConcurrency } from '../kyc/bounded-decrypt.js';
 import {
   KmsOutageError,
@@ -428,10 +428,12 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
             //
             // ⚠⛔ IT RIDES THE **SAME** BOUNDED MAP, ⛔ never a second pass and ⛔ never
             // `Promise.all`. ⭐ ONE extra `decryptDek` round-trip per row that has an account —
-            // ⛔ not two: the two accounts are EQUAL destinations for the SAME nominee (an RBI
-            // per-account-cap workaround, ⛔ not one row per declared nominee), so the domain read
-            // returns exactly ONE ciphertext and decrypting the second would be a Tier-1 decrypt
-            // with ⛔ no authorising purpose.
+            // ⛔ not two: this row has room for ONE name, so the domain read returns exactly ONE
+            // ciphertext (the first account's) and decrypting the second would be a Tier-1 decrypt
+            // with ⛔ no authorising purpose. ⚠ The two accounts are a payment channel for the CLAIM and
+            // may name two DIFFERENT people (`2026-09-13-215`; corrected here by Story 11b.23, 2026-12-26).
+            // ⭐ The class is `claim_nominee_bank`, the writer's — ⛔ never `decryptKycField`, whose class
+            // fails on every real value (fixed by Story 11b.23).
             // ⭐ ⇒ the step is 50 → up to 100 per request, ⛔ not the "up to 150" an earlier framing
             // estimated — ⚠ and ⛔ neither is it the "1-2 → 100" a framing before THAT recorded:
             // this index ALREADY performed up to 50 Tier-1 decrypts (the deceased member's name).
@@ -450,7 +452,7 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
             let nomineeName: string | null = null;
             if (row.nomineeAccountHolderNameCiphertext !== null) {
               try {
-                const decrypted = await encryption.decryptKycField(
+                const decrypted = await decryptNomineeBankField(
                   row.nomineeAccountHolderNameCiphertext,
                   pariwarId,
                   deps.encryption,

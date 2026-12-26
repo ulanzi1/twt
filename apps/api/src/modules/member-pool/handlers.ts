@@ -74,7 +74,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../../context.js';
 import { NotFoundError, UnauthorizedError } from '../../http-errors.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
-import { decryptNomineeBankFieldSoft } from '../claims/nominee-bank-crypto.js';
+import { decryptNomineeBankField, decryptNomineeBankFieldSoft } from '../claims/nominee-bank-crypto.js';
 import { decryptKycField } from '../kyc/kyc-crypto.js';
 import { DIRECTORY_DECRYPT_CONCURRENCY, mapWithConcurrency } from '../kyc/bounded-decrypt.js';
 import {
@@ -519,13 +519,13 @@ async function resolveDriveList(
     // [Review][Patch] — code review of 11b-15-member-drive-list-fourth-tab (2026-09-09): AC3's floor
     // rests on `confirmedPercentage`/`driveTargetInr` being populated on a `live` row and absent/null
     // everywhere else — `satisfiesMemberDriveLiveRowPairing` NAMES that invariant, and nothing
-    // enforced it before a row reached the wire. ⭐ Checked HERE, before either KYC decrypt, using the
+    // enforced it before a row reached the wire. ⭐ Checked HERE, before either name decrypt, using the
     // raw domain row's own fields — the fields this predicate reads are already on `row`, so there is
     // no reason to pay for two KMS round-trips on a row this check is about to reject anyway.
     //
     // ⚠⛔ **FAIL-LOUD, ⛔ NOT THE NARROWER PER-FIELD EXCEPTION** — [Review][Decision] resolved
     // 2026-09-09 (SECOND review pass): this is a STRUCTURAL fault (a domain-layer defect shipping a
-    // malformed row), categorically different from a KYC decrypt failure. A decrypt failure is an
+    // malformed row), categorically different from a name decrypt failure. A decrypt failure is an
     // external system's transient fault that self-heals on retry and carries no information the
     // Panel has ruled sensitive; a pairing violation means the DOMAIN itself produced a row
     // `confirmedPercentage`/`driveTargetInr` gating was supposed to prevent — e.g. a `closed` row
@@ -665,7 +665,7 @@ async function resolveDriveList(
         // the decrypt call, not `.trim()`.
         let decrypted: string;
         try {
-          decrypted = await decryptKycField(
+          decrypted = await decryptNomineeBankField(
             row.nomineeAccountHolderNameCiphertext,
             pariwarId,
             deps.encryption,
@@ -946,18 +946,10 @@ async function resolveDriveDetail(
     // page's single `nominee_account_holder_name`. ⛔ It carries ⛔ NO gate, and that is RULED
     // (`-190` cl.2 published it; `-205` cl.9 records that narrowing it by claim OUTCOME would be a
     // NEW suppression rule ⛔ nobody has ruled).
-    // ⚠⛔⛔ **THE SURFACES ARE ⛔ NOT SYMMETRIC TODAY, AND THE ASYMMETRY RUNS THE ⛔ OPPOSITE WAY TO
-    // WHAT THIS COMMENT ONCE CLAIMED** (2026-09-14 Group-B review). ⭐ BY RULE they are symmetric and
-    // the `member ≥ public` comparison MUST compare this field. ⛔ **In PRODUCTION the public index
-    // and the member LIST return `null` here on EVERY drive**: both decrypt
-    // `account_holder_name_ciphertext` with `decryptKycField` (`fieldClass: 'member_kyc'`) while the
-    // ⛔ only writer encrypts it as `'claim_nominee_bank'`, and `fieldClass` is bound into the GCM AAD
-    // ⇒ the auth tag fails and the fail-soft `catch` yields `null`, indistinguishable from *"no bank
-    // details collected"*. ⚠ Their suites are GREEN because their FIXTURES encrypt in the reader's
-    // WRONG class — a value the real writer ⛔ can never produce.
-    // ⭐⭐ **THIS surface is the one that is CORRECT** (`decryptNomineeBankFieldSoft`, right class) ⇒
-    // ⛔ do ⛔ NOT "align" it to the others. Routed in `deferred-work.md` with an IMMEDIATE trigger;
-    // ⛔ the fix is theirs, ⛔ not this file's.
+    // ⭐ THE SURFACES ARE SYMMETRIC: the public index, the member LIST, the public drive page and this one all read the first
+    // account's holder name under `claim_nominee_bank`, the class the only writer uses. The `member ≥ public` comparison compares
+    // this field. ⚠ 2026-12-26 (Story 11b.23): until then the two lists read it as `member_kyc`, so they showed no name on any
+    // real drive. This surface was always correct.
     // ⚠⛔ A decrypt-failure SENTINEL is ⛔ NOT a name — it is surfaced per-account above, and the
     // summary field reports ABSENCE rather than shipping the sentinel where a name belongs.
     nomineeName: resolveSummaryNomineeName(nomineeAccounts),

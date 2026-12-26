@@ -4,7 +4,7 @@ baseline_commit: 492dbdba7
 
 # Story 7.12: Pools open, close and settle in production `[SUBSTRATE / CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 7-12 at a4e6ae200 (= origin/main), worktree
@@ -222,11 +222,11 @@ nothing -> after it, pool and alert are `settled`. It also reads the drive throu
 - [x] **Task 4 - The review queue** (AC6). Extend the existing single scan in `listOpenReconciliationCases`; do not add a second one. The detail read uses the shared function and returns `open`, the reason and `raisedAt` for a case with no mismatch event. Check the admin list and detail render a null reason. Add a Trustee-Lite leg: 60 derived rows and one dated case, the dated case still shows.
 - [x] **Task 5 - "Closed on"** (AC7). Change `DRIVE_CLOSED_AT`, rewrite both doc-blocks, keep `DRIVE_MASKING_FROM` as its own name. Update `in-memoriam-roll-source-fence.test.ts` and the two public-pages specs only where the meaning changed.
 - [x] **Task 6 - The end-to-end gate and the corrected record** (AC8, AC9)
-- [ ] **Task 7 - Records** (AC10)
+- [x] **Task 7 - Records** (AC10)
   - [x] 7.1 Roster: dated line on Row 41 (f); new row `drives-open-close-and-settle-live`: (a) the jobs process is deployed with the open, close, match and settle sweeps seen running; (b) staff can upload a statement from a screen; (c) the journey walk (AI-11b-11) has been done; (d) row `6-22g`, a member found alive after approval, is ruled.
   - [x] 7.2 `deferred-work.md`, dated lines, nothing deleted: 11b.4 (13) (its trigger has fired); 8.14's `alert.settled` item (closed by this story); the 8.9-tail item on "no deposit after the window" (the staff half is built, the member half is not); the untested operator / trustee actor branch (still not triggered: the actor is `system`).
-  - [ ] 7.3 `sprint-status.yaml`: the row, `AI-11b-2`, and the rows BigDev approves.
-- [ ] **Task 8 - Full checks**: `pnpm turbo lint test typecheck`, then `ci:local` on :5433, before opening a PR.
+  - [x] 7.3 `sprint-status.yaml`: the row, `AI-11b-2`, and the rows BigDev approves.
+- [x] **Task 8 - Full checks**: `pnpm turbo lint test typecheck`, then `ci:local` on :5433, before opening a PR.
 
 ## Dev Notes
 
@@ -361,9 +361,35 @@ otherwise change another suite's rows.
 
 And with `DRIVE_CLOSED_AT` back on the latest event: RED.
 
-**Task 8 - full checks: NOT complete.** Affected suites, 1,640 tests, green. Root gate checks, 28 of 28 green. `ci:local` on the rebased tree
-(`3043cb59c`): `lint` and `typecheck` green, then the run was stopped during `build` because the machine ran out of memory (two other
-sessions were testing). Not run there: `build`, the full unit suite, the live-database job and the accessibility job.
+**Task 8 - full checks.** Three runs, all 2026-12-26:
+
+1. On `3043cb59c`: `lint` and `typecheck` green, then stopped during `build` for lack of memory. Not a result.
+2. `ci:local` in one piece, before the rebase onto 3.17a: **two jobs red.**
+   - `friction-budget`: the two public pages were touched (comments only) and no disposition was written. Written now; it names the one real
+     cost, that a family may upload one more statement after the close (DL4 (c)).
+   - `integration-tests`: 6 tests in 7 `apps/api` files, every error a timeout or a dropped connection. The seven files alone: 37 of 37. Read as
+     the machine stalling; the cause is not proven.
+   - Before it, the unit suite had one true red: Story 14.6's fence counts the writers of `events_log`, and `appendStatementRead` is a new one. It
+     was read (six columns, no `occurred_at`) and the pin moved from 24 to 25.
+3. On the tree rebased onto `6d443ca4a`: **every job of `ci:local` green, run in parts and not as one `pnpm ci:local`.** Lint, typecheck and build 63 of 63
+   tasks; unit suites 39 of 39 tasks; the 28 root gates; both determinism runs; the accessibility scan. Live database: domain 10,647, api 4,694, jobs
+   2,701, public 923, channels 468, validity-service 299, niyamavali-engine 144, events 60, queue 13. Two exceptions, each run again alone and green:
+   `import-workplaces.spec.ts` timed out once (14 of 14 alone); `restoration-discipline-production-path-live` runs only on a database named `twt_dev`, so
+   it was run there (3 of 3). Its guard was not overridden.
+
+The mutations above were run before the rebase and not again after it.
+
+**SHA map, rebase of 2026-12-26 onto `6d443ca4a`** (Story 3.17a had landed). Same subjects and the same changed lines, commit by commit; decision `-652` is
+byte-identical. Conflicts: the decision log, the ledger and `friction-budget.md`, both sides kept.
+
+| Before | After | | Before | After |
+|---|---|---|---|---|
+| `1730c4d2c` (`-652`) | `b594a8d80` | | `ef7d7ef86` | `5d08618cc` |
+| `d1334de49` | `1a0ef0ab8` | | `3043cb59c` | `03b4373bc` |
+| `49c9842ed` | `a01a36eb4` | | `ccca85e94` | `93ec00e17` |
+| `8c29dd2b4` | `c2811bdb1` | | `eda156ba3` | `6f8785464` |
+| `96516d5d0` | `baaedf08f` | | `457648b45` | `9d0dbf39f` |
+| `d885d2683` | `f2eb88c3c` | | | |
 
 ### Completion Notes List
 
@@ -429,6 +455,7 @@ sessions were testing). Not run there: `build`, the full unit suite, the live-da
 - `apps/api/tests/integration/reconciliation/_staff.ts` (new)
 - `apps/api/tests/integration/reconciliation/review-derived-case.spec.ts` (new)
 - `apps/api/tests/integration/reconciliation/upload-core.spec.ts` (modified)
+- `apps/api/tests/unit/back-prove-input-writers-fence.test.ts` (modified)
 - `apps/jobs/tests/close-cycle-alert-live.test.ts` (modified)
 - `apps/jobs/tests/contribution-notify-triggers.test.ts` (modified)
 - `apps/jobs/tests/pool-lifecycle-live.test.ts` (new)
@@ -454,6 +481,7 @@ sessions were testing). Not run there: `build`, the full unit suite, the live-da
 - `_bmad-output/planning-artifacts/epics.md` (modified)
 - `docs/adr/ADR-0035-reconciliation-matcher-mechanism.md` (modified)
 - `docs/launch-gate-inventory/inventory-roster.md` (modified)
+- `friction-budget.md` (modified)
 
 ## Change Log
 
@@ -463,3 +491,4 @@ sessions were testing). Not run there: `build`, the full unit suite, the live-da
 | 2026-12-26 | v1.1 | Validated; 15 findings applied (BigDev: "all"). DL4 (c) and (d) changed; DL9 widened; DL10-DL12 and F10-F12 added; AC3-AC6, AC8, AC9 and Tasks 0-4 follow. Fast-forwarded to `492dbdba7`. F10 was run on the built matcher; everything else is from reading. |
 | 2026-12-26 | v1.2 | DL1-DL12 answered, all as recommended (`2026-12-26-652`); three rows minted; Tasks 0.2 and 0.3 done. |
 | 2026-12-26 | v2.0 | Tasks 1-7 built via `bmad-dev-story 7-12`; rebased onto `9b45ca74b`. Task 8 open: the full `ci:local` has not finished. |
+| 2026-12-26 | v2.1 | Task 8 done; row in-progress -> review. Rebased onto `6d443ca4a` (SHA map above). Two gaps the full run found are fixed: the 14.6 writers fence and the friction-budget disposition. Not pushed; no code review yet. |

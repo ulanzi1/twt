@@ -1,3 +1,4 @@
+# last_updated: 2026-12-26r (STORY 7.12 - Task 8 done, row in-progress -> REVIEW via `bmad-dev-story 7-12`. Rebased onto main 6d443ca4a (3.17a landed); SHA map in the story, -652 is now b594a8d80. Every job of ci:local green on the rebased tree, run in parts and not as one run: live DB domain 10,647, api 4,694, jobs 2,701; unit, the 28 root gates, a11y scan. The one-piece run before the rebase had two red jobs: friction-budget (disposition now written) and seven api files that timed out (green alone and in the later full pass). The 14.6 writers fence re-pinned 24 -> 25 after review. Not pushed; code review next. Letter q is another worktree's.)
 # last_updated: 2026-12-26j (STORY 7.12 - BUILT, row stays IN-PROGRESS: Tasks 1-7 done, Task 8 (full checks) OPEN. Rebased onto main 9b45ca74b; entry h relabelled i (13.7 holds h on main); the decision commit 7187d9f19 is now 1730c4d2c. 1,640 tests of the affected suites green; the end-to-end gate RED with the open, close or settle producer or the matcher change removed. ci:local: lint and typecheck green, then stopped by the machine for lack of memory during build - not a test failure, and not a pass; to be run again. Roster Row 81 added; Row 41 (f) says built, not landed. Not pushed.)
 # last_updated: 2026-12-26i (STORY 7.12 - row ready-for-dev -> IN-PROGRESS via `bmad-dev-story 7-12`. Task 0.1: origin/main is still 492dbdba7, nothing under 'Files to change' moved; 6.22c's branch changes claim/ only and holds no new drive ruling (6-22g still backlog). Task 0.4 baseline: every spec listed under 'Tests that will feel this' green on a fresh :5433 database.)
 # last_updated: 2026-12-26g (STORY 7.12 - DL1-DL12 ANSWERED by BigDev, all as recommended, recorded as `2026-12-26-652` (author-commit, committed alone); story v1.2, row stays ready-for-dev, Tasks 0.2 and 0.3 done. Three rows ADDED as backlog: 7-13-paying-member-after-the-close, 7-14-staff-statement-upload-screen, 7-15-claim-settled-after-its-drive. No code.)
@@ -23456,7 +23457,8 @@ development_status:
   # 2026-12-26: VALIDATED (v1.1): 15 findings applied; DL4 changed (a statement read after the close; a reversed payment blocks settling).
   # claim.settled is NOT emitted by it (DL8); alert.settled is (DL6).
   # 2026-12-26: DL1-DL12 ANSWERED, all as recommended (`2026-12-26-652`); story v1.2. Next: Task 0.1 / 0.4, then dev.
-  7-12-pool-open-close-and-settle-producers: in-progress
+  # 2026-12-26: BUILT by bmad-dev-story 7-12 (v2.1): in-progress -> review. Not landed.
+  7-12-pool-open-close-and-settle-producers: review
   # 2026-12-26: three rows added by `2026-12-26-652` (stops found while tracing 7-12).
   # A member who paid late on Day 15 cannot enter the UTR once the drive closes. First task: reproduce pay.tsx sending an old UTR to another live drive.
   7-13-paying-member-after-the-close: backlog
@@ -24592,7 +24594,7 @@ action_items:
   - epic: 11b
     action: "AI-11b-2: Story 7-12: open, close and settle pools in production, with its launch-gate row"
     owner: "Winston / BigDev"
-    status: open
+    status: in-progress
   - epic: 11b
     action: "AI-11b-3: Story 11b-24: refuse stale changes to the contribution amount and bank masking; make the stored audit ids real"
     owner: "Amelia"

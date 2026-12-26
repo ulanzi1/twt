@@ -3,7 +3,7 @@ baseline_commit: 6d443ca4a
 ---
 # Story 6.39c: Before Any Drive Opens, Staff Check That the Membership Had Not Lapsed at the Death — and One Trustee May Make an Exception
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- v1.0 — 2026-12-26 by bmad-create-story, in worktree `.claude/worktrees/6-39c-lapse-check`, branch
 `story/6-39c-lapse-check-at-claim-time-and-the-panel-exception` (no upstream: push with an explicit refspec), on `origin/main` `6d443ca4a`.

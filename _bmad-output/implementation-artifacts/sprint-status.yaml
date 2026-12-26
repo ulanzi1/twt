@@ -23502,7 +23502,7 @@ development_status:
   # ⭐ 2026-12-26 (ledger `2026-12-26u`): build decisions and staff words DECIDED (`2026-12-26-654`, author-commit); Panel note `trustee-panel-routing-note-2026-12-26-6-39c-lapse-check-and-exception.md` WRITTEN, ⛔ sent.
   # ⭐ 2026-12-26 (ledger `2026-12-26w`): the note SENT; ⛔ ruled yet. W1, W2 and Q5 hold the go-live; every answer holds the first fee-required flip.
   # ⭐ 2026-12-26 (ledger `2026-12-26y`): RULED (`2026-12-26-656`): all as suggested except W2 A. Q6 A (the bank's date for a renewal) is ⛔ in this row: it needs its own, before the first fee-required flip.
-  6-39c-lapse-check-at-claim-time-and-the-panel-exception: ready-for-dev
+  6-39c-lapse-check-at-claim-time-and-the-panel-exception: in-progress
   # 6-39d — NEW 2026-12-26 (author-commit `2026-12-26-657`; BigDev: "yes add it"): the finance officer confirms the BANK's date for a RENEWAL paid before the death but entered after it, and the member counts as paid (`2026-12-26-656` item 12,
   # Trustee-ratified Q6 A). Extends 6-39a's record (the joining fee only) and feeds 6-39c's lapse check; build it after 6-39c. Holds the FIRST FEE-REQUIRED FLIP: roster Row 59 leg (i). AI-10-1 Policy meaning mandatory.
   6-39d-bank-date-for-a-renewal-entered-after-the-death: backlog

@@ -11,6 +11,11 @@
 // story) reads P + 91 d; a member who paid while in grace is never lapsed on the old end. Neither value ⇒ null: ⛔ lapsed — the tick
 // counts and alarms it (fail toward the member).
 //
+// ⭐ Story 6.39c (DL3) — it also holds the two halves of "a payment has already returned them to `active`": `paidSinceGraceSql` (moved here
+// from `renewal-scheduler.ts`) and `paymentOutranksLapse`. Two readers use them: the nightly tick (as of its own run) and the claim's lapse
+// check (`lapse-at-death.ts`, as of the day of death). ⛔ The scheduler cannot be their home: it imports `claim/death-report-lock.ts`, so the
+// claim side importing it would close a runtime cycle the typecheck cannot see.
+//
 // ⛔ The fee switch is not read here: the validity service composes this module (through `renewal-read.ts`) and may not read a flag
 // (`governance_boundary.yaml`) — which is why the end lives on the event.
 
@@ -87,4 +92,39 @@ export async function readLatestGraceEnd(
     .orderBy(desc(eventsLog.eventVersion))
     .limit(1);
   return graceEndsAtOf(rows[0]?.payload);
+}
+
+/**
+ * ⭐ Story 3.17a code review (`2026-12-25-647` item 1) — TRUE when a stored payment is newer than the member's LATEST
+ * `member.grace_entered`. A payment made since the grace began returns a member to `active`; one still in grace or lapsed
+ * despite it has lost that event. It catches what "paid through a date not yet reached" cannot: the date passed before this
+ * run, or there is no anchor. No `grace_entered` ⇒ FALSE. The ONE definition: the tick's scan, the candidate's own read and (⭐ Story
+ * 6.39c) the lapse at a death use it.
+ * `member` / `pariwar` / `before` are column references or bind placeholders — never values.
+ *
+ * ⭐ Story 6.39c — `before` (optional) asks the question as of a past instant: only payments AND only graces strictly before it. Both are
+ * bounded: a grace the job wrote after the death would otherwise hide a payment made before it. Omitted ⇒ unbounded (the tick's form).
+ */
+export function paidSinceGraceSql(member: string, pariwar: string, before?: string): string {
+  const paidBound = before === undefined ? '' : ` AND r2.paid_at < ${before}`;
+  const graceBound = before === undefined ? '' : ` AND eg.occurred_at < ${before}`;
+  return `EXISTS (
+    SELECT 1 FROM vyawastha_shulk_receipts r2
+     WHERE r2.member_id = ${member} AND r2.pariwar_id = ${pariwar}${paidBound}
+       AND r2.paid_at > (SELECT eg.occurred_at FROM events_log eg
+                          WHERE eg.stream_id = ${member} AND eg.event_type = 'member.grace_entered'${graceBound}
+                          ORDER BY eg.event_version DESC LIMIT 1))`;
+}
+
+/**
+ * Has a payment already returned a member recorded as in grace or lapsed to `active`, as of `at`? Paid through a date not yet reached, or
+ * paid since their grace began (`-647`). The tick's `restore`, and (⭐ Story 6.39c) "paying before the death restores the member"
+ * (`2026-12-25-644` F1 A) when the payment's event is missing. Pure.
+ */
+export function paymentOutranksLapse(input: {
+  readonly paidThrough: Date | null;
+  readonly at: Date;
+  readonly paidSinceGrace: boolean;
+}): boolean {
+  return input.paidSinceGrace || (input.paidThrough !== null && input.at.getTime() < input.paidThrough.getTime());
 }

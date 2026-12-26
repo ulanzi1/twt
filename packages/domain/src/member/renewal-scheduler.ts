@@ -81,7 +81,14 @@ import {
 import { isMemberRemoved } from './moderation/removed.js';
 import { projectMemberState } from './project.js';
 import { getCurrentMemberState } from './read.js';
-import { GRACE_END_OFFSET_DAYS, effectiveGraceEnd, graceEndFor, readLatestGraceEnd } from './renewal-grace.js';
+import {
+  GRACE_END_OFFSET_DAYS,
+  effectiveGraceEnd,
+  graceEndFor,
+  paidSinceGraceSql,
+  paymentOutranksLapse,
+  readLatestGraceEnd,
+} from './renewal-grace.js';
 import type { MemberLifecycleState } from './state.js';
 
 /** Whole-day milliseconds. */
@@ -236,22 +243,6 @@ export interface RenewalScanRow {
   readonly payments: readonly MembershipPayment[];
   /** ⭐ 3.17a code review (`-647`) — in grace or lapsed with a receipt newer than their latest `grace_entered`; false for `active`. */
   readonly paidSinceGrace: boolean;
-}
-
-/**
- * ⭐ Story 3.17a code review (`2026-12-25-647` item 1) — TRUE when a stored payment is newer than the member's LATEST
- * `member.grace_entered`. A payment made since the grace began returns a member to `active`; one still in grace or lapsed
- * despite it has lost that event. It catches what "paid through a date not yet reached" cannot: the date passed before this
- * run, or there is no anchor. No `grace_entered` ⇒ FALSE. The ONE definition: the scan and the candidate's own read use it.
- * `member` / `pariwar` are column references or bind placeholders — never values.
- */
-function paidSinceGraceSql(member: string, pariwar: string): string {
-  return `EXISTS (
-    SELECT 1 FROM vyawastha_shulk_receipts r2
-     WHERE r2.member_id = ${member} AND r2.pariwar_id = ${pariwar}
-       AND r2.paid_at > (SELECT eg.occurred_at FROM events_log eg
-                          WHERE eg.stream_id = ${member} AND eg.event_type = 'member.grace_entered'
-                          ORDER BY eg.event_version DESC LIMIT 1))`;
 }
 
 /** The candidate's own read of `paidSinceGraceSql`, under the intake key. */
@@ -444,7 +435,7 @@ export function classifyRenewalCandidate(
   const p = year.paidThrough;
   if (state !== 'active') {
     // `active-in-grace` / `lapsed-unpaid` — the scan and the in-transaction guard admit no other state.
-    if (paidSinceGrace || (p !== null && now.getTime() < p.getTime())) return 'restore';
+    if (paymentOutranksLapse({ paidThrough: p, at: now, paidSinceGrace })) return 'restore';
     if (fee === 'optional') return 'lift';
     // A paid member in grace keeps their transaction: it logs the skip, as it did before 3.17a.
     if (fee === 'unreadable') return state === 'active-in-grace' && p !== null ? 'due' : 'switch-unreadable';

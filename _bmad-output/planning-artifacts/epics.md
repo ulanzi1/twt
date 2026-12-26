@@ -5246,6 +5246,12 @@ So that my payment is not taken for missing because only the other account was l
 **When** the file stops before the drive's last day to pay
 **Then** it does not count as the statement from after the close, and staff see that it stops too early
 
+*Added 2026-12-27 (`2026-12-27-676`, second dated line; found validating Story 7.17):*
+
+**Given** a closed drive whose statement from after the close starts after the drive's first day, whether the system or staff read it
+**When** no statement that was read covers the days before
+**Then** no member is listed as having no statement entry because of those days (the rule is this story's create-story's; until then Story 7.17 only tells the trustee)
+
 ---
 
 ### Story 7.19: Read a Statement from Any Bank `[CORRECTIVE]`

@@ -397,6 +397,12 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story 6.39c`, 2026-12-26.
 
 - **Rebased** onto `origin/main` `305baea30` (6.22c and 7.12 landed) before any code: eleven record commits, content equal. SHAs, old → new: `1bccf19d1`→`14b873afa`, `9fdbcb806`→`67408ecb2`, `2b99f8789`→`335235b86`, `2b1cca5f5`→`8004a3a90`, `b94e349f2`→`88740bb2b`, `0adac0a0d`→`d6b21298a`,
   `cabbf78fd`→`ad01fcafa`, `2f7e1fc3e`→`97fedb334`, `b4d71722d`→`11111d306`, `c7f83ce4a`→`b8fbb3077`, `d3619edc6`→`986309d1b`. Local backup: `backup/6-39c-pre-rebase-2026-12-26`.
+- **Rebased again (2026-12-26, evening)** onto `origin/main` `7afcfc473` (Story 11b.23 landed): 27 commits; conflicts in three record files only, both sides kept; every line of both sides found again in all 172 files; decision ids unchanged and free of doubles. SHAs, old → new:
+  `14b873afa`→`73870ffea`, `67408ecb2`→`2c6df7d99`, `335235b86`→`c2e8f52cd`, `8004a3a90`→`6c2dc2d4f`, `88740bb2b`→`c718d7759`, `d6b21298a`→`2c4b58a5c`, `ad01fcafa`→`7999fb9a0`,
+  `97fedb334`→`a69a4b69d`, `11111d306`→`0b6a5d81f`, `b8fbb3077`→`08acdec71`, `986309d1b`→`faecac4c8`, `a4740353b`→`962d057de`, `bfdb07c4e`→`2a1e7984a`, `ac90e2eb2`→`c6dc9944d`,
+  `877c890c1`→`ac27b3254`, `01b8aa106`→`2ea7b595b`, `361cc188c`→`dc071d36e`, `ff97224e4`→`b6e03ea02`, `c8dcf01b9`→`9e509c9ab`, `9fdd619b1`→`909d184fd`, `f865b7bac`→`46039bd96`,
+  `aa046510f`→`4a7b92a3f`, `b9afdb7ad`→`793a73a59`, `aab0081f9`→`8f46c45e5`, `764c7d2a1`→`3a92c6e92`, `6a9c07c58`→`754486d50`, `a095f6cef`→`712fb93dc`.
+  Backup: `backup/6-39c-pre-rebase-2026-12-26b`. The merged code needed one test changed: 11b.23's capitals leg read the Pariwar id off the audit line about a won appeal, which AC13 removes; it now asks that the whole answer be the same for both spellings.
 - **Databases:** throwaway `postgres:16.16-alpine` only (`twt-6-39c-pg`, :5474), migrations `0257`–`0260` applied to it. BigDev's own database was not used.
 - **Mutants (proven RED, one at a time, file restored after each): 56.** Task 1 (13): the bound, the receipts, the 90 days and the rest of the story's list for the reader. The gate and the guards (20): the lapse-event match, the within-90 condition, DL5's over-90 rule, the found-alive exclusion, the Stage 1 refusal, the undecided guard, DL8a's wait (the final vote
   and the trustee's list), DL9a (R9 and closure), `holdsPariwarRole`, the per-lapse refusal, `allowed_before`, the writer's 90 days, F14 (the vote), DL7 (b), the general-reason guards, the case-blind actor compare, Trustee-Lite's list. The API and the screens (20): the go-live gate, the office check, "any claim id opens a case", the reason code in the audit line,
@@ -619,6 +625,7 @@ back. The family's card has the Panel's two lines. The public page no longer say
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-26 | v2.3 | REBASED onto `7afcfc473` (11b.23); one of its tests follows AC13. `6.39c-D5` joins row `6-16a` (a dated line on `-662`). Row stays `review`. |
 | 2026-12-26 | v2.2 | `6.39c-D7` is owned by the new row `6-16a` (`2026-12-26-662`, committed alone). ⛔ Code. |
 | 2026-12-26 | v2.1 | BigDev approved the trustee page's words with one change ("Ask them another way: …"); changed in the code, seen by tests only. `6.39c-D7` made exact. |
 | 2026-12-26 | v2.0 | BUILT (`bmad-dev-story 6.39c`), row `review`. Rebased onto `305baea30` first. Migrations `0257`–`0260`; key `claim.decide_lapse_exception` (catalog 80); AC13 in its own commit. 56 mutants RED. Browser pass (headless Chromium) and emulator pass (Hindi and English) done. Two older faults found and deferred (`6.39c-D7`, `-D8`). The trustee page's own words wait for BigDev. ⛔ Reviewed, ⛔ pushed. |

@@ -219,14 +219,12 @@ describe.skipIf(!DATABASE_URL)('Story 6.22c — races (two connections, own-comm
           await addSuccessionProof(c, { ...act(w, HELPLINE), successionClaimId: id, proofId: claimSuccessionProofId(randomUUID()), objectKeyCiphertext: 'enc:v1:k', contentType: 'image/png', sizeBytes: 1 });
           out.push(id);
         }
-        // Each gives way to the other, so either can be agreed to — the race decides.
+        // The second gives way to the first, so the first can be agreed to and nothing waits. ⛔ Both ways: the writer refuses that now.
         await c.query('RESET ROLE');
-        for (const [x, y] of [[0, 1], [1, 0]] as const) {
-          await c.query(
-            `UPDATE claim_succession_claims SET yields_to_id = $2, yield_basis = 'agrees', yield_note_ciphertext = 'enc:v1:y', yielded_by_actor_id = 'x', yielded_by_display = 'X', yielded_at = now() WHERE succession_claim_id = $1`,
-            [out[x], out[y]],
-          );
-        }
+        await c.query(
+          `UPDATE claim_succession_claims SET yields_to_id = $2, yield_basis = 'agrees', yield_note_ciphertext = 'enc:v1:y', yielded_by_actor_id = 'x', yielded_by_display = 'X', yielded_at = now() WHERE succession_claim_id = $1`,
+          [out[1], out[0]],
+        );
         return out as [string, string];
       });
       return { ...w, ids };
@@ -240,6 +238,21 @@ describe.skipIf(!DATABASE_URL)('Story 6.22c — races (two connections, own-comm
       expect(why(out.second)).toBe('another_authorised');
       const n = await onOwnTx(w.pid, async (c) => (await c.query(`SELECT 1 FROM claim_succession_claims WHERE claim_case_id = $1 AND status = 'authorised' AND voided_at IS NULL`, [w.cid])).rowCount);
       expect(n).toBe(1);
+    }, TIMEOUT);
+
+    it('⭐ AC15 — a yes against the COMMIT: the commit first ⇒ the trustee is told `claim_committed`, and ⛔ a second person is agreed to', async () => {
+      const w = await twoRecorded();
+      await onOwnTx(w.pid, async (tx) => {
+        await authorise(tx, w, w.ids[0], w.trustees[0]);
+        await tx.query('RESET ROLE');
+        await tx.query(`UPDATE claim_contacts SET claimant_nominee_version_id = NULL, claimant_name_ciphertext = 'n', claimant_mobile_ciphertext = 'm', claimant_address_ciphertext = 'a', claimant_succession_claim_id = $2 WHERE claim_case_id = $1`, [w.cid, w.ids[0]]);
+        await enterAppScope(tx, w.pid);
+        await seedNomineeNameCheck(tx, w.pid, w.cid, { reuseAccounts: true, contact: 'skip' });
+        await vote(tx, w);
+      });
+      const out = await race(w.pid, (tx) => commit(tx, w), (tx) => authorise(tx, w, w.ids[1], w.trustees[1]));
+      expect(out.first).toEqual([w.cid]);
+      expect(why(out.second)).toBe('claim_committed');
     }, TIMEOUT);
 
     it('⭐ taking the yes back against the COMMIT, both orders: committed ⇒ `claim_committed`; taken back first ⇒ ⛔ committed', async () => {

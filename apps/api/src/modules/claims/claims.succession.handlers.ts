@@ -26,7 +26,7 @@ import { claim, encryption, ids, rbac } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
-import { AdminDisplayNameMissingError, BadRequestError, ConflictError, NotFoundError, PayloadTooLargeError, UnsupportedMediaTypeError } from '../../http-errors.js';
+import { AdminDisplayNameMissingError, BadRequestError, ConflictError, ForbiddenError, NotFoundError, PayloadTooLargeError, UnsupportedMediaTypeError } from '../../http-errors.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { geoTreeResolverForRequest, loadActorGrants } from '../rbac/index.js';
@@ -165,8 +165,8 @@ export function createSuccessionHandlers(deps: AppDeps) {
     },
 
     /**
-     * ONE paper (multipart). ⭐ Each has its own object key, from the client-minted `proof_id` — a later one ⛔ overwrites an earlier one, and a
-     * retry writes the same object again. The row is written AFTER the object; a refused row's object is deleted, best-effort.
+     * ONE paper (multipart). ⭐ Each TRY has its own object key (the client-minted `proof_id` and a fresh suffix) — a later paper ⛔ overwrites an
+     * earlier one. The row is written AFTER the object; where ⛔ row can exist the object is deleted, best-effort.
      */
     async postPaper(request: FastifyRequest, reply: FastifyReply): Promise<SuccessionProofResponse> {
       const { actorId, pariwarId } = adminScope(request);
@@ -178,12 +178,21 @@ export function createSuccessionHandlers(deps: AppDeps) {
         resourceLocator: `claim:${claimCaseId.toLowerCase()}`,
         context: { claim_case_id: claimCaseId.toLowerCase(), succession_claim_id: successionClaimId.toLowerCase(), proof_id: proofId, ...fields },
       });
+      // ⭐ EVERY refusal of an upload leaves a line, the file's own included.
+      const refused = (reason: string) => emitAuthAudit(deps, request, 'admin_claim.succession_paper_rejected', audited({ reason }));
       const data = await request.file();
-      if (!data) throw new BadRequestError('No file in the upload', 'succession.no_file');
+      if (!data) {
+        refused('no_file');
+        throw new BadRequestError('No file in the upload', 'succession.no_file');
+      }
       if (!SUCCESSION_PROOF_MIME_TYPES.includes(data.mimetype)) {
+        refused('unsupported_media_type');
         throw new UnsupportedMediaTypeError('Unsupported file type — upload a JPEG, PNG, or PDF', 'succession.unsupported_media_type', { allowed: SUCCESSION_PROOF_MIME_TYPES });
       }
-      const tooLarge = () => new PayloadTooLargeError('The file is too large', 'succession.too_large', { maxBytes: CLAIM_DOCUMENT_MAX_BYTES });
+      const tooLarge = () => {
+        refused('too_large');
+        return new PayloadTooLargeError('The file is too large', 'succession.too_large', { maxBytes: CLAIM_DOCUMENT_MAX_BYTES });
+      };
       let buffer: Buffer;
       try {
         buffer = await data.toBuffer();
@@ -193,7 +202,10 @@ export function createSuccessionHandlers(deps: AppDeps) {
         throw err;
       }
       if (data.file.truncated || buffer.byteLength > CLAIM_DOCUMENT_MAX_BYTES) throw tooLarge();
-      if (buffer.byteLength === 0) throw new BadRequestError('The file is empty', 'succession.empty');
+      if (buffer.byteLength === 0) {
+        refused('empty');
+        throw new BadRequestError('The file is empty', 'succession.empty');
+      }
 
       // The upload's own id is part of the key, so a refused retry can ⛔ delete the object an accepted one stored.
       const objectKey = `pariwar/${pariwarId}/claim/${claimCaseId.toLowerCase()}/succession/${successionClaimId.toLowerCase()}/${proofId}/${randomUUID()}`;
@@ -212,6 +224,9 @@ export function createSuccessionHandlers(deps: AppDeps) {
           });
           ok = true;
         } finally {
+          // ⛔ Delete on an UNKNOWN outcome: from here on the COMMIT may land though its answer is lost, and a row whose object is gone is
+          // worse than an orphan object. ⛔ Anything before this wrote no row, and the object goes.
+          if (ok) keep = true;
           await closeScopeTx(scopeTx, ok);
         }
         keep = !result.replayed;
@@ -219,8 +234,6 @@ export function createSuccessionHandlers(deps: AppDeps) {
         void reply.status(result.replayed ? 200 : 201);
         return { proof_id: proofId, replayed: result.replayed };
       } catch (err) {
-        // ⛔ Delete on an UNKNOWN outcome: a lost COMMIT answer may have landed, and a row whose object is gone is worse than an orphan object.
-        if (!(err instanceof claim.SuccessionRefusedError)) keep = true;
         emitAuthAudit(deps, request, 'admin_claim.succession_paper_rejected', audited({ reason: auditReason(err) }));
         return translateSuccessionRefusal(err);
       } finally {
@@ -257,7 +270,7 @@ export function createSuccessionHandlers(deps: AppDeps) {
           mobile: await readable('mobile', s.mobileCiphertext),
           address: await readable('address', s.addressCiphertext),
           relationship: s.relationship,
-          note: s.noteCiphertext === null ? null : await readable('note', s.noteCiphertext),
+          note: s.noteCiphertext === null ? null : await own('note', s.noteCiphertext),
           recorded_by_display: s.recordedByDisplay,
           recorded_at: s.recordedAt.toISOString(),
           gives_way:
@@ -266,7 +279,7 @@ export function createSuccessionHandlers(deps: AppDeps) {
               : {
                   to_succession_claim_id: s.yieldsToId,
                   basis: s.yieldBasis!,
-                  note: await readable('yield_note', s.yieldNoteCiphertext!),
+                  note: await own('yield_note', s.yieldNoteCiphertext!),
                   by_display: s.yieldedByDisplay!,
                   at: s.yieldedAt!.toISOString(),
                 },
@@ -307,6 +320,10 @@ export function createSuccessionHandlers(deps: AppDeps) {
     async getPaper(request: FastifyRequest, reply: FastifyReply): Promise<SuccessionPaperResponse> {
       const { scopeTx, actorId, pariwarId } = adminScope(request);
       const { claimCaseId, proofId } = params(request) as { claimCaseId: string; proofId: string };
+      // ⭐ AC9 — an identity or court paper is read by those who DECIDE: the office, ⛔ only the key (which a derived `super_admin` holds).
+      if (!(await claim.isTrusteePanelMember(scopeTx.tx, actorId, pariwarId))) {
+        throw new ForbiddenError('A Trustee Panel member of this Pariwar opens a paper', 'succession.not_trustee');
+      }
       const paper = await claim.getSuccessionProof(scopeTx.tx, pariwarId, ids.claimId(claimCaseId), proofId.toLowerCase());
       if (!paper) throw new NotFoundError('Not found', 'succession.paper_not_found');
       const key = await toReadable(request, 'object_key', () => decryptFindingField(paper.objectKeyCiphertext, CLASS, pariwarId, enc));

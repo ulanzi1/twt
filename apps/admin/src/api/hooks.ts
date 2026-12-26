@@ -2804,6 +2804,7 @@ export function useRefreshAfterNomineeAct(pariwarId: string, claimCaseId: string
       successionKey(pariwarId, claimCaseId),
       nomineeNameCheckKey(pariwarId, claimCaseId),
       verifierConsoleKey(pariwarId, claimCaseId),
+      nomineeDeclarationKey(pariwarId, claimCaseId),
     ]) {
       void qc.invalidateQueries({ queryKey });
     }

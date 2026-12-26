@@ -447,7 +447,85 @@ describe.skipIf(!hasDatabase)('Story 6.22c — payment on proof of succession (l
     const one = await record(ctx);
     expect(await kinds()).toEqual(['authorise']);
     await paper(ctx, one);
-    await authorise(ctx, one, { actorId: await seedTrustee(ctx.client, ctx.pid) });
-    expect(await kinds()).toEqual([]);
+    const trustee = await seedTrustee(ctx.client, ctx.pid);
+    await authorise(ctx, one, { actorId: trustee });
+    // ⭐ `-649` Q4 (d) — the yes can be taken back until the drive opens: somebody's list says so.
+    expect(await kinds()).toEqual(['authorised']);
+    const two = await record(ctx);
+    expect(await kinds()).toEqual(['authorised', 'authorise']);
+    // Having given way, the second has nothing for a trustee to decide.
+    await gaveWay(ctx, two, one);
+    expect(await kinds()).toEqual(['authorised']);
+    await withdraw(ctx, one, { actorId: trustee });
+    expect(await kinds()).toEqual(['authorise']);
+  });
+
+  describe('the code review of 2026-12-26 — "gives way" binds, and never strands', () => {
+    it('two people cannot each give way to the other; a court’s paper DECIDES it; who gave way is ⛔ paid', async () => {
+      const ctx = await nobodyLeft();
+      const [one, two] = [await record(ctx), await record(ctx)];
+      await paper(ctx, one);
+      await paper(ctx, two);
+      await gaveWay(ctx, one, two);
+      expect(await reasonOf(gaveWay(ctx, two, one))).toBe('already_gave_way');
+      expect(await why(ctx.client, () => authorise(ctx, one))).toBe('already_gave_way');
+      await gaveWay(ctx, two, one, 'court_paper');
+      expect(await why(ctx.client, () => authorise(ctx, two))).toBe('already_gave_way');
+      expect((await authorise(ctx, one)).status).toBe('authorised');
+    });
+
+    it('whoever was given way to has since given way themselves ⇒ the first may name another', async () => {
+      const ctx = await nobodyLeft();
+      const [one, two, three] = [await record(ctx), await record(ctx), await record(ctx)];
+      await paper(ctx, one);
+      await gaveWay(ctx, three, two);
+      await gaveWay(ctx, two, one);
+      await gaveWay(ctx, three, one);
+      expect((await authorise(ctx, one)).status).toBe('authorised');
+    });
+
+    it('a chain (one → two → three) leaves the first to name the third; a circle is refused', async () => {
+      const ctx = await nobodyLeft();
+      const [one, two, three] = [await record(ctx), await record(ctx), await record(ctx)];
+      await paper(ctx, three);
+      await gaveWay(ctx, one, two);
+      await gaveWay(ctx, two, three);
+      expect(await reasonOf(gaveWay(ctx, three, one))).toBe('already_gave_way');
+      expect(await why(ctx.client, () => authorise(ctx, three))).toBe('relatives_disagree');
+      await gaveWay(ctx, one, three);
+      expect((await authorise(ctx, three)).status).toBe('authorised');
+    });
+
+    it('the one given way to is declined ⇒ the other asks again, and can be agreed to', async () => {
+      const ctx = await nobodyLeft();
+      const [one, two] = [await record(ctx), await record(ctx)];
+      await gaveWay(ctx, one, two);
+      await decline(ctx, two);
+      await paper(ctx, one);
+      expect((await authorise(ctx, one)).status).toBe('authorised');
+    });
+
+    it('AC15 — an act on a person answered since is ⛔ replayed as if it stood', async () => {
+      const ctx = await nobodyLeft();
+      const [one, two] = [await record(ctx), await record(ctx)];
+      await gaveWay(ctx, two, one);
+      await decline(ctx, two);
+      expect(await reasonOf(gaveWay(ctx, two, one))).toBe('not_waiting');
+      expect(await reasonOf(record(ctx, { successionClaimId: two }))).toBe('not_waiting');
+    });
+
+    it('AC14 — a yes taken back: the recorded claimant is ⛔ reminded, chased or accepted as the claimant any more', async () => {
+      const ctx = await nobodyLeft();
+      const db = bindScopedDb(ctx.client);
+      const one = await record(ctx);
+      await paper(ctx, one);
+      await authorise(ctx, one);
+      await claimant(ctx, one);
+      expect((await readCertificateRecipients(db, ctx.pid, ctx.cid)).people.map((p) => p.personKey)).toEqual(['claimant']);
+      await withdraw(ctx, one);
+      expect(await readCertificateRecipients(db, ctx.pid, ctx.cid)).toMatchObject({ cannotRemind: 'nominee_withheld', people: [] });
+      expect((await readCorrectionRecipients(db, ctx.pid, ctx.cid)).people).toEqual([]);
+      expect((await readClaimContactPresence(db, ctx.pid, ctx.cid))!.missing).not.toBeNull();
+    });
   });
 });

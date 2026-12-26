@@ -65,6 +65,7 @@ import {
   getEffectiveNomineeDeclaration,
   getEffectiveNomineeDeclarationAsOf,
   payeeOfDeclaration,
+  withheldNomineeRoots,
 } from './nominee-effective.js';
 import {
   hasSuspicionRefusalAppealLimitPassed,
@@ -649,6 +650,10 @@ async function resolveClosedRecipient(db: Db, pariwarId: PariwarId, claimCaseId:
   if (rankOne === null || declaration.determinationId === null) return { kind: 'no_target', reason: 'closed_no_determination' };
 
   const versions = await readVersionsOfDeath(db, pariwarId, deceasedMemberId);
+  // ⭐ Story 6.22c (AC14) — the as-of read above cannot see a finding recorded SINCE: today's findings are asked, so a pending notice ⛔ goes to a
+  // person found, or to one nobody has told apart from them.
+  const withheld = withheldNomineeRoots(await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId));
+  if (correctionChainOf(rankOne, versions.index).some((v) => withheld.has(v))) return { kind: 'no_target', reason: 'closed_no_determination' };
   const { contact } = await readClaimContact(db, pariwarId, claimCaseId);
   if (contact !== null && contact.claimantNomineeVersionId !== null) {
     const discarded = await discardedVersionsOf(db, pariwarId, declaration.determinationId);

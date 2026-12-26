@@ -13,7 +13,7 @@ import { bindScopedDb, type Db } from '../db.js';
 import type { ClaimId, MemberId, NomineeVersionId, PariwarId } from '../ids/index.js';
 import { intakeAdvisoryLockKey } from './icp-lock.js';
 import { getEffectiveNomineeDeclaration, payeeOfDeclaration } from './nominee-effective.js';
-import { nomineeVersionRootSql, readNomineeVersionRoot } from './nominee-person.js';
+import { nomineeVersionRootSql, readNomineeVersionHead, readNomineeVersionRoot } from './nominee-person.js';
 import { readSuspicionRefusalRecipient } from './suspicion-refusal.js';
 
 /** The step-up the nominee's code opens. ⚠ LOCKSTEP with `apps/api` `CLAIM_HANDOVER_ACTION_CONTEXT` (a unit test pins them equal). */
@@ -37,14 +37,15 @@ export async function resolveClaimNomineeRecipient(db: Db, pariwarId: PariwarId,
   const refusal = await readSuspicionRefusalRecipient(db, pariwarId, deceasedMemberId);
   if (refusal !== null) return refusal.kind === 'at_death' ? refusal : { kind: 'none', because: 'at_death' };
 
-  // A claim of this death that is ⛔ closed or denied, newest first — asked for ONLY when the death carries a nominee finding, so an ordinary
-  // member costs one indexed read more than before.
-  const open = await db.execute<{ claim_case_id: string }>(sql`
-    SELECT nh_c.claim_case_id
+  // EVERY claim of this death, open ones first and newest first within each — asked for ⛔ only when the death carries a nominee finding, so an
+  // ordinary member costs one indexed read more than before. ⚠ ⛔ Only open claims (DL9 (2) as first worded, narrowed back by its dated line
+  // on `-648`): a finding stands for the DEATH, so with every claim denied or closed the person found must ⛔ become `latest` again (`-649`
+  // Q3 (c), Q7).
+  const claimsOfDeath = await db.execute<{ claim_case_id: string; open: boolean }>(sql`
+    SELECT nh_c.claim_case_id, nh_c.current_state NOT IN ('closed', 'denied') AS open
       FROM claims nh_c
      WHERE nh_c.pariwar_id = ${pariwarId}
        AND nh_c.deceased_member_id = ${deceasedMemberId}
-       AND nh_c.current_state NOT IN ('closed', 'denied')
        AND EXISTS (
          SELECT 1
            FROM claims nh_o
@@ -52,15 +53,21 @@ export async function resolveClaimNomineeRecipient(db: Db, pariwarId: PariwarId,
           WHERE nh_o.pariwar_id = nh_c.pariwar_id
             AND nh_o.deceased_member_id = nh_c.deceased_member_id
             AND nh_f.kind = 'nominee_disqualified')
-     ORDER BY nh_c.created_at DESC, nh_c.claim_case_id
+     ORDER BY open DESC, nh_c.created_at DESC, nh_c.claim_case_id
   `);
   let findingStands = false;
-  for (const { claim_case_id: id } of open.rows ?? []) {
+  // TRUE once an OPEN claim has said who the nominees are: a closed or denied claim's older answer is then ⛔ asked.
+  let decidedByAnOpenClaim = false;
+  for (const { claim_case_id: id, open } of claimsOfDeath.rows ?? []) {
+    if (!open && decidedByAnOpenClaim) break;
     const declaration = await getEffectiveNomineeDeclaration(db, pariwarId, id as ClaimId);
     if (declaration.liveFindingIds.length === 0) continue; // set aside
     findingStands = true;
     const rankOne = payeeOfDeclaration(declaration.status) === 'nominees' ? declaration.entries.find((e) => e.rank === 1) : undefined;
-    if (rankOne) return { kind: 'survivor', versionId: rankOne.versionId };
+    // ⚠ A closed or denied claim's answer can be OLDER than a correction (a wrong number fixed on a newer claim): the code goes to the latest
+    // correction of that person's entry, ⛔ to the number it replaced.
+    if (rankOne) return { kind: 'survivor', versionId: open ? rankOne.versionId : await readNomineeVersionHead(db, pariwarId, rankOne.versionId) };
+    if (open && declaration.status !== 'undetermined' && declaration.status !== 'unversioned') decidedByAnOpenClaim = true;
   }
   return findingStands ? { kind: 'none', because: 'survivor' } : { kind: 'latest' };
 }
@@ -109,12 +116,31 @@ export async function closingHandoverOn<T extends { readonly replayed: boolean }
  * EXCLUSIVELY and first. Either the finding is already committed — and `fn` sees the new recipient — or it waits, and then finds the code or
  * the step-up `fn` left and deletes it. SESSION-level on the caller's own client, released in `finally`: ⛔ held while a text is delivered.
  * ⚠ `fn` must ⛔ take the same key, and must ⛔ call the KMS.
+ *
+ * ⭐ `inTransaction` MUST be true when the caller's client is inside a transaction: a failed statement in `fn` then aborts it, the unlock fails
+ * too, and ⛔ ROLLBACK releases a session lock — the pooled connection would keep it, and every finding and intake for the death would hang.
+ * A savepoint puts the transaction back before the unlock.
  */
-export async function withHandoverHold<T>(client: pg.PoolClient, pariwarId: PariwarId, memberId: MemberId, fn: () => Promise<T>): Promise<T> {
+export async function withHandoverHold<T>(
+  client: pg.PoolClient,
+  pariwarId: PariwarId,
+  memberId: MemberId,
+  fn: () => Promise<T>,
+  options: { readonly inTransaction?: boolean } = {},
+): Promise<T> {
   const key = intakeAdvisoryLockKey(pariwarId, memberId).toString();
   await client.query('SELECT pg_advisory_lock_shared($1)', [key]);
   try {
-    return await fn();
+    if (options.inTransaction !== true) return await fn();
+    await client.query('SAVEPOINT handover_hold');
+    try {
+      const result = await fn();
+      await client.query('RELEASE SAVEPOINT handover_hold');
+      return result;
+    } catch (err) {
+      await client.query('ROLLBACK TO SAVEPOINT handover_hold');
+      throw err;
+    }
   } finally {
     await client.query('SELECT pg_advisory_unlock_shared($1)', [key]);
   }

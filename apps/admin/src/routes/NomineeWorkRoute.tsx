@@ -33,6 +33,7 @@ const AUDIENCE: Record<NomineeWorkItem['kind'], 'console' | 'helpline' | 'truste
   find_successor: 'helpline',
   review: 'trustee',
   authorise: 'trustee',
+  authorised: 'trustee',
 };
 
 export function NomineeWorkView({ pariwarId }: { readonly pariwarId: string }): ReactElement {
@@ -86,7 +87,8 @@ export function NomineeWorkView({ pariwarId }: { readonly pariwarId: string }): 
                   <li key={keyOf(item)} className="rounded border p-3 text-sm" data-testid={`nominee-work-${item.kind}-${item.claim_case_id}`}>
                     <p className="font-medium">{t.work.kinds[item.kind]}</p>
                     <p className="text-xs">{label}</p>
-                    {item.not_yours ? <p className="mt-1 text-xs">{t.work.notYours}</p> : null}
+                    {/* ⛔ "You had a part" to somebody who is only ⛔ a panel member. */}
+                    {item.not_panel ? <p className="mt-1 text-xs">{t.succession.refusal.not_trustee}</p> : item.not_yours ? <p className="mt-1 text-xs">{t.work.notYours}</p> : null}
                     {audience === 'console' ? (
                       <button
                         type="button"

@@ -646,7 +646,11 @@ export async function readCorrectionRecipients(
   }));
 
   let claimantUnresolved = false;
-  if (claimantVersion === null) {
+  // ⭐ Story 6.22c — a block copied from a successor's record, with ⛔ no live authorisation now, is ⛔ a recipient.
+  const successor = snapshot.contact.claimantSuccessionClaimId ?? null;
+  if (claimantVersion === null && successor !== null && successor !== effective.successionClaimId) {
+    // Left out. ⛔ `claimantUnresolved`, whose words are about a nominee link; the contact gate asks the helpline for a claimant.
+  } else if (claimantVersion === null) {
     // The claimant is none of the nominees — the block is their own recipient.
     people.push({
       personKey: 'claimant',

@@ -177,6 +177,29 @@ describe.skipIf(!hasDatabase)('Story 6.22c — RLS + DB backstops of the nominee
     await set(yes, two); // the void one ⛔ longer counts
   });
 
+  it('⭐ 0256 — "gives way" is written ⛔ only while the person waits, and a taking-back ⛔ only by the move to withdrawn (23000)', async () => {
+    const w = await world();
+    const T = TABLES[1];
+    const two = randomUUID();
+    await insert(w.client, T, w.person({ succession_claim_id: two }));
+    const set = (over: Record<string, unknown>, id = w.personId) => {
+      const cols = Object.keys(over);
+      return w.client.query(`UPDATE ${T} SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE succession_claim_id = $1`, [id, ...Object.values(over)]);
+    };
+    const gave = { yields_to_id: two, yield_basis: 'agrees', yield_note_ciphertext: 'e', yielded_by_actor_id: 'a', yielded_by_display: 'A', yielded_at: new Date() };
+    const cleared = Object.fromEntries(Object.keys(gave).map((k) => [k, null]));
+    // While the person waits it is written, re-pointed and cleared.
+    await set(gave);
+    await set(cleared);
+    await set(yes);
+    expect(code(await failure(w.client, () => set(gave)))).toBe('23000');
+    await set({ status: 'withdrawn', withdrawn_by_actor_id: 't', withdrawn_by_display: 'T', withdrawn_at: new Date(), withdrawal_note_ciphertext: 'e' });
+    expect(code(await failure(w.client, () => set({ withdrawn_at: new Date(0) })))).toBe('23000');
+    expect(code(await failure(w.client, () => set({ withdrawn_by_actor_id: 'someone else' })))).toBe('23000');
+    // The scrub replaces the note's VALUE.
+    await set({ withdrawal_note_ciphertext: 'scrubbed' });
+  });
+
   it('⭐ append-only for EVERY role: ⛔ DELETE, ⛔ TRUNCATE, ⛔ edit; only the scrub’s columns move; the `claims` cascade removes them', async () => {
     const w = await world();
     for (const t of TABLES) expect(code(await failure(w.client, () => w.client.query(`DELETE FROM ${t}`))), t).toBe('42501');

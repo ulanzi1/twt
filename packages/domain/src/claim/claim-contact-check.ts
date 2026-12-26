@@ -181,6 +181,9 @@ export function evaluateClaimContact(input: {
     contact.claimantMobileCiphertext !== null &&
     contact.claimantAddressCiphertext !== null;
   if (!blockPresent) return 'claimant_details_missing';
+  // ⭐ Story 6.22c — a block the server copied from a SUCCESSOR's record, with ⛔ no live authorisation now (taken back, or a nominee stands
+  // again): that person is ⛔ the claimant, and the helpline is asked to record one.
+  if ((contact.claimantSuccessionClaimId ?? null) !== null) return 'claimant_details_missing';
   return counted.every((c) => c !== null && c.row.relationship !== null) ? null : 'claimant_details_missing';
 }
 

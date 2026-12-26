@@ -1,15 +1,20 @@
 // Story 6.22c, Task 4 — the person found gets ⛔ filing code, and what they could still use ends with the finding (AC8; DL9; PQ3 (c), ruled A).
 // Live DB. The send and the verify over HTTP are the API's spec (`handover-otp-nominee-finding.spec.ts`).
 
+import { randomUUID } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
 import {
   CLAIM_HANDOVER_STEP_UP_ACTION,
   readCertificateRecipients,
   resolveClaimNomineeRecipient,
+  withHandoverHold,
 } from '../../../src/claim/index.js';
 import { bindScopedDb } from '../../../src/db.js';
-import { hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
+import { listNomineeDeclarationVersions } from '../../../src/nominee/declaration-history.js';
+import * as schema from '../../../src/schema/index.js';
+import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { seedClaimContact, seedNomineeDetermination } from '../_helpers.js';
 import { emitClaim } from './_one-payment-fixtures.js';
 import { PID, asked, determinedClaim, found, raise, review, seedTrustee, told, versionsOf, type Client } from './_nominee-finding-fixtures.js';
@@ -79,13 +84,52 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the filing code after a finding (
     expect(await door(c.client, c.mid)).toEqual({ stepup: 1, other: 1, codes: 1 });
   });
 
-  it('a closed or denied claim alone does ⛔ carry the finding to the code (DL9 (2)); the `-239` branch keeps its own spec, unedited', async () => {
+  it('⭐ with every claim of the death DENIED the person found still gets ⛔ code (`-649` Q3 (c), Q7; DL9 (2) as read on 2026-12-26)', async () => {
     const c = await determinedClaim();
+    const v = await versionsOf(c.mid);
     const r = await raise(c);
     await found(c, r.investigationId);
-    expect((await recipient(c.client, c.mid)).kind).toBe('survivor');
     await emitClaim(c.client, PID, c.cid, c.mid, 'verifier_review', 'denied', 'claim.verifier_denied', { actor: 'operator' });
-    expect(await recipient(c.client, c.mid)).toEqual({ kind: 'latest' });
+    expect(await recipient(c.client, c.mid)).toEqual({ kind: 'survivor', versionId: v.get('2:1') });
+  });
+
+  it('⭐ …and a number corrected since that claim was determined is the one the code goes to, ⛔ the number it replaced', async () => {
+    const c = await determinedClaim();
+    const v = await versionsOf(c.mid);
+    const r = await raise(c);
+    await found(c, r.investigationId);
+    await emitClaim(c.client, PID, c.cid, c.mid, 'verifier_review', 'denied', 'claim.verifier_denied', { actor: 'operator' });
+    // A 6.20 correction of the survivor's entry, as an approved correction writes it.
+    const all = await listNomineeDeclarationVersions(getTx().tx, PID, c.mid as never);
+    const survivor = all.find((x) => x.versionId === v.get('2:1'))!;
+    const [corrected] = await getTx()
+      .tx.insert(schema.memberNomineeVersions)
+      .values({
+        memberId: c.mid as never, pariwarId: PID, rank: 2, versionNo: 2, declarationId: randomUUID(), kind: 'declared', source: 'correction',
+        nameCiphertext: 'enc:v1:n', relationship: survivor.relationship, mobileCiphertext: 'enc:v1:corrected', addressCiphertext: null,
+        splitPct: survivor.splitPct, recordedAt: new Date(), effectiveAt: survivor.effectiveAt, correctsVersionId: survivor.versionId,
+      })
+      .returning();
+    expect(await recipient(c.client, c.mid)).toEqual({ kind: 'survivor', versionId: corrected!.versionId });
+  });
+
+  it('…and with nobody left, a denied claim sends a code to ⛔ nobody', async () => {
+    const c = await determinedClaim(1);
+    const r = await raise(c);
+    await found(c, r.investigationId);
+    await emitClaim(c.client, PID, c.cid, c.mid, 'verifier_review', 'denied', 'claim.verifier_denied', { actor: 'operator' });
+    expect(await recipient(c.client, c.mid)).toEqual({ kind: 'none', because: 'survivor' });
+  });
+
+  it('a failed statement under the send’s hold leaves ⛔ lock on the pooled connection', async () => {
+    const c = await determinedClaim();
+    const held = async () =>
+      (await c.client.query<{ n: number }>("SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND mode = 'ShareLock' AND pid = pg_backend_pid()")).rows[0]!.n;
+    await expect(
+      withHandoverHold(c.client, PID, c.mid as never, () => c.client.query('SELECT no_such_column FROM claims'), { inTransaction: true }),
+    ).rejects.toThrow(/no_such_column/);
+    // The transaction is usable again, and the lock is gone.
+    expect(await held()).toBe(0);
   });
 
   it('AC8 — the certificate reminder drops the person found by their ROOT; the survivor keeps their own letter', async () => {

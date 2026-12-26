@@ -448,6 +448,55 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the wait and the way back (live D
     });
   });
 
+  describe('the code review of 2026-12-26', () => {
+    const liveVotes = async (ctx: Ctx) =>
+      (await ctx.client.query<{ n: number }>('SELECT count(*)::int AS n FROM claim_r9_votes WHERE claim_case_id = $1 AND superseded_at IS NULL', [ctx.cid])).rows[0]!.n;
+
+    it('⭐ votes cast in an OPEN panel session before the finding are taken again (`-649` Q2 (a): "a vote already cast is taken again")', async () => {
+      const ctx = await approvable();
+      await route(ctx);
+      await openR9(ctx);
+      await castApprovals(ctx);
+      expect(await liveVotes(ctx)).toBe(2);
+      await foundAndOver(ctx);
+      expect(await liveVotes(ctx)).toBe(0);
+      await recheck(ctx);
+      expect(await refusedWith(ctx.client, () => finalize(ctx))).toMatchObject({ name: 'R9QuorumNotMetError' });
+      await castApprovals(ctx);
+      await finalize(ctx);
+      expect(await commit(ctx)).toEqual([ctx.cid]);
+    });
+
+    it('AC7 — after a review SETS THE FINDING ASIDE the stale check is still on the District Admin’s queue', async () => {
+      const ctx = await approvable();
+      const queued = async () => (await listClaimsUnderCorrection(bindScopedDb(ctx.client), ctx.pid)).find((q) => q.claimCaseId === ctx.cid);
+      const r = await raise(ctx);
+      await found(ctx, r.investigationId);
+      await told(ctx, r.investigationId, r.rootVersionId);
+      await asked(ctx, r.investigationId, r.rootVersionId);
+      await seedNomineeNameCheck(ctx.client, ctx.pid, ctx.cid, { reuseAccounts: true });
+      expect(await queued()).toBeUndefined();
+      await review(ctx, r.investigationId, r.rootVersionId, 'set_aside', await seedTrustee(ctx.client, ctx.pid));
+      expect(await queued()).toMatchObject({ recheckAfterFinding: true });
+    });
+
+    it('AC10 — `resolveEscalation` refuses to approve a claim with NOBODY to pay', async () => {
+      const ctx = await approvable('verifier_review');
+      await escalateClaim(ctx.client, {
+        claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome: 'escalated', reasonCode: 'r9_routed_to_voting', rationaleCiphertext: 'enc:v1:esc', actorId: DA, actorDisplay: 'Anita', actor: 'operator',
+      });
+      await foundAndOver(ctx, 1);
+      await foundAndOver(ctx, 2);
+      const err = await refusedWith(ctx.client, () =>
+        resolveEscalation(ctx.client, {
+          claimCaseId: ctx.cid, pariwarId: ctx.pid, outcome: 'approved', reasonCode: null, rationaleCiphertext: 'enc:v1:r', actorId: PA, actorDisplay: 'Pariwar Admin', actor: 'trustee',
+        }),
+      );
+      expect(err).toBeInstanceOf(NomineeDeterminationRequiredError);
+      expect(err).toMatchObject({ reason: 'no_honest_nominee' });
+    });
+  });
+
   describe('AC6b — two claims for one death (PQ7, ruled A; DL16)', () => {
     it('⭐ a finding on A while B has passed the final vote: B is back, on the ready list, and can be approved again', async () => {
       const a = await approvable('verifier_review');

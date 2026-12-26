@@ -69,7 +69,9 @@ export type NomineeWorkItemKind =
   /** The helpline: nobody is left to pay, the days are over, and nobody has come forward. */
   | 'find_successor'
   /** A Trustee Panel member: somebody recorded waits for an answer. */
-  | 'authorise';
+  | 'authorise'
+  /** A Trustee Panel member: somebody was agreed to, and the yes can still be taken back (`-649` Q4 (d), until the drive opens). */
+  | 'authorised';
 
 export interface NomineeWorkItem {
   readonly kind: NomineeWorkItemKind;
@@ -99,7 +101,7 @@ export async function listNomineeWork(db: Db, pariwarId: PariwarId): Promise<{ r
     await db.execute<{
       deceased_member_id: string; claim_case_id: string; current_state: string; district: string | null; clock: string | Date;
       steps: { step_id: string; investigation_id: string; claim_case_id: string; step: NomineeInvestigationStep; version_id: string; root_id: string; finding_id: string | null; actor_id: string; acted_at: string }[];
-      people: { id: string; status: string; recorded_at: string }[] | null;
+      people: { id: string; status: string; yields_to_id: string | null; recorded_at: string; decided_at: string | null }[] | null;
     }>(sql`
       SELECT nl_d.deceased_member_id, nl_c.claim_case_id, nl_c.current_state::text AS current_state, clock_timestamp() AS clock,
              ${latestPostingDistrictSql(sql`${pariwarId}::uuid`, sql`nl_d.deceased_member_id`)} AS district,
@@ -108,7 +110,8 @@ export async function listNomineeWork(db: Db, pariwarId: PariwarId): Promise<{ r
                        ORDER BY s.acted_at, s.step_id)
                 FROM claim_nominee_investigation_steps s
                WHERE s.pariwar_id = ${pariwarId} AND s.deceased_member_id = nl_d.deceased_member_id) AS steps,
-             (SELECT json_agg(json_build_object('id', p.succession_claim_id, 'status', p.status, 'recorded_at', p.recorded_at) ORDER BY p.recorded_at)
+             (SELECT json_agg(json_build_object('id', p.succession_claim_id, 'status', p.status, 'yields_to_id', p.yields_to_id,
+                       'recorded_at', p.recorded_at, 'decided_at', p.decided_at) ORDER BY p.recorded_at)
                 FROM claim_succession_claims p
                WHERE p.pariwar_id = ${pariwarId} AND p.claim_case_id = nl_c.claim_case_id) AS people
         FROM (SELECT r.deceased_member_id, min(r.acted_at) AS first_at
@@ -173,7 +176,14 @@ export async function listNomineeWork(db: Db, pariwarId: PariwarId): Promise<{ r
         }
       }
       if (d.emptiedBy !== 'disqualification') continue;
-      const waiting = (c.people ?? []).filter((p) => p.status === 'recorded');
+      const people = c.people ?? [];
+      // ⭐ The live yes, and ⛔ a void one: the accessor names it. Somebody must be able to take it back until the cycle commit.
+      const agreed = d.successionClaimId === null ? undefined : people.find((p) => p.id === d.successionClaimId);
+      if (agreed) items.push(item(c, { kind: 'authorised', since: new Date(agreed.decided_at ?? agreed.recorded_at), successionClaimId: agreed.id }));
+      // Somebody who gave way to a person still standing, who has ⛔ since given way themselves, has ⛔ nothing for a trustee to decide.
+      const standing = new Set(people.filter((p) => p.status === 'recorded' || p.id === d.successionClaimId).map((p) => p.id));
+      const gaveWay = (p: (typeof people)[number]) => p.yields_to_id !== null && standing.has(p.yields_to_id);
+      const waiting = people.filter((p) => p.status === 'recorded' && !(gaveWay(p) && !gaveWay(people.find((x) => x.id === p.yields_to_id)!)));
       if (d.status === 'empty' && waiting.length === 0 && !stillReviewing) items.push(item(c, { kind: 'find_successor', since: foundAt }));
       for (const p of waiting) items.push(item(c, { kind: 'authorise', since: new Date(p.recorded_at), successionClaimId: p.id }));
     }

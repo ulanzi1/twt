@@ -42,3 +42,21 @@ export async function readNomineeVersionRoot(db: Db, pariwarId: PariwarId, versi
   `);
   return (result.rows?.[0]?.root ?? null) as NomineeVersionId | null;
 }
+
+/** The LATEST correction of the entry `versionId` belongs to, from that version on — itself when it was ⛔ corrected since. */
+export async function readNomineeVersionHead(db: Db, pariwarId: PariwarId, versionId: NomineeVersionId): Promise<NomineeVersionId> {
+  const result = await db.execute<{ head: string }>(sql`
+    WITH RECURSIVE np_down AS (
+      SELECT np_v.version_id, np_v.version_no, 1 AS depth
+        FROM member_nominee_versions np_v
+       WHERE np_v.pariwar_id = ${pariwarId} AND np_v.version_id = ${versionId}::uuid
+      UNION ALL
+      SELECT np_v.version_id, np_v.version_no, np_down.depth + 1
+        FROM np_down
+        JOIN member_nominee_versions np_v ON np_v.corrects_version_id = np_down.version_id
+       WHERE np_down.depth < 1000
+    )
+    SELECT np_down.version_id::text AS head FROM np_down ORDER BY np_down.version_no DESC, np_down.depth DESC LIMIT 1
+  `);
+  return (result.rows?.[0]?.head ?? versionId) as NomineeVersionId;
+}

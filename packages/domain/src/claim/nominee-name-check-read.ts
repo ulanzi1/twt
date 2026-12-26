@@ -160,7 +160,8 @@ export async function readNomineeNameCheckFlagsBulk(
       liveAccounts,
       declarationEffective: effective !== undefined && payeeOfDeclaration(effective.status) !== 'nobody',
       recheckAfterFinding:
-        effective !== undefined && payeeOfDeclaration(effective.status) !== 'nobody' && effective.liveFindingIds.length > 0 && !current,
+        // ⭐ `everFound`, ⛔ a LIVE finding: a review that sets the finding aside makes the check stale too, and it must be on the queue.
+        effective !== undefined && payeeOfDeclaration(effective.status) !== 'nobody' && effective.everFound && !current,
     });
   }
   return byClaim;

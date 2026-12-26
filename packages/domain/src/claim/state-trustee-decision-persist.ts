@@ -76,6 +76,7 @@ import {
   readNomineeNameCheckSnapshot,
 } from './nominee-name-check.js';
 import { assertNoOpenFraudFlagForApproval } from './fraud-flag-approval.js';
+import { getEffectiveNomineeDeclaration } from './nominee-effective.js';
 import { assertNoNomineeFindingWaitForApproval } from './nominee-finding-approval.js';
 import { projectClaimState } from './project.js';
 import {
@@ -1148,6 +1149,11 @@ export async function resolveEscalation(
   // ⭐ Story 6.22c DL14 (TR8) — the same reason: `-649` Q2 (a) A holds EVERY approval, and this one runs ⛔ gate. A denial never waits.
   if (input.outcome === 'approved') {
     await assertNoNomineeFindingWaitForApproval(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
+    // ⭐ Story 6.22c AC10 — the gate's own refusal, which this path does ⛔ otherwise reach: a finding left NOBODY to pay.
+    const declaration = await getEffectiveNomineeDeclaration(db, input.pariwarId, input.claimCaseId);
+    if (declaration.status === 'empty' && declaration.emptiedBy === 'disqualification') {
+      throw new NomineeDeterminationRequiredError(input.claimCaseId, 'no_honest_nominee');
+    }
   }
   const warningRule =
     input.outcome === 'approved'

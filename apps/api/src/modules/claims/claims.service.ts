@@ -178,14 +178,21 @@ async function deliverHandoverOtp(
   const poolKey = handoverPoolKey(ctx.deceasedMemberId);
   // ⭐ Story 6.22c (AC8) — a finding recorded since the recipient was resolved (the decrypt above took time) is SEEN here, and one that comes
   // later finds this code and deletes it. Either way ⛔ code reaches a person after they were found.
-  const otp = await claim.withHandoverHold(scopeTx.client, ctx.pariwarId, ctx.deceasedMemberId, async () => {
-    const now = await claim.resolveClaimNomineeRecipient(scopeTx.tx, ctx.pariwarId, ctx.deceasedMemberId);
-    if (!sameRecipient(resolved, now)) return null;
-    return requestOtp(deps, HANDOVER_OTP_INTENT, poolKey, {
-      memberId: ctx.deceasedMemberId,
-      actionContext: CLAIM_HANDOVER_ACTION_CONTEXT,
-    });
-  });
+  const otp = await claim.withHandoverHold(
+    scopeTx.client,
+    ctx.pariwarId,
+    ctx.deceasedMemberId,
+    async () => {
+      const now = await claim.resolveClaimNomineeRecipient(scopeTx.tx, ctx.pariwarId, ctx.deceasedMemberId);
+      if (!sameRecipient(resolved, now)) return null;
+      return requestOtp(deps, HANDOVER_OTP_INTENT, poolKey, {
+        memberId: ctx.deceasedMemberId,
+        actionContext: CLAIM_HANDOVER_ACTION_CONTEXT,
+      });
+    },
+    // The request's scope transaction: a failed read must ⛔ leave the lock behind on the pooled connection.
+    { inTransaction: true },
+  );
   if (otp === null) return noOp(recipient);
 
   // Deliver via the `login` intent variant — it carries an already-resolved E.164 (we hold
@@ -226,9 +233,12 @@ export async function verifyHandoverOtp(
 ): Promise<HandoverOtpVerifyOutcome> {
   // ⭐ Story 6.22c (AC8) — spending the code and recording the step-up are ONE step to a finding: it comes before both (and has deleted the
   // code) or after both (and deletes the step-up).
+  // ⭐ EVERYTHING runs on the ONE connection that holds the lock: taking others while holding one, many verifications at once could each wait
+  // for a connection the rest are holding. (The OTP and elevation repos only ever `query`.)
   const client = await deps.pool.connect();
   try {
-    return await claim.withHandoverHold(client, ctx.pariwarId, ctx.deceasedMemberId, () => verifyHeldHandoverOtp(deps, ctx, code));
+    const held: AppDeps = { ...deps, pool: client as unknown as pg.Pool };
+    return await claim.withHandoverHold(client, ctx.pariwarId, ctx.deceasedMemberId, () => verifyHeldHandoverOtp(held, ctx, code));
   } finally {
     client.release();
   }

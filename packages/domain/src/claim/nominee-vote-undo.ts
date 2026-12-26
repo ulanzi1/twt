@@ -10,6 +10,8 @@
 //   · EVERY live `frozen_vote` and `r9_outcome` row (one claim can carry both: `routeToR9` accepts `state_trustee_approved` and does ⛔
 //     supersede the vote; the `-251`, `-260` and D27 approvals write a `frozen_vote` row too);
 //   · any live R9 session with its votes — a finished one left live makes `openR9VotingSession` throw for good;
+//   · ⭐ and on every OTHER claim of the death, the votes already cast in a panel session still OPEN: they were cast on who stood before
+//     (*"a vote already cast is taken again"*). The session and its routing stay, and the panel votes again;
 //   · a live `routing` row is KEPT; otherwise, if the approval was the PANEL's, one is written, so the panel decides again and ⛔ one Pariwar Admin.
 //
 // ⛔ Lock taken here: the caller holds the death's intake key, this claim's closure keys and its row (`lockClaimsOfDeath`).
@@ -19,6 +21,7 @@ import type pg from 'pg';
 
 import { bindScopedDb, type Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
+import { claimR9Votes } from '../schema/claim_r9_votes.js';
 import { claimStateTrusteeDecisions } from '../schema/claim_state_trustee_decisions.js';
 import { claims, type ClaimRow } from '../schema/claims.js';
 import type { ClaimEventActor, ClaimStepsBackEventType } from './events.js';
@@ -77,6 +80,16 @@ export interface StepBackActor {
   readonly actorId: string;
   readonly actorDisplay: string;
   readonly actor: ClaimEventActor;
+}
+
+/** Supersede the live votes of a claim's OPEN panel session — ⛔ the session. A no-op without one. ⛔ The caller holds the claim's `r9:` key. */
+async function supersedeOpenR9Votes(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<void> {
+  const session = await readLiveR9VotingSession(db, pariwarId, claimCaseId);
+  if (!session || session.finalizedAt !== null) return;
+  await db
+    .update(claimR9Votes)
+    .set({ supersededAt: sql`now()` })
+    .where(and(eq(claimR9Votes.pariwarId, pariwarId), eq(claimR9Votes.sessionId, session.sessionId), isNull(claimR9Votes.supersededAt)));
 }
 
 /** End whatever approved the claim (the module header). A no-op on a claim that has ⛔ passed the final vote. */
@@ -182,6 +195,8 @@ export async function appendStepBackToDeath(
   const movedBackClaimIds: ClaimId[] = [];
   for (const row of all) {
     const own = row.claimCaseId === claim.claimCaseId;
+    // ⭐ EVERY claim of the death, whatever its state: a panel's open session holds votes cast before this act.
+    if (row.currentState !== CLAIM_STEPS_BACK_FROM) await supersedeOpenR9Votes(bindScopedDb(client), rest.pariwarId, row.claimCaseId);
     if (!own && row.currentState !== CLAIM_STEPS_BACK_FROM) continue;
     const stepped = await stepClaimBackAfterFinalVote(client, { ...rest, row });
     if (own) eventVersion = stepped.eventVersion;

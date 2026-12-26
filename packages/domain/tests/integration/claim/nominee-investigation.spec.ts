@@ -429,6 +429,32 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the investigation of a nominee (l
       expect(await shares(b)).toEqual([[1, 2, 100]]);
     });
 
+    it('⭐ with EVERY claim of the death denied, the person found may still ASK inside their days', async () => {
+      const c = await determinedClaim();
+      const r = await raise(c);
+      await found(c, r.investigationId);
+      await told(c, r.investigationId, r.rootVersionId);
+      await deny(c.cid, c.mid);
+      expect((await asked(c, r.investigationId, r.rootVersionId)).step).toBe('review_asked');
+    });
+
+    it('⭐ the doubt’s own claim can ⛔ longer say who stands ⇒ "took part" is judged on the claim being acted on', async () => {
+      const c = await determinedClaim();
+      const r = await raise(c);
+      await deny(c.cid, c.mid);
+      const b = await secondClaim(c.mid);
+      // A fixture: the denied claim's determination no longer stands (a correction since would do this).
+      await c.client.query('RESET ROLE');
+      await c.client.query("SET LOCAL session_replication_role = 'replica'");
+      await c.client.query("UPDATE nominee_determinations SET superseded_at = now(), superseded_reason = 'redetermined' WHERE claim_case_id = $1", [c.cid]);
+      await c.client.query("SET LOCAL session_replication_role = 'origin'");
+      await enterAppScope(c.client, PID);
+      expect((await declarationOf(c.cid)).status).toBe('undetermined');
+      const f = await found({ ...c, cid: b }, r.investigationId);
+      expect(f).toMatchObject({ step: 'found_took_part', recordedOnClaimCaseId: b });
+      expect(await shares(b)).toEqual([[1, 2, 100]]);
+    });
+
     it('⛔ once the claim’s payment is committed (PQ5, ruled A)', async () => {
       const c = await determinedClaim();
       const step = (from: string, to: string, type: string) => emitClaim(c.client, PID, c.cid, c.mid, from, to, type);

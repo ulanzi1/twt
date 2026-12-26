@@ -176,7 +176,8 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
     const decides = audience === 'console' && holdsAtDistrict(NOMINEE_FINDING_KEY);
     const mayRaise = audience !== 'trustee' && holdsAtDistrict(NOMINEE_DOUBT_KEY);
     const isTrustee = audience === 'trustee' && (await claim.isTrusteePanelMember(scopeTx.tx, actorId, pariwarId));
-    const readsNotes = decides || audience === 'trustee';
+    // ⭐ AC9 — *"Notes go only to those who decide."* The trustee's page is read by a key a derived `super_admin` also holds: ⛔ the key, the office.
+    const readsNotes = decides || isTrustee;
 
     const { records, clock } = await claim.readNomineeStepRecords(scopeTx.tx, pariwarId, row.deceasedMemberId);
     const investigations = claim.foldNomineeInvestigations(records, clock);
@@ -195,6 +196,13 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
       decrypted += 1;
       return toReadable(request, what, get);
     };
+    // ⭐ H2 — the ONE nominee who is now to receive the whole amount. ⛔ When two stand, ⛔ before the wait is over.
+    const settled = wait === null || wait.reason === 'relatives_disagree';
+    const mayTellTheOther = settled && declaration.status === 'effective' && declaration.entries.length === 1 && declaration.liveFindingIds.length > 0;
+    const toCall = new Set<string>([
+      ...investigations.flatMap((i) => i.people.map((p) => p.rootVersionId)),
+      ...(mayTellTheOther ? declaration.standing.filter((p) => p.disqualifiedByFindingId === null).map((p) => p.rootVersionId as string) : []),
+    ]);
     const nominees = new Map<string, ReadableErasable>();
     const mobiles = new Map<string, ReadableErasable>();
     for (const [root, versionId] of versionOf) {
@@ -202,7 +210,7 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
       const name = v?.nameCiphertext ?? null;
       nominees.set(root, name === null ? { state: 'unreadable' } : await readable('nominee_name', () => decryptNomineeField(name, pariwarId, enc)));
       const mobile = v?.mobileCiphertext ?? null;
-      if (audience === 'helpline') {
+      if (audience === 'helpline' && toCall.has(root)) {
         mobiles.set(root, mobile === null ? { state: 'unreadable' } : await readable('nominee_mobile', () => decryptNomineeField(mobile, pariwarId, enc)));
       }
     }
@@ -273,6 +281,10 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
         nominee_version_id: p.versionId,
         declared_rank: p.declaredRank,
         name: nameOf(p.rootVersionId),
+        mobile:
+          audience === 'helpline' && mayTellTheOther && p.disqualifiedByFindingId === null
+            ? (mobiles.get(p.rootVersionId) ?? { state: 'unreadable' as const })
+            : null,
         found: p.disqualifiedByFindingId !== null,
         to_tell_apart: p.unansweredFindingIds
           .map((f) => investigations.find((i) => i.findingId === f)?.investigationId)
@@ -294,7 +306,6 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
       resourceLocator: `claim:${claimCaseId.toLowerCase()}`,
       context: { claim_case_id: claimCaseId.toLowerCase(), audience, investigations: investigations.length, fields_decrypted: decrypted, notes_shown: readsNotes },
     });
-    const settled = wait === null || wait.reason === 'relatives_disagree';
     return {
       claim_case_id: row.claimCaseId,
       claim_state: row.currentState,
@@ -305,7 +316,7 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
       investigations: views,
       wait: wait === null ? null : nomineeFindingWaitDetails(wait),
       review_ends_on_if_told_today: claim.nomineeReviewEndsOn(clock),
-      may_tell_the_other: settled && declaration.status === 'effective' && declaration.liveFindingIds.length > 0,
+      may_tell_the_other: mayTellTheOther,
     };
   }
 
@@ -377,10 +388,13 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
       const here = (key: string) => rbac.hasPermission(grants, key, { dimension: 'pariwar', value: pariwarId, pariwarId }, { resolver });
       const trustee = await claim.isTrusteePanelMember(scopeTx.tx, actorId, pariwarId);
       const { items, truncated } = await claim.listNomineeWork(scopeTx.tx, pariwarId);
-      const out: NomineeWorkResponse['items'] = [];
+      // ⭐ ONE row per kind per claim: its panel holds everybody, and two rows alike cannot be told apart on a screen. The oldest wait is kept
+      // (the list comes oldest first), and it is the viewer's if ANY of what it stands for is.
+      const rows = new Map<string, NomineeWorkResponse['items'][number]>();
       for (const i of items) {
         let shown: boolean;
         let notYours = false;
+        const notPanel = !trustee && (i.kind === 'review' || i.kind === 'authorise' || i.kind === 'authorised');
         switch (i.kind) {
           case 'decide':
           case 'identify':
@@ -397,7 +411,8 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
             shown = here(NOMINEE_REVIEW_KEY);
             notYours = !trustee || (i.investigation !== null && i.rootVersionId !== null && claim.hadAPartInFinding(i.investigation, i.rootVersionId, actorId));
             break;
-          case 'authorise': {
+          case 'authorise':
+          case 'authorised': {
             shown = here(SUCCESSION_DECIDE_KEY);
             if (shown) {
               const { investigations } = await claim.readNomineeInvestigationsOfDeath(scopeTx.tx, pariwarId, i.deceasedMemberId);
@@ -407,8 +422,15 @@ export function createNomineeInvestigationHandlers(deps: AppDeps) {
           }
         }
         if (!shown) continue;
-        out.push({ kind: i.kind, claim_case_id: i.claimCaseId, claim_state: i.claimState, district: i.district, since: i.since.toISOString(), not_yours: notYours });
+        const key = `${i.kind}:${i.claimCaseId}`;
+        const listed = rows.get(key);
+        if (listed !== undefined) {
+          listed.not_yours = listed.not_yours && notYours;
+          continue;
+        }
+        rows.set(key, { kind: i.kind, claim_case_id: i.claimCaseId, claim_state: i.claimState, district: i.district, since: i.since.toISOString(), not_yours: notYours, not_panel: notPanel });
       }
+      const out: NomineeWorkResponse['items'] = [...rows.values()];
       // The page is cut AFTER the viewer's own filter: their rows are never crowded out by rows they cannot see.
       const { limit } = request.query as NomineeWorkQuery;
       return { items: out.slice(0, limit), truncated: truncated || out.length > limit };

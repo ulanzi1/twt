@@ -38,7 +38,7 @@ const AT = '2026-12-20T05:30:00.000Z';
 const readable = (value: string) => ({ state: 'readable' as const, value });
 
 const standing = (over: Partial<NomineeInvestigationResponse['standing'][number]> = {}): NomineeInvestigationResponse['standing'][number] => ({
-  person_id: P1, nominee_version_id: P1, declared_rank: 1, name: readable('Ravi Kumar'), found: false, to_tell_apart: [], can_raise: false, ...over,
+  person_id: P1, nominee_version_id: P1, declared_rank: 1, name: readable('Ravi Kumar'), mobile: null, found: false, to_tell_apart: [], can_raise: false, ...over,
 });
 const investigation = (over: Partial<NomineeInvestigationResponse['investigations'][number]> = {}): NomineeInvestigationResponse['investigations'][number] => ({
   investigation_id: INV, raised_on_this_claim: true, outcome: 'open', raised_person_id: P1, raised_person_name: readable('Ravi Kumar'), stands: false, waits_on: 'district_admin',
@@ -195,11 +195,50 @@ describe('the helpline calls (AC5; the approved Hindi)', () => {
   });
   it('H2 goes to the nominee who is left, and never says why', async () => {
     await open('helpline', view({ may_tell_the_other: true, standing: [standing({ found: true }), standing({ person_id: P2, declared_rank: 2, name: readable('Sita Devi') })], investigations: [found('upheld')] }));
-    expect(screen.getByTestId('nominee-call-h2').textContent).toContain('Sita Devi');
+    expect(screen.getByTestId('nominee-call-h2-opening-before').textContent).toContain('Sita Devi');
+    expect(screen.getByTestId('nominee-call-h2-opening-wrong-person').textContent).toContain(hi.wrongPerson);
     expect(screen.getByTestId('nominee-call-h2').textContent).toContain(hi.h2('Mohan Lal'));
     expect(screen.getByTestId('nominee-call-h2').textContent).not.toMatch(/धोखाधड़ी|Ravi/);
     expect(screen.getByTestId('nominee-call-h2a').textContent).toContain(hi.h2a);
     expect(screen.getByTestId('nominee-call-h3').textContent).toContain(hi.h3);
+    expect(screen.getByTestId('nominee-call-h3-opening-before').textContent).toContain('Ravi Kumar');
+  });
+
+  const left = [standing({ found: true }), standing({ person_id: P2, declared_rank: 2, name: readable('Sita Devi'), mobile: readable('+919876502222') })];
+
+  it('the call to the other nominee shows the number to call', async () => {
+    await open('helpline', view({ may_tell_the_other: true, standing: left, investigations: [found('upheld')] }));
+    expect(screen.getByTestId('nominee-call-other-number').textContent).toContain('+919876502222');
+  });
+
+  it('⭐ on an APPROVED claim H2 drops its last sentence, which is ⛔ true any more (BigDev 2026-12-26)', async () => {
+    await open('helpline', view({ claim_state: 'approved', may_tell_the_other: true, standing: left, investigations: [found('upheld')] }));
+    const said = screen.getByTestId('nominee-call-h2').textContent!;
+    expect(said).toContain(hi.h2('Mohan Lal', true));
+    expect(said).not.toContain('दावा अभी मंज़ूर नहीं हुआ है');
+    expect(hi.h2('x')).toContain('दावा अभी मंज़ूर नहीं हुआ है');
+  });
+
+  it('⛔ no call is offered about a DENIED claim', async () => {
+    await open('helpline', view({ claim_state: 'denied', may_tell_the_other: true, standing: left, investigations: [found('not_told')] }));
+    expect(screen.queryByTestId('nominee-call-other')).toBeNull();
+    expect(screen.queryByTestId('nominee-call-h1')).toBeNull();
+  });
+
+  it('⭐ after three failed calls the person who rings back still hears H1 and can be recorded as told (`-651` Q1 (a))', async () => {
+    const f = found('may_ask');
+    await open('helpline', view({ investigations: [f] }));
+    expect(screen.getByTestId('nominee-call-h1').textContent).toContain('4 जनवरी 2027'); // the date the record holds, ⛔ "today + 15"
+    expect(screen.getByTestId('nominee-told')).toBeTruthy();
+    expect(screen.queryByTestId('nominee-not-reached')).toBeNull();
+    expect(screen.getByTestId('nominee-review-asked')).toBeTruthy();
+  });
+
+  it('…and once told, H1 is ⛔ offered again', async () => {
+    const f = found('may_ask');
+    await open('helpline', view({ investigations: [{ ...f, steps: [...f.steps, { step: 'nominee_told', person_id: P1, actor_display: 'Hema', acted_at: AT, failed_call_dates: null, note: null }] }] }));
+    expect(screen.queryByTestId('nominee-call-h1')).toBeNull();
+    expect(screen.queryByTestId('nominee-told')).toBeNull();
   });
 });
 
@@ -247,7 +286,10 @@ describe('a trustee (AC5, AC11)', () => {
     const declined = person({ succession_claim_id: INV, status: 'declined', decision: { by_display: 'Trustee', at: AT, note: { state: 'withheld' }, told_missing: readable('मृत्यु प्रमाण पत्र साफ़ नहीं है।') } });
     mocked.getSuccession.mockResolvedValue(succession({ can_record: true, people: [person(), person({ succession_claim_id: P2, name: readable('Usha Prasad') }), declined] }));
     await open('helpline', empty);
-    expect((await screen.findByTestId('succession-h7')).textContent).toContain(hi.h7);
+    expect((await screen.findByTestId(`succession-h7-${P1}`)).textContent).toContain(hi.h7);
+    expect(screen.getByTestId(`succession-h7-opening-${P1}-before`).textContent).toContain('Anil Prasad');
+    expect(screen.getByTestId(`succession-h5-opening-${INV}-before`).textContent).toContain('Anil Prasad');
+    expect(screen.getByTestId(`succession-h5-opening-${INV}-wrong-person`).textContent).toContain(hi.wrongPerson);
     expect(screen.getByTestId(`succession-h5-${INV}`).textContent).toContain(hi.h5('Mohan Lal', 'मृत्यु प्रमाण पत्र साफ़ नहीं है।'));
     expect(screen.getAllByText(t.withheld).length).toBeGreaterThan(0);
     expect(screen.queryByTestId(`succession-paper-get-${P2}`)).toBeNull(); // the helpline opens ⛔ paper
@@ -262,6 +304,81 @@ describe('a trustee (AC5, AC11)', () => {
     click('succession-record-submit');
     await waitFor(() => expect(mocked.postSuccessionPerson.mock.calls[0]![2]).toMatchObject({ name: 'Anil Prasad', relationship: 'brother', not_a_person_found: true }));
     expect(mocked.postSuccessionPerson.mock.calls[0]![2]).not.toHaveProperty('note');
+  });
+});
+
+describe('relatives: "gives way" never strands, and the calls stay true (code review 2026-12-26)', () => {
+  const person = (over: Partial<SuccessionResponse['people'][number]> = {}): SuccessionResponse['people'][number] => ({
+    succession_claim_id: P1, status: 'recorded', name: readable('Anil Prasad'), mobile: readable('+919812309999'), address: readable('Patna'), relationship: 'brother', note: null,
+    recorded_by_display: 'Hema', recorded_at: AT, gives_way: null, decision: null, withdrawal: null, papers: [], ...over,
+  });
+  const gave = (to: string) => ({ to_succession_claim_id: to, basis: 'agrees' as const, note: { state: 'withheld' as const }, by_display: 'Hema', at: AT });
+  const usha = (over: Partial<SuccessionResponse['people'][number]> = {}) => person({ succession_claim_id: P2, name: readable('Usha Prasad'), ...over });
+  const succession = (people: SuccessionResponse['people'], claim_state = 'verifier_review'): SuccessionResponse => ({ claim_case_id: CLAIM, claim_state, can_record: false, can_decide: false, viewer_had_a_part: false, people });
+  const empty = (claim_state = 'verifier_review') => view({ claim_state, nobody_left: true, declaration_status: 'empty', standing: [standing({ found: true })], investigations: [found('upheld')] });
+
+  it('⭐ a relative who comes forward AFTER a yes can be recorded as giving way to the person agreed to', async () => {
+    mocked.getSuccession.mockResolvedValue(succession([person({ status: 'authorised' }), usha()]));
+    await open('helpline', empty());
+    expect(await screen.findByTestId(`succession-gives-way-${P2}`)).toBeTruthy();
+    expect(screen.getByTestId(`succession-gives-way-${P2}-to-${P1}`)).toBeTruthy();
+    expect(screen.getByText(t.succession.disagree)).toBeTruthy();
+    expect(screen.getByTestId(`succession-h7-${P2}`)).toBeTruthy();
+  });
+
+  it('⭐ whoever was given way to is since declined ⇒ the other can add papers and be decided again', async () => {
+    mocked.getSuccession.mockResolvedValue(succession([person({ gives_way: gave(P2) }), usha({ status: 'declined' })]));
+    await open('helpline', empty());
+    expect(await screen.findByTestId(`succession-paper-file-${P1}`)).toBeTruthy();
+    expect(screen.getByTestId(`succession-status-${P1}`).textContent).toBe(t.succession.status.recorded);
+  });
+
+  it('⭐ a chain (one → two → three): the first is offered the third to give way to', async () => {
+    const third = '44444444-4444-4444-8444-444444444443';
+    mocked.getSuccession.mockResolvedValue(succession([person({ gives_way: gave(P2) }), usha({ gives_way: gave(third) }), person({ succession_claim_id: third, name: readable('Kiran Prasad') })]));
+    await open('helpline', empty());
+    expect(await screen.findByTestId(`succession-gives-way-${P1}-to-${third}`)).toBeTruthy();
+    expect(screen.getByText(t.succession.disagree)).toBeTruthy();
+    expect(screen.queryByTestId(`succession-gives-way-${P2}`)).toBeNull();
+  });
+
+  it('⭐ on an approved claim H6 drops its last sentence; on a denied one it is ⛔ offered', async () => {
+    mocked.getSuccession.mockResolvedValue(succession([person({ status: 'authorised' })], 'approved'));
+    await open('helpline', empty('approved'));
+    const said = (await screen.findByTestId(`succession-h6-${P1}`)).textContent!;
+    expect(said).toContain(hi.h6('Mohan Lal', true));
+    expect(said).not.toContain('वापस भी ली जा सकती है');
+  });
+
+  it('…denied', async () => {
+    mocked.getSuccession.mockResolvedValue(succession([person({ status: 'authorised' })], 'denied'));
+    await open('helpline', empty('denied'));
+    await screen.findByTestId('succession-section');
+    expect(screen.queryByTestId(`succession-h6-${P1}`)).toBeNull();
+  });
+
+  it('⭐ "check" answered 403 keeps the form held: it says nothing about the first try', async () => {
+    await open('console', view({ investigations: [investigation({ can_decide: true })] }));
+    mocked.postNomineeInvestigationAct.mockRejectedValueOnce(new TypeError('network')).mockRejectedValueOnce(new ApiError(403, 'authz.forbidden', 'x'));
+    click('nominee-finding-outcome-not_took_part');
+    type('nominee-finding-note', 'n');
+    click('nominee-finding-submit');
+    await screen.findByTestId('nominee-finding-unknown');
+    click('nominee-finding-check');
+    await waitFor(() => expect(screen.getByTestId('nominee-finding-refused').textContent).toBe(t.forbidden));
+    expect((screen.getByTestId('nominee-finding') as HTMLFieldSetElement).disabled).toBe(true);
+    expect(screen.getByTestId('nominee-finding-check')).toBeTruthy();
+  });
+
+  it('a refusal whose form goes away with the reload stays on screen', async () => {
+    await open('console', view({ investigations: [investigation({ can_decide: true })] }));
+    mocked.postNomineeInvestigationAct.mockRejectedValueOnce(new ApiError(409, 'nominee_investigation.already_decided', 'raw'));
+    mocked.getNomineeInvestigation.mockResolvedValue(view({ investigations: [investigation({ can_decide: false, outcome: 'not_took_part', waits_on: null })] }));
+    click('nominee-finding-outcome-not_took_part');
+    type('nominee-finding-note', 'n');
+    click('nominee-finding-submit');
+    await waitFor(() => expect(screen.queryByTestId('nominee-finding')).toBeNull());
+    expect((await screen.findByTestId('nominee-finding-refused')).textContent).toBe(t.refusal.already_decided);
   });
 });
 
@@ -292,7 +409,7 @@ describe('the approval surfaces (AC4, AC7, AC9)', () => {
   it('the final-vote line: one sentence, ⛔ nothing without a finding, and a failed read says so', () => {
     const { container, rerender } = render(<NomineeFindingLine line="none" claimCaseId={CLAIM} />);
     expect(container.textContent).toBe('');
-    for (const line of ['other_nominee_paid', 'nobody_left', 'successor_paid', 'unavailable'] as const) {
+    for (const line of ['other_nominee_paid', 'found_two_paid', 'not_settled', 'nobody_left', 'successor_paid', 'unavailable'] as const) {
       rerender(<NomineeFindingLine line={line} claimCaseId={CLAIM} />);
       expect(container.textContent).toBe(t.finalVote[line]);
     }
@@ -325,6 +442,9 @@ describe('the approval surfaces (AC4, AC7, AC9)', () => {
     const { rerender } = render(<NomineeNameCheckPanel data={left} {...props} />);
     expect(screen.getByTestId('name-check-only-person').textContent).toContain('Anil Prasad');
     expect(screen.getByTestId('name-check-no-nominees').textContent).toBe('No nominee is left who can be paid.');
+    // ⛔ "Nobody is left" while somebody only waits to be identified.
+    rerender(<NomineeNameCheckPanel data={{ ...left, declaration_status: 'person_unconfirmed', only_person_to_pay: null }} {...props} />);
+    expect(screen.getByTestId('name-check-no-nominees').textContent).toBe(t.finalVote.not_settled);
     rerender(<NomineeNameCheckPanel data={{ ...left, only_person_to_pay: null, must_say_no_account_of_found_person: false }} {...props} />);
     expect(screen.getByTestId('name-check-no-nominees').textContent).toBe('The member declared no nominees.');
   });

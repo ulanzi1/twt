@@ -173,6 +173,8 @@ export interface EffectiveNomineeDeclaration {
   readonly foundRootVersionIds: readonly string[];
   /** The live findings for this death — set aside ones are ⛔ here. */
   readonly liveFindingIds: readonly string[];
+  /** TRUE once any finding was recorded for the death, set aside since or not (Story 6.22c AC7). */
+  readonly everFound: boolean;
   /**
    * The STALENESS TOKEN a name check is recorded against (AC5). Derived from the status, the
    * determination id, each effective rank's VERSION ID and any disqualification — ⛔ never a name or a
@@ -294,6 +296,8 @@ export function resolveEffectiveNomineeDeclaration(input: {
     determinationId: (input.determinationId ?? null) as NomineeDeterminationId | null,
     foundRootVersionIds: [...new Set(live.flatMap((r) => [...r.roots]))].sort(),
     liveFindingIds: live.map((r) => r.findingId).sort(),
+    // TRUE once ANY finding was recorded, set aside since or not — a check older than either is stale and somebody must redo it (AC7).
+    everFound: input.findings.length > 0,
   };
   // ⭐ The finding part of the token. `x=` is EVERY finding and `a=` every answer and set-aside, by id: a review that sets a finding aside must
   // ⛔ bring the pre-finding token (and the old name check) back to life (DL13). With ⛔ finding both parts read exactly as before 6.22c.

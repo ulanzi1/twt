@@ -8,8 +8,8 @@ import * as api from '../../api/client.js';
 import { useRefreshAfterNomineeAct, useSuccession } from '../../api/hooks.js';
 import { newUuid } from '../../api/new-uuid.js';
 import { formatIst, nomineeRelationshipLabel } from '../claim-verification/NomineeDeclarationPanel.js';
-import { ActForm, actRefusalWords, type ActField } from './ActForm.js';
-import { ReadOut, ReadableText, valueOf } from './ReadOut.js';
+import { ActForm, actRefusalWords, useDroppedRefusal, type ActField } from './ActForm.js';
+import { CallOpening, ReadOut, ReadableText, callState, spokenName, valueOf } from './ReadOut.js';
 import { nomineeCallsHi as hi, nomineeFindingEn as en } from './i18n-en.js';
 
 const t = en.succession;
@@ -17,6 +17,7 @@ const note: ActField = { name: 'note', kind: 'note', label: en.form.noteLabel, h
 
 function AddPaper({ pariwarId, claimCaseId, successionClaimId, onDone }: { pariwarId: string; claimCaseId: string; successionClaimId: string; onDone: (words: string) => void }): ReactElement {
   const inputId = useId();
+  const refusal = useDroppedRefusal();
   const refresh = useRefreshAfterNomineeAct(pariwarId, claimCaseId);
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -31,6 +32,7 @@ function AddPaper({ pariwarId, claimCaseId, successionClaimId, onDone }: { pariw
     }
     setBusy(true);
     setError(null);
+    refusal.keep(null);
     idRef.current ??= newUuid();
     try {
       await api.uploadSuccessionPaper(pariwarId, claimCaseId, successionClaimId, idRef.current, file);
@@ -40,7 +42,13 @@ function AddPaper({ pariwarId, claimCaseId, successionClaimId, onDone }: { pariw
       onDone(t.uploaded);
       refresh();
     } catch (err) {
-      setError(actRefusalWords(err, t.refusal) ?? en.form.unknown);
+      const words = actRefusalWords(err, t.refusal);
+      setError(words ?? en.form.unknown);
+      if (words !== null) {
+        // A refusal means the card is out of date (a trustee answered meanwhile).
+        refusal.keep(words);
+        refresh();
+      }
     } finally {
       setBusy(false);
     }
@@ -108,6 +116,7 @@ export function SuccessionSection({
   claimCaseId,
   audience,
   memberName,
+  claimState,
   onDone,
 }: {
   readonly pariwarId: string;
@@ -115,6 +124,7 @@ export function SuccessionSection({
   readonly audience: 'helpline' | 'trustee';
   /** As it is SAID: the name, or the Hindi blank. */
   readonly memberName: string;
+  readonly claimState: string;
   readonly onDone: (words: string) => void;
 }): ReactElement {
   const read = useSuccession(pariwarId, claimCaseId, true);
@@ -127,22 +137,32 @@ export function SuccessionSection({
     refresh();
   };
   const nameOf = (p: SuccessionPersonView) => valueOf(p.name) ?? en.unreadable;
-  const waiting = data.people.filter((p) => p.status === 'recorded' && p.gives_way === null);
+  // ⭐ "Gives way" holds ⛔ only while the person it names still stands (waiting, or agreed to) AND has ⛔ themselves given way. Otherwise the one
+  // who gave way is asked again: whom they agree should be paid is open (`-649` Q4 (c), (d); N8).
+  const standing = new Set(data.people.filter((p) => p.status === 'recorded' || p.status === 'authorised').map((p) => p.succession_claim_id));
+  const namesSomebody = (p: SuccessionPersonView) => p.gives_way !== null && standing.has(p.gives_way.to_succession_claim_id);
+  const gaveWay = (p: SuccessionPersonView) =>
+    namesSomebody(p) && !data.people.some((to) => to.succession_claim_id === p.gives_way!.to_succession_claim_id && namesSomebody(to));
+  const waiting = data.people.filter((p) => p.status === 'recorded' && !gaveWay(p));
+  const agreed = data.people.filter((p) => p.status === 'authorised');
+  // Somebody who comes forward AFTER a yes disagrees with it too.
+  const disagreement = waiting.length > 1 || (agreed.length > 0 && waiting.length > 0);
+  const { open: callable, approved } = callState(claimState);
   const trustee = audience === 'trustee';
 
   return (
     <section className="flex flex-col gap-3" data-testid="succession-section">
       <h4 className="font-semibold">{t.heading}</h4>
       {data.people.length === 0 ? <p>{t.none}</p> : null}
-      {waiting.length > 1 ? <p role="note">{t.disagree}</p> : null}
-      {waiting.length > 1 && !trustee ? <ReadOut testId="succession-h7" lines={[hi.h7]} /> : null}
+      {disagreement ? <p role="note">{t.disagree}</p> : null}
       {trustee && data.viewer_had_a_part ? <p>{t.youHadAPart}</p> : null}
       <ul className="flex flex-col gap-3">
         {data.people.map((p) => {
           const act = (body: api.SuccessionAct) => api.postSuccessionAct(pariwarId, claimCaseId, p.succession_claim_id, body);
-          const others = waiting.filter((o) => o.succession_claim_id !== p.succession_claim_id);
+          const others = [...waiting, ...agreed].filter((o) => o.succession_claim_id !== p.succession_claim_id);
           const told = p.decision?.told_missing ?? null;
-          const isWaiting = p.status === 'recorded' && p.gives_way === null;
+          const isWaiting = p.status === 'recorded' && !gaveWay(p);
+          const spoken = spokenName(p.name, 'name');
           return (
             <li key={p.succession_claim_id} className="flex flex-col gap-2 rounded border p-3" data-testid={`succession-person-${p.succession_claim_id}`}>
               <p className="font-medium">
@@ -151,7 +171,7 @@ export function SuccessionSection({
               <p className="text-xs">
                 <ReadableText value={p.mobile} /> · <ReadableText value={p.address} />
               </p>
-              <p data-testid={`succession-status-${p.succession_claim_id}`}>{p.gives_way !== null ? t.givesWay.line(p.gives_way.basis) : t.status[p.status]}</p>
+              <p data-testid={`succession-status-${p.succession_claim_id}`}>{gaveWay(p) ? t.givesWay.line(p.gives_way!.basis) : t.status[p.status]}</p>
               {p.note !== null ? (
                 <p className="text-xs">
                   {en.note}: <ReadableText value={p.note} />
@@ -184,13 +204,28 @@ export function SuccessionSection({
                   <Paper key={paper.proof_id} pariwarId={pariwarId} claimCaseId={claimCaseId} paper={paper} n={i + 1} canOpen={trustee} />
                 ))}
               </ol>
-              {/* What the helpline says, and only once a trustee's answer stands. */}
-              {trustee ? null : p.status === 'declined' && valueOf(told) !== null ? (
-                <ReadOut testId={`succession-h5-${p.succession_claim_id}`} lines={[hi.h5(memberName, valueOf(told)!)]} />
+              {/* What the helpline says, and only once a trustee's answer stands. Each call opens by asking who is on the line. */}
+              {trustee || !callable ? null : p.status === 'declined' && valueOf(told) !== null ? (
+                <>
+                  <CallOpening testId={`succession-h5-opening-${p.succession_claim_id}`} name={spoken} />
+                  <ReadOut testId={`succession-h5-${p.succession_claim_id}`} lines={[hi.h5(memberName, valueOf(told)!)]} />
+                </>
               ) : p.status === 'authorised' ? (
-                <ReadOut testId={`succession-h6-${p.succession_claim_id}`} lines={[hi.h6(memberName)]} />
+                <>
+                  <CallOpening testId={`succession-h6-opening-${p.succession_claim_id}`} name={spoken} />
+                  <ReadOut testId={`succession-h6-${p.succession_claim_id}`} lines={[hi.h6(memberName, approved)]} />
+                </>
               ) : p.status === 'withdrawn' ? (
-                <ReadOut testId={`succession-h8-${p.succession_claim_id}`} lines={[hi.h8]} />
+                <>
+                  <CallOpening testId={`succession-h8-opening-${p.succession_claim_id}`} name={spoken} />
+                  <ReadOut testId={`succession-h8-${p.succession_claim_id}`} lines={[hi.h8]} />
+                </>
+              ) : null}
+              {!trustee && callable && disagreement && isWaiting ? (
+                <>
+                  <CallOpening testId={`succession-h7-opening-${p.succession_claim_id}`} name={spoken} />
+                  <ReadOut testId={`succession-h7-${p.succession_claim_id}`} lines={[hi.h7]} />
+                </>
               ) : null}
               {!trustee && isWaiting ? <AddPaper pariwarId={pariwarId} claimCaseId={claimCaseId} successionClaimId={p.succession_claim_id} onDone={onDone} /> : null}
               {!trustee && isWaiting && others.length > 0 ? (

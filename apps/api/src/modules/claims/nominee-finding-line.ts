@@ -6,15 +6,16 @@ import { claim, type ids } from '@twt/domain';
 
 import { underSavepoint } from './later-approval-warnings.js';
 
-export function toNomineeFindingLine(d: Pick<claim.EffectiveNomineeDeclaration, 'status' | 'liveFindingIds'>): NomineeFindingLine {
+export function toNomineeFindingLine(d: Pick<claim.EffectiveNomineeDeclaration, 'status' | 'liveFindingIds' | 'entries'>): NomineeFindingLine {
   if (d.liveFindingIds.length === 0) return 'none';
   switch (claim.payeeOfDeclaration(d.status)) {
     case 'nominees':
-      return 'other_nominee_paid';
+      // ⛔ "The other receives the whole amount" when TWO stand (the entry that replaced the person found was a different person): each has their share.
+      return d.entries.length === 1 ? 'other_nominee_paid' : 'found_two_paid';
     case 'authorised_person':
       return 'successor_paid';
     case 'nobody':
-      return 'nobody_left';
+      return d.status === 'empty' ? 'nobody_left' : 'not_settled';
   }
 }
 

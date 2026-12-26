@@ -13,13 +13,13 @@ import {
   type StandingNominee,
 } from '@twt/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 
 import { ApiError, postNomineeInvestigationAct, type NomineeInvestigationAct, type NomineeInvestigationAudience } from '../../api/client.js';
 import { nomineeInvestigationKey, successionKey, useNomineeInvestigation, useRefreshAfterNomineeAct } from '../../api/hooks.js';
 import { formatIst } from '../claim-verification/NomineeDeclarationPanel.js';
-import { ActForm, type ActField } from './ActForm.js';
-import { ReadOut, ReadableText, spokenName, valueOf } from './ReadOut.js';
+import { ActForm, DroppedRefusal, type ActField } from './ActForm.js';
+import { CallOpening, ReadOut, ReadableText, callState, spokenName, valueOf } from './ReadOut.js';
 import { SuccessionSection } from './SuccessionSection.js';
 import { dayWords, dayWordsHi } from './days.js';
 import { nomineeCallsHi as hi, nomineeFindingEn as t } from './i18n-en.js';
@@ -99,6 +99,8 @@ function Investigation({ inv, audience, shared }: { readonly inv: NomineeInvesti
   const { data, send, done, refresh } = shared;
   const reason = valueOf(inv.told_reason);
   const member = spokenName(data.member_name, 'member');
+  // ⛔ A call is made about a claim that is denied or closed.
+  const callable = callState(data.claim_state).open;
   return (
     <li className="flex flex-col gap-2 rounded border p-3" data-testid={`nominee-investigation-${inv.investigation_id}`}>
       <p className="font-medium">
@@ -154,6 +156,9 @@ function Investigation({ inv, audience, shared }: { readonly inv: NomineeInvesti
         const name = nameOr(p.name);
         const person = { investigation_id: inv.investigation_id, person_id: p.person_id };
         const helpline = audience === 'helpline' && inv.stands;
+        // ⭐ Told or ⛔ is the RECORD's word, ⛔ the review's: after three failed calls the days run and the person may still ring back.
+        const told = inv.steps.some((s) => s.step === 'nominee_told' && s.person_id === p.person_id);
+        const toTell = helpline && !told && callable && (p.review === 'not_told' || p.review === 'may_ask');
         return (
           <div key={p.person_id} className="flex flex-col gap-2 border-t pt-2" data-testid={`nominee-person-${p.person_id}`}>
             <p>
@@ -165,16 +170,18 @@ function Investigation({ inv, audience, shared }: { readonly inv: NomineeInvesti
                 {t.calls.number}: <ReadableText value={p.mobile} />
               </p>
             ) : null}
-            {helpline && p.review === 'not_told' ? (
+            {toTell ? (
               <>
                 <p className="font-medium">{t.calls.heading}</p>
-                <ReadOut testId="nominee-call-before" lines={[hi.before(spokenName(p.name, 'name'))]} />
-                <ReadOut testId="nominee-call-wrong-person" heading={t.calls.beforeNote} lines={[hi.wrongPerson]} />
+                <CallOpening testId="nominee-call" name={spokenName(p.name, 'name')} />
                 {reason === null ? (
                   <p role="alert">{t.calls.noReason}</p>
                 ) : (
                   <>
-                    <ReadOut testId="nominee-call-h1" lines={[hi.h1(member, /[।.!?]$/.test(reason.trim()) ? reason.trim() : `${reason.trim()}।`, dayWordsHi(data.review_ends_on_if_told_today))]} />
+                    <ReadOut
+                      testId="nominee-call-h1"
+                      lines={[hi.h1(member, /[।.!?]$/.test(reason.trim()) ? reason.trim() : `${reason.trim()}।`, dayWordsHi(p.ends_on ?? data.review_ends_on_if_told_today))]}
+                    />
                     <ActForm
                       testId="nominee-told"
                       legend={t.told.legend}
@@ -187,18 +194,20 @@ function Investigation({ inv, audience, shared }: { readonly inv: NomineeInvesti
                     />
                   </>
                 )}
-                <ActForm
-                  testId="nominee-not-reached"
-                  legend={t.notReached.legend}
-                  intro={t.notReached.intro}
-                  submit={t.notReached.submit}
-                  refusals={t.refusal}
-                  fields={[...t.notReached.dates.map((label, i): ActField => ({ name: `d${i}`, kind: 'date', label })), optionalNote]}
-                  run={(v, id) => send({ act: 'not-reached', body: { step_id: id('step'), ...person, failed_call_dates: [v.d0!, v.d1!, v.d2!], ...withNote(v) } })}
-                  onDone={(r) => done(t.notReached.done, r)}
-                  onRefused={refresh}
-                />
               </>
+            ) : null}
+            {helpline && p.review === 'not_told' ? (
+              <ActForm
+                testId="nominee-not-reached"
+                legend={t.notReached.legend}
+                intro={t.notReached.intro}
+                submit={t.notReached.submit}
+                refusals={t.refusal}
+                fields={[...t.notReached.dates.map((label, i): ActField => ({ name: `d${i}`, kind: 'date', label })), optionalNote]}
+                run={(v, id) => send({ act: 'not-reached', body: { step_id: id('step'), ...person, failed_call_dates: [v.d0!, v.d1!, v.d2!], ...withNote(v) } })}
+                onDone={(r) => done(t.notReached.done, r)}
+                onRefused={refresh}
+              />
             ) : null}
             {helpline && p.review === 'may_ask' ? (
               <ActForm
@@ -212,8 +221,19 @@ function Investigation({ inv, audience, shared }: { readonly inv: NomineeInvesti
                 onRefused={refresh}
               />
             ) : null}
-            {audience === 'helpline' && p.review === 'upheld' ? <ReadOut testId="nominee-call-h3" lines={[hi.before(spokenName(p.name, 'name')), hi.h3]} /> : null}
-            {audience === 'helpline' && p.review === 'set_aside' ? <ReadOut testId="nominee-call-h4" lines={[hi.before(spokenName(p.name, 'name')), hi.h4]} /> : null}
+            {/* ⛔ H3 for a person the finding ⛔ longer names (it was released since their review was decided). */}
+            {helpline && callable && p.review === 'upheld' ? (
+              <>
+                <CallOpening testId="nominee-call-h3-opening" name={spokenName(p.name, 'name')} />
+                <ReadOut testId="nominee-call-h3" lines={[hi.h3]} />
+              </>
+            ) : null}
+            {audience === 'helpline' && callable && p.review === 'set_aside' ? (
+              <>
+                <CallOpening testId="nominee-call-h4-opening" name={spokenName(p.name, 'name')} />
+                <ReadOut testId="nominee-call-h4" lines={[hi.h4]} />
+              </>
+            ) : null}
             {p.can_review ? (
               <ActForm
                 testId="nominee-review"
@@ -239,8 +259,20 @@ function Investigation({ inv, audience, shared }: { readonly inv: NomineeInvesti
 }
 
 function OpenPanel({ pariwarId, claimCaseId, audience, onDone }: { pariwarId: string; claimCaseId: string; audience: NomineeInvestigationAudience; onDone: (words: string) => void }): ReactElement {
+  const qc = useQueryClient();
   const read = useNomineeInvestigation(pariwarId, claimCaseId, audience, true);
   const refresh = useRefreshAfterNomineeAct(pariwarId, claimCaseId);
+  // ⭐ Leaving the panel — closed, or the page moved on — FORGETS the decrypted names, numbers and notes: a reopen is a fresh, audited look.
+  // Only what ⛔ other open panel is showing, and after this one has let go of it. Declared AFTER the reads, so its cleanup runs after theirs.
+  useEffect(
+    () => () => {
+      queueMicrotask(() => {
+        qc.removeQueries({ queryKey: nomineeInvestigationKey(pariwarId, claimCaseId), type: 'inactive' });
+        qc.removeQueries({ queryKey: successionKey(pariwarId, claimCaseId), type: 'inactive' });
+      });
+    },
+    [qc, pariwarId, claimCaseId],
+  );
   if (read.isLoading) return <p role="status">{t.loading}</p>;
   const forbidden = read.error instanceof ApiError && read.error.status === 403;
   if (read.data === undefined) return <p role="alert">{forbidden ? t.forbidden : t.loadError}</p>;
@@ -286,15 +318,28 @@ function OpenPanel({ pariwarId, claimCaseId, audience, onDone }: { pariwarId: st
           ))}
         </ul>
       </section>
-      {audience === 'helpline' && data.may_tell_the_other ? (
+      {audience === 'helpline' && data.may_tell_the_other && callState(data.claim_state).open ? (
         <section className="flex flex-col gap-2" data-testid="nominee-call-other">
           <h4 className="font-semibold">{t.calls.toOther}</h4>
-          <ReadOut testId="nominee-call-h2" lines={[hi.before(spokenName(left[0]?.name ?? null, 'name')), hi.h2(spokenName(data.member_name, 'member'))]} />
+          {left[0]?.mobile != null ? (
+            <p data-testid="nominee-call-other-number">
+              {t.calls.number}: <ReadableText value={left[0].mobile} />
+            </p>
+          ) : null}
+          <CallOpening testId="nominee-call-h2-opening" name={spokenName(left[0]?.name ?? null, 'name')} />
+          <ReadOut testId="nominee-call-h2" lines={[hi.h2(spokenName(data.member_name, 'member'), callState(data.claim_state).approved)]} />
           <ReadOut testId="nominee-call-h2a" heading={t.calls.ifAsked} lines={[hi.h2a]} />
         </section>
       ) : null}
       {audience !== 'console' && (data.nobody_left || data.declaration_status === 'succession') ? (
-        <SuccessionSection pariwarId={pariwarId} claimCaseId={claimCaseId} audience={audience} memberName={spokenName(data.member_name, 'member')} onDone={onDone} />
+        <SuccessionSection
+          pariwarId={pariwarId}
+          claimCaseId={claimCaseId}
+          audience={audience}
+          memberName={spokenName(data.member_name, 'member')}
+          claimState={data.claim_state}
+          onDone={onDone}
+        />
       ) : null}
     </div>
   );
@@ -314,8 +359,11 @@ export function NomineeFindingPanel({
   readonly rowLabel?: string;
   readonly onToggle?: (open: boolean) => void;
 }): ReactElement {
-  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  // A refusal whose form went away with the reload that followed it: the words are kept, so the act is ⛔ silently lost.
+  const [refused, setRefused] = useState<string | null>(null);
+  const succeeded = useRef(0);
+  const sink = useMemo(() => ({ drop: setRefused, stamp: () => succeeded.current }), []);
   // An OBJECT: a second result in the same words is still a NEW result, and takes the focus again.
   const [done, setDone] = useState<{ readonly words: string } | null>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -331,12 +379,8 @@ export function NomineeFindingPanel({
         aria-expanded={open}
         aria-label={rowLabel === undefined ? undefined : `${label}: ${rowLabel}`}
         onClick={() => {
-          if (open) {
-            // ⭐ Closing FORGETS the decrypted names, numbers and notes; a reopen is a fresh, audited look.
-            qc.removeQueries({ queryKey: nomineeInvestigationKey(pariwarId, claimCaseId) });
-            qc.removeQueries({ queryKey: successionKey(pariwarId, claimCaseId) });
-            setDone(null);
-          }
+          if (open) setDone(null);
+          setRefused(null);
           setOpen(!open);
           onToggle?.(!open);
         }}
@@ -345,7 +389,25 @@ export function NomineeFindingPanel({
         {label}
       </button>
       <p className="text-xs">{t.audited}</p>
-      {open ? <OpenPanel pariwarId={pariwarId} claimCaseId={claimCaseId} audience={audience} onDone={(words) => setDone({ words })} /> : null}
+      {open ? (
+        <DroppedRefusal.Provider value={sink}>
+          <OpenPanel
+            pariwarId={pariwarId}
+            claimCaseId={claimCaseId}
+            audience={audience}
+            onDone={(words) => {
+              succeeded.current += 1;
+              setRefused(null);
+              setDone({ words });
+            }}
+          />
+        </DroppedRefusal.Provider>
+      ) : null}
+      {open && refused !== null ? (
+        <p role="alert" className="text-sm text-status-fail-fg" data-testid="nominee-finding-refused">
+          {refused}
+        </p>
+      ) : null}
       <p role="status" tabIndex={-1} ref={statusRef} className="text-sm" data-testid="nominee-finding-status">
         {done?.words ?? ''}
       </p>

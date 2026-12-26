@@ -137,6 +137,8 @@ export const StandingNominee = z
     nominee_version_id: Id,
     declared_rank: z.union([z.literal(1), z.literal(2)]),
     name: ReadableErasable,
+    /** The number to call them on — sent ⛔ only to the helpline, and only when they are now to be told the whole amount is theirs. */
+    mobile: ReadableErasable.nullable(),
     /** A finding that stands names them. */
     found: z.boolean(),
     /** Investigations whose finding nobody has told them apart from yet (the claim waits). */
@@ -223,7 +225,7 @@ export type NomineeInvestigationResponse = z.output<typeof NomineeInvestigationR
 
 // ── The work-lists (N8) ─────────────────────────────────────────────────────────────────────────────
 
-export const NomineeWorkKind = z.enum(['decide', 'identify', 'tell', 'review', 'find_successor', 'authorise']);
+export const NomineeWorkKind = z.enum(['decide', 'identify', 'tell', 'review', 'find_successor', 'authorise', 'authorised']);
 export type NomineeWorkKind = z.output<typeof NomineeWorkKind>;
 export const NomineeWorkItem = z
   .object({
@@ -234,6 +236,8 @@ export const NomineeWorkItem = z
     since: Instant,
     /** The viewer had a part, so somebody else must act. The row stays listed: the claim still waits. */
     not_yours: z.boolean(),
+    /** A trustee's row shown to somebody who is ⛔ a Trustee Panel member of this Pariwar (they may see that it waits, ⛔ do it). */
+    not_panel: z.boolean(),
   })
   .strict();
 export type NomineeWorkItem = z.output<typeof NomineeWorkItem>;
@@ -294,11 +298,12 @@ export const SuccessionPersonView = z
     mobile: ReadableErasable,
     address: ReadableErasable,
     relationship: NomineeRelationship,
-    note: ReadableErasable.nullable(),
+    /** The helpline's own note: `withheld` from everybody but a Trustee Panel member (AC9, *"Notes go only to those who decide"*). */
+    note: DeciderNote.nullable(),
     recorded_by_display: z.string(),
     recorded_at: Instant,
     gives_way: z
-      .object({ to_succession_claim_id: Id, basis: z.enum(['agrees', 'court_paper']), note: ReadableErasable, by_display: z.string(), at: Instant })
+      .object({ to_succession_claim_id: Id, basis: z.enum(['agrees', 'court_paper']), note: DeciderNote, by_display: z.string(), at: Instant })
       .strict()
       .nullable(),
     decision: z

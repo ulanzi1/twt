@@ -123,6 +123,24 @@ BEGIN
          OR NEW.declaration_token IS DISTINCT FROM OLD.declaration_token) THEN
       RAISE EXCEPTION 'claim_succession_claims: a decision is never edited (Story 6.22c DL8)' USING ERRCODE = 'integrity_constraint_violation';
     END IF;
+    -- "Gives way" is written, re-pointed or cleared ⛔ only while the person still waits; a scrub replaces its note, ⛔ clears or invents it.
+    IF NOT (OLD.status = 'recorded' AND NEW.status = 'recorded')
+       AND (NEW.yields_to_id IS DISTINCT FROM OLD.yields_to_id
+         OR NEW.yield_basis IS DISTINCT FROM OLD.yield_basis
+         OR (NEW.yield_note_ciphertext IS NULL) IS DISTINCT FROM (OLD.yield_note_ciphertext IS NULL)
+         OR NEW.yielded_by_actor_id IS DISTINCT FROM OLD.yielded_by_actor_id
+         OR NEW.yielded_by_display IS DISTINCT FROM OLD.yielded_by_display
+         OR NEW.yielded_at IS DISTINCT FROM OLD.yielded_at) THEN
+      RAISE EXCEPTION 'claim_succession_claims: who gave way is never edited after an answer (Story 6.22c DL8)' USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    -- A taking-back is written ONCE, by the move from authorised to withdrawn.
+    IF NOT (OLD.status = 'authorised' AND NEW.status = 'withdrawn')
+       AND (NEW.withdrawn_by_actor_id IS DISTINCT FROM OLD.withdrawn_by_actor_id
+         OR NEW.withdrawn_by_display IS DISTINCT FROM OLD.withdrawn_by_display
+         OR NEW.withdrawn_at IS DISTINCT FROM OLD.withdrawn_at
+         OR (NEW.withdrawal_note_ciphertext IS NULL) IS DISTINCT FROM (OLD.withdrawal_note_ciphertext IS NULL)) THEN
+      RAISE EXCEPTION 'claim_succession_claims: a taking-back is never edited (Story 6.22c DL8)' USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
     IF OLD.voided_at IS NOT NULL AND NEW.voided_at IS DISTINCT FROM OLD.voided_at THEN
       RAISE EXCEPTION 'claim_succession_claims: a voided authorisation stays void (Story 6.22c DL8)' USING ERRCODE = 'integrity_constraint_violation';
     END IF;

@@ -77,6 +77,13 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the succession routes (live DB)',
     expect(new Set(urls).size).toBe(2);
     expect(h.audits('admin_claim.succession_paper_read', w)).toHaveLength(2);
     expect((await h.get(op, `${url(w)}/papers/${String(page.people[0]!.papers[0]!.proof_id)}`)).statusCode).toBe(403);
+    // ⛔ The key alone: a derived `super_admin` may see that a paper exists, and ⛔ open it (AC9).
+    const reader = await h.staff(w, ['super_admin']);
+    const refusedPaper = await h.get(reader, `${url(w)}/papers/${String(page.people[0]!.papers[0]!.proof_id)}`);
+    expect([refusedPaper.statusCode, errCode(refusedPaper)]).toEqual([403, 'succession.not_trustee']);
+    expect(h.audits('admin_claim.succession_paper_read', w)).toHaveLength(2);
+    // The refused upload above left its line.
+    expect(h.audits('admin_claim.succession_paper_rejected', w).map((e) => (e.context as Json).reason)).toContain('unsupported_media_type');
 
     // Who may say yes: ⛔ without a step-up, ⛔ the trustee who decided the review, ⛔ a derived super_admin.
     expect((await act(other, w, sid, 'authorise')).statusCode).toBe(403);
@@ -150,8 +157,45 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the succession routes (live DB)',
     expect(seen.people.find((p) => p.succession_claim_id === a)).toMatchObject({ status: 'declined', decision: { note: { state: 'withheld' }, told_missing: { state: 'readable', value: 'ZZ-WHAT-WAS-MISSING' } } });
     expect(JSON.stringify(seen)).not.toContain('ZZ-DECISION-NOTE');
     expect((await list(other, w)).people.find((p) => p.succession_claim_id === a)).toMatchObject({ decision: { note: { state: 'readable', value: 'ZZ-DECISION-NOTE' } } });
+    // AC9 — the helpline's own notes go only to those who decide, too.
+    expect(seen.people.find((p) => p.succession_claim_id === b)).toMatchObject({ gives_way: { note: { state: 'withheld' } } });
+    expect(JSON.stringify(seen)).not.toContain('ZZ-GIVES-WAY');
     // Declined ⇒ the same person may come again with more papers.
     expect((await record(op, w)).statusCode).toBe(201);
+  });
+
+  it('⭐ another Pariwar’s staff reach ⛔ nothing on any succession route', async () => {
+    const w = await h.world(1);
+    const mine = await people(w);
+    await h.foundAndUpheld(w, mine);
+    const sid = randomUUID();
+    expect((await record(mine.op, w, { succession_claim_id: sid })).statusCode).toBe(201);
+    expect((await upload(mine.op, w, sid)).statusCode).toBe(201);
+    const proof = (await h.td.pool.query<{ p: string }>('SELECT proof_id::text AS p FROM claim_succession_proofs WHERE claim_case_id = $1', [w.claimCaseId])).rows[0]!.p;
+
+    const elsewhere = await h.world(1);
+    const op = await h.staff(elsewhere, ['helpline_operator']);
+    const trustee = await h.staff(elsewhere, ['trustee_panel']);
+    await h.stepUp(trustee, h.CONTEXTS.succession);
+    // Their OWN Pariwar's path naming this claim, and this Pariwar's path itself.
+    const theirPath = `/api/v1/p/${elsewhere.pariwarId}/admin/claims/${w.claimCaseId}/succession`;
+    const tries = [
+      await h.get(op, theirPath),
+      await h.get(op, url(w)),
+      await h.post(op, theirPath, { succession_claim_id: randomUUID(), ...RELATIVE, not_a_person_found: true }),
+      await h.post(op, `${theirPath}/${sid}/gives-way`, { to_succession_claim_id: sid, basis: 'agrees', note: 'n' }),
+      await h.get(trustee, `${theirPath}/papers/${proof}`),
+      await h.post(trustee, `${theirPath}/${sid}/authorise`, { note: 'n' }),
+      await h.post(trustee, `${theirPath}/${sid}/decline`, { note: 'n', told_missing: 'n' }),
+      await h.post(trustee, `${theirPath}/${sid}/withdraw`, { note: 'n' }),
+    ];
+    for (const res of tries) {
+      expect(res.statusCode, res.body).toBeGreaterThanOrEqual(403);
+      expect(res.statusCode, res.body).toBeLessThanOrEqual(409);
+      expect(res.body).not.toContain(RELATIVE.name);
+    }
+    const rows = (await h.td.pool.query<{ s: string }>('SELECT status AS s FROM claim_succession_claims WHERE claim_case_id = $1', [w.claimCaseId])).rows;
+    expect(rows).toEqual([{ s: 'recorded' }]);
   });
 
   it('a District Admin can neither record nor decide; a paper refused leaves ⛔ object behind', async () => {

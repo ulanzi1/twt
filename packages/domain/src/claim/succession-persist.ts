@@ -125,6 +125,31 @@ const resultOf = (row: Pick<ClaimSuccessionClaimRow, 'successionClaimId'>, statu
   replayed,
 });
 
+/** Still to be answered, or the person agreed to NOW (`agreed` is the accessor's, so a yes the nominees' change voided is ⛔ counted). */
+const isStillStanding = (p: ClaimSuccessionClaimRow, agreed: string | null): boolean =>
+  p.status === 'recorded' || (agreed !== null && p.successionClaimId === agreed);
+
+/** Whom `p` gave way to, while that person still stands; else `undefined`. */
+function givenWayTo(people: readonly ClaimSuccessionClaimRow[], p: ClaimSuccessionClaimRow, agreed: string | null): ClaimSuccessionClaimRow | undefined {
+  const to = people.find((x) => x.successionClaimId === p.yieldsToId);
+  return to && isStillStanding(to, agreed) ? to : undefined;
+}
+
+/** Would `from`, following who gave way to whom, arrive at `target`? */
+function leadsTo(people: readonly ClaimSuccessionClaimRow[], from: ClaimSuccessionClaimRow, target: ClaimSuccessionClaimRow, agreed: string | null): boolean {
+  const seen = new Set<string>();
+  for (let at = givenWayTo(people, from, agreed); at && !seen.has(at.successionClaimId); at = givenWayTo(people, at, agreed)) {
+    if (at === target) return true;
+    seen.add(at.successionClaimId);
+  }
+  return false;
+}
+
+/** ⭐ AC15 — an act on a person who has since been answered is ⛔ replayed as if it still stood. */
+function assertStillRecorded(act: Act, person: ClaimSuccessionClaimRow): void {
+  if (person.status !== 'recorded') throw act.refuse('not_waiting', 'this person was answered since');
+}
+
 // ── Recording a person, their papers, and giving way (the helpline) ─────────────────────────────────
 
 export interface RecordSuccessionClaimInput extends ActInput {
@@ -144,6 +169,8 @@ export async function recordSuccessionClaim(client: pg.PoolClient, input: Record
   const same = act.people.find((p) => sameId(p.successionClaimId, input.successionClaimId));
   if (same) {
     if (!sameId(same.recordedByActorId, input.actorId) || same.relationship !== input.relationship) throw act.refuse('id_conflict', 'that id is already used');
+    // ⭐ AC15 — a replay answers ⛔ only while the record is still in the state this act produced.
+    assertStillRecorded(act, same);
     return resultOf(same, same.status, true);
   }
   if (!input.confirmedNotAPersonFound) throw act.refuse('not_confirmed', 'say that this is not a person found to have taken part');
@@ -192,6 +219,7 @@ export async function addSuccessionProof(client: pg.PoolClient, input: AddSucces
     if (!sameId(same.successionClaimId, person.successionClaimId) || !sameId(same.uploadedByActorId, input.actorId)) {
       throw act.refuse('id_conflict', 'that id is already used');
     }
+    assertStillRecorded(act, person);
     return { proofId: same.proofId, replayed: true };
   }
   assertInWindow(act);
@@ -231,13 +259,25 @@ export async function recordSuccessionYield(client: pg.PoolClient, input: Record
   const person = personOf(act, input.successionClaimId);
   const other = personOf(act, input.yieldsToId);
   if (person.yieldsToId === other.successionClaimId && person.yieldBasis === input.basis && sameId(person.yieldedByActorId, input.actorId)) {
+    assertStillRecorded(act, person);
     return resultOf(person, person.status, true);
   }
   assertInWindow(act);
-  const waiting = (p: ClaimSuccessionClaimRow) => p.status === 'recorded' || (p.status === 'authorised' && p.voidedAt === null);
+  const { successionClaimId: agreed } = await getEffectiveNomineeDeclaration(act.db, input.pariwarId, act.claim.claimCaseId);
+  const waiting = (p: ClaimSuccessionClaimRow) => isStillStanding(p, agreed);
   if (person.status !== 'recorded' || !waiting(other) || person === other) throw act.refuse('not_waiting', 'both people must still be waiting');
-  const before = act.people.find((p) => p.successionClaimId === person.yieldsToId);
-  if (before && waiting(before)) throw act.refuse('already_gave_way', 'this person already gave way');
+  // ⛔ An earlier agreement that names somebody no longer standing, or who has since given way themselves, is ⛔ in the way.
+  const before = givenWayTo(act.people, person, agreed);
+  if (before && givenWayTo(act.people, before, agreed) === undefined) throw act.refuse('already_gave_way', 'this person already gave way');
+  // ⛔ No circle of people each giving way to the next: whoever was agreed to would have given way. A court's paper DECIDES it, so it replaces
+  // the other's agreement, which breaks the circle.
+  if (leadsTo(act.people, other, person, agreed)) {
+    if (input.basis !== 'court_paper') throw act.refuse('already_gave_way', 'the other person already gave way to this one');
+    await act.db
+      .update(claimSuccessionClaims)
+      .set({ yieldsToId: null, yieldBasis: null, yieldNoteCiphertext: null, yieldedByActorId: null, yieldedByDisplay: null, yieldedAt: null })
+      .where(eq(claimSuccessionClaims.successionClaimId, other.successionClaimId));
+  }
   await act.db
     .update(claimSuccessionClaims)
     .set({
@@ -311,6 +351,9 @@ export async function authoriseSuccession(client: pg.PoolClient, input: DecideSu
     case undefined:
       break;
   }
+  // ⭐ A person who agreed that ANOTHER be paid, and that other still waits, is ⛔ paid.
+  const gaveWayTo = act.people.find((p) => p.successionClaimId === person.yieldsToId);
+  if (gaveWayTo && isStillStanding(gaveWayTo, declaration.successionClaimId)) throw act.refuse('already_gave_way', 'this person gave way');
   if (await haveRelativesDisagreed(act.db, input.pariwarId, act.claim.claimCaseId, person.successionClaimId)) {
     throw act.refuse('relatives_disagree', 'more than one relative has come forward');
   }

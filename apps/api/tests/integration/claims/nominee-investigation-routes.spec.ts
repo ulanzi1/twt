@@ -170,13 +170,20 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the nominee investigation routes 
     const helpline = await h.view(op, w, '/helpline');
     expect(helpline.investigations[0]).toMatchObject({ told_reason: { state: 'readable', value: 'ZZ-TOLD-REASON' }, people: [{ mobile: { state: 'readable', value: MOBILES[0] } }] });
     expect(helpline).toMatchObject({ may_tell_the_other: true, nobody_left: false, wait: null });
+    // ⭐ H2 — the number of the nominee who is now to be told, and nobody else's in the standing list.
+    expect(helpline.standing.map((x) => [x.found, x.mobile])).toEqual([[true, null], [false, { state: 'readable', value: MOBILES[1] }]]);
     const page = await h.view(trustee, w, '/trustee');
     expect(page.investigations[0]!.steps[1]!.note).toEqual({ state: 'readable', value: 'ZZ-FINDING-NOTE' });
     expect(page.investigations[0]!.people[0]!.mobile).toBeNull();
+    // AC9 — the trustee's page under the key alone (a derived `super_admin`) shows ⛔ a note.
+    const sa = await h.staff(w, ['super_admin']);
+    const saPage = await h.view(sa, w, '/trustee');
+    expect(saPage.investigations[0]!.steps.filter((s) => s.note !== null).map((s) => s.note!.state)).toEqual(['withheld', 'withheld', 'withheld']);
+    expect(JSON.stringify(saPage)).not.toMatch(/ZZ-(RAISE|FINDING|REVIEW)-NOTE/);
 
     const events = (await h.td.pool.query<{ p: string }>('SELECT payload::text AS p FROM events_log WHERE stream_id = $1', [w.claimCaseId])).rows.map((r) => r.p).join('\n');
     const audits = JSON.stringify(h.td.auditSink.events);
-    for (const secret of ['ZZ-RAISE-NOTE', 'ZZ-FINDING-NOTE', 'ZZ-REVIEW-NOTE', 'ZZ-TOLD-REASON', NAMES[0], MOBILES[0].slice(3)]) {
+    for (const secret of ['ZZ-RAISE-NOTE', 'ZZ-FINDING-NOTE', 'ZZ-REVIEW-NOTE', 'ZZ-TOLD-REASON', NAMES[0], MOBILES[0].slice(3), MOBILES[1].slice(3)]) {
       expect(events, secret).not.toContain(secret);
       expect(audits, secret).not.toContain(secret);
     }
@@ -199,8 +206,9 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the nominee investigation routes 
     // A page has a limit: a smaller one says that something was left out, and a bad one is refused.
     const workUrl = `/api/v1/p/${w.pariwarId}/admin/nominee-work`;
     expect((await h.raise(op, w, 2)).statusCode).toBe(201);
-    expect((await h.get(da, `${workUrl}?limit=1`)).json()).toMatchObject({ items: [{ kind: 'decide' }], truncated: true });
-    expect((await h.get(da, workUrl)).json()).toMatchObject({ truncated: false });
+    // ⭐ Two doubts on ONE claim are one row: its panel holds both.
+    expect((await h.get(da, workUrl)).json()).toMatchObject({ items: [{ kind: 'decide' }], truncated: false });
+    expect(await kinds(da)).toEqual(['decide']);
     expect((await h.get(da, `${workUrl}?limit=0`)).statusCode).toBe(400);
     const second = (await h.view(da, w)).investigations.find((i) => i.raised_person_id === w.versions[1])!;
     await h.stepUp(da, h.CONTEXTS.finding);
@@ -209,6 +217,13 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the nominee investigation routes 
     await h.stepUp(da, h.CONTEXTS.finding);
     await h.find(da, w, investigationId);
     expect([await kinds(da), await kinds(op)]).toEqual([[], ['tell']]);
+    // A page has a limit: a smaller one says that something was left out. Somebody with two offices has two rows once a second doubt opens.
+    const both = await h.staff(w, ['helpline_operator', 'district_admin']);
+    expect((await h.raise(op, w, 2)).statusCode).toBe(201);
+    expect((await h.get(both, `${workUrl}?limit=1`)).json()).toMatchObject({ items: [{}], truncated: true });
+    const third = (await h.view(da, w)).investigations.find((i) => i.outcome === 'open')!;
+    await h.stepUp(da, h.CONTEXTS.finding);
+    expect((await h.find(da, w, third.investigation_id, { outcome: 'not_took_part', finding_id: undefined, told_reason: undefined })).statusCode).toBe(201);
     const person = { investigation_id: investigationId, person_id: w.versions[0] };
     await h.inv(op, w, 'told', person);
     await h.inv(op, w, 'review-asked', person);

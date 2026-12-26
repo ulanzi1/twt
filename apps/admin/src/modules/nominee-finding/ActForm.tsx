@@ -5,7 +5,7 @@
 // that says NOTHING about the outcome (a dropped answer, a 5xx) locks the form and offers ONE "check" that re-sends the SAME body.
 // ⛔ Pre-select nothing. ⛔ Keep what was typed once it is written.
 
-import { useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactElement, type ReactNode, createContext, useContext, useEffect, useMemo } from 'react';
 
 import { ApiError } from '../../api/client.js';
 import { newUuid } from '../../api/new-uuid.js';
@@ -36,6 +36,36 @@ export function actRefusalWords(err: unknown, table: Readonly<Record<string, str
   if (err.status === 403) return t.forbidden;
   if (err.status === 429) return t.form.tooMany;
   return t.form.notSaved;
+}
+
+/**
+ * Where a form that goes away with its refusal still on it hands the words. `stamp` counts the acts that have SUCCEEDED since the panel opened: a
+ * refusal older than a success is ⛔ handed back beside it. ⚠ The value must keep one identity for the panel's life.
+ */
+export interface RefusalSink {
+  readonly drop: (words: string) => void;
+  readonly stamp: () => number;
+}
+export const DroppedRefusal = createContext<RefusalSink | null>(null);
+
+/** The refusal on screen, remembered so that it survives the form being taken away by the reload that follows it. */
+export function useDroppedRefusal(): { readonly keep: (words: string | null) => void } {
+  const sink = useContext(DroppedRefusal);
+  const ref = useRef<{ words: string; at: number } | null>(null);
+  useEffect(
+    () => () => {
+      if (ref.current !== null && sink !== null && ref.current.at === sink.stamp()) sink.drop(ref.current.words);
+    },
+    [sink],
+  );
+  return useMemo(
+    () => ({
+      keep: (words: string | null) => {
+        ref.current = words === null ? null : { words, at: sink?.stamp() ?? 0 };
+      },
+    }),
+    [sink],
+  );
 }
 
 export function ActForm<R>({
@@ -71,6 +101,8 @@ export function ActForm<R>({
   const [incomplete, setIncomplete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // ⚠ A reload after a refusal can take the whole form away, words and all.
+  const refusal = useDroppedRefusal();
   const [unknown, setUnknown] = useState<Values | null>(null);
   const [pending, setPending] = useState<PendingWrite>(null);
   const idsRef = useRef(new Map<string, string>());
@@ -86,6 +118,7 @@ export function ActForm<R>({
   const send = async (sent: Values): Promise<void> => {
     setBusy(true);
     setError(null);
+    refusal.keep(null);
     try {
       const result = await run(sent, id);
       // Written: ⛔ a Tier-1 word stays in state, and the next act of this form is a NEW act.
@@ -103,8 +136,14 @@ export function ActForm<R>({
         setUnknown(sent);
         return;
       }
+      // ⭐ A CHECK answered "not now" (signed out, no access, too many tries) says nothing about the FIRST try: the form stays held.
+      if (unknown !== null && err instanceof ApiError && [401, 403, 429].includes(err.status)) {
+        setError(words);
+        return;
+      }
       setUnknown(null);
       setError(words);
+      refusal.keep(words);
       onRefused();
     } finally {
       setBusy(false);

@@ -676,7 +676,11 @@ export async function readCertificateRecipients(
   const roots = [...new Set(recordVersions.map((v) => chainRootOf(v, byId)))].sort();
   const claimantRoot =
     snapshot.contact.claimantNomineeVersionId === null ? null : chainRootOf(snapshot.contact.claimantNomineeVersionId as string, byId);
-  const withheld = withheldNomineeRoots(await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId));
+  const declaration = await getEffectiveNomineeDeclaration(db, pariwarId, claimCaseId);
+  const withheld = withheldNomineeRoots(declaration);
+  // ⭐ Story 6.22c (AC14) — a claimant block copied from a successor's record counts ⛔ only while that person's authorisation is live.
+  const successor = snapshot.contact.claimantSuccessionClaimId ?? null;
+  const claimantLapsed = successor !== null && successor !== declaration.successionClaimId;
   const people: CertificatePerson[] = roots.map((root, i) => {
     const head = chainHeadOf(root, versions);
     return {
@@ -689,7 +693,7 @@ export async function readCertificateRecipients(
       mobileSource: 'member_nominee' as const,
     };
   });
-  if (snapshot.contact.claimantNomineeVersionId === null) {
+  if (snapshot.contact.claimantNomineeVersionId === null && !claimantLapsed) {
     people.push({
       personKey: 'claimant',
       role: 'claimant',
@@ -701,7 +705,7 @@ export async function readCertificateRecipients(
     });
   }
   const reachable = people.filter((p) => p.role === 'claimant' || !withheld.has(p.personKey.slice('nominee:'.length)));
-  if (reachable.length === 0 && people.length > 0) return { cannotRemind: 'nominee_withheld', people: [], contactLocale: locale };
+  if (reachable.length === 0 && (people.length > 0 || claimantLapsed)) return { cannotRemind: 'nominee_withheld', people: [], contactLocale: locale };
   return { cannotRemind: null, people: reachable, contactLocale: locale };
 }
 

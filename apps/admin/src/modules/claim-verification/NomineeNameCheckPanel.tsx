@@ -288,7 +288,12 @@ export function NomineeNameCheckPanel(props: NomineeNameCheckPanelProps): React.
             // empty box they might read as a loading failure.
             <p className="text-sm text-slate-700" data-testid="name-check-no-nominees">
               {/* ⭐ Story 6.22c — after a finding an empty list is ⛔ "the member declared no nominees": they did, and nobody is left. */}
-              {data.must_say_no_account_of_found_person ? nomineeFindingEn.finalVote.nobody_left : t.nameCheck.noNominees}
+              {/* ⛔ "Nobody is left" while a nominee only waits to be identified or settled again. */}
+              {!data.must_say_no_account_of_found_person
+                ? t.nameCheck.noNominees
+                : data.declaration_status === 'empty' || data.declaration_status === 'succession'
+                  ? nomineeFindingEn.finalVote.nobody_left
+                  : nomineeFindingEn.finalVote.not_settled}
             </p>
           ) : (
             <ul className="space-y-3">

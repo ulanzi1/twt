@@ -19,7 +19,7 @@ vi.mock('../src/api/client.js', async () => ({
 }));
 const mocked = vi.mocked(api);
 const CLAIM = '22222222-2222-4222-8222-222222222222';
-const item = (over: Partial<NomineeWorkItem> = {}): NomineeWorkItem => ({ kind: 'decide', claim_case_id: CLAIM, claim_state: 'verifier_review', district: 'Patna', since: '2026-12-20T05:30:00.000Z', not_yours: false, ...over });
+const item = (over: Partial<NomineeWorkItem> = {}): NomineeWorkItem => ({ kind: 'decide', claim_case_id: CLAIM, claim_state: 'verifier_review', district: 'Patna', since: '2026-12-20T05:30:00.000Z', not_yours: false, not_panel: false, ...over });
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -32,6 +32,14 @@ describe('the nominee work-list', () => {
     expect(screen.getByText(t.work.truncated)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: new RegExp(t.work.openConsole) }));
     expect(navigate).toHaveBeenCalledWith({ to: '/p/$pariwarId/claims/$claimCaseId/verify', params: { pariwarId: 'p1', claimCaseId: CLAIM } });
+  });
+
+  it('a trustee\'s row shown to somebody who is ⛔ a panel member says so, ⛔ "you had a part"; the take-back row opens as a trustee\'s', async () => {
+    mocked.getNomineeWork.mockResolvedValue({ items: [item({ kind: 'authorised', not_yours: true, not_panel: true })], truncated: false });
+    renderWithClient(<NomineeWorkView pariwarId="p1" />);
+    expect(await screen.findByText(t.work.kinds.authorised)).toBeTruthy();
+    expect(screen.getByText(t.succession.refusal.not_trustee!)).toBeTruthy();
+    expect(screen.queryByText(t.work.notYours)).toBeNull();
   });
 
   it('⭐ a trustee and the helpline work IN the row, each through their own read; the row stays until its panel is closed', async () => {

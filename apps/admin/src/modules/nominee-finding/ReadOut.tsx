@@ -29,3 +29,19 @@ export function ReadOut({ testId, lines, heading }: { readonly testId: string; r
     </div>
   );
 }
+
+/** ⭐ *"Before every call"* — who is on the line, and the only words for anybody else. ⛔ Nothing about the claim is said first. */
+export function CallOpening({ name, testId }: { readonly name: string; readonly testId: string }): ReactElement {
+  return (
+    <>
+      <ReadOut testId={`${testId}-before`} lines={[nomineeCallsHi.before(name)]} />
+      <ReadOut testId={`${testId}-wrong-person`} heading={t.calls.beforeNote} lines={[nomineeCallsHi.wrongPerson]} />
+    </>
+  );
+}
+
+/** Whether a claim in `state` can still be talked about on a call, and whether it is already approved. */
+export const callState = (state: string): { readonly open: boolean; readonly approved: boolean } => ({
+  open: state !== 'denied' && state !== 'closed',
+  approved: state === 'approved' || state === 'settled',
+});

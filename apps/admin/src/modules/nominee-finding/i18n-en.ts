@@ -39,6 +39,10 @@ export const nomineeFindingEn = {
   finalVote: {
     none: null,
     other_nominee_paid: 'One nominee was found to have taken part in a fraud. The other nominee receives the whole amount.',
+    // The first sentence of the approved line, alone: two nominees are being paid, so the second sentence is ⛔ true.
+    found_two_paid: 'One nominee was found to have taken part in a fraud.',
+    // ⚠ NEW with the code review of 2026-12-26 — BigDev has ⛔ approved this line yet.
+    not_settled: 'A nominee was found to have taken part in a fraud. Who is to be paid is not settled yet.',
     nobody_left: 'No nominee is left who can be paid.',
     successor_paid: 'A trustee agreed to pay a person who proved succession.',
     unavailable: 'Whether a nominee was found to have taken part could not be read just now. Reload before approving.',
@@ -210,6 +214,8 @@ export const nomineeFindingEn = {
       review: 'Decide a nominee’s review',
       find_successor: 'No nominee is left: record a person who proves succession',
       authorise: 'Decide whether to pay a person who proves succession',
+      // The approved final-vote words, reused: the row where the yes can still be taken back.
+      authorised: 'A trustee agreed to pay a person who proved succession.',
     } satisfies Record<NomineeWorkKind, string>,
   },
   helpline: { heading: 'Nominees and fraud', intro: 'Raise a doubt about a nominee, record the calls, or record a person who proves succession.', needMember: 'Select the member and confirm the read-back first.', none: 'No claim names this member.' },
@@ -330,15 +336,16 @@ export const nomineeCallsHi = {
   wrongPerson: 'कोई बात नहीं, मैं बाद में फ़ोन करूँगा/करूँगी।',
   h1: (member: string, reason: string, date: string) =>
     `मैं स्वर्गीय ${member} जी के दावे के बारे में बात कर रहा/रही हूँ। इस दावे की जाँच हुई है। हमारे अधिकारियों ने तय किया है कि इस दावे में हुई धोखाधड़ी में आप शामिल थे। जाँच में यह पाया गया है: ${reason} इसलिए इस दावे की राशि आपको नहीं मिलेगी। अगर आप इससे सहमत नहीं हैं, तो आप एक बार इसकी समीक्षा माँग सकते हैं। एक ट्रस्टी, जो इस जाँच में शामिल नहीं थे, इसे दोबारा देखेंगे। इसके लिए आपको ${date} तक इसी हेल्पलाइन पर बताना होगा। आप चाहें तो अभी भी बता सकते हैं।`,
-  h2: (member: string) =>
-    `मैं स्वर्गीय ${member} जी के दावे के बारे में बात कर रहा/रही हूँ। अब इस दावे की पूरी राशि आपको दी जानी है। इसके लिए दोनों बैंक खाते आपके ही नाम के होने चाहिए, इसमें हम आपकी मदद करेंगे। दावा अभी मंज़ूर नहीं हुआ है, उसके बाकी चरण पूरे होने हैं।`,
+  /** ⭐ `approved` — the claim is already approved or settled: the last sentence is then ⛔ true and is ⛔ read (`-648`, dated line 2026-12-26). */
+  h2: (member: string, approved = false) =>
+    `मैं स्वर्गीय ${member} जी के दावे के बारे में बात कर रहा/रही हूँ। अब इस दावे की पूरी राशि आपको दी जानी है। इसके लिए दोनों बैंक खाते आपके ही नाम के होने चाहिए, इसमें हम आपकी मदद करेंगे।${approved ? '' : ' दावा अभी मंज़ूर नहीं हुआ है, उसके बाकी चरण पूरे होने हैं।'}`,
   h2a: 'इसका कारण हम नहीं बता सकते।',
   h3: 'आपने समीक्षा माँगी थी। एक ट्रस्टी ने इसे दोबारा देखा है। निर्णय वही रहेगा: इस दावे की राशि आपको नहीं मिलेगी। इसकी अब और समीक्षा नहीं होगी।',
   h4: 'आपने समीक्षा माँगी थी। एक ट्रस्टी ने इसे दोबारा देखा है और पहले का निर्णय हटा दिया है। आप फिर से इस दावे के नॉमिनी हैं। ज़रूरत होने पर आपको नया कोड भेजा जाएगा। आपको जो परेशानी हुई, उसका हमें खेद है।',
   h5: (member: string, missing: string) =>
     `स्वर्गीय ${member} जी के दावे के लिए आपने जो काग़ज़ दिए थे, उन्हें एक ट्रस्टी ने देखा है। इन काग़ज़ों पर अभी मंज़ूरी नहीं मिली है। इसकी वजह यह है: ${missing} आप और काग़ज़ देकर दोबारा कह सकते हैं।`,
-  h6: (member: string) =>
-    `स्वर्गीय ${member} जी के दावे के लिए एक ट्रस्टी ने आपको भुगतान की मंज़ूरी दी है। दोनों बैंक खाते आपके ही नाम के होने चाहिए। दावे के बाकी चरण अभी पूरे होने हैं, और तब तक यह मंज़ूरी वापस भी ली जा सकती है।`,
+  h6: (member: string, approved = false) =>
+    `स्वर्गीय ${member} जी के दावे के लिए एक ट्रस्टी ने आपको भुगतान की मंज़ूरी दी है। दोनों बैंक खाते आपके ही नाम के होने चाहिए।${approved ? '' : ' दावे के बाकी चरण अभी पूरे होने हैं, और तब तक यह मंज़ूरी वापस भी ली जा सकती है।'}`,
   h7: 'इस दावे के लिए एक से ज़्यादा रिश्तेदारों ने हमसे कहा है। राशि एक ही व्यक्ति को दी जा सकती है। जब तक आप सब सहमत नहीं होते, या अदालत का काग़ज़ नहीं आता, तब तक यह दावा रुका रहेगा।',
   h8: 'आपको भुगतान की जो मंज़ूरी दी गई थी, वह वापस ले ली गई है। आप और काग़ज़ देकर दोबारा कह सकते हैं।',
 } as const;

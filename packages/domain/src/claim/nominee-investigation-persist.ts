@@ -34,7 +34,7 @@ import {
   NomineeInvestigationRefusedError,
 } from './errors.js';
 import type { ClaimEventActor } from './events.js';
-import { getEffectiveNomineeDeclaration } from './nominee-effective.js';
+import { getEffectiveNomineeDeclaration, type StandingNominee } from './nominee-effective.js';
 import { closingHandoverOn } from './nominee-handover.js';
 import {
   type FoundPerson,
@@ -310,14 +310,25 @@ export async function recordNomineeFinding(client: pg.PoolClient, input: RecordN
   }
 
   // The finding names the version that stands NOW — the one a correction since the raise produced, if any (AC2 (iii)).
-  const declaration = await getEffectiveNomineeDeclaration(act.db, input.pariwarId, own.claimCaseId);
-  const standing = declaration.standing.find((p) => sameId(p.rootVersionId, inv.raisedRootVersionId));
+  // ⭐ It is judged on the doubt's OWN claim, or — where that claim can ⛔ no longer say the person stands (denied, then corrected; or they
+  // stand only on the newer filing) — on the claim the District Admin is acting on. ⛔ A doubt must never be decidable only as "did not".
+  let on = own;
+  let standing: StandingNominee | undefined;
+  for (const candidate of own.claimCaseId === act.claim.claimCaseId ? [own] : [own, act.claim]) {
+    const declaration = await getEffectiveNomineeDeclaration(act.db, input.pariwarId, candidate.claimCaseId);
+    if (declaration.status === 'undetermined' || declaration.status === 'unversioned') continue;
+    standing = declaration.standing.find((p) => sameId(p.rootVersionId, inv.raisedRootVersionId));
+    if (standing) {
+      on = candidate;
+      break;
+    }
+  }
   let moved: readonly ClaimId[];
   const nomineeVersionId = standing?.versionId ?? inv.raisedVersionId;
   try {
     // ⭐ DL9 — if the filing code goes to this person today, the step-up it opened and every unused code end in THIS transaction.
     const recorded = await closingHandoverOn(client, input.pariwarId, act.claim.deceasedMemberId, inv.raisedRootVersionId, () => recordNomineeDisqualificationFinding(client, {
-      claimCaseId: own.claimCaseId,
+      claimCaseId: on.claimCaseId,
       pariwarId: input.pariwarId,
       findingId: input.findingId,
       nomineeVersionId,
@@ -335,7 +346,8 @@ export async function recordNomineeFinding(client: pg.PoolClient, input: RecordN
   }
   await insertStep(act, input, {
     investigationId: inv.investigationId,
-    claimCaseId: inv.claimCaseId,
+    // ⚠ The claim the FINDING is on: the step's foreign key names the finding's row by (finding, claim, kind).
+    claimCaseId: on.claimCaseId,
     step,
     nomineeVersionId,
     rootVersionId: inv.raisedRootVersionId,
@@ -343,7 +355,7 @@ export async function recordNomineeFinding(client: pg.PoolClient, input: RecordN
     noteCiphertext: input.noteCiphertext,
     toldReasonCiphertext: input.toldReasonCiphertext,
   });
-  return resultOf(inv, input.stepId, step, inv.raisedRootVersionId, input.findingId, moved, false);
+  return { ...resultOf(inv, input.stepId, step, inv.raisedRootVersionId, input.findingId, moved, false), recordedOnClaimCaseId: on.claimCaseId };
 }
 
 /** EXHAUSTIVE — a new reason of the finding writer does ⛔ compile until it has an answer here (⛔ a 500). */
@@ -461,7 +473,12 @@ async function recordCallStep(
 export async function recordNomineeTold(client: pg.PoolClient, input: CallStepInput): Promise<NomineeStepResult> {
   const act = await openAct(client, input);
   const inv = investigationOf(act, input.investigationId);
-  const replay = replayOf(act, input, (s) => s.step === 'nominee_told' && sameId(s.investigationId, inv.investigationId) && sameId(s.rootVersionId, input.rootVersionId));
+  const replay = replayOf(
+    act,
+    input,
+    (s) => s.step === 'nominee_told' && sameId(s.investigationId, inv.investigationId) && sameId(s.rootVersionId, input.rootVersionId),
+    (_s, i) => i.live,
+  );
   if (replay) return replay;
   assertActsOpen(act, ownClaimOf(act, inv));
   const person = foundPersonOf(act, inv, input.rootVersionId);
@@ -484,6 +501,7 @@ export async function recordNomineeNotReached(client: pg.PoolClient, input: Reco
     act,
     input,
     (s) => s.step === 'nominee_not_reached' && sameId(s.investigationId, inv.investigationId) && sameId(s.rootVersionId, input.rootVersionId),
+    (_s, i) => i.live,
   );
   if (replay) return replay;
   assertActsOpen(act, ownClaimOf(act, inv));
@@ -514,7 +532,10 @@ export async function recordNomineeReviewAsked(client: pg.PoolClient, input: Cal
     (s, i) => i.people.find((p) => p.rootVersionId === s.rootVersionId)?.review === 'asked',
   );
   if (replay) return replay;
-  assertActsOpen(act, ownClaimOf(act, inv));
+  // ⭐ The days run by the clock, whatever the claims do: with every claim of the death denied or closed the person may STILL ask, inside their
+  // days (`-649` Q3 (a)). ⛔ Only a committed claim refuses. The review is DECIDED once a claim is open again (DL16 (1)).
+  const stateRefusal = nomineeActStateRefusal(ownClaimOf(act, inv), act.all);
+  if (stateRefusal === 'claim_committed') throw act.refuse(stateRefusal, 'the claim is committed');
   const person = foundPersonOf(act, inv, input.rootVersionId);
   switch (person.review) {
     case 'may_ask':
@@ -554,7 +575,13 @@ export async function decideNomineeReview(client: pg.PoolClient, input: DecideNo
     throw act.refuse('reviewer_had_a_part', 'the person who raised or decided it cannot review it');
   }
   const step = input.decision === 'upheld' ? ('review_upheld' as const) : ('review_set_aside' as const);
-  const replay = replayOf(act, input, (s) => s.step === step && sameId(s.investigationId, inv.investigationId) && sameId(s.rootVersionId, input.rootVersionId));
+  const replay = replayOf(
+    act,
+    input,
+    (s) => s.step === step && sameId(s.investigationId, inv.investigationId) && sameId(s.rootVersionId, input.rootVersionId),
+    // ⭐ AC15 — an "upheld" answered again after the whole finding was released is ⛔ the state that act produced.
+    (s, i) => s.step === 'review_set_aside' || i.live,
+  );
   if (replay) return replay;
   assertActsOpen(act, ownClaimOf(act, inv));
   const person = inv.people.find((p) => sameId(p.rootVersionId, input.rootVersionId));

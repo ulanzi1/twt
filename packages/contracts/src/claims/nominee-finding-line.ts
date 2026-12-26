@@ -4,5 +4,6 @@
 import { z } from 'zod';
 
 /** `unavailable` ⛔ "no finding": the read failed. */
-export const NomineeFindingLine = z.enum(['none', 'other_nominee_paid', 'nobody_left', 'successor_paid', 'unavailable']);
+/** `not_settled` ⛔ `nobody_left`: a finding stands and who is paid waits for a District Admin (a nominee to identify, or to settle again). */
+export const NomineeFindingLine = z.enum(['none', 'other_nominee_paid', 'found_two_paid', 'not_settled', 'nobody_left', 'successor_paid', 'unavailable']);
 export type NomineeFindingLine = z.output<typeof NomineeFindingLine>;

@@ -4,7 +4,7 @@ baseline_commit: e34e308eb
 
 # Story 11b.23: The nominee's name shows on both drive lists `[CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 11b.23 at e34e308eb (= origin/main), worktree
@@ -173,12 +173,12 @@ No predicate that gates a member's access to a benefit is added or changed. Whic
 
 Reviewed `e705b7e3e..73c0e964f` on 2026-12-26. Both list handlers use the writer's field class and preserve the existing guards, per-field failure handling and audit hook. The two focused unit suites passed 20 tests and the five affected API integration suites passed 113 on a fresh PostgreSQL 16 database. The review relied on the recorded browser and emulator observations for AC 9.
 
-- [ ] [Review][Patch] **11b.23-CR-P1 · Medium · AC 6** — Detect direct reads through indexed accounts and literal property access. The scan missed both `decryptKycField(accounts[0]!.accountHolderNameCiphertext, p, enc)` and `decryptKycField(row['accountHolderNameCiphertext'], p, enc)` in review tests. It can also count quoted examples as calls. Add controls for these forms and check that each list's holder-name call is detected. The member detail calls alone can satisfy the current file check. [apps/api/tests/unit/nominee-bank-field-class-fence.test.ts:48–51,80–104]
-- [ ] [Review][Patch] **11b.23-CR-P2 · Medium · AC 3** — Confirm the second holder exists before relying on its absence from the lists. Assert that the public detail response returns both names in rank order. Writing the first name twice still passes the current checks. [apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts:120–142]
-- [ ] [Review][Patch] **11b.23-CR-P3 · Medium · AC 2 and 4** — Add readable Closed and Verified drives alongside the Live control and assert their names on both lists. Both Closed rows currently expect null. Suppressing all non-Live names on the members' list passes. [apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts:158–183]
-- [ ] [Review][Patch] **11b.23-CR-P4 · Low · AC 4** — Verify that the corrupt fixture contains a bank row with the deliberately corrupt value. Skipping its insert produces the same result as the no-details case and passes both checks. Use the claim IDs returned by `seedDrives` to distinguish the two cases. [apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts:158–169,185–200]
-- [ ] [Review][Patch] **11b.23-CR-P5 · Low · AC 7** — Exercise both decrypt helpers in the invalid-row guard tests. Give each malformed row a nominee ciphertext and assert that neither helper ran. The current row defaults to a null nominee and the guard test checks only the KYC mock. [apps/api/tests/unit/member-drive-list-handler.test.ts:191–218]
-- [ ] [Review][Patch] **11b.23-CR-P6 · Low · AC 8** — Correct the remaining description of both names as KYC fields in the member handler and unit test. Document the fixture's two failure flags, which can create a bank row even when the name is omitted, and qualify the “never encryptKycField” statement. [apps/api/src/modules/member-pool/handlers.ts:318, apps/api/tests/unit/member-drive-list-handler.test.ts:11,199, apps/api/tests/integration/public-pages/_fixture.ts:6,56–80]
+- [x] [Review][Patch] **11b.23-CR-P1 · Medium · AC 6** — Detect direct reads through indexed accounts and literal property access. The scan missed both `decryptKycField(accounts[0]!.accountHolderNameCiphertext, p, enc)` and `decryptKycField(row['accountHolderNameCiphertext'], p, enc)` in review tests. It can also count quoted examples as calls. Add controls for these forms and check that each list's holder-name call is detected. The member detail calls alone can satisfy the current file check. [apps/api/tests/unit/nominee-bank-field-class-fence.test.ts:48–51,80–104]
+- [x] [Review][Patch] **11b.23-CR-P2 · Medium · AC 3** — Confirm the second holder exists before relying on its absence from the lists. Assert that the public detail response returns both names in rank order. Writing the first name twice still passes the current checks. [apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts:120–142]
+- [x] [Review][Patch] **11b.23-CR-P3 · Medium · AC 2 and 4** — Add readable Closed and Verified drives alongside the Live control and assert their names on both lists. Both Closed rows currently expect null. Suppressing all non-Live names on the members' list passes. [apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts:158–183]
+- [x] [Review][Patch] **11b.23-CR-P4 · Low · AC 4** — Verify that the corrupt fixture contains a bank row with the deliberately corrupt value. Skipping its insert produces the same result as the no-details case and passes both checks. Use the claim IDs returned by `seedDrives` to distinguish the two cases. [apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts:158–169,185–200]
+- [x] [Review][Patch] **11b.23-CR-P5 · Low · AC 7** — Exercise both decrypt helpers in the invalid-row guard tests. Give each malformed row a nominee ciphertext and assert that neither helper ran. The current row defaults to a null nominee and the guard test checks only the KYC mock. [apps/api/tests/unit/member-drive-list-handler.test.ts:191–218]
+- [x] [Review][Patch] **11b.23-CR-P6 · Low · AC 8** — Correct the remaining description of both names as KYC fields in the member handler and unit test. Document the fixture's two failure flags, which can create a bank row even when the name is omitted, and qualify the “never encryptKycField” statement. [apps/api/src/modules/member-pool/handlers.ts:318, apps/api/tests/unit/member-drive-list-handler.test.ts:11,199, apps/api/tests/integration/public-pages/_fixture.ts:6,56–80]
 - [x] [Review][Defer] **11b.23-CR-W1 · Medium** — An uppercase Pariwar UUID gives the first holder's name on the public list and null on the public detail route. The detail reader uses the raw URL value. AC 7 limits detail-handler edits to comments. [apps/api/src/modules/public-pages/handlers.ts:1116–1119] — deferred, pre-existing
 
 **Additional review checks.** A temporary Vitest transform applied the three changes described in P2–P4 together. All 12 tests in `nominee-name-on-drive-lists.spec.ts` and all 7 in `member-drive-list-handler.test.ts` still passed. Separate probes confirmed P1 and W1 and verified the two distinct names on the unchanged detail route with a lowercase ID. No transform was saved in the repository.
@@ -323,7 +323,35 @@ Not run against a mutant, so not called proven: the corrupt-value, no-bank-detai
 - All root gates of `scripts/ci-local.sh` green, and `a11y-axe` (1 passed). `crypto-check` first showed exit 137: a clean-up command of this
   session had killed it. Run again, it passed.
 
+**Review follow-ups P1-P6** (2026-12-26, `d9db53db1`; own PostgreSQL 16.16 container, removed afterwards).
+
+| | Broken on purpose | Legs that went RED |
+|---|---|---|
+| P1 | each list's value passed through a plain variable | the new per-list control, for both lists |
+| P1 | the fence without its `row['x']` and `x!` reading | the literal-key and non-null plants |
+| P2 | the real route given the first name twice | the public single-drive control (both names, in rank order) |
+| P3 | names shown on Live rows only, on both lists | the Closed and Verified legs, on both lists |
+| P4 | the corrupt row's insert skipped; then, alone, the wrong-class row's | the "really three cases" control, each time |
+| P5 | the nominee decrypt, then the KYC decrypt, moved above the row guard | both malformed-row tests, each time |
+
+The old regex, run on the two forms P1 names, found neither, and it counted a quoted example as a call.
+
+Checks on `d9db53db1`: API suite with a live database, two halves on separate fresh databases: 2,327 + 2,417 = **4,744 passed**, 2 skipped, no failure (13 more
+than the build's run: the 13 tests added here). `turbo run lint typecheck`: 42 of 42. The root gates of `scripts/ci-local.sh`: green.
+The other packages' tests, the live-database suites outside the API and `a11y-axe` were
+**not re-run**: nothing outside `apps/api` changed. No new browser or emulator pass: no runtime code changed.
+
 ### Completion Notes List
+
+- ✅ Resolved review finding [Medium]: **P1** - the fence now parses the TypeScript instead of matching text (this replaces Task 3.2's `stripComments`), so an
+  indexed account and a literal key are caught and a quoted example is not a call. Each list's own holder-name call must be seen. Limits, in its
+  header: a plain variable, a computed key, or an argument that is itself an expression still escapes it.
+- ✅ Resolved review finding [Medium]: **P2** - the public single-drive route must return both names, in rank order.
+- ✅ Resolved review finding [Medium]: **P3** - readable Live, Closed and Verified rows are asserted on both lists, with their status.
+- ✅ Resolved review finding [Low]: **P4** - the stored values are read back by claim id. The wrong-class row had the same gap and is checked too.
+- ✅ Resolved review finding [Low]: **P5** - both malformed rows carry both ciphertexts, and neither helper may run.
+- ✅ Resolved review finding [Low]: **P6** - the member handler's and unit test's wording, and the fixture's three options.
+- **11b.23-CR-W1 stays deferred** (`deferred-work.md`); not touched.
 
 - **The fix is two calls.** Both lists now use `decryptNomineeBankField`. The `catch` blocks, log lines, `.trim() || null`, concurrency, SQL and
   contracts are as they were.
@@ -369,3 +397,4 @@ Not run against a mutant, so not called proven: the corrupt-value, no-bank-detai
 | 2026-12-26 | 1.1 | Validated in a fresh context, by reading; no test run. Audit-chain growth stated (AC 7, "What will look different"); AC 5 allows the one wrong-class value AC 4(b) needs, through a named fixture option; fence matches by name ending and scans three source roots; Task 1.5 lists the AC 4(b) legs as expected red, and the controls; two more false comments (`member-drive-detail.spec.ts:55`, `sahyog-shared.json`); browser-pass seed named; AC 3 names the response fields |
 | 2026-12-26 | 1.2 | Built via `bmad-dev-story`: all tasks done, status review. Both lists read the name with the writer's class; fixtures, a live test through the real route, a fence, comments and records. Three mutants red. Seen in a browser and on the emulator |
 | 2026-12-26 | 1.3 | Code review of `e705b7e3e..73c0e964f`. BigDev chose option 2. P1–P6 remain open and W1 is deferred. Story and sprint moved from review to in-progress. No implementation changes. |
+| 2026-12-26 | 1.4 | Addressed code review findings - 6 items resolved (P1-P6), each new check seen to fail when what it guards is broken. Tests and comments only; no runtime change. W1 stays deferred. Status in-progress -> review |

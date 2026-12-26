@@ -26,7 +26,7 @@
 
 **In an emergency change, the app records at least two names as having attested it, but it never asks those people.** The person making the change picks the names, and may pick their own. The app checks only that each person named is allowed to attest. A colleague's name can go on a permanent record without that colleague knowing.
 
-*Example.* Today's amount is ₹310. One evening a Pariwar Admin makes an emergency change to ₹400, starting at once. They type the code sent to them, write a reason, and tick their own name and Kalpana Bharti's. It is saved. Every drive opened from then on asks each member for ₹400. The permanent record shows Kalpana Bharti as attesting it. She was not asked and was not told.
+*Example.* Today's amount is ₹310. One evening a Pariwar Admin makes an emergency change to ₹400, starting at once. They type the code sent to them, write a reason, and tick their own name and another trustee's. It is saved. Every drive opened from then on asks each member for ₹400. The permanent record shows that trustee as attesting it. The trustee was not asked and was not told.
 
 ---
 
@@ -88,7 +88,7 @@ Drives that are already open keep their old amount in both cases.
 # How much to trust this note
 
 - **Earlier versions of this question:** in August 2026 a note asked who may attest an emergency change. One option was that they must be different from the person making it; you did not take it. It was raised again the same day, in a second note, and not answered. That second note is why option C is here. Neither note asked whether the named people must agree. The first note said that they are not asked, but as a remark, not as a question.
-- **Corrected in this note:** nothing since it was first written.
+- **Corrected in this note:** only the example, before sending: it named a real trustee, and now says "another trustee".
 - **Still uncertain:** (1) the app can prove that two accounts acted, not that two people did, so each trustee must keep their own login; (2) the Trust Deed is a draft that has not been signed, so what it says about the Board shows the intention and is not yet binding; (3) your 25 December ruling lets **one** trustee alone make an exception for a lapsed member's family. Our reading here is stricter on purpose: there a grieving family was waiting, here nobody is.
 
 ---

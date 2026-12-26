@@ -17428,3 +17428,23 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
 - **3.17a-CR2-W2 — `renewConfirm` loses the receipt to a stream race.** A `MemberStreamConcurrencyError` (a writer that does not take the intake key, e.g. moderation) rolls the insert back and answers 500; the same `tr` again recovers. The joining Confirm retries three times and keeps the receipt (3.17a AC6). Older than 3.17a. Owner: BigDev. **Trigger:** as W1.
 - **3.17a-CR2-W3 — Home and the status screen can disagree for up to an hour.** Home re-reads the fee and renewal statuses on focus and foreground (3.17a); the status screen's validity read keeps the global 1 h `staleTime`, so after a nightly run it can still say "Active" beside Home's lapsed card, or the reverse. Owner: BigDev. **Trigger:** before the first fee-required flip.
 - **3.17a-CR2-W4 — the headline of a never-paid member in grace who is also in a restoration lock-in.** `deriveHeadlineState` answers "Pending onboarding" above "You are in the renewal grace window."; a member who has paid reads "Expired — you can renew". Unreachable while the restoration-discipline flag is off. Owner: BigDev. **Trigger:** enabling that flag in any Pariwar.
+
+
+## Deferred from: code review of 7-12-pool-open-close-and-settle-producers.md (2026-12-26)
+
+- **7.12-CR1-W1 — High: an invented reconciliation member case is actionable.** `reconciliation-review-read.ts:903` defaults to open
+  after checking the pool only; `postReject` accepts that result without proving the member belongs to a real case. The new derived
+  prerequisite only fills reason/date, so direct actions can bypass the tail/statement prerequisite or name an unrelated member.
+  Present at baseline `6d443ca4a`; family 12 REAL GAP, deferred as pre-existing, not downgraded. Owner: BigDev. **Trigger:** the next
+  change to reconciliation review actions, before staff use the new derived cases. Validate case existence and ownership in the
+  mutation transaction; keep reversal available for an actual confirmation.
+- **7.12-CR1-W2 — Medium: review cases beyond an unordered 500-cycle scan cannot be reached.**
+  `reconciliation-review-read.ts:256` has `LIMIT 500` without continuation. The truncation flag warns but cannot retrieve the omitted
+  cycles. Present at baseline; DL5's indefinite closed drives make continued accumulation explicit. Owner: BigDev. **Trigger:** the
+  next queue pagination change or before a Pariwar approaches 500 reconciling cycles. Retain global case priority when paging/filtering.
+- **7.12-CR1-W3 — Medium: a delayed close shifts the matcher's final eligible deposit date.** `matcher-reads.ts:393` uses
+  `alert.closed.occurred_at`, the recording time. `closeCycleAlert` validates but does not persist the Day-15 `closeAt`; a sweep delayed
+  across an Indian midnight admits that later date. Both the recording-time tradeoff and the reader source predate 7.12; Story 8.14
+  explicitly accepted that tradeoff, and 7.12 AC9 uses the stored event clock. Neither decision is reopened. Owner: BigDev.
+  **Trigger:** the close-deadline persistence/reader correction. Preserve recording time and use a separate authoritative business
+  deadline for payment eligibility. Source-verified during review; no new delayed-sweep reproduction was run.

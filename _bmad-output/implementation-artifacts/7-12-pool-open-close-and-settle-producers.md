@@ -4,7 +4,7 @@ baseline_commit: 492dbdba7
 
 # Story 7.12: Pools open, close and settle in production `[SUBSTRATE / CORRECTIVE]`
 
-Status: review
+Status: in-progress
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 7-12 at a4e6ae200 (= origin/main), worktree
@@ -227,6 +227,93 @@ nothing -> after it, pool and alert are `settled`. It also reads the drive throu
   - [x] 7.2 `deferred-work.md`, dated lines, nothing deleted: 11b.4 (13) (its trigger has fired); 8.14's `alert.settled` item (closed by this story); the 8.9-tail item on "no deposit after the window" (the staff half is built, the member half is not); the untested operator / trustee actor branch (still not triggered: the actor is `system`).
   - [x] 7.3 `sprint-status.yaml`: the row, `AI-11b-2`, and the rows BigDev approves.
 - [x] **Task 8 - Full checks**: `pnpm turbo lint test typecheck`, then `ci:local` on :5433, before opening a PR.
+
+### Review Findings
+
+Code review round 1, 2026-12-26 — full diff `6d443ca4a..5a23c5990` (66 files, +4,402 / -274), after the rebase.
+Blind Hunter, Edge Case Hunter and Acceptance Auditor all completed. Findings are deduplicated and verified against callers;
+**0 decision-needed, 5 patch, 3 defer, 0 dismissed**. No implementation patch has been applied. DL1-DL12 stay answered; no Panel question.
+
+**Disposition (BigDev, 2026-12-26): option 2 — leave as action items.** P1-P5 remain unchecked; no implementation fixes were
+authorized or applied. W1-W3 remain recorded as pre-existing deferrals. Story and sprint row move from `review` to `in-progress`.
+
+- [ ] [Review][Patch] **7.12-CR1-P1 — High: serialize settlement with payment decisions.**
+  [`packages/domain/src/alert/settle.ts:92`](../../packages/domain/src/alert/settle.ts#L92). AC5 / DL4(d), invariant families 1 and 2.
+  Readiness is computed once, then the ready pools are settled. The alert-row lock serializes settlers, but
+  `appendConfirmationReversed` writes `events_log` without that lock. A reversal can commit after the payment read and BEFORE
+  `pool.settled`; the final alert append retries its stream version without recomputing readiness. **Reproduced on two real :5433
+  connections**: a real spawn/open/attest/confirm/close cycle, a qualifying statement-read, then payment snapshot -> reversal
+  committed as alert-stream version 7 -> settle resumed and emitted `alert.settled` as version 8. Result: `poolsSettled: 1`,
+  `alertSettled: true`, all waiting counts zero. This is a reversal BEFORE settlement, so DL12's later-reversal rule does not cover it.
+  Share serialization with payment decision writers and re-read readiness under that protection; add the two-connection regression.
+- [ ] [Review][Patch] **7.12-CR1-P2 — High: enforce one UTR owner at confirmation commit.**
+  [`apps/jobs/src/matcher/matcher-worker.ts:323`](../../apps/jobs/src/matcher/matcher-worker.ts#L323). AC4 / DL11, invariant family 2.
+  `confirmedUtrs` is a Phase-1 snapshot. The durable claim remains per member and entry (:350), and the later pre-read checks only
+  that member. Two overlapping runs can select different first members when the second snapshot includes a newly attested,
+  earlier-sorting event. **Reproduced with two real `runReconciliationMatch` workers on :5433**: hold the older run at blob fetch,
+  attest another member whose event sorts first, finish the newer run, then release the older run. Each returned `confirmed: 1`;
+  the alert contained two live confirmations for distinct members with UTR `123456789012`. Stream version retries do not enforce
+  ownership. Lock the cycle/UTR (or otherwise serialize the relevant writers), re-read the live owner in the confirmation's own
+  transaction, and test this interleaving, including the manual confirmation path.
+- [ ] [Review][Patch] **7.12-CR1-P3 — Medium: suppress pending and mismatch messages when the delivery job runs after close.**
+  [`apps/jobs/src/matcher/matcher-worker.ts:496`](../../apps/jobs/src/matcher/matcher-worker.ts#L496) and
+  [`apps/jobs/src/scheduler/contribution-notify-triggers.ts:1630`](../../apps/jobs/src/scheduler/contribution-notify-triggers.ts#L1630).
+  AC4 / DL9, invariant families 1 and 2. These guards control enqueueing using an earlier state. `runContributionNotifyChild`
+  (:853, pending kinds) and `runContributionMismatchNotify` (:1809) never re-read lifecycle state before fan-out. A job queued while
+  live and delayed or retried until after close still sends the forbidden check/retry or mismatch message and unavailable recovery
+  link. The matcher can also enqueue after close using its pre-fetch `ctx.alertLive`. Add a delivery-time live-state guard and
+  delayed/retried-job coverage. Confirmed notifications remain permitted after close.
+- [ ] [Review][Patch] **7.12-CR1-P4 — Medium: recheck the settled-pool guard inside the matcher verdict transaction.**
+  [`apps/jobs/src/matcher/matcher-worker.ts:328`](../../apps/jobs/src/matcher/matcher-worker.ts#L328). AC4, invariant family 1.
+  The only settled-pool check uses the pool state read in Phase 1, before blob IO and separate per-verdict transactions. A closed
+  pool can settle while the run is paused; the resumed worker still appends a new verdict. A concrete eligible path is a standing
+  rejected attestation plus an earlier qualifying statement-read: a fresh statement can let a paused matcher confirm that rejected
+  member, while the settle read independently treats the standing rejection as resolved. The writer itself has no terminal-state
+  guard. Re-read pool state in the append transaction under serialization shared with settlement; do not append a matcher verdict
+  once settled. Add a paused-run/settlement regression. This is separate from P1's incorrect readiness: here settlement can be
+  correct, but the in-flight matcher mutates an already final pool afterward.
+- [ ] [Review][Patch] **7.12-CR1-P5 — Low: document when the new cross-tenant scan must be reconsidered.**
+  [`apps/jobs/src/scheduler/closed-cycles.ts:11`](../../apps/jobs/src/scheduler/closed-cycles.ts#L11). Invariant family 9.
+  The header explains the deliberate BYPASSRLS service scan, but lacks the checklist's explicit DELIBERATE block and re-examination
+  trigger. Record its rationale and the change in worker/tenant authorization topology that would require revisiting it. No new
+  runtime gate or package is needed.
+- [x] [Review][Defer] **7.12-CR1-W1 — High: an invented member case is actionable.**
+  [`packages/domain/src/reconciliation/reconciliation-review-read.ts:903`](../../packages/domain/src/reconciliation/reconciliation-review-read.ts#L903)
+  — deferred, pre-existing. Family 12 REAL GAP. The detail read establishes that the pool exists, but an arbitrary supplied member
+  with no matching case still gets `status: open`; `postReject` accepts it. The new derived-case predicate at :930 only fills the
+  reason/date and does not deny action when its prerequisites fail. A direct action can therefore reject before the tail/statement
+  prerequisites, or name an unrelated member. The permissive default and handler already exist at the baseline. Owner: BigDev;
+  trigger: the next change to reconciliation review actions, before staff use the new derived cases. Validate case existence and
+  pool/member ownership inside the mutation transaction, retaining the intentional ability to reverse a real confirmation.
+- [x] [Review][Defer] **7.12-CR1-W2 — Medium: the review queue can omit closed cycles permanently.**
+  [`packages/domain/src/reconciliation/reconciliation-review-read.ts:256`](../../packages/domain/src/reconciliation/reconciliation-review-read.ts#L256)
+  — deferred, pre-existing. Its unordered `LIMIT 500` cycle scan has no continuation; `truncated` discloses the cap but cannot reach
+  omitted cycles. Closed cycles can already accumulate at the baseline; DL5 makes that indefinite waiting explicit. The new matcher
+  and settle sweeps page this population, but the staff queue still cannot. Owner: BigDev; trigger: the next queue pagination change
+  or before a Pariwar approaches 500 reconciling cycles. Page/filter the underlying cycles without losing global case priority.
+- [x] [Review][Defer] **7.12-CR1-W3 — Medium: a delayed close uses the recording day as the matching deadline.**
+  [`packages/domain/src/reconciliation/matcher-reads.ts:393`](../../packages/domain/src/reconciliation/matcher-reads.ts#L393)
+  — deferred, pre-existing. The window ends on `alert.closed.occurred_at`, which is transaction time, while `closeCycleAlert` checks
+  but does not persist the supplied hard Day-15 `closeAt`. A sweep delayed across an Indian midnight can admit a deposit dated after
+  the intended deadline. This timestamp choice and the window source predate this diff; Story 8.14 explicitly accepted the recording
+  timestamp tradeoff, and 7.12 AC9 explicitly uses that stored event clock. This finding does not reopen either decision. Owner:
+  BigDev; trigger: the close-deadline persistence/reader correction. Preserve recording time and separately use the authoritative
+  business deadline for payment eligibility.
+
+**Validation run by this reviewer (2026-12-26):** jobs orchestration/reminder unit suites, 254/254; domain matcher/payment-resolution/
+matcher-invariant unit suites, 61/61; focused domain live suites on :5433, 57/57 (`settle-cycle`, `cycle-lifecycle`,
+`cycle-lifecycle-concurrency`, `statement-pool`, `review-queue-read`). No full CI rerun was performed during review. The two additional
+race reproductions above exercise real writers/workers; fixture rows are cleaned. P3/P4/P5 and W1-W3 are source-verified, not newly
+reproduced here. Green existing tests do not close P1/P2.
+
+**Touched invariant-family verdicts:** 1 REAL GAP P1/P3/P4; 2 REAL GAP P1/P2/P3; 3 covered by `statement-pool.spec.ts` cross-Pariwar
+negative plus explicit scoped lifecycle queries and server-owned system attribution; 4 covered by strict lifecycle/statement-read
+payload construction; 6 covered by the existing real-producer `pool-lifecycle-live.test.ts` reader/date/district assertions; 7 covered
+by one-row-per-pool counts and set-based payment folds, with the pre-existing review-cycle scan limitation W2 disclosed; 8 covered by
+server-controlled attribution for the new system producers in their caller transactions (existing privileged review audit behavior
+unchanged); 9 REAL GAP P5; 10 covered by the built-not-landed roster record and disclosed test limits; 11 covered by the story's member
+meaning sentence plus the existing late-confirmation/skip end-to-end assertion; 12 REAL GAP W1 (pre-existing, deferred at High severity).
+Untouched families skipped. References to existing tests in this verdict are source inspections unless listed in the validation run above.
 
 ## Dev Notes
 
@@ -492,3 +579,4 @@ byte-identical. Conflicts: the decision log, the ledger and `friction-budget.md`
 | 2026-12-26 | v1.2 | DL1-DL12 answered, all as recommended (`2026-12-26-652`); three rows minted; Tasks 0.2 and 0.3 done. |
 | 2026-12-26 | v2.0 | Tasks 1-7 built via `bmad-dev-story 7-12`; rebased onto `9b45ca74b`. Task 8 open: the full `ci:local` has not finished. |
 | 2026-12-26 | v2.1 | Task 8 done; row in-progress -> review. Rebased onto `6d443ca4a` (SHA map above). Two gaps the full run found are fixed: the 14.6 writers fence and the friction-budget disposition. Not pushed; no code review yet. |
+| 2026-12-26 | v2.2 | Code review round 1: 0 decisions, 5 patches left as action items by BigDev option 2, 3 pre-existing deferrals, 0 dismissed. P1-P5 remain unchecked; 0 implementation fixes. 372 focused tests passed; the settlement/reversal and duplicate-UTR races reproduced against PostgreSQL. Story and sprint row review -> in-progress. Records only; not pushed. |

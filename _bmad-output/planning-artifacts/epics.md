@@ -8271,6 +8271,32 @@ So that the list says who the money goes to, as the Trustee Panel ruled it shoul
 
 **FRs:** ⛔ none amended. **Decisions:** none new; [`2026-09-07-205`](../../.decision-log.md#decision-2026-09-07-205) cl.1, cl.3–5, cl.9 · [`2026-09-07-206`](../../.decision-log.md#decision-2026-09-07-206) cl.2 · [`2026-09-13-215`](../../.decision-log.md#decision-2026-09-13-215).
 
+### Story 11b.24: A Stale Settings Change Is Refused, and Every Stored Audit Id Is Real `[CORRECTIVE]`
+
+> **SECTIONED 2026-12-27 (Story 11b.24 Task 6.6).** The row came from the Epic 11b retrospective (action **AI-11b-3**); this section is here so a `sprint-planning` run cannot drop it. The full text is in the story file.
+
+As **a trustee or administrator who changes a Pariwar's settings**,
+I want my change refused when someone has changed the same setting since I opened the page, and every recorded change to lead to its audit line,
+So that nobody's decision is replaced without a warning and any change can be traced.
+
+**Depends on:** ⛔ nothing blocking. Rows `7-20` and `7-21` come after it.
+
+**Acceptance Criteria:**
+
+**Given** a page opened before the last change to the contribution amount (standard or emergency) or to the bank masking setting
+**When** the person saves
+**Then** the change is refused with a clear message, and nothing is added or replaced
+**And** the same request sent again with the same key returns the first answer, not a second change
+
+**Given** a change to the masking setting or the directory switch
+**When** its row is read
+**Then** the stored audit id is the id of that change's own audit line
+**And** if the commit fails, the audit log says the change was rolled back
+
+**And** the directory switch is never refused because a page is old
+
+**FRs:** ⛔ none amended. **Decisions:** [`2026-12-26-668`](../../.decision-log.md#decision-2026-12-26-668) · [`2026-09-05-201`](../../.decision-log.md#decision-2026-09-05-201) cl.1–6.
+
 ---
 
 ## Epic 12: Module Marketplace

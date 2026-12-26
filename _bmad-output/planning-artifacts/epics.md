@@ -5344,23 +5344,41 @@ So that members are only ever asked for an amount the Trust chose.
 **When** a person who may set the amount sets the first one
 **Then** it can start at once: the 90 days apply to changes, not to the first amount
 
-### Story 7.21: Two Trustees Decide the Amount, and Members May Be Asked by a Poll `[GOVERNANCE]`
+### Story 7.21: Two Trustees Decide the Contribution Amount `[GOVERNANCE]`
 
-> Added 2026-12-26 by BigDev (`2026-12-26-670` item 5). **WAITS for the Panel's rulings on two notes of 2026-12-26:** the second approval and the member poll (both sent, neither ruled yet). The criteria below are BigDev's proposal and are to be amended to the rulings before the story is written. Reuse Story 10.15's polls; its rule that a poll binds nothing stands unless the Panel says otherwise.
+> Added 2026-12-26 by BigDev (`2026-12-26-670` item 5, narrowed by `2026-12-26-671`). **WAITS for the Panel's ruling** on the note *"should a second person approve a change to the contribution amount?"* (Q1, Q2; sent). The criteria are our suggestion and are to be amended to the ruling before the story is written.
 
-As a member who is asked to contribute,
-I want to be asked which amount I prefer and to see what others chose,
-So that the trustees decide the amount knowing what members think.
+As a trustee,
+I want a second trustee to approve every change to the contribution amount,
+So that no one person decides alone what every member is asked to pay.
 
 **Acceptance Criteria (as proposed):**
 
-**Given** a first amount or a later change
-**When** the Pariwar Admin runs a poll with four choices
-**Then** each member votes once, and after voting sees the share of each choice and the number of votes so far, never who voted for what
+**Given** a first amount or a change
+**When** one trustee enters it and a different trustee approves it
+**Then** it is set, and until then the old amount stays; the record names the two people who acted
 
-**Given** a finished poll, or no poll at all
-**When** one trustee enters an amount and a different trustee approves it
-**Then** that amount is set; the poll never sets it by itself
+### Story 7.22: Polls on the Trust's Choices, Approved by a Trustee, with Results Members Can See `[GOVERNANCE / SURFACE]`
+
+> Added 2026-12-26 by BigDev (`2026-12-26-671`). **WAITS for the Panel's rulings** on the poll note (P1 to P4; sent) and its addition (R1 to R3). The criteria are our suggestion and are to be amended to the rulings before the story is written. Extend Story 10.15's polls; do not build a second poll system. Its rule that a poll binds nothing stands unless the Panel says otherwise.
+
+As a member,
+I want to be asked about the choices the Trust faces, with what each would mean, and to see what others chose,
+So that the trustees decide knowing what members think.
+
+**Acceptance Criteria (as proposed):**
+
+**Given** a poll written by the Pariwar Admin
+**When** a trustee approves its question, its choices and the line saying what each would mean
+**Then** it can open; without that approval it cannot, and it is never about a particular member, family or claim
+
+**Given** an open poll
+**When** a member who has joined and paid the joining fee votes
+**Then** they see the share of each choice and the number of votes so far, never who voted for what
+
+**Given** a finished poll
+**When** two trustees decide
+**Then** members see the decision, and one sentence of reason if it is not what most members chose; the poll never changes anything by itself
 
 ---
 

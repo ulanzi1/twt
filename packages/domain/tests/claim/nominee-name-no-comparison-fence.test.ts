@@ -14,7 +14,7 @@
 // ⚠ It is deliberately NARROW: it scans the files this story owns, for name-comparison shapes only.
 // It is ⛔ not a general-purpose linter and must not grow into one.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -457,14 +457,23 @@ describe('⛔ the no-comparison fence (Trap 1, `-226` cl.5)', () => {
     // …and a mention in a COMMENT stays invisible, which is why the modules may say what they do ⛔ do.
     expect(reaches('// ⛔ no decrypt here\n/* nameCiphertext is never read */')).toEqual([]);
 
-    // ⭐ Teeth on the OTHER side: the handler — the ONE place the date is opened — DOES contain a decrypt, so the
-    // green above is ⛔ a vacuous string match…
-    expect(stripComments(read('apps/api/src/modules/claims/claims.membership-check.handlers.ts')).includes('decrypt')).toBe(true);
-    // …and it opens ⛔ the deceased's name or date of birth (the console packet's `memberRecord` already carries them).
-    const handler = stripComments(read('apps/api/src/modules/claims/claims.membership-check.handlers.ts'));
-    for (const forbidden of ['nameCiphertext', 'name_ciphertext', 'dobCiphertext', 'dob_ciphertext', 'decryptKyc']) {
-      expect(handler.includes(forbidden), `the membership-check handler reached for '${forbidden}'`).toBe(false);
+    // ⭐ Teeth on the OTHER side: the date is opened in ONE place, the API helper the handler calls (Story 6.39c moved it there: the trustee's
+    // page shows the same date) — it DOES contain a decrypt, so the green above is ⛔ a vacuous string match…
+    const DATE_HELPER = 'apps/api/src/modules/claims/claim-death-date.ts';
+    const HANDLER = 'apps/api/src/modules/claims/claims.membership-check.handlers.ts';
+    expect(stripComments(read(DATE_HELPER)).includes('decrypt')).toBe(true);
+    expect(stripComments(read(HANDLER)).includes('readDeathDate(')).toBe(true);
+    // …and they open ⛔ the deceased's name or date of birth (the console packet's `memberRecord` already carries them).
+    for (const file of [HANDLER, DATE_HELPER]) {
+      for (const forbidden of ['nameCiphertext', 'name_ciphertext', 'dobCiphertext', 'dob_ciphertext', 'decryptKyc']) {
+        expect(stripComments(read(file)).includes(forbidden), `${file} reached for '${forbidden}'`).toBe(false);
+      }
     }
+    // ⭐ Story 6.39c — the helper has exactly these callers: ⛔ the finance officer's path, which must see no date of death (6.39a N2, the block below).
+    const callers = readdirSync(path.resolve(repoRoot, 'apps/api/src'), { recursive: true, encoding: 'utf-8' })
+      .filter((f) => f.endsWith('.ts') && stripComments(read(`apps/api/src/${f}`)).includes('readDeathDate('))
+      .sort();
+    expect(callers).toEqual(['modules/claims/claim-death-date.ts', 'modules/claims/claims.lapse-exception.handlers.ts', 'modules/claims/claims.membership-check.handlers.ts']);
     // ⭐ And the gate module runs the conjunct from the LEAF (⛔ an inline copy would escape the fence).
     expect(stripComments(read('packages/domain/src/claim/nominee-name-check.ts'))).toContain('assertMembershipCheckedForApproval');
   });

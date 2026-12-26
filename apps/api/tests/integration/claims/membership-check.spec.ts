@@ -303,6 +303,13 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
         joining_wait_last_day: WAIT_LAST_DAY[fee],
         joining_wait_outcome: fee === 'before_death' ? 'wait_completed' : 'within_wait',
         wait_blocks_approval: false,
+        // ⭐ Story 6.39c (AC2) — the lapse: read, and there was none.
+        lapse_found: true,
+        lapse_outcome: 'not_lapsed',
+        lapsed_on: null,
+        days_from_lapse_to_death: null,
+        lapse_blocks_approval: false,
+        lapse_exception_allowed_on: null,
       });
       // ONE read audit line — ids and the outcome code; ⛔ either date.
       const reads = auditsFor('admin_claim.membership_check_read', w.claimCaseId);
@@ -792,6 +799,7 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
       identity_reason: 'name_differs',
       // Story 6.39b (DL12) — a fee ON the day of death: the death is within the wait too (N5 — the fee answers first).
       joining_wait_outcome: 'within_wait',
+      lapse_outcome: 'not_lapsed', // Story 6.39c
     });
     expect(events[1]).toMatchObject({ check_id: j(r2).check_id, identity_outcome: 'confirmed', identity_reason: null });
 
@@ -824,6 +832,8 @@ describe.skipIf(!hasDatabase)('Story 6.39 — the membership check surface — E
       fee_bank_date_id: null, // Story 6.39a — AC5 kind (ii) (code review 2026-11-27: the record considered — ⛔ one here)
       // ⭐ Story 6.39b (DL7, AC4) — the expected edit to this pin: the wait's outcome, length and lock-in event; ⛔ a date.
       joining_wait_outcome: 'within_wait',
+      lapse_outcome: 'not_lapsed', // Story 6.39c — the outcome and the event id, ⛔ a date
+      grace_expired_event_id: null,
       joining_wait_days: FIXTURE_JOINING_WAIT_DAYS,
       lock_in_entered_event_id: await lockInEventId(w),
       identity_required: true,

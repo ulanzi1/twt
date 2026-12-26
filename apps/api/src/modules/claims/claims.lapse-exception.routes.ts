@@ -34,6 +34,8 @@ export function registerLapseExceptionRoutes(app: FastifyInstance, deps: AppDeps
   const canDecide = requirePermissionHook(deps, LAPSE_EXCEPTION_KEY, { dimension: 'pariwar' });
   const decisionStepUp = requireStepUp(deps, LAPSE_EXCEPTION_STEP_UP_CONTEXT);
   const contactStepUp = requireStepUp(deps, LAPSE_EXCEPTION_CONTACT_STEP_UP_CONTEXT);
+  // Bound to a name: the human-actor gate reads identifiers, ⛔ member expressions.
+  const precheckNumber = h.precheckNumber;
 
   // ⛔ The paths are written out: the human-actor gate reads plain string literals only.
   r.get(
@@ -48,7 +50,7 @@ export function registerLapseExceptionRoutes(app: FastifyInstance, deps: AppDeps
   );
   r.get(
     '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/lapse-exception/number',
-    { schema: { params: ClaimParam, response: { 200: LapseClaimantNumberResponse }, tags: [TAG] }, preHandler: [adminSession, scope, canDecide, h.precheckNumber, contactStepUp] },
+    { schema: { params: ClaimParam, response: { 200: LapseClaimantNumberResponse }, tags: [TAG] }, preHandler: [adminSession, scope, canDecide, precheckNumber, contactStepUp] },
     h.readNumber,
   );
   r.post(

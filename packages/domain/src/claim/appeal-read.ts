@@ -167,7 +167,7 @@ async function readOpenAppealRows(
     )
     .where(and(eq(claimAppeals.pariwarId, pariwarId), eq(claimAppeals.status, 'open')))
     .orderBy(asc(claimAppeals.updatedAt), asc(claimAppeals.appealId))
-    .limit(limit)
+    .limit(clampLimit(limit, { default: OPEN_APPEALS_DEFAULT, cap: OPEN_APPEALS_CAP }))
     .offset(offset);
 }
 

@@ -379,7 +379,7 @@ export async function listLapseDecisionsOfClaim(db: Db, pariwarId: PariwarId, cl
     .from(claimLapseExceptions)
     .where(and(eq(claimLapseExceptions.pariwarId, pariwarId), eq(claimLapseExceptions.claimCaseId, claimCaseId)))
     .orderBy(desc(claimLapseExceptions.decidedAt), desc(claimLapseExceptions.exceptionId))
-    .limit(LAPSE_CASES_MAX_LIMIT);
+    .limit(clampLimit(undefined, { default: LAPSE_CASES_MAX_LIMIT, cap: LAPSE_CASES_MAX_LIMIT }));
 }
 
 /** The claim row a trustee surface starts from; `null` ⇒ not in this Pariwar. */

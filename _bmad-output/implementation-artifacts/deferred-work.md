@@ -13104,6 +13104,8 @@ this whole correct-course exists to abolish, in story clothing.
   ⛔ Do NOT read the 10.13 marker closure, or a green eligibility test, as closing this.
   **Re-trigger, concrete:** *the first time an emergency fixed-amount override is disputed by a named
   attestor*, or any decision to give the emergency path a real multi-actor sign-off.
+  *Appended 2026-12-27:* THAT DECISION IS MADE: `2026-12-27-673` (Trustee-ratified) — a second trustee approves every change, emergencies included.
+  Owned by row `7-21`. Still open until that row lands.
 
 - **⚠ Story 10.13 — a submitting trustee may list THEMSELVES among the attestors, and it counts toward
   the ≥ 2 floor. A RULED ABSENCE, not an oversight.** Q2.1 option (c) — *attestors must be distinct
@@ -13114,6 +13116,8 @@ this whole correct-course exists to abolish, in story clothing.
   **Re-trigger, concrete:** *the next Panel ruling that touches the emergency attesting panel's
   composition* — Story 7.11 is the first scheduled occasion, since it re-opens the emergency path's
   notice semantics.
+  *Appended 2026-12-27:* `2026-12-27-673` answers it in effect: the person who approves must be a different trustee. The list of names itself was not put
+  to the Panel; row `7-21` states what becomes of it. Still open until that row lands.
   ⏸ **RAISED AND LEFT — 2026-08-16, a SECOND time. Still open, still un-owned.** ⛔ Not discharged;
   ⛔ not silently carried. Story 7.11 **was** the scheduled occasion named above, and it did what the
   re-trigger asked: the observation went to the Panel as finding **F-5** of the Story 7.11 routing

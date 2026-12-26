@@ -5341,42 +5341,53 @@ So that members are only ever asked for an amount the Trust chose.
 **Then** it is refused in plain words before anything is recorded, and the missing amount has been shown to staff since the Pariwar was created
 
 **Given** a Pariwar with no amount
-**When** a person who may set the amount sets the first one
+**When** those who may set the amount set the first one (two trustees, `2026-12-27-673`, once Story 7.21 is built)
 **Then** it can start at once: the 90 days apply to changes, not to the first amount
 
 ### Story 7.21: Two Trustees Decide the Contribution Amount `[GOVERNANCE]`
 
-> Added 2026-12-26 by BigDev (`2026-12-26-670` item 5, narrowed by `2026-12-26-671`). **WAITS for the Panel's ruling** on the note *"should a second person approve a change to the contribution amount?"* (Q1, Q2; sent). The criteria are our suggestion and are to be amended to the ruling before the story is written.
+> Added 2026-12-26 by BigDev (`2026-12-26-670` item 5, narrowed by `2026-12-26-671`). **RULED `2026-12-27-673` (Q1 A, Q2 A)**; the criteria follow the ruling. Due before the first real Pariwar is created. Comes after Story 11b.24, which adds the version check this story keeps.
 
 As a trustee,
 I want a second trustee to approve every change to the contribution amount,
 So that no one person decides alone what every member is asked to pay.
 
-**Acceptance Criteria (as proposed):**
+**Acceptance Criteria:**
 
-**Given** a first amount or a change
+**Given** a first amount, a normal change or an emergency change
 **When** one trustee enters it and a different trustee approves it
 **Then** it is set, and until then the old amount stays; the record names the two people who acted
 
+**Given** a Pariwar Admin or a Super Admin
+**When** they try to enter or approve an amount
+**Then** they are refused, by the server and the database; holding every key by derivation does not help
+
+**Given** an amount that was entered
+**When** nobody approves it within 7 days, or the amount in force changed meanwhile
+**Then** it cannot be approved any more; the 90 days of a normal change run from the approval
+
+**Given** the list of named people on an emergency change (`-123` cl.2-5)
+**Then** the story states what becomes of it, now that a real approval takes its place
+
 ### Story 7.22: Polls on the Trust's Choices, Approved by a Trustee, with Results Members Can See `[GOVERNANCE / SURFACE]`
 
-> Added 2026-12-26 by BigDev (`2026-12-26-671`). **WAITS for the Panel's rulings** on the poll note, version 2 (S1 to S5; sent 2026-12-27). The criteria are our suggestion and are to be amended to the rulings before the story is written. Extend Story 10.15's polls; do not build a second poll system. Its rule that a poll binds nothing stands unless the Panel says otherwise.
+> Added 2026-12-26 by BigDev (`2026-12-26-671`). **RULED `2026-12-27-674` (S1 A to S5 A).** **WAITS for one answer:** may a member who joined without paying the optional fee vote (S4's edge; note of 2026-12-27)? Extend Story 10.15's polls; do not build a second poll system. Its rule that a poll decides nothing stands.
 
 As a member,
 I want to be asked about the choices the Trust faces, with what each would mean, and to see what others chose,
 So that the trustees decide knowing what members think.
 
-**Acceptance Criteria (as proposed):**
+**Acceptance Criteria:**
 
 **Given** a poll written by the Pariwar Admin
 **When** a trustee approves its question, its choices and the line saying what each would mean
 **Then** it can open; without that approval it cannot, and it is never about a particular member, family or claim
 
 **Given** an open poll
-**When** a member who has joined and paid the joining fee votes
+**When** a member who may vote (S4 A, with the open edge) votes, their waiting period over or not
 **Then** they see the share of each choice and the number of votes so far, never who voted for what
 
-**Given** a finished poll
+**Given** a finished poll, about any matter
 **When** two trustees decide
 **Then** members see the decision, and one sentence of reason if it is not what most members chose; the poll never changes anything by itself
 

@@ -1,6 +1,6 @@
 # Trustee Panel — should a second person approve a change to the contribution amount?
 
-> **Status: SENT to the Panel by BigDev, 2026-12-26** (*"note sent"*; channel and time not recorded), as committed at `604ec58d8`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here. It was raised by BigDev while Story 11b.24 was being written; it is ⛔ part of that story, and that story does not wait for it.
+> **Status: SENT to the Panel by BigDev, 2026-12-26** (*"note sent"*; channel and time not recorded), as committed at `604ec58d8`. **RULED 2026-12-27.** The questions, options and suggestions are frozen from here. It was raised by BigDev while Story 11b.24 was being written; it is ⛔ part of that story, and that story does not wait for it.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Checked:** every command in E4 was run on 2026-12-26 at `7afcfc473`, and each result is as stated. If it is sent on a later day, run them again first.
 
@@ -8,11 +8,10 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-27 — Decision `2026-12-27-673`
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into
-> `.decision-log.md` as a new decision id. ⭐ Everything below is then kept **unedited** as the question
-> **as it was put** ([[feedback_supersede_never_reinterpret]]).
+> Relayed by BigDev: *"by DR and KB / Q1 A, Q2 A"*. **Two trustees decide the amount: one enters a change, another approves it. A Pariwar Admin or Super Admin can do neither.**
+> Everything below is kept **unedited** as the question **as it was put**. Its lines about a new Pariwar's first amount were changed by the poll note.
 
 ---
 

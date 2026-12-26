@@ -1,6 +1,6 @@
 # Trustee Panel — may members be asked, by a poll, about the choices the Trust faces?
 
-> **Status: VERSION 2, SENT to the Panel by BigDev, 2026-12-27** (*"sent"*; channel and time not recorded), as committed at `ec6fc0275`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here. **It replaces version 1**, which was sent on 2026-12-26 and not answered. Version 1 asked only about the contribution amount, in questions P1 to P4. **Please answer this version, S1 to S5, and leave version 1 aside.** *(Version 1 is kept in the repository's history, commit `541bdc208`.)*
+> **Status: VERSION 2, SENT to the Panel by BigDev, 2026-12-27** (*"sent"*; channel and time not recorded), as committed at `ec6fc0275`. **RULED 2026-12-27.** The questions, options and suggestions are frozen from here. **It replaces version 1**, which was sent on 2026-12-26 and not answered. Version 1 asked only about the contribution amount, in questions P1 to P4. **Please answer this version, S1 to S5, and leave version 1 aside.** *(Version 1 is kept in the repository's history, commit `541bdc208`.)*
 > The first note of 26 December, *"should a second person approve a change to the contribution amount?"* (Q1 and Q2), still stands. Please answer it too.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Checked:** every command in E4 was run on 2026-12-27 on the code at `488072619`, and each result is as stated. If it is sent on a later day, run them again first.
@@ -9,11 +9,11 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED 2026-12-27 — Decision `2026-12-27-674`
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into
-> `.decision-log.md` as a new decision id. ⭐ Everything below is then kept **unedited** as the question
-> **as it was put** ([[feedback_supersede_never_reinterpret]]).
+> Relayed by BigDev: *"by DR and KB / S1 A, S2 A, S3 A, S4 A, S5 A"*. **All as suggested.**
+> ⚠ **S4 has a mistake of ours:** it says *"paid the joining fee"*, but the fee is optional today. That one point went back to the Panel in `trustee-panel-routing-note-2026-12-27-who-may-vote-when-the-fee-is-optional.md`.
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

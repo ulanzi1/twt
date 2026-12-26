@@ -317,9 +317,14 @@ export async function runReconciliationMatch(
         parsed.entries,
       );
       try {
-        entriesPersisted += await withPariwarScope(deps.pool, pariwarIdStr, (db) =>
-          reconciliation.persistStatementEntries(db, rows),
+        // Set aside since Phase 1, while this file was being fetched and read? Then nothing of it is saved (asked under the lock).
+        const saved = await withPariwarScope(deps.pool, pariwarIdStr, (_db, client) =>
+          reconciliation.persistStatementEntriesUnlessSetAside(client, {
+            pariwarId, alertId: ctx.alertId, poolId: p.poolId, statementEventId: up.statementEventId, rows,
+          }),
         );
+        if (saved === null) continue;
+        entriesPersisted += saved;
         if (rows.length > 0) {
           savedByPool.set(p.poolId, [...(savedByPool.get(p.poolId) ?? []), up.statementEventId]);
         } else {

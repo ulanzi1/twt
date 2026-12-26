@@ -15,6 +15,7 @@ export const bankStatementsEn = {
   forbidden: 'You do not have permission to see bank statements.',
   empty: 'No drive is open or being checked.',
   truncated: 'The list is cut short. The drives that need something most urgently are shown first.',
+  formGone: 'The list changed while this form was open, so it was closed. Nothing was sent.',
   nameUnavailable: 'Name unavailable',
   drive: '{name} · {drive}',
   open: 'Open',

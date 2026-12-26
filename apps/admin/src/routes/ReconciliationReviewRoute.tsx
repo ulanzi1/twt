@@ -73,6 +73,7 @@ const t = {
     set_aside: "A bank statement for this drive could not be read and was set aside. This member's payment may have been in it.",
     empty: "A bank statement for this drive was opened, but no payments could be read from it. This member's payment may have been in it.",
     awaiting_transcription: "A bank statement for this drive is still waiting for staff to read it. This member's payment may have been in it.",
+    not_yet_read: "A bank statement for this drive has not been read yet. This member's payment may have been in it.",
   },
   accounts: (n: number, banks: string) => (n === 1 ? `The family has 1 bank account: ${banks}.` : `The family has ${String(n)} bank accounts: ${banks}.`),
   noAccounts: 'No bank account is recorded for the family.',
@@ -133,6 +134,7 @@ function warningsOf(d: ReconciliationCaseDetail): string[] {
     ...(u.set_aside > 0 ? [t.unchecked.set_aside] : []),
     ...(u.empty > 0 ? [t.unchecked.empty] : []),
     ...(u.awaiting_transcription > 0 ? [t.unchecked.awaiting_transcription] : []),
+    ...(u.not_yet_read > 0 ? [t.unchecked.not_yet_read] : []),
   ];
 }
 

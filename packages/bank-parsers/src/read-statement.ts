@@ -5,9 +5,12 @@
 // have counted as read, and members who had paid could then be offered for rejection. So two questions are asked of every file:
 //   (1) are the headings where the bank's parser expects them?
 //   (2) does each running balance follow from the one before it — plus the deposit, or minus the withdrawal? Oldest or newest first.
-// A file that fails either throws `BankStatementParseError`, so it goes to staff like any other file that cannot be parsed.
+//   (3) did the parser skip a line that has a date and an amount other than nil? The balance cannot show that at either end of a file.
+// A file that fails any of them throws `BankStatementParseError`, so it goes to staff like any other file that cannot be parsed.
 //
-// ⚠ LIMIT: a file with ONE line has no second balance, so only its headings are checked.
+// ⚠ LIMIT: a file with ONE line has no second balance, so (2) has nothing to ask of it.
+// ⚠ LIMIT: (3) does not see a skipped line cut off before its amounts, or one whose date cell does not start like a date (empty, or
+// written `Feb 3, 2026` or `03Feb2026`).
 //
 // `parseStatement` stays the raw reading (the golden files pin it). ⛔ The upload route and the matcher call THIS, never that one.
 
@@ -16,10 +19,14 @@ import type { BankColumns } from './factory.js';
 import { decodeInput, parseAmountCell, readCsv, type BankParseResult } from './normalize.js';
 import { columnsOf, parseStatement } from './registry.js';
 
-/** What a heading must say for each column. `ref` and `account` are ⛔ checked: neither can turn a withdrawal into a deposit. */
+/**
+ * What a heading must say for each column. `ref` counts: the payment number is taken from that column BEFORE the narration, so another
+ * column there gives wrong numbers. `account` is ⛔ checked: no parser declares one.
+ */
 const HEADINGS: Readonly<Partial<Record<keyof BankColumns, RegExp>>> = {
   date: /date/i,
   narration: /narration|particular|description|detail|remark/i,
+  ref: /\bref|utr|chq|cheque|instrument|(?:txn|transaction)\s*(?:id|no|num)/i,
   debit: /debit|withdraw|^dr$/i,
   credit: /credit|deposit|^cr$/i,
   amount: /amount|amt/i,
@@ -32,6 +39,18 @@ function headingsMatch(header: readonly string[], columns: BankColumns): boolean
     const index = columns[role];
     return index === undefined || HEADINGS[role]!.test(header[index] ?? '');
   });
+}
+
+/** A cell that STARTS like a date, including one the parser cannot read (`3 Feb 2026`). ⛔ "Any digit": a totals line counts its entries. */
+const DATE_LIKE = /^\s*\d{1,4}[\s./-]+(?:\d{1,2}|[A-Za-z]{3,9})[\s./-]+\d{2,4}/;
+
+/**
+ * Is this skipped line a payment line: something with a date AND an amount other than nil? A totals line does not start with a date, and an
+ * opening balance has no amount or prints `0.00`, so neither is. ⛔ The balance column does not count.
+ */
+function isSkippedPayment(rawRow: readonly string[], columns: BankColumns): boolean {
+  const notNil = (index: number | undefined): boolean => index !== undefined && /[1-9]/.test(rawRow[index] ?? '');
+  return DATE_LIKE.test(rawRow[columns.date] ?? '') && (notNil(columns.debit) || notNil(columns.credit) || notNil(columns.amount));
 }
 
 /** Does every balance follow from its neighbour, in one direction through the whole file? A line without a balance proves nothing: `false`. */
@@ -65,6 +84,9 @@ export function readStatement(pariwar: string, bankCode: string, input: string |
   const code = result.entries[0]!.bank_code;
   if (!headingsMatch(readCsv(decodeInput(input)).header, columns)) {
     throw new BankStatementParseError(code, 'the headings are not where this bank’s parser expects them');
+  }
+  if (result.rejected.some((row) => isSkippedPayment(row.rawRow, columns))) {
+    throw new BankStatementParseError(code, 'a line with a date and an amount could not be read');
   }
   if (!balancesFollow(result.entries, columns)) {
     throw new BankStatementParseError(code, 'the running balance does not follow from one line to the next');

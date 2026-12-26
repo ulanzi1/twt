@@ -246,12 +246,14 @@ export const ReconciliationCaseDetail = z
       .strict()
       .nullable()
       .optional(),
-    /** Story 7.14 (DL7) — how many of the drive's files hold deposits nobody could check. Facts for the trustee; they block nothing. */
+    /** Story 7.14 (DL7) — how many of the drive's files hold deposits nobody has checked. Facts for the trustee; they block nothing. */
     unchecked_statements: z
       .object({
         set_aside: z.number().int().nonnegative(),
         empty: z.number().int().nonnegative(),
         awaiting_transcription: z.number().int().nonnegative(),
+        /** Failed, or still waiting its turn (`2026-12-26-667`). */
+        not_yet_read: z.number().int().nonnegative(),
       })
       .strict()
       .optional(),

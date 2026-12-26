@@ -10,7 +10,13 @@ import { closeCycleAlert, openCycleAlert } from '../../../src/alert/index.js';
 import { bindScopedDb, setPariwarScope } from '../../../src/db.js';
 import { pariwarId as toPariwarId, type PoolId } from '../../../src/ids/index.js';
 import { bankStatementEntries } from '../../../src/schema/bank_statement_entries.js';
-import { appendStatementRead, appendStatementReadFailed, setStatementAside } from '../../../src/reconciliation/statement-read-write.js';
+import { getCycleAlert } from '../../../src/reconciliation/matcher-reads.js';
+import {
+  appendStatementRead,
+  appendStatementReadFailed,
+  persistStatementEntriesUnlessSetAside,
+  setStatementAside,
+} from '../../../src/reconciliation/statement-read-write.js';
 import { CLOSE_AT, seedCycleCommit, spawnToFrozen, type SpawnedCycle } from '../pool/_cycle-fixture.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -196,6 +202,81 @@ describe.skipIf(!DATABASE_URL)('Story 7.14 — setting a statement aside (own-co
       expect((await eventsAbout(id)).filter((t) => t !== 'read-failed')).toEqual([first]);
     }
   });
+  /** The matcher's save of one line of the file. */
+  const save = async (c: pg.PoolClient, id: string) => {
+    const alert = await getCycleAlert(bindScopedDb(c), { pariwarId, cycleId: cycle.cycleId as never });
+    return persistStatementEntriesUnlessSetAside(c, {
+      pariwarId, alertId: alert!.alertId, poolId, statementEventId: id,
+      rows: [{
+        entryId: randomUUID() as never, pariwarId, poolId, statementEventId: id, claimCaseId: cycle.claimIds[0] as never, bankCode: 'sbi',
+        transactionIdUtr: '1', senderVpa: null, amount: 1, transactionDate: '2026-07-20', entryType: 'credit', sourceAccount: null, parserVersion: 'sbi@1',
+      }],
+    });
+  };
+  const linesOf = async (id: string): Promise<number> =>
+    (await pool.query<{ n: number }>('SELECT count(*)::int AS n FROM bank_statement_entries WHERE statement_event_id = $1', [id])).rows[0]!.n;
+
+  it('⭐ review P1 — a save and a set-aside at the same moment: whoever is first, never a set-aside file WITH lines', async () => {
+    for (const first of ['save', 'set-aside'] as const) {
+      const id = await failed();
+      const a = await open();
+      const b = await open();
+      try {
+        await (first === 'save' ? save(a.client, id) : setAside(a.client, id));
+        const second = first === 'save' ? setAside(b.client, id) : save(b.client, id);
+        await seenWaiting(b.pid, a.pid);
+        await a.client.query('COMMIT');
+        expect(await second).toEqual(first === 'save' ? { outcome: 'refused', poolId, reason: 'rows_saved' } : null);
+        await b.client.query('COMMIT');
+      } finally {
+        for (const { client } of [a, b]) {
+          await client.query('ROLLBACK').catch(() => undefined);
+          client.release();
+        }
+      }
+      expect([await linesOf(id), (await eventsAbout(id)).includes('set-aside')]).toEqual(first === 'save' ? [1, false] : [0, true]);
+    }
+  });
+
+  it('AC5 — the head is read BEFORE the statement’s events: a set-aside committed between the two is still seen', async () => {
+    const id = await failed();
+    const matcher = await open();
+    let committed = false;
+    // The person commits right after the matcher's FIRST read of the event log, whichever of the two reads that is.
+    const client = new Proxy(matcher.client, {
+      get(target, prop) {
+        if (prop !== 'query') {
+          const value: unknown = Reflect.get(target, prop);
+          return typeof value === 'function' ? value.bind(target) : value;
+        }
+        return async (...args: unknown[]) => {
+          const result: unknown = await (target.query as (...a: unknown[]) => Promise<unknown>).apply(target, args);
+          const sent = args[0] as string | { text: string };
+          if (!committed && (typeof sent === 'string' ? sent : sent.text).includes('from "events_log"')) {
+            committed = true;
+            await inTx((c) => setAside(c, id));
+          }
+          return result;
+        };
+      },
+    });
+    try {
+      expect(await read(client, id)).toBe(false);
+      await matcher.client.query('COMMIT');
+    } finally {
+      await matcher.client.query('ROLLBACK').catch(() => undefined);
+      matcher.client.release();
+    }
+    expect(committed).toBe(true);
+    expect((await eventsAbout(id)).filter((t) => t !== 'read-failed')).toEqual(['set-aside']);
+  });
+
+  it('review P9 — an id typed in capitals finds the file’s own failures', async () => {
+    const id = await failed();
+    expect(await inTx((c) => setAside(c, id.toUpperCase()))).toEqual({ outcome: 'set_aside', poolId });
+    expect(await eventsAbout(id)).toEqual(['read-failed', 'read-failed', 'set-aside']);
+  });
+
   async function seenWaiting(waiter: number, holder: number): Promise<void> {
     const deadline = Date.now() + 5000;
     for (;;) {

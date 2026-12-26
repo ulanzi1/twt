@@ -8,6 +8,7 @@
 //   · ONE form open at a time. While a write is in flight or held, the form is locked, no other opens, and the list on screen is FROZEN: a
 //     reload in that time could unmount the form and take the write's answer with it.
 //   · ONE outcome line, above the list and focused: any answer closes the form, because the list is reloaded with it.
+//   · A reload that takes an IDLE form's row away (the drive verified, the file no longer failed) closes the form and SAYS so.
 //   ⛔ Colour alone: every state is WORDS.
 
 import { useNavigate } from '@tanstack/react-router';
@@ -330,17 +331,30 @@ export interface StatementDrivesListProps {
 }
 
 export function StatementDrivesList(props: StatementDrivesListProps): ReactElement {
-  const { pariwarId, canUpload, canSetAside } = props;
+  const { pariwarId } = props;
   const [open, setOpen] = useState<Open>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
-  const [frozen, setFrozen] = useState<readonly StatementDrive[] | null>(null);
+  // Frozen WITH who may do what: a button flag turning off mid-write would unmount the form just the same.
+  const [frozen, setFrozen] = useState<Pick<StatementDrivesListProps, 'drives' | 'canUpload' | 'canSetAside'> | null>(null);
   useEffect(() => {
-    setFrozen((prev) => (busy ? (prev ?? props.drives) : null));
+    setFrozen((prev) => (busy ? (prev ?? { drives: props.drives, canUpload: props.canUpload, canSetAside: props.canSetAside }) : null));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot is taken when `busy` turns on, not on each new list
   }, [busy]);
-  const drives = frozen ?? props.drives;
+  const { drives, canUpload, canSetAside } = frozen ?? props;
+
+  // Is the open form still on the list shown? A frozen list keeps it there while its write is in flight or held.
+  const gone =
+    open !== null &&
+    (open.kind === 'add'
+      ? !canUpload || !drives.some((d) => d.pool_id === open.poolId)
+      : !canSetAside || !drives.some((d) => d.statements.some((s) => s.statement_event_id === open.statementId && s.status === 'failed')));
+  useEffect(() => {
+    if (!gone) return;
+    setOpen(null);
+    setNotice((prev) => ({ kind: 'refused', text: t.formGone, seq: (prev?.seq ?? 0) + 1 }));
+  }, [gone]);
 
   useEffect(() => {
     if (notice !== null && open === null) noticeRef.current?.focus();

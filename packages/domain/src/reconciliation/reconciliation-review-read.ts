@@ -792,8 +792,10 @@ export interface UncheckedStatements {
   readonly setAside: number;
   /** Opened, and no payments could be read from it. ⛔ One since read with rows. */
   readonly empty: number;
-  /** Waiting for staff to read it by hand: the list's own rule, so a LATER statement that has been read answers it. */
+  /** Waiting for staff to read it by hand: a LATER statement OF THE SAME BANK that has been read answers it (`2026-12-26-667`). */
   readonly awaitingTranscription: number;
+  /** Failed, or still waiting its turn, and none of its lines saved (`2026-12-26-667`). */
+  readonly notYetRead: number;
 }
 
 /**
@@ -899,7 +901,7 @@ export async function getReconciliationCaseDetail(
   const paymentEvents: PaymentEvent[] = [];
   const statements = foldStatementFacts(rows);
   const { uploads, read } = statements;
-  const transcriptionRequests: number[] = []; // their versions on the pool stream
+  const transcriptionRequests: { version: number; bankCode: string | null }[] = []; // version: on the pool stream
   const bankOf = new Map<string, string>(); // statement → the bank it was uploaded for
   let hasMismatchEvent = false;
   let poolOpenAt: Date | undefined;
@@ -955,7 +957,7 @@ export async function getReconciliationCaseDetail(
         break;
       case RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE:
         notes.push({ kind: 'manual_transcription', at: r.occurredAt, detail: r.reason ?? null });
-        transcriptionRequests.push(r.eventVersion);
+        transcriptionRequests.push({ version: r.eventVersion, bankCode: r.bankCode });
         // ⛔ A member's case: the request is the POOL's, and would put its own date on every member of that pool.
         if (memberId === null && (raisedAt === null || r.occurredAt >= raisedAt)) raisedAt = r.occurredAt;
         break;
@@ -1050,14 +1052,19 @@ export async function getReconciliationCaseDetail(
   }
 
   // Story 7.14 (AC7) — deposits nobody could check, and which of the family's banks have been read. Facts for the trustee; they block nothing.
+  // Every file of the drive: `failed` needs to know which have saved lines, and so does "not read yet".
   const savedRows = await listStatementsWithSavedRows(db, {
-    pariwarId, poolIds: [poolId as PoolId], statementEventIds: statementsWithFailedDays(statements),
+    pariwarId, poolIds: [poolId as PoolId], statementEventIds: uploads.map((u) => u.statementEventId),
   });
   const statusOf = (u: (typeof uploads)[number]) => statementStatus(u, statements, savedRows);
   const uncheckedStatements: UncheckedStatements = {
     setAside: uploads.filter((u) => statusOf(u) === 'set_aside').length,
     empty: uploads.filter((u) => statusOf(u) === 'empty').length,
-    awaitingTranscription: transcriptionRequests.filter((version) => !isTranscriptionAnswered(poolId, version, statements)).length,
+    // A request that names no bank has none to match: any later statement that has been read answers it.
+    awaitingTranscription: transcriptionRequests.filter(
+      ({ version, bankCode }) => !isTranscriptionAnswered(poolId, version, statements, (id) => bankCode === null || bankOf.get(id) === bankCode),
+    ).length,
+    notYetRead: uploads.filter((u) => !savedRows.has(u.statementEventId) && (statusOf(u) === 'failed' || statusOf(u) === 'waiting')).length,
   };
   const banksReadSinceClose =
     closeInstant === undefined

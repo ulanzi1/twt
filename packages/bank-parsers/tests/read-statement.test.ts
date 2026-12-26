@@ -32,6 +32,30 @@ describe('readStatement — the running balance', () => {
     expect(() => readStatement('bihar', 'sbi', sbi(...lines))).toThrow(BankStatementParseError);
   });
 
+  // The balance cannot see a line missing from the start or the end: the chain that is left still follows.
+  const bothColumns = '03/02/2026,03/02/2026,UPI/CR/100000000009/X/x@oksbi/C,100000000009,500.00,500.00,1800.00';
+  const badDate = '3 Feb 2026,3 Feb 2026,UPI/CR/100000000009/X/x@oksbi/C,100000000009,,500.00,2300.00';
+  it.each([
+    ['the last line, both amounts filled', [...oldestFirst, bothColumns]],
+    ['the first line, a date nobody can read', [badDate, ...oldestFirst]],
+    ['all but one line, so no balance is left to compare', [oldestFirst[0]!, badDate, bothColumns]],
+  ])('refuses a file whose skipped line has a date and an amount: %s', (_name, lines) => {
+    expect(parseStatement('bihar', 'sbi', sbi(...lines)).rejected.length).toBeGreaterThan(0);
+    expect(() => readStatement('bihar', 'sbi', sbi(...lines))).toThrow(/a line with a date and an amount/);
+  });
+
+  it('a skipped line that is no payment does not refuse the file: an opening balance, a totals line, a one-line file', () => {
+    const opening = '01/02/2026,01/02/2026,OPENING BALANCE,,,,1000.00';
+    const totals = ',,TOTAL,,200.00,1000.00,';
+    expect(readStatement('bihar', 'sbi', sbi(opening, ...oldestFirst, totals)).entries).toHaveLength(3);
+    expect(readStatement('bihar', 'sbi', sbi(opening, oldestFirst[0]!, totals)).entries).toHaveLength(1);
+    // Both amounts printed as nil, and totals lines with numbers in the date column.
+    const nil = '01/02/2026,01/02/2026,B/F,,0.00,0.00,1000.00';
+    const counted = 'Total 3 transactions,,,,200.00,1000.00,';
+    const numbers = '12,3,0,,4500.00,9000.00,';
+    expect(readStatement('bihar', 'sbi', sbi(nil, ...oldestFirst, counted, numbers)).entries).toHaveLength(3);
+  });
+
   it('a bank CHARGE lowers the balance like any withdrawal, whatever its entry type', () => {
     const file = sbi(oldestFirst[0]!, '02/02/2026,02/02/2026,SMS CHARGES,,17.70,,1482.30');
     expect(readStatement('bihar', 'sbi', file).entries[1]!.entry_type).toBe('charge');
@@ -57,6 +81,11 @@ describe('readStatement — the headings', () => {
     expect(() => readStatement('bihar', 'sbi', real)).toThrow(/headings/);
     // One line only, so no balance to compare: the headings alone must stop it.
     expect(() => readStatement('bihar', 'sbi', real.split('\n').slice(0, 2).join('\n'))).toThrow(/headings/);
+  });
+
+  it('the payment-number column is held to its heading too: the number is taken from it before the narration', () => {
+    const moved = sbi(...oldestFirst).replace('Ref No./Cheque No.', 'Branch Code');
+    expect(() => readStatement('bihar', 'sbi', moved)).toThrow(/headings/);
   });
 
   it('another bank’s file is refused, for every pair of the five', () => {

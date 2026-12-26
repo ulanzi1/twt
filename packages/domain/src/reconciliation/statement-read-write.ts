@@ -3,6 +3,7 @@
 //   · `appendStatementRead`       — the matcher: "I have finished with this statement";
 //   · `appendStatementReadFailed` — the matcher: "I tried it and could not read it", at most once per Indian day;
 //   · `setStatementAside`         — a PERSON: "it keeps failing; it no longer holds the drive".
+// And, beside them, `persistStatementEntriesUnlessSetAside`: the matcher saves a file's ROWS only while nobody has set that file aside.
 //
 // ── Kept OUT of matcher-write.ts (the 9.4 monotonic-invariant fence) ─────────────────────────────
 // matcher-write.ts exports EXACTLY the two verdict emitters, and a structural test pins that. These are ⛔ verdicts: they say nothing
@@ -20,9 +21,10 @@ import type pg from 'pg';
 
 import { istDateOf } from '../cycle-calendar/holiday-resolver.js';
 import { bindScopedDb, type Db } from '../db.js';
-import type { PariwarId, PoolId } from '../ids/index.js';
+import type { AlertId, PariwarId, PoolId } from '../ids/index.js';
 import { withStreamVersionRetry } from '../pool/lifecycle.js';
 import { eventsLog } from '../schema/events_log.js';
+import type { BankStatementEntryInsertRow } from '../schema/bank_statement_entries.js';
 import { pools } from '../schema/pools.js';
 import {
   RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
@@ -36,7 +38,8 @@ import {
   type ReconciliationStatementReadPayload,
   type StatementSetAsideReasonCode,
 } from './events.js';
-import { getCycleAlert } from './matcher-reads.js';
+import { persistStatementEntries } from './entries.js';
+import { getCycleAlert, listSetAsideStatementEventIds } from './matcher-reads.js';
 import { lockPaymentDecisions } from './payment-decision.js';
 import {
   STATEMENT_EVENT_COLUMNS,
@@ -139,6 +142,29 @@ export async function appendStatementReadFailed(
   });
 }
 
+/**
+ * Save one statement's rows, UNLESS a person has set it aside: `null`, and nothing saved (Story 7.14, code review P1). The matcher reads the
+ * set-aside list once, when its run starts, so it asks again here, under the lock {@link setStatementAside} decides under, in the save's OWN
+ * transaction. Whoever is first wins: a set-aside first, and the rows are never saved; the rows first, and the set-aside is refused
+ * `rows_saved`.
+ */
+export async function persistStatementEntriesUnlessSetAside(
+  client: pg.PoolClient,
+  input: {
+    readonly pariwarId: PariwarId;
+    readonly alertId: AlertId;
+    readonly poolId: PoolId;
+    readonly statementEventId: string;
+    readonly rows: readonly BankStatementEntryInsertRow[];
+  },
+): Promise<number | null> {
+  await lockPaymentDecisions(client, input.alertId);
+  const db = bindScopedDb(client);
+  const setAside = await listSetAsideStatementEventIds(db, { pariwarId: input.pariwarId, poolIds: [input.poolId] });
+  if (setAside.has(input.statementEventId)) return null;
+  return persistStatementEntries(db, input.rows);
+}
+
 /** Why a statement cannot be set aside. */
 export type StatementSetAsideRefusal = 'already_set_aside' | 'already_read' | 'drive_settled' | 'rows_saved' | 'not_failed';
 
@@ -163,7 +189,9 @@ export async function setStatementAside(
     readonly now: Date;
   },
 ): Promise<StatementSetAsideResult> {
-  const { pariwarId, statementEventId } = input;
+  const { pariwarId } = input;
+  // The id is compared with text in the payloads: a UUID typed in capitals would find the upload and none of its events.
+  const statementEventId = input.statementEventId.toLowerCase();
   const db = bindScopedDb(client);
   const [upload] = await db
     .select({ poolId: pools.poolId, cycleId: pools.cycleId })

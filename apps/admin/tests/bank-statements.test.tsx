@@ -1,7 +1,7 @@
 // Story 7.14 (AC1, AC2, AC4) — the Bank statements page. The network is the only thing faked (`api/client.js`, function by function).
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { StatementDrive, StatementDrivesResponse } from '@twt/contracts';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -61,6 +61,14 @@ async function toSetAside(reason = 'file_unreadable') {
   fireEvent.click(await screen.findByTestId('set-aside-open'));
   fireEvent.click(screen.getByTestId(`set-aside-reason-${reason}`));
   fireEvent.click(screen.getByTestId('set-aside-submit'));
+}
+const GONE = 'The list changed while this form was open, so it was closed. Nothing was sent.';
+/** A background reload, waited for until the new list has been rendered. */
+async function reload() {
+  const before = api.getStatementDrives.mock.calls.length;
+  fireEvent(window, new Event('visibilitychange'));
+  await waitFor(() => expect(api.getStatementDrives.mock.calls.length).toBeGreaterThan(before));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 }
 async function passStepUp() {
   const panel = await screen.findByTestId('bank-statements-step-up');
@@ -246,12 +254,20 @@ describe('setting one aside (AC4)', () => {
     await waitFor(() => expect(api.getStatementDrives).toHaveBeenCalledTimes(3));
   });
 
-  it.each(['not_failed', 'already_read', 'rows_saved', 'drive_settled', 'not_found', 'busy'])('the refusal %s has its own words', async (reason) => {
+  it.each([
+    ['not_failed', /has not failed on two different days/],
+    ['already_read', /has been read meanwhile/],
+    ['rows_saved', /already saved/],
+    ['drive_settled', /verified meanwhile/],
+    ['not_found', /could not be found/],
+    ['busy', /busy just now\. Nothing was changed/],
+  ])('the refusal %s has its own words', async (reason, words) => {
     api.setStatementAside.mockRejectedValue(new ApiError(reason === 'not_found' ? 404 : 409, `reconciliation.statement_${reason}`, 'RAW'));
     mount();
     await toSetAside();
     const line = await notice();
     expect(line.getAttribute('role')).toBe('alert');
+    expect(line.textContent).toMatch(words);
     expect(line.textContent).not.toMatch(/RAW|may have|reconciliation/);
   });
 
@@ -262,7 +278,36 @@ describe('setting one aside (AC4)', () => {
     await screen.findByTestId('bank-statements-step-up');
     expect((screen.getByTestId('add-statement-open') as HTMLButtonElement).disabled).toBe(true);
     api.getStatementDrives.mockResolvedValue(answer({ drives: [] }));
-    fireEvent(window, new Event('visibilitychange'));
+    await reload();
+    expect(screen.getByTestId('set-aside-form')).toBeTruthy(); // the reload has landed; the held form is still there
+    // Letting go of the write lets the new list in: its row is gone, so the form closes and SAYS so.
+    fireEvent.click(screen.getByTestId('bank-statements-step-up-cancel'));
+    expect((await notice()).textContent).toBe(GONE);
+    expect(screen.queryByTestId('set-aside-form')).toBeNull();
+  });
+
+  it('a permission taken away while a write is held does not close the form and claim nothing was sent', async () => {
+    api.setStatementAside.mockRejectedValue(stepUp());
+    mount();
+    await toSetAside();
+    await screen.findByTestId('bank-statements-step-up');
+    api.getStatementDrives.mockResolvedValue(answer({ can_set_aside: false }));
+    await reload();
     expect(screen.getByTestId('set-aside-form')).toBeTruthy();
+    expect(screen.queryByTestId('bank-statements-notice')).toBeNull();
+  });
+
+  it.each([
+    ['the drive is verified (it leaves the list)', 'add-statement-open', [] as StatementDrive[]],
+    ['the file is no longer failed', 'set-aside-open', [drive({ statements: [statement({ status: 'read', failures: null })] })]],
+  ])('an idle form whose row is taken away by a reload closes and says so: %s', async (_name, opener, drives) => {
+    mount();
+    fireEvent.click(await screen.findByTestId(opener));
+    api.getStatementDrives.mockResolvedValue(answer({ drives }));
+    await reload();
+    expect((await notice()).textContent).toBe(GONE);
+    expect(document.activeElement).toBe(screen.getByTestId('bank-statements-notice'));
+    expect(api.addStatement).not.toHaveBeenCalled();
+    expect(api.setStatementAside).not.toHaveBeenCalled();
   });
 });

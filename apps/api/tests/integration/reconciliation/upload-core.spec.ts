@@ -190,7 +190,7 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
     t = buildTestDeps({ env: { DATABASE_URL: process.env['DATABASE_URL'] } });
     const poolId = randomUUID();
     const actorId = randomUUID();
-    // A CSV with the SBI header but a garbage row that yields zero entries.
+    // The real SBI column order under the chosen SBI parser: two lines it can read, under the wrong headings.
     const badCsv = [
       'Date,Details,Ref No/Cheque No,Debit,Credit,Balance',
       '03/10/2026,WDL TFR UPI/DR/800000000031/SHOP/SBIN/x,,300.00,,700.00',

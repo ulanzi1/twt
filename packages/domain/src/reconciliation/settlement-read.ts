@@ -348,9 +348,19 @@ export function missingStatementOf(input: {
   return unread.some((u) => u.uploadedAt.getTime() >= closedAt.getTime()) ? 'unread' : 'after_close';
 }
 
-/** Has a LATER statement of the pool been read? It then answers a transcription request made at `version` on that pool's stream. PURE. */
-export function isTranscriptionAnswered(poolId: string, version: number, facts: Pick<StatementFacts, 'uploads' | 'read'>): boolean {
-  return facts.uploads.some((u) => u.poolId === poolId && u.version > version && countsAsRead(u.statementEventId, facts.read));
+/**
+ * Has a LATER statement of the pool been read? It then answers a transcription request made at `version` on that pool's stream. `mayAnswer`
+ * narrows WHICH statements can: the trustee's warning takes only one of the same bank (`2026-12-26-667`); the review list takes any. PURE.
+ */
+export function isTranscriptionAnswered(
+  poolId: string,
+  version: number,
+  facts: Pick<StatementFacts, 'uploads' | 'read'>,
+  mayAnswer: (statementEventId: string) => boolean = () => true,
+): boolean {
+  return facts.uploads.some(
+    (u) => u.poolId === poolId && u.version > version && countsAsRead(u.statementEventId, facts.read) && mayAnswer(u.statementEventId),
+  );
 }
 
 /** Of these statements, the ones with rows saved in the database. A save is all or nothing. Tenant-scoped. */

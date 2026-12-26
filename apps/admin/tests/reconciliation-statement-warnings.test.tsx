@@ -32,7 +32,7 @@ function mount(over: Record<string, unknown> = {}, row: Record<string, unknown> 
   state.rows = [{ case_key: KEY, case_type: 'mismatch', deadline_at: null, ...row }];
   state.detail = {
     case_key: KEY, case_type: 'mismatch', status: 'open', member_id: 'member', member: null, attestation: null, deadline_at: null, bank_entries: [], screenshot_url: null, confirmed_event_id: null,
-    unchecked_statements: { set_aside: 0, empty: 0, awaiting_transcription: 0 }, family_banks: [SBI], banks_read_since_close: null, ...over,
+    unchecked_statements: { set_aside: 0, empty: 0, awaiting_transcription: 0, not_yet_read: 0 }, family_banks: [SBI], banks_read_since_close: null, ...over,
   };
   render(<ReconciliationReviewRoute />);
   fireEvent.click(screen.getByTestId(`recon-queue-row-${KEY}`));
@@ -45,8 +45,9 @@ describe('the statement warnings', () => {
     ['set_aside', `A bank statement for this drive could not be read and was set aside. ${END}`],
     ['empty', `A bank statement for this drive was opened, but no payments could be read from it. ${END}`],
     ['awaiting_transcription', `A bank statement for this drive is still waiting for staff to read it. ${END}`],
+    ['not_yet_read', `A bank statement for this drive has not been read yet. ${END}`],
   ])('%s — its own sentence, above the actions, read out with the button, whichever action is chosen', (key, words) => {
-    mount({ unchecked_statements: { set_aside: 0, empty: 0, awaiting_transcription: 0, [key]: 2 } });
+    mount({ unchecked_statements: { set_aside: 0, empty: 0, awaiting_transcription: 0, not_yet_read: 0, [key]: 2 } });
     const warning = screen.getByTestId('recon-statement-warning');
     expect(warning.textContent).toBe(words);
     expect(warning.compareDocumentPosition(screen.getByTestId('recon-actions')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -58,7 +59,7 @@ describe('the statement warnings', () => {
   });
 
   it('blocks nothing: a rejection is still sent', () => {
-    mount({ unchecked_statements: { set_aside: 1, empty: 0, awaiting_transcription: 0 } });
+    mount({ unchecked_statements: { set_aside: 1, empty: 0, awaiting_transcription: 0, not_yet_read: 0 } });
     fireEvent.click(screen.getByTestId('recon-outcome-reject'));
     fireEvent.change(screen.getByTestId('recon-reason-select'), { target: { value: 'no_statement_entry' } });
     fireEvent.change(screen.getByTestId('recon-rationale'), { target: { value: 'checked' } });
@@ -68,8 +69,8 @@ describe('the statement warnings', () => {
 
   it.each([
     ['nothing to warn about', {}],
-    ['a decided case', { status: 'rejected', unchecked_statements: { set_aside: 1, empty: 1, awaiting_transcription: 1 }, banks_read_since_close: [] }],
-    ['a pool-level case', { member_id: null, unchecked_statements: { set_aside: 1, empty: 1, awaiting_transcription: 1 }, banks_read_since_close: [] }],
+    ['a decided case', { status: 'rejected', unchecked_statements: { set_aside: 1, empty: 1, awaiting_transcription: 1, not_yet_read: 1 }, banks_read_since_close: [] }],
+    ['a pool-level case', { member_id: null, unchecked_statements: { set_aside: 1, empty: 1, awaiting_transcription: 1, not_yet_read: 1 }, banks_read_since_close: [] }],
     ['an answer from before 7.14', { unchecked_statements: undefined, family_banks: undefined, banks_read_since_close: undefined }],
   ])('says nothing on %s', (_name, over) => {
     mount(over);

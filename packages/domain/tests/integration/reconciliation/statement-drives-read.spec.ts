@@ -156,13 +156,55 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     await d.about('read', empty, { empty: true });
     await d.about('set-aside', await d.failed(18), { reasonCode: 'file_unreadable', setAsideAt: at(23).toISOString() }, randomUUID());
     await ask();
-    expect(await facts()).toEqual({ setAside: 1, empty: 1, awaitingTranscription: 1, banks: [] });
+    expect(await facts()).toEqual({ setAside: 1, empty: 1, awaitingTranscription: 1, notYetRead: 0, banks: [] });
 
     await d.about('read', empty); // the same file, now read with rows: no longer "empty"
     await d.about('read', await d.upload(26, { bankCode: 'pnb' })); // a LATER statement, read: it answers the request
-    expect(await facts()).toEqual({ setAside: 1, empty: 0, awaitingTranscription: 0, banks: ['pnb', 'sbi'] });
+    expect(await facts()).toEqual({ setAside: 1, empty: 0, awaitingTranscription: 0, notYetRead: 0, banks: ['pnb', 'sbi'] });
     await ask();
     expect((await facts()).awaitingTranscription).toBe(1); // a newer request is not answered by an older statement
+  });
+
+  it('review D1 — a file failed or still waiting its turn is counted, until it is read or set aside; one with saved lines is not', async () => {
+    const { client, tx } = getTx();
+    const d = await drive(tx, 'live');
+    const memberId = randomUUID();
+    await d.put(d.alertId, 'contribution.reconciliation-mismatch', { poolId: d.poolId, memberId, alertId: d.alertId, reason: 'wrong_pool' }, at(12));
+    const notYetRead = async () => {
+      await enterAppScope(client, PARIWAR_A);
+      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: buildCaseKey('mismatch', d.poolId, memberId), now: NOW });
+      return detail!.uncheckedStatements.notYetRead;
+    };
+    const bad = await d.failed(10);
+    expect(await notYetRead()).toBe(1);
+    const waiting = await d.upload(11);
+    expect(await notYetRead()).toBe(2);
+    await d.upload(12, { parsed: false, rowsParsed: 0 }); // waiting to be read by HAND: the other sentence's
+    expect(await notYetRead()).toBe(2);
+    await tx.insert(bankStatementEntries).values({
+      entryId: randomUUID() as never, pariwarId: toPariwarId(PARIWAR_A), poolId: d.poolId as never, statementEventId: waiting, claimCaseId: d.claimCaseId as never,
+      bankCode: 'sbi', transactionIdUtr: '1', senderVpa: null, amount: 1, transactionDate: '2026-07-10', entryType: 'credit', sourceAccount: null, parserVersion: 'sbi@1',
+    });
+    expect(await notYetRead()).toBe(1);
+    await d.about('set-aside', bad, { reasonCode: 'file_unreadable', setAsideAt: at(23).toISOString() }, randomUUID());
+    expect(await notYetRead()).toBe(0);
+  });
+
+  it('review D2 — a file waiting to be read by hand is answered only by a later statement of the SAME bank', async () => {
+    const { client, tx } = getTx();
+    const d = await drive(tx, 'closed');
+    const memberId = randomUUID();
+    await d.put(d.alertId, 'contribution.reconciliation-mismatch', { poolId: d.poolId, memberId, alertId: d.alertId, reason: 'wrong_pool' }, at(12));
+    const awaiting = async () => {
+      await enterAppScope(client, PARIWAR_A);
+      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: buildCaseKey('mismatch', d.poolId, memberId), now: NOW });
+      return detail!.uncheckedStatements.awaitingTranscription;
+    };
+    await d.put(d.poolId, 'reconciliation.manual_transcription_requested', { poolId: d.poolId, bankCode: 'sbi', reason: 'unsupported_file' }, at(18));
+    await d.about('read', await d.upload(19, { bankCode: 'pnb' }));
+    expect(await awaiting()).toBe(1); // another bank's statement says nothing about this file
+    await d.about('read', await d.upload(20, { bankCode: 'sbi' }));
+    expect(await awaiting()).toBe(0);
   });
 
   it('AC7 — on an open drive the banks line has nothing to say', async () => {
@@ -170,6 +212,6 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     const d = await drive(tx, 'live');
     await enterAppScope(client, PARIWAR_A);
     const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: buildCaseKey('takeover', d.poolId, null), now: NOW });
-    expect(detail).toMatchObject({ banksReadSinceClose: null, familyBanks: [], uncheckedStatements: { setAside: 0, empty: 0, awaitingTranscription: 0 } });
+    expect(detail).toMatchObject({ banksReadSinceClose: null, familyBanks: [], uncheckedStatements: { setAside: 0, empty: 0, awaitingTranscription: 0, notYetRead: 0 } });
   });
 });

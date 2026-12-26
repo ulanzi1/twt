@@ -245,6 +245,7 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
           set_aside: detail.uncheckedStatements.setAside,
           empty: detail.uncheckedStatements.empty,
           awaiting_transcription: detail.uncheckedStatements.awaitingTranscription,
+          not_yet_read: detail.uncheckedStatements.notYetRead,
         },
         family_banks: detail.familyBanks.map((b) => ({ bank_name: b.bankName, branch: b.branch })),
         banks_read_since_close: detail.banksReadSinceClose === null ? null : [...detail.banksReadSinceClose],

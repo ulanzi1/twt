@@ -4,14 +4,32 @@
 import { randomUUID } from 'node:crypto';
 
 import { StatementDrivesResponse, ReconciliationCaseDetail, type StatementDrive } from '@twt/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
+import { signAccessToken } from '../../../src/modules/auth/member/tokens.js';
+import { createTestApp, hasDatabase, teardown, TEST_ORIGIN, type TestApp } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 import { seedMemorialWorld } from '../memorial/_fixture.js';
 import { staffClient } from './_staff.js';
 
 const SET_ASIDE = 'statement_set_aside';
+
+// The stream-busy answer needs the domain write to give up, which no HTTP request can arrange: a flag makes it throw ONCE.
+const busy = vi.hoisted(() => ({ once: false }));
+vi.mock('@twt/domain', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@twt/domain')>();
+  return {
+    ...actual,
+    reconciliation: {
+      ...actual.reconciliation,
+      setStatementAside: (...args: Parameters<typeof actual.reconciliation.setStatementAside>) => {
+        if (!busy.once) return actual.reconciliation.setStatementAside(...args);
+        busy.once = false;
+        return Promise.reject(new actual.pool.PoolLifecycleAppendRetryExhaustedError('a-pool', 5));
+      },
+    },
+  };
+});
 
 describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeout: 60_000 }, () => {
   let app: TestApp;
@@ -123,7 +141,7 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
   it('AC4 — a reviewer sets it aside once: recorded with who and why; asked again, it says so', async () => {
     const w = await world();
     const reviewer = await staff(w, 'finance_officer');
-    const done = await setAside(reviewer, w, w.bad, 'file_unreadable');
+    const done = await setAside(reviewer, w, w.bad.toUpperCase(), 'file_unreadable'); // typed in capitals: stored and answered in lower case
     expect(done.statusCode, done.body).toBe(201);
     expect(done.json()).toMatchObject({ statement_event_id: w.bad, pool_id: w.poolId, reason_code: 'file_unreadable', actor_display: 'Asha Reviewer' });
     const again = await setAside(reviewer, w, w.bad);
@@ -147,6 +165,54 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
     const nameless = await staffClient(app, webauthn, { pariwarId: w.pariwarId, role: 'finance_officer', actionContext: SET_ASIDE });
     expect((await setAside(nameless, w, w.bad)).statusCode).toBe(409);
     expect((await setAside(await staff(w, 'finance_officer'), w, w.bad, 'I think it is broken')).statusCode).toBe(400);
+    expect(await setAsideEvents(w)).toBe(0);
+  });
+
+  it('AC4 — signed out, or signed in as a member: no', async () => {
+    const w = await world();
+    const url = `/api/v1/p/${w.pariwarId}/admin/reconciliation/statements/${w.bad}/set-aside`;
+    const member = signAccessToken(app.app, { memberId: w.memberId, pariwarId: w.pariwarId, deviceId: 'test-device' }, 60_000);
+    for (const authorization of [undefined, `Bearer ${member}`]) {
+      const res = await app.app.inject({
+        method: 'POST', url, payload: { reason_code: 'stored_file_missing' },
+        headers: { origin: TEST_ORIGIN, ...(authorization ? { authorization } : {}) },
+      });
+      expect([res.statusCode, res.body.includes('auth.session_required')], res.body).toEqual([401, true]);
+    }
+    expect(await setAsideEvents(w)).toBe(0);
+  });
+
+  it('AC9 — saved lines, a settled drive and a busy stream each answer 409 with its own code, and write nothing', async () => {
+    const w = await world();
+    const reviewer = await staff(w, 'finance_officer');
+    const answer = async (id: string) => {
+      const res = await setAside(reviewer, w, id);
+      return [res.statusCode, res.json<{ error?: { code?: string } }>().error?.code];
+    };
+    await app.pool.query(
+      `INSERT INTO bank_statement_entries
+         (entry_id, pariwar_id, pool_id, statement_event_id, claim_case_id, bank_code, transaction_id_utr, amount, transaction_date, entry_type, parser_version)
+       VALUES ($1, $2, $3, $4, $5, 'sbi', '1', 1, '2026-12-20', 'credit', 'sbi@1')`,
+      [randomUUID(), w.pariwarId, w.poolId, w.bad, w.claimCaseId],
+    );
+    expect(await answer(w.bad)).toEqual([409, 'reconciliation.statement_rows_saved']);
+
+    const second = await w.upload();
+    await w.failOn(second, '2026-12-20');
+    await w.failOn(second, '2026-12-21');
+    busy.once = true;
+    expect(await answer(second)).toEqual([409, 'reconciliation.statement_busy']);
+    const c = await app.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL session_replication_role = 'replica'"); // the STATE is the input; the sweep has its own journey test
+      await c.query(`UPDATE pools SET current_state = 'settled' WHERE pool_id = $1`, [w.poolId]);
+      await c.query('COMMIT');
+    } finally {
+      await c.query('ROLLBACK').catch(() => undefined);
+      c.release();
+    }
+    expect(await answer(second)).toEqual([409, 'reconciliation.statement_drive_settled']);
     expect(await setAsideEvents(w)).toBe(0);
   });
 
@@ -184,6 +250,17 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
     expect((await list(helpline, w)).body!.drives[0]!.statements[0]).toMatchObject({ uploaded_by: 'staff', rows_read: 1, status: 'waiting', failures: null });
   });
 
+  it('AC7 — a file that has failed and is not yet set aside is counted for the trustee', async () => {
+    const w = await world();
+    const member = randomUUID();
+    await w.put(w.alertId, 'contribution.reconciliation-mismatch', { poolId: w.poolId, memberId: member, alertId: w.alertId, reason: 'wrong_pool' });
+    const res = await (await staff(w, 'finance_officer')).inject({
+      method: 'GET', url: `/api/v1/p/${w.pariwarId}/admin/reconciliation-review/cases/${encodeURIComponent(`mismatch:${w.poolId}:${member}`)}`,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(ReconciliationCaseDetail.parse(res.json()).unchecked_statements).toEqual({ set_aside: 0, empty: 0, awaiting_transcription: 0, not_yet_read: 1 });
+  });
+
   it('AC7 — a member’s case carries the drive’s facts for the trustee', async () => {
     const w = await world();
     const member = randomUUID();
@@ -195,7 +272,7 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
     });
     expect(res.statusCode, res.body).toBe(200);
     expect(ReconciliationCaseDetail.parse(res.json())).toMatchObject({
-      unchecked_statements: { set_aside: 1, empty: 0, awaiting_transcription: 0 },
+      unchecked_statements: { set_aside: 1, empty: 0, awaiting_transcription: 0, not_yet_read: 0 },
       family_banks: [{ bank_name: 'State Bank of India', branch: 'Branch 1' }, { bank_name: 'State Bank of India', branch: 'Branch 2' }],
       banks_read_since_close: [],
     });

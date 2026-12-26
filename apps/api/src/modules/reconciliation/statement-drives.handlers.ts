@@ -42,6 +42,11 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
         pariwarId, ...(limit === undefined ? {} : { limit }),
       });
       // Once per different person, ⛔ once per statement.
+      //
+      // DELIBERATE (`2026-12-26-667` item 3; checklist families 8 and 9): the name is looked up HERE, when shown, and ⛔ saved with the
+      // set-aside event, though the set-aside has no undo. The event keeps the account id, so who did it is not lost; a renamed account
+      // shows its new name, and a name no longer found shows as "a member of staff". Re-examine if a set-aside is ever disputed, or a staff
+      // account can be renamed or removed.
       const people = [...new Set(drives.flatMap((d) => d.statements.flatMap((s) => s.setAside?.actorId ?? [])))];
       const nameOf = new Map(await Promise.all(people.map(async (id) => [id, await getDisplayName(deps.pool, id)] as const)));
       const [canUpload, canSetAside] = [await mayUpload(request), await maySetAside(request)];
@@ -83,7 +88,8 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
 
     async postSetAside(request: FastifyRequest, reply: FastifyReply): Promise<StatementSetAsideResponse> {
       const { actorId, pariwarId } = actorOf(request);
-      const { statementEventId } = request.params as { statementEventId: string };
+      // Lower case from here on: the answer and the audit lines must carry the id as it is stored.
+      const statementEventId = (request.params as { statementEventId: string }).statementEventId.toLowerCase();
       const { reason_code: reasonCode } = request.body as StatementSetAsideRequest;
       const refuse = (reason: string, err: Error): never => {
         emitAuthAudit(deps, request, 'admin_reconciliation.statement_set_aside_rejected', {

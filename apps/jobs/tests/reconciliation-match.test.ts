@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolStatementUploadsMock, listAlertAttestationsMock, listExistingVerdictKeysMock, listConfirmedEntryIdsMock, resolveAlertLiveWindowMock, persistStatementEntriesMock, listEntriesForPoolsMock, claimMatcherVerdictMock, isAlertLiveMock, appendConfirmedMock, appendMismatchMock, listReadStatementEventIdsMock, listLiveConfirmedUtrsMock, appendStatementReadMock, appendStatementReadFailedMock, listSetAsideMock, listSavedMock, createKeyedStoreMock, parseStatementMock, getBytesMock } =
+const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolStatementUploadsMock, listAlertAttestationsMock, listExistingVerdictKeysMock, listConfirmedEntryIdsMock, resolveAlertLiveWindowMock, persistStatementEntriesMock, persistUnlessSetAsideMock, listEntriesForPoolsMock, claimMatcherVerdictMock, isAlertLiveMock, appendConfirmedMock, appendMismatchMock, listReadStatementEventIdsMock, listLiveConfirmedUtrsMock, appendStatementReadMock, appendStatementReadFailedMock, listSetAsideMock, listSavedMock, createKeyedStoreMock, parseStatementMock, getBytesMock } =
   vi.hoisted(() => ({
     withPariwarScopeMock: vi.fn(),
     getCycleAlertMock: vi.fn(),
@@ -21,6 +21,7 @@ const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolSta
     listConfirmedEntryIdsMock: vi.fn(),
     resolveAlertLiveWindowMock: vi.fn(),
     persistStatementEntriesMock: vi.fn(),
+    persistUnlessSetAsideMock: vi.fn(),
     listEntriesForPoolsMock: vi.fn(),
     claimMatcherVerdictMock: vi.fn(),
     isAlertLiveMock: vi.fn(),
@@ -54,7 +55,7 @@ vi.mock('@twt/domain', async (importOriginal) => {
       listExistingVerdictKeys: listExistingVerdictKeysMock,
       listConfirmedEntryIds: listConfirmedEntryIdsMock,
       resolveAlertLiveWindow: resolveAlertLiveWindowMock,
-      persistStatementEntries: persistStatementEntriesMock,
+      persistStatementEntriesUnlessSetAside: persistUnlessSetAsideMock,
       listEntriesForPools: listEntriesForPoolsMock,
       claimMatcherVerdict: claimMatcherVerdictMock,
       appendConfirmedContribution: appendConfirmedMock,
@@ -128,6 +129,8 @@ beforeEach(() => {
   resolveAlertLiveWindowMock.mockResolvedValue({});
   listEntriesForPoolsMock.mockResolvedValue([]);
   persistStatementEntriesMock.mockResolvedValue(0);
+  // The lock and the set-aside check are the domain's (proved live there); here the save is the same mock as before.
+  persistUnlessSetAsideMock.mockImplementation(async (_client: unknown, input: { rows: unknown[] }) => persistStatementEntriesMock({}, input.rows));
   claimMatcherVerdictMock.mockResolvedValue('write');
   isAlertLiveMock.mockResolvedValue(true);
   appendConfirmedMock.mockResolvedValue('confirmed-event-id');
@@ -733,6 +736,44 @@ describe('runReconciliationMatch — a file that cannot be read (Story 7.14)', (
     expect(getBytesMock).not.toHaveBeenCalled();
     expect(failures()).toEqual([]);
     expect(readIds()).toEqual(['saved']);
+  });
+
+  it('AC3 / F7 — two runs: rows saved and a verdict fails; the stored file is lost; the next run finishes it, with no failure', async () => {
+    listPoolStatementUploadsMock.mockResolvedValue([up('s')]);
+    listAlertAttestationsMock.mockResolvedValue([
+      { attestationEventId: 'att-m1', memberId: 'm1', poolId: POOL_ID, alertId: ALERT_ID, tr: 'tr-m1', utr: '100000000001' },
+    ]);
+    listEntriesForPoolsMock.mockResolvedValue([
+      { entryId: 'e1', poolId: POOL_ID, transactionIdUtr: '100000000001', amount: 100_000, transactionDate: '2026-07-10', senderVpa: null, entryType: 'credit' },
+    ]);
+    getBytesMock.mockResolvedValue(new Uint8Array([1]));
+    parseStatementMock.mockReturnValue({ entries: [oneEntry], rejected: [] });
+    // What has rows is what was really saved, not a preset answer.
+    const saved = new Set<string>();
+    persistStatementEntriesMock.mockImplementation(async (_db: unknown, rows: { statementEventId: string }[]) => {
+      for (const row of rows) saved.add(row.statementEventId);
+      return rows.length;
+    });
+    listSavedMock.mockImplementation(async () => new Set(saved));
+    appendConfirmedMock.mockRejectedValueOnce(new Error('db'));
+    await runReconciliationMatch(deps(), envelope());
+    expect([readIds(), failures()]).toEqual([[], []]);
+
+    getBytesMock.mockClear();
+    getBytesMock.mockRejectedValue(new Error('the stored file is gone'));
+    await runReconciliationMatch(deps(), envelope());
+    expect(getBytesMock).not.toHaveBeenCalled();
+    expect([readIds(), failures()]).toEqual([['s'], []]);
+  });
+
+  it('review P1 — set aside while it was being read: nothing is saved for it, and it is not marked read', async () => {
+    listPoolStatementUploadsMock.mockResolvedValue([up('late-aside')]);
+    getBytesMock.mockResolvedValue(new Uint8Array([1]));
+    parseStatementMock.mockReturnValue({ entries: [oneEntry], rejected: [] });
+    persistUnlessSetAsideMock.mockResolvedValue(null);
+    expect(await runReconciliationMatch(deps(), envelope())).toMatchObject({ entriesPersisted: 0, statementsRead: 0 });
+    expect(persistUnlessSetAsideMock.mock.calls[0]![1]).toMatchObject({ alertId: ALERT_ID, poolId: POOL_ID, statementEventId: 'late-aside' });
+    expect([readIds(), failures()]).toEqual([[], []]);
   });
 });
 

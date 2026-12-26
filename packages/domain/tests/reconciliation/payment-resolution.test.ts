@@ -207,5 +207,9 @@ describe('one statement’s story: foldStatementFacts, statementStatus, missingS
     expect(isTranscriptionAnswered(P, request, facts(upload('s', { eventVersion: 6 }), about('read', 's')))).toBe(true);
     expect(isTranscriptionAnswered(P, request, facts(upload('s', { eventVersion: 6 }), about('read', 's'), about('set-aside', 's')))).toBe(false);
     expect(isTranscriptionAnswered('OTHER', request, facts(upload('s', { eventVersion: 6 }), about('read', 's')))).toBe(false);
+    // The trustee's warning narrows WHICH statements may answer (same bank, `-667`).
+    const both = facts(upload('s', { eventVersion: 6 }), about('read', 's'), upload('t', { eventVersion: 7 }), about('read', 't'));
+    expect(isTranscriptionAnswered(P, request, both, (id) => id === 't')).toBe(true);
+    expect(isTranscriptionAnswered(P, request, both, (id) => id === 'other-bank')).toBe(false);
   });
 });

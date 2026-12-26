@@ -53,8 +53,11 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
   const pariwar = ids.pariwarId(pariwarId);
   const deceasedMemberId = randomUUID();
   const files = new Map<string, Uint8Array>();
+  /** Every key storage was asked for, in order. */
+  const asked: string[] = [];
   const storage = {
     getBytes: async (key: string) => {
+      asked.push(key);
       const bytes = files.get(key);
       if (!bytes) throw new Error(`no such object ${key}`);
       return bytes;
@@ -67,7 +70,7 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
     // Frozen 15 days and one second ago: Day 15 is today, just past — so the date the drive shows ("Closed on") is in the past, as
     // it always is in production, and the window that takes a deposit still includes today.
     cohort = await seedPoolCohort(pool, {
-      scale: 1, n: 1, cycleCount: 3, pariwarId, committedAt: new Date(Date.now() - CYCLE_WINDOW_DAYS * MS_PER_DAY - 1000),
+      scale: 1, n: 1, cycleCount: 5, pariwarId, committedAt: new Date(Date.now() - CYCLE_WINDOW_DAYS * MS_PER_DAY - 1000),
     });
     // The claim each drive is for, and the person it is for: the public and member readers start from them.
     await pool.query(
@@ -189,7 +192,9 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
   }
 
   /** The family's statement: the file in storage, and the upload event the API writes. */
-  async function uploadStatement(cycle: SeededPoolCohort['cycles'][number], poolId: string, utr: string): Promise<void> {
+  async function uploadStatement(
+    cycle: SeededPoolCohort['cycles'][number], poolId: string, utr: string, by: 'nominee' | 'staff' = 'nominee',
+  ): Promise<{ statementEventId: string; objectKey: string }> {
     const { rows } = await pool.query<{ d: string }>(`SELECT to_char(now() AT TIME ZONE 'Asia/Kolkata', 'DD/MM/YYYY') AS d`);
     const day = rows[0]!.d;
     const objectKey = `e2e/${randomUUID()}`;
@@ -204,13 +209,14 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
     );
     const payload = reconciliation.ReconciliationStatementUploadedPayloadSchema.parse({
       poolId, claimCaseId: cycle.frozenClaims[0]!.claimCaseId, bankCode: 'sbi', objectKey, parsed: true, parserVersion: 'sbi@1',
-      rowsParsed: 1, rowsRejected: 0, uploadedByRole: 'nominee',
+      rowsParsed: 1, rowsRejected: 0, uploadedByRole: by,
     });
-    await pool.query(
+    const { rows: saved } = await pool.query<{ id: string }>(
       `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
-       SELECT $1, $2, $3::jsonb, max(event_version) + 1, $4, $5 FROM events_log WHERE stream_id = $1`,
+       SELECT $1, $2, $3::jsonb, max(event_version) + 1, $4, $5 FROM events_log WHERE stream_id = $1 RETURNING event_id AS id`,
       [poolId, reconciliation.RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE, JSON.stringify(payload), deceasedMemberId, pariwarId],
     );
+    return { statementEventId: saved[0]!.id, objectKey };
   }
 
   async function closedAt(alertId: string): Promise<Date> {
@@ -327,5 +333,80 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
     expect(await states(stuck.cycleId)).toBe('closed/closed');
     expect(await states(ready.cycleId)).toBe('settled/settled');
     expect(alertDomain.deriveAlertId(ready.cycleId)).toBe(readyDrive.alertId);
+  }, 60_000);
+
+  // ── Story 7.14 (AC9) — a file nobody can read, and the person who sets it aside ──────────────────
+
+  const DAY1 = new Date('2026-12-24T06:00:00.000Z');
+  const DAY2 = new Date('2026-12-25T06:00:00.000Z');
+  const quiet = () => undefined;
+  const matchOn = (cycleId: string, now: Date) => runReconciliationMatch({ pool, bankStatementStorage: storage, now: () => now, onAlarm: quiet }, envelope(cycleId));
+  const setAside = (statementEventId: string) =>
+    withPariwarScope(pool, pariwarId, (_db, client) =>
+      reconciliation.setStatementAside(client, { pariwarId: pariwar, statementEventId, reasonCode: 'stored_file_missing', actorId: deceasedMemberId, now: new Date() }),
+    );
+  /** What the settle sweep says about ONE closed cycle, and the drive's state after it. */
+  async function settle(cycleId: string, alertId: string): Promise<string> {
+    const { tailDeadlineAt } = cycleCalendar.reconciliationTailDeadline(await closedAt(alertId), []);
+    const before = await states(cycleId);
+    const { rows } = await pool.query<{ pool_id: string }>('SELECT pool_id FROM pools WHERE cycle_id = $1', [cycleId]);
+    const poolId = ids.poolId(rows[0]!.pool_id);
+    const verdicts = await withPariwarScope(pool, pariwarId, async (db) =>
+      reconciliation.readPoolSettlement(db, { pariwarId: pariwar, alertId: ids.alertId(alertId), poolIds: [poolId], closedAt: await closedAt(alertId), tailDeadlineAt, now: tailDeadlineAt }),
+    );
+    const verdict = verdicts.get(poolId)!;
+    await runSettleCycleSweep({ pool, now: () => tailDeadlineAt });
+    const after = await states(cycleId);
+    expect(after).toBe(verdict.ready ? 'settled/settled' : before); // the SWEEP did what the read behind it says
+    return verdict.ready ? 'settled' : verdict.reason;
+  }
+  const failuresOf = async (statementEventId: string): Promise<number> => {
+    const { rows } = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM events_log WHERE pariwar_id = $1 AND event_type = 'reconciliation.statement-read-failed' AND payload ->> 'statementEventId' = $2`,
+      [pariwarId, statementEventId],
+    );
+    return rows[0]!.n;
+  };
+
+  it('⭐ 7.14 — a file that cannot be read holds the drive; staff add a good one, a person sets the bad one aside, and the drive settles', async () => {
+    const cycle = cohort.cycles[3]!;
+    const utr = '800000000715';
+    const drive = await openDrive(cycle);
+    await payAndEnterUtr(drive, utr);
+    await runCloseCycleAlertSweep({ pool, now: pastDay15 });
+    const bad = await uploadStatement(cycle, drive.poolId, utr);
+    files.delete(bad.objectKey); // its stored bytes are gone
+
+    await matchOn(cycle.cycleId, DAY1);
+    await matchOn(cycle.cycleId, new Date(DAY1.getTime() + 60 * 60 * 1000)); // the same Indian day: ⛔ a second failure
+    expect(await failuresOf(bad.statementEventId)).toBe(1);
+    expect(await setAside(bad.statementEventId)).toMatchObject({ outcome: 'refused', reason: 'not_failed' });
+    await matchOn(cycle.cycleId, DAY2);
+    expect(await failuresOf(bad.statementEventId)).toBe(2);
+
+    await uploadStatement(cycle, drive.poolId, utr, 'staff');
+    expect(await matchOn(cycle.cycleId, DAY2)).toMatchObject({ confirmed: 1, statementsRead: 1 });
+    // The member is confirmed and a late statement was read: only the broken file is left.
+    expect(await settle(cycle.cycleId, drive.alertId)).toBe('unread_statement');
+
+    expect(await setAside(bad.statementEventId)).toMatchObject({ outcome: 'set_aside' });
+    asked.length = 0;
+    await matchOn(cycle.cycleId, new Date(DAY2.getTime() + MS_PER_DAY));
+    expect(asked.filter((key) => key === bad.objectKey)).toEqual([]);
+    expect(await settle(cycle.cycleId, drive.alertId)).toBe('settled');
+  }, 60_000);
+
+  it('7.14 — a drive with ONLY the broken file never settles: set aside, it still needs a statement from after the close', async () => {
+    const cycle = cohort.cycles[4]!;
+    const drive = await openDrive(cycle);
+    await runCloseCycleAlertSweep({ pool, now: pastDay15 });
+    const bad = await uploadStatement(cycle, drive.poolId, '800000000716');
+    files.delete(bad.objectKey);
+    await matchOn(cycle.cycleId, DAY1);
+    await matchOn(cycle.cycleId, DAY2);
+    expect(await settle(cycle.cycleId, drive.alertId)).toBe('no_statement');
+    expect(await setAside(bad.statementEventId)).toMatchObject({ outcome: 'set_aside' });
+    expect(await settle(cycle.cycleId, drive.alertId)).toBe('no_statement');
+    expect(await states(cycle.cycleId)).toBe('closed/closed');
   }, 60_000);
 });

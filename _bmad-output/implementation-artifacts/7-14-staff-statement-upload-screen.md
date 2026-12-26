@@ -210,7 +210,7 @@ The registry, the matcher's header and `settlement-read.ts`'s header match the c
   - [x] 3.3 The case detail's three fields; `missing_statement: 'failed'`.
 - [x] **Task 4 - The admin page** (AC1, AC2, AC4): `modules/bank-statements/`, its route, the router entry, the header link, client and hooks. Copy in its own `i18n-en.ts`.
 - [x] **Task 5 - The review page** (AC6, AC7): the three warnings, the banks line, the new words, the link. Setting aside also reloads the review list and the open case.
-- [ ] **Task 6 - The end-to-end gate** (AC9), with the mutations run and recorded.
+- [x] **Task 6 - The end-to-end gate** (AC9), with the mutations run and recorded.
 - [ ] **Task 7 - Browser pass** on the real API: add a statement as a helpline operator, set one aside as a finance officer, keyboard only once.
 - [ ] **Task 8 - Records** (AC10): ADR addendum, `deferred-work.md` dated line on the 7.12 item, the story's Stops, the ledger.
 - [ ] **Task 9 - Full checks**: `pnpm turbo lint test typecheck`, the root gates, then `ci:local` on :5433, before a PR.
@@ -315,7 +315,8 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 - Task 0.5: NOT done as written. No baseline was run before the change. The jobs, domain, contracts and events specs were run after it; the api and
   admin specs on the list have not been run yet, except the writers fence.
 - Eight mutations RED (2026-12-26): `setAside` out of each pool function; one failed day enough; own drive not first; saved id without the drive;
-  the worker's set-aside skip out; a breaker skip recorded as a failure; a saved file fetched again. AC9's own mutations are still to run (Task 6).
+  the worker's set-aside skip out; a breaker skip recorded as a failure; a saved file fetched again. AC9's own mutations (Task 6), against the journey: failure event not written, `setAside` out of `poolsWithUnreadStatement`,
+  matcher skip removed. All RED. (The second first ran against `dist`, which the tests do not load, and changed nothing; it was repeated in `src`.)
 
 ### Completion Notes List
 
@@ -331,6 +332,8 @@ Claude Opus 5.6 (`claude-opus-5-6`)
   - SBI's file is Excel with a password, not CSV, and has no "Value Date" column. Saved as CSV, `sbi@1` returns 12 rows, all 12 of them withdrawals
     taken as deposits with the BALANCE as the amount, and no payment number. It would count as READ.
   - ANSWERED by BigDev (`-663`): AC11 is added here, and row `7-19-read-a-statement-from-any-bank` is minted. The Panel note on the five-bank list is written, not sent.
+- 2026-12-26: Task 6 built: two journeys in `pool-lifecycle-live.test.ts` (settles after the set-aside; a drive with only the broken file never does). They call
+  the domain write; the HTTP half is `statement-drives.spec.ts`.
 - 2026-12-26: Tasks 4 and 5 built: the page at `/p/$pariwarId/bank-statements`, its header link, the three warnings, the banks line and the link from a takeover row.
   Not seen in a browser yet (Task 7). The English staff wording in `modules/bank-statements/i18n-en.ts` was written by the session; BigDev has not read it.
   Nine mutations against the two new admin test files: all RED.
@@ -360,7 +363,7 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 - `packages/domain/tests/reconciliation/{payment-resolution,matcher,matcher-invariants}.test.ts`
 - `packages/domain/tests/integration/reconciliation/statement-set-aside.spec.ts` (new)
 - `packages/contracts/tests/reconciliation.test.ts`
-- `apps/jobs/tests/reconciliation-match.test.ts`, `apps/jobs/tests/statement-wrong-drive-live.test.ts` (new)
+- `apps/jobs/tests/reconciliation-match.test.ts`, `apps/jobs/tests/statement-wrong-drive-live.test.ts` (new), `apps/jobs/tests/pool-lifecycle-live.test.ts`
 - `apps/api/tests/unit/back-prove-input-writers-fence.test.ts`
 
 ### Change Log
@@ -372,4 +375,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-26 | 1.2 | Every stop has a row: `7-17` and `7-18` minted (`-660`). No acceptance criterion changed except AC10's list of what stays open |
 | 2026-12-26 | 1.3 | Dev started: row in-progress. Tasks 1 and 2 done; Task 0.5 not done as written. Real sample statements received and tried |
 | 2026-12-26 | 1.4 | AC11 and Task 2.3 added and built (`-663`): a file counts as read only when its headings and running balance prove it. Row `7-19` minted |
-| 2026-12-26 | 1.5 | Tasks 3, 4 and 5 done. Open: 6 (end to end), 7 (browser), 8 (records), 9 (full checks) |
+| 2026-12-26 | 1.5 | Tasks 3, 4, 5 and 6 done. Open: 7 (browser), 8 (records), 9 (full checks) |

@@ -570,7 +570,7 @@ and finds neither.
   (the template *"filed AT CREATE-STORY"*: not done, and why); the reading of *"the person's review screen"* as every filled-in screen; and, as a
   difference and not a variance, that `-450` AD9's *"No name, no link"* governs the code text only. **The eighth notice kind** (QE10 A) is a NEW ADR amending
   ADR-0045, drafted here, ratified by the trustees before go-live (Row 78 (k)), not before the build - the way ADR-0045 itself went (Row 51 (e)).
-- [ ] **0.4** (WRITTEN, NOT SENT: `trustee-panel-routing-note-2026-12-26-13-9-registration-drafts.md`; its Q numbers are these PQ numbers. BigDev reads its Hindi, then sends.) Write the Panel note (PQ1-PQ14) from the template; group PQ3, PQ4 and PQ9 as confirms; leave PQ12 out if QE14 is B; BigDev reads the Hindi; commit alone; BigDev sends.
+- [ ] **0.4** (WRITTEN, NOT SENT: `trustee-panel-routing-note-2026-12-26-13-9-registration-drafts.md`; its Q numbers are these PQ numbers. BigDev has read its Hindi: "yes fine". BigDev sends.) Write the Panel note (PQ1-PQ14) from the template; group PQ3, PQ4 and PQ9 as confirms; leave PQ12 out if QE14 is B; BigDev reads the Hindi; commit alone; BigDev sends.
 - [x] **0.5** (DONE 2026-12-26: on the sheet, NOT submitted. Slots `worker1` / `worker2`; config keys `sms.dlt.template_id.field_worker.registration_started.<locale>`; the segment cost is
   computed, so Task 6 pins it in `sms-segment-cost.test.ts`.) On approval of the words, file 27-28 in `docs/launch-gate-inventory/dlt-template-requests-6-19.md` at every place a pair touches
   (dated note, MSG91 step, main table, wording section, cost line, rejection row, Record row). Both Unicode, because a name may be Devanagari.

@@ -64,9 +64,9 @@ export async function resolveClaimNomineeRecipient(db: Db, pariwarId: PariwarId,
     if (declaration.liveFindingIds.length === 0) continue; // set aside
     findingStands = true;
     const rankOne = payeeOfDeclaration(declaration.status) === 'nominees' ? declaration.entries.find((e) => e.rank === 1) : undefined;
-    // ⚠ A closed or denied claim's answer can be OLDER than a correction (a wrong number fixed on a newer claim): the code goes to the latest
-    // correction of that person's entry, ⛔ to the number it replaced.
-    if (rankOne) return { kind: 'survivor', versionId: open ? rankOne.versionId : await readNomineeVersionHead(db, pariwarId, rankOne.versionId) };
+    // ⚠ ANY claim's answer can be OLDER than a correction — a correction moves only its own claim's determination, so another claim, open or
+    // closed, still names the version before it. The code goes to the latest correction of that person's entry, ⛔ to the number it replaced.
+    if (rankOne) return { kind: 'survivor', versionId: await readNomineeVersionHead(db, pariwarId, rankOne.versionId) };
     if (open && declaration.status !== 'undetermined' && declaration.status !== 'unversioned') decidedByAnOpenClaim = true;
   }
   return findingStands ? { kind: 'none', because: 'survivor' } : { kind: 'latest' };

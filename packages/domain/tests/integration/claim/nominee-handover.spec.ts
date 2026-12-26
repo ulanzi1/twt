@@ -113,6 +113,25 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the filing code after a finding (
     expect(await recipient(c.client, c.mid)).toEqual({ kind: 'survivor', versionId: corrected!.versionId });
   });
 
+  it('⭐ …an OPEN claim that still names the version before a correction sends to the corrected number too', async () => {
+    const c = await determinedClaim();
+    const v = await versionsOf(c.mid);
+    const r = await raise(c);
+    await found(c, r.investigationId);
+    const all = await listNomineeDeclarationVersions(getTx().tx, PID, c.mid as never);
+    const survivor = all.find((x) => x.versionId === v.get('2:1'))!;
+    // A correction made on ANOTHER claim leaves this one's determination naming the version before it.
+    const [corrected] = await getTx()
+      .tx.insert(schema.memberNomineeVersions)
+      .values({
+        memberId: c.mid as never, pariwarId: PID, rank: 2, versionNo: 2, declarationId: randomUUID(), kind: 'declared', source: 'correction',
+        nameCiphertext: 'enc:v1:n', relationship: survivor.relationship, mobileCiphertext: 'enc:v1:corrected', addressCiphertext: null,
+        splitPct: survivor.splitPct, recordedAt: new Date(), effectiveAt: survivor.effectiveAt, correctsVersionId: survivor.versionId,
+      })
+      .returning();
+    expect(await recipient(c.client, c.mid)).toEqual({ kind: 'survivor', versionId: corrected!.versionId });
+  });
+
   it('…and with nobody left, a denied claim sends a code to ⛔ nobody', async () => {
     const c = await determinedClaim(1);
     const r = await raise(c);

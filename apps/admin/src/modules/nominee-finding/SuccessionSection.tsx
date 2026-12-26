@@ -159,7 +159,12 @@ export function SuccessionSection({
       <ul className="flex flex-col gap-3">
         {data.people.map((p) => {
           const act = (body: api.SuccessionAct) => api.postSuccessionAct(pariwarId, claimCaseId, p.succession_claim_id, body);
-          const others = [...waiting, ...agreed].filter((o) => o.succession_claim_id !== p.succession_claim_id);
+          // ⭐ Also whoever gave way to THIS person: a court's paper can name them after all, and it is recorded from here.
+          const others = data.people.filter(
+            (o) =>
+              o.succession_claim_id !== p.succession_claim_id &&
+              (o.status === 'authorised' || (o.status === 'recorded' && (!gaveWay(o) || o.gives_way!.to_succession_claim_id === p.succession_claim_id))),
+          );
           const told = p.decision?.told_missing ?? null;
           const isWaiting = p.status === 'recorded' && !gaveWay(p);
           const spoken = spokenName(p.name, 'name');
@@ -171,13 +176,14 @@ export function SuccessionSection({
               <p className="text-xs">
                 <ReadableText value={p.mobile} /> · <ReadableText value={p.address} />
               </p>
-              <p data-testid={`succession-status-${p.succession_claim_id}`}>{gaveWay(p) ? t.givesWay.line(p.gives_way!.basis) : t.status[p.status]}</p>
+              <p data-testid={`succession-status-${p.succession_claim_id}`}>{p.status === 'recorded' && gaveWay(p) ? t.givesWay.line(p.gives_way!.basis) : t.status[p.status]}</p>
               {p.note !== null ? (
                 <p className="text-xs">
                   {en.note}: <ReadableText value={p.note} />
                 </p>
               ) : null}
-              {p.gives_way !== null ? (
+              {/* ⛔ The same "a note is on file" line twice: somebody who may read neither is told once. */}
+              {p.gives_way !== null && !(p.note?.state === 'withheld' && p.gives_way.note.state === 'withheld') ? (
                 <p className="text-xs">
                   {en.note}: <ReadableText value={p.gives_way.note} />
                 </p>
@@ -227,7 +233,8 @@ export function SuccessionSection({
                   <ReadOut testId={`succession-h7-${p.succession_claim_id}`} lines={[hi.h7]} />
                 </>
               ) : null}
-              {!trustee && isWaiting ? <AddPaper pariwarId={pariwarId} claimCaseId={claimCaseId} successionClaimId={p.succession_claim_id} onDone={onDone} /> : null}
+              {/* A paper may be brought for anybody still recorded — a court's paper for somebody who had given way is the ordinary case. */}
+              {!trustee && p.status === 'recorded' ? <AddPaper pariwarId={pariwarId} claimCaseId={claimCaseId} successionClaimId={p.succession_claim_id} onDone={onDone} /> : null}
               {!trustee && isWaiting && others.length > 0 ? (
                 <ActForm
                   testId={`succession-gives-way-${p.succession_claim_id}`}
@@ -246,6 +253,8 @@ export function SuccessionSection({
               ) : null}
               {data.can_decide && trustee && isWaiting ? (
                 <>
+                  {/* ⛔ Offered to somebody who named another who still stands: that yes is always refused. */}
+                  {namesSomebody(p) ? null : (
                   <ActForm
                     testId={`succession-authorise-${p.succession_claim_id}`}
                     legend={t.authorise.legend}
@@ -257,6 +266,7 @@ export function SuccessionSection({
                     onDone={(r) => done(t.authorise.done, r.claims_to_approve_again.length)}
                     onRefused={refresh}
                   />
+                  )}
                   <ActForm
                     testId={`succession-decline-${p.succession_claim_id}`}
                     legend={t.decline.legend}

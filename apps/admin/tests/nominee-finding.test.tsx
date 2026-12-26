@@ -333,6 +333,36 @@ describe('relatives: "gives way" never strands, and the calls stay true (code re
     expect(screen.getByTestId(`succession-status-${P1}`).textContent).toBe(t.succession.status.recorded);
   });
 
+  it('⭐ a court’s paper for the one who GAVE WAY: it can be uploaded against them, and recorded from the person they named', async () => {
+    mocked.getSuccession.mockResolvedValue(succession([person({ gives_way: gave(P2) }), usha()]));
+    await open('helpline', empty());
+    expect(await screen.findByTestId(`succession-gives-way-${P2}-to-${P1}`)).toBeTruthy();
+    expect(screen.getByTestId(`succession-paper-file-${P1}`)).toBeTruthy();
+    expect(screen.queryByTestId(`succession-gives-way-${P1}`)).toBeNull();
+  });
+
+  it('a note nobody here may read is said to be on file ONCE, ⛔ twice', async () => {
+    mocked.getSuccession.mockResolvedValue(succession([person({ note: { state: 'withheld' }, gives_way: gave(P2) }), usha()]));
+    await open('helpline', empty());
+    const card = await screen.findByTestId(`succession-person-${P1}`);
+    expect(card.textContent!.split(t.withheld).length - 1).toBe(1);
+  });
+
+  it('a person answered since says so, ⛔ "agreed that another is paid"', async () => {
+    mocked.getSuccession.mockResolvedValue(succession([person({ status: 'declined', gives_way: gave(P2) }), usha()]));
+    await open('helpline', empty());
+    expect((await screen.findByTestId(`succession-status-${P1}`)).textContent).toBe(t.succession.status.declined);
+  });
+
+  it('⛔ a trustee is offered a yes for somebody who named another who still stands', async () => {
+    const third = '44444444-4444-4444-8444-444444444443';
+    mocked.getSuccession.mockResolvedValue({ ...succession([person({ gives_way: gave(P2) }), usha({ gives_way: gave(third) }), person({ succession_claim_id: third })]), can_decide: true });
+    await open('trustee', empty());
+    expect(await screen.findByTestId(`succession-decline-${P1}`)).toBeTruthy();
+    expect(screen.queryByTestId(`succession-authorise-${P1}`)).toBeNull();
+    expect(screen.getByTestId(`succession-authorise-${third}`)).toBeTruthy();
+  });
+
   it('⭐ a chain (one → two → three): the first is offered the third to give way to', async () => {
     const third = '44444444-4444-4444-8444-444444444443';
     mocked.getSuccession.mockResolvedValue(succession([person({ gives_way: gave(P2) }), usha({ gives_way: gave(third) }), person({ succession_claim_id: third, name: readable('Kiran Prasad') })]));

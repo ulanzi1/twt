@@ -1952,6 +1952,42 @@ describe.skipIf(!hasDatabase)('public Sahyog Vivran route (:5433)', { timeout: 3
       }
     });
 
+    it('11b.23-CR-W1 — the Pariwar id in CAPITALS gives the same drive: the same names, and the audit line keeps the lower-case id', async () => {
+      // The id is part of the encryption context and every value is written with the lower-case form, so decrypting with the id
+      // as typed in the address failed and the page showed no name (200, `null`).
+      const t = await createTestApp();
+      try {
+        const id = `P-2026-09-${randomUUID().slice(0, 6)}`;
+        const { pariwarId } = await seedDrive(t, {
+          canonicalIdentifier: id,
+          nomineeBank: [ACCOUNTS[0]!, { ...ACCOUNTS[1]!, holder: 'Suresh Prasad Yadav' }],
+          appeal: { stage: 2, category: 'procedural_correction' },
+        });
+        const capitals = pariwarId.toUpperCase();
+        expect(capitals).not.toBe(pariwarId);
+        const lower = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, tokenFor(id)) });
+        const upper = await t.app.inject({ method: 'GET', url: ROUTE(capitals, tokenFor(id)) });
+        expect(lower.statusCode).toBe(200);
+        expect(upper.statusCode).toBe(200);
+        const names = (res: typeof lower): unknown => (res.json() as { drive: { nomineeBankAccounts: unknown } }).drive.nomineeBankAccounts;
+        expect(names(lower)).toEqual([
+          { accountRank: 1, accountHolderName: 'Sunita Devi' },
+          { accountRank: 2, accountHolderName: 'Suresh Prasad Yadav' },
+        ]);
+        expect(names(upper)).toEqual(names(lower));
+        // Each of the two requests disclosed the reversal, so each wrote one line — both name the Pariwar the same way.
+        const { rows } = await t.pool.query<{ resource_locator: string }>(
+          `SELECT resource_locator FROM audit_log_entries
+            WHERE action = 'public_pages.sahyog_vivran.appeal_reversal_disclosed' AND pariwar_id = $1`,
+          [pariwarId],
+        );
+        const locator = `pariwar/${pariwarId}/public-pages/sahyog-vivran/${id}`;
+        expect(rows.map((r) => r.resource_locator)).toEqual([locator, locator]);
+      } finally {
+        await teardown(t);
+      }
+    });
+
     it('⭐⭐ AC1 — NO SCHEDULE ROW (`D8-default` FAIL-OPEN) still carries ⛔ NO coordinates', async () => {
       // ⚠⛔ THIS IS THE CASE THE WITHDRAWAL EXISTS FOR. FAIL-OPEN is the default for EVERY Pariwar
       // until the Trust acts (`2026-09-02-179` cl.1), so before 11b.11 a `closed` drive published the

@@ -64,9 +64,10 @@ export class InvalidClauseIdError extends Error {
  * The returned function validates with the shared `UUID_REGEX` and throws
  * `InvalidBrandedIdError` on failure — a typed, defense-in-depth guard against an
  * upstream bug handing an attacker-controlled or malformed value into a domain ID
- * (mirrors the `setPariwarScope` posture). The value is NOT mutated (no
- * lowercasing) — Postgres normalises `uuid` columns on store; callers that need a
- * canonical form should normalise explicitly.
+ * (mirrors the `setPariwarScope` posture). The value is returned in LOWER CASE, the
+ * form Postgres gives back for `uuid` columns — so anything that must match a stored
+ * value byte for byte (the Pariwar id in an encryption context) uses the branded id,
+ * never the raw input.
  */
 function uuidBrand<B extends string>(brand: B): (value: string) => Brand<B> {
   return (value: string): Brand<B> => {

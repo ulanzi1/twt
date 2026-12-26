@@ -204,6 +204,18 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the family memorial on the publi
     expect(fm.words[0]).toBe('माँ हमेशा मुस्कुराती थीं। वे सबकी मदद करती थीं।');
   });
 
+  it('11b.23-CR-W1 — the Pariwar id in CAPITALS shows the same memorial (its words are encrypted under the lower-case id)', async () => {
+    const w = await seedMemorialWorld(t);
+    const token = await tokenOf(w);
+    await handover(t, w);
+    await decide(w, await sendVersion(w), { action: 'approved' });
+    const shown = memorialOf(await page(w, token));
+    expect(shown).not.toBeNull();
+    const capitals = { ...w, pariwarId: w.pariwarId.toUpperCase() };
+    expect(capitals.pariwarId).not.toBe(w.pariwarId);
+    expect(memorialOf(await page(capitals, token))).toEqual(shown);
+  });
+
   it('AC1 / MP13 — the switch OFF ⇒ `familyMemorial: null` on an approved memorial (and the photo 404s)', async () => {
     const w = await seedMemorialWorld(t);
     const token = await tokenOf(w);

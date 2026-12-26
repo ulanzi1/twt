@@ -757,8 +757,11 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
       request: FastifyRequest,
       reply: FastifyReply,
     ): Promise<PublicSahyogVivranResponse | void> {
-      const { pariwarId: pariwarIdStr, driveToken } = request.params as PublicSahyogVivranParams;
-      const pariwarId = ids.pariwarId(pariwarIdStr);
+      const { pariwarId: requestedPariwarId, driveToken } = request.params as PublicSahyogVivranParams;
+      const pariwarId = ids.pariwarId(requestedPariwarId);
+      // The LOWER-CASE form, ⛔ never the id as typed in the address (11b.23-CR-W1): it is part of the encryption context, so with an
+      // id in capitals the nominee's names and the family memorial failed to decrypt and the page left them out.
+      const pariwarIdStr: string = pariwarId;
       // ⭐⭐ STORY 11b.3b (Task 3, AC4) — THIS ROUTE IS PAGINATED NOW, and controls 2 and 3 are
       // RESTORED with it (`sahyog-vivran-controls.ts` ordinals 2 and 3, and `login-wall.spec.ts`).
       // ⚠ Both bounds live on the `.strict()` query schema (`.max(PUBLIC_SURFACE_PAGE_SIZE_CAP)` /

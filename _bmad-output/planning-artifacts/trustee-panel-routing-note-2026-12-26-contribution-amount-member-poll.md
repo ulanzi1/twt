@@ -1,6 +1,6 @@
 # Trustee Panel — may members be asked, by a poll, about the choices the Trust faces?
 
-> **Status: VERSION 2, READY TO SEND, 2026-12-27, ⛔ NOT SENT** (BigDev reads it and sends it again). **It replaces version 1**, which was sent on 2026-12-26 and not answered. Version 1 asked only about the contribution amount, in questions P1 to P4. **Please answer this version, S1 to S5, and leave version 1 aside.** *(Version 1 is kept in the repository's history, commit `541bdc208`.)*
+> **Status: VERSION 2, SENT to the Panel by BigDev, 2026-12-27** (*"sent"*; channel and time not recorded), as committed at `ec6fc0275`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here. **It replaces version 1**, which was sent on 2026-12-26 and not answered. Version 1 asked only about the contribution amount, in questions P1 to P4. **Please answer this version, S1 to S5, and leave version 1 aside.** *(Version 1 is kept in the repository's history, commit `541bdc208`.)*
 > The first note of 26 December, *"should a second person approve a change to the contribution amount?"* (Q1 and Q2), still stands. Please answer it too.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Checked:** every command in E4 was run on 2026-12-27 on the code at `488072619`, and each result is as stated. If it is sent on a later day, run them again first.

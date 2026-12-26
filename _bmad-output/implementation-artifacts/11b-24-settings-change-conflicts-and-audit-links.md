@@ -13,8 +13,11 @@ Upstream is origin/main: push the first time with an explicit refspec. No node_m
 
 v1.1 (2026-12-26) - DL1-DL3 ANSWERED by BigDev ("yes to all"): Decision 2026-12-26-668, committed alone a727facbb.
 
+v1.2 (2026-12-26) - VALIDATED by bmad-create-story validate at 7afcfc473 (still origin/main): 13 findings (5 must fix), BigDev "all", all applied.
+One pass by one session, by reading, plus two small probes (a repeated header in Node 22; a failed refetch in query-core 5.101.0).
+
 NUMBERS: decision id: 2026-12-26-668 (re-check on any rebase) | migration: NONE | permission key: NONE | feature flag: NONE | ADR: NONE | roster row: NONE
-Not validated by a second pass. No test was run for this story: everything about the code was found by reading at 7afcfc473.
+No test was run for this story: everything about the code was found by reading at 7afcfc473, except the two probes named above.
 Line numbers will drift: re-read the FUNCTION they name.
 -->
 
@@ -107,8 +110,9 @@ only new refusal is to staff, for a page that is out of date.
    there is still one version. For masking there is one `pariwar.nominee_bank_masking.changed` line. For the amount there is one success audit event
    and one notification, and for an emergency one attestation. The key is checked **before** the version, so a retry that carries the old version
    gets the recorded answer, not a 409. Without the header the routes work as they do today.
-6. **Bad and busy keys.** A blank, repeated or over-255-character key is a 400. A key whose first attempt has not finished is a 409 with its own
-   code, different from the version conflict. A failed attempt frees its key.
+6. **Bad and busy keys.** A blank or over-255-character key, or one containing a comma, is a 400. (Node joins a repeated header into one string,
+   `"a, b"`, so the comma is how a repeated key is seen.) A key whose first attempt has not finished is a 409 with its own code, different from the
+   version conflict. A failed attempt frees its key. A refused key writes no audit line: nothing was attempted.
 7. **Every stored audit id is real.** After two changes through the route, each `pariwar_nominee_bank_masking_schedule.audit_id` equals the `audit_id`
    of its own `audit_log_entries` line, and the two differ. The same for `pariwar_directory_publication.audit_id` after each flip.
    `requestPayloadHash` no longer contains an audit id, on either route.
@@ -116,10 +120,12 @@ only new refusal is to staff, for a page that is out of date.
    an error, no row was changed, and the audit log has the `…_rolled_back` line. For masking the same key can then be used again (the directory
    switch takes no key).
 9. **The screens send the version the person saw.** Both pages send the version shown when the person began editing, not the newest one loaded since.
-   If the setting changes under an edit, the typed text stays and the page says so. A version conflict shows its own words; on the masking page it
-   no longer reads as "your user record has no display name set".
-10. **Saving twice in a row works.** After a successful save the form is cleared and the next save carries the new version. The person is not refused
-    because of their own last change.
+   If the setting changes under an edit, the typed text stays and the page says so. If the person then undoes the edit, the form shows the newest
+   setting **and** carries its version, never one without the other. A version conflict shows its own words; on the masking page it no longer reads
+   as "your user record has no display name set". Each form shows one message at a time, and a lost connection never hides the forms or its own words
+   (screen rules S1-S7).
+10. **Saving twice in a row works.** After a successful save the whole form is reset, dates included, and the next save carries the version from that
+    save's own answer, even if the reload after it failed. The person is not refused because of their own last change.
 11. **A guard against defect 3 coming back.** A unit test fails if a file under `apps/api/src/modules` that calls `withCompensatingAudit` also makes
     an audit id with `randomUUID()`. It has a planted violation it must catch, and a case with an allowed `randomUUID()` it must not flag.
 12. **Nothing else moves.** No migration, permission, role, notice period, panel rule, step-up rule, cache header or member-facing text changes. The
@@ -144,12 +150,14 @@ only new refusal is to staff, for a page that is out of date.
         The message must not say "somebody else": it can be the same person in another tab.
   - [ ] 1.2 `SetNomineeBankMaskingInput.expectedVersion: number | null`, **required**. In `setNomineeBankMaskingSchedule`, after the lock, compare it
         with the open head already read there (`head?.version ?? null`) and throw before the close step.
-  - [ ] 1.3 Turn a `23505` from the close/insert pair into the same error, as `setDriveTargetSchedule` does.
+  - [ ] 1.3 Turn a `23505` from the close/insert pair into the same error, as `setDriveTargetSchedule` does. `actualVersion` is then the version
+        already read under the lock. Do not query again: after a `23505` the transaction is aborted and every statement fails.
   - [ ] 1.4 `fixed-amount.ts`: `expectedVersion: number | null`, **required** on `ScheduleStandardChangeInput` and `ApplyEmergencyOverrideInput`. One
         helper takes the lock, reads `latestScheduleVersion` (0 means none: compare as `null`) and throws. Call it in the emergency path right after
         its lock and **before** the start-date check, or a stale page gets the wrong refusal. Call it in the standard path before `insertNewHead`.
         `insertNewHead` keeps its own lock.
-  - [ ] 1.5 `PoolFixedAmountVersionConflictError` gains `expectedVersion` and `actualVersion`; the two existing `23505` throws pass them. Same code.
+  - [ ] 1.5 `PoolFixedAmountVersionConflictError` gains `expectedVersion` and `actualVersion`; the two existing `23505` throws pass them (the
+        version read under the lock, as in 1.3, so `insertNewHead` must be given both). Same code.
   - [ ] 1.6 `seedGenesisFixedAmount` is not changed: it writes only when no row exists.
 
 - [ ] **Task 2 - Contracts (AC 1, 2)**
@@ -159,40 +167,48 @@ only new refusal is to staff, for a page that is out of date.
         `pnpm contracts:emit-openapi` and commit `openapi/v1.yaml`. The amount routes are not in the OpenAPI file; do not add them.
 
 - [ ] **Task 3 - API: the key, the ids, the commit (AC 5-8)**
-  - [ ] 3.1 New `apps/api/src/lib/optional-idempotency.ts`: one small helper used by masking and the amount. Header absent → run. Header unusable
-        → 400. Claimed with a result → return it. Claimed without → 409. Its contract, in its header: **`run` has committed when it resolves**.
+  - [ ] 3.1 New `apps/api/src/lib/optional-idempotency.ts`: one small helper used by masking and the amount. Header absent → run. Header blank,
+        over 255 characters or containing a comma → 400; `Array.isArray` alone never fires for this header (AC 6).
+        Claimed with a result → return it. Claimed without → 409. Its contract, in its header: **`run` has committed when it resolves**.
         If `run` throws, release the key. If only `recordResult` fails, the change **is** saved: log it, release the key, return the result.
         Do not copy the drive-target version: it records before the commit. Do not move other modules onto the helper.
   - [ ] 3.2 Codes: `nominee_bank_masking.idempotency_key_invalid` / `.idempotency_in_progress`; `pool.fixed_amount_idempotency_key_invalid` /
         `pool.fixed_amount_idempotency_in_progress`. Namespaces: `nominee-bank-masking:set:{pariwarId}`,
         `pool-fixed-amount:schedule:{pariwarId}`, `pool-fixed-amount:emergency:{pariwarId}`. TTL 24 h.
   - [ ] 3.3 `nominee-bank-masking/handlers.ts`: wrap the write in the helper, with `-201` cl.2's reason stated at the call site. Delete the
-        `randomUUID()`; use `mutate: async ({ auditId }) => …`. Inside `mutate`, after the domain call, `await closeScopeTx(request.scopeTx, true)`
-        (the `field-worker/undo-handlers.ts` shape). `onSend` then does nothing, because `scopeSet` is already false.
+        `randomUUID()`; use `mutate: async ({ auditId }) => …`. Inside `mutate`, in this order: the domain call; build the response
+        (`toScheduleDto` can throw); `await closeScopeTx(request.scopeTx, true)`; return the response. Nothing that can throw may follow the commit,
+        or a saved change gets a `_rolled_back` line. Otherwise the `field-worker/undo-handlers.ts` shape.
+        `onSend` then does nothing, because `scopeSet` is already false.
         The hash drops `audit_id` and gains `expected_version`.
-  - [ ] 3.4 `directory-publication/handlers.ts`: the same id fix, hash fix and commit inside `mutate`. **No key, no version check** (DL3).
+  - [ ] 3.4 `directory-publication/handlers.ts`: the same id fix, hash fix and commit inside `mutate`, in the same order. **No key, no version check** (DL3).
   - [ ] 3.5 `pool-fixed-amount/handlers.ts`: pass `expected_version` through. The helper wraps from `openScopeTx` to the audit event and the hook, so a
         replay repeats neither. Its transaction already commits before the audit event: keep that order. `reply.status(201)` stays **outside**
         the wrapper, so a replay is also a 201.
   - [ ] 3.6 Register the masking conflict in `middleware/error-mapping/index.ts` → 409, beside the drive-target block. The amount conflict is already
         mapped by `translateFixedAmountError`.
 
-- [ ] **Task 4 - Admin screens (AC 9, 10)**
-  - [ ] 4.1 `client.ts` / `hooks.ts`: the three write calls take an `idempotencyKey` and send `idempotency-key`. Each hook refetches on **error** too.
-        The amount hooks' `onSuccess` must keep **returning** the refetch promise. No key is made inside a hook.
+- [ ] **Task 4 - Admin screens (AC 9, 10)** - build to "Screen rules" S1-S7 below; they are the only copy
+  - [ ] 4.1 `client.ts` / `hooks.ts`: the three write calls take an `idempotencyKey` and send `idempotency-key`. On error, each hook refetches **only** for its
+        version-conflict code (S5), without returning that promise. The amount hooks' `onSuccess` must keep **returning** the refetch
+        promise. No key is made inside a hook.
   - [ ] 4.2 Pages hold the key in a ref through the existing `attemptKey(ref, body)` (same body, same key; edited body, new key); clear it on success.
         Do not copy `DriveTargetPage`'s `??= newIdempotencyKey()`: it keeps the key after an edit, and the server would replay the old answer.
-  - [ ] 4.3 `MaskingScheduleForm`: take `currentVersion`; hand back the version seen when editing began, as `DriveTargetForm` does with
-        `seededVersionRef`, including not wiping a form that is being edited. **Trap:** the mode radio is a separate `useState`, so
-        react-hook-form's `isDirty` misses it. "Being edited" is `isDirty || mode !== seededMode`.
+  - [ ] 4.3 `MaskingScheduleForm`: take `currentVersion`; hand back the version seen when editing began. Take the idea from `DriveTargetForm`
+        (`seededVersionRef`, a form being edited is not wiped), **not its effects**. When an edit is undone, that form takes the newest version but keeps
+        showing the old value, so the next save replaces the newer setting without a refusal: defect 1 again. Here one effect re-seeds mode, days and
+        version together (S2). **Trap:** the mode radio is a separate `useState`, so react-hook-form's `isDirty` misses it (S1).
   - [ ] 4.4 `MaskingSchedulePage`: `errorMessage` treats **every** 409 as "no display name". Branch on `error.code`; an unknown 409 gets the
-        `unexpected` words. A network failure shows the "could not reach the server" words, not the browser's raw text. On a Pariwar change, reset the
+        `unexpected` words. That function also serves the **load** error: give saves their own, so a failed load never says "we do not know whether
+        your change was saved" (S7). On a Pariwar change, reset the
         mutation and the key. Keep the focus move after Save (Story 11b.8).
   - [ ] 4.5 `FixedAmountPage`: the version to send is `schedule[0]?.version ?? null`. **Not** `effective_version`: when a change is scheduled ahead, the
-        newest version is the scheduled one, and `effective_version` would be refused every time. Each form remembers the version from the moment it
-        was first edited. The step-up resend sends the same body, so the same version and key.
-  - [ ] 4.6 After a successful amount save, clear that form's amount (and the emergency reason and panel). Today they stay, so the form would keep the
-        old version and refuse the person's own next change.
+        newest version is the scheduled one, and `effective_version` would be refused every time. Each form follows S1-S3 on its own.
+        The step-up resend sends the same body, so the same version and key.
+  - [ ] 4.6 After a successful amount save, reset that whole form (S3). Today everything stays. A date left behind would count as an edit and keep the
+        old version, and the person's own next change would be refused.
+  - [ ] 4.6a The page shows `view.error` **instead of** the forms whenever `view.isError`. A failed refetch sets `isError` while the data is still held
+        (probed), so one lost connection would hide both forms and the "could not reach the server" words. Hide the forms only when there is no data (S6).
   - [ ] 4.7 `FixedAmountRoute`: render `<FixedAmountPage key={pariwarId} …>`. Today typed values survive a move to another Pariwar, and a version
         number from one Pariwar can match the other's.
   - [ ] 4.8 The words below go in each module's `i18n-en.ts`.
@@ -218,6 +234,23 @@ only new refusal is to staff, for a page that is out of date.
   - [ ] 6.5 Story 11b.3a, the `-201` review item: a dated line pointing here. Its other open boxes belong to AI-11b-5.
   - [ ] 6.6 `epics.md`: a short section for 11b.24, so a sprint-planning run cannot drop it.
   - [ ] 6.7 `sprint-status.yaml`: row and ledger entry; re-take the letter just before writing. AI-11b-3 becomes `done` only when this lands.
+
+## Screen rules (both pages; each amount form on its own)
+
+- **S1 - Being edited.** Masking: `isDirty || mode !== seededMode`. Amount, standard: the amount is not empty, or the date differs from the one the form
+  started with. Amount, emergency: the amount or the reason is not empty, anyone is ticked, or the date differs from the one it started with.
+- **S2 - Follow or freeze, both halves together.** Not being edited: the form shows the newest setting and holds the newest version. Being edited: what is
+  typed and the version both stay as they were. When an edit is undone, the form goes back to following, value and version in the same step.
+- **S3 - After a successful save** the whole form is reset: masking to the new setting with an empty reason; standard amount and date; emergency amount,
+  date, reason and names. The version is the higher of the one loaded and the one in the save's own answer (`entry.version`; masking already writes its
+  answer into the cache). `null` only when neither exists.
+- **S4 - One message per form**, the first that applies: no connection; version conflict; any other save error; changed while editing. "Changed while
+  editing" is never shown while a save is in progress, or it appears after the person's own save. After a lost answer it would also say "cannot be saved"
+  beside "try again without changing anything", when trying again is right: the same key returns the first answer.
+- **S5 - Reload after an error** only for a version conflict.
+- **S6 - The forms stay on the page while there is data**, with a load error shown above them.
+- **S7 - "No connection" words are for saves only:** when no answer came or it could not be read, and for a 502, 503 or 504 from a gateway, where the
+  result is just as unknown. A failed load keeps today's words.
 
 ## Words on the screens (approved by BigDev 2026-12-26, `-668` item 2; use them exactly)
 
@@ -252,11 +285,13 @@ too, and part of `hooks.ts`), and the microcopy gate refuses "receipt", "report"
 ### Design notes
 
 - **Pattern to copy:** Story 11b.13's drive target (`pool/drive-target-policy.ts`, `drive-target/handlers.ts`, `DriveTargetForm.tsx`), **except** its
-  key helper (records before the commit), its page's key handling, and its *"Somebody else"* wording.
+  key helper (records before the commit; its repeated-header check never fires), its page's key handling, its form's re-seeding effects (Task 4.3), and
+  its *"Somebody else"* wording.
 - **Why the amount needs the key as well as the version.** With only a version check, a trustee whose first press worked but whose answer was lost
   presses again and is told the amount changed, when they changed it (`-201` cl.2).
 - **A COMMIT whose answer is lost** can land and still look failed. The key is freed, the retry is refused with the conflict, and nothing is saved
-  twice. This is why the words say "has changed", not "somebody changed it". Known house-wide limit, recorded under other stories; not solved here.
+  twice. For masking and the directory switch the audit log then also has a `_rolled_back` line for a change that is there.
+  This is why the words say "has changed", not "somebody changed it". Known house-wide limit, recorded under other stories; not solved here.
 - **A refused masking save leaves two audit lines**, the intent and its `_rolled_back`. That is how `withCompensatingAudit` works (ADR-0030) and how
   the drive target behaves. Do not add a pre-check outside the lock to avoid it.
 - **Connections.** Claim the key before `openScopeTx` and record it after the commit, never inside the transaction. The amount routes already hold two
@@ -279,6 +314,16 @@ too, and part of `hooks.ts`), and the microcopy gate refuses "receipt", "report"
 - `apps/api/tests/integration/pool-fixed-amount/fixed-amount.spec.ts`, `…/nominee-bank-masking/admin.spec.ts`,
   `…/public-pages/sahyog-vivran.spec.ts` (`setNomineeBankMaskingSchedule`)
 - `apps/admin/tests/fixed-amount-page.test.tsx`, `apps/admin/tests/nominee-bank-masking-page.test.tsx`
+- `apps/public/tests/web-audit/admin-web-audit.pw.ts` makes a real masking save from the page. No CI workflow runs it: run it by hand in the browser
+  pass, or record it as not run.
+
+**Existing "must be refused" tests that would pass for the wrong reason.** Once the version is required, a request without it is a 400 whatever else is
+wrong with it. Give each of these a valid version, and check that it is refused for its own reason:
+
+- masking `admin.spec.ts`: blank reason; day count out of range; the caller-supplied `effectiveFrom` / `changedByDisplay`. They check only for a 400:
+  also assert the field named in the error.
+- `pools-fixed-amount.test.ts`: every "rejects …" case of both request schemas. They check only `success === false`: also assert the issue's path.
+- The 401, 403 and 404 cases on the three write routes also need a valid body: the body is checked before the session.
 
 **New legs worth naming:**
 
@@ -287,24 +332,33 @@ too, and part of `hooks.ts`), and the microcopy gate refuses "receipt", "report"
 - *Amount with a change scheduled ahead:* newest version 2, in force version 1. Sending 2 works; sending 1 is refused. At the route and on the page.
 - *Stale emergency that would also fail the start-date rule:* gets the conflict, not `…backdated_before_head`.
 - *Audit ids* (AC 7): compare the stored id with the id read from `audit_log_entries`. A "looks like a UUID" check passes on the defect.
-- *Failed commit* (AC 8): wrap `closeScopeTx` with `vi.mock('…/multi-tenant/scope-tx.js')` so that one commit rolls back and throws. Then read the row,
+- *Failed commit* (AC 8): wrap `closeScopeTx` with `vi.mock('…/multi-tenant/scope-tx.js')` so that one commit really rolls
+  back (call the real `closeScopeTx(tx, false)`) and then throws. A mock that only throws leaves
+  the rollback to `onSend`, so it would not test the commit inside `mutate`. Then read the row,
   the `_rolled_back` line, and a second try with the same key. `code-read.spec.ts` shows how to wrap a real module.
 - *Display name missing* on the masking PUT: still its own 409 and its own words (no test exists today).
 - *Pages:* a refetch with a newer version during an edit still sends the older one; a radio-only edit counts as an edit; two saves in a row send N and
-  then N+1; the same key on an unchanged retry and a new one after an edit.
+  then N+1, also when the date was changed and when the reload after the first save fails; the same key on an unchanged retry and a new one after an edit.
+- *Undone edit* (S2): start editing, a newer setting arrives, undo the edit. The form shows the newer setting, and the next save sends that setting's
+  value and version.
+- *Lost connection* (S4, S6, S7): the save and every load after it fail. The forms, the typed text and the "could not reach the server" words are all
+  still there, and "changed while editing" is not. A failed first load does not show those words.
 
 **Mutants**
 
 | | Break | Must go red |
 |---|---|---|
 | M1 | the version check removed, in each of the three domain paths | AC 1 / AC 2 stale legs |
-| M2 | the lock removed, masking and amount | AC 4, through `actualVersion` |
+| M2 | the lock removed, masking and amount (for the amount, both the helper's and `insertNewHead`'s) | AC 4, through `actualVersion` |
 | M3 | `randomUUID()` put back, each handler | AC 7 and the AC 11 fence |
 | M4 | the commit moved back out of `mutate`, each handler | AC 8 |
 | M5 | the page sends the newest loaded version | AC 9 |
 | M6 | the page sends `effective_version` | the scheduled-ahead leg |
-| M7 | the amount form not cleared after a save | AC 10 |
+| M7 | the amount form's date not reset after a save | AC 10 |
 | M8 | the page's 409 branch by code removed | AC 9, the wrong-words leg |
+| M9 | an undone edit takes the version but not the value | AC 9, the undone-edit leg |
+| M10 | the amount page hides the forms on any `view.isError` | AC 9, the lost-connection leg |
+| M11 | the version after a save taken from the loaded schedule only | AC 10, the failed-reload leg |
 
 Commands: always `env -u DATABASE_URL …` for a run that should not touch a database. The live suites use their own container and fresh database.
 Read `packages/domain/tests` integration notes before adding an own-committing test: fresh Pariwar per test, no counts on shared tables.
@@ -319,6 +373,8 @@ Read `packages/domain/tests` integration notes before adding an own-committing t
 ### Not in this story
 
 - The drive target's own commit order, and its page's key handling (`11b-18` is about to change that module's authority). Dated line in Task 6.4.
+- Two more drive-target defects found by the validation, recorded in `deferred-work.md`: `11b.24-V1` (an undone edit saves the old value over a newer
+  one) and `11b.24-V2` (the repeated-key check never fires).
 - `UngovernedNomineeBankMaskingChangeError` having no registered status, the masking start-time clamp and its hash, the day count missing from the audit
   locator: open 11b.3a review items, AI-11b-5.
 - An idempotency key on the directory switch (10.30's deferred item keeps its trigger).
@@ -351,3 +407,4 @@ Read `packages/domain/tests` integration notes before adding an own-committing t
 |---|---|---|
 | v1.0 | 2026-12-26 | Created by `bmad-create-story 11b.24` at `7afcfc473`. DL1-DL3 open. Not validated by a second pass. |
 | v1.1 | 2026-12-26 | DL1-DL3 answered, all as recommended (`-668`, `a727facbb`). Words approved. Task 0.2 done. The second-approval question named as out of scope. |
+| v1.2 | 2026-12-26 | Validated by `bmad-create-story validate`: 13 findings, BigDev *"all"*. **Must fix:** the form named as the pattern repeats defect 1 when an edit is undone; a reload after a lost connection hides the amount forms; two approved messages could contradict each other; a date left in the form refused the person's own next save; existing refusal tests would pass because the version is missing. **Also:** repeated keys, load and save words separated, no false "changed" message after one's own save, response built before the commit, gateway errors, no audit line for a refused key, the version carried by a `23505`, three test notes. New section "Screen rules". No decision, wording or scope changed; `-668` stands. |

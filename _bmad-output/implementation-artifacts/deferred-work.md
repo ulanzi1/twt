@@ -17780,3 +17780,15 @@ Baroda, Bank of India, the cooperative bank. No sample shows whether an account 
 - **6.39c-CR-W4 — a trustee can record a final answer on a lapse while the date of death or the lapse date reads "not on record"** (the date cannot be read, or the member's record has changed since the check). The check's within-90 answer is still shown. Blocking it would leave a damaged record with no decision possible. Owner: BigDev. **Trigger:** before the first fee-required flip in any Pariwar.
 - **6.39c-CR-W5 — an app build older than the API loses the family's whole appeal card.** `MemberAppealStatusResponse` is `.strict()` and the API client parses it; this story adds a required key (`being_reviewed_again`) and two `refusal_reason` values. A new app against an old API fails the same way. Nothing is deployed. Owner: BigDev. **Trigger:** the first API deployment while any build of the member app is installed — release both together.
 
+
+## Found while validating Story 11b.24 (2026-12-26) — both pre-existing, both in the drive-target module, which that story does not edit
+
+- **11b.24-V1 — the drive-target form can save an old target over a newer one without a refusal.** [`apps/admin/src/modules/drive-target/DriveTargetForm.tsx`, the
+  effect on `[isDirty, currentVersion]`] A newer target arrives while the form is being edited, and the person then undoes the edit. The form takes the
+  newest version but still shows the old amount. If they type a reason and save, the old amount replaces the newer one: the version matches, so the 409
+  does not fire. The panel above shows the right amount. Found by reading, not run. Fix: re-seed the amount and the version in one step. ⭐ Trigger:
+  `11b-18`, or the next change to this form.
+- **11b.24-V2 — the drive target's check for a repeated `Idempotency-Key` never fires.** [`apps/api/src/modules/drive-target/handlers.ts` `withIdempotency`;
+  `apps/api/tests/integration/drive-target/admin.spec.ts`, the blank-key test's comment] Both say a repeated header arrives as an array. Node 22 joins it
+  into one string (`"a, b"`, probed), which is accepted as a key. LOW: an identical repeat still gives the same key. Fix: refuse a key containing a
+  comma, and correct the comments. Other modules with their own copy of this check were not searched. ⭐ Trigger: `11b-18`.

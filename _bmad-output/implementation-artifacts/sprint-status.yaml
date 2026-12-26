@@ -1,3 +1,4 @@
+# last_updated: 2026-12-26bh (ROW 7-19 - the Panel note on the five-bank list SENT by BigDev ("note sent"), as committed at 749928068 (whether the text sent was that file is not recorded); not ruled. 7-14 stays in-progress; nothing in it waits for the ruling. Records only.)
 # last_updated: 2026-12-26bg (STORY 7.14 - DEV STARTED via bmad-dev-story 7.14, row ready-for-dev -> in-progress, rebased onto main 7afcfc473. Tasks 1 and 2 done: the matcher records failed files, a person's set-aside is written in the domain, a file added to the wrong drive is repaired by adding it to the right one. Real statements from six banks arrived: none reads correctly today. BigDev (`-663`): a file counts as read only when its headings and running balance prove it (built); row 7-19 MINTED (any bank, any common format, password kept on the server until the checking is done), Row 81 (h); the Panel note on the five-bank list WRITTEN, not sent. Tasks 3 to 9 open.)
 # last_updated: 2026-12-26am (STORY 7.14 - two rows MINTED for the gaps it leaves open (BigDev, "yes", `-660`): 7-17 staff read a stored statement and type in its deposits; 7-18 a late statement for each family account. Row 81 criteria (f) and (g). Order: 7-14, 7-17, then 7-18 and 7-16. BigDev is asked for real sample statements. 7-14 stays ready-for-dev; no code. al is held by the 13.7a branch.)
 # last_updated: 2026-12-26ak (STORY 7.14 - VALIDATED via bmad-create-story validate 7.14 (story v1.1): 11 findings applied, 4 critical. DL1-DL10 ANSWERED by BigDev, "all" (`-659`): a file has "failed" only after two Indian days; the trustee is also warned about empty and untranscribed files. Row 7-16 MINTED (withdraw a statement added to the wrong drive), Row 81 (e). Row stays ready-for-dev. By reading only: no code, no story test was run. ai and aj are held by the 13.9, 13.7a and 11b.23 branches.)
@@ -23551,6 +23552,7 @@ development_status:
   # 2026-12-26: minted by `2026-12-26-663`. Real files: none of six banks reads correctly today. Any bank, Excel / CSV / text / readable PDF, proved by the running
   # balance; password kept on the server until the checking is done; ready-made libraries. The Panel note on the five-bank list is written, not sent.
   # Required before the first real drive (Row 81 (h)).
+  # 2026-12-26: the Panel note is SENT (BigDev, "note sent"); not ruled. Its create-story waits for the ruling.
   7-19-read-a-statement-from-any-bank: backlog
   epic-7-retrospective: done
 

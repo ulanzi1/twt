@@ -1,6 +1,9 @@
 # Trustee Panel routing note — may a family send a statement from any bank?
 
-> **Status: WRITTEN 2026-12-26; not sent.** Written from Story 7.14 (Decision `2026-12-26-663`). BigDev asked for it and has not yet read it.
+> **Status: SENT by BigDev, relayed 2026-12-26** (*"note sent"*); not ruled yet. The file stands as committed at `749928068`; whether the text sent was that file is not
+> recorded. The questions below are frozen: a change is a follow-up note. The original status follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-26; not sent.** Written from Story 7.14 (Decision `2026-12-26-663`). BigDev asked for it and has not yet read it.
 > "Planned" below means not built. No member uses the system yet.
 
 ## §0 — the gate

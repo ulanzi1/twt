@@ -7,14 +7,16 @@ Status: ready-for-dev
 
 <!-- v1.0 — 2026-12-26 by bmad-create-story, in worktree `.claude/worktrees/6-39c-lapse-check`, branch
 `story/6-39c-lapse-check-at-claim-time-and-the-panel-exception` (no upstream: push with an explicit refspec), on `origin/main` `6d443ca4a`.
-Read from the code; no tests were run. Not validated by a second pass.
+Read from the code; no tests were run.
+v1.1 — 2026-12-26, validated by `bmad-create-story validate 6.39c` (four read-only verifiers; BigDev: "all", with D1 A, D2 A, D3 A, D4 A — see the Change Log).
 
 NUMBERS (read 2026-12-26 over `main` and the local worktrees — RE-READ before every commit; the later lander renumbers):
   · Decisions: `-651` (6.22c), `-652` (7.12), `-653` (13.7a) are taken on branches => next >= `-654`.
   · Migrations: `main` ends at `0252`; 6.22c holds `0253`–`0256` => next >= `0257`. The journal `when` must be later than every sibling's.
-  · Permission catalog: `main` 78 / 114 keys; 6.22c takes 79 / 119. This story adds ONE key and one bump.
-  · `CLAIM_EVENT_TYPES`: 43 on `main`; this story adds one.
-  · Roster: no new row (it builds Row 59 leg (h)). Ledger: this file's creation is `2026-12-26p`.
+  · Permission catalog: `main` 78 / 114 keys; 6.22c takes 79 / 119. This story adds ONE key and one bump on whichever is landed.
+  · `CLAIM_EVENT_TYPES`: 43 on `main`, 46 on 6.22c; this story adds one (the 44th or the 47th).
+  · Erasure pins (statements / tables / columns list): `main` 42 / 39 / 38; 6.22c 44 / 41 / 40. This story adds one table.
+  · Roster: no new row (it builds Row 59 leg (h)). Ledger: this file's creation is `2026-12-26p`; the validation is `2026-12-26q`.
 
 Glyph: `⛔` NEGATES the words after it (repo convention). Cite `.decision-log.md`, `deferred-work.md`, `sprint-status.yaml` and the roster by
 id / item / row key, never by line number. Line numbers into code rot too: re-locate by function. -->
@@ -27,7 +29,7 @@ so that **every lapsed member is treated the same, and a family with a real reas
 
 **In short.** The membership check (6.39, 6.39a, 6.39b) has three halves: the joining day, the joining wait, the identity. This story adds a fourth: the lapse.
 The server works it out from the member's recorded events, as they stood on the day of death. A lapsed member's claim is held, and staff refuse it with a new
-reason. When the family appeals that refusal, **one trustee** decides, from their own account, within the Panel's five limits. An allowed exception lets the claim
+reason. When the family appeals that refusal, **one trustee** asks the family for their reason and decides, from their own account, within the Panel's five limits. An allowed exception lets the claim
 pass the lapse half at every approval and at the monthly commit; every other check stays.
 
 **Why it matters now.** Nobody can lapse until a Pariwar's fee is made required. This row holds the FIRST such flip in any Pariwar (roster Row 59 leg (h)).
@@ -76,39 +78,66 @@ extends the one BigDev confirmed in `-645` item 1; BigDev confirms it at Task 0.
 - **F7 — an upheld appeal does not stop a new claim** for the same death (`claim/refile-guard.ts` header: *"its family re-files freely"*). Without a rule, a family refused by one trustee could file
   again and ask another.
 - **F8 — the appeal has no text field** (`InitiateAppealRequest` is `{}`), and nobody can attach a paper to it.
-- **F9 — `trustee_panel` holds no claim key today.** Its precedents are the fraud ban (6.22d: key admits, `holdsPariwarRole` decides) and, on 6.22c's branch, the succession payment.
+- **F9 — `trustee_panel` holds no claim key on `main`.** 6.22c gives it two (the nominee review and the succession payment). The precedent for the act is the fraud ban (6.22d: key admits, `holdsPariwarRole` decides).
 - **F10 — renewal reminders go nowhere yet** (Row 59 leg (g)). So the app cannot show a trustee whether a warning was sent.
 - **F11 — a won appeal is PUBLIC.** The drive page shows "Reversed by appeal" with the stage, the date and one of three fixed reasons, read from `claim.reversed`. An allowed exception would show there too (Q5).
-- **F12 — the appeal decision row's rationale is not erased** with the dead member's data (`member/anonymize.ts` names no `claim_appeal_*` table), and it is capped at 500 characters.
-- **F13 — the appeal adjudication is behind a legal gate** (`assertAppealFlowLive`, 503 `appeal.pending_legal_review` until the Pariwar is cleared).
+- **F12 — a dead member's data is normally NOT erased.** Once a claim is filed for the death, erasure is refused for good (`member/rtbf-legality.ts`, `death_reported`), unless the report is closed as false. So whatever the trustee writes is kept with the claim.
+  The appeal decision row's rationale is capped at 500 characters, and no erasure covers it even then (`member/anonymize.ts` names no `claim_appeal_*` table).
+- **F13 — the appeal adjudication is behind a legal gate** (`assertAppealFlowLive`, 503 `appeal.pending_legal_review` until the Pariwar is cleared). FILING an appeal is not gated, and no production code writes `cleared` (`pariwar_appeal_config`): before the
+  clearance a family can spend its one appeal and nobody can answer it. A go-live condition (Task 0.4).
+- **F14 — a claim refused at the FINAL VOTE can never be voted on again, even after a won appeal** (an older bug; confirmed in code). `voteOnFrozenClaim` inserts a `frozen_vote` row, one live row per claim and phase is allowed
+  (`claim_state_trustee_decisions_one_live_per_phase_uq`), and nothing retires the old one after a reversal ⇒ 409 `cycle_freeze.decision_conflict`. `insertDecisionRow` in `correction-closure.ts` has the same collision. A test comment admits it
+  (`approval-warnings-every-approver.spec.ts`, "fact 3", which drives the denial with events only). This story sends refused claims back to that vote, so it must fix it (Task 3.6).
+- **F15 — an R9 refusal always carries `r9_panel_denied`** (`finalizeR9Outcome`), a refused escalation and a Super Admin's closure refusal cannot carry a membership reason, and any denial may say `other` (the final vote, an escalation and the Super Admin may also say `standing_not_met`, the general "not in good standing"). A lapsed claim refused by one of these would go to the
+  ordinary ladder, and no trustee would see it. (After an R9 refusal is reversed the claim is votable: finalising retires the routing row.)
+- **F16 — no District Admin list shows a `reversed` claim** unless it waits for a correction or a late warning (`correction-queue-read.ts`; it does scan `reversed`).
+- **F17 — the claimant's name and mobile are stored** (`claim_contacts`: their own block, or the nominee version they are), and there is an audited way to show a number: `claims.contact-call.handlers.ts` `readNumber` (fresh step-up, `no-store`, one audit line). ⚠ It refuses a NOMINEE until counsel answers (roster Row 34, open; `nominee_calls_not_cleared`), and a claimant is often a nominee.
+- **F18 — the family's card is mounted** (6.40), for a claim filed in the app on that phone. A family that filed by the helpline, or uses another phone, does not see it (`-593` Q1 A).
 
 ## The Panel note — ONE note, written at Task 0.3 (BigDev sends)
 
-From `trustee-panel-routing-note-TEMPLATE.md`. §0 gate: each item decides whose family is helped, who decides, or what a family is told. **W1, W2 and Q5 block go-live. Q1–Q4 do not block the build:**
-each is built on the side marked *built*. Every one must be answered before the first fee-required flip in any Pariwar (roster Row 59 (h)); an answer the other way is a change to this story's code first.
+From `trustee-panel-routing-note-TEMPLATE.md`. §0 gate: each item decides whose family is helped, who decides, or what a family is told. **W1, W2 and Q5 block go-live. Q1–Q4 and Q6 do not block the build:**
+each is built on the side marked *built* (Q6 likewise). Every one must be answered before the first fee-required flip in any Pariwar (roster Row 59 (h)); an answer the other way is a change to this story's code first.
 
 | | Question | A | B | Our suggestion |
 |---|---|---|---|---|
 | **Q1 (a)** | The person died on the very day the membership lapsed. | **Helped.** The certificate has no time, so nobody can show the membership lapsed before the death. *Cost: the lapse is recorded at 3 in the morning, so most such deaths came after it.* **Built.** | Not helped. *Cost: a family is refused over hours.* | A |
 | **Q1 (b)** | The person paid on the very day they died. | Counts as paid in time. *Cost: a relative could pay from the phone hours after the death.* | **Counts as after the death,** as you ruled for the joining fee. *Cost: a family is refused although the member paid that morning; the exception can still help.* **Built.** | B |
+| **Q1 (c)** | The Trust makes the fee optional again. The app brings lapsed members back the next night (your 25 December answer). The person died before that night's work, or on the day of it. | **Not helped,** as your words say "the next night"; the exception can still help. *Cost: a family is refused over a fee nobody asks for any more. If the nightly work fails, the wait is longer.* **Built.** | Helped from the day the fee was made optional. *Cost: more work first; the app does not look that day up today.* | A |
 | **Q2** | Who looks at an appeal against a lapse refusal? | **One trustee, for all of it:** allow an exception, refuse, or say "the dates look wrong, check again". *Cost: every such appeal needs a trustee, simple mistakes too.* **Built.** | The usual reviewers first, a trustee only for an exception. *Cost: slower, and the family's one appeal can be spent before a trustee sees it.* | A |
-| **Q3 (a)** | The family already used its one appeal on a different refusal, and then the lapse is found. | **A trustee still looks at it once.** *Cost: that family gets a second look; others get one.* **Built.** | No. *Cost: they never had a chance to give their reason.* | A |
-| **Q3 (b)** | After a trustee says no, the family files a new claim for the same death. | **The first answer stands.** *Cost: new proof cannot change it.* **Built.** | Another trustee may decide again. *Cost: families keep asking until someone says yes.* | A |
-| **Q4 (a)** | A trustee is related to the family, or had a part in the refusal. | **Another trustee decides.** The form asks them to confirm they are not related. *Cost: the app cannot check it.* **Built.** | They may decide. *Cost: it may look unfair.* | A |
+| **Q3 (a)** | The family already used its one appeal on a different refusal, and then the lapse is found. | **A trustee still looks at it once,** after asking the family. *Cost: it goes beyond your limit 2 ("on the family's appeal", "only once"): that family gets a second look, others get one, and it did not ask for this one.* **Built.** | No: your limit says the family's appeal, once. *Cost: they never had a chance to give their reason.* | A |
+| **Q3 (b)** | After a trustee says no, the family files a new claim for the same death and the same lapse. | **The first answer stands.** *Cost: new proof cannot change it.* **Built.** | Another trustee may decide again. *Cost: families keep asking until someone says yes.* | A |
+| **Q3 (c)** | After a trustee says yes, another relative files a new claim for the same death. | **The yes counts for that claim too:** it was about why the member did not pay. Every other check is done again. *Cost: no trustee looks at the new claimant.* **Built.** | A trustee decides again. *Cost: two answers for one death.* | A |
+| **Q3 (d)** | The date of death is corrected after a trustee decided, and now a DIFFERENT lapse counts. | **A trustee decides again,** for that lapse. *Cost: one death can have two answers.* **Built.** | The first answer stands. *Cost: it was given about a different lapse.* | A |
+| **Q4 (a)** | A trustee is related to the family, or had a part in the refusal. | **Another trustee decides.** The form asks them to confirm they are not related and had no part. *Cost: the app compares accounts, not people: it cannot see a relative, or one person with two accounts.* **Built.** | They may decide. *Cost: it may look unfair.* | A |
 | **Q4 (b)** | No trustee can act. | **The claim waits** until one can, or a new trustee is added. *Cost: it may wait long.* **Built.** | The Super Admin decides. *Cost: it goes against "only the Panel decides".* | A |
-| **Q5** | The public page of a drive opened by an exception. Today any won appeal shows there. | **Show it like any other won appeal:** "reversed by appeal", the date, a general reason; never the lapse or the trustee. *Cost: people may ask why.* **Built.** | Show nothing. *Cost: the public is not told that a refusal was changed.* | A |
-| **W1** | The words a refused family reads. | The lapse, and that they may ask again if it was a mistake. *Cost: a family with a real reason is not told that a reason can matter.* | The same, plus that they may ask if something outside the member's control stopped the payment. *Cost: more families ask, and some will hope in vain.* | B |
-| **W2** | A family wins its appeal, and the claim is then refused again. Today the app would still say *"Good news — the earlier decision was overturned…"*. | **Show the words you already use after a final no:** *"After a full review, the earlier decision stands…"*. *Cost: it does not say what changed.* **Built.** | New words. *Cost: they come back to you.* | A |
+| **Q5** | The public page of a drive opened by an exception. Today any won appeal shows there. | **Show it like any other won appeal:** "reversed at appeal stage 1", the date, a general reason; never the lapse or the trustee. *Cost: people may ask why. In the Q3 (a) case the page shows the earlier appeal, not the exception. A claim sent back to be checked again shows as reversed too.* **Built.** | Show nothing. *Cost: the public is not told that a refusal was changed.* | A |
+| **Q6** | The member paid the renewal BEFORE they died, but it was entered in the app after the death. You said *"paying before the death restores the member"*; for the joining fee you let the finance officer confirm the bank's date. | **The same for a renewal:** the finance officer confirms the bank's date, and the member counts as paid. *Cost: new work, which must be ready before the fee is first made required.* | A trustee decides, as "a payment that failed". *Cost: it goes against those words for a payment entered late: one person's judgement on something the bank can prove, and no help at all after 90 days.* **Built.** | A |
+| **W1** | The words a refused family reads. | The lapse, and that they may ask again if it was a mistake. *Cost: a family with a real reason is not told that a reason can matter.* | The same for a death more than 90 days after the lapse. Within the 90 days it adds: if something outside the member's control stopped the payment. *Cost: your limit 1 says the app never promises an exception. This promises none, but more families ask, and some will hope in vain.* | B |
+| **W2** | A family wins its appeal, and the claim is then refused again. Today the app would still say *"Good news — the earlier decision was overturned…"*. | The words you already use after a final no: *"After a full review, the earlier decision stands…"*. *Cost: not true here: the earlier decision was changed, and the claim was then refused again.* | **New words,** with the reason when it is the lapse. *Cost: the family reads a reason it can no longer appeal.* **Built (draft).** | B |
 
-**W1 drafts** (key `appeal.refused_lapsed`; ⛔ used before the Panel approves; BigDev reads the Hindi first):
+**W1 drafts** (⛔ used before the Panel approves; BigDev reads the Hindi first). The key and the server's value depend on the check: over 90 days → line 1; within 90 days → line 2. If the Panel answers A, line 1 serves both.
 
 | | English | Hindi |
 |---|---|---|
-| A | This claim was not approved: the person's membership had lapsed before they died. If you believe that was a mistake, you can ask us to look at it again. | यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं। |
-| B | This claim was not approved: the person's membership had lapsed before they died. If you believe that was a mistake, or if something they could not control stopped them from paying, you can ask us to look at it again. | यह दावा स्वीकृत नहीं हुआ, क्योंकि मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, या वे किसी ऐसे कारण से शुल्क नहीं दे सके जो उनके वश में नहीं था, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं। |
+| 1 · `appeal.refused_lapsed` | This claim was not approved: the person's membership had lapsed before they died, because the membership fee was not paid. If you believe that was a mistake, you can ask us to look at it again. | यह दावा स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं। |
+| 2 · `appeal.refused_lapsed_within_90` | This claim was not approved: the person's membership had lapsed before they died, because the membership fee was not paid. If you believe that was a mistake, or if something they could not control stopped them from paying, you can ask us to look at it again. | यह दावा स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, या वे किसी ऐसे कारण से शुल्क नहीं दे सके जो उनके वश में नहीं था, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं। |
 
-**Told, not asked:** a death on the 90th day after the lapse is within your limit; the app works out the lapse and the 90 days, and a trustee cannot change them; the family's reason and
-proof are collected by phone or in person, and the trustee writes down what they saw; the trustee sees the member's name, the date of death and the date of the lapse.
+**W2 drafts** (same status):
+
+| | English | Hindi |
+|---|---|---|
+| `appeal.refused_again` | We looked at this claim again after your appeal, and it was not approved. We're sorry this isn't the outcome you hoped for. | आपकी अपील के बाद हमने इस दावे को फिर से देखा, और यह स्वीकृत नहीं हुआ। हमें खेद है कि यह वह परिणाम नहीं है जिसकी आपने आशा की थी। |
+| `appeal.refused_again_lapsed` | We looked at this claim again after your appeal, and it was not approved: the person's membership had lapsed before they died, because the membership fee was not paid. We're sorry this isn't the outcome you hoped for. | आपकी अपील के बाद हमने इस दावे को फिर से देखा, और यह स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। हमें खेद है कि यह वह परिणाम नहीं है जिसकी आपने आशा की थी। |
+
+**Told, not asked:**
+- A death on the 90th day after the lapse is within your limit. The app works out the lapse and the 90 days, and a trustee cannot change them.
+- The trustee contacts the family, asks for their reason and proof by phone or in person, and writes down what they saw. Nothing is uploaded. Before any final answer the trustee must confirm that the family was asked, or could not be reached.
+- The trustee sees the member's name, the date of death, the date of the lapse, and the claimant's name and phone number. Each showing is recorded. A claimant who is also a nominee cannot be phoned until our lawyer answers the question already with them; until then the trustee asks in person, by letter or through the helpline.
+- After 90 days a trustee cannot allow an exception. If such a family has already used its appeal, the claim is refused in the final vote without a trustee.
+- If the special-case panel refuses a claim whose membership had lapsed, or the refusal gives only a general reason ("other", "not in good standing"), the family's appeal goes to a trustee too.
+- What the trustee writes is kept with the claim. It is not erased, except when the death report was false.
+- The W1 and W2 words are read only on a phone that filed the claim in the app. A family that filed through the helpline hears from staff; those words are separate work.
 
 ## Build decisions — PROPOSED (BigDev answers at Task 0.2)
 
@@ -122,29 +151,39 @@ proof are collected by phone or in person, and the trustee writes down what they
   scheduler use them from there. One definition, two readers.
 - **DL4 — the gate.** Two new wait reasons after `within_joining_wait`, before `identity_not_confirmed`: `lapse_not_checked` (NULL or an unknown value: fail closed) and `lapsed_before_death`. An allowed
   exception is honoured only with `lapsed_within_90_days` and only for the SAME `grace_expired_event_id`.
-- **DL5 — the exception is per DEATH.** The gate looks for an allowed exception by Pariwar + deceased member + lapse event, so it also serves a later claim for that death. A refusal also stands for the death (Q3 (b) A).
+- **DL5 — ONE key for "a decision exists": Pariwar + deceased member + lapse event.** The gate, the undecided guard, the trustee's list, `refused_before` and `allowed_before` all use it, ⛔ "the death" and ⛔ "the claim". So a decision serves a later claim for the same
+  death and lapse (Q3 (b), (c)), and a corrected date that points at another lapse asks again (Q3 (d)). A decision made on a claim whose death report was later closed as false (a `member_found_innocent` finding on that claim) counts for nothing. `check_again` is never "a decision", and neither is a `refused` made on a check that said `lapsed_over_90_days` (join `membership_check_id`; that row never changes): no trustee weighed a reason there, so a corrected date that brings the death within 90 days
+  of the same lapse is still decided once.
 - **DL6 — one deny reason, `lapsed_before_death`,** in both vocabularies (the District Admin's and the final vote's), accepted only while the gate answers exactly that. Refused by `resolveEscalation` and by Super Admin closure
-  refusals, like its two siblings.
-- **DL7 — the ordinary ladder is closed to a lapse refusal** (Q2 A). `reviewAppealStage1` answers 409 `appeal.trustee_decides`. The claim stays in `appeal_stage_1` until a trustee acts. The family's status line there (*"A reviewer
+  refusals, like its two siblings. **And the two general reasons, `other` and `standing_not_met` (the second exists in the trustee vocabulary only), are refused while the gate answers exactly that,** on the District Admin's denial (first and revised), the final vote and an escalation's denial (S14, S15), so nobody hides a lapse behind them. ⛔ On the Super Admin's
+  closure refusal, which has no other way out: DL7 (b) and DL9a cover it. A District Admin may not revise a reason ONTO the lapse once the claim has an appeal (S18), nor OFF it while the gate still answers it (S14).
+- **DL7 — the ordinary ladder is closed to a lapse refusal** (Q2 A). A trustee decides the appeal when **(a)** the standing refusal's reason is `lapsed_before_death`, or **(b)** the gate answers `lapsed_before_death` now and the standing refusal is the R9 panel's or says `other` or `standing_not_met` (F15). Any other refusal
+  is judged on its own reason by the ordinary ladder; if it is reversed, DL9 brings the lapse to a trustee. `reviewAppealStage1` answers 409 `appeal.trustee_decides`. The claim stays in `appeal_stage_1` until a trustee acts. The family's status line there (*"A reviewer
   is taking a fresh look at your claim."*) stays true and unchanged.
-- **DL8 — the trustee's three outcomes on an open appeal:**
+- **DL8 — the trustee's three outcomes on an open appeal.** Every one is a ROW with written reasons:
 
-  | Outcome | Claim | Appeal | Exception row |
+  | Outcome | Claim | Appeal | Allowed when the live check says |
   |---|---|---|---|
-  | `allowed` | → `reversed` | `reversed` | yes |
-  | `refused` | → `denied`, final (`claim.denied_no_appeal`) | `upheld_final` | yes |
-  | `check_again` (the dates look wrong) | → `reversed` | `reversed` | no |
+  | `allowed` | → `reversed` (or `closed`, when the death was already paid: `closeClaimIfDeathPaid`) | `reversed` | `lapsed_within_90_days` |
+  | `refused` | → `denied`, final (`claim.denied_no_appeal`) | `upheld_final` | either lapsed value (within 90 days: no allowance exists, DL5) |
+  | `check_again` (the dates look wrong) | → `reversed` | `reversed` | either lapsed value |
 
   A reversal must carry one of the three public reasons (F11): `allowed` uses `reconsideration_on_merits`, `check_again` uses `procedural_correction`. The trustee does not choose it.
   They reuse `claim.appeal_stage1_reviewed` with `reversed` / `upheld`: the reducer already takes `upheld` at stage 1. The *"stage 1 never upholds"* rule is a writer's rule (6.16 D-C), relaxed here for this one writer.
-- **DL9 — a second way in, after the appeal is spent.** When the claim is `reversed` or `state_trustee_freeze`, its appeal is `reversed`, the gate answers `lapsed_before_death` and no decision exists for the death, a trustee may record `allowed` or
+- **DL8a — after `check_again` the claim waits for a NEW check.** While the live check is the one the trustee sent back, the claim is on the District Admin's correction queue (S16) and not on the trustee's list, and the final vote may not use `lapsed_before_death` (S17). A new check, even with the same result, ends the wait.
+- **DL9 — a second way in, after the appeal is spent.** When the claim is `reversed`, its appeal is `reversed`, the gate answers `lapsed_before_death`, the live check says `lapsed_within_90_days`, DL8a's wait is over and no decision exists (DL5), a trustee may record `allowed` or
   `refused` with no change of state. It serves Q3 (a), and it is what makes `check_again` safe: if the new check still finds a lapse, the family has not lost its chance. Until that decision
-  exists, the final vote may not use `lapsed_before_death` (409 `cycle_freeze.lapse_exception_undecided`).
+  exists, the final vote may not use `lapsed_before_death` (409 `cycle_freeze.lapse_exception_undecided`). **Over 90 days this does not apply:** no exception is possible, so the final vote refuses without a trustee.
+- **DL9a — with a spent appeal, nobody ends the claim for a lapse ahead of the trustee.** The same undecided rule holds back an R9 panel's "no" at `finalizeR9Outcome` and a Super Admin's closure refusal that gives a general reason, on a `reversed` claim, within 90 days, while no decision exists (S9). The claim
+  stays `reversed`, so DL9 is open; after the trustee's answer both may go ahead. Another specific reason is never held.
 - **DL10 — who may decide.** Key `claim.decide_lapse_exception` (`trustee_panel` only) + step-up. The key only admits: the domain requires a `trustee_panel` grant AT this Pariwar (`holdsPariwarRole`), so a Super Admin is refused. Also
-  refused: anyone in `getOriginalDeciderActorIds`, the person who recorded the live membership check, and the person who filed the appeal.
+  refused: anyone in `getOriginalDeciderActorIds` (compare with `isSameActorId`: `isOriginalDecider` is a raw `Set.has`), the person who recorded the live membership check, and the person who filed the appeal. This compares ACCOUNTS; the confirmation covers the person.
+- **DL10a — the trustee asks the family.** The case page shows the claimant's name; the mobile is shown by its own act, as `readNumber` does it (step-up, `no-store`, one audit line). When the claimant is a nominee and Row 34 is not cleared, or no contact is recorded, there is no number, and the page says so: the trustee asks in person, by letter or through
+  the helpline. `allowed` and `refused` need `family_contact`: `asked` (any way) or `could_not_reach`, with a word in the reasons on how. `could_not_reach` cannot go with `allowed`, and is refused when the trustee had no number to try: a family is never refused unheard because WE had no number. `check_again` needs neither.
 - **DL11 — proof is described, not uploaded.** `allowed` needs a reason code, written reasons, and a written note of the proof seen. (b) upload the papers — larger, and nothing collects them today (F8). Recommended: described.
-- **DL11a — where the words are kept.** Only in the new table, which is erased with the member. The appeal decision row's required rationale gets a fixed sentence, *"See the trustee's decision on the exception."* (F12).
-- **DL12 — reason codes for `allowed`:** `hospital_stay` · `payment_failed` · `warning_not_sent` · `other_beyond_control`.
+- **DL11a — where the words are kept.** Only in the new table, the reason CODE too: `hospital_stay` is a fact about a named person's health, and the event log and the audit log are never scrubbed. They are kept with the claim (F12). The appeal decision row's required rationale gets a fixed sentence,
+  *"See the trustee's decision on the lapse."*, for all three outcomes.
+- **DL12 — reason codes for `allowed`:** `hospital_stay` · `payment_failed` · `warning_not_sent` · `other_beyond_control`. A fifth value, `erased`, is written by erasure only (AC11).
 - **DL13 — the console's validity panel** (`3.14a-D2`) is worked out for today and can mislead. Add one line under it saying so and pointing to the membership check. ⛔ Recompute it for the day of death: that would open the
   certificate's date on every console load.
 - **DL14 — no taking back** an allowed exception. Nobody ruled it; recorded as a deferred item.
@@ -156,15 +195,20 @@ proof are collected by phone or in person, and the trustee writes down what they
   | S2 | Final vote | …the same, ending: refuse it in the final vote with the reason "Membership lapsed before the death". |
   | S3 | R9, closure, API | The membership check found the membership had lapsed before the death. No drive can open for this claim. |
   | S4 | All, old check | This membership check was recorded before lapses were checked — check again. |
-  | S5 | Check, result | Membership: not lapsed on the day of death. / Membership: lapsed on {date}, {days} days before the death. |
+  | S5 | Check, result | Membership: not lapsed on the day of death. / Membership: lapsed on {date}, {days} days before the death. / (one day) Membership: lapsed on {date}, the day before the death. |
   | S6 | Check, note | The system works this out from the member's record. You cannot change the result. Record the check; the claim then cannot be approved, and the first approver or the final voter can refuse it with the reason "Membership lapsed before the death". |
   | S7 | Deny reason | Membership lapsed before the death |
   | S8 | Reason guard | This reason can be used only while the membership check shows the membership had lapsed before the death. |
-  | S9 | Final vote, undecided | This family has already used its appeal. A trustee must first decide whether to make an exception. |
+  | S9 | Final vote, undecided (within 90 days only) | This family has already used its appeal. A trustee must first decide whether to make an exception. |
   | S10 | Check, unreadable | The member's record of fees and lapses could not be read. Please tell the Super Admin. |
   | S11 | Check, exception | A trustee allowed an exception on {date}. The lapse no longer stops this claim. |
   | S12 | Under the validity panel | This shows the member's standing today, not on the day of death. For a claim, see the membership check. |
-  | S13 | Appeals page | This claim was refused because the membership had lapsed. Only a trustee can decide this appeal. |
+  | S13 | Appeals page | This person's membership had lapsed before the death. Only a trustee can decide this appeal. |
+  | S14 | A general reason refused | The membership check shows the membership had lapsed before the death. Use the reason "Membership lapsed before the death". |
+  | S15 | A general reason refused, escalation | The membership check shows the membership had lapsed before the death. Approve the escalation, then refuse the claim in the final vote with the reason "Membership lapsed before the death". |
+  | S16 | District Admin's correction queue | A trustee asked for a new membership check: the dates may be wrong. Open the claim and record the check again. |
+  | S17 | Final vote, after `check_again` | A trustee asked for a new membership check. The District Admin must record it first. |
+  | S18 | Reason revised after an appeal | The reason cannot be changed to this one after an appeal. |
 
   The trustee page's own labels are drafted with it and listed for approval before the browser pass.
 
@@ -174,36 +218,40 @@ proof are collected by phone or in person, and the trustee writes down what they
 - died in the 90 days, and the job lapsed them after the death → `not_lapsed` (F3);
 - lapsed, then paid on an earlier day than the death → `not_lapsed`, also when the payment's event is missing (F4);
 - lapsed, paid on the day of death or later → `lapsed`;
-- the fee made optional again before the death → `not_lapsed`; after it → `lapsed`;
+- the fee made optional again: `not_lapsed` only when the job's `member.fee_requirement_lifted` was recorded before the day of death; recorded that day or later, or never (the run failed, the member was removed, a death report stood) → `lapsed` (Q1 (c); ⛔ the switch);
+- a later grace or restore written AFTER the death (F3) changes nothing: the same question asked before and after it gives the same answer;
 - the job ran late and the death came before the recorded lapse → `not_lapsed`;
 - lapsed twice → the later lapse decides;
+- `pending-kyc`, `pending-fee`, `pending-valid`, `lock-in`, `active`, `active-in-grace`, and no event before that moment (they joined on the day of death or later) → `not_lapsed`: the fee and wait halves judge those, and a 409 here would block their refusal;
 - state `withdrawn` or `anonymized` at that moment → `unreadable` (the door refuses them; the `switch` is exhaustive with a `never` arm).
 
-**AC2 — the check records it.** The preview shows the result, the day of the lapse and the days between. The POST computes it on the server and stores `lapse_outcome` + `grace_expired_event_id`. The request gains no field. `unreadable` → 409
+**AC2 — the check records it.** The preview shows the result, the day of the lapse and the days between. The POST computes it on the server and stores `lapse_outcome` + `grace_expired_event_id`. The request gains no field. `unreadable` → the GET stays 200 with `lapse_found: false` (S10, not recordable) and the POST answers 409
 `membership_check.lapse_unreadable`. No date reaches the check row, an event, a log or an audit line.
 
 **AC3 — the gate holds it, everywhere.** Order: `not_checked` → `stale` → `bank_date_recorded` → `fee_after_death` → `wait_not_checked` → `within_joining_wait` → `lapse_not_checked` → `lapsed_before_death` → `identity_not_confirmed`. It goes into the ONE resolver, so
 all six approval sites, the `-251` arm, R9, closure and the monthly commit follow without edits of their own. The facts stay THREE counted reads.
 
-**AC4 — staff can end it.** `lapsed_before_death` is offered on the District Admin's denial and the final vote only, and accepted only while the gate answers exactly that (DL6). ⛔ Changed: any other denial, which stays ungated.
+**AC4 — staff can end it.** `lapsed_before_death` is offered on the District Admin's denial and the final vote only, and accepted only while the gate answers exactly that (DL6). While it answers that, `other` and `standing_not_met` are refused at the District Admin's denial, the final vote and the escalation's denial (DL6). ⛔ Changed: every other reason stays ungated. The Super Admin's closure refusal takes the general reasons as today, except that with a spent appeal it waits for the trustee (DL9a).
 
-**AC5 — only a trustee decides the appeal.** On an appeal whose standing refusal is `lapsed_before_death`, Stage 1 review is refused (DL7) and the appeals page shows S13 instead of its controls. An appeal of any other refusal works as today.
+**AC5 — only a trustee decides the appeal.** On an appeal DL7 gives to a trustee, Stage 1 review is refused and the appeals page shows S13 instead of its controls. The Pariwar Admin's Trustee-Lite list of open appeals leaves it out. An appeal of any other refusal works as today.
 
-**AC6 — the trustee's decision** (DL8, DL10). In one transaction: the row, the `claim.lapse_exception_decided` event, the appeal's transition, its decision row and its anchor. `allowed` is refused when the check says `lapsed_over_90_days` (`over_90_days`), when a refusal already stands for
-the death (`refused_before`), and when the live check changed since the page was read (`check_changed`). A repeat of the same request answers with the first result. A trustee who may not act gets `not_trustee` or `had_a_part`. The confirmation
-"I am not related to this family" is required.
+**AC6 — the trustee's decision** (DL8–DL10a). In one transaction: the row, the `claim.lapse_exception_decided` event, the appeal's transition, its decision row and its anchor. Refusals: `over_90_days` (`allowed` on `lapsed_over_90_days`), `refused_before` (`allowed` after a refusal, DL5),
+`allowed_before` (`refused` after an allowance, DL5, while the live check says within 90 days), `check_changed` (the live check changed since the page was read), `family_not_asked` (`family_contact` missing, or `could_not_reach` with `allowed` or with no number to try), `not_trustee`, `had_a_part`. A repeat of the same request answers with the first result, `check_again` included.
+The confirmation "I am not related to this family, and I had no part in this refusal" is required. A later claim refused for the same lapse after a `refused` ends with `refused` (or `check_again`); after an `allowed`, with `allowed` (or `check_again`), unless its own certificate puts the death over 90 days after the lapse: then `refused`.
 
-**AC7 — an allowed exception passes the lapse half and nothing else.** With it, the claim still needs the certificate, the fee and wait halves, the identity, and every other approval check. It passes the final vote AND the monthly commit. If the certificate is reviewed again, the new
+**AC7 — an allowed exception passes the lapse half and nothing else.** With it, the claim still needs the certificate, the fee and wait halves, the identity, and every other approval check. It passes the final vote AND the monthly commit, **also when the first refusal was a final-vote refusal** (F14; Task 3.6). If the certificate is reviewed again, the new
 check decides afresh whether the 90 days still hold.
 
-**AC8 — a spent appeal does not lock the family out** (DL9). A claim refused for another reason, reversed on appeal, and then found lapsed appears on the trustee's list; the final vote cannot refuse it for the lapse until a trustee has decided. The same holds after `check_again`.
+**AC8 — a spent appeal does not lock the family out** (DL8a, DL9). A claim refused for another reason, reversed on appeal, and then found lapsed within 90 days appears on the trustee's list; the final vote cannot refuse it for the lapse until a trustee has decided. The same holds after `check_again`, once the new
+check is recorded; until then it is on the District Admin's correction queue. The R9 panel's "no" and the Super Admin's general refusal wait in the same way (DL9a). Over 90 days the final vote refuses it at once.
 
-**AC9 — the family's card.** `refusal_reason` gains `membership_had_lapsed`, shown as `appeal.refused_lapsed` in place of the plain line. The reason code never leaves the server. And a claim refused AGAIN after a won appeal no longer reads *"Good news…"*: when `claim_state` is `denied` and the appeal is
-`reversed`, the card shows the existing `appeal.upheld_final` words with the existing outside-remedy line (W2).
+**AC9 — the family's card.** `refusal_reason` gains two closed values, `membership_had_lapsed` (over 90 days) and `membership_had_lapsed_within_90`, shown as `appeal.refused_lapsed` and `appeal.refused_lapsed_within_90` in place of the plain line. They are sent for a standing `lapsed_before_death` refusal only; an R9 refusal or a general
+reason keeps the plain line. The reason code never leaves the server. And a claim refused AGAIN after a won appeal no longer reads *"Good news…"*: when `claim_state` is `denied`, the appeal is `reversed`, `closed_no_response` is false and `appeal_status` is not `closed`, the card shows `appeal.refused_again`
+(`appeal.refused_again_lapsed` when the reason is the lapse) with the existing outside-remedy line. A claim closed for no response shows neither the *"Good news"* line nor the outside-remedy line (`-273` §9), and a claim whose `claim_state` is `closed` (the death was already paid, DL8) does not show *"Good news"* either.
 
-**AC10 — every trustee can see every decision.** A page lists the cases waiting for a decision, and those decided: who, when, which outcome, the reasons and the proof note. It is paged. Opening a case is audited (ids and codes only). A trustee opens it from the navigation; a non-holder gets the 403 words.
+**AC10 — every trustee can see every decision.** A page lists the cases waiting for a decision, and those decided: who, when, which outcome, the reasons and the proof note. It is paged. The list shows no reasons and no contact; opening a case shows them and writes one audit line (ids and the outcome only, ⛔ the reason code). A trustee opens it from the navigation; a non-holder gets the 403 words.
 
-**AC11 — erasure.** The deceased's erasure overwrites the exception's reasons and proof note with the sentinel; the decision, its date and who made it stay.
+**AC11 — erasure.** If the member's data is ever erased (today: only after their death report was closed as false, F12), the reasons and the proof note are overwritten with the sentinel and the reason code, when set, becomes `erased` (a value no trustee can choose; ⛔ another real reason, which would be a false record); the decision, its date and who made it stay. Otherwise they are kept with the claim.
 
 **AC12 — nothing else moves.** The claim door stays open for a lapsed member (without it there is no appeal). Unchanged: the validity payload, who is assigned to a pool, any member state or event, the nightly job's behaviour, the fee and wait rules, the 6.39a page.
 
@@ -211,70 +259,93 @@ check decides afresh whether the 90 days still hold.
 
 - [ ] **Task 0 — decisions first (before any code)**
   - [ ] 0.1 `git fetch origin`; if 6.22c has landed, rebase first (it changes most of the files below). `pnpm install`. Re-read every number in the header.
-  - [ ] 0.2 BigDev answers DL1–DL15, the staff words S1–S13, the Policy-meaning sentence, and reads the W1 Hindi. Record as one author-commit, committed ALONE.
-  - [ ] 0.3 Write the Panel note from the template (W1, W2, Q1–Q5, the "told" lines). Run its E4 commands. Commit it; BigDev sends.
-  - [ ] 0.4 Dated lines: roster Row 59 (h), `deferred-work.md` `3.17a-D1` and `3.14a-D2` ("in progress", ⛔ "closed").
+  - [ ] 0.2 BigDev answers DL1–DL15, the staff words S1–S18, the Policy-meaning sentence, and reads the W1 and W2 Hindi. Record as one author-commit, committed ALONE.
+  - [ ] 0.3 Write the Panel note from the template (W1, W2, Q1–Q6, the "told" lines). Run its E4 commands. Commit it; BigDev sends.
+  - [ ] 0.4 Roster Row 59 (h): add what must be true before the first flip — the Pariwar's appeal flow `cleared` (F13), admin step-up codes delivered (Row 47), calls to a nominee cleared (Row 34: many claimants are nominees), a trustee with their own Trustee Panel account, the Panel's answers. Dated lines: `deferred-work.md` `3.17a-D1` and `3.14a-D2` ("in progress", ⛔ "closed").
 - [ ] **Task 1 — the lapse reader (AC1; DL1–DL3)**
-  - [ ] 1.1 `member/renewal-grace.ts`: receive `paidSinceGraceSql` from `renewal-scheduler.ts` with an optional upper bound on `paid_at`, and a pure `paymentOutranksLapse({ paidThrough, at, paidSinceGrace })`. The scheduler imports both; its behaviour and tests are unchanged.
-  - [ ] 1.2 NEW `member/lapse-at-death.ts`: `readLapseAtDeath(db, pariwarId, memberId, deathDate)`. Bound = `istMidnightAt(deathDate)`. One read of the member's events with `lt(occurredAt, bound)` and the explicit `pariwar_id`, ordered by `event_version`, folded with `replayMemberState`. ⛔ `getMemberStateAt`:
-        its bound is inclusive. The lapse event is the last `member.grace_expired` in that set. For the year use `getMembershipYear(…, at)` with `at` 1 ms before the bound (its own bound is inclusive to the millisecond).
+  - [ ] 1.1 `member/renewal-grace.ts`: receive `paidSinceGraceSql` from `renewal-scheduler.ts` with ONE optional upper bound, applied strictly (`<`) to BOTH `r2.paid_at` and the grace subquery's `eg.occurred_at` (else a grace written after the death changes the answer), and a pure
+        `paymentOutranksLapse({ paidThrough, at, paidSinceGrace })`. The scheduler imports both; its behaviour and tests are unchanged.
+  - [ ] 1.2 NEW `member/lapse-at-death.ts`: `readLapseAtDeath(client, pariwarId, memberId, deathDate)` — the `pg.PoolClient` (`scopeTx.client`), because `paidSinceGraceSql` is a string with `$n` placeholders; `bindScopedDb(client)` for the Drizzle reads. Bound = `istMidnightAt(deathDate)`. One read of the member's events with
+        `lt(occurredAt, bound)` and the explicit `pariwar_id`, ordered by `event_version`, folded with `replayMemberState`. ⛔ `getMemberStateAt`: its bound is inclusive. The lapse event is the last `member.grace_expired` in that set. For the year use `getMembershipYear(…, at)` with `at` 1 ms before the bound (its own bound is
+        inclusive to the millisecond).
   - [ ] 1.3 The 90 days: `deathDate <= addCalendarDays(lapsedOn, 90)`, both `YYYY-MM-DD`.
 - [ ] **Task 2 — the check (AC2)**
-  - [ ] 2.1 Migration: two nullable columns on `claim_membership_checks` — `lapse_outcome` (CHECK: the three values) and `grace_expired_event_id` (no FK to `events_log`, the `lock_in_entered_event_id` precedent) — and a coherence CHECK: the event is set exactly when the outcome is one of the two lapsed values.
+  - [ ] 2.1 Migration: two nullable columns on `claim_membership_checks` — `lapse_outcome` (CHECK: the three values) and `grace_expired_event_id` (no FK to `events_log`, the `lock_in_entered_event_id` precedent) — and a coherence CHECK that a NULL outcome cannot slip through: `(grace_expired_event_id IS NOT NULL) = COALESCE(lapse_outcome IN ('lapsed_within_90_days','lapsed_over_90_days'), false)`.
         ⛔ DEFAULT. REPLACE `claim_membership_checks_reject_mutation()` starting from **0224's body**, plus two lines. Re-check that no later migration replaced it.
-  - [ ] 2.2 Schema tuple, contracts mirror and the lockstep test. Preview fields: `lapse_outcome`, `lapsed_on`, `days_from_lapse_to_death`, `lapse_blocks_approval`, `lapse_exception_allowed_on` (nullable), each with its `superRefine` rule.
-  - [ ] 2.3 Handler: compute in `getPreview` and `postCheck` beside the wait. Writer: take the outcome and the event id, and re-assert under the lock that the event is a `member.grace_expired` on this member's stream (F5: nothing else can have changed).
+  - [ ] 2.2 Schema tuple, contracts mirror and the lockstep test. Preview fields: `lapse_found` (`null` = no readable date of death yet, `false` = unreadable, `true`; the `joining_wait_found` shape, and part of `recordable`), `lapse_outcome`, `lapsed_on`, `days_from_lapse_to_death`, `lapse_blocks_approval` (lapsed, AND neither the fee nor the wait already blocks, AND no honoured
+        exception), `lapse_exception_allowed_on` (nullable), each with its `superRefine` rule. `lapse_outcome` (nullable) also on `MembershipCheckLiveCheck` and `MembershipCheckWriteResponse`: both are `.strict()`.
+  - [ ] 2.3 Handler: compute in `getPreview` and `postCheck` beside the wait. Writer: take the outcome and the event id, and re-assert under the lock that the event is a `member.grace_expired` on this member's stream (F5: nothing else can have changed); a failure is `stale`. `assertMembershipCheckShape` gains the outcome ⇔ event rule. `lapse_unreadable` joins `MembershipCheckRefusedError`'s reasons, the API's `REFUSAL_MESSAGES`, and the admin's `refused` map (by hand).
   - [ ] 2.4 `claim.membership_checked` gains an OPTIONAL `lapse_outcome` (old events must still replay). Audit lines gain the outcome and the event id.
 - [ ] **Task 3 — the gate and the refusal (AC3, AC4)**
   - [ ] 3.1 `errors.ts` `MEMBERSHIP_CHECK_WAIT_REASONS` + the contracts mirror, in AC3's order.
-  - [ ] 3.2 `membership-check-approval.ts`: the outcome joins the live-check row, and the allowed exception joins the SAME statement as a scalar subquery with its own alias, every column qualified. ⛔ A fourth read. ⛔ An import beyond the file's allowed list: it must stay a leaf (the transitive import scan in `approval-warnings.test.ts`).
+  - [ ] 3.2 `membership-check-approval.ts`: the outcome joins the live-check row, and the allowed exception joins the SAME statement as an `EXISTS (…)` with its own alias, every column qualified (Pariwar, deceased member, `grace_expired_event_id` = the check's, `decision = 'allowed'`, not on a claim released as found alive). For the last, export a fragment from `death-report.ts` (its private `standingReportWhereFor` works on alias `c`: join `claims c` on the exception's `claim_case_id`). The transitive scan allows that import; add it to the header rule of `membership-check-approval.ts`. ⛔ The literal `'member_found_innocent'` in a new
+        file: `erasure-and-death-report-fence.test.ts` pins its list.
+        ⛔ A scalar subquery: two claims of one death may both hold an `allowed` row, and it would throw at every approval. ⛔ A fourth read. ⛔ An import beyond the file's allowed list: it must stay a leaf (the transitive import scan in `approval-warnings.test.ts`).
   - [ ] 3.3 Two one-line migrations, `ALTER TYPE … ADD VALUE IF NOT EXISTS 'lapsed_before_death'`, one per enum. ⛔ Use the value in any SQL of the same run.
   - [ ] 3.4 Every twin of `died_within_joining_wait`. Find them with `git grep -nE "died_within_joining_wait|DIED_WITHIN_JOINING_WAIT|within_joining_wait|WithinJoiningWait"` and give each one an answer: tuples and compat maps in both vocabularies, their contracts mirrors, `verifier-decision-persist.ts` (adjudicate AND revise),
-        `voteOnFrozenClaim`, `resolveEscalation`, `isSuperAdminRefusalReasonCode` (it ADMITS a new code by default), the two API translators, `membership-check-required-message.ts`, `nominee-errors.ts`, `PendingCaseCard.tsx` (both places), `CycleFreezePage.tsx`, `VerifierConsoleRoute.tsx`.
-  - [ ] 3.5 The final vote's extra guard (DL9): an appeal row exists and no decision exists for the death → `LapseExceptionUndecidedError`.
+        `voteOnFrozenClaim`, `resolveEscalation`, `isSuperAdminRefusalReasonCode` (it ADMITS a new code by default), the two API translators, `membership-check-required-message.ts`, `nominee-errors.ts`, `PendingCaseCard.tsx` (both places), `CycleFreezePage.tsx`, `VerifierConsoleRoute.tsx`, the `refusal_reason` ternary in `claims.appeal.handlers.ts` (an unknown reason silently becomes `null`), its enum in `contracts/src/claims/appeal.ts`, both `IN` lists in `membership-check-read.ts`. The guard: `assertLapsedBeforeDeathShown` →
+        `LapsedBeforeDeathNotShownError` → `<prefix>.lapsed_before_death_not_shown`.
+  - [ ] 3.5 The final vote's extra guards, for the reason `lapsed_before_death` only: the live check is the one a trustee sent back (DL8a) → `LapseRecheckPendingError` (`cycle_freeze.lapse_recheck_pending`); an appeal row exists, the check says within 90 days and no decision exists by DL5's key → `LapseExceptionUndecidedError`. The second one also at `finalizeR9Outcome` (denied) and the Super Admin's refusal (DL9a). Both mapped in
+        `claims.cycle-freeze.handlers.ts`, the R9 and the closure handlers (an unmapped domain error is a 500) and in `CycleFreezePage.tsx`.
+  - [ ] 3.6 ⭐ F14: one helper that retires the claim's live `frozen_vote` row, **whatever its outcome**, when the claim row read under the lock says `reversed`: a conditional UPDATE in the same transaction before the new row, called by `voteOnFrozenClaim` AND `insertDecisionRow`'s chains (`correction-closure.ts`). ⛔ At the reversal: the appeal still
+        reads that row. (An `approved` row is live too when R9 refused a claim after the vote; 6.22c's `nominee-vote-undo.ts` does not reach it.) It fixes every refusal, not only a lapse.
+  - [ ] 3.7 DL6's rule for the two general reasons at its four sites, and the two revise rules (onto: S18; off: S14) in `reviseDecision`.
 - [ ] **Task 4 — the exception (AC5–AC8, AC11)**
-  - [ ] 4.1 Migration + schema + RLS: `claim_lapse_exceptions` — id, claim, Pariwar, deceased member, `membership_check_id`, `grace_expired_event_id`, `decision` (`allowed` | `refused`), `reason_code` (set exactly when `allowed`), `reasons_ciphertext` NOT NULL, `proof_ciphertext` (set exactly when `allowed`), `not_related_confirmed` (CHECK true), who, display name, when.
-        UNIQUE per claim. Append-only guard, delete and truncate refused, column UPDATE granted on the two ciphertexts only. New branded id and field class.
-  - [ ] 4.2 The 44th claim event, `claim.lapse_exception_decided`: an identity annotation (ids, decision, reason code). Appended BEFORE the appeal transition, at the state the claim is in. Registry entry and the pinned counts.
-  - [ ] 4.3 `readStandingMembershipRefusal` answers only for a `denied` claim. Widen the ONE statement so a caller may ask while the claim is in an appeal stage, and add the third reason. ⛔ A second copy of the "which denial stands" walk.
-  - [ ] 4.4 `appeal-persist.ts`: split the shared tail of `reviewAppealStage1` (locks, transition, hook, anchor, decision row, the two closure calls) into a core both writers call. Stage 1 gains the DL7 refusal, read under the claim-row lock.
-  - [ ] 4.5 NEW `claim/lapse-exception-persist.ts` `decideLapseException`. Lock order, the reversal's: `acquireSuspicionReversalLockForClaim` (takes the death's intake key) → the appeal lock → the claim row. Take the first for EVERY outcome, since one decision per death depends on it. Then authority, then the replay, then the claim's facts.
-  - [ ] 4.6 Key, role bundle, catalog bump, step-up constant `LAPSE_EXCEPTION_STEP_UP_CONTEXT` in contracts, audit types (`…_read`, `…_decided`, `…_rejected`).
-  - [ ] 4.7 Routes in a new file: `GET …/admin/claims/lapse-exceptions` (paged, both lists), `GET` and `POST …/admin/claims/:claimCaseId/lapse-exception`. The POST carries the step-up and calls `assertAppealFlowLive` (F13). Enrol the file in `scripts/claim-adjudication-human-actor-invariant/check.ts`. Share `readDeathDate` with the check's handler: ⛔ a second place that opens the date.
-  - [ ] 4.8 The two `apps/jobs/tests/claim-suspicion-*-no-decision.test.ts` fences list every decision writer and table: add `decideLapseException` and `claim_lapse_exceptions`. `member/anonymize.ts` + its pinned counts; the breach runbook's table list; the data-export question answered in writing (does any export list claim tables?).
+  - [ ] 4.1 Migration + schema + RLS: `claim_lapse_exceptions` — id, claim, Pariwar, deceased member, `membership_check_id`, `grace_expired_event_id`, `decision` (`allowed` | `refused` | `check_again`), `reason_code` (set exactly when `allowed`), `exception_reasons_ciphertext` NOT NULL, `exception_proof_ciphertext` (set exactly when `allowed`),
+        `family_contact` (`asked` | `could_not_reach`; NULL exactly for `check_again`; `asked` for `allowed`), `not_involved_confirmed` (CHECK true), who, display name, when. Write each CHECK so a NULL cannot pass it (2.1's shape).
+        Partial UNIQUE (claim, `grace_expired_event_id`) WHERE the decision is `allowed` or `refused`; UNIQUE (`membership_check_id`) WHERE it is `check_again`. Append-only guard, delete and truncate refused, column UPDATE granted on the two ciphertexts and `reason_code` only; the guard function lets `reason_code` change only from a non-NULL value to `erased`, the proof only when it is not NULL, and compares every other column with `IS DISTINCT FROM`.
+        The POST carries the id the page minted, stored as the primary key: the same id, actor and decision → the first result; the same id otherwise → 409.
+        The plain tenant SELECT policy and `GRANT SELECT` to `twt_app` (as `0212`): the gate reads it on every approval path. New branded id and field class. Add both ciphertext stems to `packages/logger/src/censor-keys.ts`.
+  - [ ] 4.2 The new claim event `claim.lapse_exception_decided`: an identity annotation (ids and the decision, ⛔ the reason code). Appended BEFORE the appeal transition, at the state the claim is in. Registry entry and the pinned counts.
+  - [ ] 4.3 `readStandingMembershipRefusal` answers only for a `denied` claim. Widen the ONE statement so a caller may ask while the claim is in an appeal stage, add the third reason, and let it say when the standing refusal is the R9 panel's (`claim.r9_outcome`) or carries `other` or `standing_not_met` — for DL7 (b) only; the family card must still get `null` for those. ⛔ A second copy of the
+        "which denial stands" walk. One function answers "does a trustee decide this appeal?", used by Stage 1, the case read, Trustee-Lite and the trustee's list.
+  - [ ] 4.4 `appeal-persist.ts`: split the shared tail of `reviewAppealStage1` (locks, transition, hook, anchor, decision row, the two closure calls) into a core both writers call. Stage 1 has no uphold branch: take it from `decideAppealStage3` (`upheld_final` + `claim.denied_no_appeal` with `deceased_member_id`), or the dead member's account stays locked. Stage 1 gains the DL7 refusal, read under the claim-row lock.
+  - [ ] 4.5 NEW `claim/lapse-exception-persist.ts` `decideLapseException`. Lock order, the reversal's: `acquireSuspicionReversalLockForClaim` (takes the death's intake key) → the appeal lock → the claim row. Take the first for EVERY outcome, since DL5's one decision per lapse depends on it. Then authority, then the replay, then the claim's facts.
+  - [ ] 4.6 Key, role bundle, catalog bump, step-up constant `LAPSE_EXCEPTION_STEP_UP_CONTEXT` in contracts, audit types (`…_read`, `…_contact_read`, `…_decided`, `…_rejected`).
+  - [ ] 4.7 Routes in a new file: `GET …/admin/claims/lapse-exceptions` (paged, both lists), `GET` and `POST …/admin/claims/:claimCaseId/lapse-exception`. The case `GET` decrypts the claimant's NAME only (`decryptClaimContactField` for their own block, `decryptNomineeField` for a nominee version). A third act shows the mobile (`resolveCorrectionMobile`, both sources) behind step-up, `no-store`, an audit line and `config.claimNomineeCallsCleared`; ⛔ the address, ⛔ a nominee who is not the claimant. The POST carries the step-up and calls `assertAppealFlowLive` (F13). Enrol the file in `scripts/claim-adjudication-human-actor-invariant/check.ts`. Share `readDeathDate` with the check's handler: ⛔ a second place that opens the date.
+  - [ ] 4.8 The two `apps/jobs/tests/claim-suspicion-*-no-decision.test.ts` fences list every decision writer and table: add `decideLapseException` and `claim_lapse_exceptions`. `member/anonymize.ts` + its pinned counts; the breach runbook's table list; the data export needs nothing (`assemble.ts` reads no claim table); check that its `events_log` read does not carry the new event to the member's file, and write down the answer.
+  - [ ] 4.9 The District Admin's correction queue: a FOURTH reason, `lapse_recheck` (DL8a), in `candidateBatch` AND `qualifyingRows`, the contract, and the queue page (S16). Its arm is ONE SQL fragment used by the column and the WHERE, as `lateArm` is: state `reversed` and a `check_again` row whose `membership_check_id` is the claim's unsuperseded check.
+        `CorrectionQueueRoute.tsx`: a row with neither a return nor a `does_not_match` shows no `CorrectionChasePanel` and no `ClosureColumn`, whichever of the other two reasons listed it.
 - [ ] **Task 5 — staff and family screens (AC2, AC5, AC9, AC10; DL13, DL15)**
-  - [ ] 5.1 `MembershipCheckControl.tsx` and `i18n-en.ts`: S1–S6, S10, S11 in all THREE gate maps. They are `Record<string, string>`, so the compiler will not catch a missing one; the `toEqual` pins do.
-  - [ ] 5.2 `AppealPage` / `AppealStageControls`: the case read gains `trustee_decides`; S13 replaces the Stage 1 controls.
+  - [ ] 5.1 `MembershipCheckControl.tsx` and `i18n-en.ts`. S1 in `approveBlocked`, S2 in `finalVoteGate`, S3 in `r9Gate` and the API's `membership-check-required-message.ts`, S4 in all of them. The three admin maps are `Record<string, string>`, so the compiler will not catch a missing one; the `toEqual` pins do. S5, S6, S11: the control's body, from the preview.
+        S10: the body and `refused.lapse_unreadable`. S7: `reasonCodes`. S8, S14, S15, S18: `nominee-errors.ts` and both pages' mappers. S9, S17: `CycleFreezePage.tsx`. S16: 4.9.
+  - [ ] 5.2 `AppealPage` / `AppealStageControls`: the case read gains `trustee_decides`; S13 replaces the Stage 1 controls. Trustee-Lite's open-appeal list (`trustee-lite/handlers.ts`, `listOpenAppealCasesForPariwar`) leaves these out.
   - [ ] 5.3 NEW `apps/admin/src/modules/lapse-exceptions/` + route + navigation link. Model: `FraudRegisterPage` (ids minted when the form opens, the step-up hold dropped on any edit, focus returned, refusals as sentences).
   - [ ] 5.4 `SignalsPanel.tsx`: S12.
-  - [ ] 5.5 Mobile: `lib/appeal-status.ts` and its strict contract mirror, the card, both locale files with a `$comment` naming the draft status until the Panel answers W1.
+  - [ ] 5.5 Mobile: `lib/appeal-status.ts` and its strict contract mirror, the card, both locale files (four keys) with a `$comment` naming the draft status until the Panel answers W1 and W2.
 - [ ] **Task 6 — tests** (below), then mutate every leg you call "proven RED".
 - [ ] **Task 7 — verify.** `env -u DATABASE_URL pnpm turbo run lint typecheck test`; the root gates outside turbo (`pnpm microcopy:check`, `microcopy:test`, `friction:check`, `friction:test`); the live-DB legs on a throwaway `postgres:16.16-alpine`; the OpenAPI emit; then the admin browser pass and the emulator pass on the card, in Hindi too. Record
       what was and was not seen.
-- [ ] **Task 8 — records.** Architecture §1.14: a dated line that a lapse is judged on the day of DEATH, and the "at filing time" text yields for it (existing text kept). PRD FR-1A and `epics.md` dated lines. `deferred-work.md`: close `3.17a-D1` and `3.14a-D2` at landing only; add the items below. Roster Row 59 (h):
+- [ ] **Task 8 — records.** Architecture §1.14: a dated line that a lapse is judged on the day of DEATH, and the "at filing time" text yields for it (existing text kept). Dated lines in PRD FR-1A and FR-43A (its three-stage appeal: a lapse refusal goes to one trustee), `docs/appeal-procedural-fairness/README.md` (counsel's pack) and `epics.md`. `deferred-work.md`: close `3.17a-D1` and `3.14a-D2` at landing only; add the items below. Roster Row 59 (h):
       what is met and what still waits. Friction-budget disposition. Ledger and row.
 
-**New deferred items to write:** (1) an allowed exception cannot be taken back (DL14); (2) proof is described, not stored (DL11); (3) the finance officer's bank date covers the JOINING fee only, so a renewal paid before the death but entered after it goes to a trustee as `payment_failed`; (4) the helpline does not warn a
-family before filing that the membership had lapsed; (5) the appeal decision rows' rationale is not covered by erasure (F12; older than this story); (6) a claim denied again after a won appeal emits no `claim.denied_no_appeal`, so the dead member's account stays locked (older than this story — verify first).
+**New deferred items to write:** (1) an allowed exception cannot be taken back (DL14); (2) proof is described, not stored (DL11); (3) the finance officer's bank date covers the JOINING fee only (Q6: if the Panel answers A, this is a ROW before the first flip, ⛔ a deferral); (4) the helpline has no words for a lapse, before filing or after a refusal (join `6.39b-DL13a`, widened by `-592` item 8, owed before go-live); (5) the appeal decision rows' rationale is not
+covered by erasure, even after a false death report (F12; older than this story); (6) a claim denied again after a won appeal emits no `claim.denied_no_appeal`, so the dead member's account stays locked (older than this story; confirmed for the final vote and the District Admin's denial; `writeRefusalChain` shows the fix); (7) a claim reversed after an R9 refusal cannot be sent to R9 again: the finished session stays live (older than this story).
 
 ## Tests
 
 | Where | Legs |
 |---|---|
-| NEW `packages/domain/tests/integration/member/lapse-at-death.spec.ts` (live DB) | Every bullet of AC1. The edges: an event at 23:59:59 IST the day before and at 00:00 IST on the day; a payment at both. Day 90 and day 91. Another Pariwar's member. Build the events through the real job (`runRenewalLifecycleTick`) for at least one leg |
+| NEW `packages/domain/tests/integration/member/lapse-at-death.spec.ts` (live DB) | Every bullet of AC1. The edges: an event at 23:59:59 IST the day before and at 00:00 IST on the day; a payment at both. Day 90 and day 91. Another Pariwar's member. A restore and a new grace written after the death: the answer does not move. One leg through the real job (`runRenewalLifecycleTick`): its `occurred_at` is the database's now, so its day of death must be tomorrow or later; the other legs back-date events as `test-utils/membership-year-seed.ts` does |
 | `packages/domain/tests/…/renewal-*` | Unchanged and green after 1.1: the proof the move changed nothing |
-| `membership-check-approval.spec.ts`, `membership-check-bank-date-gate.test.ts` | The order in AC3, each neighbour pair. NULL and an unknown value fail closed. An exception with: within 90 → passes; over 90 → held; another lapse event → held; another claim of the same death → passes; a `refused` row → held |
-| NEW domain spec for `decideLapseException` (live DB) | The three outcomes; the second way in; each refusal in AC6; replay; a Super Admin; the check's recorder; two trustees at once → one row; a decision racing a new claim for the death |
-| API: `membership-check*.spec.ts`, `appeal.spec.ts`, `cycle-freeze.spec.ts` | Preview and POST; Stage 1 → 409 for a lapse refusal, 201 for another; the final vote's undecided guard; one end-to-end leg: check → deny → appeal → trustee allows → freeze → vote → **commit** → `approved` |
+| `membership-check-approval.spec.ts`, `membership-check-bank-date-gate.test.ts` | The order in AC3, each neighbour pair. NULL and an unknown value fail closed. An exception with: within 90 → passes; over 90 → held; another lapse event → held; another claim of the same death → passes; TWO `allowed` rows of the death → passes, no error; a `refused` or `check_again` row → held; an `allowed` row on a claim released as found alive → held |
+| NEW domain spec for `decideLapseException` (live DB) | The three outcomes; the second way in (and not over 90 days, and not while DL8a waits); a corrected date that points at another lapse → decided again; refused at over 90 → a new claim, a corrected date, the same lapse within 90 → a trustee decides; each refusal in AC6; replay; a Super Admin; the check's recorder; two trustees at once → one row; a decision racing a new claim for the death |
+| API: `membership-check*.spec.ts`, `appeal.spec.ts`, `cycle-freeze.spec.ts` | Preview and POST; Stage 1 → 409 for a lapse refusal, 201 for another; the final vote's undecided guard; end-to-end legs through the REAL writers, ⛔ events only: check → deny → appeal → trustee allows → freeze → vote → **commit** → `approved`, once with the District Admin's denial and once with the FINAL VOTE's (F14); `check_again` → queue → new check → trustee → vote; an R9 refusal of a lapsed claim → trustee; `other` and `standing_not_met` refused at their sites; both revise rules; with a spent appeal, an R9 "no" and a Super Admin refusal wait for the trustee (DL9a); vote approve → R9 deny → reversed → vote |
 | Admin | The three gate maps; the control's result lines; the trustee page (hold, edit, cancel, refusals); S13 |
 | Public page | A drive opened by an exception shows the reversal and the general reason, and nothing about a lapse |
-| Mobile | The new line; the *"Good news"* fix; a real-`t()` leg in both languages |
+| Mobile | Both W1 lines; both W2 lines; a claim closed for no response shows none of them; a real-`t()` leg in both languages |
 | RLS + RTBF | The new table, like `claim-fee-bank-date-policy-regression.spec.ts` |
 
-**Fixtures that insert a membership check by hand and will now be held as `lapse_not_checked`:** `packages/domain/tests/integration/_helpers.ts`, `apps/api/tests/integration/_nominee-name-check-fixture.ts`, `apps/api/tests/integration/claims/_fee-bank-date-world.ts`, `membership-check-bank-date-routes.spec.ts`, `membership-check-joining-wait.spec.ts`.
-Update the first three before anything else, or every approval suite goes red.
+**Fixtures that insert a membership check by hand and will now be held as `lapse_not_checked`:** `packages/domain/tests/integration/_helpers.ts`, `apps/api/tests/integration/_nominee-name-check-fixture.ts`, `apps/api/tests/integration/claims/_fee-bank-date-world.ts`, `membership-check-bank-date-routes.spec.ts`,
+`packages/domain/tests/integration/claim/fee-bank-date-check.spec.ts` (`rawCheck`). Update the first three before anything else, or every approval suite goes red.
 
-**Mutants that must go RED:** `lt` → `lte` on the event bound; the receipts ignored; `members.state` used; the 90-day compare off by one; the exception's lapse-event match dropped; its within-90 condition dropped; the Stage 1 refusal dropped; the undecided guard dropped; `holdsPariwarRole` dropped; the per-death refusal dropped.
+**Existing tests this story turns red (change them on purpose, ⛔ loosen them):**
+- Exact shapes and lists: `apps/api/tests/integration/claims/membership-check.spec.ts` (the preview, event and audit `toEqual`s); `packages/contracts/tests/` `claims-membership-check.test.ts`, `claims-verifier-decision.test.ts`; `packages/domain/tests/claim/` `verifier-decision.test.ts`, `dpdpa-consent-events.test.ts` (the event count);
+  `apps/admin/tests/` `membership-check.test.tsx`, `fee-bank-dates.test.tsx`.
+- Callers of `recordMembershipCheck` (a new required input): `fee-bank-date-check`, `fee-bank-date-concurrency`, `membership-check-approval`, `membership-check-concurrency`, `membership-check-joining-token`. `membership-checked-event.test.ts` gains an old-payload leg.
+- `packages/contracts/tests/correction-closure-lockstep.test.ts` if the closure exclusion is missed; `packages/logger/tests/censor-derivation.test.ts` if 4.1's stems are; `rtbf-anonymize.test.ts` (counts).
+
+**Mutants that must go RED:** `lt` → `lte` on the event bound; the receipts ignored; `members.state` used; the 90-day compare off by one; the exception's lapse-event match dropped; its within-90 condition dropped; the Stage 1 refusal dropped; the undecided guard dropped; `holdsPariwarRole` dropped; the per-lapse refusal dropped; the bound dropped from the grace subquery; Task 3.6's supersession dropped; DL7 (b) dropped; DL8a's wait dropped; DL9a dropped; the over-90 rule of DL5 dropped; the found-alive exclusion dropped.
 
 ## Dev Notes
 
@@ -289,7 +360,9 @@ Update the first three before anything else, or every approval suite goes red.
 - **Trustee accounts are a go-live step** (`scripts/provision-admin.ts`), not code. Admin step-up delivery in production is still a stub (roster Row 47); the trustee's act depends on it.
 - **From 6.39b:** its review caught a planted check removed by mistake, and the family's line was swapped after the Panel answered. Keep W1 a one-key swap.
 - **From 3.17a:** the job repairs lost payments from the receipts even after the paid-through date (`-647`). That is why DL3 shares its test and does not write a new one.
-- **Other open branches:** 6.22c changes `errors.ts`, `events.ts`, `commit-recheck.ts`, `state-trustee-decision-persist.ts`, `state.ts`, `roles.ts`, `permissions.ts`, `anonymize.ts`, `PendingCaseCard.tsx`, `i18n-en.ts` and `openapi/v1.yaml`. Best started after it lands. 7.12, 13.7a and 13.9 touch none of those source files.
+- **Other open branches:** 6.22c changes `errors.ts`, `events.ts`, `commit-recheck.ts`, `state-trustee-decision-persist.ts`, `state.ts`, `roles.ts`, `permissions.ts`, `anonymize.ts`, `field-classes.ts`, `ids/index.ts`, `events/registry.ts`, `censor-keys.ts`, `audit-sink.ts`, the verification-decision and cycle-freeze handlers,
+  `PendingCaseCard.tsx`, `VerifierConsoleRoute.tsx`, `CycleFreezePage.tsx`, `nominee-errors.ts`, `router.tsx`, `RootLayout.tsx`, `client.ts`, `hooks.ts`, `i18n-en.ts`, `openapi/v1.yaml`, both `claim-suspicion-*` fences, the comparison fence, the breach runbook and `rtbf-anonymize.test.ts`. **Start after it lands.**
+  7.12 changes the public drive page (`sahyog-vivran-read.ts`, `[driveToken].astro`), which this story only tests. 13.7a and 13.9 touch none of the named source files.
 - **No library is added or upgraded**, so no version research was done.
 
 ### Files
@@ -317,4 +390,5 @@ Update the first three before anything else, or every approval suite goes red.
 
 | Date | Version | What |
 |---|---|---|
-| 2026-12-26 | v1.0 | Created by `bmad-create-story 6.39c`. DL1–DL15 and S1–S13 proposed; one Panel note planned (W1, W2, Q1–Q5). Not validated by a second pass. |
+| 2026-12-26 | v1.1 | Validated (`bmad-create-story validate 6.39c`; four read-only verifiers; BigDev: *"all"*). Six critical findings fixed: a final-vote refusal could never be voted on again (F14, Task 3.6); `check_again` left no record and nobody was told (DL8, DL8a, 4.9); a lapsed claim refused by R9 or as `other` never reached a trustee (DL6, DL7); one key for "a decision exists" (DL5); nobody asked the family (DL10a); W1 B was untrue after 90 days (AC9). BigDev's choices: D1 A (R9 and `other` go to the trustee), D2 A (over 90 days with a spent appeal: no trustee needed), D3 A (the trustee asks the family), D4 A (a renewal paid before the death goes to the Panel, Q6). Q1 (c), Q3 (c), Q3 (d), Q6, S14–S18 and the W2 words are new. The rewrite was then reviewed once by a fresh reader: 3 high, 6 medium, 5 low, all of them fixed here (the general reason `standing_not_met`; a forced "no" over 90 days; a nominee's phone number, Row 34; DL9a). That last pass was not itself reviewed. |
+| 2026-12-26 | v1.0 | Created by `bmad-create-story 6.39c`. DL1–DL15 and S1–S13 proposed; one Panel note planned (W1, W2, Q1–Q5). |

@@ -4768,6 +4768,9 @@ the family, or who took part in the refusal; no trustee able to act; the family'
 > ⭐ **2026-12-26 — story file written** (`bmad-create-story 6.39c`, ledger `2026-12-26p`): `_bmad-output/implementation-artifacts/6-39c-lapse-check-at-claim-time-and-the-panel-exception.md` (v1.0, `ready-for-dev`; AC1–AC12 are there). In brief, as PROPOSED for BigDev at its Task 0.2: the
 > lapse is judged by the member's recorded state at the start of the day of death, payments included; the check records it and the gate holds the claim at every approval and at the monthly commit; a new deny reason ends it; an appeal of that refusal goes to ONE trustee, who allows an exception within
 > the five limits, refuses for good, or sends the claim back for a new check; one decision per death. The open edges go to the Panel in ONE note (W1, W2, Q1–Q5). ⛔ Built yet.
+>
+> ⭐ **2026-12-26 — validated, story v1.1** (ledger `2026-12-26q`; BigDev: "all"). Added: the trustee asks the family before any final answer; a lapsed claim refused by the R9 panel or with a general reason goes to the trustee too; a claim refused at the final vote can be voted on again after a won appeal
+> (an older fault); a claim sent back for a new check shows on the District Admin's list; over 90 days, with the appeal used, no trustee is needed. The Panel note is now W1, W2, Q1–Q6 (Q6: a renewal paid before the death but entered after it). ⛔ Built yet.
 
 ### Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused `[SURFACE]`
 

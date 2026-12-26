@@ -410,6 +410,7 @@ describe('the text sent IS the preview (AC3, AC6)', () => {
     expect(INVITE_LINK_WAIT_MS).toBe(3_000)
     await tick(INVITE_LINK_WAIT_MS - 1)
     expect(screen.getByTestId('invite-waiting')).toHaveAttribute('aria-label', 'Loading…') // review round 2 (CR2-P4) — the wait has a name
+    expect(screen.getByTestId('invite-waiting')).toHaveAttribute('data-a11y', 'true') // and is one a screen reader reaches (13.7a-CR-W1)
     expect(mock.announce).not.toHaveBeenCalled()
     for (const id of ['invite-whatsapp', 'invite-sms', 'invite-other']) expect(screen.getByTestId(id)).toBeDisabled()
     expect(screen.getByTestId('invite-sms').getAttribute('data-a11y')).toBe('true/button/{"disabled":true}')

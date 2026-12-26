@@ -75,7 +75,7 @@ export function InviteChannels(): React.ReactElement {
           {t('invite.preview_label')}
         </Text>
         <YStack p="$3" borderWidth={1} borderColor="$borderColor" rounded="$4">
-          {waiting ? <Spinner testID="invite-waiting" accessibilityLabel={t('loading')} /> : <AnnouncedText testID="invite-preview" text={message} fontSize="$4" color="$color" />}
+          {waiting ? <Spinner accessible testID="invite-waiting" accessibilityLabel={t('loading')} /> : <AnnouncedText testID="invite-preview" text={message} fontSize="$4" color="$color" />}
         </YStack>
       </YStack>
       <YStack gap="$3">

@@ -1,6 +1,9 @@
 # Trustee Panel — when a field worker starts someone's registration: what each side is told, what is kept, and who is credited (fourteen questions)
 
-> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). BigDev read the Hindi in questions 6 and 11 on 2026-12-26: *"yes fine"*. Written for Story 13.9 under decision
+> **Status: SENT 2026-12-26** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `30888cc07` (the
+> version reported ready; E4 re-run after the send, all as stated). ⛔ Ruled yet. This status line was added AFTER the send — it was never shown to the Panel.
+>
+> **Status (as written): WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). BigDev read the Hindi in questions 6 and 11 on 2026-12-26: *"yes fine"*. Written for Story 13.9 under decision
 > `2026-12-26-661` (author-commit). **No question blocks the building.** Eleven must be answered before a real person's registration is started this
 > way; question 6 only before a field worker photographs anyone's ID; questions 3, 4 and 9 are confirms.
 > ⭐ **Nothing is live.** The system is not in production.

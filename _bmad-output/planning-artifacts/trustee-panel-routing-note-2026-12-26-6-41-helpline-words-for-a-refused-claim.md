@@ -1,8 +1,8 @@
 # Trustee Panel — what the helpline tells a caller about a refused claim, and what it says before a family files one
 
-> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). BigDev has read the Hindi of the two new lines (2026-12-26: *"hindi is finr"* [sic]). You were told twice that these words would come to you before going live. Written for row `6-41-helpline-words-for-a-refused-claim`. **Q4 was added on 2026-12-26** after a code review (`2026-12-26-669`); it uses only lines already in the app. Widened on 2026-12-27 to a lapse found after a won appeal (`2026-12-27-672`).
+> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). BigDev read the Hindi of the two new lines on 2026-12-26 (*"hindi is finr"* [sic]); ⚠ both were reworded on 2026-12-27 (below), and the new Hindi is ⛔ read yet. You were told twice that these words would come to you before going live. Written for row `6-41-helpline-words-for-a-refused-claim`. **Q4 was added on 2026-12-26** after a code review (`2026-12-26-669`); it uses only lines already in the app. Widened on 2026-12-27 to a lapse found after a won appeal (`2026-12-27-672`). **The word changed on 2026-12-27:** our two new lines now say "request for support", which you chose on 16 December (`2026-12-16-596` Q3 B).
 > ⭐ **Nothing is live.** The system is not in production.
-> **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-26).
+> **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-26) and again on 2026-12-27.
 
 **§0 gate (applied before writing):** each question decides what the Trust tells about a person, or to whom. **Split out and ⛔ asked (ours):** how the operator's screen looks, how the operator finds the claim, the staff's own words, and which row builds it (`2026-12-26-664`).
 
@@ -31,6 +31,8 @@
 | Q3 | What the helpline says before a family files | A |
 | Q4 | What a family reads while a lapse still stands after its appeal | A |
 
+**The word "claim":** on 16 December you chose "request for support" (सहायता का अनुरोध) as the word a family reads, instead of "claim" (दावा). Our new lines in this note use it. The lines you approved earlier are shown as the app has them today. They will get the new word too, once our lawyer has reviewed it, and no other word in them will change. When we write to you here, we still say "claim".
+
 ## The one fact that decides it
 
 **The helpline does not know who is calling.** Before it opens a member's refused claims, the operator only asks the caller to confirm the member's name. A neighbour can do that. The app is different: the reason is seen only by someone signed in to the member's own account.
@@ -53,9 +55,9 @@ Today the helpline can say that a claim was refused and can file the appeal, but
 
 | English | Hindi |
 |---|---|
-| This claim was not approved. We can tell the reason only to the person who made the claim. Please ask them to call us. | यह दावा स्वीकृत नहीं हुआ। इसका कारण हम केवल उसी व्यक्ति को बता सकते हैं जिसने दावा किया है। कृपया उनसे कहें कि वे हमें कॉल करें। |
+| This request for support was not approved. We can tell the reason only to the person who made the request. Please ask them to call us. | सहायता का यह अनुरोध स्वीकृत नहीं हुआ। इसका कारण हम केवल उसी व्यक्ति को बता सकते हैं जिसने यह अनुरोध किया है। कृपया उनसे कहें कि वे हमें कॉल करें। |
 
-**The lines the claimant hears are the ones you have already approved for the app,** word for word:
+**The lines the claimant hears are the ones you have already approved for the app,** shown word for word as they are today:
 
 | When | English | Hindi |
 |---|---|---|
@@ -93,7 +95,7 @@ Today a family can file any claim and is told nothing about these checks. It may
 
 | | English | Hindi |
 |---|---|---|
-| **The words (option A)** | We can file this claim now. Before a claim is approved, we check the person's membership on the day they died: that they had joined, that the waiting period after joining was over, and that the membership had not lapsed. If one of these was missing, the claim may not be approved. You could then ask us to look at it again. | हम यह दावा अभी दर्ज कर सकते हैं। दावा स्वीकृत करने से पहले हम देखते हैं कि मृत्यु के दिन उनकी सदस्यता कैसी थी: वे सदस्य बन चुके थे, सदस्य बनने के बाद की प्रतीक्षा अवधि पूरी हो चुकी थी, और उनकी सदस्यता समाप्त नहीं हुई थी। यदि इनमें से कोई बात पूरी न हो, तो हो सकता है कि दावा स्वीकृत न हो। तब आप हमसे इसे फिर से देखने के लिए कह सकेंगे। |
+| **The words (option A)** | We can file this request for support now. Before a request is approved, we check the person's membership on the day they died: that they had joined, that the waiting period after joining was over, and that the membership had not lapsed. If one of these was missing, the request may not be approved. You could then ask us to look at it again. | हम सहायता का यह अनुरोध अभी दर्ज कर सकते हैं। अनुरोध स्वीकृत करने से पहले हम देखते हैं कि मृत्यु के दिन उनकी सदस्यता कैसी थी: वे सदस्य बन चुके थे, सदस्य बनने के बाद की प्रतीक्षा अवधि पूरी हो चुकी थी, और उनकी सदस्यता समाप्त नहीं हुई थी। यदि इनमें से कोई बात पूरी न हो, तो हो सकता है कि अनुरोध स्वीकृत न हो। तब आप हमसे इसे फिर से देखने के लिए कह सकेंगे। |
 
 **Our reading:** **A** — the same words for everyone tell a stranger nothing, and the family can still file.
 
@@ -146,6 +148,7 @@ Please object if any of this is not what you meant.
 
 - **Earlier versions of this question:** none was sent. Two earlier notes said these words would come to you: in December, about claims filed by phone, and on 26 December, about a lapsed membership.
 - **Corrected in this note:** we first planned to ask only whether you approve the words. Reading the helpline's screens showed that the caller is never checked, so the first question became who may hear them.
+- **Corrected on 2026-12-27:** our two new lines said "claim". You had already chosen "request for support", and we had missed it.
 - **Added after writing:** Q4, on 2026-12-26. A review of the code found that the app said *"Good news"* after a check was sent back.
 - **Still uncertain:** (1) we do not know how many refused claims will have no claimant on record; (2) checking a name and a phone number is not proof: someone close to the family may know both; (3) our lawyer has not said on what basis we may phone a nominee. That is about calls we make. Here the claimant calls us, and we have not asked the lawyer about it.
 
@@ -177,6 +180,8 @@ We suggest the helpline reads out the same lines you have approved, but only to 
 > **`-593`** (`2026-12-15-593`, Trustee-ratified) — **Q1 A**; cost, accepted: *"the helpline's appeal screen shows its staff ⛔ reason either, so until its words after a refusal are settled, such a family may hear ⛔ reason at all."*
 >
 > **`-656`** (`2026-12-26-656`, Trustee-ratified) — items 13 (**W1 B**, the two lapse lines) and 14 (**W2 A**, the existing words after a final no).
+>
+> **`-596`** (`2026-12-16-596`, Trustee-ratified) — item 3, **Q3 B**: *"'Request for support' / 'सहायता का अनुरोध' (as drafted above)."* Item 4 amends `-536` item 1's two sentences by name, the word only; that the same swap reaches every other family line is the session's reading there. ⛔ Built (roster Row 69).
 
 ## E2 — What is NOT ratified
 
@@ -191,15 +196,15 @@ We suggest the helpline reads out the same lines you have approved, but only to 
 - **The helpline's list of refused claims** carries ids, states and a date; ⛔ a reason (`packages/contracts/src/claims/appeal.ts`, `HelplineAppealClaimsResponse`).
 - **The claimant's name and mobile** are on the claim's contact record (`claim_contacts`), or are a nominee's own. It can be written before a decision, ⛔ once the claim is refused (`claimContactHelplineWriteMode`).
 - **The app shows the reason only while an appeal can be filed** (`apps/mobile/lib/appeal-status.ts`, `eligibleKeyOf`), to the member's own account (`-592` item 1).
-- **The lapse lines** are built on the branch of Story 6.39c, ⛔ landed.
-- **Built under this note:** ⛔ nothing. Q4's option A is built ahead of the answer (`2026-12-26-669`, widened by `2026-12-27-672`, Story 6.39c, ⛔ landed).
+- **The lapse lines** are built and on `main` (Story 6.39c, landed 2026-12-27); ⛔ in production.
+- **Built under this note:** ⛔ nothing. Q4's option A is built ahead of the answer (`2026-12-26-669`, widened by `2026-12-27-672`, Story 6.39c, landed on `main` 2026-12-27).
 - **Q4's sources:** `-654` DL8 (a sent-back check marks the appeal won) and DL9 (a lapse found after a won appeal), `-656` Q2 A (the trustee may send it back) and Q3 (a), `-669`, `-672`.
 
 ## E4 — Commands to re-verify every claim
 
 ```
 # E1 — each prints 1
-for d in 2026-10-31-424 2026-11-21-473 2026-11-28-527 2026-12-01-536 2026-12-15-592 2026-12-15-593 2026-12-26-656 2026-12-26-664; do grep -c "^### Decision $d:" .decision-log.md; done
+for d in 2026-10-31-424 2026-11-21-473 2026-11-28-527 2026-12-01-536 2026-12-15-592 2026-12-15-593 2026-12-16-596 2026-12-26-656 2026-12-26-664; do grep -c "^### Decision $d:" .decision-log.md; done
 # E1, E2 — each prints at least 1
 grep -cF 'Tells the caller that the person was not a member — a small disclosure, the same for every case.' .decision-log.md
 grep -cF 'The helpline'"'"'s words, a text message, and whether the existing appeal line stays beside it' .decision-log.md
@@ -222,5 +227,5 @@ for l in ('en','hi'):
     for k in ('refused_not_member','refused_within_wait','refused_lapsed','refused_lapsed_within_90','status_stage1','reversed'): print(l,k,'ok' if '| '+j['appeal.'+k]+' |' in n else 'DIFFERS')
 "
 # the drafts are in no app file yet (nothing)
-grep -rlF 'We can tell the reason only to the person who made the claim' packages/i18n/locales apps/admin/src apps/mobile
+grep -rlF 'We can tell the reason only to the person who made the request' packages/i18n/locales apps/admin/src apps/mobile
 ```

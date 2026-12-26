@@ -17779,6 +17779,7 @@ Baroda, Bank of India, the cooperative bank. No sample shows whether an account 
   first real appeal (the Pariwar's appeal flow `cleared`).
   - 2026-12-26 — **OWNED by row `6-16a-claim-appeal-screen-staff-can-use`** (BigDev: *"yes add D5 to row 6-16a"*; the dated line on [`-662`](../../.decision-log.md#decision-2026-12-26-662)). ⛔ Closed until it lands.
 - **6.39c-D6 — a claim reversed after an R9 refusal cannot be sent to the R9 panel again:** the finished session stays live. Older than this story. Owner: BigDev. **Trigger:** the next story that changes R9 voting.
+  - 2026-12-27 — **OWNED by row `6-16a`** (DL18; [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 4). ⛔ Closed until it lands.
 - **6.39c-D7 — the claim-appeal screen has no address in the admin app.** `AppealPage` (`apps/admin/src/modules/claim-appeal/`, Story 6.16) is imported by no route, so no officer can open Stages 1 to 3 in the app, and S13's sentence there is proven by component tests only. Older than this story. An appeal about a
   lapse is not affected: the trustees decide it on their own page. Found by 6.39c's browser pass. Owner: BigDev. **Trigger:** before any Pariwar's appeal flow is `cleared`.
   - 2026-12-26 — a route alone is ⛔ enough. Read in the code: the page has no step-up panel, so closing the Stage 2 vote and deciding Stage 3 (both step-up-gated) can only fail there; an officer must type the claim's id, and the panel members' ids one per line. The API side exists.
@@ -17889,3 +17890,12 @@ Added the same day by the three review rounds over the patches themselves. All l
   raised after the commit, or a proxy's own status (520 to 524), would be read as a known failure: the pages would not mark the attempt, and would not use the
   "could not reach the server" words. By reading only; what sits in front of the admin API was not checked. ⭐ Trigger: the choice of proxy for production, or
   the first 500 seen after a save that landed.
+
+## Deferred from: create-story and validation of 6-16a-claim-appeal-screen-staff-can-use (2026-12-27; `2026-12-27-680` item 7)
+
+- **6.16a-D1 — nothing tells staff that an appeal has arrived.** They see it only on the page and the Trustee worklist. A staff email on 6.25's pattern is the likely answer. Owner: BigDev. **Trigger:** the first appeal that waits past its days, or the next staff-email story.
+- **6.16a-D2 — a Pariwar Admin who decides steps 2 and 3 cannot open the claim's papers;** they have the notes 6-16a shows. Owner: BigDev. **Trigger:** after the first real appeals reach step 2.
+- **6.16a-D3 — no production code can set `pariwar_appeal_config.legal_review_status` to `cleared`,** and nobody is named to do it. Owner: BigDev. **Trigger:** counsel's answer.
+- **6.16a-D4 — the R9 panel is still chosen by typed ids.** Owner: BigDev. **Trigger:** the next story that changes how an R9 panel is opened.
+- **6.16a-D5 — if every member of an appeal panel loses their access, nobody can vote, close or cancel it** (`cancelAppealPanel` takes a panel member only). Who may cancel then is an actor rule: apply the template's §0 gate first. Owner: BigDev. **Trigger:** the first time a panel member leaves with a panel open.
+- **6.16a-D6 — a claim the R9 panel APPROVED and somebody then sends to R9 again is stuck for good.** The cycle-freeze card offers "Route to R9" on a claim that waits for the commit (`voted_pending_commit`). The claim then leaves the commit list, no new R9 session can be opened (the finished one is live), and no act was found that takes the referral back, except a finding against a nominee or the closing of the claim. Read in the code 2026-12-27, ⛔ run. It needs no appeal and is older than 6-16a. Owner: BigDev (asked 2026-12-27). **Trigger:** BigDev's answer; before the first real R9 vote in any case.

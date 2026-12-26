@@ -73,7 +73,13 @@ identifying reviewer name would leak PII / encrypted content and expose reviewer
   a `superseded-YYYY-MM-DD.md` snapshot, the Story 0.4 discipline) → THEN, per Pariwar, an authorized operator
   sets `legal_review_status = 'cleared'`. The flip is the go-live action, tracked separately from
   implementation completion.
-- **⚠ One condition of our own, besides counsel's (2026-12-26, author-commit [`-662`](../../.decision-log.md#decision-2026-12-26-662)):** the staff screen must work first. Story 6.16's screen has no address in the admin app and cannot ask for the step-up code
+- **⚠ Our own conditions, besides counsel's (author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 3, 2026-12-27). ALL are true before a Pariwar is set to `cleared`:**
+  1. Row `6-16a` (the staff screen) is `done`: the next bullet.
+  2. Admin step-up codes are really delivered (deferral R4). Today they are only logged, so in production nobody could close a panel vote or make a final decision.
+  3. At least two people can sit on an appeal panel in that Pariwar.
+  4. Each district has a second person who can review Stage 1: another District Admin there, or a Super Admin with a grant in that Pariwar. The first District Admin has normally decided the claim already, for or against, and is barred.
+  5. Row `6-42` (the family is told the outcome of its appeal) is `done`.
+- **⚠ The first of them (2026-12-26, author-commit [`-662`](../../.decision-log.md#decision-2026-12-26-662)):** the staff screen must work first. Story 6.16's screen has no address in the admin app and cannot ask for the step-up code
   that closing the Stage 2 vote and deciding Stage 3 need. Row `6-16a-claim-appeal-screen-staff-can-use` is `done` before any Pariwar is set to `cleared`. (An appeal about a lapse has its own page, Story 6.39c.)
 
 ## 4. Counsel-review items (MUST be resolved before go-live)

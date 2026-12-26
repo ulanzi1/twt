@@ -3392,7 +3392,7 @@ So that procedural fairness is enforced and reversed claims are publicly transpa
 
 ### Story 6.16a: Staff Can Open and Decide a Family's Appeal in the Admin App `[SURFACE]`
 
-> ⚠ **Added 2026-12-26** — row `6-16a-claim-appeal-screen-staff-can-use` (`backlog`) minted by author-commit [`-662`](../../.decision-log.md#decision-2026-12-26-662), from Story 6.39c's browser pass (`6.39c-D7`). The full acceptance criteria are in `_bmad-output/implementation-artifacts/6-16a-claim-appeal-screen-staff-can-use.md` (created 2026-12-27; its build decisions are proposed, not answered). ⛔ Who decides each step changes. It is `done` before the appeal flow is `cleared` in any Pariwar.
+> ⚠ **Added 2026-12-26** — row `6-16a-claim-appeal-screen-staff-can-use` (`backlog`) minted by author-commit [`-662`](../../.decision-log.md#decision-2026-12-26-662), from Story 6.39c's browser pass (`6.39c-D7`). The full acceptance criteria are in `_bmad-output/implementation-artifacts/6-16a-claim-appeal-screen-staff-can-use.md` (created 2026-12-27; its build decisions approved the same day, [`-680`](../../.decision-log.md#decision-2026-12-27-680)). ⛔ Who decides each step changes. It is `done` before the appeal flow is `cleared` in any Pariwar.
 
 As a District Admin or Pariwar Admin, I want to find a waiting appeal, open it and decide my step in the admin app, so that a family that asks for a review gets an answer.
 
@@ -3400,7 +3400,7 @@ As a District Admin or Pariwar Admin, I want to find a waiting appeal, open it a
 appeal only a trustee decides stays off the list (S13 shows if its claim is opened); counsel's open question on Stages 2 and 3 (`docs/appeal-procedural-fairness/README.md` §4 item 1).
 
 **Also in this story (`6.39c-D5`, 2026-12-26):** a claim refused again after a won appeal, by the final vote or the District Admin, emits `claim.denied_no_appeal`, so the dead member's account does not stay locked.
-*2026-12-27, found writing the story: a District Admin cannot refuse a claim after a won appeal (nothing leads from `reversed` back to their review), and the R9 panel can. The story proposes the final vote and the R9 panel; BigDev's word is asked at its Task 0.*
+*2026-12-27, found writing the story: a District Admin cannot refuse a claim after a won appeal (nothing leads from `reversed` back to their review), and the R9 panel can. BigDev: the final vote and the R9 panel (`-680` item 2). The story also fixes `6.39c-D6`: a claim R9 refused can go to R9 again after a won appeal.*
 
 ---
 
@@ -4839,6 +4839,22 @@ built (6.39's `appeal.refused_not_member`, 6.39b's `appeal.refused_within_wait`)
 As a family that filed by phone, I want the helpline to tell me why the claim was refused and what will be checked before I file, so that I hear the same truth as a family that used the app.
 
 **The Panel's:** who may hear the reason on the phone (Q1); the reason while a review is going on (Q2); the words before filing (Q3). **To settle at create-story:** how the operator checks the claimant without seeing more than needed, a claim with no claimant on record, and the audit of each reason told.
+
+### Story 6.42: A Family Is Told the Outcome of Its Appeal `[SURFACE]`
+
+> ⚠ **Added 2026-12-27** — row `6-42-family-is-told-the-outcome-of-its-appeal` (`backlog`) minted by author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 5, found walking an appeal from the family's request to its answer (Story 6.16a). A stub — `bmad-create-story` writes it AFTER the Panel has given the words. ⛔ Appeals are switched on in any Pariwar before it is `done`.
+
+As a family that asked for a refused claim to be looked at again, I want to be told when there is an answer, so that I do not have to keep opening the app, and hear it even if I asked by phone.
+
+**The Panel's:** what the family is told at each outcome. **To settle at create-story:** which channel and which number (roster Row 34 bars calls to a nominee), a family that asked through the helpline, whether the steps in between are told, and an appeal a trustee decided.
+
+### Story 6.43: A Family Can Say Why It Appeals, and Send a Paper `[SURFACE]`
+
+> ⚠ **Added 2026-12-27** — row `6-43-family-says-why-it-appeals-and-can-send-a-paper` (`backlog`) minted by author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 5. A stub — `bmad-create-story` writes it AFTER the Panel has said what the family is asked. Its date is BigDev's; ⛔ a condition for switching appeals on.
+
+As a family that appeals, I want to say why and to send a new paper, so that the people who look again have something new to look at.
+
+**The Panel's:** what the family is asked. **To settle at create-story:** the helpline's way of recording it, who may read it, its retention and erasure, and where a new paper is kept (`claim_documents` holds one row per type).
 
 ## Epic 7: Pool Engine & Cycle Spawn
 

@@ -4,6 +4,15 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 6-22c-disqualified-nominee-and-proof-of-succession.md (2026-12-26)
+
+- **6.22c-CR-W1 — a not-yet-identified person is not withheld while the declaration is `undetermined`.** `withheldNomineeRoots` then has only the found roots;
+  needs the same human declared twice. ⭐ Trigger: the next change to `nominee-effective.ts`.
+- **6.22c-CR-W2 — erasure overwrites the succession papers' object keys before the objects are deleted**, with no marker to retry from. Erasure does not run on a
+  death today. ⭐ Trigger: the retention rule for these papers.
+- **6.22c-CR-W3 — a survivor's live `claim_handover` step-up outlasts a review's set-aside** until it expires. They were the lawful recipient when it was opened.
+- **6.22c-CR-W4 — AC12's retention and disclosure matrix rows are still owed outside this repo.** ⭐ Trigger: before roster Row 80 closes.
+
 ## Deferred from: development of Story 6.22c (2026-12-26)
 
 - **6.22c-D1 — nothing tells the helpline to make the LATER calls.** The work-list puts "call the nominee" on the helpline's list only for the first call (H1). The scripts for a

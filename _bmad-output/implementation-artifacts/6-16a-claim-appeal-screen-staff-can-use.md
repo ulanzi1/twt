@@ -111,7 +111,7 @@ Each is the author's to make (§0 of the Panel template: no change to who decide
 - **DL9 - ⭐ the account is let go after a last refusal by the final vote AND by the R9 panel.** One small helper, used by both and by `writeRefusalChain`. Nothing is added for the District Admin (F15). The decision entry says so and corrects `-662`'s sentence by a dated line.
   *Cost:* none known. No claim in production is in this state: no appeal can have been won.
 - **DL10 - the forms.** Nothing selected in advance; one note per act; the disposition is sent only with a reversal; the form is keyed by claim, step, panel and the reader's own saved vote. A panel member who has voted may change their vote until the vote is closed, as the server allows: the page says what they voted (S31) and asks for new reasons.
-- **DL11 - the staff words** S1-S34 below, English only. S13 of 6.39c and the paragraph about help outside the Trust (counsel's wording, README §4 item 2) stay word for word.
+- **DL11 - the staff words** S1-S35 below, English only. S13 of 6.39c and the paragraph about help outside the Trust (counsel's wording, README §4 item 2) stay word for word.
 - **DL12 - the Trustee worklist** links an appeal to this page and counts its days from the Pariwar's own settings.
 - **DL13 - while appeals are switched off** the page opens, lists and shows the case, says so in words, and offers no form.
 - **DL14 - ⭐ README §3 gains the full list of what must be true before `cleared`,** not only this row: admin step-up codes are really delivered (deferral **R4**: today every environment only logs them, so in production **nobody could close a vote or make a final decision**); at least two people who can sit on a panel; **a second person who can review step 1 in each district** (another District Admin there, or a Super Admin with a grant in that Pariwar: F6); and the family is told the outcome (row `6-42`). `6.39c-D6` is fixed by this story (DL18).
@@ -164,7 +164,7 @@ Each is the author's to make (§0 of the Panel template: no change to who decide
 | S32 | panel notes hidden | The members' reasons are hidden until the vote is closed. A panel member sees them after voting. |
 | S33 | a trustee decided | A trustee decided this appeal. |
 | S34 | no display name | Your account has no display name. Please ask the Super Admin to add one. (the Bank statements page's words) |
-| S35 | R9 already approved (Cycle freeze page) | (DRAFT, BigDev has not approved it) The R9 panel has already approved this claim, so it cannot be sent to R9 again. |
+| S35 | R9 already approved (Cycle freeze page) | The R9 panel has already approved this claim, so it cannot be sent to R9 again. |
 
 A count of 1 takes the singular ("1 day"). A date in S12 is a day, without the time.
 
@@ -336,4 +336,4 @@ Found by walking an appeal from the family's request to its answer. None is buil
 | 2026-12-27 | v1.0 | Created by `bmad-create-story 6.16a`. DL1-DL14 and the staff words proposed, not answered. Not validated. |
 | 2026-12-27 | v1.1 | Validated: 15 findings, all applied (BigDev: "all"). F6 corrected (the bar covers everybody who decided or voted, not only who refused); F17-F20 and DL15-DL17 added; DL14 gains a second reviewer per district and `6.39c-D6`; S12, S14, S15, S18, S20, S24, S27, S29 reworded, S31-S34 new; AC5-AC7, AC14, AC15, AC17 and their tasks. DL1-DL17 still await BigDev at Task 0.2. |
 | 2026-12-27 | v1.2 | BigDev answered everything as suggested (`2026-12-27-680`). `6.39c-D6` moved into this story (DL18, AC18, Task 1.4); rows `6-42` and `6-43` minted; F21 found while tracing it and left open. |
-| 2026-12-27 | v1.3 | F21 is fixed here (BigDev: "yes"; dated line on `-680`): DL19, AC19, Task 1.5. S35 is drafted and waits for BigDev. `origin/main` moved to `325fe5afd` (Story 7.17's records): Task 0.1 rebases. |
+| 2026-12-27 | v1.3 | F21 is fixed here (BigDev: "yes"; dated line on `-680`): DL19, AC19, Task 1.5. S35 approved the same day. `origin/main` moved to `325fe5afd` (Story 7.17's records): Task 0.1 rebases. |

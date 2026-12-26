@@ -1,3 +1,5 @@
+# last_updated: 2026-12-26m (STORY 13.7a - Q1 ANSWERED A (BigDev: "A"): home card (b) and the invite screen are also closed to a person who has not finished joining (13.7-C5, closes when built); recorded with BD1-BD6 as author-commit `2026-12-26-653`, committed alone `970cab726`. Story v1.1. Row stays ready-for-dev. NOT validated by a second pass; no code. Records only.)
+# last_updated: 2026-12-26l (STORY 13.7a - CREATED via `bmad-create-story 13.7a` (v1.0) on `story/13-7a-removed-member-cannot-invite` (worktree `.claude/worktrees/13-7a-removed-member-cannot-invite`, baseline `c86fe164b` = `origin/main`, fetched): row 13-7a-removed-member-cannot-invite backlog -> ready-for-dev. Builds `-650` (a removed member cannot invite): one new fact `canInvite` on the Home prompts read, read by the Home line, home card (b) and the invite screen; Home re-reads on focus and foreground, or a removal / restoration would wait for an app restart. No migration, no new member words. Q1 OPEN (BigDev): close card (b) to a person who has not finished joining too (13.7-C5). NOT validated by a second pass; no code, no tests run. Records only.)
 # last_updated: 2026-12-26ag (STORY 7.12 - LANDED on main by fast-forward: PR #422, 3d99e8544..17df321b8, 25 commits; PR run 51913441310 and main run 51916590722 52/52; row review -> done; AI-11b-2 done; Row 41 (f) MET. Row 81 stays open (deployment, staff upload screen incl. set-aside, journey walk, found-alive ruling). code-escrow-mirror red as on the earlier pushes.)
 # last_updated: 2026-12-26ae (STORY 7.12 - REBASED onto main 3d99e8544 (BigDev, "rebase it"): 24 commits, identical changes, no conflicts; SHA map in the story. Branch pushed; row stays review.)
 # last_updated: 2026-12-26ad (STORY 7.12 - BigDev: Row 81 (b) widened by a dated line: staff must also be able to set aside a statement that keeps failing, before the first real drive; row 7-14 builds it; no code.)
@@ -24551,7 +24553,9 @@ development_status:
   13-7-invite-share-sheet-with-v1-caps-fr-87-v1-m-promotion: done
   # 13-7a — `2026-12-25-650` (Trustee-ratified, option A): a member the Trust has REMOVED (moderation `terminated`) cannot invite from the app — the Home entry, home
   # card (b) and the invite screen; a restoration brings it back; a suspended member is unchanged. They already get no LINK (13.7 QE5 A). Not built.
-  13-7a-removed-member-cannot-invite: backlog
+  # 2026-12-26 (ledger `2026-12-26l`): story CREATED (`bmad-create-story 13.7a`, v1.0) on `story/13-7a-removed-member-cannot-invite` (own worktree, baseline `c86fe164b`). Q1 OPEN (BigDev): 13.7-C5, card (b) and a person who has not finished joining. NOT validated; no code.
+  # 2026-12-26 (ledger `2026-12-26m`): Q1 ANSWERED A (BigDev), `2026-12-26-653`: card (b) and the invite screen are also closed to a person who has not finished joining. Story v1.1. Task 0.1 done.
+  13-7a-removed-member-cannot-invite: ready-for-dev
   # 2026-11-21 (sprint-change-proposal-2026-11-21-registration; author-commit `2026-11-21-482`): NARROWED — 6-digit field-worker codes at signup moved to 3-15; this row keeps the invite deep link, the adopter chain and member usernames.
   13-8-invitee-onboarding-shell-adopter-chain-attribution: backlog
   # 13-9 — the worker fills a DRAFT (details, PAN, masked Aadhaar, selfie in-app; their code attached); the person logs in on their

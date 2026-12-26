@@ -17801,3 +17801,4 @@ Baroda, Bank of India, the cooperative bank. No sample shows whether an account 
   (`2026-08-16-124`). Left alone, the first drives would ask each member for ₹500. Correcting it afterwards takes 90 days by the normal route, and the
   emergency route cannot be used in production yet: the code for administrators is not delivered (deferral R4). Whether staging or production sets the
   value outside the repository was not checked. ⭐ Trigger: provisioning the first real Pariwar.
+  - *Appended 2026-12-26:* OWNED by row `7-20` (`2026-12-26-670`): the default is removed and a Pariwar starts with no amount. Still open until that row lands.

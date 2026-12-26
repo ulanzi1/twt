@@ -5323,6 +5323,47 @@ So that my payment can be matched like anyone else's.
 
 ---
 
+### Story 7.20: No Contribution Amount Until the Trust Sets One `[CORRECTIVE]`
+
+> Added 2026-12-26 by BigDev (`2026-12-26-670`), closing `11b.24-N1`. Due before the first real Pariwar is created. It does not wait for the Panel.
+
+As a trustee,
+I want a new Pariwar to start with no contribution amount instead of a hidden ₹500,
+So that members are only ever asked for an amount the Trust chose.
+
+**Acceptance Criteria:**
+
+**Given** a new Pariwar is created
+**Then** it has no contribution amount, and no server setting supplies one
+
+**Given** a Pariwar with no amount
+**When** someone approves a drive
+**Then** it is refused in plain words before anything is recorded, and the missing amount has been shown to staff since the Pariwar was created
+
+**Given** a Pariwar with no amount
+**When** a person who may set the amount sets the first one
+**Then** it can start at once: the 90 days apply to changes, not to the first amount
+
+### Story 7.21: Two Trustees Decide the Amount, and Members May Be Asked by a Poll `[GOVERNANCE]`
+
+> Added 2026-12-26 by BigDev (`2026-12-26-670` item 5). **WAITS for the Panel's rulings on two notes of 2026-12-26:** the second approval (sent) and the member poll (written). The criteria below are BigDev's proposal and are to be amended to the rulings before the story is written. Reuse Story 10.15's polls; its rule that a poll binds nothing stands unless the Panel says otherwise.
+
+As a member who is asked to contribute,
+I want to be asked which amount I prefer and to see what others chose,
+So that the trustees decide the amount knowing what members think.
+
+**Acceptance Criteria (as proposed):**
+
+**Given** a first amount or a later change
+**When** the Pariwar Admin runs a poll with four choices
+**Then** each member votes once, and after voting sees the share of each choice and the number of votes so far, never who voted for what
+
+**Given** a finished poll, or no poll at all
+**When** one trustee enters an amount and a different trustee approves it
+**Then** that amount is set; the poll never sets it by itself
+
+---
+
 ## Epic 8: Sushil's Contribution Loop (Yogdaan Bahi + My Pool + UPI Intent + Contribution Note)
 
 **The defining experience SM-1 measures.** This epic is *Sushil's surface* (per Sally). Yogdaan Bahi is the passbook he opens at a chai stall to feel proud. The My Pool card is the home-screen anchor for the 15-day cycle. The UPI Intent flow is the 90-second loop the brief commits to. The Contribution Note PDF is the artifact, never "receipt" or "invoice." Design budget is explicitly NOT shared with Epic 9's reconciliation engine.

@@ -15543,6 +15543,10 @@ violation.
   **Trigger:** ⭐ the next story touching `public-read.ts`'s nominee projection or `public-pages/handlers.ts`'s
   nominee decrypt — or, sooner, any story that mechanizes this premise as an invariant gate (⭐ the durable
   fix: ⛔ nothing today catches a re-introduction at any of the eight sites).
+  - *Appended 2026-12-26 (Story 11b.23, built on its branch; ⛔ landed yet):* **Closed by 11b.23** for the wrong reason itself — the four
+    PUBLIC sites above now give the true one (a list row has room for one name; the accounts are a payment channel for the claim and may name
+    two people), and so does a fifth found on the way, `apps/api/tests/integration/contributions/member-drive-detail.spec.ts`. Comments only;
+    the one-decrypt behaviour is unchanged. NOT addressed: ⛔ no gate covers this premise, so nothing catches it coming back.
 
 ## Deferred from: code review of 11b-17-member-drive-detail-unredacted (2026-09-14) — ⭐ GROUP B re-review
 
@@ -15583,6 +15587,13 @@ violation.
   revert of the correct change. ⚠⛔ Field-class/reader agreement is ⛔ un-mechanized across the repo
   ([[feedback_mechanization_split_commitment]]): ⭐ a gate asserting *every* reader of a ciphertext column uses
   the writer's class is the durable fix.
+  - *Appended 2026-12-26 (Story 11b.23, built on its branch; ⛔ landed yet):* **Closed by 11b.23, except the last sentence above** — both
+    lists read the name with `decryptNomineeBankField`; the fixtures write it with the writer's own helper; a live-database test writes two
+    names through the real bank-details route and reads them on four surfaces
+    (`apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts`); and a source fence covers THIS table
+    (`apps/api/tests/unit/nominee-bank-field-class-fence.test.ts`).
+    **Still OPEN:** a gate that every reader of EVERY encrypted column uses its writer's class. The fence reads text and covers one table.
+    **Trigger:** the next new encrypted column.
 
 - **A per-field Tier-1 decrypt failure yields a HALF-RENDERED, actionable-looking PAYMENT INSTRUCTION.**
   [`apps/api/src/modules/member-pool/handlers.ts:790-814`]

@@ -4,7 +4,7 @@ baseline_commit: e34e308eb
 
 # Story 11b.23: The nominee's name shows on both drive lists `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: review
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 11b.23 at e34e308eb (= origin/main), worktree
@@ -96,78 +96,78 @@ No predicate that gates a member's access to a benefit is added or changed. Whic
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before code**
-  - [ ] 0.1 `git fetch origin`. Re-read the two readers and `_fixture.ts` if `main` moved past `e34e308eb`.
-  - [ ] 0.2 `pnpm install` in the worktree. Use absolute paths inside it; never `cd` to the main checkout.
-  - [ ] 0.3 Check whether `11b-18` or `11b-24` has started. `11b-18` edits the drive target, near these handlers.
+- [x] **Task 0 - Before code**
+  - [x] 0.1 `git fetch origin`. Re-read the two readers and `_fixture.ts` if `main` moved past `e34e308eb`.
+  - [x] 0.2 `pnpm install` in the worktree. Use absolute paths inside it; never `cd` to the main checkout.
+  - [x] 0.3 Check whether `11b-18` or `11b-24` has started. `11b-18` edits the drive target, near these handlers.
 
-- [ ] **Task 1 - Make the tests able to see the bug (AC 3, 4, 5). Do this FIRST and watch it fail.**
-  - [ ] 1.1 `apps/api/tests/integration/public-pages/_fixture.ts`: encrypt the holder name with `encryptNomineeBankField`. Update the header line and
+- [x] **Task 1 - Make the tests able to see the bug (AC 3, 4, 5). Do this FIRST and watch it fail.**
+  - [x] 1.1 `apps/api/tests/integration/public-pages/_fixture.ts`: encrypt the holder name with `encryptNomineeBankField`. Update the header line and
         the `nomineeName` doc-block to say which class it uses. Add the option `nomineeNameWrongClass?: boolean`, which encrypts the same name with
         `encryptKycField`; its doc-block says it exists only for AC 4(b).
-  - [ ] 1.2 `apps/api/tests/real-data-test/real-data-world.test.ts:670` (memorial drives): the same change. This is the second wrong-class seeder.
+  - [x] 1.2 `apps/api/tests/real-data-test/real-data-world.test.ts:670` (memorial drives): the same change. This is the second wrong-class seeder.
         Add `encryptNomineeBankField` to the file's `realWriters` list (near line 889). CI skips this file and only type-checks it; the posture `ii` run in
         Task 5.2 is what exercises this change.
-  - [ ] 1.3 `apps/api/tests/integration/contributions/member-drive-detail.spec.ts` and `public-pages/sahyog-vivran.spec.ts`: replace the local `enc`
+  - [x] 1.3 `apps/api/tests/integration/contributions/member-drive-detail.spec.ts` and `public-pages/sahyog-vivran.spec.ts`: replace the local `enc`
         helper that spells `fieldClass: 'claim_nominee_bank'` with `encryptNomineeBankField`. The stored values are equivalent.
-  - [ ] 1.4 New `apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts` with the AC 3 and AC 4 legs (see "Building the test").
-  - [ ] 1.5 Run the changed specs **before** touching the handlers. Expected red: the two name legs in `sahyog-drive.spec.ts` (the decrypt leg and
+  - [x] 1.4 New `apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts` with the AC 3 and AC 4 legs (see "Building the test").
+  - [x] 1.5 Run the changed specs **before** touching the handlers. Expected red: the two name legs in `sahyog-drive.spec.ts` (the decrypt leg and
         the p95 leg's `nomineeName !== null` check), the list legs of AC 3, and the AC 4(b) legs on **both** lists (today's readers decrypt the wrong-class
         value and show it). Expected green before and after, as controls: the corrupt-value and no-bank-details legs, and both single-drive legs.
         Record the output.
 
-- [ ] **Task 2 - The fix (AC 1, 2, 4, 7)**
-  - [ ] 2.1 Public list: call `decryptNomineeBankField(row.nomineeAccountHolderNameCiphertext, pariwarId, deps.encryption)`.
-  - [ ] 2.2 Members' list: the same call.
-  - [ ] 2.3 Keep both `catch` blocks, both log lines and `.trim() || null` as they are.
-  - [ ] 2.4 `tests/unit/member-drive-list-handler.test.ts`: mock `../../src/modules/claims/nominee-bank-crypto.js` with `importActual` plus an override of
+- [x] **Task 2 - The fix (AC 1, 2, 4, 7)**
+  - [x] 2.1 Public list: call `decryptNomineeBankField(row.nomineeAccountHolderNameCiphertext, pariwarId, deps.encryption)`.
+  - [x] 2.2 Members' list: the same call.
+  - [x] 2.3 Keep both `catch` blocks, both log lines and `.trim() || null` as they are.
+  - [x] 2.4 `tests/unit/member-drive-list-handler.test.ts`: mock `../../src/modules/claims/nominee-bank-crypto.js` with `importActual` plus an override of
         `decryptNomineeBankField`. The nominee leg asserts the new helper was called with `'ct-nominee'` and `decryptKycField` was **not** called.
         Add a success leg.
 
-- [ ] **Task 3 - The fence (AC 6)**
-  - [ ] 3.1 New `apps/api/tests/unit/nominee-bank-field-class-fence.test.ts`. Take the property names from the schema, not a typed list: the keys of
+- [x] **Task 3 - The fence (AC 6)**
+  - [x] 3.1 New `apps/api/tests/unit/nominee-bank-field-class-fence.test.ts`. Take the property names from the schema, not a typed list: the keys of
         `schema.claimNomineeBankAccounts` whose `piiColumn` class is `claim_nominee_bank` (see `piiConfigOf` in
         `packages/domain/tests/schema/claim-nominee-bank-vpa.test.ts`). Match any property or variable whose
         name **ends in** one of those keys, ignoring case. That covers the alias `nomineeAccountHolderNameCiphertext`, and later aliases, with no typed list.
-  - [ ] 3.2 Scan `apps/api/src`, `apps/jobs/src` and `packages/domain/src` (`decryptKycField` is callable from all three; the last two have no
+  - [x] 3.2 Scan `apps/api/src`, `apps/jobs/src` and `packages/domain/src` (`decryptKycField` is callable from all three; the last two have no
         nominee-bank decrypt today) with `stripComments` from `tests/unit/_strip-comments.ts`. Match a decrypt helper whose **first argument** ends in one of
         those names, including when the call is split over lines, as both broken calls are.
-  - [ ] 3.3 Controls: a planted `encryption.decryptKycField(\n row.nomineeAccountHolderNameCiphertext,` must be caught, and the scan must find at least
+  - [x] 3.3 Controls: a planted `encryption.decryptKycField(\n row.nomineeAccountHolderNameCiphertext,` must be caught, and the scan must find at least
         the known correct calls (an empty scan must fail).
-  - [ ] 3.4 State its limit in the header: it reads text. A value passed through a plain variable escapes it, as the public single-drive `soft(...)`
+  - [x] 3.4 State its limit in the header: it reads text. A value passed through a plain variable escapes it, as the public single-drive `soft(...)`
         helper already does, and so does a direct `decryptTier1(parseEnvelope(x), ...)`. AC 3 is the real proof.
 
-- [ ] **Task 4 - Comments that are, or become, false (AC 8)**
-  - [ ] 4.1 `member-pool/handlers.ts`, in `resolveDriveDetail` above `nomineeName:`: the block "THE SURFACES ARE NOT SYMMETRIC TODAY". After the fix
+- [x] **Task 4 - Comments that are, or become, false (AC 8)**
+  - [x] 4.1 `member-pool/handlers.ts`, in `resolveDriveDetail` above `nomineeName:`: the block "THE SURFACES ARE NOT SYMMETRIC TODAY". After the fix
         they are. Replace it with the current fact and one dated line naming this story.
-  - [ ] 4.2 The wrong reason *"EQUAL destinations for the SAME nominee"*, corrected by `-215` on the member side only, still stands at:
+  - [x] 4.2 The wrong reason *"EQUAL destinations for the SAME nominee"*, corrected by `-215` on the member side only, still stands at:
         `public-pages/handlers.ts:431`, `packages/domain/src/pool/public-read.ts:678`,
         `packages/domain/tests/integration/pool/sahyog-drive-public-read.spec.ts:65` and `:240`, `sahyog-drive.spec.ts:825`. The same false reason is in
         `apps/api/tests/integration/contributions/member-drive-detail.spec.ts:55` (*"the SAME nominee" twice*), beside a sentence that contradicts it.
         The true reason: the row has room for one name; the accounts are a payment channel for the claim and may name two people. **Comments only. The one-decrypt behaviour is right.**
-  - [ ] 4.3 Search `apps packages` for other text that says the list name is always `null` or is read as KYC. Include `packages/contracts/src`.
-  - [ ] 4.4 `packages/i18n/locales/{en,hi}/sahyog-shared.json`, `$comment.index_line`: *"RENDERED NOWHERE YET"* and *"BOTH dark"* have been false since
+  - [x] 4.3 Search `apps packages` for other text that says the list name is always `null` or is read as KYC. Include `packages/contracts/src`.
+  - [x] 4.4 `packages/i18n/locales/{en,hi}/sahyog-shared.json`, `$comment.index_line`: *"RENDERED NOWHERE YET"* and *"BOTH dark"* have been false since
         11b.14. Correct that sentence with a dated note, in both files. **Only the `$comment` changes; no copy string does.** Then run the i18n suite.
 
-- [ ] **Task 5 - Prove it**
-  - [ ] 5.1 Mutants, each run and recorded: (M1) public reader back to `decryptKycField`; (M2) member reader back; (M3) both readers **and** `_fixture.ts`
+- [x] **Task 5 - Prove it**
+  - [x] 5.1 Mutants, each run and recorded: (M1) public reader back to `decryptKycField`; (M2) member reader back; (M3) both readers **and** `_fixture.ts`
         back. M3 is today's `main`: AC 3 and AC 4(b) must go red. Say "proven RED" only for legs that were run against their mutant.
-  - [ ] 5.2 Browser pass and emulator pass (AC 9). Seed with the Real Data Test world, which after Task 1 uses the right class: `REAL_DATA_TEST=1
+  - [x] 5.2 Browser pass and emulator pass (AC 9). Seed with the Real Data Test world, which after Task 1 uses the right class: `REAL_DATA_TEST=1
         REAL_DATA_POSTURE=i DATABASE_URL=<a THROWAWAY database> pnpm --filter @twt/api exec vitest run tests/real-data-test/real-data-world.test.ts`
         (the file's header has the rest). It keeps listening while you look. Run it again with posture `ii`, the only one that seeds the memorial drives
         of Task 1.2. For the emulator add `REAL_DATA_PORT=3000` (the sign-in code is then at `GET /otp` on port 3001).
         **The run deletes and rewrites tracked Row 73 evidence** in `_bmad-output/research/epic-11b-validation-gates-evidence/real-data/`. This is a look
         at the pages, not the Row 73 (a) re-run: afterwards `git restore` that folder, delete any new `done-*` file in it, and do not record the leg as run.
         In the app, check that the row's spoken label includes the name.
-  - [ ] 5.3 Before a PR: `turbo lint typecheck test`, then the live-database suites, then the root gates.
+  - [x] 5.3 Before a PR: `turbo lint typecheck test`, then the live-database suites, then the root gates.
 
-- [ ] **Task 6 - Records**
-  - [ ] 6.1 `deferred-work.md`: mark the wrong-class item closed by this story's edit, except its last sentence (see "Out of scope"). Mark the
+- [x] **Task 6 - Records**
+  - [x] 6.1 `deferred-work.md`: mark the wrong-class item closed by this story's edit, except its last sentence (see "Out of scope"). Mark the
         "`-215`'s correction is landed in the MEMBER path and NOT in the PUBLIC one" item closed by Task 4.2.
-  - [ ] 6.2 `inventory-roster.md` Row 73: a dated line. The 2026-12-19 harness runs showed the nominee's name only because the seed used the reader's
+  - [x] 6.2 `inventory-roster.md` Row 73: a dated line. The 2026-12-19 harness runs showed the nominee's name only because the seed used the reader's
         class; the real application would have shown none. The re-run already owed under (a) must use the corrected seed. No leg changes state.
-  - [ ] 6.3 `epics.md`: a short Story 11b.23 section after 11b.22, so AI-11b-7's backlog does not grow.
-  - [ ] 6.4 `sprint-status.yaml`: the row, and AI-11b-1 -> `done` when it lands.
+  - [x] 6.3 `epics.md`: a short Story 11b.23 section after 11b.22, so AI-11b-7's backlog does not grow.
+  - [x] 6.4 `sprint-status.yaml`: the row, and AI-11b-1 -> `done` when it lands.
 
 ## Dev Notes
 
@@ -264,11 +264,88 @@ No new library and no version change, so no outside research was needed.
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story 11b.23`, 2026-12-26.
+
 ### Debug Log References
+
+**Task 0.** At the start `main` was `e34e308eb`, the baseline. `11b-18` and `11b-24` had not started. While this was being built 13.7a landed; the
+branch was rebased onto `fb6a7a114` BEFORE the full checks, and after them onto `e705b7e3e` (one records-only commit). The only conflicts were
+newest-first lines in `sprint-status.yaml`; both sides kept.
+
+**Task 1.5 - red before the fix** (fixtures and new spec in place, handlers untouched; 5 files, 113 tests): **8 failed, 105 passed.**
+Failed: AC 3 public list and members' list; AC 4(b) on both lists; "the readable name in the same Pariwar does show" on both lists (two legs added
+here so the `null` legs mean something); and in `sahyog-drive.spec.ts` the decrypt leg and the p95 leg. Green as controls: the corrupt-value and
+no-bank-details legs on both lists, and both single-drive legs. After the fix the same files, with the rest of `contributions/`: 143 passed.
+
+**Task 5.1 - mutants, each run** (live: the new spec + `sahyog-drive.spec.ts`; DB-free: the fence + `member-drive-list-handler.test.ts`):
+
+| | Mutant | Legs that went RED |
+|---|---|---|
+| M1 | public reader back to `decryptKycField` | AC 3 public list; AC 4(b) public; readable-name public; the decrypt leg and the p95 leg of `sahyog-drive.spec.ts`; the fence |
+| M2 | members' reader back | AC 3 members' list; AC 4(b) members; readable-name members; both nominee legs of the handler unit test; the fence |
+| M3 | both readers AND `_fixture.ts` back (the old `main`) | AC 3 on both lists; AC 4(b) on both lists; both nominee legs of the unit test; the fence. `sahyog-drive.spec.ts` stays GREEN, which is how the defect hid |
+
+Not run against a mutant, so not called proven: the corrupt-value, no-bank-details and single-drive legs (controls, green before and after).
+
+**Task 5.2 - seen on a screen (AC 9)**, Real Data Test world, both postures, on a throwaway database:
+
+- **Browser** (Chromium through Playwright, the built public server), `/sahyog` page 1, 6 Live + 19 Closed rows, at 360 and 1280 px, in English and
+  Hindi: every row's nominee name is on the page, no sideways page scroll. Looked at in screenshots: the "Nominee Name" cell on Live and Closed rows, and
+  the sentence *"{amount} contributed by colleagues for {nominee_name}."* in both languages on Closed rows. At 360 px the table scrolls inside its
+  own box and the name column starts off-screen; it was scrolled to and seen.
+- Posture ii: the full four-clause sentence on a Verified row, and a memorial drive's name (Task 1.2's seeder). Read from the page's text, not from a
+  screenshot. Through the API, all 328 drives of that world gave the seeded name.
+- **Android emulator** (`Pixel_9`), members' drive list: Live and Closed rows in Hindi (screenshots), Closed rows in English (from the screen's
+  accessibility tree). The line reads *"{district} · नॉमिनी: {name}"* / *"… · Nominee: {name}"*, a 200-character name wraps in full, and
+  the row's spoken label includes the name.
+- **Not seen:** a real phone; TalkBack speaking the label (non-blocking, `-568`; the label was read from the accessibility tree); a Verified row in the app.
+- `real-data/` was restored with `git restore` and the `done-*` files deleted. The Row 73 harness was not run.
+
+**Task 5.3 - full checks**, on the tree rebased onto `fb6a7a114`, in parts, not as one `ci:local` run:
+
+- `turbo run lint typecheck test`: 81 of 81 tasks.
+- Live database (own container, a fresh database per lane): domain 10,683 passed; api 2,322 + 2,409; jobs 2,723; events 60; queue 13;
+  niyamavali-engine 144; validity-service 299; channels 468; public 923. No failure. Skipped: 3 (domain 1, api 2).
+- All root gates of `scripts/ci-local.sh` green, and `a11y-axe` (1 passed). `crypto-check` first showed exit 137: a clean-up command of this
+  session had killed it. Run again, it passed.
 
 ### Completion Notes List
 
+- **The fix is two calls.** Both lists now use `decryptNomineeBankField`. The `catch` blocks, log lines, `.trim() || null`, concurrency, SQL and
+  contracts are as they were.
+- **Say it in the landing record:** once this lands, `/sahyog` and the members' list show nominee names from real claims for the first time, as `-205`
+  and `-206` ruled. Nothing is in production. `D5-subject` (i) stays OPEN.
+- **And this:** each uncached list page now adds one key-use row to the audit chain per drive with bank details, up to 50. Expected (AC 7); the hook is
+  untouched.
+- The fence has one catch per call shape and is shown to flag both old calls. It reads text and covers one table; its limits are in its header.
+- `nominee-bank.spec.ts`'s helpers moved to `claims/_nominee-bank-fixture.ts`. One option was added: `seedMember` can join an existing Pariwar.
+- Task 4.3 also corrected two phrases in `member-pool/handlers.ts` that called both name decrypts "KYC".
+- Task 6.4: the row is `review`. **AI-11b-1 stays `open` until this lands**, as the task says.
+- **Noticed, not changed (no page code changes here):** in Hindi at 360 px the progress bar on `/sahyog`'s Live rows has zero width; the percentage still
+  shows. It is the same with the names removed, so this story did not cause it. No owner yet.
+
 ### File List
+
+- `apps/api/src/modules/public-pages/handlers.ts`
+- `apps/api/src/modules/member-pool/handlers.ts`
+- `packages/domain/src/pool/public-read.ts` (comment)
+- `packages/i18n/locales/en/sahyog-shared.json`, `packages/i18n/locales/hi/sahyog-shared.json` (`$comment.index_line`)
+- `apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts` (new)
+- `apps/api/tests/unit/nominee-bank-field-class-fence.test.ts` (new)
+- `apps/api/tests/integration/claims/_nominee-bank-fixture.ts` (new; moved out of `nominee-bank.spec.ts`)
+- `apps/api/tests/integration/claims/nominee-bank.spec.ts`
+- `apps/api/tests/integration/contributions/member-drive-detail.spec.ts`
+- `apps/api/tests/integration/public-pages/_fixture.ts`
+- `apps/api/tests/integration/public-pages/sahyog-drive.spec.ts` (comment)
+- `apps/api/tests/integration/public-pages/sahyog-vivran.spec.ts`
+- `apps/api/tests/real-data-test/real-data-world.test.ts`
+- `apps/api/tests/unit/member-drive-list-handler.test.ts`
+- `packages/domain/tests/integration/pool/sahyog-drive-public-read.spec.ts` (comments)
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- this file
 
 ## Change Log
 
@@ -276,3 +353,4 @@ No new library and no version change, so no outside research was needed.
 |---|---|---|
 | 2026-12-26 | 1.0 | Created by `bmad-create-story`. Ultimate context engine analysis completed - comprehensive developer guide created. No code written |
 | 2026-12-26 | 1.1 | Validated in a fresh context, by reading; no test run. Audit-chain growth stated (AC 7, "What will look different"); AC 5 allows the one wrong-class value AC 4(b) needs, through a named fixture option; fence matches by name ending and scans three source roots; Task 1.5 lists the AC 4(b) legs as expected red, and the controls; two more false comments (`member-drive-detail.spec.ts:55`, `sahyog-shared.json`); browser-pass seed named; AC 3 names the response fields |
+| 2026-12-26 | 1.2 | Built via `bmad-dev-story`: all tasks done, status review. Both lists read the name with the writer's class; fixtures, a live test through the real route, a fence, comments and records. Three mutants red. Seen in a browser and on the emulator |

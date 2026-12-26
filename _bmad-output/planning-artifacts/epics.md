@@ -7959,6 +7959,33 @@ So that I never read the same words — "N confirmed" — twice on one page for 
 
 ---
 
+### Story 11b.23: The Nominee's Name Shows on Both Drive Lists `[CORRECTIVE]`
+
+> **SECTIONED 2026-12-26 (Story 11b.23 Task 6.3).** The row came from the Epic 11b retrospective (action **AI-11b-1**); this section is here so a `sprint-planning` run cannot drop it.
+
+As **a member or a visitor looking at the list of Sahyog Drives**,
+I want each drive to show the name of the nominee it is for,
+So that the list says who the money goes to, as the Trustee Panel ruled it should.
+
+**Depends on:** ⛔ nothing blocking. 11b.14 (the public list's name, `done`) · 11b.15 (the members' list, `done`).
+
+**Acceptance Criteria:**
+
+**Given** a holder name recorded through the real bank-details route (stored under the class `claim_nominee_bank`)
+**When** `/sahyog` or the members' drive list is read
+**Then** the row's `nomineeName` is the FIRST account's holder name, the same one the two single-drive pages show
+**And** the second account's name appears on neither list
+
+**Given** a stored name that cannot be read (corrupt, or encrypted under another class)
+**When** either list is read
+**Then** the row stays, the name is `null`, and no failure text reaches the page (`-205` cl.5)
+
+**And** a source fence fails if a nominee-bank ciphertext is passed to another decrypt helper
+
+**FRs:** ⛔ none amended. **Decisions:** none new; [`2026-09-07-205`](../../.decision-log.md#decision-2026-09-07-205) cl.1, cl.3–5, cl.9 · [`2026-09-07-206`](../../.decision-log.md#decision-2026-09-07-206) cl.2 · [`2026-09-13-215`](../../.decision-log.md#decision-2026-09-13-215).
+
+---
+
 ## Epic 12: Module Marketplace
 
 Members see their eligible-modules shelf below My Pool. Admin targets modules by Pariwar/scope/cohort with validity windows + slot caps. Time-bombed auto-archive. First partners: HDFC home loan, LIC term plan, health-camp pilot. **Suppressed in all account-frozen states (UX-DR1, Stance #1) — structurally absent on a deceased member's phone, not "empty" or "hidden".**

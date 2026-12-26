@@ -130,6 +130,24 @@ function row(over: Partial<TrusteeSignalRow> & Pick<TrusteeSignalRow, 'category'
 // ── AC2 — the two-tier order ─────────────────────────────────────────────────────────────────
 
 describe('orderTrusteeSignals — the two-tier order (AC2)', () => {
+  it('Story 7.12 (review round 2) — the rank survives the mapping from a queue row', () => {
+    const base = {
+      caseKey: 'k', caseType: 'mismatch', poolId: 'p', alertId: null, memberId: 'm', mismatchReason: 'no_statement_entry',
+      deadlineAt: NOW, raisedAt: NOW, screenshotObjectKey: null, overpaymentExcessPaise: null,
+    } as unknown as ReconciliationCaseRow;
+    const [derived, plain] = normalizeReconciliationSignals([{ ...base, derived: true }, base], NOW);
+    expect([derived!.rankLast, plain!.rankLast]).toEqual([true, undefined]);
+  });
+
+  it('Story 7.12 (review round 2) — a derived reconciliation row ranks below every other DATED row, above the undated', () => {
+    const rows = [
+      row({ category: 'reconciliation', sourceKey: 'derived', deadlineAt: new Date(NOW.getTime() - DAY), rankLast: true }),
+      row({ category: 'appeal', sourceKey: 'undated', deadlineAt: null }),
+      row({ category: 'reconciliation', sourceKey: 'in-time', deadlineAt: new Date(NOW.getTime() + DAY) }),
+    ];
+    expect(orderTrusteeSignals(rows).map((r) => r.sourceKey)).toEqual(['in-time', 'derived', 'undated']);
+  });
+
   it('puts every DATED row before every UNDATED row, whatever their ages', () => {
     const rows = [
       row({ category: 'moderation', sourceKey: 'undated-ancient', ageMs: 900 * DAY }),

@@ -57,8 +57,9 @@ import type { AlertId, CycleFreezeCommitId, PariwarId } from '../ids/index.js';
  *   · `frozen`    — the cycle freeze was consumed (`alert.frozen`, the genesis event).
  *   · `published` — member-visible (`alert.published`).
  *   · `live`      — contributions accepted (`alert.live`).
- *   · `closed`    — no more contributions (`alert.closed`; Story 8.9).
- *   · `settled`   — Epic 9 reconciliation complete + disbursement (`alert.settled`; terminal).
+ *   · `closed`    — no more contributions (`alert.closed`; Story 8.14).
+ *   · `settled`   — every pool of the cycle checked against bank records (`alert.settled`; terminal; Story 7.12's settle sweep). The
+ *                   Trust pays nothing out: members pay the nominee directly.
  *
  * The state LABELS need no delimiter (single words). Choosing the label set here
  * (not the event-name delimiter, which alert/events.ts resolves) keeps this the sole

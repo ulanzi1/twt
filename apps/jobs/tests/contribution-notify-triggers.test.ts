@@ -1011,6 +1011,16 @@ describe('Story 7.12 DL9 (code review round 1, P3) — a message queued while th
     expect(fanOutAlertToMembers.mock.calls.map((c) => c[2])).toEqual([[M1]]);
   });
 
+  it('review round 2 — a member already not being reminded is counted once when the drive closes mid-job', async () => {
+    isAlertLive.mockResolvedValueOnce(true).mockResolvedValue(false);
+    listActedMemberIdsForPool.mockResolvedValue({ confirmed: [], attested: [M2] });
+    const result = await runContributionNotifyChild(
+      deps({ memberChunkSize: 1 }),
+      envelope(childPayload({ kind: 'deadline_reminder', cycleDay: 5, deadlineAtIso: '2026-08-05T00:00:00.000Z', memberIds: [M1, M2, M3] })) as never,
+    );
+    expect(result).toMatchObject({ attempted: 1, suppressed: 2 });
+  });
+
   it('a mismatch: not claimed, not sent — on the first attempt and on a RETRY after the close', async () => {
     fanOutAlertToMembers.mockResolvedValueOnce({ results: [], retry: [M1] });
     await expect(runContributionMismatchNotify(deps(), mismatch())).rejects.toThrow(/fan-out failed/); // live: tried, to be retried

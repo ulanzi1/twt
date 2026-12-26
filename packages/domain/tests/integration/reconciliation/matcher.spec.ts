@@ -435,6 +435,113 @@ describe.skipIf(!hasDatabase)('UTR matcher — live-DB pipeline (PARIWAR_A scope
     expect(await resolveAlertLiveWindow(tx, { pariwarId: PARIWAR_A, alertId: toAlertId(alertId) })).toEqual({ endInclusive: '2026-07-15' });
   });
 
+  it('Story 7.12 (review round 2) — while the drive is still `live` the last deposit date is Day 15, counted from the freeze', async () => {
+    const { client, tx } = getTx();
+    const cycleId = randomUUID();
+    const alertId = await seedAlert(tx, PARIWAR_A, { cycleId, currentState: 'live' });
+    // Frozen at 01:30 on 1 July in India: Day 15 ends on 16 July in India.
+    await client.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+       VALUES ($1, 'cycle.frozen', $2::jsonb, 1, NULL, $3)`,
+      [cycleId, JSON.stringify({ attestation: { committed_at: '2026-06-30T20:00:00.000Z' } }), PARIWAR_A],
+    );
+    await enterAppScope(client, PARIWAR_A);
+    const scope = { pariwarId: PARIWAR_A, alertId: toAlertId(alertId) };
+    expect(await resolveAlertLiveWindow(tx, { ...scope, windowDays: 15 })).toEqual({ endInclusive: '2026-07-16' });
+    expect(await resolveAlertLiveWindow(tx, scope)).toEqual({});
+  });
+
+  it('Story 7.12 (review round 2) — a reversed confirmation frees its statement line, as it frees its number', async () => {
+    const { client, tx } = getTx();
+    const [cycleId, poolId] = [randomUUID(), randomUUID()];
+    const alertId = toAlertId(await seedAlert(tx, PARIWAR_A, { cycleId, currentState: 'closed' }));
+    await enterAppScope(client, PARIWAR_A);
+    const [memberId, entryId] = [randomUUID(), randomUUID()];
+    const who = { poolId, memberId, alertId };
+    const confirmedEventId = await appendConfirmedContribution(client, {
+      pariwarId: PARIWAR_A,
+      alertId,
+      payload: {
+        ...who, utr: '500000000001', confirmedAt: '2026-07-16T04:00:00.000Z',
+        matchProvenance: { bankStatementEntryId: entryId, idempotencyKey: 'k', matcherRun: 'r', senderVpaCheck: { available: false, reason: 'member_vpa_not_collected' } },
+      },
+    });
+    expect([...(await listConfirmedEntryIds(tx, { pariwarId: PARIWAR_A, alertId }))]).toEqual([entryId]);
+    await appendConfirmationReversed(client, {
+      pariwarId: PARIWAR_A, alertId, actorId: randomUUID(),
+      payload: { ...who, reversedConfirmedEventId: confirmedEventId, reasonCode: 'confirmed_in_error', attestedByActorIds: ['t'], reversedAt: '2026-07-16T05:00:00.000Z' },
+    });
+    expect([...(await listConfirmedEntryIds(tx, { pariwarId: PARIWAR_A, alertId }))]).toEqual([]);
+  });
+
+  it('Story 7.12 (review round 2) — a line with no number is held by its line alone: the member’s typed number is nobody’s deposit', async () => {
+    const { client, tx } = getTx();
+    const [cycleId, poolId] = [randomUUID(), randomUUID()];
+    const alertId = toAlertId(await seedAlert(tx, PARIWAR_A, { cycleId, currentState: 'closed' }));
+    await enterAppScope(client, PARIWAR_A);
+    const utr = '500000000002';
+    const [numberless, numbered] = [randomUUID(), randomUUID()];
+    const confirm = (memberId: string, entryId: string, utrFromMember?: true) =>
+      appendConfirmedContribution(client, {
+        pariwarId: PARIWAR_A,
+        alertId,
+        payload: {
+          poolId, memberId, alertId, utr, confirmedAt: '2026-07-16T04:00:00.000Z',
+          matchProvenance: {
+            bankStatementEntryId: entryId, idempotencyKey: 'k', matcherRun: 'r',
+            senderVpaCheck: { available: false, reason: 'member_vpa_not_collected' },
+            ...(utrFromMember ? { utrFromMember } : {}),
+          },
+        },
+      });
+    await confirm(randomUUID(), numberless, true);
+    expect([...(await listLiveConfirmedUtrs(tx, { pariwarId: PARIWAR_A, alertId }))]).toEqual([]);
+    // The real payer of that number, on a line that shows it, is not refused…
+    await confirm(randomUUID(), numbered);
+    // …and someone whose own line has no number is not refused because another member typed the same one.
+    await confirm(randomUUID(), randomUUID(), true);
+    // The number-less LINE itself still backs one member only.
+    await expect(confirm(randomUUID(), numberless, true)).rejects.toThrow(/already backs another member/);
+  });
+
+  it('Story 7.12 (review round 2) — a long statement is saved whole: one INSERT takes at most 65,535 values', async () => {
+    const { client, tx } = getTx();
+    const poolId = toPoolId(await seedPool(tx, PARIWAR_A, { currentState: 'closed' }));
+    await enterAppScope(client, PARIWAR_A);
+    const statementEventId = randomUUID();
+    const claimCaseId = toClaimId(randomUUID());
+    const rows = Array.from({ length: 6_000 }, () => ({
+      entryId: randomUUID() as never, pariwarId: PARIWAR_A, poolId, statementEventId, claimCaseId, bankCode: 'sbi' as const,
+      transactionIdUtr: null, senderVpa: null, amount: 50_000, transactionDate: '2026-07-10', entryType: 'credit' as const,
+      sourceAccount: null, parserVersion: 'sbi@1',
+    }));
+    expect(await persistStatementEntries(tx, rows)).toBe(6_000);
+    expect(await persistStatementEntries(tx, rows)).toBe(0);
+  });
+
+  it('Story 7.12 (review round 2) — a file once read as EMPTY is offered to the matcher again, and can be marked read with rows', async () => {
+    const { client, tx } = getTx();
+    const poolId = toPoolId(await seedPool(tx, PARIWAR_A, { currentState: 'closed' }));
+    await enterAppScope(client, PARIWAR_A);
+    await client.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, actor_id, pariwar_id)
+       VALUES ($1, 'pool.spawned', '{}'::jsonb, 1, NULL, $2)`,
+      [poolId, PARIWAR_A],
+    );
+    const statementEventId = randomUUID();
+    const payload = { poolId, statementEventId, readAt: '2026-07-16T04:00:00.000Z' };
+    const empty = { ...payload, empty: true as const };
+    const scope = { pariwarId: PARIWAR_A, poolIds: [poolId] };
+
+    expect(await appendStatementRead(client, { pariwarId: PARIWAR_A, poolId, payload: empty })).toBe(true);
+    expect(await appendStatementRead(client, { pariwarId: PARIWAR_A, poolId, payload: empty })).toBe(false);
+    expect([...(await listReadStatementEventIds(tx, scope))]).toEqual([]); // fetched again, after a parser fix too
+    expect(await appendStatementRead(client, { pariwarId: PARIWAR_A, poolId, payload })).toBe(true);
+    expect([...(await listReadStatementEventIds(tx, scope))]).toEqual([statementEventId]);
+    expect(await appendStatementRead(client, { pariwarId: PARIWAR_A, poolId, payload })).toBe(false);
+    expect(await appendStatementRead(client, { pariwarId: PARIWAR_A, poolId, payload: empty })).toBe(false);
+  });
+
   it('Story 7.12 (DL10) — statement-read: once per statement, on the pool stream, no member data', async () => {
     const { client, tx } = getTx();
     const poolId = toPoolId(await seedPool(tx, PARIWAR_A, { currentState: 'closed' }));

@@ -64,13 +64,17 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
   beforeAll(async () => {
     created = createDb(DATABASE_URL!, { ssl: false, max: 8 });
     pool = created.pool;
-    cohort = await seedPoolCohort(pool, { scale: 1, n: 1, cycleCount: 3, pariwarId, committedAt: new Date() });
+    // Frozen 15 days and one second ago: Day 15 is today, just past — so the date the drive shows ("Closed on") is in the past, as
+    // it always is in production, and the window that takes a deposit still includes today.
+    cohort = await seedPoolCohort(pool, {
+      scale: 1, n: 1, cycleCount: 3, pariwarId, committedAt: new Date(Date.now() - CYCLE_WINDOW_DAYS * MS_PER_DAY - 1000),
+    });
     // The claim each drive is for, and the person it is for: the public and member readers start from them.
     await pool.query(
       `INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'active', 1)`,
       [deceasedMemberId, pariwarId],
     );
-    await setDistrict('Lucknow');
+    await setDistrict('Lucknow', new Date(Date.now() - 2 * MS_PER_DAY));
     await withPariwarScope(pool, pariwarId, async (_db, client) => {
       await client.query("SET LOCAL app.claim_state_writer = 'on'");
       for (const cycle of cohort.cycles) {
@@ -103,8 +107,11 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
     await pool.end();
   }, 60_000);
 
-  async function setDistrict(district: string): Promise<void> {
-    await pool.query('INSERT INTO member_postings (member_id, pariwar_id, district) VALUES ($1, $2, $3)', [deceasedMemberId, pariwarId, district]);
+  async function setDistrict(district: string, at?: Date): Promise<void> {
+    await pool.query(
+      'INSERT INTO member_postings (member_id, pariwar_id, district, created_at) VALUES ($1, $2, $3, coalesce($4::timestamptz, now()))',
+      [deceasedMemberId, pariwarId, district, at ?? null],
+    );
   }
 
   /** The real spawn saga, then the shipped cycle-open worker. */
@@ -234,8 +241,12 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
     await runCloseCycleAlertSweep({ pool, now: pastDay15 });
     expect(await states(cycle.cycleId)).toBe('closed/closed');
     const at = await closedAt(drive.alertId);
+    // A posting dated between Day 15 and the recorded close: the district is read as of Day 15, so this one is ⛔ shown.
+    await setDistrict('Agra', new Date(deadline + 1));
     const closed = await seenBy(drive.poolId);
-    expect(closed).toEqual(everywhere('closed', at.toISOString()));
+    // "Closed on" is Day 15 (`close_at`), ⛔ the instant the job recorded the close.
+    expect(closed).toEqual(everywhere('closed', new Date(deadline).toISOString()));
+    expect(at.getTime()).toBeGreaterThan(deadline);
     expect(closed.index?.district).toBe('Lucknow');
     expect(await skips()).toBe(1); // not confirmed yet — evaluated as of now
 
@@ -261,7 +272,7 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
 
     // AC7 — "Verified", with the same date and the same district as when it closed.
     const verified = await seenBy(drive.poolId);
-    expect(verified).toEqual(everywhere('verified', at.toISOString()));
+    expect(verified).toEqual(everywhere('verified', new Date(deadline).toISOString()));
     expect(verified.index?.district).toBe('Lucknow');
 
     const { rows } = await pool.query<{ t: string }>('SELECT event_type AS t FROM events_log WHERE stream_id = $1 ORDER BY event_version', [

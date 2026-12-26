@@ -68,7 +68,7 @@ export interface SettleCycleResult {
 export async function settleCycleIfReconciled(client: pg.PoolClient, input: SettleCycleInput): Promise<SettleCycleResult> {
   const db = bindScopedDb(client);
   const alertId = deriveAlertId(input.cycleId);
-  const waiting = { tail_open: 0, no_statement: 0, unresolved_contributions: 0, pool_not_closed: 0 };
+  const waiting = { tail_open: 0, no_statement: 0, unread_statement: 0, unresolved_contributions: 0, pool_not_closed: 0 };
 
   // (1) The locks, before ANY other read: no payment is decided, and no other run settles, until this transaction ends.
   await lockPaymentDecisions(client, alertId);

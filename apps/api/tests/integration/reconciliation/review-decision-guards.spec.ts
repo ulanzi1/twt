@@ -30,7 +30,7 @@ describe.skipIf(!hasDatabase)('Story 7.12 — what a trustee may decide', { time
   async function world() {
     const w = await seedMemorialWorld(app, { poolState: 'closed', legalName: null });
     const [alertId, holder, member, confirmedEventId] = Array.from({ length: 4 }, () => randomUUID()) as [string, string, string, string];
-    const line = { held: randomUUID(), again: randomUUID(), own: randomUUID() };
+    const line = { held: randomUUID(), again: randomUUID(), own: randomUUID(), blank: randomUUID() };
     const utr = '900000000002';
     const own = '900000000003';
     let version = 0;
@@ -55,7 +55,7 @@ describe.skipIf(!hasDatabase)('Story 7.12 — what a trustee may decide', { time
       await put(c, 'contribution.reconciliation-mismatch', { ...who(member), reason: 'entry_already_claimed' });
       await put(c, 'alert.closed', {});
       // `again` is the held deposit in a later, overlapping statement: a new id, the same money. `own` is the member's real deposit.
-      for (const [entryId, number] of [[line.held, utr], [line.again, utr], [line.own, own]]) {
+      for (const [entryId, number] of [[line.held, utr], [line.again, utr], [line.own, own], [line.blank, null]]) {
         await c.query(
           `INSERT INTO bank_statement_entries
              (entry_id, pariwar_id, pool_id, statement_event_id, claim_case_id, bank_code, transaction_id_utr, amount, transaction_date, entry_type, parser_version)
@@ -121,6 +121,40 @@ describe.skipIf(!hasDatabase)('Story 7.12 — what a trustee may decide', { time
     expect((await decisions(w)).at(-1)).toEqual({ type: 'contribution.confirmed', member: w.member, utr: w.own });
   });
 
+  it('review round 2 — a line with NO number: confirmed, though the member typed a number that backs someone else', async () => {
+    const w = await world();
+    const res = await (await trustee(w, 'confirm'))(w.member, pick(w.line.blank));
+    expect(res.statusCode, res.body).toBe(201);
+    const { rows } = await app.pool.query<{ from_member: string | null }>(
+      `SELECT payload -> 'matchProvenance' ->> 'utrFromMember' AS from_member FROM events_log
+        WHERE stream_id = $1 AND event_type = 'contribution.confirmed' AND payload ->> 'memberId' = $2`,
+      [w.alertId, w.member],
+    );
+    expect(rows).toEqual([{ from_member: 'true' }]);
+  });
+
+  it('review round 2 — a payment reversed on a drive already Verified can still be decided, over the real route', async () => {
+    const w = await world();
+    const c = await app.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL app.pool_state_writer = 'on'");
+      await c.query("UPDATE pools SET current_state = 'settled' WHERE pool_id = $1", [w.poolId]);
+      await c.query("SET LOCAL app.alert_state_writer = 'on'");
+      await c.query("UPDATE alerts SET current_state = 'settled' WHERE alert_id = $1", [w.alertId]);
+      await c.query('COMMIT');
+    } finally {
+      c.release();
+    }
+    const reversed = await (await trustee(w, 'reverse'))(w.holder, {
+      reason_code: 'confirmed_in_error', rationale: 'Wrong member.', reversed_confirmed_event_id: w.confirmedEventId,
+    });
+    expect(reversed.statusCode, reversed.body).toBe(201);
+    const rejected = await (await trustee(w, 'reject'))(w.holder, REJECT);
+    expect(rejected.statusCode, rejected.body).toBe(201);
+    expect((await decisions(w)).at(-1)).toMatchObject({ type: 'reconciliation.contribution-rejected', member: w.holder });
+  });
+
   it('W1 — a member with no case in the drive cannot be confirmed, rejected or recovered: 409, nothing written', async () => {
     const w = await world();
     const stranger = randomUUID();
@@ -184,6 +218,29 @@ describe.skipIf(!hasDatabase)('Story 7.12 — what a trustee may decide', { time
     expect(res.statusCode, res.body).toBe(409);
     expect(res.body).toContain('reconciliation_review.already_resolved');
     expect((await decisions(w)).map((d) => d.type)).toEqual(['contribution.confirmed', 'contribution.confirmed']);
+  });
+
+  it('review round 2 — and a CONFIRM that waited behind another confirm of the same case is refused: one confirmation', async () => {
+    const w = await world();
+    const confirm = await trustee(w, 'confirm');
+    const res = await overtaken(
+      w,
+      (c) =>
+        reconciliation.appendConfirmedContribution(c, {
+          ...scopeOf(w),
+          payload: {
+            poolId: w.poolId, memberId: w.member, alertId: w.alertId, utr: w.own, confirmedAt: '2026-08-01T00:00:00.000Z',
+            matchProvenance: {
+              bankStatementEntryId: w.line.own, idempotencyKey: 'k', matcherRun: 'r',
+              senderVpaCheck: { available: false, reason: 'member_vpa_not_collected' },
+            },
+          },
+        }),
+      () => confirm(w.member, pick(w.line.own)),
+    );
+    expect(res.statusCode, res.body).toBe(409);
+    expect(res.body).toContain('reconciliation_review.already_resolved');
+    expect((await decisions(w)).map((d) => d.member)).toEqual([w.holder, w.member]);
   });
 
   it('W1 — and a reversal that waited behind another reversal of the same confirmation is refused: it is walked back once', async () => {

@@ -9,14 +9,14 @@
 // ── The validated-nominee gate EXTENDS the Ravi-mode session model (decision #3) ────────────────────────
 // §2.3 has no nominee-self-auth primitive; the nearest analog is the claim_handover / Ravi-mode elevation
 // where the acting member session IS the deceased member's. So "validated nominee with an active pool" =
-// a `live` pool whose originating claim's `deceased_member_id` equals the acting member (resolved in
+// a `live` or `closed` pool whose originating claim's `deceased_member_id` equals the acting member (resolved in
 // @twt/domain `resolveActiveNomineePool`). NO new nominee-role primitive, NO new identity column. The READ
 // needs only the member session (the 8.2/8.3 read posture — reads are not step-up-gated); the WRITE
 // actions (the Story 9.3 upload) will additionally be `requireMemberStepUp('claim_handover')`-gated — a
 // documented seam, not built here.
 //
 // ── Fail-soft (AC1) — every degrade is `{ isNominee:false }`, never a 500 ───────────────────────────────
-// Not a nominee, no live pool, a live pool with no pool-open event (integrity anomaly), or ANY thrown
+// Not a nominee, no active pool, an active pool with no pool-open event (integrity anomaly), or ANY thrown
 // error in the pipeline → `{ isNominee:false }` (the console self-suppresses to null). The only
 // propagating error is the 401 (no member session) — resolved BEFORE the tx opens. The 8.2/8.3 posture.
 //
@@ -53,7 +53,7 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
   return {
     /**
      * GET /api/v1/member/nominee-console — the Nominee Console's server-authoritative read. Returns the
-     * fully-resolved console model ONLY for a validated nominee with an ACTIVE (`live`) pool;
+     * fully-resolved console model ONLY for a validated nominee with an ACTIVE pool (`live`, or `closed` and still being checked);
      * `{ isNominee:false }` (self-suppression) for every other case, incl. any error (fail-soft).
      */
     async nomineeConsole(request: FastifyRequest): Promise<NomineeConsoleResponse> {
@@ -69,7 +69,7 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
         // catch below, never escape as an unhandled 500 (the documented AC1 "never a 500" contract).
         scopeTx = await openScopeTx(deps, pariwarIdStr);
 
-        // (1) The gate — a live pool whose originating claim names this member as the deceased (the
+        // (1) The gate — an active (`live` or `closed`) pool whose originating claim names this member as the deceased (the
         //     Ravi-mode session-as-deceased identity). `null` ⇒ not a validated nominee with an active pool.
         const active = await nomineeConsole.resolveActiveNomineePool(scopeTx.tx, { pariwarId, memberId });
         if (active === null) {
@@ -79,15 +79,15 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
         const { pool, poolCount, liveCount } = active;
         if (liveCount > 1) {
           // Not expected in v1 (one death → one claim → one pool) — surfaced, not silent (Review fix): the
-          // OTHER live pool(s) get no console today, only the deterministically-chosen one does.
+          // OTHER pool(s) in the same state get no console today, only the deterministically-chosen one does.
           request.log.warn(
             { memberId: memberIdStr, liveCount, chosenPoolId: pool.poolId },
-            'nominee-console: member has multiple live nominee pools — showing only one',
+            'nominee-console: member has multiple active nominee pools — showing only one',
           );
         }
 
         // (2) The pool-open instant (the day-N clock origin) — off the `pool.opened_for_contributions`
-        //     event. A `live` pool with no open event is an integrity anomaly → fail-soft self-suppress
+        //     event. An active pool with no open event is an integrity anomaly → fail-soft self-suppress
         //     (never fabricate a clock origin, [[feedback_record_unattested_no_backfill]]).
         const poolOpenAt = await nomineeConsole.resolvePoolOpenAt(scopeTx.tx, {
           pariwarId,
@@ -96,7 +96,7 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
         if (poolOpenAt === null) {
           request.log.warn(
             { poolId: pool.poolId },
-            'nominee-console: live pool has no pool.opened_for_contributions event — self-suppressing',
+            'nominee-console: active pool has no pool.opened_for_contributions event — self-suppressing',
           );
           ok = true;
           return NON_NOMINEE;
@@ -139,7 +139,8 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
             canonicalIdentifier: pool.poolCanonicalIdentifier,
           },
           takeover: {
-            eligible: takeover.takeoverEligible,
+            // A closed drive waits on the family's own statement: ⛔ say someone is looking after it (`-652`, second dated line).
+            eligible: pool.currentState !== 'closed' && takeover.takeoverEligible,
             daysSinceEngagement: takeover.daysSinceEngagement,
           },
           poolOpenAtIso: poolOpenAt.toISOString(),

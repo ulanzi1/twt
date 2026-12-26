@@ -302,7 +302,7 @@ export const QUEUE_NAMES = {
    * Reconciliation matcher RECOVERY sweep — the contracted "cron 6×/day" (every 4h IST) (Story 9.4, Task 3;
    * Decision D7). Scans LIVE alerts, then every `closed` one page by page (Story 7.12), cross-tenant on the BYPASSRLS service pool and re-enqueues
    * RECONCILIATION_MATCH per cycle — the primary "cron 6×/day" mechanism that heals a dropped post-commit
-   * enqueue + catches any live pool with unmatched attestations (the 8.1 D4 enqueue-primary/sweep-recovery
+   * enqueue + catches any live or closed pool with unmatched attestations (the 8.1 D4 enqueue-primary/sweep-recovery
    * pattern). Bounded per run with a non-silent cap alarm. Job class C (background cron).
    */
   RECONCILIATION_MATCH_SWEEP: 'reconciliation.match.sweep',

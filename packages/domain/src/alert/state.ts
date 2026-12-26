@@ -18,14 +18,13 @@
 // current state returns the state unchanged. This keeps replay robust and forward-
 // compatible. Whether a transition SHOULD be emitted is the EMITTER's concern (the
 // cycle-open trigger this story owns for frozen/published/live; Story 8.14 for closed;
-// Epic 9 for settled), not the reducer's.
+// Story 7.12's settle sweep for settled), not the reducer's.
 //
 // ── This story authors the COMPLETE reducer, emits only the cycle-open arms ────
 // All six states + all five transition arms are authored here (D3). This story's
 // cycle-open trigger emits only `alert.frozen`/`alert.published`/`alert.live`
-// (draft → frozen → published → live). `alert.closed`'s emitter is Story 8.14; `alert.settled` is
-// Epic 9's exclusive — the reducer arms exist, the emitters don't (the pool/state.ts
-// "authored `settled` arm, Epic 9 emits it" precedent).
+// (draft → frozen → published → live). `alert.closed`'s emitter is Story 8.14; `alert.settled`'s is
+// Story 7.12 (`alert/settle.ts`), which took it over from Epic 9.
 
 import { defineStateMachine, type StateMachine } from '../state-machine.js';
 import { eventsLog } from '../schema/events_log.js';

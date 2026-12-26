@@ -24,7 +24,8 @@
 //             confirmed, does another member's confirmation hold this deposit, is the alert still live?
 //
 //   Phase 5 — record `reconciliation.statement-read` for each statement this run FINISHED with (Story 7.12, DL10): rows saved,
-//             and every verdict of that pool written or already there. A read statement is never fetched again.
+//             and every verdict of that pool written or already there. A read statement is never fetched again. A file that yields
+//             no rows is recorded `empty`: it holds nothing back, and it IS fetched (and alarmed) again, so a parser fix recovers it.
 //
 // ── Why it runs on a `closed` cycle too (Story 7.12, DL3) ──────────────────────────────────────────
 // A payment made on Day 15 appears in a statement that arrives on Day 16 or later. Until 7.12 the worker stopped at the close, so that
@@ -48,7 +49,7 @@
 
 import { alert as alertDomain, idempotency, ids, reconciliation, withPariwarScope } from '@twt/domain';
 import { parseStatement } from '@twt/bank-parsers';
-import type { BankStatementStorage } from '@twt/contracts';
+import { CYCLE_WINDOW_DAYS, type BankStatementStorage } from '@twt/contracts';
 import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
@@ -235,7 +236,8 @@ export async function runReconciliationMatch(
     const existing = await reconciliation.listExistingVerdictKeys(db, { pariwarId, alertId: alert.alertId });
     const claimedEntryIds = await reconciliation.listConfirmedEntryIds(db, { pariwarId, alertId: alert.alertId });
     const confirmedUtrs = await reconciliation.listLiveConfirmedUtrs(db, { pariwarId, alertId: alert.alertId });
-    const window = await reconciliation.resolveAlertLiveWindow(db, { pariwarId, alertId: alert.alertId });
+    // The 15 days bound the window before the close is recorded: a late or failed close must ⛔ let a Day-16 deposit in.
+    const window = await reconciliation.resolveAlertLiveWindow(db, { pariwarId, alertId: alert.alertId, windowDays: CYCLE_WINDOW_DAYS });
     return {
       alertId: alert.alertId,
       alertLive: alert.currentState === 'live',
@@ -258,6 +260,8 @@ export async function runReconciliationMatch(
   let entriesPersisted = 0;
   /** Statements whose rows are saved, by pool — the Phase 5 candidates. */
   const savedByPool = new Map<string, string[]>();
+  /** Statements that read as NO rows, by pool: dealt with, and no verdict depends on them. */
+  const emptyByPool = new Map<string, string[]>();
   for (const p of ctx.pools) {
     for (const up of ctx.uploadsByPool.get(p.poolId) ?? []) {
       if (!up.parsed) continue; // a fallback/unparseable upload has no matchable entries.
@@ -293,8 +297,10 @@ export async function runReconciliationMatch(
         if (rows.length > 0) {
           savedByPool.set(p.poolId, [...(savedByPool.get(p.poolId) ?? []), up.statementEventId]);
         } else {
-          // The upload said the file had rows; this parse found none. ⛔ "Read": a statement with no rows never counts (DL4 (c)).
-          alarm(`[jobs] reconciliation-match: statement ${up.statementEventId} (pool ${p.poolId}) parsed to no rows — not marked as read`);
+          // The upload said the file had rows; this parse found none. It never counts as the late statement (DL4 (c)), and it
+          // holds nothing back either: it is recorded as read, `empty`.
+          emptyByPool.set(p.poolId, [...(emptyByPool.get(p.poolId) ?? []), up.statementEventId]);
+          alarm(`[jobs] reconciliation-match: statement ${up.statementEventId} (pool ${p.poolId}) parsed to no rows — recorded as empty`);
         }
       } catch (err) {
         alarm(`[jobs] reconciliation-match: entry persist failed for pool ${p.poolId} — ${String(err)}`);
@@ -306,17 +312,23 @@ export async function runReconciliationMatch(
   const entries = await withPariwarScope(deps.pool, pariwarIdStr, (db) =>
     reconciliation.listEntriesForPools(db, { pariwarId, poolIds: ctx.pools.map((p) => p.poolId) }),
   );
-  const attByPool = new Map<string, reconciliation.MatcherAttestation[]>();
-  for (const a of ctx.attestations) {
-    const list = attByPool.get(a.poolId) ?? [];
-    list.push(a);
-    attByPool.set(a.poolId, list);
-  }
-
   // ── Phase 4 — emit the verdicts (monotonic + idempotent) ────────────────────────────────────────────
   let confirmed = 0;
   let mismatched = 0;
   let noop = 0;
+
+  const attByPool = new Map<string, reconciliation.MatcherAttestation[]>();
+  for (const a of ctx.attestations) {
+    // ⛔ A member already confirmed takes no deposit again — not even one since walked back (never re-confirmed by the matcher). A
+    // trustee may have confirmed them on another line than the number they typed, and they would claim someone else's.
+    if (ctx.existing.confirmed.has(reconciliation.verdictKey(a.poolId, a.memberId))) {
+      noop += 1;
+      continue;
+    }
+    const list = attByPool.get(a.poolId) ?? [];
+    list.push(a);
+    attByPool.set(a.poolId, list);
+  }
 
   // Entry-exclusivity spine (patch: same entry can never back two members' confirmations): seeded from prior
   // ticks (ctx.claimedEntryIds) and grown as EACH pool's matchPool call claims entries — pools share the one
@@ -545,14 +557,17 @@ export async function runReconciliationMatch(
   // LAST, so the event is never ahead of the work it vouches for. Failing here writes nothing; the next run reads the file again.
   let statementsRead = 0;
   for (const p of ctx.pools) {
-    if (unfinishedPools.has(p.poolId)) continue;
-    for (const statementEventId of savedByPool.get(p.poolId) ?? []) {
+    const done = [
+      ...(unfinishedPools.has(p.poolId) ? [] : (savedByPool.get(p.poolId) ?? []).map((id) => ({ id, empty: false }))),
+      ...(emptyByPool.get(p.poolId) ?? []).map((id) => ({ id, empty: true })),
+    ];
+    for (const { id: statementEventId, empty } of done) {
       try {
         const appended = await withPariwarScope(deps.pool, pariwarIdStr, (_db, client) =>
           reconciliation.appendStatementRead(client, {
             pariwarId,
             poolId: p.poolId,
-            payload: { poolId: p.poolId, statementEventId, readAt: nowIso() },
+            payload: { poolId: p.poolId, statementEventId, readAt: nowIso(), ...(empty ? { empty: true as const } : {}) },
           }),
         );
         if (appended) statementsRead += 1;

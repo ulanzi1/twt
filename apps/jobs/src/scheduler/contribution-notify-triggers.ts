@@ -1192,7 +1192,8 @@ export async function runContributionNotifyChild(
   for (let i = 0; i < p.memberIds.length; i += chunkSize) {
     const chunk = p.memberIds.slice(i, i + chunkSize);
     if (!(await alertStillLive(deps, pariwarId, p.alertId))) {
-      notSentAfterClose = p.memberIds.length - i;
+// A member already not being reminded is counted in `suppressedMembers`: ⛔ twice.
+      notSentAfterClose = p.memberIds.slice(i).filter((memberId) => !suppressedMembers.has(memberId)).length;
       getLogger().info(
         { component: 'jobs', alertId: p.alertId, poolId: p.poolId, kind: p.kind, notSentAfterClose },
         'contribution-notify-child: the drive is no longer live — not sent',

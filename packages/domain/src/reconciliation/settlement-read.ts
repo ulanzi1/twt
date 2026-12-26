@@ -5,7 +5,8 @@
 // is an absolute claim, so a pool is ready only when ALL of these hold:
 //   (a) the pool and its alert are `closed`                                   — the caller (`alert/settle.ts`) checks this;
 //   (b) the calendar-aware checking period has passed;
-//   (c) at least one statement uploaded AT OR AFTER the close has been READ by the matcher;
+//   (c) at least one statement uploaded AT OR AFTER the close has been READ by the matcher (with rows), and ⛔ readable statement of the
+//       pool, whenever uploaded, is still unread (`-652`, second dated line);
 //   (d) every member who entered a UTR for the pool has a live confirmation or a standing rejection.
 //
 // ⛔ NEVER computed from the review queue: its `takeover` and `manual_transcription` rows do not mean "a payment is unresolved", so
@@ -147,6 +148,26 @@ export interface UploadedStatement {
   readonly statementEventId: string;
   readonly poolId: string;
   readonly uploadedAt: Date;
+  /** The upload said the file parsed, so the matcher can read it. A file waiting for hand transcription is ⛔ readable. */
+  readonly readable: boolean;
+}
+
+/** The matcher's `reconciliation.statement-read` events, split by whether the file had rows. */
+export interface ReadStatements {
+  readonly withRows: ReadonlySet<string>;
+  readonly empty: ReadonlySet<string>;
+}
+
+/**
+ * The pools holding a statement the matcher can read and has ⛔ yet — whenever it was uploaded. Deposits in it are unchecked, so the
+ * drive neither settles nor offers a member for rejection (`-652`, second dated line). PURE.
+ */
+export function poolsWithUnreadStatement(uploads: Iterable<UploadedStatement>, read: ReadStatements): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const u of uploads) {
+    if (u.readable && !read.withRows.has(u.statementEventId) && !read.empty.has(u.statementEventId)) out.add(u.poolId);
+  }
+  return out;
 }
 
 /**
@@ -167,7 +188,7 @@ export function poolsWithLateStatementRead(
 
 // ── The settle read ────────────────────────────────────────────────────
 
-export const SETTLEMENT_WAIT_REASONS = ['tail_open', 'no_statement', 'unresolved_contributions'] as const;
+export const SETTLEMENT_WAIT_REASONS = ['tail_open', 'no_statement', 'unread_statement', 'unresolved_contributions'] as const;
 /** Why a closed pool is not checked yet — the FIRST condition that fails, in DL4's order. */
 export type SettlementWaitReason = (typeof SETTLEMENT_WAIT_REASONS)[number];
 
@@ -205,6 +226,8 @@ export async function readPoolSettlement(
       streamId: eventsLog.streamId,
       occurredAt: eventsLog.occurredAt,
       statementEventId: sql<string | null>`${eventsLog.payload} ->> 'statementEventId'`,
+      parsed: sql<string | null>`${eventsLog.payload} ->> 'parsed'`,
+      empty: sql<string | null>`${eventsLog.payload} ->> 'empty'`,
     })
     .from(eventsLog)
     .where(
@@ -215,15 +238,16 @@ export async function readPoolSettlement(
       ),
     );
   const uploads: UploadedStatement[] = [];
-  const readIds = new Set<string>();
+  const read = { withRows: new Set<string>(), empty: new Set<string>() };
   for (const r of statementRows) {
     if (r.eventType === RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE) {
-      uploads.push({ statementEventId: r.eventId, poolId: r.streamId, uploadedAt: r.occurredAt });
+      uploads.push({ statementEventId: r.eventId, poolId: r.streamId, uploadedAt: r.occurredAt, readable: r.parsed === 'true' });
     } else if (r.statementEventId) {
-      readIds.add(r.statementEventId);
+      (r.empty === 'true' ? read.empty : read.withRows).add(r.statementEventId);
     }
   }
-  const lateRead = poolsWithLateStatementRead(uploads, readIds, input.closedAt);
+  const lateRead = poolsWithLateStatementRead(uploads, read.withRows, input.closedAt);
+  const unread = poolsWithUnreadStatement(uploads, read);
 
   const paymentRows = await db
     .select({
@@ -258,6 +282,7 @@ export async function readPoolSettlement(
 
   for (const poolId of input.poolIds) {
     if (!lateRead.has(poolId)) verdicts.set(poolId, { ready: false, reason: 'no_statement' });
+    else if (unread.has(poolId)) verdicts.set(poolId, { ready: false, reason: 'unread_statement' });
     else if (unresolvedPools.has(poolId)) verdicts.set(poolId, { ready: false, reason: 'unresolved_contributions' });
     else verdicts.set(poolId, { ready: true });
   }

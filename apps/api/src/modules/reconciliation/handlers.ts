@@ -42,12 +42,12 @@ import {
   type ParseResultSummary,
   type RejectedRowBreakdown,
 } from '@twt/contracts';
-import { bankStatement, ids, reconciliation } from '@twt/domain';
+import { alert as alertDomain, bankStatement, ids, reconciliation } from '@twt/domain';
 import { ConcurrencyError, appendEvent, loadEvents } from '@twt/events';
 import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
-import { BadRequestError, PayloadTooLargeError, ServiceUnavailableError } from '../../http-errors.js';
+import { BadRequestError, NotFoundError, PayloadTooLargeError, ServiceUnavailableError } from '../../http-errors.js';
 import type { ScopeTx } from '../../types.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { ResilientCall, StorageUnavailableError } from './resilience.js';
@@ -88,6 +88,8 @@ export interface UploadTarget {
   readonly pariwarId: ids.PariwarId;
   readonly poolId: ids.PoolId;
   readonly claimCaseId: ids.ClaimId;
+  /** The pool's cycle: names the alert whose payment decisions and settling this upload takes turns with. */
+  readonly cycleId: string;
   readonly bankCode: bankStatement.BankCode;
   readonly actorId: string;
   readonly role: ReconActorRole;
@@ -307,6 +309,16 @@ export function createReconciliationHandlers(deps: AppDeps) {
         }
       }
 
+      // Taken only now, with the file already stored: a settle run either sees this statement (and waits for it to be read) or has
+      // finished before it was filed.
+      await reconciliation.lockPaymentDecisions(scopeTx.client, alertDomain.deriveAlertId(target.cycleId));
+      // Asked again under it: the drive may have settled while the file was on its way, and a settled drive's files are never matched.
+      // The catch below removes the stored file.
+      if (await reconciliation.isStatementPoolSettled(scopeTx.tx, { pariwarId: target.pariwarId, poolId: target.poolId })) {
+        throw target.role === 'staff'
+          ? new NotFoundError('No live pool for that claim', 'reconciliation.no_live_pool')
+          : new NotFoundError('No active pool to reconcile', 'reconciliation.no_active_pool');
+      }
       await appendPoolEvent(scopeTx, {
         streamId: target.poolId,
         eventType: reconciliation.RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
@@ -328,7 +340,8 @@ export function createReconciliationHandlers(deps: AppDeps) {
       try {
         // `delete` is optional on the port (not every adapter needs it) — best-effort cleanup either way;
         // the original error is what the caller/audit trail needs, not a cleanup failure.
-        await deps.bankStatementStorage.delete?.(objectKey);
+        // Bounded: this can run while the cycle's payment-decision lock is held (the settled refusal above).
+        await storageCall.run(async () => deps.bankStatementStorage.delete?.(objectKey));
       } catch {
         /* swallowed — see above */
       }

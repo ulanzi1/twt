@@ -66,6 +66,9 @@ export function mapParsedEntriesToRows(
   }));
 }
 
+/** Rows per INSERT: well inside Postgres's 65,535 values at 13 a row. */
+const ENTRY_INSERT_CHUNK = 1_000;
+
 /**
  * Idempotently persist a batch of normalized entries (AC4/D4) — `ON CONFLICT (entry_id) DO NOTHING`, so a
  * re-parse of the same blob is a no-op re-insert (never a duplicate). MUST run inside the caller's already-
@@ -76,13 +79,18 @@ export async function persistStatementEntries(
   db: Db,
   rows: readonly BankStatementEntryInsertRow[],
 ): Promise<number> {
-  if (rows.length === 0) return 0;
-  const inserted = await db
-    .insert(bankStatementEntries)
-    .values([...rows])
-    .onConflictDoNothing({ target: bankStatementEntries.entryId })
-    .returning({ entryId: bankStatementEntries.entryId });
-  return inserted.length;
+  let inserted = 0;
+  // In parts: one INSERT takes at most 65,535 values, so a statement of about 5,000 rows could never be saved — and an unsaved statement
+  // holds its drive (Story 7.12). Same transaction, so it is still all or nothing.
+  for (let i = 0; i < rows.length; i += ENTRY_INSERT_CHUNK) {
+    const saved = await db
+      .insert(bankStatementEntries)
+      .values(rows.slice(i, i + ENTRY_INSERT_CHUNK))
+      .onConflictDoNothing({ target: bankStatementEntries.entryId })
+      .returning({ entryId: bankStatementEntries.entryId });
+    inserted += saved.length;
+  }
+  return inserted;
 }
 
 /**

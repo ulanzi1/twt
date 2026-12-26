@@ -131,7 +131,11 @@ export async function appendConfirmedContribution(
     pariwarId: input.pariwarId,
     alertId: input.alertId,
     memberId: payload.memberId,
-    deposit: { utr: payload.utr, entryId: payload.matchProvenance.bankStatementEntryId },
+    // A number the member typed for a line that shows none is ⛔ the deposit's: the line alone is held.
+    deposit: {
+      utr: payload.matchProvenance.utrFromMember ? null : payload.utr,
+      entryId: payload.matchProvenance.bankStatementEntryId,
+    },
   });
   if (owner !== null) throw new PaymentAlreadyConfirmedError(input.alertId, owner);
   return appendAlertVerdict(client, {

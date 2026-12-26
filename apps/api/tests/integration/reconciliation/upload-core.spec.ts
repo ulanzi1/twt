@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { BankStatementStorage, StatementScanner } from '@twt/contracts';
-import { ids } from '@twt/domain';
+import { alert as alertDomain, ids, reconciliation } from '@twt/domain';
 import { loadEvents } from '@twt/events';
 import { createRejectingStatementScanner } from '@twt/platform-adapters';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -53,6 +53,7 @@ function makeTarget(poolId: string, actorId: string): UploadTarget {
     pariwarId: ids.pariwarId(PARIWAR),
     poolId: ids.poolId(poolId),
     claimCaseId: ids.claimId(randomUUID()),
+    cycleId: randomUUID(),
     bankCode: 'sbi',
     actorId,
     role: 'nominee',
@@ -85,6 +86,35 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
       await closeScopeTx(scopeTx, false); // rollback — no persistence
     }
   }
+
+  // Code review round 2 (`-652`, second dated line): settling waits for every readable statement, so an upload and a settle run take turns.
+  it('a statement is filed only when no settle run or payment decision holds the cycle: it WAITS for one that does', async () => {
+    t = buildTestDeps({ env: { DATABASE_URL: process.env['DATABASE_URL'] } });
+    const actorId = randomUUID();
+    const target = makeTarget(randomUUID(), actorId);
+    const holder = await t.pool.connect();
+    const scopeTx = await openScopeTx(t.deps, PARIWAR);
+    try {
+      await holder.query('BEGIN');
+      await reconciliation.lockPaymentDecisions(holder, alertDomain.deriveAlertId(target.cycleId));
+      const { rows: me } = await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      const h = createReconciliationHandlers(t.deps);
+      const uploading = h.uploadBankStatement(fakeRequest(Buffer.from(SBI_CSV), 'text/csv', actorId), scopeTx, target);
+      const deadline = Date.now() + 8_000;
+      for (;;) {
+        const { rows } = await holder.query('SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [me[0]!.pid]);
+        if (rows.length > 0) break;
+        if (Date.now() > deadline) throw new Error('the upload never waited');
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      await holder.query('COMMIT');
+      expect((await uploading).outcome).toBe('parsed');
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      holder.release();
+      await closeScopeTx(scopeTx, false);
+    }
+  });
 
   it('AC1: an allowlisted-bank CSV parses inline → {outcome:parsed} + summary + statement-uploaded event + stored blob', async () => {
     t = buildTestDeps({ env: { DATABASE_URL: process.env['DATABASE_URL'] } });
@@ -247,6 +277,46 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
     );
     return rows.map((r) => r.role);
   };
+
+  it('a drive that settles while the upload is on its way takes nothing: 404, no event, no stored file left behind', async () => {
+    const w = await seedMemorialWorld(app, { poolState: 'closed', legalName: null });
+    const { rows: pool } = await app.pool.query<{ cycle_id: string }>('SELECT cycle_id FROM pools WHERE pool_id = $1', [w.poolId]);
+    const client = await staffClient(app, webauthn, { pariwarId: w.pariwarId, role: 'helpline_operator', actionContext: 'claim_file' });
+    const stored = app.deps.bankStatementStorage as unknown as { store: Map<string, unknown> };
+    const before = stored.store.size;
+    const holder = await app.pool.connect();
+    try {
+      // What a settle run does: the cycle's payment lock, then the pool's state.
+      await holder.query('BEGIN');
+      await reconciliation.lockPaymentDecisions(holder, alertDomain.deriveAlertId(pool[0]!.cycle_id));
+      await holder.query("SET LOCAL app.pool_state_writer = 'on'");
+      await holder.query("UPDATE pools SET current_state = 'settled' WHERE pool_id = $1", [w.poolId]);
+      const { rows: me } = await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      const staff = file();
+      const uploading = client.inject({
+        method: 'POST',
+        url: `/api/v1/p/${w.pariwarId}/reconciliation/statements?bank_code=sbi&claim_case_id=${w.claimCaseId}`,
+        payload: staff.body,
+        headers: { 'content-type': staff.ct },
+      });
+      const deadline = Date.now() + 10_000;
+      for (;;) {
+        const { rows } = await app.pool.query('SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [me[0]!.pid]);
+        if (rows.length > 0) break;
+        if (Date.now() > deadline) throw new Error('the upload never waited');
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      await holder.query('COMMIT');
+      const res = await uploading;
+      expect(res.statusCode, res.body).toBe(404);
+      expect(res.body).toContain('reconciliation.no_live_pool');
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      holder.release();
+    }
+    expect(await uploads(w.poolId)).toEqual([]);
+    expect(stored.store.size).toBe(before);
+  });
 
   for (const [poolState, status] of [['live', 200], ['closed', 200], ['settled', 404], ['spawned', 404]] as const) {
     it(`a \`${poolState}\` pool: the family's upload and staff's both answer ${String(status)}`, async () => {

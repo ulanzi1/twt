@@ -734,6 +734,7 @@ export async function closeCycleAlert(
     pariwarId: alert.pariwarId,
     cycleId: alert.cycleId,
     from: 'live',
+    closeAt: input.closeAt,
     eventType: 'pool.closed',
     trigger: CLOSE_OF_CYCLE_TRIGGER,
   });

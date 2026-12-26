@@ -67,6 +67,8 @@ export async function withStreamVersionRetry<T>(
 export interface AdvanceCyclePoolsInput {
   readonly pariwarId: PariwarId;
   readonly cycleId: CycleFreezeCommitId;
+  /** The Day-15 instant, recorded on `pool.closed` (what "Closed on" shows). The close passes it; nothing else does. */
+  readonly closeAt?: Date;
   /** Only pools in this state move. Any other pool of the cycle is left as it is — a cycle's pools need ⛔ not share a state. */
   readonly from: PoolLifecycleState;
   readonly eventType: Exclude<PoolEventType, 'pool.spawned'>;
@@ -127,7 +129,10 @@ export async function advanceCyclePools(
         benefitMechanism: pool.benefitMechanism,
         fixedAmount: pool.fixedAmount,
         eventType: input.eventType,
-        payload: { from_state: input.from, to_state: to, trigger: input.trigger, actor: 'system' },
+        payload: {
+          from_state: input.from, to_state: to, trigger: input.trigger, actor: 'system',
+          ...(input.closeAt === undefined ? {} : { close_at: input.closeAt.toISOString() }),
+        },
         actorId: null,
       });
       return true;

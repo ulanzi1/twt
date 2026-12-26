@@ -241,8 +241,10 @@ export async function runCloseCycleAlertSweep(
             await client.query('RELEASE SAVEPOINT close_cycle_alert');
             // ⚠ Story 7.12 — only the ALERT stream's conflict surfaces as this error. A POOL stream that stays busy throws
             // `PoolLifecycleAppendRetryExhaustedError`, which falls through to the alarm below: nothing closed.
-            // AC4 — a concurrent close won the version slot. Benign: the alert IS closed, by the
+            // AC4 — a concurrent close won the version slot. Benign: the alert is closed by the
             // other worker. Counted, never alarmed, and never retried into a second event.
+            // ⚠ ⛔ Only a close is certain to mean that: a member's UTR appended at the same moment takes the same slot, and this alert
+            // then stays `live` until the next tick (`deferred-work.md`, 7.12-CR2-W3).
             if (err instanceof poolDomain.PoolStreamConcurrencyError) {
               alreadyClosed += 1;
               continue;

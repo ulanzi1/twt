@@ -102,7 +102,7 @@ function ageOf(raisedAt: Date | null, now: Date): number | null {
  * The two-tier trustee ordering (AC2). TOTAL and DETERMINISTIC — the same input always yields the
  * same output, and no two distinct rows ever compare equal.
  *
- *   1. Rows with a non-null `deadlineAt` come FIRST, ascending (soonest deadline first).
+ *   1. Rows with a non-null `deadlineAt` come FIRST, ascending (soonest deadline first) — a `rankLast` row after every other of them.
  *   2. Rows with `deadlineAt === null` come after, by AGE DESCENDING (longest-waiting first).
  *      A row whose source carries no instant at all (`ageMs === null` — cycle-freeze, R9,
  *      concealment) sorts after every aged row in this tier rather than being treated as age 0 in
@@ -120,6 +120,8 @@ export function orderTrusteeSignals(rows: readonly TrusteeSignalRow[]): TrusteeS
     if (aDated !== bDated) return aDated ? -1 : 1;
 
     if (aDated && bDated) {
+      const last = Number(a.rankLast === true) - Number(b.rankLast === true);
+      if (last !== 0) return last;
       const delta = a.deadlineAt!.getTime() - b.deadlineAt!.getTime();
       if (delta !== 0) return delta;
     } else {
@@ -325,6 +327,7 @@ export function normalizeReconciliationSignals(
         raisedAt: row.raisedAt,
         deadlineAt: row.deadlineAt,
         crossLinkKind: 'reconciliation_review',
+        ...(row.derived === true ? { rankLast: true as const } : {}),
       },
       now,
       dueSoonWindowMs,

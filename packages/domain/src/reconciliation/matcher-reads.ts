@@ -170,6 +170,8 @@ export async function listReadStatementEventIds(
         eq(eventsLog.pariwarId, pariwarId),
         inArray(eventsLog.streamId, [...poolIds]),
         eq(eventsLog.eventType, RECONCILIATION_STATEMENT_READ_EVENT_TYPE),
+        // A file read as EMPTY is ⛔ among them: it holds nothing back, but it is fetched again, so a parser fix recovers its rows.
+        sql`${eventsLog.payload} ->> 'empty' IS DISTINCT FROM 'true'`,
       ),
     );
   const out = new Set<string>();
@@ -179,7 +181,8 @@ export async function listReadStatementEventIds(
 
 /** The deposit behind a confirmation: the number recorded with it, and the statement line it names. */
 export interface ConfirmedDeposit {
-  readonly utr: string;
+  /** `null` when the statement line has no usable number: the line alone is the deposit. */
+  readonly utr: string | null;
   readonly entryId: string;
 }
 
@@ -187,13 +190,17 @@ export interface ConfirmedDeposit {
 async function listLiveConfirmations(
   db: Db,
   { pariwarId, alertId, deposit }: { readonly pariwarId: PariwarId; readonly alertId: AlertId; readonly deposit?: ConfirmedDeposit },
-): Promise<{ readonly memberId: string; readonly utr: string | null }[]> {
+): Promise<{ readonly memberId: string; readonly utr: string | null; readonly entryId: string | null }[]> {
+  // A number the member merely typed (`utrFromMember`) is ⛔ the deposit's number, here or anywhere below.
+  const bankUtr = sql<string | null>`CASE WHEN ${eventsLog.payload} -> 'matchProvenance' ->> 'utrFromMember' = 'true' THEN NULL ELSE ${eventsLog.payload} ->> 'utr' END`;
+  const entryId = sql<string | null>`${eventsLog.payload} -> 'matchProvenance' ->> 'bankStatementEntryId'`;
   const rows = await db
     .select({
       eventType: eventsLog.eventType,
       eventId: eventsLog.eventId,
       memberId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY}`,
-      utr: sql<string | null>`${eventsLog.payload} ->> 'utr'`,
+      utr: bankUtr,
+      entryId,
       reversedConfirmedEventId: sql<string | null>`${eventsLog.payload} ->> ${REVERSED_CONFIRMED_EVENT_ID_KEY}`,
     })
     .from(eventsLog)
@@ -207,8 +214,8 @@ async function listLiveConfirmations(
           : [
               or(
                 eq(eventsLog.eventType, RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE),
-                sql`${eventsLog.payload} ->> 'utr' = ${deposit.utr}`,
-                sql`${eventsLog.payload} -> 'matchProvenance' ->> 'bankStatementEntryId' = ${deposit.entryId}`,
+                ...(deposit.utr === null ? [] : [sql`${bankUtr} = ${deposit.utr}`]),
+                sql`${entryId} = ${deposit.entryId}`,
               ),
             ]),
       ),
@@ -217,7 +224,7 @@ async function listLiveConfirmations(
   const reversed = new Set(rows.map((r) => r.reversedConfirmedEventId));
   return rows.flatMap((r) =>
     r.eventType === CONFIRMED_EVENT_TYPE && !reversed.has(r.eventId) && typeof r.memberId === 'string'
-      ? [{ memberId: r.memberId, utr: r.utr }]
+      ? [{ memberId: r.memberId, utr: r.utr, entryId: r.entryId }]
       : [],
   );
 }
@@ -363,31 +370,20 @@ export async function listExistingVerdictKeys(
 }
 
 /**
- * The set of bank-statement `entry_id`s already bound to a `contribution.confirmed` on this alert stream
- * (extracted from each confirmation's `matchProvenance.bankStatementEntryId`). The matcher's entry-exclusivity
- * spine ACROSS ticks: an entry a prior tick already confirmed can never back a second, different member's
- * confirmation on a later tick — the pure `matchPool` engine treats these as pre-claimed (`claimedEntryIds`)
- * and reports any attestation resolving to one as `entry_already_claimed`, never a second confirmation.
+ * The set of bank-statement `entry_id`s bound to a LIVE confirmation on this alert stream (each confirmation's
+ * `matchProvenance.bankStatementEntryId`). The matcher's entry-exclusivity spine ACROSS ticks: an entry a prior tick already confirmed
+ * can never back a second, different member's confirmation on a later tick — the pure `matchPool` engine treats these as pre-claimed
+ * (`claimedEntryIds`) and reports any attestation resolving to one as `entry_already_claimed`, never a second confirmation.
+ *
+ * ⭐ Story 7.12 — a confirmation walked back by a trustee frees its line, as it frees its number: the writer already said so.
  */
 export async function listConfirmedEntryIds(
   db: Db,
   { pariwarId, alertId }: { readonly pariwarId: PariwarId; readonly alertId: AlertId },
 ): Promise<ReadonlySet<string>> {
-  const rows = await db
-    .select({
-      entryId: sql<string | null>`${eventsLog.payload} -> 'matchProvenance' ->> 'bankStatementEntryId'`,
-    })
-    .from(eventsLog)
-    .where(
-      and(
-        eq(eventsLog.pariwarId, pariwarId),
-        eq(eventsLog.streamId, alertId),
-        eq(eventsLog.eventType, CONFIRMED_EVENT_TYPE),
-      ),
-    );
   const out = new Set<string>();
-  for (const r of rows) {
-    if (typeof r.entryId === 'string' && r.entryId.length > 0) out.add(r.entryId);
+  for (const { entryId } of await listLiveConfirmations(db, { pariwarId, alertId })) {
+    if (entryId !== null && entryId.length > 0) out.add(entryId);
   }
   return out;
 }
@@ -396,14 +392,15 @@ export async function listConfirmedEntryIds(
 export interface AlertLiveWindow {
   /** The INDIAN calendar date (`YYYY-MM-DD`) of `alert.live` — undefined if never observed. */
   readonly startInclusive?: string;
-  /** The INDIAN calendar date (`YYYY-MM-DD`) of Day 15 (`alert.closed`'s `close_at`) — undefined while still live. */
+  /** The INDIAN calendar date (`YYYY-MM-DD`) of Day 15 — `alert.closed`'s `close_at`; before the close, counted from the freeze. */
   readonly endInclusive?: string;
 }
 
 /**
  * Resolve the AC2 secondary timestamp window from the alert's OWN lifecycle events (`alert.live` →
  * `alert.closed`) rather than a new config constant — a deposit must fall within the alert's own live period.
- * An alert still `live` (no `alert.closed` yet) resolves an open-ended window (`endInclusive` undefined —
+ * An alert still `live` (no `alert.closed` yet) ends on Day 15 counted from `cycle.frozen` when the caller passes `windowDays`
+ * (Story 7.12: a late or failed close must ⛔ let a later deposit in); without it the window is open-ended (`endInclusive` undefined —
  * `inWindow` treats an absent bound as unbounded on that side). Tenant-scoped.
  *
  * ⭐ Story 7.12 (AC4) — the bounds are INDIAN calendar dates, because the bank prints Indian dates and the matcher compares date with
@@ -414,7 +411,16 @@ export interface AlertLiveWindow {
  */
 export async function resolveAlertLiveWindow(
   db: Db,
-  { pariwarId, alertId }: { readonly pariwarId: PariwarId; readonly alertId: AlertId },
+  {
+    pariwarId,
+    alertId,
+    windowDays,
+  }: {
+    readonly pariwarId: PariwarId;
+    readonly alertId: AlertId;
+    /** The contribution window in days (FR-22). The caller owns the constant: `@twt/domain` cannot import `@twt/contracts`. */
+    readonly windowDays?: number;
+  },
 ): Promise<AlertLiveWindow> {
   const rows = await db
     .select({
@@ -439,6 +445,19 @@ export async function resolveAlertLiveWindow(
     }
     if (r.eventType === 'alert.closed' && (endInclusive === undefined || date > endInclusive)) {
       endInclusive = date;
+    }
+  }
+  if (endInclusive === undefined && windowDays !== undefined) {
+    const [frozen] = await db
+      .select({ committedAt: sql<string | null>`${eventsLog.payload} -> 'attestation' ->> 'committed_at'` })
+      .from(alerts)
+      .innerJoin(eventsLog, and(eq(eventsLog.streamId, alerts.cycleId), eq(eventsLog.eventType, 'cycle.frozen')))
+      .where(and(eq(alerts.pariwarId, pariwarId), eq(alerts.alertId, alertId), eq(eventsLog.pariwarId, pariwarId)))
+      .limit(1);
+    const committed = frozen?.committedAt ? new Date(frozen.committedAt) : null;
+    // The same fixed-ms arithmetic as the close sweep's `closeAt`, so both name one instant.
+    if (committed !== null && !Number.isNaN(committed.getTime())) {
+      endInclusive = istDateOf(new Date(committed.getTime() + windowDays * 24 * 60 * 60 * 1000));
     }
   }
   return { startInclusive, endInclusive };

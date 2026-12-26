@@ -370,9 +370,11 @@ describe.skipIf(!hasDatabase)('listOpenReconciliationCases — live-DB (Story 9.
         attest: (memberId: string) =>
           put(alertId, 'contribution.utr-attested', { poolId, memberId, tr: randomUUID(), utr: '100000000001' }, new Date('2026-07-15T06:00:00.000Z')),
         /** Upload a statement and (by default) have the matcher read it. */
-        async statement(at: Date, opts: { read?: boolean; by?: 'nominee' | 'staff' } = {}) {
-          const id = await put(poolId, 'reconciliation.statement-uploaded', { poolId, uploadedByRole: opts.by ?? 'nominee' }, at);
-          if (opts.read ?? true) await put(poolId, 'reconciliation.statement-read', { poolId, statementEventId: id }, at);
+        async statement(at: Date, opts: { read?: boolean; by?: 'nominee' | 'staff'; parsed?: boolean; empty?: boolean } = {}) {
+          const payload = { poolId, uploadedByRole: opts.by ?? 'nominee', ...(opts.parsed === undefined ? {} : { parsed: opts.parsed }) };
+          const id = await put(poolId, 'reconciliation.statement-uploaded', payload, at);
+          const read = { poolId, statementEventId: id, ...(opts.empty ? { empty: true } : {}) };
+          if (opts.read ?? true) await put(poolId, 'reconciliation.statement-read', read, at);
         },
         confirm: (memberId: string, at = LATER) => put(alertId, CONFIRMED_EVENT_TYPE, { poolId, memberId, alertId }, at),
         reject: (memberId: string, at = LATER) => put(alertId, RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE, { poolId, memberId, alertId }, at),
@@ -536,9 +538,8 @@ describe.skipIf(!hasDatabase)('listOpenReconciliationCases — live-DB (Story 9.
 
     it('a settled pool has no row of any kind, though its cycle is still closed', async () => {
       const c = await closedCycle('settled');
-      const [a, b] = [randomUUID(), randomUUID()];
+      const a = randomUUID();
       await c.attest(a);
-      await c.reverse(b, await c.confirm(b));
       await c.put(c.alertId, CONTRIBUTION_MISMATCH_EVENT_TYPE, { poolId: c.poolId, memberId: a, reason: 'wrong_pool' }, LATER);
       await c.put(c.poolId, 'reconciliation.manual_transcription_requested', { poolId: c.poolId }, LATER);
       await app();
@@ -559,6 +560,94 @@ describe.skipIf(!hasDatabase)('listOpenReconciliationCases — live-DB (Story 9.
       await c.statement(LATER);
       await app();
       expect(await types()).toEqual(['mismatch']);
+    });
+
+    // ── Code review round 2 (`-652`, second dated line) ──
+    for (const [name, at] of [['after the close', LATER], ['before the close', new Date('2026-07-15T12:00:00.000Z')]] as const) {
+      it(`a readable statement uploaded ${name} and still unread: nobody is offered for rejection, and the takeover row says so`, async () => {
+        const c = await closedCycle();
+        const memberId = randomUUID();
+        await c.attest(memberId);
+        await c.statement(LATER, { parsed: true });
+        await c.statement(at, { parsed: true, read: false });
+        await app();
+        const rows = await rowsOf(c.poolId);
+        expect(rows).toEqual([expect.objectContaining({ caseType: 'takeover', missingStatement: 'unread' })]);
+        expect(await detailOf(buildCaseKey('mismatch', c.poolId, memberId))).toMatchObject({ memberCaseExists: false, mismatchReason: null });
+      });
+    }
+
+    it('a statement that read as empty, and one waiting for transcription, hold nothing back', async () => {
+      const c = await closedCycle();
+      const memberId = randomUUID();
+      await c.attest(memberId);
+      await c.statement(LATER, { parsed: true });
+      await c.statement(LATER, { parsed: true, empty: true });
+      await c.statement(LATER, { parsed: false, read: false });
+      await app();
+      expect((await rowsOf(c.poolId)).map((r) => r.mismatchReason)).toEqual(['no_statement_entry']);
+    });
+
+    it('an empty statement is not the late statement: the takeover row says one from after the close is missing', async () => {
+      const c = await closedCycle();
+      await c.attest(randomUUID());
+      await c.statement(LATER, { parsed: true, empty: true });
+      await app();
+      expect(await rowsOf(c.poolId)).toEqual([expect.objectContaining({ caseType: 'takeover', missingStatement: 'after_close' })]);
+    });
+
+    for (const alertState of ['closed', 'settled'] as const) {
+      it(`a payment reversed on a settled drive (cycle ${alertState}) is listed until a trustee decides it`, async () => {
+        const c = await closedCycle('settled');
+        if (alertState === 'settled') {
+          await getTx().client.query("SET LOCAL app.alert_state_writer = 'on'");
+          await getTx().client.query("UPDATE alerts SET current_state = 'settled' WHERE alert_id = $1", [c.alertId]);
+        }
+        const memberId = randomUUID();
+        await c.attest(memberId);
+        await c.reverse(memberId, await c.confirm(memberId));
+        await app();
+        const key = buildCaseKey('mismatch', c.poolId, memberId);
+        expect((await rowsOf(c.poolId)).map((r) => r.caseKey)).toEqual([key]);
+        expect(await detailOf(key)).toMatchObject({ status: 'open', memberCaseExists: true });
+        await getTx().client.query('RESET ROLE');
+        await c.reject(memberId);
+        await app();
+        expect(await rowsOf(c.poolId)).toEqual([]);
+      });
+    }
+
+    it('the only statement from after the close is still unread: the takeover row says it is waiting, ⛔ that one is missing', async () => {
+      const c = await closedCycle();
+      await c.attest(randomUUID());
+      await c.statement(LATER, { parsed: true, read: false });
+      await app();
+      expect(await rowsOf(c.poolId)).toEqual([expect.objectContaining({ caseType: 'takeover', missingStatement: 'unread' })]);
+    });
+
+    it('an unmatched number with a screenshot is a screenshot case that says no statement line matches it', async () => {
+      const c = await closedCycle();
+      const memberId = randomUUID();
+      await c.attest(memberId);
+      await c.statement(LATER);
+      await c.put(c.alertId, RECONCILIATION_SELF_VERIFY_SCREENSHOT_UPLOADED_EVENT_TYPE, { poolId: c.poolId, memberId, objectKey: 'k' }, LATER);
+      await app();
+      const rows = await rowsOf(c.poolId);
+      expect(rows).toEqual([expect.objectContaining({ caseType: 'self_verify', mismatchReason: 'no_statement_entry' })]);
+      expect(await detailOf(rows[0]!.caseKey)).toMatchObject({ mismatchReason: 'no_statement_entry' });
+    });
+
+    it('older rows cannot fill the page: one place in five is kept for the derived cases', async () => {
+      const c = await closedCycle();
+      for (let i = 0; i < 12; i += 1) await c.attest(randomUUID());
+      await c.statement(LATER);
+      for (let i = 0; i < 20; i += 1) {
+        await c.put(c.alertId, CONTRIBUTION_MISMATCH_EVENT_TYPE, { poolId: c.poolId, memberId: randomUUID(), reason: 'wrong_pool' }, LATER);
+      }
+      await app();
+      const res = await listOpenReconciliationCases(getTx().tx, { pariwarId, now: AFTER, limit: 10 });
+      expect(res.truncated).toBe(true);
+      expect(res.rows.map((r) => r.derived === true)).toEqual([...Array<boolean>(8).fill(false), true, true]);
     });
 
     it('60 derived rows do not push one dated case off the default page of 50 (Trustee-Lite’s read)', async () => {

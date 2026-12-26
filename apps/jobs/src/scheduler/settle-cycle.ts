@@ -47,7 +47,7 @@ export interface SettleCycleSweepResult {
 export async function runSettleCycleSweep(deps: SettleCycleDeps): Promise<SettleCycleSweepResult> {
   const alarm = deps.onAlarm ?? ((m: string): void => getLogger().warn(m));
   const now = deps.now?.() ?? new Date();
-  const waiting: SettleCycleSweepResult['waiting'] = { tail_open: 0, no_statement: 0, unresolved_contributions: 0, pool_not_closed: 0 };
+  const waiting: SettleCycleSweepResult['waiting'] = { tail_open: 0, no_statement: 0, unread_statement: 0, unresolved_contributions: 0, pool_not_closed: 0 };
   let scanned = 0;
   let poolsSettled = 0;
   let cyclesSettled = 0;

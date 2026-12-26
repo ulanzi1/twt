@@ -22,8 +22,8 @@ import {
 
 /**
  * Append `reconciliation.statement-read` on the pool stream, once per statement. Returns `false` when the statement already has one
- * (re-checked on every attempt). ⛔ The caller calls this ONLY at the end of a run that saved the statement's rows and wrote, or
- * found, every verdict of its pool.
+ * (re-checked on every attempt) — except that a read WITH rows may follow an `empty` one. ⛔ The caller calls this ONLY at the end of a
+ * run that saved the statement's rows and wrote, or found, every verdict of its pool; or, `empty`, for a file that yielded no rows.
  */
 export async function appendStatementRead(
   client: pg.PoolClient,
@@ -44,6 +44,8 @@ export async function appendStatementRead(
           eq(eventsLog.streamId, input.poolId),
           eq(eventsLog.eventType, RECONCILIATION_STATEMENT_READ_EVENT_TYPE),
           sql`${eventsLog.payload} ->> 'statementEventId' = ${payload.statementEventId}`,
+          // A read WITH rows may follow an `empty` one (a later parser saw them); nothing follows a read with rows.
+          ...(payload.empty ? [] : [sql`${eventsLog.payload} ->> 'empty' IS DISTINCT FROM 'true'`]),
         ),
       )
       .limit(1);

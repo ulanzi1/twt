@@ -25,11 +25,14 @@
 // Once a cycle has closed and its checking period has passed, the queue also shows what stops a pool from settling:
 //   · an entered UTR with ⛔ statement line — DERIVED here as a `mismatch` case, reason `no_statement_entry`. ⛔ No event is written and
 //     the member is told nothing until a trustee acts. ⛔ Only once a statement uploaded AFTER the close has been read: before that,
-//     nobody is invited to reject members whose payments were never checked, and the `takeover` row says what is missing instead;
-//   · a REVERSED payment, as soon as it is reversed (in a live cycle too), until a trustee confirms or rejects it.
+//     nobody is invited to reject members whose payments were never checked, and the `takeover` row says what is missing instead.
+//     ⛔ Nor while ANY readable statement of that pool is still unread (`-652`, second dated line);
+//   · a REVERSED payment, as soon as it is reversed (in a live cycle too), until a trustee confirms or rejects it — on a drive already
+//     marked Verified as well, in a cycle already `settled` as well. The drive stays Verified (DL12).
 // "Is this payment resolved?" is `settlement-read.ts`'s one function, for this list, the detail and the settle read. A pool that is
-// already `settled` has ⛔ no row of any kind. The derived rows sort LAST — a named departure (`2026-12-26-652`) from the deadline order:
-// one drive with many of them must not push a dated case past Trustee-Lite's first 50.
+// already `settled` has ⛔ no row except a reversed payment's. The derived rows sort LAST — a named departure (`2026-12-26-652`) from the
+// deadline order: one drive with many of them must not push a dated case past Trustee-Lite's first 50. And one place in five of the page
+// is KEPT for them, so that older rows ⛔ hide them for good.
 //
 // All reads are tenant-scoped (RLS + an explicit `pariwar_id` predicate) and live in @twt/domain (it owns
 // events_log; it cannot import @twt/events — the turbo cycle). Transport-free + decryption-free: the
@@ -66,11 +69,13 @@ import {
   isPaymentResolved,
   paymentKey,
   poolsWithLateStatementRead,
+  poolsWithUnreadStatement,
   type PaymentEvent,
   type PaymentState,
   type UploadedStatement,
 } from './settlement-read.js';
 import {
+  RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
   RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE,
   RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE,
   RECONCILIATION_SELF_VERIFY_SCREENSHOT_UPLOADED_EVENT_TYPE,
@@ -108,13 +113,14 @@ const NO_STATEMENT_ENTRY = 'no_statement_entry';
 function isNoStatementEntry(input: {
   readonly state: PaymentState | undefined;
   readonly checkingEndedAt: Date | null;
-  readonly lateStatementRead: boolean;
+  /** A statement from after the close has been read, and ⛔ readable one is still unread. */
+  readonly statementsChecked: boolean;
   readonly now: Date;
 }): input is typeof input & { checkingEndedAt: Date } {
   return (
     input.checkingEndedAt !== null &&
     input.now.getTime() >= input.checkingEndedAt.getTime() &&
-    input.lateStatementRead &&
+    input.statementsChecked &&
     !isPaymentResolved(input.state) &&
     input.state?.resolution !== 'reversed' // listed as a reversed payment instead
   );
@@ -122,19 +128,20 @@ function isNoStatementEntry(input: {
 
 /**
  * When the pool's `takeover` row was raised, or `null` for no row (Story 7.12, AC6). On a CLOSED cycle a statement uploaded after the
- * close — by anyone, staff included — and read clears it. Without one, the row is raised by the nominee-disengaged clock as before, and
+ * close — by anyone, staff included — and read clears it, once ⛔ readable statement is left unread. Without that, the row is raised by
+ * the nominee-disengaged clock as before, and
  * in any case once the checking period is over: that missing statement is what keeps the drive from being marked checked.
  */
 function takeoverRaisedAt(input: {
   readonly closed: boolean;
   readonly checkingEndedAt: Date | null;
-  readonly lateStatementRead: boolean;
+  readonly statementsChecked: boolean;
   readonly poolOpenAt: Date | undefined;
   readonly lastNomineeEngagedAt: Date | null;
   readonly thresholdDays: number;
   readonly now: Date;
 }): Date | null {
-  if (input.closed && input.lateStatementRead) return null;
+  if (input.closed && input.statementsChecked) return null;
   if (input.poolOpenAt !== undefined) {
     const verdict = computeStaffTakeover({
       lastEngagedAt: input.lastNomineeEngagedAt,
@@ -198,6 +205,13 @@ export interface ReconciliationCaseRow {
    * (deposited > expected); null for an under-payment, any non-amount_mismatch case, or a non-derivable one.
    */
   readonly overpaymentExcessPaise: number | null;
+  /** Story 7.12 — on a derived `no_statement_entry` row only: it sorts after every other, here and on Trustee-Lite. */
+  readonly derived?: true;
+  /**
+   * Story 7.12 — on a closed drive's `takeover` row only: which statement holds it up. `after_close`: none from after the close has been
+   * read. `unread`: one has, but another readable file is still waiting.
+   */
+  readonly missingStatement?: 'after_close' | 'unread' | null;
 }
 
 export interface ListOpenReconciliationCasesResult {
@@ -229,8 +243,8 @@ interface CycleInfo {
  *     re-trigger: one row per pool, latest task).
  *   · takeover — a pool whose nominee has been disengaged ≥ N days (`computeStaffTakeover`), or a closed pool still without a
  *     read statement from after its close when its checking period ends (Story 7.12).
- * Scoped to reconciling cycles (alerts in live/closed), ⛔ pools already `settled`. Deadline-sorted, the derived
- * `no_statement_entry` rows last, then clamped.
+ * Scoped to reconciling cycles (alerts in live/closed), ⛔ pools already `settled` — except for a reversed payment, which is listed
+ * wherever it is. Deadline-sorted, the derived `no_statement_entry` rows last, then clamped with one place in five kept for them.
  */
 export async function listOpenReconciliationCases(
   db: Db,
@@ -258,14 +272,52 @@ export async function listOpenReconciliationCases(
     .from(alerts)
     .where(and(eq(alerts.pariwarId, pariwarId), inArray(alerts.currentState, ['live', 'closed'])))
     .limit(500);
-  if (alertRows.length === 0) return { rows: [], truncated: false };
+  // A reversed payment on a drive already marked Verified is still someone's to decide: those are scanned for it, and only for it.
+  // Only a reversal NOT yet decided: one followed by a confirmation or a rejection of the same payment must not keep its cycle in
+  // every read for ever.
+  const reversalStreams = await db
+    .selectDistinct({ streamId: eventsLog.streamId })
+    .from(eventsLog)
+    .where(
+      and(
+        eq(eventsLog.pariwarId, pariwarId),
+        eq(eventsLog.eventType, RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE),
+        sql`NOT EXISTS (
+          SELECT 1 FROM events_log d
+           WHERE d.stream_id = "events_log"."stream_id"
+             AND d.event_version > "events_log"."event_version"
+             AND d.event_type IN (${CONFIRMED_EVENT_TYPE}, ${RECONCILIATION_CONTRIBUTION_REJECTED_EVENT_TYPE})
+             AND d.payload ->> ${CONFIRMED_PAYLOAD_POOL_KEY} = "events_log"."payload" ->> ${CONFIRMED_PAYLOAD_POOL_KEY}
+             AND d.payload ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY} = "events_log"."payload" ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY}
+        )`,
+      ),
+    )
+    .limit(500);
+  const reversedAlerts = new Set<string>(reversalStreams.map((r) => r.streamId));
+  const settledAlertRows =
+    reversedAlerts.size === 0
+      ? []
+      : await db
+          .select({ alertId: alerts.alertId, cycleId: alerts.cycleId, currentState: alerts.currentState })
+          .from(alerts)
+          .where(
+            and(
+              eq(alerts.pariwarId, pariwarId),
+              eq(alerts.currentState, 'settled'),
+              inArray(alerts.alertId, [...reversedAlerts] as AlertId[]),
+            ),
+          )
+          .limit(500);
+  const scannedAlertRows = [...alertRows, ...settledAlertRows];
+  if (scannedAlertRows.length === 0) return { rows: [], truncated: false };
   // If the query itself hit the cap, cycles beyond it were never scanned — that must surface as truncation
   // even if the resulting (deduped, per-case) row count stays under the display limit below.
-  const alertScanCapped = alertRows.length === RECONCILING_CYCLE_SCAN_CAP;
+  const alertScanCapped =
+    alertRows.length === RECONCILING_CYCLE_SCAN_CAP || reversalStreams.length === RECONCILING_CYCLE_SCAN_CAP;
 
   const cycleByAlert = new Map<string, CycleInfo>();
   const cycleIdToAlert = new Map<string, AlertId>();
-  for (const a of alertRows) {
+  for (const a of scannedAlertRows) {
     cycleByAlert.set(a.alertId, { cycleId: a.cycleId, alertId: a.alertId, currentState: a.currentState });
     cycleIdToAlert.set(a.cycleId, a.alertId);
   }
@@ -278,14 +330,20 @@ export async function listOpenReconciliationCases(
     .where(and(eq(pools.pariwarId, pariwarId), inArray(pools.cycleId, cycleIds)));
   const poolToAlert = new Map<string, AlertId>();
   const poolIds: PoolId[] = [];
+  /** Checked and final (DL12): no row of any kind, except a reversed payment's. Their pool streams are not scanned. */
+  const settledPools = new Set<string>();
   for (const p of poolRows) {
-    if (p.currentState === 'settled') continue; // checked and final (Story 7.12) — no row of any kind, though its cycle may still be open
     const alertId = cycleIdToAlert.get(p.cycleId);
     if (alertId === undefined) continue;
+    if (p.currentState === 'settled') {
+      if (!reversedAlerts.has(alertId)) continue;
+      settledPools.add(p.poolId);
+    } else {
+      poolIds.push(p.poolId);
+    }
     poolToAlert.set(p.poolId, alertId);
-    poolIds.push(p.poolId);
   }
-  if (poolIds.length === 0) return { rows: [], truncated: false };
+  if (poolToAlert.size === 0) return { rows: [], truncated: false };
 
   const scannedStreamIds = [...new Set<string>([...cycleByAlert.keys(), ...poolIds])];
 
@@ -307,6 +365,8 @@ export async function listOpenReconciliationCases(
       mismatchReason: sql<string | null>`${eventsLog.payload} ->> 'mismatchReason'`,
       objectKey: sql<string | null>`${eventsLog.payload} ->> 'objectKey'`,
       uploadedByRole: sql<string | null>`${eventsLog.payload} ->> 'uploadedByRole'`,
+      parsed: sql<string | null>`${eventsLog.payload} ->> 'parsed'`,
+      empty: sql<string | null>`${eventsLog.payload} ->> 'empty'`,
       reversedConfirmedEventId: sql<string | null>`${eventsLog.payload} ->> ${REVERSED_CONFIRMED_EVENT_ID_KEY}`,
       // Story 9.11 — the carried over/under amounts (TEXT→int); NULL for legacy / non-amount_mismatch rows.
       depositedAmountPaise: sql<number | null>`(${eventsLog.payload} ->> 'depositedAmountPaise')::int`,
@@ -340,7 +400,7 @@ export async function listOpenReconciliationCases(
   const paymentStates = foldPaymentStates(eventRows);
   const attested = new Map<string, { poolId: string; memberId: string }>(); // closed cycles only — see the scan
   const uploads: (UploadedStatement & { readonly version: number })[] = [];
-  const readStatementIds = new Set<string>();
+  const read = { withRows: new Set<string>(), empty: new Set<string>() };
 
   interface MemberCaseAccum {
     poolId: string;
@@ -374,11 +434,11 @@ export async function listOpenReconciliationCases(
         break;
       }
       case RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE: {
-        uploads.push({ statementEventId: r.eventId, poolId, uploadedAt: r.occurredAt, version: r.eventVersion });
+        uploads.push({ statementEventId: r.eventId, poolId, uploadedAt: r.occurredAt, version: r.eventVersion, readable: r.parsed === 'true' });
         break;
       }
       case RECONCILIATION_STATEMENT_READ_EVENT_TYPE: {
-        if (typeof r.statementEventId === 'string') readStatementIds.add(r.statementEventId);
+        if (typeof r.statementEventId === 'string') (r.empty === 'true' ? read.empty : read.withRows).add(r.statementEventId);
         break;
       }
       case CONTRIBUTION_MISMATCH_EVENT_TYPE: {
@@ -485,18 +545,18 @@ export async function listOpenReconciliationCases(
     if (alertId === undefined || cycleByAlert.get(alertId)?.closeInstant === undefined) return null;
     return deadlineByAlert.get(alertId) ?? null;
   };
-  // DL4 (c), per pool: a statement uploaded at or after ITS cycle's close has been read.
+  // DL4 (c), per pool: a statement uploaded at or after ITS cycle's close has been read, and ⛔ readable one is left.
   const lateStatementRead = new Set<string>();
   for (const cyc of cycleByAlert.values()) {
     if (cyc.closeInstant === undefined) continue;
     const ofCycle = uploads.filter((u) => poolToAlert.get(u.poolId) === cyc.alertId);
-    for (const poolId of poolsWithLateStatementRead(ofCycle, readStatementIds, cyc.closeInstant)) lateStatementRead.add(poolId);
+    for (const poolId of poolsWithLateStatementRead(ofCycle, read.withRows, cyc.closeInstant)) lateStatementRead.add(poolId);
   }
+  const unreadStatement = poolsWithUnreadStatement(uploads, read);
+  const statementsChecked = (poolId: string): boolean => lateStatementRead.has(poolId) && !unreadStatement.has(poolId);
 
   // (6) Emit rows. A member case whose payment is not resolved is OPEN.
   const rows: ReconciliationCaseRow[] = [];
-  /** Story 7.12 — the derived `no_statement_entry` rows, which sort after every other. */
-  const derivedLast = new Set<string>();
 
   // A reversed payment is listed even when nothing else ever raised a case for it (Story 7.12, AC6).
   for (const [key, state] of paymentStates) {
@@ -517,16 +577,23 @@ export async function listOpenReconciliationCases(
   for (const [key, acc] of memberCases) {
     const state = paymentStates.get(key);
     if (isPaymentResolved(state)) continue;
-    if (!poolToAlert.has(acc.poolId)) continue; // a settled pool (its cycle is still open)
+    if (!poolToAlert.has(acc.poolId)) continue; // a settled pool with no reversal, or a cycle out of scope
+    if (settledPools.has(acc.poolId) && state?.resolution !== 'reversed') continue;
     const alertId = poolToAlert.get(acc.poolId) ?? null;
     const caseType: ReconciliationCaseType = acc.hasMismatch ? 'mismatch' : 'self_verify';
+    // A screenshot alone says nothing about the statement: once it could be told, the row does (AC6, first bullet).
+    const unmatched =
+      !acc.hasMismatch &&
+      acc.mismatchReason === null &&
+      attested.has(key) &&
+      isNoStatementEntry({ state, checkingEndedAt: checkingEndedAtOf(acc.poolId), statementsChecked: statementsChecked(acc.poolId), now });
     rows.push({
       caseKey: buildCaseKey(caseType, acc.poolId, acc.memberId),
       caseType,
       poolId: acc.poolId as PoolId,
       alertId,
       memberId: acc.memberId,
-      mismatchReason: acc.mismatchReason,
+      mismatchReason: unmatched ? NO_STATEMENT_ENTRY : acc.mismatchReason,
       deadlineAt: alertId ? (deadlineByAlert.get(alertId) ?? null) : null,
       raisedAt: (state?.resolution === 'reversed' ? latest(acc.raisedAt, state.lastReversedAt) : null) ?? acc.raisedAt,
       screenshotObjectKey: acc.screenshotObjectKey,
@@ -536,18 +603,17 @@ export async function listOpenReconciliationCases(
 
   // An entered UTR that no statement line matches (Story 7.12, AC6). A member who already has a case above is on the list already.
   for (const [key, { poolId, memberId }] of attested) {
-    if (memberCases.has(key) || !poolToAlert.has(poolId)) continue;
+    if (memberCases.has(key) || !poolToAlert.has(poolId) || settledPools.has(poolId)) continue;
     const verdict = {
       state: paymentStates.get(key),
       checkingEndedAt: checkingEndedAtOf(poolId),
-      lateStatementRead: lateStatementRead.has(poolId),
+      statementsChecked: statementsChecked(poolId),
       now,
     };
     if (!isNoStatementEntry(verdict)) continue;
-    const caseKey = buildCaseKey('mismatch', poolId, memberId);
-    derivedLast.add(caseKey);
     rows.push({
-      caseKey,
+      caseKey: buildCaseKey('mismatch', poolId, memberId),
+      derived: true,
       caseType: 'mismatch',
       poolId: poolId as PoolId,
       alertId: poolToAlert.get(poolId) ?? null,
@@ -563,7 +629,7 @@ export async function listOpenReconciliationCases(
   for (const [poolId, acc] of transcriptionCases) {
     if (!poolToAlert.has(poolId)) continue; // settled
     // Story 7.12 — a LATER statement on this pool that has been read answers the request.
-    if (uploads.some((u) => u.poolId === poolId && u.version > acc.version && readStatementIds.has(u.statementEventId))) continue;
+    if (uploads.some((u) => u.poolId === poolId && u.version > acc.version && read.withRows.has(u.statementEventId))) continue;
     const alertId = poolToAlert.get(poolId) ?? null;
     rows.push({
       caseKey: buildCaseKey('manual_transcription', poolId, null),
@@ -586,14 +652,30 @@ export async function listOpenReconciliationCases(
     const raisedAt = takeoverRaisedAt({
       closed: cyc?.closeInstant !== undefined,
       checkingEndedAt: checkingEndedAtOf(poolId),
-      lateStatementRead: lateStatementRead.has(poolId),
+      statementsChecked: statementsChecked(poolId),
       poolOpenAt: cyc?.poolOpenAt,
       lastNomineeEngagedAt: lastNomineeEngagedAt.get(poolId) ?? null,
       thresholdDays: takeoverThresholdDays,
       now,
     });
     if (raisedAt === null) continue;
+    const closed = cyc?.closeInstant !== undefined;
+    // "Missing" only when there is none: one that has arrived from after the close and is not yet read is WAITING.
+    const lateOnItsWay = uploads.some(
+      (u) =>
+        u.poolId === poolId &&
+        u.readable &&
+        cyc?.closeInstant !== undefined &&
+        u.uploadedAt >= cyc.closeInstant &&
+        !read.withRows.has(u.statementEventId) &&
+        !read.empty.has(u.statementEventId),
+    );
     rows.push({
+      missingStatement: !closed
+        ? null
+        : lateStatementRead.has(poolId)
+          ? unreadStatement.has(poolId) ? 'unread' : null
+          : lateOnItsWay ? 'unread' : 'after_close',
       caseKey: buildCaseKey('takeover', poolId, null),
       caseType: 'takeover',
       poolId: poolId as PoolId,
@@ -610,7 +692,7 @@ export async function listOpenReconciliationCases(
   // (7) Sort: the derived `no_statement_entry` rows after everything else (Story 7.12), then by deadline proximity ascending
   //     (nulls last), tiebreak raisedAt asc then caseKey asc; clamp.
   rows.sort((a, b) => {
-    const last = Number(derivedLast.has(a.caseKey)) - Number(derivedLast.has(b.caseKey));
+    const last = Number(a.derived === true) - Number(b.derived === true);
     if (last !== 0) return last;
     const da = a.deadlineAt?.getTime() ?? Number.POSITIVE_INFINITY;
     const dbb = b.deadlineAt?.getTime() ?? Number.POSITIVE_INFINITY;
@@ -623,7 +705,11 @@ export async function listOpenReconciliationCases(
 
   const effectiveLimit = clampLimit(limit, { default: QUEUE_DEFAULT_LIMIT, cap: QUEUE_MAX_LIMIT });
   const truncated = alertScanCapped || rows.length > effectiveLimit;
-  return { rows: rows.slice(0, effectiveLimit), truncated };
+  // One place in five is kept for the derived rows: `takeover` rows for families that never upload never clear, and would fill the page.
+  const derived = rows.filter((r) => r.derived === true);
+  const kept = Math.min(derived.length, Math.floor(effectiveLimit / 5));
+  const others = rows.filter((r) => r.derived !== true).slice(0, effectiveLimit - kept);
+  return { rows: [...others, ...derived.slice(0, effectiveLimit - others.length)], truncated };
 }
 
 /**
@@ -768,6 +854,8 @@ export async function getReconciliationCaseDetail(
       occurredAt: eventsLog.occurredAt,
       statementEventId: sql<string | null>`${eventsLog.payload} ->> 'statementEventId'`,
       uploadedByRole: sql<string | null>`${eventsLog.payload} ->> 'uploadedByRole'`,
+      parsed: sql<string | null>`${eventsLog.payload} ->> 'parsed'`,
+      empty: sql<string | null>`${eventsLog.payload} ->> 'empty'`,
       pPoolId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_POOL_KEY}`,
       pMemberId: sql<string | null>`${eventsLog.payload} ->> ${CONFIRMED_PAYLOAD_MEMBER_KEY}`,
       utr: sql<string | null>`${eventsLog.payload} ->> 'utr'`,
@@ -822,7 +910,8 @@ export async function getReconciliationCaseDetail(
   // Story 7.12 — the member's payment events in THIS pool, folded by the shared function below.
   const paymentEvents: PaymentEvent[] = [];
   const uploads: UploadedStatement[] = [];
-  const readStatementIds = new Set<string>();
+  const read = { withRows: new Set<string>(), empty: new Set<string>() };
+  let hasMismatchEvent = false;
   let poolOpenAt: Date | undefined;
   let lastNomineeEngagedAt: Date | null = null;
   const notes: CaseNote[] = [];
@@ -849,6 +938,7 @@ export async function getReconciliationCaseDetail(
       case CONTRIBUTION_MISMATCH_EVENT_TYPE:
         if (belongsToMember(r)) {
           caseMarked = true;
+          hasMismatchEvent = true;
           if (raisedAt === null || r.occurredAt >= raisedAt) {
             raisedAt = r.occurredAt;
             mismatchReason = r.reason ?? mismatchReason;
@@ -880,11 +970,11 @@ export async function getReconciliationCaseDetail(
         break;
       case RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE:
         notes.push({ kind: 'statement_uploaded', at: r.occurredAt, detail: null });
-        uploads.push({ statementEventId: r.eventId, poolId: r.streamId, uploadedAt: r.occurredAt });
+        uploads.push({ statementEventId: r.eventId, poolId: r.streamId, uploadedAt: r.occurredAt, readable: r.parsed === 'true' });
         if (r.uploadedByRole === 'nominee') lastNomineeEngagedAt = latest(lastNomineeEngagedAt, r.occurredAt);
         break;
       case RECONCILIATION_STATEMENT_READ_EVENT_TYPE:
-        if (typeof r.statementEventId === 'string') readStatementIds.add(r.statementEventId);
+        if (typeof r.statementEventId === 'string') (r.empty === 'true' ? read.empty : read.withRows).add(r.statementEventId);
         break;
       case POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE:
         if (poolOpenAt === undefined || r.occurredAt < poolOpenAt) poolOpenAt = r.occurredAt;
@@ -933,12 +1023,14 @@ export async function getReconciliationCaseDetail(
       : null;
 
   // Story 7.12 (AC6) — a case with no mismatch event of its own answers with the LIST's reason and `raisedAt`, ⛔ null.
-  const lateStatementRead =
-    closeInstant !== undefined && poolsWithLateStatementRead(uploads, readStatementIds, closeInstant).has(poolId);
+  const statementsChecked =
+    closeInstant !== undefined &&
+    poolsWithLateStatementRead(uploads, read.withRows, closeInstant).has(poolId) &&
+    !poolsWithUnreadStatement(uploads, read).has(poolId);
   if (payment?.resolution === 'reversed') {
     raisedAt = latest(raisedAt, payment.lastReversedAt);
   } else if (memberId !== null && raisedAt === null && attestationAt !== null) {
-    const verdict = { state: payment, checkingEndedAt: deadlineAt, lateStatementRead, now };
+    const verdict = { state: payment, checkingEndedAt: deadlineAt, statementsChecked, now };
     if (isNoStatementEntry(verdict)) {
       mismatchReason = NO_STATEMENT_ENTRY;
       raisedAt = verdict.checkingEndedAt;
@@ -949,12 +1041,24 @@ export async function getReconciliationCaseDetail(
       takeoverRaisedAt({
         closed: closeInstant !== undefined,
         checkingEndedAt: deadlineAt,
-        lateStatementRead,
+        statementsChecked,
         poolOpenAt,
         lastNomineeEngagedAt,
         thresholdDays: takeoverThresholdDays,
         now,
       }) ?? raisedAt;
+  }
+
+  // The list's rule for a screenshot with no mismatch event: the same reason here.
+  if (
+    memberId !== null &&
+    !hasMismatchEvent &&
+    mismatchReason === null &&
+    screenshotAt !== null &&
+    attestationAt !== null &&
+    isNoStatementEntry({ state: payment, checkingEndedAt: deadlineAt, statementsChecked, now })
+  ) {
+    mismatchReason = NO_STATEMENT_ENTRY;
   }
 
   const attestation =

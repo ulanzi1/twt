@@ -18,7 +18,7 @@
 // current state returns the state unchanged. This keeps replay robust and forward-
 // compatible (an event type a LATER story adds replays as identity here). Whether a
 // transition SHOULD be emitted is the EMITTER's concern (the spawn saga 7.3, the
-// contribution-window scheduler, disbursement), not the reducer's.
+// alert's open and close (`lifecycle.ts`), the settle sweep), not the reducer's.
 
 import { defineStateMachine, type StateMachine } from '../state-machine.js';
 import { eventsLog } from '../schema/events_log.js';

@@ -122,6 +122,16 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
     expect(res).toMatchObject({ isNominee: true, takeover: { eligible: true, daysSinceEngagement: 9 } });
   });
 
+  it('Story 7.12 (review round 2) — a CLOSED drive never says staff are looking after it: nothing waits but the family’s statement', async () => {
+    resetMocks();
+    resolveActiveNomineePool.mockResolvedValue({ pool: poolStub({ currentState: 'closed' }), poolCount: 1, liveCount: 1 });
+    resolvePoolOpenAt.mockResolvedValue(POOL_OPEN);
+
+    const h = createNomineeConsoleHandlers(fakeDeps(7));
+    const res = await h.nomineeConsole(fakeRequest());
+    expect(res).toMatchObject({ isNominee: true, takeover: { eligible: false, daysSinceEngagement: 9 } });
+  });
+
   it('passes the curated pool name through when the registry resolves one', async () => {
     resetMocks();
     resolveActiveNomineePool.mockResolvedValue({ pool: poolStub(), poolCount: 2, liveCount: 1 });
@@ -182,7 +192,7 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
     expect(res).toMatchObject({ isNominee: true });
     expect(request.log.warn).toHaveBeenCalledWith(
       expect.objectContaining({ liveCount: 2 }),
-      expect.stringContaining('multiple live nominee pools'),
+      expect.stringContaining('multiple active nominee pools'),
     );
   });
 });

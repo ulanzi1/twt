@@ -650,7 +650,7 @@ export const EVENT_TYPE_REGISTRY = {
   'reconciliation.statement-read': {
     type: 'reconciliation.statement-read',
     description:
-      'The matcher has finished with one uploaded statement: fetched, its rows saved, every verdict of the pool written (Story 7.12). On the POOL stream (stream_id = pool_id), one per statement, no member data. Emitter: the reconciliation matcher worker (apps/jobs) via reconciliation.appendStatementRead. A drive settles only after a statement uploaded at or after its close has one.',
+      'The matcher has finished with one uploaded statement: fetched, its rows saved, every verdict of the pool written (Story 7.12) — or, with `empty`, a file that yielded no rows. On the POOL stream (stream_id = pool_id), one per statement (a read with rows may follow an empty one), no member data. Emitter: the reconciliation matcher worker (apps/jobs) via reconciliation.appendStatementRead. A drive settles only after a statement uploaded at or after its close has one.',
     schema: reconciliation.ReconciliationStatementReadPayloadSchema,
   },
   // ── Story 9.8 (Decision D1) — the trustee REJECT verdict ─────────────────────────────────────────────

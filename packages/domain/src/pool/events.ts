@@ -126,7 +126,13 @@ export const PoolOpenedForContributionsPayloadSchema = z.object({ ...auditShape 
 
 /** Pool contribution window closed → `closed`. EMITTER: Story 7.12 — `alert.closeCycleAlert`, beside
  *  `alert.closed` and at the same instant (the Day-15 sweep). */
-export const PoolClosedPayloadSchema = z.object({ ...auditShape }).strict();
+export const PoolClosedPayloadSchema = z
+  .object({
+    ...auditShape,
+    /** Story 7.12 — the Day-15 instant, as on `alert.closed`: what "Closed on" shows. `occurred_at` stays the recording time. */
+    close_at: z.string().datetime().optional(),
+  })
+  .strict();
 
 /** Every contribution checked against bank records → `settled` (terminal; `2026-09-04-192`: ⛔ "paid out" — members pay
  *  the nominee directly). EMITTER: Story 7.12 — `alert.settleCycleIfReconciled`, driven by the apps/jobs settle sweep. */

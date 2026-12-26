@@ -11,7 +11,7 @@
 //
 // The member route mints + closes its OWN scope tx (the nominee-console/claims member-handler template);
 // the staff route rides the scope-resolution middleware's `request.scopeTx`. Both fail-soft to a dignified
-// 4xx when the nominee is not a validated nominee / the claim has no live pool (never a 500, never an oracle).
+// 4xx when the nominee is not a validated nominee / the claim has no `live` or `closed` pool (never a 500, never an oracle).
 
 import {
   BankStatementUploadRequest,
@@ -110,6 +110,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
           pariwarId,
           poolId: ids.poolId(active.pool.poolId),
           claimCaseId: ids.claimId(active.pool.claimCaseId),
+          cycleId: active.pool.cycleId,
           bankCode,
           actorId: memberIdStr,
           role: 'nominee',
@@ -166,6 +167,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
         pariwarId,
         poolId: ids.poolId(pool.poolId),
         claimCaseId: ids.claimId(pool.claimCaseId),
+        cycleId: pool.cycleId,
         bankCode,
         actorId: operatorId,
         role: 'staff',

@@ -464,6 +464,26 @@ describe('runReconciliationMatch — after the close (Story 7.12)', () => {
     );
   });
 
+  it('review round 2 — a member already confirmed takes no deposit again: a second member on that number is confirmed', async () => {
+    // `held` was confirmed by a trustee on another line; the number they had typed is really `payer`'s.
+    listAlertAttestationsMock.mockResolvedValue([
+      { ...attestation('held', '100000000001'), attestationEventId: 'att-1' },
+      { ...attestation('payer', '100000000001'), attestationEventId: 'att-2' },
+    ]);
+    listExistingVerdictKeysMock.mockResolvedValue({ confirmed: new Set([`${POOL_ID}:held`]), mismatched: new Set<string>() });
+    listEntriesForPoolsMock.mockResolvedValue([credit('e1', '100000000001')]);
+    expect(await runReconciliationMatch(baseDeps(), envelope())).toMatchObject({ confirmed: 1, mismatched: 0 });
+    expect(appendConfirmedMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ payload: expect.objectContaining({ memberId: 'payer' }) }),
+    );
+  });
+
+  it('review round 2 — the window is asked with the 15 days, so Day 15 bounds it before the close is recorded', async () => {
+    await runReconciliationMatch(baseDeps(), envelope());
+    expect(resolveAlertLiveWindowMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ windowDays: 15 }));
+  });
+
   it('DL11 — the live confirmed UTRs reach the matcher: a new entry id does not confirm a second member', async () => {
     listAlertAttestationsMock.mockResolvedValue([attestation('b', '100000000001')]);
     listEntriesForPoolsMock.mockResolvedValue([credit('e-new', '100000000001')]);
@@ -562,7 +582,6 @@ describe('runReconciliationMatch — after the close (Story 7.12)', () => {
     const cases: [string, () => void][] = [
       ['the fetch failed', () => getBytesMock.mockRejectedValue(new Error('down'))],
       ['the parse crashed', () => parseStatementMock.mockImplementation(() => { throw new Error('bad'); })],
-      ['the parse found no rows', () => parseStatementMock.mockReturnValue({ entries: [], rejected: [] })],
       ['the save failed', () => persistStatementEntriesMock.mockRejectedValue(new Error('db'))],
       ['the confirmation append failed', () => appendConfirmedMock.mockRejectedValue(new Error('db'))],
       ['another run holds the claim', () => createKeyedStoreMock.mockReturnValue(fakeStore('already_claimed'))],
@@ -583,6 +602,15 @@ describe('runReconciliationMatch — after the close (Story 7.12)', () => {
         expect(appendStatementReadMock).not.toHaveBeenCalled();
       });
     }
+    it('review round 2 — a file that parses to no rows IS dealt with, and says so: `empty`, whatever else failed', async () => {
+      parseStatementMock.mockReturnValue({ entries: [], rejected: [] });
+      appendConfirmedMock.mockRejectedValue(new Error('db'));
+      expect(await runReconciliationMatch(baseDeps(), envelope())).toMatchObject({ statementsRead: 1 });
+      expect(appendStatementReadMock).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ payload: expect.objectContaining({ statementEventId: STATEMENT, empty: true }) }),
+      );
+    });
     it('an already-written verdict does not hold it back', async () => {
       listExistingVerdictKeysMock.mockResolvedValue({ confirmed: new Set([`${POOL_ID}:m1`]), mismatched: new Set<string>() });
       expect(await runReconciliationMatch(baseDeps(), envelope())).toMatchObject({ confirmed: 0, statementsRead: 1 });

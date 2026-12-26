@@ -141,6 +141,8 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
           in_recovery: false,
           // Story 9.11 (AC3) — flag an over-payment in the list (non-null only when direction is `over`).
           overpayment_excess_paise: r.overpaymentExcessPaise,
+          // Story 7.12 (AC6) — what a closed drive's takeover row is waiting for.
+          missing_statement: r.missingStatement ?? null,
         })),
         truncated: result.truncated,
       };
@@ -304,6 +306,11 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
         );
       }
 
+      // The number of the DEPOSIT, when the line shows a usable one. Without it the member's own typing is recorded, and MARKED as
+      // theirs: it is then ⛔ treated as anyone's deposit.
+      const lineUtr =
+        line.transactionIdUtr !== null && contribution.CONTRIBUTION_UTR_REGEX.test(line.transactionIdUtr) ? line.transactionIdUtr : null;
+
       const now = deps.clock();
       const scopeTx = await openScopeTx(deps, ctx.pariwarId);
       let ok = false;
@@ -319,16 +326,14 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
             alertId: detail.alertId,
             // The number of the DEPOSIT the trustee picked — it is what "one deposit, one member" is checked on. The member's own typing
             // is used only when the line has no usable number. Nothing shows this to the member: they see what they typed.
-            utr:
-              line.transactionIdUtr !== null && contribution.CONTRIBUTION_UTR_REGEX.test(line.transactionIdUtr)
-                ? line.transactionIdUtr
-                : utr,
+            utr: lineUtr ?? utr,
             confirmedAt: now.toISOString(),
             matchProvenance: {
               bankStatementEntryId: body.bank_statement_entry_id,
               idempotencyKey: `manual:${caseKey}`,
               matcherRun: `trustee:${ctx.actorId}`,
               senderVpaCheck: { available: false, reason: 'member_vpa_not_collected' },
+              ...(lineUtr === null ? { utrFromMember: true as const } : {}),
             },
           },
         });

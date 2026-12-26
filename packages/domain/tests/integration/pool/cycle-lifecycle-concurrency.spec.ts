@@ -193,6 +193,35 @@ describe.skipIf(!hasDatabase)('Story 7.12 — pool lifecycle appends under conte
     }
   }, 20_000);
 
+  it('a redelivered cycle-open WAITS for a close that is running, then opens nothing under the closed alert', async () => {
+    // The state old development data is in: the alert is live and its pools never opened.
+    const cycle = await inTx(async (client) => {
+      const seeded = await seedCycleCommit(client, pariwar, 1, { seedAmount: false });
+      return spawnToFrozen(client, pariwar, seeded);
+    });
+    await inTx((client) => openCycleAlert(client, { cycleId: cycle.cycleId }));
+    await inTx(async (client) => {
+      await client.query("SET LOCAL app.pool_state_writer = 'on'");
+      await client.query("UPDATE pools SET current_state = 'spawned' WHERE pool_id = ANY($1::uuid[])", [cycle.poolIds]);
+    });
+    const a = await open();
+    const b = await open();
+    try {
+      expect(await closeCycleAlert(a.client, { cycleId: cycle.cycleId, closeAt: CLOSE_AT })).toMatchObject({ poolsStillSpawned: 1 });
+      const redelivery = openCycleAlert(b.client, { cycleId: cycle.cycleId });
+      await seenBlockedBy(b.pid, a.pid);
+      await a.client.query('COMMIT');
+      expect(await redelivery).toMatchObject({ minted: false, state: 'closed' });
+      await b.client.query('COMMIT');
+    } finally {
+      for (const { client } of [a, b]) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        client.release();
+      }
+    }
+    expect((await inTx((client) => poolStates(client, cycle)))).toEqual(['spawned']);
+  }, 20_000);
+
   it('the retry RE-READS the state: a pool that moved while we waited gets no second event', async () => {
     const cycle = await liveCycle(1);
     const move = {

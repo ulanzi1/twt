@@ -133,6 +133,11 @@ export const ContributionConfirmedMatchProvenanceSchema = z
     idempotencyKey: z.string().min(1),
     matcherRun: z.string().min(1),
     senderVpaCheck: ContributionConfirmedSenderVpaCheckSchema,
+    /**
+     * Story 7.12 — the bank line has NO usable number, so `utr` is what the MEMBER typed. ⛔ It is then nobody's deposit: "one deposit,
+     * one member" is held by the statement line alone. Set by a trustee's manual confirm only; the matcher never confirms such a line.
+     */
+    utrFromMember: z.literal(true).optional(),
   })
   .strict();
 

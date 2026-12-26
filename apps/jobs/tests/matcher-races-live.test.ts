@@ -193,9 +193,21 @@ describe.skipIf(!DATABASE_URL)('a matcher run overtaken while it fetches a file 
     const enqueueConfirmedNotify = vi.fn().mockResolvedValue(undefined);
     const paused = runReconciliationMatch({ pool, bankStatementStorage: held, enqueueConfirmedNotify }, envelope(cycle.cycleId));
     await reached;
-    await runSettleCycleSweep({ pool, now: () => new Date(Date.now() + 10 * MS_PER_DAY) });
-    const { rows } = await pool.query<{ s: string }>('SELECT current_state AS s FROM pools WHERE pool_id = $1', [drive.poolId]);
-    expect(rows).toEqual([{ s: 'settled' }]);
+    const settleThenState = async (): Promise<string> => {
+      await runSettleCycleSweep({ pool, now: () => new Date(Date.now() + 10 * MS_PER_DAY) });
+      const { rows } = await pool.query<{ s: string }>('SELECT current_state AS s FROM pools WHERE pool_id = $1', [drive.poolId]);
+      return rows[0]!.s;
+    };
+    // The unread file holds the drive (`-652`, second dated line)…
+    expect(await settleThenState()).toBe('closed');
+    // …until something else finishes with it. The paused run does ⛔ know that, or that the drive then settled.
+    await withPariwarScope(pool, pariwarId, (_db, client) =>
+      reconciliation.appendStatementRead(client, {
+        pariwarId: pariwar, poolId: ids.poolId(drive.poolId),
+        payload: { poolId: drive.poolId, statementEventId: second, readAt: new Date().toISOString() },
+      }),
+    );
+    expect(await settleThenState()).toBe('settled');
     release();
     expect(await paused).toMatchObject({ ran: true, confirmed: 0, mismatched: 0, noop: 1 });
     expect(await verdicts(drive.alertId)).toEqual([]);

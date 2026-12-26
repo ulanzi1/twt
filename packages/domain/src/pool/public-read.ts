@@ -101,7 +101,7 @@ import { workplaces } from '../schema/workplaces.js';
  * `settled` → **Verified** (every contribution reconciled against bank records — ⛔ NOT "paid").
  * ⭐ 2026-12-26 (Story 7.12): `settled` HAS a producer — the settle sweep (`alert/settle.ts`), once a drive is fully checked. Until then
  * this line said it had none.
- * ⇒ it is ⛔ excluded from the public index until settlement ships (`-192` cl.2).
+ * ⇒ it was excluded from the public index until settlement shipped (`-192` cl.2); it is now listed, as Verified.
  *
  * ⚠⛔⛔ **AMENDED 2026-09-07 (Story 11b.14, AC1) — `live` IS NOW LISTED. ⭐ The prior clause is
  * NAMED, ⛔ never deleted ([[feedback_supersede_never_reinterpret]]).** It read:
@@ -468,10 +468,14 @@ export function coerceCount(value: unknown): number {
  * reader ⛔ to re-point it, because already-published rows would change. ⛔ No such row exists: no pool had ever closed or settled in
  * production (7.12 built the first producers of both events), so the change moves nothing that anyone has seen.
  *
+ * ⭐ **THE DATE IS DAY 15 ITSELF** (`-652`, second dated line): `pool.closed` carries `close_at`, and that is what is read. The hourly job
+ * that records the close can run after midnight, and a payment dated the next day does ⛔ count. An event with no `close_at` answers with
+ * its recording time.
+ *
  * The settle event stays in the list for a pool whose stream carries only that one (a data anomaly), so such a drive still has a date.
  */
 export const DRIVE_CLOSED_AT = (now: Date) => sql<Date | null>`(
-    SELECT e.occurred_at
+    SELECT COALESCE((e.payload ->> 'close_at')::timestamptz, e.occurred_at)
       FROM events_log e
      WHERE e.stream_id = "pools"."pool_id"
        AND e.event_type IN (${POOL_CLOSED_EVENT_TYPE}, ${POOL_SETTLED_EVENT_TYPE})

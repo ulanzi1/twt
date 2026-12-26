@@ -18,7 +18,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
-import type { ClaimId, PariwarId } from '../ids/index.js';
+import type { ClaimId, PariwarId, PoolId } from '../ids/index.js';
 import { claims } from '../schema/claims.js';
 import { pools, type PoolLifecycleState, type PoolRow } from '../schema/pools.js';
 
@@ -63,4 +63,16 @@ export async function resolveStatementPoolByClaim(
       ),
     );
   return chooseStatementPool(rows.map((r) => r.pool));
+}
+
+/** Whether the pool has settled (Story 7.12) — asked by the upload under the payment-decision lock. A pool not found answers `false`. */
+export async function isStatementPoolSettled(
+  db: Db,
+  { pariwarId, poolId }: { readonly pariwarId: PariwarId; readonly poolId: PoolId },
+): Promise<boolean> {
+  const [pool] = await db
+    .select({ state: pools.currentState })
+    .from(pools)
+    .where(and(eq(pools.pariwarId, pariwarId), eq(pools.poolId, poolId)));
+  return pool?.state === 'settled';
 }

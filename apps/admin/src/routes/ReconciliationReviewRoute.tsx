@@ -60,6 +60,10 @@ const t = {
     other: 'Other (rationale required)',
   } as Record<string, string>,
   actions: { confirm: 'Confirm', reject: 'Reject', recover: 'Facilitate recovery', reverse: 'Reverse' },
+  missingStatement: {
+    after_close: 'Needs a statement uploaded after the drive closed',
+    unread: 'A statement is waiting to be read',
+  } as Record<string, string>,
   unavailable: 'unavailable',
 };
 
@@ -370,6 +374,7 @@ export function ReconciliationReviewRoute(): ReactElement {
                     >
                       <span className="font-medium">{t.caseTypes[r.case_type] ?? r.case_type}</span>
                       {r.mismatch_reason ? <span className="text-slate-500"> · {t.reasonLabels[r.mismatch_reason] ?? r.mismatch_reason}</span> : null}
+                      {r.missing_statement ? <span className="text-slate-500"> · {t.missingStatement[r.missing_statement]}</span> : null}
                       <br />
                       <span className="text-xs text-slate-500">deadline {r.deadline_at ?? '—'}</span>
                     </button>

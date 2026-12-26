@@ -224,7 +224,8 @@ export type ReconciliationContributionRejectedPayload = z.infer<
 
 /**
  * `reconciliation.statement-read` payload (Story 7.12, DL10) — the matcher has FINISHED with one uploaded statement: its file was
- * fetched, its rows are saved, and every verdict of that pool is written. On the POOL stream, one per statement.
+ * fetched, its rows are saved, and every verdict of that pool is written. Or, with `empty`, its file was fetched and yielded no rows.
+ * On the POOL stream, one per statement (a read with rows may follow an `empty` one).
  *
  * ⭐ WHY AN EVENT. An upload's `parsed: true` says only that the API could read the file, and saved bank rows cannot say it either (a
  * re-uploaded file adds none — `ON CONFLICT DO NOTHING`). A drive may be marked checked only once a statement uploaded after its close
@@ -238,6 +239,11 @@ export const ReconciliationStatementReadPayloadSchema = z
     /** The `reconciliation.statement-uploaded` event id of the statement that was read. */
     statementEventId: z.string().uuid(),
     readAt: z.string().datetime(),
+    /**
+     * The file was read and yielded NO rows (`-652`, second dated line). It is dealt with, so it holds nothing back — and it is ⛔
+     * the statement from after the close that DL4 (c) asks for. Absent on every other read.
+     */
+    empty: z.literal(true).optional(),
   })
   .strict();
 export type ReconciliationStatementReadPayload = z.infer<typeof ReconciliationStatementReadPayloadSchema>;

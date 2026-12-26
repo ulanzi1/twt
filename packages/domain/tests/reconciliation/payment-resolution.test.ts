@@ -7,6 +7,7 @@ import {
   isPaymentResolved,
   paymentKey,
   poolsWithLateStatementRead,
+  poolsWithUnreadStatement,
   type PaymentEvent,
 } from '../../src/reconciliation/settlement-read.js';
 
@@ -72,7 +73,7 @@ describe('foldPaymentStates', () => {
 
 describe('poolsWithLateStatementRead', () => {
   const closedAt = new Date('2026-07-30T18:00:00Z');
-  const upload = (statementEventId: string, poolId: string, at: string) => ({ statementEventId, poolId, uploadedAt: new Date(at) });
+  const upload = (statementEventId: string, poolId: string, at: string, readable = true) => ({ statementEventId, poolId, uploadedAt: new Date(at), readable });
   it('counts a statement uploaded AT or after the close, and only if it was read', () => {
     const got = poolsWithLateStatementRead(
       [
@@ -85,5 +86,16 @@ describe('poolsWithLateStatementRead', () => {
       closedAt,
     );
     expect([...got].sort()).toEqual(['P2', 'P3']);
+  });
+});
+
+describe('poolsWithUnreadStatement (code review round 2)', () => {
+  const upload = (statementEventId: string, poolId: string, readable = true) => ({ statementEventId, poolId, uploadedAt: new Date(0), readable });
+  it('holds a pool for any READABLE statement that is neither read nor read as empty — whenever it was uploaded', () => {
+    const got = poolsWithUnreadStatement(
+      [upload('read', 'P1'), upload('empty', 'P2'), upload('waiting', 'P3'), upload('transcribe', 'P4', false)],
+      { withRows: new Set(['read']), empty: new Set(['empty']) },
+    );
+    expect([...got]).toEqual(['P3']);
   });
 });

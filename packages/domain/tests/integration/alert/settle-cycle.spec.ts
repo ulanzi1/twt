@@ -24,7 +24,7 @@ import { PARIWAR_A, enterAppScope } from '../_helpers.js';
 import { CLOSE_AT, poolStates, seedCycleCommit, spawnToFrozen, streamEvents, type SpawnedCycle } from '../pool/_cycle-fixture.js';
 
 const DAY = 24 * 60 * 60 * 1000;
-const NOTHING_WAITS = { tail_open: 0, no_statement: 0, unresolved_contributions: 0, pool_not_closed: 0 };
+const NOTHING_WAITS = { tail_open: 0, no_statement: 0, unread_statement: 0, unresolved_contributions: 0, pool_not_closed: 0 };
 
 async function liveCycle(poolCount: number): Promise<SpawnedCycle> {
   const { client } = getTx();
@@ -43,7 +43,7 @@ const afterTail = async (cycle: SpawnedCycle): Promise<Date> => new Date((await 
 const settle = async (cycle: SpawnedCycle, now?: Date) =>
   settleCycleIfReconciled(getTx().client, { cycleId: cycle.cycleId, now: now ?? (await afterTail(cycle)) });
 
-async function upload(client: pg.PoolClient, poolId: PoolId, opts: { at?: Date; by?: 'nominee' | 'staff' } = {}): Promise<string> {
+async function upload(client: pg.PoolClient, poolId: PoolId, opts: { at?: Date; by?: 'nominee' | 'staff'; parsed?: boolean } = {}): Promise<string> {
   const { rows } = await client.query<{ event_id: string }>(
     `INSERT INTO events_log (stream_id, event_type, payload, event_version, occurred_at, actor_id, pariwar_id)
      SELECT $1, 'reconciliation.statement-uploaded', $2::jsonb, max(event_version) + 1, coalesce($3::timestamptz, now()), NULL, $4
@@ -52,7 +52,7 @@ async function upload(client: pg.PoolClient, poolId: PoolId, opts: { at?: Date; 
     [
       poolId,
       JSON.stringify({
-        poolId, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey: 'k', parsed: true, parserVersion: 'sbi@1',
+        poolId, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey: 'k', parsed: opts.parsed ?? true, parserVersion: 'sbi@1',
         rowsParsed: 1, rowsRejected: 0, uploadedByRole: opts.by ?? 'nominee',
       }),
       opts.at ?? null,
@@ -61,8 +61,12 @@ async function upload(client: pg.PoolClient, poolId: PoolId, opts: { at?: Date; 
   );
   return rows[0]!.event_id;
 }
-const markRead = (poolId: PoolId, statementEventId: string) =>
-  appendStatementRead(getTx().client, { pariwarId: PARIWAR_A, poolId, payload: { poolId, statementEventId, readAt: '2026-07-31T00:00:00.000Z' } });
+const markRead = (poolId: PoolId, statementEventId: string, empty = false) =>
+  appendStatementRead(getTx().client, {
+    pariwarId: PARIWAR_A,
+    poolId,
+    payload: { poolId, statementEventId, readAt: '2026-07-31T00:00:00.000Z', ...(empty ? { empty: true as const } : {}) },
+  });
 /** Condition (c), satisfied. */
 const lateStatementRead = async (poolId: PoolId): Promise<void> => void (await markRead(poolId, await upload(getTx().client, poolId)));
 
@@ -178,9 +182,10 @@ describe.skipIf(!hasDatabase)('Story 7.12 — settling a cycle', () => {
   });
 
   describe('⛔ (c) only', () => {
-    const cases: [string, (cycle: SpawnedCycle) => Promise<void>][] = [
+    // Each arrangement answers with the statement it leaves UNREAD, if any: that one holds the drive too (`-652`, second dated line).
+    const cases: [string, (cycle: SpawnedCycle) => Promise<string | void>][] = [
       ['no statement at all', async () => undefined],
-      ['a statement uploaded after the close but not yet read', async (c) => void (await upload(getTx().client, c.poolIds[0]!))],
+      ['a statement uploaded after the close but not yet read', async (c) => upload(getTx().client, c.poolIds[0]!)],
       ['a statement that was read, but was uploaded before the close', async (c) => {
         const at = new Date((await closedAt(c)).getTime() - 1000);
         await markRead(c.poolIds[0]!, await upload(getTx().client, c.poolIds[0]!, { at }));
@@ -188,7 +193,7 @@ describe.skipIf(!hasDatabase)('Story 7.12 — settling a cycle', () => {
       ['one read from before the close AND one unread from after it', async (c) => {
         const at = new Date((await closedAt(c)).getTime() - 1000);
         await markRead(c.poolIds[0]!, await upload(getTx().client, c.poolIds[0]!, { at }));
-        await upload(getTx().client, c.poolIds[0]!);
+        return upload(getTx().client, c.poolIds[0]!);
       }],
     ];
     for (const [name, arrange] of cases) {
@@ -198,11 +203,15 @@ describe.skipIf(!hasDatabase)('Story 7.12 — settling a cycle', () => {
         await p.attest();
         await close(cycle);
         await p.confirm();
-        await arrange(cycle);
+        const unread = await arrange(cycle);
         expect(await settle(cycle)).toMatchObject({ state: 'closed', poolsSettled: 0, waiting: { ...NOTHING_WAITS, no_statement: 1 } });
         expect(await poolStates(getTx().client, cycle)).toEqual(['closed']);
         // …and a late statement, read, is all that was missing. Staff's counts like the family's.
         await markRead(cycle.poolIds[0]!, await upload(getTx().client, cycle.poolIds[0]!, { by: 'staff' }));
+        if (unread) {
+          expect(await settle(cycle)).toMatchObject({ waiting: { ...NOTHING_WAITS, unread_statement: 1 } });
+          await markRead(cycle.poolIds[0]!, unread);
+        }
         expect(await settle(cycle)).toMatchObject({ state: 'settled' });
       });
     }
@@ -243,6 +252,35 @@ describe.skipIf(!hasDatabase)('Story 7.12 — settling a cycle', () => {
     expect(await settle(cycle)).toMatchObject({ state: 'closed', waiting: { ...NOTHING_WAITS, no_statement: 1 } });
     await lateStatementRead(cycle.poolIds[0]!);
     expect(await settle(cycle)).toMatchObject({ state: 'settled' });
+  });
+
+  // ── Code review round 2 (`-652`, second dated line): a drive waits for every statement that can still be read ──
+  for (const [name, at] of [['after the close', undefined], ['before the close', new Date('2020-01-01T00:00:00.000Z')]] as const) {
+    it(`a readable statement uploaded ${name} and not yet read holds the drive until it is`, async () => {
+      const { client } = getTx();
+      const cycle = await readyCycle();
+      const unread = await upload(client, cycle.poolIds[0]!, at === undefined ? {} : { at });
+      expect(await settle(cycle)).toMatchObject({ poolsSettled: 0, waiting: { ...NOTHING_WAITS, unread_statement: 1 } });
+      await markRead(cycle.poolIds[0]!, unread);
+      expect(await settle(cycle)).toMatchObject({ poolsSettled: 1 });
+    });
+  }
+
+  it('a statement that read as empty, and one waiting for transcription, do not hold the drive', async () => {
+    const { client } = getTx();
+    const cycle = await readyCycle();
+    const poolId = cycle.poolIds[0]!;
+    await markRead(poolId, await upload(client, poolId), true);
+    await upload(client, poolId, { parsed: false });
+    expect(await settle(cycle)).toMatchObject({ poolsSettled: 1, waiting: NOTHING_WAITS });
+  });
+
+  it('a statement that read as empty is not the late statement', async () => {
+    const { client } = getTx();
+    const cycle = await liveCycle(1);
+    await close(cycle);
+    await markRead(cycle.poolIds[0]!, await upload(client, cycle.poolIds[0]!), true);
+    expect(await settle(cycle)).toMatchObject({ poolsSettled: 0, waiting: { ...NOTHING_WAITS, no_statement: 1 } });
   });
 
   it('DL6 — pools settle independently; the alert only with the last, an earlier run’s pools included', async () => {

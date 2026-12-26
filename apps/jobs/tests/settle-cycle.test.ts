@@ -20,7 +20,7 @@ import {
   type SettleCycleDeps,
 } from '../src/scheduler/settle-cycle.js';
 
-const NOTHING = { tail_open: 0, no_statement: 0, unresolved_contributions: 0, pool_not_closed: 0 };
+const NOTHING = { tail_open: 0, no_statement: 0, unread_statement: 0, unresolved_contributions: 0, pool_not_closed: 0 };
 const NOW = new Date('2026-08-08T12:00:00Z');
 
 function poolOf(cycles: string[]) {
@@ -55,7 +55,7 @@ describe('runSettleCycleSweep', () => {
       .mockResolvedValueOnce({ poolsSettled: 0, alertSettled: false, waiting: { ...NOTHING, no_statement: 1, unresolved_contributions: 2 } });
     expect(await runSettleCycleSweep({ pool: poolOf(['a', 'b', 'c']), now: () => NOW })).toEqual({
       scanned: 3, poolsSettled: 3, cyclesSettled: 1, failed: 0,
-      waiting: { tail_open: 1, no_statement: 4, unresolved_contributions: 2, pool_not_closed: 0 },
+      waiting: { tail_open: 1, no_statement: 4, unread_statement: 0, unresolved_contributions: 2, pool_not_closed: 0 },
     });
   });
 

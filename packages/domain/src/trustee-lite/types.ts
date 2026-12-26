@@ -100,6 +100,8 @@ export type TrusteeCrossLinkKind = (typeof TRUSTEE_CROSS_LINK_KINDS)[number];
  */
 export interface TrusteeSignalRow {
   readonly category: TrusteeSignalCategory;
+  /** Story 7.12 — a derived reconciliation row: it ranks below every other DATED row, however old its deadline. Never on the wire. */
+  readonly rankLast?: true;
   /**
    * A stable, category-local identifier for the SOURCE row (e.g. the reconciliation `caseKey`).
    * Distinct from `resourceId`: two categories may point at the same resource (a claim appears in

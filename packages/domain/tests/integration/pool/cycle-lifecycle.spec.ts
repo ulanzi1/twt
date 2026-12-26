@@ -129,7 +129,9 @@ describe.skipIf(!hasDatabase)('Story 7.12 — pools open and close with their al
     for (const poolId of cycle.poolIds) {
       const last = (await streamEvents(client, poolId)).at(-1)!;
       expect(last.type).toBe('pool.closed');
-      expect(last.payload).toEqual({ from_state: 'live', to_state: 'closed', trigger: CLOSE_OF_CYCLE_TRIGGER, actor: 'system' });
+      expect(last.payload).toEqual({
+        from_state: 'live', to_state: 'closed', trigger: CLOSE_OF_CYCLE_TRIGGER, actor: 'system', close_at: CLOSE_AT.toISOString(),
+      });
       expect(last.occurredAt).toEqual(alertClosed.occurredAt);
     }
 

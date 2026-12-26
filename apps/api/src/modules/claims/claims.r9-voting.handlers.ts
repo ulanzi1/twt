@@ -68,7 +68,7 @@ import { DEATH_ALREADY_FINALLY_APPROVED_MESSAGE } from './death-already-finally-
 import { suspicionAppealPendingMessage } from './suspicion-appeal-pending-message.js';
 
 /** Map an R9-voting domain error to its stable HTTP shape. Rethrows ApiErrors + anything unknown as-is. */
-function translateR9Error(err: unknown): never {
+export function translateR9Error(err: unknown): never {
   if (err instanceof claim.R9ClaimNotFoundError) {
     throw new NotFoundError('Claim not found', 'claim.not_found');
   }

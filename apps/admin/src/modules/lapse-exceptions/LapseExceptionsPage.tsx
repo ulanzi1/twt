@@ -71,7 +71,11 @@ export function LapseExceptionsPage({ pariwarId }: { pariwarId: string }): React
           key={openClaim}
           pariwarId={pariwarId}
           claimCaseId={openClaim}
-          onClose={() => setOpenClaim(null)}
+          onClose={() => {
+            // After a decision there is no button to go back to: the heading takes focus, ⛔ the page body.
+            if (returnFocusTo.current === null) headingRef.current?.focus();
+            setOpenClaim(null);
+          }}
           onDecided={(words) => {
             returnFocusTo.current = null;
             setNotice(words);
@@ -185,6 +189,14 @@ function CaseList({
           })}
         </ul>
       )}
+      {query.isRefetchError && !query.isFetchNextPageError ? (
+        <p role="alert" className="text-xs text-status-fail-fg" data-testid={`lapse-${id}-refresh-error`}>
+          {t.listRefreshFailed}{' '}
+          <button type="button" className="underline" onClick={() => void query.refetch()}>
+            {t.listRetry}
+          </button>
+        </p>
+      ) : null}
       {query.isFetchNextPageError ? (
         <p role="alert" className="text-xs text-status-fail-fg">
           {t.moreError}

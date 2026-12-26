@@ -155,6 +155,7 @@ const status = (over: Partial<MemberAppealStatusResponse> = {}): MemberAppealSta
   appeal_exhausted: false,
   closed_no_response: false,
   refusal_reason: null,
+  being_reviewed_again: false,
   ...over,
 })
 const OPEN = status({ claim_state: 'appeal_stage_1', can_initiate: false, appeal_status: 'open', current_stage: '1' })

@@ -366,3 +366,20 @@ describe('<CycleFreezePage> — the disaster window: the pacing preview, what a 
     expect(alert.textContent).not.toContain('cycle_freeze.');
   });
 });
+
+describe('<CycleFreezePage> — Story 6.39c, a lapse guard in words', () => {
+  it('a refused final vote says the approved sentence, ⛔ the server text', async () => {
+    postCycleFreezeDecision.mockRejectedValue(new ApiError(409, 'cycle_freeze.membership_check_needed_to_refuse', 'server words'));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <CycleFreezePage pariwarId={PARIWAR} />
+      </QueryClientProvider>,
+    );
+    const section = await screen.findByRole('region', { name: 'Ready to freeze' });
+    fireEvent.click(within(section).getByRole('button', { name: 'Approve' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The District Admin must record the membership check before this refusal. It shows whether the membership had lapsed before the death.');
+    expect(alert.textContent).not.toContain('server words');
+  });
+});

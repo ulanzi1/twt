@@ -9,7 +9,7 @@
 // of what the domain does.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { CycleFreezePendingResponse } from '@twt/contracts';
@@ -61,7 +61,7 @@ const PARIWAR = '44444444-4444-4444-8444-444444444444';
  * (D3). ⛔ Nothing is fetched here: the disclosure's query is `enabled` only once its button is
  * pressed, so these tests still run without a network and without decrypting anything.
  */
-const setup = (overrides: Partial<PendingCase> = {}, bucket: 'ready_to_freeze' | 'voted_pending_commit' = 'ready_to_freeze') => {
+const setup = (overrides: Partial<PendingCase> = {}, bucket: 'ready_to_freeze' | 'escalated' | 'voted_pending_commit' = 'ready_to_freeze') => {
   const onDecision = vi.fn();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -372,5 +372,18 @@ describe('<PendingCaseCard> — D3, the names disclosure', () => {
     fireEvent.click(screen.getByTestId(`pending-case-name-check-${CASE.claim_case_id}`));
     await screen.findByTestId('name-check-account-1');
     expect(document.querySelectorAll('[aria-label="Nominee name check"]')).toHaveLength(1);
+  });
+});
+
+describe('<PendingCaseCard> — Story 6.39c (DL6), the lapse reason', () => {
+  const codes = () => Array.from(document.querySelectorAll('select option')).map((o) => (o as HTMLOptionElement).value);
+  it('is offered for the final vote, in words; ⛔ on an escalation (S15 says the way round)', () => {
+    setup();
+    expect(codes()).toContain('lapsed_before_death');
+    expect(document.querySelector('option[value="lapsed_before_death"]')!.textContent).toBe('Membership lapsed before the death');
+    cleanup();
+    setup({ current_state: 'verifier_review' }, 'escalated');
+    expect(codes()).not.toContain('lapsed_before_death');
+    expect(codes()).toContain('other');
   });
 });

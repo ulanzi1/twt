@@ -5,6 +5,8 @@ import { claim } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '../../src/http-errors.js';
+import { translateClosureError } from '../../src/modules/claims/claims.correction-closure.handlers.js';
+import { translateR9Error } from '../../src/modules/claims/claims.r9-voting.handlers.js';
 import { translateLapseGuard } from '../../src/modules/claims/membership-check-required-message.js';
 
 const caught = (err: unknown, prefix: Parameters<typeof translateLapseGuard>[1], opts?: Parameters<typeof translateLapseGuard>[2]) => {
@@ -46,5 +48,28 @@ describe('Story 6.39c — translateLapseGuard', () => {
   it('any other error passes through untouched', () => {
     expect(caught(new Error('x'), 'closure')).toBeUndefined();
     expect(caught(new claim.FeePaidAfterDeathNotShownError(ID), 'closure')).toBeUndefined();
+  });
+});
+
+describe('Story 6.39c — the R9 and closure mappers reach the guards', () => {
+  const ID = '11111111-1111-4111-8111-111111111111';
+  const thrown = (map: (e: unknown) => never, err: unknown) => {
+    try {
+      map(err);
+    } catch (e) {
+      return e instanceof ApiError ? [e.statusCode, e.code] : [(e as Error).name];
+    }
+    return undefined;
+  };
+
+  it('each refusal that can come from those two acts is a 409 under its own prefix, ⛔ a 500', () => {
+    for (const [err, code] of [
+      [new claim.LapseExceptionUndecidedError(ID), 'lapse_exception_undecided'],
+      [new claim.LapseRecheckPendingError(ID), 'lapse_recheck_pending'],
+      [new claim.RefusalNeedsMembershipCheckError(ID), 'membership_check_needed_to_refuse'],
+    ] as const) {
+      expect(thrown(translateR9Error, err)).toEqual([409, `r9_voting.${code}`]);
+      expect(thrown(translateClosureError, err)).toEqual([409, `closure.${code}`]);
+    }
   });
 });

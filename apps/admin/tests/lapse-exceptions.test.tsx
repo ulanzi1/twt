@@ -195,6 +195,11 @@ describe('one case', () => {
       expect(screen.getByTestId('lapse-case-number-none').textContent, why).toBe(t.number.none[why]);
       expect(t.number.none[why].length, why).toBeGreaterThan(20);
       expect(screen.queryByTestId('lapse-case-number-show')).toBeNull();
+      // All four end with what to do instead (the approved words), and the server would refuse "could not reach".
+      expect(t.number.none[why], why).toMatch(/Ask them another way: in person, by letter or through the helpline\.$/);
+      click('lapse-decision-choice-refused');
+      expect(screen.getByTestId('lapse-contact-asked')).toBeInTheDocument();
+      expect(screen.queryByTestId('lapse-contact-could_not_reach')).toBeNull();
       cleanup();
     }
   });
@@ -273,7 +278,14 @@ describe('the decision (AC6)', () => {
   });
 
   it('each refusal reads as a sentence, ⛔ a code; a stale one reloads the case, the trustee’s own does ⛔ not', async () => {
-    for (const code of Object.keys(t.errors)) {
+    // What the API can answer a trustee with — listed here, so a sentence missing from the table fails. (`missing_display` is answered as `admin.display_name_missing`.)
+    const codes = [
+      ...['not_found', 'invalid_decision', 'not_trustee', 'had_a_part', 'not_waiting', 'check_changed', 'over_90_days', 'refused_before', 'allowed_before', 'family_not_asked', 'id_conflict', 'concurrent', 'no_number', 'number_unavailable'].map((r) => `lapse_exception.${r}`),
+      'appeal.pending_legal_review',
+      'admin.display_name_missing',
+    ];
+    for (const code of codes) {
+      expect(t.errors[code], code).toBeDefined();
       const words = lapseExceptionErrorWords(new ApiError(409, code, 'server'));
       expect(words, code).toBe(t.errors[code]);
       expect(words, code).not.toMatch(/lapse_exception|appeal\.|admin\./);
@@ -302,5 +314,102 @@ describe('the claimant’s number (DL10a)', () => {
     expect(await screen.findByTestId('lapse-case-number-value')).toHaveTextContent('+919876501111');
     expect(requestStepUp).toHaveBeenCalledWith(LAPSE_EXCEPTION_CONTACT_STEP_UP_CONTEXT);
     expect(getLapseCase).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a reload, a closed claim and focus (code review)', () => {
+  const refusedWith = (code: string, status = 409) => new ApiError(status, code, 'x');
+
+  it.each([
+    ['lapse_exception.check_changed', caseOf({ membership_check_id: 'e2000000-0000-4000-8000-000000000002' })],
+    ['lapse_exception.not_waiting', caseOf({ way: null, outcomes: [] })],
+  ] as const)('⭐ %s: the sentence stays when the reload brings a DIFFERENT case', async (code, next) => {
+    getLapseCase.mockResolvedValueOnce(caseOf()).mockResolvedValue(next);
+    decideLapseException.mockRejectedValue(refusedWith(code));
+    await openCase();
+    fillAllowed();
+    click('lapse-submit');
+    await waitFor(() => expect(getLapseCase).toHaveBeenCalledTimes(2));
+    await waitFor(() => (next.outcomes.length === 0 ? expect(screen.queryByTestId('lapse-form')).toBeNull() : expect((screen.getByTestId('lapse-reasons') as HTMLTextAreaElement).value).toBe('')));
+    expect(screen.getByTestId('lapse-act-error').textContent).toBe(t.errors[code]);
+  });
+
+  it('a "could not reach" choice whose radio goes with a reload is dropped, ⛔ sent', async () => {
+    getLapseCase.mockResolvedValueOnce(caseOf()).mockResolvedValue(caseOf({ claimant_number: 'agreement_not_live' }));
+    decideLapseException.mockRejectedValue(refusedWith('lapse_exception.concurrent'));
+    await openCase();
+    click('lapse-decision-choice-refused');
+    type('lapse-reasons', 'why');
+    click('lapse-contact-could_not_reach');
+    click('lapse-not-involved');
+    click('lapse-submit');
+    await waitFor(() => expect(screen.queryByTestId('lapse-contact-could_not_reach')).toBeNull());
+    click('lapse-submit');
+    expect(screen.getByTestId('lapse-form-problem').textContent).toBe(t.form.problems.contact);
+    expect(decideLapseException).toHaveBeenCalledTimes(1);
+  });
+
+  it('a case that 404s on reload is gone from the screen, ⛔ kept as "may be old"', async () => {
+    getLapseCase.mockResolvedValueOnce(caseOf()).mockRejectedValue(refusedWith('lapse_exception.not_found', 404));
+    decideLapseException.mockRejectedValue(refusedWith('lapse_exception.not_waiting'));
+    await openCase();
+    fillAllowed();
+    click('lapse-submit');
+    expect((await screen.findByTestId('lapse-case-load-error')).textContent).toBe(t.errors['lapse_exception.not_found']);
+    expect(screen.queryByTestId('lapse-case-member')).toBeNull();
+    expect(screen.queryByTestId('lapse-case-refresh-error')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: new RegExp(t.case.heading) })));
+  });
+
+  it('a decision that CLOSED the claim says so, ⛔ that it goes on to approval', async () => {
+    decideLapseException.mockResolvedValue({ decision: 'allowed', replayed: false, claim_state: 'closed' });
+    await openCase();
+    fillAllowed();
+    click('lapse-submit');
+    await waitFor(() => expect(screen.getByTestId('lapse-exceptions-notice').textContent).toBe(t.notice.closed));
+  });
+
+  it('a list that cannot be reloaded says so, with a way to try again', async () => {
+    decideLapseException.mockResolvedValue({ decision: 'allowed', replayed: false, claim_state: 'reversed' });
+    await openCase();
+    getLapseCases.mockRejectedValue(new ApiError(500, 'internal', 'x'));
+    fillAllowed();
+    click('lapse-submit');
+    expect(await screen.findByTestId('lapse-waiting-refresh-error')).toHaveTextContent(t.listRefreshFailed);
+    getLapseCases.mockResolvedValue({ waiting: [], decided: [], next_cursor: null });
+    fireEvent.click(within(screen.getByTestId('lapse-waiting-refresh-error')).getByRole('button', { name: t.listRetry }));
+    await waitFor(() => expect(screen.queryByTestId('lapse-waiting-refresh-error')).toBeNull());
+  });
+
+  it('after a decision, Close leaves focus on the heading, ⛔ the page body', async () => {
+    decideLapseException.mockResolvedValue({ decision: 'allowed', replayed: false, claim_state: 'reversed' });
+    await openCase();
+    fillAllowed();
+    click('lapse-submit');
+    await waitFor(() => expect(screen.getByTestId('lapse-exceptions-notice').textContent).toBe(t.notice.allowed));
+    screen.getByTestId('lapse-case-close').focus();
+    click('lapse-case-close');
+    await waitFor(() => expect(screen.queryByTestId('lapse-case')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('the revealed number takes focus, so it is read out', async () => {
+    getLapseClaimantNumber.mockResolvedValue({ number: '+919876501111' });
+    await openCase();
+    click('lapse-case-number-show');
+    const shown = await screen.findByTestId('lapse-case-number-value');
+    await waitFor(() => expect(document.activeElement).toBe(shown));
+  });
+
+  it('Cancel on the step-up drops the held decision: nothing more is sent, and the form can be sent again', async () => {
+    decideLapseException.mockRejectedValue(stepUpRequired());
+    await openCase();
+    fillAllowed();
+    click('lapse-submit');
+    const panel = await screen.findByTestId('lapse-step-up');
+    fireEvent.click(within(panel).getByRole('button', { name: /cancel/i }));
+    expect(screen.queryByTestId('lapse-step-up')).toBeNull();
+    expect(screen.getByTestId('lapse-submit')).not.toBeDisabled();
+    expect(decideLapseException).toHaveBeenCalledTimes(1);
   });
 });

@@ -100,6 +100,25 @@ export async function isLapseRecheckPending(db: Db, pariwarId: PariwarId, claimC
   return result.rows?.[0]?.pending === true;
 }
 
+/**
+ * ⭐ `2026-12-26-669` — a trustee sent this claim's check back and the claim stands short of the final vote: the family's card says it is being looked at, ⛔
+ * "Good news" (DL8 marks the appeal `reversed`, but the claim is not approved). It stays so UNTIL the claim is approved (or refused), whatever a trustee has
+ * answered since. The words themselves are asked of the Panel (the `6-41` note, Q4).
+ */
+export async function isSentBackAndUndecided(
+  db: Db,
+  pariwarId: PariwarId,
+  claim: { readonly claimCaseId: ClaimId; readonly currentState: string },
+): Promise<boolean> {
+  if (!(LAPSE_AFTER_APPEAL_STATES as readonly string[]).includes(claim.currentState)) return false;
+  const [row] = await db
+    .select({ id: claimLapseExceptions.exceptionId })
+    .from(claimLapseExceptions)
+    .where(and(eq(claimLapseExceptions.pariwarId, pariwarId), eq(claimLapseExceptions.claimCaseId, claim.claimCaseId), eq(claimLapseExceptions.decision, 'check_again')))
+    .limit(1);
+  return row !== undefined;
+}
+
 /** S17 — the final vote may not refuse a claim for the lapse while the check is one a trustee sent back. @throws LapseRecheckPendingError */
 export async function assertNoLapseRecheckPending(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<void> {
   if (await isLapseRecheckPending(db, pariwarId, claimCaseId)) throw new LapseRecheckPendingError(claimCaseId);

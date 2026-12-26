@@ -20,7 +20,7 @@ import {
   type LapseExceptionResponse,
   type ReadableErasable,
 } from '@twt/contracts';
-import { claim, ids, kyc, member as memberDomain } from '@twt/domain';
+import { claim, cycleCalendar, ids, kyc, member as memberDomain } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -78,18 +78,21 @@ export function translateLapseExceptionError(err: unknown): never {
 const auditReason = (err: unknown): string => {
   if (err instanceof claim.LapseExceptionRefusedError) return err.reason;
   if (err instanceof AdminDisplayNameMissingError) return 'missing_display';
-  if (err instanceof ServiceUnavailableError) return 'appeal_flow_not_live';
+  if (err instanceof ServiceUnavailableError) return err.code === 'lapse_exception.number_unavailable' ? 'number_unavailable' : 'appeal_flow_not_live';
   return err instanceof Error ? err.name : 'unknown';
 };
 
 // A page's position: the database's own timestamp text and an id. Checked before it reaches a cast, so a hand-made one is a 400 and never a 500.
-const CURSOR_AT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:\d{2})?$/;
+// The offset stops at ±15:59, the most the database takes.
+const CURSOR_AT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-](0\d|1[0-5])(:[0-5]\d)?$/;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const encodeCursor = (c: claim.LapseListCursor | null): string | null => (c === null ? null : Buffer.from(`${c.at}|${c.id}`, 'utf-8').toString('base64url'));
 function decodeCursor(raw: string | undefined): claim.LapseListCursor | null {
   if (raw === undefined) return null;
   const [at = '', id = '', ...rest] = Buffer.from(raw, 'base64url').toString('utf-8').split('|');
-  if (rest.length > 0 || !CURSOR_AT.test(at) || Number.isNaN(Date.parse(at.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'))) || !UUID.test(id)) {
+  // `Date.parse` rolls 30 February into March, and the database refuses it: the calendar day is checked on its own.
+  const realDay = cycleCalendar.isRealCalendarDate(at.slice(0, 10)) && !at.startsWith('0000');
+  if (rest.length > 0 || !CURSOR_AT.test(at) || !realDay || Number.isNaN(Date.parse(at.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'))) || !UUID.test(id)) {
     throw new BadRequestError('Not a position in this list', 'lapse_exception.invalid_cursor');
   }
   return { at, id };
@@ -283,8 +286,17 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
           actorDisplay,
         });
         await assertAppealFlowLive(readTx, pariwarId);
-        // "I could not reach them" is believed only when there was a number to try. ⛔ A number that cannot be read counts as none (fail-closed for the family).
-        const contactNumberAvailable = b.family_contact === 'could_not_reach' ? (await readClaimantNumber(request, claimCaseId).catch(() => null)) !== null : false;
+        // "I could not reach them" is believed only when there was a number to try. A number that cannot be READ is ⛔ "none": nothing is recorded, and the
+        // trustee is told to try again, ⛔ that they did not ask.
+        let contactNumberAvailable = false;
+        if (b.family_contact === 'could_not_reach') {
+          try {
+            contactNumberAvailable = (await readClaimantNumber(request, claimCaseId)) !== null;
+          } catch (err) {
+            request.log.warn({ claimCaseId, err: err instanceof Error ? err.name : 'unknown' }, 'lapse-exception: the claimant’s number could not be read');
+            throw new ServiceUnavailableError('The number could not be read just now — try again in a minute', 'lapse_exception.number_unavailable');
+          }
+        }
         // The KMS work, ⛔ under a lock.
         const [reasonsCiphertext, proofCiphertext, appealRationaleCiphertext] = [
           await encryptLapseExceptionText(reasons, pariwarId, enc),

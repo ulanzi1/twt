@@ -284,6 +284,7 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
     current_stage: null,
     appeal_exhausted: false,
     closed_no_response: false,
+    being_reviewed_again: false,
     refusal_reason: 'not_a_member_when_died',
   };
   // ⭐ Story 6.39b (`-535` item 7 / `-536` AMEND `-474` item 4's "ONE closed value") — the leg rewritten, and renamed: TWO closed
@@ -317,6 +318,13 @@ describe('Story 6.39 — the two member-read fields the Panel\'s ruling adds', (
     delete without['appeal_via_helpline'];
     expect(MemberAppealStatusResponse.safeParse(without).success).toBe(false);
     expect(MemberAppealStatusResponse.safeParse({ ...appeal, appeal_until: '2026-12-31' }).success).toBe(false);
+  });
+
+  it('`-669` — `being_reviewed_again` is a REQUIRED boolean', () => {
+    const without: Record<string, unknown> = { ...appeal };
+    delete without['being_reviewed_again'];
+    expect(MemberAppealStatusResponse.safeParse(without).success).toBe(false);
+    expect(MemberAppealStatusResponse.safeParse({ ...appeal, being_reviewed_again: 'check_again' }).success).toBe(false);
   });
 
   it('AC17 — `identity_check_waiting` is a REQUIRED boolean — ⛔ the gate\'s reason', () => {

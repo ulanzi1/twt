@@ -49,6 +49,13 @@ export function LapseCase({ pariwarId, claimCaseId, onClose, onDecided }: { pari
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), []);
   const c = query.data;
+  // Held HERE, above the keyed form: the reload a refusal causes must not take its own sentence with it.
+  const [actError, setActError] = useState<string | null>(null);
+  // A case that stopped waiting while it was open answers 404: what is on screen is gone, ⛔ "may be old".
+  const gone = query.error instanceof ApiError && query.error.status === 404;
+  useEffect(() => {
+    if (gone) headingRef.current?.focus();
+  }, [gone]);
   return (
     <section className="flex flex-col gap-3 rounded border p-4" aria-labelledby="lapse-case-heading" data-testid="lapse-case">
       <div className="flex items-baseline justify-between gap-2">
@@ -60,7 +67,7 @@ export function LapseCase({ pariwarId, claimCaseId, onClose, onDecided }: { pari
         </button>
       </div>
       <p className="text-xs opacity-70">{t.case.audited}</p>
-      {c === undefined ? (
+      {c === undefined || gone ? (
         query.isError ? (
           <p role="alert" data-testid="lapse-case-load-error">
             {query.error instanceof ApiError && query.error.status < 500 ? lapseExceptionErrorWords(query.error) : t.case.loadError}
@@ -80,10 +87,15 @@ export function LapseCase({ pariwarId, claimCaseId, onClose, onDecided }: { pari
           ) : null}
           <CaseFacts c={c} />
           {/* The form is keyed by the check it answers: a reloaded case with another check starts a FRESH form, with a fresh id. */}
-          <CaseActs key={`${c.membership_check_id ?? '-'}|${c.outcomes.join(',')}`} pariwarId={pariwarId} c={c} stale={query.isFetching || query.isRefetchError} onDecided={onDecided} />
+          <CaseActs key={`${c.membership_check_id ?? '-'}|${c.outcomes.join(',')}`} pariwarId={pariwarId} c={c} stale={query.isFetching || query.isRefetchError} onDecided={onDecided} onError={setActError} />
           <CaseDecisions c={c} />
         </>
       )}
+      {actError !== null ? (
+        <p role="alert" className="text-sm text-status-fail-fg" data-testid="lapse-act-error">
+          {actError}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -170,7 +182,7 @@ function CaseDecisions({ c }: { c: LapseExceptionCaseResponse }): ReactElement |
 }
 
 /** The claimant's number and the form — together, because ONE step-up hold is open at a time. */
-function CaseActs({ pariwarId, c, stale, onDecided }: { pariwarId: string; c: LapseExceptionCaseResponse; stale: boolean; onDecided: (words: string) => void }): ReactElement | null {
+function CaseActs({ pariwarId, c, stale, onDecided, onError }: { pariwarId: string; c: LapseExceptionCaseResponse; stale: boolean; onDecided: (words: string) => void; onError: (words: string | null) => void }): ReactElement | null {
   const decide = useDecideLapseException(pariwarId, c.claim_case_id);
   const reveal = useLapseClaimantNumber(pariwarId, c.claim_case_id);
   const [exceptionId] = useState(newUuid);
@@ -178,14 +190,20 @@ function CaseActs({ pariwarId, c, stale, onDecided }: { pariwarId: string; c: La
   const [reasonCode, setReasonCode] = useState<LapseExceptionReasonCode | null>(null);
   const [reasons, setReasons] = useState('');
   const [proof, setProof] = useState('');
-  const [contact, setContact] = useState<LapseExceptionFamilyContact | null>(null);
+  const [chosenContact, setContact] = useState<LapseExceptionFamilyContact | null>(null);
+  // A reload can take "could not reach" off the page (no number any more): a choice with no radio is no choice.
+  const contact = chosenContact === 'could_not_reach' && c.claimant_number !== 'available' ? null : chosenContact;
   const [notInvolved, setNotInvolved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [actError, setActError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingWrite<'decide' | 'number'>>(null);
   const holds = useRef(0);
   // Bumped by every edit: a 403 that lands AFTER one holds nothing (a verify would send a body the trustee has already changed).
   const generation = useRef(0);
+  // The revealed number takes focus, so it is read out and focus is not left on a button that is gone.
+  const numberRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (reveal.data !== undefined) numberRef.current?.focus();
+  }, [reveal.data]);
 
   if (c.outcomes.length === 0) return null;
 
@@ -200,24 +218,26 @@ function CaseActs({ pariwarId, c, stale, onDecided }: { pariwarId: string; c: La
   };
 
   const showNumber = (): void => {
-    setActError(null);
+    onError(null);
     reveal.mutate(undefined, {
       onSuccess: () => setPending(null),
       onError: (err) => {
         if (needsStepUp(err)) return hold('number', t.number.held, showNumber);
         setPending(null);
-        setActError(lapseExceptionErrorWords(err));
+        onError(lapseExceptionErrorWords(err));
       },
     });
   };
 
   const send = (body: LapseExceptionRequest): void => {
     const at = generation.current;
-    setActError(null);
+    onError(null);
     decide.mutate(body, {
       onSuccess: (done) => {
         setPending(null);
-        onDecided(done.replayed ? t.notice.replayed : t.notice[done.decision]);
+        // A death already paid closes the claim instead of sending it on (DL8).
+        const closed = done.claim_state === 'closed' && done.decision !== 'refused';
+        onDecided(done.replayed ? t.notice.replayed : closed ? t.notice.closed : t.notice[done.decision]);
       },
       onError: (err) => {
         if (needsStepUp(err)) {
@@ -225,7 +245,7 @@ function CaseActs({ pariwarId, c, stale, onDecided }: { pariwarId: string; c: La
           return;
         }
         setPending(null);
-        setActError(lapseExceptionErrorWords(err));
+        onError(lapseExceptionErrorWords(err));
       },
     });
   };
@@ -268,7 +288,7 @@ function CaseActs({ pariwarId, c, stale, onDecided }: { pariwarId: string; c: La
     <div className="flex flex-col gap-3">
       <div className="text-sm" data-testid="lapse-case-number">
         {reveal.data !== undefined ? (
-          <p data-testid="lapse-case-number-value">
+          <p ref={numberRef} tabIndex={-1} data-testid="lapse-case-number-value">
             {t.number.label}: <a className="underline" href={`tel:${reveal.data.number}`}>{reveal.data.number}</a>
           </p>
         ) : c.claimant_number === 'available' ? (
@@ -365,7 +385,7 @@ function CaseActs({ pariwarId, c, stale, onDecided }: { pariwarId: string; c: La
         {final ? (
           <fieldset className="flex flex-col gap-1 text-sm" disabled={busy} aria-describedby="lapse-contact-hint">
             <legend className="font-medium">{t.form.contactLegend}</legend>
-            {LAPSE_EXCEPTION_FAMILY_CONTACTS.map((f) => (
+            {LAPSE_EXCEPTION_FAMILY_CONTACTS.filter((f) => f !== 'could_not_reach' || c.claimant_number === 'available').map((f) => (
               <label key={f} className="flex items-start gap-2">
                 <input
                   type="radio"
@@ -403,11 +423,6 @@ function CaseActs({ pariwarId, c, stale, onDecided }: { pariwarId: string; c: La
         {problem !== null ? (
           <p role="alert" className="text-sm text-status-fail-fg" data-testid="lapse-form-problem">
             {problem}
-          </p>
-        ) : null}
-        {actError !== null ? (
-          <p role="alert" className="text-sm text-status-fail-fg" data-testid="lapse-act-error">
-            {actError}
           </p>
         ) : null}
         <button

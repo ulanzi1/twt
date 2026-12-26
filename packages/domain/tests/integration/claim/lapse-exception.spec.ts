@@ -28,6 +28,7 @@ import {
   commitCycleFreeze,
   decideEscalatedClosure,
   decideLapseException,
+  isSentBackAndUndecided,
   escalateClaim,
   escalateStaffCase,
   finalizeR9Outcome,
@@ -888,6 +889,22 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
       await finalize(sentBack);
       expect(await state(sentBack)).toBe('denied');
     });
+  });
+
+  it('`-669` — a sent-back claim is "being looked at" short of the final vote, whatever a trustee answers since; ⛔ once voted; ⛔ a claim never sent back', async () => {
+    const at = await office();
+    const c = await appealed('lapsed_within_90_days', { at });
+    const other = await spent('lapsed_within_90_days', { at });
+    const looked = (claim: Ctx, currentState: string) => isSentBackAndUndecided(claim.tx, claim.pid, { claimCaseId: claim.cid, currentState });
+    await decide(c, 'check_again');
+    for (const s of ['reversed', 'verifier_approved', 'state_trustee_freeze']) expect(await looked(c, s), s).toBe(true);
+    for (const s of ['state_trustee_approved', 'approved', 'denied', 'closed']) expect(await looked(c, s), s).toBe(false);
+    await check(c, 'lapsed_within_90_days');
+    await decide(c, 'allowed');
+    expect(await looked(c, await state(c)), 'allowed, not yet voted').toBe(true);
+    await vote(c);
+    expect(await looked(c, await state(c))).toBe(false);
+    expect(await looked(other, 'reversed'), 'a won appeal that was never sent back').toBe(false);
   });
 
   // ── AC10 — the lists ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────

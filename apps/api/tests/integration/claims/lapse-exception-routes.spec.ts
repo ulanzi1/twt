@@ -159,7 +159,9 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exc
     await clearLegalReview(w);
     const stage1 = await h.post(reviewer, `${h.claimUrl(w)}/appeal/stage1`, { decision: 'advance', rationale: 'on the merits' });
     expect([stage1.statusCode, errCode(stage1)], stage1.body).toEqual([409, 'appeal.trustee_decides']);
-    expect((await h.get(pa, `/api/v1/p/${w.pariwarId}/admin/trustee-lite`)).body).not.toContain(w.claimCaseId);
+    const lite = await h.get(pa, `/api/v1/p/${w.pariwarId}/admin/trustee-lite`);
+    expect(lite.statusCode, lite.body).toBe(200);
+    expect(lite.body).not.toContain(w.claimCaseId);
 
     // AC10 — the trustee's list names nobody; opening the case does, and leaves one line without the reason code or a date.
     const waiting = await list(trustee, w, 'waiting');
@@ -169,6 +171,12 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exc
       way: 'appeal', viewer_had_a_part: false, appeal_flow_live: true, outcomes: ['allowed', 'refused', 'check_again'], date_of_death: deathDate(), lapsed_on: lapsedOn(30), days_from_lapse_to_death: 30,
       claimant_name: { state: 'readable', value: NAMES[0] }, claimant_number: 'nominee_not_cleared', counted_decision: null, decisions: [],
     });
+
+    // AC10 — opening the case left ONE audit line: ids, ⛔ a reason code, ⛔ a name, ⛔ a date.
+    const reads = h.audits('admin_claim.lapse_exception_read', w);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]!.context).toMatchObject({ claim_case_id: w.claimCaseId, way: 'appeal', decisions: [] });
+    for (const secret of [NAMES[0]!, deathDate(), lapsedOn(30), 'reason_code']) expect(JSON.stringify(reads)).not.toContain(secret);
 
     // AC6 — ⛔ without a step-up; then the decision; a repeat answers with the first result and writes nothing.
     const body = await bodyOf(trustee, w, 'allowed');
@@ -192,7 +200,7 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exc
     const voted = await vote(pa, w, { action: 'approve' });
     expect(voted.statusCode, voted.body).toBe(201);
     expect(await commit(pa, w)).toContain(w.claimCaseId);
-    expect(await family(w)).toMatchObject({ appeal_status: 'reversed', refusal_reason: null });
+    expect(await family(w)).toMatchObject({ appeal_status: 'reversed', refusal_reason: null, being_reviewed_again: false });
 
     // N — ⛔ a reason, a reason code, a proof, a name, a number or a date in any event, audit line or stored row.
     const events = (await h.td.pool.query<{ p: string }>('SELECT payload::text AS p FROM events_log WHERE stream_id = $1', [w.claimCaseId])).rows.map((r) => r.p).join('\n');
@@ -240,6 +248,8 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exc
     const back = await decide(trustee, w, 'check_again');
     expect(back.statusCode, back.body).toBe(201);
     expect(back.json()).toMatchObject({ claim_state: 'reversed' });
+    // `-669` — the appeal reads `reversed`, but nothing is decided: the card is told so.
+    expect(await family(w)).toMatchObject({ appeal_status: 'reversed', being_reviewed_again: true });
 
     const queued = async () =>
       ((await h.get(da, `/api/v1/p/${w.pariwarId}/admin/claims/under-correction`)).json() as { items: Json[] }).items.find((i) => i.claim_case_id === w.claimCaseId);
@@ -248,6 +258,8 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exc
     expect(errOf(await vote(pa, w, lapse))).toMatchObject({ code: 'cycle_freeze.lapse_recheck_pending', message: 'A trustee asked for a new membership check. The District Admin must record it first.' });
     expect((await recordCheck(da, w)).statusCode).toBe(201);
     expect(await queued()).toBeUndefined();
+    // `-669` — the new check does not bring "Good news" back: the claim is still ⛔ approved.
+    expect(await family(w)).toMatchObject({ being_reviewed_again: true });
     expect(errOf(await vote(pa, w, lapse))).toMatchObject({
       code: 'cycle_freeze.lapse_exception_undecided',
       message: 'This family has already used its appeal. A trustee must first decide whether to make an exception.',
@@ -257,7 +269,22 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exc
     expect((await decide(trustee, w, 'refused')).statusCode).toBe(201);
     expect((await vote(pa, w, lapse)).statusCode).toBe(201);
     // AC9, `-656` item 14 — refused AGAIN after a won appeal: the reason goes with it, and the card shows the final-no words.
-    expect(await family(w)).toMatchObject({ claim_state: 'denied', appeal_status: 'reversed', can_initiate: false, refusal_reason: 'membership_had_lapsed_within_90' });
+    expect(await family(w)).toMatchObject({ claim_state: 'denied', appeal_status: 'reversed', can_initiate: false, refusal_reason: 'membership_had_lapsed_within_90', being_reviewed_again: false });
+    // A real position: two decisions, one at a time, and the server's own `next_cursor` sent back.
+    const first = await list(trustee, w, 'decided', '&limit=1');
+    expect(first.next_cursor).not.toBeNull();
+    const second = await list(trustee, w, 'decided', `&limit=1&cursor=${first.next_cursor}`);
+    expect([first.decided![0]!.decision, second.decided![0]!.decision].sort()).toEqual(['check_again', 'refused']);
+  });
+
+  it('S15 — an ESCALATION resolved with a general reason on a lapsed claim is told the way round, under its own code', async () => {
+    const w = await lapsedWorld(30);
+    const { da, pa } = await people(w);
+    expect((await recordCheck(da, w)).statusCode).toBe(201);
+    const escalated = await h.post(da, `${h.claimUrl(w)}/verifier-decision`, { outcome: 'escalated', reason_code: 'r9_routed_to_voting', rationale: 'For the trustees.' });
+    expect(escalated.statusCode, escalated.body).toBe(201);
+    const res = await vote(pa, w, { action: 'resolve_escalation', escalation_outcome: 'denied', reason_code: 'other', rationale: 'Refused.' });
+    expect([res.statusCode, errCode(res)], res.body).toEqual([409, 'cycle_freeze.lapse_reason_required_escalation']);
   });
 
   it('over 90 days: no exception is offered or accepted; a refusal is final, and the family reads the other line', async () => {
@@ -328,6 +355,28 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exc
       expect(JSON.stringify(h.audits('admin_claim.lapse_exception_contact_read', w))).not.toContain('9876501111');
       // With a number to try, "I could not reach them" is a true answer — for a refusal, ⛔ for an exception.
       await h.stepUp(trustee, LAPSE_EXCEPTION_STEP_UP_CONTEXT);
+      // A number that cannot be READ is ⛔ "no number": nothing is recorded, and the trustee is told to try again.
+      const stored = (
+        await h.td.pool.query<{ version_id: string; mobile_ciphertext: string }>(
+          'SELECT version_id, mobile_ciphertext FROM member_nominee_versions WHERE member_id = $1 AND mobile_ciphertext IS NOT NULL',
+          [w.memberId],
+        )
+      ).rows;
+      const rewrite = async (value: (r: (typeof stored)[number]) => string) => {
+        const c = await h.td.pool.connect();
+        try {
+          await c.query(`SET session_replication_role = 'replica'`);
+          for (const r of stored) await c.query('UPDATE member_nominee_versions SET mobile_ciphertext = $2 WHERE version_id = $1', [r.version_id, value(r)]);
+        } finally {
+          await c.query(`SET session_replication_role = 'origin'`); // ⛔ a pooled connection with triggers off
+          c.release();
+        }
+      };
+      await rewrite(() => 'not-an-envelope');
+      const unreadable = await decide(trustee, w, 'refused', { family_contact: 'could_not_reach' });
+      expect([unreadable.statusCode, errCode(unreadable)], unreadable.body).toEqual([503, 'lapse_exception.number_unavailable']);
+      expect(h.audits('admin_claim.lapse_exception_rejected', w).map((e) => (e.context as Json).reason)).toContain('number_unavailable');
+      await rewrite((r) => r.mobile_ciphertext);
       expect(errCode(await decide(trustee, w, 'allowed', { family_contact: 'could_not_reach' }))).toBe('lapse_exception.family_not_asked');
       expect((await decide(trustee, w, 'refused', { family_contact: 'could_not_reach' })).statusCode).toBe(201);
     } finally {
@@ -355,9 +404,12 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exc
       for (const res of [await h.get(a, listUrl), await h.get(a, caseUrl(w)), await h.post(a, caseUrl(w), body)]) expect([res.statusCode, errCode(res)], res.body).toEqual([403, 'authz.forbidden']);
     }
     // A stranger, by this Pariwar's path and by their own naming this claim.
-    for (const url of [caseUrl(w), `/api/v1/p/${elsewhere.pariwarId}/admin/claims/${w.claimCaseId}/lapse-exception`]) {
+    for (const [url, status, code] of [
+      [caseUrl(w), 404, 'pariwar.not_found'],
+      [`/api/v1/p/${elsewhere.pariwarId}/admin/claims/${w.claimCaseId}/lapse-exception`, 404, 'lapse_exception.not_found'],
+    ] as const) {
       const res = await h.get(stranger, url);
-      expect(res.statusCode, res.body).toBeGreaterThanOrEqual(403);
+      expect([res.statusCode, errCode(res)], res.body).toEqual([status, code]);
       expect(res.body).not.toContain(NAMES[0]);
     }
   });
@@ -369,7 +421,7 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse and the trustee’s exc
     const none = await h.get(trustee, caseUrl(w));
     expect([none.statusCode, errCode(none)]).toEqual([404, 'lapse_exception.not_found']);
     expect(h.audits('admin_claim.lapse_exception_read', w)).toHaveLength(0);
-    for (const cursor of ['x', Buffer.from('2026-13-45 99:00:00+00|not-a-uuid').toString('base64url'), Buffer.from(`2026-99-99 10:00:00+00|${randomUUID()}`).toString('base64url')]) {
+    for (const cursor of ['x', Buffer.from('2026-13-45 99:00:00+00|not-a-uuid').toString('base64url'), Buffer.from(`2026-99-99 10:00:00+00|${randomUUID()}`).toString('base64url'), Buffer.from(`2026-02-30 10:00:00+00|${randomUUID()}`).toString('base64url'), Buffer.from(`2026-01-01 10:00:00+20|${randomUUID()}`).toString('base64url')]) {
       const res = await h.get(trustee, `/api/v1/p/${w.pariwarId}/admin/claims/lapse-exceptions?list=decided&cursor=${cursor}`);
       expect([res.statusCode, errCode(res)], res.body).toEqual([400, 'lapse_exception.invalid_cursor']);
     }

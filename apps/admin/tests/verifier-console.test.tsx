@@ -208,6 +208,8 @@ describe('<VerificationConsoleShell> — anatomy + read-only + decision slot (AC
 describe('<SignalsPanel> — six sections, four-state vocabulary, tri-state concealment', () => {
   it('renders all six sections and embeds the 6.5 <VerifierReviewPanel> for (b)', () => {
     render(<SignalsPanel packet={PRESENT_PACKET} />);
+    // ⭐ Story 6.39c (S12) — the validity panel is worked out for today, and says so.
+    expect(screen.getByTestId('validity-today-note').textContent).toBe("This shows the member's standing today, not on the day of death. For a claim, see the membership check.");
     for (const id of ['section-identity', 'section-concealment', 'section-documents', 'section-peer-mesh', 'section-ground-inspection', 'section-prior-comments', 'section-precedents', 'section-shepherd']) {
       expect(screen.getByTestId(id)).toBeInTheDocument();
     }

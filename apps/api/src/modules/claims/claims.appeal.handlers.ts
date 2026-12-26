@@ -411,6 +411,7 @@ export function createAppealHandlers(deps: AppDeps) {
                   ? ('membership_had_lapsed_within_90' as const)
                   : ('membership_had_lapsed' as const)
                 : null;
+        const beingReviewedAgain = await claim.isSentBackAndUndecided(tx.tx, pariwarId, claimRow);
         ok = true;
         void reply.status(200);
         return {
@@ -423,6 +424,7 @@ export function createAppealHandlers(deps: AppDeps) {
           appeal_exhausted: journey?.status === 'upheld_final',
           closed_no_response: closedNoResponse,
           refusal_reason: refusalReason,
+          being_reviewed_again: beingReviewedAgain,
         };
       } finally {
         await closeScopeTx(tx, ok);

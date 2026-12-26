@@ -9,6 +9,9 @@ export const lapseExceptionsEn = {
   missingPariwar: 'Missing Pariwar in route — cannot load the page.',
   loading: 'Loading…',
   loadError: 'The list could not be loaded. Reload the page.',
+  // Drafted by the code review; ⛔ yet approved by BigDev word for word.
+  listRefreshFailed: 'This list could not be reloaded, so what is shown may be old.',
+  listRetry: 'Reload the list',
   noAccess: 'Only a Trustee Panel member of this Pariwar can open this page.',
   more: 'Show more',
   loadingMore: 'Loading more…',
@@ -78,7 +81,7 @@ export const lapseExceptionsEn = {
       no_record: 'There is no number for the claimant on this claim. Ask them another way: in person, by letter or through the helpline.',
       agreement_not_live: 'The family’s agreement to be contacted is not in force. Ask them another way: in person, by letter or through the helpline.',
       nominee_not_cleared: 'The claimant is a nominee, and nominees cannot be phoned yet. Ask them another way: in person, by letter or through the helpline.',
-      nominee_withheld: 'This nominee was found to have taken part in a fraud, or staff must still say whether they are that person. Do not call them.',
+      nominee_withheld: 'This nominee was found to have taken part in a fraud, or staff must still say whether they are that person. Do not call them. Ask them another way: in person, by letter or through the helpline.',
     },
   },
   form: {
@@ -126,6 +129,8 @@ export const lapseExceptionsEn = {
     refused: 'The refusal is recorded.',
     check_again: 'The membership check is sent back to the District Admin.',
     replayed: 'This decision was already recorded.',
+    // Drafted by the code review; ⛔ yet approved by BigDev word for word.
+    closed: 'The decision is recorded. The claim is closed, because this death was already paid.',
   },
   errors: {
     'lapse_exception.not_found': 'There is no case for a trustee on this claim now.',

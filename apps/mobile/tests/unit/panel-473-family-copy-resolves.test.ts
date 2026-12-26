@@ -35,6 +35,7 @@ describe('Story 6.39 — the family is told (`-473` Q3 B, Q4 B)', () => {
         current_stage: null,
         appeal_exhausted: false,
         closed_no_response: false,
+        being_reviewed_again: false,
         refusal_reason: 'not_a_member_when_died',
       })
       expect(view.eligibleKey).toBe(REFUSED_NOT_MEMBER_KEY)

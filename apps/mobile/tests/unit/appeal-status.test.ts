@@ -21,6 +21,7 @@ const base: MemberAppealStatus = {
   appeal_exhausted: false,
   closed_no_response: false,
   refusal_reason: null,
+  being_reviewed_again: false,
 }
 
 describe('deriveAppealView (AC7)', () => {
@@ -101,6 +102,15 @@ describe('deriveAppealView (AC7)', () => {
     const v = deriveAppealView({ ...base, claim_state: 'reversed', appeal_status: 'reversed' })
     expect(v.showReversed).toBe(true)
     expect(v.showExhausted).toBe(false)
+  })
+
+  it('⭐ `-669` — a lapse check sent back reads as being looked at, ⛔ "Good news": the appeal says `reversed` but nothing is decided', () => {
+    for (const claim_state of ['reversed', 'verifier_approved', 'state_trustee_freeze']) {
+      const v = deriveAppealView({ ...base, claim_state, appeal_status: 'reversed', current_stage: '1', being_reviewed_again: true })
+      expect([v.showReversed, v.statusKey, v.showExhausted, v.showFileAffordance], claim_state).toEqual([false, 'appeal.status_stage1', false, false])
+    }
+    // A closed claim still shows nothing.
+    expect(deriveAppealView({ ...base, claim_state: 'closed', appeal_status: 'closed', being_reviewed_again: true }).statusKey).toBeNull()
   })
 
   it('a Stage-3 uphold shows the exhausted view + the external-remedy disclosure (AC4/AC7)', () => {

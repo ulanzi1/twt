@@ -662,6 +662,12 @@ describe('<CorrectionQueueRoute> — a trustee sent the membership check back (S
     expect(screen.queryByTestId('queue-lapse-recheck-line')).toBeNull();
     expect(screen.queryByTestId('queue-short-reference')).not.toBeNull(); // non-vacuity: an ordinary row HAS the chase
   });
+
+  it('a row listed ONLY for a fresh name check after a finding (6.22c) has nothing to chase either', async () => {
+    setup([{ ...ITEM, returned_at: null, returned_by_actor_display: null, return_note: null, sent_back_by_check: false, recheck_after_finding: true }]);
+    expect(await screen.findByTestId('queue-badge-recheck-after-finding')).toBeInTheDocument();
+    expect(screen.queryByTestId('queue-short-reference')).toBeNull();
+  });
 });
 
 describe('<CorrectionQueueRoute> — the late-warning row (Story 6.23b, AC10)', () => {

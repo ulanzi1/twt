@@ -31,6 +31,7 @@ const view = deriveAppealView({
   current_stage: null,
   appeal_exhausted: false,
   closed_no_response: false,
+  being_reviewed_again: false,
   refusal_reason: 'not_through_joining_wait',
 })
 

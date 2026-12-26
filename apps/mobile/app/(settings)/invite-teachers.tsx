@@ -9,7 +9,8 @@
 //   · `canInvite: true` ⇒ the screen. ONLY then is `<InviteChannels/>` mounted — its hook is what asks for the member's link;
 //   · `false` ⇒ nothing, and back to Home WITHOUT words (they are ⛔ told why — the ruling's accepted cost), from the FOCUS effect: a copy of
 //     this screen underneath another would pop the wrong one. ⛔ `'/'` — it resolves to `(claim)/index`;
-//   · ⛔ answer yet ⇒ the spinner; failed with ⛔ answer ⇒ the line and "Try again".
+//   · ⛔ answer yet ⇒ the spinner; failed with ⛔ answer ⇒ the line and "Try again", which stay through EVERY re-read (the button's, or one
+//     on focus / return to front). The header carries the title only on `true`.
 // Decided on `data`, ⛔ `status`: a re-read that is running or failed keeps the last answer, and the channels are ⛔ remounted.
 
 import { useCallback, useState } from 'react'
@@ -26,23 +27,18 @@ import { useKnownPeopleT } from '../../lib/known-people-i18n'
 export default function InviteTeachersScreen(): React.ReactElement {
   const t = useKnownPeopleT()
   const router = useRouter()
-  const { data, isError, refetch } = useHomePromptsQuery()
+  // A re-read of a query with ⛔ data resets TanStack to `pending` (`isError` false), so the failed row also stands on `errorUpdateCount`, which
+  // survives the reset: the row does ⛔ vanish under the member's finger, and its line is remounted (spoken again) on each new failure. Counted
+  // from `openedAt`: the query is Home's too, and a failure from BEFORE this screen opened is ⛔ shown while the screen's own read runs.
+  const { data, isError, errorUpdateCount, isFetching, refetch } = useHomePromptsQuery()
   const canInvite = data?.canInvite
-  // A retry of a read with ⛔ data resets TanStack to `pending`: without this flag the row would vanish under the member's finger. `attempt`
-  // remounts the line, so a second failure is spoken again.
-  const [retrying, setRetrying] = useState(false)
-  const [attempt, setAttempt] = useState(0)
+  const [openedAt] = useState(errorUpdateCount)
+  const failed = isError || errorUpdateCount > openedAt
   useFocusEffect(
     useCallback(() => {
       if (canInvite === false) router.dismissTo('/(tabs)')
     }, [canInvite, router]),
   )
-  const retry = async () => {
-    setRetrying(true)
-    await refetch() // ⛔ rejects: TanStack answers with the state
-    setAttempt((n) => n + 1)
-    setRetrying(false)
-  }
 
   let content: React.ReactElement | null = null
   if (canInvite === true) {
@@ -53,10 +49,10 @@ export default function InviteTeachersScreen(): React.ReactElement {
         <InviteChannels />
       </>
     )
-  } else if (canInvite === undefined && (isError || retrying)) {
+  } else if (canInvite === undefined && failed) {
     content = (
       <>
-        <AnnouncedText key={attempt} testID="invite-load-failed" kind="error" text={t('error.load')} fontSize="$4" />
+        <AnnouncedText key={errorUpdateCount} testID="invite-load-failed" kind="error" text={t('error.load')} fontSize="$4" />
         <Button
           testID="invite-retry"
           height="auto"
@@ -66,10 +62,10 @@ export default function InviteTeachersScreen(): React.ReactElement {
           accessible={true}
           accessibilityRole="button"
           accessibilityLabel={t('retry')}
-          accessibilityState={{ disabled: retrying, busy: retrying }}
-          disabled={retrying}
-          opacity={retrying ? 0.5 : 1}
-          onPress={() => void retry()}
+          accessibilityState={{ disabled: isFetching, busy: isFetching }}
+          disabled={isFetching}
+          opacity={isFetching ? 0.5 : 1}
+          onPress={() => void refetch()}
         >
           <Text shrink={1} text="center">
             {t('retry')}
@@ -78,12 +74,14 @@ export default function InviteTeachersScreen(): React.ReactElement {
       </>
     )
   } else if (canInvite === undefined) {
-    content = <Spinner testID="invite-loading" accessibilityLabel={t('loading')} />
+    // `accessible`: a label on a container that is not an accessibility element is never announced (family 13 (a)).
+    content = <Spinner accessible testID="invite-loading" accessibilityLabel={t('loading')} />
   }
 
   return (
     <ScrollView>
-      <Stack.Screen options={{ title: t('invite.sheet_title') }} />
+      {/* ⛔ The invitation's words for anyone who may not invite. `''`, ⛔ undefined: the header would show the route name. */}
+      <Stack.Screen options={{ title: canInvite === true ? t('invite.sheet_title') : '' }} />
       <YStack gap="$3" px="$6" py="$5">
         {content}
       </YStack>

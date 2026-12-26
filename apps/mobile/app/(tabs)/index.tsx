@@ -134,7 +134,7 @@ export default function YogdaanTab() {
         {/* Story 5.14 — understated entry into the Trust's announcement channels (shown only while a link exists). */}
         <AnnouncementChannelsEntry />
         {/* Story 13.7 (QE4 A, QE11 A) — "Invite a colleague": always there and always quiet (⛔ card, ⛔ badge) for a member who has JOINED;
-            absent until Home's own two reads say so, and while a death report stands. */}
+            absent until Home's own three reads say so, while a death report stands, and for a member the Trust has removed (13.7a). */}
         <InviteTeachersEntry />
         {/* Story 3.11 — understated DPDPA data-export entry (a member right, framed neutrally). */}
         <DataExportEntry />

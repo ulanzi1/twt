@@ -63,7 +63,7 @@ vi.mock('expo-router', async () => {
   const { useEffect, createElement: h } = await import('react')
   const router = { push: mock.push, replace: mock.replace, dismissTo: mock.dismissTo }
   return {
-    Stack: { Screen: ({ options }: { options: { title: string } }) => h('title', null, options.title) },
+    Stack: { Screen: ({ options }: { options: { title: string } }) => h('title', { 'data-title': String(options.title) }, options.title) },
     useRouter: () => router,
     useFocusEffect: (effect: () => void | (() => void)) => {
       useEffect(() => {
@@ -103,7 +103,8 @@ vi.mock('tamagui', async () => {
   return {
     H2: ({ children }: P) => h('h2', null, children),
     Paragraph: box, Text: box, YStack: box,
-    Spinner: ({ testID, accessibilityLabel }: P & { accessibilityLabel?: string }) => h('span', { 'data-testid': testID, 'aria-label': accessibilityLabel }),
+    Spinner: ({ testID, accessible, accessibilityLabel }: P & { accessible?: boolean; accessibilityLabel?: string }) =>
+      h('span', { 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-a11y': String(accessible) }),
     Button: ({ children, onPress, disabled, testID, accessible, accessibilityRole, accessibilityLabel, accessibilityState, ...style }: P & Record<string, unknown>) =>
       h('button', {
         onClick: onPress as () => void, disabled: disabled as boolean, 'data-testid': testID, 'aria-label': accessibilityLabel as string,
@@ -147,6 +148,8 @@ const press = async (id: string) => {
   await tick()
 }
 const preview = () => screen.getByTestId('invite-preview').textContent
+/** The header's title, `undefined` told apart from `''`. */
+const title = () => document.querySelector('title')!.getAttribute('data-title')
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
@@ -175,6 +178,7 @@ afterEach(() => {
 describe('the screen (AC1, AC11)', () => {
   it('heading, one line, the message, then three buttons of EQUAL weight, each a labelled button ≥ 48 dp that wraps', async () => {
     await screenUp()
+    expect(title()).toBe('Invite a colleague')
     expect(document.querySelector('main')!.textContent).toMatch(
       /Invite a colleague.*If you think a colleague would find this useful, you can send them a message\..*Your message \(you can change it before sending\).*I am inviting you.*WhatsApp.*Please share with up to 5 people at a time\..*SMS.*Other apps/s,
     )
@@ -205,6 +209,7 @@ describe('who may ⛔ invite (Story 13.7a, AC6; `2026-12-25-650`)', () => {
     for (const id of ['invite-whatsapp', 'invite-sms', 'invite-other', 'invite-preview', 'invite-waiting']) expect(screen.queryByTestId(id), id).toBeNull()
     expect(screen.queryAllByRole('button')).toEqual([])
     expect(document.querySelector('main')!.textContent).toBe('') // ⛔ a word: they are ⛔ told why
+    expect(title()).toBe('') // nor in the header — `''`, ⛔ undefined (the route name would show)
     expect(mock.announce).not.toHaveBeenCalled()
   }
 
@@ -280,6 +285,8 @@ describe('who may ⛔ invite (Story 13.7a, AC6; `2026-12-25-650`)', () => {
     const answer = hold()
     await screenUp()
     expect(screen.getByTestId('invite-loading')).toHaveAttribute('aria-label', 'Loading…')
+    expect(screen.getByTestId('invite-loading')).toHaveAttribute('data-a11y', 'true') // a label alone is never announced
+    expect(title()).toBe('')
     expect(screen.queryAllByRole('button')).toEqual([])
     expect(mock.link).not.toHaveBeenCalled()
     await answer(MAY)
@@ -318,6 +325,41 @@ describe('who may ⛔ invite (Story 13.7a, AC6; `2026-12-25-650`)', () => {
     await answer(MAY)
     await tick(1)
     expect(screen.queryByTestId('invite-retry')).toBeNull()
+    expect(preview()).toBe(WITH_LINK)
+  })
+
+  it('a failure from BEFORE the screen opened (Home\'s read): the spinner while the screen\'s own read runs, ⛔ the old line', async () => {
+    client.removeQueries({ queryKey: PROMPTS })
+    await client.prefetchQuery({ queryKey: PROMPTS, queryFn: () => Promise.reject(new Error('offline')), retry: false })
+    expect(client.getQueryState(PROMPTS)!.errorUpdateCount).toBe(1)
+    const answer = hold()
+    await screenUp()
+    expect(screen.getByTestId('invite-loading')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(mock.announce).not.toHaveBeenCalled()
+    await answer(MAY)
+    await tick(1)
+    expect(preview()).toBe(WITH_LINK)
+  })
+
+  it.each(['focus', 'foreground'] as const)('failed with ⛔ answer, then a re-read on %s: the line and the SAME button stay while it runs — ⛔ a spinner', async (how) => {
+    client.removeQueries({ queryKey: PROMPTS })
+    mock.prompts.mockRejectedValue(new Error('offline'))
+    await screenUp()
+    await tick(4_000)
+    const button = screen.getByTestId('invite-retry')
+    mock.announce.mockClear()
+    const answer = hold()
+    await act(async () => fire[how]())
+    await tick()
+    expect(client.getQueryState(PROMPTS)!.status).toBe('pending') // TanStack forgot the error…
+    expect(screen.getByTestId('invite-retry')).toBe(button) // …the row did not
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load. Please try again.') // nor the line
+    expect(button).toBeDisabled()
+    expect(screen.queryByTestId('invite-loading')).toBeNull()
+    expect(mock.announce).not.toHaveBeenCalled() // the line stands; it is ⛔ spoken again until a new failure
+    await answer(MAY)
+    await tick(1)
     expect(preview()).toBe(WITH_LINK)
   })
 })

@@ -17489,3 +17489,7 @@ Both were there before Story 7.12, were found by reading, and were not reproduce
 *(2026-12-26, Story 7.12, code review round 2, P10)* Row `7-13-paying-member-after-the-close` also covers the member half of "no deposit
 after the window": telling a member whose payment number matches no statement line. Its scope did not say so until now. The close-of-cycle
 message the story lists as a stop (FR-19) is 14.2-D-6 above, owner BigDev.
+
+*(2026-12-26, Story 7.12, `2026-12-26-652`, third dated line)* **A statement that keeps failing to be read holds its drive, with no way to
+set it aside.** Owner: row `7-14-staff-statement-upload-screen`, whose scope now covers it. Wanted before the first real drive; ⛔ not yet a
+closure criterion of Row 81.

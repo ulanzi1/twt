@@ -17792,3 +17792,12 @@ Baroda, Bank of India, the cooperative bank. No sample shows whether an account 
   `apps/api/tests/integration/drive-target/admin.spec.ts`, the blank-key test's comment] Both say a repeated header arrives as an array. Node 22 joins it
   into one string (`"a, b"`, probed), which is accepted as a key. LOW: an identical repeat still gives the same key. Fix: refuse a key containing a
   comma, and correct the comments. Other modules with their own copy of this check were not searched. ⭐ Trigger: `11b-18`.
+
+## Found while preparing the Panel note on the contribution amount (2026-12-26) — pre-existing, Story 7.5
+
+- **11b.24-N1 — a new Pariwar starts at ₹500, not at the Trust's amount. Owed before the first real Pariwar is provisioned; no owner.**
+  [`apps/api/src/modules/pariwar-provisioning/index.ts` `GENESIS_FIXED_AMOUNT_INR`; migration `0076` writes 500 too] The first amount comes from
+  `POOL_GENESIS_FIXED_AMOUNT_INR`, 500 when unset, and no deployment file in the repository sets it. The Trust's drafts say ₹[[310]], range ₹[[310–400]]
+  (`2026-08-16-124`). Left alone, the first drives would ask each member for ₹500. Correcting it afterwards takes 90 days by the normal route, and the
+  emergency route cannot be used in production yet: the code for administrators is not delivered (deferral R4). Whether staging or production sets the
+  value outside the repository was not checked. ⭐ Trigger: provisioning the first real Pariwar.

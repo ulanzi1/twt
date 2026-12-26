@@ -1,8 +1,8 @@
 # Trustee Panel — should a second person approve a change to the contribution amount?
 
-> **Status: DRAFT, written 2026-12-26, ⛔ NOT SENT** (BigDev reviews it and sends it). It was raised by BigDev while Story 11b.24 was being written; it is ⛔ part of that story, and that story does not wait for it.
+> **Status: READY TO SEND, 2026-12-26, ⛔ NOT SENT** (BigDev reads it and sends it). It was raised by BigDev while Story 11b.24 was being written; it is ⛔ part of that story, and that story does not wait for it.
 > ⭐ **Nothing is live.** The system is not in production.
-> **Before it is sent:** run the commands in E4 again. A result that differs from the one stated is a finding.
+> **Checked:** every command in E4 was run on 2026-12-26 at `7afcfc473`, and each result is as stated. If it is sent on a later day, run them again first.
 
 **§0 gate (applied before writing):** both questions are the Panel's. They decide who may set what every member is asked to pay, and one answer changes your ruling of 16 August 2026. **Split out and ⛔ asked (ours):** how the approval is built, and the staff wording.
 
@@ -39,7 +39,9 @@
 | **What is asked for** | The amount and the date | Also a code to confirm who they are, a written reason, and at least two names |
 | **Does a second person agree?** | No | No |
 
-Drives that are already open keep their old amount in both cases.
+Drives that are already open keep their old amount in both cases. No message goes to anyone when the amount is changed. The app shows a coming change only to a member who has a drive to pay at that time and opens it.
+
+A new Pariwar's **first** amount is not a change, so these questions do not cover it. It comes from a technical setting, which is ₹500 unless we change it. We must set it to the Trust's own amount before the first real Pariwar is opened.
 
 ---
 
@@ -49,12 +51,12 @@ Drives that are already open keep their old amount in both cases.
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Yes, for every change.** One person enters it, a different person approves it. Until then the old amount stays. | No member is ever asked for a new amount that only one person decided. | Every change needs two people to be available. If the second person is away or disagrees, the amount does not change, even in an emergency. |
-| **B** | **Yes, for emergency changes only.** A normal change stays with one person. | Members are protected where there is no warning. A normal change still gives them 90 days' notice. | One person can still set the normal amount alone. Nobody is told when they do, so the 90 days help only if somebody looks at the page. |
+| **A** | **Yes, for every change.** One person enters it, a different person approves it. Until then the old amount stays. | No member is ever asked for a new amount that only one person decided. | Every change needs two people to be available. If the second person is away or disagrees, the amount does not change, even in an emergency. If the amount was to go up, a family whose drive opens during the wait receives less than it would have. |
+| **B** | **Yes, for emergency changes only.** A normal change stays with one person. | Members are protected where there is no warning. A normal change still gives them 90 days' notice. | One person can still set the normal amount alone. No other trustee is told when they do, so the 90 days help only if somebody notices. |
 | **C** | **No approval, but the two names must be other people, and they are told.** The person making an emergency change cannot name themselves. | A trustee whose name is used finds out, and can object. | They find out afterwards. The new amount may already be in use, and they still did not agree to it. |
 | **D** | **Leave it as it is.** | Nothing changes. | One person can raise or lower what every member is asked to pay, starting at once, and the record names people who may not know. |
 
-**Our reading:** **A** — because the amount affects every member, and waiting harms nobody: while an approval is pending, the old amount simply stays and families are helped as usual. If A is too heavy for normal changes, B covers the more serious half.
+**Our reading:** **A** — because the amount affects every member, and the price of waiting is small: until the second person approves, drives go on opening at the old amount, and the second person can approve the same day. If A is too heavy for normal changes, B covers the more serious half.
 
 ### Q2 — If a second person must approve, who may the two people be?
 
@@ -81,21 +83,21 @@ Drives that are already open keep their old amount in both cases.
 
 - **Live today:** nothing. No real member has been asked for any amount.
 - **Blocked:** nothing.
-- **If nothing is decided:** the app goes live as it is, and one person can change the amount alone (option D).
+- **If nothing is decided:** the app goes live as it is, and one person can change the amount alone (option D). For an emergency change this holds only once the app can send its confirming code to administrators. That part is not built yet, so until then no emergency change can be made in the live app.
 
 ---
 
 # How much to trust this note
 
 - **Earlier versions of this question:** in August 2026 a note asked who may attest an emergency change. One option was that they must be different from the person making it; you did not take it. It was raised again the same day, in a second note, and not answered. That second note is why option C is here. Neither note asked whether the named people must agree. The first note said that they are not asked, but as a remark, not as a question.
-- **Corrected in this note:** only the example, before sending: it named a real trustee, and now says "another trustee".
-- **Still uncertain:** (1) the app can prove that two accounts acted, not that two people did, so each trustee must keep their own login; (2) the Trust Deed is a draft that has not been signed, so what it says about the Board shows the intention and is not yet binding; (3) your 25 December ruling lets **one** trustee alone make an exception for a lapsed member's family. Our reading here is stricter on purpose: there a grieving family was waiting, here nobody is.
+- **Corrected in this note, before sending:** (1) it said that waiting for a second approval harms nobody. That was too strong: if the amount is going up, a family whose drive opens meanwhile receives the old, lower amount. We still suggest A. (2) It said nobody is told of a normal change; the app does show it to a member who opens a drive they have to pay. (3) It did not say that the emergency code cannot yet be sent in the live app. (4) The example named a real trustee, and now says "another trustee".
+- **Still uncertain:** (1) the app can prove that two accounts acted, not that two people did, so each trustee must keep their own login; (2) the Trust Deed is a draft that has not been signed, so what it says about the Board shows the intention and is not yet binding; (3) your 25 December ruling lets **one** trustee alone make an exception for a lapsed member's family. Our reading here is stricter on purpose: that exception is about one grieving family that is waiting, and this amount is asked of every member.
 
 ---
 
 # In plain English
 
-The amount each member is asked to give is one of the most important numbers in the Trust. Today one person can change it alone, and in an emergency the change can start at once. The app makes that person write down two names, but it does not ask those people, so the record can look like an agreement that never happened. We suggest that a second person must always approve, and that both people are trustees. The price is that both of you must be available. Until you both agree, the old amount stays, and no family loses anything by the wait.
+The amount each member is asked to give is one of the most important numbers in the Trust. Today one person can change it alone, and in an emergency the change can start at once. The app makes that person write down two names, but it does not ask those people, so the record can look like an agreement that never happened. We suggest that a second person must always approve, and that both people are trustees. The price is that both of you must be available. Until you both agree, drives go on at the old amount. If the amount was going up, a family whose drive opens during the wait receives the old amount instead of the higher one, so the wait should be short.
 
 *If this section and the evidence below ever disagree, the evidence is the record.*
 
@@ -129,7 +131,9 @@ The amount each member is asked to give is one of the most important numbers in 
 - **Who holds the two keys:** the `pariwar_admin` and `trustee_panel` bundles in `packages/domain/src/rbac/roles.ts`; `super_admin` holds every key by derivation.
 - **Normal change:** `postSchedule`, `apps/api/src/modules/pool-fixed-amount/handlers.ts` → `scheduleStandardChange`. One request saves it. The request carries an amount and a date, and no reason.
 - **Emergency change:** `postEmergency` → `assertFixedAmountPanelAuthorized` (every named person holds the key at this Pariwar) → `applyEmergencyOverride` (at least two names, no repeats, a reason). The route also asks for a step-up code, from the person submitting only. Nothing compares that person with the names, and nothing contacts the people named.
-- **Nobody is told:** the notification call after a change (`notification-hook.ts`) only writes a log line today.
+- **No message is sent:** the notification call after a change (`notification-hook.ts`) only writes a log line today. A member with a live drive does see a line on the My Pool card (`packages/domain/src/pool/fixed-amount-transition.ts`, Story 8.15).
+- **The confirming code:** in production the code for administrators is neither sent nor shown (`adminStepUpDelivery` in `apps/api/src/deps.ts` is a stub, deferral R4), so the emergency route cannot be passed there yet.
+- **The first amount of a new Pariwar:** the server setting `POOL_GENESIS_FIXED_AMOUNT_INR`, 500 when unset, written when the Pariwar is created (`apps/api/src/modules/pariwar-provisioning/index.ts`). No deployment file in the repository sets it.
 - **Open drives keep their amount:** each drive copies the amount in force when its cycle was fixed (`getEffectiveFixedAmount`).
 
 ## E4 — Commands to re-verify every claim
@@ -149,4 +153,10 @@ grep -cE '^ +POOL_FIXED_AMOUNT_(SET|EMERGENCY),' packages/domain/src/rbac/roles.
 grep -cE 'attestedByActor *(===|!==)|(===|!==) *(input\.attestedByActor|ctx\.actorId)' packages/domain/src/pool/fixed-amount.ts apps/api/src/modules/pool-fixed-amount/handlers.ts
 # E3 — no reason on a normal change: prints 0
 sed -n '/^export const PoolFixedAmountScheduleRequest/,/strict()/p' packages/contracts/src/pools/fixed-amount.ts | grep -c 'reason'
+# E3 — administrators' code is a stub in every environment: prints 1
+grep -c 'adminStepUpDelivery: createLogStepUpDelivery({ revealForDev: !isProd })' apps/api/src/deps.ts
+# E3 — a new Pariwar's first amount: prints 1
+grep -cF "process.env['POOL_GENESIS_FIXED_AMOUNT_INR'] ?? 500" apps/api/src/modules/pariwar-provisioning/index.ts
+# E3 — the change hook only logs: prints 1
+grep -c 'getLogger().info(' apps/api/src/modules/pool-fixed-amount/notification-hook.ts
 ```

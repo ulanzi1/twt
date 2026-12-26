@@ -17389,9 +17389,11 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
   Pre-existing; since 13.7 the card opens the invite screen, where they still get that message without a link. Owner: BigDev. Trigger: the next change to the
   home cards.
   - *Appended 2026-12-25:* the message no longer says "I am a member" (`-640`'s dated line); it says "here we … help each other". The reach is unchanged, so this stays OPEN.
+  - *Appended 2026-12-26:* **Closed by Story 13.7a** (`2026-12-26-653` item 1, Q1 A) — built on `story/13-7a-removed-member-cannot-invite`, ⛔ landed: card (b) and the invite screen need `canInvite`, which is `false` until the person has joined.
 - **13.7-Q1 (saved, ⛔ asked — BigDev, 2026-12-25)** — may a REMOVED member invite at all? `-584` item 3 does not name inviting; today they keep the message without
   a link. Moot once `termination_access_block` is on. Trigger: BigDev puts it to the Panel, or the flag's flip.
   - *Appended 2026-12-25:* **DISCHARGED** — asked and ruled: `2026-12-25-650`, option A, a removed member cannot invite from the app. The build is row `13-7a-removed-member-cannot-invite`; ⛔ built.
+  - *Appended 2026-12-26:* **BUILT by Story 13.7a** on `story/13-7a-removed-member-cannot-invite`, ⛔ landed: the Home line, card (b) and the invite screen follow the server's one answer, `canInvite`.
 
 ## Deferred from: code review of 13-7-invite-share-sheet-with-v1-caps-fr-87-v1-m-promotion.md (2026-12-25, round 2, full, `b340da8be..63eaad55a`)
 
@@ -17400,6 +17402,7 @@ Under [`-613`](../../.decision-log.md#decision-2026-12-19-613) (author-commit; D
 - **13.7-CR2-W1** — home card (b)'s *Invite* button (`apps/mobile/components/workplace/InviteColleaguesCard.tsx`) keeps a fixed `height={56}` and a string child, the
   construction round 1's R2 replaced on the invite landing (AC11: a label must wrap). Pre-existing (Story 6.36c); 13.7 changed only its `onPress`. The Hindi label is short and
   the card was ⛔ seen on a device. Trigger: the next change to the home cards (with 13.7-C5).
+  - *Appended 2026-12-26:* **Closed by Story 13.7a** (`2026-12-26-653` BD6) — both of card (b)'s buttons take the wrapping shape. Built on its branch, ⛔ landed.
 - **13.7-CR2-O1 (seen ONCE, ⛔ reproduced — review round 2's emulator pass, 2026-12-25)** — straight after the phone's font size was switched 1× → 2× with the app
   running (the invite screen open, after four SMS composers and three browser tabs) and the screen was opened again by its address, it stayed on its spinner with the
   three buttons dimmed for more than 15 s — AC6 allows 3. A clean launch at 2× was right, and three later tries were right (a live switch from Home; a live switch with the

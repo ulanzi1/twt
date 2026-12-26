@@ -3586,4 +3586,4 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 3. **Home and the invite screen** ask again on focus and on return to the front (one small request, joined with one already running; ⛔ a spinner).
 4. **Card (b)'s two buttons** can wrap a long label instead of a fixed height.
 
-⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). `apps/public` is ⛔ touched => the page-weight baseline is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).
+⛔ No measured delta is claimed ([[feedback_record_unattested_no_backfill]]). Seen on a device (`Pixel_9`, Hindi, 2026-12-26): items 1 and 3, the unchanged screen of item 2 (with the server unreachable too), and item 4 at 2× font, where each label still fitted on one line. ⛔ Seen: item 2's spinner and error line; TalkBack (non-blocking, `-568`). `apps/public` is ⛔ touched => the page-weight baseline is unchanged and ⛔ ratcheted ([[project_friction_budget_baseline_ratchet]]).

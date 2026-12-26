@@ -3,7 +3,7 @@ baseline_commit: c86fe164b
 ---
 # Story 13.7a: A Member the Trust Has Removed Cannot Invite from the App
 
-Status: ready-for-dev
+Status: review
 
 <!-- v1.0 — 2026-12-26 by bmad-create-story in worktree `.claude/worktrees/13-7a-removed-member-cannot-invite`, branch
 `story/13-7a-removed-member-cannot-invite`, on `origin/main` `c86fe164b`. v1.2 — validated by a second pass, 2026-12-26 (read from the code; no tests run).
@@ -127,47 +127,47 @@ the workplace question's answer is in flight (that answer re-reads the prompts i
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 — decisions first (before any code)**
+- [x] **Task 0 — decisions first (before any code)**
   - [x] 0.1 Q1 is answered (A) and recorded with BD1–BD6 as author-commit `2026-12-26-653`, committed ALONE (`970cab726`). Re-read the number before landing.
-  - [ ] 0.2 `pnpm install` in this worktree (it has no `node_modules`).
-- [ ] **Task 1 — domain (AC1, AC2)** — `packages/domain/src/member/known-people-prompts.ts`
-  - [ ] 1.1 Add `readonly canInvite: boolean` to `KnownPeoplePrompts`; `canInvite: false` in `NONE` (no member row in this Pariwar).
-  - [ ] 1.2 In the `me` CTE add ONE column, whole:
+  - [x] 0.2 `pnpm install` in this worktree (it has no `node_modules`).
+- [x] **Task 1 — domain (AC1, AC2)** — `packages/domain/src/member/known-people-prompts.ts`
+  - [x] 1.1 Add `readonly canInvite: boolean` to `KnownPeoplePrompts`; `canInvite: false` in `NONE` (no member row in this Pariwar).
+  - [x] 1.2 In the `me` CTE add ONE column, whole:
         ``(m.state NOT IN (${notJoined}) AND ${notRemovedSql(sql`m.pariwar_id`, sql`m.member_id`)}) AS can_invite``, with `notJoined` built from `NOT_JOINED_STATES` by `sql.join`, as `terminal` is.
         Import the constant from `./joining-next-step.js`, ⛔ retype the two states. No new import cycle: only the `member/index.ts` barrel imports this file, and `invite-link.ts` already imports both.
         Add `me.can_invite` to the outer SELECT and `can_invite: boolean` to the row type; return `canInvite: row.can_invite === true`.
-  - [ ] 1.3 Import `notRemovedSql` by relative path from `./moderation/removed.js`, ⛔ the `moderation/index.ts` barrel (`removed.ts` header: cycles).
-  - [ ] 1.4 Correct the header: the workplace flags still do not depend on removal; `canInvite` does (`-650`).
-- [ ] **Task 2 — contract and API (AC1)**
-  - [ ] 2.1 `packages/contracts/src/members/known-people.ts`: `canInvite: z.boolean()` in `KnownPeoplePromptsResponse` (strict); say in its doc that `false` never says why.
-  - [ ] 2.2 `apps/api/src/modules/known-people/handlers.ts`: pass `canInvite` in `prompts()` (the mapping is written field by field). Correct the comments there and in `routes.ts`, whose
+  - [x] 1.3 Import `notRemovedSql` by relative path from `./moderation/removed.js`, ⛔ the `moderation/index.ts` barrel (`removed.ts` header: cycles).
+  - [x] 1.4 Correct the header: the workplace flags still do not depend on removal; `canInvite` does (`-650`).
+- [x] **Task 2 — contract and API (AC1)**
+  - [x] 2.1 `packages/contracts/src/members/known-people.ts`: `canInvite: z.boolean()` in `KnownPeoplePromptsResponse` (strict); say in its doc that `false` never says why.
+  - [x] 2.2 `apps/api/src/modules/known-people/handlers.ts`: pass `canInvite` in `prompts()` (the mapping is written field by field). Correct the comments there and in `routes.ts`, whose
         *"Re-examination trigger"* asks for a look whenever a flag is added: `canInvite` is not a people-who-know-me flag, it discloses nothing about another person, and it is gated inside the read.
-  - [ ] 2.3 `openapi/v1.yaml` does not list this route today. Run the emit script and commit only what it changes (expected: nothing).
-- [ ] **Task 3 — Home (AC3, AC4, AC5)**
-  - [ ] 3.1 `apps/mobile/components/known-people/useKnownPeopleQueries.ts`: extract the prompts query's options into one exported helper. `useKnownPeoplePromptsQuery` stays as it is for `posting.tsx` and `nominees.tsx`. Add
+  - [x] 2.3 `openapi/v1.yaml` does not list this route today. Run the emit script and commit only what it changes (expected: nothing).
+- [x] **Task 3 — Home (AC3, AC4, AC5)**
+  - [x] 3.1 `apps/mobile/components/known-people/useKnownPeopleQueries.ts`: extract the prompts query's options into one exported helper. `useKnownPeoplePromptsQuery` stays as it is for `posting.tsx` and `nominees.tsx`. Add
         `useKnownPeoplePromptsAnswer()` — watches only: the SAME options with `enabled: false`. ⚠ It must carry `KNOWN_PEOPLE_CACHE_OPTIONS`: a watcher with the default `gcTime` (7 days) would let the answer be written to the phone's disk cache.
-  - [ ] 3.1a NEW FILE `apps/mobile/components/known-people/useHomePromptsQuery.ts` — `useHomePromptsQuery(paused = false)`: the query plus BD5's re-read, `useFocusEffect` → `refetch({ cancelRefetch: false })`, with the `AppState` listener inside the effect.
+  - [x] 3.1a NEW FILE `apps/mobile/components/known-people/useHomePromptsQuery.ts` — `useHomePromptsQuery(paused = false)`: the query plus BD5's re-read, `useFocusEffect` → `refetch({ cancelRefetch: false })`, with the `AppState` listener inside the effect.
         Guard on the session being ready (TanStack's `refetch` ignores `enabled`) and on `paused` through a ref. ⛔ Put it in `useKnownPeopleQueries.ts`: that module would then import `expo-router` and `react-native`, and
         `known-people-hooks`, `known-people-requests-pages` and `nominee-links-hooks` (`tests/unit`) load it for real with neither mocked.
-  - [ ] 3.2 `components/home/HomePromptCards.tsx`: use `useHomePromptsQuery(answering)` (declare `answering` before it). Reason for the pause: a re-read that lands mid-answer can take the workplace question off the screen, and the
+  - [x] 3.2 `components/home/HomePromptCards.tsx`: use `useHomePromptsQuery(answering)` (declare `answering` before it). Reason for the pause: a re-read that lands mid-answer can take the workplace question off the screen, and the
         next card then shows with *"Not now"* disabled until the answer ends. It is only until then (`answer()` always ends in `onBusyChange(false)`, unmounted or not), and nothing is lost by waiting: the answer re-reads the prompts itself.
         A re-read already running when the member presses is ⛔ stopped (accepted).
-  - [ ] 3.3 `lib/home-cards.ts`: `if (p.hasWorkplace && p.canInvite)`.
-  - [ ] 3.4 `components/invite/InviteTeachersEntry.tsx`: add `useKnownPeoplePromptsAnswer().data?.canInvite !== true` to the early return, and update the header (three answers now, still no request). ⛔ `useFocusEffect`, `AppState` or `refetch(` anywhere in this file, its COMMENTS included: a test scans the raw source.
-  - [ ] 3.5 BD6: both buttons in `components/workplace/InviteColleaguesCard.tsx` take the house wrapping shape (`height="auto"`, `minH={56}`, `py="$2"`, `noTextWrap`, `accessible`, `accessibilityLabel`, a `<Text shrink={1} text="center">` child), as in `InviteLandingSlot.tsx`.
-- [ ] **Task 4 — the invite screen (AC6)** — `app/(settings)/invite-teachers.tsx`
-  - [ ] 4.1 Read `useHomePromptsQuery()` in the screen (never paused). It shares Home's key, so a held answer shows at once, `staleTime: 0` re-asks on opening, and it re-asks when the member comes back from WhatsApp. Home underneath is not focused, so it does not ask too.
-  - [ ] 4.2 Decide on `data?.canInvite`, ⛔ `status` or `isError` alone (TanStack keeps `data` through a failed re-read). Mount `<InviteChannels/>` only on `true`: its hook is what calls `POST …/invite-link`.
-  - [ ] 4.3 On `false`: render nothing to send, and call `router.dismissTo('/(tabs)')` from a `useFocusEffect` (⛔ a plain effect: a copy of the screen underneath another would pop the wrong one). ⛔ `'/'`: it resolves to `(claim)/index`. Precedent: `app/(identity)/send-photos.tsx`.
-  - [ ] 4.4 Loading: `<Spinner accessibilityLabel={t('loading')} />`. Failed with no data: `AnnouncedText kind="error"` with `t('error.load')`, and a `t('retry')` button. ⚠ A retry of a query with no data resets it to `pending`, so a row keyed on `isError` disappears under the finger: hold a local `retrying` flag (the find screen's shape).
-- [ ] **Task 5 — tests** (table below), then mutate every leg you call "proven RED".
-- [ ] **Task 6 — verify.** Root gates outside turbo (`pnpm microcopy:check`, `microcopy:test`, `friction:check`, `friction:test`); `env -u DATABASE_URL pnpm turbo run lint typecheck test`; the live-DB legs on a throwaway `postgres:16.16-alpine`; the emulator pass (run it, do not ask):
+  - [x] 3.3 `lib/home-cards.ts`: `if (p.hasWorkplace && p.canInvite)`.
+  - [x] 3.4 `components/invite/InviteTeachersEntry.tsx`: add `useKnownPeoplePromptsAnswer().data?.canInvite !== true` to the early return, and update the header (three answers now, still no request). ⛔ `useFocusEffect`, `AppState` or `refetch(` anywhere in this file, its COMMENTS included: a test scans the raw source.
+  - [x] 3.5 BD6: both buttons in `components/workplace/InviteColleaguesCard.tsx` take the house wrapping shape (`height="auto"`, `minH={56}`, `py="$2"`, `noTextWrap`, `accessible`, `accessibilityLabel`, a `<Text shrink={1} text="center">` child), as in `InviteLandingSlot.tsx`.
+- [x] **Task 4 — the invite screen (AC6)** — `app/(settings)/invite-teachers.tsx`
+  - [x] 4.1 Read `useHomePromptsQuery()` in the screen (never paused). It shares Home's key, so a held answer shows at once, `staleTime: 0` re-asks on opening, and it re-asks when the member comes back from WhatsApp. Home underneath is not focused, so it does not ask too.
+  - [x] 4.2 Decide on `data?.canInvite`, ⛔ `status` or `isError` alone (TanStack keeps `data` through a failed re-read). Mount `<InviteChannels/>` only on `true`: its hook is what calls `POST …/invite-link`.
+  - [x] 4.3 On `false`: render nothing to send, and call `router.dismissTo('/(tabs)')` from a `useFocusEffect` (⛔ a plain effect: a copy of the screen underneath another would pop the wrong one). ⛔ `'/'`: it resolves to `(claim)/index`. Precedent: `app/(identity)/send-photos.tsx`.
+  - [x] 4.4 Loading: `<Spinner accessibilityLabel={t('loading')} />`. Failed with no data: `AnnouncedText kind="error"` with `t('error.load')`, and a `t('retry')` button. ⚠ A retry of a query with no data resets it to `pending`, so a row keyed on `isError` disappears under the finger: hold a local `retrying` flag (the find screen's shape).
+- [x] **Task 5 — tests** (table below), then mutate every leg you call "proven RED".
+- [x] **Task 6 — verify.** Root gates outside turbo (`pnpm microcopy:check`, `microcopy:test`, `friction:check`, `friction:test`); `env -u DATABASE_URL pnpm turbo run lint typecheck test`; the live-DB legs on a throwaway `postgres:16.16-alpine`; the emulator pass (run it, do not ask):
       a person who has not finished joining, with a workplace → no card; removed member with a workplace → no line, no card, the screen opened by its address goes to Home; restore them, send the app to the back and bring it to the front → both return (⛔ press *"Not now"* on card (b) before this: it hides the card for 30 days on that phone); removed while the invite screen is open, go to WhatsApp and come back → Home; a suspended member unchanged; card (b) in Hindi at 2× font. Record what was and was not seen.
-- [ ] **Task 7 — records**
-  - [ ] 7.1 `deferred-work.md`: dated lines on 13.7-Q1 (built), 13.7-C5 (closed by Q1 A, once built) and 13.7-CR2-W1 (done). Existing text is not rewritten.
-  - [ ] 7.2 `epics.md`: a dated line under Story 13.7 naming `-650` and this row.
-  - [ ] 7.3 `docs/invite-philosophy.md`: one line under "What the app never does" — it never offers inviting to a member the Trust has removed. `friction-budget.md`: a disposition (no new friction).
-  - [ ] 7.4 Update the header of `moderation/removed.ts`: its list of readers gains the invite. Then the ledger and the row.
+- [x] **Task 7 — records**
+  - [x] 7.1 `deferred-work.md`: dated lines on 13.7-Q1 (built), 13.7-C5 (closed by Q1 A, once built) and 13.7-CR2-W1 (done). Existing text is not rewritten.
+  - [x] 7.2 `epics.md`: a dated line under Story 13.7 naming `-650` and this row.
+  - [x] 7.3 `docs/invite-philosophy.md`: one line under "What the app never does" — it never offers inviting to a member the Trust has removed. `friction-budget.md`: a disposition (no new friction).
+  - [x] 7.4 Update the header of `moderation/removed.ts`: its list of readers gains the invite. Then the ledger and the row.
 
 ## Tests
 
@@ -215,14 +215,83 @@ the workplace question's answer is in flight (that answer re-reads the prompts i
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, `bmad-dev-story 13.7a`, 2026-12-26.
+
 ### Debug Log References
+
+- **Red first (server):** before the code, the domain spec failed 12 of 19 on the live database, each for the missing `canInvite`.
+- **Server legs (live, a throwaway `postgres:16.16-alpine`):** `known-people-prompts.spec.ts` 19 / 19; API `known-people`, `workplaces`, `member-offers` 65 / 65; the "removed" source fence green.
+  `packages/domain/tests/integration/member` as a whole: 537 of 538. The one red, `import-workplaces.spec.ts` (a CLI leg this story does not touch), was a 30 s timeout on an overloaded machine; that spec run alone is 14 / 14.
+- **Mutants: 20, all RED** (each applied alone, its suites run, the file restored). Server: `notRemovedSql` dropped; the `NOT_JOINED_STATES` condition dropped. Mobile: the card without `canInvite`; the entry
+  without it, and shown while loading; the channels mounted without a `true`; the focus re-read, the foreground re-read and the pause removed; `answering` not passed by Home; the screen on the plain query; the
+  session guard removed; a re-read that cancels a running one; the watcher with the default `gcTime`, and asking for itself; leaving from a plain effect; not leaving; the retry row keyed on `isError`; an error
+  deciding over held data; a second failure not spoken again.
+- **Repo-wide:** `turbo run test` 39 / 39 tasks, `DATABASE_URL` unset (mobile 4 060, admin 3 199, API 1 721). `turbo run lint typecheck` 41 / 42: the one red was an unused variable in this story's own contract test, fixed;
+  that file then linted clean and passed (the whole run was ⛔ repeated). `microcopy:check` / `:test`, `friction:check` / `:test` green, `friction:check` again on the committed code. `openapi/v1.yaml`: the emit changed nothing.
+- ⛔ Run: the full `ci:local` and the whole live-DB job (left to the PR's CI).
+- **Emulator pass, 2026-12-26** (`Pixel_9`, Hindi; the installed dev client on this worktree's bundle, checked by a marker; a real API and the throwaway database; ONE member signed up through the real routes and moved by
+  real events; the app ⛔ restarted before the font leg). SEEN:
+  - not finished joining, with a workplace ⇒ no line, no card; the invite screen opened by its address ⇒ Home;
+  - joining finished, the app sent to the back and brought to the front ⇒ the line and the card;
+  - suspended ⇒ both still there, and the invite screen as before;
+  - removed while the invite screen was open, out through WhatsApp (the browser) and back ⇒ Home, no line, no card;
+  - removed, the screen opened by its address ⇒ Home;
+  - restored, back to the front ⇒ both return; removed again on Home ⇒ both go; restored, another tab and back ⇒ both return on focus alone;
+  - card (b) in Hindi at 2× font: title and both button labels whole. Each label fitted on ONE line, so a label actually wrapping was ⛔ seen;
+  - the server unreachable, the screen opened from Home ⇒ the message and all three channels.
+  - ⛔ Seen on the device: the spinner and *"Could not load"* row (unit legs only); that ⛔ link request is sent for a removed member (the API log did ⛔ show that route at all — unit legs only); TalkBack (non-blocking, `-568`).
+    13.7-CR2-O1 did ⛔ appear again; its trigger (a live font switch with the invite screen open) was ⛔ tried.
 
 ### Completion Notes List
 
+- **One server answer, `canInvite`** (joined and ⛔ removed), on `GET …/known-people/prompts`: one column of the existing `me` CTE through `notRemovedSql` and `NOT_JOINED_STATES`. `hasWorkplace` and every other flag are unchanged.
+- **Home:** the line and card (b) follow it. `useHomePromptsQuery` re-reads on focus and on return to the front, joins a running read, asks nothing before the session is ready, and pauses while the workplace question's answer is in flight.
+- **The invite screen** uses the same hook: `true` ⇒ today's screen; `false` ⇒ nothing drawn and back to Home, without words, only while focused; no answer ⇒ the spinner, or the line and *"Try again"*.
+- **The heading and the line under it are drawn only on `true`,** so a removed member who opens the address does not see an invitation flash by. AC6 names the preview, channels and message; this is the same rule for the two lines above them.
+- **A second failed retry is spoken again** (the line is remounted), as on the channels' own failure line. ⛔ In the ACs; small, and the house shape.
+- **Card (b)'s buttons** take the wrapping shape (BD6). `kt('card.add_people')` is read once because `known-people-copy-keys.test.ts` pins the exact list of calls.
+- **Test harness:** in the two files that drive focus, a CHANGED focus effect runs only while focused, as in expo-router's own source. Without that, the "not focused ⇒ no navigation" leg fails against correct code.
+- No migration, permission key, roster row, library or member word.
+
 ### File List
+
+New:
+- `apps/mobile/components/known-people/useHomePromptsQuery.ts`
+- `apps/mobile/tests/unit/home-prompts-query.test.ts`
+
+Changed — code:
+- `packages/domain/src/member/known-people-prompts.ts`
+- `packages/domain/src/member/moderation/removed.ts` (comment only)
+- `packages/contracts/src/members/known-people.ts`
+- `apps/api/src/modules/known-people/handlers.ts`
+- `apps/api/src/modules/known-people/routes.ts` (comment only)
+- `apps/mobile/components/known-people/useKnownPeopleQueries.ts`
+- `apps/mobile/components/home/HomePromptCards.tsx`
+- `apps/mobile/components/invite/InviteTeachersEntry.tsx`
+- `apps/mobile/components/workplace/InviteColleaguesCard.tsx`
+- `apps/mobile/lib/home-cards.ts`
+- `apps/mobile/app/(settings)/invite-teachers.tsx`
+
+Changed — tests:
+- `packages/domain/tests/integration/member/known-people-prompts.spec.ts`
+- `packages/contracts/tests/members-workplace-curation.test.ts`
+- `packages/api-client/tests/workplace-curation-client.test.ts`
+- `apps/api/tests/integration/known-people/known-people.spec.ts`
+- `apps/api/tests/integration/workplaces/workplaces.spec.ts`
+- `apps/mobile/tests/unit/home-cards.test.ts`
+- `apps/mobile/tests/unit/home-prompt-cards-render.test.ts`
+- `apps/mobile/tests/unit/invite-teachers-render.test.ts`
+- `apps/mobile/tests/unit/offer-section-render.test.ts`
+- `apps/mobile/tests/unit/workplace-screen-render.test.ts`
+
+Changed — records:
+- `docs/invite-philosophy.md`, `friction-budget.md`
+- `_bmad-output/planning-artifacts/epics.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`, `sprint-status.yaml`, this file
 
 ## Change Log
 
 - **v1.0 — 2026-12-26** — created via `bmad-create-story 13.7a`. Q1 open (BigDev). Not validated by a second pass; no code, no tests run.
 - **v1.1 — 2026-12-26** — BigDev answered Q1: A (`2026-12-26-653`). `canInvite` also requires having joined; AC1, the policy sentence, Tasks 0.1, 1.2, 6, 7.1 and the tests changed with it. 13.7-C5 closes when this is built.
 - **v1.2 — 2026-12-26** — validated by a second pass (`bmad-create-story validate 13.7a`; BigDev: *"all"*). The re-reading hook gets its own file and its own test; the invite screen re-checks too (BD5 widened, `-653` dated line); the reason for the pause corrected; four test files' traps named, `offer-section-render` among them; Q1 A gets an HTTP leg; Task 1.2's SQL written whole. No code, no tests run.
+- **v1.3 — 2026-12-26** — built via `bmad-dev-story 13.7a`: Tasks 0–7 done, code in `537801be4`; 20 mutants red; the emulator pass run. Row in-progress -> review. Not pushed, not landed.

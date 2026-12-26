@@ -1,3 +1,4 @@
+# last_updated: 2026-12-27m (ROW 7-24 MINTED (BigDev, "A is fine" -> `2026-12-27-677`, committed alone): 7-24-accept-a-16-character-payment-number, backlog, required before the first real drive (Row 81 (j)). Counted on real samples: 26 of 28 NEFT deposits carry a 16-character number, which FR-28 refuses. Story 7.17 v1.4: staff may type one. DL1-DL12 still not answered; the Panel note still not sent. 27l is the 6.16a branch's; 27k is also held by 11b.24, the later lander relabels. Records only.)
 # last_updated: 2026-12-27k (STORY 7.17 - VALIDATED via bmad-create-story validate 7.17, story v1.3: 17 fixes (BigDev, "all"), among them a signed link that trusted the uploader's file type, no lock on sending typed lines, no way to read sent-back lines back, a wrong PNB test, and AC9 against `-667` item 1. Two answers (A1: record the first day covered and tell the trustee, row 7-18 makes the rule; B1: a file that shows no days uses its first and last line) -> `2026-12-27-676`, second dated line, committed alone. Branch rebased onto d2744a477 (6.39c landed), not pushed. DL1-DL12 still not answered; the Panel note still not sent; row stays ready-for-dev. No code; only the CSV reader was run, on made-up bytes.)
 # last_updated: 2026-12-27i (ROW 7-23 MINTED (BigDev, 'yes' -> `2026-12-27-676`, dated line): 7-23-a-real-safety-scan-of-uploaded-files, backlog, required before the first real drive (Row 81 (i)). Numbered 7-23 because 7-20 to 7-22 are held by another branch. Story 7.17 v1.2; its DL1-DL12 still not answered. Records only.)
 # last_updated: 2026-12-27h (STORY 7.17 - its two stops have an owner (BigDev, 'agreed assign the owner to issues' -> `2026-12-27-676`, committed alone): row 7-18 also takes a system-read statement that stops before the last day to pay; a real safety scan of uploaded files is Row 81 (i), owner BigDev, with no build row yet. Story v1.1; DL1-DL12 still not answered, the Panel note still not sent. Records only.)
@@ -23609,6 +23610,9 @@ development_status:
   # 2026-12-27: minted by `2026-12-27-676`, dated line. Today's scan passes every file; from 7-17 staff open them. Nine other uploads call no scan at all: its create-story
   # decides about those. Required before the first real drive (Row 81 (i)). 7-20 to 7-22 are held by another branch.
   7-23-a-real-safety-scan-of-uploaded-files: backlog
+  # 2026-12-27: minted by `2026-12-27-677`. NEFT payment numbers have 16 characters; the app and the reader take only 12 digits or 22. Required before the first
+  # real drive (Row 81 (j)).
+  7-24-accept-a-16-character-payment-number: backlog
   epic-7-retrospective: done
 
   # ==========================================================================

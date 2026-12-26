@@ -5293,6 +5293,26 @@ So that opening a family's bank statement cannot harm the Trust's computers.
 
 ---
 
+### Story 7.24: Accept a 16-Character Payment Number `[CORRECTIVE]`
+
+> Added 2026-12-27 by Decision `2026-12-27-677` (row 7-24). Required before the first real drive (Row 81 (j)). The full acceptance criteria are written by its own create-story. It amends FR-28, which allows 12 digits or 22 characters only.
+
+As a member who paid by NEFT,
+I want to enter the 16-character number my bank gave me,
+So that my payment can be matched like anyone else's.
+
+**Acceptance Criteria:**
+
+**Given** a payment number of 16 letters and digits
+**When** a member enters it for a contribution or for the joining fee
+**Then** it is accepted, and a number of any other wrong length is still refused with words
+
+**Given** a statement line whose reference is a 16-character number
+**When** the statement is read
+**Then** the line keeps that number and is matched by it, and other text of 16 characters is not taken for one
+
+---
+
 ## Epic 8: Sushil's Contribution Loop (Yogdaan Bahi + My Pool + UPI Intent + Contribution Note)
 
 **The defining experience SM-1 measures.** This epic is *Sushil's surface* (per Sally). Yogdaan Bahi is the passbook he opens at a chai stall to feel proud. The My Pool card is the home-screen anchor for the 15-day cycle. The UPI Intent flow is the 90-second loop the brief commits to. The Contribution Note PDF is the artifact, never "receipt" or "invoice." Design budget is explicitly NOT shared with Epic 9's reconciliation engine.

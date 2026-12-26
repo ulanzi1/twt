@@ -2739,6 +2739,40 @@ a production build, the browser console (⛔ captured), the member app.
 
 ---
 
+## Row 78 — Story 13.9: a field worker can start a real person's registration (decision-authored, `-661`)
+
+> **Appended 2026-12-26 by Story 13.9 (Task 0.6)** under [Decision 2026-12-26-661](../../.decision-log.md#decision-2026-12-26-661)
+> (author-commit, BigDev). The number was held for it by Row 79's text; the later lander renumbers. It blocks no build and no merge
+> ([[project_not_in_production_merge_is_not_golive]]).
+
+### Row 78 — `field-worker-registration-drafts-live`
+
+- **gate_name:** ⛔ `REGISTRATION_DRAFTS_ENABLED` on in production until every criterion below is met. (h) and PQ6 hold only the photos (row `13-9a`).
+- **architecture_source_line:** N/A — **decision-authored**: [`-661`](../../.decision-log.md#decision-2026-12-26-661); it builds on [`-516`](../../.decision-log.md#decision-2026-11-27-516) and [`-522`](../../.decision-log.md#decision-2026-11-27-522) D1 A, D2 A.
+- **owner:** BigDev.
+- **support:** the Trustee Panel — (a), (k); counsel — (b); whoever deploys — (d), (f), (g).
+- **closure_criteria:** ALL, each recorded as a Decision or a dated line here:
+  **(a)** ⏳ OPEN — the Panel has ruled PQ1, PQ2, PQ3, PQ5, PQ7, PQ8 and PQ10–PQ14 of Story 13.9, and what is built matches; for the photos, PQ6 too.
+  **(b)** ⏳ OPEN — counsel: the field worker as a data processor (DPDP s.8(2)); the basis for holding a non-member's data; texting someone who never consented, and a text to a wrong number; erasing a draft (s.8(7)); for the photos, the masked copy and the storage consent (reg 16A(3)).
+  **(c)** ⏳ OPEN — the privacy policy names field workers and drafts.
+  **(d)** ⏳ OPEN — Rows 30 and 49 (a): the Trust registered, a sender id; DLT templates 27–28 approved; their ids set in the jobs AND `REGISTRATION_DRAFT_SMS_READY` in the API; one real text received.
+  **(e)** ⏳ OPEN — BigDev has read the Hindi of the text and of every new screen.
+  **(f)** ⏳ OPEN — the production database grants are proven (Row 26).
+  **(g)** ⏳ OPEN — the 30-day deletion job has been SEEN running in production.
+  **(h)** ⏳ OPEN — photos only: Row 61 met in full, and a real-card Aadhaar pass on a real phone.
+  **(i)** ⏳ OPEN — Row 77 met (the privacy policy names designation).
+  **(j)** ⏳ OPEN — Rows 48 and 64 met (field workers registered; their app live).
+  **(k)** ⏳ OPEN — the new ADR amending ADR-0045 (the eighth notice kind) is ratified.
+- **target_date:** before the first real draft is started (relative-to-fact).
+- **current_status:** `open`.
+- **closure_evidence_link:** (pending).
+- **missed_target_escalation_log:** (empty)
+- **cross_story_discharge_path:** (a) the note `trustee-panel-routing-note-2026-12-26-13-9-registration-drafts.md`; (h) row `13-9a`; the rest as named.
+- **notes:** switching it off stops NEW drafts only: a person can still read, refuse and finish one already started, and the deletion job keeps running.
+- **dated lines (appended later — the criteria above are never edited):**
+
+---
+
 ## Row 79 — Story 13.7: a member's invite carries a link (decision-authored, `-640`)
 
 > **Appended 2026-12-25 by Story 13.7 (Task 0.4)** under [Decision 2026-12-25-640](../../.decision-log.md#decision-2026-12-25-640) QE10 A

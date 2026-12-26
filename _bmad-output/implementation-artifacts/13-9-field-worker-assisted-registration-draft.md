@@ -12,6 +12,9 @@ pass; BigDev: "all". The branch was moved forward to `origin/main` `7ed130ad4` f
 v1.2 - 2026-12-26, `bmad-create-story 13.9` run again: the file already existed, so it was REFRESHED, not rewritten. Rebased onto `origin/main`
 `e34e308eb` (158 commits: 6.22f, 13.7, 3.17a, 7.12). See "Re-check at e34e308eb". No QE or PQ was answered in between.
 
+v1.3 - 2026-12-26: BigDev answered the build questions ("all" = option A for each) => decision `2026-12-26-661`. Row `13-9a` minted, roster Row 78
+appended, the Panel note written (NOT sent). The text message's words are still open.
+
 TWO FACTS, KEPT APART: (1) the pin `e34e308eb` is an ancestor of HEAD (durable); (2) the code claims below were read at `59edbdc04` on
 2026-12-25 and the 3.20 surfaces at `7ed130ad4`; at `e34e308eb` only the files that had CHANGED were re-read (perishable - re-check each F by
 FUNCTION at Task 0.1 after `git diff --name-only e34e308eb..origin/main -- packages apps scripts`).
@@ -21,21 +24,22 @@ and item, deferred work by item id, the ledger by row key, the roster by row and
 
 NUMBER FLOORS (2026-12-26, over every local branch, remote ref AND the files of every worktree - re-take before each commit; the later
 lander renumbers):
-- decision >= `-659` (`-652` on main; `-653` on 13-7a, `-654`..`-657` on 6-39c, `-658` on 6-22c, all unmerged)
+- decision >= `-662` (`-652` on main; `-653` on 13-7a, `-654`..`-657` on 6-39c, `-658` on 6-22c, `-659`, `-660` on 7-14, `-661` this story's)
 - migration >= `0257` (`0252` on main; up to `0256` on 6-22c)
 - roster row 78: RESERVED for this story by the text of Row 79 on main; 79 and 81 are taken, 80 is 6.22c's
 - `PERMISSION_CATALOG_VERSION` 78 on main, 79 on 6-22c: this story's is >= 80 if 6-22c lands first
 - ADR >= `0053` (`0052` is the last)
 - DLT templates 27 (hi) / 28 (en); 26 is the last on every ref
-- ledger letter `2026-12-26aj` or later (`ai` is this story's; `ah` is 7-14's)
+- ledger letter `2026-12-26ao` or later (`ai` and `an` are this story's; up to `am` on other branches)
 -->
 
 # Story 13.9: A Field Worker Starts a Registration; the Person Reviews and Submits It `[SURFACE]`
 
 Status: ready-for-dev
 
-> **Ready to START, not ready to BUILD.** Task 0 comes first. BigDev answers QE1-QE16 and approves the text message's words; the Panel is
-> asked PQ1-PQ14. No code before the QE answers are recorded as a decision and committed alone.
+> **Part 1 may be BUILT, except the text itself.** The build questions are answered (`2026-12-26-661`, all option A). Still open: BigDev's words for the
+> text (Task 0.2: Task 6's template cannot be finished without them) and the Panel's PQ1-PQ14, which hold go-live, not the build. This row is Part 1;
+> **Part 2 (photos: AC10, Tasks 10-13, I11) is row `13-9a`** and gets its own create-story.
 
 ## What this story is, in one paragraph
 
@@ -286,7 +290,9 @@ was run and no database was opened. "V" = confirmed or corrected in the v1.1 val
 - **F34 (V, hand).** `KycManualSubmitRequest.name` and the photo flow's details use `EnglishScriptName`; `dob` is free text (1-40 characters).
   `kyc.tsx` opens on a CHOICE with DigiLocker first; name and date of birth appear only in the typed and photo branches.
 
-## Build decisions QE1-QE16 (BigDev's - asked at Task 0.2; recommendation first)
+## Build decisions QE1-QE16 (ANSWERED: option A for every one, `2026-12-26-661`)
+
+The table is kept as it was put. (A) is what to build; the other options are not.
 
 | # | Question | Options | Cost of the recommendation |
 |---|---|---|---|
@@ -366,7 +372,10 @@ was run and no database was opened. "V" = confirmed or corrected in the v1.1 val
     you join and whether the fee is paid."*
   - hi (draft, BigDev reads first): *"आगे बढ़ने पर दर्ज होगा कि {name} ने रजिस्ट्रेशन में आपकी मदद की। वे आपका नाम और यह देख सकेंगे कि आपका जुड़ना कहाँ तक पहुँचा: पूरे हुए चरण, जुड़ने का दिन और
     शुल्क दिया गया है या नहीं।"*
-- **PQ12 (blocks; falls away if QE14 is B) - the person refuses AFTER Continue.** The recorded code cannot be taken back. (a) Does the worker get credit for that
+
+  (A, suggested) this line. (B) the line plus *"The Trust may pay them for this."* (hi draft: *"इसके लिए ट्रस्ट उन्हें भुगतान कर सकता है।"*). *Cost of A:* the person is not
+  told that the worker may earn from it. *Cost of B:* a person may hesitate over someone who really helped. (Options added in v1.3; v1.2 offered only the line.)
+- **PQ12 (blocks; QE14 is A, so it stands) - the person refuses AFTER Continue.** The recorded code cannot be taken back. (a) Does the worker get credit for that
   person if they later join alone? (b) Does the worker still see that person's name and steps? (A, suggested) no to both. (B) yes to both, as for any code. *Cost of
   A:* a small new record that the person disowned the code, read by the worker's list and by Story 13.5. *Cost of B:* a worker is paid for, and keeps watching,
   someone who said they did not ask. **Built until ruled: B in effect,** because an unmarked code counts like any other - which is why this blocks. If A, the mark
@@ -537,7 +546,7 @@ and finds neither.
 
 - [ ] **0.1** `git fetch`; re-take every number floor over all refs AND worktrees; re-check each F by function; re-quote the decisions by id. (Closed in
   v1.1: the Niyamavali check; `districtAdminsOf` in the member's transaction; 3.20 landed.)
-- [ ] **0.2** Put QE1-QE16 to BigDev, with the words below. **The DLT request was due at create-story (`-523` item 3) and is NOT filed:** the
+- [ ] **0.2** (QE1-QE16 ANSWERED 2026-12-26; the WORDS are still open, and so is the choice between the long and the short text.) Put the words below to BigDev. **The DLT request was due at create-story (`-523` item 3) and is NOT filed:** the
   words are BigDev's to approve, and that sheet is what gets copied into the registry portal, so unapproved words do not go on it. Nothing is
   lost meanwhile: the sheet records that the Trust is not yet registered and no template can be submitted. **Draft words, NOT approved:**
   - 27 hi: `TWT: फील्ड वर्कर {#var#}{#var#} ने आपका रजिस्ट्रेशन शुरू किया है। इसे पूरा करने के लिए इसी नंबर से TWT ऐप में लॉग इन करें। 30 दिन में पूरा न होने पर यह हटा दिया जाएगा। यह आपने नहीं करवाया? ऐप में "यह मैंने नहीं करवाया" दबाएँ।`
@@ -551,15 +560,15 @@ and finds neither.
     the build and read by BigDev before use. Run every line through the microcopy tone rules first.
   - Copy for a WORKER filling in for someone else is its own set of keys: the shared forms say *"Relationship to you"*, *"When did you start working
     here?"* and "I have retired", which a worker would answer about themselves.
-- [ ] **0.3** Record the answers as ONE author-commit decision, committed ALONE before any code. It names what it varies: the epic's criteria; `-523` item 3
+- [x] **0.3** (DONE: `2026-12-26-661`. The ADR moved to Task 9: its email words are not approved and its recipients wait on PQ7.) Record the answers as ONE author-commit decision, committed ALONE before any code. It names what it varies: the epic's criteria; `-523` item 3
   (the template *"filed AT CREATE-STORY"*: not done, and why); the reading of *"the person's review screen"* as every filled-in screen; and, as a
   difference and not a variance, that `-450` AD9's *"No name, no link"* governs the code text only. **The eighth notice kind** (QE10 A) is a NEW ADR amending
   ADR-0045, drafted here, ratified by the trustees before go-live (Row 78 (k)), not before the build - the way ADR-0045 itself went (Row 51 (e)).
-- [ ] **0.4** Write the Panel note (PQ1-PQ14) from the template; group PQ3, PQ4 and PQ9 as confirms; leave PQ12 out if QE14 is B; BigDev reads the Hindi; commit alone; BigDev sends.
+- [ ] **0.4** (WRITTEN, NOT SENT: `trustee-panel-routing-note-2026-12-26-13-9-registration-drafts.md`; its Q numbers are these PQ numbers. BigDev reads its Hindi, then sends.) Write the Panel note (PQ1-PQ14) from the template; group PQ3, PQ4 and PQ9 as confirms; leave PQ12 out if QE14 is B; BigDev reads the Hindi; commit alone; BigDev sends.
 - [ ] **0.5** On approval of the words, file 27-28 in `docs/launch-gate-inventory/dlt-template-requests-6-19.md` at every place a pair touches
   (dated note, MSG91 step, main table, wording section, cost line, rejection row, Record row). Both Unicode, because a name may be Devanagari.
   Record the DLT category as an open question, not a fact (Row 49 (a)): the person has no relationship with the Trust yet.
-- [ ] **0.6** Append roster **Row 78** `field-worker-registration-drafts-live`: (a) PQ1, PQ2, PQ3, PQ5, PQ7, PQ8 and PQ10-PQ14 ruled and built as ruled, and
+- [x] **0.6** (DONE 2026-12-26; row `13-9a` minted.) Append roster **Row 78** `field-worker-registration-drafts-live`: (a) PQ1, PQ2, PQ3, PQ5, PQ7, PQ8 and PQ10-PQ14 ruled and built as ruled, and
   PQ6 for Part 2; (b) counsel: the worker as data processor (DPDP s.8(2)), the basis for holding a non-member's data, texting someone who never consented and a
   text to a wrong number, erasing a draft (s.8(7)), and for Part 2 the masked copy and storage consent (reg 16A(3)); (c) privacy policy names field
   workers and drafts; (d) Rows 30 and 49 (a) (the Trust registered, a sender id), templates 27-28 approved, ids set in BOTH the jobs and the API setting,
@@ -620,7 +629,8 @@ and finds neither.
   (AC8); the cache clear at
   all FOUR account-change sites, from a cache file of its own on the `invite-link-cache.ts` pattern (AC17); the Home check on its own query key,
   never a second reader of the next-step query. It shows no "Step N of M" line, on purpose.
-- [ ] **Task 9 - Admin (AC13).** The kind's text in `derive.ts` and `i18n-en.ts`; `NoticeList` gains **View worker** for this kind, mounting `WorkerDetail` in
+- [ ] **Task 9 - Admin (AC13).** First draft the new ADR (>= `0053`) amending ADR-0045 for the eighth kind, with its row and recount in
+  `docs/knowledge-transfer/adr-index.md`; its email words are BigDev's to approve. The kind's text in `derive.ts` and `i18n-en.ts`; `NoticeList` gains **View worker** for this kind, mounting `WorkerDetail` in
   place. Email: subject and body in `packages/i18n/locales/{en,hi}/field_worker.json`, the link UNCHANGED (F27).
 - [ ] **Task 9a - The pinned lists.** Each goes red, or silently misses the new code, unless changed in the same commit as its cause:
   - `packages/logger/src/censor-keys.ts`: the new column stems (`person_name`, `details`, `workplace`, `nominees`, and any other), or a listed
@@ -805,6 +815,8 @@ New: `packages/domain/src/registration-draft/`, `packages/contracts/src/registra
 - v1.2, 2026-12-26: rebased and re-checked against `e34e308eb` by the author alone, changed files only. No independent validation of these edits, no test
   run, no code written.
 
+- v1.3, 2026-12-26: QE1-QE16 answered and recorded (`-661`); PQ11 given two options; Panel note and Row 78 written. No code, no test run.
+
 ### File List
 
 ### Change Log
@@ -814,3 +826,4 @@ New: `packages/domain/src/registration-draft/`, `packages/contracts/src/registra
 | 2026-12-25 | 1.0 | Story created; row `13-9` backlog to ready-for-dev; QE1-QE13 and PQ1-PQ7 open; DLT request 27-28 drafted, not filed |
 | 2026-12-25 | 1.1 | `validate 13.9`, 9 critical + 18 should-fix + small items, all applied (BigDev: "all"). "This wasn't me" until Submit; the worker's delete becomes Stop; caps before the number; no name in saved responses; no draft on either phone's disk; jobs grants spelled out; the email link kept, a new ADR for the eighth kind; QE14, QE16 and PQ8-PQ14 added, PQ2 restated as a narrowing, PQ5 and PQ7 block. Rebased onto `7ed130ad4` (3.20 landed) |
 | 2026-12-26 | 1.2 | Rebased onto `e34e308eb`; number floors re-taken; changed files re-read (Home, account changes, `enterLockIn`, erasure); AC11, Tasks 1, 8, 9a and the test notes amended. QE1-QE16 and PQ1-PQ14 still open |
+| 2026-12-26 | 1.3 | QE1-QE14, QE16 answered, all A (`-661`); Part 2 is row `13-9a`; PQ11 gains an option about pay; the ADR moved to Task 9; Row 78 appended; Panel note written, not sent. Open: the text's words, PQ1-PQ14 |

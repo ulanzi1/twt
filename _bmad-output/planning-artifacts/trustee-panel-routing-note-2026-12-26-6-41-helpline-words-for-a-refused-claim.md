@@ -1,6 +1,6 @@
 # Trustee Panel — what the helpline tells a caller about a refused claim, and what it says before a family files one
 
-> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). BigDev has read the Hindi of the two new lines (2026-12-26: *"hindi is finr"* [sic]). You were told twice that these words would come to you before going live. Written for row `6-41-helpline-words-for-a-refused-claim`.
+> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). BigDev has read the Hindi of the two new lines (2026-12-26: *"hindi is finr"* [sic]). You were told twice that these words would come to you before going live. Written for row `6-41-helpline-words-for-a-refused-claim`. **Q4 was added on 2026-12-26** after a code review (`2026-12-26-669`); it uses only lines already in the app.
 > ⭐ **Nothing is live.** The system is not in production.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-26).
 
@@ -18,7 +18,7 @@
 
 # The question
 
-**In one sentence:** You approved the lines a family reads in the app when its claim is refused; **we ask you who may hear those lines on the phone, whether they are still shown while a review is going on, and what the helpline says before a family files.**
+**In one sentence:** You approved the lines a family reads in the app when its claim is refused; **we ask you who may hear those lines on the phone, whether they are still shown while a review is going on, what the helpline says before a family files, and what a family reads when a trustee sends a membership check back.**
 
 **Why it cannot be decided without you:** each answer decides what the Trust tells about a person who has died, and to whom.
 
@@ -29,6 +29,7 @@
 | Q1 | Who may hear the reason on the phone | A |
 | Q2 | The reason while a review is going on | B |
 | Q3 | What the helpline says before a family files | A |
+| Q4 | What a family reads when its lapse check is sent back | A |
 
 ## The one fact that decides it
 
@@ -96,6 +97,25 @@ Today a family can file any claim and is told nothing about these checks. It may
 
 **Our reading:** **A** — the same words for everyone tell a stranger nothing, and the family can still file.
 
+## Q4 — What a family reads when a trustee sends the membership check back
+
+A family appeals a claim refused because the membership had lapsed. The trustee thinks the dates may be wrong and sends the check back to staff. The family's one appeal is now used. Nothing is decided: the claim may be approved, or refused again.
+
+The app's line for a won appeal said *"Good news"* here. We have already changed that to the review line, until the claim is approved.
+
+| | Option | What the family reads | Cost |
+|---|---|---|---|
+| **A** | **The review line,** as built now. | The first line below. | It does not say that the appeal is used, or that a mistake in the dates is being checked. |
+| **B** | **The line for a won appeal.** | The second line below. | A family told "good news" may then be refused. |
+| **C** | **New words,** saying the dates are being checked and the answer may still be no. We would write them and bring them to you. | New words. | One more round before it is settled. A grieving family reads that it may still be refused. |
+
+| | English | Hindi |
+|---|---|---|
+| **A** | A reviewer is taking a fresh look at your claim. | एक समीक्षक आपके दावे को नए सिरे से देख रहे हैं। |
+| **B** | Good news — the earlier decision was overturned and your claim is being taken forward again. | अच्छी खबर — पहले का निर्णय पलट दिया गया है और आपका दावा फिर से आगे बढ़ाया जा रहा है। |
+
+**Our reading:** **A** — it is true at every point until the claim is decided.
+
 ---
 
 # Told, not asked
@@ -121,6 +141,7 @@ Please object if any of this is not what you meant.
 
 - **Earlier versions of this question:** none was sent. Two earlier notes said these words would come to you: in December, about claims filed by phone, and on 26 December, about a lapsed membership.
 - **Corrected in this note:** we first planned to ask only whether you approve the words. Reading the helpline's screens showed that the caller is never checked, so the first question became who may hear them.
+- **Added after writing:** Q4, on 2026-12-26. A review of the code found that the app said *"Good news"* after a check was sent back.
 - **Still uncertain:** (1) we do not know how many refused claims will have no claimant on record; (2) checking a name and a phone number is not proof: someone close to the family may know both; (3) our lawyer has not said on what basis we may phone a nominee. That is about calls we make. Here the claimant calls us, and we have not asked the lawyer about it.
 
 ---
@@ -192,7 +213,7 @@ import json
 n=open('_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-26-6-41-helpline-words-for-a-refused-claim.md',encoding='utf-8').read()
 for l in ('en','hi'):
     j=json.load(open('packages/i18n/locales/%s/claim.json'%l,encoding='utf-8'))
-    for k in ('refused_not_member','refused_within_wait','refused_lapsed','refused_lapsed_within_90'): print(l,k,'ok' if '| '+j['appeal.'+k]+' |' in n else 'DIFFERS')
+    for k in ('refused_not_member','refused_within_wait','refused_lapsed','refused_lapsed_within_90','status_stage1','reversed'): print(l,k,'ok' if '| '+j['appeal.'+k]+' |' in n else 'DIFFERS')
 "
 # the drafts are in no app file yet (nothing)
 grep -rlF 'We can tell the reason only to the person who made the claim' packages/i18n/locales apps/admin/src apps/mobile

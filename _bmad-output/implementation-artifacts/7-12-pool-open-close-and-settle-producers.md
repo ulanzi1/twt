@@ -657,6 +657,24 @@ when their file was run alone, both in code this story does not touch: `joining-
 28 of 28 alone) and `kyc-documents.spec.ts` (3.16, a lock-wait timing leg; 30 of 30 alone). `restoration-discipline-production-path-live`
 refuses any database but `twt_dev` and was run there.
 
+**SHA map, second rebase of 2026-12-26 onto `3d99e8544`** (a CI change and a test fix had landed; BigDev: *"rebase it"*). All 24 commits replayed
+with identical changes and no conflicts (`git range-diff`). Every SHA cited above and in the ledger is a "Before" one.
+
+| Before | After | | Before | After |
+|---|---|---|---|---|
+| `b594a8d80` | `3941bb69d` | | `f156838a7` | `0c3dde4e1` |
+| `1a0ef0ab8` | `bed8858f9` | | `7b5999e7b` | `988f70b2d` |
+| `a01a36eb4` | `73820b24d` | | `9c212d1d1` | `e0668f037` |
+| `c2811bdb1` | `c11442bfa` | | `23c4bf468` | `186428cbd` |
+| `baaedf08f` | `2d12b10f6` | | `6da913284` | `9b74716b5` |
+| `f2eb88c3c` | `95e8691e5` | | `6fb1130c3` | `e2da2be08` |
+| `5d08618cc` | `83b1980f9` | | `3da97bad9` | `a5aa8da76` |
+| `03b4373bc` | `57b5860f2` | | `7aedcab22` | `d437468db` |
+| `93ec00e17` | `f3d800a13` | | `dd79af55d` | `98d9aaa1a` |
+| `6f8785464` | `55d9b8819` | | `4911ae0d3` | `9266886cf` |
+| `9d0dbf39f` | `c326a9576` | | `851ee87b4` | `103a521f4` |
+| `5a23c5990` | `aac942912` | | `97c907bb8` | `f5a1ad8bc` |
+
 ### Completion Notes List
 
 - **Task 1.** `pool/lifecycle.ts` moves a cycle's pools; `mintAndOpenAlert` and `closeCycleAlert` call it after the alert's own event. On a

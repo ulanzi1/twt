@@ -5171,6 +5171,12 @@ So that a family with a PDF, or with a bank that is not one of the five, is not 
 **When** a different person has checked them against it
 **Then** they are matched as any other statement's deposits are, and the statement counts as read
 
+*Added 2026-12-26 (Story 7.14's code review, `7.14-CR-W2`; `2026-12-26-667`, second dated line):*
+
+**Given** a file waiting to be read by hand that has in fact been read since, because the wrong bank was picked and it was added again under the right one
+**When** permitted staff open it
+**Then** they can close that request, and the trustee's "still waiting for staff to read it" warning goes; a different statement of another bank still does not clear it
+
 ---
 
 ### Story 7.18: A Late Statement for Each of the Family's Accounts `[CORRECTIVE]`

@@ -1,3 +1,4 @@
+# last_updated: 2026-12-26bq (STORY 7.14 - BigDev moved one low case to row 7-17 (7.14-CR-W2: a wrong bank pick leaves the trustee's waiting warning up); epics 7.17 gains a criterion; `-667` second dated line. 7-14 stays review. Records only.)
 # last_updated: 2026-12-26bp (STORY 7.14 - CODE REVIEW via bmad-code-review 7.14, three layers: 3 decisions (BigDev, "1A 2A 3A" -> `-667`, committed alone b3a730af0), 12 patches applied (089bf3deb), 1 deferred (7.14-CR-W1), 7 dismissed; the fix diff reviewed by the three layers, then its second round once. Row stays REVIEW. Not pushed. bl, bm, bo are other branches'.)
 # last_updated: 2026-12-26bk (ROW 7-19 - the Panel RULED (DR + KB, relayed): option A, any bank in India -> Decision 2026-12-26-666, committed alone; it supersedes ADR-0033's five-bank list. Nothing holds 7-19's create-story. 7-14 stays review. Records only.)
 # last_updated: 2026-12-26bj (STORY 7.14 - full checks green, run in parts on a fresh database: row in-progress -> REVIEW, story v1.7. One type error in the story's own spec fixed; the first unit run was red under load and its five packages were re-run in full. Task 0.5 (a baseline before the change) was not done. Not pushed. Next: bmad-code-review 7.14.)
@@ -23551,6 +23552,7 @@ development_status:
   7-16-withdraw-a-statement-added-to-the-wrong-drive: backlog
   # 2026-12-26: minted by `2026-12-26-660`. Next after 7-14. Epic 9 promised it (Story 9.3) and only the request was built: nobody can open a stored PDF or
   # type in its deposits. Covers any bank. One person types, a different one checks. Required before the first real drive (Row 81 (f)).
+  # 2026-12-26: 7.14-CR-W2 moved here (7.14's code review): staff close a transcription request left open by a wrong bank pick. See deferred-work.
   7-17-staff-read-a-stored-statement-and-type-in-its-deposits: backlog
   # 2026-12-26: minted by `2026-12-26-660`. Today one account's statement is enough for "read after the close" (`-652` DL4 (c)). New family wording ("which
   # account?") probably needs a Panel note. Required before the first real drive (Row 81 (g)).

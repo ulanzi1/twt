@@ -225,7 +225,7 @@ The registry, the matcher's header and `settlement-read.ts`'s header match the c
 ### Review Findings
 
 `bmad-code-review 7.14`, 2026-12-26, on `04c0398ff` against `origin/main` `7afcfc473` (code and tests only). Three layers in parallel, read-only.
-Rated after reading the code; nothing was run. 3 decision (all answered, now P10-P12), 12 patch, 1 defer, 7 dismissed.
+Rated after reading the code; nothing was run. 3 decision (all answered, now P10-P12), 12 patch, 2 defer, 7 dismissed.
 All 12 patches APPLIED the same day (Change Log 1.9; code `089bf3deb`; what was run: Debug Log). The finding text below is as written at review.
 
 **Decisions, answered (BigDev, 2026-12-26, *"1A 2A 3A"*, to the three questions as put).** Each is now a patch below. D1 widens DL7 and D2 changes
@@ -248,6 +248,8 @@ one clause of AC7, so they go into `.decision-log.md`, committed alone, before t
 - [x] [Review][Patch] P8 (low) - An open, idle form vanishes without a word when a reload changes its row (drive verified, or file no longer failed): the chosen file is lost and focus drops. Close it and say why (new staff wording). [`StatementDrivesList.tsx:410`]
 - [x] [Review][Patch] P9 (low) - A set-aside request with the statement id in capitals answers `not_failed` for a failed file (nothing wrong is written; the page sends lower case). Lower-case the id. [`routes.ts:58`]
 - [x] [Review][Defer] W1 (low) - An open drive with a failed file sorts below closed drives that need nothing, so past 50 drives it is off the page, with no paging or search; the "cut short" line then overstates. [`statement-drives-read.ts:180`] - deferred: AC1 orders it so, and it bites only past 50 drives. Introduced by this story, not pre-existing.
+
+- [x] [Review][Defer] W2 (low) - A wrong bank pick leaves the "waiting for staff to read it" warning on the drive's cases, even after the file is read under the right bank [`reconciliation-review-read.ts`, `awaitingTranscription`] - deferred to row `7-17` (BigDev, *"can we push this fix to 7.17, if not then fix it"*): staff open the file there, and it is required before the first real drive.
 
 Dismissed (7): the two-Indian-days rule can be met by one outage across midnight (ratified DL3; a later good run still reads the file) | the confirm step names a drive while the upload sends the claim (one drive per claim in v1) | lines saved before the per-drive id could be saved twice (nothing is in production) | untyped 4xx shown as "may have been added" (none of those codes is sent) | "a good copy has been added" is not checked (DL4 gives a person's reason) | a "cannot be read" file reaches the review list only once a takeover row exists (AC6 as written) | a second upload of the same file has no saved rows of its own (needs a lost file too, and the lines are already saved).
 

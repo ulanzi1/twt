@@ -1,0 +1,353 @@
+---
+baseline_commit: 7afcfc473
+---
+
+# Story 11b.24: A stale settings change is refused, and every stored audit id is real `[CORRECTIVE]`
+
+Status: ready-for-dev
+
+<!--
+v1.0 (2026-12-26) - CREATED by bmad-create-story 11b.24 at 7afcfc473 (= origin/main, fetched), worktree
+.claude/worktrees/11b-24-settings-change-conflicts-and-audit-links, branch story/11b-24-settings-change-conflicts-and-audit-links.
+Upstream is origin/main: push the first time with an explicit refspec. No node_modules yet: run `pnpm install` in the worktree first.
+
+v1.1 (2026-12-26) - DL1-DL3 ANSWERED by BigDev ("yes to all"): Decision 2026-12-26-668, committed alone a727facbb.
+
+NUMBERS: decision id: 2026-12-26-668 (re-check on any rebase) | migration: NONE | permission key: NONE | feature flag: NONE | ADR: NONE | roster row: NONE
+Not validated by a second pass. No test was run for this story: everything about the code was found by reading at 7afcfc473.
+Line numbers will drift: re-read the FUNCTION they name.
+-->
+
+## Story
+
+As a **trustee or administrator who changes a Pariwar's settings**,
+I want my change refused when someone has changed the same setting since I opened the page, and every recorded change to lead to its audit line,
+so that nobody's decision is replaced without a warning and any change can be traced.
+
+## The three defects
+
+**1. A stale change wins without a warning.** Two people open the page at version 3. The first saves version 4. The second, still looking at
+version 3, saves version 5. Both succeed. The first person's decision is replaced and nobody is told. Both versions stay in the history.
+
+| Setting | Write path | Today |
+|---|---|---|
+| Contribution amount, standard change | `scheduleStandardChange` → `insertNewHead`, `packages/domain/src/pool/fixed-amount.ts` | lock only, no version check |
+| Contribution amount, emergency override | `applyEmergencyOverride`, same file | lock only, no version check |
+| Nominee-bank masking | `setNomineeBankMaskingSchedule`, `packages/domain/src/claim/nominee-bank-masking-policy.ts` | lock only, no version check |
+
+The advisory lock is the cause as well as a cure. It turned a collision, which at least failed, into a queue, where both writers succeed
+(`-201`, "the finding that decides it"). The lock stays; the version check goes beside it.
+
+**2. A retry makes a second version.** None of these routes accepts an `Idempotency-Key`. A double press, or a second press after a lost answer,
+writes a second version. For the contribution amount it also writes a second audit line and calls the notification hook twice.
+
+**3. Two stored audit ids point at nothing.** `nominee-bank-masking/handlers.ts` and `directory-publication/handlers.ts` make up an id with
+`randomUUID()` and store it in the row's `audit_id`. `withCompensatingAudit` writes the real audit line under a different id and hands that id
+to `mutate`, where both handlers ignore it. No foreign key and no test notices. The made-up id also goes into `requestPayloadHash`, so that hash
+can never be recomputed from the request.
+
+**A fourth, from the same retrospective row ("Audit timing remains → AI-11b-3"):** for masking and directory publication the transaction commits
+in the `onSend` hook, after the audit line is final. If that COMMIT fails, the audit log says a change was made that was not, and no
+`_rolled_back` line follows.
+
+**Source:** Epic 11b retrospective, section 5 items 3 and 4, action **AI-11b-3**. **Done when:** a stale save is refused with a clear message, and
+each id finds its audit line.
+
+**How much this matters today.** The contribution amount is the live half: it decides what each pool collects per member. The masking setting has
+had no visible effect since Story 11b.11 took bank details off the public page (`-190` cl.1). It is kept on purpose (`-190` cl.4) and its fix is
+already ruled, so it is built here, but do not describe it as protecting anything now. Nothing is in production.
+
+## Rulings this story relies on (quoted; do not re-open)
+
+- **`2026-09-05-201`** (author-commit), masking:
+  - cl.1 *"BOTH, ⛔ NOT EITHER"*: a version check and an idempotency key.
+  - cl.2 *"IDEMPOTENCY IS EVALUATED FIRST, `expectedVersion` SECOND"*, *"and say so at the call site"*. Reversed, a person's own retry is refused
+    as somebody else's change.
+  - cl.3 the key is **opt-in**; reuse `idempotency.createKeyedStore`; namespace by route + scope + `pariwarId`.
+  - cl.4 `expectedVersion` is **required**, `number | null`; `null` means *"I believe this Pariwar has no schedule yet"*. A mismatch is a **409**
+    with its own code, `nominee_bank_masking.version_conflict`, **registered** in the error-mapping registry.
+  - cl.5 the version stays on screen.
+  - cl.6 the advisory lock stays.
+  - cl.7 names `pool/fixed-amount.ts` as *"the same lock on the same shape"*, *"recorded as an observation, ⛔ not ruled here"*. That is why
+    `2026-12-26-668` was written: it applies cl.1-4 to the contribution amount, on both paths.
+- **`2026-09-06-203`** cl.7: the drive target shipped both controls from day one. It is the pattern to copy, with the corrections below.
+- **`2026-08-16-124`** cl.6 as clarified by `-125`: an emergency change may not start before the amount now in force did. Unchanged.
+- **`2026-08-16-123`** cl.2: who may attest an emergency change. Unchanged, and still checked first.
+- **`2026-09-02-178`**: only a `super_admin` changes masking. Unchanged.
+
+## Decisions for BigDev (none is the Panel's) - ANSWERED 2026-12-26, all as recommended
+
+*BigDev: "yes to all"* → Decision `2026-12-26-668`, committed alone `a727facbb`. The table is kept as it was put.
+
+Checked against the §0 gate in `trustee-panel-routing-note-TEMPLATE.md`: nothing here changes who may set an amount, what a member pays, the notice
+period or who is told. It is a save-conflict mechanism, the ground on which `-201` was author-committed.
+
+| | Question | Recommended |
+|---|---|---|
+| **DL1** | Give the contribution amount the same two controls as `-201`, on **both** its paths? An emergency override made from an out-of-date page would then be refused, and the trustee reloads and does it again. | **Yes, both.** The emergency record can never be edited afterwards, so a wrong one is worse than a minute's delay. |
+| **DL2** | The staff words in "Words on the screens" below. | Approve or edit. English only, as every admin page. |
+| **DL3** | Leave the directory-publication switch **without** a version check? | **Yes, leave it out.** It is the switch that takes members' names off the public list. Turning it off must never be refused because the page is old. Only its audit id and its commit timing change. |
+
+## Policy meaning (AI-10-1)
+
+No predicate that gates a member's access to a benefit is added or changed. The amount, its notice period and who may set it stay as they are; the
+only new refusal is to staff, for a page that is out of date.
+
+## Acceptance Criteria
+
+1. **Masking, stale save refused.** `PUT …/admin/nominee-bank-masking/schedule` requires `expectedVersion` (positive integer or `null`). If it is not
+   the open head's version: 409 `nominee_bank_masking.version_conflict`, and no row is added or closed. Leaving the field out is a 400.
+2. **Contribution amount, stale save refused, on both routes.** `POST …/pool-fixed-amount/schedule` and `…/emergency` require `expected_version`,
+   the **newest version in the schedule**, or `null` when there is none. A mismatch is 409 `pool.fixed_amount_version_conflict` (the existing code):
+   no schedule row, no attestation row, no notification, and one `admin_pool_fixed_amount.rejected` audit event.
+3. **The first save is safe too.** Two people saving on a Pariwar with no schedule, both sending `null`: one succeeds, the other gets the 409.
+4. **It holds in a real race.** With two database connections, the second writer waits for the first, then gets the conflict, and the error carries
+   the version the first writer created. Shown for masking and for both amount paths.
+5. **A retry is not a second change.** With the same `Idempotency-Key`, all three write routes return the first answer (same status, same body), and
+   there is still one version. For masking there is one `pariwar.nominee_bank_masking.changed` line. For the amount there is one success audit event
+   and one notification, and for an emergency one attestation. The key is checked **before** the version, so a retry that carries the old version
+   gets the recorded answer, not a 409. Without the header the routes work as they do today.
+6. **Bad and busy keys.** A blank, repeated or over-255-character key is a 400. A key whose first attempt has not finished is a 409 with its own
+   code, different from the version conflict. A failed attempt frees its key.
+7. **Every stored audit id is real.** After two changes through the route, each `pariwar_nominee_bank_masking_schedule.audit_id` equals the `audit_id`
+   of its own `audit_log_entries` line, and the two differ. The same for `pariwar_directory_publication.audit_id` after each flip.
+   `requestPayloadHash` no longer contains an audit id, on either route.
+8. **A failed commit is not recorded as done.** For masking and directory publication the COMMIT happens inside `mutate`. If it fails: the answer is
+   an error, no row was changed, and the audit log has the `…_rolled_back` line. For masking the same key can then be used again (the directory
+   switch takes no key).
+9. **The screens send the version the person saw.** Both pages send the version shown when the person began editing, not the newest one loaded since.
+   If the setting changes under an edit, the typed text stays and the page says so. A version conflict shows its own words; on the masking page it
+   no longer reads as "your user record has no display name set".
+10. **Saving twice in a row works.** After a successful save the form is cleared and the next save carries the new version. The person is not refused
+    because of their own last change.
+11. **A guard against defect 3 coming back.** A unit test fails if a file under `apps/api/src/modules` that calls `withCompensatingAudit` also makes
+    an audit id with `randomUUID()`. It has a planted violation it must catch, and a case with an allowed `randomUUID()` it must not flag.
+12. **Nothing else moves.** No migration, permission, role, notice period, panel rule, step-up rule, cache header or member-facing text changes. The
+    directory switch still accepts every save in both directions. The drive-target module is not edited.
+13. **No comment is left false.** Those in Task 6 are true after the change.
+14. **Seen on a screen.** Both conflict messages, and a save that succeeds after a reload, seen in a browser with two sessions. What was not seen is
+    recorded as not seen.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 - Before code**
+  - [ ] 0.1 `git fetch origin`; re-read the functions named here if `main` moved past `7afcfc473`. `pnpm install`. Absolute paths; never `cd` to the
+        main checkout. Check whether `11b-18` (drive target) has started.
+  - [x] 0.2 *(Done 2026-12-26: `-668`, `a727facbb`.)* BigDev answers DL1-DL3. Write **one** author-commit entry in `.decision-log.md` and commit it **alone**, before any code. It applies
+        `-201` cl.1-4 to the contribution amount, records DL3, and carries the approved words. It supersedes nothing.
+  - [ ] 0.3 Peers on 2026-12-26: `6-39c` and `7-14` both edit `apps/admin/src/api/client.ts` and `hooks.ts`; `6-39c` also edits
+        `packages/domain/src/claim/errors.ts`. Expect small conflicts; keep the new error class out of `claim/errors.ts` (Task 1.1).
+
+- [ ] **Task 1 - Domain: the version check (AC 1-4)**
+  - [ ] 1.1 `nominee-bank-masking-policy.ts`: add `NomineeBankMaskingVersionConflictError` beside the existing error class, modelled on
+        `DriveTargetVersionConflictError` (`pool/errors.ts`): fields `pariwarId`, `expectedVersion`, `actualVersion`, a `code` and `toErrorResponse`.
+        The message must not say "somebody else": it can be the same person in another tab.
+  - [ ] 1.2 `SetNomineeBankMaskingInput.expectedVersion: number | null`, **required**. In `setNomineeBankMaskingSchedule`, after the lock, compare it
+        with the open head already read there (`head?.version ?? null`) and throw before the close step.
+  - [ ] 1.3 Turn a `23505` from the close/insert pair into the same error, as `setDriveTargetSchedule` does.
+  - [ ] 1.4 `fixed-amount.ts`: `expectedVersion: number | null`, **required** on `ScheduleStandardChangeInput` and `ApplyEmergencyOverrideInput`. One
+        helper takes the lock, reads `latestScheduleVersion` (0 means none: compare as `null`) and throws. Call it in the emergency path right after
+        its lock and **before** the start-date check, or a stale page gets the wrong refusal. Call it in the standard path before `insertNewHead`.
+        `insertNewHead` keeps its own lock.
+  - [ ] 1.5 `PoolFixedAmountVersionConflictError` gains `expectedVersion` and `actualVersion`; the two existing `23505` throws pass them. Same code.
+  - [ ] 1.6 `seedGenesisFixedAmount` is not changed: it writes only when no row exists.
+
+- [ ] **Task 2 - Contracts (AC 1, 2)**
+  - [ ] 2.1 `SetNomineeBankMaskingRequest.expectedVersion` and `expected_version` on both amount requests: `z.number().int().positive().nullable()`.
+        **Not** `.optional()`. Keep `.strict()`. Amount fields are snake_case, masking camelCase.
+  - [ ] 2.2 `packages/contracts/scripts/emit-openapi.ts`: the masking PUT's new field, the header and the two new 409s. Then
+        `pnpm contracts:emit-openapi` and commit `openapi/v1.yaml`. The amount routes are not in the OpenAPI file; do not add them.
+
+- [ ] **Task 3 - API: the key, the ids, the commit (AC 5-8)**
+  - [ ] 3.1 New `apps/api/src/lib/optional-idempotency.ts`: one small helper used by masking and the amount. Header absent → run. Header unusable
+        → 400. Claimed with a result → return it. Claimed without → 409. Its contract, in its header: **`run` has committed when it resolves**.
+        If `run` throws, release the key. If only `recordResult` fails, the change **is** saved: log it, release the key, return the result.
+        Do not copy the drive-target version: it records before the commit. Do not move other modules onto the helper.
+  - [ ] 3.2 Codes: `nominee_bank_masking.idempotency_key_invalid` / `.idempotency_in_progress`; `pool.fixed_amount_idempotency_key_invalid` /
+        `pool.fixed_amount_idempotency_in_progress`. Namespaces: `nominee-bank-masking:set:{pariwarId}`,
+        `pool-fixed-amount:schedule:{pariwarId}`, `pool-fixed-amount:emergency:{pariwarId}`. TTL 24 h.
+  - [ ] 3.3 `nominee-bank-masking/handlers.ts`: wrap the write in the helper, with `-201` cl.2's reason stated at the call site. Delete the
+        `randomUUID()`; use `mutate: async ({ auditId }) => …`. Inside `mutate`, after the domain call, `await closeScopeTx(request.scopeTx, true)`
+        (the `field-worker/undo-handlers.ts` shape). `onSend` then does nothing, because `scopeSet` is already false.
+        The hash drops `audit_id` and gains `expected_version`.
+  - [ ] 3.4 `directory-publication/handlers.ts`: the same id fix, hash fix and commit inside `mutate`. **No key, no version check** (DL3).
+  - [ ] 3.5 `pool-fixed-amount/handlers.ts`: pass `expected_version` through. The helper wraps from `openScopeTx` to the audit event and the hook, so a
+        replay repeats neither. Its transaction already commits before the audit event: keep that order. `reply.status(201)` stays **outside**
+        the wrapper, so a replay is also a 201.
+  - [ ] 3.6 Register the masking conflict in `middleware/error-mapping/index.ts` → 409, beside the drive-target block. The amount conflict is already
+        mapped by `translateFixedAmountError`.
+
+- [ ] **Task 4 - Admin screens (AC 9, 10)**
+  - [ ] 4.1 `client.ts` / `hooks.ts`: the three write calls take an `idempotencyKey` and send `idempotency-key`. Each hook refetches on **error** too.
+        The amount hooks' `onSuccess` must keep **returning** the refetch promise. No key is made inside a hook.
+  - [ ] 4.2 Pages hold the key in a ref through the existing `attemptKey(ref, body)` (same body, same key; edited body, new key); clear it on success.
+        Do not copy `DriveTargetPage`'s `??= newIdempotencyKey()`: it keeps the key after an edit, and the server would replay the old answer.
+  - [ ] 4.3 `MaskingScheduleForm`: take `currentVersion`; hand back the version seen when editing began, as `DriveTargetForm` does with
+        `seededVersionRef`, including not wiping a form that is being edited. **Trap:** the mode radio is a separate `useState`, so
+        react-hook-form's `isDirty` misses it. "Being edited" is `isDirty || mode !== seededMode`.
+  - [ ] 4.4 `MaskingSchedulePage`: `errorMessage` treats **every** 409 as "no display name". Branch on `error.code`; an unknown 409 gets the
+        `unexpected` words. A network failure shows the "could not reach the server" words, not the browser's raw text. On a Pariwar change, reset the
+        mutation and the key. Keep the focus move after Save (Story 11b.8).
+  - [ ] 4.5 `FixedAmountPage`: the version to send is `schedule[0]?.version ?? null`. **Not** `effective_version`: when a change is scheduled ahead, the
+        newest version is the scheduled one, and `effective_version` would be refused every time. Each form remembers the version from the moment it
+        was first edited. The step-up resend sends the same body, so the same version and key.
+  - [ ] 4.6 After a successful amount save, clear that form's amount (and the emergency reason and panel). Today they stay, so the form would keep the
+        old version and refuse the person's own next change.
+  - [ ] 4.7 `FixedAmountRoute`: render `<FixedAmountPage key={pariwarId} …>`. Today typed values survive a move to another Pariwar, and a version
+        number from one Pariwar can match the other's.
+  - [ ] 4.8 The words below go in each module's `i18n-en.ts`.
+
+- [ ] **Task 5 - Tests** (see "Building the tests")
+  - [ ] 5.1 Write the AC 1, 2, 5, 7 legs first and watch them fail.
+  - [ ] 5.2 Update every existing caller (list below).
+  - [ ] 5.3 Run the mutants. Call a leg proven only if its mutant was run and went red.
+  - [ ] 5.4 `turbo run lint typecheck test`, the live-database suites for `domain` and `api`, the root gates in `scripts/ci-local.sh`, `a11y-axe`. Check
+        the machine's load first; one heavy run at a time.
+  - [ ] 5.5 The browser pass (AC 14).
+
+- [ ] **Task 6 - Comments and records (AC 13)**
+  - [ ] 6.1 "pre-generated" audit anchor → the audit line's own id: `nominee-bank-masking-policy.ts` (header and `auditId`),
+        `member/directory-publication.ts` (header and `auditId`), `schema/pariwar_nominee_bank_masking_schedule.ts`.
+  - [ ] 6.2 `fixed-amount.ts`, two `auditId?` doc-lines: *"The audit line id (written FIRST by the route)"* is false. The route passes nothing and the
+        column stays NULL, as the schema file says.
+  - [ ] 6.3 The rejection lists in the headers of `nominee-bank-masking/handlers.ts` and `routes.ts`. In `error-mapping/index.ts` the drive-target
+        block calls masking the counter-example: still true for `UngovernedNomineeBankMaskingChangeError`, no longer for the conflict.
+  - [ ] 6.4 `deferred-work.md`, dated lines, nothing deleted: the masking idempotency item promoted by `-201`; the 10.30 item on
+        `requestPayloadHash`; the drive-target item on commit order (closed for masking and directory publication only; the drive target itself
+        stays open).
+  - [ ] 6.5 Story 11b.3a, the `-201` review item: a dated line pointing here. Its other open boxes belong to AI-11b-5.
+  - [ ] 6.6 `epics.md`: a short section for 11b.24, so a sprint-planning run cannot drop it.
+  - [ ] 6.7 `sprint-status.yaml`: row and ledger entry; re-take the letter just before writing. AI-11b-3 becomes `done` only when this lands.
+
+## Words on the screens (approved by BigDev 2026-12-26, `-668` item 2; use them exactly)
+
+| Where | Words |
+|---|---|
+| Masking, conflict | This setting has changed since you started, so your change was not saved. Reload the page to see the current setting, then make your change again if you still want it. |
+| Masking, changed while editing | This setting changed while you were editing. Your text is still here, but it cannot be saved over the newer setting. Reload the page to start from the current one. |
+| Masking, under the version | If this number changes before you save, your change is refused instead of replacing the newer setting. |
+| Amount, conflict | The contribution amount has changed since you started, so your change was not saved. Reload the page to see the current amount and any scheduled change, then enter yours again if you still want it. |
+| Amount, changed while editing | The contribution amount changed while you were editing. What you typed is still here, but it cannot be saved over the newer change. Reload the page to start from the current one. |
+| Both, still saving | This change is already being saved. Wait a few seconds and try again. If this message stays, reload the page. |
+| Both, no connection | We could not reach the server, so we do not know whether your change was saved. Try again without changing anything: it will not be saved twice. |
+
+"Somebody else" is avoided on purpose: the other change may be the person's own, in another tab or in the page's other form.
+Two gates read these files: the masking and directory copy may not use the adverbs listed in `nominee-bank-masking-terminology.test.ts` (it scans comments
+too, and part of `hooks.ts`), and the microcopy gate refuses "receipt", "report" and "invoice" in admin code.
+
+## Dev Notes
+
+### Current state of each file, and what must survive
+
+| File | Today | Keep |
+|---|---|---|
+| `packages/domain/src/claim/nominee-bank-masking-policy.ts` | validate → lock → read head → clamp start time → close head → `max(version)+1` → insert | the lock, the clamp, every governance check, "no head" meaning never set |
+| `packages/domain/src/pool/fixed-amount.ts` | standard: 90-day check, then `insertNewHead`. Emergency: lock → start-date check → `insertNewHead` → attestation | the notice floor, the emergency start-date rule, `closeOpenHead`'s two cases, schedule and attestation written together |
+| `apps/api/…/nominee-bank-masking/handlers.ts` | made-up id; commit in `onSend` | display name resolved on the server before the write; no bank field anywhere |
+| `apps/api/…/directory-publication/handlers.ts` | the same | both directions always possible |
+| `apps/api/…/pool-fixed-amount/handlers.ts` | opens its own transaction; commit → audit event → hook | eligibility checked **before** display names (a test pins it); rejected attempts audited |
+| `apps/admin/…/pool-fixed-amount/FixedAmountPage.tsx` | two forms in one component's state | the step-up loop, the attestor list and its pruning, the Scheduled region |
+| `apps/admin/…/nominee-bank-masking/*` | form re-seeds on every change of the setting | opens on the setting in force; `0` days is a real value; reason never pre-filled |
+
+### Design notes
+
+- **Pattern to copy:** Story 11b.13's drive target (`pool/drive-target-policy.ts`, `drive-target/handlers.ts`, `DriveTargetForm.tsx`), **except** its
+  key helper (records before the commit), its page's key handling, and its *"Somebody else"* wording.
+- **Why the amount needs the key as well as the version.** With only a version check, a trustee whose first press worked but whose answer was lost
+  presses again and is told the amount changed, when they changed it (`-201` cl.2).
+- **A COMMIT whose answer is lost** can land and still look failed. The key is freed, the retry is refused with the conflict, and nothing is saved
+  twice. This is why the words say "has changed", not "somebody changed it". Known house-wide limit, recorded under other stories; not solved here.
+- **A refused masking save leaves two audit lines**, the intent and its `_rolled_back`. That is how `withCompensatingAudit` works (ADR-0030) and how
+  the drive target behaves. Do not add a pre-check outside the lock to avoid it.
+- **Connections.** Claim the key before `openScopeTx` and record it after the commit, never inside the transaction. The amount routes already hold two
+  connections (the scope hook's and their own).
+- **The amount's `audit_id` stays NULL.** Its audit line is written after the commit, by design, as `schema/pool_fixed_amount_schedule.ts` records.
+  NULL claims nothing; the defect is an id that points nowhere. Changing it means moving that module to another audit method: not this story.
+- **Checked and not a defect:** four claim-intake handlers also make an id with `randomUUID()`. It is not stored in any table: `projectClaimState` only
+  returns it, and the audit event only hashes it. Those files call `emitAuthAudit`, not `withCompensatingAudit`, so AC 11 does not flag them.
+- **No new library.** Fastify, Drizzle, Zod, TanStack Query and react-hook-form are used only in ways already in these files.
+
+### Building the tests
+
+**Existing callers that will stop compiling or fail:**
+
+- `packages/domain/tests/integration/claim/nominee-bank-masking-concurrency.spec.ts`: its main test asserts that **both** writers succeed as versions 1
+  and 2. That is the defect. Rewrite it: B is refused with `actualVersion === 1`; one row, and it is A's.
+- `…/claim/nominee-bank-masking-schedule.spec.ts`, `…/rls/nominee-bank-masking-schedule-policy-regression.spec.ts`
+- `packages/domain/tests/pool/fixed-amount.test.ts`, `…/integration/pool/pool-fixed-amount.spec.ts`, `…/integration/pool/contribution-binding.spec.ts`
+- `packages/contracts/tests/pools-fixed-amount.test.ts` (vitest does not type-check it: run it). Masking has no contract test: add one.
+- `apps/api/tests/integration/pool-fixed-amount/fixed-amount.spec.ts`, `…/nominee-bank-masking/admin.spec.ts`,
+  `…/public-pages/sahyog-vivran.spec.ts` (`setNomineeBankMaskingSchedule`)
+- `apps/admin/tests/fixed-amount-page.test.tsx`, `apps/admin/tests/nominee-bank-masking-page.test.tsx`
+
+**New legs worth naming:**
+
+- *Race* (AC 4): copy `drive-target-concurrency.spec.ts`. Assert `actualVersion`, because without the lock the `23505` path throws the same class with
+  the same code, and the test would pass for the wrong reason.
+- *Amount with a change scheduled ahead:* newest version 2, in force version 1. Sending 2 works; sending 1 is refused. At the route and on the page.
+- *Stale emergency that would also fail the start-date rule:* gets the conflict, not `…backdated_before_head`.
+- *Audit ids* (AC 7): compare the stored id with the id read from `audit_log_entries`. A "looks like a UUID" check passes on the defect.
+- *Failed commit* (AC 8): wrap `closeScopeTx` with `vi.mock('…/multi-tenant/scope-tx.js')` so that one commit rolls back and throws. Then read the row,
+  the `_rolled_back` line, and a second try with the same key. `code-read.spec.ts` shows how to wrap a real module.
+- *Display name missing* on the masking PUT: still its own 409 and its own words (no test exists today).
+- *Pages:* a refetch with a newer version during an edit still sends the older one; a radio-only edit counts as an edit; two saves in a row send N and
+  then N+1; the same key on an unchanged retry and a new one after an edit.
+
+**Mutants**
+
+| | Break | Must go red |
+|---|---|---|
+| M1 | the version check removed, in each of the three domain paths | AC 1 / AC 2 stale legs |
+| M2 | the lock removed, masking and amount | AC 4, through `actualVersion` |
+| M3 | `randomUUID()` put back, each handler | AC 7 and the AC 11 fence |
+| M4 | the commit moved back out of `mutate`, each handler | AC 8 |
+| M5 | the page sends the newest loaded version | AC 9 |
+| M6 | the page sends `effective_version` | the scheduled-ahead leg |
+| M7 | the amount form not cleared after a save | AC 10 |
+| M8 | the page's 409 branch by code removed | AC 9, the wrong-words leg |
+
+Commands: always `env -u DATABASE_URL …` for a run that should not touch a database. The live suites use their own container and fresh database.
+Read `packages/domain/tests` integration notes before adding an own-committing test: fresh Pariwar per test, no counts on shared tables.
+
+### Previous story (11b.23) and recent work
+
+- Its fixture repeated the reader's mistake, so every test was green. Here the equivalent is a test that checks the audit id's shape, not the line.
+- Its fence was first a text search and missed two forms; it was rewritten to read parsed code. Do the same for AC 11.
+- Both reviews found comments left false by the fix. Task 6 lists the ones known now; search again after the build.
+- `closeScopeTx` has rethrown a failed COMMIT since 2026-10-15 (6.36a). The retrospective asked for the audit half; that is AC 8.
+
+### Not in this story
+
+- The drive target's own commit order, and its page's key handling (`11b-18` is about to change that module's authority). Dated line in Task 6.4.
+- `UngovernedNomineeBankMaskingChangeError` having no registered status, the masking start-time clamp and its hash, the day count missing from the audit
+  locator: open 11b.3a review items, AI-11b-5.
+- An idempotency key on the directory switch (10.30's deferred item keeps its trigger).
+- Real member notifications for an amount change. The hook is still a placeholder.
+- **Whether a second person must approve a change to the amount.** Today one person can make it alone. That is the Panel's question; the draft note is
+  `trustee-panel-routing-note-2026-12-26-second-approval-for-the-contribution-amount.md`. Do not build any part of it here.
+
+### References
+
+- `_bmad-output/implementation-artifacts/epic-11b-retro-2026-12-25.md` §5 items 3-4, §6, §7 (AI-11b-3)
+- `.decision-log.md`: `2026-12-26-668`, `2026-09-05-201`, `2026-09-06-203`, `2026-08-16-123`, `-124`, `-125`, `2026-09-02-178`, `2026-09-04-190`
+- `docs/adr/ADR-0030-compensating-audit-mechanization.md`; `packages/domain/src/audit/compensating.ts`
+- `apps/api/src/modules/multi-tenant/index.ts` (`onSend`), `scope-tx.ts`; `packages/domain/src/idempotency/keyed-store.ts`
+- `apps/api/tests/integration/drive-target/admin.spec.ts`: the audit-id, stale and replay legs to copy
+- `_bmad-output/implementation-artifacts/11b-13-per-pariwar-drive-target-substrate.md`, `11b-3a-…md`
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
+
+## Change Log
+
+| Version | Date | Change |
+|---|---|---|
+| v1.0 | 2026-12-26 | Created by `bmad-create-story 11b.24` at `7afcfc473`. DL1-DL3 open. Not validated by a second pass. |
+| v1.1 | 2026-12-26 | DL1-DL3 answered, all as recommended (`-668`, `a727facbb`). Words approved. Task 0.2 done. The second-approval question named as out of scope. |

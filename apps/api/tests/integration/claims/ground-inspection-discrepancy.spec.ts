@@ -803,6 +803,9 @@ describe.skipIf(!hasDatabase)('Story 6.27d — the inspector\'s discrepancy thro
   });
 });
 
+const LEGACY_LOCK_WAIT_MS = 500; // one try
+const LEGACY_LOCK_TRIES = 15; // with the pauses, ~9 s at most — inside the file's 20 s test timeout
+
 /**
  * A PRE-0147 completed FULL row (R1): 0147's completed-row CHECK is `NOT VALID`, so such a row can carry a NULL source —
  * but every NEW write is checked. Reproduced as history made it, in ONE committed transaction: drop the CHECK, complete the
@@ -811,22 +814,35 @@ describe.skipIf(!hasDatabase)('Story 6.27d — the inspector\'s discrepancy thro
  * the row on ANOTHER pooled connection, which a connection-local shadow cannot reach. ⚠ It takes ACCESS EXCLUSIVE on the
  * shared table at the DROP and holds it until its COMMIT (DROP → UPDATE → ADD → COMMIT, all short — round 3, R3-14), on a
  * FRESH connection that holds ⛔ other lock first — so ⛔ lock upgrade and ⛔ deadlock (round 1's CR6 shape). Its own wait
- * for that lock is bounded by `lock_timeout`; a parallel file touching the table queues behind it until the COMMIT. The
- * committed row is history of the kind 0147 already forbids validating over (⛔ never `VALIDATE` it while such a row exists).
+ * for that lock is bounded by `lock_timeout`; a parallel file touching the table queues behind it until the COMMIT.
+ * ⭐ That wait must be SHORT and RETRIED, ⛔ one long one (main run 51907834228, 2026-12-26). A visit request holds TWO
+ * connections: `request.scopeTx` has read this table and commits only after the handler, whose own scope transaction then
+ * reads it again. Once the DROP is queued, that second read queues BEHIND it while the DROP waits for the first — and
+ * Postgres sees ⛔ deadlock, because the last link is the app. Only the DROP giving up its place lets the request finish.
+ * The committed row is history of the kind 0147 already forbids validating over (⛔ never `VALIDATE` it while such a row exists).
  */
 async function forceLegacyCompletedNullSource(pool: pg.Pool, pariwarId: string, groundInspectionId: string): Promise<void> {
   const name = 'claim_ground_inspections_completed_death_facts_check';
   const c = await pool.connect();
   try {
-    await c.query('BEGIN');
     const { rows } = await c.query<{ def: string }>(
       `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = $1 AND conrelid = 'claim_ground_inspections'::regclass`,
       [name],
     );
     const def = rows[0]?.def;
     if (!def || !/NOT VALID$/.test(def)) throw new Error(`unexpected ${name}: ${def}`);
-    await c.query(`SET LOCAL lock_timeout = '10s'`);
-    await c.query(`ALTER TABLE claim_ground_inspections DROP CONSTRAINT ${name}`);
+    for (let tried = 1; ; tried++) {
+      await c.query('BEGIN');
+      await c.query(`SET LOCAL lock_timeout = '${LEGACY_LOCK_WAIT_MS}ms'`);
+      try {
+        await c.query(`ALTER TABLE claim_ground_inspections DROP CONSTRAINT ${name}`);
+        break;
+      } catch (err) {
+        if ((err as { code?: string }).code !== '55P03' || tried === LEGACY_LOCK_TRIES) throw err; // 55P03 = lock_not_available
+        await c.query('ROLLBACK');
+        await new Promise((resolve) => setTimeout(resolve, 100)); // whoever queued behind the DROP goes first
+      }
+    }
     const updated = await c.query(
       `UPDATE claim_ground_inspections SET status = 'completed', completed_at = clock_timestamp(), death_date_source = NULL,
               death_date_ciphertext = NULL, death_date_index = NULL, death_time_ciphertext = NULL, original_certificate_verdict = NULL,

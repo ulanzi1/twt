@@ -179,7 +179,7 @@ Reviewed `e705b7e3e..73c0e964f` on 2026-12-26. Both list handlers use the writer
 - [x] [Review][Patch] **11b.23-CR-P4 · Low · AC 4** — Verify that the corrupt fixture contains a bank row with the deliberately corrupt value. Skipping its insert produces the same result as the no-details case and passes both checks. Use the claim IDs returned by `seedDrives` to distinguish the two cases. [apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts:158–169,185–200]
 - [x] [Review][Patch] **11b.23-CR-P5 · Low · AC 7** — Exercise both decrypt helpers in the invalid-row guard tests. Give each malformed row a nominee ciphertext and assert that neither helper ran. The current row defaults to a null nominee and the guard test checks only the KYC mock. [apps/api/tests/unit/member-drive-list-handler.test.ts:191–218]
 - [x] [Review][Patch] **11b.23-CR-P6 · Low · AC 8** — Correct the remaining description of both names as KYC fields in the member handler and unit test. Document the fixture's two failure flags, which can create a bank row even when the name is omitted, and qualify the “never encryptKycField” statement. [apps/api/src/modules/member-pool/handlers.ts:318, apps/api/tests/unit/member-drive-list-handler.test.ts:11,199, apps/api/tests/integration/public-pages/_fixture.ts:6,56–80]
-- [x] [Review][Defer] **11b.23-CR-W1 · Medium** — An uppercase Pariwar UUID gives the first holder's name on the public list and null on the public detail route. The detail reader uses the raw URL value. AC 7 limits detail-handler edits to comments. [apps/api/src/modules/public-pages/handlers.ts:1116–1119] — deferred, pre-existing
+- [x] [Review][Defer] **11b.23-CR-W1 · Medium** — An uppercase Pariwar UUID gives the first holder's name on the public list and null on the public detail route. The detail reader uses the raw URL value. AC 7 limits detail-handler edits to comments. [apps/api/src/modules/public-pages/handlers.ts:1116–1119] — deferred, pre-existing. **CLOSED 2026-12-26** by `04b7c34a3`, on BigDev's approval ("yes"), as an exception to AC 7
 
 **Additional review checks.** A temporary Vitest transform applied the three changes described in P2–P4 together. All 12 tests in `nominee-name-on-drive-lists.spec.ts` and all 7 in `member-drive-list-handler.test.ts` still passed. Separate probes confirmed P1 and W1 and verified the two distinct names on the unchanged detail route with a lowercase ID. No transform was saved in the repository.
 
@@ -351,7 +351,15 @@ The other packages' tests, the live-database suites outside the API and `a11y-ax
 - ✅ Resolved review finding [Low]: **P4** - the stored values are read back by claim id. The wrong-class row had the same gap and is checked too.
 - ✅ Resolved review finding [Low]: **P5** - both malformed rows carry both ciphertexts, and neither helper may run.
 - ✅ Resolved review finding [Low]: **P6** - the member handler's and unit test's wording, and the fixture's three options.
-- **11b.23-CR-W1 stays deferred** (`deferred-work.md`); not touched.
+- **11b.23-CR-W1 is closed** (`04b7c34a3`). It was deferred because AC 7 allows only comment changes in the single-drive handlers. BigDev approved an
+  **exception to AC 7** on 2026-12-26 for the public one. The handler now uses the lower-case Pariwar id throughout. The same fault also hid the
+  family memorial and put the id as typed into the appeal-disclosure audit line; both are fixed by the same change. The public website
+  already lower-cases the id, so only direct callers of the API were affected. The comment on `uuidBrand` (`packages/domain/src/ids/index.ts`) said ids are
+  not lower-cased; they are, and it now says so.
+- **CR-W1 evidence:** two tests, both red before the fix (names, memorial); the audit-line check red with only that line put back. After it: the 20
+  live specs that touch the public pages, 349 passed; the 50 API unit files that read source or name these pages, 710 passed;
+  `turbo run lint typecheck` 42 of 42; eight root gates that scan these files. The full 4,744-test run above was on `d9db53db1`, before this
+  change, and was not repeated.
 
 - **The fix is two calls.** Both lists now use `decryptNomineeBankField`. The `catch` blocks, log lines, `.trim() || null`, concurrency, SQL and
   contracts are as they were.
@@ -368,9 +376,10 @@ The other packages' tests, the live-database suites outside the API and `a11y-ax
 
 ### File List
 
-- `apps/api/src/modules/public-pages/handlers.ts`
+- `apps/api/src/modules/public-pages/handlers.ts` (also CR-W1)
 - `apps/api/src/modules/member-pool/handlers.ts`
 - `packages/domain/src/pool/public-read.ts` (comment)
+- `packages/domain/src/ids/index.ts` (comment; CR-W1)
 - `packages/i18n/locales/en/sahyog-shared.json`, `packages/i18n/locales/hi/sahyog-shared.json` (`$comment.index_line`)
 - `apps/api/tests/integration/contributions/nominee-name-on-drive-lists.spec.ts` (new)
 - `apps/api/tests/unit/nominee-bank-field-class-fence.test.ts` (new)
@@ -380,6 +389,7 @@ The other packages' tests, the live-database suites outside the API and `a11y-ax
 - `apps/api/tests/integration/public-pages/_fixture.ts`
 - `apps/api/tests/integration/public-pages/sahyog-drive.spec.ts` (comment)
 - `apps/api/tests/integration/public-pages/sahyog-vivran.spec.ts`
+- `apps/api/tests/integration/public-pages/sahyog-vivran-memorial.spec.ts` (CR-W1)
 - `apps/api/tests/real-data-test/real-data-world.test.ts`
 - `apps/api/tests/unit/member-drive-list-handler.test.ts`
 - `packages/domain/tests/integration/pool/sahyog-drive-public-read.spec.ts` (comments)
@@ -398,3 +408,4 @@ The other packages' tests, the live-database suites outside the API and `a11y-ax
 | 2026-12-26 | 1.2 | Built via `bmad-dev-story`: all tasks done, status review. Both lists read the name with the writer's class; fixtures, a live test through the real route, a fence, comments and records. Three mutants red. Seen in a browser and on the emulator |
 | 2026-12-26 | 1.3 | Code review of `e705b7e3e..73c0e964f`. BigDev chose option 2. P1–P6 remain open and W1 is deferred. Story and sprint moved from review to in-progress. No implementation changes. |
 | 2026-12-26 | 1.4 | Addressed code review findings - 6 items resolved (P1-P6), each new check seen to fail when what it guards is broken. Tests and comments only; no runtime change. W1 stays deferred. Status in-progress -> review |
+| 2026-12-26 | 1.5 | 11b.23-CR-W1 closed (`04b7c34a3`): the public single-drive page uses the lower-case Pariwar id. BigDev approved the exception to AC 7. Status stays review |

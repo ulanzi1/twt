@@ -1,6 +1,6 @@
 # Trustee Panel — when a field worker starts someone's registration: what each side is told, what is kept, and who is credited (fourteen questions)
 
-> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev reads the Hindi in questions 6 and 11, then sends). Written for Story 13.9 under decision
+> **Status: WRITTEN 2026-12-26, ⛔ NOT SENT** (BigDev sends). BigDev read the Hindi in questions 6 and 11 on 2026-12-26: *"yes fine"*. Written for Story 13.9 under decision
 > `2026-12-26-661` (author-commit). **No question blocks the building.** Eleven must be answered before a real person's registration is started this
 > way; question 6 only before a field worker photographs anyone's ID; questions 3, 4 and 9 are confirms.
 > ⭐ **Nothing is live.** The system is not in production.
@@ -215,7 +215,7 @@ answer.*
 - **Corrected before writing:** (1) we had recorded that your half of this was finished; it was finished only for the questions you had been asked. (2) An earlier draft of Q2 treated A as if it
   simply followed your ruling; it narrows it, and the table now says so. (3) An earlier draft of Q11 did not mention that the worker may be paid; option B was added for that.
 - **Still uncertain:** (1) whether the law lets the Trust hold these details, or send this text, before the person agrees: that is counsel's, not asked here, and it also holds go-live.
-  (2) How often numbers are mistyped, or texts fail: nothing is live and there is no data. (3) The Hindi lines are drafts.
+  (2) How often numbers are mistyped, or texts fail: nothing is live and there is no data. (3) The Hindi lines are proposals: BigDev has read them; the words are yours to approve.
 
 ---
 

@@ -60,7 +60,7 @@ This story ADDS a condition to what gates a family's access to a benefit, the dr
 
 **Checked against the Niyamavali (a rulebook, not ratified) on 2026-12-26.** AGREES with §2.3 (non-renewal within the grace ends good standing) and §5.3 (the Panel's
 discretion). CONFLICTS with §2.5 (a 12-month rejoin lock after a lapse), as already recorded on `-589`, `-641` and `-644`; nothing here changes that. The sentence
-extends the one BigDev confirmed in `-645` item 1; BigDev confirms it at Task 0.2.
+extends the one BigDev confirmed in `-645` item 1; CONFIRMED by BigDev in `-654` item 4.
 
 ## What is true today (traced on `6d443ca4a`)
 
@@ -94,7 +94,9 @@ extends the one BigDev confirmed in `-645` item 1; BigDev confirms it at Task 0.
 - **F17 — the claimant's name and mobile are stored** (`claim_contacts`: their own block, or the nominee version they are), and there is an audited way to show a number: `claims.contact-call.handlers.ts` `readNumber` (fresh step-up, `no-store`, one audit line). ⚠ It refuses a NOMINEE until counsel answers (roster Row 34, open; `nominee_calls_not_cleared`), and a claimant is often a nominee.
 - **F18 — the family's card is mounted** (6.40), for a claim filed in the app on that phone. A family that filed by the helpline, or uses another phone, does not see it (`-593` Q1 A).
 
-## The Panel note — ONE note, written at Task 0.3 (BigDev sends)
+## The Panel note — ONE note (BigDev sends)
+
+**Written: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-26-6-39c-lapse-check-and-exception.md`. That file is what the Panel is asked; the tables here are the working copy, shorter in places. If they differ, the note decides.**
 
 From `trustee-panel-routing-note-TEMPLATE.md`. §0 gate: each item decides whose family is helped, who decides, or what a family is told. **W1, W2 and Q5 block go-live. Q1–Q4 and Q6 do not block the build:**
 each is built on the side marked *built* (Q6 likewise). Every one must be answered before the first fee-required flip in any Pariwar (roster Row 59 (h)); an answer the other way is a change to this story's code first.
@@ -116,7 +118,7 @@ each is built on the side marked *built* (Q6 likewise). Every one must be answer
 | **W1** | The words a refused family reads. | The lapse, and that they may ask again if it was a mistake. *Cost: a family with a real reason is not told that a reason can matter.* | The same for a death more than 90 days after the lapse. Within the 90 days it adds: if something outside the member's control stopped the payment. *Cost: your limit 1 says the app never promises an exception. This promises none, but more families ask, and some will hope in vain.* | B |
 | **W2** | A family wins its appeal, and the claim is then refused again. Today the app would still say *"Good news — the earlier decision was overturned…"*. | The words you already use after a final no: *"After a full review, the earlier decision stands…"*. *Cost: not true here: the earlier decision was changed, and the claim was then refused again.* | **New words,** with the reason when it is the lapse. *Cost: the family reads a reason it can no longer appeal.* **Built (draft).** | B |
 
-**W1 drafts** (⛔ used before the Panel approves; BigDev reads the Hindi first). The key and the server's value depend on the check: over 90 days → line 1; within 90 days → line 2. If the Panel answers A, line 1 serves both.
+**W1 drafts** (⛔ used before the Panel approves; BigDev read the Hindi on 2026-12-26). The key and the server's value depend on the check: over 90 days → line 1; within 90 days → line 2. If the Panel answers A, line 1 serves both.
 
 | | English | Hindi |
 |---|---|---|
@@ -139,7 +141,7 @@ each is built on the side marked *built* (Q6 likewise). Every one must be answer
 - What the trustee writes is kept with the claim. It is not erased, except when the death report was false.
 - The W1 and W2 words are read only on a phone that filed the claim in the app. A family that filed through the helpline hears from staff; those words are separate work.
 
-## Build decisions — PROPOSED (BigDev answers at Task 0.2)
+## Build decisions — DECIDED by `2026-12-26-654` (author-commit, BigDev: *"all good"*)
 
 - **DL1 — the rule.** Take the member's state at **00:00 IST on the day of death**: replay the events with `occurred_at` strictly before it. If that state is `lapsed-unpaid` and no payment
   before that moment had already restored them (F4), the membership had lapsed. This is one line for both same-day questions: whatever happened ON the day of death counts as after it
@@ -187,7 +189,7 @@ each is built on the side marked *built* (Q6 likewise). Every one must be answer
 - **DL13 — the console's validity panel** (`3.14a-D2`) is worked out for today and can mislead. Add one line under it saying so and pointing to the membership check. ⛔ Recompute it for the day of death: that would open the
   certificate's date on every console load.
 - **DL14 — no taking back** an allowed exception. Nobody ruled it; recorded as a deferred item.
-- **DL15 — staff words**, English only, for BigDev to approve word for word:
+- **DL15 — staff words**, English only, approved word for word (`-654` item 3):
 
   | | Where | Words |
   |---|---|---|
@@ -259,8 +261,8 @@ reason keeps the plain line. The reason code never leaves the server. And a clai
 
 - [ ] **Task 0 — decisions first (before any code)**
   - [ ] 0.1 `git fetch origin`; if 6.22c has landed, rebase first (it changes most of the files below). `pnpm install`. Re-read every number in the header.
-  - [ ] 0.2 BigDev answers DL1–DL15, the staff words S1–S18, the Policy-meaning sentence, and reads the W1 and W2 Hindi. Record as one author-commit, committed ALONE.
-  - [ ] 0.3 Write the Panel note from the template (W1, W2, Q1–Q6, the "told" lines). Run its E4 commands. Commit it; BigDev sends.
+  - [x] 0.2 (DONE 2026-12-26: `2026-12-26-654`, `2b99f8789`) BigDev answers DL1–DL15, the staff words S1–S18, the Policy-meaning sentence, and reads the W1 and W2 Hindi. Record as one author-commit, committed ALONE.
+  - [x] 0.3 (WRITTEN 2026-12-26, ⛔ SENT: `trustee-panel-routing-note-2026-12-26-6-39c-lapse-check-and-exception.md`; E4 run, every result as stated) Write the Panel note from the template (W1, W2, Q1–Q6, the "told" lines). Run its E4 commands. Commit it; BigDev sends.
   - [ ] 0.4 Roster Row 59 (h): add what must be true before the first flip — the Pariwar's appeal flow `cleared` (F13), admin step-up codes delivered (Row 47), calls to a nominee cleared (Row 34: many claimants are nominees), a trustee with their own Trustee Panel account, the Panel's answers. Dated lines: `deferred-work.md` `3.17a-D1` and `3.14a-D2` ("in progress", ⛔ "closed").
 - [ ] **Task 1 — the lapse reader (AC1; DL1–DL3)**
   - [ ] 1.1 `member/renewal-grace.ts`: receive `paidSinceGraceSql` from `renewal-scheduler.ts` with ONE optional upper bound, applied strictly (`<`) to BOTH `r2.paid_at` and the grace subquery's `eg.occurred_at` (else a grace written after the death changes the answer), and a pure
@@ -390,5 +392,6 @@ covered by erasure, even after a false death report (F12; older than this story)
 
 | Date | Version | What |
 |---|---|---|
+| 2026-12-26 | v1.2 | Task 0.2 done: DL1–DL15, S1–S18 and the Policy sentence decided as proposed (`2026-12-26-654`, committed alone). Task 0.3: the Panel note written, not sent. Task 0.4 still open. |
 | 2026-12-26 | v1.1 | Validated (`bmad-create-story validate 6.39c`; four read-only verifiers; BigDev: *"all"*). Six critical findings fixed: a final-vote refusal could never be voted on again (F14, Task 3.6); `check_again` left no record and nobody was told (DL8, DL8a, 4.9); a lapsed claim refused by R9 or as `other` never reached a trustee (DL6, DL7); one key for "a decision exists" (DL5); nobody asked the family (DL10a); W1 B was untrue after 90 days (AC9). BigDev's choices: D1 A (R9 and `other` go to the trustee), D2 A (over 90 days with a spent appeal: no trustee needed), D3 A (the trustee asks the family), D4 A (a renewal paid before the death goes to the Panel, Q6). Q1 (c), Q3 (c), Q3 (d), Q6, S14–S18 and the W2 words are new. The rewrite was then reviewed once by a fresh reader: 3 high, 6 medium, 5 low, all of them fixed here (the general reason `standing_not_met`; a forced "no" over 90 days; a nominee's phone number, Row 34; DL9a). That last pass was not itself reviewed. |
 | 2026-12-26 | v1.0 | Created by `bmad-create-story 6.39c`. DL1–DL15 and S1–S13 proposed; one Panel note planned (W1, W2, Q1–Q5). |

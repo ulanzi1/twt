@@ -54,8 +54,8 @@ export function registerNomineeBankMaskingRoutes(app: FastifyInstance, deps: App
     h.getSchedule,
   );
 
-  // ⭐ The `body` schema is the 400 boundary an empty rationale — or a day count outside 0…MAX —
-  // hits. It is NOT a convenience: without it the request reaches the domain's
+  // ⭐ The `body` schema is the 400 boundary an empty rationale — or a day count outside 0…MAX, or a missing `expectedVersion`
+  // (Story 11b.24) — hits. It is NOT a convenience: without it the request reaches the domain's
   // `UngovernedNomineeBankMaskingChangeError`, which is unregistered in the error-mapping registry
   // and would surface as an opaque 500 on a plain input error.
   // ⛔ AND THE BODY CARRIES NEITHER A DISPLAY NAME NOR AN `effectiveFrom`: the first is resolved
@@ -63,6 +63,7 @@ export function registerNomineeBankMaskingRoutes(app: FastifyInstance, deps: App
   // second is the server's instant (a caller-supplied one would let an operator BACK-DATE a window,
   // retroactively re-characterising what the public could see and when). `.strict()` makes both
   // unrepresentable on the wire rather than merely unused.
+  // ⭐ An optional `Idempotency-Key` header is read by the handler. The 409s are listed in `handlers.ts`.
   r.put(
     '/api/v1/p/:pariwarId/admin/nominee-bank-masking/schedule',
     {

@@ -2736,6 +2736,10 @@ registry.registerPath({
 // public-surface control until it has a consumer again (`2026-09-04-190` cl.4 retains the
 // machinery dormant, not live).
 const nomineeBankMaskingTags = ['nominee-bank-masking'];
+/** Story 11b.24 — read by the handler, not by a route schema: an unusable value is its own 400, and leaving it out is allowed. */
+const optionalIdempotencyKeyHeader = z.object({
+  'idempotency-key': z.string().min(1).max(255).optional(),
+});
 const nomineeBankMaskingParams = z.object({ pariwarId: z.string().uuid() });
 const nomineeBankMaskingAuth = errorResponse('Authentication required');
 const nomineeBankMaskingForbidden = errorResponse(
@@ -2771,7 +2775,7 @@ registry.registerPath({
 registry.registerPath({
   method: 'put',
   path: '/api/v1/p/{pariwarId}/admin/nominee-bank-masking/schedule',
-  summary: "Set the Pariwar's nominee-bank masking schedule (rationale required; audited)",
+  summary: "Set the Pariwar's nominee-bank masking schedule (rationale + expectedVersion required; audited)",
   description:
     "Sets how long the Pariwar's nominee bank details stay publicly visible after a Sahyog Drive " +
     'closes — 2026-08-28-160 cl.10(c)\'s three settings: 0 days (mask immediately), N days, or ' +
@@ -2781,8 +2785,14 @@ registry.registerPath({
     'non-empty rationale is REQUIRED and is rejected at the contract boundary with a 400 when ' +
     "absent. The acting admin's display name is resolved SERVER-SIDE from users.display_name and " +
     'is never accepted from the caller, and the effective-from instant is the SERVER\'s — a ' +
-    'caller-supplied one would allow back-dating a window. Writes a §1.5 hash-chain audit line ' +
-    'covering the same transaction as the change. ⚠ As of Story 11b.11 (`2026-09-04-190` cl.1) ' +
+    'caller-supplied one would allow back-dating a window. ' +
+    '`expectedVersion` is REQUIRED and nullable (null = "I believe this Pariwar has no schedule ' +
+    'yet"): if it is not the current version the setting has changed since it was read, and the ' +
+    'change is refused with a 409 instead of replacing it. An optional `Idempotency-Key` header is ' +
+    'evaluated BEFORE that check, so a retry of the same request returns the first answer rather ' +
+    'than a conflict with itself. Writes a §1.5 hash-chain audit line on a separate connection, ' +
+    'paired with a compensating entry if the change or its commit fails; the id of the line is ' +
+    'recorded on the written row. ⚠ As of Story 11b.11 (`2026-09-04-190` cl.1) ' +
     'this schedule has NO PUBLIC CONSUMER: the public Sahyog Vivran page never renders nominee ' +
     'bank coordinates, masked or otherwise, so a change here is not reflected on any public ' +
     'surface — it is retained dormant pending a future consumer. ' +
@@ -2790,6 +2800,7 @@ registry.registerPath({
   tags: nomineeBankMaskingTags,
   request: {
     params: nomineeBankMaskingParams,
+    headers: optionalIdempotencyKeyHeader,
     body: {
       content: jsonOf(nomineeBankMaskingComponents.SetNomineeBankMaskingRequest),
       required: true,
@@ -2801,11 +2812,19 @@ registry.registerPath({
       content: jsonOf(nomineeBankMaskingComponents.NomineeBankMaskingScheduleResponse),
     },
     400: errorResponse(
-      'Request validation failed (an empty or whitespace-only rationale, or a day count outside 0…36500)',
+      'Request validation failed (an empty or whitespace-only rationale, a day count outside 0…36500, ' +
+        'or a missing expectedVersion); OR an unusable Idempotency-Key — blank, longer than 255 ' +
+        'characters, or containing a comma, which is how a repeated header arrives ' +
+        '(nominee_bank_masking.idempotency_key_invalid)',
     ),
     401: nomineeBankMaskingAuth,
     403: nomineeBankMaskingForbidden,
-    409: errorResponse("The acting admin has no users.display_name (admin.display_name_missing)"),
+    409: errorResponse(
+      'The acting admin has no users.display_name (admin.display_name_missing); OR the ' +
+        'expectedVersion is not the current version (nominee_bank_masking.version_conflict) — ' +
+        're-read and re-submit; OR a change with this Idempotency-Key is still being saved ' +
+        '(nominee_bank_masking.idempotency_in_progress)',
+    ),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 

@@ -21,7 +21,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import type { Db } from '../../../src/db.js';
@@ -36,6 +36,7 @@ import {
   PoolFixedAmountNoticeTooShortError,
   PoolFixedAmountNotConfiguredError,
   PoolFixedAmountPanelMemberUnauthorizedError,
+  PoolFixedAmountVersionConflictError,
   resolveEligibleFixedAmountAttestors,
   resolveUpcomingFixedAmountChange,
   scheduleStandardChange,
@@ -49,6 +50,9 @@ const COMMITTED_AT = new Date('2026-07-15T06:00:00Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function seedSchedule(tx: Db, amount: number, effectiveFrom: Date): Promise<void> {
+  // The write paths take this lock and THEN insert. A seed that inserts first and calls a write path after it deadlocks with
+  // another spec file doing the same on this shared Pariwar (40P01, seen in Story 11b.24): take the lock in the same order.
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${PARIWAR_A}))`);
   await tx.insert(schema.poolFixedAmountSchedule).values({
     pariwarId: PARIWAR_A,
     version: 1,
@@ -119,6 +123,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
     const now = new Date();
     await scheduleStandardChange(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: 1,
       fixedAmount: 900,
       effectiveFrom: new Date(now.getTime() + 400 * DAY_MS),
       actorId: 'trustee-actor-1',
@@ -141,6 +146,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
 
     const { schedule: entry, attestation } = await applyEmergencyOverride(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: 1,
       fixedAmount: 650,
       effectiveFrom: new Date(),
       documentedReason: 'reserve adequacy — actuarial review',
@@ -188,6 +194,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
     await expect(
       scheduleStandardChange(tx, {
         pariwarId: PARIWAR_A,
+        expectedVersion: 1,
         fixedAmount: 600,
         effectiveFrom: new Date(now.getTime() + 10 * DAY_MS),
         actorId: 'trustee-actor-1',
@@ -200,6 +207,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
     // 400 days would have passed at BOTH floors and proved nothing about the change.
     const ok = await scheduleStandardChange(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: 1,
       fixedAmount: 600,
       effectiveFrom: new Date(now.getTime() + 120 * DAY_MS),
       actorId: 'trustee-actor-1',
@@ -209,6 +217,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
     // Emergency effective immediately → accepted (no floor).
     const emg = await applyEmergencyOverride(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: 2,
       fixedAmount: 700,
       effectiveFrom: now,
       documentedReason: 'regulatory change',
@@ -220,6 +229,66 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
       attestedDisplay: 'Trustee A',
     });
     expect(emg.schedule.changeType).toBe('emergency');
+  });
+
+  it('(i) Story 11b.24 — with a change scheduled ahead, the version to send is the NEWEST one, not the one in force', async () => {
+    const { client, tx } = getTx();
+    await seedSchedule(tx, 500, new Date('2026-01-01T00:00:00Z'));
+    await enterAppScope(client, PARIWAR_A);
+    const at = (days: number) => new Date(Date.now() + days * DAY_MS);
+    const standard = (expectedVersion: number | null, days: number) =>
+      scheduleStandardChange(tx, {
+        pariwarId: PARIWAR_A,
+        expectedVersion,
+        fixedAmount: 900,
+        effectiveFrom: at(days),
+        actorId: 'trustee-actor-1',
+      });
+    const emergency = (expectedVersion: number | null, effectiveFrom: Date) =>
+      applyEmergencyOverride(tx, {
+        pariwarId: PARIWAR_A,
+        expectedVersion,
+        fixedAmount: 750,
+        effectiveFrom,
+        documentedReason: 'reserve adequacy',
+        panel: [
+          { actor_id: 'trustee-a', actor_display: 'Trustee A' },
+          { actor_id: 'trustee-b', actor_display: 'Trustee B' },
+        ],
+        attestedByActor: 'trustee-a',
+        attestedDisplay: 'Trustee A',
+      });
+    const refusedAt = async (write: Promise<unknown>) => {
+      const err = await write.then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(PoolFixedAmountVersionConflictError);
+      return (err as PoolFixedAmountVersionConflictError).actualVersion;
+    };
+
+    await standard(1, 120); // version 2, scheduled ahead; version 1 is still the amount in force
+    for (const stale of [1, null, 3]) {
+      expect(await refusedAt(standard(stale, 130))).toBe(2);
+      expect(await refusedAt(emergency(stale, new Date()))).toBe(2);
+    }
+    // A stale emergency that would ALSO fail the start-date rule gets the conflict: the version is checked first.
+    expect(await refusedAt(emergency(1, new Date('2025-01-01T00:00:00Z')))).toBe(2);
+    // ...and the same one from an up-to-date page gets the start-date refusal, so the line above is not vacuous.
+    await expect(emergency(2, new Date('2025-01-01T00:00:00Z'))).rejects.toBeInstanceOf(
+      PoolFixedAmountEmergencyBackdatedBeforeHeadError,
+    );
+
+    // None of the refusals closed the open head or wrote a row or an attestation.
+    const rows = await tx
+      .select({ version: schema.poolFixedAmountSchedule.version, until: schema.poolFixedAmountSchedule.effectiveUntil })
+      .from(schema.poolFixedAmountSchedule)
+      .where(eq(schema.poolFixedAmountSchedule.pariwarId, PARIWAR_A));
+    expect(rows.map((r) => r.version).sort()).toEqual([1, 2]);
+    expect(rows.find((r) => r.version === 2)?.until).toBeNull();
+    expect(await getEmergencyAttestation(tx, PARIWAR_A, 3)).toBeNull();
+
+    expect((await emergency(2, new Date())).schedule.version).toBe(3); // the newest version is accepted
   });
 
   it('(h) the emergency BACKDATING bound rejects an effective_from behind the amount IN FORCE', async () => {
@@ -239,6 +308,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
     await expect(
       applyEmergencyOverride(tx, {
         pariwarId: PARIWAR_A,
+        expectedVersion: 1,
         fixedAmount: 700,
         effectiveFrom: new Date(inForceFrom.getTime() - DAY_MS),
         documentedReason: 'reserve adequacy',
@@ -251,6 +321,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
     // EXACTLY at the in-force effective_from → accepted (the bound is inclusive).
     const ok = await applyEmergencyOverride(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: 1,
       fixedAmount: 700,
       effectiveFrom: inForceFrom,
       documentedReason: 'reserve adequacy',
@@ -279,6 +350,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
     // precedes the OPEN HEAD but not the amount IN FORCE, so the backdating bound must ACCEPT it.
     const future = await scheduleStandardChange(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: 1,
       fixedAmount: 900,
       effectiveFrom: new Date(now.getTime() + 400 * DAY_MS),
       actorId: 'trustee-actor-1',
@@ -290,6 +362,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
     // An emergency fires NOW — its effective_from precedes v2's effective_from.
     const emg = await applyEmergencyOverride(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: 2,
       fixedAmount: 750,
       effectiveFrom: now,
       documentedReason: 'reserve adequacy',
@@ -366,6 +439,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
     const at = new Date(now.getTime() + 100 * DAY_MS);
     const standard = await scheduleStandardChange(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: 1,
       fixedAmount: 900,
       effectiveFrom: at,
       actorId: 'trustee-actor-1',
@@ -374,6 +448,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
     // the amount in force). closeOpenHead case (1) clamps the ₹900 row to [at, at).
     const emg = await applyEmergencyOverride(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: 2,
       fixedAmount: 750,
       effectiveFrom: at,
       documentedReason: 'reserve adequacy',
@@ -398,12 +473,14 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule (PARIWAR_A scope)', () => {
     const now = new Date();
     await scheduleStandardChange(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: 1,
       fixedAmount: 600,
       effectiveFrom: new Date(now.getTime() + 100 * DAY_MS),
       actorId: 'trustee-actor-1',
     });
     await scheduleStandardChange(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: 2,
       fixedAmount: 900,
       effectiveFrom: new Date(now.getTime() + 200 * DAY_MS),
       actorId: 'trustee-actor-1',
@@ -538,6 +615,7 @@ describe.skipIf(!hasDatabase)('Story 10.13 — emergency attesting-panel eligibi
     await assertFixedAmountPanelAuthorized(client, PARIWAR_A, [a, b]);
     const { schedule, attestation } = await applyEmergencyOverride(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: null,
       fixedAmount: 720,
       effectiveFrom: COMMITTED_AT,
       documentedReason: 'Reserve adequacy review',

@@ -21,6 +21,9 @@
 //     member-specific, D3, so it is safe in the audit line). Rejected attempts are audited too.
 // (3) The notification SEAM fires POST-COMMIT (deps.poolFixedAmountChangedHook) — a console
 //     placeholder in v1 (Story 5.1 dispatcher precedent), NOT live fan-out.
+// (4) A STALE SAVE IS REFUSED, AND A RETRY IS NOT A SECOND CHANGE (Story 11b.24; `2026-12-26-668`), on BOTH write paths: the body
+//     carries `expected_version` (a mismatch is 409 `pool.fixed_amount_version_conflict`), and an optional `Idempotency-Key`
+//     replays the first answer, with no second audit line and no second notification. ⭐ The key is checked FIRST.
 
 import {
   type PoolFixedAmountEligibleAttestorsResponse,
@@ -32,7 +35,7 @@ import {
   type PoolFixedAmountScheduleResponse,
   type PoolFixedAmountView,
 } from '@twt/contracts';
-import { ids, pool as poolDomain, type schema } from '@twt/domain';
+import { idempotency, ids, pool as poolDomain, type schema } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -44,6 +47,7 @@ import {
   ForbiddenError,
   UnauthorizedError,
 } from '../../http-errors.js';
+import { withOptionalIdempotency } from '../../lib/optional-idempotency.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
@@ -110,7 +114,7 @@ function translateFixedAmountError(err: unknown): never {
     );
   }
   if (err instanceof poolDomain.PoolFixedAmountVersionConflictError) {
-    throw new ConflictError('The schedule was updated concurrently — reload and try again', 'pool.fixed_amount_version_conflict');
+    throw new ConflictError('The contribution amount schedule has changed since this page was loaded — reload and try again', 'pool.fixed_amount_version_conflict');
   }
   throw err;
 }
@@ -129,6 +133,26 @@ interface FixedAmountContext {
 }
 
 export function createPoolFixedAmountHandlers(deps: AppDeps) {
+  const idempotencyStore = idempotency.createKeyedStore(deps.pool);
+
+  /**
+   * `2026-09-05-201` cl.2: the key is checked BEFORE `expected_version`. Reversed, a trustee whose first press worked but whose answer
+   * was lost would press again and be told the amount had changed, when they had changed it.
+   * ⚠ `run` covers everything from the scope transaction to the audit event and the hook, so a replay repeats none of them.
+   */
+  function once<T>(request: FastifyRequest, ctx: FixedAmountContext, route: 'schedule' | 'emergency', run: () => Promise<T>): Promise<T> {
+    return withOptionalIdempotency(
+      request,
+      idempotencyStore,
+      {
+        namespace: `pool-fixed-amount:${route}:${ctx.pariwarIdStr}`,
+        invalidCode: 'pool.fixed_amount_idempotency_key_invalid',
+        inProgressCode: 'pool.fixed_amount_idempotency_in_progress',
+      },
+      run,
+    );
+  }
+
   /**
    * Establish the request context + resolve the actor-display snapshot (R5) FIRST — before any tx.
    * A missing/empty display name BLOCKS with AdminDisplayNameMissingError (409), fail-closed: no
@@ -275,38 +299,43 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
       const ctx = await contextOf(request);
       const body = request.body as PoolFixedAmountScheduleRequest;
       const effectiveFrom = new Date(body.effective_from);
-      const scopeTx = await openScopeTx(deps, ctx.pariwarIdStr);
-      let ok = false;
-      let entry: ScheduleRow;
-      try {
-        entry = await poolDomain.scheduleStandardChange(scopeTx.tx, {
-          pariwarId: ctx.pariwarId,
-          fixedAmount: body.fixed_amount,
-          effectiveFrom,
-          actorId: ctx.actorId,
+      const response = await once(request, ctx, 'schedule', async (): Promise<PoolFixedAmountScheduleResponse> => {
+        const scopeTx = await openScopeTx(deps, ctx.pariwarIdStr);
+        let ok = false;
+        let entry: ScheduleRow;
+        try {
+          entry = await poolDomain.scheduleStandardChange(scopeTx.tx, {
+            pariwarId: ctx.pariwarId,
+            expectedVersion: body.expected_version,
+            fixedAmount: body.fixed_amount,
+            effectiveFrom,
+            actorId: ctx.actorId,
+          });
+          ok = true;
+        } catch (err) {
+          audit(request, 'admin_pool_fixed_amount.rejected', ctx, {
+            action: 'schedule',
+            fixed_amount: body.fixed_amount,
+            effective_from: body.effective_from,
+            reason: rejectionReason(err),
+          });
+          return translateFixedAmountError(err);
+        } finally {
+          await closeScopeTx(scopeTx, ok);
+        }
+        audit(request, 'admin_pool_fixed_amount.schedule', ctx, {
+          change_type: entry.changeType,
+          version: entry.version,
+          fixed_amount: entry.fixedAmount,
+          effective_from: entry.effectiveFrom.toISOString(),
         });
-        ok = true;
-      } catch (err) {
-        audit(request, 'admin_pool_fixed_amount.rejected', ctx, {
-          action: 'schedule',
-          fixed_amount: body.fixed_amount,
-          effective_from: body.effective_from,
-          reason: rejectionReason(err),
-        });
-        return translateFixedAmountError(err);
-      } finally {
-        await closeScopeTx(scopeTx, ok);
-      }
-      audit(request, 'admin_pool_fixed_amount.schedule', ctx, {
-        change_type: entry.changeType,
-        version: entry.version,
-        fixed_amount: entry.fixedAmount,
-        effective_from: entry.effectiveFrom.toISOString(),
+        // Notification seam (post-commit) — queued cadence for a standard change (v1 inert).
+        fireHook(deps, request, entry, 'queued');
+        return { entry: toEntry(entry, new Map()) };
       });
-      // Notification seam (post-commit) — queued cadence for a standard change (v1 inert).
-      fireHook(deps, request, entry, 'queued');
+      // Outside the wrapper, so a replay is a 201 too.
       void reply.status(201);
-      return { entry: toEntry(entry, new Map()) };
+      return response;
     },
 
     /** POST …/admin/pool-fixed-amount/emergency — an EMERGENCY override (AC3/AC4). Step-up-gated. */
@@ -315,85 +344,90 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
       const body = request.body as PoolFixedAmountEmergencyRequest;
       const effectiveFrom = new Date(body.effective_from);
 
-      // ⭐ Story 10.13 (AC3) — the scope tx is opened FIRST, because the eligibility check reads
-      // `role_grants` and RLS is TRANSACTION-scoped. Everything that can refuse this override now runs
-      // inside one tx, so a refusal at any stage leaves NO schedule row and NO attestation row.
-      const scopeTx = await openScopeTx(deps, ctx.pariwarIdStr);
-      let ok = false;
-      let result: poolDomain.ApplyEmergencyOverrideResult;
-      try {
-        // ⛔ ELIGIBILITY RUNS BEFORE THE DISPLAY RESOLUTION, AND THE ORDER IS LOAD-BEARING (AC3).
-        // An ineligible actor who ALSO has no display name would otherwise report the WRONG error —
-        // a 409 AdminDisplayNameMissing instead of the 403 eligibility refusal — and the audit line
-        // would record the wrong reason, which is the one artefact anyone reviewing a refused
-        // emergency override actually reads.
-        //
-        // Decision `2026-08-16-123` clause 2 (Q2.1 option (a), key-as-credential): every submitted
-        // panel member must hold `pool.fixed_amount_emergency` @ this Pariwar. Evaluated on the SCOPED
-        // client, so a cross-tenant holder's grants are invisible and fold to "no grants" ⇒ refused.
-        // ⚠ This is the BOUNDARY. The admin picker that offers the eligible attestors is CONVENIENCE
-        // and this check stands whether or not the client used it.
-        await poolDomain.assertFixedAmountPanelAuthorized(
-          scopeTx.client,
-          ctx.pariwarId,
-          body.panel_actor_ids,
-        );
+      const response = await once(request, ctx, 'emergency', async (): Promise<PoolFixedAmountEmergencyResponse> => {
+        // ⭐ Story 10.13 (AC3) — the scope tx is opened FIRST, because the eligibility check reads
+        // `role_grants` and RLS is TRANSACTION-scoped. Everything that can refuse this override now runs
+        // inside one tx, so a refusal at any stage leaves NO schedule row and NO attestation row.
+        const scopeTx = await openScopeTx(deps, ctx.pariwarIdStr);
+        let ok = false;
+        let result: poolDomain.ApplyEmergencyOverrideResult;
+        try {
+          // ⛔ ELIGIBILITY RUNS BEFORE THE DISPLAY RESOLUTION, AND THE ORDER IS LOAD-BEARING (AC3).
+          // An ineligible actor who ALSO has no display name would otherwise report the WRONG error —
+          // a 409 AdminDisplayNameMissing instead of the 403 eligibility refusal — and the audit line
+          // would record the wrong reason, which is the one artefact anyone reviewing a refused
+          // emergency override actually reads.
+          //
+          // Decision `2026-08-16-123` clause 2 (Q2.1 option (a), key-as-credential): every submitted
+          // panel member must hold `pool.fixed_amount_emergency` @ this Pariwar. Evaluated on the SCOPED
+          // client, so a cross-tenant holder's grants are invisible and fold to "no grants" ⇒ refused.
+          // ⚠ This is the BOUNDARY. The admin picker that offers the eligible attestors is CONVENIENCE
+          // and this check stands whether or not the client used it.
+          await poolDomain.assertFixedAmountPanelAuthorized(
+            scopeTx.client,
+            ctx.pariwarId,
+            body.panel_actor_ids,
+          );
 
-        // Resolve the attesting PANEL member displays FAIL-CLOSED — they are the immutable attestation
-        // record's attribution (the 6.11 admin-display discipline), never id-fallback. A missing display
-        // blocks the whole override (no row, no attestation) — the same posture as ctx display.
-        // ⚠ Reads `deps.pool` (the GLOBAL `users` table) deliberately: display attribution is global
-        // identity, and it is the ELIGIBILITY check above — not this one — that supplies the tenant and
-        // role predicates this path was missing before Story 10.13.
-        const panel: schema.PoolFixedAmountPanelMember[] = [];
-        for (const actorId of body.panel_actor_ids) {
-          const display = await getDisplayName(deps.pool, actorId);
-          if (display === null) throw new AdminDisplayNameMissingError(actorId);
-          panel.push({ actor_id: actorId, actor_display: display });
+          // Resolve the attesting PANEL member displays FAIL-CLOSED — they are the immutable attestation
+          // record's attribution (the 6.11 admin-display discipline), never id-fallback. A missing display
+          // blocks the whole override (no row, no attestation) — the same posture as ctx display.
+          // ⚠ Reads `deps.pool` (the GLOBAL `users` table) deliberately: display attribution is global
+          // identity, and it is the ELIGIBILITY check above — not this one — that supplies the tenant and
+          // role predicates this path was missing before Story 10.13.
+          const panel: schema.PoolFixedAmountPanelMember[] = [];
+          for (const actorId of body.panel_actor_ids) {
+            const display = await getDisplayName(deps.pool, actorId);
+            if (display === null) throw new AdminDisplayNameMissingError(actorId);
+            panel.push({ actor_id: actorId, actor_display: display });
+          }
+
+          result = await poolDomain.applyEmergencyOverride(scopeTx.tx, {
+            pariwarId: ctx.pariwarId,
+            expectedVersion: body.expected_version,
+            fixedAmount: body.fixed_amount,
+            effectiveFrom,
+            documentedReason: body.documented_reason,
+            panel,
+            attestedByActor: ctx.actorId,
+            attestedDisplay: ctx.actorDisplay,
+          });
+          ok = true;
+        } catch (err) {
+          // Rejected attempts are audited too (this file's own posture, item 2). ONE rejection line now
+          // covers eligibility, display gaps and domain-validation failures alike — `rejectionReason`
+          // carries which, so the audit trail distinguishes "that person may not attest" from "that
+          // person has no display name" without a second call site to keep in sync.
+          audit(request, 'admin_pool_fixed_amount.rejected', ctx, {
+            action: 'emergency',
+            fixed_amount: body.fixed_amount,
+            effective_from: body.effective_from,
+            panel_actor_ids: body.panel_actor_ids,
+            reason: rejectionReason(err),
+          });
+          return translateFixedAmountError(err);
+        } finally {
+          await closeScopeTx(scopeTx, ok);
         }
-
-        result = await poolDomain.applyEmergencyOverride(scopeTx.tx, {
-          pariwarId: ctx.pariwarId,
-          fixedAmount: body.fixed_amount,
-          effectiveFrom,
-          documentedReason: body.documented_reason,
-          panel,
-          attestedByActor: ctx.actorId,
-          attestedDisplay: ctx.actorDisplay,
+        const { schedule: entry, attestation } = result;
+        // NON-PII audit — the panel roster ids + documented_reason (policy/operational only, D3 — safe).
+        audit(request, 'admin_pool_fixed_amount.emergency', ctx, {
+          change_type: entry.changeType,
+          version: entry.version,
+          fixed_amount: entry.fixedAmount,
+          effective_from: entry.effectiveFrom.toISOString(),
+          // Sourced from the WRITTEN attestation row, not from the request body or a local: the audit
+          // line should record the roster that was actually persisted to the immutable record.
+          panel_actor_ids: attestation.panel.map((m) => m.actor_id),
+          documented_reason: attestation.documentedReason,
         });
-        ok = true;
-      } catch (err) {
-        // Rejected attempts are audited too (this file's own posture, item 2). ONE rejection line now
-        // covers eligibility, display gaps and domain-validation failures alike — `rejectionReason`
-        // carries which, so the audit trail distinguishes "that person may not attest" from "that
-        // person has no display name" without a second call site to keep in sync.
-        audit(request, 'admin_pool_fixed_amount.rejected', ctx, {
-          action: 'emergency',
-          fixed_amount: body.fixed_amount,
-          effective_from: body.effective_from,
-          panel_actor_ids: body.panel_actor_ids,
-          reason: rejectionReason(err),
-        });
-        return translateFixedAmountError(err);
-      } finally {
-        await closeScopeTx(scopeTx, ok);
-      }
-      const { schedule: entry, attestation } = result;
-      // NON-PII audit — the panel roster ids + documented_reason (policy/operational only, D3 — safe).
-      audit(request, 'admin_pool_fixed_amount.emergency', ctx, {
-        change_type: entry.changeType,
-        version: entry.version,
-        fixed_amount: entry.fixedAmount,
-        effective_from: entry.effectiveFrom.toISOString(),
-        // Sourced from the WRITTEN attestation row, not from the request body or a local: the audit
-        // line should record the roster that was actually persisted to the immutable record.
-        panel_actor_ids: attestation.panel.map((m) => m.actor_id),
-        documented_reason: attestation.documentedReason,
+        // Notification seam (post-commit) — IMMEDIATE cadence for an emergency override (v1 inert).
+        fireHook(deps, request, entry, 'immediate');
+        return { entry: toEntry(entry, new Map([[attestation.scheduleVersion, attestation]])), emergency_record: toEmergencyRecord(attestation) };
       });
-      // Notification seam (post-commit) — IMMEDIATE cadence for an emergency override (v1 inert).
-      fireHook(deps, request, entry, 'immediate');
+      // Outside the wrapper, so a replay is a 201 too.
       void reply.status(201);
-      return { entry: toEntry(entry, new Map([[attestation.scheduleVersion, attestation]])), emergency_record: toEmergencyRecord(attestation) };
+      return response;
     },
   };
 }

@@ -22,15 +22,15 @@
 // resolver has a public consumer again.
 //
 // ⛔ NO TEST HERE MAY ASSERT A 500. Every rejection this surface can produce has a designed status:
-// 400 (contract), 401 (no session), 403 (no grant), 409 (admin.display_name_missing). A 500 means an
+// 400 (contract), 401 (no session), 403 (no grant), 409 (no display name, a stale version, or a busy key). A 500 means an
 // error escaped `errorMappingHandler`'s registry — that is the bug, ⛔ not the expectation.
 //
 // ⚠ Own-committing writes. Assertions key on MEMBERSHIP/state, ⛔ never counts against a shared
 // table, and each test uses a FRESH random pariwarId ([[project_live_db_test_gotchas]]).
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
-import { claim as claimDomain, ids } from '@twt/domain';
+import { canonicalJsonStringify, claim as claimDomain, idempotency, ids } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
@@ -227,27 +227,27 @@ describe.skipIf(!hasDatabase)('Nominee-bank masking-schedule admin surface (Stor
     const { client, userId } = await authenticate();
     await grantRole(userId, pariwarId, 'super_admin', 'global');
 
-    const put = (setting: ScheduleBody['setting']) =>
+    const put = (setting: ScheduleBody['setting'], expectedVersion: number | null) =>
       client.inject({
         method: 'PUT',
         url: url(pariwarId),
-        payload: { setting, rationale: 'Board resolution of 12 September' },
+        payload: { setting, expectedVersion, rationale: 'Board resolution of 12 September' },
       });
 
     // ⭐ ZERO IS A VALUE AN ADMIN CHOSE (cl.10(b)) — it must survive the whole round trip as itself,
     // ⛔ never normalised into "no setting" by a falsy check anywhere on the path.
-    const zero = await put({ mode: 'after_days', maskAfterDays: 0 });
+    const zero = await put({ mode: 'after_days', maskAfterDays: 0 }, null);
     expect(zero.statusCode).toBe(200);
     expect(zero.json<ScheduleBody>().setting).toEqual({ mode: 'after_days', maskAfterDays: 0 });
     expect(zero.json<ScheduleBody>().configured).toBe(true);
     expect(await publicResolverSetting(pariwarId)).toEqual({ mode: 'after_days', maskAfterDays: 0 });
 
-    const thirty = await put({ mode: 'after_days', maskAfterDays: 30 });
+    const thirty = await put({ mode: 'after_days', maskAfterDays: 30 }, 1);
     expect(thirty.statusCode).toBe(200);
     expect(await publicResolverSetting(pariwarId)).toEqual({ mode: 'after_days', maskAfterDays: 30 });
 
     // ⭐ REVERSIBLE IN EVERY DIRECTION (cl.10(c)) — ⛔ there is no "already masked, cannot unmask".
-    const perm = await put({ mode: 'permanent' });
+    const perm = await put({ mode: 'permanent' }, 2);
     expect(perm.statusCode).toBe(200);
     expect(await publicResolverSetting(pariwarId)).toEqual({ mode: 'permanent' });
 
@@ -269,7 +269,7 @@ describe.skipIf(!hasDatabase)('Nominee-bank masking-schedule admin surface (Stor
     const res = await client.inject({
       method: 'PUT',
       url: url(pariwarId),
-      payload: { setting: { mode: 'permanent' }, rationale: 'Board resolution' },
+      payload: { setting: { mode: 'permanent' }, expectedVersion: null, rationale: 'Board resolution' },
     });
     expect(res.statusCode).toBe(200);
     // ⛔ The display name is the SERVER's `users.display_name`, snapshotted — ⛔ never client-supplied.
@@ -310,7 +310,7 @@ describe.skipIf(!hasDatabase)('Nominee-bank masking-schedule admin surface (Stor
     const res = await client.inject({
       method: 'PUT',
       url: url(pariwarId),
-      payload: { setting: { mode: 'permanent' }, rationale: 'should not land' },
+      payload: { setting: { mode: 'permanent' }, expectedVersion: null, rationale: 'should not land' },
     });
     expect(res.statusCode).toBe(403);
     expect(await storedRows(pariwarId)).toEqual([]);
@@ -325,7 +325,7 @@ describe.skipIf(!hasDatabase)('Nominee-bank masking-schedule admin surface (Stor
     const res = await client.inject({
       method: 'PUT',
       url: url(pariwarId),
-      payload: { setting: { mode: 'permanent' }, rationale: 'should not land' },
+      payload: { setting: { mode: 'permanent' }, expectedVersion: null, rationale: 'should not land' },
     });
     expect(res.statusCode).toBe(403);
     expect(await storedRows(pariwarId)).toEqual([]);
@@ -336,7 +336,7 @@ describe.skipIf(!hasDatabase)('Nominee-bank masking-schedule admin surface (Stor
     const res = await app.inject({
       method: 'PUT',
       url: url(pariwarId),
-      payload: { setting: { mode: 'permanent' }, rationale: 'should not land' },
+      payload: { setting: { mode: 'permanent' }, expectedVersion: null, rationale: 'should not land' },
     });
     expect(res.statusCode).toBe(401);
     expect(await storedRows(pariwarId)).toEqual([]);
@@ -353,9 +353,10 @@ describe.skipIf(!hasDatabase)('Nominee-bank masking-schedule admin surface (Stor
     const res = await client.inject({
       method: 'PUT',
       url: url(pariwarId),
-      payload: { setting: { mode: 'permanent' }, rationale: '   ' },
+      payload: { setting: { mode: 'permanent' }, expectedVersion: null, rationale: '   ' },
     });
     expect(res.statusCode).toBe(400);
+    expect(res.body).toContain('rationale');
     expect(await storedRows(pariwarId)).toEqual([]);
   });
 
@@ -368,9 +369,10 @@ describe.skipIf(!hasDatabase)('Nominee-bank masking-schedule admin surface (Stor
       const res = await client.inject({
         method: 'PUT',
         url: url(pariwarId),
-        payload: { setting: { mode: 'after_days', maskAfterDays }, rationale: 'nope' },
+        payload: { setting: { mode: 'after_days', maskAfterDays }, expectedVersion: null, rationale: 'nope' },
       });
       expect(res.statusCode).toBe(400);
+      expect(res.body).toContain('maskAfterDays');
     }
     expect(await storedRows(pariwarId)).toEqual([]);
   });
@@ -391,10 +393,156 @@ describe.skipIf(!hasDatabase)('Nominee-bank masking-schedule admin surface (Stor
       const res = await client.inject({
         method: 'PUT',
         url: url(pariwarId),
-        payload: { setting: { mode: 'permanent' }, rationale: 'nope', ...extra },
+        payload: { setting: { mode: 'permanent' }, expectedVersion: null, rationale: 'nope', ...extra },
       });
       expect(res.statusCode).toBe(400);
+      expect(res.body).toContain(Object.keys(extra)[0]);
     }
     expect(await storedRows(pariwarId)).toEqual([]);
+  });
+
+  // ── Story 11b.24 — stale saves, retries, and audit ids that lead somewhere (`2026-09-05-201`, `2026-12-26-668`) ──
+
+  type Setting = NonNullable<ScheduleBody['setting']>;
+  const codeOf = (res: { json: () => unknown }): string => (res.json() as { error: { code: string } }).error.code;
+
+  async function superAdmin(pariwarId: string) {
+    const { client, userId } = await authenticate();
+    await grantRole(userId, pariwarId, 'super_admin', 'global');
+    const put = (expectedVersion: number | null | undefined, setting: Setting, key?: string) =>
+      client.inject({
+        method: 'PUT',
+        url: url(pariwarId),
+        ...(key !== undefined ? { headers: { 'idempotency-key': key } } : {}),
+        payload: { setting, rationale: 'Board resolution', ...(expectedVersion === undefined ? {} : { expectedVersion }) },
+      });
+    return { client, userId, put };
+  }
+
+  async function query<T>(sql: string, params: unknown[]): Promise<T[]> {
+    const c = await td.pool.connect();
+    try {
+      return (await c.query(sql, params)).rows as T[];
+    } finally {
+      c.release();
+    }
+  }
+  const auditLines = (pariwarId: string) =>
+    query<{ audit_id: string; action: string; request_payload_hash: string }>(
+      `SELECT audit_id, action, request_payload_hash FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE $2 ORDER BY seq`,
+      [pariwarId, `${AUDIT_ACTION}%`],
+    );
+
+  it('⭐⭐ a STALE version is a 409 with its own code, and no row is added or closed', async () => {
+    const pariwarId = freshPariwar();
+    const { put } = await superAdmin(pariwarId);
+    expect((await put(null, { mode: 'after_days', maskAfterDays: 30 })).statusCode).toBe(200);
+    expect((await put(1, { mode: 'after_days', maskAfterDays: 7 })).statusCode).toBe(200);
+    const before = await storedRows(pariwarId);
+
+    for (const stale of [1, null, 3]) {
+      const res = await put(stale, { mode: 'permanent' });
+      expect(res.statusCode).toBe(409);
+      expect(codeOf(res)).toBe('nominee_bank_masking.version_conflict');
+    }
+    expect(await storedRows(pariwarId)).toEqual(before);
+    expect(await publicResolverSetting(pariwarId)).toEqual({ mode: 'after_days', maskAfterDays: 7 });
+  });
+
+  it('leaving `expectedVersion` out is a 400 that names it', async () => {
+    const pariwarId = freshPariwar();
+    const { put } = await superAdmin(pariwarId);
+    const res = await put(undefined, { mode: 'permanent' });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toContain('expectedVersion');
+    expect(await storedRows(pariwarId)).toEqual([]);
+  });
+
+  it('⭐⭐ each row`s `audit_id` IS its own audit line`s id, and the request hash can be recomputed from the request', async () => {
+    const pariwarId = freshPariwar();
+    const { put } = await superAdmin(pariwarId);
+    const settings: Setting[] = [{ mode: 'after_days', maskAfterDays: 30 }, { mode: 'permanent' }];
+    const answers: ScheduleBody[] = [];
+    for (const [i, setting] of settings.entries()) {
+      answers.push((await put(i === 0 ? null : i, setting)).json<ScheduleBody>());
+    }
+
+    const rows = await query<{ audit_id: string }>(
+      'SELECT audit_id FROM pariwar_nominee_bank_masking_schedule WHERE pariwar_id = $1 ORDER BY version',
+      [pariwarId],
+    );
+    const lines = await auditLines(pariwarId);
+    // ⛔ Do not weaken this to a "looks like a UUID" check: the made-up ids passed that for three months.
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.audit_id)).toEqual(lines.map((l) => l.audit_id));
+    expect(new Set(rows.map((r) => r.audit_id)).size).toBe(2);
+
+    expect(lines.map((l) => l.request_payload_hash)).toEqual(
+      settings.map((setting, i) =>
+        createHash('sha256')
+          .update(
+            canonicalJsonStringify({
+              pariwar_id: pariwarId,
+              mode: setting.mode,
+              mask_after_days: setting.mode === 'after_days' ? setting.maskAfterDays : null,
+              expected_version: i === 0 ? null : i,
+              effective_from: answers[i]!.effectiveFrom,
+              rationale: 'Board resolution',
+            }),
+            'utf8',
+          )
+          .digest('hex'),
+      ),
+    );
+  });
+
+  it('⭐⭐ the same key twice returns the first answer — one version, one audit line', async () => {
+    const pariwarId = freshPariwar();
+    const { put } = await superAdmin(pariwarId);
+    const key = randomUUID();
+    const first = await put(null, { mode: 'permanent' }, key);
+    expect(first.statusCode).toBe(200);
+    // The retry still carries the OLD version: it must get the first answer, so the key is checked before the version.
+    const retry = await put(null, { mode: 'permanent' }, key);
+    expect(retry.statusCode).toBe(200);
+    expect(retry.json()).toEqual(first.json());
+    expect((await storedRows(pariwarId)).map((r) => r.version)).toEqual([1]);
+    expect((await auditLines(pariwarId)).map((l) => l.action)).toEqual([AUDIT_ACTION]);
+
+    // Without the key, the same request is a conflict: the replay above came from the key and nothing else.
+    expect(codeOf(await put(null, { mode: 'permanent' }))).toBe('nominee_bank_masking.version_conflict');
+  });
+
+  it('a failed attempt frees its key; bad and busy keys are refused with no audit line', async () => {
+    const pariwarId = freshPariwar();
+    const { put } = await superAdmin(pariwarId);
+    const key = randomUUID();
+    expect((await put(9, { mode: 'permanent' }, key)).statusCode).toBe(409);
+    expect((await put(null, { mode: 'permanent' }, key)).statusCode).toBe(200);
+
+    const before = (await auditLines(pariwarId)).length;
+    for (const bad of [' ', 'a, b', 'k'.repeat(256)]) {
+      const res = await put(1, { mode: 'permanent' }, bad);
+      expect(res.statusCode).toBe(400);
+      expect(codeOf(res)).toBe('nominee_bank_masking.idempotency_key_invalid');
+    }
+    const busy = randomUUID();
+    await idempotency.createKeyedStore(td.pool).claim(`nominee-bank-masking:set:${pariwarId}:${busy}`, 60);
+    const res = await put(1, { mode: 'permanent' }, busy);
+    expect(res.statusCode).toBe(409);
+    expect(codeOf(res)).toBe('nominee_bank_masking.idempotency_in_progress');
+    expect(await auditLines(pariwarId)).toHaveLength(before);
+    expect((await storedRows(pariwarId)).map((r) => r.version)).toEqual([1]);
+  });
+
+  it('an admin with no display name still gets that 409, and nothing is written', async () => {
+    const pariwarId = freshPariwar();
+    const { put, userId } = await superAdmin(pariwarId);
+    await query('UPDATE users SET display_name = NULL WHERE id = $1', [userId]);
+    const res = await put(null, { mode: 'permanent' });
+    expect(res.statusCode).toBe(409);
+    expect(codeOf(res)).toBe('admin.display_name_missing');
+    expect(await storedRows(pariwarId)).toEqual([]);
+    expect(await auditLines(pariwarId)).toEqual([]);
   });
 });

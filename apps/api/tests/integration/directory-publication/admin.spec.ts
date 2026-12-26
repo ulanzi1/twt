@@ -21,9 +21,9 @@
 // Assertions key on MEMBERSHIP/state, never counts against a shared table, and each test uses a
 // FRESH random pariwarId ([[project_live_db_test_gotchas]]).
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
-import { member as memberDomain } from '@twt/domain';
+import { canonicalJsonStringify, member as memberDomain } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
@@ -457,5 +457,41 @@ describe.skipIf(!hasDatabase)('Directory-publication kill-switch admin surface (
     // ⛔ Fail-closed BEFORE the write — no partial state change, no audit line.
     expect(await storedRow(pariwarId)).toBeNull();
     expect(await auditCount(userId, pariwarId)).toBe(0);
+  });
+
+  // Story 11b.24 (AC 7, 12). The row is one per Pariwar and is overwritten, so its anchor is read after EACH flip.
+  it('⭐⭐ after each flip the row`s `audit_id` IS that flip`s own audit line, and the request hash can be recomputed', async () => {
+    const pariwarId = freshPariwar();
+    const { client, userId } = await authenticate();
+    await grantRole(userId, pariwarId, 'super_admin', 'global');
+    const anchors: string[] = [];
+
+    // Three flips with nothing but the value and a reason: the switch takes no version and no key, in either direction.
+    for (const enabled of [false, true, false]) {
+      const res = await client.inject({ method: 'PUT', url: dpUrl(pariwarId), payload: { enabled, rationale: 'r' } });
+      expect(res.statusCode).toBe(200);
+      const c = await td.pool.connect();
+      try {
+        const row = await c.query<{ audit_id: string }>(
+          'SELECT audit_id FROM pariwar_directory_publication WHERE pariwar_id = $1',
+          [pariwarId],
+        );
+        const lines = await c.query<{ audit_id: string; request_payload_hash: string }>(
+          'SELECT audit_id, request_payload_hash FROM audit_log_entries WHERE pariwar_id = $1 AND action = $2 ORDER BY seq',
+          [pariwarId, AUDIT_ACTION],
+        );
+        anchors.push(row.rows[0]!.audit_id);
+        // ⛔ Not a "looks like a UUID" check: the made-up ids passed that for three months.
+        expect(lines.rows.map((l) => l.audit_id)).toEqual(anchors);
+        expect(lines.rows.at(-1)!.request_payload_hash).toBe(
+          createHash('sha256')
+            .update(canonicalJsonStringify({ pariwar_id: pariwarId, enabled, rationale: 'r' }), 'utf8')
+            .digest('hex'),
+        );
+      } finally {
+        c.release();
+      }
+    }
+    expect(new Set(anchors).size).toBe(3);
   });
 });

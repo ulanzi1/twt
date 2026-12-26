@@ -22,7 +22,7 @@
 //   2. A REQUIRED `rationale` + actor + display snapshot on the write. A change to how long the whole
 //      internet can see a family's bank account number must ⛔ not be recordable as a bare value swap
 //      (the `feature_flag.flip` precedent).
-//   3. A §1.5 hash-chain audit line, anchored by a pre-generated `auditId`. Writing the LINE is the
+//   3. A §1.5 hash-chain audit line, anchored by that line's OWN id, `auditId`. Writing the LINE is the
 //      CALLER's obligation (the 10.12 narrow-write posture); this module REFUSES the write without
 //      its anchor rather than silently accepting an unanchored change.
 //
@@ -70,6 +70,7 @@
 import { and, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
+import type { ErrorResponseShape } from '../errors.js';
 import type { PariwarId, UserId } from '../ids/index.js';
 import { hasPermission, type EffectiveGrant } from '../rbac/index.js';
 import {
@@ -199,8 +200,46 @@ export class UngovernedNomineeBankMaskingChangeError extends Error {
   }
 }
 
+export const NOMINEE_BANK_MASKING_VERSION_CONFLICT_CODE = 'nominee_bank_masking.version_conflict';
+
+/**
+ * The version the caller last saw is not the open head's (Story 11b.24; `2026-09-05-201` cl.4), so the change is refused instead
+ * of replacing one the caller has not seen. Mapped to a **409** in the error-mapping registry.
+ * ⚠ The message does ⛔ not say another person did it: it can be the same person in another tab.
+ */
+export class NomineeBankMaskingVersionConflictError extends Error {
+  public override readonly name = 'NomineeBankMaskingVersionConflictError';
+  public readonly code = NOMINEE_BANK_MASKING_VERSION_CONFLICT_CODE;
+  public constructor(
+    public readonly pariwarId: string,
+    public readonly expectedVersion: number | null,
+    public readonly actualVersion: number | null,
+  ) {
+    super(
+      `nominee-bank masking version conflict for pariwar ${pariwarId} — expected version ` +
+        `${expectedVersion === null ? 'none (no schedule yet)' : String(expectedVersion)}, the current one is ` +
+        `${actualVersion === null ? 'none (no schedule yet)' : String(actualVersion)}. Re-read the setting and try again.`,
+    );
+  }
+
+  public toErrorResponse(requestId: string): ErrorResponseShape {
+    return { error: { code: this.code, message: this.message, details: {}, request_id: requestId } };
+  }
+}
+
+/** True iff `err` is a Postgres unique violation (23505); drizzle carries the driver error on `cause`. */
+function isUniqueViolation(err: unknown): boolean {
+  const { code, cause } = (err ?? {}) as { code?: unknown; cause?: { code?: unknown } | null };
+  return code === '23505' || cause?.code === '23505';
+}
+
 export interface SetNomineeBankMaskingInput {
   pariwarId: PariwarId;
+  /**
+   * The version of the setting the caller was shown, or `null` for *"I believe this Pariwar has no schedule yet"*
+   * (`2026-09-05-201` cl.4). REQUIRED: an omission is a compile error, ⛔ never an unguarded write.
+   */
+  expectedVersion: number | null;
   /** The new setting — cl.10(c)'s `0 days` / `N days` / `permanent`, as ONE value. */
   setting: NomineeBankMaskingSetting;
   /**
@@ -220,7 +259,8 @@ export interface SetNomineeBankMaskingInput {
   changedByDisplay: string | null;
   /** WHY. ⛔ Non-empty for any actor-attributed change — see the class doc above. */
   rationale: string;
-  /** The pre-generated §1.5 audit anchor. ⛔ The audit LINE is the caller's obligation. */
+  /** The §1.5 audit anchor: the id of the audit line the caller has ALREADY written (`withCompensatingAudit` hands it to `mutate`).
+   *  ⛔ Never a made-up id: nothing here can tell, and the row would point at a line that does not exist (Story 11b.24). */
   auditId: string | null;
   /**
    * The acting user's effective grants — REQUIRED (a non-empty grant carrying the key) whenever
@@ -307,7 +347,17 @@ export async function setNomineeBankMaskingSchedule(
   // COMMIT/ROLLBACK; mirrors the `pg_advisory_xact_lock(hashtext(...))` convention in
   // `pool/fixed-amount.ts` — the `pool_fixed_amount_schedule` precedent the Panel named for this
   // table. ⛔ Do not introduce a different hash function.
+  // ⚠ The lock is ⛔ NOT the lost-update guard (`2026-09-05-201`): alone, it turns a collision into a queue in which both writers
+  // succeed. The version check below is that guard, and it needs the lock. ⛔ Remove neither.
   await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${input.pariwarId}))`);
+
+  // ⭐ Story 11b.24 — INSIDE the lock, so the head compared is the one this write would close. ⚠ The route checks its
+  // `Idempotency-Key` BEFORE this (`-201` cl.2).
+  const head = await getNomineeBankMaskingHead(db, input.pariwarId);
+  const actualVersion = head?.version ?? null;
+  if (input.expectedVersion !== actualVersion) {
+    throw new NomineeBankMaskingVersionConflictError(input.pariwarId, input.expectedVersion, actualVersion);
+  }
 
   // ⭐ CLAMP THE NEW WINDOW'S START TO THE OPEN HEAD'S (second-pass review, 2026-09-03).
   //
@@ -323,54 +373,64 @@ export async function setNomineeBankMaskingSchedule(
   // ⛔ NOT a silent correction of operator intent: `effectiveFrom` is ⛔ never caller-supplied (the
   // contract has no such field; the handler passes the server clock), so the only thing being
   // reconciled here is clock skew between our own instances — never a human's chosen instant.
-  const head = await getNomineeBankMaskingHead(db, input.pariwarId);
   const effectiveFrom =
     head !== null && head.effectiveFrom.getTime() > input.effectiveFrom.getTime()
       ? head.effectiveFrom
       : input.effectiveFrom;
 
-  // Close the prior open head AT the new row's `effective_from` — ⛔ never at a second `new Date()`.
-  // The partial unique index means an unclosed head would reject the insert below, so this is the
-  // ordering the constraint requires rather than a convention.
-  await db
-    .update(pariwarNomineeBankMaskingSchedule)
-    .set({ effectiveUntil: effectiveFrom })
-    .where(
-      and(
-        eq(pariwarNomineeBankMaskingSchedule.pariwarId, input.pariwarId),
-        isNull(pariwarNomineeBankMaskingSchedule.effectiveUntil),
-      ),
-    );
+  // A 23505 from the pair below cannot happen while the lock stands. If the lock is ever lost, it becomes the SAME registered 409
+  // rather than an opaque 500 (`setDriveTargetSchedule`'s backstop). ⛔ Do not read the head again in the catch: after a 23505 the
+  // transaction is aborted and every statement fails, so the conflict carries the version read above.
+  let rows: PariwarNomineeBankMaskingScheduleRow[];
+  try {
+    // Close the prior open head AT the new row's `effective_from` — ⛔ never at a second `new Date()`.
+    // The partial unique index means an unclosed head would reject the insert below, so this is the
+    // ordering the constraint requires rather than a convention.
+    await db
+      .update(pariwarNomineeBankMaskingSchedule)
+      .set({ effectiveUntil: effectiveFrom })
+      .where(
+        and(
+          eq(pariwarNomineeBankMaskingSchedule.pariwarId, input.pariwarId),
+          isNull(pariwarNomineeBankMaskingSchedule.effectiveUntil),
+        ),
+      );
 
-  // ⚠ The next version is derived from the MAX over the Pariwar's rows, ⛔ not from the closed head:
-  // a Pariwar whose only rows are already-closed (a head closed by a superseding write that then
-  // rolled back) would otherwise re-allocate a version the unique index has already taken.
-  const maxRows = await db
-    .select({ maxVersion: sql<number | string | null>`max(${pariwarNomineeBankMaskingSchedule.version})` })
-    .from(pariwarNomineeBankMaskingSchedule)
-    .where(eq(pariwarNomineeBankMaskingSchedule.pariwarId, input.pariwarId));
-  // ⚠ `max()` over an integer column comes back as a NUMBER, but the null arm is real (no rows), and
-  // the driver's typing is loose enough that a string would pass silently — coerce at this boundary.
-  const rawMax = maxRows[0]?.maxVersion ?? null;
-  const nextVersion = rawMax === null ? 1 : Number(rawMax) + 1;
+    // ⚠ The next version is derived from the MAX over the Pariwar's rows, ⛔ not from the closed head:
+    // a Pariwar whose only rows are already-closed (a head closed by a superseding write that then
+    // rolled back) would otherwise re-allocate a version the unique index has already taken.
+    const maxRows = await db
+      .select({ maxVersion: sql<number | string | null>`max(${pariwarNomineeBankMaskingSchedule.version})` })
+      .from(pariwarNomineeBankMaskingSchedule)
+      .where(eq(pariwarNomineeBankMaskingSchedule.pariwarId, input.pariwarId));
+    // ⚠ `max()` over an integer column comes back as a NUMBER, but the null arm is real (no rows), and
+    // the driver's typing is loose enough that a string would pass silently — coerce at this boundary.
+    const rawMax = maxRows[0]?.maxVersion ?? null;
+    const nextVersion = rawMax === null ? 1 : Number(rawMax) + 1;
 
-  const rows = await db
-    .insert(pariwarNomineeBankMaskingSchedule)
-    .values({
-      pariwarId: input.pariwarId,
-      version: nextVersion,
-      maskingMode: input.setting.mode,
-      maskAfterDays,
-      // ⭐ THE CLAMPED value — the new head and the close instant above must be the SAME instant, or
-      // the zero-width supersession the CHECK deliberately allows becomes a gap with no row in force.
-      effectiveFrom,
-      effectiveUntil: null,
-      changedByActor: input.changedByActor,
-      changedByDisplay: input.changedByDisplay,
-      rationale: input.rationale,
-      auditId: input.auditId,
-    })
-    .returning();
+    rows = await db
+      .insert(pariwarNomineeBankMaskingSchedule)
+      .values({
+        pariwarId: input.pariwarId,
+        version: nextVersion,
+        maskingMode: input.setting.mode,
+        maskAfterDays,
+        // ⭐ THE CLAMPED value — the new head and the close instant above must be the SAME instant, or
+        // the zero-width supersession the CHECK deliberately allows becomes a gap with no row in force.
+        effectiveFrom,
+        effectiveUntil: null,
+        changedByActor: input.changedByActor,
+        changedByDisplay: input.changedByDisplay,
+        rationale: input.rationale,
+        auditId: input.auditId,
+      })
+      .returning();
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      throw new NomineeBankMaskingVersionConflictError(input.pariwarId, input.expectedVersion, actualVersion);
+    }
+    throw err;
+  }
 
   const row = rows[0];
   if (row === undefined) {

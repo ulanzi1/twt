@@ -7,6 +7,7 @@
 
 import { schema } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
 
 import {
   POOL_FIXED_AMOUNT_MAX_INR,
@@ -27,92 +28,92 @@ describe('pool fixed-amount change_type — domain ↔ contracts lockstep', () =
   });
 });
 
+/** The top-level fields a refusal names. Since `expected_version` is required (Story 11b.24), `success === false` alone would also be
+ *  true of any body that merely leaves it out. */
+function refusedFor(schema: { safeParse: (v: unknown) => z.SafeParseReturnType<unknown, unknown> }, body: unknown): string[] {
+  const parsed = schema.safeParse(body);
+  if (parsed.success) return [];
+  return parsed.error.issues.map((i) => (i.code === 'unrecognized_keys' ? i.keys.join() : String(i.path[0])));
+}
+
 describe('PoolFixedAmountScheduleRequest — strict validation', () => {
+  const valid = { expected_version: 1, fixed_amount: 600, effective_from: '2027-08-01T00:00:00.000Z' };
+  const refused = (over: Record<string, unknown>) => refusedFor(PoolFixedAmountScheduleRequest, { ...valid, ...over });
+
   it('accepts a well-formed standard-change body', () => {
-    const parsed = PoolFixedAmountScheduleRequest.parse({
-      fixed_amount: 600,
-      effective_from: '2027-08-01T00:00:00.000Z',
-    });
-    expect(parsed.fixed_amount).toBe(600);
+    expect(PoolFixedAmountScheduleRequest.parse(valid).fixed_amount).toBe(600);
   });
 
   it('rejects a non-positive amount', () => {
-    expect(
-      PoolFixedAmountScheduleRequest.safeParse({ fixed_amount: 0, effective_from: '2027-08-01T00:00:00.000Z' }).success,
-    ).toBe(false);
+    expect(refused({ fixed_amount: 0 })).toEqual(['fixed_amount']);
   });
 
   it('rejects an unknown (smuggled) field', () => {
-    expect(
-      PoolFixedAmountScheduleRequest.safeParse({
-        fixed_amount: 600,
-        effective_from: '2027-08-01T00:00:00.000Z',
-        change_type: 'emergency', // the client never picks the discriminator
-      }).success,
-    ).toBe(false);
+    expect(refused({ change_type: 'emergency' })).toEqual(['change_type']); // the client never picks the discriminator
   });
 
   it('rejects an amount over the guard-rail ceiling', () => {
-    expect(
-      PoolFixedAmountScheduleRequest.safeParse({
-        fixed_amount: POOL_FIXED_AMOUNT_MAX_INR + 1,
-        effective_from: '2027-08-01T00:00:00.000Z',
-      }).success,
-    ).toBe(false);
+    expect(refused({ fixed_amount: POOL_FIXED_AMOUNT_MAX_INR + 1 })).toEqual(['fixed_amount']);
   });
 });
 
 describe('PoolFixedAmountEmergencyRequest — strict validation', () => {
   const valid = {
+    expected_version: 1,
     fixed_amount: 650,
     effective_from: '2026-07-18T00:00:00.000Z',
     documented_reason: 'reserve adequacy — actuarial review',
-    panel_actor_ids: [
-      '11111111-1111-4111-8111-111111111111',
-      '22222222-2222-4222-8222-222222222222',
-    ],
+    panel_actor_ids: ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'],
   };
+  const refused = (over: Record<string, unknown>) => refusedFor(PoolFixedAmountEmergencyRequest, { ...valid, ...over });
 
   it('accepts a well-formed emergency body', () => {
     expect(PoolFixedAmountEmergencyRequest.parse(valid).panel_actor_ids).toHaveLength(2);
   });
 
   it('rejects a blank documented_reason', () => {
-    expect(PoolFixedAmountEmergencyRequest.safeParse({ ...valid, documented_reason: '   ' }).success).toBe(false);
+    expect(refused({ documented_reason: '   ' })).toEqual(['documented_reason']);
   });
 
   it('rejects an empty panel roster', () => {
-    expect(PoolFixedAmountEmergencyRequest.safeParse({ ...valid, panel_actor_ids: [] }).success).toBe(false);
+    expect(refused({ panel_actor_ids: [] })).toEqual(['panel_actor_ids']);
   });
 
   it('rejects a lone-actor panel (below the minimum panel size)', () => {
-    expect(
-      PoolFixedAmountEmergencyRequest.safeParse({ ...valid, panel_actor_ids: [valid.panel_actor_ids[0]] }).success,
-    ).toBe(false);
+    expect(refused({ panel_actor_ids: [valid.panel_actor_ids[0]] })).toEqual(['panel_actor_ids']);
   });
 
   it('rejects a panel with a duplicate actor id', () => {
-    expect(
-      PoolFixedAmountEmergencyRequest.safeParse({
-        ...valid,
-        panel_actor_ids: [valid.panel_actor_ids[0], valid.panel_actor_ids[0]],
-      }).success,
-    ).toBe(false);
+    expect(refused({ panel_actor_ids: [valid.panel_actor_ids[0], valid.panel_actor_ids[0]] })).toEqual(['panel_actor_ids']);
   });
 
   it('rejects an amount over the guard-rail ceiling', () => {
-    expect(
-      PoolFixedAmountEmergencyRequest.safeParse({ ...valid, fixed_amount: POOL_FIXED_AMOUNT_MAX_INR + 1 }).success,
-    ).toBe(false);
+    expect(refused({ fixed_amount: POOL_FIXED_AMOUNT_MAX_INR + 1 })).toEqual(['fixed_amount']);
   });
 
   it('rejects a smuggled server-resolved display in the panel', () => {
-    expect(
-      PoolFixedAmountEmergencyRequest.safeParse({
-        ...valid,
-        panel: [{ actor_id: 'x', actor_display: 'X' }], // the server resolves displays, never the client
-      }).success,
-    ).toBe(false);
+    // The server resolves displays, never the client.
+    expect(refused({ panel: [{ actor_id: 'x', actor_display: 'X' }] })).toEqual(['panel']);
+  });
+});
+
+describe('expected_version — required and nullable on BOTH amount requests (Story 11b.24)', () => {
+  const standard = { fixed_amount: 600, effective_from: '2027-08-01T00:00:00.000Z' };
+  const emergency = {
+    ...standard,
+    documented_reason: 'reserve adequacy',
+    panel_actor_ids: ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'],
+  };
+  it.each([
+    ['standard', PoolFixedAmountScheduleRequest, standard],
+    ['emergency', PoolFixedAmountEmergencyRequest, emergency],
+  ] as const)('%s', (_label, schema, body) => {
+    expect(refusedFor(schema, { ...body, expected_version: null })).toEqual([]);
+    expect(refusedFor(schema, { ...body, expected_version: 4 })).toEqual([]);
+    for (const bad of [undefined, 0, -1, 1.5, '4']) {
+      expect(refusedFor(schema, { ...body, expected_version: bad })).toEqual(['expected_version']);
+    }
+    expect(refusedFor(schema, body)).toEqual(['expected_version']); // left out
   });
 });
 

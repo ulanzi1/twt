@@ -494,13 +494,20 @@ function assertPositiveAmount(fixedAmount: number): void {
 
 export interface ScheduleStandardChangeInput {
   readonly pariwarId: PariwarId;
+  /**
+   * The NEWEST version in the schedule the caller was shown, or `null` for *"I believe there is no schedule yet"* (Story 11b.24;
+   * `2026-12-26-668`). REQUIRED: an omission is a compile error, ⛔ never an unguarded write. ⚠ The newest version, ⛔ not the one
+   * in force: they differ whenever a change is scheduled ahead.
+   */
+  readonly expectedVersion: number | null;
   /** New amount (whole INR, strictly positive). */
   readonly fixedAmount: number;
   /** When the change comes into force — MUST be >= DB now() + 90 days (the 90-day notice). */
   readonly effectiveFrom: Date;
   /** The trustee/actor writing the change (snapshotted in created_by_actor). */
   readonly actorId: string;
-  /** The audit line id (written FIRST by the route). */
+  /** ⚠ The route passes ⛔ NOTHING here and the column stays NULL: its audit line is written AFTER the commit
+   *  (`schema/pool_fixed_amount_schedule.ts` records it). ⛔ Never pass a made-up id: NULL claims nothing. */
   readonly auditId?: string | null;
 }
 
@@ -512,7 +519,7 @@ export interface ScheduleStandardChangeInput {
  *
  * @throws PoolFixedAmountNoticeTooShortError on the floor violation.
  * @throws PoolFixedAmountInvalidError on a non-positive/non-integer amount.
- * @throws PoolFixedAmountVersionConflictError on a concurrent-write 23505 race.
+ * @throws PoolFixedAmountVersionConflictError when `expectedVersion` is not the newest version (or on a 23505 race).
  */
 export async function scheduleStandardChange(
   db: Db,
@@ -528,8 +535,12 @@ export async function scheduleStandardChange(
     throw new PoolFixedAmountNoticeTooShortError(input.effectiveFrom.toISOString());
   }
 
+  const actualVersion = await lockAndAssertExpectedVersion(db, input.pariwarId, input.expectedVersion);
+
   return insertNewHead(db, {
     pariwarId: input.pariwarId,
+    expectedVersion: input.expectedVersion,
+    actualVersion,
     fixedAmount: input.fixedAmount,
     effectiveFrom: input.effectiveFrom,
     changeType: 'standard',
@@ -542,6 +553,12 @@ export async function scheduleStandardChange(
 
 export interface ApplyEmergencyOverrideInput {
   readonly pariwarId: PariwarId;
+  /**
+   * The NEWEST version in the schedule the caller was shown, or `null` for *"I believe there is no schedule yet"* (Story 11b.24;
+   * `2026-12-26-668`). REQUIRED: an omission is a compile error, ⛔ never an unguarded write. ⚠ The newest version, ⛔ not the one
+   * in force: they differ whenever a change is scheduled ahead.
+   */
+  readonly expectedVersion: number | null;
   /** New amount (whole INR, strictly positive). */
   readonly fixedAmount: number;
   /** When the change comes into force — MAY be <= now() (the 90-day notice floor does NOT apply).
@@ -561,7 +578,8 @@ export interface ApplyEmergencyOverrideInput {
   /** The attesting actor + resolved R5 display snapshot (fail-closed on a missing display upstream). */
   readonly attestedByActor: string;
   readonly attestedDisplay: string;
-  /** The audit line id (written FIRST by the route). */
+  /** ⚠ The route passes ⛔ NOTHING here and the column stays NULL: its audit line is written AFTER the commit
+   *  (`schema/pool_fixed_amount_schedule.ts` records it). ⛔ Never pass a made-up id: NULL claims nothing. */
   readonly auditId?: string | null;
 }
 
@@ -586,7 +604,7 @@ export interface ApplyEmergencyOverrideResult {
  * @throws PoolFixedAmountInvalidError on a non-positive/non-integer/over-ceiling amount.
  * @throws PoolFixedAmountEmergencyBackdatedBeforeHeadError when `effective_from` precedes the amount
  *         currently in force's.
- * @throws PoolFixedAmountVersionConflictError on a concurrent-write 23505 race.
+ * @throws PoolFixedAmountVersionConflictError when `expectedVersion` is not the newest version (or on a 23505 race).
  */
 export async function applyEmergencyOverride(
   db: Db,
@@ -614,7 +632,9 @@ export async function applyEmergencyOverride(
   // mirrors the `pg_advisory_xact_lock(hashtext(...))` convention in degraded-mode/declarations.ts +
   // device-token/registration.ts (do NOT introduce a different hash function). `insertNewHead` below
   // re-acquires the same key, which is a harmless no-op re-lock within the same transaction.
-  await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${input.pariwarId}))`);
+  // ⭐ Story 11b.24 — the version check comes right after the lock and BEFORE the start-date rule: a page that is out of date must
+  // be told so, ⛔ not that its date is wrong (the amount it was judged against is not the one the person saw).
+  const actualVersion = await lockAndAssertExpectedVersion(db, input.pariwarId, input.expectedVersion);
 
   // The BACKDATING bound (Decision `2026-08-16-124` clause 6, as clarified by `2026-08-16-125`). NOT a
   // notice floor — the emergency path still bypasses the 90-day notice entirely — but it may not reach
@@ -644,6 +664,8 @@ export async function applyEmergencyOverride(
   // (a) the emergency schedule entry — no NOTICE floor (AC4: effective_from may be <= now()).
   const schedule = await insertNewHead(db, {
     pariwarId: input.pariwarId,
+    expectedVersion: input.expectedVersion,
+    actualVersion,
     fixedAmount: input.fixedAmount,
     effectiveFrom: input.effectiveFrom,
     changeType: 'emergency',
@@ -668,7 +690,9 @@ export async function applyEmergencyOverride(
       })
       .returning();
   } catch (err) {
-    if (isFixedAmountUniqueViolation(err)) throw new PoolFixedAmountVersionConflictError(input.pariwarId);
+    if (isFixedAmountUniqueViolation(err)) {
+      throw new PoolFixedAmountVersionConflictError(input.pariwarId, input.expectedVersion, actualVersion);
+    }
     throw err;
   }
   const attestation = attestationRows[0];
@@ -681,8 +705,32 @@ export async function applyEmergencyOverride(
 
 // ── the shared head-insert mechanic ───────────────────────────────────────────
 
+/**
+ * Take the per-Pariwar lock, read the newest version, and refuse a caller whose page is out of date (Story 11b.24;
+ * `2026-12-26-668`, applying `2026-09-05-201` cl.1-4 to this table). Returns the version read, `null` when there is no schedule.
+ *
+ * ⚠ The lock and the check are ⛔ NOT alternatives. The lock alone turns a collision into a queue: both writers succeed and the
+ * second replaces a change its author never saw. The check alone races.
+ */
+async function lockAndAssertExpectedVersion(
+  db: Db,
+  pariwarId: PariwarId,
+  expectedVersion: number | null,
+): Promise<number | null> {
+  await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${pariwarId}))`);
+  const latest = await latestScheduleVersion(db, pariwarId);
+  const actualVersion = latest === 0 ? null : latest;
+  if (expectedVersion !== actualVersion) {
+    throw new PoolFixedAmountVersionConflictError(pariwarId, expectedVersion, actualVersion);
+  }
+  return actualVersion;
+}
+
 interface InsertNewHeadInput {
   readonly pariwarId: PariwarId;
+  /** Both only for the conflict a 23505 becomes: after one, the transaction is aborted and nothing can be read again. */
+  readonly expectedVersion: number | null;
+  readonly actualVersion: number | null;
   readonly fixedAmount: number;
   readonly effectiveFrom: Date;
   readonly changeType: 'standard' | 'emergency';
@@ -697,8 +745,8 @@ async function insertNewHead(
   input: InsertNewHeadInput,
 ): Promise<PoolFixedAmountScheduleRow> {
   // Serialize concurrent writers to THIS Pariwar's schedule (Story 7.11 review D4) — a harmless
-  // no-op re-lock when `applyEmergencyOverride` already acquired the same key above; the SOLE guard
-  // for `scheduleStandardChange`, which has no earlier lock of its own. Transaction-scoped, mirrors
+  // no-op re-lock: since Story 11b.24 both callers hold the same key already
+  // (`lockAndAssertExpectedVersion`). Kept so this mechanic is safe on its own. Transaction-scoped, mirrors
   // the `pg_advisory_xact_lock(hashtext(...))` convention in degraded-mode/declarations.ts.
   await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${input.pariwarId}))`);
 
@@ -726,7 +774,9 @@ async function insertNewHead(
   } catch (err) {
     // 23505 on (pariwar_id, version) OR the partial-unique open-head index → a concurrent write
     // raced us (the caller re-reads + retries).
-    if (isFixedAmountUniqueViolation(err)) throw new PoolFixedAmountVersionConflictError(input.pariwarId);
+    if (isFixedAmountUniqueViolation(err)) {
+      throw new PoolFixedAmountVersionConflictError(input.pariwarId, input.expectedVersion, input.actualVersion);
+    }
     throw err;
   }
   const row = rows[0];

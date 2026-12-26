@@ -11,7 +11,7 @@
 //      super_admin ONLY — this is a legal/privacy kill switch tied to DPDPA review status
 //      (`-136` cl.5) and a pending Niyamavali amendment, not a tenant content preference.
 //   2. A REQUIRED `rationale` + actor + display snapshot on the write.
-//   3. A §1.5 hash-chain audit line, anchored by a pre-generated `auditId`. Writing the LINE is
+//   3. A §1.5 hash-chain audit line, anchored by that line's OWN id, `auditId`. Writing the LINE is
 //      the CALLER's obligation (the 10.12 narrow-write posture).
 //
 // ⛔⛔ STILL NOT AN OPERATIONAL CONTROL — Decision `2026-08-21-146` cl.5 (Trustee-ratified),
@@ -100,7 +100,8 @@ export interface SetDirectoryPublicationInput {
   changedByDisplay: string | null;
   /** WHY. ⛔ Non-empty for any actor-attributed change. */
   rationale: string;
-  /** The pre-generated §1.5 audit anchor. ⛔ The audit LINE is the caller's obligation. */
+  /** The §1.5 audit anchor: the id of the audit line the caller has ALREADY written (`withCompensatingAudit` hands it to `mutate`).
+   *  ⛔ Never a made-up id: nothing here can tell, and the row would point at a line that does not exist (Story 11b.24). */
   auditId: string | null;
   /**
    * The acting user's effective grants — REQUIRED (a non-empty grant carrying the key) whenever

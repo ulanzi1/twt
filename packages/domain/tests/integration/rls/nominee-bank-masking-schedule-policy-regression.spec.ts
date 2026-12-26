@@ -43,6 +43,7 @@ function governed(pariwarId: string, effectiveFrom: Date) {
   return {
     pariwarId: pariwarId as never,
     setting: { mode: 'after_days' as const, maskAfterDays: 30 },
+    expectedVersion: null,
     effectiveFrom,
     changedByActor: randomUUID() as never,
     changedByDisplay: 'Kalpana Bharti',

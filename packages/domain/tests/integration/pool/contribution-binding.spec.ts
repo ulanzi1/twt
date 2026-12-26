@@ -199,6 +199,7 @@ describe.skipIf(!hasDatabase)('pool-bound payment binding resolution (PARIWAR_A 
     // AFTER spawn, an emergency override changes the LIVE effective fixed_amount to 900 (effective now).
     await applyEmergencyOverride(tx, {
       pariwarId: PARIWAR_A,
+      expectedVersion: null,
       fixedAmount: 900,
       effectiveFrom: new Date(Date.now() - 60_000),
       documentedReason: 'reserve adequacy — actuarial review',

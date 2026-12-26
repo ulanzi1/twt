@@ -20,12 +20,15 @@
 // an acceptable answer for the sibling kill switch. ⭐ It IS a reason to record the first.
 //
 // ── The rejection paths, each with a DESIGNED status ────────────────────────────────────────────────
-//   400 — an empty/whitespace rationale, or a day count outside 0…MAX, rejected at the CONTRACT
-//         boundary (`SetNomineeBankMaskingRequest`).
+//   400 — an empty/whitespace rationale, a day count outside 0…MAX, or a missing `expectedVersion`, rejected at the CONTRACT
+//         boundary (`SetNomineeBankMaskingRequest`); or an unusable `Idempotency-Key` (`…idempotency_key_invalid`).
 //   401 — no admin session (`requireAdminSession`).
 //   403 — the session lacks the grant (`requirePermissionHook`). ⭐ THIS is the denial path, and it
 //         is the one `pariwar_admin` hits: `2026-09-02-178` FORECLOSED that role.
-//   409 — the acting admin has no `users.display_name` (`AdminDisplayNameMissingError`).
+//   409 — THREE different ones, told apart by `code`: the acting admin has no `users.display_name`
+//         (`AdminDisplayNameMissingError`); the setting has changed since the page was loaded
+//         (`nominee_bank_masking.version_conflict`, `2026-09-05-201` cl.4); a change with the same key is
+//         still being saved (`nominee_bank_masking.idempotency_in_progress`).
 // ⛔ NONE of them is a 500. `UngovernedNomineeBankMaskingChangeError` `extends Error` (not
 // `ApiError`) and is NOT registered in `middleware/error-mapping/index.ts`, whose documented default
 // is "Anything else → 500". It is the domain's BACKSTOP; if a denied caller ever reaches it, the
@@ -38,7 +41,7 @@
 // timestamps + the chosen setting + a staff-authored rationale + the acting admin's controlled
 // `users.display_name`. ⛔ NEVER an account number, holder name, IFSC or VPA.
 
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 
 import type {
   NomineeBankMaskingScheduleResponse,
@@ -48,6 +51,7 @@ import {
   audit,
   canonicalJsonStringify,
   claim as claimDomain,
+  idempotency,
   ids,
   schema,
   type Db,
@@ -56,7 +60,10 @@ import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { AdminDisplayNameMissingError } from '../../http-errors.js';
+import { withOptionalIdempotency } from '../../lib/optional-idempotency.js';
+import type { ScopeTx } from '../../types.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
+import { closeScopeTx } from '../multi-tenant/scope-tx.js';
 
 /**
  * The `pariwar.manage_nominee_bank_masking` key (Story 11b.3a, catalog v39) — `super_admin` ONLY.
@@ -102,14 +109,16 @@ function toScheduleDto(
 }
 
 export function createNomineeBankMaskingHandlers(deps: AppDeps) {
+  const idempotencyStore = idempotency.createKeyedStore(deps.pool);
+
   /** Read the scope-resolved tx + actor, or throw (the route chain guarantees both are present). */
-  function scopeCtx(request: FastifyRequest): { tx: Db; pariwarIdStr: string; actorId: string } {
+  function scopeCtx(request: FastifyRequest): { scopeTx: ScopeTx; tx: Db; pariwarIdStr: string; actorId: string } {
     const scopeTx = request.scopeTx;
     const actorId = request.requestContext.actorId;
     if (!scopeTx || !actorId) {
       throw new Error('[nominee-bank-masking] handler ran without session + scope-resolution');
     }
-    return { tx: scopeTx.tx, pariwarIdStr: scopeTx.pariwarId, actorId };
+    return { scopeTx, tx: scopeTx.tx, pariwarIdStr: scopeTx.pariwarId, actorId };
   }
 
   return {
@@ -141,77 +150,96 @@ export function createNomineeBankMaskingHandlers(deps: AppDeps) {
      * ⛔ nothing here may imply otherwise.
      */
     async setSchedule(request: FastifyRequest): Promise<NomineeBankMaskingScheduleResponse> {
-      const { tx, pariwarIdStr, actorId } = scopeCtx(request);
+      const { scopeTx, tx, pariwarIdStr, actorId } = scopeCtx(request);
       const body = request.body as SetNomineeBankMaskingRequest;
       const pariwarId = ids.pariwarId(pariwarIdStr);
 
-      // Fail-closed: a missing display name BLOCKS the change rather than falling back to an email
-      // or an id ([[project_admin_display_name_attribution]]). ⛔ The client NEVER supplies this — a
-      // browser-supplied display name would let an operator lie about who changed how long a
-      // family's bank account number stays public. Resolved BEFORE the domain write so the 409
-      // arrives without a partial state change.
-      const actorDisplay = await getDisplayName(deps.pool, actorId);
-      if (actorDisplay === null) {
-        throw new AdminDisplayNameMissingError(actorId);
-      }
+      // ⭐ THE KEY IS CHECKED FIRST, `expectedVersion` SECOND — `2026-09-05-201` cl.2, which requires it to be said here. Reversed, a
+      // person's own retry after a lost answer carries the version they first saw, and is refused as if somebody else had changed the
+      // setting. ⛔ Do not move the domain call outside this wrapper.
+      return withOptionalIdempotency(
+        request,
+        idempotencyStore,
+        {
+          namespace: `nominee-bank-masking:set:${pariwarIdStr}`,
+          invalidCode: 'nominee_bank_masking.idempotency_key_invalid',
+          inProgressCode: 'nominee_bank_masking.idempotency_in_progress',
+        },
+        async () => {
+          // Fail-closed: a missing display name BLOCKS the change rather than falling back to an email
+          // or an id ([[project_admin_display_name_attribution]]). ⛔ The client NEVER supplies this — a
+          // browser-supplied display name would let an operator lie about who changed how long a
+          // family's bank account number stays public. Resolved BEFORE the domain write so the 409
+          // arrives without a partial state change.
+          const actorDisplay = await getDisplayName(deps.pool, actorId);
+          if (actorDisplay === null) {
+            throw new AdminDisplayNameMissingError(actorId);
+          }
 
-      // Pre-generate the §1.5 audit anchor so the audit intent line and the inserted row agree on it
-      // (writing the LINE is the caller's obligation — the domain's 10.12 narrow-write posture).
-      const auditId = randomUUID();
-      // ⭐ ONE INSTANT for the close and the insert. `setNomineeBankMaskingSchedule` closes the prior
-      // head AT this instant and opens the new one AT it, so there is ⛔ no sub-millisecond gap with
-      // no row in force. ⛔ Never let the accessor default it, and ⛔ never pass a caller-supplied
-      // instant: a back-dated window would retroactively re-characterise what this setting was in
-      // force for, and when. ⛔ [Review, 11b.11] This schedule has ⛔ NO PUBLIC CONSUMER as of Story
-      // 11b.11 — the public Sahyog Vivran read no longer resolves it, so a gap here no longer
-      // exposes an account number on that surface; it is retained dormant.
-      const effectiveFrom = deps.clock();
+          // ⭐ ONE INSTANT for the close and the insert. `setNomineeBankMaskingSchedule` closes the prior
+          // head AT this instant and opens the new one AT it, so there is ⛔ no sub-millisecond gap with
+          // no row in force. ⛔ Never let the accessor default it, and ⛔ never pass a caller-supplied
+          // instant: a back-dated window would retroactively re-characterise what this setting was in
+          // force for, and when. ⛔ [Review, 11b.11] This schedule has ⛔ NO PUBLIC CONSUMER as of Story
+          // 11b.11 — the public Sahyog Vivran read no longer resolves it, so a gap here no longer
+          // exposes an account number on that surface; it is retained dormant.
+          const effectiveFrom = deps.clock();
 
-      return audit.withCompensatingAudit(deps.servicePool, {
-        // Audit over the PII-free change fields. ⛔ NO bank field of any kind appears here.
-        auditIntent: {
-          pariwarId: pariwarIdStr,
-          actorId,
-          actorRole: null,
-          action: AUDIT_ACTION_CHANGED,
-          // A NEW locator site — constructed narrowly (this Pariwar's schedule + the chosen setting)
-          // and ⛔ not a widening of any existing locator (the `2026-08-21-146` re-examination
-          // trigger on resourceLocator widening).
-          resourceLocator: `pariwar/${pariwarIdStr}/nominee-bank-masking;mode=${body.setting.mode}`,
-          requestPayloadHash: createHash('sha256')
-            .update(
-              canonicalJsonStringify({
-                pariwar_id: pariwarIdStr,
-                audit_id: auditId,
-                mode: body.setting.mode,
-                mask_after_days:
-                  body.setting.mode === 'after_days' ? body.setting.maskAfterDays : null,
-                effective_from: effectiveFrom.toISOString(),
+          return audit.withCompensatingAudit(deps.servicePool, {
+            // Audit over the PII-free change fields. ⛔ NO bank field of any kind appears here.
+            auditIntent: {
+              pariwarId: pariwarIdStr,
+              actorId,
+              actorRole: null,
+              action: AUDIT_ACTION_CHANGED,
+              // A NEW locator site — constructed narrowly (this Pariwar's schedule + the chosen setting)
+              // and ⛔ not a widening of any existing locator (the `2026-08-21-146` re-examination
+              // trigger on resourceLocator widening).
+              resourceLocator: `pariwar/${pariwarIdStr}/nominee-bank-masking;mode=${body.setting.mode}`,
+              requestPayloadHash: createHash('sha256')
+                .update(
+                  canonicalJsonStringify({
+                    pariwar_id: pariwarIdStr,
+                    mode: body.setting.mode,
+                    mask_after_days:
+                      body.setting.mode === 'after_days' ? body.setting.maskAfterDays : null,
+                    expected_version: body.expectedVersion,
+                    effective_from: effectiveFrom.toISOString(),
+                    rationale: body.rationale,
+                  }),
+                  'utf8',
+                )
+                .digest('hex'),
+              traceId: request.requestContext.traceId ?? null,
+            },
+            // ⭐ `auditId` is the id of the audit line `withCompensatingAudit` has just written. ⛔ Never make one up here: the column has
+            // no foreign key, so a made-up id points at nothing and nothing fails (Story 11b.24; `audit-id-minting-fence.test.ts`).
+            mutate: async ({ auditId }) => {
+              const row = await claimDomain.setNomineeBankMaskingSchedule(tx, {
+                pariwarId,
+                setting: body.setting,
+                expectedVersion: body.expectedVersion,
+                effectiveFrom,
+                changedByActor: ids.userId(actorId),
+                changedByDisplay: actorDisplay,
                 rationale: body.rationale,
-              }),
-              'utf8',
-            )
-            .digest('hex'),
-          traceId: request.requestContext.traceId ?? null,
-        },
-        mutate: async () => {
-          const row = await claimDomain.setNomineeBankMaskingSchedule(tx, {
-            pariwarId,
-            setting: body.setting,
-            effectiveFrom,
-            changedByActor: ids.userId(actorId),
-            changedByDisplay: actorDisplay,
-            rationale: body.rationale,
-            auditId,
-            // The grants `scopeResolutionHook` already loaded — ⛔ do NOT call loadActorGrants again.
-            // `?? []` is the house fail-closed idiom: an absent value must resolve to NO grants, not
-            // to an unchecked write. ⚠ The domain's own check is a BACKSTOP; `requirePermissionHook`
-            // is what produces the 403 a denied caller actually sees.
-            actorGrants: request.scopeGrants ?? [],
+                auditId,
+                // The grants `scopeResolutionHook` already loaded — ⛔ do NOT call loadActorGrants again.
+                // `?? []` is the house fail-closed idiom: an absent value must resolve to NO grants, not
+                // to an unchecked write. ⚠ The domain's own check is a BACKSTOP; `requirePermissionHook`
+                // is what produces the 403 a denied caller actually sees.
+                actorGrants: request.scopeGrants ?? [],
+              });
+              // ⭐ THE COMMIT IS HERE, INSIDE `mutate`, so a COMMIT that fails gets its `_rolled_back` line. In `onSend` it came after
+              // the audit was final, and the log kept a change that was never made. ⛔ The answer is built BEFORE it, and nothing that
+              // can throw may follow it: a throw after the commit would mark a saved change as rolled back. `onSend` then does nothing.
+              const response = toScheduleDto(row);
+              await closeScopeTx(scopeTx, true);
+              return response;
+            },
           });
-          return toScheduleDto(row);
         },
-      });
+      );
     },
   };
 }

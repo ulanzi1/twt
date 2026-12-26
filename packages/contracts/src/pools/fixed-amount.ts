@@ -168,6 +168,10 @@ export type PoolFixedAmountEligibleAttestorsResponse = z.output<
 /** POST …/admin/pool-fixed-amount/schedule — a STANDARD change (server enforces the +90d floor). */
 export const PoolFixedAmountScheduleRequest = z
   .object({
+    /** The NEWEST version in `schedule` (its first entry), or `null` when there is none (Story 11b.24; `2026-12-26-668`).
+     *  ⚠ ⛔ Not `effective_version`: a change scheduled ahead is newer than the amount in force. ⛔ Not `.optional()`: leaving it out
+     *  is a 400. A mismatch is a 409 `pool.fixed_amount_version_conflict`. */
+    expected_version: z.number().int().positive().nullable(),
     fixed_amount: z.number().int().positive().max(POOL_FIXED_AMOUNT_MAX_INR),
     /** ISO-8601 datetime the change comes into force. The SERVER re-checks >= now()+90d (DB-authoritative). */
     effective_from: z.string().datetime(),
@@ -178,6 +182,10 @@ export type PoolFixedAmountScheduleRequest = z.output<typeof PoolFixedAmountSche
 /** POST …/admin/pool-fixed-amount/emergency — an EMERGENCY override (no notice floor; attestation required). */
 export const PoolFixedAmountEmergencyRequest = z
   .object({
+    /** The NEWEST version in `schedule` (its first entry), or `null` when there is none (Story 11b.24; `2026-12-26-668`).
+     *  ⚠ ⛔ Not `effective_version`: a change scheduled ahead is newer than the amount in force. ⛔ Not `.optional()`: leaving it out
+     *  is a 400. A mismatch is a 409 `pool.fixed_amount_version_conflict`. */
+    expected_version: z.number().int().positive().nullable(),
     fixed_amount: z.number().int().positive().max(POOL_FIXED_AMOUNT_MAX_INR),
     /** ISO-8601; MAY be <= now() (the 90-day notice floor does NOT apply to emergency).
      *  ⛔ BOUNDED BELOW by the effective_from of the amount currently IN FORCE (NOT the open-ended

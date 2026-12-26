@@ -28,7 +28,7 @@
 // token. The audit request-hash is a SHA-256 digest of the canonical-JSON change fields (mirrors
 // degraded-mode/handlers.ts's node:crypto usage).
 
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 
 import { audit, canonicalJsonStringify, ids, member as memberDomain, schema, type Db } from '@twt/domain';
 import type {
@@ -39,7 +39,9 @@ import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { AdminDisplayNameMissingError } from '../../http-errors.js';
+import type { ScopeTx } from '../../types.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
+import { closeScopeTx } from '../multi-tenant/scope-tx.js';
 
 /**
  * The `pariwar.manage_directory_publication` key (Story 11a.3, catalog v38) — super_admin ONLY.
@@ -82,13 +84,13 @@ function toStatusDto(
 
 export function createDirectoryPublicationHandlers(deps: AppDeps) {
   /** Read the scope-resolved tx + actor, or throw (the route chain guarantees both are present). */
-  function scopeCtx(request: FastifyRequest): { tx: Db; pariwarIdStr: string; actorId: string } {
+  function scopeCtx(request: FastifyRequest): { scopeTx: ScopeTx; tx: Db; pariwarIdStr: string; actorId: string } {
     const scopeTx = request.scopeTx;
     const actorId = request.requestContext.actorId;
     if (!scopeTx || !actorId) {
       throw new Error('[directory-publication] handler ran without session + scope-resolution');
     }
-    return { tx: scopeTx.tx, pariwarIdStr: scopeTx.pariwarId, actorId };
+    return { scopeTx, tx: scopeTx.tx, pariwarIdStr: scopeTx.pariwarId, actorId };
   }
 
   return {
@@ -110,7 +112,7 @@ export function createDirectoryPublicationHandlers(deps: AppDeps) {
      * otherwise.
      */
     async setStatus(request: FastifyRequest): Promise<DirectoryPublicationStatusResponse> {
-      const { tx, pariwarIdStr, actorId } = scopeCtx(request);
+      const { scopeTx, tx, pariwarIdStr, actorId } = scopeCtx(request);
       const body = request.body as SetDirectoryPublicationRequest;
       const pariwarId = ids.pariwarId(pariwarIdStr);
 
@@ -124,10 +126,8 @@ export function createDirectoryPublicationHandlers(deps: AppDeps) {
         throw new AdminDisplayNameMissingError(actorId);
       }
 
-      // Pre-generate the §1.5 audit anchor so the audit intent line and the upserted row agree on it
-      // (writing the LINE is the caller's obligation — the domain module's 10.12 narrow-write posture).
-      const auditId = randomUUID();
-
+      // ⛔ NO `expectedVersion` AND NO KEY, on purpose (`2026-12-26-668` item 3): this switch takes members' names off the public
+      // list, and turning it off must never be refused because the page is old.
       return audit.withCompensatingAudit(deps.servicePool, {
         // Audit over the PII-free change fields (ids + the target flag + the staff-authored rationale).
         auditIntent: {
@@ -143,7 +143,6 @@ export function createDirectoryPublicationHandlers(deps: AppDeps) {
             .update(
               canonicalJsonStringify({
                 pariwar_id: pariwarIdStr,
-                audit_id: auditId,
                 enabled: body.enabled,
                 rationale: body.rationale,
               }),
@@ -152,7 +151,9 @@ export function createDirectoryPublicationHandlers(deps: AppDeps) {
             .digest('hex'),
           traceId: request.requestContext.traceId ?? null,
         },
-        mutate: async () => {
+        // ⭐ `auditId` is the id of the audit line `withCompensatingAudit` has just written. ⛔ Never make one up here: the column has
+        // no foreign key, so a made-up id points at nothing and nothing fails (Story 11b.24; `audit-id-minting-fence.test.ts`).
+        mutate: async ({ auditId }) => {
           const row = await memberDomain.setDirectoryPublicationEnabled(tx, {
             pariwarId,
             enabled: body.enabled,
@@ -167,7 +168,11 @@ export function createDirectoryPublicationHandlers(deps: AppDeps) {
             // 403 a denied caller actually sees.
             actorGrants: request.scopeGrants ?? [],
           });
-          return toStatusDto(row);
+          // ⭐ THE COMMIT IS HERE, INSIDE `mutate`, so a COMMIT that fails gets its `_rolled_back` line (it was in `onSend`, after the
+          // audit was final). ⛔ The answer is built BEFORE it, and nothing that can throw may follow it.
+          const response = toStatusDto(row);
+          await closeScopeTx(scopeTx, true);
+          return response;
         },
       });
     },

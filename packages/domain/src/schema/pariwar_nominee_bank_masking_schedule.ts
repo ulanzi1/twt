@@ -143,8 +143,8 @@ export const pariwarNomineeBankMaskingSchedule = pgTable(
     // ([[project_admin_display_name_attribution]]).
     changedByDisplay: text('changed_by_display'),
     rationale: text('rationale'),
-    // The pre-generated §1.5 hash-chain audit anchor. The audit LINE is the CALLER's obligation (the
-    // 10.12 narrow-write posture); this column is the join back to it.
+    // The §1.5 hash-chain audit anchor: the id of the change's own audit line (a made-up id that led nowhere until Story 11b.24).
+    // The audit LINE is the CALLER's obligation (the 10.12 narrow-write posture); this column is the join back to it.
     auditId: uuid('audit_id'),
 
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),

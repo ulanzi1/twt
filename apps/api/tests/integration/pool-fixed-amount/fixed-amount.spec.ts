@@ -11,6 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { idempotency } from '@twt/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
@@ -172,7 +173,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
     const res = await a.client.inject({
       method: 'POST',
       url: scheduleUrl(p),
-      payload: { fixed_amount: 600, effective_from: effectiveFrom },
+      payload: { expected_version: null, fixed_amount: 600, effective_from: effectiveFrom },
     });
     expect(res.statusCode).toBe(201);
     const body = res.json() as { entry: { version: number; fixed_amount: number; change_type: string } };
@@ -201,7 +202,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
     const res = await a.client.inject({
       method: 'POST',
       url: scheduleUrl(p),
-      payload: { fixed_amount: 600, effective_from: new Date(Date.now() + 10 * DAY_MS).toISOString() },
+      payload: { expected_version: null, fixed_amount: 600, effective_from: new Date(Date.now() + 10 * DAY_MS).toISOString() },
     });
     expect(res.statusCode).toBe(400);
     expect((res.json() as { error: { code: string } }).error.code).toBe('pool.fixed_amount_notice_too_short');
@@ -225,6 +226,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
     await grant(panelMember2.userId, p, 'pariwar_admin');
 
     const payload = {
+      expected_version: null,
       fixed_amount: 750,
       effective_from: new Date().toISOString(),
       documented_reason: 'reserve adequacy — actuarial review',
@@ -275,6 +277,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
       method: 'POST',
       url: emergencyUrl(p),
       payload: {
+        expected_version: null,
         fixed_amount: 750,
         effective_from: new Date().toISOString(),
         documented_reason: 'reserve adequacy — actuarial review',
@@ -288,6 +291,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
       method: 'POST',
       url: emergencyUrl(p),
       payload: {
+        expected_version: 1,
         fixed_amount: 800,
         effective_from: new Date(Date.now() - DAY_MS).toISOString(),
         documented_reason: 'reserve adequacy — actuarial review',
@@ -309,6 +313,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
       method: 'POST',
       url: emergencyUrl(p),
       payload: {
+        expected_version: null,
         fixed_amount: 800,
         effective_from: new Date().toISOString(),
         documented_reason: 'inflation adjustment',
@@ -338,6 +343,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
       method: 'POST',
       url: emergencyUrl(p),
       payload: {
+        expected_version: null,
         fixed_amount: 810,
         effective_from: new Date().toISOString(),
         documented_reason: 'reserve adequacy review',
@@ -383,6 +389,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
       method: 'POST',
       url: emergencyUrl(p),
       payload: {
+        expected_version: null,
         fixed_amount: 820,
         effective_from: new Date().toISOString(),
         documented_reason: 'reserve adequacy review',
@@ -411,6 +418,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
       method: 'POST',
       url: emergencyUrl(p),
       payload: {
+        expected_version: null,
         fixed_amount: 830,
         effective_from: new Date().toISOString(),
         documented_reason: 'reserve adequacy review',
@@ -476,7 +484,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
     const created = await a.client.inject({
       method: 'POST',
       url: scheduleUrl(p),
-      payload: { fixed_amount: 640, effective_from: effectiveFrom },
+      payload: { expected_version: null, fixed_amount: 640, effective_from: effectiveFrom },
     });
     expect(created.statusCode).toBe(201);
 
@@ -502,7 +510,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
     const created = await a.client.inject({
       method: 'POST',
       url: scheduleUrl(p),
-      payload: { fixed_amount: 640, effective_from: new Date(Date.now() + 400 * DAY_MS).toISOString() },
+      payload: { expected_version: null, fixed_amount: 640, effective_from: new Date(Date.now() + 400 * DAY_MS).toISOString() },
     });
     expect(created.statusCode).toBe(201);
     const before = (await a.client.inject({ method: 'GET', url: viewUrl(p) })).json() as {
@@ -517,6 +525,7 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
       method: 'POST',
       url: emergencyUrl(p),
       payload: {
+        expected_version: 1, // the pending change is the newest version, though nothing is in force yet
         fixed_amount: 750,
         effective_from: new Date().toISOString(),
         documented_reason: 'reserve adequacy — actuarial review',
@@ -536,5 +545,191 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
     const moot = after.schedule.find((e) => e.fixed_amount === 640);
     expect(moot).toBeDefined();
     expect(moot!.effective_until).toBe(moot!.effective_from);
+  });
+
+  // ── Story 11b.24 — a stale save is refused, and a retry is not a second change (`2026-12-26-668`) ──
+
+  const inDays = (days: number): string => new Date(Date.now() + days * DAY_MS).toISOString();
+  const codeOf = (res: { json: () => unknown }): string => (res.json() as { error: { code: string } }).error.code;
+
+  async function stored(p: string): Promise<{ versions: number[]; attestations: number[] }> {
+    const c = await td.pool.connect();
+    try {
+      const rows = await c.query<{ version: number }>(
+        'SELECT version FROM pool_fixed_amount_schedule WHERE pariwar_id = $1 ORDER BY version',
+        [p],
+      );
+      const att = await c.query<{ schedule_version: number }>(
+        'SELECT schedule_version FROM pool_fixed_amount_emergency_attestations WHERE pariwar_id = $1 ORDER BY schedule_version',
+        [p],
+      );
+      return { versions: rows.rows.map((r) => r.version), attestations: att.rows.map((r) => r.schedule_version) };
+    } finally {
+      c.release();
+    }
+  }
+
+  /** What one Pariwar's requests put on the audit sink and the notification hook, since `mark()`. */
+  function mark(p: string) {
+    const fromAudit = auditSink.events.length;
+    const fromHook = hook.events.length;
+    return () => ({
+      audits: auditSink.events
+        .slice(fromAudit)
+        .filter((e) => e.pariwarId === p && e.type.startsWith('admin_pool_fixed_amount.'))
+        .map((e) => [e.type, (e.context as { reason?: string }).reason ?? null]),
+      hooks: hook.events.slice(fromHook).filter((e) => e.pariwarId === p).length,
+    });
+  }
+
+  /** An elevated Pariwar Admin, with both routes' url and body. */
+  async function writers(p: string) {
+    const a = await pariwarAdmin(p, 'Trustee One');
+    const one = await authenticate({ displayName: 'Panel Member' });
+    const two = await authenticate({ displayName: 'Panel Member Two' });
+    await grant(one.userId, p, 'trustee_panel');
+    await grant(two.userId, p, 'pariwar_admin');
+    await elevate(a.client);
+    const routes = {
+      schedule: {
+        url: scheduleUrl(p),
+        body: { fixed_amount: 600, effective_from: inDays(120) } as Record<string, unknown>,
+      },
+      emergency: {
+        url: emergencyUrl(p),
+        body: {
+          fixed_amount: 750,
+          effective_from: new Date().toISOString(),
+          documented_reason: 'reserve adequacy',
+          panel_actor_ids: [one.userId, two.userId],
+        } as Record<string, unknown>,
+      },
+    };
+    const send = (
+      route: 'schedule' | 'emergency',
+      expected_version: number | null | undefined,
+      opts: { key?: string; body?: Record<string, unknown> } = {},
+    ) =>
+      a.client.inject({
+        method: 'POST',
+        url: routes[route].url,
+        ...(opts.key !== undefined ? { headers: { 'idempotency-key': opts.key } } : {}),
+        payload: { ...routes[route].body, ...opts.body, ...(expected_version === undefined ? {} : { expected_version }) },
+      });
+    return { ...a, send };
+  }
+
+  const ROUTES = [
+    ['schedule', 0],
+    ['emergency', 1],
+  ] as const;
+
+  it.each(ROUTES)('⭐⭐ %s: a STALE version is a 409 — no row, no attestation, no notification, one rejected audit event', async (route) => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    expect((await w.send('schedule', null)).statusCode).toBe(201); // version 1
+    expect((await w.send('schedule', 1, { body: { effective_from: inDays(150) } })).statusCode).toBe(201); // version 2
+    const before = await stored(p);
+    expect(before).toEqual({ versions: [1, 2], attestations: [] });
+
+    for (const stale of [1, null, 3]) {
+      const since = mark(p);
+      const res = await w.send(route, stale);
+      expect(res.statusCode).toBe(409);
+      expect(codeOf(res)).toBe('pool.fixed_amount_version_conflict');
+      expect(since()).toEqual({
+        audits: [['admin_pool_fixed_amount.rejected', 'PoolFixedAmountVersionConflictError']],
+        hooks: 0,
+      });
+    }
+    expect(await stored(p)).toEqual(before);
+    expect((await w.send(route, 2, { body: { effective_from: inDays(200) } })).statusCode).toBe(201); // the control
+  });
+
+  it.each(ROUTES)('%s: leaving the version out is a 400 that names it, and nothing is written', async (route) => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    const res = await w.send(route, undefined);
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toContain('expected_version');
+    expect(await stored(p)).toEqual({ versions: [], attestations: [] });
+  });
+
+  it('⭐ with a change scheduled ahead, the version IN FORCE is refused and the NEWEST one is accepted', async () => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    expect((await w.send('emergency', null)).statusCode).toBe(201); // version 1, in force
+    expect((await w.send('schedule', 1)).statusCode).toBe(201); // version 2, scheduled ahead
+    const view = (await w.client.inject({ method: 'GET', url: viewUrl(p) })).json() as {
+      effective_version: number;
+      schedule: { version: number }[];
+    };
+    expect([view.effective_version, view.schedule[0]?.version]).toEqual([1, 2]);
+
+    const body = { effective_from: new Date().toISOString() };
+    expect((await w.send('emergency', view.effective_version, { body })).statusCode).toBe(409);
+    expect((await w.send('emergency', view.schedule[0]!.version, { body })).statusCode).toBe(201);
+  });
+
+  it('a stale emergency that would ALSO fail the start-date rule gets the conflict, not the date refusal', async () => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    expect((await w.send('emergency', null)).statusCode).toBe(201);
+    const body = { effective_from: new Date(Date.now() - DAY_MS).toISOString() };
+    expect(codeOf(await w.send('emergency', null, { body }))).toBe('pool.fixed_amount_version_conflict');
+    expect(codeOf(await w.send('emergency', 1, { body }))).toBe('pool.fixed_amount_emergency_backdated_before_head');
+  });
+
+  it.each(ROUTES)('⭐⭐ %s: the same key twice returns the first answer — one version, one audit event, one notification', async (route, attestations) => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    const key = randomUUID();
+    const since = mark(p);
+    const first = await w.send(route, null, { key });
+    expect(first.statusCode).toBe(201);
+    // The retry still carries the OLD version: it must get the first answer, so the key is checked before the version.
+    const retry = await w.send(route, null, { key });
+    expect(retry.statusCode).toBe(201);
+    expect(retry.json()).toEqual(first.json());
+
+    expect(since()).toEqual({ audits: [[`admin_pool_fixed_amount.${route}`, null]], hooks: 1 });
+    const after = await stored(p);
+    expect(after.versions).toEqual([1]);
+    expect(after.attestations).toHaveLength(attestations);
+
+    // Without the key, the same request is a conflict: the replay above came from the key and nothing else.
+    expect(codeOf(await w.send(route, null))).toBe('pool.fixed_amount_version_conflict');
+  });
+
+  it('a key is per route: the one used for a standard change does not replay on the emergency route', async () => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    const key = randomUUID();
+    expect((await w.send('schedule', null, { key })).statusCode).toBe(201);
+    const emergency = await w.send('emergency', 1, { key });
+    expect(emergency.statusCode).toBe(201);
+    expect((emergency.json() as { entry: { change_type: string } }).entry.change_type).toBe('emergency');
+  });
+
+  it.each(ROUTES)('%s: a failed attempt frees its key; bad and busy keys are refused with no audit event', async (route) => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    const key = randomUUID();
+    expect((await w.send(route, 9, { key })).statusCode).toBe(409); // refused: stale
+    expect((await w.send(route, null, { key })).statusCode).toBe(201); // the same key, corrected
+
+    const since = mark(p);
+    for (const bad of [' ', 'a, b', 'k'.repeat(256)]) {
+      const res = await w.send(route, 1, { key: bad });
+      expect(res.statusCode).toBe(400);
+      expect(codeOf(res)).toBe('pool.fixed_amount_idempotency_key_invalid');
+    }
+    const busy = randomUUID();
+    await idempotency.createKeyedStore(td.pool).claim(`pool-fixed-amount:${route}:${p}:${busy}`, 60);
+    const res = await w.send(route, 1, { key: busy });
+    expect(res.statusCode).toBe(409);
+    expect(codeOf(res)).toBe('pool.fixed_amount_idempotency_in_progress');
+    expect(since()).toEqual({ audits: [], hooks: 0 });
+    expect((await stored(p)).versions).toEqual([1]);
   });
 });

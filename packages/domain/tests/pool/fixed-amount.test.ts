@@ -172,6 +172,7 @@ describe('scheduleStandardChange — DB-free validation guards (throw before any
     await expect(
       scheduleStandardChange(forbiddenDb, {
         pariwarId: PARIWAR,
+        expectedVersion: null,
         fixedAmount: 0,
         effectiveFrom: new Date('2030-01-01T00:00:00Z'),
         actorId: 'actor-1',
@@ -183,6 +184,7 @@ describe('scheduleStandardChange — DB-free validation guards (throw before any
     await expect(
       scheduleStandardChange(forbiddenDb, {
         pariwarId: PARIWAR,
+        expectedVersion: null,
         fixedAmount: 500.5,
         effectiveFrom: new Date('2030-01-01T00:00:00Z'),
         actorId: 'actor-1',
@@ -194,6 +196,7 @@ describe('scheduleStandardChange — DB-free validation guards (throw before any
     await expect(
       scheduleStandardChange(forbiddenDb, {
         pariwarId: PARIWAR,
+        expectedVersion: null,
         fixedAmount: MAX_POOL_FIXED_AMOUNT_INR + 1,
         effectiveFrom: new Date('2030-01-01T00:00:00Z'),
         actorId: 'actor-1',
@@ -208,6 +211,7 @@ describe('scheduleStandardChange — DB-free validation guards (throw before any
     await expect(
       scheduleStandardChange(forbiddenDb, {
         pariwarId: PARIWAR,
+        expectedVersion: null,
         fixedAmount: MAX_POOL_FIXED_AMOUNT_INR,
         effectiveFrom: new Date('2030-01-01T00:00:00Z'),
         actorId: 'actor-1',
@@ -219,6 +223,7 @@ describe('scheduleStandardChange — DB-free validation guards (throw before any
 describe('applyEmergencyOverride — DB-free validation guards (throw before any DB touch)', () => {
   const base = {
     pariwarId: PARIWAR,
+    expectedVersion: null,
     fixedAmount: 600,
     effectiveFrom: new Date('2026-01-01T00:00:00Z'),
     attestedByActor: 'actor-1',

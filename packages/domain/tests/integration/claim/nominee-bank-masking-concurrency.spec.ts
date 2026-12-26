@@ -1,22 +1,17 @@
 // NOMINEE-BANK MASKING SCHEDULE CONCURRENCY — a true two-connection race on the governed write
 // (Story 11b.3a, SECOND-PASS code review 2026-09-03; load-bearing-invariant checklist family 2).
 //
-// ⛔ WHAT THIS EXISTS TO PROVE. The FIRST review pass added
-// `SELECT pg_advisory_xact_lock(hashtext(pariwarId))` to `setNomineeBankMaskingSchedule` to fix a
-// real defect: two interleaved `super_admin` PUTs both read the same `max(version)`, and the loser
-// violates `…_pariwar_version_uq` (or `…_pariwar_current_uq`) with a bare `23505` — which is ⛔ NOT in
-// the error-mapping registry, so a benign write-write race surfaced as an opaque 500.
+// ⭐ REWRITTEN BY STORY 11b.24 (decisions `2026-09-05-201` cl.4/cl.6, `2026-12-26-668`). Until then this file asserted that BOTH
+// writers succeed, as versions 1 and 2: the lock had turned a collision into a queue, and the second person's save replaced the
+// first one's without a word. That was the defect. Now the second writer is REFUSED, and the refusal names the version the first
+// writer created.
 //
-// ⚠⛔ BUT NOTHING ASSERTED IT. Both existing suites are single-writer, so DELETING THE LOCK would have
-// re-introduced the defect with every test still green — the exact "un-mechanized half decays" shape
-// the checklist's family 2 exists to catch ([[feedback_mechanization_split_commitment]]).
+// ⚠ THE RACE IS FORCED (the `rtbf-concurrency.spec.ts` discipline): writer A is held open PAST the point where writer B has tried
+// to take the lock, and only then committed. Two writes that merely start together serialize by chance.
 //
-// ⚠ THE TEST MUST BE ABLE TO FAIL, AND THAT IS THE HARD PART (the `rtbf-concurrency.spec.ts`
-// discipline, reused). Two writes that merely start "at the same time" serialize BY CHANCE and pass
-// with or without the lock — the vacuity this file exists to prevent. So the race is FORCED: writer A
-// is held open PAST the point where writer B has already attempted its lock acquisition, and only
-// then committed. Without the lock, B reads a stale `max(version)` while A is still uncommitted and
-// collides on COMMIT; with it, B blocks until A commits and then reads the true head.
+// ⭐⭐ THE DISCRIMINATOR IS `actualVersion`. Without the advisory lock, B reads no head, passes its own `null` check, collides on the
+// unique index, and the 23505 backstop throws the SAME class with the SAME code, but carrying the `null` B read. With the lock B
+// waits, re-reads, and carries 1. ⛔ Do not weaken that assertion: it is what fails when `pg_advisory_xact_lock` is deleted.
 //
 // ⚠ Own-committing (⛔ NOT `setupLiveDb`): a real race needs REAL concurrent COMMITs on SEPARATE pool
 // clients. Cleanup deletes ONLY the rows this suite creates ([[project_live_db_test_gotchas]]).
@@ -28,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   getNomineeBankMaskingHead,
+  NomineeBankMaskingVersionConflictError,
   setNomineeBankMaskingSchedule,
 } from '../../../src/claim/nominee-bank-masking-policy.js';
 import { bindScopedDb, setPariwarScope } from '../../../src/db.js';
@@ -87,6 +83,7 @@ describe.skipIf(!hasDatabase)(
       return {
         pariwarId: toPariwarId(pariwar),
         setting: { mode: 'after_days' as const, maskAfterDays },
+        expectedVersion: null,
         effectiveFrom,
         changedByActor: randomUUID() as never,
         changedByDisplay: 'Kalpana Bharti',
@@ -104,56 +101,57 @@ describe.skipIf(!hasDatabase)(
     }
 
     it(
-      '⭐⭐ TWO INTERLEAVED WRITERS SERIALIZE — exactly one open head, versions 1 and 2, ⛔ no 23505',
+      '⭐⭐ TWO INTERLEAVED FIRST SAVES — A lands as version 1, B waits and is REFUSED carrying version 1; one row, and it is A\'s',
       async () => {
         const pariwar = freshPariwar();
-
-        // ── Writer A: takes the lock, does its whole sequence, and is HELD OPEN. ────────────────
+        let bError: unknown;
         const a = await beginScoped(pariwar);
-        await setNomineeBankMaskingSchedule(bindScopedDb(a), governed(pariwar, 30, new Date()));
-
-        // ── Writer B: starts while A is STILL UNCOMMITTED. ──────────────────────────────────────
-        // ⭐ THIS IS THE FORCED RACE. Without the advisory lock, B's `max(version)` read does not see
-        // A's uncommitted row (READ COMMITTED), so B computes version 1 as well and collides on
-        // COMMIT with a bare 23505. With the lock, B blocks HERE until A commits.
         const b = await beginScoped(pariwar);
-        const bWrite = setNomineeBankMaskingSchedule(
-          bindScopedDb(b),
-          governed(pariwar, 7, new Date(Date.now() + 1000)),
-        ).then(async () => {
-          await b.query('COMMIT');
-        });
+        try {
+          await setNomineeBankMaskingSchedule(bindScopedDb(a), governed(pariwar, 30, new Date()));
 
-        // Give B a real chance to get past the lock if the lock is not there. ⚠ Without this pause
-        // the two writes can serialize by luck and the test passes vacuously.
-        await new Promise((resolve) => setTimeout(resolve, 250));
+          // B starts while A is uncommitted, and also believes there is no schedule yet.
+          const bWrite = (async () => {
+            try {
+              await setNomineeBankMaskingSchedule(
+                bindScopedDb(b),
+                governed(pariwar, 7, new Date(Date.now() + 1000)),
+              );
+              await b.query('COMMIT');
+            } catch (err) {
+              bError = err;
+              await b.query('ROLLBACK').catch(() => undefined);
+            }
+          })();
+          // Give B a real chance to get past the lock if the lock is not there.
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          await a.query('COMMIT');
+          await bWrite;
+        } finally {
+          await a.query('ROLLBACK').catch(() => undefined);
+          await b.query('ROLLBACK').catch(() => undefined);
+          a.release();
+          b.release();
+        }
 
-        // Only NOW does A commit — releasing the lock B is waiting on.
-        await a.query('COMMIT');
+        expect(bError).toBeInstanceOf(NomineeBankMaskingVersionConflictError);
+        const conflict = bError as NomineeBankMaskingVersionConflictError;
+        expect(conflict.code).toBe('nominee_bank_masking.version_conflict');
+        expect(conflict.expectedVersion).toBeNull();
+        expect(conflict.actualVersion).toBe(1); // ⭐ THE DISCRIMINATOR — see the header
 
-        // ⭐ B must SUCCEED. A rejection here means the lock is gone and the 500 is back.
-        await expect(bWrite).resolves.toBeUndefined();
-
-        a.release();
-        b.release();
-
-        // ── Assert the end state directly. ──────────────────────────────────────────────────────
         const verify = await beginScoped(pariwar);
         try {
-          const rows = await verify.query<{ version: number; effective_until: Date | null }>(
-            `SELECT version, effective_until FROM pariwar_nominee_bank_masking_schedule
+          const rows = await verify.query<{
+            version: number;
+            mask_after_days: number;
+            effective_until: Date | null;
+          }>(
+            `SELECT version, mask_after_days, effective_until FROM pariwar_nominee_bank_masking_schedule
               WHERE pariwar_id = $1 ORDER BY version`,
             [pariwar],
           );
-          // Both writes landed, each with its own version — ⛔ neither lost, ⛔ neither duplicated.
-          expect(rows.rows.map((r) => r.version)).toEqual([1, 2]);
-          // ⭐ EXACTLY ONE OPEN HEAD. Two would mean the close-head step raced the insert.
-          expect(rows.rows.filter((r) => r.effective_until === null)).toHaveLength(1);
-
-          // And the head is B's setting — the LAST writer wins, which is what supersession means.
-          const head = await getNomineeBankMaskingHead(bindScopedDb(verify), toPariwarId(pariwar));
-          expect(head?.version).toBe(2);
-          expect(head?.maskAfterDays).toBe(7);
+          expect(rows.rows).toEqual([{ version: 1, mask_after_days: 30, effective_until: null }]);
         } finally {
           await verify.query('ROLLBACK').catch(() => undefined);
           verify.release();

@@ -29,6 +29,7 @@ import {
   UngovernedNomineeBankMaskingChangeError,
   getNomineeBankMaskingHead,
   resolveEffectiveNomineeBankMasking,
+  NomineeBankMaskingVersionConflictError,
   setNomineeBankMaskingSchedule,
 } from '../../../src/claim/index.js';
 import { userId as toUserId } from '../../../src/ids/index.js';
@@ -82,10 +83,15 @@ describe.skipIf(!hasDatabase)('nominee-bank masking schedule (PARIWAR_A scope)',
     await enterAppScope(client, PARIWAR_A);
     const grants = grantsFor(PARIWAR_A);
 
-    const write = (setting: Parameters<typeof setNomineeBankMaskingSchedule>[1]['setting'], from: Date) =>
+    const write = (
+      setting: Parameters<typeof setNomineeBankMaskingSchedule>[1]['setting'],
+      from: Date,
+      expectedVersion: number | null,
+    ) =>
       setNomineeBankMaskingSchedule(tx, {
         pariwarId: PARIWAR_A,
         setting,
+        expectedVersion,
         effectiveFrom: from,
         changedByActor: ACTOR,
         changedByDisplay: 'Trustee One',
@@ -94,7 +100,7 @@ describe.skipIf(!hasDatabase)('nominee-bank masking schedule (PARIWAR_A scope)',
         actorGrants: grants,
       });
 
-    await write({ mode: 'after_days', maskAfterDays: 30 }, at(0));
+    await write({ mode: 'after_days', maskAfterDays: 30 }, at(0), null);
     expect(await resolveEffectiveNomineeBankMasking(tx, PARIWAR_A, at(1))).toEqual({
       mode: 'after_days',
       maskAfterDays: 30,
@@ -102,13 +108,13 @@ describe.skipIf(!hasDatabase)('nominee-bank masking schedule (PARIWAR_A scope)',
 
     // ⭐ ZERO IS A VALUE AN ADMIN CHOSE (cl.10(b)) — it must survive the round trip as itself, ⛔ not
     // be normalised into "no setting" by a falsy check anywhere on the path.
-    await write({ mode: 'after_days', maskAfterDays: 0 }, at(2));
+    await write({ mode: 'after_days', maskAfterDays: 0 }, at(2), 1);
     expect(await resolveEffectiveNomineeBankMasking(tx, PARIWAR_A, at(3))).toEqual({
       mode: 'after_days',
       maskAfterDays: 0,
     });
 
-    await write({ mode: 'permanent' }, at(4));
+    await write({ mode: 'permanent' }, at(4), 2);
     expect(await resolveEffectiveNomineeBankMasking(tx, PARIWAR_A, at(5))).toEqual({
       mode: 'permanent',
     });
@@ -118,10 +124,15 @@ describe.skipIf(!hasDatabase)('nominee-bank masking schedule (PARIWAR_A scope)',
     const { client, tx } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const grants = grantsFor(PARIWAR_A);
-    const write = (setting: Parameters<typeof setNomineeBankMaskingSchedule>[1]['setting'], from: Date) =>
+    const write = (
+      setting: Parameters<typeof setNomineeBankMaskingSchedule>[1]['setting'],
+      from: Date,
+      expectedVersion: number | null,
+    ) =>
       setNomineeBankMaskingSchedule(tx, {
         pariwarId: PARIWAR_A,
         setting,
+        expectedVersion,
         effectiveFrom: from,
         changedByActor: ACTOR,
         changedByDisplay: 'Trustee One',
@@ -130,9 +141,9 @@ describe.skipIf(!hasDatabase)('nominee-bank masking schedule (PARIWAR_A scope)',
         actorGrants: grants,
       });
 
-    await write({ mode: 'permanent' }, at(0));
+    await write({ mode: 'permanent' }, at(0), null);
     // ⛔ There is no "already masked, cannot unmask" branch — a permanent Pariwar returns to a window.
-    const back = await write({ mode: 'after_days', maskAfterDays: 30 }, at(10));
+    const back = await write({ mode: 'after_days', maskAfterDays: 30 }, at(10), 1);
     expect(back.maskingMode).toBe('after_days');
     expect(back.version).toBe(2);
     expect(back.effectiveUntil).toBeNull();
@@ -162,6 +173,7 @@ describe.skipIf(!hasDatabase)('nominee-bank masking schedule (PARIWAR_A scope)',
     await setNomineeBankMaskingSchedule(tx, {
       pariwarId: PARIWAR_A,
       setting: { mode: 'after_days', maskAfterDays: 30 },
+      expectedVersion: null,
       effectiveFrom: at(0),
       changedByActor: ACTOR,
       changedByDisplay: 'Trustee One',
@@ -172,6 +184,7 @@ describe.skipIf(!hasDatabase)('nominee-bank masking schedule (PARIWAR_A scope)',
     await setNomineeBankMaskingSchedule(tx, {
       pariwarId: PARIWAR_A,
       setting: { mode: 'permanent' },
+      expectedVersion: 1,
       effectiveFrom: at(10),
       changedByActor: ACTOR,
       changedByDisplay: 'Trustee One',
@@ -265,6 +278,7 @@ describe.skipIf(!hasDatabase)('nominee-bank masking schedule (PARIWAR_A scope)',
     const base = {
       pariwarId: PARIWAR_A,
       setting: { mode: 'permanent' } as const,
+      expectedVersion: null,
       effectiveFrom: at(0),
       changedByActor: ACTOR,
       changedByDisplay: 'Trustee One',
@@ -293,6 +307,51 @@ describe.skipIf(!hasDatabase)('nominee-bank masking schedule (PARIWAR_A scope)',
     ).rejects.toThrow(UngovernedNomineeBankMaskingChangeError);
     // ⛔ And nothing was written by any of the four refusals.
     expect(await getNomineeBankMaskingHead(tx, PARIWAR_A)).toBeNull();
+  });
+
+  it('(h) Story 11b.24 — a STALE `expectedVersion` is refused, in every direction, and nothing is added or closed', async () => {
+    const { client, tx } = getTx();
+    await enterAppScope(client, PARIWAR_A);
+    const write = (expectedVersion: number | null, days: number, from: Date) =>
+      setNomineeBankMaskingSchedule(tx, {
+        pariwarId: PARIWAR_A,
+        setting: { mode: 'after_days', maskAfterDays: days },
+        expectedVersion,
+        effectiveFrom: from,
+        changedByActor: ACTOR,
+        changedByDisplay: 'Trustee One',
+        rationale: 'stale-save leg',
+        auditId: randomUUID(),
+        actorGrants: grantsFor(PARIWAR_A),
+      });
+    const refusal = async (expectedVersion: number | null) => {
+      const err = await write(expectedVersion, 99, at(20)).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(NomineeBankMaskingVersionConflictError);
+      const conflict = err as NomineeBankMaskingVersionConflictError;
+      expect(conflict.code).toBe('nominee_bank_masking.version_conflict');
+      expect(conflict.expectedVersion).toBe(expectedVersion);
+      return conflict.actualVersion;
+    };
+
+    // A number against a Pariwar that has no schedule: refused, never treated as a first write.
+    expect(await refusal(1)).toBeNull();
+    await write(null, 30, at(0));
+    await write(1, 7, at(1));
+
+    expect(await refusal(null)).toBe(2); // "I believe there is none", and there is
+    expect(await refusal(1)).toBe(2); // the page opened before the last change
+    expect(await refusal(3)).toBe(2); // a version that does not exist yet
+
+    const head = await getNomineeBankMaskingHead(tx, PARIWAR_A);
+    expect([head?.version, head?.maskAfterDays, head?.effectiveUntil]).toEqual([2, 7, null]);
+    const rows = await tx
+      .select({ version: schema.pariwarNomineeBankMaskingSchedule.version })
+      .from(schema.pariwarNomineeBankMaskingSchedule)
+      .where(eq(schema.pariwarNomineeBankMaskingSchedule.pariwarId, PARIWAR_A));
+    expect(rows.map((r) => r.version).sort()).toEqual([1, 2]);
   });
 
   it('(g) TENANT ISOLATION — PARIWAR_B\'s schedule is invisible under PARIWAR_A\'s scope', async () => {

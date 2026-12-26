@@ -123,6 +123,12 @@ export type NomineeBankMaskingScheduleResponse = z.output<
 export const SetNomineeBankMaskingRequest = z
   .object({
     setting: NomineeBankMaskingSetting,
+    /**
+     * The `version` the person was shown, or `null` for *"I believe this Pariwar has no schedule yet"* (`2026-09-05-201` cl.4; Story
+     * 11b.24). ⛔ NOT `.optional()`: leaving it out is a 400, never an unguarded write. A mismatch is a 409
+     * `nominee_bank_masking.version_conflict`.
+     */
+    expectedVersion: z.number().int().positive().nullable(),
     rationale: z.string().trim().min(1).max(2000),
   })
   .strict();

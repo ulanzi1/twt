@@ -1,0 +1,140 @@
+// Story 11b.24 (AC 8) — a settings change whose COMMIT fails is not recorded as done: masking schedule and directory switch.
+//
+// Both handlers used to leave the COMMIT to the `onSend` hook, which runs after the audit line is final. A failed COMMIT then left the
+// log saying a change was made that was not, with no `_rolled_back` line after it. The COMMIT is now inside `mutate`.
+//
+// ⚠ The failure is a REAL one: `closeScopeTx` is wrapped, and for one armed commit it really ROLLS BACK and then throws. A mock that
+// only threw would leave the rollback to `onSend`, so it would not test the commit inside `mutate`.
+// ⭐ With the commit back in `onSend` the wrapper still fires there (the hook imports the same module), the answer is still an error and
+// the row is still absent. What goes missing is the `_rolled_back` line, and that is the assertion that matters.
+//
+// ⚠ Own-committing. A fresh Pariwar per test.
+
+import { randomUUID } from 'node:crypto';
+
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import type { AppDeps } from '../../../src/context.js';
+import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
+import { buildServer } from '../../../src/server.js';
+import { buildTestDeps, hasDatabase, makeClient, type TestDeps } from '../_setup.js';
+import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
+
+const commit = vi.hoisted(() => ({ failNext: false, failed: 0 }));
+vi.mock('../../../src/modules/multi-tenant/scope-tx.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../src/modules/multi-tenant/scope-tx.js')>();
+  return {
+    ...actual,
+    closeScopeTx: async (tx: Parameters<typeof actual.closeScopeTx>[0], doCommit: boolean): Promise<void> => {
+      if (!doCommit || !commit.failNext) return actual.closeScopeTx(tx, doCommit);
+      commit.failNext = false;
+      commit.failed += 1;
+      await actual.closeScopeTx(tx, false);
+      throw new Error('COMMIT failed (test)');
+    },
+  };
+});
+
+describe.skipIf(!hasDatabase)('Story 11b.24 — a failed COMMIT on the two settings (:live)', () => {
+  let td: TestDeps;
+  let deps: AppDeps;
+  let fakeWebauthn: FakeWebAuthnProvider;
+  let app: Awaited<ReturnType<typeof buildServer>>;
+  const userIds: string[] = [];
+  const pariwarIds: string[] = [];
+
+  beforeAll(async () => {
+    fakeWebauthn = new FakeWebAuthnProvider();
+    td = buildTestDeps({ webauthn: fakeWebauthn });
+    deps = td.deps;
+    app = await buildServer(deps);
+  });
+
+  afterAll(async () => {
+    await app.close();
+    for (const table of ['pariwar_nominee_bank_masking_schedule', 'pariwar_directory_publication']) {
+      await td.pool.query(`DELETE FROM ${table} WHERE pariwar_id = ANY($1)`, [pariwarIds]);
+    }
+    await td.pool.query(`DELETE FROM admin_sessions WHERE sess ->> 'userId' = ANY($1)`, [userIds]);
+    await td.pool.query('DELETE FROM role_grants WHERE user_id = ANY($1)', [userIds]);
+    await td.pool.query('DELETE FROM users WHERE id = ANY($1)', [userIds]);
+    await td.pool.end();
+  });
+
+  /** A signed-in super_admin and a fresh Pariwar. */
+  async function superAdmin() {
+    const pariwarId = randomUUID();
+    pariwarIds.push(pariwarId);
+    const email = `fc-${randomUUID()}@example.test`;
+    const password = 'CorrectHorseBatteryStaple9';
+    const userId = await service.createAdminAccount(deps, { email, password, displayName: 'Asha Verma' });
+    userIds.push(userId);
+    const credentialId = `cred-${userId}`;
+    fakeWebauthn.nextRegistration = { verified: true, credential: { id: credentialId, publicKey: 'pk', counter: 0 } };
+    fakeWebauthn.nextAuthentication = { verified: true, newCounter: 1 };
+    const client = makeClient(app);
+    const enrollmentToken = service.mintEnrollmentToken(deps, userId);
+    const post = (url: string, payload: Record<string, unknown>) => client.inject({ method: 'POST', url: `/api/v1/auth/${url}`, payload });
+    await post('passkey/register/options', { enrollmentToken });
+    await post('passkey/register/verify', { response: { id: 'b' }, enrollmentToken });
+    await post('login', { email, password });
+    await post('passkey/authenticate/options', {});
+    expect((await post('passkey/authenticate/verify', { response: { id: credentialId } })).statusCode).toBe(200);
+    await td.pool.query(
+      `INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2, 'super_admin', 'global', NULL)`,
+      [userId, pariwarId],
+    );
+    return { client, pariwarId };
+  }
+
+  const count = async (table: string, pariwarId: string): Promise<number> =>
+    Number((await td.pool.query<{ n: string }>(`SELECT count(*) AS n FROM ${table} WHERE pariwar_id = $1`, [pariwarId])).rows[0]!.n);
+  const auditActions = async (pariwarId: string, prefix: string): Promise<string[]> =>
+    (
+      await td.pool.query<{ action: string }>(
+        'SELECT action FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE $2 ORDER BY seq',
+        [pariwarId, `${prefix}%`],
+      )
+    ).rows.map((r) => r.action);
+
+  it.each([
+    {
+      name: 'masking schedule',
+      path: 'nominee-bank-masking/schedule',
+      table: 'pariwar_nominee_bank_masking_schedule',
+      action: 'pariwar.nominee_bank_masking.changed',
+      payload: { setting: { mode: 'permanent' }, expectedVersion: null, rationale: 'r' },
+    },
+    {
+      name: 'directory switch',
+      path: 'directory-publication/status',
+      table: 'pariwar_directory_publication',
+      action: 'pariwar.directory_publication.changed',
+      payload: { enabled: false, rationale: 'r' },
+    },
+  ])('⭐⭐ $name: an error answer, no row, a `_rolled_back` line; the same request then succeeds', async ({ path, table, action, payload }) => {
+    const { client, pariwarId } = await superAdmin();
+    const key = randomUUID(); // the directory switch takes no key and ignores it
+    const put = () =>
+      client.inject({
+        method: 'PUT',
+        url: `/api/v1/p/${pariwarId}/admin/${path}`,
+        headers: { 'idempotency-key': key },
+        payload,
+      });
+
+    const failedBefore = commit.failed;
+    commit.failNext = true;
+    const res = await put();
+    expect(commit.failed).toBe(failedBefore + 1); // the armed commit was reached, and only it
+    expect(res.statusCode).toBeGreaterThanOrEqual(500);
+    expect(await count(table, pariwarId)).toBe(0);
+    expect(await auditActions(pariwarId, action)).toEqual([action, `${action}_rolled_back`]);
+
+    // The failure freed the key: the very same request is not answered from a record of a change that never landed.
+    const again = await put();
+    expect(again.statusCode).toBe(200);
+    expect(await count(table, pariwarId)).toBe(1);
+    expect(await auditActions(pariwarId, action)).toEqual([action, `${action}_rolled_back`, action]);
+  });
+});

@@ -415,6 +415,7 @@ async function seedDrive(t: TestApp, spec: SeedSpec): Promise<{ pariwarId: strin
       await claimDomain.setNomineeBankMaskingSchedule(scopeTx.tx, {
         pariwarId: pid,
         setting: spec.masking,
+        expectedVersion: null,
         // ⚠ Well in the past so the window is IN FORCE at request time.
         effectiveFrom: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
         changedByActor: null,

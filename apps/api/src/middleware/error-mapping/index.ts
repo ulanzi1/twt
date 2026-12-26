@@ -89,7 +89,7 @@ import {
   type ErrorResponseShape,
 } from '@twt/domain';
 // ⭐ Namespace import (Pass 2 / G2): the keyed idempotency store's own failure classes had ⛔ no arm.
-import { idempotency } from '@twt/domain';
+import { claim as claimDomain, idempotency } from '@twt/domain';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 
@@ -560,7 +560,8 @@ export function errorMappingHandler(
   // neighbouring masking module is the counter-example the ruling cites: its
   // `UngovernedNomineeBankMaskingChangeError` `extends Error`, is NOT registered here, and therefore
   // surfaces as a 500 on a plain governance refusal (Story 11b.3a chunk G2). ⛔ Do not add a
-  // drive-target throw without an arm here.
+  // drive-target throw without an arm here. ⚠ Since Story 11b.24 that is true of the masking module's GOVERNANCE refusal only:
+  // its version conflict has its own arm, just below the drive target's.
   //
   // ⚠ THE STATUSES ARE CHOSEN, ⛔ not defaulted:
   //   · 409 for the version conflict — the request is well-formed; the world moved. The operator
@@ -574,6 +575,12 @@ export function errorMappingHandler(
   //   · 422 for a missing rationale / audit anchor / display name / grant — the request is malformed
   //     as a GOVERNANCE RECORD (the Story 10.20 moderation-record family's own reasoning).
   if (error instanceof DriveTargetVersionConflictError) {
+    void reply.status(409).send(error.toErrorResponse(requestId));
+    return;
+  }
+  // Story 11b.24 — the nominee-bank masking schedule's version conflict (`2026-09-05-201` cl.4): 409
+  // `nominee_bank_masking.version_conflict`. Same shape, same reason. (The contribution amount's is translated in its own module.)
+  if (error instanceof claimDomain.NomineeBankMaskingVersionConflictError) {
     void reply.status(409).send(error.toErrorResponse(requestId));
     return;
   }

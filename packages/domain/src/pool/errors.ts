@@ -389,15 +389,25 @@ export class PoolFixedAmountInvalidError extends PoolFixedAmountError {
 export const POOL_FIXED_AMOUNT_VERSION_CONFLICT_CODE = 'pool.fixed_amount_version_conflict';
 
 /**
- * A concurrent write raced this one on the `(pariwar_id, version)` or the partial-unique
- * open-head index (23505) — an EXPECTED optimistic-concurrency failure the caller re-reads and
- * retries (the TcVersionConflictError precedent).
+ * The version the caller last saw is not the NEWEST one in the schedule (Story 11b.24; decision `2026-12-26-668`), so the
+ * change is refused instead of replacing one the caller has not seen. Also thrown when a write that got past the lock collides on
+ * `(pariwar_id, version)` or the open-head index (23505). An EXPECTED refusal: the person reloads and decides again.
+ * `actualVersion` is always the version read under the advisory lock. ⚠ The message does ⛔ not say another person did it: it can
+ * be the same person in another tab.
  */
 export class PoolFixedAmountVersionConflictError extends PoolFixedAmountError {
   public readonly name = 'PoolFixedAmountVersionConflictError';
   public readonly code = POOL_FIXED_AMOUNT_VERSION_CONFLICT_CODE;
-  public constructor(public readonly pariwarId: string) {
-    super(`concurrent fixed_amount schedule write conflict for pariwar ${pariwarId} — re-read and retry`);
+  public constructor(
+    public readonly pariwarId: string,
+    public readonly expectedVersion: number | null,
+    public readonly actualVersion: number | null,
+  ) {
+    super(
+      `fixed_amount schedule version conflict for pariwar ${pariwarId} — expected version ` +
+        `${expectedVersion === null ? 'none (no schedule yet)' : String(expectedVersion)}, the newest is ` +
+        `${actualVersion === null ? 'none (no schedule yet)' : String(actualVersion)}. Re-read the schedule and try again.`,
+    );
   }
 }
 

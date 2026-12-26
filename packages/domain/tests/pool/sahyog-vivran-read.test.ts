@@ -6,9 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { appealDispositionCategorySchema } from '../../src/claim/events.js';
 import {
-  SAHYOG_VIVRAN_DISPOSITION_CATEGORIES,
   SAHYOG_VIVRAN_STATUSES,
   SAHYOG_VIVRAN_VISIBLE_POOL_STATES,
 } from '../../src/pool/sahyog-vivran-read.js';
@@ -87,29 +85,5 @@ describe('the PUBLIC vocabulary', () => {
 
   it('covers every visible state — ⛔ a state with no public label would render blank', () => {
     expect(SAHYOG_VIVRAN_STATUSES.length).toBe(SAHYOG_VIVRAN_VISIBLE_POOL_STATES.length);
-  });
-});
-
-describe('⭐⭐ the disposition-category LOCKSTEP (the coupling that would otherwise drift silently)', () => {
-  it('is value-identical to `claim/events.ts`’s `appealDispositionCategorySchema`', () => {
-    // ⚠⛔ THE TUPLE IS DECLARED LOCALLY IN `sahyog-vivran-read.ts` RATHER THAN IMPORTED, and that is
-    // deliberate: pulling a VALUE out of `claim/events.ts` from a `pool/` read materializes a
-    // module-init cycle that breaks CONSUMING packages at runtime while typecheck, lint and local
-    // tests all stay green. `claim/events.ts` itself declares the list inline for the identical
-    // reason. ⭐ THIS TEST IS THE LOCKSTEP — the import edge lives HERE, where a cycle costs nothing.
-    expect([...SAHYOG_VIVRAN_DISPOSITION_CATEGORIES].sort()).toEqual(
-      [...appealDispositionCategorySchema.options].sort(),
-    );
-  });
-
-  it('⛔ is BOUNDED — the bound is what keeps free text off a public page', () => {
-    // An unrecognised tag drops the WHOLE lineage rather than rendering raw. ⭐ That is not defensive
-    // typing: `claim.reversed` is the PUBLISH SIGNAL, and its disposition tag is the only thing about
-    // an appeal's substance that may ever be public. A raw echo is how free text would arrive.
-    expect(SAHYOG_VIVRAN_DISPOSITION_CATEGORIES.length).toBe(3);
-    for (const c of SAHYOG_VIVRAN_DISPOSITION_CATEGORIES) {
-      expect(typeof c).toBe('string');
-      expect(c).not.toMatch(/\s/);
-    }
   });
 });

@@ -154,48 +154,6 @@ export const PublicSahyogVivranFundingOutcome = z.enum([
 export type PublicSahyogVivranFundingOutcome = z.output<typeof PublicSahyogVivranFundingOutcome>;
 
 /**
- * The BOUNDED, NON-PII appeal-disposition tag from Story 6.16's `claim.reversed` payload —
- * value-aligned with the domain `appealDispositionCategorySchema` / the `appeal_disposition_category`
- * pgEnum.
- *
- * ⛔⛔ THIS IS THE WHOLE OF WHAT MAY BE PUBLIC ABOUT AN APPEAL'S SUBSTANCE. The rationale TEXT and the
- * REVIEWER IDENTITY live on the `claim.appeal_stageN_reviewed` DECISION event's Tier-1 metadata row
- * and are ⛔ NEVER public — `claim.reversed` is the PUBLISH SIGNAL, ⛔ not the decision. ⛔ Do not add
- * a free-text field beside this, under any name.
- */
-export const PublicSahyogVivranDispositionCategory = z.enum([
-  'new_evidence_presented',
-  'procedural_correction',
-  'reconsideration_on_merits',
-]);
-export type PublicSahyogVivranDispositionCategory = z.output<
-  typeof PublicSahyogVivranDispositionCategory
->;
-
-/**
- * The *"Reversed by appeal"* lineage (AC5) — deny → appeal stage → reversal, and ⛔ nothing more.
- *
- * ⭐ DERIVED AT REQUEST TIME (**D12(a)**, `2026-09-02-176`): ⛔ no queue, ⛔ no consumer, ⛔ no
- * publication record. This surface holds ⛔ no publication STATE for a queue to advance, so a queue
- * here would be a consumer with ⛔ no effect. ⭐ Story 6.16's publish-hook obligation is DISCHARGED
- * BY THE READ — *"Closed by [edit]"*, ⛔ not *"deferred"*.
- *
- * ⚠ `null` on the parent when the claim was never reversed, and the page then renders NOTHING —
- * ⛔ no "not reversed" marker, ⛔ no placeholder. An omission that announces itself is an enumeration
- * signal, and here it would additionally publish a fact about claims that were NOT appealed.
- */
-export const PublicSahyogVivranAppealReversal = z
-  .object({
-    /** Which appeal stage reversed the denial. ⛔ A bounded literal union, ⛔ never a free number. */
-    reversedAtStage: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-    dispositionCategory: PublicSahyogVivranDispositionCategory,
-    /** The reversal instant, ISO 8601 — the `claim.reversed` event's own `occurred_at`. */
-    reversedAt: z.string().datetime(),
-  })
-  .strict();
-export type PublicSahyogVivranAppealReversal = z.output<typeof PublicSahyogVivranAppealReversal>;
-
-/**
  * ⭐⭐ THE FAMILY MEMORIAL — Story 11b.4a (`2026-10-23-391` item 2, Trustee-ratified: *"The words and photo appear on the public
  * page, as the Trust approved them"*; `2026-10-27-411` item 3 (PC1 B): a part the Trust left out is ⛔ NOT marked — the words on
  * either side are joined; item 6 (PC4 A): the photo's description appears with it).
@@ -535,8 +493,8 @@ export const PublicSahyogVivranEntry = z
      * to — that trades a false statement for a misleading one.
      */
     fundingOutcome: PublicSahyogVivranFundingOutcome.nullable(),
-    /** The appeal lineage, or `null` when the claim was never reversed. */
-    appealReversal: PublicSahyogVivranAppealReversal.nullable(),
+    // ⭐ Story 6.39c (AC13; `2026-12-26-656` item 11, Trustee-ratified; `-655`) — ⛔ NOTHING about how the claim was approved: ⛔ a refusal, ⛔ an appeal, its
+    // stage, date or reason, ⛔ a panel, ⛔ an exception. The `appealReversal` block that stood here is removed, and `.strict()` refuses the key.
     /**
      * ⭐ THE NOMINEE BANK ACCOUNTS — Story 11b.3a. **At most TWO**, ordered `#1` then `#2`, and that
      * is an ORDER, ⛔ not a ranking: they are EQUAL payment destinations (Story 9.9).

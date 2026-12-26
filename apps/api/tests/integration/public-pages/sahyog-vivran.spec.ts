@@ -16,8 +16,8 @@
 //     ground is now the fourth case, which is what stops the TOKEN itself becoming testable.
 //   · ⭐ D4(b): `live` + `closed` + `settled` render, and the vocabulary is the PUBLIC one.
 //   · ⭐ AC3: the confirmed count is canonical-events-only, and yellow can NEVER reach it.
-//   · ⭐ AC5: the appeal lineage is derived AT REQUEST TIME (D12(a) — ⛔ no queue, ⛔ no consumer),
-//     and carries ⛔ no rationale and ⛔ no reviewer.
+//   · ⭐ Story 6.39c (AC13; `2026-12-26-656` item 11): ⛔ nothing about how the claim was approved — two drives that differ only in a won
+//     appeal give the same answer.
 
 import { randomUUID } from 'node:crypto';
 
@@ -519,7 +519,6 @@ describe.skipIf(!hasDatabase)('public Sahyog Vivran route (:5433)', { timeout: 3
       expect(Object.keys(body.drive).sort()).toEqual([
         // ⭐ Story 11b.3b (AC3b) — the ruled public rupee figure, `2026-09-04-190` cl.6.
         'amountRaisedInr',
-        'appealReversal',
         'closedAt',
         'confirmedContributionCount',
         // ⭐ Story 11b.3b (Task 2 unit 2) — `2026-09-02-173`. ⚠ Present on EVERY response and `null`
@@ -1688,65 +1687,27 @@ describe.skipIf(!hasDatabase)('public Sahyog Vivran route (:5433)', { timeout: 3
     });
   });
 
-  describe('⭐⭐ AC5 — the appeal lineage, DERIVED AT REQUEST TIME (D12(a))', () => {
-    it('renders the stage, the BOUNDED disposition tag and the reversal instant', async () => {
+  describe('⭐ Story 6.39c (AC13; `2026-12-26-656` item 11) — an approved claim looks the same whatever way it was approved', () => {
+    it('⭐ two drives that differ ONLY in a won appeal give the same public answer, and neither writes a disclosure line', async () => {
       const t = await createTestApp();
       try {
-        const id = `P-2026-09-${randomUUID().slice(0, 6)}`;
-        const { pariwarId } = await seedDrive(t, {
-          canonicalIdentifier: id,
-          appeal: { stage: 2, category: 'procedural_correction' },
-        });
-        const res = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, tokenFor(id)) });
-        const body = res.json() as {
-          drive: { appealReversal: Record<string, unknown> | null };
+        const answer = async (appeal?: { stage: 1 | 2 | 3; category: string }) => {
+          const id = `P-2026-09-${randomUUID().slice(0, 6)}`;
+          const { pariwarId } = await seedDrive(t, { canonicalIdentifier: id, ...(appeal ? { appeal } : {}) });
+          const res = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, tokenFor(id)) });
+          expect(res.statusCode).toBe(200);
+          const lines = await t.pool.query(`SELECT 1 FROM audit_log_entries WHERE pariwar_id = $1 AND action LIKE '%appeal_reversal%'`, [pariwarId]);
+          expect(lines.rowCount).toBe(0);
+          const { drive } = res.json() as { drive: Record<string, unknown> };
+          // The two facts that name the drive differ by construction; everything else must be equal.
+          const { poolCanonicalIdentifier: _id, closedAt: _at, ...rest } = drive;
+          expect(res.body).not.toMatch(/appeal|revers|disposition/i);
+          return rest;
         };
-        expect(body.drive.appealReversal).not.toBeNull();
-        expect(body.drive.appealReversal!['reversedAtStage']).toBe(2);
-        expect(body.drive.appealReversal!['dispositionCategory']).toBe('procedural_correction');
-        expect(typeof body.drive.appealReversal!['reversedAt']).toBe('string');
-        // ⛔⛔ AND NOTHING ELSE. The rationale TEXT and the REVIEWER IDENTITY live on the
-        // `claim.appeal_stageN_reviewed` DECISION event's Tier-1 metadata row and are NEVER public.
-        expect(Object.keys(body.drive.appealReversal!).sort()).toEqual([
-          'dispositionCategory',
-          'reversedAt',
-          'reversedAtStage',
-        ]);
-      } finally {
-        await teardown(t);
-      }
-    });
-
-    it('⛔ renders NOTHING when the claim was never reversed — ⛔ no "not reversed" marker', async () => {
-      const t = await createTestApp();
-      try {
-        const id = `P-2026-09-${randomUUID().slice(0, 6)}`;
-        const { pariwarId } = await seedDrive(t, { canonicalIdentifier: id });
-        const res = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, tokenFor(id)) });
-        const body = res.json() as { drive: Record<string, unknown> };
-        expect(body.drive['appealReversal']).toBeNull();
-      } finally {
-        await teardown(t);
-      }
-    });
-
-    it('⛔⛔ an UNRECOGNISED disposition tag drops the WHOLE lineage — ⛔ never renders raw', async () => {
-      // ⭐ THE ONE THAT MATTERS MOST: the tag is the only thing about an appeal's substance that may
-      // ever be public, and an unbounded value here is how FREE TEXT would reach a public page. The
-      // bound is enforced in the domain read, so a malformed payload yields NO lineage — ⛔ not half
-      // of one, and ⛔ not an echoed string.
-      const t = await createTestApp();
-      try {
-        const id = `P-2026-09-${randomUUID().slice(0, 6)}`;
-        const { pariwarId } = await seedDrive(t, {
-          canonicalIdentifier: id,
-          appeal: { stage: 2, category: 'the verifier admitted he had misread the ration card' },
-        });
-        const res = await t.app.inject({ method: 'GET', url: ROUTE(pariwarId, tokenFor(id)) });
-        expect(res.statusCode).toBe(200);
-        const body = res.json() as { drive: Record<string, unknown> };
-        expect(body.drive['appealReversal']).toBeNull();
-        expect(res.body).not.toContain('ration card');
+        const won = await answer({ stage: 2, category: 'procedural_correction' });
+        const plain = await answer();
+        expect(won).toEqual(plain);
+        expect(Object.keys(plain).length).toBeGreaterThan(5); // non-vacuity
       } finally {
         await teardown(t);
       }

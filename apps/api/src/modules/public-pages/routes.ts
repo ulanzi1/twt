@@ -441,7 +441,7 @@ export function registerPublicPagesRoutes(app: FastifyInstance, deps: AppDeps): 
   // entry: the same unguessable address (control 7), `noindex` via the global hook, the server-side Tier-1 boundary (the object key
   // ⛔ never leaves the API) and ⛔ no onward affordance. ⚠ Controls 2 and 3 (page size, horizon) bind nothing here — ONE photo per
   // drive, ⛔ no `page`, ⛔ no `limit` — and the strict EMPTY query makes every parameter a 400 (⛔ no cache-buster).
-  // ⛔ NEVER the page handler's flow (Trap 19): ⛔ no contributor read, ⛔ no appeal-reversal audit.
+  // ⛔ NEVER the page handler's flow (Trap 19): ⛔ no contributor read, ⛔ no audit line.
   r.get(
     '/api/v1/p/:pariwarId/public-pages/sahyog-vivran/:driveToken/memorial-photo',
     {

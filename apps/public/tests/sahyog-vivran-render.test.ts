@@ -50,14 +50,6 @@ const LABELS: SahyogVivranLabels = {
   outcomeFullyFunded: 'The cycle closed with the support it needed.',
   outcomeUnderFunded: 'The cycle closed. The trust met its commitment to the family.',
   outcomePartial: 'The cycle closed. Reconciliation is still in progress.',
-  appealTitle: 'Reversed by appeal',
-  appealLineage: 'This claim was first denied, went to appeal, and the denial was reversed.',
-  labelAppealStage: 'Appeal stage',
-  appealStage: (stage) => `Reversed at appeal stage ${String(stage)}`,
-  appealReversedOn: 'Reversed on',
-  dispositionNewEvidence: 'New evidence was presented',
-  dispositionProceduralCorrection: 'A procedural correction was made',
-  dispositionReconsideration: 'The claim was reconsidered on its merits',
   contributionsCount: (count) => `${String(count)} confirmed`,
   // ⚠⛔⛔ THE REAL FORMATTER, ⛔ NOT A HAND-WRITTEN FORM — CORRECTED 2026-09-15 (Task 2 unit 1 review).
   // The transcribed stub `` `₹${a.toLocaleString('en-IN')} raised` `` was wrong TWICE and hid a
@@ -109,7 +101,6 @@ const SETTLED: PublicSahyogVivranResponse = {
     confirmedContributionCount: 137,
     amountRaisedInr: 137000,
     fundingOutcome: 'fully_funded',
-    appealReversal: null,
     // ⭐ Story 11b.4a — ⛔ no memorial on the primary fixture (the ordinary day-one state); the memorial has its own legs.
     familyMemorial: null,
     nomineeBankAccounts: [],
@@ -168,13 +159,6 @@ describe('buildSahyogVivranView — the settled drive', () => {
     // 2026-09-01T18:45Z + 5h30m = 2026-09-02T00:15 IST. ⚠ A UTC-day render would say 01-09-2026, and
     // the visitor would see a date they could not reconcile with the drive's own record.
     expect(model.driveClosedAt).toBe('02-09-2026');
-  });
-
-  it('⛔ renders NO appeal lineage when the claim was never reversed', () => {
-    expect(model.wasReversedByAppeal).toBe(false);
-    expect(model.appealReversalStage).toBeNull();
-    expect(model.appealDispositionCategory).toBeNull();
-    expect(model.appealReversalAt).toBeNull();
   });
 
   // ⚠⛔⛔ **NARROWED 2026-09-15 (Story 11b.3b, AC3b / AC9) — ⛔ THE FENCE IS ⛔ NOT DELETED, AND ITS
@@ -423,42 +407,15 @@ describe('buildSahyogVivranView — the ZERO-EXPECTATION drive (the 11b.1 review
   });
 });
 
-describe('buildSahyogVivranView — the appeal-reversal lineage (AC5, D12(a))', () => {
-  const { model } = buildSahyogVivranView(
-    {
-      ...SETTLED,
-      drive: {
-        ...SETTLED.drive,
-        appealReversal: {
-          reversedAtStage: 2,
-          dispositionCategory: 'procedural_correction',
-          reversedAt: '2026-08-20T05:00:00.000Z',
-        },
-      },
-    },
-    LABELS,
-  );
-
-  it('⭐ renders the stage, the localised disposition and the reversal date', () => {
-    expect(model.wasReversedByAppeal).toBe(true);
-    expect(model.appealReversalStage).toBe('Reversed at appeal stage 2');
-    expect(model.appealDispositionCategory).toBe('A procedural correction was made');
-    expect(model.appealReversalAt).toBe('20-08-2026');
-  });
-
-  it('⛔⛔ TRANSLATES the disposition tag — it NEVER echoes the wire token', () => {
-    // ⚠ Echoing it would put an internal vocabulary word on a public page, and — worse — would be the
-    // mechanism by which an unbounded string could ever reach one.
-    expect(model.appealDispositionCategory).not.toContain('procedural_correction');
-  });
-
-  it('⛔⛔ carries NO rationale text and NO reviewer identity, under any key', () => {
-    // Those live on the `claim.appeal_stageN_reviewed` DECISION event's Tier-1 metadata row and are
-    // NEVER public. `claim.reversed` is the PUBLISH SIGNAL, ⛔ not the decision.
-    const keys = Object.keys(model).map((k) => k.toLowerCase());
-    for (const forbidden of ['rationale', 'reason', 'reviewer', 'actor', 'decision', 'note']) {
-      expect(keys.some((k) => k.includes(forbidden))).toBe(false);
+describe('⭐ Story 6.39c (AC13; `2026-12-26-656` item 11) — an approved claim looks the same whatever way it was approved', () => {
+  it('⛔ the page model has no key about a refusal, an appeal, a panel or an exception — and an extra key on the wire changes nothing', () => {
+    const plain = buildSahyogVivranView(SETTLED, LABELS);
+    const keys = Object.keys(plain.model).map((k) => k.toLowerCase());
+    for (const forbidden of ['appeal', 'revers', 'disposition', 'denied', 'refus', 'panel', 'exception', 'rationale', 'reviewer', 'decision']) {
+      expect(keys.filter((k) => k.includes(forbidden)), forbidden).toEqual([]);
     }
+    const older = { ...SETTLED, drive: { ...SETTLED.drive, appealReversal: { reversedAtStage: 2, dispositionCategory: 'procedural_correction', reversedAt: '2026-08-20T05:00:00.000Z' } } };
+    expect(buildSahyogVivranView(older as typeof SETTLED, LABELS)).toEqual(plain);
   });
 });
 
@@ -483,9 +440,7 @@ describe('buildSahyogVivranOutageView — ⛔ an outage is NOT a 404', () => {
     expect(model.driveClosedAt).toBeNull();
     expect(model.district).toBeNull();
     expect(model.closeOfCycleFraming).toBeNull();
-    expect(model.appealReversalStage).toBeNull();
     expect(model.isCollecting).toBe(false);
-    expect(model.wasReversedByAppeal).toBe(false);
   });
 
   it('⭐ declares the SAME field set as a rendered page — ⛔ the leg never goes partly vacuous', () => {
@@ -516,9 +471,6 @@ describe('the field-id derivation is OPERATIVE from this surface’s first commi
     // that property; it is the reason the ⛔ ONE surviving Tier-1 declaration is still asserted here.
     expect(sahyogVivranSurfaceFieldIds(model)).toEqual([
       'amount_raised_inr',
-      'appeal_disposition_category',
-      'appeal_reversal_at',
-      'appeal_reversal_stage',
       'close_of_cycle_framing',
       'confirmed_contribution_count',
       // ⭐ Story 11b.3b (Task 3) — `2026-09-02-174`, a confirmed contributor's FULL NAME.
@@ -553,7 +505,7 @@ describe('the field-id derivation is OPERATIVE from this surface’s first commi
     // is a CONTAINER whose per-row attributes carry the ids. ⛔ Classifying the array itself would be
     // meaningless; leaving its attributes outside the derivation would drop FOUR Tier-1 fields.
     // ⚠⛔⛔ **AMENDED 2026-09-15 (Story 11b.3b, Task 3) — ⛔ THE PRIOR SET IS KEPT IN THIS COMMENT:**
-    // `['apiUnavailable', 'isCollecting', 'nomineeAccounts', 'wasReversedByAppeal']`.
+    // `['apiUnavailable', 'isCollecting', 'nomineeAccounts', 'wasReversedByAppeal']`. ⭐ Story 6.39c (AC13; `2026-12-26-656` item 11) — `wasReversedByAppeal` is gone with the block it chose.
     // ⭐ **`contributors` joins for the CONTAINER reason** — its rows carry the `contributor_name` id
     // via {@link SAHYOG_VIVRAN_CONTRIBUTOR_FIELD_IDS}, exactly as the accounts do.
     // ⭐ **`contributorTotal` joins for a THIRD reason, and it is ⛔ not the container one:** it is a
@@ -572,7 +524,6 @@ describe('the field-id derivation is OPERATIVE from this surface’s first commi
       'familyMemorial',
       'isCollecting',
       'nomineeAccounts',
-      'wasReversedByAppeal',
     ]);
   });
 

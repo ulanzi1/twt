@@ -1260,14 +1260,6 @@ const SAHYOG_VIVRAN_TEST_LABELS: SahyogVivranLabels = {
   outcomeFullyFunded: 'The cycle closed with the support it needed.',
   outcomeUnderFunded: 'The cycle closed. The trust met its commitment.',
   outcomePartial: 'The cycle closed. Reconciliation continues.',
-  appealTitle: 'Reversed by appeal',
-  appealLineage: 'denied, appealed, reversed',
-  labelAppealStage: 'Appeal stage',
-  appealStage: (stage) => `Reversed at appeal stage ${String(stage)}`,
-  appealReversedOn: 'Reversed on',
-  dispositionNewEvidence: 'New evidence was presented',
-  dispositionProceduralCorrection: 'A procedural correction was made',
-  dispositionReconsideration: 'The claim was reconsidered on its merits',
   contributionsCount: (n) => `${String(n)} confirmed`,
   // ⚠⛔⛔ THE REAL FORMATTER, ⛔ NOT A HAND-WRITTEN FORM — CORRECTED 2026-09-15 (Task 2 unit 1 review).
   // The transcribed stub `` `₹${a.toLocaleString('en-IN')} raised` `` was wrong TWICE and hid a
@@ -1305,8 +1297,6 @@ const SAHYOG_VIVRAN_TEST_LABELS: SahyogVivranLabels = {
 };
 
 describe('Story 11b.3 — the `sahyog-vivran` surface is DECLARED and its leak leg is OPERATIVE', () => {
-  // ⭐ A drive WITH an appeal reversal on purpose: the lineage fields are classified whether or not a
-  // given drive has one, and a fixture without a reversal would let them go unexercised.
   const { model } = buildSahyogVivranView(
     {
       drive: {
@@ -1324,11 +1314,6 @@ describe('Story 11b.3 — the `sahyog-vivran` surface is DECLARED and its leak l
         confirmedContributionCount: 137,
         amountRaisedInr: 137000,
         fundingOutcome: 'fully_funded',
-        appealReversal: {
-          reversedAtStage: 2,
-          dispositionCategory: 'procedural_correction',
-          reversedAt: '2026-08-20T05:00:00.000Z',
-        },
         // ⭐ Story 11b.3a, ⭐⛔ COLLAPSED BY STORY 11b.11. The fixture used to carry TWO accounts —
         // one FULL, one MASKED — because the wire was a `z.discriminatedUnion('masked', …)` and a
         // fixture with only one arm left the other's Tier-1 declarations unexercised. ⛔ There is no
@@ -1441,9 +1426,6 @@ describe('Story 11b.3 — the `sahyog-vivran` surface is DECLARED and its leak l
     // this leg exists to avoid. ⛔ That property is UNCHANGED by the withdrawal.
     expect(snapshot.fields).toEqual([
       'amount_raised_inr',
-      'appeal_disposition_category',
-      'appeal_reversal_at',
-      'appeal_reversal_stage',
       'close_of_cycle_framing',
       'confirmed_contribution_count',
       // ⭐ Story 11b.3b (Task 3) — `2026-09-02-174`, a confirmed contributor's FULL NAME.

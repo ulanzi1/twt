@@ -255,7 +255,6 @@ function vivranDrive(over: Partial<PublicSahyogVivranEntry> = {}): PublicSahyogV
     confirmedContributionCount: 12,
     amountRaisedInr: 6000,
     fundingOutcome: 'fully_funded',
-    appealReversal: null,
     nomineeBankAccounts: [{ accountRank: 1, accountHolderName: 'Ravi Kumar' }],
     familyMemorial: null,
     ...over,
@@ -276,7 +275,7 @@ const KINSHIP = [
 export const VIVRAN_TOKENS = {
   closed: 'a11y-closed',
   live: 'a11y-live',
-  verifiedAppeal: 'a11y-verified-appeal',
+  verified: 'a11y-verified',
   zero: 'a11y-zero',
   memorial: 'a11y-memorial',
   memorialAltEmpty: 'a11y-memorial-alt-empty',
@@ -306,13 +305,12 @@ export const VIVRAN_FIXTURES: ReadonlyMap<string, VivranFixture> = new Map<strin
     },
   ],
   [
-    VIVRAN_TOKENS.verifiedAppeal,
+    VIVRAN_TOKENS.verified,
     {
       kind: 'drive',
       drive: vivranDrive({
         driveStatus: 'verified',
         fundingOutcome: 'under_funded',
-        appealReversal: { reversedAtStage: 2, dispositionCategory: 'procedural_correction', reversedAt: '2026-09-20T09:30:00.000Z' },
         nomineeBankAccounts: [
           { accountRank: 1, accountHolderName: 'Ravi Kumar' },
           { accountRank: 2, accountHolderName: null },
@@ -939,7 +937,7 @@ const SAHYOG: A11yCase[] = [
   }),
 ];
 
-// ── /sahyog-vivran/[driveToken] (`[driveToken].astro`: outage | drive: collecting | close-of-cycle framing | appeal |
+// ── /sahyog-vivran/[driveToken] (`[driveToken].astro`: outage | drive: collecting | close-of-cycle framing |
 //    nominee group(s) | message block | family memorial (words / photo / kinship) | contributors: empty | list [+ paging])
 const V = '/sahyog-vivran/[driveToken]';
 const vpath = (token: string, q = ''): string => `/sahyog-vivran/${token}${q}`;
@@ -996,14 +994,14 @@ const SAHYOG_VIVRAN: A11yCase[] = [
   }),
   scan({
     route: V,
-    state: 'verified-appeal-reversed',
-    path: vpath(VIVRAN_TOKENS.verifiedAppeal),
+    state: 'verified',
+    path: vpath(VIVRAN_TOKENS.verified),
     phase: 'any',
     status: 200,
     consumes: 'vivran',
     reached: async (p) => {
-      await has(p, '[data-field="appeal_reversal_stage"]');
-      await has(p, '[data-field="appeal_disposition_category"]');
+      // ⭐ Story 6.39c (AC13; `2026-12-26-656` item 11) — ⛔ nothing about how the claim was approved.
+      await hasNo(p, '[data-field^="appeal_"]');
       // two nominee groups, one of them unnamed (a failed decrypt) — it keeps its group, ⛔ its name row
       await has(p, 'section[aria-label] > section[role="group"]', 2);
       await has(p, 'section[aria-label] > section[role="group"] [data-field="nominee_account_holder_name"]', 1);

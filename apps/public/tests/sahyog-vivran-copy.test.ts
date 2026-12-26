@@ -64,12 +64,6 @@ const KEYS = [
   'outcome.fully_funded',
   'outcome.under_funded',
   'outcome.partial',
-  'appeal.title',
-  'appeal.lineage',
-  'appeal.reversed_on',
-  'disposition.new_evidence_presented',
-  'disposition.procedural_correction',
-  'disposition.reconsideration_on_merits',
   'outage.title',
   'outage.body',
 ] as const;
@@ -191,12 +185,6 @@ describe('/sahyog-vivran copy resolves through the REAL t() — both locales', (
     it(`${locale}: "value.contributor_total" interpolates {count} with NO stray brace`, () => {
       const out = t('value.contributor_total', { count: 42 }, { locale, namespace: 'sahyog-vivran' });
       expect(out).toContain('42');
-      expect(out).not.toMatch(/[{}]/);
-    });
-
-    it(`${locale}: "appeal.stage" interpolates {stage} with NO stray brace`, () => {
-      const out = t('appeal.stage', { stage: 3 }, { locale, namespace: 'sahyog-vivran' });
-      expect(out).toContain('3');
       expect(out).not.toMatch(/[{}]/);
     });
 

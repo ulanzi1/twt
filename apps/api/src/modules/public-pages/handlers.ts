@@ -25,7 +25,6 @@
 // structurally CANNOT see — it scans rendered HTML, not this payload — so the discipline has to be
 // held here, by construction and by test.
 
-import { createHash } from 'node:crypto';
 
 import {
   NOMINEE_BANK_DECRYPT_FAILED_SENTINEL,
@@ -48,7 +47,6 @@ import {
   type PublicSahyogVivranResponse,
 } from '@twt/contracts';
 import {
-  audit,
   // ⭐ Story 11b.3b (Task 3) — the SHARED confirmed-contributor producer and its RULED ordering.
   // ⛔ Never re-implemented here: that would fork *"earliest LIVE confirmation"*, the rule the member
   // surface and this one must agree on ([[project_confirmed_contributor_read_is_ordered]]).
@@ -778,9 +776,9 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
       const offset = (page - 1) * limit;
 
       // ⭐ ONE INSTANT FOR THE WHOLE REQUEST, ⛔ never `new Date()` per read — the same rule the two
-      // handlers above state at length. Here it binds THREE as-of reads inside the domain accessor:
-      // the drive's close instant, the confirmed-contribution count, and the appeal-reversal lineage.
-      // A second clock would let a confirmation land between them so the page and its lineage
+      // handlers above state at length. Here it binds the as-of reads inside the domain accessor:
+      // the drive's close instant and the confirmed-contribution count.
+      // A second clock would let a confirmation land between them so the page
       // described different instants. From `deps.clock()` so tests can pin it.
       const now = deps.clock();
 
@@ -869,38 +867,6 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
           ok = true;
           void reply.status(404).send();
           return;
-        }
-
-        // ⭐⭐ AC5's AUDIT LINE (Story 1.10) — ⛔ AND IT LOGS THE **DISCLOSURE**, ⛔ not a "routing".
-        // Under **D12(a)** there is ⛔ no routing act to log: the reversed-denial hook is a RENDER-TIME
-        // DERIVATION, ⛔ no queue and ⛔ no consumer. ⇒ the accountable act is that this request
-        // DISCLOSED an appeal reversal publicly, and that is what is written.
-        // ⚠ FIRES ⛔ ONLY WHEN A LINEAGE IS ACTUALLY DISCLOSED. A drive with no reversal writes
-        // NOTHING — ⛔ never a "no reversal" line, which would publish a fact about claims that were
-        // not appealed into the audit chain.
-        // ⚠⛔ AND THE AMPLIFICATION IS BOUNDED BY CONTROL 1, STATED RATHER THAN ASSUMED:
-        // `writeAuditEntry` takes a GLOBAL advisory lock, so an unauthenticated route that wrote one
-        // per request would be a serialization amplifier. What bounds it is `limits.search` — the same
-        // named tier that bounds the route itself — plus the fact that a reversal is rare. ⛔ Do not
-        // widen this to log every request.
-        // ⛔ ACTOR IS `null`: the caller is an anonymous visitor, and there is ⛔ no member session on
-        // this surface to attribute to. ⛔ No IP, ⛔ no user agent, ⛔ no free text — the recorded IP
-        // is not evidence (`2026-08-21-145` RD2) and this line is about WHAT was disclosed.
-        if (drive.appealReversal !== null) {
-          await writeAppealReversalDisclosureAudit(
-            deps,
-            pariwarIdStr,
-            // ⭐⛔ THE AUDIT LINE KEEPS THE **CANONICAL IDENTIFIER**, ⛔ NOT THE TOKEN (Story 11b.10,
-            // AC1 / `2026-09-03-184` cl.2). `P-YYYY-MM-###` is RETAINED as the operational/audit key
-            // — it is what an operator, a trustee and every other audit line in this system name a
-            // drive by — and swapping it for the address here would make this record unjoinable to
-            // the rest of the audit trail and would additionally write a live public ADDRESS into
-            // the durable audit chain. ⭐ It is read from the drive the token resolved to, so it
-            // still describes exactly the row that was disclosed.
-            drive.poolCanonicalIdentifier,
-            drive.appealReversal.reversedAtStage,
-            request.requestContext.traceId ?? null,
-          );
         }
 
         // ⭐⭐ STORY 11b.3a — THE TIER-1 DECRYPT, AND EVERY BOUND ON IT, STATED HERE.
@@ -1401,17 +1367,6 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
             // (`2026-09-15-218` cl.4).
             amountRaisedInr: drive.amountRaisedInr,
             fundingOutcome: drive.fundingOutcome,
-            appealReversal:
-              drive.appealReversal === null
-                ? null
-                : {
-                    reversedAtStage: drive.appealReversal.reversedAtStage,
-                    // ⛔ THE BOUNDED TAG AND THE INSTANT, AND ⛔ NOTHING ELSE. The rationale text and
-                    // the reviewer identity live on the `claim.appeal_stageN_reviewed` DECISION
-                    // event's Tier-1 metadata row and are ⛔ NEVER public.
-                    dispositionCategory: drive.appealReversal.dispositionCategory,
-                    reversedAt: drive.appealReversal.reversedAt.toISOString(),
-                  },
             // ⭐ STORY 11b.3a. ⛔ The two accounts are EQUAL payment destinations — `accountRank` is
             // row IDENTITY, ⛔ not a priority and ⛔ not a nominee rank (Story 9.9's re-scope). The
             // order is `#1` then `#2` because that is the substrate's order, ⛔ not a preference.
@@ -1428,8 +1383,8 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
      * ⭐⭐ STORY 11b.4a — THE FAMILY MEMORIAL'S PHOTO (MP4 / MP5; `-391` item 2). Its OWN route, so a take-down, the switch and the
      * kill switch reach the photo on every uncached request (⛔ never a signed URL embedded in an edge-cached page — it would outlive them —
      * Trap 2).
-     * ⚠⛔ **⛔ NEVER THE PAGE HANDLER'S FLOW (Trap 19):** ⛔ no contributor read and ⛔ no appeal-reversal disclosure audit (a global
-     * advisory lock — *"⛔ Do not widen this to log every request"*). It resolves token → pool through the NARROW domain read
+     * ⚠⛔ **⛔ NEVER THE PAGE HANDLER'S FLOW (Trap 19):** ⛔ no contributor read and ⛔ an audit line per request (a global
+     * advisory lock). It resolves token → pool through the NARROW domain read
      * (`readPublicMemorialPhotoTarget` — the page's own `SAHYOG_VIVRAN_VISIBLE_POOL_STATES`, imported), under the SAME kill
      * switch, and checks erasure WITHOUT a decrypt (`members.state = 'anonymized'` — every erasure path projects it).
      * ⭐ EVERY REFUSAL IS THE PAGE'S OWN EMPTY 404 (Trap 9) — the switch off, the kill switch, an unknown token, ⛔ no shown memorial,
@@ -1485,70 +1440,6 @@ export function createPublicPagesHandlers(deps: AppDeps): PublicPagesHandlers {
         .send(jpeg);
     },
   };
-}
-
-/**
- * ⭐⭐ AC5's AUDIT LINE (Story 1.10) — the PUBLIC DISCLOSURE of an appeal reversal.
- *
- * ⛔ IT IS ⛔ NOT A "ROUTING" LINE, AND THAT WORDING CHANGE IS A RULING, ⛔ not a paraphrase. The epic
- * AC said the consumer *"routes the claim to the Sahyog Vivran publication queue"* and that the routing
- * is audit-logged. **D12(a)** (`2026-09-02-176`) ruled there is ⛔ no queue, ⛔ no consumer and ⛔ no
- * publication record — the hook is a RENDER-TIME DERIVATION — so there is ⛔ no routing act left to
- * log. ⭐ The accountable act that DOES occur is this one: a public, unauthenticated request caused an
- * appeal reversal to be disclosed. That is what this writes.
- *
- * ⚠ FIRES ⛔ ONLY WHEN A LINEAGE IS ACTUALLY DISCLOSED. A drive with no reversal writes NOTHING —
- * ⛔ never a "no reversal" line, which would put a fact about claims that were NOT appealed into the
- * audit chain, on every request, forever.
- *
- * ⚠⛔ WHAT BOUNDS IT, STATED RATHER THAN ASSUMED: `writeAuditEntry` serializes every writer on ONE
- * global advisory lock (DD-2 / W8-CR1.6), so an unauthenticated route writing one line per request
- * would be a serialization amplifier. The bound is control 1 — the named `limits.search` tier that
- * bounds the route itself — plus the rarity of a reversal. ⛔ Do not widen this to log every request,
- * and ⛔ do not "improve observability" by logging the non-reversal case.
- *
- * ⛔ THE PAYLOAD IS IDS AND A BOUNDED STAGE, AND ⛔ NOTHING ELSE. ⛔ No actor (the caller is an
- * anonymous visitor and there is ⛔ no member session on this surface to attribute to), ⛔ no IP (the
- * recorded IP is not evidence — `2026-08-21-145` RD2), ⛔ no disposition rationale, ⛔ no reviewer
- * identity, ⛔ no `claim_case_id` and ⛔ no `deceased_member_id`. ⚠ The RESOURCE LOCATOR is the public
- * route, which is already public by construction.
- *
- * ⛔ BEST-EFFORT, AND THE ORDER MATTERS: the disclosure has already been decided by the time this runs.
- * ⚠ ⛔ It is ⛔ NOT awaited-and-thrown: an audit-chain hiccup must not 500 a public transparency page,
- * which would turn a logging fault into an availability fault on the surface whose whole purpose is
- * being checkable. ⭐ The failure is logged loudly so a gap in the chain is never silent.
- */
-async function writeAppealReversalDisclosureAudit(
-  deps: AppDeps,
-  pariwarId: string,
-  poolCanonicalIdentifier: string,
-  reversedAtStage: 1 | 2 | 3,
-  traceId: string | null,
-): Promise<void> {
-  try {
-    await audit.writeAuditEntry(deps.servicePool, {
-      pariwarId,
-      // ⛔ An anonymous public visitor. There is ⛔ no member session on this surface, by design
-      // (`2026-08-23-154` disposition (c) — the authenticated tier has no viewer).
-      actorId: null,
-      actorRole: null,
-      action: 'public_pages.sahyog_vivran.appeal_reversal_disclosed',
-      resourceLocator: `pariwar/${pariwarId}/public-pages/sahyog-vivran/${poolCanonicalIdentifier}`,
-      // ⚠ The BOUNDED stage only — ⛔ never the disposition tag's meaning, ⛔ never rationale.
-      requestPayloadHash: createHash('sha256')
-        .update(JSON.stringify({ poolCanonicalIdentifier, reversedAtStage }))
-        .digest('hex'),
-      responseStatus: 200,
-      traceId,
-    });
-  } catch (err) {
-    // ⛔ NEVER let the audit write break the page it describes — but ⛔ never swallow it silently
-    // either: a gap in the §1.5 chain is exactly the thing that must be visible.
-    getLogger().error(
-      { component: 'public-pages', err },
-      'sahyog-vivran: appeal-reversal disclosure audit FAILED — the page rendered, the audit line did not',
-    );
-  }
 }
 
 /**

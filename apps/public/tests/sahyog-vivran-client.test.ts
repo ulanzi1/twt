@@ -30,7 +30,6 @@ const OK_BODY = {
     district: 'Lucknow',
     confirmedContributionCount: 137,
     fundingOutcome: 'fully_funded',
-    appealReversal: null,
     // ⭐ Story 11b.3a seeded ONE FULL and ONE MASKED account, because the two arms of a
     // `z.discriminatedUnion('masked', …)` validated differently. ⭐⛔ **STORY 11b.11 COLLAPSED THE
     // WIRE** (`2026-09-04-190` cl.1-2 + `2026-09-04-191` cl.1, D1(b)) ⇒ there is ⛔ one shape, and
@@ -282,36 +281,6 @@ describe('⭐ fetchSahyogVivran — every bounded field is validated against its
     expect(res).toEqual({ ok: false, reason: 'bad_response' });
   });
 
-  it('⛔ REJECTS an out-of-range appeal stage and an unknown disposition tag', async () => {
-    stubFetch(() =>
-      json({
-        drive: {
-          ...OK_BODY.drive,
-          appealReversal: { reversedAtStage: 7, dispositionCategory: 'procedural_correction', reversedAt: 'x' },
-        },
-      }),
-    );
-    expect(await fetchSahyogVivran({ driveToken: 'P-1', forwardedFor: null })).toEqual({
-      ok: false,
-      reason: 'bad_response',
-    });
-
-    stubFetch(() =>
-      json({
-        drive: {
-          ...OK_BODY.drive,
-          appealReversal: { reversedAtStage: 2, dispositionCategory: 'because I said so', reversedAt: 'x' },
-        },
-      }),
-    );
-    // ⛔⛔ THE ONE THAT MATTERS MOST: an unbounded string in the disposition slot is how FREE TEXT
-    // would reach a public page through a field the ruling declared bounded and NON-PII.
-    expect(await fetchSahyogVivran({ driveToken: 'P-1', forwardedFor: null })).toEqual({
-      ok: false,
-      reason: 'bad_response',
-    });
-  });
-
   it('⛔ REJECTS an EMPTY-STRING district — `null` is valid, `""` is not', async () => {
     // ⚠ `''` would survive as a "present" district and render a visually BLANK cell where the design
     // says "Not recorded" (the 11a.3 finding).
@@ -405,8 +374,7 @@ describe('⭐⭐ Story 11b.4a — `familyMemorial` at the SSR boundary (Trap 5)'
     }
   });
 
-  it('⛔⛔ REJECTS a malformed memorial WITH `appealReversal: null` — the guard checks it BEFORE the appeal block\'s early return', async () => {
-    expect(OK_BODY.drive.appealReversal).toBeNull();
+  it('⛔⛔ REJECTS a malformed memorial — on every drive', async () => {
     const malformed: unknown[] = [
       undefined,
       'words',

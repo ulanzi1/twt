@@ -66,14 +66,8 @@ const MEMBER_COUNTERPART: Record<string, readonly string[]> = {
   // ⭐ A COMPOSED SENTENCE on the public side, from the close-of-cycle outcome enum. The member
   // response carries the enum ITSELF — the input, un-narrowed. ⇒ strictly MORE.
   close_of_cycle_framing: ['fundingOutcome'],
-  // ⚠⛔⛔ **THE APPEAL LINEAGE IS THE ONE PUBLIC FIELD SET THIS SURFACE DOES ⛔ NOT CARRY, AND THAT IS
-  // A GAP — ⛔ NOT AN EXCLUSION, AND ⛔ NOT SILENTLY ABSORBED.** See the dedicated test below: the
-  // three ids are mapped here to `null` so the COMPLETENESS test still passes over a DECLARED state,
-  // and the gap is then asserted EXPLICITLY with its reason. ⛔ Do ⛔ not delete these rows to make
-  // the map look clean — that would hide a real `-189` cl.3 shortfall.
-  appeal_reversal_stage: [],
-  appeal_disposition_category: [],
-  appeal_reversal_at: [],
+  // ⭐ Story 6.39c (AC13; `2026-12-26-656` item 11) — the appeal lineage was the one public field set members did ⛔ not see, a DECLARED GAP routed
+  // as 11b.17's F3. The Panel took it off the PUBLIC page for every claim, so the two surfaces agree and there is ⛔ no gap left.
   // ⭐⭐ THE FIELD THIS WHOLE STORY EXISTS FOR — and on the public side, since story **A**, it is the
   // ⛔ ONLY classified field left on a nominee-account row (`2026-09-04-190` cl.2). ⚠⛔ The member
   // side carries it **AND FOUR MORE** the public no longer has.
@@ -128,7 +122,7 @@ function memberMemorialHasPath(path: string): boolean {
  * `declaredGaps` is an exact set of SEVEN (the three appeal-lineage ids + the four memorial ids).** The ids are still spread into
  * the floor (so a memorial id can ⛔ not escape it silently); {@link DATA_CLASS_EXCLUDED} below is kept EMPTY.
  * ⭐ 2026-12-19 (Story 11b.5c, `-432` R1 A): the four memorial gaps are CLOSED by row 11b-5c (`MEMBER_MEMORIAL_COUNTERPART`) ⇒
- * `declaredGaps` is the three appeal-lineage ids again.
+ * `declaredGaps` is the three appeal-lineage ids again. ⭐ Story 6.39c (AC13; `2026-12-26-656` item 11): and now EMPTY — the public page lost them.
  */
 // ⭐ 2026-10-31: `-428` supersedes `-412` §3 item 3 — ⛔ no longer a data-class exclusion; a GAP owed by 11b-5c (Story 11b.5a,
 // Task 7.2). The map is kept EMPTY (⛔ deleted) so the floor's arithmetic below still reads "public minus the exclusions", and a
@@ -172,8 +166,9 @@ describe('⭐⭐ Story 11b.17 AC2 — the member drive DETAIL meets the PUBLIC S
     );
     const detailOnly = PUBLIC_DETAIL_FIELD_IDS.filter((id) => !indexIds.has(id));
     expect(detailOnly.length).toBeGreaterThan(0);
-    // ⭐ The appeal lineage is the clearest example: it exists on the DETAIL and ⛔ nowhere on the index.
-    expect(detailOnly).toContain('appeal_reversal_stage');
+    // ⭐ A clear example: the contributors' names exist on the DETAIL and ⛔ nowhere on the index (⭐ Story 6.39c (AC13; `2026-12-26-656` item 11) removed the first example, the
+    // appeal lineage).
+    expect(detailOnly).toContain('contributor_name');
   });
 
   it('⭐⭐ EVERY public DETAIL field id has a DECLARED member counterpart — ⛔ no id may be unmapped', () => {
@@ -290,41 +285,12 @@ describe('⭐⭐ Story 11b.17 AC2 — the member drive DETAIL meets the PUBLIC S
     expect(Object.values(SAHYOG_VIVRAN_FIELD_IDS).join(',')).not.toContain('percentage');
   });
 
-  it('⚠⛔⛔ THE APPEAL LINEAGE IS A DECLARED GAP — ⛔ RECORDED, ⛔ not silently absorbed', () => {
-    // ⚠⛔ **STATED HONESTLY RATHER THAN CARVED OUT** ([[feedback_record_unattested_no_backfill]]). The
-    // public Sahyog Vivran DETAIL renders a *"Reversed by appeal"* lineage — three field ids — and
-    // ⭐ this member surface does ⛔ **NOT** carry them.
-    // ⛔ It is ⛔ **NOT** an exclusion AC2 authorises.
-    // ⚠⛔⛔ **AND THE GROUND IS ⛔ NOT A COUNT** (corrected 2026-09-14). This previously read *"AC2
-    // names exactly THREE, and this is ⛔ not one of them"* — ⛔ **AC2 names ⛔ NO exclusions at all**,
-    // so that argument rested on a number AC2 never states ([[feedback_negative_claims_checkable_in_repo]]).
-    // ⭐⭐ **THE REAL GROUND IS STRONGER AND IS AC2'S OWN TEXT:** the floor is *"the nominee's name,
-    // the drive facts, the stage, the contributor count **and the appeal outcome**"* ⇒ AC2 does ⛔ not
-    // merely fail to authorise this exclusion — it **EXPRESSLY REQUIRES THE FIELD**. ⇒ ⭐ it is a **`-189` cl.3 SHORTFALL**, and the honest word is that it is **RECORDED**,
-    // ⛔ not *"resolved"* and ⛔ not *"closed"* ([[feedback_closure_language_precision]]).
-    // ⭐ **WHY IT IS RECORDED RATHER THAN BUILT HERE:** the lineage is derived at request time by
-    // `readAppealReversal`, a SEPARATE single-row query over the claim's own `claim.reversed` event
-    // stream. Adding it is a real read, a real contract widening and a real disclosure question about
-    // a DENIED-then-reversed claim on a member surface — ⛔ none of which `-199`, `-212` or `-213`
-    // ruled on. ⛔ Inventing that scope here would be exactly the *"absorbed rather than named"*
-    // failure Trap 3 forbids.
-    // ⭐ **Routed** to `deferred-work.md` under this story's Task 6, with its trigger.
-    for (const id of ['appeal_reversal_stage', 'appeal_disposition_category', 'appeal_reversal_at']) {
-      expect(PUBLIC_DETAIL_FIELD_IDS).toContain(id);
-      expect(MEMBER_COUNTERPART[id]).toEqual([]);
-    }
-    // ⭐ AND THE GAP IS BOUNDED: it is these ids and ⛔ no others. ⚠ One more appearing with an empty counterpart would mean a later
-    // author widened the gap silently. Story 11b.5a: 3 → 7 — the four memorial ids, owed by row 11b-5c (`2026-10-31-428`).
-    // Story 11b.5c (2026-12-19, `-432` R1 A): 7 → 3 — row 11b-5c closed the four memorial gaps (`MEMBER_MEMORIAL_COUNTERPART`).
-    const declaredGaps = Object.entries(MEMBER_COUNTERPART)
-      .filter(([, keys]) => keys.length === 0)
-      .map(([id]) => id)
-      .sort();
-    expect(declaredGaps).toEqual([
-      'appeal_disposition_category',
-      'appeal_reversal_at',
-      'appeal_reversal_stage',
-    ]);
+  it('⭐ Story 6.39c (AC13; `2026-12-26-656` item 11) — the appeal lineage is on NEITHER surface, and NO gap is declared', () => {
+    // Until 2026-12-26 this pinned three DECLARED GAPS (the public page showed a won appeal's stage, date and reason; members did not). `-656` item 11 answers
+    // 11b.17's F3 the other way round: ⛔ the public sees it either. ⛔ Add the fields to the member side.
+    expect(PUBLIC_DETAIL_FIELD_IDS.filter((id) => /appeal|revers|disposition/.test(id))).toEqual([]);
+    const declaredGaps = Object.entries(MEMBER_COUNTERPART).filter(([, keys]) => keys.length === 0);
+    expect(declaredGaps).toEqual([]);
   });
 
   // ⚠ REWRITTEN 2026-10-31 (Story 11b.5a, Task 7.2): this test pinned the memorial as a RULED DATA-CLASS EXCLUSION (`-411` item 7 —

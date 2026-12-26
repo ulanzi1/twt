@@ -42,7 +42,6 @@ function body(familyMemorial: unknown) {
       confirmedContributionCount: 12,
       amountRaisedInr: 6000,
       fundingOutcome: 'fully_funded',
-      appealReversal: null,
       nomineeBankAccounts: [],
       familyMemorial,
     },

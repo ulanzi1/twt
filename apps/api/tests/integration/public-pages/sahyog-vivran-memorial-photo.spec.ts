@@ -223,7 +223,8 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the memorial photo route (live D
     expect((await t.app.inject({ method: 'GET', url: `${PHOTO(w, token)}?v=2` })).statusCode).toBe(400);
   });
 
-  it('⭐ Trap 19 — the photo route writes ⛔ no appeal-reversal audit line even on a drive with an appeal reversal (the PAGE does)', async () => {
+  // Story 6.39c (AC13; `2026-12-26-656` item 11): the PAGE wrote one until the public appeal block was removed; now neither does.
+  it('⭐ Trap 19 — neither the photo route nor the page writes an appeal-reversal audit line, even on a drive whose claim won an appeal', async () => {
     const png = await sharp({ create: { width: 40, height: 50, channels: 3, background: { r: 1, g: 2, b: 3 } } }).png().toBuffer();
     const { w, token } = await approvedWith({ bytes: png, contentType: 'image/png', filename: 'r.png' });
     await rows(
@@ -236,13 +237,10 @@ describe.skipIf(!hasDatabase)('Story 11b.4a — the memorial photo route (live D
       Number(
         (await rows<{ n: string }>(t, `SELECT count(*)::text AS n FROM audit_log_entries WHERE pariwar_id = $1 AND action = 'public_pages.sahyog_vivran.appeal_reversal_disclosed'`, [w.pariwarId]))[0]!.n,
       );
-    // Non-vacuity: the PAGE request on this drive DOES write one.
     const before = await count();
     expect((await t.app.inject({ method: 'GET', url: PAGE(w, token) })).statusCode).toBe(200);
-    expect(await count()).toBe(before + 1);
-    const mid = await count();
     expect((await t.app.inject({ method: 'GET', url: PHOTO(w, token) })).statusCode).toBe(200);
-    expect(await count()).toBe(mid);
+    expect(await count()).toBe(before);
   });
 
   it('⭐ `-160` cl.4(e) — the Pariwar PUBLICATION KILL SWITCH off ⇒ the photo is the SAME empty 404 as an unknown token (and it was a 200 a moment before)', async () => {

@@ -47,6 +47,8 @@
 //     page **DOES** carry them (`PublicSahyogVivranAppealReversal`, `sahyog-vivran-read.ts`'s
 //     `readAppealReversal`) ⇒ on these three field ids the member surface sits **BELOW** the public
 //     one, which is the ⛔ one axis this whole story exists to invert.
+//   · ⭐ **ANSWERED 2026-12-26** (`2026-12-26-656` item 11, Trustee-ratified; Story 6.39c AC13): ⛔ the fields here, and ⛔ on the public page any more —
+//     an approved claim looks the same whatever way it was approved. The two bullets around this one are kept as the record.
 //   · ⛔⛔ **THIS IS AN OPEN, ROUTED QUESTION — ⛔ NOT a ruled exclusion and ⛔ NOT an oversight.** It is
 //     this story's **F3**, recorded with a live trigger in `deferred-work.md` (*"a Trustee Panel ruling
 //     on whether the appeal lineage is member-visible"*). ⛔ Do ⛔ NOT read the register above as

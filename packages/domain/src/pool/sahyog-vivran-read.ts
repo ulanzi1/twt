@@ -106,7 +106,6 @@ import { classifyCycleOutcome, type CycleFundingOutcome } from '../close-of-cycl
 import type { Db } from '../db.js';
 import type { ClaimId, PariwarId } from '../ids/index.js';
 import { claims } from '../schema/claims.js';
-import { eventsLog } from '../schema/events_log.js';
 import { memberKycProfiles } from '../schema/member_kyc_profiles.js';
 import { pools } from '../schema/pools.js';
 import {
@@ -189,70 +188,9 @@ const PUBLIC_STATUS_BY_POOL_STATE: Record<SahyogVivranVisiblePoolState, SahyogVi
   settled: 'verified',
 };
 
-/**
- * ⭐ THE PUBLISH SIGNAL — Story 6.16's 31st claim event, the *"ONE clean subscription point Epic 11b
- * consumes"*.
- *
- * ⛔⛔ AND THERE IS ⛔ NO CONSUMER, ⛔ NO QUEUE AND ⛔ NO PUBLICATION RECORD — **D12(a)**,
- * `2026-09-02-176`. This is a RENDER-TIME DERIVATION: the read joins the event and the narrative is
- * derived at request time. ⭐ Story 6.16's publish-hook obligation is DISCHARGED BY THIS READ —
- * recorded *"Closed by [edit]"*, ⛔ not *"deferred"* ([[feedback_closure_language_precision]]).
- * ⭐ Ground: this surface holds ⛔ NO publication STATE for a queue to advance, so a queue here would
- * be a consumer with ⛔ no effect — the shape 11b.2a's D6(a) deleted (*"a render arm that never fires
- * is dead code"*).
- *
- * ⚠ THE *"Sahyog Vivran publication queue"* PROSE IN `packages/events/src/registry.ts` AND
- * `packages/domain/src/claim/events.ts` IS NOW **STALE**. ⛔ Routed with a trigger, ⛔ NOT swept in
- * passing ([[project_epic9_confirmed_producer_is_live]]).
- */
-const CLAIM_REVERSED_EVENT_TYPE = 'claim.reversed' as const;
-
-/** The `claim.reversed` payload keys. ⛔ Both are NON-PII by ruling; ⛔ nothing else is read. */
-const REVERSED_AT_STAGE_KEY = 'reversed_at_stage' as const;
-const DISPOSITION_CATEGORY_KEY = 'disposition_category' as const;
-
-/**
- * The BOUNDED disposition tags — value-aligned with `claim/events.ts`'s
- * `appealDispositionCategorySchema` and the `appeal_disposition_category` pgEnum.
- *
- * ⚠⛔ DECLARED LOCALLY RATHER THAN IMPORTED, and the reason is a known footgun, ⛔ not laziness:
- * pulling a VALUE out of `claim/events.ts` from a `pool/` read materializes a module-init cycle
- * that breaks CONSUMING packages at runtime while typecheck, lint and local tests all stay green
- * ([[project_type_only_import_cycle_trap]]). `claim/events.ts` itself declares this list inline for
- * the identical reason (*"to avoid an events.ts → appeal.ts import edge"*).
- * ⭐ THE LOCKSTEP IS A TEST, ⛔ not an import — `tests/pool/sahyog-vivran-read.test.ts` pins this
- * tuple against the claim schema, so the two cannot drift silently.
- *
- * ⛔ AND THE BOUND IS LOAD-BEARING, ⛔ not defensive typing: an unrecognised value means the payload
- * is not what the ruling authorised, and this surface is PUBLIC. A tag that is not on this list
- * drops the WHOLE lineage (see {@link readAppealReversal}) — ⛔ it is never rendered raw, which is
- * how free text would reach a public page through a bounded field.
- */
-export const SAHYOG_VIVRAN_DISPOSITION_CATEGORIES = [
-  'new_evidence_presented',
-  'procedural_correction',
-  'reconsideration_on_merits',
-] as const;
-export type SahyogVivranDispositionCategory =
-  (typeof SAHYOG_VIVRAN_DISPOSITION_CATEGORIES)[number];
-
-/**
- * The non-PII appeal-reversal lineage.
- *
- * ⛔⛔ THIS SHAPE IS A FENCE, ⛔ NOT A CONVENIENCE. `claim.reversed` is the PUBLISH SIGNAL, ⛔ not the
- * decision: the rationale TEXT and the REVIEWER IDENTITY live on the `claim.appeal_stageN_reviewed`
- * decision event's Tier-1 metadata row and are ⛔ NEVER public. ⛔ Do not widen this interface to
- * carry either, under any name — and ⛔ do not add the reviewing actor, the stage's outcome text, or
- * anything read from the decision event.
- */
-export interface SahyogVivranAppealReversal {
-  /** `1` | `2` | `3` — which appeal stage reversed the denial. */
-  readonly reversedAtStage: 1 | 2 | 3;
-  /** The BOUNDED, non-PII disposition tag. ⛔ Never free text, ⛔ never rendered raw. */
-  readonly dispositionCategory: SahyogVivranDispositionCategory;
-  /** The reversal instant — the `claim.reversed` event's own `occurred_at`. */
-  readonly reversedAt: Date;
-}
+// ⭐ Story 6.39c (AC13; `2026-12-26-656` item 11, Trustee-ratified; `-655`) — an approved claim looks the same whatever way it was approved. This read
+// joined the claim's own `claim.reversed` event and returned the appeal's stage, date and reason tag (Story 11b.3, D12(a)); that derivation is REMOVED, for
+// every claim. The event and the appeal rows are unchanged. ⛔ Read a refusal, an appeal, a panel or an exception here again.
 
 /**
  * ONE of the claim's at-most-two nominee bank accounts, **as this PUBLIC surface projects it** —
@@ -438,11 +376,6 @@ export interface SahyogVivranEntry {
    */
   readonly fundingOutcome: CycleFundingOutcome | null;
   /**
-   * ⭐ THE APPEAL LINEAGE, DERIVED AT REQUEST TIME (D12(a)). `null` when the claim was never
-   * reversed — and the surface then renders NOTHING, ⛔ no "not reversed" marker.
-   */
-  readonly appealReversal: SahyogVivranAppealReversal | null;
-  /**
    * ⭐ THE NOMINEE BANK BLOCK — Story 11b.3a (`2026-08-28-160` cl.10, `2026-08-28-165` cl.1/cl.3).
    *
    * ⭐ CIPHERTEXT + ONE MASKING VERDICT. The boundary decrypts and projects; ⛔ this module does
@@ -475,7 +408,7 @@ export interface ReadSahyogVivranOptions {
  * `domain-accessor-invariants` gate clamps every DYNAMIC limit, and there is none here: this read is
  * single-row by its unique key ([[project_domain_limit_clamp_and_savepoint_retry]]).
  *
- * ⚠ ONE `now` FEEDS EVERY TIME-BOUNDED FRAGMENT, including the appeal read below. A second clock
+ * ⚠ ONE `now` FEEDS EVERY TIME-BOUNDED FRAGMENT,  A second clock
  * would let a confirmation land between the two queries so the page and its lineage described
  * different instants.
  *
@@ -694,84 +627,12 @@ export async function readPublicSahyogVivran(
             // `amountRaisedInr` above and this operand provably one figure (Story 11b.3b, AC3b).
             deliveredTotal,
           }),
-    appealReversal: await readAppealReversal(db, pariwarId, row.claimCaseId, now),
     // ⭐ STORY 11b.3a, ⭐⛔ NARROWED BY 11b.11. ⚠ It no longer takes `now`, `driveMaskingFrom` or the
     // drive's internal state: all three existed ⛔ ONLY to decide masking, and this surface no longer
     // makes that decision (`2026-09-04-190` cl.1/cl.4). ⛔ The machinery is RETAINED — see the file
     // header — and ⛔ passing these arguments to a call that discards them would be a live-looking
     // control with a dead output, which is exactly what D1(b) forbids.
     nomineeBank: await readNomineeBank(db, pariwarId, row.claimCaseId),
-  };
-}
-
-/**
- * ⭐ THE RENDER-TIME DERIVATION OF THE *"Reversed by appeal"* LINEAGE (D12(a), AC5, Task 5).
- *
- * ⛔ NOT a consumer, ⛔ not a queue, ⛔ not a publication record — this joins the claim's own
- * `claim.reversed` event at REQUEST TIME. ⭐ It is what DISCHARGES Story 6.16's publish-hook
- * obligation.
- *
- * ⚠ A SEPARATE, SINGLE-ROW QUERY rather than a fourth correlated fragment, and that is a real choice
- * with a real bound: this surface renders exactly ONE drive, so there is ⛔ no N+1 to open — the
- * D7(a) door the index had to shut does not exist here. ⭐ If a future story ever renders MANY
- * drives through this module, this must become a lateral aggregate BEFORE it is called in a loop.
- *
- * ⚠ THE LATEST reversal by `event_version` — a claim CAN be reversed, re-denied and reversed again
- * (a reversed claim re-enters approval), and the lineage the page tells is the one that BROUGHT IT
- * HERE. ⛔ `event_version` (per-stream monotonic), ⛔ never `occurred_at`, which is wall-clock and
- * ⛔ not the append order.
- *
- * ⛔ AND IT DOES NOT UNFREEZE ANYTHING. `claim.reversed` is deliberately ABSENT from
- * `member/overlay.ts`'s `ACCOUNT_UNFREEZE_EVENT_TYPES` — a reversed claim re-enters approval, so the
- * freeze persists to `settled` / `denied_no_appeal` ([[project_claim_overlay_unfreeze_seam]]).
- * ⛔ Do not add it there to "make the lineage consistent": this module only READS.
- *
- * ⚠ A malformed payload yields `null` — ⛔ never a partially-rendered lineage. The stage is
- * validated against the literal set rather than coerced: an out-of-range value is an upstream defect
- * and rendering *"reversed at stage 7"* would be worse than rendering nothing.
- */
-async function readAppealReversal(
-  db: Db,
-  pariwarId: PariwarId,
-  claimCaseId: string,
-  now: Date,
-): Promise<SahyogVivranAppealReversal | null> {
-  const rows = await db
-    .select({
-      occurredAt: eventsLog.occurredAt,
-      reversedAtStage: sql<string | null>`${eventsLog.payload} ->> ${REVERSED_AT_STAGE_KEY}`,
-      dispositionCategory: sql<string | null>`${eventsLog.payload} ->> ${DISPOSITION_CATEGORY_KEY}`,
-    })
-    .from(eventsLog)
-    .where(
-      and(
-        eq(eventsLog.pariwarId, pariwarId),
-        // The claim's own stream (`stream_id` == `claim_case_id`).
-        eq(eventsLog.streamId, claimCaseId),
-        eq(eventsLog.eventType, CLAIM_REVERSED_EVENT_TYPE),
-        sql`${eventsLog.occurredAt} <= ${now}`,
-      ),
-    )
-    .orderBy(sql`${eventsLog.eventVersion} DESC`)
-    .limit(1);
-
-  const row = rows[0];
-  if (row === undefined) return null;
-
-  // ⛔ BOTH FIELDS VALIDATED AGAINST THEIR LITERAL SETS, ⛔ never coerced. An out-of-range stage or an
-  // unrecognised tag means the payload is not what the ruling authorised — and rendering *"reversed at
-  // stage 7"*, or echoing an unknown string onto a PUBLIC page, is worse than rendering nothing.
-  // ⚠ A partial lineage is ⛔ not an option: the whole block is dropped, so the page shows no reversal
-  // rather than half of one.
-  const stage = Number(row.reversedAtStage);
-  if (stage !== 1 && stage !== 2 && stage !== 3) return null;
-  const category = SAHYOG_VIVRAN_DISPOSITION_CATEGORIES.find((c) => c === row.dispositionCategory);
-  if (category === undefined) return null;
-
-  return {
-    reversedAtStage: stage,
-    dispositionCategory: category,
-    reversedAt: row.occurredAt,
   };
 }
 

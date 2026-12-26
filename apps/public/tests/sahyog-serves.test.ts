@@ -72,7 +72,6 @@ const vivranDrive = (driveStatus: string) => ({
   district: 'Lucknow',
   confirmedContributionCount: 137,
   fundingOutcome: driveStatus === 'live' ? null : 'fully_funded',
-  appealReversal: null,
   nomineeBankAccounts: [{ accountRank: 1, accountHolderName: 'A Holder' }],
   // ⭐ Story 11b.4a — the wire now carries the family memorial (`null` here: the ordinary state).
   familyMemorial: null,

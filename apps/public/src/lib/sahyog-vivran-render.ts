@@ -118,16 +118,6 @@ export interface SahyogVivranLabels {
   readonly outcomeFullyFunded: string;
   readonly outcomeUnderFunded: string;
   readonly outcomePartial: string;
-  /** The AC5 appeal-lineage block. */
-  readonly appealTitle: string;
-  readonly appealLineage: string;
-  /** The `<dt>` term for the stage `<dd>` — ⛔ distinct from `appealTitle`, the section heading. */
-  readonly labelAppealStage: string;
-  readonly appealStage: (stage: number) => string;
-  readonly appealReversedOn: string;
-  readonly dispositionNewEvidence: string;
-  readonly dispositionProceduralCorrection: string;
-  readonly dispositionReconsideration: string;
   /** `{{count}} confirmed` — the count already interpolated by `t()`. */
   readonly contributionsCount: (count: number) => string;
   /**
@@ -326,34 +316,6 @@ function statusLabel(
 }
 
 /**
- * The BOUNDED disposition tag → its localised label.
- *
- * ⛔⛔ THE TAG IS TRANSLATED, ⛔ NEVER ECHOED. Echoing the wire token would put an internal
- * vocabulary word on a public page, and — worse — would be the mechanism by which an unbounded
- * string could ever reach one. ⭐ Both the domain read and the fetch client already refuse an
- * unrecognised tag; this exhaustive switch is the third place it cannot pass.
- */
-function dispositionLabel(
-  category: NonNullable<
-    PublicSahyogVivranResponse['drive']['appealReversal']
-  >['dispositionCategory'],
-  labels: SahyogVivranLabels,
-): string {
-  switch (category) {
-    case 'new_evidence_presented':
-      return labels.dispositionNewEvidence;
-    case 'procedural_correction':
-      return labels.dispositionProceduralCorrection;
-    case 'reconsideration_on_merits':
-      return labels.dispositionReconsideration;
-    default: {
-      const _never: never = category;
-      throw new Error(`[sahyog-vivran-render] unhandled disposition category: ${String(_never)}`);
-    }
-  }
-}
-
-/**
  * ⭐ MAP ONE WIRE ACCOUNT ONTO ITS RENDER ROW — Story 11b.3a (AC2, AC4, AC7),
  * ⭐⛔ **REDUCED TO ONE FIELD BY STORY 11b.11.**
  *
@@ -411,7 +373,6 @@ export function buildSahyogVivranView(
   labels: SahyogVivranLabels,
 ): SahyogVivranView {
   const drive = response.drive;
-  const reversal = drive.appealReversal;
   // ⭐ Story 11b.3b (Task 3) — the contributor PAGE and the SET SIZE, read from the envelope beside
   // the drive. ⚠⛔ `total` is ⛔ NOT `items.length`: it is the SET SIZE across all pages. ⭐ Since
   // `2026-09-16-219` cl.1 a withheld name keeps its row (`{ name: null }`), so what is fewer than
@@ -428,7 +389,6 @@ export function buildSahyogVivranView(
       // and ⛔ do not re-file it; a rename is a tidy-up story across four render files and six test
       // files, ⛔ never a silent edit.
       isCollecting: drive.driveStatus === 'live',
-      wasReversedByAppeal: reversal !== null,
       poolLetterCode: drive.poolLetterCode,
       poolCanonicalIdentifier: drive.poolCanonicalIdentifier,
       driveStatus: statusLabel(drive.driveStatus, labels),
@@ -473,10 +433,6 @@ export function buildSahyogVivranView(
       contributors: contributors.map((c) => ({ contributorName: c.name })),
       contributorTotal: labels.contributorTotal(total),
       closeOfCycleFraming: framingFor(drive.fundingOutcome, labels),
-      appealReversalStage: reversal === null ? null : labels.appealStage(reversal.reversedAtStage),
-      appealDispositionCategory:
-        reversal === null ? null : dispositionLabel(reversal.dispositionCategory, labels),
-      appealReversalAt: reversal === null ? null : formatClosedAt(reversal.reversedAt),
       // ⭐ Story 11b.3a. ⛔ The order is the substrate's (`#1` then `#2`) — ⛔ never a preference,
       // and ⛔ never re-sorted here: the two are EQUAL payment destinations (Story 9.9).
       nomineeAccounts: drive.nomineeBankAccounts.map((a) => nomineeAccountRow(a)),
@@ -528,7 +484,6 @@ export function buildSahyogVivranOutageView(): SahyogVivranView {
     model: {
       apiUnavailable: true,
       isCollecting: false,
-      wasReversedByAppeal: false,
       // ⛔ NOTHING IS INVENTED — every field is null or empty, because nothing is known. ⚠ That now
       // includes the drive code: the URL carries an opaque ADDRESS, ⛔ not an identifier, so there is
       // no identifier to echo and printing the address here would be a fabricated drive fact.
@@ -549,9 +504,6 @@ export function buildSahyogVivranOutageView(): SahyogVivranView {
       contributors: [],
       contributorTotal: '',
       closeOfCycleFraming: null,
-      appealReversalStage: null,
-      appealDispositionCategory: null,
-      appealReversalAt: null,
       // ⛔ EMPTY, and ⛔ never a fabricated account: nothing is known on this arm. ⭐ The CLASSIFIED
       // FIELD SET is unaffected — the per-row ids come from a representative shape, so an outage
       // page declares the SAME set a rendered one does (`surface-fields.ts`).

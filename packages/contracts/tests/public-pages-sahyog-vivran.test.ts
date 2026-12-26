@@ -29,7 +29,6 @@ const ENTRY = {
   confirmedContributionCount: 137,
   amountRaisedInr: 137000,
   fundingOutcome: 'fully_funded' as const,
-  appealReversal: null,
   // ⭐ Story 11b.3a. ⚠ `[]` in the BASE fixture on purpose — a claim whose bank details were never
   // collected is the 6.8 AC3 absence signal and must parse, and the two arms get their own cases.
   nomineeBankAccounts: [],
@@ -65,7 +64,7 @@ const SECOND_ACCOUNT = {
 };
 
 describe('PublicSahyogVivranEntry — the happy path', () => {
-  it('accepts a settled drive with no appeal reversal', () => {
+  it('accepts a settled drive', () => {
     expect(PublicSahyogVivranEntry.safeParse(ENTRY).success).toBe(true);
   });
 
@@ -81,16 +80,10 @@ describe('PublicSahyogVivranEntry — the happy path', () => {
     expect(parsed.success).toBe(true);
   });
 
-  it('accepts a full appeal-reversal lineage', () => {
-    const parsed = PublicSahyogVivranEntry.safeParse({
-      ...ENTRY,
-      appealReversal: {
-        reversedAtStage: 2,
-        dispositionCategory: 'procedural_correction',
-        reversedAt: '2026-08-20T05:00:00.000Z',
-      },
-    });
-    expect(parsed.success).toBe(true);
+  it('⛔ ⭐ Story 6.39c (AC13; `2026-12-26-656` item 11) — the shape refuses an `appealReversal` key, a value AND `null`', () => {
+    for (const appealReversal of [null, { reversedAtStage: 2, dispositionCategory: 'procedural_correction', reversedAt: '2026-08-20T05:00:00.000Z' }]) {
+      expect(PublicSahyogVivranEntry.safeParse({ ...ENTRY, appealReversal }).success).toBe(false);
+    }
   });
 });
 
@@ -219,50 +212,6 @@ describe('the bounded unions are BOUNDED', () => {
         PublicSahyogVivranEntry.safeParse({ ...ENTRY, driveStatus: rejected }).success,
         `'${rejected}' is ⛔ not a ruled public word and must be REJECTED`,
       ).toBe(false);
-    }
-  });
-
-  it('⛔ rejects an out-of-range appeal stage', () => {
-    for (const stage of [0, 4, 7, '2']) {
-      const parsed = PublicSahyogVivranEntry.safeParse({
-        ...ENTRY,
-        appealReversal: {
-          reversedAtStage: stage,
-          dispositionCategory: 'procedural_correction',
-          reversedAt: '2026-08-20T05:00:00.000Z',
-        },
-      });
-      expect(parsed.success).toBe(false);
-    }
-  });
-
-  it('⛔⛔ rejects FREE TEXT in the disposition slot — the one that matters most', () => {
-    // ⚠ The disposition tag is the ONLY thing about an appeal's substance that may ever be public.
-    // The rationale TEXT and the REVIEWER IDENTITY live on the decision event's Tier-1 metadata row.
-    // An unbounded string here is precisely how free text would reach a public page.
-    const parsed = PublicSahyogVivranEntry.safeParse({
-      ...ENTRY,
-      appealReversal: {
-        reversedAtStage: 2,
-        dispositionCategory: 'the verifier admitted he had misread the ration card',
-        reversedAt: '2026-08-20T05:00:00.000Z',
-      },
-    });
-    expect(parsed.success).toBe(false);
-  });
-
-  it('⛔ rejects a rationale or reviewer field added beside the lineage', () => {
-    for (const key of ['rationale', 'reviewerName', 'reviewerId', 'decisionNote']) {
-      const parsed = PublicSahyogVivranEntry.safeParse({
-        ...ENTRY,
-        appealReversal: {
-          reversedAtStage: 2,
-          dispositionCategory: 'procedural_correction',
-          reversedAt: '2026-08-20T05:00:00.000Z',
-          [key]: 'x',
-        },
-      });
-      expect(parsed.success).toBe(false);
     }
   });
 

@@ -530,8 +530,6 @@ export interface SahyogVivranRenderModel {
    * ⛔ never an estimate, ⛔ never a projection, ⛔ never an "X% confirmed so far" frame.
    */
   readonly isCollecting: boolean;
-  /** ⚠ TRUE when the claim reached this drive BY APPEAL — selects the AC5 lineage block. */
-  readonly wasReversedByAppeal: boolean;
   /**
    * The drive's letter code — ⛔ NEVER the Pariwar's curated registry name. `resolveCuratedPoolName`
    * re-derives the curated name via `reserveNames`, which RESERVES rows: a write path an
@@ -611,12 +609,6 @@ export interface SahyogVivranRenderModel {
    * ⛔ Contains NO target, percentage or shortfall, by construction.
    */
   readonly closeOfCycleFraming: string | null;
-  /** `1` | `2` | `3` as display copy. `null` when the claim was never reversed. */
-  readonly appealReversalStage: string | null;
-  /** The bounded NON-PII disposition tag, already localised. ⛔ Never rationale, ⛔ never a person. */
-  readonly appealDispositionCategory: string | null;
-  /** The reversal instant, already formatted. `null` when there was no reversal. */
-  readonly appealReversalAt: string | null;
   /**
    * ⭐ THE NOMINEE BANK ACCOUNTS — Story 11b.3a. At most TWO, ordered `#1` then `#2`, and that is an
    * ORDER, ⛔ not a ranking: they are EQUAL payment destinations.
@@ -732,7 +724,6 @@ export interface SahyogVivranNomineeAccountRow {
 export const SAHYOG_VIVRAN_FIELD_IDS: FieldIdMapping<SahyogVivranRenderModel> = {
   apiUnavailable: null,
   isCollecting: null,
-  wasReversedByAppeal: null,
   // ⭐ Story 11b.3b (Task 2 unit 2) — FIRST, mirroring `SAHYOG_DRIVE_ROW_FIELD_IDS` above: on both
   // surfaces the deceased member is the SUBJECT, ⛔ not one fact among many.
   deceasedMemberName: 'deceased_member_name',
@@ -744,9 +735,6 @@ export const SAHYOG_VIVRAN_FIELD_IDS: FieldIdMapping<SahyogVivranRenderModel> = 
   confirmedContributionCount: 'confirmed_contribution_count',
   amountRaisedInr: 'amount_raised_inr',
   closeOfCycleFraming: 'close_of_cycle_framing',
-  appealReversalStage: 'appeal_reversal_stage',
-  appealDispositionCategory: 'appeal_disposition_category',
-  appealReversalAt: 'appeal_reversal_at',
   nomineeAccounts: null,
   // ⛔ Container keys with ⛔ no tier of their own — the classified field is the ROW's name, and the
   // total is a COUNT of a set, ⛔ never a person. ⚠ `contributorTotal` is deliberately UNCLASSIFIED:

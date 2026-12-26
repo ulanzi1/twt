@@ -284,9 +284,7 @@ function isSahyogVivranResponse(body: unknown): body is PublicSahyogVivranRespon
     return false;
   }
 
-  // ⭐ STORY 11b.3a — THE NOMINEE BANK ACCOUNTS. ⚠ Checked BEFORE the appeal block's early `return
-  // true`: putting it after would leave the whole array unvalidated on every drive that was never
-  // reversed, which is most of them (the vacuous-leg shape, in a validator).
+  // ⭐ STORY 11b.3a — THE NOMINEE BANK ACCOUNTS, on every drive.
   if (!isNomineeBankAccounts(r['nomineeBankAccounts'])) return false;
 
   // ⭐⭐ STORY 11b.3b — THE SIX FIELDS THIS STORY ADDED TO THE WIRE, CHECKED THE SAME WAY AS EVERY
@@ -344,26 +342,11 @@ function isSahyogVivranResponse(body: unknown): body is PublicSahyogVivranRespon
     }
   }
 
-  // ⭐⭐ STORY 11b.4a — THE FAMILY MEMORIAL, CHECKED EXACTLY and ⚠ BEFORE the appeal block's early `return true` (Trap 5): this
-  // guard does ⛔ not reject unknown keys, so an unvalidated `familyMemorial` would reach the render unchecked on every drive
-  // that was never reversed — most of them.
-  if (!isFamilyMemorial(r['familyMemorial'])) return false;
-
-  const rev = r['appealReversal'];
-  if (rev === null) return true;
-  if (typeof rev !== 'object') return false;
-  const a = rev as Record<string, unknown>;
-  if (a['reversedAtStage'] !== 1 && a['reversedAtStage'] !== 2 && a['reversedAtStage'] !== 3) {
-    return false;
-  }
-  if (
-    a['dispositionCategory'] !== 'new_evidence_presented' &&
-    a['dispositionCategory'] !== 'procedural_correction' &&
-    a['dispositionCategory'] !== 'reconsideration_on_merits'
-  ) {
-    return false;
-  }
-  return typeof a['reversedAt'] === 'string';
+  // ⭐⭐ STORY 11b.4a — THE FAMILY MEMORIAL, CHECKED EXACTLY, on every drive: this guard does ⛔ not reject unknown keys, so an unvalidated
+  // `familyMemorial` would reach the render unchecked.
+  // ⭐ Story 6.39c (AC13; `2026-12-26-656` item 11, Trustee-ratified; `-655`) — the appeal block that followed is removed: the page knows nothing about how a claim
+  // was approved, so an older API's extra key is never read and never rendered.
+  return isFamilyMemorial(r['familyMemorial']);
 }
 
 /**

@@ -5360,7 +5360,7 @@ So that no one person decides alone what every member is asked to pay.
 
 ### Story 7.22: Polls on the Trust's Choices, Approved by a Trustee, with Results Members Can See `[GOVERNANCE / SURFACE]`
 
-> Added 2026-12-26 by BigDev (`2026-12-26-671`). **WAITS for the Panel's rulings** on the poll note (P1 to P4; sent) and its addition (R1 to R3). The criteria are our suggestion and are to be amended to the rulings before the story is written. Extend Story 10.15's polls; do not build a second poll system. Its rule that a poll binds nothing stands unless the Panel says otherwise.
+> Added 2026-12-26 by BigDev (`2026-12-26-671`). **WAITS for the Panel's rulings** on the poll note, version 2 (S1 to S5). The criteria are our suggestion and are to be amended to the rulings before the story is written. Extend Story 10.15's polls; do not build a second poll system. Its rule that a poll binds nothing stands unless the Panel says otherwise.
 
 As a member,
 I want to be asked about the choices the Trust faces, with what each would mean, and to see what others chose,

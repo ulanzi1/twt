@@ -1,6 +1,6 @@
 # Trustee Panel — telling a family the answer, and letting it say why it asks for a review
 
-> **Status: WRITTEN 2026-12-27, ⛔ NOT SENT** (BigDev reads the Hindi first, then sends). Written for rows `6-42-family-is-told-the-outcome-of-its-appeal` and `6-43-family-says-why-it-appeals-and-can-send-a-paper` (`2026-12-27-680` item 5).
+> **Status: WRITTEN 2026-12-27, ⛔ NOT SENT** (BigDev sends). BigDev has read the Hindi of the six new lines (2026-12-27: *"hindi is fine"*). Written for rows `6-42-family-is-told-the-outcome-of-its-appeal` and `6-43-family-says-why-it-appeals-and-can-send-a-paper` (`2026-12-27-680` item 5).
 > ⭐ **Nothing is live.** The system is not in production, and reviews are switched off everywhere until our lawyer clears them.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing.
 

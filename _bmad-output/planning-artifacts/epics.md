@@ -2400,6 +2400,8 @@ membership before I had a fair chance to pay.
 **Acceptance Criteria (in brief):** the 90 days count from the night the app starts them; a member graced on time keeps today's dates; the end is recorded on the grace event; the nightly run finds every member who owes, first-year members included; paying from either payment screen restores a member in
 grace or lapsed; the status read never says "lapsed" before it is so; a new Home card with the Panel's words; when the fee is optional again, members in grace or lapsed are ordinary members the next night, except one reported dead or removed. ⛔ Here: the check of a lapse at claim time (Story 6.39c).
 
+> ⭐ **2026-12-26 — BUILT and LANDED** on `main` (PR #419, `9b45ca74b..c86fe164b`, fast-forward, 52 commits, SHAs unchanged, `scripts/land.sh 419`; `ci.yml` on the PR tip run `51845942732`, 44/44; `main` run `51877391820` on the landed tip, 44/44). It supersedes "⛔ Built yet" above. ⛔ Merged ≠ live: the first fee-required flip waits on roster Row 59 (g), (h) and row `6-39c`.
+
 ### Story 3.18: A Person Who Left Joining Part-Way Can Get Back to the Step They Stopped At `[SURFACE]`
 
 > ⚠ **Added 2026-12-10** (BigDev, during the 13.4 session: "write it as small story"). Story file

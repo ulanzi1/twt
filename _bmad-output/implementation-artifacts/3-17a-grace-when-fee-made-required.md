@@ -3,7 +3,7 @@ baseline_commit: b340da8be
 ---
 # Story 3.17a: When a Pariwar's fee is made required, every member who owes it gets a full 90 days to pay
 
-Status: review
+Status: done
 
 <!-- v1.0 — created 2026-12-25 by bmad-create-story in worktree `.claude/worktrees/3-17a-grace-fee-required`, branch
 `story/3-17a-grace-when-fee-made-required`, baseline `b340da8be` (= `origin/main`, fetched 2026-12-25). v1.1 — validated 2026-12-25
@@ -214,7 +214,7 @@ A payer left `unprocessed` on their exact reminder day loses that reminder: reco
   - [x] 9.1 Live-DB legs (Testing), AC12's measurements, AC13's reachability spec.
   - [x] 9.2 `pnpm turbo lint typecheck test`, root gates incl. `pnpm microcopy:test`, `openapi` check, capability-bar gate; live suites on a fresh container.
   - [x] 9.3 Emulator pass (Pixel_9, Hindi): `fee_due` in grace and lapsed, and at the last day; the switch flipped while Home is open, then a return to the foreground; pay from each → card gone, status active; a payer past `P + 91 d` right after a flip reads "due", ⛔ "lapsed"; ⛔ card with a death report standing.
-- [ ] **Task 10 — Landing records** — "Closed by" lines, Row 59 / Row 67 (e) dated lines, epics LANDED, row → done, ledger. Merged ≠ live.
+- [x] **Task 10 — Landing records** — "Closed by" lines, Row 59 / Row 67 (e) dated lines, epics LANDED, row → done, ledger. Merged ≠ live.
 
 ### Review Findings
 
@@ -423,7 +423,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code.
 - **3.17 W26** ("the missing invalidation is to be checked"): a failed Confirm still invalidates nothing, but Home now re-reads both statuses when it regains focus, so the stale card lasts one round trip, ⛔ up to an hour.
 - **Code review, 2026-12-25** (`bmad-code-review 3.17a`): see Review Findings. BigDev: "1 A , 2 B" (`-647`), then apply every patch. The row stays `review` until it lands.
 - **Code review round 2, 2026-12-25:** see Review Findings, "Round 2". The row stays `review` until it lands.
-- Task 10 (landing records) stays open until this lands.
+- Task 10 (landing records) stays open until this lands. _2026-12-26: landed; Task 10 done (v2.0)._
 
 ### File List
 
@@ -454,3 +454,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code.
 | 2026-12-25 | v1.16 | `bmad-code-review 3.17a` — 8 findings patched (`-647`: the nightly run also restores on a payment newer than the grace start; the switch description names the `-643` exception; the re-confirm audit; the lift re-reads removal; the payment intro holds through a re-read; `pending-kyc`; two test/alarm gaps), 1 deferred (`3.17a-D3`). Row stays `review`; Task 10 waits for the landing. |
 | 2026-12-25 | v1.17 | `bmad-code-review 3.17a`, round 2 over the whole code diff — 2 decisions resolved (BigDev: "1 B, 2 A, apply all, include D3"), 8 findings patched, `3.17a-D3` fixed, 4 deferred (`3.17a-CR2-W1`…`W4`), 6 dismissed. Just after paying, Home no longer asks again; both status reads are bounded; an older own reference is refused and a repair names the latest payment. Row stays `review`; Task 10 waits for the landing. |
 | 2026-12-26 | v1.18 | REBASED onto `main` `9b45ca74b` (51 commits; backup branch `backup/3-17a-pre-rebase-2026-12-26`). Overlaps in four record files only (`.decision-log.md`, `sprint-status.yaml`, `deferred-work.md`, `friction-budget.md`), both sides kept; `-641`…`-647` and every entry of `main` byte-identical; each commit's changed lines equal to the original's. ⛔ Migration on this branch. **SHA map (cited by the OLD ids in this story, the ledger, the decision log and the Panel notes):** `1552535fa` → `51ac2885b` · `8c7ab08fa` → `ada4022f4` · `2536f55d5` → `6d004ff34` · `e491b9771` → `827c571ff` · `47381af3c` → `78770cdab` · `7b1c4bdd0` → `645919dc9` · `da7c5682c` → `9d8f13070` · `a7e25fd8d` → `fd8871c90` · `f53f413db` → `1e064c951` · `bfa76ae8e` → `c0ce2d107` · `078ed32f4` → `e1f57c202` · `32a960f21` → `075df04f6` · `ce18914dc` → `e178235d2` · `68063080c` → `1f9960db0` · `954cccd74` → `854e04c33`. Checks on the rebased code: typecheck, lint and build green; unit suites green without a database (mobile 4 039, API 1 721, jobs 1 773, admin 3 199, the other packages); the 29 root gates and the other static jobs green; live legs on a fresh `postgres:16.16-alpine` migrated to `0252`: API fee / lifecycle / flags / invite 146, domain member / fee / flags / death report 1 145 (its unit legs included), jobs renewal 39, validity service 299. ⛔ Run locally since the rebase: the FULL integration job and the a11y scan — the PR's CI runs both. Row stays `review`; Task 10 waits for the landing. |
+| 2026-12-26 | v2.0 | **LANDED on `main`** by fast-forward (BigDev: *"land it on main by fast-forward and push the Task 10 landing records then pull main"*): PR #419 MERGED 2026-12-26T01:26:33Z (06:56 IST), PR #419, `9b45ca74b..c86fe164b`, fast-forward, 52 commits, SHAs unchanged, `scripts/land.sh 419`; `ci.yml` on the PR tip run `51845942732`, 44/44; `main` run `51877391820` on the landed tip, 44/44. The live-DB suites and the a11y scan ran there for the first time since the rebase, green. Task 10 done, row review → done: "Closed by" lines in `deferred-work.md`; Row 67 (e) ✅ MET; Row 59 dated line, with `3.17a-CR2-W1`…`W3` added to the items the first flip must not walk past; epics. `3.17a-D1`, `-D2` and `3.17a-CR2-W1`…`W4` stay OPEN. ⛔ Merged ≠ live. Ledger `2026-12-26o`. |

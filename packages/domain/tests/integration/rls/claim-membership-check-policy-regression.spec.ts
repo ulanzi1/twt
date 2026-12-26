@@ -551,4 +551,62 @@ describe.skipIf(!hasDatabase)('Story 6.39b — migration 0224: the joining-wait 
     );
     expect(granted.rows.map((r) => r.column_name)).toEqual(['note_ciphertext', 'superseded_at', 'superseded_reason']);
   });
+
+  it('⭐ Story 6.39c (0257) — the lapse columns: each incoherent row is refused by its OWN CHECK; twt_app 42501 and the OWNER 23000 on an UPDATE of each', async () => {
+    const s = await seedClaimWithReviewAndReceipt();
+    const OUTCOME = 'claim_membership_checks_lapse_outcome_check';
+    const COHERENCE = 'claim_membership_checks_lapse_coherence_check';
+    const legs: [string, string, Partial<schema.ClaimMembershipCheckInsert>][] = [
+      ['an unknown outcome', OUTCOME, { lapseOutcome: 'nearly' as never }],
+      ['a lapse with NO event', COHERENCE, { lapseOutcome: 'lapsed_within_90_days' }],
+      ['an event beside not_lapsed', COHERENCE, { lapseOutcome: 'not_lapsed', graceExpiredEventId: randomUUID() }],
+      ['an event with NO outcome (a CHECK passes on NULL without the COALESCE)', COHERENCE, { graceExpiredEventId: randomUUID() }],
+    ];
+    for (const [label, constraint, over] of legs) {
+      await s.client.query('SAVEPOINT ck');
+      const err = await s.tx
+        .insert(schema.claimMembershipChecks)
+        .values(check(s, over))
+        .then(
+          () => undefined,
+          (e: unknown) => e,
+        );
+      expect(pgCode(err), label).toBe('23514');
+      expect(pgConstraint(err), label).toBe(constraint);
+      await s.client.query('ROLLBACK TO SAVEPOINT ck');
+    }
+    const [c] = await s.tx
+      .insert(schema.claimMembershipChecks)
+      .values(check(s, { lapseOutcome: 'lapsed_over_90_days', graceExpiredEventId: randomUUID() }))
+      .returning();
+    for (const [label, set] of [
+      ['lapse_outcome', { lapseOutcome: 'lapsed_within_90_days' as const }],
+      ['grace_expired_event_id', { graceExpiredEventId: randomUUID() }],
+    ] as const) {
+      await s.client.query('SAVEPOINT g');
+      const err = await s.tx
+        .update(schema.claimMembershipChecks)
+        .set(set)
+        .where(eq(schema.claimMembershipChecks.checkId, c!.checkId))
+        .then(
+          () => undefined,
+          (e: unknown) => e,
+        );
+      expect(pgCode(err), label).toBe('42501');
+      await s.client.query('ROLLBACK TO SAVEPOINT g');
+    }
+    await s.client.query('RESET ROLE');
+    for (const [label, text] of [
+      ['lapse_outcome', `UPDATE ${TABLE} SET lapse_outcome = 'lapsed_within_90_days' WHERE check_id = $1`],
+      ['grace_expired_event_id', `UPDATE ${TABLE} SET grace_expired_event_id = gen_random_uuid() WHERE check_id = $1`],
+    ] as const) {
+      await s.client.query('SAVEPOINT t');
+      const err = await s.client.query(text, [c!.checkId]).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect(pgCode(err), label).toBe('23000');
+      await s.client.query('ROLLBACK TO SAVEPOINT t');
+    }
+  });
 });

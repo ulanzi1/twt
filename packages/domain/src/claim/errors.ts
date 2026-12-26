@@ -963,6 +963,15 @@ export class LapseRecheckPendingError extends Error {
   }
 }
 
+/** ⭐ Story 6.39c (`2026-12-26-665`) — a refusal that would not say whether the membership had lapsed, while the claim's membership check can be recorded and is not
+ *  current: it is recorded first. → 409 `<prefix>.membership_check_needed_to_refuse`. */
+export class RefusalNeedsMembershipCheckError extends Error {
+  public readonly name = 'RefusalNeedsMembershipCheckError';
+  public constructor(public readonly claimCaseId: string) {
+    super(`[lapse-exception] claim ${claimCaseId}: the membership check must be recorded before this refusal`);
+  }
+}
+
 /** ⭐ Story 6.39c (DL9, DL9a; S9) — the family's one appeal is spent, the membership had lapsed within 90 days of the death, and no trustee has decided: nobody
  *  ends the claim for it ahead of them. → 409 `<prefix>.lapse_exception_undecided` (`cycle_freeze.` / `r9_voting.` / `closure.`). */
 export class LapseExceptionUndecidedError extends Error {

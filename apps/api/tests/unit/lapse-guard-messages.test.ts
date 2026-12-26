@@ -26,9 +26,10 @@ describe('Story 6.39c — translateLapseGuard', () => {
     [new claim.LapseReasonAfterAppealError(ID), 'lapse_reason_after_appeal', 'The reason cannot be changed to this one after an appeal.'],
     [new claim.LapseRecheckPendingError(ID), 'lapse_recheck_pending', 'A trustee asked for a new membership check. The District Admin must record it first.'],
     [new claim.LapseExceptionUndecidedError(ID), 'lapse_exception_undecided', 'This family has already used its appeal. A trustee must first decide whether to make an exception.'],
+    [new claim.RefusalNeedsMembershipCheckError(ID), 'membership_check_needed_to_refuse', 'The District Admin must record the membership check before this refusal. It shows whether the membership had lapsed before the death.'],
   ] as const;
 
-  it('each guard is a 409 with its own code and the approved words, under every prefix', () => {
+  it('each guard is a 409 with its own code and its words (approved, but for `-665`’s draft), under every prefix', () => {
     for (const prefix of ['verifier_decision', 'cycle_freeze', 'closure', 'r9_voting'] as const) {
       for (const [err, code, words] of guards) expect(caught(err, prefix)).toEqual([409, `${prefix}.${code}`, words]);
     }

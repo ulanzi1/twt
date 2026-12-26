@@ -22,13 +22,17 @@ import { claimAppeals, type ClaimAppealRow } from '../schema/claim_appeals.js';
 import { claimLapseExceptions, type ClaimLapseExceptionRow, type LapseExceptionDecision } from '../schema/claim_lapse_exceptions.js';
 import { claims } from '../schema/claims.js';
 import type { MembershipCheckLapseOutcome } from '../schema/claim_membership_checks.js';
-import { LapseExceptionUndecidedError, LapseRecheckPendingError } from './errors.js';
+import { LapseExceptionUndecidedError, LapseRecheckPendingError, type MembershipCheckWaitReason, RefusalNeedsMembershipCheckError } from './errors.js';
 import {
+  GENERAL_DENIAL_REASON_CODES,
   type MembershipCheckApprovalState,
   countedLapseDecisionsSql,
   membershipCheckApprovalState,
+  readMembershipCheckFacts,
+  resolveMembershipCheckApprovalState,
 } from './membership-check-approval.js';
-import { readStandingRefusal } from './membership-check-read.js';
+import { readJoiningAct, readJoiningWaitLength, readStandingRefusal } from './membership-check-read.js';
+import { CLAIM_REVIEW_WINDOW_STATES } from './review-window.js';
 
 /** Way 2's states — `TRUSTEE_VOTABLE_STATES` (a unit test pins them equal; importing it would close a cycle). See the header. */
 export const LAPSE_AFTER_APPEAL_STATES = ['verifier_approved', 'reversed', 'state_trustee_freeze'] as const;
@@ -99,6 +103,59 @@ export async function isLapseRecheckPending(db: Db, pariwarId: PariwarId, claimC
 /** S17 — the final vote may not refuse a claim for the lapse while the check is one a trustee sent back. @throws LapseRecheckPendingError */
 export async function assertNoLapseRecheckPending(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<void> {
   if (await isLapseRecheckPending(db, pariwarId, claimCaseId)) throw new LapseRecheckPendingError(claimCaseId);
+}
+
+// ── "Has the claim a current check at all?" (`2026-12-26-665`) ─────────────────────────────────────────────────────────────────────────
+
+/** The gate's answers that leave the lapse unsaid: it gives each of them ahead of `lapsed_before_death`. */
+const NO_CURRENT_CHECK_ANSWERS: readonly MembershipCheckWaitReason[] = ['not_checked', 'stale', 'bank_date_recorded', 'wait_not_checked', 'lapse_not_checked'];
+
+/**
+ * ⭐ `-665` item 2 — can the District Admin record a check on this claim NOW? The claim is in the check's window, its certificate review is accepted, and the
+ * member's joining act and joining wait can be read. ONE definition for everything that WAITS for a new check (this rule and the two holds of
+ * `assertLapseDecidedBeforeRefusal`): where the answer is no, nothing waits, so ⛔ claim is left with no way to end.
+ */
+async function canRecordMembershipCheck(
+  db: Db,
+  pariwarId: PariwarId,
+  claim: { readonly deceasedMemberId: MemberId; readonly currentState: string },
+  currentAcceptedReviewId: string | null,
+): Promise<boolean> {
+  if (!(CLAIM_REVIEW_WINDOW_STATES as readonly string[]).includes(claim.currentState) || currentAcceptedReviewId === null) return false;
+  const act = await readJoiningAct(db, pariwarId, claim.deceasedMemberId);
+  return act !== null && (await readJoiningWaitLength(db, pariwarId, claim.deceasedMemberId, act.eventVersion)) !== null;
+}
+
+/**
+ * ⭐ `-665` — a refusal that does not say whether the membership had lapsed waits for the membership check, wherever one can be recorded. Without this a lapsed
+ * claim refused that way reaches the ordinary ladder: DL6's and DL7 (b)'s test reads the gate, and ⛔ check can be recorded once the claim is `denied`. Called
+ * for the R9 panel's "no"; the general reasons come through the function below.
+ *
+ * @throws RefusalNeedsMembershipCheckError (→ 409 `<prefix>.membership_check_needed_to_refuse`)
+ */
+export async function assertMembershipCheckedBeforeRefusal(
+  db: Db,
+  pariwarId: PariwarId,
+  claim: { readonly claimCaseId: ClaimId; readonly deceasedMemberId: MemberId; readonly currentState: string },
+): Promise<void> {
+  const facts = await readMembershipCheckFacts(db, pariwarId, claim.claimCaseId, claim.deceasedMemberId);
+  const gate = resolveMembershipCheckApprovalState(facts);
+  if (gate.passed || !NO_CURRENT_CHECK_ANSWERS.includes(gate.reason)) return;
+  if (await canRecordMembershipCheck(db, pariwarId, claim, facts.currentAcceptedReviewId)) throw new RefusalNeedsMembershipCheckError(claim.claimCaseId);
+}
+
+/**
+ * ⭐ `-665` — the same, for a denial with a general reason (`other`, `standing_not_met`): the District Admin's, the final vote and an escalation's. A specific
+ * reason is ⛔ held. ⛔ The Super Admin's closure refusal. ⛔ A REVISED reason: a revision is made only on a `denied` claim, where ⛔ check can be recorded.
+ */
+export async function assertMembershipCheckedBeforeGeneralRefusal(
+  db: Db,
+  pariwarId: PariwarId,
+  claim: { readonly claimCaseId: ClaimId; readonly deceasedMemberId: MemberId; readonly currentState: string },
+  denial: { readonly outcome: string; readonly reasonCode: string | null },
+): Promise<void> {
+  if (denial.outcome !== 'denied' || !(GENERAL_DENIAL_REASON_CODES as readonly (string | null)[]).includes(denial.reasonCode)) return;
+  await assertMembershipCheckedBeforeRefusal(db, pariwarId, claim);
 }
 
 // ── "Does a trustee decide this appeal?" (DL7) ───────────────────────────────────────────────────────────────────────────────────────────
@@ -229,9 +286,14 @@ async function isLapseUndecidedAfterAppeal(
 
 /**
  * ⭐ DL9 / DL9a — with the family's appeal spent, nobody ends the claim for a lapse ahead of the trustee. Called BEFORE any write by the final vote (for the
- * reason `lapsed_before_death`), the R9 panel's "no" and the Super Admin's closure refusal with a general reason. A no-op outside DL9's condition.
+ * reason `lapsed_before_death`), the R9 panel's "no" and the Super Admin's closure refusal with a general reason. A no-op unless the appeal was won and the
+ * claim is in way 2's states. Then it holds:
+ *   · while the live check is one a trustee sent back (DL8a; AC8, the R9 and closure refusals *"wait in the same way"*), whatever it said;
+ *   · while it says lapsed within 90 days with ⛔ decision, and the gate says lapsed: a trustee decides first;
+ *   · while it says so but is ⛔ current (a new certificate review, a bank date): a new check is recorded first — a stale check settles nothing.
+ * ⚠ The two that wait for a NEW check hold only where one can be recorded (`-665` item 2): a claim R9 has routed could otherwise be ⛔ approved and ⛔ refused.
  *
- * @throws LapseExceptionUndecidedError (→ 409 `<prefix>.lapse_exception_undecided`)
+ * @throws LapseRecheckPendingError / LapseExceptionUndecidedError / RefusalNeedsMembershipCheckError (→ 409)
  */
 export async function assertLapseDecidedBeforeRefusal(
   db: Db,
@@ -244,14 +306,21 @@ export async function assertLapseDecidedBeforeRefusal(
     .from(claimAppeals)
     .where(and(eq(claimAppeals.pariwarId, pariwarId), eq(claimAppeals.claimCaseId, claim.claimCaseId)))
     .limit(1);
-  if (!appeal) return;
+  if (appeal?.status !== 'reversed') return;
+  const facts = await readMembershipCheckFacts(db, pariwarId, claim.claimCaseId, claim.deceasedMemberId);
+  if (await isLapseRecheckPending(db, pariwarId, claim.claimCaseId)) {
+    if (await canRecordMembershipCheck(db, pariwarId, claim, facts.currentAcceptedReviewId)) throw new LapseRecheckPendingError(claim.claimCaseId);
+    return;
+  }
   const liveCheck = await readLapseLiveCheck(db, pariwarId, claim.claimCaseId);
-  const counted =
-    liveCheck?.graceExpiredEventId != null
-      ? await readCountedLapseDecision(db, pariwarId, claim.deceasedMemberId, liveCheck.graceExpiredEventId)
-      : null;
-  if (await isLapseUndecidedAfterAppeal(db, pariwarId, claim, { appeal, liveCheck, counted })) {
-    throw new LapseExceptionUndecidedError(claim.claimCaseId);
+  // Over 90 days no exception is possible (limit 4), so there is nothing to wait for.
+  if (liveCheck?.lapseOutcome !== 'lapsed_within_90_days' || liveCheck.graceExpiredEventId === null) return;
+  if ((await readCountedLapseDecision(db, pariwarId, claim.deceasedMemberId, liveCheck.graceExpiredEventId)) !== null) return;
+  const gate = resolveMembershipCheckApprovalState(facts);
+  if (gate.passed) return;
+  if (gate.reason === 'lapsed_before_death') throw new LapseExceptionUndecidedError(claim.claimCaseId);
+  if (NO_CURRENT_CHECK_ANSWERS.includes(gate.reason) && (await canRecordMembershipCheck(db, pariwarId, claim, facts.currentAcceptedReviewId))) {
+    throw new RefusalNeedsMembershipCheckError(claim.claimCaseId);
   }
 }
 

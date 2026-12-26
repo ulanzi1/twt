@@ -22,9 +22,9 @@ const kekRef = { resourceName: 'fake:lapse-exception-kek' };
 describe.skipIf(!hasDatabase)('Story 6.39c — the claimant, and the erasure', { timeout: 30000 }, () => {
   setupLiveDb();
 
-  async function world() {
+  async function world(inPariwar?: ReturnType<typeof toPariwarId>) {
     const { client, tx } = getTx();
-    const pid = toPariwarId(randomUUID());
+    const pid = inPariwar ?? toPariwarId(randomUUID());
     await enterAppScope(client, pid);
     const mid = randomUUID();
     await seedNomineeDeclaration(tx, pid, mid);
@@ -107,8 +107,8 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the claimant, and the erasure', {
   });
 
   it('⭐ AC11 — an erasure, as twt_app: the words → sentinel, the code → `erased`, a NULL stays NULL; the decision, its date and who made it stay; another member’s row is ⛔ touched', async () => {
-    const seed = async () => {
-      const w = await world();
+    const seed = async (inPariwar?: ReturnType<typeof toPariwarId>) => {
+      const w = await world(inPariwar);
       const checkId = await seedMembershipCheck(w.tx, {
         pariwarId: w.pid, claimCaseId: w.cid, deceasedMemberId: w.mid, reviewId: await seedAcceptedDeathCertificate(w.client, { pariwarId: w.pid, claimCaseId: w.cid }),
         lapseOutcome: 'lapsed_within_90_days', graceExpiredEventId: randomUUID(),
@@ -122,7 +122,8 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the claimant, and the erasure', {
     };
     const rows = (w: W) => w.tx.select().from(schema.claimLapseExceptions).where(eq(schema.claimLapseExceptions.claimCaseId, w.cid)).orderBy(schema.claimLapseExceptions.decision);
     const other = await seed();
-    const w = await seed();
+    // The SAME Pariwar: in another, row-level security alone would hide the row and the member filter would never be tested.
+    const w = await seed(other.pid);
     const before = await rows(w);
     await anonymizeMember(w.tx, { kms, kekRef }, { memberId: toMemberId(w.mid), pariwarId: w.pid });
     const after = await rows(w);

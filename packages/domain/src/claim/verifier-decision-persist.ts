@@ -61,6 +61,7 @@ import {
   assertWithinJoiningWaitShown,
   membershipCheckApprovalState,
 } from './membership-check-approval.js';
+import { assertMembershipCheckedBeforeGeneralRefusal } from './lapse-exception-read.js';
 import { assertClaimApprovable } from './nominee-name-check.js';
 import { projectClaimState } from './project.js';
 import {
@@ -402,6 +403,7 @@ export async function adjudicateClaim(
     await assertLapsedBeforeDeathShown(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId);
   }
   await assertGeneralReasonHidesNoLapse(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId, input);
+  await assertMembershipCheckedBeforeGeneralRefusal(db, input.pariwarId, claimRow, input);
 
   // (a) Enter review in the write path when still gathering signals (D-C) — approve/deny ONLY.
   if (claimRow.currentState === 'verification_in_progress') {

@@ -211,8 +211,16 @@ export async function decideLapseException(client: pg.PoolClient, input: DecideL
   // (3) The replay.
   const existing = await readById(db, input.pariwarId, input.exceptionId);
   if (existing) {
-    if (!sameId(existing.claimCaseId, input.claimCaseId) || existing.decision !== input.decision || !isSameActorId(existing.decidedByActorId, input.actorId)) {
-      throw refuse('id_conflict', 'that id was used for another decision or by another trustee');
+    // ⭐ The SAME request: every field that can be compared without decrypting (the two texts cannot — each encryption differs).
+    if (
+      !sameId(existing.claimCaseId, input.claimCaseId) ||
+      existing.decision !== input.decision ||
+      !isSameActorId(existing.decidedByActorId, input.actorId) ||
+      !sameId(existing.membershipCheckId, input.membershipCheckId) ||
+      existing.reasonCode !== input.reasonCode ||
+      existing.familyContact !== input.familyContact
+    ) {
+      throw refuse('id_conflict', 'that id was used for a different decision, or by another trustee');
     }
     return {
       exceptionId: existing.exceptionId,

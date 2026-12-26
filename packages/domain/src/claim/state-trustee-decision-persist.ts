@@ -96,7 +96,7 @@ import {
   assertLapsedBeforeDeathShown,
   assertWithinJoiningWaitShown,
 } from './membership-check-approval.js';
-import { assertLapseDecidedBeforeRefusal, assertNoLapseRecheckPending } from './lapse-exception-read.js';
+import { assertLapseDecidedBeforeRefusal, assertMembershipCheckedBeforeGeneralRefusal, assertNoLapseRecheckPending } from './lapse-exception-read.js';
 import { COMMIT_BATCH_CAP, getLiveReturnRow, recheckCommitCandidate } from './commit-recheck.js';
 import { getActiveDisasterWindow } from '../disaster-window/active.js';
 import { computeDisasterBudget, disasterPriorityOrderBy, orderClaimsForDisasterBudget } from '../disaster-window/budget.js';
@@ -607,6 +607,7 @@ export async function voteOnFrozenClaim(
     await assertLapseDecidedBeforeRefusal(db, input.pariwarId, claimRow);
   }
   await assertGeneralReasonHidesNoLapse(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId, input);
+  await assertMembershipCheckedBeforeGeneralRefusal(db, input.pariwarId, claimRow, input);
 
   // Story 6.18 (AC11) — a LIVE return blocks the vote until the claim is RESUBMITTED, and when it is,
   // THE SAME TRANSACTION supersedes the return row and proceeds.
@@ -1181,6 +1182,7 @@ export async function resolveEscalation(
 
   // ⭐ Story 6.39c (DL6; S15) — a general reason may not stand in for a lapse: approve the escalation, then refuse in the final vote with its own reason.
   await assertGeneralReasonHidesNoLapse(db, input.pariwarId, input.claimCaseId, claimRow.deceasedMemberId, input);
+  await assertMembershipCheckedBeforeGeneralRefusal(db, input.pariwarId, claimRow, input);
 
   // ⭐ Story 6.23b EA3 (`-277` Q2 C; Trap 1) — THE ONE RULE at an escalation's APPROVAL, BEFORE the supersession below
   // (⛔ nothing written before a refusal). ⛔ The approval GATE does not run here (`-226` cl.7 — the gate's own doc-block; its ONE

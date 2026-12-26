@@ -251,6 +251,22 @@ describe.skipIf(!hasDatabase)('Story 6.39a — the bank date at the domain', { t
   });
 
   describe('the writer\'s other refusals and the IST bounds (code review 2026-11-27)', () => {
+    it('⭐ Story 6.39c — the lapse it is handed: a `member.grace_expired` of THIS member, named exactly with a lapse', async () => {
+      const ctx = await claimAt('verifier_review', 'before_death');
+      const graceExpired = async (streamId: string, eventVersion: number) =>
+        (await ctx.tx.insert(schema.eventsLog).values({ streamId, eventType: 'member.grace_expired', eventVersion, payload: {}, pariwarId: ctx.pid }).returning({ id: schema.eventsLog.eventId }))[0]!.id as string;
+      const own = await graceExpired(ctx.mid, 10);
+      const another = await graceExpired(randomUUID(), 1);
+      const joiningEvent = (await ctx.client.query<{ id: string }>(`SELECT event_id AS id FROM events_log WHERE stream_id = $1 AND event_type = 'member.vyawastha_shulk_paid'`, [ctx.mid])).rows[0]!.id;
+      const lapsed = (graceExpiredEventId: string | null) => ({ lapse: { outcome: 'lapsed_within_90_days' as const, graceExpiredEventId } });
+      await refusedWritesNothing(ctx, 'l1', 'stale', () => check(ctx, lapsed(another)));
+      await refusedWritesNothing(ctx, 'l2', 'stale', () => check(ctx, lapsed(joiningEvent)));
+      await refusedWritesNothing(ctx, 'l3', 'invalid_outcome', () => check(ctx, lapsed(null)));
+      const before = await refusedWritesNothing(ctx, 'l4', 'invalid_outcome', () => check(ctx, { lapse: { outcome: 'not_lapsed', graceExpiredEventId: own } }));
+      await check(ctx, lapsed(own));
+      await expectCheckRecorded(ctx, before);
+    });
+
     it('`no_fee_receipt` — the joining payment cannot be identified (⛔ `pending-fee → lock-in` event), ⛔ row', async () => {
       const ctx = await claimAt('verifier_review', 'after_death', { joiningEvent: false });
       await expect(bank(ctx)).rejects.toSatisfy(refusedBank('no_fee_receipt'));

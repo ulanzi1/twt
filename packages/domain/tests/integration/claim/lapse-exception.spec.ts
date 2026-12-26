@@ -21,6 +21,7 @@ import {
   LapseReasonRequiredError,
   LapseRecheckPendingError,
   LapsedBeforeDeathNotShownError,
+  RefusalNeedsMembershipCheckError,
   TRUSTEE_VOTABLE_STATES,
   adjudicateClaim,
   castR9Vote,
@@ -69,9 +70,12 @@ import {
   enterAppScope,
   seedAcceptedDeathCertificate,
   seedClauseVersion,
+  seedEvent,
+  seedLockInEntered,
   seedMembershipCheck,
   seedNomineeDeclaration,
   seedNomineeNameCheck,
+  seedRejectedDeathCertificate,
   seedRoleGrant,
 } from '../_helpers.js';
 import { SA, returnedClaim, tenAmIst } from './_correction-closure-fixture.js';
@@ -130,7 +134,7 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
     return ctx;
   }
   /** Record a NEW raw check (even with the same outcome); returns its id. */
-  async function check(ctx: Ctx, lapse: Lapse, lapseEvent = ctx.lapse): Promise<string> {
+  async function check(ctx: Ctx, lapse: Lapse, lapseEvent = ctx.lapse, identityOutcome?: 'not_confirmed'): Promise<string> {
     await ctx.client.query(`UPDATE claim_membership_checks SET superseded_at = now(), superseded_reason = 're_checked' WHERE claim_case_id = $1 AND superseded_at IS NULL`, [ctx.cid]);
     return seedMembershipCheck(ctx.tx, {
       pariwarId: ctx.pid,
@@ -139,6 +143,7 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
       reviewId: await seedAcceptedDeathCertificate(ctx.client, { pariwarId: ctx.pid, claimCaseId: ctx.cid }),
       lapseOutcome: lapse,
       graceExpiredEventId: lapseEvent,
+      ...(identityOutcome === undefined ? {} : { identityOutcome }),
     });
   }
 
@@ -192,10 +197,12 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
     await c.client.query('ROLLBACK TO SAVEPOINT r');
   }
   const refused = (reason: LapseExceptionRefusal) => (e: unknown) => e instanceof LapseExceptionRefusedError && e.reason === reason;
+  let savepoints = 0;
   async function undone<T>(c: Ctx, fn: () => Promise<T>): Promise<T> {
-    await c.client.query('SAVEPOINT u');
+    const name = `u${(savepoints += 1)}`; // its own name: an inner one must not shadow an outer one
+    await c.client.query(`SAVEPOINT ${name}`);
     const r = await fn();
-    await c.client.query('ROLLBACK TO SAVEPOINT u');
+    await c.client.query(`ROLLBACK TO SAVEPOINT ${name}`);
     return r;
   }
 
@@ -215,6 +222,20 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
     await check(c, lapse);
     return c;
   }
+
+  /** The member's joining record and its lock-in: without them ⛔ check can be recorded, and nothing waits for one. */
+  async function joined(c: Ctx): Promise<void> {
+    await seedEvent(c.tx, c.pid, {
+      streamId: c.mid, eventType: 'member.joining_submitted', eventVersion: 1,
+      payload: { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' },
+    });
+    await seedLockInEntered(c.tx, c.pid, c.mid, { lengthDays: 15 });
+  }
+  /** As the claim stands before the District Admin has recorded any check. */
+  const unchecked = (c: Ctx) => c.client.query(`UPDATE claim_membership_checks SET superseded_at = now(), superseded_reason = 're_checked' WHERE claim_case_id = $1 AND superseded_at IS NULL`, [c.cid]);
+  /** A re-review of the certificate: the live check is now stale. */
+  const reReviewed = (c: Ctx) => seedAcceptedDeathCertificate(c.client, { pariwarId: c.pid, claimCaseId: c.cid, registerCheck: 'could_not_check' });
+  const rejectCertificate = (c: Ctx) => seedRejectedDeathCertificate(c.client, { pariwarId: c.pid, claimCaseId: c.cid });
 
   // ── AC4 — staff can end it, and only with its own reason ─────────────────────────────────────────────────────────────────────────────
   describe('AC4 — the deny reason', () => {
@@ -300,6 +321,8 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
       const other = await claimWith('lapsed_within_90_days', { at }); // lapsed too, but refused for its own reason
       await deny(other, 'concealment_flag_uphold');
       await appeal(other);
+      // The list is oldest first: put the two left-out rows ahead of the one shown (in one transaction all three share `now()`).
+      for (const c of lapsed) await at.tx.update(schema.claimAppeals).set({ updatedAt: new Date('2020-01-01T00:00:00.000Z') }).where(eq(schema.claimAppeals.claimCaseId, c.cid));
       const ids = async (limit?: number) => (await listOpenAppealCasesForPariwar(at.tx, at.pid, limit === undefined ? {} : { limit })).map((r) => r.claimCaseId);
       const all = await ids();
       expect(all).toContain(other.cid);
@@ -457,6 +480,9 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
       expect(await gate(c)).toEqual({ passed: true });
       await check(c, 'lapsed_within_90_days', randomUUID());
       expect(await gate(c), 'another lapse').toEqual({ passed: false, reason: 'lapsed_before_death' });
+      // The exception passes the lapse half and nothing else: the identity half still holds.
+      await check(c, 'lapsed_within_90_days', c.lapse, 'not_confirmed');
+      expect(await gate(c)).toEqual({ passed: false, reason: 'identity_not_confirmed' });
     });
   });
 
@@ -535,6 +561,22 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
       await tx.insert(schema.claimAppeals).values({ claimCaseId: c.cid, pariwarId: pid, currentStage: '1', initiatedByActor: FAMILY, status: 'reversed' });
       for (const reason of ['other', 'standing_not_met']) await refuses(c, () => superAdmin(reason), LapseExceptionUndecidedError);
       expect((await undone(c, () => superAdmin('documents_insufficient'))).chain?.claimState).toBe('denied');
+      // A stale check, and then one a trustee sent back, hold it too — ⛔ only where a new check can be recorded.
+      await undone(c, async () => {
+        await reReviewed(c);
+        expect((await undone(c, () => superAdmin('other'))).chain?.claimState, 'no joining record: nothing can be recorded').toBe('denied');
+        await joined(c);
+        await refuses(c, () => superAdmin('other'), RefusalNeedsMembershipCheckError);
+      });
+      await undone(c, async () => {
+        await joined(c);
+        await c.tx.insert(schema.claimLapseExceptions).values({
+          exceptionId: claimLapseExceptionId(randomUUID()), claimCaseId: c.cid, pariwarId: pid, deceasedMemberId: toMemberId(c.mid),
+          membershipCheckId: (await liveCheckId(c)) as never, graceExpiredEventId: c.lapse as never, decision: 'check_again',
+          exceptionReasonsCiphertext: 'enc:v1:reasons', notInvolvedConfirmed: true, decidedByActorId: T1, decidedByDisplay: 'Trustee One',
+        });
+        await refuses(c, () => superAdmin('other'), LapseRecheckPendingError);
+      });
       await decide(c, 'refused');
       expect((await superAdmin('other')).chain?.claimState).toBe('denied');
     });
@@ -717,7 +759,134 @@ describe.skipIf(!hasDatabase)('Story 6.39c — a lapsed membership and the trust
         expect([(await events(c)).length, (await rows(c)).length]).toEqual([n, 1]);
         await refuses(c, () => decide(c, decision === 'refused' ? 'check_again' : 'refused', { exceptionId }), refused('id_conflict'));
         await refuses(c, () => decide(c, decision, { exceptionId, actorId: T2 }), refused('id_conflict'));
+        // A resubmitted form with a changed field is ⛔ the same request (the two texts cannot be compared: each encryption differs).
+        await refuses(c, () => decide(c, decision, { exceptionId, membershipCheckId: randomUUID() }), refused('id_conflict'));
+        if (decision === 'allowed') await refuses(c, () => decide(c, decision, { exceptionId, membershipCheckId, reasonCode: 'payment_failed' }), refused('id_conflict'));
+        if (decision === 'refused') await refuses(c, () => decide(c, decision, { exceptionId, membershipCheckId, familyContact: 'could_not_reach' }), refused('id_conflict'));
       }
+    });
+  });
+
+  // ── `2026-12-26-665` — a refusal that does not name the lapse waits for the check ─────────────────────────────────────────────────────
+  describe('`-665` — no general refusal and no R9 "no" while the check can be recorded and is not current', () => {
+    it('the District Admin and the final vote: a general reason waits, with no check and with a stale one; a specific one passes; after the check it passes', async () => {
+      const at = await office();
+      const c = await claimWith('not_lapsed', { at });
+      await joined(c);
+      await unchecked(c);
+      await refuses(c, () => deny(c, 'other'), RefusalNeedsMembershipCheckError);
+      expect((await undone(c, () => deny(c, 'concealment_flag_uphold'))).claimState).toBe('denied');
+      await check(c, 'not_lapsed');
+      await undone(c, () => deny(c, 'other'));
+      await reReviewed(c);
+      await refuses(c, () => deny(c, 'other'), RefusalNeedsMembershipCheckError);
+
+      const v = await claimWith('not_lapsed', { at, state: 'verifier_approved' });
+      await joined(v);
+      await unchecked(v);
+      for (const reason of ['other', 'standing_not_met']) await refuses(v, () => vote(v, reason), RefusalNeedsMembershipCheckError);
+      await check(v, 'not_lapsed');
+      expect((await vote(v, 'other')).claimState).toBe('denied');
+    });
+
+    it('an escalation’s general denial waits the same way', async () => {
+      const at = await office();
+      const e = await claimWith('not_lapsed', { at });
+      await joined(e);
+      await escalateClaim(e.client, { claimCaseId: e.cid, pariwarId: e.pid, outcome: 'escalated', reasonCode: 'r9_routed_to_voting', actorId: DA, actor: 'operator', ...by });
+      await unchecked(e);
+      await refuses(e, () => resolveEscalation(e.client, { claimCaseId: e.cid, pariwarId: e.pid, outcome: 'denied', reasonCode: 'other', actorId: PA, actor: 'trustee', ...by }), RefusalNeedsMembershipCheckError);
+    });
+
+    it('the R9 "no" waits; once the check says lapsed it goes ahead and the appeal is a trustee’s', async () => {
+      const at = await office();
+      const c = await claimWith('not_lapsed', { at, state: 'verifier_approved' });
+      await joined(c);
+      await r9Panel(c);
+      await unchecked(c);
+      await refuses(c, () => finalize(c), RefusalNeedsMembershipCheckError);
+      await check(c, 'lapsed_within_90_days');
+      await finalize(c);
+      await appeal(c);
+      await refuses(c, () => stage1(c), AppealTrusteeDecidesError);
+    });
+
+    it('where ⛔ check can be recorded the refusal goes through: no joining record; no lock-in record; a certificate not accepted; past the final vote', async () => {
+      const at = await office();
+      const noAct = await claimWith('not_lapsed', { at });
+      await unchecked(noAct);
+      expect((await deny(noAct, 'other')).claimState).toBe('denied');
+      const noWait = await claimWith('not_lapsed', { at });
+      await seedEvent(noWait.tx, noWait.pid, {
+        streamId: noWait.mid, eventType: 'member.joining_submitted', eventVersion: 1,
+        payload: { from_state: 'pending-fee', to_state: 'lock-in', trigger: 'joining_submitted', actor: 'member' },
+      });
+      await unchecked(noWait);
+      expect((await deny(noWait, 'other')).claimState).toBe('denied');
+      const noCert = await claimWith('not_lapsed', { at });
+      await joined(noCert);
+      await unchecked(noCert);
+      await rejectCertificate(noCert);
+      expect((await deny(noCert, 'other')).claimState).toBe('denied');
+      // `state_trustee_approved` is outside the check's window: R9 may still say "no" there, with no current check.
+      const passed = await claimWith('not_lapsed', { at, state: 'verifier_approved' });
+      await joined(passed);
+      await vote(passed);
+      expect(await state(passed)).toBe('state_trustee_approved');
+      await r9Panel(passed);
+      await unchecked(passed);
+      await finalize(passed);
+      expect(await state(passed)).toBe('denied');
+    });
+  });
+
+  describe('DL9a — what holds the refusals with a spent appeal, besides an undecided lapse', () => {
+    it('a check a trustee sent back holds R9’s "no", over 90 days as within, until a new one is recorded (AC8)', async () => {
+      const at = await office();
+      for (const lapse of ['lapsed_over_90_days', 'lapsed_within_90_days'] as const) {
+        const c = await appealed(lapse, { at });
+        await joined(c);
+        await decide(c, 'check_again');
+        await r9Panel(c);
+        await refuses(c, () => finalize(c), LapseRecheckPendingError);
+        await check(c, lapse);
+        if (lapse === 'lapsed_within_90_days') await refuses(c, () => finalize(c), LapseExceptionUndecidedError);
+        else {
+          await finalize(c);
+          expect(await state(c)).toBe('denied');
+        }
+      }
+    });
+
+    it('a STALE check: the final vote’s general reason and R9’s "no" wait for a new one; a specific reason does not', async () => {
+      const at = await office();
+      const c = await spent('lapsed_within_90_days', { at });
+      await joined(c);
+      await reReviewed(c);
+      expect(await gate(c)).toEqual({ passed: false, reason: 'stale' });
+      await refuses(c, () => vote(c, 'other'), RefusalNeedsMembershipCheckError);
+      expect((await undone(c, () => vote(c, 'documents_insufficient'))).claimState).toBe('denied');
+      await r9Panel(c);
+      await refuses(c, () => finalize(c), RefusalNeedsMembershipCheckError);
+      await check(c, 'lapsed_within_90_days');
+      await refuses(c, () => finalize(c), LapseExceptionUndecidedError);
+    });
+
+    it('⭐ with the certificate REJECTED no check can be recorded, so R9’s "no" goes ahead: a routed claim is ⛔ left with no way to end', async () => {
+      const at = await office();
+      const stale = await spent('lapsed_within_90_days', { at });
+      await joined(stale);
+      await r9Panel(stale);
+      await rejectCertificate(stale);
+      await finalize(stale);
+      expect(await state(stale)).toBe('denied');
+      const sentBack = await appealed('lapsed_within_90_days', { at });
+      await joined(sentBack);
+      await decide(sentBack, 'check_again');
+      await r9Panel(sentBack);
+      await rejectCertificate(sentBack);
+      await finalize(sentBack);
+      expect(await state(sentBack)).toBe('denied');
     });
   });
 

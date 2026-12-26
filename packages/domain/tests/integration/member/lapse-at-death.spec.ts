@@ -191,6 +191,15 @@ describe.skipIf(!hasDatabase)('Story 6.39c — the lapse, judged on the day of d
     }
   });
 
+  it('⭐ a member who NEVER paid (joined by Submit) lapses like anyone; `pending-valid` is not a lapse', async () => {
+    const submitted: readonly Ev[] = joining.map((e) => (e[0] === 'member.vyawastha_shulk_paid' ? (['member.joining_submitted', e[1]] as const) : e));
+    const neverPaid = await member([...submitted, graceAt(ist(-100)), lapsedAt(ist(-10))], []);
+    expect(await read(neverPaid)).toMatchObject({ kind: 'lapsed', daysFromLapseToDeath: 10 });
+    const pendingValid = await member(joining.slice(0, 4));
+    await seedEvent(getTx().tx, PARIWAR_A, { streamId: pendingValid, eventType: 'member.lock_in_expired', payload: { kyc_verified: false }, eventVersion: 5, occurredAt: ist(-700) });
+    expect(await read(pendingValid)).toEqual({ kind: 'not_lapsed' });
+  });
+
   it('withdrawn or anonymized at that moment ⇒ unreadable', async () => {
     expect(await read(await member([...joining, ['member.withdrawal_completed', ist(-5)]]))).toEqual({ kind: 'unreadable' });
     expect(await read(await member([...joining, ['member.rtbf_anonymized', ist(-5)]]))).toEqual({ kind: 'unreadable' });

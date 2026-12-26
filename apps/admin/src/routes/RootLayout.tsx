@@ -7,6 +7,7 @@
 import { fraudInvestigationEn } from '../modules/claim-verification/i18n-en.js';
 import { nomineeFindingEn } from '../modules/nominee-finding/i18n-en.js';
 import { fraudRegisterEn } from '../modules/fraud-register/i18n-en.js';
+import { lapseExceptionsEn } from '../modules/lapse-exceptions/i18n-en.js';
 import { identityCheckEn } from '../modules/identity-checks/i18n-en.js';
 import { Link, Outlet, useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -144,6 +145,13 @@ function TopBar(): ReactElement {
           {pariwarId && (
             <Link to="/p/$pariwarId/fraud-register" params={{ pariwarId }} className="text-sm underline" data-testid="nav-fraud-register">
               {fraudRegisterEn.nav}
+            </Link>
+          )}
+          {/* Story 6.39c (AC10) — the trustees' cases about lapsed memberships. UNGATED inside a Pariwar context (its key is a Pariwar grant): the
+              server's 403 is the gate and the page says who can open it. */}
+          {pariwarId && (
+            <Link to="/p/$pariwarId/lapse-exceptions" params={{ pariwarId }} className="text-sm underline" data-testid="nav-lapse-exceptions">
+              {lapseExceptionsEn.nav}
             </Link>
           )}
           {/* Story 3.13 (DL13) — the identity-check queue (FR-2's trustee-action queue): every member whose typed-in identity

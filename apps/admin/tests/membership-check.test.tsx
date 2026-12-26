@@ -51,7 +51,7 @@ const { VerifierConsoleRoute, decisionErrorMessage, membershipCheckLoadErrorMess
 const { MembershipCheckControl, membershipCheckGateWords } = await import('../src/modules/claim-verification/MembershipCheckControl.js');
 const { ReasonCodeDropdown, verifierConsoleEn } = await import('../src/modules/claim-verification/index.js');
 const { ApiError } = await import('../src/api/client.js');
-const { diedWithinJoiningWaitNotShownMessage, feePaidAfterDeathNotShownMessage, membershipCheckErrorMessage, membershipCheckRequiredMessage } = await import(
+const { diedWithinJoiningWaitNotShownMessage, feePaidAfterDeathNotShownMessage, lapseGuardMessage, membershipCheckErrorMessage, membershipCheckRequiredMessage } = await import(
   '../src/modules/claim-verification/nominee-errors.js'
 );
 const { closureErrorText } = await import('../src/modules/correction-closure/errors.js');
@@ -143,6 +143,13 @@ const preview = (over: Partial<MembershipCheckPreviewResponse> = {}): Membership
   joining_wait_last_day: '2026-04-15',
   joining_wait_outcome: 'wait_completed',
   wait_blocks_approval: false,
+  // ⭐ Story 6.39c (AC2) — the lapse: read, and there was none, by default.
+  lapse_found: true,
+  lapse_outcome: 'not_lapsed',
+  lapsed_on: null,
+  days_from_lapse_to_death: null,
+  lapse_blocks_approval: false,
+  lapse_exception_allowed_on: null,
   ...over,
 });
 
@@ -282,6 +289,7 @@ describe('<MembershipCheckControl> — what the staff member is shown (DL8, N3)'
           check_id: CHECK,
           fee_outcome: 'same_day',
           joining_wait_outcome: 'within_wait', // Story 6.39b
+          lapse_outcome: 'not_lapsed', // Story 6.39c
           identity_required: true,
           identity_outcome: 'not_confirmed',
           identity_reason: 'name_differs',
@@ -364,6 +372,7 @@ describe('<MembershipCheckControl> — a member who joined WITHOUT paying (Story
           check_id: CHECK,
           fee_outcome,
           joining_wait_outcome: fee_outcome === 'before_death' ? 'wait_completed' : 'within_wait', // Story 6.39b
+          lapse_outcome: 'not_lapsed', // Story 6.39c
           identity_required: true,
           identity_outcome: 'confirmed',
           identity_reason: null,
@@ -615,6 +624,81 @@ describe('<MembershipCheckControl> — the joining wait (Story 6.39b)', () => {
   });
 });
 
+// ── Story 6.39c — the approved words (`2026-12-26-654` item 3), S1–S11, S14, S15, S17, S18 ────────────────────────────────
+const LAPSE = {
+  console: 'The membership check found the membership had lapsed before the death. No drive can open for this claim — deny it with the reason "Membership lapsed before the death".',
+  finalVote: 'The membership check found the membership had lapsed before the death. No drive can open for this claim — refuse it in the final vote with the reason "Membership lapsed before the death".',
+  r9: 'The membership check found the membership had lapsed before the death. No drive can open for this claim.',
+  notChecked: 'This membership check was recorded before lapses were checked — check again.',
+  note: 'The system works this out from the member\'s record. You cannot change the result. Record the check; the claim then cannot be approved, and the first approver or the final voter can refuse it with the reason "Membership lapsed before the death".',
+  unreadable: "The member's record of fees and lapses could not be read. Please tell the Super Admin.",
+  label: 'Membership lapsed before the death',
+  guard: {
+    lapsed_before_death_not_shown: 'This reason can be used only while the membership check shows the membership had lapsed before the death.',
+    lapse_reason_required: 'The membership check shows the membership had lapsed before the death. Use the reason "Membership lapsed before the death".',
+    lapse_reason_required_escalation:
+      'The membership check shows the membership had lapsed before the death. Approve the escalation, then refuse the claim in the final vote with the reason "Membership lapsed before the death".',
+    lapse_reason_after_appeal: 'The reason cannot be changed to this one after an appeal.',
+    lapse_recheck_pending: 'A trustee asked for a new membership check. The District Admin must record it first.',
+    lapse_exception_undecided: 'This family has already used its appeal. A trustee must first decide whether to make an exception.',
+  },
+} as const;
+
+describe('Story 6.39c — the lapse on the check, and its refusals (AC2; S1–S18)', () => {
+  const lapsed = (over: Partial<MembershipCheckPreviewResponse> = {}) =>
+    preview({ lapse_outcome: 'lapsed_within_90_days', lapsed_on: '2026-03-22', days_from_lapse_to_death: 40, lapse_blocks_approval: true, ...over });
+
+  it('S5 — the three result lines; S6 — the note only when the LAPSE is what blocks', () => {
+    const { unmount } = renderControl();
+    expect(screen.getByTestId('membership-check-lapse').textContent).toBe('Membership: not lapsed on the day of death.');
+    expect(screen.queryByTestId('membership-check-lapse-note')).toBeNull();
+    unmount();
+    const many = renderControl({ preview: lapsed() });
+    expect(screen.getByTestId('membership-check-lapse').textContent).toBe('Membership: lapsed on 2026-03-22, 40 days before the death.');
+    expect(screen.getByTestId('membership-check-lapse-note').textContent).toBe(LAPSE.note);
+    expect(screen.getByTestId('membership-check-form')).toBeInTheDocument(); // staff still RECORD it
+    many.unmount();
+    const one = renderControl({ preview: lapsed({ lapsed_on: '2026-04-30', days_from_lapse_to_death: 1 }) });
+    expect(screen.getByTestId('membership-check-lapse').textContent).toBe('Membership: lapsed on 2026-04-30, the day before the death.');
+    one.unmount();
+    renderControl({ preview: lapsed({ fee_outcome: 'after_death', fee_blocks_approval: true, lapse_blocks_approval: false }) });
+    expect(screen.queryByTestId('membership-check-lapse-note')).toBeNull();
+  });
+
+  it('S11 — a trustee\'s exception says so, and the note goes', () => {
+    renderControl({ preview: lapsed({ lapse_blocks_approval: false, lapse_exception_allowed_on: '2026-06-02' }) });
+    expect(screen.getByTestId('membership-check-lapse-exception').textContent).toBe('A trustee allowed an exception on 2026-06-02. The lapse no longer stops this claim.');
+    expect(screen.queryByTestId('membership-check-lapse-note')).toBeNull();
+  });
+
+  it('S10 — a record that cannot answer: an alert, ⛔ a result line, ⛔ a form', () => {
+    renderControl({ preview: preview({ lapse_found: false, lapse_outcome: null, lapse_blocks_approval: null }) });
+    expect(screen.getByRole('alert').textContent).toBe(LAPSE.unreadable);
+    expect(screen.queryByTestId('membership-check-lapse')).toBeNull();
+    expect(screen.queryByTestId('membership-check-form')).toBeNull();
+    expect(t.refused.lapse_unreadable).toBe(LAPSE.unreadable);
+  });
+
+  it('S7 — the reason is offered for a denial only', () => {
+    const { rerender } = render(<ReasonCodeDropdown outcome="denied" value="" onChange={() => undefined} />);
+    expect(screen.getByTestId('reason-option-lapsed_before_death')).toHaveTextContent(LAPSE.label);
+    for (const outcome of ['approved', 'escalated'] as const) {
+      rerender(<ReasonCodeDropdown outcome={outcome} value="" onChange={() => undefined} />);
+      expect(screen.queryByTestId('reason-option-lapsed_before_death')).toBeNull();
+    }
+  });
+
+  it('S8, S9, S14, S15, S17, S18 — each guard in the approved words on every surface; ⛔ for another status or code', () => {
+    expect(t.lapseGuard).toEqual(LAPSE.guard);
+    for (const [key, words] of Object.entries(LAPSE.guard)) {
+      for (const prefix of ['verifier_decision', 'cycle_freeze', 'r9_voting', 'closure']) expect(lapseGuardMessage(new ApiError(409, `${prefix}.${key}`, 'server')), key).toBe(words);
+      expect(decisionErrorMessage(new ApiError(409, `verifier_decision.${key}`, 'server')), key).toBe(words);
+    }
+    expect(lapseGuardMessage(new ApiError(409, 'cycle_freeze.constructor', 'x'))).toBeUndefined();
+    expect(lapseGuardMessage(new ApiError(500, 'cycle_freeze.lapse_recheck_pending', 'x'))).toBeUndefined();
+  });
+});
+
 describe('<MembershipCheckControl> — when the check cannot be recorded, it says why', () => {
   it('⭐ ⛔ accepted certificate ⇒ DISABLED WITH A LINE: ⛔ disclosure, ⛔ form', () => {
     renderControl({ certificateAccepted: false, open: false, preview: undefined });
@@ -679,11 +763,12 @@ describe('the words of every refusal — ⛔ never a raw code (DL12, G16)', () =
     // ⭐ Story 6.39b (TR9) — `approveBlocked` pinned `toEqual` now, `unavailable` included: a missing reason would read as `not_checked`.
     expect(t.approveBlocked).toEqual({
       not_checked: DL12.notChecked, stale: DL12.stale, identity_not_confirmed: DL12.identity, fee_after_death: DL12.feeConsole, bank_date_recorded: BANK_WAIT,
-      wait_not_checked: DL10.waitNotChecked, within_joining_wait: DL10.withinConsole, unavailable: t.approveBlocked.unavailable,
+      wait_not_checked: DL10.waitNotChecked, within_joining_wait: DL10.withinConsole,
+      lapse_not_checked: LAPSE.notChecked, lapsed_before_death: LAPSE.console, unavailable: t.approveBlocked.unavailable,
     });
     expect(t.approveBlocked.unavailable).toBe('Whether the membership check has passed could not be checked. Reload the page — approval stays unavailable until it can be checked.');
-    expect(t.finalVoteGate).toEqual({ not_checked: DL12.notChecked, stale: DL12.stale, identity_not_confirmed: DL12.identity, fee_after_death: DL12.feeFinalVote, bank_date_recorded: BANK_WAIT, wait_not_checked: DL10.waitNotChecked, within_joining_wait: DL10.withinFinalVote }); // Story 6.39a — kind (v); 6.39b
-    expect(t.r9Gate).toEqual({ not_checked: DL12.notChecked, stale: DL12.stale, identity_not_confirmed: DL12.identity, fee_after_death: DL12.feeR9AndClosure, bank_date_recorded: BANK_WAIT, wait_not_checked: DL10.waitNotChecked, within_joining_wait: DL10.withinR9AndClosure }); // Story 6.39a — kind (v); 6.39b
+    expect(t.finalVoteGate).toEqual({ not_checked: DL12.notChecked, stale: DL12.stale, identity_not_confirmed: DL12.identity, fee_after_death: DL12.feeFinalVote, bank_date_recorded: BANK_WAIT, wait_not_checked: DL10.waitNotChecked, within_joining_wait: DL10.withinFinalVote, lapse_not_checked: LAPSE.notChecked, lapsed_before_death: LAPSE.finalVote }); // Story 6.39a — kind (v); 6.39b; 6.39c
+    expect(t.r9Gate).toEqual({ not_checked: DL12.notChecked, stale: DL12.stale, identity_not_confirmed: DL12.identity, fee_after_death: DL12.feeR9AndClosure, bank_date_recorded: BANK_WAIT, wait_not_checked: DL10.waitNotChecked, within_joining_wait: DL10.withinR9AndClosure, lapse_not_checked: LAPSE.notChecked, lapsed_before_death: LAPSE.r9 }); // Story 6.39a — kind (v); 6.39b; 6.39c
     // ⭐ Story 6.39b — the console's lines, the note, the label, the unreadable line and the guard's words.
     expect(t.joiningWaitOutcome).toEqual({ wait_completed: DL10.completed, within_wait: DL10.within });
     expect(t.joiningWaitNote).toBe(DL10.note);
@@ -732,7 +817,7 @@ describe('the words of every refusal — ⛔ never a raw code (DL12, G16)', () =
     expect(diedWithinJoiningWaitNotShownMessage()).toBe(DL10.notShown);
     // ⛔ None of them is a raw code.
     for (const surface of ['console', 'final_vote', 'r9'] as const) {
-      for (const reason of ['not_checked', 'stale', 'bank_date_recorded', 'fee_after_death', 'wait_not_checked', 'within_joining_wait', 'identity_not_confirmed']) {
+      for (const reason of ['not_checked', 'stale', 'bank_date_recorded', 'fee_after_death', 'wait_not_checked', 'within_joining_wait', 'lapse_not_checked', 'lapsed_before_death', 'identity_not_confirmed']) {
         const words = membershipCheckRequiredMessage(required('x', reason), surface);
         expect(words, `${surface} / ${reason}`).not.toMatch(/membership_check|_required|server message/);
         expect(words.endsWith('.'), `${surface} / ${reason}`).toBe(true);
@@ -747,7 +832,7 @@ describe('the words of every refusal — ⛔ never a raw code (DL12, G16)', () =
   });
 
   it('recording the check: each typed refusal has its instruction; a session or permission failure says so; anything else is the generic line', () => {
-    for (const reason of ['stale', 'concurrent', 'no_fee_receipt', 'certificate_not_accepted', 'certificate_date_unreadable', 'window_closed', 'invalid_outcome', 'not_found', 'joining_wait_unreadable']) {
+    for (const reason of ['stale', 'concurrent', 'no_fee_receipt', 'certificate_not_accepted', 'certificate_date_unreadable', 'window_closed', 'invalid_outcome', 'not_found', 'joining_wait_unreadable', 'lapse_unreadable']) {
       const words = membershipCheckErrorMessage(new ApiError(reason === 'invalid_outcome' ? 400 : reason === 'not_found' ? 404 : 409, `membership_check.${reason}`, 'server'));
       expect(words, reason).toBe(t.refused[reason]);
       expect(words, reason).not.toContain('membership_check.');
@@ -967,6 +1052,7 @@ describe('<VerifierConsoleRoute> — the membership check (DL10, DL12)', () => {
           check_id: CHECK,
           fee_outcome: 'before_death',
           joining_wait_outcome: 'wait_completed', // Story 6.39b
+          lapse_outcome: 'not_lapsed', // Story 6.39c
           identity_required: true,
           identity_outcome: 'not_confirmed',
           identity_reason: 'name_differs',

@@ -86,6 +86,7 @@ export function AppealPage({ pariwarId }: AppealPageProps): ReactElement {
           sla={cse.data.sla}
           suspicionAppealLimit={cse.data.suspicion_appeal_limit}
           conflict={conflict}
+          trusteeDecides={cse.data.trustee_decides}
           busy={busy}
           {...(actionError !== undefined ? { error: actionError } : {})}
           onStage1={(decision, rationale, disposition) => stage1.mutate({ decision, rationale, ...(disposition ? { disposition_category: disposition } : {}) })}

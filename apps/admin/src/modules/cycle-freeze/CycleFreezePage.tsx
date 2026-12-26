@@ -18,6 +18,7 @@ import {
   feePaidAfterDeathNotShownMessage,
   laterApprovalWarningErrorMessage,
   fraudFlagClosureRequiredMessage,
+  lapseGuardMessage,
   membershipCheckRequiredMessage,
   suspicionAppealPendingMessage,
   trusteeDeathCertificateAcceptanceRequiredMessage,
@@ -93,6 +94,9 @@ function errorMessage(error: unknown): string | undefined {
   if (error instanceof ApiError && error.code.endsWith('.died_within_joining_wait_not_shown')) {
     return diedWithinJoiningWaitNotShownMessage();
   }
+  // ⭐ Story 6.39c (S8, S9, S14, S15, S17) — the lapse's guards on the final vote and the escalation.
+  const lapseWords = error instanceof ApiError ? lapseGuardMessage(error) : undefined;
+  if (lapseWords !== undefined) return lapseWords;
   // ⭐ Story 6.24a (RF5) — the FINAL approval waits for another claim's suspicion appeal (⛔ never a refusal).
   if (error instanceof ApiError && error.code.endsWith('.suspicion_appeal_pending')) {
     return suspicionAppealPendingMessage(error);

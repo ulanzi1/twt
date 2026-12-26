@@ -68,6 +68,12 @@ describe('<AppealStageControls> — Stage 1 (AC2/D-A)', () => {
     expect(screen.getByTestId('stage1-conflict')).toBeInTheDocument();
     expect(screen.queryByTestId('stage1-form')).not.toBeInTheDocument();
   });
+
+  it('⭐ Story 6.39c (S13) — an appeal about a lapsed membership shows who decides it INSTEAD of the stage-1 controls', () => {
+    render(<AppealStageControls claimState="appeal_stage_1" journey={null} session={null} tally={null} sla={null} trusteeDecides />);
+    expect(screen.getByTestId('stage1-trustee-decides').textContent).toBe("This person's membership had lapsed before the death. Only a trustee can decide this appeal.");
+    expect(screen.queryByTestId('stage1-form')).not.toBeInTheDocument();
+  });
 });
 
 describe('<AppealStageControls> — Stage 2 (AC3)', () => {

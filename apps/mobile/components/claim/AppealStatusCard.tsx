@@ -44,7 +44,7 @@ export function AppealStatusCard({ status, onFileAppeal, filing, fileError }: Ap
     <YStack gap="$3" testID="appeal-status-card">
       {view.showFileAffordance ? (
         <YStack gap="$2" testID="appeal-file-affordance">
-          {/* Story 6.39 (`-473` Q3 B) — the door's reason, for a refusal for a fee ⛔ paid before the death. */}
+          {/* Story 6.39 (`-473` Q3 B) — the reason the family is told, joined into the line (6.39b: the joining wait; 6.39c: a lapse). */}
           <Paragraph testID="appeal-eligible-line">{t(view.eligibleKey)}</Paragraph>
           <Paragraph size="$2" opacity={0.7}>
             {t('appeal.no_deadline')}

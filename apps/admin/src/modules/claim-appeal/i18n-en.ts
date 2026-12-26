@@ -28,6 +28,8 @@ export const appealEn = {
     note: 'A non-reversal automatically advances the appeal to the Stage-2 State Trustee panel. This is NOT a final denial.',
     conflict:
       'You already adjudicated this claim (as its verifier / State Trustee decider / R9 panel voter). A Stage-1 reviewer must be independent — you cannot review this appeal.',
+    // ⭐ Story 6.39c (S13 — `2026-12-26-654` item 3, approved word for word).
+    trusteeDecides: "This person's membership had lapsed before the death. Only a trustee can decide this appeal.",
   },
   stage2: {
     heading: 'Stage 2 — State Trustee panel',

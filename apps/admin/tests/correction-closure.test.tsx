@@ -106,6 +106,7 @@ const queueItem = (closure: Partial<QueueItem['correction_closure']> = {}): Queu
   // Story 6.23b (EA10) — ⛔ waiting on a late warning reason.
   late_warning_awaiting_reason: false,
   recheck_after_finding: false,
+  lapse_recheck: false,
   late_warning_uncovered_count: 0,
 });
 

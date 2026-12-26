@@ -18,8 +18,9 @@ export interface MemberAppealStatus {
    *  external-remedy disclosure (a display rule — the server's `can_initiate` already says false). */
   closed_no_response: boolean
   /** ⭐ Story 6.39 (`2026-11-21-473` Q3 B) and ⭐ Story 6.39b (`-527` Q3 A) — the reason a family is told: a refusal for a
-   *  fee ⛔ paid before the death, or for a death within the joining wait; `null` for every other refusal. */
-  refusal_reason: 'not_a_member_when_died' | 'not_through_joining_wait' | null
+   *  fee ⛔ paid before the death, or for a death within the joining wait; ⭐ Story 6.39c (`2026-12-26-656` W1 B) — or for a membership that
+   *  had lapsed before the death, over or within 90 days before it; `null` for every other refusal. */
+  refusal_reason: 'not_a_member_when_died' | 'not_through_joining_wait' | 'membership_had_lapsed' | 'membership_had_lapsed_within_90' | null
 }
 
 /** `appeal.eligible` with the door's reason joined in (`-474` item 4: approved word for word, en + hi). */
@@ -27,6 +28,10 @@ export const REFUSED_NOT_MEMBER_KEY = 'appeal.refused_not_member'
 /** ⭐ Story 6.39b — `appeal.eligible` with the joining-wait reason joined in — the Panel's words, ⛔ a number (`2026-12-01-536`
  *  Q1 B). */
 export const REFUSED_WITHIN_WAIT_KEY = 'appeal.refused_within_wait'
+/** ⭐ Story 6.39c — `appeal.eligible` with the lapse joined in; within 90 days the line says a reason they could not control can matter
+ *  (`2026-12-26-656` item 13, approved word for word). */
+export const REFUSED_LAPSED_KEY = 'appeal.refused_lapsed'
+export const REFUSED_LAPSED_WITHIN_90_KEY = 'appeal.refused_lapsed_within_90'
 
 /** What the card should show, as bounded, testable flags + copy keys (resolved via useClaimT in the card). */
 export interface AppealView {
@@ -37,12 +42,17 @@ export interface AppealView {
   showHelplineAppeal: boolean
   /** The affordance's first line: `appeal.eligible`, or — for a refusal whose reason the family is told (`-473` Q3 B) —
    *  `appeal.refused_not_member` INSTEAD of it. */
-  eligibleKey: 'appeal.eligible' | typeof REFUSED_NOT_MEMBER_KEY | typeof REFUSED_WITHIN_WAIT_KEY
+  eligibleKey:
+    | 'appeal.eligible'
+    | typeof REFUSED_NOT_MEMBER_KEY
+    | typeof REFUSED_WITHIN_WAIT_KEY
+    | typeof REFUSED_LAPSED_KEY
+    | typeof REFUSED_LAPSED_WITHIN_90_KEY
   /** Show the in-progress status line + its copy key ('appeal.status_stage1|2|3'). */
   statusKey: string | null
-  /** Show the reversed-outcome message. */
+  /** Show the reversed-outcome message — ⛔ once the claim was refused again or closed since (Story 6.39c). */
   showReversed: boolean
-  /** Show the exhausted (Stage-3 uphold) outcome — the external-remedy disclosure is surfaced with it. */
+  /** Show the exhausted (Stage-3 uphold) outcome, or ⭐ Story 6.39c (`2026-12-26-656` item 14) a claim refused AGAIN after its won appeal — the external-remedy disclosure is surfaced with it. */
   showExhausted: boolean
   /** Show the external-remedy disclosure (always on the exhausted view; never gates anything). */
   showExternalRemedy: boolean
@@ -52,6 +62,8 @@ export interface AppealView {
 function eligibleKeyOf(status: MemberAppealStatus): AppealView['eligibleKey'] {
   if (status.refusal_reason === 'not_a_member_when_died') return REFUSED_NOT_MEMBER_KEY
   if (status.refusal_reason === 'not_through_joining_wait') return REFUSED_WITHIN_WAIT_KEY
+  if (status.refusal_reason === 'membership_had_lapsed') return REFUSED_LAPSED_KEY
+  if (status.refusal_reason === 'membership_had_lapsed_within_90') return REFUSED_LAPSED_WITHIN_90_KEY
   return 'appeal.eligible'
 }
 
@@ -66,13 +78,16 @@ const STAGE_STATUS_KEY: Record<'1' | '2' | '3', string> = {
  * external-remedy disclosure is surfaced with the exhausted outcome (AC7) — never as a gate.
  */
 export function deriveAppealView(status: MemberAppealStatus): AppealView {
-  const showReversed = status.appeal_status === 'reversed'
+  const notClosed = !status.closed_no_response && status.appeal_status !== 'closed'
+  // ⭐ Story 6.39c (AC9; `2026-12-26-656` item 14) — the family WON its one appeal and the claim was then refused again, for any reason: ⛔ "Good news", but the
+  // words of a final no with the outside-remedy line. A claim closed since (for no response, or because the death was already paid) shows neither.
+  const refusedAgain = status.appeal_status === 'reversed' && status.claim_state === 'denied' && notClosed
+  const showReversed = status.appeal_status === 'reversed' && status.claim_state !== 'denied' && status.claim_state !== 'closed' && notClosed
   // A closure is ⛔ an exhausted appeal: the family files again through the helpline (the re-file state), ⛔ appeals.
   // Story 6.24a (RF4) — a claim CLOSED mid-appeal (`appeal_status: 'closed'`) is the SAME "nothing to show" rule,
   // defensively guarded here too (⛔ never trusting `can_initiate` / `appeal_exhausted` alone — the `closed_no_response`
   // precedent).
-  const showExhausted = status.appeal_exhausted && !status.closed_no_response && status.appeal_status !== 'closed'
-  const notClosed = !status.closed_no_response && status.appeal_status !== 'closed'
+  const showExhausted = (status.appeal_exhausted || refusedAgain) && notClosed
   // ⭐ Story 6.40 — the helpline route wins over the button (defensively: the server already sends `can_initiate: false`).
   const showHelplineAppeal = status.appeal_via_helpline === true && notClosed
   return {

@@ -16,6 +16,7 @@ import {
   deathAlreadyFinallyApprovedMessage,
   laterApprovalWarningErrorMessage,
   fraudFlagClosureRequiredMessage,
+  lapseGuardMessage,
   membershipCheckRequiredMessage,
   suspicionAppealPendingMessage,
   trusteeDeathCertificateAcceptanceRequiredMessage,
@@ -54,6 +55,9 @@ function errorMessage(error: unknown): string | undefined {
   if (error instanceof ApiError && error.code.endsWith('.membership_check_required')) {
     return membershipCheckRequiredMessage(error, 'r9');
   }
+  // ⭐ Story 6.39c (S9; DL9a) — the panel's "no" waits while a trustee has yet to decide about the lapse.
+  const lapseWords = error instanceof ApiError ? lapseGuardMessage(error) : undefined;
+  if (lapseWords !== undefined) return lapseWords;
   // ⭐ Story 6.22f (DL4) — the approval waits for the claim's fraud flag (⛔ never a refusal, ⛔ a raw code).
   if (error instanceof ApiError && error.code.endsWith('.fraud_flag_closure_required')) {
     return fraudFlagClosureRequiredMessage(error);

@@ -133,6 +133,18 @@ import { PEER_REQUEST_DEHYDRATE_OPTIONS } from '../../components/peer-request/pe
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 const claimT = (key: string, locale: 'en' | 'hi' = 'en') => realT(key, undefined, { locale, namespace: 'claim' })
 
+// `2026-12-26-656` item 13 — the approved words, over 90 days then within them.
+const LAPSED = {
+  en: [
+    "This claim was not approved: the person's membership had lapsed before they died, because the membership fee was not paid. If you believe that was a mistake, you can ask us to look at it again.",
+    "This claim was not approved: the person's membership had lapsed before they died, because the membership fee was not paid. If you believe that was a mistake, or if something they could not control stopped them from paying, you can ask us to look at it again.",
+  ],
+  hi: [
+    'यह दावा स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।',
+    'यह दावा स्वीकृत नहीं हुआ, क्योंकि सदस्यता शुल्क न देने के कारण मृत्यु से पहले उनकी सदस्यता समाप्त हो चुकी थी। यदि आपको लगता है कि यह भूल थी, या वे किसी ऐसे कारण से शुल्क नहीं दे सके जो उनके वश में नहीं था, तो आप हमसे इसे फिर से देखने के लिए कह सकते हैं।',
+  ],
+} as const
+
 const status = (over: Partial<MemberAppealStatusResponse> = {}): MemberAppealStatusResponse => ({
   claim_case_id: CLAIM,
   claim_state: 'denied',
@@ -204,6 +216,30 @@ describe('AC4 — the card on the claim screen shows the approved words (real `t
       app()
       await waitFor(() => expect(card()).not.toBeNull())
       expect(inCard().getByTestId('appeal-eligible-line').textContent).toBe(claimT('appeal.refused_within_wait', locale))
+    })
+
+    it(`[${locale}] ⭐ Story 6.39c — a lapse shows the approved words, over and within 90 days (\`-656\` item 13)`, async () => {
+      mock.locale = locale
+      for (const [refusal_reason, words] of [['membership_had_lapsed', LAPSED[locale][0]], ['membership_had_lapsed_within_90', LAPSED[locale][1]]] as const) {
+        mock.getAppealStatus.mockResolvedValue(status({ refusal_reason }))
+        app()
+        await waitFor(() => expect(card()).not.toBeNull())
+        expect(inCard().getByTestId('appeal-eligible-line').textContent).toBe(words)
+        expect(inCard().getByTestId('appeal-file-button')).toBeInTheDocument()
+        cleanup()
+        client.clear()
+      }
+    })
+
+    it(`[${locale}] ⭐ Story 6.39c — refused again after a won appeal: the final-no words and the outside remedy, ⛔ "Good news" (\`-656\` item 14)`, async () => {
+      mock.locale = locale
+      mock.getAppealStatus.mockResolvedValue(status({ can_initiate: false, appeal_status: 'reversed', refusal_reason: 'membership_had_lapsed' }))
+      app()
+      await waitFor(() => expect(card()).not.toBeNull())
+      expect(inCard().getByText(claimT('appeal.upheld_final', locale))).toBeInTheDocument()
+      expect(inCard().getByTestId('appeal-external-remedy').textContent).toBe(claimT('appeal.external_remedy', locale))
+      expect(screen.queryByTestId('appeal-reversed')).toBeNull()
+      expect(screen.queryByTestId('appeal-file-button')).toBeNull()
     })
 
     it(`[${locale}] a plain refusal shows appeal.eligible`, async () => {

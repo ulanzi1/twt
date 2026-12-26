@@ -66,7 +66,8 @@ const tw = verifierConsoleEn.approvalWarnings;
  */
 function trusteeReasonCodeLabel(code: string): string {
   // ⭐ Story 6.39b (DL10 item 5) — "Died within the joining wait" likewise (⛔ the raw code).
-  if (code === 'fee_paid_after_death' || code === 'died_within_joining_wait') return verifierConsoleEn.reasonCodes[code];
+  // ⭐ Story 6.39c (S7) — "Membership lapsed before the death" likewise.
+  if (code === 'fee_paid_after_death' || code === 'died_within_joining_wait' || code === 'lapsed_before_death') return verifierConsoleEn.reasonCodes[code];
   return code;
 }
 
@@ -141,7 +142,8 @@ export function PendingCaseCard({
   // (an escalation's denial is ⛔ the final vote — the server refuses the reason there, so it is ⛔ offered).
   // ⭐ Story 6.39b (DL8) — "Died within the joining wait" likewise (the final vote's; ⛔ an escalation's).
   const denyOptions = reasonCodesFor('denied').filter(
-    (code) => (code !== 'fee_paid_after_death' && code !== 'died_within_joining_wait') || bucket === 'ready_to_freeze',
+    // ⭐ Story 6.39c (DL6) — "Membership lapsed before the death" likewise (S15 says the way round on an escalation).
+    (code) => (code !== 'fee_paid_after_death' && code !== 'died_within_joining_wait' && code !== 'lapsed_before_death') || bucket === 'ready_to_freeze',
   );
   const routeOptions = reasonCodesFor('routed_to_r9');
   // Story 6.18 (AC11) — a RETURN takes exactly one code, `other`, because `-227` cl.10 asks for a

@@ -120,7 +120,9 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
     (preview.fee_receipt_found || submitted) &&
     preview.fee_outcome !== null &&
     // ⭐ Story 6.39b (DL7) — ⛔ readable joining wait ⇒ the POST is refused (`joining_wait_unreadable`): ⛔ offered.
-    preview.joining_wait_found !== false;
+    preview.joining_wait_found !== false &&
+    // ⭐ Story 6.39c (AC2) — likewise a record of fees and lapses that cannot answer (`lapse_unreadable`).
+    preview.lapse_found !== false;
   const outcomeWords = submitted ? t.submitOutcome : t.feeOutcome;
 
   async function submit(): Promise<void> {
@@ -261,6 +263,32 @@ export function MembershipCheckControl(props: MembershipCheckControlProps): Reac
               {preview.wait_blocks_approval === true ? (
                 <p className="text-sm" data-testid="membership-check-joining-wait-note">
                   {t.joiningWaitNote}
+                </p>
+              ) : null}
+              {/* ⭐ Story 6.39c (AC2; S5, S6, S10, S11) — the LAPSE, the SYSTEM's answer for the day of death; the note only when the LAPSE is
+                  what holds the claim (the server's `lapse_blocks_approval`); a trustee's standing exception says so. */}
+              {preview.lapse_found === false ? (
+                <p role="alert" data-testid="membership-check-lapse-unreadable">
+                  {t.lapseUnreadable}
+                </p>
+              ) : preview.lapse_outcome !== null ? (
+                <p className="text-sm font-medium" data-testid="membership-check-lapse" data-outcome={preview.lapse_outcome}>
+                  {preview.lapsed_on === null || preview.days_from_lapse_to_death === null
+                    ? t.lapseOutcome.not_lapsed
+                    : fill(preview.days_from_lapse_to_death === 1 ? t.lapseOutcome.lapsed_one_day : t.lapseOutcome.lapsed, {
+                        date: preview.lapsed_on,
+                        days: String(preview.days_from_lapse_to_death),
+                      })}
+                </p>
+              ) : null}
+              {preview.lapse_blocks_approval === true ? (
+                <p className="text-sm" data-testid="membership-check-lapse-note">
+                  {t.lapseNote}
+                </p>
+              ) : null}
+              {preview.lapse_exception_allowed_on !== null ? (
+                <p className="text-sm" data-testid="membership-check-lapse-exception">
+                  {fill(t.lapseExceptionAllowed, { date: preview.lapse_exception_allowed_on })}
                 </p>
               ) : null}
             </section>

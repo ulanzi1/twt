@@ -42,6 +42,7 @@ import { FraudInvestigationsRoute } from './routes/FraudInvestigationsRoute.js';
 import { NomineeWorkRoute } from './routes/NomineeWorkRoute.js';
 import { BankStatementsRoute } from './routes/BankStatementsRoute.js';
 import { FraudRegisterRoute } from './modules/fraud-register/index.js';
+import { LapseExceptionsRoute } from './modules/lapse-exceptions/index.js';
 import { IdentityCheckDetailRoute } from './modules/identity-checks/IdentityCheckDetailPage.js';
 import { IdentityChecksRoute } from './modules/identity-checks/IdentityChecksPage.js';
 import { NomineeCorrectionsRoute } from './routes/NomineeCorrectionsRoute.js';
@@ -489,6 +490,13 @@ const fraudRegisterRoute = createRoute({
   component: FraudRegisterRoute,
 });
 
+// Story 6.39c (AC10) — the trustees' cases about lapsed memberships. The server's 403 is the gate.
+const lapseExceptionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/p/$pariwarId/lapse-exceptions',
+  component: LapseExceptionsRoute,
+});
+
 // Story 3.13 (DL11, DL13) — the identity-check queue (FR-2's trustee-action queue) and one member's identity check.
 const identityChecksRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -643,6 +651,7 @@ const routeTree = rootRoute.addChildren([
   fraudInvestigationsRoute,
   nomineeWorkRoute,
   fraudRegisterRoute,
+  lapseExceptionsRoute,
   identityChecksRoute,
   identityCheckDetailRoute,
   nomineeCorrectionsRoute,

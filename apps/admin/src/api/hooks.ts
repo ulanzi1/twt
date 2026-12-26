@@ -969,6 +969,9 @@ export const successionKey = (pariwarId: string, claimCaseId: string) => ['succe
 // Story 6.22d — the fraud register's read is AUDITED and, in the origin Pariwar, DECRYPTS the steps' reasons: the same on-demand class.
 export const fraudRegisterKey = (pariwarId: string) => ['fraud-register', pariwarId] as const;
 
+// Story 6.39c — a trustee's case shows names, dates and written reasons, and is audited: the same on-demand class.
+export const lapseCaseKey = (pariwarId: string, claimCaseId: string) => ['lapse-case', pariwarId, claimCaseId] as const;
+
 /**
  * ⭐ Story 6.27b (review S2) — the predicate every BROAD invalidation passes, so it can ⛔ never refetch an on-demand,
  * AUDITED read: the neighbours' answers (`claim-peer-answers`), the nominee name check (`nominee-name-check`) and — Story 6.22 —
@@ -986,6 +989,7 @@ const AUDITED_ON_DEMAND_READ_PREFIXES: ReadonlySet<unknown> = new Set([
   fraudRegisterKey('')[0],
   nomineeInvestigationKey('', '')[0],
   successionKey('', '')[0],
+  lapseCaseKey('', '')[0],
 ]);
 export function isNotAnAuditedOnDemandRead(query: Query): boolean {
   return !AUDITED_ON_DEMAND_READ_PREFIXES.has(query.queryKey[0]);
@@ -2912,6 +2916,57 @@ export function useFraudBanAct(pariwarId: string) {
         // A non-ApiError (a network failure) is an unknown outcome: refresh.
       }
       void qc.invalidateQueries({ queryKey: fraudRegisterKey(pariwarId) });
+    },
+  });
+}
+
+// ── Story 6.39c — one trustee decides about a lapsed membership ───────────────────────────────────────────────────
+
+export const lapseCasesKey = (pariwarId: string) => ['lapse-cases', pariwarId] as const;
+
+/** The cases waiting, or decided, a page at a time (a 403 ⇒ the page's own "no access" — never retried). */
+export function useLapseCases(pariwarId: string, list: 'waiting' | 'decided') {
+  return useInfiniteQuery({
+    queryKey: [...lapseCasesKey(pariwarId), list],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => api.getLapseCases(pariwarId, list, pageParam),
+    getNextPageParam: (last) => last.next_cursor,
+    retry: false,
+  });
+}
+
+/** ONE case — an AUDITED read of personal details: ⛔ a window-focus or reconnect refetch, ⛔ a kept copy after it is closed. */
+export function useLapseCase(pariwarId: string, claimCaseId: string) {
+  return useQuery({
+    queryKey: lapseCaseKey(pariwarId, claimCaseId),
+    queryFn: () => api.getLapseCase(pariwarId, claimCaseId),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+    gcTime: 0,
+  });
+}
+
+/** The claimant's number — a MUTATION, so each showing is a person's act and nothing caches it. */
+export function useLapseClaimantNumber(pariwarId: string, claimCaseId: string) {
+  return useMutation({ mutationFn: () => api.getLapseClaimantNumber(pariwarId, claimCaseId), gcTime: 0 });
+}
+
+/**
+ * The decision. The case and both lists are read again on a success, on a refusal that says the page is STALE (409 / 404) and on an UNKNOWN outcome (a 5xx, a
+ * dropped request: it may have been recorded). ⛔ On a step-up hold, a 400 or a 403: they prove nothing, and each case read is audited (the 6.22d rule).
+ */
+export function useDecideLapseException(pariwarId: string, claimCaseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Parameters<typeof api.decideLapseException>[2]) => api.decideLapseException(pariwarId, claimCaseId, body),
+    onSettled: (_data, error) => {
+      if (error instanceof ApiError) {
+        const inputRefusal = error.code === 'lapse_exception.family_not_asked' || error.code === 'admin.display_name_missing';
+        if (inputRefusal || !(error.status === 409 || error.status === 404 || error.status >= 500)) return;
+      }
+      void qc.invalidateQueries({ queryKey: lapseCaseKey(pariwarId, claimCaseId) });
+      void qc.invalidateQueries({ queryKey: lapseCasesKey(pariwarId) });
     },
   });
 }

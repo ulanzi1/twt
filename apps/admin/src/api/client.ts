@@ -420,6 +420,11 @@ import {
   type FraudBanStepRequest,
   FraudBanStepResponse,
   FraudRegisterResponse,
+  LapseClaimantNumberResponse,
+  LapseExceptionCaseResponse,
+  LapseExceptionListResponse,
+  type LapseExceptionRequest,
+  LapseExceptionResponse,
   MembershipCheckPreviewResponse,
   type MembershipCheckRequest,
   MembershipCheckWriteResponse,
@@ -2518,6 +2523,31 @@ export function actOnFraudBan(pariwarId: string, banId: string, act: 'decline' |
     method: 'POST',
     body: JSON.stringify(body),
   });
+}
+
+// ── Story 6.39c — one trustee decides about a lapsed membership ───────────────────────────────────────────────────
+// The lists carry ⛔ name and ⛔ reason; the case is audited and `no-store`; the number and the decision each need their own fresh step-up
+// (`LAPSE_EXCEPTION_CONTACT_STEP_UP_CONTEXT`, `LAPSE_EXCEPTION_STEP_UP_CONTEXT`).
+
+/** GET one page of the cases waiting, or of the cases decided. */
+export function getLapseCases(pariwarId: string, list: 'waiting' | 'decided', cursor: string | null) {
+  const qs = new URLSearchParams({ list, ...(cursor !== null ? { cursor } : {}) });
+  return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/claims/lapse-exceptions?${qs.toString()}`, LapseExceptionListResponse);
+}
+
+/** GET one case — names, both dates and every decision's reasons. Audited. */
+export function getLapseCase(pariwarId: string, claimCaseId: string) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/lapse-exception`, LapseExceptionCaseResponse);
+}
+
+/** GET the claimant's number, behind its step-up. Audited. */
+export function getLapseClaimantNumber(pariwarId: string, claimCaseId: string) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/lapse-exception/number`, LapseClaimantNumberResponse);
+}
+
+/** POST the decision, behind its step-up; `exception_id` is minted once per form, so a retry answers with the first result. */
+export function decideLapseException(pariwarId: string, claimCaseId: string, body: LapseExceptionRequest) {
+  return apiFetch(`${claimBase(pariwarId, claimCaseId)}/lapse-exception`, LapseExceptionResponse, { method: 'POST', body: JSON.stringify(body) });
 }
 
 // ── Story 6.24a RF14 (b) — the helpline appeal screen (`claim.file`) ──────────────────────────────────────────────

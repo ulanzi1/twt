@@ -81,6 +81,8 @@ export const verifierConsoleEn = {
     active: 'Active',
     inactive: 'Not active',
     specialFlags: 'Special flags',
+    // ⭐ Story 6.39c (S12; DL13) — this panel is worked out for TODAY and can mislead on a claim.
+    todayNotDayOfDeath: "This shows the member's standing today, not on the day of death. For a claim, see the membership check.",
   },
   identity: {
     dateOfBirthLabel: 'Date of birth',
@@ -436,6 +438,8 @@ export const verifierConsoleEn = {
     badgeReturned: 'returned by the Pariwar Admin',
     badgeSentBackByCheck: 'you recorded: does not match',
     badgeAccountsMissing: 'bank details not yet given',
+    // ⭐ Story 6.39c (S16; DL8a) — a trustee sent the membership check back.
+    lapseRecheckLine: 'A trustee asked for a new membership check: the dates may be wrong. Open the claim and record the check again.',
     returnedBy: 'Returned by',
     note: 'Their note',
     open: 'Open the claim',
@@ -785,6 +789,8 @@ export const verifierConsoleEn = {
     // ⭐ Story 6.39b (DL10 item 5 — `2026-12-01-535` item 2, approved word for word) — deny only, and only while the membership
     // check found the death within the joining wait. The ONE label map (the cycle-freeze page's `trusteeReasonCodeLabel` reads it).
     died_within_joining_wait: 'Died within the joining wait',
+    // ⭐ Story 6.39c (S7 — `2026-12-26-654` item 3) — deny only, and only while the membership check shows the lapse.
+    lapsed_before_death: 'Membership lapsed before the death',
     r9_routed_to_voting: 'R9 — routed to State-Trustee voting',
     other: 'Other (specify)',
   },
@@ -983,6 +989,10 @@ export const verifierConsoleEn = {
       wait_not_checked: 'This membership check was recorded before the joining wait was checked — check again.',
       within_joining_wait:
         'The membership check found the member died within the joining wait. No drive can open for this claim — deny it with the reason "Died within the joining wait".',
+      // ⭐ Story 6.39c (S4, S1 — `2026-12-26-654` item 3, approved word for word). ⚠ ⛔ compile-enforced, as above.
+      lapse_not_checked: 'This membership check was recorded before lapses were checked — check again.',
+      lapsed_before_death:
+        'The membership check found the membership had lapsed before the death. No drive can open for this claim — deny it with the reason "Membership lapsed before the death".',
       unavailable:
         'Whether the membership check has passed could not be checked. Reload the page — approval stays unavailable until it can be checked.',
     } as Record<string, string>,
@@ -1001,6 +1011,10 @@ export const verifierConsoleEn = {
       wait_not_checked: 'This membership check was recorded before the joining wait was checked — check again.',
       within_joining_wait:
         'The membership check found the member died within the joining wait. No drive can open for this claim — refuse it in the final vote with the reason "Died within the joining wait".',
+      // ⭐ Story 6.39c (S4, S2).
+      lapse_not_checked: 'This membership check was recorded before lapses were checked — check again.',
+      lapsed_before_death:
+        'The membership check found the membership had lapsed before the death. No drive can open for this claim — refuse it in the final vote with the reason "Membership lapsed before the death".',
     } as Record<string, string>,
     // The same 409 on the R9 panel — ⛔ instruction: the R9 denial does not take the reason. DL12.
     r9Gate: {
@@ -1016,6 +1030,9 @@ export const verifierConsoleEn = {
       // ⭐ Story 6.39b (DL10 items 2 and 1c — `-535` item 2, approved word for word). ⛔ Instruction: the R9 denial does not take it.
       wait_not_checked: 'This membership check was recorded before the joining wait was checked — check again.',
       within_joining_wait: 'The membership check found the member died within the joining wait. No drive can open for this claim.',
+      // ⭐ Story 6.39c (S4, S3). ⛔ Instruction: the R9 denial does not take the reason.
+      lapse_not_checked: 'This membership check was recorded before lapses were checked — check again.',
+      lapsed_before_death: 'The membership check found the membership had lapsed before the death. No drive can open for this claim.',
     } as Record<string, string>,
     passed: 'The membership check has passed.',
     // The fee half — the comparison the system made. DL12.
@@ -1069,6 +1086,17 @@ export const verifierConsoleEn = {
     joiningWaitNote:
       'The system compares the two dates. You cannot change the result. Record the check; the claim then cannot be approved, and the first approver or the final voter can refuse it with the reason "Died within the joining wait".',
     joiningWaitUnreadable: "The member's joining wait could not be read. Please tell the Super Admin.",
+    // ⭐ Story 6.39c (S5, S6, S10, S11 — `2026-12-26-654` item 3, approved word for word). `{date}` and `{days}` are VALUES the SERVER computed.
+    lapseOutcome: {
+      not_lapsed: 'Membership: not lapsed on the day of death.',
+      lapsed: 'Membership: lapsed on {date}, {days} days before the death.',
+      lapsed_one_day: 'Membership: lapsed on {date}, the day before the death.',
+    },
+    // Shown ONLY when `lapse_blocks_approval` — the server's word, after the fee and the wait.
+    lapseNote:
+      'The system works this out from the member\'s record. You cannot change the result. Record the check; the claim then cannot be approved, and the first approver or the final voter can refuse it with the reason "Membership lapsed before the death".',
+    lapseUnreadable: "The member's record of fees and lapses could not be read. Please tell the Super Admin.",
+    lapseExceptionAllowed: 'A trustee allowed an exception on {date}. The lapse no longer stops this claim.',
     // The identity half — the details on record. DL12 for the first two routes.
     identityHeading: 'Identity',
     kycRouteLabel: 'How the identity was recorded',
@@ -1144,6 +1172,8 @@ export const verifierConsoleEn = {
       same_person: "You recorded the bank's date on this claim, so another person must record this check.",
       // Story 6.39b (DL10 item 6 — `2026-12-01-535` item 2, approved word for word).
       joining_wait_unreadable: "The member's joining wait could not be read. Please tell the Super Admin.",
+      // Story 6.39c (S10).
+      lapse_unreadable: "The member's record of fees and lapses could not be read. Please tell the Super Admin.",
     } as Record<string, string>,
     sessionExpired: 'Your session has ended. Sign in again, then record the check.',
     forbidden: 'You do not have permission to record the membership check on this claim.',
@@ -1154,6 +1184,16 @@ export const verifierConsoleEn = {
       'This reason can be used only when the membership check found the fee was not paid before the date of death, or — for a member judged by the day of Submit — that Submit was on or after the date of death.',
     // ⭐ Story 6.39b (DL10 item 7 — `-535` item 2, approved word for word) — the twin guard's refusal.
     diedWithinJoiningWaitNotShown: 'This reason can be used only while the membership check shows the member died within the joining wait.',
+    // ⭐ Story 6.39c (S8, S14, S15, S18, S17, S9 — `2026-12-26-654` item 3, approved word for word) — keyed by the API code's last part.
+    lapseGuard: {
+      lapsed_before_death_not_shown: 'This reason can be used only while the membership check shows the membership had lapsed before the death.',
+      lapse_reason_required: 'The membership check shows the membership had lapsed before the death. Use the reason "Membership lapsed before the death".',
+      lapse_reason_required_escalation:
+        'The membership check shows the membership had lapsed before the death. Approve the escalation, then refuse the claim in the final vote with the reason "Membership lapsed before the death".',
+      lapse_reason_after_appeal: 'The reason cannot be changed to this one after an appeal.',
+      lapse_recheck_pending: 'A trustee asked for a new membership check. The District Admin must record it first.',
+      lapse_exception_undecided: 'This family has already used its appeal. A trustee must first decide whether to make an exception.',
+    } as Record<string, string>,
   },
   deathCertificate: {
     heading: 'Death certificate review',

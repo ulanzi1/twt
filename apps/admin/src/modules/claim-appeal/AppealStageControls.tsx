@@ -29,6 +29,8 @@ export interface AppealStageControlsProps {
   suspicionAppealLimit?: AdminAppealCaseResponse['suspicion_appeal_limit'];
   /** D-D: surface the "you already adjudicated this claim" read-only state on Stage 1. */
   conflict?: boolean;
+  /** ⭐ Story 6.39c (AC5) — the appeal is about a lapsed membership: only a trustee decides it. */
+  trusteeDecides?: boolean;
   busy?: boolean;
   error?: string;
   onStage1?: (decision: 'reversed' | 'advance', rationale: string, disposition?: AppealDispositionCategory) => void;
@@ -100,7 +102,9 @@ export function AppealStageControls(props: AppealStageControlsProps): ReactEleme
       ) : null}
 
       {claimState === 'appeal_stage_1' ? (
-        props.conflict ? (
+        props.trusteeDecides ? (
+          <p data-testid="stage1-trustee-decides" className="text-sm">{t.stage1.trusteeDecides}</p>
+        ) : props.conflict ? (
           <p role="alert" data-testid="stage1-conflict" className="text-sm text-status-fail-fg">{t.stage1.conflict}</p>
         ) : (
           <div className="flex flex-col gap-2" data-testid="stage1-form">

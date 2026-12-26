@@ -3,7 +3,14 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { type MemberAppealStatus, REFUSED_NOT_MEMBER_KEY, REFUSED_WITHIN_WAIT_KEY, deriveAppealView } from '../../lib/appeal-status'
+import {
+  type MemberAppealStatus,
+  REFUSED_LAPSED_KEY,
+  REFUSED_LAPSED_WITHIN_90_KEY,
+  REFUSED_NOT_MEMBER_KEY,
+  REFUSED_WITHIN_WAIT_KEY,
+  deriveAppealView,
+} from '../../lib/appeal-status'
 
 const base: MemberAppealStatus = {
   claim_state: 'denied',
@@ -50,6 +57,29 @@ describe('deriveAppealView (AC7)', () => {
     const told = deriveAppealView({ ...base, can_initiate: true, refusal_reason: 'not_through_joining_wait' })
     expect(told).toMatchObject({ showFileAffordance: true, eligibleKey: REFUSED_WITHIN_WAIT_KEY })
     expect(REFUSED_WITHIN_WAIT_KEY).toBe('appeal.refused_within_wait')
+  })
+
+  it('⭐ Story 6.39c (AC9; `-656` item 13) — a refusal for a lapse says one of two lines: over 90 days, or within them', () => {
+    expect(deriveAppealView({ ...base, can_initiate: true, refusal_reason: 'membership_had_lapsed' })).toMatchObject({ showFileAffordance: true, eligibleKey: REFUSED_LAPSED_KEY })
+    expect(deriveAppealView({ ...base, can_initiate: true, refusal_reason: 'membership_had_lapsed_within_90' })).toMatchObject({ showFileAffordance: true, eligibleKey: REFUSED_LAPSED_WITHIN_90_KEY })
+    expect([REFUSED_LAPSED_KEY, REFUSED_LAPSED_WITHIN_90_KEY]).toEqual(['appeal.refused_lapsed', 'appeal.refused_lapsed_within_90'])
+  })
+
+  it('⭐ Story 6.39c (AC9; `-656` item 14) — refused AGAIN after a won appeal, for any reason: the final-no words with the outside remedy, ⛔ "Good news", ⛔ a button', () => {
+    for (const refusal_reason of ['membership_had_lapsed_within_90', 'membership_had_lapsed', null] as const) {
+      const v = deriveAppealView({ ...base, claim_state: 'denied', appeal_status: 'reversed', refusal_reason })
+      expect(v).toMatchObject({ showReversed: false, showExhausted: true, showExternalRemedy: true, showFileAffordance: false })
+    }
+    // Still on its way after the won appeal: the good news stands.
+    for (const claim_state of ['reversed', 'verifier_approved', 'state_trustee_freeze', 'approved', 'settled']) {
+      expect(deriveAppealView({ ...base, claim_state, appeal_status: 'reversed' }), claim_state).toMatchObject({ showReversed: true, showExhausted: false, showExternalRemedy: false })
+    }
+  })
+
+  it('⛔ Story 6.39c (AC9) — a claim CLOSED after a won appeal says neither "Good news" nor the outside remedy: for no response (`-273` §9), or the death already paid', () => {
+    const neither = { showReversed: false, showExhausted: false, showExternalRemedy: false }
+    expect(deriveAppealView({ ...base, claim_state: 'denied', appeal_status: 'reversed', closed_no_response: true })).toMatchObject(neither)
+    expect(deriveAppealView({ ...base, claim_state: 'closed', appeal_status: 'reversed' })).toMatchObject(neither)
   })
 
   it('a denied claim with no prior journey shows the file affordance (no deadline, D-E)', () => {

@@ -10,7 +10,7 @@
 // reversed in the UI regardless of what the domain does.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ClaimsUnderCorrectionResponse } from '@twt/contracts';
@@ -102,6 +102,7 @@ const ITEM: Item = {
   // Story 6.23b (EA10) — ⛔ waiting on a late warning reason.
   late_warning_awaiting_reason: false,
   recheck_after_finding: false,
+  lapse_recheck: false,
   late_warning_uncovered_count: 0,
 };
 
@@ -647,6 +648,22 @@ describe('<CorrectionQueueRoute> — nominees WITHOUT a rank (D30) are told apar
 });
 
 // ── Story 6.23b (EA10; AC10) — the District Admin is TOLD a claim waits for their late reason ─────────────────────────
+describe('<CorrectionQueueRoute> — a trustee sent the membership check back (Story 6.39c, DL8a; S16)', () => {
+  it('⭐ the approved line and the open-the-claim action — ⛔ chase, ⛔ closure; any other row has ⛔ line', async () => {
+    setup([{ ...ITEM, returned_at: null, returned_by_actor_display: null, return_note: null, sent_back_by_check: false, lapse_recheck: true }]);
+    expect((await screen.findByTestId('queue-lapse-recheck-line')).textContent).toBe(
+      'A trustee asked for a new membership check: the dates may be wrong. Open the claim and record the check again.',
+    );
+    expect(screen.getByTestId(`queue-open-${ITEM.claim_case_id}`)).toBeInTheDocument();
+    expect(screen.queryByTestId('queue-short-reference')).toBeNull();
+    cleanup();
+    setup([ITEM]);
+    expect(await screen.findByTestId(`queue-open-${ITEM.claim_case_id}`)).toBeInTheDocument();
+    expect(screen.queryByTestId('queue-lapse-recheck-line')).toBeNull();
+    expect(screen.queryByTestId('queue-short-reference')).not.toBeNull(); // non-vacuity: an ordinary row HAS the chase
+  });
+});
+
 describe('<CorrectionQueueRoute> — the late-warning row (Story 6.23b, AC10)', () => {
   const lateOnly: Item = {
     ...ITEM,

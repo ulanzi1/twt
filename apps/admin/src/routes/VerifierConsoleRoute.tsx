@@ -49,6 +49,7 @@ import {
   feePaidAfterDeathNotShownMessage,
   membershipCheckErrorMessage,
   fraudFlagClosureRequiredMessage,
+  lapseGuardMessage,
   membershipCheckRequiredMessage,
   nomineeCorrectionErrorMessage,
   nomineeDeterminationErrorMessage,
@@ -156,6 +157,9 @@ export function decisionErrorMessage(err: unknown): string {
     if (err.code === 'verifier_decision.fee_paid_after_death_not_shown') return feePaidAfterDeathNotShownMessage();
     // ⭐ Story 6.39b (DL8) — the twin guard.
     if (err.code === 'verifier_decision.died_within_joining_wait_not_shown') return diedWithinJoiningWaitNotShownMessage();
+    // ⭐ Story 6.39c (S8, S14, S18) — the lapse's guards on the denial and its revision.
+    const lapseWords = lapseGuardMessage(err);
+    if (lapseWords !== undefined) return lapseWords;
     // Story 6.24a (RF5 — defensive: P1 is ⛔ not held, a future caller can never show a raw code) and RF13 (the revise).
     if (err.code === 'verifier_decision.suspicion_appeal_pending') return suspicionAppealPendingMessage(err);
     // Story 6.28 (OP2 — defensive: P1 is ⛔ never stopped; a future caller can never show a raw code).

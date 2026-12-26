@@ -238,6 +238,10 @@ export function SignalsPanel({
           <dd>{packet.identity.deceasedDateOfBirth ?? <span className="opacity-40">—</span>}</dd>
         </dl>
         <ValidityView validity={packet.validity} />
+        {/* ⭐ Story 6.39c (S12; DL13) — shown whatever the panel says, its "unavailable" state included. */}
+        <p className="text-xs opacity-70" data-testid="validity-today-note">
+          {t.validity.todayNotDayOfDeath}
+        </p>
       </Section>
 
       <Section title={t.sections.concealment} testId="section-concealment">

@@ -131,6 +131,16 @@ export function diedWithinJoiningWaitNotShownMessage(): string {
   return t.membershipCheck.diedWithinJoiningWaitNotShown;
 }
 
+/**
+ * ⭐ Story 6.39c (DL6, DL8a, DL9, DL9a) — the lapse's guards on a denial, by the code's LAST part (`verifier_decision.` / `cycle_freeze.` / `r9_voting.` /
+ * `closure.`), one table for every surface. `undefined` for any other error.
+ */
+export function lapseGuardMessage(err: ApiError): string | undefined {
+  const table = t.membershipCheck.lapseGuard;
+  const key = err.code.slice(err.code.lastIndexOf('.') + 1);
+  return err.status === 409 && Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
 /** `….fee_paid_after_death_not_shown` (DL9) — the deny reason needs a membership check that found it. */
 export function feePaidAfterDeathNotShownMessage(): string {
   return t.membershipCheck.feePaidAfterDeathNotShown;

@@ -262,10 +262,19 @@ function CorrectionQueueView(): ReactElement {
                 </p>
               ) : null}
 
+              {/* ⭐ Story 6.39c (DL8a; S16) — a trustee sent the membership check back: the one act is recording it again, on the claim. */}
+              {item.lapse_recheck ? (
+                <p role="status" className="mt-2 text-xs" data-testid="queue-lapse-recheck-line">
+                  {t.correctionQueue.lapseRecheckLine}
+                </p>
+              ) : null}
+
               {/* ⭐ Story 6.23b (EA10) — a LATE-WARNING-ONLY row has ⛔ no live return: ⛔ chase and ⛔ closure actions (its
                   chase summary is all nulls and a closure would refuse `no_live_return`). Its one action is opening the
                   claim, where the late reason is recorded. */}
-              {item.late_warning_awaiting_reason && item.returned_at === null && !item.sent_back_by_check ? null : (
+              {/* ⭐ Story 6.39c (Task 4.9) — so has a row here only for a fresh membership check or a fresh name check: whichever other reason listed it, a
+                  row with neither a return nor a recorded mismatch has nothing to chase and nothing to close. */}
+              {item.returned_at === null && !item.sent_back_by_check ? null : (
                 <>
                   {/* ⭐ Story 6.19b (AC8b) — the correction chase: the reference, who must act, the run, the flags, each
                       person by role and their letters, and the letter form. */}

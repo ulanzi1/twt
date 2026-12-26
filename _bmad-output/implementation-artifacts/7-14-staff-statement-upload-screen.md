@@ -159,6 +159,9 @@ A `takeover` row links to the Bank statements page.
 - on a closed drive: the banks line (DL8), with its extra sentence when two accounts are at the same bank;
 - neither blocks an action, and the reject route does not change.
 
+*Dated, 2026-12-26 (code review, `2026-12-26-667`; widens DL7 too):* a fourth sentence counts a file that has failed or is waiting to be read, unless its lines
+are saved. The "waiting for staff to read it" count is answered only by a later statement of the SAME bank; a request that names no bank, by any.
+
 **AC8 - A file in the wrong drive can be repaired (F4, DL6).**
 - `mapParsedEntriesToRows` derives the saved id from the drive and the parser's id (UUIDv5, a new pinned namespace). The parsers, their `entry_id` and
   the 250 golden files do not change. Re-reading a file for the same drive still adds nothing.
@@ -182,6 +185,9 @@ A `takeover` row links to the Bank statements page.
 **AC11 - A file must prove its own reading** (added by `2026-12-26-663`). Both callers, the upload route and the matcher, read through `readStatement`: the headings must be where the
 bank's parser expects them, and every running balance must follow from the one before (oldest or newest first). Otherwise the upload answers `fallback`, and the matcher
 records a `parse` failure. A file with one line has only its headings checked.
+
+*Dated, 2026-12-26 (code review):* also refused: a skipped line with a date and an amount other than nil; and the payment-number column must carry its heading.
+So a one-line file has more than its headings checked when the parser skipped other lines.
 
 **AC10 - Records.** Row 81 (b) gets a dated MET line **at landing**, not before; (e), (f) and (g), rows `7-16` to `7-18`, stay open. ADR-0035 gets a dated addendum (the two events, the saved id, own drive first).
 The registry, the matcher's header and `settlement-read.ts`'s header match the code. Every item in Stops has an owner.
@@ -215,6 +221,41 @@ The registry, the matcher's header and `settlement-read.ts`'s header match the c
 - [x] **Task 7 - Browser pass** on the real API: add a statement as a helpline operator, set one aside as a finance officer, keyboard only once.
 - [x] **Task 8 - Records** (AC10): ADR addendum, `deferred-work.md` dated line on the 7.12 item, the story's Stops, the ledger.
 - [x] **Task 9 - Full checks**: `pnpm turbo lint test typecheck`, the root gates, then `ci:local` on :5433, before a PR.
+
+### Review Findings
+
+`bmad-code-review 7.14`, 2026-12-26, on `04c0398ff` against `origin/main` `7afcfc473` (code and tests only). Three layers in parallel, read-only.
+Rated after reading the code; nothing was run. 3 decision (all answered, now P10-P12), 12 patch, 1 defer, 7 dismissed.
+All 12 patches APPLIED the same day (Change Log 1.9; code `089bf3deb`; what was run: Debug Log). The finding text below is as written at review.
+
+**Decisions, answered (BigDev, 2026-12-26, *"1A 2A 3A"*, to the three questions as put).** Each is now a patch below. D1 widens DL7 and D2 changes
+one clause of AC7, so they go into `.decision-log.md`, committed alone, before their code.
+
+- D1 (medium) - A file that has failed, or is still waiting its turn, gave the trustee no warning. **A: warn for both.**
+- D2 (medium) - ANY later statement, another bank's included, cleared the "waiting for staff to read it" warning. **A: only a later statement from the same bank clears it.**
+- D3 (low) - The setter's name is looked up when shown, not saved with the event. **A: leave it, and say in the code that it is deliberate.**
+
+- [x] [Review][Patch] P10 (medium, from D1) - A fourth warning on an open member case, for a file that has failed or is waiting to be read: *"A bank statement for this drive has not been read yet. This member's payment may have been in it."* A file whose lines are already saved is not counted. [`reconciliation-review-read.ts`, the contract's `unchecked_statements`, `ReconciliationReviewRoute.tsx:129`]
+- [x] [Review][Patch] P11 (medium, from D2) - The case warning for a file waiting to be read by hand is cleared only by a later READ statement of the same bank. The review list's "Statement transcription" row keeps its rule. [`reconciliation-review-read.ts:1060`]
+- [x] [Review][Patch] P12 (low, from D3) - A DELIBERATE note where the name is looked up (checklist families 8 and 9): the event keeps the account id, so who did it is not lost; re-examine if a set-aside is ever disputed or a staff account can be renamed or removed. [`statement-drives.handlers.ts:46`]
+- [x] [Review][Patch] P1 (medium) - The matcher can save a file's rows after a person has set it aside: it reads the set-aside list once, at the start of the run, and saves without the payment-decision lock. Members can then be confirmed from a set-aside file, which also never counts as the late statement. Take the lock and ask again in the saving transaction; add the two-connection test. [`matcher-worker.ts:321`, `statement-read-write.ts`] (all three layers)
+- [x] [Review][Patch] P2 (medium) - The balance proof sees only accepted lines. A money line the parser rejects at the start or end of a file leaves the chain whole, and one accepted line among many skips the proof; the file counts as read, and a member whose deposit was skipped can be offered for rejection. Refuse a skipped line that has a date and a money figure; apply the one-line limit to a file with one line. [`read-statement.ts:38`] (AC11)
+- [x] [Review][Patch] P3 (medium) - The payment-number column's heading is not checked, though the matcher takes the number from it before the narration. Add `ref` to `HEADINGS`; the five golden headings all name it. [`read-statement.ts:20`] (AC11)
+- [x] [Review][Patch] P4 (low) - "A reload does not take the form away" cannot fail: it asserts before the reload can render. Await the second fetch and its render, then prove it red without the freeze. [`bank-statements.test.tsx:258`]
+- [x] [Review][Patch] P5 (low) - No behaviour test refuses a signed-out or member session on the set-aside route (checklist family 3). [`statement-drives.spec.ts`]
+- [x] [Review][Patch] P6 (low) - Tests claim more than they prove: the read/set-aside race also passes with the old order of reads; AC3's "rows saved, verdict fails, file deleted, next run" is a single preset run; the `not_found` refusal's words are not asserted; `drive_settled`, `rows_saved` and `statement_busy` are not proved over HTTP (AC9). [`statement-set-aside.spec.ts`, `reconciliation-match.test.ts`, `bank-statements.test.tsx:249`]
+- [x] [Review][Patch] P7 (low) - A copied comment says "garbage row ... zero entries"; the fixture has two valid rows under the real SBI columns. [`upload-core.spec.ts:193`]
+- [x] [Review][Patch] P8 (low) - An open, idle form vanishes without a word when a reload changes its row (drive verified, or file no longer failed): the chosen file is lost and focus drops. Close it and say why (new staff wording). [`StatementDrivesList.tsx:410`]
+- [x] [Review][Patch] P9 (low) - A set-aside request with the statement id in capitals answers `not_failed` for a failed file (nothing wrong is written; the page sends lower case). Lower-case the id. [`routes.ts:58`]
+- [x] [Review][Defer] W1 (low) - An open drive with a failed file sorts below closed drives that need nothing, so past 50 drives it is off the page, with no paging or search; the "cut short" line then overstates. [`statement-drives-read.ts:180`] - deferred: AC1 orders it so, and it bites only past 50 drives. Introduced by this story, not pre-existing.
+
+Dismissed (7): the two-Indian-days rule can be met by one outage across midnight (ratified DL3; a later good run still reads the file) | the confirm step names a drive while the upload sends the claim (one drive per claim in v1) | lines saved before the per-drive id could be saved twice (nothing is in production) | untyped 4xx shown as "may have been added" (none of those codes is sent) | "a good copy has been added" is not checked (DL4 gives a person's reason) | a "cannot be read" file reaches the review list only once a takeover row exists (AC6 as written) | a second upload of the same file has no saved rows of its own (needs a lost file too, and the lines are already saved).
+
+How the patches were built, where it differs from the line above: P2 is one rule, a skipped line with a date AND a money figure refuses the file;
+with it, a one-line file needs no rule of its own. P10's count is `not_yet_read`. P11: a request that names no bank is answered by any later statement.
+P12's note is in `statement-drives.handlers.ts`.
+
+Not shown, as the dev record already says in part: "Done when" (Closed to Verified using only the screens) was not walked on screen; the browser pass seeded the failures.
 
 ## Dev Notes
 
@@ -312,6 +353,11 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 - Task 0.1: rebased onto `origin/main` `7afcfc473` (backup branch `backup/7-14-pre-rebase-2026-12-26`); both decision entries byte-identical.
   Hash map: `bbcde8bae` -> `4738b95e3`, `7f16d5b8a` -> `5887e52c3`, `2988efd60` -> `5ef0bd693`, `690f2e430` -> `fe3656533`. Of "Files to change",
   only `registry.ts`, `router.tsx` and `RootLayout.tsx` had moved on main (6.22c), by additions.
+- Code review (2026-12-26), after the patches: `pnpm turbo run typecheck lint` 42/42; `turbo run test` 39/39; 35 of `ci-local.sh`'s static jobs green;
+  on :5433 the domain reconciliation and alert specs (136), the API reconciliation specs, and the three live matcher journeys (11) green. The other live-database
+  lanes, the accessibility scan and the two determinism jobs were NOT run again. The fix diff was reviewed by the three layers, which found the parser rule too strict
+  and a false "Nothing was sent"; both fixed, and that second diff reviewed once more. Each new test was seen to FAIL with its fix taken out: the lock and the
+  re-check, the old read order, the capital id, the two counts, the frozen list and flags, the closed form, the two halves of the parser rule.
 - Task 0.4: F4 REPRODUCED on :5433 with the real matcher before the fix: the file read in A, then added to B, saved 0 of its 2 lines for B.
 - Task 0.5: NOT done as written. No baseline was run before the change; see the note on the task.
 - Eight mutations RED (2026-12-26): `setAside` out of each pool function; one failed day enough; own drive not first; saved id without the drive;
@@ -400,3 +446,4 @@ Claude Opus 5.6 (`claude-opus-5-6`)
 | 2026-12-26 | 1.6 | Tasks 7 (browser pass) and 8 (records) done; staff wording approved. Open: 0.5 as written, and 9 (full checks) |
 | 2026-12-26 | 1.7 | Task 9 done, full checks green in parts. Status review. 0.5 was not done as written |
 | 2026-12-26 | 1.8 | Records only: the Panel ruled any bank in India (`2026-12-26-666`), for row `7-19`. Nothing in this story changes |
+| 2026-12-26 | 1.9 | Code review: 12 patches applied; `2026-12-26-667` (BigDev) widens DL7 to a failed or unread file, narrows AC7's "a later statement answers it" to the same bank for the warning, and keeps the setter's name looked up when shown. New staff wording: the fourth warning and the closed-form line |

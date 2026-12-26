@@ -243,6 +243,10 @@ stand.
 5. **Read means proved.** The upload route and the matcher call `readStatement`: the headings must be where the parser expects them and each running balance must follow from
    the one before. Anything else is a file that cannot be parsed.
 
+**Dated lines, 2026-12-26 (Story 7.14's code review):** (6) the rows of a file are saved under the payment-decision lock, after asking again whether a person has set it
+aside (`persistStatementEntriesUnlessSetAside`): the run reads the set-aside list once, at its start. (7) Item 5 also refuses a file in which the parser skipped a line that has
+a date and an amount, and holds the payment-number column to its heading.
+
 ## Governance principles
 
 ### Decision-support scope: what is automated, and what is never auto-resolved

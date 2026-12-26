@@ -1,3 +1,4 @@
+# last_updated: 2026-12-26bp (STORY 7.14 - CODE REVIEW via bmad-code-review 7.14, three layers: 3 decisions (BigDev, "1A 2A 3A" -> `-667`, committed alone b3a730af0), 12 patches applied (089bf3deb), 1 deferred (7.14-CR-W1), 7 dismissed; the fix diff reviewed by the three layers, then its second round once. Row stays REVIEW. Not pushed. bl, bm, bo are other branches'.)
 # last_updated: 2026-12-26bk (ROW 7-19 - the Panel RULED (DR + KB, relayed): option A, any bank in India -> Decision 2026-12-26-666, committed alone; it supersedes ADR-0033's five-bank list. Nothing holds 7-19's create-story. 7-14 stays review. Records only.)
 # last_updated: 2026-12-26bj (STORY 7.14 - full checks green, run in parts on a fresh database: row in-progress -> REVIEW, story v1.7. One type error in the story's own spec fixed; the first unit run was red under load and its five packages were re-run in full. Task 0.5 (a baseline before the change) was not done. Not pushed. Next: bmad-code-review 7.14.)
 # last_updated: 2026-12-26bi (STORY 7.14 - Tasks 3 to 8 done: the Bank statements page, setting a file aside, the trustee's warnings, the end-to-end journey, a browser pass in headless Chromium, the records. Staff wording approved by BigDev. Row stays in-progress: Task 9 (full checks) open; not pushed. ADR-0033's SBI format assumption recorded as wrong; row 7-19 owns it.)
@@ -23540,6 +23541,7 @@ development_status:
   # 2026-12-26: CREATED by bmad-create-story 7.14 (v1.0, own worktree, at e34e308eb): backlog -> ready-for-dev. DL1-DL10 PROPOSED, answered at Task 0.2.
   # 2026-12-26: VALIDATED (v1.1): 11 findings applied; DL1-DL10 ANSWERED (`2026-12-26-659`). Next: Task 0.1 / 0.4, then dev.
   # 2026-12-26: BUILT by bmad-dev-story 7.14 (v1.7): in-progress -> review. Not pushed, not landed. Next: code review.
+  # 2026-12-26: CODE REVIEWED (v1.9, `-667`): 12 patches applied. Stays review until it lands. Not pushed.
   7-14-staff-statement-upload-screen: review
   # Emit claim.settled after the drive is Verified, once its three readers are ready (the new-claim form, the degraded-mode SMS, the helpline list).
   7-15-claim-settled-after-its-drive: backlog

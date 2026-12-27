@@ -198,17 +198,12 @@ export function FinalForm({ tookPartName, ...props }: FormProps<AppealStage3Deci
   );
 }
 
-/** Step 2 — the panel, chosen by NAME (S15, S23, S24). ⛔ "Took part" stops nobody. */
+/** Step 2 — the panel, chosen by NAME (S15, S23; S24, too few, is `ChoosePanel`'s). ⛔ "Took part" stops nobody. */
 export function OpenPanelForm({ people, busy, sending, onEdit, onSubmit }: FormProps<AppealStage2OpenRequest> & { readonly people: AppealEligiblePanelResponse['people'] }): ReactElement {
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
-  if (people.length < APPEAL_PANEL_MIN_MEMBERS) {
-    return (
-      <p className="text-sm" data-testid="appeal-panel-too-few">
-        {t.form.tooFew}
-      </p>
-    );
-  }
+  // Only people still on the list: a re-read may have dropped somebody who was ticked, and their box went with them.
+  const picked = chosen.filter((id) => people.some((p) => p.actor_id === id));
   return (
     <FormShell
       id="panel"
@@ -218,9 +213,9 @@ export function OpenPanelForm({ people, busy, sending, onEdit, onSubmit }: FormP
       sending={sending}
       label={t.form.submit.panel}
       onSubmit={() => {
-        if (chosen.length < APPEAL_PANEL_MIN_MEMBERS) return setProblem(t.form.problems.people);
+        if (picked.length < APPEAL_PANEL_MIN_MEMBERS) return setProblem(t.form.problems.people);
         setProblem(null);
-        onSubmit({ panel_actor_ids: [...chosen] });
+        onSubmit({ panel_actor_ids: picked });
       }}
     >
       <fieldset className="flex flex-col gap-1 text-sm" disabled={busy}>

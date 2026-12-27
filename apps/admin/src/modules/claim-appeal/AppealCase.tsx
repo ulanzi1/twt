@@ -6,7 +6,7 @@
 //   · The acts are KEYED by the claim, the step, the panel and the reader's own saved vote (DL10): when any of them moves, every form is a new, empty one — the same person
 //     may be offered the final decision straight after closing a vote, and must ⛔ find their closing note in it.
 
-import { APPEAL_STAGE2_FINALIZE_STEP_UP_CONTEXT, APPEAL_STAGE3_DECIDE_STEP_UP_CONTEXT, type AdminAppealCaseResponse, type NoteWithheldReason } from '@twt/contracts';
+import { APPEAL_PANEL_MIN_MEMBERS, APPEAL_STAGE2_FINALIZE_STEP_UP_CONTEXT, APPEAL_STAGE3_DECIDE_STEP_UP_CONTEXT, type AdminAppealCaseResponse, type NoteWithheldReason } from '@twt/contracts';
 import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -30,7 +30,7 @@ import { appealErrorWords, day, readable, refusalReasonWords, stepWords } from '
 
 type Case = AdminAppealCaseResponse;
 
-export function AppealCase({ pariwarId, claimCaseId, onClose, onDone }: { pariwarId: string; claimCaseId: string; onClose: () => void; onDone: (words: string) => void }): ReactElement {
+export function AppealCase({ pariwarId, claimCaseId, acting, onClose, onAct, onDone }: { pariwarId: string; claimCaseId: string; acting: boolean; onClose: () => void; onAct: () => void; onDone: (words: string) => void }): ReactElement {
   const query = useAppealCase(pariwarId, claimCaseId);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -48,7 +48,7 @@ export function AppealCase({ pariwarId, claimCaseId, onClose, onDone }: { pariwa
         <h2 id="appeal-case-heading" ref={headingRef} tabIndex={-1} className="text-base font-semibold">
           {t.case.heading}: <code className="font-mono text-xs">{claimCaseId}</code>
         </h2>
-        <button type="button" className="text-sm underline" data-testid="appeal-case-close" onClick={onClose}>
+        <button type="button" className="text-sm underline disabled:opacity-50" data-testid="appeal-case-close" disabled={acting} onClick={onClose}>
           {t.case.close}
         </button>
       </div>
@@ -60,7 +60,7 @@ export function AppealCase({ pariwarId, claimCaseId, onClose, onDone }: { pariwa
       {c === undefined ? (
         query.isError ? (
           <p role="alert" data-testid="appeal-case-load-error">
-            {query.error instanceof ApiError && query.error.status < 500 ? appealErrorWords(query.error) : t.case.loadError}
+            {caseLoadWords(query.error)}
           </p>
         ) : (
           <p role="status">{t.case.loading}</p>
@@ -70,7 +70,8 @@ export function AppealCase({ pariwarId, claimCaseId, onClose, onDone }: { pariwa
           {query.isRefetchError ? (
             <p role="alert" className="text-sm text-status-fail-fg" data-testid="appeal-case-refresh-error">
               {t.case.refreshFailed}{' '}
-              <button type="button" className="underline" onClick={() => void query.refetch()}>
+              {/* ⛔ `disabled` (focus would drop): a second press while it loads does nothing — each read is audited. */}
+              <button type="button" className="underline aria-disabled:opacity-50" data-testid="appeal-case-reload" aria-disabled={query.fetchStatus !== 'idle'} onClick={() => { if (query.fetchStatus === 'idle') void query.refetch(); }}>
                 {t.case.retry}
               </button>
             </p>
@@ -81,17 +82,27 @@ export function AppealCase({ pariwarId, claimCaseId, onClose, onDone }: { pariwa
             key={[c.claim_case_id, c.next_step, c.session?.session_id, c.viewer.own_vote_id].join('|')}
             pariwarId={pariwarId}
             c={c}
-            stale={query.isFetching || query.isRefetchError}
+            // A read that is PAUSED (offline) is not a read that succeeded: the case shown may be old.
+            stale={query.fetchStatus !== 'idle' || query.isRefetchError}
             onDone={(words) => {
               setActError(null);
               onDone(words);
             }}
-            onError={(words) => setActError(words === null ? null : { words })}
+            onError={(words) => {
+              if (words === null) onAct();
+              setActError(words === null ? null : { words });
+            }}
           />
         </>
       )}
     </section>
   );
+}
+
+/** A first read that failed. S3 for a 403 (another district's appeal, opened by number or link); a plain sentence for any other refusal. */
+function caseLoadWords(error: unknown): string {
+  if (!(error instanceof ApiError) || error.status >= 500) return t.case.loadError;
+  return error.status === 403 && error.code !== 'admin.display_name_missing' ? t.noAccess : appealErrorWords(error);
 }
 
 // ── What is shown ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -371,17 +382,24 @@ function CaseActs({ pariwarId, c, stale, onDone, onError }: { pariwarId: string;
 
 function ChoosePanel({ pariwarId, claim, busy, sending, onSubmit }: { pariwarId: string; claim: string; busy: boolean; sending: boolean; onSubmit: (b: { panel_actor_ids: string[] }) => void }): ReactElement {
   const people = useAppealEligiblePanel(pariwarId, claim);
-  if (people.data === undefined) {
-    return people.isError ? (
+  if (people.data === undefined && people.isError) {
+    return (
       <p role="alert" className="text-sm" data-testid="appeal-people-error">
         {t.form.peopleError}{' '}
         <button type="button" className="underline" onClick={() => void people.refetch()}>
           {t.form.peopleRetry}
         </button>
       </p>
-    ) : (
-      <p role="status">{t.form.peopleLoading}</p>
     );
   }
-  return <OpenPanelForm people={people.data.people} busy={busy} sending={sending} onEdit={() => undefined} onSubmit={onSubmit} />;
+  const tooFew = people.data !== undefined && people.data.people.length < APPEAL_PANEL_MIN_MEMBERS;
+  // ONE region that stays while the names load, so S24 is announced when it takes the loading line's place.
+  return (
+    <>
+      <p role="status" className="text-sm empty:hidden" data-testid={tooFew ? 'appeal-panel-too-few' : 'appeal-people-status'}>
+        {people.data === undefined ? t.form.peopleLoading : tooFew ? t.form.tooFew : ''}
+      </p>
+      {people.data !== undefined && !tooFew ? <OpenPanelForm people={people.data.people} busy={busy} sending={sending} onEdit={() => undefined} onSubmit={onSubmit} /> : null}
+    </>
+  );
 }

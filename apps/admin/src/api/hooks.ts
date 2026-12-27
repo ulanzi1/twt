@@ -1609,6 +1609,11 @@ export const appealDecisionsByReviewerKey = (pariwarId: string, reviewerActorId:
 export const appealCasesKey = (pariwarId: string) => ['appeal-cases', pariwarId] as const;
 export const appealEligiblePanelKey = (pariwarId: string, claimCaseId: string) => ['appeal-eligible-panel', pariwarId, claimCaseId] as const;
 export const appealReviewersKey = (pariwarId: string) => ['appeal-reviewers', pariwarId] as const;
+/** ONE mutation key for every act on an appeal: while one is in flight the page closes and opens ⛔ no case, so its outcome is not lost (`useWorkplaceWriting`'s shape). */
+export const appealActsKey = (pariwarId: string) => ['appeal-acts', pariwarId] as const;
+export function useAppealActing(pariwarId: string): boolean {
+  return useIsMutating({ mutationKey: appealActsKey(pariwarId) }) > 0;
+}
 
 /** The open appeals waiting for this person, or for somebody else, a page at a time (a 403 ⇒ the page's own "no access" — never retried). */
 export function useAppealCases(pariwarId: string, part: 'for_you' | 'others') {
@@ -1646,15 +1651,21 @@ export function useAppealReviewers(pariwarId: string) {
 /**
  * One act on an appeal. The case, both lists, the Trustee worklist and the decisions are read again on a success, on a refusal that says the page is STALE
  * (409 / 404) and on an UNKNOWN outcome (a 5xx, a dropped request: it may have been saved). ⛔ On a request for a code, a 400, a 403 or a missing display name: they
- * prove nothing, and each case read is audited (`useDecideLapseException`'s rule).
+ * prove nothing, and each case read is audited (`useDecideLapseException`'s rule). Two 403s DO prove the page is old, and are read again: the panel is no longer this
+ * person's, or somebody has voted since.
+ * `networkMode: 'always'` — by default an act made offline is HELD, silently, and sent when the connection returns: a vote or a final decision the person thinks failed.
  */
+const APPEAL_STALE_403: readonly string[] = ['appeal.not_on_panel', 'appeal.panel_cancel_unauthorized'];
 function useAppealAct<Body, Result>(pariwarId: string, claimCaseId: string, act: (pariwarId: string, claimCaseId: string, body: Body) => Promise<Result>) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: appealActsKey(pariwarId),
+    networkMode: 'always',
     mutationFn: (body: Body) => act(pariwarId, claimCaseId, body),
     onSettled: (_data, error) => {
       if (error instanceof ApiError) {
-        if (error.code === 'admin.display_name_missing' || !(error.status === 409 || error.status === 404 || error.status >= 500)) return;
+        const stale = error.status === 409 || error.status === 404 || error.status >= 500 || APPEAL_STALE_403.includes(error.code);
+        if (error.code === 'admin.display_name_missing' || !stale) return;
       }
       for (const queryKey of [
         appealCaseKey(pariwarId, claimCaseId),

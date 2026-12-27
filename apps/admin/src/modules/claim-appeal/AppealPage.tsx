@@ -9,7 +9,7 @@ import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '../../api/client.js';
-import { useAppealCases } from '../../api/hooks.js';
+import { useAppealActing, useAppealCases } from '../../api/hooks.js';
 import { AppealAudit } from './AppealAuditLookup.js';
 import { AppealCase, StepSince } from './AppealCase.js';
 import { appealEn as t } from './i18n-en.js';
@@ -27,6 +27,8 @@ export interface AppealPageProps {
 export function AppealPage({ pariwarId, claimCaseId, onOpenClaim }: AppealPageProps): ReactElement {
   const mine = useAppealCases(pariwarId, 'for_you');
   const others = useAppealCases(pariwarId, 'others');
+  // While an act is being sent, ⛔ another case and ⛔ Close: the case that is open is where its outcome is said.
+  const acting = useAppealActing(pariwarId);
   const [notice, setNotice] = useState('');
   const headingRef = useRef<HTMLHeadingElement>(null);
   // The control that opened the case (by test id): Close gives focus back to it.
@@ -39,6 +41,8 @@ export function AppealPage({ pariwarId, claimCaseId, onOpenClaim }: AppealPagePr
       (control ?? headingRef.current)?.focus();
       returnFocusTo.current = null;
     }
+    // Another claim, or none (Close, Back): the last outcome was about the one that was open.
+    if (wasOpen.current !== claimCaseId) setNotice('');
     wasOpen.current = claimCaseId;
   }, [claimCaseId]);
 
@@ -79,7 +83,10 @@ export function AppealPage({ pariwarId, claimCaseId, onOpenClaim }: AppealPagePr
           key={claimCaseId}
           pariwarId={pariwarId}
           claimCaseId={claimCaseId}
+          acting={acting}
           onClose={() => onOpenClaim(null)}
+          // A new act: the last one's sentence goes, so it never stands beside this one's refusal, and the same sentence twice is said twice.
+          onAct={() => setNotice('')}
           onDone={(words) => {
             // The form that was pressed is about to go: the heading takes focus, ⛔ the page body. The row it was opened from may have moved too.
             returnFocusTo.current = null;
@@ -89,15 +96,15 @@ export function AppealPage({ pariwarId, claimCaseId, onOpenClaim }: AppealPagePr
         />
       ) : null}
 
-      <AppealList part="for_you" query={mine} openClaim={claimCaseId} onOpen={open} />
-      <AppealList part="others" query={others} openClaim={claimCaseId} onOpen={open} />
-      <OpenByNumber onOpen={open} />
+      <AppealList part="for_you" query={mine} openClaim={claimCaseId} acting={acting} onOpen={open} />
+      <AppealList part="others" query={others} openClaim={claimCaseId} acting={acting} onOpen={open} />
+      <OpenByNumber acting={acting} onOpen={open} />
       {first?.may_read_decisions === true ? <AppealAudit pariwarId={pariwarId} /> : null}
     </main>
   );
 }
 
-function OpenByNumber({ onOpen }: { onOpen: (claim: string, testId: string) => void }): ReactElement {
+function OpenByNumber({ acting, onOpen }: { acting: boolean; onOpen: (claim: string, testId: string) => void }): ReactElement {
   const [value, setValue] = useState('');
   const [problem, setProblem] = useState(false);
   return (
@@ -106,6 +113,7 @@ function OpenByNumber({ onOpen }: { onOpen: (claim: string, testId: string) => v
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        if (acting) return;
         const claim = value.trim().toLowerCase();
         setProblem(!CLAIM_NUMBER.test(claim));
         if (CLAIM_NUMBER.test(claim)) onOpen(claim, 'claim-appeals-number');
@@ -128,14 +136,14 @@ function OpenByNumber({ onOpen }: { onOpen: (claim: string, testId: string) => v
           {t.byNumber.invalid}
         </p>
       ) : null}
-      <button type="submit" className="self-start rounded border px-3 py-1">
+      <button type="submit" className="self-start rounded border px-3 py-1 disabled:opacity-50" data-testid="claim-appeals-number-open" disabled={acting}>
         {t.byNumber.open}
       </button>
     </form>
   );
 }
 
-function AppealList({ part, query, openClaim, onOpen }: { part: 'for_you' | 'others'; query: ReturnType<typeof useAppealCases>; openClaim: string | null; onOpen: (claim: string, testId: string) => void }): ReactElement {
+function AppealList({ part, query, openClaim, acting, onOpen }: { part: 'for_you' | 'others'; query: ReturnType<typeof useAppealCases>; openClaim: string | null; acting: boolean; onOpen: (claim: string, testId: string) => void }): ReactElement {
   // A claim whose step ended between two pages comes back on the later one (it moved down the queue): the LATER row is the true one.
   const byClaim = new Map<string, AppealCaseListItem>();
   for (const item of (query.data?.pages ?? []).flatMap((p) => p.items)) {
@@ -172,7 +180,7 @@ function AppealList({ part, query, openClaim, onOpen }: { part: 'for_you' | 'oth
                   {t.list.claim}: <code className="font-mono">{r.claim_case_id}</code>
                 </p>
                 <StepSince at={r.stage_entered_at} late={r.late} slaDays={r.sla_days} testId={`${id}-since-${r.claim_case_id}`} />
-                <button type="button" className="mt-2 rounded border px-3 py-1 text-sm disabled:opacity-50" data-testid={testId} disabled={openClaim === r.claim_case_id} onClick={() => onOpen(r.claim_case_id, testId)}>
+                <button type="button" className="mt-2 rounded border px-3 py-1 text-sm disabled:opacity-50" data-testid={testId} disabled={acting || openClaim === r.claim_case_id} onClick={() => onOpen(r.claim_case_id, testId)}>
                   {t.list.open}
                 </button>
               </li>

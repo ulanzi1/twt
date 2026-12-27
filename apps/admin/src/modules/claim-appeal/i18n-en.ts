@@ -202,6 +202,7 @@ export const appealEn = {
   sessionExpired: 'Your session has ended. Sign in again.',
   notAllowed: 'You do not have permission to do this.',
   notAccepted: 'This was not accepted. Check your answers and try again.',
+  tooMany: 'Too many requests just now. Wait a minute and try again.',
   // ⭐ OWN — "decisions by one person" (DL7).
   audit: {
     heading: 'Decisions by one person',
@@ -215,6 +216,7 @@ export const appealEn = {
     loading: 'Loading…',
     loadError: 'The decisions could not be loaded. Try again.',
     empty: 'This person has decided nothing here in the last 180 days.',
+    emptyStep: 'This person has decided nothing at that step here in the last 180 days.',
     overdueBadge: 'Late',
   },
 } as const;

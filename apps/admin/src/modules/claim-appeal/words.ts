@@ -12,6 +12,7 @@ export function appealErrorWords(err: unknown): string {
   if (!(err instanceof ApiError) || (err.status >= 500 && err.code !== 'appeal.pending_legal_review')) return t.unsure;
   if (err.status === 401) return t.sessionExpired;
   if (Object.hasOwn(t.errors, err.code)) return t.errors[err.code]!;
+  if (err.status === 429) return t.tooMany;
   return err.status === 403 ? t.notAllowed : t.notAccepted;
 }
 
@@ -26,15 +27,15 @@ export const readable = (v: ReadableErasable | null): string =>
 type Refusal = Extract<NonNullable<NonNullable<AdminAppealCaseResponse['facts']>['refusal']>, { kind: 'one_person' }>;
 
 /**
- * Why, in words. The District Admin's codes have their own table. Two of the final vote's have words only beside the Super Admin's closure (used, ⛔ written twice), and
- * `concealment_upheld` has the District Admin's twin's. A code with no words at all is "another reason", ⛔ the code.
+ * Why, in words. The District Admin's codes have their own table. Two of the final vote's have words only beside the Super Admin's closure (used, ⛔ written twice);
+ * `other` is read there too, since the District Admin's "Other (specify)" is a form's choice, ⛔ a reason. `concealment_upheld` has the District Admin's twin's. A code with no words at all is "another reason", ⛔ the code.
  */
 export function refusalReasonWords(r: Refusal): string {
   const code = r.reason_code;
   if (code === null) return t.case.otherReason;
   if (code === 'concealment_upheld') return verifierConsoleEn.reasonCodes.concealment_flag_uphold;
   const closure: Record<string, string> = correctionClosureEn.escalation.decide.refusalCodes;
-  if (code === 'standing_not_met' || code === 'documents_insufficient') return closure[code]!;
+  if (code === 'standing_not_met' || code === 'documents_insufficient' || code === 'other') return closure[code]!;
   const words = verifierReasonCodeLabel(code);
   return words === code ? t.case.otherReason : words;
 }

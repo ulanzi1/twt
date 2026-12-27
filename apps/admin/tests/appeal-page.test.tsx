@@ -13,7 +13,7 @@ import {
   AppealStage3DecideRequest,
   type AppealCaseListItem,
 } from '@twt/contracts';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { type ReactElement, useState } from 'react';
@@ -108,7 +108,10 @@ beforeEach(() => {
   client.verifyStepUp.mockResolvedValue({});
   qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  onlineManager.setOnline(true);
+});
 /** A second page in one test: ⛔ the first one's cache. */
 function restart(): void {
   cleanup();
@@ -246,7 +249,7 @@ describe('the lists', () => {
     const listed = screen.getAllByTestId(/^appeals-for_you-row-/);
     expect(listed.map((el) => el.getAttribute('data-testid'))).toEqual([`appeals-for_you-row-${CLAIM_2}`, `appeals-for_you-row-${CLAIM}`]);
     // The later row's step, ⛔ the one the claim was at when the first page was read.
-    expect(listed[1]!.textContent).not.toBe(listed[0]!.textContent);
+    expect(listed[1]!.textContent).toContain('A panel has to be chosen.');
   });
 
   it('"Show more" asks for the next page; a page that is not the last says so', async () => {
@@ -664,13 +667,17 @@ describe('after an act (AC11)', () => {
 
   it('success: said in a region that was already there, focus on the heading, and the case, both lists and the Trustee worklist are read again', async () => {
     client.reviewAppealStage1.mockResolvedValue({ reversed: true, claim_state: 'reversed' });
-    show();
-    const region = await screen.findByTestId('claim-appeals-notice');
-    expect(region).toHaveAttribute('role', 'status');
-    restart();
     const invalidated = vi.spyOn(qc, 'invalidateQueries');
-    await review();
+    await openWith(caseOf({ viewer: { may_review: true } }));
+    const region = screen.getByTestId('claim-appeals-notice');
+    expect(region).toHaveAttribute('role', 'status');
+    expect(region.textContent).toBe('');
+    click('appeal-review-reversed');
+    type('appeal-review-disposition', 'procedural_correction');
+    type('appeal-review-note', 'The papers do agree.');
+    submit('review');
     await waitFor(() => expect(notice()).toBe('The refusal is reversed. The claim goes back to the final vote.'));
+    expect(screen.getByTestId('claim-appeals-notice')).toBe(region);
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
     await waitFor(() => expect(client.getAppealCase).toHaveBeenCalledTimes(2));
     const keys = invalidated.mock.calls.map(([f]) => JSON.stringify(f!.queryKey));
@@ -713,12 +720,13 @@ describe('after an act (AC11)', () => {
 
   it.each([
     [409, 'appeal.stage_mismatch', true], [404, 'claim.not_found', true], [503, 'appeal.pending_legal_review', true],
-    [400, 'appeal.disposition_required', false], [403, 'appeal.not_on_panel', false], [409, 'admin.display_name_missing', false], [403, 'authz.forbidden', false], [400, 'a.code.with.no.words', false],
+    [400, 'appeal.disposition_required', false], [403, 'appeal.not_on_panel', true], [403, 'appeal.panel_cancel_unauthorized', true], [403, 'appeal.panel_member_unauthorized', false],
+    [409, 'admin.display_name_missing', false], [403, 'authz.forbidden', false], [429, 'rate_limited', false], [400, 'a.code.with.no.words', false],
   ] as const)('a refusal %i %s: a plain sentence, ⛔ the code; the audited case is read again only when it is stale (%s)', async (status, code, again) => {
     client.reviewAppealStage1.mockRejectedValue(refusedWith(status, code));
     await review();
     await waitFor(() => expect(actError()).not.toBe(''));
-    expect(actError()).toBe(t.errors[code] ?? (status === 403 ? t.notAllowed : t.notAccepted));
+    expect(actError()).toBe(t.errors[code] ?? (status === 403 ? t.notAllowed : status === 429 ? 'Too many requests just now. Wait a minute and try again.' : t.notAccepted));
     expect(actError()).not.toContain(code);
     await settle();
     expect(client.getAppealCase).toHaveBeenCalledTimes(again ? 2 : 1);
@@ -740,6 +748,7 @@ describe('after an act (AC11)', () => {
     act(() => {
       window.dispatchEvent(new Event('visibilitychange'));
       window.dispatchEvent(new Event('focus'));
+      window.dispatchEvent(new Event('offline'));
       window.dispatchEvent(new Event('online'));
     });
     await act(async () => qc.invalidateQueries({ predicate: isNotAnAuditedOnDemandRead }));
@@ -748,17 +757,180 @@ describe('after an act (AC11)', () => {
     expect(qc.getQueryCache().find({ queryKey: appealCaseKey(PARIWAR, CLAIM) })).toBeDefined();
   });
 
-  it('Close gives focus back to the button that opened it; a failed read is said, and not retried', async () => {
+  it('Close gives focus back to the button that opened it, and no copy of the case is kept; a failed read is said, and not retried', async () => {
+    // A client that WOULD retry and keep: what stops both is the case read's own options.
+    qc = new QueryClient({ defaultOptions: { queries: { retry: 2, retryDelay: 0, gcTime: 60_000 }, mutations: { retry: false } } });
     show();
     fireEvent.click(await screen.findByTestId(`appeals-for_you-open-${CLAIM}`));
     expect(await screen.findByRole('heading', { level: 2, name: new RegExp(CLAIM) })).toHaveFocus();
     await screen.findByTestId('appeal-member');
     click('appeal-case-close');
     await waitFor(() => expect(screen.getByTestId(`appeals-for_you-open-${CLAIM}`)).toHaveFocus());
+    await settle();
+    expect(qc.getQueryCache().find({ queryKey: appealCaseKey(PARIWAR, CLAIM) })).toBeUndefined();
     client.getAppealCase.mockReset().mockRejectedValue(refusedWith(404, 'claim.not_found'));
     fireEvent.click(screen.getByTestId(`appeals-others-open-${CLAIM_2}`));
     expect((await screen.findByTestId('appeal-case-load-error')).textContent).toBe('There is no claim with this number in this Pariwar.');
+    await settle();
     expect(client.getAppealCase).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── Code review of 2026-12-27, chunk 3 ──────────────────────────────────────────────────────────────────────────────────────────────
+describe('code review: what an act leaves on the page', () => {
+  /** A promise the test answers when it chooses. */
+  const held = <T,>(): { promise: Promise<T>; ok: (v: T) => void } => {
+    let ok!: (v: T) => void;
+    const promise = new Promise<T>((resolve) => (ok = resolve));
+    return { promise, ok };
+  };
+  const fillReview = (): void => {
+    click('appeal-review-reversed');
+    type('appeal-review-disposition', 'procedural_correction');
+    type('appeal-review-note', 'The papers do agree.');
+    submit('review');
+  };
+  const mayReview = () => caseOf({ viewer: { may_review: true } });
+  const reversedSentence = 'The refusal is reversed. The claim goes back to the final vote.';
+
+  it('while an act is being sent, ⛔ Close and ⛔ another case: its outcome is said on the one that is open', async () => {
+    const answer = held<unknown>();
+    client.reviewAppealStage1.mockReturnValue(answer.promise);
+    await openWith(mayReview());
+    fillReview();
+    await waitFor(() => expect(screen.getByTestId('appeal-case-close')).toBeDisabled());
+    expect(screen.getByTestId(`appeals-others-open-${CLAIM_2}`)).toBeDisabled();
+    expect(screen.getByTestId('claim-appeals-number-open')).toBeDisabled();
+    type('claim-appeals-number', CLAIM_2);
+    fireEvent.submit(screen.getByTestId('claim-appeals-number').closest('form')!);
+    expect(screen.getByRole('heading', { level: 2, name: new RegExp(CLAIM) })).toBeInTheDocument();
+    act(() => answer.ok({ reversed: true, claim_state: 'reversed' }));
+    await waitFor(() => expect(notice()).toBe(reversedSentence));
+    expect(screen.getByTestId('appeal-case-close')).toBeEnabled();
+    expect(screen.getByTestId(`appeals-others-open-${CLAIM_2}`)).toBeEnabled();
+  });
+
+  it('offline, an act is ⛔ held to be sent later: it is tried, said to be unsure, and the case that cannot be read again takes no other act', async () => {
+    client.reviewAppealStage1.mockRejectedValue(new TypeError('offline'));
+    await openWith(mayReview());
+    act(() => void window.dispatchEvent(new Event('offline')));
+    fillReview();
+    await waitFor(() => expect(actError()).toBe(t.unsure));
+    expect(client.reviewAppealStage1).toHaveBeenCalledTimes(1);
+    // The re-read is paused: what is on screen may be old, so no form can be sent.
+    expect(client.getAppealCase).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('appeal-review-note')).toBeDisabled();
+    act(() => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(client.getAppealCase).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByTestId('appeal-review-note')).toBeEnabled());
+  });
+
+  it('the last outcome goes when the next act starts and when the case is closed, so the same sentence is said twice and never beside a refusal', async () => {
+    const voting = atPanel({ viewer: { on_panel: true, may_vote: true, has_voted: true, own_vote: 'deny', own_vote_id: `b${ANIL.slice(1)}` } });
+    const castIt = (): void => {
+      click('appeal-vote-deny');
+      type('appeal-vote-note', 'Still refuse.');
+      submit('vote');
+    };
+    client.castAppealVote.mockResolvedValue({});
+    await openWith(voting);
+    castIt();
+    await waitFor(() => expect(notice()).toBe('Your vote is saved.'));
+    const second = held<unknown>();
+    client.castAppealVote.mockReturnValue(second.promise);
+    await waitFor(() => expect(screen.getByTestId('appeal-vote-note')).toBeEnabled());
+    castIt();
+    expect(notice()).toBe('');
+    act(() => second.ok({}));
+    await waitFor(() => expect(notice()).toBe('Your vote is saved.'));
+    client.castAppealVote.mockRejectedValue(refusedWith(409, 'appeal.vote_conflict'));
+    await waitFor(() => expect(screen.getByTestId('appeal-vote-note')).toBeEnabled());
+    castIt();
+    await waitFor(() => expect(actError()).not.toBe(''));
+    expect(notice()).toBe('');
+    client.castAppealVote.mockResolvedValue({});
+    await waitFor(() => expect(screen.getByTestId('appeal-vote-note')).toBeEnabled());
+    castIt();
+    await waitFor(() => expect(notice()).toBe('Your vote is saved.'));
+    click('appeal-case-close');
+    await waitFor(() => expect(notice()).toBe(''));
+  });
+
+  it('AC1 — another district’s appeal, opened by number or link, says who can open one (S3), ⛔ "no permission"', async () => {
+    client.getAppealCase.mockRejectedValue(refusedWith(403, 'authz.forbidden'));
+    show(CLAIM);
+    expect((await screen.findByTestId('appeal-case-load-error')).textContent).toBe(t.noAccess);
+  });
+
+  it('decisions by one person: "Try again" asks again; a newly chosen person or step shows nothing of the last one; an empty step says so', async () => {
+    client.getAppealCases.mockImplementation(async (_p: string, part: string) => page(part, [], { may_read_decisions: true }));
+    client.getAppealReviewers.mockResolvedValue({ reviewers: [{ actor_id: ANIL, display: 'Anil Jha' }, { actor_id: MEERA, display: 'Meera Sinha' }] });
+    client.getAppealDecisionsByReviewer.mockRejectedValueOnce(refusedWith(500, 'x')).mockResolvedValue({
+      reviewer_actor_id: ANIL, since_days: 180,
+      decisions: [{ appeal_decision_id: SESSION, claim_case_id: CLAIM, stage: '2', decision: 'advance', disposition_category: null, decided_at: AT, superseded_at: null, sla_breached: false, elapsed_days: 1 }],
+    });
+    show();
+    fireEvent.change(await screen.findByTestId('audit-reviewer'), { target: { value: ANIL } });
+    click('audit-lookup');
+    expect(await screen.findByText('The decisions could not be loaded. Try again.')).toBeInTheDocument();
+    click('audit-lookup');
+    expect(await screen.findByTestId('audit-results')).toBeInTheDocument();
+    expect(client.getAppealDecisionsByReviewer).toHaveBeenCalledTimes(2);
+    type('audit-reviewer', MEERA);
+    expect(screen.queryByTestId('audit-results')).toBeNull();
+    client.getAppealDecisionsByReviewer.mockResolvedValue({ reviewer_actor_id: MEERA, since_days: 180, decisions: [] });
+    type('audit-stage', '3');
+    click('audit-lookup');
+    expect(await screen.findByText('This person has decided nothing at that step here in the last 180 days.')).toBeInTheDocument();
+  });
+
+  it('a ticked person who has left the list is neither counted nor sent', async () => {
+    const person = (actor_id: string, display: string) => ({ actor_id, display, took_part: false, is_you: false });
+    const [anil, zoya, meera] = [person(ANIL, 'Anil Jha'), person(ZOYA, 'Zoya Khan'), person(MEERA, 'Meera Sinha')];
+    client.getAppealEligiblePanel.mockResolvedValue({ claim_case_id: CLAIM, people: [anil, zoya, meera] });
+    client.openAppealPanel.mockResolvedValue({});
+    await openWith(caseOf({ claim_state: 'appeal_stage_2', next_step: 'open_panel', viewer: { may_open_panel: true } }));
+    fireEvent.click(await screen.findByLabelText(/Anil Jha/));
+    click(`appeal-person-${ZOYA}`);
+    client.getAppealEligiblePanel.mockResolvedValue({ claim_case_id: CLAIM, people: [zoya, meera] });
+    await act(async () => qc.refetchQueries({ queryKey: ['appeal-eligible-panel'] }));
+    await waitFor(() => expect(screen.queryByLabelText(/Anil Jha/)).toBeNull());
+    submit('panel');
+    expect(problem('panel')).toBe('Choose at least two people.');
+    click(`appeal-person-${MEERA}`);
+    submit('panel');
+    await waitFor(() => expect(client.openAppealPanel).toHaveBeenCalledWith(PARIWAR, CLAIM, { panel_actor_ids: [ZOYA, MEERA] }));
+  });
+
+  it('S24 takes the loading line’s place in a region that was already there', async () => {
+    const people = held<unknown>();
+    client.getAppealEligiblePanel.mockReturnValue(people.promise);
+    await openWith(caseOf({ claim_state: 'appeal_stage_2', next_step: 'open_panel', viewer: { may_open_panel: true } }));
+    const region = screen.getByTestId('appeal-people-status');
+    expect(region).toHaveAttribute('role', 'status');
+    act(() => people.ok({ claim_case_id: CLAIM, people: [] }));
+    await waitFor(() => expect(screen.getByTestId('appeal-panel-too-few')).toBe(region));
+    expect(region.textContent).toContain('Fewer than two people');
+  });
+
+  it('a refusal for another reason reads "Other", ⛔ the form’s "Other (specify)"', async () => {
+    await openWith(caseOf({ facts: { deceased_name: { state: 'readable', value: 'Ram Kumar' }, refusal: { ...(REFUSAL as Extract<typeof REFUSAL, { kind: 'one_person' }>), office: 'super_admin', reason_code: 'other' }, decisions: [] } }));
+    expect(screen.getByTestId('appeal-refusal-reason').textContent).toBe('Other');
+  });
+
+  it('"Reload the appeal" pressed again while it loads reads ⛔ again: each read is recorded', async () => {
+    client.reviewAppealStage1.mockRejectedValue(refusedWith(409, 'appeal.stage_mismatch'));
+    await openWith(mayReview());
+    client.getAppealCase.mockRejectedValueOnce(refusedWith(500, 'x'));
+    fillReview();
+    const reload = await screen.findByTestId('appeal-case-reload');
+    client.getAppealCase.mockReturnValue(new Promise(() => undefined));
+    fireEvent.click(reload);
+    await waitFor(() => expect(reload).toHaveAttribute('aria-disabled', 'true'));
+    fireEvent.click(reload);
+    fireEvent.click(reload);
+    await settle();
+    expect(client.getAppealCase).toHaveBeenCalledTimes(3);
   });
 });
 

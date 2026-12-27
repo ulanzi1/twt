@@ -15,13 +15,16 @@ export interface AppealAuditLookupProps {
   readonly decisions: readonly AppealDecisionsByReviewerItem[] | null;
   readonly isLoading?: boolean;
   readonly isError?: boolean;
+  /** Whose decisions the props above are: the results show only while the two choices still say the same. */
+  readonly asked: { readonly who: string; readonly stage?: AppealStage } | null;
   readonly onLookup: (reviewerActorId: string, stage?: AppealStage) => void;
 }
 
-export function AppealAuditLookup({ reviewers, decisions, isLoading, isError, onLookup }: AppealAuditLookupProps): ReactElement {
+export function AppealAuditLookup({ reviewers, decisions, isLoading, isError, asked, onLookup }: AppealAuditLookupProps): ReactElement {
   const [reviewer, setReviewer] = useState('');
   const [stage, setStage] = useState<AppealStage | ''>('');
   if (reviewers.length === 0) return <p className="text-sm opacity-70">{t.audit.nobody}</p>;
+  const current = asked !== null && asked.who === reviewer && (asked.stage ?? '') === stage;
   return (
     <>
       <form
@@ -57,14 +60,14 @@ export function AppealAuditLookup({ reviewers, decisions, isLoading, isError, on
           {t.audit.lookup}
         </button>
       </form>
-      {isError ? (
+      {current && isError ? (
         <p role="alert" className="text-sm text-status-fail-fg">
           {t.audit.loadError}
         </p>
       ) : null}
-      {isLoading ? <p role="status">{t.audit.loading}</p> : null}
-      {decisions === null ? null : decisions.length === 0 ? (
-        <p className="text-sm opacity-60">{t.audit.empty}</p>
+      {current && isLoading ? <p role="status">{t.audit.loading}</p> : null}
+      {!current || decisions === null ? null : decisions.length === 0 ? (
+        <p className="text-sm opacity-60">{stage === '' ? t.audit.empty : t.audit.emptyStep}</p>
       ) : (
         <ul className="mt-2 flex flex-col gap-1" data-testid="audit-results">
           {decisions.map((d) => (
@@ -106,7 +109,9 @@ export function AppealAudit({ pariwarId }: { pariwarId: string }): ReactElement 
           decisions={found.data?.decisions ?? null}
           isLoading={asked !== null && found.isLoading}
           isError={found.isError}
-          onLookup={(who, stage) => setAsked({ who, ...(stage !== undefined ? { stage } : {}) })}
+          asked={asked}
+          // The same choices again changes ⛔ the query's key: read it again, or "Try again" does nothing.
+          onLookup={(who, stage) => (asked !== null && asked.who === who && asked.stage === stage ? void found.refetch() : setAsked({ who, ...(stage !== undefined ? { stage } : {}) }))}
         />
       )}
     </section>

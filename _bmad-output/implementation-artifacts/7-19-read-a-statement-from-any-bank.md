@@ -711,3 +711,4 @@ Added by the second review's fixes: `apps/admin/tests/bank-statement-client.test
 | 2026-12-27 | 2.7 | The fixes reviewed: 1 decision (the `-687` exception), 18 patches, 5 dismissed |
 | 2026-12-27 | 2.8 | A wrapped number is never guessed (`2026-12-27-689`); AC3 superseded in part, AC6 amended. The fix review's 18 patches applied |
 | 2026-12-27 | 2.9 | The reader changes reviewed: 2 blockers and more, fixed; a wrapped number is taken only when it is the payment's own reference. Open: the headings-as-shapes path, the locked originals |
+| 2026-12-27 | 3.0 | Full `ci:local` on a fresh PostgreSQL 16.16: every job passed, the live-database one too, but `test (unit)` (three reader speed legs under load; speeds unchanged, old against new). Unit tests re-run with `--continue`: 39 of 39. One test given 30 seconds (`cf3d286a1`) |

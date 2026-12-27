@@ -5275,7 +5275,7 @@ So that my payment is not taken for missing because only the other account was l
 
 ### Story 7.19: Read a Statement from Any Bank `[CORRECTIVE]`
 
-> Added 2026-12-26 by Decision `2026-12-26-663` (row 7-19). Required before the first real drive (Row 81 (h)). The full acceptance criteria are written by its own create-story.
+> Added 2026-12-26 by Decision `2026-12-26-663` (row 7-19). Required before the first real drive (Row 81 (h)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-19-read-a-statement-from-any-bank.md` (created 2026-12-27; its build decisions are answered by `2026-12-27-681`, and the family's new words are a Panel question, not ruled).
 > The Panel replaced ADR-0033's five-bank list with any bank in India on 2026-12-26 (Decision `2026-12-26-666`, Trustee-ratified).
 
 As a nominee whose account is at any bank in India,

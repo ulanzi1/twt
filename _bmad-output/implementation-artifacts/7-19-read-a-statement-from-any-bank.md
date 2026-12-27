@@ -1,0 +1,299 @@
+---
+baseline_commit: 89b0e0fbd
+---
+
+# Story 7.19: Read a statement from any bank `[CORRECTIVE]`
+
+Status: ready-for-dev
+
+**DL1 to DL9 are answered** (BigDev, `2026-12-27-681`). **One answer is still needed:** the Panel's, on the family's new words (PQ1, PQ2), before Task 6. Tasks 1 to 5 and 7 do not wait for it.
+
+<!--
+v1.0 (2026-12-27) - CREATED by bmad-create-story 7.19 at 89b0e0fbd (origin/main), worktree .claude/worktrees/7-19-read-a-statement-from-any-bank,
+branch story/7-19-read-a-statement-from-any-bank (made with --no-track: push the first time with an explicit refspec).
+
+NUMBERS, seen 2026-12-27 over main and the local story branches. Re-take each one immediately before writing it:
+  decision id: -681 TAKEN by this story (6.16a's branch holds -680) | migration: next free 0261 | ledger letter: 27ac taken here
+  roster row: no new row (Row 81 (h) gets dated lines) | permission key: NONE | feature flag: NONE | ADR: NONE new (0032, 0033, 0034 and 0035 get addenda)
+Code pointers were read at 76809af8a / 89b0e0fbd and will drift: re-read the FUNCTION they name.
+"Measured" = run in a scratch folder on BigDev's real samples, counts and masked shapes only. It was a trial script, not the reader. No repo code was written or run.
+-->
+
+## Story
+
+As a **nominee whose account is at any bank in India**,
+I want to send the one file my bank gives me,
+so that the payments made to my family are checked without anyone typing them in.
+
+## Why this story exists
+
+- None of the six real banks' files reads correctly today (`2026-12-26-663`). The five parsers were written without a real statement.
+- The Panel ruled **any bank in India** (`2026-12-26-666`). Roster **Row 81 (h)** needs it before the first real drive.
+- BigDev ruled **no photos and no picture-only PDFs** (`2026-12-27-678`), and that this row comes before `7-17`.
+
+**Done when:** on real code, a family at a bank outside the five sends its locked Excel file after the close, gives the password once, sends a second file without being asked again, the member's payment
+is confirmed, the drive becomes Verified, and the password is gone.
+
+## The rulings this story builds (quoted; do not re-open)
+
+1. `-666`, Panel: *"The system accepts a file only when its own arithmetic proves it was read correctly: each balance must follow from the one before it. If not, staff read it."*
+2. `-663` item 2: *"Files are opened with ready-made libraries: we do not write our own Excel or PDF reader."*
+3. `-663` item 3: the password is *"asked once, kept ON THE SERVER, used for each later file of the same drive, and deleted when the work is done"*, encrypted, *"never in a log, an event or an audit line"*.
+4. `-678` item 1: *"**Accepted:** Excel, CSV, text, and a PDF whose text can be read. **Refused, never stored:** a photo or any picture, and a PDF with no readable text. The same for the family and for staff, and by the server, not only the screen. A refused file raises no request to staff."*
+5. `-678` item 3: *"The refusal is not switched on for families before the Panel has answered."*
+
+## What create-story found (this shapes the story)
+
+| # | Fact | Basis |
+|---|---|---|
+| F1 | **The balance proves the amounts, not the payment numbers.** Reading Axis's PDF line by line, the balance held at all 134 steps, yet **0 of 47 deposits** had a payment number: it is printed on the line ABOVE the date and the amount. Canara's PDF lost 20 the same way. Such a file would count as read, and every member who paid would look as if they had not | Measured |
+| F2 | The opposite check works: in the seven CSV, text and Excel files, every deposit that says UPI, IMPS, NEFT or RTGS carries a payment number, except **one** line of ICICI's 126 | Measured |
+| F3 | Headings plus balance read all six banks' CSV, text or Excel files: Axis 134/134, HDFC 210/210, ICICI 430/430, SBI 21/21, Indian Bank 16/16 steps. (`-663` recorded one bad step in SBI's file; this trial did not see it) | Measured |
+| F4 | **Canara prints a reversal as a NEGATIVE withdrawal** (2 lines). `parseInrToPaise` drops the sign, so a good file fails at those 2 steps (175/177). With the sign kept, all follow | Measured; `schema.ts` |
+| F5 | **ICICI's first date column is "Value Date"**; "Transaction Date" is the next. Canara has both, the other way round. The matcher's window needs the transaction date | Measured |
+| F6 | Other real shapes: dates `dd/mm/yyyy`, `dd-mm-yyyy hh:mm:ss` and `dd Mmm yyyy` (`normalizeDate` reads neither of the last two); balances such as `1234.500 CR` (a third decimal, always 0; `parseInrToPaise` refuses it); HDFC pads its 12-digit number to **16 digits with four leading zeros**; SBI breaks a narration over two lines inside a cell | Measured |
+| F7 | An Excel date cell must be read from its VALUE. With Excel's default format SheetJS shows 1 February 2026 as `2/1/26`, which `normalizeDate` reads as 2 January | Measured |
+| F8 | "The library opened it" is not a test of the kind: SheetJS accepts JPEG-like bytes and returns one row | Measured |
+| F9 | **The matcher reads the stored file again**, up to hours later, in another process (`apps/jobs`). A locked file therefore needs its password there too | `matcher-worker.ts`, Phase 2 |
+| F10 | The bank the family picks chooses the parser today, and also decides whose warning a later statement clears (`-667` item 2). When the reader no longer needs it, the second use remains | `handlers.ts`; `reconciliation-review-read.ts` `awaitingTranscription` |
+| F11 | The family's own bank names are already stored in clear on the claim, one per account; the IFSC is encrypted | `family-banks-read.ts` |
+| F12 | The upload stores the file BEFORE it reads it. "Refused, never stored" needs the reverse | `handlers.ts` steps 4 and 5 |
+| F13 | Architecture section 5.3 requires that a parser that crashes, hangs or runs out of memory does not take the rest with it, and that each run has limits. A CSV parser needed none of it; an Excel or PDF library fed by strangers does. In a trial, a worker thread contained an endless loop and a memory hog, and the process lived on | `architecture.md` 5.3; measured |
+| F14 | **The SBI and HDFC PDF samples are not the bank's files.** They were re-printed to remove the password ("Foxit PDF Editor Printer"), and their text comes out as nonsense characters. All 12 samples open without a password. So **no real locked file, and no real SBI or HDFC PDF, has been tried** | Measured |
+| F15 | ICICI's PDF has headings on two lines ("Withdrawal" above "Amount (INR)"); a one-line heading search does not find them | Measured |
+
+## Panel questions - NOT ANSWERED
+
+Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-19-words-for-a-refused-or-locked-statement.md` (READY TO SEND, not sent; BigDev read the Hindi, 2026-12-27: *"Hindi is fine"*).
+- **PQ1** - what a family reads when its photo or scan is refused.
+- **PQ2** - what a family reads when asked for the file's password, and whether being told on that screen that we keep it is enough.
+
+⛔ Until PQ1 is ruled, the family's route keeps taking pictures as today (stored, request raised). ⛔ Until PQ2 is ruled, the family's route neither asks for nor keeps a password: a locked file goes to staff as
+today. Staff refusals (DL3) do not wait. If the ruling arrives before Task 6 starts, none of this shows.
+
+## Build decisions - ANSWERED, all as proposed (BigDev, 2026-12-27, `2026-12-27-681`)
+
+| DL | Decision | Why, and the cost |
+|---|---|---|
+| **DL1** Which bank | The family is asked only when its claim holds accounts at two different banks, and chooses between those two names. With one bank it is not asked. Staff choose the same way. The bank's name as recorded on the claim is stored with the file | One question less for a grieving family, and any bank fits. Cost: if staff typed the bank's name wrongly on the claim, the file carries that name |
+| **DL2** A second proof | A deposit inside the drive's days that says UPI, IMPS, NEFT or RTGS must show a payment number. If one does not, the file goes to staff | Without it a file can be "read" with every number lost (F1), and members who paid be offered for rejection. Cost: one odd line sends a good file to staff. Seen once in 126 lines at ICICI, over a much longer period than a drive |
+| **DL3** Nonsense text | A PDF whose text comes out as nonsense (F14) is refused like a scan, with the same words | `-678` accepts *"a PDF whose text can be read"*. Cost: a person could have read it on screen. If a real bank's own PDF turns out like this, its families must send Excel or CSV |
+| **DL4** Locked files | Nothing is stored until the file opens. Passwords kept for the drive are tried first; only if none fits is the family asked, in the app. **Staff have no password box**: a kept password opens the file for them too; otherwise the family sends the file in the app | Asking for a bank password by phone teaches families to trust a scam. Cost: a family that cannot use the app must get an unlocked file |
+| **DL5** When the password goes | Deleted in the same step that marks the drive Verified. If a drive is never Verified: 180 days after it last opened a file, by a daily job | 180 days is how long the files themselves are kept (ADR-0034); after that there is nothing left to open. Cost: database backups hold the encrypted password until they expire |
+| **DL6** Libraries | `pdfjs-dist` 6.5.438 (Mozilla) for PDF; SheetJS CE 0.20.3 for Excel, old and new; `officecrypto-tool` 0.0.19 to unlock Excel. Versions pinned exactly | The one set tried; it opened all 12 samples. Cost: SheetJS's fixed versions are not on npm under their own name (0.18.5 there has two known holes): take it from the maker's site, or from the `@e965/xlsx` copy, which is what was tried. `officecrypto-tool` is small and rests on `crypto-js`, no longer maintained |
+| **DL7** Limits | The reading runs in its own thread: 10 seconds, 256 MB, two at a time per process. A file that hits a limit is stored and goes to staff | F13. Cost: not the separate service architecture 5.3 names first ("or equivalent"); the thread shares the server's identity. Recorded in ADR-0033, revisited with `7-23` |
+| **DL8** Reversals | A negative withdrawal counts as money in for the arithmetic, is saved as `reversal`, and never confirms a member | F4 |
+| **DL9** Only paper | The helpline (a) tells the family how to get the file: the bank's app or website, or asking the branch to e-mail it; (b) says any phone may be used to send it; (c) if the family has the file but cannot use the app, staff add it on the Bank statements page, if it is not locked. Staff do **not** type from paper | `-678` item 2 names this cost. Cost: a family whose bank gives only paper has no way through, and its drive stays Closed. The number of such families is not known |
+
+**Gate (template section 0): the author's.** Any other new sentence for a family is the Panel's: stop.
+
+## Policy meaning (AI-10-1)
+
+No predicate on a member's benefit is added. Two conditions on a FILE change. For the family: *"I must send the file my bank gives me; a photo is not taken."* For a member who paid: *"A statement whose payment numbers
+the system could not find is never used against me."* **Not checked against the Niyamavali** (Task 0.5; `-678` asks it of this story).
+
+## Acceptance Criteria
+
+**AC1 - What kind of file it is, from its bytes.** One pure function in `packages/bank-parsers`, `statementFileKind(bytes)`: `excel`, `text`, `pdf`, `picture`, `other`. ⛔ Never the browser's type or the file's name.
+- `pdf`: `%PDF-` in the first 1,024 bytes. `excel`: a ZIP that holds `xl/workbook`; an OLE file that holds a `Workbook` / `Book` stream or an `EncryptedPackage`; or an HTML table (`<` first, `<table` inside), which some banks call `.xls`.
+- `text`: decodes as UTF-8, UTF-16 with a byte-order mark, or latin1, with no control character but tab, CR and LF. `picture`: JPEG, PNG, GIF, WebP, TIFF, BMP, HEIC. `other`: the rest, a Word file included.
+- `picture` and `other` are refused: 422 `reconciliation.not_a_statement_file`. Row `7-17` reuses this function.
+
+**AC2 - A PDF that is only a picture, or nonsense (DL3).** Refused with the same code when no page's text has a date AND an amount with two decimals. Counted over all pages, not the first only. A password-locked PDF is asked for its password first.
+
+**AC3 - Getting rows out.** One shape for all kinds: rows of cells, each cell a text, a number or a date.
+- **Excel:** a date cell from its value, never its shown text (F7; respect the 1904 date setting). A number cell to paise exactly: refuse one more than a hundredth of a paisa away from a whole paisa. Formulas are never worked out: the saved value is used.
+  More than one sheet with headings and lines: not proved.
+- **Text:** comma, tab, semicolon and pipe are each tried; the one that gives a heading row wins. The 5 MB, 100,000 row and 64 KB cell caps stand.
+- **PDF:** words are placed by position. Each word goes to the column whose heading it lies under; repeated headings and page footers are dropped. Headings may take two lines (F15).
+- **A PDF line's wrapped text may stand above or below its date (F1).** Work out for the WHOLE file which of the two it is: the one reading in which every electronic deposit has its number and no text with a number is left over. If neither or both fit,
+  the file is not proved. ⛔ Never "the nearest line": it can put one member's number on another member's amount.
+
+**AC4 - Finding the columns.** By heading, anywhere in the first 200 rows (real files have 0 to 26 rows above it). Needed: a date, a balance, and either two amount columns or one amount with Dr/Cr.
+- Transaction / txn / tran / posting date before a plain "Date"; "Value Date" only when it is the only one (F5).
+- Two columns that both claim one role, for amounts or balance: not proved.
+
+**AC5 - The proof.** A file is read only when ALL hold; otherwise it goes to staff with a reason code (for the log and the audit line: `no_headings`, `line_unread`, `balance`, `dates`, `payment_number`, `limits`, `ambiguous`):
+1. every balance follows from the one before it, in one direction through the whole file. Signs are kept: a negative withdrawal is money in, a negative deposit money out, a `Dr` balance is below zero;
+2. where the file prints an opening or a closing balance, the first and the last line follow from it;
+3. no line below the headings has an amount and was skipped, except a totals line (no date, and its amounts are the columns' sums) and an opening or closing balance;
+4. all dates lie within 366 days, and none is after the Indian day the file was added. This catches a file that prints the month first. The day is passed IN, so that the matcher's later reading gives the same answer;
+5. DL2's rule, for deposits dated inside the drive's days. The window is `resolveAlertLiveWindow` **with `windowDays: CYCLE_WINDOW_DAYS`**, as the matcher asks it.
+- A file with ONE line has no second balance: only its headings, and rule 2 if it can, are checked (`-663`, unchanged).
+- ⛔ The upload and the matcher call the SAME function with the same inputs.
+
+**AC6 - The payment number.** Looked for in the reference column first, then in the narration after the channel word, with line breaks inside a cell taken out.
+- Accepted: 12 digits; 22 letters and digits; and 16 digits that start with `0000`, saved as the last 12 (F6).
+- **16 letters and digits (NEFT):** counts as "a number is there" for DL2, and the line is saved with NO number. Row `7-24` makes it usable; keep the pattern in one constant for it. ⚠ `7-24` must not take HDFC's padded 16 digits for a NEFT number.
+- Two different numbers left after that: not proved. ⛔ A 12-digit number that starts `91` and then 6 to 9 is a mobile number unless it stands in the reference column or right after the channel word.
+- `sender_vpa` and `sender_name` as today.
+
+**AC7 - The bank (DL1).** The upload names a bank only if it must.
+- `GET /member/nominee-console` gains `banks`: the different bank names of the claim's accounts (compared without case or extra spaces). The app asks only when there are two or more, with the existing question.
+- The request's `bank_code` becomes an optional `bank_name`. Given: it must be one of the claim's, else 400. Missing with exactly one: the server fills it. Missing with several: 400 `reconciliation.bank_required`.
+- The events' `bankCode`, `bank_statement_entries.bank_code` and the canonical row take the recorded name (text, 1 to 100 characters). Old values stay valid. The claim always has an account by the time its drive exists: prove it, or store `unknown` and treat it as no bank.
+- `-667` item 2 stands, on the new names. `unknown_bank` is never raised again; the enum value stays for old events.
+
+**AC8 - The upload, in this order:** size and emptiness; safety scan; kind (AC1); open and read, in the limited thread (AC10); refuse, or ask for a password; only then store; then the lock, the settled check, the event, the password, as one transaction.
+- Refused or still locked: nothing stored, **no event, no request to staff**, one audit line with the reason code, never the file's name.
+- Not proved: stored, `parsed: false`, request raised, as today. Read: as today. `parser_version` comes from the reader (`table@1`); `toSummary` hard-codes `{bank}@1` today.
+- Heading rows, footers, totals and opening balances are not "rejected rows": the family's success line counts those as "set aside for a closer look".
+
+**AC9 - The password (DL4, DL5).**
+- It travels as a form field, **sent before the file** (the multipart reader sees only fields that come before it). ⛔ Never in the address, the app's saved draft, a log, an event, an audit line or an error text. 1 to 128 characters, used exactly as typed.
+- Locked and nothing opens it: 422 `reconciliation.password_needed`; a password given but wrong: 422 `reconciliation.password_wrong`. The app keeps the picked file in memory and sends it again. A PDF with only an owner's lock opens without one: do not ask.
+- Kept passwords are tried first, newest first. A new one is saved only when no kept one opened the file AND the upload is committed.
+- Staff: a password field is refused (400). A locked file no kept password opens: 422 `reconciliation.file_locked`.
+- **The matcher** loads and decrypts the drive's passwords only when a file turns out to be locked. None opens it: a `parse` failure, as today. The key service being down is NOT the file's failure: alarm, record nothing, try at the next run (as an open breaker is treated).
+- Deleted for each pool settled, **in `settleCycleIfReconciled`'s own transaction**. A daily job deletes any whose `last_used_at` is over 180 days old.
+
+**AC10 - The limited thread (DL7).** One runner used by both processes: starts a `worker_threads` Worker, passes the bytes, gets plain data back, ends it at 10 seconds or 256 MB. At most two at once per process; others wait, and waiting counts toward a 30-second cap (then 503, nothing stored).
+- Before opening a ZIP: refuse one whose listed contents exceed 100 MB unpacked, or more than 1,000 entries. PDF: at most 300 pages. PDF.js gets no script evaluation, no fonts from the system, no address to fetch.
+- A crash, a hang or no memory gives `limits`: the file is stored and goes to staff; the server goes on.
+- ⛔ No reading while `lockPaymentDecisions` is held.
+
+**AC11 - The table.** `statement_file_passwords`, migration written by hand: `password_id`, `pariwar_id`, `pool_id`, `password_ciphertext` (`piiColumn(1, 'statement_password')`), `created_at`, `last_used_at`. RLS on and FORCED. `twt_app`: SELECT, INSERT, DELETE, and
+UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. The field class is declared once in `field-classes.ts`. A policy-regression spec covers the four RLS cases and the column grant.
+
+**AC12 - The family's app (after the Panel).** The picker offers Excel, CSV, text and PDF. ⚠ Phones label files badly: the picker helps, the server decides. The refusal shows the ruled words, a "choose another file" button and the existing call button. The password step: ruled words, one field
+(hidden, can be shown), wrong-password line; announced to a screen reader; focus goes to the field. `parse-failure` and its words stay as they are for a real bank file. The five-bank buttons go.
+
+**AC13 - The staff page.** Takes the same files; `.csv`-only check and wording go; the bank choice follows AC7 and is not shown when there is one bank. Own staff words for: not a statement file, locked, not proved ("It now waits to be read by hand"). BigDev approves them. `bankNames` stays only to show old codes, there and on the review page.
+
+**AC14 - What goes.** The five parsers, their golden files (250 pairs), `bank-allowlist.yaml`, its loader and test, `registry.ts`, `UnsupportedBankError`, `RECONCILIATION_PARIWAR_SLUG` in both apps. In their place:
+- **made-up** fixtures in the real shapes: each layout of F3 to F7 and F15, each as file and expected rows; every proof rule has one file that fails it alone;
+- `docs`: the bank-parsers README rewritten. `scripts/governance-boundary` and `capability-bar` mention the allowlist only in comments: check, do not guess.
+
+**AC15 - End to end, live database, real routes, real matcher.** The "Done when" line, plus:
+- the matcher, in a fresh process, confirms from a locked file; after settling the password row is gone and the file cannot be opened;
+- the same payment sent as CSV and as PDF gives the same date, amount and number for every line;
+- a picture, a scan, a Word file: refused for staff and family, storage empty, no event;
+- another Pariwar's or another drive's kept password is never tried;
+- a drive that settles while a locked file is on its way: 404, no file, no password left;
+- a search of every log line, audit row and event of the run for the password finds nothing.
+- Mutations, each must go **red**: DL2's rule removed; the sign dropped; "Value Date" preferred; wrapped text put on the nearest line; the store moved before the refusal; the delete removed from settling; the matcher not given passwords; the month-first check removed.
+
+**AC16 - Records.** ADR-0033: addendum (reading by headings, the libraries, the thread, 50 golden files per bank replaced). ADR-0032: `bank_code` is a name. ADR-0034: the password's life. ADR-0035: the second proof. Row 81 (h) gets its MET line **at landing**. Story 7.17 is validated again after this lands.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 - Before any code**
+  - [ ] 0.1 `git fetch`; diff `89b0e0fbd..origin/main` over "Files to change"; re-read what moved.
+  - [x] 0.2 BigDev answered DL1 to DL9: `2026-12-27-681`, no AC changed. Committed alone, 34bf85205.
+  - [ ] 0.3 BigDev sends the Panel note (the Hindi is read and approved for sending, 2026-12-27). ⛔ Task 6 waits for the ruling.
+  - [ ] 0.4 BigDev can get them (2026-12-27); not received yet: the ORIGINAL locked SBI and HDFC files, Excel and PDF, with their passwords typed by BigDev on this machine, never in chat (F14). Without them: go on, and record "locked files: made-up only".
+  - [ ] 0.5 Check both Policy meaning sentences against the Niyamavali; record the result either way.
+  - [ ] 0.6 Baseline: run the specs under "Tests that will feel this" before the first change.
+- [ ] **Task 1 - The reader, pure** (AC1 to AC6): kind, rows, headings, proof, number. Fixtures first. Then run it on the real samples (counts only) and record the numbers beside F1 to F3.
+- [ ] **Task 2 - The limited thread** (AC10), in both processes and in the BUILT output (`node dist/...`), not only under vitest or tsx.
+- [ ] **Task 3 - Table, encryption, deletion** (AC9, AC11): migration, schema, policy, write / read / delete, the settle step, the daily job.
+- [ ] **Task 4 - The upload and the matcher** (AC5, AC7 to AC9): both call the one reader. Contracts, events, domain, api-client.
+- [ ] **Task 5 - The staff page** (AC13) and staff refusals.
+- [ ] **Task 6 - The family's app and refusals** (AC7, AC12), after PQ1 and PQ2. Copy in both languages exactly as ruled. Then the emulator pass, Hindi and English.
+- [ ] **Task 7 - Remove the old parsers** (AC14). Last of the code, so that each step before it can be compared.
+- [ ] **Task 8 - End to end** (AC15), every mutation run and recorded. Browser pass on the staff page.
+- [ ] **Task 9 - The helpline** (DL9): a short page in `docs/runbooks/` with what to say to a family that has only paper; linked from Row 81 (h).
+- [ ] **Task 10 - Records** (AC16), then **full checks**: `pnpm turbo run lint test typecheck`, the root gates, `ci:local` on :5433, before a PR.
+
+## Dev Notes
+
+### Traps
+
+1. **Proved is not complete.** The balance cannot see a lost payment number (F1). Any new shortcut in the reader must be tried against DL2's rule.
+2. **`decodeInput` falls back to latin1**, so nearly any bytes become "text". Kind first, reading after.
+3. **Never write an error text that quotes a cell.** `BankAmountParseError` carries the value; the matcher's alarm prints `String(err)`. Return reason codes from the thread, not messages.
+4. **A line's id** is made from the bank, the reader's version, the row number and the row's cells. The cells must be the same at both readings: no date-dependent or locale-dependent text in `raw_row`. Changing the reader later means a new version; a stored file not yet read then gets other ids, which is harmless, a file half saved is not possible (a save is all or nothing).
+5. **`parsed` is decided at upload.** If the matcher's later reading disagrees, that is a `parse` failure and the file can be set aside after two days. Same inputs (AC5 rule 4) keep that rare.
+6. **`request.file()`** gives only the form fields before the file. `limits.fields` is 8 and allows it. React Native keeps the order of `append`.
+7. **The scope transaction is open while the file is read**, holding a database connection for up to 30 seconds. The API's pool must stand two at once; do the reading before any lock.
+8. **`apps/jobs` runs `node apps/jobs/dist/src/boot.js`, the API `node apps/api/dist/index.js`**: the worker's file must exist there and be found from there. `tsc` copies no non-code file; PDF.js needs its own worker module path in Node.
+9. **`pdfjs-dist`** wants Node 22.13 or later (the images use `node:22-alpine`) and has `@napi-rs/canvas` as an optional part. Text came out without it. Import the `legacy` build.
+10. **`contracts` cannot import `domain`**: the bank enum's lockstep test goes with the enum.
+11. **`microcopy` scans admin code, comments and test ids:** "receipt", "report" and "invoice" fail. Family copy passes the tone and language gates: no "error", "invalid", "failed".
+12. **The writers fence** counts 27 event insert sites: this story adds none.
+13. **Bulk decrypts** each write a key-audit line: decrypt a drive's passwords once per run, only when a file is locked.
+14. **Real statements** are in the main checkout's git-ignored `statement/` folder. Never print, copy or commit them, or a line from them. The password of a real file is as private as the file.
+15. **`turbo`'s cache and the lockfile:** a library taken from the maker's site must be in `pnpm-lock.yaml` with its checksum, and CI and both images must be able to fetch it.
+
+### Files to change
+
+| File | Today | Change | Must keep |
+|---|---|---|---|
+| `packages/bank-parsers/src/` | Five parsers by position; `readStatement` proves headings and balance | AC1 to AC6, AC10; the only exported reader | Pure reading; `RejectedRow` reasons; the caps |
+| `packages/bank-parsers/bihar/`, `bank-allowlist.yaml` | The five banks | Removed (AC14) | - |
+| `packages/domain/src/bank-statement/schema.ts` | `BankCode` of five; amounts lose their sign | The bank is a name; a signed amount helper beside `parseInrToPaise` | Integer paise; the id's namespace; `amount` never below zero |
+| `packages/domain/src/reconciliation/{events,matcher-reads,statement-drives-read,reconciliation-review-read,entries}.ts` | `BankCode` in events; same-bank rule | Names (AC7) | Old stored events parse; `-667` item 2 |
+| `packages/domain/src/alert/settle.ts` | Settles ready pools | Deletes their passwords (AC9) | The lock first; one transaction |
+| `packages/domain/src/schema/statement_file_passwords.ts`, policy, migration `0261`, `encryption/field-classes.ts` | new | AC11 | - |
+| `packages/domain/src/nominee-console/read.ts`, its contract and handler | Pool, takeover | `banks` (AC7) | Self-suppressing answer |
+| `packages/contracts/src/reconciliation/{parse-result,statement-storage,statement-drives}.ts` | Five codes; CSV types | Names; new codes | `.strict()` |
+| `apps/api/src/modules/reconciliation/{handlers,routes}.ts` | Store, then read | AC7 to AC9 | Lock, settled check, clean-up of the stored file, post-commit enqueue |
+| `apps/jobs/src/matcher/matcher-worker.ts`, `boot.ts` | Reads by slug and bank | The one reader; passwords; key service from `deps.ts` | Per-file isolation; F7 of 7.14 (never fetch saved files again) |
+| `apps/jobs/src/` daily job | `identity-document-sweep.ts` is the pattern | New sweep (AC9) | - |
+| `apps/mobile/components/nominee-console/{BankStatementUpload.tsx,upload-view.ts,console-resume.ts}`, `packages/i18n/locales/{en,hi}/nominee-console.json`, `packages/api-client/src/index.ts` | Five buttons; pictures allowed | AC12 | Save-and-resume; the words for a real file |
+| `apps/admin/src/modules/bank-statements/`, `api/{client,hooks}.ts` | CSV only; five banks | AC13 | One form at a time; the confirm step; focus rules |
+
+### Tests that will feel this
+
+`bank-parsers/tests/*`; `domain/tests/bank-statement/schema.test.ts`; `domain/tests/reconciliation/matcher-invariants.test.ts`; `domain/tests/integration/reconciliation/{matcher,statement-drives-read,statement-set-aside}.spec.ts`; `domain/tests/integration/alert/settle-cycle.spec.ts`;
+`domain/tests/integration/nominee-console/last-engaged.spec.ts`; `jobs/tests/{reconciliation-match,matcher-races-live,pool-lifecycle-live,statement-wrong-drive-live}.test.ts`; `api/tests/integration/reconciliation/{upload-core,statement-drives,review-decision-guards}.spec.ts`; `contracts/tests/reconciliation.test.ts`; `admin/tests/bank-statements.test.tsx`;
+`mobile/tests/unit/{bank-statement-upload-view,nominee-console-resume}.test.ts`. `upload-core.spec.ts` pins today's "a PDF routes to the human fallback": it changes on purpose.
+
+Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. Check the machine's load first; one heavy run at a time. `vitest -t` is a regex: parentheses match nothing and look green. Say "proven red" only of a mutation you ran.
+
+### Library notes (looked up 2026-12-27)
+
+- **SheetJS:** `xlsx` on npm stops at 0.18.5 with CVE-2023-30533 (fixed in 0.19.3) and CVE-2024-22363 (fixed in 0.20.2). Fixed versions come from `cdn.sheetjs.com`. `@e965/xlsx` 0.20.3 is another person's copy on npm. Check the newest version on the maker's site before pinning. It cannot open a locked `.xlsx` itself ("File is password-protected").
+- **`exceljs`** was not chosen: it does not read the old `.xls`, which is what ICICI gives.
+- **PDF.js:** CVE-2024-4367 (a font that runs code) was fixed in 4.2.67. Locked files: `PasswordException`, code 1 = none given, 2 = wrong.
+- **`officecrypto-tool`:** unlocked a made-up `.xlsx` in 0.2 seconds; a wrong password throws "The password is incorrect". Not tried: a locked `.xls`.
+- **`csv-parse` 5.6.0** (already used) has GHSA-8cw4-87c7-c6xx, fixed in 7.0.2. It concerns the `columns` option, which we do not use. Upgrading is a separate choice.
+
+### Lessons carried from 7.14 and 7.17
+
+- A check made early is asked again under the lock. The settled check already is; the kept password must follow it.
+- One question, one function: the upload and the matcher once had room to disagree about "read".
+- Tests claimed more than they proved. Make each new test fail once. Review the fix diff as well.
+
+### What this story does not do
+
+- No NEFT number usable (row `7-24`); no "which account?" and no first or last day covered (row `7-18`); no taking a file back (row `7-16`); no typing by staff (row `7-17`); no real safety scan (row `7-23`).
+- No reading of pictures. No check that the file belongs to this family: some files print an IFSC or an account number above the headings, others (HDFC's text, Canara's CSV) print neither. For `7-16` and `7-18` to weigh.
+- A made-up statement with correct arithmetic still passes. The Panel was told (`-666`, option A's cost).
+
+### Stops found on the journey (for AI-11b-11's one list)
+
+| Stop | Effect | Owner |
+|---|---|---|
+| A family whose bank gives only paper | Its drive can never be Verified | DL9: helpline help only. No row. BigDev to accept or mint one |
+| Until `7-24` lands, SBI transfers by NEFT (all 6 electronic deposits in the sample) have no usable number | Those members cannot be matched | Row `7-24`, required before the first real drive |
+| A locked file that opens but cannot be proved goes to staff, who cannot open it (`7-17` DL11) | It waits | `7-17`, when it is validated again: the kept password could open it for them |
+| A drive stopped because the member is found alive | Its password stays until the 180 days | Row `6-22g`: delete it there too |
+
+### References
+
+- [Source: `.decision-log.md`, `2026-12-26-663`; `-666`; `-667` item 2; `2026-12-27-676`; `-677`; `-678`]
+- [Source: `_bmad-output/planning-artifacts/epics.md`, Stories 7.17 to 7.19, 7.23, 7.24, 9.2, 9.3; PRD FR-28 to FR-31]
+- [Source: `_bmad-output/planning-artifacts/architecture.md`, section 5.3, "Bank statement parser sandbox"]
+- [Source: `docs/adr/ADR-0032`, `ADR-0033`, `ADR-0034`, `ADR-0035`; `docs/launch-gate-inventory/inventory-roster.md`, Row 81 (h)]
+- [Source: `_bmad-output/implementation-artifacts/7-14-staff-statement-upload-screen.md`; `7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md`, F6, F13, AC2, AC10, DL11]
+- [Source: `_bmad/custom/load-bearing-invariant-checklist.md`, families 2, 3, 5, 8, 10, 11, 13]
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- 2026-12-27: created by `bmad-create-story 7.19`; ultimate context engine analysis completed, comprehensive developer guide created. No repo code; no repo test was run. The samples were read by a trial script outside the repo, counts only.
+
+### File List
+
+### Change Log
+
+| Date | Version | Change |
+|---|---|---|
+| 2026-12-27 | 1.0 | Created. DL1 to DL9 proposed; the Panel note (PQ1, PQ2) written, not sent |
+| 2026-12-27 | 1.1 | DL1 to DL9 answered, all as proposed (`2026-12-27-681`). No acceptance criterion changed |

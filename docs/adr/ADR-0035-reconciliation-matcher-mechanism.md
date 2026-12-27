@@ -247,6 +247,15 @@ stand.
 aside (`persistStatementEntriesUnlessSetAside`): the run reads the set-aside list once, at its start. (7) Item 5 also refuses a file in which the parser skipped a line that has
 a date and an amount, and holds the payment-number column to its heading.
 
+### Addendum (Story 7.19, 2026-12-27) — the second proof, and the same inputs twice
+
+- **The matcher reads the stored file again with the same reader and the same inputs as the upload:** the bank's name, the Indian day the file was added (not today), the drive's
+  days. The same file therefore gives the same lines and the same line ids.
+- **The second proof is for this matcher.** It confirms by payment number, so a deposit whose number was lost in reading would leave a member who paid unmatched, and open to
+  rejection. Such a file does not count as read ([`2026-12-27-681`](../../.decision-log.md#decision-2026-12-27-681), DL2).
+- **A locked file:** the drive's own passwords are tried, asked for once in a run. The key service or the database not answering, or no thread free, is not the file's fault: it raises
+  an alarm and records no failure. A file that no longer opens is a `parse` failure like any other.
+
 ## Governance principles
 
 ### Decision-support scope: what is automated, and what is never auto-resolved
@@ -389,6 +398,7 @@ resilience port are ratified as shipped.
 
 | Date | Change | Author | Notes |
 |---|---|---|---|
+| 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | The matcher reads with the upload's own inputs; the second proof; locked files. Decision `2026-12-27-681`. |
 | 2026-12-26 | Addendum (Story 7.14) | BigDev (Solo Builder) | Failed and set-aside files; the drive in the saved line id; own drive first; saved rows never refetched; a reading must prove itself. `.decision-log.md` Decisions `2026-12-26-659`, `2026-12-26-663`. |
 | 2026-12-26 | Addendum (Story 7.12, review round 2) | BigDev (Solo Builder) | Unread statements hold a drive; upload takes the payment-decision lock; `empty` reads; `utrFromMember`; Day 15 while live; chunked inserts. `.decision-log.md` Decision `2026-12-26-652`, second dated line. |
 | 2026-12-26 | Addendum (Story 7.12) | BigDev (Solo Builder) | The matcher runs on closed cycles until the drive settles; Indian dates; `reconciliation.statement-read`; one UTR, one confirmation. `.decision-log.md` Decision `2026-12-26-652`. |

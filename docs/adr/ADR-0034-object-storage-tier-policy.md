@@ -161,6 +161,16 @@ data-retention posture" phrasing that the panel found insufficiently legible.
 
 ---
 
+## Addendum (Story 7.19, 2026-12-27) — the password of a locked statement
+
+A bank may lock its file. The stored object stays as the bank made it, locked. Its password lives in `statement_file_passwords` (migration 0261), Tier-1 ciphertext, for ONE drive:
+
+- written only when it opened a file, in the transaction that files the upload; never for a drive that is already settled;
+- read by the upload and the matcher of that drive, only when a file turns out to be locked; never sent anywhere, logged or audited;
+- deleted in the transaction that settles the drive, or by a daily job when unused for 180 days: as long as the files themselves are kept.
+
+[`2026-12-27-681`](../../.decision-log.md#decision-2026-12-27-681) (DL4, DL5); the family's words are the Panel's, `2026-12-27-683`. After the deletion nobody can open the stored file.
+
 ## Amendment A — KYC identity-document copies (Story 3.16)
 
 > **Status:** **drafted — UNRATIFIED.** Authored 2026-11-29 by Story 3.16 (Task 0.6) under author-commit
@@ -221,6 +231,7 @@ delete" (`docs.cloud.google.com/storage/docs/disable-soft-delete`).
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | The life of a locked statement's password. Decisions `2026-12-27-681`, `-683`. |
 | 2026-11-29 | Amendment A (KYC identity-document copies) — drafted, UNRATIFIED | BigDev (Solo Builder), via Story 3.16 | Authors the KYC-document portion this ADR's ratification left unauthored, under author-commit `2026-11-29-532` (building `-502` items 2–3 and `-531`). Plain bytes in their own bucket under the provider's at-rest encryption + audited 300 s signed reads (O2's answer; costs stated); retention per `-502` / `-531`; deletion by the app, ⛔ lifecycle rule; soft-delete retention ZERO, ⛔ versioning. The ratified bank-statement portion is unchanged. Live GCP state UNVERIFIED (⛔ `gcloud` in the session). Two-trustee sign-off = roster Row 61 (c). |
 | 2026-08-01 | drafted → ratified (bank-statement portion) | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day. Scope explicitly limited to the bank-statement portion — the KYC/death-cert/Note-PDF portions remain unauthored and unratified. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |
 | 2026-07-26 | (initial draft) | BigDev (Solo Builder) | Bank-statement tier POLICY authored under Story 9.2; storage WIRING resolved via explicit deferral to Story 9.3 |

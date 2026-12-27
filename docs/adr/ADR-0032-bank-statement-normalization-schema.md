@@ -102,6 +102,14 @@ Two load-bearing representation decisions the code commits:
   Recovery, not automatic reversal" section for how "reversal" is used elsewhere in this ADR
   family when it DOES refer to a TWT-side action (a ledger correction, never a fund movement).
 
+## Addendum (Story 7.19, 2026-12-27) — a bank is a name; a word does not set the type of a numbered deposit
+
+- **`bank_code` holds the bank's NAME** as recorded on the claim (1 to 100 characters). The five old codes are old values of the same field and stay valid. `unknown` stands
+  where the claim has no account recorded.
+- **`entry_type`: a stated exception.** Money in that has a payment number is a `credit`, whatever words stand beside it: a member's own note ("fee", "return") must not turn a
+  contribution into a charge or a reversal (`2026-12-27-682`). Money in shown as a negative withdrawal is a `reversal`. Without a number, the words decide as before.
+- **`parser_version` is `table@1`.** An `entry_id` is made from the bank's name, this version, the line's place and its cells.
+
 ## Ratification (2026-08-01)
 
 Ratified by ≥2 trustees (Dhiraj Rahul + Kalpana Bharti) at the 2026-08-01 Trustee Panel session,
@@ -120,6 +128,7 @@ integer-paise money, and deterministic UUIDv5 `entry_id` stand as shipped.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | `bank_code` is a name; a word no longer sets the type of money in that has a number. Decisions `2026-12-27-681`, `-682`. |
 | 2026-12-26 | Superseded in part | Dhiraj Rahul + Kalpana Bharti (relayed by BigDev) | Only the sentence that adding a bank is a trustee-attested change: any bank in India may be sent. Decision `2026-12-26-666`. |
 | 2026-08-01 | drafted → ratified | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |
 | 2026-08-01 | Pre-ratification revision | BigDev (Solo Builder) | Added the cross-reference note distinguishing bank-recorded "reversal" line items from the TWT-side ledger-correction meaning of "reversal" defined in ADR-0035, requested ahead of presentation. |

@@ -138,6 +138,22 @@ bank, as written in this ADR, no longer stand. The rest of the ADR does. The cod
   coverage, not a TWT system action. See ADR-0035's "Governance principles › Recovery, not automatic
   reversal" section for how this ADR family uses "reversal" when it DOES refer to a TWT-side action.
 
+## Addendum (Story 7.19, 2026-12-27) — one reader for any bank, by headings, that proves itself
+
+Built under `2026-12-26-663`, `-666`, `2026-12-27-678` and [`2026-12-27-681`](../../.decision-log.md#decision-2026-12-27-681) (author-commit). It replaces the five parsers, `bank-allowlist.yaml` and the "50 golden files
+per bank" regime described above; those sections stay as history.
+
+- **By headings, never by position.** `packages/bank-parsers` finds the heading row and gives each column its role. No bank is named in its code. A new bank needs no change.
+- **Four kinds of file:** Excel (`.xlsx`, `.xls`), CSV, text, and a PDF whose text can be read. The kind comes from the bytes. A picture, a scan or a PDF whose letters decode to
+  nonsense is refused and not stored.
+- **A file is used only when it proves its reading,** twice: every balance follows from the one before it; and every electronic deposit inside the drive's days shows its payment
+  number. The arithmetic alone cannot see a lost number. A file that opens and does not prove itself is stored and goes to a person.
+- **Opened in a thread of its own** (`open-file.worker.mjs`): 10 seconds, 256 MB, at most two at once in a process, no environment, no output into our log. V8's own limit does not
+  count byte arrays, so the parent asks for the thread's memory every 50 ms. This is the parser sandbox of architecture §5.3 as built; the thread shares the process.
+- **Libraries, pinned exactly:** `pdfjs-dist` 6.5.438, `@e965/xlsx` 0.20.3 (a re-publication of SheetJS, compared with the maker's own archive: identical except the README and
+  `package.json`; npm's `xlsx` stops at 0.18.5, which has two known holes), `officecrypto-tool` 0.0.19, `csv-parse` 5.6.0.
+- **Tests:** made-up files in the real banks' shapes; one file per rule that breaks that rule and no other. The real samples were read locally, counts only, and are not in the repository.
+
 ## Ratification (2026-08-01)
 
 Ratified by ≥2 trustees (Dhiraj Rahul + Kalpana Bharti) at the 2026-08-01 Trustee Panel session,
@@ -160,6 +176,7 @@ note above.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | One reader for any bank replaces the five parsers, the allow-list and the golden files. Decisions `2026-12-27-681`, `-682`. |
 | 2026-12-26 | Superseded in part | Dhiraj Rahul + Kalpana Bharti (relayed by BigDev) | The five-bank list and the per-bank approval: any bank in India. Decision `2026-12-26-666`. |
 | 2026-12-26 | Dated note | BigDev (Solo Builder) | Real files arrived; the SBI format assumption is wrong; the other four stay un-attested. Decision `2026-12-26-663`. |
 | 2026-08-01 | drafted → ratified | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day, with the baseline-format-assumption risk explicitly carried forward, not resolved. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |

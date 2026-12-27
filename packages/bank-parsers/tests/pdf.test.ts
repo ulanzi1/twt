@@ -44,6 +44,33 @@ describe('the same payments as CSV and as PDF give the same date, amount and num
     expect(lines(fromCsv)).toHaveLength(payments.length);
   });
 
+  it("HDFC's: the statement's days stand right above the headings, and a summary with the totals below the last payment", async () => {
+    // "Statement From : 01/12/2026   To : 31/12/2026", over the Date and the Particulars: read as part of the headings it moved the border between them.
+    const head: Placed[] = [{ x: 120, y: 790, text: 'Statement From : 01/12/2026' }, { x: 300, y: 790, text: 'To : 31/12/2026' }];
+    const total = (sign: 1 | -1): string => (PAYMENTS.reduce((n, p) => n + (p.amount * sign > 0 ? Math.abs(p.amount) * 100 : 0), 0) / 100).toFixed(2);
+    const summary = (debits = total(-1)): Placed[] => [
+      { x: 40, y: 200, text: 'Opening Balance' }, { x: 300, y: 200, text: 'Dr Count' }, { x: 400, y: 200, text: 'Cr Count' }, { x: 570, y: 200, text: 'Debits' }, { x: 650, y: 200, text: 'Credits' }, { x: 740, y: 200, text: 'Closing Bal' },
+      { x: 40, y: 185, text: '1000.00' }, { x: 300, y: 185, text: '3' }, { x: 400, y: 185, text: '5' }, { x: 570, y: 185, text: debits }, { x: 650, y: 185, text: total(1) }, { x: 740, y: 185, text: balances(PAYMENTS).at(-1)!.toFixed(2) },
+    ];
+    const plain = lines(await read(csvFile(csvRows(PAYMENTS))));
+    for (const shape of [WRAPS_BELOW, WRAPS_ABOVE]) {
+      expect(lines(await read(pdfFile(PAYMENTS, { ...shape, head, footer: summary() })))).toEqual(plain);
+      expect(await read(pdfFile(PAYMENTS, { ...shape, head, footer: summary('1.00') }))).toEqual(notProved('line_unread')); // totals that are not ours
+    }
+  });
+
+  it("SBI's: a summary whose columns are not the statement's — one total stands alone under a money column", async () => {
+    const debits = '438.20';
+    const credits = '2012.25';
+    const footer: Placed[] = [
+      { x: 40, y: 200, text: 'Brought Forward' }, { x: 200, y: 200, text: 'Dr Count' }, { x: 300, y: 200, text: 'Cr Count' }, { x: 400, y: 200, text: 'Total Debits' }, { x: 560, y: 200, text: 'Total Credits' }, { x: 700, y: 200, text: 'Closing Balance' },
+      { x: 40, y: 185, text: '1,000.00CR' }, { x: 200, y: 185, text: '3' }, { x: 300, y: 185, text: '5' }, { x: 400, y: 185, text: debits }, { x: 575, y: 185, text: credits }, { x: 700, y: 185, text: '2,574.05CR' },
+    ];
+    expect(lines(await read(pdfFile(PAYMENTS, { ...WRAPS_BELOW, footer })))).toHaveLength(PAYMENTS.length);
+    const wrong = footer.map((w) => (w.text === '2,574.05CR' ? { ...w, text: '2,574.06CR' } : w));
+    expect(await read(pdfFile(PAYMENTS, { ...WRAPS_BELOW, footer: wrong }))).toMatchObject({ outcome: 'not_proved' });
+  });
+
   it('the text as it was: the wrapped lines in their order, words not run together', async () => {
     const reading = await read(pdfFile(PAYMENTS, WRAPS_BELOW));
     if (reading.outcome !== 'read') throw new Error('not read');

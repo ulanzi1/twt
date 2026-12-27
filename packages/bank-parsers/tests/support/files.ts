@@ -178,17 +178,19 @@ export interface PdfShape {
   readonly tallHeadings?: boolean;
   /** Letters 45 points high across the table. */
   readonly watermark?: boolean;
+  /** Between the bank's name and the headings, on every page. */
+  readonly head?: readonly Placed[];
   /** Below the last page's payments. */
   readonly footer?: readonly Placed[];
 }
 const right = (x1: number, text: string, size = 8): number => x1 - text.length * size * 0.6;
 
 export function pdfPages(payments: readonly Payment[], shape: PdfShape): Placed[][] {
-  const { wrap, date = (iso) => dmy(iso, '-'), perPage = 20, tallHeadings = false, watermark = false, footer = [] } = shape;
+  const { wrap, date = (iso) => dmy(iso, '-'), perPage = 20, tallHeadings = false, watermark = false, head = [], footer = [] } = shape;
   const after = balances(payments);
   const pages: Placed[][] = [];
   for (let from = 0; from < payments.length; from += perPage) {
-    const page: Placed[] = [{ x: 40, y: 810, text: 'EXAMPLE BANK LIMITED' }];
+    const page: Placed[] = [{ x: 40, y: 810, text: 'EXAMPLE BANK LIMITED' }, ...head];
     if (tallHeadings) {
       page.push({ x: 40, y: 780, text: 'Transaction' }, { x: 560, y: 780, text: 'Withdrawal' }, { x: 650, y: 780, text: 'Deposit' }, { x: 740, y: 780, text: 'Balance' });
       page.push({ x: 150, y: 775, text: 'Transaction Remarks' });

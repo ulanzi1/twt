@@ -101,11 +101,14 @@ function headingFrom(lines: readonly TextLine[]): readonly HeadingCell[] {
   return cells.sort((a, b) => a.x0 - b.x0);
 }
 
+/** A line of headings holds no number: HDFC prints "Statement From : 01/12/2026 To : …" right above them, over the first two columns. */
+const HOLDS_NUMBER = /\d{2}/;
+
 /** The heading that starts at this line, with how many lines it takes. */
 function headingAt(lines: readonly TextLine[], at: number): { readonly heading: Heading; readonly size: number } | 'ambiguous' | null {
   for (let size = 1; size <= 3 && at + size <= lines.length; size += 1) {
     const taken = lines.slice(at, at + size);
-    if (taken[0]!.y - taken[size - 1]!.y > 2.5 * taken[0]!.h) return null;
+    if (taken[0]!.y - taken[size - 1]!.y > 2.5 * taken[0]!.h || HOLDS_NUMBER.test(textOf(taken[size - 1]!.words))) return null;
     const cells = headingFrom(taken);
     const columns = columnsOfRow({ cells: cells.map((c) => c.text) });
     if (columns === 'ambiguous') return 'ambiguous';

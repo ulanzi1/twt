@@ -102,6 +102,20 @@ function printedBalances(rows: readonly TableRow[], word: RegExp): number[] {
   return found;
 }
 
+/**
+ * A summary below the payments: SBI and HDFC print the opening balance, the two totals and the closing balance in one row, under headings of
+ * its own. ⛔ Believed only by its arithmetic: three amounts or more, and every one of them is one of those four of OUR reading.
+ */
+function isSummary(row: TableRow, lines: readonly Line[], totals: ReadonlySet<number>): boolean {
+  const [first, last] = [lines[0], lines[lines.length - 1]];
+  if (!first || !last) return false;
+  const ends = [first, last].flatMap((l) => (l.balance === null ? [] : [l.balance, l.balance - l.change]));
+  const known = new Set([...totals, ...ends.map(Math.abs)]);
+  const text = row.cells.map((c) => (typeof c === 'number' ? c.toFixed(2) : cellText(c))).join(' | ');
+  const amounts = [...text.matchAll(/(?<![\d.,])\d[\d,]*\.\d{2}(?!\d)/g)].map(([amount]) => parseBalance(amount));
+  return amounts.length >= 3 && amounts.every((n) => n !== null && known.has(n));
+}
+
 /** Rules 1 and 2: one direction through the whole file, and the printed opening and closing balances with it. */
 function balancesFollow(lines: readonly Line[], openings: readonly number[], closings: readonly number[]): boolean {
   const holds = (ordered: readonly Line[]): boolean => {
@@ -199,7 +213,7 @@ export function readTable(rows: readonly TableRow[], context: ReadingContext, { 
     const words = row.cells.map(cellText).join(' ');
     const isTotals = amounts.every((n) => totals.has(n)) && (amounts.length > 1 || /total/i.test(words));
     const isBalance = (OPENING.test(words) || CLOSING.test(words)) && amounts.every((n) => totals.has(n) || printed.has(n));
-    if (!isTotals && !isBalance) return no('line_unread');
+    if (!isTotals && !isBalance && !isSummary(row, lines, totals)) return no('line_unread');
   }
 
   if (lines.length === 0) return { ok: true, entries: [], rejected };

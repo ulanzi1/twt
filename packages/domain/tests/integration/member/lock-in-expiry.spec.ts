@@ -517,8 +517,9 @@ describe.skipIf(!hasDatabase)('Story 3.14 — runLockInExpiryTick (live DB)', { 
   }
   /** Run the tick against a held `members` lock; what it did within `windowMs` (⛔ hangs the test when unbounded). */
   async function tickAgainstHeldScan(tickPool: pg.Pool, opts: Parameters<typeof runLockInExpiryTick>[2], windowMs: number) {
-    const started = Date.now();
     return withMembersLocked(async () => {
+      // From HERE: waiting for the table behind a parallel file's transaction is ⛔ the tick's time (it failed CI twice at 6.16a, whose files hold `members` longer).
+      const started = Date.now();
       const tick = runLockInExpiryTick(tickPool, new Date(), opts).then(
         () => ({ kind: 'resolved' as const, ms: Date.now() - started }),
         (err: { code?: string }) => ({ kind: 'rejected' as const, code: err.code, ms: Date.now() - started }),

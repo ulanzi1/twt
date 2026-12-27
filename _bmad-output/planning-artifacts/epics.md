@@ -5248,7 +5248,7 @@ So that a family whose file the system cannot prove is not left with a drive tha
 **When** the list is sent on
 **Then** it counts only after a different person has accepted it
 
-> The open points of `-688` are answered by `-690`. The statement is worked on only on an office computer and is not sent to another company. ⚠ The program that makes the list has no row yet.
+> The open points of `-688` are answered by `-690`. The statement is worked on only on an office computer and is not sent to another company. The program that makes the list is row `7-26`.
 
 *Added 2026-12-26 (Story 7.14's code review, `7.14-CR-W2`; `2026-12-26-667`, second dated line):*
 
@@ -5378,6 +5378,31 @@ So that I can send the statement myself, weeks after the claim was filed.
 **Given** any answer the family cannot act on by waiting
 **When** the upload is refused
 **Then** the screen never says "try again in a little while" for it
+
+---
+
+### Story 7.26: A Program That Lists a Statement's Payments, on an Office Computer `[TOOLING]`
+
+> Added 2026-12-27 by Decision `2026-12-27-691` (row 7-26; from `-690`). Required before the first real drive (Row 81 (l)). The full acceptance criteria are written by its own create-story.
+> Story 7.17 checks the list and does not need this program to be built; without it staff would make the lists by hand.
+
+As a member of the Trust's staff,
+I want a program on the office computer to make the list of payments from a bank's file,
+So that nobody types a statement in by hand and no family's statement leaves the office.
+
+**Acceptance Criteria:**
+
+**Given** a bank's file that the system could not read by itself, locked or not
+**When** staff give it to the program, with its password if it has one
+**Then** they get a list of date, payment number and amount in the format Story 7.17 takes, and nothing else from the file
+
+**Given** any file
+**When** the program works on it
+**Then** nothing is sent over a network, and what it leaves on the computer is stated and can be deleted
+
+**Given** real samples from several banks
+**When** the program's lists are put through Story 7.17's own check
+**Then** how many pass, and why the others fail, is recorded in counts only, before staff use it
 
 ---
 

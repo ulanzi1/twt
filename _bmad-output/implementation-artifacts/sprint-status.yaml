@@ -1,3 +1,4 @@
+# last_updated: 2026-12-27bi (STORY 7.17 v2.1 - BigDev: the build decisions agreed, all as proposed; row 7-26 minted (the program that makes the list, on an office computer; Row 81 (l)); the sentence about the password goes into the Claim Terms if the Panel agrees -> -691, committed alone (5e75209df). The Claim Terms are a draft nobody can accept in the app yet, so that way staff see no password for now. The Panel note's Q3 has four options; NOT sent. Records only; nothing pushed.)
 # last_updated: 2026-12-27bh (STORY 7.17 - validated again after 7-19 landed, and rewritten (v2.0) around BigDev's decision -690, committed alone (9a238325c): for a file the system cannot prove, staff download it, a program on an office computer makes a list of date, payment number and amount, and the system checks it against the bank's file; 5,000 lines. Its Panel note rewritten, NOT sent: who prepares and checks; no second person when every check passes; staff seeing a locked file's password. Row stays ready-for-dev; the program has no row yet. Epics 7.17 and Row 81 (f) follow. Nothing pushed. Records only.)
 # last_updated: 2026-12-28k (ROW 6-42 - BigDev: it also builds the text for the first decision (`2026-12-28-701`, committed alone). Order: 6-42's create-story first, then 6-41's; 7-20 starts after 7-17 lands. Records only.)
 # last_updated: 2026-12-28j (ROWS 6-41, 6-42, 6-43 - THE PANEL RULED on both notes (DR + KB, relayed by BigDev): `2026-12-28-698` (Q1 D amended, Q2 B, Q3 D, Q4 A) and `2026-12-28-699` (all A), each committed alone. All three rows stay backlog; their create-story may start. Open: which row builds 6-42's Q2 A; who receives a paper when the District Admin refused; a counsel question on checking a caller by PAN or Aadhaar digits. Records only.)
@@ -23686,6 +23687,7 @@ development_status:
   # 2026-12-27bg: 7-19 has landed. ⚠ Validate this story again before dev (its own first lines), with the imported list of -688; real PDFs that are not proven now wait for it.
   # 2026-12-27bh: VALIDATED again at 1637c7a11 and REWRITTEN (v2.0) around `2026-12-27-690`: no typing; a program on an office computer makes the list, the system checks it against the bank's file.
   # Not started: PQ1 to PQ3 are the Panel's (note rewritten, not sent; Tasks 4 to 7 wait); DL1, DL2, DL3, DL5, DL6, DL7, DL9, DL12 proposed, not answered. Row unchanged.
+  # 2026-12-27bi: build decisions AGREED (`2026-12-27-691`), story v2.1. Only the Panel's PQ1 to PQ3 are open. Tasks 1 to 3 may start.
   7-17-staff-read-a-stored-statement-and-type-in-its-deposits: ready-for-dev
   # 2026-12-26: minted by `2026-12-26-660`. Today one account's statement is enough for "read after the close" (`-652` DL4 (c)). New family wording ("which
   # account?") probably needs a Panel note. Required before the first real drive (Row 81 (g)).
@@ -23723,6 +23725,9 @@ development_status:
   # 2026-12-27: minted by `2026-12-27-685`. Nothing in the app opens the family's statement page, and its upload never asks for the handover code it needs (both since 9.3; `7.19-D1`, `-D2`).
   # Required before the first real drive (Row 81 (k)). Every new sentence for a family needs a Panel note, written by its create-story.
   7-25-the-family-can-open-and-send-its-statement: backlog
+  # 2026-12-27: minted by `2026-12-27-691` (from `-690`). A program on an office computer makes the list (date, payment number, amount) from a bank's file the system cannot read;
+  # nothing leaves the computer. 7-17 checks the list. Required before the first real drive (Row 81 (l)).
+  7-26-a-program-that-lists-a-statements-payments: backlog
   epic-7-retrospective: done
 
   # ==========================================================================

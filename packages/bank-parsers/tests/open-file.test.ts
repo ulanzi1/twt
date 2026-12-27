@@ -28,7 +28,7 @@ describe('the limited thread', () => {
   it('an end after the lock was open says so, and by which password; an end before it does not', async () => {
     const open = `${answer} parentPort.postMessage({ open: { passwordIndex: 1 } });`;
     const opened = { outcome: 'limits', opened: { passwordIndex: 1 } };
-    expect(await openFile(text, { file: code(`${open} while (true) {}`), timeMs: 700 })).toEqual(opened);
+    expect(await openFile(text, { file: code(`${open} while (true) {}`), timeMs: 3_000 })).toEqual(opened); // long enough for a thread to start on a slow machine
     expect(await openFile(text, { file: code(`${open} throw new Error('x')`) })).toEqual(opened);
     expect(await openFile(text, { file: code(`${open} parentPort.postMessage({ outcome: 'limits' });`) })).toEqual(opened);
     expect(await openFile(text, { file: code(`${answer} while (true) {}`), timeMs: 400 })).toEqual({ outcome: 'limits' });

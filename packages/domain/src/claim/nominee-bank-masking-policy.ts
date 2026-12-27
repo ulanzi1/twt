@@ -342,8 +342,8 @@ export async function setNomineeBankMaskingSchedule(
   // Serialize concurrent writers to THIS Pariwar's schedule BEFORE the close-head / max-version /
   // insert sequence (review 2026-09-03). Without it two interleaved `super_admin` PUTs both read the
   // same `max(version)` and the loser hits `pariwar_nominee_bank_masking_schedule_pariwar_version_uq`
-  // (or `…_pariwar_current_uq`) with a bare 23505 — which is not in the error-mapping registry, so
-  // the caller sees an opaque 500 for a benign write-write race. Transaction-scoped, auto-released at
+  // (or `…_pariwar_current_uq`) with a 23505. (When the lock was added that was a bare 23505 and an
+  // opaque 500; since Story 11b.24 the catch below turns it into the registered 409.) Transaction-scoped, auto-released at
   // COMMIT/ROLLBACK; mirrors the `pg_advisory_xact_lock(hashtext(...))` convention in
   // `pool/fixed-amount.ts` — the `pool_fixed_amount_schedule` precedent the Panel named for this
   // table. ⛔ Do not introduce a different hash function.

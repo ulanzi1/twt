@@ -311,9 +311,12 @@ describe('MaskingSchedulePage — the change form', () => {
 
   it('⭐ the success line names the CATCH-UP GAP rather than papering over it', async () => {
     const user = userEvent.setup();
-    client.setNomineeBankMaskingSchedule.mockResolvedValue(
-      schedule({ setting: { mode: 'permanent' }, configured: true, version: 1 }),
-    );
+    // ⚠ The reload after a save returns what was saved, as the server does. "Saved" is shown only while that version IS the setting.
+    const savedRow = schedule({ setting: { mode: 'permanent' }, configured: true, version: 1 });
+    client.setNomineeBankMaskingSchedule.mockImplementation(async () => {
+      client.getNomineeBankMaskingSchedule.mockResolvedValue(savedRow);
+      return savedRow;
+    });
     renderPage(schedule());
     await screen.findByTestId('nominee-bank-masking-submit');
 
@@ -336,9 +339,11 @@ describe('MaskingSchedulePage — the change form', () => {
 describe('Story 11b.8 — focus after a successful Save', () => {
   it('lands on the change section heading (⛔ the disabled button, ⛔ <body>)', async () => {
     const user = userEvent.setup();
-    client.setNomineeBankMaskingSchedule.mockResolvedValue(
-      schedule({ setting: { mode: 'after_days', maskAfterDays: 5 }, configured: true, version: 2 }),
-    );
+    const savedRow = schedule({ setting: { mode: 'after_days', maskAfterDays: 5 }, configured: true, version: 2 });
+    client.setNomineeBankMaskingSchedule.mockImplementation(async () => {
+      client.getNomineeBankMaskingSchedule.mockResolvedValue(savedRow); // the reload returns what was saved
+      return savedRow;
+    });
     renderPage(schedule());
     await screen.findByTestId('nominee-bank-masking-submit');
     await user.type(screen.getByTestId('nominee-bank-masking-rationale'), 'Board resolution');
@@ -360,6 +365,8 @@ describe('Story 11b.24 — the version the person saw', () => {
     saving: 'This change is already being saved. Wait a few seconds and try again. If this message stays, reload the page.',
     noConnection:
       'We could not reach the server, so we do not know whether your change was saved. Try again without changing anything: it will not be saved twice.',
+    // `2026-12-27-679`, approved by BigDev in the code review.
+    loadFailed: 'We could not load the current setting. Reload the page to try again.',
   };
   const days = (n: number, version: number) =>
     schedule({ setting: { mode: 'after_days', maskAfterDays: n }, configured: true, version });
@@ -536,10 +543,238 @@ describe('Story 11b.24 — the version the person saw', () => {
     expect(byId('rationale')).toHaveValue('Board resolution');
   });
 
-  it('⛔ a failed first LOAD never says we do not know whether a change was saved', async () => {
-    client.getNomineeBankMaskingSchedule.mockRejectedValue(new ApiError(503, 'http.503', 'x'));
+  // `2026-12-27-679`. Until the code review this leg only checked that "could not reach" was absent, and the words shown were
+  // "Something went wrong on the server and the change may not have been saved": a statement about a save, for a load.
+  it.each([
+    ['a gateway answer', new ApiError(503, 'http.503', 'x')],
+    ['a server fault', new ApiError(500, 'internal.error', 'the server`s own words')],
+    ['an ended session', new ApiError(401, 'auth.session_required', 'x')],
+    ['no answer', new TypeError('Failed to fetch')],
+  ])('⛔ a failed first LOAD (%s) has its own words, and says nothing about a change being saved or not', async (_label, failure) => {
+    client.getNomineeBankMaskingSchedule.mockRejectedValue(failure);
     renderWithClient(<MaskingSchedulePage pariwarId={PARIWAR} />);
-    expect((await screen.findByTestId('nominee-bank-masking-status-error')).textContent).not.toMatch(/could not reach/);
+    expect((await screen.findByTestId('nominee-bank-masking-status-error')).textContent).toBe(WORDS.loadFailed);
+    expect(document.body.textContent).not.toMatch(/saved/i);
+  });
+
+  it('a 403 on the load keeps the ruling`s words', async () => {
+    client.getNomineeBankMaskingSchedule.mockRejectedValue(new ApiError(403, 'auth.forbidden', 'x'));
+    renderWithClient(<MaskingSchedulePage pariwarId={PARIWAR} />);
+    expect((await screen.findByTestId('nominee-bank-masking-status-error')).textContent).toMatch(/centrally/i);
+  });
+
+  it('⭐ a save whose reload FAILS: the load words stand above the setting, which stays, beside a "Saved" that is true', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockResolvedValue(permanent(4));
+    client.getNomineeBankMaskingSchedule.mockRejectedValue(new ApiError(503, 'http.503', 'x'));
+    await user.click(byId('mode-permanent'));
+    await user.type(byId('rationale'), 'r');
+    await user.click(byId('submit'));
+    await screen.findByTestId('nominee-bank-masking-saved');
+    expect((await screen.findByTestId('nominee-bank-masking-status-error')).textContent).toBe(WORDS.loadFailed);
+    // The setting in force, its version and the hint are still on the page (the S6 shape): they are what the person decides about.
+    expect(byId('setting').textContent).toMatch(/at all times/i);
+    expect(byId('version').textContent).toBe('4');
+    expect(byId('version-hint').textContent).toBe(WORDS.hint);
+  });
+
+  it('⭐⭐ a lost connection: the save and the load after it both fail — the form, the text, the setting and the right words all stay', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockRejectedValue(new TypeError('Failed to fetch'));
+    await user.type(byId('rationale'), 'Board resolution');
+    await user.click(byId('submit'));
+    expect((await screen.findByTestId('nominee-bank-masking-submit-error')).textContent).toBe(WORDS.noConnection);
+
+    await reload(new TypeError('Failed to fetch'));
+    expect((await screen.findByTestId('nominee-bank-masking-status-error')).textContent).toBe(WORDS.loadFailed);
+    expect(byId('submit-error').textContent).toBe(WORDS.noConnection);
+    expect(byId('rationale')).toHaveValue('Board resolution');
+    expect(byId('version').textContent).toBe('3');
+    expect(maybe('changed-while-editing')).toBeNull();
+  });
+
+  // Code review 2026-12-27. Emptying the reason used to count as an undone edit: the form took the newest version (the person's own
+  // change, just loaded), the retyped body differed, a new key was made, and the same change was saved a second time.
+  it('⭐⭐ after a lost answer, clearing the text and typing it again is the SAME attempt: the same version and the same key', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockRejectedValue(new TypeError('Failed to fetch'));
+    await user.type(byId('rationale'), 'Board resolution');
+    await user.click(byId('submit'));
+    await screen.findByTestId('nominee-bank-masking-submit-error');
+    await reload(days(30, 4)); // the save had landed: version 4 is the person's own change
+
+    await user.clear(byId('rationale'));
+    await user.type(byId('rationale'), 'Board resolution');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    expect(saves()[1]![1]).toEqual(saves()[0]![1]);
+    expect(saves()[1]![1]).toMatchObject({ expectedVersion: 3 });
+    expect(saves()[1]![2]).toBe(saves()[0]![2]);
+  });
+
+  // The version can also move WHILE the first save is still running (the fields stay open): the person returns to the tab, their own
+  // version 4 loads, they empty the reason and the form follows it. Then the answer is lost. The same change is still the same attempt.
+  it('⭐⭐ …also when the form followed the newer version while the first save was still running', async () => {
+    const user = await open(days(30, 3));
+    let lose: (reason: Error) => void = () => undefined;
+    client.setNomineeBankMaskingSchedule.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        lose = reject;
+      }),
+    );
+    await user.type(byId('rationale'), 'Board resolution');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    await reload(days(30, 4));
+    await user.clear(byId('rationale'));
+    await act(async () => {
+      lose(new TypeError('Failed to fetch'));
+    });
+    expect((await screen.findByTestId('nominee-bank-masking-submit-error')).textContent).toBe(WORDS.noConnection);
+
+    client.setNomineeBankMaskingSchedule.mockRejectedValue(new TypeError('Failed to fetch'));
+    await user.type(byId('rationale'), 'Board resolution');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    expect(saves()[1]![1]).toEqual(saves()[0]![1]);
+    expect(saves()[1]![2]).toBe(saves()[0]![2]);
+  });
+
+  // The other half: a DIFFERENT change after a lost answer is a new change. From an emptied form it carries the newest version the
+  // page has loaded, and a new key. (A hold on the version would refuse it once against the person's own earlier change.)
+  it('⭐ after a lost answer, a DIFFERENT change from an emptied form is a new attempt: the newest version and a new key', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await user.type(byId('rationale'), 'Board resolution');
+    await user.click(byId('submit'));
+    await screen.findByTestId('nominee-bank-masking-submit-error');
+    await reload(days(30, 4));
+
+    await user.clear(byId('rationale'));
+    client.setNomineeBankMaskingSchedule.mockResolvedValue(days(30, 5));
+    await user.type(byId('rationale'), 'A different reason');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    expect(saves()[1]![1]).toMatchObject({ expectedVersion: 4, rationale: 'A different reason' });
+    expect(saves()[1]![2]).not.toBe(saves()[0]![2]);
+  });
+
+  // ⚠ "The first try may have been saved" is a fact about the ATTEMPT. An answer to the retry that settles nothing must not erase it.
+  it('⭐⭐ a retry answered "still being saved" is still the same attempt on the next press', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new ApiError(409, 'nominee_bank_masking.idempotency_in_progress', 'x'));
+    await user.type(byId('rationale'), 'Board resolution');
+    await user.click(byId('submit'));
+    await screen.findByTestId('nominee-bank-masking-submit-error');
+    await reload(days(30, 4)); // the save had landed
+    await user.clear(byId('rationale'));
+    await user.type(byId('rationale'), 'Board resolution');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(byId('submit-error').textContent).toBe(WORDS.saving));
+    client.setNomineeBankMaskingSchedule.mockResolvedValue(days(30, 4));
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(3));
+    expect(saves().map((c) => c[1]['expectedVersion'])).toEqual([3, 3, 3]);
+    expect(new Set(saves().map((c) => c[2])).size).toBe(1);
+  });
+
+  // The mark comes off with a version conflict: the same values entered again are then a NEW attempt on the newest version.
+  it('⭐ after a CONFLICT, the same values from an emptied form go out with the newest version and a new key', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new ApiError(409, CONFLICT, 'x'));
+    await user.type(byId('rationale'), 'Board resolution');
+    await user.click(byId('submit'));
+    await screen.findByTestId('nominee-bank-masking-submit-error');
+    // The first try had NOT landed, and version 4 is somebody's change with the same setting: the unchanged retry is refused.
+    client.getNomineeBankMaskingSchedule.mockResolvedValue(days(30, 4));
+    await user.click(byId('submit'));
+    await waitFor(() => expect(byId('submit-error').textContent).toBe(WORDS.conflict));
+    await waitFor(() => expect(byId('version').textContent).toBe('4'));
+
+    client.setNomineeBankMaskingSchedule.mockResolvedValue(days(30, 5));
+    await user.clear(byId('rationale'));
+    await user.type(byId('rationale'), 'Board resolution');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(3));
+    expect(saves()[2]![1]).toEqual({ ...saves()[0]![1], expectedVersion: 4 });
+    expect(saves()[2]![2]).not.toBe(saves()[0]![2]);
+  });
+
+  // A retry with the same key gets the FIRST answer back. If the setting was changed again meanwhile, that answer is older than what
+  // the page already holds, and it must not be put over it: the page would show the old setting as the one in force.
+  it('⭐ a replayed FIRST answer that is older than the setting on the page does not replace it, and is not called "the setting of record"', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await user.type(byId('rationale'), 'Board resolution');
+    await user.click(byId('submit'));
+    await screen.findByTestId('nominee-bank-masking-submit-error');
+    await reload(days(9, 5)); // the save had landed as version 4, and somebody then made version 5
+
+    // The person puts the same change in again. It is the same attempt, so the server answers with the first save: version 4.
+    await user.clear(byId('rationale'));
+    await waitFor(() => expect(byId('days')).toHaveValue('9'));
+    await user.clear(byId('days'));
+    await user.type(byId('days'), '30');
+    await user.type(byId('rationale'), 'Board resolution');
+    client.setNomineeBankMaskingSchedule.mockResolvedValue(days(30, 4));
+    client.getNomineeBankMaskingSchedule.mockReturnValue(new Promise(() => {})); // the reload after it never answers
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    expect(saves()[1]).toEqual(saves()[0]);
+    await waitFor(() => expect(byId('rationale')).toHaveValue('')); // the save has been answered and the form started again
+    expect(byId('version').textContent).toBe('5');
+    expect(maybe('saved')).toBeNull();
+  });
+
+  it('…and once a save is refused as a conflict, an undone edit follows the newest setting again', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await user.type(byId('rationale'), 'first');
+    await user.click(byId('submit'));
+    await screen.findByTestId('nominee-bank-masking-submit-error');
+    // A different change this time: a new body, refused because version 4 is there.
+    client.setNomineeBankMaskingSchedule.mockRejectedValueOnce(new ApiError(409, CONFLICT, 'x'));
+    client.getNomineeBankMaskingSchedule.mockResolvedValue(days(9, 4));
+    await user.type(byId('rationale'), ' and more');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(byId('submit-error').textContent).toBe(WORDS.conflict));
+    await waitFor(() => expect(byId('version').textContent).toBe('4'));
+
+    await user.clear(byId('rationale')); // the edit is undone: the outcome is known now, so the form follows
+    await waitFor(() => expect(byId('days')).toHaveValue('9'));
+    client.setNomineeBankMaskingSchedule.mockResolvedValue(days(9, 5));
+    await user.type(byId('rationale'), 'again');
+    await user.click(byId('submit'));
+    await waitFor(() => expect(saves()).toHaveLength(3));
+    expect(saves()[2]![1]).toMatchObject({ expectedVersion: 4, setting: { mode: 'after_days', maskAfterDays: 9 } });
+  });
+
+  it('"Saved" is shown only while the saved version IS the setting: it goes when a newer one arrives from elsewhere', async () => {
+    const user = await open(days(30, 3));
+    client.setNomineeBankMaskingSchedule.mockResolvedValue(days(30, 4));
+    client.getNomineeBankMaskingSchedule.mockResolvedValue(days(30, 4));
+    await user.type(byId('rationale'), 'r');
+    await user.click(byId('submit'));
+    await screen.findByTestId('nominee-bank-masking-saved');
+    await reload(days(9, 5)); // nobody is editing: the form follows, and "this is now the setting of record" would be false
+    await waitFor(() => expect(maybe('saved')).toBeNull());
+    expect(maybe('changed-while-editing')).toBeNull();
+    expect(byId('days')).toHaveValue('9');
+  });
+
+  // Checklist family 13 (d). A status element added to the page with its text already in it is not reliably spoken.
+  it('the status element is on the page BEFORE it has anything to say, and the messages arrive inside it', async () => {
+    const user = await open(days(30, 3));
+    const region = byId('submit').closest('form')!.querySelector('[role="status"]');
+    expect(region).not.toBeNull();
+    expect(region!.textContent).toBe('');
+    await user.type(byId('rationale'), 'r');
+    await reload(permanent(4));
+    expect(byId('changed-while-editing').parentElement).toBe(region);
   });
 
   it('⛔ "changed while editing" is not said while the save itself is running', async () => {

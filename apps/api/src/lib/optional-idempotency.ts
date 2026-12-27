@@ -13,6 +13,15 @@
 // ⚠ The caller checks the key BEFORE its `expectedVersion` (`-201` cl.2): a person's own retry carries the old version, and must get
 // the first answer, ⛔ not "this has changed".
 //
+// ⚠ THE KEY IS NOT TIED TO THE BODY (`-201` cl.3 names route + scope + Pariwar only; the shared store's behaviour, recorded in
+// `deferred-work.md`). The same key with a DIFFERENT body gets the first answer, and the second change is ⛔ not made. A caller must
+// make a new key for a changed body; the admin pages do (`attemptKey`). `fixed-amount.spec.ts` and the masking `admin.spec.ts` pin it.
+//
+// ⚠ TWO WINDOWS (code review 2026-12-27; the `data-protection/handlers.ts` split). A claim holds for `CLAIM_TTL_SECONDS` while its
+// request runs, so a key whose process died says "still being saved" for minutes, ⛔ not for a day. Once the answer is recorded it
+// is replayed for `REPLAY_TTL_SECONDS`. A claim that is taken over after it expired runs again and is refused by the version
+// check when the first run did commit: nothing is saved twice.
+//
 // ⚠ Claim BEFORE opening a scope transaction where the route opens its own: the store takes its own connection.
 
 import type { idempotency } from '@twt/domain';
@@ -20,8 +29,10 @@ import type { FastifyRequest } from 'fastify';
 
 import { BadRequestError, ConflictError } from '../http-errors.js';
 
-/** An operator's or a proxy's retry lands well inside this; the drive-target window. */
-const TTL_SECONDS = 24 * 60 * 60;
+/** How long a claim holds while its request runs. It must exceed the handler's runtime; a dead claim blocks only this long. */
+const CLAIM_TTL_SECONDS = 300;
+/** How long a recorded answer is replayed for the same key. An operator's or a proxy's retry lands well inside this; the drive-target window. */
+const REPLAY_TTL_SECONDS = 24 * 60 * 60;
 const MAX_KEY_LENGTH = 255;
 
 export interface OptionalIdempotencyOptions {
@@ -51,7 +62,17 @@ function readKey(request: FastifyRequest, invalidCode: string): string | null {
   return key;
 }
 
-export async function withOptionalIdempotency<T>(
+/**
+ * Refuse an unusable `Idempotency-Key` (400) as the handler's FIRST step. For a route whose handler has refusals of its own before
+ * it calls {@link withOptionalIdempotency}: a bad key must then be a 400 with no audit line, whatever the handler would have refused
+ * (AC 6). ⚠ The route's hooks (session, scope, permission, step-up) and the body's validation still come before any handler.
+ */
+export function assertUsableIdempotencyKey(request: FastifyRequest, invalidCode: string): void {
+  readKey(request, invalidCode);
+}
+
+/** ⚠ `T extends object`: the store reads a recorded `null` as "no answer yet", so a `run` that returned nothing could never be replayed. */
+export async function withOptionalIdempotency<T extends object>(
   request: FastifyRequest,
   store: idempotency.KeyedStore,
   options: OptionalIdempotencyOptions,
@@ -61,7 +82,7 @@ export async function withOptionalIdempotency<T>(
   if (clientKey === null) return run();
 
   const key = `${options.namespace}:${clientKey}`;
-  if ((await store.claim(key, TTL_SECONDS)) === 'already_claimed') {
+  if ((await store.claim(key, CLAIM_TTL_SECONDS)) === 'already_claimed') {
     const stored = await store.getResult(key);
     if (stored !== null) return stored as T;
     throw new ConflictError('A change with this Idempotency-Key is still being saved — wait and try again', options.inProgressCode);
@@ -80,7 +101,7 @@ export async function withOptionalIdempotency<T>(
     throw err;
   }
   try {
-    await store.recordResult(key, result);
+    await store.recordResult(key, result, { extendTtlSeconds: REPLAY_TTL_SECONDS });
   } catch (err) {
     request.log.error({ err }, 'optional-idempotency: the change is saved, but its result could not be recorded');
     await free();

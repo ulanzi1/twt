@@ -513,11 +513,26 @@ describe.skipIf(!hasDatabase)('Nominee-bank masking-schedule admin surface (Stor
     expect(codeOf(await put(null, { mode: 'permanent' }))).toBe('nominee_bank_masking.version_conflict');
   });
 
+  // Code review 2026-12-27. The key is NOT tied to the body (`optional-idempotency.ts`, its header): pinned so a change is seen.
+  it('the same key with a DIFFERENT body gets the first answer, and the second change is not made', async () => {
+    const pariwarId = freshPariwar();
+    const { put } = await superAdmin(pariwarId);
+    const key = randomUUID();
+    const first = await put(null, { mode: 'permanent' }, key);
+    expect(first.statusCode).toBe(200);
+    const other = await put(1, { mode: 'after_days', maskAfterDays: 7 }, key);
+    expect(other.statusCode).toBe(200);
+    expect(other.json()).toEqual(first.json());
+    expect((await storedRows(pariwarId)).map((r) => r.version)).toEqual([1]);
+    expect((await auditLines(pariwarId)).map((l) => l.action)).toEqual([AUDIT_ACTION]);
+  });
+
   it('a failed attempt frees its key; bad and busy keys are refused with no audit line', async () => {
     const pariwarId = freshPariwar();
     const { put } = await superAdmin(pariwarId);
     const key = randomUUID();
-    expect((await put(9, { mode: 'permanent' }, key)).statusCode).toBe(409);
+    const refused = await put(9, { mode: 'permanent' }, key);
+    expect([refused.statusCode, codeOf(refused)]).toEqual([409, 'nominee_bank_masking.version_conflict']);
     expect((await put(null, { mode: 'permanent' }, key)).statusCode).toBe(200);
 
     const before = (await auditLines(pariwarId)).length;

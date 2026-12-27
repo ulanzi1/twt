@@ -1,8 +1,9 @@
 // The /p/$pariwarId/nominee-bank-masking route component (Story 11b.3a, Task 5).
 //
-// A `/p/:pariwarId/`-scoped admin route, mirroring DirectoryPublicationRoute EXACTLY. Reads the
+// A `/p/:pariwarId/`-scoped admin route, modelled on DirectoryPublicationRoute. Reads the
 // path-scoped `pariwarId` and threads it into the tenant-scoped API calls. An unauthenticated
-// session (401) bounces to /login.
+// session (401) bounces to /login. ⚠ Two differences since Story 11b.24's code review: a session read that
+// only FAILED TO REFRESH keeps the page, and the page is keyed by Pariwar (both explained below).
 //
 // ⛔ THERE IS NO CLIENT-SIDE GRANT GATE, AND ADDING ONE WOULD BREAK THE PAGE FOR EVERYONE.
 // `pariwar.manage_nominee_bank_masking` is a PARIWAR-dimension grant and is therefore never present
@@ -19,7 +20,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
 import { useEffect } from 'react';
 
-import { useSession } from '../api/hooks.js';
+import { isSessionOver, useSession } from '../api/hooks.js';
 import { MaskingSchedulePage } from '../modules/nominee-bank-masking/MaskingSchedulePage.js';
 
 export function NomineeBankMaskingRoute(): ReactElement {
@@ -28,13 +29,18 @@ export function NomineeBankMaskingRoute(): ReactElement {
   const params = useParams({ strict: false }) as { pariwarId?: string };
   const pariwarId = params.pariwarId;
 
+  // ⚠ Only a session that is OVER sends the person to sign in. A failed refresh of a session that is still held (a lost connection
+  // when the person returns to the tab) must not unmount the page: the typed text and the message about their save would be gone.
+  const signedOut = isSessionOver(session);
   useEffect(() => {
-    if (session.isError) void navigate({ to: '/login' });
-  }, [session.isError, navigate]);
+    if (signedOut) void navigate({ to: '/login' });
+  }, [signedOut, navigate]);
 
   if (session.isLoading) return <p role="status">Checking your session…</p>;
-  if (session.isError) return <p role="status">Redirecting to sign in…</p>;
+  if (signedOut) return <p role="status">Redirecting to sign in…</p>;
   if (!pariwarId)
     return <p role="alert">Missing Pariwar in route — cannot load the masking schedule.</p>;
-  return <MaskingSchedulePage pariwarId={pariwarId} />;
+  // `key`: a move to another Pariwar starts a new page, as on the contribution-amount route. A save still in flight for the Pariwar
+  // left behind then keeps its own answer handling, and cannot be written into the next Pariwar's view (Story 11b.24 code review).
+  return <MaskingSchedulePage key={pariwarId} pariwarId={pariwarId} />;
 }

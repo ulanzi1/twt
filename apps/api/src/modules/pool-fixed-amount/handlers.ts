@@ -47,7 +47,7 @@ import {
   ForbiddenError,
   UnauthorizedError,
 } from '../../http-errors.js';
-import { withOptionalIdempotency } from '../../lib/optional-idempotency.js';
+import { assertUsableIdempotencyKey, withOptionalIdempotency } from '../../lib/optional-idempotency.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
@@ -124,6 +124,8 @@ function rejectionReason(err: unknown): string {
   return err instanceof Error ? err.name : 'unknown';
 }
 
+const IDEMPOTENCY_KEY_INVALID_CODE = 'pool.fixed_amount_idempotency_key_invalid';
+
 interface FixedAmountContext {
   actorId: string;
   pariwarId: ids.PariwarId;
@@ -140,13 +142,13 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
    * was lost would press again and be told the amount had changed, when they had changed it.
    * ⚠ `run` covers everything from the scope transaction to the audit event and the hook, so a replay repeats none of them.
    */
-  function once<T>(request: FastifyRequest, ctx: FixedAmountContext, route: 'schedule' | 'emergency', run: () => Promise<T>): Promise<T> {
+  function once<T extends object>(request: FastifyRequest, ctx: FixedAmountContext, route: 'schedule' | 'emergency', run: () => Promise<T>): Promise<T> {
     return withOptionalIdempotency(
       request,
       idempotencyStore,
       {
         namespace: `pool-fixed-amount:${route}:${ctx.pariwarIdStr}`,
-        invalidCode: 'pool.fixed_amount_idempotency_key_invalid',
+        invalidCode: IDEMPOTENCY_KEY_INVALID_CODE,
         inProgressCode: 'pool.fixed_amount_idempotency_in_progress',
       },
       run,
@@ -156,7 +158,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
   /**
    * Establish the request context + resolve the actor-display snapshot (R5) FIRST — before any tx.
    * A missing/empty display name BLOCKS with AdminDisplayNameMissingError (409), fail-closed: no
-   * row, no event, no audit line. NO fallback of any kind.
+   * row and no notification, and ONE `admin_pool_fixed_amount.rejected` audit event (rejected attempts are audited). NO fallback of any kind.
    */
   async function contextOf(request: FastifyRequest): Promise<FixedAmountContext> {
     const scopeTx = request.scopeTx;
@@ -296,6 +298,9 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
 
     /** POST …/admin/pool-fixed-amount/schedule — a STANDARD (90-day-notice) change (AC1). */
     async postSchedule(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountScheduleResponse> {
+      // A bad key is a 400 with no audit line, whatever this handler would refuse next: `contextOf` audits a missing display name
+      // (AC 6). The route's hooks and the body's validation have already run.
+      assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE);
       const ctx = await contextOf(request);
       const body = request.body as PoolFixedAmountScheduleRequest;
       const effectiveFrom = new Date(body.effective_from);
@@ -340,6 +345,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
 
     /** POST …/admin/pool-fixed-amount/emergency — an EMERGENCY override (AC3/AC4). Step-up-gated. */
     async postEmergency(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountEmergencyResponse> {
+      assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE); // before `contextOf`, as in `postSchedule`
       const ctx = await contextOf(request);
       const body = request.body as PoolFixedAmountEmergencyRequest;
       const effectiveFrom = new Date(body.effective_from);

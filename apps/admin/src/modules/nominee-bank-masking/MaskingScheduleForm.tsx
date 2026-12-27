@@ -246,20 +246,25 @@ export function MaskingScheduleForm({
           {submitError}
         </p>
       )}
-      {!submitError && changedWhileEditing && (
-        <p
-          role="status"
-          className="rounded border border-status-warn-fg/40 bg-status-warn-fg/5 p-2 text-sm"
-          data-testid="nominee-bank-masking-changed-while-editing"
-        >
-          {t('nomineeBankMasking.form.changedWhileEditing')}
-        </p>
-      )}
-      {!submitError && !changedWhileEditing && savedMessage && (
-        <p role="status" className="text-sm" data-testid="nominee-bank-masking-saved">
-          {savedMessage}
-        </p>
-      )}
+      {/* ⚠ The `role="status"` element is ALWAYS on the page and only its text comes and goes: a status element added with its text
+          already in it is not reliably spoken by a screen reader (checklist family 13 (d); code review 2026-12-27). */}
+      {/* ⚠ `sr-only` while it is empty: an empty item would add a blank row to this column (`gap-3`). It stays in the page and in the
+          accessibility tree either way. */}
+      <div role="status" className={!submitError && (changedWhileEditing || savedMessage) ? undefined : 'sr-only'}>
+        {!submitError && changedWhileEditing && (
+          <p
+            className="rounded border border-status-warn-fg/40 bg-status-warn-fg/5 p-2 text-sm"
+            data-testid="nominee-bank-masking-changed-while-editing"
+          >
+            {t('nomineeBankMasking.form.changedWhileEditing')}
+          </p>
+        )}
+        {!submitError && !changedWhileEditing && savedMessage && (
+          <p className="text-sm" data-testid="nominee-bank-masking-saved">
+            {savedMessage}
+          </p>
+        )}
+      </div>
     </form>
   );
 }

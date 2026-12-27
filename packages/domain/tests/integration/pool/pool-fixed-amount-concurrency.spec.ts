@@ -3,7 +3,8 @@
 // Both paths (`scheduleStandardChange`, `applyEmergencyOverride`) take one advisory lock per Pariwar and compare the version the
 // person saw with the newest one INSIDE it. The second writer waits, re-reads, and is refused.
 //
-// ⚠ THE RACE IS FORCED: A is held open past the point where B has tried to take the lock (`drive-target-concurrency.spec.ts`).
+// ⚠ THE RACE IS FORCED: A is held open until B is SEEN waiting for the lock in `pg_locks` (`_lock-wait.ts`), ⛔ not for a fixed time:
+// on a loaded machine B could start after A's COMMIT, and the leg was then green with the lock removed (code review 2026-12-27).
 // ⭐ THE DISCRIMINATOR IS `actualVersion`: without the lock B collides on the unique index, and the 23505 backstop throws the SAME
 // class with the SAME code, carrying the version B read BEFORE A committed. ⛔ Do not weaken that assertion.
 //
@@ -22,6 +23,7 @@ import {
   scheduleStandardChange,
   seedGenesisFixedAmount,
 } from '../../../src/pool/index.js';
+import { backendPid, waitUntilWaitingForAdvisoryLock, waitUntilWaitingForLock } from '../_lock-wait.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
@@ -90,12 +92,13 @@ describe.skipIf(!hasDatabase)('contribution amount — two-connection write race
     return client;
   }
 
-  /** A writes and is held open; B writes meanwhile; A commits. Returns what B got. */
+  /** A writes and is held open; B writes meanwhile and is seen WAITING for the lock; only then A commits. Returns what B got. */
   async function race(pariwar: string, expectedVersion: number | null, first: Write, second: Write): Promise<unknown> {
     let bError: unknown = null;
     const a = await beginScoped(pariwar);
     const b = await beginScoped(pariwar);
     try {
+      const bPid = await backendPid(b);
       await first(bindScopedDb(a), pariwar, expectedVersion, 600);
       const bWrite = (async () => {
         try {
@@ -106,9 +109,14 @@ describe.skipIf(!hasDatabase)('contribution amount — two-connection write race
           await b.query('ROLLBACK').catch(() => undefined);
         }
       })();
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      await a.query('COMMIT');
+      // ⭐ Without the lock B never waits for it, and this throws: the leg fails whatever the machine's load.
+      let notWaiting: unknown = null;
+      await waitUntilWaitingForAdvisoryLock(pool, bPid).catch((err: unknown) => {
+        notWaiting = err;
+      });
+      await a.query(notWaiting === null ? 'COMMIT' : 'ROLLBACK');
       await bWrite;
+      if (notWaiting !== null) throw new Error(`${(notWaiting as Error).message}; writer B ended with: ${String(bError ?? 'no error')}`);
     } finally {
       await a.query('ROLLBACK').catch(() => undefined);
       await b.query('ROLLBACK').catch(() => undefined);
@@ -182,6 +190,128 @@ describe.skipIf(!hasDatabase)('contribution amount — two-connection write race
       TIMEOUT,
     );
   }
+
+  it(
+    '⭐ the two paths share ONE lock: a standard save and an emergency save from the same page — the second is refused carrying version 2',
+    async () => {
+      const pariwar = freshPariwar();
+      const seed = await beginScoped(pariwar);
+      try {
+        await seedGenesisFixedAmount(bindScopedDb(seed), { pariwarId: toPariwarId(pariwar), fixedAmount: 500 });
+        await seed.query('COMMIT');
+      } finally {
+        await seed.query('ROLLBACK').catch(() => undefined);
+        seed.release();
+      }
+      const err = await race(pariwar, 1, standard, emergency);
+      expect(err).toBeInstanceOf(PoolFixedAmountVersionConflictError);
+      expect((err as PoolFixedAmountVersionConflictError).actualVersion).toBe(2);
+      expect(await stored(pariwar)).toEqual({
+        rows: [
+          { version: 1, fixed_amount: 500 },
+          { version: 2, fixed_amount: 600 },
+        ],
+        attestations: 0, // the refused emergency left no attestation
+      });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    '⭐ THE 23505 BACKSTOP: a row written WITHOUT the lock collides with a save — the save gets the conflict class, ⛔ not a bare 23505',
+    async () => {
+      // The only way past the lock is a writer that does not take it. A inserts version 1 raw and is held open; B takes the lock,
+      // reads no schedule, passes its own `null` check and waits on A's index entry; A commits; B's insert is a unique violation.
+      // ⚠ `actualVersion` is then the `null` B read under the lock: after a 23505 the transaction is aborted and cannot read again.
+      const pariwar = freshPariwar();
+      let bError: unknown = null;
+      const a = await beginScoped(pariwar);
+      const b = await beginScoped(pariwar);
+      try {
+        await a.query(
+          `INSERT INTO pool_fixed_amount_schedule (pariwar_id, version, fixed_amount, effective_from, effective_until, change_type, created_by_actor)
+           VALUES ($1, 1, 500, now(), NULL, 'standard', 'raw-writer')`,
+          [pariwar],
+        );
+        const bPid = await backendPid(b);
+        const bWrite = (async () => {
+          try {
+            await standard(bindScopedDb(b), pariwar, null, 999);
+            await b.query('COMMIT');
+          } catch (err) {
+            bError = err;
+            await b.query('ROLLBACK').catch(() => undefined);
+          }
+        })();
+        // B is blocked on A's uncommitted index entry (A never took the advisory lock): commit A only once B is seen waiting there.
+        let notWaiting: unknown = null;
+        await waitUntilWaitingForLock(pool, bPid, 'transactionid').catch((err: unknown) => {
+          notWaiting = err;
+        });
+        await a.query(notWaiting === null ? 'COMMIT' : 'ROLLBACK');
+        await bWrite;
+        if (notWaiting !== null) throw new Error(`${(notWaiting as Error).message}; writer B ended with: ${String(bError ?? 'no error')}`);
+      } finally {
+        await a.query('ROLLBACK').catch(() => undefined);
+        await b.query('ROLLBACK').catch(() => undefined);
+        a.release();
+        b.release();
+      }
+      expect(bError).toBeInstanceOf(PoolFixedAmountVersionConflictError);
+      expect((bError as PoolFixedAmountVersionConflictError).code).toBe('pool.fixed_amount_version_conflict');
+      expect((bError as PoolFixedAmountVersionConflictError).expectedVersion).toBeNull();
+      expect((bError as PoolFixedAmountVersionConflictError).actualVersion).toBeNull();
+      expect((await stored(pariwar)).rows).toEqual([{ version: 1, fixed_amount: 500 }]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    '⭐ THE 23505 BACKSTOP, the attestation: an attestation written WITHOUT the lock collides with an emergency save — the conflict class, and no schedule row',
+    async () => {
+      // The second 23505 arm (`applyEmergencyOverride`, the attestation insert). A inserts the attestation for version 1 raw and is
+      // held open; B's emergency save writes schedule version 1 and then waits on A's index entry; A commits; B's insert collides.
+      const pariwar = freshPariwar();
+      let bError: unknown = null;
+      const a = await beginScoped(pariwar);
+      const b = await beginScoped(pariwar);
+      try {
+        const bPid = await backendPid(b);
+        await a.query(
+          `INSERT INTO pool_fixed_amount_emergency_attestations
+             (pariwar_id, schedule_version, fixed_amount, panel, attested_by_actor, attested_display, documented_reason)
+           VALUES ($1, 1, 500, $2::jsonb, 'raw-writer', 'Raw Writer', 'A row written without the lock (23505 backstop leg).')`,
+          [pariwar, JSON.stringify([{ actor_id: 'x', actor_display: 'X' }, { actor_id: 'y', actor_display: 'Y' }])],
+        );
+        const bWrite = (async () => {
+          try {
+            await emergency(bindScopedDb(b), pariwar, null, 999);
+            await b.query('COMMIT');
+          } catch (err) {
+            bError = err;
+            await b.query('ROLLBACK').catch(() => undefined);
+          }
+        })();
+        let notWaiting: unknown = null;
+        await waitUntilWaitingForLock(pool, bPid, 'transactionid').catch((err: unknown) => {
+          notWaiting = err;
+        });
+        await a.query(notWaiting === null ? 'COMMIT' : 'ROLLBACK');
+        await bWrite;
+        if (notWaiting !== null) throw new Error(`${(notWaiting as Error).message}; writer B ended with: ${String(bError ?? 'no error')}`);
+      } finally {
+        await a.query('ROLLBACK').catch(() => undefined);
+        await b.query('ROLLBACK').catch(() => undefined);
+        a.release();
+        b.release();
+      }
+      expect(bError).toBeInstanceOf(PoolFixedAmountVersionConflictError);
+      expect((bError as PoolFixedAmountVersionConflictError).code).toBe('pool.fixed_amount_version_conflict');
+      // B's schedule row went with its transaction: the schedule and its attestation are written together or not at all.
+      expect(await stored(pariwar)).toEqual({ rows: [], attestations: 1 });
+    },
+    TIMEOUT,
+  );
 
   it(
     'the lock is PER PARIWAR — a write to another tenant does not wait for a held one',

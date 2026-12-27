@@ -11,7 +11,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
 import { useEffect } from 'react';
 
-import { useSession } from '../api/hooks.js';
+import { isSessionOver, useSession } from '../api/hooks.js';
 import { FixedAmountPage } from '../modules/pool-fixed-amount/FixedAmountPage.js';
 
 export function FixedAmountRoute(): ReactElement {
@@ -20,12 +20,15 @@ export function FixedAmountRoute(): ReactElement {
   const params = useParams({ strict: false }) as { pariwarId?: string };
   const pariwarId = params.pariwarId;
 
+  // ⚠ Only a session that is OVER sends the person to sign in. A failed refresh of a session that is still held (a lost connection
+  // when the person returns to the tab) must not unmount the page: the typed text and the message about their save would be gone.
+  const signedOut = isSessionOver(session);
   useEffect(() => {
-    if (session.isError) void navigate({ to: '/login' });
-  }, [session.isError, navigate]);
+    if (signedOut) void navigate({ to: '/login' });
+  }, [signedOut, navigate]);
 
   if (session.isLoading) return <p role="status">Checking your session…</p>;
-  if (session.isError) return <p role="status">Redirecting to sign in…</p>;
+  if (signedOut) return <p role="status">Redirecting to sign in…</p>;
   if (!pariwarId) return <p role="alert">Missing Pariwar in route — cannot load fixed-amount schedule.</p>;
   // `key`: a move to another Pariwar starts a new page. Typed values and a version number belong to ONE Pariwar's schedule, and the
   // next one can have the same version number (Story 11b.24).

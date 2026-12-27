@@ -772,8 +772,8 @@ async function insertNewHead(
       })
       .returning();
   } catch (err) {
-    // 23505 on (pariwar_id, version) OR the partial-unique open-head index → a concurrent write
-    // raced us (the caller re-reads + retries).
+    // 23505 on (pariwar_id, version) OR the partial-unique open-head index → a write got past the lock. It becomes the same
+    // conflict as a stale version: the person reloads and decides again (⛔ not a silent re-read and retry — Story 11b.24).
     if (isFixedAmountUniqueViolation(err)) {
       throw new PoolFixedAmountVersionConflictError(input.pariwarId, input.expectedVersion, input.actualVersion);
     }

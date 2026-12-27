@@ -701,6 +701,118 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
     expect(codeOf(await w.send(route, null))).toBe('pool.fixed_amount_version_conflict');
   });
 
+  // Code review 2026-12-27. The key is NOT tied to the body (`optional-idempotency.ts`, its header): pinned so a change is seen.
+  it.each(ROUTES)('%s: the same key with a DIFFERENT body gets the first answer, and the second change is not made', async (route) => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    const key = randomUUID();
+    const first = await w.send(route, null, { key });
+    expect(first.statusCode).toBe(201);
+    const since = mark(p);
+    const other = await w.send(route, 1, { key, body: { fixed_amount: 999 } });
+    expect(other.statusCode).toBe(201);
+    expect(other.json()).toEqual(first.json());
+    expect(since()).toEqual({ audits: [], hooks: 0 });
+    expect((await stored(p)).versions).toEqual([1]);
+  });
+
+  // Code review 2026-12-27 (AC 6). `contextOf` audits a missing display name, and it runs before the key is used: the key's
+  // shape is checked first, so a bad key is a 400 with no audit event whoever sends it.
+  it.each(ROUTES)('%s: a bad key from an admin with no display name is the 400, with no audit event', async (route) => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    const c = await td.pool.connect();
+    try {
+      await c.query('UPDATE users SET display_name = NULL WHERE id = $1', [w.userId]);
+    } finally {
+      c.release();
+    }
+    const since = mark(p);
+    const bad = await w.send(route, null, { key: ' ' });
+    expect([bad.statusCode, codeOf(bad)]).toEqual([400, 'pool.fixed_amount_idempotency_key_invalid']);
+    expect(since()).toEqual({ audits: [], hooks: 0 });
+    // The control: with a usable key the display name is what refuses, and that refusal IS audited.
+    const good = await w.send(route, null, { key: randomUUID() });
+    expect([good.statusCode, codeOf(good)]).toEqual([409, 'admin.display_name_missing']);
+    expect(since()).toEqual({ audits: [['admin_pool_fixed_amount.rejected', 'AdminDisplayNameMissingError']], hooks: 0 });
+    expect((await stored(p)).versions).toEqual([]);
+  });
+
+  // Code review 2026-12-27 (checklist family 3). The write routes had no denial legs of their own; the key is read inside the
+  // handler, after the session, scope and permission hooks, so a key cannot get a caller past them. A valid body and a key each.
+  it.each([
+    ['schedule', scheduleUrl, { fixed_amount: 600, effective_from: inDays(120) }],
+    [
+      'emergency',
+      emergencyUrl,
+      { fixed_amount: 750, effective_from: new Date().toISOString(), documented_reason: 'reserve adequacy', panel_actor_ids: [randomUUID(), randomUUID()] },
+    ],
+  ] as const)('%s: 401 without a session, 404 without a grant, 403 without the permission — and nothing is written', async (_route, url, body) => {
+    const p = freshPariwar();
+    const post = (client: Client, key: string = randomUUID()) =>
+      client.inject({
+        method: 'POST',
+        url: url(p),
+        headers: { 'idempotency-key': key },
+        payload: { ...body, expected_version: null },
+      });
+    expect((await post(makeClient(app))).statusCode).toBe(401);
+    const noGrant = await authenticate({ displayName: 'No Grant' });
+    expect((await post(noGrant.client)).statusCode).toBe(404);
+    const helpline = await authenticate({ displayName: 'Helpline Op' });
+    await grant(helpline.userId, p, 'helpline_operator');
+    const denied = await post(helpline.client);
+    // ⚠ The CODE too: the emergency route's step-up gate also answers 403, and this leg must fail if the permission check is removed.
+    expect([denied.statusCode, codeOf(denied)]).toEqual([403, 'authz.forbidden']);
+    expect(await stored(p)).toEqual({ versions: [], attestations: [] });
+  });
+
+  // The key's namespace is route + Pariwar, with no actor in it. A key that already HOLDS a recorded answer must still not get a
+  // caller past the session, scope and permission hooks: they run before the handler reads the key.
+  it.each(ROUTES)('⭐ %s: a key that holds a recorded answer does not let another caller read it — 401, 404 and 403 as without it', async (route) => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    const key = randomUUID();
+    const first = await w.send(route, null, { key });
+    expect(first.statusCode).toBe(201);
+    const url = route === 'schedule' ? scheduleUrl(p) : emergencyUrl(p);
+    // Any valid body will do: the three refusals come from the hooks, before the handler and the key.
+    const payload =
+      route === 'schedule'
+        ? { expected_version: null, fixed_amount: 600, effective_from: inDays(120) }
+        : {
+            expected_version: null,
+            fixed_amount: 750,
+            effective_from: new Date().toISOString(),
+            documented_reason: 'reserve adequacy',
+            panel_actor_ids: [randomUUID(), randomUUID()],
+          };
+    const replay = (client: Client) => client.inject({ method: 'POST', url, headers: { 'idempotency-key': key }, payload });
+    expect((await replay(makeClient(app))).statusCode).toBe(401);
+    const noGrant = await authenticate({ displayName: 'No Grant' });
+    expect((await replay(noGrant.client)).statusCode).toBe(404);
+    const helpline = await authenticate({ displayName: 'Helpline Op' });
+    await grant(helpline.userId, p, 'helpline_operator');
+    const denied = await replay(helpline.client);
+    expect([denied.statusCode, codeOf(denied)]).toEqual([403, 'authz.forbidden']);
+    // The control: the person who made the change still gets the first answer.
+    expect((await w.send(route, null, { key })).json()).toEqual(first.json());
+  });
+
+  // The two windows of `optional-idempotency.ts`, on the real store: a recorded answer is kept for a day, ⛔ not for the claim's
+  // five minutes (a mocked store cannot show that `extendTtlSeconds` is honoured).
+  it('a recorded answer is kept for about 24 hours', async () => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    const key = randomUUID();
+    expect((await w.send('schedule', null, { key })).statusCode).toBe(201);
+    const row = await idempotency.createKeyedStore(td.pool).inspect(`pool-fixed-amount:schedule:${p}:${key}`);
+    expect(row?.status).toBe('completed');
+    const hoursLeft = ((row?.expiresAt.getTime() ?? 0) - Date.now()) / 3_600_000;
+    expect(hoursLeft).toBeGreaterThan(23);
+    expect(hoursLeft).toBeLessThanOrEqual(24.1);
+  });
+
   it('a key is per route: the one used for a standard change does not replay on the emergency route', async () => {
     const p = freshPariwar();
     const w = await writers(p);
@@ -715,7 +827,8 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
     const p = freshPariwar();
     const w = await writers(p);
     const key = randomUUID();
-    expect((await w.send(route, 9, { key })).statusCode).toBe(409); // refused: stale
+    const refused = await w.send(route, 9, { key }); // refused: stale
+    expect([refused.statusCode, codeOf(refused)]).toEqual([409, 'pool.fixed_amount_version_conflict']);
     expect((await w.send(route, null, { key })).statusCode).toBe(201); // the same key, corrected
 
     const since = mark(p);

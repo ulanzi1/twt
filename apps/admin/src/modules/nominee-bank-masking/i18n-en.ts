@@ -113,6 +113,8 @@ const EN: Record<string, string> = {
   // day count outside the permitted range). ⛔ Nothing was saved; the form itself is the fix.
   'nomineeBankMasking.error.invalid':
     'The server rejected these values, so nothing was saved. Check that the rationale is not excessively long and that the number of days is a whole number within the permitted range, then try again.',
+  // A failed LOAD (`2026-12-27-679`): nothing was being saved, so it must not say a change may be unsaved.
+  'nomineeBankMasking.error.loadFailed': 'We could not load the current setting. Reload the page to try again.',
   'nomineeBankMasking.error.unexpected':
     'Something went wrong on the server and the change may not have been saved. Reload the page to check the current setting before trying again.',
 };

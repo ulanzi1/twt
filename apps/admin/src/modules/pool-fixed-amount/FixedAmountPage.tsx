@@ -15,6 +15,8 @@ import { ApiError, isOutcomeUnknown } from '../../api/client.js';
 import {
   attemptKey,
   FIXED_AMOUNT_VERSION_CONFLICT,
+  noteAttemptOutcome,
+  sameAttemptBody,
   useApplyFixedAmountEmergency,
   useFixedAmountEligibleAttestors,
   useFixedAmountView,
@@ -24,6 +26,7 @@ import {
   type AttemptKey,
 } from '../../api/hooks.js';
 import { resolveEn as t } from './i18n-en.js';
+import { localDatetimeInDays } from './local-datetime.js';
 
 export interface FixedAmountPageProps {
   pariwarId: string;
@@ -69,14 +72,7 @@ function newer(a: number | null, b: number | null): number | null {
   return Math.max(a, b);
 }
 
-/** A `Date` N days from now, formatted for a `datetime-local` input (`YYYY-MM-DDTHH:mm`). */
-function localDatetimeInDays(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 16);
-}
-
-/** A local ISO string ~91 days out — the default the standard-change date picker suggests (server re-checks). */
+/** Local wall time ~91 days out — the default the standard-change date picker suggests (server re-checks). */
 function defaultStandardEffectiveFrom(): string {
   return localDatetimeInDays(91);
 }
@@ -165,11 +161,13 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
     const amount = Number(stdAmount);
     if (!Number.isInteger(amount) || amount <= 0) return;
     if (!stdEffectiveFrom) return; // an emptied date field must not reach `new Date('')` (Invalid Date)
-    const body = {
-      expected_version: stdVersion,
-      fixed_amount: amount,
-      effective_from: new Date(stdEffectiveFrom).toISOString(),
-    };
+    // ⚠ After a save whose outcome is unknown, the same change entered again is the SAME attempt: it goes out with the version, and
+    // so the key, it had (`sameAttemptBody`). Otherwise it was saved a second time.
+    const body = sameAttemptBody(
+      stdAttempt,
+      { expected_version: stdVersion, fixed_amount: amount, effective_from: new Date(stdEffectiveFrom).toISOString() },
+      'expected_version',
+    );
     standard.mutate(
       { body, idempotencyKey: attemptKey(stdAttempt, body) },
       {
@@ -178,6 +176,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
           setSavedVersion((v) => newer(v, entry.version));
           resetStandard();
         },
+        onError: (err) => noteAttemptOutcome(stdAttempt, err, FIXED_AMOUNT_VERSION_CONFLICT),
       },
     );
   };
@@ -201,13 +200,17 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
     const panel = panelActorIds();
     // A lone actor is not a "panel" (POOL_FIXED_AMOUNT_PANEL_MIN — server rejects too).
     if (panel.length < 2 || emgReason.trim() === '') return;
-    const body = {
-      expected_version: emgVersion,
-      fixed_amount: amount,
-      effective_from: new Date(emgEffectiveFrom).toISOString(),
-      documented_reason: emgReason.trim(),
-      panel_actor_ids: panel,
-    };
+    const body = sameAttemptBody(
+      emgAttempt,
+      {
+        expected_version: emgVersion,
+        fixed_amount: amount,
+        effective_from: new Date(emgEffectiveFrom).toISOString(),
+        documented_reason: emgReason.trim(),
+        panel_actor_ids: panel,
+      },
+      'expected_version', // the same change again after a lost answer: see `submitStandard`
+    );
     emergency.mutate(
       // The step-up re-send below passes the same body, so it carries the same version and the same key.
       { body, idempotencyKey: attemptKey(emgAttempt, body) },
@@ -221,6 +224,8 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
           requestStepUp.reset();
         },
         onError: (err) => {
+          // ⚠ A step-up prompt in answer to a RETRY must not erase "the first try may have been saved": the mark is on the attempt.
+          noteAttemptOutcome(emgAttempt, err, FIXED_AMOUNT_VERSION_CONFLICT);
           // A step-up-required 403 is the SIGNAL to elevate — not a hard error (the cycle-freeze precedent).
           if (err instanceof ApiError && err.code === 'auth.step_up_required') setStepUpRequired(true);
         },
@@ -243,6 +248,11 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
 
   const data = view.data;
   const eligible = attestors.data?.attestors ?? [];
+
+  // ⚠ The emergency form is BUSY while its save OR the step-up verification is in progress: the verification sends the save itself
+  // when it succeeds. With "Apply" still open during it, two saves could be in flight, and the first one's answer (a lost one
+  // included) was then never handled; with the fields open, the save went out with values that were no longer on screen.
+  const emgBusy = emergency.isPending || verifyStepUp.isPending;
 
   // ONE message per form, the first that applies (S4): a save error, then "changed while editing", then the last success.
   // ⛔ "Changed while editing" is not said while a save is in progress: the newer version is then usually the person's own.
@@ -318,6 +328,9 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
                   className="rounded border px-2 py-1 text-sm"
                   inputMode="numeric"
                   value={stdAmount}
+                  // ⚠ Closed while the save is in progress: the form is reset when the answer comes, and what was typed meanwhile
+                  // would be wiped without a word (code review 2026-12-27). The same on every field of both forms.
+                  disabled={standard.isPending}
                   onChange={(e) => setStdAmount(e.target.value)}
                 />
               </label>
@@ -328,6 +341,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
                   className="rounded border px-2 py-1 text-sm"
                   min={STANDARD_EFFECTIVE_FROM_MIN}
                   value={stdEffectiveFrom}
+                  disabled={standard.isPending}
                   onChange={(e) => setStdEffectiveFrom(e.target.value)}
                 />
               </label>
@@ -340,22 +354,23 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
                 Schedule change
               </button>
             </div>
-            {standard.isSuccess && !stdChanged && (
-              <p role="status" className="mt-2 text-sm text-status-ok-fg">
-                Scheduled version {standard.data?.entry.version} — ₹{standard.data?.entry.fixed_amount} effective{' '}
-                {standard.data ? new Date(standard.data.entry.effective_from).toLocaleDateString() : ''}.
-              </p>
-            )}
             {stdError && (
               <p role="alert" className="mt-2 text-sm text-status-fail-fg">
                 {stdError}
               </p>
             )}
-            {stdChanged && (
-              <p role="status" className="mt-2 text-sm text-status-warn-fg">
-                {t('fixedAmount.save.changedWhileEditing')}
-              </p>
-            )}
+            {/* ⚠ The `role="status"` element is ALWAYS on the page and only its text comes and goes: a status element added with its
+                text already in it is not reliably spoken by a screen reader (checklist family 13 (d); code review 2026-12-27).
+                The success line and "changed while editing" both arrive inside it. */}
+            <div role="status">
+              {standard.isSuccess && !stdChanged && (
+                <p className="mt-2 text-sm text-status-ok-fg">
+                  Scheduled version {standard.data?.entry.version} — ₹{standard.data?.entry.fixed_amount} effective{' '}
+                  {standard.data ? new Date(standard.data.entry.effective_from).toLocaleDateString() : ''}.
+                </p>
+              )}
+              {stdChanged && <p className="mt-2 text-sm text-status-warn-fg">{t('fixedAmount.save.changedWhileEditing')}</p>}
+            </div>
           </section>
 
           <section aria-label="Emergency override" className="rounded border border-status-warn-fg p-4">
@@ -375,6 +390,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
                     className="rounded border px-2 py-1 text-sm"
                     inputMode="numeric"
                     value={emgAmount}
+                    disabled={emgBusy}
                     onChange={(e) => setEmgAmount(e.target.value)}
                   />
                 </label>
@@ -384,6 +400,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
                     type="datetime-local"
                     className="rounded border px-2 py-1 text-sm"
                     value={emgEffectiveFrom}
+                    disabled={emgBusy}
                     onChange={(e) => setEmgEffectiveFrom(e.target.value)}
                   />
                 </label>
@@ -394,6 +411,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
                   className="rounded border px-2 py-1 text-sm"
                   rows={2}
                   value={emgReason}
+                  disabled={emgBusy}
                   onChange={(e) => setEmgReason(e.target.value)}
                 />
               </label>
@@ -406,15 +424,19 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
               <fieldset className="flex flex-col gap-1 text-xs">
                 <legend className="opacity-70">{t('fixedAmount.panel.heading')}</legend>
                 <p className="opacity-70">{t('fixedAmount.panel.hint')}</p>
-                {attestors.isLoading ? (
-                  <p role="status">{t('fixedAmount.panel.loading')}</p>
-                ) : attestors.isError ? (
+                {/* ⚠ A failed RELOAD of the list sets `isError` while the list is still held. The list then stays, with the error above
+                    it: the ticks are still sent with the form, so the person must be able to see and change them (Story 11b.24
+                    code review, the S6 shape). */}
+                {attestors.isError && (
                   <p role="alert" className="text-status-fail-fg">
                     {attestors.error instanceof ApiError && attestors.error.status === 403
                       ? t('fixedAmount.panel.forbidden')
                       : t('fixedAmount.panel.error')}
                   </p>
-                ) : eligible.length === 0 ? (
+                )}
+                {attestors.isLoading ? (
+                  <p role="status">{t('fixedAmount.panel.loading')}</p>
+                ) : !attestors.data ? null : eligible.length === 0 ? (
                   <p role="status" className="text-status-warn-fg">
                     {t('fixedAmount.panel.empty')}
                   </p>
@@ -432,6 +454,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
                             <input
                               type="checkbox"
                               checked={emgPanel.has(a.actor_id)}
+                              disabled={emgBusy}
                               onChange={() => togglePanelMember(a.actor_id)}
                             />
                             {/* Display NAME is what a trustee recognises; the actor id is what is
@@ -451,7 +474,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
               <button
                 type="button"
                 className="w-fit rounded bg-status-fail-fg px-4 py-2 text-sm text-white disabled:opacity-50"
-                disabled={emergency.isPending}
+                disabled={emgBusy}
                 onClick={runEmergency}
               >
                 Apply emergency override
@@ -482,7 +505,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
                     <button
                       type="button"
                       className="rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50"
-                      disabled={verifyStepUp.isPending || otp.trim() === ''}
+                      disabled={emgBusy || otp.trim() === ''}
                       onClick={verify}
                     >
                       Verify &amp; apply
@@ -497,22 +520,20 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
               </div>
             )}
 
-            {emergency.isSuccess && !emgChanged && (
-              <p role="status" className="mt-2 text-sm text-status-ok-fg">
-                Emergency override applied — version {emergency.data?.entry.version}, ₹
-                {emergency.data?.entry.fixed_amount}.
-              </p>
-            )}
             {emgError && (
               <p role="alert" className="mt-2 text-sm text-status-fail-fg">
                 {emgError}
               </p>
             )}
-            {emgChanged && (
-              <p role="status" className="mt-2 text-sm text-status-warn-fg">
-                {t('fixedAmount.save.changedWhileEditing')}
-              </p>
-            )}
+            <div role="status">
+              {emergency.isSuccess && !emgChanged && (
+                <p className="mt-2 text-sm text-status-ok-fg">
+                  Emergency override applied — version {emergency.data?.entry.version}, ₹
+                  {emergency.data?.entry.fixed_amount}.
+                </p>
+              )}
+              {emgChanged && <p className="mt-2 text-sm text-status-warn-fg">{t('fixedAmount.save.changedWhileEditing')}</p>}
+            </div>
           </section>
 
           <section aria-label="Schedule history" className="rounded border p-4">

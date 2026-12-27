@@ -31,6 +31,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { userId as toUserId } from '../../../src/ids/index.js';
@@ -140,6 +141,9 @@ describe('AC7 — the drive target and a member\'s obligation never touch', () =
 
     /** Seed the Pariwar's obligation schedule — what a member actually owes. */
     async function seedObligation(tx: Awaited<ReturnType<typeof getTx>>['tx']): Promise<void> {
+      // The write paths take the per-Pariwar lock and THEN insert. A seed that inserts first and takes the lock afterwards can deadlock
+      // (40P01) with another spec file doing it the other way round on this shared Pariwar (Story 11b.24 code review): lock first.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${PARIWAR_A}))`);
       await tx.insert(schema.poolFixedAmountSchedule).values({
         pariwarId: PARIWAR_A,
         version: 1,

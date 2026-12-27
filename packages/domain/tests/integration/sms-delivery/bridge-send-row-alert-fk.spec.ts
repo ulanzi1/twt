@@ -8,6 +8,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import type { Db } from '../../../src/db.js';
@@ -28,6 +29,9 @@ import { PARIWAR_A, enterAppScope } from '../_helpers.js';
 const COMMITTED_AT = new Date('2026-07-15T06:00:00Z');
 
 async function seed(tx: Db, cycleId: string, claimId: string): Promise<void> {
+  // The write paths take the per-Pariwar lock and THEN insert. A seed that inserts first and takes the lock afterwards can deadlock
+  // (40P01) with another spec file doing it the other way round on this shared Pariwar (Story 11b.24 code review): lock first.
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${PARIWAR_A}))`);
   await tx.insert(schema.cycleFreezeCommits).values({
     commitId: toCycleId(cycleId),
     pariwarId: toPariwarId(PARIWAR_A),

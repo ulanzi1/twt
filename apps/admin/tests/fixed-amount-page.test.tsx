@@ -484,6 +484,241 @@ describe('Story 11b.24 — the version the person saw', () => {
     expect(screen.queryByText(WORDS.changed)).toBeNull();
   });
 
+  // ── Code review 2026-12-27 ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /** Empty the form again, field by field: by S1 that is an undone edit. */
+  async function empty(user: User, f: Form): Promise<void> {
+    await user.clear(amountOf(f));
+    if (f === 'emergency') {
+      await user.clear(inForm(f).getByLabelText(/Documented reason/));
+      await user.click(screen.getByLabelText('Alice Trustee'));
+      await user.click(screen.getByLabelText('Bharat Trustee'));
+    }
+  }
+
+  // Emptying the form used to count as an undone edit even with "try again without changing anything" on screen: the form took the
+  // newest version (the person's own change, just loaded), the body differed, a new key was made, and the change was saved twice.
+  it.each(EACH)('⭐⭐ %s: after a lost answer, emptying the form and filling it in again is the SAME attempt — same version, same key', async (f) => {
+    const user = await open(viewAt(3));
+    FORMS[f].mock.mockRejectedValue(new TypeError('Failed to fetch'));
+    await fill(user, f);
+    await save(user, f);
+    expect(await inForm(f).findByText(WORDS.noConnection)).toBeInTheDocument();
+    await reload(viewAt(4)); // the save had landed: version 4 is the person's own change
+
+    await empty(user, f);
+    await fill(user, f);
+    await save(user, f);
+    expect(calls(f)[1]![1]).toEqual(calls(f)[0]![1]);
+    expect(versionsSent(f)).toEqual([3, 3]);
+    expect(calls(f)[1]![2]).toBe(calls(f)[0]![2]);
+  });
+
+  // The other half: a DIFFERENT change after a lost answer is a new change. From an emptied form it carries the newest version the
+  // page has loaded, and a new key. (A hold on the version would refuse it once against the person's own earlier change.)
+  it.each(EACH)('⭐ %s: after a lost answer, a DIFFERENT amount from an emptied form is a new attempt — the newest version and a new key', async (f) => {
+    const user = await open(viewAt(3));
+    FORMS[f].mock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await fill(user, f);
+    await save(user, f);
+    expect(await inForm(f).findByText(WORDS.noConnection)).toBeInTheDocument();
+    await reload(viewAt(4));
+
+    FORMS[f].mock.mockResolvedValue(answer(f, 5));
+    await empty(user, f);
+    await fill(user, f);
+    await user.type(amountOf(f), '0'); // 3500, not 350
+    await save(user, f);
+    expect(versionsSent(f)).toEqual([3, 4]);
+    expect(calls(f)[1]![1]).toMatchObject({ fixed_amount: 3500 });
+    expect(calls(f)[1]![2]).not.toBe(calls(f)[0]![2]);
+  });
+
+  // ⚠ "The first try may have been saved" is a fact about the ATTEMPT. An answer to the retry that settles nothing must not erase it,
+  // or the press after it goes out with the newer version and a new key, and the change is saved a second time.
+  it.each(EACH)('⭐⭐ %s: a retry answered "still being saved" is still the same attempt on the next press', async (f) => {
+    const user = await open(viewAt(3));
+    FORMS[f].mock
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new ApiError(409, 'pool.fixed_amount_idempotency_in_progress', 'x'))
+      .mockRejectedValueOnce(new ApiError(500, 'internal.error', 'x'));
+    await fill(user, f);
+    await save(user, f);
+    expect(await inForm(f).findByText(WORDS.noConnection)).toBeInTheDocument();
+    await reload(viewAt(4)); // the save had landed
+    await empty(user, f);
+    await fill(user, f);
+    await save(user, f);
+    expect(await inForm(f).findByText(WORDS.saving)).toBeInTheDocument();
+    await save(user, f); // answered with a server fault this time
+    await waitFor(() => expect(inForm(f).queryByText(WORDS.saving)).toBeNull());
+    FORMS[f].mock.mockResolvedValue(answer(f, 4));
+    await save(user, f);
+    expect(versionsSent(f)).toEqual([3, 3, 3, 3]);
+    expect(new Set(calls(f).map((c) => c[2])).size).toBe(1);
+  });
+
+  it('⭐⭐ emergency: a retry answered with the step-up prompt is still the same attempt when it is sent again after the code', async () => {
+    const user = await open(viewAt(3));
+    mocks.applyFixedAmountEmergency
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'Step-up required'))
+      .mockResolvedValueOnce(answer('emergency', 4));
+    await fill(user, 'emergency');
+    await save(user, 'emergency');
+    expect(await inForm('emergency').findByText(WORDS.noConnection)).toBeInTheDocument();
+    await reload(viewAt(4)); // the save had landed, and the five minutes of the first step-up have passed
+    await empty(user, 'emergency');
+    await fill(user, 'emergency');
+    await save(user, 'emergency');
+    expect(await screen.findByText(/requires step-up verification/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Send verification code/i }));
+    await user.type(await screen.findByLabelText(/Enter code/i), '123456');
+    await user.click(screen.getByRole('button', { name: /Verify & apply/i }));
+    await waitFor(() => expect(calls('emergency')).toHaveLength(3));
+    expect(versionsSent('emergency')).toEqual([3, 3, 3]);
+    expect(calls('emergency')[2]).toEqual(calls('emergency')[0]);
+  });
+
+  // The mark comes off with a version conflict: the same values entered again are then a NEW attempt on the newest version.
+  it.each(EACH)('⭐ %s: after a CONFLICT, the same values from an emptied form go out with the newest version and a new key', async (f) => {
+    const user = await open(viewAt(3));
+    FORMS[f].mock.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new ApiError(409, CONFLICT, 'x'));
+    await fill(user, f);
+    await save(user, f);
+    expect(await inForm(f).findByText(WORDS.noConnection)).toBeInTheDocument();
+    // The first try had NOT landed, and version 4 is somebody's change: the unchanged retry is refused, and the schedule is read again.
+    mocks.getFixedAmountView.mockResolvedValue(viewAt(4));
+    await save(user, f);
+    expect(await inForm(f).findByText(WORDS.conflict)).toBeInTheDocument();
+    await within(screen.getByRole('region', { name: 'Schedule history' })).findByText('v4');
+
+    FORMS[f].mock.mockResolvedValue(answer(f, 5));
+    await empty(user, f);
+    await fill(user, f);
+    await save(user, f);
+    expect(versionsSent(f)).toEqual([3, 3, 4]);
+    expect(calls(f)[2]![1]).toEqual({ ...calls(f)[0]![1], expected_version: 4 });
+    expect(calls(f)[2]![2]).not.toBe(calls(f)[0]![2]);
+  });
+
+  it.each(EACH)('%s: once the outcome is known again (a conflict), an emptied form follows the newest version', async (f) => {
+    const user = await open(viewAt(3));
+    FORMS[f].mock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await fill(user, f);
+    await save(user, f);
+    expect(await inForm(f).findByText(WORDS.noConnection)).toBeInTheDocument();
+    // A different amount this time: a new body, refused because version 4 is there. The conflict reads the schedule again.
+    FORMS[f].mock.mockRejectedValueOnce(new ApiError(409, CONFLICT, 'x'));
+    mocks.getFixedAmountView.mockResolvedValue(viewAt(4));
+    await user.type(amountOf(f), '0');
+    await save(user, f);
+    expect(await inForm(f).findByText(WORDS.conflict)).toBeInTheDocument();
+    await within(screen.getByRole('region', { name: 'Schedule history' })).findByText('v4');
+
+    FORMS[f].mock.mockResolvedValue(answer(f, 5));
+    await empty(user, f);
+    await fill(user, f);
+    await save(user, f);
+    expect(versionsSent(f)).toEqual([3, 3, 4]);
+  });
+
+  it.each(EACH)('⛔ %s: "changed while editing" is not said while the save itself is running', async (f) => {
+    const user = await open(viewAt(3));
+    FORMS[f].mock.mockReturnValue(new Promise(() => {}));
+    await fill(user, f);
+    await save(user, f);
+    await reload(viewAt(4));
+    expect(screen.queryByText(WORDS.changed)).toBeNull();
+  });
+
+  // The form is reset when the answer comes: what was typed meanwhile would be wiped without a word.
+  it.each(EACH)('%s: every field is closed while the save is in progress, and open and empty after it', async (f) => {
+    const user = await open(viewAt(3));
+    let finish: (value: unknown) => void = () => undefined;
+    FORMS[f].mock.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await fill(user, f);
+    await save(user, f);
+    await waitFor(() => expect(amountOf(f)).toBeDisabled());
+    expect(dateOf(f)).toBeDisabled();
+    if (f === 'emergency') {
+      expect(inForm(f).getByLabelText(/Documented reason/)).toBeDisabled();
+      expect(screen.getByLabelText('Alice Trustee')).toBeDisabled();
+      expect(screen.getByLabelText('Bharat Trustee')).toBeDisabled();
+    }
+    await act(async () => {
+      finish(answer(f, 4));
+    });
+    await waitFor(() => expect(amountOf(f)).not.toBeDisabled());
+    expect(amountOf(f)).toHaveValue('');
+    expect(dateOf(f)).not.toBeDisabled();
+  });
+
+  // The verification sends the save itself when it succeeds. With "Apply" open during it, two saves could be in flight and the first
+  // one's answer was never handled; with the fields open, the save went out with values that were no longer on screen.
+  it('emergency: the form is closed while the step-up code is being verified — fields, "Apply" and "Verify"', async () => {
+    const user = await open(viewAt(3));
+    mocks.applyFixedAmountEmergency.mockRejectedValueOnce(new ApiError(403, 'auth.step_up_required', 'Step-up required'));
+    let verified: (value: unknown) => void = () => undefined;
+    mocks.verifyStepUp.mockReturnValue(
+      new Promise((resolve) => {
+        verified = resolve;
+      }),
+    );
+    await fill(user, 'emergency');
+    await save(user, 'emergency');
+    await user.click(await screen.findByRole('button', { name: /Send verification code/i }));
+    await user.type(await screen.findByLabelText(/Enter code/i), '123456');
+    const verify = screen.getByRole('button', { name: /Verify & apply/i });
+    await user.click(verify);
+    await waitFor(() => expect(verify).toBeDisabled());
+    expect(inForm('emergency').getByRole('button', { name: FORMS.emergency.button })).toBeDisabled();
+    expect(amountOf('emergency')).toBeDisabled();
+    expect(inForm('emergency').getByLabelText(/Documented reason/)).toBeDisabled();
+    expect(screen.getByLabelText('Alice Trustee')).toBeDisabled();
+    expect(amountOf('standard')).not.toBeDisabled(); // the other form is not held up
+
+    mocks.applyFixedAmountEmergency.mockResolvedValue(answer('emergency', 4));
+    await act(async () => {
+      verified({ verified: true });
+    });
+    await waitFor(() => expect(calls('emergency')).toHaveLength(2));
+    expect(calls('emergency')[1]).toEqual(calls('emergency')[0]);
+    await waitFor(() => expect(amountOf('emergency')).not.toBeDisabled());
+  });
+
+  // The S6 shape, for the trustee list: the ticks are sent with the form, so they must stay visible and changeable.
+  it('a failed RELOAD of the trustee list keeps the list and the ticks on the page, with the error above them', async () => {
+    const user = await open(viewAt(3));
+    await user.click(screen.getByLabelText('Alice Trustee'));
+    mocks.getFixedAmountEligibleAttestors.mockRejectedValue(new TypeError('Failed to fetch'));
+    const before = mocks.getFixedAmountEligibleAttestors.mock.calls.length;
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(mocks.getFixedAmountEligibleAttestors.mock.calls.length).toBeGreaterThan(before));
+    expect(await screen.findByText(/Could not load the eligible attestors/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Alice Trustee')).toBeChecked();
+    await user.click(screen.getByLabelText('Bharat Trustee'));
+    expect(screen.getByLabelText('Bharat Trustee')).toBeChecked();
+  });
+
+  // Checklist family 13 (d). A status element added to the page with its text already in it is not reliably spoken.
+  it.each(EACH)('%s: the status element is on the page BEFORE it has anything to say, and the message arrives inside it', async (f) => {
+    const user = await open(viewAt(3));
+    const region = screen.getByRole('region', { name: FORMS[f].region });
+    const waiting = [...region.querySelectorAll('[role="status"]')].filter((el) => el.textContent === '');
+    expect(waiting).toHaveLength(1);
+    await fill(user, f);
+    await reload(viewAt(4));
+    expect(inForm(f).getByText(WORDS.changed).parentElement).toBe(waiting[0]);
+  });
+
   it('⛔ a failed first LOAD hides the forms and never says we do not know whether a change was saved', async () => {
     mocks.getFixedAmountView.mockRejectedValue(new ApiError(503, 'http.503', 'Service Unavailable'));
     renderWithClient(<FixedAmountPage pariwarId={PARIWAR} />);

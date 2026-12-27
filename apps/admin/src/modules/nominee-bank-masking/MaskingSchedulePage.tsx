@@ -25,6 +25,8 @@ import { ApiError, isOutcomeUnknown } from '../../api/client.js';
 import {
   attemptKey,
   NOMINEE_BANK_MASKING_VERSION_CONFLICT,
+  noteAttemptOutcome,
+  sameAttemptBody,
   useNomineeBankMaskingSchedule,
   useSetNomineeBankMaskingSchedule,
   type AttemptKey,
@@ -36,19 +38,18 @@ export interface MaskingSchedulePageProps {
   pariwarId: string;
 }
 
-/** A failed LOAD. */
+/**
+ * A failed LOAD. ⚠ Its own sentence (`2026-12-27-679`), ⛔ not the general "the change may not have been saved": nothing was being
+ * saved. After a save whose reload failed, that sentence stood beside "Saved." Curated copy, ⛔ never the raw server code or the
+ * browser's own message. ⚠ A 401 gets it too: an expired session IS resolved by reloading.
+ */
 function loadErrorMessage(error: unknown): string | undefined {
   if (!error) return undefined;
-  if (error instanceof ApiError) {
-    // The one denial an operator is most likely to hit gets copy that explains it — and names the
-    // RULING, because "you lack a permission" invites a catalog edit and "the Panel ruled this is
-    // held centrally" does not.
-    if (error.status === 403) return t('nomineeBankMasking.error.forbidden');
-    // Anything else gets curated copy, ⛔ not the raw server code/message, which may carry internal
-    // detail. ⚠ 401 keeps it deliberately: an expired session IS resolved by reloading.
-    return t('nomineeBankMasking.error.unexpected');
-  }
-  return error instanceof Error ? error.message : 'Something went wrong.';
+  // The one denial an operator is most likely to hit gets copy that explains it — and names the
+  // RULING, because "you lack a permission" invites a catalog edit and "the Panel ruled this is
+  // held centrally" does not.
+  if (error instanceof ApiError && error.status === 403) return t('nomineeBankMasking.error.forbidden');
+  return t('nomineeBankMasking.error.loadFailed');
 }
 
 /**
@@ -66,8 +67,10 @@ function saveErrorMessage(error: unknown): string | undefined {
     // fix is on the operator's own user record.
     if (error.code === 'admin.display_name_missing') return t('nomineeBankMasking.error.displayNameMissing');
     if (error.status === 400) return t('nomineeBankMasking.error.invalid');
+    if (error.status === 403) return t('nomineeBankMasking.error.forbidden'); // the ruling
   }
-  return loadErrorMessage(error); // the ruling for a 403, the general words for the rest
+  // Curated copy, ⛔ not the raw server code/message, which may carry internal detail.
+  return t('nomineeBankMasking.error.unexpected');
 }
 
 function formatTimestamp(iso: string): string {
@@ -101,7 +104,9 @@ function describeSetting(
 export function MaskingSchedulePage({ pariwarId }: MaskingSchedulePageProps): ReactElement {
   const schedule = useNomineeBankMaskingSchedule(pariwarId);
   const change = useSetNomineeBankMaskingSchedule(pariwarId);
-  const [saved, setSaved] = useState(false);
+  // The version the person's last successful save made. "Saved. This is now the setting of record" is shown only while that IS the
+  // setting: once a newer one arrives from elsewhere the sentence would be false (code review 2026-12-27).
+  const [savedVersion, setSavedVersion] = useState<number | null>(null);
   // Story 11b.8 (web audit, AC7 (a)) — where focus goes after a successful Save: the submit button turns DISABLED (pending, then the
   // cleared rationale) and real Chrome drops focus to <body>; the change section's heading takes it (`tabIndex -1`).
   const changeHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -110,10 +115,11 @@ export function MaskingSchedulePage({ pariwarId }: MaskingSchedulePageProps): Re
   // body gets a new one, or the server would answer it with the first body's result.
   const attempt = useRef<AttemptKey | null>(null);
 
-  // Client-side nav between two Pariwars' pages does not remount this component — clear the per-tenant
-  // "Saved" banner, the last save's error and its key, so none can leak from the previous Pariwar's view.
+  // The route gives this page a `key` per Pariwar, so a move to another Pariwar is a new page (Story 11b.24 code review). This effect
+  // is for a host that renders the page WITHOUT that key (the tests do): it then clears the per-tenant "Saved" line, the last save's
+  // error and its key, so none can leak from the previous Pariwar's view.
   useEffect(() => {
-    setSaved(false);
+    setSavedVersion(null);
     attempt.current = null;
     change.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset() is stable; this runs on a change of Pariwar only
@@ -147,12 +153,16 @@ export function MaskingSchedulePage({ pariwarId }: MaskingSchedulePageProps): Re
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">
           {t('nomineeBankMasking.status.heading')}
         </h2>
-        {schedule.isLoading ? (
-          <p role="status">{t('nomineeBankMasking.status.loading')}</p>
-        ) : schedule.isError ? (
+        {/* ⚠ A failed RELOAD sets `isError` while the setting is still held. The setting, its version and the hint stay, with the
+            error above them: one lost connection must not take away what the person is deciding about (the S6 shape; code review
+            2026-12-27). */}
+        {schedule.isError && (
           <p role="alert" className="text-status-fail-fg" data-testid="nominee-bank-masking-status-error">
             {loadErrorMessage(schedule.error)}
           </p>
+        )}
+        {schedule.isLoading ? (
+          <p role="status">{t('nomineeBankMasking.status.loading')}</p>
         ) : schedule.data ? (
           <div className="flex flex-col gap-2">
             {/*
@@ -229,23 +239,31 @@ export function MaskingSchedulePage({ pariwarId }: MaskingSchedulePageProps): Re
             currentVersion={schedule.data.version}
             pending={change.isPending}
             submitError={saveErrorMessage(change.error)}
-            savedMessage={saved && !change.isPending ? t('nomineeBankMasking.result.saved') : undefined}
+            savedMessage={
+              savedVersion !== null && schedule.data.version === savedVersion && !change.isPending
+                ? t('nomineeBankMasking.result.saved')
+                : undefined
+            }
             resetToken={resetToken}
-            onSubmit={(body) =>
+            onSubmit={(typed) => {
+              // ⚠ After a save whose outcome is unknown, the same change entered again is the SAME attempt: it goes out with the
+              // version, and so the key, it had (`sameAttemptBody`). Otherwise it was saved a second time.
+              const body = sameAttemptBody(attempt, typed, 'expectedVersion');
               change.mutate(
                 { body, idempotencyKey: attemptKey(attempt, body) },
                 {
-                  onSuccess: () => {
+                  onSuccess: (row) => {
                     attempt.current = null;
-                    setSaved(true);
+                    setSavedVersion(row.version);
                     changeHeadingRef.current?.focus();
                     // Clears the form so a prior submit's text can never be silently resubmitted as
                     // the justification for a DIFFERENT setting.
                     setResetToken((n) => n + 1);
                   },
+                  onError: (err) => noteAttemptOutcome(attempt, err, NOMINEE_BANK_MASKING_VERSION_CONFLICT),
                 },
-              )
-            }
+              );
+            }}
           />
         </section>
       )}

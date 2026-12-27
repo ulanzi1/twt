@@ -6,8 +6,9 @@
 // first one's without a word. That was the defect. Now the second writer is REFUSED, and the refusal names the version the first
 // writer created.
 //
-// ⚠ THE RACE IS FORCED (the `rtbf-concurrency.spec.ts` discipline): writer A is held open PAST the point where writer B has tried
-// to take the lock, and only then committed. Two writes that merely start together serialize by chance.
+// ⚠ THE RACE IS FORCED (the `rtbf-concurrency.spec.ts` discipline): writer A is held open until writer B is SEEN waiting for the
+// lock in `pg_locks` (`_lock-wait.ts`), and only then committed. ⛔ Not for a fixed time: on a loaded machine B could start after
+// A's COMMIT, and the leg was then green with the lock removed (code review 2026-12-27).
 //
 // ⭐⭐ THE DISCRIMINATOR IS `actualVersion`. Without the advisory lock, B reads no head, passes its own `null` check, collides on the
 // unique index, and the 23505 backstop throws the SAME class with the SAME code, but carrying the `null` B read. With the lock B
@@ -28,6 +29,7 @@ import {
 } from '../../../src/claim/nominee-bank-masking-policy.js';
 import { bindScopedDb, setPariwarScope } from '../../../src/db.js';
 import { pariwarId as toPariwarId } from '../../../src/ids/index.js';
+import { backendPid, waitUntilWaitingForAdvisoryLock, waitUntilWaitingForLock } from '../_lock-wait.js';
 
 const DATABASE_URL = process.env['DATABASE_URL'];
 const hasDatabase = Boolean(DATABASE_URL);
@@ -108,6 +110,7 @@ describe.skipIf(!hasDatabase)(
         const a = await beginScoped(pariwar);
         const b = await beginScoped(pariwar);
         try {
+          const bPid = await backendPid(b);
           await setNomineeBankMaskingSchedule(bindScopedDb(a), governed(pariwar, 30, new Date()));
 
           // B starts while A is uncommitted, and also believes there is no schedule yet.
@@ -123,10 +126,14 @@ describe.skipIf(!hasDatabase)(
               await b.query('ROLLBACK').catch(() => undefined);
             }
           })();
-          // Give B a real chance to get past the lock if the lock is not there.
-          await new Promise((resolve) => setTimeout(resolve, 250));
-          await a.query('COMMIT');
+          // ⭐ A commits only once B is seen waiting for the lock. Without the lock B never waits for it, and this throws.
+          let notWaiting: unknown = null;
+          await waitUntilWaitingForAdvisoryLock(pool, bPid).catch((err: unknown) => {
+            notWaiting = err;
+          });
+          await a.query(notWaiting === null ? 'COMMIT' : 'ROLLBACK');
           await bWrite;
+          if (notWaiting !== null) throw new Error(`${(notWaiting as Error).message}; writer B ended with: ${String(bError ?? 'no error')}`);
         } finally {
           await a.query('ROLLBACK').catch(() => undefined);
           await b.query('ROLLBACK').catch(() => undefined);
@@ -156,6 +163,57 @@ describe.skipIf(!hasDatabase)(
           await verify.query('ROLLBACK').catch(() => undefined);
           verify.release();
         }
+      },
+      TIMEOUT,
+    );
+
+    it(
+      '⭐ THE 23505 BACKSTOP: a row written WITHOUT the lock collides with a save — the save gets the conflict class, ⛔ not a bare 23505',
+      async () => {
+        // The only way past the lock is a writer that does not take it. A inserts version 1 raw and is held open; B takes the lock,
+        // reads no head, passes its own `null` check and waits on A's index entry; A commits; B's insert is a unique violation.
+        // ⚠ `actualVersion` is then the `null` B read under the lock: after a 23505 the transaction is aborted and cannot read again.
+        const pariwar = freshPariwar();
+        let bError: unknown;
+        const a = await beginScoped(pariwar);
+        const b = await beginScoped(pariwar);
+        try {
+          const bPid = await backendPid(b);
+          await a.query(
+            `INSERT INTO pariwar_nominee_bank_masking_schedule
+               (pariwar_id, version, masking_mode, mask_after_days, effective_from, effective_until, changed_by_actor, changed_by_display, rationale, audit_id)
+             VALUES ($1, 1, 'after_days', 30, now(), NULL, $2, 'Raw Writer', 'A row written without the lock (23505 backstop leg).', $3)`,
+            [pariwar, randomUUID(), randomUUID()],
+          );
+          const bWrite = (async () => {
+            try {
+              await setNomineeBankMaskingSchedule(bindScopedDb(b), governed(pariwar, 7, new Date()));
+              await b.query('COMMIT');
+            } catch (err) {
+              bError = err;
+              await b.query('ROLLBACK').catch(() => undefined);
+            }
+          })();
+          // B is blocked on A's uncommitted index entry (A never took the advisory lock): commit A only once B is seen waiting there.
+          let notWaiting: unknown = null;
+          await waitUntilWaitingForLock(pool, bPid, 'transactionid').catch((err: unknown) => {
+            notWaiting = err;
+          });
+          await a.query(notWaiting === null ? 'COMMIT' : 'ROLLBACK');
+          await bWrite;
+          if (notWaiting !== null) throw new Error(`${(notWaiting as Error).message}; writer B ended with: ${String(bError ?? 'no error')}`);
+        } finally {
+          await a.query('ROLLBACK').catch(() => undefined);
+          await b.query('ROLLBACK').catch(() => undefined);
+          a.release();
+          b.release();
+        }
+
+        expect(bError).toBeInstanceOf(NomineeBankMaskingVersionConflictError);
+        const conflict = bError as NomineeBankMaskingVersionConflictError;
+        expect(conflict.code).toBe('nominee_bank_masking.version_conflict');
+        expect(conflict.expectedVersion).toBeNull();
+        expect(conflict.actualVersion).toBeNull();
       },
       TIMEOUT,
     );

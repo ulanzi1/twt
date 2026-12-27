@@ -54,6 +54,17 @@ export function useSession() {
   return useQuery({ queryKey: sessionKey, queryFn: api.getSession });
 }
 
+/**
+ * True when the person must sign in again: the session read failed with a 401, or failed with no session held at all.
+ * ⚠ A session read that FAILED TO REFRESH keeps its old `data` (the server was unreachable, a gateway answered 502). That is ⛔ not
+ * a reason to leave the page: the route would unmount it and what the person typed would be lost (Story 11b.24 code review,
+ * 2026-12-27; `RootLayout` draws the same line for its banner). Used by the two settings routes of that story only, so far.
+ */
+export function isSessionOver(session: { isError: boolean; data: unknown; error: unknown }): boolean {
+  if (!session.isError) return false;
+  return session.data === undefined || (session.error instanceof ApiError && session.error.status === 401);
+}
+
 /** Recent integrity-check history (default 30, newest-first) + acknowledgements. */
 export function useIntegrityChecks() {
   return useQuery({ queryKey: integrityChecksKey, queryFn: () => api.listIntegrityChecks(30) });
@@ -659,7 +670,12 @@ export function useSetNomineeBankMaskingSchedule(pariwarId: string) {
     mutationFn: (vars: { body: Parameters<typeof api.setNomineeBankMaskingSchedule>[1]; idempotencyKey: string }) =>
       api.setNomineeBankMaskingSchedule(pariwarId, vars.body, vars.idempotencyKey),
     onSuccess: (row) => {
-      qc.setQueryData(nomineeBankMaskingScheduleKey(pariwarId), row);
+      // ⚠ Never an OLDER answer over a newer setting already held: a retry with the same key gets the FIRST answer back, and by then
+      // the setting may have been changed again. The page would show the old one as the setting in force until the reload landed,
+      // and for good if that reload failed (code review 2026-12-27).
+      qc.setQueryData<Awaited<ReturnType<typeof api.getNomineeBankMaskingSchedule>>>(nomineeBankMaskingScheduleKey(pariwarId), (held) =>
+        held && held.version !== null && row.version !== null && held.version > row.version ? held : row,
+      );
       void qc.invalidateQueries({ queryKey: nomineeBankMaskingScheduleKey(pariwarId) });
     },
     onError: (error) => {
@@ -710,6 +726,8 @@ export function newIdempotencyKey(): string {
 export interface AttemptKey {
   readonly sig: string;
   readonly key: string;
+  /** The answer to this attempt was lost, so it may have been saved: see {@link noteAttemptOutcome}. Set by 11b.24's pages only. */
+  readonly outcomeUnknown?: boolean;
 }
 
 /**
@@ -723,6 +741,46 @@ export function attemptKey(ref: { current: AttemptKey | null }, body: unknown): 
   const sig = JSON.stringify(body);
   if (ref.current === null || ref.current.sig !== sig) ref.current = { sig, key: newIdempotencyKey() };
   return ref.current.key;
+}
+
+/**
+ * Record what an answer says about the attempt in `ref` (Story 11b.24 code review, 2026-12-27). Call it from the page's `onError`.
+ *
+ * An UNKNOWN outcome (no answer, or a gateway's 502 / 503 / 504) marks the attempt: the change may have been saved. The mark is on
+ * the ATTEMPT, ⛔ not read from the save's last error. A later answer to the same attempt that settles nothing (a step-up prompt,
+ * "still being saved", a server fault) replaces that error and must not erase the mark, or the next press goes out as a new attempt
+ * and the change is saved a second time. Only a VERSION CONFLICT removes it: the server has then said that this attempt's change
+ * is not the newest, and the person decides again. A success ends the attempt (the page sets the ref to `null`).
+ */
+export function noteAttemptOutcome(ref: { current: AttemptKey | null }, error: unknown, versionConflictCode: string): void {
+  if (ref.current === null) return;
+  if (api.isOutcomeUnknown(error)) ref.current = { ...ref.current, outcomeUnknown: true };
+  else if (error instanceof ApiError && error.code === versionConflictCode) ref.current = { ...ref.current, outcomeUnknown: false };
+}
+
+/**
+ * The body to send for a write that carries the version the person saw (Story 11b.24 code review, 2026-12-27).
+ *
+ * After a save whose outcome is UNKNOWN the page says *"try again without changing anything: it will not be saved twice"*. That is
+ * true only if the second request is the SAME request: same body, so the same key. But the version the form holds can move between
+ * the two presses: the save had landed, the page loaded the person's own new version, and emptying a field counted as an undone
+ * edit, so the form followed it. The retyped change then went out with the newer version, as a NEW attempt, and was saved a second
+ * time. So: while the attempt in `ref` is marked as outcome-unknown ({@link noteAttemptOutcome}), a body that differs from it ONLY
+ * in the version is that attempt again, and goes out with the version (and so the key) it had. A body that differs in anything else
+ * is a new change and is sent as it is.
+ *
+ * ⚠ KNOWN LIMITS (both in `deferred-work.md`). It cannot tell "try again" from "put it back on purpose". (1) The first save landed,
+ * somebody then changed the setting again, and the person enters the same values once more: the server answers with the FIRST save
+ * and writes nothing. The amount page then names that earlier version, under the newer one in the history; the masking page shows no
+ * "Saved" line (it is true only while that version is the setting). The next press is a new attempt and does write. (2) The first
+ * try never reached the server and somebody changed the setting: the same values are refused once as a conflict, which removes the mark.
+ */
+export function sameAttemptBody<T extends object>(ref: { current: AttemptKey | null }, body: T, versionField: keyof T & string): T {
+  if (ref.current === null || ref.current.outcomeUnknown !== true) return body;
+  const previous = JSON.parse(ref.current.sig) as Record<string, unknown>;
+  if (!(versionField in previous)) return body;
+  const again = { ...body, [versionField]: previous[versionField] };
+  return JSON.stringify(again) === ref.current.sig ? again : body;
 }
 
 /** The Pariwar's current drive target (+ the `version` the form echoes back). */

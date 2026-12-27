@@ -5,7 +5,7 @@ import type { idempotency } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
-import { withOptionalIdempotency } from '../../src/lib/optional-idempotency.js';
+import { assertUsableIdempotencyKey, withOptionalIdempotency } from '../../src/lib/optional-idempotency.js';
 
 const OPTIONS = { namespace: 'ns:p1', invalidCode: 'x.key_invalid', inProgressCode: 'x.in_progress' };
 
@@ -59,14 +59,36 @@ describe('withOptionalIdempotency', () => {
   it('255 characters is accepted, trimmed, and namespaced', async () => {
     const t = setup(` ${'k'.repeat(255)} `);
     await t.call();
-    expect(t.store.claim).toHaveBeenCalledWith(`ns:p1:${'k'.repeat(255)}`, 86_400);
+    // ⚠ The claim holds for five minutes, ⛔ not for the day an answer is replayed: a key whose process died must not say
+    // "still being saved" for 24 hours (code review 2026-12-27).
+    expect(t.store.claim).toHaveBeenCalledWith(`ns:p1:${'k'.repeat(255)}`, 300);
   });
 
   it('claims, runs, and only THEN records', async () => {
     const t = setup('k');
     expect(await t.call()).toEqual({ version: 1 });
     expect(t.order).toEqual(['claim', 'run', 'record']);
-    expect(t.store.recordResult).toHaveBeenCalledWith('ns:p1:k', { version: 1 });
+    // The recorded answer is kept for a day, whatever is left of the claim's five minutes.
+    expect(t.store.recordResult).toHaveBeenCalledWith('ns:p1:k', { version: 1 }, { extendTtlSeconds: 86_400 });
+  });
+
+  it.each([
+    ['blank', '   '],
+    ['repeated', 'a, b'],
+    ['256 characters', 'k'.repeat(256)],
+  ])('assertUsableIdempotencyKey: a %s key is the same 400, before anything else', (_label, header) => {
+    const t = setup(header);
+    const request = { headers: { 'idempotency-key': header }, log: { error: t.error } } as unknown as FastifyRequest;
+    expect(() => assertUsableIdempotencyKey(request, 'x.key_invalid')).toThrowError(
+      expect.objectContaining({ statusCode: 400, code: 'x.key_invalid' }),
+    );
+  });
+
+  it('assertUsableIdempotencyKey: no header and a usable key both pass', () => {
+    const none = { headers: {}, log: {} } as unknown as FastifyRequest;
+    const good = { headers: { 'idempotency-key': 'k' }, log: {} } as unknown as FastifyRequest;
+    expect(() => assertUsableIdempotencyKey(none, 'x.key_invalid')).not.toThrow();
+    expect(() => assertUsableIdempotencyKey(good, 'x.key_invalid')).not.toThrow();
   });
 
   it('a finished key returns the first answer and does not run again', async () => {

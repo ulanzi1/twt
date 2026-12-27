@@ -23,7 +23,7 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import type { Db } from '../../../src/db.js';
@@ -49,6 +49,9 @@ import { PARIWAR_A, enterAppScope } from '../_helpers.js';
 const FIXED_AMOUNT = 500;
 
 async function seedFixedAmount(tx: Db, pariwarId: string, amount: number): Promise<void> {
+  // The write paths take the per-Pariwar lock and THEN insert. A seed that inserts first and takes the lock afterwards can deadlock
+  // (40P01) with another spec file doing it the other way round on this shared Pariwar (Story 11b.24 code review): lock first.
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${pariwarId}))`);
   await tx.insert(schema.poolFixedAmountSchedule).values({
     pariwarId: toPariwarId(pariwarId),
     version: 1,

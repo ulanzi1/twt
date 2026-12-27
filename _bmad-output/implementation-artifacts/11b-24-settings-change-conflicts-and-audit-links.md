@@ -241,6 +241,119 @@ only new refusal is to staff, for a page that is out of date.
   - [x] 6.6 `epics.md`: a short section for 11b.24, so a sprint-planning run cannot drop it.
   - [x] 6.7 `sprint-status.yaml`: row and ledger entry; re-take the letter just before writing. AI-11b-3 becomes `done` only when this lands.
 
+### Review Findings
+
+Code review 2026-12-27 (`bmad-code-review 11b.24`), at `c19eee177`, code diff `488072619..c19eee177` (42 files, 4,975 lines) in three chunks reviewed side by side: domain + contracts + OpenAPI, API, admin.
+Nine read-only reviewers (Blind Hunter, Edge Case Hunter, Acceptance Auditor on each chunk); none failed. 98 raw findings: 1 decision, 20 patches, 6 deferred, 41 dismissed, the rest duplicates.
+Every finding below was checked against the code by reading. ⛔ No test was run in this review. No acceptance criterion is broken in the domain, contracts or API half; the approved words match `-668` item 2 exactly.
+The branch is 50 commits behind `origin/main` and not rebased: this is a review of the code as built.
+
+- [x] [Review][Decision] A failed LOAD on the masking page says "the change may not have been saved" — `loadErrorMessage` returns `nomineeBankMasking.error.unexpected` for every load error that is not a 403: *"Something went wrong on the server and the change may not have been saved. Reload the page…"*. After a save whose reload fails, that sentence stands in the status panel beside "Saved. This is now the setting of record". S7 says *"A failed load keeps today's words"*; Task 4.4 says a failed load never says the person's change may be unsaved. New words are staff copy outside `-668` item 2, so BigDev's (not the Panel's: staff words, as DL2). The test named for this (`nominee-bank-masking-page.test.tsx:539`) only checks that "could not reach" is absent. Options: (a) a load-only sentence, draft: *"We could not load the current setting. Reload the page to try again."*; (b) keep today's words, rename the test to what it checks, record it. [`apps/admin/src/modules/nominee-bank-masking/MaskingSchedulePage.tsx:40`] — **RESOLVED 2026-12-27: option (a), Decision `2026-12-27-679`.**
+
+- [x] [Review][Patch] MEDIUM — A lost connection can still take both pages away (AC 9, S6): each route goes to `/login` on ANY session error. The session is read again when the person returns to the tab; if that read fails (server unreachable, 502), the page unmounts and the typed text and the "could not reach the server" words are gone. Redirect only for a 401 or when no session is held (`RootLayout.tsx:319` already draws this line). Route-level leg for each. The other 50 routes: deferred below. [`apps/admin/src/routes/FixedAmountRoute.tsx:24`, `apps/admin/src/routes/NomineeBankMaskingRoute.tsx:32`]
+- [x] [Review][Patch] MEDIUM — A second emergency change in a row can be refused (AC 10, S3): the new reset puts back the suggested date, which is 5 h 30 min early in India (`11b.24-B1`). If the first change used the true time, the reset date is before the amount now in force and the server answers `…backdated_before_head`. Before this story the typed date stayed. Fix `localDatetimeInDays` to build the text from local date parts; that closes `11b.24-B1`. Correct "Older than this story" in the completion notes. [`apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx:73`]
+- [x] [Review][Patch] MEDIUM — After a lost answer, clearing a field and typing the same value again saves the change twice. With "could not reach the server … it will not be saved twice" on screen, emptying the amount (or the masking reason) counts as an undone edit, so the form takes the newest version (the person's own, just loaded), the body differs, a new key is made, and the server accepts a second version. Do not follow the newest version while the form's last save error is outcome-unknown; then the retyped body is the same body, keeps its key and gets the first answer. Legs on both pages. [`apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx:60`, `apps/admin/src/modules/nominee-bank-masking/MaskingScheduleForm.tsx:128`]
+- [x] [Review][Patch] MEDIUM — The test seed's new lock order can deadlock (40P01) against three sibling spec files. `seedSchedule` now locks and then inserts version 1 for the shared `PARIWAR_A`; these three still insert version 1 and lock afterwards (`setDriveTargetSchedule`, `declareDegradedMode`, same key). Take the lock first in all three. The record's "A deadlock in the tests, fixed" covers one pair only: correct it. [`packages/domain/tests/integration/pool/drive-target-obligation-isolation.spec.ts:143`, `packages/domain/tests/integration/alert/cycle-open-derisk.spec.ts:52`, `packages/domain/tests/integration/sms-delivery/bridge-send-row-alert-fk.spec.ts:39`]
+- [x] [Review][Patch] MEDIUM — Nothing proves the `Idempotency-Key` leaves the browser (checklist family 2). Every admin test replaces the three client functions; delete a `headers:` line and all admin and API tests stay green, and a retry after a lost answer is then refused as a conflict. For the amount routes it was not seen in the browser either. One client-level leg per call that stubs `fetch` and reads the header. [`apps/admin/src/api/client.ts:1344`]
+- [x] [Review][Patch] LOW — A key whose request died says "still being saved" for 24 hours. One TTL serves as the in-flight hold and the replay window. Use the house split (`data-protection/handlers.ts:66`): claim for 300 s, then `recordResult(…, { extendTtlSeconds: 24 h })`. A reclaimed run after a commit that landed is refused by the version check, so nothing is saved twice. Also `T extends object`: a `run` that returns `null` could never be replayed. Unit legs. [`apps/api/src/lib/optional-idempotency.ts:24`]
+- [x] [Review][Patch] LOW — The same key with a different body returns the first answer as a success, now on three more routes, and it is recorded nowhere for them (`-201` cl.3: *"record it, ⛔ do not silently adopt it"*). The page avoids it (`attemptKey`). Say it in the helper's contract block, add one leg that pins it, and a dated line beside the drive target's in `deferred-work.md`. [`apps/api/src/lib/optional-idempotency.ts:6`]
+- [x] [Review][Patch] LOW — On the two amount routes a bad key from a person with no display name is a 409 with an audit event; AC 6 says a 400 and no audit line. `contextOf` runs before the key is read. Check the key's shape first. [`apps/api/src/modules/pool-fixed-amount/handlers.ts:299`]
+- [x] [Review][Patch] LOW — The 23505 → conflict arms (Tasks 1.3, 1.5) are reached by no committed test: delete them and every suite is green. One leg each for masking and the amount: a row inserted without the lock and held open, then the write, then the commit. [`packages/domain/src/claim/nominee-bank-masking-policy.ts:427`, `packages/domain/src/pool/fixed-amount.ts:776`]
+- [x] [Review][Patch] LOW — The race legs hold writer A for a fixed 250 ms. On a loaded machine B can start after A's commit, and then the leg is green with the lock removed (M2 was run at load 37). Wait until B is seen waiting on the advisory lock (`pg_locks`), so a removed lock fails by timeout. Add one standard-against-emergency leg: the two paths share the lock and are never raced together. [`packages/domain/tests/integration/claim/nominee-bank-masking-concurrency.spec.ts:127`, `packages/domain/tests/integration/pool/pool-fixed-amount-concurrency.spec.ts:109`]
+- [x] [Review][Patch] LOW — Two comments left false (AC 13): the lock comment still says a lost lock gives *"a bare 23505 … an opaque 500"* (it is the registered 409 now, as the comment 35 lines below says); `insertNewHead`'s catch still says *"the caller re-reads + retries"*. [`packages/domain/src/claim/nominee-bank-masking-policy.ts:343`, `packages/domain/src/pool/fixed-amount.ts:775`]
+- [x] [Review][Patch] LOW — A failed reload still hides two things while their data is held (the shape S6 fixed for the amount forms): the masking status panel (setting in force, version, hint), and the emergency form's trustee list (the ticks stay selected and are sent, but cannot be seen or changed). Show the held data with the error above it. Add the masking lost-connection leg the story names (failed save, then failed load). [`apps/admin/src/modules/nominee-bank-masking/MaskingSchedulePage.tsx:150`, `apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx:409`]
+- [x] [Review][Patch] LOW — The masking page is not started again on a move to another Pariwar. A save still in flight for Pariwar A is then never answered on screen, and its answer may be written into Pariwar B's cache (not confirmed: it rests on how the query library hands new options to a pending save). Render `<MaskingSchedulePage key={pariwarId} …>` as `FixedAmountRoute` does; a route leg, which also covers the untested key reset of Task 4.4. [`apps/admin/src/routes/NomineeBankMaskingRoute.tsx:39`]
+- [x] [Review][Patch] LOW — The amount fields stay open while a save is in progress, and the new reset then wipes what was typed meanwhile, without a word. Disable them while the save is pending. [`apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx:317`]
+- [x] [Review][Patch] LOW — On the amount page, "changed while editing is never shown while a save is in progress" (S4) has no leg that can fail; masking has one. Add the same leg: a save that does not finish, then a reload with a newer version. The record's "more" mutant row is supported for masking only. [`apps/admin/tests/fixed-amount-page.test.tsx`]
+- [x] [Review][Patch] LOW — "Saved. This is now the setting of record" stays on screen after a newer setting arrives from elsewhere. Show it only while the setting's version is the one that save made. [`apps/admin/src/modules/nominee-bank-masking/MaskingSchedulePage.tsx:232`]
+- [x] [Review][Patch] LOW — "Changed while editing" is a `role="status"` element added to the page with its text already in it, which screen readers do not reliably speak (checklist family 13 (d); not checked with a screen reader). Keep the element on the page and change its text. Both pages. [`apps/admin/src/modules/nominee-bank-masking/MaskingScheduleForm.tsx:249`, `apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx:354`]
+- [x] [Review][Patch] LOW — The fence skips forms its header does not list: `import { withCompensatingAudit as x }` (the whole file is skipped), `auditId ??= randomUUID()`, a default value in a parameter or a destructuring, `randomUUID().toString()`. Catch the first three; list the rest under "ITS LIMITS". [`apps/api/tests/unit/audit-id-minting-fence.test.ts:53`]
+- [x] [Review][Patch] LOW — API legs: the two amount POST routes have no 401, 403 or 404 leg (the story's "Building the tests" assumes they exist); add them with a valid body and a key. "A failed attempt frees its key" checks the first refusal's status only: check its code too. [`apps/api/tests/integration/pool-fixed-amount/fixed-amount.spec.ts:141`]
+- [x] [Review][Patch] LOW — Records. Task 5.1 is ticked, but the Debug Log says the API and page legs (AC 5 and AC 7 among them) were not watched failing first: say so at the tick. The "more" mutant row names no legs (Task 5.3). The File List omits `.decision-log.md` and three Panel notes, which come from commits on this branch that are not this story's: say that. "Not in this story" still says the second approval is "not ruled yet" (`-673` ruled it). [this story file]
+
+- [x] [Review][Defer] MEDIUM — The stored audit id still has no database backstop (checklist family 5, a real gap): `audit_id` on both tables is a bare `uuid`, with no foreign key to `audit_log_entries`. Five other tables have one. Not built here: AC 12 forbids a migration, existing rows hold made-up ids, and test fixtures pass made-up ids to the domain write. The fence and the two live legs are the only guard. [`packages/domain/src/schema/pariwar_nominee_bank_masking_schedule.ts:148`, `packages/domain/src/schema/pariwar_directory_publication.ts:49`] — deferred, pre-existing
+- [x] [Review][Defer] LOW — The directory switch can be turned back ON from an out-of-date page over a newer OFF, with no warning. `-668` item 3 stands (no version check, both directions always accepted); its reason speaks only of turning it off. For BigDev to see, not re-opened here. [`apps/api/src/modules/directory-publication/handlers.ts:129`] — deferred, pre-existing
+- [x] [Review][Defer] LOW — About 50 other admin routes also go to `/login` on any session error, not only a 401. [`apps/admin/src/routes/`] — deferred, pre-existing
+- [x] [Review][Defer] LOW — The step-up request and verify saves are still held silently when the browser is offline, and the held verify later posts the emergency change by itself. Shared by 14 files. [`apps/admin/src/api/hooks.ts:333`] — deferred, pre-existing
+- [x] [Review][Defer] LOW — If the `_rolled_back` line itself cannot be written, the failure is swallowed with no log entry (empty `catch`). AC 8 rests on this helper, and a failed commit and a failed audit write tend to come together. [`packages/domain/src/audit/compensating.ts:41`] — deferred, pre-existing
+- [x] [Review][Defer] LOW — A key that finished more than 24 hours ago answers "still being saved" until the hourly clean-up removes its row. The store's behaviour; the drive target has it too. [`packages/domain/src/idempotency/keyed-store.ts:181`] — deferred, pre-existing
+
+#### What was done about them (2026-12-27, the same day)
+
+BigDev's answers, as put: the decision, *"New load sentence (Recommended)"* → Decision `2026-12-27-679`, committed alone before any patch; the patches, *"Apply every patch"*.
+All 20 patches are applied and ticked above. Where the fix is not the one the finding names:
+
+- **Saved twice after a lost answer.** ⛔ Not a hold on the form's version (the first fix, replaced after the second review round: it refused a person once
+  when they gave up and entered a different change, and it was erased by a step-up prompt). The attempt itself is marked "its answer was lost"
+  (`noteAttemptOutcome`), and while it is, a body that differs from it only in the version is sent as that attempt again (`sameAttemptBody`): same version, same
+  key, the first answer. Only a version conflict removes the mark. S2 is unchanged: an undone edit still follows the newest setting.
+- **The date (`11b.24-B1`).** Fixed in a new module, `pool-fixed-amount/local-datetime.ts`. B1's time-zone cause is closed. Still open, recorded beside it: the
+  suggested date is the moment the form was opened or reset, so it goes stale in a tab left open.
+- **The fence** also sees `await`, a method call, a template string, `&&=` and two more ways of renaming the function. 22 planted violations, 7 allowed cases.
+- **The 23505 arms:** three legs, one per arm (masking; the amount's schedule insert; the amount's attestation insert).
+- **Masking, "Saved":** the masking save hook also refuses to put an OLDER answer over a newer setting already on the page (a retry with the same key gets the
+  first answer back).
+- **Routes:** one small shared function, `isSessionOver` in `hooks.ts`, used by these two routes only.
+
+**The patches were reviewed again before commit, three times.** Round 1 (Blind Hunter and Acceptance Auditor over the patch diff; the Edge Case Hunter stopped on a
+usage limit and did not report): the version hold had no exit, comments left false, a weak denial leg, the attestation arm unreached. Round 2 (Edge Case Hunter
+over the corrected diff): the mark was read from the save's last error, so a step-up prompt or "still being saved" in answer to the retry erased it and the
+change could be saved twice; two legs could not fail for the reason in their titles. Round 3 (one focused pass over the admin source): see the line under the
+table. Everything of MEDIUM or above from those rounds is fixed; what is left is in `deferred-work.md`.
+
+**Mutants: each run, each red on the legs named, files restored after each.** ⛔ "Proven" is said only of these.
+
+| Broken | Red |
+|---|---|
+| masking lock removed; amount locks removed (helper and `insertNewHead`) | the race legs, by "never waited for a lock" (no longer by timing) |
+| each of the three 23505 translations removed | its own backstop leg |
+| the early key check removed from the amount handlers | "a bad key from an admin with no display name", both routes |
+| the new fence cases run against the OLD scanner | all 11 new planted cases |
+| any session error ends the session | "a session read that FAILS to refresh keeps the page", both routes |
+| masking route without `key` | "a save still in flight … is not written into the next Pariwar's view" (Pariwar B showed A's version 4: the defect was real) |
+| the three `headers:` lines removed from `client.ts` | all three header legs |
+| the same change after a lost answer not recognised; every body taken for the same attempt | the "SAME attempt" legs; the "DIFFERENT change" legs |
+| any known answer erases the mark; a conflict does not remove it | "still being saved" and step-up legs; "after a CONFLICT" legs |
+| an older answer put over a newer setting | "a replayed FIRST answer … does not replace it" |
+| masking: load says the old words; status panel hidden on error; "Saved" whatever the version; status element only with text | their legs |
+| amount: "changed" said while saving; fields open while saving; trustee list hidden on a failed reload; status element only with text | their legs |
+| the attestation translation removed | the attestation backstop leg |
+| (added after round 3) the emergency form closed for its save only, not for the step-up verification | "the form is closed while the step-up code is being verified" |
+
+**Round 3 found nothing above LOW: four items.** (1) "Apply" stayed open while the code was being verified, so two emergency saves could be in flight and the
+first one's answer was never handled: **fixed**, the whole emergency form is closed during the verification (the last row of the table above). (2) After a
+lost answer, the same values are refused once when the first try never reached the server and somebody changed the setting since: recorded in
+`deferred-work.md`. (3) A comment in `hooks.ts` said the masking page shows the earlier save; it shows no "Saved" line: **comment corrected**. (4) The admin
+pages treat only 502, 503 and 504 as "may or may not have been saved": recorded in `deferred-work.md`.
+
+**Runs after the last patch (2026-12-27).** Admin suite 143 files, 3,384 passed. The two changed API unit files, 47 passed. `typecheck` and `lint` for
+`admin`, `api` and `domain` passed. Live database, the changed concurrency and route specs only, after the last API and domain edits: passed. ⛔ A full
+`ci:local` run has not been made since the patches.
+
+⛔ Not mutated, so not called proven: the two-window key (asserted against a mocked store, plus one live leg that the recorded answer is kept about 24 hours);
+`T extends object` (a type); the fence's `&&=` case and its last allowed case (added after the old-scanner run); the local-date helper (its leg compares with the old text directly, in India time, with a control); the three seeders' lock
+order (no leg can be built).
+
+**Seen on a screen: nothing of the review's changes.** ⛔ Not seen in a browser: the new load sentence, the setting kept under a failed reload, the closed amount
+fields, "Saved" going when a newer setting arrives, the routes staying after a failed session read, the corrected dates. Page tests only (AC 14 stands as
+recorded for the story's own build).
+
+**Dated lines, 2026-12-27 (code review):**
+- *S7 / Task 4.4:* a failed LOAD of the masking page has its own sentence (`-679`). The contribution-amount page keeps today's words.
+- *Task 3.2 ("TTL 24 h"):* two windows now. A claim holds 5 minutes while its request runs; a recorded answer is replayed for 24 hours.
+- *AC 6:* on the two amount routes the key's shape is checked before `contextOf`.
+- *AC 12:* still no migration, permission, role or member text. Test seeders in three spec files outside the story were given the lock-first order, one of
+  them `drive-target-obligation-isolation.spec.ts` (a test of the drive target; its module is not edited). `hooks.ts` gained three small exports.
+- *Task 5.1:* the tick stands for the seven domain legs only. The API and page legs (AC 5 and AC 7 among them) were not watched failing first; the mutants are
+  their proof, as the Debug Log says.
+- *The "more" mutant row:* it names no legs. For the amount page, "changed said while saving" had no leg until this review added one.
+- *"A deadlock in the tests (40P01), fixed":* that fixed one pair. The new lock-first order opened the same deadlock against three other spec files; all four
+  seeders now lock first.
+- *"Found, not fixed: `11b.24-B1` … Older than this story":* the wrong time of day is older; the reset that put it back after every save was this story's. Fixed.
+- *"Not in this story", the second approval "not ruled yet":* ruled, `2026-12-27-673` (row `7-21`). Nothing of it is built here.
+- *File List:* it omits `.decision-log.md` and three Panel routing notes. They come from commits on this branch that are not this story's (`-670` to `-675`).
+
+
 ## Screen rules (both pages; each amount form on its own)
 
 - **S1 - Being edited.** Masking: `isDirty || mode !== seededMode`. Amount, standard: the amount is not empty, or the date differs from the one the form
@@ -516,6 +629,19 @@ page tests only.
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (changed)
 - this story file (changed)
 
+Added by the code review, 2026-12-27 (files not listed above):
+
+- `.decision-log.md` (changed: `2026-12-27-679`)
+- `apps/admin/src/modules/pool-fixed-amount/local-datetime.ts` (new)
+- `apps/admin/src/routes/NomineeBankMaskingRoute.tsx` (changed)
+- `apps/admin/tests/fixed-amount-local-datetime.test.ts` (new)
+- `apps/admin/tests/nominee-bank-masking-route.test.tsx` (new)
+- `apps/admin/tests/settings-write-idempotency-header.test.ts` (new)
+- `packages/domain/tests/integration/_lock-wait.ts` (new)
+- `packages/domain/tests/integration/alert/cycle-open-derisk.spec.ts` (changed: seeder lock order only)
+- `packages/domain/tests/integration/pool/drive-target-obligation-isolation.spec.ts` (changed: seeder lock order only)
+- `packages/domain/tests/integration/sms-delivery/bridge-send-row-alert-fk.spec.ts` (changed: seeder lock order only)
+
 ## Change Log
 
 | Version | Date | Change |
@@ -525,3 +651,4 @@ page tests only.
 | v1.2 | 2026-12-26 | Validated by `bmad-create-story validate`: 13 findings, BigDev *"all"*. **Must fix:** the form named as the pattern repeats defect 1 when an edit is undone; a reload after a lost connection hides the amount forms; two approved messages could contradict each other; a date left in the form refused the person's own next save; existing refusal tests would pass because the version is missing. **Also:** repeated keys, load and save words separated, no false "changed" message after one's own save, response built before the commit, gateway errors, no audit line for a refused key, the version carried by a `23505`, three test notes. New section "Screen rules". No decision, wording or scope changed; `-668` stands. |
 | v1.3 | 2026-12-26 | Rebased onto `main` `488072619` (7.14 landed). Baseline and commit map updated; no requirement changed. |
 | v1.4 | 2026-12-27 | Built by `bmad-dev-story 11b.24`: Tasks 0-6 done, status `review`. Every mutant red, browser pass done, `11b.24-B1` deferred. Not pushed, not rebased onto `d2744a477`. |
+| v1.5 | 2026-12-27 | Code review (`bmad-code-review 11b.24`): 1 decision (`-679`), 20 patches applied, 6 deferred, 41 dismissed; three further rounds over the patches. No unresolved finding of MEDIUM or above. Status stays `review` until the story lands. Not pushed, not rebased. |

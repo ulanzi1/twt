@@ -15063,6 +15063,10 @@ later story ([[feedback_closure_language_precision]], [[feedback_record_unattest
 ⭐ Five items from the three-layer pass over `6759efe5..HEAD` (Task 0 governance + Tasks 1–5). No Critical/High; AC0–AC8, Traps 1–5, PREFLIGHT STOP 1/2/3, D1/D2/D3 all rated COVERED by the Acceptance Auditor; invariant-checklist families 1–13 covered by test or construction. `ci:local` 34/34 green per the story's own Change Log 0.6.
 
 - **A replayed `Idempotency-Key` carrying a different request body returns the first body's recorded result and silently drops the second change.** `withIdempotency` keys on `${namespace}:${headerKey}` with no body fingerprint, so reusing one key for two genuinely different target/reveal changes within the 24h TTL yields a `200` with the *first* call's values (the console would then `setQueryData` to the stale row and show "Saved"). Deferred, pre-existing: a property of the shared `idempotency.createKeyedStore` and the "one key per user action" client contract, matched by the feature-flags / masking precedent — not introduced by this diff. **Trigger:** a repo-wide review of whether the keyed store should reject key-reuse-with-a-different-payload. [`apps/api/src/modules/drive-target/handlers.ts:184-205`]
+  - *Appended 2026-12-27 (code review of 11b.24):* the same holds for the three writes that use `apps/api/src/lib/optional-idempotency.ts` (masking, and
+    the two contribution-amount routes). It is stated in that helper's header and pinned by one leg per route (`fixed-amount.spec.ts`, masking
+    `admin.spec.ts`), as `2026-09-05-201` cl.3 asks: recorded, not silently adopted. The admin pages make a new key for a changed body (`attemptKey`).
+    Still deferred: a body fingerprint stored beside the answer, refused under its own code.
 - **The idempotency result and the `withCompensatingAudit` line (written on `deps.servicePool`) both commit before the caller's scope tx commits.** If the scope tx fails to commit after `mutate()` has resolved (deadlock, connection drop), a recorded idempotency response and a durable audit line exist for a `pariwar_drive_target_schedule` row that never persisted; a replay then reports a `version` the client cannot find. Deferred, pre-existing: the idempotency half is explicitly disclosed in the handler docblock as inherited from feature-flags ("noisy, not corrupting"); the audit half is the standard house `audit.withCompensatingAudit(deps.servicePool, …)` pattern used by every admin governance module. **Trigger:** the Epic 11b retro, or any hardening pass on the compensating-audit pattern. [`apps/api/src/modules/drive-target/handlers.ts:208-218,266-314`]
   - ⚠⛔ **RATIONALE CORRECTED 2026-09-06 (code review Pass 2 / chunk G2; ruled by BigDev).** ⛔ **The "noisy, not corrupting" ground above is FALSE when an `Idempotency-Key` is present**, and it is preserved verbatim rather than edited so the correction is legible ([[feedback_supersede_never_reinterpret]], [[feedback_closure_language_precision]]). **The honest worst case:** `closeScopeTx` wraps `COMMIT` in `try { … } catch { /* non-fatal */ }` (`apps/api/src/modules/multi-tenant/scope-tx.ts:57-66`) and runs it in `onSend` **before the payload is written**, so a failed COMMIT is **swallowed and the 200 is sent anyway** — while the audit line (on `deps.servicePool`) and the idempotency result (on `deps.pool`) have **both already committed independently**. ⇒ the operator receives **200 with a version number**; `audit_log_entries` **affirmatively asserts a governance change that never landed**, with ⛔ no compensating line (`withCompensatingAudit` saw no throw); the schedule row does ⛔ **not exist**; and **replaying the same key returns the recorded 200 for the full 24h TTL**, so the retry mechanism the key exists to provide ⛔ **cannot recover it**. The only escape is for the operator to notice the discrepancy and invent a new key. ⇒ the accurate words are **a lost governance write, reported `200`, affirmatively audited as having happened, and un-retryable by the intended mechanism** — ⛔ not "noisy". **Still deferred, and deliberately so:** the seam is `closeScopeTx`, which is **house-wide** — every admin module rides it, so drive-target ⛔ must not diverge unilaterally. ⭐ **ROUTED: the Epic 11b retro owes the `closeScopeTx` question** — silently converting a failed COMMIT into a `200` is a property of **every governed write in the system**, ⛔ not of this story. **Trigger:** that retro, or any hardening pass on scope-tx commit semantics.
   - *Dated 2026-12-27:* Story 11b.24 closed this for the **masking schedule** and the **directory switch** only: their COMMIT is now inside `mutate`, so a failed one gets its `_rolled_back` line, and masking records its key's result after the commit. ⛔ The **drive target itself is not changed** and this item stays open for it (trigger: `11b-18`).
@@ -17809,6 +17813,12 @@ Baroda, Bank of India, the cooperative bank. No sample shows whether an account 
   suggestion is a time already past, so "now" is recorded as 5½ hours ago, and if the amount in force began within those hours the server refuses with
   "may not take effect before the current amount did". The person can type the right time. Fix: build the text from local date parts. ⭐ Trigger: row
   `7-21` (it changes this page), or the first real use.
+  - *Appended 2026-12-27 (code review of 11b.24):* CLOSED for its cause. The text is now built from local date parts
+    (`pool-fixed-amount/local-datetime.ts`, with a leg that runs in India time). The review took it up because the story's reset after a save put the early
+    date back, so a second emergency change in a row could be refused. ⚠ Still open, lower: the suggested date is the moment the form was opened or reset, and
+    the picker's 90-day minimum is worked out once when the page's code loads. In a tab left open for a day the untouched standard date is under 90 days out;
+    after somebody else's emergency change the untouched emergency date is before the amount now in force. The server refuses both; the person retypes the
+    date. ⭐ Trigger: row `7-21`, or the first real use.
 
 ## Found while preparing the Panel note on the contribution amount (2026-12-26) — pre-existing, Story 7.5
 
@@ -17819,3 +17829,59 @@ Baroda, Bank of India, the cooperative bank. No sample shows whether an account 
   emergency route cannot be used in production yet: the code for administrators is not delivered (deferral R4). Whether staging or production sets the
   value outside the repository was not checked. ⭐ Trigger: provisioning the first real Pariwar.
   - *Appended 2026-12-26:* OWNED by row `7-20` (`2026-12-26-670`): the default is removed and a Pariwar starts with no amount. Still open until that row lands.
+
+## Deferred from: code review of 11b-24-settings-change-conflicts-and-audit-links.md (2026-12-27, HEAD c19eee177)
+
+Six items, all older than the story. Found by reading; no test was run in the review.
+
+- **The stored audit id has no database backstop (checklist family 5, a real gap).** [`packages/domain/src/schema/pariwar_nominee_bank_masking_schedule.ts:148`,
+  `packages/domain/src/schema/pariwar_directory_publication.ts:49`] `audit_id` on both tables is a bare `uuid` with no foreign key to `audit_log_entries`;
+  five other tables have one (`consent_records`, `clause_versions`, `clause_drafts`, `niyamavali_amendments`, `terms_and_conditions_versions`). This is why
+  made-up ids went unnoticed. Story 11b.24 guards it with a source fence and two live legs only: its AC 12 forbids a migration. A foreign key needs the
+  existing rows' made-up ids cleared first, and the test fixtures that pass a made-up id to the domain write changed to write a real audit line.
+  ⭐ Trigger: before either setting holds a production row, or the next migration on either table. No owner row yet.
+- **The directory switch can be turned back ON from an out-of-date page over a newer OFF.** [`apps/api/src/modules/directory-publication/handlers.ts`]
+  `2026-12-26-668` item 3 stands: no version check, both directions always accepted. Its stated reason is about turning the switch off. A check on the ON
+  direction only would keep OFF never refused. Not re-opened by the review: for BigDev to see. ⭐ Trigger: the next story that edits the switch (10.30's
+  deferred key item).
+- **About 50 admin routes go to `/login` on any session error, not only a 401.** [`apps/admin/src/routes/`, `if (session.isError) void navigate({ to: '/login' })`]
+  A failed re-read of the session on return to the tab (server unreachable, 502) unmounts the page and loses what was typed. The review fixes the two
+  routes of Story 11b.24 only. `RootLayout.tsx` already tells a 401 from a failed refresh. ⭐ Trigger: the next admin-wide pass, or the first page where
+  lost typing matters.
+- **The step-up request and verify saves are held silently offline.** [`apps/admin/src/api/hooks.ts` `useRequestStepUp`, `useVerifyStepUp`] Story 11b.24 set
+  `networkMode: 'always'` on its three saves only. A code sent or verified while the browser is offline waits without a message, and when the connection
+  returns the held verify posts the emergency amount change by itself, with the field values of the moment it was pressed. Shared by 14 files.
+  ⭐ Trigger: the next story that edits a step-up page.
+- **A failed `_rolled_back` line is swallowed with no log entry.** [`packages/domain/src/audit/compensating.ts` `writeRolledBackAudit`, empty `catch`]
+  Story 11b.24's AC 8 rests on it for masking and the directory switch. A failed COMMIT and a failed audit write tend to come together (a database
+  failover), and then the log keeps a "changed" line for a change that is not there, with nothing to say so. Fix: log at error level in that catch.
+- **A key that finished and then expired answers "still being saved".** [`packages/domain/src/idempotency/keyed-store.ts` `claim`, `getResult`] A completed
+  row past its 24 hours is neither reclaimed nor readable until the hourly clean-up deletes it, so `withOptionalIdempotency` (and the drive target's
+  helper) answers the in-progress 409 for up to an hour. Nothing is in flight and nothing is saved twice.
+
+Added the same day by the three review rounds over the patches themselves. All low; none blocks the story.
+
+- **A failed request can free a claim it no longer owns.** [`packages/domain/src/idempotency/keyed-store.ts` `release`, `recordResult`: `WHERE key AND
+  status = 'pending'`, no owner] The helper now holds a claim for 5 minutes, not 24 hours, so a request that runs longer than that can have its key taken over by
+  a retry. Traced, by reading: no interleaving saves twice (the version check under the Pariwar's lock refuses the second writer). The cost is the replay: the
+  person's own saved change can be answered "this has changed", and one recorded answer can be lost. Fix: a claim token in both `WHERE`s. ⭐ Trigger: the
+  first write route whose handler can run for minutes, or the next change to the keyed store.
+- **A retry that gets the FIRST save back says nothing of its own when the setting has moved on since.** [`apps/admin/src/api/hooks.ts` `sameAttemptBody`;
+  `MaskingSchedulePage.tsx` "Saved"; `FixedAmountPage.tsx` the success line] After a lost answer the same change entered again is sent as the same attempt.
+  If the first save had landed and somebody then changed the setting again, the server answers with that first save and writes nothing. The amount page says
+  "Scheduled version N" with the newer version above it in the history; the masking page shows no "Saved" line at all (it is true only while that version is
+  the setting). A person who entered the values again ON PURPOSE, to put them back, is not told that nothing new was written; the next press does write. It
+  needs a sentence of its own (staff words, BigDev's to approve). ⭐ Trigger: the first report of it, or row `7-21`.
+- **The masking fields stay open while a save is in progress, and the reset on success wipes what was typed meanwhile.** [`MaskingScheduleForm.tsx`] Older than
+  11b.24 (the reset is 11b.3a's). The review closed the same thing on the contribution-amount page only. Closing the fields takes keyboard focus off them, and
+  11b.8's focus rule for this form then needs a second look. ⭐ Trigger: the next change to this form.
+- **Found beside the step-up line above, and FIXED in the review:** on the contribution-amount page the emergency fields and "Apply" were open while the code
+  was being verified, so the save sent after it could use values no longer on screen, and two saves could be in flight. The form is now closed during the
+  verification. The silent hold of the step-up saves when offline (the line above) stays open.
+- **After a lost answer, the same values are refused once when the first try never reached the server and somebody has changed the setting since.**
+  [`apps/admin/src/api/hooks.ts` `sameAttemptBody`] The body is sent as the earlier attempt, with its older version; the server refuses it as a conflict, which
+  ends the attempt, and the next press goes out on the newest version. Nothing is saved wrongly. The other side of the limit above.
+- **Only 502, 503 and 504 count as "may or may not have been saved".** [`apps/admin/src/api/client.ts` `isOutcomeUnknown`] No answer at all counts too. A 500
+  raised after the commit, or a proxy's own status (520 to 524), would be read as a known failure: the pages would not mark the attempt, and would not use the
+  "could not reach the server" words. By reading only; what sits in front of the admin API was not checked. ⭐ Trigger: the choice of proxy for production, or
+  the first 500 seen after a save that landed.

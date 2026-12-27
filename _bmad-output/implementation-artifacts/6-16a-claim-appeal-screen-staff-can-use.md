@@ -276,6 +276,27 @@ Chunk 2 of 3 (2026-12-27): the server read side (lists, case, people by name, ga
 
 All seven fixed 2026-12-27. `appeal-list.spec.ts` 12 of 12, `appeal-screen.spec.ts` with `appeal.spec.ts` 41 of 41 (the story's own database), `appeal-page.test.tsx` 44 of 44. Thirteen guards were broken one at a time and each broken version failed its test: the five `may_*` under switched-off, the audit key order, the picker's step, the closed-claim branch, the panel and vote joins, the District Admin's superseded refusal (read in table order: with indexes on, the newest row is met first either way), the old "late" rule and the page's de-duplication. Typecheck and lint of `domain`, `contracts`, `api` and `admin`, the microcopy and human-actor gates pass. ⛔ The full gate has not run: once, after chunk 3.
 
+Chunk 3 of 3 (2026-12-27): the admin app. All three layers ran. S1 to S35 are on the page word for word. No decision needed; nothing for the Trustee Panel.
+
+- [x] [Review][Patch] Closing the case, or opening another, while an act is being sent loses its outcome: no success, no refusal, no S30, the final decision included [`AppealCase.tsx` `CaseActs`; `AppealPage.tsx`]
+- [x] [Review][Patch] Offline, an act is held silently and sent when the connection returns, and the case shown meanwhile looks current with live forms [`hooks.ts` `useAppealAct`; `AppealCase.tsx` `stale`]
+- [x] [Review][Patch] A success notice stays up beside a later failure or over another claim, and the same outcome twice is not announced (AC11; family 13 (d)) [`AppealPage.tsx`]
+- [x] [Review][Patch] A 403 on the case (another district's appeal, by number or link) says "You do not have permission to do this", not S3 (AC1) [`AppealCase.tsx`]
+- [x] [Review][Patch] Decisions by one person: "Try again" does nothing; the results stay under a newly chosen name; with a step chosen, the empty sentence says the person decided nothing at all [`AppealAuditLookup.tsx`]
+- [x] [Review][Patch] The panel picker can send a ticked person who has since left the list [`AppealForms.tsx` `OpenPanelForm`]
+- [x] [Review][Patch] `appeal.not_on_panel` and `appeal.panel_cancel_unauthorized` mean the page is old but do not read the case again (Task 7.5 excludes every 403) [`hooks.ts` `useAppealAct`]
+- [x] [Review][Patch] A rate limit (429) reads "Check your answers and try again" [`words.ts` `appealErrorWords`]
+- [x] [Review][Patch] The reason code `other` shows as the dropdown label "Other (specify)" [`words.ts` `refusalReasonWords`]
+- [x] [Review][Patch] S24 (too few people) replaces the loading line without being announced [`AppealForms.tsx`]
+- [x] [Review][Patch] "Reload the appeal" can be pressed again while it loads, and each press is an audited read [`AppealCase.tsx`]
+- [x] [Review][Patch] Test legs that cannot fail: "as the later page has it" (added in chunk 2), the reconnect, the retry and the kept copy of the audited read, and "a region that was already there" [`appeal-page.test.tsx`]
+- [x] [Review][Defer] Decisions by one person shows the newest 50 with no word that there are more [`appeal-read.ts`] — deferred, pre-existing
+- [x] [Review][Defer] A vote, a close and a cancel name no panel: one cancelled and chosen again meanwhile takes the act [`contracts/src/claims/appeal.ts`] — deferred, pre-existing
+
+All twelve fixed 2026-12-27 (BigDev: *"1"*, which also approves the two new staff sentences: "This person has decided nothing at that step here in the last 180 days." and "Too many requests just now. Wait a minute and try again."). `appeal-page.test.tsx` 56 of 56; 22 fixes and corrected checks broken one at a time, each broken version failed its test. ⚠ Patch 1 locks Close and the other appeals while an act is sending; the browser's Back button and the menu can still leave before the answer arrives.
+
+**The full gate, after all three chunks** (`ci:local`, a fresh throwaway database): 43 of 44 jobs passed, integration tests and `a11y-axe` among them. `contracts-determinism` FAILED: `openapi/v1.yaml` had not been regenerated when Task 8.1 added the `claim_appeal` link kind. Regenerated (one line); that job then passed. ⛔ The whole gate was not run again after that line. ⚠ The browser walkthrough of Task 10 was made BEFORE the review's changes to the page and has not been repeated.
+
 ## Tests
 
 - **Domain, live database.** AC14 through the real writers (6.39c's rule: legs that only append events hid a real fault): refuse, appeal, reverse, refuse again, once by the final vote and once by R9. The R9 leg needs a current membership check (`assertMembershipCheckedBeforeRefusal`): `lapse-exception.spec.ts` has the fixture. AC18 the same way, starting from an R9 refusal; its controls: an R9 refusal still under appeal keeps its session, and a claim never refused by R9 is routed as today. AC19: the existing legs "R9-APPROVED: routed again to the panel" and "voted, THEN routed, THEN R9-approved" (`nominee-finding-approval.spec.ts`) pass UNEDITED; a rendered card with and without `r9_approved`. Controls: a first refusal; a second open claim; a replay.
@@ -418,6 +439,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, `bmad-dev-story`, 2026-12-27.
 - `apps/api/src/modules/rbac/index.ts` (changed)
 - `apps/api/src/modules/trustee-lite/handlers.ts` (changed)
 - `apps/api/tests/integration/claims/appeal-screen.spec.ts` (new)
+- `openapi/v1.yaml` (changed)
 - `docs/appeal-procedural-fairness/README.md` (changed)
 - `docs/launch-gate-inventory/inventory-roster.md` (changed)
 - `packages/contracts/src/claims/appeal.ts` (changed)
@@ -442,6 +464,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, `bmad-dev-story`, 2026-12-27.
 - `packages/domain/tests/claim/appeal-work.test.ts` (new)
 - `packages/domain/tests/integration/claim/appeal-list.spec.ts` (new)
 - `packages/domain/tests/integration/claim/last-refusal.spec.ts` (new)
+- `packages/domain/tests/integration/claim/nominee-finding-approval.spec.ts` (changed)
 - `packages/domain/tests/trustee-lite/signals.test.ts` (changed)
 - `scripts/claim-adjudication-human-actor-invariant/check.ts` (changed)
 
@@ -455,3 +478,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, `bmad-dev-story`, 2026-12-27.
 | 2026-12-27 | v1.3 | F21 is fixed here (BigDev: "yes"; dated line on `-680`): DL19, AC19, Task 1.5. S35 approved the same day. `origin/main` moved to `325fe5afd` (Story 7.17's records): Task 0.1 rebases. |
 | 2026-12-27 | v1.4 | REBASED onto `89b0e0fbd`; conflicts in the three records files only; `baseline_commit` re-pinned. Task 0.1 done. Commit map: `1725b36d8` -> `51dcf6ba9`, `fff8a2bcf` -> `2943a7bd3`, `cd975d4b5` -> `109f93fff`, `79a0d9672` -> `893c884fd`, `4d60fb903` -> `1ef3bc740`, `b60b05fea` -> `9ff085820`, `5702902f5` -> `e46e7bf3d`, `301ac497a` -> `d7de4d70f`, `9a4f5ecd2` -> `ee30bf85c`, `60a7119c9` -> `aa2f79e42`, `85b9cc8ce` -> `6d85f5622`, `688769311` -> `a4515c758`, `4f1fdf8de` -> `bc09c7b50`. |
 | 2026-12-27 | v1.5 | BUILT by `bmad-dev-story`: Tasks 1 to 11, AC1 to AC19; row -> `review`. Not pushed. |
+| 2026-12-27 | v1.6 | Code review (`bmad-code-review`, three chunks, three layers each): 1 decision (votes stay as they are), 24 patches applied, 4 deferred (`6.16a-CR-W1..W4`), 31 dismissed. Full gate: 43 of 44, the stale `openapi/v1.yaml` regenerated. Row stays `review`; `done` on landing. |

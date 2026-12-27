@@ -17912,3 +17912,8 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 6-16a-claim-appeal-screen-staff-can-use.md, chunk 2 (2026-12-27)
 
 - **6.16a-CR-W2 — the appeal lists read every open appeal of the Pariwar on each request,** and filter by part and district in the server (`listAppealCasesForStaff`), with one extra read per lapsed row. The page limit bounds what is returned, not what is read. Owner: BigDev. **Trigger:** a Pariwar with more than a few hundred open appeals.
+
+## Deferred from: code review of 6-16a-claim-appeal-screen-staff-can-use.md, chunk 3 (2026-12-27)
+
+- **6.16a-CR-W3 — "decisions by one person" is cut at the newest 50 and says nothing about it.** The limit is the 6.16 read's; the page sends none and the answer carries no cursor. Owner: BigDev. **Trigger:** one person with more than 50 appeal decisions in 180 days.
+- **6.16a-CR-W4 — a step-2 vote, close and cancel name no panel.** The writers act on the claim's live panel, so one cancelled and chosen again while a page is open takes the act meant for the old one (a cancel would cancel the new panel). Older than the page (6.16). Owner: BigDev. **Trigger:** before any Pariwar's appeal flow is `cleared`.

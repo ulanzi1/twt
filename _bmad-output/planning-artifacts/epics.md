@@ -5342,6 +5342,30 @@ So that my payment can be matched like anyone else's.
 
 ---
 
+### Story 7.25: The Family Can Open and Send Its Statement `[CORRECTIVE]`
+
+> Added 2026-12-27 by Decision `2026-12-27-685` (row 7-25). Required before the first real drive (Row 81 (k)). The full acceptance criteria are written by its own create-story, which also writes a Panel note for every new sentence a family reads.
+
+As a nominee whose drive is open or being checked,
+I want to find the page for my bank statement in the app, and be asked there for the code it needs,
+So that I can send the statement myself, weeks after the claim was filed.
+
+**Acceptance Criteria:**
+
+**Given** a nominee whose drive is open, or closed and not yet Verified
+**When** they open the app
+**Then** something on Home leads to the statement page, and nobody else sees it
+
+**Given** the handover code has lapsed
+**When** the family sends a statement
+**Then** the app asks for a new code there, and sends the same file (and its password) once the code is right, without the family choosing it again
+
+**Given** any answer the family cannot act on by waiting
+**When** the upload is refused
+**Then** the screen never says "try again in a little while" for it
+
+---
+
 ### Story 7.20: No Contribution Amount Until the Trust Sets One `[CORRECTIVE]`
 
 > Added 2026-12-26 by BigDev (`2026-12-26-670`), closing `11b.24-N1`. Due before the first real Pariwar is created. It does not wait for the Panel.

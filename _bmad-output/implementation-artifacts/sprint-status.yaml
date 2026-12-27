@@ -1,3 +1,4 @@
+# last_updated: 2026-12-27ai (ROW 7-25 MINTED (BigDev, 'yes, add the backlog row and list it in Row 81' -> `2026-12-27-685`, committed alone): 7-25-the-family-can-open-and-send-its-statement, backlog, required before the first real drive (Row 81 (k)). It owns the two gaps Story 7.19 found on the emulator. BigDev also approved 7.19's staff wording, Show / Hide and the passbook exception (story v2.1). 7.19 stays review. Records only.)
 # last_updated: 2026-12-27ah (STORY 7.19 - BUILT via bmad-dev-story 7.19, story v2.0: in-progress -> review. One reader for any bank (Excel, CSV, text, PDF, locked or not) replaces the five parsers; migration 0261 keeps a locked file's password for one drive; staff page, family's app and a helpline page. BigDev's four locked originals (SBI Excel and two PDFs, HDFC PDF) read; the first try did not, and a matching SBI pair found a false payment number: all fixed. Decision 2026-12-27-684 (author-commit): SBI's PDF draws its headings as shapes, so its arithmetic names the columns. FOUND, older than this story: nothing in the app opens the family's statement page, and the upload never asks for the handover code it needs (7.19-D1, D2; Row 81). ci:local green but one wrong test expectation, fixed and run again. Not pushed; no PR.)
 # last_updated: 2026-12-27ag (STORY 7.19 - THE PANEL RULED (DR + KB, relayed by BigDev): Q1 A, Q2 A, the note's words in both languages (Decision 2026-12-27-683, Trustee-ratified). Also: BigDev confirmed DL10 is the author's (-682, dated line). Carried to the note, story v1.5, epics and Row 81 (h). No answer is outstanding; the original locked SBI and HDFC files have not arrived. Row stays ready-for-dev. Records only.)
 # last_updated: 2026-12-27af (STORY 7.19 - DL10 ANSWERED by BigDev, as proposed (Decision 2026-12-27-682): money in that has a payment number is a payment, whatever words stand beside it. Story v1.4; row stays ready-for-dev. Still waiting: the Panel on the family's words (Task 6 only), and the original locked SBI and HDFC files. Records only.)
@@ -23664,7 +23665,7 @@ development_status:
   # 2026-12-27: VALIDATED (v1.3). Row unchanged. DL10 (a payment stays a payment whatever words stand in its text) ANSWERED the same day, as proposed (`2026-12-27-682`).
   # 2026-12-27: PQ1 A and PQ2 A, RULED by the Panel (`2026-12-27-683`, DR + KB). Nothing waits for an answer; every task may be built. Story v1.5.
   # 2026-12-27: BUILT (bmad-dev-story 7.19, story v2.0): in-progress -> review. `2026-12-27-684` (BigDev): a PDF whose headings cannot be read may be read by its arithmetic. Two gaps in the
-  # family's app, both older than this row, are in deferred-work (`7.19-D1`, `-D2`): they have no owner yet.
+  # family's app, both older than this row, are in deferred-work (`7.19-D1`, `-D2`): owner row 7-25.
   7-19-read-a-statement-from-any-bank: review
   # 2026-12-26 (-670, BigDev): a new Pariwar starts with NO contribution amount (closes 11b.24-N1). Due before the first real Pariwar. Does not wait for the Panel.
   7-20-no-contribution-amount-until-the-trust-sets-one: backlog
@@ -23678,6 +23679,9 @@ development_status:
   # 2026-12-27: minted by `2026-12-27-677`. NEFT payment numbers have 16 characters; the app and the reader take only 12 digits or 22. Required before the first
   # real drive (Row 81 (j)).
   7-24-accept-a-16-character-payment-number: backlog
+  # 2026-12-27: minted by `2026-12-27-685`. Nothing in the app opens the family's statement page, and its upload never asks for the handover code it needs (both since 9.3; `7.19-D1`, `-D2`).
+  # Required before the first real drive (Row 81 (k)). Every new sentence for a family needs a Panel note, written by its create-story.
+  7-25-the-family-can-open-and-send-its-statement: backlog
   epic-7-retrospective: done
 
   # ==========================================================================

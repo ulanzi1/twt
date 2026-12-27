@@ -364,7 +364,7 @@ the second send could never work; the keyboard covered the field and the "wrong 
   3. **"passbook"** is on the copy gate's list of words to avoid (it asks for "Yogdaan Bahi"). The ruled sentence means the bank's own passbook, so it has a pinned exception in `microcopy.yaml`.
   4. **Three small words of the app are not in the ruling:** "Continue" (the app's existing word), "Show" and "Hide" in both languages.
   - ⭐ **2026-12-27, items 2, 3 and 4 APPROVED (BigDev; author-commit), verbatim: *"approve staff wording, Show/Hide and the passbook exception"*.** That covers the Bank statements page's new texts (AC13), the helpline page's sentences,
-    "Show" / "Hide" (दिखाइए / छिपाइए) and the pinned exception in `microcopy.yaml`. "Continue" is the app's existing word. The helpline page is still unsigned in the operational-readiness ledger. **Item 1 stays open:** the two gaps have no owner.
+    "Show" / "Hide" (दिखाइए / छिपाइए) and the pinned exception in `microcopy.yaml`. "Continue" is the app's existing word. The helpline page is still unsigned in the operational-readiness ledger. **Item 1 has an owner since the same day:** row `7-25` (`2026-12-27-685`; Row 81 (k)).
 - **Where the build is narrower or wider than the text:**
   - AC5 rule 3 has one exception: a second small table after a blank row, under headings of its own, is not payments. Axis prints its charges there; without this every real Axis CSV would go to staff.
   - DL2 looks for a channel word in every cell of the line, also under a heading the reader does not know.

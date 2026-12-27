@@ -8,10 +8,10 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 - **7.19-D1 — nothing in the app opens the family's page.** `apps/mobile/app/(nominee)/index.tsx` (Story 9.1) holds the statement upload, and no button, card or message leads to it: 9.1's
   own comment promised the entry with 9.3, and 9.3 did not add it. Seen on the emulator 2026-12-27: a nominee with a closed drive finds nothing on Home. The staff page works. An entry
-  needs a sentence for a family, which is the Panel's. UNOWNED, escalated to BigDev. ⭐ Trigger: before the first real drive (roster Row 81).
+  needs a sentence for a family, which is the Panel's. ⭐ HOMED 2026-12-27: row `7-25-the-family-can-open-and-send-its-statement` (`2026-12-27-685`; Row 81 (k)).
 - **7.19-D2 — the upload needs the family's handover code, and the app never asks for it there.** The route wants a fresh `claim_handover` step-up, which lasts 5 minutes and is minted
   only while a claim is being filed or a memorial is sent. Weeks later the upload answers 403 and `BankStatementUpload` says "try again in a little while", which can never help. Present
-  since 9.3; seen on the emulator 2026-12-27. The memorial's code panel (`apps/mobile/lib/handover-gate.ts`) is the model to follow. UNOWNED, escalated to BigDev. ⭐ Trigger: with D1.
+  since 9.3; seen on the emulator 2026-12-27. The memorial's code panel (`apps/mobile/lib/handover-gate.ts`) is the model to follow. ⭐ HOMED 2026-12-27: row `7-25`, with D1.
 - **7.19-D3 — other screens that send a picked file a second time may lose it.** Android empties an app's cache on a nearly full phone. 7.19 holds the bytes (`apps/mobile/lib/held-file.ts`)
   for a locked statement only; the death certificate and the self-verify screenshot were not checked. ⭐ Trigger: the next change to either.
 - **7.19-D4 — a real statement that spans more than 366 days goes to staff** (AC5 rule 4). One of the real samples does. ⭐ Trigger: the first family it happens to, or `7-18`.

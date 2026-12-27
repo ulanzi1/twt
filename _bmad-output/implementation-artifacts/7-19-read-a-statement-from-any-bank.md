@@ -491,6 +491,12 @@ Run in parts, not as one `ci:local`.
 read (8 lines), no copy and no password left on the phone or in the API's log. A second bank added to the claim while the page was open: the upload was refused once and the question then stood there with both names. TalkBack not
 run (non-blocking, `-568`).
 
+**Emulator pass after the later review rounds (Pixel_9, Hindi; 2026-12-27, the app as pushed for PR #431; a seeded drive, made-up files).** A second bank added while the password screen was open: the send was refused once, the bank question
+stood on that screen with both names, the typed password was kept, and no “try again later”; with the bank chosen the file was read, one password kept, none in the server's log. A chosen bank renamed before “choose a file”: the choice was cleared
+and the question showed the new names. **At double letter size, two defects, both fixed:** the typed password was cut in half (this story's field), and the “choose a file” button's words were cut off (older than this story); both seen fixed there.
+⚠ Also seen: when the family's handover confirmation has lapsed (a few minutes), an upload is refused (403) and the app says “try later”, which cannot help; the app has no place to confirm again (Row 81 (k), row `7-25`). Text scrolls under the
+status bar on this screen (not this story's layout). TalkBack not run (non-blocking, `-568`); iOS not seen.
+
 **Full checks (before the code review).** `ci:local` on :5433: every job green but one test of `apps/api` (4,881 passed), a mistake of mine in a test's expected answer (`statement-drives.spec.ts`), fixed. The reader changed while it ran, so after the last change these were run again, all green:
 bank-parsers 159, domain 202 (statement, reconciliation, settle, password policy), jobs 71 (matcher, races, lifecycle, wrong drive, password sweep), `apps/api` reconciliation 48 and console 10, `turbo lint typecheck` 42 of 42, friction, microcopy, ci-wiring.
 In an earlier run one field-worker screen test of `apps/mobile` failed under load; it passed alone and in the last full run.
@@ -747,3 +753,4 @@ Added by the second review's fixes: `apps/admin/tests/bank-statement-client.test
 | 2026-12-27 | 3.4 | BigDev: stay with the stricter rule (`-689`, fourth dated line); the narrower code was never committed. So the HDFC PDF goes to staff (`ambiguous`); HDFC's text file reads. Every review item is answered. Status: review (done at landing) |
 | 2026-12-27 | 3.5 | Rebased onto main `58078f7b6`; commit id map added |
 | 2026-12-27 | 3.6 | Full `ci:local` on the rebased branch, fresh PostgreSQL 16.16: every job passed but `test (unit)` (one speed ceiling, 5.5 s at load 23); ceiling raised for the PDF worst cases (`5763bc1a2`), unit tests re-run 39 of 39. `passwordId` branded |
+| 2026-12-27 | 3.7 | PR #431 opened. CI's first run: two reader tests too tight for its runner, fixed (`cc308bb67`). Emulator pass over the later screen changes; two large-letter defects fixed |

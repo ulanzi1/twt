@@ -5221,7 +5221,7 @@ So that it does not stand in for the right family's statement, or confirm a paym
 
 ### Story 7.17: Staff Read a Stored Statement and Type In Its Deposits `[SURFACE / CORRECTIVE]`
 
-> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-17). Required before the first real drive (Row 81 (f)). It builds the staff half of Story 9.3's "Hum aapke liye padh lenge". The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md` (created 2026-12-27, rewritten the same day around Decision `2026-12-27-690`; its build decisions are agreed, and two questions wait for the Panel).
+> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-17). Required before the first real drive (Row 81 (f)). It builds the staff half of Story 9.3's "Hum aapke liye padh lenge". The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md` (created 2026-12-27, rewritten the same day around Decision `2026-12-27-690`; its build decisions are agreed, `-691`; who prepares, who checks and when a second person is needed are ruled by the Panel, `2026-12-28-692`).
 > ⭐ **Since `2026-12-27-690` nobody types a statement in.** The title keeps its old words.
 
 As a member of the Trust's staff,
@@ -5241,8 +5241,8 @@ So that a family whose file the system cannot prove is not left with a drive tha
 **Then** the system checks it against the bank's own file, nothing beyond those three things is kept, and payment numbers without amounts and dates are not matched
 
 **Given** a list that passes every check
-**When** the Panel has agreed that no second person is needed
-**Then** its deposits are matched as any other statement's are, and the statement counts as read
+**When** it is added
+**Then** no second person is needed (`2026-12-28-692`): its deposits are matched as any other statement's are, and the statement counts as read
 
 **Given** a doubt about a payment number, or a file whose balance proves nothing
 **When** the list is sent on

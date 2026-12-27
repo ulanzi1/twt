@@ -1,6 +1,6 @@
 # Trustee Panel routing note — a bank statement our system cannot read: who handles it, and who checks?
 
-> **Status: SENT by BigDev, recorded 2026-12-28 (*"note sent"*; channel and time not recorded), as committed at `73562ab32`. Not ruled yet.** The questions, options and suggestions are frozen. Written 2026-12-27 by Story 7.17.  "Planned" below means not built.
+> **Status: SENT by BigDev, recorded 2026-12-28 (*"note sent"*; channel and time not recorded), as committed at `73562ab32`. RULED 2026-12-28, Q1 A and Q2 A (below).** The questions, options and suggestions are frozen. Written 2026-12-27 by Story 7.17.  "Planned" below means not built.
 > No member uses the system yet.
 
 ## §0 — the gate
@@ -11,10 +11,13 @@ Your ruling of 26 December (`2026-12-26-666`) names the first as not covered: *"
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ RULED — DR + KB, relayed by BigDev, recorded 2026-12-28 (`2026-12-28-692`)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id. Everything
-> below is then kept **unedited** as the question **as it was put**.
+> *"by DR and KB / Q1 A, Q2 A"*
+>
+> **Q1 A:** the helpline prepares; the finance officer or the Pariwar Admin checks. **Q2 A:** no second person when every check passes; one is needed when the system has a doubt, or cannot prove the file.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

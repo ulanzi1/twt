@@ -8,14 +8,14 @@ Status: ready-for-dev
 
 **The row's key keeps its old name** ("staff read a stored statement and type in its deposits"). Since `2026-12-27-690` nobody types a statement in.
 
-**One answer is still needed:** the Panel's, on PQ1 and PQ2. Tasks 1 to 3 do not depend on it; Tasks 4 to 7 do. The build decisions are agreed (`2026-12-27-691`).
+**Every question is answered:** the build decisions (BigDev, `2026-12-27-691`); PQ1 and PQ2, both A (the Panel, `2026-12-28-692`). No task waits for an answer.
 
 <!--
 v2.0 (2026-12-27) - VALIDATED again after 7-19 landed, and rewritten around `2026-12-27-690`. Worktree .claude/worktrees/7-17-staff-read-statement, moved forward to 1637c7a11 (origin/main).
 Branch story/7-17-staff-read-a-stored-statement-and-type-in-its-deposits. Its upstream is origin/main: push with an explicit refspec.
 
 NUMBERS, seen 2026-12-27. Re-take each one immediately before writing it:
-  decision id: -690 and -691 TAKEN by this story; next free -692 | migration: next free 0262 | ledger letters: 27bh and 27bi taken here
+  decision id: -690, -691 and `2026-12-28-692` TAKEN by this story; next free -693 | migration: next free 0262 | ledger letters: 27bh and 27bi taken here
   roster row: no new row (Row 81 (f) gets dated lines) | permission key: NONE under PQ1 A or B | feature flag: NONE | ADR: NONE new (0034 and 0035 get addenda)
 Code pointers were read at 1637c7a11 and will drift: re-read the FUNCTION they name.
 "Measured" = a trial script on BigDev's real samples, counts only. No repo code was written.
@@ -35,7 +35,7 @@ so that a family whose file the system cannot read by itself is not left with a 
 - Roster **Row 81 (f)** needs it before the first real drive.
 
 **The flow (`2026-12-27-690`):** the system could not prove a file → staff download it → a program **on an office computer** makes a list (date, payment number, amount) → staff upload the list → the system checks it
-against the bank's file → it is matched. A second person looks only when the system cannot be sure (if the Panel agrees, PQ2). A file the system proves by itself never comes here.
+against the bank's file → it is matched. A second person looks only when the system cannot be sure (`2026-12-28-692`). A file the system proves by itself never comes here.
 
 **Done when:** on real code, a closed drive whose only statement from after the close is a **PDF with its payment numbers off their lines** goes from Closed to Verified, locked or not: one person opens it and adds a list, the system's check
 passes, the matcher confirms, the drive settles. And a file whose balance does not add up does the same with a second person.
@@ -66,18 +66,18 @@ passes, the matcher confirms, the drive settles. And a file whose balance does n
 | F20 | **Measured:** the lines next to a deposit often hold another number too (Axis 11 of 45 deposits, Canara 30 of 67, ICICI 85 of 133), often a withdrawal's. So "next to it" alone does not catch a number taken from the neighbour, and "a number was left out" cannot be asked of every number | Trial script |
 | F21 | Not measured: HDFC's PDF (locked). Indian Bank's sample fails the date rule, as its Excel does | - |
 
-## The Panel questions - NOT ANSWERED
+## The Panel questions - ANSWERED: PQ1 A, PQ2 A (`2026-12-28-692`)
 
-Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-17-who-reads-a-bank-statement.md` (SENT by BigDev, recorded 2026-12-28, as committed at `73562ab32`; not ruled).
+Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-17-who-reads-a-bank-statement.md` (SENT by BigDev, recorded 2026-12-28, as committed at `73562ab32`; ruled the same day).
 
-| | Question | We suggest | Until it is ruled |
+| | Question | Ruled (DR + KB) | In the code |
 |---|---|---|---|
-| **PQ1** | Who opens the file and adds the list, and who checks when a check is needed? | A: the helpline adds; the finance officer or the Pariwar Admin checks | ⛔ No route is mounted, no button shown |
-| **PQ2** | When every check of the system passes, is a second person still needed? | A: no | A second person always accepts |
+| **PQ1** | Who opens the file and adds the list, and who checks when a check is needed? | **A:** the helpline adds; the finance officer or the Pariwar Admin checks | Adding: `claim.file`. Checking: `reconciliation.review`. No new grant |
+| **PQ2** | When every check of the system passes, is a second person still needed? | **A:** no. One is needed when the system has a doubt, or cannot prove the file | `ACCEPT_WITHOUT_SECOND_PERSON` is on |
 
 **The password of a locked file** is shown to whoever may open the file (BigDev, `2026-12-27-691`, dated line). PQ1's note says so. The family is told in counsel's Claim Terms, before go-live: no work here.
 
-Keep the two permission keys in two named constants, and PQ2 in one (`ACCEPT_WITHOUT_SECOND_PERSON`), so that a ruling changes a line. Under PQ1 C a grant is needed: stop and re-plan Task 4.
+Keep the two permission keys in two named constants, and PQ2 in one (`ACCEPT_WITHOUT_SECOND_PERSON`), so that a later ruling changes a line.
 
 ## Build decisions
 
@@ -158,7 +158,7 @@ It does not promise that the statement reaches back to the first day: that is sh
 
 **AC5 - The second person.** `GET .../statements/:statementEventId/transcription`: the LATEST version with its lines, days, state and why it waits. Either key; audited, without a line. 404 when there is none; 409 once the file no longer waits.
 - To someone who may check THIS version it also gives, per line, the doubts, `matches_a_member` and `amount_differs` (a member of this cycle entered that number; and the amount is not the drive's). ⛔ To anyone who sent any version of this file, whatever keys they hold: all of these are absent, not `false`.
-- **Waiting for `numbers` or `days`:** the marked lines or the days stand first; the rest is folded away. **Waiting for `not_proved`:** the count box first ("deposits from {first day} to {last day}; not withdrawals"); the lines stay hidden while the count differs. **Waiting for `always`** (PQ2 not ruled, or ruled B): "The system checked every line against the bank's file and found no problem."
+- **Waiting for `numbers` or `days`:** the marked lines or the days stand first; the rest is folded away. **Waiting for `not_proved`:** the count box first ("deposits from {first day} to {last day}; not withdrawals"); the lines stay hidden while the count differs. **Waiting for `always`** (only with `ACCEPT_WITHOUT_SECOND_PERSON` off): "The system checked every line against the bank's file and found no problem."
 - `POST .../transcriptions/:transcriptionId/accept`, step-up `statement_hand_check`, the checking key; `{ deposits_counted }` only for `not_proved` (`count_differs` does not say the right count). Refused: a person who sent any version for this file; not the version waiting; the file closed meanwhile; the drive settled.
 - `POST .../transcriptions/:transcriptionId/send-back`: `line_missing`, `line_wrong`, `line_not_in_file`, `days_wrong`. No free text. Same key, same exclusion.
 - **A lost answer:** the same act sent again by the same person answers 409 with its own code (`already_accepted`, `already_sent_back`), shown as done, as `isAlreadySetAside` does.
@@ -225,7 +225,7 @@ A version that waits is written under the same lock, after the same questions: t
 - [ ] **Task 0 - Before any code**
   - [ ] 0.1 `git fetch`; diff `1637c7a11..origin/main` over "Files to change"; re-read what moved.
   - [x] 0.2 The build decisions are agreed, all as proposed (`2026-12-27-691`, committed alone). It names `-652` DL4 (c) and `-667` item 2 as changed; `-667` item 1 stands.
-  - [ ] 0.3 The note is sent (recorded 2026-12-28, as committed at `73562ab32`); the ruling is awaited. ⛔ Tasks 4 to 7 wait for the ruling; Tasks 1 to 3 do not.
+  - [x] 0.3 The note is sent and ruled: PQ1 A, PQ2 A (`2026-12-28-692`).
   - [ ] 0.4 Baseline: run the specs under "Tests that will feel this" and record the result, **before** the first change.
   - [ ] 0.5 Check the Policy meaning sentence against the Niyamavali; record the result either way.
 - [ ] **Task 1 - The reader** (AC3's number, AC4, AC2's file ending): first the test that `readStatementFile` is unchanged on every fixture; then the text next to a payment, `checkListAgainstFile`, the pairing, the shared number function, the function that says which password opens a file. Then re-run it on BigDev's samples, counts only, HDFC's locked PDF with BigDev's password if they are there to type it.
@@ -235,7 +235,7 @@ A version that waits is written under the same lock, after the same questions: t
   - [ ] 2.3 New `reconciliation/statement-transcription-write.ts`: send, accept, send back, close. Not in `matcher-write.ts`: a test pins its two exports.
   - [ ] 2.4 New `reconciliation/statement-transcription-read.ts`: the latest version, its lines, the numbers entered, `matches_a_member`, `amount_differs`.
 - [ ] **Task 3 - The matcher** (AC7): `listTranscribedStatementEventIds`, the Phase 2 branch, its header.
-- [ ] **Task 4 - The API** (AC1 to AC6, AC8, AC9): the storage port's new argument and its three adapters, contracts with lockstep tests, routes, handlers, audit types. After the ruling.
+- [ ] **Task 4 - The API** (AC1 to AC6, AC8, AC9): the storage port's new argument and its three adapters, contracts with lockstep tests, routes, handlers, audit types.
 - [ ] **Task 5 - The admin pages** (AC1 to AC5, AC8 to AC10): the file page with opening, paste or import, the answer by line, the second person's view; the list's new states; closing a request; the trustee's sentence; the review page's link. Copy in `bank-statements/i18n-en.ts`; BigDev approves the staff wording.
 - [ ] **Task 6 - End to end** (AC12), with every mutation run and recorded.
 - [ ] **Task 7 - Browser pass** on the real API: open a locked PDF, paste a list with a mistake, correct it, accept; once with a second person; keyboard only once; 375 px wide; 5,000 lines pasted.
@@ -327,7 +327,7 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 
 ### References
 
-- [Source: `.decision-log.md`, `2026-12-27-691`; `-690`; `-688`; `-689`; `-686` item 2; `-683`; `-681`; `-678`; `-677`; `-676`; `2026-12-26-667`, `-666`, `-663`, `-660`; `-652`, second and third dated lines]
+- [Source: `.decision-log.md`, `2026-12-28-692`; `2026-12-27-691`; `-690`; `-688`; `-689`; `-686` item 2; `-683`; `-681`; `-678`; `-677`; `-676`; `2026-12-26-667`, `-666`, `-663`, `-660`; `-652`, second and third dated lines]
 - [Source: `_bmad-output/planning-artifacts/epics.md`, Stories 7.17 and 9.3]
 - [Source: `docs/launch-gate-inventory/inventory-roster.md`, Row 81 (f)]
 - [Source: `docs/adr/ADR-0033`; `ADR-0034`, the 7.19 addendum; `ADR-0035`, "Decision-support scope" and the 7.14 and 7.19 addenda]
@@ -363,3 +363,4 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 | 2026-12-27 | 2.1 | Build decisions agreed, all as proposed; row `7-26` minted for the program (`2026-12-27-691`). PQ3: our suggestion is now to tell the family in the Claim Terms, which nobody can accept in the app yet, so under B this story returns no password. AC2, AC12, Tasks 0 and 5, Stops |
 | 2026-12-28 | 2.2 | Simpler (BigDev, `2026-12-27-691`, dated line): staff see a locked file's password from the start; PQ3 is gone; the family is told in counsel's Claim Terms before go-live. No new row |
 | 2026-12-28 | 2.3 | The Panel note is sent; PQ1 and PQ2 not ruled. Nothing else changed |
+| 2026-12-28 | 2.4 | The Panel ruled PQ1 A and PQ2 A (`2026-12-28-692`). No acceptance criterion changed: both were written this way. Every task may be built |

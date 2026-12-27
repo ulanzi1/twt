@@ -310,6 +310,33 @@ shapes are as fast on the new reader as on the old (about 340 and 430 ms), and t
 - **Numbers alone** (BigDev asked, `-688`): not matched. Row `7-17` also takes an imported list of date, amount and number, checked by a second person.
 
 
+### Review Findings (review of the fixes)
+
+2026-12-27 - Three reviewers on the fix diff `b61d2dafc..997475384` (code and tests only). None failed. The reader findings were reproduced on made-up data. No Trustee Panel question.
+
+- [ ] [Review][Decision] **High - The `-687` exception reads some files wrongly.** Evenly spaced, four or more pages, rows split across pages: every number moves to the next payment and the file reads (reproduced end to end). ICICI's own page ends show the same pattern as the mirror of that file (most pages, the first, not the last, never the other side), so the signs cannot tell them apart. Requiring the far end of the file closes it and refuses ICICI again. [`packages/bank-parsers/src/pdf-rows.ts:436`]
+
+- [ ] [Review][Patch] **High - Nearness is measured from the edges of the wrapped block, not from the line that holds the number.** With rows under 12 apart a page break still moves every number (reproduced end to end). Patch 1 is not done. [`packages/bank-parsers/src/pdf-rows.ts:408`]
+- [ ] [Review][Patch] **High - A wrapped UPI number beside the bank's own transaction id is dropped, and the bank's id is saved as the number.** The joined lines say `two`, which counts as no number off the line. [`packages/bank-parsers/src/pdf-rows.ts:341`, `:499`]
+- [ ] [Review][Patch] **Medium - A page head with a named date ("Balance as on 01 Dec 2026") now gets an ordinary PDF refused.** [`packages/bank-parsers/src/pdf-rows.ts:209`]
+- [ ] [Review][Patch] **Medium - Payments printed without decimals are still dropped in silence:** above the headings, slipped out of their column, or on a second table. [`packages/bank-parsers/src/prove.ts:255`, `:283`, `packages/bank-parsers/src/read-file.ts:113`]
+- [ ] [Review][Patch] **Medium - A wrapped NEFT number now sends the whole file to staff** (AC6). A regression of the "no side, no text" patch. [`packages/bank-parsers/src/pdf-rows.ts:499`]
+- [ ] [Review][Patch] **Medium - A balance summary table or cover sheet, and a header line with two amounts, now get a good file refused.** [`packages/bank-parsers/src/read-file.ts:105`, `packages/bank-parsers/src/pdf-rows.ts:223`, `packages/bank-parsers/src/prove.ts:255`]
+- [ ] [Review][Patch] **Medium - A password row that cannot be decrypted still answers 503 to every locked upload of its drive**, and as the only row it stalls the matcher. The test uses a row that is no envelope, so it would pass without the rule. [`packages/domain/src/reconciliation/statement-passwords.ts:74`, `apps/api/src/modules/reconciliation/handlers.ts:453`]
+- [ ] [Review][Patch] **Medium - A passing key-service failure on one of a drive's passwords is recorded against a good locked file.** Two such days allow an irreversible set-aside. [`packages/domain/src/reconciliation/statement-passwords.ts:74`, `apps/jobs/src/matcher/matcher-worker.ts:336`]
+- [ ] [Review][Patch] **Medium - After a bank name is corrected, a statement of ANOTHER bank clears the trustee's warning.** [`packages/domain/src/reconciliation/reconciliation-review-read.ts:1062`]
+- [ ] [Review][Patch] **Low - A fault of ours in the reader is recorded as `limits` with no trace of it anywhere.** [`packages/bank-parsers/src/read-file.ts:74`]
+- [ ] [Review][Patch] **Low - A number broken over two lines beside a 16-character id on a UPI line is still lost.** [`packages/bank-parsers/src/payment-number.ts:129`]
+- [ ] [Review][Patch] **Low - The review page still prints "unknown"** where the staff word is "Bank not entered". [`apps/admin/src/routes/ReconciliationReviewRoute.tsx:162`]
+- [ ] [Review][Patch] **Low - A failed COMMIT keeps the stored file and logs no key for it.** [`apps/api/src/modules/reconciliation/handlers.ts:351`]
+- [ ] [Review][Patch] **Low - The phone after a bank refusal:** no visible words when the refetch brings the same banks; a later picker error is hidden; a screen reader hears "try again" first. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:103`]
+- [ ] [Review][Patch] **Low - "Choose a file" on the refusal screen keeps the earlier bank without asking** when the claim has two. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:322`]
+- [ ] [Review][Patch] **Low - The reconciliation runbook still says "parser allowlist (5 banks at v1)".** [`docs/runbooks/reconciliation-manual-intervention.md:28`]
+- [ ] [Review][Patch] **Low - The "file cannot be opened" check still passes no password.** [`apps/api/tests/integration/reconciliation/statement-end-to-end.spec.ts:224`]
+- [ ] [Review][Patch] **Low - Records:** AC6 does not say what now happens to a mobile beside another number; the handler's header and Dev Notes trap 7 are out of date; nothing tests that a failed COMMIT keeps the file. [story, `apps/api/src/modules/reconciliation/handlers.ts`]
+
+**Triage.** 1 decision, 18 patches, 5 dismissed: a NEFT line with a bank id in the reference column gives `two` (as `-686` says); wrapped names no longer joined where numbers stay on the line (deliberate); a dated Excel information row with a serial number goes to staff (safe side); a locked file that always times out in jobs (not shown to happen); an evenly spaced PDF of one or two pages goes to staff (as decided).
+
 ## Dev Notes
 
 ### Traps
@@ -665,3 +692,4 @@ Added by the second review's fixes: `apps/admin/tests/bank-statement-client.test
 | 2026-12-27 | 2.4 | The second review's 29 patches applied. Full checks green but for load timeouts, re-run green. Open: ICICI's PDF under 1A, the locked originals, one staff word. Status: in-progress |
 | 2026-12-27 | 2.5 | ICICI's evenly spaced PDF read again (`2026-12-27-687`); AC3 amended. "Bank not recorded" rejected. Open: that wording, the locked originals |
 | 2026-12-27 | 2.6 | The staff word is "Bank not entered"; row 7-17 also takes an imported list (`2026-12-27-688`). Open: the locked originals |
+| 2026-12-27 | 2.7 | The fixes reviewed: 1 decision (the `-687` exception), 18 patches, 5 dismissed |

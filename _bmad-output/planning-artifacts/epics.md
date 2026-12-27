@@ -5285,6 +5285,8 @@ So that my payment is not taken for missing because only the other account was l
 
 > Added 2026-12-26 by Decision `2026-12-26-663` (row 7-19). Required before the first real drive (Row 81 (h)). The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-19-read-a-statement-from-any-bank.md` (created 2026-12-27; its build decisions are answered by `2026-12-27-681` and `-682`, and the family's new words are ruled by the Panel, `2026-12-27-683`).
 > The Panel replaced ADR-0033's five-bank list with any bank in India on 2026-12-26 (Decision `2026-12-26-666`, Trustee-ratified).
+>
+> ⭐ **2026-12-27 — reviewed, and LANDED on `main`** (PR #431, `58078f7b6..7325c078b`; row `done`; story v3.8; `2026-12-27-681` to `-689`). Several real PDFs are not proven and go to staff, who cannot read a PDF yet: row `7-17` (validate it again first).
 
 As a nominee whose account is at any bank in India,
 I want to send the one file my bank gives me,

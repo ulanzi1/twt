@@ -4,7 +4,7 @@ baseline_commit: 89b0e0fbd
 
 # Story 7.19: Read a statement from any bank `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 **Every question is answered:** DL1 to DL10 (BigDev, `2026-12-27-681` and `-682`); PQ1 and PQ2, both A (the Panel, `2026-12-27-683`). No task waits for an answer.
 
@@ -754,3 +754,4 @@ Added by the second review's fixes: `apps/admin/tests/bank-statement-client.test
 | 2026-12-27 | 3.5 | Rebased onto main `58078f7b6`; commit id map added |
 | 2026-12-27 | 3.6 | Full `ci:local` on the rebased branch, fresh PostgreSQL 16.16: every job passed but `test (unit)` (one speed ceiling, 5.5 s at load 23); ceiling raised for the PDF worst cases (`5763bc1a2`), unit tests re-run 39 of 39. `passwordId` branded |
 | 2026-12-27 | 3.7 | PR #431 opened. CI's first run: two reader tests too tight for its runner, fixed (`cc308bb67`). Emulator pass over the later screen changes; two large-letter defects fixed |
+| 2026-12-27 | 3.8 | LANDED on `main` by fast-forward: PR #431, `58078f7b6..7325c078b`, 78 commits, SHAs unchanged (`scripts/land.sh 431`). PR run `52138957369` 52/52 on the tip; `main`'s run `52141155827` 52/52. Row -> `done` |

@@ -9,8 +9,9 @@ import { bindScopedDb } from '../../../src/db.js';
 import { createFakeKmsProvider } from '../../../src/encryption/index.js';
 import { poolId as toPoolId } from '../../../src/ids/index.js';
 import {
+  deleteStatementPasswords,
   deleteUnusedStatementPasswords,
-  keepStatementPassword,
+  fileStatementPassword,
   listPariwarsWithUnusedStatementPasswords,
   markStatementPasswordUsed,
   readStatementPasswords,
@@ -69,6 +70,44 @@ describe.skipIf(!hasDatabase)('0261 — statement_file_passwords', () => {
     expect(await attempt('SELECT 1 FROM statement_file_passwords')).toBe(0);
   });
 
+  it('the table is what the migration says: its columns, and who may do what', async () => {
+    const { client } = getTx();
+    const columns = await client.query<{ c: string }>(
+      `SELECT concat_ws(' ', column_name, data_type, is_nullable) AS c FROM information_schema.columns WHERE table_name = 'statement_file_passwords' ORDER BY ordinal_position`,
+    );
+    expect(columns.rows.map((r) => r.c)).toEqual([
+      'password_id uuid NO', 'pariwar_id uuid NO', 'pool_id uuid NO', 'password_ciphertext text NO', 'created_at timestamp with time zone NO', 'last_used_at timestamp with time zone NO',
+    ]);
+    const may = await client.query<{ role: string; may: string }>(
+      `SELECT r AS role, string_agg(p, ' ' ORDER BY p) FILTER (WHERE has_table_privilege(r, 'statement_file_passwords', p)) AS may
+         FROM unnest(ARRAY['twt_app', 'twt_service']) AS r, unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) AS p GROUP BY r ORDER BY r`,
+    );
+    // ⛔ `UPDATE` in either: that is granted on one column.
+    expect(may.rows).toEqual([{ role: 'twt_app', may: 'DELETE INSERT SELECT' }, { role: 'twt_service', may: 'DELETE SELECT' }]);
+    const change = await client.query<{ r: string; c: string }>(
+      `SELECT r, c.column_name AS c FROM unnest(ARRAY['twt_app', 'twt_service']) AS r, information_schema.columns AS c
+        WHERE c.table_name = 'statement_file_passwords' AND has_column_privilege(r, 'statement_file_passwords', c.column_name, 'UPDATE') ORDER BY r`,
+    );
+    expect(change.rows).toEqual([{ r: 'twt_app', c: 'last_used_at' }, { r: 'twt_service', c: 'last_used_at' }]);
+  });
+
+  it('a login like production’s jobs (BYPASSRLS, in `twt_service`, no superuser) reads, marks and deletes; it adds nothing', async () => {
+    const { client } = getTx();
+    const { id, poolId } = await seed(PARIWAR_A);
+    const other = await seed(PARIWAR_B);
+    const role = `jobs_like_${randomUUID().slice(0, 8)}`;
+    await client.query(`CREATE ROLE ${role} NOLOGIN BYPASSRLS IN ROLE twt_service`); // gone with the test's transaction
+    await client.query(`SET LOCAL ROLE ${role}`);
+    const db = bindScopedDb(client);
+    expect(await attempt('SELECT 1 FROM statement_file_passwords WHERE password_id = $1', [id])).toBe(1);
+    expect(await markStatementPasswordUsed(db, { pariwarId: PARIWAR_A, passwordId: id, at: new Date() })).toBe(true);
+    expect(await attempt(INSERT, [PARIWAR_A, poolId, 'x', new Date(), new Date()])).toBe('42501');
+    // RLS does not hold this login: each function names the Pariwar itself.
+    expect(await markStatementPasswordUsed(db, { pariwarId: PARIWAR_A, passwordId: other.id, at: new Date() })).toBe(false);
+    expect(await deleteStatementPasswords(db, { pariwarId: PARIWAR_A, poolIds: [toPoolId(poolId), toPoolId(other.poolId)] })).toBe(1);
+    expect(await attempt('SELECT 1 FROM statement_file_passwords WHERE password_id = $1', [other.id])).toBe(1);
+  });
+
   it('only `last_used_at` can be changed', async () => {
     const { id } = await seed(PARIWAR_A);
     await enterAppScope(getTx().client, PARIWAR_A);
@@ -84,7 +123,8 @@ describe.skipIf(!hasDatabase)('0261 — statement_file_passwords', () => {
     const db = bindScopedDb(client);
     const [mine, other] = [toPoolId(randomUUID()), toPoolId(randomUUID())];
     for (const [poolId, password] of [[mine, 'RAME1987'], [other, 'not mine']] as const) {
-      await keepStatementPassword(db, { pariwarId: PARIWAR_A, poolId, sealed: await sealStatementPassword(crypto, PARIWAR_A, password) });
+      const opened = { passwordId: null, sealed: await sealStatementPassword(crypto, PARIWAR_A, password) };
+      await fileStatementPassword(db, { pariwarId: PARIWAR_A, poolId, opened, at: new Date() });
     }
     await client.query(`UPDATE statement_file_passwords SET last_used_at = now() - interval '1 day' WHERE pool_id = $1`, [mine]);
     await seedSealed(mine, ' नया पासवर्ड ', new Date(Date.now() + 60_000));
@@ -94,10 +134,20 @@ describe.skipIf(!hasDatabase)('0261 — statement_file_passwords', () => {
     const kept = await readStatementPasswords(db, crypto, { pariwarId: PARIWAR_A, poolId: mine });
     expect(kept.map((k) => k.password)).toEqual([' नया पासवर्ड ', 'RAME1987']);
 
+    expect((await readStatementPasswords(db, crypto, { pariwarId: PARIWAR_A, poolId: mine, except: [kept[0]!.passwordId] })).map((k) => k.password)).toEqual(['RAME1987']);
+
     const at = new Date('2027-01-01T00:00:00Z');
-    await markStatementPasswordUsed(db, { pariwarId: PARIWAR_A, passwordId: kept[1]!.passwordId, at });
+    expect(await markStatementPasswordUsed(db, { pariwarId: PARIWAR_A, passwordId: kept[1]!.passwordId, at })).toBe(true);
     const used = await client.query<{ at: Date }>('SELECT last_used_at AS at FROM statement_file_passwords WHERE password_id = $1', [kept[1]!.passwordId]);
     expect(used.rows[0]!.at).toEqual(at);
+
+    // Deleted since it opened the file: filing keeps it again, once, with the same ciphertext.
+    await client.query('DELETE FROM statement_file_passwords WHERE password_id = $1', [kept[1]!.passwordId]);
+    expect(await markStatementPasswordUsed(db, { pariwarId: PARIWAR_A, passwordId: kept[1]!.passwordId, at })).toBe(false);
+    for (const opened of [kept[1]!, kept[0]!]) await fileStatementPassword(db, { pariwarId: PARIWAR_A, poolId: mine, opened, at });
+    const again = await readStatementPasswords(db, crypto, { pariwarId: PARIWAR_A, poolId: mine });
+    expect(again.map((k) => k.password).sort()).toEqual([' नया पासवर्ड ', 'RAME1987']);
+    expect(again.find((k) => k.password === 'RAME1987')!.sealed).toBe(kept[1]!.sealed);
   });
 
   it('unused for 180 days: gone. One used a day less stays, however old it is', async () => {

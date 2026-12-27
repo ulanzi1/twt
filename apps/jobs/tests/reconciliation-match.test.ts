@@ -71,6 +71,7 @@ vi.mock('@twt/domain', async (importOriginal) => {
 });
 
 vi.mock('@twt/bank-parsers', () => ({
+  READER_VERSION: 'table@1',
   // The mock answers a reading's rows; `outcome` is `read` unless a test says otherwise.
   readStatementFile: async (input: unknown) => ({ outcome: 'read', password: null, ...(await parseStatementMock(input)) }),
 }));
@@ -713,8 +714,8 @@ describe('runReconciliationMatch — a file that cannot be read (Story 7.14)', (
   });
 
   it('Story 7.19 (AC5, AC9) — the upload’s own inputs: the bank’s name, the INDIAN day it was added, the drive’s days; passwords asked for once', async () => {
-    const readPasswords = vi.spyOn(reconciliation, 'readStatementPasswords').mockResolvedValue([{ passwordId: 'p1', password: 'one' }]);
-    const markUsed = vi.spyOn(reconciliation, 'markStatementPasswordUsed').mockResolvedValue(undefined);
+    const readPasswords = vi.spyOn(reconciliation, 'readStatementPasswords').mockResolvedValue([{ passwordId: 'p1', password: 'one', sealed: 'enc' }]);
+    const markUsed = vi.spyOn(reconciliation, 'markStatementPasswordUsed').mockResolvedValue(true);
     const window = { startInclusive: '2026-07-01', endInclusive: '2026-07-15' };
     resolveAlertLiveWindowMock.mockResolvedValue(window);
     listPoolStatementUploadsMock.mockResolvedValue([up('a'), up('b'), up('open')]);

@@ -32,7 +32,7 @@ describe.skipIf(!DATABASE_URL)('a statement added to the wrong drive (live DB :5
   beforeAll(async () => {
     created = createDb(DATABASE_URL!, { ssl: false, max: 6 });
     pool = created.pool;
-    cohort = await seedPoolCohort(pool, { scale: 3, n: 2, cycleCount: 4, pariwarId, committedAt: new Date() });
+    cohort = await seedPoolCohort(pool, { scale: 3, n: 2, cycleCount: 5, pariwarId, committedAt: new Date() });
   }, 60_000);
 
   afterAll(async () => {
@@ -102,14 +102,14 @@ describe.skipIf(!DATABASE_URL)('a statement added to the wrong drive (live DB :5
       ].join('\n'),
     );
   }
-  async function addTo(drive: Drive, bytes: Uint8Array): Promise<void> {
+  async function addTo(drive: Drive, bytes: Uint8Array, parserVersion = 'sbi@1'): Promise<void> {
     const objectKey = `f4/${randomUUID()}`;
     files.set(objectKey, bytes);
     await put(
       drive.poolId,
       reconciliation.RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
       reconciliation.ReconciliationStatementUploadedPayloadSchema.parse({
-        poolId: drive.poolId, claimCaseId: drive.claimCaseId, bankCode: 'sbi', objectKey, parsed: true, parserVersion: 'sbi@1',
+        poolId: drive.poolId, claimCaseId: drive.claimCaseId, bankCode: 'sbi', objectKey, parsed: true, parserVersion,
         rowsParsed: 1, rowsRejected: 0, uploadedByRole: 'staff',
       }),
     );
@@ -195,5 +195,31 @@ describe.skipIf(!DATABASE_URL)('a statement added to the wrong drive (live DB :5
     await addTo(b, bytes);
     await match(cycle);
     expect(await confirmed(alertId)).toEqual([{ pool: a.poolId, member: cohort.memberIds[0]! }]);
+  }, 60_000);
+
+  // Story 7.19 (code review): the files the five old readers accepted, still waiting when today's reader takes over (ADR-0033).
+  it('a file accepted before 7.19: read if it proves itself; if not, recorded for staff, the run goes on, and the file sent again is read', async () => {
+    const cycle = cohort.cycles[4]!;
+    const { alertId, a, b } = await openTwoDrives(cycle);
+    const [m1, m2] = [cohort.memberIds[0]!, cohort.memberIds[1]!];
+    await enterUtr(alertId, a, m1, '820000000041');
+    await enterUtr(alertId, b, m2, '820000000042');
+    const good = await statement(['820000000041']);
+    const [headings, line] = new TextDecoder().decode(good).split('\n');
+    await addTo(a, Buffer.from([headings, line, line].join('\n'))); // one line twice: the old reader took it, and its balance does not follow
+    await addTo(b, await statement(['820000000042']));
+    const alarms: string[] = [];
+    await runReconciliationMatch({ pool, encryption, bankStatementStorage: storage, onAlarm: (m) => alarms.push(m) }, envelope(cycle.cycleId));
+    expect(await confirmed(alertId)).toEqual([{ pool: b.poolId, member: m2 }]);
+    expect(await linesOf(a)).toBe(0);
+    const { rows } = await pool.query<{ stage: string }>(
+      `SELECT payload ->> 'stage' AS stage FROM events_log WHERE stream_id = $1 AND event_type = 'reconciliation.statement-read-failed'`, [a.poolId],
+    );
+    expect(rows).toEqual([{ stage: 'parse' }]);
+    expect(alarms.filter((m) => m.includes('not_proved:balance (accepted by an older reader: sbi@1)'))).toHaveLength(1);
+
+    await addTo(a, good, 'table@1');
+    await match(cycle);
+    expect(await confirmed(alertId)).toEqual(expect.arrayContaining([{ pool: a.poolId, member: m1 }]));
   }, 60_000);
 });

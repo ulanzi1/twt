@@ -36,12 +36,14 @@ export const BANK_STATEMENT_MAX_BYTES = 5 * 1024 * 1024;
  *
  *   · `bank_name`     — only when the claim holds accounts at two different banks, and then one of THEIR names (Story 7.19, DL1). ⛔ How the
  *                       file is read never depends on it: the reader goes by the headings.
+ *   · `bank_code`     — ⛔ for nobody new: what an app or a page from before Story 7.19 sends instead, always. Taken so that it is not refused; it counts
+ *                       only when a bank must be named and it names one of the claim's.
  *   · `claim_case_id` — STAFF path only: the claim whose drive this statement is for. The member path resolves its own.
  *
  * ⛔ A file's password is not here: an address ends up in logs. It is a form field, {@link BANK_STATEMENT_PASSWORD_FIELD}.
  */
 export const BankStatementUploadRequest = z
-  .object({ bank_name: StatementBankName.optional(), claim_case_id: z.string().uuid().optional() })
+  .object({ bank_name: StatementBankName.optional(), bank_code: z.enum(['sbi', 'pnb', 'bob', 'boi', 'cooperative']).optional(), claim_case_id: z.string().uuid().optional() })
   .strict();
 export type BankStatementUploadRequest = z.output<typeof BankStatementUploadRequest>;
 
@@ -64,6 +66,8 @@ export const BANK_STATEMENT_REFUSALS = {
   fileLocked: 'reconciliation.file_locked',
   /** 400 — the claim's accounts are at different banks: which one is this from? */
   bankRequired: 'reconciliation.bank_required',
+  /** 400 — the bank that was named is not, or no longer, on the claim. */
+  bankNotOnClaim: 'reconciliation.bank_not_on_claim',
 } as const;
 
 /**

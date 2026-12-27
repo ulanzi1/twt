@@ -13,11 +13,18 @@ const [A, B]: [string, string] = [randomUUID(), randomUUID()];
 
 describe.skipIf(!DATABASE_URL)('the statement-password sweep', { timeout: 30_000 }, () => {
   let pool: pg.Pool;
-  beforeAll(() => {
+  /** As in production: a login that passes RLS and holds only what `twt_service` holds. */
+  let asJobs: pg.Pool;
+  const role = `sweep_like_${randomUUID().slice(0, 8)}`;
+  beforeAll(async () => {
     pool = new pg.Pool({ connectionString: DATABASE_URL, max: 2 });
+    await pool.query(`CREATE ROLE ${role} NOLOGIN BYPASSRLS IN ROLE twt_service`);
+    asJobs = new pg.Pool({ connectionString: DATABASE_URL, max: 2, options: `-c role=${role}` });
   });
   afterAll(async () => {
+    await asJobs.end();
     await pool.query('DELETE FROM statement_file_passwords WHERE pariwar_id = ANY($1)', [[A, B]]);
+    await pool.query(`DROP ROLE IF EXISTS ${role}`);
     await pool.end();
   });
 
@@ -32,9 +39,10 @@ describe.skipIf(!DATABASE_URL)('the statement-password sweep', { timeout: 30_000
     const gone = [await add(A, '1999-06-01T00:00:00Z'), await add(B, '1999-06-02T00:00:00Z')];
     const stays = [await add(A, '1999-12-01T00:00:00Z')];
     const now = (): Date => new Date('2000-01-01T00:00:00Z');
-    expect(await runStatementPasswordSweep({ pool, now })).toEqual({ deleted: 2, failed: 0 });
+    expect((await asJobs.query<{ u: string }>('SELECT current_user AS u')).rows[0]!.u).toBe(role);
+    expect(await runStatementPasswordSweep({ pool: asJobs, now })).toEqual({ deleted: 2, failed: 0 });
     const { rows } = await pool.query<{ id: string }>('SELECT password_id AS id FROM statement_file_passwords WHERE password_id = ANY($1)', [[...gone, ...stays]]);
     expect(rows.map((r) => r.id)).toEqual(stays);
-    expect(await runStatementPasswordSweep({ pool, now })).toEqual({ deleted: 0, failed: 0 });
+    expect(await runStatementPasswordSweep({ pool: asJobs, now })).toEqual({ deleted: 0, failed: 0 });
   });
 });

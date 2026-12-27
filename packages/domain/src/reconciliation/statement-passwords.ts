@@ -7,7 +7,8 @@
 //
 // ⚠ Each decryption writes a key-audit line: ask for the passwords once per run, and only when a file turned out to be locked.
 
-import { and, desc, eq, inArray, lt } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, notInArray } from 'drizzle-orm';
+import type pg from 'pg';
 
 import type { Db } from '../db.js';
 import { decryptTier1, encryptTier1, parseEnvelope, serializeEnvelope } from '../encryption/envelope.js';
@@ -23,24 +24,50 @@ export const STATEMENT_PASSWORD_UNUSED_DAYS = 180;
 export interface StatementPassword {
   readonly passwordId: string;
   readonly password: string;
+  /** As it is stored: it can be stored again without asking the key service. */
+  readonly sealed: string;
+}
+
+/** The password that opened a file, ready to be filed with it. `passwordId`: the drive's own row of it, or `null` when it has none. */
+export interface OpeningPassword {
+  readonly passwordId: string | null;
+  readonly sealed: string;
 }
 
 const contextOf = (pariwarId: PariwarId) => ({ pariwarId, fieldClass: STATEMENT_PASSWORD_FIELD_CLASS });
 
-/** The drive's passwords, the newest first: the order in which a locked file is tried. ⛔ Throws when the key service is down: not the file's fault. */
+/**
+ * One locked upload of a drive at a time, from here to the end of the caller's transaction: two that arrive together with the same new password
+ * would each keep it. ⛔ BEFORE `lockPaymentDecisions`, never under it: the key service is asked while this is held, and no trustee waits for that.
+ */
+export async function lockStatementPasswords(client: pg.PoolClient, poolId: PoolId): Promise<void> {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`reconciliation.statement-passwords:${poolId}`]);
+}
+
+/**
+ * The drive's passwords, the newest first: the order in which a locked file is tried. `except`: those the caller holds already. ⛔ Throws when the key
+ * service is down: not the file's fault.
+ */
 export async function readStatementPasswords(
   db: Db,
   crypto: Crypto,
-  { pariwarId, poolId }: { readonly pariwarId: PariwarId; readonly poolId: PoolId },
+  { pariwarId, poolId, except = [] }: { readonly pariwarId: PariwarId; readonly poolId: PoolId; readonly except?: readonly string[] },
 ): Promise<readonly StatementPassword[]> {
   const rows = await db
     .select({ passwordId: statementFilePasswords.passwordId, ciphertext: statementFilePasswords.passwordCiphertext })
     .from(statementFilePasswords)
-    .where(and(eq(statementFilePasswords.pariwarId, pariwarId), eq(statementFilePasswords.poolId, poolId)))
+    .where(
+      and(
+        eq(statementFilePasswords.pariwarId, pariwarId),
+        eq(statementFilePasswords.poolId, poolId),
+        except.length > 0 ? notInArray(statementFilePasswords.passwordId, [...except]) : undefined,
+      ),
+    )
     .orderBy(desc(statementFilePasswords.createdAt), desc(statementFilePasswords.passwordId));
   return Promise.all(
     rows.map(async ({ passwordId, ciphertext }) => ({
       passwordId,
+      sealed: ciphertext,
       password: Buffer.from(await decryptTier1(parseEnvelope(ciphertext), contextOf(pariwarId), crypto.kms, crypto.kekRef)).toString('utf-8'),
     })),
   );
@@ -51,23 +78,30 @@ export async function sealStatementPassword(crypto: Crypto, pariwarId: PariwarId
   return serializeEnvelope(await encryptTier1(Buffer.from(password, 'utf-8'), contextOf(pariwarId), crypto.kms, crypto.kekRef));
 }
 
-/** Keep a password that opened a file. ⛔ Only in the transaction that stores the upload, after its settled check: a settled drive keeps none. */
-export async function keepStatementPassword(
+/**
+ * File the password that opened an upload, with that upload: its 180 days start anew, or it is kept. ⭐ A kept one may be GONE by now, deleted by
+ * the daily job since it opened this file: then it is kept again, or the matcher could never open the file. ⛔ Only in the transaction that files the
+ * upload, under {@link lockStatementPasswords} and after its settled check: a settled drive keeps none.
+ */
+export async function fileStatementPassword(
   db: Db,
-  { pariwarId, poolId, sealed }: { readonly pariwarId: PariwarId; readonly poolId: PoolId; readonly sealed: string },
+  { pariwarId, poolId, opened, at }: { readonly pariwarId: PariwarId; readonly poolId: PoolId; readonly opened: OpeningPassword; readonly at: Date },
 ): Promise<void> {
-  await db.insert(statementFilePasswords).values({ pariwarId, poolId, passwordCiphertext: sealed });
+  if (opened.passwordId !== null && (await markStatementPasswordUsed(db, { pariwarId, passwordId: opened.passwordId, at }))) return;
+  await db.insert(statementFilePasswords).values({ pariwarId, poolId, passwordCiphertext: opened.sealed, lastUsedAt: at });
 }
 
-/** It opened a file again: its 180 days start anew. */
+/** It opened a file again: its 180 days start anew. `false`: it is not there any more. */
 export async function markStatementPasswordUsed(
   db: Db,
   { pariwarId, passwordId, at }: { readonly pariwarId: PariwarId; readonly passwordId: string; readonly at: Date },
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const used = await db
     .update(statementFilePasswords)
     .set({ lastUsedAt: at })
-    .where(and(eq(statementFilePasswords.pariwarId, pariwarId), eq(statementFilePasswords.passwordId, passwordId)));
+    .where(and(eq(statementFilePasswords.pariwarId, pariwarId), eq(statementFilePasswords.passwordId, passwordId)))
+    .returning({ passwordId: statementFilePasswords.passwordId });
+  return used.length > 0;
 }
 
 /** The drives are Verified: their passwords go. ⛔ Only from `settleCycleIfReconciled`, in its own transaction. */
@@ -85,7 +119,10 @@ export async function deleteStatementPasswords(
 
 const unusedSince = (now: Date): Date => new Date(now.getTime() - STATEMENT_PASSWORD_UNUSED_DAYS * 86_400_000);
 
-/** The Pariwars that hold a password unused for 180 days. Across every Pariwar, for the daily job's BYPASSRLS login; ids only. */
+/**
+ * The Pariwars that hold a password unused for 180 days. DELIBERATE: across every Pariwar, for the daily job's BYPASSRLS login; ids only, and each delete
+ * then names its Pariwar. Re-examine when Row 26 (`jobs-db-role`) changes that login, or when this is to return more than ids.
+ */
 export async function listPariwarsWithUnusedStatementPasswords(db: Db, { now }: { readonly now: Date }): Promise<readonly PariwarId[]> {
   const rows = await db
     .selectDistinct({ pariwarId: statementFilePasswords.pariwarId })

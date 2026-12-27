@@ -1,5 +1,7 @@
 // RLS policies for `statement_file_passwords` — Story 7.19 (AC11; migration 0261). One per command, each on the caller's own Pariwar.
-// ⛔ No `twt_service` leg: every read and write runs in a Pariwar scope, the daily job's deletes too.
+// ⛔ No `twt_service` leg: the jobs login passes RLS by BYPASSRLS (it has its own grants, 0261), and each of its statements names the Pariwar.
+// The one read across Pariwars is the daily job's (`listPariwarsWithUnusedStatementPasswords`: ids only). ⚠ Look at both again when Row 26
+// (`jobs-db-role`) gives the jobs login another posture, or when that read is to return anything but ids.
 
 import { sql } from 'drizzle-orm';
 import { pgPolicy } from 'drizzle-orm/pg-core';

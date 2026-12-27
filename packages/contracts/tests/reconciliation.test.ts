@@ -80,7 +80,8 @@ describe('reconciliation upload-transport contract (Story 9.3)', () => {
     expect(BankStatementUploadRequest.parse({})).toEqual({});
     const claim_case_id = '11111111-1111-1111-1111-111111111111';
     expect(BankStatementUploadRequest.parse({ bank_name: ' HDFC Bank ', claim_case_id })).toEqual({ bank_name: 'HDFC Bank', claim_case_id });
-    for (const bad of [{ bank_name: '' }, { bank_code: 'sbi' }, { password: 'x' }]) expect(() => BankStatementUploadRequest.parse(bad)).toThrow();
+    expect(BankStatementUploadRequest.parse({ bank_code: 'sbi' })).toEqual({ bank_code: 'sbi' }); // an app from before 7.19
+    for (const bad of [{ bank_name: '' }, { bank_code: 'axis' }, { password: 'x' }]) expect(() => BankStatementUploadRequest.parse(bad)).toThrow();
   });
 
   it('the upload response is a discriminated union — parsed carries the summary, fallback the ack', () => {

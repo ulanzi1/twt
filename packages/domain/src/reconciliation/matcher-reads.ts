@@ -106,6 +106,11 @@ export interface StatementUpload {
   readonly objectKey: string;
   /** Whether the file was read and proved its reading at the upload (a `false` one waits for a person). */
   readonly parsed: boolean;
+  /**
+   * The reader that decided `parsed`. One of the five old ones (`sbi@1`, …) did not prove anything: today's reader reads such a file again and
+   * decides (Story 7.19; ADR-0033, "Files accepted before").
+   */
+  readonly parserVersion: string | null;
 }
 
 /**
@@ -126,6 +131,7 @@ export async function listPoolStatementUploads(
       bankCode: sql<string | null>`${eventsLog.payload} ->> 'bankCode'`,
       objectKey: sql<string | null>`${eventsLog.payload} ->> 'objectKey'`,
       parsed: sql<boolean | null>`(${eventsLog.payload} ->> 'parsed')::boolean`,
+      parserVersion: sql<string | null>`${eventsLog.payload} ->> 'parserVersion'`,
     })
     .from(eventsLog)
     .where(
@@ -154,6 +160,7 @@ export async function listPoolStatementUploads(
       uploadedAt: r.uploadedAt,
       objectKey: r.objectKey,
       parsed: r.parsed === true,
+      parserVersion: r.parserVersion,
     });
   }
   return out;

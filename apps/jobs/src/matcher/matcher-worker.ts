@@ -53,7 +53,7 @@
 //     this worker's or the domain writer's code path (the structural half of the monotonic invariant).
 
 import { alert as alertDomain, cycleCalendar, idempotency, ids, reconciliation, withPariwarScope } from '@twt/domain';
-import { readStatementFile, type StatementFileReading } from '@twt/bank-parsers';
+import { READER_VERSION, readStatementFile, type StatementFileReading } from '@twt/bank-parsers';
 import { CYCLE_WINDOW_DAYS, type BankStatementStorage } from '@twt/contracts';
 import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
@@ -328,9 +328,12 @@ export async function runReconciliationMatch(
       }
       if (reading.outcome !== 'read') {
         // The upload read it, and this reading does not (§5.3: that file is skipped, never a whole-run crash).
+        // ⭐ Also the way out for a file accepted BEFORE Story 7.19: the old readers proved nothing, and a file counts only when it proves itself
+        // (`2026-12-26-666`). It is recorded like any other failure, so staff see it and can set it aside, and the family can send it again.
         alarm(
           `[jobs] reconciliation-match: re-parse failed for pool ${p.poolId} (${up.statementEventId}) — ` +
-            `${reading.outcome}${'reason' in reading ? `:${reading.reason}` : ''}`,
+            `${reading.outcome}${'reason' in reading ? `:${reading.reason}` : ''}` +
+            (up.parserVersion === READER_VERSION ? '' : ` (accepted by an older reader: ${up.parserVersion ?? 'unknown'})`),
         );
         await recordFailure(p.poolId, up.statementEventId, 'parse');
         continue;

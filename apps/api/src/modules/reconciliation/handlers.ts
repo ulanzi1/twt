@@ -11,6 +11,7 @@
 // check, the event and the password, as one transaction.
 //   · Refused (a photo, a scan, no statement) or still locked: a 422, nothing stored, ⛔ no event, ⛔ no request to staff, one audit line
 //     (`2026-12-27-678`; the audit line has a reason code, never the file's name).
+//   · Locked, and the limits ended the try before a password opened it: a 503. Nothing stored, and no password is called wrong.
 //   · A real file that did not prove its reading: stored, and staff are asked to read it (AC2/AC3 of 9.3) — never a crash, never a silent drop.
 //   · Read and proved: the `ParseResultSummary`.
 //
@@ -49,6 +50,7 @@ import { alert as alertDomain, cycleCalendar, ids, reconciliation } from '@twt/d
 import { ConcurrencyError, appendEvent, loadEvents } from '@twt/events';
 import type { FastifyRequest } from 'fastify';
 
+import type { AuthAuditEventType } from '../../audit/audit-sink.js';
 import type { AppDeps } from '../../context.js';
 import { BadRequestError, NotFoundError, PayloadTooLargeError, ServiceUnavailableError, UnprocessableError } from '../../http-errors.js';
 import type { ScopeTx } from '../../types.js';
@@ -129,15 +131,35 @@ function toSummary(bankName: string, result: Extract<StatementFileReading, { out
 /** What the stored file is served as: from its bytes, ⛔ the type the phone or the browser claimed. */
 const STORED_TYPE = { pdf: 'application/pdf', text: 'text/plain', excel: 'application/octet-stream' } as const;
 
-/** The password typed for a locked file, exactly as typed; `null` when none came. ⛔ Its text is in no error. */
-function typedPassword(fields: Readonly<Record<string, unknown>> | undefined): string | null {
-  const field = fields?.[BANK_STATEMENT_PASSWORD_FIELD];
-  if (field === undefined) return null;
-  const value = (field as { readonly value?: unknown }).value;
-  if (typeof value !== 'string' || value.length > BANK_STATEMENT_PASSWORD_MAX_CHARS) {
-    throw new BadRequestError('The password field is not usable', 'reconciliation.password_malformed');
+type UploadedParts = { readonly buffer: Buffer; readonly truncated: boolean; /** The password typed for a locked file, exactly as typed. */ readonly typed: string | null };
+
+/**
+ * Read the multipart body to its END. A password counts only before the file, where the app puts it. ⛔ For staff there is none to give
+ * (`2026-12-27-681` DL4), so the field is refused wherever it stands and whatever it holds, also empty. ⛔ Its text is in no error.
+ */
+async function readUpload(request: FastifyRequest, role: ReconActorRole): Promise<UploadedParts> {
+  let file: { readonly buffer: Buffer; readonly truncated: boolean } | null = null;
+  let typed: string | null = null;
+  let staffGavePassword = false;
+  for await (const part of request.parts()) {
+    if (part.type === 'file') {
+      file = { buffer: await part.toBuffer(), truncated: part.file.truncated };
+      continue;
+    }
+    if (part.fieldname !== BANK_STATEMENT_PASSWORD_FIELD) continue;
+    if (role === 'staff') {
+      staffGavePassword = true; // said below: the body is read to its end first
+      continue;
+    }
+    if (file !== null) continue;
+    if (typeof part.value !== 'string' || part.value.length > BANK_STATEMENT_PASSWORD_MAX_CHARS) {
+      throw new BadRequestError('The password field is not usable', 'reconciliation.password_malformed');
+    }
+    typed = part.value === '' ? null : part.value;
   }
-  return value === '' ? null : value;
+  if (staffGavePassword) throw new BadRequestError('Staff cannot give a password for a statement', 'reconciliation.password_not_accepted');
+  if (file === null) throw new BadRequestError('No statement file in the upload', 'reconciliation.no_file');
+  return { ...file, typed };
 }
 
 /**
@@ -211,44 +233,16 @@ export function createReconciliationHandlers(deps: AppDeps) {
   ): Promise<BankStatementUploadResponse> {
     const audit = AUDIT[target.role];
 
-    // (1) Read the multipart file.
-    const data = await request.file();
-    if (!data) {
-      throw new BadRequestError('No statement file in the upload', 'reconciliation.no_file');
-    }
-    const typed = typedPassword(data.fields);
-    if (typed !== null && target.role === 'staff') {
-      // ⛔ Staff never ask a family for its password (`2026-12-27-681` DL4), so there is none to send.
-      throw new BadRequestError('Staff cannot give a password for a statement', 'reconciliation.password_not_accepted');
-    }
-    let buffer: Buffer;
-    try {
-      buffer = await data.toBuffer();
-    } catch (err) {
+    // (1) Read the multipart body, and (2) the exact byte cap + emptiness (defense-in-depth beyond the plugin limit).
+    const tooLarge = (): PayloadTooLargeError => {
+      record(request, target, audit.rejected, 'too_large');
+      return new PayloadTooLargeError('Statement exceeds the size limit', 'reconciliation.too_large', { maxBytes: BANK_STATEMENT_MAX_BYTES });
+    };
+    const { buffer, truncated, typed } = await readUpload(request, target.role).catch((err: unknown) => {
       const code = (err as { code?: string }).code;
-      if (code === 'FST_REQ_FILE_TOO_LARGE' || code === 'FST_FILES_LIMIT') {
-        emitAuthAudit(deps, request, audit.rejected, {
-          actorId: target.actorId,
-          pariwarId: target.pariwarId,
-          context: { pool_id: target.poolId, reason: 'too_large' },
-        });
-        throw new PayloadTooLargeError('Statement exceeds the size limit', 'reconciliation.too_large', {
-          maxBytes: BANK_STATEMENT_MAX_BYTES,
-        });
-      }
-      throw err;
-    }
-    // (2) Exact byte cap + emptiness (defense-in-depth beyond the plugin limit).
-    if (data.file.truncated || buffer.byteLength > BANK_STATEMENT_MAX_BYTES) {
-      emitAuthAudit(deps, request, audit.rejected, {
-        actorId: target.actorId,
-        pariwarId: target.pariwarId,
-        context: { pool_id: target.poolId, reason: 'too_large' },
-      });
-      throw new PayloadTooLargeError('Statement exceeds the size limit', 'reconciliation.too_large', {
-        maxBytes: BANK_STATEMENT_MAX_BYTES,
-      });
-    }
+      throw code === 'FST_REQ_FILE_TOO_LARGE' || code === 'FST_FILES_LIMIT' ? tooLarge() : err;
+    });
+    if (truncated || buffer.byteLength > BANK_STATEMENT_MAX_BYTES) throw tooLarge();
     if (buffer.byteLength === 0) {
       throw new BadRequestError('The uploaded statement is empty', 'reconciliation.empty');
     }
@@ -260,22 +254,19 @@ export function createReconciliationHandlers(deps: AppDeps) {
     try {
       scan = await scannerCall.run(() => deps.statementScanner.scan(bytes));
     } catch (err) {
-      throw mapStorageOutage(err, request, deps, target, audit.unavailable);
+      throw mapStorageOutage(err, request, target, audit.unavailable);
     }
     if (!scan.clean) {
-      emitAuthAudit(deps, request, audit.rejected, {
-        actorId: target.actorId,
-        pariwarId: target.pariwarId,
-        context: { pool_id: target.poolId, reason: 'quarantined', scan_reason: scan.reason },
-      });
+      record(request, target, audit.rejected, 'quarantined', { scan_reason: scan.reason });
       throw new BadRequestError(
         'We could not accept this file — please upload your statement again',
         'reconciliation.file_quarantined',
       );
     }
 
-    // (4) Open it and read it. Nothing is stored yet, and no lock is held.
-    const { reading, password } = await read(request, scopeTx, target, bytes, typed, audit.unavailable);
+    // (4) Open it and read it. Nothing is stored yet, and no lock is held while it is read. (After it, for a locked file only: the drive's password
+    //     lock, to the end of the transaction. Nobody waits for that but another locked file of the same drive.)
+    const { reading, opened } = await read(request, scopeTx, target, bytes, typed, audit.unavailable);
     if (reading.outcome === 'refused' || reading.outcome === 'locked') {
       const refusal =
         reading.outcome === 'refused'
@@ -285,11 +276,7 @@ export function createReconciliationHandlers(deps: AppDeps) {
             : typed === null
               ? { code: BANK_STATEMENT_REFUSALS.passwordNeeded, message: 'This file is locked', reason: 'password_needed' }
               : { code: BANK_STATEMENT_REFUSALS.passwordWrong, message: 'This password did not open the file', reason: 'password_wrong' };
-      emitAuthAudit(deps, request, audit.rejected, {
-        actorId: target.actorId,
-        pariwarId: target.pariwarId,
-        context: { pool_id: target.poolId, reason: refusal.reason },
-      });
+      record(request, target, audit.rejected, refusal.reason);
       throw new UnprocessableError(refusal.message, refusal.code);
     }
     // Read with rows, or a file for a person to read. Headings and no payment line is the second: there is nothing to match in it.
@@ -309,7 +296,7 @@ export function createReconciliationHandlers(deps: AppDeps) {
     try {
       await storageCall.run(() => deps.bankStatementStorage.put(objectKey, bytes, { contentType }));
     } catch (err) {
-      throw mapStorageOutage(err, request, deps, target, audit.unavailable);
+      throw mapStorageOutage(err, request, target, audit.unavailable);
     }
 
     // (6) File it: the statement-uploaded event (metadata + audit provenance + engagement heartbeat, Decision D6) and its password. The blob is
@@ -326,11 +313,7 @@ export function createReconciliationHandlers(deps: AppDeps) {
           : new NotFoundError('No active pool to reconcile', 'reconciliation.no_active_pool');
       }
       // ⛔ Before that check: a settled drive keeps no password (`alert/settle.ts` deletes them under this same lock).
-      if (password?.kept) {
-        await reconciliation.markStatementPasswordUsed(scopeTx.tx, { pariwarId: target.pariwarId, passwordId: password.passwordId, at: deps.clock() });
-      } else if (password) {
-        await reconciliation.keepStatementPassword(scopeTx.tx, { pariwarId: target.pariwarId, poolId: target.poolId, sealed: password.sealed });
-      }
+      if (opened) await reconciliation.fileStatementPassword(scopeTx.tx, { pariwarId: target.pariwarId, poolId: target.poolId, opened, at: deps.clock() });
       await appendPoolEvent(scopeTx, {
         streamId: target.poolId,
         eventType: reconciliation.RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
@@ -359,18 +342,13 @@ export function createReconciliationHandlers(deps: AppDeps) {
       }
       throw err;
     }
-    emitAuthAudit(deps, request, audit.uploaded, {
-      actorId: target.actorId,
-      pariwarId: target.pariwarId,
-      context: {
-        pool_id: target.poolId,
-        claim_case_id: target.claimCaseId,
-        bank_code: target.bankName,
-        outcome: outcome.outcome,
-        ...(notProved === null ? {} : { not_proved: notProved }),
-        rows_parsed: summary?.rows_parsed ?? 0,
-        rows_rejected: summary?.rows_rejected ?? 0,
-      },
+    record(request, target, audit.uploaded, notProved === null ? 'read' : `not_proved:${notProved}`, {
+      claim_case_id: target.claimCaseId,
+      bank_code: target.bankName,
+      outcome: outcome.outcome,
+      ...(notProved === null ? {} : { not_proved: notProved }),
+      rows_parsed: summary?.rows_parsed ?? 0,
+      rows_rejected: summary?.rows_rejected ?? 0,
     });
 
     // (7) The "Hum aapke liye padh lenge" fallback (AC2/AC3): a real file that did not prove its reading AUTO-raises the audit-logged, attributed
@@ -381,10 +359,21 @@ export function createReconciliationHandlers(deps: AppDeps) {
     return outcome;
   }
 
-  /** Which password opened the file: one kept for the drive, or the one just typed, sealed and ready to be kept. */
-  type UsedPassword = { readonly kept: true; readonly passwordId: string } | { readonly kept: false; readonly sealed: string };
+  /**
+   * One audit line, and one log line that says the same. ⭐ The code stands in the row's `resource_locator`: `context` is only hashed there, and a row would
+   * not say why a file was refused. ⛔ `code` is ours, never a word of the file, its name or its password.
+   */
+  function record(request: FastifyRequest, target: UploadTarget, type: AuthAuditEventType, code: string, context: Record<string, unknown> = {}): void {
+    emitAuthAudit(deps, request, type, {
+      actorId: target.actorId,
+      pariwarId: target.pariwarId,
+      context: { pool_id: target.poolId, reason: code, ...context },
+      resourceLocator: `statement-pool:${target.poolId.toLowerCase()}:${code}`,
+    });
+    request.log.info({ poolId: target.poolId, role: target.role, audit: type, code }, '[reconciliation] a statement');
+  }
 
-  /** The reading, with the drive's days and passwords. A 503, with nothing stored, when it could not be tried. */
+  /** The reading, with the drive's days and passwords. A 503, with nothing stored, when it could not be tried. `opened`: the password to file with it. */
   async function read(
     request: FastifyRequest,
     scopeTx: ScopeTx,
@@ -392,7 +381,7 @@ export function createReconciliationHandlers(deps: AppDeps) {
     bytes: Uint8Array,
     typed: string | null,
     auditType: 'member_reconciliation.storage_unavailable' | 'staff_reconciliation.storage_unavailable',
-  ): Promise<{ readonly reading: StatementFileReading; readonly password: UsedPassword | null }> {
+  ): Promise<{ readonly reading: Exclude<StatementFileReading, { outcome: 'not_opened' }>; readonly opened: reconciliation.OpeningPassword | null }> {
     const alertId = alertDomain.deriveAlertId(target.cycleId);
     const window = await reconciliation.resolveAlertLiveWindow(scopeTx.tx, { pariwarId: target.pariwarId, alertId, windowDays: CYCLE_WINDOW_DAYS });
     // The transaction's own instant: it becomes the event's `occurred_at`, from which the matcher takes the same day.
@@ -408,25 +397,45 @@ export function createReconciliationHandlers(deps: AppDeps) {
           return [...kept.map((k) => k.password), ...(typed === null ? [] : [typed])];
         },
       });
-      const opened = 'password' in reading ? reading.password : null;
-      if (opened === null) return { reading, password: null };
-      const known = kept.find((k) => k.password === opened);
-      if (known) return { reading, password: { kept: true, passwordId: known.passwordId } };
-      return { reading, password: { kept: false, sealed: await reconciliation.sealStatementPassword(deps.encryption, target.pariwarId, opened) } };
+      // ⛔ Not "wrong password", which nobody knows, and ⛔ not a file for staff, who could not open it (DL4).
+      if (reading.outcome === 'not_opened') throw new StatementNotOpenedError();
+      const password = 'password' in reading ? reading.password : null;
+      if (password === null) return { reading, opened: null };
+      // The drive's passwords as they are NOW: another upload may have kept this one since, and the daily job may have deleted ours.
+      await reconciliation.lockStatementPasswords(scopeTx.client, target.poolId);
+      const since = await reconciliation.readStatementPasswords(scopeTx.tx, deps.encryption, {
+        pariwarId: target.pariwarId, poolId: target.poolId, except: kept.map((k) => k.passwordId),
+      });
+      const held = [...since, ...kept].find((k) => k.password === password);
+      return {
+        reading,
+        opened: held ?? { passwordId: null, sealed: await reconciliation.sealStatementPassword(deps.encryption, target.pariwarId, password) },
+      };
     } catch (err) {
       // Too many files at once, or the key service is down. ⛔ The error itself: it could quote what it was given.
-      const dependency = err instanceof StatementReaderBusyError ? 'statement-reader' : 'statement-passwords';
+      const dependency = err instanceof StatementReaderBusyError || err instanceof StatementNotOpenedError ? 'statement-reader' : 'statement-passwords';
       request.log.error({ dependency, errorClass: err instanceof Error ? err.name : typeof err }, '[reconciliation] a statement could not be tried');
-      emitAuthAudit(deps, request, auditType, {
-        actorId: target.actorId,
-        pariwarId: target.pariwarId,
-        context: { pool_id: target.poolId, dependency, kind: 'exhausted' },
-      });
+      record(request, target, auditType, dependency, { dependency, kind: 'exhausted' });
       throw new ServiceUnavailableError(
         'We could not process your statement just now — please try again in a little while',
         'reconciliation.storage_unavailable',
       );
     }
+  }
+
+  /** Map an AR-45 outage (StorageUnavailableError) to a dignified 503 + audit line; anything else comes back as it is. */
+  function mapStorageOutage(
+    err: unknown,
+    request: FastifyRequest,
+    target: UploadTarget,
+    auditType: 'member_reconciliation.storage_unavailable' | 'staff_reconciliation.storage_unavailable',
+  ): Error {
+    if (!(err instanceof StorageUnavailableError)) return err instanceof Error ? err : new Error(String(err));
+    record(request, target, auditType, err.dependency, { dependency: err.dependency, kind: err.kind });
+    return new ServiceUnavailableError(
+      'We could not process your statement just now — please try again in a little while',
+      'reconciliation.storage_unavailable',
+    );
   }
 
   /** Raise the `reconciliation.manual_transcription_requested` task + its audit line (AC3). */
@@ -453,40 +462,13 @@ export function createReconciliationHandlers(deps: AppDeps) {
         requestedByRole: target.role,
       },
     });
-    emitAuthAudit(deps, request, audit.fallback, {
-      actorId: target.actorId,
-      pariwarId: target.pariwarId,
-      context: {
-        pool_id: target.poolId,
-        claim_case_id: target.claimCaseId,
-        reason: 'parse_failed',
-        sla_hours: RECON_FALLBACK_SLA_HOURS,
-        has_stored_file: true,
-      },
-    });
+    record(request, target, audit.fallback, 'parse_failed', { claim_case_id: target.claimCaseId, sla_hours: RECON_FALLBACK_SLA_HOURS, has_stored_file: true });
   }
 
   return { uploadBankStatement, raiseFallbackTask, storageCall, scannerCall };
 }
 
-/** Map an AR-45 outage (StorageUnavailableError) to a dignified 503 + audit line; rethrow anything else. */
-function mapStorageOutage(
-  err: unknown,
-  request: FastifyRequest,
-  deps: AppDeps,
-  target: UploadTarget,
-  auditType: 'member_reconciliation.storage_unavailable' | 'staff_reconciliation.storage_unavailable',
-): Error {
-  if (err instanceof StorageUnavailableError) {
-    emitAuthAudit(deps, request, auditType, {
-      actorId: target.actorId,
-      pariwarId: target.pariwarId,
-      context: { pool_id: target.poolId, dependency: err.dependency, kind: err.kind },
-    });
-    return new ServiceUnavailableError(
-      'We could not process your statement just now — please try again in a little while',
-      'reconciliation.storage_unavailable',
-    );
-  }
-  return err instanceof Error ? err : new Error(String(err));
+/** The limits ended the try before a password opened the file: nothing is known about it, or about the password. */
+class StatementNotOpenedError extends Error {
+  override readonly name = 'StatementNotOpenedError';
 }

@@ -10,6 +10,9 @@
 -- ⚠ DO NOT REGENERATE with `db:generate` (the 0021+ discipline). HAND-AUTHORED WHOLE; no snapshot file. ⛔ Foreign key, as on `bank_statement_entries`.
 --
 -- Hand-supplements: GRANT SELECT, INSERT, DELETE, and UPDATE of `last_used_at` ONLY; one policy per command; FORCE.
+-- `twt_service` (the jobs login's role): SELECT, DELETE, and UPDATE of `last_used_at`. The matcher opens a drive's files and says when, settling and the
+-- daily job delete. ⛔ INSERT: a password arrives only with a family's upload. ⚠ That login passes RLS by BYPASSRLS, so there is no policy for it, and
+-- every one of its statements names the Pariwar (`reconciliation/statement-passwords.ts`).
 
 CREATE TABLE "statement_file_passwords" (
 	"password_id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -22,6 +25,8 @@ CREATE TABLE "statement_file_passwords" (
 GRANT SELECT, INSERT, DELETE ON "statement_file_passwords" TO twt_app;--> statement-breakpoint
 -- "It opened a file again" is the only thing that ever changes.
 GRANT UPDATE ("last_used_at") ON "statement_file_passwords" TO twt_app;--> statement-breakpoint
+GRANT SELECT, DELETE ON "statement_file_passwords" TO twt_service;--> statement-breakpoint
+GRANT UPDATE ("last_used_at") ON "statement_file_passwords" TO twt_service;--> statement-breakpoint
 ALTER TABLE "statement_file_passwords" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "statement_file_passwords" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "statement_file_passwords_tenant_isolation_select" ON "statement_file_passwords" AS PERMISSIVE FOR SELECT TO "twt_app" USING (pariwar_id = nullif(current_setting('app.pariwar_id', true), '')::uuid);--> statement-breakpoint

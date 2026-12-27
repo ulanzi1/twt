@@ -203,7 +203,9 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     await d.put(d.poolId, 'reconciliation.manual_transcription_requested', { poolId: d.poolId, bankCode: 'sbi', reason: 'unsupported_file' }, at(18));
     await d.about('read', await d.upload(19, { bankCode: 'pnb' }));
     expect(await awaiting()).toBe(1); // another bank's statement says nothing about this file
-    await d.about('read', await d.upload(20, { bankCode: 'sbi' }));
+    await d.about('read', await d.upload(20, { bankCode: 'Punjab National Bank' }));
+    expect(await awaiting()).toBe(1);
+    await d.about('read', await d.upload(21, { bankCode: 'State Bank of  India' })); // 7.19: the request is from before, and names the same bank by its code
     expect(await awaiting()).toBe(0);
   });
 

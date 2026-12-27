@@ -17,6 +17,19 @@ const mock = vi.hoisted(() => ({
   focus: vi.fn(),
   stored: new Map<string, string>(),
   input: {} as Record<string, unknown>,
+  files: new Map<string, Uint8Array>(),
+}))
+vi.mock('expo-file-system', () => ({
+  Paths: { cache: 'file:///cache' },
+  File: class {
+    uri: string
+    constructor(...at: string[]) { this.uri = at.join('/') }
+    get exists() { return mock.files.has(this.uri) }
+    bytes() { const b = mock.files.get(this.uri); return b ? Promise.resolve(b) : Promise.reject(new Error('gone')) }
+    create() { mock.files.set(this.uri, new Uint8Array()) }
+    write(b: Uint8Array) { mock.files.set(this.uri, b) }
+    delete() { mock.files.delete(this.uri) }
+  },
 }))
 vi.mock('../../lib/mmkv', () => ({
   mmkvStorage: { getItem: (k: string) => mock.stored.get(k) ?? null, setItem: (k: string, v: string) => void mock.stored.set(k, v), removeItem: (k: string) => void mock.stored.delete(k) },
@@ -64,6 +77,8 @@ beforeEach(() => {
   mock.upload.mockReset()
   mock.stored.clear()
   mock.pick.mockResolvedValue({ canceled: false, assets: [FILE] })
+  mock.files.clear()
+  mock.files.set(FILE.uri, new Uint8Array([1, 2, 3]))
   // React Native's FormData keeps `{ uri, name, type }` as it is; jsdom's would turn it into "[object Object]".
   vi.stubGlobal('FormData', class { parts: [string, unknown][] = []; append(name: string, value: unknown) { this.parts.push([name, value]) } })
 })
@@ -141,6 +156,37 @@ describe('the password', () => {
     expect(mock.input).toMatchObject({ secureTextEntry: true, autoCorrect: false, autoCapitalize: 'none', autoComplete: 'off', importantForAutofill: 'no', maxLength: 128 })
     await press(screen.getByTestId('statement-password-show'))
     expect(mock.input).toMatchObject({ secureTextEntry: false })
+  })
+
+  it('the keyboard’s own key sends it too, and never an empty one', async () => {
+    mock.upload.mockRejectedValueOnce(refusal('password_needed')).mockResolvedValueOnce(parsed)
+    mount()
+    await chooseFile()
+    const done = () => act(async () => (mock.input['onSubmitEditing'] as () => void)())
+    await done()
+    expect(mock.upload).toHaveBeenCalledTimes(1)
+    fireEvent.change(screen.getByTestId('statement-password-input'), { target: { value: 'RAME1987' } })
+    await done()
+    expect(fields(1)[0]).toEqual(['password', 'RAME1987'])
+  })
+
+  it('⭐ the phone deletes its copy while the password is looked for: the same bytes are sent all the same, and no copy is left', async () => {
+    const sentBytes: (Uint8Array | undefined)[] = []
+    mock.upload.mockImplementation(async (form: { parts: [string, { uri: string }][] }) => {
+      sentBytes.push(mock.files.get(form.parts.at(-1)![1].uri))
+      if (sentBytes.length === 1) throw refusal('password_needed')
+      if (sentBytes.length === 2) throw refusal('password_wrong')
+      return parsed
+    })
+    mount()
+    await chooseFile()
+    mock.files.clear() // Android, when the phone is nearly full
+    await send('RAME 1987')
+    await send('RAME1987')
+    const bytes = new Uint8Array([1, 2, 3])
+    expect(sentBytes).toEqual([bytes, bytes, bytes])
+    expect(screen.getByText(words()['upload.success.title']!)).toBeInTheDocument()
+    expect(mock.files.size).toBe(0)
   })
 
   it('choosing another file forgets both', async () => {

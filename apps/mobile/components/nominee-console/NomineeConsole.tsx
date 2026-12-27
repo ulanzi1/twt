@@ -22,8 +22,7 @@
 
 import { useT } from '@twt/i18n/react'
 import { useEffect } from 'react'
-import { StyleSheet } from 'react-native'
-import { ScrollView } from 'react-native'
+import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native'
 import { Paragraph, Text, View, YStack } from 'tamagui'
 
 import { BankStatementUpload } from './BankStatementUpload'
@@ -117,11 +116,13 @@ export function NomineeConsole() {
 
   return (
     <YStack flex={1} bg="$background">
+      {/* Story 7.19 — a locked statement's password is typed here: without this the keyboard covers its field. */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       {/* Static, short content owns its own scroll — the FlashList below (Story 8.3 <PoolContributorList>)
           must NEVER nest inside a ScrollView (breaks its own virtualization / the documented Fabric
           empty→populated crash class, [[project_fabric_flatlist_empty_populated_crash]]). It gets its own
           bounded flex region below, mirroring how 8.3 renders it standalone (full-screen owner of its list). */}
-      <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 16 }} keyboardShouldPersistTaps="handled">
         <YStack gap="$4">
           {/* Header — dignified, fursat register. Pool identity + the daily-delta "last updated" line. */}
           <YStack px="$5" pt="$6" pb="$2" gap="$2">
@@ -212,6 +213,7 @@ export function NomineeConsole() {
       <View flex={1}>
         <PoolContributorList />
       </View>
+      </KeyboardAvoidingView>
     </YStack>
   )
 }

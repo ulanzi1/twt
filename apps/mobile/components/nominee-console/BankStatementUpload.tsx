@@ -14,8 +14,8 @@
 // The resume-link (SMS/email) delivery UX-DR50 also specifies is a DEFERRED forward seam — no live dispatch
 // wiring exists yet ([[project_channels_no_live_dispatch_yet]]), so it is not rendered as dead UI.
 //
-// ⛔ The password lives in this component's memory only, until the file opens: never in the draft, an address or a log. The picked file waits in
-// memory too, and is sent again with it.
+// ⛔ The password lives in this component's memory only, until the file opens: never in the draft, an address or a log. The picked file's bytes
+// wait in memory too (`lib/held-file.ts`), and are sent again with it.
 
 import { BANK_STATEMENT_PASSWORD_FIELD, BANK_STATEMENT_PASSWORD_MAX_CHARS } from '@twt/contracts'
 import { useT } from '@twt/i18n/react'
@@ -26,6 +26,7 @@ import { Button, Input, Paragraph, Spinner, Text, XStack, YStack } from 'tamagui
 
 import { CallHelplineCTA } from '../common/CallHelplineCTA'
 import { announce } from '../../lib/announce'
+import { dropRestored, fileToSend, holdFile } from '../../lib/held-file'
 import { memberAuth } from '../../lib/member-api'
 import {
   clearNomineeConsoleUploadDraft,
@@ -44,6 +45,20 @@ import {
 } from './upload-view'
 
 const NS = { namespace: 'nominee-console' } as const
+
+/**
+ * A button whose words may take two lines: a bank's name has any length, and people enlarge their letters. A Tamagui `Button` cuts a plain text
+ * child to one line. ⛔ Only a device shows it: the render tests mock Tamagui.
+ */
+function WideButton({ label, ...props }: { label: string } & Omit<React.ComponentProps<typeof Button>, 'children'>): React.ReactElement {
+  return (
+    <Button height="auto" minH={44} py="$2" noTextWrap {...props}>
+      <Text shrink={1} text="center" fontFamily="$body" fontSize="$3" color="$color">
+        {label}
+      </Text>
+    </Button>
+  )
+}
 
 /** The RN file descriptor FormData accepts for a multipart upload. */
 interface PickedFile {
@@ -78,6 +93,7 @@ export function BankStatementUpload({
   const [password, setPassword] = useState('')
   const [passwordShown, setPasswordShown] = useState(false)
   const passwordRef = useRef<TextInput>(null)
+  const heldBytes = useRef<Uint8Array | null>(null) // the phone may delete its copy while the password is looked for
 
   // Said aloud when the screen changes under a screen reader, and the field is ready to type in.
   useEffect(() => {
@@ -102,6 +118,7 @@ export function BankStatementUpload({
 
   function forgetLockedFile(): void {
     setLockedFile(null)
+    heldBytes.current = null
     setPassword('')
     setPasswordShown(false)
   }
@@ -110,12 +127,13 @@ export function BankStatementUpload({
     setNotice(null)
     setStage('upload-in-progress')
     persistDraft('upload-in-progress', file)
+    const sent = fileToSend(file.uri, heldBytes.current)
     try {
       const form = new FormData()
       // ⚠ BEFORE the file: the server sees only the fields that come before it.
       if (typed !== undefined) form.append(BANK_STATEMENT_PASSWORD_FIELD, typed)
       // RN multipart: append the { uri, name, type } descriptor (cast — RN's FormData accepts it).
-      form.append('file', file as unknown as Blob)
+      form.append('file', { ...file, uri: sent.uri } as unknown as Blob)
       setStage('parse-processing')
       const res = await memberAuth.memberUploadBankStatement(form, bankName)
       const view = resolveUploadOutcomeView(res)
@@ -135,6 +153,7 @@ export function BankStatementUpload({
         return
       }
       if (refusal === 'password-needed' || refusal === 'password-wrong') {
+        heldBytes.current ??= await holdFile(file.uri)
         setLockedFile(file)
         setNotice(refusal === 'password-wrong' ? t('upload.password.wrong', undefined, NS) : null)
         setStage('password')
@@ -143,6 +162,8 @@ export function BankStatementUpload({
       // Dignified failure — retry, never a hard crash/countdown. A locked file and what was typed for it stay on screen.
       setNotice(t(uploadErrorNoticeKey(err), undefined, NS))
       setStage(typed === undefined ? 'default' : 'password')
+    } finally {
+      if (sent.restored) dropRestored(sent.uri)
     }
   }
 
@@ -223,16 +244,16 @@ export function BankStatementUpload({
               </Text>
               <XStack gap="$2" flexWrap="wrap">
                 {banks.map((name) => (
-                  <Button
+                  <WideButton
                     key={name}
+                    label={name}
                     size="$3"
+                    maxW="100%"
                     chromeless={bank !== name}
                     accessibilityLabel={name}
                     accessibilityState={{ selected: bank === name }}
                     onPress={() => setBank(name)}
-                  >
-                    {name}
-                  </Button>
+                  />
                 ))}
               </XStack>
             </>
@@ -261,7 +282,8 @@ export function BankStatementUpload({
           <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.refused.paper', undefined, NS)}
           </Paragraph>
-          <Button
+          <WideButton
+            label={t('upload.choose_file', undefined, NS)}
             size="$4"
             testID="statement-refused-again"
             accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
@@ -269,9 +291,7 @@ export function BankStatementUpload({
               setNotice(null)
               setStage('default')
             }}
-          >
-            {t('upload.choose_file', undefined, NS)}
-          </Button>
+          />
           <CallHelplineCTA />
         </YStack>
       ) : null}
@@ -291,6 +311,12 @@ export function BankStatementUpload({
           <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.password.never', undefined, NS)}
           </Paragraph>
+          {/* Above the field: the keyboard hides what stands below it. */}
+          {notice ? (
+            <Paragraph fontFamily="$body" fontSize="$3" color="$color" fontWeight="600" accessibilityRole="text" testID="statement-password-notice">
+              {notice}
+            </Paragraph>
+          ) : null}
           <XStack gap="$2" items="center">
             <Input
               ref={passwordRef as never}
@@ -299,6 +325,8 @@ export function BankStatementUpload({
               size="$4"
               value={password}
               onChangeText={setPassword}
+              returnKeyType="done"
+              onSubmitEditing={() => password !== '' && void upload(lockedFile, password)} // the keyboard covers the button below
               accessibilityLabel={t('upload.password.ask', undefined, NS)}
               secureTextEntry={!passwordShown}
               maxLength={BANK_STATEMENT_PASSWORD_MAX_CHARS}
@@ -318,17 +346,17 @@ export function BankStatementUpload({
               {t(passwordShown ? 'upload.password.hide' : 'upload.password.show', undefined, NS)}
             </Button>
           </XStack>
-          <Button
+          <WideButton
+            label={t('upload.password.continue', undefined, NS)}
             size="$4"
             testID="statement-password-send"
             disabled={password === ''}
             accessibilityLabel={t('upload.password.continue', undefined, NS)}
             accessibilityState={{ disabled: password === '' }}
             onPress={() => void upload(lockedFile, password)}
-          >
-            {t('upload.password.continue', undefined, NS)}
-          </Button>
-          <Button
+          />
+          <WideButton
+            label={t('upload.fallback.retry', undefined, NS)}
             size="$3"
             chromeless
             testID="statement-password-other-file"
@@ -338,9 +366,7 @@ export function BankStatementUpload({
               setNotice(null)
               setStage('default')
             }}
-          >
-            {t('upload.fallback.retry', undefined, NS)}
-          </Button>
+          />
         </YStack>
       ) : null}
 
@@ -432,7 +458,7 @@ export function BankStatementUpload({
         </YStack>
       ) : null}
 
-      {notice ? (
+      {notice && stage !== 'password' ? (
         <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress" accessibilityRole="text">
           {notice}
         </Paragraph>

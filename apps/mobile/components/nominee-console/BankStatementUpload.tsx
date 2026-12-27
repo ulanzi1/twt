@@ -108,8 +108,8 @@ export function BankStatementUpload({
   useEffect(() => {
     if (stage === 'refused') announce(t('upload.refused.title', undefined, NS))
     if (stage === 'password') {
-      // ⛔ After a bank refusal the question is what is said (below), ⛔ "try again later".
-      if (!bankRefused) announce(notice ?? ['title', 'kept', 'never'].map((key) => t(`upload.password.${key}`, undefined, NS)).join(' '))
+      // ⛔ After a bank refusal the question is what is said (below), ⛔ "try again later"; only when there is no question to ask is the rest said.
+      if (!askingAgain) announce(notice ?? ['title', 'kept', 'never'].map((key) => t(`upload.password.${key}`, undefined, NS)).join(' '))
       passwordRef.current?.focus()
     }
     // Once per arrival at the stage: `t` and `notice` are read, not waited for (`t` is a new closure on every render).
@@ -324,8 +324,10 @@ export function BankStatementUpload({
             // ⭐ Straight to the file window, and the words stay if nothing is chosen. With two banks the question goes first: this file may be the other's.
             onPress={() => {
               setNotice(null)
-              if (asksBank) setStage('default')
-              else void pickAndUpload()
+              if (asksBank) {
+                setBank(null) // ⛔ preselected, the other bank's file would go under this name
+                setStage('default')
+              } else void pickAndUpload()
             }}
           />
           <CallHelplineCTA />
@@ -349,7 +351,7 @@ export function BankStatementUpload({
           </Paragraph>
           {bankQuestion}
           {/* Above the field: the keyboard hides what stands below it. */}
-          {notice && !(askingAgain && bankMissing) ? (
+          {notice && !askingAgain ? (
             <Paragraph fontFamily="$body" fontSize="$3" color="$color" fontWeight="600" accessibilityRole="text" testID="statement-password-notice">
               {notice}
             </Paragraph>
@@ -495,7 +497,7 @@ export function BankStatementUpload({
         </YStack>
       ) : null}
 
-      {notice && stage !== 'password' && !(askingAgain && bankMissing) ? (
+      {notice && stage !== 'password' && !askingAgain ? (
         <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress" accessibilityRole="text">
           {notice}
         </Paragraph>

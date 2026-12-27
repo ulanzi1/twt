@@ -78,7 +78,8 @@ export async function readStatementPasswords(
       try {
         return await crypto.kms.decryptDek(...args);
       } catch (err) {
-        unreached = err;
+        // gRPC INVALID_ARGUMENT: the key service answered, and rejected THIS envelope. That is the row's damage, ⛔ an outage.
+        if ((err as { code?: unknown }).code !== 3) unreached = err;
         throw err;
       }
     },

@@ -275,7 +275,11 @@ export function readTable(
     }
     if (change === 'nil') {
       // ⛔ No amount and no balance where they belong, but one somewhere else on the line: it slipped out of its column (rule 3).
-      if (balance === null && row.cells.some((c, i) => !textColumns.has(i) && parseMoney(c).kind === 'amount')) return no('line_unread');
+      // ⛔ A whole number under a heading that is no column of money is a serial number or a branch code.
+      const isSlipped = (c: Cell, i: number): boolean =>
+        !textColumns.has(i) && parseMoney(c).kind === 'amount' &&
+        (moneyColumns(columns).includes(i) || i === columns.balance || cellText(rows[headingIndex]!.cells[i]).trim() === '' || /[.,]\d/.test(cellText(c)));
+      if (balance === null && row.cells.some(isSlipped)) return no('line_unread');
       rejected.push({ rowIndex, rawRow: rawOf(row), reason: 'missing-amount' });
       if (balance === null) continue;
     }
@@ -333,8 +337,9 @@ export function readTable(
     const inDrive = (startInclusive === undefined || iso >= startInclusive) && (endInclusive === undefined || iso <= endInclusive);
     if (inDrive && line.change > 0 && !line.reversed) {
       // ⭐ Every cell, also under a heading we do not know: a channel word there means that the text was not all found.
-      const text = `${rawOf(line.row).map(withoutLineBreaks).join(' ')} ${line.row.near ?? ''}`;
-      if (number.kind === 'two' || (number.kind === 'none' && saysChannel(text) && !hasNeftAround(text))) return no('payment_number');
+      const own = rawOf(line.row).map(withoutLineBreaks).join(' ');
+      const around = line.row.near ?? '';
+      if (number.kind === 'two' || (number.kind === 'none' && saysChannel(`${own} ${around}`) && !hasNeftAround(own, printed, around))) return no('payment_number');
     }
     const rawRow = rawOf(line.row);
     entries.push({

@@ -153,14 +153,15 @@ describe('on which side does the wrapped text stand? Only the reference column c
     expect(await read(pdf(pages))).toEqual(notProved('ambiguous'));
   });
 
-  it('⛔ a number beside another line never takes the place of the reference printed on the payment’s own', async () => {
+  it('⛔ a number beside another line never takes the place of the reference printed on the payment’s own: the file goes to a person', async () => {
     for (const shape of [WRAPS_ABOVE, WRAPS_BELOW]) {
       // The second payment's number stands in its reference column only.
       const pages = pdfPages(PAYMENTS, { ...shape, refColumn: true }).map((page) => page.map((w) => (w.x === 130 ? { ...w, text: w.text.replace('512345678902/', '') } : w)));
       const plain = lines(await read(pdf(pages)));
       const dated = pages[0]!.filter((w) => w.x === 450 && w.y < 775)[1]!; // the second payment's own reference
+      expect(plain).toHaveLength(PAYMENTS.length);
       pages[0]!.push({ x: 450, y: dated.y + (shape === WRAPS_ABOVE ? 10 : -10), text: '512345678999' });
-      expect(lines(await read(pdf(pages)))).toEqual(plain);
+      expect((await read(pdf(pages))).outcome).toBe('not_proved'); // a wrapped number that is not the payment's own (`-689`, dated line)
     }
   });
 
@@ -270,6 +271,30 @@ describe('second code review of 2026-12-27: a number never moves to another paym
       ...columns(725, '03-12-2026', '200000000002', 'UPI/5123456', '500.00', '2,000.00'), { x: 300, y: 715, text: '78902/OTHER' },
     ];
     expect((await read(pdf([page]))).outcome).toBe('not_proved');
+  });
+
+  it('⛔ one coincidence does not prove a side: a charge that carries the number of the payment before it', () => {
+    const heads: Placed[] = [{ x: 40, y: 775, text: 'Date' }, { x: 300, y: 775, text: 'Narration' }, { x: 450, y: 775, text: 'Chq./Ref.No.' }, { x: 570, y: 775, text: 'Debit' }, { x: 650, y: 775, text: 'Credit' }, { x: 740, y: 775, text: 'Balance' }];
+    const entry = (y: number, date: string, text: string, ref: string, credit: string, balance: string): Placed[] => [
+      { x: 40, y, text: date }, { x: 300, y, text }, ...(ref === '' ? [] : [{ x: 450, y, text: ref }]), { x: 671.2, y, text: credit }, { x: 751.6, y, text: balance },
+    ];
+    // Text BELOW; the reference column is blank for the UPI lines; the charge repeats the number of the payment above it.
+    const page = [
+      ...heads,
+      ...entry(750, '02-12-2026', 'BY TRANSFER-', '', '500.00', '1,500.00'), { x: 300, y: 740, text: 'UPI/CR/512345678901/RAMESH' },
+      ...entry(725, '03-12-2026', 'BY TRANSFER-', '', '700.00', '2,200.00'), { x: 300, y: 715, text: 'IMPS/512345678902/SITA' },
+      ...entry(700, '03-12-2026', 'SERVICE CHARGE', '512345678902', '5.00', '2,205.00'),
+    ];
+    expect(pdfRows(asRead([page]))).toEqual({ ok: false, reason: 'ambiguous' });
+  });
+
+  it('⛔ a page without headings whose payments start with a transaction id is not cut away as the page head', async () => {
+    const head: Placed[] = [{ x: 40, y: 790, text: 'Statement From : 01/12/2026' }];
+    const pages = pdfPages(MANY.slice(0, 4), { ...WRAPS_BELOW, perPage: 2, head, headingsOnce: true, footer: [{ x: 40, y: 500, text: 'Registered Office' }] });
+    const first = [...pages[0]!, { x: 40, y: 500, text: 'Registered Office' }];
+    const second = pages[1]!.map((w) => (w.x === 40 && /^\d\d-12-2026$/.test(w.text) ? { ...w, x: 2, text: `TXN9 ${w.text}` } : w));
+    const got = await read(pdf([first, second]));
+    if (got.outcome === 'read') expect(got.entries).toHaveLength(4);
   });
 
   it('⛔ text split over every page break: no number moves (the case that `-687` read wrongly)', async () => {

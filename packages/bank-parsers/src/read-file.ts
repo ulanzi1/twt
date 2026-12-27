@@ -110,7 +110,7 @@ function tableOfWorkbook(tables: readonly OpenedTable[]): TableRow[] | 'no_headi
 
 /** A date, two amounts (what moved and the balance) and a text. ⛔ Without the text it is a bank's summary of balances. */
 function looksLikePayment(row: TableRow): boolean {
-  const isText = (c: Cell): boolean => typeof c === 'string' && parseDate(c) === null && parseMoney(c).kind === 'unreadable' && /\p{L}{2}/u.test(c);
+  const isText = (c: Cell): boolean => typeof c === 'string' && parseDate(c) === null && parseMoney(c).kind !== 'amount' && /\p{L}{2}/u.test(c);
   return row.cells.some((c) => parseDate(c) !== null) && row.cells.filter((c) => parseMoney(c).kind === 'amount').length >= 2 && row.cells.some(isText);
 }
 

@@ -216,6 +216,7 @@ describe.skipIf(!hasDatabase)('a statement from any bank — END TO END (Story 7
     expect([await state(d), await keptPasswords(d)]).toEqual(['settled/settled', 0]);
 
     // The file is still stored, and the server holds nothing to open it with.
+    expect(store.has((await uploads(d))[0]!['objectKey'] as string)).toBe(true);
     const passwordsLeft = await withPariwarScope(app.pool, d.pariwarId, (db) =>
       reconciliation.readStatementPasswords(db, app.deps.encryption, { pariwarId: ids.pariwarId(d.pariwarId), poolId: ids.poolId(d.poolId) }),
     );

@@ -723,6 +723,22 @@ describe('runReconciliationMatch — a file that cannot be read (Story 7.14)', (
     expect(onAlarm).toHaveBeenCalledWith(expect.stringMatching(/could not be opened in time/));
   });
 
+  it('a locked file, and a password the key service did not give: nobody tried it — no record', async () => {
+    vi.spyOn(reconciliation, 'readStatementPasswords').mockImplementation(async (_db, _crypto, opts) => {
+      opts.onUnreached?.();
+      return [{ passwordId: 'p1', password: 'one', sealed: 'enc' }];
+    });
+    listPoolStatementUploadsMock.mockResolvedValue([up('locked')]);
+    parseStatementMock.mockImplementation(async ({ passwords }: { passwords: () => Promise<string[]> }) => {
+      await passwords();
+      return { outcome: 'locked' };
+    });
+    await runReconciliationMatch(deps(), envelope());
+    expect(failures()).toEqual([]);
+    expect(readIds()).toEqual([]);
+    vi.restoreAllMocks();
+  });
+
   it('Story 7.19 (AC5, AC9) — the upload’s own inputs: the bank’s name, the INDIAN day it was added, the drive’s days; passwords asked for once', async () => {
     const readPasswords = vi.spyOn(reconciliation, 'readStatementPasswords').mockResolvedValue([{ passwordId: 'p1', password: 'one', sealed: 'enc' }]);
     const markUsed = vi.spyOn(reconciliation, 'markStatementPasswordUsed').mockResolvedValue(true);

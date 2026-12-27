@@ -412,6 +412,18 @@ describe('second code review of 2026-12-27', () => {
     expect(lines(await read(workbook({ A: [CSV_HEADINGS, ...excelRows()], B: balancesSheet })))).toEqual(EXPECTED);
   });
 
+  it('⛔ a continuation sheet whose text holds no digit is still a continuation', async () => {
+    for (const text of ['CASH DEPOSIT', 'UPI-RAMESH KUMAR-ramesh@oksbi']) {
+      expect(await read(workbook({ A: [CSV_HEADINGS, ...excelRows()], B: [['15/12/2026', text, '512345678999', null, 500, 3574.05]] }))).toEqual(notProved('ambiguous'));
+    }
+  });
+
+  it('a serial number or a branch code beside a row with no amount is no slipped amount', async () => {
+    const headings = ['S No', ...CSV_HEADINGS];
+    const rows = csvRows().map((r, i) => [String(i + 1), ...r]);
+    expect(lines(await read(csvFile([...rows, ['9', '14/12/2026', 'CHEQUE BOOK ISSUED', '', '', '', '']], headings)))).toEqual(EXPECTED);
+  });
+
   it('two amount columns: a Cr under the debit heading is not read', async () => {
     expect(await read(changed((r) => (r[2]![3] = '300.00 Cr')))).toEqual(notProved('line_unread'));
   });

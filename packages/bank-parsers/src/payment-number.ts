@@ -111,8 +111,13 @@ function wordAtEnd(text: string): string {
  * A NEFT line whose 16-character number stands in the text AROUND it, where nobody can say whose it is. It is never saved, so for DL2 it is enough
  * that it is there (AC6). ⛔ Not for a line that names UPI or IMPS.
  */
-export function hasNeftAround(text: string): boolean {
-  return /(?<![A-Za-z@])NEFT/i.test(text) && !/(?<![A-Za-z@])(?:UPI|IMPS)/i.test(text) && (text.match(TOKEN) ?? []).some((t) => usable(t) === null && NEFT_NUMBER.test(t));
+export function hasNeftAround(own: string, narration: string, around: string): boolean {
+  // The line's OWN text says NEFT, and nothing says another channel. The number may be broken over two lines of the narration and what stands
+  // around it. ⛔ Never joined to the line's other cells: a balance would run into it.
+  return (
+    /(?<![A-Za-z@])NEFT/i.test(own) && !/(?<![A-Za-z@])(?:UPI|IMPS|RTGS)/i.test(`${own} ${around}`) &&
+    [around, `${narration}\n${around}`].some((text) => (withoutLineBreaks(text).match(TOKEN) ?? []).some((t) => usable(t) === null && NEFT_NUMBER.test(t)))
+  );
 }
 
 /** A line that says the money came by UPI or IMPS, and says nothing of NEFT: its number has twelve digits. */

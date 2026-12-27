@@ -294,6 +294,11 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
         const bad = await damage(tx, poolId);
         await tx.client.query('INSERT INTO statement_file_passwords (pariwar_id, pool_id, password_ciphertext) VALUES ($1, $2, $3)', [PARIWAR, poolId, bad]);
         await tx.client.query("INSERT INTO statement_file_passwords (pariwar_id, pool_id, password_ciphertext) VALUES ($1, $2, 'enc:v1:damaged')", [PARIWAR, poolId]);
+        // … and one whose wrapped KEY the key service rejects.
+        const envelope = JSON.parse(Buffer.from(bad.slice('enc:v1:'.length), 'base64').toString()) as { encryptedDek: string };
+        const badKey = `enc:v1:${Buffer.from(JSON.stringify({ ...envelope, encryptedDek: Buffer.from('short').toString('base64') })).toString('base64')}`;
+        await tx.client.query('INSERT INTO statement_file_passwords (pariwar_id, pool_id, password_ciphertext) VALUES ($1, $2, $3)', [PARIWAR, poolId, badKey]);
+        expect(await up(locked('two'))).toBe('422 reconciliation.password_needed'); // ⛔ not “try again later”
         expect(await up(locked('one'))).toBe('parsed');
         expect(await up(locked('two'), { password: 'two' })).toBe('parsed');
         // Only damaged rows left: the family is asked again, and what it types opens the file and is kept.

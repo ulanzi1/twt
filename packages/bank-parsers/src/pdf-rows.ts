@@ -10,7 +10,7 @@
 import { rowsWithoutHeadings } from './pdf-without-headings.js';
 import { cellText, parseDate, parseMoney, type TableRow } from './cells.js';
 import { columnsOfRow, type Columns } from './columns.js';
-import { findPaymentNumber, holdsPaymentNumber, inReferences, numbersIn, saysChannel, type PaymentNumber } from './payment-number.js';
+import { findPaymentNumber, holdsPaymentNumber, inReferences, numbersIn, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
 
 /** One word and its place; `y` grows upwards, `h` is the letter height. */
 export interface PlacedWord {
@@ -29,6 +29,8 @@ const DATE_IN_TEXT = /\b(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}[\s/.-]*(?:jan
 const AMOUNT_IN_TEXT = /\d\.\d{2}(?!\d)/;
 /** An amount as a whole word, decimals or not: `500`, `1,500`, `2,000.50Cr`. ⛔ A long run of digits without commas is an account number. */
 const AMOUNT_WORD = /^(?:\d{1,3}(?:,\d{2,3})*|\d{1,5})(?:\.\d{1,2})?(?:cr|dr)?$/i;
+/** With decimals or a thousands comma: what a page number or a branch code has not. */
+const PRINTED_AS_MONEY = /^(?:\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+\.\d{1,2})(?:cr|dr)?$/i;
 const AMOUNT_WORD_IN_TEXT = /(?:^|\s)(?:\d{1,3}(?:,\d{2,3})*|\d{1,5})(?:\.\d{1,2})?(?:cr|dr)?(?:\s|$)/i;
 
 /** Is there a statement to read at all? One page must show a date AND an amount with two decimals; a scan shows neither, nonsense text too (AC2). */
@@ -198,8 +200,11 @@ const furnitureKey = (l: TextLine): string => `${Math.round(l.y)}|${textOf(l.wor
  */
 function endOfPageHead(lines: readonly TextLine[], known: ReadonlySet<string>): number {
   const end = lines.reduce((last, l, i) => (known.has(furnitureKey(l)) ? i : last), -1) + 1;
-  // A payment's line STARTS with its date (after a serial number at most). ⛔ "A date somewhere": "Balance as on 01 Dec 2026: 500.00" is a page head.
-  const isPayment = ({ words }: TextLine): boolean => (DATE_IN_TEXT.exec(textOf(words))?.index ?? Number.POSITIVE_INFINITY) <= 6 && AMOUNT_IN_TEXT.test(textOf(words));
+  // A date written as one word and an amount; or any date and TWO amounts (what moved and the balance), wherever the date stands: a bank may print
+  // its transaction id first. ⛔ One named date and one amount is a head: "Balance as on 01 Dec 2026: 500.00".
+  const isPayment = ({ words }: TextLine): boolean =>
+    (words.some((w) => parseDate(w.text) !== null) && AMOUNT_IN_TEXT.test(textOf(words))) ||
+    (DATE_IN_TEXT.test(textOf(words)) && words.filter((w) => AMOUNT_IN_TEXT.test(w.text)).length >= 2);
   return lines.slice(0, end).some(isPayment) ? 0 : end;
 }
 
@@ -216,15 +221,21 @@ function isPaymentUnder({ cells, columns: { date } }: Heading, { words }: TextLi
  */
 function isPaymentAbove(heading: Heading, line: TextLine): boolean {
   const { cells, columns } = heading;
-  const under = (i: number): boolean => {
+  const under = (i: number, amount: RegExp): boolean => {
     const middle = (a: number, b: number): number => (cells[a]!.x0 + cells[a]!.x1 + cells[b]!.x0 + cells[b]!.x1) / 4;
     const from = i > 0 ? middle(i - 1, i) : Number.NEGATIVE_INFINITY;
     const to = i + 1 < cells.length ? middle(i, i + 1) : Number.POSITIVE_INFINITY;
-    return line.words.some((w) => (w.x0 + w.x1) / 2 > from && (w.x0 + w.x1) / 2 < to && AMOUNT_WORD.test(w.text));
+    return line.words.some((w) => (w.x0 + w.x1) / 2 > from && (w.x0 + w.x1) / 2 < to && amount.test(w.text) && /[1-9]/.test(w.text));
   };
   const money = [columns.debit, columns.credit, columns.amount, columns.balance].filter((i): i is number => i !== undefined);
-  const dated = isPaymentUnder(heading, line, AMOUNT_WORD_IN_TEXT);
-  return dated && money.filter(under).length >= 2 && !/\bbal(?:ance)?\b/i.test(textOf(line.words));
+  const text = textOf(line.words);
+  // ⛔ A head that speaks of a balance is none. A payment may say "Bal" too (a surname): one that names a channel or a number is a payment.
+  const isBalanceHead = /\bbal(?:ance)?\b/i.test(text) && !saysChannel(text) && !holdsPaymentNumber(text);
+  // Two amounts, neither zero, and at least one printed as money is: "Branch 123 … Code 45" is a head.
+  return (
+    isPaymentUnder(heading, line, AMOUNT_WORD_IN_TEXT) && !isBalanceHead &&
+    money.filter((i) => under(i, AMOUNT_WORD)).length >= 2 && money.some((i) => under(i, PRINTED_AS_MONEY))
+  );
 }
 
 /** The lines below one row of headings, to the page's end or the next headings on it. */
@@ -350,6 +361,10 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
     if (whole.kind === 'found' && whole.number !== (alone.kind === 'found' ? alone.number : null)) found.add(whole.number);
     // Joined, it says two numbers: the text holds another than the line's own, and dropping it would keep the wrong one (a bank's own "Txn ID").
     if (whole.kind === 'two' && alone.kind !== 'two') found.add('two');
+    // … and any number that joining the lines spells, wherever it stands: one too many only sends the file to a person.
+    const narrationOf = (lines: readonly PlacedLine[]): string => lines.map((l) => columns.narration.map((i) => l.cells[i]!).join(' ')).join('\n');
+    const onItsLine = new Set(numbersIn(textIn(payment)));
+    for (const n of numbersIn(withoutLineBreaks(narrationOf(side === 'above' ? [...wrapped, payment] : [payment, ...wrapped])))) if (!onItsLine.has(n)) found.add(n);
     return [...found];
   };
   const ownNumbers = ({ line }: Payment): string[] => numbersIn(columns.reference.map((c) => line.cells[c]!).join(' '));
@@ -411,6 +426,12 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   const payments = items.filter((item) => 'line' in item);
   const side = sideOf();
   if (side === 'ambiguous') return { ok: false, reason: 'ambiguous' };
+  // ⛔ A wrapped number is taken only when it is the one in the SAME payment's reference column: a proven side is not enough (one coincidence, a
+  // charge that carries its neighbour's number, "proved" the wrong side and moved every other number; `-689`, dated line).
+  const isOwn = (payment: Payment, numbers: readonly string[]): boolean => {
+    const own = new Set(ownNumbers(payment));
+    return numbers.every((n) => own.has(n));
+  };
 
   /** The one side of the whole file; `null`: no number stands off its line, and none is needed. */
   function sideOf(): 'above' | 'below' | 'ambiguous' | null {
@@ -436,6 +457,14 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
     if (side === 'below') payment.overPage.push(...next.above);
     else next.overPage.push(...payment.below);
   });
+  if (side !== null) {
+    for (const payment of payments) {
+      const wrapped = side === 'above' ? payment.above : payment.below;
+      if (!isOwn(payment, numbersBeside(payment.line, wrapped, side)) || !isOwn(payment, numbersIn(payment.overPage.map(textIn).join(' ')))) {
+        return { ok: false, reason: 'ambiguous' };
+      }
+    }
+  }
 
   // (5) The rows.
   const rows: TableRow[] = before.map((l) => ({ cells: [textOf(l.words)] }));
@@ -476,7 +505,7 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
     const stray = whole.map((i) => texts(i, aside)).filter((t) => t !== '').join('\n');
     const [text] = columns.narration;
     if (stray !== '' && text !== undefined) cells[text] = [cells[text], stray].filter((t) => t !== '').join('\n');
-    const near = side === null ? [...item.above, ...item.below].map(textIn).join(' ') : '';
+    const near = side === null ? [...item.above, ...item.below].map(textIn).join('\n') : '';
     rows.push(near === '' ? { cells } : { cells, near });
   }
   return { ok: true, rows };

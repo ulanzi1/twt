@@ -320,6 +320,8 @@ describe('the bank (DL1)', () => {
     expect(screen.getByText(words()['upload.choose_file']!)).toBeDisabled()
     expect(screen.queryByText(words()['upload.error.generic']!)).toBeNull()
     expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.bank_prompt'])
+    await press(screen.getByText('Uttar Bihar Gramin Bank'))
+    expect(screen.queryByText(words()['upload.error.generic']!)).toBeNull() // ⛔ nor once it is answered
   })
 
   it('two banks, after a refused file: the question stands again before the next one is chosen', async () => {

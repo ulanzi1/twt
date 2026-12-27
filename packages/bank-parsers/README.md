@@ -53,7 +53,8 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
 - **Two different numbers of one rank are no number.** ⛔ Never "the first one". And the reference column does not overrule a different number right
   after the channel word (`2026-12-27-686`).
 - **PDF text that wraps is never guessed** (`2026-12-27-689`). The whole file has one side, and only a text that repeats the number of its line's own
-  reference column shows it (`pdf-rows.ts`). Without that, a file with a number off its line goes to a person. ⛔ "The nearest line", "the side on which no
+  reference column shows it (`pdf-rows.ts`). Without that, a file with a number off its line goes to a person. And each wrapped number must be the one in the
+  SAME payment's reference column: one coincidence can "prove" the wrong side. ⛔ "The nearest line", "the side on which no
   number is missing", where a page ends and how lines are spaced each put one member's number on another member's amount.
 - **The thread's limits:** 10 seconds, 256 MB, two at once in a process. V8 does not count byte arrays, so the parent asks for the memory itself
   (`Worker.getHeapStatistics`: Node 22.16 or later; without it nothing is read).

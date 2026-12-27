@@ -181,7 +181,8 @@ per bank" regime described above; those sections stay as history.
 
 - **A wrapped payment number is never guessed.** The note above about page ends and nearness no longer holds. Only a text that repeats the number of its line's own reference column shows on which side a file's wrapped text
   stands; without it, a PDF with a number off its line goes to staff. Three reviews each found a way for the other signs to put a number on another payment.
-- **Cost, on the real samples:** the Axis, Canara, ICICI and Indian Bank PDFs go to staff; their CSV and Excel files are read as before. The PDF with headings drawn as shapes keeps its own rule (`-684`).
+- **And each wrapped number must be that payment's own** (dated lines): a proven side is not enough, since one coincidence can "prove" the wrong one. A narrower form was tried and withdrawn.
+- **Cost, on the real samples:** the Axis, Canara, HDFC, ICICI and Indian Bank PDFs go to staff; their CSV and Excel files are read as before. The PDF with headings drawn as shapes keeps its own rule (`-684`).
 
 ## Ratification (2026-08-01)
 

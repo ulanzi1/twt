@@ -663,7 +663,7 @@ export function createCycleFreezeHandlers(
         phase: result.decision.phase,
         outcome: result.decision.outcome,
         reason_code: result.decision.reasonCode ?? null,
-        // ⭐ Story 6.16a (AC14) — did this vote let the dead member's account go? Present on a vote only (⛔ a route, a return, an escalation).
+        // ⭐ Story 6.16a (AC14) — did this vote write `claim.denied_no_appeal`? (⛔ Not "the account is free": another claim can hold it.) On a vote only.
         ...(result.deniedNoAppeal !== undefined ? { denied_no_appeal: result.deniedNoAppeal } : {}),
         // Story 6.19b (AC9b) — the return's "who must act" mark rides the return's own line (non-PII).
         ...(body.action === 'return_to_district_admin' && body.must_act !== undefined ? { must_act: body.must_act } : {}),

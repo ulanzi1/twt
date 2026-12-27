@@ -455,7 +455,8 @@ export interface TrusteeDecisionResult {
   eventVersion: number | null;
   /** The claim's lifecycle state AFTER the write (routing leaves it unchanged). */
   claimState: string;
-  /** ⭐ Story 6.16a (AC14) — did this refusal let the dead member's account go (it came after the family's one appeal was used)? Set by `voteOnFrozenClaim` only. */
+  /** ⭐ Story 6.16a (AC14) — did this call write `claim.denied_no_appeal` (a refusal after the family's one appeal was used), ending this claim's hold on the dead
+   *  member's account? ⛔ Another open claim of the same death still holds it. Set by `voteOnFrozenClaim` only. */
   deniedNoAppeal?: boolean;
   /** Story 6.15 (AC3) — the resolved R14 clause-version snapshot on a concealment-coded decision (the route
    *  adds it to the non-PII audit-line context); `null`/absent for every non-concealment decision. */
@@ -842,7 +843,8 @@ export async function routeToR9(client: pg.PoolClient, input: RouteToR9Input): P
 
   // ⭐ Story 6.16a (DL19) — ⛔ a claim the panel has already APPROVED: read under the claim lock, before any write.
   if (await hasLiveR9Approval(db, input.pariwarId, input.claimCaseId)) throw new R9AlreadyApprovedError(input.claimCaseId);
-  // ⭐ …and one it REFUSED, won on appeal, goes to a new panel (DL18). ⛔ The final vote's row: `voteOnFrozenClaim` retires that one when it votes.
+  // ⭐ …and one it REFUSED, won on appeal, goes to a new panel (DL18). ⛔ The final vote's old row is ⛔ retired here: a routed claim cannot be voted on, so that row
+  // stays live beside R9's result. The refusal walk picks its row by the event that refused the claim, and a finding supersedes both.
   await retireR9RefusalAfterReversal(db, input.pariwarId, claimRow);
 
   let decision: ClaimStateTrusteeDecisionRow;

@@ -422,7 +422,8 @@ export interface R9FinalizeResult {
   eventVersion: number | null;
   /** True when this reflects a re-finalize of an already-finalized session (idempotent short-circuit). */
   idempotentReplay: boolean;
-  /** ⭐ Story 6.16a (AC14) — did THIS call let the dead member's account go (a refusal after the family's one appeal was used)? `false` on a replay. */
+  /** ⭐ Story 6.16a (AC14) — did THIS call write `claim.denied_no_appeal` (a refusal after the family's one appeal was used), ending this claim's hold on the dead
+   *  member's account? ⛔ Another open claim of the same death still holds it. `false` on a replay. */
   deniedNoAppeal: boolean;
   /** ⭐ Story 6.23b (EA9) — the warning kinds an APPROVED finalize was judged against; ABSENT otherwise (RD15). */
   approvalWarningKinds?: readonly ApprovalWarningKind[];
@@ -872,7 +873,7 @@ export async function cancelR9VotingSession(
  * ⚠ DELIBERATE (checklist family 9) — bypassing the public writer's actor checks is confined to a caller that already passed
  * its OWN human-actor gate in the same transaction (today THREE: the RF6 closure, inside a reversal writer behind its route's
  * appeal key; `undoFinalApproval` (6.22c); {@link retireR9RefusalAfterReversal} (6.16a), which touches only a FINISHED session and holds the claim ROW in place
- * of the `r9:` key — its comment says why). ⭐ Re-examine when a second caller is added, or when `cancelR9VotingSession` gains a check that is ⛔ not about
+ * of the `r9:` key — its comment says why). ⭐ Re-examine when another caller is added, or when `cancelR9VotingSession` gains a check that is ⛔ not about
  * WHO acts (code review round 2, 2026-10-08).
  */
 export async function supersedeR9VotingSession(

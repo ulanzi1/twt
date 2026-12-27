@@ -23,13 +23,16 @@ import {
   finalizeR9Outcome,
   getCycleFreezePending,
   hasLiveRoutedRow,
+  initiateAppeal,
   isCorrectionClaimHeld,
   listClaimsUnderCorrection,
   openR9VotingSession,
+  prepareAppealCiphertext,
   prepareR9VoteCiphertext,
   recordNoCorrectionNeeded,
   recheckCommitCandidate,
   resolveEscalation,
+  reviewAppealStage1,
   routeToR9,
   voteOnFrozenClaim,
 } from '../../../src/claim/index.js';
@@ -369,6 +372,34 @@ describe.skipIf(!hasDatabase)('Story 6.22c — the wait and the way back (live D
       await castApprovals(ctx);
       await finalize(ctx);
       expect(await commit(ctx)).toEqual([ctx.cid]);
+    });
+
+    it('R9-APPROVED, taken back by a finding, REFUSED by the new panel, won on appeal: ⛔ the old approval stops a referral (6.16a, AC19)', async () => {
+      const ctx = await approvable();
+      await route(ctx);
+      await openR9(ctx);
+      await castApprovals(ctx);
+      await finalize(ctx);
+      await foundAndOver(ctx);
+      // The approval row is superseded, so the worklist no longer reads the claim as R9-approved.
+      expect((await getCycleFreezePending(bindScopedDb(ctx.client), ctx.pid)).readyToFreeze.find((r) => r.claimCaseId === ctx.cid)?.r9Approved).toBe(false);
+      await recheck(ctx);
+      await openR9(ctx);
+      for (const voter of PANEL.slice(0, 2)) {
+        await castR9Vote(ctx.client, {
+          claimCaseId: ctx.cid, pariwarId: ctx.pid, vote: 'deny', rationaleCiphertext: prepareR9VoteCiphertext('enc:v1:no'), warningReasonCode: null,
+          actorId: voter, actorDisplay: 'Panelist', actor: 'trustee',
+        });
+      }
+      expect((await finalize(ctx)).claimState).toBe('denied');
+      await initiateAppeal(ctx.client, { claimCaseId: ctx.cid, pariwarId: ctx.pid, initiatedByActor: randomUUID(), initiatedOnBehalf: false, actor: 'member' });
+      const won = await reviewAppealStage1(ctx.client, {
+        claimCaseId: ctx.cid, pariwarId: ctx.pid, decision: 'reversed', dispositionCategory: 'procedural_correction', rationaleCiphertext: prepareAppealCiphertext('enc:v1:r'),
+        reviewerActorId: randomUUID(), reviewerDisplay: 'A reviewer', actor: 'operator',
+      });
+      expect(won.claimState).toBe('reversed');
+      await route(ctx); // ⛔ `R9AlreadyApprovedError`
+      expect(await liveRows(ctx)).toContain('routing');
     });
 
     it('voted, THEN routed, THEN R9-approved (both rows live): both are superseded, and it can be approved again', async () => {

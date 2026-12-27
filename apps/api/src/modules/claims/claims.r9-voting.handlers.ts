@@ -620,7 +620,7 @@ export function createR9VotingHandlers(deps: AppDeps) {
         approve_count: s.approveCount,
         deny_count: s.denyCount,
         idempotent_replay: result.idempotentReplay,
-        // ⭐ Story 6.16a (AC14) — did THIS call let the dead member's account go?
+        // ⭐ Story 6.16a (AC14) — did THIS call write `claim.denied_no_appeal`? (⛔ Not "the account is free": another claim can hold it.)
         denied_no_appeal: result.deniedNoAppeal,
         // ⭐ Story 6.23b (EA9; RD15) — an APPROVED finalize's warning kinds (OMITTED otherwise, and on a replay).
         ...(result.approvalWarningKinds !== undefined ? { approval_warning_kinds: [...result.approvalWarningKinds] } : {}),

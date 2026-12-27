@@ -889,6 +889,7 @@ export function createAppealHandlers(deps: AppDeps) {
         }
 
         const live = await isAppealFlowLive(tx, ctx.pariwarId);
+        const ownVote = panel.votes.find((v) => v.voterActorId === ctx.actorId);
         const tookPart = claim.isOriginalDecider(await claim.getOriginalDeciderActorIds(tx.tx, ctx.pariwarId, claimCaseId), ctx.actorId);
         const work = claim.appealWork({
           claimState: claimRow.currentState,
@@ -925,7 +926,8 @@ export function createAppealHandlers(deps: AppDeps) {
             barred_from_review: work.barredFromReview,
             on_panel: work.onPanel,
             has_voted: work.hasVoted,
-            own_vote: panel.votes.find((v) => v.voterActorId === ctx.actorId)?.vote ?? null,
+            own_vote: ownVote?.vote ?? null,
+            own_vote_id: ownVote?.voteId ?? null,
             // DL13 — while appeals are switched off every decision answers 503, so nothing is offered.
             may_review: live && work.mayReview,
             may_open_panel: live && work.mayOpenPanel,
@@ -986,6 +988,7 @@ export function createAppealHandlers(deps: AppDeps) {
       return {
         part: query.part,
         appeal_flow_live: config.legalReviewStatus === 'cleared',
+        may_read_decisions: viewerKeys.vote,
         items: items.map((c) => {
           const days = c.stage === '1' ? config.slaDays.stage1 : c.stage === '2' ? config.slaDays.stage2 : config.slaDays.stage3;
           return {

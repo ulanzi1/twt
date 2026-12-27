@@ -43,6 +43,7 @@ import { NomineeWorkRoute } from './routes/NomineeWorkRoute.js';
 import { BankStatementsRoute } from './routes/BankStatementsRoute.js';
 import { FraudRegisterRoute } from './modules/fraud-register/index.js';
 import { LapseExceptionsRoute } from './modules/lapse-exceptions/index.js';
+import { ClaimAppealsRoute, validateClaimAppealsSearch } from './routes/ClaimAppealsRoute.js';
 import { IdentityCheckDetailRoute } from './modules/identity-checks/IdentityCheckDetailPage.js';
 import { IdentityChecksRoute } from './modules/identity-checks/IdentityChecksPage.js';
 import { NomineeCorrectionsRoute } from './routes/NomineeCorrectionsRoute.js';
@@ -490,6 +491,13 @@ const fraudRegisterRoute = createRoute({
   component: FraudRegisterRoute,
 });
 
+// Story 6.16a (AC1) — the appeals of refused claims. The server's 403 is the gate.
+const claimAppealsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/p/$pariwarId/claim-appeals',
+  component: ClaimAppealsRoute,
+  validateSearch: validateClaimAppealsSearch,
+});
 // Story 6.39c (AC10) — the trustees' cases about lapsed memberships. The server's 403 is the gate.
 const lapseExceptionsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -652,6 +660,7 @@ const routeTree = rootRoute.addChildren([
   nomineeWorkRoute,
   fraudRegisterRoute,
   lapseExceptionsRoute,
+  claimAppealsRoute,
   identityChecksRoute,
   identityCheckDetailRoute,
   nomineeCorrectionsRoute,

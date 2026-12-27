@@ -451,6 +451,8 @@ export const AppealCaseViewer = z
     on_panel: z.boolean(),
     has_voted: z.boolean(),
     own_vote: AppealPanelVote.nullable(),
+    /** The id of that saved vote: a vote changed to the same choice is a NEW one, and starts an empty form (AC8). */
+    own_vote_id: z.string().uuid().nullable(),
     may_review: z.boolean(),
     may_open_panel: z.boolean(),
     may_vote: z.boolean(),
@@ -597,6 +599,8 @@ export const AppealCasesResponse = z
   .object({
     part: z.enum(['for_you', 'others']),
     appeal_flow_live: z.boolean(),
+    /** The reader may use "decisions by one person" (DL7). The page asks for the names only then: asking without the key writes a denial line. */
+    may_read_decisions: z.boolean(),
     items: z.array(AppealCaseListItem),
     /** Set exactly when there is at least one more. */
     next_cursor: z.string().nullable(),

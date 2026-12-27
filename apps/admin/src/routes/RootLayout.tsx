@@ -7,6 +7,7 @@
 import { fraudInvestigationEn } from '../modules/claim-verification/i18n-en.js';
 import { nomineeFindingEn } from '../modules/nominee-finding/i18n-en.js';
 import { fraudRegisterEn } from '../modules/fraud-register/i18n-en.js';
+import { appealEn } from '../modules/claim-appeal/i18n-en.js';
 import { lapseExceptionsEn } from '../modules/lapse-exceptions/i18n-en.js';
 import { identityCheckEn } from '../modules/identity-checks/i18n-en.js';
 import { Link, Outlet, useNavigate, useParams, useRouter } from '@tanstack/react-router';
@@ -152,6 +153,12 @@ function TopBar(): ReactElement {
           {pariwarId && (
             <Link to="/p/$pariwarId/lapse-exceptions" params={{ pariwarId }} className="text-sm underline" data-testid="nav-lapse-exceptions">
               {lapseExceptionsEn.nav}
+            </Link>
+          )}
+          {/* Story 6.16a (AC1; DL1) — the appeals of refused claims. UNGATED inside a Pariwar context, as above: the page says who can open it. */}
+          {pariwarId && (
+            <Link to="/p/$pariwarId/claim-appeals" params={{ pariwarId }} className="text-sm underline" data-testid="nav-claim-appeals">
+              {appealEn.nav}
             </Link>
           )}
           {/* Story 3.13 (DL13) — the identity-check queue (FR-2's trustee-action queue): every member whose typed-in identity

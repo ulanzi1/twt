@@ -69,6 +69,11 @@ describe('trusteeCrossLink — every category maps to its live route (AC7)', () 
     );
   });
 
+  it('Story 6.16a (DL12) — an appeal row opens the appeal page ON that claim; without a claim it goes nowhere', () => {
+    expect(trusteeCrossLink(PARIWAR, { cross_link_kind: 'claim_appeal', claim_case_id: CLAIM })).toEqual({ kind: 'claim_appeal', label: 'Claim appeals', href: `/p/${PARIWAR}/claim-appeals?claim=${CLAIM}` });
+    expect(trusteeCrossLink(PARIWAR, { cross_link_kind: 'claim_appeal', claim_case_id: null }).href).toBeNull();
+  });
+
   it('returns href: null (never a throw, never a path with an empty segment) for a claim-less claim link', () => {
     const link = trusteeCrossLink(PARIWAR, { cross_link_kind: 'claim_verify', claim_case_id: null });
     expect(link.href).toBeNull();

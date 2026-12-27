@@ -1,6 +1,7 @@
-// Claim-denial appeal admin module (Story 6.16) — barrel.
+// The appeal page (Story 6.16; rebuilt by Story 6.16a) — barrel.
 
-export { AppealPage, type AppealPageProps } from './AppealPage.js';
-export { AppealStageControls, type AppealStageControlsProps } from './AppealStageControls.js';
+export { AppealPage, CLAIM_NUMBER, type AppealPageProps } from './AppealPage.js';
 export { AppealAuditLookup, type AppealAuditLookupProps } from './AppealAuditLookup.js';
+export { CancelPanelForm, CloseVoteForm, FinalForm, OpenPanelForm, ReviewForm, VoteForm } from './AppealForms.js';
 export { appealEn } from './i18n-en.js';
+export { appealErrorWords, refusalReasonWords } from './words.js';

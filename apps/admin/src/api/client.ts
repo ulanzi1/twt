@@ -93,6 +93,9 @@ import {
   AppealPanelVoteResponse,
   AppealPanelFinalizeResponse,
   AppealDecisionsByReviewerResponse,
+  AppealCasesResponse,
+  AppealEligiblePanelResponse,
+  AppealReviewersResponse,
   type AdminAppealCaseResponse as AppealCase,
   type AppealDecisionResponse as AppealDecision,
   type AppealPanelSessionResponse as AppealPanelSession,
@@ -2833,7 +2836,22 @@ export function getR9VotesByTrustee(
 const appealBase = (pariwarId: string, claimCaseId: string): string =>
   `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/claims/${encodeURIComponent(claimCaseId)}/appeal`;
 
-/** GET the per-claim admin appeal case model (state + journey + panel + tally + current-stage SLA). */
+// ⭐ Story 6.16a — the two lists (names nobody, not audited), and people by name.
+/** GET one page of the open appeals waiting for this person, or for somebody else. */
+export function getAppealCases(pariwarId: string, part: 'for_you' | 'others', cursor: string | null) {
+  const qs = new URLSearchParams({ part, ...(cursor !== null ? { cursor } : {}) });
+  return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/claims/appeal/cases?${qs.toString()}`, AppealCasesResponse);
+}
+/** GET who may sit on this claim's panel. */
+export function getAppealEligiblePanel(pariwarId: string, claimCaseId: string) {
+  return apiFetch(`${appealBase(pariwarId, claimCaseId)}/stage2/eligible`, AppealEligiblePanelResponse);
+}
+/** GET the people who have decided a step of an appeal here. */
+export function getAppealReviewers(pariwarId: string) {
+  return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/claims/appeal/reviewers`, AppealReviewersResponse);
+}
+
+/** GET the per-claim admin appeal case model (why it was refused, the steps so far, the panel, what this reader may do). Audited. */
 export function getAppealCase(pariwarId: string, claimCaseId: string): Promise<AppealCase> {
   return apiFetch(appealBase(pariwarId, claimCaseId), AdminAppealCaseResponse);
 }
@@ -2858,7 +2876,7 @@ export function finalizeAppealPanel(pariwarId: string, claimCaseId: string, body
   return apiFetch(`${appealBase(pariwarId, claimCaseId)}/stage2/finalize`, AppealPanelFinalizeResponse, { method: 'POST', body: JSON.stringify(body) });
 }
 
-/** POST cancel/correct a Stage-2 panel (reason-code + rationale required). */
+/** POST cancel a Stage-2 panel (one of three reasons — Story 6.16a DL8). */
 export function cancelAppealPanel(pariwarId: string, claimCaseId: string, body: AppealCancelPayload): Promise<AppealPanelSession> {
   return apiFetch(`${appealBase(pariwarId, claimCaseId)}/stage2/cancel`, AppealPanelSessionResponse, { method: 'POST', body: JSON.stringify(body) });
 }

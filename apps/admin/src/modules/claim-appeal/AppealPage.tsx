@@ -1,112 +1,197 @@
-// Claim-denial appeal admin page — Story 6.16 (Task 8). The container that wires the hooks to the pure
-// <AppealStageControls> + <AppealAuditLookup>. `pariwarId` is a prop (from the route) so the page is testable
-// without a router. NO client-side grant gate — the appeal keys are per-Pariwar/district grants, so the REAL
-// boundary is the server's requirePermissionHook (+ step-up on finalize/stage3, + the D-G legal-review gate);
-// a non-holder or a pending-review Pariwar sees the API 403/503 surfaced here.
+// Story 6.16a (AC1–AC4, AC11, AC12; Task 7) — the appeal page: the appeals waiting for this person, the ones waiting for somebody else, the ONE that is open, and the
+// decisions one person has made. Story 6.16 built a page here that no address ever opened. The address and the search parameter are the route's
+// (`routes/ClaimAppealsRoute.tsx`); everything below takes them as props.
+// The menu link is shown inside a Pariwar to everybody (the session carries national grants only); the server's 403 is the gate, and the page says so in words.
+// ⛔ The lists name nobody and give no reason: opening an appeal shows those, and is recorded.
 
+import type { AppealCaseListItem } from '@twt/contracts';
 import type { ReactElement } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { ApiError, errorMessage } from '../../api/client.js';
-import {
-  useAppealCase,
-  useAppealDecisionsByReviewer,
-  useCancelAppealPanel,
-  useCastAppealVote,
-  useDecideAppealStage3,
-  useFinalizeAppealPanel,
-  useOpenAppealPanel,
-  useReviewAppealStage1,
-} from '../../api/hooks.js';
-import { AppealAuditLookup } from './AppealAuditLookup.js';
-import { AppealStageControls } from './AppealStageControls.js';
+import { ApiError } from '../../api/client.js';
+import { useAppealCases } from '../../api/hooks.js';
+import { AppealAudit } from './AppealAuditLookup.js';
+import { AppealCase, StepSince } from './AppealCase.js';
 import { appealEn as t } from './i18n-en.js';
+import { appealErrorWords, stepWords } from './words.js';
+
+export const CLAIM_NUMBER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface AppealPageProps {
-  pariwarId: string;
+  readonly pariwarId: string;
+  /** The open appeal's claim (the address's `?claim=`), or `null`. */
+  readonly claimCaseId: string | null;
+  readonly onOpenClaim: (claimCaseId: string | null) => void;
 }
 
-export function AppealPage({ pariwarId }: AppealPageProps): ReactElement {
-  const [claimInput, setClaimInput] = useState('');
-  const [claimId, setClaimId] = useState<string | null>(null);
-  const cse = useAppealCase(pariwarId, claimId);
+export function AppealPage({ pariwarId, claimCaseId, onOpenClaim }: AppealPageProps): ReactElement {
+  const mine = useAppealCases(pariwarId, 'for_you');
+  const others = useAppealCases(pariwarId, 'others');
+  const [notice, setNotice] = useState('');
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // The control that opened the case (by test id): Close gives focus back to it.
+  const returnFocusTo = useRef<string | null>(null);
 
-  const [reviewerQuery, setReviewerQuery] = useState<string | null>(null);
-  const [stageQuery, setStageQuery] = useState<'1' | '2' | '3' | undefined>(undefined);
-  const audit = useAppealDecisionsByReviewer(pariwarId, reviewerQuery, stageQuery ? { stage: stageQuery } : undefined);
+  const wasOpen = useRef(claimCaseId);
+  useEffect(() => {
+    if (wasOpen.current !== null && claimCaseId === null) {
+      const control = returnFocusTo.current === null ? null : document.querySelector<HTMLElement>(`[data-testid="${returnFocusTo.current}"]`);
+      (control ?? headingRef.current)?.focus();
+      returnFocusTo.current = null;
+    }
+    wasOpen.current = claimCaseId;
+  }, [claimCaseId]);
 
-  const cid = claimId ?? '';
-  const stage1 = useReviewAppealStage1(pariwarId, cid);
-  const openPanel = useOpenAppealPanel(pariwarId, cid);
-  const vote = useCastAppealVote(pariwarId, cid);
-  const finalize = useFinalizeAppealPanel(pariwarId, cid);
-  const cancel = useCancelAppealPanel(pariwarId, cid);
-  const stage3 = useDecideAppealStage3(pariwarId, cid);
+  const refused = [mine.error, others.error].find((e): e is ApiError => e instanceof ApiError && (e.status === 403 || e.code === 'admin.display_name_missing'));
+  if (refused !== undefined && mine.data === undefined && others.data === undefined) {
+    return (
+      <p role="alert" data-testid="claim-appeals-no-access">
+        {refused.status === 403 ? t.noAccess : appealErrorWords(refused)}
+      </p>
+    );
+  }
 
-  const busy = stage1.isPending || openPanel.isPending || vote.isPending || finalize.isPending || cancel.isPending || stage3.isPending;
-  const actionError =
-    errorMessage(stage1.error) ?? errorMessage(openPanel.error) ?? errorMessage(vote.error) ?? errorMessage(finalize.error) ?? errorMessage(cancel.error) ?? errorMessage(stage3.error);
-  // D-D: the server rejects a conflicted Stage-1 reviewer with the stable `appeal.reviewer_conflict` code
-  // (409); check the code, not the message text (a copy edit must not silently break this, 6.16 review).
-  const conflict = stage1.error instanceof ApiError && stage1.error.code === 'appeal.reviewer_conflict';
+  const open = (claim: string, testId: string): void => {
+    returnFocusTo.current = testId;
+    setNotice('');
+    onOpenClaim(claim);
+  };
+  const first = mine.data?.pages[0] ?? others.data?.pages[0];
 
   return (
-    <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="text-lg font-semibold">{t.page.title}</h1>
-        <p className="text-sm opacity-70">{t.page.intro}</p>
-      </header>
+    <main className="mx-auto flex max-w-4xl flex-col gap-4 p-4">
+      <h1 ref={headingRef} tabIndex={-1} className="text-lg font-semibold">
+        {t.heading}
+      </h1>
+      <p className="text-sm text-slate-600">{t.intro}</p>
+      {first !== undefined && !first.appeal_flow_live ? (
+        <p className="rounded bg-status-warn-bg p-2 text-sm" data-testid="claim-appeals-not-live">
+          {t.notLive}
+        </p>
+      ) : null}
+      {/* Always mounted, so each outcome is announced. */}
+      <p role="status" className="text-sm" data-testid="claim-appeals-notice">
+        {notice}
+      </p>
 
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setClaimId(claimInput.trim() === '' ? null : claimInput.trim());
-        }}
-      >
-        <label className="flex flex-col gap-1 text-sm">
-          <span>{t.page.claimLabel}</span>
-          <input data-testid="claim-input" value={claimInput} onChange={(e) => setClaimInput(e.target.value)} className="rounded border p-1" />
-        </label>
-        <button type="submit" className="rounded bg-brand-primary px-3 py-1 text-sm text-white">{t.page.load}</button>
-      </form>
-
-      {claimId === null ? (
-        <p className="text-sm opacity-60">{t.page.noClaim}</p>
-      ) : cse.isLoading ? (
-        <p role="status">…</p>
-      ) : cse.isError ? (
-        <p role="alert" className="text-status-fail-fg">{errorMessage(cse.error)}</p>
-      ) : cse.data ? (
-        <AppealStageControls
-          claimState={cse.data.claim_state}
-          journey={cse.data.journey}
-          session={cse.data.session}
-          tally={cse.data.tally}
-          sla={cse.data.sla}
-          suspicionAppealLimit={cse.data.suspicion_appeal_limit}
-          conflict={conflict}
-          trusteeDecides={cse.data.trustee_decides}
-          busy={busy}
-          {...(actionError !== undefined ? { error: actionError } : {})}
-          onStage1={(decision, rationale, disposition) => stage1.mutate({ decision, rationale, ...(disposition ? { disposition_category: disposition } : {}) })}
-          onOpenPanel={(panelActorIds) => openPanel.mutate({ panel_actor_ids: panelActorIds })}
-          onVote={(v, rationale) => vote.mutate({ vote: v, rationale })}
-          onFinalize={(rationale, disposition) => finalize.mutate({ rationale, ...(disposition ? { disposition_category: disposition } : {}) })}
-          onCancel={(reasonCode, rationale) => cancel.mutate({ reason_code: reasonCode, rationale })}
-          onStage3={(decision, rationale, disposition) => stage3.mutate({ decision, rationale, ...(disposition ? { disposition_category: disposition } : {}) })}
+      {claimCaseId !== null ? (
+        <AppealCase
+          key={claimCaseId}
+          pariwarId={pariwarId}
+          claimCaseId={claimCaseId}
+          onClose={() => onOpenClaim(null)}
+          onDone={(words) => {
+            // The form that was pressed is about to go: the heading takes focus, ⛔ the page body. The row it was opened from may have moved too.
+            returnFocusTo.current = null;
+            setNotice(words);
+            headingRef.current?.focus();
+          }}
         />
       ) : null}
 
-      <AppealAuditLookup
-        decisions={audit.data?.decisions ?? null}
-        isLoading={audit.isLoading && reviewerQuery !== null}
-        {...(errorMessage(audit.error) !== undefined ? { error: errorMessage(audit.error) } : {})}
-        onLookup={(reviewerActorId, stage) => {
-          setReviewerQuery(reviewerActorId);
-          setStageQuery(stage);
-        }}
-      />
-    </div>
+      <AppealList part="for_you" query={mine} openClaim={claimCaseId} onOpen={open} />
+      <AppealList part="others" query={others} openClaim={claimCaseId} onOpen={open} />
+      <OpenByNumber onOpen={open} />
+      {first?.may_read_decisions === true ? <AppealAudit pariwarId={pariwarId} /> : null}
+    </main>
+  );
+}
+
+function OpenByNumber({ onOpen }: { onOpen: (claim: string, testId: string) => void }): ReactElement {
+  const [value, setValue] = useState('');
+  const [problem, setProblem] = useState(false);
+  return (
+    <form
+      className="flex flex-col gap-1 text-sm"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        const claim = value.trim().toLowerCase();
+        setProblem(!CLAIM_NUMBER.test(claim));
+        if (CLAIM_NUMBER.test(claim)) onOpen(claim, 'claim-appeals-number');
+      }}
+    >
+      <label className="flex flex-col gap-1">
+        {t.byNumber.label}
+        <input
+          className="rounded border p-1 font-mono"
+          data-testid="claim-appeals-number"
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setProblem(false);
+          }}
+        />
+      </label>
+      {problem ? (
+        <p role="alert" className="text-status-fail-fg" data-testid="claim-appeals-number-problem">
+          {t.byNumber.invalid}
+        </p>
+      ) : null}
+      <button type="submit" className="self-start rounded border px-3 py-1">
+        {t.byNumber.open}
+      </button>
+    </form>
+  );
+}
+
+function AppealList({ part, query, openClaim, onOpen }: { part: 'for_you' | 'others'; query: ReturnType<typeof useAppealCases>; openClaim: string | null; onOpen: (claim: string, testId: string) => void }): ReactElement {
+  const rows: AppealCaseListItem[] = (query.data?.pages ?? []).flatMap((p) => p.items);
+  const id = `appeals-${part}`;
+  return (
+    <section aria-labelledby={`${id}-heading`} data-testid={id}>
+      <h2 id={`${id}-heading`} className="text-base font-semibold">
+        {t.list[part].heading}
+      </h2>
+      {query.data === undefined ? (
+        query.isError ? (
+          <p role="alert" data-testid={`${id}-load-error`}>
+            {t.list.loadError}
+          </p>
+        ) : (
+          <p role="status">{t.list.loading}</p>
+        )
+      ) : rows.length === 0 && !query.hasNextPage ? (
+        <p className="text-sm opacity-70" data-testid={`${id}-empty`}>
+          {t.list[part].empty}
+        </p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-2">
+          {rows.map((r) => {
+            const testId = `${id}-open-${r.claim_case_id}`;
+            return (
+              <li key={r.claim_case_id} className="rounded border p-3 text-sm" data-testid={`${id}-row-${r.claim_case_id}`}>
+                <p className="font-medium">{stepWords(r.next_step, r.panel)}</p>
+                <p className="text-xs opacity-70">
+                  {t.list.claim}: <code className="font-mono">{r.claim_case_id}</code>
+                </p>
+                <StepSince at={r.stage_entered_at} late={r.late} slaDays={r.sla_days} testId={`${id}-since-${r.claim_case_id}`} />
+                <button type="button" className="mt-2 rounded border px-3 py-1 text-sm disabled:opacity-50" data-testid={testId} disabled={openClaim === r.claim_case_id} onClick={() => onOpen(r.claim_case_id, testId)}>
+                  {t.list.open}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {query.isRefetchError && !query.isFetchNextPageError ? (
+        <p role="alert" className="text-xs text-status-fail-fg" data-testid={`${id}-refresh-error`}>
+          {t.list.refreshFailed}{' '}
+          <button type="button" className="underline" onClick={() => void query.refetch()}>
+            {t.list.retry}
+          </button>
+        </p>
+      ) : null}
+      {query.isFetchNextPageError ? (
+        <p role="alert" className="text-xs text-status-fail-fg">
+          {t.list.moreError}
+        </p>
+      ) : null}
+      {query.hasNextPage ? (
+        <button type="button" className="mt-2 text-sm underline" data-testid={`${id}-more`} disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+          {query.isFetchingNextPage ? t.list.loadingMore : t.list.more}
+        </button>
+      ) : null}
+    </section>
   );
 }

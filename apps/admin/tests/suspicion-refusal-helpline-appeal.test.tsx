@@ -11,7 +11,6 @@ import { t } from '@twt/i18n';
 import * as api from '../src/api/client.js';
 import { createQueryClient } from '../src/api/hooks.js';
 import { ApiError } from '../src/api/client.js';
-import { AppealStageControls } from '../src/modules/claim-appeal/index.js';
 import { HelplineAppeal } from '../src/modules/helpline-claims/HelplineAppeal.js';
 import { verifierConsoleEn } from '../src/modules/claim-verification/i18n-en.js';
 import { resolveEn } from '../src/modules/helpline-claims/i18n-en.js';
@@ -238,17 +237,8 @@ describe('<HelplineAppeal>', () => {
   });
 });
 
-describe('<AppealStageControls> — Story 6.24a, the 90-day date on a `-239` refusal', () => {
-  const base = { journey: null, session: null, tally: null, sla: null } as const;
-  it('shows "until" while the limit runs and "ended on" once it passed; ⛔ nothing for another reason (null)', () => {
-    const { rerender } = render(<AppealStageControls claimState="denied" {...base} suspicionAppealLimit={{ appeal_until: '2026-12-30', passed: false }} />);
-    expect(screen.getByTestId('suspicion-appeal-limit')).toHaveTextContent('Can be appealed until 2026-12-30.');
-    rerender(<AppealStageControls claimState="denied" {...base} suspicionAppealLimit={{ appeal_until: '2026-09-01', passed: true }} />);
-    expect(screen.getByTestId('suspicion-appeal-limit')).toHaveTextContent('The time to appeal ended on 2026-09-01.');
-    rerender(<AppealStageControls claimState="denied" {...base} suspicionAppealLimit={null} />);
-    expect(screen.queryByTestId('suspicion-appeal-limit')).not.toBeInTheDocument();
-  });
-
+// The 90-day date on the appeal PAGE (Story 6.24a RF14) is `appeal-page.test.tsx`'s since Story 6.16a rebuilt it.
+describe('<HelplineAppeal> — a closed claim’s label', () => {
   it('Story 6.28 (OP10) — a CLOSED claim reads "goes ahead" while its holding claim stands; "later refused; may file again" once it does not', async () => {
     mocked.getHelplineAppealClaims.mockResolvedValue({
       member_id: MEMBER_ID,

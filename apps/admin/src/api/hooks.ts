@@ -1043,6 +1043,8 @@ export const fraudRegisterKey = (pariwarId: string) => ['fraud-register', pariwa
 
 // Story 6.39c — a trustee's case shows names, dates and written reasons, and is audited: the same on-demand class.
 export const lapseCaseKey = (pariwarId: string, claimCaseId: string) => ['lapse-case', pariwarId, claimCaseId] as const;
+// Story 6.16a — an appeal's case shows the dead member's name and staff notes, and is audited: the same on-demand class.
+export const appealCaseKey = (pariwarId: string, claimCaseId: string) => ['appeal-case', pariwarId, claimCaseId] as const;
 
 /**
  * ⭐ Story 6.27b (review S2) — the predicate every BROAD invalidation passes, so it can ⛔ never refetch an on-demand,
@@ -1062,6 +1064,7 @@ const AUDITED_ON_DEMAND_READ_PREFIXES: ReadonlySet<unknown> = new Set([
   nomineeInvestigationKey('', '')[0],
   successionKey('', '')[0],
   lapseCaseKey('', '')[0],
+  appealCaseKey('', '')[0],
 ]);
 export function isNotAnAuditedOnDemandRead(query: Query): boolean {
   return !AUDITED_ON_DEMAND_READ_PREFIXES.has(query.queryKey[0]);
@@ -1598,77 +1601,80 @@ export function useR9VotesByTrustee(pariwarId: string, actorId: string | null, s
 
 // ── Story 6.16 — the internal 3-stage appeal surface hooks. ──
 
-export const appealCaseKey = (pariwarId: string, claimCaseId: string) => ['appeal-case', pariwarId, claimCaseId] as const;
+export const trusteeLiteKey = (pariwarId: string) => ['trustee-lite', pariwarId] as const;
 export const appealDecisionsByReviewerKey = (pariwarId: string, reviewerActorId: string) =>
   ['appeal-decisions-by-reviewer', pariwarId, reviewerActorId] as const;
 
-/** The per-claim admin appeal case model (enabled only when a claim is selected). */
-export function useAppealCase(pariwarId: string, claimCaseId: string | null) {
+// ⭐ Story 6.16a — the appeal page's reads.
+export const appealCasesKey = (pariwarId: string) => ['appeal-cases', pariwarId] as const;
+export const appealEligiblePanelKey = (pariwarId: string, claimCaseId: string) => ['appeal-eligible-panel', pariwarId, claimCaseId] as const;
+export const appealReviewersKey = (pariwarId: string) => ['appeal-reviewers', pariwarId] as const;
+
+/** The open appeals waiting for this person, or for somebody else, a page at a time (a 403 ⇒ the page's own "no access" — never retried). */
+export function useAppealCases(pariwarId: string, part: 'for_you' | 'others') {
+  return useInfiniteQuery({
+    queryKey: [...appealCasesKey(pariwarId), part],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => api.getAppealCases(pariwarId, part, pageParam),
+    getNextPageParam: (last) => last.next_cursor,
+    retry: false,
+  });
+}
+
+/** ONE appeal — an AUDITED read of a name and of staff notes: ⛔ a window-focus or reconnect refetch, ⛔ a retry, ⛔ a kept copy after it is closed. */
+export function useAppealCase(pariwarId: string, claimCaseId: string) {
   return useQuery({
-    queryKey: appealCaseKey(pariwarId, claimCaseId ?? ''),
-    queryFn: () => api.getAppealCase(pariwarId, claimCaseId as string),
-    enabled: claimCaseId !== null && claimCaseId !== '',
+    queryKey: appealCaseKey(pariwarId, claimCaseId),
+    queryFn: () => api.getAppealCase(pariwarId, claimCaseId),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+    gcTime: 0,
   });
 }
 
-/** Refetch the touched case model on BOTH success AND error (a 409 means server state moved). */
-function invalidateAppeal(qc: ReturnType<typeof useQueryClient>, pariwarId: string, claimCaseId: string): void {
-  void qc.invalidateQueries({ queryKey: appealCaseKey(pariwarId, claimCaseId) });
+/** Who may sit on the panel — asked only by somebody the server says may choose one. */
+export function useAppealEligiblePanel(pariwarId: string, claimCaseId: string) {
+  return useQuery({ queryKey: appealEligiblePanelKey(pariwarId, claimCaseId), queryFn: () => api.getAppealEligiblePanel(pariwarId, claimCaseId), retry: false });
 }
 
-export function useReviewAppealStage1(pariwarId: string, claimCaseId: string) {
+/** The people who have decided a step here — asked only by somebody the server says may read the decisions. */
+export function useAppealReviewers(pariwarId: string) {
+  return useQuery({ queryKey: appealReviewersKey(pariwarId), queryFn: () => api.getAppealReviewers(pariwarId), retry: false });
+}
+
+/**
+ * One act on an appeal. The case, both lists, the Trustee worklist and the decisions are read again on a success, on a refusal that says the page is STALE
+ * (409 / 404) and on an UNKNOWN outcome (a 5xx, a dropped request: it may have been saved). ⛔ On a request for a code, a 400, a 403 or a missing display name: they
+ * prove nothing, and each case read is audited (`useDecideLapseException`'s rule).
+ */
+function useAppealAct<Body, Result>(pariwarId: string, claimCaseId: string, act: (pariwarId: string, claimCaseId: string, body: Body) => Promise<Result>) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Parameters<typeof api.reviewAppealStage1>[2]) => api.reviewAppealStage1(pariwarId, claimCaseId, body),
-    onSuccess: () => invalidateAppeal(qc, pariwarId, claimCaseId),
-    onError: () => invalidateAppeal(qc, pariwarId, claimCaseId),
+    mutationFn: (body: Body) => act(pariwarId, claimCaseId, body),
+    onSettled: (_data, error) => {
+      if (error instanceof ApiError) {
+        if (error.code === 'admin.display_name_missing' || !(error.status === 409 || error.status === 404 || error.status >= 500)) return;
+      }
+      for (const queryKey of [
+        appealCaseKey(pariwarId, claimCaseId),
+        appealCasesKey(pariwarId),
+        trusteeLiteKey(pariwarId),
+        appealReviewersKey(pariwarId),
+        ['appeal-decisions-by-reviewer', pariwarId],
+      ]) {
+        void qc.invalidateQueries({ queryKey });
+      }
+    },
   });
 }
 
-export function useOpenAppealPanel(pariwarId: string, claimCaseId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Parameters<typeof api.openAppealPanel>[2]) => api.openAppealPanel(pariwarId, claimCaseId, body),
-    onSuccess: () => invalidateAppeal(qc, pariwarId, claimCaseId),
-    onError: () => invalidateAppeal(qc, pariwarId, claimCaseId),
-  });
-}
-
-export function useCastAppealVote(pariwarId: string, claimCaseId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Parameters<typeof api.castAppealVote>[2]) => api.castAppealVote(pariwarId, claimCaseId, body),
-    onSuccess: () => invalidateAppeal(qc, pariwarId, claimCaseId),
-    onError: () => invalidateAppeal(qc, pariwarId, claimCaseId),
-  });
-}
-
-export function useFinalizeAppealPanel(pariwarId: string, claimCaseId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Parameters<typeof api.finalizeAppealPanel>[2]) => api.finalizeAppealPanel(pariwarId, claimCaseId, body),
-    onSuccess: () => invalidateAppeal(qc, pariwarId, claimCaseId),
-    onError: () => invalidateAppeal(qc, pariwarId, claimCaseId),
-  });
-}
-
-export function useCancelAppealPanel(pariwarId: string, claimCaseId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Parameters<typeof api.cancelAppealPanel>[2]) => api.cancelAppealPanel(pariwarId, claimCaseId, body),
-    onSuccess: () => invalidateAppeal(qc, pariwarId, claimCaseId),
-    onError: () => invalidateAppeal(qc, pariwarId, claimCaseId),
-  });
-}
-
-export function useDecideAppealStage3(pariwarId: string, claimCaseId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Parameters<typeof api.decideAppealStage3>[2]) => api.decideAppealStage3(pariwarId, claimCaseId, body),
-    onSuccess: () => invalidateAppeal(qc, pariwarId, claimCaseId),
-    onError: () => invalidateAppeal(qc, pariwarId, claimCaseId),
-  });
-}
+export const useReviewAppealStage1 = (pariwarId: string, claimCaseId: string) => useAppealAct(pariwarId, claimCaseId, api.reviewAppealStage1);
+export const useOpenAppealPanel = (pariwarId: string, claimCaseId: string) => useAppealAct(pariwarId, claimCaseId, api.openAppealPanel);
+export const useCastAppealVote = (pariwarId: string, claimCaseId: string) => useAppealAct(pariwarId, claimCaseId, api.castAppealVote);
+export const useFinalizeAppealPanel = (pariwarId: string, claimCaseId: string) => useAppealAct(pariwarId, claimCaseId, api.finalizeAppealPanel);
+export const useCancelAppealPanel = (pariwarId: string, claimCaseId: string) => useAppealAct(pariwarId, claimCaseId, api.cancelAppealPanel);
+export const useDecideAppealStage3 = (pariwarId: string, claimCaseId: string) => useAppealAct(pariwarId, claimCaseId, api.decideAppealStage3);
 
 /** The decisions-by-reviewer audit transcript (enabled only when a reviewer id is entered). */
 export function useAppealDecisionsByReviewer(
@@ -2369,7 +2375,7 @@ export function useCloseSurvey(pariwarId: string) {
 /** The aggregated trustee worklist. Read-only; no filters and no pagination — it is an index. */
 export function useTrusteeLite(pariwarId: string) {
   return useQuery({
-    queryKey: ['trustee-lite', pariwarId] as const,
+    queryKey: trusteeLiteKey(pariwarId),
     queryFn: () => api.getTrusteeLite(pariwarId),
   });
 }

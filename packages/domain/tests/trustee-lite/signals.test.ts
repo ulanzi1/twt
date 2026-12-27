@@ -370,6 +370,11 @@ describe('normalizeAppealSignals (6.16) — the DERIVED deadline (AC2)', () => {
     }
   });
 
+  it('Story 6.16a (DL12, F12) — an appeal row opens the appeal page, ⛔ the check page that refuses every Pariwar Admin', () => {
+    const kase = { appealId: 'a', claimCaseId: 'c', deceasedMemberId: 'm', stage: '1' as const, stageEnteredAt: NOW, initiatedAt: NOW, initiatedOnBehalf: false };
+    expect(normalizeAppealSignals([kase], NOW)[0]!.crossLinkKind).toBe('claim_appeal');
+  });
+
   it('honours a per-Pariwar SLA override', () => {
     const entered = new Date('2026-08-01T00:00:00.000Z');
     const [r] = normalizeAppealSignals([appealCase({ stageEnteredAt: entered })], NOW, {

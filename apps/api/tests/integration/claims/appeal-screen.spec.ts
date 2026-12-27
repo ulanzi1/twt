@@ -172,7 +172,8 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page over HTTP (live D
     const before = h.td.auditSink.events.length;
     const page = await cases(pa, w, 'others');
     expect(h.td.auditSink.events.slice(before).filter((e) => e.actorId === pa.userId && e.type !== 'scope.change')).toEqual([]);
-    expect(page).toMatchObject({ part: 'others', appeal_flow_live: true, next_cursor: null });
+    expect(page).toMatchObject({ part: 'others', appeal_flow_live: true, may_read_decisions: true, next_cursor: null });
+    expect((await cases(da, w, 'others')).may_read_decisions).toBe(false);
     expect(page.items).toEqual([{ claim_case_id: w.claimCaseId, stage: '1', next_step: 'review', panel: null, stage_entered_at: expect.any(String), sla_days: 14, late: false }]);
     for (const bad of ['zzz', Buffer.from('2026-02-30 00:00:00+00|' + randomUUID()).toString('base64url')]) {
       expect(errCode(await h.get(pa, casesUrl(w, 'others', `&cursor=${bad}`)))).toBe('appeal.invalid_cursor');

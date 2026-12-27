@@ -7,7 +7,7 @@ Turborepo + pnpm-workspaces monorepo for the **TWT mutual-aid platform**. Substr
 ## Quick start
 
 ```sh
-# 1. Node 20.18.0 LTS (or newer 20.x; .nvmrc pins the floor)
+# 1. Node 22.22.2 (.nvmrc; 22.16 is the least that reads a bank statement: `packages/bank-parsers`)
 nvm use   # picks up .nvmrc
 
 # 2. pnpm 10.30.3 (via corepack — bundled with Node ≥16.13)

@@ -201,3 +201,26 @@ describe('scripts/ci-changes.sh — what the change is compared with', () => {
     expect(run('pull_request', at.text!)).toBe('text_only=false');
   });
 });
+
+describe('one Node everywhere', () => {
+  // Story 7.19 (code review): the reader of bank statements asks a thread how much memory it uses (Node 22.16), and PDF.js wants 22.13. CI ran 22.12 while
+  // the images ran whatever `node:22` was that day: the reader would have ended the server in one of them.
+  const version = read('.nvmrc').trim();
+  const least = [22, 16];
+
+  it('.nvmrc names an exact version that can read a bank statement, and `engines` asks for no less', () => {
+    expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+    const [major, minor] = version.split('.').map(Number) as [number, number];
+    expect(major > least[0]! || (major === least[0] && minor >= least[1]!)).toBe(true);
+    expect((JSON.parse(read('package.json')) as { engines: { node: string } }).engines.node).toBe(`>=${least.join('.')}.0`);
+  });
+
+  it('every workflow and every image uses that version', () => {
+    const files = execFileSync('git', ['ls-files', '.github/workflows', '*Dockerfile'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n');
+    const found = files.flatMap((file) =>
+      [...read(file).matchAll(/node-version: *['"]?([^\s'"]+)|^FROM node:([^\s-]+)/gm)].map((m) => `${file} ${m[1] ?? m[2]}`),
+    );
+    expect(found.length).toBeGreaterThan(40);
+    expect(found.filter((f) => !f.endsWith(` ${version}`))).toEqual([]);
+  });
+});

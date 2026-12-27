@@ -54,7 +54,8 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
   after the channel word (`2026-12-27-686`).
 - **PDF text that wraps** belongs to one side for the whole file. A text that repeats its line's own reference number shows which; else the ends of the
   pages (`pdf-rows.ts`). Signs that disagree: not proved. ⛔ A page's end is not enough by itself (a footer, a page break): every wrapped number must also
-  stand clearly nearer its own payment than the other one, or the file is not read (`2026-12-27-686`). ⛔ Nearness only refuses. "The nearest line" and
+  stand clearly nearer its own payment than the other one, or the file is not read (`2026-12-27-686`); equally near is taken only when the ends of
+  three or more pages show the side, each with its own number (`-687`). ⛔ Nearness only refuses. "The nearest line" and
   "the side on which no number is missing" both put one member's number on another member's amount.
 - **The thread's limits:** 10 seconds, 256 MB, two at once in a process. V8 does not count byte arrays, so the parent asks for the memory itself
   (`Worker.getHeapStatistics`: Node 22.16 or later; without it nothing is read).

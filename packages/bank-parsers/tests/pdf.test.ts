@@ -244,6 +244,32 @@ describe('second code review of 2026-12-27: a number never moves to another paym
     expect(pdfRows(asRead([page])).ok).toBe(true);
   });
 
+  describe('evenly spaced lines: a number stands as near the other payment as its own (ICICI, `2026-12-27-687`)', () => {
+    /** Text ABOVE its date, every line 12 apart, two payments to a page: the second's number sits half way between the two dates. */
+    const even = (at: number, first: string, second: string): Placed[] => [
+      ...head(), over(712, first), ...row(700, `0${at + 1}-12-2026`, '500.00', `${1500 + at * 500}.00`),
+      over(688, second), ...row(676, `0${at + 2}-12-2026`, '500.00', `${2000 + at * 500}.00`),
+    ];
+    const pages = (count: number, first = (i: number) => `UPI/5123456789${String(i * 2 + 11)}/A`): Placed[][] =>
+      Array.from({ length: count }, (_, i) => even(i * 2, first(i), `UPI/5123456789${String(i * 2 + 12)}/B`));
+
+    it('read when the ends of three pages show the side', () => {
+      const rows = pdfRows(asRead(pages(3)));
+      if (!rows.ok) throw new Error(rows.reason);
+      expect(rows.rows.slice(1).map((r) => /\d{12}/.exec(r.cells.join(' '))![0])).toEqual(['512345678911', '512345678912', '512345678913', '512345678914', '512345678915', '512345678916']);
+    });
+
+    it('⛔ not on two pages; ⛔ not when the pages show one and the same number', () => {
+      expect(pdfRows(asRead(pages(2)))).toEqual({ ok: false, reason: 'ambiguous' });
+      expect(pdfRows(asRead(pages(3, () => 'UPI/512345678999/A')))).toEqual({ ok: false, reason: 'ambiguous' });
+    });
+
+    it('⛔ a number nearer the other payment refuses, however many pages show the side', () => {
+      const uneven = pages(3).map((page) => page.map((w) => (w.y === 688 ? { ...w, y: 692 } : w))); // 8 from the first payment, 16 from its own
+      expect(pdfRows(asRead(uneven))).toEqual({ ok: false, reason: 'ambiguous' });
+    });
+  });
+
   it.each<[string, PdfShape]>([
     ['above', { wrap: (t) => ({ lines: [t.slice(0, 14), t.slice(14), 'NOTE'], on: 2 }) }],
     ['below', { wrap: (t) => ({ lines: [t.slice(0, 14), t.slice(14)], on: 0 }) }],

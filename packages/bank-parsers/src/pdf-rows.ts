@@ -10,6 +10,8 @@
 // ⛔ A sign at a page's end is not enough by itself (`2026-12-27-686`): a footer prints an account number there, and a text runs over the page
 // break. So every wrapped number must also stand CLEARLY NEARER the payment it is given to than the other payment beside it, and without a
 // reference column at least one number must have been placed that way. Nearness only REFUSES: it never gives a text to a payment.
+// ⭐ One exception (`2026-12-27-687`): a bank that spaces every line evenly (ICICI) puts a number EQUALLY near both. Then the ends of three or
+// more pages must show the side, each with its own number. ⛔ A number nearer the other payment still refuses.
 
 import { rowsWithoutHeadings } from './pdf-without-headings.js';
 import { cellText, parseDate, parseMoney, type TableRow } from './cells.js';
@@ -188,8 +190,10 @@ const BLOCK_STEP = 3;
 const SAME_LINE = 0.75;
 /** … when no other dated line is this near. ⛔ Never "the nearer of two". */
 const OTHER_LINE = 1.5;
-/** By this much (in letter heights) a wrapped number must be nearer its own payment than the other one, or the file is not read. */
+/** A difference (in letter heights) smaller than this is none: the two distances are equal. */
 const CLEARLY_NEARER = 0.25;
+/** So many pages whose ends show the side, with so many different numbers, stand in for nearness where the distances are equal. */
+const PAGES_THAT_SHOW = 3;
 
 export type PdfRows = { readonly ok: true; readonly rows: readonly TableRow[] } | { readonly ok: false; readonly reason: 'no_headings' | 'ambiguous' | 'balance' | 'dates' };
 
@@ -352,9 +356,11 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   /** Whose text repeats the number of its own reference column (HDFC): the surest sign of the side. */
   const echoes = { above: false, below: false };
   let numberOffItsLine = false;
-  /** Of the wrapped numbers on each side: how many stand clearly nearer their payment than the other one beside them, and whether any does not. */
+  /** Of the wrapped numbers on each side: how many stand clearly nearer their payment than the other one beside them, and whether any stands as
+   * near the other (`equal`), or nearer it (`farther`). */
   const placedBy = { above: 0, below: 0 };
-  const doubtful = { above: false, below: false };
+  const equal = { above: false, below: false };
+  const farther = { above: false, below: false };
   for (const lines of placed) {
     inTime();
     const paymentOf = new Map(lines.filter((l) => l.dated).map((line): [PlacedLine, Payment] => [line, { line, above: [], beside: [], below: [], overPage: [] }]));
@@ -402,7 +408,8 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
         const [first, last] = side === 'above' ? [wrapped[wrapped.length - 1]!, wrapped[0]!] : [wrapped[0]!, wrapped[wrapped.length - 1]!];
         const [near, far] = [Math.abs(payment.line.y - first.y), Math.abs(last.y - other.line.y)];
         if (far - near >= CLEARLY_NEARER * first.h) placedBy[side] += 1;
-        else doubtful[side] = true;
+        else if (near - far >= CLEARLY_NEARER * first.h) farther[side] = true;
+        else equal[side] = true;
       }
       if (above.some((n) => own.has(n))) echoes.above = true;
       if (below.some((n) => own.has(n))) echoes.below = true;
@@ -424,9 +431,15 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
     if (!numberOffItsLine) return null;
     const shown = signs();
     if (shown === 'ambiguous') return 'ambiguous';
-    // A wrapped number that stands as near the other payment: nothing says whose it is. And without a reference column, a footer or a page break
-    // must not have chosen the side by itself.
-    if (doubtful[shown] || (!echoes[shown] && placedBy[shown] === 0)) return 'ambiguous';
+    // ⛔ A wrapped number that stands nearer the other payment: nothing says whose it is.
+    if (farther[shown]) return 'ambiguous';
+    const showing = ends.filter((e) => e.side === shown);
+    const manyPages =
+      new Set(showing.map((e) => e.at.line.page)).size >= PAGES_THAT_SHOW && new Set(showing.flatMap((e) => e.numbers)).size >= PAGES_THAT_SHOW;
+    if (manyPages) return shown;
+    // Otherwise every one must stand clearly nearer its own. And without a reference column, a footer or a page break must not have chosen the side
+    // by itself.
+    if (equal[shown] || (!echoes[shown] && placedBy[shown] === 0)) return 'ambiguous';
     return shown;
   }
 

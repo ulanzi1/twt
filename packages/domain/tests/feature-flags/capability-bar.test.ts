@@ -63,7 +63,7 @@ describe('parseCapabilityBar — LOUD failure (a silently-degrading governance a
   });
 
   it('throws when `count` disagrees with allow.length (the revert-sanity cross-check)', () => {
-    // The bank-allowlist trick: dropping an entry without bumping count, or vice-versa, fails.
+    // The declared count: dropping an entry without bumping count, or vice-versa, fails.
     expectReasons(VALID.replace('count: 1', 'count: 2'), /count \(2\) !== allow\.length \(1\)/);
   });
 

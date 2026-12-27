@@ -15,7 +15,7 @@
 // A value-aligned copy lives in `@twt/contracts` (reconciliation-review.ts) because a contracts SOURCE
 // file MUST NOT import `@twt/domain` (the browser-bundle rule). THIS domain copy is the canonical source
 // of truth + the defense-in-depth enforcement point; the contracts copy produces the 400 at the boundary
-// and drives the `<ReasonCodeDropdown>`. Keep the two in lockstep (the BankCode / verifier precedent).
+// and drives the `<ReasonCodeDropdown>`. Keep the two in lockstep (the verifier precedent).
 //
 // The bounded reason codes are NON-PII machine tokens (safe on the audit context); any free-text rationale
 // is the sensitive field and is NEVER carried in an event payload or audit line.

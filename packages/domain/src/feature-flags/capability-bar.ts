@@ -2,7 +2,7 @@
 //
 // Parses + structurally validates the repo-root `governance_boundary.yaml`: the closed allowlist of
 // behaviours a feature flag is permitted to toggle. LOUD-THROWING throughout, in the
-// `parseFr100Config` / `parseBankAllowlist` style.
+// `parseFr100Config` style.
 //
 // ⚠ WHY LOUD MATTERS MORE HERE THAN USUAL. A governance artifact that silently degrades to "no
 // entries" is worse than one that is absent: every conformance check would then pass VACUOUSLY, and
@@ -204,7 +204,7 @@ export function parseCapabilityBar(raw: string): CapabilityBar {
     reasons.push('`prohibited` must declare at least one root — an empty list makes gate leg (b) vacuous');
   }
 
-  // The revert-sanity cross-check (the bank-allowlist trick): silently dropping an entry, or adding
+  // The revert-sanity cross-check (the declared count): silently dropping an entry, or adding
   // one without bumping `count`, fails here.
   if (typeof doc.count === 'number' && allow.length !== doc.count) {
     reasons.push(`count (${String(doc.count)}) !== allow.length (${String(allow.length)})`);

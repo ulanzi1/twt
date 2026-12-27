@@ -5,7 +5,7 @@ version: 1
 # The closed allowlist of behaviours a feature flag is permitted to toggle, plus
 # the prohibitions that make the governance boundary structurally enforceable.
 # Read by the repo-global `governance-boundary` CI gate (scripts/governance-boundary/).
-# Mirrors fr-100-non-add.yaml + bank-allowlist.yaml (the versioned-config +
+# Mirrors fr-100-non-add.yaml (the versioned-config +
 # conformance-gate precedent).
 #
 # ── WHY THIS FILE EXISTS ─────────────────────────────────────────────────────

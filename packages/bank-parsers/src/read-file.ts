@@ -7,7 +7,7 @@
 import { findHeading, type Columns } from './columns.js';
 import { parseDate, type TableRow } from './cells.js';
 import { decodeStatementText, statementFileKind } from './kind.js';
-import type { BankParseResult } from './normalize.js';
+import type { BankParseResult } from './words.js';
 import { OPEN_FILE_LIMITS, openFile, type OpenFileInput, type OpenedTable } from './open-file.js';
 import { hasReadableText, pdfRows } from './pdf-rows.js';
 import { readTable, type NotProvedReason, type ReadingContext, type TableReading } from './prove.js';

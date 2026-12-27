@@ -118,6 +118,20 @@ describe('the shapes real banks use', () => {
     expect(reading.rejected).toEqual([]);
   });
 
+  it('the cells are kept as they were, a formula included: nothing here works one out', async () => {
+    for (const text of ['=HYPERLINK("http://x")', '+1+1', '@SUM(A1)']) {
+      const reading = await read(changed((r) => (r[2]![1] = text)));
+      if (reading.outcome !== 'read') throw new Error('not read');
+      expect(reading.entries[2]).toMatchObject({ description: text });
+      expect(reading.entries[2]!.raw_row).toContain(text);
+    }
+  });
+
+  it('a latin1 file keeps the payer’s name', async () => {
+    const bytes = Buffer.from(new TextDecoder().decode(changed((r) => (r[0]![1] = 'UPI/CR/512345678901/JOSÉ KUMAR/SBIN'))), 'latin1');
+    expect(await read(new Uint8Array(bytes))).toMatchObject({ outcome: 'read', entries: expect.arrayContaining([expect.objectContaining({ sender_name: 'JOSÉ KUMAR' })]) });
+  });
+
   it('two readings of one file give the same lines and the same ids', async () => {
     const [a, b] = await Promise.all([read(workbook({ S: [CSV_HEADINGS, ...excelRows()] })), read(workbook({ S: [CSV_HEADINGS, ...excelRows()] }))]);
     expect(a).toEqual(b);

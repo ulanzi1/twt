@@ -226,9 +226,9 @@ export * as alert from './alert/index.js';
 // mutates contribution state. Read by Epic 8's <PoolContributorList> surface; the confirmed-only guard is structural.
 export * as contribution from './contribution/index.js';
 // Story 9.2 — the [P0] canonical normalized bank-statement row schema (BankStatementEntry) + the
-// BankCode authority + the money/deterministic-id helpers every bank parser shares. The single shape
-// every `@twt/bank-parsers` parser emits and the Story 9.4 UTR matcher replays. Pure, DB-free, no
-// producer here — the parsers (bank-parsers) fill it; the matcher (9.4) consumes it.
+// money/deterministic-id helpers the reader uses. The single shape
+// `@twt/bank-parsers` reads any bank's statement into and the Story 9.4 UTR matcher replays. Pure, DB-free, no
+// producer here — the reader (bank-parsers) fills it; the matcher (9.4) consumes it.
 export * as bankStatement from './bank-statement/index.js';
 // Story 9.3 — the FIRST `reconciliation.*` event vocabulary (Decision D6): the statement-upload
 // heartbeat/provenance event + the "padh lenge" manual-transcription-request fallback event. A NEW

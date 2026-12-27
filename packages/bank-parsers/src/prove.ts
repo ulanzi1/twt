@@ -10,7 +10,7 @@ import { bankStatement } from '@twt/domain';
 
 import { cellText, daysBetween, parseBalance, parseDate, parseMoney, type Money, type ParsedDate, type TableRow } from './cells.js';
 import { columnsOfRow, findHeading, type Columns } from './columns.js';
-import { deriveEntryType, extractSenderName, extractVpa, type BankParseResult, type RejectedRow } from './normalize.js';
+import { deriveEntryType, extractSenderName, extractVpa, type BankParseResult, type RejectedRow } from './words.js';
 import { findPaymentNumber, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
 
 type BankStatementEntry = bankStatement.BankStatementEntry;

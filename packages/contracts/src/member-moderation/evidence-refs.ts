@@ -12,7 +12,7 @@
 // a VALUE-ALIGNED copy that produces the 400 at the transport boundary and drives the admin
 // control, and the two are held in lockstep by a TEST-ONLY drift guard
 // (`packages/contracts/tests/member-moderation-evidence-refs.test.ts`). That is the shape already
-// used for the reconciliation review reason codes and the BankCode / verifier pair — reused
+// used for the reconciliation review reason codes and the verifier pair — reused
 // verbatim rather than inventing a third arrangement.
 //
 // ⚠ A TEST-only cross-package import is safe (it never reaches a bundle); a SOURCE one is not.

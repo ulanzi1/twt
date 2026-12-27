@@ -279,7 +279,7 @@ describe('leg (a) — registry ≡ allowlist conformance', () => {
 
   it('⚠ REVERT-SANITY: a `count` that disagrees with the entry total fails', () => {
     // Silently dropping an entry (or adding one without bumping count) is exactly what the
-    // bank-allowlist count trick exists to catch.
+    // declared count exists to catch.
     const r = checkRegistryConformance(['a', 'b'], ['a', 'b'], 3);
     expect(r.countMismatch).toEqual({ declared: 3, actual: 2 });
     expect(conformanceIsClean(r)).toBe(false);

@@ -107,7 +107,7 @@ describe('reconciliation upload-transport contract (Story 9.3)', () => {
 
   it('LOCKSTEP: the contracts BankStatementFallbackReason matches the domain ReconciliationFallbackReason', () => {
     // Contracts cannot import @twt/domain at SOURCE (the bundle boundary), so the enum is re-declared and
-    // kept in lockstep by THIS test-only cross-import (the BankCode precedent, [[project_contracts_domain_bundle_boundary]]).
+    // kept in lockstep by THIS test-only cross-import ([[project_contracts_domain_bundle_boundary]]).
     expect([...BankStatementFallbackReason.options].sort()).toEqual(
       [...reconciliation.ReconciliationFallbackReason.options].sort(),
     );

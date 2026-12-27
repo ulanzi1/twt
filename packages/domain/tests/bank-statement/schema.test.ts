@@ -4,18 +4,35 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  BankCode,
-  BANK_CODES,
+  StatementBankName,
   BankStatementEntry,
   BankAmountParseError,
   parseInrToPaise,
+  parseSignedInr,
   deriveBankStatementEntryId,
   type BankStatementEntry as BankStatementEntryT,
 } from '../../src/bank-statement/index.js';
 
-describe('BankCode authority', () => {
-  it('ships exactly the 5 v1 codes', () => {
-    expect(BANK_CODES).toEqual(['sbi', 'pnb', 'bob', 'boi', 'cooperative']);
+describe('the bank is a name (Story 7.19, AC7)', () => {
+  it('any bank, and the five old codes; 1 to 100 characters', () => {
+    for (const name of ['Uttar Bihar Gramin Bank', 'sbi', 'cooperative', 'x'.repeat(100)]) expect(StatementBankName.parse(name)).toBe(name);
+    for (const name of ['', 'x'.repeat(101)]) expect(() => StatementBankName.parse(name)).toThrow();
+  });
+});
+
+describe('parseSignedInr — the sign is kept (Story 7.19, F4)', () => {
+  it.each([
+    ['1,000.50', 100_050, null], ['₹ 1,00,000', 10_000_000, null], ['INR 99,999.99', 9_999_999, null], ['Rs. 500.00', 50_000, null], ['.50', 50, null],
+    ['-1,500.00', -150_000, null], ['−5.00', -500, null], ['5.00-', -500, null], ['(1,500.00)', -150_000, null], ['0.00', 0, null], ['-0.00', 0, null],
+    ['1234.500 CR', 123_450, 'cr'], ['500.00Dr', 50_000, 'dr'], ['500.00 (Dr)', 50_000, 'dr'], ['1,000 Cr.', 100_000, 'cr'],
+  ])('%s', (raw, paise, marker) => {
+    expect(parseSignedInr(raw)).toEqual({ paise, marker });
+  });
+  it.each(['', '-', 'abc', '1.234', '12/01/2026', '1.2.3', '(5.00', '5.00)', '5 00.0.0', '99999999999999.00', '1234 5678 CR x'])('⛔ %j is no amount', (raw) => {
+    expect(parseSignedInr(raw)).toBeNull();
+  });
+  it('never a float: every paise value comes back exactly', () => {
+    for (let paise = 1; paise < 100_000; paise += 37) expect(parseSignedInr((paise / 100).toFixed(2))!.paise).toBe(paise);
   });
 });
 
@@ -144,9 +161,5 @@ describe('BankStatementEntry — .strict() canonical shape', () => {
 
   it('rejects an unknown key (.strict())', () => {
     expect(() => BankStatementEntry.parse({ ...valid, surprise: 1 })).toThrow();
-  });
-
-  it('rejects an out-of-set bank_code', () => {
-    expect(() => BankCode.parse('hdfc')).toThrow();
   });
 });

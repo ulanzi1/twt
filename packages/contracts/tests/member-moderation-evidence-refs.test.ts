@@ -9,7 +9,7 @@
 // _refs_valid` CHECK accepts while the domain no longer would.
 //
 // ⇒ this TEST holds them in lockstep. A test-only cross-package import is safe (it never reaches a
-// bundle); a source one is not. This is the `review-reason-codes.ts:15-19` / BankCode precedent.
+// bundle); a source one is not. This is the `review-reason-codes.ts:15-19` precedent.
 
 import { member as memberDomain } from '@twt/domain';
 import { describe, expect, it } from 'vitest';

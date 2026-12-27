@@ -2,10 +2,10 @@
 //
 // THE [P0] shape of the reconciliation engine. Architecture §Deferred Decisions
 // L177-179: "if the normalized schema is wrong, the matcher is wrong." Every bank
-// parser (`packages/bank-parsers/bihar/<bank>/parse.ts`) emits `BankStatementEntry[]`,
+// statement, from any bank, is read into `BankStatementEntry[]` (`packages/bank-parsers`),
 // and the Story 9.4 UTR matcher consumes ONLY this shape — one canonical record
 // regardless of source bank. This module is the single authority for that shape +
-// the `BankCode` enum + the money/id derivation helpers the parsers share.
+// the money/id derivation helpers the reader uses.
 //
 // ── D4 field reconciliation (ratified in ADR-0032) ────────────────────────────
 // Three schema statements existed and are unioned here (see the ADR for the full
@@ -23,7 +23,7 @@
 //
 // ── Determinism (golden-file identity) ────────────────────────────────────────
 // The parser must be a pure function whose output is byte-identical on every re-parse
-// (that is what the 250 golden files assert, and what makes a re-parse auditable). So
+// (the matcher reads the stored file again and must get the same ids; it also makes a re-parse auditable). So
 // `entry_id` is NOT random/DB-defaulted — it is a UUIDv5 derived from the entry's
 // identifying content via `deriveBankStatementEntryId` (mirrors pool-spawn's
 // `derivePoolId`). NEVER introduce `Date.now()`/`randomUUID()` into a parser.
@@ -32,40 +32,13 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { bankStatementEntryId, type BankStatementEntryId } from '../ids/index.js';
 
-// ── Bank-code authority (AC1) ─────────────────────────────────────────────────
-// The single bank-code authority the schema AND the `@twt/bank-parsers` registry
-// share (Task 1: "no type-shadowing"). v1 ships exactly 5 codes; the closed set is
-// enforced at the transport by the registry lookup + `bank-allowlist.yaml`
-// (`registry banks ⊆ allowlist`, exactly-5). Adding a 6th code here is one half of a
-// trustee-attested admission (the other halves: a parser, 50 golden files, an
-// allowlist bump — see the bank-parsers README).
+// ── The bank (Story 7.19, AC7) ────────────────────────────────────────────────
 
 /**
- * The v1 bank-code enum — SBI, PNB, Bank of Baroda, Bank of India, and the named
- * Bihar cooperative. This is the code authority; the allowlist governs which
- * `(pariwar_id, bank_code)` PAIRS are admitted at runtime (v1: all 5 for `bihar`).
- */
-export const BankCode = z.enum(['sbi', 'pnb', 'bob', 'boi', 'cooperative']);
-export type BankCode = z.output<typeof BankCode>;
-
-/**
- * The bank a statement is for: its NAME, as staff recorded it on the claim (Story 7.19, AC7; any bank in India, `2026-12-26-666`). The five
- * codes above are old values of it, and stay valid.
+ * The bank a statement is for: its NAME, as staff recorded it on the claim (Story 7.19, AC7; any bank in India, `2026-12-26-666`). Until 7.19
+ * it was one of five codes (`sbi`, `pnb`, `bob`, `boi`, `cooperative`): old values of the same field, which stay valid.
  */
 export const StatementBankName = z.string().min(1).max(100);
-
-/** The 5 v1 codes as a readonly tuple (read the set, never a hardcoded literal). */
-export const BANK_CODES = BankCode.options;
-
-/**
- * The runtime-permitted bank type. In v1 the permitted set === the full `BankCode`
- * enum (all 5 admitted for `bihar`); the AUTHORITY for which `(pariwar_id, bank_code)`
- * pairs are actually admitted is `bank-allowlist.yaml` (read by `@twt/bank-parsers`,
- * which owns the allowlist — the dependency direction is bank-parsers → domain, so the
- * pair-level allowlist cannot live here). This alias exists so downstream code names
- * "a permitted bank" intentionally rather than reaching for `BankCode` directly.
- */
-export type PermittedBank = BankCode;
 
 // ── Entry-type derivation (AC3) ───────────────────────────────────────────────
 
@@ -219,7 +192,7 @@ export class BankAmountParseError extends Error {
 /**
  * PINNED namespace UUID for deterministic `entry_id` derivation. Part of the parser's
  * REPLAY IDENTITY — NEVER change it (a change would make every re-parse mint different
- * ids and break all 250 golden files). Arbitrary but permanent (mirrors
+ * ids). Arbitrary but permanent (mirrors
  * `POOL_ID_NAMESPACE_UUID`).
  */
 export const BANK_STATEMENT_ENTRY_ID_NAMESPACE_UUID = 'a1f4c8d2-9b3e-4c7a-8d61-2e5f0a9b4c37';

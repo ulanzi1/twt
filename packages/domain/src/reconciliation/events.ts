@@ -44,7 +44,7 @@ export type ReconciliationActorRole = z.output<typeof ReconciliationActorRole>;
 
 /** Why an upload took the human-fallback path (Decision D1 routing). Value-aligned with the contracts
  *  `BankStatementFallbackReason` (contracts cannot import domain — the browser-bundle rule — so the enum
- *  is re-declared there and kept in lockstep by the contracts reconciliation test, the BankCode precedent). */
+ *  is re-declared there and kept in lockstep by the contracts reconciliation test). */
 export const ReconciliationFallbackReason = z.enum(['unsupported_file', 'unknown_bank', 'parse_failed']);
 export type ReconciliationFallbackReason = z.output<typeof ReconciliationFallbackReason>;
 

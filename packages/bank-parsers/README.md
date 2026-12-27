@@ -1,96 +1,60 @@
 # `@twt/bank-parsers`
 
-The **pure bank-statement parse engine** for the reconciliation pipeline (Story 9.2,
-`[PRIMITIVE]`). A 5-bank allowlist of per-bank CSV parsers, dispatched by a
-`(pariwar, bank_code)` registry, each emitting the ONE canonical `@twt/domain`
-`BankStatementEntry` shape the Story 9.4 UTR matcher replays.
+Reads a bank statement from **any bank in India** (`2026-12-26-666`): Excel old and new, CSV, text, or a PDF whose text can be read; locked or not.
+Story 7.19 replaced the five parsers of Story 9.2 with it.
 
 ```
-packages/bank-parsers/
-  bank-allowlist.yaml is at the REPO ROOT (mirrors benefit-mechanism.yaml)
-  src/
-    index.ts        public surface
-    registry.ts     (pariwar, bank_code) → parser dispatch (RE6-6)
-    factory.ts      defineBankParser — the shared normalization engine
-    normalize.ts    pure helpers (decode / date / amount / UTR-VPA-name / entry-type)
-    allowlist.ts    parseBankAllowlist + loader
-    errors.ts       UnsupportedBankError / BankStatementParseError
-  bihar/<bank>/
-    parse.ts        thin per-bank format config
-    golden/         50 golden .csv inputs + .expected.json outputs (the corpus)
-  scripts/
-    gen-golden-inputs.ts   authoring tool for the 50-case matrix
-    regen-golden.ts        the golden:regen command (AC4)
+src/
+  read-file.ts            readStatementFile: the ONE entry point
+  kind.ts                 what kind of file it is, from its bytes
+  open-file.ts            opens it in a limited thread
+  open-file.worker.mjs    that thread: plain JavaScript that imports only the libraries
+  pdf-rows.ts             placed words of a PDF → rows of cells
+  columns.ts              which column is which, by its heading
+  prove.ts                the proof, and one canonical row per payment
+  payment-number.ts       which payment number a line carries
+  cells.ts, words.ts      one cell; the payer and the kind of line
+tests/support/files.ts    made-up files in the real banks' shapes
 ```
 
-## Design invariants (do not break)
+## The answer
 
-- **Pure + local + DB-free.** A parser is `(input: string | Buffer) => BankParseResult`.
-  No storage, no network, no DB, no `process.env`, no clock, no randomness. The
-  multipart upload endpoint + virus-scan quarantine + object-storage promotion are the
-  **Story 9.3 `<BankStatementUpload>` transport**, NOT this package (Decision D1).
-- **Deterministic (replay identity).** `entry_id` is a content-derived UUIDv5
-  (`deriveBankStatementEntryId`), never random. Re-parsing the same bytes is byte-identical
-  — that is what the 250 golden files assert and what makes a re-parse auditable.
-- **Money is integer paise**, never a float. `amount` is a non-negative magnitude
-  (direction is `entry_type`); `running_balance` is signed.
-- **Dependency direction is `bank-parsers → @twt/domain`, never the reverse.**
-- **Parser-sandbox posture** (architecture §5.3): resource-bounded (row/size caps),
-  failure-isolated (a bad row is skip-with-record; a bad input is a typed error — never a
-  crash), raw cells preserved verbatim (a formula-injection cell is stored, never
-  interpreted).
+| `outcome` | Meaning | What the caller does |
+|---|---|---|
+| `read` | It proved its reading | Uses `entries` |
+| `not_proved` | A real file, but the reading is not certain (`reason`) | Stores it; a person reads it |
+| `refused` | A picture, a scan, nonsense text, or another kind of file | Stores nothing |
+| `locked` | No password given opens it | Stores nothing; the family is asked |
 
-## AR-45 external-call resilience — the seam (Decision D3)
+It throws only `StatementReaderBusyError`: no thread came free, so nothing is known about the file.
 
-AR-45 requires retry/backoff + timeout + circuit-breaker + audit-log for **any external
-call** in the intake pipeline. **A pure CSV parser makes no external call**, so there is
-nothing to wrap here — building a retry wrapper around pure code would be theatre. The
-external calls in the *full* pipeline are (1) **fetch the quarantined file from object
-storage** and (2) the **future PDF/OCR** path. Both live in the **Story 9.3 transport**.
-AR-45 binds there, at the storage-fetch / OCR boundary — not in this package. See
-`docs/adr/ADR-0033-bank-statement-intake-pipeline.md`.
+## Two proofs
 
-## PDF / OCR — deferred (Decision D2)
+1. **The arithmetic.** Each balance follows from the one before it, in one direction through the whole file; the printed opening and closing balances
+   agree; no line with an amount was skipped; the dates make sense.
+2. **The payment numbers.** The balance cannot see a lost number: one real PDF held at all 134 steps with none found in 47 deposits. So a deposit inside
+   the drive's days that names UPI, IMPS, NEFT or RTGS must show one.
 
-All 5 v1 banks are **CSV-only** (architecture §3.6 Option C). There is **no PDF path**.
-PDF/OCR is Phase-2, triggered by the first non-CSV bank; it carries its own pacing
-property (own worker pool / own latency budget) documented in the intake-pipeline ADR.
+A shortcut in the reader must be tried against BOTH. A wrong number is worse than none: it can confirm the wrong member.
 
-## Which function to call (Story 7.14)
+## Rules that must hold
 
-`readStatement(pariwar, bank, input)`: the reading AND its proof (headings where the parser expects them, every running balance following from the one
-before). The upload route and the matcher call this. `parseStatement` is the raw reading the golden files pin; never treat its result as a statement that was read.
+- **Same inputs, same answer.** The upload and the matcher call `readStatementFile` with the same bank name, the same day (the upload's own) and the same
+  drive days. ⛔ No clock, no locale in here. A line's id is made from its cells, so the cells must be the same at both readings.
+- **A change to how a line is read needs a new `READER_VERSION`.**
+- **⛔ Never an error text that quotes a cell.** Reason codes only. A library's own message stays in the thread.
+- **Headings, never positions.** ⛔ No bank by name anywhere in here.
+- **PDF text that wraps** belongs to one side for the whole file, and only the end of a page shows which (`pdf-rows.ts`). ⛔ "The nearest line" and
+  "the side on which no number is missing" both put one member's number on another member's amount.
+- **The thread's limits:** 10 seconds, 256 MB, two at once in a process. V8 does not count byte arrays, so the parent asks for the memory itself.
+- **The worker stays a plain `.mjs`.** A `.ts` worker that imports another file starts neither under `tsx` nor under vitest. `build` copies it to `dist/src/`.
+- Money is integer paise; `amount` is never below zero (the direction is `entry_type`).
 
-## Adding a bank — trustee-attested admission (AC4, Story 7.5-style)
+## Libraries (pinned exactly; ADR-0033)
 
-> **Superseded 2026-12-26 (Decision `2026-12-26-666`, Trustee-ratified): a family may send a statement from ANY bank in India.** Do not add a sixth bank this way: row
-> `7-19-read-a-statement-from-any-bank` replaces the list. What follows describes the code as it still is.
+`pdfjs-dist` · `@e965/xlsx` (SheetJS 0.20.3: npm's own `xlsx` stops at 0.18.5, with two known holes) · `officecrypto-tool` · `csv-parse`.
 
-The allowlist is a **closed set** (exactly 5 today). Admitting a 6th bank is a SINGLE
-reviewed change that MUST carry ALL of:
+## Tests
 
-1. **Trustee attestation** recorded in `.decision-log.md` (the capability-bar bump).
-2. A new **`BankCode` enum value** in `@twt/domain` (`bank-statement/schema.ts`) — the
-   shared code authority.
-3. A new **per-bank parser** under `bihar/<bank>/parse.ts` (or a new `<pariwar>/<bank>/`).
-4. **50 golden files** under that bank's `golden/` (the coverage matrix, AC2 — see
-   `scripts/gen-golden-inputs.ts`; run `regen-golden` for the expected outputs).
-5. A **bump of `bank-allowlist.yaml`** (a new `pairs:` entry + `count`).
-
-The package-local conformance test (`tests/allowlist.test.ts`) has **teeth**: `registry ⊆
-allowlist`, exactly-`count`, with revert-sanity — a rogue registry entry or a broken
-allowlist edit fails CI. This is a package-local guard, **not** a repo-global gate
-(Decision D5) — escalate only if a second consumer or real drift risk appears.
-
-## Golden-file workflow (AC2 / AC4)
-
-- The 50-case-per-bank **coverage matrix** lives in `scripts/gen-golden-inputs.ts`
-  (reviewable in one place). It covers: standard credits, transfers, reversals, charges,
-  multi-day batches, encoding variants (UTF-8 / UTF-8-BOM / latin1), partial/malformed
-  rows, formula-injection, amount formats, duplicate rows, whitespace edges.
-- A **format change** ⇒ bump the parser's `parser_version` ⇒ `pnpm --filter
-  @twt/bank-parsers golden:regen` ⇒ **review the diff** ⇒ CI re-greens. Without
-  regeneration, `tests/golden.test.ts` fails on drift (the regression teeth).
-- **Synthetic data only** — no real member PII. No real sample statements existed at
-  authoring; each bank's CSV columns are modeled on a generic Indian bank e-statement
-  export (documented in ADR-0033 as the baseline for 9.3's real-file reconciliation).
+⛔ Synthetic data only: no real statement, nor a line of one, in this repository. A new shape goes into `tests/support/files.ts`; a new rule needs one file
+that breaks that rule and no other.

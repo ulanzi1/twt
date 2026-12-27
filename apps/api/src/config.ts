@@ -155,15 +155,6 @@ export interface ApiConfig {
    */
   readonly nomineeTakeoverThresholdDays: number;
   /**
-   * Story 9.3 — the parser-namespace pariwar SLUG the bank-statement transport resolves a runtime
-   * `pariwar_id` (UUID) to before calling `readStatement(slug, bank_code, …)`. The `@twt/bank-parsers`
-   * registry keys on the stable SLUG (`bihar`), never a per-environment provisioned UUID (ADR-0033 /
-   * bank-allowlist.yaml). v1 is single-slug (TWT-Bihar), so this is one configurable value
-   * (`RECONCILIATION_PARIWAR_SLUG`, default `bihar`); a per-Pariwar slug MAP is the forward seam that
-   * lands with the second Pariwar (a `rail` slug + its own parsers).
-   */
-  readonly reconciliationPariwarSlug: string;
-  /**
    * Story 6.37c (LD11, `2026-10-18-354` decision 5) — a call to a NOMINEE waits for counsel's written basis (G1; roster
    * Row 34 `claim-contact-nominee-call-basis`). ONE env var, `CLAIM_NOMINEE_CALLS_CLEARED` (`1` ⇒ cleared, anything else
    * ⇒ ⛔), read by BOTH apps at boot (jobs' `boot.ts` reads the same name) and passed into the domain as a boolean —
@@ -451,8 +442,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
       'NOMINEE_TAKEOVER_THRESHOLD_DAYS',
       nomineeConsole.DEFAULT_STAFF_TAKEOVER_THRESHOLD_DAYS,
     ),
-    // Story 9.3 — v1 single-slug (TWT-Bihar); the bank-parsers registry keys on the slug, not the UUID.
-    reconciliationPariwarSlug: env['RECONCILIATION_PARIWAR_SLUG'] ?? 'bihar',
     // Story 6.37c (LD11) — the nominee-call switch (default ⛔ cleared). Name + parse rule shared with apps/jobs's
     // boot.ts through the domain's `CLAIM_NOMINEE_CALLS_CLEARED_ENV_VAR`/`parseNomineeCallsClearedFlag` (review D5).
     claimNomineeCallsCleared: claimDomain.parseNomineeCallsClearedFlag(env[claimDomain.CLAIM_NOMINEE_CALLS_CLEARED_ENV_VAR]),

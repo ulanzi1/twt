@@ -24,7 +24,7 @@
 //
 // ── Contracts mirror (the two-copy pattern, NOT a shared import) ────────────────────────────────
 // A value-aligned copy lives in `@twt/contracts`, held in lockstep by a TEST-ONLY drift guard —
-// the `review-reason-codes.ts:15-19` / BankCode precedent. ⛔ `@twt/domain` must NEVER import
+// the `review-reason-codes.ts:15-19` precedent. ⛔ `@twt/domain` must NEVER import
 // `@twt/contracts` (turbo cycle; `errors.ts:41` forbids it by name), and a TYPE-ONLY import is
 // worse than a value one: typecheck, lint and the local suite all stay green while consuming
 // packages break at module-init ([[project_type_only_import_cycle_trap]]).

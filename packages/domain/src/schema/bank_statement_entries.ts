@@ -2,7 +2,7 @@
 //
 // The persisted, normalized bank-statement rows the UTR matcher reads. Story 9.3 Decision D2 LOCKED the
 // split: 9.3 stores the raw blob (Tier-1 object store) + the `reconciliation.statement-uploaded` metadata
-// event; Story 9.4 RE-PARSES that blob (byte-identical replay via the Story 9.2 `parseStatement` — the
+// event; Story 9.4 RE-PARSES that blob (byte-identical replay via `readStatementFile`, Story 7.19 — the
 // deterministic `deriveBankStatementEntryId` reproduces every id) and PERSISTS the entries HERE. Decision
 // D4 chose a real table (over derive-on-the-fly) for auditability + a stable set the matcher reads + the
 // `entry_id` being the `bank_statement_entry_id` idempotency-key component.

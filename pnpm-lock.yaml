@@ -608,9 +608,6 @@ importers:
       pdfjs-dist:
         specifier: 6.5.438
         version: 6.5.438
-      yaml:
-        specifier: ^2.6.1
-        version: 2.9.0
     devDependencies:
       '@twt/eslint-config-twt':
         specifier: workspace:*

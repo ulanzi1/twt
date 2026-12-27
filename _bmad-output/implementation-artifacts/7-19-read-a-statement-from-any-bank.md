@@ -4,7 +4,7 @@ baseline_commit: 89b0e0fbd
 
 # Story 7.19: Read a statement from any bank `[CORRECTIVE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 **Every question is answered:** DL1 to DL10 (BigDev, `2026-12-27-681` and `-682`); PQ1 and PQ2, both A (the Panel, `2026-12-27-683`). No task waits for an answer.
 

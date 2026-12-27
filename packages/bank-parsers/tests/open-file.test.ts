@@ -1,0 +1,92 @@
+// The limited thread — Story 7.19 (AC10; F13, F18). What a hostile file may cost: ten seconds, 256 MB, and nothing of the server.
+import { execFileSync } from 'node:child_process';
+import { constants, deflateSync } from 'node:zlib';
+
+import { describe, expect, it } from 'vitest';
+
+import { OPEN_FILE_LIMITS, StatementReaderBusyError, openFile } from '../src/open-file.js';
+import { csvFile, csvRows, pdf, workbook } from './support/files.js';
+
+const text = { kind: 'text', text: 'a,b\n1,2', passwords: [] } as const;
+const code = (js: string): URL => new URL(`data:text/javascript,${encodeURIComponent(js)}`);
+const wait = 'await new Promise((r) => setTimeout(r, 300));';
+const answer = "import { parentPort } from 'node:worker_threads';";
+
+describe('the limited thread', () => {
+  it('a thread that never ends is ended', async () => {
+    const from = Date.now();
+    expect(await openFile(text, { file: code('while (true) {}'), timeMs: 400 })).toEqual({ outcome: 'limits' });
+    expect(Date.now() - from).toBeLessThan(5_000);
+  });
+
+  it('a crash, and an end without an answer', async () => {
+    expect(await openFile(text, { file: code("throw new Error('the cell said 500.00')") })).toEqual({ outcome: 'limits' });
+    expect(await openFile(text, { file: code('process.exit(0)') })).toEqual({ outcome: 'limits' });
+  });
+
+  it('a small PDF that unpacks to 600 MB is stopped on its byte arrays, which V8 does not count', async () => {
+    const megabyte = deflateSync(Buffer.alloc(1024 * 1024, ' '), { finishFlush: constants.Z_FULL_FLUSH });
+    const bomb = Buffer.concat([megabyte, ...Array.from({ length: 599 }, () => megabyte.subarray(2))]);
+    const file = pdf([[]], { content: bomb });
+    expect(file.byteLength).toBeLessThan(1024 * 1024);
+    let most = 0;
+    const base = process.memoryUsage().rss;
+    const watch = setInterval(() => (most = Math.max(most, process.memoryUsage().rss - base)), 20);
+    expect(await openFile({ kind: 'pdf', bytes: file, passwords: [] })).toEqual({ outcome: 'limits' });
+    clearInterval(watch);
+    expect(most).toBeLessThan(560 * 1024 * 1024);
+  });
+
+  it('a ZIP that says it holds too much is not opened', async () => {
+    const book = Buffer.from(workbook({ S: [['a']] }));
+    const at = book.indexOf('PK\x01\x02', 0, 'latin1');
+    book.writeUInt32LE(200 * 1024 * 1024, at + 24);
+    expect(await openFile({ kind: 'excel', bytes: book, passwords: [] })).toEqual({ outcome: 'limits' });
+  });
+
+  it('more rows than the cap, a cell longer than the cap, more pages than the cap', async () => {
+    expect(await openFile({ kind: 'text', text: 'a,b\n'.repeat(OPEN_FILE_LIMITS.rows + 2), passwords: [] })).toEqual({ outcome: 'limits' });
+    expect(await openFile({ kind: 'text', text: `a,${'b'.repeat(OPEN_FILE_LIMITS.cellChars + 1)}`, passwords: [] })).toEqual({ outcome: 'limits' });
+    expect(await openFile({ kind: 'pdf', bytes: pdf(Array.from({ length: OPEN_FILE_LIMITS.pages + 1 }, () => [])), passwords: [] })).toEqual({ outcome: 'limits' });
+  });
+
+  it('a broken file is an answer, not an error with the file’s words in it', async () => {
+    expect(await openFile({ kind: 'pdf', bytes: Buffer.from('%PDF-1.4 and nothing else'), passwords: [] })).toEqual({ outcome: 'limits' });
+    expect(await openFile({ kind: 'excel', bytes: Buffer.from('PK\x03\x04 xl/workbook', 'latin1'), passwords: [] })).toEqual({ outcome: 'limits' });
+  });
+
+  it('two at once; the third waits for its turn', async () => {
+    const from = Date.now();
+    const file = code(`${answer}${wait} parentPort.postMessage({ outcome: 'opened', tables: [] });`);
+    const ends = await Promise.all([1, 2, 3].map(async () => (await openFile(text, { file }), Date.now() - from)));
+    expect(ends[2]! - Math.max(ends[0]!, ends[1]!)).toBeGreaterThan(200);
+  });
+
+  it('no turn in time: an error that says nothing about the file, and the turns are not lost', async () => {
+    const file = code(`${answer}${wait}${wait} parentPort.postMessage({ outcome: 'opened', tables: [] });`);
+    const busy = [openFile(text, { file }), openFile(text, { file })];
+    await expect(openFile(text, { deadline: Date.now() + OPEN_FILE_LIMITS.timeMs + 50 })).rejects.toBeInstanceOf(StatementReaderBusyError);
+    await Promise.all(busy);
+    expect(await Promise.all([openFile(text), openFile(text), openFile(text)])).toHaveLength(3);
+  });
+
+  it('the thread sees none of the server’s settings, and the caller keeps its bytes', async () => {
+    process.env.MADE_UP_SECRET = 'x';
+    const seen = await openFile(text, { file: code(`${answer} parentPort.postMessage(Object.keys(process.env));`) });
+    delete process.env.MADE_UP_SECRET;
+    expect(seen).toEqual([]);
+    const bytes = workbook({ S: [['a']] });
+    await openFile({ kind: 'excel', bytes, passwords: [] });
+    expect(bytes.byteLength).toBeGreaterThan(0);
+  });
+
+  it('starts under tsx, which is how the apps run', () => {
+    const script = "import('./src/open-file.ts').then(async (m) => console.log((await m.openFile({ kind: 'text', text: 'a,b', passwords: [] })).outcome))";
+    const cwd = new URL('..', import.meta.url).pathname;
+    expect(execFileSync(process.execPath, ['--import', 'tsx', '-e', script], { cwd, encoding: 'utf8' }).trim()).toBe('opened');
+  });
+
+  it('starts from a file of this package under vitest', async () => {
+    expect(await openFile({ kind: 'text', text: new TextDecoder().decode(csvFile(csvRows())), passwords: [] })).toMatchObject({ outcome: 'opened', tables: [{ name: ',' }] });
+  });
+});

@@ -1,0 +1,152 @@
+// A PDF statement: words with a place, and text that wraps — Story 7.19 (AC2, AC3; F1, F14 to F17). Made-up files.
+import { describe, expect, it } from 'vitest';
+
+import { readStatementFile, type StatementFileReading } from '../src/index.js';
+import { pdfRows, type PdfPage } from '../src/pdf-rows.js';
+import { PAYMENTS, WRAPS_ABOVE, WRAPS_BELOW, balances, csvFile, csvRows, dMonY, pdf, pdfFile, pdfPages, type Payment, type PdfShape, type Placed } from './support/files.js';
+
+const CONTEXT = { bankName: 'Example Bank', addedOn: '2026-12-31', window: { startInclusive: '2026-12-01', endInclusive: '2026-12-31' } };
+const read = (bytes: Uint8Array, passwords?: readonly string[]): Promise<StatementFileReading> =>
+  readStatementFile({ bytes, context: CONTEXT, ...(passwords ? { passwords: async () => passwords } : {}) });
+const lines = (reading: StatementFileReading): string[] => {
+  if (reading.outcome !== 'read') throw new Error(`not read: ${JSON.stringify(reading)}`);
+  return reading.entries.map((e) => [e.transaction_date, e.amount, e.transaction_id_utr, e.entry_type, e.running_balance].join(' '));
+};
+const notProved = (reason: string) => expect.objectContaining({ outcome: 'not_proved', reason });
+
+/** Thirty deposits by thirty members, each with a number of its own, a withdrawal here and there. */
+const MANY: readonly Payment[] = Array.from({ length: 30 }, (_, i) =>
+  i % 7 === 6
+    ? { date: `2026-12-${String(i + 1).padStart(2, '0')}`, text: 'ATM WDL PATNA', amount: -100 }
+    : { date: `2026-12-${String(i + 1).padStart(2, '0')}`, text: `UPI/CR/5${String(10_000_000_000 + i * 7_919)}/MEMBER ${String.fromCharCode(65 + i)}/SBIN/note`, amount: 500 },
+);
+/** The words as the reader sees them, without the library. */
+const asRead = (pages: readonly (readonly Placed[])[]): PdfPage[] =>
+  pages.map((page) => ({
+    words: page.flatMap(({ x, y, text, size = 8 }) =>
+      [...text.matchAll(/\S+/g)].map((m) => ({ text: m[0], x0: x + m.index * size * 0.6, x1: x + (m.index + m[0].length) * size * 0.6, y, h: size })),
+    ),
+  }));
+
+describe('the same payments as CSV and as PDF give the same date, amount and number on every line', () => {
+  it.each<[string, readonly Payment[], PdfShape]>([
+    ["the text above its date (Axis's shape)", PAYMENTS, WRAPS_ABOVE],
+    ['the text below its date', PAYMENTS, WRAPS_BELOW],
+    ['the text on one line', PAYMENTS, { wrap: (text) => ({ lines: [text], on: 0 }) }],
+    ['several pages, above', MANY, { ...WRAPS_ABOVE, perPage: 9 }],
+    ['several pages, below', MANY, { ...WRAPS_BELOW, perPage: 9 }],
+    ['headings on two lines (F15)', PAYMENTS, { ...WRAPS_BELOW, tallHeadings: true }],
+    ['a named month', PAYMENTS, { ...WRAPS_BELOW, date: dMonY }],
+    ['the bank’s name in tall letters across the table', PAYMENTS, { ...WRAPS_ABOVE, watermark: true }],
+  ])('%s', async (_name, payments, shape) => {
+    const [fromPdf, fromCsv] = await Promise.all([read(pdfFile(payments, shape)), read(csvFile(csvRows(payments)))]);
+    expect(lines(fromPdf)).toEqual(lines(fromCsv));
+    expect(lines(fromCsv)).toHaveLength(payments.length);
+  });
+
+  it('the text as it was: the wrapped lines in their order, words not run together', async () => {
+    const reading = await read(pdfFile(PAYMENTS, WRAPS_BELOW));
+    if (reading.outcome !== 'read') throw new Error('not read');
+    expect(reading.entries[0]).toMatchObject({ sender_vpa: 'ramesh@oksbi', sender_name: 'RAMESH KUMAR', description: 'UPI/CR/ 512345678901/RAMESH KUMAR/SBIN/ramesh@oksbi/Sahyog' });
+  });
+});
+
+describe('on which side does the wrapped text stand? Only the end of a page says so (F16, F17)', () => {
+  /** "UPI/CR/" beside the date, the rest below it. */
+  const wrap: PdfShape['wrap'] = (text) => ({ lines: [text.slice(0, 7), text.slice(7)], on: 0 });
+
+  it('⛔ the side on which no number is missing: one odd deposit must not move every number by one line', () => {
+    // Text below; the FIRST deposit shows no number (F2's odd line). Moved by one line, every other deposit would have one: another member's.
+    const odd: Payment[] = MANY.slice(0, 5).map((p, i) => (i === 4 ? { ...p, text: 'UPI/CR/NO NUMBER HERE' } : p));
+    const rows = pdfRows(asRead(pdfPages(odd, { wrap })));
+    expect(rows).toEqual({ ok: false, reason: 'ambiguous' }); // the page's last text has no number: nothing shows the side
+  });
+
+  it('with the end of the page to go by, each number stays with its own payment', async () => {
+    const odd: Payment[] = MANY.slice(0, 5).map((p, i) => (i === 0 ? { ...p, text: 'UPI/CR/NO NUMBER HERE', date: '2026-11-30' } : p));
+    const got = lines(await read(pdfFile(odd, { wrap })));
+    expect(got.map((l) => l.split(' ')[2])).toEqual(['', ...odd.slice(1).map((p) => /\d{12}/.exec(p.text)![0])]);
+  });
+
+  it('two pages that disagree', () => {
+    const [below] = pdfPages(MANY.slice(0, 4), WRAPS_BELOW);
+    const [above] = pdfPages(MANY.slice(0, 4), WRAPS_ABOVE);
+    expect(pdfRows(asRead([below!, above!]))).toEqual({ ok: false, reason: 'ambiguous' });
+  });
+
+  it('text off its line with no number in it needs no side; a deposit beside it that names a channel is still asked for a number', async () => {
+    const payments: Payment[] = [
+      { date: '2026-12-02', text: 'CASH DEPOSIT/PATNA/MAIN BRANCH', amount: 500 },
+      { date: '2026-12-03', text: 'CASH DEPOSIT/GAYA/COUNTER 2', amount: 500 },
+    ];
+    expect(lines(await read(pdfFile(payments, WRAPS_BELOW)))).toHaveLength(2);
+    const named = payments.map((p, i) => (i === 0 ? { ...p, text: 'BY TRANSFER/FROM/UPI RAMESH' } : p));
+    expect(await read(pdfFile(named, WRAPS_BELOW))).toEqual(notProved('payment_number'));
+  });
+
+  it('a payment whose text runs over the page break keeps its number', () => {
+    const [first, second] = pdfPages(MANY.slice(0, 4), { ...WRAPS_BELOW, perPage: 2 }) as [Placed[], Placed[]];
+    // The last text line of page 1 moves above the first payment of page 2 — under a NEFT number, which shows no side.
+    const text = first.findIndex((w) => w.text.startsWith(/\d{12}/.exec(MANY[1]!.text)![0]));
+    first.splice(text, 1);
+    second.push({ x: 130, y: 760, text: 'SBIN526010123456 MEMBER B' });
+    const rows = pdfRows(asRead([first, second]));
+    if (!rows.ok) throw new Error(rows.reason);
+    expect(rows.rows.map((r) => String(r.cells[1] ?? '')).find((t) => t.includes('SBIN526010123456'))).toBe('UPI/CR/\nSBIN526010123456 MEMBER B');
+  });
+
+  it('⛔ the same payer at the same height on two pages is no page footer: every payment keeps its text', async () => {
+    const same = Array.from({ length: 8 }, (_, i): Payment => ({ date: `2026-12-0${i + 1}`, text: `UPI/RAMESH TRADERS PATNA/51234567890${i}`, amount: 500 }));
+    const shape: PdfShape = { wrap: (t) => ({ lines: [t.slice(0, 25), t.slice(25)], on: 0 }), perPage: 4 };
+    const reading = await read(pdfFile(same, shape));
+    if (reading.outcome !== 'read') throw new Error('not read');
+    expect(reading.entries.map((e) => [e.transaction_id_utr, e.sender_name])).toEqual(same.map((p) => [p.text.slice(-12), 'RAMESH TRADERS PATNA']));
+  });
+
+  it('an amount under a heading with no date on its line', async () => {
+    const pages = pdfPages(PAYMENTS, WRAPS_BELOW);
+    pages[0]!.push({ x: 671.2, y: 500, text: '750.00' });
+    expect(await read(pdf(pages))).toEqual(notProved('line_unread'));
+  });
+
+  it('a footer whose words fall under the columns changes nothing', async () => {
+    const footer = [{ x: 40, y: 300, text: 'Registered office 400013, call 1800 000 000. Keep a balance of Rs. 500.00 to avoid a charge; this statement needs no signature at all.' }];
+    expect(lines(await read(pdfFile(PAYMENTS, { ...WRAPS_BELOW, footer })))).toHaveLength(PAYMENTS.length);
+  });
+});
+
+describe('a PDF without text to read (AC2, DL3)', () => {
+  it('a scan, and text that comes out as nonsense, are refused', async () => {
+    expect(await read(pdf([[]]))).toEqual({ outcome: 'refused', reason: 'no_text' });
+    const nonsense = pdfPages(PAYMENTS, WRAPS_BELOW).map((page) => page.map((w) => ({ ...w, text: w.text.replace(/[\x21-\x7e]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 128)) })));
+    expect(await read(pdf(nonsense))).toEqual({ outcome: 'refused', reason: 'no_text' });
+  });
+
+  it('counted over all pages: a scanned cover before a real statement is no scan', async () => {
+    expect((await read(pdf([[], ...pdfPages(PAYMENTS, WRAPS_BELOW)]))).outcome).toBe('read');
+  });
+
+  it('a date on one page and an amount on another are not a statement', async () => {
+    expect(await read(pdf([[{ x: 40, y: 700, text: '02-12-2026' }], [{ x: 40, y: 700, text: '500.00' }]]))).toEqual({ outcome: 'refused', reason: 'no_text' });
+  });
+});
+
+describe('a locked PDF', () => {
+  const pages = pdfPages(PAYMENTS, WRAPS_BELOW);
+  it('is asked for its password before anything is said about its text', async () => {
+    const locked = pdf(pages, { lock: { user: 'RAME1987', owner: 'bank' } });
+    expect(await read(locked)).toEqual({ outcome: 'locked' });
+    expect(await read(locked, ['wrong'])).toEqual({ outcome: 'locked' });
+    const opened = await read(locked, ['wrong', 'RAME1987']);
+    expect(lines(opened)).toHaveLength(PAYMENTS.length);
+    expect(opened).toMatchObject({ password: 'RAME1987' });
+    expect(await read(pdf([[]], { lock: { user: 'x', owner: 'bank' } }))).toEqual({ outcome: 'locked' });
+  });
+  it("with only an owner's lock opens without one", async () => {
+    expect(await read(pdf(pages, { lock: { user: '', owner: 'bank' } }))).toMatchObject({ outcome: 'read', password: null });
+  });
+});
+
+it('the made-up balances are right', () => {
+  expect(balances(PAYMENTS).at(-1)).toBe(2574.05);
+});

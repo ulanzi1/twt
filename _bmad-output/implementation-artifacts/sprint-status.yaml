@@ -23662,7 +23662,7 @@ development_status:
   # photo) and PQ2 (the password) are the Panel's: note SENT 2026-12-27, not ruled; only Task 6 (the family's app) waits for the ruling.
   # 2026-12-27: VALIDATED (v1.3). Row unchanged. DL10 (a payment stays a payment whatever words stand in its text) ANSWERED the same day, as proposed (`2026-12-27-682`).
   # 2026-12-27: PQ1 A and PQ2 A, RULED by the Panel (`2026-12-27-683`, DR + KB). Nothing waits for an answer; every task may be built. Story v1.5.
-  7-19-read-a-statement-from-any-bank: ready-for-dev
+  7-19-read-a-statement-from-any-bank: in-progress
   # 2026-12-26 (-670, BigDev): a new Pariwar starts with NO contribution amount (closes 11b.24-N1). Due before the first real Pariwar. Does not wait for the Panel.
   7-20-no-contribution-amount-until-the-trust-sets-one: backlog
   # 2026-12-26 (-670 item 5, narrowed by -671): RULED -673 (Q1 A, Q2 A). Due before the first real Pariwar; after 11b-24.

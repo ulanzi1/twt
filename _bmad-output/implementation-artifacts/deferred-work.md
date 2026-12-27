@@ -3338,6 +3338,8 @@ until launch-gate Row 41 closes (its new criteria (l)–(q)).
 - **(13) ⛔ No edge cache and ⛔ no Traefik route for `/sahyog-vivran/*`** (inherits the 6.30 F5 mismatch) — Row 41 (p), (q).
   ⚠ And the `apps/api` runtime image copies ⛔ no `node_modules` (a *"PR-1 placeholder"*) — `sharp` cannot load there until it does
   (Row 41 (n)). **Trigger: the first Dokploy deploy of the API.**
+  ⭐ *(2026-12-27, Story 7.19)* Both images (`apps/api`, `apps/jobs`) must then also carry `open-file.worker.mjs` beside the built reader (the package's build copies it into
+  `dist/src/`), and `pdfjs-dist`, `@e965/xlsx`, `officecrypto-tool` and `csv-parse`: without them no bank statement can be opened.
 - **(14) `-392` Not covered — whether the operator's decision is reviewed or can be appealed:** moot for the take-down (⛔ no merit
   decision after `-393` (ii)); for `kept` / `superseded` ⛔ no review exists — recorded. **Trigger: a Panel question.**
 - **(15) `-393` Not covered — the call script and what the family is told when they keep it:** the script is the approved operator

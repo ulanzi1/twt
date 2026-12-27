@@ -1,0 +1,67 @@
+// Which payment number does a line carry — Story 7.19 (AC6). Every number is invented.
+import { describe, expect, it } from 'vitest';
+
+import { findPaymentNumber, holdsPaymentNumber, saysChannel, withoutLineBreaks } from '../src/payment-number.js';
+
+const found = (number: string) => ({ kind: 'found', number });
+const A = '512345678901';
+const B = '512345678902';
+const RTGS = 'SBINR12026010512345678';
+const NEFT = 'SBIN526010123456';
+
+describe('findPaymentNumber', () => {
+  it.each([
+    ['the reference column wins over the narration', [A], `UPI/${B}/X`, found(A)],
+    ["HDFC's sixteen digits are the last twelve", [`0000${A}`], 'UPI-X', found(A)],
+    ['sixteen digits that do not start with four zeros are nothing', [`1234${A}`], 'X', { kind: 'none' }],
+    ['zeros are no number', ['0000000000000000'], 'X', { kind: 'none' }],
+    ['a cheque number is no payment number', ['004512'], `UPI/CR/${A}/X`, found(A)],
+    ['the second reference column is asked too', ['', A], 'X', found(A)],
+    ['22 letters and digits', [], `RTGS CR-${RTGS}-X`, found(RTGS)],
+    ['right after the channel word', [], `UPI/CR/${A}/RAM/919876543210@ybl/${B}`, found(A)],
+    ['past the small words after it', [], `BY TRANSFER-UPI/P2A/REF NO ${A}/X`, found(A)],
+    ['the only number in the text', [], `UPI/RAM/ram@oksbi/note/SBIN/${A}/x`, found(A)],
+    ['the same number twice is one number', [], `UPI/RAM/${A}/${A}`, found(A)],
+    ['two different numbers: none', [], `UPI/RAM/${A}/${B}`, { kind: 'two' }],
+    ['a mobile number is no payment number', [], 'UPI/RAM/919876543210/x', { kind: 'none' }],
+    ['… and does not make a second one', [], `UPI/RAM/919876543210/${A}`, found(A)],
+    ['… but right after the channel word it is taken', [], 'UPI/CR/919876543210/x', found('919876543210')],
+    ['… and in the reference column', ['919876543210'], 'x', found('919876543210')],
+    ['a NEFT number is there, and not usable', [], `NEFT CR-${NEFT}-RAM`, { kind: 'neft' }],
+    ['… one that starts with a digit too', [], 'NEFT Cr-ABCD0001XYZ-Ram Lal-ABCDE-123456789AB12345', { kind: 'neft' }],
+    ['… in the reference column it wins', [NEFT], `NEFT/${A}`, { kind: 'neft' }],
+    ['part of a longer word is nothing', [], `UPI/RAM/X${A}Y`, { kind: 'none' }],
+    ['nothing', [], 'CASH DEPOSIT', { kind: 'none' }],
+  ])('%s', (_name, references, narration, expected) => {
+    expect(findPaymentNumber(references, narration)).toEqual(expected);
+  });
+
+  it('a line break inside the number, and between two words', () => {
+    expect(findPaymentNumber([], 'UPI/CR/5123456\n78901/RAM')).toEqual(found(A));
+    expect(findPaymentNumber([], `BY TRANSFER\n${A}`)).toEqual(found(A));
+    expect(findPaymentNumber([`51234567\r\n8901`], 'x')).toEqual(found(A));
+  });
+
+  it('the tail of a long id on the next line is not a second number', () => {
+    expect(findPaymentNumber([], `UPI/RAM/ram@oksbi/${A}/ICIa9b8c7d6e5f4\n${B}/x`)).toEqual(found(A));
+  });
+});
+
+describe('the words around it', () => {
+  it('knows a channel word, joined to letters too, and not inside another word or an address', () => {
+    for (const text of ['UPI/x', 'by upi', 'NEFTINW-1', 'UPIAR/1', 'MMT/IMPS/1', 'RTGS']) expect(saysChannel(text)).toBe(true);
+    for (const text of ['OCCUPIED', 'ram@upi', 'CASH', 'CUPID']) expect(saysChannel(text)).toBe(false);
+  });
+
+  it('only a number that could confirm a member shows the side of a PDF', () => {
+    expect(holdsPaymentNumber(`x/${A}/y`)).toBe(true);
+    expect(holdsPaymentNumber(NEFT)).toBe(false);
+    expect(holdsPaymentNumber('919876543210')).toBe(false);
+  });
+
+  it('joins what a break cut, and parts what it parted', () => {
+    expect(withoutLineBreaks('AB12\n34CD')).toBe('AB1234CD');
+    expect(withoutLineBreaks('RAMESH\nKUMAR')).toBe('RAMESH KUMAR');
+    expect(withoutLineBreaks('REF\n1234')).toBe('REF 1234');
+  });
+});

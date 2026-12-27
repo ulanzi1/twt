@@ -5,10 +5,6 @@
 // (future) matcher or the API process. The 9.3 `<BankStatementUpload>` surface renders
 // these; 9.2 only produces them.
 
-import type { bankStatement } from '@twt/domain';
-
-type BankCode = bankStatement.BankCode;
-
 /**
  * Thrown when a `(pariwar_id, bank_code)` has no registered parser — i.e. the bank is
  * outside the 5-bank allowlist (AC1). It is NOT a silent drop and NOT a crash: it
@@ -44,7 +40,7 @@ export class BankStatementParseError extends Error {
   public readonly code = 'PARSE_FAILED' as const;
 
   constructor(
-    public readonly bankCode: BankCode,
+    public readonly bankCode: string,
     public readonly reason: string,
   ) {
     super(`[bank-parsers] ${bankCode}: could not parse statement — ${reason}`);

@@ -48,6 +48,12 @@ import { bankStatementEntryId, type BankStatementEntryId } from '../ids/index.js
 export const BankCode = z.enum(['sbi', 'pnb', 'bob', 'boi', 'cooperative']);
 export type BankCode = z.output<typeof BankCode>;
 
+/**
+ * The bank a statement is for: its NAME, as staff recorded it on the claim (Story 7.19, AC7; any bank in India, `2026-12-26-666`). The five
+ * codes above are old values of it, and stay valid.
+ */
+export const StatementBankName = z.string().min(1).max(100);
+
 /** The 5 v1 codes as a readonly tuple (read the set, never a hardcoded literal). */
 export const BANK_CODES = BankCode.options;
 
@@ -93,8 +99,8 @@ export const BankStatementEntry = z
   .object({
     /** Deterministic UUIDv5 (see `deriveBankStatementEntryId`) — NEVER random. */
     entry_id: z.string().uuid(),
-    /** Which of the 5 v1 banks produced the source statement. */
-    bank_code: BankCode,
+    /** The bank's name as recorded on the claim (Story 7.19); one of the five old codes on older lines. */
+    bank_code: StatementBankName,
     /** ISO-8601 date (or date-time) of the transaction (← arch `datetime`). */
     transaction_date: z.string().regex(BANK_TRANSACTION_DATE_REGEX),
     /**
@@ -176,6 +182,30 @@ export function parseInrToPaise(raw: string): number {
   return Number(rupees) * 100 + Number(paiseFrac);
 }
 
+/** One amount as a bank prints it: its sign, and a `Cr` / `Dr` beside it. What `Dr` means depends on the column, so the reader decides. */
+export interface SignedInr {
+  /** Integer paise; below zero for a minus sign or brackets. ⛔ A `Dr` does not change it. */
+  readonly paise: number;
+  readonly marker: 'cr' | 'dr' | null;
+}
+
+/**
+ * Parse a printed amount, KEEPING its sign (Story 7.19, F4: Canara prints a reversal as a negative withdrawal). `null` when it is not an
+ * amount. ⛔ Never throws the text: an error that quotes a cell ends up in a log. Exact, no float. Decimals after the second must be zero
+ * (`1234.500 CR` is a real shape).
+ */
+export function parseSignedInr(raw: string): SignedInr | null {
+  const m = /^(\(|[-−])?\s*(?:₹|inr|rs\.?)?\s*([-−])?\s*(\d[\d,]*|(?=\.\d))(?:\.(\d{1,2})(0*))?\s*([-−])?\s*(\))?\s*\(?\s*(cr|dr)?\.?\s*\)?$/i.exec(raw.trim());
+  if (!m) return null;
+  const [, lead, inner, rupees = '', fraction = '', , trail, close, marker] = m;
+  if ((lead === '(') !== (close === ')')) return null;
+  const digits = rupees.replaceAll(',', '') || '0';
+  if (digits.length > 13) return null; // past what paise can hold exactly
+  const magnitude = Number(digits) * 100 + Number(fraction.padEnd(2, '0'));
+  const minus = lead !== undefined || inner !== undefined || trail !== undefined;
+  return { paise: minus && magnitude !== 0 ? -magnitude : magnitude, marker: marker ? (marker.toLowerCase() as 'cr' | 'dr') : null };
+}
+
 /** Thrown by `parseInrToPaise` when a cell is not a well-formed INR amount. */
 export class BankAmountParseError extends Error {
   constructor(public readonly received: string) {
@@ -211,7 +241,7 @@ function bytesToUuid(buf: Buffer): string {
  * must round-trip.
  */
 export interface BankStatementEntryIdInput {
-  readonly bankCode: BankCode;
+  readonly bankCode: string;
   readonly parserVersion: string;
   readonly rowIndex: number;
   readonly rawRow: readonly string[];

@@ -38,3 +38,9 @@ export type { BankParseResult, RejectedRow } from './normalize.js';
 // (AC1/AC4) — a direct per-bank export would let a consumer bypass it.
 // Story 7.14 — the reading PLUS its proof (headings, running balance). ⭐ What the upload route and the matcher call.
 export { readStatement } from './read-statement.js';
+
+// ── Story 7.19 — any bank ───────────────────────────────────────────────────
+export { readStatementFile, type ReadStatementFileInput, type RefusedReason, type StatementFileReading } from './read-file.js';
+export { NOT_PROVED_REASONS, READER_VERSION, type NotProvedReason, type ReadingContext } from './prove.js';
+export { StatementReaderBusyError } from './open-file.js';
+export { STATEMENT_FILE_KINDS, decodeStatementText, statementFileKind, type StatementFileKind } from './kind.js';

@@ -5,7 +5,9 @@ Story 7.19 replaced the five parsers of Story 9.2 with it.
 
 ```
 src/
-  read-file.ts            readStatementFile: the ONE entry point
+  read-file.ts            readStatementFile: the ONE entry point for reading
+  check-list.ts           checkListAgainstFile: does a person's list agree with a file that proved nothing by itself
+  opening-password.ts     which kept password opens a locked file
   kind.ts                 what kind of file it is, from its bytes
   open-file.ts            opens it in a limited thread
   open-file.worker.mjs    that thread: plain JavaScript that imports only the libraries
@@ -62,6 +64,19 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
   side over a whole cell, no question asked of every word for every word, no `Math.max(...many)`. `tests/work.test.ts` holds the worst cases.
 - **The worker stays a plain `.mjs`.** A `.ts` worker that imports another file starts neither under `tsx` nor under vitest. `build` copies it to `dist/src/`.
 - Money is integer paise; `amount` is never below zero (the direction is `entry_type`).
+
+## The check of a list (Story 7.17)
+
+For a file that `readStatementFile` could not prove, a program on an office computer makes a list of date, amount and payment number, and
+`checkListAgainstFile` compares it with the bank's own file.
+
+- **The arithmetic is the same** (`proveTable`), so dates and amounts are the file's: a list that differs is refused (`disagrees`), with no way round.
+- **On a number the file only confirms:** it is printed on the payment's line, or between the payment before and the payment after. What is not sure is a
+  `doubt`, for a second person.
+- **Paired off, never "the first that fits":** every member pays the same amount, so one day may hold hundreds of equal deposits.
+- **⛔ "Next to it" never assigns.** `keepNear` keeps the text around a payment for this check only. `readStatementFile` must not use it to read more
+  files (`2026-12-27-689`); `tests/unchanged.test.ts` pins its answers.
+- **⛔ `number_left_out` never says which number, nor that a member entered it.**
 
 ## Libraries (pinned exactly; ADR-0033)
 

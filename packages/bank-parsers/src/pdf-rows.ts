@@ -245,11 +245,44 @@ interface Part {
   readonly lines: readonly TextLine[];
 }
 
+/** A row on its way out: `text` is what it says when it is a line without a date and without money, else `null`. */
+export interface RowWithText {
+  readonly row: TableRow;
+  readonly isPayment: boolean;
+  /** Each kind of column by itself, so that a number broken over two lines is not joined to another column's words. */
+  readonly text: readonly string[] | null;
+}
+/**
+ * Give every payment the text between the payment before it and the payment after it, its own included, in the order it is printed (Story 7.17,
+ * AC4). ⛔ This says what stands NEAR a payment, never what is its own: only a person's list may use it, and `readStatementFile` never does.
+ */
+export function withNear(rows: readonly RowWithText[]): TableRow[] {
+  const before: RowWithText[][] = []; // the lines above each payment, back to the one before
+  let run: RowWithText[] = [];
+  for (const item of rows) {
+    if (item.isPayment) {
+      before.push(run);
+      run = [];
+    } else if (item.text !== null) {
+      run.push(item);
+    }
+  }
+  before.push(run);
+  let at = 0;
+  return rows.map((item) => {
+    if (!item.isPayment) return item.row;
+    const around = [...before[at]!, item, ...before[at + 1]!];
+    at += 1;
+    const texts = item.text!.map((_, c) => around.map((l) => l.text![c]!).filter((t) => t !== '').join('\n'));
+    return { ...item.row, near: texts.join('\n \n') };
+  });
+}
+
 /**
  * The words of a PDF as rows: the lines above the headings, the headings once, then one row for each payment and each other line. `inTime` throws
- * when the reading has taken too long.
+ * when the reading has taken too long. `keepNear`: for the check of a list, see {@link withNear}; text off a payment's line then refuses nothing.
  */
-export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => undefined): PdfRows {
+export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => undefined, { keepNear = false }: { readonly keepNear?: boolean } = {}): PdfRows {
   // (1) Each page's lines, and where its headings are. A page without headings goes on with the last ones.
   let current = null as Heading | null;
   const before: TextLine[] = [];
@@ -289,7 +322,7 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
     head ??= new Set(before.map(furnitureKey));
     parts.push({ page: p, heading: current, lines: lines.slice(start ?? endOfPageHead(lines, head)) });
   }
-  if (current === null) return rowsWithoutHeadings(pages.map(linesOf), inTime);
+  if (current === null) return rowsWithoutHeadings(pages.map(linesOf), inTime, { keepNear });
 
   // (2) Page heads and footers: the same words at the same height on EVERY page. ⛔ On two pages is not enough: rows stand at fixed heights,
   // and a family's statement names the same payer again and again. A line that names a channel or a number is never dropped.
@@ -411,6 +444,7 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
       };
       for (const l of block(-1)) payment.above.push(l);
       for (const l of block(1)) payment.below.push(l);
+      if (keepNear) return; // whose text it is, nobody asks here
       const [above, below, own] = [numbersBeside(payment.line, payment.above, 'above'), numbersBeside(payment.line, payment.below, 'below'), new Set(ownNumbers(payment))];
       if (above.some((n) => own.has(n))) echoes.above = true;
       if (below.some((n) => own.has(n))) echoes.below = true;
@@ -480,13 +514,23 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   });
   const isBetween = (page: number, i: number): boolean => i > (reach.get(page)?.first ?? i) && i < (reach.get(page)?.last ?? i);
   const isOrphan = (item: Payment | PlacedLine, i: number): item is PlacedLine => !('line' in item) && !wrapped.has(item) && isBetween(item.page, i);
-  const lost = items.some((item, i) => {
+  const lost = !keepNear && items.some((item, i) => {
     if (!isOrphan(item, i)) return false;
     if (holdsPaymentNumber(textIn(item))) return true;
     const next = items[i + 1]; // one broken over this line and the next
     return next !== undefined && isOrphan(next, i + 1) && numberOf([item, next]) !== null;
   });
   if (lost) return { ok: false, reason: 'ambiguous' };
+  const joinedIn = (which: readonly number[], of: readonly PlacedLine[]): string => of.map((l) => which.map((i) => l.cells[i]!).filter((t) => t !== '').join(' ')).filter((t) => t !== '').join('\n');
+  if (keepNear) {
+    const texts = (of: readonly PlacedLine[]): string[] => [columns.narration, columns.reference].map((which) => joinedIn(which, of));
+    const placedRows = items.map((item): RowWithText => {
+      if (!('line' in item)) return { row: { cells: item.cells }, isPayment: false, text: item.money ? null : texts([item]) };
+      const own = [...item.beside, item.line].sort((a, b) => b.y - a.y);
+      return { row: { cells: item.line.cells.map((cell, i) => (textColumns.includes(i) ? joinedIn([i], own) : cell)) }, isPayment: true, text: texts(own) };
+    });
+    return { ok: true, rows: [...rows, ...withNear(placedRows)] };
+  }
   for (const item of items) {
     if (!('line' in item)) {
       if (!wrapped.has(item)) rows.push({ cells: item.cells });

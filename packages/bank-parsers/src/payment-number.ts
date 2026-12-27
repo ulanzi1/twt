@@ -162,3 +162,26 @@ export function holdsPaymentNumber(text: string): boolean {
 export function numbersIn(text: string): string[] {
   return (text.match(TOKEN) ?? []).filter((t) => !isMobile(t)).flatMap((t) => usable(t) ?? []);
 }
+
+// ── A person's list, and the file it is checked against (Story 7.17, AC3) ─────
+
+/**
+ * A payment number as it is saved, or `null` when the text is none. ⭐ The ONE answer for a line of a list and for a word of the bank's file: twelve
+ * digits; the same padded to sixteen with `0000` (HDFC), saved as the last twelve, as a member enters it; the sixteen characters of NEFT; 22 letters
+ * and digits. ⛔ No change of case: the matcher compares letter for letter.
+ */
+export function savedPaymentNumber(text: string): string | null {
+  if (!/[1-9]/.test(text)) return null;
+  if (/^(?:0000)?\d{12}$/.test(text)) return text.slice(-12);
+  return NEFT_NUMBER.test(text) || /^[A-Za-z0-9]{22}$/.test(text) ? text : null;
+}
+
+/**
+ * Every payment number that this text prints, as it is saved: whole on a line, or broken over two. Wider than {@link numbersIn}, because here a person
+ * has said which number it is and the file only confirms it. A mobile counts only right after a channel word.
+ */
+export function numbersPrinted(text: string): ReadonlySet<string> {
+  const joined = withoutLineBreaks(text);
+  const words = [text, joined].flatMap((t) => t.match(TOKEN) ?? []).filter((t) => !isMobile(t));
+  return new Set([...words, ...besideChannel(text)].flatMap((t) => savedPaymentNumber(t) ?? []));
+}

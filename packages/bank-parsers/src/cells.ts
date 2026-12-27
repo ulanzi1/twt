@@ -7,7 +7,10 @@ const { parseSignedInr } = bankStatement;
 /** A text, a number (Excel only), or a date read from its value (Excel only). */
 export type Cell = string | number | { readonly date: string };
 
-/** One line of the file. `near`: a PDF's text beside this line when nothing shows whether it belongs to it (AC3). */
+/**
+ * One line of the file. `near`: a PDF's text beside this line when nothing shows whether it belongs to it (AC3). ⚠ For the check of a list (Story
+ * 7.17, `keepNear`) it is ALL the text between the payment before and the payment after, this line's own included, in the order it is printed.
+ */
 export interface TableRow {
   readonly cells: readonly Cell[];
   readonly near?: string;

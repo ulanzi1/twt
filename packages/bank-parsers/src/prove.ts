@@ -40,7 +40,8 @@ const MAX_SPAN_DAYS = 366;
 const OPENING = /\b(?:opening|starting|beginning)\s+bal(?:ance)?\b|\bb\/f\b|brought\s+forward/i;
 const CLOSING = /\b(?:closing|ending)\s+bal(?:ance)?\b|\bc\/f\b|carried\s+forward/i;
 
-interface Line {
+/** One dated line with money, as the arithmetic proved it. */
+export interface Line {
   readonly rowIndex: number;
   readonly row: TableRow;
   readonly date: ParsedDate;
@@ -225,18 +226,29 @@ function typeOf(line: Line, narration: string, number: PaymentNumber): BankEntry
   return deriveEntryType({ narration, isCredit: line.change > 0 });
 }
 
+interface ProveOptions {
+  /** A PDF, where the words of a footer can fall under any column. There an amount without a date counts only when it is printed with decimals. */
+  readonly loose?: boolean;
+  /** Throws when the reading has taken too long. */
+  readonly inTime?: () => void;
+}
+export type ProvedTable =
+  | { readonly ok: true; readonly lines: readonly Line[]; readonly columns: Columns; readonly rejected: RejectedRow[] }
+  | { readonly ok: false; readonly reason: NotProvedReason };
+
+const rawOf = (row: TableRow): string[] => row.cells.map(cellText);
+/** The cells of these columns as one text. */
+export const textIn = (row: TableRow, which: readonly number[]): string => which.map((i) => cellText(row.cells[i])).filter((t) => t !== '').join(' ');
+/** Is this day one of the drive's? */
+export const isInWindow = (iso: string, { startInclusive, endInclusive }: ReadingContext['window']): boolean =>
+  (startInclusive === undefined || iso >= startInclusive) && (endInclusive === undefined || iso <= endInclusive);
+
 /**
- * Read a table that has a heading row, and accept it only when every rule of AC5 holds. A table with no payment line reads as no entries.
- *
- * `loose`: a PDF, where the words of a footer can fall under any column. There an amount without a date counts only when it is printed with
- * decimals. `inTime` throws when the reading has taken too long.
+ * Every rule of AC5 but the one about payment numbers: what the ARITHMETIC proves about a table that has a heading row. {@link readTable} asks the
+ * numbers too; the check of a list (Story 7.17) has a person's list say which number is whose.
  */
-export function readTable(
-  rows: readonly TableRow[],
-  context: ReadingContext,
-  { loose = false, inTime = () => undefined }: { readonly loose?: boolean; readonly inTime?: () => void } = {},
-): TableReading {
-  const no = (reason: NotProvedReason): TableReading => ({ ok: false, reason });
+export function proveTable(rows: readonly TableRow[], context: ReadingContext, { loose = false, inTime = () => undefined }: ProveOptions = {}): ProvedTable {
+  const no = (reason: NotProvedReason): ProvedTable => ({ ok: false, reason });
   const heading = findHeading(rows);
   if (heading === null) return no('no_headings');
   if (heading === 'ambiguous') return no('ambiguous');
@@ -247,9 +259,7 @@ export function readTable(
   const undated: { readonly row: TableRow; readonly rowIndex: number }[] = [];
   const balanceRows: TableRow[] = [];
   const rejected: RejectedRow[] = [];
-  const rawOf = (row: TableRow): string[] => row.cells.map(cellText);
   const textColumns = new Set([columns.date, ...columns.narration, ...columns.reference]);
-  const textIn = (row: TableRow, which: readonly number[]): string => which.map((i) => cellText(row.cells[i])).filter((t) => t !== '').join(' ');
 
   for (let rowIndex = headingIndex + 1; rowIndex < rows.length; rowIndex += 1) {
     const row = rows[rowIndex]!;
@@ -321,12 +331,20 @@ export function readTable(
     if (!isTotals(row, found, columns, totals) && !isBalance && !isSummary(row, lines, columns, totals)) return no('line_unread');
   }
 
-  if (lines.length === 0) return { ok: true, entries: [], rejected };
-  if (!balancesFollow(lines, opening, closing)) return no('balance');
-  if (!datesHold(lines, context.addedOn)) return no('dates');
+  if (lines.length > 0 && !balancesFollow(lines, opening, closing)) return no('balance');
+  if (lines.length > 0 && !datesHold(lines, context.addedOn)) return no('dates');
+  return { ok: true, lines, columns, rejected };
+}
+
+/** Read a table, and accept it only when every rule of AC5 holds, the payment numbers' too. A table with no payment line reads as no entries. */
+export function readTable(rows: readonly TableRow[], context: ReadingContext, options: ProveOptions = {}): TableReading {
+  const proved = proveTable(rows, context, options);
+  if (!proved.ok) return proved;
+  const { lines, columns, rejected } = proved;
+  const inTime = options.inTime ?? (() => undefined);
+  const no = (reason: NotProvedReason): TableReading => ({ ok: false, reason });
 
   const entries: BankStatementEntry[] = [];
-  const { startInclusive, endInclusive } = context.window;
   for (const [i, line] of lines.entries()) {
     if (i % 256 === 0) inTime();
     if (line.change === 0) continue; // counted above as set aside
@@ -334,8 +352,7 @@ export function readTable(
     const narration = withoutLineBreaks(printed);
     const number = findPaymentNumber(columns.reference.map((i) => cellText(line.row.cells[i])), printed);
     const { iso } = line.date;
-    const inDrive = (startInclusive === undefined || iso >= startInclusive) && (endInclusive === undefined || iso <= endInclusive);
-    if (inDrive && line.change > 0 && !line.reversed) {
+    if (isInWindow(iso, context.window) && line.change > 0 && !line.reversed) {
       // ⭐ Every cell, also under a heading we do not know: a channel word there means that the text was not all found.
       const own = rawOf(line.row).map(withoutLineBreaks).join(' ');
       const around = line.row.near ?? '';

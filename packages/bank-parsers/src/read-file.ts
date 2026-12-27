@@ -9,7 +9,7 @@ import { findHeading, type Columns } from './columns.js';
 import { parseDate, parseMoney, type Cell, type TableRow } from './cells.js';
 import { decodeStatementText, saysLocked, statementFileKind } from './kind.js';
 import type { BankParseResult } from './words.js';
-import { OPEN_FILE_LIMITS, openFile, type OpenFileInput, type OpenedTable } from './open-file.js';
+import { OPEN_FILE_LIMITS, openFile, type OpenFileInput, type OpenedFile, type OpenedTable } from './open-file.js';
 import { hasReadableText, pdfRows } from './pdf-rows.js';
 import { readTable, type NotProvedReason, type ReadingContext, type TableReading } from './prove.js';
 
@@ -36,7 +36,17 @@ export interface ReadStatementFileInput {
 /** Our own work on the file took too long. */
 class OutOfTime extends Error {}
 
-export async function readStatementFile({ bytes, context, passwords }: ReadStatementFileInput): Promise<StatementFileReading> {
+type OpenedInside = Extract<OpenedFile, { outcome: 'opened' }>;
+/** What came of opening one file. `password`: the one of those given that opened it; `null` when it is not locked. */
+export type StatementOpening =
+  | { readonly outcome: 'opened'; readonly kind: 'text' | 'excel' | 'pdf'; readonly opened: OpenedInside; readonly password: string | null; readonly deadline: number }
+  | { readonly outcome: 'limits'; readonly password: string | null }
+  | { readonly outcome: 'refused'; readonly reason: 'picture' | 'other' }
+  | { readonly outcome: 'locked' }
+  | { readonly outcome: 'not_opened' };
+
+/** Open a file in the limited thread, with the first of these passwords that fits when it is locked. */
+export async function openStatement(bytes: Uint8Array, passwords?: () => Promise<readonly string[]>): Promise<StatementOpening> {
   const kind = statementFileKind(bytes);
   if (kind === 'picture' || kind === 'other') return { outcome: 'refused', reason: kind };
   const file: OpenFileInput = kind === 'text' ? { kind, text: decodeStatementText(bytes)!, passwords: [] } : { kind, bytes, passwords: [] };
@@ -54,30 +64,54 @@ export async function readStatementFile({ bytes, context, passwords }: ReadState
   if (opened.outcome === 'limits' && opened.opened === undefined && (isLocked || saysLocked(bytes))) return { outcome: 'not_opened' };
   // ⭐ Also when a limit stopped the reading after the lock was open: the family is not asked again for a password that fits.
   const password = candidates[(opened.outcome === 'limits' ? opened.opened : opened)?.passwordIndex ?? -1] ?? null;
-  if (opened.outcome === 'limits') return { outcome: 'not_proved', reason: 'limits', password };
+  return opened.outcome === 'limits' ? { outcome: 'limits', password } : { outcome: 'opened', kind, opened, password, deadline };
+}
 
-  // From here on the work is ours, on the server's own thread: `inTime` ends it, whatever the file holds.
+/**
+ * Our own work on an open file, on the SERVER's thread: `inTime` ends it, whatever the file holds. Out of time, or a fault of ours on this file, is
+ * the file's answer (`limits`), never thrown.
+ */
+export function withinTime<T>(deadline: number, work: (inTime: () => void) => T): T | { readonly ok: false; readonly reason: 'limits'; readonly fault?: string } {
   const until = Math.min(deadline, Date.now() + OPEN_FILE_LIMITS.proofMs);
-  const inTime = (): void => {
-    if (Date.now() > until) throw new OutOfTime();
-  };
-  let reading: TableReading;
-  let fault: string | undefined;
   try {
-    if ('pages' in opened) {
-      if (!hasReadableText(opened.pages)) return { outcome: 'refused', reason: 'no_text' };
-      const rows = pdfRows(opened.pages, inTime);
-      reading = rows.ok ? readTable(rows.rows, context, { loose: true, inTime }) : rows;
-    } else {
-      const table = kind === 'text' ? tableOfText(opened.tables) : tableOfWorkbook(opened.tables);
-      reading = typeof table === 'string' ? { ok: false, reason: table } : readTable(table, context, { inTime });
-    }
+    return work(() => {
+      if (Date.now() > until) throw new OutOfTime();
+    });
   } catch (err) {
-    reading = { ok: false, reason: 'limits' }; // out of time, or a fault of ours on this file
-    if (!(err instanceof OutOfTime)) fault = err instanceof Error ? err.name : typeof err; // ⛔ only its class: a message could quote a cell
+    if (err instanceof OutOfTime) return { ok: false, reason: 'limits' };
+    return { ok: false, reason: 'limits', fault: err instanceof Error ? err.name : typeof err }; // ⛔ only its class: a message could quote a cell
   }
-  if (!reading.ok) return { outcome: 'not_proved', reason: reading.reason, password, ...(fault === undefined ? {} : { fault }) };
-  return { outcome: 'read', entries: reading.entries, rejected: reading.rejected, password };
+}
+
+/** An open file as rows. `no_text`: a PDF that shows no statement. `keepNear`: for the check of a list ({@link pdfRows}). */
+export function rowsOfFile(
+  { opened, kind }: Pick<Extract<StatementOpening, { outcome: 'opened' }>, 'opened' | 'kind'>,
+  inTime: () => void,
+  { keepNear = false }: { readonly keepNear?: boolean } = {},
+): { readonly ok: true; readonly rows: readonly TableRow[]; readonly loose: boolean } | { readonly ok: false; readonly reason: NotProvedReason | 'no_text' } {
+  if ('pages' in opened) {
+    if (!hasReadableText(opened.pages)) return { ok: false, reason: 'no_text' };
+    const rows = pdfRows(opened.pages, inTime, { keepNear });
+    return rows.ok ? { ...rows, loose: true } : rows;
+  }
+  const table = kind === 'text' ? tableOfText(opened.tables) : tableOfWorkbook(opened.tables);
+  return typeof table === 'string' ? { ok: false, reason: table } : { ok: true, rows: table, loose: false };
+}
+
+export async function readStatementFile({ bytes, context, passwords }: ReadStatementFileInput): Promise<StatementFileReading> {
+  const file = await openStatement(bytes, passwords);
+  if (file.outcome === 'refused') return file;
+  if (file.outcome === 'locked' || file.outcome === 'not_opened') return { outcome: file.outcome };
+  const { password } = file;
+  if (file.outcome === 'limits') return { outcome: 'not_proved', reason: 'limits', password };
+
+  const reading = withinTime(file.deadline, (inTime): TableReading | { readonly ok: false; readonly reason: 'no_text' } => {
+    const table = rowsOfFile(file, inTime);
+    return table.ok ? readTable(table.rows, context, { loose: table.loose, inTime }) : { ok: false, reason: table.reason as NotProvedReason };
+  });
+  if (reading.ok) return { outcome: 'read', entries: reading.entries, rejected: reading.rejected, password };
+  if (reading.reason === 'no_text') return { outcome: 'refused', reason: 'no_text' };
+  return { outcome: 'not_proved', reason: reading.reason, password, ...('fault' in reading && reading.fault !== undefined ? { fault: reading.fault } : {}) };
 }
 
 const rowsOf = (table: OpenedTable): TableRow[] => table.rows.map((cells) => ({ cells }));

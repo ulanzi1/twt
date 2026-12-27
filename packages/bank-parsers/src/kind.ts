@@ -85,3 +85,15 @@ export function saysLocked(bytes: Uint8Array): boolean {
   const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return latin1(bytes, 0, 1024).includes('%PDF-') ? buffer.includes('/Encrypt', 0, 'latin1') : oleHolds(bytes, ['EncryptedPackage']);
 }
+
+/**
+ * The ending of a stored file's name, from its bytes (Story 7.17, AC2): what a computer needs to open it. ⚠ A locked `.xlsx` is an OLE file, like an
+ * old `.xls`; its `EncryptedPackage` tells them apart. A bank's HTML table is `.xls`, as banks name it. `null`: a kind that is never stored.
+ */
+export function statementFileEnding(bytes: Uint8Array): 'pdf' | 'txt' | 'xlsx' | 'xls' | null {
+  const kind = statementFileKind(bytes);
+  if (kind === 'pdf') return 'pdf';
+  if (kind === 'text') return 'txt';
+  if (kind !== 'excel') return null;
+  return latin1(bytes, 0, 4) === 'PK\x03\x04' || oleHolds(bytes, ['EncryptedPackage']) ? 'xlsx' : 'xls';
+}

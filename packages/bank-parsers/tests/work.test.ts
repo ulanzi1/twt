@@ -3,13 +3,14 @@
 // the cube of its length (days, at the longest cell); the other cells 2 to 7 seconds each. The PDF cases are ceilings: they were not that slow.
 import { describe, expect, it } from 'vitest';
 
+import { checkListAgainstFile, type ListedDeposit } from '../src/index.js';
 import { parseBalance, parseDate, parseMoney } from '../src/cells.js';
 import { OPEN_FILE_LIMITS } from '../src/open-file.js';
 import { withoutLineBreaks } from '../src/payment-number.js';
 import { pdfRows, type PdfPage, type PlacedWord } from '../src/pdf-rows.js';
 import { readTable } from '../src/prove.js';
 import { extractVpa } from '../src/words.js';
-import { pdfPages, WRAPS_BELOW, type Payment } from './support/files.js';
+import { pdfFile, pdfPages, WRAPS_BELOW, type Payment } from './support/files.js';
 
 const LONG = OPEN_FILE_LIMITS.cellChars;
 function ms(work: () => unknown): number {
@@ -98,4 +99,24 @@ describe('the largest PDF the thread may hand over', () => {
     });
     expect(ms(() => pdfRows(pages))).toBeLessThan(PDF_CEILING_MS);
   }, 2 * PDF_CEILING_MS);
+});
+
+describe('the check of a list (Story 7.17): 5,000 deposits, all of one day and one amount', () => {
+  const upi = (n: number): string => `5${String(10_000_000_000 + n)}`;
+  const payments = Array.from({ length: 5_000 }, (_, i): Payment => ({ date: '2026-12-03', text: `UPI/CR/${upi(i)}/MEMBER`, amount: 500 }));
+  const file = pdfFile(payments, { ...WRAPS_BELOW, refColumn: false, perPage: 28 }); // 179 pages
+  const check = (lines: readonly ListedDeposit[]) =>
+    checkListAgainstFile({ bytes: file, lines, entered: payments.map((_, i) => upi(i)), context: { bankName: 'X', addedOn: '2026-12-31', window: {} } });
+  const line = (n: number): ListedDeposit => ({ date: '2026-12-03', paise: 50_000, number: upi(n) });
+
+  it.each<[string, readonly ListedDeposit[], number]>([
+    ['the right list, in the opposite order', payments.map((_, i) => line(4_999 - i)), 0],
+    // Every number moved to its neighbour, and one that nobody has: one long chain, and no pairing for the last.
+    ['a chain through the whole list', payments.map((_, i) => line(i + 1)), 2],
+    ['one number five thousand times', payments.map(() => line(7)), 14_997],
+  ])('%s', async (_name, lines, doubts) => {
+    const got = await check(lines);
+    if (got.outcome !== 'agrees') throw new Error(JSON.stringify(got).slice(0, 200)); // `limits`: our own work took more than its 2 seconds
+    expect(got.doubts).toHaveLength(doubts);
+  }, 30_000);
 });

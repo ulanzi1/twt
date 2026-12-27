@@ -9,7 +9,7 @@
 
 import { parseBalance, parseDate, parseMoney, type TableRow } from './cells.js';
 import { holdsPaymentNumber, saysChannel } from './payment-number.js';
-import { textOf, type PdfRows, type PlacedWord, type TextLine } from './pdf-rows.js';
+import { textOf, withNear, type PdfRows, type PlacedWord, type RowWithText, type TextLine } from './pdf-rows.js';
 
 /** The gaps between two payments' texts must be this much wider than the widest gap inside one. */
 const CLEARLY_WIDER = 1.2;
@@ -93,7 +93,8 @@ function blocksOf(texts: readonly TextLine[], payments: readonly Payment[], limi
   return own.size === payments.length ? { own, rest } : null;
 }
 
-export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[], inTime: () => void = () => undefined): PdfRows {
+/** `keepNear`: for the check of a list (Story 7.17): rule (d) is not asked, and each payment keeps the text around it. */
+export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[], inTime: () => void = () => undefined, { keepNear = false }: { readonly keepNear?: boolean } = {}): PdfRows {
   const no = (reason: 'no_headings' | 'ambiguous' | 'balance' | 'dates'): PdfRows => ({ ok: false, reason });
   const found = pages.map((lines) => lines.flatMap((line) => paymentOf(line) ?? []));
   const payments = found.flat();
@@ -133,6 +134,28 @@ export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[], inT
     const heading = headings[p];
     return heading ? lines.filter((l) => l.y < heading.y) : p < first ? [] : [...lines];
   });
+  // The rows, under the headings that the arithmetic gave. What belongs to no payment follows as it stands: `prove.ts` asks about its amounts.
+  const rows: TableRow[] = [{ cells: ['Date', ...(twoDates ? ['Value Date'] : []), 'Description', 'Debit', 'Credit', 'Balance'] }];
+  const place = (words: readonly PlacedWord[], narration: string): string[] => {
+    const inside = (c: { x0: number; x1: number }): string => textOf(words.filter((w) => overlap(w, c) && w.x0 >= right));
+    return [...(twoDates ? [''] : []), narration, inside(columns.debit), inside(columns.credit), inside(balances)];
+  };
+  const paymentRow = (payment: Payment, narration: string): TableRow => {
+    const credit = isDeposit(payment);
+    return { cells: [...payment.dates.map((d) => d.text), narration, credit ? '' : payment.amount.text, credit ? payment.amount.text : '', payment.balance.text] };
+  };
+  const otherRow = (line: TextLine): TableRow => ({ cells: ['', ...place(line.words, textOf(line.words.filter((w) => w.x0 < right)))] });
+  if (keepNear) {
+    const placedRows = below.flatMap((lines) =>
+      lines.map((line): RowWithText => {
+        const payment = paymentAt.get(line);
+        const own = textOf(payment?.text ?? line.words.filter((w) => w.x0 < right));
+        const hasMoney = line.words.some((w) => w.x0 >= right && isAmount(w));
+        return payment ? { row: paymentRow(payment, own), isPayment: true, text: [own] } : { row: otherRow(line), isPayment: false, text: hasMoney ? null : [own] };
+      }),
+    );
+    return { ok: true, rows: [...rows, ...withNear(placedRows)] };
+  }
   const texts = below.map((lines) =>
     lines.flatMap((l): TextLine[] => {
       const words = paymentAt.get(l)?.text ?? (l.words.every(between) ? l.words : []);
@@ -157,12 +180,6 @@ export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[], inT
   }
   if (cut === null) return no('ambiguous');
 
-  // The rows, under the headings that the arithmetic gave. What belongs to no payment follows as it stands: `prove.ts` asks about its amounts.
-  const rows: TableRow[] = [{ cells: ['Date', ...(twoDates ? ['Value Date'] : []), 'Description', 'Debit', 'Credit', 'Balance'] }];
-  const place = (words: readonly PlacedWord[], narration: string): string[] => {
-    const inside = (c: { x0: number; x1: number }): string => textOf(words.filter((w) => overlap(w, c) && w.x0 >= right));
-    return [...(twoDates ? [''] : []), narration, inside(columns.debit), inside(columns.credit), inside(balances)];
-  };
   for (const [p, lines] of below.entries()) {
     inTime();
     const { own, rest } = cut[p]!;
@@ -173,10 +190,9 @@ export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[], inT
       const payment = paymentAt.get(line);
       if (payment) {
         const narration = own.get(payment)!.map((l) => textOf(l.words)).join('\n');
-        const credit = isDeposit(payment);
-        rows.push({ cells: [...payment.dates.map((d) => d.text), narration, credit ? '' : payment.amount.text, credit ? payment.amount.text : '', payment.balance.text] });
+        rows.push(paymentRow(payment, narration));
       } else if (!taken.has(line.words[0]!)) {
-        rows.push({ cells: ['', ...place(line.words, textOf(line.words.filter((w) => w.x0 < right)))] });
+        rows.push(otherRow(line));
       }
     }
   }

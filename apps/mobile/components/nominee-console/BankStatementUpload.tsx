@@ -292,15 +292,14 @@ export function BankStatementUpload({
       {stage === 'default' ? (
         <YStack gap="$2">
           {bankQuestion}
-          <Button
+          <WideButton
+            label={t('upload.choose_file', undefined, NS)}
             size="$4"
             disabled={bankMissing}
             accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
             accessibilityState={{ disabled: bankMissing }}
             onPress={() => void pickAndUpload()}
-          >
-            {t('upload.choose_file', undefined, NS)}
-          </Button>
+          />
         </YStack>
       ) : null}
 
@@ -362,6 +361,9 @@ export function BankStatementUpload({
               testID="statement-password-input"
               flex={1}
               size="$4"
+              height="auto" // at large letter sizes a fixed height cuts the typed password in half
+              minH={44}
+              py="$2"
               value={password}
               onChangeText={setPassword}
               returnKeyType="done"

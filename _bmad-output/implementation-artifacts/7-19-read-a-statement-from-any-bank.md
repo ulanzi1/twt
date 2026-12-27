@@ -427,7 +427,8 @@ the second send could never work; the keyboard covered the field and the "wrong 
 - 2026-12-27, **after the code review: all 22 patches made** (`99c03a65b`, `ae93b64ec`, `26ef14a14`, `a70f8cead` and the commits after them); the three deferrals stand. No new sentence for a family or for staff, no new decision. What each one became stands beside its finding.
   - Found while doing it, fixed with it: **one cell could have frozen the server.** An "amount" of blanks took 5 seconds at 2,000 characters and grew with the cube of its length (`parseSignedInr`); a cell may hold 65,536.
   - Stricter for good files too: a file goes to a person when a printed balance is none of its own, when two numbers of one rank differ, or when a PDF's signs disagree. The seven real samples that read without a password still read, line for line the same.
-  - **Not tried again: BigDev's four locked originals.** Their passwords are with BigDev only. The rules for wrapped text and for a PDF without headings changed since they were read.
+  - **BigDev's four locked originals, read again after the fixes** (passwords typed by BigDev into hidden boxes; counts only): SBI PDF 109 payments, 48 deposits, 13 with a number; HDFC PDF 211, 73, 69; SBI Excel 22, 10, none;
+    the SBI PDF of the same days 22, 10, none. The same counts as before the code review. This time only the counts were compared, not each line.
 - 2026-12-27: validated by `bmad-create-story validate 7.19` (v1.3). Read against the code at `89b0e0fbd`; the samples read again, counts only; the libraries and the worker tried in a scratch folder. No repo code; no repo test was run.
 
 ### File List

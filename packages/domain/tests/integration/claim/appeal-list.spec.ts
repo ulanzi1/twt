@@ -334,7 +334,7 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page’s reads', { tim
       await appeal(panel);
       const r = await refusal(panel);
       expect(r).toMatchObject({ kind: 'r9_panel', approveCount: 1, denyCount: 2 });
-      expect(r!.kind === 'r9_panel' && [...r.denials].map((d) => [d.byDisplay, d.noteCiphertext]).sort()).toEqual([['Name 0004', 'enc:v1:r9:0004'], ['Name 0005', 'enc:v1:r9:0005']]);
+      expect(r?.kind === 'r9_panel' && [...r.denials].map((d) => [d.byDisplay, d.noteCiphertext]).sort()).toEqual([['Name 0004', 'enc:v1:r9:0004'], ['Name 0005', 'enc:v1:r9:0005']]);
 
       const sup = await fullClaim(at, 'verifier_approved');
       await seedNomineeDeclaration(sup.tx, sup.pid, sup.mid);

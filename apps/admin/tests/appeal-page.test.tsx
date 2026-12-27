@@ -28,6 +28,7 @@ const AT = '2026-12-20T05:30:00.000Z';
 
 const client = {
   getSession: vi.fn(),
+  getTrusteeLite: vi.fn(),
   getAppealCases: vi.fn(),
   getAppealCase: vi.fn(),
   getAppealEligiblePanel: vi.fn(),
@@ -176,6 +177,19 @@ describe('AC1 — the address and the link', () => {
     expect(client.getAppealCase).toHaveBeenCalledWith(PARIWAR, CLAIM);
     for (const bad of ['x', '', 42, `${CLAIM}'`, undefined]) expect(validateClaimAppealsSearch({ claim: bad })).toEqual({});
     expect(validateClaimAppealsSearch({ claim: CLAIM.toUpperCase(), other: 1 })).toEqual({ claim: CLAIM });
+  });
+
+  it('⭐ AC15 — the Trustee worklist’s own button opens this page ON that claim (pressed, through the real router: ⛔ only the address compared)', async () => {
+    client.getTrusteeLite.mockResolvedValue({
+      evaluated_at: AT,
+      appeal: [{ category: 'appeal', source_key: 'appeal:1', resource_id: CLAIM, claim_case_id: CLAIM, label: 'stage_1', age_ms: 1, raised_at: AT, deadline_at: AT, severity: 'on_track', cross_link_kind: 'claim_appeal' }],
+    });
+    await at(`/p/${PARIWAR}/trustee`);
+    fireEvent.click(await screen.findByTestId('trustee-link-appeal:1'));
+    expect(await screen.findByTestId('appeal-member')).toHaveTextContent('Ram Kumar');
+    expect(client.getAppealCase).toHaveBeenCalledWith(PARIWAR, CLAIM);
+    expect(router.state.location.pathname).toBe(`/p/${PARIWAR}/claim-appeals`);
+    expect(router.state.location.search).toEqual({ claim: CLAIM });
   });
 
   it('a signed-out person goes to sign-in, and no appeal is asked for', async () => {

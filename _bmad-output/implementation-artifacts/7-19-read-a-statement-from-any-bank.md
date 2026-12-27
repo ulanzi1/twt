@@ -4,7 +4,7 @@ baseline_commit: 89b0e0fbd
 
 # Story 7.19: Read a statement from any bank `[CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 **Every question is answered:** DL1 to DL10 (BigDev, `2026-12-27-681` and `-682`); PQ1 and PQ2, both A (the Panel, `2026-12-27-683`). No task waits for an answer.
 
@@ -197,25 +197,25 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
-  - [ ] 0.1 `git fetch`; diff `89b0e0fbd..origin/main` over "Files to change"; re-read what moved.
+- [x] **Task 0 - Before any code**
+  - [x] 0.1 `git fetch`; diff `89b0e0fbd..origin/main` over "Files to change"; re-read what moved.
   - [x] 0.2 BigDev answered DL1 to DL9: `2026-12-27-681`, no AC changed. Committed alone, 34bf85205.
   - [x] 0.3 The Panel ruled, relayed by BigDev 2026-12-27: `2026-12-27-683`, committed alone. Task 6 may be built.
-  - [ ] 0.4 BigDev can get them (2026-12-27); not received yet: the ORIGINAL locked SBI and HDFC files, Excel and PDF, with their passwords typed by BigDev on this machine, never in chat (F14). Without them: go on, and record "locked files: made-up only".
-  - [ ] 0.5 Check the three Policy meaning sentences against the Niyamavali; record the result either way.
-  - [ ] 0.6 Baseline: run the specs under "Tests that will feel this" before the first change.
+  - [x] 0.4 BigDev can get them (2026-12-27); not received yet: the ORIGINAL locked SBI and HDFC files, Excel and PDF, with their passwords typed by BigDev on this machine, never in chat (F14). Without them: go on, and record "locked files: made-up only".
+  - [x] 0.5 Check the three Policy meaning sentences against the Niyamavali; record the result either way.
+  - [x] 0.6 Baseline: run the specs under "Tests that will feel this" before the first change.
   - [x] 0.7 BigDev answered DL10, as proposed: `2026-12-27-682`, committed alone.
-- [ ] **Task 1 - The reader, pure** (AC1 to AC6): kind, rows, headings, proof, number. Fixtures first. Then run it on the real samples (counts only) and record the numbers beside F1 to F3 and F17.
-- [ ] **Task 2 - The limited thread** (AC10), started from both apps under `tsx` (how they run today) and under vitest. ⛔ Do not claim the built output: `node dist/...` starts for no app yet (F21). Make the build copy the `.mjs` into `dist` beside its caller, and add one line to that
+- [x] **Task 1 - The reader, pure** (AC1 to AC6): kind, rows, headings, proof, number. Fixtures first. Then run it on the real samples (counts only) and record the numbers beside F1 to F3 and F17.
+- [x] **Task 2 - The limited thread** (AC10), started from both apps under `tsx` (how they run today) and under vitest. ⛔ Do not claim the built output: `node dist/...` starts for no app yet (F21). Make the build copy the `.mjs` into `dist` beside its caller, and add one line to that
   `deferred-work.md` item: the images must also carry this worker, PDF.js, SheetJS and `officecrypto-tool`.
-- [ ] **Task 3 - Table, encryption, deletion** (AC9, AC11): migration, schema, policy, write / read / delete, the settle step, the daily job.
-- [ ] **Task 4 - The upload and the matcher** (AC5, AC7 to AC9): both call the one reader. Contracts, events, domain, api-client.
-- [ ] **Task 5 - The staff page** (AC13) and staff refusals.
-- [ ] **Task 6 - The family's app and refusals** (AC7, AC12). Copy in both languages exactly as ruled (`2026-12-27-683`), with a test that compares it. Then the emulator pass, Hindi and English.
-- [ ] **Task 7 - Remove the old parsers** (AC14). Last of the code, so that each step before it can be compared.
-- [ ] **Task 8 - End to end** (AC15), every mutation run and recorded. Browser pass on the staff page.
-- [ ] **Task 9 - The helpline** (DL9; ⚠ the ruled words promise *"We will help you get the file"*, so this lands with Task 6, not after it): a short page in `docs/runbooks/` with what to say to a family that has only paper; linked from Row 81 (h).
-- [ ] **Task 10 - Records** (AC16), then **full checks**: `pnpm turbo run lint test typecheck`, the root gates, `ci:local` on :5433, before a PR.
+- [x] **Task 3 - Table, encryption, deletion** (AC9, AC11): migration, schema, policy, write / read / delete, the settle step, the daily job.
+- [x] **Task 4 - The upload and the matcher** (AC5, AC7 to AC9): both call the one reader. Contracts, events, domain, api-client.
+- [x] **Task 5 - The staff page** (AC13) and staff refusals.
+- [x] **Task 6 - The family's app and refusals** (AC7, AC12). Copy in both languages exactly as ruled (`2026-12-27-683`), with a test that compares it. Then the emulator pass, Hindi and English.
+- [x] **Task 7 - Remove the old parsers** (AC14). Last of the code, so that each step before it can be compared.
+- [x] **Task 8 - End to end** (AC15), every mutation run and recorded. Browser pass on the staff page.
+- [x] **Task 9 - The helpline** (DL9; ⚠ the ruled words promise *"We will help you get the file"*, so this lands with Task 6, not after it): a short page in `docs/runbooks/` with what to say to a family that has only paper; linked from Row 81 (h).
+- [x] **Task 10 - Records** (AC16), then **full checks**: `pnpm turbo run lint test typecheck`, the root gates, `ci:local` on :5433, before a PR.
 
 ## Dev Notes
 
@@ -305,14 +305,218 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story 7.19`, 2026-12-27.
+
 ### Debug Log References
+
+**Task 0.** 0.1: `origin/main` was the baseline, nothing had moved. 0.5: the three Policy meaning sentences are consistent with the Niyamavali (it says nothing about a statement's format or a payer's note). 0.6: every
+listed spec was green before the first change.
+**0.4, the locked originals (BigDev typed the passwords into hidden boxes; counts only):** all four open and read.
+
+| File | Payments | Note |
+|---|---|---|
+| SBI Excel, locked | 22 | 10 deposits, none with a usable number; 6 name a channel (NEFT: row `7-24`) |
+| SBI PDF, locked | 109 | 48 deposits, 13 with a number, 32 name a channel. SBI prints its own count, 61 out and 48 in, and both are what was read (the Excel file too: 12 and 10). It covers a year more than four years before the Excel file's, so no line can be compared |
+| SBI PDF, locked, the same days as the Excel file (BigDev's fourth) | 22 | every line the same as the Excel file: 8 with the same number, 14 with none in either |
+| HDFC PDF, locked | 211 | 69 of 73 deposits numbered; the same as the HDFC text file on every line (209 directly; the other 2 are lines whose day, amount and balance occur twice, which the comparison mixed up) |
+
+⚠ **The fourth file found a fault that a balance cannot show: one payment number too many.** Two 6-digit numbers, one below the other, had been joined into twelve digits. Beside it, 3 card purchases of the older SBI PDF had
+passed for 22-character RTGS numbers. All four were money out. Both fixed: a number stands whole on one line, or right after its channel word; an RTGS number starts with the bank's four letters and ends in sixteen digits.
+
+⚠ On the first try NEITHER PDF read: the samples used until then had been printed again. HDFC repeats a page head on every page, prints its headings once, and lets a text run over the page break. SBI draws its headings as shapes: `2026-12-27-684`.
+An old locked `.xls` from a bank was never seen: tried on files locked by us only.
+
+**Task 1 on the real samples (counts only; every balance step follows in each file that reads):**
+
+| File | Payments | Note |
+|---|---|---|
+| Axis CSV, PDF | 135, 135 | 39 of 46 deposits numbered; the 134 payments that both files cover agree |
+| HDFC text | 211 | 69 of 73 deposits numbered |
+| ICICI old Excel, PDF | 431, 431 | the same number on 427; 4 found only in the PDF; none different |
+| Canara CSV, PDF | 178, 178 | the same on every line |
+| SBI Excel | 22 | |
+| Indian Bank Excel, PDF | refused (`dates`) | the file spans 536 days and AC5 rule 4 allows 366; cut to one year, both read |
+| HDFC PDF, SBI PDF (printed again) | refused as no text | their letters decode to nonsense, as F1 says; the originals above read |
+
+**Mutations of AC15, each run, each RED:** DL2 removed; sign dropped; "Value Date" preferred; wrapped text on the nearest line; stored before the refusal; delete removed from settling; matcher without passwords; month-first
+check removed; the side chosen by missing numbers (falls on F16's case); the memory stop removed; DL10 removed (reader AND end to end). Thirteen more: the app sending the phone's own copy without the held bytes, and twelve on what the original PDFs needed (each of `-684`'s conditions, the page head, the
+reference column's echo, a number in the headings, the summary row, a number joined over a line break, any 22 characters).
+
+**Full checks.** `ci:local` on :5433: every job green but one test of `apps/api` (4,881 passed), a mistake of mine in a test's expected answer (`statement-drives.spec.ts`), fixed. The reader changed while it ran, so after the last change these were run again, all green:
+bank-parsers 159, domain 202 (statement, reconciliation, settle, password policy), jobs 71 (matcher, races, lifecycle, wrong drive, password sweep), `apps/api` reconciliation 48 and console 10, `turbo lint typecheck` 42 of 42, friction, microcopy, ci-wiring.
+In an earlier run one field-worker screen test of `apps/mobile` failed under load; it passed alone and in the last full run.
+
+**Browser pass, staff page (Chromium, real API, made-up files):** Excel and PDF added; photo and locked file refused in their own words; a file that is not sure waits for a person; the bank asked only for the family with two;
+the step-up sends the same file again.
+**Emulator pass (Pixel_9, Hindi and English):** refusal, password step, wrong password, "Show", a second locked file not asked about, two banks, refusal and bank choice at double letter size. The password is in no API log line and not in the
+phone's storage. Not seen: the password step at double letter size; TalkBack (not run; non-blocking, `-568`); iOS. **Defects it found, fixed:** a nearly full phone deletes its copy of the picked file before the password is typed, so
+the second send could never work; the keyboard covered the field and the "wrong password" line; "Show" took two taps; a long bank name was cut.
 
 ### Completion Notes List
 
 - 2026-12-27: created by `bmad-create-story 7.19`; ultimate context engine analysis completed, comprehensive developer guide created. No repo code; no repo test was run. The samples were read by a trial script outside the repo, counts only.
+- 2026-12-27: **built by `bmad-dev-story 7.19`.** One reader for any bank replaces the five parsers. Upload and matcher call it with the same inputs. A file counts as read only when its balances follow AND each electronic deposit in
+  the drive's days shows its number. A photo, a scan or a Word file is refused and not stored. A locked file opens with the family's password, kept as Tier-1 ciphertext for that drive and deleted when the drive is Verified.
+- **For BigDev to decide or approve:**
+  1. **The app cannot reach this yet (both gaps are older than this story, from 9.3).** Nothing in the app opens the family's page, and the upload needs a handover code the app does not ask for there (`deferred-work.md` `7.19-D1`, `-D2`; Row 81).
+     The "Done when" line is proved over the real routes, and on the emulator only after I opened the page by its address and set the code by hand.
+  2. **Staff wording (AC13)** in `apps/admin/src/modules/bank-statements/i18n-en.ts`: `add.file`, `add.confirmNoBank`, `add.fallback`, and the four new refusals; and the helpline's sentences in `docs/runbooks/helpline-bank-statement-files.md`.
+  3. **"passbook"** is on the copy gate's list of words to avoid (it asks for "Yogdaan Bahi"). The ruled sentence means the bank's own passbook, so it has a pinned exception in `microcopy.yaml`.
+  4. **Three small words of the app are not in the ruling:** "Continue" (the app's existing word), "Show" and "Hide" in both languages.
+- **Where the build is narrower or wider than the text:**
+  - AC5 rule 3 has one exception: a second small table after a blank row, under headings of its own, is not payments. Axis prints its charges there; without this every real Axis CSV would go to staff.
+  - DL2 looks for a channel word in every cell of the line, also under a heading the reader does not know.
+  - A file with headings and no payment goes to a person; its audit code is `no_lines`.
+  - AC4 has one exception, ruled: a PDF whose headings cannot be read, where the arithmetic names the columns (`2026-12-27-684`).
+  - AC3: a text that repeats the number of its line's own reference column shows the side of the wrapped text, before the end of a page does (HDFC).
+  - AC6: the 22-character number is narrower than the text ("22 letters and digits"): the bank's four letters first, sixteen digits last. A number that is broken over two lines counts only right after its channel word; Axis
+    prints card purchases that way, and three of them (money out) show none in its PDF.
+  - AC5 rule 3: a summary row is passed over only when three amounts or more are all our own totals or end balances (SBI, HDFC).
+  - AC5 rule 4 (366 days) refuses one real sample (`7.19-D4`).
 - 2026-12-27: validated by `bmad-create-story validate 7.19` (v1.3). Read against the code at `89b0e0fbd`; the samples read again, counts only; the libraries and the worker tried in a scratch folder. No repo code; no repo test was run.
 
 ### File List
+
+**New**
+
+- `_bmad-output/implementation-artifacts/7-19-read-a-statement-from-any-bank.md`
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-19-words-for-a-refused-or-locked-statement.md`
+- `apps/api/tests/integration/reconciliation/statement-end-to-end.spec.ts`
+- `apps/jobs/src/statement-password-sweep.ts`
+- `apps/jobs/tests/statement-password-sweep-live.test.ts`
+- `apps/jobs/tests/support/match-once.ts`
+- `apps/mobile/lib/held-file.ts`
+- `apps/mobile/tests/unit/bank-statement-upload-render.test.ts`
+- `docs/runbooks/helpline-bank-statement-files.md`
+- `packages/bank-parsers/src/cells.ts`
+- `packages/bank-parsers/src/columns.ts`
+- `packages/bank-parsers/src/kind.ts`
+- `packages/bank-parsers/src/open-file.ts`
+- `packages/bank-parsers/src/open-file.worker.mjs`
+- `packages/bank-parsers/src/payment-number.ts`
+- `packages/bank-parsers/src/pdf-rows.ts`
+- `packages/bank-parsers/src/pdf-without-headings.ts`
+- `packages/bank-parsers/src/prove.ts`
+- `packages/bank-parsers/src/read-file.ts`
+- `packages/bank-parsers/src/words.ts`
+- `packages/bank-parsers/tests/kind.test.ts`
+- `packages/bank-parsers/tests/open-file.test.ts`
+- `packages/bank-parsers/tests/payment-number.test.ts`
+- `packages/bank-parsers/tests/pdf.test.ts`
+- `packages/bank-parsers/tests/read-file.test.ts`
+- `packages/bank-parsers/tests/support/files.ts`
+- `packages/domain/migrations/0261_statement-file-passwords.sql`
+- `packages/domain/src/policies/statement-file-passwords-rls.ts`
+- `packages/domain/src/reconciliation/statement-passwords.ts`
+- `packages/domain/src/schema/statement_file_passwords.ts`
+- `packages/domain/tests/integration/rls/statement-file-passwords-policy-regression.spec.ts`
+- `packages/domain/tests/reconciliation/statement-bank.test.ts`
+- `packages/i18n/tests/statement-refusal-copy.test.ts`
+
+**Changed**
+
+- `.decision-log.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/epics.md`
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/modules/bank-statements/StatementDrivesList.tsx`
+- `apps/admin/src/modules/bank-statements/errors.ts`
+- `apps/admin/src/modules/bank-statements/i18n-en.ts`
+- `apps/admin/tests/bank-statements.test.tsx`
+- `apps/api/src/config.ts`
+- `apps/api/src/http-errors.ts`
+- `apps/api/src/modules/nominee-console/handlers.ts`
+- `apps/api/src/modules/reconciliation/handlers.ts`
+- `apps/api/src/modules/reconciliation/index.ts`
+- `apps/api/src/modules/reconciliation/routes.ts`
+- `apps/api/src/modules/reconciliation/statement-drives.handlers.ts`
+- `apps/api/src/server.ts`
+- `apps/api/tests/integration/reconciliation/statement-drives.spec.ts`
+- `apps/api/tests/integration/reconciliation/upload-core.spec.ts`
+- `apps/api/tests/unit/nominee-console.test.ts`
+- `apps/jobs/src/boot.ts`
+- `apps/jobs/src/matcher/matcher-worker.ts`
+- `apps/jobs/tests/matcher-races-live.test.ts`
+- `apps/jobs/tests/pool-lifecycle-live.test.ts`
+- `apps/jobs/tests/reconciliation-match.test.ts`
+- `apps/jobs/tests/statement-wrong-drive-live.test.ts`
+- `apps/mobile/components/nominee-console/BankStatementUpload.tsx`
+- `apps/mobile/components/nominee-console/NomineeConsole.tsx`
+- `apps/mobile/components/nominee-console/console-resume.ts`
+- `apps/mobile/components/nominee-console/console-view.ts`
+- `apps/mobile/components/nominee-console/upload-view.ts`
+- `apps/mobile/tests/unit/bank-statement-upload-view.test.ts`
+- `apps/mobile/tests/unit/nominee-console-resume.test.ts`
+- `apps/mobile/tests/unit/nominee-console-view.test.ts`
+- `docs/adr/ADR-0032-bank-statement-normalization-schema.md`
+- `docs/adr/ADR-0033-bank-statement-intake-pipeline.md`
+- `docs/adr/ADR-0034-object-storage-tier-policy.md`
+- `docs/adr/ADR-0035-reconciliation-matcher-mechanism.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `docs/runbooks/README.md`
+- `docs/runbooks/personal-data-breach-response.md`
+- `friction-budget.md`
+- `governance_boundary.yaml`
+- `microcopy.yaml`
+- `packages/api-client/src/index.ts`
+- `packages/bank-parsers/README.md`
+- `packages/bank-parsers/package.json`
+- `packages/bank-parsers/src/index.ts`
+- `packages/bank-parsers/tsconfig.json`
+- `packages/contracts/src/member-moderation/evidence-refs.ts`
+- `packages/contracts/src/nominee-console/nominee-console.ts`
+- `packages/contracts/src/reconciliation/parse-result.ts`
+- `packages/contracts/src/reconciliation/statement-drives.ts`
+- `packages/contracts/src/reconciliation/statement-storage.ts`
+- `packages/contracts/tests/member-moderation-evidence-refs.test.ts`
+- `packages/contracts/tests/nominee-console.test.ts`
+- `packages/contracts/tests/reconciliation.test.ts`
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/alert/settle.ts`
+- `packages/domain/src/bank-statement/schema.ts`
+- `packages/domain/src/encryption/field-classes.ts`
+- `packages/domain/src/encryption/index.ts`
+- `packages/domain/src/feature-flags/capability-bar.ts`
+- `packages/domain/src/index.ts`
+- `packages/domain/src/member/moderation/evidence-refs.ts`
+- `packages/domain/src/policies/index.ts`
+- `packages/domain/src/reconciliation/events.ts`
+- `packages/domain/src/reconciliation/family-banks-read.ts`
+- `packages/domain/src/reconciliation/index.ts`
+- `packages/domain/src/reconciliation/matcher-reads.ts`
+- `packages/domain/src/reconciliation/reconciliation-review-read.ts`
+- `packages/domain/src/reconciliation/review-reason-codes.ts`
+- `packages/domain/src/schema/bank_statement_entries.ts`
+- `packages/domain/src/schema/index.ts`
+- `packages/domain/tests/bank-statement/schema.test.ts`
+- `packages/domain/tests/feature-flags/capability-bar.test.ts`
+- `packages/domain/tests/integration/alert/settle-cycle.spec.ts`
+- `packages/i18n/locales/en/nominee-console.json`
+- `packages/i18n/locales/hi/nominee-console.json`
+- `packages/queue/src/index.ts`
+- `pnpm-lock.yaml`
+- `scripts/governance-boundary/lib.test.ts`
+
+**Removed**
+
+- `bank-allowlist.yaml`
+- `packages/bank-parsers/scripts/gen-golden-inputs.ts`
+- `packages/bank-parsers/scripts/regen-golden.ts`
+- `packages/bank-parsers/src/allowlist.ts`
+- `packages/bank-parsers/src/errors.ts`
+- `packages/bank-parsers/src/factory.ts`
+- `packages/bank-parsers/src/normalize.ts`
+- `packages/bank-parsers/src/read-statement.ts`
+- `packages/bank-parsers/src/registry.ts`
+- `packages/bank-parsers/tests/allowlist.test.ts`
+- `packages/bank-parsers/tests/defensive.test.ts`
+- `packages/bank-parsers/tests/golden.test.ts`
+- `packages/bank-parsers/tests/read-statement.test.ts`
+- `packages/bank-parsers/tests/registry.test.ts`
+- `packages/bank-parsers/tests/schema-conformance.test.ts`
+- `packages/bank-parsers/bihar/**`: the five parsers and their 250 golden pairs
 
 ### Change Log
 
@@ -324,3 +528,4 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 | 2026-12-27 | 1.3 | Validated. Changed: how a PDF's wrapped text finds its line (AC3); the month-first check (AC5 rule 4); which number is taken, and that two numbers on one line no longer refuse the whole file (AC6); the memory limit, and a plain `.mjs` worker (AC10); Task 2 no longer asks for a check of the built output, which cannot start. F16 to F21, DL10 (proposed), Task 0.7 and three mutations added. DL1 to DL9 unchanged |
 | 2026-12-27 | 1.4 | DL10 answered, as proposed (`2026-12-27-682`). Policy meaning gains its sentence; Task 0.5 checks three. AC6 unchanged but for the word "proposed" |
 | 2026-12-27 | 1.5 | The Panel ruled PQ1 A and PQ2 A (`2026-12-27-683`). Nothing waits for an answer any more; Task 6 may be built |
+| 2026-12-27 | 2.0 | Built (Tasks 0 to 10). One reader for any bank; the password's table (0261); staff page, family's app, helpline page; the five parsers removed. Two gaps in the family's app recorded (`7.19-D1`, `-D2`). Status: review |

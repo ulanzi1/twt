@@ -67,7 +67,8 @@ export function AppealCase({ pariwarId, claimCaseId, acting, onClose, onAct, onD
         )
       ) : (
         <>
-          {query.isRefetchError ? (
+          {/* Paused is offline: ⛔ an error yet, but what is shown is just as old — S30 above must ⛔ stand alone over it. */}
+          {query.isRefetchError || query.fetchStatus === 'paused' ? (
             <p role="alert" className="text-sm text-status-fail-fg" data-testid="appeal-case-refresh-error">
               {t.case.refreshFailed}{' '}
               {/* ⛔ `disabled` (focus would drop): a second press while it loads does nothing — each read is audited. */}

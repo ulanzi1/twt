@@ -817,12 +817,14 @@ describe('code review: what an act leaves on the page', () => {
     fillReview();
     await waitFor(() => expect(actError()).toBe(t.unsure));
     expect(client.reviewAppealStage1).toHaveBeenCalledTimes(1);
-    // The re-read is paused: what is on screen may be old, so no form can be sent.
+    // The re-read is paused: what is on screen may be old, it says so, and no form can be sent.
     expect(client.getAppealCase).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('appeal-case-refresh-error').textContent).toContain('The appeal could not be reloaded, so what is shown may be old.');
     expect(screen.getByTestId('appeal-review-note')).toBeDisabled();
     act(() => void window.dispatchEvent(new Event('online')));
     await waitFor(() => expect(client.getAppealCase).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByTestId('appeal-review-note')).toBeEnabled());
+    expect(screen.queryByTestId('appeal-case-refresh-error')).toBeNull();
   });
 
   it('the last outcome goes when the next act starts and when the case is closed, so the same sentence is said twice and never beside a refusal', async () => {

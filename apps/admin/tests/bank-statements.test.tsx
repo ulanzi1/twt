@@ -32,14 +32,14 @@ const BAD = '44444444-4444-4444-8444-444444444444';
 
 const statement = (over: Partial<StatementDrive['statements'][number]> = {}): StatementDrive['statements'][number] => ({
   statement_event_id: BAD, uploaded_at: '2026-12-20T06:00:00.000Z', uploaded_by: 'family', bank_code: 'sbi', rows_read: 4, status: 'failed',
-  failures: { first_at: '2026-12-21T06:00:00.000Z', last_at: '2026-12-22T06:00:00.000Z' }, set_aside: null, ...over,
+  failures: { first_at: '2026-12-21T06:00:00.000Z', last_at: '2026-12-22T06:00:00.000Z' }, set_aside: null, hand_reading: null, from_list: null, closed_by_staff: null, ...over,
 });
 const drive = (over: Partial<StatementDrive> = {}): StatementDrive => ({
   pool_id: POOL, claim_case_id: CLAIM, pool_canonical_identifier: 'P-2026-12-001', deceased_name: 'Shanti Devi', state: 'closed', closed_at: '2026-12-15T06:00:00.000Z',
   family_banks: [{ bank_name: 'State Bank of India', branch: 'Gaya' }, { bank_name: 'Uttar Bihar Gramin Bank', branch: null }],
   banks: ['State Bank of India', 'Uttar Bihar Gramin Bank'], missing_statement: 'failed', statements: [statement()], ...over,
 });
-const answer = (over: Partial<StatementDrivesResponse> = {}): StatementDrivesResponse => ({ drives: [drive()], truncated: false, can_upload: true, can_set_aside: true, ...over });
+const answer = (over: Partial<StatementDrivesResponse> = {}): StatementDrivesResponse => ({ drives: [drive()], truncated: false, can_upload: true, can_set_aside: true, can_add_list: true, can_check: true, ...over });
 const csv = (name = 'statement.csv') => new File(['x'], name, { type: 'text/csv' });
 const stepUp = () => new ApiError(403, 'auth.step_up_required', 'x');
 

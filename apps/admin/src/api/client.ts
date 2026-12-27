@@ -476,6 +476,15 @@ import {
   StatementDrivesResponse,
   StatementSetAsideResponse,
   type StatementSetAsideReasonCode,
+  CloseTranscriptionResponse,
+  OpenStatementResponse,
+  SendStatementListResponse,
+  TranscriptionDecisionResponse,
+  TranscriptionResponse,
+  type AcceptTranscriptionRequest,
+  type CloseTranscriptionRequest,
+  type SendStatementListRequest,
+  type TranscriptionSendBackReason,
 } from '@twt/contracts';
 // Story 13.1a — the field-worker console (register, approve, find a worker and read their code).
 import {
@@ -2989,6 +2998,42 @@ export function setStatementAside(pariwarId: string, statementEventId: string, r
     StatementSetAsideResponse,
     { method: 'POST', body: JSON.stringify({ reason_code: reasonCode }) },
   );
+}
+
+// ── A statement the system could not read (Story 7.17) ──────────────────────
+// Each act has a step-up context of its own, named beside it.
+
+const statementBase = (pariwarId: string, statementEventId: string): string =>
+  `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/reconciliation/statements/${encodeURIComponent(statementEventId)}`;
+
+/** POST: a link to download the bank's file, and its password when it is locked. ⛔ A GET: each call is one line in the audit. Step-up `statement_file_open`. */
+export function openStatement(pariwarId: string, statementEventId: string): Promise<OpenStatementResponse> {
+  return apiFetch(`${statementBase(pariwarId, statementEventId)}/open`, OpenStatementResponse, { method: 'POST' });
+}
+
+/** POST a list, checked against the bank's own file. Step-up `statement_hand_reading`. */
+export function sendStatementList(pariwarId: string, statementEventId: string, body: SendStatementListRequest): Promise<SendStatementListResponse> {
+  return apiFetch(`${statementBase(pariwarId, statementEventId)}/transcriptions`, SendStatementListResponse, { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** GET the latest list. `counted`: the deposits the second person counted in the bank's file, where the server asks for that first. */
+export function getStatementList(pariwarId: string, statementEventId: string, counted: number | null): Promise<TranscriptionResponse> {
+  return apiFetch(`${statementBase(pariwarId, statementEventId)}/transcription${counted === null ? '' : `?deposits_counted=${String(counted)}`}`, TranscriptionResponse);
+}
+
+/** POST a second person's yes. Step-up `statement_hand_check`. */
+export function acceptStatementList(pariwarId: string, statementEventId: string, transcriptionId: string, body: AcceptTranscriptionRequest): Promise<TranscriptionDecisionResponse> {
+  return apiFetch(`${statementBase(pariwarId, statementEventId)}/transcriptions/${encodeURIComponent(transcriptionId)}/accept`, TranscriptionDecisionResponse, { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** POST a list back, with a fixed reason. Step-up `statement_hand_check`. */
+export function sendBackStatementList(pariwarId: string, statementEventId: string, transcriptionId: string, reason: TranscriptionSendBackReason): Promise<TranscriptionDecisionResponse> {
+  return apiFetch(`${statementBase(pariwarId, statementEventId)}/transcriptions/${encodeURIComponent(transcriptionId)}/send-back`, TranscriptionDecisionResponse, { method: 'POST', body: JSON.stringify({ reason }) });
+}
+
+/** POST: close the request to staff without a list. Step-up `statement_request_close`. */
+export function closeStatementRequest(pariwarId: string, statementEventId: string, body: CloseTranscriptionRequest): Promise<CloseTranscriptionResponse> {
+  return apiFetch(`${statementBase(pariwarId, statementEventId)}/close-request`, CloseTranscriptionResponse, { method: 'POST', body: JSON.stringify(body) });
 }
 
 // ── Reconciliation review-queue surface (Story 9.8) ───────────────────────────

@@ -41,6 +41,7 @@ import { NomineeRefusalsRoute } from './routes/NomineeRefusalsRoute.js';
 import { FraudInvestigationsRoute } from './routes/FraudInvestigationsRoute.js';
 import { NomineeWorkRoute } from './routes/NomineeWorkRoute.js';
 import { BankStatementsRoute } from './routes/BankStatementsRoute.js';
+import { StatementFileRoute } from './routes/StatementFileRoute.js';
 import { FraudRegisterRoute } from './modules/fraud-register/index.js';
 import { LapseExceptionsRoute } from './modules/lapse-exceptions/index.js';
 import { ClaimAppealsRoute, validateClaimAppealsSearch } from './routes/ClaimAppealsRoute.js';
@@ -559,6 +560,13 @@ const bankStatementsRoute = createRoute({
   component: BankStatementsRoute,
 });
 
+// Story 7.17 (DL1) — one statement that the system could not read: its file, the list, the second person.
+const statementFileRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/p/$pariwarId/bank-statements/$statementEventId',
+  component: StatementFileRoute,
+});
+
 // Story 10.11 — the Trustee-Lite worklist: every trustee-attention item across six sources, in one
 // list, each row cross-linking to the surface where the trustee actually acts.
 const trusteeLiteRoute = createRoute({
@@ -669,6 +677,7 @@ const routeTree = rootRoute.addChildren([
   fixedAmountRoute,
   reconciliationReviewRoute,
   bankStatementsRoute,
+  statementFileRoute,
   trusteeLiteRoute,
   moderationAppealsRoute,
   memorialReviewRoute,

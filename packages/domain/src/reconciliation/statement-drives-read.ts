@@ -12,7 +12,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
-import type { ClaimId, PariwarId, PoolId } from '../ids/index.js';
+import type { AlertId, ClaimId, PariwarId, PoolId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
 import { alerts } from '../schema/alerts.js';
 import { claims } from '../schema/claims.js';
@@ -83,6 +83,8 @@ export interface HandReading {
 
 export interface StatementDrive {
   readonly poolId: PoolId;
+  /** ⛔ On the wire. For the drive's days (`resolveAlertLiveWindow`). */
+  readonly alertId: AlertId | null;
   readonly claimCaseId: ClaimId;
   readonly poolCanonicalIdentifier: string;
   readonly deceasedNameCiphertext: string | null;
@@ -216,6 +218,7 @@ export async function listStatementDrives(
       createdAt: p.createdAt,
       drive: {
         poolId: p.poolId,
+        alertId: p.alertId,
         claimCaseId: p.claimCaseId,
         poolCanonicalIdentifier: p.poolCanonicalIdentifier,
         deceasedNameCiphertext: p.deceasedNameCiphertext,

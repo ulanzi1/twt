@@ -16,6 +16,7 @@
 import {
   isReconciliationRationaleRequired,
   reconciliationReasonCodesForOutcome,
+  type MissingStatement,
   type ReconciliationCaseDetail,
   type ReconciliationReviewOutcome,
   type ReconciliationReviewReasonCode,
@@ -33,7 +34,7 @@ import {
   useSession,
   useVerifyStepUp,
 } from '../api/hooks.js';
-import { bankStatementsEn } from '../modules/bank-statements/index.js';
+import { bankOf, bankStatementsEn, dayOnly } from '../modules/bank-statements/index.js';
 import { SahyogTotalsStrip } from '../modules/sahyog-totals/SahyogTotalsStrip.js';
 
 /** English admin-chrome labels (the reason-code machine tokens rendered human-readable). */
@@ -63,9 +64,11 @@ const t = {
   actions: { confirm: 'Confirm', reject: 'Reject', recover: 'Facilitate recovery', reverse: 'Reverse' },
   missingStatement: {
     failed: 'A statement cannot be read',
-    after_close: 'Needs a statement uploaded after the drive closed',
     unread: 'A statement is waiting to be read',
-  } as Record<string, string>,
+    by_hand: 'A statement waits for staff',
+    stops_early: 'The statement stops before the last day to pay',
+    after_close: 'Needs a statement uploaded after the drive closed',
+  } satisfies Record<MissingStatement, string>,
   unavailable: 'unavailable',
   openStatements: 'Open bank statements',
   // Story 7.14 (AC7, DL7, DL8) — what the trustee is told before rejecting anyone. None of it blocks an action.
@@ -76,6 +79,10 @@ const t = {
     not_yet_read: "A bank statement for this drive has not been read yet. This member's payment may have been in it.",
   },
   accounts: (n: number, banks: string) => (n === 1 ? `The family has 1 bank account: ${banks}.` : `The family has ${String(n)} bank accounts: ${banks}.`),
+  // Story 7.17 (AC8) — which days a statement read from a list covers. It blocks nothing.
+  handRead: (bank: string | null, from: string, to: string) =>
+    `A statement ${bank === null ? '' : `from ${bank} `}was read from a list that staff added. It covers ${from} to ${to}.`,
+  startsLate: (from: string) => `It does not show payments made before ${from}.`,
   noAccounts: 'No bank account is recorded for the family.',
   banksRead: (banks: string) => `Statements read since the drive closed: ${banks}.`,
   noBanksRead: 'No statement has been read since the drive closed.',
@@ -144,7 +151,8 @@ function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): Re
   const banks = d.family_banks ?? [];
   const read = d.banks_read_since_close ?? null; // null while the drive is open
   const showBanks = d.member_id !== null && d.status === 'open' && read !== null;
-  if (warnings.length === 0 && !showBanks) return null;
+  const handRead = d.member_id !== null && d.status === 'open' ? (d.hand_read_statements ?? []) : [];
+  if (warnings.length === 0 && !showBanks && handRead.length === 0) return null;
   const names = banks.map((b) => (b.branch ? `${b.bank_name} (${b.branch})` : b.bank_name)).join('; ');
   const same = new Set(banks.map((b) => b.bank_name.trim().toLowerCase())).size < banks.length;
   return (
@@ -156,6 +164,12 @@ function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): Re
           ))}
         </div>
       ) : null}
+      {handRead.map((s) => (
+        <p key={`${s.bank_code ?? ''}|${s.covers_from}|${s.covers_to}`} data-testid="recon-hand-read">
+          {t.handRead(s.bank_code === null ? null : bankOf(s.bank_code), dayOnly(s.covers_from), dayOnly(s.covers_to))}
+          {s.starts_late ? ` ${t.startsLate(dayOnly(s.covers_from))}` : ''}
+        </p>
+      ))}
       {showBanks ? (
         <p data-testid="recon-family-banks">
           {banks.length === 0 ? t.noAccounts : t.accounts(banks.length, names)}{' '}
@@ -441,7 +455,7 @@ export function ReconciliationReviewRoute(): ReactElement {
                       <br />
                       <span className="text-xs text-slate-500">deadline {r.deadline_at ?? '—'}</span>
                     </button>
-                    {r.case_type === 'takeover' ? (
+                    {r.case_type === 'takeover' || r.case_type === 'manual_transcription' ? (
                       <Link to="/p/$pariwarId/bank-statements" params={{ pariwarId }} className="text-sm underline" data-testid={`recon-open-statements-${r.case_key}`}>
                         {t.openStatements}
                       </Link>

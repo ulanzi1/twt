@@ -12,7 +12,7 @@
 //   · A reload that takes an IDLE form's row away (the drive verified, the file no longer failed) closes the form and SAYS so.
 //   ⛔ Colour alone: every state is WORDS.
 
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import {
   STATEMENT_SET_ASIDE_REASON_CODES,
   type BankStatementUploadResponse,
@@ -24,9 +24,12 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { ApiError } from '../../api/client.js';
 import { useAddStatement, useSetStatementAside } from '../../api/hooks.js';
-import { holdKey, needsStepUp, StepUpPanel, type PendingWrite } from '../workplaces/StepUpPanel.js';
+import { needsStepUp } from '../workplaces/StepUpPanel.js';
 import { isAlreadySetAside, setAsideOutcome, uploadOutcome } from './errors.js';
 import { bankStatementsEn as t, fill } from './i18n-en.js';
+import { handReadingWords } from './StatementFile.js';
+import { bankOf, day, dayOnly, fmt, nameOf } from './words.js';
+import { Held, useWrite } from './write-state.js';
 
 type Open = { readonly kind: 'add'; readonly poolId: string } | { readonly kind: 'set-aside'; readonly statementId: string } | null;
 interface Notice {
@@ -37,51 +40,6 @@ interface Notice {
 }
 /** A write's answer. It always closes the form: the list on screen may no longer be true. */
 type OnOutcome = (kind: Notice['kind'], text: string) => void;
-
-const fmt = (iso: string): string => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
-const day = (iso: string): string => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' });
-const nameOf = (d: StatementDrive): string => d.deceased_name ?? t.nameUnavailable;
-/** `unknown`: the claim holds no bank account, so none is recorded (`NO_BANK_RECORDED`). */
-const bankOf = (code: string): string => (code === 'unknown' ? t.bankNotRecorded : (t.bankNames[code] ?? code));
-
-/** The in-flight / held state both forms share: the lock, the step-up hold, and where the focus goes. */
-function useWrite(onBusyChange: (busy: boolean) => void) {
-  const [sending, setSending] = useState(false);
-  const [pending, setPending] = useState<PendingWrite>(null);
-  const busy = sending || pending !== null;
-  useEffect(() => {
-    onBusyChange(busy);
-  }, [busy, onBusyChange]);
-  useEffect(() => () => onBusyChange(false), [onBusyChange]);
-  // Real Chrome drops the focus to <body> when the focused button is disabled (jsdom keeps it): it returns to the form's button once the
-  // form is usable again, and moves into the step-up panel when a write is held.
-  const submitRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const wasBusy = useRef(false);
-  const held = pending === null ? null : holdKey(pending);
-  useEffect(() => {
-    if (held !== null) panelRef.current?.querySelector<HTMLElement>('button, input')?.focus();
-    else if (wasBusy.current && !busy) submitRef.current?.focus();
-    wasBusy.current = busy;
-  }, [held, busy]);
-  return { busy, sending, setSending, pending, setPending, submitRef, panelRef };
-}
-
-function Held({ write, context }: { write: ReturnType<typeof useWrite>; context: string }): ReactElement | null {
-  if (write.pending === null) return null;
-  return (
-    <div ref={write.panelRef} className="contents">
-      <StepUpPanel
-        key={holdKey(write.pending)}
-        context={context}
-        pending={write.pending}
-        onDone={() => write.setPending(null)}
-        onCancel={() => write.setPending(null)}
-        testId="bank-statements-step-up"
-      />
-    </div>
-  );
-}
 
 interface FormProps {
   readonly pariwarId: string;
@@ -320,6 +278,11 @@ function SetAsideForm({ pariwarId, drive, statement, onClose, onOutcome, onBusyC
 
 /** What happened to a statement, beyond its status word. */
 function detailOf(s: DriveStatement): string | null {
+  if (s.hand_reading !== null) return handReadingWords(s).join(' ');
+  if (s.closed_by_staff !== null) {
+    return fill(t.closedBy, { reason: t.handReading.close.reasons[s.closed_by_staff.reason_code], date: fmt(s.closed_by_staff.at), who: s.closed_by_staff.by ?? t.someone });
+  }
+  if (s.from_list !== null) return fill(t.fromList, { count: String(s.rows_read), from: dayOnly(s.from_list.from), to: dayOnly(s.from_list.to) });
   if (s.set_aside !== null) {
     return fill(t.setAsideBy, { reason: t.setAside.reasons[s.set_aside.reason_code], date: fmt(s.set_aside.at), who: s.set_aside.by ?? t.someone });
   }
@@ -337,6 +300,9 @@ export interface StatementDrivesListProps {
   readonly truncated: boolean;
   readonly canUpload: boolean;
   readonly canSetAside: boolean;
+  /** Story 7.17 — either opens the page of a file that waits for staff. */
+  readonly canAddList: boolean;
+  readonly canCheck: boolean;
 }
 
 export function StatementDrivesList(props: StatementDrivesListProps): ReactElement {
@@ -430,6 +396,17 @@ export function StatementDrivesList(props: StatementDrivesListProps): ReactEleme
                       <span className="font-medium">{t.status[s.status]}</span>
                     </p>
                     {detail !== null ? <p className="text-slate-600">{detail}</p> : null}
+                    {s.hand_reading !== null && (props.canAddList || props.canCheck) ? (
+                      <Link
+                        to="/p/$pariwarId/bank-statements/$statementEventId"
+                        params={{ pariwarId, statementEventId: key }}
+                        className="w-fit underline"
+                        aria-describedby={`statement-${key}`}
+                        data-testid="statement-file-link"
+                      >
+                        {t.handReading.open}
+                      </Link>
+                    ) : null}
                     {canSetAside && s.status === 'failed' ? (
                       open?.kind === 'set-aside' && open.statementId === key ? (
                         <SetAsideForm pariwarId={pariwarId} drive={d} statement={s} onClose={closeForm(key)} onOutcome={onOutcome} onBusyChange={setBusy} />

@@ -373,7 +373,7 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
 
   it('AC9, AC1 — closed with a fixed reason: who, when and why stand on the page; again, it says so; "read in another statement" names one that was', async () => {
     const id = await unread();
-    expect((await statementOf(helpline, id)).hand_reading).toMatchObject({ state: 'to_add', answered: false, sent: null });
+    expect((await statementOf(helpline, id)).hand_reading).toMatchObject({ state: 'to_add', answered: false, sent: null, days: { from: today, to: today } });
     expect((await officer.closeRequest(id, { reason_code: 'read_in_another_statement' })).statusCode).toBe(400);
     expect(said(await officer.closeRequest(id, { reason_code: 'read_in_another_statement', read_statement_event_id: id }))).toBe('409 list_other_not_read');
     const done = await officer.closeRequest(id, { reason_code: 'not_a_statement' });

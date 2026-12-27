@@ -1,0 +1,170 @@
+// The browser's reader of a LIST of deposits — Story 7.17 (AC3). A program on an office computer made it from a family's statement; staff paste it here, or
+// choose a CSV or text file. ⛔ Not the reader of bank statements (`@twt/bank-parsers`, which needs a server), and ⛔ Excel files: save them as CSV.
+//
+// ⭐ Only three columns go on: date, amount, payment number. Everything else in the file, names and balances of the family's other money, is dropped HERE and
+// never sent. Lines dated outside the drive's days are left out and counted. A line that cannot be read is named by its row, and then NOTHING is sent: half a
+// list would look like deposits that are missing.
+//
+// The server keeps the same rules itself; what is mirrored here (`paiseOf`, `paymentNumberOf`) is pinned to it by this module's test.
+
+import { STATEMENT_LIST_MAX_LINES, STATEMENT_LIST_MAX_PAISE } from '@twt/contracts';
+
+export type ListProblemCode = 'date' | 'amount' | 'amount_too_large' | 'number_changed' | 'number' | 'columns';
+export interface ListProblem {
+  /** As the person sees it in their file: the first row is 1. */
+  readonly row: number;
+  readonly code: ListProblemCode;
+}
+export interface ReadLine {
+  readonly row: number;
+  /** `YYYY-MM-DD` */
+  readonly date: string;
+  readonly amountPaise: number;
+  readonly paymentNumber: string | null;
+}
+export interface ReadList {
+  readonly lines: readonly ReadLine[];
+  /** Lines dated outside the drive's days, left out. */
+  readonly outside: number;
+  readonly problems: readonly ListProblem[];
+  /** More deposits than one list may hold. */
+  readonly tooMany: boolean;
+}
+export interface DriveDays {
+  readonly from: string | null;
+  readonly to: string | null;
+}
+
+/** An exact mirror of the server's `parseInrToPaise`, but `null` in the place of an error. ⛔ `* 100` on a number with decimals. */
+export function paiseOf(raw: string): number | null {
+  const cleaned = raw
+    .trim()
+    .replace(/^\s*(?:₹|rs\.?)?\s*/i, '')
+    .replace(/[,\s]/g, '')
+    .replace(/(cr|dr)$/i, '');
+  const m = /^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(cleaned);
+  return m ? Number(m[2]) * 100 + Number((m[3] ?? '').padEnd(2, '0')) : null;
+}
+
+/** An exact mirror of the server's `savedPaymentNumber`: 12 digits, the same padded with `0000`, the 16 characters of NEFT, or 22 letters and digits. */
+export function paymentNumberOf(text: string): string | null {
+  if (!/[1-9]/.test(text)) return null;
+  if (/^(?:0000)?\d{12}$/.test(text)) return text.slice(-12);
+  return /^(?=(?:.*\d){8})(?=.*[A-Z])[A-Z0-9]{16}$/.test(text) || /^[A-Za-z0-9]{22}$/.test(text) ? text : null;
+}
+
+/** `DD/MM/YYYY`, `DD-MM-YYYY` or `YYYY-MM-DD`: the day first, always. */
+export function dayOf(raw: string): string | null {
+  const text = raw.trim();
+  const local = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const [y, m, d] = local ? [local[3]!, local[2]!, local[1]!] : iso ? [iso[1]!, iso[2]!, iso[3]!] : [];
+  if (y === undefined || m === undefined || d === undefined) return null;
+  const day = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  const at = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day ? day : null;
+}
+
+/** One separator over the whole text; a cell in quotes may hold it. A row keeps its number, so a blank one counts. */
+function rowsBy(text: string, separator: string): string[][] {
+  const rows: string[][] = [[]];
+  let cell = '';
+  let quoted = false;
+  const endCell = (): void => {
+    rows[rows.length - 1]!.push(cell.trim());
+    cell = '';
+  };
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i]!;
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else quoted = false;
+    } else if (c === '"' && cell.trim() === '') {
+      quoted = true;
+      cell = '';
+    } else if (c === separator) endCell();
+    else if (c === '\n') {
+      endCell();
+      rows.push([]);
+    } else if (c !== '\r') cell += c;
+  }
+  endCell();
+  return rows;
+}
+
+interface Columns {
+  readonly date: number;
+  readonly amount: number;
+  /** `null`: the list has no column for it. */
+  readonly number: number | null;
+}
+const isWord = (cell: string): boolean => /\p{L}/u.test(cell) && !/\d{3}/.test(cell);
+/** The columns by the words of a heading row; `null`: this is no heading row; `unusable`: it is one, and has no date or no amount. */
+function headingOf(row: readonly string[]): Columns | 'unusable' | null {
+  const filled = row.filter((c) => c !== '');
+  if (filled.length < 2 || !filled.every(isWord)) return null;
+  const at = (...patterns: readonly RegExp[]): number => patterns.reduce((found, p) => (found >= 0 ? found : row.findIndex((c) => p.test(c))), -1);
+  const date = at(/^(?!.*value).*\bdate\b/i, /\bdate\b/i);
+  const amount = at(/deposit|credit/i, /amount|\bamt\b/i);
+  const number = at(/payment\s*(?:number|no)|\butr\b|\brrn\b/i, /\bref/i);
+  return date < 0 || amount < 0 ? 'unusable' : { date, amount, number: number < 0 ? null : number };
+}
+
+/** Excel turned the number into `4.12E+11`, or cut its zeros: fewer than twelve characters are left of it. */
+const isChangedByExcel = (text: string): boolean => /^\d(?:\.\d+)?e\+?\d+$/i.test(text) || (/^\d+(?:\.0+)?$/.test(text) && text.replace(/\.0+$/, '').length < 12);
+
+export function readList(text: string, days: DriveDays): ReadList {
+  const clean = text.replace(/^\ufeff/, '');
+  // The first separator that divides the first filled row: a tab before a semicolon before a comma, for an amount may hold commas.
+  const tables = ['\t', ';', ','].map((s) => rowsBy(clean, s));
+  const isDivided = (rows: readonly string[][]): boolean => (rows.find((r) => r.some((c) => c !== ''))?.length ?? 0) > 1;
+  const rows = tables.find(isDivided) ?? tables[0]!;
+
+  const lines: ReadLine[] = [];
+  const problems: ListProblem[] = [];
+  let outside = 0;
+  let columns: Columns = { date: 0, amount: 1, number: 2 };
+  let seenFirst = false;
+  for (const [i, cells] of rows.entries()) {
+    if (cells.every((c) => c === '')) continue;
+    const row = i + 1;
+    if (!seenFirst) {
+      seenFirst = true;
+      const heading = headingOf(cells);
+      if (heading === 'unusable') return { lines: [], outside: 0, problems: [{ row, code: 'columns' }], tooMany: false };
+      if (heading !== null) {
+        columns = heading;
+        continue;
+      }
+    }
+    const date = dayOf(cells[columns.date] ?? '');
+    if (date === null) {
+      problems.push({ row, code: 'date' });
+      continue;
+    }
+    if ((days.from !== null && date < days.from) || (days.to !== null && date > days.to)) {
+      outside += 1; // whatever else stands on it: it is not sent
+      continue;
+    }
+    const amountPaise = paiseOf(cells[columns.amount] ?? '');
+    if (amountPaise === null || amountPaise <= 0 || /^\s*[-(]/.test(cells[columns.amount] ?? '')) {
+      problems.push({ row, code: 'amount' });
+      continue;
+    }
+    if (amountPaise > STATEMENT_LIST_MAX_PAISE) {
+      problems.push({ row, code: 'amount_too_large' });
+      continue;
+    }
+    const printed = (columns.number === null ? '' : (cells[columns.number] ?? '')).replace(/^'/, '').trim();
+    const paymentNumber = paymentNumberOf(printed);
+    if (paymentNumber === null && printed !== '' && !/^[-–—]+$/.test(printed)) {
+      problems.push({ row, code: isChangedByExcel(printed) ? 'number_changed' : 'number' });
+      continue;
+    }
+    lines.push({ row, date, amountPaise, paymentNumber });
+  }
+  return { lines, outside, problems, tooMany: lines.length > STATEMENT_LIST_MAX_LINES };
+}

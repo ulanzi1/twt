@@ -1902,6 +1902,52 @@ export function useSetStatementAside(pariwarId: string) {
   });
 }
 
+// ── A statement the system could not read (Story 7.17) ──
+export const statementListKey = (pariwarId: string, statementEventId: string) => ['statement-list', pariwarId, statementEventId] as const;
+
+/** ⛔ The answer may hold a family's password: nothing of it is kept in the cache, and the page holds it only while it is open. */
+export function useOpenStatement(pariwarId: string, statementEventId: string) {
+  return useMutation({ mutationFn: () => api.openStatement(pariwarId, statementEventId), gcTime: 0 });
+}
+
+/** The latest list of one file. `counted`: see `getStatementList`. */
+export function useStatementList(pariwarId: string, statementEventId: string, counted: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: [...statementListKey(pariwarId, statementEventId), counted],
+    queryFn: () => api.getStatementList(pariwarId, statementEventId, counted),
+    enabled,
+    placeholderData: keepPreviousData, // the count stays on screen, and keeps the focus, while it is asked about
+    gcTime: 0, // payment numbers
+  });
+}
+
+/** Reloaded on EVERY answer but a step-up, as for the other writes on a statement. */
+function useStatementListWrite<V, R>(pariwarId: string, statementEventId: string, mutationFn: (v: V) => Promise<R>) {
+  const changed = useStatementsChanged(pariwarId);
+  const qc = useQueryClient();
+  const all = (): void => {
+    changed();
+    void qc.invalidateQueries({ queryKey: statementListKey(pariwarId, statementEventId) });
+  };
+  return useMutation({ mutationFn, onSuccess: all, onError: (err) => (isStepUp(err) ? undefined : all()), gcTime: 0 });
+}
+export function useSendStatementList(pariwarId: string, statementEventId: string) {
+  return useStatementListWrite(pariwarId, statementEventId, (body: import('@twt/contracts').SendStatementListRequest) => api.sendStatementList(pariwarId, statementEventId, body));
+}
+export function useDecideStatementList(pariwarId: string, statementEventId: string) {
+  return useStatementListWrite(
+    pariwarId,
+    statementEventId,
+    (v: { transcriptionId: string } & ({ accept: true; counted: number | null } | { accept: false; reason: import('@twt/contracts').TranscriptionSendBackReason })) =>
+      v.accept
+        ? api.acceptStatementList(pariwarId, statementEventId, v.transcriptionId, v.counted === null ? {} : { deposits_counted: v.counted })
+        : api.sendBackStatementList(pariwarId, statementEventId, v.transcriptionId, v.reason),
+  );
+}
+export function useCloseStatementRequest(pariwarId: string, statementEventId: string) {
+  return useStatementListWrite(pariwarId, statementEventId, (body: import('@twt/contracts').CloseTranscriptionRequest) => api.closeStatementRequest(pariwarId, statementEventId, body));
+}
+
 /** The four step-up-gated actions — each invalidates the queue + the case on success. */
 export function useReconciliationActions(pariwarId: string) {
   const qc = useQueryClient();

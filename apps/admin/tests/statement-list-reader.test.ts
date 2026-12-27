@@ -1,0 +1,89 @@
+// Story 7.17 (AC3) — the browser's reader of a list. Made-up numbers. ⭐ What it mirrors is pinned to the server's own functions, loaded by path: this app must
+// not depend on either package, and its compiler must not take their files in.
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { dayOf, paiseOf, paymentNumberOf, readList } from '../src/modules/bank-statements/list-reader.js';
+
+const load = async <T,>(path: string): Promise<T> => (await import(/* @vite-ignore */ resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages', path))) as T;
+const { savedPaymentNumber } = await load<{ savedPaymentNumber: (text: string) => string | null }>('bank-parsers/src/payment-number.ts');
+const { parseInrToPaise } = await load<{ parseInrToPaise: (raw: string) => number }>('domain/src/bank-statement/schema.ts');
+
+const DAYS = { from: '2026-12-01', to: '2026-12-15' };
+const [A, B] = ['512345678901', '512345678902'];
+const plain = (text: string, days = DAYS) => {
+  const got = readList(text, days);
+  return { lines: got.lines.map((l) => [l.row, l.date, l.amountPaise, l.paymentNumber]), outside: got.outside, problems: got.problems.map((p) => `${String(p.row)}:${p.code}`) };
+};
+const TWO = [[1, '2026-12-02', 50_000, A], [2, '2026-12-03', 150_050, B]];
+const shifted = (n: number) => TWO.map(([row, ...rest]) => [(row as number) + n, ...rest]);
+
+describe('the shapes a program may give', () => {
+  it.each<[string, string, unknown[]]>([
+    ['commas, no heading row', `02/12/2026,500,${A}\n03/12/2026,1500.50,${B}`, TWO],
+    ['tabs, as pasted from Excel', `02/12/2026\t500.00\t${A}\r\n03/12/2026\t1,500.50\t${B}\r\n`, TWO],
+    ['semicolons', `02-12-2026;500;${A}\n3-12-2026;1,500.50;${B}`, TWO],
+    ['an amount with a comma, in quotes', `2026-12-02,"500.00",${A}\n2026-12-03,"1,500.50",${B}`, TWO],
+    ['a heading row in another order', `UTR;Name;Deposit;Date\n${A};RAMESH;500;02/12/2026\n${B};SITA;1500.50;03/12/2026`, shifted(1)],
+    ['a bank’s own headings: the deposits, not the withdrawals; not the value date', `Value Date\tTransaction Date\tWithdrawal\tDeposit Amount\tRef No\tBalance\n01/01/2020\t02/12/2026\t\t500\t${A}\t9\n01/01/2020\t03/12/2026\t\t1500.50\t${B}\t9`, shifted(1)],
+    ['a mark at the start, blank rows and an apostrophe before the number', `\ufeffdate,amount,payment number\n\n02/12/2026,₹ 500,'${A}\n\n03/12/2026,Rs. 1500.50,0000${B}\n`, [[3, ...TWO[0]!.slice(1)], [5, ...TWO[1]!.slice(1)]]],
+  ])('%s', (_name, text, lines) => {
+    expect(plain(text)).toEqual({ lines, outside: 0, problems: [] });
+  });
+
+  it('a deposit with no number: an empty cell, a dash, or no such column', () => {
+    expect(plain(`02/12/2026,500,\n03/12/2026,500,-`).lines.map((l) => l[3])).toEqual([null, null]);
+    expect(plain(`Date,Amount\n02/12/2026,500`).lines).toEqual([[2, '2026-12-02', 50_000, null]]);
+  });
+
+  it('⛔ nothing but the three columns comes out of it', () => {
+    expect(Object.keys(readList(`Date,Name,Amount,UTR,Balance\n02/12/2026,RAMESH KUMAR,500,${A},98765`, DAYS).lines[0]!).sort()).toEqual(['amountPaise', 'date', 'paymentNumber', 'row']);
+  });
+
+  it('lines outside the drive’s days are left out and counted, whatever stands on them; an unknown day is no bound', () => {
+    const text = `30/11/2026,500,${A}\n02/12/2026,500,${A}\n16/12/2026,not an amount,x`;
+    expect(plain(text)).toEqual({ lines: [[2, '2026-12-02', 50_000, A]], outside: 2, problems: [] });
+    expect(readList(`30/11/2026,500,${A}`, { from: null, to: null }).lines).toHaveLength(1);
+  });
+});
+
+describe('what is wrong is named by its row', () => {
+  it.each([
+    ['31/02/2026,500,', '1:date'], ['12/31/2026,500,', '1:date'], ['02.12.2026,500,', '1:date'], ['Total,500,', '1:date'],
+    ['02/12/2026,,', '1:amount'], ['02/12/2026,0,', '1:amount'], ['02/12/2026,-500,', '1:amount'], ['02/12/2026,(500),', '1:amount'], ['02/12/2026,500.123,', '1:amount'],
+    ['02/12/2026,21474836.48,', '1:amount_too_large'],
+    ['02/12/2026,500,4.12E+11', '1:number_changed'], ['02/12/2026,500,51234567890', '1:number_changed'], ['02/12/2026,500,5123.0', '1:number_changed'],
+    ['02/12/2026,500,1234567890123456', '1:number'], ['02/12/2026,500,UPI/CR', '1:number'],
+    ['Date,Name\n02/12/2026,RAMESH', '1:columns'],
+  ])('%s', (text, problem) => {
+    expect(plain(text)).toEqual({ lines: [], outside: 0, problems: [problem] });
+  });
+
+  it('5,000 lines, and one more', () => {
+    const text = (n: number) => Array.from({ length: n }, () => `02/12/2026,500,${A}`).join('\n');
+    expect([readList(text(5_000), DAYS).tooMany, readList(text(5_001), DAYS).tooMany]).toEqual([false, true]);
+  });
+});
+
+describe('LOCKSTEP with the server', () => {
+  it('a payment number', () => {
+    for (const text of [A, `0000${A}`, '000000000000', '0000000000000000', '1234567890123456', 'SBIN526010123456', 'sbin526010123456', 'SBINR52026120112345678', 'ABCDEFGHIJKLMNOPQRSTUV', '51234567890', '4.12E+11', '', ' ']) {
+      expect([text, paymentNumberOf(text)]).toEqual([text, savedPaymentNumber(text)]);
+    }
+  });
+  it('an amount', () => {
+    const server = (text: string): number | null => {
+      try {
+        return parseInrToPaise(text);
+      } catch {
+        return null;
+      }
+    };
+    for (const text of ['1000', '1000.5', '1,000.50', '₹ 1,000', 'Rs. 7', 'rs7', '12,34,567.89', '1.005', '.50', '-5', '5 Cr', '5DR', '0', '0.01', '8.2', '1.1', '', 'x', '1e3', '(5)', '1.2.3']) expect([text, paiseOf(text)]).toEqual([text, server(text)]);
+  });
+  it('a real day, day first', () => {
+    expect([dayOf('01/12/2026'), dayOf('1-2-2026'), dayOf('2026-02-28'), dayOf('2026-02-29'), dayOf('29/02/2028')]).toEqual(['2026-12-01', '2026-02-01', '2026-02-28', null, '2028-02-29']);
+  });
+});

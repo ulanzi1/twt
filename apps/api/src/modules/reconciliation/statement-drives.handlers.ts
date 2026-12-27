@@ -3,7 +3,7 @@
 // The set-aside follows the 6.11 attributed-decision template: the actor's display name FIRST (none ⇒ 409, nothing written), its own
 // transaction, and the audit line after the commit; every refusal is audited too. ⛔ In an audit line: a name, a file's key.
 
-import type { StatementDrivesQuery, StatementDrivesResponse, StatementSetAsideRequest, StatementSetAsideResponse } from '@twt/contracts';
+import { CYCLE_WINDOW_DAYS, type StatementDrivesQuery, type StatementDrivesResponse, type StatementSetAsideRequest, type StatementSetAsideResponse } from '@twt/contracts';
 import { ids, pool as poolDomain, reconciliation } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
@@ -55,6 +55,11 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
       const nameOf = new Map(await Promise.all(people.map(async (id) => [id, await getDisplayName(deps.pool, id)] as const)));
       const [canUpload, canSetAside, canAddList, canCheck] = [await mayUpload(request), await maySetAside(request), await mayAddList(request), await mayCheck(request)];
 
+      // The days of the drives with a file that waits for a list: asked once for each cycle, and a Pariwar has a handful.
+      const cycles = [...new Set(drives.flatMap((d) => (d.alertId !== null && d.statements.some((s) => s.handReading !== null) ? [d.alertId] : [])))];
+      const daysOf = new Map<string, reconciliation.AlertLiveWindow>();
+      for (const alertId of cycles) daysOf.set(alertId, await reconciliation.resolveAlertLiveWindow(request.scopeTx!.tx, { pariwarId, alertId, windowDays: CYCLE_WINDOW_DAYS }));
+
       const response: StatementDrivesResponse = {
         drives: await Promise.all(
           drives.map(async (d) => ({
@@ -82,6 +87,7 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
               },
               hand_reading: s.handReading && {
                 state: s.handReading.state,
+                days: { from: daysOf.get(d.alertId ?? '')?.startInclusive ?? null, to: daysOf.get(d.alertId ?? '')?.endInclusive ?? null },
                 due_at: s.handReading.answered ? null : (s.handReading.dueAt?.toISOString() ?? null),
                 answered: s.handReading.answered,
                 sent:

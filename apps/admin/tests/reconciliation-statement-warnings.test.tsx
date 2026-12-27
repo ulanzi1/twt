@@ -101,3 +101,27 @@ describe('the list (AC6)', () => {
     expect(screen.queryByTestId(`recon-open-statements-${KEY}`)).toBeNull();
   });
 });
+
+describe('Story 7.17 (AC8) — a statement read from a list that staff added', () => {
+  const read = { bank_code: 'Axis Bank', covers_from: '2026-12-10', covers_to: '2026-12-15', starts_late: true };
+  it('its bank, its days, and what it does not show; it is no warning, and blocks nothing', () => {
+    mount({ hand_read_statements: [read, { ...read, bank_code: null, covers_from: '2026-12-01', starts_late: false }] });
+    expect(screen.getAllByTestId('recon-hand-read').map((p) => p.textContent)).toEqual([
+      'A statement from Axis Bank was read from a list that staff added. It covers 10 Dec 2026 to 15 Dec 2026. It does not show payments made before 10 Dec 2026.',
+      'A statement was read from a list that staff added. It covers 1 Dec 2026 to 15 Dec 2026.',
+    ]);
+    expect(screen.queryByTestId('recon-statement-warning')).toBeNull();
+    expect(screen.getByTestId('recon-submit').getAttribute('aria-describedby')).toBeNull();
+  });
+  it.each([['decided', { status: 'rejected' }], ['pool-level', { member_id: null }]])('⛔ on a %s case', (_name, over) => {
+    mount({ hand_read_statements: [read], ...over });
+    expect(screen.queryByTestId('recon-hand-read')).toBeNull();
+  });
+  it.each([['by_hand', 'A statement waits for staff'], ['stops_early', 'The statement stops before the last day to pay']])('%s in words on the list, and the way to the Bank statements page', (missing_statement, words) => {
+    mount({}, { case_type: 'takeover', missing_statement });
+    expect(screen.getByTestId(`recon-queue-row-${KEY}`).textContent).toContain(words);
+    cleanup();
+    mount({}, { case_type: 'manual_transcription' });
+    expect(screen.getByTestId(`recon-open-statements-${KEY}`).getAttribute('href')).toBe('/p/$pariwarId/bank-statements');
+  });
+});

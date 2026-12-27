@@ -26,5 +26,14 @@ function outcomeOf(err: unknown, refused: Readonly<Record<string, string>>, lost
 
 export const uploadOutcome = (err: unknown): WriteOutcome => outcomeOf(err, t.add.refused, t.add.lost);
 export const setAsideOutcome = (err: unknown): WriteOutcome => outcomeOf(err, t.setAside.refused, t.setAside.lost);
+const any = t.handReading.refused;
+export const openOutcome = (err: unknown): WriteOutcome => outcomeOf(err, any, t.handReading.openLost);
+export const listOutcome = (err: unknown): WriteOutcome => outcomeOf(err, { ...any, ...t.handReading.list.refused }, t.handReading.list.lost);
+export const checkOutcome = (err: unknown): WriteOutcome => outcomeOf(err, any, t.handReading.check.lost);
+export const closeOutcome = (err: unknown): WriteOutcome => outcomeOf(err, any, t.handReading.close.lost);
+/** A lost answer asked again hears one of these: it WAS done, by this person, so it is ⛔ shown as an error (Story 7.17, AC5, AC9). */
+export const isAlreadyDone = (err: unknown): boolean =>
+  err instanceof ApiError && ['reconciliation.list_already_accepted', 'reconciliation.list_already_sent_back', 'reconciliation.list_already_closed'].includes(err.code);
+
 /** A lost answer asked again hears this: the statement IS set aside, so it is ⛔ shown as an error (AC4). */
 export const isAlreadySetAside = (err: unknown): boolean => err instanceof ApiError && err.code === 'reconciliation.statement_already_set_aside';

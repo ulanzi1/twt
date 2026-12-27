@@ -30,6 +30,8 @@ export type FamilyBank = z.output<typeof FamilyBank>;
 export const HandReading = z
   .object({
     state: z.enum(['to_add', 'to_check', 'sent_back']),
+    /** The drive's first and last day: a list holds the deposits of these days and no others. `null` for one that is not known. */
+    days: z.object({ from: z.string().nullable(), to: z.string().nullable() }).strict(),
     /** When the family was told it would be read by. `null`: nothing is due, or nothing was asked. */
     due_at: z.string().datetime().nullable(),
     /** A later statement has answered the request. */

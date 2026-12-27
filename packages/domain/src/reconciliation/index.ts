@@ -40,6 +40,9 @@ export * from './statement-drives-read.js';
 // Story 7.12 (DL10), Story 7.14 — what became of a statement: read, failed, set aside. ⛔ In matcher-write.ts, which exports exactly the
 // two verdict emitters.
 export * from './statement-read-write.js';
+// Story 7.17 — the lists that staff add for a statement the system could not read: sent, accepted, sent back; a request closed without one.
+export * from './statement-transcription-write.js';
+export * from './statement-transcription-read.js';
 // Story 7.19 (AC9) — the passwords of a drive's locked files: kept, used, deleted.
 export * from './statement-passwords.js';
 // Story 9.7 (Task 3) — the self-verify screenshot-upload evidence WRITE primitive

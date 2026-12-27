@@ -50,8 +50,8 @@ import {
   type StatementFacts,
 } from './settlement-read.js';
 
-/** The stream's head, then what has happened to this ONE statement — in that order (see the header). */
-async function readStatement(
+/** The stream's head, then what has happened to this ONE statement — in that order (see the header). For the writers of this folder. */
+export async function readStatementOnStream(
   db: Db,
   input: { readonly pariwarId: PariwarId; readonly poolId: PoolId; readonly statementEventId: string },
 ): Promise<{ readonly head: number; readonly facts: StatementFacts }> {
@@ -97,7 +97,7 @@ export async function appendStatementRead(
   const db = bindScopedDb(client);
   const id = payload.statementEventId;
   return withStreamVersionRetry(client, input.poolId, async () => {
-    const { head, facts } = await readStatement(db, { ...input, statementEventId: id });
+    const { head, facts } = await readStatementOnStream(db, { ...input, statementEventId: id });
     // A read WITH rows may follow an `empty` one (a later parser saw them); nothing follows a read with rows.
     if (facts.read.setAside.has(id) || facts.read.withRows.has(id) || (payload.empty && facts.read.empty.has(id))) return false;
     await db.insert(eventsLog).values({
@@ -127,7 +127,7 @@ export async function appendStatementReadFailed(
   const id = payload.statementEventId;
   const day = istDateOf(new Date(payload.failedAt));
   return withStreamVersionRetry(client, input.poolId, async () => {
-    const { head, facts } = await readStatement(db, { ...input, statementEventId: id });
+    const { head, facts } = await readStatementOnStream(db, { ...input, statementEventId: id });
     if (facts.read.setAside.has(id) || facts.read.withRows.has(id) || facts.read.empty.has(id)) return false;
     if ((facts.failures.get(id) ?? []).some((at) => istDateOf(at) === day)) return false;
     await db.insert(eventsLog).values({
@@ -211,7 +211,7 @@ export async function setStatementAside(
   await lockPaymentDecisions(client, alert.alertId);
 
   return withStreamVersionRetry(client, poolId, async (): Promise<StatementSetAsideResult> => {
-    const { head, facts } = await readStatement(db, { pariwarId, poolId, statementEventId });
+    const { head, facts } = await readStatementOnStream(db, { pariwarId, poolId, statementEventId });
     const refused = (reason: StatementSetAsideRefusal): StatementSetAsideResult => ({ outcome: 'refused', poolId, reason });
     // First, so that a lost answer asked again hears "already set aside", even if the drive has settled on it since.
     if (facts.read.setAside.has(statementEventId)) return refused('already_set_aside');

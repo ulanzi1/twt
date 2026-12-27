@@ -19,9 +19,12 @@ import { claims } from '../schema/claims.js';
 import { eventsLog } from '../schema/events_log.js';
 import { memberKycProfiles } from '../schema/member_kyc_profiles.js';
 import { pools } from '../schema/pools.js';
+import type { TranscriptionSendBackReason, TranscriptionWait } from '../schema/statement_transcriptions.js';
 import {
+  RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
+  RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE,
 } from './events.js';
 import { listFamilyBanks, type FamilyBank } from './family-banks-read.js';
 import { STATEMENT_POOL_STATES } from './read.js';
@@ -29,6 +32,7 @@ import {
   STATEMENT_EVENT_COLUMNS,
   STATEMENT_EVENT_TYPES,
   foldStatementFacts,
+  isTranscriptionRequestOpen,
   listStatementsWithSavedRows,
   missingStatementOf,
   statementStatus,
@@ -36,7 +40,9 @@ import {
   type MissingStatement,
   type StatementStatus,
 } from './settlement-read.js';
+import { listLatestStatementLists } from './statement-transcription-read.js';
 
+const HOUR_MS = 3_600_000;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 /** ⚠ MUST equal the `.limit(1000)` literal below (the domain-accessor-invariants gate wants a literal there). */
@@ -48,13 +54,31 @@ export interface DriveStatement {
   readonly uploadedAt: Date;
   readonly uploadedByRole: 'nominee' | 'staff';
   readonly bankCode: string;
-  /** Rows the upload itself read; 0 for a file waiting to be read by hand. */
+  /** Rows the upload itself read; for a file read from a list, that list's deposits; 0 for a file waiting for a person. */
   readonly rowsRead: number;
   readonly status: StatementStatus;
   /** On a `failed` or `waiting` statement only: when the matcher first and last failed on it. */
   readonly failures: { readonly firstAt: Date; readonly lastAt: Date } | null;
   /** On a `set_aside` statement only. */
   readonly setAside: { readonly reasonCode: string; readonly at: Date; readonly actorId: string | null } | null;
+  /** Story 7.17 (AC1) — on a `needs_transcription` statement only. */
+  readonly handReading: HandReading | null;
+  /** Story 7.17 — a list was accepted for it: the days it covers. */
+  readonly fromList: { readonly coversFrom: string; readonly coversTo: string } | null;
+  /** Story 7.17 (AC9) — on a `closed_by_staff` statement only. */
+  readonly closedByStaff: { readonly reasonCode: string; readonly at: Date; readonly actorId: string | null } | null;
+}
+
+/** Where a file that waits for a person stands (Story 7.17). ⛔ A line, a payment number or an actor id. */
+export interface HandReading {
+  readonly state: 'to_add' | 'to_check' | 'sent_back';
+  /** When the family was told it would be read by: the upload and the request's own hours. `null` when there is no request. */
+  readonly dueAt: Date | null;
+  /** A later statement has answered the request: nothing is due any more. */
+  readonly answered: boolean;
+  /** The latest version, once one was sent. */
+  readonly sent: { readonly at: Date; readonly byName: string; readonly lineCount: number; readonly waitsFor: TranscriptionWait | null } | null;
+  readonly sendBackReason: TranscriptionSendBackReason | null;
 }
 
 export interface StatementDrive {
@@ -119,34 +143,57 @@ export async function listStatementDrives(
       bankCode: sql<string | null>`${eventsLog.payload} ->> 'bankCode'`,
       uploadedByRole: sql<string | null>`${eventsLog.payload} ->> 'uploadedByRole'`,
       rowsParsed: sql<number | null>`(${eventsLog.payload} ->> 'rowsParsed')::int`,
-      reasonCode: sql<string | null>`${eventsLog.payload} ->> 'reasonCode'`,
       setAsideAt: sql<string | null>`${eventsLog.payload} ->> 'setAsideAt'`,
+      slaHours: sql<number | null>`(${eventsLog.payload} ->> 'slaHours')::int`,
     })
     .from(eventsLog)
     .where(
-      and(eq(eventsLog.pariwarId, pariwarId), inArray(eventsLog.streamId, poolIds), inArray(eventsLog.eventType, [...STATEMENT_EVENT_TYPES])),
+      and(
+        eq(eventsLog.pariwarId, pariwarId),
+        inArray(eventsLog.streamId, poolIds),
+        inArray(eventsLog.eventType, [...STATEMENT_EVENT_TYPES, RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE]),
+      ),
     );
   const facts = foldStatementFacts(events);
   const savedRows = await listStatementsWithSavedRows(db, { pariwarId, poolIds, statementEventIds: statementsWithFailedDays(facts) });
   const banks = await listFamilyBanks(db, { pariwarId, claimCaseIds: poolRows.map((p) => p.claimCaseId) });
 
   const uploadOf = new Map(events.filter((e) => e.eventType === RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE).map((e) => [e.eventId, e]));
-  const setAsideOf = new Map(
-    events.flatMap((e) => (e.eventType === RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE && e.statementEventId ? [[e.statementEventId, e] as const] : [])),
+  const about = (type: string) => new Map(events.flatMap((e) => (e.eventType === type && e.statementEventId ? [[e.statementEventId, e] as const] : [])));
+  const setAsideOf = about(RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE);
+  const closedOf = about(RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE);
+  // Each upload has a stored file of its own, and its request names it.
+  const requestOf = new Map(
+    events.flatMap((e) => (e.eventType === RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE && e.objectKey ? [[`${e.streamId}|${e.objectKey}`, e] as const] : [])),
   );
+  const waitingForStaff = facts.uploads.filter((u) => statementStatus(u, facts, savedRows) === 'needs_transcription');
+  const lists = await listLatestStatementLists(db, { pariwarId, statementEventIds: waitingForStaff.map((u) => u.statementEventId) });
+  const handReadingOf = (u: (typeof facts.uploads)[number]): HandReading => {
+    const request = requestOf.get(`${u.poolId}|${u.objectKey}`);
+    const list = lists.get(u.statementEventId);
+    return {
+      state: list?.state === 'submitted' ? 'to_check' : list?.state === 'sent_back' ? 'sent_back' : 'to_add',
+      dueAt: request?.slaHours ? new Date(u.uploadedAt.getTime() + request.slaHours * HOUR_MS) : null,
+      answered: request !== undefined && !isTranscriptionRequestOpen({ poolId: u.poolId, version: request.eventVersion, objectKey: u.objectKey }, facts),
+      sent: list ? { at: list.sentAt, byName: list.sentByName, lineCount: list.lineCount, waitsFor: list.waitsFor } : null,
+      sendBackReason: list?.sendBackReason ?? null,
+    };
+  };
   const statementsOf = new Map<string, DriveStatement[]>();
   for (const u of facts.uploads) {
     const raw = uploadOf.get(u.statementEventId)!;
     const status = statementStatus(u, facts, savedRows);
     const failedAt = facts.failures.get(u.statementEventId) ?? [];
     const aside = setAsideOf.get(u.statementEventId);
+    const closed = closedOf.get(u.statementEventId);
+    const fromList = facts.transcribed.get(u.statementEventId);
     const list = statementsOf.get(u.poolId) ?? [];
     list.unshift({
       statementEventId: u.statementEventId,
       uploadedAt: u.uploadedAt,
       uploadedByRole: raw.uploadedByRole === 'staff' ? 'staff' : 'nominee',
       bankCode: raw.bankCode ?? '',
-      rowsRead: raw.rowsParsed ?? 0,
+      rowsRead: fromList?.lineCount ?? raw.rowsParsed ?? 0,
       status,
       failures:
         (status === 'failed' || status === 'waiting') && failedAt.length > 0
@@ -156,6 +203,9 @@ export async function listStatementDrives(
         status === 'set_aside' && aside
           ? { reasonCode: aside.reasonCode ?? '', at: aside.setAsideAt ? new Date(aside.setAsideAt) : aside.occurredAt, actorId: aside.actorId }
           : null,
+      handReading: status === 'needs_transcription' ? handReadingOf(u) : null,
+      fromList: fromList ? { coversFrom: fromList.coversFrom, coversTo: fromList.coversTo } : null,
+      closedByStaff: status === 'closed_by_staff' && closed ? { reasonCode: closed.reasonCode ?? '', at: closed.occurredAt, actorId: closed.actorId } : null,
     });
     statementsOf.set(u.poolId, list);
   }

@@ -109,6 +109,9 @@ export const poolId = uuidBrand('PoolId');
 /** Story 7.19 — a kept password of a locked statement file (its row; ⛔ on the wire). */
 export type StatementPasswordId = Brand<'StatementPasswordId'>;
 export const statementPasswordId = uuidBrand('StatementPasswordId');
+/** Story 7.17 — one version of a list made from a stored statement. Made by the client. */
+export type StatementTranscriptionId = Brand<'StatementTranscriptionId'>;
+export const statementTranscriptionId = uuidBrand('StatementTranscriptionId');
 /** Smart constructor: validates UUID shape, returns a branded `AlertId`. */
 export const alertId = uuidBrand('AlertId');
 /** Smart constructor: validates UUID shape, returns a branded `ContributionId`. */

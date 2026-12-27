@@ -354,3 +354,5 @@ export * from './field-worker-visit-plans-rls.js';
 export * from './field-worker-signals-rls.js';
 // Story 7.19 (0261) — statement_file_passwords tenant-isolation policies (select / insert / update / delete).
 export * from './statement-file-passwords-rls.js';
+// Story 7.17 (0262) — statement_transcriptions tenant-isolation policies (select / insert / update; ⛔ delete).
+export * from './statement-transcriptions-rls.js';

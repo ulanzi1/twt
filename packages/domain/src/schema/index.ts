@@ -602,3 +602,5 @@ export * from './breach_incidents.js';
 export * from './pariwar_disaster_windows.js';
 // Story 7.19 (0261) — the password of a family's locked statement file: Tier-1 ciphertext, one drive, deleted when the drive is Verified.
 export * from './statement_file_passwords.js';
+// Story 7.17 (0262) — the lists of deposits that staff add for a statement the system could not read: one row per version sent.
+export * from './statement_transcriptions.js';

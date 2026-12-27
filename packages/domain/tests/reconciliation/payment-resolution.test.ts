@@ -8,6 +8,7 @@ import {
   hasStatementFailed,
   isPaymentResolved,
   isTranscriptionAnswered,
+  isTranscriptionRequestOpen,
   missingStatementOf,
   paymentKey,
   poolsWithLateStatementRead,
@@ -78,7 +79,7 @@ describe('foldPaymentStates', () => {
   });
 });
 
-const none = { withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>() };
+const none = { withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>(), stopsBeforeClose: new Set<string>() };
 
 describe('poolsWithLateStatementRead', () => {
   const closedAt = new Date('2026-07-30T18:00:00Z');
@@ -105,6 +106,15 @@ describe('poolsWithLateStatementRead', () => {
     );
     expect([...got]).toEqual(['P2']);
   });
+
+  it('⭐ Story 7.17 — one read from a list that stops before the last day never counts', () => {
+    const got = poolsWithLateStatementRead(
+      [upload('short', 'P1', '2026-08-01T00:00:00Z'), upload('whole', 'P2', '2026-08-01T00:00:00Z')],
+      { ...none, withRows: new Set(['short', 'whole']), stopsBeforeClose: new Set(['short']) },
+      closedAt,
+    );
+    expect([...got]).toEqual(['P2']);
+  });
 });
 
 describe('poolsWithUnreadStatement (code review round 2)', () => {
@@ -112,7 +122,7 @@ describe('poolsWithUnreadStatement (code review round 2)', () => {
   it('holds a pool for any READABLE statement that is neither read, nor read as empty, nor set aside — whenever it was uploaded', () => {
     const got = poolsWithUnreadStatement(
       [upload('read', 'P1'), upload('empty', 'P2'), upload('waiting', 'P3'), upload('transcribe', 'P4', false), upload('aside', 'P5')],
-      { withRows: new Set(['read']), empty: new Set(['empty']), setAside: new Set(['aside']) },
+      { withRows: new Set(['read']), empty: new Set(['empty']), setAside: new Set(['aside']), stopsBeforeClose: new Set() },
     );
     expect([...got]).toEqual(['P3']);
   });
@@ -211,5 +221,59 @@ describe('one statement’s story: foldStatementFacts, statementStatus, missingS
     const both = facts(upload('s', { eventVersion: 6 }), about('read', 's'), upload('t', { eventVersion: 7 }), about('read', 't'));
     expect(isTranscriptionAnswered(P, request, both, (id) => id === 't')).toBe(true);
     expect(isTranscriptionAnswered(P, request, both, (id) => id === 'other-bank')).toBe(false);
+  });
+
+  // ── Story 7.17 ─────────────────────────────────────────────────────
+  const byHand = (id: string, over: Partial<StatementEvent> = {}): StatementEvent => upload(id, { parsed: 'false', objectKey: `key-${id}`, ...over });
+  const list = (id: string, over: Partial<StatementEvent> = {}): StatementEvent => ({
+    ...about('read', id), eventType: 'reconciliation.statement-transcribed', coversFrom: '2026-07-16', coversTo: '2026-07-30', coversClose: 'true', lineCount: '2', ...over,
+  });
+  const closedBy = (id: string, reasonCode: string): StatementEvent => ({ ...about('read', id), eventType: 'reconciliation.transcription-closed', reasonCode });
+
+  it('7.17 — a file with an accepted list waits for the matcher like any other, whatever the order of the events; then it is read, with no deposits too', () => {
+    const events = [byHand('s'), list('s', { lineCount: '0' })];
+    for (const order of [events, [...events].reverse()]) {
+      expect(statusIn(order, 's')).toBe('waiting');
+      expect(poolsWithUnreadStatement(foldStatementFacts(order).uploads, foldStatementFacts(order).read)).toEqual(new Set([P]));
+      expect(missing(order)).toBe('unread');
+    }
+    expect(statusIn([...events, about('read', 's')], 's')).toBe('read');
+    expect(missing([...events, about('read', 's')])).toBeNull();
+  });
+
+  it('7.17 — a file whose request was closed holds nothing and never counts; read in the end, it is read', () => {
+    const events = [byHand('s'), closedBy('s', 'cannot_be_read')];
+    expect(statusIn(events, 's')).toBe('closed_by_staff');
+    expect(missing(events)).toBe('after_close');
+    expect(statusIn([upload('s'), about('read', 's', { empty: 'true' }), closedBy('s', 'x')], 's')).toBe('empty'); // the declared order
+  });
+
+  it('7.17 — `by_hand` and `stops_early`, in their order', () => {
+    const stops = [byHand('short'), list('short', { coversClose: 'false' }), about('read', 'short')];
+    expect(missing([byHand('s')])).toBe('by_hand');
+    expect(missing([byHand('s', early)])).toBe('after_close'); // from before the close
+    expect(missing([byHand('s'), upload('late')])).toBe('unread');
+    expect(missing(stops)).toBe('stops_early');
+    expect(missing([...stops, byHand('s')])).toBe('by_hand');
+    expect(missing([...stops, upload('late'), about('read', 'late')])).toBeNull();
+    expect(missing([byHand('s'), upload('bad'), ...failedTwice('bad')])).toBe('failed');
+    expect(missing([byHand('s')], { closed: false })).toBeNull();
+    expect(missing([byHand('s', early), list('s', { coversClose: undefined as never }), about('read', 's')])).toBe('after_close');
+  });
+
+  it('7.17 — a request is open until its OWN file was dealt with, or a later one was read; one without a stored file keeps the old rule', () => {
+    const request = { poolId: P, version: 50, objectKey: 'key-s' };
+    const own = byHand('s', { eventVersion: 49 });
+    const open = (events: StatementEvent[], q = request) => isTranscriptionRequestOpen(q, foldStatementFacts(events));
+    expect(open([own])).toBe(true);
+    expect(open([own, list('s')])).toBe(false); // from acceptance on, finished by the matcher or not
+    expect(open([own, closedBy('s', 'not_a_statement')])).toBe(false);
+    expect(open([own, byHand('t'), list('t')])).toBe(true); // another file's list
+    expect(open([own, { ...list('s'), statementEventId: 'other' }])).toBe(true);
+    expect(open([own, upload('u', { eventVersion: 51 }), about('read', 'u')])).toBe(false);
+    expect(open([own, upload('u', { eventVersion: 48 }), about('read', 'u')])).toBe(true);
+    const bare = { ...request, objectKey: null as never };
+    expect(open([{ ...own, objectKey: null }, list('s')], bare)).toBe(true);
+    expect(open([{ ...own, streamId: 'OTHER' }, list('s')])).toBe(true); // another drive's file under the same key
   });
 });

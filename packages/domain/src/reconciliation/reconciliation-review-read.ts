@@ -64,14 +64,15 @@ import {
 import { DEFAULT_STAFF_TAKEOVER_THRESHOLD_DAYS, computeStaffTakeover } from '../nominee-console/takeover.js';
 import { POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE } from '../nominee-console/read.js';
 import { listEntriesForPools } from './entries.js';
-import { differentBanks, isSameBankOnEvents, listFamilyBanks, type FamilyBank } from './family-banks-read.js';
+import { NO_BANK_RECORDED, differentBanks, isSameBankOnEvents, listFamilyBanks, type FamilyBank } from './family-banks-read.js';
+import { resolveAlertLiveWindow } from './matcher-reads.js';
 import {
   STATEMENT_EVENT_COLUMNS,
   STATEMENT_EVENT_TYPES,
   foldPaymentStates,
   foldStatementFacts,
   isPaymentResolved,
-  isTranscriptionAnswered,
+  isTranscriptionRequestOpen,
   listStatementsWithSavedRows,
   missingStatementOf,
   paymentKey,
@@ -82,6 +83,7 @@ import {
   type MissingStatement,
   type PaymentEvent,
   type PaymentState,
+  type TranscriptionRequest,
 } from './settlement-read.js';
 import {
   RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
@@ -168,6 +170,11 @@ function latest(a: Date | null, b: Date | null): Date | null {
   return a.getTime() >= b.getTime() ? a : b;
 }
 
+/** When the oldest of these requests was raised; `null` when there is none. */
+function oldestOpen(open: readonly { readonly raisedAt: Date }[]): Date | null {
+  return open.reduce<Date | null>((oldest, { raisedAt }) => (oldest === null || raisedAt < oldest ? raisedAt : oldest), null);
+}
+
 /** Build the stable synthetic case key (the detail + action path segment). */
 export function buildCaseKey(caseType: ReconciliationCaseType, poolId: string, memberId: string | null): string {
   return `${caseType}:${poolId}:${memberId ?? ''}`;
@@ -247,8 +254,8 @@ interface CycleInfo {
  *     screenshot attached), never two rows. Per-logical-case dedup keeps the LATEST provenance
  *     (closes the 9.7 duplicate-self-verify-upload re-trigger). Story 7.12 adds two kinds of `mismatch` row that have no mismatch
  *     event: a reversed payment (reason null), and an entered UTR with no statement line (reason `no_statement_entry`).
- *   · manual_transcription — a pool-level staff-transcription request (closes the 9.3 duplicate-upload
- *     re-trigger: one row per pool, latest task).
+ *   · manual_transcription — a pool-level staff-transcription request: one row per pool while ANY of its requests is open, dated by the
+ *     oldest open one (Story 7.17, AC10: files are answered one by one, so the latest request may be finished while an older one waits).
  *   · takeover — a pool whose nominee has been disengaged ≥ N days (`computeStaffTakeover`), or a closed pool still without a
  *     read statement from after its close when its checking period ends (Story 7.12).
  * Scoped to reconciling cycles (alerts in live/closed), ⛔ pools already `settled` — except for a reversed payment, which is listed
@@ -416,13 +423,7 @@ export async function listOpenReconciliationCases(
   }
   const memberCases = new Map<string, MemberCaseAccum>();
 
-  interface PoolCaseAccum {
-    poolId: string;
-    raisedAt: Date;
-    /** The latest request's place on the pool stream — "a LATER statement" is decided by it, ⛔ by a clock that can tie. */
-    version: number;
-  }
-  const transcriptionCases = new Map<string, PoolCaseAccum>();
+  const transcriptionRequests = new Map<string, (TranscriptionRequest & { readonly raisedAt: Date })[]>(); // every one of each pool
 
   for (const r of eventRows) {
     const poolId = typeof r.poolId === 'string' && r.poolId.length > 0 ? r.poolId : r.streamId; // pool-stream events
@@ -489,14 +490,10 @@ export async function listOpenReconciliationCases(
         break;
       }
       case RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE: {
-        // Per-logical-case dedup: one row per pool, latest task (9.3 re-trigger).
-        const acc = transcriptionCases.get(poolId);
-        if (acc === undefined) {
-          transcriptionCases.set(poolId, { poolId, raisedAt: r.occurredAt, version: r.eventVersion });
-        } else {
-          if (r.occurredAt >= acc.raisedAt) acc.raisedAt = r.occurredAt;
-          acc.version = Math.max(acc.version, r.eventVersion);
-        }
+        const request = { poolId, version: r.eventVersion, objectKey: r.objectKey, raisedAt: r.occurredAt };
+        const held = transcriptionRequests.get(poolId);
+        if (held) held.push(request);
+        else transcriptionRequests.set(poolId, [request]);
         break;
       }
       case POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE: {
@@ -619,10 +616,11 @@ export async function listOpenReconciliationCases(
     });
   }
 
-  for (const [poolId, acc] of transcriptionCases) {
+  for (const [poolId, requests] of transcriptionRequests) {
     if (!poolToAlert.has(poolId)) continue; // settled
-    // Story 7.12 — a LATER statement on this pool that has been read answers the request.
-    if (isTranscriptionAnswered(poolId, acc.version, statements)) continue;
+    // One row per pool, for as long as any of its requests is open. A later statement of ANY bank answers here; the trustee's warning asks for the same bank.
+    const raisedAt = oldestOpen(requests.filter((q) => isTranscriptionRequestOpen(q, statements)));
+    if (raisedAt === null) continue;
     const alertId = poolToAlert.get(poolId) ?? null;
     rows.push({
       caseKey: buildCaseKey('manual_transcription', poolId, null),
@@ -632,7 +630,7 @@ export async function listOpenReconciliationCases(
       memberId: null,
       mismatchReason: null,
       deadlineAt: alertId ? (deadlineByAlert.get(alertId) ?? null) : null,
-      raisedAt: acc.raisedAt,
+      raisedAt,
       screenshotObjectKey: null,
       overpaymentExcessPaise: null, // a pool-level transcription case has no amount fact
     });
@@ -785,16 +783,32 @@ export interface ReconciliationCaseDetail {
   readonly familyBanks: readonly FamilyBank[];
   /** Story 7.14 (AC7, DL8) — the bank codes whose statements have been read since the close; `null` while the drive is open. */
   readonly banksReadSinceClose: readonly string[] | null;
+  /** Story 7.17 (AC8) — on an open member's case of a closed drive: each statement from after the close that was read from a list staff added. */
+  readonly handReadStatements: readonly HandReadStatement[];
+}
+
+/** The days a statement read from a list covers. A fact for the trustee: it blocks nothing (`2026-12-27-676`, A1). */
+export interface HandReadStatement {
+  /** `null`: the claim names no bank. */
+  readonly bankCode: string | null;
+  readonly coversFrom: string;
+  readonly coversTo: string;
+  /** It starts after the drive's first day: it does not show the payments before. */
+  readonly startsLate: boolean;
 }
 
 /** How many of a drive's statements hold deposits nobody could check (Story 7.14, DL7). */
 export interface UncheckedStatements {
+  /** … or its request was closed by a reviewer because it cannot be read, or is no longer stored (Story 7.17, DL9). */
   readonly setAside: number;
   /** Opened, and no payments could be read from it. ⛔ One since read with rows. */
   readonly empty: number;
-  /** Waiting for staff to read it by hand: a LATER statement OF THE SAME BANK that has been read answers it (`2026-12-26-667`). */
+  /**
+   * Waiting for staff to read it by hand: a LATER statement OF THE SAME BANK that has been read answers it (`2026-12-26-667`), and so does its own list
+   * or a reviewer who closed it (Story 7.17).
+   */
   readonly awaitingTranscription: number;
-  /** Failed, or still waiting its turn, and none of its lines saved (`2026-12-26-667`). */
+  /** Failed, or still waiting its turn, and none of its lines saved (`2026-12-26-667`). ⛔ One read from a list: its lines are saved, if it has any. */
   readonly notYetRead: number;
 }
 
@@ -901,7 +915,7 @@ export async function getReconciliationCaseDetail(
   const paymentEvents: PaymentEvent[] = [];
   const statements = foldStatementFacts(rows);
   const { uploads, read } = statements;
-  const transcriptionRequests: { version: number; bankCode: string | null }[] = []; // version: on the pool stream
+  const transcriptionRequests: (TranscriptionRequest & { bankCode: string | null; raisedAt: Date })[] = [];
   const bankOf = new Map<string, string>(); // statement → the bank it was uploaded for
   let hasMismatchEvent = false;
   let poolOpenAt: Date | undefined;
@@ -957,7 +971,7 @@ export async function getReconciliationCaseDetail(
         break;
       case RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE:
         notes.push({ kind: 'manual_transcription', at: r.occurredAt, detail: r.reason ?? null });
-        transcriptionRequests.push({ version: r.eventVersion, bankCode: r.bankCode });
+        transcriptionRequests.push({ poolId, version: r.eventVersion, objectKey: r.objectKey, bankCode: r.bankCode, raisedAt: r.occurredAt });
         // ⛔ A member's case: the request is the POOL's, and would put its own date on every member of that pool.
         if (memberId === null && (raisedAt === null || r.occurredAt >= raisedAt)) raisedAt = r.occurredAt;
         break;
@@ -1037,6 +1051,8 @@ export async function getReconciliationCaseDetail(
         thresholdDays: takeoverThresholdDays,
         now,
       }) ?? raisedAt;
+  } else if (caseType === 'manual_transcription') {
+    raisedAt = oldestOpen(transcriptionRequests.filter((q) => isTranscriptionRequestOpen(q, statements))) ?? raisedAt; // the list's own date
   }
 
   // The list's rule for a screenshot with no mismatch event: the same reason here.
@@ -1062,15 +1078,19 @@ export async function getReconciliationCaseDetail(
   // has ONE bank: with two, nothing says which of them the old name was, and the other account's statement says nothing about that file.
   const banksNow = differentBanks(familyBanks);
   const isGone = (bankCode: string): boolean => banksNow.length === 1 && !isSameBankOnEvents(banksNow[0]!, bankCode);
+  /** Closed without a list, and its deposits are still unchecked. ⛔ The other two reasons: read in another statement, or no statement at all. */
+  const isClosedUnread = (id: string): boolean => ['cannot_be_read', 'stored_file_missing'].includes(statements.closedByStaff.get(id) ?? '');
   const uncheckedStatements: UncheckedStatements = {
-    setAside: uploads.filter((u) => statusOf(u) === 'set_aside').length,
+    setAside: uploads.filter((u) => statusOf(u) === 'set_aside' || (statusOf(u) === 'closed_by_staff' && isClosedUnread(u.statementEventId))).length,
     empty: uploads.filter((u) => statusOf(u) === 'empty').length,
     // A request that names no bank has none to match: any later statement that has been read answers it.
-    awaitingTranscription: transcriptionRequests.filter(
-      ({ version, bankCode }) =>
-        !isTranscriptionAnswered(poolId, version, statements, (id) => bankCode === null || isGone(bankCode) || isSameBankOnEvents(bankOf.get(id) ?? '', bankCode)),
+    awaitingTranscription: transcriptionRequests.filter((q) =>
+      isTranscriptionRequestOpen(q, statements, (id) => q.bankCode === null || isGone(q.bankCode) || isSameBankOnEvents(bankOf.get(id) ?? '', q.bankCode)),
     ).length,
-    notYetRead: uploads.filter((u) => !savedRows.has(u.statementEventId) && (statusOf(u) === 'failed' || statusOf(u) === 'waiting')).length,
+    // ⭐ A list with no deposits saves no lines, and is not unread for that.
+    notYetRead: uploads.filter(
+      (u) => !savedRows.has(u.statementEventId) && !statements.transcribed.has(u.statementEventId) && (statusOf(u) === 'failed' || statusOf(u) === 'waiting'),
+    ).length,
   };
   const banksReadSinceClose =
     closeInstant === undefined
@@ -1078,10 +1098,21 @@ export async function getReconciliationCaseDetail(
       : [
           ...new Set(
             uploads
-              .filter((u) => u.uploadedAt.getTime() >= closeInstant.getTime() && statusOf(u) === 'read')
+              .filter((u) => u.uploadedAt.getTime() >= closeInstant.getTime() && statusOf(u) === 'read' && !read.stopsBeforeClose.has(u.statementEventId))
               .flatMap((u) => bankOf.get(u.statementEventId) ?? []),
           ),
         ].sort();
+  const closedAt = closeInstant;
+  const handRead =
+    memberId === null || status !== 'open' || closedAt === undefined || alertId === null
+      ? []
+      : uploads.filter((u) => u.uploadedAt.getTime() >= closedAt.getTime() && statements.transcribed.has(u.statementEventId));
+  const firstDay = handRead.length === 0 || alertId === null ? undefined : (await resolveAlertLiveWindow(db, { pariwarId, alertId })).startInclusive;
+  const handReadStatements = handRead.map((u): HandReadStatement => {
+    const { coversFrom, coversTo } = statements.transcribed.get(u.statementEventId)!;
+    const bank = bankOf.get(u.statementEventId) ?? NO_BANK_RECORDED;
+    return { bankCode: bank === NO_BANK_RECORDED ? null : bank, coversFrom, coversTo, startsLate: firstDay !== undefined && coversFrom > firstDay };
+  });
   const attestation =
     memberId === null
       ? null
@@ -1122,6 +1153,7 @@ export async function getReconciliationCaseDetail(
     uncheckedStatements,
     familyBanks,
     banksReadSinceClose,
+    handReadStatements,
   };
 }
 

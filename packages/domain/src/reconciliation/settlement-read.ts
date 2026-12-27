@@ -7,7 +7,8 @@
 //   (b) the calendar-aware checking period has passed;
 //   (c) at least one statement uploaded AT OR AFTER the close has been READ by the matcher (with rows), and ⛔ readable statement of the
 //       pool, whenever uploaded, is still unread (`-652`, second dated line) — except one a person has SET ASIDE after it kept failing
-//       (its third dated line, Story 7.14), which holds nothing and ⛔ counts as the late statement either;
+//       (its third dated line, Story 7.14), which holds nothing and ⛔ counts as the late statement either. A statement read from a LIST
+//       that staff added counts only when it reaches the drive's last day (Story 7.17, DL7; `2026-12-27-691`);
 //   (d) every member who entered a UTR for the pool has a live confirmation or a standing rejection.
 //
 // ⛔ NEVER computed from the review queue: its `takeover` and `manual_transcription` rows do not mean "a payment is unresolved", so
@@ -37,7 +38,9 @@ import {
   RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
   RECONCILIATION_STATEMENT_READ_FAILED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
+  RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE,
 } from './events.js';
 
 // ── Is this payment resolved? ─────────────────────────────────────────────────
@@ -153,7 +156,7 @@ export interface UploadedStatement {
   readonly statementEventId: string;
   readonly poolId: string;
   readonly uploadedAt: Date;
-  /** The upload said the file parsed, so the matcher can read it. A file waiting for hand transcription is ⛔ readable. */
+  /** The matcher can read it: the upload said the file parsed, or a list for it was accepted (Story 7.17). A file waiting for a person is ⛔ readable. */
   readonly readable: boolean;
 }
 
@@ -163,6 +166,11 @@ export interface ReadStatements {
   readonly empty: ReadonlySet<string>;
   /** Story 7.14 (AC5) — set aside by a person. REQUIRED, so that a reader which forgets it does not compile. */
   readonly setAside: ReadonlySet<string>;
+  /**
+   * Story 7.17 (AC8, DL7) — read from a list, and it stops before the drive's last day: never the statement from after the close, and that is ALL. Its
+   * lines match, it answers its request, and it holds the drive until it is read. REQUIRED, for the same reason.
+   */
+  readonly stopsBeforeClose: ReadonlySet<string>;
 }
 
 /** The matcher can read it, and it has ⛔ been dealt with: not read, not `empty`, not set aside. The ONE meaning of "unread". */
@@ -189,7 +197,8 @@ export function poolsWithUnreadStatement(uploads: Iterable<UploadedStatement>, r
 
 /**
  * The pools for which DL4 (c) holds: a statement uploaded AT OR AFTER the close — by the family or by staff — that the matcher has
- * read. ⛔ An earlier statement says nothing about the payments that came after it, however completely it was read. ⛔ One set aside. PURE.
+ * read. ⛔ An earlier statement says nothing about the payments that came after it, however completely it was read. ⛔ One set aside. ⛔ One read from a
+ * list that stops before the last day to pay: it says nothing about the payments after ITS last day (Story 7.17). PURE.
  */
 export function poolsWithLateStatementRead(
   uploads: Iterable<UploadedStatement>,
@@ -198,7 +207,8 @@ export function poolsWithLateStatementRead(
 ): ReadonlySet<string> {
   const out = new Set<string>();
   for (const u of uploads) {
-    if (u.uploadedAt.getTime() >= closedAt.getTime() && countsAsRead(u.statementEventId, read)) out.add(u.poolId);
+    const late = u.uploadedAt.getTime() >= closedAt.getTime(); // when the FILE arrived, ⛔ when its list did
+    if (late && countsAsRead(u.statementEventId, read) && !read.stopsBeforeClose.has(u.statementEventId)) out.add(u.poolId);
   }
   return out;
 }
@@ -211,6 +221,8 @@ export const STATEMENT_EVENT_TYPES = [
   RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
   RECONCILIATION_STATEMENT_READ_FAILED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE,
+  RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE,
 ] as const;
 
 /** One pool-stream event about a statement. Any other event type is ignored, so a wider scan can be passed as it is. */
@@ -228,6 +240,15 @@ export interface StatementEvent {
   readonly empty: string | null;
   /** `payload.failedAt`, on a failure. */
   readonly failedAt: string | null;
+  /** `payload.objectKey`, on an upload and on a request: it says which request is about which upload. ⛔ Never returned by a reader. */
+  readonly objectKey?: string | null;
+  /** On an accepted list (Story 7.17): the days it covers, `'true'` when it reaches the drive's last day, and how many deposits it holds. */
+  readonly coversFrom?: string | null;
+  readonly coversTo?: string | null;
+  readonly coversClose?: string | null;
+  readonly lineCount?: string | null;
+  /** On a set-aside or a closed request. */
+  readonly reasonCode?: string | null;
 }
 
 /** The columns of a {@link StatementEvent}, for any reader of the pool stream. */
@@ -241,11 +262,26 @@ export const STATEMENT_EVENT_COLUMNS = {
   parsed: sql<string | null>`${eventsLog.payload} ->> 'parsed'`,
   empty: sql<string | null>`${eventsLog.payload} ->> 'empty'`,
   failedAt: sql<string | null>`${eventsLog.payload} ->> 'failedAt'`,
+  objectKey: sql<string | null>`${eventsLog.payload} ->> 'objectKey'`,
+  coversFrom: sql<string | null>`${eventsLog.payload} ->> 'coversFrom'`,
+  coversTo: sql<string | null>`${eventsLog.payload} ->> 'coversTo'`,
+  coversClose: sql<string | null>`${eventsLog.payload} ->> 'coversClose'`,
+  lineCount: sql<string | null>`${eventsLog.payload} ->> 'lineCount'`,
+  reasonCode: sql<string | null>`${eventsLog.payload} ->> 'reasonCode'`,
 } as const;
 
 export interface FoldedStatement extends UploadedStatement {
   /** Its place on the pool stream — "a LATER statement" is decided by it, ⛔ by a clock that can tie. */
   readonly version: number;
+  /** Which stored file it is. ⛔ Never returned by a reader. */
+  readonly objectKey: string | null;
+}
+
+/** A statement whose list was accepted (Story 7.17). */
+export interface TranscribedStatement {
+  readonly coversFrom: string;
+  readonly coversTo: string;
+  readonly lineCount: number;
 }
 
 /** Every statement of the scanned pools, and what became of each. */
@@ -254,17 +290,23 @@ export interface StatementFacts {
   readonly read: ReadStatements;
   /** When the matcher failed on it, oldest first, by the matcher's own clock. */
   readonly failures: ReadonlyMap<string, readonly Date[]>;
+  /** Story 7.17 — a list was accepted for it: its lines are saved, whether or not the matcher has finished with it. */
+  readonly transcribed: ReadonlyMap<string, TranscribedStatement>;
+  /** Story 7.17 (DL9) — a reviewer closed its request without a list: statement → the reason code. */
+  readonly closedByStaff: ReadonlyMap<string, string>;
 }
 
 /** Fold pool-stream events into {@link StatementFacts}. PURE; the order of `events` does not matter. */
 export function foldStatementFacts(events: Iterable<StatementEvent>): StatementFacts {
-  const uploads: FoldedStatement[] = [];
-  const read = { withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>() };
+  const found: FoldedStatement[] = [];
+  const read = { withRows: new Set<string>(), empty: new Set<string>(), setAside: new Set<string>(), stopsBeforeClose: new Set<string>() };
   const failures = new Map<string, Date[]>();
+  const transcribed = new Map<string, TranscribedStatement>();
+  const closedByStaff = new Map<string, string>();
   for (const e of events) {
     if (e.eventType === RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE) {
-      uploads.push({
-        statementEventId: e.eventId, poolId: e.streamId, uploadedAt: e.occurredAt, version: e.eventVersion, readable: e.parsed === 'true',
+      found.push({
+        statementEventId: e.eventId, poolId: e.streamId, uploadedAt: e.occurredAt, version: e.eventVersion, readable: e.parsed === 'true', objectKey: e.objectKey ?? null,
       });
       continue;
     }
@@ -278,11 +320,18 @@ export function foldStatementFacts(events: Iterable<StatementEvent>): StatementF
       const held = failures.get(e.statementEventId);
       if (held) held.push(at);
       else failures.set(e.statementEventId, [at]);
+    } else if (e.eventType === RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE) {
+      transcribed.set(e.statementEventId, { coversFrom: e.coversFrom ?? '', coversTo: e.coversTo ?? '', lineCount: Number(e.lineCount ?? 0) });
+      if (e.coversClose !== 'true') read.stopsBeforeClose.add(e.statementEventId);
+    } else if (e.eventType === RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE) {
+      closedByStaff.set(e.statementEventId, e.reasonCode ?? '');
     }
   }
+  // Once every event is seen, ⛔ as the upload goes by: the order of `events` does not matter.
+  const uploads = found.map((u) => (transcribed.has(u.statementEventId) ? { ...u, readable: true } : u));
   uploads.sort((a, b) => (a.poolId < b.poolId ? -1 : a.poolId > b.poolId ? 1 : a.version - b.version));
   for (const at of failures.values()) at.sort((a, b) => a.getTime() - b.getTime());
-  return { uploads, read, failures };
+  return { uploads, read, failures, transcribed, closedByStaff };
 }
 
 /**
@@ -295,7 +344,8 @@ export function hasStatementFailed(failedAt: Iterable<Date>): boolean {
   return days.size >= 2;
 }
 
-export const STATEMENT_STATUSES = ['set_aside', 'read', 'empty', 'needs_transcription', 'failed', 'waiting'] as const;
+/** `closed_by_staff`: a reviewer closed its request without a list (Story 7.17). It holds nothing and never counts as the late statement. */
+export const STATEMENT_STATUSES = ['set_aside', 'read', 'empty', 'closed_by_staff', 'needs_transcription', 'failed', 'waiting'] as const;
 export type StatementStatus = (typeof STATEMENT_STATUSES)[number];
 
 /**
@@ -304,13 +354,14 @@ export type StatementStatus = (typeof STATEMENT_STATUSES)[number];
  */
 export function statementStatus(
   u: Pick<UploadedStatement, 'statementEventId' | 'readable'>,
-  facts: Pick<StatementFacts, 'read' | 'failures'>,
+  facts: Pick<StatementFacts, 'read' | 'failures' | 'closedByStaff'>,
   savedRows: ReadonlySet<string>,
 ): StatementStatus {
   const id = u.statementEventId;
   if (facts.read.setAside.has(id)) return 'set_aside';
   if (facts.read.withRows.has(id)) return 'read';
   if (facts.read.empty.has(id)) return 'empty';
+  if (facts.closedByStaff.has(id)) return 'closed_by_staff';
   if (!u.readable) return 'needs_transcription';
   if (!savedRows.has(id) && hasStatementFailed(facts.failures.get(id) ?? [])) return 'failed';
   return 'waiting';
@@ -324,12 +375,15 @@ export function statementsWithFailedDays(facts: StatementFacts): string[] {
 }
 
 /**
- * What is wrong with a drive's statements, or `null` (Story 7.12 AC6, Story 7.14 AC6).
+ * What is wrong with a drive's statements, or `null` (Story 7.12 AC6, Story 7.14 AC6, Story 7.17 AC1). The FIRST that holds, in this order.
  *   · `failed`      — one cannot be read, and a person must decide about it. FIRST: nobody would otherwise know to. On an open drive too.
- *   · `after_close` — closed, and none uploaded since the close has been read or is on its way.
  *   · `unread`      — closed, and a readable one is still waiting its turn.
+ *   · `by_hand`     — closed, and one from after the close waits for a list from staff.
+ *   · `stops_early` — closed, and one from after the close was read from a list, but none reaches the last day to pay.
+ *   · `after_close` — closed, and none uploaded since the close has been read or is on its way.
  */
-export type MissingStatement = 'failed' | 'after_close' | 'unread';
+export const MISSING_STATEMENTS = ['failed', 'unread', 'by_hand', 'stops_early', 'after_close'] as const;
+export type MissingStatement = (typeof MISSING_STATEMENTS)[number];
 
 /** The ONE answer to "what is missing?", for the review queue, the case detail and the Bank statements page. PURE. */
 export function missingStatementOf(input: {
@@ -345,7 +399,11 @@ export function missingStatementOf(input: {
   if (closedAt === null) return null;
   const unread = own.filter((u) => isUnread(u, facts.read));
   if (poolsWithLateStatementRead(own, facts.read, closedAt).size > 0) return unread.length > 0 ? 'unread' : null;
-  return unread.some((u) => u.uploadedAt.getTime() >= closedAt.getTime()) ? 'unread' : 'after_close';
+  const late = own.filter((u) => u.uploadedAt.getTime() >= closedAt.getTime());
+  if (late.some((u) => isUnread(u, facts.read))) return 'unread';
+  if (late.some((u) => statementStatus(u, facts, input.savedRows) === 'needs_transcription')) return 'by_hand';
+  // Every late one that was read stops early, or the drive would have its late statement.
+  return late.some((u) => countsAsRead(u.statementEventId, facts.read)) ? 'stops_early' : 'after_close';
 }
 
 /**
@@ -361,6 +419,30 @@ export function isTranscriptionAnswered(
   return facts.uploads.some(
     (u) => u.poolId === poolId && u.version > version && countsAsRead(u.statementEventId, facts.read) && mayAnswer(u.statementEventId),
   );
+}
+
+/** One request to staff to read a file (`reconciliation.manual_transcription_requested`). */
+export interface TranscriptionRequest {
+  readonly poolId: string;
+  /** Its place on the pool stream. */
+  readonly version: number;
+  /** The stored file it is about; `null` on a request without one. */
+  readonly objectKey: string | null;
+}
+
+/**
+ * Is this request still open? The ONE answer, for the review list, the case detail and the Bank statements page (Story 7.17, AC10). PURE.
+ *   · Its OWN file, found by the stored file's key, was dealt with: a list for it was accepted, or a reviewer closed it.
+ *   · Or a LATER statement answers it, by {@link isTranscriptionAnswered}. ⭐ A file cannot do that for its own request: the request stands after it.
+ */
+export function isTranscriptionRequestOpen(
+  { poolId, version, objectKey }: TranscriptionRequest,
+  facts: StatementFacts,
+  mayAnswer?: (statementEventId: string) => boolean,
+): boolean {
+  const own = objectKey === null ? undefined : facts.uploads.find((u) => u.poolId === poolId && u.objectKey === objectKey);
+  if (own && (facts.transcribed.has(own.statementEventId) || facts.closedByStaff.has(own.statementEventId))) return false;
+  return !isTranscriptionAnswered(poolId, version, facts, mayAnswer);
 }
 
 /** Of these statements, the ones with rows saved in the database. A save is all or nothing. Tenant-scoped. */

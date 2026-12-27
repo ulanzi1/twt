@@ -50,11 +50,25 @@ export interface StatementEntryProvenance {
 /** UUIDv5 namespace of a SAVED statement line. ⛔ Never change it: every re-read of a stored file would save its lines a second time. */
 export const STATEMENT_LINE_NAMESPACE = '6f0d1c1e-7a14-5b6e-9d0b-3c5a7e140714';
 
+/** UUIDv5 namespace of a line of a LIST that staff added (Story 7.17). ⛔ Never change it, and never the one above: a list's lines are not a parser's. */
+export const LIST_LINE_NAMESPACE = 'b2a4c7d9-0717-5e3f-8c61-9f27d04a5b18';
+/** The reader's version on a line of a list: nobody's parser read it. */
+export const LIST_PARSER_VERSION = 'list@1';
+
 /** The id one parsed line is saved under for ONE drive: UUIDv5 over `<pool id>|<parser's entry id>`. Deterministic (Story 7.14, AC8). */
 export function deriveStatementLineId(poolId: PoolId, parsedEntryId: string): BankStatementEntryId {
+  return uuidV5(STATEMENT_LINE_NAMESPACE, `${poolId}|${parsedEntryId}`);
+}
+
+/** The id of one line of a list: from the drive, the statement and the line's place, for two lines may say the same (Story 7.17, AC6). */
+export function deriveListLineId(poolId: PoolId, statementEventId: string, place: number): BankStatementEntryId {
+  return uuidV5(LIST_LINE_NAMESPACE, `${poolId}|${statementEventId}|${place}`);
+}
+
+function uuidV5(namespace: string, name: string): BankStatementEntryId {
   const bytes = createHash('sha1')
-    .update(Buffer.from(STATEMENT_LINE_NAMESPACE.replaceAll('-', ''), 'hex'))
-    .update(`${poolId}|${parsedEntryId}`, 'utf8')
+    .update(Buffer.from(namespace.replaceAll('-', ''), 'hex'))
+    .update(name, 'utf8')
     .digest()
     .subarray(0, 16);
   bytes[6] = (bytes[6]! & 0x0f) | 0x50; // version 5

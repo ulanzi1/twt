@@ -26,6 +26,7 @@ import {
   RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
   RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
 } from './events.js';
 import type { MatcherAttestation } from './matcher.js';
@@ -195,6 +196,25 @@ export async function listReadStatementEventIds(
 /** The statements a person has SET ASIDE, over a set of pools (Story 7.14, AC5): the matcher never fetches one again. Tenant-scoped. */
 export async function listSetAsideStatementEventIds(
   db: Db,
+  input: { readonly pariwarId: PariwarId; readonly poolIds: readonly PoolId[] },
+): Promise<ReadonlySet<string>> {
+  return listStatementsWithEvent(db, RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE, input);
+}
+
+/**
+ * The statements for which a list was accepted, over a set of pools (Story 7.17, AC7): their lines are saved, so the matcher never fetches the file, and
+ * marks it read once every verdict is written. Tenant-scoped.
+ */
+export async function listTranscribedStatementEventIds(
+  db: Db,
+  input: { readonly pariwarId: PariwarId; readonly poolIds: readonly PoolId[] },
+): Promise<ReadonlySet<string>> {
+  return listStatementsWithEvent(db, RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE, input);
+}
+
+async function listStatementsWithEvent(
+  db: Db,
+  eventType: string,
   { pariwarId, poolIds }: { readonly pariwarId: PariwarId; readonly poolIds: readonly PoolId[] },
 ): Promise<ReadonlySet<string>> {
   if (poolIds.length === 0) return new Set();
@@ -205,7 +225,7 @@ export async function listSetAsideStatementEventIds(
       and(
         eq(eventsLog.pariwarId, pariwarId),
         inArray(eventsLog.streamId, [...poolIds]),
-        eq(eventsLog.eventType, RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE),
+        eq(eventsLog.eventType, eventType),
       ),
     );
   return new Set(rows.flatMap((r) => r.statementEventId ?? []));

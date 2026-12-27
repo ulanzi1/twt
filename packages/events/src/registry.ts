@@ -689,6 +689,19 @@ export const EVENT_TYPE_REGISTRY = {
       'A person set aside a statement that keeps failing to be read (Story 7.14; 2026-12-26-652, third dated line). On the POOL stream; actor_id is the person. It no longer holds the drive, is never fetched again, and NEVER counts as the statement from after the close. Payload poolId + statementEventId + reasonCode (one of three) + setAsideAt, NO PII, no free text.',
     schema: reconciliation.ReconciliationStatementSetAsidePayloadSchema,
   },
+  // ── Story 7.17 — a statement the system could not read: a list was accepted, or a reviewer closed the request ──
+  'reconciliation.statement-transcribed': {
+    type: 'reconciliation.statement-transcribed',
+    description:
+      'A list of deposits that staff added for a statement the system could not read was accepted, by the system or by a second person, and its lines are saved (Story 7.17; 2026-12-27-690, 2026-12-28-692). On the POOL stream, once per statement; actor_id is whoever accepted, or the sender when the system did. It says which days the statement covers and whether it reaches the last day of the drive. The matcher then matches the lines and appends reconciliation.statement-read. Payload counts, days and ids, NO line, NO payment number, NO PII.',
+    schema: reconciliation.ReconciliationStatementTranscribedPayloadSchema,
+  },
+  'reconciliation.transcription-closed': {
+    type: 'reconciliation.transcription-closed',
+    description:
+      'A reviewer closed a request to staff without a list (Story 7.17; 2026-12-27-691 DL9). On the POOL stream; actor_id is the reviewer. The file holds nothing and NEVER counts as the statement from after the close. Payload poolId + statementEventId + reasonCode (one of four) + readStatementEventId (with read_in_another_statement only) + closedAt, NO PII, no free text.',
+    schema: reconciliation.ReconciliationTranscriptionClosedPayloadSchema,
+  },
   // ── Story 9.8 (Decision D1) — the trustee REJECT verdict ─────────────────────────────────────────────
   // The human-triage reject outcome, appended on the ALERT stream (Decision D2). A NEW reconciliation.*
   // type DELIBERATELY (NOT contribution.invalid): a fourth contribution.* type would trip Story 8.10's

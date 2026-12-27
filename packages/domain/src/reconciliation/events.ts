@@ -296,6 +296,58 @@ export const ReconciliationStatementSetAsidePayloadSchema = z
   .strict();
 export type ReconciliationStatementSetAsidePayload = z.infer<typeof ReconciliationStatementSetAsidePayloadSchema>;
 
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/**
+ * `reconciliation.statement-transcribed` payload (Story 7.17, AC6) — a list that staff added for a statement the system could not read has been
+ * accepted, and its lines are saved under that statement. On the POOL stream, once per statement. From here on the matcher treats the file as one whose
+ * rows are saved; it is READ only when `reconciliation.statement-read` follows. `actor_id`: whoever accepted, or the sender when the system did.
+ *
+ * ⛔ No line, no payment number, no name. `.strict()`.
+ */
+export const ReconciliationStatementTranscribedPayloadSchema = z
+  .object({
+    poolId: z.string().uuid(),
+    /** The ORIGINAL upload's event id. ⛔ A second upload event: its time would be the list's, and an old file would count as the late one. */
+    statementEventId: z.string().uuid(),
+    transcriptionId: z.string().uuid(),
+    /** 0: a checked statement with no deposits in the drive's days. */
+    lineCount: z.number().int().nonnegative(),
+    coversFrom: Day,
+    coversTo: Day,
+    /** It reaches the drive's LAST day (`2026-12-27-691`, DL7). Only then can it be the statement from after the close. */
+    coversClose: z.boolean(),
+    sentByActorId: z.string().uuid(),
+    checkedBy: z.enum(['system', 'person']),
+    transcribedAt: z.string().datetime(),
+  })
+  .strict();
+export type ReconciliationStatementTranscribedPayload = z.infer<typeof ReconciliationStatementTranscribedPayloadSchema>;
+
+/**
+ * Why a reviewer closed a request to staff without a list (Story 7.17, DL9). After the first two, whoever decides a member's payment is ⛔ warned of the
+ * file any more; after the last two they still are. Fixed reasons, ⛔ free text. Mirrored in `@twt/contracts`, pinned by its lockstep test.
+ */
+export const TRANSCRIPTION_CLOSE_REASON_CODES = ['read_in_another_statement', 'not_a_statement', 'cannot_be_read', 'stored_file_missing'] as const;
+export const TranscriptionCloseReasonCode = z.enum(TRANSCRIPTION_CLOSE_REASON_CODES);
+export type TranscriptionCloseReasonCode = z.output<typeof TranscriptionCloseReasonCode>;
+
+/** `reconciliation.transcription-closed` payload (Story 7.17, AC9). On the POOL stream; `actor_id` is the reviewer. ⛔ Undo. `.strict()`. */
+export const ReconciliationTranscriptionClosedPayloadSchema = z
+  .object({
+    poolId: z.string().uuid(),
+    statementEventId: z.string().uuid(),
+    reasonCode: TranscriptionCloseReasonCode,
+    /** With `read_in_another_statement` only: which statement of the same drive it was. */
+    readStatementEventId: z.string().uuid().nullable(),
+    closedAt: z.string().datetime(),
+  })
+  .strict()
+  .refine((p) => (p.reasonCode === 'read_in_another_statement') === (p.readStatementEventId !== null), {
+    message: 'readStatementEventId belongs to read_in_another_statement, and to nothing else',
+  });
+export type ReconciliationTranscriptionClosedPayload = z.infer<typeof ReconciliationTranscriptionClosedPayloadSchema>;
+
 // ── The reconciliation-event vocabulary + the type→schema map (single source) ─────────────────────────
 
 export const RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE = 'reconciliation.statement-uploaded' as const;
@@ -317,6 +369,11 @@ export const RECONCILIATION_STATEMENT_READ_FAILED_EVENT_TYPE = 'reconciliation.s
 /** Story 7.14 (AC4) — a person set aside a statement that keeps failing. */
 export const RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE = 'reconciliation.statement-set-aside' as const;
 
+/** Story 7.17 (AC6) — a list that staff added for a statement was accepted. */
+export const RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE = 'reconciliation.statement-transcribed' as const;
+/** Story 7.17 (AC9) — a reviewer closed a request to staff without a list. */
+export const RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE = 'reconciliation.transcription-closed' as const;
+
 export const RECONCILIATION_EVENT_TYPES = [
   RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
   RECONCILIATION_MANUAL_TRANSCRIPTION_REQUESTED_EVENT_TYPE,
@@ -326,6 +383,8 @@ export const RECONCILIATION_EVENT_TYPES = [
   RECONCILIATION_STATEMENT_READ_EVENT_TYPE,
   RECONCILIATION_STATEMENT_READ_FAILED_EVENT_TYPE,
   RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE,
+  RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE,
+  RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE,
 ] as const;
 
 /** The dotted `reconciliation.*` event-type literal union (Story 9.3 lands the first two). */
@@ -347,4 +406,6 @@ export const RECONCILIATION_EVENT_PAYLOAD_SCHEMAS = {
   [RECONCILIATION_STATEMENT_READ_EVENT_TYPE]: ReconciliationStatementReadPayloadSchema,
   [RECONCILIATION_STATEMENT_READ_FAILED_EVENT_TYPE]: ReconciliationStatementReadFailedPayloadSchema,
   [RECONCILIATION_STATEMENT_SET_ASIDE_EVENT_TYPE]: ReconciliationStatementSetAsidePayloadSchema,
+  [RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE]: ReconciliationStatementTranscribedPayloadSchema,
+  [RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE]: ReconciliationTranscriptionClosedPayloadSchema,
 } as const satisfies Record<ReconciliationEventType, z.ZodTypeAny>;

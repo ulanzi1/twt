@@ -14,6 +14,7 @@ import {
 import { listStatementDrives } from '../../../src/reconciliation/statement-drives-read.js';
 import { bankStatementEntries } from '../../../src/schema/bank_statement_entries.js';
 import { eventsLog } from '../../../src/schema/events_log.js';
+import { statementTranscriptions } from '../../../src/schema/statement_transcriptions.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_A, PARIWAR_B, enterAppScope, seedAlert, seedPool } from '../_helpers.js';
 
@@ -247,5 +248,131 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     await enterAppScope(client, PARIWAR_A);
     const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: buildCaseKey('takeover', d.poolId, null), now: NOW });
     expect(detail).toMatchObject({ banksReadSinceClose: null, familyBanks: [], uncheckedStatements: { setAside: 0, empty: 0, awaitingTranscription: 0, notYetRead: 0 } });
+  });
+
+  // ── Story 7.17 ─────────────────────────────────────────────────────
+
+  /** A file staff must read, and the request that stands right after it. */
+  async function byHand(d: Awaited<ReturnType<typeof drive>>, day: number, bankCode = 'sbi') {
+    const objectKey = `key-${randomUUID()}`;
+    const id = await d.upload(day, { parsed: false, parserVersion: null, rowsParsed: 0, bankCode, objectKey });
+    await d.put(d.poolId, 'reconciliation.manual_transcription_requested', { poolId: d.poolId, bankCode, objectKey, reason: 'parse_failed', slaHours: 48 }, at(day));
+    return id;
+  }
+  const listFor = (d: Awaited<ReturnType<typeof drive>>, id: string, over: Record<string, unknown> = {}) =>
+    about(d, 'reconciliation.statement-transcribed', id, { lineCount: 2, coversFrom: '2026-07-01', coversTo: '2026-07-16', coversClose: true, ...over });
+  const about = (d: Awaited<ReturnType<typeof drive>>, type: string, id: string, extra: Record<string, unknown>, actorId: string | null = null) =>
+    d.put(d.poolId, type, { poolId: d.poolId, statementEventId: id, ...extra }, at(28), actorId);
+  const PERSON = randomUUID();
+  async function version(tx: Db, d: Awaited<ReturnType<typeof drive>>, id: string, versionNo: number, over: Record<string, unknown> = {}) {
+    await tx.insert(statementTranscriptions).values({
+      transcriptionId: randomUUID() as never, pariwarId: toPariwarId(PARIWAR_A), poolId: d.poolId as never, statementEventId: id, versionNo, lines: [], lineCount: 0, coversFrom: '2026-07-01',
+      coversTo: '2026-07-16', coversEntered: true, doubts: [], waitsFor: 'days', contentDigest: 'd', sentByActorId: PERSON, sentByName: 'Asha', sentAt: at(20 + versionNo), state: 'submitted', ...over,
+    } as never);
+  }
+
+  it('7.17 AC1 — a file waiting for staff: to add, to check, sent back; when it is due, and when a later statement has answered', async () => {
+    const { client, tx } = getTx();
+    const d = await drive(tx, 'closed');
+    const [toAdd, toCheck, back] = [await byHand(d, 17), await byHand(d, 18), await byHand(d, 19)];
+    await version(tx, d, toCheck, 1);
+    await version(tx, d, back, 1);
+    await client.query(`UPDATE statement_transcriptions SET state = 'sent_back', checked_by = 'person', checked_by_actor_id = $1, checked_by_name = 'Bina', checked_at = now(), send_back_reason = 'line_missing' WHERE statement_event_id = $2`, [randomUUID(), back]);
+    const read = async () => {
+      await enterAppScope(client, PARIWAR_A);
+      const mine = (await listStatementDrives(tx, { pariwarId: toPariwarId(PARIWAR_A), limit: 200 })).drives.find((x) => x.poolId === d.poolId)!;
+      await client.query('RESET ROLE');
+      return { mine, of: (id: string) => mine.statements.find((s) => s.statementEventId === id)! };
+    };
+    const { mine, of } = await read();
+    expect(mine.missing).toBe('by_hand');
+    expect(of(toAdd).handReading).toEqual({ state: 'to_add', dueAt: at(19), answered: false, sent: null, sendBackReason: null });
+    expect(of(toCheck).handReading).toMatchObject({ state: 'to_check', sent: { byName: 'Asha', lineCount: 0, waitsFor: 'days', at: at(21) }, sendBackReason: null });
+    expect(of(back).handReading).toMatchObject({ state: 'sent_back', sendBackReason: 'line_missing' });
+    expect(JSON.stringify(mine)).not.toContain(PERSON);
+    expect(JSON.stringify(mine)).not.toContain('key-');
+
+    await d.about('read', await d.upload(20)); // later than all three
+    expect((await read()).of(toAdd).handReading).toMatchObject({ answered: true });
+  });
+
+  it('7.17 AC1, AC9 — finished with a list: its deposits and days, never 0; closed: why, when and who', async () => {
+    const { client, tx } = getTx();
+    const d = await drive(tx, 'closed');
+    const [done, closed] = [await byHand(d, 17), await byHand(d, 18)];
+    await listFor(d, done);
+    await d.about('read', done);
+    await about(d, 'reconciliation.transcription-closed', closed, { reasonCode: 'not_a_statement', readStatementEventId: null }, PERSON);
+    await enterAppScope(client, PARIWAR_A);
+    const mine = (await listStatementDrives(tx, { pariwarId: toPariwarId(PARIWAR_A), limit: 200 })).drives.find((x) => x.poolId === d.poolId)!;
+    const of = (id: string) => mine.statements.find((s) => s.statementEventId === id)!;
+    expect(mine.missing).toBeNull();
+    expect(of(done)).toMatchObject({ status: 'read', rowsRead: 2, fromList: { coversFrom: '2026-07-01', coversTo: '2026-07-16' }, handReading: null });
+    expect(of(closed)).toMatchObject({ status: 'closed_by_staff', closedByStaff: { reasonCode: 'not_a_statement', at: at(28), actorId: PERSON }, fromList: null, handReading: null });
+  });
+
+  it('⭐ 7.17 AC10 — an older open request does not vanish behind a finished newer one; the row is dated by the oldest open one, here and in the case', async () => {
+    const { client, tx } = getTx();
+    const d = await drive(tx, 'closed');
+    const [older, newer] = [await byHand(d, 17), await byHand(d, 19)];
+    const key = buildCaseKey('manual_transcription', d.poolId, null);
+    const raised = async () => {
+      await enterAppScope(client, PARIWAR_A);
+      const { rows } = await listOpenReconciliationCases(tx, { pariwarId: toPariwarId(PARIWAR_A), now: NOW, limit: 200 });
+      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: key, now: NOW });
+      return [rows.find((r) => r.caseKey === key)?.raisedAt, detail?.raisedAt];
+    };
+    expect(await raised()).toEqual([at(17), at(17)]);
+    await listFor(d, newer);
+    expect(await raised()).toEqual([at(17), at(17)]);
+    await listFor(d, older); // F2: each file answers its OWN request, before the matcher has finished
+    expect((await raised())[0]).toBeUndefined();
+  });
+
+  it('⭐ 7.17 AC10 — the trustee’s warnings at each hand-over: waiting, accepted, read, with no deposits too; and by why it was closed', async () => {
+    const { client, tx } = getTx();
+    const d = await drive(tx, 'closed');
+    const memberId = randomUUID();
+    await d.put(d.alertId, 'contribution.reconciliation-mismatch', { poolId: d.poolId, memberId, alertId: d.alertId, reason: 'wrong_pool' }, at(12));
+    const facts = async () => {
+      await enterAppScope(client, PARIWAR_A);
+      return (await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: buildCaseKey('mismatch', d.poolId, memberId), now: NOW }))!.uncheckedStatements;
+    };
+    const none = { setAside: 0, empty: 0, awaitingTranscription: 0, notYetRead: 0 };
+    const id = await byHand(d, 17);
+    expect(await facts()).toEqual({ ...none, awaitingTranscription: 1 });
+    await listFor(d, id, { lineCount: 0 }); // saves no line, and is not "not read yet" for that
+    expect(await facts()).toEqual(none);
+    await d.about('read', id);
+    expect(await facts()).toEqual(none);
+    for (const [reasonCode, setAside] of [['read_in_another_statement', 0], ['not_a_statement', 0], ['cannot_be_read', 1], ['stored_file_missing', 2]] as const) {
+      await about(d, 'reconciliation.transcription-closed', await byHand(d, 18), { reasonCode });
+      expect([reasonCode, await facts()]).toEqual([reasonCode, { ...none, setAside }]);
+    }
+  });
+
+  it('7.17 AC8 — what the trustee reads about a statement from a list: its bank and days, and whether it starts late; it blocks nothing', async () => {
+    const { client, tx } = getTx();
+    const d = await drive(tx, 'closed');
+    const memberId = randomUUID();
+    await d.put(d.alertId, 'alert.live', {}, at(2));
+    await d.put(d.alertId, 'contribution.utr-attested', { poolId: d.poolId, memberId, alertId: d.alertId, utr: '1', tr: 't' }, at(10));
+    await listFor(d, await byHand(d, 10)); // added before the close: not one of these
+    const [whole, late, short] = [await byHand(d, 17, 'Axis Bank'), await byHand(d, 18, 'unknown'), await byHand(d, 19, 'Canara Bank')];
+    await listFor(d, whole, { coversFrom: '2026-07-02' });
+    await listFor(d, late, { coversFrom: '2026-07-12' });
+    await listFor(d, short, { coversTo: '2026-07-10', coversClose: false });
+    for (const id of [whole, late, short]) await d.about('read', id);
+    await enterAppScope(client, PARIWAR_A);
+    const detail = (caseKey: string) => getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey, now: NOW });
+    const got = (await detail(buildCaseKey('mismatch', d.poolId, memberId)))!;
+    expect(got.missingStatement).toBe('unread'); // the file from before the close is accepted and not read yet: it holds the drive
+    expect(got.handReadStatements).toEqual([
+      { bankCode: 'Axis Bank', coversFrom: '2026-07-02', coversTo: '2026-07-16', startsLate: false },
+      { bankCode: null, coversFrom: '2026-07-12', coversTo: '2026-07-16', startsLate: true },
+      { bankCode: 'Canara Bank', coversFrom: '2026-07-01', coversTo: '2026-07-10', startsLate: false },
+    ]);
+    expect(got.banksReadSinceClose).toEqual(['Axis Bank', 'unknown']); // ⛔ the one that stops early
+    expect((await detail(buildCaseKey('takeover', d.poolId, null)))!.handReadStatements).toEqual([]);
   });
 });

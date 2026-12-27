@@ -363,6 +363,8 @@ the second send could never work; the keyboard covered the field and the "wrong 
   2. **Staff wording (AC13)** in `apps/admin/src/modules/bank-statements/i18n-en.ts`: `add.file`, `add.confirmNoBank`, `add.fallback`, and the four new refusals; and the helpline's sentences in `docs/runbooks/helpline-bank-statement-files.md`.
   3. **"passbook"** is on the copy gate's list of words to avoid (it asks for "Yogdaan Bahi"). The ruled sentence means the bank's own passbook, so it has a pinned exception in `microcopy.yaml`.
   4. **Three small words of the app are not in the ruling:** "Continue" (the app's existing word), "Show" and "Hide" in both languages.
+  - ⭐ **2026-12-27, items 2, 3 and 4 APPROVED (BigDev; author-commit), verbatim: *"approve staff wording, Show/Hide and the passbook exception"*.** That covers the Bank statements page's new texts (AC13), the helpline page's sentences,
+    "Show" / "Hide" (दिखाइए / छिपाइए) and the pinned exception in `microcopy.yaml`. "Continue" is the app's existing word. The helpline page is still unsigned in the operational-readiness ledger. **Item 1 stays open:** the two gaps have no owner.
 - **Where the build is narrower or wider than the text:**
   - AC5 rule 3 has one exception: a second small table after a blank row, under headings of its own, is not payments. Axis prints its charges there; without this every real Axis CSV would go to staff.
   - DL2 looks for a channel word in every cell of the line, also under a heading the reader does not know.
@@ -529,3 +531,4 @@ the second send could never work; the keyboard covered the field and the "wrong 
 | 2026-12-27 | 1.4 | DL10 answered, as proposed (`2026-12-27-682`). Policy meaning gains its sentence; Task 0.5 checks three. AC6 unchanged but for the word "proposed" |
 | 2026-12-27 | 1.5 | The Panel ruled PQ1 A and PQ2 A (`2026-12-27-683`). Nothing waits for an answer any more; Task 6 may be built |
 | 2026-12-27 | 2.0 | Built (Tasks 0 to 10). One reader for any bank; the password's table (0261); staff page, family's app, helpline page; the five parsers removed. Two gaps in the family's app recorded (`7.19-D1`, `-D2`). Status: review |
+| 2026-12-27 | 2.1 | BigDev approved the staff wording, "Show" / "Hide" and the "passbook" exception. No code changed |

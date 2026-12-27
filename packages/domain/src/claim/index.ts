@@ -234,6 +234,8 @@ export * from './r9-voting.js';
 // cancelR9VotingSession — advisory-locked per claim; finalize is the sole lifecycle-changer via
 // projectClaimState) + the queue/panel/votes-by-trustee read models + the typed write-path guards.
 export * from './r9-voting-persist.js';
+// Story 6.16a — the last refusal lets the dead member's account go (a leaf: the three refusal writers call it).
+export * from './last-refusal.js';
 export * from './r9-voting-read.js';
 // Story 6.15 — concealment-flagged claim path: the tri-state verifier concealment-linkage assessment
 // vocabulary (linked | not_linked | unable_to_determine — the human-supplied claim.concealed_ima_condition_linked

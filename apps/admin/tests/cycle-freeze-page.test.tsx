@@ -46,6 +46,7 @@ const CASE: PendingCase = {
   signals_summary: 'state=verifier_approved; intake=app',
   concealment_flags: [],
   routed_to_r9: false,
+  r9_approved: false,
   under_correction: false,
   name_difference_reasons: [],
   approval_name_highlight: null,
@@ -121,6 +122,12 @@ describe('<CycleFreezePage> — the decision forwards the card’s `opts`', () =
     expect(rationale.value).toBe('needs the panel');
     expect(select.value).toBe('r9_special_case');
   });
+});
+
+it('<CycleFreezePage> — Story 6.16a (S35): a referral the server refuses because R9 already approved, in the approved words', async () => {
+  postCycleFreezeDecision.mockRejectedValue(new ApiError(409, 'cycle_freeze.r9_already_approved', 'server words'));
+  await renderAndFillRoute();
+  expect((await screen.findByRole('alert')).textContent).toBe('The R9 panel has already approved this claim, so it cannot be sent to R9 again.');
 });
 
 describe('<CycleFreezePage> — Story 6.26a (GI11), the ground-inspection WAIT in the trustee\'s words', () => {

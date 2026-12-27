@@ -75,6 +75,7 @@ import {
   r9QuorumFor,
   type R9Vote,
 } from './r9-voting.js';
+import { emitDeniedNoAppealIfAppealSpent } from './last-refusal.js';
 import { hasLiveRoutedRow } from './r9-routing.js';
 import { resolveByClauseId } from '../niyamavali/read.js';
 
@@ -421,6 +422,8 @@ export interface R9FinalizeResult {
   eventVersion: number | null;
   /** True when this reflects a re-finalize of an already-finalized session (idempotent short-circuit). */
   idempotentReplay: boolean;
+  /** ⭐ Story 6.16a (AC14) — did THIS call let the dead member's account go (a refusal after the family's one appeal was used)? `false` on a replay. */
+  deniedNoAppeal: boolean;
   /** ⭐ Story 6.23b (EA9) — the warning kinds an APPROVED finalize was judged against; ABSENT otherwise (RD15). */
   approvalWarningKinds?: readonly ApprovalWarningKind[];
 }
@@ -648,7 +651,7 @@ export async function finalizeR9Outcome(client: pg.PoolClient, input: R9WriteBas
 
   // Strengthened idempotency (#7): re-check the outcome short-circuit UNDER the advisory lock.
   if (session.outcome !== null) {
-    return { session, claimState: claimRow.currentState, eventVersion: null, idempotentReplay: true };
+    return { session, claimState: claimRow.currentState, eventVersion: null, idempotentReplay: true, deniedNoAppeal: false };
   }
 
   // The claim must STILL be in a routable state (mirrors voteOnFrozenClaim's hasLiveRoutedRow guard /
@@ -795,11 +798,32 @@ export async function finalizeR9Outcome(client: pg.PoolClient, input: R9WriteBas
     actorDisplay: input.actorDisplay,
   });
 
+  // (e) ⭐ Story 6.16a (DL9, F16) — the panel's "no" on a claim whose one appeal was used is the last refusal: the account is let go, in this transaction.
+  const released =
+    outcome === 'denied'
+      ? await emitDeniedNoAppealIfAppealSpent(
+          client,
+          {
+            claimCaseId: input.claimCaseId,
+            pariwarId: input.pariwarId,
+            deceasedMemberId: claimRow.deceasedMemberId,
+            intakeChannels: claimRow.intakeChannels,
+            claimantActorId: claimRow.claimantActorId,
+            actorId: input.actorId,
+            actor: input.actor,
+            ...(input.auditId !== undefined ? { auditId: input.auditId } : {}),
+          },
+          'r9_panel_finalize_deny_after_appeal',
+        )
+      : null;
+
   return {
     session: finalizedSession,
     claimState: projected.state,
+    // The refusal's OWN version, ⛔ the release's.
     eventVersion: projected.eventVersion,
     idempotentReplay: false,
+    deniedNoAppeal: released !== null,
     ...(approvalWarningKinds !== undefined ? { approvalWarningKinds } : {}),
   };
 }
@@ -846,8 +870,9 @@ export async function cancelR9VotingSession(
  * writer's contract — a corrected session can re-open); the closure writer supersedes that row itself
  * (`supersedeLiveR9Routing`). MUST run under the claim's `r9:` advisory lock. 0 rows ⇒ a concurrent cancel won (409).
  * ⚠ DELIBERATE (checklist family 9) — bypassing the public writer's actor checks is confined to a caller that already passed
- * its OWN human-actor gate in the same transaction (today ONE: the RF6 closure, inside a reversal writer behind its route's
- * appeal key). ⭐ Re-examine when a second caller is added, or when `cancelR9VotingSession` gains a check that is ⛔ not about
+ * its OWN human-actor gate in the same transaction (today THREE: the RF6 closure, inside a reversal writer behind its route's
+ * appeal key; `undoFinalApproval` (6.22c); {@link retireR9RefusalAfterReversal} (6.16a), which touches only a FINISHED session and holds the claim ROW in place
+ * of the `r9:` key — its comment says why). ⭐ Re-examine when a second caller is added, or when `cancelR9VotingSession` gains a check that is ⛔ not about
  * WHO acts (code review round 2, 2026-10-08).
  */
 export async function supersedeR9VotingSession(
@@ -869,6 +894,39 @@ export async function supersedeR9VotingSession(
     .where(and(eq(claimR9Votes.sessionId, sessionId), isNull(claimR9Votes.supersededAt)));
 
   return superseded[0]!;
+}
+
+/**
+ * ⭐ Story 6.16a (DL18; closes `6.39c-D6`) — retire an R9 REFUSAL that a won appeal has undone: the finished session, its votes and its `r9_outcome` row. Left
+ * live they stop every later answer (F20): no new session can open beside the old one, and a second `r9_outcome` row breaks the one-live-row-per-phase index.
+ * Nothing is deleted: superseded rows stay as history and still count for "took part".
+ * ⛔ Only a claim the caller read as `reversed` UNDER ITS CLAIM-ROW LOCK, and ⛔ only a refusal: an open session is `cancelR9VotingSession`'s, an R9 approval is
+ * {@link R9AlreadyApprovedError}'s (DL19). ⛔ At the reversal itself: the appeal still reads which refusal stood.
+ *
+ * The `r9:` advisory key is ⛔ not taken, on purpose: every writer that touches a FINISHED session holds the claim row (`finalizeR9Outcome`, `undoFinalApproval`,
+ * the closure core), as the callers here do; cast, cancel and open refuse a finished session. Taking the key after the row would invert the lock order.
+ * Re-examine when a writer changes a finished session without the claim row.
+ */
+export async function retireR9RefusalAfterReversal(
+  db: Db,
+  pariwarId: PariwarId,
+  claimRow: { readonly claimCaseId: ClaimId; readonly currentState: string },
+): Promise<void> {
+  if (claimRow.currentState !== 'reversed') return;
+  const session = await liveSession(db, pariwarId, claimRow.claimCaseId);
+  if (session?.outcome === 'denied') await supersedeR9VotingSession(db, claimRow.claimCaseId, session.sessionId);
+  await db
+    .update(claimStateTrusteeDecisions)
+    .set({ supersededAt: sql`now()` })
+    .where(
+      and(
+        eq(claimStateTrusteeDecisions.pariwarId, pariwarId),
+        eq(claimStateTrusteeDecisions.claimCaseId, claimRow.claimCaseId),
+        eq(claimStateTrusteeDecisions.phase, 'r9_outcome'),
+        eq(claimStateTrusteeDecisions.outcome, 'denied'),
+        isNull(claimStateTrusteeDecisions.supersededAt),
+      ),
+    );
 }
 
 /**

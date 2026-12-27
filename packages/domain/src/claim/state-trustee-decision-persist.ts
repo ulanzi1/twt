@@ -86,7 +86,9 @@ import {
   type StateTrusteeDecisionPhase,
   type StateTrusteeReasonCode,
 } from './state-trustee-decision.js';
+import { emitDeniedNoAppealIfAppealSpent } from './last-refusal.js';
 import { hasLiveRoutedRow } from './r9-routing.js';
+import { retireR9RefusalAfterReversal } from './r9-voting-persist.js';
 import {
   DIED_WITHIN_JOINING_WAIT_REASON_CODE,
   FEE_PAID_AFTER_DEATH_REASON_CODE,
@@ -263,6 +265,15 @@ export class ClaimAlreadyRoutedError extends Error {
   public readonly name = 'ClaimAlreadyRoutedError';
   public constructor(public readonly claimCaseId: string) {
     super(`[state-trustee] claim ${claimCaseId} carries a live route-to-R9 exclusion — not votable`);
+  }
+}
+
+/** ⭐ Story 6.16a (DL19, F21) — thrown by routeToR9 when the R9 panel has already APPROVED the claim: its finished session and its live `r9_outcome` row allow no
+ *  second answer, so the referral would only strand the claim — uncommittable, and with no panel that can open (→ 409). */
+export class R9AlreadyApprovedError extends Error {
+  public readonly name = 'R9AlreadyApprovedError';
+  public constructor(public readonly claimCaseId: string) {
+    super(`[state-trustee] claim ${claimCaseId} was already approved by the R9 panel — not referable again`);
   }
 }
 
@@ -444,6 +455,8 @@ export interface TrusteeDecisionResult {
   eventVersion: number | null;
   /** The claim's lifecycle state AFTER the write (routing leaves it unchanged). */
   claimState: string;
+  /** ⭐ Story 6.16a (AC14) — did this refusal let the dead member's account go (it came after the family's one appeal was used)? Set by `voteOnFrozenClaim` only. */
+  deniedNoAppeal?: boolean;
   /** Story 6.15 (AC3) — the resolved R14 clause-version snapshot on a concealment-coded decision (the route
    *  adds it to the non-PII audit-line context); `null`/absent for every non-concealment decision. */
   concealmentClauseVersionId?: string | null;
@@ -537,6 +550,7 @@ function assertReasonCode(outcome: StateTrusteeDecisionOutcome, reasonCode: Stat
  * ⭐ Story 6.39c (F14, Task 3.6) — retire the claim's live `frozen_vote` row, WHATEVER its outcome, when the claim row read under the lock says `reversed`.
  * One live row per claim and phase is allowed, and nothing retired the old one after a won appeal, so a claim refused at the final vote could never be
  * voted on again (409 for good). An `approved` row is live too when the R9 panel refused the claim after the vote. A no-op in every other state.
+ * ⭐ Story 6.16a (DL18) — an R9 REFUSAL too (`retireR9RefusalAfterReversal`): it stood in the way of any later R9 answer, for good.
  * ⛔ At the reversal itself: the appeal still reads that row (it says which denial stands). Called just before the new row, by the final vote AND the correction
  * chains (`correction-closure.ts`), in their transaction.
  */
@@ -557,6 +571,7 @@ export async function retireVoteAfterReversal(
         isNull(claimStateTrusteeDecisions.supersededAt),
       ),
     );
+  await retireR9RefusalAfterReversal(db, pariwarId, claimRow);
 }
 
 // ── Vote (open-freeze + per-claim approve/deny, AC2/AC3) ──────────────────────
@@ -764,16 +779,41 @@ export async function voteOnFrozenClaim(
       actorDisplay: input.actorDisplay,
     });
   }
+  // (e) ⭐ Story 6.16a (DL9, F14) — a "no" on a claim whose one appeal was used is the last refusal: the account is let go, in this transaction.
+  const released =
+    input.outcome === 'denied'
+      ? await emitDeniedNoAppealIfAppealSpent(client, { ...projectBase, actor: input.actor }, 'cycle_freeze_vote_deny_after_appeal')
+      : null;
   return {
     decision,
+    // The refusal's OWN version, ⛔ the release's.
     eventVersion: projected.eventVersion,
     claimState: projected.state,
+    deniedNoAppeal: released !== null,
     concealmentClauseVersionId,
     ...(warningRule !== null ? { approvalWarningKinds: warningRule.kinds } : {}),
   };
 }
 
 // ── Route to R9 (durable exclusion, metadata-only, AC4) ───────────────────────
+
+/** Does a live `r9_outcome` row say the panel APPROVED this claim? ⛔ `undoFinalApproval` retires it when a finding sends the claim back, so that one is ⛔ here. */
+async function hasLiveR9Approval(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<boolean> {
+  const rows = await db
+    .select({ decisionId: claimStateTrusteeDecisions.decisionId })
+    .from(claimStateTrusteeDecisions)
+    .where(
+      and(
+        eq(claimStateTrusteeDecisions.pariwarId, pariwarId),
+        eq(claimStateTrusteeDecisions.claimCaseId, claimCaseId),
+        eq(claimStateTrusteeDecisions.phase, 'r9_outcome'),
+        eq(claimStateTrusteeDecisions.outcome, 'approved'),
+        isNull(claimStateTrusteeDecisions.supersededAt),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
 
 /**
  * Record a DURABLE route-to-R9 exclusion (AC4/AC0). ROUTING-ONLY: writes a phase='routing',
@@ -799,6 +839,11 @@ export async function routeToR9(client: pg.PoolClient, input: RouteToR9Input): P
   if (await hasLiveReturnRow(db, input.pariwarId, input.claimCaseId)) {
     throw new TrusteeExclusionConflictError(input.claimCaseId, 'correction_return');
   }
+
+  // ⭐ Story 6.16a (DL19) — ⛔ a claim the panel has already APPROVED: read under the claim lock, before any write.
+  if (await hasLiveR9Approval(db, input.pariwarId, input.claimCaseId)) throw new R9AlreadyApprovedError(input.claimCaseId);
+  // ⭐ …and one it REFUSED, won on appeal, goes to a new panel (DL18). ⛔ The final vote's row: `voteOnFrozenClaim` retires that one when it votes.
+  await retireR9RefusalAfterReversal(db, input.pariwarId, claimRow);
 
   let decision: ClaimStateTrusteeDecisionRow;
   try {

@@ -36,6 +36,7 @@ const CASE: PendingCase = {
   signals_summary: '',
   concealment_flags: [],
   routed_to_r9: false,
+  r9_approved: false,
   under_correction: false,
   name_difference_reasons: [],
   approval_name_highlight: null,

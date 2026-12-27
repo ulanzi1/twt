@@ -162,6 +162,9 @@ export const CycleFreezePendingItem = z
     concealment_flags: z.array(z.string()),
     /** True when the claim carries a LIVE route-to-R9 exclusion row → excluded from the commit set (AC4). */
     routed_to_r9: z.boolean(),
+    /** ⭐ Story 6.16a (DL19) — the R9 panel has already APPROVED this claim: it cannot be sent to R9 again (409 `cycle_freeze.r9_already_approved`), so the card
+     *  offers no referral. ⛔ True after a finding has sent the claim back to the panel. */
+    r9_approved: z.boolean(),
     /** Story 6.18 (AC5/AC11) — the claim is SENT BACK FOR CORRECTION, from EITHER half: a LIVE
      *  `correction_return` row the Pariwar Admin wrote that has not been resubmitted, OR a CURRENT
      *  name check carrying a `does_not_match` (the District Admin's own verdict — no return needed).

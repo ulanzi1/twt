@@ -64,6 +64,8 @@ export interface CycleFreezePendingCase {
   readonly signalsSummary: string;
   readonly concealmentFlags: string[];
   readonly routedToR9: boolean;
+  /** ⭐ Story 6.16a (DL19) — the R9 panel has already APPROVED this claim (a live `r9_outcome` row): it cannot be sent to the panel again. */
+  readonly r9Approved: boolean;
   /** Story 6.18 (AC5/AC11) — the claim is UNDER CORRECTION, from EITHER half: a LIVE
    *  `correction_return` row the Pariwar Admin wrote that has not been resubmitted, OR a CURRENT
    *  name check carrying a `does_not_match` (no return row needed — see the `checkSendsBack` loop
@@ -206,6 +208,7 @@ export async function getCycleFreezePending(db: Db, pariwarId: PariwarId): Promi
   const concealmentClaimIds = new Set<string>();
   const routedClaimIds = new Set<string>();
   const returnedClaimIds = new Set<string>();
+  const r9ApprovedClaimIds = new Set<string>();
   const nameDifferenceByClaim = new Map<string, string[]>();
   if (allClaimIds.length > 0) {
     const concealmentSignals = await assessClaimConcealmentBulk(
@@ -230,6 +233,21 @@ export async function getCycleFreezePending(db: Db, pariwarId: PariwarId): Promi
         ),
       );
     for (const r of routingRows) routedClaimIds.add(r.claimCaseId);
+
+    // ⭐ Story 6.16a (DL19) — the claims the R9 panel has already APPROVED: `routeToR9` refuses them, so the card offers no referral. One query, the shape above.
+    const r9ApprovedRows = await db
+      .select({ claimCaseId: claimStateTrusteeDecisions.claimCaseId })
+      .from(claimStateTrusteeDecisions)
+      .where(
+        and(
+          eq(claimStateTrusteeDecisions.pariwarId, pariwarId),
+          inArray(claimStateTrusteeDecisions.claimCaseId, allClaimIds),
+          eq(claimStateTrusteeDecisions.phase, 'r9_outcome'),
+          eq(claimStateTrusteeDecisions.outcome, 'approved'),
+          isNull(claimStateTrusteeDecisions.supersededAt),
+        ),
+      );
+    for (const r of r9ApprovedRows) r9ApprovedClaimIds.add(r.claimCaseId);
 
     // Story 6.18 (AC11) — the same bulk shape for the return rows: ONE query for the whole page,
     // never a per-card lookup. ⚠ `decidedAt` is selected because RESUBMISSION is derived from it
@@ -308,6 +326,7 @@ export async function getCycleFreezePending(db: Db, pariwarId: PariwarId): Promi
     signalsSummary: signalsSummaryFor(row.intakeChannels, row.currentState),
     concealmentFlags: concealmentClaimIds.has(row.claimCaseId) ? [CONCEALMENT_REVIEW_REQUIRED_FLAG] : [],
     routedToR9: routedClaimIds.has(row.claimCaseId),
+    r9Approved: r9ApprovedClaimIds.has(row.claimCaseId),
     underCorrection: returnedClaimIds.has(row.claimCaseId),
     nameDifferenceReasons: nameDifferenceByClaim.get(row.claimCaseId) ?? [],
   });

@@ -35,7 +35,6 @@ import type pg from 'pg';
 import { bindScopedDb, type Db } from '../db.js';
 import type { FieldCryptoDeps } from '../encryption/field-classes.js';
 import type { ClaimId, MemberId, PariwarId, TrusteeDecisionId } from '../ids/index.js';
-import { claimAppeals } from '../schema/claim_appeals.js';
 import {
   claimCorrectionMarks,
   claimCorrectionRuns,
@@ -104,6 +103,7 @@ import { assertClaimApprovable, readNomineeNameCheckApprovalState } from './nomi
 import { projectClaimState } from './project.js';
 import { assertLapseDecidedBeforeRefusal } from './lapse-exception-read.js';
 import { GENERAL_DENIAL_REASON_CODES } from './membership-check-approval.js';
+import { emitDeniedNoAppealIfAppealSpent } from './last-refusal.js';
 import { TRUSTEE_VOTABLE_STATES, resolveClaimCorrectionState, retireVoteAfterReversal } from './state-trustee-decision-persist.js';
 import { isTrusteeReasonCodeValidForOutcome, type StateTrusteeReasonCode } from './state-trustee-decision.js';
 import { hasLiveRoutedRow } from './r9-routing.js';
@@ -719,24 +719,9 @@ async function writeRefusalChain(input: ChainInput, reasonCode: StateTrusteeReas
     payload: { from_state: 'state_trustee_freeze', to_state: 'denied', trigger: 'correction_super_admin_refusal', actor: input.actor },
   });
   const decisionId = await insertDecisionRow(input, 'denied', reasonCode);
-  const appeals = await input.db
-    .select({ id: claimAppeals.appealId })
-    .from(claimAppeals)
-    .where(and(eq(claimAppeals.pariwarId, input.pariwarId), eq(claimAppeals.claimCaseId, input.claimCaseId)))
-    .limit(1);
-  if (appeals.length === 0) return { claimState: denied.state, decisionId, deniedNoAppeal: false };
-  const projected = await projectClaimState(input.client, {
-    ...projectBase(input),
-    eventType: 'claim.denied_no_appeal',
-    payload: {
-      from_state: 'denied',
-      to_state: 'denied',
-      trigger: 'correction_super_admin_refusal_after_appeal',
-      actor: input.actor,
-      deceased_member_id: input.claimRow.deceasedMemberId,
-    },
-  });
-  return { claimState: projected.state, decisionId, deniedNoAppeal: true };
+  // ⭐ Story 6.16a (DL9) — the one helper every last refusal uses.
+  const released = await emitDeniedNoAppealIfAppealSpent(input.client, { ...projectBase(input), actor: input.actor }, 'correction_super_admin_refusal_after_appeal');
+  return { claimState: denied.state, decisionId, deniedNoAppeal: released !== null };
 }
 
 /** An APPROVAL through the vote's events (`state_trustee_approved`) and a `frozen_vote` / `approved` row (T10). */

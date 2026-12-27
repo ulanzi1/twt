@@ -241,6 +241,10 @@ function translateCycleFreezeError(err: unknown): never {
       'cycle_freeze.already_routed',
     );
   }
+  // ⭐ Story 6.16a (DL19, S35) — ⛔ a second referral of a claim the R9 panel has already approved: no panel could ever open for it again.
+  if (err instanceof claim.R9AlreadyApprovedError) {
+    throw new ConflictError('The R9 panel has already approved this claim, so it cannot be sent to R9 again.', 'cycle_freeze.r9_already_approved');
+  }
   // Story 6.18 (code review 2026-09-20) — a return and a route-to-R9 may ⛔ never coexist on one
   // claim. Whichever landed first stands; the second act is refused so a human chooses, rather than
   // one silently superseding the other's live governance row.
@@ -447,6 +451,7 @@ export function createCycleFreezeHandlers(
             signals_summary: c.signalsSummary,
             concealment_flags: c.concealmentFlags,
             routed_to_r9: c.routedToR9,
+            r9_approved: c.r9Approved,
     under_correction: c.underCorrection,
     name_difference_reasons: c.nameDifferenceReasons as ('initial' | 'married_name' | 'bank_shortened_name')[],
             approval_name_highlight: highlights.get(c.claimCaseId) ?? null,
@@ -658,6 +663,8 @@ export function createCycleFreezeHandlers(
         phase: result.decision.phase,
         outcome: result.decision.outcome,
         reason_code: result.decision.reasonCode ?? null,
+        // ⭐ Story 6.16a (AC14) — did this vote let the dead member's account go? Present on a vote only (⛔ a route, a return, an escalation).
+        ...(result.deniedNoAppeal !== undefined ? { denied_no_appeal: result.deniedNoAppeal } : {}),
         // Story 6.19b (AC9b) — the return's "who must act" mark rides the return's own line (non-PII).
         ...(body.action === 'return_to_district_admin' && body.must_act !== undefined ? { must_act: body.must_act } : {}),
         // Story 6.15 (AC3) — the R14 clause-version snapshot on a concealment decision (non-PII); absent

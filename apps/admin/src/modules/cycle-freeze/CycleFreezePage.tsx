@@ -55,6 +55,8 @@ const DECISION_REFUSAL_COPY: Readonly<Record<string, string>> = {
   'cycle_freeze.not_returnable':
     'This claim cannot be sent back to the District Admin in its current state. Reload the page to see where it stands.',
   'cycle_freeze.already_routed': 'This claim is routed to R9, so it cannot be voted on here.',
+  // ⭐ Story 6.16a (S35, `2026-12-27-680` item 6, word for word).
+  'cycle_freeze.r9_already_approved': 'The R9 panel has already approved this claim, so it cannot be sent to R9 again.',
 };
 
 function errorMessage(error: unknown): string | undefined {

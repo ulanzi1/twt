@@ -38,6 +38,7 @@ const CASE: PendingCase = {
   signals_summary: 'state=verifier_approved; intake=app',
   concealment_flags: [],
   routed_to_r9: false,
+  r9_approved: false,
   under_correction: false,
   name_difference_reasons: [],
   approval_name_highlight: null,
@@ -99,6 +100,26 @@ const renderCard = (overrides: Partial<PendingCase> = {}) => {
     </QueryClientProvider>,
   );
 };
+
+describe('<PendingCaseCard> — Story 6.16a (AC19, DL19), a claim the R9 panel has already approved', () => {
+  it('⭐ has no "Route to R9" on any bucket; the voted card, whose only act it was, drops the reason and rationale boxes too', () => {
+    for (const bucket of ['ready_to_freeze', 'escalated', 'voted_pending_commit'] as const) {
+      setup({ r9_approved: true }, bucket);
+      expect(screen.queryByRole('button', { name: 'Route to R9' })).toBeNull();
+      expect(screen.queryAllByRole('combobox')).toHaveLength(bucket === 'voted_pending_commit' ? 0 : 1);
+      cleanup();
+    }
+  });
+  it('control: without it every bucket offers the referral, the voted card with its boxes', () => {
+    for (const bucket of ['ready_to_freeze', 'escalated', 'voted_pending_commit'] as const) {
+      const { onDecision } = setup({ r9_approved: false }, bucket);
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'r9_special_case' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Route to R9' }));
+      expect(onDecision.mock.calls[0]![0]).toMatchObject({ action: 'route_to_r9', reason_code: 'r9_special_case' });
+      cleanup();
+    }
+  });
+});
 
 describe('<PendingCaseCard> — AC11, the return to the District Admin', () => {
   // Story 6.27b (PM24; AC6) — the neighbours' answers, ON DEMAND; ⛔ on the voted bucket (it always 404s there).

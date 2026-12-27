@@ -146,6 +146,10 @@ export function PendingCaseCard({
     (code) => (code !== 'fee_paid_after_death' && code !== 'died_within_joining_wait' && code !== 'lapsed_before_death') || bucket === 'ready_to_freeze',
   );
   const routeOptions = reasonCodesFor('routed_to_r9');
+  // ⭐ Story 6.16a (DL19) — the R9 panel has already approved this claim: the server refuses another referral, so none is offered. On a voted card the
+  // referral is the ONLY act, so its reason and rationale boxes go with it.
+  const canRouteToR9 = !case_.r9_approved;
+  const hasActions = bucket !== 'voted_pending_commit' || canRouteToR9;
   // Story 6.18 (AC11) — a RETURN takes exactly one code, `other`, because `-227` cl.10 asks for a
   // NOTE explaining the discrepancy rather than a category. Selecting `other` makes the rationale
   // mandatory at the contract boundary, which is how the note is actually enforced.
@@ -320,8 +324,8 @@ export function PendingCaseCard({
       </dl>
 
       {/* Shared reason-code + rationale inputs — every bucket has at least one action that requires them
-          (Deny/Route here; Route is also the sole action left once a claim reaches voted_pending_commit). */}
-      <div className="flex flex-col gap-2 sm:flex-row">
+          (Deny/Route here; Route is also the sole action left once a claim reaches voted_pending_commit, unless R9 approved it). */}
+      {hasActions && <div className="flex flex-col gap-2 sm:flex-row">
         <label className="flex flex-col text-xs">
           <span className="opacity-70">Reason code (required for deny / route / return)</span>
           <select
@@ -353,7 +357,7 @@ export function PendingCaseCard({
             onChange={(e) => setRationale(e.target.value)}
           />
         </label>
-      </div>
+      </div>}
 
       {/* ⭐ Story 6.23b (EA7) — the nominee-change warnings BEFORE the approve control: the lines on every bucket, the
           picker only where the card can approve; the WAIT and a failed read in their own words. */}
@@ -395,14 +399,16 @@ export function PendingCaseCard({
             >
               Deny
             </button>
-            <button
-              type="button"
-              className="rounded border px-3 py-1 text-sm disabled:opacity-50"
-              disabled={pending}
-              onClick={() => submit({ action: 'route_to_r9' }, 'routed_to_r9')}
-            >
-              Route to R9
-            </button>
+            {canRouteToR9 && (
+              <button
+                type="button"
+                className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+                disabled={pending}
+                onClick={() => submit({ action: 'route_to_r9' }, 'routed_to_r9')}
+              >
+                Route to R9
+              </button>
+            )}
           </>
         )}
         {bucket === 'escalated' && (
@@ -426,17 +432,19 @@ export function PendingCaseCard({
             >
               Resolve → Deny
             </button>
-            <button
-              type="button"
-              className="rounded border px-3 py-1 text-sm disabled:opacity-50"
-              disabled={pending}
-              onClick={() => submit({ action: 'route_to_r9' }, 'routed_to_r9')}
-            >
-              Route to R9
-            </button>
+            {canRouteToR9 && (
+              <button
+                type="button"
+                className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+                disabled={pending}
+                onClick={() => submit({ action: 'route_to_r9' }, 'routed_to_r9')}
+              >
+                Route to R9
+              </button>
+            )}
           </>
         )}
-        {bucket === 'voted_pending_commit' && (
+        {bucket === 'voted_pending_commit' && canRouteToR9 && (
           <button
             type="button"
             className="rounded border px-3 py-1 text-sm disabled:opacity-50"

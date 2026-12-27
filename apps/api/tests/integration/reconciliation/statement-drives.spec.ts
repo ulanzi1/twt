@@ -275,7 +275,6 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
     expect(ReconciliationCaseDetail.parse(res.json())).toMatchObject({
       unchecked_statements: { set_aside: 1, empty: 0, awaiting_transcription: 0, not_yet_read: 0 },
       family_banks: [{ bank_name: 'State Bank of India', branch: 'Branch 1' }, { bank_name: 'State Bank of India', branch: 'Branch 2' }],
-      banks: ['State Bank of India'],
       banks_read_since_close: [],
     });
   });

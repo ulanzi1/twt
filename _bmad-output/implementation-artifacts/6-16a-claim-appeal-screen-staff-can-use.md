@@ -249,6 +249,19 @@ Every server code of `translateAppealError` gets a plain sentence in the same ta
 - [x] **Task 10 - Tests** (below), then turbo lint, typecheck and test, then the browser pass (AC16).
 - [x] **Task 11 - Records (AC17).** `deferred-work.md`: `6.39c-D5`, `-D6`, `-D7` and `6.16a-D6` closed. (Done 2026-12-27 with `-680`: README §3's list, rows `6-42` and `6-43`, the deferred items `6.16a-D1` to `-D6`, the pointer on roster Row 59.) README §3: this story's own condition met; epics; ledger; the row.
 
+### Review Findings
+
+Chunk 1 of 3 (2026-12-27): the server writes that change outcomes (commit `587b00248`; DL9, DL18, DL19). Blind Hunter, Edge Case Hunter and Acceptance Auditor all ran. No decision needed; nothing for the Trustee Panel. Chunks 2 (read side) and 3 (admin app) are not yet reviewed.
+
+- [x] [Review][Patch] The `6.39c-D6` closure line says the reversal retires the old R9 refusal; DL18 and the code say the opposite (it is retired at the next vote, correction chain or referral to R9) [`_bmad-output/implementation-artifacts/deferred-work.md`, item `6.39c-D6`]
+- [x] [Review][Patch] No test fails if the "live rows only" filter is dropped from either "R9 has approved" read. Add the leg: R9 approves, a finding takes it back, the panel refuses, the appeal is won, "Route to R9" succeeds [`packages/domain/src/claim/state-trustee-decision-persist.ts` `hasLiveR9Approval`; `cycle-freeze-read.ts` `r9ApprovedRows`]
+- [x] [Review][Patch] A comment in `routeToR9` says `voteOnFrozenClaim` retires the final vote's old row. A routed claim cannot be voted on, so on this path the row stays live beside R9's result (no reader is affected) [`packages/domain/src/claim/state-trustee-decision-persist.ts` `routeToR9`]
+- [x] [Review][Patch] Four comments define `deniedNoAppeal` as "did this call let the account go". It means the release event was written; the account stays held while another claim for the same death is open [`r9-voting-persist.ts`, `state-trustee-decision-persist.ts`, `claims.cycle-freeze.handlers.ts`, `claims.r9-voting.handlers.ts`]
+- [x] [Review][Patch] `supersedeR9VotingSession`'s "re-examine when a second caller is added" is stale: there are three [`packages/domain/src/claim/r9-voting-persist.ts`]
+- [x] [Review][Defer] The D5, D6 and F21 fixes act on new writes only: a claim already stuck stays stuck, with no backfill [`packages/domain/src/claim/last-refusal.ts`] — deferred, pre-existing
+
+All five fixed 2026-12-27. `last-refusal.spec.ts` and `nominee-finding-approval.spec.ts` 38 of 38 on the story's own database; the new leg (in the second file) failed with the live-row filter removed from each of the two reads in turn. Typecheck of `domain` and `api` and lint of the changed files pass. ⛔ The full gate has not run: once, after chunk 3.
+
 ## Tests
 
 - **Domain, live database.** AC14 through the real writers (6.39c's rule: legs that only append events hid a real fault): refuse, appeal, reverse, refuse again, once by the final vote and once by R9. The R9 leg needs a current membership check (`assertMembershipCheckedBeforeRefusal`): `lapse-exception.spec.ts` has the fixture. AC18 the same way, starting from an R9 refusal; its controls: an R9 refusal still under appeal keeps its session, and a claim never refused by R9 is routed as today. AC19: the existing legs "R9-APPROVED: routed again to the panel" and "voted, THEN routed, THEN R9-approved" (`nominee-finding-approval.spec.ts`) pass UNEDITED; a rendered card with and without `r9_approved`. Controls: a first refusal; a second open claim; a replay.

@@ -107,7 +107,7 @@ function otherTables(rows: readonly TableRow[], lines: readonly Line[]): Readonl
 const MONEY_HEADING = /total|charge|amount|\bamt\b|\brs\b|\binr\b|₹|\bfees?\b|\btax\b|\bgst\b/i;
 
 /** A day as it is printed inside a sentence, with its time. */
-const DAY_IN_TEXT = /\b(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[ -]?[a-z]{3,9}[ ,-]{1,2}\d{2,4})(?:\s\d{1,2}:\d{2}(?::\d{2})?)?(?!\d)/gi;
+const DAY_IN_TEXT = /\b(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[ -]?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}[ ,-]{1,2}\d{2,4})(?:\s\d{1,2}:\d{2}(?::\d{2})?)?(?!\d)/gi;
 /** Right after "Opening balance": nothing but its day, a mark or the currency may stand before a number that has no decimals. */
 const WHOLE_BALANCE = /^(?:[\s|:=]|as\s+(?:on|of|at)\b|\bis\b|₹|\brs\b\.?|\binr\b)*([-−(]?\d[\d,]*\)?)(?![\d.,/-])\s?(?:\(?(cr|dr)\b\)?)?/i;
 /** Two decimals (or a third), anywhere behind it. */

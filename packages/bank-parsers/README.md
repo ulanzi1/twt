@@ -28,7 +28,7 @@ tests/support/files.ts    made-up files in the real banks' shapes
 | `locked` | No password given opens it | Stores nothing; the family is asked |
 | `not_opened` | Locked, and a limit ended the try before a password opened it | Stores nothing; ⛔ calls no password wrong; "try again" |
 
-It throws only `StatementReaderBusyError`: no thread came free, so nothing is known about the file.
+It throws `StatementReaderBusyError` when no thread came free, so nothing is known about the file; and a plain error on a Node that is too old (below).
 
 ## Two proofs
 

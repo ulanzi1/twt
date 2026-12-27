@@ -38,8 +38,7 @@ describe('resolveNomineeConsoleView — self-suppress (AC1)', () => {
 
 describe('resolveNomineeConsoleView — console view (AC1/AC3)', () => {
   it('Story 7.19 — an answer an older app left on the phone names no banks: the console shows, and nobody is asked', () => {
-    const { banks: _banks, ...before } = VALIDATED() as Extract<NomineeConsoleResponse, { isNominee: true }>
-    expect(resolveNomineeConsoleView(before)).toMatchObject({ kind: 'console', banks: [] })
+    expect(resolveNomineeConsoleView(VALIDATED({ banks: undefined }))).toMatchObject({ kind: 'console', banks: [] })
   })
 
   it('renders the console for a validated nominee, staffTakeover=false below threshold', () => {

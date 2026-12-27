@@ -48,7 +48,7 @@ describe('AC1 — the honest-seam invariant (no unbuilt-surface field can exist)
   });
 
   it('Story 7.19 — an answer without the banks is whole too: what an older server gives, and an older app left on the phone', () => {
-    const { banks: _banks, ...before } = VALID_VALIDATED;
+    const before = { ...VALID_VALIDATED, banks: undefined };
     expect(ValidatedNomineeConsole.parse(before)).toEqual(before);
     expect([NomineeConsoleQuery.parse({}), NomineeConsoleQuery.parse({ with: 'banks' })]).toEqual([{}, { with: 'banks' }]);
   });

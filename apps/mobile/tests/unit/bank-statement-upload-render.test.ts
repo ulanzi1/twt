@@ -220,14 +220,18 @@ describe('the password', () => {
   })
 
   it('a new choice never sends the bytes of the one before', async () => {
-    mock.upload.mockRejectedValueOnce(new TypeError('Network request failed')).mockResolvedValueOnce(parsed)
+    mock.upload.mockRejectedValueOnce(new TypeError('Network request failed')).mockRejectedValueOnce(refusal('password_needed'))
     mount()
     await chooseFile()
     mock.files.clear()
     mock.files.set('file:///cache/other.pdf', new Uint8Array([9]))
     mock.pick.mockResolvedValue({ canceled: false, assets: [{ ...FILE, uri: 'file:///cache/other.pdf' }] })
     await chooseFile()
-    expect(fields(1)).toEqual([['file', expect.objectContaining({ uri: 'file:///cache/other.pdf' })]])
+    mock.files.clear() // the second copy goes too: what is sent now is what was held
+    let sent: Uint8Array | undefined
+    mock.upload.mockImplementation(async (form: { parts: [string, { uri: string }][] }) => ((sent = mock.files.get(form.parts.at(-1)![1].uri)), parsed))
+    await send('RAME1987')
+    expect(sent).toEqual(new Uint8Array([9]))
   })
 
   it('choosing another file forgets both', async () => {

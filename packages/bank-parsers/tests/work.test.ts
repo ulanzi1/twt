@@ -64,4 +64,17 @@ describe('the largest PDF the thread may hand over', () => {
     const pages = pagesOf(perPage);
     expect(ms(() => pdfRows(pages))).toBeLessThan(5_000);
   });
+
+  it('no headings at all: payments one below the other, a text and a gap of its own size after each', () => {
+    let y = 1e6;
+    const pages = Array.from({ length: OPEN_FILE_LIMITS.words / OPEN_FILE_LIMITS.pageWords }, (): PdfPage => {
+      const words = [word('Balance', 751, y + 50)];
+      for (let i = 0; words.length < OPEN_FILE_LIMITS.pageWords - 6; i += 1) {
+        words.push(word('01-12-2026', 40, y), word('CASH', 130, y), word('5.00', i % 2 ? 571 : 671, y), word('5.00', 751, y), word('more', 130, y - 9 - (i % 50) / 100));
+        y -= 40 + (i % 97);
+      }
+      return { words };
+    });
+    expect(ms(() => pdfRows(pages))).toBeLessThan(5_000);
+  });
 });

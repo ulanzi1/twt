@@ -53,6 +53,12 @@ describe('a file that prints its balances a great many times', () => {
   });
 });
 
+/**
+ * A backstop against a runaway, ⛔ a speed budget: these shapes take under half a second on a quiet machine and were never slow (the header). At 5 s
+ * they failed only where the machine was full (5.5 s at load 23, with the reader no slower).
+ */
+const PDF_CEILING_MS = 15_000;
+
 describe('the largest PDF the thread may hand over', () => {
   /** The headings of a made-up statement, then what the case puts below them. */
   const headings = (): PlacedWord[] =>
@@ -77,8 +83,8 @@ describe('the largest PDF the thread may hand over', () => {
     ['headings and more headings', (i) => headings().map((w) => ({ ...w, y: 700 - i * 40 }))],
   ])('%s', (_name, perPage) => {
     const pages = pagesOf(perPage);
-    expect(ms(() => pdfRows(pages))).toBeLessThan(5_000);
-  });
+    expect(ms(() => pdfRows(pages))).toBeLessThan(PDF_CEILING_MS);
+  }, 2 * PDF_CEILING_MS);
 
   it('no headings at all: payments one below the other, a text and a gap of its own size after each', () => {
     let y = 1e6;
@@ -90,6 +96,6 @@ describe('the largest PDF the thread may hand over', () => {
       }
       return { words };
     });
-    expect(ms(() => pdfRows(pages))).toBeLessThan(5_000);
-  });
+    expect(ms(() => pdfRows(pages))).toBeLessThan(PDF_CEILING_MS);
+  }, 2 * PDF_CEILING_MS);
 });

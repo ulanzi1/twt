@@ -3392,7 +3392,7 @@ So that procedural fairness is enforced and reversed claims are publicly transpa
 
 ### Story 6.16a: Staff Can Open and Decide a Family's Appeal in the Admin App `[SURFACE]`
 
-> ⚠ **Added 2026-12-26** — row `6-16a-claim-appeal-screen-staff-can-use` (`backlog`) minted by author-commit [`-662`](../../.decision-log.md#decision-2026-12-26-662), from Story 6.39c's browser pass (`6.39c-D7`). The full acceptance criteria are in `_bmad-output/implementation-artifacts/6-16a-claim-appeal-screen-staff-can-use.md` (created 2026-12-27; its build decisions approved the same day, [`-680`](../../.decision-log.md#decision-2026-12-27-680)). ⛔ Who decides each step changes. It is `done` before the appeal flow is `cleared` in any Pariwar.
+> ⚠ **Added 2026-12-26** — row `6-16a-claim-appeal-screen-staff-can-use` (`backlog`) minted by author-commit [`-662`](../../.decision-log.md#decision-2026-12-26-662), from Story 6.39c's browser pass (`6.39c-D7`). The full acceptance criteria are in `_bmad-output/implementation-artifacts/6-16a-claim-appeal-screen-staff-can-use.md` (created 2026-12-27; its build decisions approved the same day, [`-680`](../../.decision-log.md#decision-2026-12-27-680)). ⛔ Who decides each step changes. It is `done` before the appeal flow is `cleared` in any Pariwar. **BUILT 2026-12-27, in `review`.**
 
 As a District Admin or Pariwar Admin, I want to find a waiting appeal, open it and decide my step in the admin app, so that a family that asks for a review gets an answer.
 

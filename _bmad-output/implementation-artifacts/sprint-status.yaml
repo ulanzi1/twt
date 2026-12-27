@@ -1,3 +1,4 @@
+# last_updated: 2026-12-27aj (STORY 6.16a - dev-story DONE on its branch: row in-progress -> review. Staff can find, open and decide an appeal in the admin app: `/p/<id>/claim-appeals`, a menu link, two lists, one form per act, a panel chosen by name, the step-up code. The last refusal lets the dead member's account go (6.39c-D5); R9 can decide again after its refusal was reversed (6.39c-D6); a claim R9 approved cannot be sent to it again (6.16a-D6). No migration, no new key. Checked: turbo typecheck, lint, test and build 85 of 85; all database suites of domain (5971) and the API (3133) on port 5466; browser pass 71 checks, one whole journey by keyboard only. NOT pushed. The page's own sentences wait for BigDev to read. Letter `ah` is used on story/7-19 too: relabel at landing.)
 # last_updated: 2026-12-27ai (STORY 6.16a - dev-story STARTED on its own worktree at 27a24db7d, baseline main 89b0e0fbd = origin/main: row ready-for-dev -> in-progress. No code yet.)
 # last_updated: 2026-12-27ah (ac to ag are on story/7-19) (STORY 6.16a - REBASED onto main 89b0e0fbd (11b.24 landed): 13 commits replayed, conflicts in the three records files only, changed lines equal per commit (one blank line added between two deferred-work sections); commit map in the story (v1.4), so the governance commit `cd975d4b5` named in 27p is now `109f93fff`. Task 0.1 done; no code yet; row stays ready-for-dev. Records only.)
 # last_updated: 2026-12-27v (ROW 6-41 - BigDev read the new Hindi of its Panel note ("yes"). Both notes, 6-41's and the 6-42 / 6-43 one, are READY TO SEND and NOT sent; 6-41's goes first or with the other, which refers to it. Records only.)
@@ -22828,7 +22829,7 @@ development_status:
   # and `6.39c-D5` (BigDev, same day): a claim refused again after a won appeal lets the dead member's account go.
   # ⛔ Who decides changes. `done` BEFORE `pariwar_appeal_config` is set to `cleared` in any Pariwar (appeal README §3; roster Row 59 leg (h)).
   # ⭐ 2026-12-27 (ledger `2026-12-27p`): story v1.2; DL1-DL18 and the staff words approved (`2026-12-27-680`); `6.39c-D6` added. Task 0 is done but for 0.1 (rebase, at dev start).
-  6-16a-claim-appeal-screen-staff-can-use: in-progress
+  6-16a-claim-appeal-screen-staff-can-use: review
   # Minted by Story 1.18 Task 1 (Decision 2026-08-12-102), governance-first. Epic 6 is RETROSPECTED;
   # adding a story here is the SAME deliberate act that placed 1-18 in Epic 1 -- this extends Story
   # 6.7's ground-inspection gate (FR-40), so it belongs to Epic 6. Do NOT "correct" the placement and

@@ -3,7 +3,7 @@ baseline_commit: 89b0e0fbd
 ---
 # Story 6.16a: Staff Can Open and Decide a Family's Appeal in the Admin App
 
-Status: in-progress
+Status: review
 
 <!-- v1.0 - 2026-12-27 by bmad-create-story, in worktree `.claude/worktrees/6-16a-claim-appeal-screen`, branch
 `story/6-16a-claim-appeal-screen-staff-can-use` (no upstream: push with an explicit refspec), on `origin/main` `d2744a477`.
@@ -197,57 +197,57 @@ Every server code of `translateAppealError` gets a plain sentence in the same ta
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
+- [x] **Task 0 - Before any code**
   - [x] 0.1 (2026-12-27, v1.4; ⚠ again if `main` moves before the first code commit) `git fetch`; re-read NUMBERS; check that `11b-24` and `7-17` (both touch the admin app and the ledger) have not landed; rebase if they have.
   - [x] 0.2 (2026-12-27, all as suggested) Put DL1-DL17, the staff words and the "Left open" list to BigDev in one message, each with its cost. DL4, DL6, DL9, DL14 and DL16 by name.
   - [x] 0.3 (`2026-12-27-680`) Commit the decision entry ALONE, before any code: the answers, F15 and F16, and a dated line on `-662` (its *"or the District Admin"* names no path; R9 is added).
-- [ ] **Task 1 - The account is let go (AC14; DL9)**
-  - [ ] 1.1 New leaf `packages/domain/src/claim/last-refusal.ts`: `emitDeniedNoAppealIfAppealSpent(client, db, base, trigger)`. It reads `claim_appeals` for the claim and, when there is a row, projects `claim.denied_no_appeal` with `deceased_member_id`. Import only `project`, the schemas and types: `correction-closure.ts` imports `state-trustee-decision-persist.ts`, so a helper in either would close a cycle.
-  - [ ] 1.2 Call it in `voteOnFrozenClaim` after the decision row (outcome `denied`) and in `finalizeR9Outcome` after its row (outcome `denied`). Replace the inline copy in `writeRefusalChain`. Keep the returned `eventVersion` the refusal's own.
-  - [ ] 1.3 Both writers' results gain `deniedNoAppeal`; put it as `denied_no_appeal` in the two audit contexts, as `claims.correction-escalation.handlers.ts` does.
-  - [ ] 1.4 (AC18; DL18) Widen `retireVoteAfterReversal`: on a `reversed` claim it also retires a live FINISHED R9 session whose outcome is `denied`, its votes (`supersedeR9VotingSession`) and the live `r9_outcome` row. Its three callers then need nothing; `routeToR9` calls the R9 half after its guards and before its row. No new lock: every writer that touches a finished
+- [x] **Task 1 - The account is let go (AC14; DL9)**
+  - [x] 1.1 New leaf `packages/domain/src/claim/last-refusal.ts`: `emitDeniedNoAppealIfAppealSpent(client, db, base, trigger)`. It reads `claim_appeals` for the claim and, when there is a row, projects `claim.denied_no_appeal` with `deceased_member_id`. Import only `project`, the schemas and types: `correction-closure.ts` imports `state-trustee-decision-persist.ts`, so a helper in either would close a cycle.
+  - [x] 1.2 Call it in `voteOnFrozenClaim` after the decision row (outcome `denied`) and in `finalizeR9Outcome` after its row (outcome `denied`). Replace the inline copy in `writeRefusalChain`. Keep the returned `eventVersion` the refusal's own.
+  - [x] 1.3 Both writers' results gain `deniedNoAppeal`; put it as `denied_no_appeal` in the two audit contexts, as `claims.correction-escalation.handlers.ts` does.
+  - [x] 1.4 (AC18; DL18) Widen `retireVoteAfterReversal`: on a `reversed` claim it also retires a live FINISHED R9 session whose outcome is `denied`, its votes (`supersedeR9VotingSession`) and the live `r9_outcome` row. Its three callers then need nothing; `routeToR9` calls the R9 half after its guards and before its row. No new lock: every writer that touches a finished
     session holds the claim row, as these do (say so where the helper's comment asks for the `r9:` key). The import of `r9-voting-persist.ts` closes no cycle today (checked by a script); if typecheck or a run says otherwise, move the helper to a leaf.
-  - [ ] 1.5 (AC19; DL19) `routeToR9`: under the claim lock, before any write, refuse a live `phase = 'r9_outcome'`, `outcome = 'approved'` row with its own typed error; map it in `claims.cycle-freeze.handlers.ts` and give it S35 in `CycleFreezePage`'s `DECISION_REFUSAL_COPY`. `getCycleFreezePending` reads the same rows for the page in one query (the `routedClaimIds` shape);
+  - [x] 1.5 (AC19; DL19) `routeToR9`: under the claim lock, before any write, refuse a live `phase = 'r9_outcome'`, `outcome = 'approved'` row with its own typed error; map it in `claims.cycle-freeze.handlers.ts` and give it S35 in `CycleFreezePage`'s `DECISION_REFUSAL_COPY`. `getCycleFreezePending` reads the same rows for the page in one query (the `routedClaimIds` shape);
     the case gains `r9_approved` (contract, handler, `PendingCaseCard`: no referral button).
-- [ ] **Task 2 - One answer to "whose turn is it" (AC3, AC7; DL3)**
-  - [ ] 2.1 New pure module `packages/domain/src/claim/appeal-work.ts`: `appealWork({ claimState, trusteeDecides, session, votes, viewer })` returning `nextStep` (`review | open_panel | vote | close_vote | final_decision | trustee | null`) and `forViewer`, `hasVoted`, `mayVote`, `mayClose`, `mayCancel`. `mayVote` stays true for a member who has voted, until the vote is closed; `forViewer` does not. Unit-test the whole table.
-  - [ ] 2.2 `mayCancel` mirrors `cancelAppealPanel`: on the panel and, once a vote is cast, also holding `claim.appeal_final`.
-  - [ ] 2.3 One pure `appealStageLateAt(stageEnteredAt, days)` (DL17), used by `computeStageSlaStatus`, its batch twin, the list and `normalizeAppealSignals`' deadline; late means that instant has passed. `AppealSlaStatus` gains the day the step began (S12).
-- [ ] **Task 3 - The list (AC2-AC4, AC13; DL2)**
-  - [ ] 3.1 `listAppealCasesForStaff(db, pariwarId, { part, limit, after, viewerActorId, isVisible, viewerKeys })` in `appeal-read.ts`: keyset on `(claim_appeals.updated_at, appeal_id)` with the exact timestamp text (the `LapseListCursor` pattern: a JS `Date` drops microseconds), the district by `latestPostingDistrictSql`, the live panel's size / votes / "am I on it" / "have I voted", and "did I take part". Scan in batches; filter by visibility and part BEFORE the page limit (`listOpenFraudInvestigations` is the model). `isVisible` is required.
-  - [ ] 3.2 Share the "a trustee decides it" exclusion with `listOpenAppealCasesForPariwar`; do not write it twice.
-  - [ ] 3.3 "Took part" must equal `isOriginalDecider` (step 1's own rule). Pin the two against each other in one test, for a verifier, a final voter, an R9 voter, and a superseded decision of each.
-  - [ ] 3.4 `GET …/admin/claims/appeal/cases?part=for_you|others&limit&cursor`, `no-store`, with `appeal_flow_live`. A malformed cursor is a 400: move the lapse handler's cursor code to a shared file and use it in both.
-- [ ] **Task 4 - The gate (AC13)**
-  - [ ] 4.1 Let `requireAnyPermissionHook` take scope options per key (review at the claim's district, vote and final at the Pariwar). Its existing callers do not change.
-  - [ ] 4.2 Replace `requireAnyAppealAccess` with it on the case read. A Pariwar Admin must still open a case whose member has no posting (F13).
-  - [ ] 4.3 The list has no single district. For the review key, `resolveQueueScopeStash('claim.appeal_review')` picks the caller's own district among grants whose role carries that key; it takes ONE key and stashes ONE scope, so the vote and final keys are asked at the Pariwar through 4.1's options, ⛔ through the stash.
-- [ ] **Task 5 - The case (AC5-AC7, AC12; DL3, DL4, DL13)**
-  - [ ] 5.1 Domain read `readRefusalUnderAppeal`: which refusal stands, by the SAME walk as `readStandingRefusal` (share its `fr_denial` fragment; do not write a second), returning the row's office, name, time, reason code and stored note, and for R9 the count and each live "no" vote. After a won appeal and a second refusal it must return the second one. On a claim whose appeal was won and that is not refused, no refusal stands: `refusal` is `null` and the page shows the appeal's steps only.
-  - [ ] 5.2 Extend `AdminAppealCaseResponse`: `next_step`, `appeal_flow_live`, `viewer`, `trustee_decided`, `facts` (name, refusal, earlier decisions) or `null`. A name is a `ReadableErasable`. Each note is a value plus its `…_withheld` partner, tied with `refineWithheldPair`.
-  - [ ] 5.3 Decrypt with each table's own class: `decryptVerifierRationale`, `decryptTrusteeRationale`, the R9 vote class, the appeal decision class. Read `readClaimsHiddenFromReader` once, before any decrypt.
-  - [ ] 5.4 `trustee_decided` from the event of F17, and then no facts. In `getCase`, a vote's note is decrypted when the reader has voted OR the session has an outcome (DL16); correct the comment in the handler and on `AppealPanelVoteView`.
-  - [ ] 5.5 New audit type `admin_appeal.case_read`: claim id, step, part. No name, note or reason text.
-- [ ] **Task 6 - Names (AC10; DL6, DL7, DL8)**
-  - [ ] 6.1 `GET …/claims/:claimCaseId/appeal/stage2/eligible` (`claim.appeal_vote`): copy the shape of `resolveEligibleFixedAmountAttestors`; the verdict is `hasPermission`, never the role name. Return `actor_id`, `display`, `took_part`, `is_you`.
-  - [ ] 6.2 `GET …/admin/claims/appeal/reviewers` (`claim.appeal_vote`): the people in `claim_appeal_decisions` with their latest saved name. Leave out the step 1 row of an appeal a trustee decided (F17), here and in `getAppealDecisionsByReviewer`: one shared fragment.
-  - [ ] 6.3 Cancel's contract: `reason_code` becomes the three-value enum and `rationale` is removed. Update the 6.16 API tests that send one.
-  - [ ] 6.4 Step-up contexts exported from `packages/contracts/src/claims/appeal.ts` and used by the routes and the page.
-- [ ] **Task 7 - The page (AC1, AC7-AC12; DL1, DL5, DL10, DL11)**
-  - [ ] 7.1 `routes/ClaimAppealsRoute.tsx`, the route in `router.tsx` with `validateSearch`, the link in `RootLayout.tsx` after "nav-lapse-exceptions".
-  - [ ] 7.2 Rebuild `AppealPage` on `LapseExceptionsPage` / `LapseCase` (list, open case, focus return, always-mounted status). Split `AppealStageControls` into one form per act. Keep them prop-driven.
-  - [ ] 7.3 `StepUpPanel` with `useHoldGenerations`; import it from `workplaces` as the lapse page does.
-  - [ ] 7.4 Reason words. The District Admin's codes: `verifierReasonCodeLabel` (it falls back to the raw code). Two of the final vote's codes have words only in `correction-closure/i18n-en.ts` (`standing_not_met`, `documents_insufficient`): use those, do not write them twice. `concealment_upheld` has **none** today: use the District Admin's twin, `concealment_flag_uphold` ("Concealment flag reviewed — upheld"). `r9_panel_denied` is S18.
-  - [ ] 7.5 The hooks refresh the case, both lists and the Trustee worklist by `useDecideLapseException`'s rule: on a success, a 409, a 404, a 5xx or a dropped request; ⛔ on a request for a code, a 400, a 403 or `admin.display_name_missing` (today's hooks refresh on every error). `useAppealCase` takes `useLapseCase`'s options (no focus or
+- [x] **Task 2 - One answer to "whose turn is it" (AC3, AC7; DL3)**
+  - [x] 2.1 New pure module `packages/domain/src/claim/appeal-work.ts`: `appealWork({ claimState, trusteeDecides, session, votes, viewer })` returning `nextStep` (`review | open_panel | vote | close_vote | final_decision | trustee | null`) and `forViewer`, `hasVoted`, `mayVote`, `mayClose`, `mayCancel`. `mayVote` stays true for a member who has voted, until the vote is closed; `forViewer` does not. Unit-test the whole table.
+  - [x] 2.2 `mayCancel` mirrors `cancelAppealPanel`: on the panel and, once a vote is cast, also holding `claim.appeal_final`.
+  - [x] 2.3 One pure `appealStageLateAt(stageEnteredAt, days)` (DL17), used by `computeStageSlaStatus`, its batch twin, the list and `normalizeAppealSignals`' deadline; late means that instant has passed. `AppealSlaStatus` gains the day the step began (S12).
+- [x] **Task 3 - The list (AC2-AC4, AC13; DL2)**
+  - [x] 3.1 `listAppealCasesForStaff(db, pariwarId, { part, limit, after, viewerActorId, isVisible, viewerKeys })` in `appeal-read.ts`: keyset on `(claim_appeals.updated_at, appeal_id)` with the exact timestamp text (the `LapseListCursor` pattern: a JS `Date` drops microseconds), the district by `latestPostingDistrictSql`, the live panel's size / votes / "am I on it" / "have I voted", and "did I take part". Scan in batches; filter by visibility and part BEFORE the page limit (`listOpenFraudInvestigations` is the model). `isVisible` is required.
+  - [x] 3.2 Share the "a trustee decides it" exclusion with `listOpenAppealCasesForPariwar`; do not write it twice.
+  - [x] 3.3 "Took part" must equal `isOriginalDecider` (step 1's own rule). Pin the two against each other in one test, for a verifier, a final voter, an R9 voter, and a superseded decision of each.
+  - [x] 3.4 `GET …/admin/claims/appeal/cases?part=for_you|others&limit&cursor`, `no-store`, with `appeal_flow_live`. A malformed cursor is a 400: move the lapse handler's cursor code to a shared file and use it in both.
+- [x] **Task 4 - The gate (AC13)**
+  - [x] 4.1 Let `requireAnyPermissionHook` take scope options per key (review at the claim's district, vote and final at the Pariwar). Its existing callers do not change.
+  - [x] 4.2 Replace `requireAnyAppealAccess` with it on the case read. A Pariwar Admin must still open a case whose member has no posting (F13).
+  - [x] 4.3 The list has no single district. For the review key, `resolveQueueScopeStash('claim.appeal_review')` picks the caller's own district among grants whose role carries that key; it takes ONE key and stashes ONE scope, so the vote and final keys are asked at the Pariwar through 4.1's options, ⛔ through the stash.
+- [x] **Task 5 - The case (AC5-AC7, AC12; DL3, DL4, DL13)**
+  - [x] 5.1 Domain read `readRefusalUnderAppeal`: which refusal stands, by the SAME walk as `readStandingRefusal` (share its `fr_denial` fragment; do not write a second), returning the row's office, name, time, reason code and stored note, and for R9 the count and each live "no" vote. After a won appeal and a second refusal it must return the second one. On a claim whose appeal was won and that is not refused, no refusal stands: `refusal` is `null` and the page shows the appeal's steps only.
+  - [x] 5.2 Extend `AdminAppealCaseResponse`: `next_step`, `appeal_flow_live`, `viewer`, `trustee_decided`, `facts` (name, refusal, earlier decisions) or `null`. A name is a `ReadableErasable`. Each note is a value plus its `…_withheld` partner, tied with `refineWithheldPair`.
+  - [x] 5.3 Decrypt with each table's own class: `decryptVerifierRationale`, `decryptTrusteeRationale`, the R9 vote class, the appeal decision class. Read `readClaimsHiddenFromReader` once, before any decrypt.
+  - [x] 5.4 `trustee_decided` from the event of F17, and then no facts. In `getCase`, a vote's note is decrypted when the reader has voted OR the session has an outcome (DL16); correct the comment in the handler and on `AppealPanelVoteView`.
+  - [x] 5.5 New audit type `admin_appeal.case_read`: claim id, step, part. No name, note or reason text.
+- [x] **Task 6 - Names (AC10; DL6, DL7, DL8)**
+  - [x] 6.1 `GET …/claims/:claimCaseId/appeal/stage2/eligible` (`claim.appeal_vote`): copy the shape of `resolveEligibleFixedAmountAttestors`; the verdict is `hasPermission`, never the role name. Return `actor_id`, `display`, `took_part`, `is_you`.
+  - [x] 6.2 `GET …/admin/claims/appeal/reviewers` (`claim.appeal_vote`): the people in `claim_appeal_decisions` with their latest saved name. Leave out the step 1 row of an appeal a trustee decided (F17), here and in `getAppealDecisionsByReviewer`: one shared fragment.
+  - [x] 6.3 Cancel's contract: `reason_code` becomes the three-value enum and `rationale` is removed. Update the 6.16 API tests that send one.
+  - [x] 6.4 Step-up contexts exported from `packages/contracts/src/claims/appeal.ts` and used by the routes and the page.
+- [x] **Task 7 - The page (AC1, AC7-AC12; DL1, DL5, DL10, DL11)**
+  - [x] 7.1 `routes/ClaimAppealsRoute.tsx`, the route in `router.tsx` with `validateSearch`, the link in `RootLayout.tsx` after "nav-lapse-exceptions".
+  - [x] 7.2 Rebuild `AppealPage` on `LapseExceptionsPage` / `LapseCase` (list, open case, focus return, always-mounted status). Split `AppealStageControls` into one form per act. Keep them prop-driven.
+  - [x] 7.3 `StepUpPanel` with `useHoldGenerations`; import it from `workplaces` as the lapse page does.
+  - [x] 7.4 Reason words. The District Admin's codes: `verifierReasonCodeLabel` (it falls back to the raw code). Two of the final vote's codes have words only in `correction-closure/i18n-en.ts` (`standing_not_met`, `documents_insufficient`): use those, do not write them twice. `concealment_upheld` has **none** today: use the District Admin's twin, `concealment_flag_uphold` ("Concealment flag reviewed — upheld"). `r9_panel_denied` is S18.
+  - [x] 7.5 The hooks refresh the case, both lists and the Trustee worklist by `useDecideLapseException`'s rule: on a success, a 409, a 404, a 5xx or a dropped request; ⛔ on a request for a code, a 400, a 403 or `admin.display_name_missing` (today's hooks refresh on every error). `useAppealCase` takes `useLapseCase`'s options (no focus or
     reconnect refetch, no retry, `gcTime: 0`), and `appealCaseKey` joins `AUDITED_ON_DEMAND_READ_PREFIXES`.
-  - [ ] 7.6 Remove every sentence that says an appeal is published.
-- [ ] **Task 8 - The Trustee worklist (AC15; DL12)**
-  - [ ] 8.1 Add `claim_appeal` to `TRUSTEE_CROSS_LINK_KINDS` (contracts) and its domain twin, use it for appeal rows, and add the target to `crossLinks.ts`.
-  - [ ] 8.2 Pass the Pariwar's days (`getAppealConfig`) as `appealSlaDays`; `normalizeTrusteeSignals` already takes them.
-- [ ] **Task 9 - Gates.** `claim-adjudication-human-actor`, the 6.16 entry: `pathSubstrings` become `admin/claims/:claimCaseId/appeal`, `appeal/cases`, `appeal/reviewers`, `appeal/decisions-by-reviewer`; `expectedMethods` 5 `get` and 7 `post`. The first one covers the case read (it now decrypts names and notes), `stage2/eligible` and the operator's
+  - [x] 7.6 Remove every sentence that says an appeal is published.
+- [x] **Task 8 - The Trustee worklist (AC15; DL12)**
+  - [x] 8.1 Add `claim_appeal` to `TRUSTEE_CROSS_LINK_KINDS` (contracts) and its domain twin, use it for appeal rows, and add the target to `crossLinks.ts`.
+  - [x] 8.2 Pass the Pariwar's days (`getAppealConfig`) as `appealSlaDays`; `normalizeTrusteeSignals` already takes them.
+- [x] **Task 9 - Gates.** `claim-adjudication-human-actor`, the 6.16 entry: `pathSubstrings` become `admin/claims/:claimCaseId/appeal`, `appeal/cases`, `appeal/reviewers`, `appeal/decisions-by-reviewer`; `expectedMethods` 5 `get` and 7 `post`. The first one covers the case read (it now decrypts names and notes), `stage2/eligible` and the operator's
   filing route, which has the full chain: correct the comment that says it is left out. ⛔ A bare `/appeal`: it would match the member's routes. `COVERAGE_FLOOR` does not change (same file). Run `pnpm microcopy:check` and `microcopy:test`: "receipt", "report" and "invoice" fail in admin copy, test ids and comments.
-- [ ] **Task 10 - Tests** (below), then turbo lint, typecheck and test, then the browser pass (AC16).
-- [ ] **Task 11 - Records (AC17).** `deferred-work.md`: `6.39c-D5`, `-D6`, `-D7` and `6.16a-D6` closed. (Done 2026-12-27 with `-680`: README §3's list, rows `6-42` and `6-43`, the deferred items `6.16a-D1` to `-D6`, the pointer on roster Row 59.) README §3: this story's own condition met; epics; ledger; the row.
+- [x] **Task 10 - Tests** (below), then turbo lint, typecheck and test, then the browser pass (AC16).
+- [x] **Task 11 - Records (AC17).** `deferred-work.md`: `6.39c-D5`, `-D6`, `-D7` and `6.16a-D6` closed. (Done 2026-12-27 with `-680`: README §3's list, rows `6-42` and `6-43`, the deferred items `6.16a-D1` to `-D6`, the pointer on roster Row 59.) README §3: this story's own condition met; epics; ledger; the row.
 
 ## Tests
 
@@ -322,14 +322,101 @@ Found by walking an appeal from the family's request to its answer. None is buil
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, `bmad-dev-story`, 2026-12-27.
+
 ### Debug Log References
+
+- Database: a container of this story's own on port 5466 (`twt-616a-pg`), used for nothing else. The development database (5432) was not used.
+- Guards broken once, each seen to fail a test: 9 in Task 1, 12 in the lists and reads, 9 in the API, 17 on the page. On the page three first passed unnoticed (the form key by step, the case keyed by claim, S30); two tests were made stronger, and the S30 rule, which was written in two places, is now one.
+- The first closing run failed on one type error in `appeal-list.spec.ts` (a test extended after the last typecheck); fixed, and everything run again.
+- Closing runs on `d598c5ed1`, all green: `turbo typecheck lint test build` 85 of 85 jobs; every database suite of domain (437 files, 5971 tests) and of the API (215 files, 3133 tests) on port 5466, none skipped. Twelve root gates, `microcopy` and `claim-adjudication-human-actor` among them, are green on it too.
 
 ### Completion Notes List
 
 - 2026-12-27 - Ultimate context engine analysis completed - comprehensive developer guide created.
 - 2026-12-27 - Validated against the code by a second pass (no tests run); 15 findings, all applied.
+- 2026-12-27 - BUILT, Tasks 1 to 11. No migration, no new permission key, no new dependency.
+- The browser pass (AC16), headless Chromium on the 5466 database, appeals switched on: two whole journeys, one with a mouse (the refusal stands) and one with the KEYBOARD ONLY (reversed at step 3). In each: the refuser sees S14; a District Admin passes the appeal on; a panel is chosen by name, cancelled and chosen again; two votes; the vote closed with a code; the final decision with a code. The Trustee worklist's button opens the right claim. 71 checks, all passed; no `authz.denied` line, and no name or note in an audit line. The launcher was deleted.
+- Choices made while building:
+  - "Waiting for you" does not change when appeals are switched off; what a person MAY do does (every `may_*` is false).
+  - `viewer.barred_from_review` is true only for somebody who holds the review key and took part.
+  - `viewer.display` lets S15 stand beside the final decision, with the name.
+  - Added while building the page: `viewer.own_vote_id` (a vote changed to the SAME choice must still start an empty form, AC8) and `may_read_decisions` on the list (asking for the deciders' names without the key would write a denial line, AC13).
+  - When an R9-approved claim waits for the commit, its reason and rationale boxes go together with "Route to R9" (DL19).
+  - A note that cannot be decrypted shows the sentinel the other pages show.
+  - A code with no words of its own reads "Another reason", never the code.
+- Seen and left alone: the amber box has no colour, because the admin theme has no `status-warn` colours (`6.22c-D2`, older).
+- ⚠ For BigDev to read: the page's own sentences, marked "OWN" in `apps/admin/src/modules/claim-appeal/i18n-en.ts`. S1 to S35 are word for word as approved.
 
 ### File List
+
+- `.decision-log.md` (changed)
+- `_bmad-output/implementation-artifacts/6-16a-claim-appeal-screen-staff-can-use.md` (new)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (changed)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (changed)
+- `_bmad-output/planning-artifacts/epics.md` (changed)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-26-6-41-helpline-words-for-a-refused-claim.md` (changed)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-6-42-6-43-answer-and-review.md` (new)
+- `apps/admin/src/api/client.ts` (changed)
+- `apps/admin/src/api/hooks.ts` (changed)
+- `apps/admin/src/modules/claim-appeal/AppealAuditLookup.tsx` (changed)
+- `apps/admin/src/modules/claim-appeal/AppealCase.tsx` (new)
+- `apps/admin/src/modules/claim-appeal/AppealForms.tsx` (new)
+- `apps/admin/src/modules/claim-appeal/AppealPage.tsx` (changed)
+- `apps/admin/src/modules/claim-appeal/AppealStageControls.tsx` (deleted)
+- `apps/admin/src/modules/claim-appeal/i18n-en.ts` (changed)
+- `apps/admin/src/modules/claim-appeal/index.ts` (changed)
+- `apps/admin/src/modules/claim-appeal/words.ts` (new)
+- `apps/admin/src/modules/cycle-freeze/CycleFreezePage.tsx` (changed)
+- `apps/admin/src/modules/cycle-freeze/PendingCaseCard.tsx` (changed)
+- `apps/admin/src/modules/trustee-lite/crossLinks.ts` (changed)
+- `apps/admin/src/router.tsx` (changed)
+- `apps/admin/src/routes/ClaimAppealsRoute.tsx` (new)
+- `apps/admin/src/routes/RootLayout.tsx` (changed)
+- `apps/admin/tests/appeal-controls.test.tsx` (deleted)
+- `apps/admin/tests/appeal-page.test.tsx` (changed)
+- `apps/admin/tests/cycle-freeze-page.test.tsx` (changed)
+- `apps/admin/tests/finally-approved-elsewhere.test.tsx` (changed)
+- `apps/admin/tests/later-approval-warnings.test.tsx` (changed)
+- `apps/admin/tests/pending-case-card-return.test.tsx` (changed)
+- `apps/admin/tests/suspicion-refusal-helpline-appeal.test.tsx` (changed)
+- `apps/admin/tests/trustee-lite.test.tsx` (changed)
+- `apps/api/src/audit/audit-sink.ts` (changed)
+- `apps/api/src/modules/claims/claims.appeal.handlers.ts` (changed)
+- `apps/api/src/modules/claims/claims.appeal.routes.ts` (changed)
+- `apps/api/src/modules/claims/claims.cycle-freeze.handlers.ts` (changed)
+- `apps/api/src/modules/claims/claims.lapse-exception.handlers.ts` (changed)
+- `apps/api/src/modules/claims/claims.r9-voting.handlers.ts` (changed)
+- `apps/api/src/modules/claims/list-cursor.ts` (new)
+- `apps/api/src/modules/rbac/index.ts` (changed)
+- `apps/api/src/modules/trustee-lite/handlers.ts` (changed)
+- `apps/api/tests/integration/claims/appeal-screen.spec.ts` (new)
+- `docs/appeal-procedural-fairness/README.md` (changed)
+- `docs/launch-gate-inventory/inventory-roster.md` (changed)
+- `packages/contracts/src/claims/appeal.ts` (changed)
+- `packages/contracts/src/claims/cycle-freeze.ts` (changed)
+- `packages/contracts/src/trustee-lite/dto.ts` (changed)
+- `packages/contracts/tests/approval-warnings-later-approvers.test.ts` (changed)
+- `packages/contracts/tests/claims-appeal.test.ts` (changed)
+- `packages/contracts/tests/claims-suspicion-refusal.test.ts` (changed)
+- `packages/contracts/tests/nominee-name-check-vocabulary-lockstep.test.ts` (changed)
+- `packages/domain/src/claim/appeal-eligibility.ts` (changed)
+- `packages/domain/src/claim/appeal-read.ts` (changed)
+- `packages/domain/src/claim/appeal-work.ts` (new)
+- `packages/domain/src/claim/correction-closure.ts` (changed)
+- `packages/domain/src/claim/cycle-freeze-read.ts` (changed)
+- `packages/domain/src/claim/index.ts` (changed)
+- `packages/domain/src/claim/last-refusal.ts` (new)
+- `packages/domain/src/claim/membership-check-read.ts` (changed)
+- `packages/domain/src/claim/r9-voting-persist.ts` (changed)
+- `packages/domain/src/claim/state-trustee-decision-persist.ts` (changed)
+- `packages/domain/src/trustee-lite/signals.ts` (changed)
+- `packages/domain/src/trustee-lite/types.ts` (changed)
+- `packages/domain/tests/claim/appeal-work.test.ts` (new)
+- `packages/domain/tests/integration/claim/appeal-list.spec.ts` (new)
+- `packages/domain/tests/integration/claim/last-refusal.spec.ts` (new)
+- `packages/domain/tests/trustee-lite/signals.test.ts` (changed)
+- `scripts/claim-adjudication-human-actor-invariant/check.ts` (changed)
 
 ## Change Log
 
@@ -340,3 +427,4 @@ Found by walking an appeal from the family's request to its answer. None is buil
 | 2026-12-27 | v1.2 | BigDev answered everything as suggested (`2026-12-27-680`). `6.39c-D6` moved into this story (DL18, AC18, Task 1.4); rows `6-42` and `6-43` minted; F21 found while tracing it and left open. |
 | 2026-12-27 | v1.3 | F21 is fixed here (BigDev: "yes"; dated line on `-680`): DL19, AC19, Task 1.5. S35 approved the same day. `origin/main` moved to `325fe5afd` (Story 7.17's records): Task 0.1 rebases. |
 | 2026-12-27 | v1.4 | REBASED onto `89b0e0fbd`; conflicts in the three records files only; `baseline_commit` re-pinned. Task 0.1 done. Commit map: `1725b36d8` -> `51dcf6ba9`, `fff8a2bcf` -> `2943a7bd3`, `cd975d4b5` -> `109f93fff`, `79a0d9672` -> `893c884fd`, `4d60fb903` -> `1ef3bc740`, `b60b05fea` -> `9ff085820`, `5702902f5` -> `e46e7bf3d`, `301ac497a` -> `d7de4d70f`, `9a4f5ecd2` -> `ee30bf85c`, `60a7119c9` -> `aa2f79e42`, `85b9cc8ce` -> `6d85f5622`, `688769311` -> `a4515c758`, `4f1fdf8de` -> `bc09c7b50`. |
+| 2026-12-27 | v1.5 | BUILT by `bmad-dev-story`: Tasks 1 to 11, AC1 to AC19; row -> `review`. Not pushed. |

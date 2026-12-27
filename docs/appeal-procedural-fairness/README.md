@@ -75,7 +75,7 @@ identifying reviewer name would leak PII / encrypted content and expose reviewer
   implementation completion.
 - **⚠ Our own conditions, besides counsel's (author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 3, 2026-12-27). ALL are true before a Pariwar is set to `cleared`:**
   1. Row `6-16a` (the staff screen) is `done`: the next bullet.
-     (2026-12-27: built and seen working in a browser; the row is in `review`. This condition is met when the row is `done`.)
+     (2026-12-27: **MET** — reviewed and landed on `main`, PR #430; the row is `done`. Conditions 2 to 5 are still open. Before the switch also settle `6.16a-CR-W4`: a panel vote, close or cancel names no panel.)
   2. Admin step-up codes are really delivered (deferral R4). Today they are only logged, so in production nobody could close a panel vote or make a final decision.
   3. At least two people can sit on an appeal panel in that Pariwar.
   4. Each district has a second person who can review Stage 1: another District Admin there, or a Super Admin with a grant in that Pariwar. The first District Admin has normally decided the claim already, for or against, and is barred.

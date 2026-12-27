@@ -3,7 +3,7 @@ baseline_commit: 89b0e0fbd
 ---
 # Story 6.16a: Staff Can Open and Decide a Family's Appeal in the Admin App
 
-Status: review
+Status: done
 
 <!-- v1.0 - 2026-12-27 by bmad-create-story, in worktree `.claude/worktrees/6-16a-claim-appeal-screen`, branch
 `story/6-16a-claim-appeal-screen-staff-can-use` (no upstream: push with an explicit refspec), on `origin/main` `d2744a477`.
@@ -483,3 +483,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, `bmad-dev-story`, 2026-12-27.
 | 2026-12-27 | v1.5 | BUILT by `bmad-dev-story`: Tasks 1 to 11, AC1 to AC19; row -> `review`. Not pushed. |
 | 2026-12-27 | v1.6 | Code review (`bmad-code-review`, three chunks, three layers each): 1 decision (votes stay as they are), 24 patches applied, 4 deferred (`6.16a-CR-W1..W4`), 31 dismissed. Full gate: 43 of 44, the stale `openapi/v1.yaml` regenerated. Row stays `review`; `done` on landing. |
 | 2026-12-27 | v1.7 | Browser walkthrough repeated after the code review, 21 of 21; the offline message it found wrong is fixed. |
+| 2026-12-27 | v1.8 | LANDED on `main` by fast-forward: PR #430, `89b0e0fbd..0a93a8b29`, 34 commits, SHAs unchanged (`scripts/land.sh 430`). PR run `52107947446` 52/52 on the tip; `main`'s run `52109577145` 52/52 on attempt 1. Before it, run `52104523031` on `56e63cf5b` was red twice on one Story 3.14 timing test, fixed in the tip commit. Row -> `done`. |

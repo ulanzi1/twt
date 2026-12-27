@@ -17779,14 +17779,17 @@ Baroda, Bank of India, the cooperative bank. No sample shows whether an account 
   first real appeal (the Pariwar's appeal flow `cleared`).
   - 2026-12-26 — **OWNED by row `6-16a-claim-appeal-screen-staff-can-use`** (BigDev: *"yes add D5 to row 6-16a"*; the dated line on [`-662`](../../.decision-log.md#decision-2026-12-26-662)). ⛔ Closed until it lands.
   - 2026-12-27 — **FIXED in Story 6.16a, on its branch; CLOSED when that branch lands** (DL9, AC14): the final vote and the R9 panel now let the account go when they refuse a claim whose appeal is spent, as the Super Admin's refusal does.
+  - 2026-12-27 — **CLOSED: landed on `main`** (PR #430, `89b0e0fbd..0a93a8b29`).
 - **6.39c-D6 — a claim reversed after an R9 refusal cannot be sent to the R9 panel again:** the finished session stays live. Older than this story. Owner: BigDev. **Trigger:** the next story that changes R9 voting.
   - 2026-12-27 — **OWNED by row `6-16a`** (DL18; [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 4). ⛔ Closed until it lands.
   - 2026-12-27 — **FIXED in Story 6.16a, on its branch; CLOSED when that branch lands** (DL18, AC18): the finished R9 session and its result are retired when the reversed claim is next voted on, closed by a correction chain or sent to R9 (⛔ at the reversal itself), and a new panel can be opened.
+  - 2026-12-27 — **CLOSED: landed on `main`** (PR #430, `89b0e0fbd..0a93a8b29`).
 - **6.39c-D7 — the claim-appeal screen has no address in the admin app.** `AppealPage` (`apps/admin/src/modules/claim-appeal/`, Story 6.16) is imported by no route, so no officer can open Stages 1 to 3 in the app, and S13's sentence there is proven by component tests only. Older than this story. An appeal about a
   lapse is not affected: the trustees decide it on their own page. Found by 6.39c's browser pass. Owner: BigDev. **Trigger:** before any Pariwar's appeal flow is `cleared`.
   - 2026-12-26 — a route alone is ⛔ enough. Read in the code: the page has no step-up panel, so closing the Stage 2 vote and deciding Stage 3 (both step-up-gated) can only fail there; an officer must type the claim's id, and the panel members' ids one per line. The API side exists.
   - 2026-12-26 — **OWNED by the new row `6-16a-claim-appeal-screen-staff-can-use`** ([`-662`](../../.decision-log.md#decision-2026-12-26-662)), ready before any Pariwar's appeal flow is `cleared`. ⛔ Closed until it lands.
   - 2026-12-27 — **FIXED in Story 6.16a, on its branch; CLOSED when that branch lands** (AC1, AC9, AC10): `/p/<id>/claim-appeals`, a menu link, the step-up code, and a panel chosen by name; seen working in a browser.
+  - 2026-12-27 — **CLOSED: landed on `main`** (PR #430, `89b0e0fbd..0a93a8b29`).
 - **6.39c-D8 — at 2x font the tops of some Hindi letters are cut** on the family's claim screen (the two headings, and the small "no time limit" line). The new lines are whole. Older than this story; seen on the emulator, 2026-12-26. Owner: BigDev. **Trigger:** the next change to that screen, or an accessibility pass.
 
 ## Deferred from: code review of 6-39c-lapse-check-at-claim-time-and-the-panel-exception.md, chunk 1 (2026-12-26)
@@ -17904,6 +17907,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 - **6.16a-D6 — a claim the R9 panel APPROVED and somebody then sends to R9 again is stuck for good.** The cycle-freeze card offers "Route to R9" on a claim that waits for the commit (`voted_pending_commit`). The claim then leaves the commit list, no new R9 session can be opened (the finished one is live), and no act was found that takes the referral back, except a finding against a nominee or the closing of the claim. Read in the code 2026-12-27, ⛔ run. It needs no appeal and is older than 6-16a. Owner: BigDev. **Trigger:** before the first real R9 vote.
   - 2026-12-27 — **OWNED by row `6-16a`** (BigDev: *"yes"*; DL19, the dated line on [`-680`](../../.decision-log.md#decision-2026-12-27-680)). ⛔ Closed until it lands.
   - 2026-12-27 — **FIXED in Story 6.16a, on its branch; CLOSED when that branch lands** (DL19, AC19): sending such a claim to R9 is refused (409 `cycle_freeze.r9_already_approved`) and the card has no button for it.
+  - 2026-12-27 — **CLOSED: landed on `main`** (PR #430, `89b0e0fbd..0a93a8b29`).
 
 ## Deferred from: code review of 6-16a-claim-appeal-screen-staff-can-use.md, chunk 1 (2026-12-27)
 

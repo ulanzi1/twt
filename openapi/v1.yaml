@@ -11560,6 +11560,7 @@ components:
                   - cycle_freeze
                   - r9_voting
                   - claim_verify
+                  - claim_appeal
                   - reconciliation_review
                   - member_record
             required:

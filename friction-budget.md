@@ -78,6 +78,8 @@ deliberately accepted.
 | member who opens an offer that uses the partner's OWN page (one step before the phone's browser opens: ONLY the Panel's sentence, *"You are being directed to {partner}'s page, where {partner} may ask for your contact information."*, with *Continue* / *Go back*) — Story 12.3 | the member knowing, before leaving the Trust's app, that the partner — ⛔ the Trust — may ask for their contact details there (`-486` R5; `-484` Q1 C: *"the member sees which before going on"*) | forced |
 | member showing interest in an offer where the Trust SENDS their details (one form: the four details shown read-only — name, mobile, district, language — the line that the partner handles them under its own terms, the consent sentence and ONE *"Agree and send"*; a हिन्दी / English choice first when no language is recorded) — Story 12.3 | the member's informed agreement before their details leave the Trust, and exactly what was shown being what is sent (`-484` Q3 A; the words approved by `-537` Q3 A) | forced |
 | member withdrawing an interest (*"Withdraw my interest"*, then ONE confirmation — *Withdraw* / *Keep it*) — Story 12.3 | a withdrawal being the member's deliberate act (it cannot be undone and the place is not given back — told, `-427` QE8 / `-538`) | forced |
+| nominee/family (typing the password their bank put on the statement file, once for a drive) | Reading a locked statement at all, without staff ever asking for or hearing the password (`2026-12-26-663`, `2026-12-27-681` DL4) | forced |
+| nominee/family (a photo or a scan is refused: they must get the bank's own file, with the helpline's help) | A member's payment never being checked against a misread picture (`2026-12-27-678`) | forced |
 
 
 **Story 11b.3b disposition (SECOND review — declaration affirmed, ⛔ no new row):** the Sahyog Vivran
@@ -3598,8 +3600,3 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 4. **The trustee's page and its two step-up codes** are staff surfaces, outside this budget.
 
 **Story 7.19 disposition (two rows added; 2026-12-27, branch `story/7-19-read-a-statement-from-any-bank`):** the family's statement upload takes a file from any bank. One question goes: the bank is asked only when the claim has accounts at two. Two frictions come, both in the Panel's words (`2026-12-27-683`). ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
-
-| payer | protects | event_type |
-| --- | --- | --- |
-| nominee/family (typing the password their bank put on the statement file, once for a drive) | Reading a locked statement at all, without staff ever asking for or hearing the password (`2026-12-26-663`, `2026-12-27-681` DL4) | forced |
-| nominee/family (a photo or a scan is refused: they must get the bank's own file, with the helpline's help) | A member's payment never being checked against a misread picture (`2026-12-27-678`) | forced |

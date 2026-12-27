@@ -68,7 +68,7 @@ passes, the matcher confirms, the drive settles. And a file whose balance does n
 
 ## The Panel questions - NOT ANSWERED
 
-Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-17-who-reads-a-bank-statement.md` (WRITTEN, not sent).
+Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-17-who-reads-a-bank-statement.md` (SENT by BigDev, recorded 2026-12-28, as committed at `73562ab32`; not ruled).
 
 | | Question | We suggest | Until it is ruled |
 |---|---|---|---|
@@ -225,7 +225,7 @@ A version that waits is written under the same lock, after the same questions: t
 - [ ] **Task 0 - Before any code**
   - [ ] 0.1 `git fetch`; diff `1637c7a11..origin/main` over "Files to change"; re-read what moved.
   - [x] 0.2 The build decisions are agreed, all as proposed (`2026-12-27-691`, committed alone). It names `-652` DL4 (c) and `-667` item 2 as changed; `-667` item 1 stands.
-  - [ ] 0.3 BigDev sends the note. ⛔ Tasks 4 to 7 wait for the ruling; Tasks 1 to 3 do not.
+  - [ ] 0.3 The note is sent (recorded 2026-12-28, as committed at `73562ab32`); the ruling is awaited. ⛔ Tasks 4 to 7 wait for the ruling; Tasks 1 to 3 do not.
   - [ ] 0.4 Baseline: run the specs under "Tests that will feel this" and record the result, **before** the first change.
   - [ ] 0.5 Check the Policy meaning sentence against the Niyamavali; record the result either way.
 - [ ] **Task 1 - The reader** (AC3's number, AC4, AC2's file ending): first the test that `readStatementFile` is unchanged on every fixture; then the text next to a payment, `checkListAgainstFile`, the pairing, the shared number function, the function that says which password opens a file. Then re-run it on BigDev's samples, counts only, HDFC's locked PDF with BigDev's password if they are there to type it.
@@ -362,3 +362,4 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 | 2026-12-27 | 2.0 | Validated again at `1637c7a11`, after `7-19` landed, and rewritten (`2026-12-27-690`): no typing; staff download the file, a program on an office computer makes a list, the system checks it against the bank's file. A second person only when the system cannot be sure, and staff see a locked file's password, both if the Panel agrees (PQ2, PQ3 new). Limit 5,000 lines. From 7.19: no connection held while a file is read, its file kinds, its bank rules, the padded number. The do-not-start line is gone. ACs renumbered: old AC6 to AC9 are now AC7 to AC10; old AC10 is gone |
 | 2026-12-27 | 2.1 | Build decisions agreed, all as proposed; row `7-26` minted for the program (`2026-12-27-691`). PQ3: our suggestion is now to tell the family in the Claim Terms, which nobody can accept in the app yet, so under B this story returns no password. AC2, AC12, Tasks 0 and 5, Stops |
 | 2026-12-28 | 2.2 | Simpler (BigDev, `2026-12-27-691`, dated line): staff see a locked file's password from the start; PQ3 is gone; the family is told in counsel's Claim Terms before go-live. No new row |
+| 2026-12-28 | 2.3 | The Panel note is sent; PQ1 and PQ2 not ruled. Nothing else changed |

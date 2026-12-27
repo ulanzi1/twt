@@ -1,6 +1,6 @@
 # Trustee Panel routing note — a bank statement our system cannot read: who handles it, and who checks?
 
-> **Status: WRITTEN 2026-12-27, rewritten the same day before sending; not sent.** Written by Story 7.17.  "Planned" below means not built.
+> **Status: SENT by BigDev, recorded 2026-12-28 (*"note sent"*; channel and time not recorded), as committed at `73562ab32`. Not ruled yet.** The questions, options and suggestions are frozen. Written 2026-12-27 by Story 7.17.  "Planned" below means not built.
 > No member uses the system yet.
 
 ## §0 — the gate

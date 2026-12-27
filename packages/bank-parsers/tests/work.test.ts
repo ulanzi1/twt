@@ -7,6 +7,7 @@ import { parseBalance, parseDate, parseMoney } from '../src/cells.js';
 import { OPEN_FILE_LIMITS } from '../src/open-file.js';
 import { withoutLineBreaks } from '../src/payment-number.js';
 import { pdfRows, type PdfPage, type PlacedWord } from '../src/pdf-rows.js';
+import { readTable } from '../src/prove.js';
 import { extractVpa } from '../src/words.js';
 import { pdfPages, WRAPS_BELOW, type Payment } from './support/files.js';
 
@@ -35,6 +36,20 @@ describe('the longest cell a file may hold', () => {
     expect(extractVpa('Contact@Bank, then a@x.y, -.ram@ybl')).toBe('ram@ybl');
     expect(extractVpa('ram@ybl1 only')).toBeNull();
     expect(extractVpa('r@ybl')).toBeNull();
+  });
+});
+
+describe('a file that prints its balances a great many times', () => {
+  it('is not compared pair by pair', () => {
+    const rows = [
+      { cells: ['Date', 'Narration', 'Debit', 'Credit', 'Balance'] },
+      { cells: ['02/12/2026', 'CASH', '', '1.00', ''] },
+      ...Array.from({ length: 50_000 }, () => ({ cells: ['Opening Balance 1.00'] })),
+      ...Array.from({ length: 50_000 }, () => ({ cells: ['Closing Balance 2.00'] })),
+    ];
+    let outcome: unknown;
+    expect(ms(() => (outcome = readTable(rows, { bankName: 'X', addedOn: '2026-12-31', window: {} })))).toBeLessThan(1_500);
+    expect(outcome).toMatchObject({ ok: true });
   });
 });
 

@@ -4,14 +4,17 @@
 // WRAPS: a payment's text may run on in the lines above its date, or in the lines below, and its payment number with it.
 //
 // ⛔ Never "the nearest line", and ⛔ never "the side on which no number is missing": both can put one member's number on another member's
-// amount (F16). The whole file has ONE side. A text that repeats the number of its line's own reference column shows it; else only the end of a page: a
-// number above the page's first dated line can belong to nothing but that line, and one below its last to nothing but that last. When the signs
-// disagree, nothing is chosen.
+// amount (F16). The whole file has ONE side. A text that repeats the number of its line's own reference column shows it; else the ends of the
+// pages: a number above a page's first dated line, or below its last. When the signs disagree, nothing is chosen.
+//
+// ⛔ A sign at a page's end is not enough by itself (`2026-12-27-686`): a footer prints an account number there, and a text runs over the page
+// break. So every wrapped number must also stand CLEARLY NEARER the payment it is given to than the other payment beside it, and without a
+// reference column at least one number must have been placed that way. Nearness only REFUSES: it never gives a text to a payment.
 
 import { rowsWithoutHeadings } from './pdf-without-headings.js';
 import { cellText, parseDate, parseMoney, type TableRow } from './cells.js';
 import { columnsOfRow, type Columns } from './columns.js';
-import { holdsPaymentNumber, inReferences, numbersIn, saysChannel } from './payment-number.js';
+import { findPaymentNumber, holdsPaymentNumber, inReferences, numbersIn, saysChannel } from './payment-number.js';
 
 /** One word and its place; `y` grows upwards, `h` is the letter height. */
 export interface PlacedWord {
@@ -25,7 +28,8 @@ export interface PdfPage {
   readonly words: readonly PlacedWord[];
 }
 
-const DATE_IN_TEXT = /\b(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}[\s-][A-Za-z]{3,9}[\s,-]+\d{2,4}|\d{4}-\d{2}-\d{2})\b/;
+/** ⭐ Every way `parseDate` writes a date: a named month may stand after `/`, `.`, `-`, a space or nothing (`01/Dec/2026`, `01Dec2026`). */
+const DATE_IN_TEXT = /\b(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}[\s/.-]*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}[\s/.,-]*\d{2,4}|\d{4}-\d{2}-\d{2})\b/i;
 const AMOUNT_IN_TEXT = /\d\.\d{2}(?!\d)/;
 
 /** Is there a statement to read at all? One page must show a date AND an amount with two decimals; a scan shows neither, nonsense text too (AC2). */
@@ -184,6 +188,8 @@ const BLOCK_STEP = 3;
 const SAME_LINE = 0.75;
 /** … when no other dated line is this near. ⛔ Never "the nearer of two". */
 const OTHER_LINE = 1.5;
+/** By this much (in letter heights) a wrapped number must be nearer its own payment than the other one, or the file is not read. */
+const CLEARLY_NEARER = 0.25;
 
 export type PdfRows = { readonly ok: true; readonly rows: readonly TableRow[] } | { readonly ok: false; readonly reason: 'no_headings' | 'ambiguous' | 'balance' | 'dates' };
 
@@ -196,7 +202,7 @@ const furnitureKey = (l: TextLine): string => `${Math.round(l.y)}|${textOf(l.wor
  */
 function endOfPageHead(lines: readonly TextLine[], known: ReadonlySet<string>): number {
   const end = lines.reduce((last, l, i) => (known.has(furnitureKey(l)) ? i : last), -1) + 1;
-  const isPayment = ({ words }: TextLine): boolean => words.some((w) => parseDate(w.text) !== null) && AMOUNT_IN_TEXT.test(textOf(words));
+  const isPayment = ({ words }: TextLine): boolean => DATE_IN_TEXT.test(textOf(words)) && AMOUNT_IN_TEXT.test(textOf(words));
   return lines.slice(0, end).some(isPayment) ? 0 : end;
 }
 
@@ -204,6 +210,22 @@ function endOfPageHead(lines: readonly TextLine[], known: ReadonlySet<string>): 
 function isPaymentUnder({ cells, columns: { date } }: Heading, { words }: TextLine): boolean {
   const [from, to] = [cells[date - 1]?.x1 ?? Number.NEGATIVE_INFINITY, cells[date + 1]?.x0 ?? Number.POSITIVE_INFINITY];
   return DATE_IN_TEXT.test(textOf(words.filter((w) => (w.x0 + w.x1) / 2 > from && (w.x0 + w.x1) / 2 < to))) && AMOUNT_IN_TEXT.test(textOf(words));
+}
+
+/**
+ * A payment ABOVE the first headings: a date under the heading of dates, and amounts under TWO headings of money (what moved, and the balance).
+ * ⛔ "A date and an amount": the family's page head has "Balance as on 01/12/2026: 500.00".
+ */
+function isPaymentAbove(heading: Heading, line: TextLine): boolean {
+  const { cells, columns } = heading;
+  const under = (i: number): boolean => {
+    const middle = (a: number, b: number): number => (cells[a]!.x0 + cells[a]!.x1 + cells[b]!.x0 + cells[b]!.x1) / 4;
+    const from = i > 0 ? middle(i - 1, i) : Number.NEGATIVE_INFINITY;
+    const to = i + 1 < cells.length ? middle(i, i + 1) : Number.POSITIVE_INFINITY;
+    return line.words.some((w) => (w.x0 + w.x1) / 2 > from && (w.x0 + w.x1) / 2 < to && AMOUNT_IN_TEXT.test(w.text));
+  };
+  const money = [columns.debit, columns.credit, columns.amount, columns.balance].filter((i): i is number => i !== undefined);
+  return isPaymentUnder(heading, line) && money.filter(under).length >= 2;
 }
 
 /** The lines below one row of headings, to the page's end or the next headings on it. */
@@ -238,6 +260,8 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
       if (current !== null && headingText(current) !== headingText(found.heading)) return { ok: false, reason: 'ambiguous' }; // a second table
       if (current === null) {
         for (const l of lines.slice(0, at)) before.push(l);
+        // ⛔ A page whose headings were not recognised holds payments that would be dropped without a word.
+        if (before.some((l) => isPaymentAbove(found.heading, l))) return { ok: false, reason: 'ambiguous' };
       } else if (start !== null) {
         if (at > start) parts.push({ page: p, heading: current, lines: lines.slice(start, at) }); // ⭐ the headings again, further down the same page
       } else if (lines.slice(0, at).some((l) => isPaymentUnder(current!, l))) {
@@ -255,7 +279,7 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
     head ??= new Set(before.map(furnitureKey));
     parts.push({ page: p, heading: current, lines: lines.slice(start ?? endOfPageHead(lines, head)) });
   }
-  if (current === null) return rowsWithoutHeadings(pages.map(linesOf));
+  if (current === null) return rowsWithoutHeadings(pages.map(linesOf), inTime);
 
   // (2) Page heads and footers: the same words at the same height on EVERY page. ⛔ On two pages is not enough: rows stand at fixed heights,
   // and a family's statement names the same payer again and again. A line that names a channel or a number is never dropped.
@@ -307,7 +331,20 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
 
   // (4) Every payment with the text around it, part by part.
   const textIn = (l: PlacedLine): string => textColumns.map((i) => l.cells[i]!).filter((t) => t !== '').join(' ');
-  const numbersOf = (block: readonly PlacedLine[]): string[] => numbersIn(block.map(textIn).join(' '));
+  /** The number these lines give, read together as the payment's text would be: one that is broken over two of them too. */
+  const numberOf = (lines: readonly PlacedLine[]): string | null => {
+    const joined = (which: readonly number[]): string => lines.map((l) => which.map((i) => l.cells[i]!).filter((t) => t !== '').join(' ')).filter((t) => t !== '').join('\n');
+    const found = findPaymentNumber(columns.reference.map((i) => joined([i])), joined(columns.narration));
+    return found.kind === 'found' ? found.number : null;
+  };
+  /** What a text beside a payment would add: the whole numbers in it, and the one that it completes on the payment's own line. */
+  const numbersBeside = (payment: PlacedLine, wrapped: readonly PlacedLine[], side: 'above' | 'below'): string[] => {
+    if (wrapped.length === 0) return [];
+    const found = new Set(numbersIn(wrapped.map(textIn).join(' ')));
+    const whole = numberOf(side === 'above' ? [...wrapped, payment] : [payment, ...wrapped]);
+    if (whole !== null && whole !== numberOf([payment])) found.add(whole);
+    return [...found];
+  };
   const ownNumbers = ({ line }: Payment): string[] => numbersIn(columns.reference.map((c) => line.cells[c]!).join(' '));
   const items: (Payment | PlacedLine)[] = [];
   /** A number above a part's first payment, or below its last: with the payment of the part before, or after, whose text it may be. */
@@ -315,6 +352,9 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   /** Whose text repeats the number of its own reference column (HDFC): the surest sign of the side. */
   const echoes = { above: false, below: false };
   let numberOffItsLine = false;
+  /** Of the wrapped numbers on each side: how many stand clearly nearer their payment than the other one beside them, and whether any does not. */
+  const placedBy = { above: 0, below: 0 };
+  const doubtful = { above: false, below: false };
   for (const lines of placed) {
     inTime();
     const paymentOf = new Map(lines.filter((l) => l.dated).map((line): [PlacedLine, Payment] => [line, { line, above: [], beside: [], below: [], overPage: [] }]));
@@ -352,7 +392,18 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
       };
       for (const l of block(-1)) payment.above.push(l);
       for (const l of block(1)) payment.below.push(l);
-      const [above, below, own] = [numbersOf(payment.above), numbersOf(payment.below), new Set(ownNumbers(payment))];
+      const [above, below, own] = [numbersBeside(payment.line, payment.above, 'above'), numbersBeside(payment.line, payment.below, 'below'), new Set(ownNumbers(payment))];
+      for (const [side, numbers, wrapped, other] of [
+        ['above', above, payment.above, payments[i - 1]],
+        ['below', below, payment.below, payments[i + 1]],
+      ] as const) {
+        if (numbers.length === 0 || other === undefined) continue;
+        // From the payment's line to where its text begins, and from where it ends to the other payment's line.
+        const [first, last] = side === 'above' ? [wrapped[wrapped.length - 1]!, wrapped[0]!] : [wrapped[0]!, wrapped[wrapped.length - 1]!];
+        const [near, far] = [Math.abs(payment.line.y - first.y), Math.abs(last.y - other.line.y)];
+        if (far - near >= CLEARLY_NEARER * first.h) placedBy[side] += 1;
+        else doubtful[side] = true;
+      }
       if (above.some((n) => own.has(n))) echoes.above = true;
       if (below.some((n) => own.has(n))) echoes.below = true;
       if (above.length > 0 || below.length > 0) numberOffItsLine = true;
@@ -371,6 +422,15 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   /** The one side of the whole file; `null`: no number stands off its line, and none is needed. */
   function sideOf(): 'above' | 'below' | 'ambiguous' | null {
     if (!numberOffItsLine) return null;
+    const shown = signs();
+    if (shown === 'ambiguous') return 'ambiguous';
+    // A wrapped number that stands as near the other payment: nothing says whose it is. And without a reference column, a footer or a page break
+    // must not have chosen the side by itself.
+    if (doubtful[shown] || (!echoes[shown] && placedBy[shown] === 0)) return 'ambiguous';
+    return shown;
+  }
+
+  function signs(): 'above' | 'below' | 'ambiguous' {
     if (echoes.above !== echoes.below) {
       const shown = echoes.above ? 'above' : 'below';
       // ⛔ The end of a page that says the opposite is not passed over, unless the reference column explains it: a text that runs over the page break
@@ -399,7 +459,7 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   // (5) The rows.
   const rows: TableRow[] = before.map((l) => ({ cells: [textOf(l.words)] }));
   rows.push({ cells: current.cells.map((c) => c.text) });
-  const wrapped = new Set(items.flatMap((item) => ('line' in item ? [...(side === 'above' ? item.above : item.below), ...item.overPage] : [])));
+  const wrapped = new Set(items.flatMap((item) => ('line' in item ? [...(side === 'above' ? item.above : side === 'below' ? item.below : []), ...item.overPage] : [])));
   // A number between two payments that belongs to neither (a wide gap): reading on would lose it without a word.
   const reach = new Map<number, { readonly first: number; last: number }>(); // of each page's payments
   items.forEach((item, i) => {
@@ -409,14 +469,22 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
     else reach.set(item.line.page, { first: i, last: i });
   });
   const isBetween = (page: number, i: number): boolean => i > (reach.get(page)?.first ?? i) && i < (reach.get(page)?.last ?? i);
-  const lost = items.some((item, i) => !('line' in item) && !wrapped.has(item) && isBetween(item.page, i) && holdsPaymentNumber(textIn(item)));
+  const isOrphan = (item: Payment | PlacedLine, i: number): item is PlacedLine => !('line' in item) && !wrapped.has(item) && isBetween(item.page, i);
+  const lost = items.some((item, i) => {
+    if (!isOrphan(item, i)) return false;
+    if (holdsPaymentNumber(textIn(item))) return true;
+    const next = items[i + 1]; // one broken over this line and the next
+    return next !== undefined && isOrphan(next, i + 1) && numberOf([item, next]) !== null;
+  });
   if (lost) return { ok: false, reason: 'ambiguous' };
   for (const item of items) {
     if (!('line' in item)) {
       if (!wrapped.has(item)) rows.push({ cells: item.cells });
       continue;
     }
-    const own = [...item.beside, item.line, ...(side === 'above' ? item.above : item.below)].sort((a, b) => b.y - a.y);
+    // ⛔ With no side, no text is taken from above or below: it may be the next payment's, or the one before.
+    const wrappedOwn = side === 'above' ? item.above : side === 'below' ? item.below : [];
+    const own = [...item.beside, item.line, ...wrappedOwn].sort((a, b) => b.y - a.y);
     const block = side === 'above' ? [...item.overPage, ...own] : [...own, ...item.overPage];
     const texts = (i: number, of: readonly PlacedLine[]): string => of.map((l) => l.cells[i]!).filter((t) => t !== '').join('\n');
     // ⭐ A reference that stands whole on the payment's own line is the payment's. ⛔ What stands above or below it in that column is not joined to

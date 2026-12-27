@@ -5,7 +5,7 @@
 // throws only when nothing could be tried (`StatementReaderBusyError`).
 
 import { findHeading, type Columns } from './columns.js';
-import { parseDate, parseMoney, type TableRow } from './cells.js';
+import { cellText, parseDate, parseMoney, type Cell, type TableRow } from './cells.js';
 import { decodeStatementText, saysLocked, statementFileKind } from './kind.js';
 import type { BankParseResult } from './words.js';
 import { OPEN_FILE_LIMITS, openFile, type OpenFileInput, type OpenedTable } from './open-file.js';
@@ -93,16 +93,24 @@ function tableOfText(tables: readonly OpenedTable[]): TableRow[] | 'no_headings'
   return best?.rows ?? 'no_headings';
 }
 
-/** The one sheet with headings and lines. Two such sheets: which one is the account's is not ours to guess. */
+/**
+ * The one sheet with headings and lines. Two such sheets: which one is the account's is not ours to guess. ⛔ And a sheet (or a second HTML table)
+ * WITHOUT headings that holds what looks like payments may be the rest of the statement: dropped, its payers would look unpaid.
+ */
 function tableOfWorkbook(tables: readonly OpenedTable[]): TableRow[] | 'no_headings' | 'ambiguous' {
-  const withHeading = tables.map(rowsOf).flatMap((rows) => {
-    const heading = findHeading(rows);
-    return heading === null ? [] : [{ rows, lines: heading === 'ambiguous' || hasLines(rows, heading) }];
-  });
+  const sheets = tables.map(rowsOf).map((rows) => ({ rows, heading: findHeading(rows) }));
+  const withHeading = sheets.flatMap(({ rows, heading }) => (heading === null ? [] : [{ rows, lines: heading === 'ambiguous' || hasLines(rows, heading) }]));
   const withLines = withHeading.filter((t) => t.lines);
   if (withLines.length > 1) return 'ambiguous';
+  if (withHeading.length > 0 && sheets.some(({ rows, heading }) => heading === null && rows.some(looksLikePayment))) return 'ambiguous';
   return (withLines[0] ?? withHeading[0])?.rows ?? 'no_headings';
 }
+
+/** A date, and two amounts: what moved and the balance. */
+function looksLikePayment(row: TableRow): boolean {
+  return row.cells.some((c) => parseDate(c) !== null) && row.cells.filter(looksLikeAmount).length >= 2;
+}
+const looksLikeAmount = (cell: Cell): boolean => parseMoney(cell).kind === 'amount' && (typeof cell === 'number' || /\.\d{2}/.test(cellText(cell)));
 
 /** Below its headings, a row with a date or with money. ⛔ Not the date alone: a sheet whose dates cannot be read would hide behind the other one. */
 function hasLines(rows: readonly TableRow[], heading: { readonly index: number; readonly columns: Columns }): boolean {

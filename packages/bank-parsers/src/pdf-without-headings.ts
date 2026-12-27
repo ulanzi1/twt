@@ -93,7 +93,7 @@ function blocksOf(texts: readonly TextLine[], payments: readonly Payment[], limi
   return own.size === payments.length ? { own, rest } : null;
 }
 
-export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[]): PdfRows {
+export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[], inTime: () => void = () => undefined): PdfRows {
   const no = (reason: 'no_headings' | 'ambiguous' | 'balance' | 'dates'): PdfRows => ({ ok: false, reason });
   const found = pages.map((lines) => lines.flatMap((line) => paymentOf(line) ?? []));
   const payments = found.flat();
@@ -111,7 +111,8 @@ export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[]): Pd
   const dates = span(payments.map((p) => p.dates[0]!));
   const isOther = (line: TextLine): boolean => isDate(line.words[0]!) && overlap(line.words[0]!, dates);
   const known = new Set(payments.map((p) => p.line));
-  if (pages.some((lines, p) => found[p]!.length > 0 && lines.some((l) => !known.has(l) && isOther(l) && l.y < (headings[p]?.y ?? Number.POSITIVE_INFINITY)))) return no('ambiguous');
+  // ⛔ From the first page of payments on, a page with none of its own too: a last payment alone there would be lost.
+  if (pages.some((lines, p) => p >= first && lines.some((l) => !known.has(l) && isOther(l) && l.y < (headings[p]?.y ?? Number.POSITIVE_INFINITY)))) return no('ambiguous');
   const twoDates = payments[0]!.dates.length === 2;
   if (payments.some((p) => (p.dates.length === 2) !== twoDates)) return no('ambiguous');
 
@@ -149,6 +150,7 @@ export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[]): Pd
   let cut: { readonly own: ReadonlyMap<Payment, readonly TextLine[]>; readonly rest: readonly TextLine[] }[] | null = null;
   // The widest measure that still gives one date to each block: a narrower one would leave parts of a payment's text over.
   for (let i = gaps.length - 2; i >= 0 && cut === null; i -= 1) {
+    inTime();
     if (gaps[i + 1]! < CLEARLY_WIDER * gaps[i]!) continue;
     const pagesCut = texts.map((lines, p) => blocksOf(lines, found[p]!, gaps[i]! + 0.01));
     if (pagesCut.every((c) => c !== null)) cut = pagesCut;
@@ -162,6 +164,7 @@ export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[]): Pd
     return [...(twoDates ? [''] : []), narration, inside(columns.debit), inside(columns.credit), inside(balances)];
   };
   for (const [p, lines] of below.entries()) {
+    inTime();
     const { own, rest } = cut[p]!;
     // A payment number, or a channel, in a text that is nobody's: reading on would lose it without a word.
     if (rest.some((l) => found[p]!.length > 0 && (holdsPaymentNumber(textOf(l.words)) || saysChannel(textOf(l.words))))) return no('ambiguous');

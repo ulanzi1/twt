@@ -369,6 +369,39 @@ describe('code review of 2026-12-27: what the proof let through', () => {
   });
 });
 
+describe('second code review of 2026-12-27', () => {
+  const rest = [['03/12/2026', 'UPI/CR/512345678909/X', null, null, 500, 3074.05]];
+
+  it('⛔ a sheet, or a second HTML table, with payments and no headings may be the rest of the statement', async () => {
+    const sheets = { A: [CSV_HEADINGS, ...excelRows()], B: rest };
+    expect(await read(workbook(sheets))).toEqual(notProved('ambiguous'));
+    const table = (rows: readonly (readonly (string | number | null)[])[]): string => `<table>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? ''}</td>`).join('')}</tr>`).join('')}</table>`;
+    expect(await read(utf8(`<html><body>${table([CSV_HEADINGS, ...csvRows()])}${table([['03/12/2026', 'UPI/CR/512345678909/X', '', '', '500.00', '3074.05']])}</body></html>`))).toEqual(notProved('ambiguous'));
+    expect(lines(await read(utf8(`<html><body>${table([CSV_HEADINGS, ...csvRows()])}</body></html>`)))).toEqual(EXPECTED);
+    expect(lines(await read(workbook({ A: [CSV_HEADINGS, ...excelRows()], B: [['Statement date', '01/12/2026'], ['Branch', 'PATNA', 'Cleared balance', 2574.05]] })))).toEqual(EXPECTED);
+  });
+
+  it('⛔ a payment above the headings is not dropped; a page head with a date and a balance is not one', async () => {
+    const above = ['01/12/2026', 'UPI/CR/512345678909/X', '', '', '500.00', '1000.00'];
+    expect(await read(utf8(csv([above, CSV_HEADINGS, ...csvRows()])))).toEqual(notProved('ambiguous'));
+    expect(lines(await read(utf8(csv([['01/12/2026', 'Balance as on', '', '', '', '1000.00'], CSV_HEADINGS, ...csvRows()]))))).toEqual(EXPECTED);
+  });
+
+  it('⛔ a chain that follows only backwards in time: equal deposits under the debit heading', async () => {
+    const rows = [2, 3, 4].map((day, i) => [`0${day}/12/2026`, 'CASH', '', '500.00', '', `${1500 + 500 * i}.00`]);
+    expect(await read(csvFile(rows))).toEqual(notProved('balance'));
+  });
+
+  it('⛔ a last line whose amount slipped out of its columns', async () => {
+    expect(await read(csvFile([...csvRows(), ['14/12/2026', 'CASH', '', '', '', '', '500.00', '3074.05']], ))).toEqual(notProved('line_unread'));
+    expect(lines(await read(csvFile([...csvRows(), ['14/12/2026', 'CHEQUE BOOK ISSUED', '004512', '', '', '']])))).toEqual(EXPECTED);
+  });
+
+  it('two amount columns: a Cr under the debit heading is not read', async () => {
+    expect(await read(changed((r) => (r[2]![3] = '300.00 Cr')))).toEqual(notProved('line_unread'));
+  });
+});
+
 describe('the words beside a payment do not change what it is (DL10)', () => {
   it.each(['Sahyog fee', 'refund', 'return', 'charges', 'GST'])('"%s" beside a payment number: a credit', async (word) => {
     const file = changed((r) => (r[0]![1] = `UPI/CR/512345678901/RAMESH/${word}`));

@@ -67,6 +67,23 @@ describe('the limited thread', () => {
     expect(await openFile({ kind: 'excel', bytes: book, passwords: [] })).toEqual({ outcome: 'limits' });
   });
 
+  it('a ZIP that lists more entries than the cap is not opened', async () => {
+    const record = Buffer.alloc(46);
+    record.write('PK\x01\x02', 'latin1');
+    const book = Buffer.from(workbook({ S: [['a']] }));
+    const listed = (more: number): Buffer => Buffer.concat([book, ...Array.from({ length: more }, () => record)]);
+    expect(await openFile({ kind: 'excel', bytes: listed(OPEN_FILE_LIMITS.zipEntries), passwords: [] })).toEqual({ outcome: 'limits' });
+  });
+
+  it('more words than a file may hold, and more letters', async () => {
+    const page = Array.from({ length: 490 }, (_, i) => ({ x: 10, y: 10 + i, text: 'a b c d e f g h i j' }));
+    const pages = Math.ceil(OPEN_FILE_LIMITS.words / (page.length * 10)) + 1; // each page under its own cap
+    expect(await openFile({ kind: 'pdf', bytes: pdf(Array.from({ length: pages }, () => page)), passwords: [] })).toEqual({ outcome: 'limits', opened: { passwordIndex: null } });
+    const cell = 'b'.repeat(OPEN_FILE_LIMITS.cellChars);
+    const many = `a,${cell}\n`.repeat(Math.ceil(OPEN_FILE_LIMITS.chars / cell.length) + 1);
+    expect(await openFile({ kind: 'text', text: many, passwords: [] })).toEqual({ outcome: 'limits' });
+  });
+
   it('more rows than the cap, a cell longer than the cap, more pages than the cap', async () => {
     expect(await openFile({ kind: 'text', text: 'a,b\n'.repeat(OPEN_FILE_LIMITS.rows + 2), passwords: [] })).toEqual({ outcome: 'limits' });
     expect(await openFile({ kind: 'text', text: `a,${'b'.repeat(OPEN_FILE_LIMITS.cellChars + 1)}`, passwords: [] })).toEqual({ outcome: 'limits' });

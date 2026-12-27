@@ -59,16 +59,28 @@ export function inReferences(cells: readonly string[]): PaymentNumber | null {
   return oneOf(cells.flatMap((cell) => withoutLineBreaks(cell).match(TOKEN) ?? []));
 }
 
+/** The tokens right after a channel word, line breaks and all taken out. */
+const besideChannel = (narration: string): string[] => [...withoutLineBreaks(narration).matchAll(AFTER_CHANNEL)].map(([, token]) => token!);
+
+/**
+ * The numbers of the narration that can stand by their place alone: whole on one line, and no mobile. ⭐ A number pieced together from two lines
+ * may be two numbers, one below the other (SBI's card fee); only right after the channel word can nothing else stand there.
+ */
+function wholeNumbers(narration: string): string[] {
+  const whole = new Set(narration.split(/\r?\n/).flatMap((line) => line.match(TOKEN) ?? []));
+  return (withoutLineBreaks(narration).match(TOKEN) ?? []).filter((t) => !isMobile(t) && whole.has(t));
+}
+
 /** `narration` with its line breaks. */
 function inNarration(narration: string): PaymentNumber {
-  const text = withoutLineBreaks(narration);
-  const beside = oneOf([...text.matchAll(AFTER_CHANNEL)].map(([, token]) => token!));
+  const after = besideChannel(narration);
+  // ⛔ A mobile right after the channel word, with another number on the line: a payer's own number stands there in some layouts. Not either.
+  if (after.length > 0 && after.every((t) => isMobile(t)) && wholeNumbers(narration).some((t) => usable(t) !== null)) return { kind: 'two' };
+  const beside = oneOf(after);
   if (beside !== null) return beside;
-  const tokens = text.match(TOKEN) ?? [];
-  // ⭐ Whole on one line. A number pieced together from two lines may be two numbers, one below the other (SBI's card fee); only right after the
-  // channel word, above, can nothing else stand there. A NEFT number has letters, so two pieces that make one are one.
-  const whole = new Set(narration.split(/\r?\n/).flatMap((line) => line.match(TOKEN) ?? []));
-  return oneOf(tokens.filter((t) => !isMobile(t) && (whole.has(t) || usable(t) === null))) ?? { kind: 'none' };
+  // A NEFT number has letters, so two pieces of a broken line that make one are one.
+  const pieced = (withoutLineBreaks(narration).match(TOKEN) ?? []).filter((t) => usable(t) === null);
+  return oneOf([...wholeNumbers(narration), ...pieced]) ?? { kind: 'none' };
 }
 
 /**
@@ -95,12 +107,32 @@ function wordAtEnd(text: string): string {
   return text.slice(from);
 }
 
+/** A line that says the money came by UPI or IMPS, and says nothing of NEFT: its number has twelve digits. */
+function isUpiOrImps(text: string): boolean {
+  return /(?<![A-Za-z@])(?:UPI|IMPS)/i.test(text) && !/(?<![A-Za-z@])NEFT/i.test(text);
+}
+
 /**
  * The reference columns first; then the narration (as it stands, line breaks and all), beside its channel word; then the only number in it. Two
- * different numbers of one rank end the search: ⛔ a lower rank does not decide between them.
+ * different numbers of one rank end the search: ⛔ a lower rank does not decide between them. ⛔ And a reference column does not overrule a
+ * DIFFERENT number right after the channel word (`2026-12-27-686`): a bank's own "Txn ID" would be taken for every payment.
  */
 export function findPaymentNumber(references: readonly string[], narration: string): PaymentNumber {
-  return inReferences(references) ?? inNarration(narration);
+  const inColumn = inReferences(references);
+  const found = inColumn ?? inNarration(narration);
+  if (inColumn !== null) {
+    // A mobile there is not a second payment number: the reference column says which number is the payment's.
+    const beside = oneOf(besideChannel(narration).filter((t) => !isMobile(t)));
+    if (beside !== null && !isSame(inColumn, beside)) return { kind: 'two' };
+  }
+  // ⛔ On a UPI or IMPS line a 16-character word beside a usable number is no NEFT number that may hide it: the member would look unpaid.
+  if (found.kind === 'neft' && isUpiOrImps(`${references.join(' ')} ${narration}`) && wholeNumbers(narration).some((t) => usable(t) !== null)) return { kind: 'two' };
+  return found;
+}
+
+/** Do the two say one thing? Two 16-character numbers are not compared: neither is saved. */
+function isSame(a: PaymentNumber, b: PaymentNumber): boolean {
+  return a.kind === 'found' && b.kind === 'found' ? a.number === b.number : a.kind === b.kind;
 }
 
 /**

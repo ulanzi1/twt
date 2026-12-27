@@ -212,6 +212,77 @@ describe('on which side does the wrapped text stand? Only the end of a page says
   });
 });
 
+describe('second code review of 2026-12-27: a number never moves to another payment (`-686`)', () => {
+  const head = (): Placed[] => pdfPages([PAYMENTS[0]!], WRAPS_BELOW)[0]!.filter((w) => w.y === 775);
+  const row = (y: number, date: string, credit: string, balance: string, text = ''): Placed[] => [
+    { x: 40, y, text: date }, ...(text === '' ? [] : [{ x: 300, y, text }]), { x: 671.2, y, text: credit }, { x: 751.6, y, text: balance },
+  ];
+  const over = (y: number, text: string): Placed => ({ x: 300, y, text });
+  /** Text ABOVE its date; the first payment has no number of its own. */
+  const above = (): Placed[] => [
+    ...head(), ...row(700, '01-12-2026', '100.00', '1,100.00', 'CASH DEPOSIT'),
+    over(680, 'UPI/512345678901/ASHA'), ...row(668, '02-12-2026', '500.00', '1,600.00'),
+    over(648, 'UPI/512345678902/BINA'), ...row(636, '03-12-2026', '500.00', '2,100.00'),
+  ];
+
+  it('⛔ a footer number under the last payment is the only sign: it does not choose the side', () => {
+    const footer: Placed = { x: 300, y: 618, text: 'A/c No 999988887777' };
+    expect(pdfRows(asRead([[...above(), footer]]))).toEqual({ ok: false, reason: 'ambiguous' });
+    // Without it the page shows no sign at all, and nothing is guessed either.
+    expect(pdfRows(asRead([above()]))).toEqual({ ok: false, reason: 'ambiguous' });
+  });
+
+  it('⛔ a text that runs over the page break is the only sign: it does not choose the side', () => {
+    const first = [...above(), over(616, 'UPI/512345678903/CHAM')];
+    const second = [...head(), ...row(700, '04-12-2026', '500.00', '2,600.00', 'BY TRANSFER')];
+    expect(pdfRows(asRead([first, second]))).toEqual({ ok: false, reason: 'ambiguous' });
+  });
+
+  it('⛔ a footer number where every number stands on its own line: the file is not read', () => {
+    const page = [...head(), ...row(700, '01-12-2026', '500.00', '1,500.00', 'UPI/512345678901/ASHA'), ...row(685, '02-12-2026', '100.00', '1,600.00', 'CASH')];
+    expect(pdfRows(asRead([[...page, { x: 300, y: 670, text: 'A/c No 999988887777' }]]))).toEqual({ ok: false, reason: 'ambiguous' });
+    expect(pdfRows(asRead([page])).ok).toBe(true);
+  });
+
+  it.each<[string, PdfShape]>([
+    ['above', { wrap: (t) => ({ lines: [t.slice(0, 14), t.slice(14), 'NOTE'], on: 2 }) }],
+    ['below', { wrap: (t) => ({ lines: [t.slice(0, 14), t.slice(14)], on: 0 }) }],
+  ])('a number broken over two lines, text %s its date: each stays with its own payment', async (_name, shape) => {
+    const payments = [...MANY.slice(0, 4), { date: '2026-12-20', text: 'UPI/DR/598765432101/SHOP', amount: -100 }];
+    const got = await read(pdfFile(payments, shape));
+    expect(lines(got).map((l) => l.split(' ')[2])).toEqual(payments.map((p) => /\d{12}/.exec(p.text)![0]));
+  });
+
+  it('⛔ with no number off its line, no text is taken from the next payment', async () => {
+    const page = [
+      ...head(), over(712, 'AARTI'), ...row(700, '02-12-2026', '500.00', '1,500.00', '512345678901'),
+      over(688, 'BIMAL'), ...row(676, '03-12-2026', '500.00', '2,000.00', '512345678902'),
+    ];
+    const got = await read(pdf([page]));
+    if (got.outcome !== 'read') throw new Error(JSON.stringify(got));
+    expect(got.entries.map((e) => e.description)).toEqual(['512345678901', '512345678902']);
+  });
+
+  it('⛔ a first page whose headings are not recognised does not lose its payments', async () => {
+    const pages = pdfPages(MANY, { ...WRAPS_BELOW, perPage: 9 });
+    pages[0] = pages[0]!.filter((w) => w.y !== 775);
+    expect(await read(pdf(pages))).toEqual(notProved('ambiguous'));
+  });
+
+  it.each(['/', '.', '-', ''])('a named month written with "%s" is no scan', async (mark) => {
+    const named = (iso: string): string => dMonY(iso).replaceAll(' ', mark);
+    expect(lines(await read(pdfFile(PAYMENTS, { ...WRAPS_BELOW, date: named })))).toEqual(lines(await read(csvFile(csvRows(PAYMENTS)))));
+  });
+
+  it('⛔ without headings: a last payment alone on its page, its amount printed as "500"', async () => {
+    const pages = pdfWithoutHeadings([...PAYMENTS, { date: '2026-12-20', text: 'CASH DEPOSIT PATNA', amount: 500 }], { perPage: PAYMENTS.length });
+    expect(pages).toHaveLength(2);
+    expect(await read(pdf(pages))).toMatchObject({ outcome: 'read' });
+    const odd = [pages[0]!, pages[1]!.map((w) => (w.text === '500.00' ? { ...w, text: '500' } : w))];
+    expect(await read(pdf(odd))).toEqual(notProved('ambiguous'));
+  });
+});
+
 describe("headings drawn as shapes (SBI's PDF): the arithmetic names the columns (`2026-12-27-684`)", () => {
   type Shape = Parameters<typeof pdfWithoutHeadings>[1];
   const readShape = (payments: readonly Payment[], shape?: Shape): Promise<StatementFileReading> => read(pdf(pdfWithoutHeadings(payments, shape)));

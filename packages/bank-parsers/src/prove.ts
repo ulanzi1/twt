@@ -185,11 +185,16 @@ function isSummary(row: TableRow, lines: readonly Line[], columns: Columns, tota
 function balancesFollow(lines: readonly Line[], openings: readonly number[], closings: readonly number[]): boolean {
   const holds = (ordered: readonly Line[]): boolean => {
     if (ordered.length > 1 && ordered.some((l) => l.balance === null)) return false;
+    // ⛔ The chain runs as time does. Without this, equal amounts under swapped headings follow too: backwards.
+    if (ordered[0]!.date.iso > ordered[ordered.length - 1]!.date.iso) return false;
     if (!ordered.every((line, i) => i === 0 || ordered[i - 1]!.balance! + line.change === line.balance)) return false;
     const [first, last] = [ordered[0]!, ordered[ordered.length - 1]!];
     // One line that prints no balance: the two printed ones must be its change apart, when both are there.
     if (first.balance === null || last.balance === null) {
-      return openings.length === 0 || closings.length === 0 || openings.every((o) => closings.every((c) => o + first.change === c));
+      // Every opening and every closing must be `change` apart: so there is one of each. ⛔ Not pair by pair: a stranger may print 100,000.
+      const [opens, closes] = [new Set(openings), new Set(closings)];
+      if (opens.size === 0 || closes.size === 0) return true;
+      return opens.size === 1 && closes.size === 1 && [...opens][0]! + first.change === [...closes][0]!;
     }
     const start = first.balance - first.change;
     const known = new Set([start, ...ordered.map((l) => l.balance)]);
@@ -243,7 +248,13 @@ export function readTable(
   const balanceRows: TableRow[] = [];
   const rejected: RejectedRow[] = [];
   const rawOf = (row: TableRow): string[] => row.cells.map(cellText);
+  const textColumns = new Set([columns.date, ...columns.narration, ...columns.reference]);
   const textIn = (row: TableRow, which: readonly number[]): string => which.map((i) => cellText(row.cells[i])).filter((t) => t !== '').join(' ');
+
+  // ⛔ A payment ABOVE the headings would be dropped without a word: a date in the column of dates, what moved, and the balance.
+  const isPayment = (row: TableRow): boolean =>
+    parseDate(row.cells[columns.date]) !== null && looksLikeMoney(row.cells[columns.balance]) && moneyColumns(columns).some((i) => looksLikeMoney(row.cells[i]));
+  if (rows.slice(0, headingIndex).some(isPayment)) return no('ambiguous');
 
   for (let rowIndex = headingIndex + 1; rowIndex < rows.length; rowIndex += 1) {
     const row = rows[rowIndex]!;
@@ -268,6 +279,8 @@ export function readTable(
       continue;
     }
     if (change === 'nil') {
+      // ⛔ No amount and no balance where they belong, but one somewhere else on the line: it slipped out of its column (rule 3).
+      if (balance === null && row.cells.some((c, i) => !textColumns.has(i) && looksLikeMoney(c))) return no('line_unread');
       rejected.push({ rowIndex, rawRow: rawOf(row), reason: 'missing-amount' });
       if (balance === null) continue;
     }

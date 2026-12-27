@@ -11,7 +11,10 @@ const NEFT = 'SBIN526010123456';
 
 describe('findPaymentNumber', () => {
   it.each([
-    ['the reference column wins over the narration', [A], `UPI/${B}/X`, found(A)],
+    ['the reference column wins over a number elsewhere in the narration', [A], `UPI/RAM/${B}/X`, found(A)],
+    ['⛔ the reference column and a DIFFERENT number right after the channel word: none (`-686`)', [A], `UPI/CR/${B}/X`, { kind: 'two' }],
+    ['… the same number in both is one', [A], `UPI/CR/${A}/X`, found(A)],
+    ['… a mobile right after the channel word does not argue with the reference column', [A], 'UPI/919876543210/X', found(A)],
     ["HDFC's sixteen digits are the last twelve", [`0000${A}`], 'UPI-X', found(A)],
     ['sixteen digits that do not start with four zeros are nothing', [`1234${A}`], 'X', { kind: 'none' }],
     ['zeros are no number', ['0000000000000000'], 'X', { kind: 'none' }],
@@ -29,7 +32,12 @@ describe('findPaymentNumber', () => {
     ['… and in the reference column', ['919876543210'], 'x', found('919876543210')],
     ['a NEFT number is there, and not usable', [], `NEFT CR-${NEFT}-RAM`, { kind: 'neft' }],
     ['… one that starts with a digit too', [], 'NEFT Cr-ABCD0001XYZ-Ram Lal-ABCDE-123456789AB12345', { kind: 'neft' }],
-    ['… in the reference column it wins', [NEFT], `NEFT/${A}`, { kind: 'neft' }],
+    ['… in the reference column it wins', [NEFT], `NEFT/RAM/${A}`, { kind: 'neft' }],
+    ['⛔ … but not over a different number right after the channel word', [NEFT], `NEFT/${A}`, { kind: 'two' }],
+    ['⛔ a 16-character id in the column hides no UPI number', ['TXN0000012345678'], `UPI/RAM/ram@oksbi/${A}/x`, { kind: 'two' }],
+    ['⛔ … nor one right after the channel word', [], `UPI/ABCD12345678EF90/${A}`, { kind: 'two' }],
+    ['… on a NEFT line an account number beside it changes nothing', [], `NEFT CR-${NEFT}-RAM-${A}`, { kind: 'neft' }],
+    ['⛔ a mobile right after the channel word, with another number on the line: neither', [], `UPI-919876543210-RAM-${A}-PAY`, { kind: 'two' }],
     ['part of a longer word is nothing', [], `UPI/RAM/X${A}Y`, { kind: 'none' }],
     ['nothing', [], 'CASH DEPOSIT', { kind: 'none' }],
     ['⛔ two numbers in one reference cell: none', [`${A} ${B}`], 'x', { kind: 'two' }],

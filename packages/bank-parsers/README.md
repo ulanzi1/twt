@@ -34,7 +34,8 @@ It throws `StatementReaderBusyError` when no thread came free, so nothing is kno
 
 1. **The arithmetic.** Each balance follows from the one before it, in one direction through the whole file; EVERY printed opening and closing balance
    agrees; no line with an amount was skipped (a totals row must hold each column's own sum, and another table must show headings of its own for its amounts);
-   the dates make sense.
+   the dates make sense, and the chain runs the way they do. ⛔ Nothing that looks like a payment is left outside the table: not above the headings, not on
+   a sheet or a second HTML table without headings.
 2. **The payment numbers.** The balance cannot see a lost number: one real PDF held at all 134 steps with none found in 47 deposits. So a deposit inside
    the drive's days that names UPI, IMPS, NEFT or RTGS must show one.
 
@@ -49,8 +50,11 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
 - **⛔ Never an error text that quotes a cell.** Reason codes only. A library's own message stays in the thread.
 - **Headings, never positions.** ⛔ No bank by name anywhere in here. One exception (`2026-12-27-684`): a PDF whose headings cannot be read, where the arithmetic names
   the two amount columns. `pdf-without-headings.ts` lists what must hold.
-- **Two different numbers of one rank are no number.** ⛔ Never "the first one".
-- **PDF text that wraps** belongs to one side for the whole file. A text that repeats its line's own reference number shows which; else only the end of a page (`pdf-rows.ts`). Signs that disagree: not proved. ⛔ "The nearest line" and
+- **Two different numbers of one rank are no number.** ⛔ Never "the first one". And the reference column does not overrule a different number right
+  after the channel word (`2026-12-27-686`).
+- **PDF text that wraps** belongs to one side for the whole file. A text that repeats its line's own reference number shows which; else the ends of the
+  pages (`pdf-rows.ts`). Signs that disagree: not proved. ⛔ A page's end is not enough by itself (a footer, a page break): every wrapped number must also
+  stand clearly nearer its own payment than the other one, or the file is not read (`2026-12-27-686`). ⛔ Nearness only refuses. "The nearest line" and
   "the side on which no number is missing" both put one member's number on another member's amount.
 - **The thread's limits:** 10 seconds, 256 MB, two at once in a process. V8 does not count byte arrays, so the parent asks for the memory itself
   (`Worker.getHeapStatistics`: Node 22.16 or later; without it nothing is read).

@@ -45,7 +45,7 @@ export const bankStatementsEn = {
   setAsideBy: '{reason}. Set aside on {date} by {who}.',
   someone: 'a member of staff',
   /** Statements from before Story 7.19 name their bank by one of these codes; later ones by its own name. */
-  bankNotRecorded: 'Bank not recorded',
+  bankNotRecorded: 'Bank not entered',
   bankNames: {
     sbi: 'State Bank of India',
     pnb: 'Punjab National Bank',

@@ -91,7 +91,7 @@ describe('the list (AC1)', () => {
   it('a statement of a claim that holds no account is not shown as of a bank called "unknown"', async () => {
     api.getStatementDrives.mockResolvedValue(answer({ drives: [drive({ statements: [statement({ bank_code: 'unknown' })] })] }));
     mount();
-    expect(await screen.findByText(/Bank not recorded/)).toBeTruthy();
+    expect(await screen.findByText(/Bank not entered/)).toBeTruthy();
     expect(screen.queryByText(/unknown/)).toBeNull();
   });
 

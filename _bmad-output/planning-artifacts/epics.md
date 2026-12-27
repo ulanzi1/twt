@@ -5237,6 +5237,14 @@ So that a family with a PDF, or with a bank that is not one of the five, is not 
 **When** a different person has checked them against it
 **Then** they are matched as any other statement's deposits are, and the statement counts as read
 
+*Added 2026-12-27 (`2026-12-27-688`, BigDev):*
+
+**Given** a list of the file's deposits made with another tool, with date, amount and payment number
+**When** permitted staff paste or import it instead of typing
+**Then** the same rules and the same second person's check apply, nothing beyond those three things is kept, and payment numbers without amounts and dates are not matched
+
+> Open for this row's next validation (`-688`): with an import only one person reads the numbers against the file; its Panel note must say a first reading may come from a tool; a tool that sends a statement to another company needs the Panel first.
+
 *Added 2026-12-26 (Story 7.14's code review, `7.14-CR-W2`; `2026-12-26-667`, second dated line):*
 
 **Given** a file waiting to be read by hand that has in fact been read since, because the wrong bank was picked and it was added again under the right one

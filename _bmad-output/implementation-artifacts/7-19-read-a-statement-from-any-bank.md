@@ -306,7 +306,8 @@ shapes are as fast on the new reader as on the old (about 340 and 430 ms), and t
 **Still open (the row stays `in-progress`):**
 - ✅ **ICICI's PDF** (answered, `2026-12-27-687`, `55aae6178`): read again. All 16 samples come out as before the second review; 236 reader tests pass.
 - **The four locked originals** are not re-run since these fixes: they need BigDev's passwords.
-- **New staff words:** "Bank not recorded" - BigDev, 2026-12-27: **not OK**. ⏳ the wording.
+- ✅ **The staff word** (answered, `2026-12-27-688`): "Bank not entered" ("Bank not recorded" was not OK).
+- **Numbers alone** (BigDev asked, `-688`): not matched. Row `7-17` also takes an imported list of date, amount and number, checked by a second person.
 
 
 ## Dev Notes
@@ -663,3 +664,4 @@ Added by the second review's fixes: `apps/admin/tests/bank-statement-client.test
 | 2026-12-27 | 2.3 | Second code review (whole branch, three parts): 29 patches, four of them BigDev's answers (`2026-12-27-686`). AC3 and AC6 amended. Status: in-progress |
 | 2026-12-27 | 2.4 | The second review's 29 patches applied. Full checks green but for load timeouts, re-run green. Open: ICICI's PDF under 1A, the locked originals, one staff word. Status: in-progress |
 | 2026-12-27 | 2.5 | ICICI's evenly spaced PDF read again (`2026-12-27-687`); AC3 amended. "Bank not recorded" rejected. Open: that wording, the locked originals |
+| 2026-12-27 | 2.6 | The staff word is "Bank not entered"; row 7-17 also takes an imported list (`2026-12-27-688`). Open: the locked originals |

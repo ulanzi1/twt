@@ -124,6 +124,7 @@ the system could not find is never used against me."* **Not checked against the 
   ⛔ A deposit without a number plays no part in choosing the side; DL2's rule is asked afterwards. ⛔ Never "the nearest line": it can put one member's number on another member's amount.
   Cost: a one-page PDF whose end line has no number goes to staff (about 1 in 10 in the simulation). Only PDFs with text off the dated line are affected.
 - **Amended 2026-12-27 (`2026-12-27-686` item 1).** A side is accepted only when each wrapped number also sits clearly nearer the payment it is given to; a footer number or a page break never chooses the side by itself. ⛔ Nearness only REFUSES: it never assigns a text to a payment.
+- **Amended 2026-12-27 (`2026-12-27-687`).** A number EQUALLY near both payments is accepted when the ends of three or more pages show the side, each with a different number. A number nearer the other payment still refuses.
 
 **AC4 - Finding the columns.** By heading, anywhere in the first 200 rows (real files have 0 to 26 rows above it). Needed: a date, a balance, and either two amount columns or one amount with Dr/Cr.
 - Transaction / txn / tran / posting date before a plain "Date"; "Value Date" only when it is the only one (F5).
@@ -303,10 +304,9 @@ transaction). Full `ci:local` on a fresh PostgreSQL 16.16: every job passed, the
 shapes are as fast on the new reader as on the old (about 340 and 430 ms), and the unit tests, re-run with `--continue` at two at a time, passed 39 of 39.
 
 **Still open (the row stays `in-progress`):**
-- **ICICI's PDF.** Under 1A as decided it is no longer read (`ambiguous`): its lines are evenly spaced, so a wrapped number is exactly as far from its own payment as from the next. The other six samples that read give the
-  same lines as before. A narrower rule (an equal distance is accepted when the ends of 3 or more pages show the side with different numbers) was measured and taken out again: all 16 samples as before. ⏳ BigDev's answer.
+- ✅ **ICICI's PDF** (answered, `2026-12-27-687`, `55aae6178`): read again. All 16 samples come out as before the second review; 236 reader tests pass.
 - **The four locked originals** are not re-run since these fixes: they need BigDev's passwords.
-- **New staff words:** "Bank not recorded". ⏳ BigDev.
+- **New staff words:** "Bank not recorded" - BigDev, 2026-12-27: **not OK**. ⏳ the wording.
 
 
 ## Dev Notes
@@ -662,3 +662,4 @@ Added by the second review's fixes: `apps/admin/tests/bank-statement-client.test
 | 2026-12-27 | 2.2 | Addressed code review findings - 22 items resolved. One Node version everywhere (22.22.2); migration 0261 also grants the jobs role. No acceptance criterion changed |
 | 2026-12-27 | 2.3 | Second code review (whole branch, three parts): 29 patches, four of them BigDev's answers (`2026-12-27-686`). AC3 and AC6 amended. Status: in-progress |
 | 2026-12-27 | 2.4 | The second review's 29 patches applied. Full checks green but for load timeouts, re-run green. Open: ICICI's PDF under 1A, the locked originals, one staff word. Status: in-progress |
+| 2026-12-27 | 2.5 | ICICI's evenly spaced PDF read again (`2026-12-27-687`); AC3 amended. "Bank not recorded" rejected. Open: that wording, the locked originals |

@@ -171,7 +171,7 @@ per bank" regime described above; those sections stay as history.
 ### Dated note (2026-12-27, the second code review of Story 7.19; [`2026-12-27-686`](../../.decision-log.md#decision-2026-12-27-686), author-commit)
 
 - **A PDF's side is never chosen by a page's end alone.** A footer or a page break can put a number there. Every wrapped number must also stand clearly nearer its payment than the other one, and without a reference column
-  at least one must have been placed that way. Nearness only refuses. ⚠ One real sample with evenly spaced lines goes to staff under this (the story records it; open).
+  at least one must have been placed that way. Nearness only refuses. Where the lines are evenly spaced and the distances are equal, the ends of three or more pages must show the side instead, each with its own number ([`-687`](../../.decision-log.md#decision-2026-12-27-687)).
 - **A reference column does not overrule a different number right after the channel word.** The line has no number.
 - **Nothing that looks like a payment is left outside the table:** not above the headings, not on a sheet or HTML table without headings.
 - **The file is read with no database transaction open.** The upload runs short transactions of its own; the event is filed after the reading, so its day is never earlier than the day the file was read against.

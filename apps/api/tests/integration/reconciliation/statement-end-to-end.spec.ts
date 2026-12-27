@@ -222,10 +222,15 @@ describe.skipIf(!hasDatabase)('a statement from any bank — END TO END (Story 7
       [0, 'UPI/CR/612345678911/RAMESH KUMAR/SBIN/ramesh@oksbi/Sahyog', 500],
     ]);
     // A drive for each file: within ONE drive, a line whose cells are the same in two files is saved once (Story 9.4).
+    // Opened one after the other: a sign-in reads the LAST code that was sent.
+    const drives: { readonly d: Drive; readonly bytes: Uint8Array }[] = [];
+    for (const bytes of [csvFile(csvRows(list, dMonY)), pdfFile(list, WRAPS_BELOW), pdfFile(list, WRAPS_ABOVE)]) {
+      const d = await openDrive();
+      await enterNumber(d, 0, '612345678911');
+      drives.push({ d, bytes });
+    }
     const read = await Promise.all(
-      [csvFile(csvRows(list, dMonY)), pdfFile(list, WRAPS_BELOW), pdfFile(list, WRAPS_ABOVE)].map(async (bytes) => {
-        const d = await openDrive();
-        await enterNumber(d, 0, '612345678911');
+      drives.map(async ({ d, bytes }) => {
         expect(await family(d, bytes)).toEqual({ status: 200, said: 'parsed' });
         expect(await match(d)).toMatchObject({ confirmed: 1, statementsRead: 1 });
         return (

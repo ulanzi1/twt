@@ -3008,7 +3008,7 @@ const statementBase = (pariwarId: string, statementEventId: string): string =>
 
 /** POST: a link to download the bank's file, and its password when it is locked. ⛔ A GET: each call is one line in the audit. Step-up `statement_file_open`. */
 export function openStatement(pariwarId: string, statementEventId: string): Promise<OpenStatementResponse> {
-  return apiFetch(`${statementBase(pariwarId, statementEventId)}/open`, OpenStatementResponse, { method: 'POST' });
+  return apiFetch(`${statementBase(pariwarId, statementEventId)}/open`, OpenStatementResponse, { method: 'POST', body: '{}' }); // ⛔ no body: the server refuses JSON without one
 }
 
 /** POST a list, checked against the bank's own file. Step-up `statement_hand_reading`. */

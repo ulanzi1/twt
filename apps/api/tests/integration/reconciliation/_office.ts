@@ -31,7 +31,7 @@ export async function officeWorker(app: TestApp, webauthn: FakeWebAuthnProvider,
   return {
     client,
     confirm,
-    open: (id: string) => post('statement_file_open', id, 'open'),
+    open: (id: string) => post('statement_file_open', id, 'open', {}), // as the page sends it
     send: (id: string, body: Partial<SendStatementListRequest>) => post('statement_hand_reading', id, 'transcriptions', { transcription_id: randomUUID(), lines: [], covers: null, no_deposits: body.lines === undefined || body.lines.length === 0, second_person: false, ...body }),
     list: (id: string, counted?: number) => client.inject({ method: 'GET', url: at(id, `transcription${counted === undefined ? '' : `?deposits_counted=${String(counted)}`}`) }),
     accept: (id: string, version: string, payload: Record<string, unknown> = {}) => post('statement_hand_check', id, `transcriptions/${version}/accept`, payload),

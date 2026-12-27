@@ -25,9 +25,10 @@ type Numbered = TranscriptionLine & { readonly place: number };
 /** ⭐ In doubt, or a member's number with another amount: what a person must look at. */
 const isMarked = (l: TranscriptionLine): boolean => (l.doubts?.length ?? 0) > 0 || l.amount_differs === true;
 
-function LineTable({ lines, testId }: { lines: readonly Numbered[]; testId: string }): ReactElement {
+function LineTable({ lines, testId, label }: { lines: readonly Numbered[]; testId: string; label: string }): ReactElement {
   return (
-    <div className="overflow-x-auto">
+    // On a narrow screen it scrolls sideways: the keyboard must be able to reach it.
+    <div className="overflow-x-auto" role="region" aria-label={label} tabIndex={0}>
       <table className="w-full text-left text-sm" data-testid={testId}>
         <thead>
           <tr>
@@ -47,7 +48,7 @@ function LineTable({ lines, testId }: { lines: readonly Numbered[]; testId: stri
               <td className="whitespace-nowrap pr-3">{dayOnly(l.date)}</td>
               <td className="whitespace-nowrap pr-3">{rupees(l.amount_paise)}</td>
               <td className="pr-3 font-mono">{l.payment_number ?? t.noNumber}</td>
-              <td>
+              <td className="min-w-56">
                 {[
                   ...(l.doubts ?? []).map((d) => fill(doubtWords[d], { date: dayOnly(l.date) })),
                   ...(l.matches_a_member === true ? [t.matches] : []),
@@ -85,7 +86,7 @@ function Shown({ list }: { list: TranscriptionResponse }): ReactElement | null {
       {list.may_check && marked.length > 0 ? (
         <>
           <p className="font-medium">{t.marked}</p>
-          <LineTable lines={marked} testId="check-marked" />
+          <LineTable lines={marked} testId="check-marked" label={t.marked} />
         </>
       ) : null}
       {list.may_check && list.waits_for === 'not_proved' ? (
@@ -98,7 +99,7 @@ function Shown({ list }: { list: TranscriptionResponse }): ReactElement | null {
           {all ? t.hideRest : fill(t.showRest, { count: String(lines.length) })}
         </button>
       ) : null}
-      {isOpen && lines.length > 0 ? <LineTable lines={lines} testId="check-lines" /> : null}
+      {isOpen && lines.length > 0 ? <LineTable lines={lines} testId="check-lines" label={t.heading} /> : null}
     </>
   );
 }

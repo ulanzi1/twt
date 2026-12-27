@@ -17908,3 +17908,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 6-16a-claim-appeal-screen-staff-can-use.md, chunk 1 (2026-12-27)
 
 - **6.16a-CR-W1 — the fixes for `6.39c-D5`, `6.39c-D6` and `6.16a-D6` act on new writes only.** A claim refused after a spent appeal before this branch keeps its account held; a claim already sent to R9 again beside its old R9 result stays stuck. No backfill. The project is not in production; no database was checked. Owner: BigDev. **Trigger:** before any Pariwar's appeal flow is `cleared`, on a database that held claims before this branch.
+
+## Deferred from: code review of 6-16a-claim-appeal-screen-staff-can-use.md, chunk 2 (2026-12-27)
+
+- **6.16a-CR-W2 — the appeal lists read every open appeal of the Pariwar on each request,** and filter by part and district in the server (`listAppealCasesForStaff`), with one extra read per lapsed row. The page limit bounds what is returned, not what is read. Owner: BigDev. **Trigger:** a Pariwar with more than a few hundred open appeals.

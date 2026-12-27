@@ -1,5 +1,5 @@
 ---
-baseline_commit: d2744a477
+baseline_commit: 89b0e0fbd
 ---
 # Story 6.16a: Staff Can Open and Decide a Family's Appeal in the Admin App
 
@@ -9,6 +9,8 @@ Status: ready-for-dev
 `story/6-16a-claim-appeal-screen-staff-can-use` (no upstream: push with an explicit refspec), on `origin/main` `d2744a477`.
 v1.1 - 2026-12-27, validated by a second pass: 15 findings, all applied (BigDev: "all").
 Read from the code; no tests were run. v1.2 - 2026-12-27: DL1-DL18, the staff words and the left-open list ANSWERED by BigDev, all as suggested (`2026-12-27-680`). v1.3 - DL19 added the same day (its dated line).
+v1.4 - REBASED onto `origin/main` `89b0e0fbd` (2026-12-27; Story 11b.24 landed). The facts below were traced on `d2744a477`; 11b.24 changed none of the code they rest on
+(checked by file name, not re-traced). Taken since: decisions `-681` to `-683` and ledger letters `27ac` to `27ag` (7.19) => next decision >= `-684`. Migrations still end at `0260`.
 
 NUMBERS (read 2026-12-27 over `main` and every local worktree - RE-READ before every commit; the later lander renumbers):
   - Decisions: `-672` on `main`, `-675` (11b.24), `-676` (7.17) => `-677` to `-679` were then taken there too; this story holds `-680`; next >= `-681`.
@@ -196,7 +198,7 @@ Every server code of `translateAppealError` gets a plain sentence in the same ta
 ## Tasks / Subtasks
 
 - [ ] **Task 0 - Before any code**
-  - [ ] 0.1 `git fetch`; re-read NUMBERS; check that `11b-24` and `7-17` (both touch the admin app and the ledger) have not landed; rebase if they have.
+  - [x] 0.1 (2026-12-27, v1.4; ⚠ again if `main` moves before the first code commit) `git fetch`; re-read NUMBERS; check that `11b-24` and `7-17` (both touch the admin app and the ledger) have not landed; rebase if they have.
   - [x] 0.2 (2026-12-27, all as suggested) Put DL1-DL17, the staff words and the "Left open" list to BigDev in one message, each with its cost. DL4, DL6, DL9, DL14 and DL16 by name.
   - [x] 0.3 (`2026-12-27-680`) Commit the decision entry ALONE, before any code: the answers, F15 and F16, and a dated line on `-662` (its *"or the District Admin"* names no path; R9 is added).
 - [ ] **Task 1 - The account is let go (AC14; DL9)**
@@ -337,3 +339,4 @@ Found by walking an appeal from the family's request to its answer. None is buil
 | 2026-12-27 | v1.1 | Validated: 15 findings, all applied (BigDev: "all"). F6 corrected (the bar covers everybody who decided or voted, not only who refused); F17-F20 and DL15-DL17 added; DL14 gains a second reviewer per district and `6.39c-D6`; S12, S14, S15, S18, S20, S24, S27, S29 reworded, S31-S34 new; AC5-AC7, AC14, AC15, AC17 and their tasks. DL1-DL17 still await BigDev at Task 0.2. |
 | 2026-12-27 | v1.2 | BigDev answered everything as suggested (`2026-12-27-680`). `6.39c-D6` moved into this story (DL18, AC18, Task 1.4); rows `6-42` and `6-43` minted; F21 found while tracing it and left open. |
 | 2026-12-27 | v1.3 | F21 is fixed here (BigDev: "yes"; dated line on `-680`): DL19, AC19, Task 1.5. S35 approved the same day. `origin/main` moved to `325fe5afd` (Story 7.17's records): Task 0.1 rebases. |
+| 2026-12-27 | v1.4 | REBASED onto `89b0e0fbd`; conflicts in the three records files only; `baseline_commit` re-pinned. Task 0.1 done. Commit map: `1725b36d8` -> `51dcf6ba9`, `fff8a2bcf` -> `2943a7bd3`, `cd975d4b5` -> `109f93fff`, `79a0d9672` -> `893c884fd`, `4d60fb903` -> `1ef3bc740`, `b60b05fea` -> `9ff085820`, `5702902f5` -> `e46e7bf3d`, `301ac497a` -> `d7de4d70f`, `9a4f5ecd2` -> `ee30bf85c`, `60a7119c9` -> `aa2f79e42`, `85b9cc8ce` -> `6d85f5622`, `688769311` -> `a4515c758`, `4f1fdf8de` -> `bc09c7b50`. |

@@ -3596,3 +3596,10 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 2. **A claim refused again after a won appeal** shows the existing words of a final no with the existing outside-remedy line, instead of "Good news".
 3. **The public drive page** loses a block (how a claim was approved). Nothing is added; the page is smaller. ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
 4. **The trustee's page and its two step-up codes** are staff surfaces, outside this budget.
+
+**Story 7.19 disposition (two rows added; 2026-12-27, branch `story/7-19-read-a-statement-from-any-bank`):** the family's statement upload takes a file from any bank. One question goes: the bank is asked only when the claim has accounts at two. Two frictions come, both in the Panel's words (`2026-12-27-683`). ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
+
+| payer | protects | event_type |
+| --- | --- | --- |
+| nominee/family (typing the password their bank put on the statement file, once for a drive) | Reading a locked statement at all, without staff ever asking for or hearing the password (`2026-12-26-663`, `2026-12-27-681` DL4) | forced |
+| nominee/family (a photo or a scan is refused: they must get the bank's own file, with the helpline's help) | A member's payment never being checked against a misread picture (`2026-12-27-678`) | forced |

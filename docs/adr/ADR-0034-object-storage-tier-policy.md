@@ -166,6 +166,7 @@ data-retention posture" phrasing that the panel found insufficiently legible.
 A bank may lock its file. The stored object stays as the bank made it, locked. Its password lives in `statement_file_passwords` (migration 0261), Tier-1 ciphertext, for ONE drive:
 
 - written only when it opened a file, in the transaction that files the upload; never for a drive that is already settled;
+- kept once, however many files arrive together with it; and kept again if the daily job deleted it while a file it had opened was being filed;
 - read by the upload and the matcher of that drive, only when a file turns out to be locked; never sent anywhere, logged or audited;
 - deleted in the transaction that settles the drive, or by a daily job when unused for 180 days: as long as the files themselves are kept.
 

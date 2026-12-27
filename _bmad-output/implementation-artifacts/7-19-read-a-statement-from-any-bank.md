@@ -4,7 +4,7 @@ baseline_commit: 89b0e0fbd
 
 # Story 7.19: Read a statement from any bank `[CORRECTIVE]`
 
-Status: in-progress
+Status: review
 
 **Every question is answered:** DL1 to DL10 (BigDev, `2026-12-27-681` and `-682`); PQ1 and PQ2, both A (the Panel, `2026-12-27-683`). No task waits for an answer.
 
@@ -221,28 +221,28 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
 
 2026-12-27 — Full three-layer code review of `89b0e0fbd...df5a58392`. The open items below need engineering fixes under the existing decisions. The review found no new question for the Trustee Panel.
 
-- [ ] [Review][Patch] **Blocker · The pinned Node version can crash the API and jobs during a read.** The memory timer calls `Worker.getHeapStatistics()`, added in Node 22.16. CI and the declared minimum use 22.12.0. PDF.js also requires a newer runtime. Align the runtime and CI pins and retain the external-memory monitor. [`packages/bank-parsers/src/open-file.ts:135`, `.github/workflows/ci.yml:161`]
-- [ ] [Review][Patch] **Blocker · The production jobs login cannot use the password table.** Migration 0261 grants the app role only. In a fresh PostgreSQL 16 database, a BYPASSRLS login inheriting `twt_service` had no SELECT, DELETE or UPDATE permission on `last_used_at`. Even a drive with unlocked files can fail to settle because settling deletes from the table. Grant the required operations and test under both roles. Exercise the expected schema and column grants in the migration test. [`packages/domain/migrations/0261_statement-file-passwords.sql:22`, `packages/domain/src/alert/settle.ts:120`]
-- [ ] [Review][Patch] **High · A password can expire between opening and filing a locked statement.** A zero-row refresh still allows a parsed upload to commit. Two new uploads with the same newly typed password can also insert duplicate rows. Serialize or reconcile the password write with expiry and concurrent uploads, and exercise those races with two connections. [`apps/api/src/modules/reconciliation/handlers.ts:329`, `packages/domain/src/reconciliation/statement-passwords.ts:63`]
-- [ ] [Review][Patch] **High · A locked file can reach storage before its password has opened it.** The second worker's timeout or crash becomes `not_proved` with a null password, even when the worker never unlocked the file. An extraction limit after a successful unlock also loses the password index. Distinguish unlock from extraction and preserve the successful index. [`packages/bank-parsers/src/read-file.ts:41`, `packages/bank-parsers/src/open-file.worker.mjs:179`]
-- [ ] [Review][Patch] **High · Pending uploads can fail after the parser rollout.** The matcher discards the version persisted on the upload event. A previously accepted SBI fixture with repeated rows now fails balance proof. Preserve version-aware replay or define and test a transition for pending legacy uploads. [`packages/domain/src/reconciliation/matcher-reads.ts:120`, `apps/jobs/src/matcher/matcher-worker.ts:312`]
-- [ ] [Review][Patch] **High · A heading-less PDF can invert deposits and withdrawals.** The first column assignment that balances wins even when the other assignment also works in the opposite order. A signed fixture with three deposits and a negative withdrawal reproduced the inversion. Require exactly one assignment under decision `-684(c)`. [`packages/bank-parsers/src/pdf-without-headings.ts:57`]
-- [ ] [Review][Patch] **High · A repeated heading on the same PDF page drops earlier payments.** A two-payment fixture with the same header twice returned only the second payment, with zero rejected rows. Retain both sections or send the page for review when the table is ambiguous. [`packages/bank-parsers/src/pdf-rows.ts:199`]
-- [ ] [Review][Patch] **High · Competing PDF wrap evidence can attach text to the wrong payment.** A reference echo overrides conflicting page-end evidence, and some off-date lines are assigned by nearest Y. Keep printed references attached to their dated row and require unambiguous ownership of wrapped references. [`packages/bank-parsers/src/pdf-rows.ts:281`, `packages/bank-parsers/src/pdf-rows.ts:321`, `packages/bank-parsers/src/pdf-rows.ts:347`]
-- [ ] [Review][Patch] **High · Competing payment numbers can confirm the first candidate.** Multiple distinct references at the same priority and multiple channel-adjacent numbers return whichever the loop sees first. Apply AC6's precedence and treat unresolved ties as ambiguous. [`packages/bank-parsers/src/payment-number.ts:44`, `packages/bank-parsers/src/payment-number.ts:54`, `packages/bank-parsers/src/payment-number.ts:84`]
-- [ ] [Review][Patch] **High · Undated amounts can disappear from a proved statement.** Swapped debit and credit totals pass because the code checks membership in a shared set of absolute sums. A blank line and three short labels can also hide the remainder of the file, including a malformed payment. Verify signed sums by column and require evidence that a following block is a separate table. [`packages/bank-parsers/src/prove.ts:80`, `packages/bank-parsers/src/prove.ts:197`]
-- [ ] [Review][Patch] **High · Printed balance endpoints can go unchecked.** A single transaction with no running balance skips endpoint arithmetic, integer text balances are missed, and one matching endpoint masks a conflicting one. Check all printable endpoints and reconcile a one-row statement against them whenever the evidence permits. [`packages/bank-parsers/src/prove.ts:89`, `packages/bank-parsers/src/prove.ts:119`]
-- [ ] [Review][Patch] **High · A payment memo can turn the payment into an opening-balance row.** A dated, numbered UPI credit containing “Opening Balance” was discarded when the credit equalled its running balance. Only standalone balance rows should take the exception. [`packages/bank-parsers/src/prove.ts:184`]
-- [ ] [Review][Patch] **High · PDF proof can stall the parent process after its worker exits.** Column inference and text assignment perform repeated scans over the worker's returned words on the API or jobs thread. Bound the work for large statements and preserve isolation and the deadline through reconstruction. [`packages/bank-parsers/src/read-file.ts:50`, `packages/bank-parsers/src/pdf-rows.ts:125`, `packages/bank-parsers/src/pdf-rows.ts:281`]
-- [ ] [Review][Patch] **High · The nominee console can fail during client rollout or cache hydration.** The old strict response rejects the new `banks` field, the API rejects the old `bank_code` upload query, and a new client can hydrate a cached response without `banks` and dereference it. Provide a compatible wire transition and handle cached responses from the previous build. [`packages/contracts/src/nominee-console/nominee-console.ts:73`, `apps/api/src/modules/reconciliation/routes.ts:56`, `apps/mobile/components/nominee-console/upload-view.ts:107`]
-- [ ] [Review][Patch] **Medium · Conflicting direction markers produce a proved payment.** An Amount marked `Cr` and a direction cell marked `Dr` can produce a debit, including on a one-line statement. Treat contradictory signs as unreadable. [`packages/bank-parsers/src/prove.ts:58`]
-- [ ] [Review][Patch] **Medium · A sheet with malformed dates can hide a second table.** A second worksheet with recognized headings and a payment is ignored when the payment date cannot parse. Identify candidate payment sheets before validating their dates. [`packages/bank-parsers/src/read-file.ts:79`]
-- [ ] [Review][Patch] **Medium · An SVG picture can be stored and sent to staff.** The kind check recognizes raster formats, then treats ordinary SVG as text. Refuse vector pictures at classification while preserving support for HTML tables exported as Excel. [`packages/bank-parsers/src/kind.ts:63`]
-- [ ] [Review][Patch] **Medium · A bank name cannot clear the same bank's legacy warning.** Normalizing case and spaces leaves codes such as `sbi` unequal to their recorded names. Match legacy codes deliberately and preserve historical event values. [`packages/domain/src/reconciliation/reconciliation-review-read.ts:1064`]
-- [ ] [Review][Patch] **Medium · Audit rows cannot identify the refusal or proof result.** The bounded reason code is only in the auth audit context, which production hashes. Persist the controlled reason and include it in structured logging without statement or password contents. [`apps/api/src/modules/reconciliation/handlers.ts:288`, `apps/api/src/modules/reconciliation/handlers.ts:362`, `apps/api/src/audit/audit-log-sink.ts:123`]
-- [ ] [Review][Patch] **Medium · A staff password field can pass silently.** An explicitly empty field becomes absent, and a field after the file is missed. Check staff field presence throughout the multipart request and preserve the family's field ordering. [`apps/api/src/modules/reconciliation/handlers.ts:133`, `apps/api/src/modules/reconciliation/handlers.ts:214`]
-- [ ] [Review][Patch] **Medium · The phone can lose a picked statement before the password prompt.** The app holds bytes after the first upload returns. If Android evicts the picker copy during that wait, the password screen cannot resend it. Retain the bounded file earlier or recover by returning to the picker when the copy is gone. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:155`]
-- [ ] [Review][Patch] **Medium · Staff can confirm one bank and file under a different bank after a claim edit.** The form names the only bank, then submits no expectation. If the claim changes before the write or step-up retry, the server can file the old selection under the new bank. Bind the write to the confirmed bank without requiring another choice. [`apps/admin/src/modules/bank-statements/StatementDrivesList.tsx:120`, `apps/admin/src/modules/bank-statements/StatementDrivesList.tsx:207`]
+- [x] [Review][Patch] **Blocker · The pinned Node version can crash the API and jobs during a read.** The memory timer calls `Worker.getHeapStatistics()`, added in Node 22.16. CI and the declared minimum use 22.12.0. PDF.js also requires a newer runtime. Align the runtime and CI pins and retain the external-memory monitor. [`packages/bank-parsers/src/open-file.ts:135`, `.github/workflows/ci.yml:161`] — **Fixed:** CI, `.nvmrc`, `engines` and the four images name one version, 22.22.2 (22.16 is the least); `ci-wiring` keeps them together. On an older Node the reader refuses to start instead of ending the server.
+- [x] [Review][Patch] **Blocker · The production jobs login cannot use the password table.** Migration 0261 grants the app role only. In a fresh PostgreSQL 16 database, a BYPASSRLS login inheriting `twt_service` had no SELECT, DELETE or UPDATE permission on `last_used_at`. Even a drive with unlocked files can fail to settle because settling deletes from the table. Grant the required operations and test under both roles. Exercise the expected schema and column grants in the migration test. [`packages/domain/migrations/0261_statement-file-passwords.sql:22`, `packages/domain/src/alert/settle.ts:120`] — **Fixed:** `twt_service` has SELECT, DELETE and UPDATE of `last_used_at` (0261, not landed yet, changed in place); tested as a BYPASSRLS login that holds only that role, in the policy spec and in the sweep.
+- [x] [Review][Patch] **High · A password can expire between opening and filing a locked statement.** A zero-row refresh still allows a parsed upload to commit. Two new uploads with the same newly typed password can also insert duplicate rows. Serialize or reconcile the password write with expiry and concurrent uploads, and exercise those races with two connections. [`apps/api/src/modules/reconciliation/handlers.ts:329`, `packages/domain/src/reconciliation/statement-passwords.ts:63`] — **Fixed:** A lock per drive around keeping a password; one that was deleted since is kept again; both races run over real HTTP with two connections.
+- [x] [Review][Patch] **High · A locked file can reach storage before its password has opened it.** The second worker's timeout or crash becomes `not_proved` with a null password, even when the worker never unlocked the file. An extraction limit after a successful unlock also loses the password index. Distinguish unlock from extraction and preserve the successful index. [`packages/bank-parsers/src/read-file.ts:41`, `packages/bank-parsers/src/open-file.worker.mjs:179`] — **Fixed:** The thread says when the lock is open. A limit before that is a new answer, `not_opened`: 503, nothing stored, no password called wrong. After it the password is kept.
+- [x] [Review][Patch] **High · Pending uploads can fail after the parser rollout.** The matcher discards the version persisted on the upload event. A previously accepted SBI fixture with repeated rows now fails balance proof. Preserve version-aware replay or define and test a transition for pending legacy uploads. [`packages/domain/src/reconciliation/matcher-reads.ts:120`, `apps/jobs/src/matcher/matcher-worker.ts:312`] — **Fixed:** A transition, defined in ADR-0033 and tested: today's reader decides. A file that does not prove itself is recorded as a failure for staff, the run goes on, and the file sent again is read.
+- [x] [Review][Patch] **High · A heading-less PDF can invert deposits and withdrawals.** The first column assignment that balances wins even when the other assignment also works in the opposite order. A signed fixture with three deposits and a negative withdrawal reproduced the inversion. Require exactly one assignment under decision `-684(c)`. [`packages/bank-parsers/src/pdf-without-headings.ts:57`] — **Fixed:** Both ways follow: `ambiguous`.
+- [x] [Review][Patch] **High · A repeated heading on the same PDF page drops earlier payments.** A two-payment fixture with the same header twice returned only the second payment, with zero rejected rows. Retain both sections or send the page for review when the table is ambiguous. [`packages/bank-parsers/src/pdf-rows.ts:199`] — **Fixed:** Both parts are read. A payment above the headings of a LATER page: `ambiguous`.
+- [x] [Review][Patch] **High · Competing PDF wrap evidence can attach text to the wrong payment.** A reference echo overrides conflicting page-end evidence, and some off-date lines are assigned by nearest Y. Keep printed references attached to their dated row and require unambiguous ownership of wrapped references. [`packages/bank-parsers/src/pdf-rows.ts:281`, `packages/bank-parsers/src/pdf-rows.ts:321`, `packages/bank-parsers/src/pdf-rows.ts:347`] — **Fixed:** A page end that says the opposite is refused, unless its number is the reference of the payment on the other page; a text that touches two lines belongs to neither; a whole reference on the payment's own line stays alone.
+- [x] [Review][Patch] **High · Competing payment numbers can confirm the first candidate.** Multiple distinct references at the same priority and multiple channel-adjacent numbers return whichever the loop sees first. Apply AC6's precedence and treat unresolved ties as ambiguous. [`packages/bank-parsers/src/payment-number.ts:44`, `packages/bank-parsers/src/payment-number.ts:54`, `packages/bank-parsers/src/payment-number.ts:84`] — **Fixed:** Two different numbers of one rank are `two`, a NEFT number among them; an address is no number.
+- [x] [Review][Patch] **High · Undated amounts can disappear from a proved statement.** Swapped debit and credit totals pass because the code checks membership in a shared set of absolute sums. A blank line and three short labels can also hide the remainder of the file, including a malformed payment. Verify signed sums by column and require evidence that a following block is a separate table. [`packages/bank-parsers/src/prove.ts:80`, `packages/bank-parsers/src/prove.ts:197`] — **Fixed:** Sums by column, with their sign. Another table must show money headings of its own over every amount, name no channel and no number, and it ends at the next blank line.
+- [x] [Review][Patch] **High · Printed balance endpoints can go unchecked.** A single transaction with no running balance skips endpoint arithmetic, integer text balances are missed, and one matching endpoint masks a conflicting one. Check all printable endpoints and reconcile a one-row statement against them whenever the evidence permits. [`packages/bank-parsers/src/prove.ts:89`, `packages/bank-parsers/src/prove.ts:119`] — **Fixed:** Every printed balance must be one of the file's; whole numbers count; one line without a balance is checked against the two printed ones.
+- [x] [Review][Patch] **High · A payment memo can turn the payment into an opening-balance row.** A dated, numbered UPI credit containing “Opening Balance” was discarded when the credit equalled its running balance. Only standalone balance rows should take the exception. [`packages/bank-parsers/src/prove.ts:184`] — **Fixed:** Only a row that says nothing else is a balance row, and payments' own rows are no source of printed balances.
+- [x] [Review][Patch] **High · PDF proof can stall the parent process after its worker exits.** Column inference and text assignment perform repeated scans over the worker's returned words on the API or jobs thread. Bound the work for large statements and preserve isolation and the deadline through reconstruction. [`packages/bank-parsers/src/read-file.ts:50`, `packages/bank-parsers/src/pdf-rows.ts:125`, `packages/bank-parsers/src/pdf-rows.ts:281`] — **Fixed:** 5,000 words a page, 200,000 a file, 2 million cells, 20 million letters; the work grows with the size of the file; it ends after 2 seconds (`limits`). ⚠ It still runs on the server's thread, as AC10 asks.
+- [x] [Review][Patch] **High · The nominee console can fail during client rollout or cache hydration.** The old strict response rejects the new `banks` field, the API rejects the old `bank_code` upload query, and a new client can hydrate a cached response without `banks` and dereference it. Provide a compatible wire transition and handle cached responses from the previous build. [`packages/contracts/src/nominee-console/nominee-console.ts:73`, `apps/api/src/modules/reconciliation/routes.ts:56`, `apps/mobile/components/nominee-console/upload-view.ts:107`] — **Fixed:** The app asks for `banks` (`?with=banks`), an older one gets the old answer; its `bank_code` is taken; an old answer on the phone shows the console, and the list is fetched again when the server must know.
+- [x] [Review][Patch] **Medium · Conflicting direction markers produce a proved payment.** An Amount marked `Cr` and a direction cell marked `Dr` can produce a debit, including on a one-line statement. Treat contradictory signs as unreadable. [`packages/bank-parsers/src/prove.ts:58`] — **Fixed:** `line_unread`.
+- [x] [Review][Patch] **Medium · A sheet with malformed dates can hide a second table.** A second worksheet with recognized headings and a payment is ignored when the payment date cannot parse. Identify candidate payment sheets before validating their dates. [`packages/bank-parsers/src/read-file.ts:79`] — **Fixed:** A sheet with money below its headings counts.
+- [x] [Review][Patch] **Medium · An SVG picture can be stored and sent to staff.** The kind check recognizes raster formats, then treats ordinary SVG as text. Refuse vector pictures at classification while preserving support for HTML tables exported as Excel. [`packages/bank-parsers/src/kind.ts:63`] — **Fixed:** Refused, PostScript too; an HTML table with a drawn logo stays Excel.
+- [x] [Review][Patch] **Medium · A bank name cannot clear the same bank's legacy warning.** Normalizing case and spaces leaves codes such as `sbi` unequal to their recorded names. Match legacy codes deliberately and preserve historical event values. [`packages/domain/src/reconciliation/reconciliation-review-read.ts:1064`] — **Fixed:** The five old codes stand for their banks when EVENTS are compared. Events are unchanged.
+- [x] [Review][Patch] **Medium · Audit rows cannot identify the refusal or proof result.** The bounded reason code is only in the auth audit context, which production hashes. Persist the controlled reason and include it in structured logging without statement or password contents. [`apps/api/src/modules/reconciliation/handlers.ts:288`, `apps/api/src/modules/reconciliation/handlers.ts:362`, `apps/api/src/audit/audit-log-sink.ts:123`] — **Fixed:** The code stands in `resource_locator` (`statement-pool:<id>:<code>`) and in one log line.
+- [x] [Review][Patch] **Medium · A staff password field can pass silently.** An explicitly empty field becomes absent, and a field after the file is missed. Check staff field presence throughout the multipart request and preserve the family's field ordering. [`apps/api/src/modules/reconciliation/handlers.ts:133`, `apps/api/src/modules/reconciliation/handlers.ts:214`] — **Fixed:** The body is read to its end; for staff the field is refused wherever it stands, also empty.
+- [x] [Review][Patch] **Medium · The phone can lose a picked statement before the password prompt.** The app holds bytes after the first upload returns. If Android evicts the picker copy during that wait, the password screen cannot resend it. Retain the bounded file earlier or recover by returning to the picker when the copy is gone. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:155`] — **Fixed:** The bytes are held before the first request (up to 5 MB); when the file is gone all the same, the app goes back to choosing.
+- [x] [Review][Patch] **Medium · Staff can confirm one bank and file under a different bank after a claim edit.** The form names the only bank, then submits no expectation. If the claim changes before the write or step-up retry, the server can file the old selection under the new bank. Bind the write to the confirmed bank without requiring another choice. [`apps/admin/src/modules/bank-statements/StatementDrivesList.tsx:120`, `apps/admin/src/modules/bank-statements/StatementDrivesList.tsx:207`] — **Fixed:** The confirmed bank is sent, also when it is the only one.
 - [x] [Review][Defer] **A failed fallback append can orphan a stored statement.** The fallback append is outside the blob cleanup block. [`apps/api/src/modules/reconciliation/handlers.ts:379`] — deferred, pre-existing.
 - [x] [Review][Defer] **An upload success audit can precede a rolled-back change.** The detached sink writes independently of the scope transaction. [`apps/api/src/audit/audit-log-sink.ts:133`] — deferred, pre-existing.
 - [x] [Review][Defer] **The upload progressbar has no announced value.** The progress region predates 7.19. An announced indeterminate status would avoid implying a measured value. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:375`] — deferred, pre-existing.
@@ -378,7 +378,20 @@ An old locked `.xls` from a bank was never seen: tried on files locked by us onl
 check removed; the side chosen by missing numbers (falls on F16's case); the memory stop removed; DL10 removed (reader AND end to end). Thirteen more: the app sending the phone's own copy without the held bytes, and twelve on what the original PDFs needed (each of `-684`'s conditions, the page head, the
 reference column's echo, a number in the headings, the summary row, a number joined over a line break, any 22 characters).
 
-**Full checks.** `ci:local` on :5433: every job green but one test of `apps/api` (4,881 passed), a mistake of mine in a test's expected answer (`statement-drives.spec.ts`), fixed. The reader changed while it ran, so after the last change these were run again, all green:
+**After the code review.** 22 legs of the reader's findings were run first and were RED on the old code. The other fixes were each undone once, and each was RED, 32 in all: 14 in the reader and its
+thread (a limit before the lock is open, the password lost on a limit, no time limit on the proof, no caps, any block taken for another table, swapped totals, a page end passed over, the nearer line), 5 in the app,
+1 on the staff page, 9 in the upload (no password lock, a deleted password not kept again, the staff field behind the file, no reason in the row, an unopened file called locked, the banks for every app),
+the jobs role's grants (2 specs) and the old bank codes. The longest cells were measured on the old code: 2 to 7 seconds each, and an amount of blanks 5 seconds at 2,000 characters.
+Real samples before and after: the same counts and the same hash of every line, 16 files, every day counted as the drive's: 7 read, 5 refused or not proved, 4 locked and not opened. 
+
+**Full checks after the code review,** at the last code commit: `turbo lint typecheck` 42 of 42; the 36 root gates of `ci:local`; unit tests 39 of 39 tasks; build 21 of 21; both determinism runs; the public
+accessibility scan; and on a fresh PostgreSQL 16.16 (:5433), in three lanes: domain 10,989, `apps/api` 4,885, jobs 2,744, public 906, channels 468, validity-service 299, niyamavali-engine 144, events 60, queue 13. No failure.
+Run in parts, not as one `ci:local`.
+**Emulator again (Pixel_9, Hindi), for the two fixes in the app only:** the server was held during the first upload and the phone's copy deleted: the password screen came, a wrong password was called wrong, the right one was
+read (8 lines), no copy and no password left on the phone or in the API's log. A second bank added to the claim while the page was open: the upload was refused once and the question then stood there with both names. TalkBack not
+run (non-blocking, `-568`).
+
+**Full checks (before the code review).** `ci:local` on :5433: every job green but one test of `apps/api` (4,881 passed), a mistake of mine in a test's expected answer (`statement-drives.spec.ts`), fixed. The reader changed while it ran, so after the last change these were run again, all green:
 bank-parsers 159, domain 202 (statement, reconciliation, settle, password policy), jobs 71 (matcher, races, lifecycle, wrong drive, password sweep), `apps/api` reconciliation 48 and console 10, `turbo lint typecheck` 42 of 42, friction, microcopy, ci-wiring.
 In an earlier run one field-worker screen test of `apps/mobile` failed under load; it passed alone and in the last full run.
 
@@ -411,6 +424,10 @@ the second send could never work; the keyboard covered the field and the "wrong 
     prints card purchases that way, and three of them (money out) show none in its PDF.
   - AC5 rule 3: a summary row is passed over only when three amounts or more are all our own totals or end balances (SBI, HDFC).
   - AC5 rule 4 (366 days) refuses one real sample (`7.19-D4`).
+- 2026-12-27, **after the code review: all 22 patches made** (`99c03a65b`, `ae93b64ec`, `26ef14a14`, `a70f8cead` and the commits after them); the three deferrals stand. No new sentence for a family or for staff, no new decision. What each one became stands beside its finding.
+  - Found while doing it, fixed with it: **one cell could have frozen the server.** An "amount" of blanks took 5 seconds at 2,000 characters and grew with the cube of its length (`parseSignedInr`); a cell may hold 65,536.
+  - Stricter for good files too: a file goes to a person when a printed balance is none of its own, when two numbers of one rank differ, or when a PDF's signs disagree. The seven real samples that read without a password still read, line for line the same.
+  - **Not tried again: BigDev's four locked originals.** Their passwords are with BigDev only. The rules for wrapped text and for a PDF without headings changed since they were read.
 - 2026-12-27: validated by `bmad-create-story validate 7.19` (v1.3). Read against the code at `89b0e0fbd`; the samples read again, counts only; the libraries and the worker tried in a scratch folder. No repo code; no repo test was run.
 
 ### File List
@@ -441,8 +458,10 @@ the second send could never work; the keyboard covered the field and the "wrong 
 - `packages/bank-parsers/tests/open-file.test.ts`
 - `packages/bank-parsers/tests/payment-number.test.ts`
 - `packages/bank-parsers/tests/pdf.test.ts`
+- `packages/bank-parsers/tests/read-file-limits.test.ts`
 - `packages/bank-parsers/tests/read-file.test.ts`
 - `packages/bank-parsers/tests/support/files.ts`
+- `packages/bank-parsers/tests/work.test.ts`
 - `packages/domain/migrations/0261_statement-file-passwords.sql`
 - `packages/domain/src/policies/statement-file-passwords-rls.ts`
 - `packages/domain/src/reconciliation/statement-passwords.ts`
@@ -454,18 +473,26 @@ the second send could never work; the keyboard covered the field and the "wrong 
 **Changed**
 
 - `.decision-log.md`
+- `.github/workflows/ci.yml`
+- `.github/workflows/deploy-staging.yml`
+- `.github/workflows/nightly-integrity.yml`
+- `.nvmrc`
+- `README.md`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `_bmad-output/planning-artifacts/epics.md`
+- `apps/admin/Dockerfile`
 - `apps/admin/src/api/client.ts`
 - `apps/admin/src/api/hooks.ts`
 - `apps/admin/src/modules/bank-statements/StatementDrivesList.tsx`
 - `apps/admin/src/modules/bank-statements/errors.ts`
 - `apps/admin/src/modules/bank-statements/i18n-en.ts`
 - `apps/admin/tests/bank-statements.test.tsx`
+- `apps/api/Dockerfile`
 - `apps/api/src/config.ts`
 - `apps/api/src/http-errors.ts`
 - `apps/api/src/modules/nominee-console/handlers.ts`
+- `apps/api/src/modules/nominee-console/routes.ts`
 - `apps/api/src/modules/reconciliation/handlers.ts`
 - `apps/api/src/modules/reconciliation/index.ts`
 - `apps/api/src/modules/reconciliation/routes.ts`
@@ -474,6 +501,7 @@ the second send could never work; the keyboard covered the field and the "wrong 
 - `apps/api/tests/integration/reconciliation/statement-drives.spec.ts`
 - `apps/api/tests/integration/reconciliation/upload-core.spec.ts`
 - `apps/api/tests/unit/nominee-console.test.ts`
+- `apps/jobs/Dockerfile`
 - `apps/jobs/src/boot.ts`
 - `apps/jobs/src/matcher/matcher-worker.ts`
 - `apps/jobs/tests/matcher-races-live.test.ts`
@@ -488,6 +516,7 @@ the second send could never work; the keyboard covered the field and the "wrong 
 - `apps/mobile/tests/unit/bank-statement-upload-view.test.ts`
 - `apps/mobile/tests/unit/nominee-console-resume.test.ts`
 - `apps/mobile/tests/unit/nominee-console-view.test.ts`
+- `apps/public/Dockerfile`
 - `docs/adr/ADR-0032-bank-statement-normalization-schema.md`
 - `docs/adr/ADR-0033-bank-statement-intake-pipeline.md`
 - `docs/adr/ADR-0034-object-storage-tier-policy.md`
@@ -498,6 +527,7 @@ the second send could never work; the keyboard covered the field and the "wrong 
 - `friction-budget.md`
 - `governance_boundary.yaml`
 - `microcopy.yaml`
+- `package.json`
 - `packages/api-client/src/index.ts`
 - `packages/bank-parsers/README.md`
 - `packages/bank-parsers/package.json`
@@ -531,10 +561,12 @@ the second send could never work; the keyboard covered the field and the "wrong 
 - `packages/domain/tests/bank-statement/schema.test.ts`
 - `packages/domain/tests/feature-flags/capability-bar.test.ts`
 - `packages/domain/tests/integration/alert/settle-cycle.spec.ts`
+- `packages/domain/tests/integration/reconciliation/statement-drives-read.spec.ts`
 - `packages/i18n/locales/en/nominee-console.json`
 - `packages/i18n/locales/hi/nominee-console.json`
 - `packages/queue/src/index.ts`
 - `pnpm-lock.yaml`
+- `scripts/ci-wiring/ci-wiring.test.ts`
 - `scripts/governance-boundary/lib.test.ts`
 
 **Removed**
@@ -568,3 +600,4 @@ the second send could never work; the keyboard covered the field and the "wrong 
 | 2026-12-27 | 1.5 | The Panel ruled PQ1 A and PQ2 A (`2026-12-27-683`). Nothing waits for an answer any more; Task 6 may be built |
 | 2026-12-27 | 2.0 | Built (Tasks 0 to 10). One reader for any bank; the password's table (0261); staff page, family's app, helpline page; the five parsers removed. Two gaps in the family's app recorded (`7.19-D1`, `-D2`). Status: review |
 | 2026-12-27 | 2.1 | BigDev approved the staff wording, "Show" / "Hide" and the "passbook" exception. No code changed |
+| 2026-12-27 | 2.2 | Addressed code review findings - 22 items resolved. One Node version everywhere (22.22.2); migration 0261 also grants the jobs role. No acceptance criterion changed |

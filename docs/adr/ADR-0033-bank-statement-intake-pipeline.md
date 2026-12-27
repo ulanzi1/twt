@@ -156,6 +156,18 @@ per bank" regime described above; those sections stay as history.
   `package.json`; npm's `xlsx` stops at 0.18.5, which has two known holes), `officecrypto-tool` 0.0.19, `csv-parse` 5.6.0.
 - **Tests:** made-up files in the real banks' shapes; one file per rule that breaks that rule and no other. The real samples were read locally, counts only, and are not in the repository.
 
+### Dated note (2026-12-27, the code review of Story 7.19)
+
+- **Two numbers, or two signs, that disagree are never settled by order.** Two different payment numbers of one rank, a page end against a reference, a `Cr` against a `Dr`, a printed
+  balance that is none of the file's: the file (or, outside the drive's days, the number) is not used.
+- **What the thread hands back is read on the server's own thread** (architecture §5.3 is met for the libraries, not for our own code). So it is bounded: 5,000 words a page, 200,000 a file,
+  2 million cells, 20 million letters, and 2 seconds; then `limits`, and a person reads the file. Row `7-23` looks at the sandbox again.
+- **A limit before a locked file is open stores nothing** and calls no password wrong; the family is asked to try again.
+- **Node 22.16 or later** (one version everywhere, `.nvmrc`): the memory of the thread can be asked for only since then. On an older one the reader refuses to work.
+- **Files accepted before.** An upload that one of the five old parsers accepted and the matcher had not read yet (`parserVersion` `sbi@1` and the like) is read by today's reader, which decides. If it proves
+  itself it is used. If not, it is recorded as a file that could not be read, like any other: staff see it and may set it aside, and the family can send the file again. ⛔ The old parsers
+  are not kept for it: they proved nothing (`2026-12-26-666`). Nothing is in production, so this can meet only development data.
+
 ## Ratification (2026-08-01)
 
 Ratified by ≥2 trustees (Dhiraj Rahul + Kalpana Bharti) at the 2026-08-01 Trustee Panel session,
@@ -178,6 +190,7 @@ note above.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-27 | Dated note | BigDev (Solo Builder) | What the code review of Story 7.19 changed: disagreement is never settled by order; bounds on our own reading; Node 22.16; files accepted before. |
 | 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | One reader for any bank replaces the five parsers, the allow-list and the golden files. Decisions `2026-12-27-681`, `-682`, `-684`. |
 | 2026-12-26 | Superseded in part | Dhiraj Rahul + Kalpana Bharti (relayed by BigDev) | The five-bank list and the per-bank approval: any bank in India. Decision `2026-12-26-666`. |
 | 2026-12-26 | Dated note | BigDev (Solo Builder) | Real files arrived; the SBI format assumption is wrong; the other four stay un-attested. Decision `2026-12-26-663`. |

@@ -6,9 +6,10 @@ baseline_commit: 89b0e0fbd
 
 Status: ready-for-dev
 
-**DL1 to DL9 are answered** (BigDev, `2026-12-27-681`). **One answer is still needed:** the Panel's, on the family's new words (PQ1, PQ2), before Task 6. Tasks 1 to 5 and 7 do not wait for it.
+**DL1 to DL9 are answered** (BigDev, `2026-12-27-681`). **Two answers are still needed:** BigDev's on **DL10** (found by the validation), before Task 1 writes the line's type; and the Panel's, on the family's new words (PQ1, PQ2), before Task 6. The rest of Tasks 1 to 5 and 7 does not wait.
 
 <!--
+v1.3 (2026-12-27) - VALIDATED by bmad-create-story validate 7.19. The real samples were read again by a second trial script (counts only); F16 to F21 are its findings. No repo code.
 v1.0 (2026-12-27) - CREATED by bmad-create-story 7.19 at 89b0e0fbd (origin/main), worktree .claude/worktrees/7-19-read-a-statement-from-any-bank,
 branch story/7-19-read-a-statement-from-any-bank (made with --no-track: push the first time with an explicit refspec).
 
@@ -58,9 +59,20 @@ is confirmed, the drive becomes Verified, and the password is gone.
 | F10 | The bank the family picks chooses the parser today, and also decides whose warning a later statement clears (`-667` item 2). When the reader no longer needs it, the second use remains | `handlers.ts`; `reconciliation-review-read.ts` `awaitingTranscription` |
 | F11 | The family's own bank names are already stored in clear on the claim, one per account; the IFSC is encrypted | `family-banks-read.ts` |
 | F12 | The upload stores the file BEFORE it reads it. "Refused, never stored" needs the reverse | `handlers.ts` steps 4 and 5 |
-| F13 | Architecture section 5.3 requires that a parser that crashes, hangs or runs out of memory does not take the rest with it, and that each run has limits. A CSV parser needed none of it; an Excel or PDF library fed by strangers does. In a trial, a worker thread contained an endless loop and a memory hog, and the process lived on | `architecture.md` 5.3; measured |
+| F13 | Architecture section 5.3 requires that a parser that crashes, hangs or runs out of memory does not take the rest with it, and that each run has limits. A CSV parser needed none of it; an Excel or PDF library fed by strangers does. In a trial, a worker thread contained an endless loop and a memory hog, and the process lived on (not one made of byte arrays: F18) | `architecture.md` 5.3; measured |
 | F14 | **The SBI and HDFC PDF samples are not the bank's files.** They were re-printed to remove the password ("Foxit PDF Editor Printer"), and their text comes out as nonsense characters. All 12 samples open without a password. So **no real locked file, and no real SBI or HDFC PDF, has been tried** | Measured |
 | F15 | ICICI's PDF has headings on two lines ("Withdrawal" above "Amount (INR)"); a one-line heading search does not find them | Measured |
+
+Found by the validation (2026-12-27):
+
+| # | Fact | Basis |
+|---|---|---|
+| F16 | **"The one reading in which no number is missing" can choose the WRONG reading.** One odd line (F2's) makes the right reading fail, and the wrong one, every number moved by one line, then fits. Simulated on the samples' real lines, cut into statements of 10 to 80 lines: 6 wrong choices in 6,520, all in ICICI's. Asked of the whole file, that rule would also send ICICI's own PDF to staff for its one odd line | Measured |
+| F17 | **What shows the side is a number at the END of a page:** above the first dated line, or below the last. On the four readable PDFs it gave the right side on every page that had one, and never both (Axis: above on 2 of 5 pages; ICICI: below on 29 of 29; Canara: below on 3 of 24; Indian Bank: below on 2 of 3). In the simulation: no wrong choice, about 1 in 10 not decided | Measured |
+| F18 | **A worker's memory limit does not count byte arrays.** With `resourceLimits` at 256 MB, a worker took 700 MB of them and was not stopped; a 598 KB made-up PDF unpacked to 565 MB and was read to the end. When the parent asked `worker.getHeapStatistics()` every 50 ms and ended the worker itself, the same PDF was stopped after 0.5 seconds, at 293 MB | Measured, Node 22.22.2 |
+| F19 | **The month-first check missed half the cases.** A file of 1 to 12 December printed month first reads as 12 January to 12 December: all past, all within 366 days. Of 132 short statements tried (2 to 12 days, each month), 66 passed. The shorter-span rule (AC5 rule 4) let none through | Computed |
+| F20 | **Words such as "refund", "return" or "fee" make today's reader save money in as `reversal` or `charge`, and the matcher takes only `credit`.** A member who writes "fee" in the UPI note would never be confirmed. In HDFC's file 2 deposits with a payment number were typed that way | Measured; `normalize.ts` `deriveEntryType`; `matcher.ts` |
+| F21 | **Nothing built can be started with plain `node` today.** Every `@twt` package's `main` is its TypeScript source (`ERR_MODULE_NOT_FOUND` when tried), and the images copy no `node_modules` (`deferred-work.md`, the `sharp` item: "the first Dokploy deploy"). Apps run under `tsx`, tests under vitest. In both, a `.ts` worker that imports another file does not start; a plain `.mjs` worker does | Run |
 
 ## Panel questions - NOT ANSWERED
 
@@ -71,7 +83,7 @@ Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-1
 ⛔ Until PQ1 is ruled, the family's route keeps taking pictures as today (stored, request raised). ⛔ Until PQ2 is ruled, the family's route neither asks for nor keeps a password: a locked file goes to staff as
 today. Staff refusals (DL3) do not wait. If the ruling arrives before Task 6 starts, none of this shows.
 
-## Build decisions - ANSWERED, all as proposed (BigDev, 2026-12-27, `2026-12-27-681`)
+## Build decisions - DL1 to DL9 ANSWERED, all as proposed (BigDev, 2026-12-27, `2026-12-27-681`); DL10 PROPOSED
 
 | DL | Decision | Why, and the cost |
 |---|---|---|
@@ -84,6 +96,7 @@ today. Staff refusals (DL3) do not wait. If the ruling arrives before Task 6 sta
 | **DL7** Limits | The reading runs in its own thread: 10 seconds, 256 MB, two at a time per process. A file that hits a limit is stored and goes to staff | F13. Cost: not the separate service architecture 5.3 names first ("or equivalent"); the thread shares the server's identity. Recorded in ADR-0033, revisited with `7-23` |
 | **DL8** Reversals | A negative withdrawal counts as money in for the arithmetic, is saved as `reversal`, and never confirms a member | F4 |
 | **DL9** Only paper | The helpline (a) tells the family how to get the file: the bank's app or website, or asking the branch to e-mail it; (b) says any phone may be used to send it; (c) if the family has the file but cannot use the app, staff add it on the Bank statements page, if it is not locked. Staff do **not** type from paper | `-678` item 2 names this cost. Cost: a family whose bank gives only paper has no way through, and its drive stays Closed. The number of such families is not known |
+| **DL10** ⏳ PROPOSED, not answered. Words in the text | Money in that has a payment number is saved as `credit`, whatever words stand beside it. Only a sign (DL8), or money in WITHOUT a payment number, may be `reversal` or `charge` | F20: otherwise a member who paid is not matched because of a word in the note. Cost: a shop's refund to the family is saved as a deposit too. It can confirm only a member who typed that same number, for the same amount |
 
 **Gate (template section 0): the author's.** Any other new sentence for a family is the Panel's: stop.
 
@@ -106,8 +119,10 @@ the system could not find is never used against me."* **Not checked against the 
   More than one sheet with headings and lines: not proved.
 - **Text:** comma, tab, semicolon and pipe are each tried; the one that gives a heading row wins. The 5 MB, 100,000 row and 64 KB cell caps stand.
 - **PDF:** words are placed by position. Each word goes to the column whose heading it lies under; repeated headings and page footers are dropped. Headings may take two lines (F15).
-- **A PDF line's wrapped text may stand above or below its date (F1).** Work out for the WHOLE file which of the two it is: the one reading in which every electronic deposit has its number and no text with a number is left over. If neither or both fit,
-  the file is not proved. ⛔ Never "the nearest line": it can put one member's number on another member's amount.
+- **A PDF line's wrapped text may stand above or below its date (F1).** The WHOLE file has one side, and only this shows it (F16, F17): a payment number, in the text columns, between the headings and a page's FIRST dated line (above),
+  or between a page's LAST dated line and its footer or totals (below). Every page is asked. All that answer must agree. No page answers, or two disagree: not proved (`ambiguous`), when any payment number stands off its dated line.
+  ⛔ A deposit without a number plays no part in choosing the side; DL2's rule is asked afterwards. ⛔ Never "the nearest line": it can put one member's number on another member's amount.
+  Cost: a one-page PDF whose end line has no number goes to staff (about 1 in 10 in the simulation). Only PDFs with text off the dated line are affected.
 
 **AC4 - Finding the columns.** By heading, anywhere in the first 200 rows (real files have 0 to 26 rows above it). Needed: a date, a balance, and either two amount columns or one amount with Dr/Cr.
 - Transaction / txn / tran / posting date before a plain "Date"; "Value Date" only when it is the only one (F5).
@@ -117,7 +132,8 @@ the system could not find is never used against me."* **Not checked against the 
 1. every balance follows from the one before it, in one direction through the whole file. Signs are kept: a negative withdrawal is money in, a negative deposit money out, a `Dr` balance is below zero;
 2. where the file prints an opening or a closing balance, the first and the last line follow from it;
 3. no line below the headings has an amount and was skipped, except a totals line (no date, and its amounts are the columns' sums) and an opening or closing balance;
-4. all dates lie within 366 days, and none is after the Indian day the file was added. This catches a file that prints the month first. The day is passed IN, so that the matcher's later reading gives the same answer;
+4. all dates lie within 366 days, and none is after the Indian day the file was added. The day is passed IN, so that the matcher's later reading gives the same answer: it is the upload event's `occurred_at`, which `StatementUpload` does not carry today.
+   **Month first (F19):** when every date written as text can also be read month first, and that reading spans FEWER days, the file is not proved (`dates`). Excel date cells are exempt: they are read from their value;
 5. DL2's rule, for deposits dated inside the drive's days. The window is `resolveAlertLiveWindow` **with `windowDays: CYCLE_WINDOW_DAYS`**, as the matcher asks it.
 - A file with ONE line has no second balance: only its headings, and rule 2 if it can, are checked (`-663`, unchanged).
 - ⛔ The upload and the matcher call the SAME function with the same inputs.
@@ -125,7 +141,9 @@ the system could not find is never used against me."* **Not checked against the 
 **AC6 - The payment number.** Looked for in the reference column first, then in the narration after the channel word, with line breaks inside a cell taken out.
 - Accepted: 12 digits; 22 letters and digits; and 16 digits that start with `0000`, saved as the last 12 (F6).
 - **16 letters and digits (NEFT):** counts as "a number is there" for DL2, and the line is saved with NO number. Row `7-24` makes it usable; keep the pattern in one constant for it. ⚠ `7-24` must not take HDFC's padded 16 digits for a NEFT number.
-- Two different numbers left after that: not proved. ⛔ A 12-digit number that starts `91` and then 6 to 9 is a mobile number unless it stands in the reference column or right after the channel word.
+- **Order:** a number in the reference column wins. Else the number standing right after the channel word. Else the only number in the text. Two different numbers left after that: that line is saved with NO number. It makes the file not proved
+  (`payment_number`) only when it is a deposit inside the drive's days, as in AC5 rule 5. ⛔ Not for the whole file: ICICI's sample has 10 such lines in 431, nine of them withdrawals. ⛔ A 12-digit number that starts `91` and then 6 to 9 is a mobile number unless it stands in the reference column or right after the channel word.
+- **The line's type (DL10, proposed):** money in with a payment number, or with a 16-character one, is `credit`; the words "fee", "refund", "return" do not change it.
 - `sender_vpa` and `sender_name` as today.
 
 **AC7 - The bank (DL1).** The upload names a bank only if it must.
@@ -147,15 +165,16 @@ the system could not find is never used against me."* **Not checked against the 
 - **The matcher** loads and decrypts the drive's passwords only when a file turns out to be locked. None opens it: a `parse` failure, as today. The key service being down is NOT the file's failure: alarm, record nothing, try at the next run (as an open breaker is treated).
 - Deleted for each pool settled, **in `settleCycleIfReconciled`'s own transaction**. A daily job deletes any whose `last_used_at` is over 180 days old.
 
-**AC10 - The limited thread (DL7).** One runner used by both processes: starts a `worker_threads` Worker, passes the bytes, gets plain data back, ends it at 10 seconds or 256 MB. At most two at once per process; others wait, and waiting counts toward a 30-second cap (then 503, nothing stored).
-- Before opening a ZIP: refuse one whose listed contents exceed 100 MB unpacked, or more than 1,000 entries. PDF: at most 300 pages. PDF.js gets no script evaluation, no fonts from the system, no address to fetch.
+**AC10 - The limited thread (DL7).** One runner used by both processes: starts a `worker_threads` Worker, passes the bytes, gets plain data back, ends it at 10 seconds or 256 MB. ⛔ `resourceLimits` alone does not hold the 256 MB (F18): the parent also asks `worker.getHeapStatistics()` every 50 ms, adds `external_memory` and `used_heap_size`, and ends the worker above 256 MB. At most two at once per process; others wait, and waiting counts toward a 30-second cap (then 503, nothing stored).
+- **The worker is a plain `.mjs` file that imports only the libraries** (F21): bytes in; rows of cells out (for text, one set of rows per separator tried), or placed words for a PDF. Kind, headings, proof and number are our own TypeScript and run outside it, on what comes back. What comes back is bounded too: 100,000 rows, 64 KB a cell.
+- Before opening a ZIP (its listed sizes are the sender's claim; the memory stop is the real guard): refuse one whose listed contents exceed 100 MB unpacked, or more than 1,000 entries. PDF: at most 300 pages. PDF.js gets no script evaluation, no fonts from the system, no address to fetch.
 - A crash, a hang or no memory gives `limits`: the file is stored and goes to staff; the server goes on.
 - ⛔ No reading while `lockPaymentDecisions` is held.
 
 **AC11 - The table.** `statement_file_passwords`, migration written by hand: `password_id`, `pariwar_id`, `pool_id`, `password_ciphertext` (`piiColumn(1, 'statement_password')`), `created_at`, `last_used_at`. RLS on and FORCED. `twt_app`: SELECT, INSERT, DELETE, and
 UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. The field class is declared once in `field-classes.ts`. A policy-regression spec covers the four RLS cases and the column grant.
 
-**AC12 - The family's app (after the Panel).** The picker offers Excel, CSV, text and PDF. ⚠ Phones label files badly: the picker helps, the server decides. The refusal shows the ruled words, a "choose another file" button and the existing call button. The password step: ruled words, one field
+**AC12 - The family's app (after the Panel).** The picker offers Excel, CSV, text and PDF. ⚠ Phones label files badly: the picker helps, the server decides. The refusal shows the ruled words, a "choose another file" button and the existing call button; `other` (a Word file) shows the same words, because a new sentence would be the Panel's. The password step: ruled words, one field
 (hidden, can be shown), wrong-password line; announced to a screen reader; focus goes to the field. `parse-failure` and its words stay as they are for a real bank file. The five-bank buttons go.
 
 **AC13 - The staff page.** Takes the same files; `.csv`-only check and wording go; the bank choice follows AC7 and is not shown when there is one bank. Own staff words for: not a statement file, locked, not proved ("It now waits to be read by hand"). BigDev approves them. `bankNames` stays only to show old codes, there and on the review page.
@@ -171,7 +190,8 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
 - another Pariwar's or another drive's kept password is never tried;
 - a drive that settles while a locked file is on its way: 404, no file, no password left;
 - a search of every log line, audit row and event of the run for the password finds nothing.
-- Mutations, each must go **red**: DL2's rule removed; the sign dropped; "Value Date" preferred; wrapped text put on the nearest line; the store moved before the refusal; the delete removed from settling; the matcher not given passwords; the month-first check removed.
+- Mutations, each must go **red**: DL2's rule removed; the sign dropped; "Value Date" preferred; wrapped text put on the nearest line; the store moved before the refusal; the delete removed from settling; the matcher not given passwords; the month-first check removed (use a file of 1 to 12 December: an early-January one is caught by the "not after today" half); the side of a PDF's text chosen by missing numbers (F16's case);
+  the parent's memory stop removed (a small PDF that unpacks to 600 MB); DL10's rule removed, if agreed.
 
 **AC16 - Records.** ADR-0033: addendum (reading by headings, the libraries, the thread, 50 golden files per bank replaced). ADR-0032: `bank_code` is a name. ADR-0034: the password's life. ADR-0035: the second proof. Row 81 (h) gets its MET line **at landing**. Story 7.17 is validated again after this lands.
 
@@ -184,8 +204,10 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
   - [ ] 0.4 BigDev can get them (2026-12-27); not received yet: the ORIGINAL locked SBI and HDFC files, Excel and PDF, with their passwords typed by BigDev on this machine, never in chat (F14). Without them: go on, and record "locked files: made-up only".
   - [ ] 0.5 Check both Policy meaning sentences against the Niyamavali; record the result either way.
   - [ ] 0.6 Baseline: run the specs under "Tests that will feel this" before the first change.
-- [ ] **Task 1 - The reader, pure** (AC1 to AC6): kind, rows, headings, proof, number. Fixtures first. Then run it on the real samples (counts only) and record the numbers beside F1 to F3.
-- [ ] **Task 2 - The limited thread** (AC10), in both processes and in the BUILT output (`node dist/...`), not only under vitest or tsx.
+  - [ ] 0.7 BigDev's answer on DL10. Until then the line's type stays as `deriveEntryType` gives it.
+- [ ] **Task 1 - The reader, pure** (AC1 to AC6): kind, rows, headings, proof, number. Fixtures first. Then run it on the real samples (counts only) and record the numbers beside F1 to F3 and F17.
+- [ ] **Task 2 - The limited thread** (AC10), started from both apps under `tsx` (how they run today) and under vitest. ⛔ Do not claim the built output: `node dist/...` starts for no app yet (F21). Make the build copy the `.mjs` into `dist` beside its caller, and add one line to that
+  `deferred-work.md` item: the images must also carry this worker, PDF.js, SheetJS and `officecrypto-tool`.
 - [ ] **Task 3 - Table, encryption, deletion** (AC9, AC11): migration, schema, policy, write / read / delete, the settle step, the daily job.
 - [ ] **Task 4 - The upload and the matcher** (AC5, AC7 to AC9): both call the one reader. Contracts, events, domain, api-client.
 - [ ] **Task 5 - The staff page** (AC13) and staff refusals.
@@ -206,7 +228,7 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
 5. **`parsed` is decided at upload.** If the matcher's later reading disagrees, that is a `parse` failure and the file can be set aside after two days. Same inputs (AC5 rule 4) keep that rare.
 6. **`request.file()`** gives only the form fields before the file. `limits.fields` is 8 and allows it. React Native keeps the order of `append`.
 7. **The scope transaction is open while the file is read**, holding a database connection for up to 30 seconds. The API's pool must stand two at once; do the reading before any lock.
-8. **`apps/jobs` runs `node apps/jobs/dist/src/boot.js`, the API `node apps/api/dist/index.js`**: the worker's file must exist there and be found from there. `tsc` copies no non-code file; PDF.js needs its own worker module path in Node.
+8. **The images' start commands (`node apps/jobs/dist/src/boot.js`, `node apps/api/dist/index.js`) do not work yet** (F21); that is older than this story and not its job. `tsc` copies no `.mjs`; PDF.js needs its own worker module path in Node.
 9. **`pdfjs-dist`** wants Node 22.13 or later (the images use `node:22-alpine`) and has `@napi-rs/canvas` as an optional part. Text came out without it. Import the `legacy` build.
 10. **`contracts` cannot import `domain`**: the bank enum's lockstep test goes with the enum.
 11. **`microcopy` scans admin code, comments and test ids:** "receipt", "report" and "invoice" fail. Family copy passes the tone and language gates: no "error", "invalid", "failed".
@@ -222,7 +244,7 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
 | `packages/bank-parsers/src/` | Five parsers by position; `readStatement` proves headings and balance | AC1 to AC6, AC10; the only exported reader | Pure reading; `RejectedRow` reasons; the caps |
 | `packages/bank-parsers/bihar/`, `bank-allowlist.yaml` | The five banks | Removed (AC14) | - |
 | `packages/domain/src/bank-statement/schema.ts` | `BankCode` of five; amounts lose their sign | The bank is a name; a signed amount helper beside `parseInrToPaise` | Integer paise; the id's namespace; `amount` never below zero |
-| `packages/domain/src/reconciliation/{events,matcher-reads,statement-drives-read,reconciliation-review-read,entries}.ts` | `BankCode` in events; same-bank rule | Names (AC7) | Old stored events parse; `-667` item 2 |
+| `packages/domain/src/reconciliation/{events,matcher-reads,statement-drives-read,reconciliation-review-read,entries}.ts` | `BankCode` in events; same-bank rule | Names (AC7); `StatementUpload` gains the upload's instant (AC5 rule 4) | Old stored events parse; `-667` item 2 |
 | `packages/domain/src/alert/settle.ts` | Settles ready pools | Deletes their passwords (AC9) | The lock first; one transaction |
 | `packages/domain/src/schema/statement_file_passwords.ts`, policy, migration `0261`, `encryption/field-classes.ts` | new | AC11 | - |
 | `packages/domain/src/nominee-console/read.ts`, its contract and handler | Pool, takeover | `banks` (AC7) | Self-suppressing answer |
@@ -288,6 +310,7 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 ### Completion Notes List
 
 - 2026-12-27: created by `bmad-create-story 7.19`; ultimate context engine analysis completed, comprehensive developer guide created. No repo code; no repo test was run. The samples were read by a trial script outside the repo, counts only.
+- 2026-12-27: validated by `bmad-create-story validate 7.19` (v1.3). Read against the code at `89b0e0fbd`; the samples read again, counts only; the libraries and the worker tried in a scratch folder. No repo code; no repo test was run.
 
 ### File List
 
@@ -298,3 +321,4 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 | 2026-12-27 | 1.0 | Created. DL1 to DL9 proposed; the Panel note (PQ1, PQ2) written, not sent |
 | 2026-12-27 | 1.1 | DL1 to DL9 answered, all as proposed (`2026-12-27-681`). No acceptance criterion changed |
 | 2026-12-27 | 1.2 | The Panel note is sent; PQ1 and PQ2 not ruled yet |
+| 2026-12-27 | 1.3 | Validated. Changed: how a PDF's wrapped text finds its line (AC3); the month-first check (AC5 rule 4); which number is taken, and that two numbers on one line no longer refuse the whole file (AC6); the memory limit, and a plain `.mjs` worker (AC10); Task 2 no longer asks for a check of the built output, which cannot start. F16 to F21, DL10 (proposed), Task 0.7 and three mutations added. DL1 to DL9 unchanged |

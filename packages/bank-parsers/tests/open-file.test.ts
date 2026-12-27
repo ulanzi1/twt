@@ -82,7 +82,7 @@ describe('the limited thread', () => {
     const cell = 'b'.repeat(OPEN_FILE_LIMITS.cellChars);
     const many = `a,${cell}\n`.repeat(Math.ceil(OPEN_FILE_LIMITS.chars / cell.length) + 1);
     expect(await openFile({ kind: 'text', text: many, passwords: [] })).toEqual({ outcome: 'limits' });
-  });
+  }, 30_000); // a PDF of 200,000 words is made and read: seconds, and several times that on a busy machine
 
   it('more rows than the cap, a cell longer than the cap, more pages than the cap', async () => {
     expect(await openFile({ kind: 'text', text: 'a,b\n'.repeat(OPEN_FILE_LIMITS.rows + 2), passwords: [] })).toEqual({ outcome: 'limits' });

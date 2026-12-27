@@ -4,7 +4,7 @@ baseline_commit: 89b0e0fbd
 
 # Story 7.19: Read a statement from any bank `[CORRECTIVE]`
 
-Status: review
+Status: in-progress
 
 **Every question is answered:** DL1 to DL10 (BigDev, `2026-12-27-681` and `-682`); PQ1 and PQ2, both A (the Panel, `2026-12-27-683`). No task waits for an answer.
 
@@ -123,6 +123,7 @@ the system could not find is never used against me."* **Not checked against the 
   or between a page's LAST dated line and its footer or totals (below). Every page is asked. All that answer must agree. No page answers, or two disagree: not proved (`ambiguous`), when any payment number stands off its dated line.
   ⛔ A deposit without a number plays no part in choosing the side; DL2's rule is asked afterwards. ⛔ Never "the nearest line": it can put one member's number on another member's amount.
   Cost: a one-page PDF whose end line has no number goes to staff (about 1 in 10 in the simulation). Only PDFs with text off the dated line are affected.
+- **Amended 2026-12-27 (`2026-12-27-686` item 1).** A side is accepted only when each wrapped number also sits clearly nearer the payment it is given to; a footer number or a page break never chooses the side by itself. ⛔ Nearness only REFUSES: it never assigns a text to a payment.
 
 **AC4 - Finding the columns.** By heading, anywhere in the first 200 rows (real files have 0 to 26 rows above it). Needed: a date, a balance, and either two amount columns or one amount with Dr/Cr.
 - Transaction / txn / tran / posting date before a plain "Date"; "Value Date" only when it is the only one (F5).
@@ -143,6 +144,7 @@ the system could not find is never used against me."* **Not checked against the 
 - **16 letters and digits (NEFT):** counts as "a number is there" for DL2, and the line is saved with NO number. Row `7-24` makes it usable; keep the pattern in one constant for it. ⚠ `7-24` must not take HDFC's padded 16 digits for a NEFT number.
 - **Order:** a number in the reference column wins. Else the number standing right after the channel word. Else the only number in the text. Two different numbers left after that: that line is saved with NO number. It makes the file not proved
   (`payment_number`) only when it is a deposit inside the drive's days, as in AC5 rule 5. ⛔ Not for the whole file: ICICI's sample has 10 such lines in 431, nine of them withdrawals. ⛔ A 12-digit number that starts `91` and then 6 to 9 is a mobile number unless it stands in the reference column or right after the channel word.
+- **Amended 2026-12-27 (`2026-12-27-686` item 3).** A number in the reference column and a DIFFERENT one right after the channel word leave the line with no number; AC5 rule 5 then applies.
 - **The line's type (DL10):** money in with a payment number, or with a 16-character one, is `credit`; the words "fee", "refund", "return" do not change it.
 - `sender_vpa` and `sender_name` as today.
 
@@ -252,6 +254,48 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
 **Triage.** 22 patches, three pre-existing deferrals and four dismissals. The two-decimal PDF recognition threshold and DL10's treatment of words were explicitly approved. Plain text is an accepted kind under AC1. The handoff of unproved locked files is already tracked for 7.17. Story 7.25 remains the recorded launch dependency for app entry and handover step-up.
 
 **Review verification.** All 159 reader tests passed serially on Node 22.22.2. The first run on Node 26.6.0 passed 158 and timed out in the memory-limit test. On fresh PostgreSQL 16, all 39 API, 28 domain and one jobs integration tests passed with the test login. A separate production-shaped jobs login had none of the required password table privileges. All 55 targeted mobile, 37 admin and three copy tests passed. The full CI suite and a new device walkthrough were outside this review run.
+
+### Review Findings (second pass)
+
+2026-12-27 - Second three-layer review, of the whole branch `89b0e0fbd...660f0522e`, in three parts (reader; server and database; app and staff page), nine reviewers, none failed. No finding is a Trustee Panel question. Made-up data only; no test suite, build, database or device was run.
+
+- [ ] [Review][Patch] **High - A PDF's side is chosen from one end sign, and a wrong sign gives each member another's number.** A footer number under the last line, or a text split over a page break, is the only "below" sign; the file reads as `read` with every number moved by one payment (reproduced). AC3 as written allows it. [`packages/bank-parsers/src/pdf-rows.ts:359`] **BigDev, 2026-12-27: A** - keep reading such PDFs, but accept a side only when each wrapped number also sits clearly nearer the payment it is given to; nearness only refuses, it never assigns. A footer number or a page break must not choose the side alone. Re-run the real samples, counts only. AC3 is amended with it.
+- [ ] [Review][Patch] **Medium - The upload holds a database connection while it waits for a reader thread and reads.** 2 threads, up to about 30 s, a pool of 10: about ten slow uploads stall every other API request. [`apps/api/src/modules/reconciliation/routes.ts:125`] **BigDev, 2026-12-27: A** - read the file outside the database transaction; rework the upload handler and its race tests.
+- [ ] [Review][Patch] **Low - A reference column wins over a different number beside the channel word.** As AC6 says; a bank whose "Txn ID" column holds 12 digits would have every number wrong. [`packages/bank-parsers/src/payment-number.ts:103`] **BigDev, 2026-12-27: A** - two different numbers give the line none, so a deposit inside the drive's days sends the file to staff. AC6 is amended with it.
+- [ ] [Review][Patch] **Low - The helpline runbook names no channel on which a family's statement reaches staff, and no deletion of the helpline's copy.** [`docs/runbooks/helpline-bank-statement-files.md:25`] **BigDev, 2026-12-27: A** - a family's statement reaches the helpline only at an official Trust address, never a personal phone; the copy is deleted once it is added. That address does not exist yet: record it as a go-live need.
+
+- [ ] [Review][Patch] **High - A number broken over two lines is invisible to the side check, and with no side chosen the text BELOW is still attached.** Every number moves to the payment before it (reproduced). Without a broken number, names, addresses and type words still come from the next payment. [`packages/bank-parsers/src/pdf-rows.ts:310`, `:373`, `:402`, `:419`]
+- [ ] [Review][Patch] **High - Payments above the first recognised headings are dropped unchecked.** Page 1 unrecognised, page 2 recognised: read with 4 of 8 (reproduced). The first review's "repeated heading" fix covers later pages only. A dated row above a CSV or Excel heading is dropped the same way. [`packages/bank-parsers/src/pdf-rows.ts:239`]
+- [ ] [Review][Patch] **High - A PDF whose dates are written `01/Dec/2026`, `01.Dec.2026` or `01Dec2026` is refused as a scan.** Nothing stored, no request to staff; the same dates read in CSV. `endOfPageHead` also misses dates written with spaces. [`packages/bank-parsers/src/pdf-rows.ts:28`, `:199`]
+- [ ] [Review][Patch] **Medium - A second sheet or HTML table with payments but no headings is ignored, and the file reads.** (reproduced) [`packages/bank-parsers/src/read-file.ts:97`]
+- [ ] [Review][Patch] **Medium - Any unexpected reader error counts as "not tried".** The matcher retries for ever and never records a failure, so staff cannot set the file aside and the drive cannot settle. The upload answers 503 for ever, logged as a password problem. One password row that cannot be decrypted does this to every locked file of its drive. [`apps/jobs/src/matcher/matcher-worker.ts:310`, `apps/api/src/modules/reconciliation/handlers.ts:412`, `packages/domain/src/reconciliation/statement-passwords.ts:67`]
+- [ ] [Review][Patch] **Medium - The matcher records `not_opened` as the file's failure.** Two loaded days let staff set aside a good locked file, which cannot be undone. [`apps/jobs/src/matcher/matcher-worker.ts:329`]
+- [ ] [Review][Patch] **Medium - A 16-character id discards the UPI number on the same line, and the file still passes.** The member appears not to have paid. [`packages/bank-parsers/src/payment-number.ts:49`, `:103`]
+- [ ] [Review][Patch] **Medium - The password screen has no bank question.** If the claim's banks change while a locked file waits, every retry fails; a first `bank_required` also says "try again" rather than showing the way. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:174`, `:252`]
+- [ ] [Review][Patch] **Medium - "Choose a file to share" on the refusal screen opens no file window.** It only removes the explanation and shows the same button. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:299`]
+- [ ] [Review][Patch] **Medium - A screen reader is not told that the password is kept (family 13(d)).** Only the title is announced before focus goes to the field. The "file gone" and "which bank" recoveries are silent too. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:105`]
+- [ ] [Review][Patch] **Low - A payer's mobile right after the channel word beats the real number beside it.** [`packages/bank-parsers/src/payment-number.ts:65`]
+- [ ] [Review][Patch] **Low - A balance chain that runs against the dates is accepted**, so swapped amount columns would go unnoticed. [`packages/bank-parsers/src/prove.ts:199`]
+- [ ] [Review][Patch] **Low - A dated row whose amount slipped out of its columns is set aside and the file reads (AC5 rule 3).** [`packages/bank-parsers/src/prove.ts:270`]
+- [ ] [Review][Patch] **Low - The 2-second bound has two holes:** opening x closing balances are compared pair by pair, and `rowsWithoutHeadings` gets no `inTime`. [`packages/bank-parsers/src/prove.ts:192`, `packages/bank-parsers/src/pdf-rows.ts:258`]
+- [ ] [Review][Patch] **Low - A PDF without headings can drop a last payment alone on the last page when its amount has no decimals (`-684` (b)).** [`packages/bank-parsers/src/pdf-without-headings.ts:114`]
+- [ ] [Review][Patch] **Low - An app or admin page from before 7.19 reads a successful upload as a failure**, so the file is sent again. The first review's "rollout" fix does not cover the upload answer. No such build is in the field. [`apps/api/src/modules/reconciliation/handlers.ts:123`]
+- [ ] [Review][Patch] **Low - A corrected bank name leaves the trustee's "awaiting transcription" warning on.** [`packages/domain/src/reconciliation/reconciliation-review-read.ts:1065`]
+- [ ] [Review][Patch] **Low - When writing the held file back fails, the app keeps the missing original**, so the password screen can never send, and a partial copy stays on the phone. [`apps/mobile/lib/held-file.ts:30`]
+- [ ] [Review][Patch] **Low - After a wrong password the masked text stays in the field**, so typing again appends to it. Not checked on a device. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:168`]
+- [ ] [Review][Patch] **Low - The staff list shows "unknown" as a bank name.** [`apps/admin/src/modules/bank-statements/StatementDrivesList.tsx:427`]
+- [ ] [Review][Patch] **Low - The phone's file window leaves out `.tsv`, `application/csv` and `text/x-csv`.** [`apps/mobile/components/nominee-console/upload-view.ts:122`]
+- [ ] [Review][Patch] **Low - Two runbooks are wrong:** staff CAN add a locked file when the drive's kept password opens it (DL4); the reconciliation runbook still describes the five-bank parsers. [`docs/runbooks/helpline-bank-statement-files.md:26`, `docs/runbooks/reconciliation-manual-intervention.md:13`]
+- [ ] [Review][Patch] **Low - The test of the ruled words reads `.decision-log.md`, and a text-only push does not run it.** [`scripts/ci-text-only.sh`, `packages/i18n/tests/statement-refusal-copy.test.ts:11`]
+- [ ] [Review][Patch] **Low - Comments that are not true:** the jobs side writes no key-audit line for a password decryption; contracts still calls `BankCodeSchema` kept in step with a removed domain type; Row 26's trigger is missing beside the grants in 0261 and in the sweep test. [`packages/domain/src/reconciliation/statement-passwords.ts`, `packages/contracts/src/index.ts:185`, `packages/domain/migrations/0261_statement-file-passwords.sql`]
+- [ ] [Review][Patch] **Low - Test gaps:** the two-column Cr/Dr contradiction; the 1,000-entry ZIP cap; the word and letter caps; another drive of the SAME Pariwar at the matcher (AC15 - today's test uses two Pariwars); nothing pins `?with=banks` or `bank_name` on the client; the "file cannot be opened" check passes no password. [`packages/bank-parsers/tests/`, `apps/api/tests/integration/reconciliation/statement-end-to-end.spec.ts:265`]
+
+- [x] [Review][Defer] **The handover step-up lasts 5 minutes, less than finding a bank's password can take.** Extends 7.19-D2 (row 7-25). [`apps/api/src/config.ts:428`] - deferred, pre-existing.
+- [x] [Review][Defer] **The picker's copy of the statement stays in the app's cache.** [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:189`] - deferred, pre-existing.
+- [x] [Review][Defer] **A multipart upload has no timeout on Android.** [`packages/api-client/src/index.ts`] - deferred, pre-existing.
+- [x] [Review][Defer] **"Resume failed" says the family can start again and offers only the helpline.** [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:463`] - deferred, pre-existing.
+
+**Triage.** 4 decisions (all answered A by BigDev the same day, now patches), 25 more patches - 29 patches in all, 4 pre-existing deferrals, 8 dismissed: no payment line read before the printed balances are asked (the upload sends it to staff); a one-line file without a balance (AC5 allows it); a form feed or Ctrl-Z refused (AC1 says so); Excel's default password (not verified); a second file part called "too large" (no client sends one); the orphaned blob (already deferred above); an older app with two banks (no such build is in the field); the wording when the picked file is gone (a new sentence would be the Panel's).
 
 ## Dev Notes
 
@@ -602,3 +646,4 @@ the second send could never work; the keyboard covered the field and the "wrong 
 | 2026-12-27 | 2.0 | Built (Tasks 0 to 10). One reader for any bank; the password's table (0261); staff page, family's app, helpline page; the five parsers removed. Two gaps in the family's app recorded (`7.19-D1`, `-D2`). Status: review |
 | 2026-12-27 | 2.1 | BigDev approved the staff wording, "Show" / "Hide" and the "passbook" exception. No code changed |
 | 2026-12-27 | 2.2 | Addressed code review findings - 22 items resolved. One Node version everywhere (22.22.2); migration 0261 also grants the jobs role. No acceptance criterion changed |
+| 2026-12-27 | 2.3 | Second code review (whole branch, three parts): 29 patches, four of them BigDev's answers (`2026-12-27-686`). AC3 and AC6 amended. Status: in-progress |

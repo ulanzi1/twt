@@ -17940,3 +17940,10 @@ Added the same day by the three review rounds over the patches themselves. All l
 - **Fallback append failure can orphan the stored statement.** The existing upload writes the blob before its database events and leaves the fallback append outside compensation. A failed append rolls back the metadata but leaves the blob for storage expiry. Revisit the compensation boundary when the staff transcription path is built in 7.17. [`apps/api/src/modules/reconciliation/handlers.ts:379`]
 - **Upload success audit can survive a rolled-back upload.** The existing auth audit sink writes on a separate service connection before the upload transaction commits. Revisit when the upload write is moved to the repository's commit-aware audit pattern. The reason codes themselves are in the row since 7.19's review fixes (`resource_locator`); only this order is deferred. [`apps/api/src/audit/audit-log-sink.ts:133`]
 - **The existing upload progressbar announces no value.** The nominee console has an accessible progressbar with a label and no progress value. Use an announced indeterminate status when revisiting the upload surface in 7.25. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:375`]
+
+## Deferred from: code review of 7-19-read-a-statement-from-any-bank.md, second pass (2026-12-27)
+
+- **The handover step-up lasts 5 minutes.** A family asked for a file's password may take longer to find it. Extends 7.19-D2: row `7-25` must step up without remounting the upload, or the held file and the typed password are lost.
+- **The picker's copy of the statement stays in the app's cache.** `copyToCacheDirectory` leaves it after success, refusal or a different file; the app never deletes it. Older than 7.19.
+- **A multipart upload has no timeout on Android.** `callMultipart` passes no abort signal, so a stalled connection can spin without end.
+- **"Resume failed" offers only the helpline.** Its words say the family can start again, and a corrupt draft is never cleared there.

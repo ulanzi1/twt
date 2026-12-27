@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { bindScopedDb } from '../../../src/db.js';
 import { createFakeKmsProvider } from '../../../src/encryption/index.js';
-import { poolId as toPoolId } from '../../../src/ids/index.js';
+import { poolId as toPoolId, statementPasswordId as toPasswordId } from '../../../src/ids/index.js';
 import {
   deleteStatementPasswords,
   deleteUnusedStatementPasswords,
@@ -100,10 +100,10 @@ describe.skipIf(!hasDatabase)('0261 — statement_file_passwords', () => {
     await client.query(`SET LOCAL ROLE ${role}`);
     const db = bindScopedDb(client);
     expect(await attempt('SELECT 1 FROM statement_file_passwords WHERE password_id = $1', [id])).toBe(1);
-    expect(await markStatementPasswordUsed(db, { pariwarId: PARIWAR_A, passwordId: id, at: new Date() })).toBe(true);
+    expect(await markStatementPasswordUsed(db, { pariwarId: PARIWAR_A, passwordId: toPasswordId(id), at: new Date() })).toBe(true);
     expect(await attempt(INSERT, [PARIWAR_A, poolId, 'x', new Date(), new Date()])).toBe('42501');
     // RLS does not hold this login: each function names the Pariwar itself.
-    expect(await markStatementPasswordUsed(db, { pariwarId: PARIWAR_A, passwordId: other.id, at: new Date() })).toBe(false);
+    expect(await markStatementPasswordUsed(db, { pariwarId: PARIWAR_A, passwordId: toPasswordId(other.id), at: new Date() })).toBe(false);
     expect(await deleteStatementPasswords(db, { pariwarId: PARIWAR_A, poolIds: [toPoolId(poolId), toPoolId(other.poolId)] })).toBe(1);
     expect(await attempt('SELECT 1 FROM statement_file_passwords WHERE password_id = $1', [other.id])).toBe(1);
   });

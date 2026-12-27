@@ -8,12 +8,12 @@ import { index, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 import { piiColumn } from '../encryption/column.js';
 import { STATEMENT_PASSWORD_FIELD_CLASS } from '../encryption/field-classes.js';
-import type { PariwarId, PoolId } from '../ids/index.js';
+import type { PariwarId, PoolId, StatementPasswordId } from '../ids/index.js';
 
 export const statementFilePasswords = pgTable(
   'statement_file_passwords',
   {
-    passwordId: uuid('password_id').primaryKey().defaultRandom(),
+    passwordId: uuid('password_id').primaryKey().defaultRandom().$type<StatementPasswordId>(),
     pariwarId: uuid('pariwar_id').notNull().$type<PariwarId>(),
     /** The drive. ⛔ FK, as on `bank_statement_entries`. */
     poolId: uuid('pool_id').notNull().$type<PoolId>(),

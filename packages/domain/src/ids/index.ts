@@ -106,6 +106,9 @@ export const memberId = uuidBrand('MemberId');
 export const claimId = uuidBrand('ClaimId');
 /** Smart constructor: validates UUID shape, returns a branded `PoolId`. */
 export const poolId = uuidBrand('PoolId');
+/** Story 7.19 — a kept password of a locked statement file (its row; ⛔ on the wire). */
+export type StatementPasswordId = Brand<'StatementPasswordId'>;
+export const statementPasswordId = uuidBrand('StatementPasswordId');
 /** Smart constructor: validates UUID shape, returns a branded `AlertId`. */
 export const alertId = uuidBrand('AlertId');
 /** Smart constructor: validates UUID shape, returns a branded `ContributionId`. */

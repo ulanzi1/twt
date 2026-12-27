@@ -14,7 +14,7 @@ import type pg from 'pg';
 import type { Db } from '../db.js';
 import { decryptTier1, encryptTier1, parseEnvelope, serializeEnvelope } from '../encryption/envelope.js';
 import { STATEMENT_PASSWORD_FIELD_CLASS, type FieldCryptoDeps } from '../encryption/field-classes.js';
-import type { PariwarId, PoolId } from '../ids/index.js';
+import type { PariwarId, PoolId, StatementPasswordId } from '../ids/index.js';
 import { statementFilePasswords } from '../schema/statement_file_passwords.js';
 
 type Crypto = Pick<FieldCryptoDeps, 'kms' | 'kekRef'>;
@@ -23,7 +23,7 @@ type Crypto = Pick<FieldCryptoDeps, 'kms' | 'kekRef'>;
 export const STATEMENT_PASSWORD_UNUSED_DAYS = 180;
 
 export interface StatementPassword {
-  readonly passwordId: string;
+  readonly passwordId: StatementPasswordId;
   readonly password: string;
   /** As it is stored: it can be stored again without asking the key service. */
   readonly sealed: string;
@@ -31,7 +31,7 @@ export interface StatementPassword {
 
 /** The password that opened a file, ready to be filed with it. `passwordId`: the drive's own row of it, or `null` when it has none. */
 export interface OpeningPassword {
-  readonly passwordId: string | null;
+  readonly passwordId: StatementPasswordId | null;
   readonly sealed: string;
 }
 
@@ -56,7 +56,7 @@ export async function readStatementPasswords(
   crypto: Crypto,
   {
     pariwarId, poolId, except = [], onUnreached,
-  }: { readonly pariwarId: PariwarId; readonly poolId: PoolId; readonly except?: readonly string[]; readonly onUnreached?: () => void },
+  }: { readonly pariwarId: PariwarId; readonly poolId: PoolId; readonly except?: readonly StatementPasswordId[]; readonly onUnreached?: () => void },
 ): Promise<readonly StatementPassword[]> {
   const rows = await db
     .select({ passwordId: statementFilePasswords.passwordId, ciphertext: statementFilePasswords.passwordCiphertext })
@@ -121,7 +121,7 @@ export async function fileStatementPassword(
 /** It opened a file again: its 180 days start anew. `false`: it is not there any more. */
 export async function markStatementPasswordUsed(
   db: Db,
-  { pariwarId, passwordId, at }: { readonly pariwarId: PariwarId; readonly passwordId: string; readonly at: Date },
+  { pariwarId, passwordId, at }: { readonly pariwarId: PariwarId; readonly passwordId: StatementPasswordId; readonly at: Date },
 ): Promise<boolean> {
   const used = await db
     .update(statementFilePasswords)

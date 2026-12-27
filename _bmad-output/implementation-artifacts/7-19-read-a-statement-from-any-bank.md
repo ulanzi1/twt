@@ -6,7 +6,7 @@ baseline_commit: 89b0e0fbd
 
 Status: ready-for-dev
 
-**DL1 to DL9 are answered** (BigDev, `2026-12-27-681`). **Two answers are still needed:** BigDev's on **DL10** (found by the validation), before Task 1 writes the line's type; and the Panel's, on the family's new words (PQ1, PQ2), before Task 6. The rest of Tasks 1 to 5 and 7 does not wait.
+**DL1 to DL10 are answered** (BigDev, `2026-12-27-681` and `-682`). **One answer is still needed:** the Panel's, on the family's new words (PQ1, PQ2), before Task 6. Tasks 1 to 5 and 7 do not wait for it.
 
 <!--
 v1.3 (2026-12-27) - VALIDATED by bmad-create-story validate 7.19. The real samples were read again by a second trial script (counts only); F16 to F21 are its findings. No repo code.
@@ -14,7 +14,7 @@ v1.0 (2026-12-27) - CREATED by bmad-create-story 7.19 at 89b0e0fbd (origin/main)
 branch story/7-19-read-a-statement-from-any-bank (made with --no-track: push the first time with an explicit refspec).
 
 NUMBERS, seen 2026-12-27 over main and the local story branches. Re-take each one immediately before writing it:
-  decision id: -681 TAKEN by this story (6.16a's branch holds -680) | migration: next free 0261 | ledger letter: 27ac taken here
+  decision id: -681 and -682 TAKEN by this story (6.16a's branch holds -680) | migration: next free 0261 | ledger letter: 27ac taken here
   roster row: no new row (Row 81 (h) gets dated lines) | permission key: NONE | feature flag: NONE | ADR: NONE new (0032, 0033, 0034 and 0035 get addenda)
 Code pointers were read at 76809af8a / 89b0e0fbd and will drift: re-read the FUNCTION they name.
 "Measured" = run in a scratch folder on BigDev's real samples, counts and masked shapes only. It was a trial script, not the reader. No repo code was written or run.
@@ -83,7 +83,7 @@ Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-1
 ⛔ Until PQ1 is ruled, the family's route keeps taking pictures as today (stored, request raised). ⛔ Until PQ2 is ruled, the family's route neither asks for nor keeps a password: a locked file goes to staff as
 today. Staff refusals (DL3) do not wait. If the ruling arrives before Task 6 starts, none of this shows.
 
-## Build decisions - DL1 to DL9 ANSWERED, all as proposed (BigDev, 2026-12-27, `2026-12-27-681`); DL10 PROPOSED
+## Build decisions - ANSWERED, all as proposed (BigDev, 2026-12-27: DL1 to DL9 `2026-12-27-681`, DL10 `2026-12-27-682`)
 
 | DL | Decision | Why, and the cost |
 |---|---|---|
@@ -96,13 +96,13 @@ today. Staff refusals (DL3) do not wait. If the ruling arrives before Task 6 sta
 | **DL7** Limits | The reading runs in its own thread: 10 seconds, 256 MB, two at a time per process. A file that hits a limit is stored and goes to staff | F13. Cost: not the separate service architecture 5.3 names first ("or equivalent"); the thread shares the server's identity. Recorded in ADR-0033, revisited with `7-23` |
 | **DL8** Reversals | A negative withdrawal counts as money in for the arithmetic, is saved as `reversal`, and never confirms a member | F4 |
 | **DL9** Only paper | The helpline (a) tells the family how to get the file: the bank's app or website, or asking the branch to e-mail it; (b) says any phone may be used to send it; (c) if the family has the file but cannot use the app, staff add it on the Bank statements page, if it is not locked. Staff do **not** type from paper | `-678` item 2 names this cost. Cost: a family whose bank gives only paper has no way through, and its drive stays Closed. The number of such families is not known |
-| **DL10** ⏳ PROPOSED, not answered. Words in the text | Money in that has a payment number is saved as `credit`, whatever words stand beside it. Only a sign (DL8), or money in WITHOUT a payment number, may be `reversal` or `charge` | F20: otherwise a member who paid is not matched because of a word in the note. Cost: a shop's refund to the family is saved as a deposit too. It can confirm only a member who typed that same number, for the same amount |
+| **DL10** Words in the text | Money in that has a payment number is saved as `credit`, whatever words stand beside it. Only a sign (DL8), or money in WITHOUT a payment number, may be `reversal` or `charge` | F20: otherwise a member who paid is not matched because of a word in the note. Cost: a shop's refund to the family is saved as a deposit too. It can confirm only a member who typed that same number, for the same amount |
 
 **Gate (template section 0): the author's.** Any other new sentence for a family is the Panel's: stop.
 
 ## Policy meaning (AI-10-1)
 
-No predicate on a member's benefit is added. Two conditions on a FILE change. For the family: *"I must send the file my bank gives me; a photo is not taken."* For a member who paid: *"A statement whose payment numbers
+No condition on a member's benefit is added. DL10 changes which bank lines can confirm a member, in the member's favour: *"My payment is counted even if I wrote a word such as 'fee' beside it."* Two conditions on a FILE change. For the family: *"I must send the file my bank gives me; a photo is not taken."* For a member who paid: *"A statement whose payment numbers
 the system could not find is never used against me."* **Not checked against the Niyamavali** (Task 0.5; `-678` asks it of this story).
 
 ## Acceptance Criteria
@@ -143,7 +143,7 @@ the system could not find is never used against me."* **Not checked against the 
 - **16 letters and digits (NEFT):** counts as "a number is there" for DL2, and the line is saved with NO number. Row `7-24` makes it usable; keep the pattern in one constant for it. ⚠ `7-24` must not take HDFC's padded 16 digits for a NEFT number.
 - **Order:** a number in the reference column wins. Else the number standing right after the channel word. Else the only number in the text. Two different numbers left after that: that line is saved with NO number. It makes the file not proved
   (`payment_number`) only when it is a deposit inside the drive's days, as in AC5 rule 5. ⛔ Not for the whole file: ICICI's sample has 10 such lines in 431, nine of them withdrawals. ⛔ A 12-digit number that starts `91` and then 6 to 9 is a mobile number unless it stands in the reference column or right after the channel word.
-- **The line's type (DL10, proposed):** money in with a payment number, or with a 16-character one, is `credit`; the words "fee", "refund", "return" do not change it.
+- **The line's type (DL10):** money in with a payment number, or with a 16-character one, is `credit`; the words "fee", "refund", "return" do not change it.
 - `sender_vpa` and `sender_name` as today.
 
 **AC7 - The bank (DL1).** The upload names a bank only if it must.
@@ -191,9 +191,9 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
 - a drive that settles while a locked file is on its way: 404, no file, no password left;
 - a search of every log line, audit row and event of the run for the password finds nothing.
 - Mutations, each must go **red**: DL2's rule removed; the sign dropped; "Value Date" preferred; wrapped text put on the nearest line; the store moved before the refusal; the delete removed from settling; the matcher not given passwords; the month-first check removed (use a file of 1 to 12 December: an early-January one is caught by the "not after today" half); the side of a PDF's text chosen by missing numbers (F16's case);
-  the parent's memory stop removed (a small PDF that unpacks to 600 MB); DL10's rule removed, if agreed.
+  the parent's memory stop removed (a small PDF that unpacks to 600 MB); DL10's rule removed (a member whose UPI note says "fee" must be confirmed).
 
-**AC16 - Records.** ADR-0033: addendum (reading by headings, the libraries, the thread, 50 golden files per bank replaced). ADR-0032: `bank_code` is a name. ADR-0034: the password's life. ADR-0035: the second proof. Row 81 (h) gets its MET line **at landing**. Story 7.17 is validated again after this lands.
+**AC16 - Records.** ADR-0033: addendum (reading by headings, the libraries, the thread, 50 golden files per bank replaced). ADR-0032: `bank_code` is a name; a word no longer sets the type of money in that has a number (DL10). ADR-0034: the password's life. ADR-0035: the second proof. Row 81 (h) gets its MET line **at landing**. Story 7.17 is validated again after this lands.
 
 ## Tasks / Subtasks
 
@@ -202,9 +202,9 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
   - [x] 0.2 BigDev answered DL1 to DL9: `2026-12-27-681`, no AC changed. Committed alone, 34bf85205.
   - [ ] 0.3 The Panel note is SENT (BigDev, 2026-12-27). ⛔ Task 6 waits for the ruling: record it as a decision, committed alone.
   - [ ] 0.4 BigDev can get them (2026-12-27); not received yet: the ORIGINAL locked SBI and HDFC files, Excel and PDF, with their passwords typed by BigDev on this machine, never in chat (F14). Without them: go on, and record "locked files: made-up only".
-  - [ ] 0.5 Check both Policy meaning sentences against the Niyamavali; record the result either way.
+  - [ ] 0.5 Check the three Policy meaning sentences against the Niyamavali; record the result either way.
   - [ ] 0.6 Baseline: run the specs under "Tests that will feel this" before the first change.
-  - [ ] 0.7 BigDev's answer on DL10. Until then the line's type stays as `deriveEntryType` gives it.
+  - [x] 0.7 BigDev answered DL10, as proposed: `2026-12-27-682`, committed alone.
 - [ ] **Task 1 - The reader, pure** (AC1 to AC6): kind, rows, headings, proof, number. Fixtures first. Then run it on the real samples (counts only) and record the numbers beside F1 to F3 and F17.
 - [ ] **Task 2 - The limited thread** (AC10), started from both apps under `tsx` (how they run today) and under vitest. ⛔ Do not claim the built output: `node dist/...` starts for no app yet (F21). Make the build copy the `.mjs` into `dist` beside its caller, and add one line to that
   `deferred-work.md` item: the images must also carry this worker, PDF.js, SheetJS and `officecrypto-tool`.
@@ -322,3 +322,4 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 | 2026-12-27 | 1.1 | DL1 to DL9 answered, all as proposed (`2026-12-27-681`). No acceptance criterion changed |
 | 2026-12-27 | 1.2 | The Panel note is sent; PQ1 and PQ2 not ruled yet |
 | 2026-12-27 | 1.3 | Validated. Changed: how a PDF's wrapped text finds its line (AC3); the month-first check (AC5 rule 4); which number is taken, and that two numbers on one line no longer refuse the whole file (AC6); the memory limit, and a plain `.mjs` worker (AC10); Task 2 no longer asks for a check of the built output, which cannot start. F16 to F21, DL10 (proposed), Task 0.7 and three mutations added. DL1 to DL9 unchanged |
+| 2026-12-27 | 1.4 | DL10 answered, as proposed (`2026-12-27-682`). Policy meaning gains its sentence; Task 0.5 checks three. AC6 unchanged but for the word "proposed" |

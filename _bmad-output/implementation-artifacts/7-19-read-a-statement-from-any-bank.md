@@ -531,6 +531,35 @@ the second send could never work; the keyboard covered the field and the "wrong 
     the SBI PDF of the same days 22, 10, none. The same counts as before the code review. This time only the counts were compared, not each line.
 - 2026-12-27: validated by `bmad-create-story validate 7.19` (v1.3). Read against the code at `89b0e0fbd`; the samples read again, counts only; the libraries and the worker tried in a scratch folder. No repo code; no repo test was run.
 
+### Rebase onto main 58078f7b6 (2026-12-27): commit ids
+
+Records and decision entries written before the rebase cite the old ids.
+
+| Before | After |
+|---|---|
+| `34bf85205` | `1486bd5dc` |
+| `81dd98843` | `97e2add6a` |
+| `df5a58392` | `585c2f04a` |
+| `e8b6fa24b` | `29ccae7f5` |
+| `99c03a65b` | `3037ddf4a` |
+| `ae93b64ec` | `9421db116` |
+| `26ef14a14` | `9819c86e4` |
+| `a70f8cead` | `328c54596` |
+| `660f0522e` | `b3eee559b` |
+| `c5ac7199f` | `db3fe7266` |
+| `b61d2dafc` | `ce891c4cc` |
+| `47c5e04d5` | `8f5a1bf74` |
+| `cac7bed85` | `db31eb706` |
+| `43eee6722` | `d04f71550` |
+| `55aae6178` | `47c115019` |
+| `997475384` | `d6caabb1a` |
+| `e2afc19cf` | `939c42007` |
+| `e01c402c5` | `11e1a61e0` |
+| `9efde0f35` | `86551de30` |
+| `cf3d286a1` | `5693d31ff` |
+| `67f86204e` | `fb0774c69` |
+| `c236cd573` | `e07d92e66` |
+
 ### File List
 
 Added by the second review's fixes: `apps/admin/tests/bank-statement-client.test.ts`, `packages/api-client/tests/member-statement-client.test.ts`; also changed: `scripts/ci-text-only.sh`, `docs/runbooks/reconciliation-manual-intervention.md`.
@@ -716,3 +745,4 @@ Added by the second review's fixes: `apps/admin/tests/bank-statement-client.test
 | 2026-12-27 | 3.2 | The HDFC PDF diagnosed (copies of the reader, one password, counts only): refused by the own-reference rule of `-689`'s first dated line alone, not by the line-joining patches. 3 of 211 payments have no usable number in their reference column and a whole number printed in their wrapped text. Without that rule it reads and agrees with the HDFC text file on all 207 compared lines (189 the same, 18 none, 0 different). SBI's own method kept (BigDev) |
 | 2026-12-27 | 3.3 | The narrower rule (`-689`, third dated line) built and measured: the HDFC PDF reads again, 189 numbers as its text file, 18 none, 0 different. ⛔ NOT COMMITTED: a reviewer broke it (reproduced). Made-up PDFs now read that lose a payer's number, or save an account or mobile number; no member got another member's. Open: BigDev |
 | 2026-12-27 | 3.4 | BigDev: stay with the stricter rule (`-689`, fourth dated line); the narrower code was never committed. So the HDFC PDF goes to staff (`ambiguous`); HDFC's text file reads. Every review item is answered. Status: review (done at landing) |
+| 2026-12-27 | 3.5 | Rebased onto main `58078f7b6`; commit id map added |

@@ -17935,6 +17935,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - **6.16a-CR-W3 — "decisions by one person" is cut at the newest 50 and says nothing about it.** The limit is the 6.16 read's; the page sends none and the answer carries no cursor. Owner: BigDev. **Trigger:** one person with more than 50 appeal decisions in 180 days.
 - **6.16a-CR-W4 — a step-2 vote, close and cancel name no panel.** The writers act on the claim's live panel, so one cancelled and chosen again while a page is open takes the act meant for the old one (a cancel would cancel the new panel). Older than the page (6.16). Owner: BigDev. **Trigger:** before any Pariwar's appeal flow is `cleared`.
+
 ## Deferred from the Story 7.19 code review on 2026-12-27
 
 - ✅ **DISCHARGED 2026-12-27 (7.19's second review: the fallback append is in the filing transaction, inside the clean-up).** **Fallback append failure can orphan the stored statement.** The existing upload writes the blob before its database events and leaves the fallback append outside compensation. A failed append rolls back the metadata but leaves the blob for storage expiry. Revisit the compensation boundary when the staff transcription path is built in 7.17. [`apps/api/src/modules/reconciliation/handlers.ts:379`]

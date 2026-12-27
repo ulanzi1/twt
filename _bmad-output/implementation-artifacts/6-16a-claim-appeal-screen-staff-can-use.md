@@ -3,7 +3,7 @@ baseline_commit: 89b0e0fbd
 ---
 # Story 6.16a: Staff Can Open and Decide a Family's Appeal in the Admin App
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- v1.0 - 2026-12-27 by bmad-create-story, in worktree `.claude/worktrees/6-16a-claim-appeal-screen`, branch
 `story/6-16a-claim-appeal-screen-staff-can-use` (no upstream: push with an explicit refspec), on `origin/main` `d2744a477`.

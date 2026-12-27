@@ -193,7 +193,7 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
 - Mutations, each must go **red**: DL2's rule removed; the sign dropped; "Value Date" preferred; wrapped text put on the nearest line; the store moved before the refusal; the delete removed from settling; the matcher not given passwords; the month-first check removed (use a file of 1 to 12 December: an early-January one is caught by the "not after today" half); the side of a PDF's text chosen by missing numbers (F16's case);
   the parent's memory stop removed (a small PDF that unpacks to 600 MB); DL10's rule removed (a member whose UPI note says "fee" must be confirmed).
 
-**AC16 - Records.** ADR-0033: addendum (reading by headings, the libraries, the thread, 50 golden files per bank replaced). ADR-0032: `bank_code` is a name; a word no longer sets the type of money in that has a number (DL10). ADR-0034: the password's life. ADR-0035: the second proof. Row 81 (h) gets its MET line **at landing**. Story 7.17 is validated again after this lands.
+**AC16 - Records.** ADR-0033: addendum (reading by headings, the libraries, the thread, 50 golden files per bank replaced). ADR-0032: `bank_code` is a name; a word no longer sets the type of money in that has a number (DL10), a stated exception to its note on `reversal` (`-682`, dated lines). ADR-0034: the password's life. ADR-0035: the second proof. Row 81 (h) gets its MET line **at landing**. Story 7.17 is validated again after this lands.
 
 ## Tasks / Subtasks
 

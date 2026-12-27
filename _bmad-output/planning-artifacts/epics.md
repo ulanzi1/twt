@@ -5221,7 +5221,7 @@ So that it does not stand in for the right family's statement, or confirm a paym
 
 ### Story 7.17: Staff Read a Stored Statement and Type In Its Deposits `[SURFACE / CORRECTIVE]`
 
-> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-17). Required before the first real drive (Row 81 (f)). It builds the staff half of Story 9.3's "Hum aapke liye padh lenge". The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md` (created 2026-12-27, rewritten the same day around Decision `2026-12-27-690`; some build decisions are still proposed, and three questions wait for the Panel).
+> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-17). Required before the first real drive (Row 81 (f)). It builds the staff half of Story 9.3's "Hum aapke liye padh lenge". The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md` (created 2026-12-27, rewritten the same day around Decision `2026-12-27-690`; its build decisions are agreed, and two questions wait for the Panel).
 > ⭐ **Since `2026-12-27-690` nobody types a statement in.** The title keeps its old words.
 
 As a member of the Trust's staff,
@@ -5232,7 +5232,7 @@ So that a family whose file the system cannot prove is not left with a drive tha
 
 **Given** a stored statement waiting for transcription
 **When** permitted staff open it
-**Then** they can download the file, with the password that opens it if it is locked (if the Panel agrees), and the opening is logged
+**Then** they can download the file, with the password that opens it if it is locked, and the opening is logged
 
 *Changed 2026-12-27 (`2026-12-27-690`, BigDev; before it, `-688`):*
 

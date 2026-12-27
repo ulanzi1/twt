@@ -1,11 +1,11 @@
-# Trustee Panel routing note — a bank statement our system cannot read: who handles it, who checks, and may staff see its password?
+# Trustee Panel routing note — a bank statement our system cannot read: who handles it, and who checks?
 
-> **Status: WRITTEN 2026-12-27, rewritten the same day before sending; not sent.** Written by Story 7.17. BigDev has approved the Hindi of option C; option B's longer opening is new and not yet read. "Planned" below means not built.
+> **Status: WRITTEN 2026-12-27, rewritten the same day before sending; not sent.** Written by Story 7.17.  "Planned" below means not built.
 > No member uses the system yet.
 
 ## §0 — the gate
 
-**It is the Panel's:** it decides which staff see a family's whole bank statement, whether a person must check before a line can confirm a payment, and whether staff may see a password a family gave us.
+**It is the Panel's:** it decides which staff see a family's whole bank statement (and, if the file is locked, its password), and whether a person must check before a line can confirm a payment.
 Your ruling of 26 December (`2026-12-26-666`) names the first as not covered: *"who at the Trust types in deposits"*.
 **Not asked — ours:** the screens, the list's format, how the system checks a list, and that no statement is sent to another company.
 
@@ -24,23 +24,19 @@ Your ruling of 26 December (`2026-12-26-666`) names the first as not covered: *"
 
 **Q2, in one sentence:** when the system has checked that list against the bank's own file and found nothing wrong, must a second person still approve it?
 
-**Q3, in one sentence:** when the bank has locked the file, may that member of staff see the password the family gave us, and should the family be told?
-
-**Why they cannot be decided without you:** the family has been told that someone from our team will read the file, and that we keep its password safely. You have not said who reads it, or that staff may see the password.
+**Why they cannot be decided without you:** the family has been told that someone from our team will read the file. You have not said who.
 
 ## The one fact that decides each
 
-**Q1:** whoever prepares or checks the list sees the family's whole statement, not only the payments from members.
+**Q1:** whoever prepares or checks the list sees the family's whole statement, not only the payments from members. If the bank locked the file, they also see the password the family gave us, because they need it to open the file. The family will be told so in the Claim Terms that counsel is finishing, before go-live.
 
 **Q2:** the system can prove every date and amount, and that every payment number is printed on or next to its payment. It cannot always tell which of two neighbouring payments a number belongs to.
-
-**Q3:** banks often build this password from the account holder's own details, such as a date of birth or part of a mobile number, and BigDev says they use the same one every time. Someone who sees it could open the family's other statements.
 
 ---
 
 # What you are choosing between
 
-In every option: each opening of a file is recorded with the person's name and the time. Staff work on it only on an office computer, with a program that runs there; it is not sent to any other company; and they are told to delete it afterwards.
+In every option: each opening of a file, and each showing of its password, is recorded with the person's name and the time. Staff work on it only on an office computer, with a program that runs there; it is not sent to any other company; and they are told to delete it afterwards.
 
 ## Q1 — who prepares, and who checks
 
@@ -59,29 +55,7 @@ When a check is needed, it is always by a different person. The system refuses t
 | **A** | **No second person when every check passes. One is needed when the system has a doubt, or cannot prove the file** (our suggestion). | Payments are confirmed the same day, with no line-by-line reading. | In a rare case a number could stand on the wrong payment and nobody would look. A member who paid could then be listed as unmatched, and a trustee would decide; or a member who paid the wrong amount could be confirmed. |
 | **B** | **Always a second person.** | Two people stand behind every list. | A drive can have thousands of payments. The second person would mostly approve what the system has already checked. The family waits longer. |
 
-## Q3 — the password
-
-| | Option | What changes for a person | Cost |
-|---|---|---|---|
-| **A** | **Staff see it. The family is not told.** | The file can be opened and the family is not troubled. | The family reads only "we keep the password safely". It may feel misled if it learns that staff saw it. |
-| **B** | **Staff see it, and the family is told in the Claim Terms, in the words below** (our suggestion). | It stands with everything else a family agrees to when it claims. The password screen stays as you approved it. Each time a password is shown is recorded. | Few people read terms closely. And the Claim Terms are still a draft with counsel: the app does not show them yet. Until a family has accepted them, staff would not see its password, and a locked file would wait for a copy without one. |
-| **C** | **Staff see it, and the family is told on the screen where it types the password, in the same words.** | The family knows at the moment it types it. It can start as soon as the page is built. | One more sentence on a screen for a grieving family. Some may not want to give the password. |
-| **D** | **Staff never see it. The family is asked for a file without a password.** | Nothing changes in what we told the family. | More work for the family, and some banks may not give such a file. HDFC's PDF is locked, and our system cannot read it alone. |
-
-The words for option B, in the Claim Terms:
-
-> If your bank's statement file is locked with a password and our system cannot read the file by itself, a member of our team opens it on an office computer and can see the password you gave us.
-
-> अगर आपके बैंक की स्टेटमेंट फ़ाइल पर पासवर्ड है और हमारा सिस्टम उसे अपने आप न पढ़ पाए, तो हमारी टीम का एक साथी उसे दफ़्तर के कंप्यूटर पर खोलता है और आपका दिया हुआ पासवर्ड देख सकता है।
-
-The words for option C, on the password screen:
-
-> If our system cannot read the file by itself, a member of our team opens it on an office computer and can see this password.
-
-> अगर हमारा सिस्टम फ़ाइल को अपने आप न पढ़ पाए, तो हमारी टीम का एक साथी उसे दफ़्तर के कंप्यूटर पर खोलता है और यह पासवर्ड देख सकता है।
-
 **Our reading:** **Q1 A**, **because** the person who prepares the list is then never a person who decides payments, and nobody new is given power over money. **Q2 A**, **because** a person comparing thousands of lines by eye finds less than the system does, and doubts still go to a person.
-**Q3 B**, **because** a family should know who can see what it gives us, and its terms are where it agrees to such things. If you want locked files handled before those terms are ready, **C** does that.
 
 ---
 
@@ -96,11 +70,10 @@ The words for option C, on the password screen:
 # How much to trust this note
 
 - **Earlier versions of this question:** it was named as open on 26 December, twice (`-660` item 1; `-666`, "Not covered"). None was sent.
-- **Corrected in this note, 27 December, before it was sent:** it said that photos and scans would be typed in (they are refused, `2026-12-27-678`); that staff type the payments in; that two people are always needed; and that the system would read most files by itself. Q2 and Q3 are new.
+- **Corrected in this note, 27 December, before it was sent:** it said that photos and scans would be typed in (they are refused, `2026-12-27-678`); that staff type the payments in; that two people are always needed; and that the system would read most files by itself. Q2 is new.
 - **How many files will need this:** more than we first thought. Since 27 December the system reads most Excel, CSV and text files we tried, and refuses to guess when a PDF does not show clearly which number belongs to which payment. The PDF samples of Axis, Canara, HDFC, ICICI and Indian Bank all come to staff.
 - **What we tested:** on real samples of three banks (Axis, Canara, ICICI), counts only. The system proved every date and amount. The payment number stood on or next to its payment in 198 of 199 cases. **HDFC's locked file was not tested**, and the check itself is not built yet.
 - **Still uncertain:** which program will prepare the list. It is planned (row `7-26`), not chosen or built.
-- **Changed 27 December, before sending:** our first draft suggested telling the family on the password screen (now C). BigDev suggested the terms (B).
 - **Legal advice:** we have not asked counsel whether showing the password to staff needs a separate consent. If you want that first, please say so.
 
 ---
@@ -113,7 +86,7 @@ We are building a page where a member of staff downloads the file, uses a progra
 
 A bank statement shows everything: salary, shopping, other family matters. So you should say who may see it. We suggest the helpline prepares the list and the finance officer or Pariwar Admin checks it when the system has a doubt. When the system finds nothing wrong, we suggest that nobody else needs to approve it.
 
-Some files are locked. To open one, the member of staff needs the password the family gave us. We suggest allowing it, and telling the family so in the terms it accepts when it claims. Those terms are not in the app yet, so until they are, a locked file would wait.
+Some files are locked. To open one, the member of staff needs the password the family gave us, and the system shows it to them.
 
 ---
 ---
@@ -137,8 +110,8 @@ So staff reading a statement is ratified. Which staff is not, and the note behin
 - `2026-12-26-666`, *"Not covered by the ruling: ... who at the Trust types in deposits (row `7-17`)."*
 - `2026-12-26-660` item 1 (author-commit): *"one person types and a different person checks it against the file; every opening of a file is logged; who may do either
   (possibly the Panel's)."*
-- `2026-12-27-690` (author-commit): the list made by a program on an office computer, the system's check, 5,000 lines. Its items 5 and 6 wait for Q2 and Q3.
-- `2026-12-27-691` (author-commit): our suggestion for Q3 is B.
+- `2026-12-27-690` (author-commit): the list made by a program on an office computer, the system's check, 5,000 lines. Its item 5 waits for Q2.
+- `2026-12-27-691`, dated line (author-commit): staff see the password; the family is told in the Claim Terms.
 - `2026-09-02-177`: the Claim Terms acceptance *"does ⛔ NOT exist"*. The draft is `docs/legal-counsel-engagement/handover/TWT-Claim-Terms-DRAFT-v0.2-for-counsel-review.docx`; it says nothing about statement files or passwords.
 - Story 9.3 (`epics.md`, a plan, ⛔ a ruling) puts the task *"in the District Admin queue"*. It was never built there: the queue needs `reconciliation.review`.
 
@@ -146,7 +119,7 @@ So staff reading a statement is ratified. Which staff is not, and the note behin
 
 - The family reads, in `nominee-console.json`: *"We could not read this file automatically, so someone from our team will read it for you within a day or two."*
 - Nothing calls the stored file's read link (`BankStatementStorage.signedReadUrl`).
-- `statement-passwords.ts`: a password leaves it *"only as the answer to 'open this locked file'"*; ADR-0034's addendum: *"never sent anywhere, logged or audited"*. Q3 A, B or C needs one stated exception.
+- `statement-passwords.ts`: a password leaves it *"only as the answer to 'open this locked file'"*; ADR-0034's addendum: *"never sent anywhere, logged or audited"*. Story 7.17 adds one stated exception.
 - `rbac/roles.ts`: `claim.file` is held by `helpline_operator`; `reconciliation.review` by `pariwar_admin` and `finance_officer`. The Super Admin holds both, so "a different person" cannot rest on roles alone. `district_admin` holds neither.
 - The matcher confirms an exact match (number, drive, amount) with no human step (ADR-0035, "Decision-support scope").
 

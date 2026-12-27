@@ -8,7 +8,7 @@ Status: ready-for-dev
 
 **The row's key keeps its old name** ("staff read a stored statement and type in its deposits"). Since `2026-12-27-690` nobody types a statement in.
 
-**One answer is still needed:** the Panel's, on PQ1 to PQ3. Tasks 1 to 3 do not depend on it; Tasks 4 to 7 do. The build decisions are agreed (`2026-12-27-691`).
+**One answer is still needed:** the Panel's, on PQ1 and PQ2. Tasks 1 to 3 do not depend on it; Tasks 4 to 7 do. The build decisions are agreed (`2026-12-27-691`).
 
 <!--
 v2.0 (2026-12-27) - VALIDATED again after 7-19 landed, and rewritten around `2026-12-27-690`. Worktree .claude/worktrees/7-17-staff-read-statement, moved forward to 1637c7a11 (origin/main).
@@ -37,8 +37,8 @@ so that a family whose file the system cannot read by itself is not left with a 
 **The flow (`2026-12-27-690`):** the system could not prove a file → staff download it → a program **on an office computer** makes a list (date, payment number, amount) → staff upload the list → the system checks it
 against the bank's file → it is matched. A second person looks only when the system cannot be sure (if the Panel agrees, PQ2). A file the system proves by itself never comes here.
 
-**Done when:** on real code, a closed drive whose only statement from after the close is a **PDF with its payment numbers off their lines** goes from Closed to Verified: one person opens it and adds a list, the system's check
-passes, the matcher confirms, the drive settles. And a file whose balance does not add up does the same with a second person. A locked file does the same once staff may see its password (PQ3).
+**Done when:** on real code, a closed drive whose only statement from after the close is a **PDF with its payment numbers off their lines** goes from Closed to Verified, locked or not: one person opens it and adds a list, the system's check
+passes, the matcher confirms, the drive settles. And a file whose balance does not add up does the same with a second person.
 
 ## What the validation found (this shapes the story)
 
@@ -74,9 +74,8 @@ Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-1
 |---|---|---|---|
 | **PQ1** | Who opens the file and adds the list, and who checks when a check is needed? | A: the helpline adds; the finance officer or the Pariwar Admin checks | ⛔ No route is mounted, no button shown |
 | **PQ2** | When every check of the system passes, is a second person still needed? | A: no | A second person always accepts |
-| **PQ3** | May staff see the password the family gave, and is the family told? | B: yes, and the family is told in the Claim Terms (`2026-12-27-691`) | ⛔ The password is not returned. The page says the file is locked |
 
-⚠ **Nothing in the app shows the Claim Terms or records that anyone accepted them** (a draft with counsel; `2026-09-02-177`). So **if PQ3 is ruled B, this story still returns no password:** showing it waits for the work that builds that acceptance, which has no row. Under A or C it is built here. Under D it is never built.
+**The password of a locked file** is shown to whoever may open the file (BigDev, `2026-12-27-691`, dated line). PQ1's note says so. The family is told in counsel's Claim Terms, before go-live: no work here.
 
 Keep the two permission keys in two named constants, and PQ2 in one (`ACCEPT_WITHOUT_SECOND_PERSON`), so that a ruling changes a line. Under PQ1 C a grant is needed: stop and re-plan Task 4.
 
@@ -125,7 +124,6 @@ It does not promise that the statement reaches back to the first day: that is sh
 - **The answer:** `url`, `file_name`, `expires_at` (5 minutes), `days` (the drive's first and last day), `locked`, `password`. `Cache-Control: no-store`.
 - **Locked:** the server tries the drive's kept passwords, newest first, in 7.19's limited thread, and returns only the ONE that opens this file. None opens it, or the key service is down: `locked: true`, `password: null`, and the page says "This file is locked and we have no password that opens it. Never ask the family for it.
   Ask for a file without a password, or for Excel or CSV." A PDF with only an owner's lock is not locked. A password that opened it is marked used, as the matcher does.
-- **⛔ `password` is always `null` until PQ3 is ruled A or C.** Under B it stays `null` in this story (see the Panel questions). The page then says: "This file is locked. Never ask the family for its password. Ask for a file without a password, or for Excel or CSV."
 - **Audit first:** one line, written and WAITED for before the link is made or the password returned, with `password_shown: true | false` (⛔ the password). No line, no answer (503). Copy `auditDisclosure` in `identity-checks/handlers.ts`.
 - **Always a download.** `BankStatementStorage.signedReadUrl` gains an optional third argument `{ responseType, attachmentName }`; the GCS adapter passes them as `responseType` (`application/octet-stream`) and `responseDisposition` (attachment). The name is ours, never the uploader's: `statement-{drive code}` plus
   `.pdf`, `.txt`, `.xlsx` or `.xls`, from the bytes. ⚠ A locked `.xlsx` is an OLE file with an `EncryptedPackage`: its ending is `.xlsx`. One pure function beside `statementFileKind`.
@@ -205,7 +203,7 @@ A version that waits is written under the same lock, after the same questions: t
 2. The sweep waits (`no_statement`); the drive says `by_hand`.
 3. One person opens it: the link downloads, one audit line. They add the right list: `accepted`, `checkedBy: 'system'`. Before the matcher runs the sweep still says `no_statement`.
 4. The matcher runs and never asks storage for that file; the first member is confirmed; the second becomes `no_statement_entry`; a reviewer rejects them; the sweep settles.
-- **The same file, locked,** sent by the family with its password: opening it answers `locked: true` and, until PQ3 allows it, no password; a list is still checked, because the server opens the file with the kept password. Under A or C: with two kept passwords, only the one that opens this file is returned, and the audit line says it was shown.
+- **The same file, locked,** sent by the family with its password: with two kept passwords, only the one that opens this file is returned, and the audit line says it was shown; the list is checked, because the server opens the file with it too.
 - **With `ACCEPT_WITHOUT_SECOND_PERSON` off** the same list waits (`always`); the sender's own acceptance is 409, though they hold both keys; a second person's goes through.
 - **A CSV with one damaged balance:** `not_proved`; the count; a second person; Verified.
 - **The check, one list each, and nothing saved:** one deposit left out; one added; an amount wrong by one paisa; two deposits of the same day and amount with their numbers swapped (passes: both members are confirmed either way); a number with one digit changed (`number_not_beside`); a number taken from the withdrawal next to the deposit while a member entered the right one
@@ -219,7 +217,7 @@ A version that waits is written under the same lock, after the same questions: t
 - Mutations, each must go **red**: the matcher's transcribed branch removed; `readable` not widened; `stopsBeforeClose` ignored; the own-file answer removed (F2); latest-request-only restored (F3); the checker-is-sender test removed; the audit line written after the link; the link made without the attachment; the lock removed from sending; `isGone` dropped;
   the pairing replaced by "the first that fits"; `number_left_out` removed; the padded number kept at 16; the whole proof skipped for a proved file; the scope transaction left open while the file is read.
 
-**AC13 - Records.** Row 81 (f) gets its MET line **at landing**, not before. ADR-0034: a dated addendum (the read link has a caller, what is audited; and, if PQ3 allows it, the one exception to "never sent anywhere"), and the header rule in `statement-passwords.ts` with it. ADR-0035: a dated addendum (lists, the system's check, the two events, the days covered).
+**AC13 - Records.** Row 81 (f) gets its MET line **at landing**, not before. ADR-0034: a dated addendum (the read link has a caller, what is audited, and the one exception to "never sent anywhere"), and the header rule in `statement-passwords.ts` with it. ADR-0035: a dated addendum (lists, the system's check, the two events, the days covered).
 **A runbook for staff, `docs/runbooks/staff-bank-statement-list.md`:** the list's format; only on an office computer; no website and no online AI; the password only for opening this file, never written down; delete both files afterwards. `helpline-bank-statement-files.md` step 6 points to it. `7.14-CR-W2` closed by a dated line. Every item under Stops has an owner.
 
 ## Tasks / Subtasks
@@ -227,7 +225,7 @@ A version that waits is written under the same lock, after the same questions: t
 - [ ] **Task 0 - Before any code**
   - [ ] 0.1 `git fetch`; diff `1637c7a11..origin/main` over "Files to change"; re-read what moved.
   - [x] 0.2 The build decisions are agreed, all as proposed (`2026-12-27-691`, committed alone). It names `-652` DL4 (c) and `-667` item 2 as changed; `-667` item 1 stands.
-  - [ ] 0.3 BigDev reads the Hindi of PQ3 B (longer than the line approved on 2026-12-27) and sends the note. ⛔ Tasks 4 to 7 wait for the ruling; Tasks 1 to 3 do not.
+  - [ ] 0.3 BigDev sends the note. ⛔ Tasks 4 to 7 wait for the ruling; Tasks 1 to 3 do not.
   - [ ] 0.4 Baseline: run the specs under "Tests that will feel this" and record the result, **before** the first change.
   - [ ] 0.5 Check the Policy meaning sentence against the Niyamavali; record the result either way.
 - [ ] **Task 1 - The reader** (AC3's number, AC4, AC2's file ending): first the test that `readStatementFile` is unchanged on every fixture; then the text next to a payment, `checkListAgainstFile`, the pairing, the shared number function, the function that says which password opens a file. Then re-run it on BigDev's samples, counts only, HDFC's locked PDF with BigDev's password if they are there to type it.
@@ -238,7 +236,7 @@ A version that waits is written under the same lock, after the same questions: t
   - [ ] 2.4 New `reconciliation/statement-transcription-read.ts`: the latest version, its lines, the numbers entered, `matches_a_member`, `amount_differs`.
 - [ ] **Task 3 - The matcher** (AC7): `listTranscribedStatementEventIds`, the Phase 2 branch, its header.
 - [ ] **Task 4 - The API** (AC1 to AC6, AC8, AC9): the storage port's new argument and its three adapters, contracts with lockstep tests, routes, handlers, audit types. After the ruling.
-- [ ] **Task 5 - The admin pages** (AC1 to AC5, AC8 to AC10): the file page with opening, paste or import, the answer by line, the second person's view; the list's new states; closing a request; the trustee's sentence; the review page's link. Copy in `bank-statements/i18n-en.ts`; BigDev approves the staff wording. If PQ3 is ruled C: the ruled line on the family's password screen, both languages.
+- [ ] **Task 5 - The admin pages** (AC1 to AC5, AC8 to AC10): the file page with opening, paste or import, the answer by line, the second person's view; the list's new states; closing a request; the trustee's sentence; the review page's link. Copy in `bank-statements/i18n-en.ts`; BigDev approves the staff wording.
 - [ ] **Task 6 - End to end** (AC12), with every mutation run and recorded.
 - [ ] **Task 7 - Browser pass** on the real API: open a locked PDF, paste a list with a mistake, correct it, accept; once with a second person; keyboard only once; 375 px wide; 5,000 lines pasted.
 - [ ] **Task 8 - Records** (AC13), then **full checks**: `pnpm turbo run lint test typecheck`, the root gates, `ci:local` on :5433, before a PR.
@@ -273,7 +271,7 @@ A version that waits is written under the same lock, after the same questions: t
 | `.../reconciliation-review-read.ts` | List and case | AC10 | Order, the one-in-five rule, case keys, `memberCaseExists`, `isGone` |
 | `.../statement-drives-read.ts` | The page's list | AC1 | Set-based reads; nothing private returned |
 | `.../{events,entries,matcher-reads,index}.ts`, `packages/events/src/registry.ts` | Eight `reconciliation.*` types | Two more; the list line's id; one read | Existing schemas, saved ids and namespaces |
-| `.../statement-passwords.ts` | "A password leaves here only as the answer to open this locked file" | Its header rule, if PQ3 allows it | Its three functions' scope |
+| `.../statement-passwords.ts` | "A password leaves here only as the answer to open this locked file" | Its header rule: the one exception | Its three functions' scope |
 | `.../statement-transcription-{write,read}.ts` | new | AC5, AC6, AC9 | - |
 | `packages/domain/src/schema/statement_transcriptions.ts`, its policy, migration `0262` | new | AC11 | - |
 | `apps/jobs/src/matcher/matcher-worker.ts` | Skips `parsed: false` | AC7 | Per-file isolation; no reversal event named here |
@@ -284,7 +282,6 @@ A version that waits is written under the same lock, after the same questions: t
 | `packages/logger/src/censor-keys.ts` | `password`; no payment number | `paymentnumber`. ⛔ Never log a body or a line either way | Its two tests |
 | `apps/admin/src/modules/bank-statements/`, `routes/`, `router.tsx`, `api/{client,hooks}.ts` | The list, two forms | AC1 to AC5, AC9 | One form at a time; the frozen list; focus rules |
 | `apps/admin/src/routes/ReconciliationReviewRoute.tsx` | List and case | The link; the new words; the days covered (AC8) | The four actions |
-| `apps/mobile/components/nominee-console/`, `nominee-console.json` | The password screen, ruled words (`-683`) | Only if PQ3 is ruled C: the ruled line | Every other ruled word |
 
 Patterns to copy: `setStatementAside` and `postSetAside` (a locked act by a person, with refusals); the staff upload route (ending the scope transaction, then `scopeRunner`); `identity-checks/handlers.ts` `auditDisclosure`; `StepUpPanel`; migration `0246` (shape CHECKs, grants, triggers). No new library.
 
@@ -308,7 +305,6 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 ### What this story does not do
 
 - It does not build or choose the program that makes the list: row `7-26`.
-- It does not build the acceptance of the Claim Terms, and does not edit the draft that counsel has.
 - No reading of a file the system can prove by itself, and no change to which files those are.
 - No change to when a drive is Verified, except that such a file must reach the last day (DL7).
 - No correction of accepted lines: a line that should not be there stays until row `7-16`. After a check that passed, a wrong date or amount is not possible; after a second person's, F14 applies, and a reviewer confirms that payment by hand on the good line.
@@ -319,7 +315,7 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 | Stop | Effect | Owner |
 |---|---|---|
 | The program that makes the list | Without it staff must make the list themselves, by hand | Row `7-26-a-program-that-lists-a-statements-payments`, Row 81 (l) (`2026-12-27-691`) |
-| **Claim Terms that nobody can accept in the app yet** | Under PQ3 B staff see no password, so a locked file (HDFC's PDF) waits for a copy without one, or for Excel or CSV | ⚠ No row. Escalated to BigDev |
+| The Claim Terms must say that staff may open a locked file and see its password | The family should be told | Counsel's Claim Terms, before go-live (`2026-12-27-691`, dated line) |
 | **A member who enters their number after the list was accepted** | If the list took a neighbour's number for that deposit, `number_left_out` could not see it: the member is listed as having no entry, and a trustee decides | The trustee's case, as for any unmatched payment. BigDev was told, 2026-12-27 |
 | A drive with more than 5,000 deposits in a file the system cannot prove | Its list cannot be sent | Excel or CSV from the family; the limit is BigDev's (`-690`) |
 | A file the SYSTEM reads can also stop before the last day (F7), or start after the first | Members outside those days can be offered for rejection | Row `7-18` (`2026-12-27-676`) |
@@ -365,3 +361,4 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 | 2026-12-27 | 1.5 | Photos and picture-only PDFs are refused, and row `7-19` comes first (`2026-12-27-678`): do-not-start line, DL10 withdrawn, AC10 cut to what stays, `image` removed from AC2, AC12 uses a bank file with a damaged line. To be validated again after `7-19`. The other DLs still not answered |
 | 2026-12-27 | 2.0 | Validated again at `1637c7a11`, after `7-19` landed, and rewritten (`2026-12-27-690`): no typing; staff download the file, a program on an office computer makes a list, the system checks it against the bank's file. A second person only when the system cannot be sure, and staff see a locked file's password, both if the Panel agrees (PQ2, PQ3 new). Limit 5,000 lines. From 7.19: no connection held while a file is read, its file kinds, its bank rules, the padded number. The do-not-start line is gone. ACs renumbered: old AC6 to AC9 are now AC7 to AC10; old AC10 is gone |
 | 2026-12-27 | 2.1 | Build decisions agreed, all as proposed; row `7-26` minted for the program (`2026-12-27-691`). PQ3: our suggestion is now to tell the family in the Claim Terms, which nobody can accept in the app yet, so under B this story returns no password. AC2, AC12, Tasks 0 and 5, Stops |
+| 2026-12-28 | 2.2 | Simpler (BigDev, `2026-12-27-691`, dated line): staff see a locked file's password from the start; PQ3 is gone; the family is told in counsel's Claim Terms before go-live. No new row |

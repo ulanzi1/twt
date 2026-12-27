@@ -136,7 +136,13 @@ function OpenByNumber({ onOpen }: { onOpen: (claim: string, testId: string) => v
 }
 
 function AppealList({ part, query, openClaim, onOpen }: { part: 'for_you' | 'others'; query: ReturnType<typeof useAppealCases>; openClaim: string | null; onOpen: (claim: string, testId: string) => void }): ReactElement {
-  const rows: AppealCaseListItem[] = (query.data?.pages ?? []).flatMap((p) => p.items);
+  // A claim whose step ended between two pages comes back on the later one (it moved down the queue): the LATER row is the true one.
+  const byClaim = new Map<string, AppealCaseListItem>();
+  for (const item of (query.data?.pages ?? []).flatMap((p) => p.items)) {
+    byClaim.delete(item.claim_case_id);
+    byClaim.set(item.claim_case_id, item);
+  }
+  const rows = [...byClaim.values()];
   const id = `appeals-${part}`;
   return (
     <section aria-labelledby={`${id}-heading`} data-testid={id}>

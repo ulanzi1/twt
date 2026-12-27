@@ -137,10 +137,11 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page over HTTP (live D
       case: caseUrl(w), list: casesUrl(w, 'for_you'), eligible: `${caseUrl(w)}/stage2/eligible`, reviewers: `${p(w)}/claims/appeal/reviewers`,
       decisions: `${p(w)}/claims/appeal/decisions-by-reviewer?reviewerActorId=${da.userId}`,
     };
-    const expected: Record<keyof typeof people, Record<keyof typeof urls, 200 | 403>> = {
+    // `eligible` is 409 for the Pariwar Admin here: the claim is at step 1, so there is no panel to choose.
+    const expected: Record<keyof typeof people, Record<keyof typeof urls, 200 | 403 | 409>> = {
       da: { case: 200, list: 200, eligible: 403, reviewers: 403, decisions: 403 },
       elsewhere: { case: 403, list: 200, eligible: 403, reviewers: 403, decisions: 403 },
-      pa: { case: 200, list: 200, eligible: 200, reviewers: 200, decisions: 200 },
+      pa: { case: 200, list: 200, eligible: 409, reviewers: 200, decisions: 200 },
       op: { case: 403, list: 403, eligible: 403, reviewers: 403, decisions: 403 },
       trustee: { case: 403, list: 403, eligible: 403, reviewers: 403, decisions: 403 },
     };
@@ -149,9 +150,17 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page over HTTP (live D
         const before = denials(a);
         const res = await h.get(a, url);
         expect(res.statusCode, `${who} ${what}: ${res.body}`).toBe(expected[who][what]);
-        expect(denials(a) - before, `${who} ${what}`).toBe(expected[who][what] === 200 ? 0 : 1);
+        expect(denials(a) - before, `${who} ${what}`).toBe(expected[who][what] === 403 ? 1 : 0);
       }
     }
+    // A refused caller is logged under the REVIEW key with the district it was asked for, ⛔ under a Pariwar key they were never going to need.
+    for (const a of [elsewhere, op]) {
+      await h.get(a, urls.case);
+      const line = h.td.auditSink.ofType('authz.denied').filter((e) => e.actorId === a.userId).at(-1)!.context as Json;
+      expect(line.permissionKey).toBe('claim.appeal_review');
+      expect(JSON.stringify(line)).toContain(w.district);
+    }
+    expect((await h.get(pa, urls.reviewers)).headers['cache-control']).toBe('no-store');
     // The other district's District Admin has a list, and this appeal is not in it.
     expect(await idsOf(elsewhere, w)).toEqual({ mine: [], others: [] });
     expect(await idsOf(da, w)).toEqual({ mine: [w.claimCaseId], others: [] });
@@ -408,6 +417,50 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page over HTTP (live D
     ] as const) {
       expect(errCode(await h.post(who, `${caseUrl(w)}/${path}`, body)), path).toBe('appeal.pending_legal_review');
     }
+  });
+
+  it('AC12, AC7, AC8 — at steps 2 and 3: what each reader is offered with appeals on, and ⛔ any of it, nor any deciding write, with them off', async () => {
+    const w = await world();
+    const refuser = await h.staff(w, ['district_admin']);
+    const da = await h.staff(w, ['district_admin']);
+    const [a, b, c, op] = [await h.staff(w, ['pariwar_admin']), await h.staff(w, ['pariwar_admin']), await h.staff(w, ['pariwar_admin']), await h.staff(w, ['helpline_operator'])];
+    await deny(refuser, w);
+    await file(op, w);
+    await stage1(da, w, 'advance');
+    const off = () => h.td.pool.query(`UPDATE pariwar_appeal_config SET legal_review_status = 'pending_legal_review' WHERE pariwar_id = $1`, [w.pariwarId]);
+    /** The `may_*` the case offers, switched on and then switched off. */
+    const offered = async (who: Staff, whileOn: string[]) => {
+      const may = async () => Object.entries((await openCase(who, w)).viewer).filter(([k, v]) => k.startsWith('may_') && v === true).map(([k]) => k).sort();
+      expect(await may()).toEqual([...whileOn].sort());
+      await off();
+      expect(await may()).toEqual([]);
+      await clear(w);
+    };
+    const refusedOff = async (who: Staff, path: string, body: Json) => {
+      await off();
+      expect(errCode(await h.post(who, `${caseUrl(w)}/${path}`, body)), path).toBe('appeal.pending_legal_review');
+      await clear(w);
+    };
+
+    await offered(a, ['may_open_panel']);
+    expect((await openPanel(a, w, [a, b])).statusCode).toBe(201);
+    await offered(a, ['may_vote', 'may_cancel_panel']);
+    expect((await openCase(a, w)).viewer.own_vote_id).toBeNull();
+    await cast(a, w, 'deny', 'ZZ-VOTE-A');
+    await cast(b, w, 'deny', 'ZZ-VOTE-B');
+    const seen = await openCase(a, w);
+    expect(seen.viewer.own_vote_id).toBe(seen.votes.find((v) => v.voter_actor_id === a.userId)!.vote_id);
+    // Enough have voted: a member who also holds the final key may close it, and may still cancel it.
+    await offered(a, ['may_vote', 'may_close_vote', 'may_cancel_panel']);
+    await h.stepUp(a, APPEAL_STAGE2_FINALIZE_STEP_UP_CONTEXT);
+    await refusedOff(a, 'stage2/finalize', { rationale: 'x' });
+    expect((await h.post(a, `${caseUrl(w)}/stage2/finalize`, { rationale: 'ZZ-S2-NOTE' })).statusCode).toBeLessThan(300);
+
+    await offered(c, ['may_decide_final']);
+    await h.stepUp(c, APPEAL_STAGE3_DECIDE_STEP_UP_CONTEXT);
+    await refusedOff(c, 'stage3', { decision: 'upheld', rationale: 'x' });
+    // Step 3 is past the picker's step: it names nobody.
+    expect(errCode(await h.get(c, `${caseUrl(w)}/stage2/eligible`))).toBe('appeal.not_stage2');
   });
 
   // ── AC14, AC19 — Task 1 at the HTTP edge ───────────────────────────────────────────────────────────────────────────────────────────

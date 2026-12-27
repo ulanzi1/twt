@@ -341,7 +341,8 @@ const SUPER_ADMIN_DENIAL_TRIGGERS = ['correction_super_admin_refusal', 'correcti
 
 /**
  * ⭐ DL4 — who refused the claim, when, why and in what words. The refusal is {@link standingDenialEventSql}'s, the walk `readStandingRefusal` makes, so a claim refused
- * again after a won appeal shows the SECOND refusal. `null` — no refusal stands (the appeal was won and the claim is ⛔ refused now).
+ * again after a won appeal shows the SECOND refusal. A claim closed while refused still shows it.
+ * `null` — no refusal stands (the appeal was won and the claim is ⛔ refused now).
  */
 export async function readRefusalUnderAppeal(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<RefusalUnderAppeal | null> {
   const result = await db.execute<{ event_type: string; payload: Record<string, unknown>; occurred_at: Date | string }>(sql`
@@ -349,7 +350,12 @@ export async function readRefusalUnderAppeal(db: Db, pariwarId: PariwarId, claim
       FROM claims c, LATERAL (${standingDenialEventSql(pariwarId, claimCaseId)}) d
      WHERE c.pariwar_id = ${pariwarId}::uuid
        AND c.claim_case_id = ${claimCaseId}::uuid
-       AND c.current_state IN (${sql.join(REFUSED_OR_UNDER_APPEAL_STATES.map((s) => sql`${s}`), sql`, `)})
+       AND (c.current_state IN (${sql.join(REFUSED_OR_UNDER_APPEAL_STATES.map((s) => sql`${s}`), sql`, `)})
+         -- A claim CLOSED while it was refused or under appeal: the appeal was never won. The close event says where it was closed from.
+         OR (c.current_state = 'closed' AND EXISTS (
+               SELECT 1 FROM events_log rc_e
+                WHERE rc_e.pariwar_id = c.pariwar_id AND rc_e.stream_id = c.claim_case_id AND rc_e.event_type = 'claim.closed'
+                  AND rc_e.payload->>'from_state' IN (${sql.join(REFUSED_OR_UNDER_APPEAL_STATES.map((s) => sql`${s}`), sql`, `)}))))
   `);
   const denial = result.rows?.[0];
   if (!denial) return null;

@@ -109,19 +109,18 @@ export function registerAppealRoutes(app: FastifyInstance, deps: AppDeps): void 
   /**
    * EVERY stage's surface reads the case (Stage-1 District-Admin reviewer, Stage-2 panel voter, Stage-3 Trustee): any ONE of the three appeal keys admits it, each at
    * its own scope (6.16 review finding: the vote key alone locked the Stage-1 reviewers out). ⭐ Story 6.16a (F10) — through `requireAnyPermissionHook`, which enforces
-   * the key the caller HOLDS: trying the three hooks in turn wrote two false `authz.denied` lines every time a District Admin opened an appeal. The vote key is asked
+   * the key the caller HOLDS: trying the three hooks in turn wrote two false `authz.denied` lines every time a District Admin opened an appeal. ⚠ The review key is
+   * listed FIRST: a caller with none of the three is refused and logged under it, with the district (the line a District Admin of another district needs). The vote key is asked
    * at the PARIWAR, so a case whose member has no posting still opens for a Pariwar Admin (F13). MUST run after `resolveDistrict` / `resolveListDistrict`.
    */
   const requireAnyAppealAccess = requireAnyPermissionHook(deps, [
+    { key: APPEAL_REVIEW_KEY, opts: { dimension: 'district', resolveValue: districtFromStash } },
     { key: APPEAL_VOTE_KEY, opts: { dimension: 'pariwar' } },
     { key: APPEAL_FINAL_KEY, opts: { dimension: 'pariwar' } },
-    { key: APPEAL_REVIEW_KEY, opts: { dimension: 'district', resolveValue: districtFromStash } },
   ]);
   /** The LISTS have no one district: the review key is asked at the caller's OWN (`resolveQueueScopeStash`), and each ROW at its own, in the handler. */
   const resolveListDistrict = resolveQueueScopeStash(APPEAL_REVIEW_KEY);
   const requireAppealList = requireAnyPermissionHook(deps, [
-    { key: APPEAL_VOTE_KEY, opts: { dimension: 'pariwar' } },
-    { key: APPEAL_FINAL_KEY, opts: { dimension: 'pariwar' } },
     {
       key: APPEAL_REVIEW_KEY,
       opts: {
@@ -129,6 +128,8 @@ export function registerAppealRoutes(app: FastifyInstance, deps: AppDeps): void 
         resolveValue: (request: FastifyRequest): string | null => request.nomineeNameCheckQueueScope?.value ?? null,
       },
     },
+    { key: APPEAL_VOTE_KEY, opts: { dimension: 'pariwar' } },
+    { key: APPEAL_FINAL_KEY, opts: { dimension: 'pariwar' } },
   ]);
 
   // ── AC1/AC7 — member self-initiate + status (member session; pariwar from the session). NOT an

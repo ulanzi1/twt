@@ -9,9 +9,12 @@ import { describe, expect, it } from 'vitest';
 import {
   type AppealListViewerKeys,
   adjudicateClaim,
+  cancelAppealPanel,
   castAppealVote,
   castR9Vote,
+  closeClaimOnFraudFinding,
   computeStageSlaStatus,
+  computeStageSlaStatusBatch,
   decideAppealStage3,
   decideEscalatedClosure,
   decideLapseException,
@@ -39,13 +42,14 @@ import {
   reviewAppealStage1,
   reviseDecision,
   routeToR9,
+  stageSlaBatchKey,
   tookPartInClaimSql,
   voteOnFrozenClaim,
   wasAppealDecidedByTrustee,
   writeCorrectionMark,
 } from '../../../src/claim/index.js';
 import { addCalendarDays } from '../../../src/cycle-calendar/holiday-resolver.js';
-import { type ClaimId, type PariwarId, claimId as toClaimId, claimLapseExceptionId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
+import { type ClaimId, type ClaimNomineeFindingId, type PariwarId, claimId as toClaimId, claimLapseExceptionId, pariwarId as toPariwarId } from '../../../src/ids/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import {
@@ -271,6 +275,22 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page’s reads', { tim
     expect(every.seen.slice(0, 29).sort()).toEqual(hidden.map((c) => c.cid).sort());
   });
 
+  it('a row is built from LIVE rows only: a cancelled panel does not list the claim twice, and a changed vote is counted once', async () => {
+    const at = await office();
+    const c = await claimIn(at, 'Patna');
+    await deny(c);
+    await appeal(c);
+    await stage1(c, 'advance');
+    await openPanel(c);
+    await cancelAppealPanel(c.client, { ...who(c), ...trustee(PA) });
+    await openPanel(c);
+    await cast(c, PA);
+    await cast(c, PA, 'reverse');
+    // Both parts: the cancelled panel's row would be "your turn" for its member who has not voted again.
+    expect(await both(at, PA, pariwarWide)).toEqual({ mine: [], others: [c.cid] });
+    expect((await list(at, 'others', PA, pariwarWide)).items.map((i) => [i.nextStep, i.panel])).toEqual([['vote', { size: 2, cast: 1 }]]);
+  });
+
   // ── AC3 — the SQL and step 1's own rule are one rule ────────────────────────────────────────────────────────────────────────────────
   it('"took part" in SQL equals `isOriginalDecider`: a verifier, a final voter, an R9 voter, whatever they decided, and a superseded decision of each', async () => {
     const at = await office();
@@ -362,6 +382,34 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page’s reads', { tim
       expect((await listAppealDecisions(da.tx, da.pid, da.cid)).map((d) => [d.stage, d.decision, d.rationaleCiphertext])).toEqual([
         ['1', 'advance', 'enc:v1:s1'], ['2', 'advance', 'enc:v1:s2'], ['3', 'upheld', 'enc:v1:s3'],
       ]);
+    });
+
+    it('a District Admin’s REVISED refusal is the one shown: the new reason and note', async () => {
+      const c = await fullClaim(await office(), 'verifier_review');
+      await deny(c);
+      await reviseDecision(c.client, { ...who(c), ...name(DA), outcome: 'denied', reasonCode: 'other', rationaleCiphertext: 'enc:v1:revised', actor: 'operator' });
+      await appeal(c);
+      // Table order, ⛔ whichever index the planner picks: the superseded row is met first unless the read leaves it out.
+      await c.client.query('SET LOCAL enable_indexscan = off; SET LOCAL enable_indexonlyscan = off; SET LOCAL enable_bitmapscan = off');
+      expect(await refusal(c)).toMatchObject({ office: 'district_admin', reasonCode: 'other', noteCiphertext: 'enc:v1:revised' });
+    });
+
+    it('a claim CLOSED under its appeal still shows the refusal; one closed after the appeal was WON shows none', async () => {
+      const at = await office();
+      const close = (c: Ctx) =>
+        closeClaimOnFraudFinding(c.client, { ...who(c), trigger: 'fraud_finding_innocent', findingId: randomUUID() as ClaimNomineeFindingId, actor: 'operator', actorId: DA });
+      const open = await fullClaim(at, 'verifier_review');
+      await deny(open);
+      await appeal(open);
+      expect(await close(open)).toMatchObject({ closed: true });
+      expect(await refusal(open)).toMatchObject({ office: 'district_admin', noteCiphertext: 'enc:v1:da' });
+
+      const won = await fullClaim(at, 'verifier_review');
+      await deny(won);
+      await appeal(won);
+      await stage1(won, 'reversed');
+      expect(await close(won)).toMatchObject({ closed: true });
+      expect(await refusal(won)).toBeNull();
     });
 
     it('won on appeal: none stands; refused AGAIN: the second one, by the final vote and by R9 (the first was R9’s too)', async () => {
@@ -470,6 +518,9 @@ describe.skipIf(!hasDatabase)('Story 6.16a — the appeal page’s reads', { tim
       const when = new Date(stageEnteredAt!.getTime() + 5 * 86_400_000 + seconds * 1000);
       expect((await computeStageSlaStatus(at.tx, at.pid, c.cid, '1', when)).breached).toBe(late);
       expect(isAppealStageLate(row!.stageEnteredAt, 5, when)).toBe(late);
+      // …and the decisions-by-person list's `sla_breached`, which is computed in a batch.
+      const batch = await computeStageSlaStatusBatch(at.tx, at.pid, [{ claimCaseId: c.cid, stage: '1', at: when }]);
+      expect(batch.get(stageSlaBatchKey(c.cid, '1'))!.breached).toBe(late);
     }
   });
 });

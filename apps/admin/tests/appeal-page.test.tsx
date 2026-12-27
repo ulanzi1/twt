@@ -233,6 +233,22 @@ describe('the lists', () => {
     expect(client.getAppealReviewers).not.toHaveBeenCalled();
   });
 
+  it('a claim that comes back on the next page is listed once, as the later page has it', async () => {
+    client.getAppealCases.mockImplementation(async (_p: string, part: string, cursor: string | null) =>
+      part === 'others'
+        ? page(part)
+        : cursor === null
+          ? page(part, [row(CLAIM), row(CLAIM_2)], { next_cursor: 'next' })
+          : page(part, [row(CLAIM, { stage: '2', next_step: 'open_panel' })]));
+    show();
+    fireEvent.click(await screen.findByTestId('appeals-for_you-more'));
+    await waitFor(() => expect(screen.queryByTestId('appeals-for_you-more')).toBeNull());
+    const listed = screen.getAllByTestId(/^appeals-for_you-row-/);
+    expect(listed.map((el) => el.getAttribute('data-testid'))).toEqual([`appeals-for_you-row-${CLAIM_2}`, `appeals-for_you-row-${CLAIM}`]);
+    // The later row's step, ⛔ the one the claim was at when the first page was read.
+    expect(listed[1]!.textContent).not.toBe(listed[0]!.textContent);
+  });
+
   it('"Show more" asks for the next page; a page that is not the last says so', async () => {
     client.getAppealCases.mockImplementation(async (_p: string, part: string, cursor: string | null) =>
       part === 'others' ? page(part) : cursor === null ? page(part, [row(CLAIM)], { next_cursor: 'next' }) : page(part, [row(CLAIM_2)]));

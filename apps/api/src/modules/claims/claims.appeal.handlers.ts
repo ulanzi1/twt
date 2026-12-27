@@ -1006,11 +1006,15 @@ export function createAppealHandlers(deps: AppDeps) {
     },
 
     // ── ⭐ Story 6.16a (AC10; DL6) — who may sit on this claim's panel, by name ──
-    async getEligiblePanel(request: FastifyRequest): Promise<AppealEligiblePanelResponse> {
+    async getEligiblePanel(request: FastifyRequest, reply: FastifyReply): Promise<AppealEligiblePanelResponse> {
       const ctx = await adminContextOf(request);
       const claimCaseId = ids.claimId((request.params as { claimCaseId: string }).claimCaseId);
       const db = request.scopeTx!.tx;
-      if (!(await claim.getClaimCase(db, ctx.pariwarId, claimCaseId))) throw new NotFoundError('Claim not found', 'claim.not_found');
+      const claimRow = await claim.getClaimCase(db, ctx.pariwarId, claimCaseId);
+      if (!claimRow) throw new NotFoundError('Claim not found', 'claim.not_found');
+      // Who took part in a claim is said only where a panel is to be chosen: at step 2, ⛔ on any claim somebody names.
+      if (claimRow.currentState !== 'appeal_stage_2') throw new ConflictError('This claim is not at appeal stage 2', 'appeal.not_stage2');
+      void reply.header('cache-control', 'no-store');
       const people = await claim.resolveEligibleAppealPanel(db, ctx.pariwarId, claimCaseId);
       return {
         claim_case_id: claimCaseId,
@@ -1019,8 +1023,9 @@ export function createAppealHandlers(deps: AppDeps) {
     },
 
     // ── ⭐ Story 6.16a (DL7) — who has decided a step of an appeal here, by name ──
-    async getReviewers(request: FastifyRequest): Promise<AppealReviewersResponse> {
+    async getReviewers(request: FastifyRequest, reply: FastifyReply): Promise<AppealReviewersResponse> {
       const ctx = await adminContextOf(request);
+      void reply.header('cache-control', 'no-store');
       const reviewers = await claim.listAppealReviewers(request.scopeTx!.tx, ctx.pariwarId);
       return { reviewers: reviewers.map((r) => ({ actor_id: r.actorId, display: r.displayName })) };
     },

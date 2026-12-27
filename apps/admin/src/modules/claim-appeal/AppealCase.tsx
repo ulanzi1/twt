@@ -225,7 +225,10 @@ function Facts({ facts }: { facts: NonNullable<Case['facts']> }): ReactElement {
   );
 }
 
-/** The members by name and who has voted. HOW they voted, and why, only once the reader has voted or the vote is closed (AC6): until then S32 says so. */
+/**
+ * The members by name and who has voted. HOW they voted, and why, only once the reader has voted or the vote is closed: until then S32 says so. The REASONS are
+ * held back by the server (AC6, DL16). ⚠ Hiding the choices is this page's courtesy, ⛔ a guard: the server sends them (BigDev, 2026-12-27, code review).
+ */
 function Panel({ c, session }: { c: Case; session: NonNullable<Case['session']> }): ReactElement {
   const open = session.outcome !== null || c.viewer.has_voted;
   return (

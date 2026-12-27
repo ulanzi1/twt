@@ -516,7 +516,7 @@ export const AppealCaseFacts = z
   .object({
     /** The dead member; `null` ⇒ no name on record. */
     deceased_name: ReadableErasable.nullable(),
-    /** `null` ⇒ no refusal stands: the appeal was won and the claim is not refused now. */
+    /** `null` ⇒ no refusal stands: the appeal was won and the claim is not refused now. A claim closed while it was refused still shows it. */
     refusal: AppealRefusal.nullable(),
     decisions: z.array(AppealEarlierDecision),
   })

@@ -123,7 +123,7 @@ the system could not find is never used against me."* **Not checked against the 
   or between a page's LAST dated line and its footer or totals (below). Every page is asked. All that answer must agree. No page answers, or two disagree: not proved (`ambiguous`), when any payment number stands off its dated line.
   ⛔ A deposit without a number plays no part in choosing the side; DL2's rule is asked afterwards. ⛔ Never "the nearest line": it can put one member's number on another member's amount.
   Cost: a one-page PDF whose end line has no number goes to staff (about 1 in 10 in the simulation). Only PDFs with text off the dated line are affected.
-- ⛔ **SUPERSEDED in part 2026-12-27 (`2026-12-27-689`; `-686` item 1 and `-687` with it).** A side is shown ONLY by a wrapped text that repeats the number of its own line's reference column, on one side alone. The ends of pages and the spacing of lines choose nothing: without that proof a PDF with a number off its line goes to staff. The bullet above about page ends no longer holds.
+- ⛔ **SUPERSEDED in part 2026-12-27 (`2026-12-27-689`; `-686` item 1 and `-687` with it).** A side is shown ONLY by a wrapped text that repeats the number of its own line's reference column, on one side alone. The ends of pages and the spacing of lines choose nothing: without that proof a PDF with a number off its line goes to staff. The bullet above about page ends no longer holds. **And (dated line):** a wrapped number is taken only when it is the number in the same payment's reference column.
 
 **AC4 - Finding the columns.** By heading, anywhere in the first 200 rows (real files have 0 to 26 rows above it). Needed: a date, a balance, and either two amount columns or one amount with Dr/Cr.
 - Transaction / txn / tran / posting date before a plain "Date"; "Value Date" only when it is the only one (F5).
@@ -341,6 +341,17 @@ shapes are as fast on the new reader as on the old (about 340 and 430 ms), and t
 own: the nearness rules are gone. Of the 16 samples, the Axis, Canara, ICICI and Indian Bank PDFs now go to staff; every other one comes out as before. 242 reader, 42 upload-route, 290 domain, 76 jobs, 101 mobile and 60 admin
 tests passed in targeted runs, with lint and typecheck. The reader changes are still to be reviewed, and the full run is owed.
 
+
+### Review Findings (review of the reader changes)
+
+2026-12-27 - Two reviewers on the code of the previous section: an Edge Case Hunter on the reader, an Auditor on all of it. Both Blockers were reproduced. Fixed the same day; ⚠ these last fixes are not reviewed again.
+
+- [x] [Review][Patch] **Blocker - One coincidence (a charge carrying its neighbour's number) "proved" the wrong side, and every number moved.** Now a wrapped number is taken only when it is that payment's own reference (`-689`, dated line).
+- [x] [Review][Patch] **Blocker - A continuation sheet or table whose text holds no digit was dropped in silence.**
+- [x] [Review][Patch] **High - A page of payments that start with a transaction id was cut away as the page head.**
+- [x] [Review][Patch] **High - A password row whose wrapped key the key service rejects (code 3) counted as an outage** and closed its drive.
+- [x] [Review][Patch] **Medium - Ordinary page heads, payers named "Bal", serial-number columns, and "try again" after choosing a bank**; a broken UPI or NEFT number; a lost assertion; missing tests.
+- [ ] [Review][Decision] **Medium - The path for headings drawn as shapes (`-684`, SBI's PDF) still assigns wrapped text by the gaps between lines.** With gaps inside a payment wider than between payments, numbers move and the file reads (made up; no such bank is known). Not changed: `-689` named it as not decided. ⏳ BigDev. [`packages/bank-parsers/src/pdf-without-headings.ts:151`]
 
 ## Dev Notes
 
@@ -699,3 +710,4 @@ Added by the second review's fixes: `apps/admin/tests/bank-statement-client.test
 | 2026-12-27 | 2.6 | The staff word is "Bank not entered"; row 7-17 also takes an imported list (`2026-12-27-688`). Open: the locked originals |
 | 2026-12-27 | 2.7 | The fixes reviewed: 1 decision (the `-687` exception), 18 patches, 5 dismissed |
 | 2026-12-27 | 2.8 | A wrapped number is never guessed (`2026-12-27-689`); AC3 superseded in part, AC6 amended. The fix review's 18 patches applied |
+| 2026-12-27 | 2.9 | The reader changes reviewed: 2 blockers and more, fixed; a wrapped number is taken only when it is the payment's own reference. Open: the headings-as-shapes path, the locked originals |

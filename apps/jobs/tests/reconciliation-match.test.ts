@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolStatementUploadsMock, listAlertAttestationsMock, listExistingVerdictKeysMock, listConfirmedEntryIdsMock, resolveAlertLiveWindowMock, persistStatementEntriesMock, persistUnlessSetAsideMock, listEntriesForPoolsMock, claimMatcherVerdictMock, isAlertLiveMock, appendConfirmedMock, appendMismatchMock, listReadStatementEventIdsMock, listLiveConfirmedUtrsMock, appendStatementReadMock, appendStatementReadFailedMock, listSetAsideMock, listSavedMock, createKeyedStoreMock, parseStatementMock, getBytesMock } =
+const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolStatementUploadsMock, listAlertAttestationsMock, listExistingVerdictKeysMock, listConfirmedEntryIdsMock, resolveAlertLiveWindowMock, persistStatementEntriesMock, persistUnlessSetAsideMock, listEntriesForPoolsMock, claimMatcherVerdictMock, isAlertLiveMock, appendConfirmedMock, appendMismatchMock, listReadStatementEventIdsMock, listLiveConfirmedUtrsMock, appendStatementReadMock, appendStatementReadFailedMock, listSetAsideMock, listTranscribedMock, listSavedMock, createKeyedStoreMock, parseStatementMock, getBytesMock } =
   vi.hoisted(() => ({
     withPariwarScopeMock: vi.fn(),
     getCycleAlertMock: vi.fn(),
@@ -32,6 +32,7 @@ const { withPariwarScopeMock, getCycleAlertMock, listCyclePoolsMock, listPoolSta
     appendStatementReadMock: vi.fn(),
     appendStatementReadFailedMock: vi.fn(),
     listSetAsideMock: vi.fn(),
+    listTranscribedMock: vi.fn(),
     listSavedMock: vi.fn(),
     createKeyedStoreMock: vi.fn(),
     parseStatementMock: vi.fn(),
@@ -65,6 +66,7 @@ vi.mock('@twt/domain', async (importOriginal) => {
       appendStatementRead: appendStatementReadMock,
       appendStatementReadFailed: appendStatementReadFailedMock,
       listSetAsideStatementEventIds: listSetAsideMock,
+      listTranscribedStatementEventIds: listTranscribedMock,
       listStatementsWithSavedRows: listSavedMock,
     },
   };
@@ -145,6 +147,7 @@ beforeEach(() => {
   appendStatementReadMock.mockResolvedValue(true);
   appendStatementReadFailedMock.mockResolvedValue(true);
   listSetAsideMock.mockResolvedValue(new Set<string>());
+  listTranscribedMock.mockResolvedValue(new Set<string>());
   listSavedMock.mockResolvedValue(new Set<string>());
 });
 
@@ -803,6 +806,19 @@ describe('runReconciliationMatch — a file that cannot be read (Story 7.14)', (
     expect(getBytesMock).not.toHaveBeenCalled();
     expect(failures()).toEqual([]);
     expect(readIds()).toEqual(['saved']);
+  });
+
+  it('⭐ 7.17 AC7 — a file waiting for a person is skipped; with an accepted list it is never fetched, and is READ, with no deposits too (⛔ `empty`)', async () => {
+    const byHand = (id: string) => ({ ...up(id), parsed: false, parserVersion: null });
+    listPoolStatementUploadsMock.mockResolvedValue([byHand('waits'), byHand('listed'), byHand('no-deposits'), byHand('done')]);
+    listTranscribedMock.mockResolvedValue(new Set(['listed', 'no-deposits', 'done']));
+    listSavedMock.mockResolvedValue(new Set(['listed', 'done'])); // the one without deposits saved no line
+    listReadStatementEventIdsMock.mockResolvedValue(new Set(['done']));
+    await runReconciliationMatch(deps(), envelope());
+    expect(getBytesMock).not.toHaveBeenCalled();
+    expect(readIds()).toEqual(['listed', 'no-deposits']);
+    expect(appendStatementReadMock.mock.calls.map(([, input]) => (input as { payload: { empty?: true } }).payload.empty)).toEqual([undefined, undefined]);
+    expect(failures()).toEqual([]);
   });
 
   it('AC3 / F7 — two runs: rows saved and a verdict fails; the stored file is lost; the next run finishes it, with no failure', async () => {

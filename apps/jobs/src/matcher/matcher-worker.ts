@@ -19,6 +19,8 @@
 //             nothing, try at the next run.
 //             Story 7.14: a failure is also RECORDED, at most once per Indian day (`reconciliation.statement-read-failed`), so that a
 //             person can set aside a file that keeps failing. A file set aside is never fetched; nor is one whose rows are already saved.
+//             Story 7.17: a file the upload could not prove (`parsed: false`) waits for a person and is skipped, UNTIL a list for it is accepted: then
+//             its lines are saved, so it is never fetched, and Phase 5 marks it read. With no deposits in it too: a checked statement is ⛔ `empty`.
 //   Phase 3 — load the cycle's persisted entries (cross-pool, for wrong-pool detection) and run `matchPool`
 //             per pool. ⛔ A pool already `settled` gets no new verdict; its rows still count for the others' wrong-pool check.
 //   Phase 4 — EMIT each verdict, guarded by the three-layer monotonic invariant (AC5): the keyed-store claim
@@ -236,6 +238,7 @@ export async function runReconciliationMatch(
     }
     const readStatementIds = await reconciliation.listReadStatementEventIds(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
     const setAsideIds = await reconciliation.listSetAsideStatementEventIds(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
+    const transcribedIds = await reconciliation.listTranscribedStatementEventIds(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
     const savedStatementIds = await reconciliation.listStatementsWithSavedRows(db, { pariwarId, poolIds: pools.map((p) => p.poolId) });
     const attestations = await reconciliation.listAlertAttestations(db, { pariwarId, alertId: alert.alertId });
     const existing = await reconciliation.listExistingVerdictKeys(db, { pariwarId, alertId: alert.alertId });
@@ -250,6 +253,7 @@ export async function runReconciliationMatch(
       uploadsByPool,
       readStatementIds,
       setAsideIds,
+      transcribedIds,
       savedStatementIds,
       attestations,
       existing,
@@ -287,10 +291,11 @@ export async function runReconciliationMatch(
         reconciliation.readStatementPasswords(db, deps.encryption, { pariwarId, poolId: p.poolId, onUnreached: () => (unreached = true) }),
       ));
     for (const up of ctx.uploadsByPool.get(p.poolId) ?? []) {
-      if (!up.parsed) continue; // a fallback/unparseable upload has no matchable entries.
+      const isTranscribed = ctx.transcribedIds.has(up.statementEventId); // a list for it was accepted (Story 7.17)
+      if (!up.parsed && !isTranscribed) continue; // it waits for a person, and has nothing to match.
       if (ctx.readStatementIds.has(up.statementEventId)) continue; // finished with already — its saved rows are matched below.
       if (ctx.setAsideIds.has(up.statementEventId)) continue; // a person decided: never fetched again (Story 7.14).
-      if (ctx.savedStatementIds.has(up.statementEventId)) {
+      if (isTranscribed || ctx.savedStatementIds.has(up.statementEventId)) {
         // Its rows are saved (a save is all or nothing) and only a verdict was missing: ⛔ fetch it again. If the stored file were lost
         // meanwhile, a good statement could never be finished with (Story 7.14, F7).
         savedByPool.set(p.poolId, [...(savedByPool.get(p.poolId) ?? []), up.statementEventId]);

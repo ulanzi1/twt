@@ -13,7 +13,7 @@ const [A, B]: [string, string] = [randomUUID(), randomUUID()];
 
 describe.skipIf(!DATABASE_URL)('the statement-password sweep', { timeout: 30_000 }, () => {
   let pool: pg.Pool;
-  /** As in production: a login that passes RLS and holds only what `twt_service` holds. */
+  /** As in production: a login that passes RLS and holds only what `twt_service` holds. ⚠ Look again when Row 26 (`jobs-db-role`) changes that. */
   let asJobs: pg.Pool;
   const role = `sweep_like_${randomUUID().slice(0, 8)}`;
   beforeAll(async () => {

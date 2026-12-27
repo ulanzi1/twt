@@ -13,6 +13,7 @@
 -- `twt_service` (the jobs login's role): SELECT, DELETE, and UPDATE of `last_used_at`. The matcher opens a drive's files and says when, settling and the
 -- daily job delete. ⛔ INSERT: a password arrives only with a family's upload. ⚠ That login passes RLS by BYPASSRLS, so there is no policy for it, and
 -- every one of its statements names the Pariwar (`reconciliation/statement-passwords.ts`).
+-- ⚠ Look at these grants again when Row 26 (`jobs-db-role`) gives the jobs login another posture.
 
 CREATE TABLE "statement_file_passwords" (
 	"password_id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

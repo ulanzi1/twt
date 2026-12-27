@@ -17947,3 +17947,4 @@ Added the same day by the three review rounds over the patches themselves. All l
 - **The picker's copy of the statement stays in the app's cache.** `copyToCacheDirectory` leaves it after success, refusal or a different file; the app never deletes it. Older than 7.19.
 - **A multipart upload has no timeout on Android.** `callMultipart` passes no abort signal, so a stalled connection can spin without end.
 - **"Resume failed" offers only the helpline.** Its words say the family can start again, and a corrupt draft is never cleared there.
+- **The jobs process writes no key-audit line.** `apps/jobs` installs no `kms.auditHook` (only two CLIs do), so no decryption there is logged, the matcher's password decryptions included. The gap for other jobs decrypts is older than 7.19; owner: the first story that installs the hook in `apps/jobs/src/boot.ts`.

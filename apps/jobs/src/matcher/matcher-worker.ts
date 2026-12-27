@@ -323,7 +323,14 @@ export async function runReconciliationMatch(
         }
       } catch (err) {
         // The key service or the database did not answer, or no thread came free: nobody tried this file, so it has ⛔ failed. ⛔ The error's text.
+        // (A fault in reading the file itself is not thrown: the reader answers `not_proved`.)
         alarm(`[jobs] reconciliation-match: statement ${up.statementEventId} (pool ${p.poolId}) could not be tried — ${errorClass(err)} (the next run tries again)`);
+        continue;
+      }
+      if (reading.outcome === 'not_opened') {
+        // The limits ended the try before a password opened it (a loaded machine): nothing is known about the file, so it has ⛔ failed. Two such
+        // days would let staff set aside a good locked file, which cannot be undone.
+        alarm(`[jobs] reconciliation-match: statement ${up.statementEventId} (pool ${p.poolId}) could not be opened in time (the next run tries again)`);
         continue;
       }
       if (reading.outcome !== 'read') {

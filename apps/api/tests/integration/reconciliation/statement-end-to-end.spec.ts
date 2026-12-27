@@ -68,31 +68,45 @@ describe.skipIf(!hasDatabase)('a statement from any bank — END TO END (Story 7
 
   /** A drive frozen ten days ago, spawned and opened by the shipped code, whose nominee is signed in and stepped up. */
   async function openDrive(): Promise<Drive> {
-    const w = await seedMemorialWorld(app, { poolState: 'settled', legalName: null });
-    await handover(app, w);
-    const cohort = await seedPoolCohort(app.pool, { scale: 2, n: 1, cycleCount: 1, pariwarId: w.pariwarId });
-    await app.pool.query(
-      `INSERT INTO claim_nominee_bank_accounts
-         (claim_case_id, pariwar_id, account_rank, account_holder_name_ciphertext, account_number_ciphertext, ifsc_ciphertext, bank_name, branch)
-       VALUES ($1, $2, 1, 'enc', 'enc', 'enc', $3, NULL)`,
-      [w.claimCaseId, w.pariwarId, BANK],
-    );
+    return (await openDrives(1))[0]!;
+  }
+
+  /** `count` drives of ONE Pariwar and ONE cycle: what a single matcher run works through together. */
+  async function openDrives(count: number): Promise<Drive[]> {
+    const worlds: MemorialWorld[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const w = await seedMemorialWorld(app, { poolState: 'settled', legalName: null, ...(worlds[0] ? { intoPariwar: worlds[0].pariwarId } : {}) });
+      await handover(app, w);
+      await app.pool.query(
+        `INSERT INTO claim_nominee_bank_accounts
+           (claim_case_id, pariwar_id, account_rank, account_holder_name_ciphertext, account_number_ciphertext, ifsc_ciphertext, bank_name, branch)
+         VALUES ($1, $2, 1, 'enc', 'enc', 'enc', $3, NULL)`,
+        [w.claimCaseId, w.pariwarId, BANK],
+      );
+      worlds.push(w);
+    }
+    const own = worlds[0]!.pariwarId;
+    const cohort = await seedPoolCohort(app.pool, { scale: 2 * count, n: 1, cycleCount: 1, pariwarId: own });
     const cycle = randomUUID();
     await app.pool.query(
       `INSERT INTO cycle_freeze_commits (commit_id, pariwar_id, actor_id, actor_display, committed_claim_ids, committed_at)
        VALUES ($1, $2, $3, 'Test Trustee', $4::uuid[], $5)`,
-      [cycle, w.pariwarId, randomUUID(), [w.claimCaseId], new Date(Date.now() - 10 * DAY_MS)],
+      [cycle, own, randomUUID(), worlds.map((w) => w.claimCaseId), new Date(Date.now() - 10 * DAY_MS)],
     );
-    const pariwarId = ids.pariwarId(w.pariwarId);
+    const pariwarId = ids.pariwarId(own);
     const cycleId = ids.cycleFreezeCommitId(cycle);
-    const plan = await withPariwarScope(app.pool, w.pariwarId, (db) => poolDomain.planCycleSpawn(db, { pariwarId, cycleId, frozenClaims: [{ claimCaseId: w.claimCaseId }] }));
-    await withPariwarScope(app.pool, w.pariwarId, (_db, client) =>
-      poolDomain.spawnChildPool(client, plan.children[0]!, poolDomain.createPoolAssignmentSeam(), cohort.memberIds, true),
+    const plan = await withPariwarScope(app.pool, own, (db) => poolDomain.planCycleSpawn(db, { pariwarId, cycleId, frozenClaims: worlds.map((w) => ({ claimCaseId: w.claimCaseId })) }));
+    for (const child of plan.children) {
+      await withPariwarScope(app.pool, own, (_db, client) => poolDomain.spawnChildPool(client, child, poolDomain.createPoolAssignmentSeam(), cohort.memberIds, true));
+    }
+    await withPariwarScope(app.pool, own, (_db, client) => poolDomain.finalizeCycleIfComplete(client, { pariwarId, cycleId, poolCount: count }));
+    const { alertId } = await runCycleOpenAlert({ pool: app.pool }, { requestId: 'e2e', pariwarId: own, actorId: null, traceId: 'e2e', payload: { cycleId: cycle } });
+    return Promise.all(
+      worlds.map(async (w) => {
+        const { rows } = await app.pool.query<{ pool_id: string }>('SELECT pool_id FROM pools WHERE cycle_id = $1 AND claim_case_id = $2', [cycle, w.claimCaseId]);
+        return { ...w, poolId: rows[0]!.pool_id, cycleId: cycle, alertId, contributors: cohort.memberIds };
+      }),
     );
-    await withPariwarScope(app.pool, w.pariwarId, (_db, client) => poolDomain.finalizeCycleIfComplete(client, { pariwarId, cycleId, poolCount: 1 }));
-    const { alertId } = await runCycleOpenAlert({ pool: app.pool }, { requestId: 'e2e', pariwarId: w.pariwarId, actorId: null, traceId: 'e2e', payload: { cycleId: cycle } });
-    const { rows } = await app.pool.query<{ pool_id: string }>('SELECT pool_id FROM pools WHERE cycle_id = $1', [cycle]);
-    return { ...w, poolId: rows[0]!.pool_id, cycleId: cycle, alertId, contributors: cohort.memberIds };
   }
 
   const enterNumber = (d: Drive, who: number, utr: string) =>
@@ -208,7 +222,7 @@ describe.skipIf(!hasDatabase)('a statement from any bank — END TO END (Story 7
       reconciliation.readStatementPasswords(db, app.deps.encryption, { pariwarId: ids.pariwarId(d.pariwarId), poolId: ids.poolId(d.poolId) }),
     );
     expect(passwordsLeft).toEqual([]);
-    const reading = await readStatementFile({ bytes: stored, context: { bankName: BANK, addedOn: first[0]!.date, window: {} }, passwords: async () => [] });
+    const reading = await readStatementFile({ bytes: stored, context: { bankName: BANK, addedOn: first[0]!.date, window: {} }, passwords: async () => passwordsLeft.map((k) => k.password) });
     expect(reading.outcome).toBe('locked');
     expect(await family(d, second, password)).toEqual({ status: 404, said: 'reconciliation.no_active_pool' });
   });
@@ -263,17 +277,18 @@ describe.skipIf(!hasDatabase)('a statement from any bank — END TO END (Story 7
   });
 
   it('another drive’s kept password is never tried: not by the upload, not by the matcher', async () => {
-    const [a, b] = [await openDrive(), await openDrive()];
-    await enterNumber(b, 0, '612345678921');
+    // ⛔ The SAME Pariwar and the SAME cycle: across Pariwars RLS would hide the other's row, and across cycles no run ever holds both.
+    const [a, b] = (await openDrives(2)) as [Drive, Drive];
     const password = newPassword();
-    const locked = lockExcel(excel(await payments([[0, 'UPI/CR/612345678921/RAMESH KUMAR/SBIN/ramesh@oksbi/Sahyog', 500]])), password);
+    const locked = lockExcel(excel(await payments([[0, 'INTEREST CREDIT', 12.25]])), password);
     expect(await family(a, locked, password)).toEqual({ status: 200, said: 'parsed' });
     expect(await family(b, locked)).toEqual({ status: 422, said: 'reconciliation.password_needed' });
     expect(await family(b, locked, password)).toEqual({ status: 200, said: 'parsed' });
     // B's own is lost; A's opens the same file, and is ⛔ B's to use.
     await app.pool.query('DELETE FROM statement_file_passwords WHERE pool_id = $1', [b.poolId]);
-    expect(await match(b)).toMatchObject({ confirmed: 0, statementsRead: 0 });
+    expect(await match(b)).toMatchObject({ statementsRead: 1 });
     expect(await keptPasswords(a)).toBe(1);
+    expect(await eventsOf(a.poolId, 'reconciliation.statement-read-failed')).toHaveLength(0);
     expect(await eventsOf(b.poolId, 'reconciliation.statement-read-failed')).toHaveLength(1);
   });
 

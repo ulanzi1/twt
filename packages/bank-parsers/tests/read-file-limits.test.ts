@@ -35,6 +35,13 @@ describe('a limit, and a locked file', () => {
     }
   });
 
+  it('⛔ a fault of ours on a file is the file’s answer, not an error: thrown, it would be tried for ever', async () => {
+    const hostile = { get date(): string { throw new TypeError('the cell said 500.00'); } };
+    expect(await read(csvFile([]), [{ outcome: 'opened', tables: [{ name: ',', rows: [CSV_HEADINGS, [hostile, 'x', '', '', '1.00', '1.00']] }] }])).toEqual({
+      outcome: 'not_proved', reason: 'limits', password: null,
+    });
+  });
+
   it('our own work on what came back ends in time too', async () => {
     const rows = Array.from({ length: 60_000 }, (_, i) => ['01/12/2026', `UPI/CR/${512_345_600_000 + i}/RAM`, '', '', '1.00', `${i + 1}.00`]);
     let now = Date.now();

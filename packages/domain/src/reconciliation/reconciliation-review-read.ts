@@ -1057,12 +1057,16 @@ export async function getReconciliationCaseDetail(
     pariwarId, poolIds: [poolId as PoolId], statementEventIds: uploads.map((u) => u.statementEventId),
   });
   const statusOf = (u: (typeof uploads)[number]) => statementStatus(u, statements, savedRows);
+  const familyBanks = (await listFamilyBanks(db, { pariwarId, claimCaseIds: [poolCtx.claimCaseId] })).get(poolCtx.claimCaseId) ?? [];
+  // A request whose bank is no longer on the claim (its name was corrected since): no statement can carry that name again.
+  const isGone = (bankCode: string): boolean => familyBanks.length > 0 && !familyBanks.some((b) => isSameBankOnEvents(b.bankName, bankCode));
   const uncheckedStatements: UncheckedStatements = {
     setAside: uploads.filter((u) => statusOf(u) === 'set_aside').length,
     empty: uploads.filter((u) => statusOf(u) === 'empty').length,
     // A request that names no bank has none to match: any later statement that has been read answers it.
     awaitingTranscription: transcriptionRequests.filter(
-      ({ version, bankCode }) => !isTranscriptionAnswered(poolId, version, statements, (id) => bankCode === null || isSameBankOnEvents(bankOf.get(id) ?? '', bankCode)),
+      ({ version, bankCode }) =>
+        !isTranscriptionAnswered(poolId, version, statements, (id) => bankCode === null || isGone(bankCode) || isSameBankOnEvents(bankOf.get(id) ?? '', bankCode)),
     ).length,
     notYetRead: uploads.filter((u) => !savedRows.has(u.statementEventId) && (statusOf(u) === 'failed' || statusOf(u) === 'waiting')).length,
   };
@@ -1076,8 +1080,6 @@ export async function getReconciliationCaseDetail(
               .flatMap((u) => bankOf.get(u.statementEventId) ?? []),
           ),
         ].sort();
-  const familyBanks = (await listFamilyBanks(db, { pariwarId, claimCaseIds: [poolCtx.claimCaseId] })).get(poolCtx.claimCaseId) ?? [];
-
   const attestation =
     memberId === null
       ? null

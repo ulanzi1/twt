@@ -182,8 +182,8 @@ export * from './memorial/index.js';
 // Story 9.2 — the FIRST reconciliation contract: the parser normalization-output SUMMARY
 // (ParseResultSummary) the 9.3 <BankStatementUpload> surface renders (counts + provenance,
 // never the entries — the canonical BankStatementEntry is owned by @twt/domain, not shadowed
-// here). BankCodeSchema is a local enum kept in lockstep with @twt/domain by a test-only
-// guard (bundle boundary). No route/`.openapi()` in 9.2 — the tenant-scoped upload endpoint
+// here). The bank is its NAME as recorded on the claim since Story 7.19 (any bank), no longer
+// an enum. No route/`.openapi()` in 9.2 — the tenant-scoped upload endpoint
 // is Story 9.3's transport (openapi/v1.yaml stays byte-identical).
 export * from './reconciliation/index.js';
 

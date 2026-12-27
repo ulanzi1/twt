@@ -209,6 +209,39 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     expect(await awaiting()).toBe(0);
   });
 
+  it('a request under a bank name that was corrected since: a later statement answers it; while the name is on the claim, only that bank’s does', async () => {
+    const { client, tx } = getTx();
+    const d = await drive(tx, 'closed');
+    const memberId = randomUUID();
+    await d.put(d.alertId, 'contribution.reconciliation-mismatch', { poolId: d.poolId, memberId, alertId: d.alertId, reason: 'wrong_pool' }, at(12));
+    const account = (rank: number, bank: string) =>
+      client.query(
+        `INSERT INTO claim_nominee_bank_accounts
+           (claim_case_id, pariwar_id, account_rank, account_holder_name_ciphertext, account_number_ciphertext, ifsc_ciphertext, bank_name, branch)
+         VALUES ($1, $2, $3, 'enc', 'enc', 'enc', $4, NULL)`,
+        [d.claimCaseId, PARIWAR_A, rank, bank],
+      );
+    await client.query("SET LOCAL app.claim_state_writer = 'on'");
+    await client.query(
+      `INSERT INTO claims (claim_case_id, pariwar_id, deceased_member_id, intake_channels, current_state, state_event_version)
+       VALUES ($1, $2, $3, ARRAY['member_app']::claim_intake_channel[], 'approved', 1)`,
+      [d.claimCaseId, PARIWAR_A, randomUUID()],
+    );
+    await account(1, 'Canara Bank Ltd');
+    await account(2, 'HDFC Bank');
+    const awaiting = async () => {
+      await enterAppScope(client, PARIWAR_A);
+      const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: buildCaseKey('mismatch', d.poolId, memberId), now: NOW });
+      return detail!.uncheckedStatements.awaitingTranscription;
+    };
+    await d.put(d.poolId, 'reconciliation.manual_transcription_requested', { poolId: d.poolId, bankCode: 'HDFC Bank', reason: 'parse_failed' }, at(18));
+    await d.about('read', await d.upload(19, { bankCode: 'Canara Bank Ltd' }));
+    expect(await awaiting()).toBe(1); // HDFC is still on the claim: Canara's statement says nothing about its file
+    await d.put(d.poolId, 'reconciliation.manual_transcription_requested', { poolId: d.poolId, bankCode: 'Canara Bank', reason: 'parse_failed' }, at(20));
+    await d.about('read', await d.upload(21, { bankCode: 'Canara Bank Ltd' }));
+    expect(await awaiting()).toBe(1); // “Canara Bank” is no longer a name on the claim: answered. HDFC's is not
+  });
+
   it('AC7 — on an open drive the banks line has nothing to say', async () => {
     const { client, tx } = getTx();
     const d = await drive(tx, 'live');

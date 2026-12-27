@@ -37,7 +37,7 @@ import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js'
 import { requireAnyPermissionHook, requirePermissionHook } from '../rbac/index.js';
 import { requireStepUp } from '../step-up/gate.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
-import { createReconciliationHandlers, type UploadTarget } from './handlers.js';
+import { createReconciliationHandlers, type InScope, type UploadTarget } from './handlers.js';
 import { createStatementDrivesHandlers } from './statement-drives.handlers.js';
 
 const RECONCILIATION_TAG = 'reconciliation';
@@ -59,14 +59,33 @@ const PariwarParam = z.object({ pariwarId: z.string().uuid() }).strict();
 const StatementParam = z.object({ pariwarId: z.string().uuid(), statementEventId: z.string().uuid() }).strict();
 
 /**
- * Per-request post-commit enqueue handoff (Decision D6/D7 — the enqueue-primary MUST fire after the scope-tx
- * commits, never before). The handler stashes what the enqueue needs; the route's `onResponse` hook — which
- * Fastify guarantees runs strictly AFTER `onSend` (where the multi-tenant lifecycle hook commits the scope tx,
- * `apps/api/src/modules/multi-tenant/index.ts`) — reads it back and fires the enqueue. This is what makes the
- * enqueue genuinely post-commit for the STAFF route, which rides the shared scope-resolution middleware's
- * request-scoped tx rather than opening/closing its own.
+ * Per-request post-commit enqueue handoff (Decision D6/D7 — the enqueue-primary MUST fire after the upload is
+ * committed, never before). The handler stashes what the enqueue needs; the route's `onResponse` hook reads it
+ * back and fires the enqueue. The upload core commits its own filing transaction before the handler returns.
  */
 const pendingMatchEnqueue = new WeakMap<FastifyRequest, { readonly cycleId: string; readonly pariwarId: string }>();
+
+/**
+ * A short transaction of its own for each thing the upload core asks of the database (`2026-12-27-686`): ⛔ none is open while the file arrives or
+ * is read.
+ */
+function scopeRunner(deps: AppDeps, pariwarId: string): InScope {
+  return async (work) => {
+    const scopeTx = await openScopeTx(deps, pariwarId);
+    let ok = false;
+    try {
+      const result = await work(scopeTx);
+      ok = true;
+      return result;
+    } finally {
+      await closeScopeTx(scopeTx, ok);
+    }
+  };
+}
+
+/** An app from before 7.19 sends one of five codes and no name, and expects a code back. */
+const answeringAs = ({ bank_name: named, bank_code: oldCode }: { bank_name?: string; bank_code?: string }): { answerAsBank?: string } =>
+  named === undefined && oldCode !== undefined ? { answerAsBank: oldCode } : {};
 
 /** The bank the statement is for, by its name on the claim (Story 7.19, DL1): asked only when the claim's accounts are at different banks. */
 async function bankOf(
@@ -122,9 +141,8 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
       const query = request.query as z.infer<typeof MemberUploadQuery>;
       const pariwarId = ids.pariwarId(pariwarIdStr);
       const memberId = ids.memberId(memberIdStr);
-      const scopeTx = await openScopeTx(deps, pariwarIdStr);
-      let ok = false;
-      try {
+      const inScope = scopeRunner(deps, pariwarIdStr);
+      const target = await inScope(async (scopeTx): Promise<UploadTarget> => {
         // The pool is the nominee's ACTIVE pool (the Ravi-mode session-as-deceased identity): `live`, or `closed` and
         // still being checked (Story 7.12). Not a validated nominee with such a pool ⇒ a dignified 404 (no
         // cross-pool existence oracle).
@@ -132,24 +150,22 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
         if (active === null) {
           throw new NotFoundError('No active pool to reconcile', 'reconciliation.no_active_pool');
         }
-        const target: UploadTarget = {
+        return {
           pariwarId,
           poolId: ids.poolId(active.pool.poolId),
           claimCaseId: ids.claimId(active.pool.claimCaseId),
           cycleId: active.pool.cycleId,
           bankName: await bankOf(scopeTx, pariwarId, ids.claimId(active.pool.claimCaseId), query),
+          ...answeringAs(query),
           actorId: memberIdStr,
           role: 'nominee',
         };
-        const body = await h.uploadBankStatement(request, scopeTx, target);
-        ok = true;
-        // Decision D7 — the enqueue-primary latency optimizer. Handed off to the route's `onResponse` hook
-        // (fires strictly after this scope tx commits, never before — see `pendingMatchEnqueue`'s header).
-        pendingMatchEnqueue.set(request, { cycleId: active.pool.cycleId, pariwarId: pariwarIdStr });
-        return body;
-      } finally {
-        await closeScopeTx(scopeTx, ok);
-      }
+      });
+      const body = await h.uploadBankStatement(request, target, inScope);
+      // Decision D7 — the enqueue-primary latency optimizer. Handed off to the route's `onResponse` hook
+      // (fires strictly after the upload is committed, never before — see `pendingMatchEnqueue`'s header).
+      pendingMatchEnqueue.set(request, { cycleId: target.cycleId, pariwarId: pariwarIdStr });
+      return body;
     },
   );
 
@@ -195,15 +211,15 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
         claimCaseId: ids.claimId(pool.claimCaseId),
         cycleId: pool.cycleId,
         bankName: await bankOf(scopeTx, pariwarId, ids.claimId(pool.claimCaseId), bank),
+        ...answeringAs(bank),
         actorId: operatorId,
         role: 'staff',
       };
-      // The staff route rides the middleware's scope tx (committed/rolled-back by the scope-resolution
-      // wrapper), so this handler does not open/close its own — the 6.5 helpline-document precedent.
-      const body = await h.uploadBankStatement(request, scopeTx, target);
-      // Decision D7 — the enqueue-primary latency optimizer. Genuinely POST-COMMIT: handed off to the
-      // route's `onResponse` hook, which Fastify guarantees runs strictly after `onSend` — the hook where the
-      // multi-tenant lifecycle commits THIS scope tx (see `pendingMatchEnqueue`'s header comment).
+      // ⛔ The middleware's transaction has done its work (the permission check, the drive, the bank): ended HERE, so that its connection is not
+      // held while the file arrives and is read. The lifecycle hooks find it closed. The core runs its own.
+      await closeScopeTx(scopeTx, true);
+      const body = await h.uploadBankStatement(request, target, scopeRunner(deps, scopeTx.pariwarId));
+      // Decision D7 — the enqueue-primary latency optimizer, handed off to the route's `onResponse` hook.
       pendingMatchEnqueue.set(request, { cycleId: pool.cycleId, pariwarId });
       return body;
     },

@@ -2,7 +2,8 @@
 // same inputs, so they cannot disagree about whether a file was read (`2026-12-26-663`, `-666`).
 //
 // The kind from the bytes, the opening in a limited thread, the rows, the headings, the proof. ⛔ It never throws the file's words, and it
-// throws only when nothing could be tried (`StatementReaderBusyError`).
+// throws only when nothing could be tried (`StatementReaderBusyError`, or `passwords` itself). What goes wrong in our own work on a file is the
+// file's answer, `not_proved`: thrown, the matcher would try it for ever, nobody could set it aside, and its drive would never settle.
 
 import { findHeading, type Columns } from './columns.js';
 import { cellText, parseDate, parseMoney, type Cell, type TableRow } from './cells.js';
@@ -70,9 +71,8 @@ export async function readStatementFile({ bytes, context, passwords }: ReadState
       const table = kind === 'text' ? tableOfText(opened.tables) : tableOfWorkbook(opened.tables);
       reading = typeof table === 'string' ? { ok: false, reason: table } : readTable(table, context, { inTime });
     }
-  } catch (err) {
-    if (!(err instanceof OutOfTime)) throw err;
-    reading = { ok: false, reason: 'limits' };
+  } catch {
+    reading = { ok: false, reason: 'limits' }; // out of time, or a fault of ours on this file. ⛔ Its error: it could quote a cell.
   }
   if (!reading.ok) return { outcome: 'not_proved', reason: reading.reason, password };
   return { outcome: 'read', entries: reading.entries, rejected: reading.rejected, password };

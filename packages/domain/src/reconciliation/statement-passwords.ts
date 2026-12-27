@@ -5,7 +5,8 @@
 //   · a password leaves here only as the answer to "open this locked file" — ⛔ on the wire, in an event, an audit line, a log or an error;
 //   · it goes with the drive: `alert/settle.ts` deletes it in the transaction that settles the drive, else the daily job after 180 days.
 //
-// ⚠ Each decryption writes a key-audit line: ask for the passwords once per run, and only when a file turned out to be locked.
+// ⚠ Each decryption writes a key-audit line in the API; ⛔ not yet in `apps/jobs`, whose key service has no audit hook (deferred-work.md). Ask for
+// the passwords once per run, and only when a file turned out to be locked.
 
 import { and, desc, eq, inArray, lt, notInArray } from 'drizzle-orm';
 import type pg from 'pg';
@@ -46,7 +47,8 @@ export async function lockStatementPasswords(client: pg.PoolClient, poolId: Pool
 
 /**
  * The drive's passwords, the newest first: the order in which a locked file is tried. `except`: those the caller holds already. ⛔ Throws when the key
- * service is down: not the file's fault.
+ * service is down: not the file's fault. ⛔ A damaged row must not close every locked file of the drive: one that is no envelope at all is always left
+ * out (no outage does that), and one that cannot be decrypted is left out when another can.
  */
 export async function readStatementPasswords(
   db: Db,
@@ -64,13 +66,24 @@ export async function readStatementPasswords(
       ),
     )
     .orderBy(desc(statementFilePasswords.createdAt), desc(statementFilePasswords.passwordId));
-  return Promise.all(
-    rows.map(async ({ passwordId, ciphertext }) => ({
+  const whole = rows.flatMap(({ passwordId, ciphertext }) => {
+    try {
+      return [{ passwordId, sealed: ciphertext, envelope: parseEnvelope(ciphertext) }];
+    } catch {
+      return [];
+    }
+  });
+  const tried = await Promise.allSettled(
+    whole.map(async ({ passwordId, sealed, envelope }) => ({
       passwordId,
-      sealed: ciphertext,
-      password: Buffer.from(await decryptTier1(parseEnvelope(ciphertext), contextOf(pariwarId), crypto.kms, crypto.kekRef)).toString('utf-8'),
+      sealed,
+      password: Buffer.from(await decryptTier1(envelope, contextOf(pariwarId), crypto.kms, crypto.kekRef)).toString('utf-8'),
     })),
   );
+  const opened = tried.flatMap((t) => (t.status === 'fulfilled' ? [t.value] : []));
+  const failed = tried.find((t) => t.status === 'rejected');
+  if (failed && opened.length === 0) throw failed.reason;
+  return opened;
 }
 
 /** The password as it is stored. Made BEFORE any lock is taken: it asks the key service. */

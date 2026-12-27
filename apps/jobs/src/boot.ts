@@ -93,6 +93,7 @@ import {
   SMS_DELIVERY_CORRELATOR_TZ,
   registerSmsDeliveryCorrelatorCron,
 } from './sms-delivery-correlator.js';
+import { DEFAULT_STATEMENT_PASSWORD_SWEEP_CRON, STATEMENT_PASSWORD_SWEEP_TZ, registerStatementPasswordSweepCron } from './statement-password-sweep.js';
 import { DEFAULT_SMS_DELIVERY_PRUNE_CRON, SMS_DELIVERY_PRUNE_TZ, registerSmsDeliveryPruneCron } from './sms-delivery-prune.js';
 import {
   DEFAULT_IDENTITY_DOCUMENT_SWEEP_CRON,
@@ -254,6 +255,7 @@ const TELEGRAM_WEBHOOK_PROCESSOR_CRON =
 // MSG91's SMS delivery reports (Story 6.37b): the correlator every minute, the inbox prune and the silence check daily (IST).
 const SMS_DELIVERY_CORRELATOR_CRON = process.env['SMS_DELIVERY_CORRELATOR_CRON'] ?? DEFAULT_SMS_DELIVERY_CORRELATOR_CRON;
 const SMS_DELIVERY_PRUNE_CRON = process.env['SMS_DELIVERY_PRUNE_CRON'] ?? DEFAULT_SMS_DELIVERY_PRUNE_CRON;
+const STATEMENT_PASSWORD_SWEEP_CRON = process.env['STATEMENT_PASSWORD_SWEEP_CRON'] ?? DEFAULT_STATEMENT_PASSWORD_SWEEP_CRON;
 const IDENTITY_DOCUMENT_SWEEP_CRON = process.env['IDENTITY_DOCUMENT_SWEEP_CRON'] ?? DEFAULT_IDENTITY_DOCUMENT_SWEEP_CRON;
 const SMS_DELIVERY_SILENCE_CRON = process.env['SMS_DELIVERY_SILENCE_CRON'] ?? DEFAULT_SMS_DELIVERY_SILENCE_CRON;
 // Validity-cache GC sweep (Story 4.8, Task 4). Every 15 min by default (IST). Storage hygiene ONLY.
@@ -1088,6 +1090,10 @@ async function main(): Promise<void> {
     // review-queue ordering, Sahyog Vivran publication) read a fact no code could produce.
     // ⚠ Unlike its sibling this sweep is PRIMARY, not recovery — a time boundary has nothing to hook.
     await registerCloseCycleAlertWorkers(boss, { pool }, { sweepCron: CLOSE_CYCLE_ALERT_SWEEP_CRON });
+
+    // ── A statement file's password, 180 days after it last opened a file (Story 7.19, `-681` DL5) ──────────────
+    // For the drive that is never Verified; one that is loses its passwords in the settle sweep's own transaction, just below.
+    await registerStatementPasswordSweepCron(boss, { pool }, { cron: STATEMENT_PASSWORD_SWEEP_CRON, tz: STATEMENT_PASSWORD_SWEEP_TZ });
 
     // ── The settle sweep (Story 7.12) — the `pool.settled` + `alert.settled` PRODUCER ────────────────────
     // The third of the three: opened above, closed above, and here marked checked — once the checking period has passed, a statement

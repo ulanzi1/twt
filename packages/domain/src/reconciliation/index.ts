@@ -40,6 +40,8 @@ export * from './statement-drives-read.js';
 // Story 7.12 (DL10), Story 7.14 — what became of a statement: read, failed, set aside. ⛔ In matcher-write.ts, which exports exactly the
 // two verdict emitters.
 export * from './statement-read-write.js';
+// Story 7.19 (AC9) — the passwords of a drive's locked files: kept, used, deleted.
+export * from './statement-passwords.js';
 // Story 9.7 (Task 3) — the self-verify screenshot-upload evidence WRITE primitive
 // (appendSelfVerifyScreenshotUploaded), on the alert stream (D2). PURE EVIDENCE INTAKE (AC4): it emits
 // no verdict, remaps nothing, and triggers no matcher run. Kept out of matcher-write.ts so the 9.4

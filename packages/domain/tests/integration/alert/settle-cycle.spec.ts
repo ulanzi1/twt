@@ -142,6 +142,25 @@ describe.skipIf(!hasDatabase)('Story 7.12 — settling a cycle', () => {
     expect((await streamEvents(client, cycle.alertId)).filter((e) => e.type === 'alert.settled')).toHaveLength(1);
   });
 
+  it('Story 7.19 (AC9): a settled drive takes its files’ passwords with it, and only its own', async () => {
+    const { client } = getTx();
+    const cycle = await liveCycle(2);
+    const [ready, waiting] = cycle.poolIds as [PoolId, PoolId];
+    const keep = async (poolId: string): Promise<void> => {
+      await client.query(`INSERT INTO statement_file_passwords (pariwar_id, pool_id, password_ciphertext) VALUES ($1, $2, 'enc:v1:made-up')`, [PARIWAR_A, poolId]);
+    };
+    const kept = async (): Promise<string[]> =>
+      (await client.query<{ p: string }>('SELECT pool_id AS p FROM statement_file_passwords WHERE pool_id = ANY($1) ORDER BY created_at', [[ready, waiting, elsewhere]])).rows.map((r) => r.p);
+    const elsewhere = randomUUID();
+    for (const poolId of [ready, ready, waiting, elsewhere]) await keep(poolId);
+    await close(cycle);
+    await lateStatementRead(ready);
+    expect(await settle(cycle, await closedAt(cycle))).toMatchObject({ poolsSettled: 0 }); // the checking period is open: nothing goes
+    expect(await kept()).toHaveLength(4);
+    expect(await settle(cycle)).toMatchObject({ poolsSettled: 1, alertSettled: false });
+    expect(new Set(await kept())).toEqual(new Set([waiting, elsewhere]));
+  });
+
   it('⛔ (a) only: everything else holds, but the drive has not closed', async () => {
     const { client } = getTx();
     const cycle = await liveCycle(1);

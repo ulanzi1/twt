@@ -27,6 +27,7 @@ import type { AlertId } from '../ids/index.js';
 import { advanceCyclePools, withStreamVersionRetry } from '../pool/lifecycle.js';
 import { lockPaymentDecisions } from '../reconciliation/payment-decision.js';
 import { readPoolSettlement, type SettlementWaitReason } from '../reconciliation/settlement-read.js';
+import { deleteStatementPasswords } from '../reconciliation/statement-passwords.js';
 import { alerts, type AlertLifecycleState } from '../schema/alerts.js';
 import { eventsLog } from '../schema/events_log.js';
 import { pools } from '../schema/pools.js';
@@ -114,6 +115,9 @@ export async function settleCycleIfReconciled(client: pg.PoolClient, input: Sett
     trigger: RECONCILIATION_SETTLED_TRIGGER,
     only: ready,
   });
+  // The work is done: the passwords the family gave for its locked files go with it, or neither happens (Story 7.19, `-681` DL5). An upload keeps
+  // one only after asking, under the lock held here, that its drive is not settled.
+  await deleteStatementPasswords(db, { pariwarId: alert.pariwarId, poolIds: ready });
 
   // (4) The alert, with its last pool. Verdicts and trustee decisions append to the alert's stream too, hence the retry; the state
   // itself cannot move under us — the row is locked.

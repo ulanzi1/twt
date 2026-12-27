@@ -572,6 +572,8 @@ export const QUEUE_NAMES = {
    * not yet deleted, and marks abandoned drafts and never-finished signups after 30 days. Cross-tenant on its OWN pool. Job class C.
    */
   IDENTITY_DOCUMENT_SWEEP: 'kyc.identity_document.sweep',
+  /** The daily delete of a statement file's password 180 days after it last opened a file (Story 7.19, `-681` DL5). Job class C. */
+  STATEMENT_PASSWORD_SWEEP: 'reconciliation.statement_password.sweep',
   /**
    * The daily SILENCE alarm (accepted SMS sends 48 h–7 days old with ⛔ report — a paused webhook) and the login-code
    * delivery count line (Story 6.37b, DR11 / DR12). Job class C.

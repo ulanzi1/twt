@@ -600,3 +600,5 @@ export * from './breach_incidents.js';
 // at read time; one pending + one active per Pariwar; signatures prove two DIFFERENT accounts). Story 14.1a (0240, Decision -598) adds,
 // in the same file, the Trustee Panel's recorded decision a window rests on and the two-account end proposal.
 export * from './pariwar_disaster_windows.js';
+// Story 7.19 (0261) — the password of a family's locked statement file: Tier-1 ciphertext, one drive, deleted when the drive is Verified.
+export * from './statement_file_passwords.js';

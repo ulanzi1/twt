@@ -93,6 +93,8 @@ export {
   // Story 13.3a — the field worker's LOGIN hash class and its fixed namespace (`-557`).
   FIELD_WORKER_LOGIN_FIELD_CLASS,
   FIELD_WORKER_LOGIN_NAMESPACE,
+  // Story 7.19 (AC11) — a family's password for its locked statement file.
+  STATEMENT_PASSWORD_FIELD_CLASS,
   type FieldCryptoDeps,
 } from './field-classes.js';
 // Story 13.3a — the field worker's LOGIN index (fixed namespace inside both helpers).

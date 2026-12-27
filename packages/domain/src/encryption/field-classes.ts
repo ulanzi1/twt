@@ -244,3 +244,10 @@ export const FIELD_WORKER_LOGIN_NAMESPACE = '00000000-0000-0000-0000-00000000000
  * API; it moves HERE because the erasure (`member/anonymize.ts`) now replaces the note under the same class. ⛔ Never re-declare it.
  */
 export const CLAIM_REFILE_CONFIRMATION_FIELD_CLASS = 'claim_refile_confirmation';
+
+/**
+ * ⭐ Story 7.19 (AC11) — the password a family gave for its bank's locked statement file (`statement_file_passwords.password_ciphertext`).
+ * Keys on the drive's REAL `pariwarId`; matches `piiColumn(1, STATEMENT_PASSWORD_FIELD_CLASS)`. The API writes it and `apps/jobs` reads it
+ * again, both through `reconciliation/statement-passwords.ts`. ⛔ Never re-declare it.
+ */
+export const STATEMENT_PASSWORD_FIELD_CLASS = 'statement_password';

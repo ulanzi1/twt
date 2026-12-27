@@ -1,5 +1,7 @@
 # Trustee Panel routing note — what a family reads when we cannot take its bank statement, or need its password
 
+> **Status: RULED — relayed by BigDev 2026-12-27, Decision `2026-12-27-683` (Trustee-ratified, DR + KB): Q1 A, Q2 A.** Earlier status lines follow, unedited.
+>
 > **Status: SENT by BigDev, relayed 2026-12-27** (*"note sent"*); not ruled yet. The file stands as committed at `81dd98843`; the channel, the time and whether the text sent was that file are not
 > recorded. The questions below are frozen: a change is a follow-up note. The original status follows, unedited.
 >
@@ -15,9 +17,13 @@ picture-only PDFs as not covered.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-27, Decision `2026-12-27-683` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id. Everything below is then kept **unedited** as the question **as it was put**.
+> Verbatim: *"by DR and KB / Q1 A, Q2 A"* — our suggestion on both, as put, with the words below in both languages.
+>
+> **Not covered:** any other new sentence for a family.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

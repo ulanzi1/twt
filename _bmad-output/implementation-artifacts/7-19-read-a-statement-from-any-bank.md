@@ -6,7 +6,7 @@ baseline_commit: 89b0e0fbd
 
 Status: ready-for-dev
 
-**DL1 to DL10 are answered** (BigDev, `2026-12-27-681` and `-682`). **One answer is still needed:** the Panel's, on the family's new words (PQ1, PQ2), before Task 6. Tasks 1 to 5 and 7 do not wait for it.
+**Every question is answered:** DL1 to DL10 (BigDev, `2026-12-27-681` and `-682`); PQ1 and PQ2, both A (the Panel, `2026-12-27-683`). No task waits for an answer.
 
 <!--
 v1.3 (2026-12-27) - VALIDATED by bmad-create-story validate 7.19. The real samples were read again by a second trial script (counts only); F16 to F21 are its findings. No repo code.
@@ -14,7 +14,7 @@ v1.0 (2026-12-27) - CREATED by bmad-create-story 7.19 at 89b0e0fbd (origin/main)
 branch story/7-19-read-a-statement-from-any-bank (made with --no-track: push the first time with an explicit refspec).
 
 NUMBERS, seen 2026-12-27 over main and the local story branches. Re-take each one immediately before writing it:
-  decision id: -681 and -682 TAKEN by this story (6.16a's branch holds -680) | migration: next free 0261 | ledger letter: 27ac taken here
+  decision id: -681 to -683 TAKEN by this story (6.16a's branch holds -680) | migration: next free 0261 | ledger letter: 27ac taken here
   roster row: no new row (Row 81 (h) gets dated lines) | permission key: NONE | feature flag: NONE | ADR: NONE new (0032, 0033, 0034 and 0035 get addenda)
 Code pointers were read at 76809af8a / 89b0e0fbd and will drift: re-read the FUNCTION they name.
 "Measured" = run in a scratch folder on BigDev's real samples, counts and masked shapes only. It was a trial script, not the reader. No repo code was written or run.
@@ -74,14 +74,14 @@ Found by the validation (2026-12-27):
 | F20 | **Words such as "refund", "return" or "fee" make today's reader save money in as `reversal` or `charge`, and the matcher takes only `credit`.** A member who writes "fee" in the UPI note would never be confirmed. In HDFC's file 2 deposits with a payment number were typed that way | Measured; `normalize.ts` `deriveEntryType`; `matcher.ts` |
 | F21 | **Nothing built can be started with plain `node` today.** Every `@twt` package's `main` is its TypeScript source (`ERR_MODULE_NOT_FOUND` when tried), and the images copy no `node_modules` (`deferred-work.md`, the `sharp` item: "the first Dokploy deploy"). Apps run under `tsx`, tests under vitest. In both, a `.ts` worker that imports another file does not start; a plain `.mjs` worker does | Run |
 
-## Panel questions - NOT ANSWERED
+## Panel questions - ANSWERED: PQ1 A, PQ2 A (`2026-12-27-683`)
 
-Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-19-words-for-a-refused-or-locked-statement.md` (SENT by BigDev, 2026-12-27, as committed at `81dd98843`; not ruled; BigDev read the Hindi, 2026-12-27: *"Hindi is fine"*).
+Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-19-words-for-a-refused-or-locked-statement.md` (SENT by BigDev, 2026-12-27, as committed at `81dd98843`; ruled the same day; BigDev read the Hindi, 2026-12-27: *"Hindi is fine"*).
 - **PQ1** - what a family reads when its photo or scan is refused.
 - **PQ2** - what a family reads when asked for the file's password, and whether being told on that screen that we keep it is enough.
 
-⛔ Until PQ1 is ruled, the family's route keeps taking pictures as today (stored, request raised). ⛔ Until PQ2 is ruled, the family's route neither asks for nor keeps a password: a locked file goes to staff as
-today. Staff refusals (DL3) do not wait. If the ruling arrives before Task 6 starts, none of this shows.
+**Both are ruled A** (DR + KB, `2026-12-27-683`): the note's words, exactly, in both languages; a button to call us on the refusal; no tick box on the password screen. ⛔ Copy them from that entry; change nothing, not even punctuation.
+Until Task 6 is built, the family's route works as it does today.
 
 ## Build decisions - ANSWERED, all as proposed (BigDev, 2026-12-27: DL1 to DL9 `2026-12-27-681`, DL10 `2026-12-27-682`)
 
@@ -174,7 +174,7 @@ the system could not find is never used against me."* **Not checked against the 
 **AC11 - The table.** `statement_file_passwords`, migration written by hand: `password_id`, `pariwar_id`, `pool_id`, `password_ciphertext` (`piiColumn(1, 'statement_password')`), `created_at`, `last_used_at`. RLS on and FORCED. `twt_app`: SELECT, INSERT, DELETE, and
 UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. The field class is declared once in `field-classes.ts`. A policy-regression spec covers the four RLS cases and the column grant.
 
-**AC12 - The family's app (after the Panel).** The picker offers Excel, CSV, text and PDF. ⚠ Phones label files badly: the picker helps, the server decides. The refusal shows the ruled words, a "choose another file" button and the existing call button; `other` (a Word file) shows the same words, because a new sentence would be the Panel's. The password step: ruled words, one field
+**AC12 - The family's app (words: `2026-12-27-683`).** The picker offers Excel, CSV, text and PDF. ⚠ Phones label files badly: the picker helps, the server decides. The refusal shows the ruled words, a "choose another file" button and the existing call button; `other` (a Word file) shows the same words, because a new sentence would be the Panel's. The password step: ruled words, one field
 (hidden, can be shown), wrong-password line; announced to a screen reader; focus goes to the field. `parse-failure` and its words stay as they are for a real bank file. The five-bank buttons go.
 
 **AC13 - The staff page.** Takes the same files; `.csv`-only check and wording go; the bank choice follows AC7 and is not shown when there is one bank. Own staff words for: not a statement file, locked, not proved ("It now waits to be read by hand"). BigDev approves them. `bankNames` stays only to show old codes, there and on the review page.
@@ -200,7 +200,7 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
 - [ ] **Task 0 - Before any code**
   - [ ] 0.1 `git fetch`; diff `89b0e0fbd..origin/main` over "Files to change"; re-read what moved.
   - [x] 0.2 BigDev answered DL1 to DL9: `2026-12-27-681`, no AC changed. Committed alone, 34bf85205.
-  - [ ] 0.3 The Panel note is SENT (BigDev, 2026-12-27). ⛔ Task 6 waits for the ruling: record it as a decision, committed alone.
+  - [x] 0.3 The Panel ruled, relayed by BigDev 2026-12-27: `2026-12-27-683`, committed alone. Task 6 may be built.
   - [ ] 0.4 BigDev can get them (2026-12-27); not received yet: the ORIGINAL locked SBI and HDFC files, Excel and PDF, with their passwords typed by BigDev on this machine, never in chat (F14). Without them: go on, and record "locked files: made-up only".
   - [ ] 0.5 Check the three Policy meaning sentences against the Niyamavali; record the result either way.
   - [ ] 0.6 Baseline: run the specs under "Tests that will feel this" before the first change.
@@ -211,10 +211,10 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
 - [ ] **Task 3 - Table, encryption, deletion** (AC9, AC11): migration, schema, policy, write / read / delete, the settle step, the daily job.
 - [ ] **Task 4 - The upload and the matcher** (AC5, AC7 to AC9): both call the one reader. Contracts, events, domain, api-client.
 - [ ] **Task 5 - The staff page** (AC13) and staff refusals.
-- [ ] **Task 6 - The family's app and refusals** (AC7, AC12), after PQ1 and PQ2. Copy in both languages exactly as ruled. Then the emulator pass, Hindi and English.
+- [ ] **Task 6 - The family's app and refusals** (AC7, AC12). Copy in both languages exactly as ruled (`2026-12-27-683`), with a test that compares it. Then the emulator pass, Hindi and English.
 - [ ] **Task 7 - Remove the old parsers** (AC14). Last of the code, so that each step before it can be compared.
 - [ ] **Task 8 - End to end** (AC15), every mutation run and recorded. Browser pass on the staff page.
-- [ ] **Task 9 - The helpline** (DL9): a short page in `docs/runbooks/` with what to say to a family that has only paper; linked from Row 81 (h).
+- [ ] **Task 9 - The helpline** (DL9; ⚠ the ruled words promise *"We will help you get the file"*, so this lands with Task 6, not after it): a short page in `docs/runbooks/` with what to say to a family that has only paper; linked from Row 81 (h).
 - [ ] **Task 10 - Records** (AC16), then **full checks**: `pnpm turbo run lint test typecheck`, the root gates, `ci:local` on :5433, before a PR.
 
 ## Dev Notes
@@ -323,3 +323,4 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 | 2026-12-27 | 1.2 | The Panel note is sent; PQ1 and PQ2 not ruled yet |
 | 2026-12-27 | 1.3 | Validated. Changed: how a PDF's wrapped text finds its line (AC3); the month-first check (AC5 rule 4); which number is taken, and that two numbers on one line no longer refuse the whole file (AC6); the memory limit, and a plain `.mjs` worker (AC10); Task 2 no longer asks for a check of the built output, which cannot start. F16 to F21, DL10 (proposed), Task 0.7 and three mutations added. DL1 to DL9 unchanged |
 | 2026-12-27 | 1.4 | DL10 answered, as proposed (`2026-12-27-682`). Policy meaning gains its sentence; Task 0.5 checks three. AC6 unchanged but for the word "proposed" |
+| 2026-12-27 | 1.5 | The Panel ruled PQ1 A and PQ2 A (`2026-12-27-683`). Nothing waits for an answer any more; Task 6 may be built |

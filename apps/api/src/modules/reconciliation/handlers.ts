@@ -13,7 +13,8 @@
 // 30 seconds would let ten slow uploads take the whole pool. What the reading needs from the database is read in short transactions of its own.
 //   · Refused (a photo, a scan, no statement) or still locked: a 422, nothing stored, ⛔ no event, ⛔ no request to staff, one audit line
 //     (`2026-12-27-678`; the audit line has a reason code, never the file's name).
-//   · Locked, and the limits ended the try before a password opened it: a 503. Nothing stored, and no password is called wrong.
+//   · Locked, and the limits ended the try before a password opened it, or a password of the drive was not to be had: a 503. Nothing stored, and no
+//     password is called wrong. (A key service that fails later, while a new password is sealed for filing, is a 503 too: the stored file is removed.)
 //   · A real file that did not prove its reading: stored, and staff are asked to read it (AC2/AC3 of 9.3) — never a crash, never a silent drop.
 //   · Read and proved: the `ParseResultSummary`.
 //

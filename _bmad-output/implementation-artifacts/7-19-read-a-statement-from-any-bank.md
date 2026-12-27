@@ -123,8 +123,7 @@ the system could not find is never used against me."* **Not checked against the 
   or between a page's LAST dated line and its footer or totals (below). Every page is asked. All that answer must agree. No page answers, or two disagree: not proved (`ambiguous`), when any payment number stands off its dated line.
   ⛔ A deposit without a number plays no part in choosing the side; DL2's rule is asked afterwards. ⛔ Never "the nearest line": it can put one member's number on another member's amount.
   Cost: a one-page PDF whose end line has no number goes to staff (about 1 in 10 in the simulation). Only PDFs with text off the dated line are affected.
-- **Amended 2026-12-27 (`2026-12-27-686` item 1).** A side is accepted only when each wrapped number also sits clearly nearer the payment it is given to; a footer number or a page break never chooses the side by itself. ⛔ Nearness only REFUSES: it never assigns a text to a payment.
-- **Amended 2026-12-27 (`2026-12-27-687`).** A number EQUALLY near both payments is accepted when the ends of three or more pages show the side, each with a different number. A number nearer the other payment still refuses.
+- ⛔ **SUPERSEDED in part 2026-12-27 (`2026-12-27-689`; `-686` item 1 and `-687` with it).** A side is shown ONLY by a wrapped text that repeats the number of its own line's reference column, on one side alone. The ends of pages and the spacing of lines choose nothing: without that proof a PDF with a number off its line goes to staff. The bullet above about page ends no longer holds.
 
 **AC4 - Finding the columns.** By heading, anywhere in the first 200 rows (real files have 0 to 26 rows above it). Needed: a date, a balance, and either two amount columns or one amount with Dr/Cr.
 - Transaction / txn / tran / posting date before a plain "Date"; "Value Date" only when it is the only one (F5).
@@ -145,6 +144,7 @@ the system could not find is never used against me."* **Not checked against the 
 - **16 letters and digits (NEFT):** counts as "a number is there" for DL2, and the line is saved with NO number. Row `7-24` makes it usable; keep the pattern in one constant for it. ⚠ `7-24` must not take HDFC's padded 16 digits for a NEFT number.
 - **Order:** a number in the reference column wins. Else the number standing right after the channel word. Else the only number in the text. Two different numbers left after that: that line is saved with NO number. It makes the file not proved
   (`payment_number`) only when it is a deposit inside the drive's days, as in AC5 rule 5. ⛔ Not for the whole file: ICICI's sample has 10 such lines in 431, nine of them withdrawals. ⛔ A 12-digit number that starts `91` and then 6 to 9 is a mobile number unless it stands in the reference column or right after the channel word.
+- **Amended 2026-12-27 (second review).** A mobile right after the channel word, with another usable number on the line, leaves the line with no number.
 - **Amended 2026-12-27 (`2026-12-27-686` item 3).** A number in the reference column and a DIFFERENT one right after the channel word leave the line with no number; AC5 rule 5 then applies.
 - **The line's type (DL10):** money in with a payment number, or with a 16-character one, is `credit`; the words "fee", "refund", "return" do not change it.
 - `sender_vpa` and `sender_name` as today.
@@ -314,28 +314,33 @@ shapes are as fast on the new reader as on the old (about 340 and 430 ms), and t
 
 2026-12-27 - Three reviewers on the fix diff `b61d2dafc..997475384` (code and tests only). None failed. The reader findings were reproduced on made-up data. No Trustee Panel question.
 
-- [ ] [Review][Decision] **High - The `-687` exception reads some files wrongly.** Evenly spaced, four or more pages, rows split across pages: every number moves to the next payment and the file reads (reproduced end to end). ICICI's own page ends show the same pattern as the mirror of that file (most pages, the first, not the last, never the other side), so the signs cannot tell them apart. Requiring the far end of the file closes it and refuses ICICI again. [`packages/bank-parsers/src/pdf-rows.ts:436`]
+- [x] [Review][Decision] **High - The `-687` exception reads some files wrongly.** Evenly spaced, four or more pages, rows split across pages: every number moves to the next payment and the file reads (reproduced end to end). ICICI's own page ends show the same pattern as the mirror of that file (most pages, the first, not the last, never the other side), so the signs cannot tell them apart. Requiring the far end of the file closes it and refuses ICICI again. [`packages/bank-parsers/src/pdf-rows.ts:436`] **BigDev, 2026-12-27: stop guessing wrapped numbers** (`-689`).
 
-- [ ] [Review][Patch] **High - Nearness is measured from the edges of the wrapped block, not from the line that holds the number.** With rows under 12 apart a page break still moves every number (reproduced end to end). Patch 1 is not done. [`packages/bank-parsers/src/pdf-rows.ts:408`]
-- [ ] [Review][Patch] **High - A wrapped UPI number beside the bank's own transaction id is dropped, and the bank's id is saved as the number.** The joined lines say `two`, which counts as no number off the line. [`packages/bank-parsers/src/pdf-rows.ts:341`, `:499`]
-- [ ] [Review][Patch] **Medium - A page head with a named date ("Balance as on 01 Dec 2026") now gets an ordinary PDF refused.** [`packages/bank-parsers/src/pdf-rows.ts:209`]
-- [ ] [Review][Patch] **Medium - Payments printed without decimals are still dropped in silence:** above the headings, slipped out of their column, or on a second table. [`packages/bank-parsers/src/prove.ts:255`, `:283`, `packages/bank-parsers/src/read-file.ts:113`]
-- [ ] [Review][Patch] **Medium - A wrapped NEFT number now sends the whole file to staff** (AC6). A regression of the "no side, no text" patch. [`packages/bank-parsers/src/pdf-rows.ts:499`]
-- [ ] [Review][Patch] **Medium - A balance summary table or cover sheet, and a header line with two amounts, now get a good file refused.** [`packages/bank-parsers/src/read-file.ts:105`, `packages/bank-parsers/src/pdf-rows.ts:223`, `packages/bank-parsers/src/prove.ts:255`]
-- [ ] [Review][Patch] **Medium - A password row that cannot be decrypted still answers 503 to every locked upload of its drive**, and as the only row it stalls the matcher. The test uses a row that is no envelope, so it would pass without the rule. [`packages/domain/src/reconciliation/statement-passwords.ts:74`, `apps/api/src/modules/reconciliation/handlers.ts:453`]
-- [ ] [Review][Patch] **Medium - A passing key-service failure on one of a drive's passwords is recorded against a good locked file.** Two such days allow an irreversible set-aside. [`packages/domain/src/reconciliation/statement-passwords.ts:74`, `apps/jobs/src/matcher/matcher-worker.ts:336`]
-- [ ] [Review][Patch] **Medium - After a bank name is corrected, a statement of ANOTHER bank clears the trustee's warning.** [`packages/domain/src/reconciliation/reconciliation-review-read.ts:1062`]
-- [ ] [Review][Patch] **Low - A fault of ours in the reader is recorded as `limits` with no trace of it anywhere.** [`packages/bank-parsers/src/read-file.ts:74`]
-- [ ] [Review][Patch] **Low - A number broken over two lines beside a 16-character id on a UPI line is still lost.** [`packages/bank-parsers/src/payment-number.ts:129`]
-- [ ] [Review][Patch] **Low - The review page still prints "unknown"** where the staff word is "Bank not entered". [`apps/admin/src/routes/ReconciliationReviewRoute.tsx:162`]
-- [ ] [Review][Patch] **Low - A failed COMMIT keeps the stored file and logs no key for it.** [`apps/api/src/modules/reconciliation/handlers.ts:351`]
-- [ ] [Review][Patch] **Low - The phone after a bank refusal:** no visible words when the refetch brings the same banks; a later picker error is hidden; a screen reader hears "try again" first. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:103`]
-- [ ] [Review][Patch] **Low - "Choose a file" on the refusal screen keeps the earlier bank without asking** when the claim has two. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:322`]
-- [ ] [Review][Patch] **Low - The reconciliation runbook still says "parser allowlist (5 banks at v1)".** [`docs/runbooks/reconciliation-manual-intervention.md:28`]
-- [ ] [Review][Patch] **Low - The "file cannot be opened" check still passes no password.** [`apps/api/tests/integration/reconciliation/statement-end-to-end.spec.ts:224`]
-- [ ] [Review][Patch] **Low - Records:** AC6 does not say what now happens to a mobile beside another number; the handler's header and Dev Notes trap 7 are out of date; nothing tests that a failed COMMIT keeps the file. [story, `apps/api/src/modules/reconciliation/handlers.ts`]
+- [x] [Review][Patch] **High - Nearness is measured from the edges of the wrapped block, not from the line that holds the number.** With rows under 12 apart a page break still moves every number (reproduced end to end). Patch 1 is not done. [`packages/bank-parsers/src/pdf-rows.ts:408`]
+- [x] [Review][Patch] **High - A wrapped UPI number beside the bank's own transaction id is dropped, and the bank's id is saved as the number.** The joined lines say `two`, which counts as no number off the line. [`packages/bank-parsers/src/pdf-rows.ts:341`, `:499`]
+- [x] [Review][Patch] **Medium - A page head with a named date ("Balance as on 01 Dec 2026") now gets an ordinary PDF refused.** [`packages/bank-parsers/src/pdf-rows.ts:209`]
+- [x] [Review][Patch] **Medium - Payments printed without decimals are still dropped in silence:** above the headings, slipped out of their column, or on a second table. [`packages/bank-parsers/src/prove.ts:255`, `:283`, `packages/bank-parsers/src/read-file.ts:113`]
+- [x] [Review][Patch] **Medium - A wrapped NEFT number now sends the whole file to staff** (AC6). A regression of the "no side, no text" patch. [`packages/bank-parsers/src/pdf-rows.ts:499`]
+- [x] [Review][Patch] **Medium - A balance summary table or cover sheet, and a header line with two amounts, now get a good file refused.** [`packages/bank-parsers/src/read-file.ts:105`, `packages/bank-parsers/src/pdf-rows.ts:223`, `packages/bank-parsers/src/prove.ts:255`]
+- [x] [Review][Patch] **Medium - A password row that cannot be decrypted still answers 503 to every locked upload of its drive**, and as the only row it stalls the matcher. The test uses a row that is no envelope, so it would pass without the rule. [`packages/domain/src/reconciliation/statement-passwords.ts:74`, `apps/api/src/modules/reconciliation/handlers.ts:453`]
+- [x] [Review][Patch] **Medium - A passing key-service failure on one of a drive's passwords is recorded against a good locked file.** Two such days allow an irreversible set-aside. [`packages/domain/src/reconciliation/statement-passwords.ts:74`, `apps/jobs/src/matcher/matcher-worker.ts:336`]
+- [x] [Review][Patch] **Medium - After a bank name is corrected, a statement of ANOTHER bank clears the trustee's warning.** [`packages/domain/src/reconciliation/reconciliation-review-read.ts:1062`]
+- [x] [Review][Patch] **Low - A fault of ours in the reader is recorded as `limits` with no trace of it anywhere.** [`packages/bank-parsers/src/read-file.ts:74`]
+- [x] [Review][Patch] **Low - A number broken over two lines beside a 16-character id on a UPI line is still lost.** [`packages/bank-parsers/src/payment-number.ts:129`]
+- [x] [Review][Patch] **Low - The review page still prints "unknown"** where the staff word is "Bank not entered". [`apps/admin/src/routes/ReconciliationReviewRoute.tsx:162`]
+- [x] [Review][Patch] **Low - A failed COMMIT keeps the stored file and logs no key for it.** [`apps/api/src/modules/reconciliation/handlers.ts:351`]
+- [x] [Review][Patch] **Low - The phone after a bank refusal:** no visible words when the refetch brings the same banks; a later picker error is hidden; a screen reader hears "try again" first. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:103`]
+- [x] [Review][Patch] **Low - "Choose a file" on the refusal screen keeps the earlier bank without asking** when the claim has two. [`apps/mobile/components/nominee-console/BankStatementUpload.tsx:322`]
+- [x] [Review][Patch] **Low - The reconciliation runbook still says "parser allowlist (5 banks at v1)".** [`docs/runbooks/reconciliation-manual-intervention.md:28`]
+- [x] [Review][Patch] **Low - The "file cannot be opened" check still passes no password.** [`apps/api/tests/integration/reconciliation/statement-end-to-end.spec.ts:224`]
+- [x] [Review][Patch] **Low - Records:** AC6 does not say what now happens to a mobile beside another number; the handler's header and Dev Notes trap 7 are out of date; nothing tests that a failed COMMIT keeps the file. [story, `apps/api/src/modules/reconciliation/handlers.ts`]
 
 **Triage.** 1 decision, 18 patches, 5 dismissed: a NEFT line with a bank id in the reference column gives `two` (as `-686` says); wrapped names no longer joined where numbers stay on the line (deliberate); a dated Excel information row with a serial number goes to staff (safe side); a locked file that always times out in jobs (not shown to happen); an evenly spaced PDF of one or two pages goes to staff (as decided).
+
+**Outcome (2026-12-27):** the decision is built and the 18 patches applied (`e01c402c5` the reader, `9efde0f35` the server, then the app, staff page and runbook). The first High patch (nearness measured from the block) needed no code of its
+own: the nearness rules are gone. Of the 16 samples, the Axis, Canara, ICICI and Indian Bank PDFs now go to staff; every other one comes out as before. 242 reader, 42 upload-route, 290 domain, 76 jobs, 101 mobile and 60 admin
+tests passed in targeted runs, with lint and typecheck. The reader changes are still to be reviewed, and the full run is owed.
+
 
 ## Dev Notes
 
@@ -347,7 +352,7 @@ shapes are as fast on the new reader as on the old (about 340 and 430 ms), and t
 4. **A line's id** is made from the bank, the reader's version, the row number and the row's cells. The cells must be the same at both readings: no date-dependent or locale-dependent text in `raw_row`. Changing the reader later means a new version; a stored file not yet read then gets other ids, which is harmless, a file half saved is not possible (a save is all or nothing).
 5. **`parsed` is decided at upload.** If the matcher's later reading disagrees, that is a `parse` failure and the file can be set aside after two days. Same inputs (AC5 rule 4) keep that rare.
 6. **`request.file()`** gives only the form fields before the file. `limits.fields` is 8 and allows it. React Native keeps the order of `append`.
-7. **The scope transaction is open while the file is read**, holding a database connection for up to 30 seconds. The API's pool must stand two at once; do the reading before any lock.
+7. ~~**The scope transaction is open while the file is read**~~ - no longer true since `2026-12-27-686` item 2: no database connection is held while a file arrives, waits for a thread or is read; the upload runs short transactions of its own.
 8. **The images' start commands (`node apps/jobs/dist/src/boot.js`, `node apps/api/dist/index.js`) do not work yet** (F21); that is older than this story and not its job. `tsc` copies no `.mjs`; PDF.js needs its own worker module path in Node.
 9. **`pdfjs-dist`** wants Node 22.13 or later (the images use `node:22-alpine`) and has `@napi-rs/canvas` as an optional part. Text came out without it. Import the `legacy` build.
 10. **`contracts` cannot import `domain`**: the bank enum's lockstep test goes with the enum.
@@ -693,3 +698,4 @@ Added by the second review's fixes: `apps/admin/tests/bank-statement-client.test
 | 2026-12-27 | 2.5 | ICICI's evenly spaced PDF read again (`2026-12-27-687`); AC3 amended. "Bank not recorded" rejected. Open: that wording, the locked originals |
 | 2026-12-27 | 2.6 | The staff word is "Bank not entered"; row 7-17 also takes an imported list (`2026-12-27-688`). Open: the locked originals |
 | 2026-12-27 | 2.7 | The fixes reviewed: 1 decision (the `-687` exception), 18 patches, 5 dismissed |
+| 2026-12-27 | 2.8 | A wrapped number is never guessed (`2026-12-27-689`); AC3 superseded in part, AC6 amended. The fix review's 18 patches applied |

@@ -177,6 +177,12 @@ per bank" regime described above; those sections stay as history.
 - **The file is read with no database transaction open.** The upload runs short transactions of its own; the event is filed after the reading, so its day is never earlier than the day the file was read against.
 - **A fault of our own on a file is that file's answer** (`not_proved`), never an error that the matcher would retry for ever. A locked file the limits ended before it opened has not failed.
 
+### Dated note (2026-12-27, the third review of Story 7.19; [`2026-12-27-689`](../../.decision-log.md#decision-2026-12-27-689), author-commit)
+
+- **A wrapped payment number is never guessed.** The note above about page ends and nearness no longer holds. Only a text that repeats the number of its line's own reference column shows on which side a file's wrapped text
+  stands; without it, a PDF with a number off its line goes to staff. Three reviews each found a way for the other signs to put a number on another payment.
+- **Cost, on the real samples:** the Axis, Canara, ICICI and Indian Bank PDFs go to staff; their CSV and Excel files are read as before. The PDF with headings drawn as shapes keeps its own rule (`-684`).
+
 ## Ratification (2026-08-01)
 
 Ratified by ≥2 trustees (Dhiraj Rahul + Kalpana Bharti) at the 2026-08-01 Trustee Panel session,
@@ -199,6 +205,7 @@ note above.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-27 | Dated note | BigDev (Solo Builder) | A wrapped payment number is never guessed: only the reference column shows a side. Decision `2026-12-27-689`. |
 | 2026-12-27 | Dated note | BigDev (Solo Builder) | The second code review of Story 7.19: a page's end alone never chooses a PDF's side; read outside the database transaction. Decision `2026-12-27-686`. |
 | 2026-12-27 | Dated note | BigDev (Solo Builder) | What the code review of Story 7.19 changed: disagreement is never settled by order; bounds on our own reading; Node 22.16; files accepted before. |
 | 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | One reader for any bank replaces the five parsers, the allow-list and the golden files. Decisions `2026-12-27-681`, `-682`, `-684`. |

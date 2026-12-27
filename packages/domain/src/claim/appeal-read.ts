@@ -8,14 +8,19 @@
 //     aggregator reads. The three 6.16 reads are all narrow (per-claim, per-claim, per-reviewer); none
 //     aggregates open cases at a trustee's scope, which is why 10.11 adds exactly one read and adds it HERE
 //     rather than in a new `appeal-queue.ts` module.
+//   · listAppealCasesForStaff     — ⭐ Story 6.16a (DL2): the appeal page's two lists, each person's own, paged by keyset.
+//   · readRefusalUnderAppeal      — ⭐ Story 6.16a (DL4): who refused the claim, when, why and in what words (ciphertext AS STORED).
+//   · listAppealDecisions / wasAppealDecidedByTrustee — ⭐ Story 6.16a (DL4, DL15): the earlier steps; and whether they are a trustee's.
+//   · resolveEligibleAppealPanel / listAppealReviewers — ⭐ Story 6.16a (DL6, DL7): people by NAME, ⛔ a typed id.
 //
 // Claim STATE is ALWAYS derived from event replay (via getClaimCase / the reducer), NEVER these tables.
 
-import { and, asc, desc, eq, gte, isNull, sql } from 'drizzle-orm';
+import { type SQL, and, asc, desc, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import { type Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
 import { clampLimit } from '../pagination.js';
+import { defaultRoleBundles, hasPermission, type EffectiveGrant } from '../rbac/index.js';
 import { claimAppeals, type ClaimAppealRow } from '../schema/claim_appeals.js';
 import { claimAppealDecisions, type ClaimAppealDecisionRow } from '../schema/claim_appeal_decisions.js';
 import {
@@ -23,9 +28,19 @@ import {
   claimAppealPanelSessions,
 } from '../schema/claim_appeal_panel_sessions.js';
 import { type ClaimAppealPanelVoteRow, claimAppealPanelVotes } from '../schema/claim_appeal_panel_votes.js';
+import { claimR9Votes } from '../schema/claim_r9_votes.js';
+import { claimR9VotingSessions } from '../schema/claim_r9_voting_sessions.js';
+import { claimStateTrusteeDecisions } from '../schema/claim_state_trustee_decisions.js';
+import { claimVerifierDecisions } from '../schema/claim_verifier_decisions.js';
 import { claims } from '../schema/claims.js';
+import { roleGrants } from '../schema/role_grants.js';
+import { users } from '../schema/users.js';
 import { type AppealStage } from './appeal.js';
-import { trusteeDecidesAppeal } from './lapse-exception-read.js';
+import { tookPartInClaimSql } from './appeal-eligibility.js';
+import { type AppealNextStep, appealWork } from './appeal-work.js';
+import { latestPostingDistrictSql } from './fraud-flag-approval.js';
+import { type LapseListCursor, type LapsePage, trusteeDecidesAppeal } from './lapse-exception-read.js';
+import { REFUSED_OR_UNDER_APPEAL_STATES, standingDenialEventSql } from './membership-check-read.js';
 
 /** Default + hard ceiling for the AC6 audit-query page (forced pagination + the domain limit-clamp gate). */
 const AUDIT_QUERY_DEFAULT = 50;
@@ -128,15 +143,29 @@ export async function listOpenAppealCasesForPariwar(
   for (let offset = 0; ; offset += limit) {
     const rows = await readOpenAppealRows(db, pariwarId, limit, offset);
     for (const { currentState, checkSaysLapsed, ...row } of rows) {
-      if (checkSaysLapsed) {
-        const claim = { claimCaseId: row.claimCaseId as ClaimId, deceasedMemberId: row.deceasedMemberId as MemberId, currentState };
-        if (await trusteeDecidesAppeal(db, pariwarId, claim)) continue;
-      }
+      if (await isTrusteesOpenAppeal(db, pariwarId, { claimCaseId: row.claimCaseId as ClaimId, deceasedMemberId: row.deceasedMemberId as MemberId, currentState, checkSaysLapsed })) continue;
       open.push(row);
       if (open.length === limit) return open;
     }
     if (rows.length < limit) return open;
   }
+}
+
+/** Does the claim's LIVE check name a lapse? The cheap half of {@link isTrusteesOpenAppeal}, over a caller's own claim columns. */
+function liveCheckSaysLapsedSql(pariwarId: SQL, claimCaseId: SQL): SQL<boolean> {
+  return sql<boolean>`EXISTS (
+        SELECT 1 FROM claim_membership_checks oal_mc
+         WHERE oal_mc.pariwar_id = ${pariwarId} AND oal_mc.claim_case_id = ${claimCaseId}
+           AND oal_mc.superseded_at IS NULL AND oal_mc.grace_expired_event_id IS NOT NULL)`;
+}
+
+/** ⭐ THE exclusion both open-appeal lists make (Story 6.39c Task 5.2; Story 6.16a Task 3.2): an appeal only a trustee decides is on the trustees' own list. */
+async function isTrusteesOpenAppeal(
+  db: Db,
+  pariwarId: PariwarId,
+  row: { readonly claimCaseId: ClaimId; readonly deceasedMemberId: MemberId; readonly currentState: string; readonly checkSaysLapsed: boolean },
+): Promise<boolean> {
+  return row.checkSaysLapsed && (await trusteeDecidesAppeal(db, pariwarId, row));
 }
 
 async function readOpenAppealRows(
@@ -148,10 +177,7 @@ async function readOpenAppealRows(
   return db
     .select({
       currentState: claims.currentState,
-      checkSaysLapsed: sql<boolean>`EXISTS (
-        SELECT 1 FROM claim_membership_checks oal_mc
-         WHERE oal_mc.pariwar_id = ${claimAppeals.pariwarId} AND oal_mc.claim_case_id = ${claimAppeals.claimCaseId}
-           AND oal_mc.superseded_at IS NULL AND oal_mc.grace_expired_event_id IS NOT NULL)`,
+      checkSaysLapsed: liveCheckSaysLapsedSql(sql`${claimAppeals.pariwarId}`, sql`${claimAppeals.claimCaseId}`),
       appealId: claimAppeals.appealId,
       claimCaseId: claimAppeals.claimCaseId,
       deceasedMemberId: claims.deceasedMemberId,
@@ -169,6 +195,328 @@ async function readOpenAppealRows(
     .orderBy(asc(claimAppeals.updatedAt), asc(claimAppeals.appealId))
     .limit(clampLimit(limit, { default: OPEN_APPEALS_DEFAULT, cap: OPEN_APPEALS_CAP }))
     .offset(offset);
+}
+
+// ── ⭐ Story 6.16a — the staff's own two lists (AC2–AC4; DL2) ───────────────────────────────────────────────────────────────────────────────
+
+export const APPEAL_CASES_DEFAULT_LIMIT = 25;
+export const APPEAL_CASES_MAX_LIMIT = 100;
+
+/** Which of the three appeal keys the reader holds: review at a DISTRICT, the other two at the Pariwar. */
+export interface AppealListViewerKeys {
+  readonly reviewAt: (district: string | null) => boolean;
+  readonly vote: boolean;
+  readonly final: boolean;
+}
+
+export interface StaffAppealCase {
+  readonly claimCaseId: ClaimId;
+  readonly stage: AppealStage;
+  /** When the CURRENT step began — `claim_appeals.updated_at` ({@link OpenAppealCase.stageEnteredAt} says why that is exact). */
+  readonly stageEnteredAt: Date;
+  /** ⛔ `trustee`: those appeals are in nobody's list here. `null` only on a claim whose state and anchor disagree. */
+  readonly nextStep: AppealNextStep | null;
+  /** The live panel's size and live votes, or `null` when none is chosen. */
+  readonly panel: { readonly size: number; readonly cast: number } | null;
+}
+
+/**
+ * ⭐ DL2 — the open appeals THIS person may open, longest wait in the current step first: `for_you` — they can do its next act now — or `others` — every other one.
+ * The two parts never share a row (`appealWork`'s `forViewer` decides, the case page's own answer). ⛔ A name, ⛔ a reason: the list writes no audit line (AC4).
+ *
+ * ⚠ `isVisible` is REQUIRED: this reads across every district of the Pariwar (`listOpenFraudInvestigations`' rule). It and the part are asked BEFORE the page
+ * limit, so rows a person may not see never use up their page. `next` is set exactly when there is at least one more row for them.
+ * ⚠ A keyset, ⛔ an offset: `updated_at` MOVES when a step ends, so a position would skip rows.
+ */
+export async function listAppealCasesForStaff(
+  db: Db,
+  pariwarId: PariwarId,
+  opts: {
+    readonly part: 'for_you' | 'others';
+    readonly limit?: number;
+    readonly after?: LapseListCursor | null;
+    readonly viewerActorId: string;
+    readonly viewerKeys: AppealListViewerKeys;
+    readonly isVisible: (row: { readonly district: string | null }) => boolean;
+  },
+): Promise<LapsePage<StaffAppealCase>> {
+  const limit = clampLimit(opts.limit, { default: APPEAL_CASES_DEFAULT_LIMIT, cap: APPEAL_CASES_MAX_LIMIT });
+  const scanBatch = Math.max(limit + 1, APPEAL_CASES_DEFAULT_LIMIT);
+  const items: StaffAppealCase[] = [];
+  let after = opts.after ?? null;
+  for (;;) {
+    const result = await db.execute<{
+      appeal_id: string;
+      claim_case_id: string;
+      deceased_member_id: string;
+      current_state: string;
+      current_stage: AppealStage;
+      entered_exact: string;
+      district: string | null;
+      check_says_lapsed: boolean;
+      panel_actor_ids: string[] | null;
+      quorum_required: number | null;
+      panel_closed: boolean | null;
+      voted_actor_ids: string[];
+      took_part: boolean;
+    }>(sql`
+      SELECT a.appeal_id, a.claim_case_id, c.deceased_member_id, c.current_state::text AS current_state, a.current_stage::text AS current_stage,
+             a.updated_at::text AS entered_exact,
+             ${latestPostingDistrictSql(sql`c.pariwar_id`, sql`c.deceased_member_id`)} AS district,
+             ${liveCheckSaysLapsedSql(sql`a.pariwar_id`, sql`a.claim_case_id`)} AS check_says_lapsed,
+             s.panel_actor_ids, s.quorum_required, (s.outcome IS NOT NULL) AS panel_closed,
+             ARRAY(SELECT v.voter_actor_id FROM claim_appeal_panel_votes v
+                    WHERE v.pariwar_id = a.pariwar_id AND v.session_id = s.session_id AND v.superseded_at IS NULL) AS voted_actor_ids,
+             ${tookPartInClaimSql(sql`a.pariwar_id`, sql`a.claim_case_id`, sql`${opts.viewerActorId}::text`)} AS took_part
+        FROM claim_appeals a
+        JOIN claims c ON c.pariwar_id = a.pariwar_id AND c.claim_case_id = a.claim_case_id
+        LEFT JOIN claim_appeal_panel_sessions s ON s.pariwar_id = a.pariwar_id AND s.claim_case_id = a.claim_case_id AND s.superseded_at IS NULL
+       WHERE a.pariwar_id = ${pariwarId}::uuid
+         AND a.status = 'open'
+         ${after === null ? sql`` : sql`AND (a.updated_at, a.appeal_id) > (${after.at}::timestamptz, ${after.id}::uuid)`}
+       ORDER BY a.updated_at ASC, a.appeal_id ASC
+       LIMIT ${clampLimit(scanBatch, { default: APPEAL_CASES_DEFAULT_LIMIT, cap: APPEAL_CASES_MAX_LIMIT + 1 })}
+    `);
+    const rows = result.rows ?? [];
+    for (const row of rows) {
+      const claim = { claimCaseId: row.claim_case_id as ClaimId, deceasedMemberId: row.deceased_member_id as MemberId, currentState: row.current_state, checkSaysLapsed: row.check_says_lapsed };
+      if (opts.isVisible({ district: row.district }) && !(await isTrusteesOpenAppeal(db, pariwarId, claim))) {
+        const work = appealWork({
+          claimState: row.current_state,
+          trusteeDecides: false,
+          panel:
+            row.panel_actor_ids === null
+              ? null
+              : { panelActorIds: row.panel_actor_ids, quorumRequired: row.quorum_required!, closed: row.panel_closed === true, votedActorIds: row.voted_actor_ids },
+          viewer: {
+            actorId: opts.viewerActorId,
+            holdsReview: opts.viewerKeys.reviewAt(row.district),
+            holdsVote: opts.viewerKeys.vote,
+            holdsFinal: opts.viewerKeys.final,
+            tookPart: row.took_part,
+          },
+        });
+        if (work.forViewer === (opts.part === 'for_you')) {
+          // One more of theirs than the page holds ⇒ there is a next page, starting after the last row read before it.
+          if (items.length === limit) return { items, next: after };
+          items.push({
+            claimCaseId: claim.claimCaseId,
+            stage: row.current_stage,
+            stageEnteredAt: new Date(row.entered_exact),
+            nextStep: work.nextStep,
+            panel: row.current_state === 'appeal_stage_2' && row.panel_actor_ids !== null ? { size: row.panel_actor_ids.length, cast: row.voted_actor_ids.length } : null,
+          });
+        }
+      }
+      after = { at: row.entered_exact, id: row.appeal_id };
+    }
+    if (rows.length < scanBatch) return { items, next: null };
+  }
+}
+
+// ── ⭐ Story 6.16a — why the claim was refused (AC5; DL4) ───────────────────────────────────────────────────────────────────────────────────
+
+/** The refusal that stands on a claim that is refused, or refused and under appeal. Ciphertext AS STORED: the route decrypts after authorizing. */
+export type RefusalUnderAppeal =
+  | {
+      readonly kind: 'one_person';
+      /** Whose desk it came from. It also says which field class the note is under: `district_admin` ⇒ the verifier's, every other ⇒ the trustee's. */
+      readonly office: 'district_admin' | 'escalation' | 'final_vote' | 'super_admin';
+      readonly byDisplay: string;
+      readonly at: Date;
+      readonly reasonCode: string | null;
+      readonly noteCiphertext: string | null;
+    }
+  | {
+      readonly kind: 'r9_panel';
+      readonly at: Date;
+      readonly approveCount: number;
+      readonly denyCount: number;
+      /** Each live "no" vote, in the order cast. */
+      readonly denials: readonly { readonly byDisplay: string; readonly noteCiphertext: string }[];
+    };
+
+/** The chains of `correction-closure.ts` a SUPER ADMIN writes; every other `claim.state_trustee_denied` is a Pariwar Admin's. */
+const SUPER_ADMIN_DENIAL_TRIGGERS = ['correction_super_admin_refusal', 'correction_closure_super_admin'];
+
+/**
+ * ⭐ DL4 — who refused the claim, when, why and in what words. The refusal is {@link standingDenialEventSql}'s, the walk `readStandingRefusal` makes, so a claim refused
+ * again after a won appeal shows the SECOND refusal. `null` — no refusal stands (the appeal was won and the claim is ⛔ refused now).
+ */
+export async function readRefusalUnderAppeal(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<RefusalUnderAppeal | null> {
+  const result = await db.execute<{ event_type: string; payload: Record<string, unknown>; occurred_at: Date | string }>(sql`
+    SELECT d.event_type, d.payload, d.occurred_at
+      FROM claims c, LATERAL (${standingDenialEventSql(pariwarId, claimCaseId)}) d
+     WHERE c.pariwar_id = ${pariwarId}::uuid
+       AND c.claim_case_id = ${claimCaseId}::uuid
+       AND c.current_state IN (${sql.join(REFUSED_OR_UNDER_APPEAL_STATES.map((s) => sql`${s}`), sql`, `)})
+  `);
+  const denial = result.rows?.[0];
+  if (!denial) return null;
+
+  if (denial.event_type === 'claim.r9_outcome') {
+    const denials = await db
+      .select({ byDisplay: claimR9Votes.voterDisplay, noteCiphertext: claimR9Votes.rationaleCiphertext })
+      .from(claimR9Votes)
+      .innerJoin(
+        claimR9VotingSessions,
+        and(eq(claimR9VotingSessions.sessionId, claimR9Votes.sessionId), eq(claimR9VotingSessions.pariwarId, claimR9Votes.pariwarId), isNull(claimR9VotingSessions.supersededAt)),
+      )
+      .where(and(eq(claimR9Votes.pariwarId, pariwarId), eq(claimR9Votes.claimCaseId, claimCaseId), eq(claimR9Votes.vote, 'deny'), isNull(claimR9Votes.supersededAt)))
+      .orderBy(asc(claimR9Votes.castAt), asc(claimR9Votes.voteId));
+    return {
+      kind: 'r9_panel',
+      at: new Date(denial.occurred_at),
+      approveCount: Number(denial.payload['approve_count']),
+      denyCount: Number(denial.payload['deny_count']),
+      denials,
+    };
+  }
+
+  // The same rows, in the same order of preference, as `readStandingRefusal`'s CASE.
+  if (denial.event_type === 'claim.verifier_denied') {
+    const [v] = await db
+      .select({
+        byDisplay: claimVerifierDecisions.actorDisplay,
+        at: claimVerifierDecisions.decidedAt,
+        reasonCode: claimVerifierDecisions.reasonCode,
+        noteCiphertext: claimVerifierDecisions.rationaleCiphertext,
+      })
+      .from(claimVerifierDecisions)
+      .where(
+        and(
+          eq(claimVerifierDecisions.pariwarId, pariwarId),
+          eq(claimVerifierDecisions.claimCaseId, claimCaseId),
+          eq(claimVerifierDecisions.outcome, 'denied'),
+          isNull(claimVerifierDecisions.supersededAt),
+        ),
+      )
+      .limit(1);
+    if (v) return { kind: 'one_person', office: 'district_admin', ...v };
+  }
+  const fromVerifier = denial.event_type === 'claim.verifier_denied';
+  if (!fromVerifier && denial.event_type !== 'claim.state_trustee_denied') return null;
+  const [t] = await db
+    .select({
+      byDisplay: claimStateTrusteeDecisions.actorDisplay,
+      at: claimStateTrusteeDecisions.decidedAt,
+      reasonCode: claimStateTrusteeDecisions.reasonCode,
+      noteCiphertext: claimStateTrusteeDecisions.rationaleCiphertext,
+    })
+    .from(claimStateTrusteeDecisions)
+    .where(
+      and(
+        eq(claimStateTrusteeDecisions.pariwarId, pariwarId),
+        eq(claimStateTrusteeDecisions.claimCaseId, claimCaseId),
+        eq(claimStateTrusteeDecisions.phase, fromVerifier ? 'escalation_resolution' : 'frozen_vote'),
+        eq(claimStateTrusteeDecisions.outcome, 'denied'),
+        isNull(claimStateTrusteeDecisions.supersededAt),
+      ),
+    )
+    .limit(1);
+  if (!t) return null;
+  const office = fromVerifier ? 'escalation' : SUPER_ADMIN_DENIAL_TRIGGERS.includes(String(denial.payload['trigger'])) ? 'super_admin' : 'final_vote';
+  return { kind: 'one_person', office, ...t };
+}
+
+/** Every step of the claim's appeal decided so far, in order (ciphertext AS STORED). ⛔ Ask {@link wasAppealDecidedByTrustee} first: a trustee's answer is a row here too. */
+export async function listAppealDecisions(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<ClaimAppealDecisionRow[]> {
+  return db
+    .select()
+    .from(claimAppealDecisions)
+    .where(and(eq(claimAppealDecisions.pariwarId, pariwarId), eq(claimAppealDecisions.claimCaseId, claimCaseId), isNull(claimAppealDecisions.supersededAt)))
+    .orderBy(asc(claimAppealDecisions.stage));
+}
+
+// ── ⭐ Story 6.16a — an appeal a trustee decided stays theirs (DL15; F17) ───────────────────────────────────────────────────────────────────
+
+/**
+ * Did a TRUSTEE decide this claim's appeal? The lasting mark is `claim.lapse_exception_decided` made FROM step 1, whatever its answer: `trusteeDecidesAppeal` answers only
+ * while the claim is at step 1, and the answer itself is written as an ordinary step 1 row. The same event from another state is a decision made AFTER an ordinary
+ * appeal, and hides nothing. The arguments are the caller's own columns.
+ */
+function trusteeDecidedAppealSql(pariwarId: SQL, claimCaseId: SQL): SQL<boolean> {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM events_log tda_e
+     WHERE tda_e.pariwar_id = ${pariwarId}
+       AND tda_e.stream_id = ${claimCaseId}
+       AND tda_e.event_type = 'claim.lapse_exception_decided'
+       AND tda_e.payload->>'from_state' = 'appeal_stage_1')`;
+}
+
+export async function wasAppealDecidedByTrustee(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<boolean> {
+  const result = await db.execute<{ decided: boolean }>(sql`SELECT ${trusteeDecidedAppealSql(sql`${pariwarId}::uuid`, sql`${claimCaseId}::uuid`)} AS decided`);
+  return result.rows?.[0]?.decided === true;
+}
+
+/** Leaves out a trustee's answer on a lapse — in BOTH reads of DL7, the names and the decisions. */
+const notATrusteesAnswer = (): SQL =>
+  sql`NOT (${claimAppealDecisions.stage} = '1' AND ${trusteeDecidedAppealSql(sql`${claimAppealDecisions.pariwarId}`, sql`${claimAppealDecisions.claimCaseId}`)})`;
+
+// ── ⭐ Story 6.16a — people by name (AC10; DL6, DL7) ───────────────────────────────────────────────────────────────────────────────────────
+
+/** The panel-membership credential (`appeal-panel-persist.ts` asks the same key of every member at the open). */
+const APPEAL_VOTE_KEY = 'claim.appeal_vote';
+
+export interface EligibleAppealPanelist {
+  readonly actorId: string;
+  readonly displayName: string;
+  /** They decided or voted on THIS claim ({@link tookPartInClaimSql}). ⛔ It stops nobody: whether they may sit is counsel's question. */
+  readonly tookPart: boolean;
+}
+
+/**
+ * Who may sit on this claim's panel: active, with a display name, holding `claim.appeal_vote` at the Pariwar (the shape of `resolveEligibleFixedAmountAttestors`, which
+ * says why each filter is there). The roles are a pre-filter; the VERDICT is `hasPermission`, what `assertPanelAuthorized` asks at the open. By name.
+ * ⚠ Read under the Pariwar's scope transaction: `role_grants` is RLS-scoped, so a Super Admin counts only with a grant row in this Pariwar.
+ */
+export async function resolveEligibleAppealPanel(db: Db, pariwarId: PariwarId, claimCaseId: ClaimId): Promise<EligibleAppealPanelist[]> {
+  const roles = defaultRoleBundles.filter((b) => (b.permissions as readonly string[]).includes(APPEAL_VOTE_KEY)).map((b) => b.role);
+  if (roles.length === 0) return [];
+  const rows = await db
+    .select({
+      actorId: users.id,
+      displayName: users.displayName,
+      role: roleGrants.role,
+      pariwarId: roleGrants.pariwarId,
+      scopeDimension: roleGrants.scopeDimension,
+      scopeValue: roleGrants.scopeValue,
+      tookPart: tookPartInClaimSql(sql`${pariwarId}::uuid`, sql`${claimCaseId}::uuid`, sql`${users.id}::text`),
+    })
+    .from(roleGrants)
+    .innerJoin(users, eq(users.id, roleGrants.userId))
+    .where(
+      and(
+        eq(roleGrants.pariwarId, pariwarId),
+        inArray(roleGrants.role, roles),
+        eq(users.status, 'active'),
+        isNotNull(users.displayName),
+        sql`btrim(${users.displayName}) <> ''`,
+      ),
+    )
+    .orderBy(asc(users.id))
+    .limit(500);
+  const people = new Map<string, EligibleAppealPanelist & { readonly grants: EffectiveGrant[] }>();
+  for (const { actorId, displayName, tookPart, ...grant } of rows) {
+    const person = people.get(actorId) ?? { actorId, displayName: displayName!, tookPart, grants: [] };
+    person.grants.push(grant);
+    people.set(actorId, person);
+  }
+  return [...people.values()]
+    .filter((p) => hasPermission(p.grants, APPEAL_VOTE_KEY, { dimension: 'pariwar', value: pariwarId, pariwarId }))
+    .map(({ actorId, displayName, tookPart }) => ({ actorId, displayName, tookPart }))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName) || (a.actorId < b.actorId ? -1 : 1));
+}
+
+/** The people who have decided a step of an appeal here, each with the name saved with their LATEST decision. ⛔ A trustee's answer on a lapse (DL15). */
+export async function listAppealReviewers(db: Db, pariwarId: PariwarId): Promise<{ readonly actorId: string; readonly displayName: string }[]> {
+  const rows = await db
+    .selectDistinctOn([claimAppealDecisions.reviewerActorId], { actorId: claimAppealDecisions.reviewerActorId, displayName: claimAppealDecisions.reviewerDisplay })
+    .from(claimAppealDecisions)
+    .where(and(eq(claimAppealDecisions.pariwarId, pariwarId), notATrusteesAnswer()))
+    .orderBy(asc(claimAppealDecisions.reviewerActorId), desc(claimAppealDecisions.decidedAt), desc(claimAppealDecisions.appealDecisionId))
+    .limit(500);
+  return rows.sort((a, b) => a.displayName.localeCompare(b.displayName) || (a.actorId < b.actorId ? -1 : 1));
 }
 
 export interface AppealDecisionsByReviewerOpts {
@@ -196,6 +544,8 @@ export async function getAppealDecisionsByReviewer(
     eq(claimAppealDecisions.pariwarId, pariwarId),
     eq(claimAppealDecisions.reviewerActorId, reviewerActorId),
     gte(claimAppealDecisions.decidedAt, since),
+    // ⭐ Story 6.16a (DL15) — ⛔ a trustee's answer on a lapse: it is on the trustees' own page.
+    notATrusteesAnswer(),
   ];
   if (opts.stage) conditions.push(eq(claimAppealDecisions.stage, opts.stage));
   return db

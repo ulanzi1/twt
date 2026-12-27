@@ -822,6 +822,9 @@ export type AuthAuditEventType =
   | 'admin_appeal.stage2_cancel'
   | 'admin_appeal.stage3'
   | 'admin_appeal.rejected'
+  // ⭐ Story 6.16a (DL4) — an appeal's case was READ: the page decrypts the dead member's name and the staff's notes. Ids and codes only (claim, step, whose turn):
+  // ⛔ a name, a note or a reason.
+  | 'admin_appeal.case_read'
   // Story 6.24a (`2026-10-07-292` RF14 (b)) — the helpline appeal screen's read of a member's refused claims (`claim.file`).
   | 'admin_appeal.helpline_read'
   // Story 7.5 — the per-Pariwar fixed-amount schedule surface (the FR-15 90-day-notice standard change +

@@ -21,12 +21,17 @@
 
 import {
   type AdminAppealCaseResponse,
+  type AppealCaseFacts,
+  type AppealCasesQuery,
+  type AppealCasesResponse,
   type AppealDecisionResponse,
   type AppealDecisionsByReviewerQuery,
   type AppealDecisionsByReviewerResponse,
+  type AppealEligiblePanelResponse,
   type AppealPanelFinalizeResponse,
   type AppealPanelSessionResponse,
   type AppealPanelVoteResponse,
+  type AppealReviewersResponse,
   type AppealStage,
   type AppealStage1ReviewRequest,
   type AppealStage2CancelRequest,
@@ -38,11 +43,11 @@ import {
   type InitiateAppealResponse,
   type MemberAppealStatusResponse,
 } from '@twt/contracts';
-import { claim, ids } from '@twt/domain';
+import { claim, ids, kyc, rbac } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
-import { CLAIM_APPEAL_VOTE_FIELD_CLASS } from '../../context.js';
+import { CLAIM_APPEAL_DECISION_FIELD_CLASS, CLAIM_APPEAL_VOTE_FIELD_CLASS } from '../../context.js';
 import {
   AdminDisplayNameMissingError,
   BadRequestError,
@@ -54,15 +59,28 @@ import {
 import type { AuthAuditEventType } from '../../audit/audit-sink.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
+import { decryptKycField } from '../kyc/kyc-crypto.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
+import { geoTreeResolverForRequest, loadActorGrants } from '../rbac/index.js';
 import { underSavepoint } from './later-approval-warnings.js';
-import { assertAppealFlowLive } from './appeal-flow-live.js';
+import { assertAppealFlowLive, isAppealFlowLive } from './appeal-flow-live.js';
 import { readClaimsHiddenFromReader, withheldReasonOn } from './hidden-reader-notes.js';
 import {
+  APPEAL_RATIONALE_DECRYPT_FAILED_SENTINEL,
   decryptAppealRationale,
   encryptAppealDecisionRationale,
   encryptAppealVoteRationale,
 } from './appeal-crypto.js';
+import { decodeListCursor, encodeListCursor } from './list-cursor.js';
+import { toReadable } from './nominee-finding-crypto.js';
+import { decryptR9VoteRationale } from './r9-vote-crypto.js';
+import { decryptTrusteeRationale } from './state-trustee-decision-crypto.js';
+import { decryptVerifierRationale } from './verifier-decision-crypto.js';
+
+/** Story 6.16 — the three appeal keys: Stage 1 at the claim's district, Stages 2 and 3 at the Pariwar. */
+export const APPEAL_REVIEW_KEY = 'claim.appeal_review';
+export const APPEAL_VOTE_KEY = 'claim.appeal_vote';
+export const APPEAL_FINAL_KEY = 'claim.appeal_final';
 
 /** Map an appeal domain error to its stable HTTP shape. Rethrows ApiErrors + anything unknown as-is. */
 function translateAppealError(err: unknown): never {
@@ -218,6 +236,81 @@ export function createAppealHandlers(deps: AppDeps) {
 
   function audit(request: FastifyRequest, type: AuthAuditEventType, actorId: string, pariwarId: ids.PariwarId, context: Record<string, unknown>): void {
     emitAuthAudit(deps, request, type, { actorId, pariwarId, context });
+  }
+
+  /** ⭐ Story 6.16a — which of the three keys the caller holds, with the route gate's own predicate and scopes. ⛔ An audit line for a "no". */
+  async function appealKeysOf(request: FastifyRequest, ctx: AdminAppealContext): Promise<claim.AppealListViewerKeys> {
+    const grants = request.scopeGrants ?? (await loadActorGrants(request.scopeTx!, ctx.actorId));
+    const resolver = geoTreeResolverForRequest(request);
+    const holds = (key: string, dimension: rbac.ScopeDimension, value: string | null): boolean =>
+      rbac.hasPermission(grants, key, { dimension, value, pariwarId: ctx.pariwarIdStr }, { resolver });
+    return {
+      reviewAt: (district) => holds(APPEAL_REVIEW_KEY, 'district', district),
+      vote: holds(APPEAL_VOTE_KEY, 'pariwar', ctx.pariwarIdStr),
+      final: holds(APPEAL_FINAL_KEY, 'pariwar', ctx.pariwarIdStr),
+    };
+  }
+
+  /**
+   * ⭐ Story 6.16a (DL4, AC5) — the dead member's name, the refusal that stands, and every step decided so far. ⛔ Called for an appeal a trustee decides or decided.
+   * `withheld` is the reader's ONE answer for every note here (AC6): with it set, ⛔ one is decrypted, and every note says so whether or not one was written.
+   */
+  async function caseFacts(
+    request: FastifyRequest,
+    ctx: AdminAppealContext,
+    db: Parameters<typeof claim.getClaimCase>[0],
+    claimRow: { readonly claimCaseId: ids.ClaimId; readonly deceasedMemberId: ids.MemberId },
+    withheld: ReturnType<typeof withheldReasonOn>,
+  ): Promise<AppealCaseFacts> {
+    const pariwarId = ctx.pariwarIdStr;
+    const enc = deps.encryption;
+    /** A note is REQUIRED on some of these and optional on others, so one that cannot be read says so in words, ⛔ blank. */
+    const note = async (ciphertext: string | null, decrypt: (c: string) => Promise<string>) => {
+      if (withheld !== null) return { note: null, note_withheld: withheld };
+      if (ciphertext === null) return { note: null, note_withheld: null };
+      try {
+        return { note: await decrypt(ciphertext), note_withheld: null };
+      } catch (err) {
+        request.log.error({ claim_case_id: claimRow.claimCaseId, err: err instanceof Error ? err.name : 'unknown' }, 'appeal case: a note could not be decrypted');
+        return { note: APPEAL_RATIONALE_DECRYPT_FAILED_SENTINEL, note_withheld: null };
+      }
+    };
+    const nameCiphertext = await kyc.getMemberNameCiphertext(db, ctx.pariwarId, claimRow.deceasedMemberId);
+    const standing = await claim.readRefusalUnderAppeal(db, ctx.pariwarId, claimRow.claimCaseId);
+    let refusal: AppealCaseFacts['refusal'] = null;
+    if (standing?.kind === 'r9_panel') {
+      const denials = [];
+      for (const d of standing.denials) denials.push({ by_display: d.byDisplay, ...(await note(d.noteCiphertext, (c) => decryptR9VoteRationale(c, pariwarId, enc))) });
+      refusal = { kind: 'r9_panel', at: standing.at.toISOString(), approve_count: standing.approveCount, deny_count: standing.denyCount, denials };
+    } else if (standing) {
+      refusal = {
+        kind: 'one_person',
+        office: standing.office,
+        by_display: standing.byDisplay,
+        at: standing.at.toISOString(),
+        reason_code: standing.reasonCode,
+        // Each table's own field class: a District Admin's note is the verifier's, every other office's the trustee's.
+        ...(await note(standing.noteCiphertext, (c) =>
+          standing.office === 'district_admin' ? decryptVerifierRationale(c, pariwarId, enc) : decryptTrusteeRationale(c, pariwarId, enc),
+        )),
+      };
+    }
+    const decisions: AppealCaseFacts['decisions'] = [];
+    for (const d of await claim.listAppealDecisions(db, ctx.pariwarId, claimRow.claimCaseId)) {
+      decisions.push({
+        stage: d.stage,
+        decision: d.decision,
+        disposition_category: d.dispositionCategory,
+        by_display: d.reviewerDisplay,
+        at: d.decidedAt.toISOString(),
+        ...(await note(d.rationaleCiphertext, (c) => decryptAppealRationale(c, pariwarId, CLAIM_APPEAL_DECISION_FIELD_CLASS, enc))),
+      });
+    }
+    return {
+      deceased_name: nameCiphertext === null ? null : await toReadable(request, 'appeal_case.member_name', () => decryptKycField(nameCiphertext, pariwarId, enc)),
+      refusal,
+      decisions,
+    };
   }
 
   function toDecisionResponse(decision: claim.AppealDecisionResult['decision'], claimState: string, reversed: boolean): AppealDecisionResponse {
@@ -682,17 +775,44 @@ export function createAppealHandlers(deps: AppDeps) {
     },
 
     // ── Admin per-claim appeal case model (the Stage-1/2/3 surfaces read this) ──
+    /**
+     * ⭐ Story 6.16a (DL3, DL4, DL13, DL15, DL16) — the case, for whoever may open it: why the claim was refused, what the appeal has decided so far, the panel, and what
+     * THIS reader may do now. `no-store`; ONE `admin_appeal.case_read` line, ids and codes only.
+     *   · ⛔ Facts, ⛔ a name on an appeal only a trustee decides, on one a trustee DECIDED (whatever the answer and whatever became of the claim since), or with no appeal.
+     *   · ⛔ A note is decrypted before `withheld` is known: a reader whose own ground visit on the claim is pending is shown none of them (AC6).
+     */
     async getCase(request: FastifyRequest, reply: FastifyReply): Promise<AdminAppealCaseResponse> {
       const ctx = await adminContextOf(request);
       const claimCaseId = ids.claimId((request.params as { claimCaseId: string }).claimCaseId);
-      const now = new Date();
+      const now = deps.clock();
+      const district = request.decisionDistrict ?? null;
+      const keys = await appealKeysOf(request, ctx);
       const tx = await openScopeTx(deps, ctx.pariwarIdStr);
       let ok = false;
+      let response: AdminAppealCaseResponse;
       try {
         const claimRow = await claim.getClaimCase(tx.tx, ctx.pariwarId, claimCaseId);
         if (!claimRow) throw new NotFoundError('Claim not found', 'claim.not_found');
         const journey = await claim.getAppealJourney(tx.tx, ctx.pariwarId, claimCaseId);
         const panel = await claim.getAppealPanel(tx.tx, ctx.pariwarId, claimCaseId);
+        // ⭐ Story 6.39c (AC5) — the page shows the trustee line instead of the stage-1 controls. ⭐ Story 6.16a (DL15) — and S33 once a trustee has decided.
+        const trusteeDecides = await claim.trusteeDecidesAppeal(tx.tx, ctx.pariwarId, claimRow);
+        const trusteeDecided = await claim.wasAppealDecidedByTrustee(tx.tx, ctx.pariwarId, claimCaseId);
+        const showsFacts = journey !== undefined && !trusteeDecides && !trusteeDecided;
+
+        // ⭐ Story 6.27b code review round 2 (V6 — AC7's D1 B + V1 A) — every note below is a staff note on this claim: WITHHELD (`null`, ⛔ never decrypted) from a
+        // reader whose own ground visit here is pending, their own vote's words too. ONE statement, BEFORE any decrypt; a failed read withholds (fail CLOSED).
+        // X2 — the `…_withheld` partner names why, so a withheld note ⛔ never reads as "none was written" or as the herding guard's `null`.
+        const withheld =
+          showsFacts || panel.votes.length > 0
+            ? withheldReasonOn(
+                await readClaimsHiddenFromReader(tx.client, tx.tx, ctx.pariwarIdStr, [claimCaseId as string], ctx.actorId, {
+                  label: 'appeal_case_own_visit_pending',
+                  log: request.log,
+                }),
+                claimCaseId as string,
+              )
+            : null;
 
         let session: AdminAppealCaseResponse['session'] = null;
         let tally: AdminAppealCaseResponse['tally'] = null;
@@ -712,25 +832,10 @@ export function createAppealHandlers(deps: AppDeps) {
             finalized_display: s.finalizedDisplay,
             finalized_at: s.finalizedAt ? s.finalizedAt.toISOString() : null,
           };
-          // Herding/bias guard (the R9 precedent this panel mirrors): a peer's rationale is visible only once
-          // the REQUESTING panelist has ALSO cast their own vote in this session — before that, withhold every
-          // vote's rationale (6.16 review finding).
-          const requesterHasVoted = panel.votes.some((v) => v.voterActorId === ctx.actorId);
-          // ⭐ Story 6.27b code review round 2 (V6 — AC7's D1 B + V1 A) — an appeal vote's rationale is a staff note on this
-          // claim: WITHHELD (`null`, as before the requester votes; ⛔ never decrypted) from a reader whose own ground visit
-          // here is pending. Read only when the guard above would decrypt (ONE statement, `hidden-reader-notes.ts`); a
-          // failed read withholds (fail CLOSED).
-          // X2 — `rationale_withheld` names why (`null` ⇔ ⛔ withheld), so a withheld note ⛔ never reads as the guard's `null`.
-          const votesWithheld =
-            requesterHasVoted && panel.votes.length > 0
-              ? withheldReasonOn(
-                  await readClaimsHiddenFromReader(tx.client, tx.tx, ctx.pariwarIdStr, [claimCaseId as string], ctx.actorId, {
-                    label: 'appeal_case_own_visit_pending',
-                    log: request.log,
-                  }),
-                  claimCaseId as string,
-                )
-              : null;
+          // Herding/bias guard (the R9 precedent this panel mirrors): while the panel is voting, a peer's rationale is visible only once
+          // the REQUESTING panelist has ALSO cast their own vote (6.16 review finding). ⭐ Story 6.16a (DL16) — once the vote is CLOSED there
+          // is nobody left to influence, and the person making the final decision never votes: everybody who may open the case reads them.
+          const notesOpen = s.outcome !== null || panel.votes.some((v) => v.voterActorId === ctx.actorId);
           for (const v of panel.votes) {
             votes.push({
               vote_id: v.voteId,
@@ -738,12 +843,13 @@ export function createAppealHandlers(deps: AppDeps) {
               voter_display: v.voterDisplay,
               vote: v.vote,
               cast_at: v.castAt.toISOString(),
-              rationale: requesterHasVoted && votesWithheld === null
-                ? await decryptAppealRationale(v.rationaleCiphertext, ctx.pariwarIdStr, CLAIM_APPEAL_VOTE_FIELD_CLASS, deps.encryption, (err) =>
-                    request.log.error({ err, vote_id: v.voteId }, 'appeal vote rationale decrypt failed'),
-                  )
-                : null,
-              rationale_withheld: votesWithheld,
+              rationale:
+                notesOpen && withheld === null
+                  ? await decryptAppealRationale(v.rationaleCiphertext, ctx.pariwarIdStr, CLAIM_APPEAL_VOTE_FIELD_CLASS, deps.encryption, (err) =>
+                      request.log.error({ err, vote_id: v.voteId }, 'appeal vote rationale decrypt failed'),
+                    )
+                  : null,
+              rationale_withheld: withheld,
             });
           }
           const panelSize = s.panelActorIds.length;
@@ -759,6 +865,8 @@ export function createAppealHandlers(deps: AppDeps) {
           };
         }
 
+        const facts = showsFacts ? await caseFacts(request, ctx, tx.tx, claimRow, withheld) : null;
+
         // D-H — the current stage's SLA status (read-time; null when not in an appeal stage).
         const stageOfState: Record<string, AppealStage | undefined> = {
           appeal_stage_1: '1',
@@ -771,18 +879,62 @@ export function createAppealHandlers(deps: AppDeps) {
         let sla: AdminAppealCaseResponse['sla'] = null;
         if (currentStage) {
           const status = await claim.computeStageSlaStatus(tx.tx, ctx.pariwarId, claimCaseId, currentStage, now);
-          sla = { stage: currentStage, sla_days: status.slaDays, elapsed_days: status.elapsedDays, breached: status.breached };
+          sla = {
+            stage: currentStage,
+            sla_days: status.slaDays,
+            elapsed_days: status.elapsedDays,
+            breached: status.breached,
+            stage_entered_at: status.stageEnteredAt?.toISOString() ?? null,
+          };
         }
 
-        // ⭐ Story 6.39c (AC5) — the page shows the trustee line instead of the stage-1 controls.
-        const trusteeDecides = await claim.trusteeDecidesAppeal(tx.tx, ctx.pariwarId, claimRow);
+        const live = await isAppealFlowLive(tx, ctx.pariwarId);
+        const tookPart = claim.isOriginalDecider(await claim.getOriginalDeciderActorIds(tx.tx, ctx.pariwarId, claimCaseId), ctx.actorId);
+        const work = claim.appealWork({
+          claimState: claimRow.currentState,
+          trusteeDecides,
+          panel: panel.session
+            ? {
+                panelActorIds: panel.session.panelActorIds,
+                quorumRequired: panel.session.quorumRequired,
+                closed: panel.session.outcome !== null,
+                votedActorIds: panel.votes.map((v) => v.voterActorId),
+              }
+            : null,
+          viewer: {
+            actorId: ctx.actorId,
+            holdsReview: keys.reviewAt(district),
+            holdsVote: keys.vote,
+            holdsFinal: keys.final,
+            tookPart,
+          },
+        });
 
-        ok = true;
-        void reply.status(200);
-        return {
+        response = {
           claim_case_id: claimCaseId,
           claim_state: claimRow.currentState,
           trustee_decides: trusteeDecides,
+          trustee_decided: trusteeDecided,
+          next_step: work.nextStep,
+          appeal_flow_live: live,
+          district_on_record: district !== null,
+          viewer: {
+            display: ctx.actorDisplay,
+            for_you: work.forViewer,
+            took_part: tookPart,
+            barred_from_review: work.barredFromReview,
+            on_panel: work.onPanel,
+            has_voted: work.hasVoted,
+            own_vote: panel.votes.find((v) => v.voterActorId === ctx.actorId)?.vote ?? null,
+            // DL13 — while appeals are switched off every decision answers 503, so nothing is offered.
+            may_review: live && work.mayReview,
+            may_open_panel: live && work.mayOpenPanel,
+            may_vote: live && work.mayVote,
+            may_close_vote: live && work.mayCloseVote,
+            may_cancel_panel: live && work.mayCancelPanel,
+            may_decide_final: live && work.mayDecideFinal,
+          },
+          facts,
           journey: journey
             ? { status: journey.status, current_stage: journey.currentStage, initiated_on_behalf: journey.initiatedOnBehalf }
             : null,
@@ -797,9 +949,77 @@ export function createAppealHandlers(deps: AppDeps) {
               }
             : null,
         };
+        ok = true;
       } finally {
         await closeScopeTx(tx, ok);
       }
+      void reply.header('cache-control', 'no-store');
+      audit(request, 'admin_appeal.case_read', ctx.actorId, ctx.pariwarId, {
+        claim_case_id: claimCaseId,
+        next_step: response.next_step,
+        part: response.next_step === null ? null : response.viewer.for_you ? 'for_you' : 'others',
+      });
+      void reply.status(200);
+      return response;
+    },
+
+    // ── ⭐ Story 6.16a (AC2–AC4, AC12, AC13; DL2) — the two lists ──
+    /** GET …/admin/claims/appeal/cases?part=for_you|others — the open appeals this person may open. ⛔ A name, a reason, or an audit line. */
+    async getCases(request: FastifyRequest, reply: FastifyReply): Promise<AppealCasesResponse> {
+      const ctx = await adminContextOf(request);
+      const query = request.query as AppealCasesQuery;
+      const after = decodeListCursor(query.cursor, 'appeal.invalid_cursor');
+      const db = request.scopeTx!.tx;
+      const viewerKeys = await appealKeysOf(request, ctx);
+      const config = await claim.getAppealConfig(db, ctx.pariwarId);
+      const now = deps.clock();
+      const { items, next } = await claim.listAppealCasesForStaff(db, ctx.pariwarId, {
+        part: query.part,
+        ...(query.limit !== undefined ? { limit: query.limit } : {}),
+        after,
+        viewerActorId: ctx.actorId,
+        viewerKeys,
+        // Exactly the case read's gate: any one of the three keys, each at its own scope.
+        isVisible: (row) => viewerKeys.vote || viewerKeys.final || viewerKeys.reviewAt(row.district),
+      });
+      void reply.header('cache-control', 'no-store');
+      return {
+        part: query.part,
+        appeal_flow_live: config.legalReviewStatus === 'cleared',
+        items: items.map((c) => {
+          const days = c.stage === '1' ? config.slaDays.stage1 : c.stage === '2' ? config.slaDays.stage2 : config.slaDays.stage3;
+          return {
+            claim_case_id: c.claimCaseId,
+            stage: c.stage,
+            next_step: c.nextStep,
+            panel: c.panel,
+            stage_entered_at: c.stageEnteredAt.toISOString(),
+            sla_days: days,
+            late: claim.isAppealStageLate(c.stageEnteredAt, days, now),
+          };
+        }),
+        next_cursor: encodeListCursor(next),
+      };
+    },
+
+    // ── ⭐ Story 6.16a (AC10; DL6) — who may sit on this claim's panel, by name ──
+    async getEligiblePanel(request: FastifyRequest): Promise<AppealEligiblePanelResponse> {
+      const ctx = await adminContextOf(request);
+      const claimCaseId = ids.claimId((request.params as { claimCaseId: string }).claimCaseId);
+      const db = request.scopeTx!.tx;
+      if (!(await claim.getClaimCase(db, ctx.pariwarId, claimCaseId))) throw new NotFoundError('Claim not found', 'claim.not_found');
+      const people = await claim.resolveEligibleAppealPanel(db, ctx.pariwarId, claimCaseId);
+      return {
+        claim_case_id: claimCaseId,
+        people: people.map((p) => ({ actor_id: p.actorId, display: p.displayName, took_part: p.tookPart, is_you: p.actorId === ctx.actorId })),
+      };
+    },
+
+    // ── ⭐ Story 6.16a (DL7) — who has decided a step of an appeal here, by name ──
+    async getReviewers(request: FastifyRequest): Promise<AppealReviewersResponse> {
+      const ctx = await adminContextOf(request);
+      const reviewers = await claim.listAppealReviewers(request.scopeTx!.tx, ctx.pariwarId);
+      return { reviewers: reviewers.map((r) => ({ actor_id: r.actorId, display: r.displayName })) };
     },
 
     // ── AC6 — decisions-by-reviewer audit query (+ D-H SLA fields) ──
@@ -807,7 +1027,7 @@ export function createAppealHandlers(deps: AppDeps) {
       const ctx = await adminContextOf(request);
       const query = request.query as AppealDecisionsByReviewerQuery;
       const sinceDays = query.sinceDays ?? 180;
-      const now = new Date();
+      const now = deps.clock();
       const tx = await openScopeTx(deps, ctx.pariwarIdStr);
       let ok = false;
       try {

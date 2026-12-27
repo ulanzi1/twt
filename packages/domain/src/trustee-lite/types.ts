@@ -75,6 +75,8 @@ export const TRUSTEE_CROSS_LINK_KINDS = [
   'cycle_freeze',
   'r9_voting',
   'claim_verify',
+  // ⭐ Story 6.16a (DL12) — the appeal case page, `/p/:id/claim-appeals?claim=`.
+  'claim_appeal',
   'reconciliation_review',
   'member_record',
 ] as const;

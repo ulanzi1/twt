@@ -7,6 +7,9 @@
 //   · POST …/admin/claims/:claimCaseId/appeal/stage2/{open,vote,finalize,cancel} → Stage-2 panel (AC3)
 //   · POST …/admin/claims/:claimCaseId/appeal/stage3             → Stage-3 Trustee decision, final (AC4)
 //   · GET  …/admin/claims/appeal/decisions-by-reviewer          → the AC6 audit query (+ D-H SLA fields)
+//   · GET  …/admin/claims/appeal/cases                          → ⭐ Story 6.16a: the appeal page's two lists
+//   · GET  …/admin/claims/appeal/reviewers                      → ⭐ Story 6.16a: who has decided a step here, by name
+//   · GET  …/admin/claims/:claimCaseId/appeal/stage2/eligible   → ⭐ Story 6.16a: who may sit on the panel, by name
 //   · GET  …/claims/:claimCaseId/appeal (member)                 → the member-facing appeal-status view (AC7)
 //
 // ── Contracts discipline (the r9-voting.ts / cycle-freeze.ts precedent) ──────────────────────
@@ -20,6 +23,7 @@
 import { z } from 'zod';
 
 import { ClaimLifecycleState } from './filing.js';
+import { ReadableErasable } from './nominee-name-check.js';
 import { NoteWithheldFlag, refineWithheldPair } from './withheld-note.js';
 
 /** `YYYY-MM-DD`, IST (the `death-certificate.ts` / `nominee-declaration.ts` `DateShape` / `CalendarDate` precedent). */
@@ -68,6 +72,13 @@ export const APPEAL_RATIONALE_MAX_CHARS = 500;
 export const APPEAL_PANEL_MIN_MEMBERS = 2;
 /** Stage-2 panel roster upper bound (value-aligned with the domain APPEAL_PANEL_MAX_MEMBERS). */
 export const APPEAL_PANEL_MAX_MEMBERS = 25;
+
+/**
+ * ⭐ Story 6.16a (DL5) — the step-up action contexts of the two acts that need a fresh code: closing the panel vote and the final decision. HERE so that the route
+ * that asks for a code and the page that sends for one can never name two different acts.
+ */
+export const APPEAL_STAGE2_FINALIZE_STEP_UP_CONTEXT = 'appeal_stage2_finalize';
+export const APPEAL_STAGE3_DECIDE_STEP_UP_CONTEXT = 'appeal_stage3_decide';
 
 // ── AC1 — initiate the appeal (no deadline field, D-E) ─────────────────────────
 
@@ -168,13 +179,12 @@ export const AppealStage2FinalizeRequest = z
   .strict();
 export type AppealStage2FinalizeRequest = z.output<typeof AppealStage2FinalizeRequest>;
 
-/** The cancel request (AC3). `reason_code` (non-PII, audited) + `rationale` REQUIRED for accountability. */
-export const AppealStage2CancelRequest = z
-  .object({
-    reason_code: z.string().trim().min(1).max(64),
-    rationale: z.string().trim().min(1).max(APPEAL_RATIONALE_MAX_CHARS),
-  })
-  .strict();
+/** ⭐ Story 6.16a (DL8) — why a panel is cancelled: one of three. It goes into the audit line, which is never erased, so ⛔ free text. */
+export const AppealPanelCancelReason = z.enum(['wrong_members', 'member_cannot_act', 'other']);
+export type AppealPanelCancelReason = z.output<typeof AppealPanelCancelReason>;
+
+/** The cancel request (AC3). ⭐ Story 6.16a (DL8) — ⛔ a written reason: the server never read or kept the one it used to ask for. */
+export const AppealStage2CancelRequest = z.object({ reason_code: AppealPanelCancelReason }).strict();
 export type AppealStage2CancelRequest = z.output<typeof AppealStage2CancelRequest>;
 
 /** The panel session-summary response (open + cancel). NON-PII session metadata. */
@@ -270,7 +280,7 @@ export const AppealDecisionsByReviewerItem = z
     disposition_category: AppealDispositionCategory.nullable(),
     decided_at: z.string(),
     superseded_at: z.string().nullable(),
-    /** D-H — true iff this stage's elapsed time exceeded the Pariwar SLA (read-time; never blocks a write). */
+    /** D-H — true iff the step was decided after the Pariwar's own number of days had PASSED since it began (⭐ Story 6.16a DL17: the one rule for "late"). */
     sla_breached: z.boolean(),
     /** D-H — whole days elapsed in this stage (null when the stage-entry event is not found). */
     elapsed_days: z.number().int().nullable(),
@@ -356,7 +366,8 @@ export type AppealPanelMember = z.output<typeof AppealPanelMember>;
 
 /** One LIVE panel vote (rationale decrypted AFTER authorization at the route). `rationale` is null until the
  *  REQUESTING panelist has ALSO cast their own vote in this session — a peer's rationale is withheld
- *  beforehand (the herding/bias guard, the R9 precedent this panel mirrors; 6.16 review finding). ⭐ Story 6.27b code review round 2 (V6 / X2) —
+ *  beforehand (the herding/bias guard, the R9 precedent this panel mirrors; 6.16 review finding) — ⭐ Story 6.16a (DL16) or until
+ *  the vote is CLOSED: then everybody who may open the case reads them, or the person making the final decision never could. ⭐ Story 6.27b code review round 2 (V6 / X2) —
  *  also `null` when WITHHELD from a reader whose own ground visit on the claim is pending (or whose hide check failed) —
  *  `rationale_withheld` says so, so it ⛔ never reads as the herding guard's `null`. */
 export const AppealPanelVoteView = z
@@ -412,9 +423,103 @@ export const AppealSlaStatus = z
     sla_days: z.number().int(),
     elapsed_days: z.number().int().nullable(),
     breached: z.boolean(),
+    /** ⭐ Story 6.16a (S12) — when the step began, or `null` when its entry event is not found. */
+    stage_entered_at: z.string().datetime().nullable(),
   })
   .strict();
 export type AppealSlaStatus = z.output<typeof AppealSlaStatus>;
+
+// ── ⭐ Story 6.16a — the case's facts, and what the reader may do (DL3, DL4) ─────────────────
+
+/** The next act an open appeal needs (value-aligned with the domain `APPEAL_NEXT_STEPS`). `trustee` — only a Trustee Panel member decides it. */
+export const AppealNextStep = z.enum(['review', 'open_panel', 'vote', 'close_vote', 'final_decision', 'trustee']);
+export type AppealNextStep = z.output<typeof AppealNextStep>;
+
+/**
+ * What THIS reader may do on the case now — the server's answer, which the page draws and ⛔ works out again (DL3). Every `may_*` is `false` while appeals are
+ * switched off in the Pariwar (DL13); `for_you` is ⛔ changed by the switch: it says whose turn it is.
+ */
+export const AppealCaseViewer = z
+  .object({
+    /** The reader's own display name (S15 beside the final decision). */
+    display: z.string(),
+    for_you: z.boolean(),
+    /** They decided or voted on the CLAIM, whatever they decided. */
+    took_part: z.boolean(),
+    /** They hold the review key here, and only having taken part stops them (S14). */
+    barred_from_review: z.boolean(),
+    on_panel: z.boolean(),
+    has_voted: z.boolean(),
+    own_vote: AppealPanelVote.nullable(),
+    may_review: z.boolean(),
+    may_open_panel: z.boolean(),
+    may_vote: z.boolean(),
+    may_close_vote: z.boolean(),
+    may_cancel_panel: z.boolean(),
+    may_decide_final: z.boolean(),
+  })
+  .strict();
+export type AppealCaseViewer = z.output<typeof AppealCaseViewer>;
+
+/** The refusal under appeal. A note is its words beside `…_withheld` (`withheld-note.ts`); `note: null` with no flag ⇒ none was written. */
+export const AppealRefusal = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('one_person'),
+      office: z.enum(['district_admin', 'escalation', 'final_vote', 'super_admin']),
+      by_display: z.string(),
+      at: z.string().datetime(),
+      reason_code: z.string().nullable(),
+      note: z.string().nullable(),
+      note_withheld: NoteWithheldFlag,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('r9_panel'),
+      at: z.string().datetime(),
+      approve_count: z.number().int().nonnegative(),
+      deny_count: z.number().int().nonnegative(),
+      /** Each member who voted to refuse, with their reasons. */
+      denials: z.array(
+        z
+          .object({ by_display: z.string(), note: z.string().nullable(), note_withheld: NoteWithheldFlag })
+          .strict()
+          .superRefine(refineWithheldPair('note', 'note_withheld', null)),
+      ),
+    })
+    .strict(),
+]).superRefine((v, ctx) => {
+  if (v.kind === 'one_person') refineWithheldPair('note', 'note_withheld', null)(v, ctx);
+});
+export type AppealRefusal = z.output<typeof AppealRefusal>;
+
+/** One step of the appeal already decided. */
+export const AppealEarlierDecision = z
+  .object({
+    stage: AppealStage,
+    decision: z.enum(['reversed', 'advance', 'upheld']),
+    disposition_category: AppealDispositionCategory.nullable(),
+    by_display: z.string(),
+    at: z.string().datetime(),
+    note: z.string().nullable(),
+    note_withheld: NoteWithheldFlag,
+  })
+  .strict()
+  .superRefine(refineWithheldPair('note', 'note_withheld', null));
+export type AppealEarlierDecision = z.output<typeof AppealEarlierDecision>;
+
+/** Why the claim was refused, and what the appeal has decided so far (DL4). */
+export const AppealCaseFacts = z
+  .object({
+    /** The dead member; `null` ⇒ no name on record. */
+    deceased_name: ReadableErasable.nullable(),
+    /** `null` ⇒ no refusal stands: the appeal was won and the claim is not refused now. */
+    refusal: AppealRefusal.nullable(),
+    decisions: z.array(AppealEarlierDecision),
+  })
+  .strict();
+export type AppealCaseFacts = z.output<typeof AppealCaseFacts>;
 
 /** The admin per-claim appeal case model (the Stage-1/2/3 surfaces read this). */
 export const AdminAppealCaseResponse = z
@@ -423,6 +528,17 @@ export const AdminAppealCaseResponse = z
     claim_state: z.string(),
     /** ⭐ Story 6.39c (AC5) — the appeal is about a lapsed membership: only a trustee decides it, and stage-1 review is refused (409 `appeal.trustee_decides`). */
     trustee_decides: z.boolean(),
+    /** ⭐ Story 6.16a (DL15) — a TRUSTEE decided this appeal (S33), whatever the answer and whatever became of the claim since. `facts` is then `null`. */
+    trustee_decided: z.boolean(),
+    /** ⭐ Story 6.16a (DL3) — whose turn it is, or `null` when no appeal is open. */
+    next_step: AppealNextStep.nullable(),
+    /** ⭐ Story 6.16a (DL13) — `false` while the Pariwar's legal review is not finished: every decision answers 503, and the page offers no form (S4). */
+    appeal_flow_live: z.boolean(),
+    /** ⭐ Story 6.16a (F13, S16) — `false` ⇒ no district is on record for the member, so nobody can pass step 1's check. */
+    district_on_record: z.boolean(),
+    viewer: AppealCaseViewer,
+    /** ⭐ Story 6.16a (DL4) — `null` when no appeal was made, and on an appeal a trustee decides or decided. */
+    facts: AppealCaseFacts.nullable(),
     /** The journey anchor, or null when no appeal has been filed. */
     journey: z
       .object({
@@ -447,6 +563,63 @@ export const AdminAppealCaseResponse = z
   })
   .strict();
 export type AdminAppealCaseResponse = z.output<typeof AdminAppealCaseResponse>;
+
+// ── ⭐ Story 6.16a — the two lists (AC2–AC4; DL2) ──────────────────────────────────────────────
+
+export const APPEAL_CASES_MAX_LIMIT = 100;
+
+export const AppealCasesQuery = z
+  .object({
+    part: z.enum(['for_you', 'others']),
+    limit: z.coerce.number().int().positive().max(APPEAL_CASES_MAX_LIMIT).optional(),
+    cursor: z.string().min(1).max(200).optional(),
+  })
+  .strict();
+export type AppealCasesQuery = z.output<typeof AppealCasesQuery>;
+
+/** One open appeal. ⛔ A name, ⛔ a reason: opening the case shows them, and is recorded. */
+export const AppealCaseListItem = z
+  .object({
+    claim_case_id: z.string().uuid(),
+    stage: AppealStage,
+    next_step: AppealNextStep.nullable(),
+    /** The live panel, or `null` when none is chosen. */
+    panel: z.object({ size: z.number().int().positive(), cast: z.number().int().nonnegative() }).strict().nullable(),
+    stage_entered_at: z.string().datetime(),
+    /** The Pariwar's own number of days for this step, and whether they have passed (DL17). */
+    sla_days: z.number().int(),
+    late: z.boolean(),
+  })
+  .strict();
+export type AppealCaseListItem = z.output<typeof AppealCaseListItem>;
+
+export const AppealCasesResponse = z
+  .object({
+    part: z.enum(['for_you', 'others']),
+    appeal_flow_live: z.boolean(),
+    items: z.array(AppealCaseListItem),
+    /** Set exactly when there is at least one more. */
+    next_cursor: z.string().nullable(),
+  })
+  .strict();
+export type AppealCasesResponse = z.output<typeof AppealCasesResponse>;
+
+// ── ⭐ Story 6.16a — people by name (AC10; DL6, DL7) ───────────────────────────────────────────
+
+/** Who may sit on this claim's panel. `took_part` is a FACT shown beside the name (S15); ⛔ it stops nobody. */
+export const AppealEligiblePanelResponse = z
+  .object({
+    claim_case_id: z.string().uuid(),
+    people: z.array(z.object({ actor_id: z.string().uuid(), display: z.string(), took_part: z.boolean(), is_you: z.boolean() }).strict()),
+  })
+  .strict();
+export type AppealEligiblePanelResponse = z.output<typeof AppealEligiblePanelResponse>;
+
+/** The people who have decided a step of an appeal in this Pariwar, by the name saved with their latest decision. */
+export const AppealReviewersResponse = z
+  .object({ reviewers: z.array(z.object({ actor_id: z.string(), display: z.string() }).strict()) })
+  .strict();
+export type AppealReviewersResponse = z.output<typeof AppealReviewersResponse>;
 
 // ── Shared superRefine: disposition_category set iff reversed (D-A) ─────────────
 

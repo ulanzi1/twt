@@ -12,7 +12,7 @@
 //   · getAppealConfig / computeStageSlaStatus — the D-H trust-side per-stage SLA read: derived at query time
 //     from the stage-entry event's occurred_at vs the Pariwar-scoped config duration. NEVER a write-path gate.
 
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { type SQL, and, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { type Db } from '../db.js';
 import type { ClaimId, MemberId, PariwarId } from '../ids/index.js';
@@ -25,6 +25,7 @@ import { claimAppeals } from '../schema/claim_appeals.js';
 import { claimCorrectionClosures } from '../schema/claim_correction_closure.js';
 import { pariwarAppealConfig } from '../schema/pariwar_appeal_config.js';
 import { eventsLog } from '../schema/events_log.js';
+import { isAppealStageLate } from './appeal-work.js';
 import type { CalendarDateString } from '../cycle-calendar/holiday-resolver.js';
 import {
   hasSuspicionRefusalAppealLimitPassed,
@@ -167,6 +168,22 @@ export async function getOriginalDeciderActorIds(
   for (const r of trusteeRows) trusteeIds.add(r.actorId);
   for (const r of r9VoterRows) trusteeIds.add(r.actorId);
   return { verifierIds, trusteeIds };
+}
+
+/**
+ * ⭐ Story 6.16a (AC3; DL2, DL6) — the same question as {@link isOriginalDecider} as one SQL expression, for a read over MANY claims or many people: did `actorId`
+ * decide or vote on the claim, WHATEVER they decided, superseded rows included? The three tables are {@link getOriginalDeciderActorIds}' own ("change one, change
+ * the other": `appeal-list.spec.ts` pins the two against each other).
+ */
+export function tookPartInClaimSql(pariwarId: SQL, claimCaseId: SQL, actorId: SQL): SQL<boolean> {
+  return sql<boolean>`(
+    EXISTS (SELECT 1 FROM claim_verifier_decisions tp_v
+             WHERE tp_v.pariwar_id = ${pariwarId} AND tp_v.claim_case_id = ${claimCaseId} AND tp_v.actor_id = ${actorId})
+    OR EXISTS (SELECT 1 FROM claim_state_trustee_decisions tp_t
+                WHERE tp_t.pariwar_id = ${pariwarId} AND tp_t.claim_case_id = ${claimCaseId} AND tp_t.actor_id = ${actorId})
+    OR EXISTS (SELECT 1 FROM claim_r9_votes tp_r
+                WHERE tp_r.pariwar_id = ${pariwarId} AND tp_r.claim_case_id = ${claimCaseId} AND tp_r.voter_actor_id = ${actorId})
+  )`;
 }
 
 /** True iff `actorId` already adjudicated this claim in ANY role (the D-D exclusion predicate). */
@@ -394,7 +411,7 @@ export interface StageSlaStatus {
   slaDays: number;
   /** Whole days elapsed since stage entry (null when not yet entered). */
   elapsedDays: number | null;
-  /** True iff `elapsedDays > slaDays` (D-H). Read-only signal — NEVER blocks a write-path (D-E/D-H). */
+  /** True once `slaDays` days have PASSED since stage entry (D-H; ⭐ Story 6.16a DL17 — `isAppealStageLate`, the Trustee worklist's own rule). Read-only signal — NEVER blocks a write-path (D-E/D-H). */
   breached: boolean;
 }
 
@@ -430,7 +447,7 @@ export async function computeStageSlaStatus(
   }
   const elapsedMs = at.getTime() - stageEnteredAt.getTime();
   const elapsedDays = Math.floor(elapsedMs / (24 * 60 * 60 * 1000));
-  return { stageEnteredAt, slaDays, elapsedDays, breached: elapsedDays > slaDays };
+  return { stageEnteredAt, slaDays, elapsedDays, breached: isAppealStageLate(stageEnteredAt, slaDays, at) };
 }
 
 /** Key a batch SLA-status lookup by (claimCaseId, stage) — one status per pair. */
@@ -487,7 +504,7 @@ export async function computeStageSlaStatusBatch(
     }
     const elapsedMs = item.at.getTime() - stageEnteredAt.getTime();
     const elapsedDays = Math.floor(elapsedMs / (24 * 60 * 60 * 1000));
-    result.set(key, { stageEnteredAt, slaDays, elapsedDays, breached: elapsedDays > slaDays });
+    result.set(key, { stageEnteredAt, slaDays, elapsedDays, breached: isAppealStageLate(stageEnteredAt, slaDays, item.at) });
   }
   return result;
 }

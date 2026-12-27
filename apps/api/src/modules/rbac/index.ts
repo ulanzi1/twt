@@ -195,10 +195,21 @@ export function holdsPermission(key: string, opts: RequirePermissionOptions = {}
  * Story 6.22f — a pre-handler for a read that EITHER of several keys admits: it enforces ONE of them through `requirePermissionHook` itself —
  * the first the caller holds, else the FIRST listed (its fail-closed check and audited denial). ⛔ A denial line for a key the caller did not
  * need; ⛔ a path that passes without an enforced key. Same ordering rule: AFTER the session + scope resolution.
+ * ⭐ Story 6.16a (DL2, F10) — a key may carry its OWN scope options (`{ key, opts }`): the appeal reads ask for the review key at the claim's district and for the
+ * vote and final keys at the Pariwar. A bare key takes the call's shared `opts`, as before.
  * ⚠ The claim-adjudication-human-actor gate counts this factory as a permission hook BECAUSE every path here ends in one — keep it so.
  */
-export function requireAnyPermissionHook(deps: AppDeps, keys: readonly [string, ...string[]], opts: RequirePermissionOptions = {}): preHandlerHookHandler {
-  const gates = keys.map((key) => ({ holds: holdsPermission(key, opts), enforce: requirePermissionHook(deps, key, opts) }));
+export type PermissionAlternative = string | { readonly key: string; readonly opts: RequirePermissionOptions };
+
+export function requireAnyPermissionHook(
+  deps: AppDeps,
+  keys: readonly [PermissionAlternative, ...PermissionAlternative[]],
+  opts: RequirePermissionOptions = {},
+): preHandlerHookHandler {
+  const gates = keys.map((alternative) => {
+    const own = typeof alternative === 'string' ? { key: alternative, opts } : alternative;
+    return { holds: holdsPermission(own.key, own.opts), enforce: requirePermissionHook(deps, own.key, own.opts) };
+  });
   return async function preHandler(request: FastifyRequest, reply: unknown): Promise<void> {
     let chosen = gates[0]!;
     for (const gate of gates) {

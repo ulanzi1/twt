@@ -37,6 +37,7 @@ import { CONCEALMENT_REVIEW_REQUIRED_FLAG } from '../claim/cycle-freeze-read.js'
 import type { AppealStageSlaDays } from '../claim/appeal.js';
 import { DEFAULT_APPEAL_STAGE_SLA_DAYS } from '../claim/appeal.js';
 import type { OpenAppealCase } from '../claim/appeal-read.js';
+import { appealStageLateAt } from '../claim/appeal-work.js';
 import type { R9QueueItem } from '../claim/r9-voting-read.js';
 import type { ModeratedMemberEntry } from '../member/moderation/read.js';
 import type { ReconciliationCaseRow } from '../reconciliation/reconciliation-review-read.js';
@@ -47,8 +48,6 @@ import {
   type TrusteeSignalRow,
   type TrusteeSignalSeverity,
 } from './types.js';
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * The "due soon" lead window for a trustee-attention item (AC3). DELIBERATELY NOT the helpdesk's
@@ -284,7 +283,8 @@ export function normalizeAppealSignals(
 ): TrusteeSignalRow[] {
   return cases.map((kase) => {
     const days = kase.stage === '1' ? slaDays.stage1 : kase.stage === '2' ? slaDays.stage2 : slaDays.stage3;
-    const deadlineAt = new Date(kase.stageEnteredAt.getTime() + days * MS_PER_DAY);
+    // ⭐ Story 6.16a (DL17) — the ONE instant every appeal surface calls a step late by.
+    const deadlineAt = appealStageLateAt(kase.stageEnteredAt, days);
     return buildRow(
       {
         category: 'appeal',
@@ -294,7 +294,8 @@ export function normalizeAppealSignals(
         label: `stage_${kase.stage}${kase.initiatedOnBehalf ? ' · on_behalf' : ''}`,
         raisedAt: kase.stageEnteredAt,
         deadlineAt,
-        crossLinkKind: 'claim_verify',
+        // ⭐ Story 6.16a (DL12) — the appeal's own page. The claim's check page refuses every Pariwar Admin (F12).
+        crossLinkKind: 'claim_appeal',
       },
       now,
       dueSoonWindowMs,

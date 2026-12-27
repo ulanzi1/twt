@@ -20,7 +20,7 @@ import {
   type LapseExceptionResponse,
   type ReadableErasable,
 } from '@twt/contracts';
-import { claim, cycleCalendar, ids, kyc, member as memberDomain } from '@twt/domain';
+import { claim, ids, kyc, member as memberDomain } from '@twt/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -36,6 +36,7 @@ import { readDeathDate } from './claim-death-date.js';
 import { heldClaimsAuditContext } from './claims.appeal.handlers.js';
 import { actorDisplayOf, adminScope } from './claims.nominee-investigation.handlers.js';
 import { decryptLapseExceptionText, encryptLapseExceptionText } from './lapse-exception-crypto.js';
+import { decodeListCursor, encodeListCursor } from './list-cursor.js';
 import { toReadable } from './nominee-finding-crypto.js';
 
 export const LAPSE_EXCEPTION_KEY = 'claim.decide_lapse_exception';
@@ -82,22 +83,6 @@ const auditReason = (err: unknown): string => {
   return err instanceof Error ? err.name : 'unknown';
 };
 
-// A page's position: the database's own timestamp text and an id. Checked before it reaches a cast, so a hand-made one is a 400 and never a 500.
-// The offset stops at ±15:59, the most the database takes.
-const CURSOR_AT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-](0\d|1[0-5])(:[0-5]\d)?$/;
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const encodeCursor = (c: claim.LapseListCursor | null): string | null => (c === null ? null : Buffer.from(`${c.at}|${c.id}`, 'utf-8').toString('base64url'));
-function decodeCursor(raw: string | undefined): claim.LapseListCursor | null {
-  if (raw === undefined) return null;
-  const [at = '', id = '', ...rest] = Buffer.from(raw, 'base64url').toString('utf-8').split('|');
-  // `Date.parse` rolls 30 February into March, and the database refuses it: the calendar day is checked on its own.
-  const realDay = cycleCalendar.isRealCalendarDate(at.slice(0, 10)) && !at.startsWith('0000');
-  if (rest.length > 0 || !CURSOR_AT.test(at) || !realDay || Number.isNaN(Date.parse(at.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'))) || !UUID.test(id)) {
-    throw new BadRequestError('Not a position in this list', 'lapse_exception.invalid_cursor');
-  }
-  return { at, id };
-}
-
 export function createLapseExceptionHandlers(deps: AppDeps) {
   const enc = deps.encryption;
   const claimIdOf = (request: FastifyRequest) => ids.claimId((request.params as { claimCaseId: string }).claimCaseId);
@@ -129,7 +114,7 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
     async getList(request: FastifyRequest, reply: FastifyReply): Promise<LapseExceptionListResponse> {
       const { scopeTx, pariwarId } = await trusteeScope(request);
       const q = request.query as LapseExceptionListQuery;
-      const page = { after: decodeCursor(q.cursor), ...(q.limit !== undefined ? { limit: q.limit } : {}) };
+      const page = { after: decodeListCursor(q.cursor, 'lapse_exception.invalid_cursor'), ...(q.limit !== undefined ? { limit: q.limit } : {}) };
       void reply.header('cache-control', 'no-store');
       if (q.list === 'waiting') {
         const { items, next } = await claim.listWaitingLapseCases(scopeTx.tx, pariwarId, page);
@@ -139,7 +124,7 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
             return { claim_case_id: c.claimCaseId, way: c.way, lapse_outcome: c.lapseOutcome, waiting_since: c.waitingSince.toISOString() };
           }),
           decided: null,
-          next_cursor: encodeCursor(next),
+          next_cursor: encodeListCursor(next),
         };
       }
       const { items, next } = await claim.listDecidedLapseCases(scopeTx.tx, pariwarId, page);
@@ -152,7 +137,7 @@ export function createLapseExceptionHandlers(deps: AppDeps) {
           decided_by_display: d.decidedByDisplay,
           decided_at: d.decidedAt.toISOString(),
         })),
-        next_cursor: encodeCursor(next),
+        next_cursor: encodeListCursor(next),
       };
     },
 

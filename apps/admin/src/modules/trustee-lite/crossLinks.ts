@@ -25,6 +25,7 @@ const LABELS: Record<TrusteeCrossLinkKind, string> = {
   cycle_freeze: 'Cycle freeze queue',
   r9_voting: 'R9 voting',
   claim_verify: 'Claim verification',
+  claim_appeal: 'Claim appeals',
   reconciliation_review: 'Reconciliation review',
   member_record: 'Member record',
 };
@@ -32,7 +33,7 @@ const LABELS: Record<TrusteeCrossLinkKind, string> = {
 /**
  * Derive the cross-link for one signal row (AC7).
  *
- * `claim_verify` is the only per-RESOURCE route and therefore the only one that can be missing a
+ * `claim_verify` and `claim_appeal` are the per-RESOURCE routes and therefore the only ones that can be missing a
  * target: a row whose `claim_case_id` is null has nowhere claim-scoped to go, so it returns
  * `href: null` rather than fabricating a path with an empty segment.
  */
@@ -54,6 +55,13 @@ export function trusteeCrossLink(
         kind,
         label,
         href: row.claim_case_id ? `/p/${p}/claims/${encodeURIComponent(row.claim_case_id)}/verify` : null,
+      };
+    case 'claim_appeal':
+      // ⭐ Story 6.16a (DL12) — the appeal's own page, opened on this case. The check page (`claim_verify`) refuses every Pariwar Admin.
+      return {
+        kind,
+        label,
+        href: row.claim_case_id ? `/p/${p}/claim-appeals?claim=${encodeURIComponent(row.claim_case_id)}` : null,
       };
     case 'reconciliation_review':
       // The reconciliation review queue is per-Pariwar (Story 9.8) — no per-case path segment in v1.

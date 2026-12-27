@@ -136,16 +136,16 @@ const COVERAGE_SET: readonly CoverageEntry[] = [
     // (pariwar-gated + step-up), and the decisions-by-reviewer audit query. Every one MUST compose the
     // human-actor chain [requireAdminSession, scopeResolutionHook, requirePermissionHook(...)] — these are
     // high-stakes adjudication operations (NOT because each emits a lifecycle event: stage-2 vote/cancel emit
-    // none — the 6.14 R9 precedent). The path substrings match ONLY the adjudication routes:
-    // `appeal/stage{1,2,3}` and `appeal/decisions-by-reviewer`. The member self-initiate route
-    // (/member/claims/:id/appeal, memberSession) and the operator on-behalf initiate
-    // (…/admin/claims/:id/appeal, claim.file) are CLAIMANT/filer actions — NOT adjudication — and are
-    // DELIBERATELY excluded (they end in `/appeal`, not `/appeal/stage`), documented here so the exclusion
-    // reads as intentional, not an oversight.
+    // none — the 6.14 R9 precedent).
+    // ⭐ Story 6.16a — and every ADMIN read of an appeal: the CASE (it now decrypts the dead member's name and the staff's
+    // notes), the two lists, and the two people-by-name reads. `admin/claims/:claimCaseId/appeal` also matches the operator's
+    // on-behalf filing (`claim.file`): it is ⛔ adjudication, but it has the full chain, so it is COVERED, ⛔ left out as
+    // this comment used to say. ⛔ Never a bare `/appeal`: it would match the member's own routes
+    // (/member/claims/:id/appeal, memberSession), which are a claimant's act and stay out on purpose.
     file: 'apps/api/src/modules/claims/claims.appeal.routes.ts',
-    pathSubstrings: ['appeal/stage', 'appeal/decisions-by-reviewer'],
+    pathSubstrings: ['admin/claims/:claimCaseId/appeal', 'appeal/cases', 'appeal/reviewers', 'appeal/decisions-by-reviewer'],
     owner: 'Story 6.16',
-    expectedMethods: ['get', 'post', 'post', 'post', 'post', 'post', 'post'],
+    expectedMethods: ['get', 'get', 'get', 'get', 'get', 'post', 'post', 'post', 'post', 'post', 'post', 'post'],
   },
   {
     // Story 6.18 — the nominee NAME CHECK read + write (one GET + one POST on the same path).

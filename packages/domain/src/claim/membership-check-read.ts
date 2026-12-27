@@ -22,7 +22,7 @@
 //   · ⛔ match ⇒ `null`: the check CANNOT be recorded (fail closed — the claim waits, ⛔ a guess; the staff line says
 //     "Please tell the Super Admin." — `-475`). Unreachable through the door since `-475`; kept as the defence.
 
-import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { type SQL, and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 
 import type { Db } from '../db.js';
 import type {
@@ -291,6 +291,28 @@ export type StandingRefusal =
   | { readonly kind: 'general'; readonly reason: (typeof GENERAL_DENIAL_REASON_CODES)[number] };
 
 /**
+ * ⭐ Story 6.16a (Task 5.1) — THE ONE "which transition made this claim `denied`" walk, as a SELECT of one row: extracted from {@link readStandingRefusal} so the appeal
+ * page's {@link readRefusalUnderAppeal} (`appeal-read.ts`) reads the SAME refusal, ⛔ a second copy. The latest event into denied from another state. An appeal review
+ * (claim.appeal_stageN_reviewed, decision upheld) also lands in denied, but it UPHOLDS the denial it reviewed, so it is skipped and the denial it upheld is the
+ * one that stands. ⛔ Never asks whether the claim is refused NOW: the caller filters on its state.
+ */
+export function standingDenialEventSql(pariwarId: PariwarId, claimCaseId: ClaimId): SQL {
+  return sql`
+      SELECT fr_e.event_type, fr_e.payload, fr_e.occurred_at
+        FROM events_log fr_e
+       WHERE fr_e.pariwar_id = ${pariwarId}::uuid
+         AND fr_e.stream_id = ${claimCaseId}::uuid
+         AND fr_e.payload->>'to_state' = 'denied'
+         AND fr_e.payload->>'from_state' IS DISTINCT FROM 'denied'
+         AND fr_e.event_type NOT IN ('claim.appeal_stage1_reviewed', 'claim.appeal_stage2_reviewed', 'claim.appeal_stage3_reviewed')
+       ORDER BY fr_e.event_version DESC
+       LIMIT 1`;
+}
+
+/** The states a refusal stands in: refused, or refused and under appeal. */
+export const REFUSED_OR_UNDER_APPEAL_STATES = ['denied', 'appeal_stage_1', 'appeal_stage_2', 'appeal_stage_3'] as const;
+
+/**
  * ⭐ THE ONE "which denial stands" walk (`-474` item 4; 6.39b DL9; widened by ⭐ Story 6.39c Task 4.3 — ⛔ a second copy). The refusal is the one that made the
  * claim `denied`:
  *   · the transition that MADE it `denied` is the stream's latest event into `denied` from another state — ⛔ an identity
@@ -312,21 +334,9 @@ export async function readStandingRefusal(
   claimCaseId: ClaimId,
   opts: { readonly whileUnderAppeal?: boolean } = {},
 ): Promise<StandingRefusal | null> {
-  const states = opts.whileUnderAppeal === true ? ['denied', 'appeal_stage_1', 'appeal_stage_2', 'appeal_stage_3'] : ['denied'];
+  const states: readonly string[] = opts.whileUnderAppeal === true ? REFUSED_OR_UNDER_APPEAL_STATES : ['denied'];
   const result = await db.execute<{ reason: string | null; lapse_outcome: string | null }>(sql`
-    WITH fr_denial AS (
-      -- The transition that made the claim denied: the latest event into denied from another state. An appeal
-      -- review (claim.appeal_stageN_reviewed, decision upheld) also lands in denied, but it UPHOLDS the denial
-      -- it reviewed, so it is skipped and the denial it upheld is the one that stands.
-      SELECT fr_e.event_type
-        FROM events_log fr_e
-       WHERE fr_e.pariwar_id = ${pariwarId}::uuid
-         AND fr_e.stream_id = ${claimCaseId}::uuid
-         AND fr_e.payload->>'to_state' = 'denied'
-         AND fr_e.payload->>'from_state' IS DISTINCT FROM 'denied'
-         AND fr_e.event_type NOT IN ('claim.appeal_stage1_reviewed', 'claim.appeal_stage2_reviewed', 'claim.appeal_stage3_reviewed')
-       ORDER BY fr_e.event_version DESC
-       LIMIT 1
+    WITH fr_denial AS (${standingDenialEventSql(pariwarId, claimCaseId)}
     )
     SELECT
       CASE (SELECT event_type FROM fr_denial)

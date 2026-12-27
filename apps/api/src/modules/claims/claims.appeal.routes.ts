@@ -8,6 +8,10 @@
 //   · POST …/admin/claims/:claimCaseId/appeal/stage2/{open,vote,finalize,cancel} → Stage-2 panel (AC3, pariwar)
 //   · POST …/admin/claims/:claimCaseId/appeal/stage3                      → Stage-3 decision (AC4, pariwar, step-up)
 //   · GET  …/admin/claims/appeal/decisions-by-reviewer                    → the AC6 audit query (+ D-H SLA)
+//   · GET  …/admin/claims/:claimCaseId/appeal                             → the case, for any stage's adjudicator
+//   · GET  …/admin/claims/appeal/cases                                    → ⭐ Story 6.16a: the two lists
+//   · GET  …/admin/claims/appeal/reviewers                                → ⭐ Story 6.16a: who has decided a step here
+//   · GET  …/admin/claims/:claimCaseId/appeal/stage2/eligible             → ⭐ Story 6.16a: who may sit on the panel
 //
 // The route IS the security control (AC10): every ADMIN stage-adjudication route requires an authenticated
 // HUMAN admin session + the appeal WRITE key + tenant match — fail-closed, audited, and covered by the
@@ -18,13 +22,19 @@
 // deliberately NOT in the adjudication-human-actor set (the operator on-behalf route uses the helpline key).
 
 import {
+  APPEAL_STAGE2_FINALIZE_STEP_UP_CONTEXT,
+  APPEAL_STAGE3_DECIDE_STEP_UP_CONTEXT,
   AdminAppealCaseResponse,
+  AppealCasesQuery,
+  AppealCasesResponse,
   AppealDecisionResponse,
   AppealDecisionsByReviewerQuery,
   AppealDecisionsByReviewerResponse,
+  AppealEligiblePanelResponse,
   AppealPanelFinalizeResponse,
   AppealPanelSessionResponse,
   AppealPanelVoteResponse,
+  AppealReviewersResponse,
   AppealStage1ReviewRequest,
   AppealStage2CancelRequest,
   AppealStage2FinalizeRequest,
@@ -36,7 +46,7 @@ import {
   InitiateAppealResponse,
   MemberAppealStatusResponse,
 } from '@twt/contracts';
-import { claim, ids, member as memberDomain } from '@twt/domain';
+import { claim, ids, member as memberDomain, type rbac } from '@twt/domain';
 import type { FastifyInstance, FastifyRequest, preHandlerHookHandler } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -46,22 +56,15 @@ import { UnauthorizedError } from '../../http-errors.js';
 import { scopeResolutionHook } from '../../middleware/scope-resolution/index.js';
 import { requireAdminSession } from '../auth/shared/session-guard.js';
 import { requireMemberSession } from '../auth/shared/member-session-guard.js';
-import { requirePermissionHook } from '../rbac/index.js';
+import { requireAnyPermissionHook, requirePermissionHook } from '../rbac/index.js';
 import { requireStepUp } from '../step-up/gate.js';
-import { createAppealHandlers } from './claims.appeal.handlers.js';
+import { APPEAL_FINAL_KEY, APPEAL_REVIEW_KEY, APPEAL_VOTE_KEY, createAppealHandlers } from './claims.appeal.handlers.js';
+import { resolveQueueScopeStash } from './claims.nominee-name-check.routes.js';
 
 const TAG = 'appeal';
 
-/** Story 6.16 — the three new appeal keys (catalog 16→19). */
-const APPEAL_REVIEW_KEY = 'claim.appeal_review'; // Stage 1 (district)
-const APPEAL_VOTE_KEY = 'claim.appeal_vote'; // Stage 2 (pariwar)
-const APPEAL_FINAL_KEY = 'claim.appeal_final'; // Stage 3 (pariwar)
 /** The helpline capability the operator on-behalf initiate reuses (AR-61). */
 const CLAIM_FILE_KEY = 'claim.file';
-
-/** Step-up action contexts (free-form strings — no registry to extend). */
-const STAGE2_FINALIZE_STEP_UP = 'appeal_stage2_finalize';
-const STAGE3_DECIDE_STEP_UP = 'appeal_stage3_decide';
 
 const ClaimParam = z.object({ pariwarId: z.string().uuid(), claimCaseId: z.string().uuid() }).strict();
 const PariwarParam = z.object({ pariwarId: z.string().uuid() }).strict();
@@ -104,29 +107,29 @@ export function registerAppealRoutes(app: FastifyInstance, deps: AppDeps): void 
   const requireClaimFile = requirePermissionHook(deps, CLAIM_FILE_KEY, { dimension: 'pariwar' });
 
   /**
-   * Admin case-read: EVERY stage's surface reads this route (Stage-1 District-Admin reviewer, Stage-2 panel
-   * voter, Stage-3 Trustee) — gating it on `claim.appeal_vote` alone (a Stage-2/3-only key) locked Stage-1
-   * reviewers out of the case they must review (6.16 review finding). Passes on ANY of the three appeal keys;
-   * MUST run after `resolveDistrict` (requireAppealReview reads the stashed district).
+   * EVERY stage's surface reads the case (Stage-1 District-Admin reviewer, Stage-2 panel voter, Stage-3 Trustee): any ONE of the three appeal keys admits it, each at
+   * its own scope (6.16 review finding: the vote key alone locked the Stage-1 reviewers out). ⭐ Story 6.16a (F10) — through `requireAnyPermissionHook`, which enforces
+   * the key the caller HOLDS: trying the three hooks in turn wrote two false `authz.denied` lines every time a District Admin opened an appeal. The vote key is asked
+   * at the PARIWAR, so a case whose member has no posting still opens for a Pariwar Admin (F13). MUST run after `resolveDistrict` / `resolveListDistrict`.
    */
-  const requireAnyAppealAccess: preHandlerHookHandler = async (request) => {
-    // The three hooks above are each a single-arg `(request) => Promise<void>` at runtime (the
-    // requirePermissionHook / resolveAppealDistrict shape) — cast to invoke them directly here rather than
-    // through Fastify's hook-registration machinery.
-    const hooks = [requireAppealVote, requireAppealFinal, requireAppealReview] as unknown as Array<
-      (req: FastifyRequest) => Promise<void>
-    >;
-    let lastErr: unknown;
-    for (const hook of hooks) {
-      try {
-        await hook(request);
-        return;
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-    throw lastErr;
-  };
+  const requireAnyAppealAccess = requireAnyPermissionHook(deps, [
+    { key: APPEAL_VOTE_KEY, opts: { dimension: 'pariwar' } },
+    { key: APPEAL_FINAL_KEY, opts: { dimension: 'pariwar' } },
+    { key: APPEAL_REVIEW_KEY, opts: { dimension: 'district', resolveValue: districtFromStash } },
+  ]);
+  /** The LISTS have no one district: the review key is asked at the caller's OWN (`resolveQueueScopeStash`), and each ROW at its own, in the handler. */
+  const resolveListDistrict = resolveQueueScopeStash(APPEAL_REVIEW_KEY);
+  const requireAppealList = requireAnyPermissionHook(deps, [
+    { key: APPEAL_VOTE_KEY, opts: { dimension: 'pariwar' } },
+    { key: APPEAL_FINAL_KEY, opts: { dimension: 'pariwar' } },
+    {
+      key: APPEAL_REVIEW_KEY,
+      opts: {
+        resolveDimension: (request: FastifyRequest): rbac.ScopeDimension => request.nomineeNameCheckQueueScope?.dimension ?? 'district',
+        resolveValue: (request: FastifyRequest): string | null => request.nomineeNameCheckQueueScope?.value ?? null,
+      },
+    },
+  ]);
 
   // ── AC1/AC7 — member self-initiate + status (member session; pariwar from the session). NOT an
   //    adjudication route (a claimant action) → deliberately excluded from the human-actor gate. ──
@@ -166,6 +169,25 @@ export function registerAppealRoutes(app: FastifyInstance, deps: AppDeps): void 
     h.getCase,
   );
 
+  // ── ⭐ Story 6.16a (AC2–AC4) — the two lists: the appeals THIS person may open. ⛔ A name, a reason or an audit line. ──
+  r.get(
+    '/api/v1/p/:pariwarId/admin/claims/appeal/cases',
+    { schema: { params: PariwarParam, querystring: AppealCasesQuery, response: { 200: AppealCasesResponse }, tags: [TAG] }, preHandler: [adminSession, scope, resolveListDistrict, requireAppealList] },
+    h.getCases,
+  );
+
+  // ── ⭐ Story 6.16a (AC10) — people by NAME: who may sit on this claim's panel, and who has decided a step here. ──
+  r.get(
+    '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/stage2/eligible',
+    { schema: { params: ClaimParam, response: { 200: AppealEligiblePanelResponse }, tags: [TAG] }, preHandler: [adminSession, scope, requireAppealVote] },
+    h.getEligiblePanel,
+  );
+  r.get(
+    '/api/v1/p/:pariwarId/admin/claims/appeal/reviewers',
+    { schema: { params: PariwarParam, response: { 200: AppealReviewersResponse }, tags: [TAG] }, preHandler: [adminSession, scope, requireAppealVote] },
+    h.getReviewers,
+  );
+
   // ── AC2 — Stage-1 District-Admin review (district-gated; human-actor CI gate covers it). ──
   r.post(
     '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/stage1',
@@ -186,7 +208,7 @@ export function registerAppealRoutes(app: FastifyInstance, deps: AppDeps): void 
   );
   r.post(
     '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/stage2/finalize',
-    { schema: { params: ClaimParam, body: AppealStage2FinalizeRequest, response: { 200: AppealPanelFinalizeResponse }, tags: [TAG] }, preHandler: [adminSession, scope, requireAppealVote, requireStepUp(deps, STAGE2_FINALIZE_STEP_UP)] },
+    { schema: { params: ClaimParam, body: AppealStage2FinalizeRequest, response: { 200: AppealPanelFinalizeResponse }, tags: [TAG] }, preHandler: [adminSession, scope, requireAppealVote, requireStepUp(deps, APPEAL_STAGE2_FINALIZE_STEP_UP_CONTEXT)] },
     h.postStage2Finalize,
   );
   r.post(
@@ -198,7 +220,7 @@ export function registerAppealRoutes(app: FastifyInstance, deps: AppDeps): void 
   // ── AC4 — Stage-3 Trustee discretion, final (pariwar-gated + step-up). ──
   r.post(
     '/api/v1/p/:pariwarId/admin/claims/:claimCaseId/appeal/stage3',
-    { schema: { params: ClaimParam, body: AppealStage3DecideRequest, response: { 201: AppealDecisionResponse }, tags: [TAG] }, preHandler: [adminSession, scope, requireAppealFinal, requireStepUp(deps, STAGE3_DECIDE_STEP_UP)] },
+    { schema: { params: ClaimParam, body: AppealStage3DecideRequest, response: { 201: AppealDecisionResponse }, tags: [TAG] }, preHandler: [adminSession, scope, requireAppealFinal, requireStepUp(deps, APPEAL_STAGE3_DECIDE_STEP_UP_CONTEXT)] },
     h.postStage3,
   );
 

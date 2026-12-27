@@ -257,4 +257,6 @@ export * from './appeal.js';
 export * from './appeal-eligibility.js';
 export * from './appeal-persist.js';
 export * from './appeal-panel-persist.js';
+// Story 6.16a — whose turn it is on an appeal, and when a step is late (pure; the list, the case and the Trustee worklist).
+export * from './appeal-work.js';
 export * from './appeal-read.js';

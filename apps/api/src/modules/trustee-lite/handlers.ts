@@ -194,6 +194,8 @@ export function createTrusteeLiteHandlers(deps: AppDeps) {
       const appeal = mayAppeal
         ? await claimDomain.listOpenAppealCasesForPariwar(scopeTx.tx, pariwarId)
         : undefined;
+      // ⭐ Story 6.16a (DL12, F12) — the Pariwar's OWN days, so this page and the appeal page call a step late at the same moment.
+      const appealSlaDays = mayAppeal ? (await claimDomain.getAppealConfig(scopeTx.tx, pariwarId)).slaDays : undefined;
 
       // The reconciliation deadline is calendar-aware, so its holiday windows are read alongside it
       // (the 9.8 handler's own contract — `listOpenReconciliationCases` treats an absent list as a
@@ -224,6 +226,7 @@ export function createTrusteeLiteHandlers(deps: AppDeps) {
           ...(moderation !== undefined ? { moderation } : {}),
         },
         now,
+        appealSlaDays !== undefined ? { appealSlaDays } : {},
       );
 
       // ══════════════════════════════════════════════════════════════════════════════════════

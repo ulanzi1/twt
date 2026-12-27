@@ -4,12 +4,12 @@
 // WRAPS: a payment's text may run on in the lines above its date, or in the lines below, and its payment number with it.
 //
 // ⛔ Never "the nearest line", and ⛔ never "the side on which no number is missing": both can put one member's number on another member's
-// amount (F16). The whole file has ONE side, and only the end of a page shows it: a number above the page's first dated line can belong to
+// amount (F16). The whole file has ONE side. A text that repeats the number of its line's own reference column shows it; else only the end of a page: a number above the page's first dated line can belong to
 // nothing but that line, and one below its last to nothing but that last.
 
 import { cellText, parseDate, parseMoney, type TableRow } from './cells.js';
 import { columnsOfRow, type Columns } from './columns.js';
-import { holdsPaymentNumber, saysChannel } from './payment-number.js';
+import { holdsPaymentNumber, numbersIn, saysChannel } from './payment-number.js';
 
 /** One word and its place; `y` grows upwards, `h` is the letter height. */
 export interface PlacedWord {
@@ -172,6 +172,20 @@ const SAME_LINE = 0.75;
 
 export type PdfRows = { readonly ok: true; readonly rows: readonly TableRow[] } | { readonly ok: false; readonly reason: 'no_headings' | 'ambiguous' };
 
+/** The same words at the same height; a page number may differ. */
+const furnitureKey = (l: TextLine): string => `${Math.round(l.y)}|${textOf(l.words).replace(/\b\d{1,3}\b/g, '#')}`;
+
+/**
+ * Where the payments begin on a page that repeats no headings. HDFC prints them once, and the family's name, address and account above every
+ * page: all down to the lowest line that also stood above the headings, at the same height. ⛔ Never past a line with a date and an amount.
+ */
+function endOfPageHead(lines: readonly TextLine[], aboveHeadings: readonly TextLine[]): number {
+  const known = new Set(aboveHeadings.map(furnitureKey));
+  const end = lines.reduce((last, l, i) => (known.has(furnitureKey(l)) ? i : last), -1) + 1;
+  const isPayment = ({ words }: TextLine): boolean => words.some((w) => parseDate(w.text) !== null) && AMOUNT_IN_TEXT.test(textOf(words));
+  return lines.slice(0, end).some(isPayment) ? 0 : end;
+}
+
 /** The words of a PDF as rows: the lines above the headings, the headings once, then one row for each payment and each other line. */
 export function pdfRows(pages: readonly PdfPage[]): PdfRows {
   // (1) Each page's lines, and where its headings are. A page without headings goes on with the last ones.
@@ -196,15 +210,18 @@ export function pdfRows(pages: readonly PdfPage[]): PdfRows {
       at += found.size;
       start = at;
     }
-    if (current === null) before.push(...lines);
-    else parts.push({ heading: current, lines: lines.slice(start) });
+    if (current === null) {
+      before.push(...lines);
+      continue;
+    }
+    if (start === 0) start = endOfPageHead(lines, before);
+    parts.push({ heading: current, lines: lines.slice(start) });
   }
   if (current === null) return { ok: false, reason: 'no_headings' };
 
   // (2) Page heads and footers: the same words at the same height on EVERY page. ⛔ On two pages is not enough: rows stand at fixed heights,
   // and a family's statement names the same payer again and again. A line that names a channel or a number is never dropped.
   const seen = new Map<string, Set<number>>();
-  const furnitureKey = (l: TextLine): string => `${Math.round(l.y)}|${textOf(l.words).replace(/\b\d{1,3}\b/g, '#')}`;
   for (const l of parts.flatMap((part) => part.lines)) {
     const key = furnitureKey(l);
     seen.set(key, (seen.get(key) ?? new Set()).add(l.page));
@@ -256,6 +273,8 @@ export function pdfRows(pages: readonly PdfPage[]): PdfRows {
   const textIn = (l: PlacedLine): string => textColumns.map((i) => l.cells[i]!).filter((t) => t !== '').join(' ');
   const items: (Payment | PlacedLine)[] = [];
   const ends = { above: false, below: false };
+  /** Whose text repeats the number of its own reference column (HDFC): the surest sign of the side. */
+  const echoes = { above: false, below: false };
   let numberOffItsLine = false;
   for (const lines of placed) {
     const payments: Payment[] = lines.filter((l) => l.dated).map((line) => ({ line, above: [], beside: [], below: [], overPage: [] }));
@@ -288,14 +307,19 @@ export function pdfRows(pages: readonly PdfPage[]): PdfRows {
       payment.above.push(...block(-1));
       payment.below.push(...block(1));
       const holds = (block: readonly PlacedLine[]): boolean => block.some((l) => holdsPaymentNumber(textIn(l)));
+      const own = numbersIn(columns.reference.map((c) => payment.line.cells[c]!).join(' '));
+      const repeats = (block: readonly PlacedLine[]): boolean => numbersIn(block.map(textIn).join(' ')).some((n) => own.includes(n));
+      if (repeats(payment.above)) echoes.above = true;
+      if (repeats(payment.below)) echoes.below = true;
       if (holds(payment.above) || holds(payment.below)) numberOffItsLine = true;
       if (i === 0 && holds(payment.above)) ends.above = true;
       if (i === payments.length - 1 && holds(payment.below)) ends.below = true;
     });
     items.push(...lines.flatMap((l): (Payment | PlacedLine)[] => (l.dated ? [payments.find((p) => p.line === l)!] : owned.has(l) ? [] : [l])));
   }
-  if (numberOffItsLine && ends.above === ends.below) return { ok: false, reason: 'ambiguous' };
-  const side = ends.above ? 'above' : ends.below ? 'below' : null;
+  const signs = echoes.above || echoes.below ? echoes : ends;
+  if (numberOffItsLine && signs.above === signs.below) return { ok: false, reason: 'ambiguous' };
+  const side = signs.above ? 'above' : signs.below ? 'below' : null;
 
   // The side decides across a page break too: with the text below, what stands above a page's first payment is the end of the last payment
   // of the page before; with the text above, what stands below a page's last is the start of the next page's first.

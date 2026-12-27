@@ -59,6 +59,37 @@ describe('the same payments as CSV and as PDF give the same date, amount and num
     }
   });
 
+  it("HDFC's: headings on the first page only, under a page head that every page repeats", async () => {
+    const head: Placed[] = [
+      { x: 40, y: 800, text: 'Mr RAMESH KUMAR' }, { x: 420, y: 800, text: 'Account No : 50100123456789' },
+      { x: 40, y: 790, text: 'Statement From : 01/12/2026' }, { x: 300, y: 790, text: 'To : 31/12/2026' },
+    ];
+    const plain = lines(await read(csvFile(csvRows(MANY))));
+    const paged = (perPage: number, own: readonly Placed[]): Promise<StatementFileReading> => read(pdfFile(MANY, { ...WRAPS_BELOW, perPage, head: own, headingsOnce: true }));
+    expect(lines(await paged(9, head))).toEqual(plain);
+    expect(lines(await paged(20, head))).toEqual(plain); // two pages
+    // A page number in the head, so that not all of its lines are the same on every page.
+    const numbered = pdfPages(MANY, { ...WRAPS_BELOW, perPage: 9, head, headingsOnce: true }).map((page, i) => [...page, { x: 600, y: 805, text: `Sheet ${i + 1} of 4 for 512345678999` }]);
+    expect(lines(await read(pdf(numbered)))).toEqual(plain);
+  });
+
+  it("HDFC's, with a payment's text running on below the next page's head: the reference column tells whose text it is", async () => {
+    const head: Placed[] = [{ x: 40, y: 790, text: 'Statement From : 01/12/2026' }, { x: 300, y: 790, text: 'To : 31/12/2026' }];
+    const shape: PdfShape = { ...WRAPS_BELOW, perPage: 9, head, headingsOnce: true, refColumn: true };
+    // The rest of page 1's last payment moves over the break, under page 2's head, close to page 2's first payment.
+    const split = (pages: Placed[][]): Placed[][] => {
+      const moved = pages[0]!.filter((w) => w.x === 130).at(-1)!;
+      return [pages[0]!.filter((w) => w !== moved), [...pages[1]!, { ...moved, y: 765 }], ...pages.slice(2)];
+    };
+    const got = await read(pdf(split(pdfPages(MANY, shape))));
+    expect(lines(got)).toEqual(lines(await read(csvFile(csvRows(MANY)))));
+    if (got.outcome !== 'read') throw new Error('not read');
+    expect(got.entries[8]!.description).toContain('MEMBER I/');
+    expect(got.entries[9]!.description).not.toContain('MEMBER I/');
+    // Without that column nothing shows it, and the file is refused.
+    expect(await read(pdf(split(pdfPages(MANY, { ...shape, refColumn: false }))))).toEqual(notProved('ambiguous'));
+  });
+
   it("SBI's: a summary whose columns are not the statement's — one total stands alone under a money column", async () => {
     const debits = '438.20';
     const credits = '2012.25';

@@ -83,5 +83,10 @@ export function findPaymentNumber(references: readonly string[], narration: stri
  * makes the NEFT number usable, it must count here too.
  */
 export function holdsPaymentNumber(text: string): boolean {
-  return (text.match(TOKEN) ?? []).some((t) => usable(t) !== null && !isMobile(t));
+  return numbersIn(text).length > 0;
+}
+
+/** Every number of {@link holdsPaymentNumber}, as it is saved. */
+export function numbersIn(text: string): string[] {
+  return (text.match(TOKEN) ?? []).filter((t) => !isMobile(t)).flatMap((t) => usable(t) ?? []);
 }

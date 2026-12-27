@@ -180,23 +180,30 @@ export interface PdfShape {
   readonly watermark?: boolean;
   /** Between the bank's name and the headings, on every page. */
   readonly head?: readonly Placed[];
+  /** A reference column with the payment number padded to sixteen digits (HDFC). */
+  readonly refColumn?: boolean;
+  /** The headings stand on the first page only (HDFC). */
+  readonly headingsOnce?: boolean;
   /** Below the last page's payments. */
   readonly footer?: readonly Placed[];
 }
 const right = (x1: number, text: string, size = 8): number => x1 - text.length * size * 0.6;
 
 export function pdfPages(payments: readonly Payment[], shape: PdfShape): Placed[][] {
-  const { wrap, date = (iso) => dmy(iso, '-'), perPage = 20, tallHeadings = false, watermark = false, head = [], footer = [] } = shape;
+  const { wrap, date = (iso) => dmy(iso, '-'), perPage = 20, tallHeadings = false, watermark = false, head = [], headingsOnce = false, refColumn = false, footer = [] } = shape;
   const after = balances(payments);
   const pages: Placed[][] = [];
   for (let from = 0; from < payments.length; from += perPage) {
     const page: Placed[] = [{ x: 40, y: 810, text: 'EXAMPLE BANK LIMITED' }, ...head];
-    if (tallHeadings) {
+    if (headingsOnce && pages.length > 0) {
+      // the payments go on right below the page's head
+    } else if (tallHeadings) {
       page.push({ x: 40, y: 780, text: 'Transaction' }, { x: 560, y: 780, text: 'Withdrawal' }, { x: 650, y: 780, text: 'Deposit' }, { x: 740, y: 780, text: 'Balance' });
       page.push({ x: 150, y: 775, text: 'Transaction Remarks' });
       page.push({ x: 40, y: 770, text: 'Date' }, { x: 555, y: 770, text: 'Amount (INR)' }, { x: 645, y: 770, text: 'Amount (INR)' }, { x: 740, y: 770, text: '(INR)' });
     } else {
       page.push({ x: 40, y: 775, text: 'Tran Date' }, { x: 300, y: 775, text: 'Particulars' }, { x: 570, y: 775, text: 'Debit' }, { x: 650, y: 775, text: 'Credit' }, { x: 740, y: 775, text: 'Balance' });
+      if (refColumn) page.push({ x: 450, y: 775, text: 'Chq./Ref.No.' });
     }
     if (watermark) page.push({ x: 120, y: 640, text: 'EXAMPLE', size: 45 }, { x: 420, y: 640, text: 'BANK', size: 45 });
     let y = 750;
@@ -204,6 +211,7 @@ export function pdfPages(payments: readonly Payment[], shape: PdfShape): Placed[
       const { lines, on } = wrap(p.text);
       lines.forEach((text, k) => page.push({ x: 130, y: y - k * 10, text }));
       const dated = y - on * 10;
+      if (refColumn) page.push({ x: 450, y: dated, text: (/\d{12}/.exec(p.text)?.[0] ?? '').padStart(16, '0') });
       const amount = inr(Math.abs(p.amount));
       const balance = inr(after[from + i]!);
       page.push({ x: 40, y: dated, text: date(p.date) }, { x: right(p.amount < 0 ? 620 : 700, amount), y: dated, text: amount }, { x: right(790, balance), y: dated, text: balance });

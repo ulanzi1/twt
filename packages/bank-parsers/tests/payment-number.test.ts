@@ -32,6 +32,13 @@ describe('findPaymentNumber', () => {
     ['… in the reference column it wins', [NEFT], `NEFT/${A}`, { kind: 'neft' }],
     ['part of a longer word is nothing', [], `UPI/RAM/X${A}Y`, { kind: 'none' }],
     ['nothing', [], 'CASH DEPOSIT', { kind: 'none' }],
+    ['⛔ two numbers in one reference cell: none', [`${A} ${B}`], 'x', { kind: 'two' }],
+    ['⛔ two reference columns that differ: none', [A, B], `UPI/CR/${A}/x`, { kind: 'two' }],
+    ['… the same number twice, padded once, is one', [A, `0000${A}`], 'x', found(A)],
+    ['… a payment number beside a NEFT number', [`${NEFT} ${A}`], 'x', { kind: 'two' }],
+    ['⛔ two channel words, each with its number: none', [], `UPI/CR/${A}/RAM IMPS/${B}/x`, { kind: 'two' }],
+    ['… with the same number: one', [], `UPI/CR/${A}/RAM UPI/${A}/x`, found(A)],
+    ['⛔ an address that starts with twelve digits is no number, also after the channel word', [], `UPI/919876543210@ybl/${A}/x`, found(A)],
   ])('%s', (_name, references, narration, expected) => {
     expect(findPaymentNumber(references, narration)).toEqual(expected);
   });

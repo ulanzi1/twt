@@ -1,8 +1,8 @@
 // A PDF whose headings cannot be read — Story 7.19 (`2026-12-27-684`, the one exception to "by heading"). Pure.
 //
 // SBI draws its headings as shapes; only "Balance" is text. Then the ARITHMETIC names the columns: money in is the column by which the balance goes
-// up. With amounts in both columns only one way can fit: the other way, read from the other end, would need every amount to be the same and
-// in one direction.
+// up. Only one way of naming the two columns may fit. (Both do when every amount is the same and in one direction, one of them printed with a minus:
+// then nothing says which way the money went.)
 //
 // ⛔ Never for a file whose headings can be read, and never a guess: each rule below that fails sends the file to a person. What comes out are rows
 // under headings, and `prove.ts` asks them for the same two proofs as any other file.
@@ -28,8 +28,9 @@ const isAmount = (word: PlacedWord): boolean => /\.\d{2}/.test(word.text) && par
 const isNothing = (word: PlacedWord): boolean => /^(?:[-–—]|0*\.00)$/.test(word.text);
 const isDate = (word: PlacedWord): boolean => parseDate(word.text) !== null;
 const overlap = (a: { x0: number; x1: number }, b: { x0: number; x1: number }): boolean => a.x0 < b.x1 && a.x1 > b.x0;
-/** The strip that holds all of these words. */
-const span = (words: readonly PlacedWord[]): { x0: number; x1: number } => ({ x0: Math.min(...words.map((w) => w.x0)), x1: Math.max(...words.map((w) => w.x1)) });
+/** The strip that holds all of these words. ⛔ `Math.min(...words)`: thousands of arguments. */
+const span = (words: readonly PlacedWord[]): { x0: number; x1: number } =>
+  words.reduce((s, w) => ({ x0: Math.min(s.x0, w.x0), x1: Math.max(s.x1, w.x1) }), { x0: Number.POSITIVE_INFINITY, x1: Number.NEGATIVE_INFINITY });
 
 /** `01/12/2026 01/12/2026 … - 500.00 - 1,500.00`: one or two dates first, one amount and the balance last, a dash for nothing. */
 function paymentOf(line: TextLine): Payment | null {
@@ -44,8 +45,8 @@ function paymentOf(line: TextLine): Payment | null {
   return { line, dates, amount: amounts[0]!, balance: last, text: words.slice(dates.length, from) };
 }
 
-/** Rule (c): the two columns of amounts, money out first. `null`: not two columns; `balance`: neither way follows. */
-function amountColumns(payments: readonly Payment[]): { readonly debit: { x0: number; x1: number }; readonly credit: { x0: number; x1: number } } | 'balance' | null {
+/** Rule (c): the two columns of amounts. `null`: not two columns; `balance`: neither way of naming them follows; `ambiguous`: both do. */
+function amountColumns(payments: readonly Payment[]): { readonly debit: { x0: number; x1: number }; readonly credit: { x0: number; x1: number } } | 'balance' | 'ambiguous' | null {
   const columns: { x0: number; x1: number }[] = [];
   for (const { amount } of [...payments].sort((a, b) => a.amount.x0 - b.amount.x0)) {
     const at = columns[columns.length - 1];
@@ -59,8 +60,9 @@ function amountColumns(payments: readonly Payment[]): { readonly debit: { x0: nu
     const holds = (ordered: typeof steps): boolean => ordered.every((s, i) => i === 0 || ordered[i - 1]!.balance + s.change === s.balance);
     return holds(steps) || holds([...steps].reverse());
   };
-  if (follows(right)) return { debit: left, credit: right };
-  return follows(left) ? { debit: right, credit: left } : 'balance';
+  const [usual, other] = [follows(right), follows(left)];
+  if (usual && other) return 'ambiguous';
+  return usual ? { debit: left, credit: right } : other ? { debit: right, credit: left } : 'balance';
 }
 
 /** Rule (d) on one page: the texts cut wherever the gap is wider than `limit`; `null` when a block has two dates, or none, or a date has no block. */
@@ -72,10 +74,17 @@ function blocksOf(texts: readonly TextLine[], payments: readonly Payment[], limi
   });
   const own = new Map<Payment, readonly TextLine[]>();
   const rest: TextLine[] = [];
-  const [top, bottom] = [Math.max(...payments.map((p) => p.line.y)), Math.min(...payments.map((p) => p.line.y))];
+  const [top, bottom] = [payments[0]?.line.y ?? Number.NEGATIVE_INFINITY, payments[payments.length - 1]?.line.y ?? Number.POSITIVE_INFINITY];
   for (const block of blocks) {
     const slack = 0.5 * block[0]!.h;
-    const dated = payments.filter(({ line }) => line.y <= block[0]!.y + slack && line.y >= block[block.length - 1]!.y - slack);
+    // The payments stand from the top of the page down: the first two inside this block are enough to know.
+    let from = 0;
+    for (let to = payments.length; from < to; ) {
+      const middle = (from + to) >> 1;
+      if (payments[middle]!.line.y > block[0]!.y + slack) from = middle + 1;
+      else to = middle;
+    }
+    const dated = payments.slice(from, from + 2).filter(({ line }) => line.y >= block[block.length - 1]!.y - slack);
     if (dated.length > 1 || (dated[0] && own.has(dated[0]))) return null;
     if (dated[0]) own.set(dated[0], block);
     else if (block[0]!.y < top && block[0]!.y > bottom) return null; // a text between two payments that is neither's
@@ -95,31 +104,32 @@ export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[]): Pd
   const balances = span(payments.map((p) => p.balance));
   const headingOf = (page: number): TextLine | undefined =>
     pages[page]!.find((l) => l.y > (found[page]![0]?.line.y ?? Number.POSITIVE_INFINITY) && l.words.length === 1 && /^balance$/i.test(l.words[0]!.text) && overlap(l.words[0]!, balances));
-  if (!headingOf(first)) return no('no_headings');
+  const headings = pages.map((_, p) => headingOf(p));
+  if (!headings[first]) return no('no_headings');
 
   // (b) Every line that starts with a date in the column of dates is such a payment.
   const dates = span(payments.map((p) => p.dates[0]!));
   const isOther = (line: TextLine): boolean => isDate(line.words[0]!) && overlap(line.words[0]!, dates);
   const known = new Set(payments.map((p) => p.line));
-  if (pages.some((lines, p) => found[p]!.length > 0 && lines.some((l) => !known.has(l) && isOther(l) && l.y < (headingOf(p)?.y ?? Number.POSITIVE_INFINITY)))) return no('ambiguous');
+  if (pages.some((lines, p) => found[p]!.length > 0 && lines.some((l) => !known.has(l) && isOther(l) && l.y < (headings[p]?.y ?? Number.POSITIVE_INFINITY)))) return no('ambiguous');
   const twoDates = payments[0]!.dates.length === 2;
   if (payments.some((p) => (p.dates.length === 2) !== twoDates)) return no('ambiguous');
 
   const columns = amountColumns(payments);
   if (columns === null) return no('no_headings');
-  if (columns === 'balance') return no('balance');
+  if (columns === 'balance' || columns === 'ambiguous') return no(columns);
   const isDeposit = (p: Payment): boolean => overlap(p.amount, columns.credit);
 
   // (e) Nothing says which of two dates is the payment's.
   if (twoDates && payments.some((p) => isDeposit(p) && parseDate(p.dates[0]!.text)!.iso !== parseDate(p.dates[1]!.text)!.iso)) return no('dates');
 
   // (d) The texts between the dates and the amounts, cut into one block for each date, all pages by the same measure.
-  const left = Math.max(...payments.flatMap((p) => p.dates.map((d) => d.x1)));
+  const left = span(payments.flatMap((p) => p.dates)).x1;
   const right = Math.min(columns.debit.x0, columns.credit.x0);
   const between = (w: PlacedWord): boolean => w.x0 >= left && w.x1 <= right;
   const paymentAt = new Map(payments.map((p) => [p.line, p]));
   const below = pages.map((lines, p) => {
-    const heading = headingOf(p);
+    const heading = headings[p];
     return heading ? lines.filter((l) => l.y < heading.y) : p < first ? [] : [...lines];
   });
   const texts = below.map((lines) =>
@@ -131,8 +141,9 @@ export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[]): Pd
   );
   const inTable = texts.map((lines, p) => {
     // Only the gaps around this page's payments count: a page number far below is no measure of anything.
-    const ys = found[p]!.map((x) => x.line.y);
-    return lines.slice(1).flatMap((l, i) => (l.y >= Math.min(...ys) && lines[i]!.y <= Math.max(...ys) + 3 * l.h ? [lines[i]!.y - l.y] : []));
+    const [top, bottom] = [found[p]![0]?.line.y, found[p]![found[p]!.length - 1]?.line.y];
+    if (top === undefined || bottom === undefined) return [];
+    return lines.slice(1).flatMap((l, i) => (l.y >= bottom && lines[i]!.y <= top + 3 * l.h ? [lines[i]!.y - l.y] : []));
   });
   const gaps = [...new Set(inTable.flat())].sort((a, b) => a - b);
   let cut: { readonly own: ReadonlyMap<Payment, readonly TextLine[]>; readonly rest: readonly TextLine[] }[] | null = null;

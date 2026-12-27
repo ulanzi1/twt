@@ -292,6 +292,83 @@ describe('the proof: what each rule refuses', () => {
   });
 });
 
+describe('code review of 2026-12-27: what the proof let through', () => {
+  const withPrinted = (above: readonly (readonly string[])[], rows: readonly (readonly string[])[], below: readonly (readonly string[])[] = []): Uint8Array =>
+    utf8(csv([...above, CSV_HEADINGS, ...rows, ...below]));
+  const slippedPayment = ['soon', 'UPI/CR/512345678909/X', '', '', '500.00', '3074.05'];
+
+  it('totals under the wrong column, with the closing balance beside them or not', async () => {
+    const totals = (debit: string, credit: string, balance = ''): Uint8Array => csvFile([...csvRows(), ['', 'TOTAL', '', debit, credit, balance]]);
+    expect(await read(totals('2012.25', '438.20'))).toEqual(notProved('line_unread'));
+    expect(await read(totals('2012.25', '438.20', '2574.05'))).toEqual(notProved('line_unread'));
+    expect(lines(await read(totals('438.20', '2012.25', '2574.05')))).toEqual(EXPECTED);
+  });
+
+  it('a blank line and three short words do not hide the rest of the file', async () => {
+    const under = (...rows: string[][]): Promise<StatementFileReading> => read(csvFile([...csvRows(), ...rows]));
+    const blank = ['', '', '', '', '', ''];
+    const charges = [['Period', 'Recover Date', 'Charge Type', 'Total(RS).', 'Charges(RS).'], ['Dec-26', '01-12-26', 'SMS Charges', '15.00', '15.00']];
+    expect(await under(blank, ['Page', 'Branch', 'Name'], slippedPayment)).toEqual(notProved('line_unread'));
+    expect(await under(blank, charges[0]!, slippedPayment)).toEqual(notProved('line_unread')); // a balance, under none of that table's headings
+    expect(await under(blank, charges[0]!, [...slippedPayment.slice(0, 5), ''])).toEqual(notProved('line_unread')); // no balance, but a payment number
+    expect(await under(blank, ...charges, blank, slippedPayment)).toEqual(notProved('line_unread')); // that table has ended
+    expect(lines(await under(blank, ...charges, blank, ['Legends', 'ICONN', 'Internet banking']))).toEqual(EXPECTED);
+  });
+
+  it('one payment without a balance: the printed opening and closing balances are asked', async () => {
+    const row = csvRows(PAYMENTS.slice(0, 1)).map((r) => [...r.slice(0, 5), '']);
+    const file = (closing: string): Uint8Array => withPrinted([['Opening Balance', '1000.00']], row, [['', 'Closing Balance', '', '', '', closing]]);
+    expect(lines(await read(file('1500.00')))).toMatchObject([{ amount: 50_000, balance: null }]);
+    expect(await read(file('1600.00'))).toEqual(notProved('balance'));
+  });
+
+  it('a printed balance without decimals counts; the day beside it does not', async () => {
+    for (const [good, bad] of [
+      [['Opening Balance', '1000'], ['Opening Balance', '900']],
+      [['Opening Balance as on 01/12/2026', '1,000'], ['Opening Balance as on 01/12/2026', '900']],
+      [['Opening Balance as on 1 Dec 2026: Rs. 1000'], ['Opening Balance as on 1 Dec 2026: Rs. 900']],
+      [['Opening Balance : 1000 Cr'], ['Opening Balance : 1000 Dr']],
+    ] as const) {
+      expect(lines(await read(withPrinted([good], csvRows())))).toEqual(EXPECTED);
+      expect(await read(withPrinted([bad], csvRows()))).toEqual(notProved('balance'));
+    }
+    expect(lines(await read(withPrinted([], csvRows(), [['Closing balance includes funds on hold; call 1800 220 or write to us']])))).toEqual(EXPECTED);
+  });
+
+  it('a printed balance that agrees does not hide one that does not; the balances carried over a page do agree', async () => {
+    expect(await read(withPrinted([['Opening Balance', '1000.00'], ['Opening Balance', '900.00']], csvRows()))).toEqual(notProved('balance'));
+    const last = plain(after.at(-1)!);
+    expect(await read(withPrinted([], csvRows(), [['', 'Closing Balance', '', '', '', last], ['', 'Closing Balance', '', '', '', '99.00']]))).toEqual(notProved('balance'));
+    const carried = [...csvRows().slice(0, 4), ['', 'Carried Forward', '', '', '', plain(after[3]!)], ['', 'Brought Forward', '', '', '', plain(after[3]!)], ...csvRows().slice(4)];
+    expect(lines(await read(withPrinted([['Opening Balance', '1000.00']], carried, [['', 'Closing Balance', '', '', '', last]])))).toEqual(EXPECTED);
+  });
+
+  it('⛔ "Opening Balance" in a member’s note: the first payment into an empty account is still a payment', async () => {
+    const text = 'UPI/CR/512345678901/RAMESH/Opening Balance';
+    expect(lines(await read(csvFile([['02/12/2026', text, '', '', '500.00', '500.00']])))).toMatchObject([{ amount: 50_000, number: '512345678901' }]);
+    expect(lines(await read(csvFile([['02/12/2026', 'CASH DEPOSIT Opening Balance', '', '', '500.00', '500.00']])))).toMatchObject([{ amount: 50_000 }]);
+    for (const own of ['OPENING BALANCE', 'BALANCE B/F', 'By Opening Balance as on 02/12/2026']) {
+      expect(lines(await read(csvFile([['02/12/2026', own, '', '', '1000.00', '1000.00'], ...csvRows()])))).toEqual(EXPECTED);
+    }
+    // In a longer file the note says nothing about the file's own balances, and a payment that lost its date is not taken for one.
+    expect(lines(await read(changed((r) => (r[4]![1] = 'SMS CHARGES Closing Balance 77.00'))))).toEqual(EXPECTED);
+    expect(await read(csvFile([...csvRows(), ['', text.replace('678901', '678909'), '', '', '500.00', '']]))).toEqual(notProved('line_unread'));
+  });
+
+  it('an amount that says Cr beside a column that says Dr', async () => {
+    const file = (amount: string, side: string): Uint8Array => csvFile([['02/12/2026', 'CASH', amount, side, '1500.00']], ['Date', 'Particulars', 'Amount', 'Dr/Cr', 'Balance']);
+    expect(await read(file('500.00 Cr', 'DR'))).toEqual(notProved('line_unread'));
+    expect(await read(file('500.00 Dr', 'CR'))).toEqual(notProved('line_unread'));
+    expect(lines(await read(file('500.00 Cr', 'CR')))).toMatchObject([{ type: 'credit' }]);
+  });
+
+  it('a second sheet whose dates cannot be read is a second sheet', async () => {
+    const odd = [['soon', 'UPI/CR/512345678909/X', null, null, 500, 3074.05]];
+    expect(await read(workbook({ A: [CSV_HEADINGS, ...excelRows()], B: [CSV_HEADINGS, ...odd] }))).toEqual(notProved('ambiguous'));
+    expect(lines(await read(workbook({ A: [CSV_HEADINGS, ...excelRows()], B: [CSV_HEADINGS, ['', 'No transactions', null, null, null, null]] })))).toEqual(EXPECTED);
+  });
+});
+
 describe('the words beside a payment do not change what it is (DL10)', () => {
   it.each(['Sahyog fee', 'refund', 'return', 'charges', 'GST'])('"%s" beside a payment number: a credit', async (word) => {
     const file = changed((r) => (r[0]![1] = `UPI/CR/512345678901/RAMESH/${word}`));

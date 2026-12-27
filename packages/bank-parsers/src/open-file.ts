@@ -22,8 +22,15 @@ export const OPEN_FILE_LIMITS = Object.freeze({
   zipEntries: 1_000,
   /** What a ZIP says it holds, unpacked. */
   zipBytes: 100 * 1024 * 1024,
+  /** Cells, and letters in them, that one table may hand back; letters for a PDF too. */
+  cells: 2_000_000,
+  chars: 20_000_000,
   pages: 300,
-  words: 500_000,
+  /** Words of a PDF: on one page (the fullest real one had 505), and in all. */
+  pageWords: 5_000,
+  words: 200_000,
+  /** Our own work on what came back. It runs on the SERVER's thread, so it is short: a real statement takes a few hundredths of a second. */
+  proofMs: 2_000,
 });
 /** How often the thread's memory is asked for. */
 const MEMORY_CHECK_MS = 50;
@@ -41,8 +48,8 @@ export type OpenedFile =
   | { readonly outcome: 'locked' }
   /** A locked file that holds something other than a workbook. */
   | { readonly outcome: 'not_excel' }
-  /** Too long, too large, too much inside, or the library could not open it. */
-  | { readonly outcome: 'limits' };
+  /** Too long, too large, too much inside, or the library could not open it. `opened`: only AFTER it was open, and by which password if it was locked. */
+  | { readonly outcome: 'limits'; readonly opened?: { readonly passwordIndex: number | null } };
 
 export type OpenFileInput = { readonly passwords: readonly string[] } & (
   | { readonly kind: 'text'; readonly text: string }
@@ -89,8 +96,13 @@ function endTurn(): void {
 
 // ── One reading ───────────────────────────────────────────────────────────────
 
-/** Node 22.16 has it; `@types/node` may not. */
-type WithHeapStatistics = Worker & { getHeapStatistics(): Promise<{ used_heap_size: number; external_memory: number }> };
+/** What the thread says before its answer: the file is open. ⭐ Sent at once, so that it arrives even when the thread is ended later. */
+interface OpenNotice {
+  readonly open: { readonly passwordIndex: number | null };
+}
+
+/** Since Node 22.16 (`.nvmrc`, `engines`); `@types/node` may not know it. */
+type WithHeapStatistics = Worker & { getHeapStatistics?(): Promise<{ used_heap_size: number; external_memory: number }> };
 
 /** `file` and `timeMs` are for tests only: a thread that hangs, and less time to wait for it. */
 export async function openFile(
@@ -120,20 +132,30 @@ async function run(input: OpenFileInput, file: URL, timeMs: number): Promise<Ope
     stderr: true,
     resourceLimits: { maxOldGenerationSizeMb: OPEN_FILE_LIMITS.memoryBytes / (1024 * 1024) },
   }) as WithHeapStatistics;
+  if (typeof worker.getHeapStatistics !== 'function') {
+    // ⛔ Without the watch below a small file can fill the server's memory; and calling what is not there, in a timer, would end the server.
+    await worker.terminate();
+    throw new Error('[bank-parsers] this Node cannot tell how much memory a thread uses: 22.16 or later is needed');
+  }
   worker.stdout.resume();
   worker.stderr.resume();
   let timer: NodeJS.Timeout | undefined;
   let memory: NodeJS.Timeout | undefined;
   try {
     return await new Promise<OpenedFile>((resolve) => {
-      const stop = (): void => resolve({ outcome: 'limits' });
-      worker.once('message', resolve);
+      let opened: OpenNotice['open'] | undefined;
+      const stop = (): void => resolve({ outcome: 'limits', ...(opened ? { opened } : {}) });
+      worker.on('message', (message: OpenedFile | OpenNotice) => {
+        if ('open' in message) opened = message.open;
+        else if (message.outcome === 'limits') stop();
+        else resolve(message);
+      });
       worker.once('error', stop); // a crash, or V8's own memory limit
       worker.once('exit', stop); // after a message this changes nothing
       timer = setTimeout(stop, timeMs);
       // ⛔ `resourceLimits` alone: V8 does not count byte arrays, and a 598 KB PDF unpacked to 565 MB of them (F18).
       memory = setInterval(() => {
-        worker.getHeapStatistics().then(
+        worker.getHeapStatistics!().then(
           (heap) => {
             if (heap.used_heap_size + heap.external_memory > OPEN_FILE_LIMITS.memoryBytes) stop();
           },

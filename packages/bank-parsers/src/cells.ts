@@ -79,10 +79,14 @@ export interface ParsedDate {
   readonly monthFirst: string | null;
 }
 
+/** Longer than this it is a sentence, not a date. */
+const DATE_CHARS = 48;
+
 export function parseDate(cell: Cell | undefined): ParsedDate | null {
   if (typeof cell === 'object') return { iso: cell.date, monthFirst: null };
   if (typeof cell !== 'string') return null;
   const text = cell.trim();
+  if (text.length > DATE_CHARS) return null;
   const numeric = NUMERIC_DATE.exec(text);
   if (numeric) {
     const [, a, b, year] = numeric;

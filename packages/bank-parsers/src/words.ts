@@ -7,17 +7,25 @@ type BankEntryType = bankStatement.BankEntryType;
 
 /** A 12-digit or 22-character number: never a name. (Which number is the payment's: `payment-number.ts`.) */
 const UTR_RE = /\b(\d{12}|[A-Za-z0-9]{22})\b/;
-/** A UPI VPA (`handle@psp`). Deliberately conservative — avoids matching email-like
- *  noise (e.g. an embedded "Contact@Bank" in free text) by requiring the PSP segment
- *  to be a known-shape lowercase handle (real UPI PSP handles — oksbi, ybl, paytm,
- *  okhdfcbank, ... — are always lowercase; mixed/upper-case is never a real PSP). */
-const VPA_RE = /\b([a-zA-Z0-9.\-_]{2,})@([a-z]{2,})\b/;
-
-/** Extract the payer's UPI VPA from the narration, or `null`. */
+/**
+ * Extract the payer's UPI VPA (`handle@psp`) from the narration, or `null`. Deliberately conservative — avoids matching email-like noise (e.g. an
+ * embedded "Contact@Bank" in free text) by requiring the PSP segment to be a known-shape lowercase handle (real UPI PSP handles — oksbi, ybl,
+ * paytm, okhdfcbank, ... — are always lowercase; mixed/upper-case is never a real PSP).
+ * ⚠ From each `@` outwards, ⛔ one pattern over the whole text: on a long text without an address that takes the square of its length.
+ */
 export function extractVpa(narration: string): string | null {
-  const m = VPA_RE.exec(narration);
-  return m ? `${m[1]}@${m[2]}` : null;
+  for (let at = narration.indexOf('@'); at !== -1; at = narration.indexOf('@', at + 1)) {
+    const psp = /^[a-z]{2,}(?!\w)/.exec(narration.slice(at + 1, at + 1 + PSP_CHARS))?.[0];
+    if (psp === undefined) continue;
+    let from = at;
+    while (from > 0 && /[\w.-]/.test(narration[from - 1]!)) from -= 1;
+    while (from < at && !/\w/.test(narration[from]!)) from += 1; // it starts with a letter or a digit
+    if (at - from >= 2) return `${narration.slice(from, at)}@${psp}`;
+  }
+  return null;
 }
+/** Far longer than any bank's handle. */
+const PSP_CHARS = 64;
 
 const REVERSAL_RE = /\b(reversal|refund|rev|rvsl|return|reversed|chargeback)\b/i;
 const CHARGE_RE = /\b(charge|charges|chrg|chg|fee|fees|gst|penalty|commission|comm|amc)\b/i;

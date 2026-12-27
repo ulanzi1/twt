@@ -26,13 +26,15 @@ tests/support/files.ts    made-up files in the real banks' shapes
 | `not_proved` | A real file, but the reading is not certain (`reason`) | Stores it; a person reads it |
 | `refused` | A picture, a scan, nonsense text, or another kind of file | Stores nothing |
 | `locked` | No password given opens it | Stores nothing; the family is asked |
+| `not_opened` | Locked, and a limit ended the try before a password opened it | Stores nothing; ⛔ calls no password wrong; "try again" |
 
 It throws only `StatementReaderBusyError`: no thread came free, so nothing is known about the file.
 
 ## Two proofs
 
-1. **The arithmetic.** Each balance follows from the one before it, in one direction through the whole file; the printed opening and closing balances
-   agree; no line with an amount was skipped; the dates make sense.
+1. **The arithmetic.** Each balance follows from the one before it, in one direction through the whole file; EVERY printed opening and closing balance
+   agrees; no line with an amount was skipped (a totals row must hold each column's own sum, and another table must show headings of its own for its amounts);
+   the dates make sense.
 2. **The payment numbers.** The balance cannot see a lost number: one real PDF held at all 134 steps with none found in 47 deposits. So a deposit inside
    the drive's days that names UPI, IMPS, NEFT or RTGS must show one.
 
@@ -47,9 +49,13 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
 - **⛔ Never an error text that quotes a cell.** Reason codes only. A library's own message stays in the thread.
 - **Headings, never positions.** ⛔ No bank by name anywhere in here. One exception (`2026-12-27-684`): a PDF whose headings cannot be read, where the arithmetic names
   the two amount columns. `pdf-without-headings.ts` lists what must hold.
-- **PDF text that wraps** belongs to one side for the whole file. A text that repeats its line's own reference number shows which; else only the end of a page (`pdf-rows.ts`). ⛔ "The nearest line" and
+- **Two different numbers of one rank are no number.** ⛔ Never "the first one".
+- **PDF text that wraps** belongs to one side for the whole file. A text that repeats its line's own reference number shows which; else only the end of a page (`pdf-rows.ts`). Signs that disagree: not proved. ⛔ "The nearest line" and
   "the side on which no number is missing" both put one member's number on another member's amount.
-- **The thread's limits:** 10 seconds, 256 MB, two at once in a process. V8 does not count byte arrays, so the parent asks for the memory itself.
+- **The thread's limits:** 10 seconds, 256 MB, two at once in a process. V8 does not count byte arrays, so the parent asks for the memory itself
+  (`Worker.getHeapStatistics`: Node 22.16 or later; without it nothing is read).
+- **What comes back is read on the SERVER's thread:** 2 seconds, and nothing that takes more than about the size of the file. ⛔ No pattern with two repeats side by
+  side over a whole cell, no question asked of every word for every word, no `Math.max(...many)`. `tests/work.test.ts` holds the worst cases.
 - **The worker stays a plain `.mjs`.** A `.ts` worker that imports another file starts neither under `tsx` nor under vitest. `build` copies it to `dist/src/`.
 - Money is integer paise; `amount` is never below zero (the direction is `entry_type`).
 

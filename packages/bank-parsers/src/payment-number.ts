@@ -11,7 +11,8 @@ export type PaymentNumber = { readonly kind: 'found'; readonly number: string } 
  */
 export const NEFT_NUMBER = /^(?=(?:.*\d){8})(?=.*[A-Z])[A-Z0-9]{16}$/;
 
-const TOKEN = /(?<![A-Za-z0-9])[A-Za-z0-9]{12,22}(?![A-Za-z0-9])/g;
+/** ⛔ Not when an `@` follows: `919876543210@ybl` is an address. */
+const TOKEN = /(?<![A-Za-z0-9])[A-Za-z0-9]{12,22}(?![A-Za-z0-9@])/g;
 
 /**
  * The 22-character RTGS number: the bank's four letters, two more characters, sixteen digits (a day and a count). ⛔ "Any 22 letters and digits": SBI glues a
@@ -34,38 +35,40 @@ const CHANNEL = String.raw`(?<![A-Za-z@])(?:UPI|IMPS|NEFT|RTGS)[A-Za-z]{0,6}`;
 const CHANNEL_WORD = new RegExp(CHANNEL, 'i');
 const SMALL_WORDS = 'CR|DR|C|D|IN|OUT|INW|INWARD|OUTWARD|CREDIT|DEBIT|P2A|P2M|P2P|REF|NO|RRN|UTR|TXN|ID';
 /** The first thing after a channel word, past `CR`, `P2A` and the like. */
-const AFTER_CHANNEL = new RegExp(String.raw`${CHANNEL}[^A-Za-z0-9]+(?:(?:${SMALL_WORDS})[^A-Za-z0-9]+)*([A-Za-z0-9]{12,22})(?![A-Za-z0-9])`, 'gi');
+const AFTER_CHANNEL = new RegExp(String.raw`${CHANNEL}[^A-Za-z0-9]+(?:(?:${SMALL_WORDS})[^A-Za-z0-9]+)*([A-Za-z0-9]{12,22})(?![A-Za-z0-9@])`, 'gi');
 
 /** Does the text say that the money came by UPI, IMPS, NEFT or RTGS? Such a deposit must show a number (DL2). */
 export function saysChannel(text: string): boolean {
   return CHANNEL_WORD.test(text);
 }
 
-function inReference(cell: string): PaymentNumber | null {
-  const tokens = cell.match(TOKEN) ?? [];
-  for (const token of tokens) {
-    const number = usable(token);
-    if (number !== null) return { kind: 'found', number };
-  }
-  return tokens.some((t) => NEFT_NUMBER.test(t)) ? { kind: 'neft' } : null;
+/**
+ * What these candidates, of ONE rank, say together: the one number they all are, or `two`. ⛔ Never "the first of them": which one stands first is
+ * the bank's layout, not a reason. A NEFT number is a candidate like any other, though nobody can match it yet. `null`: there is none.
+ */
+function oneOf(tokens: readonly string[]): PaymentNumber | null {
+  const usables = new Set(tokens.flatMap((t) => usable(t) ?? []));
+  const nefts = new Set(tokens.filter((t) => usable(t) === null && NEFT_NUMBER.test(t)));
+  if (usables.size + nefts.size > 1) return { kind: 'two' };
+  for (const number of usables) return { kind: 'found', number };
+  return nefts.size > 0 ? { kind: 'neft' } : null;
+}
+
+/** The number in the reference columns, all of them of one rank. */
+export function inReferences(cells: readonly string[]): PaymentNumber | null {
+  return oneOf(cells.flatMap((cell) => withoutLineBreaks(cell).match(TOKEN) ?? []));
 }
 
 /** `narration` with its line breaks. */
 function inNarration(narration: string): PaymentNumber {
   const text = withoutLineBreaks(narration);
-  for (const [, token] of text.matchAll(AFTER_CHANNEL)) {
-    const number = usable(token!);
-    if (number !== null) return { kind: 'found', number };
-    if (NEFT_NUMBER.test(token!)) return { kind: 'neft' };
-  }
+  const beside = oneOf([...text.matchAll(AFTER_CHANNEL)].map(([, token]) => token!));
+  if (beside !== null) return beside;
   const tokens = text.match(TOKEN) ?? [];
   // ⭐ Whole on one line. A number pieced together from two lines may be two numbers, one below the other (SBI's card fee); only right after the
-  // channel word, above, can nothing else stand there.
+  // channel word, above, can nothing else stand there. A NEFT number has letters, so two pieces that make one are one.
   const whole = new Set(narration.split(/\r?\n/).flatMap((line) => line.match(TOKEN) ?? []));
-  const numbers = new Set(tokens.filter((t) => whole.has(t) && !isMobile(t)).flatMap((t) => usable(t) ?? []));
-  if (numbers.size > 1) return { kind: 'two' };
-  for (const number of numbers) return { kind: 'found', number };
-  return { kind: tokens.some((t) => NEFT_NUMBER.test(t)) ? 'neft' : 'none' };
+  return oneOf(tokens.filter((t) => !isMobile(t) && (whole.has(t) || usable(t) === null))) ?? { kind: 'none' };
 }
 
 /**
@@ -73,20 +76,31 @@ function inNarration(narration: string): PaymentNumber {
  * hold a digit and touch it, they are one word. ⛔ Otherwise the tail of a long id could pass for a payment number of its own.
  */
 export function withoutLineBreaks(text: string): string {
-  return text.split(/\r?\n/).reduce((before, after) => {
-    const left = /[A-Za-z0-9]*$/.exec(before)![0];
+  if (!text.includes('\n')) return text;
+  const [first = '', ...rest] = text.split(/\r?\n/);
+  const parts = [first];
+  let digitAtEnd = /\d/.test(wordAtEnd(first));
+  for (const after of rest) {
     const right = /^[A-Za-z0-9]*/.exec(after)![0];
-    return /\d/.test(left) && /\d/.test(right) ? before + after : `${before} ${after}`;
-  });
+    parts.push(digitAtEnd && /\d/.test(right) ? after : ` ${after}`);
+    digitAtEnd = /\d/.test(wordAtEnd(after));
+  }
+  return parts.join('');
 }
 
-/** The reference columns first, in order; then the narration (as it stands, line breaks and all), beside its channel word; then the only number in it. */
+/** Read from the end. ⛔ `/[A-Za-z0-9]*$/`: that starts again at every letter, and takes the square of the text's length. */
+function wordAtEnd(text: string): string {
+  let from = text.length;
+  while (from > 0 && /[A-Za-z0-9]/.test(text[from - 1]!)) from -= 1;
+  return text.slice(from);
+}
+
+/**
+ * The reference columns first; then the narration (as it stands, line breaks and all), beside its channel word; then the only number in it. Two
+ * different numbers of one rank end the search: ⛔ a lower rank does not decide between them.
+ */
 export function findPaymentNumber(references: readonly string[], narration: string): PaymentNumber {
-  for (const reference of references) {
-    const found = inReference(withoutLineBreaks(reference));
-    if (found !== null) return found;
-  }
-  return inNarration(narration);
+  return inReferences(references) ?? inNarration(narration);
 }
 
 /**

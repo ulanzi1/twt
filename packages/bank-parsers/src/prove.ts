@@ -8,10 +8,10 @@
 
 import { bankStatement } from '@twt/domain';
 
-import { cellText, daysBetween, parseBalance, parseDate, parseMoney, type Money, type ParsedDate, type TableRow } from './cells.js';
+import { cellText, daysBetween, parseBalance, parseDate, parseMoney, type Cell, type Money, type ParsedDate, type TableRow } from './cells.js';
 import { columnsOfRow, findHeading, type Columns } from './columns.js';
 import { deriveEntryType, extractSenderName, extractVpa, type BankParseResult, type RejectedRow } from './words.js';
-import { findPaymentNumber, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
+import { findPaymentNumber, holdsPaymentNumber, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
 
 type BankStatementEntry = bankStatement.BankStatementEntry;
 type BankEntryType = bankStatement.BankEntryType;
@@ -59,7 +59,10 @@ function changeOf(row: TableRow, columns: Columns): { readonly change: number; r
     const money = parseMoney(row.cells[columns.amount]);
     if (money.kind !== 'amount') return money.kind === 'nil' ? 'nil' : null;
     const said = columns.drCr === undefined ? '' : cellText(row.cells[columns.drCr]).trim();
-    const direction = /^(?:cr?|credit)\.?$/i.test(said) ? 1 : /^(?:dr?|debit)\.?$/i.test(said) ? -1 : said !== '' ? 0 : money.marker === 'cr' ? 1 : money.marker === 'dr' ? -1 : 0;
+    const column = /^(?:cr?|credit)\.?$/i.test(said) ? 'cr' : /^(?:dr?|debit)\.?$/i.test(said) ? 'dr' : said === '' ? null : 'unknown';
+    // Said twice, once beside the amount: the two must agree. ⛔ Neither is the likelier one.
+    if (column !== null && money.marker !== null && column !== money.marker) return null;
+    const direction = { cr: 1, dr: -1, unknown: 0, none: 0 }[column ?? money.marker ?? 'none'];
     return direction === 0 ? null : { change: direction * money.paise, reversed: money.paise < 0 };
   }
   const debit = parseMoney(row.cells[columns.debit!]);
@@ -72,58 +75,126 @@ function changeOf(row: TableRow, columns: Columns): { readonly change: number; r
 
 const moneyColumns = (columns: Columns): number[] => [columns.debit, columns.credit, columns.amount].filter((i) => i !== undefined);
 
-/**
- * Where another small table begins below the payments, or the end of the file. Axis prints its charges there: after a blank row, under
- * headings of their own, with amounts that fall under our debit and credit. ⛔ Nothing looser: a blank row alone, or a line with two amounts,
- * can also be a payment line that slipped by one column.
- */
-function endOfTable(rows: readonly TableRow[], lines: readonly Line[]): number {
-  const blank = (row: TableRow | undefined): boolean => row !== undefined && row.cells.every((c) => cellText(c).trim() === '');
-  for (let at = (lines[lines.length - 1]?.rowIndex ?? rows.length) + 2; at < rows.length; at += 1) {
-    const words = rows[at]!.cells.map(cellText).filter((t) => t.trim() !== '');
-    if (blank(rows[at - 1]) && words.length >= 3 && words.every((t) => !/\d/.test(t) && t.length <= 40)) return at;
-  }
-  return rows.length;
-}
+/** The rows with nothing in them. */
+const isBlank = (row: TableRow): boolean => row.cells.every((c) => cellText(c).trim() === '');
+/** An amount printed with decimals, or an Excel number. */
+const looksLikeMoney = (cell: Cell | undefined): boolean => parseMoney(cell).kind === 'amount' && (typeof cell === 'number' || /\.\d{2}/.test(cellText(cell)));
 
-/** Every balance the text prints after a word such as "Opening balance", anywhere in the file. */
+/**
+ * The rows of other small tables below the payments. Axis prints its charges there: after a blank row, under headings of their own, with amounts
+ * that fall under our debit and credit. ⛔ Only up to the next blank row, and only when the block SHOWS that it is another table: every amount in it
+ * stands under one of its own headings that speaks of money, and no row names a channel or carries a payment number. A blank row and three short
+ * words prove nothing: a payment line that slipped by one column can follow them.
+ */
+function otherTables(rows: readonly TableRow[], lines: readonly Line[]): ReadonlySet<number> {
+  const theirs = new Set<number>();
+  for (let at = (lines[lines.length - 1]?.rowIndex ?? rows.length) + 2; at < rows.length; at += 1) {
+    if (!isBlank(rows[at - 1]!)) continue;
+    const headings = rows[at]!.cells.map((c) => cellText(c).trim());
+    const words = headings.filter((t) => t !== '');
+    if (words.length < 3 || !words.every((t) => !/\d/.test(t) && t.length <= 40)) continue;
+    let end = at + 1;
+    while (end < rows.length && !isBlank(rows[end]!)) end += 1;
+    const isTheirs = rows.slice(at + 1, end).every((row) => {
+      const text = row.cells.map(cellText).join(' ');
+      return !saysChannel(text) && !holdsPaymentNumber(text) && row.cells.every((c, i) => !looksLikeMoney(c) || MONEY_HEADING.test(headings[i] ?? ''));
+    });
+    if (isTheirs) for (let i = at; i < end; i += 1) theirs.add(i);
+    at = end;
+  }
+  return theirs;
+}
+const MONEY_HEADING = /total|charge|amount|\bamt\b|\brs\b|\binr\b|₹|\bfees?\b|\btax\b|\bgst\b/i;
+
+/** A day as it is printed inside a sentence, with its time. */
+const DAY_IN_TEXT = /\b(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[ -]?[a-z]{3,9}[ ,-]{1,2}\d{2,4})(?:\s\d{1,2}:\d{2}(?::\d{2})?)?(?!\d)/gi;
+/** Right after "Opening balance": nothing but its day, a mark or the currency may stand before a number that has no decimals. */
+const WHOLE_BALANCE = /^(?:[\s|:=]|as\s+(?:on|of|at)\b|\bis\b|₹|\brs\b\.?|\binr\b)*([-−(]?\d[\d,]*\)?)(?![\d.,/-])\s?(?:\(?(cr|dr)\b\)?)?/i;
+/** Two decimals (or a third), anywhere behind it. */
+const DECIMAL_BALANCE = /(?<![\d.,])[-−(]?\d[\d,]*\.\d{2,3}\)?(?![\d.])\s?(?:\(?(?:cr|dr)\b\)?)?/i;
+
+/** The balances these rows print after a word such as "Opening balance". */
 function printedBalances(rows: readonly TableRow[], word: RegExp): number[] {
   const found: number[] = [];
   for (const { cells } of rows) {
     const text = cells.map((c) => (typeof c === 'number' ? c.toFixed(2) : cellText(c))).join(' | ');
     const at = word.exec(text);
     if (!at) continue;
-    const rest = text.slice(at.index + at[0].length).split(/\b(?:opening|closing|ending)\b/i)[0]!;
-    // Two decimals (or a third): ⛔ any digits, or the date in "Opening balance as on 01/04/2026" would be one.
-    const amount = /(?<![\d.,])[-−(]?\d[\d,]*\.\d{2,3}\)?(?![\d.])\s*(?:\(?(?:cr|dr)\b\)?)?/i.exec(rest);
-    const balance = amount ? parseBalance(amount[0]) : null;
+    const rest = text.slice(at.index + at[0].length).split(/\b(?:opening|closing|ending)\b/i)[0]!.replace(DAY_IN_TEXT, ' ');
+    const printed = DECIMAL_BALANCE.exec(rest)?.[0] ?? WHOLE_BALANCE.exec(rest)?.slice(1).join(' ');
+    const balance = printed === undefined ? null : parseBalance(printed);
     if (balance !== null) found.push(balance);
   }
   return found;
 }
 
 /**
+ * Does the text of a row say "Opening balance" and nothing else? ⛔ A member may write those words in a payment's note: the row of a payment has a
+ * name, a channel or a number beside them.
+ */
+function isBalanceRow(words: string): boolean {
+  if (!OPENING.test(words) && !CLOSING.test(words)) return false;
+  const rest = words.replace(DAY_IN_TEXT, ' ').replace(OPENING, ' ').replace(CLOSING, ' ').replace(/\b(?:as\s+(?:on|of|at)|by|to|balance|bal|account|a\/c|cr|dr|rs|inr)\b/gi, ' ');
+  return !/[\p{L}\d]/u.test(rest);
+}
+
+/** The sums of our reading, each with the sign its column shows: a negative withdrawal makes the debits less. */
+interface Totals {
+  readonly debit: number;
+  readonly credit: number;
+}
+
+/** What stands in one of our columns of money, on a row that is no payment. */
+interface MoneyAt {
+  readonly column: number;
+  readonly money: Exclude<Money, { kind: 'nil' }>;
+}
+
+/** A totals row: each amount is the sum of the column it stands under. With one column for both, its `Cr` or `Dr` says which, if it has one. */
+function isTotals(row: TableRow, found: readonly MoneyAt[], columns: Columns, totals: Totals): boolean {
+  const isSum = ({ column, money }: MoneyAt): boolean => {
+    if (money.kind !== 'amount') return false;
+    const debits = column !== columns.credit && money.marker !== 'cr' && money.paise === totals.debit;
+    return debits || (column !== columns.debit && money.marker !== 'dr' && money.paise === totals.credit);
+  };
+  return found.every(isSum) && (found.length > 1 || /total/i.test(row.cells.map(cellText).join(' ')));
+}
+
+/**
  * A summary below the payments: SBI and HDFC print the opening balance, the two totals and the closing balance in one row, under headings of
  * its own. ⛔ Believed only by its arithmetic: three amounts or more, and every one of them is one of those four of OUR reading.
  */
-function isSummary(row: TableRow, lines: readonly Line[], totals: ReadonlySet<number>): boolean {
+function isSummary(row: TableRow, lines: readonly Line[], columns: Columns, totals: Totals): boolean {
   const [first, last] = [lines[0], lines[lines.length - 1]];
   if (!first || !last) return false;
+  // Both totals, each under OUR heading of the other: our columns, or the file's, are the wrong way round.
+  const [debit, credit] = [columns.debit, columns.credit].map((i) => (i === undefined ? null : parseMoney(row.cells[i])));
+  if (debit?.kind === 'amount' && credit?.kind === 'amount' && totals.debit !== totals.credit && debit.paise === totals.credit && credit.paise === totals.debit) return false;
   const ends = [first, last].flatMap((l) => (l.balance === null ? [] : [l.balance, l.balance - l.change]));
-  const known = new Set([...totals, ...ends.map(Math.abs)]);
+  const known = new Set([totals.debit, totals.credit, ...ends].map(Math.abs));
   const text = row.cells.map((c) => (typeof c === 'number' ? c.toFixed(2) : cellText(c))).join(' | ');
   const amounts = [...text.matchAll(/(?<![\d.,])\d[\d,]*\.\d{2}(?!\d)/g)].map(([amount]) => parseBalance(amount));
   return amounts.length >= 3 && amounts.every((n) => n !== null && known.has(n));
 }
 
-/** Rules 1 and 2: one direction through the whole file, and the printed opening and closing balances with it. */
+/**
+ * Rules 1 and 2: one direction through the whole file, and the printed balances with it. The first line follows from a printed opening balance and the
+ * last gives a printed closing one; ⛔ that one of them agrees is not enough: each of the others must be a balance of this file too (the one a bank
+ * carries over a page is), or it says that a line is missing.
+ */
 function balancesFollow(lines: readonly Line[], openings: readonly number[], closings: readonly number[]): boolean {
   const holds = (ordered: readonly Line[]): boolean => {
     if (ordered.length > 1 && ordered.some((l) => l.balance === null)) return false;
     if (!ordered.every((line, i) => i === 0 || ordered[i - 1]!.balance! + line.change === line.balance)) return false;
     const [first, last] = [ordered[0]!, ordered[ordered.length - 1]!];
-    if (first.balance === null || last.balance === null) return true;
-    return (openings.length === 0 || openings.includes(first.balance - first.change)) && (closings.length === 0 || closings.includes(last.balance));
+    // One line that prints no balance: the two printed ones must be its change apart, when both are there.
+    if (first.balance === null || last.balance === null) {
+      return openings.length === 0 || closings.length === 0 || openings.every((o) => closings.every((c) => o + first.change === c));
+    }
+    const start = first.balance - first.change;
+    const known = new Set([start, ...ordered.map((l) => l.balance)]);
+    const agree = (printed: readonly number[], end: number): boolean => printed.length === 0 || (printed.includes(end) && printed.every((b) => known.has(b)));
+    return agree(openings, start) && agree(closings, last.balance);
   };
   return holds(lines) || holds([...lines].reverse());
 }
@@ -153,9 +224,13 @@ function typeOf(line: Line, narration: string, number: PaymentNumber): BankEntry
  * Read a table that has a heading row, and accept it only when every rule of AC5 holds. A table with no payment line reads as no entries.
  *
  * `loose`: a PDF, where the words of a footer can fall under any column. There an amount without a date counts only when it is printed with
- * decimals.
+ * decimals. `inTime` throws when the reading has taken too long.
  */
-export function readTable(rows: readonly TableRow[], context: ReadingContext, { loose = false }: { readonly loose?: boolean } = {}): TableReading {
+export function readTable(
+  rows: readonly TableRow[],
+  context: ReadingContext,
+  { loose = false, inTime = () => undefined }: { readonly loose?: boolean; readonly inTime?: () => void } = {},
+): TableReading {
   const no = (reason: NotProvedReason): TableReading => ({ ok: false, reason });
   const heading = findHeading(rows);
   if (heading === null) return no('no_headings');
@@ -165,13 +240,15 @@ export function readTable(rows: readonly TableRow[], context: ReadingContext, { 
 
   const lines: Line[] = [];
   const undated: { readonly row: TableRow; readonly rowIndex: number }[] = [];
+  const balanceRows: TableRow[] = [];
   const rejected: RejectedRow[] = [];
   const rawOf = (row: TableRow): string[] => row.cells.map(cellText);
   const textIn = (row: TableRow, which: readonly number[]): string => which.map((i) => cellText(row.cells[i])).filter((t) => t !== '').join(' ');
 
   for (let rowIndex = headingIndex + 1; rowIndex < rows.length; rowIndex += 1) {
     const row = rows[rowIndex]!;
-    if (row.cells.every((c) => cellText(c).trim() === '')) continue;
+    if (rowIndex % 256 === 0) inTime();
+    if (isBlank(row)) continue;
     if (columnsOfRow(row) !== null) {
       if (said(row) === said(rows[headingIndex]!)) continue; // repeated on the next page
       return no('ambiguous'); // a second table, with other columns
@@ -186,7 +263,10 @@ export function readTable(rows: readonly TableRow[], context: ReadingContext, { 
     const balance = parseBalance(row.cells[columns.balance]);
     const words = textIn(row, [...columns.narration, ...columns.reference]);
     const paise = change === 'nil' ? 0 : change.change;
-    if ((OPENING.test(words) || CLOSING.test(words)) && (paise === 0 || Math.abs(paise) === Math.abs(balance ?? 0))) continue; // rule 2 asks it
+    if (isBalanceRow(words) && (paise === 0 || Math.abs(paise) === Math.abs(balance ?? 0))) {
+      balanceRows.push(row); // rule 2 asks it
+      continue;
+    }
     if (change === 'nil') {
       rejected.push({ rowIndex, rawRow: rawOf(row), reason: 'missing-amount' });
       if (balance === null) continue;
@@ -195,25 +275,27 @@ export function readTable(rows: readonly TableRow[], context: ReadingContext, { 
   }
 
   // Rule 3: an amount below the headings that no line took.
-  const sum = (sign: 1 | -1, reversedToo: (l: Line) => boolean): number => lines.filter(reversedToo).reduce((n, l) => n + sign * l.change, 0);
   const isDebit = (l: Line): boolean => (l.reversed ? l.change > 0 : l.change < 0);
-  const totals = new Set([sum(-1, isDebit), sum(1, (l) => !isDebit(l) && l.change !== 0)].map(Math.abs));
-  const opening = printedBalances(rows, OPENING);
-  const closing = printedBalances(rows, CLOSING);
+  const totals: Totals = lines.reduce((t, l) => (isDebit(l) ? { ...t, debit: t.debit - l.change } : { ...t, credit: t.credit + l.change }), { debit: 0, credit: 0 });
+  const theirs = otherTables(rows, lines);
+  const ours = undated.filter(({ rowIndex }) => !theirs.has(rowIndex)).map(({ row }) => row);
+  // ⛔ The payments' own rows: a note may say "Opening balance".
+  const printing = [...rows.slice(0, headingIndex), ...balanceRows, ...ours];
+  const opening = printedBalances(printing, OPENING);
+  const closing = printedBalances(printing, CLOSING);
   const printed = new Set([...opening, ...closing].map(Math.abs));
-  const end = endOfTable(rows, lines);
-  for (const { row, rowIndex } of undated) {
-    if (rowIndex >= end) break;
-    const amounts = moneyColumns(columns).flatMap((i) => {
-      const money = parseMoney(row.cells[i]);
-      if (loose && !/\.\d{2}/.test(cellText(row.cells[i]))) return [];
-      return money.kind === 'nil' ? [] : [money.kind === 'amount' ? Math.abs(money.paise) : loose ? null : Number.NaN];
-    }).filter((n) => n !== null);
-    if (amounts.length === 0) continue;
-    const words = row.cells.map(cellText).join(' ');
-    const isTotals = amounts.every((n) => totals.has(n)) && (amounts.length > 1 || /total/i.test(words));
-    const isBalance = (OPENING.test(words) || CLOSING.test(words)) && amounts.every((n) => totals.has(n) || printed.has(n));
-    if (!isTotals && !isBalance && !isSummary(row, lines, totals)) return no('line_unread');
+  inTime();
+  for (const row of ours) {
+    const found = moneyColumns(columns).flatMap((column): MoneyAt[] => {
+      const money = parseMoney(row.cells[column]);
+      if (money.kind === 'nil' || (loose && (money.kind !== 'amount' || !/\.\d{2}/.test(cellText(row.cells[column]))))) return [];
+      return [{ column, money }];
+    });
+    if (found.length === 0) continue;
+    // Its words, without the cells that are amounts. Whether what it prints is a balance of this file, rule 2 asks below.
+    const words = row.cells.filter((c) => parseMoney(c).kind !== 'amount').map(cellText).join(' ');
+    const isBalance = isBalanceRow(words) && found.every(({ money }) => money.kind === 'amount' && printed.has(Math.abs(money.paise)));
+    if (!isTotals(row, found, columns, totals) && !isBalance && !isSummary(row, lines, columns, totals)) return no('line_unread');
   }
 
   if (lines.length === 0) return { ok: true, entries: [], rejected };
@@ -222,7 +304,8 @@ export function readTable(rows: readonly TableRow[], context: ReadingContext, { 
 
   const entries: BankStatementEntry[] = [];
   const { startInclusive, endInclusive } = context.window;
-  for (const line of lines) {
+  for (const [i, line] of lines.entries()) {
+    if (i % 256 === 0) inTime();
     if (line.change === 0) continue; // counted above as set aside
     const printed = textIn(line.row, columns.narration);
     const narration = withoutLineBreaks(printed);

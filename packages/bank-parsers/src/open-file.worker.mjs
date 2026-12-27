@@ -19,12 +19,18 @@ class Stop extends Error {
   }
 }
 const overLimit = () => new Stop({ outcome: 'limits' });
+/** The file is open: what stops the reading from here on is not its lock. */
+const sayOpen = (passwordIndex) => parentPort.postMessage({ open: { passwordIndex } });
 
 function checkRows(count) {
   if (count > limits.rows) throw overLimit();
 }
+let cells = 0;
+let chars = 0;
 function checkCell(value) {
-  if (value.length > limits.cellChars) throw overLimit();
+  cells += 1;
+  chars += value.length;
+  if (value.length > limits.cellChars || cells > limits.cells || chars > limits.chars) throw overLimit();
   return value;
 }
 
@@ -50,6 +56,7 @@ async function openText() {
       continue; // not a table with this separator
     }
     checkRows(rows.length);
+    [cells, chars] = [0, 0]; // the same text again
     for (const row of rows) for (const cell of row) checkCell(cell);
     tables.push({ name: delimiter, rows });
   }
@@ -99,6 +106,7 @@ async function openExcel() {
     // A locked Word file looks like a locked Excel file until it is open.
     if (!buffer.includes('xl/workbook', 0, 'latin1')) throw new Stop({ outcome: 'not_excel' });
   }
+  sayOpen(passwordIndex);
   const XLSX = await import('@e965/xlsx');
   const book = XLSX.read(buffer, {
     type: 'buffer',
@@ -115,6 +123,8 @@ async function openExcel() {
   const date1904 = book.Workbook?.WBProps?.date1904 === true;
   /** A date cell from its VALUE, never from its shown text (F7). */
   const toCell = (cell) => {
+    cells += 1; // an empty one costs as much as any other
+    if (cells > limits.cells) throw overLimit();
     if (cell === undefined || cell === null || cell.v === undefined || cell.t === 'e' || cell.t === 'z') return '';
     if (cell.t === 'n') {
       if (typeof cell.z === 'string' && XLSX.SSF.is_date(cell.z)) {
@@ -177,6 +187,7 @@ async function openPdf() {
     if (doc !== null) passwordIndex = i;
   }
   if (doc === null) throw new Stop({ outcome: 'locked' });
+  sayOpen(passwordIndex);
   if (doc.numPages > limits.pages) throw overLimit();
   const pages = [];
   let count = 0;
@@ -188,7 +199,7 @@ async function openPdf() {
       for (const word of wordsOf(item)) words.push(word);
     }
     count += words.length;
-    if (count > limits.words) throw overLimit();
+    if (words.length > limits.pageWords || count > limits.words) throw overLimit();
     pages.push({ words });
     page.cleanup();
   }

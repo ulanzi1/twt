@@ -102,6 +102,19 @@ describe('the same payments as CSV and as PDF give the same date, amount and num
     expect(await read(pdfFile(PAYMENTS, { ...WRAPS_BELOW, footer: wrong }))).toMatchObject({ outcome: 'not_proved' });
   });
 
+  it('the headings printed twice on one page: the payments above the second ones stay', async () => {
+    const [first, second] = pdfPages(PAYMENTS, { ...WRAPS_BELOW, perPage: 4 }) as [Placed[], Placed[]];
+    const body = (page: Placed[]): Placed[] => page.filter((w) => w.y <= 775 && w.y > 20);
+    const one = [...body(first), ...body(second).map((w) => ({ ...w, y: w.y - 350 }))];
+    expect(lines(await read(pdf([one])))).toEqual(lines(await read(csvFile(csvRows(PAYMENTS)))));
+  });
+
+  it('⛔ a payment above the headings of a later page is not taken for that page’s head', async () => {
+    const pages = pdfPages(MANY, { ...WRAPS_BELOW, perPage: 9 });
+    pages[1]!.push({ x: 40, y: 795, text: '09-12-2026' }, { x: 130, y: 795, text: 'CASH' }, { x: 671.2, y: 795, text: '500.00' }, { x: 751.6, y: 795, text: '9,000.00' });
+    expect(await read(pdf(pages))).toEqual(notProved('ambiguous'));
+  });
+
   it('the text as it was: the wrapped lines in their order, words not run together', async () => {
     const reading = await read(pdfFile(PAYMENTS, WRAPS_BELOW));
     if (reading.outcome !== 'read') throw new Error('not read');
@@ -130,6 +143,32 @@ describe('on which side does the wrapped text stand? Only the end of a page says
     const [below] = pdfPages(MANY.slice(0, 4), WRAPS_BELOW);
     const [above] = pdfPages(MANY.slice(0, 4), WRAPS_ABOVE);
     expect(pdfRows(asRead([below!, above!]))).toEqual({ ok: false, reason: 'ambiguous' });
+  });
+
+  it('⛔ a reference that shows the side does not silence a number at the end of a page that says the opposite', async () => {
+    const shape: PdfShape = { ...WRAPS_BELOW, perPage: 9, refColumn: true };
+    const pages = pdfPages(MANY, shape);
+    expect(lines(await read(pdf(pages)))).toHaveLength(MANY.length);
+    pages[0]!.push({ x: 130, y: 760, text: '512345678999/WHOSE' }); // above the first payment, and no payment before it to belong to
+    expect(await read(pdf(pages))).toEqual(notProved('ambiguous'));
+  });
+
+  it('⛔ a number beside another line never takes the place of the reference printed on the payment’s own', async () => {
+    for (const shape of [WRAPS_ABOVE, WRAPS_BELOW]) {
+      // The second payment's number stands in its reference column only.
+      const pages = pdfPages(PAYMENTS, { ...shape, refColumn: true }).map((page) => page.map((w) => (w.x === 130 ? { ...w, text: w.text.replace('512345678902/', '') } : w)));
+      const plain = lines(await read(pdf(pages)));
+      const dated = pages[0]!.filter((w) => w.x === 450 && w.y < 775)[1]!; // the second payment's own reference
+      pages[0]!.push({ x: 450, y: dated.y + (shape === WRAPS_ABOVE ? 10 : -10), text: '512345678999' });
+      expect(lines(await read(pdf(pages)))).toEqual(plain);
+    }
+  });
+
+  it('⛔ a text between two payments that touches both lines belongs to neither: not to the nearer one', () => {
+    const row = (y: number, date: string, balance: string): Placed[] => [{ x: 40, y, text: date }, { x: 671.2, y, text: '500.00' }, { x: 751.6, y, text: balance }];
+    const headings = pdfPages([PAYMENTS[0]!], WRAPS_BELOW)[0]!.filter((w) => w.y === 775);
+    const page = [...headings, ...row(700, '02-12-2026', '1,500.00'), { x: 300, y: 694.5, text: '512345678901' }, ...row(687, '03-12-2026', '2,000.00')];
+    expect(pdfRows(asRead([page]))).toEqual({ ok: false, reason: 'ambiguous' });
   });
 
   it('text off its line with no number in it needs no side; a deposit beside it that names a channel is still asked for a number', async () => {
@@ -224,6 +263,20 @@ describe("headings drawn as shapes (SBI's PDF): the arithmetic names the columns
     const y = pages[0]!.filter((w) => w.x === 82)[4]!.y;
     expect(await read(pdf([pages[0]!.map((w) => (w.y === y && w.x === last ? { ...w, text: '9,999.99' } : w))]))).toEqual(notProved('balance'));
     expect(await readShape(PAYMENTS.filter((p) => p.amount > 0))).toEqual(notProved('no_headings'));
+  });
+
+  it('(c) ⛔ both ways of naming the columns follow: equal deposits, one of them a negative withdrawal', async () => {
+    const same = Array.from({ length: 4 }, (_, i): Payment => ({ date: `2026-12-0${i + 1}`, text: `UPI/CR/51234567890${i}/MEMBER ${i}`, amount: 500 }));
+    for (const creditFirst of [false, true]) {
+      const [page] = pdfWithoutHeadings(same, { creditFirst }) as [Placed[]];
+      const y = page.filter((w) => w.x === 82)[2]!.y;
+      const [deposits, withdrawals] = creditFirst ? [383, 480] : [480, 383];
+      const moved = page.map((w) =>
+        w.y !== y ? w : w.text === '500.00' && w.x < 500 ? { ...w, x: withdrawals - 7 * 4.8, text: '-500.00' } : w.text === '-' && w.x > 310 ? { ...w, x: deposits - 4.8 } : w,
+      );
+      expect(moved).not.toEqual(page);
+      expect(await read(pdf([moved]))).toEqual(notProved('ambiguous'));
+    }
   });
 
   it('(d) gaps between payments no wider than inside one: nothing says whose text it is', async () => {

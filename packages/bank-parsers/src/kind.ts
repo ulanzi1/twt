@@ -60,6 +60,9 @@ export function decodeStatementText(bytes: Uint8Array): string | null {
   return CONTROL_CHARACTER.test(text) ? null : text;
 }
 
+/** An SVG: a drawing in words. Its first element is `<svg`, whatever is declared or noted before it; a table inside it does not make it Excel. */
+const DRAWING = /^\s*(?:<\?[^>]*>\s*|<!--(?:[^-]|-(?!->))*-->\s*|<!DOCTYPE[^>[]*(?:\[[^\]]*\]\s*)?>\s*)*<(?:[\w-]+:)?svg[\s>]/i;
+
 export function statementFileKind(bytes: Uint8Array): StatementFileKind {
   if (latin1(bytes, 0, 1024).includes('%PDF-')) return 'pdf';
   if (isPicture(bytes)) return 'picture';
@@ -68,6 +71,17 @@ export function statementFileKind(bytes: Uint8Array): StatementFileKind {
   if (head === '\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1') return oleHolds(bytes, ['Workbook', 'Book', 'EncryptedPackage']) ? 'excel' : 'other';
   const text = decodeStatementText(bytes);
   if (text === null) return 'other';
-  // Some banks call an HTML table `.xls`.
-  return /^\s*</.test(text) && /<table/i.test(text) ? 'excel' : 'text';
+  if (text.startsWith('%!PS') || DRAWING.test(text.slice(0, 65_536))) return 'picture';
+  if (!/^\s*</.test(text)) return 'text';
+  // Some banks call an HTML table `.xls`. A page that has no table and only draws is a picture too.
+  return /<table/i.test(text) ? 'excel' : /<svg[\s>]/i.test(text) ? 'picture' : 'text';
+}
+
+/**
+ * Does the file SAY that it is locked? Asked only when the thread was ended before it could tell. ⚠ A PDF with only an owner's lock says so too,
+ * and the old lock of an `.xls` does not show here.
+ */
+export function saysLocked(bytes: Uint8Array): boolean {
+  const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return latin1(bytes, 0, 1024).includes('%PDF-') ? buffer.includes('/Encrypt', 0, 'latin1') : oleHolds(bytes, ['EncryptedPackage']);
 }

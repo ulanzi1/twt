@@ -5,8 +5,8 @@
 // throws only when nothing could be tried (`StatementReaderBusyError`).
 
 import { findHeading, type Columns } from './columns.js';
-import { parseDate, type TableRow } from './cells.js';
-import { decodeStatementText, statementFileKind } from './kind.js';
+import { parseDate, parseMoney, type TableRow } from './cells.js';
+import { decodeStatementText, saysLocked, statementFileKind } from './kind.js';
 import type { BankParseResult } from './words.js';
 import { OPEN_FILE_LIMITS, openFile, type OpenFileInput, type OpenedTable } from './open-file.js';
 import { hasReadableText, pdfRows } from './pdf-rows.js';
@@ -19,6 +19,8 @@ export type StatementFileReading =
   | { readonly outcome: 'refused'; readonly reason: RefusedReason }
   /** Its password is missing, or none of those given opens it. */
   | { readonly outcome: 'locked' }
+  /** Locked, and the limits ended the try before a password opened it: nobody knows whether one of them fits. ⛔ Not a file for a person to read. */
+  | { readonly outcome: 'not_opened' }
   /** A real file that did not prove its reading: a person reads it. */
   | { readonly outcome: 'not_proved'; readonly reason: NotProvedReason; readonly password: string | null }
   | ({ readonly outcome: 'read'; readonly password: string | null } & BankParseResult);
@@ -30,6 +32,9 @@ export interface ReadStatementFileInput {
   readonly passwords?: () => Promise<readonly string[]>;
 }
 
+/** Our own work on the file took too long. */
+class OutOfTime extends Error {}
+
 export async function readStatementFile({ bytes, context, passwords }: ReadStatementFileInput): Promise<StatementFileReading> {
   const kind = statementFileKind(bytes);
   if (kind === 'picture' || kind === 'other') return { outcome: 'refused', reason: kind };
@@ -37,24 +42,37 @@ export async function readStatementFile({ bytes, context, passwords }: ReadState
 
   const deadline = Date.now() + OPEN_FILE_LIMITS.totalMs;
   let opened = await openFile(file, { deadline });
-  let password: string | null = null;
-  if (opened.outcome === 'locked') {
-    const candidates = (await passwords?.()) ?? [];
+  let candidates: readonly string[] = [];
+  const isLocked = opened.outcome === 'locked';
+  if (isLocked) {
+    candidates = (await passwords?.()) ?? [];
     if (candidates.length > 0) opened = await openFile({ ...file, passwords: candidates }, { deadline });
-    if (opened.outcome === 'opened') password = candidates[opened.passwordIndex ?? -1] ?? null;
   }
   if (opened.outcome === 'locked') return { outcome: 'locked' };
   if (opened.outcome === 'not_excel') return { outcome: 'refused', reason: 'other' };
+  if (opened.outcome === 'limits' && opened.opened === undefined && (isLocked || saysLocked(bytes))) return { outcome: 'not_opened' };
+  // ⭐ Also when a limit stopped the reading after the lock was open: the family is not asked again for a password that fits.
+  const password = candidates[(opened.outcome === 'limits' ? opened.opened : opened)?.passwordIndex ?? -1] ?? null;
   if (opened.outcome === 'limits') return { outcome: 'not_proved', reason: 'limits', password };
 
+  // From here on the work is ours, on the server's own thread: `inTime` ends it, whatever the file holds.
+  const until = Math.min(deadline, Date.now() + OPEN_FILE_LIMITS.proofMs);
+  const inTime = (): void => {
+    if (Date.now() > until) throw new OutOfTime();
+  };
   let reading: TableReading;
-  if ('pages' in opened) {
-    if (!hasReadableText(opened.pages)) return { outcome: 'refused', reason: 'no_text' };
-    const rows = pdfRows(opened.pages);
-    reading = rows.ok ? readTable(rows.rows, context, { loose: true }) : rows;
-  } else {
-    const table = kind === 'text' ? tableOfText(opened.tables) : tableOfWorkbook(opened.tables);
-    reading = typeof table === 'string' ? { ok: false, reason: table } : readTable(table, context);
+  try {
+    if ('pages' in opened) {
+      if (!hasReadableText(opened.pages)) return { outcome: 'refused', reason: 'no_text' };
+      const rows = pdfRows(opened.pages, inTime);
+      reading = rows.ok ? readTable(rows.rows, context, { loose: true, inTime }) : rows;
+    } else {
+      const table = kind === 'text' ? tableOfText(opened.tables) : tableOfWorkbook(opened.tables);
+      reading = typeof table === 'string' ? { ok: false, reason: table } : readTable(table, context, { inTime });
+    }
+  } catch (err) {
+    if (!(err instanceof OutOfTime)) throw err;
+    reading = { ok: false, reason: 'limits' };
   }
   if (!reading.ok) return { outcome: 'not_proved', reason: reading.reason, password };
   return { outcome: 'read', entries: reading.entries, rejected: reading.rejected, password };
@@ -86,6 +104,9 @@ function tableOfWorkbook(tables: readonly OpenedTable[]): TableRow[] | 'no_headi
   return (withLines[0] ?? withHeading[0])?.rows ?? 'no_headings';
 }
 
+/** Below its headings, a row with a date or with money. ⛔ Not the date alone: a sheet whose dates cannot be read would hide behind the other one. */
 function hasLines(rows: readonly TableRow[], heading: { readonly index: number; readonly columns: Columns }): boolean {
-  return rows.slice(heading.index + 1).some((row) => parseDate(row.cells[heading.columns.date]) !== null);
+  const { date, debit, credit, amount, balance } = heading.columns;
+  const money = [debit, credit, amount, balance].filter((i) => i !== undefined);
+  return rows.slice(heading.index + 1).some((row) => parseDate(row.cells[date]) !== null || money.some((i) => parseMoney(row.cells[i]).kind !== 'nil'));
 }

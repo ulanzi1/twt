@@ -162,12 +162,16 @@ export interface SignedInr {
   readonly marker: 'cr' | 'dr' | null;
 }
 
+/** Longer than this, blanks included, it is no amount. ⛔ Without it a cell of blanks costs the cube of its length: a bank file comes from a stranger. */
+const INR_CHARS = 64;
+
 /**
  * Parse a printed amount, KEEPING its sign (Story 7.19, F4: Canara prints a reversal as a negative withdrawal). `null` when it is not an
  * amount. ⛔ Never throws the text: an error that quotes a cell ends up in a log. Exact, no float. Decimals after the second must be zero
  * (`1234.500 CR` is a real shape).
  */
 export function parseSignedInr(raw: string): SignedInr | null {
+  if (raw.trim().length > INR_CHARS) return null;
   const m = /^(\(|[-−])?\s*(?:₹|inr|rs\.?)?\s*([-−])?\s*(\d[\d,]*|(?=\.\d))(?:\.(\d{1,2})(0*))?\s*([-−])?\s*(\))?\s*\(?\s*(cr|dr)?\.?\s*\)?$/i.exec(raw.trim());
   if (!m) return null;
   const [, lead, inner, rupees = '', fraction = '', , trail, close, marker] = m;

@@ -1,5 +1,6 @@
 // The limited thread — Story 7.19 (AC10; F13, F18). What a hostile file may cost: ten seconds, 256 MB, and nothing of the server.
 import { execFileSync } from 'node:child_process';
+import { Worker } from 'node:worker_threads';
 import { constants, deflateSync } from 'node:zlib';
 
 import { describe, expect, it } from 'vitest';
@@ -24,6 +25,28 @@ describe('the limited thread', () => {
     expect(await openFile(text, { file: code('process.exit(0)') })).toEqual({ outcome: 'limits' });
   });
 
+  it('an end after the lock was open says so, and by which password; an end before it does not', async () => {
+    const open = `${answer} parentPort.postMessage({ open: { passwordIndex: 1 } });`;
+    const opened = { outcome: 'limits', opened: { passwordIndex: 1 } };
+    expect(await openFile(text, { file: code(`${open} while (true) {}`), timeMs: 700 })).toEqual(opened);
+    expect(await openFile(text, { file: code(`${open} throw new Error('x')`) })).toEqual(opened);
+    expect(await openFile(text, { file: code(`${open} parentPort.postMessage({ outcome: 'limits' });`) })).toEqual(opened);
+    expect(await openFile(text, { file: code(`${answer} while (true) {}`), timeMs: 400 })).toEqual({ outcome: 'limits' });
+  });
+
+  it('⛔ on a Node that cannot tell a thread’s memory: an error, no reading, and the server lives on', async () => {
+    const proto = Worker.prototype as { getHeapStatistics?: unknown };
+    const own = proto.getHeapStatistics;
+    delete proto.getHeapStatistics;
+    try {
+      await expect(openFile(text)).rejects.toThrow('22.16');
+      await new Promise((r) => setTimeout(r, 120)); // the time of two checks
+    } finally {
+      proto.getHeapStatistics = own;
+    }
+    expect(await openFile(text)).toMatchObject({ outcome: 'opened' });
+  });
+
   it('a small PDF that unpacks to 600 MB is stopped on its byte arrays, which V8 does not count', async () => {
     const megabyte = deflateSync(Buffer.alloc(1024 * 1024, ' '), { finishFlush: constants.Z_FULL_FLUSH });
     const bomb = Buffer.concat([megabyte, ...Array.from({ length: 599 }, () => megabyte.subarray(2))]);
@@ -32,7 +55,7 @@ describe('the limited thread', () => {
     let most = 0;
     const base = process.memoryUsage().rss;
     const watch = setInterval(() => (most = Math.max(most, process.memoryUsage().rss - base)), 20);
-    expect(await openFile({ kind: 'pdf', bytes: file, passwords: [] })).toEqual({ outcome: 'limits' });
+    expect(await openFile({ kind: 'pdf', bytes: file, passwords: [] })).toMatchObject({ outcome: 'limits' });
     clearInterval(watch);
     expect(most).toBeLessThan(560 * 1024 * 1024);
   });
@@ -47,12 +70,16 @@ describe('the limited thread', () => {
   it('more rows than the cap, a cell longer than the cap, more pages than the cap', async () => {
     expect(await openFile({ kind: 'text', text: 'a,b\n'.repeat(OPEN_FILE_LIMITS.rows + 2), passwords: [] })).toEqual({ outcome: 'limits' });
     expect(await openFile({ kind: 'text', text: `a,${'b'.repeat(OPEN_FILE_LIMITS.cellChars + 1)}`, passwords: [] })).toEqual({ outcome: 'limits' });
-    expect(await openFile({ kind: 'pdf', bytes: pdf(Array.from({ length: OPEN_FILE_LIMITS.pages + 1 }, () => [])), passwords: [] })).toEqual({ outcome: 'limits' });
+    expect(await openFile({ kind: 'pdf', bytes: pdf(Array.from({ length: OPEN_FILE_LIMITS.pages + 1 }, () => [])), passwords: [] })).toEqual({ outcome: 'limits', opened: { passwordIndex: null } });
+    const crowded = pdf([Array.from({ length: 501 }, (_, i) => ({ x: 10, y: 10 + i, text: 'a b c d e f g h i j' }))]);
+    expect(await openFile({ kind: 'pdf', bytes: crowded, passwords: [] })).toEqual({ outcome: 'limits', opened: { passwordIndex: null } });
+    const rows = 90_000; // under the cap of rows, over the cap of cells
+    expect(await openFile({ kind: 'text', text: `${','.repeat(Math.ceil(OPEN_FILE_LIMITS.cells / rows))}\n`.repeat(rows), passwords: [] })).toEqual({ outcome: 'limits' });
   });
 
   it('a broken file is an answer, not an error with the file’s words in it', async () => {
     expect(await openFile({ kind: 'pdf', bytes: Buffer.from('%PDF-1.4 and nothing else'), passwords: [] })).toEqual({ outcome: 'limits' });
-    expect(await openFile({ kind: 'excel', bytes: Buffer.from('PK\x03\x04 xl/workbook', 'latin1'), passwords: [] })).toEqual({ outcome: 'limits' });
+    expect(await openFile({ kind: 'excel', bytes: Buffer.from('PK\x03\x04 xl/workbook', 'latin1'), passwords: [] })).toEqual({ outcome: 'limits', opened: { passwordIndex: null } });
   });
 
   it('two at once; the third waits for its turn', async () => {

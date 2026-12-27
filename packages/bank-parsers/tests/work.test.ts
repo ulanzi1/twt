@@ -1,0 +1,67 @@
+// What a file may cost the SERVER after its thread has ended — Story 7.19 (AC10; code review of 2026-12-27). The headings, the proof and the
+// payment numbers run on the server's own thread, on what a stranger sent. Measured before the fix: an amount of 2,000 blanks took 5 seconds and grew with
+// the cube of its length (days, at the longest cell); the other cells 2 to 7 seconds each. The PDF cases are ceilings: they were not that slow.
+import { describe, expect, it } from 'vitest';
+
+import { parseBalance, parseDate, parseMoney } from '../src/cells.js';
+import { OPEN_FILE_LIMITS } from '../src/open-file.js';
+import { withoutLineBreaks } from '../src/payment-number.js';
+import { pdfRows, type PdfPage, type PlacedWord } from '../src/pdf-rows.js';
+import { extractVpa } from '../src/words.js';
+import { pdfPages, WRAPS_BELOW, type Payment } from './support/files.js';
+
+const LONG = OPEN_FILE_LIMITS.cellChars;
+function ms(work: () => unknown): number {
+  const from = performance.now();
+  work();
+  return performance.now() - from;
+}
+
+describe('the longest cell a file may hold', () => {
+  it.each<[string, () => unknown]>([
+    ['an amount of blanks', () => parseMoney(`(${' '.repeat(LONG - 3)}x1`)],
+    ['a balance of blanks', () => parseBalance(`(${' '.repeat(LONG - 3)}x1`)],
+    ['a date of blanks', () => parseDate(`01/01/2026${' '.repeat(LONG - 11)}x`)],
+    ['letters before a line break', () => withoutLineBreaks(`${'a'.repeat(LONG - 3)} \nb`)],
+    ['nothing but line breaks', () => withoutLineBreaks('a\n'.repeat(LONG / 2))],
+    ['an address that never ends', () => extractVpa(`${'a.'.repeat(LONG / 2 - 1)}@`)],
+    ['an address that never starts', () => extractVpa('a@'.repeat(LONG / 2))],
+  ])('%s', (_name, work) => {
+    expect(ms(work)).toBeLessThan(200);
+  });
+
+  it('the address is still found where it was', () => {
+    expect(extractVpa('UPI/CR/1/RAM/ram.k-1@oksbi/x')).toBe('ram.k-1@oksbi');
+    expect(extractVpa('Contact@Bank, then a@x.y, -.ram@ybl')).toBe('ram@ybl');
+    expect(extractVpa('ram@ybl1 only')).toBeNull();
+    expect(extractVpa('r@ybl')).toBeNull();
+  });
+});
+
+describe('the largest PDF the thread may hand over', () => {
+  /** The headings of a made-up statement, then what the case puts below them. */
+  const headings = (): PlacedWord[] =>
+    pdfPages([{ date: '2026-12-01', text: 'x', amount: 1 } satisfies Payment], WRAPS_BELOW)[0]!
+      .filter((w) => w.y === 775)
+      .flatMap(({ x, y, text }) => [...text.matchAll(/\S+/g)].map((m) => ({ text: m[0], x0: x + m.index * 4.8, x1: x + (m.index + m[0].length) * 4.8, y, h: 8 })));
+  const word = (text: string, x0: number, y: number): PlacedWord => ({ text, x0, x1: x0 + text.length * 4.8, y, h: 8 });
+  const pagesOf = (perPage: (at: number) => PlacedWord[]): PdfPage[] => {
+    const pages: PdfPage[] = [];
+    for (let count = 0; count < OPEN_FILE_LIMITS.words; count += OPEN_FILE_LIMITS.pageWords) {
+      const words = headings();
+      for (let i = 0; words.length < OPEN_FILE_LIMITS.pageWords; i += 1) words.push(...perPage(i));
+      pages.push({ words: words.slice(0, OPEN_FILE_LIMITS.pageWords) });
+    }
+    return pages;
+  };
+
+  it.each<[string, (i: number) => PlacedWord[]]>([
+    ['payments, each at a place of its own', (i) => [word('01-12-2026', 40, 700 - i * 9), word(`text${i}`, 130 + (i % 97) * 1.7, 700 - i * 9), word('5.00', 671 + (i % 89) / 100, 700 - i * 9), word('5.00', 751, 700 - i * 9)]],
+    ['texts that belong to nothing, with a number in each', (i) => [word(String(512_345_670_000 + i), 130 + (i % 97) * 1.7, 700 - i * 40)]],
+    ['everything on one line', (i) => [word('x', 40 + i * 0.01, 700)]],
+    ['headings and more headings', (i) => headings().map((w) => ({ ...w, y: 700 - i * 40 }))],
+  ])('%s', (_name, perPage) => {
+    const pages = pagesOf(perPage);
+    expect(ms(() => pdfRows(pages))).toBeLessThan(5_000);
+  });
+});

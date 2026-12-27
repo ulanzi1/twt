@@ -209,7 +209,9 @@ describe("headings drawn as shapes (SBI's PDF): the arithmetic names the columns
   });
 
   it('(b) ⛔ the LAST payment, its amount printed as "500": no later balance would show that it is missing', async () => {
-    const pages = pdfWithoutHeadings(PAYMENTS);
+    // Cash, so that no payment number in its text gives it away either.
+    const pages = pdfWithoutHeadings([...PAYMENTS, { date: '2026-12-20', text: 'CASH DEPOSIT PATNA', amount: 500 }]);
+    expect(await read(pdf(pages))).toMatchObject({ outcome: 'read' });
     const y = pages[0]!.filter((w) => w.x === 82).at(-1)!.y;
     const odd = pages[0]!.map((w) => (w.y === y && w.text === '500.00' ? { ...w, text: '500' } : w));
     expect(odd).not.toEqual(pages[0]);

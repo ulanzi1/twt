@@ -1,0 +1,403 @@
+// Story 7.17 (AC1 to AC5, AC9, AC12) — a statement the system could not read, over real HTTP and a real database: opening it, adding a list, the system's
+// check, the second person, closing the request. The journeys to "Verified": `statement-lists-end-to-end.spec.ts`. Two at once: the domain's own spec.
+
+import { randomUUID } from 'node:crypto';
+
+import { CSV_HEADINGS, csvFile, csvRows, excelRows, lockExcel, pdf, pdfFile, pdfPages, workbook, WRAPS_BELOW, type Payment, type PdfShape } from '@twt/bank-parsers/tests/support/files.js';
+import { OpenStatementResponse, SendStatementListResponse, StatementDrivesResponse, TranscriptionResponse } from '@twt/contracts';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { createTestApp, hasDatabase, teardown, type TestApp } from '../_setup.js';
+import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
+import { BANK, LAST_DAY_IS_TODAY, createJourney, logCollector, type Drive, type Journey } from './_journey.js';
+import { listOf, officeWorker, said, type OfficeWorker } from './_office.js';
+
+const seam = vi.hoisted(() => ({ auditFails: false, busyReader: false, order: [] as string[], onRead: (): void => undefined }));
+vi.mock('@twt/bank-parsers', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@twt/bank-parsers')>();
+  const orBusy = <A extends unknown[], R>(work: (...args: A) => Promise<R>) => (...args: A): Promise<R> => {
+    seam.order.push('read');
+    seam.onRead();
+    return seam.busyReader ? Promise.reject(new actual.StatementReaderBusyError()) : work(...args);
+  };
+  return { ...actual, statementPasswordFor: orBusy(actual.statementPasswordFor), checkListAgainstFile: orBusy(actual.checkListAgainstFile) };
+});
+vi.mock('@twt/domain', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@twt/domain')>();
+  return {
+    ...actual,
+    audit: {
+      ...actual.audit,
+      writeAuditEntry: (...args: Parameters<typeof actual.audit.writeAuditEntry>) => {
+        if ((args[1] as { action: string }).action === 'admin_reconciliation.statement_file_opened') {
+          seam.order.push('audit');
+          if (seam.auditFails) return Promise.reject(new Error('the audit table is not to be had'));
+        }
+        return actual.audit.writeAuditEntry(...args);
+      },
+    },
+  };
+});
+
+/** The payment numbers stand below their lines, and no reference column says whose they are: staff's. */
+const BELOW: PdfShape = { ...WRAPS_BELOW, refColumn: false };
+
+describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not read', { timeout: 60_000 }, () => {
+  let app: TestApp;
+  let j: Journey;
+  const webauthn = new FakeWebAuthnProvider();
+  const { logs, logStream } = logCollector();
+  const matcherTold: unknown[] = [];
+  let d: Drive;
+  let today: string;
+  let list: Payment[];
+  let helpline: OfficeWorker;
+  let officer: OfficeWorker;
+  let both: OfficeWorker;
+
+  beforeAll(async () => {
+    app = await createTestApp({ webauthn, logStream });
+    j = createJourney(app, logs);
+    Object.assign(app.deps, { reconciliationMatchQueue: { enqueueMatch: async (input: unknown) => void matcherTold.push(input), close: async () => undefined } });
+    d = await j.openDrive({ frozenAgoMs: LAST_DAY_IS_TODAY });
+    list = await j.payments([
+      [4, 'ATM WDL PATNA MAIN BRANCH', -200],
+      [0, 'UPI/CR/712345678901/RAMESH KUMAR/SBIN/ramesh@oksbi/Sahyog', 500],
+      [0, 'UPI/DR/712345678909/KIRANA STORE/YESB/shop@ybl/milk', -120.5],
+      [0, 'UPI/CR/712345678902/SITA DEVI/PUNB/sita@okaxis/Sahyog', 500],
+    ]);
+    today = list[1]!.date;
+    await j.enterNumber(d, 0, '712345678901');
+    await j.enterNumber(d, 1, '712345678902');
+    helpline = await officeWorker(app, webauthn, d.pariwarId, 'helpline_operator', 'Asha Helpline');
+    officer = await officeWorker(app, webauthn, d.pariwarId, 'finance_officer', 'Bina Officer');
+    both = await officeWorker(app, webauthn, d.pariwarId, 'super_admin', 'Chitra Admin');
+  }, 120_000);
+  afterAll(async () => {
+    await teardown(app);
+  });
+
+  /** The family sends a file that the system cannot prove; its statement's id. */
+  async function unread(bytes: Uint8Array = pdfFile(list, BELOW), password?: string): Promise<string> {
+    expect(await j.family(d, bytes, password)).toEqual({ status: 200, said: 'fallback' });
+    const { rows } = await app.pool.query<{ id: string }>(
+      `SELECT event_id AS id FROM events_log WHERE stream_id = $1 AND event_type = 'reconciliation.statement-uploaded' ORDER BY event_version DESC LIMIT 1`, [d.poolId],
+    );
+    return rows[0]!.id;
+  }
+  const damaged = (): Uint8Array => {
+    const rows = csvRows(list);
+    rows[2]![5] = '1.00';
+    return csvFile(rows);
+  };
+  const right = () => listOf(list, today);
+  const saved = async (id: string) => (await j.rowsOf('SELECT 1 FROM bank_statement_entries WHERE statement_event_id = $1', id)).length;
+  const versions = async (id: string) => (await j.rowsOf<{ s: string }>('SELECT state AS s FROM statement_transcriptions WHERE statement_event_id = $1 ORDER BY version_no', id)).map((r) => r.s);
+  /** What a person can read later in the audit table about this statement. */
+  const recorded = async (id: string) =>
+    (await j.rowsOf<{ l: string }>(`SELECT action || ' ' || resource_locator AS l FROM audit_log_entries WHERE resource_locator LIKE $1 ORDER BY seq`, `statement:${id}:%`)).map((r) => r.l.replace('admin_reconciliation.', '').replace(`statement:${id}:`, ''));
+  const audits = (id: string) => app.auditSink.events.filter((e) => e.resourceLocator?.startsWith(`statement:${id}:`)).map((e) => `${e.type.replace('admin_reconciliation.', '')} ${e.resourceLocator!.split(':')[2]!}`);
+  const statementOf = async (who: OfficeWorker, id: string) => StatementDrivesResponse.parse((await who.drives()).json()).drives.find((x) => x.pool_id === d.poolId)!.statements.find((s) => s.statement_event_id === id)!;
+
+  // ── AC2 ─────────────────────────────────────────────────────────────────────
+
+  it('⭐ AC2 — opened: a download under our own name for five minutes, one audit line that a person can read, written BEFORE the link; no connection held', async () => {
+    const id = await unread();
+    seam.order.length = 0;
+    const held: number[] = [];
+    const storage = app.deps.bankStatementStorage;
+    const realGet = storage.getBytes.bind(storage);
+    const spyGet = vi.spyOn(storage, 'getBytes').mockImplementation(async (key) => {
+      held.push(app.deps.pool.totalCount - app.deps.pool.idleCount);
+      spyGet.mockRestore();
+      return realGet(key);
+    });
+    const link = vi.spyOn(storage, 'signedReadUrl').mockImplementation(async (key, ttl, as) => {
+      seam.order.push('link');
+      return `memory://${ttl}/${as!.responseType}/${as!.attachmentName}/${String(key.length > 0)}`;
+    });
+    seam.onRead = () => void held.push(app.deps.pool.totalCount - app.deps.pool.idleCount);
+    const res = await helpline.open(id.toUpperCase());
+    link.mockRestore();
+    expect(res.statusCode, res.body).toBe(200);
+    const body = OpenStatementResponse.parse(res.json());
+    expect(body.file_name).toMatch(/^statement-P-[A-Za-z0-9-]+\.pdf$/);
+    expect(body).toMatchObject({ url: `memory://300/application/octet-stream/${body.file_name}/true`, locked: false, password: null, days: { from: today, to: today } });
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(seam.order).toEqual(['read', 'audit', 'link']);
+    seam.onRead = () => undefined;
+    expect(held).toEqual([0, 0]); // while it is fetched, and while it is read
+    expect(await recorded(id)).toEqual(['statement_file_opened password_not_shown']);
+    expect(res.body).not.toContain('pariwar/'); // ⛔ the stored file's key
+    const { rows } = await app.pool.query<{ by: string }>(`SELECT actor_id AS by FROM audit_log_entries WHERE resource_locator = $1`, [`statement:${id}:password_not_shown`]);
+    expect(rows[0]!.by).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('⭐ AC2 — a locked file: only the ONE kept password that opens it, and the line says that it was shown', async () => {
+    const lock = (password: string) => pdf(pdfPages(list, BELOW), { lock: { user: password, owner: 'o' } });
+    const [first, other] = [await unread(lock('FIRST 1'), 'FIRST 1'), await unread(lock('OTHER 2'), 'OTHER 2')];
+    const res = await officer.open(first); // the checking key opens it too
+    expect(res.json()).toMatchObject({ locked: true, password: 'FIRST 1' });
+    expect(res.body).not.toContain('OTHER 2');
+    expect((await helpline.open(other)).json()).toMatchObject({ locked: true, password: 'OTHER 2' });
+    expect(await recorded(first)).toEqual(['statement_file_opened password_shown']);
+    // Its password is gone (180 days without use): the file downloads all the same.
+    await app.pool.query(`DELETE FROM statement_file_passwords WHERE pool_id = $1`, [d.poolId]);
+    expect((await helpline.open(first)).json()).toMatchObject({ locked: true, password: null });
+    expect(await recorded(first)).toEqual(['statement_file_opened password_shown', 'statement_file_opened password_not_shown']);
+  });
+
+  it('AC2 — no audit line, no link; no free thread; a file that cannot be had is never called missing; then nothing says "opened"', async () => {
+    const id = await unread();
+    const link = vi.spyOn(app.deps.bankStatementStorage, 'signedReadUrl');
+    seam.auditFails = true;
+    expect(said(await helpline.open(id))).toBe('503 list_audit_unavailable');
+    seam.auditFails = false;
+    seam.busyReader = true;
+    const busy = await helpline.open(id);
+    seam.busyReader = false;
+    expect([said(busy), busy.json<{ error: { message: string } }>().error.message]).toEqual(['503 list_reader_busy', 'The system is busy. Try again in a minute.']);
+    const gone = vi.spyOn(app.deps.bankStatementStorage, 'getBytes').mockRejectedValue(new Error(`no object at key 'pariwar/secret'`));
+    const res = await helpline.open(id);
+    gone.mockRestore();
+    expect(said(res)).toBe('503 list_file_unavailable');
+    expect(res.body).not.toContain('secret');
+    expect(link).not.toHaveBeenCalled();
+    link.mockRestore();
+    expect(await recorded(id)).toEqual([]);
+    expect(audits(id)).toEqual(['statement_file_open_rejected reader_busy', 'statement_file_open_rejected file_unavailable']);
+  });
+
+  it('⛔ AC2 — files that are not to be had stop opening files, never the families’ uploads', async () => {
+    const own = await createTestApp({ webauthn }); // a server of its own: its breaker stays open for half a minute
+    try {
+      const journey = createJourney(own, []);
+      const drive = await journey.openDrive({ frozenAgoMs: LAST_DAY_IS_TODAY });
+      expect(await journey.family(drive, pdfFile(list, BELOW))).toEqual({ status: 200, said: 'fallback' });
+      const { rows } = await own.pool.query<{ id: string }>(`SELECT event_id AS id FROM events_log WHERE stream_id = $1 AND event_type = 'reconciliation.statement-uploaded'`, [drive.poolId]);
+      const who = await officeWorker(own, webauthn, drive.pariwarId, 'helpline_operator', 'Asha');
+      const gone = vi.spyOn(own.deps.bankStatementStorage, 'getBytes').mockRejectedValue(new Error('gone'));
+      for (let i = 0; i < 5; i += 1) await who.open(rows[0]!.id);
+      expect(gone.mock.calls.length).toBe(10); // twice each
+      expect(said(await who.open(rows[0]!.id))).toBe('503 list_file_unavailable');
+      expect(gone.mock.calls.length).toBe(10); // its breaker is open …
+      expect(await journey.family(drive, pdfFile(list, BELOW))).toEqual({ status: 200, said: 'fallback' }); // … and the upload's is not
+    } finally {
+      await teardown(own);
+    }
+  });
+
+  it.each([
+    ['helpline_operator', { open: 200, send: 200, accept: 403, close: 403 }, { can_add_list: true, can_check: false }],
+    ['finance_officer', { open: 200, send: 403, accept: 404, close: 201 }, { can_add_list: false, can_check: true }],
+    ['pariwar_admin', { open: 200, send: 403, accept: 404, close: 201 }, { can_add_list: false, can_check: true }],
+    ['district_admin', { open: 403, send: 403, accept: 403, close: 403 }, null],
+  ])('PQ1 A — %s', async (role, expected, can) => {
+    const id = await unread(damaged());
+    const who = await officeWorker(app, webauthn, d.pariwarId, role, 'Somebody');
+    const got = {
+      open: (await who.open(id)).statusCode,
+      send: (await who.send(id, { lines: right(), covers: { from: today, to: today } })).statusCode,
+      accept: (await who.accept(id, randomUUID())).statusCode,
+      close: 0,
+    };
+    const other = await unread(damaged());
+    got.close = (await who.closeRequest(other, { reason_code: 'cannot_be_read' })).statusCode;
+    expect(got).toEqual(expected);
+    const drives = await who.drives();
+    if (can === null) expect(drives.statusCode).toBe(403);
+    else expect(drives.json()).toMatchObject(can);
+    if (role === 'helpline_operator') await officer.sendBack(id, (await officer.list(id)).json<{ transcription_id: string }>().transcription_id);
+  });
+  it('without a fresh code, without a name, unknown or another Pariwar’s: refused, and nothing written', async () => {
+    const id = await unread();
+    const before = await j.rowsOf('SELECT 1 FROM statement_transcriptions WHERE pool_id = $1', d.poolId);
+    const nameless = await officeWorker(app, webauthn, d.pariwarId, 'helpline_operator', undefined);
+    expect((await nameless.send(id, { lines: right() })).statusCode).toBe(409);
+    for (const act of [() => helpline.open(randomUUID()), () => helpline.send(randomUUID(), { lines: right() }), () => helpline.list(randomUUID()), () => officer.closeRequest(randomUUID(), { reason_code: 'cannot_be_read' })]) {
+      expect(said(await act())).toBe('404 statement_not_found');
+    }
+    const elsewhere = await j.openDrive();
+    const stranger = await officeWorker(app, webauthn, elsewhere.pariwarId, 'helpline_operator', 'Stranger');
+    for (const act of [() => stranger.open(id), () => stranger.send(id, { lines: right() }), () => stranger.list(id)]) expect(said(await act())).toBe('404 statement_not_found');
+    expect(await j.rowsOf('SELECT 1 FROM statement_transcriptions WHERE pool_id = $1', d.poolId)).toHaveLength(before.length);
+  });
+
+  // ── AC3, AC4 ────────────────────────────────────────────────────────────────
+
+  it('AC3 — refused before the bank’s file is asked, each with its own code; the server keeps its own rules', async () => {
+    const id = await unread();
+    const yesterday = list[0]!.date;
+    const get = vi.spyOn(app.deps.bankStatementStorage, 'getBytes');
+    const line = right()[0]!;
+    const day = { from: today, to: today };
+    const cases: [string, Parameters<OfficeWorker['send']>[1]][] = [
+      ['422 list_empty', { lines: [], no_deposits: false }],
+      ['422 list_not_empty', { lines: right(), no_deposits: true }],
+      ['422 list_date_outside', { lines: [{ ...line, date: yesterday }] }],
+      ['422 list_number_unusable', { lines: [{ ...line, payment_number: '71234567890' }] }],
+      ['422 list_number_unusable', { lines: [{ ...line, payment_number: '0000000000000000' }] }],
+      ['422 list_days_reversed', { lines: right(), covers: { from: today, to: yesterday } }],
+      ['422 list_days_after_file', { lines: right(), covers: { from: today, to: '2099-01-01' } }],
+      ['400', { lines: [{ ...line, amount_paise: 0 }] }],
+      ['400', { lines: [{ ...line, amount_paise: 2_147_483_648 }] }],
+      ['400', { lines: Array.from({ length: 5_001 }, () => line) }],
+    ];
+    for (const [answer, body] of cases) expect([answer, said(await helpline.send(id, body))]).toEqual([answer, expect.stringContaining(answer)]);
+    expect((await helpline.send(id, { lines: right(), covers: day, surprise: 1 } as never)).statusCode).toBe(400);
+    expect(get).not.toHaveBeenCalled();
+    get.mockRestore();
+    expect(await versions(id)).toEqual([]);
+    expect(JSON.stringify(audits(id))).not.toMatch(/\d{11}/);
+  });
+
+  it('⭐ AC4 — one list each, and nothing saved: left out, added, one paisa, one digit, a neighbour’s number; the right list goes through', async () => {
+    const id = await unread();
+    const [a, b] = right() as [ReturnType<typeof right>[number], ReturnType<typeof right>[number]];
+    const answer = async (lines: ReturnType<typeof right>) => {
+      const res = await helpline.send(id, { lines });
+      expect(res.statusCode, res.body).toBe(200);
+      return { raw: res.body, body: SendStatementListResponse.parse(res.json()) };
+    };
+    expect((await answer([a])).body).toEqual({ outcome: 'disagrees', missing: [{ date: today, amount_paise: 50_000 }], added: [] });
+    expect((await answer([a, b, { ...a, payment_number: null }])).body).toEqual({ outcome: 'disagrees', missing: [], added: [2] });
+    expect((await answer([a, { ...b, amount_paise: 50_001 }])).body).toEqual({ outcome: 'disagrees', missing: [{ date: today, amount_paise: 50_000 }], added: [1] });
+    expect((await answer([a, { ...b, payment_number: '712345678903' }])).body).toEqual({
+      outcome: 'doubts', doubts: [{ code: 'number_not_beside', line: 1, date: today }, { code: 'number_left_out', line: null, date: today }], // a member entered the right one
+    });
+    // The withdrawal's number stands between the two deposits: the member's own is missing, and the answer says neither that nor the number.
+    const taken = await answer([a, { ...b, payment_number: '712345678909' }]);
+    expect(taken.body).toEqual({ outcome: 'doubts', doubts: [{ code: 'number_left_out', line: null, date: today }] });
+    expect(taken.raw).not.toMatch(/7123456789/);
+    expect([await versions(id), await saved(id)]).toEqual([[], 0]);
+
+    const swapped = await answer([{ ...a, payment_number: `0000${b.payment_number!}` }, { ...b, payment_number: a.payment_number }]); // padded, and the two swapped
+    expect(swapped.body).toMatchObject({ outcome: 'accepted', line_count: 2 });
+    expect((await j.rowsOf<{ u: string }>('SELECT transaction_id_utr AS u FROM bank_statement_entries WHERE statement_event_id = $1 ORDER BY 1', id)).map((r) => r.u)).toEqual(['712345678901', '712345678902']);
+    expect(matcherTold.at(-1)).toMatchObject({ cycleId: d.cycleId, pariwarId: d.pariwarId }); // the matcher is told
+    expect(audits(id)).toEqual(['statement_list_sent disagrees', 'statement_list_sent disagrees', 'statement_list_sent disagrees', 'statement_list_sent doubts', 'statement_list_sent doubts', 'statement_list_sent accepted']);
+  });
+
+  it('AC3 — a lost answer: the same list again answers as it did, without the bank’s file; other content under its id does not', async () => {
+    const id = await unread();
+    const body = { transcription_id: randomUUID(), lines: right() };
+    expect(said(await helpline.send(id, body))).toBe('200 accepted');
+    const get = vi.spyOn(app.deps.bankStatementStorage, 'getBytes');
+    expect(said(await helpline.send(id, body))).toBe('200 accepted');
+    expect(said(await helpline.send(id, { ...body, second_person: true }))).toBe('409 list_id_used');
+    expect(said(await helpline.send(id, { lines: right() }))).toBe('409 list_file_not_waiting');
+    expect(get).not.toHaveBeenCalled();
+    get.mockRestore();
+    expect([await versions(id), await saved(id)]).toEqual([['accepted'], 2]);
+    expect(said(await helpline.open(id))).toBe('409 list_file_not_waiting'); // nobody browses a statement that was dealt with
+    expect(said(await helpline.list(id))).toBe('409 list_file_not_waiting');
+  });
+
+  it('⛔ no connection is held while a list is checked, and nothing is saved when it could not be', async () => {
+    const id = await unread();
+    const held: number[] = [];
+    const storage = app.deps.bankStatementStorage;
+    const real = storage.getBytes.bind(storage);
+    const get = vi.spyOn(storage, 'getBytes').mockImplementation(async (key) => (held.push(app.deps.pool.totalCount - app.deps.pool.idleCount), real(key)));
+    seam.onRead = () => void held.push(app.deps.pool.totalCount - app.deps.pool.idleCount);
+    seam.busyReader = true;
+    expect(said(await helpline.send(id, { lines: right() }))).toBe('503 list_reader_busy');
+    seam.busyReader = false;
+    seam.onRead = () => undefined;
+    get.mockRestore();
+    expect(held).toEqual([0, 0]);
+    expect(await versions(id)).toEqual([]);
+  });
+
+  // ── AC5 ─────────────────────────────────────────────────────────────────────
+
+  it('⭐ AC5 — a doubt goes on to a second person: they see what is in doubt and what members entered; the sender, whatever keys they hold, does not', async () => {
+    const id = await unread();
+    const [a, b] = right() as [ReturnType<typeof right>[number], ReturnType<typeof right>[number]];
+    const version = randomUUID();
+    expect((await both.send(id, { transcription_id: version, lines: [a, { ...b, payment_number: '712345678903' }], second_person: true })).json()).toEqual({ outcome: 'waiting', transcription_id: version, line_count: 2, waits_for: 'numbers' });
+    expect(said(await helpline.send(id, { lines: right() }))).toBe('409 list_another_waits');
+
+    const mine = TranscriptionResponse.parse((await both.list(id)).json());
+    expect(mine).toMatchObject({ may_check: false, count: 'not_needed', waits_for: 'numbers', sent_by: 'Chitra Admin' });
+    expect(mine.lines).toEqual([a, { ...b, payment_number: '712345678903' }]); // absent, not false
+    expect(mine).not.toHaveProperty('left_out_near');
+    expect(TranscriptionResponse.parse((await helpline.list(id)).json()).lines![0]).toEqual(a); // no checking key
+    const theirs = TranscriptionResponse.parse((await officer.list(id)).json());
+    expect(theirs).toMatchObject({ may_check: true, left_out_near: [today] });
+    expect(theirs.lines).toEqual([{ ...a, doubts: [], matches_a_member: true, amount_differs: false }, { ...b, payment_number: '712345678903', doubts: ['number_not_beside'], matches_a_member: false, amount_differs: false }]);
+
+    expect(said(await both.accept(id, version))).toBe('409 list_is_sender');
+    expect(await statementOf(helpline, id)).toMatchObject({ hand_reading: { state: 'to_check', sent: { by: 'Chitra Admin', line_count: 2, waits_for: 'numbers' } } });
+    expect(said(await officer.closeRequest(id, { reason_code: 'cannot_be_read' }))).toBe('409 list_list_waits');
+    expect(said(await officer.sendBack(id, version, 'I think it is wrong'))).toMatch(/^400/);
+    expect(said(await officer.sendBack(id, version))).toBe('200 sent_back');
+    expect(said(await officer.sendBack(id, version))).toBe('409 list_already_sent_back');
+    expect(await statementOf(helpline, id)).toMatchObject({ hand_reading: { state: 'sent_back', send_back_reason: 'line_wrong' } });
+    expect(said(await helpline.send(id, { lines: right() }))).toBe('200 accepted');
+    expect(await versions(id)).toEqual(['sent_back', 'accepted']);
+    expect(await statementOf(helpline, id)).toMatchObject({ status: 'waiting', rows_read: 2, from_list: { from: list[0]!.date, to: today }, hand_reading: null });
+  });
+
+  it('⭐ AC4, AC5 — a file that proves nothing: the days are needed, a second person counts first, and nothing says the right count before', async () => {
+    const id = await unread(damaged());
+    const covers = { from: list[0]!.date, to: today };
+    expect(said(await helpline.send(id, { lines: right() }))).toBe('422 list_days_required');
+    const sent = SendStatementListResponse.parse((await helpline.send(id, { lines: right(), covers })).json());
+    if (sent.outcome !== 'waiting') throw new Error(sent.outcome);
+    expect(sent.waits_for).toBe('not_proved');
+    expect((await statementOf(officer, id)).hand_reading!.sent).toMatchObject({ waits_for: 'not_proved', line_count: null });
+    const first = await officer.list(id);
+    expect(TranscriptionResponse.parse(first.json())).toMatchObject({ may_check: true, count: 'needed', lines: null, covers, covers_entered: true });
+    expect(TranscriptionResponse.parse((await officer.list(id, 3)).json())).toMatchObject({ count: 'differs', lines: null });
+    expect(TranscriptionResponse.parse((await officer.list(id, 2)).json())).toMatchObject({ count: 'agrees', lines: { length: 2 } });
+    expect(said(await officer.accept(id, sent.transcription_id))).toBe('409 list_count_required');
+    const wrong = await officer.accept(id, sent.transcription_id, { deposits_counted: 3 });
+    expect(said(wrong)).toBe('409 list_count_differs');
+    expect(wrong.json<{ error: { message: string } }>().error.message).not.toMatch(/\d/);
+    expect(await saved(id)).toBe(0);
+    expect(said(await officer.accept(id, sent.transcription_id, { deposits_counted: 2 }))).toBe('200 accepted');
+    expect(said(await officer.accept(id, sent.transcription_id, { deposits_counted: 2 }))).toBe('409 list_already_accepted');
+    expect(await saved(id)).toBe(2);
+    expect(audits(id).filter((l) => l.startsWith('statement_list_accept'))).toEqual(['statement_list_accept_rejected count_required', 'statement_list_accept_rejected count_differs', 'statement_list_accepted accepted', 'statement_list_accept_rejected already_accepted']);
+  });
+
+  it('DL7 — days other than the file’s own lines need a second person; the file’s own days, entered, do not', async () => {
+    const [id, other] = [await unread(), await unread()];
+    expect((await helpline.send(id, { lines: right(), covers: { from: '2026-01-01', to: today } })).json()).toMatchObject({ outcome: 'waiting', waits_for: 'days' });
+    await officer.sendBack(id, (await officer.list(id)).json<{ transcription_id: string }>().transcription_id, 'days_wrong');
+    expect((await helpline.send(other, { lines: right(), covers: { from: list[0]!.date, to: today } })).json()).toMatchObject({ outcome: 'accepted' });
+  });
+
+  // ── AC9, AC1 ────────────────────────────────────────────────────────────────
+
+  it('AC9, AC1 — closed with a fixed reason: who, when and why stand on the page; again, it says so; "read in another statement" names one that was', async () => {
+    const id = await unread();
+    expect((await statementOf(helpline, id)).hand_reading).toMatchObject({ state: 'to_add', answered: false, sent: null });
+    expect((await officer.closeRequest(id, { reason_code: 'read_in_another_statement' })).statusCode).toBe(400);
+    expect(said(await officer.closeRequest(id, { reason_code: 'read_in_another_statement', read_statement_event_id: id }))).toBe('409 list_other_not_read');
+    const done = await officer.closeRequest(id, { reason_code: 'not_a_statement' });
+    expect([done.statusCode, done.json()]).toEqual([201, { statement_event_id: id, reason_code: 'not_a_statement', closed_at: expect.any(String), actor_display: 'Bina Officer' }]);
+    expect(said(await officer.closeRequest(id, { reason_code: 'not_a_statement' }))).toBe('409 list_already_closed');
+    expect(await statementOf(helpline, id)).toMatchObject({ status: 'closed_by_staff', closed_by_staff: { reason_code: 'not_a_statement', by: 'Bina Officer' }, hand_reading: null });
+    expect(audits(id)).toEqual(['statement_request_close_rejected other_not_read', 'statement_request_closed not_a_statement', 'statement_request_close_rejected already_closed']);
+  });
+
+  it('a locked Excel file goes through as well: the server opens it with the password the family gave', async () => {
+    const rows = excelRows(list.map((p) => (p.amount > 0 ? { ...p, text: p.text.replace(/\/\d{12}/, '') } : p))); // UPI lines without their number
+    const id = await unread(lockExcel(workbook({ Statement: [[BANK], CSV_HEADINGS, ...rows] }), 'EXCEL 3'), 'EXCEL 3');
+    expect((await helpline.open(id)).json()).toMatchObject({ password: 'EXCEL 3', file_name: expect.stringMatching(/\.xlsx$/) });
+    expect((await helpline.send(id, { lines: right().map((l) => ({ ...l, payment_number: null })) })).json()).toMatchObject({ outcome: 'accepted' });
+  });
+
+  it('⛔ last: no password, and no payment number of a list, is in a log line, an audit row or an event about these files', async () => {
+    const text = logs.join('\n');
+    expect(text).toContain('/transcriptions');
+    const { rows } = await app.pool.query<{ x: string }>(
+      `SELECT e::text AS x FROM events_log e WHERE stream_id = $1 UNION ALL SELECT a::text FROM audit_log_entries a WHERE resource_locator LIKE 'statement:%'`, [d.poolId],
+    );
+    expect(rows.length).toBeGreaterThan(30);
+    const all = [text, JSON.stringify(app.auditSink.events), ...rows.map((r) => r.x)];
+    for (const secret of ['FIRST 1', 'OTHER 2', 'EXCEL 3', '712345678901', '712345678902', '712345678903', '712345678909']) expect([secret, all.some((s) => s.includes(secret))]).toEqual([secret, false]);
+  });
+});

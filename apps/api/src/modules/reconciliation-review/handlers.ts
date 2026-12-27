@@ -249,6 +249,8 @@ export function createReconciliationReviewHandlers(deps: AppDeps) {
         },
         family_banks: detail.familyBanks.map((b) => ({ bank_name: b.bankName, branch: b.branch })),
         banks_read_since_close: detail.banksReadSinceClose === null ? null : [...detail.banksReadSinceClose],
+        // Story 7.17 (AC8) — which days a statement read from a list covers.
+        hand_read_statements: detail.handReadStatements.map((s) => ({ bank_code: s.bankCode, covers_from: s.coversFrom, covers_to: s.coversTo, starts_late: s.startsLate })),
       };
     },
 

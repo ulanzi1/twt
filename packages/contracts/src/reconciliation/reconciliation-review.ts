@@ -261,6 +261,13 @@ export const ReconciliationCaseDetail = z
     family_banks: z.array(FamilyBank).optional(),
     /** Story 7.14 (DL8) — the banks (codes) whose statements have been read since the close; `null` while the drive is open. */
     banks_read_since_close: z.array(z.string()).nullable().optional(),
+    /**
+     * Story 7.17 (AC8) — on an open member's case of a closed drive: the statements from after the close that were read from a list staff added, with the days
+     * each covers. `starts_late`: it does not show the payments made before. Facts for the trustee; they block nothing. Additive-optional.
+     */
+    hand_read_statements: z
+      .array(z.object({ bank_code: z.string().nullable(), covers_from: z.string(), covers_to: z.string(), starts_late: z.boolean() }).strict())
+      .optional(),
   })
   .strict();
 export type ReconciliationCaseDetail = z.output<typeof ReconciliationCaseDetail>;

@@ -3,7 +3,7 @@
 // Guards the parse-result summary contract: `.strict()`, a bank by its name (Story 7.19), and the
 // no-shadow discipline (the summary carries NO full BankStatementEntry / UTR / sender data).
 
-import { reconciliation } from '@twt/domain';
+import { reconciliation, schema } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 import { assertStrict } from '../src/_common/strict.js';
 import {
@@ -11,6 +11,22 @@ import {
   BankStatementFallbackReason,
   STATEMENT_SET_ASIDE_REASON_CODES,
   STATEMENT_STATUSES,
+  MISSING_STATEMENTS,
+  AcceptTranscriptionRequest,
+  CloseTranscriptionRequest,
+  HandReading,
+  LIST_DOUBTS,
+  OpenStatementResponse,
+  STATEMENT_LIST_MAX_LINES,
+  STATEMENT_LIST_MAX_PAISE,
+  SendStatementListRequest,
+  StatementListLine,
+  TRANSCRIPTION_CLOSE_REASON_CODES,
+  TRANSCRIPTION_SEND_BACK_REASONS,
+  TRANSCRIPTION_WAITS,
+  TranscriptionLine,
+  TranscriptionQuery,
+  TranscriptionResponse,
   BankStatementUploadRequest,
   BankStatementUploadResponse,
   ParseResultSummary,
@@ -120,5 +136,39 @@ describe('reconciliation upload-transport contract (Story 9.3)', () => {
 
   it('LOCKSTEP: a statement’s statuses are the domain’s, in the same order (Story 7.14)', () => {
     expect(STATEMENT_STATUSES).toEqual(reconciliation.STATEMENT_STATUSES);
+    expect(MISSING_STATEMENTS).toEqual(reconciliation.MISSING_STATEMENTS);
+  });
+
+  it('LOCKSTEP: a list for a statement — why it waits, what is in doubt, why it is sent back or closed, and its size (Story 7.17)', () => {
+    expect(TRANSCRIPTION_WAITS).toEqual(schema.TRANSCRIPTION_WAITS);
+    expect(LIST_DOUBTS).toEqual(schema.TRANSCRIPTION_DOUBTS);
+    expect(TRANSCRIPTION_SEND_BACK_REASONS).toEqual(schema.TRANSCRIPTION_SEND_BACK_REASONS);
+    expect(TRANSCRIPTION_CLOSE_REASON_CODES).toEqual(reconciliation.TRANSCRIPTION_CLOSE_REASON_CODES);
+    expect(STATEMENT_LIST_MAX_LINES).toBe(reconciliation.MAX_LIST_LINES);
+  });
+
+  it('7.17 — every body is .strict(), and a list’s lines are what the bank can print', () => {
+    for (const body of [SendStatementListRequest, StatementListLine, TranscriptionLine, TranscriptionQuery, TranscriptionResponse, AcceptTranscriptionRequest, HandReading, OpenStatementResponse]) {
+      expect(() => assertStrict(body)).not.toThrow();
+    }
+    const line = { date: '2026-12-02', amount_paise: 50_000, payment_number: '512345678901' };
+    expect(StatementListLine.safeParse(line).success).toBe(true);
+    expect(StatementListLine.safeParse({ ...line, payment_number: null, amount_paise: STATEMENT_LIST_MAX_PAISE }).success).toBe(true);
+    for (const wrong of [{ amount_paise: 0 }, { amount_paise: -1 }, { amount_paise: 1.5 }, { amount_paise: STATEMENT_LIST_MAX_PAISE + 1 }, { date: '2026-02-30' }, { date: '02/12/2026' }, { payment_number: '' }, { balance: 1 }]) {
+      expect([wrong, StatementListLine.safeParse({ ...line, ...wrong }).success]).toEqual([wrong, false]);
+    }
+    const list = { transcription_id: '00000000-0000-4000-8000-000000000001', lines: Array(STATEMENT_LIST_MAX_LINES).fill(line), covers: null, no_deposits: false, second_person: false };
+    expect(SendStatementListRequest.safeParse(list).success).toBe(true);
+    expect(SendStatementListRequest.safeParse({ ...list, lines: [...list.lines, line] }).success).toBe(false);
+  });
+
+  it('7.17 — "read in another statement" names the other one, and nothing else does', () => {
+    const other = '00000000-0000-4000-8000-000000000001';
+    expect(CloseTranscriptionRequest.safeParse({ reason_code: 'read_in_another_statement', read_statement_event_id: other }).success).toBe(true);
+    expect(CloseTranscriptionRequest.safeParse({ reason_code: 'read_in_another_statement' }).success).toBe(false);
+    for (const reason_code of ['not_a_statement', 'cannot_be_read', 'stored_file_missing']) {
+      expect(CloseTranscriptionRequest.safeParse({ reason_code }).success).toBe(true);
+      expect(CloseTranscriptionRequest.safeParse({ reason_code, read_statement_event_id: other }).success).toBe(false);
+    }
   });
 });

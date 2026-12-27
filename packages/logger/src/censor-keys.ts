@@ -115,6 +115,7 @@ export const CENSOR_KEYS: readonly string[] = [
   'setcookie', // credential
   'otp', // credential
   'password', // credential
+  'paymentnumber', // a bank's payment number on a line of a list (`statement_transcriptions.lines`, Story 7.17)
   'passcode', // credential
   'pin', // credential
   'token', // credential (`member_device_tokens.token_ciphertext`, `field_worker_refresh_tokens.token_hash`)

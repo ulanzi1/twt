@@ -10,20 +10,45 @@
 import { z } from 'zod';
 
 import { StatementSetAsideReasonCode } from './statement-set-aside.js';
+import { StatementDays, TranscriptionCloseReasonCode, TranscriptionSendBackReason, TranscriptionWait } from './statement-transcription.js';
 
 /** What became of one uploaded statement, in the order the first match wins. */
-export const STATEMENT_STATUSES = ['set_aside', 'read', 'empty', 'needs_transcription', 'failed', 'waiting'] as const;
+export const STATEMENT_STATUSES = ['set_aside', 'read', 'empty', 'closed_by_staff', 'needs_transcription', 'failed', 'waiting'] as const;
 export const StatementStatus = z.enum(STATEMENT_STATUSES);
 export type StatementStatus = z.output<typeof StatementStatus>;
 
-/** What is wrong with a drive's statements; `null` when nothing is. Shared by the review queue and this page. */
-export const MISSING_STATEMENTS = ['failed', 'after_close', 'unread'] as const;
+/** What is wrong with a drive's statements, the first that holds; `null` when nothing is. Shared by the review queue and this page. */
+export const MISSING_STATEMENTS = ['failed', 'unread', 'by_hand', 'stops_early', 'after_close'] as const;
 export const MissingStatement = z.enum(MISSING_STATEMENTS);
 export type MissingStatement = z.output<typeof MissingStatement>;
 
 /** The bank and branch of ONE of the family's accounts. Two entries may name the same bank. */
 export const FamilyBank = z.object({ bank_name: z.string(), branch: z.string().nullable() }).strict();
 export type FamilyBank = z.output<typeof FamilyBank>;
+
+/** A file that waits for a person (Story 7.17). ⛔ A line, a payment number, an actor id. */
+export const HandReading = z
+  .object({
+    state: z.enum(['to_add', 'to_check', 'sent_back']),
+    /** When the family was told it would be read by. `null`: nothing is due, or nothing was asked. */
+    due_at: z.string().datetime().nullable(),
+    /** A later statement has answered the request. */
+    answered: z.boolean(),
+    /** The latest list, once one was sent. */
+    sent: z
+      .object({
+        at: z.string().datetime(),
+        by: z.string(),
+        /** ⛔ `null` for a file that proves nothing: whoever checks it counts the deposits themselves first. */
+        line_count: z.number().int().nonnegative().nullable(),
+        waits_for: TranscriptionWait,
+      })
+      .strict()
+      .nullable(),
+    send_back_reason: TranscriptionSendBackReason.nullable(),
+  })
+  .strict();
+export type HandReading = z.output<typeof HandReading>;
 
 export const DriveStatement = z
   .object({
@@ -32,6 +57,7 @@ export const DriveStatement = z
     uploaded_by: z.enum(['family', 'staff']),
     /** The bank's name; one of five codes on a statement from before Story 7.19. */
     bank_code: z.string(),
+    /** For a statement read from a list: that list's deposits. */
     rows_read: z.number().int().nonnegative(),
     status: StatementStatus,
     /** On a failed or waiting statement: when it first and last could not be read. */
@@ -39,6 +65,15 @@ export const DriveStatement = z
     /** On a statement set aside. `by` is a display name; `null` when none is found (the page says "a member of staff"). */
     set_aside: z
       .object({ reason_code: StatementSetAsideReasonCode, at: z.string().datetime(), by: z.string().nullable() })
+      .strict()
+      .nullable(),
+    /** Story 7.17 — on a statement waiting for a person. */
+    hand_reading: HandReading.nullable(),
+    /** Story 7.17 — it was read from a list that staff added: the days it covers. */
+    from_list: StatementDays.nullable(),
+    /** Story 7.17 — on a statement whose request a reviewer closed without a list. `by` as above. */
+    closed_by_staff: z
+      .object({ reason_code: TranscriptionCloseReasonCode, at: z.string().datetime(), by: z.string().nullable() })
       .strict()
       .nullable(),
   })
@@ -76,6 +111,9 @@ export const StatementDrivesResponse = z
     /** Whether THIS person may add a statement, and set one aside. For the buttons only: each route checks its own key. */
     can_upload: z.boolean(),
     can_set_aside: z.boolean(),
+    /** Story 7.17 — whether they may open a waiting file and add a list, and check one or close a request. */
+    can_add_list: z.boolean(),
+    can_check: z.boolean(),
   })
   .strict();
 export type StatementDrivesResponse = z.output<typeof StatementDrivesResponse>;

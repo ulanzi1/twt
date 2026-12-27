@@ -864,6 +864,27 @@ export type AuthAuditEventType =
   | 'admin_reconciliation.statements_read'
   | 'admin_reconciliation.statement_set_aside'
   | 'admin_reconciliation.statement_set_aside_rejected'
+  // Story 7.17 — a list that staff add for a statement the system could not read. Context: statement_event_id, pool_id, counts, codes. ⛔ A line, a payment
+  // number, a password, a stored file's key, a name.
+  //   statement_file_opened              — a stored file's link was made (one line per opening, written BEFORE the link); `password_shown`: true or false.
+  //   statement_file_open_rejected       — it was not, with why.
+  //   statement_list_sent                — a list was checked; `outcome`: accepted, waiting (saved), disagrees, doubts (nothing saved).
+  //   statement_list_read                — the latest version was read by staff.
+  //   statement_list_accepted            — a second person accepted it.
+  //   statement_list_sent_back           — a second person sent it back, with a fixed reason.
+  //   statement_request_closed           — a reviewer closed the request without a list, with a fixed reason.
+  //   …_rejected                         — that act was refused, with the reason.
+  | 'admin_reconciliation.statement_file_opened'
+  | 'admin_reconciliation.statement_file_open_rejected'
+  | 'admin_reconciliation.statement_list_sent'
+  | 'admin_reconciliation.statement_list_send_rejected'
+  | 'admin_reconciliation.statement_list_read'
+  | 'admin_reconciliation.statement_list_accepted'
+  | 'admin_reconciliation.statement_list_accept_rejected'
+  | 'admin_reconciliation.statement_list_sent_back'
+  | 'admin_reconciliation.statement_list_send_back_rejected'
+  | 'admin_reconciliation.statement_request_closed'
+  | 'admin_reconciliation.statement_request_close_rejected'
   // ── Trustee-Lite list + signals surface (Story 10.11, FR-57 / Epic 10) ─────────
   // The read-only trustee worklist that aggregates six existing sources. ONE line, on the ONE route.
   // Context is NON-PII and deliberately COARSE: which sections resolved for this caller, the total

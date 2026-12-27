@@ -7,6 +7,8 @@
 //
 // ⛔ Nothing here may help `readStatementFile` to read more files: nobody but a person says whose number it is (`2026-12-27-689`).
 
+import { schema } from '@twt/domain';
+
 import { cellText } from './cells.js';
 import { findPaymentNumber, numbersIn, numbersPrinted, savedPaymentNumber } from './payment-number.js';
 import { isInWindow, proveTable, textIn, type Line, type NotProvedReason, type ReadingContext } from './prove.js';
@@ -22,7 +24,7 @@ export interface ListedDeposit {
 }
 
 /** In the order a person is told. ⛔ `number_left_out` never says which number, nor that a member entered it. */
-export const LIST_DOUBTS = ['number_not_beside', 'number_missing', 'number_left_out', 'number_twice'] as const;
+export const LIST_DOUBTS = schema.TRANSCRIPTION_DOUBTS;
 /** `line`: its place in the list, from 0. For `number_left_out` it is the line that stands for the deposit beside which the number is printed. */
 export interface ListDoubt {
   readonly code: (typeof LIST_DOUBTS)[number];

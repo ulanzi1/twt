@@ -22,3 +22,5 @@ export * from './reconciliation-review.js';
 export * from './statement-set-aside.js';
 // Story 7.14 — the Bank statements page: the drives with their statements, and setting one aside.
 export * from './statement-drives.js';
+// Story 7.17 — a list that staff add for a statement the system could not read: opening the file, the list, the second person, closing the request.
+export * from './statement-transcription.js';

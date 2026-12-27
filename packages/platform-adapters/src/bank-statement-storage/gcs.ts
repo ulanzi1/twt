@@ -57,12 +57,13 @@ export function createGcsBankStatementStorage(
       return new Uint8Array(buf);
     },
 
-    async signedReadUrl(key, ttlSeconds) {
+    async signedReadUrl(key, ttlSeconds, as) {
       const bucket = await getBucket();
       const [url] = await bucket.file(key).getSignedUrl({
         version: 'v4',
         action: 'read',
         expires: Date.now() + ttlSeconds * 1000,
+        ...(as === undefined ? {} : { responseType: as.responseType, responseDisposition: `attachment; filename="${as.attachmentName.replace(/[^\w.-]/g, '_')}"` }),
       });
       return url;
     },

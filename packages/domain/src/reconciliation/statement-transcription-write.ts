@@ -80,6 +80,11 @@ interface Asked {
   readonly refusal: FileRefusal | null;
 }
 
+/** Can anything still be done with this file? For a route, BEFORE the file is opened; every write asks again under the lock. */
+export async function whyFileIsClosed(db: Db, { pariwarId, statement }: { readonly pariwarId: PariwarId; readonly statement: StoredStatement }): Promise<FileRefusal | null> {
+  return (await askAgain(db, statement, pariwarId)).refusal;
+}
+
 /** Under the lock: the stream's head first, then the file and the drive as they are NOW. */
 async function askAgain(db: Db, statement: StoredStatement, pariwarId: PariwarId): Promise<Asked> {
   const { poolId, statementEventId } = statement;

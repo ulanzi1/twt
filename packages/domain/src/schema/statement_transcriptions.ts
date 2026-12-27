@@ -32,9 +32,12 @@ export interface TranscribedLine {
   readonly payment_number: string | null;
 }
 
+/** In the order a person is told. The check that finds them: `@twt/bank-parsers`, `checkListAgainstFile`. */
+export const TRANSCRIPTION_DOUBTS = ['number_not_beside', 'number_missing', 'number_left_out', 'number_twice'] as const;
+
 /** What the system was not sure of. `line`: its place in the list, from 0. ⛔ Never which number, nor that a member entered it. */
 export interface TranscriptionDoubt {
-  readonly code: 'number_not_beside' | 'number_missing' | 'number_left_out' | 'number_twice';
+  readonly code: (typeof TRANSCRIPTION_DOUBTS)[number];
   readonly line: number | null;
   readonly date: string;
 }

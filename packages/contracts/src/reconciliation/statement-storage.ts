@@ -130,9 +130,10 @@ export interface BankStatementStorage {
   getBytes(key: string): Promise<Uint8Array>;
   /**
    * Mint a short-lived signed READ URL for `key` (the data-export/6.5 signed-URL precedent). `ttlSeconds`
-   * is small — the URL is handed to a staff transcriber and must expire quickly. NEVER long-lived/public.
+   * is small — the URL is handed to a member of staff and must expire quickly. NEVER long-lived/public. `as` (Story 7.17): the browser DOWNLOADS
+   * the file under this name and type; without it a text or a PDF opens in the browser, under the type it is stored with. ⛔ The uploader's name.
    */
-  signedReadUrl(key: string, ttlSeconds: number): Promise<string>;
+  signedReadUrl(key: string, ttlSeconds: number, as?: { readonly responseType: string; readonly attachmentName: string }): Promise<string>;
   /** Delete the object at `key` (compensation on a failed enqueue / RTBF / hygiene). Optional. */
   delete?(key: string): Promise<void>;
 }

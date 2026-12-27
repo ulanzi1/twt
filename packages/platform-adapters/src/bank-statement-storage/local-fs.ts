@@ -69,9 +69,10 @@ export function createLocalFsBankStatementStorage(
       }
     },
 
-    async signedReadUrl(key, ttlSeconds) {
+    // ⚠ A `file://` address: no browser opens it from a page. A browser pass needs a stand-in that serves the bytes (Story 7.17).
+    async signedReadUrl(key, ttlSeconds, as) {
       const objectPath = resolveObjectPath(key);
-      return `file://${objectPath}?ttl=${ttlSeconds}`;
+      return `file://${objectPath}?ttl=${ttlSeconds}${as === undefined ? '' : `&attachment=${encodeURIComponent(as.attachmentName)}`}`;
     },
 
     async delete(key) {

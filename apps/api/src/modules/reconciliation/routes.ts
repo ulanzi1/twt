@@ -14,13 +14,24 @@
 // 4xx when the nominee is not a validated nominee / the claim has no `live` or `closed` pool (never a 500, never an oracle).
 
 import {
+  AcceptTranscriptionRequest,
   BANK_STATEMENT_REFUSALS,
   BankStatementUploadRequest,
   BankStatementUploadResponse,
+  CloseTranscriptionRequest,
+  CloseTranscriptionResponse,
+  OpenStatementResponse,
+  STATEMENT_LIST_MAX_BODY_BYTES,
+  SendBackTranscriptionRequest,
+  SendStatementListRequest,
+  SendStatementListResponse,
   StatementDrivesQuery,
   StatementDrivesResponse,
   StatementSetAsideRequest,
   StatementSetAsideResponse,
+  TranscriptionDecisionResponse,
+  TranscriptionQuery,
+  TranscriptionResponse,
 } from '@twt/contracts';
 import { ids, nomineeConsole, reconciliation } from '@twt/domain';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -39,6 +50,8 @@ import { requireStepUp } from '../step-up/gate.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { createReconciliationHandlers, type InScope, type UploadTarget } from './handlers.js';
 import { createStatementDrivesHandlers } from './statement-drives.handlers.js';
+import { LIST_ADD_KEY, LIST_CHECK_KEY } from './statement-list.policy.js';
+import { createStatementListsHandlers, type MatchTarget } from './statement-lists.handlers.js';
 
 const RECONCILIATION_TAG = 'reconciliation';
 
@@ -47,6 +60,11 @@ const CLAIM_FILE_KEY = 'claim.file';
 /** Story 7.14 (DL2) — the reviewer's key: who may set a statement aside. Unchanged; ⛔ a new key. */
 const RECONCILIATION_REVIEW_KEY = 'reconciliation.review';
 const STATEMENT_SET_ASIDE_STEP_UP_CONTEXT = 'statement_set_aside';
+/** Story 7.17 — a step-up for each act on a statement the system could not read. */
+const STATEMENT_FILE_OPEN_STEP_UP_CONTEXT = 'statement_file_open';
+const STATEMENT_HAND_READING_STEP_UP_CONTEXT = 'statement_hand_reading';
+const STATEMENT_HAND_CHECK_STEP_UP_CONTEXT = 'statement_hand_check';
+const STATEMENT_REQUEST_CLOSE_STEP_UP_CONTEXT = 'statement_request_close';
 /** The admin step-up action context the staff upload requires (the operator's OWN fresh admin step-up). */
 const CLAIM_FILE_STEP_UP_CONTEXT = 'claim_file';
 /** The member WRITE step-up (extends the claim_handover / Ravi-mode elevation — Story 9.1's documented seam). */
@@ -57,6 +75,7 @@ const MemberUploadQuery = BankStatementUploadRequest.pick({ bank_name: true, ban
 const StaffUploadQuery = BankStatementUploadRequest; // bank_name + claim_case_id
 const PariwarParam = z.object({ pariwarId: z.string().uuid() }).strict();
 const StatementParam = z.object({ pariwarId: z.string().uuid(), statementEventId: z.string().uuid() }).strict();
+const TranscriptionParam = z.object({ pariwarId: z.string().uuid(), statementEventId: z.string().uuid(), transcriptionId: z.string().uuid() }).strict();
 
 /**
  * Per-request post-commit enqueue handoff (Decision D6/D7 — the enqueue-primary MUST fire after the upload is
@@ -105,6 +124,7 @@ async function bankOf(
 export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps): void {
   const h = createReconciliationHandlers(deps);
   const drives = createStatementDrivesHandlers(deps);
+  const lists = createStatementListsHandlers(deps);
   const r = app.withTypeProvider<ZodTypeProvider>();
   const memberSession = requireMemberSession(deps);
   const adminSession = requireAdminSession(deps);
@@ -249,6 +269,102 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
       ],
     },
     drives.postSetAside,
+  );
+
+  // ── A statement the system could not read (Story 7.17) ─────────────────────────────
+  /** An accepted list is matched like an uploaded file: the matcher is told once the answer is sent. */
+  const answer = <T>(request: FastifyRequest, { body, cycleId }: { readonly body: T } & MatchTarget): T => {
+    const pariwarId = request.requestContext.pariwarId;
+    if (cycleId !== null && pariwarId) pendingMatchEnqueue.set(request, { cycleId, pariwarId });
+    return body;
+  };
+
+  // AC2 — download the bank's file. A POST, so that no error, focus or return to the page opens it again by itself: one audit line per opening.
+  r.post(
+    '/api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/open',
+    {
+      schema: { params: StatementParam, response: { 200: OpenStatementResponse }, tags: [RECONCILIATION_TAG] },
+      preHandler: [
+        adminSession,
+        scope,
+        requireAnyPermissionHook(deps, [LIST_ADD_KEY, LIST_CHECK_KEY], { dimension: 'pariwar' }),
+        requireStepUp(deps, STATEMENT_FILE_OPEN_STEP_UP_CONTEXT),
+      ],
+    },
+    lists.postOpen,
+  );
+
+  // AC3 — add a list. The answer says what the system's check found.
+  r.post(
+    '/api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/transcriptions',
+    {
+      schema: { params: StatementParam, body: SendStatementListRequest, response: { 200: SendStatementListResponse }, tags: [RECONCILIATION_TAG] },
+      bodyLimit: STATEMENT_LIST_MAX_BODY_BYTES,
+      preHandler: [
+        adminSession,
+        scope,
+        requirePermissionHook(deps, LIST_ADD_KEY, { dimension: 'pariwar' }),
+        requireStepUp(deps, STATEMENT_HAND_READING_STEP_UP_CONTEXT),
+      ],
+      onResponse: [firePendingMatchEnqueue],
+    },
+    async (request: FastifyRequest): Promise<SendStatementListResponse> => answer(request, await lists.postList(request)),
+  );
+
+  // AC5 — the latest version, for whoever may check it and for whoever added it.
+  r.get(
+    '/api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/transcription',
+    {
+      schema: { params: StatementParam, querystring: TranscriptionQuery, response: { 200: TranscriptionResponse }, tags: [RECONCILIATION_TAG] },
+      preHandler: [adminSession, scope, requireAnyPermissionHook(deps, [LIST_ADD_KEY, LIST_CHECK_KEY], { dimension: 'pariwar' })],
+    },
+    lists.getList,
+  );
+
+  // AC5, AC6 — a second person accepts it …
+  r.post(
+    '/api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/transcriptions/:transcriptionId/accept',
+    {
+      schema: { params: TranscriptionParam, body: AcceptTranscriptionRequest, response: { 200: TranscriptionDecisionResponse }, tags: [RECONCILIATION_TAG] },
+      preHandler: [
+        adminSession,
+        scope,
+        requirePermissionHook(deps, LIST_CHECK_KEY, { dimension: 'pariwar' }),
+        requireStepUp(deps, STATEMENT_HAND_CHECK_STEP_UP_CONTEXT),
+      ],
+      onResponse: [firePendingMatchEnqueue],
+    },
+    async (request: FastifyRequest): Promise<TranscriptionDecisionResponse> => answer(request, await lists.postAccept(request)),
+  );
+
+  // … or sends it back.
+  r.post(
+    '/api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/transcriptions/:transcriptionId/send-back',
+    {
+      schema: { params: TranscriptionParam, body: SendBackTranscriptionRequest, response: { 200: TranscriptionDecisionResponse }, tags: [RECONCILIATION_TAG] },
+      preHandler: [
+        adminSession,
+        scope,
+        requirePermissionHook(deps, LIST_CHECK_KEY, { dimension: 'pariwar' }),
+        requireStepUp(deps, STATEMENT_HAND_CHECK_STEP_UP_CONTEXT),
+      ],
+    },
+    lists.postSendBack,
+  );
+
+  // AC9 — a reviewer closes the request without a list. ⛔ Undo (DL9).
+  r.post(
+    '/api/v1/p/:pariwarId/admin/reconciliation/statements/:statementEventId/close-request',
+    {
+      schema: { params: StatementParam, body: CloseTranscriptionRequest, response: { 201: CloseTranscriptionResponse }, tags: [RECONCILIATION_TAG] },
+      preHandler: [
+        adminSession,
+        scope,
+        requirePermissionHook(deps, LIST_CHECK_KEY, { dimension: 'pariwar' }),
+        requireStepUp(deps, STATEMENT_REQUEST_CLOSE_STEP_UP_CONTEXT),
+      ],
+    },
+    lists.postCloseRequest,
   );
 }
 

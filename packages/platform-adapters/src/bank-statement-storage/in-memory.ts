@@ -32,8 +32,8 @@ export function createInMemoryBankStatementStorage(): InMemoryBankStatementStora
       }
       return entry.bytes;
     },
-    async signedReadUrl(key, ttlSeconds) {
-      return `memory://bank-statements/${encodeURIComponent(key)}?ttl=${ttlSeconds}`;
+    async signedReadUrl(key, ttlSeconds, as) {
+      return `memory://bank-statements/${encodeURIComponent(key)}?ttl=${ttlSeconds}${as === undefined ? '' : `&type=${encodeURIComponent(as.responseType)}&attachment=${encodeURIComponent(as.attachmentName)}`}`;
     },
     async delete(key) {
       store.delete(key);

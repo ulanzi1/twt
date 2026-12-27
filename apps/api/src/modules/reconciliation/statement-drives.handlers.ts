@@ -14,6 +14,7 @@ import { emitAuthAudit } from '../auth/shared/audit.js';
 import { decryptKycField } from '../kyc/kyc-crypto.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
 import { holdsPermission } from '../rbac/index.js';
+import { LIST_ADD_KEY, LIST_CHECK_KEY } from './statement-list.policy.js';
 
 /** What each refusal says to the person. The code is `reconciliation.statement_<reason>`. */
 const REFUSALS: Readonly<Record<reconciliation.StatementSetAsideRefusal, string>> = {
@@ -27,6 +28,8 @@ const REFUSALS: Readonly<Record<reconciliation.StatementSetAsideRefusal, string>
 export function createStatementDrivesHandlers(deps: AppDeps) {
   const mayUpload = holdsPermission('claim.file', { dimension: 'pariwar' });
   const maySetAside = holdsPermission('reconciliation.review', { dimension: 'pariwar' });
+  const mayAddList = holdsPermission(LIST_ADD_KEY, { dimension: 'pariwar' });
+  const mayCheck = holdsPermission(LIST_CHECK_KEY, { dimension: 'pariwar' });
 
   function actorOf(request: FastifyRequest): { actorId: string; pariwarId: ids.PariwarId } {
     const actorId = request.requestContext.actorId;
@@ -47,9 +50,10 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
       // set-aside event, though the set-aside has no undo. The event keeps the account id, so who did it is not lost; a renamed account
       // shows its new name, and a name no longer found shows as "a member of staff". Re-examine if a set-aside is ever disputed, or a staff
       // account can be renamed or removed.
-      const people = [...new Set(drives.flatMap((d) => d.statements.flatMap((s) => s.setAside?.actorId ?? [])))];
+      // The same for a request closed without a list (Story 7.17). ⭐ Who sent or checked a list IS saved with it: that name decides who may check.
+      const people = [...new Set(drives.flatMap((d) => d.statements.flatMap((s) => s.setAside?.actorId ?? s.closedByStaff?.actorId ?? [])))];
       const nameOf = new Map(await Promise.all(people.map(async (id) => [id, await getDisplayName(deps.pool, id)] as const)));
-      const [canUpload, canSetAside] = [await mayUpload(request), await maySetAside(request)];
+      const [canUpload, canSetAside, canAddList, canCheck] = [await mayUpload(request), await maySetAside(request), await mayAddList(request), await mayCheck(request)];
 
       const response: StatementDrivesResponse = {
         drives: await Promise.all(
@@ -76,12 +80,36 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
                 at: s.setAside.at.toISOString(),
                 by: s.setAside.actorId === null ? null : (nameOf.get(s.setAside.actorId) ?? null),
               },
+              hand_reading: s.handReading && {
+                state: s.handReading.state,
+                due_at: s.handReading.answered ? null : (s.handReading.dueAt?.toISOString() ?? null),
+                answered: s.handReading.answered,
+                sent:
+                  s.handReading.sent && s.handReading.sent.waitsFor !== null
+                    ? {
+                        at: s.handReading.sent.at.toISOString(),
+                        by: s.handReading.sent.byName,
+                        // ⛔ Said here, it would be the count that the second person must make first (DL6).
+                        line_count: s.handReading.sent.waitsFor === 'not_proved' ? null : s.handReading.sent.lineCount,
+                        waits_for: s.handReading.sent.waitsFor,
+                      }
+                    : null,
+                send_back_reason: s.handReading.sendBackReason,
+              },
+              from_list: s.fromList && { from: s.fromList.coversFrom, to: s.fromList.coversTo },
+              closed_by_staff: s.closedByStaff && {
+                reason_code: reconciliation.TranscriptionCloseReasonCode.parse(s.closedByStaff.reasonCode),
+                at: s.closedByStaff.at.toISOString(),
+                by: s.closedByStaff.actorId === null ? null : (nameOf.get(s.closedByStaff.actorId) ?? null),
+              },
             })),
           })),
         ),
         truncated,
         can_upload: canUpload,
         can_set_aside: canSetAside,
+        can_add_list: canAddList,
+        can_check: canCheck,
       };
       emitAuthAudit(deps, request, 'admin_reconciliation.statements_read', { actorId, pariwarId, context: { row_count: drives.length } });
       return response;

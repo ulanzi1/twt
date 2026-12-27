@@ -256,6 +256,22 @@ a date and an amount, and holds the payment-number column to its heading.
 - **A locked file:** the drive's own passwords are tried, asked for once in a run. The key service or the database not answering, or no thread free, is not the file's fault: it raises
   an alarm and records no failure. A file that no longer opens is a `parse` failure like any other.
 
+### Addendum (Story 7.17, 2026-12-28) — lines from a list that staff added
+
+A file the system cannot prove is no longer skipped for ever. Staff add a list of its deposits, made by a program on an office computer
+([`2026-12-27-690`](../../.decision-log.md#decision-2026-12-27-690)), and the system checks it against the bank's own file (`checkListAgainstFile`).
+
+- **The check.** Every rule of the proof but the one about payment numbers must hold; then dates and amounts are the file's, and a list that differs is refused. A payment number must be printed on the payment's line, or
+  between the payment before it and the one after. ⛔ That "next to it" only confirms what a person's list says: `readStatementFile` never uses it (`2026-12-27-689`).
+- **Who accepts.** The system, when every check passes. A second person, who never sent a list for that file, when a number is in doubt, when staff entered the days, or when the file proves nothing
+  ([`2026-12-28-692`](../../.decision-log.md#decision-2026-12-28-692), Trustee-ratified). This is within the decision-support scope below: the matcher still confirms only an exact match of drive, number and amount.
+- **Two events on the pool stream.** `reconciliation.statement-transcribed`: a list was accepted and its lines are saved, under the ORIGINAL upload (`parser_version: 'list@1'`, ids in a namespace of their own).
+  `reconciliation.transcription-closed`: a reviewer closed the request without a list. Neither says anything about a member.
+- **The matcher** treats a transcribed upload as one whose rows are saved: never fetched, matched, and marked read once every verdict is written, with no deposits too. Until then it holds the drive.
+- **The days covered.** A statement read from a list counts as the one from after the close only if it reaches the drive's LAST day ([`2026-12-27-691`](../../.decision-log.md#decision-2026-12-27-691), DL7).
+  Its lines match all the same. The first day is shown to the trustee and blocks nothing. ⚠ A statement the system reads by itself has no such test yet (row `7-18`).
+- **Requests are answered one by one:** by their own file's list, by a reviewer, or by a later statement as before.
+
 ## Governance principles
 
 ### Decision-support scope: what is automated, and what is never auto-resolved
@@ -398,6 +414,7 @@ resilience port are ratified as shipped.
 
 | Date | Change | Author | Notes |
 |---|---|---|---|
+| 2026-12-28 | Addendum (Story 7.17) | BigDev (Solo Builder) | Lines from a list that staff added; the system's check; two events; the days covered. Decisions `2026-12-27-690`, `-691`, `2026-12-28-692`. |
 | 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | The matcher reads with the upload's own inputs; the second proof; locked files. Decision `2026-12-27-681`. |
 | 2026-12-26 | Addendum (Story 7.14) | BigDev (Solo Builder) | Failed and set-aside files; the drive in the saved line id; own drive first; saved rows never refetched; a reading must prove itself. `.decision-log.md` Decisions `2026-12-26-659`, `2026-12-26-663`. |
 | 2026-12-26 | Addendum (Story 7.12, review round 2) | BigDev (Solo Builder) | Unread statements hold a drive; upload takes the payment-decision lock; `empty` reads; `utrFromMember`; Day 15 while live; chunked inserts. `.decision-log.md` Decision `2026-12-26-652`, second dated line. |

@@ -4,7 +4,7 @@ baseline_commit: 1637c7a11
 
 # Story 7.17: Staff add a list made from a stored statement, and the system checks it against the bank's file `[SURFACE / CORRECTIVE]`
 
-Status: ready-for-dev
+Status: review
 
 **The row's key keeps its old name** ("staff read a stored statement and type in its deposits"). Since `2026-12-27-690` nobody types a statement in.
 
@@ -222,24 +222,24 @@ A version that waits is written under the same lock, after the same questions: t
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Before any code**
-  - [ ] 0.1 `git fetch`; diff `1637c7a11..origin/main` over "Files to change"; re-read what moved.
+- [x] **Task 0 - Before any code**
+  - [x] 0.1 `git fetch`; diff `1637c7a11..origin/main` over "Files to change"; re-read what moved.
   - [x] 0.2 The build decisions are agreed, all as proposed (`2026-12-27-691`, committed alone). It names `-652` DL4 (c) and `-667` item 2 as changed; `-667` item 1 stands.
   - [x] 0.3 The note is sent and ruled: PQ1 A, PQ2 A (`2026-12-28-692`).
-  - [ ] 0.4 Baseline: run the specs under "Tests that will feel this" and record the result, **before** the first change.
-  - [ ] 0.5 Check the Policy meaning sentence against the Niyamavali; record the result either way.
-- [ ] **Task 1 - The reader** (AC3's number, AC4, AC2's file ending): first the test that `readStatementFile` is unchanged on every fixture; then the text next to a payment, `checkListAgainstFile`, the pairing, the shared number function, the function that says which password opens a file. Then re-run it on BigDev's samples, counts only, HDFC's locked PDF with BigDev's password if they are there to type it.
-- [ ] **Task 2 - Table, events and domain** (AC1, AC5, AC6, AC8 to AC11)
-  - [ ] 2.1 Migration, schema, policy, the regression spec; two event schemas, the type list and map, `packages/events/src/registry.ts`.
-  - [ ] 2.2 `settlement-read.ts`: transcribed and closed facts, `stopsBeforeClose`, the days covered, `closed_by_staff`, `by_hand`, `stops_early`, the shared "is this request open?". Then all four readers: `readPoolSettlement`, `listOpenReconciliationCases`, `getReconciliationCaseDetail`, `listStatementDrives`.
-  - [ ] 2.3 New `reconciliation/statement-transcription-write.ts`: send, accept, send back, close. Not in `matcher-write.ts`: a test pins its two exports.
-  - [ ] 2.4 New `reconciliation/statement-transcription-read.ts`: the latest version, its lines, the numbers entered, `matches_a_member`, `amount_differs`.
-- [ ] **Task 3 - The matcher** (AC7): `listTranscribedStatementEventIds`, the Phase 2 branch, its header.
-- [ ] **Task 4 - The API** (AC1 to AC6, AC8, AC9): the storage port's new argument and its three adapters, contracts with lockstep tests, routes, handlers, audit types.
-- [ ] **Task 5 - The admin pages** (AC1 to AC5, AC8 to AC10): the file page with opening, paste or import, the answer by line, the second person's view; the list's new states; closing a request; the trustee's sentence; the review page's link. Copy in `bank-statements/i18n-en.ts`; BigDev approves the staff wording.
-- [ ] **Task 6 - End to end** (AC12), with every mutation run and recorded.
-- [ ] **Task 7 - Browser pass** on the real API: open a locked PDF, paste a list with a mistake, correct it, accept; once with a second person; keyboard only once; 375 px wide; 5,000 lines pasted.
-- [ ] **Task 8 - Records** (AC13), then **full checks**: `pnpm turbo run lint test typecheck`, the root gates, `ci:local` on :5433, before a PR.
+  - [x] 0.4 Baseline: run the specs under "Tests that will feel this" and record the result, **before** the first change.
+  - [x] 0.5 Check the Policy meaning sentence against the Niyamavali; record the result either way.
+- [x] **Task 1 - The reader** (AC3's number, AC4, AC2's file ending): first the test that `readStatementFile` is unchanged on every fixture; then the text next to a payment, `checkListAgainstFile`, the pairing, the shared number function, the function that says which password opens a file. Then re-run it on BigDev's samples, counts only, HDFC's locked PDF with BigDev's password if they are there to type it.
+- [x] **Task 2 - Table, events and domain** (AC1, AC5, AC6, AC8 to AC11)
+  - [x] 2.1 Migration, schema, policy, the regression spec; two event schemas, the type list and map, `packages/events/src/registry.ts`.
+  - [x] 2.2 `settlement-read.ts`: transcribed and closed facts, `stopsBeforeClose`, the days covered, `closed_by_staff`, `by_hand`, `stops_early`, the shared "is this request open?". Then all four readers: `readPoolSettlement`, `listOpenReconciliationCases`, `getReconciliationCaseDetail`, `listStatementDrives`.
+  - [x] 2.3 New `reconciliation/statement-transcription-write.ts`: send, accept, send back, close. Not in `matcher-write.ts`: a test pins its two exports.
+  - [x] 2.4 New `reconciliation/statement-transcription-read.ts`: the latest version, its lines, the numbers entered, `matches_a_member`, `amount_differs`.
+- [x] **Task 3 - The matcher** (AC7): `listTranscribedStatementEventIds`, the Phase 2 branch, its header.
+- [x] **Task 4 - The API** (AC1 to AC6, AC8, AC9): the storage port's new argument and its three adapters, contracts with lockstep tests, routes, handlers, audit types.
+- [x] **Task 5 - The admin pages** (AC1 to AC5, AC8 to AC10): the file page with opening, paste or import, the answer by line, the second person's view; the list's new states; closing a request; the trustee's sentence; the review page's link. Copy in `bank-statements/i18n-en.ts`; BigDev approves the staff wording.
+- [x] **Task 6 - End to end** (AC12), with every mutation run and recorded.
+- [x] **Task 7 - Browser pass** on the real API: open a locked PDF, paste a list with a mistake, correct it, accept; once with a second person; keyboard only once; 375 px wide; 5,000 lines pasted.
+- [x] **Task 8 - Records** (AC13), then **full checks**: `pnpm turbo run lint test typecheck`, the root gates, `ci:local` on :5433, before a PR.
 
 ## Dev Notes
 
@@ -339,15 +339,151 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 2026-12-28.
+
 ### Debug Log References
+
+**Baseline (Task 0.4)**, before the first change, on a throwaway PostgreSQL 16.16 (`twt-717-pg`, :5433): bank-parsers 246, contracts 41, admin 59, jobs 81, api 77, domain 224 of 225. The one failure is older than this story and has nothing to do with it: `seedPool` makes a pool's
+number from 3 hex digits of a random id, so two pools sometimes get the same one (`pools_pariwar_canonical_identifier_uq`). It passed on the run before. ⚠ This worktree's install was incomplete at first; `pnpm install --frozen-lockfile` mended it.
+
+**Task 0.5, the Policy meaning sentence.** Read against the Niyamavali, which is a draft and not final (BigDev, again on 2026-12-28): Parts 3, 4, 6 and 10. Nothing in it says when a bank statement counts, or that a payment may be marked missing because of one. Part 3 counts a skip by *"no live, unreversed
+confirmation"*, which this story does not change. No clause to amend.
+
+**Real samples (Task 1), counts only.** Lists were made from the same accounts' CSV or Excel files. Axis: 42 deposits, 35 with a number: no doubt. Canara: 63, 34 with a number: no doubt. ICICI: 133, 122 with a number: 9 doubts, none a false alarm: 5 are NEFT numbers that the trial's list had left out, 1 is a line that prints two numbers, 3 are deposits that share one number.
+Every number changed by a digit was seen (52 of 52); every number replaced by the next deposit's was seen (51 of 51; the 52nd line has no next one). ⚠ HDFC's locked PDF was not tried: its password is BigDev's to type. Indian Bank's fails the date rule, as F21 says.
+
+**Mutations: each was run, and each went red.** The matcher's transcribed branch removed; `readable` not widened; `stopsBeforeClose` ignored; the own-file answer removed (F2); latest request only (F3); `isGone` dropped; `notYetRead` without the name; the checker-is-sender test removed; the lock removed from the writers;
+not asked again under the lock; the link made before the audit line; no attachment; the scope transaction left open (opening, sending); the check skipped for a proved file; `number_left_out` removed; `number_left_out` naming its line; "the first that fits"; own numbers not first; the padded number kept at 16; a totals row taken as text; the lines sent before the count.
+⚠ Three survived at first and each showed something: two were missing tests, and one was a weakness in my own pairing (a neighbour's number could quietly stand for a deposit whose own line prints another), which was changed.
+
+**Browser pass (Task 7)**, headless Chromium on the real API and seeded drives, three signed-in people: 30 checks passed. One person (a locked PDF opened, its password shown and copied, a list with a mistake, corrected, accepted); two people on a damaged CSV, the second by keyboard only at 375 px; 5,000 lines pasted (read in 0.1 s, checked and saved in about 1.5 s); axe on three pages.
+⭐ It found a defect that every test had missed: opening a file sent JSON without a body, which the server refuses, so **nobody could have opened a file**. Fixed, and what each call puts on the wire is pinned. Also fixed: the line table could not be reached by keyboard on a narrow screen. Not shown: a real Google bucket, a screen reader, another browser.
+
+**Full checks.** `ci:local` on a fresh database at `b78e2c9d5`: 43 of 45 jobs passed. The two red ones, `test (unit)` and `integration-tests`, each had ONE failure in a file this story does not touch, and both passed when run again alone: a 5-second timeout in `platform-adapters/tests/identity-document-storage`, and port 4607 already in use in
+`public/.../in-memoriam-render.spec.ts`. Turbo stops there and hides the packages behind them, so those were run in full by hand: unit, all 39 tasks green with `--continue`; live database, api (two shards), jobs, channels, validity-service and public all green; domain, events, queue and niyamavali-engine had passed in the run itself. ⚠ So no SINGLE run was green from end to end. After that run only
+comments, documents and two new API tests changed (21 of 21 in their file).
 
 ### Completion Notes List
 
+- 2026-12-28: **built** (all tasks). What it does: a file the system cannot prove is opened by staff, a list of its deposits is added and checked by the system against the bank's own file, a second person looks only when the system is not sure, and the drive goes on to Verified. Proved over HTTP with the real reader, the real matcher in its own process and the real sweeps.
+- **How the check works** (`packages/bank-parsers/src/check-list.ts`): 7.19's proof without its rule about payment numbers gives the dates and amounts; the lines and the deposits of one day and amount are then paired off, first on numbers printed on the payment's own line, then on those next to it. `readStatementFile` answers exactly as before on 19 shapes, pinned before the first change.
+- **Differences from the text of the story, each on purpose:**
+  1. AC1 says that the list shows how many lines a sent list has. For a file that proves nothing it shows none: the second person must count the deposits BEFORE seeing the list's number (DL6), and the page beside it would have told them. The API holds the lines back too, not only the page.
+  2. An audit row keeps only a hash of its context, so "password shown: yes or no" and the statement's id stand in the row's `resource_locator`, where a person can read them.
+  3. A text that stands ON the next payment's line is that payment's, not "next to" this one.
+  4. A last day covered that is later than the day the file was added is refused, as a line with such a date is.
+  5. The waiting file on the drives list also carries the drive's days: the page needs them to leave out lines from other days.
+  6. `statement_transcriptions` has no separate check on `state`: the shape check already lists the three states, and the other could never fire.
+- **Shared test harness:** the journey of 7.19's end-to-end spec moved to `_journey.ts`. Its sweeps now see only their own Pariwar's cycles: spec files run side by side on one database, and another file's sweep closed or settled this one's drive in the middle of a test (seen once).
+- **The staff wording is approved** by BigDev (2026-12-28, in session, from its main sentences).
+- **Not done here, and whose it is:** Row 81 (f) gets its MET line at landing. The program that makes the list is row `7-26`. HDFC's locked sample waits for BigDev's password. The signed link was tested against a stand-in, not a real bucket.
 - 2026-12-27: created by `bmad-create-story 7-17`; ultimate context engine analysis completed, comprehensive developer guide created. No code; no test was run.
 - 2026-12-27: validated by `bmad-create-story validate 7.17`: 8 findings to fix, 9 smaller, 2 questions (A1, B1); BigDev, *"all"*. The code was read; only the CSV reader was run, on made-up bytes (F13).
 - 2026-12-27: validated again after `7-19` landed, and rewritten around `2026-12-27-690`. The code was read; three trial scripts ran on BigDev's real samples, counts only (F18 to F20). No repo code, no test suite.
 
 ### File List
+
+**New**
+
+- `apps/admin/src/modules/bank-statements/AddList.tsx`
+- `apps/admin/src/modules/bank-statements/CheckList.tsx`
+- `apps/admin/src/modules/bank-statements/CloseRequest.tsx`
+- `apps/admin/src/modules/bank-statements/OpenFile.tsx`
+- `apps/admin/src/modules/bank-statements/StatementFile.tsx`
+- `apps/admin/src/modules/bank-statements/list-reader.ts`
+- `apps/admin/src/modules/bank-statements/words.ts`
+- `apps/admin/src/modules/bank-statements/write-state.tsx`
+- `apps/admin/src/routes/StatementFileRoute.tsx`
+- `apps/admin/tests/statement-file.test.tsx`
+- `apps/admin/tests/statement-list-reader.test.ts`
+- `apps/api/src/modules/reconciliation/statement-list.policy.ts`
+- `apps/api/src/modules/reconciliation/statement-lists.handlers.ts`
+- `apps/api/tests/integration/reconciliation/_journey.ts`
+- `apps/api/tests/integration/reconciliation/_office.ts`
+- `apps/api/tests/integration/reconciliation/statement-lists-days-and-requests.spec.ts`
+- `apps/api/tests/integration/reconciliation/statement-lists-end-to-end.spec.ts`
+- `apps/api/tests/integration/reconciliation/statement-lists.spec.ts`
+- `docs/runbooks/staff-bank-statement-list.md`
+- `packages/bank-parsers/src/check-list.ts`
+- `packages/bank-parsers/src/opening-password.ts`
+- `packages/bank-parsers/tests/check-list.test.ts`
+- `packages/bank-parsers/tests/unchanged.test.ts`
+- `packages/contracts/src/reconciliation/statement-transcription.ts`
+- `packages/domain/migrations/0262_statement-transcriptions.sql`
+- `packages/domain/src/policies/statement-transcriptions-rls.ts`
+- `packages/domain/src/reconciliation/statement-transcription-read.ts`
+- `packages/domain/src/reconciliation/statement-transcription-write.ts`
+- `packages/domain/src/schema/statement_transcriptions.ts`
+- `packages/domain/tests/integration/reconciliation/statement-transcription.spec.ts`
+- `packages/domain/tests/integration/rls/statement-transcriptions-policy-regression.spec.ts`
+- `packages/platform-adapters/tests/bank-statement-storage/signed-download.test.ts`
+
+**Changed**
+
+- `_bmad-output/implementation-artifacts/7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `apps/admin/src/api/client.ts`
+- `apps/admin/src/api/hooks.ts`
+- `apps/admin/src/modules/bank-statements/StatementDrivesList.tsx`
+- `apps/admin/src/modules/bank-statements/errors.ts`
+- `apps/admin/src/modules/bank-statements/i18n-en.ts`
+- `apps/admin/src/modules/bank-statements/index.ts`
+- `apps/admin/src/router.tsx`
+- `apps/admin/src/routes/BankStatementsRoute.tsx`
+- `apps/admin/src/routes/ReconciliationReviewRoute.tsx`
+- `apps/admin/tests/bank-statement-client.test.ts`
+- `apps/admin/tests/bank-statements.test.tsx`
+- `apps/admin/tests/reconciliation-statement-warnings.test.tsx`
+- `apps/api/src/audit/audit-sink.ts`
+- `apps/api/src/modules/reconciliation-review/handlers.ts`
+- `apps/api/src/modules/reconciliation/routes.ts`
+- `apps/api/src/modules/reconciliation/statement-drives.handlers.ts`
+- `apps/api/tests/integration/reconciliation/statement-end-to-end.spec.ts`
+- `apps/api/tests/unit/back-prove-input-writers-fence.test.ts`
+- `apps/jobs/src/matcher/matcher-worker.ts`
+- `apps/jobs/tests/reconciliation-match.test.ts`
+- `docs/adr/ADR-0034-object-storage-tier-policy.md`
+- `docs/adr/ADR-0035-reconciliation-matcher-mechanism.md`
+- `docs/launch-gate-inventory/inventory-roster.md`
+- `docs/runbooks/README.md`
+- `docs/runbooks/helpline-bank-statement-files.md`
+- `docs/runbooks/personal-data-breach-response.md`
+- `packages/bank-parsers/README.md`
+- `packages/bank-parsers/src/cells.ts`
+- `packages/bank-parsers/src/index.ts`
+- `packages/bank-parsers/src/kind.ts`
+- `packages/bank-parsers/src/payment-number.ts`
+- `packages/bank-parsers/src/pdf-rows.ts`
+- `packages/bank-parsers/src/pdf-without-headings.ts`
+- `packages/bank-parsers/src/prove.ts`
+- `packages/bank-parsers/src/read-file.ts`
+- `packages/bank-parsers/tests/work.test.ts`
+- `packages/contracts/src/reconciliation/index.ts`
+- `packages/contracts/src/reconciliation/reconciliation-review.ts`
+- `packages/contracts/src/reconciliation/statement-drives.ts`
+- `packages/contracts/src/reconciliation/statement-storage.ts`
+- `packages/contracts/tests/reconciliation.test.ts`
+- `packages/domain/migrations/meta/_journal.json`
+- `packages/domain/src/ids/index.ts`
+- `packages/domain/src/policies/index.ts`
+- `packages/domain/src/reconciliation/entries.ts`
+- `packages/domain/src/reconciliation/events.ts`
+- `packages/domain/src/reconciliation/index.ts`
+- `packages/domain/src/reconciliation/matcher-reads.ts`
+- `packages/domain/src/reconciliation/reconciliation-review-read.ts`
+- `packages/domain/src/reconciliation/settlement-read.ts`
+- `packages/domain/src/reconciliation/statement-drives-read.ts`
+- `packages/domain/src/reconciliation/statement-passwords.ts`
+- `packages/domain/src/reconciliation/statement-read-write.ts`
+- `packages/domain/src/schema/index.ts`
+- `packages/domain/tests/integration/reconciliation/statement-drives-read.spec.ts`
+- `packages/domain/tests/reconciliation/payment-resolution.test.ts`
+- `packages/events/src/registry.ts`
+- `packages/logger/src/censor-keys.ts`
+- `packages/platform-adapters/src/bank-statement-storage/gcs.ts`
+- `packages/platform-adapters/src/bank-statement-storage/in-memory.ts`
+- `packages/platform-adapters/src/bank-statement-storage/local-fs.ts`
 
 ### Change Log
 
@@ -364,3 +500,4 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 | 2026-12-28 | 2.2 | Simpler (BigDev, `2026-12-27-691`, dated line): staff see a locked file's password from the start; PQ3 is gone; the family is told in counsel's Claim Terms before go-live. No new row |
 | 2026-12-28 | 2.3 | The Panel note is sent; PQ1 and PQ2 not ruled. Nothing else changed |
 | 2026-12-28 | 2.4 | The Panel ruled PQ1 A and PQ2 A (`2026-12-28-692`). No acceptance criterion changed: both were written this way. Every task may be built |
+| 2026-12-28 | 3.0 | Built: all tasks, `ready-for-dev` -> `in-progress` -> `review`. Six differences from the text, listed in the Completion Notes. Migration 0262. Full checks: every package green, though not in one single run (Debug Log) |

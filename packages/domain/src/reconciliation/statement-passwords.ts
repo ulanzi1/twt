@@ -2,7 +2,9 @@
 //
 // ⭐ The one place that writes, reads and deletes them. Three rules:
 //   · of THIS drive only: every function names the Pariwar and the drive;
-//   · a password leaves here only as the answer to "open this locked file" — ⛔ on the wire, in an event, an audit line, a log or an error;
+//   · a password leaves here only as the answer to "open this locked file" — ⛔ on the wire, in an event, an audit line, a log or an error.
+//     ONE exception (Story 7.17; `2026-12-27-691`, dated line): the one that opens a file is shown to the member of staff who downloads that file
+//     (`apps/api`, `statement-lists.handlers.ts`), after an audit line that says so. ⛔ Never the drive's others;
 //   · it goes with the drive: `alert/settle.ts` deletes it in the transaction that settles the drive, else the daily job after 180 days.
 //
 // ⚠ Each decryption writes a key-audit line in the API; ⛔ not yet in `apps/jobs`, whose key service has no audit hook (deferred-work.md). Ask for

@@ -251,6 +251,29 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     expect(JSON.stringify(audits(id))).not.toMatch(/\d{11}/);
   });
 
+  it('AC3 — a line, or the last day, later than the day the file was added; days that do not hold the lines', async () => {
+    const open = await j.openDrive(); // frozen ten days ago: its last day to pay is still to come
+    expect(await j.family(open, pdfFile(list, BELOW))).toEqual({ status: 200, said: 'fallback' });
+    const [row] = await j.rowsOf<{ id: string }>(`SELECT event_id AS id FROM events_log WHERE stream_id = $1 AND event_type = 'reconciliation.statement-uploaded'`, open.poolId);
+    const who = await officeWorker(app, webauthn, open.pariwarId, 'helpline_operator', 'Asha');
+    const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+    const line = right()[0]!;
+    expect(said(await who.send(row!.id, { lines: [{ ...line, date: tomorrow }] }))).toBe('422 list_date_after_file');
+    expect(said(await who.send(row!.id, { lines: right(), covers: { from: today, to: tomorrow } }))).toBe('422 list_days_after_file');
+    expect(said(await who.send(row!.id, { lines: right(), covers: { from: list[0]!.date, to: list[0]!.date } }))).toBe('422 list_days_too_short');
+    expect(await versions(row!.id)).toEqual([]);
+  });
+
+  it('⛔ AC2, AC4 — the key service is down: the file still downloads, with no password; a list is not judged by a file nobody could open, and nothing is saved', async () => {
+    const id = await unread(pdf(pdfPages(list, BELOW), { lock: { user: 'KEYS 4', owner: 'o' } }), 'KEYS 4');
+    const down = vi.spyOn(app.deps.encryption.kms, 'decryptDek').mockRejectedValue(new Error('the key service is down'));
+    expect((await helpline.open(id)).json()).toMatchObject({ locked: true, password: null });
+    expect(said(await helpline.send(id, { lines: right() }))).toBe('503 list_check_unavailable');
+    down.mockRestore();
+    expect(await versions(id)).toEqual([]);
+    expect(said(await helpline.send(id, { lines: right() }))).toBe('200 accepted');
+  });
+
   it('⭐ AC4 — one list each, and nothing saved: left out, added, one paisa, one digit, a neighbour’s number; the right list goes through', async () => {
     const id = await unread();
     const [a, b] = right() as [ReturnType<typeof right>[number], ReturnType<typeof right>[number]];
@@ -398,6 +421,6 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     );
     expect(rows.length).toBeGreaterThan(30);
     const all = [text, JSON.stringify(app.auditSink.events), ...rows.map((r) => r.x)];
-    for (const secret of ['FIRST 1', 'OTHER 2', 'EXCEL 3', '712345678901', '712345678902', '712345678903', '712345678909']) expect([secret, all.some((s) => s.includes(secret))]).toEqual([secret, false]);
+    for (const secret of ['FIRST 1', 'OTHER 2', 'EXCEL 3', 'KEYS 4', '712345678901', '712345678902', '712345678903', '712345678909']) expect([secret, all.some((s) => s.includes(secret))]).toEqual([secret, false]);
   });
 });

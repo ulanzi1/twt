@@ -26,6 +26,7 @@ For the helpline. Story 7.19 (DL9). The family's app says *"If you have only a p
    - ⛔ **Only the official Trust address.** Never your own phone, e-mail or WhatsApp. ⚠ **No such address exists yet** (roster Row 81 (h)): until it does, staff cannot receive a family's file.
    - **Delete your copy** once the page shows the statement, and empty it from any downloads folder (`2026-12-27-686`).
    - A **locked** file opens for staff only when this drive already has its password, from an earlier file the family sent in the app. If the page says the file is locked, the family sends it in the app, or asks the branch for a file without a password. ⛔ Never ask for the password.
+   - **The page says that the file waits for staff:** open it from there and add a list of its deposits, as `staff-bank-statement-list.md` says. That page also says how a locked file is handled.
 7. ⛔ **Do not type payments from paper.** Staff do not enter a paper statement by hand (`2026-12-27-678`, `-681` DL9).
 
 ### What to say
@@ -48,7 +49,7 @@ For the helpline. Story 7.19 (DL9). The family's app says *"If you have only a p
 On **Bank statements**, under the drive:
 
 - *Waiting to be read*, then *Read*: done.
-- *Waiting for staff to read it by hand*: the file arrived, and the system was not sure of its reading. The family has nothing to do.
+- *Waiting for staff*: the file arrived, and the system was not sure of its reading. The family has nothing to do; staff add a list (`staff-bank-statement-list.md`). An Excel or CSV file from the bank is quicker, if the family can get one.
 - *Cannot be read*: ask the family for a fresh copy.
 - A drive that has closed still needs **one statement added after it closed**. The page says so.
 

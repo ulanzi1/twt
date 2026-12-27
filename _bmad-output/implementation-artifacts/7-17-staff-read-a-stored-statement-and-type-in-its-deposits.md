@@ -1,339 +1,338 @@
 ---
-baseline_commit: d2744a477
+baseline_commit: 1637c7a11
 ---
 
-# Story 7.17: Staff read a stored statement and type in its deposits `[SURFACE / CORRECTIVE]`
+# Story 7.17: Staff add a list made from a stored statement, and the system checks it against the bank's file `[SURFACE / CORRECTIVE]`
 
 Status: ready-for-dev
 
-⛔ **DO NOT START: row `7-19` is built first** (BigDev, `2026-12-27-678`). After it lands, validate this story again: `7-19` changes the bank list, the accepted files, the request and the reader.
+**The row's key keeps its old name** ("staff read a stored statement and type in its deposits"). Since `2026-12-27-690` nobody types a statement in.
 
-**Two answers are needed before code (Task 0):** the Panel's, on who types and who checks (PQ1), and BigDev's, on DL1 to DL12. Tasks 1 to 3 do not depend on PQ1;
-Tasks 4 to 6 do.
+**Two answers are needed before code (Task 0):** the Panel's, on PQ1 to PQ3, and BigDev's, on the build decisions still marked PROPOSED. Tasks 1 to 3 depend on no Panel answer; Tasks 4 to 7 do.
 
 <!--
-v1.0 (2026-12-27) - CREATED by bmad-create-story 7-17 at 488072619 (origin/main then; v1.3 is rebased onto d2744a477, 6.39c landed), worktree .claude/worktrees/7-17-staff-read-statement,
-branch story/7-17-staff-read-a-stored-statement-and-type-in-its-deposits. Upstream is origin/main: push the first time with an explicit refspec.
+v2.0 (2026-12-27) - VALIDATED again after 7-19 landed, and rewritten around `2026-12-27-690`. Worktree .claude/worktrees/7-17-staff-read-statement, moved forward to 1637c7a11 (origin/main).
+Branch story/7-17-staff-read-a-stored-statement-and-type-in-its-deposits. Its upstream is origin/main: push with an explicit refspec.
 
-NUMBERS, taken 2026-12-27 over main and the open story branches. Re-take each one immediately before writing it:
-  decision id: -676 TAKEN by this story (the owners of two stops); -677 and -678 TAKEN too; next free -679 (11b.24 holds up to -675) | roster row: no new row (Row 81 (f) gets dated lines)
-  migration: next free 0261 (0257 to 0260 are on main) | ledger letter: 27g to 27i, 27k, 27m and 27o taken here (27j is 6.39c's, 27l and 27n are 6.16a's; 11b.24 also holds a 27k: the later lander relabels) (11b.24 holds up to 27f)
-  permission key: NONE under DL2 as suggested | feature flag: NONE | ADR: NONE new (ADR-0034 and ADR-0035 get addenda)
-Code pointers were read at 488072619 and will drift: re-read the FUNCTION they name. 6.39c, landed since, touches none of the reconciliation code.
-Every fact below was found by READING code, except F13, which was run.
+NUMBERS, seen 2026-12-27. Re-take each one immediately before writing it:
+  decision id: -690 TAKEN by this story; next free -691 | migration: next free 0262 | ledger letter: 27bh taken here
+  roster row: no new row (Row 81 (f) gets dated lines) | permission key: NONE under PQ1 A or B | feature flag: NONE | ADR: NONE new (0034 and 0035 get addenda)
+Code pointers were read at 1637c7a11 and will drift: re-read the FUNCTION they name.
+"Measured" = a trial script on BigDev's real samples, counts only. No repo code was written.
 -->
 
 ## Story
 
 As a **member of the Trust's staff**,
-I want to open a bank statement the system could not read and type in its deposits,
-so that a family whose bank file the system cannot prove is not left with a drive that can never be "Verified".
+I want to add a list of deposits that a program made from a family's statement, and have the system check it against the bank's own file,
+so that a family whose file the system cannot read by itself is not left with a drive that can never be "Verified", and nobody types a statement in by hand.
 
 ## Why this story exists
 
 - The family is told: *"someone from our team will read it for you within a day or two."* Only the request was built. Nobody can open the file.
-- ADR-0033's ratification and `2026-12-26-666` both rest on staff reading what the system cannot.
+- `2026-12-26-666` (Trustee-ratified): a file counts only when its own arithmetic proves the reading; *"If not, staff read it."*
+- Since `7-19`, the PDFs of Axis, Canara, HDFC, ICICI and Indian Bank come to staff (`2026-12-27-689`). A drive may hold thousands of deposits (the pilot is 1,000 to 5,000 members), so typing is no answer.
 - Roster **Row 81 (f)** needs it before the first real drive.
-- Row `7-19` will make the system read most files itself. What comes here is a real bank file it cannot prove, for example one with a damaged line. **Photos, and PDFs that are only pictures, are refused at the upload and never come here** (`2026-12-27-678`).
 
-**Done when:** on real code, a closed drive whose only statement from after the close is a bank file whose balance does not add up goes from Closed to Verified: one person types, a different person
-checks, the matcher confirms, the drive settles.
+**The flow (`2026-12-27-690`):** the system could not prove a file → staff download it → a program **on an office computer** makes a list (date, payment number, amount) → staff upload the list → the system checks it
+against the bank's file → it is matched. A second person looks only when the system cannot be sure (if the Panel agrees, PQ2). A file the system proves by itself never comes here.
 
-## What create-story found (this shapes the story)
+**Done when:** on real code, a closed drive whose only statement from after the close is a **locked PDF with its payment numbers off their lines** goes from Closed to Verified: one person opens it and adds a list, the system's check
+passes, the matcher confirms, the drive settles. And a file whose balance does not add up does the same with a second person.
 
-| # | Fact at `488072619` | Where |
+## What the validation found (this shapes the story)
+
+| # | Fact at `1637c7a11` | Where |
 |---|---|---|
-| F1 | The matcher skips every upload with `parsed: false`, for ever. Rows typed for such a file would be matched, but the file would **never be marked read**, so it could never count as the late statement | `matcher-worker.ts`, Phase 2, first `continue` |
-| F2 | **A request can never be answered by its own file.** The upload is written first, the request just after it, and only a statement with a LATER place on the stream answers. Reading the very file that was asked about would leave the row and the warning up | `handlers.ts` `raiseFallbackTask`; `settlement-read.ts` `isTranscriptionAnswered` |
-| F3 | The review list keeps only the **latest** request per drive. Safe today, because a later statement answers all earlier ones. Once files are answered one by one, an older open request would vanish behind a finished newer one | `reconciliation-review-read.ts`, `transcriptionCases` |
-| F4 | A file waiting for a person does not hold its drive (`readable: false`). Once its lines are saved it must hold it, until every verdict is written. Otherwise the drive can settle in between | `settlement-read.ts` `isUnread` |
-| F5 | The bank code is a closed list of five in the request, the upload event and the request event. A bank outside it cannot be named at all | `BankCodeSchema`; `events.ts` |
-| F6 | An `unknown_bank` request is stored with bank `null`, and `null` is answered by **any** later statement (`-667`, engineering line). Harmless while unreachable. Adding "another bank" makes it common, and an SBI file would then clear the warning about an HDFC file | `handlers.ts`; `reconciliation-review-read.ts` `awaitingTranscription` |
-| F7 | "Uploaded after the close" says nothing about the days the file covers. A file sent on Day 17 may stop at Day 10. It would count as the late statement, and members who paid on Days 11 to 15 would be offered for rejection | `poolsWithLateStatementRead` |
+| F1 | The matcher skips every upload with `parsed: false`, for ever. Rows saved for such a file would be matched, but the file would **never be marked read**, so it could never count as the late statement | `matcher-worker.ts`, Phase 2, first `continue` |
+| F2 | **A request can never be answered by its own file.** The request is written just after its upload, and only a statement with a LATER place on the stream answers | `handlers.ts` `raiseFallbackTask`; `settlement-read.ts` `isTranscriptionAnswered` |
+| F3 | The review list keeps only the **latest** request per drive. Once files are answered one by one, an older open request would vanish behind a finished newer one | `reconciliation-review-read.ts`, `transcriptionCases` |
+| F4 | A file waiting for a person does not hold its drive (`readable: false`). Once its lines are saved it must, until every verdict is written | `settlement-read.ts` `isUnread` |
+| F5 | The bank is the name recorded on the claim. A claim with no account stores `unknown` on the upload and `null` on the request; any later statement that has been read answers a `null` request | `family-banks-read.ts` `NO_BANK_RECORDED`; `raiseFallbackTask` |
+| F6 | 7.19 added a rule: a request whose bank name was corrected on the claim since is answered by any later read statement, if the claim has ONE bank (`isGone`) | `getReconciliationCaseDetail` |
+| F7 | "Uploaded after the close" says nothing about the days the file covers. A file sent on Day 17 may stop at Day 10 | `poolsWithLateStatementRead` |
 | F8 | The Bank statements page shows the row count from the **upload**, which is 0 for these files | `statement-drives-read.ts` `rowsRead` |
-| F9 | Staff can add only a CSV, and are told "this drive still needs a statement" when it cannot be read. A PDF handed to staff has no way in | `StatementDrivesList.tsx` `isCsv`, `t.add.fallback` |
-| F10 | The file's type is not stored where the API can read it (the storage port returns bytes only). The local-disk adapter's signed link is a `file://` address no browser opens | `statement-storage.ts`; `local-fs.ts` |
-| F11 | The matcher never confirms anyone on a line without a usable number. The number members type is 12 digits, or 22 letters and digits. **NEFT numbers have 16**: 26 of 28 in the real samples; a member cannot enter one until row `7-24` (`2026-12-27-677`) | `CONTRIBUTION_UTR_REGEX`; `matcher.ts` |
-| F12 | Raw files are deleted after 180 days (ADR-0034). The safety scan is a stand-in that passes every file | `deps.ts` `createNoOpStatementScanner` |
-| F13 | **A file's stored type is whatever the uploader's browser said**, never checked, and the signed link serves the file with it. A web page sent as a "statement" would open as a web page. An old Excel file or a HEIC photo can arrive labelled as CSV (`BANK_STATEMENT_CSV_MIME_TYPES` holds `vnd.ms-excel`, `octet-stream`, `text/plain`), and the CSV reader accepts nearly anything: made-up Excel-like bytes gave 245 rows, HEIC-like bytes 239 (run 2026-12-27) | `handlers.ts` step 4; `gcs.ts` `signedReadUrl`; `normalize.ts` |
-| F14 | Of two lines with the same number in one drive, the matcher takes the one with the LOWER id. So a line typed with a wrong AMOUNT can go on winning over the right line of a file added later | `matcher.ts` `matchPool`, `matches.find` |
-| F15 | The review list reads a mismatch's amounts as 4-byte integers (`::int`). One above 2,147,483,647 paise makes the whole list fail | `reconciliation-review-read.ts`, `depositedAmountPaise` |
+| F9 | **A locked file is stored still locked**, with its password kept encrypted for the drive (`statement_file_passwords`). Only the server can open it | 7.19; `statement-passwords.ts` |
+| F10 | The local-disk adapter's signed link is a `file://` address no browser opens. The stored type now comes from the file's bytes (7.19), and the link serves it: text and PDF open in the browser instead of downloading | `local-fs.ts`; `handlers.ts` `STORED_TYPE` |
+| F11 | The matcher needs a line whose number equals the member's, letter for letter. A member can enter 12 digits, or 22 letters and digits; 16 (NEFT) only from row `7-24` | `CONTRIBUTION_UTR_REGEX`; `matcher.ts` |
+| F12 | Raw files go after 180 days (ADR-0034). The safety scan passes every file (row `7-23`) | `createNoOpStatementScanner` |
+| F13 | **HDFC pads a 12-digit number to 16 digits (`0000...`).** Copied as printed, it never equals the member's number. The reader saves the last 12 | `payment-number.ts` `usable` |
+| F14 | Of two lines with the same number in one drive, the matcher takes the one with the LOWER id | `matcher.ts` `matchPool` |
+| F15 | The review list reads a mismatch's amounts as 4-byte integers (`::int`): one above 2,147,483,647 paise makes the whole list fail | `reconciliation-review-read.ts` |
+| F16 | ⛔ **No database connection may be held while a file is fetched or read** (`2026-12-27-686` item 2). The admin routes hold one from the scope hook on; 7.19's staff upload ends it first (`closeScopeTx`) | `routes.ts`, the staff upload |
+| F17 | The reader works on two files at a time per process, shared with the families' uploads. When none comes free it throws `StatementReaderBusyError` | `open-file.ts` |
+| F18 | **Measured:** in the Axis, Canara and ICICI PDFs, with the payment numbers left aside, every rule of 7.19's proof held. All 743 lines they share with the same accounts' CSV or Excel file had the same date, amount and balance | Trial script |
+| F19 | **Measured:** of 199 deposits with a number, it stood on the payment's line for 51, next to it for 147, and was not found there for 1 | Trial script |
+| F20 | **Measured:** the lines next to a deposit often hold another number too (Axis 11 of 45 deposits, Canara 30 of 67, ICICI 85 of 133), often a withdrawal's. So "next to it" alone does not catch a number taken from the neighbour, and "a number was left out" cannot be asked of every number | Trial script |
+| F21 | Not measured: HDFC's PDF (locked). Indian Bank's sample fails the date rule, as its Excel does | - |
 
-## The Panel question - NOT ANSWERED
+## The Panel questions - NOT ANSWERED
 
-**PQ1 - who opens and types, and who checks?** Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-17-who-reads-a-bank-statement.md`
-(WRITTEN, not sent). It is the Panel's: it decides who sees a family's whole statement, and `-666` names it as not covered.
-Suggested: **A** - the helpline types; the finance officer or the Pariwar Admin checks. In every option two different people act.
+Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-17-who-reads-a-bank-statement.md` (WRITTEN, not sent).
 
-⛔ Do not mount a route or show a button that depends on PQ1 before it is ruled. Keep the two permission keys in two named constants, so a different ruling changes two
-lines. Under C, or any role that holds neither key today, a grant is needed: stop and re-plan Task 4.
+| | Question | We suggest | Until it is ruled |
+|---|---|---|---|
+| **PQ1** | Who opens the file and adds the list, and who checks when a check is needed? | A: the helpline adds; the finance officer or the Pariwar Admin checks | ⛔ No route is mounted, no button shown |
+| **PQ2** | When every check of the system passes, is a second person still needed? | A: no | A second person always accepts |
+| **PQ3** | May staff see the password the family gave, and is the family told? | B: yes, and the family is told on the password screen | ⛔ The password is not returned. The page says the file is locked |
 
-## Build decisions - PROPOSED to BigDev (none answered)
+Keep the two permission keys in two named constants, and PQ2 in one (`ACCEPT_WITHOUT_SECOND_PERSON`), so that a ruling changes a line. Under PQ1 C a grant is needed: stop and re-plan Task 4.
+
+## Build decisions
+
+**Answered by BigDev** (`2026-12-27-690`): only for a file the system could not prove; a list, no typing form; staff download the file; the program runs on an office computer; the system checks the list; 5,000 lines.
+**Answered earlier** (`2026-12-27-676`, second dated line): A1 (the first day covered is shown to the trustee and blocks nothing) and B1 (a file that shows no days: the dates of its first and last line).
+
+**PROPOSED, not answered:**
 
 | DL | Proposal | Why, and the cost |
 |---|---|---|
-| **DL1** Where | A page of its own for one file, opened from the Bank statements list: the file on one side, the lines on the other. The list shows each waiting file with who has it and when it is due | Typing needs the file in view. Cost: one more page |
-| **DL2** Two people | The checker can never be someone who typed ANY version of that file's lines. Held by the writer, and by the database for the same version | Roles alone do not do it: the Super Admin holds both keys. Cost: a Pariwar with one staff member cannot finish a file |
-| **DL3** Which files | Only a file waiting to be read by hand (status `needs_transcription`), and only while it waits. Not a "failed" file: that is set aside and added again | Nobody can browse statements already dealt with. Cost: to look at a finished file later, a new decision is needed |
-| **DL4** Opening | The opening is written to the audit log FIRST; then a link that works for 5 minutes. The link says what the file is from its own bytes, and anything but a PDF can only be downloaded. A PDF shows on the page; a CSV shows as a plain table; anything else (Excel, HEIC) downloads | ADR-0034's signed link. Cost: a downloaded Excel stays on that person's computer; the page asks them to delete it |
-| **DL5** What is typed | Deposits only, and only those dated inside the drive's days: date, amount, payment number (or "no payment number is shown"). No names. At most 300 lines | The family's other money is not copied. Cost: withdrawals are not typed, so the running balance cannot prove the typing as it proves a file (`-663`). A file with more than 300 deposits must wait for `7-19` |
-| **DL6** The check | The checker opens the file, counts the deposits **dated inside the drive's days** (the page prints the two dates) and enters the count BEFORE the typed lines are shown. The page compares it at once; the server asks again at the end. Then they compare line by line. The checker, never the typist, is shown which numbers match no number a member entered, and where a number matches but the amount is not the drive's: read those again. They accept, or send it back with a fixed reason. They cannot edit | The count catches a missed line. A wrong digit is the worst error: that member would look as if they had not paid. Cost: about as much reading as typing it twice, but less typing. A wrong digit both people miss still gets through |
-| **DL7** The days covered | The typist enters the first and the last day the statement covers; the checker confirms both. **If the file does not show them: the date of its first and of its last line** (BigDev, B1). A hand-read file counts as the statement from after the close only if it reaches the drive's LAST day. The FIRST day blocks nothing: it is shown to staff and to the trustee (BigDev, A1) | Closes F7 for these files. Cost of B1: strict, so some families are asked for another page. Cost of A1: a last page covering Days 12 to 16 still counts, and a member who paid on Day 3 can still be listed; the trustee is told, not stopped, until row `7-18` makes the rule. Cost: stricter than for a file the system reads, which has the same hole. Not fixed here: row `7-18` takes it (`2026-12-27-676`) |
-| **DL8** Drafts | None. The page warns before it is closed. Lines that were sent back come back filled in | Simple; an admin session lasts 12 hours without use. Cost: a crash loses what was typed |
-| **DL9** Closing a request | A reviewer (`reconciliation.review`) can close a request without typing, with a fixed reason. **"The same file has been read since"**: they pick which statement; the warning goes (`7.14-CR-W2`). **"It is not a bank statement"**: the warning goes, because it hides no deposit. **"It cannot be read", "the stored file is missing"**: whoever decides a member's payment is still warned, in the set-aside words. No undo | The first is what BigDev moved here. The others would otherwise leave the request open for good. Cost: in the first two cases one person's judgement removes a warning; who and why is kept |
-| ~~**DL10** Any file, any bank, from staff~~ | **WITHDRAWN**, no answer needed: `2026-12-27-678` gives the accepted files to row `7-19`, for the family and for staff | - |
-| **DL11** Locked files | Staff do not ask for the password. They ask the family for an unlocked copy, or close the request as "it cannot be read" | Asking for a bank password by phone teaches families to trust a scam. Cost: SBI's and HDFC's locked files wait for `7-19`, which asks in the app |
-| **DL12** Where lines are kept | One new table, `statement_transcriptions`: one row per version sent for checking. Accepted lines are also saved as ordinary statement lines. ⛔ In an event or an audit line: any line | The log is permanent. Cost: a migration. The typed versions are kept, like the statement lines themselves (ADR-0034, ledger records) |
+| **DL1** Where | A page of its own for one file, opened from the Bank statements list | Cost: one more page |
+| **DL2** A second person, when one is needed | Can never be someone who sent ANY version of that file's list. Held by the writer, and by the database for the same version | The Super Admin holds both keys. Cost: a Pariwar with one staff member cannot finish such a file |
+| **DL3** Which files | Only a file with status `needs_transcription`, while it waits | Nobody can browse statements already dealt with. Cost: to look at a finished file later, a new decision is needed |
+| **DL5** What the list holds | Every deposit dated inside the drive's days, and nothing else: date, amount, number or none. Other columns are dropped in the browser and never sent | The family's other money is not copied. Cost: none seen |
+| **DL6** The second person's check | A doubt about a number: they see the marked lines first. A file whose balance proves nothing: they open the file, count the deposits in the drive's days and enter the count BEFORE the lines are shown, then compare every line. They accept or send back with a fixed reason; they cannot edit | Cost: for a long file with a damaged balance this is real work. Asking for Excel or CSV is quicker |
+| **DL7** The days covered | Filled in by the system from the file's first and last line when it proved the file. If the file prints other days, staff may enter those, and then a second person must accept. The statement counts as the one from after the close only if it reaches the drive's LAST day | Closes F7 for these files. Cost: strict: a file with no payment on the last day needs the printed days and a second person |
+| **DL9** Closing a request | A reviewer (`reconciliation.review`) closes a request without a list, with a fixed reason. **"The same file has been read since"** (they pick which) and **"It is not a bank statement"**: the warning goes. **"It cannot be read"** and **"The stored file is missing"**: whoever decides a member's payment is still warned. No undo | `7.14-CR-W2`. Cost: in the first two, one person's judgement removes a warning; who and why is kept |
+| **DL12** Where lists are kept | One new table, `statement_transcriptions`, one row per version sent. Accepted lines are also saved as ordinary statement lines. ⛔ A line in an event or an audit line | The log is permanent. Cost: a migration |
 
-**Already answered by BigDev, 2026-12-27** (*"all"*; `2026-12-27-676`, second dated line): **A1** and **B1**, both in DL7. DL7 as a whole, and every other DL, is still proposed.
+DL4, DL8, DL10 and DL11 of v1.5 are gone: `-690` answers them, or 7.19 built them.
 
-**Gate (template section 0) for DL1 to DL12: the author's.** New wording for a family, or letting one person both type and check, would be the Panel's: stop.
+**Gate (template section 0): the author's.** Any other new sentence for a family is the Panel's: stop.
 
 ## Policy meaning (AI-10-1)
 
-DL7 adds a condition to "a statement from after the close has been read". It is a test the drive must pass, not a member. In the member's words: *"If staff read your
-family's bank statement by hand, two people must agree on it, and nobody marks your payment as missing because of a statement that stopped before the last day to pay."*
-It does not promise that the statement reaches back to the first day: that is shown to the trustee and tested by nothing until row `7-18`.
-**Not checked against the Niyamavali for this story** (Task 0.5).
+DL7 adds a condition to "a statement from after the close has been read". It is a test the drive must pass, not a member. In the member's words: *"If the family's bank statement could not be read by the system, a list made from it is checked against the
+bank's own file before it is used, and nobody marks my payment as missing because of a statement that stopped before the last day to pay."*
+It does not promise that the statement reaches back to the first day: that is shown to the trustee and tested by nothing until row `7-18`. **Not checked against the Niyamavali** (Task 0.5).
 
 ## Acceptance Criteria
 
 **AC1 - The waiting files.** On `GET .../admin/reconciliation/drives` each `needs_transcription` statement gains `hand_reading`:
-- `state`: `to_type`, `to_check` or `sent_back`; `due_at` (the upload time plus the request's `slaHours`); and when typed: when, by whom (display name), how many lines;
-  when sent back: the reason. `answered`: true when a later statement of the same bank has been read (AC9's function); the page then says so and shows no due date. The file can still be typed or closed.
-  Never a line, a payment number or an actor id.
-- A file read by hand shows the number of deposits typed, not 0 (F8), that it was read by hand, and the days it covers.
-- `missing_statement` gains `by_hand`: closed, no late statement read, none waiting for the matcher, but one from after the close is waiting for staff.
-  It also gains `stops_early`: one from after the close was read by hand, and none reaches the last day. Order: `failed`, `unread`, `by_hand`, `stops_early`, `after_close`.
-  Today both drives would say "Needs a statement added after the drive closed", which is wrong for the first and puzzling for the second.
-  Both words go on both pages. ⚠ The review page's map is a `Record<string, string>`: a missing word there compiles and shows nothing. Type it by `MissingStatement`.
-- `can_type` and `can_check` come from the server.
+- `state`: `to_add`, `to_check` or `sent_back`; `due_at` (the upload time plus the request's `slaHours`); once sent: when, by whom (display name), how many lines, and why it waits (`numbers`, `not_proved`, `days`, `always`); when sent back: the reason.
+  `answered`: true when a later statement has answered the request (AC10's function); no due date is shown then. ⛔ A line, a payment number, an actor id.
+- A file finished with a list shows its number of deposits, not 0 (F8), that it was read from a list, and the days it covers.
+- `missing_statement` gains `by_hand` (closed, no late statement read, none waiting for the matcher, one from after the close waiting for staff) and `stops_early` (one from after the close was read from a list and none reaches the last day).
+  Order: `failed`, `unread`, `by_hand`, `stops_early`, `after_close`. Both words on both pages. ⚠ The review page's map is a `Record<string, string>`: a missing word compiles and shows nothing. Type it by `MissingStatement`.
+- `can_add_list` and `can_check` come from the server.
+- **The page suggests the easier way first:** "If the family can get an Excel or CSV file from the bank, add that instead. It usually needs no list." A later file of the same bank that is read answers the request by itself, as today.
 
-**AC2 - Opening the file.** `GET .../admin/reconciliation/statements/:statementEventId/file`: admin session, scope, the typing OR the checking key at the Pariwar.
-- Only while the statement is `needs_transcription` and the drive is `live` or `closed`. Otherwise 409. Unknown, another Pariwar's, or not an upload: one uniform 404.
-- The server fetches the bytes through **its own** `ResilientCall` (⛔ the upload's: a few missing files opened in a row would stop families' uploads), decides the kind from the
-  **bytes** (never the stored type or the file name), writes the audit line and WAITS for it, and only then makes the link. No audit line, no link (503). Copy `auditDisclosure` in `identity-checks/handlers.ts`.
-- Answer: `kind` (`pdf`, `table`, `other`), `url`, `expires_at`, and `rows` for a table (at most 2,000, and it says so when cut). `Cache-Control: no-store`.
-- **The kind** (one pure function, `statement-file-kind.ts`): `pdf` starts with `%PDF-`. `table` only if ALL hold: no control character but tab, CR and LF; the first
-  character after white space and a byte-order mark is not `<`; `readCsv(decodeInput(bytes))` does not throw; at least one row has two cells or more. Everything else is `other` (Excel, HEIC, a web page
-  named `.xls`). ⛔ "The CSV reader accepted it" is not a test (F13). Export both functions from `packages/bank-parsers/src/index.ts`; they can throw `RangeError`.
-- **The link says what the bytes are** (F13). `BankStatementStorage.signedReadUrl` gains an optional third argument `{ responseType, attachmentName }`; the GCS adapter passes them as `responseType` and
-  `responseDisposition`. `pdf`: `application/pdf`, shown inline. `table`, `other`: `application/octet-stream`, as an attachment. The name is ours, never the uploader's: `statement` plus `.txt` for text,
-  `.xlsx` for a ZIP signature, `.xls` for an OLE one, else `.bin`. Test: a web page uploaded as `text/html`, and as `application/pdf`, never comes back inline.
-- A file that cannot be fetched: 503 with its own words ("could not be opened just now, or is no longer stored"). It is never called missing: the system cannot tell.
-- Only `pdf` is shown in the page, as a file. `other` is a download link. Text from a file is shown as text, never as HTML.
+**AC2 - Opening the file.** `POST .../admin/reconciliation/statements/:statementEventId/open`: admin session, scope, the adding OR the checking key at the Pariwar, step-up `statement_file_open`. A POST, so that no error, focus or return to the page opens it again by itself: one audit line per opening.
+- Only while the statement is `needs_transcription` and the drive is `live` or `closed`; otherwise 409. Unknown, another Pariwar's, or not an upload: one uniform 404.
+- **⛔ The scope transaction is ended before the file is fetched (F16)**, as the staff upload does. The bytes come through this route's **own** `ResilientCall` (⛔ the upload's: a few missing files would stop families' uploads).
+- **The answer:** `url`, `file_name`, `expires_at` (5 minutes), `days` (the drive's first and last day), `locked`, `password`. `Cache-Control: no-store`.
+- **Locked:** the server tries the drive's kept passwords, newest first, in 7.19's limited thread, and returns only the ONE that opens this file. None opens it, or the key service is down: `locked: true`, `password: null`, and the page says "This file is locked and we have no password that opens it. Never ask the family for it.
+  Ask for a file without a password, or for Excel or CSV." A PDF with only an owner's lock is not locked. A password that opened it is marked used, as the matcher does.
+- **⛔ Until PQ3 is ruled A or B** `password` is always `null` and the page says it is not shown.
+- **Audit first:** one line, written and WAITED for before the link is made or the password returned, with `password_shown: true | false` (⛔ the password). No line, no answer (503). Copy `auditDisclosure` in `identity-checks/handlers.ts`.
+- **Always a download.** `BankStatementStorage.signedReadUrl` gains an optional third argument `{ responseType, attachmentName }`; the GCS adapter passes them as `responseType` (`application/octet-stream`) and `responseDisposition` (attachment). The name is ours, never the uploader's: `statement-{drive code}` plus
+  `.pdf`, `.txt`, `.xlsx` or `.xls`, from the bytes. ⚠ A locked `.xlsx` is an OLE file with an `EncryptedPackage`: its ending is `.xlsx`. One pure function beside `statementFileKind`.
+- No free thread: 503 with its own words ("The system is busy. Try again in a minute."). A file that cannot be fetched: 503 ("could not be opened just now, or is no longer stored"). ⛔ Never "missing": the system cannot tell.
+- **On the page:** the password is shown on request, with a copy button, is never kept beyond the page, and goes from memory when it is left (`gcTime: 0`, nothing persisted). Fixed words: "Work on this file only on this office computer. Do not send it, or upload it to any website or online AI. Delete the file and
+  your list when this statement is done."
 
-**AC3 - Typing and sending.** `POST .../statements/:statementEventId/transcriptions`: the typing key, step-up `statement_hand_reading`.
-- Body, strict: `transcription_id` (made by the client), `covers_from`, `covers_to`, `lines` (0 to 300 of `{ date, amount_paise, payment_number | null }`), `no_deposits`.
-- **`lockPaymentDecisions` first, then everything is asked again:** the file still waits to be read by hand, no version waits for a check, the drive is `live` or `closed`. The unique index alone does not
-  see a file closed, or a drive settled, meanwhile.
-- Refused, each with its own code and words: a date outside the drive's days (`resolveAlertLiveWindow` **with `windowDays: CYCLE_WINDOW_DAYS`**: without it an open drive has no last day; Indian dates); any
-  date later than the day the file was added; an amount that is not a positive whole number of paise, or is above 2,147,483,647 (F15); a number that is not 12 digits, or 16 or
-  22 letters and digits (`2026-12-27-677`; a pattern of its own, ⛔ `CONTRIBUTION_UTR_REGEX`, which row `7-24` widens); the same number twice; zero lines without `no_deposits: true`, or lines with it; `covers_to` before the last typed line, `covers_from` after the first, or `covers_from` after `covers_to`. A printed period that ends after the day the file was added (1 to 31 January, downloaded on the 16th): the page says to enter the day it was added.
-  The page also prints B1's rule beside the two dates: if the file does not show them, the date of its first and of its last line, withdrawals included.
-- One version at a time waits for a check; a second is 409. After "sent back" a new version may be sent, by anyone with the typing key, starting from the earlier lines.
-- The same `transcription_id` sent again by the same person with the same content answers as the first did. With other content: 409.
-- Amounts are typed in rupees and turned into paise with `parseInrToPaise` or its exact mirror. Never `* 100` on a float.
+**AC3 - Adding the list.** `POST .../statements/:statementEventId/transcriptions`: the adding key, step-up `statement_hand_reading`.
+- **In the browser:** paste, or choose a CSV or text file. Comma, tab and semicolon; a heading row is found by its words (date; amount or deposit; payment number, UTR or reference), else the order is date, amount, number. Dates: `DD/MM/YYYY`, `DD-MM-YYYY`, `YYYY-MM-DD`, day first. ⛔ An Excel file: save it as CSV.
+  Every other column is dropped here and never sent. Lines dated outside the drive's days are left out and counted ("12 lines outside 1 to 15 December were left out"). Bad lines are named by their row, and nothing is sent. A number shown as `4.12E+11` or with fewer than 12 digits: "Excel has changed this number. Format the column as text."
+  Then a preview: how many deposits, their total, the first and last date.
+- **Body, strict:** `transcription_id` (made by the client), `lines` (0 to 5,000 of `{ date, amount_paise, payment_number | null }`), `covers` (`{ from, to }` or `null`), `no_deposits`, `second_person` (true: send it on in spite of doubts). About 450 KB at 5,000 lines; the server's limit is 1 MiB.
+- **Refused before the file is asked:** a date outside the drive's days (`resolveAlertLiveWindow` **with `windowDays: CYCLE_WINDOW_DAYS`**; Indian dates) or after the day the file was added; an amount that is not a positive whole number of paise, or above 2,147,483,647 (F15); zero lines without `no_deposits: true`, or lines with it;
+  `covers.from` after `covers.to`, `covers.to` before the last line, `covers.from` after the first.
+- **The number (F13), one exported function of `payment-number.ts`, for the list and for the file alike:** 12 digits; 22 letters and digits; 16 that fit `NEFT_NUMBER`; `0000` and 12 digits, saved as the last 12. All zeros, or any other 16 digits: refused. No change of case. ⛔ `CONTRIBUTION_UTR_REGEX`.
+- Amounts become paise with `parseInrToPaise` or its exact mirror. Never `* 100` on a float.
+- One version at a time waits for a second person; another is 409. After "sent back" anyone with the adding key may send a new one. The same `transcription_id` from the same person with the same content answers as the first did; with other content 409.
+- **The answer is a 200 with an `outcome`**, like the upload's: `accepted`; `waiting` (saved, a second person must accept, with why); `disagrees` and `doubts` (AC4: the lines by row number and code; nothing saved).
 
-**AC4 - Checking.** `GET .../statements/:statementEventId/transcription` returns the LATEST version with its lines, its days and its state: `submitted` for the checker, `sent_back` (with the reason) so that the
-form comes back filled in (DL8). Either key; audited, without a line. 404 when there is none; 409 once the file no longer waits (accepted,
-closed, or its drive settled), as in AC2: nobody browses finished statements (DL3).
-- To someone who may check THIS version it also gives, per line, `matches_a_member` (does any member of this drive's cycle have that number?) and `amount_differs` (it does, and the amount is not the drive's
-  fixed amount in paise). ⛔ To a typist, and to anyone who typed any version of this file, whatever keys they hold: both fields are absent, not `false`.
-- **The page:** the count box says which days to count ("deposits from {first day} to {last day}; not withdrawals"). The count is compared before the lines are shown. If it differs, the lines stay hidden and
-  the checker counts again or sends it back (`line_missing`, `line_not_in_file`). A statement for three months is counted for the drive's days only.
-- `POST .../transcriptions/:transcriptionId/accept` with `{ deposits_counted }`, step-up `statement_hand_check`: the checking key. Refused: a different count (`count_differs`; the
-  answer does not say the typed count; asking for the count BEFORE showing the lines is the page's rule, the server cannot prove it); a person who typed any version for this file; not the version waiting; the file closed meanwhile; the drive settled.
-- `POST .../transcriptions/:transcriptionId/send-back` with a reason: `line_missing`, `line_wrong`, `line_not_in_file`, `days_wrong` (first or last). No free text. Same key, same exclusion.
-- **A lost answer:** the same act sent again by the same person answers 409 with its own code (`already_accepted`, `already_sent_back`), and the page shows it as done, as `isAlreadySetAside` does.
+**AC4 - The system's check, against the bank's own file.** `checkListAgainstFile({ bytes, context, passwords, lines, entered })` in `packages/bank-parsers`: pure but for the thread, and it uses 7.19's reader. `context` is the matcher's (bank name, day added, window). `entered`: the numbers that members of this drive's cycle entered.
+- **What the file proves.** Every rule of 7.19's proof except the one about payment numbers (AC5 rule 5 there): one heading row, one direction, every balance, the printed balances, no line skipped, the dates. For a PDF, text off a payment's line no longer refuses the file; it is kept as text NEXT TO that payment: every line without a date and without money
+  between the payment before and the payment after, across a page break too, page heads and footers left out. ⛔ `readStatementFile` gives the same answer as today for every file: its tests stay as they are, and `READER_VERSION` does not change.
+- **Not provable** (balance, headings, dates, limits, a second table; or none of the kept passwords opens it): the list is saved and waits for a second person (`not_proved`). `covers: null` is then refused: staff enter the days.
+- **`disagrees`** (the file proves it, so there is no way round it; correct the list): `deposit_missing`, `deposit_added`. Compared as date and amount, each as often as it stands there: the file's money in, inside the drive's days, not reversed. A wrong date or amount shows as one missing and one added; the page puts them side by side.
+- **`doubts`** (correct the list, or send it to a second person):
+  - `number_not_beside`: a line's number is not printed on or next to a deposit with that date and amount. Several deposits may share both, so ask whether the lines and the deposits can be paired off, never "the first one that fits";
+  - `number_missing`: a line has no number, and one is printed on its payment's own line;
+  - `number_left_out`: a number in `entered` is printed in the file, on or next to a deposit in the drive's days, and no line has it. This is what catches a number taken from the neighbour (F20). ⛔ The person who added the list reads only "a payment number may be missing or on the wrong line near {date}": never that a member entered it, nor the number;
+  - `number_twice`: one number on two lines.
+- **`covers`:** `null` means the file's first and last line. Other days than those need a second person (`days`).
+- Runs outside every transaction and lock, inside 7.19's limits (10 seconds, 256 MB, two at once; 2 seconds for our own work). No free thread or key service: 503, nothing saved. A fault of ours on the file: `not_proved`, logged by its class.
+
+**AC5 - The second person.** `GET .../statements/:statementEventId/transcription`: the LATEST version with its lines, days, state and why it waits. Either key; audited, without a line. 404 when there is none; 409 once the file no longer waits.
+- To someone who may check THIS version it also gives, per line, the doubts, `matches_a_member` and `amount_differs` (a member of this cycle entered that number; and the amount is not the drive's). ⛔ To anyone who sent any version of this file, whatever keys they hold: all of these are absent, not `false`.
+- **Waiting for `numbers` or `days`:** the marked lines or the days stand first; the rest is folded away. **Waiting for `not_proved`:** the count box first ("deposits from {first day} to {last day}; not withdrawals"); the lines stay hidden while the count differs. **Waiting for `always`** (PQ2 not ruled, or ruled B): "The system checked every line against the bank's file and found no problem."
+- `POST .../transcriptions/:transcriptionId/accept`, step-up `statement_hand_check`, the checking key; `{ deposits_counted }` only for `not_proved` (`count_differs` does not say the right count). Refused: a person who sent any version for this file; not the version waiting; the file closed meanwhile; the drive settled.
+- `POST .../transcriptions/:transcriptionId/send-back`: `line_missing`, `line_wrong`, `line_not_in_file`, `days_wrong`. No free text. Same key, same exclusion.
+- **A lost answer:** the same act sent again by the same person answers 409 with its own code (`already_accepted`, `already_sent_back`), shown as done, as `isAlreadySetAside` does.
 - Each act: display name first (none: 409, nothing written), its own transaction, audit after the commit, refusals audited too. ⛔ A line or a number in an audit line.
 
-**AC5 - What accepting does, in ONE transaction.** `lockPaymentDecisions` first, then the version's row `FOR UPDATE`, then everything is asked again, then:
-1. the lines are saved in `bank_statement_entries` under the ORIGINAL upload's event id: `entry_type: 'credit'`, `parser_version: 'hand@1'`, the upload's bank code, an id derived
-   from the drive, the statement and the line's place (UUIDv5, a new pinned namespace);
-2. `reconciliation.statement-transcribed` on the pool stream: `{ poolId, statementEventId, transcriptionId, lineCount, coversFrom, coversTo, coversClose, typedByActorId, transcribedAt }`, strict, `actor_id` =
-   the checker. `coversClose` is worked out here: `coversTo` is on or after the drive's last day
+**AC6 - What accepting does, in ONE transaction**, whether the system or a person accepts. `lockPaymentDecisions` first, then the version's row `FOR UPDATE` when there is one, then **everything about the drive and the file is asked again** (the file still waits, no other version waits, the drive is `live` or `closed`), then:
+1. the lines are saved in `bank_statement_entries` under the ORIGINAL upload's event id: `entry_type: 'credit'`, `parser_version: 'list@1'`, the upload's bank, an id derived from the drive, the statement and the line's place (UUIDv5, a new pinned namespace);
+2. `reconciliation.statement-transcribed` on the pool stream: `{ poolId, statementEventId, transcriptionId, lineCount, coversFrom, coversTo, coversClose, sentByActorId, checkedBy: 'system' | 'person', transcribedAt }`, strict; `actor_id` is whoever accepted, or the sender when the system did. `coversClose`: `coversTo` is on or after the drive's last day
    (`endInclusive`, with `windowDays`; unknown: `false`). `coversFrom` decides nothing here;
-3. the version becomes `accepted`.
-Then, after the commit, the matcher is told (the route's `onResponse` seam, as the upload does).
+3. the version is `accepted`.
+After the commit the matcher is told (the route's `onResponse` seam, as the upload does). ⛔ `accepted` by the system only when `ACCEPT_WITHOUT_SECOND_PERSON` is on, the file was proved, there is no doubt, and `covers` is `null`.
+A version that waits is written under the same lock, after the same questions: the unique index alone does not see a file closed, or a drive settled, meanwhile.
 
-**AC6 - The matcher finishes the file (F1, F4).**
-- A `parsed: false` upload with a transcribed event is treated as "rows saved": never fetched, matched, and marked read by Phase 5 once every verdict is written. **Zero lines too:** a
-  checked statement with no deposits is READ, not `empty` (a CSV holding only withdrawals counts as read today).
-- `foldStatementFacts`: a transcribed upload is `readable`, whatever the order of the events. It therefore holds the drive until it is marked read.
+**AC7 - The matcher finishes the file (F1, F4).**
+- A `parsed: false` upload with a transcribed event is treated as "rows saved": never fetched, matched, and marked read by Phase 5 once every verdict is written. **Zero lines too:** a checked statement with no deposits is READ, not `empty`.
+- `foldStatementFacts`: a transcribed upload is `readable`, whatever the order of the events. It holds the drive until it is marked read.
 - No push, no new verdict kind, no change to `matchPool`.
 
-**AC7 - The days covered (F7, DL7).** `ReadStatements` gains a **required** `stopsBeforeClose` set, filled from `coversClose: false`. `poolsWithLateStatementRead` leaves those out; nothing
-else does. The file's lines still match, it still answers its own request, and it still holds the drive until read. `banks_read_since_close` leaves it out too.
-- **The first day (A1):** `STATEMENT_EVENT_COLUMNS` carries `coversFrom` and `coversTo`. On an open member case of a closed drive the trustee reads, for each hand-read statement from after the close: *"Staff read a
-  statement from {bank} by hand. It covers {first day} to {last day}."* If it starts after the drive's first day, also: *"It does not show payments made before {first day}."* It blocks nothing.
-  A new additive-optional field of the case: `hand_read_statements`, `[{ bank_code, covers_from, covers_to, starts_late }]`. For `other` the sentence says "a statement from another bank".
+**AC8 - The days covered (F7, DL7).** `ReadStatements` gains a **required** `stopsBeforeClose` set, filled from `coversClose: false`. `poolsWithLateStatementRead` leaves those out; nothing else does. The file's lines still match, it still answers its own request, and it still holds the drive until read. `banks_read_since_close` leaves it out too.
+- **The first day (A1):** `STATEMENT_EVENT_COLUMNS` carries `coversFrom` and `coversTo`. On an open member case of a closed drive the trustee reads, for each such statement from after the close: *"A statement from {bank} was read from a list that staff added. It covers {first day} to {last day}."* If it starts after the drive's first day, also:
+  *"It does not show payments made before {first day}."* It blocks nothing. New additive-optional field of the case: `hand_read_statements`, `[{ bank_code, covers_from, covers_to, starts_late }]`. With no bank on the claim: "A statement was read from a list ...".
 
-**AC8 - Closing a request (DL9).** `POST .../statements/:statementEventId/close-request`: `reconciliation.review`, step-up `statement_request_close`. It appends `reconciliation.transcription-closed`
-(`{ poolId, statementEventId, reasonCode, readStatementEventId | null, closedAt }`, strict).
-- `read_in_another_statement` needs `readStatementEventId`: another statement of the SAME drive, read with rows, not set aside. It is refused otherwise. The other three (`not_a_statement`, `cannot_be_read`, `stored_file_missing`) refuse the field.
-- Refused while a version waits for a check, and when the file is already transcribed, closed, or its drive settled. Lock and re-ask as AC5. Sent again after a lost answer: `already_closed`, shown as done.
+**AC9 - Closing a request (DL9).** `POST .../statements/:statementEventId/close-request`: `reconciliation.review`, step-up `statement_request_close`. It appends `reconciliation.transcription-closed` (`{ poolId, statementEventId, reasonCode, readStatementEventId | null, closedAt }`, strict).
+- `read_in_another_statement` needs `readStatementEventId`: another statement of the SAME drive, read with rows, not set aside. Refused otherwise. The other three (`not_a_statement`, `cannot_be_read`, `stored_file_missing`) refuse the field.
+- Refused while a version waits, and when the file is already transcribed, closed, or its drive settled. Lock and re-ask as AC6. Sent again after a lost answer: `already_closed`, shown as done.
 - New status `closed_by_staff`, after `empty` and before `needs_transcription`; the page shows the reason, when and who. It holds nothing and never counts as the late statement.
 
-**AC9 - Requests are answered one by one (F2, F3, F6).** One shared function answers "is this request still open?" for the list and the case.
+**AC10 - Requests are answered one by one (F2, F3, F5, F6).** One shared function answers "is this request still open?" for the list and the case.
 - It finds the request's own upload by `objectKey` (both events carry it; each upload mints its own). Answered when that upload is transcribed or closed.
-- Otherwise today's rules stand: the review list takes a later read statement of any bank; the trustee's warning only one of the **same named bank**. A request for "another
-  bank" is answered only through its own file. A request with no `objectKey`, or no bank, keeps today's rule.
+- **Otherwise today's rules stand, all of them:** the review list takes a later read statement of any bank; the trustee's warning only one of the same bank (`isSameBankOnEvents`), or any when the request names no bank, or when its bank is no longer on a claim with one bank (`isGone`). A request with no `objectKey` keeps today's rule.
 - The review list's "Statement transcription" row is there while ANY request of the drive is open, dated by the oldest open one, and links to the Bank statements page.
-- The trustee's warnings: `read_in_another_statement` and `not_a_statement` count nowhere; the other two close reasons count under `set_aside`.
-- **A transcribed file counts nowhere, from the check on**, finished by the matcher or not: its lines are saved, so they are in front of the trustee (`-667` item 1), and with none, two people agreed there are
-  none. `notYetRead` must leave it out by name: today's filter would count one with no lines. **Until the check, its request warns; from the check on, its lines show.** Test each hand-over.
-
-**AC10 - Which files (row `7-19`'s now, `2026-12-27-678`).** ⛔ This story does not widen what staff or a family can add, and adds no "Another bank": row `7-19` decides the accepted files (Excel, CSV, text, a PDF
-with readable text), refuses pictures, and replaces the bank list. What stays here:
-- a stored file that `7-19` could not prove is shown as `to_type`, and staff who added it read: "The file was added. The system could not read it, so it now waits to be read by hand";
-- the request names the upload's bank as `7-19` leaves it. AC9's rules for "another bank" and for no bank are checked again against that.
+- The trustee's warnings: `read_in_another_statement` and `not_a_statement` count nowhere; the other two reasons count under `set_aside`.
+- **A transcribed file counts nowhere, from acceptance on**, finished by the matcher or not: its lines are saved, so they are in front of the trustee (`-667` item 1). `notYetRead` must leave it out by name: today's filter would count one with no lines. Until then its request warns. Test each hand-over.
 
 **AC11 - The table.** `statement_transcriptions`, migration hand-written in the usual order. Tenant-isolated, RLS on and FORCED.
-- CHECKs: the state's shape (`submitted` / `accepted` / `sent_back` with who, name, when, reason); checker differs from typist; `line_count` equals `jsonb_array_length(lines)` and is at most 300; `covers_from` not after `covers_to`; names not blank.
-- One `submitted` and one `accepted` per statement (partial unique indexes). `twt_app` may update only the check columns; a trigger refuses any change to the typed part, any change once
-  decided, and any delete.
+- CHECKs: the state's shape (`submitted` / `accepted` / `sent_back` with who, name, when, reason); why it waits; a person who accepts differs from the sender; accepted by the system only with nothing to wait for; `line_count` equals `jsonb_array_length(lines)` and is at most 5,000; `covers_from` not after `covers_to`; names not blank.
+- One `submitted` and one `accepted` per statement (partial unique indexes). `twt_app` may update only the check columns; a trigger refuses any change to the sent part, any change once decided, and any delete.
 - A policy-regression spec asserts each of these directly, by constraint name, and the four RLS cases.
 
-**AC12 - End to end, on a live database, through the real routes and the real matcher.** Extend `pool-lifecycle-live.test.ts` / `statement-drives.spec.ts`:
-1. spawn, open, two members enter numbers, close; a CSV with one damaged line (so `parsed: false`) is uploaded after the close;
-2. the sweep waits (`no_statement`); the drive says `by_hand`;
-3. one person types; the same person's check is 409, though they hold both keys; the matcher has confirmed nobody;
-4. a second person checks; before the matcher runs, the sweep still says `no_statement` (that reason is asked first);
-5. the matcher runs and never asks storage for that file; the first member is confirmed; the second becomes `no_statement_entry`; a reviewer rejects them; the sweep settles.
-- The same with `covers_to` one day short: the member is confirmed, and the drive still waits as `no_statement`.
-- F4 on its own drive: a CSV from after the close is already read and every entered payment is resolved; a second file, read by hand, is then accepted. Past the checking period the sweep waits with
-  **`unread_statement`** until the matcher has finished that file, then settles. (Only here can that reason show, and only here does "`readable` not widened" go red.)
-- `7.14-CR-W2` replayed: an SBI file added as PNB, then as SBI and read: the warning stands. A Bank of Baroda statement read next does not clear it. Closing the first does. On its own drive, the control: a later
-  PNB statement that is read DOES clear it (`-667` item 2: the request says PNB).
-- A file covering only the drive's last days: accepted, it counts, and the trustee's case says from which day.
-- A line typed with a wrong amount, then a good CSV with the same number: a reviewer confirms the member by hand on the good line (F14). That the lower id wins is a unit test of
-  `matchPool` with FIXED ids: here the ids depend on the drive's id, and the test would pass or fail by chance.
-- Two real connections: two people sending at once; two accepting at once; accept against settle; accept against close; send against close. One winner each time. **Send against settle:** a send
-  after the settling is refused; one just before it holds nothing, the drive settles, and its check is then refused.
-- Mutations, each must go **red**: the matcher's transcribed branch removed; `readable` not widened; `stopsBeforeClose` ignored; the own-file answer removed (F2); latest-request-only restored
-  (F3); the checker-is-typist test removed; the audit line written after the link; the link made without the type; the lock removed from sending.
+**AC12 - End to end, on a live database, through the real routes, the real reader and the real matcher.** Extend `pool-lifecycle-live.test.ts` / `statement-drives.spec.ts`. All files are made up, in the real shapes of 7.19's fixtures.
+1. Spawn, open, two members enter numbers, close. A **locked PDF with its numbers above and below their lines** is uploaded after the close with its password: `parsed: false`.
+2. The sweep waits (`no_statement`); the drive says `by_hand`.
+3. One person opens it: the link downloads, the password is the one that opens it, one audit line. They add the right list: `accepted`, `checkedBy: 'system'`. Before the matcher runs the sweep still says `no_statement`.
+4. The matcher runs and never asks storage for that file; the first member is confirmed; the second becomes `no_statement_entry`; a reviewer rejects them; the sweep settles.
+- **With `ACCEPT_WITHOUT_SECOND_PERSON` off** the same list waits (`always`); the sender's own acceptance is 409, though they hold both keys; a second person's goes through.
+- **A CSV with one damaged balance:** `not_proved`; the count; a second person; Verified.
+- **The check, one list each, and nothing saved:** one deposit left out; one added; an amount wrong by one paisa; two deposits of the same day and amount with their numbers swapped (passes: both members are confirmed either way); a number with one digit changed (`number_not_beside`); a number taken from the withdrawal next to the deposit while a member entered the right one
+  (`number_left_out`, and the sender's answer does not contain the number); HDFC's padded number (passes, saved as 12 digits).
+- `covers.to` one day short: the member is confirmed, and the drive still waits as `no_statement`. A file covering only the drive's last days: it counts, and the trustee's case says from which day.
+- F4 on its own drive: a CSV from after the close is already read and every payment resolved; a second file's list is then accepted. Past the checking period the sweep waits with **`unread_statement`** until the matcher has finished that file, then settles.
+- `7.14-CR-W2` replayed, on a claim with accounts at **two** banks: a file of the second bank added as the first, then again under the right one and read: the warning stands. Closing the first does clear it. The control: a later statement of the first bank that is read DOES clear it.
+- **No connection held:** with the pool at its smallest, a slow file being opened does not stop another request (7.19 has the pattern).
+- Two real connections: two people sending at once; two accepting at once; accept against settle; accept against close; send against close. One winner each time. A list still waiting holds nothing: the drive may settle, and its acceptance is then refused.
+- A search of every log line, audit row and event of the run for the password, and for each payment number of the list, finds nothing.
+- Mutations, each must go **red**: the matcher's transcribed branch removed; `readable` not widened; `stopsBeforeClose` ignored; the own-file answer removed (F2); latest-request-only restored (F3); the checker-is-sender test removed; the audit line written after the link; the link made without the attachment; the lock removed from sending; `isGone` dropped;
+  the pairing replaced by "the first that fits"; `number_left_out` removed; the padded number kept at 16; the whole proof skipped for a proved file; the scope transaction left open while the file is read.
 
-**AC13 - Records.** Row 81 (f) gets its MET line **at landing**, not before. ADR-0034: a dated addendum (the read link has a caller; what is audited). ADR-0035: a dated addendum (typed lines, the two
-events, the days covered). `7.14-CR-W2` closed by a dated line. Every item under Stops has an owner.
+**AC13 - Records.** Row 81 (f) gets its MET line **at landing**, not before. ADR-0034: a dated addendum (the read link has a caller, what is audited; and, if PQ3 allows it, the one exception to "never sent anywhere"), and the header rule in `statement-passwords.ts` with it. ADR-0035: a dated addendum (lists, the system's check, the two events, the days covered).
+**A runbook for staff, `docs/runbooks/staff-bank-statement-list.md`:** the list's format; only on an office computer; no website and no online AI; the password only for opening this file, never written down; delete both files afterwards. `helpline-bank-statement-files.md` step 6 points to it. `7.14-CR-W2` closed by a dated line. Every item under Stops has an owner.
 
 ## Tasks / Subtasks
 
 - [ ] **Task 0 - Before any code**
-  - [ ] 0.1 `git fetch`; diff `d2744a477..origin/main` over "Files to change"; re-read what moved. ⛔ STOP unless `7-19` has landed (`2026-12-27-678`) and this story was validated again after it.
-  - [ ] 0.2 BigDev answers DL1 to DL12, without DL10 (withdrawn). Record as one decision, committed alone, before code. Carry any change into the ACs AND these tasks.
-    The entry must NAME what it changes: `-652` DL4 (c) (DL7 narrows it for a hand-read file) and `-667` item 2 with its engineering line (AC9: a request is also answered through its own file, and one for "another
-    bank" only so). `-667` item 1 stands.
-  - [ ] 0.3 BigDev sends the PQ1 note. ⛔ Tasks 4, 5 and 6 wait for the ruling; Tasks 1 to 3 do not.
-  - [ ] 0.4 Baseline: run the specs under "Tests that will feel this" and record the result, **before** the first change (7.14 skipped this and could not do it later).
+  - [ ] 0.1 `git fetch`; diff `1637c7a11..origin/main` over "Files to change"; re-read what moved.
+  - [ ] 0.2 BigDev answers the PROPOSED build decisions. Record as one decision, committed alone, before code. Carry any change into the ACs AND these tasks. The entry must NAME what it changes: `-652` DL4 (c) (DL7 narrows it for these files) and `-667` item 2 with its engineering line (AC10: a request is also answered through its own file). `-667` item 1 stands.
+  - [ ] 0.3 BigDev reads the note (PQ3 B has a Hindi line) and sends it. ⛔ Tasks 4 to 7 wait for the ruling; Tasks 1 to 3 do not.
+  - [ ] 0.4 Baseline: run the specs under "Tests that will feel this" and record the result, **before** the first change.
   - [ ] 0.5 Check the Policy meaning sentence against the Niyamavali; record the result either way.
-- [ ] **Task 1 - Table and events** (AC5, AC8, AC11): migration, schema, policy, the regression spec; two event schemas, the type list and map, `packages/events/src/registry.ts`.
-- [ ] **Task 2 - Domain** (AC1, AC4 to AC9)
-  - [ ] 2.1 `settlement-read.ts`: transcribed and closed facts, `stopsBeforeClose`, the days covered, `closed_by_staff`, `by_hand`, `stops_early`, the shared "is this request open?". Then all four readers: `readPoolSettlement`,
-    `listOpenReconciliationCases`, `getReconciliationCaseDetail`, `listStatementDrives`.
-  - [ ] 2.2 New `reconciliation/statement-transcription-write.ts`: submit, accept, send back, close. Not in `matcher-write.ts`: a test pins its two exports.
-  - [ ] 2.3 New `reconciliation/statement-transcription-read.ts`: the latest version, its lines, `matches_a_member`, `amount_differs`.
-- [ ] **Task 3 - The matcher** (AC6): `listTranscribedStatementEventIds`, the Phase 2 branch, its header.
-- [ ] **Task 4 - The API** (AC1 to AC4, AC7, AC8, AC10): the storage port's new argument and its three adapters, the file kind, contracts with lockstep tests, routes, handlers, audit types. After PQ1.
-- [ ] **Task 5 - The admin pages** (AC1 to AC4, AC7 to AC10): the file page, the trustee's sentence about the days covered, the list's new states, the words after a file that could not be read (AC10), closing a request, the review page's link. Copy in `bank-statements/i18n-en.ts`; BigDev
-  approves the staff wording.
+- [ ] **Task 1 - The reader** (AC3's number, AC4, AC2's file ending): first the test that `readStatementFile` is unchanged on every fixture; then the text next to a payment, `checkListAgainstFile`, the pairing, the shared number function, the function that says which password opens a file. Then re-run it on BigDev's samples, counts only, HDFC's locked PDF with BigDev's password if they are there to type it.
+- [ ] **Task 2 - Table, events and domain** (AC1, AC5, AC6, AC8 to AC11)
+  - [ ] 2.1 Migration, schema, policy, the regression spec; two event schemas, the type list and map, `packages/events/src/registry.ts`.
+  - [ ] 2.2 `settlement-read.ts`: transcribed and closed facts, `stopsBeforeClose`, the days covered, `closed_by_staff`, `by_hand`, `stops_early`, the shared "is this request open?". Then all four readers: `readPoolSettlement`, `listOpenReconciliationCases`, `getReconciliationCaseDetail`, `listStatementDrives`.
+  - [ ] 2.3 New `reconciliation/statement-transcription-write.ts`: send, accept, send back, close. Not in `matcher-write.ts`: a test pins its two exports.
+  - [ ] 2.4 New `reconciliation/statement-transcription-read.ts`: the latest version, its lines, the numbers entered, `matches_a_member`, `amount_differs`.
+- [ ] **Task 3 - The matcher** (AC7): `listTranscribedStatementEventIds`, the Phase 2 branch, its header.
+- [ ] **Task 4 - The API** (AC1 to AC6, AC8, AC9): the storage port's new argument and its three adapters, contracts with lockstep tests, routes, handlers, audit types. After the ruling.
+- [ ] **Task 5 - The admin pages** (AC1 to AC5, AC8 to AC10): the file page with opening, paste or import, the answer by line, the second person's view; the list's new states; closing a request; the trustee's sentence; the review page's link. Copy in `bank-statements/i18n-en.ts`; BigDev approves the staff wording. If PQ3 is ruled B: the ruled line on the family's password screen, both languages.
 - [ ] **Task 6 - End to end** (AC12), with every mutation run and recorded.
-- [ ] **Task 7 - Browser pass** on the real API: type a PDF as one person, check it as another, keyboard only once; a CSV table; 375 px wide.
+- [ ] **Task 7 - Browser pass** on the real API: open a locked PDF, paste a list with a mistake, correct it, accept; once with a second person; keyboard only once; 375 px wide; 5,000 lines pasted.
 - [ ] **Task 8 - Records** (AC13), then **full checks**: `pnpm turbo run lint test typecheck`, the root gates, `ci:local` on :5433, before a PR.
 
 ## Dev Notes
 
 ### Traps
 
-1. **The original upload's event id is the key to everything.** Lines, the transcribed event and the read event all carry it. ⛔ A second upload event for typed lines: its time would be the typing time,
-   and an old file would count as the late statement.
-2. **"After the close" is judged by when the FILE arrived**, not when it was typed.
-3. **Lock order:** `lockPaymentDecisions`, then the row, then stream slots. Read after locking, on every attempt (`withStreamVersionRetry`; stream head first, as in `statement-read-write.ts`).
+1. **The original upload's event id is the key to everything.** Lines, the transcribed event and the read event all carry it. ⛔ A second upload event for the list: its time would be the time of the list, and an old file would count as the late statement.
+2. **"After the close" is judged by when the FILE arrived**, not when the list did.
+3. **Lock order:** `lockPaymentDecisions`, then the row, then stream slots. Read after locking, on every attempt (`withStreamVersionRetry`; stream head first, as in `statement-read-write.ts`). ⛔ No file is fetched, opened or checked, and no key service asked, under a lock or with a connection open (F16).
 4. **`STATEMENT_EVENT_TYPES` is scanned by every reader.** The new events must be in it, and `STATEMENT_EVENT_COLUMNS` must carry what the fold needs. Five places fold them: the settle read, the review list, the case, the drives list, and `readStatement` in `statement-read-write.ts`.
 5. **`appendStatementRead` refuses a set-aside file.** A transcribed file cannot be set aside: it is never `failed`. Keep it so.
-6. **`null` and `'other'` are different answers** (AC9). Do not map one to the other.
+6. **7.19's reader took three reviews to stop moving numbers between payments.** ⛔ Do not reuse this story's "next to" text to let `readStatementFile` read more files: here a person's list says which number is whose, and the file only confirms it.
 7. **The writers fence** (`back-prove-input-writers-fence.test.ts`) counts event insert sites: 27 today, 29 after. Re-pin on purpose; never supply `occurred_at`.
-8. **`contracts` cannot import `domain`:** every new enum is declared twice and pinned by a test. New wire values break an old admin tab until it is reloaded: accepted, nothing is in production.
-9. **`apiFetch` breaks a multipart body.** `addStatement` in `client.ts` already has the right shape.
-10. **The add form builds its bank list from `t.bankNames`**, and the review page reads the same map. `7-19` changes the list: look again. **`microcopy` scans admin code, comments and test ids:** "receipt", "report" and "invoice" fail.
+8. **`contracts` cannot import `domain`,** and the admin app cannot import `bank-parsers` (it needs Node): the browser's list reader is its own small module, and the server checks everything again. Every new enum is declared twice and pinned by a test.
+9. **The password** is on the logger's censor list as `password`. ⛔ Never in a URL, a saved query, an error, a log or an audit line.
+10. **`microcopy` scans admin code, comments and test ids:** "receipt", "report" and "invoice" fail.
 11. **`human-actor` and `access-wrapper` gates** read the `preHandler` array from source: write each chain out.
 12. **Lower-case the ids in the path** before comparing them with payload text (7.14's P9).
 13. **Real Chrome drops focus** from a disabled button; jsdom does not. `7.14-W1` (the step-up panel) is still open.
 14. **In a browser pass the local file link does not open** (F10): use a stand-in that serves the bytes.
 15. **Real statements** are in the main checkout's git-ignored `statement/` folder. They hold personal details: never print, copy or commit them. Fixtures are made up.
+16. **Node 22.22.2** (`.nvmrc`): the reader's thread needs 22.16 or later.
 
 ### Files to change
 
 | File | Today | Change | Must keep |
 |---|---|---|---|
-| `packages/domain/src/reconciliation/settlement-read.ts` | The one place that says what a statement's state is | AC6, AC7, AC8, AC9 | DL4's order of reasons; parsed files behave exactly as now |
-| `.../reconciliation-review-read.ts` | List and case | AC9 | Order, the one-in-five rule, case keys, `memberCaseExists` |
+| `packages/bank-parsers/src/{pdf-rows,prove,read-file,payment-number,kind,index}.ts`, new `check-list.ts` | 7.19's reader | AC2 to AC4: a way to keep the text next to a payment instead of refusing; the check | Every answer of `readStatementFile`; `READER_VERSION`; the limits |
+| `packages/domain/src/reconciliation/settlement-read.ts` | The one place that says what a statement's state is | AC7 to AC10 | DL4's order of reasons; parsed files behave exactly as now |
+| `.../reconciliation-review-read.ts` | List and case | AC10 | Order, the one-in-five rule, case keys, `memberCaseExists`, `isGone` |
 | `.../statement-drives-read.ts` | The page's list | AC1 | Set-based reads; nothing private returned |
-| `.../{events,entries,matcher-reads,index}.ts`, `packages/events/src/registry.ts` | Eight `reconciliation.*` types | Two more; the typed line's id; one read | Existing schemas, saved ids and namespaces |
-| `.../statement-transcription-{write,read}.ts` | new | AC3 to AC5, AC8 | - |
-| `packages/domain/src/schema/statement_transcriptions.ts`, its policy, migration `0261` | new | AC11 | - |
-| `apps/jobs/src/matcher/matcher-worker.ts` | Skips `parsed: false` | AC6 | Per-file isolation; no reversal event named here |
-| `apps/api/src/modules/reconciliation/{routes,handlers}.ts` | Two upload routes, list, set-aside | AC2 to AC4, AC8, AC10; new handlers in their own file | The family's route and its answers |
+| `.../{events,entries,matcher-reads,index}.ts`, `packages/events/src/registry.ts` | Eight `reconciliation.*` types | Two more; the list line's id; one read | Existing schemas, saved ids and namespaces |
+| `.../statement-passwords.ts` | "A password leaves here only as the answer to open this locked file" | Its header rule, if PQ3 allows it | Its three functions' scope |
+| `.../statement-transcription-{write,read}.ts` | new | AC5, AC6, AC9 | - |
+| `packages/domain/src/schema/statement_transcriptions.ts`, its policy, migration `0262` | new | AC11 | - |
+| `apps/jobs/src/matcher/matcher-worker.ts` | Skips `parsed: false` | AC7 | Per-file isolation; no reversal event named here |
+| `apps/api/src/modules/reconciliation/{routes,handlers}.ts` | Two upload routes, list, set-aside | AC2 to AC6, AC9; new handlers in their own file | The family's route and its answers |
 | `packages/contracts/src/reconciliation/` | Upload, drives, review DTOs; the storage port (`statement-storage.ts`) | New DTOs; additive fields; the link's optional argument | `.strict()`; callers with two arguments |
-| `packages/platform-adapters/src/bank-statement-storage/{gcs,local-fs,in-memory}.ts` | A link with the stored type | AC2: the type and the download name | The other adapters' links |
-| `packages/bank-parsers/src/index.ts` | Exports no reader | Export `decodeInput`, `readCsv` | The parsers stay private |
+| `packages/platform-adapters/src/bank-statement-storage/{gcs,local-fs,in-memory}.ts` | A link with the stored type | AC2: always a download, with our name | The other adapters' links |
 | `apps/api/src/audit/audit-sink.ts` | A closed list of audit types | The new acts, refusals and openings | - |
-| `packages/logger/src/censor-keys.ts` | No payment number | `paymentnumber`. ⛔ Never log a body or a line either way | Its two tests |
-| `apps/admin/src/modules/bank-statements/`, `routes/`, `router.tsx`, `api/{client,hooks}.ts` | The list, two forms | AC1 to AC4, AC8, AC10 | One form at a time; the frozen list; focus rules |
-| `apps/admin/src/routes/ReconciliationReviewRoute.tsx` | List and case | The link; `by_hand` and `stops_early`; the days covered (AC7) | The four actions |
+| `packages/logger/src/censor-keys.ts` | `password`; no payment number | `paymentnumber`. ⛔ Never log a body or a line either way | Its two tests |
+| `apps/admin/src/modules/bank-statements/`, `routes/`, `router.tsx`, `api/{client,hooks}.ts` | The list, two forms | AC1 to AC5, AC9 | One form at a time; the frozen list; focus rules |
+| `apps/admin/src/routes/ReconciliationReviewRoute.tsx` | List and case | The link; the new words; the days covered (AC8) | The four actions |
+| `apps/mobile/components/nominee-console/`, `nominee-console.json` | The password screen, ruled words (`-683`) | Only if PQ3 is ruled B: the ruled line | Every other ruled word |
 
-Patterns to copy: `setStatementAside` and `postSetAside` (a locked act by a person, with refusals); `identity-checks/handlers.ts` `getDocumentLink` (an audited opening); `DocumentPreview.tsx` (PDF and image);
-`StepUpPanel`; migration `0246` (shape CHECKs, grants, triggers). No new library, so no version research was needed.
+Patterns to copy: `setStatementAside` and `postSetAside` (a locked act by a person, with refusals); the staff upload route (ending the scope transaction, then `scopeRunner`); `identity-checks/handlers.ts` `auditDisclosure`; `StepUpPanel`; migration `0246` (shape CHECKs, grants, triggers). No new library.
 
 ### Tests that will feel this
 
-`domain/tests/reconciliation/payment-resolution.test.ts` (calls every shared function); `domain/tests/integration/reconciliation/{statement-drives-read,review-queue-read,statement-set-aside,matcher}.spec.ts`;
-`domain/tests/integration/alert/settle-cycle.spec.ts`; `jobs/tests/{reconciliation-match,pool-lifecycle-live,matcher-races-live,statement-wrong-drive-live}.test.ts`;
-`api/tests/integration/reconciliation/{upload-core,statement-drives,review-decision-guards}.spec.ts`; `api/tests/unit/back-prove-input-writers-fence.test.ts`;
+All of `packages/bank-parsers/tests`; `domain/tests/reconciliation/payment-resolution.test.ts` (calls every shared function); `domain/tests/integration/reconciliation/{statement-drives-read,review-queue-read,statement-set-aside,matcher}.spec.ts`; `domain/tests/integration/alert/settle-cycle.spec.ts`;
+`jobs/tests/{reconciliation-match,pool-lifecycle-live,matcher-races-live,statement-wrong-drive-live}.test.ts`; `api/tests/integration/reconciliation/{upload-core,statement-drives,review-decision-guards}.spec.ts`; `api/tests/unit/back-prove-input-writers-fence.test.ts`;
 `contracts/tests/{reconciliation,reconciliation-review}.test.ts`; `admin/tests/{bank-statements,reconciliation-statement-warnings,reconciliation-review}.test.tsx`.
-Requests seeded in these specs carry no `objectKey`: they must keep passing unchanged (AC9's last rule).
+Requests seeded in these specs may carry no `objectKey`: they must keep passing unchanged (AC10).
 
-Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. Check the machine's load first; one heavy run at a time. `vitest -t` is a regex: parentheses match nothing and look green.
-Say "proven red" only of a mutation you ran.
+Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. Check the machine's load first; one heavy run at a time. `vitest -t` is a regex: parentheses match nothing and look green. Say "proven red" only of a mutation you ran.
 
-### Lessons carried from 7.14 and 7.12
+### Lessons carried from 7.12, 7.14 and 7.19
 
-- A check made early must be asked **again under the lock**. 7.14's review found this once more, in the matcher.
+- A check made early must be asked **again under the lock**.
 - A fix to one reader missed another that answers the same question. Hence one shared function and a required field.
-- Tests claimed more than they proved (7.14 P4, P6). Make each new test fail once.
+- Tests claimed more than they proved. Make each new test fail once.
+- "The nearest line" put one member's number on another's payment, three times. Try every rule about numbers on made-up files built to break it, and on the real samples, counts only.
 - Review the fix diff as well as the first diff.
 
 ### What this story does not do
 
-- No pictures at all, no password, no change to the family's app: row `7-19` takes the last two.
-- No change to when a drive is Verified, except that a hand-read file must reach the last day (DL7).
-- No correction of accepted lines. A missed line, or one with a wrong number, is repaired by adding the file again and reading it again. **A wrong AMOUNT is not** (F14): the typed line can go on winning, so a reviewer
-  confirms that payment by hand on the good line. A line that should not be there stays until row `7-16`.
-- No rule on the first day covered (A1): row `7-18`.
-- No message to the family when the reading is done.
+- It does not build or choose the program that makes the list.
+- No reading of a file the system can prove by itself, and no change to which files those are.
+- No change to when a drive is Verified, except that such a file must reach the last day (DL7).
+- No correction of accepted lines: a line that should not be there stays until row `7-16`. After a check that passed, a wrong date or amount is not possible; after a second person's, F14 applies, and a reviewer confirms that payment by hand on the good line.
+- No rule on the first day covered (A1): row `7-18`. No message to the family when the reading is done.
 
 ### Stops found on the journey (for AI-11b-11's one list)
 
 | Stop | Effect | Owner |
 |---|---|---|
-| A file the SYSTEM reads can also stop before the last day (F7) | Members who paid after it stops can be offered for rejection | Row `7-18-a-late-statement-for-each-family-account` (`2026-12-27-676`) |
-| The safety scan passes every file (F12). Until now nobody opened these files; from this story staff do | A harmful file reaches a staff computer. Chrome shows a PDF in its own sandbox; a downloaded Excel has no such guard | Roster Row 81 (i), owner BigDev: a real scan before the first real drive (`2026-12-27-676`). Built by row `7-23-a-real-safety-scan-of-uploaded-files` |
-| A locked file cannot be opened by staff (DL11) | That family's file waits | Row `7-19` |
-| A hand-read or system-read file can START after the drive's first day | A member who paid before it starts can be offered for rejection. For a hand-read file the trustee is told | Row `7-18` (`2026-12-27-676`, second dated line) |
-| A wrong accepted line cannot be taken back | It can confirm the wrong member only if its number is exactly theirs. With a wrong amount it can block the right line, and on an open drive the member is sent the "mismatch" message | Row `7-16`; until then a reviewer confirms by hand |
-| A member who paid by NEFT cannot enter their 16-character number | They cannot be matched, however well the statement is typed | Row `7-24-accept-a-16-character-payment-number` (`2026-12-27-677`) |
-| More than 300 deposits in a file the system cannot prove | Nobody can enter it | No answer yet: ask again when this story is validated after `7-19` |
-| A family has only a paper statement or a passbook | Its file is refused, and the drive cannot be Verified until the bank gives a file | Row `7-19` (`2026-12-27-678`): the Panel sees the words; its create-story says what the helpline does |
+| **The program that makes the list has no row** | Without it staff must make the list themselves, by hand | ⚠ None. Escalated to BigDev |
+| **A member who enters their number after the list was accepted** | If the list took a neighbour's number for that deposit, `number_left_out` could not see it: the member is listed as having no entry, and a trustee decides | The trustee's case, with the file's own number unseen. ⚠ Asked of BigDev with the DLs |
+| A drive with more than 5,000 deposits in a file the system cannot prove | Its list cannot be sent | Excel or CSV from the family; the limit is BigDev's (`-690`) |
+| A file the SYSTEM reads can also stop before the last day (F7), or start after the first | Members outside those days can be offered for rejection | Row `7-18` (`2026-12-27-676`) |
+| The safety scan passes every file (F12), and staff now download them | A harmful file reaches a staff computer | Row `7-23`, Row 81 (i) |
+| A locked file no kept password opens | It waits for a file without a password | The helpline runbook; row `7-25` for the family's own page |
+| A wrong accepted line cannot be taken back | See "What this story does not do" | Row `7-16` |
+| A member who paid by NEFT cannot enter their 16-character number | They cannot be matched | Row `7-24` (`2026-12-27-677`) |
+| A family has only paper | The drive cannot be Verified until the bank gives a file | `2026-12-27-681` DL9: the helpline helps the family get it |
 
 ### References
 
-- [Source: `.decision-log.md`, `2026-12-26-660` item 1; `-663`; `-666`; `-667` and its two dated lines; `-652`, second and third dated lines]
+- [Source: `.decision-log.md`, `2026-12-27-690`; `-688`; `-689`; `-686` item 2; `-683`; `-681`; `-678`; `-677`; `-676`; `2026-12-26-667`, `-666`, `-663`, `-660`; `-652`, second and third dated lines]
 - [Source: `_bmad-output/planning-artifacts/epics.md`, Stories 7.17 and 9.3]
 - [Source: `docs/launch-gate-inventory/inventory-roster.md`, Row 81 (f)]
-- [Source: `docs/adr/ADR-0034-object-storage-tier-policy.md`; `ADR-0035-reconciliation-matcher-mechanism.md`, "Decision-support scope" and the 7.14 addendum]
-- [Source: `_bmad-output/implementation-artifacts/7-14-staff-statement-upload-screen.md`, review findings and traps; `deferred-work.md`, `7.14-CR-W2`]
+- [Source: `docs/adr/ADR-0033`; `ADR-0034`, the 7.19 addendum; `ADR-0035`, "Decision-support scope" and the 7.14 and 7.19 addenda]
+- [Source: `_bmad-output/implementation-artifacts/7-19-read-a-statement-from-any-bank.md`; `7-14-staff-statement-upload-screen.md`; `deferred-work.md`, `7.14-CR-W2`]
 - [Source: `_bmad/custom/load-bearing-invariant-checklist.md`, families 2, 3, 5, 8, 12, 13]
-- [Source: PRD FR-29, FR-30, FR-50; section 2.6 (staff do statement intake)]
+- [Source: PRD FR-29, FR-30, FR-50; section 2.6 (staff do statement intake); section 12, Phase 1 (the pilot's size)]
 
 ## Dev Agent Record
 
@@ -345,6 +344,7 @@ Say "proven red" only of a mutation you ran.
 
 - 2026-12-27: created by `bmad-create-story 7-17`; ultimate context engine analysis completed, comprehensive developer guide created. No code; no test was run.
 - 2026-12-27: validated by `bmad-create-story validate 7.17`: 8 findings to fix, 9 smaller, 2 questions (A1, B1); BigDev, *"all"*. The code was read; only the CSV reader was run, on made-up bytes (F13).
+- 2026-12-27: validated again after `7-19` landed, and rewritten around `2026-12-27-690`. The code was read; three trial scripts ran on BigDev's real samples, counts only (F18 to F20). No repo code, no test suite.
 
 ### File List
 
@@ -358,3 +358,4 @@ Say "proven red" only of a mutation you ran.
 | 2026-12-27 | 1.3 | Validated; rebased onto `d2744a477`. F13 to F15 new. AC1 to AC5 and AC7 to AC12 changed: the link's type, the file kind, the lock on sending, the sent-back lines, the count, the days covered, `stops_early`. Two errors corrected: AC12's PNB leg, and AC9 against `-667` item 1. A1 and B1 answered (`-676`, second dated line); DL1 to DL12 still not answered |
 | 2026-12-27 | 1.4 | Staff may type a 16-character number (AC3, F11, DL5); row `7-24` minted for the rest (`2026-12-27-677`). DL1 to DL12 still not answered |
 | 2026-12-27 | 1.5 | Photos and picture-only PDFs are refused, and row `7-19` comes first (`2026-12-27-678`): do-not-start line, DL10 withdrawn, AC10 cut to what stays, `image` removed from AC2, AC12 uses a bank file with a damaged line. To be validated again after `7-19`. The other DLs still not answered |
+| 2026-12-27 | 2.0 | Validated again at `1637c7a11`, after `7-19` landed, and rewritten (`2026-12-27-690`): no typing; staff download the file, a program on an office computer makes a list, the system checks it against the bank's file. A second person only when the system cannot be sure, and staff see a locked file's password, both if the Panel agrees (PQ2, PQ3 new). Limit 5,000 lines. From 7.19: no connection held while a file is read, its file kinds, its bank rules, the padded number. The do-not-start line is gone. ACs renumbered: old AC6 to AC9 are now AC7 to AC10; old AC10 is gone |

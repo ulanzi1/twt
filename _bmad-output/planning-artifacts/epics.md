@@ -5221,29 +5221,34 @@ So that it does not stand in for the right family's statement, or confirm a paym
 
 ### Story 7.17: Staff Read a Stored Statement and Type In Its Deposits `[SURFACE / CORRECTIVE]`
 
-> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-17). Required before the first real drive (Row 81 (f)). It builds the staff half of Story 9.3's "Hum aapke liye padh lenge". The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md` (created 2026-12-27; its build decisions are proposed, and who types and who checks is a Panel question, not ruled).
+> Added 2026-12-26 by Decision `2026-12-26-660` (row 7-17). Required before the first real drive (Row 81 (f)). It builds the staff half of Story 9.3's "Hum aapke liye padh lenge". The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md` (created 2026-12-27, rewritten the same day around Decision `2026-12-27-690`; some build decisions are still proposed, and three questions wait for the Panel).
+> ⭐ **Since `2026-12-27-690` nobody types a statement in.** The title keeps its old words.
 
 As a member of the Trust's staff,
-I want to open a bank statement the system could not read and type in its deposits,
-So that a family with a PDF, or with a bank that is not one of the five, is not left with a drive that can never be Verified.
+I want to add a list of deposits that a program made from a statement the system could not read, and have the system check it against the bank's own file,
+So that a family whose file the system cannot prove is not left with a drive that can never be Verified, and nobody types a statement in by hand.
 
 **Acceptance Criteria:**
 
 **Given** a stored statement waiting for transcription
 **When** permitted staff open it
-**Then** they can read the file, and the opening is logged
+**Then** they can download the file, with the password that opens it if it is locked (if the Panel agrees), and the opening is logged
 
-**Given** deposits typed in from that file
-**When** a different person has checked them against it
-**Then** they are matched as any other statement's deposits are, and the statement counts as read
+*Changed 2026-12-27 (`2026-12-27-690`, BigDev; before it, `-688`):*
 
-*Added 2026-12-27 (`2026-12-27-688`, BigDev):*
+**Given** a list of the file's deposits, with date, amount and payment number, made by a program on an office computer
+**When** permitted staff add it
+**Then** the system checks it against the bank's own file, nothing beyond those three things is kept, and payment numbers without amounts and dates are not matched
 
-**Given** a list of the file's deposits made with another tool, with date, amount and payment number
-**When** permitted staff paste or import it instead of typing
-**Then** the same rules and the same second person's check apply, nothing beyond those three things is kept, and payment numbers without amounts and dates are not matched
+**Given** a list that passes every check
+**When** the Panel has agreed that no second person is needed
+**Then** its deposits are matched as any other statement's are, and the statement counts as read
 
-> Open for this row's next validation (`-688`): with an import only one person reads the numbers against the file; its Panel note must say a first reading may come from a tool; a tool that sends a statement to another company needs the Panel first.
+**Given** a doubt about a payment number, or a file whose balance proves nothing
+**When** the list is sent on
+**Then** it counts only after a different person has accepted it
+
+> The open points of `-688` are answered by `-690`. The statement is worked on only on an office computer and is not sent to another company. ⚠ The program that makes the list has no row yet.
 
 *Added 2026-12-26 (Story 7.14's code review, `7.14-CR-W2`; `2026-12-26-667`, second dated line):*
 

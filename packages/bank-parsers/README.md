@@ -10,6 +10,7 @@ src/
   open-file.ts            opens it in a limited thread
   open-file.worker.mjs    that thread: plain JavaScript that imports only the libraries
   pdf-rows.ts             placed words of a PDF → rows of cells
+  pdf-without-headings.ts the same for a PDF whose headings are drawn as shapes (SBI)
   columns.ts              which column is which, by its heading
   prove.ts                the proof, and one canonical row per payment
   payment-number.ts       which payment number a line carries
@@ -43,8 +44,9 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
   drive days. ⛔ No clock, no locale in here. A line's id is made from its cells, so the cells must be the same at both readings.
 - **A change to how a line is read needs a new `READER_VERSION`.**
 - **⛔ Never an error text that quotes a cell.** Reason codes only. A library's own message stays in the thread.
-- **Headings, never positions.** ⛔ No bank by name anywhere in here.
-- **PDF text that wraps** belongs to one side for the whole file, and only the end of a page shows which (`pdf-rows.ts`). ⛔ "The nearest line" and
+- **Headings, never positions.** ⛔ No bank by name anywhere in here. One exception (`2026-12-27-684`): a PDF whose headings cannot be read, where the arithmetic names
+  the two amount columns. `pdf-without-headings.ts` lists what must hold.
+- **PDF text that wraps** belongs to one side for the whole file. A text that repeats its line's own reference number shows which; else only the end of a page (`pdf-rows.ts`). ⛔ "The nearest line" and
   "the side on which no number is missing" both put one member's number on another member's amount.
 - **The thread's limits:** 10 seconds, 256 MB, two at once in a process. V8 does not count byte arrays, so the parent asks for the memory itself.
 - **The worker stays a plain `.mjs`.** A `.ts` worker that imports another file starts neither under `tsx` nor under vitest. `build` copies it to `dist/src/`.

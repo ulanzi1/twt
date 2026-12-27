@@ -7,6 +7,7 @@
 // amount (F16). The whole file has ONE side. A text that repeats the number of its line's own reference column shows it; else only the end of a page: a number above the page's first dated line can belong to
 // nothing but that line, and one below its last to nothing but that last.
 
+import { rowsWithoutHeadings } from './pdf-without-headings.js';
 import { cellText, parseDate, parseMoney, type TableRow } from './cells.js';
 import { columnsOfRow, type Columns } from './columns.js';
 import { holdsPaymentNumber, numbersIn, saysChannel } from './payment-number.js';
@@ -34,7 +35,7 @@ export function hasReadableText(pages: readonly PdfPage[]): boolean {
   });
 }
 
-interface TextLine {
+export interface TextLine {
   readonly page: number;
   readonly y: number;
   readonly h: number;
@@ -42,12 +43,12 @@ interface TextLine {
   readonly words: readonly PlacedWord[];
 }
 
-const textOf = (words: readonly PlacedWord[]): string => words.map((w) => w.text).join(' ');
+export const textOf = (words: readonly PlacedWord[]): string => words.map((w) => w.text).join(' ');
 
 /** Letters this many times the page's usual height are a watermark (Axis prints its name across the table). ⛔ Kept, they glue lines together. */
 const WATERMARK = 2.5;
 
-function linesOf(page: PdfPage, pageIndex: number): TextLine[] {
+export function linesOf(page: PdfPage, pageIndex: number): TextLine[] {
   const heights = page.words.map((w) => w.h).sort((a, b) => a - b);
   const usual = heights[Math.floor(heights.length / 2)] ?? 0;
   const lines: { y: number; h: number; words: PlacedWord[] }[] = [];
@@ -170,7 +171,7 @@ const BLOCK_STEP = 3;
 /** Closer than this to its date's line, a text stands ON that line (ICICI centres the date beside five lines of text). */
 const SAME_LINE = 0.75;
 
-export type PdfRows = { readonly ok: true; readonly rows: readonly TableRow[] } | { readonly ok: false; readonly reason: 'no_headings' | 'ambiguous' };
+export type PdfRows = { readonly ok: true; readonly rows: readonly TableRow[] } | { readonly ok: false; readonly reason: 'no_headings' | 'ambiguous' | 'balance' | 'dates' };
 
 /** The same words at the same height; a page number may differ. */
 const furnitureKey = (l: TextLine): string => `${Math.round(l.y)}|${textOf(l.words).replace(/\b\d{1,3}\b/g, '#')}`;
@@ -217,7 +218,7 @@ export function pdfRows(pages: readonly PdfPage[]): PdfRows {
     if (start === 0) start = endOfPageHead(lines, before);
     parts.push({ heading: current, lines: lines.slice(start) });
   }
-  if (current === null) return { ok: false, reason: 'no_headings' };
+  if (current === null) return rowsWithoutHeadings(pages.map(linesOf));
 
   // (2) Page heads and footers: the same words at the same height on EVERY page. ⛔ On two pages is not enough: rows stand at fixed heights,
   // and a family's statement names the same payer again and again. A line that names a channel or a number is never dropped.

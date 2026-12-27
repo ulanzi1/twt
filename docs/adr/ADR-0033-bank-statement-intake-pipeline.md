@@ -144,6 +144,8 @@ Built under `2026-12-26-663`, `-666`, `2026-12-27-678` and [`2026-12-27-681`](..
 per bank" regime described above; those sections stay as history.
 
 - **By headings, never by position.** `packages/bank-parsers` finds the heading row and gives each column its role. No bank is named in its code. A new bank needs no change.
+- **One exception to "by headings"** ([`2026-12-27-684`](../../.decision-log.md#decision-2026-12-27-684)): SBI's PDF draws its headings as shapes. Where only "Balance" is text, the balance steps say which
+  column is money in. Five conditions must hold, or the file goes to a person.
 - **Four kinds of file:** Excel (`.xlsx`, `.xls`), CSV, text, and a PDF whose text can be read. The kind comes from the bytes. A picture, a scan or a PDF whose letters decode to
   nonsense is refused and not stored.
 - **A file is used only when it proves its reading,** twice: every balance follows from the one before it; and every electronic deposit inside the drive's days shows its payment
@@ -176,7 +178,7 @@ note above.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
-| 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | One reader for any bank replaces the five parsers, the allow-list and the golden files. Decisions `2026-12-27-681`, `-682`. |
+| 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | One reader for any bank replaces the five parsers, the allow-list and the golden files. Decisions `2026-12-27-681`, `-682`, `-684`. |
 | 2026-12-26 | Superseded in part | Dhiraj Rahul + Kalpana Bharti (relayed by BigDev) | The five-bank list and the per-bank approval: any bank in India. Decision `2026-12-26-666`. |
 | 2026-12-26 | Dated note | BigDev (Solo Builder) | Real files arrived; the SBI format assumption is wrong; the other four stay un-attested. Decision `2026-12-26-663`. |
 | 2026-08-01 | drafted → ratified | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day, with the baseline-format-assumption risk explicitly carried forward, not resolved. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readStatementFile, type StatementFileReading } from '../src/index.js';
 import { pdfRows, type PdfPage } from '../src/pdf-rows.js';
-import { PAYMENTS, WRAPS_ABOVE, WRAPS_BELOW, balances, csvFile, csvRows, dMonY, pdf, pdfFile, pdfPages, type Payment, type PdfShape, type Placed } from './support/files.js';
+import { PAYMENTS, WRAPS_ABOVE, WRAPS_BELOW, balances, csvFile, csvRows, dMonY, pdf, pdfFile, pdfPages, pdfWithoutHeadings, type Payment, type PdfShape, type Placed } from './support/files.js';
 
 const CONTEXT = { bankName: 'Example Bank', addedOn: '2026-12-31', window: { startInclusive: '2026-12-01', endInclusive: '2026-12-31' } };
 const read = (bytes: Uint8Array, passwords?: readonly string[]): Promise<StatementFileReading> =>
@@ -170,6 +170,73 @@ describe('on which side does the wrapped text stand? Only the end of a page says
   it('a footer whose words fall under the columns changes nothing', async () => {
     const footer = [{ x: 40, y: 300, text: 'Registered office 400013, call 1800 000 000. Keep a balance of Rs. 500.00 to avoid a charge; this statement needs no signature at all.' }];
     expect(lines(await read(pdfFile(PAYMENTS, { ...WRAPS_BELOW, footer })))).toHaveLength(PAYMENTS.length);
+  });
+});
+
+describe("headings drawn as shapes (SBI's PDF): the arithmetic names the columns (`2026-12-27-684`)", () => {
+  type Shape = Parameters<typeof pdfWithoutHeadings>[1];
+  const readShape = (payments: readonly Payment[], shape?: Shape): Promise<StatementFileReading> => read(pdf(pdfWithoutHeadings(payments, shape)));
+
+  it.each<[string, readonly Payment[], Shape]>([
+    ['one page', PAYMENTS, {}],
+    ['several pages', MANY, { perPage: 7 }],
+    ['money in left of money out', PAYMENTS, { creditFirst: true }],
+  ])('%s: the same as the CSV', async (_name, payments, shape) => {
+    const got = await readShape(payments, shape);
+    expect(lines(got)).toEqual(lines(await read(csvFile(csvRows(payments)))));
+  });
+
+  it('newest first, and each text with its own payment', async () => {
+    const got = await readShape(PAYMENTS, { newestFirst: true });
+    expect(lines(got)).toEqual(lines(await read(csvFile(csvRows(PAYMENTS)))).reverse());
+    if (got.outcome !== 'read') throw new Error('not read');
+    expect(got.entries.at(-1)!.description).toContain('512345678901');
+    expect(got.entries.at(-2)!.description).not.toContain('512345678901');
+  });
+
+  it('(a) without the word "Balance" over the balances', async () => {
+    expect(await readShape(PAYMENTS, { balanceHeading: 'Sum' })).toEqual(notProved('no_headings'));
+    const moved = pdfWithoutHeadings(PAYMENTS).map((page) => page.map((w) => (w.text === 'Balance' ? { ...w, x: 300 } : w)));
+    expect(await read(pdf(moved))).toEqual(notProved('no_headings'));
+  });
+
+  it('(b) a line with a date that has two amounts, or none', async () => {
+    const pages = pdfWithoutHeadings(PAYMENTS);
+    const third = pages[0]!.filter((w) => w.x === 82)[2]!.y;
+    const dash = pages[0]!.find((w) => w.y === third && w.text === '-' && w.x > 310)!;
+    expect(await read(pdf([pages[0]!.map((w) => (w === dash ? { ...w, x: w.x - 15, text: '1.00' } : w))]))).toMatchObject({ outcome: 'not_proved' });
+    expect(await read(pdf([pages[0]!.filter((w) => !(w.y === third && w.x > 310 && w.x < 500))]))).toMatchObject({ outcome: 'not_proved' });
+  });
+
+  it('(b) ⛔ the LAST payment, its amount printed as "500": no later balance would show that it is missing', async () => {
+    const pages = pdfWithoutHeadings(PAYMENTS);
+    const y = pages[0]!.filter((w) => w.x === 82).at(-1)!.y;
+    const odd = pages[0]!.map((w) => (w.y === y && w.text === '500.00' ? { ...w, text: '500' } : w));
+    expect(odd).not.toEqual(pages[0]);
+    expect(await read(pdf([odd]))).toEqual(notProved('ambiguous'));
+  });
+
+  it('(c) a balance that does not follow; amounts in one column only', async () => {
+    const pages = pdfWithoutHeadings(PAYMENTS);
+    const last = Math.max(...pages[0]!.filter((w) => w.y === pages[0]!.filter((v) => v.x === 82)[4]!.y).map((w) => w.x));
+    const y = pages[0]!.filter((w) => w.x === 82)[4]!.y;
+    expect(await read(pdf([pages[0]!.map((w) => (w.y === y && w.x === last ? { ...w, text: '9,999.99' } : w))]))).toEqual(notProved('balance'));
+    expect(await readShape(PAYMENTS.filter((p) => p.amount > 0))).toEqual(notProved('no_headings'));
+  });
+
+  it('(d) gaps between payments no wider than inside one: nothing says whose text it is', async () => {
+    expect(await readShape(PAYMENTS, { gap: 9 })).toEqual(notProved('ambiguous'));
+    expect(await readShape(PAYMENTS, { gap: 10 })).toEqual(notProved('ambiguous'));
+  });
+
+  it('(e) two dates that differ on a deposit; on a withdrawal they may', async () => {
+    const next = (iso: string): string => iso.replace(/\d\d$/, (d) => String(Number(d) + 1).padStart(2, '0'));
+    expect(await readShape(PAYMENTS, { valueDate: (iso, i) => (PAYMENTS[i]!.amount > 0 && i > 0 ? next(iso) : iso) })).toEqual(notProved('dates'));
+    expect((await readShape(PAYMENTS, { valueDate: (iso, i) => (PAYMENTS[i]!.amount < 0 ? next(iso) : iso) })).outcome).toBe('read');
+  });
+
+  it('the proofs of every other file hold here too: a deposit that names a channel and shows no number', async () => {
+    expect(await readShape(PAYMENTS.map((p, i) => (i === 0 ? { ...p, text: 'UPI/CR/NO NUMBER' } : p)))).toEqual(notProved('payment_number'));
   });
 });
 

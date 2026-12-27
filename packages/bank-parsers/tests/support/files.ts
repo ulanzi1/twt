@@ -225,6 +225,54 @@ export function pdfPages(payments: readonly Payment[], shape: PdfShape): Placed[
 }
 export const pdfFile = (payments: readonly Payment[], shape: PdfShape): Uint8Array => pdf(pdfPages(payments, shape));
 
+/**
+ * SBI's shape (`2026-12-27-684`): the headings are drawn as shapes, all but "Balance"; two dates; a dash for nothing; the text runs above AND below its
+ * date, and the gaps between payments are wider than those inside one.
+ */
+export function pdfWithoutHeadings(
+  payments: readonly Payment[],
+  {
+    balanceHeading = 'Balance',
+    valueDate = (iso: string) => iso,
+    gap = 13,
+    perPage = 12,
+    creditFirst = false,
+    newestFirst = false,
+  }: {
+    readonly balanceHeading?: string;
+    readonly valueDate?: (iso: string, index: number) => string;
+    /** From one payment's last text line to the next one's first; inside a payment it is 9. */
+    readonly gap?: number;
+    readonly perPage?: number;
+    readonly creditFirst?: boolean;
+    readonly newestFirst?: boolean;
+  } = {},
+): Placed[][] {
+  const after = balances(payments);
+  const rows = payments.map((p, i) => ({ p, i }));
+  if (newestFirst) rows.reverse();
+  const pages: Placed[][] = [];
+  for (let from = 0; from < rows.length; from += perPage) {
+    const page: Placed[] = [{ x: 514, y: 804, text: balanceHeading, size: 10 }, { x: 269, y: 30, text: `Page no. ${pages.length + 1}`, size: 10 }];
+    if (from === 0) page.push({ x: 66, y: 830, text: 'Clear Balance' }, { x: 203, y: 820, text: 'Statement From : 01-12-2026 to 31-12-2026', size: 10 });
+    let y = 770;
+    for (const { p, i } of rows.slice(from, from + perPage)) {
+      const lines = ['DEP TFR', p.text.slice(0, 24), p.text.slice(24, 48), p.text.slice(48), 'AT 01234 PATNA'].filter((t) => t !== '');
+      lines.forEach((text, k) => page.push({ x: 138, y: y - k * 9, text }));
+      const dated = y - [7, 3, 16][i % 3]!; // two points above the second line or the third (one line for the reader), or between two
+      const amount = inr(Math.abs(p.amount));
+      const [own, other] = p.amount > 0 !== creditFirst ? [480, 383] : [383, 480];
+      page.push(
+        { x: 27, y: dated, text: dmy(p.date) }, { x: 82, y: dated, text: dmy(valueDate(p.date, i)) }, { x: 304, y: dated, text: '-' },
+        { x: right(own, amount), y: dated, text: amount }, { x: right(other, '-'), y: dated, text: '-' }, { x: right(548, inr(after[i]!)), y: dated, text: inr(after[i]!) },
+      );
+      y -= (lines.length - 1) * 9 + gap;
+    }
+    pages.push(page);
+  }
+  return pages;
+}
+
 /** Axis's shape: the text starts ABOVE its date, the payment number first. */
 export const WRAPS_ABOVE: PdfShape = { wrap: (text) => (text.length > 32 ? { lines: [text.slice(0, 32), text.slice(32)], on: 1 } : { lines: [text], on: 0 }) };
 /** The text runs on BELOW its date, and the payment number with it. */

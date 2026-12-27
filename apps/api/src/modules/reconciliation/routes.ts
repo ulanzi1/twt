@@ -14,6 +14,7 @@
 // 4xx when the nominee is not a validated nominee / the claim has no `live` or `closed` pool (never a 500, never an oracle).
 
 import {
+  BANK_STATEMENT_REFUSALS,
   BankStatementUploadRequest,
   BankStatementUploadResponse,
   StatementDrivesQuery,
@@ -52,8 +53,8 @@ const CLAIM_FILE_STEP_UP_CONTEXT = 'claim_file';
 const CLAIM_HANDOVER_ACTION_CONTEXT = 'claim_handover';
 
 /** Non-file upload fields ride the querystring (the 6.5 `documentType` precedent; the bytes ride multipart). */
-const MemberUploadQuery = BankStatementUploadRequest.pick({ bank_code: true }).strict();
-const StaffUploadQuery = BankStatementUploadRequest; // bank_code + claim_case_id
+const MemberUploadQuery = BankStatementUploadRequest.pick({ bank_name: true }).strict();
+const StaffUploadQuery = BankStatementUploadRequest; // bank_name + claim_case_id
 const PariwarParam = z.object({ pariwarId: z.string().uuid() }).strict();
 const StatementParam = z.object({ pariwarId: z.string().uuid(), statementEventId: z.string().uuid() }).strict();
 
@@ -66,6 +67,16 @@ const StatementParam = z.object({ pariwarId: z.string().uuid(), statementEventId
  * request-scoped tx rather than opening/closing its own.
  */
 const pendingMatchEnqueue = new WeakMap<FastifyRequest, { readonly cycleId: string; readonly pariwarId: string }>();
+
+/** The bank the statement is for, by its name on the claim (Story 7.19, DL1): asked only when the claim's accounts are at different banks. */
+async function bankOf(scopeTx: ScopeTx, pariwarId: ids.PariwarId, claimCaseId: ids.ClaimId, named: string | undefined): Promise<string> {
+  const accounts = await reconciliation.listFamilyBanks(scopeTx.tx, { pariwarId, claimCaseIds: [claimCaseId] });
+  const bank = reconciliation.chooseStatementBank(accounts.get(claimCaseId) ?? [], named);
+  if ('bankName' in bank) return bank.bankName;
+  throw bank.refused === 'required'
+    ? new BadRequestError('Which of the family’s banks is this statement from?', BANK_STATEMENT_REFUSALS.bankRequired)
+    : new BadRequestError('That bank is not on this claim', 'reconciliation.bank_not_on_claim');
+}
 
 export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps): void {
   const h = createReconciliationHandlers(deps);
@@ -103,7 +114,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
       if (!memberIdStr || !pariwarIdStr) {
         throw new UnauthorizedError('Authentication required', 'auth.session_required');
       }
-      const { bank_code: bankCode } = request.query as z.infer<typeof MemberUploadQuery>;
+      const { bank_name: named } = request.query as z.infer<typeof MemberUploadQuery>;
       const pariwarId = ids.pariwarId(pariwarIdStr);
       const memberId = ids.memberId(memberIdStr);
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
@@ -121,7 +132,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
           poolId: ids.poolId(active.pool.poolId),
           claimCaseId: ids.claimId(active.pool.claimCaseId),
           cycleId: active.pool.cycleId,
-          bankCode,
+          bankName: await bankOf(scopeTx, pariwarId, ids.claimId(active.pool.claimCaseId), named),
           actorId: memberIdStr,
           role: 'nominee',
         };
@@ -157,7 +168,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
       if (!scopeTx || !operatorId) {
         throw new UnauthorizedError('Authentication required', 'auth.session_required');
       }
-      const { bank_code: bankCode, claim_case_id: claimCaseIdStr } = request.query as z.infer<
+      const { bank_name: named, claim_case_id: claimCaseIdStr } = request.query as z.infer<
         typeof StaffUploadQuery
       >;
       if (!claimCaseIdStr) {
@@ -178,7 +189,7 @@ export function registerReconciliationRoutes(app: FastifyInstance, deps: AppDeps
         poolId: ids.poolId(pool.poolId),
         claimCaseId: ids.claimId(pool.claimCaseId),
         cycleId: pool.cycleId,
-        bankCode,
+        bankName: await bankOf(scopeTx, pariwarId, ids.claimId(pool.claimCaseId), named),
         actorId: operatorId,
         role: 'staff',
       };

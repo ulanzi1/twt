@@ -695,6 +695,12 @@ allow:
     reason: >-
       Documentation gloss "Yogdaan Bahi (passbook)" pairing the canonical term with its
       English referent — not member-visible copy that uses the prohibited word.
+  # Story 7.19 — RATIFIED words (`2026-12-27-683` Q1 A). Pinned to the one sentence; raised with BigDev in the story's completion notes.
+  - file: packages/i18n/locales/en/nominee-console.json
+    pattern: 'If you have only a passbook or a printed statement, please call us\. We will help you get the file\.'
+    reason: >-
+      The passbook the family's BANK gives it, not the member's Yogdaan Bahi: the canonical term would name another thing.
+      The sentence is the Trustee Panel's, verbatim, and may not be reworded.
   # Story 10.7 reports-&-exports library — the FIRST admin surface to contain the word
   # "report". The `report → Sahyog Vivran` vocabulary term is the MEMBER-visible register
   # (UX-DR71; it "bites Epic 2+ member surfaces, NOT admin code" — see the vocabulary

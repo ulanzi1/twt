@@ -36,7 +36,8 @@ const statement = (over: Partial<StatementDrive['statements'][number]> = {}): St
 });
 const drive = (over: Partial<StatementDrive> = {}): StatementDrive => ({
   pool_id: POOL, claim_case_id: CLAIM, pool_canonical_identifier: 'P-2026-12-001', deceased_name: 'Shanti Devi', state: 'closed', closed_at: '2026-12-15T06:00:00.000Z',
-  family_banks: [{ bank_name: 'State Bank of India', branch: 'Gaya' }], missing_statement: 'failed', statements: [statement()], ...over,
+  family_banks: [{ bank_name: 'State Bank of India', branch: 'Gaya' }, { bank_name: 'Uttar Bihar Gramin Bank', branch: null }],
+  banks: ['State Bank of India', 'Uttar Bihar Gramin Bank'], missing_statement: 'failed', statements: [statement()], ...over,
 });
 const answer = (over: Partial<StatementDrivesResponse> = {}): StatementDrivesResponse => ({ drives: [drive()], truncated: false, can_upload: true, can_set_aside: true, ...over });
 const csv = (name = 'statement.csv') => new File(['x'], name, { type: 'text/csv' });
@@ -53,7 +54,7 @@ function mount() {
 const notice = () => screen.findByTestId('bank-statements-notice');
 async function toConfirm(file = csv()) {
   fireEvent.click(await screen.findByTestId('add-statement-open'));
-  fireEvent.change(screen.getByTestId('add-statement-bank'), { target: { value: 'pnb' } });
+  fireEvent.change(screen.getByTestId('add-statement-bank'), { target: { value: 'Uttar Bihar Gramin Bank' } });
   fireEvent.change(screen.getByTestId('add-statement-file'), { target: { files: [file] } });
   fireEvent.click(screen.getByTestId('add-statement-next'));
 }
@@ -147,21 +148,20 @@ describe('the list (AC1)', () => {
 });
 
 describe('adding a statement (AC2)', () => {
-  it('asks for the bank and the file, and refuses anything but a CSV, before anything is sent', async () => {
+  it('asks for the bank and the file before anything is sent; which files are taken is the server’s to say', async () => {
     mount();
     fireEvent.click(await screen.findByTestId('add-statement-open'));
     expect((screen.getByTestId('add-statement-bank') as HTMLSelectElement).value).toBe(''); // none preselected
     fireEvent.click(screen.getByTestId('add-statement-next'));
     expect(screen.getByTestId('add-statement-prompt').textContent).toBe('Choose the bank.');
-    fireEvent.change(screen.getByTestId('add-statement-bank'), { target: { value: 'sbi' } });
+    expect([...(screen.getByTestId('add-statement-bank') as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Choose a bank…', 'State Bank of India', 'Uttar Bihar Gramin Bank']);
+    fireEvent.change(screen.getByTestId('add-statement-bank'), { target: { value: 'State Bank of India' } });
     fireEvent.click(screen.getByTestId('add-statement-next'));
     expect(screen.getByTestId('add-statement-prompt').textContent).toBe('Choose the file.');
-    for (const name of ['statement.pdf', 'statement.xlsx', 'statement.csv.txt']) {
-      fireEvent.change(screen.getByTestId('add-statement-file'), { target: { files: [csv(name)] } });
-      fireEvent.click(screen.getByTestId('add-statement-next'));
-      expect(screen.getByTestId('add-statement-prompt').textContent).toMatch(/^Only a CSV file/);
-    }
     expect(screen.queryByTestId('add-statement-confirm')).toBeNull();
+    fireEvent.change(screen.getByTestId('add-statement-file'), { target: { files: [new File(['x'], 'statement', { type: '' })] } });
+    fireEvent.click(screen.getByTestId('add-statement-next'));
+    expect(screen.getByTestId('add-statement-confirm')).toBeTruthy();
     expect(api.addStatement).not.toHaveBeenCalled();
   });
 
@@ -171,23 +171,51 @@ describe('adding a statement (AC2)', () => {
     const file = csv('STATEMENT.CSV');
     await toConfirm(file);
     const words = screen.getByTestId('add-statement-confirm');
-    expect(words.textContent).toMatch(/^Add this file to Shanti Devi’s drive \(P-2026-12-001\), as a statement from Punjab National Bank\?/);
+    expect(words.textContent).toMatch(/^Add this file to Shanti Devi’s drive \(P-2026-12-001\), as a statement from Uttar Bihar Gramin Bank\?/);
     expect(document.activeElement).toBe(words);
     expect(api.addStatement).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('add-statement-submit'));
     expect((await notice()).textContent).toBe('Added. 7 lines were read and 2 were skipped. It will be checked shortly.');
-    expect(api.addStatement).toHaveBeenCalledWith(PARIWAR, CLAIM, 'pnb', file);
+    expect(api.addStatement).toHaveBeenCalledWith(PARIWAR, CLAIM, 'Uttar Bihar Gramin Bank', file);
     await waitFor(() => expect(api.getStatementDrives).toHaveBeenCalledTimes(2));
     expect(document.activeElement).toBe(await notice());
   });
 
-  it('a file nothing could be read from: says so, and that the drive still needs one', async () => {
+  it.each([
+    [['State Bank of India'], /as a statement from State Bank of India\?/],
+    [[], /^Add this file to Shanti Devi’s drive \(P-2026-12-001\)\? A file/],
+  ])('Story 7.19 (AC7) — with one bank or none the bank is not asked, and none is sent: %j', async (banks, words) => {
+    api.getStatementDrives.mockResolvedValue(answer({ drives: [drive({ banks })] }));
+    api.addStatement.mockResolvedValue({ outcome: 'parsed', summary: { rows_parsed: 1, rows_rejected: 0 } });
+    mount();
+    fireEvent.click(await screen.findByTestId('add-statement-open'));
+    expect(screen.queryByTestId('add-statement-bank')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('add-statement-file'));
+    const file = csv();
+    fireEvent.change(screen.getByTestId('add-statement-file'), { target: { files: [file] } });
+    fireEvent.click(screen.getByTestId('add-statement-next'));
+    expect(screen.getByTestId('add-statement-confirm').textContent).toMatch(words);
+    fireEvent.click(screen.getByTestId('add-statement-submit'));
+    await notice();
+    expect(api.addStatement).toHaveBeenCalledWith(PARIWAR, CLAIM, null, file);
+  });
+
+  it('an old statement shows its bank by name, a new one by the name it has', async () => {
+    api.getStatementDrives.mockResolvedValue(
+      answer({ drives: [drive({ statements: [statement(), statement({ statement_event_id: '8', bank_code: 'Uttar Bihar Gramin Bank' })] })] }),
+    );
+    mount();
+    expect((await screen.findByTestId(`statement-${BAD}`)).textContent).toContain('State Bank of India · added');
+    expect(screen.getByTestId('statement-8').textContent).toContain('Uttar Bihar Gramin Bank · added');
+  });
+
+  it('a file that did not prove its reading: says so, and that it waits to be read by hand', async () => {
     api.addStatement.mockResolvedValue({ outcome: 'fallback', fallback: { reason: 'parse_failed', slaHours: 48 } });
     mount();
     await toConfirm();
     fireEvent.click(screen.getByTestId('add-statement-submit'));
     const line = await notice();
-    expect([line.getAttribute('role'), line.textContent]).toEqual(['alert', 'The file was added, but no payments could be read from it. This drive still needs a statement.']);
+    expect([line.getAttribute('role'), line.textContent]).toEqual(['alert', 'The file was added, but the system could not be sure that it read it correctly. It now waits to be read by hand.']);
   });
 
   it('⭐ a step-up holds the upload and re-sends the SAME file after the code', async () => {
@@ -199,7 +227,7 @@ describe('adding a statement (AC2)', () => {
     await passStepUp();
     await notice();
     expect(api.requestStepUp).toHaveBeenCalledWith('claim_file');
-    expect(api.addStatement.mock.calls).toEqual([[PARIWAR, CLAIM, 'pnb', file], [PARIWAR, CLAIM, 'pnb', file]]);
+    expect(api.addStatement.mock.calls).toEqual([[PARIWAR, CLAIM, 'Uttar Bihar Gramin Bank', file], [PARIWAR, CLAIM, 'Uttar Bihar Gramin Bank', file]]);
     expect(api.addStatement.mock.calls[1]![3]).toBe(file);
   });
 
@@ -211,6 +239,10 @@ describe('adding a statement (AC2)', () => {
     [new ApiError(400, 'reconciliation.empty', 'x'), /is empty/],
     [new ApiError(503, 'reconciliation.storage_unavailable', 'x'), /Nothing was added/],
     [new ApiError(503, 'reconciliation.append_contention', 'x'), /busy just now/],
+    [new ApiError(422, 'reconciliation.not_a_statement_file', 'x'), /photo, a scanned page.*Nothing was added.*Excel, CSV, text or PDF/],
+    [new ApiError(422, 'reconciliation.file_locked', 'x'), /locked with a password.*Never ask the family for the password/],
+    [new ApiError(400, 'reconciliation.bank_required', 'x'), /Choose which one/],
+    [new ApiError(400, 'reconciliation.bank_not_on_claim', 'x'), /changed meanwhile/],
     [new ApiError(403, 'authz.denied', 'x'), /do not have permission/],
     [new TypeError('Failed to fetch'), /may have been added/],
     [new ApiError(502, 'http.502', 'x'), /may have been added/],

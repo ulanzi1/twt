@@ -1,0 +1,176 @@
+// @vitest-environment jsdom
+// Story 7.19 (AC7, AC9, AC12) — <BankStatementUpload> EXECUTED with React DOM and mocked native primitives, inside a REAL `<LocaleProvider>`.
+// What the pure view tests cannot show: which words stand on screen, that the password goes before the file, that the SAME file is sent again,
+// and that the password is written nowhere. Native layout and a real screen reader still need the emulator.
+import '@testing-library/jest-dom/vitest'
+import { createElement, type ReactNode } from 'react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { ApiError } from '@twt/api-client'
+import { getCatalog } from '@twt/i18n'
+import { LocaleProvider } from '@twt/i18n/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mock = vi.hoisted(() => ({
+  upload: vi.fn(),
+  pick: vi.fn(),
+  announce: vi.fn(),
+  focus: vi.fn(),
+  stored: new Map<string, string>(),
+  input: {} as Record<string, unknown>,
+}))
+vi.mock('../../lib/mmkv', () => ({
+  mmkvStorage: { getItem: (k: string) => mock.stored.get(k) ?? null, setItem: (k: string, v: string) => void mock.stored.set(k, v), removeItem: (k: string) => void mock.stored.delete(k) },
+}))
+vi.mock('../../lib/member-api', () => ({ memberAuth: { memberUploadBankStatement: mock.upload } }))
+vi.mock('../../lib/announce', () => ({ announce: mock.announce }))
+vi.mock('expo-document-picker', () => ({ getDocumentAsync: mock.pick }))
+vi.mock('expo-linking', () => ({ openURL: vi.fn() }))
+vi.mock('react-native', () => ({ StyleSheet: { hairlineWidth: 1 } }))
+vi.mock('tamagui', async () => {
+  const { createElement, forwardRef, useImperativeHandle } = await import('react')
+  type Props = Record<string, unknown> & { children?: ReactNode; testID?: string }
+  const box = (props: Props) => createElement('div', { 'data-testid': props.testID }, props.children)
+  return {
+    YStack: box, XStack: box, Text: box, Paragraph: box, Spinner: () => null,
+    Input: forwardRef((props: Props & { value?: string; onChangeText?: (v: string) => void }, ref) => {
+      mock.input = props
+      useImperativeHandle(ref, () => ({ focus: mock.focus }))
+      return createElement('input', { 'data-testid': props.testID, value: props.value ?? '', onChange: (e: { target: { value: string } }) => props.onChangeText?.(e.target.value) })
+    }),
+    Button: (props: Props & { onPress?: () => void; disabled?: boolean }) =>
+      createElement('button', { onClick: props.onPress, disabled: props.disabled, 'data-testid': props.testID }, props.children),
+  }
+})
+
+import { BankStatementUpload } from '../../components/nominee-console/BankStatementUpload'
+
+const FILE = { uri: 'file:///cache/s.pdf', name: 's.pdf', mimeType: 'application/pdf' }
+const refusal = (code: string) => new ApiError(422, `reconciliation.${code}`, 'x')
+const parsed = { outcome: 'parsed', summary: { rows_parsed: 4, rows_rejected: 0 } }
+const mount = (locale: 'en' | 'hi' = 'en', banks: string[] = ['Uttar Bihar Gramin Bank']) =>
+  render(createElement(LocaleProvider, { initialLocale: locale }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', banks })))
+const press = async (el: HTMLElement) => act(async () => void fireEvent.click(el))
+const words = (locale: 'en' | 'hi' = 'en') => getCatalog(locale, 'nominee-console')!
+const chooseFile = (locale: 'en' | 'hi' = 'en') => press(screen.getByText(words(locale)['upload.choose_file']!))
+/** The fields of the n-th upload, in the order they were appended. */
+const fields = (n: number) => [...(mock.upload.mock.calls[n]![0] as { parts: [string, unknown][] }).parts]
+const send = async (password: string) => {
+  fireEvent.change(screen.getByTestId('statement-password-input'), { target: { value: password } })
+  await press(screen.getByTestId('statement-password-send'))
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mock.upload.mockReset()
+  mock.stored.clear()
+  mock.pick.mockResolvedValue({ canceled: false, assets: [FILE] })
+  // React Native's FormData keeps `{ uri, name, type }` as it is; jsdom's would turn it into "[object Object]".
+  vi.stubGlobal('FormData', class { parts: [string, unknown][] = []; append(name: string, value: unknown) { this.parts.push([name, value]) } })
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe.each(['en', 'hi'] as const)('the ratified words on screen (%s)', (locale) => {
+  it('a photo or a scan: what to send, that we help, a button to choose again and one to call us', async () => {
+    mock.upload.mockRejectedValue(refusal('not_a_statement_file'))
+    mount(locale)
+    await chooseFile(locale)
+    const w = words(locale)
+    const box = screen.getByTestId('statement-refused')
+    for (const key of ['title', 'body', 'paper']) expect(box).toHaveTextContent(w[`upload.refused.${key}`]!)
+    expect(box).toHaveTextContent(getCatalog(locale, 'common')!['call_helpline.label']!)
+    expect(mock.announce).toHaveBeenCalledWith(w['upload.refused.title'])
+    expect(mock.stored.get('nominee-console.resume.v1.P-1') ?? '').not.toContain('s.pdf') // that file is no use: nothing to come back to
+    await press(screen.getByTestId('statement-refused-again'))
+    expect(screen.getByText(w['upload.choose_file']!)).toBeInTheDocument()
+  })
+
+  it('a locked file: its password, that we keep it, and that staff never ask for it — ⛔ no tick box', async () => {
+    mock.upload.mockRejectedValue(refusal('password_needed'))
+    mount(locale)
+    await chooseFile(locale)
+    const w = words(locale)
+    const box = screen.getByTestId('statement-password')
+    for (const key of ['title', 'ask', 'kept', 'never']) expect(box).toHaveTextContent(w[`upload.password.${key}`]!)
+    expect(screen.queryByText(w['upload.password.wrong']!)).toBeNull()
+    expect([mock.announce.mock.calls, mock.focus.mock.calls.length]).toEqual([[[w['upload.password.title']]], 1])
+  })
+})
+
+describe('the password', () => {
+  it('goes BEFORE the file, with the SAME file, exactly as typed; a wrong one asks again and keeps the file', async () => {
+    mock.upload.mockRejectedValueOnce(refusal('password_needed')).mockRejectedValueOnce(refusal('password_wrong')).mockResolvedValueOnce(parsed)
+    mount()
+    await chooseFile()
+    expect(fields(0).map(([name]) => name)).toEqual(['file'])
+    expect(screen.getByTestId('statement-password-send')).toBeDisabled()
+
+    await send('RAME 1987')
+    expect(screen.getByText(words()['upload.password.wrong']!)).toBeInTheDocument()
+    expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.password.wrong'])
+    await send(' RAME1987 ')
+    const file = { uri: FILE.uri, name: 's.pdf', type: 'application/pdf' }
+    expect(fields(1)).toEqual([['password', 'RAME 1987'], ['file', file]])
+    expect(fields(2)).toEqual([['password', ' RAME1987 '], ['file', file]])
+    expect(mock.pick).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(words()['upload.success.title']!)).toBeInTheDocument()
+  })
+
+  it('⛔ is in no draft and no address, whatever happens to the upload', async () => {
+    mock.upload.mockRejectedValueOnce(refusal('password_needed')).mockRejectedValueOnce(new TypeError('Network request failed'))
+    mount()
+    await chooseFile()
+    const saved: string[] = []
+    const set = mock.stored.set.bind(mock.stored)
+    mock.stored.set = (k, v) => (saved.push(v), set(k, v))
+    await send('RAME1987')
+    expect(saved.length).toBeGreaterThan(0)
+    expect(saved.join()).not.toContain('RAME1987')
+    expect(mock.upload.mock.calls.map((c) => c[1])).toEqual([undefined, undefined])
+    // The connection was lost: the file and what was typed stay, so nobody types it a second time.
+    expect(screen.getByTestId('statement-password-input')).toHaveValue('RAME1987')
+    expect(screen.getByText(words()['upload.error.generic']!)).toBeInTheDocument()
+  })
+
+  it('is hidden until the person asks to see it, and the phone neither corrects nor stores it', async () => {
+    mock.upload.mockRejectedValue(refusal('password_needed'))
+    mount()
+    await chooseFile()
+    expect(mock.input).toMatchObject({ secureTextEntry: true, autoCorrect: false, autoCapitalize: 'none', autoComplete: 'off', importantForAutofill: 'no', maxLength: 128 })
+    await press(screen.getByTestId('statement-password-show'))
+    expect(mock.input).toMatchObject({ secureTextEntry: false })
+  })
+
+  it('choosing another file forgets both', async () => {
+    mock.upload.mockRejectedValue(refusal('password_needed'))
+    mount()
+    await chooseFile()
+    fireEvent.change(screen.getByTestId('statement-password-input'), { target: { value: 'x' } })
+    await press(screen.getByTestId('statement-password-other-file'))
+    await chooseFile()
+    expect(screen.getByTestId('statement-password-input')).toHaveValue('')
+  })
+})
+
+describe('the bank (DL1)', () => {
+  it('one bank: not asked, none sent', async () => {
+    mock.upload.mockResolvedValue(parsed)
+    mount()
+    expect(screen.queryByText(words()['upload.bank_prompt']!)).toBeNull()
+    await chooseFile()
+    expect(mock.upload.mock.calls[0]![1]).toBeUndefined()
+  })
+
+  it('two banks: asked with the existing question, by their own names; the choice is sent and remembered', async () => {
+    mock.upload.mockRejectedValue(new TypeError('Network request failed'))
+    mount('en', ['Uttar Bihar Gramin Bank', 'HDFC Bank'])
+    expect(screen.getByText(words()['upload.bank_prompt']!)).toBeInTheDocument()
+    expect(screen.getByText(words()['upload.choose_file']!)).toBeDisabled()
+    await press(screen.getByText('HDFC Bank'))
+    await chooseFile()
+    expect(mock.upload.mock.calls[0]![1]).toBe('HDFC Bank')
+    expect(mock.stored.get('nominee-console.resume.v1.P-1')).toContain('"bankName":"HDFC Bank"')
+  })
+})

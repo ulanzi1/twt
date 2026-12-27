@@ -64,7 +64,7 @@ import {
 import { DEFAULT_STAFF_TAKEOVER_THRESHOLD_DAYS, computeStaffTakeover } from '../nominee-console/takeover.js';
 import { POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE } from '../nominee-console/read.js';
 import { listEntriesForPools } from './entries.js';
-import { listFamilyBanks, type FamilyBank } from './family-banks-read.js';
+import { isSameBank, listFamilyBanks, type FamilyBank } from './family-banks-read.js';
 import {
   STATEMENT_EVENT_COLUMNS,
   STATEMENT_EVENT_TYPES,
@@ -1062,7 +1062,7 @@ export async function getReconciliationCaseDetail(
     empty: uploads.filter((u) => statusOf(u) === 'empty').length,
     // A request that names no bank has none to match: any later statement that has been read answers it.
     awaitingTranscription: transcriptionRequests.filter(
-      ({ version, bankCode }) => !isTranscriptionAnswered(poolId, version, statements, (id) => bankCode === null || bankOf.get(id) === bankCode),
+      ({ version, bankCode }) => !isTranscriptionAnswered(poolId, version, statements, (id) => bankCode === null || isSameBank(bankOf.get(id) ?? '', bankCode)),
     ).length,
     notYetRead: uploads.filter((u) => !savedRows.has(u.statementEventId) && (statusOf(u) === 'failed' || statusOf(u) === 'waiting')).length,
   };

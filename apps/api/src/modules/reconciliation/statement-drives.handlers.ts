@@ -61,6 +61,7 @@ export function createStatementDrivesHandlers(deps: AppDeps) {
             state: d.state,
             closed_at: d.closedAt?.toISOString() ?? null,
             family_banks: d.familyBanks.map((b) => ({ bank_name: b.bankName, branch: b.branch })),
+            banks: reconciliation.differentBanks(d.familyBanks),
             missing_statement: d.missing,
             statements: d.statements.map((s) => ({
               statement_event_id: s.statementEventId,

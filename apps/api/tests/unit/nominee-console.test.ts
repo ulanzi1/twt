@@ -14,6 +14,7 @@ import type { AppDeps } from '../../src/context.js';
 const resolveActiveNomineePool = vi.fn();
 const resolvePoolOpenAt = vi.fn();
 const resolveLastEngagedAt = vi.fn();
+const listFamilyBanks = vi.fn();
 
 vi.mock('@twt/domain', async (importActual) => {
   const actual = await importActual<typeof import('@twt/domain')>();
@@ -27,6 +28,7 @@ vi.mock('@twt/domain', async (importActual) => {
       resolvePoolOpenAt,
       resolveLastEngagedAt,
     },
+    reconciliation: { ...actual.reconciliation, listFamilyBanks },
   };
 });
 
@@ -82,6 +84,7 @@ function resetMocks() {
   // Story 9.3: the engagement read defaults to null (never uploaded ⇒ the clock runs from poolOpenAt, the
   // pre-9.3 behaviour these vectors assert). A test that exercises a reset can override it.
   resolveLastEngagedAt.mockResolvedValue(null);
+  listFamilyBanks.mockResolvedValue(new Map());
 }
 
 describe('nomineeConsole handler — the validated-nominee gate + takeover verdict', () => {
@@ -107,6 +110,7 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
       isNominee: true,
       pool: { letterCode: 'F', name: null, canonicalIdentifier: 'P-2026-07-001' },
       takeover: { eligible: false, daysSinceEngagement: 9 },
+      banks: [],
       poolOpenAtIso: '2026-07-01T00:00:00.000Z',
       lastUpdatedIso: '2026-07-10T00:00:00.000Z',
     });

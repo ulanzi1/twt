@@ -134,7 +134,6 @@ import { registerSurveyPublishWorker } from './scheduler/survey-publish.js';
 import { registerModerationNotifyWorker } from './scheduler/moderation-notify.js';
 import {
   DEFAULT_MATCHER_CRON,
-  DEFAULT_MATCHER_PARSER_SLUG,
   registerReconciliationMatchWorkers,
 } from './matcher/matcher-worker.js';
 import { buildContributionProviderResolver, resolveChannelSecret, resolveSmsDltConfig } from './scheduler/contribution-providers.js';
@@ -270,8 +269,6 @@ const CLOSE_CYCLE_ALERT_SWEEP_CRON =
   process.env['CLOSE_CYCLE_ALERT_SWEEP_CRON'] ?? DEFAULT_CLOSE_CYCLE_ALERT_SWEEP_CRON;
 // The settle sweep (Story 7.12) — the `pool.settled` / `alert.settled` PRODUCER, hourly at :30 IST. Overridable.
 const SETTLE_CYCLE_SWEEP_CRON = process.env['SETTLE_CYCLE_SWEEP_CRON'] ?? DEFAULT_SETTLE_CYCLE_SWEEP_CRON;
-// The bank-statement parser slug the matcher re-parses under (mirrors apps/api's RECONCILIATION_PARIWAR_SLUG).
-const RECONCILIATION_PARIWAR_SLUG = process.env['RECONCILIATION_PARIWAR_SLUG'] ?? DEFAULT_MATCHER_PARSER_SLUG;
 // Rows older than this (default the 10× TTL constant) are reclaimed. Overridable like the cron cadences.
 const VALIDITY_CACHE_GC_MAX_AGE_SECONDS = Number(
   process.env['VALIDITY_CACHE_GC_MAX_AGE_SECONDS'] ?? validityCache.VALIDITY_CACHE_GC_MAX_AGE_SECONDS,
@@ -1123,7 +1120,7 @@ async function main(): Promise<void> {
       {
         pool,
         bankStatementStorage,
-        parserSlug: RECONCILIATION_PARIWAR_SLUG,
+        encryption: jobsEncryption, // Story 7.19 — a locked file is opened with the family's password
         enqueueConfirmedNotify: (input) =>
           enqueueContributionConfirmedNotification(
             boss,

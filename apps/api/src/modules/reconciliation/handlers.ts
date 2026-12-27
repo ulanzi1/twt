@@ -5,49 +5,52 @@
 //   · nominee (Sunita) — member Ravi-mode session + `claim_handover` step-up — /member/reconciliation/statements
 //   · staff (District-Admin takeover/fallback) — admin scope-tx + `claim.file` — /p/:pariwarId/reconciliation/statements
 //
-// ── The upload core (AC1) ───────────────────────────────────────────────────────────────────────────
-// guard/authz (route + pool resolution) → read the multipart file → MIME/byte-cap/emptiness → VIRUS-SCAN
-// (AR-45-wrapped) → STORE the raw bytes (AR-45-wrapped; Decision D2 — the blob, never the entries) → run
-// `readStatement` INLINE over the buffer (~5s, HTTP 200 sync — contrast 6.5's async 202 OCR) → emit
-// `reconciliation.statement-uploaded` (the metadata row + audit provenance + the engagement heartbeat,
-// Decision D6) → return the `ParseResultSummary` (parsed) OR route to the "Hum aapke liye padh lenge"
-// human fallback (unparseable), which ALSO raises `reconciliation.manual_transcription_requested` (AC2/AC3).
+// ── The upload core, in this order (Story 7.19, AC8) ───────────────────────────────────────────────
+// size and emptiness → VIRUS-SCAN (AR-45-wrapped) → what kind of file it is, from its bytes → open it and read it, in a limited thread
+// (`readStatementFile`) → refuse it, or ask for its password → ONLY THEN store the raw bytes (AR-45-wrapped) → the cycle's lock, the settled
+// check, the event and the password, as one transaction.
+//   · Refused (a photo, a scan, no statement) or still locked: a 422, nothing stored, ⛔ no event, ⛔ no request to staff, one audit line
+//     (`2026-12-27-678`; the audit line has a reason code, never the file's name).
+//   · A real file that did not prove its reading: stored, and staff are asked to read it (AC2/AC3 of 9.3) — never a crash, never a silent drop.
+//   · Read and proved: the `ParseResultSummary`.
 //
-// ── CSV-first with human fallback (Decision D1 — LOCKED) ────────────────────────────────────────────
-// An allowlisted-bank CSV parses inline. ANYTHING ELSE — a non-CSV MIME (PDF/image), an unknown bank, or
-// an allowlisted CSV the parser cannot normalize — routes to the fallback (a stored blob + a staff
-// transcription task), NEVER a crash, NEVER a silent drop. No OCR path in 9.3 (re-opening 9.2 D2 is
-// forbidden). The fallback is precisely what makes "accepts PDF" honest without a v1 OCR engine.
+// ⭐ The matcher reads the stored file again, hours later, with the SAME function and the same inputs (`apps/jobs` matcher-worker).
+//
+// ── A password (AC9) ───────────────────────────────────────────────────────────────────────────────
+// The family's locked file: the drive's kept passwords are tried first; one the family types is kept only when no kept one opened the file and
+// the upload is committed. ⛔ Never in an address, a log, an event, an audit line or an error text. Staff have no password to give.
 //
 // ── AR-45 (AC4) ─────────────────────────────────────────────────────────────────────────────────────
 // The two EXTERNAL calls — the object-storage `put` + the virus-scan — are wrapped with retry-with-backoff
 // + timeout + a circuit-breaker (`ResilientCall`). A storage/scanner outage degrades to a dignified 503
-// (`ServiceUnavailableError` — "please try again shortly"), audit-logged, NEVER a 500 wall. `readStatement`
-// is a PURE local call (no AR-45 — the story's "no resilience theatre around local calls" caveat).
+// (`ServiceUnavailableError` — "please try again shortly"), audit-logged, NEVER a 500 wall. The reader is local; it has its own limits.
 
 import { randomUUID } from 'node:crypto';
 
 import {
-  BankStatementParseError,
-  UnsupportedBankError,
-  isSupported,
-  readStatement,
-  type BankParseResult,
+  READER_VERSION,
+  StatementReaderBusyError,
+  readStatementFile,
+  statementFileKind,
+  type NotProvedReason,
+  type StatementFileReading,
 } from '@twt/bank-parsers';
 import {
-  BANK_STATEMENT_CSV_MIME_TYPES,
   BANK_STATEMENT_MAX_BYTES,
-  type BankStatementFallbackReason,
+  BANK_STATEMENT_PASSWORD_FIELD,
+  BANK_STATEMENT_PASSWORD_MAX_CHARS,
+  BANK_STATEMENT_REFUSALS,
+  CYCLE_WINDOW_DAYS,
   type BankStatementUploadResponse,
   type ParseResultSummary,
   type RejectedRowBreakdown,
 } from '@twt/contracts';
-import { alert as alertDomain, bankStatement, ids, reconciliation } from '@twt/domain';
+import { alert as alertDomain, cycleCalendar, ids, reconciliation } from '@twt/domain';
 import { ConcurrencyError, appendEvent, loadEvents } from '@twt/events';
 import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
-import { BadRequestError, NotFoundError, PayloadTooLargeError, ServiceUnavailableError } from '../../http-errors.js';
+import { BadRequestError, NotFoundError, PayloadTooLargeError, ServiceUnavailableError, UnprocessableError } from '../../http-errors.js';
 import type { ScopeTx } from '../../types.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { ResilientCall, StorageUnavailableError } from './resilience.js';
@@ -90,7 +93,8 @@ export interface UploadTarget {
   readonly claimCaseId: ids.ClaimId;
   /** The pool's cycle: names the alert whose payment decisions and settling this upload takes turns with. */
   readonly cycleId: string;
-  readonly bankCode: bankStatement.BankCode;
+  /** The bank's name as recorded on the claim, or `NO_BANK_RECORDED`. ⛔ How the file is read does not depend on it. */
+  readonly bankName: string;
   readonly actorId: string;
   readonly role: ReconActorRole;
 }
@@ -102,7 +106,7 @@ export interface UploadTarget {
  * future 6th reason the parser starts emitting fails TYPE-CHECKING here instead of silently under-counting
  * `rejected_breakdown` against `rows_rejected` at runtime.
  */
-function toSummary(bankCode: bankStatement.BankCode, result: BankParseResult): ParseResultSummary {
+function toSummary(bankName: string, result: Extract<StatementFileReading, { outcome: 'read' }>): ParseResultSummary {
   const breakdown: RejectedRowBreakdown = {
     'unparseable-date': 0,
     'missing-amount': 0,
@@ -114,12 +118,26 @@ function toSummary(bankCode: bankStatement.BankCode, result: BankParseResult): P
     breakdown[r.reason] += 1;
   }
   return {
-    bank_code: bankCode,
+    bank_code: bankName,
     rows_parsed: result.entries.length,
     rows_rejected: result.rejected.length,
     rejected_breakdown: breakdown,
-    parser_version: `${bankCode}@1`,
+    parser_version: READER_VERSION,
   };
+}
+
+/** What the stored file is served as: from its bytes, ⛔ the type the phone or the browser claimed. */
+const STORED_TYPE = { pdf: 'application/pdf', text: 'text/plain', excel: 'application/octet-stream' } as const;
+
+/** The password typed for a locked file, exactly as typed; `null` when none came. ⛔ Its text is in no error. */
+function typedPassword(fields: Readonly<Record<string, unknown>> | undefined): string | null {
+  const field = fields?.[BANK_STATEMENT_PASSWORD_FIELD];
+  if (field === undefined) return null;
+  const value = (field as { readonly value?: unknown }).value;
+  if (typeof value !== 'string' || value.length > BANK_STATEMENT_PASSWORD_MAX_CHARS) {
+    throw new BadRequestError('The password field is not usable', 'reconciliation.password_malformed');
+  }
+  return value === '' ? null : value;
 }
 
 /**
@@ -185,11 +203,7 @@ export function createReconciliationHandlers(deps: AppDeps) {
   const storageCall = new ResilientCall('bank-statement-storage', { attempts: 2, timeoutMs: 1_500 });
   const scannerCall = new ResilientCall('statement-scanner', { attempts: 2, timeoutMs: 1_500 });
 
-  /**
-   * The shared upload core (AC1–AC4). Runs guard→scan→store→parse→emit; returns the discriminated
-   * response. A rejected upload (too large / empty / quarantined) throws a dignified 4xx BEFORE any store.
-   * A storage/scanner outage throws a dignified 503 (never a 500).
-   */
+  /** The shared upload core — the order is in this file's header. Returns the discriminated response, or throws a dignified 4xx / 503. */
   async function uploadBankStatement(
     request: FastifyRequest,
     scopeTx: ScopeTx,
@@ -201,6 +215,11 @@ export function createReconciliationHandlers(deps: AppDeps) {
     const data = await request.file();
     if (!data) {
       throw new BadRequestError('No statement file in the upload', 'reconciliation.no_file');
+    }
+    const typed = typedPassword(data.fields);
+    if (typed !== null && target.role === 'staff') {
+      // ⛔ Staff never ask a family for its password (`2026-12-27-681` DL4), so there is none to send.
+      throw new BadRequestError('Staff cannot give a password for a statement', 'reconciliation.password_not_accepted');
     }
     let buffer: Buffer;
     try {
@@ -255,60 +274,47 @@ export function createReconciliationHandlers(deps: AppDeps) {
       );
     }
 
-    // (4) Store the raw bytes (AR-45-wrapped; Decision D2 — the blob, never the entries). The object key
-    //     is opaque + non-PII, minted per upload (statements accumulate; each daily upload is its own blob).
+    // (4) Open it and read it. Nothing is stored yet, and no lock is held.
+    const { reading, password } = await read(request, scopeTx, target, bytes, typed, audit.unavailable);
+    if (reading.outcome === 'refused' || reading.outcome === 'locked') {
+      const refusal =
+        reading.outcome === 'refused'
+          ? { code: BANK_STATEMENT_REFUSALS.notAStatementFile, message: 'This is not a statement file we can read', reason: `not_a_statement_file:${reading.reason}` }
+          : target.role === 'staff'
+            ? { code: BANK_STATEMENT_REFUSALS.fileLocked, message: 'This file is locked', reason: 'file_locked' }
+            : typed === null
+              ? { code: BANK_STATEMENT_REFUSALS.passwordNeeded, message: 'This file is locked', reason: 'password_needed' }
+              : { code: BANK_STATEMENT_REFUSALS.passwordWrong, message: 'This password did not open the file', reason: 'password_wrong' };
+      emitAuthAudit(deps, request, audit.rejected, {
+        actorId: target.actorId,
+        pariwarId: target.pariwarId,
+        context: { pool_id: target.poolId, reason: refusal.reason },
+      });
+      throw new UnprocessableError(refusal.message, refusal.code);
+    }
+    // Read with rows, or a file for a person to read. Headings and no payment line is the second: there is nothing to match in it.
+    const summary = reading.outcome === 'read' ? toSummary(target.bankName, reading) : null;
+    const parsed = reading.outcome === 'read' && reading.entries.length > 0;
+    const notProved: NotProvedReason | 'no_lines' | null = parsed ? null : reading.outcome === 'not_proved' ? reading.reason : 'no_lines';
+    const outcome: BankStatementUploadResponse =
+      parsed && summary !== null
+        ? { outcome: 'parsed', summary }
+        : { outcome: 'fallback', fallback: { reason: 'parse_failed', slaHours: RECON_FALLBACK_SLA_HOURS, ...(summary === null ? {} : { summary }) } };
+
+    // (5) Store the raw bytes (AR-45-wrapped; Decision D2 — the blob, never the entries). The object key is opaque + non-PII, minted per
+    //     upload (statements accumulate; each daily upload is its own blob).
     const objectKey = `pariwar/${target.pariwarId}/pool/${target.poolId}/${randomUUID()}`;
-    const contentType = data.mimetype || 'application/octet-stream';
+    const kind = statementFileKind(bytes);
+    const contentType = kind === 'pdf' || kind === 'text' ? STORED_TYPE[kind] : STORED_TYPE.excel;
     try {
       await storageCall.run(() => deps.bankStatementStorage.put(objectKey, bytes, { contentType }));
     } catch (err) {
       throw mapStorageOutage(err, request, deps, target, audit.unavailable);
     }
 
-    // (5) Decide the outcome: parse inline (CSV + allowlisted bank) or route to the human fallback. (6)
-    //     Emit the statement-uploaded event (metadata + audit provenance + engagement heartbeat, Decision
-    //     D6). Both steps run AFTER the blob is already stored (step 4) — wrapped together so an unexpected
-    //     failure anywhere in here (an untyped parser crash, the append's retry budget exhausting) triggers
-    //     a best-effort cleanup of that blob instead of leaving it permanently orphaned in Tier-1 storage.
-    const slug = deps.config.reconciliationPariwarSlug;
-    const isCsv = BANK_STATEMENT_CSV_MIME_TYPES.includes(data.mimetype);
-    let outcome: BankStatementUploadResponse;
-    let parsedFlag = false;
-    let summaryForEvent: ParseResultSummary | null = null;
-    let fallbackReason: BankStatementFallbackReason | null = null;
-
+    // (6) File it: the statement-uploaded event (metadata + audit provenance + engagement heartbeat, Decision D6) and its password. The blob is
+    //     already stored, so any failure in here removes it again (best effort) instead of leaving it orphaned in Tier-1 storage.
     try {
-      if (!isCsv) {
-        // A PDF / image — no v1 OCR engine (Decision D1). The blob is stored; staff will read it.
-        fallbackReason = 'unsupported_file';
-        outcome = { outcome: 'fallback', fallback: { reason: fallbackReason, slaHours: RECON_FALLBACK_SLA_HOURS } };
-      } else if (!isSupported(slug, target.bankCode)) {
-        fallbackReason = 'unknown_bank';
-        outcome = { outcome: 'fallback', fallback: { reason: fallbackReason, slaHours: RECON_FALLBACK_SLA_HOURS } };
-      } else {
-        try {
-          const result = readStatement(slug, target.bankCode, buffer);
-          const summary = toSummary(target.bankCode, result);
-          summaryForEvent = summary;
-          if (result.entries.length > 0) {
-            parsedFlag = true;
-            outcome = { outcome: 'parsed', summary };
-          } else {
-            // A CSV that normalized zero usable rows — a dignified parse-failure → the human path.
-            fallbackReason = 'parse_failed';
-            outcome = {
-              outcome: 'fallback',
-              fallback: { reason: fallbackReason, slaHours: RECON_FALLBACK_SLA_HOURS, summary },
-            };
-          }
-        } catch (err) {
-          // The parser sandbox rethrows only typed errors (§5.3) — a crash never escapes as a 500.
-          fallbackReason = err instanceof UnsupportedBankError ? 'unknown_bank' : 'parse_failed';
-          if (!(err instanceof UnsupportedBankError) && !(err instanceof BankStatementParseError)) throw err;
-          outcome = { outcome: 'fallback', fallback: { reason: fallbackReason, slaHours: RECON_FALLBACK_SLA_HOURS } };
-        }
-      }
-
       // Taken only now, with the file already stored: a settle run either sees this statement (and waits for it to be read) or has
       // finished before it was filed.
       await reconciliation.lockPaymentDecisions(scopeTx.client, alertDomain.deriveAlertId(target.cycleId));
@@ -319,6 +325,12 @@ export function createReconciliationHandlers(deps: AppDeps) {
           ? new NotFoundError('No live pool for that claim', 'reconciliation.no_live_pool')
           : new NotFoundError('No active pool to reconcile', 'reconciliation.no_active_pool');
       }
+      // ⛔ Before that check: a settled drive keeps no password (`alert/settle.ts` deletes them under this same lock).
+      if (password?.kept) {
+        await reconciliation.markStatementPasswordUsed(scopeTx.tx, { pariwarId: target.pariwarId, passwordId: password.passwordId, at: deps.clock() });
+      } else if (password) {
+        await reconciliation.keepStatementPassword(scopeTx.tx, { pariwarId: target.pariwarId, poolId: target.poolId, sealed: password.sealed });
+      }
       await appendPoolEvent(scopeTx, {
         streamId: target.poolId,
         eventType: reconciliation.RECONCILIATION_STATEMENT_UPLOADED_EVENT_TYPE,
@@ -327,12 +339,12 @@ export function createReconciliationHandlers(deps: AppDeps) {
         payload: {
           poolId: target.poolId,
           claimCaseId: target.claimCaseId,
-          bankCode: target.bankCode,
+          bankCode: target.bankName,
           objectKey,
-          parsed: parsedFlag,
-          parserVersion: summaryForEvent?.parser_version ?? null,
-          rowsParsed: summaryForEvent?.rows_parsed ?? 0,
-          rowsRejected: summaryForEvent?.rows_rejected ?? 0,
+          parsed,
+          parserVersion: summary?.parser_version ?? null,
+          rowsParsed: summary?.rows_parsed ?? 0,
+          rowsRejected: summary?.rows_rejected ?? 0,
           uploadedByRole: target.role,
         },
       });
@@ -353,25 +365,68 @@ export function createReconciliationHandlers(deps: AppDeps) {
       context: {
         pool_id: target.poolId,
         claim_case_id: target.claimCaseId,
-        bank_code: target.bankCode,
+        bank_code: target.bankName,
         outcome: outcome.outcome,
-        rows_parsed: summaryForEvent?.rows_parsed ?? 0,
-        rows_rejected: summaryForEvent?.rows_rejected ?? 0,
+        ...(notProved === null ? {} : { not_proved: notProved }),
+        rows_parsed: summary?.rows_parsed ?? 0,
+        rows_rejected: summary?.rows_rejected ?? 0,
       },
     });
 
-    // (7) The "Hum aapke liye padh lenge" fallback (AC2/AC3): on an unparseable file, AUTO-raise the
-    //     audit-logged, attributed manual-transcription task so the nominee is NEVER stranded even if she
-    //     takes no further action. The stored `objectKey` rides the task so staff transcribe from the exact
-    //     blob (the resolution feeds the Story 9.4 matcher — a documented seam, no live matcher call here).
-    if (outcome.outcome === 'fallback' && fallbackReason !== null) {
-      await raiseFallbackTask(scopeTx, request, target, {
-        reason: fallbackReason,
-        objectKey,
-      });
-    }
+    // (7) The "Hum aapke liye padh lenge" fallback (AC2/AC3): a real file that did not prove its reading AUTO-raises the audit-logged, attributed
+    //     manual-transcription task, so the nominee is NEVER stranded even if she takes no further action. The stored `objectKey` rides the
+    //     task so that staff read the exact blob.
+    if (outcome.outcome === 'fallback') await raiseFallbackTask(scopeTx, request, target, { objectKey });
 
     return outcome;
+  }
+
+  /** Which password opened the file: one kept for the drive, or the one just typed, sealed and ready to be kept. */
+  type UsedPassword = { readonly kept: true; readonly passwordId: string } | { readonly kept: false; readonly sealed: string };
+
+  /** The reading, with the drive's days and passwords. A 503, with nothing stored, when it could not be tried. */
+  async function read(
+    request: FastifyRequest,
+    scopeTx: ScopeTx,
+    target: UploadTarget,
+    bytes: Uint8Array,
+    typed: string | null,
+    auditType: 'member_reconciliation.storage_unavailable' | 'staff_reconciliation.storage_unavailable',
+  ): Promise<{ readonly reading: StatementFileReading; readonly password: UsedPassword | null }> {
+    const alertId = alertDomain.deriveAlertId(target.cycleId);
+    const window = await reconciliation.resolveAlertLiveWindow(scopeTx.tx, { pariwarId: target.pariwarId, alertId, windowDays: CYCLE_WINDOW_DAYS });
+    // The transaction's own instant: it becomes the event's `occurred_at`, from which the matcher takes the same day.
+    const { rows } = await scopeTx.client.query<{ now: Date }>('SELECT now() AS now');
+    const addedOn = cycleCalendar.istDateOf(rows[0]!.now);
+    let kept: readonly reconciliation.StatementPassword[] = [];
+    try {
+      const reading = await readStatementFile({
+        bytes,
+        context: { bankName: target.bankName, addedOn, window },
+        passwords: async () => {
+          kept = await reconciliation.readStatementPasswords(scopeTx.tx, deps.encryption, { pariwarId: target.pariwarId, poolId: target.poolId });
+          return [...kept.map((k) => k.password), ...(typed === null ? [] : [typed])];
+        },
+      });
+      const opened = 'password' in reading ? reading.password : null;
+      if (opened === null) return { reading, password: null };
+      const known = kept.find((k) => k.password === opened);
+      if (known) return { reading, password: { kept: true, passwordId: known.passwordId } };
+      return { reading, password: { kept: false, sealed: await reconciliation.sealStatementPassword(deps.encryption, target.pariwarId, opened) } };
+    } catch (err) {
+      // Too many files at once, or the key service is down. ⛔ The error itself: it could quote what it was given.
+      const dependency = err instanceof StatementReaderBusyError ? 'statement-reader' : 'statement-passwords';
+      request.log.error({ dependency, errorClass: err instanceof Error ? err.name : typeof err }, '[reconciliation] a statement could not be tried');
+      emitAuthAudit(deps, request, auditType, {
+        actorId: target.actorId,
+        pariwarId: target.pariwarId,
+        context: { pool_id: target.poolId, dependency, kind: 'exhausted' },
+      });
+      throw new ServiceUnavailableError(
+        'We could not process your statement just now — please try again in a little while',
+        'reconciliation.storage_unavailable',
+      );
+    }
   }
 
   /** Raise the `reconciliation.manual_transcription_requested` task + its audit line (AC3). */
@@ -379,7 +434,7 @@ export function createReconciliationHandlers(deps: AppDeps) {
     scopeTx: ScopeTx,
     request: FastifyRequest,
     target: UploadTarget,
-    opts: { readonly reason: BankStatementFallbackReason; readonly objectKey: string | null },
+    opts: { readonly objectKey: string },
   ): Promise<void> {
     const audit = AUDIT[target.role];
     await appendPoolEvent(scopeTx, {
@@ -390,9 +445,10 @@ export function createReconciliationHandlers(deps: AppDeps) {
       payload: {
         poolId: target.poolId,
         claimCaseId: target.claimCaseId,
-        bankCode: opts.reason === 'unknown_bank' ? null : target.bankCode,
+        // No bank on the claim: the request names none, and any later statement that has been read answers it.
+        bankCode: target.bankName === reconciliation.NO_BANK_RECORDED ? null : target.bankName,
         objectKey: opts.objectKey,
-        reason: opts.reason,
+        reason: 'parse_failed',
         slaHours: RECON_FALLBACK_SLA_HOURS,
         requestedByRole: target.role,
       },
@@ -403,9 +459,9 @@ export function createReconciliationHandlers(deps: AppDeps) {
       context: {
         pool_id: target.poolId,
         claim_case_id: target.claimCaseId,
-        reason: opts.reason,
+        reason: 'parse_failed',
         sla_hours: RECON_FALLBACK_SLA_HOURS,
-        has_stored_file: opts.objectKey !== null,
+        has_stored_file: true,
       },
     });
   }

@@ -24,6 +24,7 @@ const VALID_VALIDATED = {
   isNominee: true as const,
   pool: { letterCode: 'F', name: null, canonicalIdentifier: 'P-2026-07-001' },
   takeover: { eligible: false, daysSinceEngagement: 3 },
+  banks: ['State Bank of India'],
   poolOpenAtIso: '2026-07-01T00:00:00.000Z',
   lastUpdatedIso: '2026-07-04T09:30:00.000Z',
 };

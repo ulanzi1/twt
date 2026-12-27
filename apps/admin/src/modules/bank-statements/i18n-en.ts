@@ -44,6 +44,7 @@ export const bankStatementsEn = {
   failedTwice: 'It could not be read on {first}, and again on {last}.',
   setAsideBy: '{reason}. Set aside on {date} by {who}.',
   someone: 'a member of staff',
+  /** Statements from before Story 7.19 name their bank by one of these codes; later ones by its own name. */
   bankNames: {
     sbi: 'State Bank of India',
     pnb: 'Punjab National Bank',
@@ -57,24 +58,30 @@ export const bankStatementsEn = {
     open: 'Add a bank statement',
     bank: 'Which bank is the statement from?',
     choose: 'Choose a bank…',
-    file: 'The statement file (CSV)',
+    file: 'The statement file (Excel, CSV, text or PDF)',
     next: 'Continue',
     confirm: 'Add this file to {name}’s drive ({drive}), as a statement from {bank}? A file added to the wrong drive cannot be taken back yet.',
+    confirmNoBank: 'Add this file to {name}’s drive ({drive})? A file added to the wrong drive cannot be taken back yet.',
     submit: 'Add the statement',
     sending: 'Adding the statement…',
     prompts: {
       bank: 'Choose the bank.',
       file: 'Choose the file.',
-      fileType: 'Only a CSV file can be added here. Ask the family or the bank for the statement as CSV.',
     },
     parsed: 'Added. {read} lines were read and {skipped} were skipped. It will be checked shortly.',
-    fallback: 'The file was added, but no payments could be read from it. This drive still needs a statement.',
+    fallback: 'The file was added, but the system could not be sure that it read it correctly. It now waits to be read by hand.',
     refused: {
       'reconciliation.no_live_pool': 'This drive has been verified meanwhile, so it takes no more statements.',
       'reconciliation.too_large': 'This file is too large. The limit is 5 MB.',
       'reconciliation.file_quarantined': 'This file was refused by the safety scan. Get a fresh copy and try again.',
       'reconciliation.empty': 'This file is empty.',
       'reconciliation.no_file': 'Choose the file.',
+      'reconciliation.not_a_statement_file':
+        'This is a photo, a scanned page or another kind of file that cannot be read. Nothing was added. Ask the family for the file their bank gives them: Excel, CSV, text or PDF.',
+      'reconciliation.file_locked':
+        'This file is locked with a password. Nothing was added. Never ask the family for the password. Ask them to send the file in the app, where they can type it themselves.',
+      'reconciliation.bank_required': 'The family has accounts at different banks. Choose which one the statement is from.',
+      'reconciliation.bank_not_on_claim': 'The family’s banks have changed meanwhile. Nothing was added. Open the form again and choose the bank.',
       'reconciliation.storage_unavailable': 'The file could not be stored just now. Nothing was added. Try again in a few minutes.',
       'reconciliation.append_contention': 'This drive is busy just now. Nothing was added. Try again in a few minutes.',
     } as Record<string, string>,

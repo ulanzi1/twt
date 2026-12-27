@@ -70,7 +70,10 @@ vi.mock('@twt/domain', async (importOriginal) => {
   };
 });
 
-vi.mock('@twt/bank-parsers', () => ({ readStatement: parseStatementMock }));
+vi.mock('@twt/bank-parsers', () => ({
+  // The mock answers a reading's rows; `outcome` is `read` unless a test says otherwise.
+  readStatementFile: async (input: unknown) => ({ outcome: 'read', password: null, ...(await parseStatementMock(input)) }),
+}));
 
 import {
   DEFAULT_MATCHER_SWEEP_LIMIT,
@@ -106,6 +109,7 @@ function baseDeps(over: Partial<ReconciliationMatchDeps> = {}): ReconciliationMa
   return {
     pool: {} as ReconciliationMatchDeps['pool'],
     bankStatementStorage: { getBytes: getBytesMock } as unknown as ReconciliationMatchDeps['bankStatementStorage'],
+    encryption: {} as ReconciliationMatchDeps['encryption'],
     onAlarm: vi.fn(),
     ...over,
   };
@@ -174,7 +178,7 @@ describe('runReconciliationMatch — control flow', () => {
 
   it('re-parses + persists a parsed upload, then confirms a matching attestation (green)', async () => {
     listPoolStatementUploadsMock.mockResolvedValue([
-      { statementEventId: randomUUID(), poolId: POOL_ID, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey: 'k1', parsed: true },
+      { statementEventId: randomUUID(), poolId: POOL_ID, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey: 'k1', uploadedAt: new Date('2026-07-12T00:00:00Z'), parsed: true },
     ]);
     getBytesMock.mockResolvedValue(new Uint8Array([1, 2, 3]));
     parseStatementMock.mockReturnValue({ entries: [], rejected: [] });
@@ -267,7 +271,7 @@ describe('runReconciliationMatch — control flow', () => {
 
   it('AC8 — a storage outage on a blob defers it (no re-parse, no crash), never fails the run', async () => {
     listPoolStatementUploadsMock.mockResolvedValue([
-      { statementEventId: randomUUID(), poolId: POOL_ID, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey: 'k-down', parsed: true },
+      { statementEventId: randomUUID(), poolId: POOL_ID, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey: 'k-down', uploadedAt: new Date('2026-07-12T00:00:00Z'), parsed: true },
     ]);
     // A ResilientCall wired to fail fast (1 attempt, no real backoff), driven by an always-throwing getBytes.
     getBytesMock.mockRejectedValue(new Error('gcs down'));
@@ -396,7 +400,7 @@ describe('runReconciliationMatch — after the close (Story 7.12)', () => {
   const POOL_2 = '00000000-0000-4000-8000-0000000000b2';
   const STATEMENT = '00000000-0000-4000-8000-0000000000d1';
   const upload = (over: Record<string, unknown> = {}) => ({
-    statementEventId: STATEMENT, poolId: POOL_ID, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey: 'k1', parsed: true, ...over,
+    statementEventId: STATEMENT, poolId: POOL_ID, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey: 'k1', uploadedAt: new Date('2026-07-12T00:00:00Z'), parsed: true, ...over,
   });
   const attestation = (memberId: string, utr: string, poolId = POOL_ID) => ({
     attestationEventId: `att-${memberId}`, memberId, poolId, alertId: ALERT_ID, tr: `tr-${memberId}`, utr,
@@ -593,7 +597,8 @@ describe('runReconciliationMatch — after the close (Story 7.12)', () => {
     const storageCall = () => new ResilientCall('bank-statement-storage', { attempts: 1, sleep: async () => undefined });
     const cases: [string, () => void][] = [
       ['the fetch failed', () => getBytesMock.mockRejectedValue(new Error('down'))],
-      ['the parse crashed', () => parseStatementMock.mockImplementation(() => { throw new Error('bad'); })],
+      ['the file no longer proves its reading', () => parseStatementMock.mockReturnValue({ outcome: 'not_proved', reason: 'balance' })],
+      ['the file could not be tried', () => parseStatementMock.mockImplementation(() => { throw new Error('key service down'); })],
       ['the save failed', () => persistStatementEntriesMock.mockRejectedValue(new Error('db'))],
       ['the confirmation append failed', () => appendConfirmedMock.mockRejectedValue(new Error('db'))],
       ['another run holds the claim', () => createKeyedStoreMock.mockReturnValue(fakeStore('already_claimed'))],
@@ -663,7 +668,7 @@ function sweepPool(live: { cycle_id: string; pariwar_id: string }[], closed: str
 describe('runReconciliationMatch — a file that cannot be read (Story 7.14)', () => {
   const NOW = new Date('2026-12-26T06:00:00.000Z');
   const up = (statementEventId: string, objectKey = statementEventId) => ({
-    statementEventId, poolId: POOL_ID, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey, parsed: true,
+    statementEventId, poolId: POOL_ID, claimCaseId: randomUUID(), bankCode: 'sbi', objectKey, uploadedAt: new Date('2026-07-11T19:00:00Z'), parsed: true,
   });
   const deps = (over: Partial<ReconciliationMatchDeps> = {}) =>
     baseDeps({ now: () => NOW, storageCall: new ResilientCall('bank-statement-storage', { attempts: 1, sleep: async () => undefined }), ...over });
@@ -677,8 +682,8 @@ describe('runReconciliationMatch — a file that cannot be read (Story 7.14)', (
       if (stage === 'fetch' && key === 'bad') throw new Error('no such object');
       return new Uint8Array([key === 'bad' ? 0 : 1]);
     });
-    parseStatementMock.mockImplementation((_s: string, _b: string, bytes: Buffer) => {
-      if (stage === 'parse' && bytes[0] === 0) throw new Error('unreadable');
+    parseStatementMock.mockImplementation(({ bytes }: { bytes: Uint8Array }) => {
+      if (stage === 'parse' && bytes[0] === 0) return { outcome: 'not_proved', reason: 'balance' };
       return { entries: [oneEntry], rejected: [] };
     });
     persistStatementEntriesMock.mockImplementation(async (_db: unknown, rows: { statementEventId: string }[]) => {
@@ -690,6 +695,41 @@ describe('runReconciliationMatch — a file that cannot be read (Story 7.14)', (
     expect(failures()).toEqual([{ poolId: POOL_ID, statementEventId: 'bad', stage, failedAt: NOW.toISOString() }]);
     expect(onAlarm).toHaveBeenCalledTimes(1); // today's alarm stays
     expect(readIds()).toEqual(['good']);
+  });
+
+  it('Story 7.19 (AC9) — a file nobody could TRY has not failed: an alarm, ⛔ no record, and the next run tries it', async () => {
+    listPoolStatementUploadsMock.mockResolvedValue([up('locked'), up('good')]);
+    getBytesMock.mockImplementation(async (key: string) => new Uint8Array([key === 'locked' ? 0 : 1]));
+    parseStatementMock.mockImplementation(({ bytes }: { bytes: Uint8Array }) => {
+      if (bytes[0] === 0) throw new Error('the key service said RAME1987');
+      return { entries: [oneEntry], rejected: [] };
+    });
+    const onAlarm = vi.fn();
+    await runReconciliationMatch(deps({ onAlarm }), envelope());
+    expect(failures()).toEqual([]);
+    expect(readIds()).toEqual(['good']);
+    expect(onAlarm).toHaveBeenCalledTimes(1);
+    expect(String(onAlarm.mock.calls[0])).not.toContain('RAME1987');
+  });
+
+  it('Story 7.19 (AC5, AC9) — the upload’s own inputs: the bank’s name, the INDIAN day it was added, the drive’s days; passwords asked for once', async () => {
+    const readPasswords = vi.spyOn(reconciliation, 'readStatementPasswords').mockResolvedValue([{ passwordId: 'p1', password: 'one' }]);
+    const markUsed = vi.spyOn(reconciliation, 'markStatementPasswordUsed').mockResolvedValue(undefined);
+    const window = { startInclusive: '2026-07-01', endInclusive: '2026-07-15' };
+    resolveAlertLiveWindowMock.mockResolvedValue(window);
+    listPoolStatementUploadsMock.mockResolvedValue([up('a'), up('b'), up('open')]);
+    getBytesMock.mockImplementation(async (key: string) => new Uint8Array([key === 'open' ? 0 : 1]));
+    const contexts: unknown[] = [];
+    parseStatementMock.mockImplementation(async ({ bytes, context, passwords }: { bytes: Uint8Array; context: unknown; passwords: () => Promise<string[]> }) => {
+      contexts.push(context);
+      return { entries: [oneEntry], rejected: [], password: bytes[0] === 0 ? null : (await passwords())[0] };
+    });
+    await runReconciliationMatch(deps(), envelope());
+    // 19:00 UTC on the 11th is the 12th in India.
+    expect(contexts).toEqual(Array.from({ length: 3 }, () => ({ bankName: 'sbi', addedOn: '2026-07-12', window })));
+    expect(readPasswords).toHaveBeenCalledTimes(1);
+    expect(markUsed).toHaveBeenCalledTimes(2);
+    vi.restoreAllMocks();
   });
 
   it('F6 — a file the open breaker SKIPPED has not failed: only the five that were tried are recorded', async () => {

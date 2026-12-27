@@ -4,22 +4,24 @@
 // surface's states + the parse-outcome → view mapping live HERE as pure functions the unit tests pin, and
 // the `<BankStatementUpload>` component is a thin projection of them (the 9.1 console-view.ts precedent).
 //
-// Server-authoritative (Decision D1): the client resolves NOTHING about whether a file parses — it POSTs
-// the bytes and maps the discriminated `BankStatementUploadResponse` to a view. A `parsed` outcome shows
-// the summary; a `fallback` outcome shows the dignified "Hum aapke liye padh lenge" state + the two AC2
-// paths (retry / accept the human help). NEVER "Error/Invalid/Failed" copy — every reason maps to a
+// Server-authoritative: the client resolves NOTHING about whether a file can be read — it POSTs the bytes and maps the answer to a view. A
+// `parsed` outcome shows the summary; a `fallback` outcome shows the dignified "Hum aapke liye padh lenge" state + the two AC2 paths (retry /
+// accept the human help). A file that is no statement, or a locked one, comes back as a typed refusal ({@link resolveUploadRefusal}): nothing
+// was stored, and the Panel's words say what to do (Story 7.19, `2026-12-27-683`). NEVER "Error/Invalid/Failed" copy — every reason maps to a
 // Pattern-4 i18n key.
 
 import { ApiError } from '@twt/api-client'
-import type { BankStatementUploadResponse, ParseResultSummary } from '@twt/contracts'
+import { BANK_STATEMENT_REFUSALS, type BankStatementUploadResponse, type ParseResultSummary } from '@twt/contracts'
 
 /**
  * The upload flow stages (UX-DR36, adapted to the CSV-first-with-fallback reality — no OCR path, D1):
  *   · `default`            — nothing picked yet (the file-source chooser).
  *   · `upload-in-progress` — the multipart POST is in flight.
  *   · `parse-processing`   — the server is parsing inline (~5s; the same request, a UI sub-phase).
- *   · `parse-success`      — an allowlisted-bank CSV normalized → the summary preview.
- *   · `parse-failure`      — the file could not be parsed → the dignified fallback + the two AC2 paths.
+ *   · `parse-success`      — the file was read → the summary preview.
+ *   · `parse-failure`      — a real file a person must read → the dignified fallback + the two AC2 paths.
+ *   · `refused`            — a photo, a scan or no statement: what to send, how to get it, and that we help.
+ *   · `password`           — the file is locked: the picked file waits in memory for its password.
  *   · `save-and-resume`    — a paused/partial upload restored from the MMKV draft (UX-DR50).
  *   · `resume-failed`      — the local draft could not be restored → the helpline fallback (UX-DR50).
  */
@@ -29,6 +31,8 @@ export type BankStatementUploadStage =
   | 'parse-processing'
   | 'parse-success'
   | 'parse-failure'
+  | 'refused'
+  | 'password'
   | 'save-and-resume'
   | 'resume-failed'
 
@@ -81,6 +85,43 @@ export function resolveUploadOutcomeView(response: BankStatementUploadResponse):
     summary: response.fallback.summary ?? null,
   }
 }
+
+/** What a typed refusal asks of the family; `null` when the failure is something else ({@link uploadErrorNoticeKey}). */
+export type UploadRefusal = 'not-a-statement' | 'password-needed' | 'password-wrong'
+
+export function resolveUploadRefusal(err: unknown): UploadRefusal | null {
+  if (!(err instanceof ApiError)) return null
+  switch (err.code) {
+    case BANK_STATEMENT_REFUSALS.notAStatementFile:
+      return 'not-a-statement'
+    case BANK_STATEMENT_REFUSALS.passwordNeeded:
+      return 'password-needed'
+    case BANK_STATEMENT_REFUSALS.passwordWrong:
+      return 'password-wrong'
+    default:
+      return null
+  }
+}
+
+/** The bank to send: only when the claim's accounts are at two banks or more (Story 7.19, DL1). `ask` holds the file button until one is chosen. */
+export function bankToSend(banks: readonly string[], chosen: string | null): { readonly ask: boolean; readonly bankName: string | undefined } {
+  if (banks.length < 2) return { ask: false, bankName: undefined }
+  return { ask: true, bankName: chosen !== null && banks.includes(chosen) ? chosen : undefined }
+}
+
+/**
+ * What the phone's file window offers. ⚠ Phones label files badly, so this only helps: the SERVER decides, from the bytes. ⛔ No pictures
+ * (`2026-12-27-678`).
+ */
+export const STATEMENT_PICKER_TYPES: string[] = [
+  'text/csv',
+  'text/comma-separated-values',
+  'text/plain',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/pdf',
+  'application/octet-stream',
+]
 
 /** Map an upload-request failure to a dignified i18n copy key (Pattern-4 — never "Error/Invalid/Failed").
  *  Keys on the server's `error.code` (the api-client doc contract for this endpoint: a 413/400/503

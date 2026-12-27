@@ -1,9 +1,9 @@
 // <BankStatementUpload> — Sunita's daily reconciliation upload surface (Story 9.3, Task 6; AC1/AC2/AC5).
 //
 // Fills the Story 9.1 `{available:false}` upload-queue slot in <NomineeConsole> with the REAL transport:
-// pick the bank + a file → POST to /member/reconciliation/statements → render the ~5s parse-success
-// summary OR the dignified "Hum aapke liye padh lenge" human fallback (Decision D1 — a PDF/image/unparseable
-// file takes the human path, there is NO OCR in v1). The render DECISIONS are the pure `upload-view.ts`
+// pick a file → POST to /member/reconciliation/statements → render the ~5s parse-success summary OR the dignified "Hum aapke liye padh
+// lenge" human fallback (a real file that needs a person). Story 7.19: any bank; the bank is asked only when the claim has accounts at two;
+// a photo or a scan is told what to send; a locked file is asked for its password, in the Panel's words (`2026-12-27-683`). The render DECISIONS are the pure `upload-view.ts`
 // resolver (node-tested); this component is a thin projection + the UX-DR50 save-and-resume draft.
 //
 // ── Grief-paced + a11y + i18n (AC5) ─────────────────────────────────────────────────────────────────
@@ -13,14 +13,19 @@
 // the 9.1 console-resume store); a restore that cannot complete falls to the resume-failed helpline state.
 // The resume-link (SMS/email) delivery UX-DR50 also specifies is a DEFERRED forward seam — no live dispatch
 // wiring exists yet ([[project_channels_no_live_dispatch_yet]]), so it is not rendered as dead UI.
+//
+// ⛔ The password lives in this component's memory only, until the file opens: never in the draft, an address or a log. The picked file waits in
+// memory too, and is sent again with it.
 
+import { BANK_STATEMENT_PASSWORD_FIELD, BANK_STATEMENT_PASSWORD_MAX_CHARS } from '@twt/contracts'
 import { useT } from '@twt/i18n/react'
 import * as DocumentPicker from 'expo-document-picker'
-import { useState } from 'react'
-import { StyleSheet } from 'react-native'
-import { Button, Paragraph, Spinner, Text, XStack, YStack } from 'tamagui'
+import { useEffect, useRef, useState } from 'react'
+import { StyleSheet, type TextInput } from 'react-native'
+import { Button, Input, Paragraph, Spinner, Text, XStack, YStack } from 'tamagui'
 
 import { CallHelplineCTA } from '../common/CallHelplineCTA'
+import { announce } from '../../lib/announce'
 import { memberAuth } from '../../lib/member-api'
 import {
   clearNomineeConsoleUploadDraft,
@@ -28,7 +33,10 @@ import {
   saveNomineeConsoleUploadDraft,
 } from './console-resume'
 import {
+  STATEMENT_PICKER_TYPES,
+  bankToSend,
   resolveUploadOutcomeView,
+  resolveUploadRefusal,
   summaryCounts,
   uploadErrorNoticeKey,
   type BankStatementUploadStage,
@@ -36,10 +44,6 @@ import {
 } from './upload-view'
 
 const NS = { namespace: 'nominee-console' } as const
-
-/** The 5 v1 allowlisted banks (the bank the nominee declares drives parser selection server-side). */
-const BANKS = ['sbi', 'pnb', 'bob', 'boi', 'cooperative'] as const
-type BankCode = (typeof BANKS)[number]
 
 /** The RN file descriptor FormData accepts for a multipart upload. */
 interface PickedFile {
@@ -50,8 +54,11 @@ interface PickedFile {
 
 export function BankStatementUpload({
   poolCanonicalIdentifier,
+  banks,
 }: {
   poolCanonicalIdentifier: string
+  /** The different banks of the claim's accounts. */
+  banks: readonly string[]
 }): React.ReactElement {
   const t = useT()
   const rawDraft = loadNomineeConsoleUploadDraft(poolCanonicalIdentifier)
@@ -59,54 +66,91 @@ export function BankStatementUpload({
   // state, never silently treated as if she'd never started (P11).
   const draft = rawDraft === 'corrupt' ? null : rawDraft
 
-  const [bank, setBank] = useState<BankCode | null>((draft?.bankCode as BankCode) ?? null)
+  const [bank, setBank] = useState<string | null>(draft?.bankName ?? null)
+  const { ask: asksBank, bankName } = bankToSend(banks, bank)
   const [stage, setStage] = useState<BankStatementUploadStage>(
     rawDraft === 'corrupt' ? 'resume-failed' : draft ? 'save-and-resume' : 'default',
   )
   const [outcome, setOutcome] = useState<UploadOutcomeView | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  // A locked file waits here for its password. ⛔ Neither is ever written anywhere.
+  const [lockedFile, setLockedFile] = useState<PickedFile | null>(null)
+  const [password, setPassword] = useState('')
+  const [passwordShown, setPasswordShown] = useState(false)
+  const passwordRef = useRef<TextInput>(null)
+
+  // Said aloud when the screen changes under a screen reader, and the field is ready to type in.
+  useEffect(() => {
+    if (stage === 'refused') announce(t('upload.refused.title', undefined, NS))
+    if (stage === 'password') {
+      announce(notice ?? t('upload.password.title', undefined, NS))
+      passwordRef.current?.focus()
+    }
+    // Once per arrival at the stage: `t` and `notice` are read, not waited for (`t` is a new closure on every render).
+  }, [stage])
 
   /** Auto-save the paused draft (UX-DR50) — a restart resumes here rather than cold. */
   function persistDraft(nextStage: BankStatementUploadStage, file: PickedFile | null): void {
     saveNomineeConsoleUploadDraft(poolCanonicalIdentifier, {
       pickedFileName: file?.name ?? null,
       pickedFileType: file?.type ?? null,
-      bankCode: bank,
+      bankName: bankName ?? null,
       stage: nextStage,
       savedIso: new Date().toISOString(),
     })
   }
 
-  async function upload(file: PickedFile, bankCode: BankCode): Promise<void> {
+  function forgetLockedFile(): void {
+    setLockedFile(null)
+    setPassword('')
+    setPasswordShown(false)
+  }
+
+  async function upload(file: PickedFile, typed?: string): Promise<void> {
     setNotice(null)
     setStage('upload-in-progress')
     persistDraft('upload-in-progress', file)
     try {
       const form = new FormData()
+      // ⚠ BEFORE the file: the server sees only the fields that come before it.
+      if (typed !== undefined) form.append(BANK_STATEMENT_PASSWORD_FIELD, typed)
       // RN multipart: append the { uri, name, type } descriptor (cast — RN's FormData accepts it).
       form.append('file', file as unknown as Blob)
       setStage('parse-processing')
-      const res = await memberAuth.memberUploadBankStatement(form, bankCode)
+      const res = await memberAuth.memberUploadBankStatement(form, bankName)
       const view = resolveUploadOutcomeView(res)
+      forgetLockedFile()
       setOutcome(view)
       setStage(view.kind) // 'parse-success' | 'parse-failure'
       // A resolved upload (parsed OR routed to the human fallback) ends the paused draft — the nominee is
       // never stranded, and there is nothing to resume.
       clearNomineeConsoleUploadDraft(poolCanonicalIdentifier)
     } catch (err) {
-      // Dignified failure — retry, never a hard crash/countdown. The draft stays so a return resumes.
-      setStage('default')
-      persistDraft('default', file)
+      persistDraft('default', file) // the draft stays, so a return resumes
+      const refusal = resolveUploadRefusal(err)
+      if (refusal === 'not-a-statement') {
+        forgetLockedFile()
+        clearNomineeConsoleUploadDraft(poolCanonicalIdentifier) // that file is no use: nothing to come back to
+        setStage('refused')
+        return
+      }
+      if (refusal === 'password-needed' || refusal === 'password-wrong') {
+        setLockedFile(file)
+        setNotice(refusal === 'password-wrong' ? t('upload.password.wrong', undefined, NS) : null)
+        setStage('password')
+        return
+      }
+      // Dignified failure — retry, never a hard crash/countdown. A locked file and what was typed for it stay on screen.
       setNotice(t(uploadErrorNoticeKey(err), undefined, NS))
+      setStage(typed === undefined ? 'default' : 'password')
     }
   }
 
-  async function pickAndUpload(bankCode: BankCode): Promise<void> {
+  async function pickAndUpload(): Promise<void> {
     let res: DocumentPicker.DocumentPickerResult
     try {
       res = await DocumentPicker.getDocumentAsync({
-        // "Accepts PDF or CSV" (AC1) at the UI — a CSV parses inline, a PDF/image takes the human fallback.
-        type: ['text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel', 'application/pdf', 'image/*'],
+        type: STATEMENT_PICKER_TYPES,
         copyToCacheDirectory: true,
       })
     } catch {
@@ -116,13 +160,9 @@ export function BankStatementUpload({
     }
     if (res.canceled || !res.assets[0]) return
     const a = res.assets[0]
-    // No extension is fabricated when the OS omits a name — the server decides CSV-vs-fallback from the
-    // uploaded bytes/MIME, never the client-supplied filename (P9: a hardcoded .csv would misrepresent a
-    // PDF/image pick in the "resume this upload?" draft display).
-    await upload(
-      { uri: a.uri, name: a.name ?? `statement-${Date.now()}`, type: a.mimeType ?? 'application/octet-stream' },
-      bankCode,
-    )
+    // No extension is fabricated when the OS omits a name — the server decides what the file is from its bytes, never the
+    // client-supplied filename (P9: a hardcoded .csv would misrepresent the pick in the "resume this upload?" draft).
+    await upload({ uri: a.uri, name: a.name ?? `statement-${Date.now()}`, type: a.mimeType ?? 'application/octet-stream' })
   }
 
   const busy = stage === 'upload-in-progress' || stage === 'parse-processing'
@@ -176,31 +216,130 @@ export function BankStatementUpload({
       {/* The bank chooser + file picker (default state). */}
       {stage === 'default' ? (
         <YStack gap="$2">
-          <Text fontFamily="$body" fontSize="$3" color="$color" accessibilityRole="header">
-            {t('upload.bank_prompt', undefined, NS)}
+          {asksBank ? (
+            <>
+              <Text fontFamily="$body" fontSize="$3" color="$color" accessibilityRole="header">
+                {t('upload.bank_prompt', undefined, NS)}
+              </Text>
+              <XStack gap="$2" flexWrap="wrap">
+                {banks.map((name) => (
+                  <Button
+                    key={name}
+                    size="$3"
+                    chromeless={bank !== name}
+                    accessibilityLabel={name}
+                    accessibilityState={{ selected: bank === name }}
+                    onPress={() => setBank(name)}
+                  >
+                    {name}
+                  </Button>
+                ))}
+              </XStack>
+            </>
+          ) : null}
+          <Button
+            size="$4"
+            disabled={asksBank && bankName === undefined}
+            accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
+            accessibilityState={{ disabled: asksBank && bankName === undefined }}
+            onPress={() => void pickAndUpload()}
+          >
+            {t('upload.choose_file', undefined, NS)}
+          </Button>
+        </YStack>
+      ) : null}
+
+      {/* A photo, a scan, or no statement at all (`2026-12-27-683` Q1): what to send, how to get it, and that we help. */}
+      {stage === 'refused' ? (
+        <YStack gap="$2" testID="statement-refused">
+          <Text fontFamily="$body" fontSize="$4" color="$color" accessibilityRole="header">
+            {t('upload.refused.title', undefined, NS)}
           </Text>
-          <XStack gap="$2" flexWrap="wrap">
-            {BANKS.map((b) => (
-              <Button
-                key={b}
-                size="$3"
-                chromeless={bank !== b}
-                accessibilityLabel={t(`bank.${b}`, undefined, NS)}
-                accessibilityState={{ selected: bank === b }}
-                onPress={() => setBank(b)}
-              >
-                {t(`bank.${b}`, undefined, NS)}
-              </Button>
-            ))}
+          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+            {t('upload.refused.body', undefined, NS)}
+          </Paragraph>
+          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+            {t('upload.refused.paper', undefined, NS)}
+          </Paragraph>
+          <Button
+            size="$4"
+            testID="statement-refused-again"
+            accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
+            onPress={() => {
+              setNotice(null)
+              setStage('default')
+            }}
+          >
+            {t('upload.choose_file', undefined, NS)}
+          </Button>
+          <CallHelplineCTA />
+        </YStack>
+      ) : null}
+
+      {/* A locked file (`2026-12-27-683` Q2). ⛔ No tick box: the screen says that the password is kept, and when it goes. */}
+      {stage === 'password' && lockedFile ? (
+        <YStack gap="$2" testID="statement-password">
+          <Text fontFamily="$body" fontSize="$4" color="$color" accessibilityRole="header">
+            {t('upload.password.title', undefined, NS)}
+          </Text>
+          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+            {t('upload.password.ask', undefined, NS)}
+          </Paragraph>
+          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+            {t('upload.password.kept', undefined, NS)}
+          </Paragraph>
+          <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
+            {t('upload.password.never', undefined, NS)}
+          </Paragraph>
+          <XStack gap="$2" items="center">
+            <Input
+              ref={passwordRef as never}
+              testID="statement-password-input"
+              flex={1}
+              size="$4"
+              value={password}
+              onChangeText={setPassword}
+              accessibilityLabel={t('upload.password.ask', undefined, NS)}
+              secureTextEntry={!passwordShown}
+              maxLength={BANK_STATEMENT_PASSWORD_MAX_CHARS}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="off"
+              textContentType="none"
+              importantForAutofill="no"
+            />
+            <Button
+              size="$3"
+              chromeless
+              testID="statement-password-show"
+              accessibilityLabel={t(passwordShown ? 'upload.password.hide' : 'upload.password.show', undefined, NS)}
+              onPress={() => setPasswordShown((shown) => !shown)}
+            >
+              {t(passwordShown ? 'upload.password.hide' : 'upload.password.show', undefined, NS)}
+            </Button>
           </XStack>
           <Button
             size="$4"
-            disabled={bank === null}
-            accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
-            accessibilityState={{ disabled: bank === null }}
-            onPress={() => bank && pickAndUpload(bank)}
+            testID="statement-password-send"
+            disabled={password === ''}
+            accessibilityLabel={t('upload.password.continue', undefined, NS)}
+            accessibilityState={{ disabled: password === '' }}
+            onPress={() => void upload(lockedFile, password)}
           >
-            {t('upload.choose_file', undefined, NS)}
+            {t('upload.password.continue', undefined, NS)}
+          </Button>
+          <Button
+            size="$3"
+            chromeless
+            testID="statement-password-other-file"
+            accessibilityLabel={t('upload.fallback.retry', undefined, NS)}
+            onPress={() => {
+              forgetLockedFile()
+              setNotice(null)
+              setStage('default')
+            }}
+          >
+            {t('upload.fallback.retry', undefined, NS)}
           </Button>
         </YStack>
       ) : null}

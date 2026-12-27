@@ -1,6 +1,7 @@
 // The Bank statements page's list — Story 7.14 (AC1, AC2, AC4; DL1, DL2).
 //
-//   · The helpline ADDS a statement: bank, file, then a confirm step that NAMES the person, the drive and the bank. A file cannot yet be
+//   · The helpline ADDS a statement: the bank only when the family has accounts at two (Story 7.19), the file, then a confirm step that
+//     NAMES the person, the drive and the bank. Which files are taken is the SERVER's to say, from their bytes. A file cannot yet be
 //     taken back from a wrong drive (row 7-16), so the confirm step is the only guard.
 //   · A reviewer SETS ASIDE a statement that cannot be read: a reason, and the consequence in words. ⛔ Undo.
 //   Each button shows only to those who may use it (`canUpload`, `canSetAside`); each route checks its own key.
@@ -89,34 +90,37 @@ interface FormProps {
   readonly onBusyChange: (busy: boolean) => void;
 }
 
-const isCsv = (file: File): boolean => /\.csv$/i.test(file.name);
+/** What the file window offers first. ⛔ A check: a phone's file may have any name, and the server decides from the bytes. */
+const STATEMENT_FILES = '.xlsx,.xls,.csv,.txt,.pdf,text/csv,text/plain,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 function AddStatementForm({ pariwarId, drive, onClose, onOutcome, onBusyChange }: FormProps): ReactElement {
   const add = useAddStatement(pariwarId);
   const navigate = useNavigate();
   const write = useWrite(onBusyChange);
-  const [bank, setBank] = useState('');
+  const asksBank = drive.banks.length > 1;
+  const [chosenBank, setBank] = useState('');
+  const bank = asksBank ? chosenBank : (drive.banks[0] ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [prompt, setPrompt] = useState<{ field: 'bank' | 'file'; text: string } | null>(null);
-  const firstRef = useRef<HTMLSelectElement>(null);
+  const bankRef = useRef<HTMLSelectElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (confirming) confirmRef.current?.focus();
-    else firstRef.current?.focus();
+    else (bankRef.current ?? fileRef.current)?.focus();
   }, [confirming]);
 
   const next = (): void => {
-    if (bank === '') return setPrompt({ field: 'bank', text: t.add.prompts.bank });
+    if (asksBank && bank === '') return setPrompt({ field: 'bank', text: t.add.prompts.bank });
     if (file === null) return setPrompt({ field: 'file', text: t.add.prompts.file });
-    if (!isCsv(file)) return setPrompt({ field: 'file', text: t.add.prompts.fileType });
     setPrompt(null);
     setConfirming(true);
   };
   const send = (chosen: File): void => {
     write.setSending(true);
     add.mutate(
-      { claimCaseId: drive.claim_case_id, bankCode: bank, file: chosen },
+      { claimCaseId: drive.claim_case_id, bankName: asksBank ? bank : null, file: chosen },
       {
         onSuccess: (res: BankStatementUploadResponse) => {
           write.setSending(false);
@@ -146,32 +150,35 @@ function AddStatementForm({ pariwarId, drive, onClose, onOutcome, onBusyChange }
       <fieldset disabled={write.busy} aria-busy={write.sending || undefined} className="flex flex-col gap-2">
         {/* Kept mounted behind the confirm step: a file input that unmounts loses its file. */}
         <div hidden={confirming} className={confirming ? '' : 'flex flex-col gap-2'}>
-          <label className="flex flex-col text-sm">
-            {t.add.bank}
-            <select
-              ref={firstRef}
-              className="w-fit rounded border p-1"
-              value={bank}
-              onChange={(e) => {
-                setPrompt(null);
-                setBank(e.target.value);
-              }}
-              data-testid="add-statement-bank"
-              {...invalid('bank')}
-            >
-              <option value="">{t.add.choose}</option>
-              {Object.entries(t.bankNames).map(([code, label]) => (
-                <option key={code} value={code}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {asksBank ? (
+            <label className="flex flex-col text-sm">
+              {t.add.bank}
+              <select
+                ref={bankRef}
+                className="w-fit rounded border p-1"
+                value={bank}
+                onChange={(e) => {
+                  setPrompt(null);
+                  setBank(e.target.value);
+                }}
+                data-testid="add-statement-bank"
+                {...invalid('bank')}
+              >
+                <option value="">{t.add.choose}</option>
+                {drive.banks.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="flex flex-col text-sm">
             {t.add.file}
             <input
+              ref={fileRef}
               type="file"
-              accept=".csv,text/csv"
+              accept={STATEMENT_FILES}
               onChange={(e) => {
                 setPrompt(null);
                 setFile(e.target.files?.[0] ?? null);
@@ -197,7 +204,7 @@ function AddStatementForm({ pariwarId, drive, onClose, onOutcome, onBusyChange }
         {confirming && file !== null ? (
           <>
             <p ref={confirmRef} tabIndex={-1} className="text-sm font-medium" data-testid="add-statement-confirm">
-              {fill(t.add.confirm, { name: nameOf(drive), drive: drive.pool_canonical_identifier, bank: bankOf(bank) })}
+              {fill(bank === '' ? t.add.confirmNoBank : t.add.confirm, { name: nameOf(drive), drive: drive.pool_canonical_identifier, bank })}
             </p>
             <p className="text-sm">{file.name}</p>
             <div className="flex gap-3">

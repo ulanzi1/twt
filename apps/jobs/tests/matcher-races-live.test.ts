@@ -12,12 +12,14 @@ import { createDb, ids, pool as poolDomain, reconciliation, withPariwarScope, ty
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { buildJobsEncryptionDeps } from '../src/deps.js';
 import { runReconciliationMatch } from '../src/matcher/matcher-worker.js';
 import { runCloseCycleAlertSweep } from '../src/scheduler/close-cycle-alert.js';
 import { runCycleOpenAlert } from '../src/scheduler/cycle-open-alert.js';
 import { runSettleCycleSweep } from '../src/scheduler/settle-cycle.js';
 import { cleanupPoolCohort, seedPoolCohort, type SeededPoolCohort } from './pool-cohort-seed.js';
 
+const encryption = buildJobsEncryptionDeps('matcher-races-live-pepper');
 const DATABASE_URL = process.env['DATABASE_URL'];
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -152,10 +154,10 @@ describe.skipIf(!DATABASE_URL)('a matcher run overtaken while it fetches a file 
     const { held, reached, release } = heldStorage();
     const onAlarm = vi.fn();
     const enqueueConfirmedNotify = vi.fn().mockResolvedValue(undefined);
-    const older = runReconciliationMatch({ pool, bankStatementStorage: held, onAlarm, enqueueConfirmedNotify }, envelope(cycle.cycleId));
+    const older = runReconciliationMatch({ pool, encryption, bankStatementStorage: held, onAlarm, enqueueConfirmedNotify }, envelope(cycle.cycleId));
     await reached; // the older run has read its attestations: `late` only
     await attest(drive, early, utr, `00000000${randomUUID().slice(8)}`);
-    expect(await runReconciliationMatch({ pool, bankStatementStorage: storage }, envelope(cycle.cycleId))).toMatchObject({ confirmed: 1 });
+    expect(await runReconciliationMatch({ pool, encryption, bankStatementStorage: storage }, envelope(cycle.cycleId))).toMatchObject({ confirmed: 1 });
     release();
     expect(await older).toMatchObject({ ran: true, confirmed: 0, noop: 1 });
     expect(await verdicts(drive.alertId)).toEqual([
@@ -176,7 +178,7 @@ describe.skipIf(!DATABASE_URL)('a matcher run overtaken while it fetches a file 
 
     // A first late statement without the payment; a trustee rejects it: the drive is ready to settle.
     await uploadStatement(cycle, drive.poolId, '810000000999');
-    expect(await runReconciliationMatch({ pool, bankStatementStorage: storage }, envelope(cycle.cycleId))).toMatchObject({ statementsRead: 1 });
+    expect(await runReconciliationMatch({ pool, encryption, bankStatementStorage: storage }, envelope(cycle.cycleId))).toMatchObject({ statementsRead: 1 });
     await withPariwarScope(pool, pariwarId, (_db, client) =>
       reconciliation.appendReconciliationReject(client, {
         pariwarId: pariwar, alertId: ids.alertId(drive.alertId), actorId: randomUUID(),
@@ -191,7 +193,7 @@ describe.skipIf(!DATABASE_URL)('a matcher run overtaken while it fetches a file 
     const second = await uploadStatement(cycle, drive.poolId, utr);
     const { held, reached, release } = heldStorage();
     const enqueueConfirmedNotify = vi.fn().mockResolvedValue(undefined);
-    const paused = runReconciliationMatch({ pool, bankStatementStorage: held, enqueueConfirmedNotify }, envelope(cycle.cycleId));
+    const paused = runReconciliationMatch({ pool, encryption, bankStatementStorage: held, enqueueConfirmedNotify }, envelope(cycle.cycleId));
     await reached;
     const settleThenState = async (): Promise<string> => {
       await runSettleCycleSweep({ pool, now: () => new Date(Date.now() + 10 * MS_PER_DAY) });

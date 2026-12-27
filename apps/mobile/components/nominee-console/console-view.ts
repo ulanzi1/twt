@@ -28,6 +28,8 @@ export type NomineeConsoleView =
       readonly daysSinceEngagement: number
       readonly poolOpenAtIso: string
       readonly lastUpdatedIso: string
+      /** The different banks of the claim's accounts: with two or more, the upload asks which one (Story 7.19). */
+      readonly banks: readonly string[]
     }
 
 /**
@@ -48,6 +50,7 @@ export function resolveNomineeConsoleView(
     daysSinceEngagement: data.takeover.daysSinceEngagement,
     poolOpenAtIso: data.poolOpenAtIso,
     lastUpdatedIso: data.lastUpdatedIso,
+    banks: data.banks,
   }
 }
 

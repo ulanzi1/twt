@@ -2967,11 +2967,12 @@ export function getStatementDrives(pariwarId: string): Promise<StatementDrivesRe
   return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/reconciliation/drives`, StatementDrivesResponse);
 }
 
-/** POST a family's statement to the claim's drive — the EXISTING staff route (Story 9.3). Step-up context `claim_file`. */
-export async function addStatement(pariwarId: string, claimCaseId: string, bankCode: string, file: File): Promise<BankStatementUploadResponse> {
+/** POST a family's statement to the claim's drive — the EXISTING staff route (Story 9.3). Step-up context `claim_file`. `bankName` only when the claim's
+ * accounts are at different banks (Story 7.19). */
+export async function addStatement(pariwarId: string, claimCaseId: string, bankName: string | null, file: File): Promise<BankStatementUploadResponse> {
   const form = new FormData();
   form.append('file', file);
-  const query = new URLSearchParams({ bank_code: bankCode, claim_case_id: claimCaseId });
+  const query = new URLSearchParams({ ...(bankName === null ? {} : { bank_name: bankName }), claim_case_id: claimCaseId });
   const res = await fetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/reconciliation/statements?${query.toString()}`, {
     method: 'POST',
     credentials: 'include',

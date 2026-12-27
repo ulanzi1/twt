@@ -833,17 +833,17 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
     /**
      * Upload a bank statement for reconciliation (Story 9.3; session + `claim_handover` step-up). The
      * nominee's Ravi-mode session resolves the pool server-side. The caller builds the `FormData` with the
-     * picked file (RN: `{ uri, name, type }` appended as `file`); `bankCode` rides the querystring. Returns
-     * the discriminated `{ outcome: 'parsed', summary }` (an allowlisted-bank CSV normalized inline) OR
-     * `{ outcome: 'fallback', fallback }` (a PDF/image/unparseable file routed to "Hum aapke liye padh
-     * lenge" — the human path is engaged, NOT an error). A 413/400/503 surfaces as `ApiError` (key on
-     * `error.code` for Pattern-4 copy). No OCR path in v1 (Decision D1).
+     * picked file (RN: `{ uri, name, type }` appended as `file`). A locked file's password is a form field
+     * (`BANK_STATEMENT_PASSWORD_FIELD`), appended BEFORE the file — ⛔ never part of the address. `bankName` only when the
+     * console names two or more banks (Story 7.19). Returns `{ outcome: 'parsed', summary }` (read, and it proved its
+     * reading) OR `{ outcome: 'fallback', fallback }` (a real file a person will read — NOT an error). A
+     * 400/413/422/503 surfaces as `ApiError`: key on `error.code` (`BANK_STATEMENT_REFUSALS`).
      */
     memberUploadBankStatement(
       form: FormData,
-      bankCode: 'sbi' | 'pnb' | 'bob' | 'boi' | 'cooperative',
+      bankName?: string,
     ): Promise<BankStatementUploadResult> {
-      const qs = `?bank_code=${encodeURIComponent(bankCode)}`;
+      const qs = bankName === undefined ? '' : `?bank_name=${encodeURIComponent(bankName)}`;
       return callMultipart(
         `${MEMBER_HOME_BASE}/reconciliation/statements${qs}`,
         BankStatementUploadResponse,

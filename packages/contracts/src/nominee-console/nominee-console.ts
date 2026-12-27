@@ -75,6 +75,11 @@ export const ValidatedNomineeConsole = z
     isNominee: z.literal(true),
     pool: NomineeConsolePoolIdentity,
     takeover: NomineeConsoleTakeover,
+    /**
+     * The different banks of the claim's accounts, by the names staff recorded (Story 7.19, AC7). The app asks "which bank is this
+     * statement from?" only when there are two or more. Nothing else of an account crosses the wire.
+     */
+    banks: z.array(z.string().min(1)),
     poolOpenAtIso: z.string().datetime(),
     lastUpdatedIso: z.string().datetime(),
   })

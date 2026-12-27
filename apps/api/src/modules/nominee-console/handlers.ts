@@ -27,7 +27,7 @@
 // not a magic literal). The client renders the grey "staff is helping" state on `eligible`; it resolves
 // nothing itself.
 
-import { ids, nomineeConsole, pool as poolDomain } from '@twt/domain';
+import { ids, nomineeConsole, pool as poolDomain, reconciliation } from '@twt/domain';
 import type { NomineeConsoleResponse } from '@twt/contracts';
 import type { FastifyRequest } from 'fastify';
 
@@ -130,6 +130,9 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
           request,
         );
 
+        // (5) The different banks of the claim's accounts (Story 7.19, DL1): with one, nobody is asked which bank a statement is from.
+        const accounts = await reconciliation.listFamilyBanks(scopeTx.tx, { pariwarId, claimCaseIds: [pool.claimCaseId] });
+
         ok = true;
         return {
           isNominee: true,
@@ -143,6 +146,7 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
             eligible: pool.currentState !== 'closed' && takeover.takeoverEligible,
             daysSinceEngagement: takeover.daysSinceEngagement,
           },
+          banks: reconciliation.differentBanks(accounts.get(pool.claimCaseId) ?? []),
           poolOpenAtIso: poolOpenAt.toISOString(),
           // The daily-delta "last updated" timestamp (UX spec L1560/L1700) — the server read instant.
           lastUpdatedIso: now.toISOString(),

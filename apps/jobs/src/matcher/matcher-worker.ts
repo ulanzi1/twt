@@ -11,9 +11,12 @@
 //             any other state is a cheap no-op). Load the cycle's pools, each pool's statement-uploaded provenance, the
 //             alert's attestations, and the already-emitted verdict keys (the monotonic + dedup guards).
 //   Phase 2 — for each pool's `parsed` statement upload: FETCH the blob (AR-45-wrapped — Task 5), re-parse it
-//             (byte-identical replay via the `readStatement`), and idempotently PERSIST the entries
+//             (`readStatementFile`: the upload's own reader, with the same inputs), and idempotently PERSIST the entries
 //             (Decision D4). Per-blob failure isolation (§5.3): a storage outage / parse crash on one blob is
 //             audit-logged + skipped, never a whole-run crash (deferred to the next tick — the cron heals).
+//             Story 7.19: a LOCKED file is opened with the passwords the family gave for this drive. They are decrypted once per run and drive,
+//             and only when a file turns out to be locked. A key service that is down, or no free thread, is ⛔ the file's failure: alarm, record
+//             nothing, try at the next run.
 //             Story 7.14: a failure is also RECORDED, at most once per Indian day (`reconciliation.statement-read-failed`), so that a
 //             person can set aside a file that keeps failing. A file set aside is never fetched; nor is one whose rows are already saved.
 //   Phase 3 — load the cycle's persisted entries (cross-pool, for wrong-pool detection) and run `matchPool`
@@ -49,22 +52,21 @@
 //     the Story 9.8 trustee-attested `reconciliation.confirmation-reversed`. There is no reversal emitter in
 //     this worker's or the domain writer's code path (the structural half of the monotonic invariant).
 
-import { alert as alertDomain, idempotency, ids, reconciliation, withPariwarScope } from '@twt/domain';
-import { readStatement } from '@twt/bank-parsers';
+import { alert as alertDomain, cycleCalendar, idempotency, ids, reconciliation, withPariwarScope } from '@twt/domain';
+import { readStatementFile, type StatementFileReading } from '@twt/bank-parsers';
 import { CYCLE_WINDOW_DAYS, type BankStatementStorage } from '@twt/contracts';
 import { getLogger } from '@twt/logger';
 import { QUEUE_NAMES, type Job, type JobEnvelope, type QueueClient } from '@twt/queue';
 import type pg from 'pg';
 
 import { pageClosedCycles } from '../scheduler/closed-cycles.js';
+import type { JobsEncryptionDeps } from '../deps.js';
+import { errorClass } from '../sms-delivery-correlator.js';
 import { ResilientCall, StorageUnavailableError } from './resilience.js';
 
 /** Default recovery-sweep cadence (IST) — the contracted "cron 6×/day" (every 4h). Overridable via env. */
 export const DEFAULT_MATCHER_CRON = '0 */4 * * *';
 export const MATCHER_SWEEP_TZ = 'Asia/Kolkata';
-
-/** Default parser slug (mirrors apps/api's RECONCILIATION_PARIWAR_SLUG default). */
-export const DEFAULT_MATCHER_PARSER_SLUG = 'bihar';
 
 /** Max LIVE cycles one recovery-sweep run re-enqueues (a full batch is logged — no silent cap), and the PAGE size over closed ones. */
 export const DEFAULT_MATCHER_SWEEP_LIMIT = 500;
@@ -95,8 +97,8 @@ export interface ReconciliationMatchDeps {
   readonly pool: pg.Pool;
   /** The bank-statement blob store the matcher re-reads to re-parse (the ONE external call, AR-45-wrapped). */
   readonly bankStatementStorage: BankStatementStorage;
-  /** The parser slug (registry key half). Defaults to {@link DEFAULT_MATCHER_PARSER_SLUG}. */
-  readonly parserSlug?: string;
+  /** Opens the passwords of a drive's locked files (Story 7.19). ⛔ Optional: without it a locked file could never be matched. */
+  readonly encryption: Pick<JobsEncryptionDeps, 'kms' | 'kekRef'>;
   /** Recovery-sweep batch bound. Defaults to {@link DEFAULT_MATCHER_SWEEP_LIMIT}. */
   readonly sweepLimit?: number;
   /** Per-verdict keyed-store claim TTL. Defaults to {@link DEFAULT_MATCH_CLAIM_TTL_SECONDS}. */
@@ -217,7 +219,6 @@ export async function runReconciliationMatch(
   }
   const pariwarId = ids.pariwarId(pariwarIdStr);
   const cycleFreezeId = ids.cycleFreezeCommitId(cycleId);
-  const parserSlug = deps.parserSlug ?? DEFAULT_MATCHER_PARSER_SLUG;
   const claimTtl = deps.claimTtlSeconds ?? DEFAULT_MATCH_CLAIM_TTL_SECONDS;
   const storageCall = deps.storageCall ?? new ResilientCall('bank-statement-storage');
   const store = idempotency.createKeyedStore(deps.pool, deps.now ? { clock: deps.now } : {});
@@ -279,6 +280,9 @@ export async function runReconciliationMatch(
     }
   };
   for (const p of ctx.pools) {
+    let kept: Promise<readonly reconciliation.StatementPassword[]> | undefined; // this drive's, asked for once
+    const passwordsOfDrive = (): Promise<readonly reconciliation.StatementPassword[]> =>
+      (kept ??= withPariwarScope(deps.pool, pariwarIdStr, (db) => reconciliation.readStatementPasswords(db, deps.encryption, { pariwarId, poolId: p.poolId })));
     for (const up of ctx.uploadsByPool.get(p.poolId) ?? []) {
       if (!up.parsed) continue; // a fallback/unparseable upload has no matchable entries.
       if (ctx.readStatementIds.has(up.statementEventId)) continue; // finished with already — its saved rows are matched below.
@@ -303,18 +307,37 @@ export async function runReconciliationMatch(
         if (!(err instanceof StorageUnavailableError && err.kind === 'circuit_open')) await recordFailure(p.poolId, up.statementEventId, 'fetch');
         continue;
       }
-      let parsed;
+      let reading: StatementFileReading;
       try {
-        parsed = readStatement(parserSlug, up.bankCode, Buffer.from(bytes));
+        reading = await readStatementFile({
+          bytes,
+          context: { bankName: up.bankCode, addedOn: cycleCalendar.istDateOf(up.uploadedAt), window: ctx.window },
+          passwords: async () => (await passwordsOfDrive()).map((k) => k.password),
+        });
+        const opened = 'password' in reading ? reading.password : null;
+        const used = opened === null ? undefined : (await passwordsOfDrive()).find((k) => k.password === opened);
+        if (used) {
+          await withPariwarScope(deps.pool, pariwarIdStr, (db) =>
+            reconciliation.markStatementPasswordUsed(db, { pariwarId, passwordId: used.passwordId, at: deps.now?.() ?? new Date() }),
+          );
+        }
       } catch (err) {
-        // A parse crash on one blob → skip that blob (§5.3 failure isolation), never a whole-run crash.
-        alarm(`[jobs] reconciliation-match: re-parse failed for pool ${p.poolId} (${up.statementEventId}) — ${String(err)}`);
+        // The key service or the database did not answer, or no thread came free: nobody tried this file, so it has ⛔ failed. ⛔ The error's text.
+        alarm(`[jobs] reconciliation-match: statement ${up.statementEventId} (pool ${p.poolId}) could not be tried — ${errorClass(err)} (the next run tries again)`);
+        continue;
+      }
+      if (reading.outcome !== 'read') {
+        // The upload read it, and this reading does not (§5.3: that file is skipped, never a whole-run crash).
+        alarm(
+          `[jobs] reconciliation-match: re-parse failed for pool ${p.poolId} (${up.statementEventId}) — ` +
+            `${reading.outcome}${'reason' in reading ? `:${reading.reason}` : ''}`,
+        );
         await recordFailure(p.poolId, up.statementEventId, 'parse');
         continue;
       }
       const rows = reconciliation.mapParsedEntriesToRows(
         { pariwarId, poolId: p.poolId, statementEventId: up.statementEventId, claimCaseId: p.claimCaseId },
-        parsed.entries,
+        reading.entries,
       );
       try {
         // Set aside since Phase 1, while this file was being fetched and read? Then nothing of it is saved (asked under the lock).

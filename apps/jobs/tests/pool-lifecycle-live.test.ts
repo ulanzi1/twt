@@ -34,6 +34,7 @@ import {
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { buildJobsEncryptionDeps } from '../src/deps.js';
 import { runReconciliationMatch } from '../src/matcher/matcher-worker.js';
 import { runCloseCycleAlertSweep } from '../src/scheduler/close-cycle-alert.js';
 import { pageClosedCycles } from '../src/scheduler/closed-cycles.js';
@@ -41,6 +42,7 @@ import { runCycleOpenAlert } from '../src/scheduler/cycle-open-alert.js';
 import { runSettleCycleSweep } from '../src/scheduler/settle-cycle.js';
 import { cleanupPoolCohort, seedPoolCohort, type SeededPoolCohort } from './pool-cohort-seed.js';
 
+const encryption = buildJobsEncryptionDeps('pool-lifecycle-live-pepper');
 const DATABASE_URL = process.env['DATABASE_URL'];
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const AMOUNT_INR = 500; // the cohort's fixed amount
@@ -258,12 +260,12 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
 
     // The statement arrives AFTER the close, and the payment still counts.
     await uploadStatement(cycle, drive.poolId, utr);
-    const run = await runReconciliationMatch({ pool, bankStatementStorage: storage }, envelope(cycle.cycleId));
+    const run = await runReconciliationMatch({ pool, encryption, bankStatementStorage: storage }, envelope(cycle.cycleId));
     expect(run).toMatchObject({ ran: true, confirmed: 1, statementsRead: 1 });
     expect(await skips()).toBe(0);
     // A second run fetches nothing again and adds nothing.
     files.clear();
-    expect(await runReconciliationMatch({ pool, bankStatementStorage: storage }, envelope(cycle.cycleId))).toMatchObject({
+    expect(await runReconciliationMatch({ pool, encryption, bankStatementStorage: storage }, envelope(cycle.cycleId))).toMatchObject({
       confirmed: 0, statementsRead: 0,
     });
 
@@ -303,7 +305,7 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
     await runCloseCycleAlertSweep({ pool });
     expect(await states(cycle.cycleId)).toBe('closed/closed');
     await uploadStatement(cycle, drive.poolId, utr); // the deposit is dated today; Day 15 was two days ago
-    expect(await runReconciliationMatch({ pool, bankStatementStorage: storage }, envelope(cycle.cycleId))).toMatchObject({
+    expect(await runReconciliationMatch({ pool, encryption, bankStatementStorage: storage }, envelope(cycle.cycleId))).toMatchObject({
       ran: true, confirmed: 0, statementsRead: 1,
     });
   }, 60_000);
@@ -317,7 +319,7 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
     await pool.query(`UPDATE alerts SET created_at = '2026-01-01 00:00:00.000200+00' WHERE alert_id = $1`, [readyDrive.alertId]);
     await runCloseCycleAlertSweep({ pool, now: pastDay15 });
     await uploadStatement(ready, readyDrive.poolId, '800000000713');
-    await runReconciliationMatch({ pool, bankStatementStorage: storage }, envelope(ready.cycleId));
+    await runReconciliationMatch({ pool, encryption, bankStatementStorage: storage }, envelope(ready.cycleId));
 
     const visited: string[] = [];
     for await (const page of pageClosedCycles(pool, 1)) {
@@ -340,7 +342,7 @@ describe.skipIf(!DATABASE_URL)('a drive’s whole life — END-TO-END (live DB :
   const DAY1 = new Date('2026-12-24T06:00:00.000Z');
   const DAY2 = new Date('2026-12-25T06:00:00.000Z');
   const quiet = () => undefined;
-  const matchOn = (cycleId: string, now: Date) => runReconciliationMatch({ pool, bankStatementStorage: storage, now: () => now, onAlarm: quiet }, envelope(cycleId));
+  const matchOn = (cycleId: string, now: Date) => runReconciliationMatch({ pool, encryption, bankStatementStorage: storage, now: () => now, onAlarm: quiet }, envelope(cycleId));
   const setAside = (statementEventId: string) =>
     withPariwarScope(pool, pariwarId, (_db, client) =>
       reconciliation.setStatementAside(client, { pariwarId: pariwar, statementEventId, reasonCode: 'stored_file_missing', actorId: deceasedMemberId, now: new Date() }),

@@ -1,15 +1,12 @@
 // packages/contracts/tests/reconciliation.test.ts — Story 9.2 (Task 5).
 //
-// Guards the parse-result summary contract: `.strict()`, the local BankCodeSchema stays in
-// lockstep with @twt/domain's `BANK_CODES` (test-only cross-package import — the bundle
-// boundary rule forbids it at SOURCE, [[project_contracts_domain_bundle_boundary]]), and the
+// Guards the parse-result summary contract: `.strict()`, a bank by its name (Story 7.19), and the
 // no-shadow discipline (the summary carries NO full BankStatementEntry / UTR / sender data).
 
-import { bankStatement, reconciliation } from '@twt/domain';
+import { reconciliation } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 import { assertStrict } from '../src/_common/strict.js';
 import {
-  BankCodeSchema,
   BankStatementFallbackAck,
   BankStatementFallbackReason,
   STATEMENT_SET_ASIDE_REASON_CODES,
@@ -50,8 +47,9 @@ describe('reconciliation parse-result contract', () => {
     expect(() => ParseResultSummary.parse({ ...valid, rows_rejected: 1.5 })).toThrow();
   });
 
-  it('BankCodeSchema is value-aligned with @twt/domain BANK_CODES (lockstep guard)', () => {
-    expect([...BankCodeSchema.options].sort()).toEqual([...bankStatement.BANK_CODES].sort());
+  it('the bank is a name: any bank in India, 1 to 100 characters (Story 7.19, AC7)', () => {
+    for (const bank_code of ['Uttar Bihar Gramin Bank', 'sbi']) expect(ParseResultSummary.parse({ ...valid, bank_code }).bank_code).toBe(bank_code);
+    for (const bank_code of ['', '  ', 'x'.repeat(101)]) expect(() => ParseResultSummary.parse({ ...valid, bank_code })).toThrow();
   });
 
   it('NO-SHADOW teeth: the summary carries no full-entry / PII field', () => {
@@ -77,14 +75,12 @@ describe('reconciliation upload-transport contract (Story 9.3)', () => {
     parser_version: 'sbi@1',
   };
 
-  it('the upload request is .strict() — bank_code required, claim_case_id optional (staff path)', () => {
+  it('the upload request is .strict(); a bank is named only when it must be; ⛔ a password in the address', () => {
     expect(() => assertStrict(BankStatementUploadRequest)).not.toThrow();
-    expect(BankStatementUploadRequest.parse({ bank_code: 'sbi' })).toBeTruthy();
-    expect(
-      BankStatementUploadRequest.parse({ bank_code: 'pnb', claim_case_id: '11111111-1111-1111-1111-111111111111' }),
-    ).toBeTruthy();
-    expect(() => BankStatementUploadRequest.parse({ bank_code: 'nope' })).toThrow();
-    expect(() => BankStatementUploadRequest.parse({ bank_code: 'sbi', surprise: 1 })).toThrow();
+    expect(BankStatementUploadRequest.parse({})).toEqual({});
+    const claim_case_id = '11111111-1111-1111-1111-111111111111';
+    expect(BankStatementUploadRequest.parse({ bank_name: ' HDFC Bank ', claim_case_id })).toEqual({ bank_name: 'HDFC Bank', claim_case_id });
+    for (const bad of [{ bank_name: '' }, { bank_code: 'sbi' }, { password: 'x' }]) expect(() => BankStatementUploadRequest.parse(bad)).toThrow();
   });
 
   it('the upload response is a discriminated union — parsed carries the summary, fallback the ack', () => {

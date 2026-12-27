@@ -10,11 +10,9 @@
 // NOT redeclare or embed it. The full entries stay server-internal (the 9.4 matcher's
 // input); the upload surface renders only this summary. So there is nothing here to shadow.
 //
-// ── Bank code is re-declared locally, kept in lockstep by a TEST (bundle boundary) ─────
-// `packages/contracts` MUST NOT import @twt/domain at SOURCE (it would pull `pg` into the
-// mobile Metro bundle — [[project_contracts_domain_bundle_boundary]]). So `BankCodeSchema`
-// is a LOCAL z.enum; `packages/contracts/tests/reconciliation.test.ts` imports the domain
-// `BANK_CODES` TEST-ONLY and asserts the two are value-aligned (the upi-intent precedent).
+// ── A bank is a NAME (Story 7.19, AC7) ─────────────────────────────────────────────────
+// Any bank in India (`2026-12-26-666`): the name staff recorded on the claim. Until 7.19 it was one of five codes; those are old values of
+// the same field.
 //
 // ── Tenant-scoped route (noted for 9.3, not wired here) ────────────────────────────────
 // The 9.3 upload endpoint is tenant-scoped: `POST /api/v1/p/<pariwar_id>/reconciliation/
@@ -22,13 +20,9 @@
 
 import { z } from 'zod';
 
-/**
- * The 5 v1 bank codes (SBI / PNB / BoB / BoI / Bihar cooperative). LOCAL copy of the
- * @twt/domain `BankCode` enum — value-aligned by the reconciliation test's lockstep guard,
- * never imported at source (browser-bundle rule).
- */
-export const BankCodeSchema = z.enum(['sbi', 'pnb', 'bob', 'boi', 'cooperative']);
-export type BankCodeValue = z.output<typeof BankCodeSchema>;
+/** The bank's name as recorded on the claim. */
+export const StatementBankName = z.string().trim().min(1).max(100);
+export type StatementBankName = z.output<typeof StatementBankName>;
 
 /**
  * Why rows were skipped-with-record, as a per-reason count breakdown (the machine tokens
@@ -57,15 +51,15 @@ export type RejectedRowBreakdown = z.output<typeof RejectedRowBreakdown>;
  */
 export const ParseResultSummary = z
   .object({
-    /** The bank whose parser produced this result. */
-    bank_code: BankCodeSchema,
+    /** The bank the statement is for: its name on the claim. */
+    bank_code: StatementBankName,
     /** How many rows normalized into a canonical entry. */
     rows_parsed: z.number().int().nonnegative(),
     /** How many rows were skipped-with-record. */
     rows_rejected: z.number().int().nonnegative(),
     /** Per-reason breakdown of the skipped rows. */
     rejected_breakdown: RejectedRowBreakdown,
-    /** The parser + version that produced this result (e.g. `sbi@1`) — auditability. */
+    /** The parser + version that produced this result (e.g. `table@1`) — auditability. */
     parser_version: z.string().min(1),
   })
   .strict();

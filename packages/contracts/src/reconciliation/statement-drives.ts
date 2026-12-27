@@ -30,6 +30,7 @@ export const DriveStatement = z
     statement_event_id: z.string().uuid(),
     uploaded_at: z.string().datetime(),
     uploaded_by: z.enum(['family', 'staff']),
+    /** The bank's name; one of five codes on a statement from before Story 7.19. */
     bank_code: z.string(),
     rows_read: z.number().int().nonnegative(),
     status: StatementStatus,
@@ -54,6 +55,8 @@ export const StatementDrive = z
     state: z.enum(['live', 'closed']),
     closed_at: z.string().datetime().nullable(),
     family_banks: z.array(FamilyBank),
+    /** The DIFFERENT banks among them (Story 7.19, AC7): with two or more, whoever adds a statement says which one it is from. */
+    banks: z.array(z.string()),
     missing_statement: MissingStatement.nullable(),
     statements: z.array(DriveStatement),
   })

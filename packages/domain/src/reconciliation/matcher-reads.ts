@@ -99,9 +99,12 @@ export interface StatementUpload {
   readonly statementEventId: string;
   readonly poolId: PoolId;
   readonly claimCaseId: ClaimId;
+  /** The bank's name as recorded on the claim; one of five codes on older events. */
   readonly bankCode: string;
+  /** When the file was added. Its Indian day is an INPUT of the reading (Story 7.19, AC5 rule 4): the same one at every later reading. */
+  readonly uploadedAt: Date;
   readonly objectKey: string;
-  /** Whether the CSV normalized into ≥1 entry inline (a `false`/fallback upload has no parseable entries). */
+  /** Whether the file was read and proved its reading at the upload (a `false` one waits for a person). */
   readonly parsed: boolean;
 }
 
@@ -117,6 +120,7 @@ export async function listPoolStatementUploads(
   const rows = await db
     .select({
       statementEventId: eventsLog.eventId,
+      uploadedAt: eventsLog.occurredAt,
       poolId: sql<string | null>`${eventsLog.payload} ->> 'poolId'`,
       claimCaseId: sql<string | null>`${eventsLog.payload} ->> 'claimCaseId'`,
       bankCode: sql<string | null>`${eventsLog.payload} ->> 'bankCode'`,
@@ -147,6 +151,7 @@ export async function listPoolStatementUploads(
       poolId: r.poolId as PoolId,
       claimCaseId: r.claimCaseId as ClaimId,
       bankCode: r.bankCode,
+      uploadedAt: r.uploadedAt,
       objectKey: r.objectKey,
       parsed: r.parsed === true,
     });

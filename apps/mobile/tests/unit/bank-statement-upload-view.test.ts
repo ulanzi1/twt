@@ -8,15 +8,18 @@ import { ApiError } from '@twt/api-client'
 import type { BankStatementUploadResponse, ParseResultSummary } from '@twt/contracts'
 
 import {
+  STATEMENT_PICKER_TYPES,
+  bankToSend,
   fallbackReasonCopyKey,
   resolveUploadOutcomeView,
+  resolveUploadRefusal,
   stageForOutcome,
   summaryCounts,
   uploadErrorNoticeKey,
 } from '../../components/nominee-console/upload-view'
 
 const summary: ParseResultSummary = {
-  bank_code: 'sbi',
+  bank_code: 'Uttar Bihar Gramin Bank',
   rows_parsed: 12,
   rows_rejected: 2,
   rejected_breakdown: {
@@ -26,7 +29,7 @@ const summary: ParseResultSummary = {
     'ambiguous-direction': 0,
     'ambiguous-amount': 0,
   },
-  parser_version: 'sbi@1',
+  parser_version: 'table@1',
 }
 
 describe('resolveUploadOutcomeView', () => {
@@ -109,5 +112,30 @@ describe('uploadErrorNoticeKey — each server error.code gets its own dignified
     const quarantined = uploadErrorNoticeKey(new ApiError(400, 'reconciliation.file_quarantined', 'x'))
     const unavailable = uploadErrorNoticeKey(new ApiError(503, 'reconciliation.storage_unavailable', 'x'))
     expect(quarantined).not.toBe(unavailable)
+  })
+})
+
+describe('Story 7.19 — a refusal is not a failure: nothing was stored, and the family can do something about it', () => {
+  it.each([
+    ['reconciliation.not_a_statement_file', 'not-a-statement'],
+    ['reconciliation.password_needed', 'password-needed'],
+    ['reconciliation.password_wrong', 'password-wrong'],
+    ['reconciliation.too_large', null],
+    ['reconciliation.storage_unavailable', null],
+  ])('%s → %s', (code, refusal) => {
+    expect(resolveUploadRefusal(new ApiError(422, code, 'x'))).toBe(refusal)
+  })
+  it('a lost connection is no refusal', () => expect(resolveUploadRefusal(new TypeError('Network request failed'))).toBeNull())
+
+  it('the bank is asked only with two banks or more, and only one of THEM is sent', () => {
+    expect(bankToSend([], null)).toEqual({ ask: false, bankName: undefined })
+    expect(bankToSend(['HDFC Bank'], 'SBI')).toEqual({ ask: false, bankName: undefined })
+    expect(bankToSend(['HDFC Bank', 'SBI'], null)).toEqual({ ask: true, bankName: undefined })
+    expect(bankToSend(['HDFC Bank', 'SBI'], 'SBI')).toEqual({ ask: true, bankName: 'SBI' })
+    expect(bankToSend(['HDFC Bank', 'SBI'], 'sbi')).toEqual({ ask: true, bankName: undefined }) // an old draft
+  })
+
+  it('the phone is not offered pictures (`2026-12-27-678`)', () => {
+    expect(STATEMENT_PICKER_TYPES.filter((type) => type.startsWith('image/') || type === '*/*')).toEqual([])
   })
 })

@@ -31,7 +31,7 @@
 
 import { z } from 'zod';
 
-import { BankCode } from '../bank-statement/schema.js';
+import { StatementBankName } from '../bank-statement/schema.js';
 import { ContributionMismatchReasonSchema } from '../contribution/events.js';
 import { ReconciliationReviewReasonCode } from './review-reason-codes.js';
 
@@ -55,11 +55,12 @@ export type ReconciliationFallbackReason = z.output<typeof ReconciliationFallbac
  *
  *   · `poolId` / `claimCaseId` — the scope the statement is filed against (poolId is the stream + the
  *       engagement-read key; claimCaseId links the originating claim for attribution).
- *   · `bankCode`      — the declared bank whose parser was selected.
+ *   · `bankCode`      — the bank's NAME as recorded on the claim (Story 7.19, AC7); one of five codes on older events; `unknown` when the
+ *       claim holds no account.
  *   · `objectKey`     — the opaque, non-PII blob key in `BankStatementStorage` (9.4 re-reads by this).
- *   · `parsed`        — did the CSV normalize into ≥1 canonical entry inline? (false ⇒ the file was stored
- *       but routed to the fallback — a PDF/image/unknown-bank/zero-row file; still a genuine "upload").
- *   · `parserVersion` — the `bank@N` version that produced the summary (null when `parsed` is false).
+ *   · `parsed`        — was the file read, and did it prove its reading? (false ⇒ a real file that was stored for a person to
+ *       read; still a genuine "upload". A photo or a scan is refused and leaves no event.)
+ *   · `parserVersion` — the reader's version (`table@N`; `bank@N` on older events) that produced the summary (null when `parsed` is false).
  *   · `rowsParsed` / `rowsRejected` — the summary counts (both 0 when `parsed` is false and nothing ran).
  *   · `uploadedByRole` — nominee vs staff-takeover (the 9.1-compatible attribution role).
  */
@@ -67,7 +68,7 @@ export const ReconciliationStatementUploadedPayloadSchema = z
   .object({
     poolId: z.string().uuid(),
     claimCaseId: z.string().uuid(),
-    bankCode: BankCode,
+    bankCode: StatementBankName,
     objectKey: z.string().min(1),
     parsed: z.boolean(),
     parserVersion: z.string().min(1).nullable(),
@@ -83,7 +84,7 @@ export type ReconciliationStatementUploadedPayload = z.infer<
 /**
  * `reconciliation.manual_transcription_requested` payload (the "padh lenge" fallback task). Carries the
  * 24–48h SLA marker + attribution, shaped for the Story 9.8 review queue / Epic-10 helpdesk (a reserved
- * seam — no live consumer in 9.3). `bankCode`/`objectKey` are nullable: an `unknown_bank` fallback may
+ * seam — no live consumer in 9.3). `bankCode`/`objectKey` are nullable: a claim with no account names no bank, an old `unknown_bank` fallback may
  * have no recognized bank, and a pure `requested` fallback (the nominee asks for help without a parseable
  * file) may have no stored blob. `.strict()`.
  */
@@ -91,7 +92,7 @@ export const ReconciliationManualTranscriptionRequestedPayloadSchema = z
   .object({
     poolId: z.string().uuid(),
     claimCaseId: z.string().uuid(),
-    bankCode: BankCode.nullable(),
+    bankCode: StatementBankName.nullable(),
     /** The stored raw-statement blob key if a file was uploaded; null for a no-file `requested` fallback. */
     objectKey: z.string().min(1).nullable(),
     reason: ReconciliationFallbackReason,

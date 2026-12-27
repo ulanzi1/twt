@@ -59,7 +59,7 @@ export const bankStatementEntries = pgTable(
     // The originating claim (from the statement-uploaded event) — a stable scope link for audit/triage.
     claimCaseId: uuid('claim_case_id').notNull().$type<ClaimId>(),
 
-    // Which of the 5 v1 banks produced the source statement (BankCode string; the parser authority).
+    // The bank's NAME as recorded on the claim (Story 7.19, AC7); one of five codes on older lines.
     bankCode: text('bank_code').notNull(),
 
     // The UTR / bank reference — the matcher's PRIMARY key. NULLABLE (a null-UTR row is never matchable).
@@ -82,7 +82,7 @@ export const bankStatementEntries = pgTable(
     // The source account the statement belongs to (nullable — some CSVs carry no account column).
     sourceAccount: text('source_account'),
 
-    // Which parser + version produced this row (e.g. `sbi@1`) — makes a re-parse auditable.
+    // Which parser + version produced this row (e.g. `table@1`) — makes a re-parse auditable.
     parserVersion: text('parser_version').notNull(),
 
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),

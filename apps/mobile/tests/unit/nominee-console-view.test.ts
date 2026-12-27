@@ -19,6 +19,7 @@ const VALIDATED = (overrides?: Partial<Extract<NomineeConsoleResponse, { isNomin
   takeover: { eligible: false, daysSinceEngagement: 2 },
   poolOpenAtIso: '2026-07-01T00:00:00.000Z',
   lastUpdatedIso: '2026-07-03T09:30:00.000Z',
+  banks: ['State Bank of India'],
   ...overrides,
 })
 

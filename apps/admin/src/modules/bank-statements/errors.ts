@@ -19,7 +19,7 @@ function outcomeOf(err: unknown, refused: Readonly<Record<string, string>>, lost
     if (err.status === 401) return { text: t.sessionExpired, lost: false };
     if (err.status === 403) return { text: t.notAllowed, lost: false };
     if (err.status === 413) return { text: t.add.refused['reconciliation.too_large']!, lost: false };
-    if (err.status === 400 || err.status === 404) return { text: t.invalid, lost: false };
+    if (err.status === 400 || err.status === 404 || err.status === 422) return { text: t.invalid, lost: false };
   }
   return { text: lost, lost: true };
 }

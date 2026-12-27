@@ -12,10 +12,12 @@ import { createDb, ids, pool as poolDomain, reconciliation, withPariwarScope, ty
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { buildJobsEncryptionDeps } from '../src/deps.js';
 import { runReconciliationMatch } from '../src/matcher/matcher-worker.js';
 import { runCycleOpenAlert } from '../src/scheduler/cycle-open-alert.js';
 import { cleanupPoolCohort, seedPoolCohort, type SeededPoolCohort } from './pool-cohort-seed.js';
 
+const encryption = buildJobsEncryptionDeps('statement-wrong-drive-live-pepper');
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 describe.skipIf(!DATABASE_URL)('a statement added to the wrong drive (live DB :5433)', () => {
@@ -50,7 +52,7 @@ describe.skipIf(!DATABASE_URL)('a statement added to the wrong drive (live DB :5
     readonly claimCaseId: string;
   }
   const envelope = (cycleId: string) => ({ requestId: 'f4', pariwarId, actorId: null, traceId: 'f4', payload: { cycleId } });
-  const match = (cycle: Cycle) => runReconciliationMatch({ pool, bankStatementStorage: storage }, envelope(cycle.cycleId));
+  const match = (cycle: Cycle) => runReconciliationMatch({ pool, encryption, bankStatementStorage: storage }, envelope(cycle.cycleId));
 
   /** One cycle with two live drives, through the real spawn and open. */
   async function openTwoDrives(cycle: Cycle): Promise<{ alertId: string; a: Drive; b: Drive }> {

@@ -122,6 +122,7 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
     expect(body!.drives[0]).toMatchObject({
       pool_id: w.poolId, claim_case_id: w.claimCaseId, deceased_name: 'Shanti Devi', state: 'closed', missing_statement: 'failed',
       family_banks: [{ bank_name: 'State Bank of India', branch: 'Branch 1' }, { bank_name: 'State Bank of India', branch: 'Branch 2' }],
+      banks: ['State Bank of India'],
       statements: [{ statement_event_id: w.bad, uploaded_by: 'family', bank_code: 'sbi', rows_read: 4, status: 'failed', set_aside: null }],
     } satisfies Partial<Record<keyof StatementDrive, unknown>>);
     expect(raw).not.toContain('PRIVATE');
@@ -241,7 +242,7 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
     const target = (await list(helpline, w)).body!.drives[0]!;
     const res = await helpline.inject({
       method: 'POST',
-      url: `/api/v1/p/${w.pariwarId}/reconciliation/statements?bank_code=sbi&claim_case_id=${target.claim_case_id}`,
+      url: `/api/v1/p/${w.pariwarId}/reconciliation/statements?claim_case_id=${target.claim_case_id}`,
       headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
       payload: `--${boundary}\r\ncontent-disposition: form-data; name="file"; filename="s.csv"\r\ncontent-type: text/csv\r\n\r\n${file}\r\n--${boundary}--\r\n`,
     });
@@ -274,6 +275,7 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements page', { timeo
     expect(ReconciliationCaseDetail.parse(res.json())).toMatchObject({
       unchecked_statements: { set_aside: 1, empty: 0, awaiting_transcription: 0, not_yet_read: 0 },
       family_banks: [{ bank_name: 'State Bank of India', branch: 'Branch 1' }, { bank_name: 'State Bank of India', branch: 'Branch 2' }],
+      banks: ['State Bank of India'],
       banks_read_since_close: [],
     });
   });

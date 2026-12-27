@@ -19,66 +19,58 @@
 //
 // ── Contracts discipline ──────────────────────────────────────────────────────────────────────────
 // MUST NOT import `@twt/domain` at source (the browser-bundle rule — [[project_contracts_domain_bundle_boundary]]).
-// `BankCodeSchema` is re-used from the sibling `parse-result.ts` (same package; already lockstep-tested
-// against the domain `BANK_CODES`). NO `.openapi()` — the multipart routes are hand-documented (6.5 precedent).
+// NO `.openapi()` — the multipart routes are hand-documented (6.5 precedent).
 
 import { z } from 'zod';
 
-import { BankCodeSchema, ParseResultSummary } from './parse-result.js';
+import { ParseResultSummary, StatementBankName } from './parse-result.js';
 
 /**
- * The CSV MIME types the transport parses INLINE (Decision D1 — the 5 v1 banks are CSV-only). A file
- * whose MIME is in this set AND whose bank is allowlisted is parsed inline; ANYTHING ELSE (PDF, image,
- * unknown MIME) is routed to the "Hum aapke liye padh lenge" human fallback — NOT crashed, NOT silently
- * accepted. Mobile pickers report CSV inconsistently (`text/csv`, the legacy `application/vnd.ms-excel`,
- * or a bare `application/octet-stream` for a `.csv`), so the set is deliberately forgiving on the MIME —
- * the parser itself is the real gate (an allowlisted-bank CSV that does not actually parse falls through
- * to the same human fallback). `text/plain` covers Android's frequent `.csv` → `text/plain` mislabel.
- */
-export const BANK_STATEMENT_CSV_MIME_TYPES = Object.freeze([
-  'text/csv',
-  'application/csv',
-  'application/vnd.ms-excel',
-  'application/octet-stream',
-  'text/plain',
-]) as readonly string[];
-
-/**
- * The hard byte cap for an uploaded bank statement (5 MiB). A bank statement is a small CSV — a month of
- * transactions is a few hundred KiB at most — so this is generous headroom while rejecting an abusive
- * upload before it reaches object storage. Deliberately SMALLER than the 10 MiB claim-document cap (a
- * death-certificate scan is a multi-MB image; a statement is text). Enforced at the multipart-plugin
- * boundary AND exactly before `put` (defense-in-depth).
+ * The hard byte cap for an uploaded bank statement (5 MiB): generous for a month or a year of lines in any format, and an abusive upload is
+ * refused before anything opens it. Enforced at the multipart-plugin boundary AND exactly.
  */
 export const BANK_STATEMENT_MAX_BYTES = 5 * 1024 * 1024;
 
 /**
- * The non-file fields the upload endpoints accept alongside the multipart file (the bytes ride the
- * multipart body). `bank_code` is the nominee's declared bank (drives parser selection + the fallback
- * routing). `claim_case_id` is present ONLY on the STAFF path (the operator names which claim's pool the
- * statement belongs to; the member path resolves the pool server-side from the Ravi-mode session). Ride
- * the querystring (the 6.5 `documentType` precedent). `.strict()`.
+ * The non-file fields the upload endpoints accept in the querystring (the 6.5 `documentType` precedent; the bytes ride the multipart body).
+ *
+ *   · `bank_name`     — only when the claim holds accounts at two different banks, and then one of THEIR names (Story 7.19, DL1). ⛔ How the
+ *                       file is read never depends on it: the reader goes by the headings.
+ *   · `claim_case_id` — STAFF path only: the claim whose drive this statement is for. The member path resolves its own.
+ *
+ * ⛔ A file's password is not here: an address ends up in logs. It is a form field, {@link BANK_STATEMENT_PASSWORD_FIELD}.
  */
 export const BankStatementUploadRequest = z
-  .object({
-    bank_code: BankCodeSchema,
-    /** STAFF path only — the claim whose live pool this statement is filed against. */
-    claim_case_id: z.string().uuid().optional(),
-  })
+  .object({ bank_name: StatementBankName.optional(), claim_case_id: z.string().uuid().optional() })
   .strict();
 export type BankStatementUploadRequest = z.output<typeof BankStatementUploadRequest>;
 
 /**
- * Why an upload took the human-fallback path (a NON-PII machine token the surface maps to dignified,
- * Pattern-4 copy — never "Error/Invalid/Failed"). All three routes are "the file could not be parsed
- * inline" (Decision D1 routing) — 9.3's AC2 offers the fallback only after a failed parse, never as a
- * standalone "request help without a file" entry point (that would be a distinct, un-scoped flow).
+ * The form field that carries the password of a locked file (Story 7.19, AC9) — the family's upload only; staff's is refused. ⚠ Append it
+ * BEFORE the file: the server sees only the fields that come before it. 1 to {@link BANK_STATEMENT_PASSWORD_MAX_CHARS} characters, as typed.
  */
-export const BankStatementFallbackReason = z.enum([
-  'unsupported_file', // a non-CSV upload (PDF / image) — no v1 OCR engine
-  'unknown_bank', // a file from a bank outside the 5-bank allowlist
-  'parse_failed', // an allowlisted-bank CSV the parser could not normalize (0 rows / a parse throw)
-]);
+export const BANK_STATEMENT_PASSWORD_FIELD = 'password';
+export const BANK_STATEMENT_PASSWORD_MAX_CHARS = 128;
+
+/** What the upload answers when it takes nothing and the person can do something about it. Nothing was stored. */
+export const BANK_STATEMENT_REFUSALS = {
+  /** 422 — a photo, a scan, or a file that is no statement (`2026-12-27-678`). */
+  notAStatementFile: 'reconciliation.not_a_statement_file',
+  /** 422 — the file is locked and no kept password opens it. */
+  passwordNeeded: 'reconciliation.password_needed',
+  /** 422 — the password given does not open it either. */
+  passwordWrong: 'reconciliation.password_wrong',
+  /** 422 — staff: the file is locked. ⛔ Staff never ask for the password (`2026-12-27-681` DL4). */
+  fileLocked: 'reconciliation.file_locked',
+  /** 400 — the claim's accounts are at different banks: which one is this from? */
+  bankRequired: 'reconciliation.bank_required',
+} as const;
+
+/**
+ * Why an upload took the human-fallback path (a NON-PII machine token the surface maps to dignified copy). Since Story 7.19 only
+ * `parse_failed` is raised: a real file that did not prove its reading. The other two are on older events, which must stay readable.
+ */
+export const BankStatementFallbackReason = z.enum(['unsupported_file', 'unknown_bank', 'parse_failed']);
 export type BankStatementFallbackReason = z.output<typeof BankStatementFallbackReason>;
 
 /**
@@ -101,10 +93,9 @@ export type BankStatementFallbackAck = z.output<typeof BankStatementFallbackAck>
 /**
  * The upload endpoint response (HTTP 200 — the parse is SYNCHRONOUS, ~5s; contrast 6.5's async 202 OCR).
  * A discriminated union on `outcome`:
- *   · `parsed`   — an allowlisted-bank CSV normalized inline → the `ParseResultSummary` the surface renders.
- *   · `fallback` — the file could not be parsed (or the nominee asked for help) → the human path is engaged,
- *                  the raw file (if any) is stored, and a staff transcription task was raised. NOT an error.
- * A genuinely REJECTED upload (too large, empty, virus-flagged, bad bank code) is a dignified 4xx, never
+ *   · `parsed`   — the file was read and proved its reading → the `ParseResultSummary` the surface renders.
+ *   · `fallback` — a real file that did not prove its reading → it is stored and a person reads it. NOT an error.
+ * A REFUSED upload (too large, empty, virus-flagged, {@link BANK_STATEMENT_REFUSALS}) is a dignified 4xx, never
  * this body. `.strict()` on each arm.
  */
 export const BankStatementUploadResponse = z.discriminatedUnion('outcome', [

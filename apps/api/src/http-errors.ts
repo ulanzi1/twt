@@ -152,6 +152,13 @@ export class UnsupportedMediaTypeError extends ApiError {
   }
 }
 
+/** 422 — understood, and nothing was taken: the person can send something else (a statement file that cannot be used as it is). */
+export class UnprocessableError extends ApiError {
+  public constructor(message = 'Cannot be processed', code = 'request.unprocessable', details?: unknown) {
+    super(422, code, message, details);
+  }
+}
+
 /** 423 — account locked (lockout). Escalation policy in ADR-0009. */
 export class LockedError extends ApiError {
   public constructor(message = 'Account locked', code = 'auth.locked', details?: unknown) {

@@ -1,0 +1,57 @@
+# Runbook: helping a family send its bank statement file
+
+For the helpline. Story 7.19 (DL9). The family's app says *"If you have only a passbook or a printed statement, please call us. We will help you get the file."* This page is that help.
+
+## 1. Prerequisites
+
+- The family's drive is open, or closed and not yet Verified (Admin → **Bank statements** lists it). A Verified drive takes no more statements.
+- You know which banks the family's accounts are at: the same page shows them.
+- To add a file for a family you need the permission to file claims, and a fresh code (the page asks for it).
+
+**What counts as a statement file:** Excel, CSV, text, or a PDF whose words can be selected. From **any** bank.
+**What does not:** a photo, a scan, a photo saved as PDF, a passbook page, a Word file. Nothing can read those, so please do not ask for them.
+
+## 2. Step-by-step procedure
+
+1. **Ask what the family has.** A file from the bank, or only paper?
+2. **Only paper: tell them how to get the file.** Any one of these is enough.
+   - The bank's app or website: look for *Statement* or *Account statement*, choose the days, then *Download*. Excel or CSV is best; PDF is fine.
+   - The branch: ask it to **e-mail** the statement of this account. A printed statement does not help.
+   - The days to ask for: from the day the drive opened to today. More days do no harm, but not more than one year in one file.
+3. **Any phone may be used.** A son, daughter or neighbour can download the file. It is sent from the app where the nominee is signed in.
+4. **They have the file: they send it in the app.** *Share your bank statement* → *Choose a file to share*.
+5. **The app asks for a password.** Many banks lock the file. The bank's own e-mail or message says what the password is, often a part of the name with the date of birth or the mobile number. **The family types it in the app.**
+   - ⛔ **Never ask for the password, and do not listen to it or write it down.** The app tells the family that our staff never ask for it.
+6. **They have the file but cannot use the app.** If it opens without a password, they send you the file, and you add it: **Bank statements** → the drive → **Add a bank statement**. Check the name and the drive on the confirm step: a file added to the wrong drive cannot be taken back yet.
+   - A **locked** file cannot be added by staff. The family sends it in the app, or asks the branch for a file without a password.
+7. ⛔ **Do not type payments from paper.** Staff do not enter a paper statement by hand (`2026-12-27-678`, `-681` DL9).
+
+### What to say
+
+| The family says | You can say |
+|---|---|
+| "I sent a photo and it was refused." | "We cannot check a photo. Please send the file your bank gives you. I will tell you how to get it." |
+| "We only have a passbook." | "Please ask your branch to e-mail you the statement of this account. When the e-mail comes, send us that file in the app." |
+| "It asks for a password." | "Your bank put it on the file. The bank's e-mail or message usually says what it is. Please type it in the app. Please do not tell it to me." |
+| "It says my password did not open the file." | "Please look at the bank's message again: capital letters and spaces count. If it still does not open, ask the branch for a file without a password." |
+| "It says someone will read it for me." | "Your file has arrived. A person will read it. You need not send it again." |
+
+## 3. Rollback procedure
+
+- **A wrong file for the right drive:** nothing to undo. Send or add the right one; both are read.
+- **A file added to the wrong drive:** it cannot be taken back from the screen yet (row `7-16`). Tell the Pariwar Admin the same day, with the drive's code, before anyone decides about that drive's payments.
+
+## 4. Verification checks
+
+On **Bank statements**, under the drive:
+
+- *Waiting to be read*, then *Read*: done.
+- *Waiting for staff to read it by hand*: the file arrived, and the system was not sure of its reading. The family has nothing to do.
+- *Cannot be read*: ask the family for a fresh copy.
+- A drive that has closed still needs **one statement added after it closed**. The page says so.
+
+## 5. Contact escalation list
+
+- **The bank gives only paper, or refuses:** the family has no way through today, and the drive cannot be Verified. Write down the bank and the branch and tell the Pariwar Admin. This is a known gap; the count is what BigDev needs to decide about it.
+- **Many families of one bank are refused:** the engineering on-call, with the bank's name. ⛔ Do not forward a family's file.
+- **Someone asked a family for its password:** tell the Pariwar Admin the same day. The app promises families that this never happens.

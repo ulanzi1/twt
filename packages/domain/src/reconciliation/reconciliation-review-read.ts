@@ -64,7 +64,7 @@ import {
 import { DEFAULT_STAFF_TAKEOVER_THRESHOLD_DAYS, computeStaffTakeover } from '../nominee-console/takeover.js';
 import { POOL_OPENED_FOR_CONTRIBUTIONS_EVENT_TYPE } from '../nominee-console/read.js';
 import { listEntriesForPools } from './entries.js';
-import { isSameBankOnEvents, listFamilyBanks, type FamilyBank } from './family-banks-read.js';
+import { differentBanks, isSameBankOnEvents, listFamilyBanks, type FamilyBank } from './family-banks-read.js';
 import {
   STATEMENT_EVENT_COLUMNS,
   STATEMENT_EVENT_TYPES,
@@ -1058,8 +1058,10 @@ export async function getReconciliationCaseDetail(
   });
   const statusOf = (u: (typeof uploads)[number]) => statementStatus(u, statements, savedRows);
   const familyBanks = (await listFamilyBanks(db, { pariwarId, claimCaseIds: [poolCtx.claimCaseId] })).get(poolCtx.claimCaseId) ?? [];
-  // A request whose bank is no longer on the claim (its name was corrected since): no statement can carry that name again.
-  const isGone = (bankCode: string): boolean => familyBanks.length > 0 && !familyBanks.some((b) => isSameBankOnEvents(b.bankName, bankCode));
+  // A request whose bank is no longer on the claim (its name was corrected since): no statement can carry that name again. ⛔ Only where the claim
+  // has ONE bank: with two, nothing says which of them the old name was, and the other account's statement says nothing about that file.
+  const banksNow = differentBanks(familyBanks);
+  const isGone = (bankCode: string): boolean => banksNow.length === 1 && !isSameBankOnEvents(banksNow[0]!, bankCode);
   const uncheckedStatements: UncheckedStatements = {
     setAside: uploads.filter((u) => statusOf(u) === 'set_aside').length,
     empty: uploads.filter((u) => statusOf(u) === 'empty').length,

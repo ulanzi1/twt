@@ -279,12 +279,48 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
       });
     });
 
-    it('a damaged password row does not close every locked file of its drive', async () => {
+    /** A well-formed envelope whose ciphertext was altered: it cannot be decrypted, though the key service answers. */
+    const damage = async (tx: Awaited<ReturnType<typeof openScopeTx>>, poolId: string) => {
+      const [row] = await kept(tx, poolId);
+      const envelope = JSON.parse(Buffer.from(row!.c.slice('enc:v1:'.length), 'base64').toString()) as { ciphertext: string };
+      const bytes = Buffer.from(envelope.ciphertext, 'base64');
+      bytes[0] = bytes[0]! ^ 1;
+      return `enc:v1:${Buffer.from(JSON.stringify({ ...envelope, ciphertext: bytes.toString('base64') })).toString('base64')}`;
+    };
+
+    it('a damaged password row does not close every locked file of its drive, beside a good one or alone', async () => {
       await drive(async (up, tx, poolId) => {
         expect(await up(locked('one'), { password: 'one' })).toBe('parsed');
+        const bad = await damage(tx, poolId);
+        await tx.client.query('INSERT INTO statement_file_passwords (pariwar_id, pool_id, password_ciphertext) VALUES ($1, $2, $3)', [PARIWAR, poolId, bad]);
         await tx.client.query("INSERT INTO statement_file_passwords (pariwar_id, pool_id, password_ciphertext) VALUES ($1, $2, 'enc:v1:damaged')", [PARIWAR, poolId]);
         expect(await up(locked('one'))).toBe('parsed');
         expect(await up(locked('two'), { password: 'two' })).toBe('parsed');
+        // Only damaged rows left: the family is asked again, and what it types opens the file and is kept.
+        await tx.client.query('DELETE FROM statement_file_passwords WHERE pool_id = $1 AND password_ciphertext <> $2', [poolId, bad]);
+        expect(await up(locked('one'))).toBe('422 reconciliation.password_needed');
+        expect(await up(locked('one'), { password: 'one' })).toBe('parsed');
+      });
+    });
+
+    it('the key service gives one of two passwords: a file the other does not open was ⛔ not tried — 503, not “wrong password”', async () => {
+      await drive(async (up) => {
+        expect(await up(locked('one'), { password: 'one' })).toBe('parsed');
+        expect(await up(locked('two'), { password: 'two' })).toBe('parsed');
+        const real = t.deps.encryption.kms.decryptDek.bind(t.deps.encryption.kms);
+        let asked = 0;
+        const kms = vi.spyOn(t.deps.encryption.kms, 'decryptDek').mockImplementation((...args) => ((asked += 1) === 1 ? Promise.reject(new Error('throttled')) : real(...args)));
+        try {
+          // The first one asked for is not given, the same row both times (which of the two it is, the ids decide).
+          const answers: string[] = [];
+          for (const password of ['one', 'two']) {
+            asked = 0;
+            answers.push(await up(locked(password)));
+          }
+          expect(answers.sort()).toEqual(['503 reconciliation.storage_unavailable', 'parsed']);
+        } finally {
+          kms.mockRestore();
+        }
       });
     });
 
@@ -335,6 +371,25 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
         expect(JSON.stringify(t.auditSink.events)).not.toContain('RAME1987');
       });
     });
+  });
+
+  it('a filing whose COMMIT fails keeps the stored file: nobody knows whether it landed', async () => {
+    t = buildTestDeps({ env: { DATABASE_URL: process.env['DATABASE_URL'] } });
+    const h = createReconciliationHandlers(t.deps);
+    const target = makeTarget(randomUUID(), randomUUID());
+    const scopeTx = await openScopeTx(t.deps, PARIWAR);
+    let calls = 0;
+    const commitFails: InScope = async (work) => {
+      const result = await work(scopeTx);
+      if ((calls += 1) === 2) throw new Error('the connection dropped at COMMIT'); // the first is the reading's, the second the filing's
+      return result;
+    };
+    try {
+      await expect(h.uploadBankStatement(fakeRequest(Buffer.from(SBI_CSV), 'text/csv', target.actorId), target, commitFails)).rejects.toThrow('COMMIT');
+      expect(t.bankStatementStorage.store.size).toBe(1);
+    } finally {
+      await closeScopeTx(scopeTx, false);
+    }
   });
 
   it('AC4: a virus-flagged file is QUARANTINED — rejected before store/parse, no events, nothing stored', async () => {

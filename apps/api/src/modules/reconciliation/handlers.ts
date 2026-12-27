@@ -351,6 +351,8 @@ export function createReconciliationHandlers(deps: AppDeps) {
         committing = true;
       });
     } catch (err) {
+      // ⛔ Not deleted when the COMMIT failed: nobody knows whether it landed. Named, so that it can be found if it did not.
+      if (committing) request.log.error({ poolId: target.poolId, objectKey }, '[reconciliation] a statement was stored and its filing may not have been saved');
       if (!committing) {
         try {
           // `delete` is optional on the port (not every adapter needs it) — best-effort cleanup either way;
@@ -414,13 +416,16 @@ export function createReconciliationHandlers(deps: AppDeps) {
     });
     let kept: readonly reconciliation.StatementPassword[] = [];
     let passwordsFailed = false;
+    let unreached = false; // the key service did not give one of the drive's
     try {
       const reading = await readStatementFile({
         bytes,
         context: { bankName: target.bankName, addedOn, window },
         passwords: async () => {
           try {
-            kept = await inScope((scopeTx) => reconciliation.readStatementPasswords(scopeTx.tx, deps.encryption, { pariwarId: target.pariwarId, poolId: target.poolId }));
+            kept = await inScope((scopeTx) =>
+              reconciliation.readStatementPasswords(scopeTx.tx, deps.encryption, { pariwarId: target.pariwarId, poolId: target.poolId, onUnreached: () => (unreached = true) }),
+            );
           } catch (err) {
             passwordsFailed = true;
             throw err;
@@ -430,6 +435,14 @@ export function createReconciliationHandlers(deps: AppDeps) {
       });
       // ⛔ Not "wrong password", which nobody knows, and ⛔ not a file for staff, who could not open it (DL4).
       if (reading.outcome === 'not_opened') throw new StatementNotOpenedError();
+      // ⛔ Nor when a password of the drive was not to be had: that one may be the file's.
+      if (reading.outcome === 'locked' && unreached) {
+        passwordsFailed = true;
+        throw new Error('a password of this drive was not to be had');
+      }
+      if (reading.outcome === 'not_proved' && reading.fault !== undefined) {
+        request.log.error({ poolId: target.poolId, fault: reading.fault }, '[reconciliation] a fault of ours while a statement was read');
+      }
       return { reading, password: 'password' in reading ? reading.password : null, kept };
     } catch (err) {
       // Too many files at once, or the key service is down. (What goes wrong in our own reading is an answer, `not_proved`: the reader does not throw it.)
@@ -447,12 +460,14 @@ export function createReconciliationHandlers(deps: AppDeps) {
     auditType: UnavailableAudit,
   ): Promise<reconciliation.OpeningPassword> {
     try {
-      // The drive's passwords as they are NOW: another upload may have kept this one since, and the daily job may have deleted ours.
       await reconciliation.lockStatementPasswords(scopeTx.client, target.poolId);
-      const since = await reconciliation.readStatementPasswords(scopeTx.tx, deps.encryption, {
-        pariwarId: target.pariwarId, poolId: target.poolId, except: kept.map((k) => k.passwordId),
-      });
-      const held = [...since, ...kept].find((k) => k.password === password);
+      // The one that opened it is among those read before (if the daily job has deleted it since, it is kept again). Else it was typed: another upload
+      // may have kept it since.
+      const held =
+        kept.find((k) => k.password === password) ??
+        (await reconciliation.readStatementPasswords(scopeTx.tx, deps.encryption, { pariwarId: target.pariwarId, poolId: target.poolId, except: kept.map((k) => k.passwordId) })).find(
+          (k) => k.password === password,
+        );
       return held ?? { passwordId: null, sealed: await reconciliation.sealStatementPassword(deps.encryption, target.pariwarId, password) };
     } catch (err) {
       throw untried(request, target, auditType, 'statement-passwords', err);

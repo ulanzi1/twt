@@ -281,8 +281,11 @@ export async function runReconciliationMatch(
   };
   for (const p of ctx.pools) {
     let kept: Promise<readonly reconciliation.StatementPassword[]> | undefined; // this drive's, asked for once
+    let unreached = false; // the key service did not give one of them
     const passwordsOfDrive = (): Promise<readonly reconciliation.StatementPassword[]> =>
-      (kept ??= withPariwarScope(deps.pool, pariwarIdStr, (db) => reconciliation.readStatementPasswords(db, deps.encryption, { pariwarId, poolId: p.poolId })));
+      (kept ??= withPariwarScope(deps.pool, pariwarIdStr, (db) =>
+        reconciliation.readStatementPasswords(db, deps.encryption, { pariwarId, poolId: p.poolId, onUnreached: () => (unreached = true) }),
+      ));
     for (const up of ctx.uploadsByPool.get(p.poolId) ?? []) {
       if (!up.parsed) continue; // a fallback/unparseable upload has no matchable entries.
       if (ctx.readStatementIds.has(up.statementEventId)) continue; // finished with already — its saved rows are matched below.
@@ -333,6 +336,11 @@ export async function runReconciliationMatch(
         alarm(`[jobs] reconciliation-match: statement ${up.statementEventId} (pool ${p.poolId}) could not be opened in time (the next run tries again)`);
         continue;
       }
+      if (reading.outcome === 'locked' && unreached) {
+        // Its password may be the one the key service did not give: nobody has tried it, so it has ⛔ failed.
+        alarm(`[jobs] reconciliation-match: statement ${up.statementEventId} (pool ${p.poolId}) could not be tried — a password was not to be had (the next run tries again)`);
+        continue;
+      }
       if (reading.outcome !== 'read') {
         // The upload read it, and this reading does not (§5.3: that file is skipped, never a whole-run crash).
         // ⭐ Also the way out for a file accepted BEFORE Story 7.19: the old readers proved nothing, and a file counts only when it proves itself
@@ -340,6 +348,7 @@ export async function runReconciliationMatch(
         alarm(
           `[jobs] reconciliation-match: re-parse failed for pool ${p.poolId} (${up.statementEventId}) — ` +
             `${reading.outcome}${'reason' in reading ? `:${reading.reason}` : ''}` +
+            ('fault' in reading && reading.fault !== undefined ? ` (a fault of ours: ${reading.fault})` : '') +
             (up.parserVersion === READER_VERSION ? '' : ` (accepted by an older reader: ${up.parserVersion ?? 'unknown'})`),
         );
         await recordFailure(p.poolId, up.statementEventId, 'parse');

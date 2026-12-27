@@ -46,14 +46,17 @@ export async function lockStatementPasswords(client: pg.PoolClient, poolId: Pool
 }
 
 /**
- * The drive's passwords, the newest first: the order in which a locked file is tried. `except`: those the caller holds already. ⛔ Throws when the key
- * service is down: not the file's fault. ⛔ A damaged row must not close every locked file of the drive: one that is no envelope at all is always left
- * out (no outage does that), and one that cannot be decrypted is left out when another can.
+ * The drive's passwords, the newest first: the order in which a locked file is tried. `except`: those the caller holds already.
+ *   · A DAMAGED row (no envelope, or one that does not decrypt) is left out: it must not close every locked file of its drive.
+ *   · The KEY SERVICE not answering for a row is not the row's fault, and not the file's: thrown when it gave none; else `onUnreached` is called, and a
+ *     file that then stays locked has ⛔ not been tried (its password may be the one that could not be had).
  */
 export async function readStatementPasswords(
   db: Db,
   crypto: Crypto,
-  { pariwarId, poolId, except = [] }: { readonly pariwarId: PariwarId; readonly poolId: PoolId; readonly except?: readonly string[] },
+  {
+    pariwarId, poolId, except = [], onUnreached,
+  }: { readonly pariwarId: PariwarId; readonly poolId: PoolId; readonly except?: readonly string[]; readonly onUnreached?: () => void },
 ): Promise<readonly StatementPassword[]> {
   const rows = await db
     .select({ passwordId: statementFilePasswords.passwordId, ciphertext: statementFilePasswords.passwordCiphertext })
@@ -66,23 +69,33 @@ export async function readStatementPasswords(
       ),
     )
     .orderBy(desc(statementFilePasswords.createdAt), desc(statementFilePasswords.passwordId));
-  const whole = rows.flatMap(({ passwordId, ciphertext }) => {
-    try {
-      return [{ passwordId, sealed: ciphertext, envelope: parseEnvelope(ciphertext) }];
-    } catch {
-      return [];
-    }
-  });
+  // Which failure it was: the key service's, or the row's. Only the first goes through `decryptDek`.
+  let unreached: unknown;
+  const kms: Crypto['kms'] = {
+    encryptDek: (...args) => crypto.kms.encryptDek(...args),
+    computeHmac: (...args) => crypto.kms.computeHmac(...args),
+    decryptDek: async (...args) => {
+      try {
+        return await crypto.kms.decryptDek(...args);
+      } catch (err) {
+        unreached = err;
+        throw err;
+      }
+    },
+    auditHook: (...args) => crypto.kms.auditHook?.(...args),
+  };
   const tried = await Promise.allSettled(
-    whole.map(async ({ passwordId, sealed, envelope }) => ({
+    rows.map(async ({ passwordId, ciphertext }) => ({
       passwordId,
-      sealed,
-      password: Buffer.from(await decryptTier1(envelope, contextOf(pariwarId), crypto.kms, crypto.kekRef)).toString('utf-8'),
+      sealed: ciphertext,
+      password: Buffer.from(await decryptTier1(parseEnvelope(ciphertext), contextOf(pariwarId), kms, crypto.kekRef)).toString('utf-8'),
     })),
   );
   const opened = tried.flatMap((t) => (t.status === 'fulfilled' ? [t.value] : []));
-  const failed = tried.find((t) => t.status === 'rejected');
-  if (failed && opened.length === 0) throw failed.reason;
+  if (unreached !== undefined) {
+    if (opened.length === 0) throw unreached;
+    onUnreached?.();
+  }
   return opened;
 }
 

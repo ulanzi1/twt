@@ -228,18 +228,17 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
       [d.claimCaseId, PARIWAR_A, randomUUID()],
     );
     await account(1, 'Canara Bank Ltd');
-    await account(2, 'HDFC Bank');
     const awaiting = async () => {
       await enterAppScope(client, PARIWAR_A);
       const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: buildCaseKey('mismatch', d.poolId, memberId), now: NOW });
       return detail!.uncheckedStatements.awaitingTranscription;
     };
-    await d.put(d.poolId, 'reconciliation.manual_transcription_requested', { poolId: d.poolId, bankCode: 'HDFC Bank', reason: 'parse_failed' }, at(18));
+    await d.put(d.poolId, 'reconciliation.manual_transcription_requested', { poolId: d.poolId, bankCode: 'Canara Bank', reason: 'parse_failed' }, at(18));
     await d.about('read', await d.upload(19, { bankCode: 'Canara Bank Ltd' }));
-    expect(await awaiting()).toBe(1); // HDFC is still on the claim: Canara's statement says nothing about its file
-    await d.put(d.poolId, 'reconciliation.manual_transcription_requested', { poolId: d.poolId, bankCode: 'Canara Bank', reason: 'parse_failed' }, at(20));
-    await d.about('read', await d.upload(21, { bankCode: 'Canara Bank Ltd' }));
-    expect(await awaiting()).toBe(1); // “Canara Bank” is no longer a name on the claim: answered. HDFC's is not
+    expect(await awaiting()).toBe(0); // one bank on the claim: “Canara Bank” was its earlier name
+    await client.query('RESET ROLE');
+    await account(2, 'HDFC Bank');
+    expect(await awaiting()).toBe(1); // two banks: nothing says which of them the old name was
   });
 
   it('AC7 — on an open drive the banks line has nothing to say', async () => {

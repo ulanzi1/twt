@@ -15,7 +15,6 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
-import { readStatementFile } from '@twt/bank-parsers';
 import {
   CSV_HEADINGS, csvFile, csvRows, dMonY, excelRows, lockExcel, pdf, pdfFile, workbook, WRAPS_ABOVE, WRAPS_BELOW, type Payment,
 } from '@twt/bank-parsers/tests/support/files.js';
@@ -216,14 +215,11 @@ describe.skipIf(!hasDatabase)('a statement from any bank — END TO END (Story 7
     await runSettleCycleSweep({ pool: app.pool, now: () => tailDeadlineAt });
     expect([await state(d), await keptPasswords(d)]).toEqual(['settled/settled', 0]);
 
-    // The file is still stored, and nobody can open it.
-    const stored = (store.get((await uploads(d))[0]!['objectKey'] as string) as { bytes: Uint8Array }).bytes;
+    // The file is still stored, and the server holds nothing to open it with.
     const passwordsLeft = await withPariwarScope(app.pool, d.pariwarId, (db) =>
       reconciliation.readStatementPasswords(db, app.deps.encryption, { pariwarId: ids.pariwarId(d.pariwarId), poolId: ids.poolId(d.poolId) }),
     );
     expect(passwordsLeft).toEqual([]);
-    const reading = await readStatementFile({ bytes: stored, context: { bankName: BANK, addedOn: first[0]!.date, window: {} }, passwords: async () => passwordsLeft.map((k) => k.password) });
-    expect(reading.outcome).toBe('locked');
     expect(await family(d, second, password)).toEqual({ status: 404, said: 'reconciliation.no_active_pool' });
   });
 

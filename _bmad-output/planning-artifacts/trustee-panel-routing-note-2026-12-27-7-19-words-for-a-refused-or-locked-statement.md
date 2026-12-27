@@ -1,6 +1,9 @@
 # Trustee Panel routing note — what a family reads when we cannot take its bank statement, or need its password
 
-> **Status: WRITTEN 2026-12-27; READY TO SEND, not sent.** Written by Story 7.19's create-story. BigDev read the Hindi words the same day (*"Hindi is fine"*); whether BigDev read the rest of this note is not recorded. "Planned" below means not built.
+> **Status: SENT by BigDev, relayed 2026-12-27** (*"note sent"*); not ruled yet. The file stands as committed at `81dd98843`; the channel, the time and whether the text sent was that file are not
+> recorded. The questions below are frozen: a change is a follow-up note. The original status follows, unedited.
+>
+> **Status (as written): WRITTEN 2026-12-27; READY TO SEND, not sent.** Written by Story 7.19's create-story. BigDev read the Hindi words the same day (*"Hindi is fine"*); whether BigDev read the rest of this note is not recorded. "Planned" below means not built.
 > No member uses the system yet.
 
 ## §0 — the gate

@@ -64,7 +64,7 @@ is confirmed, the drive becomes Verified, and the password is gone.
 
 ## Panel questions - NOT ANSWERED
 
-Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-19-words-for-a-refused-or-locked-statement.md` (READY TO SEND, not sent; BigDev read the Hindi, 2026-12-27: *"Hindi is fine"*).
+Note: `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-27-7-19-words-for-a-refused-or-locked-statement.md` (SENT by BigDev, 2026-12-27, as committed at `81dd98843`; not ruled; BigDev read the Hindi, 2026-12-27: *"Hindi is fine"*).
 - **PQ1** - what a family reads when its photo or scan is refused.
 - **PQ2** - what a family reads when asked for the file's password, and whether being told on that screen that we keep it is enough.
 
@@ -180,7 +180,7 @@ UPDATE of `last_used_at` only. No foreign key, as on `bank_statement_entries`. T
 - [ ] **Task 0 - Before any code**
   - [ ] 0.1 `git fetch`; diff `89b0e0fbd..origin/main` over "Files to change"; re-read what moved.
   - [x] 0.2 BigDev answered DL1 to DL9: `2026-12-27-681`, no AC changed. Committed alone, 34bf85205.
-  - [ ] 0.3 BigDev sends the Panel note (the Hindi is read and approved for sending, 2026-12-27). ⛔ Task 6 waits for the ruling.
+  - [ ] 0.3 The Panel note is SENT (BigDev, 2026-12-27). ⛔ Task 6 waits for the ruling: record it as a decision, committed alone.
   - [ ] 0.4 BigDev can get them (2026-12-27); not received yet: the ORIGINAL locked SBI and HDFC files, Excel and PDF, with their passwords typed by BigDev on this machine, never in chat (F14). Without them: go on, and record "locked files: made-up only".
   - [ ] 0.5 Check both Policy meaning sentences against the Niyamavali; record the result either way.
   - [ ] 0.6 Baseline: run the specs under "Tests that will feel this" before the first change.
@@ -297,3 +297,4 @@ Live-database tests run on **:5433**; type `env -u DATABASE_URL` for unit runs. 
 |---|---|---|
 | 2026-12-27 | 1.0 | Created. DL1 to DL9 proposed; the Panel note (PQ1, PQ2) written, not sent |
 | 2026-12-27 | 1.1 | DL1 to DL9 answered, all as proposed (`2026-12-27-681`). No acceptance criterion changed |
+| 2026-12-27 | 1.2 | The Panel note is sent; PQ1 and PQ2 not ruled yet |

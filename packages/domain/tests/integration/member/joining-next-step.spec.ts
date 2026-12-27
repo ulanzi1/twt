@@ -333,20 +333,15 @@ describe.skipIf(!hasDatabase)('Story 3.18 — getJoiningNextStep (live DB)', { t
     expect(await getJoiningNextStep(tx, PARIWAR_B, bMember, LATER())).toBe('payment');
   });
 
-  it('read-only — no events, audit lines or consents are written', async () => {
+  // ⚠ NOT a count of rows before and after: other test files commit events to the same database while this one runs, and a whole-table
+  // count then moved by their rows (seen twice in a full local run, 2026-12-27). A READ ONLY transaction refuses any write the read
+  // itself makes, to any table, and nothing another session does can change the answer.
+  it('read-only — the read writes nothing: it runs in a READ ONLY transaction', async () => {
     const { tx, client } = getTx();
     const ids = [];
     for (const [, fixture] of FIXTURES) ids.push(await seedFixture(tx, fixture));
-    const counts = async (): Promise<string> => {
-      const r = await client.query<{ e: string; a: string; c: string }>(
-        `SELECT (SELECT count(*) FROM events_log) AS e, (SELECT count(*) FROM audit_log_entries) AS a, (SELECT count(*) FROM consent_records) AS c`,
-      );
-      return JSON.stringify(r.rows[0]);
-    };
-    const before = await counts();
     await enterAppScope(client, PARIWAR_A);
+    await client.query('SET TRANSACTION READ ONLY');
     for (const id of ids) await getJoiningNextStep(tx, PARIWAR_A, id, LATER());
-    await client.query('RESET ROLE');
-    expect(await counts()).toBe(before);
   });
 });

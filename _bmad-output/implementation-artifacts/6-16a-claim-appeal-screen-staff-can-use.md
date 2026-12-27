@@ -346,7 +346,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, `bmad-dev-story`, 2026-12-27.
   - A note that cannot be decrypted shows the sentinel the other pages show.
   - A code with no words of its own reads "Another reason", never the code.
 - Seen and left alone: the amber box has no colour, because the admin theme has no `status-warn` colours (`6.22c-D2`, older).
-- ⚠ For BigDev to read: the page's own sentences, marked "OWN" in `apps/admin/src/modules/claim-appeal/i18n-en.ts`. S1 to S35 are word for word as approved.
+- BigDev read the eight main refusal sentences and approved them (*"fine"*, 2026-12-27; the dated line on `2026-12-27-680`). The page's other own sentences and labels, marked "OWN" in `apps/admin/src/modules/claim-appeal/i18n-en.ts`, were pointed to, not listed one by one; no change was asked for. S1 to S35 are word for word as approved.
 
 ### File List
 

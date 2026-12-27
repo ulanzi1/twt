@@ -4,7 +4,7 @@ baseline_commit: 325fe5afd
 
 # Story 11b.24: A stale settings change is refused, and every stored audit id is real `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 <!--
 v1.0 (2026-12-26) - CREATED by bmad-create-story 11b.24 at 7afcfc473 (= origin/main, fetched), worktree
@@ -666,3 +666,4 @@ Added by the code review, 2026-12-27 (files not listed above):
 | v1.5 | 2026-12-27 | Code review (`bmad-code-review 11b.24`): 1 decision (`-679`), 20 patches applied, 6 deferred, 41 dismissed; three further rounds over the patches. No unresolved finding of MEDIUM or above. Status stays `review` until the story lands. Not pushed, not rebased. |
 | v1.6 | 2026-12-27 | Rebased onto `main` `325fe5afd`. Baseline and commit map updated; no requirement changed. |
 | v1.7 | 2026-12-27 | `ci:local` on the rebased tip: its first run failed `test (unit)` (one `mobile` test) and `integration-tests` (one `domain` test, Story 3.18's read-only leg, which counted whole tables while other files committed to them). That leg now runs in a READ ONLY transaction (`311e5e585`, test only, shown to fail on a planted write). Both jobs then passed, run separately: unit with `mobile` on its own (4,072), and the live-database job on a fresh database (`domain` 10,942 and `api` 4,868 passed). The other 41 jobs passed in the first run. |
+| v1.8 | 2026-12-27 | LANDED on `main` by fast-forward (PR #429, `325fe5afd..76809af8a`). PR run green on the tip `76809af8a`; `main`'s run `52059419556` red on attempt 1 (one `mobile` test), 52/52 on attempt 2. Status `done`; `AI-11b-3` closed. The deferred items stay open in `deferred-work.md`. |

@@ -8274,6 +8274,8 @@ So that the list says who the money goes to, as the Trustee Panel ruled it shoul
 ### Story 11b.24: A Stale Settings Change Is Refused, and Every Stored Audit Id Is Real `[CORRECTIVE]`
 
 > **SECTIONED 2026-12-27 (Story 11b.24 Task 6.6).** The row came from the Epic 11b retrospective (action **AI-11b-3**); this section is here so a `sprint-planning` run cannot drop it. The full text is in the story file.
+>
+> ⭐ **2026-12-27 — reviewed, and LANDED on `main`** (PR #429, `325fe5afd..76809af8a`; row `done`; story v1.8; `2026-12-26-668`, `2026-12-27-679`). `AI-11b-3` is closed. Its deferred items stay open in `deferred-work.md`.
 
 As **a trustee or administrator who changes a Pariwar's settings**,
 I want my change refused when someone has changed the same setting since I opened the page, and every recorded change to lead to its audit line,

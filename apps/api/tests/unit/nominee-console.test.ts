@@ -65,13 +65,14 @@ function fakeDeps(thresholdDays: number): AppDeps {
   } as unknown as AppDeps;
 }
 
-function fakeRequest(overrides?: { actorId?: string | null; pariwarId?: string | null }): FastifyRequest {
+function fakeRequest(overrides?: { actorId?: string | null; pariwarId?: string | null; query?: Record<string, string> }): FastifyRequest {
   return {
     requestContext: {
       traceId: 'trace-1',
       actorId: overrides?.actorId === undefined ? MEMBER_ID : overrides.actorId,
       pariwarId: overrides?.pariwarId === undefined ? PARIWAR_ID : overrides.pariwarId,
     },
+    query: overrides?.query ?? {},
     log: { warn: vi.fn(), error: vi.fn() },
   } as unknown as FastifyRequest;
 }
@@ -105,7 +106,7 @@ describe('nomineeConsole handler — the validated-nominee gate + takeover verdi
     resolvePoolOpenAt.mockResolvedValue(POOL_OPEN);
 
     const h = createNomineeConsoleHandlers(fakeDeps(30));
-    const res = await h.nomineeConsole(fakeRequest());
+    const res = await h.nomineeConsole(fakeRequest({ query: { with: 'banks' } }));
     expect(res).toMatchObject({
       isNominee: true,
       pool: { letterCode: 'F', name: null, canonicalIdentifier: 'P-2026-07-001' },

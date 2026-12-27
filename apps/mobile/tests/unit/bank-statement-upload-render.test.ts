@@ -6,6 +6,7 @@ import '@testing-library/jest-dom/vitest'
 import { createElement, type ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { ApiError } from '@twt/api-client'
+import { BANK_STATEMENT_MAX_BYTES } from '@twt/contracts'
 import { getCatalog } from '@twt/i18n'
 import { LocaleProvider } from '@twt/i18n/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,6 +16,7 @@ const mock = vi.hoisted(() => ({
   pick: vi.fn(),
   announce: vi.fn(),
   focus: vi.fn(),
+  askAgain: vi.fn(),
   stored: new Map<string, string>(),
   input: {} as Record<string, unknown>,
   files: new Map<string, Uint8Array>(),
@@ -25,6 +27,7 @@ vi.mock('expo-file-system', () => ({
     uri: string
     constructor(...at: string[]) { this.uri = at.join('/') }
     get exists() { return mock.files.has(this.uri) }
+    get size() { return mock.files.get(this.uri)?.length ?? 0 }
     bytes() { const b = mock.files.get(this.uri); return b ? Promise.resolve(b) : Promise.reject(new Error('gone')) }
     create() { mock.files.set(this.uri, new Uint8Array()) }
     write(b: Uint8Array) { mock.files.set(this.uri, b) }
@@ -61,7 +64,7 @@ const FILE = { uri: 'file:///cache/s.pdf', name: 's.pdf', mimeType: 'application
 const refusal = (code: string) => new ApiError(422, `reconciliation.${code}`, 'x')
 const parsed = { outcome: 'parsed', summary: { rows_parsed: 4, rows_rejected: 0 } }
 const mount = (locale: 'en' | 'hi' = 'en', banks: string[] = ['Uttar Bihar Gramin Bank']) =>
-  render(createElement(LocaleProvider, { initialLocale: locale }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', banks })))
+  render(createElement(LocaleProvider, { initialLocale: locale }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', banks, onBankListOld: mock.askAgain })))
 const press = async (el: HTMLElement) => act(async () => void fireEvent.click(el))
 const words = (locale: 'en' | 'hi' = 'en') => getCatalog(locale, 'nominee-console')!
 const chooseFile = (locale: 'en' | 'hi' = 'en') => press(screen.getByText(words(locale)['upload.choose_file']!))
@@ -189,6 +192,44 @@ describe('the password', () => {
     expect(mock.files.size).toBe(0)
   })
 
+  it('⭐ the copy goes while the FIRST request is on its way: the password screen can still send the file', async () => {
+    const sentBytes: (Uint8Array | undefined)[] = []
+    mock.upload.mockImplementation(async (form: { parts: [string, { uri: string }][] }) => {
+      sentBytes.push(mock.files.get(form.parts.at(-1)![1].uri))
+      mock.files.clear() // during the wait for the answer
+      if (sentBytes.length === 1) throw refusal('password_needed')
+      return parsed
+    })
+    mount()
+    await chooseFile()
+    await send('RAME1987')
+    expect(sentBytes).toEqual([new Uint8Array([1, 2, 3]), new Uint8Array([1, 2, 3])])
+  })
+
+  it('gone and never held (too large to hold): back to choosing, ⛔ not a screen that can never send', async () => {
+    mock.files.set(FILE.uri, new Uint8Array(BANK_STATEMENT_MAX_BYTES + 1))
+    mock.upload.mockRejectedValue(refusal('password_needed'))
+    mount()
+    await chooseFile()
+    mock.files.clear()
+    await send('RAME1987')
+    expect(mock.upload).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('statement-password')).toBeNull()
+    expect(screen.getByText(words()['upload.choose_file']!)).toBeInTheDocument()
+    expect(screen.getByText(words()['upload.error.generic']!)).toBeInTheDocument()
+  })
+
+  it('a new choice never sends the bytes of the one before', async () => {
+    mock.upload.mockRejectedValueOnce(new TypeError('Network request failed')).mockResolvedValueOnce(parsed)
+    mount()
+    await chooseFile()
+    mock.files.clear()
+    mock.files.set('file:///cache/other.pdf', new Uint8Array([9]))
+    mock.pick.mockResolvedValue({ canceled: false, assets: [{ ...FILE, uri: 'file:///cache/other.pdf' }] })
+    await chooseFile()
+    expect(fields(1)).toEqual([['file', expect.objectContaining({ uri: 'file:///cache/other.pdf' })]])
+  })
+
   it('choosing another file forgets both', async () => {
     mock.upload.mockRejectedValue(refusal('password_needed'))
     mount()
@@ -218,5 +259,18 @@ describe('the bank (DL1)', () => {
     await chooseFile()
     expect(mock.upload.mock.calls[0]![1]).toBe('HDFC Bank')
     expect(mock.stored.get('nominee-console.resume.v1.P-1')).toContain('"bankName":"HDFC Bank"')
+    expect(mock.askAgain).not.toHaveBeenCalled()
+  })
+
+  it.each(['bank_required', 'bank_not_on_claim'])('the server knows other banks than the phone (%s): the console is asked again, and the question can be answered', async (code) => {
+    mock.upload.mockRejectedValueOnce(new ApiError(400, `reconciliation.${code}`, 'x')).mockResolvedValueOnce(parsed)
+    const { rerender } = mount('en', [])
+    await chooseFile()
+    expect(mock.askAgain).toHaveBeenCalledTimes(1)
+    const banks = ['Uttar Bihar Gramin Bank', 'HDFC Bank']
+    rerender(createElement(LocaleProvider, { initialLocale: 'en' }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', banks, onBankListOld: mock.askAgain })))
+    await press(screen.getByText('HDFC Bank'))
+    await chooseFile()
+    expect(mock.upload.mock.calls[1]![1]).toBe('HDFC Bank')
   })
 })

@@ -14,8 +14,10 @@ import { alert as alertDomain, ids, reconciliation } from '@twt/domain';
 import { loadEvents } from '@twt/events';
 import { createRejectingStatementScanner } from '@twt/platform-adapters';
 import { CSV_HEADINGS, csvFile, csvRows, excelRows, lockExcel, pdf, pdfPages, workbook, WRAPS_BELOW } from '@twt/bank-parsers/tests/support/files.js';
+import * as bankParsers from '@twt/bank-parsers';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { authEventToAuditInput } from '../../../src/audit/audit-log-sink.js';
 import type { AppDeps } from '../../../src/context.js';
 import {
   createReconciliationHandlers,
@@ -38,13 +40,10 @@ const SBI_CSV = [
 /** A minimal fake multipart FastifyRequest carrying `bytes` at `mimetype`. */
 function fakeRequest(bytes: Uint8Array, mimetype: string, actorId: string, password?: string) {
   return {
-    file: async () => ({
-      mimetype,
-      filename: 'Ramesh Kumar passbook.jpg',
-      fields: password === undefined ? {} : { password: { type: 'field', value: password } },
-      toBuffer: async () => Buffer.from(bytes),
-      file: { truncated: false },
-    }),
+    parts: async function* () {
+      if (password !== undefined) yield { type: 'field', fieldname: 'password', value: password };
+      yield { type: 'file', fieldname: 'file', mimetype, filename: 'Ramesh Kumar passbook.jpg', toBuffer: async () => Buffer.from(bytes), file: { truncated: false } };
+    },
     requestContext: { actorId, pariwarId: PARIWAR, traceId: randomUUID() },
     log: { warn: () => undefined, error: () => undefined, info: () => undefined },
   } as unknown as import('fastify').FastifyRequest;
@@ -155,8 +154,9 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
       expect(eventTypes).toEqual(['reconciliation.statement-uploaded', 'reconciliation.manual_transcription_requested']);
       expect(payloads[0]).toMatchObject({ parsed: false, bankCode: 'Example Gramin Bank' });
       expect(payloads[1]).toMatchObject({ reason: 'parse_failed', objectKey: payloads[0]!['objectKey'], bankCode: 'Example Gramin Bank' });
-      const line = t.auditSink.events.find((e) => e.type === 'member_reconciliation.statement_uploaded' && e.actorId === target.actorId);
-      expect(line?.context).toMatchObject({ not_proved: why });
+      const line = t.auditSink.events.find((e) => e.type === 'member_reconciliation.statement_uploaded' && e.actorId === target.actorId)!;
+      expect(line.context).toMatchObject({ not_proved: why });
+      expect(authEventToAuditInput(line).resourceLocator).toBe(`statement-pool:${target.poolId}:not_proved:${why}`); // the ROW says it: the context is only hashed
     }
   });
 
@@ -192,6 +192,7 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
           type: `${role === 'staff' ? 'staff' : 'member'}_reconciliation.upload_rejected`,
           context: { reason: `not_a_statement_file:${why}` },
         });
+        expect(authEventToAuditInput(t.auditSink.events[0]!).resourceLocator).toBe(`statement-pool:${target.poolId}:not_a_statement_file:${why}`);
         expect(JSON.stringify(t.auditSink.events)).not.toContain('Ramesh');
         await t.pool.end();
       }
@@ -282,6 +283,8 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
       await drive(async (up) => {
         expect(await up(locked('one'), { role: 'staff' })).toBe('422 reconciliation.file_locked');
         expect(await up(locked('one'), { role: 'staff', password: 'one' })).toBe('400 reconciliation.password_not_accepted');
+        expect(await up(csvFile(csvRows()), { role: 'staff', password: '' })).toBe('400 reconciliation.password_not_accepted'); // an empty field is a field
+        expect(t.bankStatementStorage.store.size).toBe(0);
       });
     });
 
@@ -292,6 +295,19 @@ describe.skipIf(!hasDatabase)('bank-statement upload core (PARIWAR scope)', { ti
         expect(await up(lockExcel(workbook({ S: [CSV_HEADINGS, ...rows] }), 'one'), { password: 'one' })).toBe('fallback');
         expect(await kept(tx, poolId)).toHaveLength(1);
         expect(await up(locked('two'), { password: 'x'.repeat(129) })).toBe('400 reconciliation.password_malformed');
+      });
+    });
+
+    it('⛔ a limit before a password opened the file: 503, nothing stored, and no password is called wrong — for staff neither', async () => {
+      await drive(async (up, tx, poolId) => {
+        const reader = vi.spyOn(bankParsers, 'readStatementFile').mockResolvedValue({ outcome: 'not_opened' });
+        try {
+          for (const opts of [{ password: 'RAME1987' }, { role: 'staff' as const }]) expect(await up(locked('RAME1987'), opts)).toBe('503 reconciliation.storage_unavailable');
+        } finally {
+          reader.mockRestore();
+        }
+        expect([t.bankStatementStorage.store.size, (await loadEvents(tx.tx, poolId)).length, (await kept(tx, poolId)).length]).toEqual([0, 0, 0]);
+        expect(t.auditSink.events.map((e) => authEventToAuditInput(e).resourceLocator)).toEqual(Array.from({ length: 2 }, () => `statement-pool:${poolId}:statement-reader`));
       });
     });
 
@@ -489,7 +505,7 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
        SELECT $1, 'pool.opened_for_contributions', '{}'::jsonb, coalesce(max(event_version), 0) + 1, NULL, $2 FROM events_log WHERE stream_id = $1`,
       [w.poolId, w.pariwarId],
     );
-    const banks = async (): Promise<unknown> => (await memberInject(app, 'GET', '/api/v1/member/nominee-console', { token: w.token })).body;
+    const banks = async (): Promise<unknown> => (await memberInject(app, 'GET', '/api/v1/member/nominee-console?with=banks', { token: w.token })).body;
 
     expect(await send()).toBe('unknown'); // no account recorded: the file is taken all the same
     await account(1, ' Uttar Bihar  Gramin Bank');
@@ -502,6 +518,15 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
     expect(await send()).toBe('400 reconciliation.bank_required');
     expect(await send('?bank_name=hdfc%20%20bank')).toBe('HDFC Bank');
     expect(await send('?bank_name=SBI')).toBe('400 reconciliation.bank_not_on_claim');
+
+    const old = await memberInject(app, 'GET', '/api/v1/member/nominee-console', { token: w.token });
+    expect(old.body).toMatchObject({ isNominee: true });
+    expect(old.body).not.toHaveProperty('banks'); // that app refuses an answer with a field it does not know
+    // An app from before 7.19 always sends one of the five codes, and does not know what else the console says.
+    expect(await send('?bank_code=sbi')).toBe('400 reconciliation.bank_required');
+    await app.pool.query(`UPDATE claim_nominee_bank_accounts SET bank_name = 'State Bank of India' WHERE claim_case_id = $1 AND account_rank = 2`, [w.claimCaseId]);
+    expect(await send('?bank_code=sbi')).toBe('State Bank of India');
+    expect(await send('?bank_code=axis')).toMatch(/^400 /);
   });
 
   it('Story 7.19 (AC9) — over real HTTP the password is a form field before the file, and ⛔ in no address', async () => {
@@ -521,5 +546,71 @@ describe.skipIf(!hasDatabase)('Story 7.12 — statement upload over HTTP, by poo
     expect(await send('RAME 1987')).toBe('parsed');
     expect(await send()).toBe('parsed');
     expect(await send(undefined, '?password=x')).toMatch(/^400 /);
+
+    // Staff: refused behind the file too, where the family's would not count.
+    const staff = await staffClient(app, webauthn, { pariwarId: w.pariwarId, role: 'helpline_operator', actionContext: 'claim_file' });
+    const field = (value: string) => ({ kind: 'field' as const, name: 'password', value });
+    const it = { kind: 'file' as const, name: 'file', filename: 's.csv', contentType: 'text/csv', bytes: Buffer.from(SBI_CSV) };
+    for (const order of [[field('x'), it], [it, field('x')], [it, field('')]]) {
+      const body = multipart(order);
+      const res = await staff.inject({
+        method: 'POST', url: `/api/v1/p/${w.pariwarId}/reconciliation/statements?claim_case_id=${w.claimCaseId}`, payload: body.body, headers: { 'content-type': body.ct },
+      });
+      expect([res.statusCode, res.json<{ error: { code: string } }>().error.code]).toEqual([400, 'reconciliation.password_not_accepted']);
+    }
+    expect(await uploads(w.poolId)).toEqual(['nominee', 'nominee']);
+  });
+
+  describe('Story 7.19 (AC9, code review) — a password, and what happens to it while the file is read', () => {
+    const PASSWORD = 'RAME 1987';
+    const bytes = Buffer.from(lockExcel(workbook({ S: [CSV_HEADINGS, ...excelRows()] }), PASSWORD));
+    async function family() {
+      const w = await seedMemorialWorld(app, { poolState: 'closed', legalName: null });
+      await handover(app, w);
+      const send = async (password?: string): Promise<number> => {
+        const body = multipart([
+          ...(password === undefined ? [] : [{ kind: 'field' as const, name: 'password', value: password }]),
+          { kind: 'file', name: 'file', filename: 's.xlsx', contentType: 'application/octet-stream', bytes },
+        ]);
+        return (await memberInject(app, 'POST', '/api/v1/member/reconciliation/statements', { payload: body.body, token: w.token, headers: { 'content-type': body.ct } })).status;
+      };
+      const kept = async () => (await app.pool.query<{ id: string; used: Date }>('SELECT password_id AS id, last_used_at AS used FROM statement_file_passwords WHERE pool_id = $1', [w.poolId])).rows;
+      return { w, send, kept };
+    }
+
+    it('two files at once, both with the same new password: it is kept once', async () => {
+      const { send, kept } = await family();
+      expect(await Promise.all([send(PASSWORD), send(PASSWORD)])).toEqual([200, 200]);
+      expect(await kept()).toHaveLength(1);
+    });
+
+    it('the daily job deletes it between the opening and the filing: it is kept again, or the matcher could never open the file', async () => {
+      const { w, send, kept } = await family();
+      expect(await send(PASSWORD)).toBe(200);
+      const [before] = await kept();
+      const { rows: drive } = await app.pool.query<{ cycle_id: string }>('SELECT cycle_id FROM pools WHERE pool_id = $1', [w.poolId]);
+      const holder = await app.pool.connect();
+      try {
+        await holder.query('BEGIN');
+        await reconciliation.lockPaymentDecisions(holder, alertDomain.deriveAlertId(drive[0]!.cycle_id));
+        const { rows: me } = await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+        const sending = send(); // opened with the kept password, then it waits to be filed
+        for (const deadline = Date.now() + 10_000; ; ) {
+          if ((await app.pool.query('SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [me[0]!.pid])).rows.length > 0) break;
+          if (Date.now() > deadline) throw new Error('the upload never waited');
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        await app.pool.query('DELETE FROM statement_file_passwords WHERE password_id = $1', [before!.id]);
+        await holder.query('COMMIT');
+        expect(await sending).toBe(200);
+      } finally {
+        await holder.query('ROLLBACK').catch(() => undefined);
+        holder.release();
+      }
+      const after = await kept();
+      expect(after).toHaveLength(1);
+      expect(after[0]!.id).not.toBe(before!.id);
+      expect(await send()).toBe(200); // it opens the next file
+    });
   });
 });

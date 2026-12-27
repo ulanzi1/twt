@@ -120,7 +120,8 @@ function AddStatementForm({ pariwarId, drive, onClose, onOutcome, onBusyChange }
   const send = (chosen: File): void => {
     write.setSending(true);
     add.mutate(
-      { claimCaseId: drive.claim_case_id, bankName: asksBank ? bank : null, file: chosen },
+      // ⭐ Also the ONLY bank, which nobody was asked for: it stands in the sentence that was confirmed. If the claim has another by now, the server refuses.
+      { claimCaseId: drive.claim_case_id, bankName: bank === '' ? null : bank, file: chosen },
       {
         onSuccess: (res: BankStatementUploadResponse) => {
           write.setSending(false);

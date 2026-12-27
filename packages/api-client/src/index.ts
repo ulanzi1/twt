@@ -822,7 +822,7 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
      */
     memberNomineeConsole(): Promise<NomineeConsoleResult> {
       return call(
-        `${MEMBER_HOME_BASE}/nominee-console`,
+        `${MEMBER_HOME_BASE}/nominee-console?with=banks`, // this app knows the field (`NomineeConsoleQuery`)
         NomineeConsoleResponse,
         undefined,
         true,

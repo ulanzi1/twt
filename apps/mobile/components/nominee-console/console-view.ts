@@ -50,7 +50,8 @@ export function resolveNomineeConsoleView(
     daysSinceEngagement: data.takeover.daysSinceEngagement,
     poolOpenAtIso: data.poolOpenAtIso,
     lastUpdatedIso: data.lastUpdatedIso,
-    banks: data.banks,
+    // An answer that an older app left on the phone has none. Then nobody is asked, and if the server must know it says so (`resolveUploadRefusal`).
+    banks: data.banks ?? [],
   }
 }
 

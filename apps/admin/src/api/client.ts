@@ -2967,8 +2967,8 @@ export function getStatementDrives(pariwarId: string): Promise<StatementDrivesRe
   return apiFetch(`/api/v1/p/${encodeURIComponent(pariwarId)}/admin/reconciliation/drives`, StatementDrivesResponse);
 }
 
-/** POST a family's statement to the claim's drive — the EXISTING staff route (Story 9.3). Step-up context `claim_file`. `bankName` only when the claim's
- * accounts are at different banks (Story 7.19). */
+/** POST a family's statement to the claim's drive — the EXISTING staff route (Story 9.3). Step-up context `claim_file`. `bankName`: the bank
+ * the person confirmed, `null` when the claim has none recorded (Story 7.19). The server refuses one that is not on the claim any more. */
 export async function addStatement(pariwarId: string, claimCaseId: string, bankName: string | null, file: File): Promise<BankStatementUploadResponse> {
   const form = new FormData();
   form.append('file', file);

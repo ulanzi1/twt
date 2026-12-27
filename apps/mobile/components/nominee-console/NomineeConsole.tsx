@@ -76,7 +76,7 @@ function ComingSoonCard({
 
 export function NomineeConsole() {
   const t = useT()
-  const { data, isLoading } = useNomineeConsoleQuery()
+  const { data, isLoading, refetch } = useNomineeConsoleQuery()
   const view = resolveNomineeConsoleView(data)
 
   // UX-DR50 save-and-resume (Task 4): auto-save the visit on mount so a returning nominee resumes rather
@@ -178,7 +178,7 @@ export function NomineeConsole() {
               {available:false} placeholder). Rendered here in the static ScrollView region, OUTSIDE the
               FlashList below, so it never nests inside a virtualized list ([[project_fabric_flatlist_empty_populated_crash]]). */}
           <View px="$5">
-            <BankStatementUpload poolCanonicalIdentifier={view.pool.canonicalIdentifier} banks={view.banks} />
+            <BankStatementUpload poolCanonicalIdentifier={view.pool.canonicalIdentifier} banks={view.banks} onBankListOld={() => void refetch()} />
           </View>
 
           {/* Story 9.6 <StatusPill> slot — a neutral text placeholder, NOT the unbuilt DS component. */}

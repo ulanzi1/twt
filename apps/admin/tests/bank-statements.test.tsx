@@ -182,9 +182,9 @@ describe('adding a statement (AC2)', () => {
   });
 
   it.each([
-    [['State Bank of India'], /as a statement from State Bank of India\?/],
-    [[], /^Add this file to Shanti Devi’s drive \(P-2026-12-001\)\? A file/],
-  ])('Story 7.19 (AC7) — with one bank or none the bank is not asked, and none is sent: %j', async (banks, words) => {
+    [['State Bank of India'], 'State Bank of India', /as a statement from State Bank of India\?/],
+    [[], null, /^Add this file to Shanti Devi’s drive \(P-2026-12-001\)\? A file/],
+  ])('Story 7.19 (AC7) — with one bank or none the bank is not asked; the one in the confirmed sentence is sent, so that the server can refuse it: %j', async (banks, sent, words) => {
     api.getStatementDrives.mockResolvedValue(answer({ drives: [drive({ banks })] }));
     api.addStatement.mockResolvedValue({ outcome: 'parsed', summary: { rows_parsed: 1, rows_rejected: 0 } });
     mount();
@@ -197,7 +197,7 @@ describe('adding a statement (AC2)', () => {
     expect(screen.getByTestId('add-statement-confirm').textContent).toMatch(words);
     fireEvent.click(screen.getByTestId('add-statement-submit'));
     await notice();
-    expect(api.addStatement).toHaveBeenCalledWith(PARIWAR, CLAIM, null, file);
+    expect(api.addStatement).toHaveBeenCalledWith(PARIWAR, CLAIM, sent, file);
   });
 
   it('an old statement shows its bank by name, a new one by the name it has', async () => {

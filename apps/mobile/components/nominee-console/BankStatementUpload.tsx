@@ -17,7 +17,7 @@
 // ⛔ The password lives in this component's memory only, until the file opens: never in the draft, an address or a log. The picked file's bytes
 // wait in memory too (`lib/held-file.ts`), and are sent again with it.
 
-import { BANK_STATEMENT_PASSWORD_FIELD, BANK_STATEMENT_PASSWORD_MAX_CHARS } from '@twt/contracts'
+import { BANK_STATEMENT_MAX_BYTES, BANK_STATEMENT_PASSWORD_FIELD, BANK_STATEMENT_PASSWORD_MAX_CHARS } from '@twt/contracts'
 import { useT } from '@twt/i18n/react'
 import * as DocumentPicker from 'expo-document-picker'
 import { useEffect, useRef, useState } from 'react'
@@ -36,6 +36,7 @@ import {
 import {
   STATEMENT_PICKER_TYPES,
   bankToSend,
+  isBankListOld,
   resolveUploadOutcomeView,
   resolveUploadRefusal,
   summaryCounts,
@@ -70,10 +71,13 @@ interface PickedFile {
 export function BankStatementUpload({
   poolCanonicalIdentifier,
   banks,
+  onBankListOld,
 }: {
   poolCanonicalIdentifier: string
   /** The different banks of the claim's accounts. */
   banks: readonly string[]
+  /** The server knows other banks than `banks`: ask the console again. */
+  onBankListOld: () => void
 }): React.ReactElement {
   const t = useT()
   const rawDraft = loadNomineeConsoleUploadDraft(poolCanonicalIdentifier)
@@ -93,7 +97,7 @@ export function BankStatementUpload({
   const [password, setPassword] = useState('')
   const [passwordShown, setPasswordShown] = useState(false)
   const passwordRef = useRef<TextInput>(null)
-  const heldBytes = useRef<Uint8Array | null>(null) // the phone may delete its copy while the password is looked for
+  const heldBytes = useRef<Uint8Array | null>(null) // the phone may delete its copy at any time after the choice
 
   // Said aloud when the screen changes under a screen reader, and the field is ready to type in.
   useEffect(() => {
@@ -127,7 +131,16 @@ export function BankStatementUpload({
     setNotice(null)
     setStage('upload-in-progress')
     persistDraft('upload-in-progress', file)
+    // ⭐ Before the first request, ⛔ after its answer: the phone may delete its copy while that one is on its way.
+    heldBytes.current ??= await holdFile(file.uri, BANK_STATEMENT_MAX_BYTES)
     const sent = fileToSend(file.uri, heldBytes.current)
+    if (sent === null) {
+      // Gone, and not held: only choosing it again helps. ⛔ A password screen that can never send anything.
+      forgetLockedFile()
+      setNotice(t('upload.error.generic', undefined, NS))
+      setStage('default')
+      return
+    }
     try {
       const form = new FormData()
       // ⚠ BEFORE the file: the server sees only the fields that come before it.
@@ -153,12 +166,13 @@ export function BankStatementUpload({
         return
       }
       if (refusal === 'password-needed' || refusal === 'password-wrong') {
-        heldBytes.current ??= await holdFile(file.uri)
         setLockedFile(file)
         setNotice(refusal === 'password-wrong' ? t('upload.password.wrong', undefined, NS) : null)
         setStage('password')
         return
       }
+      if (isBankListOld(err)) onBankListOld() // the question then stands on screen, with the banks as they are now
+      if (typed === undefined) heldBytes.current = null // the next file is chosen anew
       // Dignified failure — retry, never a hard crash/countdown. A locked file and what was typed for it stay on screen.
       setNotice(t(uploadErrorNoticeKey(err), undefined, NS))
       setStage(typed === undefined ? 'default' : 'password')

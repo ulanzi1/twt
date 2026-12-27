@@ -17,6 +17,7 @@ import {
   NomineeConsoleResponse,
   NomineeConsoleTakeover,
   NonNomineeConsole,
+  NomineeConsoleQuery,
   ValidatedNomineeConsole,
 } from '../src/nominee-console/index.js';
 
@@ -44,6 +45,12 @@ describe('AC1 — self-suppression discriminator on `isNominee`', () => {
 describe('AC1 — the honest-seam invariant (no unbuilt-surface field can exist)', () => {
   it('accepts the validated shape', () => {
     expect(ValidatedNomineeConsole.parse(VALID_VALIDATED)).toEqual(VALID_VALIDATED);
+  });
+
+  it('Story 7.19 — an answer without the banks is whole too: what an older server gives, and an older app left on the phone', () => {
+    const { banks: _banks, ...before } = VALID_VALIDATED;
+    expect(ValidatedNomineeConsole.parse(before)).toEqual(before);
+    expect([NomineeConsoleQuery.parse({}), NomineeConsoleQuery.parse({ with: 'banks' })]).toEqual([{}, { with: 'banks' }]);
   });
 
   it('REJECTS a smuggled upload-queue field (Story 9.3 is a placeholder slot, not a shape field)', () => {

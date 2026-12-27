@@ -103,6 +103,11 @@ export function resolveUploadRefusal(err: unknown): UploadRefusal | null {
   }
 }
 
+/** The server's list of banks is not the one on screen: an old answer on the phone, or the claim was changed. The console must be asked again. */
+export function isBankListOld(err: unknown): boolean {
+  return err instanceof ApiError && (err.code === BANK_STATEMENT_REFUSALS.bankRequired || err.code === BANK_STATEMENT_REFUSALS.bankNotOnClaim)
+}
+
 /** The bank to send: only when the claim's accounts are at two banks or more (Story 7.19, DL1). `ask` holds the file button until one is chosen. */
 export function bankToSend(banks: readonly string[], chosen: string | null): { readonly ask: boolean; readonly bankName: string | undefined } {
   if (banks.length < 2) return { ask: false, bankName: undefined }

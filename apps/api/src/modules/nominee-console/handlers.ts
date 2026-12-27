@@ -28,7 +28,7 @@
 // nothing itself.
 
 import { ids, nomineeConsole, pool as poolDomain, reconciliation } from '@twt/domain';
-import type { NomineeConsoleResponse } from '@twt/contracts';
+import type { NomineeConsoleQuery, NomineeConsoleResponse } from '@twt/contracts';
 import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
@@ -130,8 +130,10 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
           request,
         );
 
-        // (5) The different banks of the claim's accounts (Story 7.19, DL1): with one, nobody is asked which bank a statement is from.
-        const accounts = await reconciliation.listFamilyBanks(scopeTx.tx, { pariwarId, claimCaseIds: [pool.claimCaseId] });
+        // (5) The different banks of the claim's accounts (Story 7.19, DL1): with one, nobody is asked which bank a statement is from. ⛔ Not for an
+        //     app that does not ask for them: one from before 7.19 would refuse the whole answer.
+        const asked = (request.query as NomineeConsoleQuery | undefined)?.with === 'banks';
+        const accounts = asked ? await reconciliation.listFamilyBanks(scopeTx.tx, { pariwarId, claimCaseIds: [pool.claimCaseId] }) : null;
 
         ok = true;
         return {
@@ -146,7 +148,7 @@ export function createNomineeConsoleHandlers(deps: AppDeps) {
             eligible: pool.currentState !== 'closed' && takeover.takeoverEligible,
             daysSinceEngagement: takeover.daysSinceEngagement,
           },
-          banks: reconciliation.differentBanks(accounts.get(pool.claimCaseId) ?? []),
+          ...(accounts === null ? {} : { banks: reconciliation.differentBanks(accounts.get(pool.claimCaseId) ?? []) }),
           poolOpenAtIso: poolOpenAt.toISOString(),
           // The daily-delta "last updated" timestamp (UX spec L1560/L1700) — the server read instant.
           lastUpdatedIso: now.toISOString(),

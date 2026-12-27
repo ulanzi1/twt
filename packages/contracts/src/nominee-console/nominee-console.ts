@@ -78,8 +78,10 @@ export const ValidatedNomineeConsole = z
     /**
      * The different banks of the claim's accounts, by the names staff recorded (Story 7.19, AC7). The app asks "which bank is this
      * statement from?" only when there are two or more. Nothing else of an account crosses the wire.
+     * ⚠ Only when the app ASKS for it ({@link NomineeConsoleQuery}): an app from before 7.19 refuses the whole answer for one field it does not know. Absent
+     * too in an answer that such an app left on the phone.
      */
-    banks: z.array(z.string().min(1)),
+    banks: z.array(z.string().min(1)).optional(),
     poolOpenAtIso: z.string().datetime(),
     lastUpdatedIso: z.string().datetime(),
   })
@@ -92,6 +94,10 @@ export type ValidatedNomineeConsole = z.output<typeof ValidatedNomineeConsole>;
  */
 export const NonNomineeConsole = z.object({ isNominee: z.literal(false) }).strict();
 export type NonNomineeConsole = z.output<typeof NonNomineeConsole>;
+
+/** `GET /api/v1/member/nominee-console` — `with=banks`: this app knows the field `banks`. */
+export const NomineeConsoleQuery = z.object({ with: z.enum(['banks']).optional() });
+export type NomineeConsoleQuery = z.output<typeof NomineeConsoleQuery>;
 
 /**
  * `GET /api/v1/member/nominee-console` response — the discriminated union on `isNominee`. The client

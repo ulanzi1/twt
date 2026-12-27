@@ -8,7 +8,7 @@
 // bank-statement upload) will land their OWN routes behind `requireMemberStepUp('claim_handover')` — the
 // documented step-up seam extending the claim_handover pattern; not built here.
 
-import { NomineeConsoleResponse } from '@twt/contracts';
+import { NomineeConsoleQuery, NomineeConsoleResponse } from '@twt/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 
@@ -26,7 +26,7 @@ export function registerNomineeConsoleRoutes(app: FastifyInstance, deps: AppDeps
   r.get(
     '/api/v1/member/nominee-console',
     {
-      schema: { response: { 200: NomineeConsoleResponse }, tags: [NOMINEE_CONSOLE_TAG] },
+      schema: { querystring: NomineeConsoleQuery, response: { 200: NomineeConsoleResponse }, tags: [NOMINEE_CONSOLE_TAG] },
       preHandler: [memberSession],
     },
     h.nomineeConsole,

@@ -201,6 +201,7 @@ export function pdfPages(payments: readonly Payment[], shape: PdfShape): Placed[
       page.push({ x: 40, y: 780, text: 'Transaction' }, { x: 560, y: 780, text: 'Withdrawal' }, { x: 650, y: 780, text: 'Deposit' }, { x: 740, y: 780, text: 'Balance' });
       page.push({ x: 150, y: 775, text: 'Transaction Remarks' });
       page.push({ x: 40, y: 770, text: 'Date' }, { x: 555, y: 770, text: 'Amount (INR)' }, { x: 645, y: 770, text: 'Amount (INR)' }, { x: 740, y: 770, text: '(INR)' });
+      if (refColumn) page.push({ x: 450, y: 770, text: 'Chq./Ref.No.' });
     } else {
       page.push({ x: 40, y: 775, text: 'Tran Date' }, { x: 300, y: 775, text: 'Particulars' }, { x: 570, y: 775, text: 'Debit' }, { x: 650, y: 775, text: 'Credit' }, { x: 740, y: 775, text: 'Balance' });
       if (refColumn) page.push({ x: 450, y: 775, text: 'Chq./Ref.No.' });
@@ -273,10 +274,14 @@ export function pdfWithoutHeadings(
   return pages;
 }
 
-/** Axis's shape: the text starts ABOVE its date, the payment number first. */
-export const WRAPS_ABOVE: PdfShape = { wrap: (text) => (text.length > 32 ? { lines: [text.slice(0, 32), text.slice(32)], on: 1 } : { lines: [text], on: 0 }) };
+/**
+ * ⭐ A wrapped number is read only where the bank's own reference column proves the side (`2026-12-27-689`), so both wrapped shapes have one.
+ * Axis's shape: the text starts ABOVE its date, the payment number first.
+ */
+export const WRAPS_ABOVE: PdfShape = { refColumn: true, wrap: (text) => (text.length > 32 ? { lines: [text.slice(0, 32), text.slice(32)], on: 1 } : { lines: [text], on: 0 }) };
 /** The text runs on BELOW its date, and the payment number with it. */
 export const WRAPS_BELOW: PdfShape = {
+  refColumn: true,
   wrap: (text) => {
     const parts = text.split('/');
     return parts.length > 2 ? { lines: [`${parts[0]}/${parts[1]}/`, parts.slice(2).join('/')], on: 0 } : { lines: [text], on: 0 };

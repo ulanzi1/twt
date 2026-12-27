@@ -11,7 +11,7 @@ import { bankStatement } from '@twt/domain';
 import { cellText, daysBetween, parseBalance, parseDate, parseMoney, type Cell, type Money, type ParsedDate, type TableRow } from './cells.js';
 import { columnsOfRow, findHeading, type Columns } from './columns.js';
 import { deriveEntryType, extractSenderName, extractVpa, type BankParseResult, type RejectedRow } from './words.js';
-import { findPaymentNumber, holdsPaymentNumber, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
+import { findPaymentNumber, hasNeftAround, holdsPaymentNumber, saysChannel, withoutLineBreaks, type PaymentNumber } from './payment-number.js';
 
 type BankStatementEntry = bankStatement.BankStatementEntry;
 type BankEntryType = bankStatement.BankEntryType;
@@ -251,11 +251,6 @@ export function readTable(
   const textColumns = new Set([columns.date, ...columns.narration, ...columns.reference]);
   const textIn = (row: TableRow, which: readonly number[]): string => which.map((i) => cellText(row.cells[i])).filter((t) => t !== '').join(' ');
 
-  // ⛔ A payment ABOVE the headings would be dropped without a word: a date in the column of dates, what moved, and the balance.
-  const isPayment = (row: TableRow): boolean =>
-    parseDate(row.cells[columns.date]) !== null && looksLikeMoney(row.cells[columns.balance]) && moneyColumns(columns).some((i) => looksLikeMoney(row.cells[i]));
-  if (rows.slice(0, headingIndex).some(isPayment)) return no('ambiguous');
-
   for (let rowIndex = headingIndex + 1; rowIndex < rows.length; rowIndex += 1) {
     const row = rows[rowIndex]!;
     if (rowIndex % 256 === 0) inTime();
@@ -280,12 +275,23 @@ export function readTable(
     }
     if (change === 'nil') {
       // ⛔ No amount and no balance where they belong, but one somewhere else on the line: it slipped out of its column (rule 3).
-      if (balance === null && row.cells.some((c, i) => !textColumns.has(i) && looksLikeMoney(c))) return no('line_unread');
+      if (balance === null && row.cells.some((c, i) => !textColumns.has(i) && parseMoney(c).kind === 'amount')) return no('line_unread');
       rejected.push({ rowIndex, rawRow: rawOf(row), reason: 'missing-amount' });
       if (balance === null) continue;
     }
     lines.push({ rowIndex, row, date, written: typeof row.cells[columns.date] === 'string', change: paise, reversed: change !== 'nil' && change.reversed, balance });
   }
+
+  // ⛔ A payment ABOVE the headings would be dropped without a word. It is one when it JOINS the table: the first line's balance follows from its
+  // balance, or its own from the first line's. A bank's summary up there joins nothing.
+  const first = lines[0];
+  const joins = (row: TableRow): boolean => {
+    if (parseDate(row.cells[columns.date]) === null || first === undefined || first.balance === null) return false;
+    const [change, balance] = [changeOf(row, columns), parseBalance(row.cells[columns.balance])];
+    if (change === null || change === 'nil' || change.change === 0 || balance === null) return false;
+    return balance + first.change === first.balance || balance - change.change === first.balance;
+  };
+  if (rows.slice(0, headingIndex).some(joins)) return no('ambiguous');
 
   // Rule 3: an amount below the headings that no line took.
   const isDebit = (l: Line): boolean => (l.reversed ? l.change > 0 : l.change < 0);
@@ -328,7 +334,7 @@ export function readTable(
     if (inDrive && line.change > 0 && !line.reversed) {
       // ⭐ Every cell, also under a heading we do not know: a channel word there means that the text was not all found.
       const text = `${rawOf(line.row).map(withoutLineBreaks).join(' ')} ${line.row.near ?? ''}`;
-      if (number.kind === 'two' || (number.kind === 'none' && saysChannel(text))) return no('payment_number');
+      if (number.kind === 'two' || (number.kind === 'none' && saysChannel(text) && !hasNeftAround(text))) return no('payment_number');
     }
     const rawRow = rawOf(line.row);
     entries.push({

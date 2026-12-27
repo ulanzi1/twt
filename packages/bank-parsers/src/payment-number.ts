@@ -107,6 +107,14 @@ function wordAtEnd(text: string): string {
   return text.slice(from);
 }
 
+/**
+ * A NEFT line whose 16-character number stands in the text AROUND it, where nobody can say whose it is. It is never saved, so for DL2 it is enough
+ * that it is there (AC6). ⛔ Not for a line that names UPI or IMPS.
+ */
+export function hasNeftAround(text: string): boolean {
+  return /(?<![A-Za-z@])NEFT/i.test(text) && !/(?<![A-Za-z@])(?:UPI|IMPS)/i.test(text) && (text.match(TOKEN) ?? []).some((t) => usable(t) === null && NEFT_NUMBER.test(t));
+}
+
 /** A line that says the money came by UPI or IMPS, and says nothing of NEFT: its number has twelve digits. */
 function isUpiOrImps(text: string): boolean {
   return /(?<![A-Za-z@])(?:UPI|IMPS)/i.test(text) && !/(?<![A-Za-z@])NEFT/i.test(text);
@@ -126,7 +134,9 @@ export function findPaymentNumber(references: readonly string[], narration: stri
     if (beside !== null && !isSame(inColumn, beside)) return { kind: 'two' };
   }
   // ⛔ On a UPI or IMPS line a 16-character word beside a usable number is no NEFT number that may hide it: the member would look unpaid.
-  if (found.kind === 'neft' && isUpiOrImps(`${references.join(' ')} ${narration}`) && wholeNumbers(narration).some((t) => usable(t) !== null)) return { kind: 'two' };
+  // Broken over two lines it counts too: here a number too many only sends the file to a person.
+  const hidden = [...wholeNumbers(narration), ...(withoutLineBreaks(narration).match(TOKEN) ?? []).filter((t) => !isMobile(t))];
+  if (found.kind === 'neft' && isUpiOrImps(`${references.join(' ')} ${narration}`) && hidden.some((t) => usable(t) !== null)) return { kind: 'two' };
   return found;
 }
 

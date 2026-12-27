@@ -52,11 +52,9 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
   the two amount columns. `pdf-without-headings.ts` lists what must hold.
 - **Two different numbers of one rank are no number.** ⛔ Never "the first one". And the reference column does not overrule a different number right
   after the channel word (`2026-12-27-686`).
-- **PDF text that wraps** belongs to one side for the whole file. A text that repeats its line's own reference number shows which; else the ends of the
-  pages (`pdf-rows.ts`). Signs that disagree: not proved. ⛔ A page's end is not enough by itself (a footer, a page break): every wrapped number must also
-  stand clearly nearer its own payment than the other one, or the file is not read (`2026-12-27-686`); equally near is taken only when the ends of
-  three or more pages show the side, each with its own number (`-687`). ⛔ Nearness only refuses. "The nearest line" and
-  "the side on which no number is missing" both put one member's number on another member's amount.
+- **PDF text that wraps is never guessed** (`2026-12-27-689`). The whole file has one side, and only a text that repeats the number of its line's own
+  reference column shows it (`pdf-rows.ts`). Without that, a file with a number off its line goes to a person. ⛔ "The nearest line", "the side on which no
+  number is missing", where a page ends and how lines are spaced each put one member's number on another member's amount.
 - **The thread's limits:** 10 seconds, 256 MB, two at once in a process. V8 does not count byte arrays, so the parent asks for the memory itself
   (`Worker.getHeapStatistics`: Node 22.16 or later; without it nothing is read).
 - **What comes back is read on the SERVER's thread:** 2 seconds, and nothing that takes more than about the size of the file. ⛔ No pattern with two repeats side by

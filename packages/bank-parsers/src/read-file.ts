@@ -6,7 +6,7 @@
 // file's answer, `not_proved`: thrown, the matcher would try it for ever, nobody could set it aside, and its drive would never settle.
 
 import { findHeading, type Columns } from './columns.js';
-import { cellText, parseDate, parseMoney, type Cell, type TableRow } from './cells.js';
+import { parseDate, parseMoney, type Cell, type TableRow } from './cells.js';
 import { decodeStatementText, saysLocked, statementFileKind } from './kind.js';
 import type { BankParseResult } from './words.js';
 import { OPEN_FILE_LIMITS, openFile, type OpenFileInput, type OpenedTable } from './open-file.js';
@@ -22,8 +22,8 @@ export type StatementFileReading =
   | { readonly outcome: 'locked' }
   /** Locked, and the limits ended the try before a password opened it: nobody knows whether one of them fits. ⛔ Not a file for a person to read. */
   | { readonly outcome: 'not_opened' }
-  /** A real file that did not prove its reading: a person reads it. */
-  | { readonly outcome: 'not_proved'; readonly reason: NotProvedReason; readonly password: string | null }
+  /** A real file that did not prove its reading: a person reads it. `fault`: the class of an error of OURS on it, to be logged. */
+  | { readonly outcome: 'not_proved'; readonly reason: NotProvedReason; readonly password: string | null; readonly fault?: string }
   | ({ readonly outcome: 'read'; readonly password: string | null } & BankParseResult);
 
 export interface ReadStatementFileInput {
@@ -62,6 +62,7 @@ export async function readStatementFile({ bytes, context, passwords }: ReadState
     if (Date.now() > until) throw new OutOfTime();
   };
   let reading: TableReading;
+  let fault: string | undefined;
   try {
     if ('pages' in opened) {
       if (!hasReadableText(opened.pages)) return { outcome: 'refused', reason: 'no_text' };
@@ -71,10 +72,11 @@ export async function readStatementFile({ bytes, context, passwords }: ReadState
       const table = kind === 'text' ? tableOfText(opened.tables) : tableOfWorkbook(opened.tables);
       reading = typeof table === 'string' ? { ok: false, reason: table } : readTable(table, context, { inTime });
     }
-  } catch {
-    reading = { ok: false, reason: 'limits' }; // out of time, or a fault of ours on this file. ⛔ Its error: it could quote a cell.
+  } catch (err) {
+    reading = { ok: false, reason: 'limits' }; // out of time, or a fault of ours on this file
+    if (!(err instanceof OutOfTime)) fault = err instanceof Error ? err.name : typeof err; // ⛔ only its class: a message could quote a cell
   }
-  if (!reading.ok) return { outcome: 'not_proved', reason: reading.reason, password };
+  if (!reading.ok) return { outcome: 'not_proved', reason: reading.reason, password, ...(fault === undefined ? {} : { fault }) };
   return { outcome: 'read', entries: reading.entries, rejected: reading.rejected, password };
 }
 
@@ -106,11 +108,11 @@ function tableOfWorkbook(tables: readonly OpenedTable[]): TableRow[] | 'no_headi
   return (withLines[0] ?? withHeading[0])?.rows ?? 'no_headings';
 }
 
-/** A date, and two amounts: what moved and the balance. */
+/** A date, two amounts (what moved and the balance) and a text. ⛔ Without the text it is a bank's summary of balances. */
 function looksLikePayment(row: TableRow): boolean {
-  return row.cells.some((c) => parseDate(c) !== null) && row.cells.filter(looksLikeAmount).length >= 2;
+  const isText = (c: Cell): boolean => typeof c === 'string' && parseDate(c) === null && parseMoney(c).kind === 'unreadable' && /\p{L}{2}/u.test(c);
+  return row.cells.some((c) => parseDate(c) !== null) && row.cells.filter((c) => parseMoney(c).kind === 'amount').length >= 2 && row.cells.some(isText);
 }
-const looksLikeAmount = (cell: Cell): boolean => parseMoney(cell).kind === 'amount' && (typeof cell === 'number' || /\.\d{2}/.test(cellText(cell)));
 
 /** Below its headings, a row with a date or with money. ⛔ Not the date alone: a sheet whose dates cannot be read would hide behind the other one. */
 function hasLines(rows: readonly TableRow[], heading: { readonly index: number; readonly columns: Columns }): boolean {

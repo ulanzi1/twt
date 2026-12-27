@@ -397,6 +397,21 @@ describe('second code review of 2026-12-27', () => {
     expect(lines(await read(csvFile([...csvRows(), ['14/12/2026', 'CHEQUE BOOK ISSUED', '004512', '', '', '']])))).toEqual(EXPECTED);
   });
 
+  it('⛔ whole rupees are payments too: above the headings, slipped out of their column, on a second table', async () => {
+    const above = ['01/12/2026', 'UPI/CR/512345678909/X', '', '', '500', '1000'];
+    expect(await read(utf8(csv([above, CSV_HEADINGS, ...csvRows()])))).toEqual(notProved('ambiguous'));
+    expect(await read(csvFile([...csvRows(), ['14/12/2026', 'CASH', '', '', '', '', '500', '3074']]))).toEqual(notProved('line_unread'));
+    const table = (rows: readonly (readonly string[])[]): string => `<table>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+    expect(await read(utf8(`<html><body>${table([CSV_HEADINGS, ...csvRows()])}${table([['03/12/2026', 'UPI/CR/512345678909/X', '', '', '500', '3074']])}</body></html>`))).toEqual(notProved('ambiguous'));
+  });
+
+  it('a bank’s summary is not a payment: above the headings, or on a sheet or table of its own', async () => {
+    const summary = ['01/12/2026', 'XX1234', '1000.00', '0.00', '500.00', '1500.00'];
+    expect(lines(await read(utf8(csv([summary, CSV_HEADINGS, ...csvRows()]))))).toEqual(EXPECTED);
+    const balancesSheet = [['As on', 'Available', 'Ledger'], ['01/12/2026', 2000, 2000]];
+    expect(lines(await read(workbook({ A: [CSV_HEADINGS, ...excelRows()], B: balancesSheet })))).toEqual(EXPECTED);
+  });
+
   it('two amount columns: a Cr under the debit heading is not read', async () => {
     expect(await read(changed((r) => (r[2]![3] = '300.00 Cr')))).toEqual(notProved('line_unread'));
   });

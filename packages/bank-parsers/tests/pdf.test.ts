@@ -122,7 +122,7 @@ describe('the same payments as CSV and as PDF give the same date, amount and num
   });
 });
 
-describe('on which side does the wrapped text stand? Only the end of a page says so (F16, F17)', () => {
+describe('on which side does the wrapped text stand? Only the reference column can say (F16, `2026-12-27-689`)', () => {
   /** "UPI/CR/" beside the date, the rest below it. */
   const wrap: PdfShape['wrap'] = (text) => ({ lines: [text.slice(0, 7), text.slice(7)], on: 0 });
 
@@ -133,10 +133,10 @@ describe('on which side does the wrapped text stand? Only the end of a page says
     expect(rows).toEqual({ ok: false, reason: 'ambiguous' }); // the page's last text has no number: nothing shows the side
   });
 
-  it('with the end of the page to go by, each number stays with its own payment', async () => {
-    const odd: Payment[] = MANY.slice(0, 5).map((p, i) => (i === 0 ? { ...p, text: 'UPI/CR/NO NUMBER HERE', date: '2026-11-30' } : p));
-    const got = lines(await read(pdfFile(odd, { wrap })));
-    expect(got.map((l) => l.split(' ')[2])).toEqual(['', ...odd.slice(1).map((p) => /\d{12}/.exec(p.text)![0])]);
+  it('⛔ without it, nothing at a page’s end or in the spacing chooses a side: every such file goes to a person', async () => {
+    for (const shape of [WRAPS_ABOVE, WRAPS_BELOW]) {
+      expect(await read(pdfFile(MANY, { ...shape, refColumn: false, perPage: 9 }))).toEqual(notProved('ambiguous'));
+    }
   });
 
   it('two pages that disagree', () => {
@@ -194,7 +194,7 @@ describe('on which side does the wrapped text stand? Only the end of a page says
 
   it('⛔ the same payer at the same height on two pages is no page footer: every payment keeps its text', async () => {
     const same = Array.from({ length: 8 }, (_, i): Payment => ({ date: `2026-12-0${i + 1}`, text: `UPI/RAMESH TRADERS PATNA/51234567890${i}`, amount: 500 }));
-    const shape: PdfShape = { wrap: (t) => ({ lines: [t.slice(0, 25), t.slice(25)], on: 0 }), perPage: 4 };
+    const shape: PdfShape = { wrap: (t) => ({ lines: [t.slice(0, 25), t.slice(25)], on: 0 }), perPage: 4, refColumn: true };
     const reading = await read(pdfFile(same, shape));
     if (reading.outcome !== 'read') throw new Error('not read');
     expect(reading.entries.map((e) => [e.transaction_id_utr, e.sender_name])).toEqual(same.map((p) => [p.text.slice(-12), 'RAMESH TRADERS PATNA']));
@@ -244,39 +244,54 @@ describe('second code review of 2026-12-27: a number never moves to another paym
     expect(pdfRows(asRead([page])).ok).toBe(true);
   });
 
-  describe('evenly spaced lines: a number stands as near the other payment as its own (ICICI, `2026-12-27-687`)', () => {
-    /** Text ABOVE its date, every line 12 apart, two payments to a page: the second's number sits half way between the two dates. */
-    const even = (at: number, first: string, second: string): Placed[] => [
-      ...head(), over(712, first), ...row(700, `0${at + 1}-12-2026`, '500.00', `${1500 + at * 500}.00`),
-      over(688, second), ...row(676, `0${at + 2}-12-2026`, '500.00', `${2000 + at * 500}.00`),
-    ];
-    const pages = (count: number, first = (i: number) => `UPI/5123456789${String(i * 2 + 11)}/A`): Placed[][] =>
-      Array.from({ length: count }, (_, i) => even(i * 2, first(i), `UPI/5123456789${String(i * 2 + 12)}/B`));
+  /** A number broken in the middle, over two lines of its text. */
+  const broken: Record<'above' | 'below', PdfShape['wrap']> = {
+    above: (t) => ({ lines: [t.slice(0, 14), t.slice(14), 'NOTE'], on: 2 }),
+    below: (t) => ({ lines: [t.slice(0, 14), t.slice(14)], on: 0 }),
+  };
+  const paid: readonly Payment[] = [...MANY.slice(0, 4), { date: '2026-12-20', text: 'UPI/DR/598765432101/SHOP', amount: -100 }];
 
-    it('read when the ends of three pages show the side', () => {
-      const rows = pdfRows(asRead(pages(3)));
-      if (!rows.ok) throw new Error(rows.reason);
-      expect(rows.rows.slice(1).map((r) => /\d{12}/.exec(r.cells.join(' '))![0])).toEqual(['512345678911', '512345678912', '512345678913', '512345678914', '512345678915', '512345678916']);
-    });
-
-    it('⛔ not on two pages; ⛔ not when the pages show one and the same number', () => {
-      expect(pdfRows(asRead(pages(2)))).toEqual({ ok: false, reason: 'ambiguous' });
-      expect(pdfRows(asRead(pages(3, () => 'UPI/512345678999/A')))).toEqual({ ok: false, reason: 'ambiguous' });
-    });
-
-    it('⛔ a number nearer the other payment refuses, however many pages show the side', () => {
-      const uneven = pages(3).map((page) => page.map((w) => (w.y === 688 ? { ...w, y: 692 } : w))); // 8 from the first payment, 16 from its own
-      expect(pdfRows(asRead(uneven))).toEqual({ ok: false, reason: 'ambiguous' });
-    });
+  it.each(['above', 'below'] as const)('a number broken over two lines, text %s its date: the reference column’s stays with its payment', async (side) => {
+    const got = await read(pdfFile(paid, { wrap: broken[side], refColumn: true }));
+    expect(lines(got).map((l) => l.split(' ')[2])).toEqual(paid.map((p) => /\d{12}/.exec(p.text)![0]));
   });
 
-  it.each<[string, PdfShape]>([
-    ['above', { wrap: (t) => ({ lines: [t.slice(0, 14), t.slice(14), 'NOTE'], on: 2 }) }],
-    ['below', { wrap: (t) => ({ lines: [t.slice(0, 14), t.slice(14)], on: 0 }) }],
-  ])('a number broken over two lines, text %s its date: each stays with its own payment', async (_name, shape) => {
-    const payments = [...MANY.slice(0, 4), { date: '2026-12-20', text: 'UPI/DR/598765432101/SHOP', amount: -100 }];
-    const got = await read(pdfFile(payments, shape));
-    expect(lines(got).map((l) => l.split(' ')[2])).toEqual(payments.map((p) => /\d{12}/.exec(p.text)![0]));
+  it.each(['above', 'below'] as const)('⛔ … and without that column the file is not read (text %s)', async (side) => {
+    expect((await read(pdfFile(paid, { wrap: broken[side] }))).outcome).toBe('not_proved');
+  });
+
+  it('⛔ a bank’s own "Txn ID" is not kept for a number that wraps below it', async () => {
+    const columns = (y: number, date: string, id: string, text: string, credit: string, balance: string): Placed[] => [
+      { x: 40, y, text: date }, { x: 140, y, text: id }, { x: 300, y, text }, { x: 671.2, y, text: credit }, { x: 751.6, y, text: balance },
+    ];
+    const page: Placed[] = [
+      { x: 40, y: 775, text: 'Date' }, { x: 140, y: 775, text: 'Txn ID' }, { x: 300, y: 775, text: 'Narration' }, { x: 570, y: 775, text: 'Debit' }, { x: 650, y: 775, text: 'Credit' }, { x: 740, y: 775, text: 'Balance' },
+      ...columns(750, '02-12-2026', '200000000001', 'UPI/5123456', '500.00', '1,500.00'), { x: 300, y: 740, text: '78901/PAYER' },
+      ...columns(725, '03-12-2026', '200000000002', 'UPI/5123456', '500.00', '2,000.00'), { x: 300, y: 715, text: '78902/OTHER' },
+    ];
+    expect((await read(pdf([page]))).outcome).toBe('not_proved');
+  });
+
+  it('⛔ text split over every page break: no number moves (the case that `-687` read wrongly)', async () => {
+    const pages = pdfPages(MANY.slice(0, 12), { ...WRAPS_BELOW, refColumn: false, perPage: 3 });
+    for (let i = 0; i + 1 < pages.length; i += 1) {
+      const last = pages[i]!.filter((w) => w.x === 130).at(-1)!;
+      pages[i] = pages[i]!.filter((w) => w !== last);
+      pages[i + 1]!.push({ ...last, y: 760 });
+    }
+    expect(await read(pdf(pages))).toEqual(notProved('ambiguous'));
+  });
+
+  it('a NEFT number that wraps: nobody can say whose it is and nobody saves it, so it is enough that it is there (AC6)', async () => {
+    const neft: Payment[] = [{ date: '2026-12-02', text: 'NEFT/CR/SBIN526010123456/RAMESH', amount: 500 }, { date: '2026-12-03', text: 'CASH', amount: 100 }];
+    const got = await read(pdfFile(neft, { wrap: (t) => (t.startsWith('NEFT') ? { lines: ['NEFT/CR/', 'SBIN526010123456/RAMESH'], on: 0 } : { lines: [t], on: 0 }) }));
+    expect(lines(got).map((l) => l.split(' ')[2])).toEqual(['', '']);
+  });
+
+  it('a page head that names a named date and a balance is a head, ⛔ a payment', async () => {
+    const head: Placed[] = [{ x: 40, y: 800, text: 'Account No 123456789012' }, { x: 40, y: 790, text: 'Balance as on 01 Dec 2026: 500.00' }];
+    const shape: PdfShape = { ...WRAPS_BELOW, perPage: 9, head, headingsOnce: true };
+    expect(lines(await read(pdfFile(MANY, shape)))).toEqual(lines(await read(csvFile(csvRows(MANY)))));
   });
 
   it('⛔ with no number off its line, no text is taken from the next payment', async () => {

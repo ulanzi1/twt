@@ -38,7 +38,7 @@ describe('a limit, and a locked file', () => {
   it('⛔ a fault of ours on a file is the file’s answer, not an error: thrown, it would be tried for ever', async () => {
     const hostile = { get date(): string { throw new TypeError('the cell said 500.00'); } };
     expect(await read(csvFile([]), [{ outcome: 'opened', tables: [{ name: ',', rows: [CSV_HEADINGS, [hostile, 'x', '', '', '1.00', '1.00']] }] }])).toEqual({
-      outcome: 'not_proved', reason: 'limits', password: null,
+      outcome: 'not_proved', reason: 'limits', password: null, fault: 'TypeError', // its class, ⛔ its words
     });
   });
 

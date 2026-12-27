@@ -36,6 +36,7 @@ describe('findPaymentNumber', () => {
     ['⛔ … but not over a different number right after the channel word', [NEFT], `NEFT/${A}`, { kind: 'two' }],
     ['⛔ a 16-character id in the column hides no UPI number', ['TXN0000012345678'], `UPI/RAM/ram@oksbi/${A}/x`, { kind: 'two' }],
     ['⛔ … nor one right after the channel word', [], `UPI/ABCD12345678EF90/${A}`, { kind: 'two' }],
+    ['⛔ … nor one that is broken over two lines', [], 'UPI/RAM/ABCD12345678EF90/51234\n5678901', { kind: 'two' }],
     ['… on a NEFT line an account number beside it changes nothing', [], `NEFT CR-${NEFT}-RAM-${A}`, { kind: 'neft' }],
     ['⛔ a mobile right after the channel word, with another number on the line: neither', [], `UPI-919876543210-RAM-${A}-PAY`, { kind: 'two' }],
     ['part of a longer word is nothing', [], `UPI/RAM/X${A}Y`, { kind: 'none' }],

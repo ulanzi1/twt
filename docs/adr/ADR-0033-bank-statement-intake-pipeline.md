@@ -168,6 +168,15 @@ per bank" regime described above; those sections stay as history.
   itself it is used. If not, it is recorded as a file that could not be read, like any other: staff see it and may set it aside, and the family can send the file again. ⛔ The old parsers
   are not kept for it: they proved nothing (`2026-12-26-666`). Nothing is in production, so this can meet only development data.
 
+### Dated note (2026-12-27, the second code review of Story 7.19; [`2026-12-27-686`](../../.decision-log.md#decision-2026-12-27-686), author-commit)
+
+- **A PDF's side is never chosen by a page's end alone.** A footer or a page break can put a number there. Every wrapped number must also stand clearly nearer its payment than the other one, and without a reference column
+  at least one must have been placed that way. Nearness only refuses. ⚠ One real sample with evenly spaced lines goes to staff under this (the story records it; open).
+- **A reference column does not overrule a different number right after the channel word.** The line has no number.
+- **Nothing that looks like a payment is left outside the table:** not above the headings, not on a sheet or HTML table without headings.
+- **The file is read with no database transaction open.** The upload runs short transactions of its own; the event is filed after the reading, so its day is never earlier than the day the file was read against.
+- **A fault of our own on a file is that file's answer** (`not_proved`), never an error that the matcher would retry for ever. A locked file the limits ended before it opened has not failed.
+
 ## Ratification (2026-08-01)
 
 Ratified by ≥2 trustees (Dhiraj Rahul + Kalpana Bharti) at the 2026-08-01 Trustee Panel session,
@@ -190,6 +199,7 @@ note above.
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
+| 2026-12-27 | Dated note | BigDev (Solo Builder) | The second code review of Story 7.19: a page's end alone never chooses a PDF's side; read outside the database transaction. Decision `2026-12-27-686`. |
 | 2026-12-27 | Dated note | BigDev (Solo Builder) | What the code review of Story 7.19 changed: disagreement is never settled by order; bounds on our own reading; Node 22.16; files accepted before. |
 | 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | One reader for any bank replaces the five parsers, the allow-list and the golden files. Decisions `2026-12-27-681`, `-682`, `-684`. |
 | 2026-12-26 | Superseded in part | Dhiraj Rahul + Kalpana Bharti (relayed by BigDev) | The five-bank list and the per-bank approval: any bank in India. Decision `2026-12-26-666`. |

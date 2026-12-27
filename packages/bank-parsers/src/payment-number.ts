@@ -13,11 +13,17 @@ export const NEFT_NUMBER = /^(?=(?:.*\d){8})(?=.*[A-Z])[A-Z0-9]{16}$/;
 
 const TOKEN = /(?<![A-Za-z0-9])[A-Za-z0-9]{12,22}(?![A-Za-z0-9])/g;
 
+/**
+ * The 22-character RTGS number: the bank's four letters, two more characters, sixteen digits (a day and a count). ⛔ "Any 22 letters and digits": SBI glues a
+ * shop's name to the twelve digits of a card purchase, and a narrow column cuts it at 22.
+ */
+const RTGS_NUMBER = /^[A-Za-z]{4}[A-Za-z0-9]{2}\d{16}$/;
+
 /** The number as it is saved; `null` when the token is not one that can be matched. */
 function usable(token: string): string | null {
   if (/^\d{12}$/.test(token)) return /[1-9]/.test(token) ? token : null;
   if (/^0000\d{12}$/.test(token)) return /[1-9]/.test(token) ? token.slice(4) : null;
-  return /^(?=(?:.*\d){8})[A-Za-z0-9]{22}$/.test(token) ? token : null;
+  return RTGS_NUMBER.test(token) ? token : null;
 }
 
 /** `91` and an Indian mobile number: twelve digits that are no payment number, unless their place says so. */
@@ -44,14 +50,19 @@ function inReference(cell: string): PaymentNumber | null {
   return tokens.some((t) => NEFT_NUMBER.test(t)) ? { kind: 'neft' } : null;
 }
 
-function inNarration(text: string): PaymentNumber {
+/** `narration` with its line breaks. */
+function inNarration(narration: string): PaymentNumber {
+  const text = withoutLineBreaks(narration);
   for (const [, token] of text.matchAll(AFTER_CHANNEL)) {
     const number = usable(token!);
     if (number !== null) return { kind: 'found', number };
     if (NEFT_NUMBER.test(token!)) return { kind: 'neft' };
   }
   const tokens = text.match(TOKEN) ?? [];
-  const numbers = new Set(tokens.filter((t) => !isMobile(t)).flatMap((t) => usable(t) ?? []));
+  // ⭐ Whole on one line. A number pieced together from two lines may be two numbers, one below the other (SBI's card fee); only right after the
+  // channel word, above, can nothing else stand there.
+  const whole = new Set(narration.split(/\r?\n/).flatMap((line) => line.match(TOKEN) ?? []));
+  const numbers = new Set(tokens.filter((t) => whole.has(t) && !isMobile(t)).flatMap((t) => usable(t) ?? []));
   if (numbers.size > 1) return { kind: 'two' };
   for (const number of numbers) return { kind: 'found', number };
   return { kind: tokens.some((t) => NEFT_NUMBER.test(t)) ? 'neft' : 'none' };
@@ -69,13 +80,13 @@ export function withoutLineBreaks(text: string): string {
   });
 }
 
-/** The reference columns first, in order; then the narration, beside its channel word; then the only number in it. */
+/** The reference columns first, in order; then the narration (as it stands, line breaks and all), beside its channel word; then the only number in it. */
 export function findPaymentNumber(references: readonly string[], narration: string): PaymentNumber {
   for (const reference of references) {
     const found = inReference(withoutLineBreaks(reference));
     if (found !== null) return found;
   }
-  return inNarration(withoutLineBreaks(narration));
+  return inNarration(narration);
 }
 
 /**

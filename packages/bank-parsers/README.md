@@ -43,6 +43,7 @@ A shortcut in the reader must be tried against BOTH. A wrong number is worse tha
 - **Same inputs, same answer.** The upload and the matcher call `readStatementFile` with the same bank name, the same day (the upload's own) and the same
   drive days. ⛔ No clock, no locale in here. A line's id is made from its cells, so the cells must be the same at both readings.
 - **A change to how a line is read needs a new `READER_VERSION`.**
+- **A payment number stands whole on one line,** or right after its channel word. Two numbers printed one below the other are never joined into one.
 - **⛔ Never an error text that quotes a cell.** Reason codes only. A library's own message stays in the thread.
 - **Headings, never positions.** ⛔ No bank by name anywhere in here. One exception (`2026-12-27-684`): a PDF whose headings cannot be read, where the arithmetic names
   the two amount columns. `pdf-without-headings.ts` lists what must hold.

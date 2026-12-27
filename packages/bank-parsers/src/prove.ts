@@ -224,8 +224,9 @@ export function readTable(rows: readonly TableRow[], context: ReadingContext, { 
   const { startInclusive, endInclusive } = context.window;
   for (const line of lines) {
     if (line.change === 0) continue; // counted above as set aside
-    const narration = withoutLineBreaks(textIn(line.row, columns.narration));
-    const number = findPaymentNumber(columns.reference.map((i) => cellText(line.row.cells[i])), narration);
+    const printed = textIn(line.row, columns.narration);
+    const narration = withoutLineBreaks(printed);
+    const number = findPaymentNumber(columns.reference.map((i) => cellText(line.row.cells[i])), printed);
     const { iso } = line.date;
     const inDrive = (startInclusive === undefined || iso >= startInclusive) && (endInclusive === undefined || iso <= endInclusive);
     if (inDrive && line.change > 0 && !line.reversed) {

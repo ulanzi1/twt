@@ -42,6 +42,23 @@ describe('findPaymentNumber', () => {
     expect(findPaymentNumber([`51234567\r\n8901`], 'x')).toEqual(found(A));
   });
 
+  it('⛔ two numbers below each other are not one: SBI prints a card fee as "AMC 123456", and "654321*1234" on the next line', () => {
+    expect(findPaymentNumber([], 'DEBIT ATMCard AMC\n512345\n678901*1234')).toEqual({ kind: 'none' });
+    expect(findPaymentNumber([], 'UPI SETTLEMENT NO\nBATCH 512345\n678901 X')).toEqual({ kind: 'none' }); // with a channel word too: such a file goes to a person
+    // Whole on its own line, it is a number; so is one broken right after the channel word, where nothing else can stand.
+    expect(findPaymentNumber([], `UPI/RAM/ram@oksbi\n${A}/x`)).toEqual(found(A));
+    expect(findPaymentNumber([], 'WDL TFR\nIMPS/P2A/51234567\n8901/x')).toEqual(found(A));
+    expect(findPaymentNumber([], 'NEFT*ABCD0001234*SBIN52601\n0123456*RAM')).toEqual({ kind: 'neft' });
+  });
+
+  it("⛔ 22 characters are a bank's number only when they start with its four letters: a card purchase has the shop's name glued on", () => {
+    for (const glued of [`${A}KIRANASTOR`, 'AB1234567890KIRANASTOR', 'KIRANASTOR12345678ABCD']) {
+      expect(findPaymentNumber([], `POS PURCHASE ${glued}`)).toEqual({ kind: 'none' });
+      expect(holdsPaymentNumber(glued)).toBe(false);
+    }
+    expect(findPaymentNumber([], `POS PURCHASE ${RTGS}`)).toEqual(found(RTGS));
+  });
+
   it('the tail of a long id on the next line is not a second number', () => {
     expect(findPaymentNumber([], `UPI/RAM/ram@oksbi/${A}/ICIa9b8c7d6e5f4\n${B}/x`)).toEqual(found(A));
   });

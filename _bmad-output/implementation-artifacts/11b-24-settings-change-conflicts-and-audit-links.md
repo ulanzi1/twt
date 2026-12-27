@@ -1,5 +1,5 @@
 ---
-baseline_commit: 488072619
+baseline_commit: 325fe5afd
 ---
 
 # Story 11b.24: A stale settings change is refused, and every stored audit id is real `[CORRECTIVE]`
@@ -21,6 +21,18 @@ code this story describes: it only added to client.ts, hooks.ts, router.tsx and 
 Commit map, old -> new (records written before the rebase cite the old ids; backup branch backup/11b-24-pre-rebase-2026-12-26):
 a727facbb -> a96c0f779, f0d2988f3 -> c7030d298, a7633aa85 -> d59c6611a, 98f58e2f0 -> 558436d42, 98dab3f5d -> 9805e2e5a, ede80fcf0 -> b6a390bc5,
 604ec58d8 -> a547b3e34, 37944ba0f -> 6fdb5909d, 74ab04615 -> d6e883789, cccbae193 -> 541bdc208, c73ebb1bb -> 1d3a93d45
+
+v1.6 (2026-12-27) - REBASED onto origin/main 325fe5afd (6.39c landed, 7.17 and 7-24 records). Conflicts only in the decision log, the sprint
+file and deferred-work.md. Every file's added and removed lines equal the pre-rebase ones, except one blank line in deferred-work.md. Every
+decision entry is byte-identical to the backup's and to main's. No decision number collides. The sprint-file ids 2026-12-27a and 27k of this
+story's branch also exist for other stories: this branch's two lines are relabelled 27x and 27y (commit subjects keep the old ids).
+Commit map, old -> new (backup branch backup/11b-24-pre-rebase-2026-12-27; ids above, and in the Review Findings, are the old ones):
+a96c0f779 -> be3b09cd0, c7030d298 -> 4f8f9b906, d59c6611a -> 8e4334113, 558436d42 -> b8bfa51c2, 9805e2e5a -> b0036fb9d,
+b6a390bc5 -> 94990258c, a547b3e34 -> 3b1d479a6, 6fdb5909d -> d206c0bc9, d6e883789 -> d7b72c82b, 541bdc208 -> 00d425138,
+1d3a93d45 -> 84458c9a8, c8e22bfae -> 7040ac61f, a0d3d50a5 -> c9629aeea, 2927fb9e0 -> 0fd155158, ec6fc0275 -> 30c5f1026,
+900756e75 -> f5043728f, 44e95794c -> c82d5f41d, b08e0def0 -> 991374432, af5426517 -> f203c5d50, 6d5aff89f -> 0d924d0bc,
+2c66a31fb -> 763b14192, 693b471f9 -> 900675e8a, ac59202e5 -> 6091c1c5a, af6ac5aa9 -> 3f29bf763, ca44f1a6b -> 9eb1765ca,
+519df7338 -> a733f4d9d, c19eee177 -> c993a77cc, 60f2e0daf -> 16c13fa4f, 4e6569bcd -> 999d63e96, a7d5c3104 -> 4323f102c
 
 NUMBERS: decision id: 2026-12-26-668 (re-check on any rebase) | migration: NONE | permission key: NONE | feature flag: NONE | ADR: NONE | roster row: NONE
 No test was run for this story: everything about the code was found by reading at 7afcfc473, except the two probes named above.
@@ -652,3 +664,4 @@ Added by the code review, 2026-12-27 (files not listed above):
 | v1.3 | 2026-12-26 | Rebased onto `main` `488072619` (7.14 landed). Baseline and commit map updated; no requirement changed. |
 | v1.4 | 2026-12-27 | Built by `bmad-dev-story 11b.24`: Tasks 0-6 done, status `review`. Every mutant red, browser pass done, `11b.24-B1` deferred. Not pushed, not rebased onto `d2744a477`. |
 | v1.5 | 2026-12-27 | Code review (`bmad-code-review 11b.24`): 1 decision (`-679`), 20 patches applied, 6 deferred, 41 dismissed; three further rounds over the patches. No unresolved finding of MEDIUM or above. Status stays `review` until the story lands. Not pushed, not rebased. |
+| v1.6 | 2026-12-27 | Rebased onto `main` `325fe5afd`. Baseline and commit map updated; no requirement changed. |

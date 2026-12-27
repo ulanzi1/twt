@@ -121,6 +121,9 @@ export function bankToSend(banks: readonly string[], chosen: string | null): { r
 export const STATEMENT_PICKER_TYPES: string[] = [
   'text/csv',
   'text/comma-separated-values',
+  'text/x-csv',
+  'application/csv',
+  'text/tab-separated-values',
   'text/plain',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

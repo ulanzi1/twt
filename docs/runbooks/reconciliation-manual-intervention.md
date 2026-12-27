@@ -10,7 +10,7 @@ This runbook covers operator-side manual intervention when the automated UTR mat
 ## 1. Prerequisites
 
 - **Matcher operational:** the UTR matching engine (Epic 9 Story 9.4) is running on its committed cadence (cron 6×/day per Story 9.4); idempotent; replayable. If the matcher is down, this runbook does NOT cover that scenario — escalate per §5.
-- **Bank statement intake:** statement intake transport per architecture §3.6 is operational. The five-bank parser allowlist (Story 9.2) is current; golden files are present per Story 9.2.
+- **Bank statement intake:** statement intake transport per architecture §3.6 is operational. One reader takes a statement from any bank (Story 7.19): a file it cannot prove is marked as waiting to be read by hand, on the **Bank statements** page.
 - **Operator credentials:** the operator has the reconciliation-operator RBAC role (per architecture §2.6 server-side enforcement; FR-46 12 seeded roles) scoped to the relevant Pariwar.
 - **Member/nominee context:** for the case being triaged, the operator has access to the member's contribution record, nominee bank account(s) (dual-account support per Story 9.9 — RBI UPI limit workaround), and the relevant pool's state (per Epic 7 Story 7.1).
 - **Pool-bound payment invariant understood:** wrong-pool payments are rejected; no refund; facilitated recovery only (Epic 7 Story 7.6). The operator must NOT attempt automatic refunds — this would violate the architectural commitment.

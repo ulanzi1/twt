@@ -41,7 +41,8 @@ type OnOutcome = (kind: Notice['kind'], text: string) => void;
 const fmt = (iso: string): string => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 const day = (iso: string): string => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' });
 const nameOf = (d: StatementDrive): string => d.deceased_name ?? t.nameUnavailable;
-const bankOf = (code: string): string => t.bankNames[code] ?? code;
+/** `unknown`: the claim holds no bank account, so none is recorded (`NO_BANK_RECORDED`). */
+const bankOf = (code: string): string => (code === 'unknown' ? t.bankNotRecorded : (t.bankNames[code] ?? code));
 
 /** The in-flight / held state both forms share: the lock, the step-up hold, and where the focus goes. */
 function useWrite(onBusyChange: (busy: boolean) => void) {

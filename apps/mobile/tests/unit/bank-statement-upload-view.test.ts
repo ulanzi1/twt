@@ -135,6 +135,10 @@ describe('Story 7.19 — a refusal is not a failure: nothing was stored, and the
     expect(bankToSend(['HDFC Bank', 'SBI'], 'sbi')).toEqual({ ask: true, bankName: undefined }) // an old draft
   })
 
+  it('every label a phone puts on a text statement is offered', () => {
+    for (const type of ['text/csv', 'application/csv', 'text/x-csv', 'text/tab-separated-values', 'text/plain']) expect(STATEMENT_PICKER_TYPES).toContain(type)
+  })
+
   it('the phone is not offered pictures (`2026-12-27-678`)', () => {
     expect(STATEMENT_PICKER_TYPES.filter((type) => type.startsWith('image/') || type === '*/*')).toEqual([])
   })

@@ -104,6 +104,12 @@ describe('ci.yml — the shards cover every package', () => {
   });
 });
 
+describe('a unit test that reads a text file still runs on a text-only change', () => {
+  it('the ruled words are compared with the decision log in the pii-scrape job', () => {
+    expect(JSON.stringify(jobs['pii-scrape'])).toContain('@twt/i18n exec vitest run tests/statement-refusal-copy.test.ts');
+  });
+});
+
 describe('scripts/ci-text-only.sh — which files are text', () => {
   const ask = (...files: string[]): string =>
     execFileSync('bash', [path.join(repoRoot, 'scripts/ci-text-only.sh')], { input: files.join('\n'), encoding: 'utf8' }).trim();

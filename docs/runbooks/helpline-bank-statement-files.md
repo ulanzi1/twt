@@ -22,8 +22,10 @@ For the helpline. Story 7.19 (DL9). The family's app says *"If you have only a p
 4. **They have the file: they send it in the app.** *Share your bank statement* → *Choose a file to share*.
 5. **The app asks for a password.** Many banks lock the file. The bank's own e-mail or message says what the password is, often a part of the name with the date of birth or the mobile number. **The family types it in the app.**
    - ⛔ **Never ask for the password, and do not listen to it or write it down.** The app tells the family that our staff never ask for it.
-6. **They have the file but cannot use the app.** If it opens without a password, they send you the file, and you add it: **Bank statements** → the drive → **Add a bank statement**. Check the name and the drive on the confirm step: a file added to the wrong drive cannot be taken back yet.
-   - A **locked** file cannot be added by staff. The family sends it in the app, or asks the branch for a file without a password.
+6. **They have the file but cannot use the app.** They send it to the Trust's official address, and you add it: **Bank statements** → the drive → **Add a bank statement**. Check the name and the drive on the confirm step: a file added to the wrong drive cannot be taken back yet.
+   - ⛔ **Only the official Trust address.** Never your own phone, e-mail or WhatsApp. ⚠ **No such address exists yet** (roster Row 81 (h)): until it does, staff cannot receive a family's file.
+   - **Delete your copy** once the page shows the statement, and empty it from any downloads folder (`2026-12-27-686`).
+   - A **locked** file opens for staff only when this drive already has its password, from an earlier file the family sent in the app. If the page says the file is locked, the family sends it in the app, or asks the branch for a file without a password. ⛔ Never ask for the password.
 7. ⛔ **Do not type payments from paper.** Staff do not enter a paper statement by hand (`2026-12-27-678`, `-681` DL9).
 
 ### What to say

@@ -2,7 +2,8 @@
 #
 # ci-text-only.sh — is a list of changed files TEXT ONLY? Reads one path per line on stdin, prints `true` or `false`.
 #
-# `true` means only the three gates that READ a text file need to run: pii-scrape (`.decision-log.md`), friction-budget
+# `true` means only the three gates that READ a text file need to run: pii-scrape (`.decision-log.md`; it also runs the one unit test that reads
+# that log, the Panel's words for a family), friction-budget
 # (`friction-budget.md`) and dlt-typed-variables (`docs/launch-gate-inventory/*.md`). ci.yml's `changes` job and
 # scripts/land.sh both call this file, so there is one rule, not two.
 #

@@ -18,6 +18,7 @@ const mock = vi.hoisted(() => ({
   focus: vi.fn(),
   askAgain: vi.fn(),
   stored: new Map<string, string>(),
+  full: false,
   input: {} as Record<string, unknown>,
   files: new Map<string, Uint8Array>(),
 }))
@@ -30,7 +31,10 @@ vi.mock('expo-file-system', () => ({
     get size() { return mock.files.get(this.uri)?.length ?? 0 }
     bytes() { const b = mock.files.get(this.uri); return b ? Promise.resolve(b) : Promise.reject(new Error('gone')) }
     create() { mock.files.set(this.uri, new Uint8Array()) }
-    write(b: Uint8Array) { mock.files.set(this.uri, b) }
+    write(b: Uint8Array) {
+      if (mock.full) throw new Error('no space left on device')
+      mock.files.set(this.uri, b)
+    }
     delete() { mock.files.delete(this.uri) }
   },
 }))
@@ -81,6 +85,7 @@ beforeEach(() => {
   mock.stored.clear()
   mock.pick.mockResolvedValue({ canceled: false, assets: [FILE] })
   mock.files.clear()
+  mock.full = false
   mock.files.set(FILE.uri, new Uint8Array([1, 2, 3]))
   // React Native's FormData keeps `{ uri, name, type }` as it is; jsdom's would turn it into "[object Object]".
   vi.stubGlobal('FormData', class { parts: [string, unknown][] = []; append(name: string, value: unknown) { this.parts.push([name, value]) } })
@@ -101,8 +106,11 @@ describe.each(['en', 'hi'] as const)('the ratified words on screen (%s)', (local
     expect(box).toHaveTextContent(getCatalog(locale, 'common')!['call_helpline.label']!)
     expect(mock.announce).toHaveBeenCalledWith(w['upload.refused.title'])
     expect(mock.stored.get('nominee-console.resume.v1.P-1') ?? '').not.toContain('s.pdf') // that file is no use: nothing to come back to
+    // Straight to the file window; with nothing chosen, the words stay.
+    mock.pick.mockResolvedValue({ canceled: true })
     await press(screen.getByTestId('statement-refused-again'))
-    expect(screen.getByText(w['upload.choose_file']!)).toBeInTheDocument()
+    expect(mock.pick).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('statement-refused')).toHaveTextContent(w['upload.refused.body']!)
   })
 
   it('a locked file: its password, that we keep it, and that staff never ask for it — ⛔ no tick box', async () => {
@@ -113,7 +121,9 @@ describe.each(['en', 'hi'] as const)('the ratified words on screen (%s)', (local
     const box = screen.getByTestId('statement-password')
     for (const key of ['title', 'ask', 'kept', 'never']) expect(box).toHaveTextContent(w[`upload.password.${key}`]!)
     expect(screen.queryByText(w['upload.password.wrong']!)).toBeNull()
-    expect([mock.announce.mock.calls, mock.focus.mock.calls.length]).toEqual([[[w['upload.password.title']]], 1])
+    // ⛔ A screen reader is told that we keep it, before the person types: focus goes past those words.
+    const said = ['title', 'kept', 'never'].map((key) => w[`upload.password.${key}`]).join(' ')
+    expect([mock.announce.mock.calls, mock.focus.mock.calls.length]).toEqual([[[said]], 1])
   })
 })
 
@@ -128,6 +138,7 @@ describe('the password', () => {
     await send('RAME 1987')
     expect(screen.getByText(words()['upload.password.wrong']!)).toBeInTheDocument()
     expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.password.wrong'])
+    expect(screen.getByTestId('statement-password-input')).toHaveValue('') // what is typed next is not added to the masked text
     await send(' RAME1987 ')
     const file = { uri: FILE.uri, name: 's.pdf', type: 'application/pdf' }
     expect(fields(1)).toEqual([['password', 'RAME 1987'], ['file', file]])
@@ -219,6 +230,20 @@ describe('the password', () => {
     expect(screen.getByText(words()['upload.error.generic']!)).toBeInTheDocument()
   })
 
+  it('gone, and no room to write it back: back to choosing, and no half of a statement stays on the phone', async () => {
+    mock.upload.mockRejectedValue(refusal('password_needed'))
+    mount()
+    await chooseFile()
+    mock.files.clear()
+    mock.full = true
+    await send('RAME1987')
+    expect(mock.upload).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('statement-password')).toBeNull()
+    expect(screen.getByText(words()['upload.choose_file']!)).toBeInTheDocument()
+    expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.error.generic'])
+    expect(mock.files.size).toBe(0)
+  })
+
   it('a new choice never sends the bytes of the one before', async () => {
     mock.upload.mockRejectedValueOnce(new TypeError('Network request failed')).mockRejectedValueOnce(refusal('password_needed'))
     mount()
@@ -264,6 +289,26 @@ describe('the bank (DL1)', () => {
     expect(mock.upload.mock.calls[0]![1]).toBe('HDFC Bank')
     expect(mock.stored.get('nominee-console.resume.v1.P-1')).toContain('"bankName":"HDFC Bank"')
     expect(mock.askAgain).not.toHaveBeenCalled()
+  })
+
+  it('⛔ the banks change while a locked file waits: the question stands on the password screen, and the file can still be sent', async () => {
+    mock.upload
+      .mockRejectedValueOnce(refusal('password_needed'))
+      .mockRejectedValueOnce(new ApiError(400, 'reconciliation.bank_required', 'x'))
+      .mockResolvedValueOnce(parsed)
+    const { rerender } = mount('en', ['Uttar Bihar Gramin Bank'])
+    await chooseFile()
+    await send('RAME1987')
+    const banks = ['Uttar Bihar Gramin Bank', 'HDFC Bank']
+    rerender(createElement(LocaleProvider, { initialLocale: 'en' }, createElement(BankStatementUpload, { poolCanonicalIdentifier: 'P-1', banks, onBankListOld: mock.askAgain })))
+    expect(screen.getByTestId('statement-password')).toHaveTextContent(words()['upload.bank_prompt']!)
+    expect(screen.queryByText(words()['upload.error.generic']!)).toBeNull()
+    expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.bank_prompt'])
+    expect(screen.getByTestId('statement-password-send')).toBeDisabled()
+    await press(screen.getByText('HDFC Bank'))
+    await press(screen.getByTestId('statement-password-send'))
+    expect(mock.upload.mock.calls[2]![1]).toBe('HDFC Bank')
+    expect(screen.getByText(words()['upload.success.title']!)).toBeInTheDocument()
   })
 
   it.each(['bank_required', 'bank_not_on_claim'])('the server knows other banks than the phone (%s): the console is asked again, and the question can be answered', async (code) => {

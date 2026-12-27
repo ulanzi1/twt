@@ -21,13 +21,21 @@ export async function holdFile(uri: string, maxBytes: number): Promise<Uint8Arra
 export function fileToSend(uri: string, held: Uint8Array | null): { readonly uri: string; readonly restored: boolean } | null {
   try {
     if (new File(uri).exists) return { uri, restored: false }
-    if (held === null) return null
+  } catch {
+    return { uri, restored: false } // the phone would not say: try the one that was picked
+  }
+  if (held === null) return null
+  let written: string | null = null
+  try {
     const copy = new File(Paths.cache, 'statement-to-send')
+    written = copy.uri
     copy.create({ overwrite: true })
     copy.write(held)
     return { uri: copy.uri, restored: true }
   } catch {
-    return { uri, restored: false }
+    // Gone, and no room to write it back: ⛔ never the missing one, and ⛔ no half of a statement left on the phone.
+    if (written !== null) dropRestored(written)
+    return null
   }
 }
 

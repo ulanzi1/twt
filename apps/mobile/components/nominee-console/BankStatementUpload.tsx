@@ -98,16 +98,25 @@ export function BankStatementUpload({
   const [passwordShown, setPasswordShown] = useState(false)
   const passwordRef = useRef<TextInput>(null)
   const heldBytes = useRef<Uint8Array | null>(null) // the phone may delete its copy at any time after the choice
+  // The server knew other banks than we did: once the question can be asked, it is the answer, ⛔ "try again later".
+  const [bankRefused, setBankRefused] = useState(false)
+  const askingAgain = bankRefused && asksBank
+  const bankMissing = asksBank && bankName === undefined
 
-  // Said aloud when the screen changes under a screen reader, and the field is ready to type in.
+  // Said aloud when the screen changes under a screen reader, and the field is ready to type in. ⛔ With that we KEEP the password: focus goes
+  // past those words to the field, and a person who types has agreed to them (`2026-12-27-683`).
   useEffect(() => {
     if (stage === 'refused') announce(t('upload.refused.title', undefined, NS))
     if (stage === 'password') {
-      announce(notice ?? t('upload.password.title', undefined, NS))
+      announce(notice ?? ['title', 'kept', 'never'].map((key) => t(`upload.password.${key}`, undefined, NS)).join(' '))
       passwordRef.current?.focus()
     }
     // Once per arrival at the stage: `t` and `notice` are read, not waited for (`t` is a new closure on every render).
   }, [stage])
+
+  useEffect(() => {
+    if (askingAgain) announce(t('upload.bank_prompt', undefined, NS))
+  }, [askingAgain])
 
   /** Auto-save the paused draft (UX-DR50) — a restart resumes here rather than cold. */
   function persistDraft(nextStage: BankStatementUploadStage, file: PickedFile | null): void {
@@ -129,6 +138,7 @@ export function BankStatementUpload({
 
   async function upload(file: PickedFile, typed?: string): Promise<void> {
     setNotice(null)
+    setBankRefused(false)
     setStage('upload-in-progress')
     persistDraft('upload-in-progress', file)
     // ⭐ Before the first request, ⛔ after its answer: the phone may delete its copy while that one is on its way.
@@ -138,6 +148,7 @@ export function BankStatementUpload({
       // Gone, and not held: only choosing it again helps. ⛔ A password screen that can never send anything.
       forgetLockedFile()
       setNotice(t('upload.error.generic', undefined, NS))
+      announce(t('upload.error.generic', undefined, NS))
       setStage('default')
       return
     }
@@ -167,11 +178,15 @@ export function BankStatementUpload({
       }
       if (refusal === 'password-needed' || refusal === 'password-wrong') {
         setLockedFile(file)
+        setPassword('') // the masked text would stay, and what is typed next would be added to it
         setNotice(refusal === 'password-wrong' ? t('upload.password.wrong', undefined, NS) : null)
         setStage('password')
         return
       }
-      if (isBankListOld(err)) onBankListOld() // the question then stands on screen, with the banks as they are now
+      if (isBankListOld(err)) {
+        setBankRefused(true)
+        onBankListOld() // the question then stands on screen, on this stage too, with the banks as they are now
+      }
       if (typed === undefined) heldBytes.current = null // the next file is chosen anew
       // Dignified failure — retry, never a hard crash/countdown. A locked file and what was typed for it stay on screen.
       setNotice(t(uploadErrorNoticeKey(err), undefined, NS))
@@ -201,6 +216,28 @@ export function BankStatementUpload({
   }
 
   const busy = stage === 'upload-in-progress' || stage === 'parse-processing'
+
+  const bankQuestion = asksBank ? (
+    <>
+      <Text fontFamily="$body" fontSize="$3" color="$color" accessibilityRole="header">
+        {t('upload.bank_prompt', undefined, NS)}
+      </Text>
+      <XStack gap="$2" flexWrap="wrap">
+        {banks.map((name) => (
+          <WideButton
+            key={name}
+            label={name}
+            size="$3"
+            maxW="100%"
+            chromeless={bank !== name}
+            accessibilityLabel={name}
+            accessibilityState={{ selected: bank === name }}
+            onPress={() => setBank(name)}
+          />
+        ))}
+      </XStack>
+    </>
+  ) : null
 
   return (
     <YStack
@@ -251,32 +288,12 @@ export function BankStatementUpload({
       {/* The bank chooser + file picker (default state). */}
       {stage === 'default' ? (
         <YStack gap="$2">
-          {asksBank ? (
-            <>
-              <Text fontFamily="$body" fontSize="$3" color="$color" accessibilityRole="header">
-                {t('upload.bank_prompt', undefined, NS)}
-              </Text>
-              <XStack gap="$2" flexWrap="wrap">
-                {banks.map((name) => (
-                  <WideButton
-                    key={name}
-                    label={name}
-                    size="$3"
-                    maxW="100%"
-                    chromeless={bank !== name}
-                    accessibilityLabel={name}
-                    accessibilityState={{ selected: bank === name }}
-                    onPress={() => setBank(name)}
-                  />
-                ))}
-              </XStack>
-            </>
-          ) : null}
+          {bankQuestion}
           <Button
             size="$4"
-            disabled={asksBank && bankName === undefined}
+            disabled={bankMissing}
             accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
-            accessibilityState={{ disabled: asksBank && bankName === undefined }}
+            accessibilityState={{ disabled: bankMissing }}
             onPress={() => void pickAndUpload()}
           >
             {t('upload.choose_file', undefined, NS)}
@@ -301,9 +318,11 @@ export function BankStatementUpload({
             size="$4"
             testID="statement-refused-again"
             accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
+            // ⭐ Straight to the file window, and the words stay if nothing is chosen. Only an unanswered bank question goes first.
             onPress={() => {
               setNotice(null)
-              setStage('default')
+              if (bankMissing) setStage('default')
+              else void pickAndUpload()
             }}
           />
           <CallHelplineCTA />
@@ -325,8 +344,9 @@ export function BankStatementUpload({
           <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress">
             {t('upload.password.never', undefined, NS)}
           </Paragraph>
+          {bankQuestion}
           {/* Above the field: the keyboard hides what stands below it. */}
-          {notice ? (
+          {notice && !askingAgain ? (
             <Paragraph fontFamily="$body" fontSize="$3" color="$color" fontWeight="600" accessibilityRole="text" testID="statement-password-notice">
               {notice}
             </Paragraph>
@@ -340,7 +360,7 @@ export function BankStatementUpload({
               value={password}
               onChangeText={setPassword}
               returnKeyType="done"
-              onSubmitEditing={() => password !== '' && void upload(lockedFile, password)} // the keyboard covers the button below
+              onSubmitEditing={() => password !== '' && !bankMissing && void upload(lockedFile, password)} // the keyboard covers the button below
               accessibilityLabel={t('upload.password.ask', undefined, NS)}
               secureTextEntry={!passwordShown}
               maxLength={BANK_STATEMENT_PASSWORD_MAX_CHARS}
@@ -364,9 +384,9 @@ export function BankStatementUpload({
             label={t('upload.password.continue', undefined, NS)}
             size="$4"
             testID="statement-password-send"
-            disabled={password === ''}
+            disabled={password === '' || bankMissing}
             accessibilityLabel={t('upload.password.continue', undefined, NS)}
-            accessibilityState={{ disabled: password === '' }}
+            accessibilityState={{ disabled: password === '' || bankMissing }}
             onPress={() => void upload(lockedFile, password)}
           />
           <WideButton
@@ -472,7 +492,7 @@ export function BankStatementUpload({
         </YStack>
       ) : null}
 
-      {notice && stage !== 'password' ? (
+      {notice && stage !== 'password' && !askingAgain ? (
         <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress" accessibilityRole="text">
           {notice}
         </Paragraph>

@@ -25,7 +25,7 @@ A contribution recorded by the member (yellow pill per Story 9.5) has not flippe
 
 1. **Read the member's self-attestation.** Per Story 8.4, members self-attest the UTR + amount at contribution time. The yellow pill indicates self-attestation present; green flip is gated on bank-statement match (Story 9.5: `contribution.confirmed` as canonical financial truth).
 
-2. **Open the bank statement intake.** Per architecture §3.6 and Story 9.2, statements arrive via the parser allowlist (5 banks at v1; PDF + OCR is Phase 2 per architecture §3.6). Confirm the statement covering the contribution date is present.
+2. **Open the bank statement intake.** Per architecture §3.6 and Story 9.2, a statement from any bank arrives as Excel, CSV, text or a PDF with readable text (Story 7.19); one the reader cannot prove waits to be read by hand. Confirm the statement covering the contribution date is present.
 
 3. **Locate the UTR in the statement.** Match by UTR string exact match (matcher's primary key per Story 9.4). If found:
    - Verify amount matches (idempotent + replayable per Story 9.4).

@@ -311,6 +311,27 @@ describe('the bank (DL1)', () => {
     expect(screen.getByText(words()['upload.success.title']!)).toBeInTheDocument()
   })
 
+  it('⛔ the server refuses the chosen bank and the list comes back the same: the question is asked again, and nothing says “try later”', async () => {
+    mock.upload.mockRejectedValue(new ApiError(400, 'reconciliation.bank_not_on_claim', 'x'))
+    mount('en', ['Uttar Bihar Gramin Bank', 'HDFC Bank'])
+    await press(screen.getByText('HDFC Bank'))
+    await chooseFile()
+    expect(screen.getByText(words()['upload.bank_prompt']!)).toBeInTheDocument()
+    expect(screen.getByText(words()['upload.choose_file']!)).toBeDisabled()
+    expect(screen.queryByText(words()['upload.error.generic']!)).toBeNull()
+    expect(mock.announce).toHaveBeenLastCalledWith(words()['upload.bank_prompt'])
+  })
+
+  it('two banks, after a refused file: the question stands again before the next one is chosen', async () => {
+    mock.upload.mockRejectedValue(refusal('not_a_statement_file'))
+    mount('en', ['Uttar Bihar Gramin Bank', 'HDFC Bank'])
+    await press(screen.getByText('HDFC Bank'))
+    await chooseFile()
+    await press(screen.getByTestId('statement-refused-again'))
+    expect(screen.getByText(words()['upload.bank_prompt']!)).toBeInTheDocument()
+    expect(mock.pick).toHaveBeenCalledTimes(1)
+  })
+
   it.each(['bank_required', 'bank_not_on_claim'])('the server knows other banks than the phone (%s): the console is asked again, and the question can be answered', async (code) => {
     mock.upload.mockRejectedValueOnce(new ApiError(400, `reconciliation.${code}`, 'x')).mockResolvedValueOnce(parsed)
     const { rerender } = mount('en', [])

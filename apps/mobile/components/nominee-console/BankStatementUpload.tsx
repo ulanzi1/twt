@@ -108,7 +108,8 @@ export function BankStatementUpload({
   useEffect(() => {
     if (stage === 'refused') announce(t('upload.refused.title', undefined, NS))
     if (stage === 'password') {
-      announce(notice ?? ['title', 'kept', 'never'].map((key) => t(`upload.password.${key}`, undefined, NS)).join(' '))
+      // ⛔ After a bank refusal the question is what is said (below), ⛔ "try again later".
+      if (!bankRefused) announce(notice ?? ['title', 'kept', 'never'].map((key) => t(`upload.password.${key}`, undefined, NS)).join(' '))
       passwordRef.current?.focus()
     }
     // Once per arrival at the stage: `t` and `notice` are read, not waited for (`t` is a new closure on every render).
@@ -185,6 +186,7 @@ export function BankStatementUpload({
       }
       if (isBankListOld(err)) {
         setBankRefused(true)
+        setBank(null) // the server would not take it: it is asked again, even when the list comes back the same
         onBankListOld() // the question then stands on screen, on this stage too, with the banks as they are now
       }
       if (typed === undefined) heldBytes.current = null // the next file is chosen anew
@@ -198,6 +200,7 @@ export function BankStatementUpload({
 
   async function pickAndUpload(): Promise<void> {
     let res: DocumentPicker.DocumentPickerResult
+    setBankRefused(false) // whatever this says next is new
     try {
       res = await DocumentPicker.getDocumentAsync({
         type: STATEMENT_PICKER_TYPES,
@@ -318,10 +321,10 @@ export function BankStatementUpload({
             size="$4"
             testID="statement-refused-again"
             accessibilityLabel={t('upload.choose_file_a11y', undefined, NS)}
-            // ⭐ Straight to the file window, and the words stay if nothing is chosen. Only an unanswered bank question goes first.
+            // ⭐ Straight to the file window, and the words stay if nothing is chosen. With two banks the question goes first: this file may be the other's.
             onPress={() => {
               setNotice(null)
-              if (bankMissing) setStage('default')
+              if (asksBank) setStage('default')
               else void pickAndUpload()
             }}
           />
@@ -346,7 +349,7 @@ export function BankStatementUpload({
           </Paragraph>
           {bankQuestion}
           {/* Above the field: the keyboard hides what stands below it. */}
-          {notice && !askingAgain ? (
+          {notice && !(askingAgain && bankMissing) ? (
             <Paragraph fontFamily="$body" fontSize="$3" color="$color" fontWeight="600" accessibilityRole="text" testID="statement-password-notice">
               {notice}
             </Paragraph>
@@ -492,7 +495,7 @@ export function BankStatementUpload({
         </YStack>
       ) : null}
 
-      {notice && stage !== 'password' && !askingAgain ? (
+      {notice && stage !== 'password' && !(askingAgain && bankMissing) ? (
         <Paragraph fontFamily="$body" fontSize="$3" color="$colorPress" accessibilityRole="text">
           {notice}
         </Paragraph>

@@ -159,7 +159,9 @@ function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): Re
       {showBanks ? (
         <p data-testid="recon-family-banks">
           {banks.length === 0 ? t.noAccounts : t.accounts(banks.length, names)}{' '}
-          {read.length === 0 ? t.noBanksRead : t.banksRead(read.map((code) => bankStatementsEn.bankNames[code] ?? code).join(', '))}
+          {read.length === 0
+            ? t.noBanksRead
+            : t.banksRead(read.map((code) => (code === 'unknown' ? bankStatementsEn.bankNotRecorded : (bankStatementsEn.bankNames[code] ?? code))).join(', '))}
           {same ? ` ${t.sameBank}` : ''}
         </p>
       ) : null}

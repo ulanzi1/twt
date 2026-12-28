@@ -16,7 +16,8 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   lost or saved twice. Freeing the key blindly would be wrong: it may be another request's. Older than the story. ⭐ Trigger: a claim token in the keyed store (see the 11b.24 item).
 - **11b.18-CR-W5 — a Story 7.17 test fails on a busy CI machine.** `packages/bank-parsers/tests/work.test.ts`, "the right list, in the opposite order": the check of 5,000 lines has two
   seconds by the clock (`OPEN_FILE_LIMITS.proofMs`), and the first, cold run went over. `main`'s run `52300276135` failed on it twice, on the commit whose PR run passed. Nothing of
-  11b.18 is in that package. ⚠ Not only a test: a real list checked on a busy server would be answered `limits` too. ⭐ Trigger: the next red run, or row `7-26`.
+  11b.18 is in that package. PR #434's first run (`52319952732`) then failed on another test of the package that measures time. The package has its own CI job since (BigDev: *"ok"*); **the tests and
+  the limit are unchanged, so this stays open.** ⚠ Not only a test: a real list checked on a busy server would be answered `limits` too. ⭐ Trigger: the next red run, or row `7-26`.
 - **11b.18-CR-W6 — two API machines whose clocks disagree can make the reveal page call the person's own newest save "replaced".** `apps/admin/src/api/hooks.ts`,
   `useSetDriveTargetVisibility`: a held record with a later `updatedAt` is kept, also when it was on the page before the save was sent. It needs a clock difference larger than the time between
   the two decisions AND a read that fails or is slow; the next good read puts it right, and the saved decision is not touched. Found by the final review; recorded, so that the code that lands is

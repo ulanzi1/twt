@@ -111,6 +111,20 @@ wording (fill the brackets): *"YYYY-MM-DD (g) EVIDENCE: production log sink Clou
 -public / -other, asia-south1, 30 days each, read back with `gcloud logging buckets describe`); apps/api line by request id
 `[id]`; apps/jobs line for queue `[name]` — recorded by BigDev."* Then (g) is MET only together with Story 14.7a landed.
 
+### Error lines that need a person: "the outcome … is unknown"
+
+The database broke while a change was being saved, and it could not say within four seconds whether the change was saved. Nothing repairs the audit log afterwards (accepted, `2026-12-28-706`
+item 3), so a person looks. Search for `jsonPayload.msg:"is unknown"` at severity ERROR.
+
+| The line begins with | What to do |
+|---|---|
+| `[settled-commit] the outcome of the COMMIT is unknown` | It carries an `auditId` and a `code`. Read that Pariwar's row: `pariwar_drive_target_visibility`, `pariwar_directory_publication`, or the newest version in `pariwar_nominee_bank_masking_schedule`. If a row carries this `audit_id`, the change was saved. If none does, it was **either not saved, or saved and then replaced**: a later audit line for the same setting with its own row tells which. |
+| `[pool-fixed-amount] the outcome of the COMMIT is unknown` | It carries a `pariwarId`. Look at the newest version in `pool_fixed_amount_schedule`. If it is there, it has no audit event and no notification went out. |
+| `the outcome of an audit line is unknown` | It carries an `auditId` and an `action`. The change itself was **not** tried. If `audit_log_entries` holds that id, the line stands for a change that was never made. |
+
+Write down what was found, with the audit id. ⛔ Never add, change or delete an audit row by hand: the chain breaks. Tell the person who made the change to look at the page and, if it is not saved, to
+save again.
+
 ## 5. Contact escalation list
 
 - The operator (BigDev) — owns the apply and the evidence line.
@@ -123,3 +137,4 @@ wording (fill the brackets): *"YYYY-MM-DD (g) EVIDENCE: production log sink Clou
 | 2026-12-18 | Created by Story 14.7a (authored, not executed). |
 | 2026-12-18 | Story 14.7a code review, round 2 — the order: REDEPLOY first (step 3), THEN the agent (step 4), so a first install has no container history to re-ingest. |
 | 2026-12-18 | Story 14.7a code review, round 1, chunk 4 — Decision `-611` (what the sink stores) and the review's runbook patches: the real health route (`/api/v1/_meta/health`); access scopes, the metrics-pipeline role and a minimum agent version; "wait until every sink is live" before the agent; re-check after a VM change; the time check; checks 5–7 marked recommended (not part of the `-608` evidence line); the 7-day bucket-delete trap in the rollback; plain words in place of the record register's glyphs. |
+| 2026-12-28 | `2026-12-28-706` item 3: what to check when an error line says that an outcome is unknown. |

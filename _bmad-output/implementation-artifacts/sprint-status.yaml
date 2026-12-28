@@ -1,3 +1,4 @@
+# last_updated: 2026-12-28y (STORY 11b.18 - what it left open (`2026-12-28-706`): 11b.18-CR-W3, W6 and W7 closed on story/11b-18-open-items; W2 and W4 accepted; W5 is the new row 7-27, backlog. 11b-18 stays done.)
 # last_updated: 2026-12-28x (STORY 11b.18 - DONE. PR #434 LANDED on main by fast-forward, 33bdfa9fc..f8fd8dda8, after an independent review of the final code: PR run 52324655202 53/53 on attempt 2 (attempt 1: a test that met its random code in a timestamp, and a hung checkout), main's run 52329998359 53/53 on attempt 1. The first part landed as PR #433. Row review -> done; AI-11b-10 done. @twt/bank-parsers has its own CI shard; 11b.18-CR-W2 to W7 stay open in deferred-work.md. Letters u, v and w are taken by 7.20's branch.)
 # last_updated: 2026-12-28t (STORY 11b.18 - PR #433 LANDED, 121023b2f..33bdfa9fc; its last fixes had no independent review before that. The review then found 15 items; fixed on story/11b-18-review-fixes (`2026-12-28-705`). Row STAYS review until the final code is reviewed and landed; AI-11b-10 stays open. main's own run is red, twice, on a 7.17 timing test this story does not touch (11b.18-CR-W5).)
 # last_updated: 2026-12-28s (STORY 11b.18 - code review findings FIXED via bmad-dev-story: in-progress -> review, story v1.5. All seven (two high, five medium). One key is now one write, also after the claim expires or the answer to the commit is lost; the page keeps a draft, says when an earlier save is still open, and says 'of record' only of what it has read. Five new sentences wait for BigDev; no screen reader was used. Two new items in deferred-work.md (11b.18-CR-W1, W2). Not landed; rebase before the PR; AI-11b-10 stays open until it lands.)
@@ -23747,6 +23748,9 @@ development_status:
   # 2026-12-27: minted by `2026-12-27-691` (from `-690`). A program on an office computer makes the list (date, payment number, amount) from a bank's file the system cannot read;
   # nothing leaves the computer. 7-17 checks the list. Required before the first real drive (Row 81 (l)).
   7-26-a-program-that-lists-a-statements-payments: backlog
+  # 2026-12-28: minted by `2026-12-28-706` (from `11b.18-CR-W5`). The check of a list has two seconds on the server's own thread; on a busy server a long list runs out of them, and a
+  # second person must compare every line by hand, for a wrong reason. Wanted before the lists of a real drive are checked.
+  7-27-the-check-of-a-long-list-does-not-run-out-of-time: backlog
   epic-7-retrospective: done
 
   # ==========================================================================

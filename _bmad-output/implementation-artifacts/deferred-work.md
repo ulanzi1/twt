@@ -12,26 +12,34 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **11b.18-CR-W3 — a lost answer to the audit line's OWN commit leaves a "changed" line for a change that was never tried.** `packages/domain/src/audit/compensating.ts`: the line is written
   before `mutate`, outside the `try`. If its COMMIT lands and the answer is lost, `mutate` does not run and no `_rolled_back` line follows. Reproduced in the review of the landed fixes. Older
   than the story; every `withCompensatingAudit` caller has it. Fix: ask Postgres there too, as `settled-commit.ts` does. ⭐ Trigger: the next change to that file.
+  - *Dated 2026-12-28 (`2026-12-28-706`):* **CLOSED.** The audit writer asks Postgres what became of its own line (`packages/domain/src/settled-status.ts`), in one place for all its callers. Proved with a connection that is really cut.
+    When Postgres cannot be asked, the change is not tried, as before, and an error line says so.
 - **11b.18-CR-W4 — a lost answer to the key claim's own commit blocks that key for up to five minutes.** The person gets a 500 and then "still being saved", although nothing is. Nothing is
   lost or saved twice. Freeing the key blindly would be wrong: it may be another request's. Older than the story. ⭐ Trigger: a claim token in the keyed store (see the 11b.24 item).
+  - *Dated 2026-12-28 (`2026-12-28-706`):* **ACCEPTED as it is** (BigDev): nothing is lost or saved twice, and it ends by itself.
 - **11b.18-CR-W5 — a Story 7.17 test fails on a busy CI machine.** `packages/bank-parsers/tests/work.test.ts`, "the right list, in the opposite order": the check of 5,000 lines has two
   seconds by the clock (`OPEN_FILE_LIMITS.proofMs`), and the first, cold run went over. `main`'s run `52300276135` failed on it twice, on the commit whose PR run passed. Nothing of
   11b.18 is in that package. PR #434's first run (`52319952732`) then failed on another test of the package that measures time. The package has its own CI job since (BigDev: *"ok"*); **the tests and
   the limit are unchanged, so this stays open.** ⚠ Not only a test: a real list checked on a busy server would be answered `limits` too. ⭐ Trigger: the next red run, or row `7-26`.
+  - *Dated 2026-12-28 (`2026-12-28-706`):* **HOMED in row `7-27`.** Correction: such a list is not refused. It is saved, and a second person must compare every line by hand, for a wrong reason.
 - **11b.18-CR-W6 — two API machines whose clocks disagree can make the reveal page call the person's own newest save "replaced".** `apps/admin/src/api/hooks.ts`,
   `useSetDriveTargetVisibility`: a held record with a later `updatedAt` is kept, also when it was on the page before the save was sent. It needs a clock difference larger than the time between
   the two decisions AND a read that fails or is slow; the next good read puts it right, and the saved decision is not touched. Found by the final review; recorded, so that the code that lands is
   the code that was reviewed. Fix: keep the held record only if it was read after the save was sent. ⭐ Trigger: a second API machine, or the next change to that hook.
+  - *Dated 2026-12-28 (`2026-12-28-706`):* **CLOSED.** A record that was on the page when the save was first sent is older than the save, whatever time it carries.
 - **11b.18-CR-W7 — a test that looks for a worker's six-digit code can meet it by chance.** `apps/api/tests/integration/field-worker/approval.spec.ts`: the sweep over rows and log lines includes ids,
   hashes and clock times. PR #434's run failed on code `170338`, which stood inside the log time `1798471703380`; nothing had leaked. `identity-checks.spec.ts` ("the queue over HTTP") has the
   same fault with `1234` and a random member id. Fix: take ids, hashes and times out of the text before the search. ⭐ Trigger: the next change to either file, or the next red run.
+  - *Dated 2026-12-28 (`2026-12-28-706`):* **CLOSED.** Four leak tests take ids, hashes, clock times and durations out before they search (`apps/api/tests/integration/_without-chance-digits.ts`); a test shows that real leaks are still found.
 - **The comment on the `bank-parsers` shard in `.github/workflows/ci.yml` says "3 runs in a row".** It was three attempts over two runs (`main`'s, twice, and PR #434's first). ⭐ Trigger: the
   next code change to that file; not worth a full CI run of its own.
+  - *Dated 2026-12-28 (`2026-12-28-706`):* **CLOSED.**
 - **Found in the second review round and FIXED: a connection that broke during a query ended the whole API process.** `createDb` listened for errors on idle clients only. Older than this
   story, and it applied to every query, not only to a COMMIT. `packages/domain/src/db.ts`; proved with a relay that cuts the real connection (`settings/lost-commit-answer.spec.ts`).
 - **11b.18-CR-W2 — when nobody can say whether one of these four settings was saved, its audit line stays as written.** The answer to the COMMIT is lost AND Postgres does not answer for a few seconds (at most four). The
   API then says 503, writes no `_rolled_back` line, and logs the audit id. If the change was in fact undone, the log holds a line for a change that was never made; the settings row
   does not carry its id, which is how to tell. For the contribution amount it is the other way round: no event is written, and the change may stand. No job repairs either. ⭐ Trigger: the first such log line.
+  - *Dated 2026-12-28 (`2026-12-28-706`):* **ACCEPTED as it is** (BigDev). `docs/runbooks/observability-log-sink.md` says what to check when the error line appears.
 
 ## Deferred from: development of Story 7.19 (2026-12-27)
 

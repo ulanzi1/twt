@@ -1,5 +1,7 @@
 # Trustee Panel — after "This wasn't me": the officer sees the person's name. Also their mobile number, and for how long? (two short confirms)
 
+> **Status: RULED — relayed by BigDev 2026-12-29, Decision `2026-12-29-710` (Trustee-ratified, DR + KB): Q1 A, Q2 A.** Earlier status lines follow, unedited.
+>
 > **Status: SENT 2026-12-29** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `d8b2f3a7d` (E4 re-run after the send, all as
 > stated). ⛔ Ruled yet; frozen from here. This status line was added AFTER the send — it was never shown to the Panel.
 >
@@ -11,10 +13,9 @@ recorded.
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-29, Decision `2026-12-29-710` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
-> ⭐ Everything below is then kept **unedited** as the question **as it was put**.
+> *"by DR and KB / Q1 A, Q2 A"*. ⭐ Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

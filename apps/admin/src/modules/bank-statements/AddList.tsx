@@ -87,11 +87,13 @@ function Findings({ finding, sent }: { finding: Exclude<Finding, { outcome: 'sto
 
 export interface AddListProps extends SectionProps {
   readonly days: DriveDays;
-  /** It was saved. The page says so, for this part goes away with the reload. */
-  readonly onDone: (text: string) => void;
+  /** Saved, or refused, or the answer lost: the PAGE says so, for this part may go away with the reload that follows any answer. */
+  readonly onOutcome: (kind: 'done' | 'refused', text: string) => void;
+  /** Something is being sent: what the page said about the last send is over. */
+  readonly onSending: () => void;
 }
 
-export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, onDone }: AddListProps): ReactElement {
+export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, onOutcome, onSending }: AddListProps): ReactElement {
   const act = useSendStatementList(pariwarId, statementId);
   const navigate = useNavigate();
   const write = useWrite(onBusyChange);
@@ -100,7 +102,10 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
   const [none, setNone] = useState(false);
   const [entersDays, setEntersDays] = useState(false);
   const [covers, setCovers] = useState({ from: '', to: '' });
-  const [prompt, setPrompt] = useState<string | null>(null);
+  /** ⭐ A new object each time, so that the same words asked twice are focused, and read out, twice. */
+  const [prompted, setPrompted] = useState<{ readonly text: string } | null>(null);
+  const prompt = prompted?.text ?? null;
+  const setPrompt = (words: string | null): void => setPrompted(words === null ? null : { text: words });
   const [answer, setAnswer] = useState<{ readonly finding: Finding; readonly sent: readonly ReadLine[] } | null>(null);
   const answerRef = useRef<HTMLParagraphElement>(null);
   const promptRef = useRef<HTMLParagraphElement>(null);
@@ -113,13 +118,14 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
   const { lines, problems } = list;
   const isEmpty = text.trim() === '';
   const total = useMemo(() => lines.reduce((sum, l) => sum + l.amountPaise, 0), [lines]);
+  const numbered = useMemo(() => lines.filter((l) => l.paymentNumber !== null).length, [lines]);
   const dates = useMemo(() => lines.map((l) => l.date).sort(), [lines]);
   useEffect(() => {
     if (answer !== null) answerRef.current?.focus();
   }, [answer]);
   useEffect(() => {
-    if (prompt !== null) promptRef.current?.focus();
-  }, [prompt]);
+    if (prompted !== null) promptRef.current?.focus();
+  }, [prompted]);
 
   /** Anything that changes what would be sent takes the last answer away. */
   const edited = (): void => {
@@ -130,9 +136,13 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
     if (file === undefined) return;
     edited();
     setFileNote(null);
+    setNone(false); // it was said about other content
     const content = await textOfFile(file).catch(() => null);
-    if (content === 'excel') return setFileNote(t.excel);
-    if (content === null) return setFileNote(t.unreadableFile);
+    // ⛔ A file that is refused takes the list before it away: that one must not go out as if it were this one.
+    if (content === 'excel' || content === null) {
+      setText('');
+      return setFileNote(content === 'excel' ? t.excel : t.unreadableFile);
+    }
     setText(content.text);
   };
 
@@ -143,13 +153,14 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
     const content = JSON.stringify(body);
     if (lastSent.current?.content !== content) lastSent.current = { content, id: crypto.randomUUID() };
     write.setSending(true);
+    onSending();
     act.mutate(
       { transcription_id: lastSent.current.id, ...body },
       {
         onSuccess: (res) => {
           write.setSending(false);
-          if (res.outcome === 'accepted') onDone(res.line_count === 0 ? t.acceptedNone : fill(t.accepted, { count: String(res.line_count) }));
-          else if (res.outcome === 'waiting') onDone(`${t.waiting} ${bankStatementsEn.handReading.waits[res.waits_for]}`);
+          if (res.outcome === 'accepted') onOutcome('done', res.line_count === 0 ? t.acceptedNone : fill(res.line_count === 1 ? t.acceptedOne : t.accepted, { count: String(res.line_count) }));
+          else if (res.outcome === 'waiting') onOutcome('done', `${t.waiting} ${bankStatementsEn.handReading.waits[res.waits_for]}`);
           else {
             if (res.outcome === 'stops_early') askedShort.current = list;
             setAnswer({ finding: res, sent });
@@ -167,7 +178,7 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
             setPrompt(t.daysNeeded);
             return;
           }
-          setPrompt(listOutcome(err).text);
+          onOutcome('refused', listOutcome(err).text);
         },
       },
     );
@@ -214,6 +225,7 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
             onChange={(e) => {
               edited();
               setFileNote(null);
+              setNone(false); // it was said about other content
               setText(e.target.value);
             }}
             data-testid="hand-list-text"
@@ -247,6 +259,12 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
         {lines.length > 0 ? (
           <p role="status" className="text-sm font-medium" data-testid="hand-list-preview">
             {fill(lines.length === 1 ? t.previewOne : t.preview, { count: String(lines.length), total: rupees(total), first: dayOnly(dates[0]!), last: dayOnly(dates[dates.length - 1]!) })}
+          </p>
+        ) : null}
+        {lines.length > 0 ? (
+          // ⛔ A column of numbers under a heading we do not know would be dropped: the person sees how many came through.
+          <p role="status" className="text-sm font-medium" data-testid="hand-list-numbers">
+            {fill(numbered === 1 ? t.numbersOne : t.numbers, { count: String(numbered) })}
           </p>
         ) : null}
         {lines.length === 0 && problems.length === 0 ? (

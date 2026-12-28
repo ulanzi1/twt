@@ -4,7 +4,7 @@
 //   · ⛔ The answer is kept in this component and nowhere else. Leaving the page, or the end of the link, takes the password with it.
 
 import { useNavigate } from '@tanstack/react-router';
-import type { OpenStatementResponse } from '@twt/contracts';
+import { STATEMENT_FILE_LINK_SECONDS, type OpenStatementResponse } from '@twt/contracts';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { ApiError } from '../../api/client.js';
@@ -35,14 +35,20 @@ export function OpenFile({ pariwarId, statementId, disabled, onBusyChange }: Sec
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
   const linkRef = useRef<HTMLAnchorElement>(null);
 
-  // The link's own time, by the server's clock: with it the password goes too.
+  const endedRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (ended) endedRef.current?.focus(); // the link had the focus, and it is gone
+  }, [ended]);
+
+  // The link's own length, counted from the answer: with it the password goes too. ⛔ Never `expires_at` against this PC's clock: a PC five
+  // minutes fast would end every link at once, and a slow one would keep the password on the screen.
   useEffect(() => {
     if (opened === null) return undefined;
     linkRef.current?.focus();
     const timer = setTimeout(() => {
       setOpened(null);
       setEnded(true);
-    }, Math.max(0, Date.parse(opened.expires_at) - Date.now()));
+    }, STATEMENT_FILE_LINK_SECONDS * 1000);
     return () => clearTimeout(timer);
   }, [opened]);
 
@@ -70,7 +76,8 @@ export function OpenFile({ pariwarId, statementId, disabled, onBusyChange }: Sec
     });
   };
   const copy = (password: string): void => {
-    navigator.clipboard.writeText(password).then(
+    // ⛔ A browser without a clipboard throws before there is anything to wait for.
+    void (async () => navigator.clipboard.writeText(password))().then(
       () => setCopied('yes'),
       () => setCopied('no'),
     );
@@ -104,7 +111,7 @@ export function OpenFile({ pariwarId, statementId, disabled, onBusyChange }: Sec
         </p>
       ) : null}
       {ended ? (
-        <p role="status" className="text-sm" data-testid="hand-file-ended">
+        <p ref={endedRef} tabIndex={-1} role="status" className="text-sm" data-testid="hand-file-ended">
           {t.ended}
         </p>
       ) : null}

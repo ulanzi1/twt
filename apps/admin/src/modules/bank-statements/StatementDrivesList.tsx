@@ -282,7 +282,7 @@ function detailOf(s: DriveStatement): string | null {
   if (s.closed_by_staff !== null) {
     return fill(t.closedBy, { reason: t.handReading.close.reasons[s.closed_by_staff.reason_code], date: fmt(s.closed_by_staff.at), who: s.closed_by_staff.by ?? t.someone });
   }
-  if (s.from_list !== null) return fill(t.fromList, { count: String(s.rows_read), from: dayOnly(s.from_list.from), to: dayOnly(s.from_list.to) });
+  if (s.from_list !== null) return fill(s.rows_read === 1 ? t.fromListOne : t.fromList, { count: String(s.rows_read), from: dayOnly(s.from_list.from), to: dayOnly(s.from_list.to) });
   if (s.set_aside !== null) {
     return fill(t.setAsideBy, { reason: t.setAside.reasons[s.set_aside.reason_code], date: fmt(s.set_aside.at), who: s.set_aside.by ?? t.someone });
   }

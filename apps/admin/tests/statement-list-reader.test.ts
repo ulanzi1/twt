@@ -87,3 +87,48 @@ describe('LOCKSTEP with the server', () => {
     expect([dayOf('01/12/2026'), dayOf('1-2-2026'), dayOf('2026-02-28'), dayOf('2026-02-29'), dayOf('29/02/2028')]).toEqual(['2026-12-01', '2026-02-01', '2026-02-28', null, '2028-02-29']);
   });
 });
+
+describe('⛔ nothing is taken in wrongly without a word (code review of 7.17)', () => {
+  const one = (text: string) => plain(text);
+  it.each(['payment_number', 'Number', 'UTR_No', 'UTRNumber', 'Transaction ID', 'UPI Transaction ID', 'Txn-Id', 'Ref No.', 'RRN'])('the number column headed %s', (heading) => {
+    expect(one(`date,amount,${heading}\n02/12/2026,500,${A}`).lines).toEqual([[2, '2026-12-02', 50_000, A]]);
+  });
+
+  it('the amount is the deposit’s column, not a date, a balance, a slip or a withdrawal', () => {
+    for (const [headings, row] of [
+      ['Deposit Date,Amount,UTR', `02/12/2026,500,${A}`],
+      ['Date,Balance after credit,Amount,UTR', `02/12/2026,9000,500,${A}`],
+      ['Date,Deposit Slip,Amount,UTR', `02/12/2026,77,500,${A}`],
+      ['Date,Withdrawal Amount,Deposit Amount,UTR', `02/12/2026,,500,${A}`],
+      ['Txn Date,Debit,Credit,UTR', `02/12/2026,,500,${A}`],
+      // Two headings say "amount": the first is no deposit.
+      ['Date,Balance Amount,Amount,UTR', `02/12/2026,9000,500,${A}`],
+      ['Date,Withdrawal Amount,Amount Received,UTR', `02/12/2026,,500,${A}`],
+      ['Date,Debit Amt,Amt,UTR', `02/12/2026,,500,${A}`],
+    ]) expect([headings, one(`${headings}\n${row}`).lines]).toEqual([headings, [[2, '2026-12-02', 50_000, A]]]);
+  });
+
+  it('money that went out is never a deposit, and a comma for a point is not read', () => {
+    for (const amount of ['500 Dr', '₹-500', '"Rs. -500"', '500-', '(500)', '"500,00"']) expect([amount, one(`date,amount,utr\n02/12/2026,${amount},${A}`)]).toEqual([amount, { lines: [], outside: 0, problems: ['2:amount'] }]);
+    expect(one(`date,amount,dr/cr,utr\n02/12/2026,500,DR,${A}\n03/12/2026,500,CR,${B}`)).toEqual({ lines: [[3, '2026-12-03', 50_000, B]], outside: 0, problems: ['2:amount'] });
+    expect(one(`date,amount,utr\n02/12/2026,"1,50,000 Cr",${A}`).lines).toEqual([[2, '2026-12-02', 15_000_000, A]]);
+  });
+
+  it('an unquoted thousands comma, a quote never closed or closed too late, and a lone carriage return', () => {
+    expect(one('date,amount\n02/12/2026,1,500')).toEqual({ lines: [], outside: 0, problems: ['2:extra'] });
+    expect(one(`date,amount,utr,name\n02/12/2026,1,500,${A},RAM`).problems).toEqual(['2:extra']);
+    expect(one(`date,amount,utr,\n02/12/2026,500,${A},`).problems).toEqual([]); // trailing commas are no extra value
+    const open = `date,amount,utr,note\n02/12/2026,500,${A},"open\n03/12/2026,500,${B},x`;
+    expect(one(open)).toEqual({ lines: [], outside: 0, problems: ['2:quote'] });
+    expect(one(`${open}"`)).toEqual({ lines: [], outside: 0, problems: ['2:quote'] });
+    expect(one(`date,amount,utr,note\n02/12/2026,500,${A},"two\nlines of a note"`).lines).toHaveLength(1);
+    expect(one(`02/12/2026,500,${A}\r03/12/2026,500,${B}\r`).lines).toHaveLength(2);
+  });
+
+  it('without headings a number further on than the third value is said, never dropped; other extra values are fine', () => {
+    expect(one(`02/12/2026\t500\t\t${A}`)).toEqual({ lines: [], outside: 0, problems: ['1:number_column'] });
+    expect(one(`02/12/2026,500,${A},RAMESH,9000.00`).lines).toEqual([[1, '2026-12-02', 50_000, A]]);
+    expect(one('02/12/2026,500,,CASH COUNTER').lines).toEqual([[1, '2026-12-02', 50_000, null]]);
+  });
+});
+

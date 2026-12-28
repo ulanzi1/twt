@@ -17963,3 +17963,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - `readStatementPasswords` decrypts through the key service inside the caller's database transaction, so a hanging key service holds a pool connection. Story 7.19's upload does it, and 7.17's open and send copy it. Fix in one place: read the rows in the transaction, decrypt after it.
 
+## Deferred from: code review of 7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md, chunk 4 (2026-12-28)
+
+- The page of one statement finds it in the drives list. When that list is cut off (`truncated`), a link to a statement beyond the cut says it no longer waits for staff. Needs a by-id read, or words for the cut.
+

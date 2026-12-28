@@ -36,10 +36,11 @@ export function handReadingWords(s: DriveStatement): string[] {
     ...(h.sent === null
       ? []
       : [
-          fill(h.sent.line_count === null ? t.sent : t.sentWith, { who: h.sent.by, date: fmt(h.sent.at), count: String(h.sent.line_count) }),
+          fill(h.sent.line_count === null ? t.sent : h.sent.line_count === 1 ? t.sentWithOne : t.sentWith, { who: h.sent.by, date: fmt(h.sent.at), count: String(h.sent.line_count) }),
           ...(h.state === 'to_check' ? [t.waits[h.sent.waits_for]] : []),
         ]),
-    ...(h.answered ? [t.answered] : h.due_at !== null ? [fill(t.due, { date: fmt(h.due_at) })] : []),
+    // ⛔ A family is told a date when THEY add a file; nobody told them one for a file that staff added.
+    ...(h.answered ? [t.answered] : h.due_at !== null ? [fill(s.uploaded_by === 'staff' ? t.dueStaff : t.due, { date: fmt(h.due_at) })] : []),
   ];
 }
 
@@ -94,7 +95,7 @@ export function StatementFile(props: StatementFileProps): ReactElement {
           </p>
           <OpenFile {...section('file', onFile)} />
           {h.state !== 'to_add' ? <CheckList key={h.sent?.at ?? ''} {...section('check', onCheck)} onOutcome={say} /> : null}
-          {canAddList && h.state !== 'to_check' ? <AddList {...section('list', onList)} days={h.days} onDone={(text) => say('done', text)} /> : null}
+          {canAddList && h.state !== 'to_check' ? <AddList {...section('list', onList)} days={h.days} onOutcome={say} onSending={() => setNotice(null)} /> : null}
           {canCheck && h.state !== 'to_check' ? <CloseRequest {...section('close', onClose)} others={others} onOutcome={say} /> : null}
         </>
       )}

@@ -165,8 +165,9 @@ function StatementFacts({ detail: d }: { detail: ReconciliationCaseDetail }): Re
           ))}
         </div>
       ) : null}
-      {handRead.map((s) => (
-        <p key={`${s.bank_code ?? ''}|${s.covers_from}|${s.covers_to}`} data-testid="recon-hand-read">
+      {handRead.map((s, i) => (
+        // two statements of one bank may cover the same days
+        <p key={`${i}|${s.bank_code ?? ''}|${s.covers_from}|${s.covers_to}`} data-testid="recon-hand-read">
           {t.handRead(s.bank_code === null ? null : bankOf(s.bank_code), dayOnly(s.covers_from), dayOnly(s.covers_to))}
           {s.starts_late ? ` ${t.startsLate(dayOnly(s.covers_from))}` : ''}
         </p>

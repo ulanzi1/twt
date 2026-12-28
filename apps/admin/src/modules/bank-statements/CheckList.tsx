@@ -94,11 +94,12 @@ function Shown({ list }: { list: TranscriptionResponse }): ReactElement | null {
           {t.compareAll}
         </p>
       ) : null}
-      {list.may_check && list.waits_for !== 'not_proved' ? (
+      {list.may_check && list.waits_for !== 'not_proved' && lines.length > 0 ? (
         <button type="button" className="w-fit underline" aria-expanded={all} onClick={() => setAll(!all)} data-testid="check-all">
-          {all ? t.hideRest : fill(t.showRest, { count: String(lines.length) })}
+          {all ? t.hideRest : fill(lines.length === 1 ? t.showRestOne : t.showRest, { count: String(lines.length) })}
         </button>
       ) : null}
+      {lines.length === 0 ? <p className="font-medium" data-testid="check-no-deposits">{t.noDepositsSaid}</p> : null}
       {isOpen && lines.length > 0 ? <LineTable lines={lines} testId="check-lines" label={t.heading} /> : null}
     </>
   );
@@ -120,12 +121,21 @@ export function CheckList({ pariwarId, statementId, disabled, onBusyChange, onOu
   const [sendsBack, setSendsBack] = useState(false);
   const [prompted, setPrompted] = useState(false);
   const firstReason = useRef<HTMLInputElement>(null);
+  const sendBackOpener = useRef<HTMLButtonElement>(null);
+  const wasSending = useRef(false);
   useEffect(() => {
     if (sendsBack) firstReason.current?.focus();
+    else if (wasSending.current) sendBackOpener.current?.focus(); // the button that closed the form went with it
+    wasSending.current = sendsBack;
   }, [sendsBack]);
+  /** The last list that was had: a count that could not be asked must not take the box, and the way to send back, with it. */
+  const had = useRef<TranscriptionResponse | null>(null);
+  if (q.data !== undefined) had.current = q.data;
 
   if (q.isLoading) return <p role="status">{bankStatementsEn.loading}</p>;
-  const list = q.data;
+  // ⛔ Not after "no longer waits" or "no such list": what was had is then wrong, not merely old.
+  const isGone = q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 409);
+  const list = q.data ?? (isGone ? undefined : (had.current ?? undefined));
   if (list === undefined) {
     return (
       <p role="alert" data-testid="check-error">
@@ -163,14 +173,23 @@ export function CheckList({ pariwarId, statementId, disabled, onBusyChange, onOu
   const count = (): void => {
     const isWhole = /^\d{1,6}$/.test(countText.trim());
     setCountPrompt(!isWhole);
-    if (isWhole) setCounted(Number(countText.trim()));
+    if (!isWhole) return;
+    if (Number(countText.trim()) === counted && q.isError) void q.refetch();
+    setCounted(Number(countText.trim()));
   };
 
+  // Said only of the number that stands in the box, and only once it has been asked about: a new wrong count is read out again.
+  const differs = list.count === 'differs' && !q.isPlaceholderData && Number(countText.trim()) === counted;
   return (
     <section aria-labelledby="hand-check-heading" className="flex flex-col gap-2 rounded border p-3 text-sm" data-testid="hand-check">
       <h2 id="hand-check-heading" className="text-base font-semibold">
         {t.heading}
       </h2>
+      {q.isError ? (
+        <p role="alert" data-testid="check-error">
+          {t.loadError}
+        </p>
+      ) : null}
       <p>{list.may_check && list.waits_for === 'always' ? t.allGood : bankStatementsEn.handReading.waits[list.waits_for]}</p>
       <p className={list.covers_entered ? 'font-medium' : ''} data-testid="check-covers">
         {fill(t.covers, covers)}
@@ -186,11 +205,11 @@ export function CheckList({ pariwarId, statementId, disabled, onBusyChange, onOu
               inputMode="numeric"
               value={countText}
               onChange={(e) => setCountText(e.target.value)}
-              {...(countPrompt || list.count === 'differs' ? { 'aria-invalid': true as const, 'aria-describedby': 'check-count-prompt' } : {})}
+              {...(countPrompt || differs ? { 'aria-invalid': true as const, 'aria-describedby': 'check-count-prompt' } : {})}
               data-testid="check-count"
             />
           </label>
-          {countPrompt || list.count === 'differs' ? (
+          {countPrompt || differs ? (
             <p id="check-count-prompt" role="alert" className="font-medium" data-testid="check-count-prompt">
               {countPrompt ? t.countPrompt : t.countDiffers}
             </p>
@@ -217,7 +236,7 @@ export function CheckList({ pariwarId, statementId, disabled, onBusyChange, onOu
               </button>
             ) : null}
             {!sendsBack ? (
-              <button type="button" className="underline" onClick={() => setSendsBack(true)} data-testid="check-send-back-open">
+              <button ref={sendBackOpener} type="button" className="underline" onClick={() => setSendsBack(true)} data-testid="check-send-back-open">
                 {t.sendBack}
               </button>
             ) : null}

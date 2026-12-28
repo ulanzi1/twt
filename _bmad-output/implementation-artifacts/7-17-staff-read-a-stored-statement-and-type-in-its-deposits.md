@@ -295,6 +295,27 @@ Dismissed (11): "opened" recorded though signing then failed (AC2 orders the lin
 
 **Patched 2026-12-28** (the 10 above). Each new test was run with its fix undone and failed; the step-up test was run against each of the five routes without its check. A side effect: a locked file that can never be opened within the limits now answers "busy" at opening and at sending, where it could be downloaded before; without its password it was of no use, and the request can still be closed.
 
+**Chunk 4 of 4 (the screens), 2026-12-28, diff `1637c7a11..d1bc94acd` of `apps/admin`.** All three reviewers reported. No path found where the password survives leaving the page, or where the same list is saved twice.
+
+- [x] [Review][Patch] (high) A number heading the reader does not know (`payment_number`, `Transaction ID`, `UTR_No`, `UTRNumber`, `Number`) drops every payment number, with nothing said; the preview does not count numbers [apps/admin/src/modules/bank-statements/list-reader.ts:112] — reproduced. For a PDF with its numbers off their lines, and no member's number yet, the list is accepted with none and cannot be replaced. A list without headings that keeps the number in a fourth column does the same.
+- [x] [Review][Patch] (high) A refusal or lost-answer message on "Add a list" vanishes with the form [apps/admin/src/modules/bank-statements/AddList.tsx:157] — the reload removes the part; the person never learns the list was not saved. Reproduced.
+- [x] [Review][Patch] (medium) The reader takes in wrong data without a word: an unclosed quote swallows the lines after it; CR-only line endings keep the first line alone; an unquoted `1,500` in a comma file is sent as ₹1 [apps/admin/src/modules/bank-statements/list-reader.ts:85] — reproduced.
+- [x] [Review][Patch] (medium) Withdrawals are sent as deposits: `500 Dr`, `₹-500`, `Rs. -500`, and a `DR` in a Dr/Cr column [apps/admin/src/modules/bank-statements/list-reader.ts:153] — reproduced.
+- [x] [Review][Patch] (medium) An office PC clock five minutes fast makes every file "ended" at once, with an audit line each press; a slow one keeps the password on screen [apps/admin/src/modules/bank-statements/OpenFile.tsx:45] — reproduced.
+- [x] [Review][Patch] (medium) A ticked "no deposit" box survives a new list, and a refused file choice leaves the old text ready to send [apps/admin/src/modules/bank-statements/AddList.tsx:133]
+- [x] [Review][Patch] (medium) The second person is not told that a list says the file has no deposit [apps/admin/src/modules/bank-statements/CheckList.tsx:99]
+- [x] [Review][Patch] (low) The wrong column is read as the amount (`Deposit Date`, `Balance after credit`, `Deposit Slip`), and `500,00` is read as ₹50,000 [apps/admin/src/modules/bank-statements/list-reader.ts:111]
+- [x] [Review][Patch] (low) A failed count request removes the whole checking section, with no retry; a second wrong count announces nothing [apps/admin/src/modules/bank-statements/CheckList.tsx:127]
+- [x] [Review][Patch] (low) Focus is lost on closing "Send it back"; a repeated prompt and an ended link are not announced [apps/admin/src/modules/bank-statements/CheckList.tsx:261]
+- [x] [Review][Patch] (low) "1 deposits"; and a statement staff added says "The family was told that it would be read by" a date [apps/admin/src/modules/bank-statements/i18n-en.ts:131]
+- [x] [Review][Patch] (low) Copy throws where the browser has no clipboard; two statements of one bank and the same days share a React key [apps/admin/src/modules/bank-statements/OpenFile.tsx:73]
+- [x] [Review][Patch] (low) Tests: "gone with the page" cannot fail; "already accepted", "already closed", too many lines and a failed load are untested; the test pinned to the server's rules can pass from cache [apps/admin/tests, turbo.json]
+- [x] [Review][Defer] (low) A statement beyond the drives list's cut-off is shown as "does not wait for staff any more" [apps/admin/src/routes/StatementFileRoute.tsx:21] — deferred: needs more drives than a pilot has.
+
+Dismissed (5): the page reporting the opposite of what was decided (the server answers `already_…` only to the same act by the same person); a copied password staying in the clipboard (AC2 orders a copy button); the "left out" sentence with an unknown day (a live or closed drive always has a first day); "send to a second person" forgotten after the question (the question comes before the doubts); "read in another statement" offering earlier files (AC9 as written).
+
+**Patched 2026-12-28** (the 13 above), with six new staff sentences approved by BigDev in the review. Each new test was run with its fix undone and failed. The cache inputs of `@twt/admin#test` now name the two server files its reader test loads. Not tried in a real browser at the time of the patches.
+
 
 ## Dev Notes
 
@@ -432,6 +453,7 @@ comments, documents and two new API tests changed (21 of 21 in their file).
   7. (code review, `2026-12-28-693`) A fifth doubt, `number_differs`, with one new sentence for staff: *"the bank's file prints a different payment number on this deposit's own line."* The text next to a payment is read in CSV and Excel files too.
   8. (code review, `2026-12-28-694`) The sixth missing-statement word `wrong_days`, the question `stops_early` before a short file's list is accepted, and a list with no deposits answers no other file's request. Three new sentences for staff, approved by BigDev in the review.
   9. (code review, `2026-12-28-695`) A key service that does not answer at opening is said to be temporary. A locked file not opened in time is "busy", never "proves nothing".
+  10. (code review, chunk 4) The list preview says how many lines have a payment number; three more row problems (an open quote, more values than headings, a number further on than the third value); the second person is told a list says the file has no deposit; a file that staff added says when it is due, not what "the family was told".
 - **Shared test harness:** the journey of 7.19's end-to-end spec moved to `_journey.ts`. Its sweeps now see only their own Pariwar's cycles: spec files run side by side on one database, and another file's sweep closed or settled this one's drive in the middle of a test (seen once).
 - **The staff wording is approved** by BigDev (2026-12-28, in session, from its main sentences).
 - **Not done here, and whose it is:** Row 81 (f) gets its MET line at landing. The program that makes the list is row `7-26`. HDFC's locked sample waits for BigDev's password. The signed link was tested against a stand-in, not a real bucket.
@@ -562,3 +584,4 @@ comments, documents and two new API tests changed (21 of 21 in their file).
 | 2026-12-28 | 3.1 | Code review, chunk 1 of 4 (`bank-parsers`): 1 decision (`-693`), 7 patched, 1 deferred, 8 dismissed; doubt `number_differs` added |
 | 2026-12-28 | 3.2 | Code review, chunk 2 of 4 (data layer): 2 decisions (`-694`), 8 patched, 1 deferred, 11 dismissed |
 | 2026-12-28 | 3.3 | Code review, chunk 3 of 4 (server): 1 decision (`-695`), 10 patched, 1 deferred, 11 dismissed |
+| 2026-12-28 | 3.4 | Code review, chunk 4 of 4 (screens): 13 patched, 1 deferred, 5 dismissed. All four chunks reviewed |

@@ -19,6 +19,16 @@
       "outputs": ["coverage/**"],
       "env": ["DATABASE_URL"]
     },
+    "@twt/admin#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/bank-parsers/src/payment-number.ts",
+        "$TURBO_ROOT$/packages/domain/src/bank-statement/schema.ts"
+      ],
+      "outputs": ["coverage/**"],
+      "env": ["DATABASE_URL"]
+    },
     "@twt/public#test": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/infra/dokploy/compose.yaml"],

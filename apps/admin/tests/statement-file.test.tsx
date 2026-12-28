@@ -64,8 +64,8 @@ const refusal = (code: string, status = 409) => new ApiError(status, code, 'RAW 
 const stepUp = () => refusal('auth.step_up_required', 403);
 
 let client: QueryClient;
-function mount(page: ReactNode = <StatementFileRoute />) {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+function mount(page: ReactNode = <StatementFileRoute />, kept?: QueryClient) {
+  client = kept ?? new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
 }
 const click = (id: string) => fireEvent.click(screen.getByTestId(id));
@@ -117,6 +117,20 @@ describe('the Bank statements list (AC1, AC9)', () => {
     expect(text('statement-9')).toContain('214 deposits, read from a list that staff added. It covers 1 Dec 2026 to 15 Dec 2026.');
     expect(text('statement-10')).toMatch(/Closed without a list.*It is not a bank statement\. Closed on 23 Dec 2026.* by a member of staff\./);
     expect(screen.getAllByTestId('statement-file-link').map((a) => a.getAttribute('href'))).toEqual([ID, '7', '8'].map((id) => `/p/${PARIWAR}/bank-statements/${id}`));
+  });
+
+  it('one deposit is one; a file that staff added has no date that "the family was told"', async () => {
+    api.getStatementDrives.mockResolvedValue(answer({}, [
+      statement({ uploaded_by: 'staff' }),
+      statement({ statement_event_id: OTHER, status: 'read', rows_read: 1, hand_reading: null, from_list: { from: '2026-12-01', to: '2026-12-15' } }),
+      statement({ statement_event_id: '9', hand_reading: hand({ state: 'to_check', sent: sent({ line_count: 1 }) }) }),
+    ]));
+    mount(<BankStatementsRoute />);
+    await screen.findByTestId(`statement-${ID}`);
+    expect(screen.getByTestId(`statement-${ID}`).textContent).toContain('It is due to be read by');
+    expect(screen.getByTestId(`statement-${ID}`).textContent).not.toContain('The family was told');
+    expect(screen.getByTestId(`statement-${OTHER}`).textContent).toContain('1 deposit, read from a list');
+    expect(screen.getByTestId('statement-9').textContent).toContain('sent a list with 1 deposit on');
   });
 
   it('-694 — a late statement holding none of the drive’s days has its own sentence', async () => {
@@ -200,10 +214,24 @@ describe('the bank’s file (AC2)', () => {
     expect(screen.queryByTestId('hand-file-password')).toBeNull();
     const cached = JSON.stringify([client.getMutationCache().getAll().map((m) => m.state), client.getQueryCache().getAll().map((q) => q.state)]);
     expect(cached).not.toContain('RAME 1987');
+    const kept = client;
     unmount();
-    mount();
+    mount(<StatementFileRoute />, kept);
     await screen.findByTestId('hand-file');
     expect(screen.queryByTestId('hand-file-opened')).toBeNull();
+    expect(JSON.stringify(kept.getMutationCache().getAll().map((m) => m.state))).not.toContain('RAME 1987');
+    vi.unstubAllGlobals();
+  });
+
+  it('a browser with no clipboard says that it could not be copied', async () => {
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as object, { clipboard: undefined }));
+    api.openStatement.mockResolvedValue(opened({ locked: true, password: 'X 1' }));
+    mount();
+    await screen.findByTestId('hand-file');
+    click('hand-file-open');
+    await screen.findByTestId('hand-file-copy');
+    click('hand-file-copy');
+    expect(await screen.findByText(/could not be copied/)).toBeTruthy();
     vi.unstubAllGlobals();
   });
 
@@ -219,10 +247,18 @@ describe('the bank’s file (AC2)', () => {
     click('hand-file-open');
     await waitFor(() => expect(text('hand-file-no-password')).toBe('We could not get the password just now. Try again in a minute.'));
     await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('hand-file-open').matches(':disabled')).toBe(false));
-    api.openStatement.mockResolvedValueOnce(opened({ locked: true, password: 'X 1', expires_at: new Date(Date.now() + 40).toISOString() }));
+    // This PC's clock is an hour fast: the server's end is already "past" here. The link stands for its own five minutes all the same.
+    api.openStatement.mockResolvedValueOnce(opened({ locked: true, password: 'X 1', expires_at: new Date(Date.now() - 3_600_000).toISOString() }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     click('hand-file-open');
-    expect((await screen.findByTestId('hand-file-ended')).textContent).toBe('This link has ended. Open the file again.');
+    await screen.findByTestId('hand-file-show');
+    await act(() => vi.advanceTimersByTimeAsync(299_000));
+    expect(screen.getByTestId('hand-file-opened')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(screen.getByTestId('hand-file-ended').textContent).toBe('This link has ended. Open the file again.');
     expect(screen.queryByTestId('hand-file-opened')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('hand-file-ended'));
+    vi.useRealTimers();
     api.openStatement.mockRejectedValueOnce(refusal('reconciliation.list_file_unavailable', 503));
     click('hand-file-open');
     expect((await screen.findByTestId('hand-file-refused')).textContent).toBe('This file could not be opened just now, or is no longer stored. Try again in a minute.');
@@ -337,6 +373,70 @@ describe('adding a list (AC3, AC4)', () => {
     expect(body(2).confirmed_stops_early).toBeUndefined();
   });
 
+  it('⭐ a refusal stays on the page when the reload takes the form away', async () => {
+    api.sendStatementList.mockImplementation(async () => {
+      api.getStatementDrives.mockResolvedValue(answer({}, [statement({ hand_reading: hand({ state: 'to_check', sent: sent({ by: 'Other' }) }) })]));
+      throw refusal('reconciliation.list_another_waits');
+    });
+    mount();
+    await sendList();
+    await screen.findByTestId('hand-check');
+    expect(screen.queryByTestId('hand-list')).toBeNull();
+    expect(text('statement-file-notice')).toMatch(/[a-z] [a-z]/);
+    expect(document.activeElement).toBe(screen.getByTestId('statement-file-notice'));
+  });
+
+  it('⭐ how many lines have a payment number is said, so a column that was not found shows', async () => {
+    mount();
+    await screen.findByTestId('hand-list');
+    type('hand-list-text', TWO);
+    expect(text('hand-list-numbers')).toBe('1 of them has a payment number.');
+    type('hand-list-text', `date,amount,something\n02/12/2026,500,512345678901\n03/12/2026,500,512345678902`);
+    expect(text('hand-list-numbers')).toBe('0 of them have a payment number.');
+  });
+
+  it('what each new row problem says', async () => {
+    mount();
+    await screen.findByTestId('hand-list');
+    for (const [content, said] of [
+      ['date,amount\n02/12/2026,1,500', 'Row 2: there are more values than headings. Put an amount that has commas in quotation marks.'],
+      ['date,amount,note\n02/12/2026,500,"open', 'Row 2: a quotation mark is opened and not closed.'],
+      ['02/12/2026\t500\t\t512345678901', 'Row 1: the payment number is not in the third column. Add a heading row, or move it there.'],
+    ] as const) {
+      type('hand-list-text', content);
+      expect(text('hand-list-problem-lines')).toBe(said);
+    }
+  });
+
+  it('⛔ "no deposit" is said of one content: new text or a refused file takes the tick, and the list, away', async () => {
+    mount();
+    await screen.findByTestId('hand-list');
+    click('hand-list-none');
+    type('hand-list-text', '02/11/2026,500,'); // another month: every line is left out
+    expect(screen.getByTestId<HTMLInputElement>('hand-list-none').checked).toBe(false);
+    click('hand-list-submit'); // nothing to send, and not said to have none
+    expect(screen.getByTestId('hand-list-prompt')).toBeTruthy();
+    type('hand-list-text', TWO);
+    fireEvent.change(screen.getByTestId('hand-list-file'), { target: { files: [new File([new Uint8Array([0x50, 0x4b, 3, 4])], 'l.xlsx')] } });
+    await screen.findByText('This is an Excel file. Save it as CSV, and choose that one.');
+    expect(screen.getByTestId<HTMLTextAreaElement>('hand-list-text').value).toBe('');
+    expect(api.sendStatementList).not.toHaveBeenCalled();
+  });
+
+  it('a list too long for one send says so; the same prompt asked twice is focused twice', async () => {
+    mount();
+    await screen.findByTestId('hand-list');
+    type('hand-list-text', Array.from({ length: 5_001 }, () => '02/12/2026,1,').join('\n'));
+    expect(screen.getByText('A list can hold 5,000 deposits. This one has 5001. Ask the family for an Excel or CSV file from the bank.')).toBeTruthy();
+    type('hand-list-text', TWO);
+    click('hand-list-enters-days');
+    click('hand-list-submit');
+    const prompt = screen.getByTestId('hand-list-prompt');
+    prompt.blur();
+    click('hand-list-submit');
+    expect(document.activeElement).toBe(screen.getByTestId('hand-list-prompt'));
+  }, 30_000);
+
   it('the days are asked for when the file proves none, and the list stays as it was', async () => {
     api.sendStatementList.mockRejectedValueOnce(refusal('reconciliation.list_days_required', 422)).mockResolvedValueOnce({ outcome: 'waiting', transcription_id: VERSION, line_count: 2, waits_for: 'not_proved' });
     mount();
@@ -357,7 +457,8 @@ describe('adding a list (AC3, AC4)', () => {
     await sendList();
     await passStepUp();
     expect(api.requestStepUp).toHaveBeenCalledWith('statement_hand_reading');
-    expect((await screen.findByTestId('hand-list-prompt')).textContent).toContain('the same list is not saved twice');
+    await waitFor(() => expect(text('statement-file-notice')).toContain('the same list is not saved twice'));
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('hand-list-submit').matches(':disabled')).toBe(false));
     click('hand-list-submit');
     await screen.findByTestId('statement-file-notice');
     expect(new Set([0, 1, 2].map((i) => body(i).transcription_id)).size).toBe(1);
@@ -370,7 +471,7 @@ describe('adding a list (AC3, AC4)', () => {
     for (const code of ['list_file_not_waiting', 'list_another_waits', 'list_reader_busy', 'list_check_unavailable', 'list_number_unusable', 'list_id_used', 'statement_busy']) {
       api.sendStatementList.mockRejectedValueOnce(refusal(`reconciliation.${code}`));
       click('hand-list-submit');
-      await waitFor(() => expect(screen.getByTestId('hand-list-prompt').textContent).toMatch(/[a-z] [a-z]/));
+      await waitFor(() => expect(screen.getByTestId('statement-file-notice').textContent).toMatch(/[a-z] [a-z]/));
       expect([code, /RAW|list_|reconciliation\./.test(document.body.textContent!)]).toEqual([code, false]);
       await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('hand-list-submit').matches(':disabled')).toBe(false));
     }
@@ -452,6 +553,40 @@ describe('the second person (AC5)', () => {
     await waitFor(() => expect(text('statement-file-notice')).toBe('You sent a list for this file, so a different person must check it.'));
   });
 
+  it('⭐ a list that says the file has no deposit says so to the second person', async () => {
+    await toCheck({ waits_for: 'days', covers_entered: true, lines: [] });
+    expect(text('check-no-deposits')).toBe('The sender says the bank’s file shows no deposit in these days.');
+    expect(screen.queryByTestId('check-all')).toBeNull();
+  });
+
+  it('a count that could not be asked keeps the box and the way back; the same number is asked again, and a new wrong one is told again', async () => {
+    await toCheck({ waits_for: 'not_proved', covers_entered: true, count: 'needed', lines: null });
+    api.getStatementList.mockRejectedValueOnce(refusal('reconciliation.list_reader_busy', 503));
+    type('check-count', '2');
+    click('check-count-show');
+    expect((await screen.findByTestId('check-error')).textContent).toBe('The list could not be loaded.');
+    expect(screen.getByTestId<HTMLInputElement>('check-count').value).toBe('2');
+    expect(screen.getByTestId('check-send-back-open')).toBeTruthy();
+    api.getStatementList.mockResolvedValue(list({ waits_for: 'not_proved', count: 'differs', lines: null }));
+    click('check-count-show');
+    await screen.findByTestId('check-count-prompt');
+    expect(screen.queryByTestId('check-error')).toBeNull();
+    type('check-count', '4'); // what was said was of the old number
+    expect(screen.queryByTestId('check-count-prompt')).toBeNull();
+    click('check-count-show');
+    await screen.findByTestId('check-count-prompt');
+  });
+
+  it('closing "Send it back" gives the focus back; "already accepted" is shown as done', async () => {
+    await toCheck();
+    click('check-send-back-open');
+    fireEvent.click(within(screen.getByTestId('hand-check')).getByText('Close'));
+    expect(document.activeElement).toBe(screen.getByTestId('check-send-back-open'));
+    api.acceptStatementList.mockRejectedValueOnce(refusal('reconciliation.list_already_accepted'));
+    click('check-accept');
+    expect((await screen.findByTestId('statement-file-notice')).textContent).toBe('The list was accepted. Its deposits will be matched shortly.');
+  });
+
   it('`always`: every check passed, and it says so', async () => {
     await toCheck({ waits_for: 'always', lines: [{ ...LINES[0]!, doubts: [], matches_a_member: false, amount_differs: false }] });
     expect(text('hand-check')).toContain('The system checked every line against the bank’s file and found no problem.');
@@ -484,6 +619,16 @@ describe('closing without a list (AC9)', () => {
     expect((await screen.findByTestId('statement-file-notice')).textContent).toBe('It was closed without a list.');
     expect(api.closeStatementRequest).toHaveBeenLastCalledWith(PARIWAR, ID, { reason_code: 'read_in_another_statement', read_statement_event_id: OTHER });
     expect(api.requestStepUp).toHaveBeenCalledWith('statement_request_close');
+  });
+
+  it('"already closed" is shown as done', async () => {
+    mount();
+    await screen.findByTestId('close-request-open');
+    click('close-request-open');
+    click('close-request-not_a_statement');
+    api.closeStatementRequest.mockRejectedValueOnce(refusal('reconciliation.list_already_closed'));
+    click('close-request-submit');
+    expect((await screen.findByTestId('statement-file-notice')).textContent).toBe('It was closed without a list.');
   });
 
   it('nothing else was read: that reason cannot be used; closing the form gives the focus back', async () => {

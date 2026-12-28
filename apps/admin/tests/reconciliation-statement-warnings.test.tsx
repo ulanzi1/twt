@@ -113,6 +113,13 @@ describe('Story 7.17 (AC8) — a statement read from a list that staff added', (
     expect(screen.queryByTestId('recon-statement-warning')).toBeNull();
     expect(screen.getByTestId('recon-submit').getAttribute('aria-describedby')).toBeNull();
   });
+  it('two statements of one bank over the same days are two lines, not one key', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mount({ hand_read_statements: [read, read] });
+    expect(screen.getAllByTestId('recon-hand-read')).toHaveLength(2);
+    expect(error.mock.calls.flat().join(' ')).not.toMatch(/same key/i);
+    error.mockRestore();
+  });
   it.each([['decided', { status: 'rejected' }], ['pool-level', { member_id: null }]])('⛔ on a %s case', (_name, over) => {
     mount({ hand_read_statements: [read], ...over });
     expect(screen.queryByTestId('recon-hand-read')).toBeNull();

@@ -214,6 +214,30 @@ Code review 2026-12-28 (`bmad-code-review 7.20`): three read-only reviewers over
 
 Dismissed (7): a first amount closing what was scheduled ahead (AC 7 orders it; the state needs a direct API call); Pariwars already at ₹500 keeping it (AC 12); `getView` on the app clock (it reads the database's); one Pariwar's saved amount showing on another (the route is keyed by `pariwarId`); the first press accepting an amount over 1 crore (the server refuses, as for the two older forms); the removed seed function and readers that now find no amount (no caller is left, and the other reader handles none); the line's `aria-label` on an empty status region (the disaster-window line's pattern).
 
+**Rebased again 2026-12-28 onto `main` `3a052c18c`** (11b.18's open items landed, PRs #434 and #435); conflicts in the decision log and the ledger only. 11b.18 had since given the two amount writes a step the first-amount route lacked, and Git merged it without adding it there: the request's own transaction is ended before the write. Without it a saved first amount answered **500** when every connection broke at its COMMIT (the new `first` leg of `lost-commit-answer.spec.ts`, seen failing before the fix). Added. **Checked:** web API 159 of 159 and domain 47 of 47 on the touched specs, typecheck and lint 42 of 42 tasks, OpenAPI determinism, every unit test (39 of 39 tasks). The full integration run is left to GitHub's CI on the pull request; the browser pass was not repeated. Ids in the table below moved once more:
+
+| Before this rebase | After | Commit |
+|---|---|---|
+| `6811a25e8` | `2270fedc2` | decision(2026-12-28-696): story 7.20 |
+| `5ae116265` | `8e3f9b845` | records(7.20): story created, v1.1 |
+| `dd8ff36ed` | `b34dafcf5` | decision(2026-12-28-697): story 7.20 |
+| `ebfd0d684` | `173e59b8b` | records(7.20): story validated, v1.2 |
+| `2760f3c03` | `96aebff5b` | feat(7.20): no contribution amount until the Trust sets one |
+| `ca2464e03` | `7de60c19e` | fix(7.20): two type errors; records |
+| `dfcc4b291` | `3266bfdc9` | test(7.20): the focus checks after a refusal can fail |
+| `10ba7670a` | `d2ff2cf02` | docs(7.20): the jobs boot comment no longer says an amount i |
+| `ac8f2ec34` | `feb1a50dc` | records(7.20): built |
+| `7e304b12f` | `7529a7bf0` | records(7.20): row in-progress -> review; ledger 2026-12-28p |
+| `f249825a5` | `c68be2713` | fix(7.20): code review |
+| `6918e3ce3` | `83db7fdb5` | records(7.20): code review |
+| `06075740c` | `b0ae0fe5d` | fix(7.20): a retried save that landed is not called refused, |
+| `1e81696f4` | `ad9f4ddad` | records(7.20): code review rounds 2 and 3 |
+| `3638208eb` | `2e4730e4c` | records(7.20): code review |
+| `af3ad2779` | `94d40016b` | test(7.20): a lost COMMIT answer on the first amount (rebase |
+| `a4c41be4d` | `36837fe63` | records(7.20): the full run after the rebase; records only |
+| `a99901b4b` | `52793e493` | records(7.20): the browser pass after the rebase |
+
+
 **Rebased 2026-12-28 onto `main` `33bdfa9fc`** (11b.18 landed). Conflicts: the decision log and the ledger (every entry kept, 7.20's two byte for byte, no id renumbered; ledger letters `28p` and `28q` yield to 11b.18 and are now `28u` and `28v`), and `pool-fixed-amount/handlers.ts`. 11b.18 had changed how the amount writes commit (`2026-12-28-704` item 2), so the first-amount route now follows it: its answer is recorded in the write's own transaction, and a lost COMMIT reply is settled before anything is logged. Three tests added; the two lost-reply ones fail when the route commits the old way. A read-only review of the merge found no fault. Commit ids named above are the old ones:
 
 **Full run after the rebase, 2026-12-28, on `af3ad2779`** (fresh temporary PostgreSQL 16.16, removed afterwards). 42 of 43 jobs green in the one run, with `integration-tests` (API 4,967 passed, 2 skipped; domain 11,085, 1 skipped; jobs 2,747) and `a11y-axe`. Red: `test (unit)`, time limits in `@twt/bank-parsers` again. Run again: that package alone 301 of 301, all the others 38 of 38 tasks green (admin 3,664, mobile 4,103, contracts 2,121). The browser pass was not repeated after the rebase: 11b.18 did not change the amount page or its hooks.

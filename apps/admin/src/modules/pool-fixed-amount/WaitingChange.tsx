@@ -138,7 +138,7 @@ export function WaitingChange(props: WaitingChangeProps): ReactElement {
   return (
     <>
       {waiting !== null && (
-        <section aria-label={t('fixedAmount.waiting.heading')} className="rounded border border-status-warn-fg p-4" {...track}>
+        <section aria-label={t('fixedAmount.waiting.heading')} className="mt-6 rounded border border-status-warn-fg p-4" {...track}>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">{t('fixedAmount.waiting.heading')}</h2>
           <div className="flex flex-col gap-1 text-sm">
             <p>{amountInForce === null ? t('fixedAmount.waiting.nowNone') : t('fixedAmount.waiting.now', { old: amountInForce })}</p>
@@ -201,21 +201,21 @@ export function WaitingChange(props: WaitingChangeProps): ReactElement {
       )}
       <div ref={messages} tabIndex={-1} data-testid="amount-messages-waiting">
         {alert && (
-          <p role="alert" className="text-sm text-status-fail-fg">
+          <p role="alert" className="mt-2 text-sm text-status-fail-fg">
             {alert}
           </p>
         )}
         <div role="status">
           {approved !== null && (
-            <p className="text-sm text-status-ok-fg">
+            <p className="mt-2 text-sm text-status-ok-fg">
               {inForceNow
                 ? t('fixedAmount.approve.atOnce', { new: approved.fixed_amount })
                 : t('fixedAmount.approve.starts', { new: approved.fixed_amount, date: indiaDate(approved.effective_from) })}
             </p>
           )}
-          {withdrawn && settled !== null && <p className="text-sm text-status-ok-fg">{t('fixedAmount.withdraw.done', { new: settled.amount })}</p>}
+          {withdrawn && settled !== null && <p className="mt-2 text-sm text-status-ok-fg">{t('fixedAmount.withdraw.done', { new: settled.amount })}</p>}
           {waiting === null && closed !== null && (
-            <p className="text-sm opacity-70">
+            <p className="mt-2 text-sm opacity-70">
               {t(`fixedAmount.closed.${closed.outcome}`, { new: closed.fixed_amount, name: closed.entered_by_display, by: closed.withdrawn_by_display ?? '' })}
             </p>
           )}

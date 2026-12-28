@@ -84,19 +84,22 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
             {!data.can_act && <p className="mt-1 text-sm">{t('fixedAmount.lookOnly')}</p>}
           </section>
 
-          <WaitingChange
-            pariwarId={pariwarId}
-            waiting={waiting}
-            lastClosed={data.last_closed}
-            amountInForce={inForce?.amount ?? null}
-            versionInForce={inForce?.version ?? null}
-            newestRead={data.schedule[0]?.version ?? null}
-            canAct={data.can_act}
-            readAt={readAt}
-            settled={settled}
-            onSettled={setSettled}
-            {...part('waiting')}
-          />
+          {/* These parts are always mounted, also with nothing to show: `-mt-6` takes back the page's gap, and each box brings its own. */}
+          <div className="-mt-6">
+            <WaitingChange
+              pariwarId={pariwarId}
+              waiting={waiting}
+              lastClosed={data.last_closed}
+              amountInForce={inForce?.amount ?? null}
+              versionInForce={inForce?.version ?? null}
+              newestRead={data.schedule[0]?.version ?? null}
+              canAct={data.can_act}
+              readAt={readAt}
+              settled={settled}
+              onSettled={setSettled}
+              {...part('waiting')}
+            />
+          </div>
 
           {/* ⭐ Story 10.13 (AC4) — the SCHEDULED value, in its OWN labelled region between "Effective
               now" and the change forms. ⛔ Deliberately NOT another row in the undifferentiated history
@@ -127,9 +130,11 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
 
           {/* ⚠ All three are always mounted, so that what they say, and what was typed, outlives the form. Each shows its form only when it can
               be used. */}
-          <ChangeForm {...common} {...part('first')} kind="first" open={mayEnter && !inForce} />
-          <ChangeForm {...common} {...part('standard')} kind="standard" open={mayEnter && inForce !== null} />
-          <ChangeForm {...common} {...part('emergency')} kind="emergency" open={mayEnter && inForce !== null} />
+          <div className="-mt-6">
+            <ChangeForm {...common} {...part('first')} kind="first" open={mayEnter && !inForce} />
+            <ChangeForm {...common} {...part('standard')} kind="standard" open={mayEnter && inForce !== null} />
+            <ChangeForm {...common} {...part('emergency')} kind="emergency" open={mayEnter && inForce !== null} />
+          </div>
 
           <section aria-label="Schedule history" className="rounded border p-4">
             <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">Schedule history</h2>

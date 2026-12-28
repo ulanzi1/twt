@@ -76,7 +76,7 @@ export function newer(a: number | null, b: number | null): number | null {
  */
 export function useFocusWhenGone(shown: string | null): {
   readonly messages: RefObject<HTMLDivElement | null>;
-  readonly track: { readonly onFocus: () => void; readonly onBlur: (e: FocusEvent<HTMLElement>) => void };
+  readonly track: { readonly tabIndex: -1; readonly onFocus: () => void; readonly onBlur: (e: FocusEvent<HTMLElement>) => void };
 } {
   const messages = useRef<HTMLDivElement>(null);
   const hadFocus = useRef(false);
@@ -89,6 +89,9 @@ export function useFocusWhenGone(shown: string | null): {
   return {
     messages,
     track: {
+      // ⚠ Safari does not give a clicked button the focus. With this it goes to the part around the button, ⛔ not to the page body, so the part
+      // still counts as the place the person is (seen in the browser pass, WebKit).
+      tabIndex: -1,
       onFocus: () => {
         hadFocus.current = true;
       },

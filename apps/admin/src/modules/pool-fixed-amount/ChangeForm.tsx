@@ -23,7 +23,7 @@ const KIND: Readonly<Record<FixedAmountKind, { region: string; heading: string; 
     amount: t('fixedAmount.first.field'),
     reason: t('fixedAmount.enter.reason'),
     date: null,
-    box: 'rounded border p-4',
+    box: 'mt-6 rounded border p-4',
   },
   standard: {
     region: 'Standard change',
@@ -31,7 +31,7 @@ const KIND: Readonly<Record<FixedAmountKind, { region: string; heading: string; 
     amount: 'New amount (₹, whole rupees)',
     reason: t('fixedAmount.enter.reason'),
     date: t('fixedAmount.enter.standardDate'),
-    box: 'rounded border p-4',
+    box: 'mt-6 rounded border p-4',
   },
   emergency: {
     region: 'Emergency override',
@@ -39,7 +39,7 @@ const KIND: Readonly<Record<FixedAmountKind, { region: string; heading: string; 
     amount: 'New amount (₹, whole rupees)',
     reason: 'Documented reason (policy/operational only — never member-specific)',
     date: t('fixedAmount.enter.emergencyDate'),
-    box: 'rounded border border-status-warn-fg p-4',
+    box: 'mt-6 rounded border border-status-warn-fg p-4',
   },
 };
 
@@ -232,15 +232,15 @@ export function ChangeForm({ pariwarId, kind, open, canAct, waiting, schedule, r
       )}
       <div ref={messages} tabIndex={-1} data-testid={`amount-messages-${kind}`}>
         {alert && (
-          <p role="alert" className="text-sm text-status-fail-fg">
+          <p role="alert" className="mt-2 text-sm text-status-fail-fg">
             {alert}
           </p>
         )}
         {/* ⚠ The `role="status"` element is ALWAYS on the page and only its text comes and goes: a status element added with its text already
             in it is not reliably spoken by a screen reader (checklist family 13 (d)). */}
         <div role="status">
-          {said && <p className="text-sm text-status-ok-fg">{t('fixedAmount.enter.sent')}</p>}
-          {changed && <p className="text-sm text-status-warn-fg">{t('fixedAmount.save.changedWhileEditing')}</p>}
+          {said && <p className="mt-2 text-sm text-status-ok-fg">{t('fixedAmount.enter.sent')}</p>}
+          {changed && <p className="mt-2 text-sm text-status-warn-fg">{t('fixedAmount.save.changedWhileEditing')}</p>}
         </div>
       </div>
     </>

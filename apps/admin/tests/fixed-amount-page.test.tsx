@@ -3,7 +3,7 @@
 // Approving and withdrawing are in `waiting-change.test.tsx`; what only a FIRST amount has, in `first-amount-page.test.tsx`.
 
 import { focusManager, onlineManager } from '@tanstack/react-query';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../src/api/client.js';
@@ -172,6 +172,21 @@ describe('after it was sent', () => {
     // Somebody approves it: "only when another trustee approves it" would be old news.
     await reload(viewAt(2));
     expect(screen.queryByText(WORDS.sent)).toBeNull();
+  });
+
+  // Safari gives a clicked button no focus: it goes to the nearest part that can take it, or to the page body when there is none.
+  it('⭐ …also in Safari, where the pressed button never has the focus', async () => {
+    const user = await open(viewAt(3));
+    mocks.enterFixedAmountChange.mockImplementation(async () => {
+      mocks.getFixedAmountView.mockResolvedValue({ ...viewAt(3), waiting: waiting({ approve_block: 'entered_by_you' }) });
+      return { proposal_id: ID, fixed_amount: 350 };
+    });
+    await fill(user, 'standard');
+    act(() => (document.activeElement as HTMLElement).blur()); // the field is left…
+    act(() => region('standard')!.focus()); // …and the press lands on the part around the button
+    expect(region('standard')).toHaveFocus();
+    fireEvent.click(buttonOf('standard'));
+    expectFocusOn(await screen.findByText(WORDS.sent));
   });
 
   it('⭐ entered, but the read after it failed: X7 is still said, and the form starts again', async () => {

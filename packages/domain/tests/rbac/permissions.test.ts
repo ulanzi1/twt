@@ -303,9 +303,12 @@ describe('PERMISSION_CATALOG', () => {
     // 80 at Story 6.39c +1 (claim.decide_lapse_exception — trustee_panel ONLY (a derived super_admin is refused by the domain), pariwar dimension: one
     // trustee decides about a lapsed membership; `2026-12-26-654` DL10, the WHO `2026-12-25-644` F3 A; 119 -> 120 keys. Reuse-check: not claim.appeal_* (the
     // ladder the ruling takes this from), not claim.authorise_succession_payment. 79 / 119 READ LIVE at 305baea30).
-    expect(PERMISSION_CATALOG_VERSION).toBe(80);
+    // 81 at Story 11b.18 -1 — the FIRST KEY EVER REMOVED: pariwar.manage_drive_target (typing in a drive's target). The system calculates the
+    // target (`2026-09-07-204` cl.2), so the key gave a power that does not exist; cl.10 rules it REMOVED, `2026-12-28-702` DL1 says how.
+    // 120 -> 119 keys. pariwar.manage_drive_target_visibility stays. 80 / 120 READ LIVE at f2c87d4a7.
+    expect(PERMISSION_CATALOG_VERSION).toBe(81);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(120);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(119);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );
@@ -334,26 +337,13 @@ describe('PERMISSION_CATALOG', () => {
     expect(isCatalogKey('claim.verify')).toBe(true);
   });
 
-  it('includes the Story 11b.13 drive-target PAIR (pariwar.manage_drive_target + …_visibility) as TWO keys', () => {
-    // ⭐⭐ D1, Decision `2026-09-06-203` cl.1/cl.4. `2026-09-04-190` cl.7 splits SETTING the target
-    // (cl.7(a), pariwar_admin) from REVEALING it (cl.7(c), super_admin ONLY) — two DIFFERENT
-    // governed acts under DIFFERENT authorities.
-    // ⛔ ASSERTING BOTH EXIST IS THE POINT, exactly as for the masking/presentation pair above: a
-    // later "simplification" that folds the reveal into the write key — putting the authority
-    // boundary inside a route handler where no catalog reader can see it — fails HERE.
-    expect(isCatalogKey('pariwar.manage_drive_target')).toBe(true);
+  it('Story 11b.18 — the key that SET a drive target is gone; the key that REVEALS it stays', () => {
+    // Story 11b.13 minted two keys here. The system now calculates the target, so nobody sets it (`2026-09-07-204` cl.2, cl.10).
+    // Deciding who may SEE it is still a governed act, and still its own key.
+    expect(isCatalogKey('pariwar.manage_drive_target')).toBe(false);
     expect(isCatalogKey('pariwar.manage_drive_target_visibility')).toBe(true);
-    // ⭐ And they are TWO SEPARATE ENTRIES in the catalog, ⛔ not two spellings of one key.
-    // ⚠⛔ Pass 2 correction: this line previously read
-    //   `expect('pariwar.manage_drive_target').not.toBe('pariwar.manage_drive_target_visibility')`
-    // — two string LITERALS compared to each other, i.e. a parse-time tautology that stayed green
-    // with the entire permission catalog deleted. The claim it was making is about the CATALOG, so
-    // it has to be asked of the catalog.
-    const driveTargetKeys = PERMISSION_CATALOG.keys.filter((k) =>
-      k.startsWith('pariwar.manage_drive_target'),
-    );
-    expect([...driveTargetKeys].sort()).toEqual([
-      'pariwar.manage_drive_target',
+    // Asked of the catalog itself: exactly one drive-target key, so the setting key cannot come back under a near spelling.
+    expect(PERMISSION_CATALOG.keys.filter((k) => k.includes('drive_target'))).toEqual([
       'pariwar.manage_drive_target_visibility',
     ]);
   });

@@ -41,9 +41,6 @@ import {
   DraftNotFoundError,
   DraftSelfReviewError,
   DraftStateError,
-  DriveTargetEffectiveFromSkewError,
-  DriveTargetInvalidError,
-  DriveTargetVersionConflictError,
   DriveTargetVisibilityInvalidError,
   UngovernedDriveTargetChangeError,
   InvalidPariwarScopeError,
@@ -546,69 +543,31 @@ export function errorMappingHandler(
     return;
   }
 
-  // (3c-bis) Per-Pariwar DRIVE TARGET typed errors (Story 11b.13, AC2/AC3/AC4). Each owns its code
-  // + projector.
-  //   DriveTargetVersionConflictError    → 409 pariwar.drive_target_version_conflict
-  //   DriveTargetVisibilityInvalidError  → 422 pariwar.drive_target_visibility_invalid
-  //   DriveTargetInvalidError            → 400 pariwar.drive_target_invalid
-  //   UngovernedDriveTargetChangeError   → 422 pariwar.drive_target_ungoverned_change
-  //   DriveTargetEffectiveFromSkewError  → 400 pariwar.drive_target_effective_from_skew
-  //
-  // ⛔⛔ THESE ARMS ARE ⛔ NOT OPTIONAL, and this block is the reason the classes are exported at the
-  // `@twt/domain` top level. `2026-09-05-201` cl.4 rules the version conflict must reach the wire as
-  // a 409 with its OWN REGISTERED code — ⛔ never a bare `23505`, ⛔ never an opaque 500. The
-  // neighbouring masking module is the counter-example the ruling cites: its
-  // `UngovernedNomineeBankMaskingChangeError` `extends Error`, is NOT registered here, and therefore
-  // surfaces as a 500 on a plain governance refusal (Story 11b.3a chunk G2). ⛔ Do not add a
-  // drive-target throw without an arm here. ⚠ Since Story 11b.24 that is true of the masking module's GOVERNANCE refusal only:
-  // its version conflict has its own arm, just below the drive target's.
-  //
-  // ⚠ THE STATUSES ARE CHOSEN, ⛔ not defaulted:
-  //   · 409 for the version conflict — the request is well-formed; the world moved. The operator
-  //     re-reads and re-submits (the `TcVersionConflictError` precedent immediately above).
-  //   · 422 for the visibility refusal — the request is well-formed and the STATE is fine; the
-  //     COMBINATION is forbidden (`2026-09-04-189` cl.3, *member ≥ public*). ⛔ Not a 409: nothing
-  //     raced, and telling an operator to retry would be false.
-  //   · 400 for an invalid target — a plain input error. ⚠ The contract's `.positive()` should have
-  //     caught it first; this arm exists so a non-HTTP caller, or a contract regression, still gets
-  //     a 4xx rather than a 500.
-  //   · 422 for a missing rationale / audit anchor / display name / grant — the request is malformed
-  //     as a GOVERNANCE RECORD (the Story 10.20 moderation-record family's own reasoning).
-  if (error instanceof DriveTargetVersionConflictError) {
-    void reply.status(409).send(error.toErrorResponse(requestId));
-    return;
-  }
-  // Story 11b.24 — the nominee-bank masking schedule's version conflict (`2026-09-05-201` cl.4): 409
-  // `nominee_bank_masking.version_conflict`. Same shape, same reason. (The contribution amount's is translated in its own module.)
+  // (3c-bis) Story 11b.24 — the nominee-bank masking schedule's version conflict (`2026-09-05-201` cl.4): 409
+  // `nominee_bank_masking.version_conflict`, with its OWN REGISTERED code — ⛔ never a bare `23505`, ⛔ never an opaque 500. The request
+  // is well-formed; the world moved, and the operator re-reads and re-submits. (The contribution amount's is translated in its own
+  // module.)
   if (error instanceof claimDomain.NomineeBankMaskingVersionConflictError) {
     void reply.status(409).send(error.toErrorResponse(requestId));
     return;
   }
+  // (3c-ter) Per-Pariwar DRIVE TARGET typed errors: the reveal's two (Story 11b.13; Story 11b.18). Each owns its code + projector.
+  //   DriveTargetVisibilityInvalidError  → 422 pariwar.drive_target_visibility_invalid
+  //   UngovernedDriveTargetChangeError   → 422 pariwar.drive_target_ungoverned_change
+  // ⛔ These arms are not optional: an unregistered throw reaches the wire as an opaque 500. ⛔ Do not add a drive-target throw without
+  // an arm here.
+  // ⚠ THE STATUSES ARE CHOSEN, ⛔ not defaulted:
+  //   · 422 for the visibility refusal — the request is well-formed and the STATE is fine; the
+  //     COMBINATION is forbidden (`2026-09-04-189` cl.3, *member ≥ public*). ⛔ Not a 409: nothing
+  //     raced, and telling an operator to retry would be false.
+  //   · 422 for a missing rationale / audit anchor / display name / grant — the request is malformed
+  //     as a GOVERNANCE RECORD (the Story 10.20 moderation-record family's own reasoning).
   if (error instanceof DriveTargetVisibilityInvalidError) {
     void reply.status(422).send(error.toErrorResponse(requestId));
     return;
   }
-  if (error instanceof DriveTargetInvalidError) {
-    void reply.status(400).send(error.toErrorResponse(requestId));
-    return;
-  }
   if (error instanceof UngovernedDriveTargetChangeError) {
     void reply.status(422).send(error.toErrorResponse(requestId));
-    return;
-  }
-  // ⭐ 400 (code review Pass 2, decision D-B; ⚠ RATIONALE CORRECTED in G2). A backwards
-  // `effective_from` beyond the permitted clock skew is a CALLER-SIDE / DEPLOYMENT error, ⛔ not a
-  // conflict between two operators — "re-read the current target and re-submit" would be the wrong
-  // instruction, since there is nothing about the caller's own view to re-read.
-  // ⚠⛔ THE ORIGINAL RATIONALE HERE WAS WRONG and is corrected rather than quietly dropped: it read
-  // *"retrying the same instant fails identically"*. ⛔ The caller supplies ⛔ NO instant — the wire
-  // contract has no `effectiveFrom` field and the handler passes `deps.clock()` — so the instant
-  // ADVANCES with wall-clock and the retry actually SUCCEEDS once the nodes' clocks converge.
-  // ⇒ the honest reading: this fires only when THIS node's clock trails the open head's by more
-  // than the bound, i.e. a multi-node NTP-skew condition, ⛔ never anything the operator typed.
-  // ⚠ Consequently it is ⛔ UNREACHABLE on a single-instance deployment.
-  if (error instanceof DriveTargetEffectiveFromSkewError) {
-    void reply.status(400).send(error.toErrorResponse(requestId));
     return;
   }
   // ⭐⭐ THE IDEMPOTENCY STORE'S OWN FAILURES (code review Pass 2 / G2). ⛔ Previously UNREGISTERED,

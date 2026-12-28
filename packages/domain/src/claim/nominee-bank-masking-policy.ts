@@ -379,7 +379,7 @@ export async function setNomineeBankMaskingSchedule(
       : input.effectiveFrom;
 
   // A 23505 from the pair below cannot happen while the lock stands. If the lock is ever lost, it becomes the SAME registered 409
-  // rather than an opaque 500 (`setDriveTargetSchedule`'s backstop). ⛔ Do not read the head again in the catch: after a 23505 the
+  // rather than an opaque 500. ⛔ Do not read the head again in the catch: after a 23505 the
   // transaction is aborted and every statement fails, so the conflict carries the version read above.
   let rows: PariwarNomineeBankMaskingScheduleRow[];
   try {

@@ -1,11 +1,9 @@
-// Drive-target REVEAL switches (Story 11b.13, Task 4; AC3, AC4, AC5).
+// Drive-target REVEAL switches (Story 11b.13; Story 11b.18).
 //
-// ⛔⛔ `super_admin` ONLY. `2026-09-04-190` **cl.7(c)** reserves REVEALING the target to the Trust,
-// while cl.7(a) gives SETTING it to the Pariwar Admin. ⚠ This component is rendered ⛔ only when the
-// SERVER answered the visibility read — a `pariwar_admin` gets a **403** there and never sees this
-// section at all. ⭐ AC5's *"visible only to a super_admin"* is therefore satisfied by the server's
-// answer, ⛔ never by a client-side role check (which could not work anyway: both keys are
-// pariwar-dimension and never appear in a session's global grant set).
+// ⛔⛔ `super_admin` ONLY: `2026-09-04-190` **cl.7(c)** reserves REVEALING the target to the Trust. ⛔ Nobody SETS it: the system
+// calculates it (`2026-09-07-204` cl.2). ⚠ This component is rendered ⛔ only when the SERVER answered the read — a `pariwar_admin`
+// gets a **403** there and never sees it. ⛔ Never a client-side role check: it could not work (the key is
+// pariwar-dimension and never appears in a session's global grant set).
 //
 // ⭐⭐ TWO INDEPENDENT SWITCHES, ⛔ NOT A TRI-STATE AND ⛔ NOT ORDERED LEVELS. Three of the four
 // combinations are legal, and revealing to members without revealing publicly is the ORDINARY case.
@@ -58,37 +56,50 @@ export function RevealSwitchesForm({
     watch,
     formState: { errors, isDirty },
   } = useForm<FormValues>({ defaultValues: { rationale: '' }, mode: 'onChange' });
-  const [changedUnderEdit, setChangedUnderEdit] = useState(false);
+  // The recorded switches moved under an edit, and not because of this person's own save. ⚠ Whether to SAY so is decided when drawing.
+  const [movedUnderEdit, setMovedUnderEdit] = useState(false);
+  // The switches of the last save sent from here. A save whose answer was lost may have landed: when the recorded switches then
+  // become these, that is this person's own change read back, ⛔ not somebody else's (`2026-12-28-703` item 2).
+  const lastSentRef = useRef<{ revealToMembers: boolean; revealToPublic: boolean } | null>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
-  // ⭐ Re-seeds from the RECORDED posture on a save and whenever it changes — the form must show the
-  // truth, for the same reason the target form does. ⚠ `rationale` is always blank: a justification
+  // ⭐ Re-seeds from the RECORDED posture on a save and whenever it changes — the form opens on the
+  // truth, ⛔ never on a constant. ⚠ `rationale` is always blank: a justification
   // for a disclosure decision belongs to ONE decision.
   // ⚠⛔ RE-SEED ONLY AN UNTOUCHED FORM (Pass 2 / G3, decision D-C — BigDev option 2). ⛔ This used to
   // reset BOTH toggles AND the rationale on every change of the recorded posture, so a background
-  // refetch wiped a disclosure decision the operator was in the middle of making. ⭐ On THIS form it
-  // was worse than on its sibling: the Save button's `disabled` omits a rationale check, so after
-  // the wipe the operator could submit a BLANK rationale on the disclosure control.
-  const touched =
-    isDirty || revealToMembers !== current.revealToMembers || revealToPublic !== current.revealToPublic;
+  // refetch wiped a disclosure decision the operator was in the middle of making.
+  const differs = revealToMembers !== current.revealToMembers || revealToPublic !== current.revealToPublic;
+  const touched = isDirty || differs;
   useEffect(() => {
     setRevealToMembers(current.revealToMembers);
     setRevealToPublic(current.revealToPublic);
-    setChangedUnderEdit(false);
+    setMovedUnderEdit(false);
+    lastSentRef.current = null;
     setSubmitAttempted(false);
     reset({ rationale: '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- an explicit parent bump after a save
   }, [resetToken]);
 
+  // ⚠ Whether somebody was editing is asked against the switches recorded BEFORE this change. Against the new ones an untouched form
+  // always differs: it kept the old switches and said "while you were editing" to a person who was not (found by Story 11b.18).
+  const recordedRef = useRef(current);
   useEffect(() => {
-    if (touched) {
-      setChangedUnderEdit(true);
+    const before = recordedRef.current;
+    recordedRef.current = current;
+    const wasEditing =
+      isDirty || revealToMembers !== before.revealToMembers || revealToPublic !== before.revealToPublic;
+    if (wasEditing) {
+      const sent = lastSentRef.current;
+      const ownChange =
+        sent !== null && sent.revealToMembers === current.revealToMembers && sent.revealToPublic === current.revealToPublic;
+      setMovedUnderEdit(!ownChange);
       return;
     }
     setRevealToMembers(current.revealToMembers);
     setRevealToPublic(current.revealToPublic);
     reset({ rationale: '' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `touched` is read, not depended on
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the edit is read, not depended on
   }, [current.revealToMembers, current.revealToPublic]);
 
   // ⭐ Tell the parent the moment an edit begins, so a stale "Saved" line from the PREVIOUS
@@ -98,17 +109,18 @@ export function RevealSwitchesForm({
   onEditRef.current = onEdit;
   useEffect(() => {
     if (touched) onEditRef.current?.();
+    else setMovedUnderEdit(false); // the edit is gone: the next one starts from what is recorded now
   }, [touched]);
+
+  // ⭐ Said ONLY while the recorded switches differ from the chosen ones. When they are the same there is nothing to reload for.
+  const changedUnderEdit = movedUnderEdit && differs;
 
   // ⛔ `member ≥ public` — the ONE forbidden combination. ⚠ ONE-WAY: members-without-public is never
   // refused.
   const orderInvalid = revealToPublic && !revealToMembers;
   // ⚠⛔ REACT-HOOK-FORM'S `required` DOES ⛔ NOT TRIM (verified in the installed 7.79.0: `isEmpty`
-  // tests `=== ''`), so `'   '` PASSED it — and this button's `disabled` omitted a rationale check
-  // entirely, unlike its sibling's. ⇒ a whitespace-only rationale was submittable on the DISCLOSURE
-  // control, and the server's 400 rendered as *"check that the AMOUNT is a whole number of rupees …
-  // and that the reason is not excessively LONG"* — on a form with no amount field, telling the
-  // operator their EMPTY reason was too LONG. (Pass 2 / G3.)
+  // tests `=== ''`), so `'   '` PASSES it. ⇒ blank is checked here as well, or a whitespace-only
+  // rationale would be submittable on the DISCLOSURE control and come back as a server 400.
   const rationaleIsBlank = (watch('rationale') ?? '').trim() === '';
   const blocked = pending || orderInvalid || rationaleIsBlank;
   const blockedReason = pending
@@ -129,9 +141,11 @@ export function RevealSwitchesForm({
     if (pending) return;
     // ⭐ Trimmed HERE too — RHF's `required` cannot see whitespace.
     if (values.rationale.trim() === '') return;
-    // ⭐⭐ ⛔ NO DIRTY CHECK, DELIBERATELY — decision **D-D** (BigDev, 2026-09-06). Re-affirming an
-    // unchanged posture with a fresh rationale IS a governed act. ⛔ Do not add one without a
-    // decision entry. See `DriveTargetForm` for the full statement of the accepted cost.
+    // ⭐⭐ ⛔ NO DIRTY CHECK, DELIBERATELY — decision **D-D** (BigDev, 2026-09-06). An operator MAY save unchanged switches with a
+    // fresh rationale: a re-affirmation (*"reaffirmed after the Panel meeting"*) IS a governed act, and the trail is the point.
+    // The cost is accepted: it writes one more audit line and becomes the "last changed" entry. ⛔ Do not disable Save on unchanged
+    // switches: that is a governance change and owes its own decision entry.
+    lastSentRef.current = { revealToMembers, revealToPublic };
     onSubmit({
       visibility: { revealToMembers, revealToPublic },
       rationale: values.rationale.trim(),
@@ -150,9 +164,9 @@ export function RevealSwitchesForm({
         ⭐⭐ FAMILY 13(d), THE SHARPEST INSTANCE. `orderInvalid` is a state AC4 RATIFIES as reachable
         and a test PINS — and ⛔ NEITHER checkbox the operator must change to clear it was marked
         invalid or linked to the message. ⇒ a screen-reader user heard the alert once, then found
-        two unremarkable checkboxes with no route back to why. `aria-describedby` also finally binds
-        `orderHint` (the `member ≥ public` rule) and `noConsumerNote` — the honesty note this story
-        calls "⛔ not optional" — to the controls, so someone who tabs straight here meets them.
+        two unremarkable checkboxes with no route back to why. `aria-describedby` also binds
+        `orderHint` (the `member ≥ public` rule) and `where` (which screens each switch controls)
+        to the controls, so someone who tabs straight here meets them.
       */}
       <label className="flex items-center gap-2 text-sm">
         <input
@@ -162,8 +176,8 @@ export function RevealSwitchesForm({
           aria-invalid={orderInvalid}
           aria-describedby={
             orderInvalid
-              ? 'dt-reveal-order-hint dt-reveal-order-error dt-reveal-no-consumer'
-              : 'dt-reveal-order-hint dt-reveal-no-consumer'
+              ? 'dt-reveal-order-hint dt-reveal-order-error dt-reveal-where'
+              : 'dt-reveal-order-hint dt-reveal-where'
           }
           data-testid="drive-target-reveal-members"
         />
@@ -177,8 +191,8 @@ export function RevealSwitchesForm({
           aria-invalid={orderInvalid}
           aria-describedby={
             orderInvalid
-              ? 'dt-reveal-order-hint dt-reveal-order-error dt-reveal-no-consumer'
-              : 'dt-reveal-order-hint dt-reveal-no-consumer'
+              ? 'dt-reveal-order-hint dt-reveal-order-error dt-reveal-where'
+              : 'dt-reveal-order-hint dt-reveal-where'
           }
           data-testid="drive-target-reveal-public"
         />
@@ -237,20 +251,19 @@ export function RevealSwitchesForm({
         )}
       </div>
 
-      {/*
-        ⚠⛔ THE HONEST NOTE, and it is ⛔ not optional. Nothing renders the target today — Story
-        11b.14 builds the first consumer. An operator who reveals it, goes looking for it on the
-        public page and finds nothing must ⛔ not conclude the switch failed.
-      */}
-      <p
-        id="dt-reveal-no-consumer"
-        className="text-xs opacity-70"
-        data-testid="drive-target-reveal-no-consumer"
-      >
-        {t('driveTarget.reveal.noConsumerNote')}
+      {/* Which screens each switch controls. It must stay true: the three readers are `pool/public-read.ts` (the website's drive list),
+          `pool/member-drive-list.ts` and `pool/member-drive-detail.ts` (the app). */}
+      <p id="dt-reveal-where" className="text-xs opacity-70" data-testid="drive-target-reveal-where">
+        {t('driveTarget.reveal.where')}
       </p>
 
-      {/* ⚠ `aria-disabled`, ⛔ not `disabled` — see `DriveTargetForm` for why. */}
+      {/*
+        ⚠⛔ `aria-disabled`, ⛔ NOT `disabled`. A `disabled` button is removed from the tab order and
+        skipped by some AT browse modes, so a blank form would present a greyed-out control and ⛔ no
+        text saying why (react-hook-form's `required` only appears after a submit ATTEMPT, which a
+        disabled button prevents). ⇒ the button stays focusable, announces its blocked state, and
+        names the reason. The guards are in `submit`.
+      */}
       <button
         type="submit"
         aria-disabled={blocked}

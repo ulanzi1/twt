@@ -5,17 +5,13 @@
 // session (401) bounces to /login.
 //
 // ⛔ THERE IS NO CLIENT-SIDE GRANT GATE, AND ADDING ONE WOULD BREAK THE PAGE FOR EVERYONE.
-// `pariwar.manage_drive_target` and `pariwar.manage_drive_target_visibility` are BOTH
-// PARIWAR-dimension grants and are therefore never present in the session's GLOBAL grant set — a
-// gate modelled on the global-scope pattern (`nationalGrants.includes(...)`, correct for
-// global-dimension permissions) would deny every operator, super_admin included. The REAL boundary
-// is the server's `requirePermissionHook`.
+// `pariwar.manage_drive_target_visibility` is a PARIWAR-dimension grant and is therefore never present in the session's GLOBAL grant
+// set — a gate modelled on the global-scope pattern (`nationalGrants.includes(...)`) would deny every operator, super_admin included.
+// The REAL boundary is the server's `requirePermissionHook`.
 //
-// ⭐⭐ AND THE TWO GATES DENY DIFFERENT PEOPLE, WHICH IS THE DESIGN. A `pariwar_admin` passes the
-// TARGET gate and is denied at the VISIBILITY gate (`2026-09-04-190` cl.7(c) reserves revealing to
-// the Trust). The page treats that second 403 as an ORDINARY outcome and simply omits the reveal
-// section — ⛔ it is not rendered as an error, which is the one thing that would make a Pariwar
-// Admin believe the page is broken.
+// ⭐⭐ A `pariwar_admin` gets a 403 there (`2026-09-04-190` cl.7(c) reserves revealing to the Trust). The page treats it as an ORDINARY
+// outcome and says who decides — ⛔ it is not rendered as an error. The address keeps its name (`2026-12-28-702` DL2), although nobody
+// sets a target here since Story 11b.18: it is calculated.
 //
 // ⛔ Deliberately NOT linked from any nav menu — no per-Pariwar admin hub exists for any sibling tool
 // (nominee-bank-masking, directory-publication, degraded-mode, feature-flags and cycle-freeze are

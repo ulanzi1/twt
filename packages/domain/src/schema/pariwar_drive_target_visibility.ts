@@ -5,30 +5,21 @@
 // Bharti) · `2026-09-04-189` **cl.3** (*member ≥ public*) · `2026-09-06-203` **cl.5** (**D2**).
 //
 // ══════════════════════════════════════════════════════════════════════════════════════════════
-// ⛔⛔ A SEPARATE RECORD, WRITTEN BY A SEPARATE ROLE, UNDER A SEPARATE KEY
+// ⭐ LIVE: WHO MAY SEE THE TARGET, WRITTEN BY A SUPER ADMIN ONLY
 // ══════════════════════════════════════════════════════════════════════════════════════════════
-// `-190` cl.7(a) gives **SETTING** the target to the **Pariwar Admin**; cl.7(c) reserves
-// **REVEALING** it to the **Super Admin**. That split is expressed three times over, deliberately:
-//   1. In the CATALOG — two keys (`pariwar.manage_drive_target` vs
-//      `pariwar.manage_drive_target_visibility`), so an auditor sees it where they would look (D1).
-//   2. HERE, in the SUBSTRATE — two records, so the `pariwar_admin` write path
-//      ⛔ **CANNOT NAME A FLAG COLUMN AT ALL** (D2).
-//   3. In the write paths — two setters, in `pool/drive-target-policy.ts`.
-// ⇒ *"a `pariwar_admin` target change leaves both flags byte-unchanged"* is **TRUE BY
-// CONSTRUCTION**. ⛔ Do ⛔ not merge this table back into the schedule "to save a resolver": the
-// merge is what would let an append-only target write silently re-state — or revert — a disclosure
-// decision that was never the Pariwar Admin's to make.
+// `-190` cl.7(c) reserves **REVEALING** the target to the **Super Admin** (`pariwar.manage_drive_target_visibility`). Three readers
+// follow these switches: the public drive list, and the app's drive list and drive page.
+// ⛔ Nobody SETS the target: it is calculated (`2026-09-07-204` cl.2). The old typed figure sits in
+// `pariwar_drive_target_schedule`, which nothing writes and nothing reads (Story 11b.18). ⛔ Do not merge the two tables.
 //
 // ── ⭐ WHY A PLAIN CONFIG ROW AND ⛔ NOT A SECOND SCHEDULE ────────────────────────────────────────
 // The `pariwar_public_name_presentation` / `pariwar_directory_publication` shape: ONE row per
 // Pariwar (`UNIQUE (pariwar_id)`), mutated in place with `updated_at`. ⚠ **The cost is stated
-// rather than hidden:** unlike the target, a reveal has ⛔ no version chain and ⛔ no effective
+// rather than hidden:** a reveal has ⛔ no version chain and ⛔ no effective
 // window, so a change overwrites the previous value and the TRAIL lives in the §1.5 audit chain
 // rather than in this table. ⭐ That is the same posture as the two sibling disclosure controls
 // above, both of which are `super_admin`-only governed acts — ⛔ it is not a weaker posture invented
-// here. ⚠ `2026-09-05-201`'s `expectedVersion` attaches to the SCHEDULE, which has a version to
-// compare; this record's concurrency posture is its own question, answered by its own setter
-// (`-203` cl.5) — ⛔ do ⛔ not assume it inherits.
+// here. ⚠ ⛔ No `expectedVersion`: the last save wins, by ruling (`-203` cl.5).
 //
 // ── ⛔⛔ BOTH FLAGS LIVE IN **ONE** ROW, AND THAT IS LOAD-BEARING ────────────────────────────────
 // `-189` cl.3's *member ≥ public* forbids ONE of the four combinations —
@@ -68,8 +59,7 @@ export const pariwarDriveTargetVisibility = pgTable(
     // ── The two INDEPENDENT switches (cl.7(c)) ───────────────────────────────────────────────────
     // ⭐ Independent, ⛔ not levels of one tri-state: a Pariwar may reveal to members without
     // revealing publicly, and that is the ordinary case. Both default FALSE — cl.7(b): a Pariwar
-    // with no configuration reveals the target to NOBODY, and a newly SET target is HIDDEN.
-    // ⛔ Setting is ⛔ never revealing.
+    // with no configuration reveals the target to NOBODY.
     revealToMembers: boolean('reveal_to_members').notNull().default(false),
     revealToPublic: boolean('reveal_to_public').notNull().default(false),
 

@@ -686,10 +686,10 @@ export function useSetNomineeBankMaskingSchedule(pariwarId: string) {
   });
 }
 
-// ── Per-Pariwar DRIVE TARGET (Story 11b.13) ───────────────────────────────────
-// TWO queries against TWO server-gated resources. ⭐⭐ The VISIBILITY query 403s for a
-// `pariwar_admin`, and that is an ORDINARY OUTCOME (`2026-09-04-190` cl.7(c)) — the page omits the
-// reveal section rather than rendering an error. ⛔ Do NOT add `retry` to it: retrying a ruled 403
+// ── Per-Pariwar DRIVE TARGET: who may see it (Story 11b.13; Story 11b.18) ─────
+// ONE server-gated resource. ⭐⭐ The query 403s for a
+// `pariwar_admin`, and that is an ORDINARY OUTCOME (`2026-09-04-190` cl.7(c)) — the page says who decides
+// rather than rendering an error. ⛔ Do NOT add `retry` to it: retrying a ruled 403
 // three times would delay the page for every Pariwar Admin to re-learn the same answer.
 //
 // ⚠⛔ A NOTE FOR WHOEVER EDITS THE PROSE IN THIS BLOCK (found 2026-09-06, Story 11b.13).
@@ -703,7 +703,6 @@ export function useSetNomineeBankMaskingSchedule(pariwarId: string) {
 // coverage of the control it exists to protect, on a story that has no business touching it. ⛔ Do
 // not narrow it; just avoid those three words in this slice.
 
-export const driveTargetKey = (pariwarId: string) => ['drive-target', pariwarId] as const;
 export const driveTargetVisibilityKey = (pariwarId: string) =>
   ['drive-target-visibility', pariwarId] as const;
 
@@ -783,14 +782,6 @@ export function sameAttemptBody<T extends object>(ref: { current: AttemptKey | n
   return JSON.stringify(again) === ref.current.sig ? again : body;
 }
 
-/** The Pariwar's current drive target (+ the `version` the form echoes back). */
-export function useDriveTarget(pariwarId: string) {
-  return useQuery({
-    queryKey: driveTargetKey(pariwarId),
-    queryFn: () => api.getDriveTarget(pariwarId),
-  });
-}
-
 /**
  * The Pariwar's reveal switches. ⛔ 403 for anyone but a `super_admin` — EXPECTED, ⛔ not an error
  * to surface.
@@ -813,68 +804,19 @@ export function useDriveTargetVisibility(pariwarId: string) {
 }
 
 /**
- * Set the target, then refresh the query.
- *
- * ⭐⭐ THE REFRESH IS LOAD-BEARING HERE, more than on a typical form: the response carries the NEW
- * `version`, and the next change must echo it back as `expectedVersion` (`2026-09-05-201` cl.4).
- * ⛔ Without this, a second change from the same open page would send a stale version and be refused
- * with a conflict the operator did not cause.
- * ⛔ AND IT DOES ⛔ NOT TOUCH THE VISIBILITY CACHE — a target change cannot alter the reveal flags
- * (D2, true by construction), so invalidating it would imply a coupling that does not exist.
- */
-export function useSetDriveTarget(pariwarId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    // ⭐⭐ `2026-09-05-201` control #1 — the `Idempotency-Key` is supplied BY THE CALLER and held
-    // across an operator's retries of ONE decision (`FeatureFlagsPage` / `CustomFieldsPage` mint it
-    // into a `useRef`). ⚠⛔ IT USED TO BE `crypto.randomUUID()` MINTED HERE, i.e. a NEW key on every
-    // attempt — which defeated the control in the only case that matters (Pass 2 / G3): the server
-    // can answer **503 `idempotency.record_failed`** saying *"retry with the same Idempotency-Key"*,
-    // and there was ⛔ no same key to retry with; and a double-submit sent two keys with one
-    // `expectedVersion`, so the second came back a version conflict blaming a colleague who did
-    // nothing. ⛔ Do not mint a key inside this hook again.
-    mutationFn: ({
-      body,
-      idempotencyKey,
-    }: {
-      body: Parameters<typeof api.setDriveTarget>[1];
-      idempotencyKey: string;
-    }) => api.setDriveTarget(pariwarId, body, idempotencyKey),
-    onSuccess: (row) => {
-      qc.setQueryData(driveTargetKey(pariwarId), row);
-      void qc.invalidateQueries({ queryKey: driveTargetKey(pariwarId) });
-    },
-    // ⭐ A version conflict is the ONE error whose entire purpose is to be recoverable, and without
-    // this the page held the stale version forever: every later submit re-sent it and 409'd again
-    // (Pass 2 / G3). Refetching means the operator's next attempt carries the CURRENT version.
-    onError: () => {
-      void qc.invalidateQueries({ queryKey: driveTargetKey(pariwarId) });
-    },
-  });
-}
-
-/**
  * Set the reveal switches, then refresh the query.
- *
- * ⛔ Likewise does ⛔ NOT touch the TARGET cache — a reveal can never change what is being revealed.
+ * The PAGE supplies the `Idempotency-Key` (`attemptKey`). ⛔ After an error nothing is loaded again (`2026-12-28-703` item 2): after a
+ * lost answer a reload could show the person their own change as if somebody else had made it.
+ * `networkMode: 'always'` — by default a save made offline is held, silently, until the connection returns; the person must be told.
  */
 export function useSetDriveTargetVisibility(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({
-    // ⭐ Same seam as the target setter, and the same Pass-2 correction: the key is CALLER-SUPPLIED
-    // and held across retries of one decision, ⛔ never minted per attempt here.
-    mutationFn: ({
-      body,
-      idempotencyKey,
-    }: {
-      body: Parameters<typeof api.setDriveTargetVisibility>[1];
-      idempotencyKey: string;
-    }) => api.setDriveTargetVisibility(pariwarId, body, idempotencyKey),
+    networkMode: 'always',
+    mutationFn: (vars: { body: Parameters<typeof api.setDriveTargetVisibility>[1]; idempotencyKey: string }) =>
+      api.setDriveTargetVisibility(pariwarId, vars.body, vars.idempotencyKey),
     onSuccess: (row) => {
       qc.setQueryData(driveTargetVisibilityKey(pariwarId), row);
-      void qc.invalidateQueries({ queryKey: driveTargetVisibilityKey(pariwarId) });
-    },
-    onError: () => {
       void qc.invalidateQueries({ queryKey: driveTargetVisibilityKey(pariwarId) });
     },
   });

@@ -1,13 +1,15 @@
 // An OPTIONAL `Idempotency-Key` for an admin write — Story 11b.24 (AC 5, 6; decisions `2026-09-05-201` cl.2-3, `2026-12-26-668`).
 //
-// Used by the masking schedule and the two contribution-amount writes. ⛔ Other modules keep their own; do not move them here in
-// passing.
+// Used by the masking schedule, the two contribution-amount writes and the drive-target reveal (Story 11b.18). ⛔ Other modules keep
+// their own; do not move them here in passing.
 //
 // ⭐ THE CONTRACT: `run` HAS COMMITTED when it resolves, and has changed NOTHING when it throws. The result is recorded AFTER the
-// commit, so a replay can never describe a write that did not land. (The drive-target helper records before its commit, so it can.)
+// commit, so a replay can never describe a write that did not land.
 //   · `run` throws          ⇒ the key is freed; the same key may be tried again.
 //   · only the record fails ⇒ the change IS saved. It is logged, the key is freed and the real answer is returned. A second press
-//                             then runs again and is refused by the version check: nothing is saved twice.
+//                             then runs again. Where the write has a version check it is refused there: nothing is saved twice.
+//                             ⚠ THE REVEAL HAS NONE, by ruling (`2026-09-06-203` cl.5): it saves the same values again, with a
+//                             second audit line, and would replace a different decision made in between.
 //   · no header             ⇒ `run`, exactly as before (`-201` cl.3, opt-in).
 //
 // ⚠ The caller checks the key BEFORE its `expectedVersion` (`-201` cl.2): a person's own retry carries the old version, and must get
@@ -19,8 +21,8 @@
 //
 // ⚠ TWO WINDOWS (code review 2026-12-27; the `data-protection/handlers.ts` split). A claim holds for `CLAIM_TTL_SECONDS` while its
 // request runs, so a key whose process died says "still being saved" for minutes, ⛔ not for a day. Once the answer is recorded it
-// is replayed for `REPLAY_TTL_SECONDS`. A claim that is taken over after it expired runs again and is refused by the version
-// check when the first run did commit: nothing is saved twice.
+// is replayed for `REPLAY_TTL_SECONDS`. A claim that is taken over after it expired runs again. When the first run did
+// commit, a version check refuses the second: nothing is saved twice. ⚠ The reveal has no version check: it saves the same values again.
 //
 // ⚠ Claim BEFORE opening a scope transaction where the route opens its own: the store takes its own connection.
 
@@ -31,7 +33,7 @@ import { BadRequestError, ConflictError } from '../http-errors.js';
 
 /** How long a claim holds while its request runs. It must exceed the handler's runtime; a dead claim blocks only this long. */
 const CLAIM_TTL_SECONDS = 300;
-/** How long a recorded answer is replayed for the same key. An operator's or a proxy's retry lands well inside this; the drive-target window. */
+/** How long a recorded answer is replayed for the same key. An operator's or a proxy's retry lands well inside this. */
 const REPLAY_TTL_SECONDS = 24 * 60 * 60;
 const MAX_KEY_LENGTH = 255;
 

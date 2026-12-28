@@ -172,7 +172,7 @@ export function formatCurrencyShort(amount: number, locale: Locale): string {
   // `z.number().int().nonnegative()` — **unbounded**. ⇒ ⭐ **the real guarantee is the `9e13` guard
   // above**, which every caller passes through unconditionally, and the two known ceilings sit far
   // inside it: `MAX_DERIVED_DRIVE_TARGET_INR` is ₹1,000 crore (`1e10`) for the derived लक्ष्य, and
-  // `MAX_DRIVE_TARGET_INR` ₹10 crore for the admin-typed one.
+  // `MAX_DRIVE_TARGET_INR` ₹10 crore for the old typed one (nobody types a target since Story 11b.18).
   // ⛔ Do ⛔ not "simplify" this back to dividing first.
   // ⚠ Every value in `currency-short.test.ts` was float-exact, so the suite was **GREEN on a broken
   // function** — ⭐ the mismatching values are now pinned there by name.

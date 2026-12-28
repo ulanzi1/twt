@@ -220,20 +220,49 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
     }
   });
 
-  it('Story 11b.13 — pariwar.manage_drive_target is granted to pariwar_admin (+ super_admin auto)', () => {
-    const KEY = 'pariwar.manage_drive_target';
-    const holders = defaultRoleBundles
-      .filter((b) => (b.permissions as readonly string[]).includes(KEY))
-      .map((b) => b.role)
-      .sort();
-    // `2026-09-04-190` cl.7(a) (Trustee Panel) names the Pariwar Admin as the setter; super_admin
-    // auto-derives from PERMISSION_CATALOG.keys.
-    expect(holders).toEqual(['pariwar_admin', 'super_admin']);
-    // ⛔ district_admin / state_trustee are INERT in both directions on a pariwar-dimension key
-    // ([[project_rbac_geo_scope_containment]]); no other role holds it.
-    for (const role of ['district_admin', 'state_trustee', 'block_admin', 'verifier', 'auditor', 'finance_officer', 'it_cell', 'helpline_operator', 'media_comms', 'field_worker', 'trustee_panel'] as const) {
-      expect((bundleForRole(role)?.permissions as readonly string[]).includes(KEY)).toBe(false);
-    }
+  describe('Story 11b.18 — pariwar.manage_drive_target is refused for every role', () => {
+    const REMOVED_KEY = 'pariwar.manage_drive_target';
+    const PARIWAR = '11111111-1111-1111-1111-111111111111';
+
+    it('⛔ no seeded bundle names it', () => {
+      const holders = defaultRoleBundles
+        .filter((b) => (b.permissions as readonly string[]).includes(REMOVED_KEY))
+        .map((b) => b.role);
+      expect(holders).toEqual([]);
+    });
+
+    it.each(SEEDED_ROLES)('%s: refused at a scope that allows the same grant a key the role holds', (role) => {
+      const bundle = bundleForRole(role);
+      if (bundle === undefined) throw new Error(`no bundle for ${role}`);
+      const dimension = bundle.scopeCeiling;
+      const value = dimension === 'global' ? null : dimension === 'pariwar' ? PARIWAR : `node-${dimension}`;
+      const grant = { pariwarId: PARIWAR, role, scopeDimension: dimension, scopeValue: value };
+      const resource = { dimension, value, pariwarId: PARIWAR };
+
+      // The control: the grant and the scope are good. Without it a mistake in either would also read as "refused".
+      const held = bundle.permissions[0];
+      if (held === undefined) {
+        expect(role, 'the only seeded role that holds no key').toBe('media_comms');
+      } else {
+        expect(hasPermission([grant], held, resource)).toBe(true);
+      }
+      expect(hasPermission([grant], REMOVED_KEY, resource)).toBe(false);
+    });
+
+    it.each(['super_admin', 'pariwar_admin'] as const)(
+      '%s, the two who held it: refused at the Pariwar the old route checked',
+      (role) => {
+        const grant = {
+          pariwarId: PARIWAR,
+          role,
+          scopeDimension: role === 'super_admin' ? 'global' : 'pariwar',
+          scopeValue: role === 'super_admin' ? null : PARIWAR,
+        } as const;
+        const resource = { dimension: 'pariwar', value: PARIWAR, pariwarId: PARIWAR } as const;
+        expect(hasPermission([grant], 'pariwar.manage_custom_fields', resource)).toBe(true); // the control
+        expect(hasPermission([grant], REMOVED_KEY, resource)).toBe(false);
+      },
+    );
   });
 
   it('Story 6.20 — the four nominee-history keys each have exactly ONE granted role (+ super_admin by construction)', () => {
@@ -576,10 +605,8 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
       .filter((b) => (b.permissions as readonly string[]).includes(VISIBILITY_KEY))
       .map((b) => b.role)
       .sort();
-    // ⭐⭐ THE REGRESSION THIS TEST EXISTS TO PREVENT: the WRITE key quietly carrying the REVEAL.
-    // `2026-09-04-190` cl.7(c) reserves the disclosure act to the Trust, and D1 (Decision
-    // `2026-09-06-203`) made that split STRUCTURAL — two catalog keys, not one key plus a role check
-    // inside a route handler. ⛔ `pariwar_admin` holds the setter and must NEVER hold this.
+    // `2026-09-04-190` cl.7(c) reserves the reveal to the Trust. ⛔ A `pariwar_admin` must NEVER hold this. (Until Story 11b.18 that
+    // role held a second key, for setting the target; the target is calculated now, and that key is gone.)
     expect(holders).toEqual(['super_admin']);
     expect((bundleForRole('pariwar_admin')?.permissions as readonly string[]).includes(VISIBILITY_KEY)).toBe(false);
     // ⭐ AND super_admin holds it WITHOUT a bundle edit — `roles.ts` never names this key. Its
@@ -590,8 +617,6 @@ describe('defaultRoleBundles — the seeded roles (FR-46)', () => {
     for (const role of ['pariwar_admin', 'district_admin', 'state_trustee', 'block_admin', 'verifier', 'auditor', 'finance_officer', 'it_cell', 'helpline_operator', 'media_comms', 'field_worker', 'trustee_panel'] as const) {
       expect((bundleForRole(role)?.permissions as readonly string[]).includes(VISIBILITY_KEY)).toBe(false);
     }
-    // ⭐ The two keys are DISTINCT holders sets — the whole point of minting two.
-    expect((bundleForRole('pariwar_admin')?.permissions as readonly string[]).includes('pariwar.manage_drive_target')).toBe(true);
   });
 
   it('Story 10.5 — news.manage is granted ONLY to pariwar_admin (+ super_admin); media_comms + district_admin NOT granted', () => {

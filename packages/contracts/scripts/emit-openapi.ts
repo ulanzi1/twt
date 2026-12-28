@@ -248,15 +248,10 @@ const { DirectoryPublicationStatusResponse, SetDirectoryPublicationRequest } = a
 const { NomineeBankMaskingScheduleResponse, SetNomineeBankMaskingRequest } = await import(
   '../src/nominee-bank-masking/index.js'
 );
-// Story 11b.13 — the per-Pariwar DRIVE TARGET admin DTOs. TWO resources under TWO keys: the target
-// (`pariwar_admin`) and the reveal switches (⛔ `super_admin` ONLY). ⛔ Never one resource with a
-// role-shaped response — that would put the authority boundary inside a handler.
-const {
-  DriveTargetResponse,
-  DriveTargetVisibilityResponse,
-  SetDriveTargetRequest,
-  SetDriveTargetVisibilityRequest,
-} = await import('../src/drive-target/index.js');
+// Story 11b.13 — the per-Pariwar DRIVE TARGET admin DTOs: the reveal switches (⛔ `super_admin` ONLY).
+const { DriveTargetVisibilityResponse, SetDriveTargetVisibilityRequest } = await import(
+  '../src/drive-target/index.js'
+);
 // Story 11b.7 — the per-Pariwar SAHYOG TOTALS admin DTO (`reconciliation.review`). ⛔ ADMIN ONLY —
 // a public total needs a trustee-attested entry first (Decision `2026-12-19-614`).
 const { PariwarSahyogTotalsResponse } = await import('../src/sahyog-totals/index.js');
@@ -641,19 +636,9 @@ for (const [name, schema] of Object.entries(nomineeBankMaskingComponents)) {
   registry.register(name, schema);
 }
 
-// Story 11b.13 — per-Pariwar drive-target components. FOUR shapes across TWO resources, because
-// `2026-09-04-190` cl.7 splits SETTING the figure from REVEALING it and Decision `2026-09-06-203`
-// made that split structural (two keys, two DB records, two route gates).
-// ⛔⛔ The target is STRICTLY POSITIVE on the wire (`.positive()`, ⛔ never `.nonnegative()`): ₹0 is a
-// different state from "no target set", which is the ABSENCE of a schedule row (`configured: false`).
-// ⚠⛔ AMENDED 2026-09-07 — ⭐ the bound STANDS; ⛔ its stated ground is superseded and is NAMED, ⛔ not
-// deleted. It read "Story 11b.14's meter divides by it, so ₹0 is a division by zero". ⛔ FALSE about
-// that story: the Trustee Panel ruled the bar measures CONTRIBUTORS (`confirmedCount ÷
-// assignedCount`), so it ⛔ never divides by the target (`2026-09-07-204` cl.1, superseding
-// `2026-09-04-191` cl.4). ⛔ NO behaviour moves — ⛔ only the sentence.
+// Story 11b.13 — per-Pariwar drive-target components: the two shapes of the reveal switches. Story 11b.18 removed the two that set
+// a target: it is calculated, per drive (`2026-09-07-204` cl.2).
 const driveTargetComponents = {
-  DriveTargetResponse: DriveTargetResponse.openapi('DriveTargetResponse'),
-  SetDriveTargetRequest: SetDriveTargetRequest.openapi('SetDriveTargetRequest'),
   DriveTargetVisibilityResponse: DriveTargetVisibilityResponse.openapi(
     'DriveTargetVisibilityResponse',
   ),
@@ -2828,24 +2813,14 @@ registry.registerPath({
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
-// ── Story 11b.13 — the per-Pariwar DRIVE TARGET (`2026-09-04-190` cl.7, Trustee-ratified) ──
-// FOUR routes under TWO DIFFERENT GATES, and the split is deliberately visible in the path table:
-// a Pariwar Admin SETS the whole-INR figure; ⛔ only a Super Admin REVEALS it.
-// ⭐⭐ TWO RESOURCES, ⛔ NOT one with a role-shaped response. A single endpoint returning the reveal
-// flags "when the caller also holds the reveal key" would put an authority boundary INSIDE A
-// HANDLER — the exact shape Decision `2026-09-06-203`'s two-key (D1) and two-record (D2) splits
-// exist to keep out of handlers. A `pariwar_admin` gets a 403 on the visibility routes.
-// ⚠⛔ AND NOTHING RENDERS THE TARGET. cl.7(b) makes the figure invisible to members and the public;
-// Story 11b.14 is the first consumer and reads it SERVER-SIDE only. ⛔ It appears on NO public or
-// member path in this document, and must not.
+// ── Story 11b.13 — the per-Pariwar DRIVE TARGET: who may SEE it (`2026-09-04-190` cl.7(c), Trustee-ratified) ──
+// TWO routes, ⛔ `super_admin` ONLY. ⛔ No route sets the target: the system calculates it for each drive (`2026-09-07-204` cl.2), and
+// Story 11b.18 removed the two that did. The calculated figure is shown on the public drive list, and on the app's drive list and
+// drive page, only while the matching switch is on; it travels in those surfaces' own shapes.
 const driveTargetTags = ['drive-target'];
 const driveTargetParams = z.object({ pariwarId: z.string().uuid() });
 const driveTargetAuth = errorResponse('Authentication required');
-const driveTargetForbidden = errorResponse(
-  'Forbidden — requires pariwar.manage_drive_target at pariwar scope (pariwar_admin or super_admin)',
-);
-// ⭐ 404 — code review Pass 2 / G2. A REAL, TESTED status on all four routes that was documented on
-// NONE of them. It is a DIFFERENT LAYER from the 403: scope resolution never attaches a Pariwar the
+// ⭐ 404 — a REAL, TESTED status on both routes. It is a DIFFERENT LAYER from the 403: scope resolution never attaches a Pariwar the
 // acting admin has no grant for at all, so the route is "not found" rather than "forbidden".
 // ⛔ Without this a generated client treats it as a transport failure or a missing endpoint.
 const driveTargetNotFound = errorResponse(
@@ -2854,117 +2829,8 @@ const driveTargetNotFound = errorResponse(
 );
 const driveTargetRevealForbidden = errorResponse(
   'Forbidden — requires pariwar.manage_drive_target_visibility at pariwar scope (super_admin ONLY; ' +
-    'a pariwar_admin holds the WRITE key and is denied here by ruling, 2026-09-04-190 cl.7(c))',
+    'a pariwar_admin is denied by ruling, 2026-09-04-190 cl.7(c))',
 );
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/v1/p/{pariwarId}/admin/drive-target',
-  summary: "Read the Pariwar's drive target",
-  description:
-    "Returns the whole-rupee target recorded for the Pariwar's Sahyog Drives, plus the " +
-    'last-changing admin display name, rationale, effective-from instant and schedule version. ' +
-    '`configured: false` means NO target has ever been set — a different fact from a Pariwar ' +
-    'that set a small target, which is why it is reported explicitly rather than inferred from a ' +
-    'null. NOTE (2026-09-07): this description previously said `configured: false` renders as NO ' +
-    'progress bar at all. That is SUPERSEDED and is recorded rather than removed — the public ' +
-    "bar's denominator is the pool's assignee count, so a roster always exists and the bar always " +
-    'renders (Decision 2026-09-07-204 cl.1). The successor rule is narrower: no public reveal ' +
-    'means no expected figure, and that turns on the visibility record, not on this flag. The `version` returned here MUST ' +
-    'be echoed back as `expectedVersion` on the next PUT (Decision 2026-09-05-201 cl.4/cl.5). ' +
-    'The target is NOT shown to members or the public in any state (Decision 2026-09-04-190 ' +
-    'cl.7(b)); revealing it is a separate, super_admin-only act on a separate resource. ' +
-    'Requires pariwar.manage_drive_target at pariwar scope.',
-  tags: driveTargetTags,
-  request: { params: driveTargetParams },
-  responses: {
-    200: {
-      description: 'The drive target in force',
-      content: jsonOf(driveTargetComponents.DriveTargetResponse),
-    },
-    401: driveTargetAuth,
-    403: driveTargetForbidden,
-    404: driveTargetNotFound,
-  } as Parameters<typeof registry.registerPath>[0]['responses'],
-});
-
-registry.registerPath({
-  method: 'put',
-  path: '/api/v1/p/{pariwarId}/admin/drive-target',
-  summary: "Set the Pariwar's drive target (rationale + expectedVersion required; audited)",
-  description:
-    "Sets the whole-rupee figure the Pariwar's drives aim to raise. The prior target is CLOSED " +
-    'and a new one opened, so every superseded target survives as a governance trail. The target ' +
-    'must be a whole number of rupees, STRICTLY GREATER THAN ZERO (0 is a different state from ' +
-    '"no target set", which is the absence of a schedule row) and within the data-sanity ceiling. ' +
-    'NOTE (2026-09-07): TWO statements previously here are SUPERSEDED and are recorded rather ' +
-    'than removed. (1) "the SAME target for every drive in the Pariwar (Decision 2026-09-04-189 ' +
-    'cl.2(d))" — the public expected figure is now DERIVED per drive from that pool\'s assignee ' +
-    'count and fixed amount, so cl.2(d) is superseded as to the VALUE (Decision 2026-09-07-204 ' +
-    'cl.2). (2) "Story 11b.14 divides by it, so 0 is a division by zero" — the public progress ' +
-    'bar measures contributors and never divides by this target (cl.1). This schedule ' +
-    'consequently has NO public consumer; it is retained, not deleted, and must not be described ' +
-    'as a live control until it has one. A non-empty rationale is REQUIRED and is ' +
-    'rejected at the contract boundary with a 400 when absent. ' +
-    '`expectedVersion` is REQUIRED and nullable (null = "I believe this Pariwar has no target ' +
-    'yet"): a mismatch means someone else changed the target since you read it, and returns 409 ' +
-    'rather than silently overwriting their change with your rationale attached. An optional ' +
-    '`Idempotency-Key` header is evaluated BEFORE that version check — never after: reversed, a ' +
-    'legitimate retry after a timeout would carry a stale version and be told "someone else ' +
-    'changed this" when the someone was itself. ' +
-    "The acting admin's display name is resolved SERVER-SIDE from users.display_name and is never " +
-    "accepted from the caller, and the effective-from instant is the SERVER's. Writes a §1.5 " +
-    'hash-chain audit line, written on a separate service connection and paired with a compensating ' +
-    'entry if the change fails — NOT in the same transaction as the change itself. The line\'s id ' +
-    'is recorded on the written row as its audit anchor. ' +
-    'SETTING IS NEVER REVEALING: a newly set target stays hidden from members and the public until ' +
-    'a super_admin reveals it on the separate visibility resource. ' +
-    'Requires pariwar.manage_drive_target at pariwar scope.',
-  tags: driveTargetTags,
-  request: {
-    params: driveTargetParams,
-    body: { content: jsonOf(driveTargetComponents.SetDriveTargetRequest), required: true },
-  },
-  responses: {
-    200: {
-      description: 'The updated drive target',
-      content: jsonOf(driveTargetComponents.DriveTargetResponse),
-    },
-    400: errorResponse(
-      'Request validation failed (an empty rationale, or a target that is not a whole number of ' +
-        'rupees strictly greater than 0 and within the ceiling). Note the rationale is TRIMMED ' +
-        'before both length checks, so a whitespace-only value fails minLength and a maxLength ' +
-        'value with surrounding whitespace is accepted. ' +
-        'ALSO: an unusable Idempotency-Key — sent more than once, or blank ' +
-        '(pariwar.drive_target_idempotency_key_invalid); an unusable key is REFUSED rather than ' +
-        'silently ignored, because a caller that believes it is protected and is not will retry ' +
-        'into a duplicate. ' +
-        'ALSO, on a multi-node deployment only: pariwar.drive_target_effective_from_skew, when ' +
-        "this node's clock trails the open head's by more than the permitted skew. The caller " +
-        'supplies no instant, so this reflects server clock drift, not the request.',
-    ),
-    401: driveTargetAuth,
-    403: driveTargetForbidden,
-    404: driveTargetNotFound,
-    409: errorResponse(
-      'The acting admin has no users.display_name (admin.display_name_missing); OR the ' +
-        'expectedVersion does not match the current target (pariwar.drive_target_version_conflict) ' +
-        '— re-read and re-submit; OR a change with this Idempotency-Key is already in progress',
-    ),
-    422: errorResponse(
-      'BACKSTOP ONLY — not reachable through this API. The change is malformed as a GOVERNANCE ' +
-        'RECORD (pariwar.drive_target_ungoverned_change). Every condition that raises it is ' +
-        'pre-empted upstream: a blank rationale fails contract validation (400), the audit anchor ' +
-        'is always server-minted, a missing display name returns 409, and a missing grant returns ' +
-        '403. Documented because the domain accessor can still raise it for a non-HTTP caller',
-    ),
-    503: errorResponse(
-      'The idempotency record could not be written (idempotency.record_failed). The change may ' +
-        'well have been applied — retry WITH THE SAME Idempotency-Key, which is exactly what the ' +
-        'key makes safe',
-    ),
-  } as Parameters<typeof registry.registerPath>[0]['responses'],
-});
 
 registry.registerPath({
   method: 'get',
@@ -2977,9 +2843,8 @@ registry.registerPath({
     '(Decision 2026-09-04-190 cl.7(b)) — a fail-CLOSED default, and the operator is told which ' +
     'state they are looking at because "nobody chose this" and "the Trust decided to hide it" are ' +
     'different facts. ' +
-    'This is a SEPARATE RESOURCE under a SEPARATE KEY on purpose: a pariwar_admin holds the target ' +
-    'write key and is denied HERE, so the switches are visible only to a super_admin without any ' +
-    'handler branching on the caller\'s role. ' +
+    'The target itself is calculated for each drive (members assigned to it, times the amount ' +
+    'each member gives); nobody sets it, and this answer does not carry it. ' +
     'Requires pariwar.manage_drive_target_visibility at pariwar scope (super_admin ONLY).',
   tags: driveTargetTags,
   request: { params: driveTargetParams },
@@ -3007,11 +2872,16 @@ registry.registerPath({
     'unauthenticated internet more than a member of the Pariwar the figure belongs to (Decision ' +
     '2026-09-04-189 cl.3); it returns 422 and is also refused by a database CHECK. ' +
     'A non-empty rationale is REQUIRED. This request CANNOT carry a target — a reveal can never ' +
-    'change what is being revealed. Writes a §1.5 hash-chain audit line. ' +
+    'change what is being revealed. There is no version check: the last save wins (Decision ' +
+    '2026-09-06-203 cl.5). An optional `Idempotency-Key` header makes a retry of the same request ' +
+    'return the first answer. Writes a §1.5 hash-chain audit line on a separate connection, paired ' +
+    'with a compensating entry if the change or its commit fails; the id of the line is recorded ' +
+    'on the written row. ' +
     'Requires pariwar.manage_drive_target_visibility at pariwar scope (super_admin ONLY).',
   tags: driveTargetTags,
   request: {
     params: driveTargetParams,
+    headers: optionalIdempotencyKeyHeader,
     body: {
       content: jsonOf(driveTargetComponents.SetDriveTargetVisibilityRequest),
       required: true,
@@ -3024,26 +2894,24 @@ registry.registerPath({
     },
     400: errorResponse(
       'Request validation failed (an empty or whitespace-only rationale — the value is TRIMMED ' +
-        'before both length checks). ALSO: an unusable Idempotency-Key, sent more than once or ' +
-        'blank (pariwar.drive_target_idempotency_key_invalid)',
+        'before both length checks); OR an unusable Idempotency-Key — blank, longer than 255 ' +
+        'characters, or containing a comma, which is how a repeated header arrives ' +
+        '(pariwar.drive_target_idempotency_key_invalid)',
     ),
     401: driveTargetAuth,
     403: driveTargetRevealForbidden,
     404: driveTargetNotFound,
     409: errorResponse(
       'The acting admin has no users.display_name (admin.display_name_missing); OR a change with ' +
-        'this Idempotency-Key is already in progress ' +
-        '(pariwar.drive_target_idempotency_in_progress) — this route is idempotency-wrapped too',
+        'this Idempotency-Key is still being saved ' +
+        '(pariwar.drive_target_idempotency_in_progress)',
     ),
     422: errorResponse(
       'The target cannot be revealed to the public while it is hidden from members ' +
         '(pariwar.drive_target_visibility_invalid) — also refused by a database CHECK. ' +
         '(pariwar.drive_target_ungoverned_change is registered at 422 but is BACKSTOP ONLY, not ' +
-        'reachable through this API — see the target PUT for why)',
-    ),
-    503: errorResponse(
-      'The idempotency record could not be written (idempotency.record_failed) — retry WITH THE ' +
-        'SAME Idempotency-Key',
+        'reachable through this API: a blank rationale is a 400, the audit anchor is always ' +
+        'server-minted, a missing display name is a 409 and a missing grant is a 403)',
     ),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });

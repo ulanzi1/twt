@@ -8,11 +8,8 @@
 // written up front.
 //
 // ⛔ THE GAP IS ⛔ NOT THEORETICAL HERE EITHER:
-//   · `getDriveTargetHead` takes `.limit(1)` with ⛔ NO `ORDER BY`. Its determinism IS the partial
-//     unique index. Drop the index and two open heads coexist ⇒ the console shows one target while
-//     the resolver picks another, and `2026-09-05-201`'s `expectedVersion` guard compares against
-//     whichever head Postgres happened to return. Every accessor-level test stays green through
-//     that, because none of them ever creates two open heads.
+//   · "one row in force per Pariwar" on the schedule table IS the partial unique index. Nothing writes that table since Story
+//     11b.18, and it is kept (`2026-09-07-204` cl.10): the index is the only thing that still says so.
 //   · `pariwar_drive_target_visibility_member_ge_public` is the DB half of a **DISCLOSURE** rule
 //     (`2026-09-04-189` cl.3). If it were dropped, only the handler would stand between the
 //     unauthenticated public and seeing more than a member of the Pariwar sees.
@@ -177,9 +174,8 @@ describe.skipIf(!hasDatabase)('drive-target tables — RLS + DB-level backstops'
   });
 
   it('⭐⭐ enforces AT MOST ONE OPEN HEAD per Pariwar (23505 on a second `effective_until IS NULL`)', async () => {
-    // ⛔⛔ THE LOAD-BEARING ONE. `getDriveTargetHead` takes `.limit(1)` with NO `ORDER BY`, so its
-    // determinism IS this index — and `2026-09-05-201`'s `expectedVersion` guard compares against
-    // whatever it returns. Two open heads ⇒ the lost-update guard itself becomes non-deterministic.
+    // ⛔⛔ THE LOAD-BEARING ONE. "At most one row in force per Pariwar" is true only because of this index: nothing in code
+    // checks it, and the table outlived its setter (Story 11b.18).
     const { tx, client } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const now = new Date();
@@ -227,10 +223,7 @@ describe.skipIf(!hasDatabase)('drive-target tables — RLS + DB-level backstops'
   });
 
   it('⭐ …but a ZERO-WIDTH `[T, T)` window is LEGAL — `>=`, ⛔ not `>`', async () => {
-    // ⚠ The other side of the same constraint, and ⛔ not pedantry: the close-head step sets
-    // `effective_until = effective_from` of the superseding row, so a supersession at the SAME
-    // instant produces exactly this window. A `>` constraint would make an ordinary rapid
-    // re-configuration fail. The resolver's `effective_until > asOf` predicate never matches it.
+    // ⚠ The other side of the same constraint: a row superseded at the SAME instant it started has exactly this window. The resolver's `effective_until > asOf` predicate never matches it.
     const { tx, client } = getTx();
     await enterAppScope(client, PARIWAR_A);
     const t = new Date();
@@ -242,15 +235,8 @@ describe.skipIf(!hasDatabase)('drive-target tables — RLS + DB-level backstops'
   });
 
   it('⭐⭐ THE DB CEILING **IS** `MAX_DRIVE_TARGET_INR` — the "KEEP IN SYNC" obligation, MECHANIZED', async () => {
-    // ⚠⛔ THE GAP THIS CLOSES (code review Pass 2, all three layers). The ceiling lives in FOUR
-    // artifacts: this constant, the hand-authored literal in migration `0115` (which is FROZEN and
-    // deliberately never regenerated), a third literal in `@twt/contracts`, and the drizzle
-    // declaration — which alone derives it. Four comments say "keep IN SYNC" and ⛔ nothing enforced
-    // it. Every ceiling test asserted rejection ABOVE a HARD-CODED `100_000_001`, so raising
-    // `MAX_DRIVE_TARGET_INR` left the applied DB CHECK stale while every suite stayed green — and a
-    // value the app now accepts would die at Postgres as a bare `23514`, which is ⛔ not in the
-    // error-mapping registry ⇒ the opaque 500 that `2026-09-05-201` exists to prevent. ⭐ That is
-    // this story's own named failure mode, reproduced by the discipline meant to avoid it.
+    // The ceiling lives in this constant, in the hand-authored literal in migration `0115` (FROZEN, never regenerated), and in the
+    // drizzle declaration, which alone derives it. Raising the constant would leave the applied CHECK stale with every suite green.
     // ⇒ ask the DATABASE what its bound actually is.
     const { tx, client } = getTx();
     await enterAppScope(client, PARIWAR_A);
@@ -336,10 +322,8 @@ describe.skipIf(!hasDatabase)('drive-target tables — RLS + DB-level backstops'
   });
 
   it('⛔ the SCHEDULE table carries ⛔ NO reveal-flag column (D2, asserted against the catalog)', async () => {
-    // ⭐⭐ THE STRUCTURAL GUARANTEE, ASSERTED AS A DB FACT. AC3's "a `pariwar_admin` target change
-    // leaves both flags byte-unchanged" is TRUE BY CONSTRUCTION only while this holds. A future
-    // "simplification" that merges the two records back together fails HERE, loudly, rather than
-    // silently re-creating the authority collapse D2 was ruled to prevent.
+    // ⭐⭐ THE STRUCTURAL GUARANTEE, ASSERTED AS A DB FACT (D2). A "simplification" that merges the retired figure into the live
+    // reveal record fails HERE, loudly.
     const { client } = getTx();
     const cols = await client.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns WHERE table_name = $1`,

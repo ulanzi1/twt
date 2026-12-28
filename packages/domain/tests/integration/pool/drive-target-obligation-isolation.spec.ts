@@ -6,7 +6,7 @@
 // ══════════════════════════════════════════════════════════════════════════════════════════════
 // ⭐⭐ WHY THIS FILE EXISTS AT ALL, GIVEN THE TARGET IS OBVIOUSLY UNRELATED
 // ══════════════════════════════════════════════════════════════════════════════════════════════
-// The target is a **PRESENTATION DENOMINATOR**. A member's obligation is `pools.fixed_amount`. ⇒ the
+// The target is a figure for DISPLAY. A member's obligation is `pools.fixed_amount`. ⇒ the
 // two are unrelated **today**, and this file's job is to make that a PINNED FACT rather than an
 // observation about the current code.
 //
@@ -20,26 +20,21 @@
 //   · (a) STRUCTURAL — `pool/fixed-amount.ts`, the module that decides what a member owes, does
 //        ⛔ NOT reference the drive target in any form. A source-level assertion, because a
 //        behavioural test can only sample the inputs it happens to try.
-//   · (b) BEHAVIOURAL — `getEffectiveFixedAmount` returns the IDENTICAL amount with the target
+//   · (b) BEHAVIOURAL — `getEffectiveFixedAmount` returns the IDENTICAL amount with a typed target
 //        **unset**, **set** and **changed**, including a target far larger and far smaller than the
-//        obligation.
-//   · (c) AND THE REVERSE DIRECTION — `pools.fixed_amount` is UNTOUCHED by a target write.
+//        obligation. Nothing in the product writes a typed target since Story 11b.18; the rows are inserted directly, because the
+//        table is kept (`2026-09-07-204` cl.10) and an old row must not matter either.
 //
 // Live DB only.
 
-import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { userId as toUserId } from '../../../src/ids/index.js';
-import {
-  getEffectiveFixedAmount,
-  setDriveTargetSchedule,
-} from '../../../src/pool/index.js';
-import type { EffectiveGrant } from '../../../src/rbac/index.js';
+import { getEffectiveFixedAmount, resolveEffectiveDriveTargetInr } from '../../../src/pool/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_A, enterAppScope } from '../_helpers.js';
@@ -50,24 +45,6 @@ const at = (n: number) => new Date(T0.getTime() + n * DAY_MS);
 
 const ACTOR = toUserId('55555555-5555-5555-5555-555555555555');
 const OBLIGATION_INR = 500;
-
-function pariwarAdminGrants(pariwarId: string): EffectiveGrant[] {
-  return [{ role: 'pariwar_admin', pariwarId, scopeDimension: 'pariwar', scopeValue: pariwarId }];
-}
-
-function targetInput(targetInr: number, expectedVersion: number | null, effectiveFrom: Date) {
-  return {
-    pariwarId: PARIWAR_A,
-    targetInr,
-    expectedVersion,
-    effectiveFrom,
-    changedByActor: ACTOR,
-    changedByDisplay: 'Test Admin',
-    rationale: 'AC7 isolation fixture.',
-    auditId: randomUUID(),
-    actorGrants: pariwarAdminGrants(PARIWAR_A),
-  };
-}
 
 describe('AC7 — the drive target and a member\'s obligation never touch', () => {
   // ── (a) THE STRUCTURAL HALF — no live DB needed, and it must run regardless ────────────────────
@@ -117,10 +94,8 @@ describe('AC7 — the drive target and a member\'s obligation never touch', () =
     // ⚠⛔ THE THIRD THING AC7 NAMES (code review Pass 2). AC7 governs what a member *owes*, *is
     // assigned*, or **HAS PAID** — and the scan covered only the first two, so the "has paid" leg was
     // mechanized by ⛔ nothing. ⭐ The property does hold today by a STRONGER fact, verified
-    // independently: the drive-target resolvers have ⛔ no consumer anywhere outside the admin API
-    // handler. But "holds by accident of nobody having wired it yet" is exactly what decays, and the
-    // wiring story (11b.14) is the NEXT one — it consumes the target to draw a meter, in the same
-    // epic, with these modules one import away.
+    // independently: no module that decides what a member has paid reads the target. But "holds by accident of nobody having
+    // wired it yet" is exactly what decays, and the calculated target lives one import away, in `pool/public-read.ts`.
     const src = readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
     for (const forbidden of [
       'driveTarget',
@@ -134,7 +109,7 @@ describe('AC7 — the drive target and a member\'s obligation never touch', () =
     }
   });
 
-  // ── (b)(c) THE BEHAVIOURAL HALF ───────────────────────────────────────────────────────────────
+  // ── (b) THE BEHAVIOURAL HALF ──────────────────────────────────────────────────────────────────
 
   describe.skipIf(!hasDatabase)('with a live database', () => {
     setupLiveDb();
@@ -166,12 +141,30 @@ describe('AC7 — the drive target and a member\'s obligation never touch', () =
 
       // 2 — TARGET SET, and deliberately FAR LARGER than the obligation. ⚠ If anything anywhere
       // conflated the two, a ₹5,00,000 target beside a ₹500 obligation is where it would show.
-      await setDriveTargetSchedule(tx, targetInput(500_000, null, at(1)));
+      await tx.insert(schema.pariwarDriveTargetSchedule).values({
+        pariwarId: PARIWAR_A,
+        version: 1,
+        targetInr: 500_000,
+        effectiveFrom: at(1),
+        effectiveUntil: null,
+      });
+      expect(await resolveEffectiveDriveTargetInr(tx, PARIWAR_A, at(2))).toBe(500_000); // the row is really there
       expect(await getEffectiveFixedAmount(tx, PARIWAR_A, at(2))).toBe(OBLIGATION_INR);
 
       // 3 — TARGET CHANGED, now to a value BELOW the obligation. ⚠ The mirror case: a "cap the
       // collection at the target" change would clamp the obligation to 100 here.
-      await setDriveTargetSchedule(tx, targetInput(100, 1, at(3)));
+      await tx
+        .update(schema.pariwarDriveTargetSchedule)
+        .set({ effectiveUntil: at(3) })
+        .where(eq(schema.pariwarDriveTargetSchedule.pariwarId, PARIWAR_A));
+      await tx.insert(schema.pariwarDriveTargetSchedule).values({
+        pariwarId: PARIWAR_A,
+        version: 2,
+        targetInr: 100,
+        effectiveFrom: at(3),
+        effectiveUntil: null,
+      });
+      expect(await resolveEffectiveDriveTargetInr(tx, PARIWAR_A, at(4))).toBe(100);
       expect(await getEffectiveFixedAmount(tx, PARIWAR_A, at(4))).toBe(OBLIGATION_INR);
 
       // 4 — and at every instant across the whole window, ⛔ not merely at the end.
@@ -180,27 +173,10 @@ describe('AC7 — the drive target and a member\'s obligation never touch', () =
       }
     });
 
-    it('⭐ `pool_fixed_amount_schedule` is BYTE-UNCHANGED by a target write (the reverse direction)', async () => {
-      const { tx, client } = getTx();
-      await enterAppScope(client, PARIWAR_A);
-      await seedObligation(tx);
-
-      const before = await tx.select().from(schema.poolFixedAmountSchedule);
-      await setDriveTargetSchedule(tx, targetInput(500_000, null, at(1)));
-      await setDriveTargetSchedule(tx, targetInput(900_000, 1, at(2)));
-      const after = await tx.select().from(schema.poolFixedAmountSchedule);
-
-      // ⛔ Not merely "the amount is the same" — the whole obligation record, including its version
-      // chain and its own effective window, is untouched. AC7's *"`pools.fixed_amount` is
-      // untouched"*, made checkable.
-      expect(after).toEqual(before);
-    });
-
     it('⭐ an unset target does ⛔ NOT break the obligation path — absence is not an error there', async () => {
       // ⚠ The two modules have OPPOSITE absence semantics and that is deliberate:
       // `getEffectiveFixedAmount` THROWS on an unconfigured Pariwar (an unset contribution amount
-      // has no safe answer), while `resolveEffectiveDriveTargetInr` returns `null` (an unset target
-      // has a ruled answer — Story 11b.14's "⛔ no target ⇒ ⛔ no bar"). ⛔ Neither may acquire the
+      // has no safe answer), while `resolveEffectiveDriveTargetInr` returns `null`. ⛔ Neither may acquire the
       // other's behaviour by "consistency".
       const { tx, client } = getTx();
       await enterAppScope(client, PARIWAR_A);

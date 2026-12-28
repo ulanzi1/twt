@@ -194,11 +194,9 @@ const nomineeBankMaskingRoute = createRoute({
   component: NomineeBankMaskingRoute,
 });
 
-// Story 11b.13 — the tenant-scoped DRIVE TARGET console. `2026-09-04-190` cl.7: a pariwar_admin
-// records what a drive here aims to raise; ⛔ only a super_admin decides whether anyone may see it.
-// ⭐ TWO server-side gates on ONE page — the reveal section is omitted for a pariwar_admin, on the
-// server's 403 rather than on any client-side role check. ⚠ The figure is rendered NOWHERE; Story
-// 11b.14 is the first consumer, server-side. Un-linked, like its siblings.
+// Story 11b.13 — the tenant-scoped page that decides who may SEE a drive's target (`2026-09-04-190` cl.7(c)): ⛔ only a super_admin
+// changes it; a pariwar_admin is told so, on the server's 403 rather than on any client-side role check. ⛔ Nobody sets the target:
+// it is calculated (Story 11b.18). Un-linked, like its siblings.
 const driveTargetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/p/$pariwarId/drive-target',

@@ -25,7 +25,8 @@ export const PermissionKeySchema = z
 export type PermissionKeySchema = z.output<typeof PermissionKeySchema>;
 
 /**
- * The versioned, append-only permission-key catalog (AC-1). `catalogVersion` is a
+ * The versioned, append-only permission-key catalog (AC-1). A key may be removed only by a
+ * recorded decision; Story 11b.18 did it once (`2026-12-28-702`). `catalogVersion` is a
  * positive integer; `keys` is the enumerated set. The catalog grows per-epic — the
  * transport shape is stable while the contents extend.
  */

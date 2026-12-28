@@ -14,7 +14,9 @@
 // `alert.published`, `niyamavali.amended`). Event names are `packages/events`
 // territory (the eventsLog.event_type column); permission keys live here.
 //
-// The catalog is VERSIONED and APPEND-ONLY / extensible. Most resources' endpoints
+// The catalog is VERSIONED and APPEND-ONLY / extensible, with one exception: a key may be
+// REMOVED by a recorded decision. Story 11b.18 did it once (`2026-12-28-702`); that is not a
+// general permission to remove keys. Most resources' endpoints
 // land in later epics (claims keys at Epic 6, members at Epic 3, pools at Epic 7,
 // audit at 1.10/1.11) — the catalog grows per-epic; it is NOT exhaustive at 1.8.
 // Seed EXACTLY the keys the artifacts reference; do NOT manufacture keys for
@@ -76,7 +78,7 @@ export function permissionKey(value: string): PermissionKey {
 
 /**
  * Catalog version. Bumped when keys are added/removed (append-only in practice —
- * the catalog grows per-epic). Downstream consumers may pin/assert a minimum.
+ * the catalog grows per-epic; one key was ever removed, by a recorded decision, at Story 11b.18). Downstream consumers may pin/assert a minimum.
  * Bumped 1 → 2 at Story 2.6 (added `tc.publish` + `tc.approve`).
  * Bumped 2 → 3 at Story 4.6 (added `member.view_validity` — the FR-12A Member
  * Validity read key; the reuse-check confirmed no existing `member.*` key signals a
@@ -1073,7 +1075,13 @@ export function permissionKey(value: string): PermissionKey {
 // `trustee_panel` grant AT this Pariwar (`holdsPariwarRole` — a derived `super_admin` is refused) and never one who had a part in the refusal. REUSE CHECK — ⛔
 // `claim.appeal_vote` / `claim.appeal_review` (the ordinary ladder, whose holders the ruling takes this away from), ⛔ `claim.authorise_succession_payment` /
 // `claim.decide_nominee_review` (other questions; a holder of one was never asked about this). 79 / 119 READ LIVE at `305baea30`. `defaultRoleBundles` stays 13.
-export const PERMISSION_CATALOG_VERSION = 80 as const;
+//
+// ⭐ Story 11b.18 (nobody sets a drive's target by hand — `2026-09-07-204` cl.2 and cl.10, Trustee-ratified; AUTHOR-COMMIT `2026-12-28-702` DL1, `-703`) — 80 → 81,
+// ONE key FEWER (120 → 119): the FIRST KEY EVER REMOVED. `pariwar.manage_drive_target` (`pariwar_admin` + derived super_admin) let a Pariwar Admin type in a
+// drive's target. The system calculates the target (assigned members × the pool's fixed amount) and nothing read the typed one, so the key named a power that did
+// not exist. Removed, ⛔ not deprecated: `DEPRECATED_KEY_SUCCESSOR` needs a successor key and there is none. Nothing to clean up: a grant stores a ROLE, ⛔ never
+// a key. `pariwar.manage_drive_target_visibility` (who may SEE the target; `super_admin` ONLY) stays. 80 / 120 READ LIVE at `f2c87d4a7`. `defaultRoleBundles` stays 13.
+export const PERMISSION_CATALOG_VERSION = 81 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1580,64 +1588,22 @@ export const SEED_PERMISSION_KEYS = [
   // ⭐ A NEW key, ⛔ not an overload of `pariwar.manage_public_name_presentation` — same class, same
   // authority, DIFFERENT governed act. See the version-bump note above for the full reasoning.
   'pariwar.manage_nominee_bank_masking',
-  // ── Story 11b.13 (2026-09-06, D1 at Decision `2026-09-06-203`) — the DRIVE-TARGET WRITE key ────
-  // The per-Pariwar DRIVE TARGET (whole INR) SET key. Checked at `dimension: 'pariwar'` (value =
-  // scopeTx.pariwarId — the same mechanism as the three keys above). Writes
-  // `pariwar_drive_target_schedule`, the versioned effective-window record.
-  //
-  // ⭐⭐ GRANTED TO `pariwar_admin` (+ super_admin auto) — AND THAT IS ⛔ NOT THE "SYMMETRY" MOVE THE
-  // KEY IMMEDIATELY ABOVE FORECLOSES IN WRITING. `2026-09-04-190` cl.7(a) (Trustee Panel — Dhiraj
-  // Rahul + Kalpana Bharti) names the Pariwar Admin as the setter, which meets that key's stated
-  // acceptance condition. ⛔ But the ground is NARROWER than "a ruling exists", and a reader must
-  // have it: `pariwar.manage_public_name_presentation` and `pariwar.manage_nominee_bank_masking`
-  // both govern **DISCLOSURE** — what a public page shows, and how long it keeps showing it — which
-  // is why `2026-09-02-178` put THAT authority centrally.
-  // ⇒ **SETTING THE TARGET DISCLOSES ⛔ NOTHING.** cl.7(b) makes the figure invisible to members and
-  //   to the public alike; Story 11b.13 renders it NOWHERE, and Story 11b.14 consumes it
-  //   SERVER-SIDE only. ⛔ Nothing a reader can see changes when this key is exercised.
-  // ⇒ REVEALING it is the disclosure act, and it is a SEPARATE key
-  //   (`pariwar.manage_drive_target_visibility`, immediately below) held by `super_admin` ONLY.
-  // ⇒ `2026-08-19-136` cl.3's two-axis rule is FOLLOWED: per-Pariwar in SCOPE, Pariwar-Admin in
-  //   OPERATIONAL authority, CENTRAL in DISCLOSURE authority.
-  // ⛔⛔ `2026-09-02-178` and the masking key's `pariwar_admin` foreclosure STAND UNTOUCHED. This key
-  // is ⛔ NOT a precedent for lifting that foreclosure — the ground is "this act discloses nothing",
-  // ⛔ never "the neighbouring keys should match".
-  //
-  // ⚠ THE TARGET IS A PRESENTATION DENOMINATOR, ⛔ NOT AN OBLIGATION. A member's obligation is
-  // `pools.fixed_amount` and nothing here may make the two interact (AI-10-1, Story 11b.13 AC7):
-  // this key gates ⛔ no predicate over who may contribute, how much they owe, whether they are
-  // assigned, or whether a family is paid.
-  // ⛔ NOT district_admin / state_trustee — inert in both directions
-  // [[project_rbac_geo_scope_containment]]. NOT step-up-gated; accountability is the REQUIRED
-  // rationale + actor + display snapshot + §1.5 audit line on the schedule row, which
-  // `packages/domain/src/pool/drive-target-policy.ts` refuses to skip.
-  // ⚠ It lives under `pool/` beside `fixed-amount.ts` deliberately: that IS the per-Pariwar
-  // versioned RUPEE schedule this control mirrors. ⛔ The two never interact — see AC7.
-  'pariwar.manage_drive_target',
   // ── Story 11b.13 (2026-09-06, D1 at Decision `2026-09-06-203`) — the DRIVE-TARGET REVEAL key ───
   // The per-Pariwar DRIVE TARGET VISIBILITY key: flips `reveal_to_members` / `reveal_to_public` on
   // `pariwar_drive_target_visibility`. Checked at `dimension: 'pariwar'`.
   //
-  // ⭐⭐ WHY THIS KEY IS **NARROWER THAN ITS SIBLING**, which is the question a reader arrives with.
-  // Its sibling (`pariwar.manage_drive_target`, immediately above) is held by `pariwar_admin`; this
-  // one is ⛔ `super_admin` ONLY. They are not arbitrary halves of one control: `2026-09-04-190`
-  // cl.7 splits two DIFFERENT GOVERNED ACTS under DIFFERENT AUTHORITIES, and the split is here in
-  // the catalog rather than inside a route handler precisely so THIS asymmetry is legible.
-  //   · SETTING the figure (the sibling) discloses NOTHING — cl.7(b) hides it from everyone.
-  //   · REVEALING it is a **DISCLOSURE ACT**, and cl.7(c) reserves it to the Trust.
-  // ⇒ this key's grant is therefore BYTE-IDENTICAL IN SHAPE to
-  //   `pariwar.manage_public_name_presentation` and `pariwar.manage_nominee_bank_masking`: the
-  //   disclosure analogy `2026-09-02-178` established is HONOURED here, and departed from only for
-  //   the OPERATIONAL half. ⛔ Do not "align" the pair by widening this key.
+  // ⭐⭐ `super_admin` ONLY. REVEALING the target is a DISCLOSURE ACT, and `2026-09-04-190` cl.7(c) reserves it to the Trust — the
+  // same shape and the same ground as `pariwar.manage_public_name_presentation` and `pariwar.manage_nominee_bank_masking`
+  // (`2026-09-02-178`). There is ⛔ no key for SETTING the target: the system calculates it (`2026-09-07-204` cl.2), and the one
+  // Story 11b.13 minted beside this key was removed at Story 11b.18.
   //
   // ⚠ TWO INDEPENDENT FLAGS, ⛔ not one. cl.7(c) makes reveal-to-members and reveal-to-public
   // separate switches, and `2026-09-04-189` cl.3 (member ≥ public) forbids ONE of the four
   // combinations — public-revealed while members are not — which is REFUSED at the write path AND
   // by a DB CHECK, ⛔ never merely documented.
-  // ⛔ NOT `pariwar_admin`, and that exclusion is the whole point of the two-key split: the write
-  // key must never quietly carry the reveal. ⛔ NOT district_admin / state_trustee — inert in both
-  // directions. NOT step-up-gated; accountability is the same rationale + actor + display snapshot
-  // + §1.5 audit line.
+  // ⛔ NOT `pariwar_admin` (cl.7(c)). ⛔ NOT district_admin / state_trustee — inert in both
+  // directions. NOT step-up-gated; accountability is the REQUIRED rationale + actor + display
+  // snapshot + §1.5 audit line, which `packages/domain/src/pool/drive-target-policy.ts` refuses to skip.
   'pariwar.manage_drive_target_visibility',
   // Story 6.23a (NW16, NW17) — the per-Pariwar WARNING-REASON LIST: GET the list (active + history), ADD a reason, and
   // REPLACE one with a newer one (both writes step-up-gated). pariwar-dimension; `super_admin` ONLY (derived — ⛔ no
@@ -1830,7 +1796,8 @@ export const SEED_PERMISSION_KEYS = [
 export type SeedPermissionKey = (typeof SEED_PERMISSION_KEYS)[number];
 
 /**
- * The versioned, append-only permission-key registry. A single coherent catalog
+ * The versioned, append-only permission-key registry (a key may be removed only by a
+ * recorded decision; Story 11b.18 did it once). A single coherent catalog
  * (AC-1) keyed by `catalogVersion`; `keys` is the validated, deduplicated set.
  * GROWS PER-EPIC — adding a resource's keys is a one-line append in the owning
  * story (no schema migration; this is pure-domain metadata).

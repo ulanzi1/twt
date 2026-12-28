@@ -140,7 +140,6 @@ import {
   DisasterWindowResponse,
   DirectoryPublicationStatusResponse,
   NomineeBankMaskingScheduleResponse,
-  DriveTargetResponse,
   DriveTargetVisibilityResponse,
   PariwarSahyogTotalsResponse,
   WaConfigResponse,
@@ -166,11 +165,9 @@ import {
   type DisasterDecisionResponse as DisasterDecision,
   type DirectoryPublicationStatusResponse as DirectoryPublicationStatus,
   type NomineeBankMaskingScheduleResponse as NomineeBankMaskingSchedule,
-  type DriveTargetResponse as DriveTarget,
   type DriveTargetVisibilityResponse as DriveTargetVisibilityStatus,
   type PariwarSahyogTotalsResponse as PariwarSahyogTotals,
   type SetDirectoryPublicationRequest,
-  type SetDriveTargetRequest,
   type SetDriveTargetVisibilityRequest,
   type SetNomineeBankMaskingRequest,
   type WaConfigResponse as WaConfig,
@@ -1362,52 +1359,19 @@ export function setNomineeBankMaskingSchedule(
   );
 }
 
-// ── Per-Pariwar DRIVE TARGET (Story 11b.13) ───────────────────────────────────
-// Tenant-scoped under /p/:pariwarId/admin/drive-target. TWO resources under TWO server-side gates:
-// the TARGET (`pariwar.manage_drive_target` — pariwar_admin + super_admin) and the REVEAL SWITCHES
-// (`pariwar.manage_drive_target_visibility` — ⛔ super_admin ONLY, `2026-09-04-190` cl.7(c)).
+// ── Per-Pariwar DRIVE TARGET: who may see it (Story 11b.13; Story 11b.18) ─────
+// Tenant-scoped under /p/:pariwarId/admin/drive-target/visibility, `pariwar.manage_drive_target_visibility` (⛔ super_admin ONLY,
+// `2026-09-04-190` cl.7(c)). ⛔ There is no call that SETS a target: the system calculates it (`2026-09-07-204` cl.2).
 //
-// ⭐⭐ THE VISIBILITY CALLS 403 FOR A `pariwar_admin`, AND THAT IS THE DESIGN, ⛔ not an error state.
-// AC5 requires the reveal switches be visible only to a super_admin, and the SERVER's answer is what
-// enforces it — ⛔ never a client-side capability check, which could not work: both keys are
-// PARIWAR-dimension grants and never appear in the session's global grant set, so a gate modelled on
-// the global-scope pattern would deny every operator including super_admin. The page omits the whole
-// reveal section on a 403 rather than rendering a page error.
+// ⭐⭐ BOTH CALLS 403 FOR A `pariwar_admin`, AND THAT IS THE DESIGN, ⛔ not an error state. The SERVER's answer enforces it — ⛔ never a
+// client-side capability check, which could not work: the key is a PARIWAR-dimension grant and never appears in the session's global
+// grant set, so a gate modelled on the global-scope pattern would deny every operator including super_admin.
 //
-// ⛔ The target request body deliberately carries NO display name and NO effective-from: the first is
-// resolved SERVER-SIDE (a browser-supplied one would let an operator lie about who made the change),
-// the second is the server's instant (a caller-supplied one would allow back-dating a target).
-// ⭐⭐ IT DOES carry `expectedVersion` — REQUIRED and nullable (`2026-09-05-201` cl.4). The console
-// holds and displays the version, so it cannot legitimately omit it.
+// ⛔ The request body carries NO display name: it is resolved SERVER-SIDE (a browser-supplied one would let an operator lie about who
+// made the change).
 
 const driveTargetBase = (pariwarId: string): string =>
   `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/drive-target`;
-
-/** GET the Pariwar's current drive target (+ the version to echo back). */
-export function getDriveTarget(pariwarId: string): Promise<DriveTarget> {
-  return apiFetch(driveTargetBase(pariwarId), DriveTargetResponse);
-}
-
-/**
- * PUT the governed target change; returns the updated target.
- *
- * ⭐⭐ `idempotencyKey` — `2026-09-05-201` control #1, sent as the `idempotency-key` header. It runs
- * FIRST at the handler, BEFORE the domain's `expectedVersion` check, so a timed-out proxy/transport
- * retry of this exact request replays the recorded result instead of falling through to a version
- * conflict that tells the operator *"somebody else changed this"* when it was themselves (`-201`
- * cl.2). A fresh key per user-initiated attempt (the `beginErasure` / ground-inspection precedent).
- */
-export function setDriveTarget(
-  pariwarId: string,
-  body: SetDriveTargetRequest,
-  idempotencyKey: string,
-): Promise<DriveTarget> {
-  return apiFetch(driveTargetBase(pariwarId), DriveTargetResponse, {
-    method: 'PUT',
-    headers: { 'idempotency-key': idempotencyKey },
-    body: JSON.stringify(body),
-  });
-}
 
 /** GET the Pariwar's reveal switches. ⛔ 403 for anyone but a super_admin — an EXPECTED outcome. */
 export function getDriveTargetVisibility(pariwarId: string): Promise<DriveTargetVisibilityStatus> {
@@ -1417,8 +1381,8 @@ export function getDriveTargetVisibility(pariwarId: string): Promise<DriveTarget
 /**
  * PUT the super_admin-only reveal decision; returns the updated posture.
  *
- * ⭐ `idempotencyKey` — the same `2026-09-05-201` control #1 seam as {@link setDriveTarget}: a fresh
- * key per attempt so a transport retry replays rather than re-applies a disclosure change.
+ * `idempotencyKey` (`2026-09-05-201` cl.2-3): one per attempt, minted by the PAGE (`attemptKey`), so a retry of the same body returns
+ * the first answer instead of saving again.
  */
 export function setDriveTargetVisibility(
   pariwarId: string,

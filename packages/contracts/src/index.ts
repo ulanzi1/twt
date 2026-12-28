@@ -133,14 +133,10 @@ export * from './directory-publication/index.js';
 // ⛔ The SETTING is a discriminated union of cl.10(c)'s three, ⛔ never a boolean — cl.10(d) rules a
 // later "simplification" to one a DEFECT, not a cleanup.
 export * from './nominee-bank-masking/index.js';
-// Story 11b.13 — the per-Pariwar DRIVE TARGET admin DTOs. FOUR endpoints under TWO gates: the
-// target read/write (`pariwar.manage_drive_target`, `pariwar_admin`) and the reveal read/write
-// (`pariwar.manage_drive_target_visibility`, ⛔ `super_admin` ONLY, `2026-09-04-190` cl.7(c)).
-// ⭐⭐ TWO RESOURCES, ⛔ not one with a role-shaped response — a single endpoint returning the flags
-// "when the caller holds the reveal key" would put the authority boundary INSIDE A HANDLER, which is
-// what the two-key / two-record split exists to prevent.
-// ⛔⛔ ADMIN ONLY: ⛔ never re-export these from a public or member barrel — cl.7(b) makes the figure
-// invisible to both, and Story 11b.14 consumes it SERVER-SIDE.
+// Story 11b.13 — the per-Pariwar DRIVE TARGET admin DTOs: read and set the two switches that decide who may SEE the target
+// (`pariwar.manage_drive_target_visibility`, ⛔ `super_admin` ONLY, `2026-09-04-190` cl.7(c)). ⛔ Nobody sets the target itself: it is
+// calculated (`2026-09-07-204` cl.2), and Story 11b.18 removed the shapes that set it.
+// ⛔ ADMIN ONLY: ⛔ never re-export these from a public or member barrel.
 export * from './drive-target/index.js';
 
 // Story 11b.7 — the per-Pariwar SAHYOG TOTALS admin DTO (`reconciliation.review`): drives, live

@@ -1,6 +1,7 @@
-// Story 11b.24 (AC 8) — a settings change whose COMMIT fails is not recorded as done: masking schedule and directory switch.
+// A settings change whose COMMIT fails is not recorded as done: masking schedule and directory switch (Story 11b.24, AC 8), and the
+// drive-target reveal (Story 11b.18, AC 8).
 //
-// Both handlers used to leave the COMMIT to the `onSend` hook, which runs after the audit line is final. A failed COMMIT then left the
+// The handlers used to leave the COMMIT to the `onSend` hook, which runs after the audit line is final. A failed COMMIT then left the
 // log saying a change was made that was not, with no `_rolled_back` line after it. The COMMIT is now inside `mutate`.
 //
 // ⚠ The failure is a REAL one: `closeScopeTx` is wrapped, and for one armed commit it really ROLLS BACK and then throws. A mock that
@@ -35,7 +36,7 @@ vi.mock('../../../src/modules/multi-tenant/scope-tx.js', async (importOriginal) 
   };
 });
 
-describe.skipIf(!hasDatabase)('Story 11b.24 — a failed COMMIT on the two settings (:live)', () => {
+describe.skipIf(!hasDatabase)('Stories 11b.24, 11b.18 — a failed COMMIT on the three settings (:live)', () => {
   let td: TestDeps;
   let deps: AppDeps;
   let fakeWebauthn: FakeWebAuthnProvider;
@@ -52,7 +53,7 @@ describe.skipIf(!hasDatabase)('Story 11b.24 — a failed COMMIT on the two setti
 
   afterAll(async () => {
     await app.close();
-    for (const table of ['pariwar_nominee_bank_masking_schedule', 'pariwar_directory_publication']) {
+    for (const table of ['pariwar_nominee_bank_masking_schedule', 'pariwar_directory_publication', 'pariwar_drive_target_visibility']) {
       await td.pool.query(`DELETE FROM ${table} WHERE pariwar_id = ANY($1)`, [pariwarIds]);
     }
     await td.pool.query(`DELETE FROM admin_sessions WHERE sess ->> 'userId' = ANY($1)`, [userIds]);
@@ -111,6 +112,13 @@ describe.skipIf(!hasDatabase)('Story 11b.24 — a failed COMMIT on the two setti
       table: 'pariwar_directory_publication',
       action: 'pariwar.directory_publication.changed',
       payload: { enabled: false, rationale: 'r' },
+    },
+    {
+      name: 'drive-target reveal',
+      path: 'drive-target/visibility',
+      table: 'pariwar_drive_target_visibility',
+      action: 'pariwar.drive_target_visibility.changed',
+      payload: { visibility: { revealToMembers: true, revealToPublic: false }, rationale: 'r' },
     },
   ])('⭐⭐ $name: an error answer, no row, a `_rolled_back` line; the same request then succeeds', async ({ path, table, action, payload }) => {
     const { client, pariwarId } = await superAdmin();

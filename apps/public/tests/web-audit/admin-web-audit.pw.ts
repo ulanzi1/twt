@@ -222,23 +222,25 @@ const ROUTES: RouteSpec[] = [
   {
     key: 'drive-target',
     route: '/p/$pariwarId/drive-target',
-    role: 'pariwar_admin',
-    holders: 'pariwar.manage_drive_target → pariwar_admin',
+    role: 'super_admin',
+    holders: 'pariwar.manage_drive_target_visibility → super_admin',
     trusteeOnly: false,
     path: (s) => `/p/${s.pariwarId}/drive-target`,
-    ready: '#dt-amount',
+    ready: '#dt-reveal-rationale',
     journey: async (page) => {
       const out: Record<string, unknown> = {};
-      out['amountAfterTabs'] = await tabTo(page, (d) => d.tag === 'input' && /target|amount|₹/i.test(d.name));
-      out['amountFocused'] = await focusedName(page);
-      await page.keyboard.press('ControlOrMeta+A');
-      await page.keyboard.type('750000');
+      // The members' switch comes first; Space turns it over. ⛔ The public switch alone would be refused by the form.
+      out['switchAfterTabs'] = await tabTo(page, (d) => d.type === 'checkbox');
+      out['switchFocused'] = await focusedName(page);
+      const members = page.getByTestId('drive-target-reveal-members');
+      if (!(await members.isChecked())) await page.keyboard.press('Space');
+      out['membersOn'] = await members.isChecked();
       await tabTo(page, (d) => d.tag === 'textarea', 5, false);
       await page.keyboard.type('Synthetic web-audit rationale, keyboard only.');
       const submit = await tabTo(page, (d) => d.tag === 'button' && !/sign out/i.test(d.name), 10, false);
       out['submitAfterTabs'] = submit;
       out['submitFocused'] = await focusedName(page);
-      const resp = page.waitForResponse((r) => r.url().includes('/admin/drive-target') && r.request().method() === 'PUT', { timeout: 10_000 }).catch(() => null);
+      const resp = page.waitForResponse((r) => r.url().includes('/admin/drive-target/visibility') && r.request().method() === 'PUT', { timeout: 10_000 }).catch(() => null);
       await page.keyboard.press('Enter');
       const r = await resp;
       out['putStatus'] = r?.status() ?? null;

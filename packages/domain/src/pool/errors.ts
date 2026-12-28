@@ -538,17 +538,13 @@ export class ClaimNomineeBankAccountsCountIntegrityError extends PoolContributio
   }
 }
 
-// ── Per-Pariwar DRIVE TARGET errors — Story 11b.13 (Task 3; AC2, AC3, AC4) ──────────────────────
-// Governance of record: `2026-09-04-190` cl.7 (Trustee-ratified) · `2026-09-04-189` cl.3 ·
-// `2026-09-05-201` (the two concurrency controls) · `2026-09-06-203` (the keys and the records).
+// ── Per-Pariwar DRIVE TARGET errors — the REVEAL's two (Story 11b.13; Story 11b.18) ────────────────
+// Governance of record: `2026-09-04-190` cl.7(c) (Trustee-ratified) · `2026-09-04-189` cl.3 · `2026-12-28-702` DL3.
 //
 // ⭐ They ride pool/errors.ts so they travel the pool namespace barrel, and each carries a
-// namespaced `code` + `toErrorResponse` — the `PoolFixedAmountError` precedent — so the apps/api
-// boundary maps them WITHOUT matching on a class name.
-// ⛔⛔ AND THAT MAPPING IS ⛔ NOT OPTIONAL. `2026-09-05-201` cl.4 rules the version conflict must be
-// a **409 with its own REGISTERED code**, ⛔ never a bare `23505` and ⛔ never the opaque 500 that
-// `UngovernedNomineeBankMaskingChangeError` reaches the wire as (chunk G2's finding on the
-// precedent). Every class below is registered in `apps/api/src/middleware/error-mapping/index.ts`.
+// namespaced `code` + `toErrorResponse` — the `PoolFixedAmountError` precedent.
+// ⛔⛔ BOTH ARE REGISTERED in `apps/api/src/middleware/error-mapping/index.ts`, and that is ⛔ not optional: an unregistered throw
+// reaches the wire as an opaque 500. The three errors of the old typed target went with its setter (Story 11b.18).
 
 /** Base for the drive-target typed errors — carries a `code` + a uniform error-response body. */
 abstract class PoolDriveTargetError extends Error {
@@ -568,11 +564,11 @@ abstract class PoolDriveTargetError extends Error {
 export const DRIVE_TARGET_UNGOVERNED_CODE = 'pariwar.drive_target_ungoverned_change';
 
 /**
- * A drive-target change arrived without the governance record `2026-09-04-190` cl.7 requires — a
+ * A change of the reveal switches arrived without the governance record `2026-09-04-190` cl.7 requires — a
  * blank rationale, a missing audit anchor, an actor with no display-name snapshot, or grants that do
  * not carry the key.
  *
- * ⚠ The `pariwar_drive_target_schedule` attribution columns are NULLABLE at the DB, so this class is
+ * ⚠ The `pariwar_drive_target_visibility` attribution columns are NULLABLE at the DB, so this class is
  * the ONLY thing standing between a governed act and a bare value swap. ⛔ Do not relax it because
  * the schema permits nulls — the schema permits them for the unconfigured/system-write cases, ⛔ not
  * for an attributed change.
@@ -582,122 +578,11 @@ export class UngovernedDriveTargetChangeError extends PoolDriveTargetError {
   public readonly code = DRIVE_TARGET_UNGOVERNED_CODE;
   public constructor(missing: string) {
     super(
-      `drive-target change rejected — missing ${missing}. Recording what a Pariwar's drives aim to ` +
-        `raise is a GOVERNED ACT (2026-09-04-190 cl.7), not a value swap. ⛔ Do not relax this ` +
-        `check; record the change.`,
+      `drive-target reveal change rejected — missing ${missing}. Deciding who may see a Pariwar's ` +
+        `drive target is a GOVERNED ACT (2026-09-04-190 cl.7(c)), not a value swap. ⛔ Do not relax ` +
+        `this check; record the change.`,
     );
   }
-}
-
-export const DRIVE_TARGET_INVALID_CODE = 'pariwar.drive_target_invalid';
-
-/**
- * The submitted target is not whole INR, is not STRICTLY POSITIVE, or exceeds the sanity ceiling.
- *
- * ⛔⛔ `0` LANDS HERE, and that is deliberate: Story 11b.14's meter is `amountRaisedInr / target`, so
- * a ₹0 target is a DIVISION BY ZERO — and it is a DIFFERENT state from *"no target set"*, which is
- * the ABSENCE of a schedule row. ⛔ Never treat `0` as unset.
- */
-export class DriveTargetInvalidError extends PoolDriveTargetError {
-  public readonly name = 'DriveTargetInvalidError';
-  public readonly code = DRIVE_TARGET_INVALID_CODE;
-  public constructor(public readonly received: unknown) {
-    super(
-      `drive target must be a whole number of rupees, strictly greater than 0 and within the ` +
-        `sanity ceiling — received ${JSON.stringify(received)}. ⛔ 0 is NOT "unset": an unset ` +
-        `target is the absence of a schedule row, and a 0 target is a division by zero for the ` +
-        `progress meter.`,
-    );
-  }
-}
-
-export const DRIVE_TARGET_EFFECTIVE_FROM_SKEW_CODE = 'pariwar.drive_target_effective_from_skew';
-
-/**
- * ⭐⭐ The incoming `effective_from` precedes the open head by MORE than
- * {@link MAX_DRIVE_TARGET_CLOCK_SKEW_MS} — code review Pass 2, decision **D-B** (BigDev, option 2).
- *
- * ⭐ `setDriveTargetSchedule` clamps a backwards `effective_from` up to the open head's start, so two
- * API instances a second apart in NTP drift cannot produce an inverted window. ⚠⛔ **But the clamp
- * closes the head at that same instant**, so a backwards write collapses the prior head's **ENTIRE**
- * effective window to zero width — ⛔ not merely the overlap. Within a plausible skew that is a
- * reconciliation of our own clocks; past it, it silently rewrites the as-of history of a record whose
- * whole justification is that every prior target survives, and the resolver then answers *"what was
- * this Pariwar's target on day 3?"* with the NEW figure.
- *
- * ⇒ this refuses the write instead. ⚠ It is a **CALLER** error, ⛔ not a conflict: retrying with the
- * same instant will fail identically, so it is ⛔ NOT a 409. Registered so it can ⛔ never surface as
- * the opaque 500 this module exists to avoid (`2026-09-05-201` cl.4).
- *
- * ⚠⛔ **BOUNDS THE BACKWARDS DIRECTION ONLY** — a FUTURE `effective_from` on a Pariwar's first write
- * has no head to compare against and ⛔ no reference clock in this layer; that gap is recorded in the
- * story's Pass-2 findings, ⛔ not silently claimed as closed here.
- */
-export class DriveTargetEffectiveFromSkewError extends PoolDriveTargetError {
-  public readonly name = 'DriveTargetEffectiveFromSkewError';
-  public readonly code = DRIVE_TARGET_EFFECTIVE_FROM_SKEW_CODE;
-  public constructor(
-    public readonly pariwarId: string,
-    public readonly requestedEffectiveFrom: Date,
-    public readonly headEffectiveFrom: Date,
-    public readonly maxSkewMs: number,
-  ) {
-    super(
-      `drive target effective_from ${requestedEffectiveFrom.toISOString()} precedes the open head's ` +
-        `${headEffectiveFrom.toISOString()} by more than the permitted clock skew of ${maxSkewMs}ms ` +
-        `(pariwar ${pariwarId}). Within that bound the window is clamped forward; beyond it the ` +
-        `write is refused, because clamping would close the prior version at its own start instant ` +
-        `and erase it from the as-of history.`,
-    );
-  }
-}
-
-export const DRIVE_TARGET_VERSION_CONFLICT_CODE = 'pariwar.drive_target_version_conflict';
-
-/**
- * ⭐⭐ `2026-09-05-201` cl.4's LOST-UPDATE GUARD, on this story's own write path from day one.
- *
- * The caller's `expectedVersion` does not match the Pariwar's current open head. ⇒ somebody else
- * changed the target since the caller last read it, and proceeding would **silently overwrite their
- * change with the caller's rationale recorded as its justification**.
- *
- * ⚠⛔ WHY THIS EXISTED HERE FIRST, AND ⛔ NOT ON THE PRECEDENT (which has it too since Story 11b.24, as does the contribution
- * amount). `-201` records that the masking module's
- * advisory lock — added by a review pass so a losing writer would stop hitting the unique index with
- * a bare `23505` → opaque 500 — **removed the only collision that was preventing a silent
- * overwrite**, converting a race into a QUEUE in which both writers succeed as N and N+1 and the
- * second never learns the first happened. ⭐ This control takes the SAME advisory lock (it is still
- * needed, for the serialized path's 23505) and therefore owes the SAME guard.
- * ⇒ mapped to **409** with this REGISTERED code — ⛔ never a bare 23505, ⛔ never an opaque 500.
- */
-export class DriveTargetVersionConflictError extends PoolDriveTargetError {
-  public readonly name = 'DriveTargetVersionConflictError';
-  public readonly code = DRIVE_TARGET_VERSION_CONFLICT_CODE;
-  public constructor(
-    public readonly pariwarId: string,
-    public readonly expectedVersion: number | null,
-    public readonly actualVersion: number | null,
-  ) {
-    super(
-      `drive-target version conflict for pariwar ${pariwarId} — you last saw version ` +
-        `${expectedVersion === null ? 'none (no schedule yet)' : String(expectedVersion)}, but the ` +
-        `current head is ` +
-        `${actualVersion === null ? 'none (no schedule yet)' : String(actualVersion)}. Somebody ` +
-        `else changed it. Re-read the current target and re-submit if you still want your change.`,
-    );
-  }
-}
-
-/**
- * True iff `err` is a Postgres unique-violation (23505) — used as a DEFENCE-IN-DEPTH backstop on
- * `setDriveTargetSchedule`'s close-head/insert-head pair. The advisory lock + the `expectedVersion`
- * check inside it are what normally prevent a losing writer ever reaching the insert; this converts
- * the residual `(pariwar_id, version)` / partial-unique-open-head collision that would occur if the
- * lock were ever removed or bypassed into the SAME registered 409 rather than a bare `23505` →
- * opaque 500 (`2026-09-05-201` cl.4/cl.6). Mirrors {@link isFixedAmountUniqueViolation}.
- */
-export function isDriveTargetScheduleUniqueViolation(err: unknown): boolean {
-  return extractPgError(err)?.code === '23505';
 }
 
 export const DRIVE_TARGET_VISIBILITY_INVALID_CODE = 'pariwar.drive_target_visibility_invalid';

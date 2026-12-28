@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { asc, eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { Db } from '../../../src/db.js';
 import { pariwarId as toPariwarId, type PariwarId } from '../../../src/ids/index.js';
@@ -57,6 +57,22 @@ describe.skipIf(!hasDatabase)('Story 7.20 — the first contribution amount', ()
     expect(row.effectiveFrom.getTime()).toBeGreaterThanOrEqual(before.getTime());
     expect(row.effectiveFrom.getTime()).toBeLessThanOrEqual(after.getTime());
     expect((await resolveEffectiveFixedAmountRow(tx, pid, after))?.fixedAmount).toBe(310);
+  });
+
+  it('⭐ is timed by the database, not by this server: with the app clock an hour behind, the start is still the database clock', async () => {
+    const { client, tx } = getTx();
+    const pid = await fresh();
+    const before = await clock(client);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    let row;
+    try {
+      vi.setSystemTime(before.getTime() - 3_600_000);
+      row = await setFirstFixedAmount(tx, { pariwarId: pid, expectedVersion: null, fixedAmount: 310, actorId: 'trustee-a' });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(row.effectiveFrom.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    expect(row.effectiveFrom.getTime()).toBeLessThanOrEqual((await clock(client)).getTime());
   });
 
   it('members see no "amount changed" note on the first drive: there was no earlier amount', async () => {

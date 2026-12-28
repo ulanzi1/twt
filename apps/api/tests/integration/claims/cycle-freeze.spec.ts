@@ -616,6 +616,17 @@ describe.skipIf(!hasDatabase)('State-Trustee cycle-freeze surface — E2E (:5433
     expect(approved.statusCode, approved.body).toBe(200);
     expect(approved.json()).toMatchObject({ committed_claim_ids: [claimCaseId], idempotent_replay: false });
     expect(await claimState(claimCaseId)).toBe('approved');
+
+    // AC 4: the recorded approval is replayed, never judged again, even with no amount left.
+    await deleteContributionAmounts(td.pool, [pariwarId]);
+    await elevateCommit(admin.client);
+    const replay = await admin.client.inject({ method: 'POST', url: commitUrl(pariwarId), payload: { commit_id: commitId } });
+    expect(replay.statusCode, replay.body).toBe(200);
+    expect(replay.json()).toMatchObject({ committed_claim_ids: [claimCaseId], idempotent_replay: true });
+    // Control: a NEW approval is refused now, so the replay above did not pass because an amount was still there.
+    await elevateCommit(admin.client);
+    const fresh = await admin.client.inject({ method: 'POST', url: commitUrl(pariwarId), payload: { commit_id: randomUUID() } });
+    expect(fresh.statusCode, fresh.body).toBe(409);
   });
 
   it('AC6 — a trigger FAILURE never rolls back the committed freeze; trigger_delivered stays false', async () => {

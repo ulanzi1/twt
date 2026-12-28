@@ -1468,10 +1468,10 @@ export function usePostCycleFreezeDecision(pariwarId: string) {
   });
 }
 
-/** POST the step-up-gated bulk commit; refetches the pending list on success. */
 /** A drive cannot be approved: the Pariwar has no contribution amount in force (409, Story 7.20). */
 export const CONTRIBUTION_AMOUNT_NOT_SET = 'cycle_freeze.contribution_amount_not_set';
 
+/** POST the step-up-gated bulk commit; refetches the pending list on success. */
 export function useCommitCycleFreeze(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({

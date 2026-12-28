@@ -109,6 +109,16 @@ describe('Story 7.20 — the line on every page', () => {
     else expect(b).toHaveTextContent(words);
   });
 
+  it('⭐ the one Pariwar this reader can open is shown, not cut off behind "and N more"', async () => {
+    mocks.getPariwarsWithoutFixedAmount.mockResolvedValue(list(Array.from({ length: 23 }, (_, i) => item(i + 1, i === 22))));
+    show();
+    const b = await banner();
+    await waitFor(() => expect(b.querySelectorAll('li')).toHaveLength(20));
+    expect(b.querySelector('li')).toHaveTextContent('Pariwar 23 has');
+    expect(b.querySelectorAll('a')).toHaveLength(1);
+    expect(b.querySelectorAll('li')[1]).toHaveTextContent('Pariwar 1 has'); // the rest keep the server's order
+  });
+
   it('⭐ signed out: no element, and nothing is read', async () => {
     session = 'over';
     show();

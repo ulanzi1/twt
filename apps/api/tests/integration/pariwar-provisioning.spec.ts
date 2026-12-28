@@ -177,6 +177,11 @@ describe.skipIf(!hasDatabase)('pariwar-provisioning endpoints (Story 1.15)', () 
     const list = await client.inject({ method: 'GET', url: '/api/v1/admin/pool-fixed-amount/missing' });
     const { items, truncated } = list.json<{ items: { pariwar_id: string; can_open: boolean }[]; truncated: boolean }>();
     if (!truncated) expect(items.find((i) => i.pariwar_id === passport.pariwarId)).toMatchObject({ can_open: false });
+    // ⚠ That list stops at 500 and a shared database may hold more. Someone whose only role is in this Pariwar gets a list that cannot be cut.
+    const holder = await authenticate();
+    await grantPariwarAdmin(holder.userId, passport.pariwarId);
+    const own = await holder.client.inject({ method: 'GET', url: '/api/v1/admin/pool-fixed-amount/missing' });
+    expect(own.json<{ items: unknown[] }>().items).toMatchObject([{ pariwar_id: passport.pariwarId, can_open: true }]);
   }
 
   it('⭐ a new Pariwar has NO contribution amount', async () => {

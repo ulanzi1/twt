@@ -12,3 +12,8 @@ export function localDatetimeInDays(days: number, from: Date = new Date()): stri
   const pad = (n: number): string => String(n).padStart(2, '0');
   return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/** The first whole minute at or after `instant`, in the same text: a field that holds minutes, set to it, is not before the instant. */
+export function localDatetimeNotBefore(instant: string): string {
+  return localDatetimeInDays(0, new Date(Math.ceil(new Date(instant).getTime() / 60_000) * 60_000));
+}

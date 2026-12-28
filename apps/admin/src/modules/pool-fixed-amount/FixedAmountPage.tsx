@@ -32,7 +32,7 @@ import {
   type AttemptKey,
 } from '../../api/hooks.js';
 import { resolveEn as t } from './i18n-en.js';
-import { localDatetimeInDays } from './local-datetime.js';
+import { localDatetimeInDays, localDatetimeNotBefore } from './local-datetime.js';
 
 export interface FixedAmountPageProps {
   pariwarId: string;
@@ -96,12 +96,15 @@ const STANDARD_EFFECTIVE_FROM_MIN = localDatetimeInDays(90);
  * use, and a message inside it would go with it. So what is said about the save is in the wrapper at the end, which is always there, and
  * which takes the keyboard focus when the form is taken away from under it.
  */
-function FirstAmount({ pariwarId, show, newestVersion, first, saved, laterSave, onSaved }: {
+function FirstAmount({ pariwarId, show, newestVersion, first, amountInForce, schedule, saved, laterSave, onSaved }: {
   pariwarId: string;
   /** Whether the form is on the page: no amount is in force, or this save is not answered yet. */
   show: boolean;
   newestVersion: number | null;
   first: ReturnType<typeof useSetFirstFixedAmount>;
+  /** The amount in force, or `null` when there is none. */
+  amountInForce: number | null;
+  schedule: ReadonlyArray<PoolFixedAmountScheduleEntry>;
   /** The amount this person set here, while it is still the one in force. */
   saved: number | null;
   /** This person has since saved something else on this page: what is said here about the first amount is old. */
@@ -121,7 +124,9 @@ function FirstAmount({ pariwarId, show, newestVersion, first, saved, laterSave, 
   const formHadFocus = useRef(false);
   const wasShown = useRef(show);
   useEffect(() => {
-    if (wasShown.current && !show && formHadFocus.current) messages.current?.focus();
+    // ⚠ A form that is taken away leaves the focus on the page body. Anywhere else, the person has moved on: leave them there.
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (wasShown.current && !show && formHadFocus.current && lost) messages.current?.focus();
     wasShown.current = show;
   }, [show]);
   useEffect(() => {
@@ -157,12 +162,17 @@ function FirstAmount({ pariwarId, show, newestVersion, first, saved, laterSave, 
 
   const conflict = first.error instanceof ApiError && first.error.code === FIXED_AMOUNT_VERSION_CONFLICT;
   // ⚠ "No connection" and "still saving" are dropped once an amount is in force: it may be this person's own, and the page now shows it.
+  // An amount that is NOT the one sent is not theirs: the words of a refused save (code review 2026-12-28, BigDev).
   const outcomeOpen =
     isOutcomeUnknown(first.error) || (first.error instanceof ApiError && first.error.code === 'pool.fixed_amount_idempotency_in_progress');
   // An amount came into force while this person was still typing theirs. What they typed is gone with the form, so "what you typed is
   // still here" would be untrue: the words of a refused save are the ones that hold.
-  const overtaken = !show && editing && !outcomeOpen;
-  const error = first.isPending || laterSave ? undefined : show ? saveErrorMessage(first.error) : conflict || overtaken ? t('fixedAmount.save.versionConflict') : undefined;
+  // ⚠ Theirs DID land if the schedule holds what they sent at the version their save would have taken, whatever replaced it since.
+  const sentBody = first.variables?.body;
+  const landed = schedule.some((e) => e.version === (sentBody?.expected_version ?? 0) + 1 && e.fixed_amount === sentBody?.fixed_amount);
+  const overtaken = !show && editing && !outcomeOpen && !landed;
+  const anothers = !show && outcomeOpen && !landed && amountInForce !== sentBody?.fixed_amount;
+  const error = first.isPending || laterSave ? undefined : show ? saveErrorMessage(first.error) : conflict || overtaken || anothers ? t('fixedAmount.save.versionConflict') : undefined;
   const changed = show && !error && editing && !first.isPending && version !== newestVersion;
 
   return (
@@ -173,6 +183,11 @@ function FirstAmount({ pariwarId, show, newestVersion, first, saved, laterSave, 
           className="rounded border p-4"
           onFocus={() => {
             formHadFocus.current = true;
+          }}
+          onBlur={(e) => {
+            // The person has left the form (another control, or a click on plain text). ⚠ Not a control that was just disabled
+            // for the save: they have not moved.
+            if (!(e.target as HTMLInputElement).disabled && !e.currentTarget.contains(e.relatedTarget as Node | null)) formHadFocus.current = false;
           }}
         >
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">{t('fixedAmount.first.heading')}</h2>
@@ -287,7 +302,7 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
   const [savedVersion, setSavedVersion] = useState<number | null>(null);
   const newestVersion = newer(view.data?.schedule[0]?.version ?? null, savedVersion);
   /** Story 7.20 — the first amount this person set here. It counts at once, even when the reload after the save failed. */
-  const [firstSaved, setFirstSaved] = useState<{ version: number; fixed_amount: number } | null>(null);
+  const [firstSaved, setFirstSaved] = useState<PoolFixedAmountScheduleEntry | null>(null);
   const stdEditing = stdAmount !== '' || stdEffectiveFrom !== stdStart;
   const emgEditing = emgAmount !== '' || emgReason !== '' || emgPanel.size > 0 || emgEffectiveFrom !== emgStart;
   const stdVersion = useSeenVersion(newestVersion, stdEditing);
@@ -406,10 +421,25 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
   // Story 7.20 — the amount in force: the server's, or the first amount just set when the view does not hold it yet.
   const inForce =
     data && data.effective_amount !== null
-      ? { amount: data.effective_amount, version: data.effective_version }
-      : firstSaved && { amount: firstSaved.fixed_amount, version: firstSaved.version };
+      ? { amount: data.effective_amount, version: data.effective_version, from: data.schedule.find((e) => e.version === data.effective_version)?.effective_from }
+      : firstSaved && { amount: firstSaved.fixed_amount, version: firstSaved.version, from: firstSaved.effective_from };
   // ⚠ While the first amount is being saved the view may already hold it: the page changes over once, when the save is answered.
   const noAmount = first.isPending || !inForce;
+  // The two change forms come onto the page when an amount is there. The emergency date starts THEN: at "now", or at the first whole
+  // minute of the amount in force when that is later (a FIRST amount starts in the middle of a minute, this field holds whole minutes,
+  // and an override may not start before the amount it replaces). ⚠ Only then: a date moved while the forms are on the page would
+  // record an override in the past, or turn a retry after a lost answer into a new change. (State set during render, as in `useSeenVersion`.)
+  const [formsShown, setFormsShown] = useState(false);
+  if (formsShown === noAmount) {
+    setFormsShown(!noAmount);
+    if (!noAmount) {
+      const now = localDatetimeInDays(0);
+      const floor = inForce?.from ? localDatetimeNotBefore(inForce.from) : '';
+      const start = floor > now ? floor : now;
+      setEmgStart(start);
+      setEmgEffectiveFrom(start);
+    }
+  }
   const eligible = attestors.data?.attestors ?? [];
 
   // ⚠ The emergency form is BUSY while its save OR the step-up verification is in progress: the verification sends the save itself
@@ -460,14 +490,15 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
             show={noAmount}
             newestVersion={newestVersion}
             first={first}
+            amountInForce={inForce ? inForce.amount : null}
+            schedule={data.schedule}
             saved={firstSaved !== null && inForce?.version === firstSaved.version ? firstSaved.fixed_amount : null}
             laterSave={standard.isSuccess || emergency.isSuccess}
             onSaved={(entry) => {
               setFirstSaved(entry);
               setSavedVersion((v) => newer(v, entry.version));
-              // Their dates were set when the page opened. An emergency "now" from before this amount started would be refused.
+              // Its date was set when the page opened. (The emergency date starts when the two forms come onto the page, below.)
               resetStandard();
-              resetEmergency();
             }}
           />
 
@@ -489,7 +520,8 @@ export function FixedAmountPage({ pariwarId }: FixedAmountPageProps): ReactEleme
                     {new Date(data.upcoming.effective_from).toLocaleDateString()} (
                     {t('fixedAmount.scheduled.versionLabel')} {data.upcoming.version}, {data.upcoming.change_type})
                   </p>
-                  <p className="mt-1 text-xs opacity-70">{t('fixedAmount.scheduled.hint')}</p>
+                  {/* Story 7.20 — the hint speaks of "the current amount": only when there is one. */}
+                  {!noAmount && <p className="mt-1 text-xs opacity-70">{t('fixedAmount.scheduled.hint')}</p>}
                 </>
               ) : (
                 <p className="text-sm opacity-70">{t('fixedAmount.scheduled.none')}</p>

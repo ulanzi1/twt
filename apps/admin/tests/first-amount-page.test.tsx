@@ -51,7 +51,10 @@ beforeEach(() => {
   mocks.getFixedAmountView.mockResolvedValue(EMPTY);
   mocks.getFixedAmountEligibleAttestors.mockResolvedValue({ pariwar_id: PARIWAR, attestors: [] });
 });
-afterEach(() => focusManager.setFocused(undefined));
+afterEach(() => {
+  focusManager.setFocused(undefined);
+  vi.useRealTimers();
+});
 
 const form = () => screen.queryByRole('region', { name: 'Set the first amount' });
 const field = () => screen.getByLabelText('Amount for each drive (₹, whole rupees)');
@@ -96,6 +99,7 @@ describe('Story 7.20 — the amount page with no amount in force', () => {
   it('⭐ an amount scheduled ahead is still shown, and its version is the one sent', async () => {
     const user = await open({ ...EMPTY, upcoming: { version: 2, fixed_amount: 700, effective_from: '2027-04-01T00:00:00.000Z', change_type: 'standard' }, schedule: [entry(2, 700), entry(1, 600)] });
     expect(screen.getByRole('region', { name: 'Scheduled change' })).toHaveTextContent('₹700');
+    expect(document.body).not.toHaveTextContent(/current amount/i); // there is none to speak of
     mocks.setFirstFixedAmount.mockReturnValue(new Promise(() => undefined));
     await ask(user);
     await user.click(yes());
@@ -250,6 +254,133 @@ describe('Story 7.20 — the amount page with no amount in force', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('⭐⭐ a lost answer, then somebody ELSE\'s amount: the refused-save words, with the focus on them', async () => {
+    const user = await open();
+    mocks.setFirstFixedAmount.mockRejectedValue(new TypeError('Failed to fetch'));
+    await ask(user);
+    await user.click(yes());
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_CONNECTION);
+    await reload(inForce(1, 900));
+    await waitFor(() => expect(form()).toBeNull());
+    expect(screen.getByRole('alert')).toHaveTextContent(REFUSED);
+    expect(document.body).not.toHaveFocus(); // the page body contains every element: without this the next line cannot fail
+    expect(document.activeElement).toContainElement(screen.getByRole('alert'));
+  });
+
+  it('⭐ the focus is left where the person has moved it when the form goes', async () => {
+    const user = await open();
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    await user.click(field());
+    await user.click(elsewhere);
+    await reload(inForce(1, 900));
+    await waitFor(() => expect(form()).toBeNull());
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
+  it('⭐ a lost answer whose save DID land, then changed by somebody else: it is never called refused', async () => {
+    const user = await open();
+    mocks.setFirstFixedAmount.mockRejectedValue(new TypeError('Failed to fetch'));
+    await ask(user);
+    await user.click(yes());
+    await screen.findByRole('alert');
+    await reload(inForce(1, 310));
+    await waitFor(() => expect(form()).toBeNull());
+    await reload({ ...inForce(2, 400), schedule: [entry(2, 400), entry(1, 310)] });
+    expect(await screen.findByText(/schedule version 2/)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('⭐ a lost answer, then a retry that fails another way, and the first try HAD landed: it is never called refused', async () => {
+    const user = await open();
+    mocks.setFirstFixedAmount.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new ApiError(500, 'x', 'boom'));
+    await ask(user);
+    await user.click(yes());
+    await screen.findByRole('alert');
+    await user.click(yes());
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('boom'));
+    await reload(inForce(1, 310));
+    await waitFor(() => expect(form()).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('⭐ a click on plain text leaves the form: the focus is not pulled back when the form goes', async () => {
+    const user = await open();
+    await user.click(field());
+    await user.click(screen.getByRole('heading', { name: 'Effective now' }));
+    await reload(inForce(1, 900));
+    await waitFor(() => expect(form()).toBeNull());
+    expect(document.body).toHaveFocus();
+  });
+
+  it('⭐ the person moves to another control while the save is running: the focus stays there when it is answered', async () => {
+    const user = await open();
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    let answer!: (v: unknown) => void;
+    mocks.setFirstFixedAmount.mockReturnValue(new Promise((r) => (answer = r)));
+    await ask(user);
+    await user.click(yes());
+    await waitFor(() => expect(yes()).toBeDisabled());
+    await user.click(elsewhere);
+    await act(async () => answer({ entry: entry(1, 310) }));
+    await screen.findByText(W8);
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
+  /** A wall-clock time today, in the zone the date field reads. */
+  const at = (h: number, m: number, s = 0, ms = 0) => new Date(2026, 11, 28, h, m, s, ms);
+  const setNow = (d: Date) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(d);
+  };
+  const startedAt = (version: number, amount: number, from: Date): PoolFixedAmountView => ({
+    ...inForce(version, amount),
+    schedule: [{ ...entry(version, amount), effective_from: from.toISOString() }],
+  });
+  const emergencyDate = () => within(screen.getByRole('region', { name: 'Emergency override' })).getByLabelText<HTMLInputElement>(/Effective from/).value;
+
+  it.each([
+    ['saved here', true],
+    ['set by somebody else', false],
+  ])('⭐⭐ the emergency date is not before a first amount that started in the middle of this minute (%s)', async (_how, own) => {
+    setNow(at(10, 0, 40));
+    const after = startedAt(1, 310, at(10, 0, 30, 500));
+    const user = await open();
+    if (own) {
+      mocks.setFirstFixedAmount.mockImplementation(async () => {
+        mocks.getFixedAmountView.mockResolvedValue(after);
+        return { entry: after.schedule[0]! };
+      });
+      await ask(user);
+      await user.click(yes());
+      await screen.findByText(W8);
+    } else {
+      await reload(after);
+      await waitFor(() => expect(form()).toBeNull());
+    }
+    expect(emergencyDate()).toBe('2026-12-28T10:01');
+  });
+
+  it('⭐⭐ a first amount set long after the page was opened: the emergency date is NOW, never back at its start', async () => {
+    setNow(at(10, 0));
+    await open();
+    setNow(at(14, 0));
+    await reload(startedAt(1, 310, at(10, 30, 30)));
+    await waitFor(() => expect(form()).toBeNull());
+    expect(emergencyDate()).toBe('2026-12-28T14:00');
+  });
+
+  it('⭐⭐ with the forms already on the page, somebody else’s later change does not move the date', async () => {
+    setNow(at(10, 0));
+    await open(startedAt(1, 310, at(9, 0)));
+    expect(emergencyDate()).toBe('2026-12-28T10:00');
+    setNow(at(14, 0));
+    await reload(startedAt(2, 400, at(10, 30)));
+    expect(await screen.findByText(/schedule version 2/)).toBeInTheDocument();
+    expect(emergencyDate()).toBe('2026-12-28T10:00');
+  });
+
   it('an edited amount after a refusal of another kind is a new attempt, with a new key', async () => {
     const user = await open();
     mocks.setFirstFixedAmount.mockRejectedValue(new ApiError(400, 'pool.fixed_amount_invalid', 'no'));
@@ -264,7 +395,8 @@ describe('Story 7.20 — the amount page with no amount in force', () => {
   });
 
   it('⭐ with an amount in force there is no first-amount form, and W4 is not on the page', async () => {
-    await open(inForce(1, 500));
+    await open({ ...inForce(1, 500), upcoming: { version: 2, fixed_amount: 700, effective_from: '2027-04-01T00:00:00.000Z', change_type: 'standard' } });
+    expect(screen.getByRole('region', { name: 'Scheduled change' })).toHaveTextContent(/current amount/); // there is one to speak of
     expect(form()).toBeNull();
     expect(document.body).not.toHaveTextContent(W4);
     for (const name of ['Standard change', 'Emergency override', 'Scheduled change']) expect(within(document.body).getByRole('region', { name })).toBeInTheDocument();

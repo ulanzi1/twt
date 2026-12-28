@@ -15,7 +15,8 @@ export const MISSING_AMOUNT_MAX_ROWS = 20;
 export function MissingAmountBanner({ sessionLive, actorId }: { sessionLive: boolean; actorId: string | undefined }): ReactElement | null {
   const missing = useMissingFixedAmounts(sessionLive, actorId);
   if (!sessionLive) return null;
-  const items = missing.data?.items ?? [];
+  // ⚠ The Pariwars this reader can open come first (else in the server's order): the cut at 20 must not hide the one they can act on.
+  const items = [...(missing.data?.items ?? [])].sort((a, b) => Number(b.can_open) - Number(a.can_open));
   const hidden = items.length - MISSING_AMOUNT_MAX_ROWS;
   const quiet = items.length === 0 && !missing.isError;
   return (

@@ -177,10 +177,37 @@ drive with none set, so nothing contradicts it. It is a wait, never a refusal of
   - [x] 6.3a ⚠ **The refusal has the same problem.** On a 409 the hook reloads the view, an amount is now in force, and the form goes with any message inside it; the person could take the other amount for their own.
         Keep the conflict message in a `role="alert"` **outside** the form, so it survives the reload. If the view shows somebody else's amount while this person was still typing, show the same words
         (`fixedAmount.save.versionConflict`): what they typed is gone, so "what you typed is still here" would be untrue. A "no connection" or "still saving" message is dropped once an amount is in force.
+        ⚠ **Amended 2026-12-28 (code review, BigDev):** they are dropped only when the amount in force is the one this person sent, or their save is in the schedule. Otherwise the refused-save words are shown.
   - [x] 6.4 Add the W9 link, only inside a Pariwar. It is not gated in the browser; the server's 403 is the boundary, as for its neighbours.
 - [x] **Task 7: tests** (see "Building the tests"), then `turbo lint`, `turbo typecheck`, `turbo test`, the microcopy checks, and one full `ci:local` at the end.
 - [x] **Task 8: a browser pass** with seeded data: create a Pariwar → the line appears, with W10 → give an account a role there (`scripts/provision-admin.ts`, `ADMIN_PARIWAR_ID`) → the link appears → approval refused with W1 → set the first amount → the line goes → the same approval passes and the drive opens at that amount.
 - [x] **Task 9: records.** Close `11b.24-N1` in `deferred-work.md`; add a dated line to `epics.md` Story 7.20 for the first-amount act; update the sprint row and the ledger.
+
+### Review Findings
+
+Code review 2026-12-28 (`bmad-code-review 7.20`): three read-only reviewers over the code diff `121023b2f...16a1801d0`. Findings checked by reading the code; no test was run.
+
+- [x] [Review][Patch] (low) A lost answer, then somebody else's amount: nothing is said. If this person's save gets no answer and was not stored, and another person sets a different amount, the reload takes the form and the "we do not know whether your change was saved" message away together. **Decided by BigDev, 2026-12-28:** show the approved refused-save words (`fixedAmount.save.versionConflict`) when the amount in force differs from the amount sent. This amends Task 6.3a, which drops the message once any amount is in force; it is still dropped when the two are the same. Accepted: if the save did go through and an emergency override changed it straight after, the words are wrong [apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx:159-165]
+- [x] [Review][Patch] (medium) The emergency form's default date is refused after the first amount. The amount starts on the database's clock to the millisecond; the date field holds whole minutes, so "now" falls before it (`pool.fixed_amount_emergency_backdated_before_head`). `resetEmergency()` in `onSaved` does not prevent this, and when the amount arrives by another person's save or a lost answer the form opens with the date from page load. Only an edit, or a later remount, gets past it [apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx:307-314,465-471]
+- [x] [Review][Patch] (low) With no amount in force and one scheduled ahead, the "Scheduled" section says pools still take "the current amount". There is none (AC 11) [apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx:492]
+- [x] [Review][Patch] (low) With more than 20 Pariwars lacking an amount, the only one the reader can open may fall into "and N more", because the rows are ordered by id. Show `can_open` rows first [apps/admin/src/modules/pool-fixed-amount/MissingAmountBanner.tsx:32]
+- [x] [Review][Patch] (low) `formHadFocus` is never cleared, so focus is pulled to the message area after the person has left the form, when somebody else's amount loads [apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx:121-126,174-176]
+- [x] [Review][Patch] (low) No test fails reliably if the first amount is timed by the app server's clock (AC 6): both clock reads in the test share the host clock, and the slow-clock API test skews only after the save [packages/domain/tests/integration/pool/pool-first-amount.spec.ts:49-57]
+- [x] [Review][Patch] (low) The AC 4 proof in the story's test table (the replay returns 200 with the schedule row removed) exists only at the domain; no HTTP test [apps/api/tests/integration/claims/cycle-freeze.spec.ts:576]
+- [x] [Review][Patch] (low) The "new Pariwar is on the line" assertion is skipped when the list is cut at 500 [apps/api/tests/integration/pariwar-provisioning.spec.ts:179]
+- [x] [Review][Patch] (low) The new constant was put between `useCommitCycleFreeze` and its doc comment [apps/admin/src/api/hooks.ts:1511-1513]
+- [x] [Review][Defer] (low) An emergency override closes only the row in force and the open one, so with two changes scheduled ahead the earlier one later takes over from it [packages/domain/src/pool/fixed-amount.ts:425-497] — deferred, pre-existing
+
+**Applied 2026-12-28.** All nine patches, each with a test where one is possible. The fixes were then reviewed themselves, in two rounds:
+
+- **Round 1 (three reviewers) found a fault in the first fix of the emergency date (medium).** It moved an untouched date whenever the amount in force changed, so an override could be recorded hours back, and a retry after a lost answer could become a new change. **Replaced:** the date is now set only when the two change forms come onto the page, to "now" or the next whole minute of the amount in force, whichever is later.
+- Also from round 1: a save that did land is never called refused (the schedule is checked); a person who has left the form keeps their focus; the new-Pariwar test no longer skips at 500 (a reader whose only role is there); the replay test has a control; four tests made able to fail.
+- **Round 2 (edge cases only): nothing above low.** One case closed (a lost answer, then a retry failing another way). **Left, low:** (a) the same case where the retry answers with a version conflict, which needs the server to have committed and then failed to record the key; (b) after an override dated ahead comes into force, the form's "now" can be before it and the server refuses until the date is edited (older than 7.20, except within the first amount's first minute).
+- **Accepted:** an override made within the same minute a first amount started begins at the next whole minute.
+
+**Checked.** Admin: five files, 133 of 133, typecheck and lint. Domain `pool-first-amount` 15 of 15; API `cycle-freeze` and `pariwar-provisioning` 40 of 40, on a temporary PostgreSQL 16.16, removed afterwards; domain and API typechecks. Eleven deliberate breakages of the admin and domain fixes each fail a test (one needed a new test first). The HTTP replay test was not broken on purpose. **Not done:** the full `ci:local`, and no browser pass over these fixes (focus and the date field were checked in jsdom only).
+
+Dismissed (7): a first amount closing what was scheduled ahead (AC 7 orders it; the state needs a direct API call); Pariwars already at ₹500 keeping it (AC 12); `getView` on the app clock (it reads the database's); one Pariwar's saved amount showing on another (the route is keyed by `pariwarId`); the first press accepting an amount over 1 crore (the server refuses, as for the two older forms); the removed seed function and readers that now find no amount (no caller is left, and the other reader handles none); the line's `aria-label` on an empty status region (the disaster-window line's pattern).
 
 ## Dev Notes
 
@@ -339,6 +366,7 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story 7.20`, 2026-12-28.
 - `apps/admin/src/modules/cycle-freeze/CycleFreezePage.tsx`
 - `apps/admin/src/modules/pool-fixed-amount/FixedAmountPage.tsx`
 - `apps/admin/src/modules/pool-fixed-amount/i18n-en.ts`
+- `apps/admin/src/modules/pool-fixed-amount/local-datetime.ts`
 - `apps/admin/src/routes/RootLayout.tsx`
 - `apps/admin/tests/cycle-freeze-page.test.tsx`
 - `apps/admin/tests/fixed-amount-page.test.tsx`
@@ -395,3 +423,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story 7.20`, 2026-12-28.
 | 2026-12-28 | 1.1 | DL1 to DL5 answered, all A (`2026-12-28-696`). Not validated. |
 | 2026-12-28 | 1.2 | Validated: 14 findings, all applied (`2026-12-28-697` for the link, W10 and W11). |
 | 2026-12-28 | 2.0 | Built via `bmad-dev-story 7.20`: all tasks, 23 of 23 mutants caught, browser pass 29 of 29, full run as recorded above. Status: review. |
+| 2026-12-28 | 2.1 | Code review: 1 decision (BigDev), 9 patches applied, 1 deferred, 7 dismissed. Task 6.3a amended. Status stays review until the full run and landing. |

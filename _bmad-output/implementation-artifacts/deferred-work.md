@@ -18042,3 +18042,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - The page of one statement finds it in the drives list. When that list is cut off (`truncated`), a link to a statement beyond the cut says it no longer waits for staff. Needs a by-id read, or words for the cut.
 
+
+## Deferred from: code review of 7-20-no-contribution-amount-until-the-trust-sets-one.md (2026-12-28)
+
+- An emergency override closes only the amount row in force and the open one (`closeOpenHead`, `packages/domain/src/pool/fixed-amount.ts`). With two changes scheduled ahead, the earlier one keeps its dates: it takes over from the emergency amount on its start date, and the emergency amount comes back when it ends. Older than 7.20; `setFirstFixedAmount` closes every later row for this reason. ⭐ Trigger: the next change to the emergency path (row `7-21`).

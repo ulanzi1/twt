@@ -1,5 +1,7 @@
 # Trustee Panel — what the helpline tells a caller about a refused claim, and what it says before a family files one
 
+> **Status: RULED — relayed by BigDev 2026-12-28, Decision `2026-12-28-698` (Trustee-ratified, DR + KB): Q1 D (amended), Q2 B, Q3 D, Q4 A.** Earlier status lines follow, unedited.
+>
 > **Status: VERSION 2, SENT by BigDev 2026-12-28** (*"Hindi is fine. note sent"*; channel and time not recorded), as committed at `56e4924a7`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here. BigDev read the Hindi of the five new lines the same day. **It replaces version 1,** which BigDev sent (recorded 2026-12-28, *"note sent 6.41 and 6.42"*; as committed at `bc09c7b50`) and which was ⛔ ruled. New in version 2, from BigDev on 2026-12-28: option **D** in Q1 and in Q3, and our suggestion there. Every option of version 1 keeps its letter and its words. Q2 and Q4 are unchanged. Version 1 was written 2026-12-26. BigDev read the Hindi of the two new lines on 2026-12-26 (*"hindi is finr"* [sic]); both were reworded on 2026-12-27 (below), and BigDev read the new Hindi the same day (*"yes"*, to *"Is this Hindi fine?"*). You were told twice that these words would come to you before going live. Written for row `6-41-helpline-words-for-a-refused-claim`. **Q4 was added on 2026-12-26** after a code review (`2026-12-26-669`); it uses only lines already in the app. Widened on 2026-12-27 to a lapse found after a won appeal (`2026-12-27-672`). **The word changed on 2026-12-27:** our two new lines now say "request for support", which you chose on 16 December (`2026-12-16-596` Q3 B).
 > ⭐ **Nothing is live.** The system is not in production.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing (2026-12-26), on 2026-12-27, and for version 2 on 2026-12-28.
@@ -8,11 +10,13 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-28, Decision `2026-12-28-698` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into
-> `.decision-log.md` as a new decision id. ⭐ Everything below is then kept **unedited** as the question
-> **as it was put** ([[feedback_supersede_never_reinterpret]]).
+> Verbatim: *"by DR and KB / 6.41 / Q1 D operator will ask for full PAN or last 4 digits of Aadhaar, Q2 B, Q3 D, Q4 A"*
+>
+> **Q1 is amended:** besides the code, the operator asks for the full PAN or the last 4 digits of Aadhaar, ⛔ the last four characters of the PAN. The rest is our suggestion, as put. What is ⛔ covered is in the decision.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

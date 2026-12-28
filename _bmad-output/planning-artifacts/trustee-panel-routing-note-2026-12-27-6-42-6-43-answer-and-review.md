@@ -1,5 +1,7 @@
 # Trustee Panel — telling a family the answer, and letting it say why it asks for a review
 
+> **Status: RULED — relayed by BigDev 2026-12-28, Decision `2026-12-28-699` (Trustee-ratified, DR + KB): Q1 A, Q2 A, Q3 A, Q4 A, Q5 A.** Earlier status lines follow, unedited.
+>
 > **Status: SENT by BigDev, recorded 2026-12-28** (*"note sent 6.41 and 6.42"*; channel and time not recorded), as committed at `6d85f5622`. **⛔ NOT RULED yet.** The questions, options and suggestions are frozen from here. E4 run again on `1637c7a11` when the sending was recorded: all as stated. Written 2026-12-27. BigDev has read the Hindi of the six new lines (2026-12-27: *"hindi is fine"*). Written for rows `6-42-family-is-told-the-outcome-of-its-appeal` and `6-43-family-says-why-it-appeals-and-can-send-a-paper` (`2026-12-27-680` item 5).
 > ⭐ **Nothing is live.** The system is not in production, and reviews are switched off everywhere until our lawyer clears them.
 > **Before it is sent:** the commands in E4 are run on the tip it is sent from; an unexpected result is a finding. E4 was run at writing.
@@ -8,11 +10,13 @@
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-28, Decision `2026-12-28-699` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into
-> `.decision-log.md` as a new decision id. ⭐ Everything below is then kept **unedited** as the question
-> **as it was put** ([[feedback_supersede_never_reinterpret]]).
+> Verbatim: *"by DR and KB / 6.42 / Q1 A, Q2 A, Q3 A , Q4 A, Q5 A"*
+>
+> Our suggestion on all five, as put. ⚠ Q4 A (a paper handed to the District Admin) and Q5 A (⛔ read by the person who first refused) meet at the same person: row `6-43` settles who receives it.
+>
+> Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

@@ -4836,7 +4836,7 @@ built (6.39's `appeal.refused_not_member`, 6.39b's `appeal.refused_within_wait`)
 
 ### Story 6.41: The Helpline Can Tell a Family Why Its Claim Was Refused, and What Will Be Checked Before It Files `[SURFACE]`
 
-> ⚠ **Added 2026-12-26** — row `6-41-helpline-words-for-a-refused-claim` (`backlog`) minted by author-commit [`-664`](../../.decision-log.md#decision-2026-12-26-664), for work already owed before go-live (`2026-12-01-535` item 9; `6.39b-DL13a`; `6.39c-D3`). A stub — `bmad-create-story` writes it AFTER the Panel answers `trustee-panel-routing-note-2026-12-26-6-41-helpline-words-for-a-refused-claim.md` (version 2 SENT 2026-12-28, ⛔ ruled yet; it replaces version 1, sent and ⛔ ruled).
+> ⚠ **Added 2026-12-26** — row `6-41-helpline-words-for-a-refused-claim` (`backlog`) minted by author-commit [`-664`](../../.decision-log.md#decision-2026-12-26-664), for work already owed before go-live (`2026-12-01-535` item 9; `6.39b-DL13a`; `6.39c-D3`). A stub — `bmad-create-story` writes it AFTER the Panel answers `trustee-panel-routing-note-2026-12-26-6-41-helpline-words-for-a-refused-claim.md` (version 2). **RULED 2026-12-28 ([`-698`](../../.decision-log.md#decision-2026-12-28-698), Trustee-ratified): Q1 D amended (a code to the claimant's phone, and the full PAN or the last 4 digits of Aadhaar once we hold them), Q2 B, Q3 D, Q4 A. create-story may start;** it ⛔ waits for row `6-22e`.
 
 As a family that filed by phone, I want the helpline to tell me why the claim was refused and what will be checked before I file, so that I hear the same truth as a family that used the app.
 
@@ -4844,7 +4844,7 @@ As a family that filed by phone, I want the helpline to tell me why the claim wa
 
 ### Story 6.42: A Family Is Told the Outcome of Its Appeal `[SURFACE]`
 
-> ⚠ **Added 2026-12-27** — row `6-42-family-is-told-the-outcome-of-its-appeal` (`backlog`) minted by author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 5, found walking an appeal from the family's request to its answer (Story 6.16a). A stub — `bmad-create-story` writes it AFTER the Panel has given the words. The note is SENT (recorded 2026-12-28), ⛔ ruled yet: `trustee-panel-routing-note-2026-12-27-6-42-6-43-answer-and-review.md` (Q1, Q2). ⛔ Appeals are switched on in any Pariwar before it is `done`.
+> ⚠ **Added 2026-12-27** — row `6-42-family-is-told-the-outcome-of-its-appeal` (`backlog`) minted by author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 5, found walking an appeal from the family's request to its answer (Story 6.16a). A stub — `bmad-create-story` writes it AFTER the Panel has given the words. **RULED 2026-12-28 ([`-699`](../../.decision-log.md#decision-2026-12-28-699), Trustee-ratified): Q1 A, Q2 A** (one text, the same words, for the first decision and for the review); `trustee-panel-routing-note-2026-12-27-6-42-6-43-answer-and-review.md`. Which row builds Q2 A is ⛔ decided. **create-story may start.** ⛔ Appeals are switched on in any Pariwar before it is `done`.
 
 As a family that asked for a refused claim to be looked at again, I want to be told when there is an answer, so that I do not have to keep opening the app, and hear it even if I asked by phone.
 
@@ -4852,7 +4852,7 @@ As a family that asked for a refused claim to be looked at again, I want to be t
 
 ### Story 6.43: A Family Can Say Why It Appeals, and Send a Paper `[SURFACE]`
 
-> ⚠ **Added 2026-12-27** — row `6-43-family-says-why-it-appeals-and-can-send-a-paper` (`backlog`) minted by author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 5. A stub — `bmad-create-story` writes it AFTER the Panel has said what the family is asked. The note is SENT (recorded 2026-12-28), ⛔ ruled yet: the same one as Story 6.42's (Q3–Q5). Its date is BigDev's; ⛔ a condition for switching appeals on.
+> ⚠ **Added 2026-12-27** — row `6-43-family-says-why-it-appeals-and-can-send-a-paper` (`backlog`) minted by author-commit [`-680`](../../.decision-log.md#decision-2026-12-27-680) item 5. A stub — `bmad-create-story` writes it AFTER the Panel has said what the family is asked. **RULED 2026-12-28 ([`-699`](../../.decision-log.md#decision-2026-12-28-699), Trustee-ratified): Q3 A, Q4 A, Q5 A;** the same note as Story 6.42's. ⚠ Settle first who receives a paper when the District Admin is the one who refused. **create-story may start.** Its date is BigDev's; ⛔ a condition for switching appeals on.
 
 As a family that appeals, I want to say why and to send a new paper, so that the people who look again have something new to look at.
 

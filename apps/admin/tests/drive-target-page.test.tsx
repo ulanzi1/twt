@@ -691,6 +691,22 @@ describe('DriveTargetPage — a save that was not settled, and what comes after 
     expect(isOn('reveal-members')).toBe(false);
   });
 
+  it.each([['a Pariwar with a decision', false], ['the first decision ever', undefined]])(
+    '⭐⭐ a colleague`s newer decision is read BETWEEN a lost save and its retry, and the next read fails: it is still said (%s)',
+    async (_label, before) => {
+      const user = await open(recorded(before));
+      client.setDriveTargetVisibility
+        .mockRejectedValueOnce(lost())
+        .mockResolvedValue({ ...recorded(true), rationale: 'Members may see it.', updatedAt: '2026-12-28T01:00:00.000Z' });
+      await save(user);
+      await comeBack({ ...recorded(false), changedByDisplay: 'Dhiraj Rahul', rationale: 'Hide it.', updatedAt: '2026-12-28T02:00:00.000Z' });
+      client.getDriveTargetVisibility.mockRejectedValue(new ApiError(503, 'http.503', 'x'));
+      await again(user, 2);
+      await waitFor(() => expect(byId('reveal-saved').textContent).toMatch(/a newer decision has been recorded since/));
+      expect(isOn('reveal-members')).toBe(false);
+    },
+  );
+
   // Two API machines can write two different clock times (`2026-12-28-706` item 1). A record that was there before the save is older than it.
   it.each([['the first press', false], ['a retry', true]])(
     '⭐⭐ the record held BEFORE the save carries a LATER time (%s): the save is not called "replaced", and the form keeps it',

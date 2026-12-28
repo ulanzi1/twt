@@ -206,7 +206,8 @@ export async function writeAuditEntry(
       if (status === 'unknown') {
         getLogger().error(
           { component: 'audit', auditId, action: validated.action },
-          'the outcome of an audit line is unknown: it may stand for a change that was not made',
+          // ⛔ Nothing about the change itself: some callers write their line before it, some after it.
+          'the outcome of an audit line is unknown: it may or may not be in the log',
         );
       }
       if (status !== 'committed') throw err;

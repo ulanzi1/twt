@@ -113,17 +113,35 @@ wording (fill the brackets): *"YYYY-MM-DD (g) EVIDENCE: production log sink Clou
 
 ### Error lines that need a person: "the outcome … is unknown"
 
-The database broke while a change was being saved, and it could not say within four seconds whether the change was saved. Nothing repairs the audit log afterwards (accepted, `2026-12-28-706`
-item 3), so a person looks. Search for `jsonPayload.msg:"is unknown"` at severity ERROR.
+The connection to the database broke while something was being saved, and the database could not be asked afterwards whether it was saved. The server asks for about one second when the database
+refuses at once (a short restart is enough), and for four seconds at most. Nothing repairs the audit log afterwards (accepted, `2026-12-28-706` item 3), so a person looks. Search for
+`jsonPayload.msg:"is unknown"` at severity ERROR.
 
-| The line begins with | What to do |
-|---|---|
-| `[settled-commit] the outcome of the COMMIT is unknown` | It carries an `auditId` and a `code`. Read that Pariwar's row: `pariwar_drive_target_visibility`, `pariwar_directory_publication`, or the newest version in `pariwar_nominee_bank_masking_schedule`. If a row carries this `audit_id`, the change was saved. If none does, it was **either not saved, or saved and then replaced**: a later audit line for the same setting with its own row tells which. |
-| `[pool-fixed-amount] the outcome of the COMMIT is unknown` | It carries a `pariwarId`. Look at the newest version in `pool_fixed_amount_schedule`. If it is there, it has no audit event and no notification went out. |
-| `the outcome of an audit line is unknown` | It carries an `auditId` and an `action`. The change itself was **not** tried. If `audit_log_entries` holds that id, the line stands for a change that was never made. |
+**`[settled-commit] the outcome of the COMMIT is unknown`** — a setting. The line carries `auditId` (call it X) and `code`. Its audit line is in the log; whether the setting was changed is the
+question. Find the Pariwar first: `SELECT pariwar_id, action, recorded_at FROM audit_log_entries WHERE audit_id = X`.
 
-Write down what was found, with the audit id. ⛔ Never add, change or delete an audit row by hand: the chain breaks. Tell the person who made the change to look at the page and, if it is not saved, to
-save again.
+| `code` | Where to look | What it means |
+|---|---|---|
+| `nominee_bank_masking.outcome_unknown` | **every** version of that Pariwar in `pariwar_nominee_bank_masking_schedule` | A version with `audit_id` X: it was saved. None: it was not. |
+| `pariwar.drive_target_outcome_unknown` | the one row of that Pariwar in `pariwar_drive_target_visibility` | The row has `audit_id` X: it was saved. It has another id, or there is no row: look for a **later** audit line with the same `action` for that Pariwar. None: it was not saved. There is one: **it cannot be known** whether X was saved and then replaced, or never saved. Write that down. |
+| `pariwar.directory_publication_outcome_unknown` | the one row of that Pariwar in `pariwar_directory_publication` | The same. |
+
+**`[pool-fixed-amount] the outcome of the COMMIT is unknown`** — the contribution amount. The line carries a `pariwarId`. Look at the newest version in `pool_fixed_amount_schedule`. If the change is
+there, it has no audit event and no notification went out.
+
+**`the outcome of an audit line is unknown`** — the audit line itself, for any action in the system. The line carries `auditId` and `action`. It says nothing about whether the thing was done. Look
+whether `audit_log_entries` holds that id, and then:
+
+| `action` | The id is in the log | The id is not in the log |
+|---|---|---|
+| ends in `_rolled_back` | Nothing is wrong: the change was tried and undone, and the log says so. | ⚠ The change was tried and undone, but the **earlier** line with the same action (without `_rolled_back`) and the same `resource_locator` still says that it was made. |
+| an admin change that writes its line first (`withCompensatingAudit`) | The line stands for a change that was **not** tried. | Nothing is wrong: no line and no change. |
+| anything else (a sign-in, a key use, an export, a lead sent to a partner, a reassignment) | Nothing is wrong. | The thing **may well have happened**; only its record is missing. |
+
+To tell the second row from the third, search the code for the action's name.
+
+Write down what was found, with the audit id. ⛔ Never add, change or delete an audit row by hand: the chain breaks. If a setting was not saved, tell the person
+who tried to change it.
 
 ## 5. Contact escalation list
 

@@ -30,12 +30,14 @@ the statement in. A program on an office computer makes a list of the deposits, 
    - *This file is locked. This password opens it:* → **Copy the password**, and type it when the computer asks.
    - *We could not get the password just now:* wait a minute and open the file again. ⛔ Do not ask the family for another file, and do not close the request for this.
    - *We have no password that opens it:* ⛔ do not ask the family for it. Ask for a file without a password, or for Excel or CSV.
-3. **Make the list** with the program. One deposit on each line: **date, amount, payment number**.
+3. **Make the list** with the program. One deposit on each line, **three values in this order: date, amount, payment number**.
    - Every deposit in the days that the page names, and nothing else. Lines outside those days are left out by themselves.
    - ⛔ Withdrawals. ⛔ A withdrawal that came back, which some banks print as a withdrawal with a minus.
    - Dates: `15/12/2026`, `15-12-2026` or `2026-12-15`, the day first.
    - The payment number: 12 digits (UPI, IMPS), 16 letters and digits (NEFT) or 22 (RTGS). No number printed: leave it empty.
-   - A heading row is fine (*Date, Amount, UTR*). Other columns are dropped on your computer and never sent.
+   - No heading row is needed. If there is one it is exactly `date,amount,payment_number`.
+   - ⛔ No other column: no names, balances or bank's own ids. A list with other headings or a fourth value is refused, and nothing is sent.
+   - An amount with a comma goes in quotation marks: `"1,500"`.
    - ⚠ **Excel changes long numbers** into `4.12E+11`. Format the column as text before the numbers go in. Save as CSV.
 4. **Paste the list, or choose its CSV file.** The page shows how many deposits it read, and their total. Lines it cannot use are named by their row: correct them.
 5. **Check the list.** The system answers:

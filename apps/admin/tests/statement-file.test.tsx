@@ -271,7 +271,7 @@ describe('adding a list (AC3, AC4)', () => {
   it('⭐ three columns and nothing else go out; lines outside the days are left out and counted; then what it came to', async () => {
     api.sendStatementList.mockResolvedValue({ outcome: 'accepted', transcription_id: VERSION, line_count: 2 });
     mount();
-    await sendList(`Date,Name,Deposit,UTR,Balance\n30/11/2026,OLD,9,1,1\n02/12/2026,RAMESH KUMAR,"1,500.50",'0000512345678901,98765\n03/12/2026,SITA,500,,1`);
+    await sendList(`date,amount,payment_number\n30/11/2026,9,1\n02/12/2026,"1,500.50",'0000512345678901\n03/12/2026,500,`);
     expect(text('hand-list-outside')).toBe('1 line outside 1 Dec 2026 to 15 Dec 2026 was left out.');
     expect(text('hand-list-preview')).toBe('2 deposits, ₹2,000.50 in all, from 2 Dec 2026 to 3 Dec 2026.');
     await waitFor(() => expect(api.sendStatementList).toHaveBeenCalled());
@@ -332,7 +332,7 @@ describe('adding a list (AC3, AC4)', () => {
   it('⭐ it does not agree: both sides by row and day, no way round; an edit takes the answer away', async () => {
     api.sendStatementList.mockResolvedValue({ outcome: 'disagrees', missing: [{ date: '2026-12-04', amount_paise: 50_100 }], added: [1] });
     mount();
-    await sendList(`Date,Amount,UTR\n${TWO}`);
+    await sendList(`date,amount,payment_number\n${TWO}`);
     expect((await screen.findByTestId('hand-list-answer')).textContent).toContain('Nothing was saved. Correct the list and check it again.');
     expect([text('list-missing'), text('list-added')]).toEqual(['4 Dec 2026, ₹501.00', 'Row 3: 3 Dec 2026, ₹500.00']); // the row of THEIR file, headings counted
     expect(screen.queryByTestId('hand-list-second-person')).toBeNull();
@@ -391,7 +391,7 @@ describe('adding a list (AC3, AC4)', () => {
     await screen.findByTestId('hand-list');
     type('hand-list-text', TWO);
     expect(text('hand-list-numbers')).toBe('1 of them has a payment number.');
-    type('hand-list-text', `date,amount,something\n02/12/2026,500,512345678901\n03/12/2026,500,512345678902`);
+    type('hand-list-text', '02/12/2026,500,\n03/12/2026,500,'); // a program that left every third value empty
     expect(text('hand-list-numbers')).toBe('0 of them have a payment number.');
   });
 
@@ -399,9 +399,10 @@ describe('adding a list (AC3, AC4)', () => {
     mount();
     await screen.findByTestId('hand-list');
     for (const [content, said] of [
-      ['date,amount\n02/12/2026,1,500', 'Row 2: there are more values than headings. Put an amount that has commas in quotation marks.'],
-      ['date,amount,note\n02/12/2026,500,"open', 'Row 2: a quotation mark is opened and not closed.'],
-      ['02/12/2026\t500\t\t512345678901', 'Row 1: the payment number is not in the third column. Add a heading row, or move it there.'],
+      ['02/12/2026,1,500', 'Row 1: the third value is not a payment number. An amount that has commas must be in quotation marks.'],
+      ['02/12/2026,500,"open', 'Row 1: a quotation mark is not closed on this line.'],
+      ['02/12/2026\t500\t\t512345678901', 'Row 1: there are more than three values. A line is date, amount, payment number. An amount that has commas must be in quotation marks.'],
+      ['Date,Amount,UTR\n02/12/2026,500,512345678901', 'Row 1: the headings must be date, amount, payment_number, in that order. Or leave the heading row out.'],
     ] as const) {
       type('hand-list-text', content);
       expect(text('hand-list-problem-lines')).toBe(said);

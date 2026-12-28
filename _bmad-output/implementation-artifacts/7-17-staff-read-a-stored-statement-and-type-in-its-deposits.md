@@ -133,6 +133,7 @@ It does not promise that the statement reaches back to the first day: that is sh
   your list when this statement is done."
 
 **AC3 - Adding the list.** `POST .../statements/:statementEventId/transcriptions`: the adding key, step-up `statement_hand_reading`.
+- ⚠ **Changed 2026-12-28 (`-700`):** the next bullet's heading words and *"Every other column is dropped here"* are superseded. A list is exactly `date`, `amount`, `payment_number`, with no heading row or that one; anything else is refused and nothing is sent.
 - **In the browser:** paste, or choose a CSV or text file. Comma, tab and semicolon; a heading row is found by its words (date; amount or deposit; payment number, UTR or reference), else the order is date, amount, number. Dates: `DD/MM/YYYY`, `DD-MM-YYYY`, `YYYY-MM-DD`, day first. ⛔ An Excel file: save it as CSV.
   Every other column is dropped here and never sent. Lines dated outside the drive's days are left out and counted ("12 lines outside 1 to 15 December were left out"). Bad lines are named by their row, and nothing is sent. A number shown as `4.12E+11` or with fewer than 12 digits: "Excel has changed this number. Format the column as text."
   Then a preview: how many deposits, their total, the first and last date.
@@ -341,6 +342,16 @@ Dismissed (7): `500/-` refused (it was refused before the fix too); a locked fil
 
 **`-694`'s member sentence against the Niyamavali** (the draft rulebook): its only related text is the definition of a skip (Part 3: a cycle that closed with no live, unreversed confirmation), which `-694` does not change, and no clause says when a bank statement counts. No clause to amend.
 
+**One reviewer on those 9 patches, 2026-12-28, diff `6e2a7f8e7..33a8b5377`.** Nothing found in the checking view or the mobile-number rule (by reading). In the list reader:
+
+- [x] [Review][Patch] (medium) A "Tran Type" column hides the real "Dr/Cr" column, so a `DR` row is sent as a deposit; refused before this patch [apps/admin/src/modules/bank-statements/list-reader.ts:161]
+- [x] [Review][Patch] (low) A "Ref No./Cheque No." column beats "Transaction ID" even when it holds cheque numbers or nothing [apps/admin/src/modules/bank-statements/list-reader.ts:160]
+- [x] [Review][Patch] (low) A correct two-digit amount in quotation marks before a 2 to 3 digit value is refused as "split", with advice that cannot help [apps/admin/src/modules/bank-statements/list-reader.ts:182]
+- [x] [Review][Patch] (low) `1,500/-`, `1,500 INR` or `1,500.00 Dr` unquoted, with a column after, is still sent as ₹1 [apps/admin/src/modules/bank-statements/list-reader.ts:182]
+- [x] [Review][Patch] (low) A two-line note with a date and a comma on its second line refuses the list as an open quotation mark [apps/admin/src/modules/bank-statements/list-reader.ts:123]
+
+**Settled by changing the format, not by patching (`2026-12-28-700`, BigDev).** After three rounds on the same reader, a list is now three values a line and no column is guessed. The first four items above cannot happen any more: there is no column to choose, and an unquoted thousands comma always leaves a value that is no payment number. The fifth: a value over two lines is refused, with words that are true ("a quotation mark is not closed on this line"). Six new rules, each undone and seen to fail a test. Admin reconciliation and statement tests pass.
+
 
 ## Dev Notes
 
@@ -480,6 +491,7 @@ comments, documents and two new API tests changed (21 of 21 in their file).
   9. (code review, `2026-12-28-695`) A key service that does not answer at opening is said to be temporary. A locked file not opened in time is "busy", never "proves nothing".
   10. (code review, chunk 4) The list preview says how many lines have a payment number; three more row problems (an open quote, more values than headings, a number further on than the third value); the second person is told a list says the file has no deposit; a file that staff added says when it is due, not what "the family was told".
   11. (review of the fixes) One more row problem, for an amount that an unquoted comma split in two.
+  12. (`-700`) The list's format is fixed; the headings and value-count refusals are reworded, and two row problems are gone.
 - **Shared test harness:** the journey of 7.19's end-to-end spec moved to `_journey.ts`. Its sweeps now see only their own Pariwar's cycles: spec files run side by side on one database, and another file's sweep closed or settled this one's drive in the middle of a test (seen once).
 - **The staff wording is approved** by BigDev (2026-12-28, in session, from its main sentences).
 - **Not done here, and whose it is:** Row 81 (f) gets its MET line at landing. The program that makes the list is row `7-26`. HDFC's locked sample waits for BigDev's password. The signed link was tested against a stand-in, not a real bucket.
@@ -616,3 +628,4 @@ comments, documents and two new API tests changed (21 of 21 in their file).
 | 2026-12-28 | 3.4 | Code review, chunk 4 of 4 (screens): 13 patched, 1 deferred, 5 dismissed. All four chunks reviewed |
 | 2026-12-28 | 3.5 | Full run and browser pass after the review; the check's own work back to its earlier time; one wording flaw fixed |
 | 2026-12-28 | 3.6 | Review of the review's own fixes: 9 patched, 7 dismissed |
+| 2026-12-28 | 3.7 | A list has one fixed format (`-700`): the column guessing is gone |

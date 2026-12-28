@@ -262,7 +262,7 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
           </p>
         ) : null}
         {lines.length > 0 ? (
-          // ⛔ A column of numbers under a heading we do not know would be dropped: the person sees how many came through.
+          // A third value left empty by the program drops every number without a fault: the person sees how many came through.
           <p role="status" className="text-sm font-medium" data-testid="hand-list-numbers">
             {fill(numbered === 1 ? t.numbersOne : t.numbers, { count: String(numbered) })}
           </p>

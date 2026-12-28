@@ -5394,7 +5394,7 @@ So that nobody types a statement in by hand and no family's statement leaves the
 
 **Given** a bank's file that the system could not read by itself, locked or not
 **When** staff give it to the program, with its password if it has one
-**Then** they get a list of date, payment number and amount in the format Story 7.17 takes, and nothing else from the file
+**Then** they get a list of date, payment number and amount in the format Story 7.17 takes, and nothing else from the file (that format, fixed by Decision `2026-12-28-700`: three values a line in the order date, amount, payment number; no heading row, or exactly `date,amount,payment_number`; an amount with a comma in quotation marks)
 
 **Given** any file
 **When** the program works on it

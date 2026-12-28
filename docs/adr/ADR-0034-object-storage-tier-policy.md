@@ -186,7 +186,7 @@ The read link has its first caller (it was a reserved seam since Story 9.3): `PO
   ([`2026-12-27-691`](../../.decision-log.md#decision-2026-12-27-691), dated line). Never the drive's other passwords. The family is told so in counsel's Claim Terms, before go-live.
 - **After the download the file is on an office computer,** outside every control of this ADR. What holds there is the staff runbook (`docs/runbooks/staff-bank-statement-list.md`). ⚠ The safety scan still passes every file
   (row `7-23`).
-- **The lists** (`statement_transcriptions`, migration 0262) hold dates, amounts and payment numbers in clear, as `bank_statement_entries` does. ⛔ Names, balances and withdrawals: they are dropped in the browser. They follow the
+- **The lists** (`statement_transcriptions`, migration 0262) hold dates, amounts and payment numbers in clear, as `bank_statement_entries` does. ⛔ Names, balances and withdrawals: a list is three values a line (date, amount, payment number, [`2026-12-28-700`](../../.decision-log.md#decision-2026-12-28-700)), and the browser refuses any other shape. They follow the
   Trust's financial-record retention, ⛔ the 180 days of the raw file.
 
 ## Amendment A — KYC identity-document copies (Story 3.16)
@@ -249,7 +249,7 @@ delete" (`docs.cloud.google.com/storage/docs/disable-soft-delete`).
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
-| 2026-12-28 | Addendum (Story 7.17) | BigDev (Solo Builder) | The read link has a caller; what is audited; the one exception for a password; the lists. Decisions `2026-12-27-691`, `2026-12-28-692`, `-695`. |
+| 2026-12-28 | Addendum (Story 7.17) | BigDev (Solo Builder) | The read link has a caller; what is audited; the one exception for a password; the lists. Decisions `2026-12-27-691`, `2026-12-28-692`, `-695`, `-700`. |
 | 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | The life of a locked statement's password. Decisions `2026-12-27-681`, `-683`. |
 | 2026-11-29 | Amendment A (KYC identity-document copies) — drafted, UNRATIFIED | BigDev (Solo Builder), via Story 3.16 | Authors the KYC-document portion this ADR's ratification left unauthored, under author-commit `2026-11-29-532` (building `-502` items 2–3 and `-531`). Plain bytes in their own bucket under the provider's at-rest encryption + audited 300 s signed reads (O2's answer; costs stated); retention per `-502` / `-531`; deletion by the app, ⛔ lifecycle rule; soft-delete retention ZERO, ⛔ versioning. The ratified bank-statement portion is unchanged. Live GCP state UNVERIFIED (⛔ `gcloud` in the session). Two-trustee sign-off = roster Row 61 (c). |
 | 2026-08-01 | drafted → ratified (bank-statement portion) | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day. Scope explicitly limited to the bank-statement portion — the KYC/death-cert/Note-PDF portions remain unauthored and unratified. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |

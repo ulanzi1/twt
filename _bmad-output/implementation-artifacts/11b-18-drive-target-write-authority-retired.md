@@ -1,0 +1,321 @@
+---
+baseline_commit: 9cf423bae
+---
+
+# Story 11b.18: Nobody sets a drive's target by hand any more `[GOVERNANCE]`
+
+Status: ready-for-dev
+
+<!--
+v1.0 (2026-12-28) - CREATED by bmad-create-story 11b-18 at 9cf423bae (= origin/main, fetched), worktree
+.claude/worktrees/11b-18-drive-target-write-authority-retired, branch story/11b-18-drive-target-write-authority-retired-v2.
+The branch tracks origin/main: push the first time with an explicit refspec. No node_modules yet: run `pnpm install` in the worktree first.
+NOT validated. DL1-DL4 are OPEN: do not start Task 1 before BigDev answers.
+
+It REPLACES the draft of 2026-09-07 (99e18142a, local branch story/11b-18-drive-target-write-authority-retired, never merged). That branch is left as
+it is. What changed since is in "What the September draft got wrong or missed".
+
+NUMBERS: migration: NONE | permission key: ONE REMOVED | feature flag: NONE | ADR: NONE | roster row: NONE.
+Decision id: the next free one at Task 0. On 2026-12-28 -701 was the highest on any local or fetched branch.
+
+Everything here was found by reading at 9cf423bae. No test was run. Line numbers drift: re-read the FUNCTION they name.
+-->
+
+## Story
+
+As the **Trust**,
+I want the power to type in a drive's target removed, now that the system works the target out by itself,
+so that the list of permissions shows only powers that exist, and no administrator is given a form that changes nothing.
+
+## What is wrong today
+
+A drive's target (लक्ष्य, "Expected") is **assigned members × the pool's fixed amount**. The system calculates it for each drive. The Panel ruled this on
+2026-09-07. Story 11b.13 had already shipped a form where a Pariwar Admin types in one target for the whole Pariwar.
+
+1. **The form does nothing.** A Pariwar Admin can open `/p/<id>/drive-target`, type an amount, give a reason and save. It is stored, versioned and
+   audited. No screen reads it.
+2. **The permission controls nothing real.** `pariwar.manage_drive_target` is still in the catalog and still given to `pariwar_admin`.
+3. **The page tells a Super Admin something false.** Under the two reveal switches it says *"no page displays this target yet, in any state of these
+   switches"*. Three screens do: the public drive list, the app's drive list and the app's drive page. Recorded 2026-09-13; its trigger is the next
+   story that edits this folder, which is this one.
+
+**The other half of the page is live and stays.** Only a Super Admin may switch the target on for members or for the public
+(`pariwar.manage_drive_target_visibility`). This story removes the *setting* half only.
+
+**Source:** `2026-09-07-204` cl.10; Epic 11b retrospective, action **AI-11b-10**. **Done when:** `pariwar.manage_drive_target` is gone from the catalog.
+
+## Rulings this story relies on (quoted; do not re-open)
+
+- **`2026-09-07-204`** (Trustee-ratified):
+  - cl.2 *"Use the derived total."* *"there is ⛔ NO setter. The figure is not set; it is derived."* This supersedes `2026-09-04-190` cl.7(a).
+  - cl.3: `-190` cl.7(b) and (c) stand. The target is hidden by default; only a Super Admin reveals it, separately for members and for the public.
+  - cl.10: the key is *"RULED RETIRED — REMOVED, not deprecated"*, with **this story** as its vehicle. `pariwar_drive_target_schedule` is *"KEPT — no
+    migration, no drop"*. Nothing without a consumer *"may be described as a live control on any Trustee-facing material"*.
+- **Routing note 2026-09-07 (11b.14) §19** (BigDev): retire the key. §19.3 lists what goes, *"`setDriveTargetSchedule` itself"* and the form included.
+- **`2026-09-04-189`** cl.3: the public is never shown more than members. Unchanged.
+- **`2026-09-06-203`** cl.5: the reveal has no version check. The last save wins, by ruling. Unchanged.
+- **`2026-09-05-201`** cl.2-3: an optional `Idempotency-Key`, checked first.
+
+**Two boundaries set by BigDev on 2026-09-07:** do not edit Story 11b.13's file or its decision entries (it was right when it shipped), and do not fold
+this into 11b.14.
+
+**No Panel question.** The Panel has already ruled. What is left is how to remove it.
+
+## Decisions for BigDev - OPEN
+
+| | Question | Recommended | Cost of the recommendation |
+|---|---|---|---|
+| **DL1** | How much code goes with the key? **(A)** The writer, its two routes, the form and everything only they use; keep the table and the two functions that read it. **(B)** Those two readers as well. **(C)** The table as well. | **A.** It is the list in §19.3. `-204` cl.10 names the reader as kept. | Two functions stay that can only ever answer "nothing", because no code can write a row. Their comments will say so. |
+| **DL2** | The page keeps its address, `/p/<id>/drive-target`, and gets the words in "Words on the screen". | **Yes.** | The address says "drive-target" for a page that decides who may see it. |
+| **DL3** | Three error codes can no longer happen: `pariwar.drive_target_invalid`, `…_effective_from_skew`, `…_version_conflict`. Remove them? | **Remove.** Nothing is deployed, and only our own admin page reads them. | None found. |
+| **DL4** | Repair the reveal save at the same time? Two recorded defects name this story as their trigger: a failed commit leaves an audit line for a change that was never made, and a repeated `Idempotency-Key` header is accepted. Story 11b.24 built the fix for the bank-masking page; this uses the same one. | **Yes.** About 30 lines, in the function this story already edits. | A slightly larger review. |
+
+## Policy meaning (AI-10-1)
+
+No predicate that gates a member's access to a benefit is added or changed. In a member's terms: what I owe, whether I am in a drive and what my family
+receives are the same before and after. Not checked against the Niyamavali, because no such predicate exists here.
+
+## Acceptance Criteria
+
+1. **The key is gone.** `isCatalogKey('pariwar.manage_drive_target')` is false. `hasPermission` with that key denies **every** seeded role, `super_admin`
+   included, at a grant scope that allows the same role a key it does hold. The catalog version goes up by one and the key count down by one, both from
+   the numbers on `main` when this lands (80 and 120 on 2026-12-28).
+2. **Nothing else in the catalog moves.** The key set after the change equals the set on `main` minus this one key (compared once, result in the Debug
+   Log). `pariwar_admin` loses this key and no
+   other. `pariwar.manage_drive_target_visibility` is still held by `super_admin` only.
+3. **The setting routes are gone.** `GET` and `PUT /api/v1/p/{pariwarId}/admin/drive-target` answer 404 for a Super Admin of that Pariwar and are not in
+   `openapi/v1.yaml`.
+4. **The reveal works as before.** `GET` and `PUT …/drive-target/visibility` keep their path, body, answer, key and refusals: 400 blank reason, 401 no
+   session, 403 `pariwar_admin`, 404 another Pariwar, 409 no display name, 422 public without members. Each is proved **on the visibility route**. Today
+   some are proved only on the route that goes away.
+5. **The derived target does not change.** With the public switch on, the public drive list still shows assigned members × fixed amount. The members' switch
+   still controls both app screens. No file under `apps/mobile` or `apps/public/src` changes, and in `packages/domain/src/pool` the files `public-read.ts`,
+   `member-drive-list.ts` and `member-drive-detail.ts` change in comments only, if at all.
+6. **The table stays, and says what it is.** `pariwar_drive_target_schedule` keeps its columns, checks, indexes, RLS and grants; there is no migration.
+   Its schema file and the two kept readers say: nothing writes this table and nothing reads it, since 2026-09-07, because the target is calculated.
+7. **The page tells the truth.** A Super Admin sees where the target appears and the two switches. A Pariwar Admin sees one sentence saying a Super Admin
+   decides this, with no form, no error and no retry button. The words are the ones below. No sentence says that someone sets a target, or that no page
+   shows it.
+8. **(DL4) A failed commit is not recorded as done.** If the reveal's COMMIT fails, the answer is an error, no row changed, and the audit log has
+   `pariwar.drive_target_visibility.changed_rolled_back`. The same request then succeeds.
+9. **(DL4) Keys.** A blank or over-long `Idempotency-Key`, or one containing a comma, is a 400 with no audit line. The same key and body returns the
+   first answer, with one audit line. On the page, changing a switch or the reason makes a new key; pressing Save again without a change does not.
+10. **The stored audit id is real.** After a reveal, `pariwar_drive_target_visibility.audit_id` equals the id of its own `audit_log_entries` line.
+    The leg that proves this today is on the target, and goes with it.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0 - Governance first, no code** (AC 1)
+  - [ ] 0.1 `git fetch`. Read the live version (`PERMISSION_CATALOG_VERSION`) and the key count in `permissions.test.ts`. Note both in the Debug Log.
+  - [ ] 0.2 Check who else moves the catalog or these files. On 2026-12-28 the worktrees for 13.6a and 13.9 carried versions 79 and 78, both older than
+        `main`; 7.17 adds to `client.ts` and `hooks.ts`, elsewhere in each file. Whoever lands second re-reads the numbers.
+  - [ ] 0.3 Record BigDev's answers to DL1-DL4 in **one author-commit decision entry**, committed alone. It says: this is the first key ever removed;
+        deprecation was not possible because `DEPRECATED_KEY_SUCCESSOR` needs a successor and there is none; ADR-0008 item 6 (*"versioned +
+        append-only"*) is departed from for this one key, on `-204` cl.10; the setter and the form go too, which `-204` cl.10's table had listed as
+        kept (§19.3 and the DL1 answer are the ground).
+  - [ ] 0.4 Row `ready-for-dev` → `in-progress`.
+- [ ] **Task 1 - The catalog and the role** (AC 1, 2) `packages/domain/src/rbac/`
+  - [ ] 1.1 `permissions.ts`: remove the key and its own comment block from `SEED_PERMISSION_KEYS`. In the visibility key's block, reword the lines that
+        point at the key "immediately above".
+  - [ ] 1.2 Add a version note at the end of the version history (below 6.39c's): live number → +1, keys −1, first removal, why, which decision. Leave
+        the older notes as they are, including 11b.13's and the two that say this removal is pending.
+  - [ ] 1.3 Three comments call the catalog append-only: `permissions.ts` (the file header and the `PermissionCatalog` doc) and
+        `packages/contracts/src/rbac/permissions.ts`. Add to each that a key may be removed by a recorded decision, and that 11b.18 did it once.
+  - [ ] 1.4 `roles.ts`: remove `PARIWAR_MANAGE_DRIVE_TARGET`, its comment block and the bundle line. Keep the fact that the visibility key is absent from
+        this file on purpose: one line.
+  - [ ] 1.5 `permissions.test.ts`: move both numbers to the live ones, add this story's note, and turn the 11b.13 "PAIR" test into: the
+        setting key is not in the catalog, the visibility key is. `roles.test.ts`: delete the setting key's test, drop the last assertion of the
+        visibility test (it says `pariwar_admin` holds the setting key), and add AC 1's denial for every role with a positive control.
+- [ ] **Task 2 - The domain** (AC 5, 6; DL1, DL3) `packages/domain/src/pool/`
+  - [ ] 2.1 `drive-target-policy.ts`: remove `DRIVE_TARGET_PERMISSION_KEY`, `getDriveTargetHead`, `SetDriveTargetInput`, `setDriveTargetSchedule` and
+        imports left unused. Keep `resolveEffectiveDriveTargetRow` and `…Inr` with AC 6's statement; keep everything about visibility. `isUuid` is used
+        by the visibility setter: keep it. Rewrite the header: it describes two setters and `-201`'s version check.
+  - [ ] 2.2 `drive-target.ts`: remove `isValidDriveTargetInr` and `MAX_DRIVE_TARGET_CLOCK_SKEW_MS`. **Keep `MAX_DRIVE_TARGET_INR`**: the table's
+        CHECK is built from it. Its comment names a wire bound that no longer exists.
+  - [ ] 2.3 `errors.ts` and `packages/domain/src/index.ts`: remove `DriveTargetInvalidError`, `DriveTargetEffectiveFromSkewError`,
+        `DriveTargetVersionConflictError`, their three code constants and `isDriveTargetScheduleUniqueViolation`. **Keep**
+        `UngovernedDriveTargetChangeError` (the reveal throws it; its message talks about recording a target, so reword it) and
+        `DriveTargetVisibilityInvalidError`.
+  - [ ] 2.4 `schema/pariwar_drive_target_schedule.ts`: AC 6's statement in the header, comments only. Check the comments in the visibility schema,
+        `schema/index.ts` and `pool/index.ts` that name the setter or the key. ⛔ Do not touch migration `0115`.
+- [ ] **Task 3 - The API and the contract** (AC 3, 4, 8, 9)
+  - [ ] 3.1 `apps/api/src/modules/drive-target/routes.ts` and `handlers.ts`: remove `targetChain`, the two target routes, `getTarget`, `setTarget`,
+        `toTargetDto`, `MANAGE_DRIVE_TARGET_KEY` and the target audit action. Rewrite both headers and `index.ts`: each says the module governs nothing that
+        renders, which is false.
+  - [ ] 3.2 (DL4) `setVisibility`: replace the private `withIdempotency` with `withOptionalIdempotency` (`apps/api/src/lib/optional-idempotency.ts`) and
+        move the COMMIT inside `mutate`, exactly as `setSchedule` does in `nominee-bank-masking/handlers.ts`: build the answer, then
+        `await closeScopeTx(scopeTx, true)`, then return it, with nothing after the commit that can throw. Keep the namespace
+        `drive-target:visibility:<pariwarId>` and both codes, `pariwar.drive_target_idempotency_key_invalid` and `…_in_progress`. The helper's header lists
+        who uses it, and says of the drive-target helper that it records before its commit: correct both.
+  - [ ] 3.3 `error-mapping/index.ts`: remove the three arms (DL3). Keep the visibility and ungoverned arms, and the `IdempotencyKeyNotClaimedError`
+        arm, which `data-protection` uses. `server.ts`: reword the registration comment.
+  - [ ] 3.4 `packages/contracts/src/drive-target/`: remove `MAX_DRIVE_TARGET_INR`, `DriveTargetInr`, `DriveTargetResponse`, `SetDriveTargetRequest`. Keep
+        `GovernanceRationale`. Fix the headers here and the comment in `src/index.ts`.
+  - [ ] 3.5 `scripts/emit-openapi.ts`: remove the two paths, two components and `driveTargetForbidden`. Reword the visibility texts that mention the target
+        write key. In the visibility PUT, the 422 text points to "the target PUT"; say it in place. With DL4 the 503 can no longer be answered: remove
+        it, and name the comma in the 400. Then run `pnpm contracts:emit-openapi`. ⛔ Never edit `openapi/v1.yaml` by hand.
+- [ ] **Task 4 - The admin page** (AC 7, 9; DL2) `apps/admin/src/`
+  - [ ] 4.1 Delete `modules/drive-target/DriveTargetForm.tsx`.
+  - [ ] 4.2 `DriveTargetPage.tsx`: remove the status section, the target form, their state, refs and effects, `formatInr` and the error branches for the
+        removed codes and the 503. **Keep** the visibility states: loading, offline, 403, 404, failed load with retry, stale, and the switches. Keep
+        clearing the saved line and the mutation error on a change of Pariwar.
+  - [ ] 4.3 Use `attemptKey(ref, body)` from `api/hooks.ts` for the key, in place of a key held until success.
+  - [ ] 4.4 `RevealSwitchesForm.tsx`: replace the false note with `driveTarget.reveal.where`, still tied to both checkboxes by `aria-describedby`.
+        Rename the id and the test id, which say "no-consumer". Two comments point to `DriveTargetForm` for their reason (no dirty check; `aria-disabled` rather
+        than `disabled`): bring each reason here before that file goes.
+  - [ ] 4.5 `i18n-en.ts`: the words below. Remove every key nothing uses. ⚠ The reveal form uses three `driveTarget.form.*` keys
+        (`blockedNeedsRationale`, `rationaleRequired`, `rationaleTooLong`): keep those.
+  - [ ] 4.6 `api/client.ts` and `api/hooks.ts`: remove `getDriveTarget`, `setDriveTarget`, `useDriveTarget`, `useSetDriveTarget`, `driveTargetKey` and
+        their types. ⚠ `newIdempotencyKey` and `attemptKey` sit among them and are used by other pages: keep them.
+  - [ ] 4.7 Comments in `DriveTargetRoute.tsx` and `router.tsx`. The path does not change.
+- [ ] **Task 5 - Tests** (all ACs): see the table in "Tests: what goes, what moves, what stays".
+- [ ] **Task 6 - Look at it in a browser** (AC 7): the headless recipe, as `super_admin` and as `pariwar_admin`. Save one reveal, and check the public
+      list shows the target for a drive that is collecting.
+- [ ] **Task 7 - Records**
+  - [ ] 7.1 `deferred-work.md`, a dated line under each; the old text stays. **Closed by this story:** `11b.24-V1` (the form is gone) and, with DL4,
+        `11b.24-V2` and the drive-target remainder of the "both commit before the caller's scope tx" item; item (a) of the 11b.17 list (the false note).
+        **No longer reachable, the code is gone:** the 2026-09-06 items on the unique-violation predicate and on `23505` and the version check sharing one
+        error; with DL4 also the one on `release()` after `run()`. **Still open:** a key is not tied to its body or its actor; `UPDATE` on the schedule table.
+  - [ ] 7.2 `epics.md`: add a section `### Story 11b.18` before 11b.23's, in the shape of 11b.24's, so sprint planning cannot drop it. Leave the older
+        annotations as they are.
+  - [ ] 7.3 `friction-budget.md`: a `**Story 11b.18 disposition (declaration affirmed, no new row; …):**` block. The gate counts any change under
+        `apps/public/`, and Task 5 edits a test there. It reads committed history: commit, then run `pnpm friction:check`.
+  - [ ] 7.4 After landing: row → `done`, action AI-11b-10 → done.
+
+## Words on the screen (English only, as every admin page; DL2)
+
+| Key | Words |
+|---|---|
+| `header.title` | Drive target: who may see it |
+| `header.subtitle` | The system works out each drive's target: the number of members assigned to it, times the amount each member gives. Nobody types it in. This page decides who may see it. |
+| `notice.heading` | Hidden until it is turned on |
+| `notice.body` | Members and the public do not see the target unless a Super Admin turns it on here. It is shown only while a drive is collecting. |
+| `reveal.heading` | Who may see the target |
+| `reveal.intro` | The two switches are separate. You can show the target to members without showing it to the public. |
+| `reveal.unconfigured` | No decision has been recorded for this Pariwar, so the target is hidden from everyone. |
+| `reveal.where` (replaces `reveal.noConsumerNote`) | Members see it in the app, in the list of drives and on each drive's page. The public sees it in the list of drives on the website. A change can take a few minutes to show on the website. |
+| `reveal.notHeld` | Only a Super Admin can decide who may see the target, so there is nothing for you to change here. |
+| `error.forbidden` | Your account cannot change this. Only a Super Admin can decide who may see the target. |
+| `error.idempotencyInProgress` | Your last save is still being processed. Wait a few seconds and press Save again. |
+| `error.invalid` | Nothing was saved. Check that you gave a reason and that it is under 2000 characters. |
+
+Every other word on the reveal half stays: the two switch labels, the order rule, the reason field, the saved line, the offline, stale and
+changed-while-editing lines, and the errors for another Pariwar, an expired session, a missing name, a lost connection and a bad key.
+
+"Only while a drive is collecting" was checked in all three readers: each gives the target to a `live` pool only. "A few minutes": the public list is cached
+for up to five (`s-maxage=300`).
+
+## Dev Notes
+
+### Main risk: cutting too much
+
+Almost every file here holds both halves. The setting half goes and the reveal half is live. Delete by name, not by file. Only three files go whole:
+`DriveTargetForm.tsx`, `drive-target-concurrency.spec.ts` and `drive-target-ceiling-sync.test.ts`.
+
+| Looks unused after the cut | Why it stays |
+|---|---|
+| `MAX_DRIVE_TARGET_INR` (domain) | the table's CHECK is built from it, and a live-database test compares the two |
+| `MAX_DERIVED_DRIVE_TARGET_INR` | bounds the calculated target; a different number for a different thing |
+| `UngovernedDriveTargetChangeError`, `isUuid` | the visibility setter uses both |
+| `GovernanceRationale` (contracts) | the visibility request uses it |
+| `newIdempotencyKey`, `attemptKey` (admin hooks) | other pages use them |
+| the schedule table's RLS policy file | the table stays |
+
+### What the September draft got wrong or missed
+
+- **"Orphaned `role_grants` rows" do not exist.** A grant stores a **role**, never a key (`role_grants.role`), and roles get their keys from code. There is no
+  data to clean up. §19.2 of the routing note says the same wrong thing; it is a sent paper, so leave it.
+- **"The visibility half is byte-untouched" cannot be met.** Its comments, two of its texts and its false note all refer to the half that goes. AC 4 asks
+  for the same behaviour instead.
+- **Three wire codes become unreachable, not two.** It missed `…_version_conflict`.
+- **The ceiling test needs no re-scoping.** It compares the contract with the domain, and the contract side goes. Domain against database is already
+  tested on the live database in `drive-target-policy-regression.spec.ts` ("THE DB CEILING IS `MAX_DRIVE_TARGET_INR`"). Delete the file.
+- **A "removed keys" list is not needed.** The version note and the test in AC 1 do that job. Do not build one.
+- Its numbers (41 / 49), its line numbers and its "6.18 has not landed" are out of date.
+
+### Safe by design
+
+An unknown key is refused: `check.ts` denies any key that is not in the catalog, so a route left behind by mistake would refuse everyone. `permissionKey()`
+checks only the **shape** of a string. A leftover constant would therefore compile and would not throw; AC 2's set comparison and a search for the string
+are what catch it. After the cut, `git grep "manage_drive_target'"` over `apps` and `packages` should find only the test that says it is gone.
+
+### DL4: what changes for the reveal
+
+- The key's answer is now recorded **after** the commit. If only the recording fails, the change is saved, the real answer is returned and the key is
+  freed. A second press then saves the same values again and writes a second audit line. For masking the version check stops that; the reveal has none, by
+  ruling (`-203` cl.5). Same values, so harmless. ⛔ Do not add a version check.
+- A 422 (public without members) is thrown inside `mutate` and still gets its `_rolled_back` line, as today.
+- `closeScopeTx` does nothing the second time, so the `onSend` hook needs no change.
+
+### Tests: what goes, what moves, what stays
+
+| File | Do |
+|---|---|
+| `apps/api/tests/integration/drive-target/admin.spec.ts` | Delete the target legs. **Move to the visibility PUT:** 400 blank reason, 401, 404 with no grant, 409 no display name, 403 for a role inside the Pariwar, blank key, and the audit id equal to its line (AC 10). The cross-Pariwar leg must use a real Super Admin grant on A that does not reach B, with a success on A as control. Today it uses `pariwar_admin`, who would now get 403 on A and prove nothing. ⚠ A `global` Super Admin grant is filtered by RLS on `role_grants`; the file already has a leg for that. Add AC 3's two 404s, with the visibility GET answering 200 in the same test. Delete the leg that reads 11b.14's story file for the text `D3`; keep the member-surface source scan. |
+| `apps/api/tests/integration/settings/failed-commit.spec.ts` (11b.24) | Add the reveal as a third case (AC 8), and its table to the clean-up list. Every case uses a fresh Pariwar, so "no row" holds for an upsert too. |
+| `apps/api/tests/unit/audit-id-minting-fence.test.ts` | Nothing: its header names `drive-target/admin.spec.ts` as live proof, which stays true once AC 10's leg has moved. |
+| `packages/domain/tests/integration/pool/drive-target.spec.ts` | Delete the setter's legs. Keep the raw-insert CHECK and open-head legs, every reveal leg and tenant isolation. Legs that needed a target row insert one directly. |
+| `…/pool/drive-target-concurrency.spec.ts` | Delete: the lock it proves is gone. |
+| `…/pool/drive-target-obligation-isolation.spec.ts` | Keep the two source checks. Keep "what a member owes is identical", with rows inserted directly. Delete the reverse direction, which has no writer left. |
+| `…/rls/drive-target-policy-regression.spec.ts` | Keep. Reword the two comments that explain a rule by `getDriveTargetHead`. |
+| `packages/domain/tests/pool/drive-target.test.ts` | Delete the validator, the setting-key and the 23505 legs. Keep reveal, default and frozen. Keep "the ceiling is distinct from the pool amount's". |
+| `packages/contracts/tests/drive-target-ceiling-sync.test.ts` | Delete, for the reason above. |
+| `packages/contracts/tests/member-drive-detail.test.ts` | Nothing: it checks that the app's drive page never calls the schedule reader. |
+| `apps/api/tests/integration/public-pages/sahyog-drive.spec.ts` | Nothing: it inserts a typed target directly and proves it never appears. It is the best proof of AC 5. |
+| `apps/admin/tests/drive-target-page.test.tsx` | Rewrite for one resource. Keep the reveal legs. Add: a Pariwar Admin sees one sentence, no form and no alert; an unchanged retry keeps its key and an edit makes a new one; every key the two files pass to `t()` resolves (a missing one only warns in the console). |
+| `apps/public/tests/web-audit/admin-web-audit.pw.ts` | The `drive-target` entry signs in as `pariwar_admin`, waits for `#dt-amount` and types an amount. Change it to `super_admin`, `ready: '#dt-reveal-rationale'`, and a journey over the switches. Not run in CI; it needs the seeded launcher. ⛔ Do not edit the stored evidence. |
+
+Rules that have bitten here before:
+
+- Run database tests with an explicit scope: `env -u DATABASE_URL …`, then the throwaway database. The shell's `DATABASE_URL` points at the working one.
+- `vitest -t` takes a pattern: a name with `(c)` in it matches nothing and still exits 0. Read the count.
+- Assert on this test's own Pariwar, never on table totals.
+- Say "proved red" only for a leg you broke on purpose and saw fail. Do that for AC 1 (put the key back), AC 8 (move the commit back) and AC 10.
+- A removed export breaks other packages: run `pnpm typecheck` and `pnpm lint` at the root, then `pnpm test`, before the PR. Also
+  `pnpm contracts:check-openapi-determinism` and `pnpm microcopy:check`.
+- Check `uptime` first; other sessions may be running the full suite.
+
+### Previous story (11b.24) and recent work
+
+11b.24 landed 2026-12-27. It built the shared key helper, put the commit inside `mutate` for masking and the directory switch, and left the drive target
+for this story by name. Its review found that a key held across an edit loses the edit, which is why Task 4.3 uses `attemptKey`. No new library is
+needed.
+
+### Not in this story
+
+Showing the target anywhere new · a version check on the reveal · dropping or changing the table · `pools.fixed_amount` or anything a member owes · tying
+a key to its body or its person · the bank-masking and directory pages · Story 11b.13's file and decision entries · a menu link to this page (no
+sibling page has one).
+
+### Files
+
+**Delete:** `apps/admin/src/modules/drive-target/DriveTargetForm.tsx`, `packages/contracts/tests/drive-target-ceiling-sync.test.ts`,
+`packages/domain/tests/integration/pool/drive-target-concurrency.spec.ts`.
+**New:** none. **Generated:** `openapi/v1.yaml`. **Update:** the files named in Tasks 1 to 5 and 7.
+
+### References
+
+- `.decision-log.md`: `2026-09-07-204` cl.2, 3, 10 · `2026-09-06-203` cl.5 · `2026-09-05-201` cl.2-3 · `2026-09-04-190` cl.4, 7 · `2026-09-04-189` cl.3
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-09-07-11b14-drive-target-reveal-and-the-unwritten-headline.md` §18.4, §19
+- `_bmad-output/implementation-artifacts/epic-11b-retro-2026-12-25.md`, AI-11b-10
+- `_bmad-output/implementation-artifacts/deferred-work.md`: `11b.24-V1`, `11b.24-V2`; item (a) of "implementation of 11b-17 … Task 1"; the three
+  "code review of 11b-13" sections
+- `docs/adr/ADR-0008-rbac-permission-model.md` items 6 and 8
+- `apps/api/src/modules/nominee-bank-masking/handlers.ts` `setSchedule`: the pattern for DL4
+- `packages/domain/src/pool/public-read.ts` `resolveDriveTargetForPublic`, and the member version beside it: how the target is calculated
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
+
+## Change Log
+
+| Date | Version | Description |
+|---|---|---|
+| 2026-12-28 | 1.0 | Created on today's `main`. Replaces the unmerged draft of 2026-09-07. Four decisions open for BigDev. Not validated. |

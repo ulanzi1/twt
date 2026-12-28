@@ -171,10 +171,10 @@ describe.skipIf(!hasDatabase)('commitScopeTx on a connection that really breaks 
   }, 15_000);
 });
 
-// Every connection breaks together, as when the database restarts. The two amount writes hold a second transaction, the request's own; left
+// Every connection breaks together, as when the database restarts. The amount writes hold a second transaction, the request's own; left
 // open, `onSend` committed it on a dead connection and a saved change was answered 500.
 describe.skipIf(!hasDatabase)('the contribution amount when EVERY connection breaks at its COMMIT (:live)', () => {
-  it.each(['schedule', 'emergency'] as const)('⭐⭐ %s: the change landed, so the answer is a 201, with one version, one event and one notification', async (route) => {
+  it.each(['first', 'schedule', 'emergency'] as const)('⭐⭐ %s: the change landed, so the answer is a 201, with one version, one event and one notification', async (route) => {
     const webauthn = new FakeWebAuthnProvider();
     const td = buildTestDeps({ webauthn });
     const app = await buildServer(td.deps);
@@ -214,6 +214,7 @@ describe.skipIf(!hasDatabase)('the contribution amount when EVERY connection bre
         expect((await post('step-up/verify', { otp: td.adminStepUpDelivery.last?.code })).statusCode).toBe(200);
       }
       const body = {
+        first: { fixed_amount: 310 },
         schedule: { fixed_amount: 600, effective_from: new Date(Date.now() + 120 * 86_400_000).toISOString() },
         emergency: { fixed_amount: 750, effective_from: new Date().toISOString(), documented_reason: 'reserve adequacy', panel_actor_ids: panel },
       }[route];

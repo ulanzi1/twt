@@ -169,7 +169,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
   }
 
   /**
-   * End the request's OWN transaction: these two writes open another one, and nothing uses this one after `contextOf` has read the
+   * End the request's OWN transaction: these writes open another one, and nothing uses this one after `contextOf` has read the
    * Pariwar from it. ⚠ Left open, `onSend` would COMMIT it after the save. When every connection broke together that COMMIT failed, and a
    * person whose change was saved got a 500 (Story 11b.18 review, 2026-12-28).
    */
@@ -384,6 +384,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
     async postFirst(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountScheduleResponse> {
       assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE); // before `contextOf`, as in `postSchedule`
       const ctx = await contextOf(request);
+      await endRequestTx(request);
       const body = request.body as PoolFixedAmountFirstRequest;
       const response = await once(request, ctx, 'first', async (record, scopeTx): Promise<PoolFixedAmountScheduleResponse> => {
         let entry: ScheduleRow;

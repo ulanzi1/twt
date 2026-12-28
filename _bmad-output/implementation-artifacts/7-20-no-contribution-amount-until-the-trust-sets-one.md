@@ -218,6 +218,8 @@ Dismissed (7): a first amount closing what was scheduled ahead (AC 7 orders it; 
 
 **Full run after the rebase, 2026-12-28, on `af3ad2779`** (fresh temporary PostgreSQL 16.16, removed afterwards). 42 of 43 jobs green in the one run, with `integration-tests` (API 4,967 passed, 2 skipped; domain 11,085, 1 skipped; jobs 2,747) and `a11y-axe`. Red: `test (unit)`, time limits in `@twt/bank-parsers` again. Run again: that package alone 301 of 301, all the others 38 of 38 tasks green (admin 3,664, mobile 4,103, contracts 2,121). The browser pass was not repeated after the rebase: 11b.18 did not change the amount page or its hooks.
 
+**Browser pass repeated after the rebase, 2026-12-28, on `a4c41be4d`** (the first-amount route had been rewritten, so the earlier pass no longer covered it). The admin app's **production build** behind `vite preview`, the real API, a fresh temporary PostgreSQL 16.16, two signed-in people, headless **Chromium and WebKit**: 30 of 30 (15 each). As the earlier ten, plus: saved by mouse (focus on the message); an emergency override with its date untouched, submitted with step-up and two attestors, **accepted**; and the story's journey: the line on the approval page, the approval refused in plain words, the first amount set from the line's link, the line gone without a reload, the same claim then approved. *Faults were injected* as before. *Not shown:* Firefox (it does not start on this Mac, macOS 27.3); the Safari app itself; a screen reader; creating a Pariwar and granting the role (unchanged since the first pass); the spawn job.
+
 | Before | After | Commit |
 |---|---|---|
 | `7fa6c0526` | `6811a25e8` | decision(2026-12-28-696): story 7.20 |

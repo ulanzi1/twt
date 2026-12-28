@@ -4,7 +4,7 @@ baseline_commit: 9cf423bae
 
 # Story 11b.18: Nobody sets a drive's target by hand any more `[GOVERNANCE]`
 
-Status: review
+Status: in-progress
 
 <!--
 v1.0 (2026-12-28) - CREATED by bmad-create-story 11b-18 at 9cf423bae (= origin/main, fetched), worktree
@@ -215,6 +215,50 @@ receives are the same before and after. Not checked against the Niyamavali, beca
   - [x] 7.3 `friction-budget.md`: a `**Story 11b.18 disposition (declaration affirmed, no new row; …):**` block. The gate counts any change under
         `apps/public/`, and Task 5 edits a test there. It reads committed history: commit, then run `pnpm friction:check`.
   - [ ] 7.4 After landing: row → `done`, action AI-11b-10 → done.
+
+### Review Findings
+
+Reviewed `f2c87d4a7..f787e8669` on 2026-12-28. The key-set comparison found exactly one removed key. The generated OpenAPI matched the committed file.
+All 38 focused admin tests, 196 domain unit tests, 53 API integration tests and 58 domain integration tests passed. The integration tests used a fresh
+PostgreSQL 16 container. Four additional interaction checks reproduced the draft and status failures below. Audit and idempotency failure paths were
+traced in source. Screen-reader behavior was reviewed in source.
+
+BigDev asked to record and commit all seven findings as open action items. The story returns to `in-progress`.
+
+- [ ] [Review][Patch] **High, AC 9 and 11 — A retry can reapply a disclosure decision.** The pending claim expires after five minutes even if the write is
+  still running. A retry can then take over while the original request is still active. The disclosure and replay result also commit separately, so a failure
+  between them can let the same key write again and replace an intervening decision to hide the target. Make the write and its replay result settle together
+  within the retry window, and verify one write and one audit entry with two live connections. [Optional idempotency](../../apps/api/src/lib/optional-idempotency.ts#L83)
+- [ ] [Review][Patch] **High, AC 8 and 10 — A lost COMMIT acknowledgement can create a false rollback audit entry.** The handler compensates for every
+  COMMIT exception. A connection failure can occur after PostgreSQL has committed, leaving the reveal row in place beside a false `_rolled_back` entry.
+  Recognize a definite rollback separately from an unknown outcome, and reconcile the latter against durable evidence before compensating or freeing
+  the key. Cover both outcomes in the commit test. [Reveal handler](../../apps/api/src/modules/drive-target/handlers.ts#L203)
+- [ ] [Review][Patch] **Medium, AC 11 — A session refresh can discard an active draft.** A transient 503 on a background session read redirects the route
+  to sign-in while a valid session is cached. That unmounts the form and discards the switches, reason and retry key. Use the existing `isSessionOver`
+  guard and cover the route with a regression test. [Drive target route](../../apps/admin/src/routes/DriveTargetRoute.tsx#L33)
+- [ ] [Review][Patch] **Medium, AC 11 — A rejected retry can imply that the earlier save never happened.** After a lost answer, a 401 on the same-key retry
+  produces “nothing was saved” even though the first attempt may have committed. Keep the unknown outcome attached to the attempt until it is resolved.
+  [Drive target page](../../apps/admin/src/modules/drive-target/DriveTargetPage.tsx#L43)
+- [ ] [Review][Patch] **Medium, AC 7 and 11 — A historical reply is shown as the current decision.** An unchanged retry correctly returns the first save's
+  response. The page uses that response to show “This is now the reveal decision of record,” and the message stays even after the next read shows a newer
+  decision. Tie the status to the authoritative current record. [Drive target page](../../apps/admin/src/modules/drive-target/DriveTargetPage.tsx#L242)
+- [ ] [Review][Patch] **Medium, AC 11 — The form can hide a colleague's change.** Matching the last submitted switches does not establish who saved them.
+  After a refused save and a further edit, a colleague's change to the previously submitted values suppresses the warning. Establish provenance before
+  attributing the change. [Reveal form](../../apps/admin/src/modules/drive-target/RevealSwitchesForm.tsx#L92)
+- [ ] [Review][Patch] **Medium, AC 7 and 11 — The permission and concurrent-edit messages can go unannounced.** The asynchronous 403 result has no live
+  region, and the concurrent-edit live region is inserted with its message already present. Use persistent live regions and verify the transitions with
+  a screen reader. [Drive target page](../../apps/admin/src/modules/drive-target/DriveTargetPage.tsx#L162) · [Reveal form](../../apps/admin/src/modules/drive-target/RevealSwitchesForm.tsx#L214)
+
+Invariant checklist verdicts for the touched families:
+
+- **2, concurrency and redelivery — REAL GAP.** Same-key replay is tested sequentially. The five-minute takeover and the interval between commit and result persistence can produce a second write.
+- **3, tenant and actor boundaries — covered by test.** The visibility API tests cover unauthenticated requests, Pariwar Admin denial and a Super Admin from another Pariwar.
+- **5, database backstops — covered by construction.** Both tables retain their DDL, grants and RLS. The direct policy regression tests passed.
+- **6, projection and snapshots — covered by construction.** The reveal response selects its fields explicitly and uses stored attribution. The member and public target readers are unchanged.
+- **8, audit and attribution — REAL GAP.** The audit ID, missing-name refusal and definite rollback tests pass. They leave an ambiguous COMMIT acknowledgement untested and incorrectly classified.
+- **9, deliberate bypasses — covered by construction.** The reveal still goes through the session, scope and permission hooks and passes the verified actor and grants to the domain write.
+- **10, closure honesty — covered by construction.** The story records the known replay and compensation limits, the scope of prior verification and the outstanding landing task.
+- **13, semantic accessibility — REAL GAP.** The 403 and concurrent-edit transitions lack reliable announcement. The branch record discloses that a screen reader was not used.
 
 ## Words on the screen (English only, as every admin page; DL2)
 
@@ -465,3 +509,4 @@ Against `f2c87d4a7`.
 | 2026-12-28 | 1.1 | DL1-DL4 answered, all as recommended (`2026-12-28-702`). Not validated. |
 | 2026-12-28 | 1.2 | Validated: 11 findings, all applied (`2026-12-28-703`). New AC 11 (a save that fails is described truthfully). Tests to split or move are named. |
 | 2026-12-28 | 1.3 | Built (dev-story): `ready-for-dev` → `in-progress` → `review`. All tasks but 7.4 (after landing). Rebased on `f2c87d4a7` first. |
+| 2026-12-28 | 1.4 | Code review recorded seven open findings, two high and five medium. Story and sprint row moved from `review` to `in-progress`. |

@@ -1,3 +1,4 @@
+# last_updated: 2026-12-28e (STORY 7.20 - CREATED via bmad-create-story 7-20 on its own worktree, branch story/7-20-no-contribution-amount-until-the-trust-sets-one, from main 1637c7a11: row backlog -> ready-for-dev, story v1.1. DL1-DL5 answered by BigDev, all A (Decision 2026-12-28-696, committed alone); no Panel question; not validated; no code. 28b to 28d are Story 7.17's, on its own branch.)
 # last_updated: 2026-12-28z (STORY 11b.18 - its open items LANDED: PR #435, 9961f02d2..0f1c21bd5, fast-forward; PR run 53/53 on attempt 2, main's run 52345354965 53/53 on attempt 1. BigDev listened to the page with VoiceOver, all heard. Left: row 7-27 (the check of a long list), backlog, and 11b.18-CR-W8, one line in a test helper.)
 # last_updated: 2026-12-28y (STORY 11b.18 - what it left open (`2026-12-28-706`): 11b.18-CR-W3, W6 and W7 closed on story/11b-18-open-items; W2 and W4 accepted; W5 is the new row 7-27, backlog. 11b-18 stays done.)
 # last_updated: 2026-12-28x (STORY 11b.18 - DONE. PR #434 LANDED on main by fast-forward, 33bdfa9fc..f8fd8dda8, after an independent review of the final code: PR run 52324655202 53/53 on attempt 2 (attempt 1: a test that met its random code in a timestamp, and a hung checkout), main's run 52329998359 53/53 on attempt 1. The first part landed as PR #433. Row review -> done; AI-11b-10 done. @twt/bank-parsers has its own CI shard; 11b.18-CR-W2 to W7 stay open in deferred-work.md. Letters u, v and w are taken by 7.20's branch.)
@@ -23732,7 +23733,9 @@ development_status:
   # 2026-12-27bg: LANDED (PR #431, fast-forward) - review -> done.
   7-19-read-a-statement-from-any-bank: done
   # 2026-12-26 (-670, BigDev): a new Pariwar starts with NO contribution amount (closes 11b.24-N1). Due before the first real Pariwar. Does not wait for the Panel.
-  7-20-no-contribution-amount-until-the-trust-sets-one: backlog
+  # 2026-12-28: CREATED by bmad-create-story 7-20 (v1.1, own worktree, at 1637c7a11): backlog -> ready-for-dev. DL1-DL5 ANSWERED, all A (`2026-12-28-696`). No Panel question. Also builds the act
+  # that sets a FIRST amount at once: today every normal change needs 90 days, even with nothing to change. Not validated.
+  7-20-no-contribution-amount-until-the-trust-sets-one: ready-for-dev
   # 2026-12-26 (-670 item 5, narrowed by -671): RULED -673 (Q1 A, Q2 A). Due before the first real Pariwar; after 11b-24.
   7-21-two-trustees-decide-the-contribution-amount: backlog
   # 2026-12-26 (-671): RULED -674 (S1 A to S5 A), S4 amended by -675: every member who has joined may vote. Not blocked. Extends 10-15.

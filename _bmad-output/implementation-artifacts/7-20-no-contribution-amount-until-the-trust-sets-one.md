@@ -1,0 +1,256 @@
+---
+baseline_commit: 1637c7a11
+---
+
+# Story 7.20: No contribution amount until the Trust sets one `[CORRECTIVE]`
+
+Status: ready-for-dev
+
+<!--
+v1.0 (2026-12-28) - CREATED by bmad-create-story 7-20 at 1637c7a11 (= origin/main, fetched), worktree .claude/worktrees/7-20-no-contribution-amount,
+branch story/7-20-no-contribution-amount-until-the-trust-sets-one. The branch has no upstream: push the first time with an explicit refspec.
+No node_modules yet: run `pnpm install` in the worktree first. NOT validated.
+
+v1.1 (2026-12-28) - DL1-DL5 ANSWERED by BigDev ("yes to all"), all A: Decision 2026-12-28-696, committed alone. Still not validated.
+
+NUMBERS: migration: ONE, a GRANT only (Task 5.0), >= 0263 because 7.17 holds 0262 | permission key: none | feature flag: none | ADR: none | roster row: none.
+Decision id: 2026-12-28-696 (re-check on any rebase; 7.17 holds -690 to -695).
+
+No test was run for this story. Everything about the code was found by reading at 1637c7a11. Line numbers drift: re-read the FUNCTION they name.
+-->
+
+## Story
+
+As a **trustee**,
+I want a new Pariwar to start with no contribution amount instead of a hidden ₹500,
+so that members are only ever asked for an amount the Trust chose.
+
+## What is wrong today
+
+1. **Creating a Pariwar writes ₹500.** `apps/api/src/modules/pariwar-provisioning/index.ts` reads `POOL_GENESIS_FIXED_AMOUNT_INR`, 500 when unset, and
+   stores it with `seedGenesisFixedAmount`. Nobody is told. No deployment file in the repository sets the value.
+2. **Taking the default away alone would make things worse.** Approving a drive (`commitCycleFreeze`) never looks at the amount. The claims would become
+   `approved`, and the spawn job would then fail each time it is retried (`PoolFixedAmountNotConfiguredError`). The family is told yes and no drive opens.
+3. **There is no way to set a first amount that starts at once.** ⚠ *Found while writing this story; the epic only implies it.* The normal route
+   refuses any date less than 90 days away, even when there is nothing to change (`scheduleStandardChange` → `meetsNoticeFloor`). The emergency route needs an
+   emailed or texted code that is not delivered in production (deferral R4), and it is not meant for this. A new Pariwar would wait 90 days for its first drive.
+4. **Nothing in the console leads to the amount page.** `/p/$pariwarId/pool-fixed-amount` is in the router, and no link points to it.
+
+All four must be fixed together. Removing the default without 2 and 3 is a regression.
+
+## Rulings this story relies on (quoted; do not re-open)
+
+- **`2026-12-26-670`** (author-commit, BigDev), items 1 to 4: *"No default. A Pariwar is created without an amount."* · *"The check comes before the drive is
+  approved. With no amount set, approving the drive is refused in plain words."* · *"The first amount is not a change. It replaces nothing, so the 90 days'
+  notice (`-124` cl.1) has nothing to run from, and it can start at once."* · *"The missing amount is shown to staff from the day the Pariwar is created, not
+  only when a family is waiting."* Its accepted cost: *"if a claim is ready before any amount is set, that family's drive waits until it is."*
+- **`2026-08-16-124`** (Trustee-ratified) cl.1 and cl.8: 90 days for a change; the emergency change stays. Neither moves.
+- **`2026-12-27-673`** (Trustee-ratified): two trustees decide the amount, the first one included. **Row `7-21` builds that, not this story.** Until then the
+  people who hold `pool.fixed_amount_set` today (Pariwar Admin, Trustee Panel, Super Admin) set the first amount alone.
+- **`2026-12-26-668`** (author-commit): a stale save is refused and a retry is not a second change. The new first-amount act follows both rules.
+
+The Panel was told of items 1 and 3 in the poll note of 2026-12-26 and no objection was relayed. **No new Panel question:** nothing here changes what the
+Trust owes, discloses, or who may decide.
+
+## Decisions for BigDev - ANSWERED 2026-12-28, all A (`2026-12-28-696`)
+
+| # | Question | A (recommended) | B |
+|---|---|---|---|
+| DL1 | When does a first amount start? | **At once, always.** No date to fill in. *Cost:* it cannot be prepared for a later day. | The person may also choose a later date. *Cost:* one more field, and a Pariwar can look "set" while drives are still refused. |
+| DL2 | What protects against a wrong first amount (₹3100 for ₹310)? | **A second press:** the page repeats the amount and says a later change takes 90 days. *Cost:* one extra click; a mistake confirmed anyway still takes 90 days, or the emergency route, to correct. | Nothing extra. *Cost:* one slip decides what the first members are asked for. (Letting a first amount be corrected at once would loosen the Panel's 90 days, so it is the Panel's to decide, and is not offered here.) |
+| DL3 | Where is the missing amount shown? | **A line at the top of every console page**, naming the Pariwar, to people who can set the amount or approve drives, with a link to the amount page. It follows the disaster-window line. *Cost:* one small read per console page. | Only on the drive approval page and the amount page. *Cost:* nobody sees it until they open one of those, which `-670` item 4 wanted to avoid. |
+| DL4 | Is approval refused even when no claim is waiting? | **Yes, always,** while there is no amount. *Cost:* none known; such an approval does nothing today. | Only when a claim would be approved. *Cost:* a second path to build and test. |
+| DL5 | The staff words W1 to W9 below, English only | As written | BigDev's changes |
+
+### Staff words (DL5) - approved, use them exactly
+
+| # | Where | Words |
+|---|---|---|
+| W1 | Approval refused | *"No contribution amount is set for this Pariwar yet, so no drive can be approved. Nothing was approved and the claims stay as they are. Set the amount first, then approve again."* |
+| W2 | Line on every page | *"{Pariwar name} has no contribution amount yet. No drive can be approved until one is set."* Link: *"Open the contribution amount page"* |
+| W3 | That line could not be read | *"We could not check whether a Pariwar has no contribution amount. Reload the page."* |
+| W4 | Amount page, nothing set | *"No contribution amount is set. No drive can be approved until one is."* |
+| W5 | Heading, field and hint of the first-amount form | *"Set the first amount"* · *"Amount for each drive (₹, whole rupees)"* · *"It starts at once, because it replaces nothing. Any later change needs 90 days' notice."* |
+| W6 | Button | *"Set the amount"* |
+| W7 | Second press | *"Set ₹{amount} as the contribution amount? It starts at once. Changing it later takes 90 days' notice."* Buttons: *"Yes, set ₹{amount}"* · *"Go back"* |
+| W8 | Saved | *"The contribution amount is now ₹{amount}."* |
+| W9 | Link in the top menu | *"Contribution amount"* |
+
+A stale save, a save in progress and a lost connection reuse the approved words of `-668` item 2 (`fixedAmount.save.*`).
+
+## Policy meaning (AI-10-1)
+
+This story adds a condition to approving a drive, so it touches when a family is helped. In a family's terms: **"Your drive cannot open until the Trust has set
+the amount each member is asked for."** Checked against the draft Niyamavali §4.2 in `2026-12-26-670`: it says the Board sets the amount and says nothing about a
+drive with none set, so nothing contradicts it. It is a wait, never a refusal of the claim. The claim stays `state_trustee_approved`.
+
+## Acceptance Criteria
+
+1. **No default.** Creating a Pariwar writes no row in `pool_fixed_amount_schedule`. `POOL_GENESIS_FIXED_AMOUNT_INR` is read nowhere, and setting it to anything,
+   a bad value included, changes nothing.
+2. **Approval is refused before anything is recorded.** With no amount in force at the approval's own instant, `commitCycleFreeze` refuses: no claim changes state,
+   no `cycle_freeze_commits` row, no `phase='commit'` row, no spawn job. The API answers 409 `cycle_freeze.contribution_amount_not_set` with W1, and one
+   `admin_cycle_freeze.rejected` audit line carries `reason: 'contribution_amount_not_set'`. The page shows W1 without a raw code.
+3. **The check and the spawn agree.** The check resolves the amount at the same `at` that is stored as `committed_at`, which is the instant the spawn job reads. An
+   approval that passes never produces a spawn that finds no amount.
+4. **A repeated approval still replays.** An approval already recorded, sent again with the same `commit_id`, returns its recorded result and is never refused by the new check.
+5. **After a refusal, the same page can approve.** Once the amount is set, pressing again (same `commit_id`) approves the waiting claims and the drives open at that amount.
+6. **A first amount starts at once.** With no amount in force, a holder of `pool.fixed_amount_set` sets one by giving only the amount. It is in force from the database's clock,
+   not the browser's or the app server's. The other limits hold: whole rupees, above 0, at most 1 crore.
+7. **It cannot be used as a change.** With an amount in force, the first-amount act is refused with 409 `pool.fixed_amount_version_conflict` and writes nothing. The 90 days
+   and the emergency rules are unchanged, tests included.
+8. **Two people at once, or one person twice.** Two first amounts sent together: exactly one is stored and the other gets the 409. The same `Idempotency-Key` sent again gives
+   the first answer, with no second row, audit line or notification.
+9. **The audit line says it was the first.** `admin_pool_fixed_amount.schedule` with `first_amount: true`; a refusal writes `admin_pool_fixed_amount.rejected` with
+   `action: 'first'`.
+10. **Shown from the first day (DL3 A).** A signed-in admin sees W2 for each Pariwar without an amount in force where they hold `pool.fixed_amount_set` or `cycle.freeze`; a
+    global holder sees every such Pariwar. Everyone else gets an empty list, not a 403, and no denial line. It appears right after a Pariwar is created and goes right after
+    the amount is set, without a manual reload. A failed read shows W3, never silence.
+11. **The amount page fits an empty Pariwar.** With no amount in force it shows W4 and the first-amount form with its second press (DL2 A), and hides the standard and
+    emergency forms. With one in force it is as today. The top menu links to it inside a Pariwar (W9).
+12. **Nothing else moves.** Pariwars that already have an amount behave exactly as before, and migrations `0075` to `0077` are not edited.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0: before code**
+  - [ ] 0.1 `git fetch`; read again what 7.17 has landed (see "Shared with 7.17"). `pnpm install`.
+  - [x] 0.2 DL1 to DL5 answered, all A, and recorded as `2026-12-28-696`, committed alone.
+  - [ ] 0.3 Do the two items in "Check first".
+- [ ] **Task 1: the domain (AC 6, 7, 8)** in `packages/domain/src/pool/fixed-amount.ts`
+  - [ ] 1.1 Add `setFirstFixedAmount(db, { pariwarId, expectedVersion, fixedAmount, actorId })`: `assertPositiveAmount`; `lockAndAssertExpectedVersion`; read **one**
+        `clock_timestamp()` after the lock; if `resolveEffectiveFixedAmountRow` at that instant finds a row, throw `PoolFixedAmountVersionConflictError`; otherwise `insertNewHead`
+        with that instant and `changeType: 'standard'`.
+  - [ ] 1.2 The condition is "nothing **in force**", not "no rows". An amount scheduled ahead by API on an empty Pariwar would otherwise lock it out until that date.
+        `closeOpenHead` already closes such a row.
+  - [ ] 1.3 Leave `scheduleStandardChange` and `applyEmergencyOverride` alone. Do not add an "if none, skip the 90 days" branch to either.
+  - [ ] 1.4 Delete `seedGenesisFixedAmount` (no caller is left after Task 2) and move `pool-fixed-amount-concurrency.spec.ts` to `setFirstFixedAmount`. Correct the comments that
+        say an amount always exists: `errors.ts` (`PoolFixedAmountNotConfiguredError`), `cycle-calendar/read.ts`, and `apps/jobs/src/cycle-spawn.ts`, whose alarm text also sends the operator to migration 0076.
+- [ ] **Task 2: creating a Pariwar (AC 1)** in `apps/api/src/modules/pariwar-provisioning/index.ts`
+  - [ ] 2.1 Remove the constant, its range check, the seed call and the unused `poolDomain` import. The passport write and its transaction stay as they are.
+- [ ] **Task 3: approving a drive (AC 2, 3, 4, 5)**
+  - [ ] 3.1 In `commitCycleFreeze` (`packages/domain/src/claim/state-trustee-decision-persist.ts`), directly after `at` is read and **before** the disaster-window read: if
+        `resolveEffectiveFixedAmountRow(db, input.pariwarId, at)` is null, throw the existing `PoolFixedAmountNotConfiguredError`. It must come **after** the replay return (AC 4).
+        Import from `../pool/fixed-amount.js`, not `../pool/index.js`: other `pool/` files import from `claim/`, and the index would make a runtime cycle.
+  - [ ] 3.2 Keep the throw in `planCycleSpawn` as the last line of defence.
+  - [ ] 3.3 In `claims.cycle-freeze.handlers.ts`: map it in `translateCycleFreezeError` to the 409 of AC 2, and add the reason to `postCommit`'s rejected audit line.
+  - [ ] 3.4 In `CycleFreezePage.tsx` `errorMessage`: show the server's words for this code, as for `cycle_freeze.disaster_budget_used`.
+- [ ] **Task 4: setting the first amount (AC 6 to 9)**
+  - [ ] 4.1 Contract in `packages/contracts/src/pools/fixed-amount.ts`: `PoolFixedAmountFirstRequest` = `{ expected_version, fixed_amount }`, `.strict()`, same rules as its siblings, no date. Response: `PoolFixedAmountScheduleResponse`.
+  - [ ] 4.2 `POST /api/v1/p/:pariwarId/admin/pool-fixed-amount/first`, with `[adminSession, scope, requireSet]` written out in the route (a gate reads that array as text). No step-up: production cannot deliver the code yet (R4).
+  - [ ] 4.3 Handler `postFirst`, shaped like `postSchedule`: key check, `contextOf`, `once(…, 'first', …)`, audit after the commit, then the hook. Extend `once`'s route type.
+- [ ] **Task 5: the line on every page (AC 10)**
+  - [ ] 5.0 Migration, written by hand (no `db:generate`), with its `_journal.json` entry: `GRANT SELECT` on `pariwar_passport` and `pool_fixed_amount_schedule` to `twt_service`. Nothing else in it.
+  - [ ] 5.1 Domain read `listPariwarsWithoutFixedAmount(db, 'all' | { pariwarIds }, at, limit)`: `pariwar_passport` rows with no schedule row in force at `at`; returns id and English display name, ordered by id, limited through `clampLimit`, with `truncated`.
+  - [ ] 5.2 `GET /api/v1/admin/pool-fixed-amount/missing`, `[adminSession]` only. Copy the shape and the reasoning comment of `disaster-window/handlers.ts` `active`: the grant check inside the handler is the boundary, and the Pariwar set is bound explicitly.
+  - [ ] 5.3 `MissingAmountBanner` in `apps/admin/src/modules/pool-fixed-amount/`, mounted once in `RootLayout` beside `DisasterWindowBanner`, with the same `sessionLive` and `actorId`. The `role="status"` element is always mounted while signed in; the admin's id is in the query key; at most 20 rows, then "and N more".
+  - [ ] 5.4 Refresh it after `useAddPariwar` and after a first, standard or emergency save. Remove it on sign-out, as `activeDisasterWindowsKey` is.
+- [ ] **Task 6: the amount page (AC 11)** in `FixedAmountPage.tsx`, `i18n-en.ts`, `RootLayout.tsx`
+  - [ ] 6.1 With `effective_amount === null`: W4 and the first-amount form only. Reuse `attemptKey`, `sameAttemptBody`, `noteAttemptOutcome`, `useSeenVersion` and `saveErrorMessage`; do not write a second version of any of them.
+  - [ ] 6.2 The second press sends the amount shown in W7. Editing the field after W7 appears takes W7 away.
+  - [ ] 6.3 ⚠ On success the view reloads and the form disappears with it. W8 must sit in a `role="status"` element that stays on the page, and focus must not fall to the page body.
+  - [ ] 6.4 Add the W9 link, only inside a Pariwar. It is not gated in the browser; the server's 403 is the boundary, as for its neighbours.
+- [ ] **Task 7: tests** (see "Building the tests"), then `turbo lint`, `turbo typecheck`, `turbo test`, the microcopy checks, and one full `ci:local` at the end.
+- [ ] **Task 8: a browser pass** with seeded data: create a Pariwar → the line appears → approval refused with W1 → set the first amount → the line goes → the same approval passes and the drive opens at that amount.
+- [ ] **Task 9: records.** Close `11b.24-N1` in `deferred-work.md`; add a dated line to `epics.md` Story 7.20 for the first-amount act; update the sprint row and the ledger.
+
+## Dev Notes
+
+### Check first
+
+1. **The line on every page needs a GRANT migration.** In production `deps.serviceDb` logs in as a role that inherits `twt_service` only (`0007`, its header). No migration grants
+   `pariwar_passport` or `pool_fixed_amount_schedule` to `twt_service`; `0239` had to do exactly this for the disaster-window line. ⚠ Tests will **not** catch a missing grant: the
+   development login inherits `twt_app` as well (`0002`). Search the grants once more before writing it.
+2. **Does staging already hold Pariwars at ₹500?** Those rows stay (AC 12). They cannot be told apart from a chosen amount: `created_by_actor` is the real admin who created the Pariwar. If staging has any, tell BigDev; do not write a data fix.
+
+### Current state of each file, and what must survive
+
+| File | Today | Keep |
+|---|---|---|
+| `pool/fixed-amount.ts` | One history per Pariwar. Windows never overlap and never leave a gap, so once an amount is in force there is always one. | The lock key `hashtext(pariwarId)`; closing the old row before inserting; the version check from 11b.24 |
+| `state-trustee-decision-persist.ts` | `commitCycleFreeze`: Pariwar lock → replay check → `at` → disaster window → claims → commit row | That order. The replay return comes first |
+| `claims.cycle-freeze.handlers.ts` | Refusals go through `translateCycleFreezeError` | Spawn trigger only after a clean commit |
+| `pool-fixed-amount/handlers.ts` | Key first, then version; audit after the commit | A replay repeats no audit line and no hook call |
+| `FixedAmountPage.tsx` | A failed **reload** keeps the forms on screen | That. Choose the form from held data, never from `view.isError` |
+| `RootLayout.tsx` | One disaster line, read only while signed in | A 5xx must not make a line vanish as if all were well |
+
+### Design notes
+
+- **Why a separate act and not a flag on the normal change.** The two have opposite rules about notice. A shared path needs a branch that skips the 90 days, and that branch is what a later edit would get wrong. Row `7-21` lists *"a first amount, a normal change or an emergency change"* as three things too.
+- **Approval racing the first amount.** If the approval runs before the first amount is committed it is refused, and pressing again works. No extra lock is needed.
+- **`change_type` stays `standard`.** A third value would need an enum migration and a contract change for a fact the audit line already carries. Members see no "amount changed" note on the first drive: `resolveFirstCycleUnderAmount` returns false when there is no earlier amount. Assert it.
+- **After row `7-21`** Pariwar Admins lose `pool.fixed_amount_set` but keep `cycle.freeze`, so they still see W2. That is why AC 10 names both keys.
+
+### Building the tests
+
+⚠ **The new check breaks tests that have nothing to do with it.** These call the approval and seed no amount:
+
+- `packages/domain/tests/integration/claim/`: `fee-bank-date-check`, `fraud-flag-approval`, `lapse-exception`, `last-refusal`, `membership-check-approval`, `nominee-finding-approval`, `nominee-finding-concurrency`, `nominee-name-check-return-loop`, `one-payment-per-death`, `one-payment-per-death-closure`, `one-payment-per-death-concurrency`, `state-trustee-cycle-freeze`, `succession`, `suspicion-refusal`
+- `packages/domain/tests/integration/disaster-window/`: `ends`, `framing-reads`, `throttle`, `throttle-concurrency`, `subtractive-property` (mentions the table; check it)
+- `apps/api/tests/integration/claims/`: `cycle-freeze`, `lapse-exception-routes`, `one-payment-per-death-routes`
+
+Seed an amount in each. **Never weaken the check, and never make it skippable, to get them green.** A test that expects *no* claim to be approved would now pass for the wrong reason: assert the reason too.
+
+⚠ **Seed it without blocking other files.** Many of these share `PARIWAR_A` and run in parallel inside transactions that are rolled back. Two uncommitted rows with the same version, or two open-ended rows, make one file wait for the other, and `ends.spec.ts` takes the approval lock first, so waiting can become a deadlock (40P01 was seen in 11b.24).
+Put **one** helper in `tests/integration/_helpers.ts` that inserts a **random high `version`** and a **far-future `effective_until`** (never NULL). Neither unique index can then collide, and no lock is needed. Tests of the schedule itself keep their own seeds.
+
+| AC | Must be proven |
+|---|---|
+| 1 | Create through the API, with the variable unset and set to `abc`: zero schedule rows, and the server starts |
+| 2 | One approved claim waiting, no amount: the 409, claim state unchanged, no commit row, trigger not called, one audit line. Control: the same with an amount approves |
+| 3 | An amount starting one minute **after** `at` is refused; the approved pool's `fixed_amount` equals the amount in force at `committed_at` |
+| 4 | A recorded approval in a Pariwar whose schedule row the test removed: the replay returns 200 |
+| 6, 7 | In force at once; refused with an amount in force; allowed with only a future row, which is then closed; a short-notice standard change on an empty Pariwar is **still** refused |
+| 8 | Two real connections: one row, one 409. Same key twice: one row, one audit line, one hook call |
+| 10 | Pariwar holder, other Pariwar's holder, global holder, no grant; a Pariwar with a future-only row **is** listed; a failed read shows W3 |
+| 10 | `has_table_privilege('twt_service', …, 'SELECT')` is true for both tables (the only test that can see a missing grant) |
+| 11 | Second press, "Go back", edit after W7, W8 still present after the reload |
+
+Call a test "proven" only if you broke the code it guards and saw it fail.
+
+- **Layout tests:** about 17 files in `apps/admin/tests` render `RootLayout` or the router. A new read there calls the network in each, and a second `role="status"` breaks `getByRole('status')`. Run the whole admin suite.
+- Any run without `env -u DATABASE_URL` writes to the database on :5432. Check the machine's load first; 7.17's session may be running its own tests.
+
+### Shared with 7.17 (in review on another branch)
+
+Both change `apps/admin/src/api/client.ts`, `api/hooks.ts` and perhaps `audit-sink.ts`, adding lines only, and both add a migration (`_journal.json` will conflict). 7.17 will probably land first: rebase, and keep both sides. No logic overlaps.
+
+### Lessons from 11b.24 (the last story on this page)
+
+- A status element added together with its text is often not read aloud. Keep it mounted.
+- The version to send is the **newest**, not the one in force.
+- After a lost answer, the same change typed again must reuse its key, or it is saved twice.
+- Fields stay closed while a save is in progress.
+
+### Not in this story
+
+- Two trustees for every amount, and refusing a Pariwar Admin or Super Admin: row `7-21`. Polls: row `7-22`.
+- Changing the ₹500 of any Pariwar that already has it.
+- Translating the older English text on the amount page into the copy file.
+- Delivery of the admin step-up code (R4).
+
+### References
+
+- `epics.md` Story 7.20, 7.21 · `.decision-log.md` `2026-12-26-670`, `-668`, `2026-12-27-673`, `2026-08-16-124` · `deferred-work.md` `11b.24-N1`
+- Code: `packages/domain/src/pool/fixed-amount.ts`, `pool/spawn.ts` (`planCycleSpawn`), `claim/state-trustee-decision-persist.ts` (`commitCycleFreeze`), `disaster-window/active.ts` (`listActiveDisasterWindowsPage`)
+- Code: `apps/api/src/modules/pariwar-provisioning/index.ts`, `pool-fixed-amount/`, `disaster-window/handlers.ts` (`active`), `apps/jobs/src/cycle-spawn.ts`
+- Code: `apps/admin/src/modules/pool-fixed-amount/`, `disaster-window/DisasterWindowBanner.tsx`, `routes/RootLayout.tsx`
+- `_bmad/custom/load-bearing-invariant-checklist.md` families 2, 3, 9, 13
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- Story context created 2026-12-28 (`bmad-create-story 7-20`). No code.
+
+### File List
+
+## Change Log
+
+| Date | Version | What |
+|---|---|---|
+| 2026-12-28 | 1.0 | Created. DL1 to DL5 proposed, not answered. Not validated. |
+| 2026-12-28 | 1.1 | DL1 to DL5 answered, all A (`2026-12-28-696`). Not validated. |

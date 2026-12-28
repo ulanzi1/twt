@@ -1,7 +1,8 @@
 # Trustee Panel — when a field worker starts someone's registration: what each side is told, what is kept, and who is credited (fourteen questions)
 
 > **Status: VERSION 2, WRITTEN 2026-12-29, ⛔ NOT RESENT YET** (BigDev resends the whole note and says when). It replaces the version sent on 26 December: questions 4, 5, 8, 11, 13
-> and 14 say more than they did (BigDev: *"Just edit the panel note, I will resend the same note"*; for 4, 5 and the Q11 summary line: *"not sent, make changes"*). No question, option letter or suggestion changed. ⛔ Ruled yet. The version sent on
+> and 14 say more than they did (BigDev: *"Just edit the panel note, I will resend the same note"*; for 4, 5 and the Q11 summary line: *"not sent, make changes"*). **One option changed: the line in Q11 A is now its first sentence only**
+> (BigDev, 2026-12-29: *"I want to keeo this only"*). No question, option letter or suggested letter changed. ⛔ Ruled yet. The version sent on
 > 26 December is kept at `68024d1f7` (`30888cc07` before the branch was rebased on 2026-12-29).
 >
 > **Status of version 1: SENT 2026-12-26** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `30888cc07` (the
@@ -28,12 +29,12 @@ limits on a worker, the on/off switch, and that a worker cannot open saved detai
 
 # What changed since the note you received on 26 December
 
-If you have already read it, only these six places are new. The questions, the options and our suggestions are the same.
+If you have already read it, only these six places are new. The questions and the letters we suggest are the same. **One option is different: question 11, A.**
 
 - **Question 4:** after Continue the worker can still follow and help the person; only changing the details from the worker's own phone stops.
 - **Question 5:** pressing Continue does not earn the worker anything by itself.
 - **Question 8:** if the person had pressed Continue, more than their number stays with us: also every screen they had already sent on, although the worker typed it.
-- **Question 11:** if the person has already recorded another worker's code, that code stays, and the worker who started the registration is not credited.
+- **Question 11:** the line in option A is now shorter. It no longer says what the worker will see. **"A" in the first note meant the longer line.** Also, if the person has already recorded another worker's code, that code stays, and the worker who started the registration is not credited.
 - **Question 13:** before Continue, whoever holds the number also sees which parts were filled in and the day.
 - **Question 14:** sometimes we cannot tell whether the text arrived. The worker's list then says so.
 
@@ -189,11 +190,11 @@ and the line below is left out because it would be untrue.
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | *"If you continue, {name} is recorded as having helped you register. They will see your name and how your joining is going: the steps done, the day you join and whether the fee is paid."* — *"आगे बढ़ने पर दर्ज होगा कि {name} ने रजिस्ट्रेशन में आपकी मदद की। वे आपका नाम और यह देख सकेंगे कि आपका जुड़ना कहाँ तक पहुँचा: पूरे हुए चरण, जुड़ने का दिन और शुल्क दिया गया है या नहीं।"* | They know who will see what. | **It does not say that the worker may be paid for this.** It also leaves out two details you have allowed the worker to see: how the identity check stands, and how many days are left to pay the fee. |
+| **A** | *"If you continue, {name} is recorded as having helped you register."* — *"आगे बढ़ने पर दर्ज होगा कि {name} ने रजिस्ट्रेशन में आपकी मदद की।"* | They know that the worker is recorded as their helper. | **It does not say that the worker will then see their name and how their joining is going, nor that the worker may be paid.** The line in our first note said the first of these. |
 | **B** | **A, plus:** *"The Trust may pay them for this."* — *"इसके लिए ट्रस्ट उन्हें भुगतान कर सकता है।"* | They also know the worker may earn from it. | A person may hesitate over a worker who really did help. |
 
-**Our reading:** **A** — **because** someone who types a worker's code today is not told about pay either; one rule for both is fairer. If you prefer B, tell us whether that screen
-should say it too.
+**Our reading:** **A** — **because** it is short and clear, and someone who types a worker's code today is told neither thing; one rule for both is fairer. If you want the person told what the
+worker will see, or prefer B, tell us, and whether the screen where a code is typed should say it too. (Whether the privacy policy must say it is with counsel.)
 
 ## Q12 — The person presses Continue, and later "This wasn't me". Is the worker still credited, and do they still see the person?
 
@@ -254,7 +255,7 @@ Sometimes the text company refuses the text, and sometimes it reports that the t
 - **Corrected before writing:** (1) we had recorded that your half of this was finished; it was finished only for the questions you had been asked. (2) An earlier draft of Q2 treated A as if it
   simply followed your ruling; it narrows it, and the table now says so. (3) An earlier draft of Q11 did not mention that the worker may be paid; option B was added for that.
 - **Corrected after the first sending (29 December):** the first note gave only the number as the cost of Q8 A; that was true before Continue and too little after it. It also did not say what
-  happens when another worker's code is already recorded (Q11), that a worker can still follow and help after Continue (Q4), that Continue alone earns nothing (Q5), what is shown before Continue (Q13), or that we sometimes cannot tell whether a text arrived (Q14).
+  happens when another worker's code is already recorded (Q11), that a worker can still follow and help after Continue (Q4), that Continue alone earns nothing (Q5), and its Q11 A was a longer line, what is shown before Continue (Q13), or that we sometimes cannot tell whether a text arrived (Q14).
 - **Still uncertain:** (1) whether the law lets the Trust hold these details, or send this text, before the person agrees: that is counsel's, not asked here, and it also holds go-live.
   (2) How often numbers are mistyped, or texts fail: nothing is live and there is no data. (3) The Hindi lines are proposals: BigDev has read them; the words are yours to approve.
 
@@ -314,7 +315,7 @@ Question numbers here are the same as PQ1–PQ14 in Story 13.9 (`_bmad-output/im
 - **11:** a member has at most one recorded code; a different one is refused (`attribution.already_recorded`, `apps/api/src/modules/member-attribution/handlers.ts`).
 - **12:** the application may only read and add worker-code records, ⛔ change or delete them (migration `0027`: `GRANT SELECT, INSERT`).
 - **6:** the sentence quoted is the one on the consent screen today (`kyc_documents.consent_who`).
-- **11:** the screen where a person types a worker's code today says only *"It does not change your membership."*; nothing about pay (`signup.assisted.body`).
+- **11:** the screen where a person types a worker's code today says only *"It does not change your membership."*; nothing about pay, or about what the worker will see (`signup.assisted.body`).
 - **"Built this way"** means the story specifies it. ⛔ Code for drafts exists yet.
 - **⚠ Inference:** that a stranger could open a draft follows from the design (the draft is found by the number of whoever signs in); it has not been tried.
 

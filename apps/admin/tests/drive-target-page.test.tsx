@@ -476,6 +476,16 @@ describe('DriveTargetPage — a save that was not settled, and what comes after 
     await user.click(byId('reveal-submit'));
     await screen.findByTestId('drive-target-reveal-error');
   }
+  /** From now on a read of the switches waits for the function this returns. */
+  function holdRead(): (row: DriveTargetVisibilityResponse) => void {
+    let answer: (row: DriveTargetVisibilityResponse) => void = () => undefined;
+    client.getDriveTargetVisibility.mockReturnValue(
+      new Promise<DriveTargetVisibilityResponse>((resolveRead) => {
+        answer = resolveRead;
+      }),
+    );
+    return (row) => answer(row);
+  }
   /** Press Save again and wait for the answer to THAT press. */
   async function again(user: ReturnType<typeof userEvent.setup>, n: number): Promise<string> {
     await user.click(byId('reveal-submit'));
@@ -521,20 +531,61 @@ describe('DriveTargetPage — a save that was not settled, and what comes after 
     await save(user);
 
     // The read after the retry is held back: the replayed answer must not be drawn as the current decision meanwhile.
-    let answerRead: (row: DriveTargetVisibilityResponse) => void = () => undefined;
-    client.getDriveTargetVisibility.mockReturnValue(
-      new Promise<DriveTargetVisibilityResponse>((resolveRead) => {
-        answerRead = resolveRead;
-      }),
-    );
-    await again(user, 2);
-    expect(byId('reveal-saved').textContent).toBe('Your change was saved.');
+    const answerRead = holdRead();
+    await user.click(byId('reveal-submit'));
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    await act(async () => new Promise((r) => setTimeout(r, 20)));
+    expect(byId('reveal-submit').getAttribute('aria-busy')).toBe('true');
     expect(byId('reveal-rationale-shown').textContent).toBe('Panel meeting.'); // ⛔ not the replayed one
 
     await act(async () => answerRead(newer));
     await waitFor(() => expect(byId('reveal-saved').textContent).toMatch(/a newer decision has been recorded since/));
     expect(byId('reveal-rationale-shown').textContent).toBe('Hide it.');
     expect(isOn('reveal-members')).toBe(false);
+  });
+
+  it('⭐ a retry that succeeded, when the record cannot be read: "saved", ⛔ and no claim about what is in force', async () => {
+    const user = await open(recorded(false));
+    client.setDriveTargetVisibility
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValue({ ...recorded(true), rationale: 'Members may see it.', updatedAt: '2026-12-28T01:00:00.000Z' });
+    await save(user);
+    client.getDriveTargetVisibility.mockRejectedValue(new ApiError(500, 'internal', 'x'));
+    await again(user, 2);
+    await waitFor(() => expect(byId('reveal-saved').textContent).toBe('Your change was saved.'));
+    expect(byId('reveal-stale')).toBeTruthy();
+  });
+
+  it('⭐⭐ a slow read after a retry: the form opens on the SAVED switches, and typing on is never "someone else changed"', async () => {
+    const user = await open(recorded(false));
+    const mine = { ...recorded(true), rationale: 'Members may see it.', updatedAt: '2026-12-28T01:00:00.000Z' };
+    client.setDriveTargetVisibility.mockRejectedValueOnce(lost()).mockResolvedValue(mine);
+    await save(user);
+    const answerRead = holdRead();
+    await user.click(byId('reveal-submit'));
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    await user.type(byId('reveal-rationale'), ' And');
+    await act(async () => answerRead(mine));
+    await waitFor(() => expect(byId('reveal-saved').textContent).toMatch(/decision of record/));
+    expect(isOn('reveal-members')).toBe(true); // ⛔ not back to the old switches: the next Save would undo the decision
+    await user.type(byId('reveal-rationale'), 'Next.');
+    expect(maybe('reveal-changed-under-edit')).toBeNull();
+  });
+
+  it('⭐⭐ a newer decision with OTHER switches keeps the line: a form nobody is editing has not been edited', async () => {
+    const user = await open(recorded(false));
+    const mine = { ...recorded(true), rationale: 'Members may see it.', updatedAt: '2026-12-28T01:00:00.000Z' };
+    client.setDriveTargetVisibility.mockResolvedValue(mine);
+    client.getDriveTargetVisibility.mockResolvedValue(mine);
+    await user.click(byId('reveal-members'));
+    await user.type(byId('reveal-rationale'), 'Members may see it.');
+    await user.click(byId('reveal-submit'));
+    await waitFor(() => expect(byId('reveal-saved').textContent).toMatch(/decision of record/));
+    await comeBack({ ...recorded(false), changedByDisplay: 'Dhiraj Rahul', rationale: 'Hide it.', updatedAt: '2026-12-28T02:00:00.000Z' });
+    await waitFor(() => expect(isOn('reveal-members')).toBe(false));
+    expect(byId('reveal-saved').textContent).toMatch(/a newer decision has been recorded since/);
+    await user.type(byId('reveal-rationale'), 'x'); // a real edit does take it away
+    expect(maybe('reveal-saved')).toBeNull();
   });
 
   it('⭐ …and when the first save IS still the decision, the retry says so once it has been read', async () => {

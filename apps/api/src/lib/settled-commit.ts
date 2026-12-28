@@ -4,9 +4,10 @@
 // arrived. Writing a `_rolled_back` audit line then would deny a change that stands. So the transaction's own fate is asked of
 // Postgres (`pg_xact_status`), on another connection, before anybody calls it a failure.
 //
-// ⚠ Used by the drive-target reveal only. The bank-masking schedule, the directory switch and the contribution amount still treat every
-// failed COMMIT as undone (`deferred-work.md`, 11b.18-CR-W1).
+// Used by the drive-target reveal, the bank-masking schedule, the directory switch and the two contribution-amount writes
+// (`2026-12-28-704` item 2). ⛔ Other writes still treat every failed COMMIT as undone.
 
+import type { FastifyRequest } from 'fastify';
 import type pg from 'pg';
 
 import { ServiceUnavailableError } from '../http-errors.js';
@@ -19,7 +20,7 @@ const WAIT_MS = 200;
 
 /**
  * 503 — nobody knows whether the change was saved. ⛔ Not a rollback: no compensating audit line may be written for it, and its
- * `Idempotency-Key` is not freed (`withIdempotencyInTx`), so a retry can only read the first answer or wait.
+ * `Idempotency-Key` is not freed (`optional-idempotency.ts`), so a retry waits, and is then answered or refused by what was saved.
  */
 export class CommitOutcomeUnknownError extends ServiceUnavailableError {
   public constructor(code: string) {
@@ -49,8 +50,14 @@ async function settledStatus(pool: pg.Pool, xid: string): Promise<'committed' | 
  *   · throws      — the change was undone. The original error is passed on.
  */
 export async function commitScopeTx(pool: pg.Pool, scopeTx: ScopeTx): Promise<'committed' | 'unknown'> {
-  const { rows } = await scopeTx.client.query<{ xid: string | null }>('SELECT pg_current_xact_id_if_assigned()::text AS xid');
-  const xid = rows[0]?.xid ?? null;
+  let xid: string | null;
+  try {
+    const { rows } = await scopeTx.client.query<{ xid: string | null }>('SELECT pg_current_xact_id_if_assigned()::text AS xid');
+    xid = rows[0]?.xid ?? null;
+  } catch (err) {
+    await closeScopeTx(scopeTx, false); // nothing was committed; a caller that opened the transaction itself has no other close
+    throw err;
+  }
   try {
     await closeScopeTx(scopeTx, true);
     return 'committed';
@@ -60,4 +67,21 @@ export async function commitScopeTx(pool: pg.Pool, scopeTx: ScopeTx): Promise<'c
     if (status === 'aborted') throw err;
     return status;
   }
+}
+
+/** What a `mutate` returns from its COMMIT. ⚠ RETURNED, ⛔ not thrown, when unknown: `withCompensatingAudit` compensates for a throw. */
+export interface SettledWrite<T> {
+  readonly answer: T;
+  readonly auditId: string;
+  readonly outcome: 'committed' | 'unknown';
+}
+
+/** The answer of a settled write, or the 503 with its own `code`. Call it OUTSIDE `withCompensatingAudit`. */
+export function answerOf<T>(request: FastifyRequest, saved: SettledWrite<T>, code: string): T {
+  if (saved.outcome === 'committed') return saved.answer;
+  request.log.error(
+    { auditId: saved.auditId, code },
+    '[settled-commit] the outcome of the COMMIT is unknown: the audit line may stand for a change that was not made',
+  );
+  throw new CommitOutcomeUnknownError(code);
 }

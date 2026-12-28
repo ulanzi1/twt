@@ -115,6 +115,14 @@ export function createDb(connectionString: string, options: CreateDbOptions = {}
   pool.on('error', (err: Error & { code?: string }) => {
     getLogger().error({ component: 'db', err }, 'pool idle-client error');
   });
+  // ⚠ That handler covers IDLE clients only: the pool takes its own listener off a client while somebody uses it. A connection that
+  // breaks DURING a query then emitted an 'error' nobody listened to, and Node ended the whole process before the query's own rejection
+  // was seen (Story 11b.18 review, 2026-12-28). With a listener the query simply rejects, and its caller handles it.
+  pool.on('connect', (client) => {
+    client.on('error', (err: Error & { code?: string }) => {
+      getLogger().error({ component: 'db', err }, 'database connection error');
+    });
+  });
 
   const db = drizzle(pool, {
     schema,

@@ -104,7 +104,7 @@ describe.skipIf(!hasDatabase)('Stories 11b.24, 11b.18 — a failed COMMIT on the
       )
     ).rows.map((r) => r.action);
 
-  it.each([
+  const SETTINGS = [
     {
       name: 'masking schedule',
       path: 'nominee-bank-masking/schedule',
@@ -126,7 +126,9 @@ describe.skipIf(!hasDatabase)('Stories 11b.24, 11b.18 — a failed COMMIT on the
       action: 'pariwar.drive_target_visibility.changed',
       payload: { visibility: { revealToMembers: true, revealToPublic: false }, rationale: 'r' },
     },
-  ])('⭐⭐ $name: an error answer, no row, a `_rolled_back` line; the same request then succeeds', async ({ path, table, action, payload }) => {
+  ];
+
+  it.each(SETTINGS)('⭐⭐ $name: an error answer, no row, a `_rolled_back` line; the same request then succeeds', async ({ path, table, action, payload }) => {
     const { client, pariwarId } = await superAdmin();
     const key = randomUUID(); // the directory switch takes no key and ignores it
     const put = () =>
@@ -152,53 +154,61 @@ describe.skipIf(!hasDatabase)('Stories 11b.24, 11b.18 — a failed COMMIT on the
     expect(await auditActions(pariwarId, action)).toEqual([action, `${action}_rolled_back`, action]);
   });
 
-  // ── The answer to the COMMIT is lost (Story 11b.18 review). Only the reveal asks Postgres what became of it. ──
+  // ── The answer to the COMMIT is lost (Story 11b.18 review, `2026-12-28-704` item 2). The contribution amount writes no such pair of
+  // lines: its legs are in `../pool-fixed-amount/fixed-amount.spec.ts`. ──
 
-  const ACTION = 'pariwar.drive_target_visibility.changed';
-  const TABLE = 'pariwar_drive_target_visibility';
-  const reveal = (client: Awaited<ReturnType<typeof superAdmin>>['client'], pariwarId: string, key?: string) =>
+  /** `keyed`: the directory switch takes no key and saves again, by ruling (`2026-12-26-668` item 3). */
+  const LOST = SETTINGS.map((x) => ({ ...x, keyed: x.name !== 'directory switch' }));
+  const UNKNOWN_CODE: Record<string, string> = {
+    'masking schedule': 'nominee_bank_masking.outcome_unknown',
+    'directory switch': 'pariwar.directory_publication_outcome_unknown',
+    'drive-target reveal': 'pariwar.drive_target_outcome_unknown',
+  };
+  const putTo = (client: Awaited<ReturnType<typeof superAdmin>>['client'], pariwarId: string, x: (typeof SETTINGS)[number], key?: string) =>
     client.inject({
       method: 'PUT',
-      url: `/api/v1/p/${pariwarId}/admin/drive-target/visibility`,
+      url: `/api/v1/p/${pariwarId}/admin/${x.path}`,
       ...(key === undefined ? {} : { headers: { 'idempotency-key': key } }),
-      payload: { visibility: { revealToMembers: true, revealToPublic: false }, rationale: 'r' },
+      payload: x.payload,
     });
+  /** The one question `commitScopeTx` asks on another connection goes unanswered. Everything else goes to the real database. */
+  function postgresCannotBeAsked() {
+    const ask = deps.pool.query.bind(deps.pool) as (...args: unknown[]) => unknown;
+    return vi.spyOn(deps.pool, 'query').mockImplementation(((...args: unknown[]) =>
+      String(args[0]).includes('pg_xact_status') ? Promise.reject(new Error('unreachable (test)')) : ask(...args)) as never);
+  }
 
-  it('⭐⭐ the reveal: the COMMIT landed and only its answer was lost — saved, ⛔ no `_rolled_back` line, and a retry is a replay', async () => {
+  it.each(LOST)('⭐⭐ $name: the COMMIT landed and only its answer was lost — saved, ⛔ no `_rolled_back` line', async (x) => {
     const { client, pariwarId } = await superAdmin();
     const key = randomUUID();
     commit.lostAnswer = true;
-    const res = await reveal(client, pariwarId, key);
+    const res = await putTo(client, pariwarId, x, key);
     expect(commit.lostAnswer).toBe(false); // the armed commit was reached
     expect(res.statusCode).toBe(200);
-    expect(await count(TABLE, pariwarId)).toBe(1);
-    expect(await auditActions(pariwarId, ACTION)).toEqual([ACTION]);
+    expect(await count(x.table, pariwarId)).toBe(1);
+    expect(await auditActions(pariwarId, x.action)).toEqual([x.action]);
+    if (!x.keyed) return;
 
-    const again = await reveal(client, pariwarId, key);
+    const again = await putTo(client, pariwarId, x, key);
     expect(again.statusCode).toBe(200);
     expect(again.json()).toEqual(res.json());
-    expect(await auditActions(pariwarId, ACTION)).toEqual([ACTION]);
+    expect(await auditActions(pariwarId, x.action)).toEqual([x.action]);
   });
 
-  it.each([['with a key', randomUUID()], ['without a key', undefined]])(
-    '⭐⭐ the reveal, %s: Postgres cannot be asked either — a 503 of its own, ⛔ no `_rolled_back` line',
-    async (_label, key) => {
-      const { client, pariwarId } = await superAdmin();
-      // The one question `commitScopeTx` asks on another connection. Everything else goes to the real database.
-      const ask = deps.pool.query.bind(deps.pool) as (...args: unknown[]) => unknown;
-      const unreachable = vi.spyOn(deps.pool, 'query').mockImplementation(((...args: unknown[]) =>
-        String(args[0]).includes('pg_xact_status') ? Promise.reject(new Error('unreachable (test)')) : ask(...args)) as never);
-      commit.lostAnswer = true;
-      const res = await reveal(client, pariwarId, key).finally(() => unreachable.mockRestore());
-      expect(res.statusCode).toBe(503);
-      expect(res.json<{ error: { code: string } }>().error.code).toBe('pariwar.drive_target_outcome_unknown');
-      expect(await auditActions(pariwarId, ACTION)).toEqual([ACTION]);
+  it.each(LOST)('⭐⭐ $name: Postgres cannot be asked either — a 503 of its own, ⛔ no `_rolled_back` line, ⛔ the key is not freed', async (x) => {
+    const { client, pariwarId } = await superAdmin();
+    const key = randomUUID();
+    const unreachable = postgresCannotBeAsked();
+    commit.lostAnswer = true;
+    const res = await putTo(client, pariwarId, x, key).finally(() => unreachable.mockRestore());
+    expect(res.statusCode).toBe(503);
+    expect(res.json<{ error: { code: string } }>().error.code).toBe(UNKNOWN_CODE[x.name]);
+    expect(await auditActions(pariwarId, x.action)).toEqual([x.action]);
+    if (!x.keyed) return;
 
-      if (key === undefined) return;
-      // The key was not freed. The change had landed, and its answer with it: the retry reads that answer and saves nothing.
-      const again = await reveal(client, pariwarId, key);
-      expect(again.statusCode).toBe(200);
-      expect(await auditActions(pariwarId, ACTION)).toEqual([ACTION]);
-    },
-  );
+    // The change had landed, and its answer with it: the retry reads that answer, ⛔ and is not told that its change was not saved.
+    const again = await putTo(client, pariwarId, x, key);
+    expect(again.statusCode).toBe(200);
+    expect(await auditActions(pariwarId, x.action)).toEqual([x.action]);
+  });
 });

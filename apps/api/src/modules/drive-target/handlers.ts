@@ -57,7 +57,7 @@ import type { FastifyRequest } from 'fastify';
 import type { AppDeps } from '../../context.js';
 import { AdminDisplayNameMissingError } from '../../http-errors.js';
 import { withIdempotencyInTx } from '../../lib/optional-idempotency.js';
-import { CommitOutcomeUnknownError, commitScopeTx } from '../../lib/settled-commit.js';
+import { answerOf, commitScopeTx } from '../../lib/settled-commit.js';
 import type { ScopeTx } from '../../types.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 
@@ -205,17 +205,10 @@ export function createDriveTargetHandlers(deps: AppDeps) {
               // ⚠ An UNKNOWN outcome is RETURNED, ⛔ not thrown, for the same reason. `onSend` then does nothing.
               const response = toVisibilityDto(row);
               await record(response);
-              return { response, auditId, outcome: await commitScopeTx(deps.pool, scopeTx) };
+              return { answer: response, auditId, outcome: await commitScopeTx(deps.pool, scopeTx) };
             },
           });
-          if (saved.outcome === 'unknown') {
-            request.log.error(
-              { auditId: saved.auditId },
-              '[drive-target] the outcome of the COMMIT is unknown: the audit line may stand for a change that was not made',
-            );
-            throw new CommitOutcomeUnknownError('pariwar.drive_target_outcome_unknown');
-          }
-          return saved.response;
+          return answerOf(request, saved, 'pariwar.drive_target_outcome_unknown');
         },
       );
     },

@@ -60,10 +60,10 @@ import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { AdminDisplayNameMissingError } from '../../http-errors.js';
-import { withOptionalIdempotency } from '../../lib/optional-idempotency.js';
+import { withIdempotencyInTx } from '../../lib/optional-idempotency.js';
+import { answerOf, commitScopeTx } from '../../lib/settled-commit.js';
 import type { ScopeTx } from '../../types.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
-import { closeScopeTx } from '../multi-tenant/scope-tx.js';
 
 /**
  * The `pariwar.manage_nominee_bank_masking` key (Story 11b.3a, catalog v39) — `super_admin` ONLY.
@@ -157,7 +157,7 @@ export function createNomineeBankMaskingHandlers(deps: AppDeps) {
       // ⭐ THE KEY IS CHECKED FIRST, `expectedVersion` SECOND — `2026-09-05-201` cl.2, which requires it to be said here. Reversed, a
       // person's own retry after a lost answer carries the version they first saw, and is refused as if somebody else had changed the
       // setting. ⛔ Do not move the domain call outside this wrapper.
-      return withOptionalIdempotency(
+      return withIdempotencyInTx<NomineeBankMaskingScheduleResponse>(
         request,
         idempotencyStore,
         {
@@ -165,7 +165,8 @@ export function createNomineeBankMaskingHandlers(deps: AppDeps) {
           invalidCode: 'nominee_bank_masking.idempotency_key_invalid',
           inProgressCode: 'nominee_bank_masking.idempotency_in_progress',
         },
-        async () => {
+        scopeTx,
+        async (record) => {
           // Fail-closed: a missing display name BLOCKS the change rather than falling back to an email
           // or an id ([[project_admin_display_name_attribution]]). ⛔ The client NEVER supplies this — a
           // browser-supplied display name would let an operator lie about who changed how long a
@@ -185,7 +186,7 @@ export function createNomineeBankMaskingHandlers(deps: AppDeps) {
           // exposes an account number on that surface; it is retained dormant.
           const effectiveFrom = deps.clock();
 
-          return audit.withCompensatingAudit(deps.servicePool, {
+          const saved = await audit.withCompensatingAudit(deps.servicePool, {
             // Audit over the PII-free change fields. ⛔ NO bank field of any kind appears here.
             auditIntent: {
               pariwarId: pariwarIdStr,
@@ -230,14 +231,16 @@ export function createNomineeBankMaskingHandlers(deps: AppDeps) {
                 // is what produces the 403 a denied caller actually sees.
                 actorGrants: request.scopeGrants ?? [],
               });
-              // ⭐ THE COMMIT IS HERE, INSIDE `mutate`, so a COMMIT that fails gets its `_rolled_back` line. In `onSend` it came after
+              // ⭐ THE COMMIT IS HERE, INSIDE `mutate`, so a COMMIT that was undone gets its `_rolled_back` line. In `onSend` it came after
               // the audit was final, and the log kept a change that was never made. ⛔ The answer is built BEFORE it, and nothing that
               // can throw may follow it: a throw after the commit would mark a saved change as rolled back. `onSend` then does nothing.
               const response = toScheduleDto(row);
-              await closeScopeTx(scopeTx, true);
-              return response;
+              await record(response);
+              // ⚠ A COMMIT whose answer was lost may have landed: Postgres is asked, and an unknown outcome is returned, ⛔ not thrown.
+              return { answer: response, auditId, outcome: await commitScopeTx(deps.pool, scopeTx) };
             },
           });
+          return answerOf(request, saved, 'nominee_bank_masking.outcome_unknown');
         },
       );
     },

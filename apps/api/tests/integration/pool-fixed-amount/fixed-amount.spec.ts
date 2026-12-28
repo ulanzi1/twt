@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { idempotency } from '@twt/domain';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { AppDeps } from '../../../src/context.js';
 import * as service from '../../../src/modules/auth/admin/admin-auth.service.js';
@@ -27,6 +27,23 @@ import {
   type TestDeps,
 } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
+
+// One armed COMMIT really happens (`lost`) or is really undone (`undone`), and then throws (Story 11b.18 review; the shape of
+// `../settings/failed-commit.spec.ts`). Not armed: the real function.
+const commit = vi.hoisted(() => ({ armed: null as 'lost' | 'undone' | null }));
+vi.mock('../../../src/modules/multi-tenant/scope-tx.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../src/modules/multi-tenant/scope-tx.js')>();
+  return {
+    ...actual,
+    closeScopeTx: async (tx: Parameters<typeof actual.closeScopeTx>[0], doCommit: boolean): Promise<void> => {
+      if (!doCommit || commit.armed === null || tx.closed) return actual.closeScopeTx(tx, doCommit);
+      const lands = commit.armed === 'lost';
+      commit.armed = null;
+      await actual.closeScopeTx(tx, lands);
+      throw new Error('Connection terminated unexpectedly (test)');
+    },
+  };
+});
 
 type Client = ReturnType<typeof makeClient>;
 
@@ -678,6 +695,52 @@ describe.skipIf(!hasDatabase)('fixed-amount schedule surface — E2E (:5433)', (
     const body = { effective_from: new Date(Date.now() - DAY_MS).toISOString() };
     expect(codeOf(await w.send('emergency', null, { body }))).toBe('pool.fixed_amount_version_conflict');
     expect(codeOf(await w.send('emergency', 1, { body }))).toBe('pool.fixed_amount_emergency_backdated_before_head');
+  });
+
+  // Story 11b.18 review (`2026-12-28-704` item 2). A lost answer to the COMMIT used to end as an error with NO event and NO
+  // notification, although the amount had changed.
+  it.each(ROUTES)('⭐⭐ %s: the COMMIT landed and only its answer was lost — a 201, its audit event and its notification', async (route) => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    const since = mark(p);
+    commit.armed = 'lost';
+    const key = randomUUID();
+    const res = await w.send(route, null, { key });
+    expect(commit.armed).toBeNull();
+    expect(res.statusCode).toBe(201);
+    expect((await stored(p)).versions).toEqual([1]);
+    expect(since()).toEqual({ audits: [[`admin_pool_fixed_amount.${route}`, null]], hooks: 1 });
+    expect((await w.send(route, null, { key })).json()).toEqual(res.json()); // and it is replayed
+  });
+
+  it.each(ROUTES)('⭐ %s: a COMMIT that was undone is still an error — no version, no event, no notification; the key is free', async (route) => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    const since = mark(p);
+    commit.armed = 'undone';
+    const key = randomUUID();
+    expect((await w.send(route, null, { key })).statusCode).toBe(500);
+    expect((await stored(p)).versions).toEqual([]);
+    expect(since()).toEqual({ audits: [], hooks: 0 });
+    expect((await w.send(route, null, { key })).statusCode).toBe(201);
+  });
+
+  it.each(ROUTES)('⭐⭐ %s: Postgres cannot be asked either — a 503, ⛔ nothing claimed, and the key is ⛔ not freed', async (route) => {
+    const p = freshPariwar();
+    const w = await writers(p);
+    const since = mark(p);
+    const ask = deps.pool.query.bind(deps.pool) as (...args: unknown[]) => unknown;
+    const unreachable = vi.spyOn(deps.pool, 'query').mockImplementation(((...args: unknown[]) =>
+      String(args[0]).includes('pg_xact_status') ? Promise.reject(new Error('unreachable (test)')) : ask(...args)) as never);
+    commit.armed = 'lost';
+    const key = randomUUID();
+    const res = await w.send(route, null, { key }).finally(() => unreachable.mockRestore());
+    expect(res.statusCode).toBe(503);
+    expect(codeOf(res)).toBe('pool.fixed_amount_outcome_unknown');
+    expect(since()).toEqual({ audits: [], hooks: 0 });
+    expect((await stored(p)).versions).toEqual([1]); // it had landed, and its answer with it: the retry reads that answer
+    expect((await w.send(route, null, { key })).statusCode).toBe(201);
+    expect((await stored(p)).versions).toEqual([1]);
   });
 
   it.each(ROUTES)('⭐⭐ %s: the same key twice returns the first answer — one version, one audit event, one notification', async (route, attestations) => {

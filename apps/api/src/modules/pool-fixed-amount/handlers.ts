@@ -47,7 +47,9 @@ import {
   ForbiddenError,
   UnauthorizedError,
 } from '../../http-errors.js';
-import { assertUsableIdempotencyKey, withOptionalIdempotency } from '../../lib/optional-idempotency.js';
+import { assertUsableIdempotencyKey, withIdempotencyInTx } from '../../lib/optional-idempotency.js';
+import { CommitOutcomeUnknownError, commitScopeTx } from '../../lib/settled-commit.js';
+import type { ScopeTx } from '../../types.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
@@ -140,10 +142,11 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
   /**
    * `2026-09-05-201` cl.2: the key is checked BEFORE `expected_version`. Reversed, a trustee whose first press worked but whose answer
    * was lost would press again and be told the amount had changed, when they had changed it.
-   * ⚠ `run` covers everything from the scope transaction to the audit event and the hook, so a replay repeats none of them.
+   * ⚠ `run` covers everything up to the audit event and the hook, so a replay repeats none of them. It must `record` its answer before it
+   * commits the transaction it is given: the change and its answer stand or fall together.
    */
-  function once<T extends object>(request: FastifyRequest, ctx: FixedAmountContext, route: 'schedule' | 'emergency', run: () => Promise<T>): Promise<T> {
-    return withOptionalIdempotency(
+  function once<T extends object>(request: FastifyRequest, ctx: FixedAmountContext, route: 'schedule' | 'emergency', run: (record: (answer: T) => Promise<void>, scopeTx: ScopeTx) => Promise<T>): Promise<T> {
+    return withIdempotencyInTx(
       request,
       idempotencyStore,
       {
@@ -151,8 +154,20 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
         invalidCode: IDEMPOTENCY_KEY_INVALID_CODE,
         inProgressCode: 'pool.fixed_amount_idempotency_in_progress',
       },
+      () => openScopeTx(deps, ctx.pariwarIdStr),
       run,
     );
+  }
+
+  /**
+   * COMMIT the change. ⚠ When the answer to the COMMIT is lost the change may stand, so Postgres is asked (`2026-12-28-704` item 2): it
+   * used to end as an error with ⛔ no audit event and ⛔ no notification, although the amount had changed. Undone ⇒ the original error.
+   * Nobody can tell ⇒ a 503, no event (it would have to claim one or the other) and an error in the log.
+   */
+  async function commitOrUnknown(request: FastifyRequest, scopeTx: ScopeTx): Promise<void> {
+    if ((await commitScopeTx(deps.pool, scopeTx)) === 'committed') return;
+    request.log.error({ pariwarId: scopeTx.pariwarId }, '[pool-fixed-amount] the outcome of the COMMIT is unknown: check the newest version');
+    throw new CommitOutcomeUnknownError('pool.fixed_amount_outcome_unknown');
   }
 
   /**
@@ -304,9 +319,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
       const ctx = await contextOf(request);
       const body = request.body as PoolFixedAmountScheduleRequest;
       const effectiveFrom = new Date(body.effective_from);
-      const response = await once(request, ctx, 'schedule', async (): Promise<PoolFixedAmountScheduleResponse> => {
-        const scopeTx = await openScopeTx(deps, ctx.pariwarIdStr);
-        let ok = false;
+      const response = await once(request, ctx, 'schedule', async (record, scopeTx): Promise<PoolFixedAmountScheduleResponse> => {
         let entry: ScheduleRow;
         try {
           entry = await poolDomain.scheduleStandardChange(scopeTx.tx, {
@@ -316,7 +329,6 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
             effectiveFrom,
             actorId: ctx.actorId,
           });
-          ok = true;
         } catch (err) {
           audit(request, 'admin_pool_fixed_amount.rejected', ctx, {
             action: 'schedule',
@@ -324,10 +336,11 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
             effective_from: body.effective_from,
             reason: rejectionReason(err),
           });
-          return translateFixedAmountError(err);
-        } finally {
-          await closeScopeTx(scopeTx, ok);
+          return translateFixedAmountError(err); // throws: `once` rolls back
         }
+        const answer = { entry: toEntry(entry, new Map()) };
+        await record(answer);
+        await commitOrUnknown(request, scopeTx);
         audit(request, 'admin_pool_fixed_amount.schedule', ctx, {
           change_type: entry.changeType,
           version: entry.version,
@@ -336,7 +349,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
         });
         // Notification seam (post-commit) — queued cadence for a standard change (v1 inert).
         fireHook(deps, request, entry, 'queued');
-        return { entry: toEntry(entry, new Map()) };
+        return answer;
       });
       // Outside the wrapper, so a replay is a 201 too.
       void reply.status(201);
@@ -350,12 +363,10 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
       const body = request.body as PoolFixedAmountEmergencyRequest;
       const effectiveFrom = new Date(body.effective_from);
 
-      const response = await once(request, ctx, 'emergency', async (): Promise<PoolFixedAmountEmergencyResponse> => {
-        // ⭐ Story 10.13 (AC3) — the scope tx is opened FIRST, because the eligibility check reads
+      const response = await once(request, ctx, 'emergency', async (record, scopeTx): Promise<PoolFixedAmountEmergencyResponse> => {
+        // ⭐ Story 10.13 (AC3) — everything below runs in the scope tx, because the eligibility check reads
         // `role_grants` and RLS is TRANSACTION-scoped. Everything that can refuse this override now runs
         // inside one tx, so a refusal at any stage leaves NO schedule row and NO attestation row.
-        const scopeTx = await openScopeTx(deps, ctx.pariwarIdStr);
-        let ok = false;
         let result: poolDomain.ApplyEmergencyOverrideResult;
         try {
           // ⛔ ELIGIBILITY RUNS BEFORE THE DISPLAY RESOLUTION, AND THE ORDER IS LOAD-BEARING (AC3).
@@ -398,7 +409,6 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
             attestedByActor: ctx.actorId,
             attestedDisplay: ctx.actorDisplay,
           });
-          ok = true;
         } catch (err) {
           // Rejected attempts are audited too (this file's own posture, item 2). ONE rejection line now
           // covers eligibility, display gaps and domain-validation failures alike — `rejectionReason`
@@ -411,11 +421,15 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
             panel_actor_ids: body.panel_actor_ids,
             reason: rejectionReason(err),
           });
-          return translateFixedAmountError(err);
-        } finally {
-          await closeScopeTx(scopeTx, ok);
+          return translateFixedAmountError(err); // throws: `once` rolls back
         }
         const { schedule: entry, attestation } = result;
+        const answer = {
+          entry: toEntry(entry, new Map([[attestation.scheduleVersion, attestation]])),
+          emergency_record: toEmergencyRecord(attestation),
+        };
+        await record(answer);
+        await commitOrUnknown(request, scopeTx);
         // NON-PII audit — the panel roster ids + documented_reason (policy/operational only, D3 — safe).
         audit(request, 'admin_pool_fixed_amount.emergency', ctx, {
           change_type: entry.changeType,
@@ -429,7 +443,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
         });
         // Notification seam (post-commit) — IMMEDIATE cadence for an emergency override (v1 inert).
         fireHook(deps, request, entry, 'immediate');
-        return { entry: toEntry(entry, new Map([[attestation.scheduleVersion, attestation]])), emergency_record: toEmergencyRecord(attestation) };
+        return answer;
       });
       // Outside the wrapper, so a replay is a 201 too.
       void reply.status(201);

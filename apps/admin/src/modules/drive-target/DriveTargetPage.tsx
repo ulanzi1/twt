@@ -208,7 +208,7 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
       ? undefined
       : isOfRecord
         ? t('driveTarget.result.revealSaved')
-        : visibility.dataUpdatedAt > saved.at
+        : visibility.dataUpdatedAt >= saved.at
           ? t('driveTarget.result.savedThenReplaced')
           : t('driveTarget.result.savedNotRead');
 
@@ -327,8 +327,8 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
               changeVisibility.mutate(
                 { body, idempotencyKey, again: idempotencyKey === keyBefore },
                 {
-                  onSuccess: (row) => {
-                    setSaved({ answer: row, at: Date.now() });
+                  onSuccess: ({ row, answeredAt }) => {
+                    setSaved({ answer: row, at: answeredAt });
                     setUnsettled([]);
                     attemptRef.current = null;
                     setRevealResetToken((n) => n + 1);

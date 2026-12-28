@@ -98,14 +98,10 @@ export function RevealSwitchesForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the edit is read, not depended on
   }, [current.revealToMembers, current.revealToPublic]);
 
-  // ⭐ Tell the parent the moment an edit begins, so a stale "Saved" line from the PREVIOUS
-  // disclosure change stops rendering above this unsaved one (code review Pass 3). Read through a
-  // ref so an inline parent closure does not re-fire the effect.
-  const onEditRef = useRef(onEdit);
-  onEditRef.current = onEdit;
+  // ⚠ `onEdit` (it takes the "Saved" line of the PREVIOUS change away) is called by the fields themselves, ⛔ not from `touched`: that is
+  // also true for one drawing when somebody else's switches arrive in a form nobody is editing (code review 2026-12-28).
   useEffect(() => {
-    if (touched) onEditRef.current?.();
-    else setMovedUnderEdit(false); // the edit is gone: the next one starts from what is recorded now
+    if (!touched) setMovedUnderEdit(false); // the edit is gone: the next one starts from what is recorded now
   }, [touched]);
 
   // ⭐ Said ONLY while the recorded switches differ from the chosen ones: when they are the same there is nothing to reload for. And ⛔
@@ -169,7 +165,10 @@ export function RevealSwitchesForm({
         <input
           type="checkbox"
           checked={revealToMembers}
-          onChange={(e) => setRevealToMembers(e.target.checked)}
+          onChange={(e) => {
+            setRevealToMembers(e.target.checked);
+            onEdit?.();
+          }}
           aria-invalid={orderInvalid}
           aria-describedby={
             orderInvalid
@@ -184,7 +183,10 @@ export function RevealSwitchesForm({
         <input
           type="checkbox"
           checked={revealToPublic}
-          onChange={(e) => setRevealToPublic(e.target.checked)}
+          onChange={(e) => {
+            setRevealToPublic(e.target.checked);
+            onEdit?.();
+          }}
           aria-invalid={orderInvalid}
           aria-describedby={
             orderInvalid
@@ -230,6 +232,7 @@ export function RevealSwitchesForm({
           {...register('rationale', {
             required: t('driveTarget.form.rationaleRequired'),
             maxLength: { value: 2000, message: t('driveTarget.form.rationaleTooLong') },
+            onChange: () => onEdit?.(),
           })}
           aria-invalid={errors.rationale !== undefined || (submitAttempted && rationaleIsBlank)}
           aria-describedby={

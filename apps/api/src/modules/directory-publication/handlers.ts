@@ -39,9 +39,9 @@ import type { FastifyRequest } from 'fastify';
 
 import type { AppDeps } from '../../context.js';
 import { AdminDisplayNameMissingError } from '../../http-errors.js';
+import { answerOf, commitScopeTx } from '../../lib/settled-commit.js';
 import type { ScopeTx } from '../../types.js';
 import { getDisplayName } from '../auth/admin/admin-auth.repo.js';
-import { closeScopeTx } from '../multi-tenant/scope-tx.js';
 
 /**
  * The `pariwar.manage_directory_publication` key (Story 11a.3, catalog v38) — super_admin ONLY.
@@ -128,7 +128,7 @@ export function createDirectoryPublicationHandlers(deps: AppDeps) {
 
       // ⛔ NO `expectedVersion` AND NO KEY, on purpose (`2026-12-26-668` item 3): this switch takes members' names off the public
       // list, and turning it off must never be refused because the page is old.
-      return audit.withCompensatingAudit(deps.servicePool, {
+      const saved = await audit.withCompensatingAudit(deps.servicePool, {
         // Audit over the PII-free change fields (ids + the target flag + the staff-authored rationale).
         auditIntent: {
           pariwarId: pariwarIdStr,
@@ -168,13 +168,14 @@ export function createDirectoryPublicationHandlers(deps: AppDeps) {
             // 403 a denied caller actually sees.
             actorGrants: request.scopeGrants ?? [],
           });
-          // ⭐ THE COMMIT IS HERE, INSIDE `mutate`, so a COMMIT that fails gets its `_rolled_back` line (it was in `onSend`, after the
+          // ⭐ THE COMMIT IS HERE, INSIDE `mutate`, so a COMMIT that was undone gets its `_rolled_back` line (it was in `onSend`, after the
           // audit was final). ⛔ The answer is built BEFORE it, and nothing that can throw may follow it.
           const response = toStatusDto(row);
-          await closeScopeTx(scopeTx, true);
-          return response;
+          // ⚠ A COMMIT whose answer was lost may have landed: Postgres is asked, and an unknown outcome is returned, ⛔ not thrown.
+          return { answer: response, auditId, outcome: await commitScopeTx(deps.pool, scopeTx) };
         },
       });
+      return answerOf(request, saved, 'pariwar.directory_publication_outcome_unknown');
     },
   };
 }

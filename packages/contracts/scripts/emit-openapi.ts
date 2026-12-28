@@ -2707,6 +2707,10 @@ registry.registerPath({
     401: directoryPublicationAuth,
     403: directoryPublicationForbidden,
     409: errorResponse("The acting admin has no users.display_name (admin.display_name_missing)"),
+    503: errorResponse(
+      'Nobody knows whether the change was saved: the answer to the commit was lost and the database ' +
+        'could not be asked (pariwar.directory_publication_outcome_unknown). Read the state again',
+    ),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });
 
@@ -2809,6 +2813,11 @@ registry.registerPath({
         'expectedVersion is not the current version (nominee_bank_masking.version_conflict) — ' +
         're-read and re-submit; OR a change with this Idempotency-Key is still being saved ' +
         '(nominee_bank_masking.idempotency_in_progress)',
+    ),
+    503: errorResponse(
+      'Nobody knows whether the change was saved: the answer to the commit was lost and the database ' +
+        'could not be asked (nominee_bank_masking.outcome_unknown). Send the same request again with ' +
+        'the same Idempotency-Key: it is not saved twice',
     ),
   } as Parameters<typeof registry.registerPath>[0]['responses'],
 });

@@ -18933,6 +18933,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "Nobody knows whether the change was saved: the answer to the commit was lost and the database could not be asked (pariwar.directory_publication_outcome_unknown). Read the state again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/p/{pariwarId}/admin/nominee-bank-masking/schedule:
     get:
       summary: Read the Pariwar's nominee-bank masking schedule
@@ -19016,6 +19022,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: The acting admin has no users.display_name (admin.display_name_missing); OR the expectedVersion is not the current version (nominee_bank_masking.version_conflict) — re-read and re-submit; OR a change with this Idempotency-Key is still being saved (nominee_bank_masking.idempotency_in_progress)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "Nobody knows whether the change was saved: the answer to the commit was lost and the database could not be asked (nominee_bank_masking.outcome_unknown). Send the same request again with the same Idempotency-Key: it is not saved twice"
           content:
             application/json:
               schema:

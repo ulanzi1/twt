@@ -5,7 +5,7 @@
 // `apps/admin` module carries one and EVERY one is English-only; admin copy is staff-facing and
 // carries ⛔ no en/hi parity obligation.
 //
-// THE WORDS ARE BIGDEV'S: `2026-12-28-702` DL2, with the sentence for a lost answer changed by `2026-12-28-703` item 1.
+// THE WORDS ARE BIGDEV'S: `2026-12-28-702` DL2, `2026-12-28-703` item 1 (a lost answer), `2026-12-28-704` item 1.
 // What they must keep saying, because it is true:
 //   · ⛔ Nobody types a target in. The system calculates it (`2026-09-07-204` cl.2). ⛔ Never write that somebody "sets" it.
 //   · The switches are LIVE. The app's drive list and drive page follow the members' switch; the website's drive list follows the public
@@ -14,7 +14,7 @@
 //   · "A few minutes" on the website: that list is cached for up to five (`s-maxage=300`).
 //   · After a lost answer the page ⛔ never says that nothing was saved: it does not know. That stays so when the NEXT try is refused.
 //   · "This is now the reveal decision of record" ⛔ only while the record on the page IS the saved one.
-// ⚠ The five sentences marked (review) were written by the session for the code review of 2026-12-28; BigDev has not confirmed them.
+// The five sentences marked (review) came with the code review of 2026-12-28 (`2026-12-28-704` item 1).
 
 const EN: Record<string, string> = {
   // ── Page chrome ─────────────────────────────────────────────────────────────

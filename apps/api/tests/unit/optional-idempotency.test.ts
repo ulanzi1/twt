@@ -3,15 +3,20 @@
 
 import type { idempotency } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { assertUsableIdempotencyKey, withIdempotencyInTx, withOptionalIdempotency } from '../../src/lib/optional-idempotency.js';
-import { CommitOutcomeUnknownError } from '../../src/lib/settled-commit.js';
+import { assertUsableIdempotencyKey, withIdempotencyInTx } from '../../src/lib/optional-idempotency.js';
+import { CommitOutcomeUnknownError, commitScopeTx } from '../../src/lib/settled-commit.js';
+import { closeScopeTx } from '../../src/modules/multi-tenant/scope-tx.js';
 import type { ScopeTx } from '../../src/types.js';
 
 const OPTIONS = { namespace: 'ns:p1', invalidCode: 'x.key_invalid', inProgressCode: 'x.in_progress' };
 
-function setup(header: string | string[] | undefined) {
+/** A store, and a transaction whose key row is `row` (`null`: there is none). `opened`: the route opens its own transaction. */
+function setup(
+  header: string | string[] | undefined,
+  { row = { status: 'pending', result: null }, opened = false }: { row?: { status: string; result: unknown } | null; opened?: boolean } = {},
+) {
   const order: string[] = [];
   const store = {
     claim: vi.fn(async (): Promise<idempotency.ClaimOutcome> => {
@@ -19,31 +24,42 @@ function setup(header: string | string[] | undefined) {
       return 'acquired';
     }),
     getResult: vi.fn(async (): Promise<unknown> => null),
-    recordResult: vi.fn(async (): Promise<void> => {
-      order.push('record');
-    }),
+    recordResult: vi.fn(async (): Promise<void> => undefined),
     release: vi.fn(async (): Promise<void> => {
       order.push('release');
     }),
   };
+  const query = vi.fn<(sql: string, params?: unknown[]) => Promise<{ rows: unknown[]; rowCount: number }>>(async (sql) => {
+    const step = /FOR UPDATE/.test(sql) ? 'lock' : /^\s*UPDATE/.test(sql) ? 'record' : sql;
+    order.push(step);
+    return step === 'lock' ? { rows: row === null ? [] : [row], rowCount: row === null ? 0 : 1 } : { rows: [], rowCount: 1 };
+  });
+  const client = { query, release: vi.fn() };
+  const scopeTx = { client, tx: {}, pariwarId: 'p1', scopeSet: true } as unknown as ScopeTx;
+  const open = vi.fn(async () => {
+    order.push('open');
+    return scopeTx;
+  });
   const error = vi.fn();
-  const run = vi.fn(async () => {
+  const run = vi.fn(async (record: (answer: { version: number }) => Promise<void>, tx: ScopeTx) => {
     order.push('run');
+    await record({ version: 1 });
+    await closeScopeTx(tx, true);
     return { version: 1 };
   });
   const request = {
     headers: header === undefined ? {} : { 'idempotency-key': header },
     log: { error },
   } as unknown as FastifyRequest;
-  const call = () => withOptionalIdempotency(request, store as unknown as idempotency.KeyedStore, OPTIONS, run);
-  return { store, error, run, call, order };
+  const call = () => withIdempotencyInTx(request, store as unknown as idempotency.KeyedStore, OPTIONS, opened ? open : scopeTx, run);
+  return { store, error, run, open, call, order, query, client };
 }
 
-describe('withOptionalIdempotency', () => {
-  it('no header — runs, and never touches the store', async () => {
+describe('withIdempotencyInTx', () => {
+  it('no header — runs; `record` does nothing and no key is touched', async () => {
     const t = setup(undefined);
     expect(await t.call()).toEqual({ version: 1 });
-    expect(t.order).toEqual(['run']);
+    expect(t.order).toEqual(['run', 'COMMIT']);
   });
 
   it.each([
@@ -66,12 +82,38 @@ describe('withOptionalIdempotency', () => {
     expect(t.store.claim).toHaveBeenCalledWith(`ns:p1:${'k'.repeat(255)}`, 300);
   });
 
-  it('claims, runs, and only THEN records', async () => {
+  it('⭐⭐ claims, LOCKS, runs, and records BEFORE the COMMIT, in the same transaction — ⛔ never through the store', async () => {
     const t = setup('k');
+    const before = Date.now();
     expect(await t.call()).toEqual({ version: 1 });
-    expect(t.order).toEqual(['claim', 'run', 'record']);
+    expect(t.order).toEqual(['claim', 'lock', 'run', 'record', 'COMMIT']);
+    expect(t.store.recordResult).not.toHaveBeenCalled();
     // The recorded answer is kept for a day, whatever is left of the claim's five minutes.
-    expect(t.store.recordResult).toHaveBeenCalledWith('ns:p1:k', { version: 1 }, { extendTtlSeconds: 86_400 });
+    const [, params] = t.query.mock.calls.find(([sql]) => /^\s*UPDATE/.test(sql))!;
+    expect((params![3] as Date).getTime()).toBeGreaterThanOrEqual(before + 86_400_000);
+  });
+
+  it('⭐ a route that opens its own transaction: the claim comes first, and it is closed on every path', async () => {
+    const ok = setup('k', { opened: true });
+    await ok.call();
+    expect(ok.order).toEqual(['claim', 'open', 'lock', 'run', 'record', 'COMMIT']);
+    expect(ok.client.release).toHaveBeenCalledTimes(1);
+
+    const finished = setup('k', { opened: true, row: { status: 'completed', result: { version: 7 } } });
+    expect(await finished.call()).toEqual({ version: 7 });
+    expect(finished.order).toEqual(['claim', 'open', 'lock', 'ROLLBACK']);
+    expect(finished.client.release).toHaveBeenCalledTimes(1);
+
+    const replay = setup('k', { opened: true });
+    replay.store.claim.mockResolvedValue('already_claimed');
+    replay.store.getResult.mockResolvedValue({ version: 7 });
+    expect(await replay.call()).toEqual({ version: 7 });
+    expect(replay.open).not.toHaveBeenCalled();
+
+    const cannotOpen = setup('k', { opened: true });
+    cannotOpen.open.mockRejectedValue(new Error('no connection'));
+    await expect(cannotOpen.call()).rejects.toThrow('no connection');
+    expect(cannotOpen.order).toEqual(['claim', 'release']);
   });
 
   it.each([
@@ -79,8 +121,7 @@ describe('withOptionalIdempotency', () => {
     ['repeated', 'a, b'],
     ['256 characters', 'k'.repeat(256)],
   ])('assertUsableIdempotencyKey: a %s key is the same 400, before anything else', (_label, header) => {
-    const t = setup(header);
-    const request = { headers: { 'idempotency-key': header }, log: { error: t.error } } as unknown as FastifyRequest;
+    const request = { headers: { 'idempotency-key': header }, log: {} } as unknown as FastifyRequest;
     expect(() => assertUsableIdempotencyKey(request, 'x.key_invalid')).toThrowError(
       expect.objectContaining({ statusCode: 400, code: 'x.key_invalid' }),
     );
@@ -109,87 +150,69 @@ describe('withOptionalIdempotency', () => {
     expect(t.store.release).not.toHaveBeenCalled();
   });
 
-  it('a failed run frees the key and passes its own error on, even when freeing fails', async () => {
-    const t = setup('k');
-    const boom = new Error('boom');
-    t.run.mockRejectedValue(boom);
-    await expect(t.call()).rejects.toBe(boom);
-    expect(t.order).toEqual(['claim', 'release']);
-
-    t.store.release.mockRejectedValue(new Error('db gone'));
-    await expect(t.call()).rejects.toBe(boom);
-    expect(t.error).toHaveBeenCalledTimes(1);
-  });
-
-  it('only the record fails — the change IS saved: logged, freed, and the real answer is returned', async () => {
-    const t = setup('k');
-    t.store.recordResult.mockRejectedValue(new Error('db gone'));
-    expect(await t.call()).toEqual({ version: 1 });
-    expect(t.order).toEqual(['claim', 'run', 'release']);
-    expect(t.error).toHaveBeenCalledTimes(1);
-  });
-});
-
-// Story 11b.18 review: the answer is recorded in the write's own transaction. The live legs are in `drive-target/admin.spec.ts`,
-// `settings/failed-commit.spec.ts` and the domain's `keyed-store.spec.ts`.
-describe('withIdempotencyInTx', () => {
-  /** A transaction whose key row is `row`; `null`: there is none. */
-  function inTx(header: string | undefined, row: { status: string; result: unknown } | null = { status: 'pending', result: null }) {
-    const t = setup(header);
-    const query = vi.fn(async (sql: string) => {
-      const step = /FOR UPDATE/.test(sql) ? 'lock' : /^\s*UPDATE/.test(sql) ? 'record in tx' : sql;
-      t.order.push(step);
-      return step === 'lock' ? { rows: row === null ? [] : [row], rowCount: row === null ? 0 : 1 } : { rows: [], rowCount: 1 };
-    });
-    const scopeTx = { client: { query, release: vi.fn() }, tx: {}, pariwarId: 'p1', scopeSet: true } as unknown as ScopeTx;
-    const request = { headers: header === undefined ? {} : { 'idempotency-key': header }, log: { error: t.error } } as unknown as FastifyRequest;
-    const run = vi.fn(async (record: (answer: { version: number }) => Promise<void>) => {
-      t.order.push('run');
-      await record({ version: 1 });
-      return { version: 1 };
-    });
-    const call = () => withIdempotencyInTx(request, t.store as unknown as idempotency.KeyedStore, OPTIONS, scopeTx, run);
-    return { ...t, run, call };
-  }
-
-  it('no header — runs; `record` does nothing and no key is touched', async () => {
-    const t = inTx(undefined);
-    expect(await t.call()).toEqual({ version: 1 });
-    expect(t.order).toEqual(['run']);
-  });
-
-  it('⭐ claims, LOCKS, runs, and records inside the transaction — ⛔ never through the store', async () => {
-    const t = inTx('k');
-    expect(await t.call()).toEqual({ version: 1 });
-    expect(t.order).toEqual(['claim', 'lock', 'run', 'record in tx']);
-    expect(t.store.recordResult).not.toHaveBeenCalled();
-  });
-
   it('⭐⭐ the claim was taken over but the first request had finished — its answer, ⛔ no second run', async () => {
-    const t = inTx('k', { status: 'completed', result: { version: 7 } });
+    const t = setup('k', { row: { status: 'completed', result: { version: 7 } } });
     expect(await t.call()).toEqual({ version: 7 });
     expect(t.run).not.toHaveBeenCalled();
     expect(t.store.release).not.toHaveBeenCalled();
   });
 
   it('the key is gone by the time it is locked — 409, ⛔ never an unprotected run', async () => {
-    const t = inTx('k', null);
+    const t = setup('k', { row: null });
     await expect(t.call()).rejects.toMatchObject({ statusCode: 409, code: 'x.in_progress' });
     expect(t.run).not.toHaveBeenCalled();
   });
 
-  it('⭐⭐ a failed run rolls back BEFORE it frees the key: the other order would wait for its own lock', async () => {
-    const t = inTx('k');
+  it('⭐⭐ a failed run rolls back BEFORE it frees the key (the other order would wait for its own lock), and passes its own error on', async () => {
+    const t = setup('k');
     const boom = new Error('boom');
     t.run.mockRejectedValue(boom);
     await expect(t.call()).rejects.toBe(boom);
     expect(t.order).toEqual(['claim', 'lock', 'ROLLBACK', 'release']);
+
+    const cannotFree = setup('k');
+    cannotFree.run.mockRejectedValue(boom);
+    cannotFree.store.release.mockRejectedValue(new Error('db gone'));
+    await expect(cannotFree.call()).rejects.toBe(boom);
+    expect(cannotFree.error).toHaveBeenCalledTimes(1);
   });
 
-  it('⭐⭐ an UNKNOWN outcome does ⛔ not free the key', async () => {
-    const t = inTx('k');
+  it('⭐⭐ an UNKNOWN outcome does ⛔ not free the key: the change may stand', async () => {
+    const t = setup('k');
     t.run.mockRejectedValue(new CommitOutcomeUnknownError('x.unknown'));
     await expect(t.call()).rejects.toMatchObject({ statusCode: 503, code: 'x.unknown' });
     expect(t.store.release).not.toHaveBeenCalled();
+  });
+});
+
+// What Postgres may answer about a transaction (the real broken connections are in `../integration/settings/lost-commit-answer.spec.ts`).
+describe('commitScopeTx', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  async function outcome(statuses: (string | null)[]) {
+    const lost = new Error('Connection terminated unexpectedly');
+    const client = {
+      query: vi.fn(async (sql: string) => {
+        if (sql === 'COMMIT') throw lost;
+        return { rows: [{ xid: '731' }] };
+      }),
+      release: vi.fn(),
+    };
+    const ask = vi.fn(async () => ({ rows: [{ status: statuses.shift() }] }));
+    const result = commitScopeTx({ query: ask } as never, { client, tx: {}, pariwarId: 'p1', scopeSet: true } as unknown as ScopeTx).catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+    return { result: await result, asked: ask.mock.calls.length, lost };
+  }
+
+  it('⭐⭐ "in progress" is ⛔ not an end: it is asked again until the transaction has settled', async () => {
+    expect(await outcome(['in progress', 'in progress', 'committed'])).toMatchObject({ result: 'committed', asked: 3 });
+    const undone = await outcome(['in progress', 'aborted']);
+    expect(undone.result).toBe(undone.lost); // the original error
+  });
+
+  it('⭐⭐ still "in progress" after five tries, or no longer known: unknown, ⛔ never "undone"', async () => {
+    expect(await outcome(Array(9).fill('in progress'))).toMatchObject({ result: 'unknown', asked: 5 });
+    expect(await outcome(Array(9).fill(null))).toMatchObject({ result: 'unknown', asked: 5 });
   });
 });

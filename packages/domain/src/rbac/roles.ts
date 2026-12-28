@@ -196,10 +196,9 @@ const CLAIM_R9_VOTE = permissionKey('claim.r9_vote');
 const CLAIM_APPEAL_REVIEW = permissionKey('claim.appeal_review');
 const CLAIM_APPEAL_VOTE = permissionKey('claim.appeal_vote');
 const CLAIM_APPEAL_FINAL = permissionKey('claim.appeal_final');
-// Story 7.5 (FR-15) — the fixed-amount schedule keys (both pariwar-dimension; the cycle.freeze / claim.r9_vote
-// pariwar-wide precedent). `pool.fixed_amount_set` = the standard (90-day-notice) change; `…_emergency` =
-// the emergency override (ALSO step-up-gated at the route). Same Trustee-Lite posture — direct state_trustee
-// gating is RANK-ORDER BLOCKED (scope.ts §RANK-ORDER — no resolver can lift it).
+// Story 7.5 (FR-15) — the contribution-amount keys (both pariwar-dimension). `pool.fixed_amount_set` = enter, approve or withdraw a change;
+// `…_emergency` = enter or approve an emergency one (ALSO step-up-gated at the route). `trustee_panel` only (Story 7.21; `2026-12-27-673`
+// Q2 A); they ADMIT, the grant decides. Direct state_trustee gating is RANK-ORDER BLOCKED (scope.ts §RANK-ORDER — no resolver can lift it).
 const POOL_FIXED_AMOUNT_SET = permissionKey('pool.fixed_amount_set');
 const POOL_FIXED_AMOUNT_EMERGENCY = permissionKey('pool.fixed_amount_emergency');
 // Story 9.8 (FR-50) — the reconciliation review-queue READ + four action WRITEs gate (pariwar-dimension;
@@ -517,13 +516,9 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
       // credential (openAppealPanel's assertPanelAuthorized). No inert state_trustee grant is seeded.
       CLAIM_APPEAL_VOTE,
       CLAIM_APPEAL_FINAL,
-      // Story 7.5 (FR-15) — the fixed-amount schedule keys. Both PARIWAR-WIDE policy surfaces (checked at
-      // `dimension: 'pariwar'` = scopeTx.pariwarId), the exact cycle.freeze / claim.r9_vote ceiling rationale
-      // (a `pariwar`-ceiling-or-broader role). The emergency route is ADDITIONALLY step-up-gated (governance
-      // posture equivalent to R9 WITHOUT the R9 voting lifecycle). v1 actor = pariwar_admin-as-Trustee-Lite;
-      // direct state_trustee gating RANK-ORDER BLOCKED (scope.ts §RANK-ORDER — no resolver can lift it). No inert state_trustee grant is seeded.
-      POOL_FIXED_AMOUNT_SET,
-      POOL_FIXED_AMOUNT_EMERGENCY,
+      // ⛔ NOT `pool.fixed_amount_set` / `pool.fixed_amount_emergency` (Story 7.21): "A Pariwar Admin or Super Admin can do neither"
+      // (Trustee-ratified `2026-12-27-673` Q2 A, superseding `2026-08-16-123` cl.1 in part). `cycle.freeze`, above, still lets this role SEE
+      // the amount page (`2026-12-29-707` DL2 A).
       // Story 9.8 (FR-50) — the reconciliation review-queue key. A PARIWAR-WIDE adjudication surface
       // (checked at `dimension: 'pariwar'` = scopeTx.pariwarId), the exact cycle.freeze / claim.r9_vote
       // ceiling rationale (a `pariwar`-ceiling-or-broader role). Each action is ADDITIONALLY step-up-gated.
@@ -1017,36 +1012,14 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
     // requirement is enforced separately, server-side, inside the scope transaction, as a typed 409 —
     // a Panel member who imposed the act (or contributed a ground it rests on) holds this key and is
     // still refused THAT case.
-    // ⭐ Story 10.13 adds `pool.fixed_amount_set` + `pool.fixed_amount_emergency`, and this bundle is
-    // NOT their only holder — `pariwar_admin` retains both, above. Decision `2026-08-16-123` clause 1.
-    // The Trust Deed vests the power to fix the per-Pool amount in the BOARD — Clause 10(b) ("a fixed
-    // per-Pool amount determined by the Board") and Clause 20(c) ("open Pools, fix per-Pool amounts") —
-    // and Niyamavali §4.2 repeats it ("set by the Board for stated periods of not less than 12
-    // months"). Story 7.5 shipped both keys on `pariwar_admin` ALONE, and a `pariwar_admin` is not the
-    // Board: the same indistinguishability Story 10.18 existed to end, one epic later, at a different
-    // surface.
-    // ⚠ THIS GRANT IS NOT IMPLIED BY 10.18 AND WAS NOT AUTHOR-DEFAULTED. §8.7 constitutes the Panel as
-    // "the Board of Trustees acting in a MODERATION capacity"; amount-fixing is a DIFFERENT capacity,
-    // so it was ruled on its own facts.
-    // ⚠ CONCURRENT, NOT EXCLUSIVE — the §8.7 posture (Decision `2026-08-10-096` clause 3), and the
-    // FIRST grant to this bundle that is not exclusive to it. ⛔ Do NOT read the `member.restore_terminated`
-    // / `member.decide_moderation_appeal` "do not grant this key elsewhere" notes above as covering
-    // these two: for THOSE keys exclusivity IS the ratified mechanism, and for THESE it is expressly not.
-    // ⚠ `pool.fixed_amount_emergency` is ALSO the emergency attesting-panel MEMBERSHIP eligibility
-    // credential (Decision `2026-08-16-123` clause 2, Q2.1 option (a)) — the `claim.r9_vote` /
-    // `claim.appeal_vote` precedent (see the key declarations above). `assertFixedAmountPanelAuthorized`
-    // requires every attesting panel actor to hold it at this Pariwar. ⛔ Removing this key from a role
-    // therefore shrinks the ELIGIBLE-ATTESTOR DIRECTORY as well as the write gate — two consequences,
-    // one edit.
-    // ⛔ And do NOT grant either key to `state_trustee` or `district_admin`: by the rank ordering
-    // documented above, a `state`/`district`-ceiling grant can never satisfy the `pariwar`-dimension
-    // check, so the grant would be INERT ON ARRIVAL rather than merely unwise. ⚠ Note this bites twice
-    // here — an inert grant would also make the holder appear in no eligible-attestor directory, so the
-    // surface would offer a trustee the system can never accept.
-    // ⚠ Holding the key is NOT sufficient to attest any given override: it proves CAPABILITY, never
-    // ASSENT. Only the SUBMITTING actor is authenticated and step-up gated; nothing proves a listed
-    // attestor consented. FR-15's "multi-trustee approval" therefore remains PARTIALLY implemented
-    // (Decision `2026-08-16-123` clause 14) — do not read this grant as closing it.
+    // ⭐ `pool.fixed_amount_set` + `pool.fixed_amount_emergency` (Story 10.13; exclusive since Story 7.21). The Trust Deed vests the power
+    // to fix the per-Pool amount in the BOARD — Clause 10(b) ("a fixed per-Pool amount determined by the Board") and Clause 20(c) — and
+    // Niyamavali §4.2 repeats it. Decision `2026-08-16-123` clause 1 gave this role both keys beside `pariwar_admin`; Trustee-ratified
+    // `2026-12-27-673` Q2 A took them from `pariwar_admin`: TWO TRUSTEES decide every amount, one enters it, another approves it.
+    // ⚠ Holding a key only ADMITS a route. `super_admin` holds both by derivation and is refused by the domain and by migration 0264's
+    // triggers, which ask for a `trustee_panel` grant AT the Pariwar (`holdsPariwarRole`), and for two different accounts.
+    // ⛔ Do NOT grant either key to `state_trustee` or `district_admin`: by the rank ordering documented above, a `state`/`district`-ceiling
+    // grant can never satisfy the `pariwar`-dimension check, so the grant would be INERT ON ARRIVAL rather than merely unwise.
     permissions: [
       MEMBER_MODERATE,
       MEMBER_RESTORE_TERMINATED,

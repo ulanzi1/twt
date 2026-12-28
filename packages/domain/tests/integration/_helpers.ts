@@ -658,13 +658,37 @@ export async function seedMemberPosting(
  * `effective_until` (⛔ NULL) keeps it out of the one-open-row index, so no lock is needed. A waiting insert could become a deadlock:
  * the approval takes its own lock first (40P01, seen in Story 11b.24).
  * ⛔ Not for tests of the schedule itself: they seed their own rows.
+ * ⚠ Written as the table's OWNER, whatever role the caller is in: the app role may not write an amount without an approval (0264).
  */
 export async function seedContributionAmount(client: pg.PoolClient, pariwarId: string, fixedAmount = 500): Promise<void> {
-  await client.query(
-    `INSERT INTO pool_fixed_amount_schedule (pariwar_id, version, fixed_amount, effective_from, effective_until, change_type, created_by_actor)
-     VALUES ($1, 1000000 + floor(random() * 2000000000)::int, $2, '2020-01-01T00:00:00Z', '2999-01-01T00:00:00Z', 'standard', 'system:test-seed')`,
-    [pariwarId, fixedAmount],
+  await asTableOwner(client, () =>
+    client.query(
+      `INSERT INTO pool_fixed_amount_schedule (pariwar_id, version, fixed_amount, effective_from, effective_until, change_type, created_by_actor)
+       VALUES ($1, 1000000 + floor(random() * 2000000000)::int, $2, '2020-01-01T00:00:00Z', '2999-01-01T00:00:00Z', 'standard', 'system:test-seed')`,
+      [pariwarId, fixedAmount],
+    ),
   );
+}
+
+/**
+ * Run `fn` as the login role (the tables' owner), then go back to the role the caller was in. The Pariwar scope survives. For a FIXTURE the
+ * guards refuse to the app role (Story 7.21: an amount with no approval). ⛔ Never around the act a test is about.
+ * ⚠ When `fn` broke the transaction the role cannot be put back; its own error is the one thrown.
+ */
+export async function asTableOwner<T>(client: pg.PoolClient, fn: () => Promise<T>): Promise<T> {
+  const { rows } = await client.query<{ r: string; s: string }>('SELECT current_user AS r, session_user AS s');
+  const { r: role, s: login } = rows[0]!;
+  if (role === login) return fn();
+  await client.query('SET LOCAL ROLE NONE');
+  let out: T;
+  try {
+    out = await fn();
+  } catch (err) {
+    await client.query(`SET LOCAL ROLE ${role}`).catch(() => undefined);
+    throw err;
+  }
+  await client.query(`SET LOCAL ROLE ${role}`);
+  return out;
 }
 /** Shed Docker superuser (SET ROLE twt_app) + set the pariwar scope, in-tx. */
 export async function enterAppScope(

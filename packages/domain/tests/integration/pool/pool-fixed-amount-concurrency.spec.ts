@@ -35,6 +35,7 @@ type Write = (db: Db, pariwar: string, expectedVersion: number | null, amount: n
 const standard: Write = (db, pariwar, expectedVersion, amount) =>
   scheduleStandardChange(db, {
     pariwarId: toPariwarId(pariwar),
+    proposalId: null,
     expectedVersion,
     fixedAmount: amount,
     effectiveFrom: new Date(Date.now() + 120 * DAY_MS),
@@ -44,6 +45,7 @@ const standard: Write = (db, pariwar, expectedVersion, amount) =>
 const emergency: Write = (db, pariwar, expectedVersion, amount) =>
   applyEmergencyOverride(db, {
     pariwarId: toPariwarId(pariwar),
+    proposalId: null,
     expectedVersion,
     fixedAmount: amount,
     effectiveFrom: new Date(Date.now() + 1000),
@@ -58,7 +60,7 @@ const emergency: Write = (db, pariwar, expectedVersion, amount) =>
 
 /** Story 7.20 — the first amount: no date, in force at once. */
 const first: Write = (db, pariwar, expectedVersion, amount) =>
-  setFirstFixedAmount(db, { pariwarId: toPariwarId(pariwar), expectedVersion, fixedAmount: amount, actorId: 'trustee-a' });
+  setFirstFixedAmount(db, { pariwarId: toPariwarId(pariwar), proposalId: null, expectedVersion, fixedAmount: amount, actorId: 'trustee-a' });
 
 describe.skipIf(!hasDatabase)('contribution amount — two-connection write race (own-committing)', () => {
   let pool: pg.Pool;
@@ -91,7 +93,8 @@ describe.skipIf(!hasDatabase)('contribution amount — two-connection write race
   async function beginScoped(pariwar: string): Promise<pg.PoolClient> {
     const client = await pool.connect();
     await client.query('BEGIN');
-    await client.query('SET LOCAL ROLE twt_app');
+    // ⚠ As the owner, ⛔ twt_app: 0264 refuses the app role an amount with no approval. These legs are about the acts' lock and version check;
+    // the same races between two people entering and approving are in `fixed-amount-proposals-concurrency.spec.ts`.
     await setPariwarScope(client, toPariwarId(pariwar));
     return client;
   }

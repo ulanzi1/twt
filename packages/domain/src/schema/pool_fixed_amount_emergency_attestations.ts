@@ -2,10 +2,13 @@
 //
 // The immutable Emergency Adjustment Record. A first-class, APPEND-ONLY historical
 // attestation — one row per emergency `fixed_amount` change — capturing the
-// State-Trustee panel sign-off that justifies bypassing the 90-day notice (D3).
+// sign-off that justifies bypassing the 90-day notice (D3).
+//
+// ⭐ Since Story 7.21 (`2026-12-27-673`) its `panel` is EXACTLY the two trustees who acted: the one who entered the change, then the one who
+// approved it. ⚠ On a record written before, one person set the amount and listed the names; the others were never asked.
 //
 // ── Governance posture — equivalent to R9, WITHOUT the R9 voting lifecycle ────
-// The write is step-up-gated, records a trustee attestation, and is auditable — the
+// Both acts are step-up-gated, the record names both trustees, and it is auditable — the
 // governance posture is EQUIVALENT to R9. It is deliberately NOT the R9 voting
 // lifecycle (no OPEN → VOTE → FINALIZE session, no quorum, no per-vote encrypted
 // rationale): a fixed-amount emergency override needs a recorded, attestable sign-off,
@@ -70,8 +73,7 @@ export const poolFixedAmountEmergencyAttestations = pgTable(
     // The panel COMPOSITION — the roster of {actor_id, actor_display} (see the type).
     panel: jsonb('panel').notNull().$type<PoolFixedAmountPanelMember[]>(),
 
-    // The attesting actor + the resolved R5 display SNAPSHOT (server-side at attest
-    // time; the 6.11/6.13/6.14 admin-attribution posture — never email-derived).
+    // The trustee who ENTERED the change + the resolved R5 display SNAPSHOT (server-side when it was entered; the 6.11/6.13/6.14 admin-attribution posture — never email-derived).
     attestedByActor: text('attested_by_actor').notNull(),
     attestedDisplay: text('attested_display').notNull(),
 

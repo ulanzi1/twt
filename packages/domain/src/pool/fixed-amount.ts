@@ -7,16 +7,21 @@
 //     spawn saga reads it at the cycle-freeze committed_at, so each pool snapshots the amount in
 //     force at the moment the cycle froze — deterministic + replay-safe.
 //   · scheduleStandardChange — the 90-day-notice write (effective_from >= now()+90d, evaluated
-//     against DB-authoritative now() — D6; no attestation; change_type='standard').
+//     against DB-authoritative now() — D6; change_type='standard').
 //   · applyEmergencyOverride — the emergency write (NO notice floor; change_type='emergency') that
 //     ALSO writes an immutable Emergency Adjustment Record atomically (D3) — the schedule row and
 //     its attestation are written together or not at all.
+//   · setFirstFixedAmount — a Pariwar's first amount, in force at once (Story 7.20).
 //
-// ── Governance posture (D3) — equivalent to R9, WITHOUT the R9 voting lifecycle ──
-// The emergency path records a step-up-gated trustee attestation and is auditable — the governance
-// posture is EQUIVALENT to R9. It is deliberately NOT the R9 voting lifecycle (no session, no
-// quorum, no per-vote encrypted rationale): a recorded, attestable sign-off, not a vote. Do NOT
-// pull the R9 session/vote/quorum subsystem in here.
+// ── Two trustees decide every amount (Story 7.21; Trustee-ratified `2026-12-27-673` Q1 A, Q2 A) ──
+// ⛔ No request calls the three writes above directly. One trustee ENTERS a change, a DIFFERENT one approves it, and only
+// `approveFixedAmountProposal` (pool/fixed-amount-proposals.ts) calls the act of that kind, with the `proposalId`. Who may act is decided
+// THERE, and again by migration 0264's triggers; these acts keep only their own checks (amount, version, dates, record).
+//
+// ── Governance posture (D3) — WITHOUT the R9 voting lifecycle ──
+// It is deliberately NOT the R9 voting lifecycle (no session, no quorum, no per-vote encrypted
+// rationale): two recorded acts by two trustees, not a vote. Do NOT pull the R9 session/vote/quorum
+// subsystem in here.
 //
 // ── Transaction contract (the terms-and-conditions/write.ts precedent) ─────────
 // These accessors run their statements DIRECTLY on the passed `db` and do NOT open their own
@@ -35,7 +40,7 @@ import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, sql } fr
 
 import { clampLimit } from '../pagination.js';
 import type { Db } from '../db.js';
-import type { PariwarId } from '../ids/index.js';
+import type { FixedAmountProposalId, PariwarId } from '../ids/index.js';
 import { cycleFreezeCommits } from '../schema/cycle_freeze_commits.js';
 import { pariwarPassport } from '../schema/pariwar_passport.js';
 import {
@@ -81,34 +86,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const MAX_POOL_FIXED_AMOUNT_INR = 10_000_000;
 
-/** Minimum distinct-actor size of an emergency attesting panel (review hardening) — a lone actor is
- *  not a "panel"; it lets a single admin be their own sole attester, undercutting the R9-equivalent
- *  governance posture (D3).
+/** How many different people an Emergency Adjustment Record names. Since Story 7.21 they are exactly the two trustees who acted: the one who
+ *  entered the change and the one who approved it (`2026-12-27-673`). A record written before then may name more, who were never asked.
  *
- *  ── ✅ THE COMPOUND DEFERRAL IS CLOSED. Both halves. ─────────────────────────────────────────────
- *    · ✅ THE RBAC GEO-SCOPE RESOLVER HALF — delivered by Story 1.18 (ADR-0038). A grant held at a
- *      broader geographic node can authorize a narrower target wherever a tree is published.
- *    · ✅ THE TRUSTEE-DIRECTORY HALF — **CLOSED BY EDIT** at Story 10.13
- *      ([[feedback_closure_language_precision]]): not deferred again, not re-pointed. Decision
- *      `2026-08-16-123` clause 2 (Q2.1 option (a)) rules that an eligible emergency attestor IS
- *      "an actor holding `pool.fixed_amount_emergency` at this Pariwar", and
- *      `assertFixedAmountPanelAuthorized` (pool/fixed-amount-panel.ts) enforces it server-side inside
- *      the scope transaction with a typed, audited refusal. ⛔ NO trustee_directory table was built,
- *      and none is needed: the key IS the credential, the `claim.r9_vote` / `claim.appeal_vote`
- *      precedent made a third instance.
- *
- *  ── ⛔ THIS CONSTANT IS A FLOOR AND IT IS **NOT** THE DEED QUORUM ────────────────────────────────
- *  Decision `2026-08-16-123` clauses 4-5 (Q3, ruled expressly). Trust Deed **Clause 19(b)** sets Board
+ *  ── ⛔ THIS CONSTANT IS **NOT** THE DEED QUORUM ────────────────────────────────
+ *  Decision `2026-08-16-123` clauses 4-5 (Q3, ruled expressly; unchanged by `-673`). Trust Deed **Clause 19(b)** sets Board
  *  quorum at *"one-half of the Trustees then in office, or two, whichever is HIGHER"*. This value is
  *  that formula's LOWER bound — it is the `two`, never the `one-half`.
  *  The Panel ruled the emergency path does NOT additionally check the Deed quorum, and recorded WHY:
  *  the system holds no roster of "the Trustees then in office" distinct from grant-holders, so
- *  "one-half" is UNCOMPUTABLE without inventing the very trustee directory the epic forbids.
+ *  "one-half" is UNCOMPUTABLE.
  *  ⛔ Approximating it as ⌈half of current key-holders⌉ was put to the Panel and EXPRESSLY REJECTED:
  *  it would make a governance quorum a function of GRANT ISSUANCE, so revoking a grant would LOWER the
- *  quorum, and it would redefine "Trustees then in office" as "current key holders", which the Deed
- *  does not say. ⛔ Do not re-raise Clause 19(b) here as an unnoticed gap; it was noticed and ruled.
- *  ⛔ Story 1.18 changed no value here, and neither did Story 10.13. */
+ *  quorum. ⛔ Do not re-raise Clause 19(b) here as an unnoticed gap; it was noticed and ruled. */
 export const POOL_FIXED_AMOUNT_MIN_PANEL_SIZE = 2;
 
 /** The minimal window fields the pure selector reasons over (a schedule row provides them all). */
@@ -152,7 +142,12 @@ export function selectEffectiveFixedAmountRow<T extends FixedAmountWindow>(
  *  MUST be the DB-authoritative instant (§1.11/D6 — the write path sources it from `SELECT now()`),
  *  never a JS clock, so a hostile trustee cannot shrink the cooling-off window via an app-server clock. */
 export function meetsNoticeFloor(effectiveFrom: Date, dbNow: Date): boolean {
-  return effectiveFrom.getTime() >= dbNow.getTime() + FIXED_AMOUNT_NOTICE_DAYS * DAY_MS;
+  return effectiveFrom.getTime() >= earliestStandardStart(dbNow).getTime();
+}
+
+/** PURE — the earliest start of a standard change decided at `at`: 90 days later (Story 7.21: counted from the APPROVAL, `-673` item 3). */
+export function earliestStandardStart(at: Date): Date {
+  return new Date(at.getTime() + FIXED_AMOUNT_NOTICE_DAYS * DAY_MS);
 }
 
 /** PURE emergency-backdating check (DB-free, unit-testable): an emergency `effectiveFrom` may not
@@ -392,35 +387,15 @@ async function latestScheduleVersion(db: Db, pariwarId: PariwarId): Promise<numb
 }
 
 /**
- * Close whichever row(s) would otherwise OVERLAP the new open-ended head starting at
- * `newEffectiveFrom`. At-most-one open head (partial-unique index) going in, and at-most-one row is
- * ever effective at a single instant coming in (the schedule's non-overlapping-windows invariant), so
- * this touches 0, 1, or 2 rows; a genesis write touches 0. MUST run BEFORE inserting the new open head
- * so the partial-unique constraint is never transiently violated.
+ * Make room for the new open-ended amount starting at `newEffectiveFrom`. MUST run BEFORE the insert, so that the one-open-row index is
+ * never transiently violated. Two steps:
  *
- * Two DISTINCT rows can need closing, and they are the SAME row only in the ordinary case:
- *
- * 1. **The row actually EFFECTIVE AT `newEffectiveFrom`** (found the same way
- *    {@link resolveEffectiveFixedAmountRow} would, as-of `newEffectiveFrom`) — clamped to
- *    `effective_until = newEffectiveFrom`. This is the row the new head actually abuts. In the
- *    ordinary case (no pending future change) this IS the current open head, and clamping it to
- *    `newEffectiveFrom` is safe because both write paths guarantee `newEffectiveFrom >=` this row's
- *    own `effective_from` (the 90-day notice floor / the emergency backdating bound) — never inverted.
- * 2. **The literal CURRENT OPEN HEAD** (`effective_until IS NULL`), if it is a DIFFERENT row — only
- *    possible when a standard change is already scheduled ahead (the open head is FUTURE-dated) and
- *    this write reaches behind it. Closed at its OWN `effective_from` — a zero-width,
- *    permanently-unreachable window (`effective_from === effective_until` can never satisfy
- *    `from <= asOf < until`) — moot but well-formed, never inverted (review hardening, carried
- *    forward). This is `max(newEffectiveFrom, openHead.effectiveFrom)`'s original purpose, restated
- *    as a distinct case rather than folded into (1)'s clamp.
- *
- * Before this split (Story 7.11 review D3), only (2) was closed: a backdated emergency reaching
- * BEHIND a pending future change left row (1)'s `effective_until` pointing at the now-mooted future
- * head — an overlapping, stale window on the audit trail (`listFixedAmountSchedule`) even though
- * point-in-time resolution self-healed via the `effective_from DESC` tie-break. Doing both restores
- * the non-overlapping-windows invariant {@link resolveEffectiveFixedAmountRow}'s own doc comment
- * already claims. Applies equally to `scheduleStandardChange` (a second standard change can also be
- * scheduled to land before an already-scheduled further-out one) — this is the shared mechanic.
+ * 1. **The row in force AT `newEffectiveFrom`** (found as {@link resolveEffectiveFixedAmountRow} would) ends there. This is the row the
+ *    new one abuts. Never inverted: every act guarantees `newEffectiveFrom >=` that row's own `effective_from`, or finds nothing.
+ * 2. **EVERY row that starts later** is closed at its OWN `effective_from` — a zero-width window, never in force, kept as history
+ *    (`2026-12-29-707` DL6 A: a newly approved amount cancels every one planned to start after it). ⚠ All of them, ⛔ not only the open
+ *    one: with two planned ahead, the earlier one kept its window and came back by itself on its old date (until Story 7.21).
+ *    {@link listAmountsPlannedFrom} is the matching read, shown before the approval.
  */
 async function closeOpenHead(db: Db, pariwarId: PariwarId, newEffectiveFrom: Date): Promise<void> {
   // (1) the row effective AT newEffectiveFrom — same predicate as resolveEffectiveFixedAmountRow.
@@ -455,37 +430,30 @@ async function closeOpenHead(db: Db, pariwarId: PariwarId, newEffectiveFrom: Dat
       );
   }
 
-  // (2) the literal current open head, only if it's a DIFFERENT row from (1).
-  const openRows = await db
-    .select({
-      version: poolFixedAmountSchedule.version,
-      effectiveFrom: poolFixedAmountSchedule.effectiveFrom,
-    })
+  // (2) every row that starts later. ⚠ The end is the COLUMN, ⛔ a JS date: Postgres keeps microseconds, and a rounded end lies before the start.
+  await db
+    .update(poolFixedAmountSchedule)
+    .set({ effectiveUntil: sql`${poolFixedAmountSchedule.effectiveFrom}` })
+    .where(and(eq(poolFixedAmountSchedule.pariwarId, pariwarId), gt(poolFixedAmountSchedule.effectiveFrom, newEffectiveFrom), hasRealWindow()));
+}
+
+/** A row that is, was or will be in force: ⛔ not one cancelled before it started (a zero-width window). */
+const hasRealWindow = () =>
+  or(isNull(poolFixedAmountSchedule.effectiveUntil), gt(poolFixedAmountSchedule.effectiveUntil, poolFixedAmountSchedule.effectiveFrom));
+
+/** The amounts an approval that starts at `from` would cancel, earliest first: every one planned to start then or later. */
+export async function listAmountsPlannedFrom(db: Db, pariwarId: PariwarId, from: Date): Promise<PoolFixedAmountScheduleRow[]> {
+  return db
+    .select()
     .from(poolFixedAmountSchedule)
-    .where(
-      and(
-        eq(poolFixedAmountSchedule.pariwarId, pariwarId),
-        isNull(poolFixedAmountSchedule.effectiveUntil),
-      ),
-    )
-    .limit(1);
-  const openRow = openRows[0] ?? null;
-  if (openRow && openRow.version !== inForceRow?.version) {
-    await db
-      .update(poolFixedAmountSchedule)
-      .set({ effectiveUntil: openRow.effectiveFrom })
-      .where(
-        and(
-          eq(poolFixedAmountSchedule.pariwarId, pariwarId),
-          eq(poolFixedAmountSchedule.version, openRow.version),
-        ),
-      );
-  }
+    .where(and(eq(poolFixedAmountSchedule.pariwarId, pariwarId), gte(poolFixedAmountSchedule.effectiveFrom, from), hasRealWindow()))
+    .orderBy(asc(poolFixedAmountSchedule.effectiveFrom), asc(poolFixedAmountSchedule.version))
+    .limit(200);
 }
 
 /** Validate a `fixed_amount`: a strictly-positive integer within the guard-rail ceiling
  *  ({@link MAX_POOL_FIXED_AMOUNT_INR}). Applies to every write path (standard, emergency, first). */
-function assertPositiveAmount(fixedAmount: number): void {
+export function assertPositiveAmount(fixedAmount: number): void {
   if (!Number.isInteger(fixedAmount) || fixedAmount <= 0 || fixedAmount > MAX_POOL_FIXED_AMOUNT_INR) {
     throw new PoolFixedAmountInvalidError(fixedAmount);
   }
@@ -495,6 +463,9 @@ function assertPositiveAmount(fixedAmount: number): void {
 
 export interface ScheduleStandardChangeInput {
   readonly pariwarId: PariwarId;
+  /** The approval this amount rests on (Story 7.21). REQUIRED, ⛔ never defaulted. `null` only for a write as the table's OWNER (a
+   *  repair, a fixture): the app role is refused without one (0264). */
+  readonly proposalId: FixedAmountProposalId | null;
   /**
    * The NEWEST version in the schedule the caller was shown, or `null` for *"I believe there is no schedule yet"* (Story 11b.24;
    * `2026-12-26-668`). REQUIRED: an omission is a compile error, ⛔ never an unguarded write. ⚠ The newest version, ⛔ not the one
@@ -505,7 +476,7 @@ export interface ScheduleStandardChangeInput {
   readonly fixedAmount: number;
   /** When the change comes into force — MUST be >= DB now() + 90 days (the 90-day notice). */
   readonly effectiveFrom: Date;
-  /** The trustee/actor writing the change (snapshotted in created_by_actor). */
+  /** The trustee who ENTERED the change (snapshotted in created_by_actor), ⛔ not the one who approved it: 0264 checks this. */
   readonly actorId: string;
   /** ⚠ The route passes ⛔ NOTHING here and the column stays NULL: its audit line is written AFTER the commit
    *  (`schema/pool_fixed_amount_schedule.ts` records it). ⛔ Never pass a made-up id: NULL claims nothing. */
@@ -540,6 +511,7 @@ export async function scheduleStandardChange(
 
   return insertNewHead(db, {
     pariwarId: input.pariwarId,
+    proposalId: input.proposalId,
     expectedVersion: input.expectedVersion,
     actualVersion,
     fixedAmount: input.fixedAmount,
@@ -554,6 +526,9 @@ export async function scheduleStandardChange(
 
 export interface ApplyEmergencyOverrideInput {
   readonly pariwarId: PariwarId;
+  /** The approval this amount rests on (Story 7.21). REQUIRED, ⛔ never defaulted. `null` only for a write as the table's OWNER (a
+   *  repair, a fixture): the app role is refused without one (0264). */
+  readonly proposalId: FixedAmountProposalId | null;
   /**
    * The NEWEST version in the schedule the caller was shown, or `null` for *"I believe there is no schedule yet"* (Story 11b.24;
    * `2026-12-26-668`). REQUIRED: an omission is a compile error, ⛔ never an unguarded write. ⚠ The newest version, ⛔ not the one
@@ -570,13 +545,10 @@ export interface ApplyEmergencyOverrideInput {
   readonly effectiveFrom: Date;
   /** Policy/operational justification ONLY — never member-specific (D3). Non-empty. */
   readonly documentedReason: string;
-  /** The attesting trustee panel COMPOSITION — non-empty roster of {actor_id, actor_display}.
-   *  ⚠ Story 10.13: every member's ELIGIBILITY is asserted by the CALLER before this point
-   *  (`assertFixedAmountPanelAuthorized`), because the check needs the scope tx's raw client and this
-   *  accessor takes a Drizzle `Db`. The guards below stay ARITHMETIC by design — eligibility is an
-   *  additional predicate at the caller, never a replacement for these. */
+  /** The two trustees who acted, in the order entered, approved (`2026-12-27-673` item 3). The guards below stay arithmetic: that both
+   *  are trustees of the Pariwar is checked at the approval, and by 0264. */
   readonly panel: readonly PoolFixedAmountPanelMember[];
-  /** The attesting actor + resolved R5 display snapshot (fail-closed on a missing display upstream). */
+  /** The trustee who ENTERED the change + the R5 display snapshot taken then. */
   readonly attestedByActor: string;
   readonly attestedDisplay: string;
   /** ⚠ The route passes ⛔ NOTHING here and the column stays NULL: its audit line is written AFTER the commit
@@ -665,6 +637,7 @@ export async function applyEmergencyOverride(
   // (a) the emergency schedule entry — no NOTICE floor (AC4: effective_from may be <= now()).
   const schedule = await insertNewHead(db, {
     pariwarId: input.pariwarId,
+    proposalId: input.proposalId,
     expectedVersion: input.expectedVersion,
     actualVersion,
     fixedAmount: input.fixedAmount,
@@ -713,7 +686,7 @@ export async function applyEmergencyOverride(
  * ⚠ The lock and the check are ⛔ NOT alternatives. The lock alone turns a collision into a queue: both writers succeed and the
  * second replaces a change its author never saw. The check alone races.
  */
-async function lockAndAssertExpectedVersion(
+export async function lockAndAssertExpectedVersion(
   db: Db,
   pariwarId: PariwarId,
   expectedVersion: number | null,
@@ -729,6 +702,7 @@ async function lockAndAssertExpectedVersion(
 
 interface InsertNewHeadInput {
   readonly pariwarId: PariwarId;
+  readonly proposalId: FixedAmountProposalId | null;
   /** Both only for the conflict a 23505 becomes: after one, the transaction is aborted and nothing can be read again. */
   readonly expectedVersion: number | null;
   readonly actualVersion: number | null;
@@ -770,6 +744,7 @@ async function insertNewHead(
         changeType: input.changeType,
         createdByActor: input.actorId,
         auditId: input.auditId,
+        proposalId: input.proposalId,
       })
       .returning();
   } catch (err) {
@@ -791,11 +766,14 @@ async function insertNewHead(
 
 export interface SetFirstFixedAmountInput {
   readonly pariwarId: PariwarId;
+  /** The approval this amount rests on (Story 7.21). REQUIRED, ⛔ never defaulted. `null` only for a write as the table's OWNER (a
+   *  repair, a fixture): the app role is refused without one (0264). */
+  readonly proposalId: FixedAmountProposalId | null;
   /** As on the other two acts: the NEWEST version the caller was shown, `null` for *"there is no schedule yet"*. REQUIRED. */
   readonly expectedVersion: number | null;
   /** The amount (whole INR, strictly positive). */
   readonly fixedAmount: number;
-  /** The person setting it (snapshotted in created_by_actor). */
+  /** The trustee who ENTERED it (snapshotted in created_by_actor), ⛔ not the one who approved it: 0264 checks this. */
   readonly actorId: string;
   /** ⚠ The route passes ⛔ NOTHING here, as on the other two acts. */
   readonly auditId?: string | null;
@@ -809,8 +787,7 @@ export interface SetFirstFixedAmountInput {
  * ⛔ Its own act, ⛔ never a branch of `scheduleStandardChange` that skips the 90 days: the two have opposite rules about notice.
  *
  * The condition is "nothing IN FORCE", ⛔ not "no rows": an amount scheduled ahead on an empty Pariwar would otherwise lock it out until
- * that date. ⚠ EVERY row that starts later is closed at its own start, not only the open one (`closeOpenHead` closes only that): with
- * two scheduled ahead, the earlier one kept its window and later took over from the first amount.
+ * that date. Every amount scheduled ahead is cancelled, as on the other two acts (`closeOpenHead`).
  *
  * @throws PoolFixedAmountInvalidError on a non-positive / non-integer / over-ceiling amount.
  * @throws PoolFixedAmountVersionConflictError when `expectedVersion` is not the newest version, or an amount is already in force.
@@ -827,22 +804,9 @@ export async function setFirstFixedAmount(
     throw new PoolFixedAmountVersionConflictError(input.pariwarId, input.expectedVersion, actualVersion);
   }
 
-  await db
-    .update(poolFixedAmountSchedule)
-    .set({ effectiveUntil: sql`${poolFixedAmountSchedule.effectiveFrom}` })
-    .where(
-      and(
-        eq(poolFixedAmountSchedule.pariwarId, input.pariwarId),
-        gt(poolFixedAmountSchedule.effectiveFrom, at),
-        or(
-          isNull(poolFixedAmountSchedule.effectiveUntil),
-          ne(poolFixedAmountSchedule.effectiveUntil, poolFixedAmountSchedule.effectiveFrom),
-        ),
-      ),
-    );
-
   return insertNewHead(db, {
     pariwarId: input.pariwarId,
+    proposalId: input.proposalId,
     expectedVersion: input.expectedVersion,
     actualVersion,
     fixedAmount: input.fixedAmount,
@@ -857,7 +821,7 @@ export async function setFirstFixedAmount(
  * The database's clock NOW (`clock_timestamp()`), ⛔ the transaction's start (`now()`), which predates a wait for the lock.
  * ⚠ A small local read on purpose: `readClockNow` lives in `disaster-window/`, and importing it here fails the `disaster-mode-invariant` gate.
  */
-async function readClockAfterLock(db: Db): Promise<Date> {
+export async function readClockAfterLock(db: Db): Promise<Date> {
   const res = await db.execute<{ now: unknown }>(sql`SELECT clock_timestamp() AS now`);
   const row = res.rows[0] as { now: unknown } | undefined;
   if (!row) throw new Error('[fixed-amount] SELECT clock_timestamp() returned no row — check session');

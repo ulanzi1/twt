@@ -410,6 +410,8 @@ export * from './pool_names.js';
 // (the R9-equivalent-posture trustee attestation, its own never-updated table).
 export * from './pool_fixed_amount_schedule.js';
 export * from './pool_fixed_amount_emergency_attestations.js';
+// Story 7.21 (0264, `2026-12-27-673`) — the changes trustees ENTERED: one row each, waiting until a DIFFERENT trustee approves it.
+export * from './pool_fixed_amount_proposals.js';
 // Story 8.9 — the per-Pariwar, trustee-curated holiday-window registry (the DATA half of
 // UX-DR77). Effective-dated by YEAR (a SET of windows per curation year, unlike the 0075
 // instant-window schedule); IST calendar-date bounds, both INCLUSIVE. Read by the pure

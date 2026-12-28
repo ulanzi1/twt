@@ -24,7 +24,6 @@ import {
   poolId as toPoolId,
 } from '../../../src/ids/index.js';
 import {
-  applyEmergencyOverride,
   assignMembersToPools,
   classifyContributionDestination,
   getEffectiveFixedAmount,
@@ -39,6 +38,7 @@ import {
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { PARIWAR_A, PARIWAR_B, enterAppScope, seedClaim, seedPool } from '../_helpers.js';
+import { amountActs } from './_amount-acts.js';
 
 const FIXED_AMOUNT = 500;
 
@@ -197,7 +197,7 @@ describe.skipIf(!hasDatabase)('pool-bound payment binding resolution (PARIWAR_A 
     await enterAppScope(client, PARIWAR_A);
 
     // AFTER spawn, an emergency override changes the LIVE effective fixed_amount to 900 (effective now).
-    await applyEmergencyOverride(tx, {
+    await amountActs(() => client).applyEmergencyOverride(tx, {
       pariwarId: PARIWAR_A,
       expectedVersion: null,
       fixedAmount: 900,

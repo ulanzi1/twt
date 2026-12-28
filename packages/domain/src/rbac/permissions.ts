@@ -1087,7 +1087,12 @@ export function permissionKey(value: string): PermissionKey {
 // `field_worker` role ONLY (+ derived super_admin, harmless: an admin cannot present a worker token). It reads back nothing stored but a name and which
 // sections are filled. REUSE CHECK — ⛔ `field_worker.self_plan` (their own visits: nobody else's details), ⛔ `field_worker.self_read_members` (a read, of
 // people who are members). 81 / 119 READ LIVE at `3dc7b5ffe`. `defaultRoleBundles` stays 13 — ⛔ no new role.
-export const PERMISSION_CATALOG_VERSION = 82 as const;
+//
+// ⭐ Story 7.21 (two trustees decide the contribution amount — Trustee-ratified `2026-12-27-673` Q1 A, Q2 A; AUTHOR-COMMIT `2026-12-29-707`) — 82 → 83, ZERO keys
+// (120 stays): `pariwar_admin` LOSES `pool.fixed_amount_set` and `pool.fixed_amount_emergency`; `trustee_panel` keeps both (+ derived `super_admin`, whom the domain
+// and migration 0264 refuse by GRANT). Supersedes `2026-08-16-123` cl.1 in part: the two keys are no longer held concurrently. A role that loses a key is a
+// capability-model change, so the version moves. 82 / 120 READ LIVE at `d13a64aab`. `defaultRoleBundles` stays 13.
+export const PERMISSION_CATALOG_VERSION = 83 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1453,15 +1458,12 @@ export const SEED_PERMISSION_KEYS = [
   // global-scope escalation is a future extension). Granted to `pariwar_admin` (+ super_admin). The route is
   // step-up-gated (`appeal_stage3_decide`). Direct state_trustee gating RANK-ORDER BLOCKED (§RANK-ORDER).
   'claim.appeal_final',
-  // Story 7.5 (FR-15) — the STANDARD (90-day-notice) fixed-amount change WRITE key. Gates
-  // GET/POST …/admin/pool-fixed-amount + POST …/admin/pool-fixed-amount/schedule. Checked at
-  // `dimension: 'pariwar'` (value = scopeTx.pariwarId — the cycle.freeze / claim.r9_vote pariwar-wide-key
-  // precedent; the fixed amount is a Pariwar-wide policy). Granted to `pariwar_admin` (+ super_admin).
+  // Story 7.5 (FR-15; Story 7.21) — enter a first or a normal change of the contribution amount, approve one, withdraw any
+  // (`POST …/admin/pool-fixed-amount/proposals/…`), and read the page (as does `cycle.freeze`). Checked at `dimension: 'pariwar'`. Held by
+  // `trustee_panel` ONLY (+ derived super_admin). ⚠ It only ADMITS: the domain asks for a `trustee_panel` grant AT the Pariwar.
   'pool.fixed_amount_set',
-  // Story 7.5 (FR-15) — the EMERGENCY adjustment override WRITE key. Gates
-  // POST …/admin/pool-fixed-amount/emergency (ADDITIONALLY step-up-gated at the route — governance posture
-  // equivalent to R9 WITHOUT the R9 voting lifecycle). Also `dimension: 'pariwar'`. Granted to `pariwar_admin`
-  // (+ super_admin). Direct state_trustee gating RANK-ORDER BLOCKED (scope.ts §RANK-ORDER; see the bump note).
+  // Story 7.5 (FR-15; Story 7.21) — enter or approve an EMERGENCY change (each step-up-gated at the route). The same dimension, holders and
+  // limit as the key above.
   'pool.fixed_amount_emergency',
   // Story 9.8 (FR-50) — the reconciliation review-queue READ + four action WRITEs (confirm/reject/
   // facilitate-recovery/review-and-reverse) gate. Gates GET/POST …/admin/reconciliation-review/* (the queue,

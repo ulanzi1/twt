@@ -308,7 +308,9 @@ describe('PERMISSION_CATALOG', () => {
     // 120 -> 119 keys. pariwar.manage_drive_target_visibility stays. 80 / 120 READ LIVE at f2c87d4a7.
     // 82 at Story 13.9 +1 (field_worker.self_register — the `field_worker` role ONLY, `self` dimension; `2026-12-29-709` Q3 A; 119 -> 120 keys.
     // Reuse-check: not self_plan (their own visits), not self_read_members (a read of members). 81 / 119 READ LIVE at 3dc7b5ffe).
-    expect(PERMISSION_CATALOG_VERSION).toBe(82);
+    // 83 at Story 7.21 +0 — pariwar_admin LOSES pool.fixed_amount_set and pool.fixed_amount_emergency (`2026-12-27-673` Q2 A); trustee_panel keeps
+    // both. No key is added or removed: 120 stays. 82 / 120 READ LIVE at d13a64aab.
+    expect(PERMISSION_CATALOG_VERSION).toBe(83);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
     expect(PERMISSION_CATALOG.keys).toHaveLength(120);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(

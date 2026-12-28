@@ -283,13 +283,13 @@ export class PoolFixedAmountEmergencyBackdatedBeforeHeadError extends PoolFixedA
 
 export const POOL_FIXED_AMOUNT_REASON_REQUIRED_CODE = 'pool.fixed_amount_reason_required';
 
-/** An emergency override with no (or blank) `documented_reason` — the reason is MANDATORY (AC3b). */
+/** A change with no (or a blank, or an over-long) reason. MANDATORY for every kind since Story 7.21: the other trustee reads it. */
 export class PoolFixedAmountReasonRequiredError extends PoolFixedAmountError {
   public readonly name = 'PoolFixedAmountReasonRequiredError';
   public readonly code = POOL_FIXED_AMOUNT_REASON_REQUIRED_CODE;
   public constructor() {
     super(
-      `emergency fixed_amount override requires a non-empty documented_reason ` +
+      `a fixed_amount change requires a reason of 1 to 1000 characters ` +
         `(policy/operational justification — never member-specific)`,
     );
   }
@@ -328,38 +328,6 @@ export class PoolFixedAmountPanelTooSmallError extends PoolFixedAmountError {
     super(
       `emergency fixed_amount override requires an attesting panel of at least ${minimum} distinct ` +
         `trustees; got ${received}`,
-    );
-  }
-}
-
-export const POOL_FIXED_AMOUNT_PANEL_MEMBER_UNAUTHORIZED_CODE =
-  'pool.fixed_amount_panel_member_unauthorized';
-
-/**
- * ⭐ Story 10.13 (AC3) — a submitted attesting-panel member who does NOT hold
- * `pool.fixed_amount_emergency` at this Pariwar. Decision `2026-08-16-123` clause 2 (Q2.1 option (a),
- * key-as-credential). Thrown by `assertFixedAmountPanelAuthorized`, fail-closed on the FIRST
- * ineligible member.
- *
- * ⚠ SEPARATE from the three arithmetic guards it sits beside: {@link PoolFixedAmountAttestationRequiredError}
- * (empty roster), {@link PoolFixedAmountPanelTooSmallError} (below the floor) and
- * {@link PoolFixedAmountPanelDuplicateActorError} (same actor twice) all count attestors; this one is
- * the only guard that asks WHO they are. Eligibility is an ADDITIONAL predicate, never a replacement —
- * the arithmetic guards stay exactly where they are.
- *
- * ⚠ A cross-tenant holder — an actor holding the key in a DIFFERENT Pariwar — lands here too, because
- * `role_grants` is RLS-scoped and their grants are invisible to the scoped query, folding to "no
- * grants". That is the case the pre-10.13 code let through, and it is the case the test suite pins.
- *
- * ⚠ `actorId` is a system identifier, not member PII, and is safe in the rejection audit line.
- */
-export class PoolFixedAmountPanelMemberUnauthorizedError extends PoolFixedAmountError {
-  public readonly name = 'PoolFixedAmountPanelMemberUnauthorizedError';
-  public readonly code = POOL_FIXED_AMOUNT_PANEL_MEMBER_UNAUTHORIZED_CODE;
-  public constructor(public readonly actorId: string) {
-    super(
-      `attesting panel member ${actorId} does not hold pool.fixed_amount_emergency in this Pariwar — ` +
-        `an emergency adjustment record may only name actors eligible to attest it`,
     );
   }
 }
@@ -412,7 +380,113 @@ export class PoolFixedAmountVersionConflictError extends PoolFixedAmountError {
   }
 }
 
-/** True iff `err` is a Postgres unique-violation (23505) on the fixed-amount schedule/attestation tables. */
+// ── The approval by a second trustee — Story 7.21 (`2026-12-27-673`) ──
+// Every one is an EXPECTED refusal. Several share a status, so the CODE says which.
+
+export const POOL_FIXED_AMOUNT_NOT_TRUSTEE_CODE = 'pool.fixed_amount_not_trustee';
+
+/** The person acting holds no `trustee_panel` grant at this Pariwar. ⚠ A Super Admin and a Pariwar Admin hold keys, ⛔ not this grant. */
+export class PoolFixedAmountNotTrusteeError extends PoolFixedAmountError {
+  public readonly name = 'PoolFixedAmountNotTrusteeError';
+  public readonly code = POOL_FIXED_AMOUNT_NOT_TRUSTEE_CODE;
+  public constructor(public readonly actorId: string) {
+    super(`actor ${actorId} holds no trustee_panel grant at this Pariwar and cannot enter, approve or withdraw a contribution amount`);
+  }
+}
+
+export const POOL_FIXED_AMOUNT_ALREADY_WAITING_CODE = 'pool.fixed_amount_already_waiting';
+
+/** One change per Pariwar waits at a time (`2026-12-29-707` DL5 A). */
+export class PoolFixedAmountAlreadyWaitingError extends PoolFixedAmountError {
+  public readonly name = 'PoolFixedAmountAlreadyWaitingError';
+  public readonly code = POOL_FIXED_AMOUNT_ALREADY_WAITING_CODE;
+  public constructor(public readonly pariwarId: string) {
+    super(`another fixed_amount change of pariwar ${pariwarId} is already waiting for approval`);
+  }
+}
+
+/** Base for a refusal about ONE entered change. */
+abstract class PoolFixedAmountProposalError extends PoolFixedAmountError {
+  public constructor(
+    public readonly proposalId: string,
+    why: string,
+  ) {
+    super(`fixed_amount proposal ${proposalId} ${why}`);
+  }
+}
+
+export const POOL_FIXED_AMOUNT_PROPOSAL_NOT_FOUND_CODE = 'pool.fixed_amount_proposal_not_found';
+export class PoolFixedAmountProposalNotFoundError extends PoolFixedAmountProposalError {
+  public readonly name = 'PoolFixedAmountProposalNotFoundError';
+  public readonly code = POOL_FIXED_AMOUNT_PROPOSAL_NOT_FOUND_CODE;
+  public constructor(proposalId: string) {
+    super(proposalId, 'does not exist at this Pariwar');
+  }
+}
+
+export const POOL_FIXED_AMOUNT_PROPOSAL_SETTLED_CODE = 'pool.fixed_amount_proposal_settled';
+/** It was approved, withdrawn, or closed by the next change entered. */
+export class PoolFixedAmountProposalSettledError extends PoolFixedAmountProposalError {
+  public readonly name = 'PoolFixedAmountProposalSettledError';
+  public readonly code = POOL_FIXED_AMOUNT_PROPOSAL_SETTLED_CODE;
+  public constructor(proposalId: string) {
+    super(proposalId, 'is no longer waiting');
+  }
+}
+
+export const POOL_FIXED_AMOUNT_SAME_PERSON_CODE = 'pool.fixed_amount_same_person';
+export class PoolFixedAmountSamePersonError extends PoolFixedAmountProposalError {
+  public readonly name = 'PoolFixedAmountSamePersonError';
+  public readonly code = POOL_FIXED_AMOUNT_SAME_PERSON_CODE;
+  public constructor(proposalId: string) {
+    super(proposalId, 'must be approved by a different trustee from the one who entered it');
+  }
+}
+
+export const POOL_FIXED_AMOUNT_PROPOSAL_EXPIRED_CODE = 'pool.fixed_amount_proposal_expired';
+/** 168 hours have passed since it was entered (`2026-12-27-673` item 3). */
+export class PoolFixedAmountProposalExpiredError extends PoolFixedAmountProposalError {
+  public readonly name = 'PoolFixedAmountProposalExpiredError';
+  public readonly code = POOL_FIXED_AMOUNT_PROPOSAL_EXPIRED_CODE;
+  public constructor(proposalId: string) {
+    super(proposalId, 'was not approved within 7 days');
+  }
+}
+
+export const POOL_FIXED_AMOUNT_FIRST_TRUSTEE_LEFT_CODE = 'pool.fixed_amount_first_trustee_left';
+/** The person who entered it is no longer a trustee of this Pariwar. It can still be withdrawn. */
+export class PoolFixedAmountFirstTrusteeLeftError extends PoolFixedAmountProposalError {
+  public readonly name = 'PoolFixedAmountFirstTrusteeLeftError';
+  public readonly code = POOL_FIXED_AMOUNT_FIRST_TRUSTEE_LEFT_CODE;
+  public constructor(proposalId: string) {
+    super(proposalId, 'was entered by a person who is no longer a trustee of this Pariwar');
+  }
+}
+
+export const POOL_FIXED_AMOUNT_PROPOSAL_OVERTAKEN_CODE = 'pool.fixed_amount_proposal_overtaken';
+/** The amount in force is not the one it was entered against. */
+export class PoolFixedAmountProposalOvertakenError extends PoolFixedAmountProposalError {
+  public readonly name = 'PoolFixedAmountProposalOvertakenError';
+  public readonly code = POOL_FIXED_AMOUNT_PROPOSAL_OVERTAKEN_CODE;
+  public constructor(proposalId: string) {
+    super(proposalId, 'was entered against another contribution amount than the one in force now');
+  }
+}
+
+export const POOL_FIXED_AMOUNT_WRONG_APPROVAL_CODE = 'pool.fixed_amount_wrong_approval';
+/** An emergency change is approved with a confirming code, the other two kinds without one: each has its own act. */
+export class PoolFixedAmountWrongApprovalError extends PoolFixedAmountProposalError {
+  public readonly name = 'PoolFixedAmountWrongApprovalError';
+  public readonly code = POOL_FIXED_AMOUNT_WRONG_APPROVAL_CODE;
+  public constructor(
+    proposalId: string,
+    public readonly kind: string,
+  ) {
+    super(proposalId, `is of kind ${kind}, which is approved by the other act`);
+  }
+}
+
+/** True iff `err` is a Postgres unique-violation (23505) on the fixed-amount schedule, attestation and proposal tables. */
 export function isFixedAmountUniqueViolation(err: unknown): boolean {
   return extractPgError(err)?.code === '23505';
 }

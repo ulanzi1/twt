@@ -44,10 +44,9 @@ export * from './fixed-amount.js';
 // (UX-DR25): IST calendar months, ⛔ never cycles; emergency changes shown as plain facts only
 // (Decision `2026-10-22-383`). The reads it consumes live in fixed-amount.ts.
 export * from './fixed-amount-transition.js';
-// Story 10.13 (Tasks 4/5) — the emergency attesting panel's ELIGIBILITY predicate
-// (assertFixedAmountPanelAuthorized, the AC3 teeth) + the eligible-attestor DIRECTORY read the
-// picker consumes. Decision `2026-08-16-123` clauses 2-3. The typed error rides pool/errors.ts.
-export * from './fixed-amount-panel.js';
+// Story 7.21 (`2026-12-27-673`) — two trustees decide every amount: enter, approve, withdraw, and the reads for the page and for the line
+// on every console page. ⛔ The only caller of the three acts in fixed-amount.ts.
+export * from './fixed-amount-proposals.js';
 // Story 11b.13, Story 11b.18 — the per-Pariwar DRIVE TARGET: the pure bounds + the `member ≥ public`
 // predicate (`drive-target.ts`), and the one governed write (the REVEAL) + the readers (`drive-target-policy.ts`).
 // ⛔ Nobody sets the target: it is calculated in `public-read.ts` (`2026-09-07-204` cl.2).

@@ -1856,6 +1856,13 @@
       "when": 1798286940000,
       "tag": "0266_claim-answer-notices",
       "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1798286820000,
+      "tag": "0264_two-trustees-fixed-amount",
+      "breakpoints": true
     }
   ]
 }

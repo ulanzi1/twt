@@ -37,7 +37,7 @@ import { userId as toUserId } from '../../../src/ids/index.js';
 import { getEffectiveFixedAmount, resolveEffectiveDriveTargetInr } from '../../../src/pool/index.js';
 import * as schema from '../../../src/schema/index.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { PARIWAR_A, enterAppScope } from '../_helpers.js';
+import { PARIWAR_A, asTableOwner, enterAppScope } from '../_helpers.js';
 
 const T0 = new Date('2026-06-01T00:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -119,15 +119,17 @@ describe('AC7 — the drive target and a member\'s obligation never touch', () =
       // The write paths take the per-Pariwar lock and THEN insert. A seed that inserts first and takes the lock afterwards can deadlock
       // (40P01) with another spec file doing it the other way round on this shared Pariwar (Story 11b.24 code review): lock first.
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${PARIWAR_A}))`);
-      await tx.insert(schema.poolFixedAmountSchedule).values({
-        pariwarId: PARIWAR_A,
-        version: 1,
-        fixedAmount: OBLIGATION_INR,
-        effectiveFrom: at(-30),
-        effectiveUntil: null,
-        changeType: 'standard',
-        createdByActor: ACTOR,
-      });
+      await asTableOwner(getTx().client, () =>
+        tx.insert(schema.poolFixedAmountSchedule).values({
+          pariwarId: PARIWAR_A,
+          version: 1,
+          fixedAmount: OBLIGATION_INR,
+          effectiveFrom: at(-30),
+          effectiveUntil: null,
+          changeType: 'standard',
+          createdByActor: ACTOR,
+        }),
+      );
     }
 
     it('⭐⭐ the obligation is IDENTICAL with the target unset, set, and changed', async () => {

@@ -12,7 +12,6 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../../src/db.js';
 import { pariwarId as toPariwarId, type PariwarId } from '../../../src/ids/index.js';
 import {
-  applyEmergencyOverride,
   listPariwarsWithoutFixedAmount,
   MAX_POOL_FIXED_AMOUNT_INR,
   PoolFixedAmountInvalidError,
@@ -21,12 +20,13 @@ import {
   resolveEffectiveFixedAmountRow,
   resolveFirstCycleUnderAmount,
   resolveUpcomingFixedAmountChange,
-  scheduleStandardChange,
-  setFirstFixedAmount,
 } from '../../../src/pool/index.js';
 import { poolFixedAmountSchedule } from '../../../src/schema/pool_fixed_amount_schedule.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
 import { enterAppScope, seedPassport } from '../_helpers.js';
+import { amountActs } from './_amount-acts.js';
+
+const { applyEmergencyOverride, scheduleStandardChange, setFirstFixedAmount } = amountActs(() => getTx().client);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const inDays = (from: Date, n: number): Date => new Date(from.getTime() + n * DAY_MS);

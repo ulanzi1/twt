@@ -1052,3 +1052,9 @@ export const disasterEndProposalId = uuidBrand('DisasterEndProposalId');
 export type RegistrationDraftId = Brand<'RegistrationDraftId'>;
 /** Smart constructor: validates UUID shape, returns a branded, lower-cased `RegistrationDraftId`. */
 export const registrationDraftId = uuidBrand('RegistrationDraftId');
+
+// ── Story 7.21 (migration 0264, Decision `2026-12-27-673`) ──
+/** One change to the contribution amount that a trustee ENTERED (`pool_fixed_amount_proposals.proposal_id`). */
+export type FixedAmountProposalId = Brand<'FixedAmountProposalId'>;
+/** Smart constructor: validates UUID shape, returns a branded `FixedAmountProposalId` in lower case. */
+export const fixedAmountProposalId = uuidBrand('FixedAmountProposalId');

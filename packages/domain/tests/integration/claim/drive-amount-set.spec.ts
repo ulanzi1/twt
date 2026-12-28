@@ -13,16 +13,18 @@ import {
   planCycleSpawn,
   PoolFixedAmountNotConfiguredError,
   resolveEffectiveFixedAmountRow,
-  setFirstFixedAmount,
 } from '../../../src/pool/index.js';
 import { cycleFreezeCommits } from '../../../src/schema/cycle_freeze_commits.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
-import { enterAppScope } from '../_helpers.js';
+import { asTableOwner, enterAppScope } from '../_helpers.js';
 import { declareWindow } from '../disaster-window/_fixtures.js';
+import { amountActs } from '../pool/_amount-acts.js';
 import { claimAt } from './_one-payment-fixtures.js';
 
 const TRUSTEE = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 type Client = ReturnType<typeof getTx>['client'];
+/** ⚠ As the owner, with no approval: these legs are about the drive. The amount a REQUEST sets is `fixed-amount-proposals.spec.ts`. */
+const { setFirstFixedAmount } = amountActs(() => getTx().client);
 
 const approve = (client: Client, pid: PariwarId, commitId: string = randomUUID()) =>
   commitCycleFreeze(client, { pariwarId: pid, commitId: commitId as unknown as CycleFreezeCommitId, actorId: TRUSTEE, actorDisplay: 'Trustee One', actor: 'trustee' });
@@ -46,10 +48,12 @@ async function written(client: Client, pid: PariwarId) {
 }
 
 async function amountRow(client: Client, pid: PariwarId, fromSql: string): Promise<void> {
-  await client.query(
-    `INSERT INTO pool_fixed_amount_schedule (pariwar_id, version, fixed_amount, effective_from, effective_until, change_type, created_by_actor)
-     VALUES ($1, 1, 640, ${fromSql}, NULL, 'standard', 'seed')`,
-    [pid],
+  await asTableOwner(client, () =>
+    client.query(
+      `INSERT INTO pool_fixed_amount_schedule (pariwar_id, version, fixed_amount, effective_from, effective_until, change_type, created_by_actor)
+       VALUES ($1, 1, 640, ${fromSql}, NULL, 'standard', 'seed')`,
+      [pid],
+    ),
   );
 }
 
@@ -81,7 +85,9 @@ describe.skipIf(!hasDatabase)('Story 7.20 — a drive is approved only when a co
     const { pid } = await waitingClaim();
     await amountRow(client, pid, "clock_timestamp() + interval '1 minute'");
     await expect(approve(client, pid)).rejects.toBeInstanceOf(PoolFixedAmountNotConfiguredError);
-    await client.query("UPDATE pool_fixed_amount_schedule SET effective_from = clock_timestamp() - interval '1 minute' WHERE pariwar_id = $1", [pid]);
+    await asTableOwner(client, () =>
+      client.query("UPDATE pool_fixed_amount_schedule SET effective_from = clock_timestamp() - interval '1 minute' WHERE pariwar_id = $1", [pid]),
+    );
     expect((await approve(client, pid)).committedClaimIds).toHaveLength(1);
   });
 

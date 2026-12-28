@@ -17,6 +17,10 @@
 // resolver (`getEffectiveFixedAmount`) is change_type-BLIND — it returns the entry
 // whose window contains `asOf` regardless of how it was written.
 //
+// ── Two trustees decide every amount (Story 7.21, `2026-12-27-673`) ──────────
+// The app role can insert a row only for a change one trustee entered and ANOTHER approved (`pool_fixed_amount_proposals`), and can change
+// nothing on a stored row but `effective_until`, which only moves earlier and never into the past. Migration 0264's triggers and grant.
+//
 // ── NOT fully immutable ──────────────────────────────────────────────────────
 // A schedule row's `effective_until` is UPDATEd when a LATER change supersedes it
 // (close-prior-head then insert-new-head — the T&C supersede mechanic). This is
@@ -34,7 +38,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import type { PariwarId } from '../ids/index.js';
+import type { FixedAmountProposalId, PariwarId } from '../ids/index.js';
 
 /**
  * The write-path discriminator (AC4/AC5). `standard` = the 90-day-notice change
@@ -82,7 +86,8 @@ export const poolFixedAmountSchedule = pgTable(
     // The write-path discriminator (see the enum). resolver-blind; audit-visible.
     changeType: poolFixedAmountChangeTypeEnum('change_type').notNull(),
 
-    // The trustee/actor who wrote this schedule entry. Text (the cycle_freeze_commits
+    // The trustee who ENTERED this amount (Story 7.21; the one who approved it is on the proposal). Before that story, the one person
+    // who set it. Text (the cycle_freeze_commits
     // actor_id precedent — an actor id snapshot, not FK'd pre-Epic-3).
     createdByActor: text('created_by_actor').notNull(),
 
@@ -96,6 +101,10 @@ export const poolFixedAmountSchedule = pgTable(
     // route that adopts the Story 1.10 pre-commit write-audit-first-then-thread-its-id
     // pattern used elsewhere. NULLABLE accordingly. unFK'd (pool-substrate pre-Epic-3 posture).
     auditId: uuid('audit_id'),
+
+    // Story 7.21 (0264) — the approval this amount rests on (composite FK with pariwar_id, declared in 0264). NULL on every row written
+    // before it, and on one the owner wrote: the guard trigger binds the app role only.
+    proposalId: uuid('proposal_id').$type<FixedAmountProposalId>(),
   },
   (t) => [
     // version >= 1 (monotonic per Pariwar, starting at 1).
@@ -109,6 +118,10 @@ export const poolFixedAmountSchedule = pgTable(
 
     // Structural guard: a (pariwar_id, version) pair is allocated exactly once.
     uniqueIndex('pool_fixed_amount_schedule_pariwar_version_uq').on(t.pariwarId, t.version),
+    // One approval, one amount (0264).
+    uniqueIndex('pool_fixed_amount_schedule_one_per_proposal_uq')
+      .on(t.proposalId)
+      .where(sql`proposal_id IS NOT NULL`),
 
     // Effective-window invariant: at most ONE open-ended (currently-in-force) row per
     // Pariwar. Partial unique on (pariwar_id) WHERE effective_until IS NULL — exactly

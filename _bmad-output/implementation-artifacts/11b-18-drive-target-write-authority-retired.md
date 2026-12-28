@@ -426,6 +426,9 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, 2026-12-28.
   script sent the "back to the tab" event to the wrong object; run again correctly, it passes. The changed `drive-target` web-audit entry was run once and its
   evidence files restored. **Not looked at:** the app's two screens on a device (no file of the app changes), and a screen reader.
 
+- **Rebased again on `121023b2f` before the PR (2026-12-28);** only the ledger conflicted, both sides kept. The ids above are the old ones: `-702` is now `bebe6a2c7`, `-703` is
+  `e9a7aff1f`, `-704` is `3cfdc29ca`; the build is `2c5f59512`; the reviewed tip `f787e8669` is `540a6ad28`; the two fix commits are `9b096e552` and `9875fcdd4`.
+
 **After the code review (2026-12-28, second dev-story run):**
 
 - **Proved red, by breaking the fix and seeing a leg fail:** no lock on the key's row; the answer not recorded in the write's transaction; every failed COMMIT

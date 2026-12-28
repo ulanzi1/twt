@@ -41,7 +41,7 @@ lander renumbers):
 Status: ready-for-dev
 
 > **Part 1 may be BUILT.** The build questions are answered (`2026-12-26-661`, all option A, and its three dated lines). Still open: BigDev's words for the
-> screens (Task 0.2; the text itself is approved) and the Panel's PQ1-PQ14, which hold go-live, not the build (note version 2 written, not resent). This row is Part 1;
+> screens (Task 0.2; the text itself is approved) and the Panel's PQ1-PQ14, which hold go-live, not the build (note version 2 SENT 2026-12-29, not ruled). This row is Part 1;
 > **Part 2 (photos: AC10, Tasks 10-13, I11) is row `13-9a`** and gets its own create-story.
 
 ## What this story is, in one paragraph
@@ -360,7 +360,7 @@ The table is kept as it was put. (A) is what to build; the other options are not
 | **QE15** | (Moved in v1.1: it is a disclosure, so the Panel's) | PQ13 | - |
 | **QE16** | How a text that could not be sent is shown | **(A)** The worker's list says *"We could not send the text. Please ask the person to sign in to the app."*, and a jobs alarm fires. **Widened 2026-12-29 (`-661` third dated line): when we cannot tell whether it arrived, *"The text may not have arrived. Please ask the person to sign in to the app."*** / (B) Alarm only. | Whether the draft may stay at all is PQ14. |
 
-> **The note is in its second version (2026-12-29), written and NOT resent:** PQ4, PQ5, PQ8, PQ11, PQ13 and PQ14 say more than the version sent on 2026-12-26. When the Panel rules, check
+> **The note is in its second version, SENT 2026-12-29 (as committed at `b018ac2d6`), not ruled:** PQ4, PQ5, PQ8, PQ11, PQ13 and PQ14 say more than the version sent on 2026-12-26. When the Panel rules, check
 > which version it answered; an answer to the first version does not settle what only the second one says.
 
 ## Panel questions PQ1-PQ14 (Task 0.4 - ONE note, from `trustee-panel-routing-note-TEMPLATE.md`, committed alone; BigDev sends)
@@ -663,7 +663,7 @@ and finds neither - run again after the "gone" write of Task 8.
   difference and not a variance, that `-450` AD9's *"No name, no link"* governs the code text only. **The eighth notice kind** (QE10 A) is a NEW ADR amending
   ADR-0045, drafted here, ratified by the trustees before go-live (Row 78 (k)), not before the build - the way ADR-0045 itself went (Row 51 (e)).
 - [x] **0.4** (SENT 2026-12-26, BigDev: "note sent"; NOT ruled: `trustee-panel-routing-note-2026-12-26-13-9-registration-drafts.md`; its Q numbers are these PQ numbers. BigDev has read its Hindi: "yes fine".) Write the Panel note (PQ1-PQ14) from the template; group PQ3, PQ4 and PQ9 as confirms; BigDev reads the Hindi; commit alone; BigDev sends.
-- [ ] **0.4a** The note's VERSION 2 (written 2026-12-29, no new Hindi): BigDev resends it and says when; then its status line, a ledger line, and on the ruling a decision entry
+- [ ] **0.4a** The note's VERSION 2: SENT 2026-12-29 (BigDev: "note sent"), as committed at `b018ac2d6`; NOT ruled. On the ruling: a decision entry
   first. Re-read every line here marked "built until ruled" against the answers.
 - [x] **0.5** (DONE 2026-12-26: on the sheet, NOT submitted. Slots `worker1` / `worker2`; config keys `sms.dlt.template_id.field_worker.registration_started.<locale>`; the segment cost is
   computed, so Task 6 pins it in `sms-segment-cost.test.ts`.) On approval of the words, file 27-28 in `docs/launch-gate-inventory/dlt-template-requests-6-19.md` at every place a pair touches
@@ -974,3 +974,4 @@ New: `packages/domain/src/registration-draft/`, `packages/contracts/src/registra
 | 2026-12-26 | 1.5 | The text's Hindi approved; DLT 27-28 written on the request sheet (Task 0.5), not submitted |
 | 2026-12-26 | 1.6 | Panel note SENT (PQ1-PQ14); awaiting the ruling |
 | 2026-12-29 | 2.0 | Rebased onto `3dc7b5ffe`; `validate 13.9`: 7 critical (a code nobody holds stored for good; no grant for the worker's name in the text job; signup screens that do not scroll; steps that could wait for ever; an undecided person never shown "This wasn't me"; designation's ruled words; stale numbers), 21 should-fix and small items, all applied. `-661` third dated line. Panel note version 2 written, not resent |
+| 2026-12-29 | 2.1 | Panel note version 2 SENT (questions 4, 5, 8, 11, 13, 14 say more; Q11 A is the short line); awaiting the ruling |

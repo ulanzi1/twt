@@ -22,6 +22,11 @@ Tracks findings deferred from code reviews and other quality gates. Each section
   `useSetDriveTargetVisibility`: a held record with a later `updatedAt` is kept, also when it was on the page before the save was sent. It needs a clock difference larger than the time between
   the two decisions AND a read that fails or is slow; the next good read puts it right, and the saved decision is not touched. Found by the final review; recorded, so that the code that lands is
   the code that was reviewed. Fix: keep the held record only if it was read after the save was sent. ⭐ Trigger: a second API machine, or the next change to that hook.
+- **11b.18-CR-W7 — a test that looks for a worker's six-digit code can meet it by chance.** `apps/api/tests/integration/field-worker/approval.spec.ts`: the sweep over rows and log lines includes ids,
+  hashes and clock times. PR #434's run failed on code `170338`, which stood inside the log time `1798471703380`; nothing had leaked. `identity-checks.spec.ts` ("the queue over HTTP") has the
+  same fault with `1234` and a random member id. Fix: take ids, hashes and times out of the text before the search. ⭐ Trigger: the next change to either file, or the next red run.
+- **The comment on the `bank-parsers` shard in `.github/workflows/ci.yml` says "3 runs in a row".** It was three attempts over two runs (`main`'s, twice, and PR #434's first). ⭐ Trigger: the
+  next code change to that file; not worth a full CI run of its own.
 - **Found in the second review round and FIXED: a connection that broke during a query ended the whole API process.** `createDb` listened for errors on idle clients only. Older than this
   story, and it applied to every query, not only to a COMMIT. `packages/domain/src/db.ts`; proved with a relay that cuts the real connection (`settings/lost-commit-answer.spec.ts`).
 - **11b.18-CR-W2 — when nobody can say whether one of these four settings was saved, its audit line stays as written.** The answer to the COMMIT is lost AND Postgres does not answer for a few seconds (at most four). The

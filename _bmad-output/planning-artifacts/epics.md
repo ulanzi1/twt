@@ -8333,6 +8333,8 @@ So that I never read the same words — "N confirmed" — twice on one page for 
 ### Story 11b.18: Nobody Sets a Drive's Target by Hand Any More `[GOVERNANCE]`
 
 > **SECTIONED 2026-12-28 (Story 11b.18 Task 7.2).** The row was written on 2026-09-07 on a branch that never merged, and came back through the Epic 11b retrospective (action **AI-11b-10**); this section is here so a `sprint-planning` run cannot drop it. The full text is in the story file. `2026-09-07-204` cl.10 (Trustee-ratified), `2026-12-28-702`, `2026-12-28-703`.
+>
+> ⭐ **2026-12-28 — LANDED on `main`** (PR #433 `121023b2f..33bdfa9fc`, then PR #434 `33bdfa9fc..f8fd8dda8`; row `done`; story v2.0; `2026-12-28-702` to `-705`). The second PR holds the fixes from an independent review that the first landed without.
 
 As the **Trust**,
 I want the power to type in a drive's target removed, now that the system works the target out by itself,

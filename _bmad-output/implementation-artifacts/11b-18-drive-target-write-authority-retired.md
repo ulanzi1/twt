@@ -4,7 +4,7 @@ baseline_commit: 9cf423bae
 
 # Story 11b.18: Nobody sets a drive's target by hand any more `[GOVERNANCE]`
 
-Status: review
+Status: done
 
 <!--
 v1.0 (2026-12-28) - CREATED by bmad-create-story 11b-18 at 9cf423bae (= origin/main, fetched), worktree
@@ -200,7 +200,7 @@ receives are the same before and after. Not checked against the Niyamavali, beca
   - [x] 5.2 Run the search for removed names in "Safe by design" and clear what it finds.
 - [x] **Task 6 - Look at it in a browser** (AC 7): the headless recipe, as `super_admin` and as `pariwar_admin`. Save one reveal, and check the public
       list shows the target for a drive that is collecting.
-- [ ] **Task 7 - Records**
+- [x] **Task 7 - Records**
   - [x] 7.1 `deferred-work.md`, a dated line under each; the old text stays. **Closed by this story:** `11b.24-V1` (the form is gone) and, with DL4,
         `11b.24-V2` and the drive-target remainder of the "both commit before the caller's scope tx" item; item (a) of the 11b.17 list (the false note).
         **No longer reachable, the code is gone:** the 2026-09-06 items on the unique-violation predicate and on `23505` and the version check sharing one
@@ -214,7 +214,7 @@ receives are the same before and after. Not checked against the Niyamavali, beca
         annotations as they are.
   - [x] 7.3 `friction-budget.md`: a `**Story 11b.18 disposition (declaration affirmed, no new row; …):**` block. The gate counts any change under
         `apps/public/`, and Task 5 edits a test there. It reads committed history: commit, then run `pnpm friction:check`.
-  - [ ] 7.4 After landing: row → `done`, action AI-11b-10 → done.
+  - [x] 7.4 After landing: row → `done`, action AI-11b-10 → done.
 
 ### Review Findings
 
@@ -584,3 +584,4 @@ Against `f2c87d4a7`.
 | 2026-12-28 | 1.7 | PR #433 LANDED (`121023b2f..33bdfa9fc`; PR run `52297819677` 52/52; `main`'s run `52300276135` 51/52, twice, on a 7.17 timing test: `11b.18-CR-W5`). Independent review of the landed fixes: 15 items, fixed on a new branch (`-705`). The row stays `review`. |
 | 2026-12-28 | 1.8 | Final code reviewed independently before landing: three page items fixed (`f9d4ef68c`), then nothing that blocks. `11b.18-CR-W6` recorded. |
 | 2026-12-28 | 1.9 | PR #434's first run `52319952732`: 51/52, a timing test of `bank-parsers`. That package gets its own CI job (`.github/workflows/ci.yml`; BigDev: *"ok"*). No product code changed. |
+| 2026-12-28 | 2.0 | LANDED on `main`: PR #434, `33bdfa9fc..f8fd8dda8`, fast-forward, 7 commits, `scripts/land.sh 434`; `ci.yml` on the PR tip run `52324655202`, 53/53 on attempt 2; `main`'s own run `52329998359`, 53/53 on attempt 1. Row → `done`, AI-11b-10 → done |

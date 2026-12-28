@@ -8330,6 +8330,31 @@ So that I never read the same words — "N confirmed" — twice on one page for 
 
 ---
 
+### Story 11b.18: Nobody Sets a Drive's Target by Hand Any More `[GOVERNANCE]`
+
+> **SECTIONED 2026-12-28 (Story 11b.18 Task 7.2).** The row was written on 2026-09-07 on a branch that never merged, and came back through the Epic 11b retrospective (action **AI-11b-10**); this section is here so a `sprint-planning` run cannot drop it. The full text is in the story file. `2026-09-07-204` cl.10 (Trustee-ratified), `2026-12-28-702`, `2026-12-28-703`.
+
+As the **Trust**,
+I want the power to type in a drive's target removed, now that the system works the target out by itself,
+So that the list of permissions shows only powers that exist, and no administrator is given a form that changes nothing.
+
+**Depends on:** ⛔ nothing.
+
+**Acceptance Criteria:**
+
+**Given** the permission `pariwar.manage_drive_target`
+**Then** it is gone from the catalog and refused for every role, and no other permission changes
+
+**Given** a Super Admin on the drive-target page
+**When** they decide who may see the target
+**Then** the page says how the target is worked out and where it appears, and the two switches work as before
+
+**Given** a Pariwar Admin on the same page
+**Then** they see one sentence saying who decides, with no form and no error
+
+**Given** a save whose answer is lost, or one made offline
+**Then** the page says it does not know whether the change was saved, keeps what was chosen, and pressing Save again does not save it twice
+
 ### Story 11b.23: The Nominee's Name Shows on Both Drive Lists `[CORRECTIVE]`
 
 > **SECTIONED 2026-12-26 (Story 11b.23 Task 6.3).** The row came from the Epic 11b retrospective (action **AI-11b-1**); this section is here so a `sprint-planning` run cannot drop it.

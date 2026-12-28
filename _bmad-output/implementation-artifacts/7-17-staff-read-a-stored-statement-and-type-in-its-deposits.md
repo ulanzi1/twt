@@ -352,6 +352,27 @@ Dismissed (7): `500/-` refused (it was refused before the fix too); a locked fil
 
 **Settled by changing the format, not by patching (`2026-12-28-700`, BigDev).** After three rounds on the same reader, a list is now three values a line and no column is guessed. The first four items above cannot happen any more: there is no column to choose, and an unquoted thousands comma always leaves a value that is no payment number. The fifth: a value over two lines is refused, with words that are true ("a quotation mark is not closed on this line"). Six new rules, each undone and seen to fail a test. Admin reconciliation and statement tests pass.
 
+**Rebased onto `origin/main` before the push, 2026-12-28** (main had moved by records only; the branch's code is unchanged). Two conflicts, both in the newest-first ledgers. The resolution lost one `---` between `-690` and `-701`; it was put back inside the commit that adds `-690`, and every decision entry, the branch's and main's, was then compared byte for byte.
+
+Commit ids written above, before the rebase → after:
+
+| Before | After |
+|---|---|
+| `9a238325c` | `f2ecbb862` |
+| `5e75209df` | `6df684656` |
+| `73562ab32` | `12cf28bd6` |
+| `b78e2c9d5` | `c4fbf68ab` |
+| `3310afce2` | `cc7916230` |
+| `7ec6372e3` | `08aaba1ac` |
+| `7aad9300d` | `f6b3c7316` |
+| `d1bc94acd` | `72989ef6d` |
+| `76e7d934d` | `f8f8aada6` |
+| `84ad484b4` | `6b7f0fe26` |
+| `6e2a7f8e7` | `9263223ca` |
+| `33a8b5377` | `a84ba96bc` |
+
+**Browser pass again, after the rebase** (same set-up, script brought up to the fixed format): 37 of 37. It adds the four new row sentences, a refused heading row with the button disabled, an amount with a comma in quotation marks, and that neither the sender nor a list with no line shows the second person's sentences.
+
 
 ## Dev Notes
 

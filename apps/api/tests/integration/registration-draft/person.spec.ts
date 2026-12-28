@@ -234,15 +234,14 @@ describe.skipIf(!hasDatabase)('Story 13.9 — the person reviews a registration 
   describe('Submit (AC11)', () => {
     /** The part of Submit that deletes: a member already in lock-in answers "entered" (the repeat path), so no gate has to be met here. */
     async function submit(p: Person, o: { removeDrafts?: typeof drafts.removeDraftsOfMember } = {}) {
-      const c = await d.pool.connect();
-      await c.query(
+      const scopeTx = await openScopeTx(d.h.deps, d.pariwarId);
+      // The joining itself, on the SAME transaction the clean-up runs on: if a failed clean-up took it down too, `joined` below finds nothing.
+      await scopeTx.client.query(
         `INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id)
          SELECT $1, 'member.joining_submitted', '{"from_state":"pending-fee","to_state":"lock-in","trigger":"joining_submitted","actor":"member"}', max(event_version) + 1, $2
            FROM events_log WHERE stream_id = $1 HAVING NOT bool_or(event_type = 'member.joining_submitted')`,
         [p.memberId, d.pariwarId],
       );
-      c.release();
-      const scopeTx = await openScopeTx(d.h.deps, d.pariwarId);
       const out = await enterLockIn(scopeTx, {
         memberId: ids.memberId(p.memberId),
         pariwarId: ids.pariwarId(d.pariwarId),
@@ -254,6 +253,7 @@ describe.skipIf(!hasDatabase)('Story 13.9 — the person reviews a registration 
       await closeScopeTx(scopeTx, true);
       return out;
     }
+    const joined = async (p: Person) => (await d.pool.query(`SELECT 1 FROM events_log WHERE stream_id = $1 AND event_type = 'member.joining_submitted'`, [p.memberId])).rowCount;
     const left = async (draftId: string) => (await d.pool.query('SELECT 1 FROM registration_drafts WHERE draft_id = $1', [draftId])).rowCount;
 
     it('deletes the draft, undecided or accepted; the worker’s next save finds nothing', async () => {
@@ -276,6 +276,7 @@ describe.skipIf(!hasDatabase)('Story 13.9 — the person reviews a registration 
         return [];
       };
       expect((await submit(p, { removeDrafts: failing })).lockInEntered).toBe(true);
+      expect(await joined(p), 'the joining committed').toBe(1);
       expect(await left(draftId)).toBe(1);
       expect(codeOf(await saveAs(w, draftId, 'designation', { designation: 'Clerk' }))).toBe('registration_draft.already_accepted');
       expect((await mine(p)).body).toEqual({ status: 'none' });

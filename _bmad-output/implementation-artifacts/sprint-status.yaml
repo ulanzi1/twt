@@ -1,3 +1,4 @@
+# last_updated: 2026-12-29a (STORY 7.20 - DONE. PR #436 LANDED on main by fast-forward, 3a052c18c..4b7dd581b: PR run 52352450189 53/53 on attempt 1, main's run 52356072126 53/53 on attempt 1. Row review -> done; 11b.24-N1 is closed. A new Pariwar has no contribution amount and no drive is approved until one is set. Four low edge cases stay recorded in the story and one older emergency-override gap in deferred-work.md.)
 # last_updated: 2026-12-28w (STORY 7.20 - CODE REVIEW via bmad-code-review and rebase: stays review. 1 decision (BigDev: show the refused-save words when the amount set differs from the one sent; amends Task 6.3a), the patches applied, the two low findings they left closed, four low left, 1 deferred, 7 dismissed. The first fix of the emergency date was itself wrong and was replaced. Rebased on main after 11b.18 landed; the first-amount route follows -704 item 2. The story's ledger lines 28p and 28q are now 28u and 28v.)
 # last_updated: 2026-12-28v (RELABELLED from 28q, taken by 11b.18 on main) (STORY 7.20 - BUILT via bmad-dev-story: in-progress -> review, story v2.0. A new Pariwar has no contribution amount; no drive is approved until one is set; the first amount starts at once; every console page names a Pariwar without one. 23 of 23 mutants caught, browser pass 29 of 29; full run green after three time-limit failures under load were run again alone. Rebased onto main 121023b2f. Not pushed; next: code review.)
 # last_updated: 2026-12-28u (was 28l, taken by 7.17 on main; then 28p, taken by 11b.18) (STORY 7.20 - dev-story STARTED on its own worktree: rebased onto main f2c87d4a7 (7.17 landed, CI run 52262124910 green), records conflicts only, every entry kept, no id renumbered; row ready-for-dev -> in-progress. The migration is 0263.)
@@ -23740,7 +23741,8 @@ development_status:
   # 2026-12-28: CREATED by bmad-create-story 7-20 (v1.1, own worktree, at 1637c7a11): backlog -> ready-for-dev. DL1-DL5 ANSWERED, all A (`2026-12-28-696`). No Panel question. Also builds the act
   # that sets a FIRST amount at once: today every normal change needs 90 days, even with nothing to change. Validated 2026-12-28 (v1.2, `-697`).
   # 2026-12-28: BUILT by bmad-dev-story 7.20 (story v2.0): in-progress -> review. Migration 0263 (a grant). Not pushed.
-  7-20-no-contribution-amount-until-the-trust-sets-one: review
+  # 2026-12-29: LANDED (PR #436, fast-forward): review -> done.
+  7-20-no-contribution-amount-until-the-trust-sets-one: done
   # 2026-12-26 (-670 item 5, narrowed by -671): RULED -673 (Q1 A, Q2 A). Due before the first real Pariwar; after 11b-24.
   7-21-two-trustees-decide-the-contribution-amount: backlog
   # 2026-12-26 (-671): RULED -674 (S1 A to S5 A), S4 amended by -675: every member who has joined may vote. Not blocked. Extends 10-15.

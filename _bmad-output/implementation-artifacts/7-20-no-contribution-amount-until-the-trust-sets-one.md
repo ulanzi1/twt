@@ -4,7 +4,7 @@ baseline_commit: 1637c7a11
 
 # Story 7.20: No contribution amount until the Trust sets one `[CORRECTIVE]`
 
-Status: review
+Status: done
 
 <!--
 v1.0 (2026-12-28) - CREATED by bmad-create-story 7-20 at 1637c7a11 (= origin/main, fetched), worktree .claude/worktrees/7-20-no-contribution-amount,
@@ -478,3 +478,4 @@ Claude Opus 5.6 (`claude-opus-5-6`), `bmad-dev-story 7.20`, 2026-12-28.
 | 2026-12-28 | 1.2 | Validated: 14 findings, all applied (`2026-12-28-697` for the link, W10 and W11). |
 | 2026-12-28 | 2.0 | Built via `bmad-dev-story 7.20`: all tasks, 23 of 23 mutants caught, browser pass 29 of 29, full run as recorded above. Status: review. |
 | 2026-12-28 | 2.1 | Code review: 1 decision (BigDev), 9 patches applied, 1 deferred, 7 dismissed. Task 6.3a amended. Status stays review until the full run and landing. |
+| 2026-12-29 | 2.2 | LANDED on `main`: PR #436, `3a052c18c..4b7dd581b`, fast-forward, 20 commits, `scripts/land.sh 436`; `ci.yml` on the PR tip run `52352450189`, 53/53 on attempt 1; `main`'s own run `52356072126`, 53/53 on attempt 1. Row → `done`. |

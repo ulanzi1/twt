@@ -500,6 +500,8 @@ Trustee sets the per-pool fixed amount; changes announced at least 90 days in ad
 - A change action requires a future `effective_from` ≥ now + 90 days, except for explicitly-flagged emergency adjustments which require multi-trustee approval and are audit-logged with the override reason. An emergency adjustment's `effective_from` may not precede the amount currently in force.
 - Each pool's `fixed_amount` is snapshotted at spawn time.
 
+> *Dated 2026-12-29 (Story 7.21; Trustee-ratified `2026-12-27-673`):* two trustees decide EVERY amount: a first amount, a change on notice and an emergency change. One enters it, a different one approves it, and until then the old amount stays. A Pariwar Admin or Super Admin can do neither. The 90 days run from the approval; a change nobody approves within 7 days is dropped. This is the "multi-trustee approval" above; an emergency amount never starts before it is approved.
+
 #### FR-16: Pool-bound payment enforcement (Pool-Sys #2)
 
 UPI Intent pre-fills the assigned pool's nominee VPA. Member paying to a non-assigned pool's VPA is reconciled as **wrong-pool / invalid**; no refund. The pre-filled VPA is the assigned pool's nominee-account VPA collected at claim-time (FR-37 / Story 8.13); when absent, UPI Intent is unavailable (first-class fail-soft) — never a fabricated or `undefined` VPA.

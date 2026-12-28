@@ -13175,6 +13175,8 @@ this whole correct-course exists to abolish, in story clothing.
   attestor*, or any decision to give the emergency path a real multi-actor sign-off.
   *Appended 2026-12-27:* THAT DECISION IS MADE: `2026-12-27-673` (Trustee-ratified) — a second trustee approves every change, emergencies included.
   Owned by row `7-21`. Still open until that row lands.
+  *Dated 2026-12-29 (Story 7.21):* **CLOSED.** Nobody is named by somebody else any more: the record's two people are the trustee who entered the change and the one who approved it,
+  each signed in and each with a confirming code. The database refuses the app role an amount without that approval (migration `0264`). FR-15's "multi-trustee approval" is built.
 
 - **⚠ Story 10.13 — a submitting trustee may list THEMSELVES among the attestors, and it counts toward
   the ≥ 2 floor. A RULED ABSENCE, not an oversight.** Q2.1 option (c) — *attestors must be distinct
@@ -13187,6 +13189,7 @@ this whole correct-course exists to abolish, in story clothing.
   notice semantics.
   *Appended 2026-12-27:* `2026-12-27-673` answers it in effect: the person who approves must be a different trustee. The list of names itself was not put
   to the Panel; row `7-21` states what becomes of it. Still open until that row lands.
+  *Dated 2026-12-29 (Story 7.21):* **CLOSED.** The list, its picker and its check are removed. The person who approves must be a different trustee, by the server and by a CHECK.
   ⏸ **RAISED AND LEFT — 2026-08-16, a SECOND time. Still open, still un-owned.** ⛔ Not discharged;
   ⛔ not silently carried. Story 7.11 **was** the scheduled occasion named above, and it did what the
   re-trigger asked: the observation went to the Panel as finding **F-5** of the Story 7.11 routing
@@ -17916,6 +17919,8 @@ Baroda, Bank of India, the cooperative bank. No sample shows whether an account 
     the picker's 90-day minimum is worked out once when the page's code loads. In a tab left open for a day the untouched standard date is under 90 days out;
     after somebody else's emergency change the untouched emergency date is before the amount now in force. The server refuses both; the person retypes the
     date. ⭐ Trigger: row `7-21`, or the first real use.
+  - *Dated 2026-12-29 (Story 7.21):* **CLOSED.** The forms suggest no date: an empty one means "as soon as allowed", counted from the approval. The picker's 90-day minimum is worked out when the
+    form is drawn, and a date that is too early by the time of the approval moves instead of being refused.
 
 ## Found while preparing the Panel note on the contribution amount (2026-12-26) — pre-existing, Story 7.5
 
@@ -17983,6 +17988,8 @@ Added the same day by the three review rounds over the patches themselves. All l
     unchanged shows "Saved. This is now the reveal decision of record" until the page has read the switches again, which it does at once. **Still open.**
   - *Dated 2026-12-28 (Story 11b.18 code review):* **CLOSED for the drive-target page.** That sentence is shown only while the record that was read is the saved one; otherwise the
     page says a newer decision has been recorded since.
+  - *Dated 2026-12-29 (Story 7.21):* **CLOSED for the contribution-amount page.** "Sent" is said only while that change is the one waiting on the page, and "Approved" only while that amount is the newest.
+    Otherwise the page's own state speaks: the last change that came to nothing, or the history. **Still open for the masking page.**
 - **The masking fields stay open while a save is in progress, and the reset on success wipes what was typed meanwhile.** [`MaskingScheduleForm.tsx`] Older than
   11b.24 (the reset is 11b.3a's). The review closed the same thing on the contribution-amount page only. Closing the fields takes keyboard focus off them, and
   11b.8's focus rule for this form then needs a second look. ⭐ Trigger: the next change to this form.
@@ -18056,6 +18063,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 7-20-no-contribution-amount-until-the-trust-sets-one.md (2026-12-28)
 
 - An emergency override closes only the amount row in force and the open one (`closeOpenHead`, `packages/domain/src/pool/fixed-amount.ts`). With two changes scheduled ahead, the earlier one keeps its dates: it takes over from the emergency amount on its start date, and the emergency amount comes back when it ends. Older than 7.20; `setFirstFixedAmount` closes every later row for this reason. ⭐ Trigger: the next change to the emergency path (row `7-21`).
+  - *Dated 2026-12-29 (Story 7.21):* **CLOSED.** All three kinds cancel every change planned to start after the new amount (`2026-12-29-707` DL6 A), and the page names each one before the approval.
 
 
 ## Story 13.9 — left open at the end of the build (2026-12-29, on `story/13-9-field-worker-assisted-registration-draft`)

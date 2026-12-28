@@ -2,7 +2,7 @@
 
 > **Status:** signed-off — ≥2-trustee (Dhiraj Rahul + Kalpana Bharti) 2026-06-23 at git SHA `f247e6d` per `operational-readiness-ledger.md`; AS-BUILT (Story 1.15) sign-off discharges the ADR-0011 co-requisite (Decision 2026-06-21-050). Recorded as Decision 2026-06-23-060.
 > **Owner role:** Infrastructure on-call (Solo Builder primary at v1; backup engineer per A-13) with Engineering Lead co-sign at provisioning trigger
-> **Last material edit:** 2026-12-29 by Solo Builder (§2.4a, the first contribution amount; the ≥2-trustee re-sign is owed)
+> **Last material edit:** 2026-12-29 by Solo Builder (§2.4a, two trustees set the first contribution amount; the ≥2-trustee re-sign is owed)
 > **Architectural authority:** architecture.md §1.2 (Multi-tenant isolation — Postgres RLS via `pariwar_id`), §2.5 (Multi-Pariwar active scope — URL path prefix), §5.14 (Per-Pariwar infrastructure isolation strategy), AR-25 (multi-Pariwar URL path scope), FR-59 (`pariwar_id` first-class + RLS), FR-60 (branding bundle), FR-61 (separate-app-per-Pariwar build), FR-62 (Dokploy auto-deploy + K8s migration path); epics.md Epic 1 Story 1.7 (Pariwar-Passport data model + branding bundle), Story 1.15 (Dokploy auto-deploy + multi-Pariwar provisioning), Story 7.2 (Pool naming — dual-identifier UX-DR72)
 
 Multi-Pariwar provisioning is a Dokploy auto-deploy + branding-bundle swap, NOT a code fork. URL path scope is the active-Pariwar dimension. Per-Pariwar build profile is a `turbo.json` + `apps/mobile/eas.json` addition.
@@ -120,19 +120,23 @@ Story 1.15 implemented the provisioning slice; the procedure below is reconciled
 
 A new Pariwar has **no contribution amount**, and nothing supplies one (Story 7.20). Until one is set, **no drive can be approved**: a claim that is ready waits. Do this once the admin console is reachable (§2.3).
 
-1. **Give somebody a role in the new Pariwar.** A newly created Pariwar has nobody in it, and a `super_admin` grant held in another Pariwar does not open its pages. Run, with the new `pariwar_id`:
+**Two trustees set it** (`2026-12-27-673`): one enters it, another approves it. A Pariwar Admin or a Super Admin can do neither, and the system refuses them.
+
+1. **Give two trustees an account in the new Pariwar.** A newly created Pariwar has nobody in it, and a role held in another Pariwar does not count. Run this once for each of the two people, with the new `pariwar_id`:
 
    ```sh
-   ADMIN_EMAIL=… ADMIN_DISPLAY_NAME='…' ADMIN_PARIWAR_ID=<pariwar_id> pnpm tsx scripts/provision-admin.ts
+   ADMIN_EMAIL=… ADMIN_DISPLAY_NAME='…' ADMIN_ROLE=trustee_panel ADMIN_PARIWAR_ID=<pariwar_id> pnpm tsx scripts/provision-admin.ts
    ```
 
-   The default role is `pariwar_admin`, which may set the amount. An existing admin's email is reused and only the grant is added. Against a live environment the script also needs `PROVISION_ALLOW_REMOTE=yes` and the API's KMS settings: read the script's header first.
+   ⚠ `ADMIN_ROLE=trustee_panel` is needed: the default role, `pariwar_admin`, sees the amount but cannot set it. ⚠ Two accounts must be two people: the system can only tell accounts apart. An existing admin's email is reused and only the grant is added. Against a live environment the script also needs `PROVISION_ALLOW_REMOTE=yes` and the API's KMS settings: read the script's header first.
 
-2. **That person sets the amount.** In the console, follow the line *"… has no contribution amount yet"* at the top of any page, or open `/p/<pariwar_id>/pool-fixed-amount`. Enter the amount, press **Set the amount**, then **Yes**.
+2. **The first trustee enters the amount.** In the console, follow the line *"… has no contribution amount yet"* at the top of any page, or open `/p/<pariwar_id>/pool-fixed-amount`. Enter the amount and the reason, and press **Send for approval**. Nothing is set yet.
 
-3. **Check the figure before pressing Yes.** The amount starts at once. Changing it later takes 90 days' notice; the emergency override needs a verification code that production cannot deliver yet. Two trustees decide the figure (`2026-12-27-673`); until Story 7.21 is built, the system does not ask for the second one.
+3. **The second trustee approves it, within 7 days.** They see a line at the top of every console page; nobody is sent an email, so the first trustee calls them. They check the figure, press **Approve ₹…**, then **Yes**. After 7 days the change is dropped and is entered again.
 
-4. **Confirm** the line at the top of the page is gone.
+4. **Check the figure before pressing Yes.** The amount starts at the approval. Changing it later takes 90 days' notice from the approval of the change; an emergency change needs a verification code from both trustees, which production cannot deliver yet.
+
+5. **Confirm** the line at the top of the page is gone.
 
 ### 2.5 Verify provisioning end-to-end
 
@@ -211,3 +215,4 @@ Provisioning is largely additive (new rows tagged with new `pariwar_id`); rollba
 | 2026-05-29 | _initial_ | Solo Builder | initial | yes (≥2 trustees) | _pending_ |
 | 2026-06-15 | _Story 1.15_ | Solo Builder | **yes — AS-BUILT reconciliation** (§0 added; server-minted `pariwar_id` + the GLOBAL `pariwar.provision` gate + self-scoped write + env-resolved `DeployTrigger`; Cloudflare path-routing GATED → straight-to-Dokploy) | **yes (≥2 trustees)** | _pending_ |
 | 2026-12-29 | _Story 7.20_ | Solo Builder | **yes — a new step** (§2.4a: give somebody a role in the new Pariwar and set its first contribution amount before the first drive) | **yes (≥2 trustees)** | _pending_ |
+| 2026-12-29 | _Story 7.21_ | Solo Builder | **yes — the step changed** (§2.4a: two trustees with an account in the new Pariwar set the amount; a Pariwar Admin no longer can) | **yes (≥2 trustees)** — the same one still owed for Story 7.20 | _pending_ |

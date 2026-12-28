@@ -5490,6 +5490,8 @@ So that no one person decides alone what every member is asked to pay.
 **Given** the list of named people on an emergency change (`-123` cl.2-5)
 **Then** the story states what becomes of it, now that a real approval takes its place
 
+> *2026-12-29 (built, `2026-12-29-707`, `-708`):* a real approval takes the list's place; the picker, its route and its check are gone. A trustee enters a change (`POST …/admin/pool-fixed-amount/proposals/{first,standard,emergency}`), a different one approves it, any of them withdraws it; one waits at a time. Migration `0264` holds the same rules in the database. A newly approved amount cancels every one planned after it.
+
 ### Story 7.22: Polls on the Trust's Choices, Approved by a Trustee, with Results Members Can See `[GOVERNANCE / SURFACE]`
 
 > Added 2026-12-26 by BigDev (`2026-12-26-671`). **RULED `2026-12-27-674` (S1 A to S5 A).** **S4 as amended by `2026-12-27-675`: every member who has joined may vote, fee paid or not.** Nothing is waiting for the Panel. Extend Story 10.15's polls; do not build a second poll system. Its rule that a poll decides nothing stands.

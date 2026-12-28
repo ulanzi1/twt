@@ -128,8 +128,9 @@ question. Find the Pariwar first: `SELECT pariwar_id, action, recorded_at FROM a
 
 ⚠ When the two audit lines are only seconds apart, two people saved at the same moment, and "older" proves nothing: treat it as "cannot be known".
 
-**`[pool-fixed-amount] the outcome of the COMMIT is unknown`** — the contribution amount. The line carries a `pariwarId`. Look at the newest version in `pool_fixed_amount_schedule`. If the change is
-there, it has no audit event and no notification went out.
+**`[pool-fixed-amount] the outcome of the COMMIT is unknown`** — the contribution amount. The line carries a `pariwarId`. A trustee was entering, approving or withdrawing a
+change. Look at that Pariwar's newest row (`entered_at`) in `pool_fixed_amount_proposals`: is it there, approved (`approved_at`) or withdrawn (`closed_at`)? An approval also wrote the newest version in
+`pool_fixed_amount_schedule`. What is there has no audit event, and for an approval no notification went out.
 
 **`the outcome of an audit line is unknown`** — the audit line itself, for any action in the system. The line carries `auditId` and `action`. It says nothing about whether the thing was done. Look
 whether `audit_log_entries` holds that id, and then:

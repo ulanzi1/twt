@@ -318,6 +318,18 @@ describe('refusals', () => {
     expect(amountOf('standard')).toHaveValue('350');
   });
 
+  it('⭐⭐ the change already waiting is the person`s OWN, entered in another tab: the refusal still stays', async () => {
+    const user = await open(viewAt(3));
+    mocks.enterFixedAmountChange.mockImplementation(async () => {
+      mocks.getFixedAmountView.mockResolvedValue({ ...viewAt(3), waiting: waiting({ approve_block: 'entered_by_you', fixed_amount: 900 }) });
+      throw new ApiError(409, 'pool.fixed_amount_already_waiting', 'server words');
+    });
+    await fill(user, 'standard');
+    await send(user, 'standard');
+    await waitFor(() => expect(region('standard')).toBeNull());
+    expect(screen.getByRole('alert')).toHaveTextContent(WORDS.waiting);
+  });
+
   it('⭐ the grant was taken away: the words stay although every form goes', async () => {
     const user = await open(viewAt(3));
     mocks.enterFixedAmountChange.mockImplementation(async () => {
@@ -375,6 +387,22 @@ describe('the form goes while the person is typing', () => {
     await user.click(amountOf('standard'));
     await user.click(elsewhere);
     await reload({ ...viewAt(3), waiting: waiting() });
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
+  it('⭐ the person moves to another control while the save is running: the focus stays there when it is answered', async () => {
+    const user = await open(viewAt(3));
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    let answer!: (v: unknown) => void;
+    mocks.enterFixedAmountChange.mockReturnValue(new Promise((r) => (answer = r)));
+    await fill(user, 'standard');
+    await send(user, 'standard');
+    await waitFor(() => expect(buttonOf('standard')).toBeDisabled());
+    act(() => elsewhere.focus()); // ⚠ a disabled button sends no blur of its own, so the page still thinks the form has the focus
+    mocks.getFixedAmountView.mockResolvedValue({ ...viewAt(3), waiting: waiting({ approve_block: 'entered_by_you' }) });
+    await act(async () => answer({ proposal_id: ID, fixed_amount: 350 }));
+    await screen.findByText(WORDS.sent);
     expect(elsewhere).toHaveFocus();
     elsewhere.remove();
   });

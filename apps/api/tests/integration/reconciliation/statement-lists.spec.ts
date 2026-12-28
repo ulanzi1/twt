@@ -283,8 +283,12 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     const nameless = await officeWorker(app, webauthn, d.pariwarId, 'finance_officer', undefined);
     const waiting = randomUUID();
     expect(said(await helpline.send(id, { transcription_id: waiting, lines: right(), covers: { from: '2026-01-01', to: today } }))).toBe('200 waiting');
-    for (const res of [await nameless.accept(id, waiting), await nameless.sendBack(id, waiting), await nameless.closeRequest(id, { reason_code: 'cannot_be_read' })]) expect(res.statusCode, res.body).toBe(409);
+    for (const res of [await nameless.accept(id, waiting), await nameless.sendBack(id, waiting)]) expect(said(res)).toBe('409 admin.display_name_missing');
     expect(await versions(id)).toEqual(['submitted']);
+    // ⚠ On a file with NOTHING waiting: a waiting list would refuse the close by itself, name or no name.
+    const free = await unread();
+    expect(said(await nameless.closeRequest(free, { reason_code: 'cannot_be_read' }))).toBe('409 admin.display_name_missing');
+    expect(await j.eventsOf(d.poolId, 'reconciliation.transcription-closed')).not.toContainEqual(expect.objectContaining({ statementEventId: free }));
   });
 
   it('without a name, unknown or another Pariwar’s: refused, and nothing written', async () => {

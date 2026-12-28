@@ -183,7 +183,7 @@ export function createStatementListsHandlers(deps: AppDeps) {
         try {
           return await passwords.read();
         } catch (err) {
-          // The key service is down: the file is still the person's to download, and the page says that we have no password for it.
+          // The key service is down: the file is still the person's to download, and the page says to try again for the password (`-695`).
           request.log.error({ errorClass: classOf(err), statementEventId: actor.statementEventId }, '[reconciliation] the passwords of a drive were not to be had');
           passwordsFailed = true;
           return [];

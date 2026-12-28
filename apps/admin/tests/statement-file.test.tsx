@@ -587,6 +587,40 @@ describe('the second person (AC5)', () => {
     await screen.findByTestId('check-count-prompt');
   });
 
+  it('⛔ a count that could not be asked says nothing about the number; each press is read out again', async () => {
+    await toCheck({ waits_for: 'not_proved', covers_entered: true, count: 'needed', lines: null });
+    api.getStatementList.mockResolvedValue(list({ waits_for: 'not_proved', count: 'differs', lines: null }));
+    type('check-count', '4');
+    click('check-count-show');
+    const first = await screen.findByTestId('check-count-prompt');
+    click('check-count-show');
+    expect(screen.getByTestId('check-count-prompt')).not.toBe(first); // the same words, drawn anew
+    api.getStatementList.mockRejectedValue(refusal('reconciliation.list_reader_busy', 503));
+    type('check-count', '2');
+    click('check-count-show');
+    await screen.findByTestId('check-error');
+    expect(screen.queryByTestId('check-count-prompt')).toBeNull();
+    click('check-send-back-open');
+    click('check-send-back');
+    const asked = screen.getByTestId('send-back-prompt');
+    click('check-send-back');
+    expect(screen.getByTestId('send-back-prompt')).not.toBe(asked);
+  });
+
+  it('⛔ a list that no longer waits is taken off the page, though the page still holds what it had', async () => {
+    await toCheck();
+    // The SAME request asked again (the window is focused again): its last answer is still in the cache beside the refusal.
+    api.getStatementList.mockRejectedValue(refusal('reconciliation.list_file_not_waiting'));
+    await act(() => client.refetchQueries());
+    await screen.findByTestId('check-error');
+    expect(screen.queryByTestId('hand-check')).toBeNull();
+  });
+
+  it('⛔ the sender is not told what "the sender says"', async () => {
+    await toCheck({ may_check: false, lines: [], left_out_near: undefined });
+    expect(screen.queryByTestId('check-no-deposits')).toBeNull();
+  });
+
   it('closing "Send it back" gives the focus back; "already accepted" is shown as done', async () => {
     await toCheck();
     click('check-send-back-open');

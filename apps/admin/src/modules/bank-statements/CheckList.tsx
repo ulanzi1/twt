@@ -99,7 +99,7 @@ function Shown({ list }: { list: TranscriptionResponse }): ReactElement | null {
           {all ? t.hideRest : fill(lines.length === 1 ? t.showRestOne : t.showRest, { count: String(lines.length) })}
         </button>
       ) : null}
-      {lines.length === 0 ? (
+      {lines.length === 0 && list.may_check ? (
         // ⛔ No "compare every line" over a list with none. It takes the focus when the count box goes.
         <p ref={compareRef} tabIndex={-1} className="font-medium" data-testid="check-no-deposits">
           {t.noDepositsSaid}
@@ -122,6 +122,8 @@ export function CheckList({ pariwarId, statementId, disabled, onBusyChange, onOu
   const write = useWrite(onBusyChange);
   const [countText, setCountText] = useState('');
   const [countPrompt, setCountPrompt] = useState(false);
+  /** How often each button was pressed: what it says is drawn anew at each press, and so read out again. */
+  const [presses, setPresses] = useState({ count: 0, sendBack: 0 });
   const [reason, setReason] = useState<TranscriptionSendBackReason | null>(null);
   const [sendsBack, setSendsBack] = useState(false);
   const [prompted, setPrompted] = useState(false);
@@ -138,9 +140,10 @@ export function CheckList({ pariwarId, statementId, disabled, onBusyChange, onOu
   if (q.data !== undefined) had.current = q.data;
 
   if (q.isLoading) return <p role="status">{bankStatementsEn.loading}</p>;
-  // ⛔ Not after "no longer waits" or "no such list": what was had is then wrong, not merely old.
-  const isGone = q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 409);
-  const list = q.data ?? (isGone ? undefined : (had.current ?? undefined));
+  // ⛔ Not after "no longer waits" or "no such list": what was had is then wrong, not merely old. ⛔ Never while a write is in flight or held:
+  // the step-up panel would go with the list, and the page would stay locked.
+  const isGone = !write.busy && q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 409);
+  const list = isGone ? undefined : (q.data ?? had.current ?? undefined);
   if (list === undefined) {
     return (
       <p role="alert" data-testid="check-error">
@@ -176,6 +179,7 @@ export function CheckList({ pariwarId, statementId, disabled, onBusyChange, onOu
     );
   };
   const count = (): void => {
+    setPresses((p) => ({ ...p, count: p.count + 1 }));
     const isWhole = /^\d{1,6}$/.test(countText.trim());
     setCountPrompt(!isWhole);
     if (!isWhole) return;
@@ -184,7 +188,8 @@ export function CheckList({ pariwarId, statementId, disabled, onBusyChange, onOu
   };
 
   // Said only of the number that stands in the box, and only once it has been asked about: a new wrong count is read out again.
-  const differs = list.count === 'differs' && !q.isPlaceholderData && Number(countText.trim()) === counted;
+  // ⛔ Not after a request that failed: the answer then on the page is about another number.
+  const differs = list.count === 'differs' && !q.isPlaceholderData && !q.isError && Number(countText.trim()) === counted;
   return (
     <section aria-labelledby="hand-check-heading" className="flex flex-col gap-2 rounded border p-3 text-sm" data-testid="hand-check">
       <h2 id="hand-check-heading" className="text-base font-semibold">
@@ -215,7 +220,7 @@ export function CheckList({ pariwarId, statementId, disabled, onBusyChange, onOu
             />
           </label>
           {countPrompt || differs ? (
-            <p id="check-count-prompt" role="alert" className="font-medium" data-testid="check-count-prompt">
+            <p key={presses.count} id="check-count-prompt" role="alert" className="font-medium" data-testid="check-count-prompt">
               {countPrompt ? t.countPrompt : t.countDiffers}
             </p>
           ) : null}
@@ -268,7 +273,7 @@ export function CheckList({ pariwarId, statementId, disabled, onBusyChange, onOu
                 ))}
               </fieldset>
               {prompted ? (
-                <p id="send-back-prompt" role="alert">
+                <p key={presses.sendBack} id="send-back-prompt" role="alert" data-testid="send-back-prompt">
                   {t.sendBackPrompt}
                 </p>
               ) : null}
@@ -277,7 +282,11 @@ export function CheckList({ pariwarId, statementId, disabled, onBusyChange, onOu
                   ref={write.submitRef}
                   type="button"
                   className="w-fit rounded border px-3 py-1"
-                  onClick={() => (reason === null ? setPrompted(true) : decide({ accept: false, reason }))}
+                  onClick={() => {
+                    setPresses((p) => ({ ...p, sendBack: p.sendBack + 1 }));
+                    if (reason === null) setPrompted(true);
+                    else decide({ accept: false, reason });
+                  }}
                   data-testid="check-send-back"
                 >
                   {t.sendBack}

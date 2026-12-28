@@ -11,7 +11,7 @@
 import { schema } from '@twt/domain';
 
 import { cellText } from './cells.js';
-import { findPaymentNumber, numbersAfterChannel, numbersAround, numbersIn, numbersPrinted, savedPaymentNumber } from './payment-number.js';
+import { findPaymentNumber, inReferences, isMobile, numbersAfterChannel, numbersAround, numbersIn, numbersPrinted, savedPaymentNumber } from './payment-number.js';
 import { isInWindow, proveTable, textIn, type Line, type NotProvedReason, type ReadingContext } from './prove.js';
 import { StatementReaderBusyError } from './open-file.js';
 import { openStatement, rowsOfFile, withinTime } from './read-file.js';
@@ -101,14 +101,17 @@ type Answer = Omit<Extract<ListCheck, { outcome: 'disagrees' }>, 'password'> | O
 
 function depositOf(line: Line, columns: Columns): Deposit {
   const cells = line.row.cells.map(cellText);
-  const found = findPaymentNumber(columns.reference.map((i) => cells[i]!), textIn(line.row, columns.narration));
+  const references = columns.reference.map((i) => cells[i]!);
+  const found = findPaymentNumber(references, textIn(line.row, columns.narration));
   const own = new Set(cells.flatMap((cell) => [...numbersPrinted(cell)]));
   if (found.kind === 'found') own.add(found.number); // its place says so, a mobile's shape or not
   const printed = new Set([...own, ...numbersAround(line.row.near ?? '')]);
   // ⛔ Not `own.size`: any 22 letters and digits would do there, and a deposit without a number would raise a doubt for nothing.
   const hasOwn = found.kind !== 'none' || cells.some((cell) => numbersIn(cell).length > 0);
   const stated = new Set(cells.flatMap((cell) => [...numbersAfterChannel(cell)]));
-  return { date: line.date.iso, paise: line.change, own, printed, hasOwn, reach: stated.size > 0 ? stated : hasOwn ? own : printed };
+  // ⛔ A line that shows only a mobile number binds nothing: the payment's number may stand on the next row. In a reference column it does.
+  const binds = hasOwn && (inReferences(references)?.kind === 'found' || [...own].some((n) => !isMobile(n)));
+  return { date: line.date.iso, paise: line.change, own, printed, hasOwn, reach: stated.size > 0 ? stated : binds ? own : printed };
 }
 
 function addTo(groups: Map<string, number[]>, key: string, i: number): void {

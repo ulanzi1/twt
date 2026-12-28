@@ -181,6 +181,7 @@ export const bankStatementsEn = {
         quote: 'Row {row}: a quotation mark is opened and not closed.',
         extra: 'Row {row}: there are more values than headings. Put an amount that has commas in quotation marks.',
         number_column: 'Row {row}: the payment number is not in the third column. Add a heading row, or move it there.',
+        split: 'Row {row}: this looks like an amount split in two by its comma. Put the amount in quotation marks.',
       },
       more: 'And {count} more.',
       outside: '{count} lines outside {from} to {to} were left out.',

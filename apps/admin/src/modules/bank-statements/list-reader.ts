@@ -9,7 +9,7 @@
 
 import { STATEMENT_LIST_MAX_LINES, STATEMENT_LIST_MAX_PAISE } from '@twt/contracts';
 
-export type ListProblemCode = 'date' | 'amount' | 'amount_too_large' | 'number_changed' | 'number' | 'number_column' | 'columns' | 'extra' | 'quote';
+export type ListProblemCode = 'date' | 'amount' | 'amount_too_large' | 'number_changed' | 'number' | 'number_column' | 'columns' | 'extra' | 'split' | 'quote';
 export interface ListProblem {
   /** As the person sees it in their file: the first row is 1. */
   readonly row: number;
@@ -65,8 +65,13 @@ export function dayOf(raw: string): string | null {
   return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day ? day : null;
 }
 
-/** A date at the start of a line inside one cell: a stray quotation mark has swallowed payments into it. */
-const SWALLOWED = /\n\s*"?(?:\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}-\d{2}-\d{2})/;
+/** A date as a payment's line carries it. */
+const DATE_IN_LINE = /\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}-\d{2}-\d{2})\b/;
+/**
+ * Has a quoted cell swallowed payments? A later line of it then holds a date AND the separator, wherever on the line the date stands. ⛔ Not the date
+ * alone: a two-line note may well end in one.
+ */
+const hasSwallowed = (cell: string, separator: string): boolean => cell.split('\n').slice(1).some((line) => line.includes(separator) && DATE_IN_LINE.test(line));
 
 /**
  * One separator over the whole text; a cell in quotes may hold it. A row keeps its number, so a blank one counts. `badQuote`: the row where a quoted
@@ -91,7 +96,7 @@ function rowsBy(text: string, separator: string): { readonly rows: string[][]; r
         i += 1;
       } else {
         quoted = false;
-        if (SWALLOWED.test(cell)) badQuote ??= openedAt;
+        if (hasSwallowed(cell, separator)) badQuote ??= openedAt;
       }
     } else if (c === '"' && cell.trim() === '') {
       quoted = true;
@@ -123,6 +128,9 @@ const isWord = (cell: string): boolean => /\p{L}/u.test(cell) && !/\d{3}/.test(c
 const wordsOf = (cell: string): string =>
   cell.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').replace(/[_\-./\\|()]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 
+/** A column that says which way the money went: "Dr/Cr", "Debit/Credit", "D/C", "Type". ⛔ One that says "amount" holds amounts. */
+const DR_CR = /^(?:(?:dr cr|cr dr|debit credit|credit debit|d c|c d)(?: (?:indicator|flag|type))?|(?:(?:txn|tran|transaction) )?type)$/;
+
 /** The columns by the words of a heading row; `null`: this is no heading row; `unusable`: it is one, and has no date or no amount. */
 function headingOf(row: readonly string[]): Columns | 'unusable' | null {
   const filled = row.filter((c) => c !== '');
@@ -132,10 +140,15 @@ function headingOf(row: readonly string[]): Columns | 'unusable' | null {
   const date = at(words, /^(?!.*value).*\bdate\b/, /\bdate\b/);
   // ⛔ A date, a balance, a slip or a number is no amount, whatever else its heading says; nor is a column of withdrawals.
   const money = words.map((w) => (/\b(?:date|balance|slip|ref|number|no|id|type)\b/.test(w) || (/\b(?:debit|withdrawals?|withdrawn)\b/.test(w) && !/\b(?:credit|deposit)/.test(w)) ? '' : w));
-  const amount = at(money, /(?:deposit|credit).*(?:amount|\bamt\b)|(?:amount|\bamt\b).*(?:deposit|credit)/, /^(?:deposit|credit)s?$/, /amount|\bamt\b/, /deposit|credit/);
+  const amountOf = (of: readonly string[]): number =>
+    at(of, /(?:deposit|credit).*(?:amount|\bamt\b)|(?:amount|\bamt\b).*(?:deposit|credit)/, /^(?:deposit|credit)s?$/, /amount|\bamt\b/, /deposit|credit/);
+  // A "Debit/Credit" column is taken for the amounts only when no other column can be.
+  const named = amountOf(money.map((w) => (DR_CR.test(w) ? '' : w)));
+  const amount = named >= 0 ? named : amountOf(money);
   const undated = words.map((w) => (/\bdate\b/.test(w) ? '' : w));
-  const number = at(undated, /\bpayment (?:number|num|no|id|ref)\b|\butr\b|\brrn\b|\b(?:transaction|txn) (?:id|number|num|no|ref)\b/, /\bref/, /^number$/);
-  const drCr = at(words, /^(?:dr cr|cr dr|type|txn type|transaction type)$/);
+  // ⛔ In this order: a "Transaction ID" beside a "UTR" or a "Reference No" is the bank's own id, not the payment's number.
+  const number = at(undated, /\bpayment (?:number|num|no|id|ref)\b|\butr\b|\brrn\b/, /\bref/, /\b(?:transaction|txn) (?:id|number|num|no)\b/, /^number$/);
+  const drCr = words.findIndex((w, i) => i !== amount && DR_CR.test(w));
   return date < 0 || amount < 0 ? 'unusable' : { date, amount, number: number < 0 ? null : number, drCr: drCr < 0 ? null : drCr, width: row.length };
 }
 
@@ -148,7 +161,9 @@ export function readList(text: string, days: DriveDays): ReadList {
   // The first separator that divides the first filled row: a tab before a semicolon before a comma, for an amount may hold commas.
   const tables = ['\t', ';', ','].map((s) => rowsBy(clean, s));
   const isDivided = ({ rows }: { readonly rows: readonly string[][] }): boolean => (rows.find((r) => r.some((c) => c !== ''))?.length ?? 0) > 1;
-  const { rows, badQuote } = tables.find(isDivided) ?? tables[0]!;
+  const chosen = tables.find(isDivided) ?? tables[0]!;
+  const { rows, badQuote } = chosen;
+  const isCommaList = chosen === tables[2];
   if (badQuote !== null) return { lines: [], outside: 0, problems: [{ row: badQuote, code: 'quote' }], tooMany: false };
 
   const lines: ReadLine[] = [];
@@ -183,6 +198,12 @@ export function readList(text: string, days: DriveDays): ReadList {
       continue;
     }
     const written = cells[columns.amount] ?? '';
+    // ⛔ `1,500` without quotation marks, where a column follows: the amount reads `1` and the next value `500`. Rupees 1 to 99 before two or
+    // three digits is that, and no drive's deposit.
+    if (isCommaList && /^(?:₹|rs\.?)?\s*\d{1,2}$/i.test(written) && /^(?:\d{2}|\d{3})(?:\.\d{1,2})?(?:\s*cr)?$/i.test(cells[columns.amount + 1] ?? '')) {
+      problems.push({ row, code: 'split' });
+      continue;
+    }
     const amountPaise = paiseOf(written);
     // Money that went out, however it is written; and `500,00`, which would be read a hundred times too large.
     const isNotPaidIn = /[-−–(]|dr\.?\s*$/i.test(written) || /,\d{1,2}(?![\d,])/.test(written) || (columns.drCr !== null && /^(?:dr|d|debit|withdrawal)\.?$/i.test(cells[columns.drCr] ?? ''));

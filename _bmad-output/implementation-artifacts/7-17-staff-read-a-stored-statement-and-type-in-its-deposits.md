@@ -167,7 +167,7 @@ It does not promise that the statement reaches back to the first day: that is sh
 - **A lost answer:** the same act sent again by the same person answers 409 with its own code (`already_accepted`, `already_sent_back`), shown as done, as `isAlreadySetAside` does.
 - Each act: display name first (none: 409, nothing written), its own transaction, audit after the commit, refusals audited too. ⛔ A line or a number in an audit line.
 
-**AC6 - What accepting does, in ONE transaction**, whether the system or a person accepts. `lockPaymentDecisions` first, then the version's row `FOR UPDATE` when there is one, then **everything about the drive and the file is asked again** (the file still waits, no other version waits, the drive is `live` or `closed`), then:
+**AC6 - What accepting does, in ONE transaction** (code review, `2026-12-28-694`: the event also carries `coversDrive`), whether the system or a person accepts. `lockPaymentDecisions` first, then the version's row `FOR UPDATE` when there is one, then **everything about the drive and the file is asked again** (the file still waits, no other version waits, the drive is `live` or `closed`), then:
 1. the lines are saved in `bank_statement_entries` under the ORIGINAL upload's event id: `entry_type: 'credit'`, `parser_version: 'list@1'`, the upload's bank, an id derived from the drive, the statement and the line's place (UUIDv5, a new pinned namespace);
 2. `reconciliation.statement-transcribed` on the pool stream: `{ poolId, statementEventId, transcriptionId, lineCount, coversFrom, coversTo, coversClose, sentByActorId, checkedBy: 'system' | 'person', transcribedAt }`, strict; `actor_id` is whoever accepted, or the sender when the system did. `coversClose`: `coversTo` is on or after the drive's last day
    (`endInclusive`, with `windowDays`; unknown: `false`). `coversFrom` decides nothing here;
@@ -189,7 +189,7 @@ A version that waits is written under the same lock, after the same questions: t
 - Refused while a version waits, and when the file is already transcribed, closed, or its drive settled. Lock and re-ask as AC6. Sent again after a lost answer: `already_closed`, shown as done.
 - New status `closed_by_staff`, after `empty` and before `needs_transcription`; the page shows the reason, when and who. It holds nothing and never counts as the late statement.
 
-**AC10 - Requests are answered one by one (F2, F3, F5, F6).** One shared function answers "is this request still open?" for the list and the case.
+**AC10 - Requests are answered one by one (F2, F3, F5, F6).** (Code review: a later list with NO deposits answers no other file's request, though it is `read`.) One shared function answers "is this request still open?" for the list and the case.
 - It finds the request's own upload by `objectKey` (both events carry it; each upload mints its own). Answered when that upload is transcribed or closed.
 - **Otherwise today's rules stand, all of them:** the review list takes a later read statement of any bank; the trustee's warning only one of the same bank (`isSameBankOnEvents`), or any when the request names no bank, or when its bank is no longer on a claim with one bank (`isGone`). A request with no `objectKey` keeps today's rule.
 - The review list's "Statement transcription" row is there while ANY request of the drive is open, dated by the oldest open one, and links to the Bank statements page.
@@ -317,11 +317,29 @@ Dismissed (5): the page reporting the opposite of what was decided (the server a
 **Patched 2026-12-28** (the 13 above), with six new staff sentences approved by BigDev in the review. Each new test was run with its fix undone and failed. The cache inputs of `@twt/admin#test` now name the two server files its reader test loads. Walked in a real browser afterwards (below).
 
 **After the four chunks, 2026-12-28.**
-- **Full run** (`ci:local`, fresh PostgreSQL 16.16, at `76e7d934d`): 43 of 44 jobs passed; `test (unit)` failed. Its 5,000-deposit timing test had hit the 2 s limit: the chunk 1 fix for broken numbers had raised the check's own work from a median 110 ms to 149 ms. Fixed in `84ad484b4` (125 ms, against 125 ms for the code before the review in the same session).
+- **Full run** (`ci:local`, fresh PostgreSQL 16.16, at `76e7d934d`): 44 of 45 jobs passed; `test (unit)` failed. Its 5,000-deposit timing test had hit the 2 s limit: the chunk 1 fix for broken numbers had raised the check's own work from a median 110 ms to 149 ms. Fixed in `84ad484b4` (125 ms, against 125 ms for the code before the review in the same session).
 - **Unit tests again:** at `--concurrency=4` they failed two more times under load from the run itself (parser time limits and speed checks; module-loading timeouts in api and jobs files this story does not touch; a mobile timing test once). At `--concurrency=2` all 39 tasks passed, 36 of them from turbo's cache. So: passed at two, failed at four, never one clean run.
 - The API reconciliation tests (102) were run again after `84ad484b4`.
 - **Browser pass** (headless Chromium, real API and admin dev server, seeded drives, a helpline worker and a finance officer): 31 of 31 checks, with axe on the list, the form and the checking view, one step by keyboard and one view at 375 px. It found one flaw no test had: "Compare every line with the bank's file" over a list with no line. Fixed, and walked again from a fresh seed (31 of 31). Not shown in the browser: the `wrong_days` sentence (it needs the matcher), a real Google bucket, a screen reader, another browser.
 - **Samples:** a correction to what chunk 1 recorded. On ICICI, "every changed number is seen" could not fail, because its right list already raises 9 doubts. Counting only NEW doubts: Axis 22 of 22, Canara 15 of 15, ICICI 66 of 66.
+
+**Review of the fixes, 2026-12-28, diff `3310afce2..6e2a7f8e7`** (BigDev asked whether the patches had been reviewed; they had been read back by the session only). All three reviewers reported. The Acceptance Auditor: of the 38 patched items, 33 done, 5 done in part, none missing.
+
+- [x] [Review][Patch] (medium) A "Transaction ID" column is taken before "UTR" or "Reference No": wrong numbers go out, or a right list is refused. A fault of the chunk 4 fix [apps/admin/src/modules/bank-statements/list-reader.ts:136] — reproduced.
+- [x] [Review][Patch] (medium) `Debit/Credit`, `D/C` and `Cr/Dr Indicator` columns are not recognised, so a `DR` row is sent as a deposit; with `Debit/Credit` it was refused before the fix [apps/admin/src/modules/bank-statements/list-reader.ts:138] — reproduced.
+- [x] [Review][Patch] (medium) An unquoted `1,500` is still sent as ₹1 when a column follows the amount within the headings [apps/admin/src/modules/bank-statements/list-reader.ts:180] — reproduced.
+- [x] [Review][Patch] (medium) After "your count differs", a count request that fails shows "differs" for the new number, which nobody checked. A fault of the chunk 4 fix [apps/admin/src/modules/bank-statements/CheckList.tsx:187] — reproduced.
+- [x] [Review][Patch] (medium) The test "a nameless close is refused" cannot fail: a version is waiting, so it is 409 either way [apps/api/tests/integration/reconciliation/statement-lists.spec.ts:283]
+- [x] [Review][Patch] (low) A stray quotation mark still drops lines when the date is not the first column; and a closed two-line note with a date on its second line refuses the whole list [apps/admin/src/modules/bank-statements/list-reader.ts:69]
+- [x] [Review][Patch] (low) A deposit whose line shows only a mobile number can no longer take the number on the next row: a right list is doubted. A fault of the chunk 1 fix [packages/bank-parsers/src/check-list.ts:105] — reproduced.
+- [x] [Review][Patch] (low) The checking view keeps the old list after "no longer waits"; "The sender says …" is shown to the sender too; its two prompts are not announced when repeated [apps/admin/src/modules/bank-statements/CheckList.tsx]
+- [x] [Review][Patch] (low) Records and documents: ADR-0035's and ADR-0034's addenda and the runbook predate `-693` to `-695`; a stale comment (`statement-lists.handlers.ts:186`); AC6, AC10, "How the check works" and the File List; `-694`'s sentence not checked against the Niyamavali.
+
+Dismissed (7): `500/-` refused (it was refused before the fix too); a locked file that never opens in time (the recorded side effect); a refused file choice clearing typed text (the fix's purpose); a fourth column in a list without headings refusing a cash row (nothing is sent, and a heading row is a way out); a short unproved file not asked when staff type the days (the second person checks the days); a CSV foot with no blank line before it read as next to the last payment (the same limit as a one-page PDF); the failed-mark test (seen to fail without the fix).
+
+**Patched 2026-12-28** (the 9 above), with one new staff sentence approved by BigDev. Each code fix has a test that was run with the fix undone and failed; two of those tests first passed without their fix and were rewritten until they failed. On BigDev's samples the right lists raise the same doubts and every changed or borrowed number is seen.
+
+**`-694`'s member sentence against the Niyamavali** (the draft rulebook): its only related text is the definition of a skip (Part 3: a cycle that closed with no live, unreversed confirmation), which `-694` does not change, and no clause says when a bank statement counts. No clause to amend.
 
 
 ## Dev Notes
@@ -449,7 +467,7 @@ comments, documents and two new API tests changed (21 of 21 in their file).
 ### Completion Notes List
 
 - 2026-12-28: **built** (all tasks). What it does: a file the system cannot prove is opened by staff, a list of its deposits is added and checked by the system against the bank's own file, a second person looks only when the system is not sure, and the drive goes on to Verified. Proved over HTTP with the real reader, the real matcher in its own process and the real sweeps.
-- **How the check works** (`packages/bank-parsers/src/check-list.ts`): 7.19's proof without its rule about payment numbers gives the dates and amounts; the lines and the deposits of one day and amount are then paired off, first on numbers printed on the payment's own line, then on those next to it. `readStatementFile` answers exactly as before on 19 shapes, pinned before the first change.
+- **How the check works** (`packages/bank-parsers/src/check-list.ts`): 7.19's proof without its rule about payment numbers gives the dates and amounts; the lines and the deposits of one day and amount are then paired off, each deposit taking only the number right after its channel word, else one on its own line, and only a deposit that prints none one next to it (as changed by the code review, `-693`). `readStatementFile` answers exactly as before on 19 shapes, pinned before the first change.
 - **Differences from the text of the story, each on purpose:**
   1. AC1 says that the list shows how many lines a sent list has. For a file that proves nothing it shows none: the second person must count the deposits BEFORE seeing the list's number (DL6), and the page beside it would have told them. The API holds the lines back too, not only the page.
   2. An audit row keeps only a hash of its context, so "password shown: yes or no" and the statement's id stand in the row's `resource_locator`, where a person can read them.
@@ -461,6 +479,7 @@ comments, documents and two new API tests changed (21 of 21 in their file).
   8. (code review, `2026-12-28-694`) The sixth missing-statement word `wrong_days`, the question `stops_early` before a short file's list is accepted, and a list with no deposits answers no other file's request. Three new sentences for staff, approved by BigDev in the review.
   9. (code review, `2026-12-28-695`) A key service that does not answer at opening is said to be temporary. A locked file not opened in time is "busy", never "proves nothing".
   10. (code review, chunk 4) The list preview says how many lines have a payment number; three more row problems (an open quote, more values than headings, a number further on than the third value); the second person is told a list says the file has no deposit; a file that staff added says when it is due, not what "the family was told".
+  11. (review of the fixes) One more row problem, for an amount that an unquoted comma split in two.
 - **Shared test harness:** the journey of 7.19's end-to-end spec moved to `_journey.ts`. Its sweeps now see only their own Pariwar's cycles: spec files run side by side on one database, and another file's sweep closed or settled this one's drive in the middle of a test (seen once).
 - **The staff wording is approved** by BigDev (2026-12-28, in session, from its main sentences).
 - **Not done here, and whose it is:** Row 81 (f) gets its MET line at landing. The program that makes the list is row `7-26`. HDFC's locked sample waits for BigDev's password. The signed link was tested against a stand-in, not a real bucket.
@@ -537,6 +556,7 @@ comments, documents and two new API tests changed (21 of 21 in their file).
 - `docs/runbooks/helpline-bank-statement-files.md`
 - `docs/runbooks/personal-data-breach-response.md`
 - `packages/bank-parsers/README.md`
+- `packages/bank-parsers/tests/read-file-limits.test.ts`
 - `packages/bank-parsers/src/cells.ts`
 - `packages/bank-parsers/src/index.ts`
 - `packages/bank-parsers/src/kind.ts`
@@ -565,12 +585,14 @@ comments, documents and two new API tests changed (21 of 21 in their file).
 - `packages/domain/src/reconciliation/statement-read-write.ts`
 - `packages/domain/src/schema/index.ts`
 - `packages/domain/tests/integration/reconciliation/statement-drives-read.spec.ts`
+- `packages/domain/tests/reconciliation/matcher-invariants.test.ts`
 - `packages/domain/tests/reconciliation/payment-resolution.test.ts`
 - `packages/events/src/registry.ts`
 - `packages/logger/src/censor-keys.ts`
 - `packages/platform-adapters/src/bank-statement-storage/gcs.ts`
 - `packages/platform-adapters/src/bank-statement-storage/in-memory.ts`
 - `packages/platform-adapters/src/bank-statement-storage/local-fs.ts`
+- `turbo.json`
 
 ### Change Log
 
@@ -593,3 +615,4 @@ comments, documents and two new API tests changed (21 of 21 in their file).
 | 2026-12-28 | 3.3 | Code review, chunk 3 of 4 (server): 1 decision (`-695`), 10 patched, 1 deferred, 11 dismissed |
 | 2026-12-28 | 3.4 | Code review, chunk 4 of 4 (screens): 13 patched, 1 deferred, 5 dismissed. All four chunks reviewed |
 | 2026-12-28 | 3.5 | Full run and browser pass after the review; the check's own work back to its earlier time; one wording flaw fixed |
+| 2026-12-28 | 3.6 | Review of the review's own fixes: 9 patched, 7 dismissed |

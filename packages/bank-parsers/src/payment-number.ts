@@ -28,7 +28,7 @@ function usable(token: string): string | null {
 }
 
 /** `91` and an Indian mobile number: twelve digits that are no payment number, unless their place says so. */
-const isMobile = (token: string): boolean => /^91[6-9]\d{9}$/.test(token);
+export const isMobile = (token: string): boolean => /^91[6-9]\d{9}$/.test(token);
 
 /** A channel word starts a word (`UPIAR/…` too) and is no part of an address (`name@upi`). */
 const CHANNEL = String.raw`(?<![A-Za-z@])(?:UPI|IMPS|NEFT|RTGS)[A-Za-z]{0,6}`;

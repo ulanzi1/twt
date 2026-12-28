@@ -85,6 +85,7 @@ On **Bank statements**, under the drive:
 
 - *Waiting to be read*, and after a short while *Read*, with *"… deposits, read from a list that staff added. It covers … to …"*.
 - *The statement added after the drive closed stops before the last day to pay:* the list was used, and the drive still needs a statement that reaches the last day.
+- *The statement added after the drive closed does not cover any day of this drive:* it is for the wrong dates. Ask the family for the statement that covers the days of the drive.
 
 ## 5. Contact escalation list
 

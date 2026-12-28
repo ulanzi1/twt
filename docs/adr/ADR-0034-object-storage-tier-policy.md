@@ -178,7 +178,8 @@ The read link has its first caller (it was a reserved seam since Story 9.3): `PO
 
 - **Who:** the helpline, the finance officer and the Pariwar Admin (Trustee-ratified, [`2026-12-28-692`](../../.decision-log.md#decision-2026-12-28-692)), after a fresh code.
 - **What is audited:** each opening, as one line that is written and waited for BEFORE the link exists. It names the statement, the person, and whether a password was shown. ⚠ An audit row keeps
-  only a hash of its `context`, so the statement's id and that yes or no stand in the readable `resource_locator`. A refused opening has its own line.
+  only a hash of its `context`, so the statement's id and that yes or no stand in the readable `resource_locator`. A refused opening has its own line. When the key service gives no password that may be the file's, the code is `password_unavailable` and staff are told to try again
+  ([`2026-12-28-695`](../../.decision-log.md#decision-2026-12-28-695)).
 - **The link:** five minutes, and always a download (`response-content-disposition: attachment`) under a name of ours. ⚠ As with the KYC copies: the link is a bearer link while it lasts, and a second
   download within it is not audited. ⚠ Not tried against a real Google bucket: the adapter's call is tested with a stand-in.
 - **The one exception to "never sent anywhere" above:** the password that opens THIS file is shown to the person who downloads it
@@ -248,7 +249,7 @@ delete" (`docs.cloud.google.com/storage/docs/disable-soft-delete`).
 
 | Date | Status flip | Author | Notes |
 |---|---|---|---|
-| 2026-12-28 | Addendum (Story 7.17) | BigDev (Solo Builder) | The read link has a caller; what is audited; the one exception for a password; the lists. Decisions `2026-12-27-691`, `2026-12-28-692`. |
+| 2026-12-28 | Addendum (Story 7.17) | BigDev (Solo Builder) | The read link has a caller; what is audited; the one exception for a password; the lists. Decisions `2026-12-27-691`, `2026-12-28-692`, `-695`. |
 | 2026-12-27 | Addendum (Story 7.19) | BigDev (Solo Builder) | The life of a locked statement's password. Decisions `2026-12-27-681`, `-683`. |
 | 2026-11-29 | Amendment A (KYC identity-document copies) — drafted, UNRATIFIED | BigDev (Solo Builder), via Story 3.16 | Authors the KYC-document portion this ADR's ratification left unauthored, under author-commit `2026-11-29-532` (building `-502` items 2–3 and `-531`). Plain bytes in their own bucket under the provider's at-rest encryption + audited 300 s signed reads (O2's answer; costs stated); retention per `-502` / `-531`; deletion by the app, ⛔ lifecycle rule; soft-delete retention ZERO, ⛔ versioning. The ratified bank-statement portion is unchanged. Live GCP state UNVERIFIED (⛔ `gcloud` in the session). Two-trustee sign-off = roster Row 61 (c). |
 | 2026-08-01 | drafted → ratified (bank-statement portion) | Dhiraj Rahul + Kalpana Bharti | Ratified at the 2026-08-01 Trustee Panel session as part of the ADR-0032/0033/0034/0035 batch, alongside ADR-0036 ratified earlier the same day. Scope explicitly limited to the bank-statement portion — the KYC/death-cert/Note-PDF portions remain unauthored and unratified. `.decision-log.md` Decision `2026-08-01-071`; consent sheet `adr-ratification-consent-sheet-2026-08-01-bank-statement-batch.md`. |

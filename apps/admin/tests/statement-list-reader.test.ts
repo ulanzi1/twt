@@ -132,3 +132,45 @@ describe('⛔ nothing is taken in wrongly without a word (code review of 7.17)',
   });
 });
 
+describe('faults that the first fixes left or brought (review of the fixes)', () => {
+  const row = `02/12/2026,500,${A}`;
+  it('a bank’s own "Transaction ID" never wins over the UTR or the reference', () => {
+    const id = '999900000001';
+    for (const [headings, line] of [
+      ['Date,Transaction ID,Amount,UTR', `02/12/2026,${id},500,${A}`],
+      ['Date,Transaction ID,Reference No,Amount', `02/12/2026,${id},${A},500`],
+      ['Date,Txn No,UTR No,Amount', `02/12/2026,S12345678,${A},500`],
+      ['Date,Amount,Transaction ID', row],
+    ]) expect([headings, plain(`${headings}\n${line}`).lines]).toEqual([headings, [[2, '2026-12-02', 50_000, A]]]);
+  });
+
+  it('money that went out, under any heading that says which way it went', () => {
+    for (const heading of ['Debit/Credit', 'Credit/Debit', 'D/C', 'Cr/Dr Indicator', 'Dr | Cr', 'Tran Type']) {
+      const word = heading === 'D/C' ? 'D' : heading === 'Debit/Credit' ? 'DEBIT' : 'DR';
+      expect([heading, plain(`date,amount,${heading},utr\n02/12/2026,500,${word},${A}`).problems]).toEqual([heading, ['2:amount']]);
+    }
+    // Beside a column headed only "Credit (INR)" or "Deposit (Rs.)", it is not the one with the amounts.
+    for (const headings of ['date,debit/credit,credit (inr),utr', 'date,d/c,deposit (rs),utr']) expect([headings, plain(`${headings}\n02/12/2026,CR,500,${A}`).lines]).toEqual([headings, [[2, '2026-12-02', 50_000, A]]]);
+    // … and one such column that holds the amounts themselves is still read.
+    expect(plain(`date,debit/credit,utr\n${row}`).lines).toEqual([[2, '2026-12-02', 50_000, A]]);
+  });
+
+  it('an unquoted thousands comma where a column follows the amount', () => {
+    for (const [headings, line] of [
+      ['date,amount,narration', '02/12/2026,1,500'],
+      ['date,amount,note', '02/12/2026,12,500,'],
+      ['date,amount,utr,note', '02/12/2026,1,50,000'],
+      ['date,amount,dr/cr,utr', '02/12/2026,1,500.00 Cr,'],
+    ]) expect([line, plain(`${headings}\n${line}`)]).toEqual([line, { lines: [], outside: 0, problems: ['2:split'] }]);
+    expect(plain(`date,amount,utr\n02/12/2026,12.25,${A}`).problems).toEqual([]);
+    expect(plain('date,amount,note\n02/12/2026,500,101').lines).toHaveLength(1);
+    expect(plain('date;amount;note\n02/12/2026;5;100').lines).toHaveLength(1); // not a comma list
+  });
+
+  it('a quote that swallowed payments whatever column the date is in; a two-line note that ends in a date is only a note', () => {
+    const swallowed = `sr,date,amount,note\n1,02/12/2026,500,"open\n2,03/12/2026,500,x\n3,04/12/2026,500,y"`;
+    expect(plain(swallowed)).toEqual({ lines: [], outside: 0, problems: ['2:quote'] });
+    expect(plain('date,amount,note\n02/12/2026,500,"cheque dated\n01/12/2026"').lines).toHaveLength(1);
+  });
+});
+

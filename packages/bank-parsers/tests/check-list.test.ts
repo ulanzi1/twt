@@ -265,6 +265,15 @@ describe('the numbers', () => {
     expect(await doubts(list, [upi(6), upi(13)], oneLine)).toEqual([]);
   });
 
+  it('⛔ a line that shows only a mobile number binds nothing: the number on the next row is the payment’s', async () => {
+    for (const text of ['UPI/919876543210/NAME', 'UPI/CR/919876543210/NAME']) {
+      const pages = pdfPages([{ date: day(3), text, amount: 500 }], { wrap: (w) => ({ lines: [w], on: 0 }) });
+      const y = pages[0]!.find((w) => w.text === text)!.y;
+      pages[0]!.push({ x: 130, y: y - 10, text: '512345678901', size: 6 });
+      expect(await doubts([{ date: day(3), paise: 50_000, number: '512345678901' }], [], pdf(pages))).toEqual([]);
+    }
+  });
+
   it('two numbers left out at one deposit are one doubt', async () => {
     const at = list.findIndex((l) => l.number === upi(7));
     expect(await doubts(cell(list, at, { number: null }), [upi(6), upi(7)])).toEqual([`number_left_out@${at}`]);

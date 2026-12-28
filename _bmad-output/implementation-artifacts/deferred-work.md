@@ -17959,3 +17959,7 @@ Added the same day by the three review rounds over the patches themselves. All l
 
 - A later statement of the same bank that was read answers an older unread file's request, and clears its warning, whatever days the later one covers (`-667` item 2, built by Story 7.14; a staff list behaves the same). Nothing tests that the later statement covers the older one's days.
 
+## Deferred from: code review of 7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md, chunk 3 (2026-12-28)
+
+- `readStatementPasswords` decrypts through the key service inside the caller's database transaction, so a hanging key service holds a pool connection. Story 7.19's upload does it, and 7.17's open and send copy it. Fix in one place: read the rows in the transaction, decrypt after it.
+

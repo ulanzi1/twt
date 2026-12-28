@@ -28,6 +28,7 @@ the statement in. A program on an office computer makes a list of the deposits, 
 1. **Bank statements** → the drive → **Open this file**.
 2. **Open the file.** The page gives a link that works for five minutes. Each opening is recorded with your name.
    - *This file is locked. This password opens it:* → **Copy the password**, and type it when the computer asks.
+   - *We could not get the password just now:* wait a minute and open the file again. ⛔ Do not ask the family for another file, and do not close the request for this.
    - *We have no password that opens it:* ⛔ do not ask the family for it. Ask for a file without a password, or for Excel or CSV.
 3. **Make the list** with the program. One deposit on each line: **date, amount, payment number**.
    - Every deposit in the days that the page names, and nothing else. Lines outside those days are left out by themselves.

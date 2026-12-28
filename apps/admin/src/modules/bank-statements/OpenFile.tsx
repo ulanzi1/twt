@@ -119,7 +119,7 @@ export function OpenFile({ pariwarId, statementId, disabled, onBusyChange }: Sec
           {!opened.locked ? <p>{t.notLocked}</p> : null}
           {opened.locked && opened.password === null ? (
             <p role="alert" className="font-medium" data-testid="hand-file-no-password">
-              {t.noPassword}
+              {opened.password_unavailable ? t.passwordUnavailable : t.noPassword}
             </p>
           ) : null}
           {opened.password !== null ? (

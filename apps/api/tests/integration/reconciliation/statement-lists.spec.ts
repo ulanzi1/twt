@@ -12,7 +12,7 @@ import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
 import { BANK, LAST_DAY_IS_TODAY, createJourney, logCollector, type Drive, type Journey } from './_journey.js';
 import { listOf, officeWorker, said, type OfficeWorker } from './_office.js';
 
-const seam = vi.hoisted(() => ({ auditFails: false, busyReader: false, order: [] as string[], onRead: (): void => undefined }));
+const seam = vi.hoisted(() => ({ auditFails: false, busyReader: false, markFails: false, order: [] as string[], onRead: (): void => undefined }));
 vi.mock('@twt/bank-parsers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@twt/bank-parsers')>();
   const orBusy = <A extends unknown[], R>(work: (...args: A) => Promise<R>) => (...args: A): Promise<R> => {
@@ -26,6 +26,11 @@ vi.mock('@twt/domain', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@twt/domain')>();
   return {
     ...actual,
+    reconciliation: {
+      ...actual.reconciliation,
+      markStatementPasswordUsed: (...args: Parameters<typeof actual.reconciliation.markStatementPasswordUsed>) =>
+        seam.markFails ? Promise.reject(new Error('the database blinked')) : actual.reconciliation.markStatementPasswordUsed(...args),
+    },
     audit: {
       ...actual.audit,
       writeAuditEntry: (...args: Parameters<typeof actual.audit.writeAuditEntry>) => {
@@ -168,6 +173,48 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     expect(audits(id)).toEqual(['statement_file_open_rejected reader_busy', 'statement_file_open_rejected file_unavailable']);
   });
 
+  it('AC2 — a password that opened a file, at opening or with a list, is marked used; a failed mark throws nothing away (7.17)', async () => {
+    const id = await unread(pdf(pdfPages(list, BELOW), { lock: { user: 'USED 7', owner: 'o' } }), 'USED 7');
+    const age = () => app.pool.query(`UPDATE statement_file_passwords SET last_used_at = now() - interval '9 days' WHERE pool_id = $1`, [d.poolId]);
+    const recent = async () => (await j.rowsOf<{ n: string }>(`SELECT count(*) AS n FROM statement_file_passwords WHERE pool_id = $1 AND last_used_at > now() - interval '1 day'`, d.poolId))[0]!.n;
+    await age();
+    expect((await helpline.open(id)).json()).toMatchObject({ password: 'USED 7', password_unavailable: false });
+    expect(await recent()).toBe('1');
+    await age();
+    seam.markFails = true;
+    const sent = await helpline.send(id, { lines: right() });
+    seam.markFails = false;
+    expect(said(sent)).toBe('200 accepted');
+    const second = await unread(pdf(pdfPages(list, BELOW), { lock: { user: 'USED 7', owner: 'o' } }), 'USED 7');
+    await age();
+    expect(said(await helpline.send(second, { lines: right() }))).toBe('200 accepted');
+    expect(await recent()).toBe('1');
+  });
+
+  it('⛔ -695 — the key service gives one password and not the file’s: "not to be had just now", recorded so, and a list is not judged', async () => {
+    const own = await j.openDrive({ frozenAgoMs: LAST_DAY_IS_TODAY });
+    const locked = async (password: string): Promise<string> => {
+      expect(await j.family(own, pdf(pdfPages(list, BELOW), { lock: { user: password, owner: 'o' } }), password)).toEqual({ status: 200, said: 'fallback' });
+      return (await j.rowsOf<{ id: string }>(`SELECT event_id AS id FROM events_log WHERE stream_id = $1 AND event_type = 'reconciliation.statement-uploaded' ORDER BY event_version DESC LIMIT 1`, own.poolId))[0]!.id;
+    };
+    const first = await locked('ONE OF 2');
+    await locked('TWO OF 2');
+    const who = await officeWorker(app, webauthn, own.pariwarId, 'helpline_operator', 'Asha');
+    const real = app.deps.encryption.kms.decryptDek.bind(app.deps.encryption.kms);
+    /** The kept passwords are asked newest first: the second one is the first file's. */
+    const oneDown = () => vi.spyOn(app.deps.encryption.kms, 'decryptDek').mockImplementationOnce(real).mockRejectedValue(new Error('the key service is down'));
+    let down = oneDown();
+    const opened = (await who.open(first)).json();
+    down.mockRestore();
+    expect(opened).toMatchObject({ locked: true, password: null, password_unavailable: true });
+    expect(await recorded(first)).toEqual(['statement_file_opened password_unavailable']); // readable later, not only hashed
+    down = oneDown();
+    expect(said(await who.send(first, { lines: right() }))).toBe('503 list_check_unavailable');
+    down.mockRestore();
+    expect(await versions(first)).toEqual([]);
+    expect((await who.open(first)).json()).toMatchObject({ password: 'ONE OF 2', password_unavailable: false });
+  });
+
   it('⛔ AC2 — files that are not to be had stop opening files, never the families’ uploads', async () => {
     const own = await createTestApp({ webauthn }); // a server of its own: its breaker stays open for half a minute
     try {
@@ -182,6 +229,12 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
       expect(said(await who.open(rows[0]!.id))).toBe('503 list_file_unavailable');
       expect(gone.mock.calls.length).toBe(10); // its breaker is open …
       expect(await journey.family(drive, pdfFile(list, BELOW))).toEqual({ status: 200, said: 'fallback' }); // … and the upload's is not
+      // … nor is another Pariwar's staff: the breaker is each Pariwar's own.
+      gone.mockRestore();
+      const other = await journey.openDrive({ frozenAgoMs: LAST_DAY_IS_TODAY });
+      expect(await journey.family(other, pdfFile(list, BELOW))).toEqual({ status: 200, said: 'fallback' });
+      const theirs = await own.pool.query<{ id: string }>(`SELECT event_id AS id FROM events_log WHERE stream_id = $1 AND event_type = 'reconciliation.statement-uploaded'`, [other.poolId]);
+      expect((await (await officeWorker(own, webauthn, other.pariwarId, 'helpline_operator', 'Bina')).open(theirs.rows[0]!.id)).statusCode).toBe(200);
     } finally {
       await teardown(own);
     }
@@ -209,7 +262,32 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     else expect(drives.json()).toMatchObject(can);
     if (role === 'helpline_operator') await officer.sendBack(id, (await officer.list(id)).json<{ transcription_id: string }>().transcription_id);
   });
-  it('without a fresh code, without a name, unknown or another Pariwar’s: refused, and nothing written', async () => {
+  it('⛔ each of the five acts asks for a fresh code of ITS kind; accepting, sending back and closing need a name too', async () => {
+    const id = await unread();
+    const who = await officeWorker(app, webauthn, d.pariwarId, 'super_admin', 'Esha Admin'); // both keys: only the code can refuse
+    const at = (path: string) => `/api/v1/p/${d.pariwarId}/admin/reconciliation/statements/${id}/${path}`;
+    const version = randomUUID();
+    const bodies: [string, string, Record<string, unknown>][] = [
+      ['statement_hand_reading', 'open', {}],
+      ['statement_file_open', 'transcriptions', { transcription_id: version, lines: right(), covers: null, no_deposits: false, second_person: false }],
+      ['statement_file_open', `transcriptions/${version}/accept`, {}],
+      ['statement_file_open', `transcriptions/${version}/send-back`, { reason: 'line_wrong' }],
+      ['statement_file_open', 'close-request', { reason_code: 'cannot_be_read' }],
+    ];
+    for (const [otherCode, path, payload] of bodies) {
+      await who.confirm(otherCode);
+      expect([path, said(await who.client.inject({ method: 'POST', url: at(path), payload }))]).toEqual([path, expect.stringMatching(/^403 .*step_up_required/)]);
+    }
+    expect(await versions(id)).toEqual([]);
+
+    const nameless = await officeWorker(app, webauthn, d.pariwarId, 'finance_officer', undefined);
+    const waiting = randomUUID();
+    expect(said(await helpline.send(id, { transcription_id: waiting, lines: right(), covers: { from: '2026-01-01', to: today } }))).toBe('200 waiting');
+    for (const res of [await nameless.accept(id, waiting), await nameless.sendBack(id, waiting), await nameless.closeRequest(id, { reason_code: 'cannot_be_read' })]) expect(res.statusCode, res.body).toBe(409);
+    expect(await versions(id)).toEqual(['submitted']);
+  });
+
+  it('without a name, unknown or another Pariwar’s: refused, and nothing written', async () => {
     const id = await unread();
     const before = await j.rowsOf('SELECT 1 FROM statement_transcriptions WHERE pool_id = $1', d.poolId);
     const nameless = await officeWorker(app, webauthn, d.pariwarId, 'helpline_operator', undefined);
@@ -356,6 +434,7 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     expect(said(await officer.sendBack(id, version, 'I think it is wrong'))).toMatch(/^400/);
     expect(said(await officer.sendBack(id, version))).toBe('200 sent_back');
     expect(said(await officer.sendBack(id, version))).toBe('409 list_already_sent_back');
+    expect(audits(id)).toEqual(expect.arrayContaining(['statement_list_read read', 'statement_list_sent_back line_wrong']));
     expect(await statementOf(helpline, id)).toMatchObject({ hand_reading: { state: 'sent_back', send_back_reason: 'line_wrong' } });
     expect(said(await helpline.send(id, { lines: right() }))).toBe('200 accepted');
     expect(await versions(id)).toEqual(['sent_back', 'accepted']);
@@ -379,7 +458,10 @@ describe.skipIf(!hasDatabase)('Story 7.17 — a statement the system could not r
     expect(said(wrong)).toBe('409 list_count_differs');
     expect(wrong.json<{ error: { message: string } }>().error.message).not.toMatch(/\d/);
     expect(await saved(id)).toBe(0);
+    const told = matcherTold.length;
     expect(said(await officer.accept(id, sent.transcription_id, { deposits_counted: 2 }))).toBe('200 accepted');
+    await vi.waitFor(() => expect(matcherTold.length).toBe(told + 1)); // after the answer
+    expect(matcherTold.at(-1)).toMatchObject({ cycleId: d.cycleId });
     expect(said(await officer.accept(id, sent.transcription_id, { deposits_counted: 2 }))).toBe('409 list_already_accepted');
     expect(await saved(id)).toBe(2);
     expect(audits(id).filter((l) => l.startsWith('statement_list_accept'))).toEqual(['statement_list_accept_rejected count_required', 'statement_list_accept_rejected count_differs', 'statement_list_accepted accepted', 'statement_list_accept_rejected already_accepted']);

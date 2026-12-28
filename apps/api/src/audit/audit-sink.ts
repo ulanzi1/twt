@@ -866,9 +866,9 @@ export type AuthAuditEventType =
   | 'admin_reconciliation.statement_set_aside_rejected'
   // Story 7.17 — a list that staff add for a statement the system could not read. Context: statement_event_id, pool_id, counts, codes. ⛔ A line, a payment
   // number, a password, a stored file's key, a name.
-  //   statement_file_opened              — a stored file's link was made (one line per opening, written BEFORE the link); `password_shown`: true or false.
+  //   statement_file_opened              — a stored file's link was made (one line per opening, written BEFORE the link); `password_shown`: true or false; code `password_unavailable`: not to be had just now.
   //   statement_file_open_rejected       — it was not, with why.
-  //   statement_list_sent                — a list was checked; `outcome`: accepted, waiting (saved), disagrees, doubts (nothing saved).
+  //   statement_list_sent                — a list was checked; `outcome`: accepted, waiting (saved), disagrees, doubts, stops_early (nothing saved).
   //   statement_list_read                — the latest version was read by staff.
   //   statement_list_accepted            — a second person accepted it.
   //   statement_list_sent_back           — a second person sent it back, with a fixed reason.

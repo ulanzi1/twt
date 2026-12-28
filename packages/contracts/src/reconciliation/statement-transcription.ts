@@ -25,7 +25,7 @@ export const STATEMENT_FILE_LINK_SECONDS = 300;
 /** A real day. */
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((day) => {
   const at = new Date(`${day}T00:00:00Z`);
-  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(day);
+  return !day.startsWith('0000') && !Number.isNaN(at.getTime()) && at.toISOString().startsWith(day); // the database has no year 0
 }, 'not a day of the calendar');
 
 /** Why a version waits for a second person, the first that holds. */
@@ -62,8 +62,10 @@ export const OpenStatementResponse = z
     /** The drive's first and last day; `null` for one that is not known. */
     days: z.object({ from: Day.nullable(), to: Day.nullable() }).strict(),
     locked: z.boolean(),
-    /** The ONE kept password that opens this file. `null`: it is not locked, or no password we have opens it. */
+    /** The ONE kept password that opens this file. `null`: it is not locked, or no password we have opens it, or one could not be had just now. */
     password: z.string().nullable(),
+    /** A locked file, and the key service did not give a password that may be the one: try again, ⛔ "we have none" (`2026-12-28-695`). */
+    password_unavailable: z.boolean(),
   })
   .strict();
 export type OpenStatementResponse = z.output<typeof OpenStatementResponse>;

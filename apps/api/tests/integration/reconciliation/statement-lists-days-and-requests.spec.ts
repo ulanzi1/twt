@@ -134,6 +134,29 @@ describe.skipIf(!hasDatabase)('Story 7.17 — the days covered, and the requests
     expect(said(await (await helpline(d)).send(id, { lines: listOf(early, early[0]!.date) }))).toBe('200 accepted');
   });
 
+  it('-694 — days typed that are the file’s own are asked about too; swapped numbers confirm both; a late start is told on the case', async () => {
+    const [d, e] = [await closedDrive({ numbers: [ONE, OTHER] }), await closedDrive({ numbers: [TWO] })];
+    for (const x of [d, e]) {
+      await app.pool.query(`INSERT INTO events_log (event_id, stream_id, event_type, payload, event_version, pariwar_id, occurred_at) SELECT gen_random_uuid(), $1, 'alert.live', payload, 900, pariwar_id, now() - interval '1 day' FROM events_log WHERE stream_id = $1 AND event_type = 'alert.live'`, [x.alertId]);
+    }
+    const early = await j.payments([[1, `UPI/CR/${ONE}/RAMESH KUMAR/SBIN/ramesh@oksbi/Sahyog`, 500], [1, `UPI/CR/${OTHER}/SITA DEVI/PUNB/sita@okaxis/note`, 500]]);
+    const day = early[0]!.date;
+    const asha = await helpline(d);
+    const short = await send(d, pdfFile(early, BELOW));
+    const lines = listOf(early, day);
+    expect(said(await asha.send(short, { lines, covers: { from: day, to: day } }))).toBe('200 stops_early');
+    // The two numbers on each other's lines: the same day and amount, so both members are confirmed either way.
+    const swapped = [{ ...lines[0]!, payment_number: OTHER }, { ...lines[1]!, payment_number: ONE }];
+    expect(said(await asha.send(short, { lines: swapped, covers: { from: day, to: day }, confirmed_stops_early: true }))).toBe('200 accepted');
+    expect(await j.match(d)).toMatchObject({ confirmed: 2 });
+
+    const late = await j.payments([[0, 'UPI/CR/812345678904/GEETA/SBIN/g@oksbi/x', 500], [0, 'UPI/CR/812345678905/MOHAN/SBIN/m@oksbi/x', 500]]);
+    const id = await send(e, pdfFile(late, BELOW));
+    expect(said(await (await helpline(e)).send(id, { lines: listOf(late, today) }))).toBe('200 accepted');
+    expect(await j.match(e)).toMatchObject({ statementsRead: 1 });
+    expect((await caseOf(await officer(e), e, 0)).hand_read_statements).toEqual([expect.objectContaining({ covers_from: today, starts_late: true })]);
+  });
+
   it('⭐ F4 — a second file’s list, accepted when all else is done, holds the drive as `unread_statement` until the matcher has finished it', async () => {
     const d = await closedDrive({ numbers: [ONE] });
     await send(d, csvFile(csvRows(list)), 'parsed');

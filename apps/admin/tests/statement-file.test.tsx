@@ -51,7 +51,7 @@ const answer = (over: Partial<StatementDrivesResponse> = {}, statements: DriveSt
   truncated: false, can_upload: true, can_set_aside: true, can_add_list: true, can_check: true, ...over,
 });
 const opened = (over: Partial<OpenStatementResponse> = {}): OpenStatementResponse => ({
-  url: 'https://files.example/x', file_name: 'statement-P-2026-12-001.pdf', expires_at: new Date(Date.now() + 300_000).toISOString(), days: { from: '2026-12-01', to: '2026-12-15' }, locked: false, password: null, ...over,
+  url: 'https://files.example/x', file_name: 'statement-P-2026-12-001.pdf', expires_at: new Date(Date.now() + 300_000).toISOString(), days: { from: '2026-12-01', to: '2026-12-15' }, locked: false, password: null, password_unavailable: false, ...over,
 });
 const LINES = [{ date: '2026-12-02', amount_paise: 50_000, payment_number: '512345678901' }, { date: '2026-12-03', amount_paise: 50_000, payment_number: null }];
 const list = (over: Partial<TranscriptionResponse> = {}): TranscriptionResponse => ({
@@ -215,6 +215,10 @@ describe('the bank’s file (AC2)', () => {
     expect((await screen.findByTestId('hand-file-no-password')).textContent).toBe(
       'This file is locked and we have no password that opens it. Never ask the family for it. Ask for a file without a password, or for Excel or CSV.',
     );
+    api.openStatement.mockResolvedValueOnce(opened({ locked: true, password: null, password_unavailable: true }));
+    click('hand-file-open');
+    await waitFor(() => expect(text('hand-file-no-password')).toBe('We could not get the password just now. Try again in a minute.'));
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('hand-file-open').matches(':disabled')).toBe(false));
     api.openStatement.mockResolvedValueOnce(opened({ locked: true, password: 'X 1', expires_at: new Date(Date.now() + 40).toISOString() }));
     click('hand-file-open');
     expect((await screen.findByTestId('hand-file-ended')).textContent).toBe('This link has ended. Open the file again.');

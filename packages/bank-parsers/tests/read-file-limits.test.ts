@@ -2,7 +2,7 @@
 // 2026-12-27). The thread is replaced: which of the two it was is what `readStatementFile` must keep apart.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { readStatementFile } from '../src/index.js';
+import { StatementReaderBusyError, checkListAgainstFile, readStatementFile, statementPasswordFor } from '../src/index.js';
 import { openFile, type OpenedFile } from '../src/open-file.js';
 import { CSV_HEADINGS, csvFile, excelRows, lockExcel, pdf, workbook } from './support/files.js';
 
@@ -21,6 +21,13 @@ const read = (bytes: Uint8Array, answers: readonly OpenedFile[], passwords: read
 describe('a limit, and a locked file', () => {
   it('⛔ stopped before a password opened it: not a file for a person, and no password is called wrong', async () => {
     expect(await read(locked, [{ outcome: 'locked' }, { outcome: 'limits' }])).toEqual({ outcome: 'not_opened' });
+  });
+
+  it('⛔ Story 7.17: a list is not judged, and no password is said to be missing, when the file was not opened in time', async () => {
+    for (const answer of [{ outcome: 'locked' }, { outcome: 'limits' }] as const) thread.mockResolvedValueOnce(answer);
+    await expect(checkListAgainstFile({ bytes: locked, context, passwords: async () => ['right'], lines: [], entered: [] })).rejects.toBeInstanceOf(StatementReaderBusyError);
+    for (const answer of [{ outcome: 'locked' }, { outcome: 'limits' }] as const) thread.mockResolvedValueOnce(answer);
+    await expect(statementPasswordFor(locked, async () => ['right'])).rejects.toBeInstanceOf(StatementReaderBusyError);
   });
 
   it('stopped after one did: a file for a person, with the password that fits', async () => {

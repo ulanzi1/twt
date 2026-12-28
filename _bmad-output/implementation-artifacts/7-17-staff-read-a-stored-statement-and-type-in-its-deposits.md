@@ -124,6 +124,7 @@ It does not promise that the statement reaches back to the first day: that is sh
 - **The answer:** `url`, `file_name`, `expires_at` (5 minutes), `days` (the drive's first and last day), `locked`, `password`. `Cache-Control: no-store`.
 - **Locked:** the server tries the drive's kept passwords, newest first, in 7.19's limited thread, and returns only the ONE that opens this file. None opens it, or the key service is down: `locked: true`, `password: null`, and the page says "This file is locked and we have no password that opens it. Never ask the family for it.
   Ask for a file without a password, or for Excel or CSV." A PDF with only an owner's lock is not locked. A password that opened it is marked used, as the matcher does.
+- **(Code review, `2026-12-28-695`)** When the key service does not give a password that may be the file's, the answer also says `password_unavailable` and the page says *"We could not get the password just now. Try again in a minute."*; the audit line's code is `password_unavailable`.
 - **Audit first:** one line, written and WAITED for before the link is made or the password returned, with `password_shown: true | false` (⛔ the password). No line, no answer (503). Copy `auditDisclosure` in `identity-checks/handlers.ts`.
 - **Always a download.** `BankStatementStorage.signedReadUrl` gains an optional third argument `{ responseType, attachmentName }`; the GCS adapter passes them as `responseType` (`application/octet-stream`) and `responseDisposition` (attachment). The name is ours, never the uploader's: `statement-{drive code}` plus
   `.pdf`, `.txt`, `.xlsx` or `.xls`, from the bytes. ⚠ A locked `.xlsx` is an OLE file with an `EncryptedPackage`: its ending is `.xlsx`. One pure function beside `statementFileKind`.
@@ -276,6 +277,24 @@ Dismissed (11): a sent-back list accepted on a re-send (AC3 allows a new version
 
 **Patched 2026-12-28** (the 8 above). Each new test was run with its fix undone and failed; the two database-rule legs were proved by weakening the rule on a throwaway database. The domain test of the writers had a drive whose first day was after its last (the fixture's freeze is in July, its go-live was today's clock): it now goes live inside its own window.
 
+**Chunk 3 of 4 (the server), 2026-12-28, diff `1637c7a11..7aad9300d` of `apps/api`, `apps/jobs`, `packages/platform-adapters`.** All three reviewers reported. No finding against who can reach another Pariwar's statement, the second-person exclusion, the audit line before the link, or a connection held while a file is fetched or read.
+
+- [x] [Review][Patch] (low) On opening a locked file, a key service that does not answer was shown as "we have no password that opens it" — DECIDED by BigDev (`2026-12-28-695`): the page says it is temporary.
+- [x] [Review][Patch] (medium) A locked file that could not be opened in time is treated as proving nothing: the list is saved unchecked, and opening it says we have no password [packages/bank-parsers/src/check-list.ts:81, packages/bank-parsers/src/opening-password.ts:11] — reproduced: a wrong amount and a made-up number were saved and accepted with a deposit count. The upload (503) and the matcher (tries again) treat this as "nothing is known".
+- [x] [Review][Patch] (medium) Days typed that equal the file's own skip the question about a file that stops before the last day, and the list is accepted [apps/api/src/modules/reconciliation/statement-lists.handlers.ts:297] — a fault in this review's own chunk 2 patch (`-694` item 2).
+- [x] [Review][Patch] (medium) No test fails if any of the five new routes stops asking for step-up, though a test title says "without a fresh code" [apps/api/tests/integration/reconciliation/statement-lists.spec.ts:212] — nor for a nameless accept, send-back or close.
+- [x] [Review][Patch] (low) The audit line of an opening says `passwords_failed: false` when the key service did not answer for one of several passwords [apps/api/src/modules/reconciliation/statement-lists.handlers.ts:176]
+- [x] [Review][Patch] (low) A covered day in the year 0000 passes validation and answers 500 [packages/contracts/src/reconciliation/statement-transcription.ts:26] — reproduced.
+- [x] [Review][Patch] (low) One process-wide breaker: one Pariwar's missing file makes every Pariwar's opens and sends answer "or is no longer stored" for 30 s [apps/api/src/modules/reconciliation/statement-lists.handlers.ts:86]
+- [x] [Review][Patch] (low) A failed "password last used" write throws away a finished check [apps/api/src/modules/reconciliation/statement-lists.handlers.ts:272]
+- [x] [Review][Patch] (low) Assertions absent: a password marked used by open or send; a partial key-service failure on send; the matcher told after a person accepts; the read and send-back audit lines; swapped numbers both confirmed; "starts late" on the case at route level [apps/api/tests/integration/reconciliation]
+- [x] [Review][Patch] (low) The audit type's comment omits the `stops_early` outcome [apps/api/src/audit/audit-sink.ts]
+- [x] [Review][Defer] (low) The key service is asked while a database connection is open (Dev Notes trap 3) [apps/api/src/modules/reconciliation/statement-lists.handlers.ts:152] — deferred, pre-existing pattern of Story 7.19's upload.
+
+Dismissed (11): "opened" recorded though signing then failed (AC2 orders the line first); a number entered while the check runs (the story's listed stop); the list readable without step-up (AC5); refusals on reading a list not audited; `read_statement_event_id` case (the writer lower-cases it); the test sweep's filter; the stored key inside a signed link; the blind count and the sent-back lines (chunk 2); `number_left_out` found out by repeated sends (AC4's design); a passing time limit on an unlocked file (AC4: limits are "not provable"); AC4 and AC6 wording days differently.
+
+**Patched 2026-12-28** (the 10 above). Each new test was run with its fix undone and failed; the step-up test was run against each of the five routes without its check. A side effect: a locked file that can never be opened within the limits now answers "busy" at opening and at sending, where it could be downloaded before; without its password it was of no use, and the request can still be closed.
+
 
 ## Dev Notes
 
@@ -412,6 +431,7 @@ comments, documents and two new API tests changed (21 of 21 in their file).
   6. `statement_transcriptions` has no separate check on `state`: the shape check already lists the three states, and the other could never fire.
   7. (code review, `2026-12-28-693`) A fifth doubt, `number_differs`, with one new sentence for staff: *"the bank's file prints a different payment number on this deposit's own line."* The text next to a payment is read in CSV and Excel files too.
   8. (code review, `2026-12-28-694`) The sixth missing-statement word `wrong_days`, the question `stops_early` before a short file's list is accepted, and a list with no deposits answers no other file's request. Three new sentences for staff, approved by BigDev in the review.
+  9. (code review, `2026-12-28-695`) A key service that does not answer at opening is said to be temporary. A locked file not opened in time is "busy", never "proves nothing".
 - **Shared test harness:** the journey of 7.19's end-to-end spec moved to `_journey.ts`. Its sweeps now see only their own Pariwar's cycles: spec files run side by side on one database, and another file's sweep closed or settled this one's drive in the middle of a test (seen once).
 - **The staff wording is approved** by BigDev (2026-12-28, in session, from its main sentences).
 - **Not done here, and whose it is:** Row 81 (f) gets its MET line at landing. The program that makes the list is row `7-26`. HDFC's locked sample waits for BigDev's password. The signed link was tested against a stand-in, not a real bucket.
@@ -541,3 +561,4 @@ comments, documents and two new API tests changed (21 of 21 in their file).
 | 2026-12-28 | 3.0 | Built: all tasks, `ready-for-dev` -> `in-progress` -> `review`. Six differences from the text, listed in the Completion Notes. Migration 0262. Full checks: every package green, though not in one single run (Debug Log) |
 | 2026-12-28 | 3.1 | Code review, chunk 1 of 4 (`bank-parsers`): 1 decision (`-693`), 7 patched, 1 deferred, 8 dismissed; doubt `number_differs` added |
 | 2026-12-28 | 3.2 | Code review, chunk 2 of 4 (data layer): 2 decisions (`-694`), 8 patched, 1 deferred, 11 dismissed |
+| 2026-12-28 | 3.3 | Code review, chunk 3 of 4 (server): 1 decision (`-695`), 10 patched, 1 deferred, 11 dismissed |

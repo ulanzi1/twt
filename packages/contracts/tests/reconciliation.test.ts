@@ -154,7 +154,7 @@ describe('reconciliation upload-transport contract (Story 9.3)', () => {
     const line = { date: '2026-12-02', amount_paise: 50_000, payment_number: '512345678901' };
     expect(StatementListLine.safeParse(line).success).toBe(true);
     expect(StatementListLine.safeParse({ ...line, payment_number: null, amount_paise: STATEMENT_LIST_MAX_PAISE }).success).toBe(true);
-    for (const wrong of [{ amount_paise: 0 }, { amount_paise: -1 }, { amount_paise: 1.5 }, { amount_paise: STATEMENT_LIST_MAX_PAISE + 1 }, { date: '2026-02-30' }, { date: '02/12/2026' }, { payment_number: '' }, { balance: 1 }]) {
+    for (const wrong of [{ amount_paise: 0 }, { amount_paise: -1 }, { amount_paise: 1.5 }, { amount_paise: STATEMENT_LIST_MAX_PAISE + 1 }, { date: '2026-02-30' }, { date: '0000-01-01' }, { date: '02/12/2026' }, { payment_number: '' }, { balance: 1 }]) {
       expect([wrong, StatementListLine.safeParse({ ...line, ...wrong }).success]).toEqual([wrong, false]);
     }
     const list = { transcription_id: '00000000-0000-4000-8000-000000000001', lines: Array(STATEMENT_LIST_MAX_LINES).fill(line), covers: null, no_deposits: false, second_person: false };

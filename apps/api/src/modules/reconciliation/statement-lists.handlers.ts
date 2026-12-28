@@ -82,8 +82,14 @@ export interface MatchTarget {
 
 export function createStatementListsHandlers(deps: AppDeps) {
   const mayCheck = holdsPermission(LIST_CHECK_KEY, { dimension: 'pariwar' });
-  // ⛔ Not the upload's: a few files that are no longer stored would open ITS breaker, and stop the families' uploads.
-  const fetchCall = new ResilientCall('bank-statement-storage-read', { attempts: 2, timeoutMs: 5_000 });
+  // ⛔ Not the upload's: a few files that are no longer stored would open ITS breaker, and stop the families' uploads. ⛔ And one for EACH Pariwar:
+  // one Pariwar's missing file must not stop every other Pariwar's staff.
+  const fetchCalls = new Map<string, ResilientCall>();
+  const fetchCallOf = ({ pariwarId }: Actor): ResilientCall => {
+    let call = fetchCalls.get(pariwarId);
+    if (!call) fetchCalls.set(pariwarId, (call = new ResilientCall('bank-statement-storage-read', { attempts: 2, timeoutMs: 5_000 })));
+    return call;
+  };
 
   function actorOf(request: FastifyRequest): Actor {
     const { actorId } = request.requestContext;
@@ -134,7 +140,7 @@ export function createStatementListsHandlers(deps: AppDeps) {
   /** ⛔ The storage's own words go nowhere; and it is never called "missing": a file that cannot be had may still be there. */
   async function fetchFile(request: FastifyRequest, actor: Actor, rejected: AuthAuditEventType, objectKey: string): Promise<Uint8Array> {
     try {
-      return await fetchCall.run(() => deps.bankStatementStorage.getBytes(objectKey));
+      return await fetchCallOf(actor).run(() => deps.bankStatementStorage.getBytes(objectKey));
     } catch (err) {
       request.log.error({ errorClass: classOf(err), statementEventId: actor.statementEventId }, '[reconciliation] a stored statement could not be fetched');
       return refuse(request, actor, rejected, 'file_unavailable', new ServiceUnavailableError('This file could not be opened just now, or is no longer stored', 'reconciliation.list_file_unavailable'));
@@ -191,10 +197,15 @@ export function createStatementListsHandlers(deps: AppDeps) {
       request.log.warn({ errorClass: classOf(err) }, '[reconciliation] a used password was not marked'); // its 180 days run on; nothing else depends on it
     });
 
+    // A password the key service did not give may be this file's: ⛔ "we have none" is then not known.
+    const unreached = passwordsFailed || passwords.state.unreached;
+
     // ⭐ WHO opened WHOSE statement, and whether they were shown its password: PERSISTED before either exists for them.
-    const code = lock.password === null ? 'password_not_shown' : 'password_shown';
+    // ⛔ The code, not the context: an audit row keeps only a hash of its context, so this is what a person can read later.
+    const unavailable = lock.locked && lock.password === null && unreached;
+    const code = lock.password !== null ? 'password_shown' : unavailable ? 'password_unavailable' : 'password_not_shown';
     try {
-      const line = lineOf(actor, { code, context: { pool_id: statement.poolId, password_shown: lock.password !== null, locked: lock.locked, passwords_failed: passwordsFailed } });
+      const line = lineOf(actor, { code, context: { pool_id: statement.poolId, password_shown: lock.password !== null, locked: lock.locked, passwords_failed: unreached } });
       await auditDomain.writeAuditEntry(deps.servicePool, authEventToAuditInput({ ...line, type: 'admin_reconciliation.statement_file_opened', traceId: request.requestContext.traceId, at: deps.clock() }));
     } catch (err) {
       request.log.error({ errorClass: classOf(err) }, '[reconciliation] the audit line of an opened statement was not written — nothing returned');
@@ -204,7 +215,7 @@ export function createStatementListsHandlers(deps: AppDeps) {
     const fileName = `statement-${statement.poolCanonicalIdentifier.replace(/[^A-Za-z0-9-]/g, '-')}.${statementFileEnding(bytes) ?? 'bin'}`;
     let url: string;
     try {
-      url = await fetchCall.run(() =>
+      url = await fetchCallOf(actor).run(() =>
         deps.bankStatementStorage.signedReadUrl(statement.objectKey, STATEMENT_FILE_LINK_SECONDS, { responseType: 'application/octet-stream', attachmentName: fileName }),
       );
     } catch (err) {
@@ -218,6 +229,7 @@ export function createStatementListsHandlers(deps: AppDeps) {
       expires_at: new Date(deps.clock().getTime() + STATEMENT_FILE_LINK_SECONDS * 1000).toISOString(),
       days: { from: window.startInclusive ?? null, to: window.endInclusive ?? null },
       ...lock,
+      password_unavailable: unavailable,
     };
   }
 
@@ -269,7 +281,9 @@ export function createStatementListsHandlers(deps: AppDeps) {
       });
       // Its password may be the one the key service did not give: nobody has tried it, so nothing may be concluded about the file.
       if (check.outcome === 'not_proved' && check.reason === 'locked' && passwords.state.unreached) throw new Error('a password of this drive was not to be had');
-      await passwords.used(check.password);
+      await passwords.used(check.password).catch((err: unknown) => {
+        request.log.warn({ errorClass: classOf(err) }, '[reconciliation] a used password was not marked'); // ⛔ the check is done: it is not thrown away for this
+      });
     } catch (err) {
       // Too many files at once, the key service or the database: nothing is known about the list, and nothing is saved. ⛔ The error's text.
       if (err instanceof StatementReaderBusyError) return refuse(request, actor, REJECTED, 'reader_busy', busy());
@@ -294,7 +308,9 @@ export function createStatementListsHandlers(deps: AppDeps) {
       // whether the bank printed a later last day (DL7; `2026-12-28-694`). Before the doubts, so that "send to a second person" is not lost.
       const lastDay = window.endInclusive;
       const fromAfterClose = closedAt !== null && statement.uploadedAt.getTime() >= closedAt.getTime();
-      if (body.covers === null && body.confirmed_stops_early !== true && fromAfterClose && lastDay !== undefined && covers.to < lastDay) {
+      // ⛔ Days typed that are the file's own are not "other days": the system accepts them, so they are asked about too.
+      const coversEntered = check.days === null || covers.from !== check.days.from || covers.to !== check.days.to;
+      if (!coversEntered && body.confirmed_stops_early !== true && fromAfterClose && lastDay !== undefined && covers.to < lastDay) {
         record(request, actor, SENT, { code: 'stops_early', context: { line_count: lines.length } });
         return { cycleId: null, body: { outcome: 'stops_early', last_line: covers.to, last_day: lastDay } };
       }
@@ -302,7 +318,6 @@ export function createStatementListsHandlers(deps: AppDeps) {
         record(request, actor, SENT, { code: 'doubts', context: { line_count: lines.length, doubts: check.doubts.length } });
         return { cycleId: null, body: { outcome: 'doubts', doubts: doubtsForSender(check.doubts) } };
       }
-      const coversEntered = check.days === null || covers.from !== check.days.from || covers.to !== check.days.to;
       const waitsFor = check.doubts.length > 0 ? 'numbers' : coversEntered ? 'days' : ACCEPT_WITHOUT_SECOND_PERSON ? null : 'always';
       verdict = { covers, coversEntered, doubts: check.doubts, waitsFor };
     }

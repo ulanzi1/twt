@@ -155,6 +155,7 @@ export const bankStatementsEn = {
       copy: 'Copy the password',
       copied: 'Copied.',
       notCopied: 'It could not be copied. Show it and type it.',
+      passwordUnavailable: 'We could not get the password just now. Try again in a minute.',
       noPassword: 'This file is locked and we have no password that opens it. Never ask the family for it. Ask for a file without a password, or for Excel or CSV.',
       care: 'Work on this file only on this office computer. Do not send it, or upload it to any website or online AI. Delete the file and your list when this statement is done.',
     },

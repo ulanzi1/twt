@@ -13,6 +13,7 @@ import { schema } from '@twt/domain';
 import { cellText } from './cells.js';
 import { findPaymentNumber, numbersAfterChannel, numbersAround, numbersIn, numbersPrinted, savedPaymentNumber } from './payment-number.js';
 import { isInWindow, proveTable, textIn, type Line, type NotProvedReason, type ReadingContext } from './prove.js';
+import { StatementReaderBusyError } from './open-file.js';
 import { openStatement, rowsOfFile, withinTime } from './read-file.js';
 import type { Columns } from './columns.js';
 
@@ -74,11 +75,14 @@ interface Deposit {
   readonly reach: ReadonlySet<string>;
 }
 
-/** ⚠ Throws `StatementReaderBusyError` when no thread came free, as `readStatementFile` does: nothing is known then. */
+/**
+ * ⚠ Throws `StatementReaderBusyError` when nothing is known about the file: no thread came free, or the limits ended the try before a locked file was
+ * open. ⛔ The second is never "not proved": the list would be saved unchecked, though the file may well prove every line of it.
+ */
 export async function checkListAgainstFile({ bytes, context, passwords, lines, entered }: CheckListInput): Promise<ListCheck> {
   const file = await openStatement(bytes, passwords);
   if (file.outcome === 'locked') return { outcome: 'not_proved', reason: 'locked', password: null };
-  if (file.outcome === 'not_opened') return { outcome: 'not_proved', reason: 'limits', password: null };
+  if (file.outcome === 'not_opened') throw new StatementReaderBusyError();
   if (file.outcome === 'refused') return { outcome: 'not_proved', reason: 'no_text', password: null }; // stored before Story 7.19
   const { password } = file;
   if (file.outcome === 'limits') return { outcome: 'not_proved', reason: 'limits', password };

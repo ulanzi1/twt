@@ -89,7 +89,7 @@ function Shown({ list }: { list: TranscriptionResponse }): ReactElement | null {
           <LineTable lines={marked} testId="check-marked" label={t.marked} />
         </>
       ) : null}
-      {list.may_check && list.waits_for === 'not_proved' ? (
+      {list.may_check && list.waits_for === 'not_proved' && lines.length > 0 ? (
         <p ref={compareRef} tabIndex={-1} className="font-medium" data-testid="check-compare">
           {t.compareAll}
         </p>
@@ -99,7 +99,12 @@ function Shown({ list }: { list: TranscriptionResponse }): ReactElement | null {
           {all ? t.hideRest : fill(lines.length === 1 ? t.showRestOne : t.showRest, { count: String(lines.length) })}
         </button>
       ) : null}
-      {lines.length === 0 ? <p className="font-medium" data-testid="check-no-deposits">{t.noDepositsSaid}</p> : null}
+      {lines.length === 0 ? (
+        // ⛔ No "compare every line" over a list with none. It takes the focus when the count box goes.
+        <p ref={compareRef} tabIndex={-1} className="font-medium" data-testid="check-no-deposits">
+          {t.noDepositsSaid}
+        </p>
+      ) : null}
       {isOpen && lines.length > 0 ? <LineTable lines={lines} testId="check-lines" label={t.heading} /> : null}
     </>
   );

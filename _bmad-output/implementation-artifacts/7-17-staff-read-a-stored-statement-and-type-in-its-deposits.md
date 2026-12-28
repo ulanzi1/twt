@@ -314,7 +314,14 @@ Dismissed (11): "opened" recorded though signing then failed (AC2 orders the lin
 
 Dismissed (5): the page reporting the opposite of what was decided (the server answers `already_…` only to the same act by the same person); a copied password staying in the clipboard (AC2 orders a copy button); the "left out" sentence with an unknown day (a live or closed drive always has a first day); "send to a second person" forgotten after the question (the question comes before the doubts); "read in another statement" offering earlier files (AC9 as written).
 
-**Patched 2026-12-28** (the 13 above), with six new staff sentences approved by BigDev in the review. Each new test was run with its fix undone and failed. The cache inputs of `@twt/admin#test` now name the two server files its reader test loads. Not tried in a real browser at the time of the patches.
+**Patched 2026-12-28** (the 13 above), with six new staff sentences approved by BigDev in the review. Each new test was run with its fix undone and failed. The cache inputs of `@twt/admin#test` now name the two server files its reader test loads. Walked in a real browser afterwards (below).
+
+**After the four chunks, 2026-12-28.**
+- **Full run** (`ci:local`, fresh PostgreSQL 16.16, at `76e7d934d`): 43 of 44 jobs passed; `test (unit)` failed. Its 5,000-deposit timing test had hit the 2 s limit: the chunk 1 fix for broken numbers had raised the check's own work from a median 110 ms to 149 ms. Fixed in `84ad484b4` (125 ms, against 125 ms for the code before the review in the same session).
+- **Unit tests again:** at `--concurrency=4` they failed two more times under load from the run itself (parser time limits and speed checks; module-loading timeouts in api and jobs files this story does not touch; a mobile timing test once). At `--concurrency=2` all 39 tasks passed, 36 of them from turbo's cache. So: passed at two, failed at four, never one clean run.
+- The API reconciliation tests (102) were run again after `84ad484b4`.
+- **Browser pass** (headless Chromium, real API and admin dev server, seeded drives, a helpline worker and a finance officer): 31 of 31 checks, with axe on the list, the form and the checking view, one step by keyboard and one view at 375 px. It found one flaw no test had: "Compare every line with the bank's file" over a list with no line. Fixed, and walked again from a fresh seed (31 of 31). Not shown in the browser: the `wrong_days` sentence (it needs the matcher), a real Google bucket, a screen reader, another browser.
+- **Samples:** a correction to what chunk 1 recorded. On ICICI, "every changed number is seen" could not fail, because its right list already raises 9 doubts. Counting only NEW doubts: Axis 22 of 22, Canara 15 of 15, ICICI 66 of 66.
 
 
 ## Dev Notes
@@ -585,3 +592,4 @@ comments, documents and two new API tests changed (21 of 21 in their file).
 | 2026-12-28 | 3.2 | Code review, chunk 2 of 4 (data layer): 2 decisions (`-694`), 8 patched, 1 deferred, 11 dismissed |
 | 2026-12-28 | 3.3 | Code review, chunk 3 of 4 (server): 1 decision (`-695`), 10 patched, 1 deferred, 11 dismissed |
 | 2026-12-28 | 3.4 | Code review, chunk 4 of 4 (screens): 13 patched, 1 deferred, 5 dismissed. All four chunks reviewed |
+| 2026-12-28 | 3.5 | Full run and browser pass after the review; the check's own work back to its earlier time; one wording flaw fixed |

@@ -559,6 +559,16 @@ describe('the second person (AC5)', () => {
     expect(screen.queryByTestId('check-all')).toBeNull();
   });
 
+  it('⛔ a count of nothing: no "compare every line", and the focus goes to what the sender said', async () => {
+    await toCheck({ waits_for: 'not_proved', covers_entered: true, count: 'needed', lines: null });
+    api.getStatementList.mockResolvedValue(list({ waits_for: 'not_proved', count: 'agrees', lines: [] }));
+    type('check-count', '0');
+    click('check-count-show');
+    await screen.findByTestId('check-no-deposits');
+    expect(screen.queryByTestId('check-compare')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('check-no-deposits'));
+  });
+
   it('a count that could not be asked keeps the box and the way back; the same number is asked again, and a new wrong one is told again', async () => {
     await toCheck({ waits_for: 'not_proved', covers_entered: true, count: 'needed', lines: null });
     api.getStatementList.mockRejectedValueOnce(refusal('reconciliation.list_reader_busy', 503));

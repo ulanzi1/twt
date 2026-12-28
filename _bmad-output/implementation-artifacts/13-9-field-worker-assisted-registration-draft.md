@@ -111,6 +111,7 @@ designation, nominees and photos of your ID cards - but never your health answer
 check it, agree and press Submit on your own phone. If you press Continue, the field worker is recorded as having helped you and can see your name and
 how your joining is going. Until you press Submit you can press "This wasn't me": whatever they filled in that you have not sent yourself is deleted at
 once, and the District Admin is told which worker and which day, not who you are. If you never finish, what they filled in is deleted after 30 days."*
+The first screen itself says only that the worker is recorded as having helped (PQ11); that they can then see the name and progress is not said there.
 What the person has themselves sent but not submitted is NOT covered by that sentence until PQ2 and PQ8 are ruled.
 
 **Niyamavali:** CHECKED 2026-12-25 (English and Hindi, by a verifier of this pass). It is SILENT on field workers, on who may fill in the form and
@@ -419,13 +420,12 @@ The table is kept as it was put. (A) is what to build; the other options are not
   what your rulings already allow for anyone who types a code: the person's name for a time, and the joining checklist - steps done, joining day, whether
   the fee is paid and days left (`-556`, `-579`). The "Did someone help you?" question is then skipped. Proposed line on the first screen, above the two buttons
   (left out when the person already recorded someone else's code, because then nothing changes):
-  - en: *"If you continue, {name} is recorded as having helped you register. They will see your name and how your joining is going: the steps done, the day
-    you join and whether the fee is paid."*
-  - hi (draft, BigDev reads first): *"आगे बढ़ने पर दर्ज होगा कि {name} ने रजिस्ट्रेशन में आपकी मदद की। वे आपका नाम और यह देख सकेंगे कि आपका जुड़ना कहाँ तक पहुँचा: पूरे हुए चरण, जुड़ने का दिन और
-    शुल्क दिया गया है या नहीं।"*
+  - en: *"If you continue, {name} is recorded as having helped you register."*
+  - hi (read by BigDev as part of the longer line): *"आगे बढ़ने पर दर्ज होगा कि {name} ने रजिस्ट्रेशन में आपकी मदद की।"*
 
+  **BigDev, 2026-12-29: "I want to keeo this only"** - the second sentence (what the worker will see) is dropped, so an "A" given to the note's FIRST version means the longer line.
   (A, suggested) this line. (B) the line plus *"The Trust may pay them for this."* (hi draft: *"इसके लिए ट्रस्ट उन्हें भुगतान कर सकता है।"*). *Cost of A:* the person is not
-  told that the worker may earn from it. *Cost of B:* a person may hesitate over someone who really helped. (Options added in v1.3; v1.2 offered only the line.)
+  told that the worker will see their name and progress, or may earn from it. *Cost of B:* a person may hesitate over someone who really helped. (Options added in v1.3; v1.2 offered only the line.)
   **Built until ruled: A.** Note, version 2: another worker's code already recorded stays, and the drafting worker is not credited (AC7).
 - **PQ12 (blocks; QE14 is A, so it stands) - the person refuses AFTER Continue.** The recorded code cannot be taken back. (a) Does the worker get credit for that
   person if they later join alone? (b) Does the worker still see that person's name and steps? (A, suggested) no to both. (B) yes to both, as for any code. *Cost of

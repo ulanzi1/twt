@@ -9,13 +9,14 @@
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
-import type { FieldWorkerId, FieldWorkerMoveRequestId, FieldWorkerNoticeId, PariwarId } from '../ids/index.js';
+import type { FieldWorkerId, FieldWorkerMoveRequestId, FieldWorkerNoticeId, PariwarId, RegistrationDraftId } from '../ids/index.js';
 import { fieldWorkerMoveRequests, type FieldWorkerMoveRefusalReason } from './field_worker_move_requests.js';
 import { fieldWorkers } from './field_workers.js';
 
 /**
  * What an officer is told (AD9). ⚠ LOCKSTEP with 0205's `field_worker_notices_kind_check`; RE-DECLARED in `@twt/contracts` with a sync
- * test. Withdraw and close write none (the work list shows the state).
+ * test. Withdraw and close write none (the work list shows the state). Story 13.9 (0265) adds `registration_not_recognised`: a person said they
+ * did not ask for a registration this worker started — ONE district (from = to = the worker's), no request, the draft's id.
  */
 export const FIELD_WORKER_NOTICE_KINDS = [
   'move_request_opened',
@@ -25,6 +26,7 @@ export const FIELD_WORKER_NOTICE_KINDS = [
   'move_request_escalated',
   'move_request_superseded',
   'moved_by_pariwar_admin',
+  'registration_not_recognised',
 ] as const;
 export type FieldWorkerNoticeKind = (typeof FIELD_WORKER_NOTICE_KINDS)[number];
 
@@ -37,12 +39,14 @@ export const fieldWorkerNotices = pgTable(
     recipientUserId: uuid('recipient_user_id').notNull(),
     kind: text('kind').notNull().$type<FieldWorkerNoticeKind>(),
     fieldWorkerId: uuid('field_worker_id').notNull().$type<FieldWorkerId>(),
-    /** The request it is about; NULL only for a direct move that superseded none. */
+    /** The request it is about; NULL only for a direct move that superseded none, and for `registration_not_recognised`. */
     moveRequestId: uuid('move_request_id').$type<FieldWorkerMoveRequestId>(),
     fromDistrict: text('from_district').notNull(),
     toDistrict: text('to_district').notNull(),
     /** Set IFF `move_request_refused` or `move_request_refused_admin` (the Pariwar Admins read the reason too; decision `2026-11-10-461` item 2). */
     refusalReason: text('refusal_reason').$type<FieldWorkerMoveRefusalReason>(),
+    /** Set IFF `registration_not_recognised` (0265): finds `registration_draft_refusals`. ⛔ FK — the draft is deleted. */
+    draftId: uuid('draft_id').$type<RegistrationDraftId>(),
     /** `clock_timestamp()` — two notices of one transaction do not tie on the keyset ([[project_db_clock_ordering_tests_tie]]). */
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().default(sql`clock_timestamp()`),
     /** Set once, when the officer's screen showed it. */
@@ -71,9 +75,10 @@ export const fieldWorkerNotices = pgTable(
       .where(sql`"move_request_id" IS NOT NULL`),
     check(
       'field_worker_notices_kind_check',
-      sql`${t.kind} IN ('move_request_opened', 'move_request_accepted', 'move_request_refused', 'move_request_refused_admin', 'move_request_escalated', 'move_request_superseded', 'moved_by_pariwar_admin')`,
+      sql`${t.kind} IN ('move_request_opened', 'move_request_accepted', 'move_request_refused', 'move_request_refused_admin', 'move_request_escalated', 'move_request_superseded', 'moved_by_pariwar_admin', 'registration_not_recognised')`,
     ),
-    check('field_worker_notices_request_pair', sql`${t.kind} = 'moved_by_pariwar_admin' OR ${t.moveRequestId} IS NOT NULL`),
+    check('field_worker_notices_request_pair', sql`CASE WHEN ${t.kind} = 'registration_not_recognised' THEN ${t.moveRequestId} IS NULL ELSE ${t.kind} = 'moved_by_pariwar_admin' OR ${t.moveRequestId} IS NOT NULL END`),
+    check('field_worker_notices_draft_pair', sql`(${t.kind} = 'registration_not_recognised') = (${t.draftId} IS NOT NULL)`),
     check(
       'field_worker_notices_refusal_reason_check',
       sql`${t.refusalReason} IS NULL OR ${t.refusalReason} IN ('no_capacity', 'work_not_needed_here', 'request_incomplete', 'other')`,
@@ -81,7 +86,7 @@ export const fieldWorkerNotices = pgTable(
     check('field_worker_notices_refusal_pair', sql`(${t.kind} IN ('move_request_refused', 'move_request_refused_admin')) = (${t.refusalReason} IS NOT NULL)`),
     check(
       'field_worker_notices_districts_check',
-      sql`length(btrim(${t.fromDistrict})) > 0 AND length(btrim(${t.toDistrict})) > 0 AND ${t.fromDistrict} <> ${t.toDistrict}`,
+      sql`length(btrim(${t.fromDistrict})) > 0 AND length(btrim(${t.toDistrict})) > 0 AND (${t.fromDistrict} = ${t.toDistrict}) = (${t.kind} = 'registration_not_recognised')`,
     ),
   ],
 );

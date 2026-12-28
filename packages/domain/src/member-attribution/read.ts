@@ -174,14 +174,26 @@ export function lineFilterSql(ma: string, joiningTypes: string): string {
   return `NOT (${erasedSql(ma)} AND NOT ${hasJoinedSql(ma, joiningTypes)})`;
 }
 
+/**
+ * ⭐ Story 13.9 (I20; `2026-12-29-709` Q12 A) — the person has not disowned the worker: pressed Continue, then "This wasn't me". Such a line is on
+ * no list and in no count of the worker's or of the officers' "Members brought in". ⛔ Inside `lineFilterSql`: that one also feeds 13.6's
+ * patterns, which keep counting the person (a reason to look, not credit). A scalar subplan, ⛔ a join, for the page's index order (`erasedSql`).
+ * ⚠ `IS DISTINCT FROM`, ⛔ `(…) IS NULL` or a `coalesce`: the planner takes those for almost never, or half the time, true, expects few rows and
+ * sorts (AC1's EXPLAIN proof caught both). This form it takes for almost always true, which it is.
+ */
+export function notDisownedSql(ma: string): string {
+  const a = alias(ma);
+  return `(SELECT mad.attribution_id FROM member_attribution_disowned mad WHERE mad.attribution_id = ${a}.attribution_id) IS DISTINCT FROM ${a}.attribution_id`;
+}
+
 /** ⭐ I1, as 13.3b binds it (`ma`, `$3`) — kept exported with its ORIGINAL text. */
 export const LINE_FILTER_SQL = lineFilterSql('ma', '$3');
 
 const ERASED_SQL = erasedSql('ma');
 
-/** The lines of a code (`$1` Pariwar, `$2` code), the erasure predicate applied. 13.3b's alone — the only fragment that binds the code. */
+/** The lines of a code (`$1` Pariwar, `$2` code), the erasure and the disowned predicates applied. 13.3b's alone — the only fragment that binds the code. */
 const LINES_FROM_SQL = `member_attribution ma
- WHERE ma.pariwar_id = $1 AND ma.attribution_source = $2 AND ${LINE_FILTER_SQL}`;
+ WHERE ma.pariwar_id = $1 AND ma.attribution_source = $2 AND ${LINE_FILTER_SQL} AND ${notDisownedSql('ma')}`;
 
 /**
  * The keyset statement's head (`$1` Pariwar, `$2` code, `$3` joining types; the caller appends the anchor condition, the order and

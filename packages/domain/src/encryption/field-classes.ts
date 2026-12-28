@@ -251,3 +251,11 @@ export const CLAIM_REFILE_CONFIRMATION_FIELD_CLASS = 'claim_refile_confirmation'
  * again, both through `reconciliation/statement-passwords.ts`. ⛔ Never re-declare it.
  */
 export const STATEMENT_PASSWORD_FIELD_CLASS = 'statement_password';
+
+/**
+ * ⭐ Story 13.9 (`2026-12-26-661` QE4 A) — what a field worker typed for a person who is NOT a member (`registration_drafts.*_ciphertext`), and
+ * the two values a refusal keeps (`registration_draft_refusals`). Keys on the REAL `pariwarId` AND on the draft (`rowKey = draft_id`), so one
+ * draft's ciphertext cannot be read as another's. ⛔ A member class: a draft is never a member's data until the person sends it themselves.
+ * Its one writer and reader: `registration-draft/crypto.ts`. ⛔ Never re-declare it.
+ */
+export const REGISTRATION_DRAFT_FIELD_CLASS = 'registration_draft';

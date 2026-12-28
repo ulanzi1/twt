@@ -37,6 +37,8 @@ import { authorize } from '../../../src/rbac/check.js';
 import { FIELD_WORKER_NOTICE_EMAIL_DETAIL_PATTERN } from '../../../src/schema/field_worker_notice_emails.js';
 import { FIELD_WORKER_NOTICE_KINDS } from '../../../src/schema/field_worker_notices.js';
 import { getTx, hasDatabase, setupLiveDb } from '../../../src/test-utils/integration-setup.js';
+import { refuseRegistrationDraft } from '../../../src/registration-draft/index.js';
+import { activeWorker, signedInPerson, start } from '../registration-draft/_fixtures.js';
 import { enterAppScope } from '../_helpers.js';
 import { actAuthorization, grantAuthorization, registerReal, terminateAtCurrentVersion } from './_fixtures.js';
 
@@ -282,6 +284,11 @@ describe.skipIf(!hasDatabase)('Story 13.1g — the move-notice email (domain, li
       const w4 = await registerReal(c, cast.P, { district: 'Patna' });
       await open(c, cast, w4);
       await postFieldWorker(c, { ...base(cast.P, cast.pa), fieldWorkerId: w4, toDistrict: 'Nalanda', expectedFromDistrict: 'Patna', reasonCode: 'reassigned', authorization: actAuthorization('field_worker.move', cast.P, 'Nalanda', cast.pa) });
+      // Story 13.9 — registration_not_recognised → the Patna DAs: a person presses "This wasn't me".
+      const w5 = await activeWorker(c, cast.P, { district: 'Patna' });
+      const draft = await start(c, cast.P, w5);
+      const person = { pariwarId: cast.P, memberId: await signedInPerson(c, cast.P, draft.number) };
+      await refuseRegistrationDraft(c, person, () => Promise.resolve(null));
       const all = await noticesOf(c, cast.P);
       expect(new Set(all.map((n) => n.kind))).toEqual(new Set(FIELD_WORKER_NOTICE_KINDS));
       for (const n of all) {

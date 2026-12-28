@@ -102,7 +102,10 @@ export const FIELD_WORKER_MOVE_OPENED_AT_ENDS = ['from', 'to'] as const;
 export const FieldWorkerMoveOpenedAtEnd = z.enum(FIELD_WORKER_MOVE_OPENED_AT_ENDS);
 export type FieldWorkerMoveOpenedAtEnd = z.output<typeof FieldWorkerMoveOpenedAtEnd>;
 
-/** What an officer is told (AD9; `schema.FIELD_WORKER_NOTICE_KINDS`). */
+/**
+ * What an officer is told (AD9; `schema.FIELD_WORKER_NOTICE_KINDS`). ⚠ The notices page is parsed strictly: a kind the server writes and this list
+ * lacks fails an officer's WHOLE page. Story 13.9 adds `registration_not_recognised`.
+ */
 export const FIELD_WORKER_NOTICE_KINDS = [
   'move_request_opened',
   'move_request_accepted',
@@ -111,6 +114,7 @@ export const FIELD_WORKER_NOTICE_KINDS = [
   'move_request_escalated',
   'move_request_superseded',
   'moved_by_pariwar_admin',
+  'registration_not_recognised',
 ] as const;
 export const FieldWorkerNoticeKind = z.enum(FIELD_WORKER_NOTICE_KINDS);
 export type FieldWorkerNoticeKind = z.output<typeof FieldWorkerNoticeKind>;

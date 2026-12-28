@@ -271,6 +271,16 @@ export function mayPlanVisits(state: FieldWorkerState): boolean {
 }
 
 /**
+ * ⭐ Story 13.9 (AC2, AC15) — "may this field worker start a registration for a person, or change one they started, right now?" `active` ONLY.
+ * In the person's words: a field worker who is not currently active cannot start a registration for you. Re-checked inside each write's
+ * transaction, under the worker-row lock. A draft already started stays the person's to finish or refuse whatever happens to the worker
+ * (`2026-12-26-661` QE9 A). ⛔ An alias of the three predicates above: each answers its own question.
+ */
+export function mayStartRegistrations(state: FieldWorkerState): boolean {
+  return state === 'active';
+}
+
+/**
  * ⭐ Story 13.3d (`2026-12-07-559` (i)-(iv), Trustee-ratified; I3) — the states in which a worker HOLDS their mobile number against
  * membership: waiting for approval, working, or suspended. In the person's words: while you are a field worker (waiting, working or
  * suspended, in any Pariwar) your number cannot be used to join as a member; once your work has ended it can. An EXPLICIT set, ⛔ derived

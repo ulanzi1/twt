@@ -14,7 +14,7 @@
 
 import type pg from 'pg';
 
-import type { FieldWorkerId, FieldWorkerMoveRequestId, PariwarId } from '../ids/index.js';
+import type { FieldWorkerId, FieldWorkerMoveRequestId, PariwarId, RegistrationDraftId } from '../ids/index.js';
 import type { FieldWorkerMoveRefusalReason } from '../schema/field_worker_move_requests.js';
 import type { FieldWorkerNoticeKind } from '../schema/field_worker_notices.js';
 
@@ -48,12 +48,14 @@ export async function pariwarAdminsOf(client: pg.PoolClient, pariwarId: PariwarI
 export interface FieldWorkerNoticeFacts {
   pariwarId: PariwarId;
   fieldWorkerId: FieldWorkerId;
-  /** NULL only for a direct move that superseded no request. */
+  /** NULL only for a direct move that superseded no request, and for `registration_not_recognised`. */
   moveRequestId: FieldWorkerMoveRequestId | null;
   fromDistrict: string;
   toDistrict: string;
   /** `move_request_refused` and `move_request_refused_admin` only. */
   refusalReason?: FieldWorkerMoveRefusalReason;
+  /** `registration_not_recognised` only (Story 13.9): finds the refusal's record. */
+  draftId?: RegistrationDraftId;
 }
 
 /**
@@ -86,8 +88,8 @@ export async function writeFieldWorkerNotices(
   for (const [recipient, kind] of rows) {
     await client.query(
       `INSERT INTO field_worker_notices
-         (pariwar_id, recipient_user_id, kind, field_worker_id, move_request_id, from_district, to_district, refusal_reason)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+         (pariwar_id, recipient_user_id, kind, field_worker_id, move_request_id, from_district, to_district, refusal_reason, draft_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         facts.pariwarId,
         recipient,
@@ -97,6 +99,7 @@ export async function writeFieldWorkerNotices(
         facts.fromDistrict,
         facts.toDistrict,
         kind === 'move_request_refused' || kind === 'move_request_refused_admin' ? (facts.refusalReason ?? null) : null,
+        kind === 'registration_not_recognised' ? (facts.draftId ?? null) : null,
       ],
     );
   }

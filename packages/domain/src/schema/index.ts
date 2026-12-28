@@ -602,3 +602,8 @@ export * from './pariwar_disaster_windows.js';
 export * from './statement_file_passwords.js';
 // Story 7.17 (0262) — the lists of deposits that staff add for a statement the system could not read: one row per version sent.
 export * from './statement_transcriptions.js';
+// Story 13.9 (0265) — a field worker's registration drafts and what is kept of a refusal (Tier-1), the draft's text outbox (ids only), and the
+// disowned mark on a recorded code (ids only).
+export * from './registration_drafts.js';
+export * from './registration_draft_sms_sends.js';
+export * from './member_attribution_disowned.js';

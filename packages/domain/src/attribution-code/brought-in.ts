@@ -18,6 +18,8 @@
 //   `meets_all` | `can_no_longer_meet` (the fee was not paid by Submit + 30 and today is past that day) | `can_still_meet` (the rest) —
 //   and the counts, the line and the `status` filter all read it. The three PARTITION the joined.
 // ⭐ The fee DATE lives HERE, ⛔ in `member-attribution/` (F14c: `paid_at` is a withheld column there).
+// ⭐ Story 13.9 (I20) — a person who disowned the worker ("This wasn't me" after Continue) is on no line and in no count here, as on the worker's
+//   own list (`notDisownedSql`). ⛔ A standing for them: this page shows names, to officers who were never told of the refusal.
 // ⛔ Read here: a phone, an identity number, a document, a nominee, a health answer, a UTR, an amount, a receipt id, a member's state in
 //   a returned line, a contribution's date (I4), any `field_worker_visit.*` event (C10).
 
@@ -34,6 +36,7 @@ import {
   FEE_WINDOW_DAYS,
   IDENTITY_CHECKED_SQL,
   lineFilterSql,
+  notDisownedSql,
   receiptExistsSql,
   stepsFromSql,
   TODAY_IST_SQL,
@@ -167,7 +170,7 @@ function judgedCtes(holderWhere: string): string {
          FROM member_attribution ma
          LEFT JOIN field_worker_attribution_codes fwac
            ON fwac.pariwar_id = ma.pariwar_id AND fwac.code = ma.attribution_source AND fwac.allocated_at <= ma.captured_at
-        WHERE ma.pariwar_id = $1 AND ${lineFilterSql('ma', '$2')} ${narrowed}
+        WHERE ma.pariwar_id = $1 AND ${lineFilterSql('ma', '$2')} AND ${notDisownedSql('ma')} ${narrowed}
      ),
      stepped AS (
        SELECT l.attribution_id, l.member_id, l.field_worker_id, l.erased, j.joined_on,

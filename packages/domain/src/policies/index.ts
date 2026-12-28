@@ -356,3 +356,6 @@ export * from './field-worker-signals-rls.js';
 export * from './statement-file-passwords-rls.js';
 // Story 7.17 (0262) — statement_transcriptions tenant-isolation policies (select / insert / update; ⛔ delete).
 export * from './statement-transcriptions-rls.js';
+// Story 13.9 (0265) — registration drafts (select / insert / update / delete), their text outbox and the disowned mark (select / insert), and
+// refusals (select / insert / delete).
+export * from './registration-drafts-rls.js';

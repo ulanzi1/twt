@@ -380,6 +380,9 @@ export * as fieldWorker from './field-worker/index.js';
 // CODE over `member_attribution` (0233's index). ⚠ Outside `attribution-code/` on purpose: the caller passes the code it read through
 // 13.2's API door. Its production caller is `apps/api/src/modules/field-worker-self/`.
 export * as memberAttribution from './member-attribution/index.js';
+// Story 13.9 — a registration a field worker starts for a person who is not a member: the draft, its one text, what the person decides, and its
+// deletion. Its callers are `apps/api` (`modules/field-worker-self/`, `modules/registration-draft/`, Submit, the officers' notice) and two jobs.
+export * as registrationDraft from './registration-draft/index.js';
 // Story 10.5 — the News/Blog `[SURFACE]` workflow module: a mutable-`status` post lifecycle
 // (Decision 1 — NOT event-derived-state) wired to the shipped tone-review gate (approve), the
 // Story 1.10 audit, and the `alert_published` dispatch fan-out (publish). Full module under the

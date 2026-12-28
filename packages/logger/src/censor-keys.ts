@@ -102,6 +102,7 @@ export const CENSOR_KEYS: readonly string[] = [
   'lastname', // tier 2
   'nomineename', // tier 2
   'membername', // tier 2
+  'personname', // tier 1 (`registration_drafts` — the name a field worker typed for a person; Story 13.9)
   'claimantname', // tier 1 (`claim_contacts`)
   'deceasedname', // tier 1 (`claim_documents`)
   'proposedname', // tier 1 (`nominee_corrections`)
@@ -150,6 +151,9 @@ export const CENSOR_STORED_FORM_STEMS: readonly string[] = [
   'note', // `note_ciphertext` (13 tables)
   'response', // `claim_correction_closure.response_ciphertext`
   'artifact', // `data_exports.artifact_ciphertext`
+  'details', // `registration_drafts.details_ciphertext` (Story 13.9)
+  'workplace', // `registration_drafts.workplace_ciphertext` (Story 13.9)
+  'nominees', // `registration_drafts.nominees_ciphertext` (Story 13.9)
 ];
 
 /** Suffixes of a stored (encrypted / hashed / indexed) form — normalised (`_blind_index` → `blindindex`). */
@@ -186,4 +190,7 @@ export const CENSOR_DERIVATION_EXCEPTIONS: readonly CensorDerivationException[] 
   { column: 'note_ciphertext', kind: 'stored-form-only', reason: 'bare `note` is generic; `noteId` must stay readable (13 tables)' },
   { column: 'response_ciphertext', kind: 'stored-form-only', reason: 'bare `response` is generic (claim_correction_closure)' },
   { column: 'artifact_ciphertext', kind: 'stored-form-only', reason: 'bare `artifact` is generic (data_exports)' },
+  { column: 'details_ciphertext', kind: 'stored-form-only', reason: 'bare `details` is generic (registration_drafts)' },
+  { column: 'workplace_ciphertext', kind: 'stored-form-only', reason: 'bare `workplace` is a Tier-3 word in ordinary log fields (registration_drafts)' },
+  { column: 'nominees_ciphertext', kind: 'stored-form-only', reason: 'bare `nominees` is a count in ordinary log fields (registration_drafts)' },
 ];

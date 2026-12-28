@@ -25,3 +25,11 @@ describe('mayUseWorkerApp (Story 13.3a)', () => {
     expect(fieldWorkerBarrel.mayUseWorkerApp).toBe(mayUseWorkerApp);
   });
 });
+
+// Story 13.9 (AC2, AC15) — its own predicate, as `mayPlanVisits` is.
+describe('mayStartRegistrations (Story 13.9)', () => {
+  it('is true ONLY for active, and is no alias', () => {
+    expect(FIELD_WORKER_STATES.filter(fieldWorkerBarrel.mayStartRegistrations)).toEqual(['active']);
+    for (const other of [mayUseWorkerApp, acceptsNewAttributions, fieldWorkerBarrel.mayPlanVisits]) expect(fieldWorkerBarrel.mayStartRegistrations).not.toBe(other);
+  });
+});

@@ -555,12 +555,15 @@ describe.skipIf(!hasDatabase)('field_worker_move_requests + field_worker_notices
         ['refusal_reason', 'text', 'YES'],
         ['created_at', 'timestamptz', 'NO'],
         ['seen_at', 'timestamptz', 'YES'],
+        // Story 13.9 (0265): `registration_not_recognised` alone.
+        ['draft_id', 'uuid', 'YES'],
       ]);
       const con = await client.query<{ conname: string; contype: string; def: string }>(
         `SELECT conname, contype, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = 'field_worker_notices'::regclass ORDER BY conname`,
       );
       expect(con.rows.map((c) => [c.conname, c.contype])).toEqual([
         ['field_worker_notices_districts_check', 'c'],
+        ['field_worker_notices_draft_pair', 'c'],
         ['field_worker_notices_kind_check', 'c'],
         // Story 13.1g (0206): the target of `field_worker_notice_emails`' composite FK.
         ['field_worker_notices_pariwar_notice_uq', 'u'],
@@ -606,7 +609,7 @@ describe.skipIf(!hasDatabase)('field_worker_move_requests + field_worker_notices
       expect(normalise(once.pred!)).toBe('move_request_id is not null');
     });
 
-    it('twt_app: SELECT on the table, INSERT on the eight identity columns, UPDATE on seen_at ONLY; ⛔ DELETE; ENABLE + FORCE, three policies', async () => {
+    it('twt_app: SELECT on the table, INSERT on the nine identity columns, UPDATE on seen_at ONLY; ⛔ DELETE; ENABLE + FORCE, three policies', async () => {
       const { client } = getTx();
       const table = await client.query<{ privilege_type: string }>(
         `SELECT privilege_type FROM information_schema.role_table_grants WHERE table_name = 'field_worker_notices' AND grantee = 'twt_app'`,
@@ -618,7 +621,7 @@ describe.skipIf(!hasDatabase)('field_worker_move_requests + field_worker_notices
           ORDER BY privilege_type, column_name`,
       );
       expect(cols.rows.filter((c) => c.privilege_type === 'INSERT').map((c) => c.column_name)).toEqual(
-        ['field_worker_id', 'from_district', 'kind', 'move_request_id', 'pariwar_id', 'recipient_user_id', 'refusal_reason', 'to_district'],
+        ['draft_id', 'field_worker_id', 'from_district', 'kind', 'move_request_id', 'pariwar_id', 'recipient_user_id', 'refusal_reason', 'to_district'],
       );
       expect(cols.rows.filter((c) => c.privilege_type === 'UPDATE').map((c) => c.column_name)).toEqual(['seen_at']);
       const rel = await client.query<{ relrowsecurity: boolean; relforcerowsecurity: boolean }>(
@@ -730,6 +733,23 @@ describe.skipIf(!hasDatabase)('field_worker_move_requests + field_worker_notices
       await bad('  ', 'Gaya');
       await bad('Patna', '');
       await client.query(NOTICE_DISTRICTS_SQL, [PARIWAR_A, randomUUID(), a.workerId, a.requestId, 'Patna', 'Gaya']); // CONTROL
+    });
+
+    // Story 13.9 (0265): the relaxed CHECKs let the new kind through, and NOTHING else.
+    it('`registration_not_recognised`: one district, no request, the draft — and no other kind may look like it', async () => {
+      const { client } = getTx();
+      const a = await seedRequest(client, PARIWAR_A);
+      const sql = `INSERT INTO field_worker_notices (pariwar_id, recipient_user_id, kind, field_worker_id, move_request_id, from_district, to_district, draft_id)
+                   VALUES ($1, gen_random_uuid(), $2, $3, $4, $5, $6, $7)`;
+      const row = (kind: string, request: string | null, from: string, to: string, draft: string | null) => [PARIWAR_A, kind, a.workerId, request, from, to, draft];
+      const NEW = 'registration_not_recognised';
+      await client.query(sql, row(NEW, null, 'Patna', 'Patna', randomUUID())); // CONTROL
+      const bad = (params: unknown[], constraint: string) => expectSqlRejected(client, sql, params, '23514', constraint);
+      await bad(row(NEW, null, 'Patna', 'Gaya', randomUUID()), 'field_worker_notices_districts_check');
+      await bad(row(NEW, a.requestId, 'Patna', 'Patna', randomUUID()), 'field_worker_notices_request_pair');
+      await bad(row(NEW, null, 'Patna', 'Patna', null), 'field_worker_notices_draft_pair');
+      await bad(row('moved_by_pariwar_admin', null, 'Patna', 'Gaya', randomUUID()), 'field_worker_notices_draft_pair');
+      await bad(row('moved_by_pariwar_admin', null, 'Patna', 'Patna', null), 'field_worker_notices_districts_check');
     });
   });
 });

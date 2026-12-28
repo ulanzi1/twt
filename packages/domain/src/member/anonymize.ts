@@ -93,6 +93,8 @@ import {
 import { eraseKnownPeopleLinks } from './known-people.js';
 // Story 6.36e — the nominee marks' erasure arm, imported DIRECTLY (⛔ the `nominee/` barrel — `member/` ↔ `nominee/` init order).
 import { eraseNomineeLinks } from '../nominee/member-links.js';
+// Story 13.9 (AC14) — a field worker's draft for this person, imported DIRECTLY (⛔ the `registration-draft/` barrel, which reads `member/`).
+import { eraseRegistrationDraftsOfMember } from '../registration-draft/erase.js';
 import { type DestroyedCopy, markIdentityDocumentsForMemberExit } from '../kyc/identity-documents.js';
 
 /** The KMS material the sentinel-encrypt uses. The caller (the RTBF handler) threads its `{ kms, kekRef }`
@@ -933,6 +935,10 @@ export async function anonymizeMember(
   await client
     .delete(marketplacePartnerFormVisits)
     .where(and(eq(marketplacePartnerFormVisits.pariwarId, pariwarId), eq(marketplacePartnerFormVisits.memberId, memberId)));
+
+  // ── registration_drafts, registration_draft_refusals (Story 13.9, AC14) ── what a field worker typed for this person, and the typed name and
+  // number kept after a "This wasn't me" → DELETED, as nothing else refers to them. Found by the retained blind index, whatever the draft's state.
+  await eraseRegistrationDraftsOfMember(client, { pariwarId, memberId });
 
   await client
     .update(dataExports)

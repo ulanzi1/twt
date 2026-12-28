@@ -19,6 +19,7 @@ import {
   LINE_FILTER_SQL,
   lineFilterSql,
   nomineesGivenSql,
+  notDisownedSql,
   receiptExistsSql,
   stepsFromSql,
   termsAcceptedSql,
@@ -125,5 +126,15 @@ describe('Story 13.3f — the checklist builders', () => {
     const broughtIn = readFileSync(join(__dirname, '../../src/attribution-code/brought-in.ts'), 'utf8');
     expect(broughtIn).toContain(`export { FEE_WINDOW_DAYS } from '../member-attribution/read.js';`);
     expect(broughtIn).not.toMatch(/const FEE_WINDOW_DAYS\s*=/);
+  });
+
+  // Story 13.9 (I20) — the mark is a reason to leave the worker's list and the officers' counts, ⛔ 13.6's patterns: they read `lineFilterSql`.
+  it('a disowned line is its own predicate, on the outer alias, and not part of the shared line filter', () => {
+    expect(notDisownedSql('ma')).toBe('(SELECT mad.attribution_id FROM member_attribution_disowned mad WHERE mad.attribution_id = ma.attribution_id) IS DISTINCT FROM ma.attribution_id');
+    expect(() => notDisownedSql('ma; DROP')).toThrow(TypeError);
+    expect(lineFilterSql('ma', '$2')).not.toContain('disowned');
+    const src = (f: string): string => readFileSync(join(__dirname, '../../src/attribution-code', f), 'utf8');
+    expect(src('brought-in.ts')).toContain("notDisownedSql('ma')");
+    expect(src('signals.ts')).not.toMatch(/disowned/i);
   });
 });

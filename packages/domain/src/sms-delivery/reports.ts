@@ -217,6 +217,7 @@ const LOOKUP: Record<SmsSendRowKind, string> = {
   as: `SELECT pariwar_id, outcome, provider_message_id, NULL::text AS purpose FROM alert_sms_sends WHERE send_id = $1`,
   // Story 13.1b (AD11) — the field-worker code SMS send record (0202).
   fw: `SELECT pariwar_id, outcome, provider_message_id, NULL::text AS purpose FROM field_worker_code_sms_sends WHERE send_id = $1`,
+  rd: `SELECT pariwar_id, outcome, provider_message_id, NULL::text AS purpose FROM registration_draft_sms_sends WHERE send_id = $1`,
 };
 
 /**
@@ -328,7 +329,7 @@ export async function countSilentSmsSends(q: Queryable, opts: { readonly now: Da
   const silent = (kind: SmsSendRowKind, idCol: string) => `
       NOT EXISTS (SELECT 1 FROM sms_send_deliveries d WHERE d.send_kind = '${kind}' AND d.send_row_id = s.${idCol})
       AND NOT EXISTS (SELECT 1 FROM sms_delivery_report_inbox i WHERE i.crqid = '${kind}' || replace(s.${idCol}::text, '-', ''))`;
-  const { rows } = await q.query<{ cr: string; ce: string; sn: string; pm: string; as: string; fw: string }>(
+  const { rows } = await q.query<{ cr: string; ce: string; sn: string; pm: string; as: string; fw: string; rd: string }>(
     `SELECT
        (SELECT count(*) FROM claim_correction_reminders s
          WHERE s.purpose IN ('family_sms', 'closure_notice', 'ladder_sms') AND s.outcome = 'accepted' AND s.updated_at ${window}
@@ -342,11 +343,13 @@ export async function countSilentSmsSends(q: Queryable, opts: { readonly now: Da
        (SELECT count(*) FROM alert_sms_sends s
          WHERE s.outcome = 'accepted' AND s.updated_at ${window} AND ${silent('as', 'send_id')}) AS "as",
        (SELECT count(*) FROM field_worker_code_sms_sends s
-         WHERE s.outcome = 'accepted' AND s.updated_at ${window} AND ${silent('fw', 'send_id')}) AS fw`,
+         WHERE s.outcome = 'accepted' AND s.updated_at ${window} AND ${silent('fw', 'send_id')}) AS fw,
+       (SELECT count(*) FROM registration_draft_sms_sends s
+         WHERE s.outcome = 'accepted' AND s.updated_at ${window} AND ${silent('rd', 'send_id')}) AS rd`,
     [opts.now],
   );
   const r = rows[0]!;
-  return { cr: Number(r.cr), ce: Number(r.ce), sn: Number(r.sn), pm: Number(r.pm), as: Number(r.as), fw: Number(r.fw) };
+  return { cr: Number(r.cr), ce: Number(r.ce), sn: Number(r.sn), pm: Number(r.pm), as: Number(r.as), fw: Number(r.fw), rd: Number(r.rd) };
 }
 
 /** DR11 — the login / step-up code reports settled in `[from, to)`, counted by result (⛔ an id). */

@@ -1046,3 +1046,9 @@ export const disasterDecisionId = uuidBrand('DisasterDecisionId');
 export type DisasterEndProposalId = Brand<'DisasterEndProposalId'>;
 /** Smart constructor: validates UUID shape, returns a branded `DisasterEndProposalId`. */
 export const disasterEndProposalId = uuidBrand('DisasterEndProposalId');
+
+// ── Story 13.9 — a registration a field worker started for a person ──
+/** One draft — `registration_drafts.draft_id`, its text's and its refusal's `draft_id`, and the `rowKey` its contents are encrypted under. */
+export type RegistrationDraftId = Brand<'RegistrationDraftId'>;
+/** Smart constructor: validates UUID shape, returns a branded, lower-cased `RegistrationDraftId`. */
+export const registrationDraftId = uuidBrand('RegistrationDraftId');

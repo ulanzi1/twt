@@ -261,6 +261,21 @@ describe('one statement’s story: foldStatementFacts, statementStatus, missingS
     expect(missing([byHand('s', early), list('s', { coversClose: undefined as never }), about('read', 's')])).toBe('after_close');
   });
 
+  it('7.17 -694 — only late lists that hold none of the drive’s days: its own word; beside one that stops early, that one’s', () => {
+    const none = [byHand('n'), list('n', { coversDrive: 'false', coversClose: 'false', lineCount: '0' }), about('read', 'n')];
+    const stops = [byHand('short'), list('short', { coversClose: 'false' }), about('read', 'short')];
+    expect(missing(none)).toBe('wrong_days');
+    expect(missing([...none, ...stops])).toBe('stops_early');
+    expect(missing([...none, upload('late'), about('read', 'late')])).toBeNull();
+  });
+
+  it('7.17 — a later list with NO deposits answers no other file’s request; one with deposits does', () => {
+    const later = (lineCount: string) => foldStatementFacts([byHand('old', { eventVersion: 1 }), byHand('new', { eventVersion: 6 }), list('new', { lineCount }), about('read', 'new')]);
+    expect(isTranscriptionAnswered(P, 2, later('0'))).toBe(false);
+    expect(isTranscriptionAnswered(P, 2, later('2'))).toBe(true);
+    expect(isTranscriptionRequestOpen({ poolId: P, version: 2, objectKey: 'key-old' }, later('0'))).toBe(true);
+  });
+
   it('7.17 — a request is open until its OWN file was dealt with, or a later one was read; one without a stored file keeps the old rule', () => {
     const request = { poolId: P, version: 50, objectKey: 'key-s' };
     const own = byHand('s', { eventVersion: 49 });

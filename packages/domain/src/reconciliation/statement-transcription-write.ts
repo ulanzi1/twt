@@ -264,7 +264,8 @@ async function saveAccepted(
       }),
     ),
   );
-  const { endInclusive } = await resolveAlertLiveWindow(db, { pariwarId, alertId: statement.alertId, windowDays });
+  const { startInclusive, endInclusive } = await resolveAlertLiveWindow(db, { pariwarId, alertId: statement.alertId, windowDays });
+  const coversDrive = !(endInclusive !== undefined && row.coversFrom > endInclusive) && !(startInclusive !== undefined && row.coversTo < startInclusive);
   await db.insert(eventsLog).values({
     streamId: poolId,
     eventType: RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE,
@@ -275,7 +276,8 @@ async function saveAccepted(
       lineCount: row.lineCount,
       coversFrom: row.coversFrom,
       coversTo: row.coversTo,
-      coversClose: endInclusive !== undefined && row.coversTo >= endInclusive, // the last day unknown: it is not said to reach it
+      coversDrive,
+      coversClose: coversDrive && endInclusive !== undefined && row.coversTo >= endInclusive, // the last day unknown: it is not said to reach it
       sentByActorId: row.sentByActorId,
       checkedBy: row.waitsFor === null ? 'system' : 'person',
       transcribedAt: now.toISOString(),
@@ -418,7 +420,11 @@ export async function closeTranscriptionRequest(
     const refused = (reason: CloseRequestRefusal): CloseRequestResult => ({ ...targetOf(statement), outcome: 'refused', reason });
     const { head, facts, refusal } = await askAgain(db, statement, pariwarId);
     // First, so that a lost answer asked again hears "already closed", even if the drive has settled since.
-    if (facts.closedByStaff.has(statementEventId)) return refused('already_closed');
+    // ⛔ Only the SAME close by the SAME person is "done already". Somebody else's, perhaps for a reason that drops the warning, is not theirs.
+    if (facts.closedByStaff.has(statementEventId)) {
+      const own = await isOwnClose(db, { pariwarId, poolId, statementEventId, actorId: input.actorId, reasonCode, readStatementEventId });
+      return refused(own ? 'already_closed' : 'file_not_waiting');
+    }
     if (facts.transcribed.has(statementEventId)) return refused('already_transcribed');
     if (refusal !== null) return refused(refusal);
     const [waiting] = await db
@@ -437,6 +443,31 @@ export async function closeTranscriptionRequest(
       pariwarId,
     });
     return { ...targetOf(statement), outcome: 'closed' };
+  });
+}
+
+/** Did this person close this file's request, with this reason and this other statement? */
+async function isOwnClose(
+  db: Db,
+  { pariwarId, poolId, statementEventId, actorId, reasonCode, readStatementEventId }: {
+    readonly pariwarId: PariwarId;
+    readonly poolId: PoolId;
+    readonly statementEventId: string;
+    readonly actorId: string;
+    readonly reasonCode: TranscriptionCloseReasonCode;
+    readonly readStatementEventId: string | null;
+  },
+): Promise<boolean> {
+  const closes = await db
+    .select({ actorId: eventsLog.actorId, payload: eventsLog.payload })
+    .from(eventsLog)
+    .where(and(eq(eventsLog.pariwarId, pariwarId), eq(eventsLog.streamId, poolId), eq(eventsLog.eventType, RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE)));
+  return closes.some(({ actorId: closer, payload }) => {
+    const closed = ReconciliationTranscriptionClosedPayloadSchema.safeParse(payload);
+    return (
+      closed.success && closed.data.statementEventId === statementEventId &&
+      closer === actorId && closed.data.reasonCode === reasonCode && closed.data.readStatementEventId === readStatementEventId
+    );
   });
 }
 

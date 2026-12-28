@@ -107,7 +107,11 @@ describe.skipIf(!hasDatabase)('Story 7.17 — the days covered, and the requests
     const early = await j.payments([[1, `UPI/CR/${ONE}/RAMESH KUMAR/SBIN/ramesh@oksbi/Sahyog`, 500], [1, `UPI/CR/${OTHER}/SITA DEVI/PUNB/sita@okaxis/note`, 500]]);
     const yesterday = early[0]!.date;
     const short = await send(d, pdfFile(early, BELOW));
-    expect(said(await asha.send(short, { lines: listOf(early, yesterday) }))).toBe('200 accepted');
+    // -694: asked first, for an accepted list is never replaced. Nothing is saved by the question; sent again as it is, it is accepted.
+    const asked = SendStatementListResponse.parse((await asha.send(short, { lines: listOf(early, yesterday) })).json());
+    expect(asked).toEqual({ outcome: 'stops_early', last_line: yesterday, last_day: today });
+    expect(await j.eventsOf(d.poolId, 'reconciliation.statement-transcribed')).toEqual([]);
+    expect(said(await asha.send(short, { lines: listOf(early, yesterday), confirmed_stops_early: true }))).toBe('200 accepted');
     expect((await j.eventsOf(d.poolId, 'reconciliation.statement-transcribed'))[0]).toMatchObject({ coversTo: yesterday, coversClose: false });
     expect(await j.match(d)).toMatchObject({ confirmed: 1, statementsRead: 1 });
     expect([await missing(asha, d), await why(d)]).toEqual(['stops_early', 'no_statement']);
@@ -118,6 +122,16 @@ describe.skipIf(!hasDatabase)('Story 7.17 — the days covered, and the requests
     await j.match(d);
     expect(await missing(bina, d)).toBeNull();
     await verified(d);
+  });
+
+  it('-694 — a short file added BEFORE the close is not asked about: it could never be the statement from after it', async () => {
+    const d = await j.openDrive({ frozenAgoMs: LAST_DAY_IS_TODAY });
+    drives.push(d);
+    await app.pool.query(`INSERT INTO events_log (event_id, stream_id, event_type, payload, event_version, pariwar_id, occurred_at) SELECT gen_random_uuid(), $1, 'alert.live', payload, 900, pariwar_id, now() - interval '1 day' FROM events_log WHERE stream_id = $1 AND event_type = 'alert.live'`, [d.alertId]);
+    const early = await j.payments([[1, `UPI/CR/${ONE}/RAMESH KUMAR/SBIN/ramesh@oksbi/Sahyog`, 500], [1, `UPI/CR/${OTHER}/SITA DEVI/PUNB/sita@okaxis/note`, 500]]);
+    const id = await send(d, pdfFile(early, BELOW));
+    await j.close(d);
+    expect(said(await (await helpline(d)).send(id, { lines: listOf(early, early[0]!.date) }))).toBe('200 accepted');
   });
 
   it('⭐ F4 — a second file’s list, accepted when all else is done, holds the drive as `unread_statement` until the matcher has finished it', async () => {

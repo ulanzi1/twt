@@ -54,7 +54,7 @@ export type StatementDays = z.output<typeof StatementDays>;
 
 export const OpenStatementResponse = z
   .object({
-    /** Downloads the file, once: it never opens in the browser. */
+    /** Downloads the file, and works for five minutes: it never opens in the browser. */
     url: z.string(),
     /** Ours, ⛔ the uploader's: `statement-<drive code>.pdf`. */
     file_name: z.string(),
@@ -91,6 +91,8 @@ export const SendStatementListRequest = z
     no_deposits: z.boolean(),
     /** Send it on to a second person in spite of the system's doubts. */
     second_person: z.boolean(),
+    /** Asked about a file that stops before the last day (`stops_early`): the statement prints no later day. */
+    confirmed_stops_early: z.boolean().optional(),
   })
   .strict();
 export type SendStatementListRequest = z.output<typeof SendStatementListRequest>;
@@ -111,6 +113,8 @@ export const SendStatementListResponse = z.discriminatedUnion('outcome', [
     })
     .strict(),
   z.object({ outcome: z.literal('doubts'), doubts: z.array(Doubt) }).strict(),
+  /** Nothing saved. The file, added after the close, ends before the last day to pay: enter the days it prints, or send it again as it is (`2026-12-28-694`). */
+  z.object({ outcome: z.literal('stops_early'), last_line: Day, last_day: Day }).strict(),
 ]);
 export type SendStatementListResponse = z.output<typeof SendStatementListResponse>;
 

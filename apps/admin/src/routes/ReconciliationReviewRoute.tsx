@@ -67,6 +67,7 @@ const t = {
     unread: 'A statement is waiting to be read',
     by_hand: 'A statement waits for staff',
     stops_early: 'The statement stops before the last day to pay',
+    wrong_days: 'The statement does not cover any day of this drive',
     after_close: 'Needs a statement uploaded after the drive closed',
   } satisfies Record<MissingStatement, string>,
   unavailable: 'unavailable',

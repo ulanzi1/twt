@@ -150,3 +150,15 @@ export function describeLinesForChecker(lines: readonly TranscribedLine[], enter
     return { matchesAMember, amountDiffers: matchesAMember && line.amount_paise !== fixedAmount * 100 };
   });
 }
+
+/** When the drive's cycle closed (`alert.closed`, the latest one); `null` while it is open. */
+export async function getAlertClosedAt(db: Db, { pariwarId, alertId }: { readonly pariwarId: PariwarId; readonly alertId: AlertId }): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: eventsLog.occurredAt })
+    .from(eventsLog)
+    .where(and(eq(eventsLog.pariwarId, pariwarId), eq(eventsLog.streamId, alertId), eq(eventsLog.eventType, 'alert.closed')))
+    .orderBy(desc(eventsLog.occurredAt))
+    .limit(1);
+  return row?.at ?? null;
+}
+

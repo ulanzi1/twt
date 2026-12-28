@@ -346,9 +346,21 @@ describe.skipIf(!hasDatabase)('Story 7.14 — the Bank statements list and the t
     await d.about('read', id);
     expect(await facts()).toEqual(none);
     for (const [reasonCode, setAside] of [['read_in_another_statement', 0], ['not_a_statement', 0], ['cannot_be_read', 1], ['stored_file_missing', 2]] as const) {
-      await about(d, 'reconciliation.transcription-closed', await byHand(d, 18), { reasonCode });
+      await about(d, 'reconciliation.transcription-closed', await byHand(d, 18), { reasonCode, readStatementEventId: reasonCode === 'read_in_another_statement' ? randomUUID() : null });
       expect([reasonCode, await facts()]).toEqual([reasonCode, { ...none, setAside }]);
     }
+  });
+
+  it('⭐ 7.17 -694 — a late list holding none of the drive’s days has its own word, on the drives list and in the case', async () => {
+    const { client, tx } = getTx();
+    const d = await drive(tx, 'closed');
+    const id = await byHand(d, 17);
+    await listFor(d, id, { lineCount: 0, coversFrom: '2026-07-17', coversTo: '2026-07-27', coversDrive: false, coversClose: false });
+    await d.about('read', id);
+    await enterAppScope(client, PARIWAR_A);
+    const mine = (await listStatementDrives(tx, { pariwarId: toPariwarId(PARIWAR_A), limit: 200 })).drives.find((x) => x.poolId === d.poolId)!;
+    const detail = await getReconciliationCaseDetail(tx, { pariwarId: toPariwarId(PARIWAR_A), caseKey: buildCaseKey('takeover', d.poolId, null), now: NOW });
+    expect([mine.missing, detail?.missingStatement]).toEqual(['wrong_days', 'wrong_days']);
   });
 
   it('7.17 AC8 — what the trustee reads about a statement from a list: its bank and days, and whether it starts late; it blocks nothing', async () => {

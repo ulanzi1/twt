@@ -246,6 +246,7 @@ export interface StatementEvent {
   readonly coversFrom?: string | null;
   readonly coversTo?: string | null;
   readonly coversClose?: string | null;
+  readonly coversDrive?: string | null;
   readonly lineCount?: string | null;
   /** On a set-aside or a closed request. */
   readonly reasonCode?: string | null;
@@ -266,6 +267,7 @@ export const STATEMENT_EVENT_COLUMNS = {
   coversFrom: sql<string | null>`${eventsLog.payload} ->> 'coversFrom'`,
   coversTo: sql<string | null>`${eventsLog.payload} ->> 'coversTo'`,
   coversClose: sql<string | null>`${eventsLog.payload} ->> 'coversClose'`,
+  coversDrive: sql<string | null>`${eventsLog.payload} ->> 'coversDrive'`,
   lineCount: sql<string | null>`${eventsLog.payload} ->> 'lineCount'`,
   reasonCode: sql<string | null>`${eventsLog.payload} ->> 'reasonCode'`,
 } as const;
@@ -282,6 +284,8 @@ export interface TranscribedStatement {
   readonly coversFrom: string;
   readonly coversTo: string;
   readonly lineCount: number;
+  /** `false`: its days hold none of the drive's (`2026-12-28-694`). It then stops before the close too, and has its own word. */
+  readonly coversDrive: boolean;
 }
 
 /** Every statement of the scanned pools, and what became of each. */
@@ -321,7 +325,7 @@ export function foldStatementFacts(events: Iterable<StatementEvent>): StatementF
       if (held) held.push(at);
       else failures.set(e.statementEventId, [at]);
     } else if (e.eventType === RECONCILIATION_STATEMENT_TRANSCRIBED_EVENT_TYPE) {
-      transcribed.set(e.statementEventId, { coversFrom: e.coversFrom ?? '', coversTo: e.coversTo ?? '', lineCount: Number(e.lineCount ?? 0) });
+      transcribed.set(e.statementEventId, { coversFrom: e.coversFrom ?? '', coversTo: e.coversTo ?? '', lineCount: Number(e.lineCount ?? 0), coversDrive: e.coversDrive !== 'false' });
       if (e.coversClose !== 'true') read.stopsBeforeClose.add(e.statementEventId);
     } else if (e.eventType === RECONCILIATION_TRANSCRIPTION_CLOSED_EVENT_TYPE) {
       closedByStaff.set(e.statementEventId, e.reasonCode ?? '');
@@ -380,9 +384,10 @@ export function statementsWithFailedDays(facts: StatementFacts): string[] {
  *   · `unread`      — closed, and a readable one is still waiting its turn.
  *   · `by_hand`     — closed, and one from after the close waits for a list from staff.
  *   · `stops_early` — closed, and one from after the close was read from a list, but none reaches the last day to pay.
+ *   · `wrong_days`  — closed, and what was read from after the close holds none of the drive's days (`2026-12-28-694`).
  *   · `after_close` — closed, and none uploaded since the close has been read or is on its way.
  */
-export const MISSING_STATEMENTS = ['failed', 'unread', 'by_hand', 'stops_early', 'after_close'] as const;
+export const MISSING_STATEMENTS = ['failed', 'unread', 'by_hand', 'stops_early', 'wrong_days', 'after_close'] as const;
 export type MissingStatement = (typeof MISSING_STATEMENTS)[number];
 
 /** The ONE answer to "what is missing?", for the review queue, the case detail and the Bank statements page. PURE. */
@@ -402,22 +407,25 @@ export function missingStatementOf(input: {
   const late = own.filter((u) => u.uploadedAt.getTime() >= closedAt.getTime());
   if (late.some((u) => isUnread(u, facts.read))) return 'unread';
   if (late.some((u) => statementStatus(u, facts, input.savedRows) === 'needs_transcription')) return 'by_hand';
-  // Every late one that was read stops early, or the drive would have its late statement.
-  return late.some((u) => countsAsRead(u.statementEventId, facts.read)) ? 'stops_early' : 'after_close';
+  // Every late one that was read stops early or holds none of the drive's days, or the drive would have its late statement.
+  const lateRead = late.filter((u) => countsAsRead(u.statementEventId, facts.read));
+  if (lateRead.length === 0) return 'after_close';
+  return lateRead.every((u) => facts.transcribed.get(u.statementEventId)?.coversDrive === false) ? 'wrong_days' : 'stops_early';
 }
 
 /**
  * Has a LATER statement of the pool been read? It then answers a transcription request made at `version` on that pool's stream. `mayAnswer`
- * narrows WHICH statements can: the trustee's warning takes only one of the same bank (`2026-12-26-667`); the review list takes any. PURE.
+ * narrows WHICH statements can: the trustee's warning takes only one of the same bank (`2026-12-26-667`); the review list takes any. ⛔ A list
+ * with NO deposits answers nothing but its own file: it says nothing about what another one holds (as an `empty` file never did). PURE.
  */
 export function isTranscriptionAnswered(
   poolId: string,
   version: number,
-  facts: Pick<StatementFacts, 'uploads' | 'read'>,
+  facts: Pick<StatementFacts, 'uploads' | 'read' | 'transcribed'>,
   mayAnswer: (statementEventId: string) => boolean = () => true,
 ): boolean {
   return facts.uploads.some(
-    (u) => u.poolId === poolId && u.version > version && countsAsRead(u.statementEventId, facts.read) && mayAnswer(u.statementEventId),
+    (u) => u.poolId === poolId && u.version > version && countsAsRead(u.statementEventId, facts.read) && facts.transcribed.get(u.statementEventId)?.lineCount !== 0 && mayAnswer(u.statementEventId),
   );
 }
 

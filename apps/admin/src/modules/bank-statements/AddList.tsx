@@ -39,7 +39,7 @@ async function textOfFile(file: File): Promise<{ readonly text: string } | 'exce
 }
 const NUL = String.fromCharCode(0);
 
-type Finding = Extract<SendStatementListResponse, { outcome: 'disagrees' | 'doubts' }>;
+type Finding = Extract<SendStatementListResponse, { outcome: 'disagrees' | 'doubts' | 'stops_early' }>;
 
 /** The first {@link SHOWN}, and how many more there are. */
 function Lines({ items, testId }: { items: readonly string[]; testId: string }): ReactElement {
@@ -53,7 +53,7 @@ function Lines({ items, testId }: { items: readonly string[]; testId: string }):
   );
 }
 
-function Findings({ finding, sent }: { finding: Finding; sent: readonly ReadLine[] }): ReactElement {
+function Findings({ finding, sent }: { finding: Exclude<Finding, { outcome: 'stops_early' }>; sent: readonly ReadLine[] }): ReactElement {
   const rowOf = (place: number): string => String(sent[place]?.row ?? place + 1);
   if (finding.outcome === 'doubts') {
     return (
@@ -106,6 +106,8 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
   const promptRef = useRef<HTMLParagraphElement>(null);
   /** The id of the content that was last sent: only other content gets another. */
   const lastSent = useRef<{ content: string; id: string } | null>(null);
+  /** The list that the page has asked about, because its file stops before the last day: sent again, it says "as it is". */
+  const askedShort = useRef<string | null>(null);
 
   const list = useMemo(() => readList(text, days), [text, days]);
   const { lines, problems } = list;
@@ -134,7 +136,10 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
     setText(content.text);
   };
 
-  const send = (body: Omit<SendStatementListRequest, 'transcription_id'>, sent: readonly ReadLine[]): void => {
+  const send = (asTyped: Omit<SendStatementListRequest, 'transcription_id'>, sent: readonly ReadLine[]): void => {
+    // ⛔ Not by `second_person`: "send it to a second person" after the question is still the same list.
+    const list = JSON.stringify([statementId, asTyped.lines, asTyped.covers, asTyped.no_deposits]);
+    const body = askedShort.current === list ? { ...asTyped, confirmed_stops_early: true } : asTyped;
     const content = JSON.stringify(body);
     if (lastSent.current?.content !== content) lastSent.current = { content, id: crypto.randomUUID() };
     write.setSending(true);
@@ -145,12 +150,15 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
           write.setSending(false);
           if (res.outcome === 'accepted') onDone(res.line_count === 0 ? t.acceptedNone : fill(t.accepted, { count: String(res.line_count) }));
           else if (res.outcome === 'waiting') onDone(`${t.waiting} ${bankStatementsEn.handReading.waits[res.waits_for]}`);
-          else setAnswer({ finding: res, sent });
+          else {
+            if (res.outcome === 'stops_early') askedShort.current = list;
+            setAnswer({ finding: res, sent });
+          }
         },
         onError: (err) => {
           write.setSending(false);
           if (needsStepUp(err)) {
-            write.setPending({ owner: 'list', target: statementId, id: Date.now(), label: t.submit, retry: () => send(body, sent) });
+            write.setPending({ owner: 'list', target: statementId, id: Date.now(), label: t.submit, retry: () => send(asTyped, sent) });
             return;
           }
           if (err instanceof ApiError && err.status === 401) void navigate({ to: '/login' });
@@ -307,9 +315,13 @@ export function AddList({ pariwarId, statementId, days, disabled, onBusyChange, 
       {answer !== null ? (
         <div className="flex flex-col gap-2 text-sm" data-testid="hand-list-answer">
           <p ref={answerRef} tabIndex={-1} role="alert" className="font-medium">
-            {answer.finding.outcome === 'disagrees' ? t.disagrees : t.doubts}
+            {answer.finding.outcome === 'stops_early'
+              ? fill(t.stopsEarly, { date: dayOnly(answer.finding.last_line), last: dayOnly(answer.finding.last_day) })
+              : answer.finding.outcome === 'disagrees'
+                ? t.disagrees
+                : t.doubts}
           </p>
-          <Findings finding={answer.finding} sent={answer.sent} />
+          {answer.finding.outcome === 'stops_early' ? null : <Findings finding={answer.finding} sent={answer.sent} />}
           {answer.finding.outcome === 'doubts' ? (
             <button type="button" className="w-fit rounded border px-3 py-1 disabled:opacity-50" disabled={disabled || write.busy} onClick={() => submit(true)} data-testid="hand-list-second-person">
               {t.secondPerson}

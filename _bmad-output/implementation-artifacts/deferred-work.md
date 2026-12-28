@@ -17954,3 +17954,8 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md, chunk 1 (2026-12-28)
 
 - A deposit above 2,147,483,647 paise (about ₹2.15 crore) inside a drive's days means no staff list can pass the check for that file: the list may not hold the amount (AC3, F15), and leaving it out is `deposit_missing`. The limit comes from the review list reading amounts as `::int` (`reconciliation-review-read.ts`), older than Story 7.17.
+
+## Deferred from: code review of 7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md, chunk 2 (2026-12-28)
+
+- A later statement of the same bank that was read answers an older unread file's request, and clears its warning, whatever days the later one covers (`-667` item 2, built by Story 7.14; a staff list behaves the same). Nothing tests that the later statement covers the older one's days.
+

@@ -24,7 +24,7 @@ import {
   RECONCILIATION_CONFIRMATION_REVERSED_EVENT_TYPE,
   ReconciliationConfirmationReversedPayloadSchema,
 } from '../../src/reconciliation/events.js';
-import { deriveStatementLineId, mapParsedEntriesToRows } from '../../src/reconciliation/entries.js';
+import { deriveListLineId, deriveStatementLineId, mapParsedEntriesToRows } from '../../src/reconciliation/entries.js';
 import type { BankStatementEntry } from '../../src/bank-statement/schema.js';
 import * as matcherWrite from '../../src/reconciliation/matcher-write.js';
 
@@ -216,6 +216,10 @@ describe('Task 2 — mapParsedEntriesToRows', () => {
       entryType: 'credit',
       parserVersion: 'sbi@1',
     });
+  });
+
+  it('the id of a line of a staff list is pinned too: its namespace never changes (Story 7.17)', () => {
+    expect(deriveListLineId('00000000-0000-4000-8000-000000000001' as never, '00000000-0000-4000-8000-000000000002', 0)).toBe('6ed79043-b54c-58bc-85da-8c28155ba03b');
   });
 
   it('⭐ Story 7.14 (AC8) — the same line saved for two drives has two ids; for one drive, always the same one', () => {

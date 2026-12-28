@@ -119,6 +119,13 @@ describe('the Bank statements list (AC1, AC9)', () => {
     expect(screen.getAllByTestId('statement-file-link').map((a) => a.getAttribute('href'))).toEqual([ID, '7', '8'].map((id) => `/p/${PARIWAR}/bank-statements/${id}`));
   });
 
+  it('-694 — a late statement holding none of the drive’s days has its own sentence', async () => {
+    api.getStatementDrives.mockResolvedValue(answer({}, undefined, { missing_statement: 'wrong_days' }));
+    mount(<BankStatementsRoute />);
+    await screen.findByTestId(`statement-${ID}`);
+    expect(text('drive-missing')).toBe('The statement added after the drive closed does not cover any day of this drive. A correct one is needed.');
+  });
+
   it('⛔ no link for someone who may do neither; `stops_early` in words', async () => {
     api.getStatementDrives.mockResolvedValue(answer({ can_add_list: false, can_check: false }, undefined, { missing_statement: 'stops_early' }));
     mount(<BankStatementsRoute />);
@@ -307,6 +314,23 @@ describe('adding a list (AC3, AC4)', () => {
     expect((await screen.findByTestId('statement-file-notice')).textContent).toBe('The list is saved. A second person must accept it. The system is not sure about a payment number.');
     expect([body(0).second_person, body(1).second_person]).toEqual([false, true]);
     expect(body(1).transcription_id).not.toBe(body(0).transcription_id); // other content
+  });
+
+  it('⭐ -694 — asked about a file that stops before the last day: the same list sent again says "as it is"; a changed one does not', async () => {
+    api.sendStatementList.mockResolvedValue({ outcome: 'stops_early', last_line: '2026-12-13', last_day: '2026-12-15' });
+    mount();
+    await sendList();
+    expect((await screen.findByTestId('hand-list-answer')).textContent).toBe(
+      'The last line of this file is dated 13 Dec 2026, before the last day to pay (15 Dec 2026). If the statement prints a later last day, enter it. If not, send the list again.',
+    );
+    click('hand-list-submit');
+    await waitFor(() => expect(api.sendStatementList).toHaveBeenCalledTimes(2));
+    expect([body(0).confirmed_stops_early, body(1).confirmed_stops_early]).toEqual([undefined, true]);
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('hand-list-submit').matches(':disabled')).toBe(false));
+    type('hand-list-text', `${TWO}\n03/12/2026,500,`);
+    click('hand-list-submit');
+    await waitFor(() => expect(api.sendStatementList).toHaveBeenCalledTimes(3));
+    expect(body(2).confirmed_stops_early).toBeUndefined();
   });
 
   it('the days are asked for when the file proves none, and the list stays as it was', async () => {

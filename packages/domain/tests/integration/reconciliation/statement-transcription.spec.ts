@@ -56,6 +56,8 @@ describe.skipIf(!DATABASE_URL)('Story 7.17 — a list for a statement (own-commi
       return spawned;
     });
     poolId = cycle.poolIds[0]!;
+    // The drive's first day. The fixture freezes in July and would record "went live" at today's clock: a drive whose first day is after its last.
+    await asReplica((admin) => admin.query(`UPDATE events_log SET occurred_at = '2026-07-16T06:00:00Z' WHERE pariwar_id = $1 AND event_type = 'alert.live'`, [pariwar]));
   });
 
   afterAll(async () => {
@@ -181,7 +183,7 @@ describe.skipIf(!DATABASE_URL)('Story 7.17 — a list for a statement (own-commi
       {
         event_type: 'reconciliation.statement-transcribed', actor_id: asha.actorId, stream_id: poolId,
         payload: {
-          poolId, statementEventId: id, transcriptionId: version.transcriptionId, lineCount: 2, coversFrom: '2026-07-16', coversTo: LAST_DAY, coversClose: true,
+          poolId, statementEventId: id, transcriptionId: version.transcriptionId, lineCount: 2, coversFrom: '2026-07-16', coversTo: LAST_DAY, coversDrive: true, coversClose: true,
           sentByActorId: asha.actorId, checkedBy: 'system', transcribedAt: NOW.toISOString(),
         },
       },
@@ -198,6 +200,17 @@ describe.skipIf(!DATABASE_URL)('Story 7.17 — a list for a statement (own-commi
     await send(short, { waitsFor: null, covers: { from: '2026-07-16', to: '2026-07-29' } });
     expect((await eventsAbout(short))[0]!.payload).toMatchObject({ coversClose: false, coversTo: '2026-07-29' });
     expect((await eventsAbout(none))[0]!.payload).toMatchObject({ coversClose: true, lineCount: 0 });
+  });
+
+  it('⭐ -694 — a statement holding none of the drive’s days neither covers it nor reaches the last day, after it or before it', async () => {
+    const [after, before, over] = [await upload(), await upload(), await upload()];
+    await send(after, { waitsFor: null, lines: [], covers: { from: '2026-07-31', to: '2026-08-04' } });
+    await send(before, { waitsFor: null, lines: [], covers: { from: '2026-07-01', to: '2026-07-15' } });
+    await send(over, { waitsFor: null, lines: [], covers: { from: LAST_DAY, to: '2026-08-04' } }); // the last day alone is a day of the drive
+    const said = async (id: string) => (await eventsAbout(id))[0]!.payload;
+    expect(await said(after)).toMatchObject({ coversDrive: false, coversClose: false });
+    expect(await said(before)).toMatchObject({ coversDrive: false, coversClose: false });
+    expect(await said(over)).toMatchObject({ coversDrive: true, coversClose: true });
   });
 
   it('AC3 — the same act again answers as the first did, whatever has happened since; other content, or another person, is refused', async () => {
@@ -295,7 +308,10 @@ describe.skipIf(!DATABASE_URL)('Story 7.17 — a list for a statement (own-commi
     await read(empty);
     for (const wrong of [id, elsewhere, empty, randomUUID()]) expect(await close(id, wrong)).toMatchObject({ reason: 'other_not_read' });
     expect(await close(id, parsed.toUpperCase())).toMatchObject({ outcome: 'closed' });
-    expect(await close(id)).toMatchObject({ reason: 'already_closed' });
+    expect(await close(id, parsed)).toMatchObject({ reason: 'already_closed' }); // the same act again: a lost answer
+    expect(await close(id)).toMatchObject({ reason: 'file_not_waiting' }); // another reason is not "done"
+    const byAnother = await inTx((c) => closeTranscriptionRequest(c, { pariwarId, statementEventId: id, reasonCode: 'read_in_another_statement', readStatementEventId: parsed, actorId: asha.actorId, now: NOW }));
+    expect(byAnother).toMatchObject({ reason: 'file_not_waiting' }); // nor is another person's
     expect((await eventsAbout(id)).at(-1)).toEqual({
       event_type: 'reconciliation.transcription-closed', actor_id: bina.actorId, stream_id: poolId,
       payload: { poolId, statementEventId: id, reasonCode: 'read_in_another_statement', readStatementEventId: parsed, closedAt: NOW.toISOString() },

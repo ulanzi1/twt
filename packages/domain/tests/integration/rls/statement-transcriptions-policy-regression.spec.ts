@@ -117,6 +117,8 @@ describe.skipIf(!hasDatabase)('0262 — statement_transcriptions', () => {
     ['a doubt under another wait', waiting({ waits_for: 'always' }), 'waits_with_cause'],
     ['"numbers" without a doubt', waiting({ doubts: '[]' }), 'waits_with_cause'],
     ['a file that proves nothing, with days of its own', waiting({ waits_for: 'not_proved', doubts: '[]' }), 'waits_with_cause'],
+    ['"days" with days that nobody entered', waiting({ waits_for: 'days', doubts: '[]', covers_entered: false }), 'waits_with_cause'],
+    ['"always" with days that staff entered', waiting({ waits_for: 'always', doubts: '[]', covers_entered: true }), 'waits_with_cause'],
     ['a count that is not the lines’', waiting({ line_count: 2 }), 'line_count_check'],
     ['lines that are no list', waiting({ lines: '{}', line_count: 0 }), 'line_count_check'],
     ['5,001 lines', waiting({ lines: JSON.stringify(Array(MAX_LIST_LINES + 1).fill(LINE)), line_count: MAX_LIST_LINES + 1 }), 'line_count_check'],

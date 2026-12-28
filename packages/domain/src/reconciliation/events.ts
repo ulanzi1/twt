@@ -315,7 +315,9 @@ export const ReconciliationStatementTranscribedPayloadSchema = z
     lineCount: z.number().int().nonnegative(),
     coversFrom: Day,
     coversTo: Day,
-    /** It reaches the drive's LAST day (`2026-12-27-691`, DL7). Only then can it be the statement from after the close. */
+    /** It holds at least one of the drive's days (`2026-12-28-694`). `false`: it starts after the last day to pay, or ends before the first. */
+    coversDrive: z.boolean(),
+    /** It holds a day of the drive AND reaches the drive's LAST day (`-691` DL7, `-694`). Only then can it be the statement from after the close. */
     coversClose: z.boolean(),
     sentByActorId: z.string().uuid(),
     checkedBy: z.enum(['system', 'person']),

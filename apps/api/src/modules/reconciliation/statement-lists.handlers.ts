@@ -253,6 +253,7 @@ export function createStatementListsHandlers(deps: AppDeps) {
     const wrong = whatIsWrong(body, { window, addedOn });
     if (wrong !== null) return refuse(request, actor, REJECTED, wrong.code, new UnprocessableError(wrong.message, `reconciliation.list_${wrong.code}`));
     const entered = [...(await reconciliation.listEnteredPaymentNumbers(db, { pariwarId: actor.pariwarId, alertId: statement.alertId }))];
+    const closedAt = await reconciliation.getAlertClosedAt(db, { pariwarId: actor.pariwarId, alertId: statement.alertId });
     await closeScopeTx(request.scopeTx!, true); // ⛔ before the file is fetched and read
 
     const bytes = await fetchFile(request, actor, REJECTED, statement.objectKey);
@@ -289,6 +290,14 @@ export function createStatementListsHandlers(deps: AppDeps) {
     } else {
       const covers = body.covers ?? check.days;
       if (covers === null) return daysNeeded();
+      // A file from after the close that ends before the last day can never count as it stands, and an accepted list is never replaced: ask
+      // whether the bank printed a later last day (DL7; `2026-12-28-694`). Before the doubts, so that "send to a second person" is not lost.
+      const lastDay = window.endInclusive;
+      const fromAfterClose = closedAt !== null && statement.uploadedAt.getTime() >= closedAt.getTime();
+      if (body.covers === null && body.confirmed_stops_early !== true && fromAfterClose && lastDay !== undefined && covers.to < lastDay) {
+        record(request, actor, SENT, { code: 'stops_early', context: { line_count: lines.length } });
+        return { cycleId: null, body: { outcome: 'stops_early', last_line: covers.to, last_day: lastDay } };
+      }
       if (check.doubts.length > 0 && !body.second_person) {
         record(request, actor, SENT, { code: 'doubts', context: { line_count: lines.length, doubts: check.doubts.length } });
         return { cycleId: null, body: { outcome: 'doubts', doubts: doubtsForSender(check.doubts) } };

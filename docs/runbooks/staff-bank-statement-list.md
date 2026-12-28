@@ -44,6 +44,7 @@ the statement in. A program on an office computer makes a list of the deposits, 
 | *The list agrees with the bank's file.* | Done. The payments are matched shortly. |
 | *The list does not agree.* It names what is missing and what is too many. | Correct the list. The bank's own balances prove the dates and amounts, so there is no way round this. A wrong amount shows once on each side. |
 | *The system is not sure about these payment numbers.* | Look at those lines in the bank's file. Correct them, or, if the list is right, **Send it to a second person**. |
+| *The last line of this file is dated …, before the last day to pay.* | Look at the statement. If the bank printed a later last day, tick *The statement prints other days* and enter it; a second person will check. If not, send the list again. |
 | *Enter the first and last day.* | The file does not prove which days it covers. Enter the days that the bank printed on it. A second person will check. |
 | *The list is saved. A second person must accept it.* | Tell the finance officer or the Pariwar Admin. |
 

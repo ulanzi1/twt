@@ -18,7 +18,7 @@ export const StatementStatus = z.enum(STATEMENT_STATUSES);
 export type StatementStatus = z.output<typeof StatementStatus>;
 
 /** What is wrong with a drive's statements, the first that holds; `null` when nothing is. Shared by the review queue and this page. */
-export const MISSING_STATEMENTS = ['failed', 'unread', 'by_hand', 'stops_early', 'after_close'] as const;
+export const MISSING_STATEMENTS = ['failed', 'unread', 'by_hand', 'stops_early', 'wrong_days', 'after_close'] as const;
 export const MissingStatement = z.enum(MISSING_STATEMENTS);
 export type MissingStatement = z.output<typeof MissingStatement>;
 

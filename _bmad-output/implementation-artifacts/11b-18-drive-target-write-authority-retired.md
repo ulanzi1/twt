@@ -4,7 +4,7 @@ baseline_commit: 9cf423bae
 
 # Story 11b.18: Nobody sets a drive's target by hand any more `[GOVERNANCE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!--
 v1.0 (2026-12-28) - CREATED by bmad-create-story 11b-18 at 9cf423bae (= origin/main, fetched), worktree
@@ -120,13 +120,13 @@ receives are the same before and after. Not checked against the Niyamavali, beca
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0 - Governance first, no code** (AC 1)
-  - [ ] 0.1 `git fetch`. Read the live version (`PERMISSION_CATALOG_VERSION`) and the key count in `permissions.test.ts`. Note both in the Debug Log.
-  - [ ] 0.2 Check who else moves the catalog or these files. On 2026-12-28 the worktrees for 13.6a and 13.9 carried versions 79 and 78, both older than
+- [x] **Task 0 - Governance first, no code** (AC 1)
+  - [x] 0.1 `git fetch`. Read the live version (`PERMISSION_CATALOG_VERSION`) and the key count in `permissions.test.ts`. Note both in the Debug Log.
+  - [x] 0.2 Check who else moves the catalog or these files. On 2026-12-28 the worktrees for 13.6a and 13.9 carried versions 79 and 78, both older than
         `main`; 7.17 adds to `client.ts` and `hooks.ts`, elsewhere in each file. Whoever lands second re-reads the numbers.
   - [x] 0.3 BigDev's answers to DL1-DL4: Decision `2026-12-28-702`, committed alone `63cc93185`. It also records the two departures (the setter and the
         form go although `-204` cl.10's table lists them as kept; one removal from a catalog ADR-0008 calls append-only). Do not write a second entry.
-  - [ ] 0.4 Row `ready-for-dev` → `in-progress`.
+  - [x] 0.4 Row `ready-for-dev` → `in-progress`.
 - [ ] **Task 1 - The catalog and the role** (AC 1, 2) `packages/domain/src/rbac/`
   - [ ] 1.1 `permissions.ts`: remove the key and its own comment block from `SEED_PERMISSION_KEYS`. In the visibility key's block, reword the lines that
         point at the key "immediately above".
@@ -356,6 +356,12 @@ sibling page has one).
 ### Agent Model Used
 
 ### Debug Log References
+
+- **Start, 2026-12-28.** Rebased on `f2c87d4a7` (Story 7.17 landed after this story was written). Only the two record files conflicted, both by
+  additions; both sides kept. New commit ids: `-702` is `f3258f8d6` (was `63cc93185`), `-703` is `2e8902b74` (was `16586b24b`). The frontmatter's
+  `baseline_commit` is left as it was written; **review this story against `f2c87d4a7`**, or 7.17's changes show up in the diff.
+- **Live numbers at the start (0.1):** catalog version 80, 120 keys, on `f2c87d4a7`. No unlanded branch is above 80 (0.2): 13.6a carries 79, 13.9
+  carries 78, 7.20 carries 80 unchanged.
 
 ### Completion Notes List
 

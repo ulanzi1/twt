@@ -1,5 +1,7 @@
 # Trustee Panel — when a field worker starts someone's registration: what each side is told, what is kept, and who is credited (fourteen questions)
 
+> **Status: RULED — relayed by BigDev 2026-12-29, Decision `2026-12-29-709` (Trustee-ratified, DR + KB): Q1 to Q14 all A; Q7 "+ tells the person name".** Earlier status lines follow, unedited.
+>
 > **Status: VERSION 2 SENT 2026-12-29** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `b018ac2d6` (the
 > version reported ready; E4 re-run after the send, all as stated). ⛔ Ruled yet; **frozen from here.** An answer is read against version 2. This status line was added AFTER the send — it was
 > never shown to the Panel.
@@ -24,10 +26,12 @@ limits on a worker, the on/off switch, and that a worker cannot open saved detai
 
 ---
 
-> ## ⏳ AWAITING PANEL RULING
+> ## ✅ PANEL RULED — relayed 2026-12-29, Decision `2026-12-29-709` (Trustee-ratified, DR + KB)
 >
-> ⛔ **Nothing is recorded here yet.** When the Panel rules, transcribe it into this block **and** into `.decision-log.md` as a new decision id.
-> ⭐ Everything below is then kept **unedited** as the question **as it was put**.
+> *"by DR and KB / Q1 A, Q2 A, Q3 A, Q4 A, Q5 A, Q6 A, Q7 A + tells the person name, Q8 A, Q9 A, Q10 A, Q11 A, Q12 A, Q13 A"* and *"by DR and KB Q14 A"*.
+>
+> Read against version 2. Two points about question 7 (the mobile number, and how long the name is kept) go back in `trustee-panel-routing-note-2026-12-29-13-9-refusal-name-confirm.md`.
+> ⭐ Everything below is kept **unedited** as the question **as it was put**.
 
 ---
 

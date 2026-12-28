@@ -4,7 +4,7 @@ baseline_commit: 3dc7b5ffe
 
 # Story 7.21: Two trustees decide the contribution amount `[GOVERNANCE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 <!--
 v1.0 (2026-12-29) - CREATED by bmad-create-story 7.21 at 3dc7b5ffe (= origin/main, fetched), worktree .claude/worktrees/7-21-two-trustees,
@@ -148,8 +148,8 @@ the draft Niyamavali §4.2, which gives the amount to the Board: it fits. The wa
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0: before code**
-  - [ ] 0.1 `git fetch`; read the NUMBERS again; `pnpm install`. If 6.39d has landed, rebase first.
+- [x] **Task 0: before code**
+  - [x] 0.1 `git fetch`; read the NUMBERS again; `pnpm install`. If 6.39d has landed, rebase first.
   - [x] 0.2 DL1 to DL7 answered, all A, and recorded as `2026-12-29-707`, committed alone. It amends `-696` items 2 and 5 and `-697` item 2 (W10) by name.
 - [ ] **Task 1: the database (AC 2 to 4, 6, 8)** - one hand-written migration with its `_journal.json` entry; no `db:generate`
   - [ ] 1.1 `pool_fixed_amount_proposals`: the columns, CHECKs and grants under "The table". Row security as in `0240`. `SELECT` to `twt_service`.

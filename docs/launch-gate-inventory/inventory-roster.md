@@ -2771,6 +2771,7 @@ a production build, the browser console (⛔ captured), the member app.
 - **notes:** switching it off stops NEW drafts only: a person can still read, refuse and finish one already started, and the deletion job keeps running.
 - **dated lines (appended later — the criteria above are never edited):**
   - **2026-12-26 — (d), (e), dated (⛔ met).** The text's words are approved, English and Hindi (BigDev, `-661` dated lines), and templates 27–28 are written on the DLT request sheet; ⛔ submitted. (e) stays open for the new screens.
+  - **2026-12-29 — Story 13.9 validated again, v2.0 (⛔ met, ⛔ a new leg).** (a): the Panel note's VERSION 2 is written, ⛔ resent; questions 8, 11, 13 and 14 say more than the version sent on 2026-12-26, so an answer to the first version ⛔ settles them. (d): the ids and the one real text are proven on STAGING first, as Row 49 (g), because the DLT sheet provisions 27–28 only when this row allows it. (e) also covers the Hindi of the eighth notice's EMAIL. (f) also covers the text job's read of the worker's name (`field_workers`, which `twt_service` cannot read today) and the two reads of a number on the service login (Row 26).
 
 ---
 

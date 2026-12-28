@@ -9771,6 +9771,20 @@ without paying), and presses Submit — only Submit makes them a member. After s
 > Its create-story must RE-OPEN the sign-in factor: `13-3a`'s is ONE factor (`-554` item 3), and this story carries other people's PAN,
 > masked Aadhaar and selfie over it.
 
+> ⭐ **2026-12-26** ([`2026-12-26-661`](../../.decision-log.md#decision-2026-12-26-661), author-commit): **split in two.** This story is everything except the ID photos; the PAN, the
+> masked Aadhaar and the selfie are Story 13.9a below. One sign-in factor stays, and the worker can never read back what they saved. The draft also asks the person's designation,
+> required, in the words Story 3.20 shipped ([`2026-12-24-633`](../../.decision-log.md#decision-2026-12-24-633) Q2 A, Q4 B). Fourteen questions are with the Panel (go-live, ⛔ the build).
+
+### Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`
+
+> ⚠ **Added 2026-12-26** by Story 13.9 ([`2026-12-26-661`](../../.decision-log.md#decision-2026-12-26-661) QE1 A). The row is `13-9a-field-worker-draft-id-photos` (`backlog`). A stub — its
+> create-story writes the story, from Story 13.9's AC10 and Tasks 10–13. After Story 13.9.
+
+As a field worker, I want to photograph a person's PAN card, masked Aadhaar and face into the registration I started for them, so that they only have to check the photos and agree.
+
+**Scope (in brief):** the three photos taken in the app (⛔ gallery copy; the Aadhaar check runs on the worker's phone); the person sees them after giving their OWN storage consent, and uses
+or retakes them; unused photos are deleted with the draft. **Go-live also needs** the Panel's photo-consent sentence (13.9's question 6) and roster Row 78 (h).
+
 
 ---
 

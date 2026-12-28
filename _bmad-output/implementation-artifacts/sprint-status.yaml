@@ -1,3 +1,4 @@
+# last_updated: 2026-12-29e (STORY 13.9 - REBASED onto main 3dc7b5ffe (13 commits, identical changes; ledger and decision-log conflicts only; SHA map in the story) and VALIDATED again via `bmad-create-story validate 13.9 and rebase`, v1.6 -> v2.0: three fresh-context read-only verifiers and the author; 7 critical, 21 should-fix and small items, BigDev: "apply all, recommendaion accepted", all applied. -661 third dated line and the Panel note's VERSION 2 each committed alone; version 2 NOT resent, NOT ruled. Row stays ready-for-dev. No code, no test run. Records only.)
 # last_updated: 2026-12-26av (STORY 13.9 - Panel note SENT (BigDev: "note sent"), fourteen questions, from 30888cc07; E4 re-run after the send, all as stated; NOT ruled. Story v1.6. Row stays ready-for-dev; the build does not wait for the answers, go-live does (Row 78 (a)). Records only.)
 # last_updated: 2026-12-26au (STORY 13.9 - BigDev read the Hindi of the Panel note's questions 6 and 11 ("yes fine"); E4 re-run, all as stated; the note is ready, NOT sent. Row stays ready-for-dev. Records only.)
 # last_updated: 2026-12-26at (STORY 13.9 - BigDev approved the Hindi of the text ("Hindi is fine"; -661 second dated line, committed alone); templates 27-28 written on the DLT request sheet (Task 0.5), NOT submitted (the Trust is not registered); Row 78 dated; story v1.5. Open: the Panel note (not sent). Row stays ready-for-dev. No code.)
@@ -24891,6 +24892,8 @@ development_status:
   # PQ8 and PQ10-PQ14 (and PQ6 for photos) are new go-live questions. Row `3-20` has landed (`7ed130ad4`).
   # 2026-12-26 (`2026-12-26-661`, author-commit): QE1-QE14, QE16 ANSWERED, all option A => this row is PART 1, everything except the ID photos.
   # The SHORT text is chosen (`-661` dated line). Its Hindi is approved; DLT 27-28 are on the sheet, not submitted. Still open: PQ1-PQ14 (Panel note SENT 2026-12-26, not ruled). Both hold go-live (roster Row 78), not the build.
+  # 2026-12-29 (ledger `2026-12-29e`): rebased onto `3dc7b5ffe` (SHA map in the story) and validated again, story v2.0 (7 critical, all applied). The Panel note's VERSION 2 is written, NOT resent (BigDev resends).
+  # This row also fixes the signup steps that do not scroll (`deferred-work.md` 3.15a V5).
   13-9-field-worker-assisted-registration-draft: ready-for-dev
   # 13-9a - PART 2 of 13-9 (`2026-12-26-661` QE1 A): the worker photographs the PAN, the masked Aadhaar and a selfie into the draft; the person sees and
   # adopts or retakes them. Scope: 13.9's AC10 and Tasks 10-13. After 13-9; its go-live also needs PQ6 (the photo-consent sentence) and Row 78 (h). Not created.

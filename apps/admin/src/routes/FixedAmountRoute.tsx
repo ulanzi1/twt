@@ -2,10 +2,8 @@
 //
 // A `/p/:pariwarId/`-scoped admin route (mirrors CycleFreezeRoute / R9VotingRoute). Reads the
 // path-scoped `pariwarId` and threads it into the tenant-scoped API calls. An unauthenticated session
-// (401) bounces to /login. There is NO client-side grant gate: pool.fixed_amount_set /
-// pool.fixed_amount_emergency are PARIWAR-scoped grants (not in the session's global-grant set), so the
-// REAL boundary is the server's requirePermissionHook (+ requireStepUp on the emergency route) — a
-// non-holder / un-elevated actor sees the API's 403 surfaced in the page.
+// (401) bounces to /login. There is NO client-side grant gate: who may see the page and who may act are PARIWAR-scoped (not in the
+// session's global-grant set), so the server answers both; a person with neither key sees the API's 403 in the page.
 
 import { useNavigate, useParams } from '@tanstack/react-router';
 import type { ReactElement } from 'react';

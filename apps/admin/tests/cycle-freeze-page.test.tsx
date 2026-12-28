@@ -361,7 +361,7 @@ describe('<CycleFreezePage> — the disaster window: the pacing preview, what a 
 
   it('⭐ Story 7.20 — no contribution amount: the server’s plain words, ⛔ the raw code; the next press sends the SAME commit id', async () => {
     const words =
-      'No contribution amount is set for this Pariwar yet, so no drive can be approved. Nothing was approved and the claims stay as they are. Set the amount first, then approve again.';
+      'No contribution amount is set for this Pariwar yet, so no drive can be approved. Nothing was approved and the claims stay as they are. Two trustees must set the amount first; then approve again.';
     commitCycleFreeze.mockRejectedValue(new ApiError(409, 'cycle_freeze.contribution_amount_not_set', words));
     wrap();
     const button = await screen.findByRole('button', { name: 'Commit cycle freeze' });

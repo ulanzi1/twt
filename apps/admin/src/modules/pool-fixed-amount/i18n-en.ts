@@ -3,7 +3,7 @@
 // The admin console is ENGLISH-FACING — it resolves chrome KEYS locally to English (the banners /
 // news-blog / helpdesk / claim-appeal per-module `i18n-en.ts` precedent). This module's page predates
 // that convention (it shipped with Story 7.5, before the convention settled), so ONLY the strings
-// Story 10.13 adds or changes resolve through here.
+// Stories 10.13, 7.20, 11b.24 and 7.21 add or change resolve through here.
 //
 // ⚠ DELIBERATELY NOT A WHOLE-FILE MIGRATION. Rewriting the 7.5 strings this story does not otherwise
 // touch would inflate the diff the friction-budget gate attributes to 10.13
@@ -15,11 +15,12 @@
 // around them are not.
 
 const EN: Record<string, string> = {
-  // ── The page header (Q2.2 re-label; Review Findings, patch 5) ────────────────
-  // Changed from "...State-Trustee panel sign-off" — F-2 established a literal `state_trustee` is
-  // ineligible by arithmetic, so the old wording named a body that could never sit on this panel.
+  // ⭐ Every sentence from Stories 7.20 and 7.21 is BigDev's approved wording (`2026-12-28-696`, `-697`, `2026-12-29-707` DL7, `-708`):
+  // W… and X… are its numbers there. ⛔ Do not reword one here.
+  // ── The page header ──────────────────────────────────────────────────────────
   'fixedAmount.header.subtitle':
-    'The per-pool contribution amount snapshotted at spawn. Standard changes must be announced at least 90 days in advance (FR-15); the emergency override bypasses that notice and requires a step-up-attested trustee panel sign-off.',
+    "What each member is asked to give for a drive. Two trustees decide it: one enters a change, another approves it. A change needs 90 days' notice, except in an emergency.",
+  'fixedAmount.lookOnly': 'You can see the amount here but not change it. Two trustees of this Pariwar decide it.', // X1
 
   // ── The Scheduled region (AC4) ──────────────────────────────────────────────
   'fixedAmount.scheduled.heading': 'Scheduled',
@@ -32,43 +33,62 @@ const EN: Record<string, string> = {
   'fixedAmount.scheduled.from': 'from',
   'fixedAmount.scheduled.versionLabel': 'schedule version',
 
-  // ── The attesting-panel picker (AC2) ────────────────────────────────────────
-  'fixedAmount.panel.heading': 'Attesting panel',
-  'fixedAmount.panel.hint':
-    'Select at least 2 distinct trustees who may attest an emergency adjustment in this Pariwar. Only trustees who hold the emergency permission here are listed — the server checks every selection again on submit.',
-  'fixedAmount.panel.loading': 'Loading eligible attestors…',
-  'fixedAmount.panel.empty':
-    'No eligible attestors in this Pariwar. An emergency override needs at least 2 trustees holding the emergency permission here, so it cannot be applied until those grants exist.',
-  'fixedAmount.panel.insufficient':
-    'Only one eligible attestor in this Pariwar. An emergency override needs at least 2 distinct trustees, so it cannot be applied yet.',
-  'fixedAmount.panel.forbidden':
-    'You do not hold the emergency permission in this Pariwar, so the list of eligible attestors is not available to you.',
-  'fixedAmount.panel.error': 'Could not load the eligible attestors. Try refreshing the page.',
-  'fixedAmount.panel.selectedCount': 'selected',
-  // ⚠ Says CAPABILITY, never assent — the record names who was eligible to attest, and the system has
-  // no way to prove any of them agreed. Overstating that in the UI would put a promise on screen the
-  // product cannot keep (Decision `2026-08-16-123` clause 14).
-  'fixedAmount.panel.recordNote':
-    'The trustees you select are written permanently into the immutable Emergency Adjustment Record.',
-
-  // ── No amount yet, and the first one (Story 7.20) — BigDev's approved words (`2026-12-28-696` DL5, `-697`), W1 aside (the server's) ──
+  // ── Entering a change ───────────────────────────────────────────────────────
   'fixedAmount.none': 'No contribution amount is set. No drive can be approved until one is.', // W4
   'fixedAmount.first.heading': 'Set the first amount', // W5
   'fixedAmount.first.field': 'Amount for each drive (₹, whole rupees)',
-  'fixedAmount.first.hint': "It starts at once, because it replaces nothing. Any later change needs 90 days' notice.",
-  'fixedAmount.first.button': 'Set the amount', // W6
-  'fixedAmount.first.confirm': "Set ₹{amount} as the contribution amount? It starts at once. Changing it later takes 90 days' notice.", // W7
-  'fixedAmount.first.yes': 'Yes, set ₹{amount}',
-  'fixedAmount.first.back': 'Go back',
-  'fixedAmount.first.saved': 'The contribution amount is now ₹{amount}.', // W8
+  'fixedAmount.first.hint': "It starts as soon as another trustee approves it. Any later change needs 90 days' notice.", // W5
+  'fixedAmount.enter.button': 'Send for approval', // W6
+  'fixedAmount.enter.reason': 'Reason (the other trustee reads it; never write about a member)', // X11
+  'fixedAmount.enter.standardDate': 'Start date (optional; empty means 90 days after the approval)', // X12
+  'fixedAmount.enter.emergencyDate': 'Start date (optional; empty means as soon as it is approved)', // X13
+  'fixedAmount.enter.sent': 'Sent. The amount changes only when another trustee approves it.', // X7
+  'fixedAmount.stepUp.verify': 'Verify and continue', // X16
+
+  // ── The change that waits ───────────────────────────────────────────────────
+  'fixedAmount.waiting.heading': 'Waiting for a second trustee', // X2
+  'fixedAmount.waiting.now': 'Now: ₹{old}',
+  'fixedAmount.waiting.nowNone': 'Now: no amount',
+  'fixedAmount.waiting.new': 'New amount: ₹{new}',
+  'fixedAmount.waiting.reason': 'Reason: {reason}',
+  'fixedAmount.waiting.entered': 'Entered by {name} on {date}. It is dropped if nobody approves it by {until}.',
+  'fixedAmount.waiting.start.at_approval': 'Starts as soon as it is approved.', // X3
+  'fixedAmount.waiting.start.on_date': 'Starts on {date}.',
+  'fixedAmount.waiting.start.notice': "Starts on {date} if it is approved today: 90 days' notice, counted from the approval.",
+  'fixedAmount.waiting.cancels': 'It cancels the change to ₹{amount} planned for {date}.', // X4
+  'fixedAmount.approve.button': 'Approve ₹{new}', // X5
+  'fixedAmount.approve.confirm': 'Approve ₹{new} as the contribution amount? Every member will be asked for it.',
+  'fixedAmount.approve.yes': 'Yes, approve ₹{new}',
+  'fixedAmount.approve.back': 'Go back',
+  'fixedAmount.withdraw.button': 'Withdraw this change', // X6
+  'fixedAmount.waiting.enteredByYou': 'Another trustee must approve this. You cannot approve what you entered yourself.',
+  'fixedAmount.approve.starts': 'Approved. ₹{new} starts on {date}.', // X7
+  'fixedAmount.approve.atOnce': 'Approved. The contribution amount is now ₹{new}.',
+  'fixedAmount.withdraw.done': 'The change to ₹{new} was withdrawn.',
+  'fixedAmount.closed.expired': 'The change to ₹{new}, entered by {name}, was not approved within 7 days and was dropped.', // X8
+  'fixedAmount.closed.withdrawn': 'The change to ₹{new}, entered by {name}, was withdrawn by {by}.',
+  'fixedAmount.closed.overtaken': 'The change to ₹{new}, entered by {name}, could not be approved, because the amount in force changed first.',
+  'fixedAmount.history.decidedBy': 'Entered by {name}, approved by {by}', // X14
+
+  // ── Refusals (X9) ───────────────────────────────────────────────────────────
+  'fixedAmount.refused.notTrustee': 'Only a trustee of this Pariwar can enter, approve or withdraw a contribution amount.',
+  'fixedAmount.refused.samePerson': 'A different trustee must approve this change.',
+  'fixedAmount.refused.expired': 'This change was not approved within 7 days, so it can no longer be approved. Enter it again.',
+  'fixedAmount.refused.overtaken': 'The contribution amount has changed since this was entered, so it can no longer be approved. Enter it again.',
+  'fixedAmount.refused.settled': 'This change is no longer waiting. Reload the page to see what happened.',
+  'fixedAmount.refused.alreadyWaiting': 'Another change is already waiting. Approve or withdraw it first.',
+  'fixedAmount.refused.firstTrusteeLeft': 'The person who entered this is no longer a trustee of this Pariwar. Withdraw it and enter it again.',
+
   'fixedAmount.nav': 'Contribution amount', // W9
 
   // ── The line on every console page ──
-  'fixedAmount.missing.label': 'Contribution amount not set',
+  'fixedAmount.missing.label': 'Contribution amount', // X15
+  'fixedAmount.missing.waiting':
+    '{name}: a contribution amount of ₹{new} is waiting for your approval. It is dropped if nobody approves it by {date}.', // X10
   'fixedAmount.missing.line': '{name} has no contribution amount yet. No drive can be approved until one is set.', // W2
   'fixedAmount.missing.link': 'Open the contribution amount page',
-  'fixedAmount.missing.noAccess': 'Someone with a role in this Pariwar who may set the amount must do it.', // W10
-  'fixedAmount.missing.error': 'We could not check whether a Pariwar has no contribution amount. Reload the page.', // W3
+  'fixedAmount.missing.noAccess': 'Two trustees of this Pariwar must set it: one enters it, another approves it.', // W10
+  'fixedAmount.missing.error': 'We could not check the contribution amounts. Reload the page.', // W3
   'fixedAmount.missing.more': '…and {n} more.', // W11
   'fixedAmount.missing.moreAtLeast': '…and at least {n} more.',
 

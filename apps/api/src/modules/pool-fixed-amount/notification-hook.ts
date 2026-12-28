@@ -1,6 +1,7 @@
 // Member-notification scaffolding hook — Story 7.5 (Task 5; AC1/AC3d/AC4).
 //
-// On a successful fixed-amount change (standard OR emergency) the handler fires this hook. At 7.5
+// When a second trustee APPROVES a change of the contribution amount (Story 7.21), the handler fires this hook; entering or withdrawing
+// one changes no amount and fires nothing. At 7.5
 // it is a SEAM ONLY — a no-op/console placeholder, EXACTLY the `NiyamavaliAmendedHook` /
 // `consoleNiyamavaliAmendedHook` precedent (rules/notification-hook.ts). Epic 5 wires the real
 // push fan-out (resolving affected members, then delivering); channels `dispatch()` still has NO

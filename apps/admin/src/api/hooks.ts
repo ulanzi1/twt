@@ -1728,13 +1728,12 @@ export function useAnnouncementPosts(pariwarId: string) {
   });
 }
 
-// ── Story 7.5 — the fixed-amount schedule surface (FR-15) ──
-// The standard (90-day-notice) + emergency (step-up-gated) fixed-amount write paths + the schedule/
-// effective-amount read view. Both keys are per-Pariwar grants (server permission hook is the real gate).
+// ── The contribution amount (FR-15; Stories 7.5, 7.20, 7.21) ──
+// Two trustees decide every change: one enters it, another approves it. Who may act is the server's answer.
 
 export const fixedAmountViewKey = (pariwarId: string) => ['pool-fixed-amount', pariwarId] as const;
 
-/** The current fixed-amount schedule + the amount effective now (+ embedded emergency records). */
+/** The amount in force, the schedule, the change that waits, and what this person may do. */
 export function useFixedAmountView(pariwarId: string) {
   return useQuery({
     queryKey: fixedAmountViewKey(pariwarId),
@@ -1742,27 +1741,8 @@ export function useFixedAmountView(pariwarId: string) {
   });
 }
 
-/**
- * ⭐ Story 10.13 (AC2) — the eligible-attestor directory backing the emergency panel picker.
- *
- * Its own query key, deliberately NOT folded into `fixedAmountViewKey`: it is a different route with a
- * different permission gate, and sharing a key would let a 403 on the directory invalidate (or mask) a
- * perfectly good schedule view.
- */
-export const fixedAmountEligibleAttestorsKey = (pariwarId: string) =>
-  ['pool-fixed-amount-eligible-attestors', pariwarId] as const;
-
-export function useFixedAmountEligibleAttestors(pariwarId: string) {
-  return useQuery({
-    queryKey: fixedAmountEligibleAttestorsKey(pariwarId),
-    queryFn: () => api.getFixedAmountEligibleAttestors(pariwarId),
-    // A 403 here means "you hold the set key but not the emergency key" — a settled authorization
-    // fact, not a transient failure. Retrying it just delays showing the trustee an accurate message.
-    retry: false,
-  });
-}
-
-/** Story 7.20 — the Pariwars with no contribution amount (the line on every page). A bare prefix: it reaches every admin's entry. */
+/** The line on every page: Pariwars with no contribution amount (Story 7.20), and changes that wait for this person's approval (7.21).
+ *  A bare prefix: it reaches every admin's entry. */
 export const missingFixedAmountKey = ['pool-fixed-amount-missing'] as const;
 
 /** Read ONLY while a session is live. ⭐ The key carries the SIGNED-IN admin's id, for the reason at {@link useActiveDisasterWindows}. */
@@ -1778,13 +1758,38 @@ export function useMissingFixedAmounts(enabled: boolean, actorId: string | undef
 export const FIXED_AMOUNT_VERSION_CONFLICT = 'pool.fixed_amount_version_conflict';
 
 /**
- * What every amount write shares (Story 11b.24). ⚠ `onSuccess` RETURNS the refetch, so the save stays pending until the page holds the
- * new schedule. After an error the schedule is fetched again ONLY for a version conflict, and that promise is ⛔ not returned: the
- * person must see the refusal even if the fetch hangs. `networkMode: 'always'` — a save made offline fails and says so, instead of
+ * Every refusal that means "the page is out of date" (Story 7.21, Task 7.6). Each one reads the page and the line again, and settles the
+ * attempt. ⚠ `authz.forbidden` is one: a person whose trustee role was taken away, and who has another role there, no longer holds the KEY,
+ * so the route refuses them before the domain can say "not a trustee".
+ * ⛔ Not here: a lost answer and "still being saved" (they settle nothing), and `auth.step_up_required` (a signal to give a code).
+ */
+export const FIXED_AMOUNT_STALE_PAGE_CODES: readonly string[] = [
+  FIXED_AMOUNT_VERSION_CONFLICT,
+  'pool.fixed_amount_already_waiting',
+  'pool.fixed_amount_proposal_settled',
+  'pool.fixed_amount_proposal_expired',
+  'pool.fixed_amount_proposal_overtaken',
+  'pool.fixed_amount_proposal_not_found',
+  'pool.fixed_amount_same_person',
+  'pool.fixed_amount_first_trustee_left',
+  'pool.fixed_amount_wrong_approval',
+  'pool.fixed_amount_not_trustee',
+  'authz.forbidden',
+];
+
+/** The code of a refusal that means the page is out of date, else `null`. */
+export function fixedAmountStalePageCode(error: unknown): string | null {
+  return error instanceof ApiError && FIXED_AMOUNT_STALE_PAGE_CODES.includes(error.code) ? error.code : null;
+}
+
+/**
+ * What every amount write shares (Story 11b.24). ⚠ `onSuccess` RETURNS the refetch, so the save stays pending until the page holds what
+ * is there now. After an error the page is read again ONLY for {@link FIXED_AMOUNT_STALE_PAGE_CODES}, and that promise is ⛔ not returned:
+ * the person must see the refusal even if the fetch hangs. `networkMode: 'always'` — a save made offline fails and says so, instead of
  * being held silently until the connection returns.
  *
- * Story 7.20 — the line on every page is read again too, after a save and after a conflict (somebody else may have set the amount).
- * ⚠ `void`, ⛔ returned: a slow line must not keep the save pending.
+ * The line on every page is read again too, after a save and after such a refusal. ⚠ `void`, ⛔ returned: a slow line must not keep the save
+ * pending.
  */
 function fixedAmountWriteOptions(qc: QueryClient, pariwarId: string) {
   const refetch = (): Promise<void> => qc.invalidateQueries({ queryKey: fixedAmountViewKey(pariwarId) });
@@ -1795,40 +1800,39 @@ function fixedAmountWriteOptions(qc: QueryClient, pariwarId: string) {
       return refetch();
     },
     onError: (error: Error) => {
-      if (!(error instanceof ApiError) || error.code !== FIXED_AMOUNT_VERSION_CONFLICT) return;
+      if (fixedAmountStalePageCode(error) === null) return;
       void qc.invalidateQueries({ queryKey: missingFixedAmountKey });
       void refetch();
     },
   };
 }
 
-/** POST the FIRST amount, in force at once (Story 7.20); refetches the schedule on success. The PAGE supplies the key (`attemptKey`). */
-export function useSetFirstFixedAmount(pariwarId: string) {
+/** POST a change for another trustee to approve. The PAGE supplies the key (`attemptKey`). */
+export function useEnterFixedAmountChange(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({
     ...fixedAmountWriteOptions(qc, pariwarId),
-    mutationFn: (vars: { body: Parameters<typeof api.setFirstFixedAmount>[1]; idempotencyKey: string }) =>
-      api.setFirstFixedAmount(pariwarId, vars.body, vars.idempotencyKey),
+    mutationFn: (vars: { kind: api.FixedAmountKind; body: api.FixedAmountChangePayload; idempotencyKey: string }) =>
+      api.enterFixedAmountChange(pariwarId, vars.kind, vars.body, vars.idempotencyKey),
   });
 }
 
-/** POST a STANDARD (90-day-notice) change; refetches the schedule on success. The PAGE supplies the key (`attemptKey`). */
-export function useScheduleFixedAmountChange(pariwarId: string) {
+/** POST the approval of the change `proposalId`. The PAGE supplies the key (`attemptKey`). */
+export function useApproveFixedAmountChange(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({
     ...fixedAmountWriteOptions(qc, pariwarId),
-    mutationFn: (vars: { body: Parameters<typeof api.scheduleFixedAmountChange>[1]; idempotencyKey: string }) =>
-      api.scheduleFixedAmountChange(pariwarId, vars.body, vars.idempotencyKey),
+    mutationFn: (vars: { proposalId: string; emergency: boolean; idempotencyKey: string }) =>
+      api.approveFixedAmountChange(pariwarId, vars.proposalId, vars.emergency, vars.idempotencyKey),
   });
 }
 
-/** POST an EMERGENCY override (step-up-gated); refetches the schedule on success. The PAGE supplies the key (`attemptKey`). */
-export function useApplyFixedAmountEmergency(pariwarId: string) {
+/** POST the withdrawal of the change `proposalId`. The PAGE supplies the key (`attemptKey`). */
+export function useWithdrawFixedAmountChange(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({
     ...fixedAmountWriteOptions(qc, pariwarId),
-    mutationFn: (vars: { body: Parameters<typeof api.applyFixedAmountEmergency>[1]; idempotencyKey: string }) =>
-      api.applyFixedAmountEmergency(pariwarId, vars.body, vars.idempotencyKey),
+    mutationFn: (vars: { proposalId: string; idempotencyKey: string }) => api.withdrawFixedAmountChange(pariwarId, vars.proposalId, vars.idempotencyKey),
   });
 }
 

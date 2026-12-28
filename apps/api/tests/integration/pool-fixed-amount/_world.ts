@@ -101,8 +101,8 @@ export async function amountWorld() {
   }
 
   const url = (p: string, tail = '') => `/api/v1/p/${p}/admin/pool-fixed-amount${tail}`;
-  const post = (client: Client, path: string, payload: Record<string, unknown> | undefined, key?: string) =>
-    client.inject({ method: 'POST', url: path, ...(key === undefined ? {} : { headers: { 'idempotency-key': key } }), ...(payload === undefined ? {} : { payload }) });
+  const post = (client: Client, path: string, payload: Record<string, unknown>, key?: string) =>
+    client.inject({ method: 'POST', url: path, ...(key === undefined ? {} : { headers: { 'idempotency-key': key } }), payload });
 
   const AMOUNT: Record<Kind, number> = { first: 310, standard: 600, emergency: 750 };
   const bodyOf = (kind: Kind, version: number | null | undefined, body: Record<string, unknown> = {}) => ({
@@ -115,9 +115,9 @@ export async function amountWorld() {
   const enter = (client: Client, p: string, kind: Kind, version: number | null | undefined, opts: { key?: string; body?: Record<string, unknown> } = {}) =>
     post(client, url(p, `/proposals/${kind}`), bodyOf(kind, version, opts.body), opts.key);
   const approve = (client: Client, p: string, proposalId: string, opts: { key?: string; emergency?: boolean } = {}) =>
-    post(client, url(p, `/proposals/${proposalId}/approve${opts.emergency ? '-emergency' : ''}`), undefined, opts.key);
+    post(client, url(p, `/proposals/${proposalId}/approve${opts.emergency ? '-emergency' : ''}`), {}, opts.key); // `{}`: what the page sends
   const withdraw = (client: Client, p: string, proposalId: string, opts: { key?: string } = {}) =>
-    post(client, url(p, `/proposals/${proposalId}/withdraw`), undefined, opts.key);
+    post(client, url(p, `/proposals/${proposalId}/withdraw`), {}, opts.key);
   const idOf = (res: Response): string => {
     expect(res.statusCode, res.body).toBe(201);
     return (res.json() as { proposal_id: string }).proposal_id;

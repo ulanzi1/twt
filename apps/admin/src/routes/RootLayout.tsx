@@ -234,7 +234,8 @@ function TopBar(): ReactElement {
               {approvalWarningReasonsEn.nav}
             </Link>
           )}
-          {/* Story 7.20 (W9) — UNGATED inside a Pariwar context: the server's 403 is the boundary. Nothing led to this page before. */}
+          {/* Story 7.20 (W9) — UNGATED inside a Pariwar context: the server's 403 is the boundary. A Pariwar Admin
+              may look (Story 7.21, DL2 A). */}
           {pariwarId && (
             <Link to="/p/$pariwarId/pool-fixed-amount" params={{ pariwarId }} className="text-sm underline" data-testid="nav-fixed-amount">
               {fixedAmountEn('fixedAmount.nav')}

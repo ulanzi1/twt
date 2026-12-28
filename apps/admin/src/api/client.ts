@@ -108,22 +108,19 @@ import {
   type AppealStage2FinalizeRequest as AppealFinalizePayload,
   type AppealStage2CancelRequest as AppealCancelPayload,
   type AppealStage3DecideRequest as AppealStage3Payload,
-  // Story 7.5 — the fixed-amount schedule surface DTOs (view + standard/emergency writes).
+  // Stories 7.5, 7.21 — the contribution amount: the view, entering / approving / withdrawing a change, the line on every page.
   PoolFixedAmountView,
-  PoolFixedAmountScheduleResponse,
-  PoolFixedAmountEmergencyResponse,
+  PoolFixedAmountApprovalResponse,
+  PoolFixedAmountProposalResponse,
   type PoolFixedAmountView as FixedAmountView,
-  type PoolFixedAmountScheduleResponse as FixedAmountScheduleResult,
-  type PoolFixedAmountEmergencyResponse as FixedAmountEmergencyResult,
-  type PoolFixedAmountScheduleRequest as FixedAmountSchedulePayload,
-  type PoolFixedAmountEmergencyRequest as FixedAmountEmergencyPayload,
-  type PoolFixedAmountFirstRequest as FixedAmountFirstPayload,
+  type PoolFixedAmountApprovalResponse as FixedAmountApproval,
+  type PoolFixedAmountProposalResponse as FixedAmountProposal,
+  type PoolFixedAmountProposalKind as FixedAmountKind,
+  type PoolFixedAmountFirstProposalRequest,
+  type PoolFixedAmountStandardProposalRequest,
   POOL_FIXED_AMOUNT_MISSING_MAX,
   PoolFixedAmountMissingListResponse,
   type PoolFixedAmountMissingListResponse as FixedAmountMissingList,
-  // Story 10.13 — the eligible-attestor directory the emergency picker consumes.
-  PoolFixedAmountEligibleAttestorsResponse,
-  type PoolFixedAmountEligibleAttestorsResponse as FixedAmountEligibleAttestors,
   StepUpRequestResponse,
   StepUpVerifyResponse,
   ProvisionedPariwar,
@@ -2880,79 +2877,64 @@ export function getAppealDecisionsByReviewer(
   );
 }
 
-// ── Story 7.5 — the fixed-amount schedule admin surface ──
-// Tenant-scoped under /p/:pariwarId/admin/pool-fixed-amount. Both keys are per-Pariwar grants, so the REAL
-// boundary is the server permission hook; the EMERGENCY call is step-up-gated ('pool_fixed_amount_emergency')
-// — a 403 'auth.step_up_required' is the signal to elevate, NOT a hard error (the cycle-freeze precedent).
+// ── The contribution amount (Stories 7.5, 7.20, 7.21) ──
+// Tenant-scoped under /p/:pariwarId/admin/pool-fixed-amount. Who may act is the SERVER's answer (a trustee of the Pariwar). Entering and
+// approving an EMERGENCY change are step-up-gated ('pool_fixed_amount_emergency'): a 403 'auth.step_up_required' is the signal to elevate,
+// NOT a hard error (the cycle-freeze precedent).
 
 const fixedAmountBase = (pariwarId: string): string =>
   `/api/v1/p/${encodeURIComponent(pariwarId)}/admin/pool-fixed-amount`;
 
-/** GET the current fixed-amount schedule + the amount effective now (+ embedded emergency records). */
+/** GET the amount in force, the schedule, the change that waits, and what this person may do. */
 export function getFixedAmountView(pariwarId: string): Promise<FixedAmountView> {
   return apiFetch(fixedAmountBase(pariwarId), PoolFixedAmountView);
 }
 
-/**
- * ⭐ Story 10.13 (AC2) — GET the eligible emergency attestors for this Pariwar.
- *
- * A SIBLING route, gated server-side on `pool.fixed_amount_emergency` (NOT the set key the view uses),
- * so an admin who may schedule a standard change but not an emergency one gets a 403 here — that is
- * correct, and the page must render it as "you cannot enumerate emergency attestors", never as a
- * broken picker.
- * ⚠ Convenience, never the boundary: the server re-checks every submitted actor on the emergency POST
- * regardless of what this returned.
- */
-export function getFixedAmountEligibleAttestors(
-  pariwarId: string,
-): Promise<FixedAmountEligibleAttestors> {
-  return apiFetch(
-    `${fixedAmountBase(pariwarId)}/eligible-attestors`,
-    PoolFixedAmountEligibleAttestorsResponse,
-  );
-}
-
-/** GET the Pariwars with no contribution amount in force that the signed-in admin may see (the line on every page; actor-scoped; Story 7.20). */
+/** GET what the line on every page says: the Pariwars with no amount, and the changes that wait for this person's approval (actor-scoped). */
 export function getPariwarsWithoutFixedAmount(): Promise<FixedAmountMissingList> {
   return apiFetch(`/api/v1/admin/pool-fixed-amount/missing?limit=${String(POOL_FIXED_AMOUNT_MISSING_MAX)}`, PoolFixedAmountMissingListResponse);
 }
 
-/** POST a Pariwar's FIRST amount, in force at once (Story 7.20). With an amount already in force the server answers the version conflict. */
-export function setFirstFixedAmount(
+export type { FixedAmountKind };
+/** What a trustee enters. `requested_from` is left out for a first amount and sent (`null` for "as soon as allowed") for the other two. */
+export type FixedAmountChangePayload = PoolFixedAmountFirstProposalRequest | PoolFixedAmountStandardProposalRequest;
+
+/** POST a change for another trustee to approve. ⛔ It sets nothing. */
+export function enterFixedAmountChange(
   pariwarId: string,
-  body: FixedAmountFirstPayload,
+  kind: FixedAmountKind,
+  body: FixedAmountChangePayload,
   idempotencyKey: string,
-): Promise<FixedAmountScheduleResult> {
-  return apiFetch(`${fixedAmountBase(pariwarId)}/first`, PoolFixedAmountScheduleResponse, {
+): Promise<FixedAmountProposal> {
+  return apiFetch(`${fixedAmountBase(pariwarId)}/proposals/${kind}`, PoolFixedAmountProposalResponse, {
     method: 'POST',
     headers: { 'idempotency-key': idempotencyKey },
     body: JSON.stringify(body),
   });
 }
 
-/** POST a STANDARD (90-day-notice) fixed-amount change (server enforces the +90d floor). */
-export function scheduleFixedAmountChange(
+/** POST the approval of a waiting change: the amount is set with it. An emergency has its own route, which asks for a code.
+ *  ⚠ The empty JSON body is deliberate: `apiFetch` says "JSON", and the server refuses an empty one. */
+export function approveFixedAmountChange(
   pariwarId: string,
-  body: FixedAmountSchedulePayload,
+  proposalId: string,
+  emergency: boolean,
   idempotencyKey: string,
-): Promise<FixedAmountScheduleResult> {
-  return apiFetch(`${fixedAmountBase(pariwarId)}/schedule`, PoolFixedAmountScheduleResponse, {
+): Promise<FixedAmountApproval> {
+  const act = emergency ? 'approve-emergency' : 'approve';
+  return apiFetch(`${fixedAmountBase(pariwarId)}/proposals/${encodeURIComponent(proposalId)}/${act}`, PoolFixedAmountApprovalResponse, {
     method: 'POST',
     headers: { 'idempotency-key': idempotencyKey },
-    body: JSON.stringify(body),
+    body: '{}',
   });
 }
 
-/** POST an EMERGENCY adjustment override (no notice floor; attestation required; step-up-gated). */
-export function applyFixedAmountEmergency(
-  pariwarId: string,
-  body: FixedAmountEmergencyPayload,
-  idempotencyKey: string,
-): Promise<FixedAmountEmergencyResult> {
-  return apiFetch(`${fixedAmountBase(pariwarId)}/emergency`, PoolFixedAmountEmergencyResponse, {
+/** POST the withdrawal of a waiting change (any trustee of the Pariwar). */
+export function withdrawFixedAmountChange(pariwarId: string, proposalId: string, idempotencyKey: string): Promise<FixedAmountProposal> {
+  return apiFetch(`${fixedAmountBase(pariwarId)}/proposals/${encodeURIComponent(proposalId)}/withdraw`, PoolFixedAmountProposalResponse, {
     method: 'POST',
     headers: { 'idempotency-key': idempotencyKey },
-    body: JSON.stringify(body),
+    body: '{}',
   });
 }
 

@@ -32,8 +32,10 @@ vi.mock('../src/api/client.js', async (importOriginal) => ({
     upcoming: null,
     schedule: [],
     schedule_has_more: false,
+    can_act: true,
+    waiting: null,
+    last_closed: null,
   }),
-  getFixedAmountEligibleAttestors: vi.fn().mockResolvedValue({ pariwar_id: 'p', attestors: [] }),
 }));
 
 beforeEach(() => {

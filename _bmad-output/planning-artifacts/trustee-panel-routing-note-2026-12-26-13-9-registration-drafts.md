@@ -1,7 +1,7 @@
 # Trustee Panel — when a field worker starts someone's registration: what each side is told, what is kept, and who is credited (fourteen questions)
 
-> **Status: VERSION 2, WRITTEN 2026-12-29, ⛔ NOT RESENT YET** (BigDev resends the whole note and says when). It replaces the version sent on 26 December: questions 8, 11, 13
-> and 14 say more than they did (BigDev: *"Just edit the panel note, I will resend the same note"*). No question, option letter or suggestion changed. ⛔ Ruled yet. The version sent on
+> **Status: VERSION 2, WRITTEN 2026-12-29, ⛔ NOT RESENT YET** (BigDev resends the whole note and says when). It replaces the version sent on 26 December: questions 4, 5, 8, 11, 13
+> and 14 say more than they did (BigDev: *"Just edit the panel note, I will resend the same note"*; for 4, 5 and the Q11 summary line: *"not sent, make changes"*). No question, option letter or suggestion changed. ⛔ Ruled yet. The version sent on
 > 26 December is kept at `68024d1f7` (`30888cc07` before the branch was rebased on 2026-12-29).
 >
 > **Status of version 1: SENT 2026-12-26** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `30888cc07` (the
@@ -28,14 +28,16 @@ limits on a worker, the on/off switch, and that a worker cannot open saved detai
 
 # What changed since the note you received on 26 December
 
-If you have already read it, only these four places are new. The questions, the options and our suggestions are the same.
+If you have already read it, only these six places are new. The questions, the options and our suggestions are the same.
 
+- **Question 4:** after Continue the worker can still follow and help the person; only changing the details from the worker's own phone stops.
+- **Question 5:** pressing Continue does not earn the worker anything by itself.
 - **Question 8:** if the person had pressed Continue, more than their number stays with us: also every screen they had already sent on, although the worker typed it.
 - **Question 11:** if the person has already recorded another worker's code, that code stays, and the worker who started the registration is not credited.
 - **Question 13:** before Continue, whoever holds the number also sees which parts were filled in and the day.
 - **Question 14:** sometimes we cannot tell whether the text arrived. The worker's list then says so.
 
-If you have already answered from the first note, please tell us whether your answers to these four stand.
+If you have already answered from the first note, please tell us whether your answers to these six stand.
 
 ---
 
@@ -64,7 +66,8 @@ them a member.
 - **Q8 — after "This wasn't me":** to press it, a person must sign in, and signing in itself leaves their number with us. If they had pressed Continue first, the screens they
   had already sent on stay too, even where the worker typed them.
 - **Q10 — someone who got stuck:** anyone who has signed in even once already has a record, so a worker cannot start a draft for them.
-- **Q11 — Continue:** pressing it can earn the worker money, and lets the worker follow how the joining goes.
+- **Q11 — Continue:** pressing it records the worker as the helper and lets them follow how the joining goes. The worker may be paid only if the person later presses Submit, their
+  identity is confirmed and they pay the joining fee within 30 days.
 - **Q12 — a change of mind:** once Continue records the worker as the helper, that record cannot be removed.
 - **Q13 — a wrong number:** you removed the code that proved the number is the teacher's, so a mistyped number reaches a stranger.
 - **Q14 — a failed text:** sometimes the text will not go out, and then only the worker knows.
@@ -105,14 +108,20 @@ them a member.
 
 You ruled that details are hidden from the worker *"once submitted"*. We hide them sooner.
 
+**The person is not left alone after Continue.** The worker's list still says that the person is finishing it, and which steps are done (the steps are not shown if the person had already recorded
+another worker's code). The worker can help them by phone or in person, on the person's own phone.
+
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
-| **A** | **Confirm both:** a worker can never open saved details again, even their own typing; and once the person presses Continue the worker can no longer change anything. | If a worker's phone or SIM is stolen, nobody can read a teacher's date of birth or nominees from it. Nothing changes under a person who has already checked it. | To fix one digit the worker types that whole section again. A teacher who signs in early finishes the rest alone. |
+| **A** | **Confirm both:** a worker can never open saved details again, even their own typing; and once the person presses Continue the worker can no longer change anything. | If a worker's phone or SIM is stolen, nobody can read a teacher's date of birth or nominees from it. Nothing changes under a person who has already checked it. | To fix one digit the worker types that whole section again. A teacher who signs in early types the rest on their own phone. |
 | **B** | **As you ruled:** the worker can see and change details until Submit. | More help for the teacher. | A stolen worker's phone or SIM shows other people's details. The worker's sign-in would first have to be made stronger, which is new work. |
 
 **Our reading:** **A** — **because** a worker signs in with one code only.
 
 ## Q5 — Which day decides whether the worker is credited?
+
+**Pressing Continue does not earn the worker anything by itself.** As you ruled on 10 December, a person counts only when they have pressed Submit, their identity is confirmed, and they paid the
+joining fee within 30 days of Submit. The identity check is what stops an invented person. This question is only about someone who meets all three: on which day must the worker have been active?
 
 | | Option | What changes for a person | Cost |
 |---|---|---|---|
@@ -245,7 +254,7 @@ Sometimes the text company refuses the text, and sometimes it reports that the t
 - **Corrected before writing:** (1) we had recorded that your half of this was finished; it was finished only for the questions you had been asked. (2) An earlier draft of Q2 treated A as if it
   simply followed your ruling; it narrows it, and the table now says so. (3) An earlier draft of Q11 did not mention that the worker may be paid; option B was added for that.
 - **Corrected after the first sending (29 December):** the first note gave only the number as the cost of Q8 A; that was true before Continue and too little after it. It also did not say what
-  happens when another worker's code is already recorded (Q11), what is shown before Continue (Q13), or that we sometimes cannot tell whether a text arrived (Q14).
+  happens when another worker's code is already recorded (Q11), that a worker can still follow and help after Continue (Q4), that Continue alone earns nothing (Q5), what is shown before Continue (Q13), or that we sometimes cannot tell whether a text arrived (Q14).
 - **Still uncertain:** (1) whether the law lets the Trust hold these details, or send this text, before the person agrees: that is counsel's, not asked here, and it also holds go-live.
   (2) How often numbers are mistyped, or texts fail: nothing is live and there is no data. (3) The Hindi lines are proposals: BigDev has read them; the words are yours to approve.
 

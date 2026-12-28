@@ -1,6 +1,10 @@
 # Trustee Panel — when a field worker starts someone's registration: what each side is told, what is kept, and who is credited (fourteen questions)
 
-> **Status: VERSION 2, WRITTEN 2026-12-29, ⛔ NOT RESENT YET** (BigDev resends the whole note and says when). It replaces the version sent on 26 December: questions 4, 5, 8, 11, 13
+> **Status: VERSION 2 SENT 2026-12-29** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `b018ac2d6` (the
+> version reported ready; E4 re-run after the send, all as stated). ⛔ Ruled yet; **frozen from here.** An answer is read against version 2. This status line was added AFTER the send — it was
+> never shown to the Panel.
+>
+> **Status of version 2 (as written): WRITTEN 2026-12-29, ⛔ NOT RESENT YET** (BigDev resends the whole note and says when). It replaces the version sent on 26 December: questions 4, 5, 8, 11, 13
 > and 14 say more than they did (BigDev: *"Just edit the panel note, I will resend the same note"*; for 4, 5 and the Q11 summary line: *"not sent, make changes"*). **One option changed: the line in Q11 A is now its first sentence only**
 > (BigDev, 2026-12-29: *"I want to keeo this only"*). No question, option letter or suggested letter changed. ⛔ Ruled yet. The version sent on
 > 26 December is kept at `68024d1f7` (`30888cc07` before the branch was rebased on 2026-12-29).

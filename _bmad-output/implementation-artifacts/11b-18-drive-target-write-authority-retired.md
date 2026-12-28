@@ -491,6 +491,10 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, 2026-12-28.
   - The contribution amount answered 500 for a saved change when every connection broke together: the request's own unused transaction was committed afterwards. It is ended first.
   - Asking Postgres takes four seconds at most, and freeing a key two. In a bad outage they took 50 seconds, or for ever.
   - Tests the review showed could not fail now can.
+- **The final code was reviewed before landing** (`-705` item 3), by an agent that had not written it, in two passes. The first found three items on the page (a sentence shown for one drawing to
+  a person who was not editing; "hidden from everyone" after a confirmed first reveal; a late answer over a newer decision) and nothing in the server code; all three are fixed in
+  `f9d4ef68c`. The second pass read that commit, ran 9,000 random steps on the page and a check in Chromium, and found nothing that blocks. One rare item is `11b.18-CR-W6`. No code changed after it.
+  Page tests 73, browser pass 28 of 28 (before `f9d4ef68c`), the real-connection legs 5.
 - **The story does not wait for a screen reader** (`-704` item 3). It was not used; nothing here says it was.
 - **Left for later** (`deferred-work.md`): `11b.18-CR-W2`, nothing repairs an audit line whose outcome stayed unknown.
 
@@ -578,3 +582,4 @@ Against `f2c87d4a7`.
 | 2026-12-28 | 1.5 | Addressed code review findings: 7 items resolved. `in-progress` → `review`. Five new sentences wait for BigDev; no screen reader was used. |
 | 2026-12-28 | 1.6 | `2026-12-28-704` (BigDev): the five sentences confirmed; three more settings settle a lost COMMIT answer; no screen-reader check. Second review round: 5 findings, all fixed. |
 | 2026-12-28 | 1.7 | PR #433 LANDED (`121023b2f..33bdfa9fc`; PR run `52297819677` 52/52; `main`'s run `52300276135` 51/52, twice, on a 7.17 timing test: `11b.18-CR-W5`). Independent review of the landed fixes: 15 items, fixed on a new branch (`-705`). The row stays `review`. |
+| 2026-12-28 | 1.8 | Final code reviewed independently before landing: three page items fixed (`f9d4ef68c`), then nothing that blocks. `11b.18-CR-W6` recorded. |

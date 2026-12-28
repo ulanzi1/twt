@@ -80,6 +80,9 @@ deliberately accepted.
 | member withdrawing an interest (*"Withdraw my interest"*, then ONE confirmation — *Withdraw* / *Keep it*) — Story 12.3 | a withdrawal being the member's deliberate act (it cannot be undone and the place is not given back — told, `-427` QE8 / `-538`) | forced |
 | nominee/family (typing the password their bank put on the statement file, once for a drive) | Reading a locked statement at all, without staff ever asking for or hearing the password (`2026-12-26-663`, `2026-12-27-681` DL4) | forced |
 | nominee/family (a photo or a scan is refused: they must get the bank's own file, with the helpline's help) | A member's payment never being checked against a misread picture (`2026-12-27-678`) | forced |
+| person a field worker started a registration for (one screen before the first step — *"Started for you by {name}"*: Continue, or "This wasn't me") — Story 13.9 | the person: they learn who typed their details, before anything else, and can refuse it (`2026-11-27-516` Q3 A, `2026-11-27-522` D2 A, `2026-12-29-709` Q11 A, Q13 A) | forced |
+| person a field worker started a registration for ("This wasn't me" asks once, saying what is deleted and who is told) — Story 13.9 | the person's own typed-in details, and the officer's right to a true report (`2026-11-27-522` D2 A, `2026-12-29-709` Q7 A) | optional |
+| field worker (the number shown back, large, before a registration starts; Stop asks once) — Story 13.9 | the owner of a mistyped number, who would get a text they never asked for (`2026-12-26-661` QE6 A) | forced |
 
 
 **Story 11b.3b disposition (SECOND review — declaration affirmed, ⛔ no new row):** the Sahyog Vivran
@@ -3602,3 +3605,10 @@ asked to take (`docs/invite-philosophy.md`). The member-facing changes:
 **Story 7.19 disposition (two rows added; 2026-12-27, branch `story/7-19-read-a-statement-from-any-bank`):** the family's statement upload takes a file from any bank. One question goes: the bank is asked only when the claim has accounts at two. Two frictions come, both in the Panel's words (`2026-12-27-683`). ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
 
 **Story 11b.18 disposition (declaration affirmed, no new row, no row retired, no row amended; `2026-12-28-702`, `2026-12-28-703`; 2026-12-28, branch `story/11b-18-drive-target-write-authority-retired-v2`):** the one file under `apps/public` this story changes is a test helper that is not run in CI, `apps/public/tests/web-audit/admin-web-audit.pw.ts` (the admin drive-target page's walk now goes over the two switches). No public page, word, step or script changes, and `apps/mobile` is not touched. Members, families and visitors see exactly what they saw before: the calculated target, only where a Super Admin has turned it on. The page that changes is a staff page, outside this budget. ⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.
+
+**Story 13.9 disposition (three rows added; ⛔ row retired, ⛔ row amended; `2026-12-26-661`, `2026-12-29-709`; 2026-12-29, branch `story/13-9-field-worker-assisted-registration-draft`):** friction goes down for a person who was helped, and is unchanged for everyone else.
+1. **A person who was helped** sees one screen before the terms, then finds the identity, workplace, designation and nominee steps filled in and marked "Please check it". They still press through every step and send each one themselves. One line with "This wasn't me" stands on every step and on Home until Submit.
+2. **Everyone else** sees no new screen, word or tap. After a FIRST sign-in the app asks the server once whether a registration was started; each step that could be filled in waits for the same question. Every one of these waits ends at 5 seconds, and on a failure joining goes on as before.
+3. **The signup nominee, health and identity steps now scroll** (3.15a V5): the Save button could not be reached on a Pixel 9 before.
+4. **Field workers** (a volunteer or paid worker, ⛔ a member) gain four screens behind a switch that is off.
+⛔ No measured delta is claimed; the baseline is unchanged and ⛔ ratcheted.

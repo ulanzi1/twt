@@ -359,7 +359,7 @@ The table is kept as it was put. (A) is what to build; the other options are not
 | **QE15** | (Moved in v1.1: it is a disclosure, so the Panel's) | PQ13 | - |
 | **QE16** | How a text that could not be sent is shown | **(A)** The worker's list says *"We could not send the text. Please ask the person to sign in to the app."*, and a jobs alarm fires. **Widened 2026-12-29 (`-661` third dated line): when we cannot tell whether it arrived, *"The text may not have arrived. Please ask the person to sign in to the app."*** / (B) Alarm only. | Whether the draft may stay at all is PQ14. |
 
-> **The note is in its second version (2026-12-29), written and NOT resent:** PQ8, PQ11, PQ13 and PQ14 say more than the version sent on 2026-12-26. When the Panel rules, check
+> **The note is in its second version (2026-12-29), written and NOT resent:** PQ4, PQ5, PQ8, PQ11, PQ13 and PQ14 say more than the version sent on 2026-12-26. When the Panel rules, check
 > which version it answered; an answer to the first version does not settle what only the second one says.
 
 ## Panel questions PQ1-PQ14 (Task 0.4 - ONE note, from `trustee-panel-routing-note-TEMPLATE.md`, committed alone; BigDev sends)
@@ -381,9 +381,11 @@ The table is kept as it was put. (A) is what to build; the other options are not
   stays off; if B, that work is scoped before go-live.
 - **PQ3 (blocks, confirm)** - a new permission held by field workers only, for their own drafts: `field_worker.self_register`.
 - **PQ4 (confirm)** - two ways this is stricter than your ruling, which hides things from the worker only *"once submitted"*: the worker never sees
-  stored details again, even before Submit (QE3 A), and cannot change or help with the draft once the person presses Continue (QE5 A).
+  stored details again, even before Submit (QE3 A), and cannot change the draft once the person presses Continue (QE5 A). The worker still sees "The person is finishing it" and, when their code is the one recorded, the
+  joining steps, and can help on the person's own phone (note, version 2).
 - **PQ5 (blocks) - which day counts for the worker's credit?** (A, suggested) the day the person pressed Continue, the same rule as typing a code
-  today. (B) the day the worker started the draft. They differ only if the worker was suspended or ended in between. *Cost of A:* a worker
+  today. (B) the day the worker started the draft. **Continue alone earns nothing:** a person counts only once they pressed Submit, their identity is confirmed and the fee is paid within 30
+  days (`-578` Q1 A). They differ only if the worker was suspended or ended in between. *Cost of A:* a worker
   suspended at their own request the day after helping gets nothing. *Cost of B:* a worker ended for fraud before the person even looked would
   count as active on the day. Your rulings on held and lost credit (listed above) stand either way. It blocks
   because the start day is deleted with the draft: once people have joined, B could no longer be applied to them. **Built until ruled: A.**
@@ -413,7 +415,7 @@ The table is kept as it was put. (A) is what to build; the other options are not
   (A, suggested for now) no: they finish themselves, the worker beside them. (B) yes, until they press Submit. *Cost of A:* the people who most need help
   cannot be helped this way. *Cost of B:* a worker could learn that someone has begun, and a draft would meet details the person already typed.
   **Built until ruled: A.**
-- **PQ11 (blocks, the words) - what Continue does.** It records the worker as the person's helper, which can earn the worker money, and lets the worker see
+- **PQ11 (blocks, the words) - what Continue does.** It records the worker as the person's helper, which can earn the worker money only under `-578` Q1 A's conditions, and lets the worker see
   what your rulings already allow for anyone who types a code: the person's name for a time, and the joining checklist - steps done, joining day, whether
   the fee is paid and days left (`-556`, `-579`). The "Did someone help you?" question is then skipped. Proposed line on the first screen, above the two buttons
   (left out when the person already recorded someone else's code, because then nothing changes):

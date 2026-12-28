@@ -23,7 +23,7 @@ const mock = vi.hoisted(() => {
   for (const k of [
     'registrationDraft', 'acceptRegistrationDraft', 'refuseRegistrationDraft', 'dismissRegistrationDraft', 'memberJoiningNextStep', 'kycStatus', 'kycManualSubmit',
     'lifeEventsDesignation', 'lifeEventsUpdateDesignation', 'lifeEventsUpdatePosting', 'nomineesDeclare', 'workplaceDistricts', 'workplaceSearch', 'verifyOtp', 'signupCreate',
-    'vyawasthaShulkStatus', 'vyawasthaShulkSubmit', 'vyawasthaShulkIntent',
+    'vyawasthaShulkStatus', 'vyawasthaShulkSubmit', 'vyawasthaShulkIntent', 'medicalImaList', 'memberTerms',
   ]) api[k] = vi.fn()
   return { api, announce: vi.fn(), replace: vi.fn(), push: vi.fn(), back: vi.fn(), dismissAll: vi.fn(), signIn: vi.fn(), params: {} as Record<string, string>, segments: ['(signup)', 'tc'] }
 })
@@ -92,6 +92,8 @@ const { default: NotMe } = await import('../../app/(signup)/not-me')
 const { default: Workplace } = await import('../../app/(signup)/workplace')
 const { default: Designation } = await import('../../app/(signup)/designation')
 const { default: Nominees } = await import('../../app/(signup)/nominees')
+const { default: Medical } = await import('../../app/(signup)/medical')
+const { default: Terms } = await import('../../app/(signup)/tc')
 const { default: Kyc } = await import('../../app/(signup)/kyc')
 const { default: Payment } = await import('../../app/(signup)/payment')
 const { default: Otp } = await import('../../app/(auth)/otp')
@@ -523,6 +525,23 @@ describe('the steps open filled in (AC9)', () => {
     await settle()
     expect(values()).toEqual(['', '', ''])
     expect(document.body).not.toHaveTextContent(MARK)
+  })
+})
+
+describe('the person’s own answers and agreements (I1, I14)', () => {
+  it('with a draft accepted, the health form is empty, its acknowledgement and the terms are unticked, and neither is marked as filled in', async () => {
+    api.registrationDraft.mockResolvedValue(accepted({ personName: 'Sunita Devi', designation: 'Head Teacher' }))
+    api.medicalImaList!.mockResolvedValue({ version: 'v', conditions: [{ code: 'ckd', labelEn: 'Kidney disease', labelHi: 'गुर्दा रोग' }], ackText: { en: 'I understand.', hi: 'समझा।' } })
+    api.memberTerms!.mockResolvedValue({ tcVersionId: 'v', version: 1, html: '<p>Terms</p>' })
+    for (const Step of [Medical, Terms]) {
+      show(createElement(Step))
+      await settle()
+      expect(document.body.textContent, 'the control: the form is really on screen').toContain('☐')
+      expect(document.body.textContent).not.toContain('☑')
+      expect([...document.querySelectorAll('input')].map((i) => i.value).filter(Boolean)).toEqual([])
+      expect(screen.queryByTestId('registration-draft-filled-by')).toBeNull()
+      cleanup()
+    }
   })
 })
 

@@ -41,7 +41,7 @@ lander renumbers):
 
 # Story 13.9: A Field Worker Starts a Registration; the Person Reviews and Submits It `[SURFACE]`
 
-Status: in-progress
+Status: review
 
 > **Part 1 may be BUILT.** The build questions are answered (`2026-12-26-661`, all option A, and its three dated lines). Still open: BigDev's words for the
 > screens (Task 0.2; the text itself is approved). **PQ1-PQ14 are RULED (`2026-12-29-709`, all A, Q7 widened).** The confirm on the mobile number and the 30 days is ruled too
@@ -652,7 +652,7 @@ and finds neither - run again after the "gone" write of Task 8.
 
 ### Task 0 - Governance and words FIRST
 
-- [ ] **0.1** `git fetch`; re-take every number floor over all refs AND worktrees; re-check each F by function; re-quote the decisions by id. (Closed in
+- [x] **0.1** `git fetch`; re-take every number floor over all refs AND worktrees; re-check each F by function; re-quote the decisions by id. (Closed in
   v1.1: the Niyamavali check; `districtAdminsOf` in the member's transaction; 3.20 landed.)
 - [ ] **0.2** (QE1-QE16 ANSWERED 2026-12-26. TEXT: BigDev chose the SHORT one, `-661` dated lines; its HINDI is APPROVED (*"Hindi is fine"*). Still open: the SCREEN words, whose Hindi BigDev reads with the build. v2.0 adds the lines listed under "Screens".)
   - **BUILD THESE, not the long drafts below:**
@@ -698,7 +698,7 @@ and finds neither - run again after the "gone" write of Task 8.
 
 ### Part 1 - everything except photos
 
-- [ ] **Task 1 - Schema (AC1, 5, 13, 16; I7, I8, I10).** Migration >= `0264` (re-take the floor):
+- [x] **Task 1 - Schema (AC1, 5, 13, 16; I7, I8, I10).** Migration >= `0264` (re-take the floor):
   - [ ] `registration_drafts`: `draft_id` PK, `pariwar_id`, `field_worker_id` (composite FK), `mobile_ciphertext`, `mobile_blind_index` (the
     member index - F22), `person_name_ciphertext`, `details_ciphertext`, `workplace_ciphertext`, `designation_ciphertext`,
     `nominees_ciphertext`, `started_at`, `expires_at`, `accepted_at`, `accepted_member_id` (pair CHECK), `stopped_at` (CHECK: name and contents all
@@ -718,17 +718,17 @@ and finds neither - run again after the "gone" write of Task 8.
     text's worker name - keep the sweep's read to those columns.** Run the claim and purge specs under a role holding EXACTLY these (precedent:
     `lead-handoff-commands.spec.ts`); journal entry; policy files and
     RLS regression spec.
-- [ ] **Task 2 - Domain (AC1-3, 6-9, 11, 12, 14).** New `packages/domain/src/registration-draft/`: start, save section, list for worker, read for
+- [x] **Task 2 - Domain (AC1-3, 6-9, 11, 12, 14).** New `packages/domain/src/registration-draft/`: start, save section, list for worker, read for
   member, accept, refuse, dismiss (Join by myself), stop, re-open, delete on submit (by blind index), all deletes through ONE function (I18; it takes a drizzle `Db`, because erasure has no `PoolClient`), purge select and delete, outbox enqueue. A fourth predicate `mayStartRegistrations`, not an
   alias of the existing three. New encryption class `registration_draft` with `rowKey = draft_id`. Hook `anonymizeMember` (AC14). The text-state function (AC5). Refuse writes the refusal's record and the mark (AC8).
   **The disowned filter (I20)** goes into `pageAttributedForCode` and `countAttributedForCode` (`member-attribution/read.ts`), as its own predicate, NOT into the shared `lineFilterSql`: that one also feeds
   13.6's patterns, which keep counting a disowned person (a reason to look, not credit). The officers' "Members brought in" leaves them out too, lines and counts: the same predicate goes in the `lines`
   CTE of `judgedCtes` (`brought-in.ts`), beside `lineFilterSql`. No new standing: that page shows names to officers who were never told of the refusal, with no end date.
-- [ ] **Task 3 - Contracts and permission (AC16).** Strict schemas under `packages/contracts/src/registration-drafts/`; the worker response has
+- [x] **Task 3 - Contracts and permission (AC16).** Strict schemas under `packages/contracts/src/registration-drafts/`; the worker response has
   no content field by construction (I5), and the write response no name (I15). The person's accepted read carries `workplace` as
   `{ request, summary: WorkplaceSummaryWire | null }` and omits sections already sent (AC9). Key appended at the END of the catalog; version and count bumped; `permissions.test.ts`,
   `roles.test.ts`.
-- [ ] **Task 4 - Worker API (AC1-5, 15).** The people list and home counts leave out a disowned person (I20). Settings first, in `apps/api/src/config.ts` (the `inMemoriamEnabled` shape, `=== '1'`, off by default, a leg for each unset):
+- [x] **Task 4 - Worker API (AC1-5, 15).** The people list and home counts leave out a disowned person (I20). Settings first, in `apps/api/src/config.ts` (the `inMemoriamEnabled` shape, `=== '1'`, off by default, a leg for each unset):
   `REGISTRATION_DRAFTS_ENABLED` and `REGISTRATION_DRAFT_SMS_READY`. New file in `field-worker-self/` (`visits.ts` is pinned to five routes):
   `POST /api/v1/field-worker/me/registrations`, `GET` list, `PUT …/:draftId/{details,workplace,designation,nominees}`, `POST …/:draftId/stop`; plus
   worker-guarded workplace search and district list calling the existing domain reads (F23). Use `tenantWrite`; do all KMS work in `prepare`. Idempotency
@@ -738,7 +738,7 @@ and finds neither - run again after the "gone" write of Task 8.
   `withCompensatingAudit` line naming the draft ids, then the decrypts, bounded; one failed decrypt fails the page. (`forced-pagination.spec.ts` refuses a list without a limit.)
   `/me` gains the required key `canStartRegistrations`: `FieldWorkerSelfHome` is `.strict()`, so its fixtures change by name (Task 9a), as 13.3b, c and f did; the worker app is
   not live, so no older app has to read it. Do NOT copy it into the offline snapshot: the entry shows only from the live answer.
-- [ ] **Task 5 - Person's API (AC6-9, 11).** New `modules/registration-draft/`, member session: `GET /api/v1/member/registration-draft`
+- [x] **Task 5 - Person's API (AC6-9, 11).** New `modules/registration-draft/`, member session: `GET /api/v1/member/registration-draft`
   answers `none`; `undecided` (worker name, `personName`, start and end dates, section flags, `otherCodeRecorded`, `told`; no contents); `stopped` (worker name, day, end date, `told`);
   or `accepted` (worker name, end date, contents, `told`, and whether this worker's code is the one recorded). The last three write ONE audit line before their decrypts and hold no transaction during
   KMS. Then `POST …/accept`, `POST …/not-me`,
@@ -750,17 +750,17 @@ and finds neither - run again after the "gone" write of Task 8.
   that maps those to today's 200/201/409/422 (its tests unedited). Continue emits
   `member_attribution.captured` after COMMIT when `created`. Keep the one-writer test unedited. Hook the joining in `enter-lock-in.ts`, after its
   member lock (F32), so both callers are covered. Add the new actions to the emit union in `audit-sink.ts`.
-- [ ] **Task 6 - Jobs (AC5, 12).** The purge also deletes refusal records past `delete_after`. Text sweep and template registry (`REGISTRY_FILES`, `sms-member-name` pinned callers, new slot names - the
+- [x] **Task 6 - Jobs (AC5, 12).** The purge also deletes refusal records past `delete_after`. Text sweep and template registry (`REGISTRY_FILES`, `sms-member-name` pinned callers, new slot names - the
   shared labels say "deceased member name"); a new SMS correlation kind, in ALL its places (Task 9a); hourly purge, on the pattern of `statement-password-sweep.ts`. Wire queue names, cron, own pool and BOTH shutdown sites in
   `boot.ts`; `sms-delivery-silence.ts`.
-- [ ] **Task 7 - Worker app (AC1-4, 15).** Screens under `(field-worker)/field-worker/`: list, start with number confirmation, sections. Queries
+- [x] **Task 7 - Worker app (AC1-4, 15).** Screens under `(field-worker)/field-worker/`: list, start with number confirmation, sections. Queries
   `gcTime: 0`, `persist: false`, no MMKV. `forgetWorker` already clears `["field-worker", ...]` keys: use that prefix, and add only the
   temporary photos (Part 2). Inject into `WorkplacePicker`, `NomineeForm` and `DesignationForm` instead of forking them: the LOAD, the SAVE, the query
   keys, what enables the queries, and the copy (worker wording for `WorkplacePicker` and `NomineeForm` only; `DesignationForm` keeps its ruled words, Task 0.2). The
   injected save owns its own invalidations and its error-to-words mapping (today `WorkplacePicker.save` clears member queries, and `DesignationForm` calls
   `designationErrorKey`). The worker's nominee screen scrolls. Options in AC17.
   Copy in `field_worker_app`, hi and en.
-- [ ] **Task 8 - Person's app (AC6, 8, 9).** `(signup)/started-for-you.tsx`, opened from `otp.tsx` after `signupCreate` and from the Home card
+- [x] **Task 8 - Person's app (AC6, 8, 9).** `(signup)/started-for-you.tsx`, opened from `otp.tsx` after `signupCreate` and from the Home card
   before its step mapping. After Continue, and after "This wasn't me", go to the step `getJoiningNextStep` names. It is NOT a wizard step and not a `MEMBER_JOINING_NEXT_STEPS` value. Prefill props on `WorkplacePicker` (a district press keeps a prefilled `dateText`), the
   designation step, `NomineeForm`, typed identity AND `IdentityDocumentsFlow`'s details; the "This wasn't me" line in `(signup)/_layout` and on the Home card
   (AC8); the cache clear at
@@ -772,14 +772,14 @@ and finds neither - run again after the "gone" write of Task 8.
   - **Scrolling (closes `deferred-work.md` 3.15a V5; `-661` third dated line).** Wrap the signup `nominees.tsx` and `medical.tsx`, the views `kyc.tsx` draws itself (choose, typed,
     confirm, done; NOT the documents view, whose consent step scrolls already and which holds the camera), and the details and review steps in `DetailsAndReview.tsx`, in a `ScrollView` (`flexGrow: 1`, `keyboardShouldPersistTaps="handled"`), as `(life-events)/nominees.tsx` does. Emulator:
     two nominees, Hindi, font scale 1.0 and 2.0, the button reached and pressed.
-- [ ] **Task 9 - Admin (AC13).** First draft the new ADR (>= `0053`) amending ADR-0045 for the eighth kind, with its row and recount in
+- [x] **Task 9 - Admin (AC13).** First draft the new ADR (>= `0053`) amending ADR-0045 for the eighth kind, with its row and recount in
   `docs/knowledge-transfer/adr-index.md`; its email words are BigDev's to approve. The kind's text in `derive.ts` and `i18n-en.ts`; `NoticeList` gains **View worker** for this kind, mounting `WorkerDetail` in
   place with a NEW `Surface` value: its own 403 line (AC13), its own hidden label (`viewFor` would read "Patna to Patna"), `aria-expanded` / `aria-controls` like the
   existing View, and focus back to the button on close. The wire already carries `field_worker_id`.
   **Show name and number (AC13, I19):** `POST /api/v1/p/:pariwarId/field-workers/notices/:noticeId/person`, registered with the other static notice routes; the actor must be that notice's recipient and still a
   District or Pariwar Admin (the email sweep's eligibility rule); 404 when the notice is not theirs, 403 when it is theirs but the role is gone, and 200 `{ status: 'no_longer_kept' }` after the date or an erasure; one audit line naming the draft id before the decrypts; `Cache-Control: no-store`; the page keeps the answer
   in component state only. Email: subject and body in `packages/i18n/locales/{en,hi}/field_worker.json`, the link UNCHANGED (F27).
-- [ ] **Task 9a - The pinned lists.** Each goes red, or silently misses the new code, unless changed in the same commit as its cause:
+- [x] **Task 9a - The pinned lists.** Each goes red, or silently misses the new code, unless changed in the same commit as its cause:
   - `packages/logger/src/censor-keys.ts`: `person_name` in `CENSOR_KEYS`; `details`, `workplace` and `nominees` in `CENSOR_STORED_FORM_STEMS` with a `stored-form-only`
     exception (as bare keys they would blank ordinary log fields); `censor-derivation.test.ts` scans every `piiColumn`. `designation` is there since 3.20.
   - `FIELD_WORKER_NOTICE_KINDS` in BOTH `packages/domain/src/schema/field_worker_notices.ts` and `packages/contracts/src/field-workers/enums.ts`: the notices
@@ -823,7 +823,7 @@ and finds neither - run again after the "gone" write of Task 8.
 
 ### Both parts
 
-- [ ] **Task 14 - Prove it.** The tests below; mutate the code for each invariant and record only the legs actually mutated. Before a PR:
+- [x] **Task 14 - Prove it.** The tests below; mutate the code for each invariant and record only the legs actually mutated. Before a PR:
   `pnpm turbo lint test typecheck`, `pnpm microcopy:test`, live database suites. Emulator pass in Hindi of the whole path: worker starts, text
   row, person continues, edits, submits; refuses before and after Continue; the worker stops one; a mistyped number. TalkBack is non-blocking (`-568`).
 - [ ] **Task 15 - Records and landing.** Breach runbook appendix (tables, decrypt sites, MSG91 receives the worker's name and the person's
@@ -980,7 +980,16 @@ New: `packages/domain/src/registration-draft/`, `packages/contracts/src/registra
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), via `bmad-dev-story`, 2026-12-29.
+
 ### Debug Log References
+
+- **TR8, the deadlock, is real.** With the worker row locked `FOR UPDATE` the two-connection leg ends in Postgres's "deadlock detected"; with `FOR NO KEY UPDATE` it passes.
+- **The people list's index order.** `(…) IS NULL` for the disowned filter made the planner sort; the `IS DISTINCT FROM` form keeps the index order the 13.3b proof asks for.
+- **Two defects the emulator showed and the tests could not:** the two choices on the first screen looked like plain text (now both filled buttons, the same look); the Hindi vowel signs of the headings were cut
+  at font scale 2.0 (a taller line, the 13.7 rule).
+- **One mutant survived at first:** removing `ROLLBACK TO SAVEPOINT` at Submit. The test wrote the joining on another connection, so it could not see it lost. The joining is now on the same transaction, and the mutant fails.
+- The migration numbers moved while this was built: `0264` and catalog version 82 are also taken by `story/7-21-…` (⛔ landed). The later lander renumbers.
 
 ### Completion Notes List
 
@@ -999,7 +1008,269 @@ New: `packages/domain/src/registration-draft/`, `packages/contracts/src/registra
   cached answer after Continue; a skipped or never-reported text; the workplace opening rule). Those last fixes were NOT independently re-read.
 - v1.3, 2026-12-26: QE1-QE16 answered and recorded (`-661`); PQ11 given two options; Panel note and Row 78 written. No code, no test run.
 
+- **v3.0, 2026-12-29: BUILT, Part 1. ⛔ Reviewed by anybody but its author. ⛔ Landed, ⛔ pushed.** Off by default (`REGISTRATION_DRAFTS_ENABLED`); go-live is roster Row 78.
+  - **What a field worker can do:** start a registration (the number shown back first), fill in the name and date of birth, workplace, designation and nominees, see the text's state, and stop it. They
+    read back names and which parts are filled, never what a part holds.
+  - **What the person sees:** the first screen, "This wasn't me" on every step and on Home until Submit, and each step filled in and marked. Every draft read ends within 5 seconds and a failure opens the step empty.
+  - **What the officer sees:** a new notice, "Show name and number" (one audited press) and the worker's panel in place.
+  - **Jobs:** the one text (at most once, every failure alarmed) and the hourly deletion.
+- **Still open in this story file, on purpose.** Task 0.2: BigDev has to read the screens' Hindi, the notice email's English and Hindi, and the console's lines; all are listed in
+  `_bmad-output/planning-artifacts/13-9-screen-words-for-bigdev-2026-12-29.md`. Tasks 10-13 are Part 2, row `13-9a`. Task 15's records are written; its landing comes after the review, so its box
+  stays open.
+- **Choices made while building, for the reviewer to judge:**
+  - Error codes beyond the story's table: `registration_draft.not_available` (404, switch off), `.mobile_invalid` and `.date_of_birth_invalid` (422), `.not_stopped` and `.changed_meanwhile` (409), `.unreadable` (500).
+  - "This wasn't me" from a step or Home opens its own screen (`not-me`) OVER where the person was, so "No" loses nothing they typed. What came of it stays on screen until they move on.
+  - A drafted date never crosses between "started working" and "retired".
+  - The Panel's sentence (`-709` Q11 A) and the lines quoted in AC4-AC8 stand word for word in English; the Hindi of everything new, and every other line, is the author's draft. AC1's *"open Details"* names the part as the app labels it: *"open Name and date of birth"*.
+- **Proven by breaking the code (40 mutants, each made a test fail; one only after its test was mended, see the Debug Log).** Domain, API, jobs: I1, I4, I6, I9 (twice), I13, I17, I18, I19 (twice), I20 (twice), AC2's switch, AC3
+  after joining, AC5's audit lines, AC11 (twice), AC14, TR11. Apps: AC1 (twice), AC6, AC7, AC8 (twice), AC9 (five), AC11, AC17 (three), I16 (twice), PQ11's line, QE12, TR17, TR18. Earlier: TR8. ⛔ Mutated: I2, I3, I5, I7, I8, I10, I12, I14, I15 (each has a test).
+- **Emulator pass (`Pixel_9`, Hindi, the real API on a throwaway seed, 2026-12-29), all by the author.** Worker: start, number shown back, all four parts, a saved part re-opened empty, Stop. Person: Continue, identity, workplace, designation, two nominees,
+  health (empty, unticked), Submit without paying: the draft and the line gone, the member in lock-in. "This wasn't me" before Continue, after it from a step, and from Home: draft deleted, notice and record written, the code marked. The worker stopping
+  while the person was reading: Continue showed the stopped screen, "Join by myself" ended it. Font scale 1.0 and 2.0: the nominee and identity buttons reached and pressed. No name in the worker app's storage. ⛔ Done: TalkBack (non-blocking, `-568`), the
+  photo flow's own two steps, a real text, a real phone.
+- **Browser pass of the officer's notice (Chromium and WebKit, the real API on a throwaway seed, the development build): 16 of 16.** Nothing personal before the press; the name and number in their own words; a stopped one says the name was deleted; Hide takes it
+  off the page; the worker's panel opens in place.
+- **Checks, 2026-12-29, all on this Mac, ⛔ CI:**
+  - `turbo lint typecheck` 42 of 42; `turbo test` (no database) 39 of 39; the 29 root gates pass.
+  - Live database, the whole suites of domain, events, queue, engine, validity service, channels, API, jobs and public, each stream on a fresh migrated database: 20,853 tests ran and 6 failed, while two suites shared the machine; one jobs file refused to
+    start on a database not named `twt_dev`. ⛔ One of these files is changed by this story. Every one passed when its file was run alone: `field-worker/log.spec` and `member/lock-in-expiry.spec` (domain),
+    `approval-warnings-every-approver.spec` (API), two p95 benchmarks (validity service), `restoration-discipline-production-path-live` (jobs). `log.spec` failed once more alone while the other suites still ran, and passed on a quiet machine.
+
 ### File List
+
+From `git diff --name-status 3dc7b5ffe..HEAD` on 2026-12-29, the planning commits of this branch included.
+
+**.decision-log.md**
+
+- `.decision-log.md` (changed)
+
+**_bmad-output**
+
+- `_bmad-output/implementation-artifacts/13-9-field-worker-assisted-registration-draft.md` (new)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (changed)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (changed)
+- `_bmad-output/planning-artifacts/13-9-screen-words-for-bigdev-2026-12-29.md` (new)
+- `_bmad-output/planning-artifacts/epics.md` (changed)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-26-13-9-registration-drafts.md` (new)
+- `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-12-29-13-9-refusal-name-confirm.md` (new)
+
+**apps/admin**
+
+- `apps/admin/src/api/client.ts` (changed)
+- `apps/admin/src/modules/field-workers/NoticeList.tsx` (changed)
+- `apps/admin/src/modules/field-workers/RegistrationNotice.tsx` (new)
+- `apps/admin/src/modules/field-workers/WorkerDetail.tsx` (changed)
+- `apps/admin/src/modules/field-workers/derive.ts` (changed)
+- `apps/admin/src/modules/field-workers/i18n-en.ts` (changed)
+- `apps/admin/tests/field-worker-derive.test.ts` (changed)
+- `apps/admin/tests/field-worker-registration-notice.test.tsx` (new)
+
+**apps/api**
+
+- `apps/api/src/audit/audit-sink.ts` (changed)
+- `apps/api/src/config.ts` (changed)
+- `apps/api/src/modules/field-worker-self/index.ts` (changed)
+- `apps/api/src/modules/field-worker-self/registrations.ts` (new)
+- `apps/api/src/modules/field-worker/notice-handlers.ts` (changed)
+- `apps/api/src/modules/field-worker/routes.ts` (changed)
+- `apps/api/src/modules/life-events/handlers.ts` (changed)
+- `apps/api/src/modules/life-events/workplace-reads.ts` (new)
+- `apps/api/src/modules/member-attribution/handlers.ts` (changed)
+- `apps/api/src/modules/registration-draft/errors.ts` (new)
+- `apps/api/src/modules/registration-draft/handlers.ts` (new)
+- `apps/api/src/modules/registration-draft/index.ts` (new)
+- `apps/api/src/modules/vyawastha-shulk/enter-lock-in.ts` (changed)
+- `apps/api/src/server.ts` (changed)
+- `apps/api/tests/integration/field-worker-people.spec.ts` (changed)
+- `apps/api/tests/integration/field-worker-sign-in.spec.ts` (changed)
+- `apps/api/tests/integration/field-worker-visits.spec.ts` (changed)
+- `apps/api/tests/integration/registration-draft/_harness.ts` (new)
+- `apps/api/tests/integration/registration-draft/person.spec.ts` (new)
+- `apps/api/tests/integration/registration-draft/worker.spec.ts` (new)
+- `apps/api/tests/unit/field-worker-identity-query-path.test.ts` (changed)
+- `apps/api/tests/unit/registration-draft-config.test.ts` (new)
+
+**apps/jobs**
+
+- `apps/jobs/src/boot.ts` (changed)
+- `apps/jobs/src/scheduler/field-worker-code-sms.ts` (changed)
+- `apps/jobs/src/scheduler/registration-draft-purge.ts` (new)
+- `apps/jobs/src/scheduler/registration-draft-sms-templates.ts` (new)
+- `apps/jobs/src/scheduler/registration-draft-sms.ts` (new)
+- `apps/jobs/src/sms-delivery-silence.ts` (changed)
+- `apps/jobs/tests/field-worker-notice-email-templates.test.ts` (changed)
+- `apps/jobs/tests/field-worker-notice-emails-live.test.ts` (changed)
+- `apps/jobs/tests/registration-draft-live.test.ts` (new)
+- `apps/jobs/tests/registration-draft-sms-templates.test.ts` (new)
+- `apps/jobs/tests/sms-delivery-correlator-live.test.ts` (changed)
+- `apps/jobs/tests/sms-delivery-correlator.test.ts` (changed)
+- `apps/jobs/tests/sms-member-name.test.ts` (changed)
+- `apps/jobs/tests/sms-segment-cost.test.ts` (changed)
+
+**apps/mobile**
+
+- `apps/mobile/app/(auth)/otp.tsx` (changed)
+- `apps/mobile/app/(field-worker)/field-worker/index.tsx` (changed)
+- `apps/mobile/app/(field-worker)/field-worker/registrations/draft.tsx` (new)
+- `apps/mobile/app/(field-worker)/field-worker/registrations/index.tsx` (new)
+- `apps/mobile/app/(field-worker)/field-worker/registrations/section.tsx` (new)
+- `apps/mobile/app/(field-worker)/field-worker/registrations/start.tsx` (new)
+- `apps/mobile/app/(signup)/_layout.tsx` (changed)
+- `apps/mobile/app/(signup)/designation.tsx` (changed)
+- `apps/mobile/app/(signup)/kyc.tsx` (changed)
+- `apps/mobile/app/(signup)/medical.tsx` (changed)
+- `apps/mobile/app/(signup)/nominees.tsx` (changed)
+- `apps/mobile/app/(signup)/not-me.tsx` (new)
+- `apps/mobile/app/(signup)/payment.tsx` (changed)
+- `apps/mobile/app/(signup)/started-for-you.tsx` (new)
+- `apps/mobile/app/(signup)/workplace.tsx` (changed)
+- `apps/mobile/app/(tabs)/index.tsx` (changed)
+- `apps/mobile/components/designation/DesignationForm.tsx` (changed)
+- `apps/mobile/components/fee/JoiningFeeHomeCard.tsx` (changed)
+- `apps/mobile/components/fee/joining-hrefs.ts` (new)
+- `apps/mobile/components/field-worker/RegistrationFrame.tsx` (new)
+- `apps/mobile/components/field-worker/useWorkerRegistrations.ts` (new)
+- `apps/mobile/components/identity-documents/BigButton.tsx` (changed)
+- `apps/mobile/components/identity-documents/DetailsAndReview.tsx` (changed)
+- `apps/mobile/components/identity-documents/IdentityDocumentsFlow.tsx` (changed)
+- `apps/mobile/components/life-events/NomineeForm.tsx` (changed)
+- `apps/mobile/components/registration-draft/DraftNotices.tsx` (new)
+- `apps/mobile/components/registration-draft/RefuseRegistration.tsx` (new)
+- `apps/mobile/components/registration-draft/useRegistrationDraft.ts` (new)
+- `apps/mobile/components/registration-draft/words.ts` (new)
+- `apps/mobile/components/workplace/WorkplacePicker.tsx` (changed)
+- `apps/mobile/components/workplace/useWorkplaceQueries.ts` (changed)
+- `apps/mobile/lib/field-worker-api.ts` (changed)
+- `apps/mobile/lib/registration-draft-cache.ts` (new)
+- `apps/mobile/lib/session-context.tsx` (changed)
+- `apps/mobile/lib/worker-registration.ts` (new)
+- `apps/mobile/lib/workplace.ts` (changed)
+- `apps/mobile/tests/unit/designation-step-render.test.ts` (changed)
+- `apps/mobile/tests/unit/fee-optional-payment-step.test.ts` (changed)
+- `apps/mobile/tests/unit/fee-status-cache-clear.test.ts` (changed)
+- `apps/mobile/tests/unit/field-worker-registrations-render.test.ts` (new)
+- `apps/mobile/tests/unit/field-worker-screens-render.test.ts` (changed)
+- `apps/mobile/tests/unit/identity-documents-entry-points.test.ts` (changed)
+- `apps/mobile/tests/unit/joining-fee-home-card.test.ts` (changed)
+- `apps/mobile/tests/unit/kyc-manual-render.test.ts` (changed)
+- `apps/mobile/tests/unit/registration-draft-render.test.ts` (new)
+- `apps/mobile/tests/unit/workplace-picker-render.test.ts` (changed)
+- `apps/mobile/tests/unit/workplace.test.ts` (changed)
+
+**docs**
+
+- `docs/adr/ADR-0053-registration-not-recognised-notice-email.md` (new)
+- `docs/knowledge-transfer/adr-index.md` (changed)
+- `docs/launch-gate-inventory/dlt-template-requests-6-19.md` (changed)
+- `docs/launch-gate-inventory/inventory-roster.md` (changed)
+- `docs/runbooks/personal-data-breach-response.md` (changed)
+
+**friction-budget.md**
+
+- `friction-budget.md` (changed)
+
+**microcopy.yaml**
+
+- `microcopy.yaml` (changed)
+
+**openapi**
+
+- `openapi/v1.yaml` (changed)
+
+**packages/api-client**
+
+- `packages/api-client/src/index.ts` (changed)
+- `packages/api-client/tests/field-worker-people-client.test.ts` (changed)
+- `packages/api-client/tests/registration-draft-client.test.ts` (new)
+
+**packages/channels**
+
+- `packages/channels/tests/sms.test.ts` (changed)
+
+**packages/contracts**
+
+- `packages/contracts/scripts/emit-openapi.ts` (changed)
+- `packages/contracts/src/field-workers/enums.ts` (changed)
+- `packages/contracts/src/field-workers/self.ts` (changed)
+- `packages/contracts/src/index.ts` (changed)
+- `packages/contracts/src/registration-drafts/index.ts` (new)
+- `packages/contracts/tests/field-worker-self.test.ts` (changed)
+- `packages/contracts/tests/registration-drafts.test.ts` (new)
+
+**packages/domain**
+
+- `packages/domain/migrations/0265_registration-drafts.sql` (new)
+- `packages/domain/migrations/meta/_journal.json` (changed)
+- `packages/domain/src/attribution-code/brought-in.ts` (changed)
+- `packages/domain/src/encryption/field-classes.ts` (changed)
+- `packages/domain/src/field-worker/notices.ts` (changed)
+- `packages/domain/src/field-worker/state.ts` (changed)
+- `packages/domain/src/ids/index.ts` (changed)
+- `packages/domain/src/index.ts` (changed)
+- `packages/domain/src/member-attribution/read.ts` (changed)
+- `packages/domain/src/member/anonymize.ts` (changed)
+- `packages/domain/src/policies/index.ts` (changed)
+- `packages/domain/src/policies/registration-drafts-rls.ts` (new)
+- `packages/domain/src/rbac/permissions.ts` (changed)
+- `packages/domain/src/rbac/roles.ts` (changed)
+- `packages/domain/src/registration-draft/commands.ts` (new)
+- `packages/domain/src/registration-draft/crypto.ts` (new)
+- `packages/domain/src/registration-draft/erase.ts` (new)
+- `packages/domain/src/registration-draft/errors.ts` (new)
+- `packages/domain/src/registration-draft/index.ts` (new)
+- `packages/domain/src/registration-draft/read.ts` (new)
+- `packages/domain/src/registration-draft/remove.ts` (new)
+- `packages/domain/src/registration-draft/sms.ts` (new)
+- `packages/domain/src/registration-draft/text-state.ts` (new)
+- `packages/domain/src/schema/field_worker_notices.ts` (changed)
+- `packages/domain/src/schema/index.ts` (changed)
+- `packages/domain/src/schema/member_attribution_disowned.ts` (new)
+- `packages/domain/src/schema/registration_draft_sms_sends.ts` (new)
+- `packages/domain/src/schema/registration_drafts.ts` (new)
+- `packages/domain/src/schema/sms_delivery_report_inbox.ts` (changed)
+- `packages/domain/src/schema/sms_send_deliveries.ts` (changed)
+- `packages/domain/src/sms-delivery/correlation.ts` (changed)
+- `packages/domain/src/sms-delivery/reports.ts` (changed)
+- `packages/domain/tests/field-worker/may-use-worker-app.test.ts` (changed)
+- `packages/domain/tests/integration/field-worker/notice-emails.spec.ts` (changed)
+- `packages/domain/tests/integration/registration-draft/_fixtures.ts` (new)
+- `packages/domain/tests/integration/registration-draft/commands.spec.ts` (new)
+- `packages/domain/tests/integration/registration-draft/concurrency.spec.ts` (new)
+- `packages/domain/tests/integration/registration-draft/jobs.spec.ts` (new)
+- `packages/domain/tests/integration/rls/field-worker-move-requests-policy-regression.spec.ts` (changed)
+- `packages/domain/tests/integration/rls/registration-drafts-policy-regression.spec.ts` (new)
+- `packages/domain/tests/integration/rls/sms-delivery-report-inbox-policy-regression.spec.ts` (changed)
+- `packages/domain/tests/integration/rls/sms-send-deliveries-policy-regression.spec.ts` (changed)
+- `packages/domain/tests/member-attribution/sql-builders.test.ts` (changed)
+- `packages/domain/tests/member/rtbf-anonymize.test.ts` (changed)
+- `packages/domain/tests/rbac/permissions.test.ts` (changed)
+- `packages/domain/tests/rbac/roles.test.ts` (changed)
+- `packages/domain/tests/registration-draft/fences.test.ts` (new)
+- `packages/domain/tests/registration-draft/text-state.test.ts` (new)
+- `packages/domain/tests/sms-delivery/correlation.test.ts` (changed)
+
+**packages/i18n**
+
+- `packages/i18n/locales/en/common.json` (changed)
+- `packages/i18n/locales/en/field_worker.json` (changed)
+- `packages/i18n/locales/en/field_worker_app.json` (changed)
+- `packages/i18n/locales/en/workplace.json` (changed)
+- `packages/i18n/locales/hi/common.json` (changed)
+- `packages/i18n/locales/hi/field_worker.json` (changed)
+- `packages/i18n/locales/hi/field_worker_app.json` (changed)
+- `packages/i18n/locales/hi/workplace.json` (changed)
+
+**packages/logger**
+
+- `packages/logger/src/censor-keys.ts` (changed)
+
+**packages/queue**
+
+- `packages/queue/src/index.ts` (changed)
+
+**scripts**
+
+- `scripts/dlt-typed-variables/lib.ts` (changed)
 
 ### Change Log
 
@@ -1015,3 +1286,4 @@ New: `packages/domain/src/registration-draft/`, `packages/contracts/src/registra
 | 2026-12-29 | 2.0 | Rebased onto `3dc7b5ffe`; `validate 13.9`: 7 critical (a code nobody holds stored for good; no grant for the worker's name in the text job; signup screens that do not scroll; steps that could wait for ever; an undecided person never shown "This wasn't me"; designation's ruled words; stale numbers), 21 should-fix and small items, all applied. `-661` third dated line. Panel note version 2 written, not resent |
 | 2026-12-29 | 2.1 | Panel note version 2 SENT (questions 4, 5, 8, 11, 13, 14 say more; Q11 A is the short line); awaiting the ruling |
 | 2026-12-29 | 2.2 | PQ1-PQ14 RULED (`-709`, all A; Q7 widened by the Panel, and by BigDev to the mobile number, until day 30). Part 1 gains the refusal's record, the officer's "Show name and number" and the disowned mark. The patch was read by a fresh reviewer: 1 high (the officers' list would have named who refused), 3 medium, 2 low, all fixed; those fixes were NOT re-read. The confirm is ruled: `-710`, A and A |
+| 2026-12-29 | 3.0 | BUILT via `bmad-dev-story`: Part 1 (Tasks 0.1, 1-9a, 14, and Task 15's records); in-progress to review. Migration `0265`, ADR-0053 (drafted), permission catalog 82. Task 0.2 waits for BigDev to read the screens' Hindi; Tasks 10-13 are row `13-9a` |

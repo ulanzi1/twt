@@ -214,6 +214,27 @@ Code review 2026-12-28 (`bmad-code-review 7.20`): three read-only reviewers over
 
 Dismissed (7): a first amount closing what was scheduled ahead (AC 7 orders it; the state needs a direct API call); Pariwars already at ₹500 keeping it (AC 12); `getView` on the app clock (it reads the database's); one Pariwar's saved amount showing on another (the route is keyed by `pariwarId`); the first press accepting an amount over 1 crore (the server refuses, as for the two older forms); the removed seed function and readers that now find no amount (no caller is left, and the other reader handles none); the line's `aria-label` on an empty status region (the disaster-window line's pattern).
 
+**Rebased 2026-12-28 onto `main` `33bdfa9fc`** (11b.18 landed). Conflicts: the decision log and the ledger (every entry kept, 7.20's two byte for byte, no id renumbered; ledger letters `28p` and `28q` yield to 11b.18 and are now `28u` and `28v`), and `pool-fixed-amount/handlers.ts`. 11b.18 had changed how the amount writes commit (`2026-12-28-704` item 2), so the first-amount route now follows it: its answer is recorded in the write's own transaction, and a lost COMMIT reply is settled before anything is logged. Three tests added; the two lost-reply ones fail when the route commits the old way. A read-only review of the merge found no fault. Commit ids named above are the old ones:
+
+| Before | After | Commit |
+|---|---|---|
+| `7fa6c0526` | `6811a25e8` | decision(2026-12-28-696): story 7.20 |
+| `c8ffd700f` | `5ae116265` | records(7.20): story created, v1.1 |
+| `bd750ab72` | `dd8ff36ed` | decision(2026-12-28-697): story 7.20 |
+| `f25466cb9` | `ebfd0d684` | records(7.20): story validated, v1.2 |
+| `5e8358377` | `2760f3c03` | feat(7.20): no contribution amount until the Trust sets one |
+| `2b0464871` | `ca2464e03` | fix(7.20): two type errors; records |
+| `312bfa11e` | `dfcc4b291` | test(7.20): the focus checks after a refusal can fail |
+| `fe8112428` | `10ba7670a` | docs(7.20): the jobs boot comment no longer says an amount i |
+| `cfad197b9` | `ac8f2ec34` | records(7.20): built |
+| `16a1801d0` | `7e304b12f` | records(7.20): row in-progress -> review; ledger 2026-12-28p |
+| `d589182f5` | `f249825a5` | fix(7.20): code review |
+| `91f149142` | `6918e3ce3` | records(7.20): code review |
+| `8e09179fd` | `06075740c` | fix(7.20): a retried save that landed is not called refused, |
+| `e2ab3c4ae` | `1e81696f4` | records(7.20): code review rounds 2 and 3 |
+| `d56e7788a` | `3638208eb` | records(7.20): code review |
+
+
 ## Dev Notes
 
 ### Check first

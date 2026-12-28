@@ -3,7 +3,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createAuditLogSink } from '../../../src/audit/audit-log-sink.js';
 import type { AppDeps } from '../../../src/context.js';
@@ -11,6 +11,23 @@ import * as service from '../../../src/modules/auth/admin/admin-auth.service.js'
 import { buildServer } from '../../../src/server.js';
 import { buildTestDeps, hasDatabase, makeClient, type TestDeps } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
+
+// One armed COMMIT really happens (`lost`) or is really undone (`undone`), and then throws (Story 11b.18 review; the shape of
+// `fixed-amount.spec.ts`). Not armed: the real function.
+const commit = vi.hoisted(() => ({ armed: null as 'lost' | 'undone' | null }));
+vi.mock('../../../src/modules/multi-tenant/scope-tx.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../src/modules/multi-tenant/scope-tx.js')>();
+  return {
+    ...actual,
+    closeScopeTx: async (tx: Parameters<typeof actual.closeScopeTx>[0], doCommit: boolean): Promise<void> => {
+      if (!doCommit || commit.armed === null || tx.closed) return actual.closeScopeTx(tx, doCommit);
+      const lands = commit.armed === 'lost';
+      commit.armed = null;
+      await actual.closeScopeTx(tx, lands);
+      throw new Error('Connection terminated unexpectedly (test)');
+    },
+  };
+});
 
 type Client = ReturnType<typeof makeClient>;
 interface Missing {
@@ -123,6 +140,50 @@ describe.skipIf(!hasDatabase)('Story 7.20 — the first contribution amount, ove
       hooks: td.poolFixedAmountHook.events.slice(h).filter((e) => e.pariwarId === p).map((e) => [e.fixedAmount, e.cadence]),
     });
   }
+
+  // Story 11b.18 (`2026-12-28-704` item 2), for this act too: a lost answer to the COMMIT must not leave a saved amount with no record.
+  it('⭐⭐ the COMMIT landed and only its answer was lost: a 201, its audit event and its notification, and the key replays', async () => {
+    const p = await pariwar();
+    const a = await holder(p);
+    const got = since(p);
+    const key = randomUUID();
+    commit.armed = 'lost';
+    const res = await setFirst(a.client, p, {}, key);
+    expect(commit.armed).toBeNull();
+    expect(res.statusCode, res.body).toBe(201);
+    expect(await rows(p)).toEqual([{ version: 1, fixed_amount: 310 }]);
+    expect(got()).toEqual({ audits: [['admin_pool_fixed_amount.first', null, null]], hooks: [[310, 'queued']] });
+    expect((await setFirst(a.client, p, {}, key)).json()).toEqual(res.json());
+  });
+
+  it('⭐ a COMMIT that was undone is still an error: no amount, no event, no notification, and the key is free', async () => {
+    const p = await pariwar();
+    const a = await holder(p);
+    const got = since(p);
+    const key = randomUUID();
+    commit.armed = 'undone';
+    expect((await setFirst(a.client, p, {}, key)).statusCode).toBe(500);
+    expect(await rows(p)).toEqual([]);
+    expect(got()).toEqual({ audits: [], hooks: [] });
+    expect((await setFirst(a.client, p, {}, key)).statusCode).toBe(201);
+  });
+
+  it('⭐⭐ Postgres cannot be asked either: a 503, nothing claimed, the key NOT freed; the retry reads the saved answer', async () => {
+    const p = await pariwar();
+    const a = await holder(p);
+    const got = since(p);
+    const key = randomUUID();
+    const ask = deps.pool.query.bind(deps.pool) as (...args: unknown[]) => unknown;
+    const unreachable = vi.spyOn(deps.pool, 'query').mockImplementation(((...args: unknown[]) =>
+      String(args[0]).includes('pg_xact_status') ? Promise.reject(new Error('unreachable (test)')) : ask(...args)) as never);
+    commit.armed = 'lost';
+    const res = await setFirst(a.client, p, {}, key).finally(() => unreachable.mockRestore());
+    expect(res.statusCode).toBe(503);
+    expect(codeOf(res)).toBe('pool.fixed_amount_outcome_unknown');
+    expect(got()).toEqual({ audits: [], hooks: [] });
+    expect((await setFirst(a.client, p, {}, key)).statusCode).toBe(201);
+    expect(await rows(p)).toEqual([{ version: 1, fixed_amount: 310 }]);
+  });
 
   it('⭐ in force at once, with only the amount given; its own audit event, one queued notification', async () => {
     const p = await pariwar();

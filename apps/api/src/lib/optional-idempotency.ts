@@ -1,6 +1,6 @@
 // An OPTIONAL `Idempotency-Key` for an admin write — Story 11b.24 (AC 5, 6; decisions `2026-09-05-201` cl.2-3, `2026-12-26-668`).
 //
-// Used by the masking schedule, the two contribution-amount writes and the drive-target reveal (Story 11b.18). ⛔ Other modules keep
+// Used by the masking schedule, the three contribution-amount writes and the drive-target reveal (Story 11b.18). ⛔ Other modules keep
 // their own; do not move them here in passing.
 //
 // ⭐ THE CONTRACT: THE CHANGE AND ITS RECORDED ANSWER COMMIT TOGETHER, in the write's own transaction. Either both are there or neither

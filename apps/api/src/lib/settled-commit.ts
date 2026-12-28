@@ -4,7 +4,7 @@
 // arrived. Writing a `_rolled_back` audit line then would deny a change that stands. So the transaction's own fate is asked of
 // Postgres (`pg_xact_status`), on another connection, before anybody calls it a failure.
 //
-// Used by the drive-target reveal, the bank-masking schedule, the directory switch and the two contribution-amount writes
+// Used by the drive-target reveal, the bank-masking schedule, the directory switch and the three contribution-amount writes
 // (`2026-12-28-704` item 2). ⛔ Other writes still treat every failed COMMIT as undone.
 
 import { settledStatus } from '@twt/domain';

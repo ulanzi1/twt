@@ -867,6 +867,8 @@ Research document: `_bmad-output/research/fr-100-benefit-mechanism-tag-verificat
   same lock — observed, not planned. Owner: those rows.
   ⭐ 2026-12-25 — **closed for row `13-7` ONLY**: Story 13.7 creates ⛔ member and ⛔ registration draft (its one write is `member_invite_links`, for an
   existing member). Rows `13-8` and `13-9` stay open as written.
+  ⭐ 2026-12-29 — **closed for row `13-9`** (built on its branch, ⛔ landed): a start takes the number lock, then reads both "is it held" checks before it chooses a refusal
+  (`registration-draft/commands.ts` `checkDraftStart`; `apps/api` `field-worker-self/registrations.ts`; two starts, and a start against a signup, raced on two connections). Row `13-8` stays open.
 
 - **13.3d-KD6 — `auth.member_withdrawn` has no mobile mapping.** A withdrawn member who signs in sees "invalid code". Pre-existing, untouched by 13.3d,
   observed, not planned.
@@ -1598,6 +1600,7 @@ and blocks GO-LIVE through roster Row 57 (`identity-validation-live`), ⛔ the b
   - **2026-11-25 — Story 3.15d (Task 7): accepted, not fixed — no in-app path found, reproduced only by a deep link.** On the `Pixel_9`, TalkBack ON, TTS-off capture: (a) the NORMAL path — home tab → *भाषा / Language* → two switches — spoke only the language screen's own heading each time, nothing from under it; (b) a restart mid-signup (`am force-stop`, relaunch) landed on the `(claim)` entry question and, one Navigate-up later, on home — ⛔ in the signup wizard; (c) `twtp05://assisted` then `twtp05://language`, the assisted step verified underneath (Navigate up shows *(signup) चरण 8 में से 2*): each switch re-spoke the assisted step's title in the new language before the language heading — on the PIN (16:04:53 / 16:04:59) and on this BRANCH (16:27:05 / 16:27:13), identically, as DL3 says (the hook is ⛔ changed). A first branch run had the ADDRESS screen, left by an earlier test, under the language screen: only the headings were spoken — the stack differed (found by going back), so that run is ⛔ a comparison; (d) the observed TWO-STEP state (the assisted title spoken with the WhatsApp step visible) was ⛔ reproduced, and no non-deep-link path into it was found — F10's static trace stands and the device walk found none (the wizard's own steps were ⛔ walked past step 2: Story 3.15's V5 bars it by adb). **Reopening trigger:** the day a normal path puts any `useAnnounceOnChange` screen under another screen — a settings entry reachable from signup, a way back into the wizard for a returning member (3.15 dev-story D1) or Story 13.9, or 11b.8's accessibility audit. ⛔ closed.
   - **2026-11-25 — Story 3.15d code review: Y2's log lines (AC 5) committed** — `_bmad-output/implementation-artifacts/3-15d-device-sweep-speech-lines.md`, captures `y2-pin`, `y2a-pin`, `y2-new`, `y2-new-b` (timestamps, trailing U+00A0 counts). The disposition above is unchanged.
   - ⭐ **2026-12-19 — Story 11b.8 (`-615`, DL8): UNOWNED — ESCALATED.** Owner: NONE YET, as named; ⛔ an 11b surface. ⛔ Not closed.
+  - **2026-12-29 — Story 13.9 (KD7; this entry names it as a reopening trigger): ⛔ reopened.** `started-for-you` REPLACES the route, so no step is under it. `not-me` does open over a step, so that "No" returns to what was typed; it has ⛔ language control and its layout adds none, so the deep link of (c) stays the only way there. Read in the source, ⛔ run with TalkBack.
 
 ---
 
@@ -1634,6 +1637,7 @@ What ran: the Story 3.15a code at `40feef55` (Metro serving the worktree), a deb
   - ⭐ **2026-12-19 — Story 11b.8 (`-615`, DL8): ROW-LEG (the memorial call site); the remainder UNOWNED — ESCALATED.** the memorial call site is evidence owed under Row 74 (e)/(g); the remainder has ⛔ no owning story — escalated in the evidence file `_bmad-output/research/epic-11b-validation-gates.md` §7 and Row 74 `notes` (UX-DR70's app-wide audit has no owner beyond Epic 11b). ⛔ Not closed.
 - **V5 — the signup wizard's nominee step does not scroll, so its lower half cannot be reached on a Pixel 9.** [`apps/mobile/app/(signup)/nominees.tsx` renders `NomineeForm` in a plain `YStack` — ⛔ `ScrollView`] Pre-existing; ⛔ 3.15a's. At font scale 1.0 in Hindi the relation chips run to the bottom edge; two swipes did not scroll (the UI dump shows ⛔ scrollable node), and the rest of the form — including its submit button — was not reachable in this pass. Whether a member can finish this step at all on this screen size was ⛔ established (no other route was tried); if not, signup cannot be completed past step 5 on such a phone. Owner: NONE YET (BigDev assigns). Trigger: the next change to the signup wizard, or before any signup go-live.
   - **2026-12-29 — OWNER: row `13-9`** (Story 13.9 Task 8; BigDev, `2026-12-26-661` third dated line): the signup nominee, medical and identity steps scroll. Confirmed in the code on `3dc7b5ffe`: only the Life Events caller wraps the form in a `ScrollView`. ⛔ Built yet; closes with 13.9's emulator evidence.
+  - ⭐ **2026-12-29 — CLOSED by Story 13.9 (Task 8), built on its branch, ⛔ landed.** The signup nominee, health and identity views (choose, typed, confirm, done) and the photo flow's details and review steps scroll. `Pixel_9` emulator, Hindi, two nominees filled in, font scale 1.0 AND 2.0: *मेरे नॉमिनी सहेजें* was reached by scrolling and pressed, and both nominees were stored; the typed identity step's button was reached and pressed at both.
 - Also seen, ⛔ owner (already recorded): the Back key on a wizard step leaves the wizard for the tabs, with no way back (3.15 D1 / V3 (a)); the dev build's cold start raised an "isn't responding" dialog once (dev-only; the recipe notes it).
 
 ---
@@ -17187,6 +17191,7 @@ blocks the build or the merge; go-live of the uploads is held by roster Row 61 `
   import fence, AC 13 (d), keeps the gallery and file pickers out). A member holding UIDAI's masked e-Aadhaar as a PDF must photograph a
   printout or the screen. Owner: BigDev. Trigger: members report they cannot take the photo, or the field-worker capture (row `13-9`)
   needs it.
+  - **2026-12-29 — Story 13.9 (KD8): row `13-9` is one of the two triggers.** Its Part 1 captures no photo; ⛔ needed by the ruled design (photos are taken in the app). Stays open, to be looked at again at row `13-9a`.
 
 ## Deferred from: code review of story 3-16-document-upload-identity-when-digilocker-unavailable (2026-11-30, HEAD `e390ef5c`)
 
@@ -18049,3 +18054,11 @@ Added the same day by the three review rounds over the patches themselves. All l
 ## Deferred from: code review of 7-20-no-contribution-amount-until-the-trust-sets-one.md (2026-12-28)
 
 - An emergency override closes only the amount row in force and the open one (`closeOpenHead`, `packages/domain/src/pool/fixed-amount.ts`). With two changes scheduled ahead, the earlier one keeps its dates: it takes over from the emergency amount on its start date, and the emergency amount comes back when it ends. Older than 7.20; `setFirstFixedAmount` closes every later row for this reason. ⭐ Trigger: the next change to the emergency path (row `7-21`).
+
+
+## Story 13.9 — left open at the end of the build (2026-12-29, on `story/13-9-field-worker-assisted-registration-draft`)
+
+- **13.9-KD2 — a person's data download lists neither an open draft nor the "disowned" mark** (the story's KD2, KD14). Owner: BigDev, with counsel's answer to Row 78 (b). Trigger: that answer.
+- **13.9-KD3 — unfinished self-signup data other than photos has no deletion date** (the Panel, `-709` Q2 A, ruled nothing more is deleted on day 30). Pre-existing. Owner: NONE YET. Trigger: counsel's view on Row 78 (b).
+- **13.9-KD4 — drafts are not counted in 13.6's patterns.** The caps (15 a day, 40 open) are the only brake. Owner: NONE YET. Trigger: a worker found starting drafts without asking.
+- **13.9-D1 — the attempt limit (10 an hour) counts in memory, per API instance, and resets on a restart** (QE7's recorded cost). Owner: NONE YET. Trigger: a second API instance in production.

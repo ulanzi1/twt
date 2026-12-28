@@ -9778,6 +9778,9 @@ without paying), and presses Submit — only Submit makes them a member. After s
 > ⭐ **2026-12-29** ([`2026-12-29-709`](../../.decision-log.md#decision-2026-12-29-709), Trustee-ratified): all fourteen ruled A. On "This wasn't me" the officer is also told the person's name and mobile number, deleted on day 30
 > ([`2026-12-29-710`](../../.decision-log.md#decision-2026-12-29-710)); a worker the
 > person disowns gets no credit and no longer sees them (Story 13.5 must leave them out).
+>
+> ⭐ **2026-12-29 — BUILT** on `story/13-9-field-worker-assisted-registration-draft` (in review, ⛔ landed): everything but the photos. Off by default; go-live is roster Row 78. Read the story file for what was built: the
+> criteria in brief above differ from it in three ruled ways (no health answers, no photos yet, the code is recorded at Continue).
 
 ### Story 13.9a: A Field Worker Photographs the Person's ID Documents Into the Draft `[SURFACE]`
 

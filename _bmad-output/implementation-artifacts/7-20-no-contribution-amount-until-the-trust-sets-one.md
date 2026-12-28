@@ -216,6 +216,8 @@ Dismissed (7): a first amount closing what was scheduled ahead (AC 7 orders it; 
 
 **Rebased 2026-12-28 onto `main` `33bdfa9fc`** (11b.18 landed). Conflicts: the decision log and the ledger (every entry kept, 7.20's two byte for byte, no id renumbered; ledger letters `28p` and `28q` yield to 11b.18 and are now `28u` and `28v`), and `pool-fixed-amount/handlers.ts`. 11b.18 had changed how the amount writes commit (`2026-12-28-704` item 2), so the first-amount route now follows it: its answer is recorded in the write's own transaction, and a lost COMMIT reply is settled before anything is logged. Three tests added; the two lost-reply ones fail when the route commits the old way. A read-only review of the merge found no fault. Commit ids named above are the old ones:
 
+**Full run after the rebase, 2026-12-28, on `af3ad2779`** (fresh temporary PostgreSQL 16.16, removed afterwards). 42 of 43 jobs green in the one run, with `integration-tests` (API 4,967 passed, 2 skipped; domain 11,085, 1 skipped; jobs 2,747) and `a11y-axe`. Red: `test (unit)`, time limits in `@twt/bank-parsers` again. Run again: that package alone 301 of 301, all the others 38 of 38 tasks green (admin 3,664, mobile 4,103, contracts 2,121). The browser pass was not repeated after the rebase: 11b.18 did not change the amount page or its hooks.
+
 | Before | After | Commit |
 |---|---|---|
 | `7fa6c0526` | `6811a25e8` | decision(2026-12-28-696): story 7.20 |

@@ -288,8 +288,8 @@ const CLAIM_NOMINEE_CALLS_CLEARED = claimDomain.parseNomineeCallsClearedFlag(
 );
 // Story 7.5 RETIRED the boot-time POOL_SPAWN_FIXED_AMOUNT_INR env constant from the live saga: the
 // spawn planner now resolves the fixed amount from the per-Pariwar effective-dated schedule at the
-// cycle-freeze `committed_at` (pool/fixed-amount.ts). The genesis amount is seeded at Pariwar
-// provisioning (apps/api pariwar-provisioning), NOT threaded from this worker's env.
+// cycle-freeze `committed_at` (pool/fixed-amount.ts). A new Pariwar has no amount: the
+// people who may set one do so in the console, and no drive is approved before that (Story 7.20). NOT threaded from this worker's env.
 // CYCLE_SPAWN_CHILD worker count (Story 7.3, Task 5) — pg-boss `localConcurrency` for the child
 // queue. The natural unit of work is one child job, so scaling is via worker count, not batch
 // size. Named config value (never an inline magic number).

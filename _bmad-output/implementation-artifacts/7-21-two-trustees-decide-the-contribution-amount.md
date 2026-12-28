@@ -1,0 +1,318 @@
+---
+baseline_commit: 3dc7b5ffe
+---
+
+# Story 7.21: Two trustees decide the contribution amount `[GOVERNANCE]`
+
+Status: ready-for-dev
+
+<!--
+v1.0 (2026-12-29) - CREATED by bmad-create-story 7.21 at 3dc7b5ffe (= origin/main, fetched), worktree .claude/worktrees/7-21-two-trustees,
+branch story/7-21-two-trustees-decide-the-contribution-amount. The branch has no upstream: push the first time with an explicit refspec.
+No node_modules yet: run `pnpm install` in the worktree first. NOT validated.
+
+v1.1 (2026-12-29) - DL1-DL7 ANSWERED by BigDev ("agreed"), all A: Decision 2026-12-29-707, committed alone. Still not validated.
+
+NUMBERS (read 2026-12-29 on every local and fetched branch and in every worktree; read again at Task 0 and on any rebase):
+decision ids: 2026-12-29-707 used, next free -708 | migration: ONE, 0264, `when` later than 1798286760000 | PERMISSION_CATALOG_VERSION 81 -> 82, keys stay 119 | new key, flag, ADR: none.
+Story 6.39d is being worked on at the same base and may take the same numbers. The later lander renumbers.
+
+TRIED while writing this: a draft of the migration on a throwaway PostgreSQL 18 (removed from use afterwards; CI is 16.16). See "What was tried".
+No repository code was changed. Line numbers drift: re-read the FUNCTION they name.
+-->
+
+## Story
+
+As a **trustee**,
+I want a second trustee to approve every change to the contribution amount,
+so that no one person decides alone what every member is asked to pay.
+
+## What is wrong today
+
+1. **One person sets the amount alone.** `POST …/admin/pool-fixed-amount/first`, `/schedule` and `/emergency` each save it in one request.
+2. **A Pariwar Admin or a Super Admin can do it.** The `pariwar_admin` role holds both keys, and `super_admin` holds every key by derivation.
+3. **An emergency record names people who were never asked.** The person entering the change ticks at least two names, their own allowed. The server checks only that each may attest.
+4. **The database would accept an amount from any request.** The app role may insert a row in `pool_fixed_amount_schedule`, and may change `fixed_amount` on a stored one.
+
+## Rulings this story relies on (quoted; do not re-open)
+
+- **`2026-12-27-673`** (Trustee-ratified). **Q1 A:** *"**Yes, for every change.** One person enters it, a different person approves it. Until then the old amount stays."* **Q2 A:** *"**Two
+  trustees.** One enters it, another approves it. A Pariwar Admin or Super Admin can do neither."* Accepted cost: *"With two trustees, both must be available. If one is ill or away, nothing can change."*
+- **`-673` item 3**, told to the Panel, no objection relayed, **not ratified**: the 90 days run from the approval · a change nobody approves within 7 days is dropped · the approver sees the old amount, the
+  new amount, the date and the reason first · an emergency record names the two people who really acted · the same two people set a Pariwar's **first** amount.
+- **`-673`, "Supersedes":** *"the build must refuse a Super Admin by grant, as `2026-12-16-598` DL2 does for the disaster decision."*
+- **`2026-08-16-124`** (Trustee-ratified) cl.1 and cl.8: 90 days for a change; the emergency change stays. Neither moves.
+- **`2026-12-26-670`** item 3 and **`2026-12-28-696`** DL1: a first amount starts at once and takes no date.
+- **`2026-12-26-668`**: a stale save is refused, and a retry is not a second change. Entering, approving and withdrawing all follow both rules.
+
+### What becomes of the list of names (`2026-08-16-123` cl.2 to 5)
+
+`-673` asks this story to state it. **A real approval takes the list's place. The picker, its route and its check are removed.** Clause by clause:
+
+| Clause | What it said | Now |
+|---|---|---|
+| 2 | Who may be named: an actor holding `pool.fixed_amount_emergency` at this Pariwar | Nobody is named by somebody else. The two who act must be trustees of this Pariwar, and both hold that key |
+| 3 | The person entering may name themselves (offered to the Panel, not ruled) | Nothing left to act on: the second person must be a different one (Q1 A) |
+| 4, 5 | The Deed's quorum is not checked; two is a floor, not the quorum | Unchanged. Still two, still not the quorum. Do not compute one |
+
+Nothing was found that contradicts `-673`'s own reading, so **nothing goes back to the Panel.**
+
+### Two readings, stated so nobody has to guess
+
+1. **An emergency amount never starts before it is approved.** Today it may be dated back to the start of the amount in force. Q1 A says *"Until then the old amount stays"*, so a change approved on Friday cannot start on
+   Wednesday. `-124` cl.6 (as clarified by `-125`) stays in the code as it is; the new rule is stricter, so it is always met.
+2. **An account that is a trustee AND a Pariwar Admin of the same Pariwar may act,** because it acts as a trustee. This is how the disaster decision works (`-598` DL2). The system can prove two accounts, not two people.
+
+## Decisions for BigDev - ANSWERED 2026-12-29, all A (`2026-12-29-707`)
+
+| # | Question | A (recommended) | B |
+|---|---|---|---|
+| DL1 | When does a normal change start? | **90 days after the approval, or on a later date if the trustee asked for one.** A date asked for that turns out too early moves to the 90th day, and the approver sees the real date. *Cost:* it can start up to 7 days later than the first trustee had in mind. | The date is fixed when it is entered. If fewer than 90 days are left at the approval, it is refused and entered again. *Cost:* the earliest date can almost never be approved. |
+| DL2 | May a Pariwar Admin, or a Super Admin with a role there, still **look** at the amount page? | **Yes, without any button.** They approve drives, so they should see the amount, what is planned and what is waiting. *Cost:* they see a proposed amount before it is decided. | No. The page is for trustees only. *Cost:* the person who approves drives cannot see the amount in the console. |
+| DL3 | How does the second trustee learn that a change is waiting? | **A line at the top of every console page**, for the trustees of that Pariwar who did not enter it. *Cost:* a trustee who does not sign in is not told, so the first one must call them; after 7 days the change is dropped. | The line **and** an email. *Cost:* a new table and sending job, about as large as the rest of this story; it would be its own row. |
+| DL4 | Who types the confirming code? | **Both trustees, for an emergency change only.** Today the one person does. *Cost:* two codes. As today, no emergency change can be made in production until that code can be delivered there (R4). First and normal amounts need no code, or a new Pariwar could not set its amount. | Only the one who approves. *Cost:* an emergency can be entered from a computer left signed in. |
+| DL5 | How many changes may wait at once? | **One per Pariwar.** Any trustee there may withdraw it. *Cost:* if an emergency comes while a normal change waits, the normal one is withdrawn and entered again. | One of each kind. *Cost:* the approver must judge two at once, and approving one can make the other impossible. |
+| DL6 | What happens to a change already planned for later? | **A newly approved amount cancels every one planned to start after it,** and the page says so before the approval. Today this happens when one is planned; with two, the earlier one comes back by itself (a known fault, `deferred-work.md`). *Cost:* a planned change that is still wanted must be entered again. | Leave the fault. *Cost:* an amount nobody expects takes over on its old date. |
+| DL7 | The staff words below, English only. They move the second press of `-696` DL2 from the one who enters to the one who approves, for every kind, because the approval is what makes it count | As written | BigDev's changes |
+
+### Staff words (DL7) - approved, use them exactly
+
+**Changed from `-696`** (they stop being true):
+
+| # | Where | Words |
+|---|---|---|
+| W1 | Approval of a drive refused | *"No contribution amount is set for this Pariwar yet, so no drive can be approved. Nothing was approved and the claims stay as they are. Two trustees must set the amount first; then approve again."* |
+| W5 | Hint of the first-amount form | *"It starts as soon as another trustee approves it. Any later change needs 90 days' notice."* |
+| W6 | Button of all three forms | *"Send for approval"* |
+| W10 | Line on every page, for a reader who is not a trustee there | *"Two trustees of this Pariwar must set it: one enters it, another approves it."* |
+| - | Text under the page heading | *"What each member is asked to give for a drive. Two trustees decide it: one enters a change, another approves it. A change needs 90 days' notice, except in an emergency."* |
+
+W7 is replaced by X5. W8 is replaced by X7. W2, W3, W4, W9, W11 and the four `fixedAmount.save.*` sentences stay.
+
+**New:**
+
+| # | Where | Words |
+|---|---|---|
+| X1 | The page, for a reader who is not a trustee there | *"You can see the amount here but not change it. Two trustees of this Pariwar decide it."* |
+| X2 | The waiting change: heading and lines | *"Waiting for a second trustee"* · *"Now: ₹{old}"* or *"Now: no amount"* · *"New amount: ₹{new}"* · *"Reason: {reason}"* · *"Entered by {name} on {date}. It is dropped if nobody approves it by {date and time}."* |
+| X3 | Its start | First or emergency: *"Starts as soon as it is approved."* · with a later date: *"Starts on {date}."* · Normal: *"Starts on {date} if it is approved today: 90 days' notice, counted from the approval."* |
+| X4 | It cancels something (DL6) | *"It cancels the change to ₹{amount} planned for {date}."* |
+| X5 | Approving | *"Approve ₹{new}"* · second press: *"Approve ₹{new} as the contribution amount? Every member will be asked for it."* · *"Yes, approve ₹{new}"* · *"Go back"* |
+| X6 | Withdrawing; and for the one who entered it | *"Withdraw this change"* · *"Another trustee must approve this. You cannot approve what you entered yourself."* |
+| X7 | Done | *"Sent. The amount changes only when another trustee approves it."* · *"Approved. ₹{new} starts on {date}."* · at once: *"Approved. The contribution amount is now ₹{new}."* · *"The change to ₹{new} was withdrawn."* |
+| X8 | The last change that came to nothing | *"The change to ₹{new}, entered by {name}, was not approved within 7 days and was dropped."* · *"… was withdrawn by {name}."* · *"… could not be approved, because the amount in force changed first."* |
+| X9 | Refusals | Not a trustee: *"Only a trustee of this Pariwar can enter, approve or withdraw a contribution amount."* · Same person: *"A different trustee must approve this change."* · Too late: *"This change was not approved within 7 days, so it can no longer be approved. Enter it again."* · Overtaken: *"The contribution amount has changed since this was entered, so it can no longer be approved. Enter it again."* · Settled: *"This change is no longer waiting. Reload the page to see what happened."* · One already waiting: *"Another change is already waiting. Approve or withdraw it first."* · The first trustee has left: *"The person who entered this is no longer a trustee of this Pariwar. Withdraw it and enter it again."* |
+| X10 | Line on every page (DL3) | *"{Pariwar name}: a contribution amount of ₹{new} is waiting for your approval. It is dropped if nobody approves it by {date}."* Link: *"Open the contribution amount page"* |
+| X11 | The reason field of the first and normal forms | *"Reason (the other trustee reads it; never write about a member)"* |
+
+## Policy meaning (AI-10-1)
+
+This story adds no predicate that gates a member's access to a benefit, and changes none. In a member's terms: **"The amount I am asked to give is always decided by two trustees."** `-673` checked that sentence against
+the draft Niyamavali §4.2, which gives the amount to the Board: it fits. The wait for a family whose Pariwar has no amount (Story 7.20) can last longer, because two people are needed; the Panel accepted that cost.
+
+## Acceptance Criteria
+
+1. **Entering sets nothing.** A trustee enters a first amount, a normal change or an emergency change. No row is written in `pool_fixed_amount_schedule`, no notification fires, and members and drives see what they saw before. A drive
+   approved meanwhile opens at the old amount.
+2. **A different trustee's approval sets it.** One transaction marks the approval and writes the amount. The person who entered it is refused, by the server and by the database.
+3. **Only trustees.** A person acts only through a `trustee_panel` grant at that Pariwar. A Pariwar Admin, a Super Admin and a trustee of another Pariwar are refused when they enter, approve or withdraw, by the server **and**
+   by the database. `pariwar_admin` holds neither amount key.
+4. **There is no other way in.** The three old write routes and the attestor list are gone (404). The database refuses the app role an amount with no matching approval, a second amount from one approval, a change to a stored amount,
+   and an end date moved later or removed.
+5. **When it starts.** First: at the approval. Emergency: at the approval, or on a later date asked for; never earlier. Normal: 90 days after the approval, or on a later date asked for (DL1 A). The database's clock decides, read after the lock.
+6. **Seven days.** From 168 hours after it was entered, a change cannot be approved. It does not block a new one, and the page says it was dropped.
+7. **Overtaken.** If the amount in force is not the one it was entered against, it cannot be approved. ⚠ This includes a change planned earlier that **starts by itself** while this one waits: no new version is written then.
+8. **One at a time (DL5 A).** A second change is refused while one waits. Any trustee of the Pariwar may withdraw it. One that is too old or overtaken is closed by the next one entered, naming nobody.
+9. **With no amount in force only a first amount can be entered; with one in force, only a change.** Anything else is the 409 of a stale page.
+10. **The reason.** Every kind has one, 1 to 1,000 characters. The approver sees the old amount, the new amount, the start, the reason, who entered it, until when, and what it cancels, before pressing anything.
+11. **The record names the two who acted.** The history shows who entered and who approved each amount. An emergency record's panel is exactly those two. Records written before this story are shown as they were.
+12. **It cancels what was planned later (DL6 A),** however many there are, for all three kinds.
+13. **Two at once, or one twice.** Two approvals sent together, or an approval and a withdrawal: exactly one happens. The same `Idempotency-Key` again gives the first answer, with no second row, audit event or notification, also when the
+    answer to the COMMIT was lost.
+14. **Looking (DL2 A).** Someone who approves drives but is not a trustee sees the page and X1, and no form or button. The top menu link does not lead them to an error.
+15. **The line on every page (DL3 A).** Each trustee of the Pariwar who did not enter the change sees X10 until it is approved, withdrawn or too old. Nobody else sees it.
+16. **A code for an emergency (DL4 A).** Entering and approving one each need step-up. An emergency sent to the plain approval route is refused.
+17. **Audit.** Entering and withdrawing have their own event types. The approval keeps `admin_pool_fixed_amount.first`, `.schedule` and `.emergency`, so the stored row still says which kind it was. A refusal writes `.rejected`.
+18. **Nothing else moves.** Amounts already stored behave as before. `0075` to `0077` and `0263` are not edited. The 90 days, the limits on an amount and the check before a drive is approved are unchanged.
+
+## Tasks / Subtasks
+
+- [ ] **Task 0: before code**
+  - [ ] 0.1 `git fetch`; read the NUMBERS again; `pnpm install`. If 6.39d has landed, rebase first.
+  - [x] 0.2 DL1 to DL7 answered, all A, and recorded as `2026-12-29-707`, committed alone. It amends `-696` items 2 and 5 and `-697` item 2 (W10) by name.
+- [ ] **Task 1: the database (AC 2 to 4, 6, 8)** - one hand-written migration with its `_journal.json` entry; no `db:generate`
+  - [ ] 1.1 `pool_fixed_amount_proposals`: the columns, CHECKs and grants under "The table". Row security as in `0240`. `SELECT` to `twt_service`.
+  - [ ] 1.2 Its guard trigger, for `twt_app` as in `0240`: born open; the person entering, approving or withdrawing holds `trustee_panel` there; at the approval **both** still do; an approved or closed row never changes. Reuse `pariwar_disaster_holds_role(actor, pariwar, role)`; do not write a second one.
+  - [ ] 1.3 `pool_fixed_amount_schedule` gains a nullable `proposal_id`, with a composite foreign key and a partial unique index: one approval, one amount.
+  - [ ] 1.4 Its guard trigger, for `twt_app`: an insert needs an **approved** proposal of that Pariwar with the same amount, matching kind and `created_by_actor` = the person who entered it, and `effective_from` not before the approval nor before the date asked for. An update may only move `effective_until` earlier.
+  - [ ] 1.5 `REVOKE UPDATE` on the schedule from `twt_app`, then `GRANT UPDATE (effective_until)`.
+  - [ ] 1.6 ⚠ Do **not** put the 90 days into SQL: `FIXED_AMOUNT_NOTICE_DAYS` is the single source.
+  - [ ] 1.7 Schema files, policy file and both barrels. A branded id for the proposal (`ids/index.ts`, lower-case rule).
+- [ ] **Task 2: the domain (AC 1, 2, 5 to 13)** - new file `packages/domain/src/pool/fixed-amount-proposals.ts`
+  - [ ] 2.1 `enterFixedAmountProposal`: lock → one clock read → close a waiting one that is too old or overtaken → refuse if one still waits → version check (`lockAndAssertExpectedVersion`) → AC 9 → insert with `base_version` and `in_force_version`.
+  - [ ] 2.2 `approveFixedAmountProposal`: the order under "Approving". It calls the existing act of that kind with the computed start and `proposalId`. `createdByActor` is the person who **entered** it (1.4 checks this).
+  - [ ] 2.3 `withdrawFixedAmountProposal`; and reads for the waiting one, the last one that came to nothing, and the names per version.
+  - [ ] 2.4 Refuse by grant with `holdsPariwarRole(…, 'trustee_panel')`. ⚠ Import it from `rbac-grants/holds-pariwar-role.js`, not from `disaster-window/`: the `disaster-mode-invariant` gate forbids that.
+  - [ ] 2.5 The three existing acts take a `proposalId` and store it. Keep their checks. Do not add an approval branch inside them.
+  - [ ] 2.6 DL6 A: move the "close every row that starts later" step from `setFirstFixedAmount` into `closeOpenHead`, so all three share it.
+  - [ ] 2.7 The emergency record: `panel` = the two, in the order entered, approved; `attested_by_actor` = the person who entered it.
+  - [ ] 2.8 Delete `assertFixedAmountPanelAuthorized`, `resolveEligibleFixedAmountAttestors` and their tests. Correct the comments that say one person sets the amount, or that attestors are only named (`fixed-amount.ts`, `fixed-amount-panel.ts` if anything is left of it, both schema files, `server.ts`).
+- [ ] **Task 3: roles (AC 3)**
+  - [ ] 3.1 Remove both keys from `pariwar_admin` in `roles.ts`. Rewrite the notes there and on `trustee_panel` that say *"concurrent, not exclusive"*. Catalog 81 → 82 with its note; the key count does not move.
+  - [ ] 3.2 Update the two pinned tests in `roles.test.ts` (Story 10.13's holders) and the version in `permissions.test.ts`.
+- [ ] **Task 4: the API (AC 1 to 4, 13, 14, 16, 17)** in `apps/api/src/modules/pool-fixed-amount/`
+  - [ ] 4.1 The routes under "Routes". Remove the three old writes and `eligible-attestors`. Write each `preHandler` array out in full (a gate reads it as text).
+  - [ ] 4.2 Every write keeps the shape of `postSchedule`: usable key → `contextOf` → `endRequestTx` → `once` → `record` → `commitOrUnknown` → audit → hook. ⚠ `endRequestTx` was missed once in 7.20 and gave a 500 on a saved amount. The hook fires at the **approval** only.
+  - [ ] 4.3 Reading: `pool.fixed_amount_set` **or** `cycle.freeze`, with `holdsPermission` first so that a reader with one key leaves no denial line. Copy `declareOrRecord` in `disaster-window/routes.ts`.
+  - [ ] 4.4 Map every new refusal to X9, and the triggers' `23000` errors to the same ones (copy `fromTrigger` in `disaster-window/handlers.ts`). A race must never be a 500.
+  - [ ] 4.5 Audit types `admin_pool_fixed_amount.entered` and `.withdrawn` in `audit-sink.ts` and in the list of `audit-log-sink.test.ts`.
+  - [ ] 4.6 W1 in `claims.cycle-freeze.handlers.ts`.
+- [ ] **Task 5: contracts** in `packages/contracts/src/pools/fixed-amount.ts`, all `.strict()`
+  - [ ] 5.1 Three entry requests, one approval response, the waiting change and the last closed one in the view, and the two names on each schedule entry. Remove the attestor types and the panel limits nobody uses. None of this is in `emit-openapi.ts`; add none.
+  - [ ] 5.2 The server computes and sends: `can_act`, `can_approve`, the start if approved now, until when, and what it would cancel. ⛔ The page does not calculate the 90 or the 7 days.
+- [ ] **Task 6: the lines on every page (AC 15)**
+  - [ ] 6.1 The missing-amount read also returns `waiting`. ⚠ "Is a trustee there" is a `trustee_panel` grant **in that Pariwar**, not the key: a Super Admin holds the key. Bind the Pariwar set explicitly, limit it, and take the time from the database, as `getMissing` does.
+  - [ ] 6.2 `can_open` becomes `can_set`, by the same test: the link for a trustee, W10 for everyone else.
+  - [ ] 6.3 X10 in `MissingAmountBanner`, inside the element that is always mounted. Refresh it after entering, approving and withdrawing, with `void`.
+- [ ] **Task 7: the page (AC 10, 11, 14)** in `apps/admin/src/modules/pool-fixed-amount/`
+  - [ ] 7.1 Put the waiting change in its own file; `FixedAmountPage.tsx` is already 812 lines. While one waits, no form is shown.
+  - [ ] 7.2 The forms: amount, reason, and an **optional** date for a change (empty = as soon as allowed). The rules that kept an untouched emergency date up to date go away with the default date.
+  - [ ] 7.3 Reuse `attemptKey`, `sameAttemptBody`, `noteAttemptOutcome`, `useSeenVersion` and `saveErrorMessage`. Do not write a second version of any of them.
+  - [ ] 7.4 ⚠ Keep what 7.20's reviews paid for: messages live outside the part that disappears; a refusal survives the reload; focus does not fall to the page body, and is not pulled from someone who moved on; fields are closed while saving; a save that landed is never called refused.
+  - [ ] 7.5 If the waiting change is replaced while the second press is open, the question goes away. The id sent is always that of the amount on screen.
+  - [ ] 7.6 The step-up prompt serves both emergency acts, and sends again the act that was refused.
+- [ ] **Task 8: tests** (see "Building the tests"), then lint, typecheck, `turbo test`, the root gates (`disaster-mode`, `microcopy`, `domain-invariants`, `access-wrapper`) and one full `ci:local` at the end.
+- [ ] **Task 9: a browser pass**, three signed-in people (trustee, second trustee, Pariwar Admin): the line with W10 → the first trustee enters ₹310 → cannot approve it → the second sees X10 → approves with the second press → the line goes and a drive can be approved; then a normal change withdrawn; then an emergency with both codes; the Pariwar Admin sees X1 throughout.
+- [ ] **Task 10: records and documents**
+  - [ ] 10.1 `docs/runbooks/multi-pariwar-provisioning.md` §2.4a is wrong once this lands: it says the default role, `pariwar_admin`, may set the amount. New steps: **two** accounts with `ADMIN_ROLE=trustee_panel` in the new Pariwar; one enters, the other approves. Its two-trustee re-sign is already owed; say so once.
+  - [ ] 10.2 `docs/runbooks/observability-log-sink.md`, the "outcome of the COMMIT is unknown" line: look at the proposal too.
+  - [ ] 10.3 PRD FR-15 and `architecture.md`, the "Hostile trustee" row: a dated line, two trustees for every amount.
+  - [ ] 10.4 `deferred-work.md`: close the three entries that name row `7-21` (10.13's "an attestor is not an approver", 10.13's "may list themselves", 7.20's two changes ahead). `epics.md` 7.21, the sprint row, the ledger.
+
+## Dev Notes
+
+### The table
+
+`pool_fixed_amount_proposals`, one row per change entered. The first group is never updated: the app role has no grant to.
+
+| Columns | Rule |
+|---|---|
+| `proposal_id`, `pariwar_id`, `kind` (`first`, `standard`, `emergency`), `fixed_amount`, `requested_from` (null = as soon as allowed), `reason`, `base_version`, `in_force_version`, `entered_by_actor_id`, `entered_by_display`, `entered_at` | 1 to 1 crore; reason trimmed, 1 to 1,000; `first` exactly when `in_force_version` is null, and then no `requested_from` |
+| `approved_by_actor_id`, `approved_by_display`, `approved_at` | All or none; a different person; from `entered_at` until less than 168 hours after it |
+| `closed_at`, `close_reason` (`withdrawn`, `expired`, `overtaken`), `closed_by_actor_id`, `closed_by_display` | A person is named only for `withdrawn`; never both approved and closed |
+
+Partial unique index on `pariwar_id` where neither approved nor closed: one waiting change.
+
+**Why `in_force_version` as well as `base_version`.** `base_version` is the newest version (`-668`). A change planned in September that starts in December, while a new one waits, writes no version: only the version **in force** shows that the old amount the first trustee saw is gone.
+
+**Why the kinds are not a new `change_type`.** `standard` and `emergency` stay as they are; a first amount is stored as `standard`, as in 7.20. The kind is on the proposal.
+
+### Approving
+
+1. The Pariwar's lock (`hashtext(pariwarId)`, the one the three acts use). 2. **One** `clock_timestamp()`. 3. The row, `FOR UPDATE`. 4. Refuse, in this order: not found (404) · not a trustee · settled · same person · too late · the first trustee has left · overtaken.
+5. Mark it approved. 6. Start = the later of `requested_from` and (that instant, plus 90 days for a normal change). 7. The existing act, with `proposalId`. 8. The caller records its answer and commits.
+
+- The approval comes **before** the amount: the trigger looks for it.
+- Use the same JavaScript `Date` for `approved_at` and the start. PostgreSQL keeps microseconds and `Date` milliseconds; two separate reads can put the start before the approval, and the trigger refuses it.
+- `setFirstFixedAmount` reads its own clock later. That is fine: later is allowed.
+- A drive approved in the same instant as an emergency amount can open at the new amount, as today. Nothing here makes that window wider; the end of backdating closes the larger one.
+
+### Routes
+
+All under `/api/v1/p/:pariwarId/admin/pool-fixed-amount`.
+
+| Route | Chain after session and scope |
+|---|---|
+| `GET /` | either key (4.3) |
+| `POST /proposals/first`, `POST /proposals/standard` | `pool.fixed_amount_set` |
+| `POST /proposals/emergency` | `pool.fixed_amount_emergency`, step-up |
+| `POST /proposals/:proposalId/approve` | `pool.fixed_amount_set`; refuses an emergency |
+| `POST /proposals/:proposalId/approve-emergency` | `pool.fixed_amount_emergency`, step-up; refuses the other two |
+| `POST /proposals/:proposalId/withdraw` | `pool.fixed_amount_set` |
+
+Two approval routes, because a route's chain is fixed before the row is read. The step-up context stays `pool_fixed_amount_emergency`. The keys only admit; the grant decides (Task 2.4). The Idempotency-Key namespace includes the route and, for the last three, the proposal's id.
+
+### Current state of each file, and what must survive
+
+| File | Today | Keep |
+|---|---|---|
+| `pool/fixed-amount.ts` | Three acts, one shared `insertNewHead` | The lock key; closing before inserting; the version check; 7.20's "nothing in force" condition |
+| `pool-fixed-amount/handlers.ts` | Answer recorded in the write's own transaction (11b.18) | The order in 4.2; a replay repeats no event and no hook call |
+| `rbac/roles.ts` | Both roles hold both keys | `trustee_panel` keeps both (`-123` cl.1, the half that stands); no grant to `state_trustee` or `district_admin` |
+| `FixedAmountPage.tsx` | First amount, or two change forms | A failed reload keeps what is on screen; the page is keyed by Pariwar |
+| `MissingAmountBanner.tsx` | Always mounted; readers who can act come first | Both |
+| `claim/drive-amount-set.ts` | Refuses a drive with no amount in force | Untouched: a waiting amount is not in force |
+
+### What was tried
+
+A draft of Task 1 was applied after `0263` on a throwaway PostgreSQL 18.3, and 18 statements were run as `twt_app`. All 18 behaved as AC 2 to 4, 6 and 8 say, each for its own reason: among them a Pariwar Admin and a Super Admin entering, a Super Admin
+and the same person approving, an approval at 168 hours, an amount with no approval, with another amount, dated one second back, or used twice, `fixed_amount` changed on a stored row, and an end date removed.
+The draft is **not** in the repository; write the migration from this story, and probe it again on 16.16.
+
+**The guard breaks tests that have nothing to do with it.** The 35 domain spec files that touch the schedule were run with and without it (518 tests). It breaks **105 tests in 25 files**, because they seed an amount after switching to `twt_app`:
+
+- **67 tests in 19 files** (`claim/`, `disaster-window/`) go through **one** helper, `seedContributionAmount` in `tests/integration/_helpers.ts`. Fix it there: `SET LOCAL ROLE NONE`, insert, then return to the role it found. (Tried: it works inside the same transaction.)
+- **38 tests in 6 files** write or call the acts themselves: `pool-first-amount` (10), `pool-fixed-amount` (9), `pool-fixed-amount-concurrency` (12), `drive-amount-set` (4), `drive-target-obligation-isolation` (2), `contribution-binding` (1). Give them a helper that enters and approves with two seeded trustees, or run the act as the owner where the subject is the schedule itself.
+
+⛔ Never weaken the guard, or widen it past `twt_app`, to get these green. The API and jobs suites were **not** run; their fixtures insert on the login connection, which the guard does not bind.
+
+### Building the tests
+
+| AC | Must be proven |
+|---|---|
+| 1 | For each kind: no schedule row, no hook call, `upcoming` and the member's card unchanged; a drive approved while it waits opens at the old amount |
+| 2, 3 | Over HTTP **and** by direct SQL as `twt_app`: Pariwar Admin, Super Admin, a trustee of another Pariwar, the same person. A trustee whose grant was removed after entering. Control: a second trustee passes |
+| 4 | The four old paths answer 404. Each refusal of 1.4 and 1.5 by direct SQL, asserting the trigger's own message, with a control that passes |
+| 5 | Approved 3 days after entering, with a date asked for 91 days ahead: it starts 90 days after the approval. An emergency asked for yesterday starts at the approval. With the app clock an hour behind, nothing changes |
+| 6 | One millisecond before 168 hours, and at 168 hours. A new change can then be entered |
+| 7 | ⭐ Two amounts, the second planned; a change entered; the planned one starts (move its dates as the owner); the approval is refused as overtaken with `base_version` unchanged |
+| 12 | Two planned ahead, then each kind that is possible: neither comes back on its old date |
+| 13 | Two real connections: approve and approve, approve and withdraw, enter and enter. The three legs of `lost-commit-answer.spec.ts` become entering, approving and withdrawing |
+| 14, 15 | A holder of `cycle.freeze` alone (7.20 noted that no test could show this until now) sees the page and the missing-amount line, never X10. A Super Admin sees no X10. The person who entered it sees none |
+| 15 | `has_table_privilege('twt_service', 'pool_fixed_amount_proposals', 'SELECT')`: a development login hides a missing grant |
+| 16 | An emergency on the plain approval route: refused, still waiting |
+| 17 | The **stored** audit row's `action` for entering, approving each kind, and withdrawing |
+
+- A test that expects a refusal must assert **which** one. Several refusals share a status code, and a wrong seed looks the same. (It happened while probing the draft: the users had not been inserted, and most refusals were for the wrong reason.)
+- Call a test "proven" only if you broke the code it guards and saw it fail.
+- `cycle-freeze.spec.ts` sets a first amount as a Pariwar Admin and pins the old W1. It needs two trustees and the new words.
+- Any run without `env -u DATABASE_URL` writes to the database on :5432. Check the machine's load first; 6.39d's session may be testing.
+
+### Before the first real Pariwar
+
+Both trustees need an account with `trustee_panel` **in that Pariwar**; a grant in another one does not count. `-597` item 5 names DR and KB for now. Until both exist, no amount can be set there and no drive approved. The runbook step (10.1) is what carries this.
+
+### Not in this story
+
+- Polls (row `7-22`), which leaves the decision to these two trustees.
+- An email to the second trustee (DL3 B). Delivery of the code in production (R4).
+- Computing the Deed's quorum. Changing any amount already stored.
+- Guarding what is written in the emergency record by the database: the proposal row, which is guarded, is the proof.
+- Translating the older English text of the page into the copy file.
+
+### References
+
+- `epics.md` Story 7.21 · `.decision-log.md` `2026-12-27-673`, `2026-08-16-123` to `-125`, `2026-12-16-597` item 5, `-598` DL2, `2026-12-26-668`, `-670`, `2026-12-28-696`, `-697`, `-704`, `2026-12-29-707`
+- `trustee-panel-routing-note-2026-12-26-second-approval-for-the-contribution-amount.md` · `deferred-work.md` (Story 10.13; code review of 7.20)
+- The pattern to copy: `0240_disaster-decisions-and-two-account-end.sql`, `disaster-window/decisions.ts`, `apps/api/src/modules/disaster-window/`
+- Code: `packages/domain/src/pool/fixed-amount.ts`, `fixed-amount-panel.ts`, `rbac/roles.ts`, `rbac-grants/holds-pariwar-role.ts`, `apps/api/src/modules/pool-fixed-amount/`, `apps/api/src/lib/optional-idempotency.ts`, `apps/admin/src/modules/pool-fixed-amount/`
+- `_bmad/custom/load-bearing-invariant-checklist.md` families 2, 3, 5, 8, 9, 13
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+- Story context created 2026-12-29 (`bmad-create-story 7.21`). No code.
+
+### File List
+
+## Change Log
+
+| Date | Version | What |
+|---|---|---|
+| 2026-12-29 | 1.0 | Created. DL1 to DL7 proposed, not answered. Not validated. |
+| 2026-12-29 | 1.1 | DL1 to DL7 answered, all A (`2026-12-29-707`). Not validated. |

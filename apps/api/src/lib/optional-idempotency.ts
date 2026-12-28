@@ -38,6 +38,8 @@ const CLAIM_TTL_SECONDS = 300;
 /** How long a recorded answer is replayed for the same key. An operator's or a proxy's retry lands well inside this. */
 const REPLAY_TTL_SECONDS = 24 * 60 * 60;
 const MAX_KEY_LENGTH = 255;
+/** After a broken connection Postgres may still hold the key's row for a while. ⛔ Never make the person wait for that. */
+const FREE_LOCK_TIMEOUT_MS = 2_000;
 
 export interface OptionalIdempotencyOptions {
   /** Route + Pariwar, so two tenants (or two routes) can never meet on one client key. */
@@ -91,7 +93,7 @@ async function claimOrReplay<T extends object>(
 }
 
 const freeKey = (request: FastifyRequest, store: idempotency.KeyedStore, key: string): Promise<void> =>
-  store.release(key).catch((err: unknown) => {
+  store.release(key, { lockTimeoutMs: FREE_LOCK_TIMEOUT_MS }).catch((err: unknown) => {
     request.log.error({ err }, 'optional-idempotency: the key could not be freed; it stays busy until it expires');
   });
 

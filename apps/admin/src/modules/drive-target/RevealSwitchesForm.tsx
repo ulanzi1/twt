@@ -16,7 +16,7 @@
 // this covers it.
 
 import type { ReactElement } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { resolveEn as t } from './i18n-en.js';
@@ -28,10 +28,13 @@ export interface RevealSwitchesFormProps {
   }) => void;
   pending: boolean;
   submitError?: string;
-  /** The reveal posture currently recorded. An unconfigured Pariwar is `false` / `false`. */
+  /** The newest decision the page knows of. An unconfigured Pariwar is `false` / `false`. */
   current: { revealToMembers: boolean; revealToPublic: boolean };
-  /** The recorded decision is one this person sent and has had no answer for. The PAGE decides it: it knows what was sent and refused. */
-  recordedIsOwn: boolean;
+  /** When that decision was recorded, and by whom. */
+  recordedAt: string | null;
+  changedBy: string | null;
+  /** A save sent from here may have landed. The switches may then have moved and moved back without this page seeing it. */
+  unknownOpen: boolean;
   resetToken: number;
   /** ⭐ Fired the instant an edit begins — the parent drops a stale "Saved" line (code review Pass 3). */
   onEdit?: () => void;
@@ -46,7 +49,9 @@ export function RevealSwitchesForm({
   pending,
   submitError,
   current,
-  recordedIsOwn,
+  recordedAt,
+  changedBy,
+  unknownOpen,
   resetToken,
   onEdit,
 }: RevealSwitchesFormProps): ReactElement {
@@ -59,8 +64,8 @@ export function RevealSwitchesForm({
     watch,
     formState: { errors, isDirty },
   } = useForm<FormValues>({ defaultValues: { rationale: '' }, mode: 'onChange' });
-  // The recorded switches moved under an edit. ⚠ Whether to SAY so, and that it was somebody else, is decided when drawing.
-  const [movedUnderEdit, setMovedUnderEdit] = useState(false);
+  // The decision this form was last opened on, or last agreed with. An edit is measured against it, and so is a change by anybody.
+  const [startedFrom, setStartedFrom] = useState({ ...current, recordedAt });
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
   // ⭐ Re-seeds from the RECORDED posture on a save and whenever it changes — the form opens on the
@@ -70,44 +75,41 @@ export function RevealSwitchesForm({
   // reset BOTH toggles AND the rationale on every change of the recorded posture, so a background
   // refetch wiped a disclosure decision the operator was in the middle of making.
   const differs = revealToMembers !== current.revealToMembers || revealToPublic !== current.revealToPublic;
-  const touched = isDirty || differs;
-  useEffect(() => {
+  const open = (): void => {
     setRevealToMembers(current.revealToMembers);
     setRevealToPublic(current.revealToPublic);
-    setMovedUnderEdit(false);
-    setSubmitAttempted(false);
+    setStartedFrom({ ...current, recordedAt });
     reset({ rationale: '' });
+  };
+  useEffect(() => {
+    open();
+    setSubmitAttempted(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- an explicit parent bump after a save
   }, [resetToken]);
 
-  // ⚠ Whether somebody was editing is asked against the switches recorded BEFORE this change. Against the new ones an untouched form
-  // always differs: it kept the old switches and said "while you were editing" to a person who was not (found by Story 11b.18).
-  const recordedRef = useRef(current);
+  // A form nobody is editing follows the record. ⚠ "Editing" is asked against what the form was opened on, ⛔ not against the new record: an
+  // untouched form always differs from that one.
   useEffect(() => {
-    const before = recordedRef.current;
-    recordedRef.current = current;
-    const wasEditing =
-      isDirty || revealToMembers !== before.revealToMembers || revealToPublic !== before.revealToPublic;
-    if (wasEditing) {
-      setMovedUnderEdit(true);
-      return;
-    }
-    setRevealToMembers(current.revealToMembers);
-    setRevealToPublic(current.revealToPublic);
-    reset({ rationale: '' });
+    const editing =
+      isDirty || revealToMembers !== startedFrom.revealToMembers || revealToPublic !== startedFrom.revealToPublic;
+    if (!editing) open();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the edit is read, not depended on
-  }, [current.revealToMembers, current.revealToPublic]);
+  }, [current.revealToMembers, current.revealToPublic, recordedAt]);
 
-  // ⚠ `onEdit` (it takes the "Saved" line of the PREVIOUS change away) is called by the fields themselves, ⛔ not from `touched`: that is
-  // also true for one drawing when somebody else's switches arrive in a form nobody is editing (code review 2026-12-28).
+  // Nothing typed and the same switches as the record: the next edit starts from here.
   useEffect(() => {
-    if (!touched) setMovedUnderEdit(false); // the edit is gone: the next one starts from what is recorded now
-  }, [touched]);
+    if (!isDirty && !differs) setStartedFrom({ ...current, recordedAt });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `current` is a new object at every drawing
+  }, [isDirty, differs, recordedAt]);
 
-  // ⭐ Said ONLY while the recorded switches differ from the chosen ones: when they are the same there is nothing to reload for. And ⛔
-  // never of the person's own change: a save whose answer was lost may have landed and been read back (`2026-12-28-703` item 2).
-  // ⚠ "Own" is ⛔ not "the switches I last sent": a REFUSED save changed nothing, and a colleague may choose the same (review 2026-12-28).
-  const changedUnderEdit = movedUnderEdit && differs && !recordedIsOwn;
+  // ⭐ Said ONLY while the saved switches differ from the chosen ones. ⛔ It does not say WHOSE change it is beyond the name on the record
+  // (`2026-12-28-705`). ⚠ While a save of this person's has an unknown outcome, a newer record counts even with the old switches: their save
+  // may have landed and somebody may have put the switches back, and saving again would replace that decision unseen.
+  const changedUnderEdit =
+    differs &&
+    (current.revealToMembers !== startedFrom.revealToMembers ||
+      current.revealToPublic !== startedFrom.revealToPublic ||
+      (unknownOpen && recordedAt !== startedFrom.recordedAt));
 
   // ⛔ `member ≥ public` — the ONE forbidden combination. ⚠ ONE-WAY: members-without-public is never
   // refused.
@@ -165,7 +167,9 @@ export function RevealSwitchesForm({
         <input
           type="checkbox"
           checked={revealToMembers}
+          aria-disabled={pending}
           onChange={(e) => {
+            if (pending) return;
             setRevealToMembers(e.target.checked);
             onEdit?.();
           }}
@@ -183,7 +187,9 @@ export function RevealSwitchesForm({
         <input
           type="checkbox"
           checked={revealToPublic}
+          aria-disabled={pending}
           onChange={(e) => {
+            if (pending) return;
             setRevealToPublic(e.target.checked);
             onEdit?.();
           }}
@@ -217,7 +223,7 @@ export function RevealSwitchesForm({
         data-testid="drive-target-edit-status"
       >
         {changedUnderEdit && (
-          <p data-testid="drive-target-reveal-changed-under-edit">{t('driveTarget.reveal.changedUnderEdit')}</p>
+          <p data-testid="drive-target-reveal-changed-under-edit">{t('driveTarget.reveal.changedUnderEdit').replace('{name}', changedBy ?? '—')}</p>
         )}
       </div>
 
@@ -229,6 +235,9 @@ export function RevealSwitchesForm({
           id="dt-reveal-rationale"
           className="rounded border px-2 py-1"
           rows={3}
+          // ⚠ Closed while a save is on its way (so are the switches): a success clears the form, and what was typed meanwhile was lost.
+          // `readOnly` / `aria-disabled`, ⛔ not `disabled`: focus stays where it is.
+          readOnly={pending}
           {...register('rationale', {
             required: t('driveTarget.form.rationaleRequired'),
             maxLength: { value: 2000, message: t('driveTarget.form.rationaleTooLong') },
@@ -275,11 +284,9 @@ export function RevealSwitchesForm({
       >
         {pending ? t('driveTarget.reveal.submitPending') : t('driveTarget.reveal.submit')}
       </button>
-      {blockedReason && (
-        <p id="dt-reveal-submit-blocked" role="status" className="text-xs opacity-70">
-          {blockedReason}
-        </p>
-      )}
+      <div role="status" className={blockedReason ? 'text-xs opacity-70' : 'sr-only'}>
+        {blockedReason && <p id="dt-reveal-submit-blocked">{blockedReason}</p>}
+      </div>
 
       {submitError && (
         <p role="alert" className="text-sm text-status-fail-fg" data-testid="drive-target-reveal-error">

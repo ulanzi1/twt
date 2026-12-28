@@ -75,8 +75,10 @@ export interface KeyedStore {
    * use this when the claimed work fails outright — there is no point making a caller wait
    * the full TTL to retry a claim that is known to have failed (Story 7.3's cycle-spawn-parent
    * precedent).
+   * `options.lockTimeoutMs` (Story 11b.18 review) — give up, with an error, when another session holds the row for longer. For a caller that
+   * locked the row itself ({@link holdClaimInTx}): when its connection broke, Postgres can keep that lock until it notices.
    */
-  release(key: string): Promise<void>;
+  release(key: string, options?: { readonly lockTimeoutMs?: number }): Promise<void>;
   /**
    * Read a key's row as it stands — status, when it was claimed (or last reclaimed), its expiry and any result — WHETHER OR
    * NOT it has expired, or `null` if there is no row. Read-only. For a caller that must tell an IN-FLIGHT claim from an
@@ -260,14 +262,26 @@ export function createKeyedStore(pool: pg.Pool, options: KeyedStoreOptions = {})
     }
   }
 
-  async function release(key: string): Promise<void> {
+  async function release(key: string, options: { readonly lockTimeoutMs?: number } = {}): Promise<void> {
     assertKey(key);
+    const { lockTimeoutMs } = options;
+    if (lockTimeoutMs !== undefined && (!Number.isInteger(lockTimeoutMs) || lockTimeoutMs <= 0)) {
+      throw new RangeError('[idempotency] lockTimeoutMs must be a positive whole number');
+    }
     const client = await pool.connect();
     let releaseErr: unknown;
     try {
       // Only a still-pending row is ours to drop — a completed row's result must survive for
       // getResult (AC-4), and a row some other claimant reclaimed since is not ours to touch.
-      await client.query(`DELETE FROM idempotency_keys WHERE key = $1 AND status = 'pending'`, [key]);
+      const drop = `DELETE FROM idempotency_keys WHERE key = $1 AND status = 'pending'`;
+      if (lockTimeoutMs === undefined) {
+        await client.query(drop, [key]);
+      } else {
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL lock_timeout = '${String(lockTimeoutMs)}ms'`); // a checked whole number, ⛔ never a caller's text
+        await client.query(drop, [key]);
+        await client.query('COMMIT');
+      }
     } catch (e) {
       releaseErr = e;
       throw e;

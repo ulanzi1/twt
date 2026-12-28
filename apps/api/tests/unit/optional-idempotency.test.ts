@@ -211,6 +211,21 @@ describe('commitScopeTx', () => {
     expect(undone.result).toBe(undone.lost); // the original error
   });
 
+  it('⭐ a database that never answers costs a few seconds, ⛔ not a connect timeout for every try', async () => {
+    const client = {
+      query: vi.fn(async (sql: string) => {
+        if (sql === 'COMMIT') throw new Error('lost');
+        return { rows: [{ xid: '731' }] };
+      }),
+      release: vi.fn(),
+    };
+    const started = Date.now(); // the fake clock
+    const result = commitScopeTx({ query: () => new Promise(() => undefined) } as never, { client, tx: {}, pariwarId: 'p1', scopeSet: true } as unknown as ScopeTx);
+    await vi.runAllTimersAsync();
+    expect(await result).toBe('unknown');
+    expect(Date.now() - started).toBeLessThanOrEqual(5_000);
+  });
+
   it('⭐⭐ still "in progress" after five tries, or no longer known: unknown, ⛔ never "undone"', async () => {
     expect(await outcome(Array(9).fill('in progress'))).toMatchObject({ result: 'unknown', asked: 5 });
     expect(await outcome(Array(9).fill(null))).toMatchObject({ result: 'unknown', asked: 5 });

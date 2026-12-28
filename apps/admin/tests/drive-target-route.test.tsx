@@ -137,8 +137,10 @@ it('⭐ a save still in flight for the Pariwar left behind is not written into t
   await user.click(byId('submit'));
   await waitFor(() => expect(h.setDriveTargetVisibility).toHaveBeenCalledTimes(1));
 
+  const pageOfA = screen.getByTestId('drive-target-page-status');
   await user.click(screen.getByText('move'));
   await waitFor(() => expect(byId('rationale-shown').textContent).toBe('of B'));
+  expect(pageOfA.isConnected).toBe(false); // the `key`: ⛔ not the same page with other data
   expect(byId('rationale')).toHaveValue(''); // a new page: nothing typed for A is carried over
   await act(async () => {
     answerA(row('for Pariwar A', true));

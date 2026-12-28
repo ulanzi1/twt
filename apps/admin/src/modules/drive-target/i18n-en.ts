@@ -5,7 +5,8 @@
 // `apps/admin` module carries one and EVERY one is English-only; admin copy is staff-facing and
 // carries ⛔ no en/hi parity obligation.
 //
-// THE WORDS ARE BIGDEV'S: `2026-12-28-702` DL2, `2026-12-28-703` item 1 (a lost answer), `2026-12-28-704` item 1.
+// THE WORDS ARE BIGDEV'S: `2026-12-28-702` DL2, `2026-12-28-703` item 1 (a lost answer), `2026-12-28-704` item 1,
+// `2026-12-28-705` item 1 (the saved switches changed).
 // What they must keep saying, because it is true:
 //   · ⛔ Nobody types a target in. The system calculates it (`2026-09-07-204` cl.2). ⛔ Never write that somebody "sets" it.
 //   · The switches are LIVE. The app's drive list and drive page follow the members' switch; the website's drive list follows the public
@@ -68,7 +69,7 @@ const EN: Record<string, string> = {
   'driveTarget.reveal.stale':
     'These switches could not be refreshed just now, so they may be out of date. Reload before changing them.',
   'driveTarget.reveal.changedUnderEdit':
-    'Someone else changed the reveal switches while you were editing. What you have chosen has been kept — reload to see theirs before saving.',
+    'The saved switches have changed since you started. Last changed by {name}. What you have chosen has been kept.',
 
   // ── Outcome copy ────────────────────────────────────────────────────────────
   'driveTarget.result.revealSaved': 'Saved. This is now the reveal decision of record.',

@@ -160,6 +160,15 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
   }
 
   /**
+   * End the request's OWN transaction: these two writes open another one, and nothing uses this one after `contextOf` has read the
+   * Pariwar from it. ⚠ Left open, `onSend` would COMMIT it after the save. When every connection broke together that COMMIT failed, and a
+   * person whose change was saved got a 500 (Story 11b.18 review, 2026-12-28).
+   */
+  const endRequestTx = async (request: FastifyRequest): Promise<void> => {
+    if (request.scopeTx) await closeScopeTx(request.scopeTx, false);
+  };
+
+  /**
    * COMMIT the change. ⚠ When the answer to the COMMIT is lost the change may stand, so Postgres is asked (`2026-12-28-704` item 2): it
    * used to end as an error with ⛔ no audit event and ⛔ no notification, although the amount had changed. Undone ⇒ the original error.
    * Nobody can tell ⇒ a 503, no event (it would have to claim one or the other) and an error in the log.
@@ -317,6 +326,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
       // (AC 6). The route's hooks and the body's validation have already run.
       assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE);
       const ctx = await contextOf(request);
+      await endRequestTx(request);
       const body = request.body as PoolFixedAmountScheduleRequest;
       const effectiveFrom = new Date(body.effective_from);
       const response = await once(request, ctx, 'schedule', async (record, scopeTx): Promise<PoolFixedAmountScheduleResponse> => {
@@ -360,6 +370,7 @@ export function createPoolFixedAmountHandlers(deps: AppDeps) {
     async postEmergency(request: FastifyRequest, reply: FastifyReply): Promise<PoolFixedAmountEmergencyResponse> {
       assertUsableIdempotencyKey(request, IDEMPOTENCY_KEY_INVALID_CODE); // before `contextOf`, as in `postSchedule`
       const ctx = await contextOf(request);
+      await endRequestTx(request);
       const body = request.body as PoolFixedAmountEmergencyRequest;
       const effectiveFrom = new Date(body.effective_from);
 

@@ -809,9 +809,9 @@ export function useDriveTargetVisibility(pariwarId: string) {
  * lost answer a reload could show the person their own change as if somebody else had made it.
  * `networkMode: 'always'` — by default a save made offline is held, silently, until the connection returns; the person must be told.
  * `again` — this key was sent before. The answer may then be the FIRST save's, recorded earlier, and somebody may have decided
- * differently since: it is ⛔ not put on the page as the current record. The save then stays pending until the current record has been
- * read, or could not be, so that the form opens on what is recorded and ⛔ not on the old switches (code review 2026-12-28).
- * `answeredAt` — when the save was answered: a record read after it is newer than the save.
+ * differently since: it is ⛔ not put in the cache as the current record. The page does not wait for the read that follows: the save is
+ * confirmed, and that read can be slow, fail, or be held while offline (`2026-12-28-705`).
+ * `readBefore` — which read of the record the page held when the answer came (`dataUpdatedAt`). A different one was read AFTER the save.
  */
 export function useSetDriveTargetVisibility(pariwarId: string) {
   const qc = useQueryClient();
@@ -819,12 +819,11 @@ export function useSetDriveTargetVisibility(pariwarId: string) {
     networkMode: 'always',
     mutationFn: async (vars: { body: Parameters<typeof api.setDriveTargetVisibility>[1]; idempotencyKey: string; again: boolean }) => ({
       row: await api.setDriveTargetVisibility(pariwarId, vars.body, vars.idempotencyKey),
-      answeredAt: Date.now(),
+      readBefore: qc.getQueryState(driveTargetVisibilityKey(pariwarId))?.dataUpdatedAt ?? 0,
     }),
-    onSuccess: async ({ row }, { again }) => {
+    onSuccess: ({ row }, { again }) => {
       if (!again) qc.setQueryData(driveTargetVisibilityKey(pariwarId), row);
-      const read = qc.invalidateQueries({ queryKey: driveTargetVisibilityKey(pariwarId) });
-      if (again) await read; // ⚠ it resolves also when the read fails or the browser is offline
+      void qc.invalidateQueries({ queryKey: driveTargetVisibilityKey(pariwarId) }); // it also cancels an older read still under way
     },
   });
 }

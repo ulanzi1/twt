@@ -13,8 +13,12 @@
 //
 // ── A SAVE THAT FAILS IS DESCRIBED TRUTHFULLY (`2026-12-28-703`) ───────────────────────────────────────
 // After a lost answer the page says it does not know; it keeps the choices and the reason, loads nothing by itself, and pressing Save
-// again unchanged sends the SAME key. A save stays UNSETTLED until an answer settles it, whatever later tries are told; and "Saved. This
-// is now the reveal decision of record" is shown only while the record that was READ is the saved one (code review 2026-12-28).
+// again unchanged sends the SAME key. An unknown outcome stays open until a save is confirmed, whatever later tries are told; and "Saved.
+// This is now the reveal decision of record" is shown only while the record that was READ is the saved one (code review 2026-12-28).
+//
+// ── ⛔ THE PAGE DOES NOT GUESS WHO MADE A CHANGE (`2026-12-28-705`) ─────────────────────────────────────
+// It says that the saved switches changed and names whoever the record names. Three rounds of "was it this person or somebody else?" each
+// got another case wrong.
 //
 // `pariwarId` is a prop (from the route) so the page is testable without a router (the
 // nominee-bank-masking / directory-publication / feature-flags precedent).
@@ -32,22 +36,13 @@ import {
   useSetDriveTargetVisibility,
 } from '../../api/hooks.js';
 import { resolveEn as t } from './i18n-en.js';
-import { RevealSwitchesForm, type RevealSwitchesFormProps } from './RevealSwitchesForm.js';
+import { RevealSwitchesForm } from './RevealSwitchesForm.js';
 
 const IDEMPOTENCY_IN_PROGRESS = 'pariwar.drive_target_idempotency_in_progress';
 
 export interface DriveTargetPageProps {
   pariwarId: string;
 }
-
-/** One save sent from this page and not settled yet: no answer said "saved", and none said "refused". */
-interface UnsettledSave {
-  readonly sig: string;
-  readonly body: SaveBody;
-  /** Its answer was lost, or did not say. It may have been saved. */
-  readonly mayBeSaved: boolean;
-}
-type SaveBody = Parameters<RevealSwitchesFormProps['onSubmit']>[0];
 
 /**
  * True when this answer leaves it open whether the change was saved: no answer, a server or gateway fault, or "still being processed".
@@ -58,13 +53,16 @@ function mayHaveBeenSaved(error: unknown): boolean {
   return error.status >= 500 || error.code === IDEMPOTENCY_IN_PROGRESS;
 }
 
-type Switches = SaveBody['visibility'];
-const sameSwitches = (a: Switches, b: Switches): boolean =>
-  a.revealToMembers === b.revealToMembers && a.revealToPublic === b.revealToPublic;
+/** The two are the same recorded decision. */
+const isSameRecord = (a: DriveTargetVisibilityResponse, b: DriveTargetVisibilityResponse): boolean =>
+  a.updatedAt === b.updatedAt &&
+  a.rationale === b.rationale &&
+  a.visibility.revealToMembers === b.visibility.revealToMembers &&
+  a.visibility.revealToPublic === b.visibility.revealToPublic;
 
-/** The recorded decision is the one `save` made: the same switches AND the same reason. Switches alone do not say who chose them. */
-const isRecordOf = (record: DriveTargetVisibilityResponse, save: SaveBody): boolean =>
-  record.configured && record.rationale === save.rationale && sameSwitches(record.visibility, save.visibility);
+/** `a` was recorded after `b`. */
+const isNewer = (a: DriveTargetVisibilityResponse, b: DriveTargetVisibilityResponse): boolean =>
+  a.updatedAt !== null && b.updatedAt !== null && Date.parse(a.updatedAt) > Date.parse(b.updatedAt);
 
 /**
  * The words for a SAVE that failed. ⛔ Not for a failed load: that has its own (`reveal.loadError`).
@@ -143,10 +141,11 @@ function formatTimestamp(iso: string): string {
 export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactElement {
   const visibility = useDriveTargetVisibility(pariwarId);
   const changeVisibility = useSetDriveTargetVisibility(pariwarId);
-  // The last save that was confirmed, and when. ⚠ The answer may be the FIRST save's, replayed: see `savedLine`.
-  const [saved, setSaved] = useState<{ answer: DriveTargetVisibilityResponse; at: number } | null>(null);
-  const [unsettled, setUnsettled] = useState<readonly UnsettledSave[]>([]);
-  // Whether, when the last save was sent, an earlier one was still open. ⚠ Asked THEN: a failure must not count itself as "earlier".
+  // The last save that was confirmed. ⚠ The answer may be the FIRST save's, replayed. `shown`: its line has not been edited away.
+  const [saved, setSaved] = useState<{ answer: DriveTargetVisibilityResponse; readBefore: number; shown: boolean } | null>(null);
+  // A save sent from here may have landed, and no later answer has confirmed one.
+  const [unknownOpen, setUnknownOpen] = useState(false);
+  // …and that was already so when the last save was sent. ⚠ Asked THEN: a failure must not count itself as "earlier".
   const [earlierOpen, setEarlierOpen] = useState(false);
   const [revealResetToken, setRevealResetToken] = useState(0);
   // ⭐ ONE `Idempotency-Key` PER ATTEMPT AND BODY (`attemptKey`): pressing Save again unchanged sends the same key, so a save whose
@@ -159,7 +158,7 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
   // but the mutation object does not). 2026-09-06 review.
   useEffect(() => {
     setSaved(null);
-    setUnsettled([]);
+    setUnknownOpen(false);
     setEarlierOpen(false);
     // ⚠ A tenant switch is a NEW decision — drop any key held for the previous Pariwar's.
     attemptRef.current = null;
@@ -190,27 +189,28 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
   const showReveal = visibility.data !== undefined && !revealForbidden && !revealNotYours;
   // ⭐ A FAILED REFETCH RETAINS `data`, so an error and a live form can co-exist. The operator must
   // be told the values are stale rather than shown a red alert above a Save button they can press.
-  const revealStale = revealLoadError && showReveal;
-
-  // The recorded decision is one this person sent and has had no answer for: their own change read back, ⛔ not somebody else's.
-  const recordedIsOwn = visibility.data !== undefined && unsettled.some((u) => isRecordOf(visibility.data, u.body));
+  // The same when a refresh is held because the browser is offline: that is ⛔ not an error, and nothing else would say it.
+  const revealStale = (revealLoadError || visibility.fetchStatus === 'paused') && showReveal;
 
   // ⭐ What may be said about a confirmed save is decided by the record that was READ, ⛔ not by the save's own answer: a replayed
-  // answer is the first save's, and a newer decision may stand. ⚠ A record read BEFORE the save says nothing about it either way.
-  const isOfRecord =
+  // answer is the first save's, and a newer decision may stand. ⚠ A record read BEFORE the save says nothing about it, unless it is newer.
+  const record = visibility.data;
+  const superseded =
     saved !== null &&
-    visibility.data !== undefined &&
-    visibility.data.updatedAt === saved.answer.updatedAt &&
-    visibility.data.rationale === saved.answer.rationale &&
-    sameSwitches(visibility.data.visibility, saved.answer.visibility);
+    record !== undefined &&
+    !isSameRecord(record, saved.answer) &&
+    (visibility.dataUpdatedAt !== saved.readBefore || isNewer(record, saved.answer));
   const savedLine =
-    saved === null || changeVisibility.isPending || changeVisibility.error
+    saved === null || !saved.shown || changeVisibility.isPending || changeVisibility.error
       ? undefined
-      : isOfRecord
-        ? t('driveTarget.result.revealSaved')
-        : visibility.dataUpdatedAt >= saved.at
-          ? t('driveTarget.result.savedThenReplaced')
+      : superseded
+        ? t('driveTarget.result.savedThenReplaced')
+        : record !== undefined && isSameRecord(record, saved.answer)
+          ? t('driveTarget.result.revealSaved')
           : t('driveTarget.result.savedNotRead');
+  // ⭐ What the FORM goes by: the newest decision this page KNOWS of. After a confirmed save that is the save itself until a later record
+  // has been read. ⛔ Never the older record: the form then went back to the old switches, and the next Save undid the decision.
+  const known = saved !== null && !superseded ? saved.answer : record;
 
   // ⭐ ONE LIVE REGION FOR THE STATE OF THE PAGE, ALWAYS IN THE DOCUMENT. A region that is added together with its words is often not
   // read out: "only a Super Admin can decide" arrived in no region at all. Only one of these holds at a time.
@@ -284,7 +284,7 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
         </section>
       )}
       {/* ⚠ `showReveal && visibility.data` was redundant — `showReveal` IS that check. */}
-      {showReveal && (
+      {showReveal && known && (
         <section aria-label={t('driveTarget.reveal.heading')} className="rounded border p-4">
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">
             {t('driveTarget.reveal.heading')}
@@ -312,48 +312,42 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
           )}
           <RevealSwitchesForm
             key={pariwarId}
-            current={visibility.data.visibility}
+            current={known.visibility}
+            recordedAt={known.updatedAt}
+            changedBy={known.changedByDisplay}
+            unknownOpen={unknownOpen}
             pending={changeVisibility.isPending}
-            recordedIsOwn={recordedIsOwn}
             submitError={errorMessage(changeVisibility.error, earlierOpen)}
             resetToken={revealResetToken}
-            onEdit={() => setSaved(null)}
+            onEdit={() => setSaved((s) => (s === null ? null : { ...s, shown: false }))}
             onSubmit={(body) => {
               const keyBefore = attemptRef.current?.key;
               const idempotencyKey = attemptKey(attemptRef, body);
-              const sig = JSON.stringify(body);
-              setEarlierOpen(unsettled.some((u) => u.mayBeSaved));
-              setUnsettled((all) => (all.some((u) => u.sig === sig) ? all : [...all, { sig, body, mayBeSaved: false }]));
+              setEarlierOpen(unknownOpen);
               changeVisibility.mutate(
                 { body, idempotencyKey, again: idempotencyKey === keyBefore },
                 {
-                  onSuccess: ({ row, answeredAt }) => {
-                    setSaved({ answer: row, at: answeredAt });
-                    setUnsettled([]);
+                  onSuccess: ({ row, readBefore }) => {
+                    setSaved({ answer: row, readBefore, shown: true });
+                    setUnknownOpen(false);
                     attemptRef.current = null;
                     setRevealResetToken((n) => n + 1);
                   },
-                  onError: (error) =>
-                    // ⚠ A refusal settles a save only when no EARLIER try of it is open: the first one may have landed.
-                    setUnsettled((all) =>
-                      mayHaveBeenSaved(error)
-                        ? all.map((u) => (u.sig === sig ? { ...u, mayBeSaved: true } : u))
-                        : all.filter((u) => u.sig !== sig || u.mayBeSaved),
-                    ),
+                  // ⚠ A refusal settles only the try it answers: an EARLIER one with an unknown outcome stays open.
+                  onError: (error) => {
+                    if (mayHaveBeenSaved(error)) setUnknownOpen(true);
+                  },
                 },
               );
             }}
           />
-          {/* A live region that is always here, so that its words are read out when they arrive. */}
-          <div role="status" className="text-sm" data-testid="drive-target-save-status">
-            {savedLine !== undefined && (
-              <p className="mt-3" data-testid="drive-target-reveal-saved">
-                {savedLine}
-              </p>
-            )}
-          </div>
         </section>
       )}
+      {/* A live region that is always here, so that its words are read out when they arrive. ⛔ Not inside the form's section: when the read
+          after a save answers 403, that section goes away and the save was made all the same. */}
+      <div role="status" className={savedLine === undefined ? 'sr-only' : 'text-sm'} data-testid="drive-target-save-status">
+        {savedLine !== undefined && <p data-testid="drive-target-reveal-saved">{savedLine}</p>}
+      </div>
     </div>
   );
 }

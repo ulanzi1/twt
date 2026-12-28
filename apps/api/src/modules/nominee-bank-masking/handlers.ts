@@ -29,6 +29,7 @@
 //         (`AdminDisplayNameMissingError`); the setting has changed since the page was loaded
 //         (`nominee_bank_masking.version_conflict`, `2026-09-05-201` cl.4); a change with the same key is
 //         still being saved (`nominee_bank_masking.idempotency_in_progress`).
+//   503 — `nominee_bank_masking.outcome_unknown`: the answer to the COMMIT was lost and Postgres could not be asked (`settled-commit.ts`).
 // ⛔ NONE of them is a 500. `UngovernedNomineeBankMaskingChangeError` `extends Error` (not
 // `ApiError`) and is NOT registered in `middleware/error-mapping/index.ts`, whose documented default
 // is "Anything else → 500". It is the domain's BACKSTOP; if a denied caller ever reaches it, the

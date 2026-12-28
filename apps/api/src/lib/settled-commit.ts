@@ -17,6 +17,8 @@ import type { ScopeTx } from '../types.js';
 /** How often, and how long apart, Postgres is asked. It says "in progress" until the broken session has ended. */
 const ATTEMPTS = 5;
 const WAIT_MS = 200;
+/** And the most it may take in all. In a bad outage ONE try can wait ten seconds for a connection. */
+const DEADLINE_MS = 4_000;
 
 /**
  * 503 — nobody knows whether the change was saved. ⛔ Not a rollback: no compensating audit line may be written for it, and its
@@ -29,8 +31,24 @@ export class CommitOutcomeUnknownError extends ServiceUnavailableError {
 }
 
 /** What became of transaction `xid`, or `unknown` when Postgres could not be asked or had not settled it in time. */
-async function settledStatus(pool: pg.Pool, xid: string): Promise<'committed' | 'aborted' | 'unknown'> {
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+async function settledStatus(pool: pg.Pool, xid: string): Promise<Settled> {
+  let late: NodeJS.Timeout | undefined;
+  const deadline = new Promise<'unknown'>((resolve) => {
+    late = setTimeout(() => resolve('unknown'), DEADLINE_MS);
+  });
+  const controller = { stop: false };
+  try {
+    return await Promise.race([askUntilSettled(pool, xid, controller), deadline]);
+  } finally {
+    controller.stop = true;
+    clearTimeout(late);
+  }
+}
+
+type Settled = 'committed' | 'aborted' | 'unknown';
+
+async function askUntilSettled(pool: pg.Pool, xid: string, controller: { stop: boolean }): Promise<Settled> {
+  for (let attempt = 1; attempt <= ATTEMPTS && !controller.stop; attempt += 1) {
     if (attempt > 1) await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
     try {
       const { rows } = await pool.query<{ status: string | null }>('SELECT pg_xact_status($1::xid8) AS status', [xid]);

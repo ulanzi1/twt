@@ -17,6 +17,8 @@
 //   401 — no admin session (`requireAdminSession`).
 //   403 — the session lacks the grant (`requirePermissionHook`). ⭐ THIS is the denial path.
 //   409 — the acting admin has no `users.display_name` (`AdminDisplayNameMissingError`).
+//   503 — `pariwar.directory_publication_outcome_unknown`: the answer to the COMMIT was lost and Postgres could not be asked
+//         (`settled-commit.ts`).
 // ⛔ NONE of them is a 500. `UngovernedDirectoryPublicationChangeError` `extends Error` (not
 // `ApiError`) and is NOT registered in `middleware/error-mapping/index.ts`, whose documented default
 // is "Anything else → 500". It is the domain's BACKSTOP; if a denied caller ever reaches it, the

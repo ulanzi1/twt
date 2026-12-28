@@ -576,6 +576,7 @@ export function errorMappingHandler(
   // ⛔ no compensating audit line fired — leaving a committed audit line asserting a change the
   // 500 then rolled back. ⚠ `IdempotencyKeyNotClaimedError` is the narrow case (`rowCount === 0`);
   // ⭐ the ordinary one is any transient pool/DB error from claim/getResult/recordResult/release.
+  // ⚠ Not so for the writes that use `withIdempotencyInTx` (Story 11b.18): they record BEFORE the COMMIT, so there nothing landed.
   // 503, ⛔ not 500: the write itself may well have landed, and a retry WITH THE SAME KEY is the
   // correct client action — which is exactly what the key exists to make safe.
   if (error instanceof idempotency.IdempotencyKeyNotClaimedError) {

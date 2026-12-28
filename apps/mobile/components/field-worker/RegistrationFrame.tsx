@@ -1,5 +1,6 @@
 // The worker's registration screens' shared chrome — Story 13.9 (Task 7): the scroll, the way back, the heading, and a button that grows with its
-// text (the 13.3c recipe: `FIELD_TOUCH_TARGET`, `noTextWrap` + `height="auto"`, an explicit disabled state).
+// text (the 13.3c recipe: `FIELD_TOUCH_TARGET`, `noTextWrap` + `height="auto"`, an explicit disabled state). The heading's taller
+// `lineHeight` keeps the Hindi vowel signs whole at a large font size (the 13.7 rule; seen cut at 2× on the emulator, 2026-12-29).
 
 import type { ReactNode } from 'react'
 import { ScrollView } from 'react-native'
@@ -73,7 +74,7 @@ export function RegistrationFrame({ title, backTo, testID, children }: { readonl
     <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       <YStack flex={1} gap="$4" px="$5" pt={insets.top + 24} pb={insets.bottom + 24} bg="$background" testID={testID}>
         <BackButton backTo={backTo} />
-        <H1 accessibilityRole="header">{title}</H1>
+        <H1 accessibilityRole="header" lineHeight="$11">{title}</H1>
         {children}
       </YStack>
     </ScrollView>

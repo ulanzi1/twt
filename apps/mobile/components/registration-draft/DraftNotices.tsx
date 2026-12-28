@@ -30,6 +30,7 @@ export function DraftLine() {
     <YStack px="$6" pb="$2" gap="$2" testID="registration-draft-line">
       <Text>{t(lineKey(data), { name: data.workerName })}</Text>
       <BigButton
+        solid
         label={t(accepted ? 'started_for_you.not_me' : 'started_for_you.line_open_cta')}
         // `not-me` opens OVER the step: "No" comes back to what was typed. The first screen REPLACES it (KD7: ⛔ a step left speaking under it).
         onPress={() => (accepted ? router.push(NOT_ME_HREF) : router.replace(STARTED_FOR_YOU_HREF))}
@@ -62,6 +63,7 @@ export function DraftHomeCard() {
         {t(lineKey(data), { name: data.workerName })}
       </Text>
       <BigButton
+        solid
         label={t(accepted ? 'started_for_you.not_me' : 'started_for_you.line_open_cta')}
         onPress={() => router.push(accepted ? { pathname: NOT_ME_HREF, params: { from: 'home' } } : STARTED_FOR_YOU_HREF)}
         testID="registration-draft-home-cta"

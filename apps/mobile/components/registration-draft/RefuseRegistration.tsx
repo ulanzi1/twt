@@ -1,5 +1,6 @@
 // "This wasn't me", asked once, and what came of it — Story 13.9 (Task 8; AC8). Used by the first screen and by `not-me`, which every joining step and
 // Home open. The answer stays on screen until the person moves on: "There is nothing left to delete." must be read, ⛔ claimed as something else.
+// The heading's taller `lineHeight` keeps the Hindi vowel signs whole at a large font size (seen cut at 2× on the emulator, 2026-12-29).
 
 import { useEffect, useState } from 'react'
 
@@ -46,13 +47,13 @@ export function RefuseRegistration({ draft, onNo, onDone }: { readonly draft: Li
 
   return (
     <YStack gap="$4" testID="registration-draft-ask">
-      <H2 accessibilityRole="header">{t('started_for_you.not_me')}</H2>
+      <H2 accessibilityRole="header" lineHeight="$10">{t('started_for_you.not_me')}</H2>
       {sentences.map((s) => (
         <Paragraph key={s}>{s}</Paragraph>
       ))}
       {outcome === 'failed' ? <AnnouncedText kind="error" color={ERROR_COLOR} text={t('started_for_you.act_failed')} /> : null}
-      <BigButton label={busy ? t('started_for_you.working') : t('started_for_you.ask_yes')} busy={busy} onPress={() => void yes()} testID="registration-draft-ask-yes" />
-      <BigButton label={t('started_for_you.ask_no')} disabled={busy} onPress={onNo} testID="registration-draft-ask-no" />
+      <BigButton solid label={busy ? t('started_for_you.working') : t('started_for_you.ask_yes')} busy={busy} onPress={() => void yes()} testID="registration-draft-ask-yes" />
+      <BigButton solid label={t('started_for_you.ask_no')} disabled={busy} onPress={onNo} testID="registration-draft-ask-no" />
     </YStack>
   )
 }

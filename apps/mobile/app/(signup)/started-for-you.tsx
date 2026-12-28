@@ -84,8 +84,8 @@ export default function StartedForYouScreen() {
     return frame(
       <>
         <Paragraph testID="registration-draft-read-failed">{t('started_for_you.read_failed')}</Paragraph>
-        <BigButton label={t('started_for_you.retry')} onPress={() => void query.refetch()} testID="registration-draft-retry" />
-        <BigButton label={t('started_for_you.skip')} onPress={() => void goOn()} testID="registration-draft-skip" />
+        <BigButton solid label={t('started_for_you.retry')} onPress={() => void query.refetch()} testID="registration-draft-retry" />
+        <BigButton solid label={t('started_for_you.skip')} onPress={() => void goOn()} testID="registration-draft-skip" />
       </>,
     )
   }
@@ -98,19 +98,19 @@ export default function StartedForYouScreen() {
   if (draft.status === 'stopped') {
     return frame(
       <>
-        <H2 accessibilityRole="header">{title}</H2>
+        <H2 accessibilityRole="header" lineHeight="$10">{title}</H2>
         <Paragraph testID="registration-draft-stopped">{t('started_for_you.stopped_body', { name, date: istDay(draft.startedAt) })}</Paragraph>
         {failure}
         {working}
-        <BigButton label={t('started_for_you.join_myself')} disabled={acts.busy} onPress={() => void onJoinMyself()} testID="registration-draft-join-myself" />
-        <BigButton label={t('started_for_you.not_me')} disabled={acts.busy} onPress={() => setAsking(draft)} testID="registration-draft-not-me-cta" />
+        <BigButton solid label={t('started_for_you.join_myself')} disabled={acts.busy} onPress={() => void onJoinMyself()} testID="registration-draft-join-myself" />
+        <BigButton solid label={t('started_for_you.not_me')} disabled={acts.busy} onPress={() => setAsking(draft)} testID="registration-draft-not-me-cta" />
       </>,
     )
   }
   const sections = filledSectionKeys(draft).map((k) => t(k))
   return frame(
     <>
-      <H2 accessibilityRole="header">{title}</H2>
+      <H2 accessibilityRole="header" lineHeight="$10">{title}</H2>
       <Paragraph>{t('started_for_you.started_on', { date: istDay(draft.startedAt) })}</Paragraph>
       <Paragraph testID="registration-draft-name">{t('started_for_you.name_filled', { personName: draft.personName })}</Paragraph>
       {sections.length > 0 ? <Paragraph testID="registration-draft-sections">{t('started_for_you.sections_filled', { name, sections: sections.join(', ') })}</Paragraph> : null}
@@ -119,8 +119,8 @@ export default function StartedForYouScreen() {
       {draft.otherCodeRecorded ? null : <Paragraph testID="registration-draft-effect">{t('started_for_you.continue_effect', { name })}</Paragraph>}
       {failure}
       {working}
-      <BigButton label={t('started_for_you.continue')} disabled={acts.busy} onPress={() => void onContinue()} testID="registration-draft-continue" />
-      <BigButton label={t('started_for_you.not_me')} disabled={acts.busy} onPress={() => setAsking(draft)} testID="registration-draft-not-me-cta" />
+      <BigButton solid label={t('started_for_you.continue')} disabled={acts.busy} onPress={() => void onContinue()} testID="registration-draft-continue" />
+      <BigButton solid label={t('started_for_you.not_me')} disabled={acts.busy} onPress={() => setAsking(draft)} testID="registration-draft-not-me-cta" />
     </>,
   )
 }

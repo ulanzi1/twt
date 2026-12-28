@@ -9,6 +9,8 @@ export function BigButton(props: {
   readonly onPress: () => void
   readonly busy?: boolean
   readonly accent?: boolean
+  /** Story 13.9 — a filled button without the accent: two choices of EQUAL weight, both plainly buttons (the emulator pass: the bare one reads as text). */
+  readonly solid?: boolean
   readonly disabled?: boolean
   readonly testID?: string
 }) {
@@ -16,7 +18,7 @@ export function BigButton(props: {
     <Button
       testID={props.testID}
       theme={props.accent === true ? 'accent' : undefined}
-      chromeless={props.accent !== true}
+      chromeless={props.accent !== true && props.solid !== true}
       height="auto"
       minH={56}
       py="$3"

@@ -465,15 +465,21 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, 2026-12-28.
   - ✅ Resolved review finding [Medium]: a replayed answer shown as current. It is not drawn on the page, and "of record" is said only of the record that was read.
   - ✅ Resolved review finding [Medium]: a colleague's change hidden. "Own" now means a save of this page with no answer yet, with the same switches AND the same reason.
   - ✅ Resolved review finding [Medium]: messages go unannounced. Three live regions are always in the page and only their words change. Not heard with a screen reader: see the Debug Log.
-- **⚠ Five new sentences on the page, not confirmed by BigDev** (marked "(review)" in `i18n-en.ts`): *"Your change was saved."* · *"Your change was saved, but a newer decision has
-  been recorded since. The newer one is shown above."* · *"We still do not know whether your earlier save went through."* · and the expired-session and missing-name errors without
-  "not saved".
+- **Five new sentences on the page,** confirmed by BigDev (`2026-12-28-704` item 1).
 - **What this changes in the text above, which is left as written:** in "DL4: what changes for the reveal", a second press after a failed recording can no longer save again. In Task
   3.5, the 503 is back in the API description, with a new meaning.
-- **Left for later** (`deferred-work.md`): `11b.18-CR-W1`, three other settings still call every failed COMMIT undone; `11b.18-CR-W2`, nothing repairs an audit line whose outcome stayed
-  unknown.
-- **`permissions.ts` has a third comment** that calls the catalog append-only (above the version number); it got the same words as the two Task 1.3 names.
-- **Task 7.4 stays open** until this lands. `main` has moved by one records commit since the rebase (7.17 landed): rebase before the PR.
+- **`11b.18-CR-W1` closed too** (`2026-12-28-704` item 2): the bank-masking schedule, the directory switch and the contribution amount settle a lost COMMIT answer the same way. The first
+  two wrote a false `_rolled_back` line; the contribution amount wrote no event and sent no notification for a change that stood. Proved red with the old rule put back, and with the key freed.
+- **Second review round, by an agent that had not written the code: 5 findings, all fixed (2026-12-28).**
+  - **A connection that broke during a query ended the API process** before anybody could ask what became of the COMMIT, so the fix for the lost answer would not have run in the case it is
+    for. The earlier tests only pretended to break it. Fixed in `createDb`; the new test cuts a real connection.
+  - After a retry the form went back to the OLD switches until the next read, and could call the person's own change somebody else's. The save now stays pending until the record is read.
+  - "Saved" disappeared when a read brought other switches, so *"a newer decision has been recorded since"* was often not seen. Only a real edit takes the line away now.
+  - Bank masking and the contribution amount could say "your change was not saved" of a change that was. Their answer is now recorded in the write's own transaction too, and the
+    older helper, `withOptionalIdempotency`, is gone.
+  - "In progress" and an unknown transaction had no test. They have.
+- **The story does not wait for a screen reader** (`-704` item 3). It was not used; nothing here says it was.
+- **Left for later** (`deferred-work.md`): `11b.18-CR-W2`, nothing repairs an audit line whose outcome stayed unknown.
 
 ### File List
 
@@ -541,6 +547,9 @@ Against `f2c87d4a7`.
 - Changed again: `apps/admin/src/api/hooks.ts`, `DriveTargetPage.tsx`, `RevealSwitchesForm.tsx`, `i18n-en.ts`, `DriveTargetRoute.tsx`, `drive-target-page.test.tsx`;
   `apps/api/src/lib/optional-idempotency.ts`, `drive-target/handlers.ts`, `drive-target/admin.spec.ts`, `settings/failed-commit.spec.ts`;
   `packages/contracts/scripts/emit-openapi.ts`, `openapi/v1.yaml` (generated); `deferred-work.md`, `sprint-status.yaml`
+- For `11b.18-CR-W1`: `apps/api/src/modules/nominee-bank-masking/handlers.ts`, `directory-publication/handlers.ts`, `pool-fixed-amount/handlers.ts`,
+  `apps/api/tests/integration/pool-fixed-amount/fixed-amount.spec.ts`; `.decision-log.md` (`-704`)
+- Second review round: `packages/domain/src/db.ts`; new `apps/api/tests/integration/settings/lost-commit-answer.spec.ts`
 
 ## Change Log
 
@@ -552,3 +561,4 @@ Against `f2c87d4a7`.
 | 2026-12-28 | 1.3 | Built (dev-story): `ready-for-dev` → `in-progress` → `review`. All tasks but 7.4 (after landing). Rebased on `f2c87d4a7` first. |
 | 2026-12-28 | 1.4 | Code review recorded seven open findings, two high and five medium. Story and sprint row moved from `review` to `in-progress`. |
 | 2026-12-28 | 1.5 | Addressed code review findings: 7 items resolved. `in-progress` → `review`. Five new sentences wait for BigDev; no screen reader was used. |
+| 2026-12-28 | 1.6 | `2026-12-28-704` (BigDev): the five sentences confirmed; three more settings settle a lost COMMIT answer; no screen-reader check. Second review round: 5 findings, all fixed. |

@@ -6,12 +6,14 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ## Deferred from: code review of 11b-18-drive-target-write-authority-retired.md (2026-12-28)
 
-- **11b.18-CR-W1 — three other settings still call every failed COMMIT undone.** The bank-masking schedule, the directory switch and the contribution amount write a `_rolled_back`
-  line, and free the key, for any error on COMMIT. If the connection broke after Postgres had committed, the change stands beside a line that denies it. The reveal asks Postgres
-  first (`apps/api/src/lib/settled-commit.ts`); the others can use the same function. Not done here: those pages are outside Story 11b.18. ⭐ Trigger: the next change to any of the three.
-- **11b.18-CR-W2 — when nobody can say whether a reveal was saved, its audit line stays as written.** The answer to the COMMIT is lost AND Postgres does not answer for about a second. The
+- **11b.18-CR-W1 — three other settings called every failed COMMIT undone.** ✅ **CLOSED 2026-12-28 in the same story** (`2026-12-28-704` item 2). The bank-masking schedule and the
+  directory switch wrote a `_rolled_back` line for a change that may stand. The contribution amount did not: after a lost answer it recorded no event and sent no notification, although the
+  amount had changed. All three now ask Postgres first (`apps/api/src/lib/settled-commit.ts`). Tests: `settings/failed-commit.spec.ts`, `pool-fixed-amount/fixed-amount.spec.ts`.
+- **Found in the second review round and FIXED: a connection that broke during a query ended the whole API process.** `createDb` listened for errors on idle clients only. Older than this
+  story, and it applied to every query, not only to a COMMIT. `packages/domain/src/db.ts`; proved with a relay that cuts the real connection (`settings/lost-commit-answer.spec.ts`).
+- **11b.18-CR-W2 — when nobody can say whether one of these four settings was saved, its audit line stays as written.** The answer to the COMMIT is lost AND Postgres does not answer for about a second. The
   API then says 503, writes no `_rolled_back` line, and logs the audit id. If the change was in fact undone, the log holds a line for a change that was never made; the settings row
-  does not carry its id, which is how to tell. No job repairs it. ⭐ Trigger: the first such log line.
+  does not carry its id, which is how to tell. For the contribution amount it is the other way round: no event is written, and the change may stand. No job repairs either. ⭐ Trigger: the first such log line.
 
 ## Deferred from: development of Story 7.19 (2026-12-27)
 
@@ -15162,7 +15164,7 @@ violation.
     recorded, so a failed recording leaves a real change with a true audit line. The key is freed; a second press then saves the same values again, with a
     second audit line (the reveal has no version check, by ruling: `2026-09-06-203` cl.5).
   - *Dated 2026-12-28 (Story 11b.18 code review):* **CLOSED for the reveal.** Its answer is now recorded in the same transaction as the switches (`withIdempotencyInTx`), so
-    "saved but not recorded" cannot happen. The masking and contribution-amount writes still record after the commit; their version check stands.
+    "saved but not recorded" cannot happen. The masking and contribution-amount writes do the same since the second review round of that day; the old helper is gone.
 
 ## Deferred from: code review of 11b-14-live-drives-listed-and-the-progress-meter (2026-09-07)
 
@@ -17928,7 +17930,8 @@ Added the same day by the three review rounds over the patches themselves. All l
   - *Dated 2026-12-28 (Story 11b.18):* the reveal uses the same helper and has ⛔ no version check, by ruling (`2026-09-06-203` cl.5). There, a retry that takes over
     the key after 5 minutes DOES save again: the same values, with a second audit line. **Still open.**
   - *Dated 2026-12-28 (Story 11b.18 code review):* **CLOSED for the reveal.** The key's row is locked while the save runs. A retry that takes over an expired claim waits, and
-    then gets the first answer. Proved with two live connections.
+    then gets the first answer. Proved with two live connections. The masking and contribution-amount writes use the same step since the second review round, so it is
+    **CLOSED for them too**. `release` still has no owner check: it can free another request's claim, which ends in a "still being saved" answer and never in a second save.
 - **A retry that gets the FIRST save back says nothing of its own when the setting has moved on since.** [`apps/admin/src/api/hooks.ts` `sameAttemptBody`;
   `MaskingSchedulePage.tsx` "Saved"; `FixedAmountPage.tsx` the success line] After a lost answer the same change entered again is sent as the same attempt.
   If the first save had landed and somebody then changed the setting again, the server answers with that first save and writes nothing. The amount page says

@@ -4836,7 +4836,7 @@ built (6.39's `appeal.refused_not_member`, 6.39b's `appeal.refused_within_wait`)
 
 ### Story 6.41: The Helpline Can Tell a Family Why Its Claim Was Refused, and What Will Be Checked Before It Files `[SURFACE]`
 
-> ⚠ **Added 2026-12-26** — row `6-41-helpline-words-for-a-refused-claim` (`backlog`) minted by author-commit [`-664`](../../.decision-log.md#decision-2026-12-26-664), for work already owed before go-live (`2026-12-01-535` item 9; `6.39b-DL13a`; `6.39c-D3`). A stub — `bmad-create-story` writes it AFTER the Panel answers `trustee-panel-routing-note-2026-12-26-6-41-helpline-words-for-a-refused-claim.md` (version 1 SENT, recorded 2026-12-28, ⛔ ruled; version 2, which replaces it, WRITTEN 2026-12-28, ⛔ sent).
+> ⚠ **Added 2026-12-26** — row `6-41-helpline-words-for-a-refused-claim` (`backlog`) minted by author-commit [`-664`](../../.decision-log.md#decision-2026-12-26-664), for work already owed before go-live (`2026-12-01-535` item 9; `6.39b-DL13a`; `6.39c-D3`). A stub — `bmad-create-story` writes it AFTER the Panel answers `trustee-panel-routing-note-2026-12-26-6-41-helpline-words-for-a-refused-claim.md` (version 2 SENT 2026-12-28, ⛔ ruled yet; it replaces version 1, sent and ⛔ ruled).
 
 As a family that filed by phone, I want the helpline to tell me why the claim was refused and what will be checked before I file, so that I hear the same truth as a family that used the app.
 

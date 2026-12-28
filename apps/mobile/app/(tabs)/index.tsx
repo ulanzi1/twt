@@ -19,6 +19,7 @@ import { MembershipStatusEntry } from 'components/member-status/MembershipStatus
 import { PoolOnboardingSettingsEntry } from 'components/pool-onboarding/PoolOnboardingSettingsEntry'
 import { LockInClockWidget } from 'components/lock-in/LockInClockWidget'
 import { JoiningFeeHomeCard } from 'components/fee/JoiningFeeHomeCard'
+import { DraftHomeCard } from 'components/registration-draft/DraftNotices'
 import { RenewalStatusWidget } from 'components/renewal/RenewalStatusWidget'
 import { WithdrawalEntry } from 'components/withdrawal/WithdrawalEntry'
 // Story 13.3a (`2026-12-07-561`) — every member's understated "Sign out" entry, directly above the withdrawal entry (it asks first).
@@ -102,6 +103,8 @@ export default function YogdaanTab() {
             joining" for ANY member who has not joined (whatever the fee switch), opening the first outstanding step. At most
             one; NOTHING on load / error / neither, and none while the read is refreshing (review R1). */}
         <JoiningFeeHomeCard />
+        {/* Story 13.9 (AC8, I16) — someone started a registration for this person: said here until they Submit, whatever the card above does. */}
+        <DraftHomeCard />
         <RenewalStatusWidget />
         {/* Story 12.3 (QE22) — the member's partner offers: AFTER the Trust's own requests, notices and status widgets (the
             Trust's business first), above the settings-style entries; still below the My Pool card (FR-65). Story 12.4 — behind

@@ -23,6 +23,7 @@ import { Stack, useSegments } from 'expo-router'
 import { useT } from '@twt/i18n/react'
 import { Text, XStack, YStack } from 'tamagui'
 
+import { DraftLine } from '../../components/registration-draft/DraftNotices'
 import { WIZARD_STEPS } from '../../lib/wizard-steps'
 
 export default function SignupLayout() {
@@ -55,6 +56,9 @@ export default function SignupLayout() {
           </XStack>
         </YStack>
       ) : null}
+      {/* Story 13.9 (AC8, I16) — every STEP, the ones nobody fills in for you included, until Submit; ⛔ the first screen and `not-me`
+          (not wizard steps): they are the question itself. */}
+      {idx >= 0 ? <DraftLine /> : null}
       <Stack screenOptions={{ headerShown: false }} />
     </YStack>
   )

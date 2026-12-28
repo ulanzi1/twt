@@ -9,7 +9,7 @@
 // Success, a "leave" refusal (the member is not, or no longer, offered the re-send) at ANY step, and a Submit timeout each LEAVE
 // (`onLeave` — the host dismisses to Home, whose card re-reads and says where things stand); ⛔ `onSubmitted` for a refusal.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BackHandler } from 'react-native'
 import { ApiError } from '@twt/api-client'
 import type { IdentityDocumentKind } from '@twt/contracts'
@@ -60,6 +60,11 @@ export interface IdentityDocumentsFlowProps {
   readonly onSubmitted?: () => void
   /** Story 3.16a — a re-send is over (sent, refused or unknown): the host leaves for Home. Re-send only. */
   readonly onLeave?: () => void
+  /**
+   * Story 13.9 (AC9) — the name and date of birth a field worker typed, `note` saying so. Signing up only (⛔ a re-send), and only while the person has
+   * typed nothing in either field.
+   */
+  readonly initialDetails?: { readonly name: string; readonly dob: string; readonly note: ReactNode } | undefined
   /** Test seam — the API (default: the member client). */
   readonly api?: Pick<
     typeof memberAuth,
@@ -92,6 +97,7 @@ export function IdentityDocumentsFlow({
   onUseTypedRoute,
   onSubmitted: onSubmittedProp,
   onLeave: onLeaveProp,
+  initialDetails,
   api = memberAuth,
   statusRetryDelaysMs = [400, 1200, 3000],
 }: IdentityDocumentsFlowProps) {
@@ -104,7 +110,10 @@ export function IdentityDocumentsFlow({
   const { locale } = useLocale()
   const [step, setStep] = useState<DocumentsStep>('loading')
   const [held, setHeld] = useState<IdentityDocumentKind[]>([])
-  const [details, setDetails] = useState({ name: '', dob: '' })
+  // `null` — the person has typed nothing: what a field worker typed stands in, if anything.
+  const [typed, setDetails] = useState<{ name: string; dob: string } | null>(null)
+  const offered = resend ? undefined : initialDetails
+  const details = typed ?? { name: offered?.name ?? '', dob: offered?.dob ?? '' }
   // A Submit is in flight (patch review F5): Back is then ⛔ a path to a second Submit with a corrected name that the first one
   // beat — the answer to the second would be "already past this step", and the first one's name would stand, unannounced.
   const submitting = useRef(false)
@@ -198,7 +207,7 @@ export function IdentityDocumentsFlow({
     )
   }
   if (step === 'details' && !resend) {
-    return <DetailsStep name={details.name} dob={details.dob} onChange={setDetails} onContinue={() => setStep('review')} />
+    return <DetailsStep name={details.name} dob={details.dob} onChange={setDetails} onContinue={() => setStep('review')} note={offered?.note} />
   }
   if (resend) {
     return (

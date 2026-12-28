@@ -7,12 +7,15 @@
 // Bilingual (Hindi-default) + accessible; mobile build/test are repo no-ops → verified by typecheck + lint.
 
 import { useState } from 'react'
+import { ScrollView } from 'react-native'
 
 import { useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
-import { Button, H2, Paragraph, Text, YStack } from 'tamagui'
+import { Button, H2, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
 import { memberAuth } from '../../lib/member-api'
+import { FilledInBy } from '../../components/registration-draft/DraftNotices'
+import { useStepDraft } from '../../components/registration-draft/useRegistrationDraft'
 import { NomineeForm, type NomineeSubmitEntry } from '../../components/life-events/NomineeForm'
 
 export default function NomineesScreen() {
@@ -22,6 +25,8 @@ export default function NomineesScreen() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
+  // Story 13.9 (AC9) — what a field worker filled in, if anything: the form reads its first values ONCE, so it waits (at most 5 s).
+  const { ready, draft, formKey } = useStepDraft()
 
   async function onSubmit(nominees: NomineeSubmitEntry[]): Promise<void> {
     setBusy(true)
@@ -69,16 +74,35 @@ export default function NomineesScreen() {
     </>
   )
 
+  if (!ready) {
+    return (
+      <YStack flex={1} justify="center" items="center" bg="$background">
+        <Spinner accessibilityLabel={t('loading')} />
+      </YStack>
+    )
+  }
+  const filled = draft?.contents.nominees ?? null
+
+  // Story 13.9 (closes 3.15a V5) — two nominees are taller than a phone: without the scroll the Save button could not be reached.
   return (
-    <NomineeForm
-      title={t('nominees.title')}
-      intro={t('nominees.intro')}
-      submitLabel={t('nominees.submit')}
-      busy={busy}
-      error={error}
-      onSubmit={onSubmit}
-      onEdit={() => setError(null)}
-      footer={reassurance}
-    />
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+      <NomineeForm
+        key={formKey}
+        title={t('nominees.title')}
+        intro={t('nominees.intro')}
+        submitLabel={t('nominees.submit')}
+        busy={busy}
+        error={error}
+        onSubmit={onSubmit}
+        onEdit={() => setError(null)}
+        footer={reassurance}
+        {...(draft !== null && filled !== null
+          ? {
+              initialForms: filled.map((n) => ({ name: n.name, relationship: n.relationship, mobile: n.mobile, address: n.address ?? '' })),
+              note: <FilledInBy name={draft.workerName} />,
+            }
+          : {})}
+      />
+    </ScrollView>
   )
 }

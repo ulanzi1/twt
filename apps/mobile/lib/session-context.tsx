@@ -64,6 +64,7 @@ import { clearSavedNames } from './known-people-saved-names'
 import { resetAnnouncementRepeats } from './announce-repeat'
 import { clearHomeCardDismissals, clearSessionSuggestionDismissals } from './home-card-dismissals'
 import { queryClient } from './query-client'
+import { clearRegistrationDraftCache } from './registration-draft-cache'
 import { CALL_TIMEOUT_MS, withTimeout } from './with-timeout'
 
 interface SessionContextValue {
@@ -151,6 +152,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearHomeSectionsCache(queryClient)
       clearFeeCardsCache(queryClient)
       clearInviteLinkCache(queryClient)
+      clearRegistrationDraftCache(queryClient)
       clearSavedNames()
       // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
       resetAnnouncementRepeats()
@@ -184,6 +186,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
       clearHomeSectionsCache(queryClient)
       clearFeeCardsCache(queryClient)
       clearInviteLinkCache(queryClient)
+      clearRegistrationDraftCache(queryClient)
       clearSavedNames()
       // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
       resetAnnouncementRepeats()
@@ -216,6 +219,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearHomeSectionsCache(queryClient)
     clearFeeCardsCache(queryClient)
     clearInviteLinkCache(queryClient)
+    clearRegistrationDraftCache(queryClient)
     // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
     resetAnnouncementRepeats()
     // Story 6.36c (fix-review) — the dismissal key is namespaced per account (`lib/home-card-dismissals`), so a
@@ -253,6 +257,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactNod
     clearHomeSectionsCache(queryClient)
     clearFeeCardsCache(queryClient)
     clearInviteLinkCache(queryClient)
+    clearRegistrationDraftCache(queryClient)
     clearSavedNames()
     // Story 3.15b — the announcement repeat counter (its keys are announced strings, which can hold a name).
     resetAnnouncementRepeats()

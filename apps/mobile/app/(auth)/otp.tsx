@@ -21,6 +21,7 @@ import { getDeviceId } from '../../lib/session'
 import { useSession } from '../../lib/session-context'
 import { clearWorkerSession } from '../../lib/worker-session'
 import { useWorkerSession } from '../../lib/worker-session-context'
+import { isToDecide, readRegistrationDraft, STARTED_FOR_YOU_HREF } from '../../components/registration-draft/useRegistrationDraft'
 import { WorkerPariwarSelect, type WorkerRegistrationChoice } from '../../components/field-worker/WorkerPariwarSelect'
 
 export default function OtpScreen() {
@@ -70,7 +71,16 @@ export default function OtpScreen() {
         try {
           const full = await memberAuth.signupCreate(res.signupContinuationToken, { mobile, deviceId })
           await signIn(full)
-          router.replace('/(signup)/tc')
+          // Story 13.9 (AC6) — a field worker may have started a registration on this number: it is shown before any other step. In its OWN
+          // `try`, at most 5 s: a failure here is ⛔ "signup failed" (the person IS signed in) — joining goes on as it always did, and every
+          // step and Home offer it again. (The root guard leaves this screen alone while it waits: it never routes from `(auth)/otp`.)
+          let first: '/(signup)/tc' | typeof STARTED_FOR_YOU_HREF = '/(signup)/tc'
+          try {
+            if (isToDecide(await readRegistrationDraft())) first = STARTED_FOR_YOU_HREF
+          } catch {
+            // As above.
+          }
+          router.replace(first)
         } catch (createErr) {
           setNotice(null)
           // Story 3.10 — a withdrawn identity inside its 12-month rejoin window is blocked with

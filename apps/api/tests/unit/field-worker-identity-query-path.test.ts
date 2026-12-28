@@ -187,6 +187,10 @@ describe('I11 — nothing money in this row’s server code and DTOs', () => {
     ...walk(join(ROOT, 'packages/domain/src/field-worker')).filter((f) => /\/visit-plan-[a-z]+\.ts$/.test(f)),
     join(ROOT, 'packages/domain/src/schema/field_worker_visit_plans.ts'),
     join(ROOT, 'packages/domain/src/policies/field-worker-visit-plans-rls.ts'),
+    // Story 13.9 — the registrations a worker starts (`modules/field-worker-self/registrations.ts` is reached by the walk above).
+    ...walk(join(ROOT, 'packages/domain/src/registration-draft')),
+    ...walk(join(ROOT, 'packages/contracts/src/registration-drafts')),
+    join(ROOT, 'packages/domain/src/schema/registration_drafts.ts'),
   ];
 
   it('Story 13.3b — the scan reaches the people reads (the route, the switch, the domain directory)', () => {
@@ -209,6 +213,13 @@ describe('I11 — nothing money in this row’s server code and DTOs', () => {
       'packages/domain/src/schema/field_worker_visit_plans.ts',
       'packages/domain/src/policies/field-worker-visit-plans-rls.ts',
     ]) {
+      expect(names.some((n) => n.endsWith(f)), f).toBe(true);
+    }
+  });
+
+  it('Story 13.9 — the scan reaches the registrations a worker starts', () => {
+    const names = ROW_FILES.map(rel);
+    for (const f of ['modules/field-worker-self/registrations.ts', 'registration-draft/commands.ts', 'registration-drafts/index.ts', 'schema/registration_drafts.ts']) {
       expect(names.some((n) => n.endsWith(f)), f).toBe(true);
     }
   });

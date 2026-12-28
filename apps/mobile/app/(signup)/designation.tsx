@@ -9,10 +9,22 @@
 import { useRouter } from 'expo-router'
 
 import { DesignationForm } from '../../components/designation/DesignationForm'
+import { FilledInBy } from '../../components/registration-draft/DraftNotices'
+import { useStepDraft } from '../../components/registration-draft/useRegistrationDraft'
 import { useDesignationT } from '../../lib/designation-i18n'
 
 export default function SignupDesignationScreen() {
   const t = useDesignationT()
   const router = useRouter()
-  return <DesignationForm submitLabel={t('continue')} onSaved={() => router.replace('/(signup)/nominees')} />
+  // Story 13.9 (AC9) — the form keeps its own read and shows at once; what a field worker wrote is its SECOND choice.
+  const { draft, formKey } = useStepDraft()
+  const written = draft?.contents.designation ?? null
+  return (
+    <DesignationForm
+      key={formKey}
+      submitLabel={t('continue')}
+      onSaved={() => router.replace('/(signup)/nominees')}
+      {...(draft !== null && written !== null ? { draft: { value: written, mark: <FilledInBy name={draft.workerName} /> } } : {})}
+    />
+  )
 }

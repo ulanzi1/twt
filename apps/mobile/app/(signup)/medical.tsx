@@ -7,6 +7,7 @@
 // Bilingual (Hindi-default) + accessible; mobile build/test are repo no-ops → verified by typecheck + lint.
 
 import { useState } from 'react'
+import { ScrollView } from 'react-native'
 
 import { useT } from '@twt/i18n/react'
 import { useRouter } from 'expo-router'
@@ -60,14 +61,17 @@ export default function MedicalScreen() {
     )
   }
 
+  // Story 13.9 (3.15a V5's sibling) — the form is taller than a phone. ⛔ Anything a field worker filled in: this step is always empty (I1, I14).
   return (
-    <MedicalForm
-      title={t('medical.title')}
-      submitLabel={t('medical.submit')}
-      busy={busy}
-      error={error}
-      onSubmit={onSubmit}
-      onEdit={() => setError(null)}
-    />
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+      <MedicalForm
+        title={t('medical.title')}
+        submitLabel={t('medical.submit')}
+        busy={busy}
+        error={error}
+        onSubmit={onSubmit}
+        onEdit={() => setError(null)}
+      />
+    </ScrollView>
   )
 }

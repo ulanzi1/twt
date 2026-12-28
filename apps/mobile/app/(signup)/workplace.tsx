@@ -7,12 +7,32 @@
 // ⚠ Typed routes refuse computed hrefs — the next step is the inline literal (`lib/wizard-steps.ts`'s note).
 
 import { useRouter } from 'expo-router'
+import { Spinner, YStack } from 'tamagui'
 
+import { FilledInBy } from '../../components/registration-draft/DraftNotices'
+import { useStepDraft } from '../../components/registration-draft/useRegistrationDraft'
 import { WorkplacePicker } from '../../components/workplace/WorkplacePicker'
 import { useWorkplaceT } from '../../lib/workplace-i18n'
 
 export default function SignupWorkplaceScreen() {
   const t = useWorkplaceT()
   const router = useRouter()
-  return <WorkplacePicker submitLabel={t('continue')} onSaved={() => router.replace('/(signup)/designation')} />
+  // Story 13.9 (AC9) — what a field worker filled in, if anything: the picker reads it ONCE, so it waits (at most 5 s) for the answer.
+  const { ready, draft, formKey } = useStepDraft()
+  if (!ready) {
+    return (
+      <YStack flex={1} justify="center" items="center" bg="$background">
+        <Spinner accessibilityLabel={t('districts_loading')} />
+      </YStack>
+    )
+  }
+  const filled = draft?.contents.workplace ?? null
+  return (
+    <WorkplacePicker
+      key={formKey}
+      submitLabel={t('continue')}
+      onSaved={() => router.replace('/(signup)/designation')}
+      {...(draft !== null && filled !== null ? { initial: filled, note: <FilledInBy name={draft.workerName} /> } : {})}
+    />
+  )
 }

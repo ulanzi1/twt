@@ -36,6 +36,11 @@ const mock = vi.hoisted(() => ({
   announce: vi.fn<(text: string) => void>(),
 }))
 
+// Story 13.9 — this suite is not about a registration someone else started: ⛔ one here (`registration-draft-render.test.ts` runs the real thing).
+vi.mock('../../components/registration-draft/useRegistrationDraft', () => ({
+  useStepDraft: () => ({ ready: true, draft: null, formKey: 'first' }),
+  useDraftGone: () => async () => undefined,
+}))
 vi.mock('../../lib/member-api', () => ({
   memberAuth: {
     vyawasthaShulkIntent: () => mock.intent(),

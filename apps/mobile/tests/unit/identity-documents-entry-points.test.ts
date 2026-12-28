@@ -15,10 +15,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mock = vi.hoisted(() => ({ kycStatus: vi.fn(), announce: vi.fn() }))
 
 vi.mock('../../lib/mmkv', () => ({ mmkvStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }))
+// Story 13.9 — this suite is not about a registration someone else started: ⛔ one here (`registration-draft-render.test.ts` runs the real thing).
+vi.mock('../../components/registration-draft/useRegistrationDraft', () => ({
+  useStepDraft: () => ({ ready: true, draft: null, formKey: 'first' }),
+  useDraftGone: () => async () => undefined,
+}))
 vi.mock('../../lib/member-api', () => ({ memberAuth: { kycStatus: mock.kycStatus } }))
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: vi.fn() }) }))
 vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn() }))
-vi.mock('react-native', () => ({ AccessibilityInfo: { announceForAccessibility: mock.announce }, Platform: { OS: 'android' } }))
+vi.mock('react-native', () => ({ AccessibilityInfo: { announceForAccessibility: mock.announce }, Platform: { OS: 'android' }, ScrollView: ({ children }: { children?: unknown }) => children }))
 vi.mock('../../components/identity-documents/IdentityDocumentsFlow', async () => {
   const { createElement: h } = await import('react')
   return {

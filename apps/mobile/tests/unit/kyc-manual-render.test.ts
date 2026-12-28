@@ -23,6 +23,11 @@ const mock = vi.hoisted(() => ({
 }))
 
 vi.mock('../../lib/mmkv', () => ({ mmkvStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }))
+// Story 13.9 — this suite is not about a registration someone else started: ⛔ one here (`registration-draft-render.test.ts` runs the real thing).
+vi.mock('../../components/registration-draft/useRegistrationDraft', () => ({
+  useStepDraft: () => ({ ready: true, draft: null, formKey: 'first' }),
+  useDraftGone: () => async () => undefined,
+}))
 vi.mock('../../lib/member-api', () => ({
   memberAuth: { kycStatus: mock.kycStatus, kycManualSubmit: mock.kycManualSubmit },
 }))
@@ -30,7 +35,7 @@ vi.mock('expo-router', () => ({ useRouter: () => mock.router }))
 vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn() }))
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: mock.announce },
-  Platform: { OS: 'android' },
+  Platform: { OS: 'android' }, ScrollView: ({ children }: { children?: unknown }) => children,
 }))
 vi.mock('tamagui', async () => {
   const { createElement } = await import('react')

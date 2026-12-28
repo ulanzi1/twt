@@ -45,6 +45,7 @@ import { useRouter } from 'expo-router'
 import { Button, Spinner, Text, YStack } from 'tamagui'
 
 import { FeePaymentBody, OutstandingSteps, useStepLabel, type ConfirmState } from '../../components/fee/FeePaymentBody'
+import { useDraftGone } from '../../components/registration-draft/useRegistrationDraft'
 import { invalidateJoiningReads } from '../../components/fee/invalidate-joining-reads'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
 import { announce } from '../../lib/announce'
@@ -65,7 +66,10 @@ export default function PaymentScreen() {
   // lock-in-status reads are already cached: going home without invalidating them showed the card again after the member had
   // joined. Both the Confirm and Submit paths invalidate before going home — and (review R6) wait for the refetches for at
   // most ~2 s, so a slow link cannot hold a member who has already joined on a disabled spinner.
+  const draftGone = useDraftGone()
   async function goHomeJoined(): Promise<void> {
+    // Story 13.9 (AC11) — joining deleted what a field worker had started: the line goes at once, before the wait below. ⛔ Throws.
+    await draftGone()
     await invalidateJoiningReads(queryClient)
     router.replace('/(tabs)')
   }

@@ -417,3 +417,50 @@ for (const os of ['ios', 'android'] as const) {
     })
   })
 }
+
+describe('Story 13.9 (AC9) — the picker opened on what a field worker filled in', () => {
+  const workplaceGone = { request: { choice: 'workplace', workplaceId: 'w-9', startedOn: '2019-06-01' }, summary: null } as const
+  const mount = (initial: unknown) => render(createElement(WorkplacePicker, { ...props, initial } as never))
+  const date = (label: string) => screen.getByLabelText<HTMLInputElement>(label, { selector: 'input' })
+
+  it('waits for the districts, then opens on the date step', async () => {
+    mock.districts = districtsPending()
+    const initial = { request: { choice: 'retired', district: 'Patna', startedOn: '2019-06-01' }, summary: null }
+    const view = mount(initial)
+    expect(screen.getByText('districts_loading')).toBeInTheDocument()
+    mock.districts = districtsLoaded()
+    view.rerender(createElement(WorkplacePicker, { ...props, initial } as never))
+    await flush()
+    expect(date('retired_label').value).toBe('01-06-2019')
+    expect(screen.queryByTestId('workplace-prefill-changed')).toBeNull()
+  })
+
+  it('a workplace that left the list: the district list says why, and a district press KEEPS the date', async () => {
+    mount(workplaceGone)
+    expect(await screen.findByTestId('workplace-prefill-changed')).toHaveTextContent('prefill_no_longer_listed')
+    await userEvent.click(screen.getByRole('radio', { name: 'Patna' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'kind_school' }))
+    await userEvent.click(await screen.findByRole('button', { name: /GMS RAMPUR/ }))
+    expect(date('started_label').value).toBe('01-06-2019')
+    expect(screen.queryByTestId('workplace-prefill-changed')).toBeNull()
+  })
+
+  it('a day they started is never offered as the day they retired', async () => {
+    mount(workplaceGone)
+    await userEvent.click(await screen.findByRole('radio', { name: 'Patna' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'retired' }))
+    expect(date('retired_label').value).toBe('')
+  })
+
+  it('an ordinary caller still starts over at a district press', async () => {
+    mountPicker()
+    await userEvent.click(screen.getByRole('radio', { name: 'Patna' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'retired' }))
+    await userEvent.type(date('retired_label'), '01-06-2019')
+    await userEvent.click(screen.getByRole('button', { name: 'back' }))
+    await userEvent.click(screen.getByRole('button', { name: 'back' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Patna' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'retired' }))
+    expect(date('retired_label').value).toBe('')
+  })
+})

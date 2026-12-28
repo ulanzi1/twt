@@ -68,6 +68,7 @@ vi.mock('expo-router', () => ({ useFocusEffect: () => undefined, useRouter: () =
 import { feeCardsKey } from '../../components/fee/fee-cards-cache'
 import { joiningNextStepKey } from '../../components/fee/joining-next-step-cache'
 import { inviteLinkKey } from '../../components/invite/invite-link-cache'
+import { MEMBER_REGISTRATION_DRAFT_MUTATION_OPTIONS, memberRegistrationDraftKey } from '../../lib/registration-draft-cache'
 import { inviteSmsKey } from '../../lib/invite-sms-cap'
 import { vyawasthaShulkStatusKey } from '../../components/fee/useVyawasthaShulkStatusQuery'
 import { lockInStatusKey } from '../../components/lock-in/useLockInClockQuery'
@@ -104,6 +105,9 @@ function seedMemberA(): void {
   queryClient.setQueryData(feeCardsKey('p-a', A), { feeCards: true })
   // Story 13.7 (AC6) — A's invite link and FULL NAME (in memory only; they must never reach B's invite message).
   queryClient.setQueryData(inviteLinkKey('p-a', A), { invite: { link: 'https://links.example.org/invite?c=Ab3dE5gH9kLm', inviterName: 'Member A', pariwarNameEn: 'P', pariwarNameHi: 'प' } })
+  // Story 13.9 (AC17) — a registration a field worker started for A, and A's failed answer to it (in memory only).
+  queryClient.setQueryData(memberRegistrationDraftKey('p-a', A), { status: 'accepted', workerName: 'W', contents: { personName: 'Member A' } })
+  queryClient.getMutationCache().build(queryClient, { ...MEMBER_REGISTRATION_DRAFT_MUTATION_OPTIONS, gcTime: Infinity })
   queryClient.setQueryData(CONTROL_KEY, { events: [] })
   // Story 13.7 review round 2 (CR2-P6 (e); AC4) — A's SMS count for today, on the phone: an account change must LEAVE it (a clear would reset the cap).
   mock.store.set(inviteSmsKey(A), SMS_COUNT)
@@ -133,6 +137,9 @@ function expectBothGone(label: string): void {
   expect(queryClient.getQueryCache().findAll({ queryKey: ['fee-cards'] }), `${label}: the fee-cards gate is gone`).toHaveLength(0)
   // Story 13.7 (AC6) — A's invite link and name are gone too.
   expect(queryClient.getQueryCache().findAll({ queryKey: ['invite-link'] }), `${label}: the invite link is gone`).toHaveLength(0)
+  // Story 13.9 (AC17) — so are the started registration and the act on it.
+  expect(queryClient.getQueryCache().findAll({ queryKey: ['registration-draft'] }), `${label}: the started registration is gone`).toHaveLength(0)
+  expect(queryClient.getMutationCache().findAll({ mutationKey: ['registration-draft'] }), `${label}: the act on it is gone`).toHaveLength(0)
   // Story 13.7 review round 2 (CR2-P6 (e); AC4) — today's SMS count is ⛔ cleared: a date and a number, kept per account.
   expect(mock.store.get(inviteSmsKey(A)), `${label}: the SMS count stays`).toBe(SMS_COUNT)
   // The clear is SCOPED: an unrelated member read is untouched (⛔ a `queryClient.clear()`).
@@ -205,6 +212,7 @@ describe('Story 3.17 R3 + Story 3.18 DL6 (b) — source pins: the three clears s
     expect(session.match(/clearLockInStatusCache\(queryClient\)/g)).toHaveLength(4)
     expect(session.match(/clearRenewalStatusCache\(queryClient\)/g)).toHaveLength(4) // Story 3.19a (AC4)
     expect(session.match(/clearMemberValidityCache\(queryClient\)/g)).toHaveLength(4) // Story 3.19a (`3.19a-D1`)
+    expect(session.match(/clearRegistrationDraftCache\(queryClient\)/g)).toHaveLength(4) // Story 13.9 (AC17)
   })
 
   it('Story 3.19b (AC7) — `clearFeeCardsCache(queryClient)` sits DIRECTLY after each of the four `clearHomeSectionsCache(queryClient)`', () => {

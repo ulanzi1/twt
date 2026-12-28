@@ -23,6 +23,11 @@ const mock = vi.hoisted(() => ({
   keys: 0,
 }))
 
+// Story 13.9 — this suite is not about a registration someone else started: ⛔ one here (`registration-draft-render.test.ts` runs the real thing).
+vi.mock('../../components/registration-draft/useRegistrationDraft', () => ({
+  useStepDraft: () => ({ ready: true, draft: null, formKey: 'first' }),
+  useDraftGone: () => async () => undefined,
+}))
 vi.mock('../../lib/member-api', () => ({ memberAuth: { lifeEventsDesignation: mock.get, lifeEventsUpdateDesignation: mock.update } }))
 vi.mock('../../lib/idempotency-key', () => ({ newIdempotencyKey: () => `key-${++mock.keys}` }))
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: mock.replace, back: vi.fn() }) }))

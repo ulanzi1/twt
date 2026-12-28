@@ -18,6 +18,7 @@ import {
   buildDistrictOnlyRequest,
   buildListedRequest,
   EMPTY_ANSWER,
+  openingFor,
   historyRowView,
   isPlausibleTypedText,
   parseStartDate,
@@ -138,6 +139,43 @@ describe('"Continue" only for a VALID answer (AC5)', () => {
     expect(buildDistrictOnlyRequest('  Any District ', true)).toEqual({ choice: 'district_only', district: 'Any District', isRetirement: true })
     expect(buildDistrictOnlyRequest('   ', false)).toBeNull()
     expect(buildDistrictOnlyRequest('x'.repeat(201), false)).toBeNull()
+  })
+})
+
+describe('where the picker opens on a filled-in answer (Story 13.9, AC9)', () => {
+  const LIST = { hasList: true, items: [{ district: 'Patna' }, { district: 'Gaya' }] }
+  const NO_LIST = { hasList: false, items: [] }
+  const GMS: WorkplaceSummaryWire = { workplaceId: '00000000-0000-4000-8000-000000000001', kind: 'office', name: 'GMS', district: 'Patna', villageName: null, clusterName: null }
+  const at = { choice: 'workplace', workplaceId: GMS.workplaceId, startedOn: '2019-06-01' } as const
+  const typed = { choice: 'not_listed', district: 'Gaya', typedName: 'My school', typedPlace: 'Tola', startedOn: '2019-06-01' } as const
+  const retired = { choice: 'retired', district: 'Patna', startedOn: '2019-06-01' } as const
+  const open = (request: Parameters<typeof openingFor>[0]['request'], list = LIST, summary: WorkplaceSummaryWire | null = null) => openingFor({ request, summary }, list)
+
+  it('a choice that still fits opens on the date step, and sends what was filled in', () => {
+    for (const [request, summary] of [[at, GMS], [typed, null], [retired, null]] as const) {
+      const o = open(request, LIST, summary)
+      expect([o.phase, o.noLongerFits]).toEqual(['date', false])
+      expect(buildListedRequest(o.answer, '2026-12-29')).toEqual(request)
+    }
+  })
+
+  it.each([
+    ['a workplace that left the list', at],
+    ['typed in a district that left the list', { ...typed, district: 'Nalanda' }],
+    ['retired in a district that left the list', { ...retired, district: 'Nalanda' }],
+  ])('%s: the district list, the date kept, one line', (_n, request) => {
+    expect(open(request)).toMatchObject({ phase: 'district', noLongerFits: true, answer: { ...EMPTY_ANSWER, dateText: '01-06-2019' } })
+  })
+
+  it('`district_only`: the ordinary case without a list says nothing; with a list now, the district list and one line', () => {
+    const request = { choice: 'district_only', district: 'Araria', isRetirement: true } as const
+    expect(open(request, NO_LIST)).toMatchObject({ phase: 'district', noLongerFits: false, freeDistrict: 'Araria', freeRetired: true })
+    expect(open(request)).toMatchObject({ phase: 'district', noLongerFits: true, answer: EMPTY_ANSWER })
+  })
+
+  it('any other answer without a list: the free-text box, filled in where there is a district, and one line', () => {
+    expect(open(retired, NO_LIST)).toMatchObject({ phase: 'district', noLongerFits: true, freeDistrict: 'Patna', freeRetired: true })
+    expect(open(at, NO_LIST)).toMatchObject({ noLongerFits: true, freeDistrict: '', freeRetired: false })
   })
 })
 

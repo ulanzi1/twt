@@ -349,6 +349,12 @@ scope:
     - apps/mobile/components/peer-request/*.ts
     - apps/mobile/lib/peer-request.ts
     - apps/mobile/lib/peer-request-api.ts
+    # ⭐ Story 13.9 (Task 8) — a registration a field worker started, seen by the person: the first screen, "This wasn't me", the line and the card,
+    # the pure sentence lists. The strings (`started_for_you.*`) are in `common.json` (copy_globs below).
+    - apps/mobile/app/(signup)/started-for-you.tsx
+    - apps/mobile/app/(signup)/not-me.tsx
+    - apps/mobile/components/registration-draft/*.tsx
+    - apps/mobile/components/registration-draft/*.ts
     # ⭐ Story 13.7 (AC10) — the invite: the message helper, the SMS cap, the screen, its parts, the Home entry, home card (b) and the
     # link's landing. The strings are in `known_people.json` / `app-links.json` (copy_globs below).
     - apps/mobile/lib/invite-share.ts

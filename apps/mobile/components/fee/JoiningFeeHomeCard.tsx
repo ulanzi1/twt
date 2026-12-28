@@ -23,28 +23,17 @@
 
 import type { MemberJoiningNextStep } from '@twt/contracts'
 import { useT } from '@twt/i18n/react'
-import { useRouter, type Href } from 'expo-router'
+import { useRouter } from 'expo-router'
 import { Button, Text, YStack } from 'tamagui'
 
+import { useOpenDraftOr } from '../registration-draft/useRegistrationDraft'
+import { FINISH_JOINING_HREFS } from './joining-hrefs'
 import { useFeeHomeCards } from './useFeeHomeCards'
 import { useJoiningNextStepQuery } from './useJoiningNextStepQuery'
 
 export const JOINING_FEE_HREF = '/(fee)/joining-fee'
 
-/**
- * Where "Continue joining" opens, per step — each an inline literal (typed routes reject a computed `Href`; the
- * `wizard-steps.ts` note). `whatsapp` is ⛔ a step the member is sent back to (DL2).
- */
-export const FINISH_JOINING_HREFS = {
-  tc: '/(signup)/tc',
-  assisted: '/(signup)/assisted',
-  kyc: '/(signup)/kyc',
-  workplace: '/(signup)/workplace',
-  designation: '/(signup)/designation',
-  nominees: '/(signup)/nominees',
-  medical: '/(signup)/medical',
-  payment: '/(signup)/payment',
-} as const satisfies Record<MemberJoiningNextStep, Href>
+export { FINISH_JOINING_HREFS }
 
 /**
  * Which card, if any — pure, for the legs. `feeLater` — `useFeeHomeCards`'s answer for card (a) (the fee status, the renewal status and
@@ -64,6 +53,7 @@ export function JoiningFeeHomeCard() {
   const router = useRouter()
   const { feeLater } = useFeeHomeCards()
   const next = useJoiningNextStepQuery()
+  const openDraftOr = useOpenDraftOr()
   // R1: a cached destination may precede completed identity. Never offer it while refreshing, after a failure, or before
   // this observer has received an answer (including a persisted-cache cold start paused offline).
   const nextStep = next.isError || next.fetchStatus !== 'idle' || !next.isFetchedAfterMount ? undefined : next.data?.nextStep
@@ -91,7 +81,8 @@ export function JoiningFeeHomeCard() {
         accessibilityLabel={cta}
         accessibilityHint={hint}
         height={48}
-        onPress={() => router.push(href)}
+        // Story 13.9 (AC6) — a registration a worker started, still undecided, is shown before any other step of joining.
+        onPress={() => (card === 'finish_joining' ? void openDraftOr(href) : router.push(href))}
         testID={`${prefix}-card-cta`}
       >
         {cta}

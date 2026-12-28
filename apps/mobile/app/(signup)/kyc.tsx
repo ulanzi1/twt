@@ -20,7 +20,8 @@
 // screen + SDK; E2E reachability completes in 3.6. The Aadhaar-photo CAPTURE control is
 // deferred (needs an image picker dep) — the manual API/encryption already accept a photo.
 
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { ScrollView } from 'react-native'
 
 import { ApiError } from '@twt/api-client'
 import { useT } from '@twt/i18n/react'
@@ -29,8 +30,11 @@ import * as WebBrowser from 'expo-web-browser'
 import { Button, H2, Input, Paragraph, Spinner, Text, YStack } from 'tamagui'
 
 import { BigButton } from '../../components/identity-documents/BigButton'
+import { FilledInBy } from '../../components/registration-draft/DraftNotices'
+import { useStepDraft } from '../../components/registration-draft/useRegistrationDraft'
 import { announce } from '../../lib/announce'
 import { manualNameMessageKey, manualSubmitErrorKey } from '../../lib/kyc-manual-name'
+import { toDisplayDate } from '../../lib/peer-request'
 import { memberAuth } from '../../lib/member-api'
 
 /** The normalized KYC error codes the empathy copy maps one-to-one (kyc.error_*). */
@@ -56,6 +60,17 @@ type Step = 'choose' | 'digilocker' | 'confirm' | 'manual' | 'documents' | 'done
 const POLL_INTERVAL_MS = 2000
 const POLL_MAX_ATTEMPTS = 30 // ~60s — DigiLocker p95 is well within this
 
+/** The views this screen draws itself, scrolling (Story 13.9; 3.15a V5) — ⛔ the photos flow, whose steps scroll or hold the camera themselves. */
+function KycPage({ children }: { readonly children: ReactNode }) {
+  return (
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+      <YStack flex={1} justify="center" gap="$4" px="$6" py="$6" bg="$background">
+        {children}
+      </YStack>
+    </ScrollView>
+  )
+}
+
 export default function KycScreen() {
   const t = useT()
   const router = useRouter()
@@ -78,8 +93,19 @@ export default function KycScreen() {
   } | null>(null)
 
   // Manual-form fields.
-  const [name, setName] = useState('')
-  const [dob, setDob] = useState('')
+  // Story 13.9 (AC9) — `null`: the person has typed in neither field, and what a field worker typed stands in, if anything. DigiLocker ignores both.
+  const [typed, setTyped] = useState<{ name: string; dob: string } | null>(null)
+  const { draft } = useStepDraft()
+  const drafted =
+    draft !== null && draft.contents.personName !== null
+      ? {
+          name: draft.contents.personName,
+          dob: draft.contents.dateOfBirth === null ? '' : toDisplayDate(draft.contents.dateOfBirth),
+          note: <FilledInBy name={draft.workerName} />,
+        }
+      : undefined
+  const name = typed?.name ?? drafted?.name ?? ''
+  const dob = typed?.dob ?? drafted?.dob ?? ''
 
   // On mount: read the FR-58C seam (manualFallbackEnabled) so the choose screen knows
   // whether to offer manual or show the hard-mandatory copy block (AC3).
@@ -228,7 +254,7 @@ export default function KycScreen() {
 
   if (step === 'done') {
     return (
-      <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
+      <KycPage>
         <H2 accessibilityRole="header">{t('kyc.title')}</H2>
         {noticeBanner}
         <Button
@@ -241,13 +267,13 @@ export default function KycScreen() {
         >
           {t('kyc.done')}
         </Button>
-      </YStack>
+      </KycPage>
     )
   }
 
   if (step === 'confirm') {
     return (
-      <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
+      <KycPage>
         <H2 accessibilityRole="header">{t('kyc.title')}</H2>
         <Paragraph color="$colorPress">{t('kyc.confirm_prompt')}</Paragraph>
         {profileSummary && (
@@ -274,7 +300,7 @@ export default function KycScreen() {
         >
           {busy ? <Spinner /> : t('kyc.confirm_cta')}
         </Button>
-      </YStack>
+      </KycPage>
     )
   }
 
@@ -289,6 +315,7 @@ export default function KycScreen() {
         }
       >
         <IdentityDocumentsFlow
+          initialDetails={drafted}
           onUseTypedRoute={() => {
             setError(null)
             setStep('manual')
@@ -307,7 +334,7 @@ export default function KycScreen() {
     // Story 3.3c (KB3) — the wrong-script message shows INLINE as the member types.
     const nameNotEnglish = manualNameMessageKey(name) === 'kyc.manual_name_english'
     return (
-      <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
+      <KycPage>
         <H2 accessibilityRole="header">{t('kyc.title')}</H2>
         {errorBanner}
         {/* Story 3.16 (DL5) — the typed-in step offers the photos flow back ("Send photos instead"). A BigButton: its label WRAPS
@@ -320,9 +347,10 @@ export default function KycScreen() {
             setStep('documents')
           }}
         />
+        {drafted?.note ?? null}
         <Input
           value={name}
-          onChangeText={setName}
+          onChangeText={(v) => setTyped({ name: v, dob })}
           placeholder={t('kyc.manual_name')}
           height={48}
           maxLength={200}
@@ -343,7 +371,7 @@ export default function KycScreen() {
         ) : null}
         <Input
           value={dob}
-          onChangeText={setDob}
+          onChangeText={(v) => setTyped({ name, dob: v })}
           placeholder={t('kyc.manual_dob')}
           height={48}
           accessibilityLabel={t('kyc.manual_dob')}
@@ -361,13 +389,13 @@ export default function KycScreen() {
         >
           {busy ? <Spinner /> : t('kyc.manual_submit')}
         </Button>
-      </YStack>
+      </KycPage>
     )
   }
 
   // step === 'choose' (and 'digilocker' shows the same chrome while polling)
   return (
-    <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
+    <KycPage>
       <H2 accessibilityRole="header">{t('kyc.title')}</H2>
       <Paragraph color="$colorPress">{t('kyc.choose_method')}</Paragraph>
       <Paragraph color="$colorPress">{t('kyc.consent_explainer')}</Paragraph>
@@ -415,6 +443,6 @@ export default function KycScreen() {
           {t('kyc.hard_mandatory_block')}
         </Paragraph>
       )}
-    </YStack>
+    </KycPage>
   )
 }

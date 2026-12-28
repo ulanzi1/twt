@@ -43,6 +43,7 @@ const mock = vi.hoisted(() => {
   status: vi.fn<() => Promise<Status>>(),
   lockIn: vi.fn<() => Promise<LockIn>>(),
   next: vi.fn<() => Promise<Next>>(),
+  draft: vi.fn<() => Promise<{ status: string }>>(async () => ({ status: 'none' })),
   renewal: vi.fn<() => Promise<Renewal>>(),
   intent: vi.fn(),
   confirm: vi.fn(),
@@ -62,6 +63,7 @@ vi.mock('../../lib/member-api', () => ({
     vyawasthaShulkHomeCards: () => mock.homeCards(),
     memberLockInStatus: () => mock.lockIn(),
     memberJoiningNextStep: () => mock.next(),
+    registrationDraft: () => mock.draft(), // Story 13.9 — "Continue joining" asks it before it opens a step
     vyawasthaShulkRenewalStatus: () => mock.renewal(),
     vyawasthaShulkIntent: () => mock.intent(),
     vyawasthaShulkConfirm: (...a: unknown[]) => mock.confirm(...a),
@@ -162,6 +164,7 @@ beforeEach(() => {
   for (const f of [mock.status, mock.lockIn, mock.next, mock.renewal, mock.intent, mock.confirm, mock.push, mock.replace, mock.homeCards]) f.mockReset()
   // Story 3.19b — no death report stands: the fee cards may show (the existing legs run with it, unedited).
   mock.homeCards.mockResolvedValue({ feeCards: true })
+  mock.draft.mockReset().mockResolvedValue({ status: 'none' })
   // Story 3.18 — a joined member's next step is `null` (card (a)'s legs, unchanged, run with it).
   mock.next.mockResolvedValue({ nextStep: null })
   // Story 3.17a — Home's cards and the joining-fee screen read the renewal status too: a member who never paid, nothing due.
@@ -238,7 +241,7 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
         expect(cta).toHaveAttribute('data-hint', tr('finish_joining.card_cta_hint'))
         expect(cta).toHaveAttribute('data-accessible', 'true') // R57 — family 13 (a)
         fireEvent.click(cta)
-        expect(mock.push).toHaveBeenCalledWith(`/(signup)/${step}`)
+        await vi.waitFor(() => expect(mock.push).toHaveBeenCalledWith(`/(signup)/${step}`))
         expect(FINISH_JOINING_HREFS[step]).toBe(`/(signup)/${step}`)
         // At most one card: a person who has not joined never sees (a).
         expect(screen.queryByTestId('fee_later-card')).toBeNull()
@@ -258,13 +261,30 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     expect(mock.lockIn).not.toHaveBeenCalled()
   })
 
+  it.each(['undecided', 'stopped'])('Story 13.9 (AC6) — a registration a worker started, %s: "Continue joining" shows it before any step', async (status) => {
+    mock.draft.mockResolvedValue({ status })
+    mock.next.mockResolvedValue({ nextStep: 'nominees' })
+    app(createElement(JoiningFeeHomeCard))
+    fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
+    fireEvent.click(screen.getByTestId('finish_joining-card-cta'))
+    await vi.waitFor(() => expect(mock.push.mock.calls).toEqual([['/(signup)/started-for-you']]))
+  })
+
+  it.each([['accepted', () => Promise.resolve({ status: 'accepted' })], ['failed', () => Promise.reject(new Error('down'))]])('Story 13.9 — the draft read %s: the step, as before', async (_n, answer) => {
+    mock.draft.mockImplementation(answer)
+    mock.next.mockResolvedValue({ nextStep: 'nominees' })
+    app(createElement(JoiningFeeHomeCard))
+    fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
+    await vi.waitFor(() => expect(mock.push.mock.calls).toEqual([['/(signup)/nominees']]))
+  })
+
   it('the status read FAILED but the next step answered ⇒ card (b) still shows (it does not depend on the fee read)', async () => {
     mock.status.mockRejectedValue(new Error('down'))
     mock.next.mockResolvedValue({ nextStep: 'nominees' })
     app(createElement(JoiningFeeHomeCard))
     expect(await screen.findByTestId('finish_joining-card')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('finish_joining-card-cta'))
-    expect(mock.push).toHaveBeenCalledWith('/(signup)/nominees')
+    await vi.waitFor(() => expect(mock.push).toHaveBeenCalledWith('/(signup)/nominees'))
   })
 
   it('`nextStep: null` (joined) ⇒ nothing', async () => {
@@ -338,7 +358,7 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     mock.next.mockResolvedValueOnce({ nextStep: 'assisted' })
     app(createElement(JoiningFeeHomeCard))
     fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
-    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/assisted')
+    await vi.waitFor(() => expect(mock.push).toHaveBeenLastCalledWith('/(signup)/assisted'))
     act(() => mock.blur())
     // A real intermediate save changes the server answer without calling the final-joining invalidation.
     let answer!: (value: Next) => void
@@ -347,7 +367,7 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     await waitFor(() => expect(screen.queryByTestId('finish_joining-card')).toBeNull())
     await act(async () => { answer({ nextStep: 'workplace' }) })
     fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
-    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace')
+    await vi.waitFor(() => expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace'))
   })
 
   it('R1 — a fresh persisted assisted answer is re-read on cold start and cannot be pressed before workplace answers', async () => {
@@ -364,7 +384,7 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     expect(screen.queryByTestId('finish_joining-card')).toBeNull()
     await act(async () => { answer({ nextStep: 'workplace' }) })
     fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
-    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace')
+    await vi.waitFor(() => expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace'))
   })
 
   it('R1 — foreground refreshes a focused Home, but not Home blurred beneath the wizard; the listener is removed on unmount', async () => {
@@ -383,7 +403,7 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     act(() => { for (const listener of mock.foreground) listener('active') })
     await waitFor(() => expect(client.getQueryData(joiningNextStepKey)).toEqual({ nextStep: 'payment' }))
     fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
-    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/payment')
+    await vi.waitFor(() => expect(mock.push).toHaveBeenLastCalledWith('/(signup)/payment'))
     unmount()
     expect(mock.foreground.size).toBe(0)
   })
@@ -404,7 +424,7 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     await act(async () => { oldAnswer({ nextStep: 'assisted' }) })
     expect(client.getQueryData(joiningNextStepKey)).toEqual({ nextStep: 'workplace' })
     fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
-    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace')
+    await vi.waitFor(() => expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace'))
   })
 
   it('R1 — returning Home offline hides a previously fetched step while the new read is paused', async () => {
@@ -421,7 +441,7 @@ describe('Story 3.18 — card (b) "Finish joining", generalised (DL1, DL5; AC3) 
     act(() => onlineManager.setOnline(true))
     await waitFor(() => expect(client.getQueryData(joiningNextStepKey)).toEqual({ nextStep: 'workplace' }))
     fireEvent.click(await screen.findByTestId('finish_joining-card-cta'))
-    expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace')
+    await vi.waitFor(() => expect(mock.push).toHaveBeenLastCalledWith('/(signup)/workplace'))
   })
 })
 

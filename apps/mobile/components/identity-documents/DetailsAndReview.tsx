@@ -1,8 +1,9 @@
 // Story 3.16 (DL5 (5), (6), AC 16) — the person's name and date of birth (the typed-in route's own fields and checks — English
 // letters, `lib/kyc-manual-name.ts`), then the review: three ticks (⛔ images from the server; the local previews are gone after
-// upload), the typed name and date, and Submit, whose busy state is announced.
+// upload), the typed name and date, and Submit, whose busy state is announced. Both scroll (Story 13.9; 3.15a V5).
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ScrollView } from 'react-native'
 import { useT } from '@twt/i18n/react'
 import { H2, Input, Paragraph, Text, YStack } from 'tamagui'
 
@@ -16,9 +17,11 @@ export interface DetailsStepProps {
   readonly dob: string
   readonly onChange: (next: { name: string; dob: string }) => void
   readonly onContinue: () => void
+  /** Story 13.9 — shown under the title (who filled these in). */
+  readonly note?: ReactNode
 }
 
-export function DetailsStep({ name, dob, onChange, onContinue }: DetailsStepProps) {
+export function DetailsStep({ name, dob, onChange, onContinue, note }: DetailsStepProps) {
   const t = useT()
   const [problem, setProblem] = useState<{ key: string; n: number } | null>(null)
   const title = t('kyc.title')
@@ -51,8 +54,10 @@ export function DetailsStep({ name, dob, onChange, onContinue }: DetailsStepProp
   }
 
   return (
-    <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+    <YStack flex={1} justify="center" gap="$4" px="$6" py="$6" bg="$background">
       <H2 accessibilityRole="header">{title}</H2>
+      {note ?? null}
       <Input
         value={name}
         onChangeText={(v) => {
@@ -89,6 +94,7 @@ export function DetailsStep({ name, dob, onChange, onContinue }: DetailsStepProp
       ) : null}
       <BigButton testID="identity-documents-details-continue" label={t('kyc_documents.consent_continue')} onPress={next} accent />
     </YStack>
+    </ScrollView>
   )
 }
 
@@ -153,7 +159,8 @@ export function ReviewStep({
   }
 
   return (
-    <YStack flex={1} justify="center" gap="$4" px="$6" bg="$background">
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+    <YStack flex={1} justify="center" gap="$4" px="$6" py="$6" bg="$background">
       <H2 accessibilityRole="header">{title}</H2>
       {REVIEW_ROW_KEYS.map((k) => (
         <Paragraph key={k}>{t(k)}</Paragraph>
@@ -183,5 +190,6 @@ export function ReviewStep({
         <BigButton testID="identity-documents-review-alternative" label={t('kyc_documents.consent_alternative_link')} onPress={onUseTypedRoute} />
       ) : null}
     </YStack>
+    </ScrollView>
   )
 }

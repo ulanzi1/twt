@@ -1,6 +1,9 @@
 # Trustee Panel — after "This wasn't me": the officer sees the person's name. Also their mobile number, and for how long? (two short confirms)
 
-> **Status: WRITTEN 2026-12-29, ⛔ NOT SENT** (BigDev sends). It follows your answer to question 7 of the note on field workers' registrations (decision `2026-12-29-709`).
+> **Status: SENT 2026-12-29** (BigDev: *"note sent"*). Not recorded: the channel, the send time, and whether the text sent equals this file as committed at `d8b2f3a7d` (E4 re-run after the send, all as
+> stated). ⛔ Ruled yet; frozen from here. This status line was added AFTER the send — it was never shown to the Panel.
+>
+> **Status (as written): WRITTEN 2026-12-29, ⛔ NOT SENT** (BigDev sends). It follows your answer to question 7 of the note on field workers' registrations (decision `2026-12-29-709`).
 > **It does not hold up the building.** Turning the feature on for real people waits for it. ⭐ **Nothing is live.**
 
 **§0 gate (applied before writing):** what the Trust tells an officer about a person, and how long it keeps that. **Split out and decided by us:** where the officer sees it, and that each showing is

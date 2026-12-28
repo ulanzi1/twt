@@ -4807,6 +4807,9 @@ As a family whose member paid the yearly fee in time, and as the finance officer
 **To settle at create-story:** our reading that [`-511`](../../.decision-log.md#decision-2026-11-27-511)'s edges come with it (the same payment reference only; a bank date on the day of death counts as after; one finance officer is enough; also once an appeal sends a refused claim back); how a renewal gets into the app at all once the
 member is dead, and by whom; which year the payment covers; what happens to a trustee's decision already made for that lapse; a Trustee-ratified answer must hold also over 90 days after the lapse, where no exception is possible. The AI-10-1 Policy-meaning note is mandatory.
 
+> ⭐ **2026-12-29 — story file written** (`bmad-create-story 6.39d`, ledger `2026-12-29b`): `_bmad-output/implementation-artifacts/6-39d-bank-date-for-a-renewal-entered-after-the-death.md` (v1.0, `ready-for-dev`; AC1–AC8 are there). In brief, as PROPOSED for BigDev at its Task 0.2: the finance officer's existing act also works for a
+> payment entered after the lapse; the lapse check counts it for the year it buys and the three months after; staff may enter the payment number a family gives once a claim is filed, because the app hides the fee cards from then on. One Panel question (a trustee said no, then the bank shows the member had paid), which holds the first fee-required flip, ⛔ the build. ⛔ Validated yet. ⛔ Built yet.
+
 ### Story 6.40: A Family Can Open Their Own Claim's Status and the Reason It Was Refused `[SURFACE]`
 
 > ⚠ **Added 2026-12-01** — row `6-40-family-appeal-card-and-claimant-identity` (`backlog`) minted by author-commit

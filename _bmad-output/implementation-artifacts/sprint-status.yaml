@@ -1,3 +1,4 @@
+# last_updated: 2026-12-29b (STORY 6.39d - CREATED via bmad-create-story: backlog -> ready-for-dev, story v1.0, not validated, no code, no test suite run. The finance officer's bank date also counts for a yearly fee entered after the death (-656 item 12); build decisions DL1-DL11 and staff words T1-T12 are proposed for BigDev; one Panel question (a trustee said no, then the bank shows the member had paid) holds the first fee-required flip, not the build. Records only.)
 # last_updated: 2026-12-30a (STORY 7.21 - DONE. PR #440 LANDED on main by fast-forward, d13a64aab..5ecb5a17f, 23 commits: PR run 52583275006 53/53 on attempt 1; main's run 52586430781 53/53 on attempt 1. Row review -> done. Two trustees decide every contribution amount: one enters it, a different one approves it; a Pariwar Admin or Super Admin can do neither. Migration 0269, permission catalog 83. Nothing is deployed; before the first real Pariwar two trustees need an account there. Rows 6.39d and 13.6a: raise 0267 / 0268's journal `when` above 0269's. No Panel question.)
 # last_updated: 2026-12-29at (STORY 7.21 - tests added for what the second review round changed, PRD FR-15 relabelled (b03d29786); 13 deliberate breaks each caught; admin 3821 pass. No product code changed. Stays review, story v2.6; the branch is now being pushed and a PR opened.)
 # last_updated: 2026-12-29as (STORY 7.21 - browser pass of the review fixes: 48 of 48 in Chromium and WebKit with stubbed server answers; the page before the fixes fails 44. No code changed; stays review, story v2.5. Not pushed.)
@@ -23653,7 +23654,10 @@ development_status:
   6-39c-lapse-check-at-claim-time-and-the-panel-exception: done
   # 6-39d — NEW 2026-12-26 (author-commit `2026-12-26-657`; BigDev: "yes add it"): the finance officer confirms the BANK's date for a RENEWAL paid before the death but entered after it, and the member counts as paid (`2026-12-26-656` item 12,
   # Trustee-ratified Q6 A). Extends 6-39a's record (the joining fee only) and feeds 6-39c's lapse check; build it after 6-39c. Holds the FIRST FEE-REQUIRED FLIP: roster Row 59 leg (i). AI-10-1 Policy meaning mandatory.
-  6-39d-bank-date-for-a-renewal-entered-after-the-death: backlog
+  # ⭐ 2026-12-29 (ledger `2026-12-29b`, `bmad-create-story 6.39d`): story file `6-39d-bank-date-for-a-renewal-entered-after-the-death.md` (v1.0) in its own worktree (`.claude/worktrees/6-39d-bank-date-for-a-renewal`, pinned
+  # `3dc7b5ffe`). One table, two kinds of payment; the lapse check counts the payment for the year it buys plus its grace; staff may enter the number a family gives (DL7). DL1-DL11, T1-T12 PROPOSED (Task 0.2); one Panel
+  # question, PQ1 (Task 0.3). backlog -> ready-for-dev. ⛔ Validated.
+  6-39d-bank-date-for-a-renewal-entered-after-the-death: ready-for-dev
   # 6-40 — a family can open their own claim's status and the reason it was refused: mount `AppealStatusCard` and settle the claimant
   # identity (the member appeal routes 404 for every production claim — deferred-work 6.19c item). Minted by author-commit `2026-12-01-535`
   # item 10 (BigDev: "Yes — add a backlog row (Recommended)"). Before go-live: roster Row 60 (c)'s member half waits on it.

@@ -34,6 +34,9 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 - **The comment on the `bank-parsers` shard in `.github/workflows/ci.yml` says "3 runs in a row".** It was three attempts over two runs (`main`'s, twice, and PR #434's first). ⭐ Trigger: the
   next code change to that file; not worth a full CI run of its own.
   - *Dated 2026-12-28 (`2026-12-28-706`):* **CLOSED.**
+- **11b.18-CR-W8 — made-up pools in the domain tests can draw the same name.** `packages/domain/tests/integration/_helpers.ts` `seedPool` names a pool `P-2026-07-` and three characters of a random id; two
+  pools of one Pariwar with the same three break a unique constraint. `sahyog-totals.spec.ts` failed on it in PR #435's run `52339664120`, attempt 1. Fix: the whole id (as PR #368 did elsewhere).
+  ⭐ Trigger: the next code change, most likely row `7-27`; not worth a full CI run of its own.
 - **Found in the second review round and FIXED: a connection that broke during a query ended the whole API process.** `createDb` listened for errors on idle clients only. Older than this
   story, and it applied to every query, not only to a COMMIT. `packages/domain/src/db.ts`; proved with a relay that cuts the real connection (`settings/lost-commit-answer.spec.ts`).
 - **11b.18-CR-W2 — when nobody can say whether one of these four settings was saved, its audit line stays as written.** The answer to the COMMIT is lost AND Postgres does not answer for a few seconds (at most four). The

@@ -592,3 +592,4 @@ Against `f2c87d4a7`.
 | 2026-12-28 | 2.1 | After `done`: what was left open (`2026-12-28-706`). `11b.18-CR-W3`, `-W6`, `-W7` closed; `-W2`, `-W4` accepted; `-W5` is row `7-27`. Branch `story/11b-18-open-items`. |
 | 2026-12-28 | 2.2 | BigDev listened to the page with VoiceOver: all heard (`2026-12-28-706` item 5). |
 | 2026-12-28 | 2.3 | Independent review of `story/11b-18-open-items`: no code defect that blocks. The runbook's note corrected, a log text made neutral, one test added. One item is not reachable: a save under way when the Pariwar changes (the routes give each Pariwar a new page). |
+| 2026-12-28 | 2.4 | The open items LANDED on `main`: PR #435, `9961f02d2..0f1c21bd5`, fast-forward, 7 commits; PR run `52339664120`, 53/53 on attempt 2 (attempt 1: two made-up pools with one name, `11b.18-CR-W8`, and a hung checkout); `main`'s own run `52345354965`, 53/53 on attempt 1. |

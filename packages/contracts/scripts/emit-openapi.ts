@@ -28,6 +28,8 @@ extendZodWithOpenApi(z);
 
 // Dynamic imports so extendZodWithOpenApi runs before schema construction.
 const { HealthResponse } = await import('../src/_common/health.js');
+// Story 13.9 — a registration a field worker starts for a person.
+const registrationDraftContracts = await import('../src/registration-drafts/index.js');
 const { ErrorResponse } = await import('../src/_common/errors.js');
 // Story 1.7 — Pariwar-Passport transport contracts. Register components/schemas
 // only (no paths): apps/api routes land at Story 1.9+, so a `paths` entry would
@@ -7078,6 +7080,146 @@ fieldWorkerVisitActOn(
   fieldWorkerSelfComponents.FieldWorkerVisitCancelBody,
   null,
 );
+
+// ── Story 13.9 — a registration a FIELD WORKER starts for a person; the person reviews and submits it (`2026-11-27-516`, `2026-12-26-661`, `2026-12-29-709`) ──
+// ⛔ A health field on any of these. The worker's answers never carry a stored number, date of birth, workplace, designation or nominee.
+type RouteResponses = Parameters<typeof registry.registerPath>[0]['responses'];
+const draftParams = registrationDraftContracts.RegistrationDraftParams;
+const draftWrite = jsonOf(registrationDraftContracts.RegistrationDraftWriteResponse.openapi('RegistrationDraftWriteResponse'));
+const draftWorkerErrors = {
+  401: errorResponse('auth.session_required'),
+  403: errorResponse('field_worker.not_active (checked again inside each write) · authz.forbidden'),
+  404: errorResponse('registration_draft.not_available — starting registrations is switched off · registration_draft.not_found — not this worker’s, gone, expired or stopped (one answer)'),
+  429: errorResponse('rate_limit.exceeded'),
+};
+const draftWrite400 = errorResponse('request.validation · field_worker.idempotency_key_required');
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/field-worker/me/registrations',
+  summary: 'Field worker registrations — start one for a person: their mobile number and name',
+  description:
+    'Key `field_worker.self_register` on `self`. `Idempotency-Key` required. One text goes to the person, naming the worker; the draft is deleted 30 days after it was ' +
+    'started. 200 with `existing: true` when this worker already started one for the number: nothing changes. Ten attempts an hour, refused ones counted.',
+  tags: ['field-worker-self'],
+  request: { body: { content: jsonOf(registrationDraftContracts.RegistrationDraftStartBody.openapi('RegistrationDraftStartBody')), required: true } },
+  responses: {
+    200: { description: 'This worker’s own open draft, unchanged', content: draftWrite },
+    201: { description: 'Started, or a stopped one opened again', content: draftWrite },
+    400: draftWrite400,
+    ...draftWorkerErrors,
+    409: errorResponse(
+      'registration_draft.pariwar_not_open · registration_draft.number_unavailable — one answer whatever the reason · registration_draft.changed_meanwhile · field_worker.idempotency_in_progress',
+    ),
+    422: errorResponse('registration_draft.mobile_invalid'),
+    429: errorResponse('rate_limit.exceeded · registration_draft.limit_reached — the daily or the open-at-once cap'),
+    503: errorResponse('registration_draft.text_unavailable — the text to the person cannot be sent'),
+  } as RouteResponses,
+});
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/field-worker/me/registrations',
+  summary: 'Field worker registrations — the ones this worker started, newest first',
+  description: 'Key `field_worker.self_register` on `self`. The person’s name and which sections are filled, never what they hold. At most 25 a page; one audit line a page. `no-store`.',
+  tags: ['field-worker-self'],
+  request: { query: registrationDraftContracts.RegistrationDraftsQuery },
+  responses: {
+    200: { description: 'A page of drafts', content: jsonOf(registrationDraftContracts.RegistrationDraftsPage.openapi('RegistrationDraftsPage')) },
+    400: errorResponse('field_worker.cursor_invalid · request.validation'),
+    ...draftWorkerErrors,
+    503: errorResponse('registration_draft.decrypt_unavailable'),
+  } as RouteResponses,
+});
+for (const [section, body, invalid] of [
+  ['details', registrationDraftContracts.RegistrationDraftDetailsBody.openapi('RegistrationDraftDetailsBody'), 'registration_draft.date_of_birth_invalid'],
+  ['workplace', registrationDraftContracts.RegistrationDraftWorkplaceBody, 'workplace.* — the posting route’s refusals'],
+  ['designation', registrationDraftContracts.RegistrationDraftDesignationBody, 'life_events.designation_invalid'],
+  ['nominees', registrationDraftContracts.RegistrationDraftNomineesBody.openapi('RegistrationDraftNomineesBody'), null],
+] as const) {
+  registry.registerPath({
+    method: 'put',
+    path: `/api/v1/field-worker/me/registrations/{draftId}/${section}`,
+    summary: `Field worker registrations — replace the ${section} section`,
+    description: 'Key `field_worker.self_register` on `self`. `Idempotency-Key` required. Checked by the rules self-signup uses. The answer says which sections are filled.',
+    tags: ['field-worker-self'],
+    request: { params: draftParams, body: { content: jsonOf(body), required: true } },
+    responses: {
+      200: { description: 'Saved', content: draftWrite },
+      400: draftWrite400,
+      ...draftWorkerErrors,
+      409: errorResponse('registration_draft.already_accepted — the person is finishing it · field_worker.idempotency_in_progress'),
+      ...(invalid === null ? {} : { 422: errorResponse(invalid) }),
+    } as RouteResponses,
+  });
+}
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/field-worker/me/registrations/{draftId}/stop',
+  summary: 'Field worker registrations — stop one',
+  description:
+    'Key `field_worker.self_register` on `self`. `Idempotency-Key` required. Deleted if its text certainly never went; otherwise its name and contents are deleted and a bare record stays ' +
+    'until its day 30, so that the person can still say "This wasn’t me".',
+  tags: ['field-worker-self'],
+  request: { params: draftParams, body: { content: jsonOf(registrationDraftContracts.RegistrationDraftStopBody), required: true } },
+  responses: {
+    200: { description: 'Stopped (also when it already was)', content: draftWrite },
+    400: draftWrite400,
+    ...draftWorkerErrors,
+    409: errorResponse('registration_draft.already_accepted · field_worker.idempotency_in_progress'),
+  } as RouteResponses,
+});
+const draftMemberErrors = { 401: errorResponse('auth.session_required'), 429: errorResponse('rate_limit.exceeded') };
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/member/registration-draft',
+  summary: 'The registration a field worker started for this person, if any',
+  description:
+    'Found by the signed-in person’s own number. Before they continue: who started it, when, the name typed and which sections are filled; the contents only after. A section they have sent ' +
+    'themselves is left out. `told` says who hears of a "This wasn’t me". One audit line a read. `no-store`.',
+  tags: ['member-signup'],
+  responses: {
+    200: { description: '`none`, `undecided`, `stopped` or `accepted`', content: jsonOf(registrationDraftContracts.MemberRegistrationDraft.openapi('MemberRegistrationDraft')) },
+    ...draftMemberErrors,
+    503: errorResponse('registration_draft.decrypt_unavailable'),
+  } as RouteResponses,
+});
+for (const [act, summary, description, response, conflict] of [
+  ['accept', 'Continue: the draft becomes the person’s to finish', 'Records the worker’s code when none is recorded yet. Submits nothing and agrees to nothing. Safe to repeat.', registrationDraftContracts.RegistrationDraftAcceptResponse.openapi('RegistrationDraftAcceptResponse'), null],
+  ['not-me', '"This wasn’t me": delete the draft', 'Until Submit. Tells the District Admin of the worker’s district (or the Pariwar Admins). What the person has sent themselves stays.', registrationDraftContracts.RegistrationDraftDeleteResponse.openapi('RegistrationDraftDeleteResponse'), null],
+  ['dismiss', '"Join by myself": delete a draft the worker stopped', 'Tells nobody.', registrationDraftContracts.RegistrationDraftDeleteResponse, 'registration_draft.not_stopped — it is open again; read it again'],
+] as const) {
+  registry.registerPath({
+    method: 'post',
+    path: `/api/v1/member/registration-draft/${act}`,
+    summary,
+    description,
+    tags: ['member-signup'],
+    request: { body: { content: jsonOf(registrationDraftContracts.RegistrationDraftActBody), required: true } },
+    responses: {
+      200: { description: 'What happened', content: jsonOf(response) },
+      400: errorResponse('request.validation'),
+      ...draftMemberErrors,
+      ...(conflict === null ? {} : { 409: errorResponse(conflict) }),
+    } as RouteResponses,
+  });
+}
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/p/{pariwarId}/field-workers/notices/{noticeId}/person',
+  summary: 'A refused registration — the name the worker typed and the number of the person who refused',
+  description:
+    'No key: only the officer the notice was sent to, while they hold the role for that district or Pariwar. One audit line a press. Kept until the registration’s day 30. ⚠ With a mistyped ' +
+    'number the name and the number belong to two people. `no-store`.',
+  tags: ['field-workers'],
+  request: { params: registrationDraftContracts.FieldWorkerNoticeParams },
+  responses: {
+    200: { description: '`kept` or `no_longer_kept`', content: jsonOf(registrationDraftContracts.FieldWorkerNoticePersonResponse.openapi('FieldWorkerNoticePersonResponse')) },
+    400: errorResponse('request.validation'),
+    401: fieldWorkersNoSession,
+    403: errorResponse('registration_draft.refusal_not_allowed'),
+    404: errorResponse('registration_draft.refusal_not_found · pariwar.not_found'),
+    503: errorResponse('registration_draft.decrypt_unavailable'),
+  } as RouteResponses,
+});
 
 const generator = new OpenApiGeneratorV31(registry.definitions);
 

@@ -298,6 +298,9 @@ export * from './member-offers/index.js';
 // `field_worker.register`, district dimension): a shape-only request and a 201 that carries ⛔ attribution code (QE22). The
 // state / KYC tuples are drift-guarded against @twt/domain by tests/field-workers.test.ts.
 export * from './field-workers/index.js';
+// Story 13.9 (`2026-12-26-661`, `2026-12-29-709`) — a registration a field worker starts for a person: the worker's start / sections / list, the
+// person's review (continue, "This wasn't me"), and the officer's one press on a refusal. ⛔ A health field.
+export * from './registration-drafts/index.js';
 // Story 14.3 (`2026-11-20-467`) — the personal data breach register (`/api/v1/data-protection/…`, GLOBAL key `breach.manage`): open /
 // append requests (one strict payload per entry kind), the detail / list / signals / members-on-record DTOs, the ONE derivation
 // (`deriveBreachIncidentView`) and the three Rule-7 drafts (`buildBreachDrafts` — drafted, never sent). The kind / source tuples and

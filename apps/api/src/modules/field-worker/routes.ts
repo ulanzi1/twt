@@ -75,6 +75,8 @@ import {
   FieldWorkerMoveRequestResult,
   FieldWorkerNoticeListQuery,
   FieldWorkerNoticePage,
+  FieldWorkerNoticeParams,
+  FieldWorkerNoticePersonResponse,
   MarkFieldWorkerNoticesSeenRequest,
   OpenFieldWorkerMoveRequestRequest,
   RefuseFieldWorkerMoveRequestRequest,
@@ -209,7 +211,7 @@ export function registerFieldWorkerRoutes(app: FastifyInstance, deps: AppDeps): 
   // ── Story 13.1d (AD6) — the move requests and the notices. Static segments (`move-requests`, `notices`) are registered BEFORE
   // `/:fieldWorkerId` (as `/districts`): a static segment beats a parametric one in find-my-way, and the UUID param could never match. ──
   const moveRequests = createFieldWorkerMoveRequestHandlers(deps);
-  const notices = createFieldWorkerNoticeHandlers();
+  const notices = createFieldWorkerNoticeHandlers(deps);
   const perRequest = (key: string, gateFor: MoveRequestGateFor) => [
     session,
     scope,
@@ -280,6 +282,17 @@ export function registerFieldWorkerRoutes(app: FastifyInstance, deps: AppDeps): 
       preHandler: [session, scope],
     },
     notices.seen,
+  );
+  // Story 13.9 (AC13, I19) — RE-EXAMINED, as the note above asks: this one gives a name and a number, so the handler requires the notice's own recipient
+  // AND the role it was sent to, now, and writes an audit line before it decrypts. Still ⛔ a key: no key says "the officer who was told".
+  r.post(
+    '/api/v1/p/:pariwarId/field-workers/notices/:noticeId/person',
+    {
+      schema: { params: FieldWorkerNoticeParams, response: { 200: FieldWorkerNoticePersonResponse }, tags: [TAG] },
+      config: { rateLimit: limits.write },
+      preHandler: [session, scope],
+    },
+    notices.person,
   );
 
   // ── Story 13.1f (AD13) — the appeal record's STATIC routes, registered HERE with the other static segments (`move-requests`, `notices`,

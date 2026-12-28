@@ -27,7 +27,8 @@
 
 import type { VyawasthaShulkConfirmResponse } from '@twt/contracts';
 import { eq, sql } from 'drizzle-orm';
-import { type ids, member as memberDomain, schema } from '@twt/domain';
+import { type ids, member as memberDomain, registrationDraft, schema } from '@twt/domain';
+import { getLogger } from '@twt/logger';
 
 import { ConflictError, ServiceUnavailableError } from '../../http-errors.js';
 import type { ScopeTx } from '../../types.js';
@@ -58,6 +59,8 @@ export interface EnterLockInInput {
    * passes it.
    */
   afterStateRead?: (state: memberDomain.MemberLifecycleState, scopeTx: ScopeTx) => Promise<void>;
+  /** TEST SEAM (Story 13.9, AC11) — a draft clean-up that fails. Production never passes it. */
+  removeDrafts?: typeof registrationDraft.removeDraftsOfMember;
 }
 
 export interface EnterLockInResult {
@@ -79,11 +82,33 @@ async function storedLockInDays(scopeTx: ScopeTx, memberId: MemberId): Promise<n
 }
 
 /**
+ * Story 13.9 (AC11) — the person has joined: a registration a field worker started for them goes, decided or not. ⭐ On EVERY path that answers
+ * "entered", so a repeated Submit also clears one an earlier failure left. ⛔ A joining may never fail because of a draft: the clean-up is under its
+ * own SAVEPOINT, a failure of it is rolled back alone and logged, and the hourly job deletes the draft on day 30 at the latest.
+ */
+async function clearRegistrationDraft(scopeTx: ScopeTx, input: EnterLockInInput): Promise<void> {
+  await scopeTx.client.query('SAVEPOINT registration_draft_cleared');
+  try {
+    await (input.removeDrafts ?? registrationDraft.removeDraftsOfMember)(scopeTx.tx, { pariwarId: input.pariwarId, memberId: input.memberId });
+    await scopeTx.client.query('RELEASE SAVEPOINT registration_draft_cleared');
+  } catch (err) {
+    await scopeTx.client.query('ROLLBACK TO SAVEPOINT registration_draft_cleared');
+    getLogger().error({ component: 'enter-lock-in', error: err instanceof Error ? err.name : 'unknown' }, 'a registration draft was not deleted at joining');
+  }
+}
+
+/**
  * Enter lock-in for a `pending-fee` member on `scopeTx` (the caller's open scope transaction, which it
  * commits). Throws 409 `vyawastha_shulk.member_terminal` for a terminal member and 503
  * `lock_in.policy_unavailable` when the Pariwar's clause is unprovisioned.
  */
 export async function enterLockIn(scopeTx: ScopeTx, input: EnterLockInInput): Promise<EnterLockInResult> {
+  const result = await enterLockInOnce(scopeTx, input);
+  if (result.lockInEntered) await clearRegistrationDraft(scopeTx, input);
+  return result;
+}
+
+async function enterLockInOnce(scopeTx: ScopeTx, input: EnterLockInInput): Promise<EnterLockInResult> {
   const { memberId, pariwarId, memberIdStr, now, joiningEvent } = input;
 
   // (1) Serialise every joining act of this member (I3).

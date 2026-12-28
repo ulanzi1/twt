@@ -33,6 +33,7 @@ import { createPeopleHandler } from './people.js';
 import { nextVisitsOrNull } from './next-visits.js';
 import { peopleCountsOrNull } from './people-counts.js';
 import { peopleListOnOrClosed } from './people-switch.js';
+import { registerFieldWorkerRegistrationRoutes, registrationsOpenIn } from './registrations.js';
 import { registerFieldWorkerVisitRoutes } from './visits.js';
 
 export const FIELD_WORKER_SELF_READ_KEY = 'field_worker.self_read';
@@ -77,6 +78,7 @@ export function registerFieldWorkerSelfModule(app: FastifyInstance, deps: AppDep
         code: held.code,
         counts,
         nextVisits: next === null ? null : next.map((v) => ({ visitId: v.visitId, plannedOn: v.plannedOn, kind: v.kind, expectedPeople: v.expectedPeople })),
+        canStartRegistrations: registrationsOpenIn(deps, pariwarId), // Story 13.9 (QE12 A, QE13 A)
       };
       return reply.header('Cache-Control', 'no-store').send(body);
     },
@@ -93,4 +95,6 @@ export function registerFieldWorkerSelfModule(app: FastifyInstance, deps: AppDep
 
   // Story 13.3c — the worker's own visit plan (five routes, `field_worker.self_plan`).
   registerFieldWorkerVisitRoutes(app, deps);
+  // Story 13.9 — the registrations the worker starts for people (`field_worker.self_register`).
+  registerFieldWorkerRegistrationRoutes(app, deps);
 }

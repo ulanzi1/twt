@@ -1081,7 +1081,13 @@ export function permissionKey(value: string): PermissionKey {
 // drive's target. The system calculates the target (assigned members × the pool's fixed amount) and nothing read the typed one, so the key named a power that did
 // not exist. Removed, ⛔ not deprecated: `DEPRECATED_KEY_SUCCESSOR` needs a successor key and there is none. Nothing to clean up: a grant stores a ROLE, ⛔ never
 // a key. `pariwar.manage_drive_target_visibility` (who may SEE the target; `super_admin` ONLY) stays. 80 / 120 READ LIVE at `f2c87d4a7`. `defaultRoleBundles` stays 13.
-export const PERMISSION_CATALOG_VERSION = 81 as const;
+//
+// ⭐ Story 13.9 (a field worker starts a registration; the Panel's `2026-12-29-709` Q3 A CONFIRMS it, under `-059` B(3)) — 81 → 82, ONE key (119 → 120):
+// `field_worker.self_register` — the worker starts, fills in, lists and stops their OWN drafts, and searches workplaces while doing so. `self`-dimension; the
+// `field_worker` role ONLY (+ derived super_admin, harmless: an admin cannot present a worker token). It reads back nothing stored but a name and which
+// sections are filled. REUSE CHECK — ⛔ `field_worker.self_plan` (their own visits: nobody else's details), ⛔ `field_worker.self_read_members` (a read, of
+// people who are members). 81 / 119 READ LIVE at `3dc7b5ffe`. `defaultRoleBundles` stays 13 — ⛔ no new role.
+export const PERMISSION_CATALOG_VERSION = 82 as const;
 
 /**
  * The grounded v1 seed keys (architecture + epic + PRD references only — see file
@@ -1790,6 +1796,8 @@ export const SEED_PERMISSION_KEYS = [
   'claim.authorise_succession_payment',
   // Story 6.39c (`2026-12-26-654` DL10; the WHO `2026-12-25-644` F3 A) — see the catalog note above. Appended at the END — ⛔ a reorder.
   'claim.decide_lapse_exception',
+  // Story 13.9 (`2026-12-29-709` Q3 A) — see the catalog note above. Appended at the END — ⛔ a reorder.
+  'field_worker.self_register',
 ] as const;
 
 /** The literal union of the v1 seed keys (extends per-epic as keys are added). */

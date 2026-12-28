@@ -54,6 +54,16 @@ import {
   FieldWorkerSelfPeoplePage,
   FieldWorkerVisitResponse,
   FieldWorkerVisitsPage,
+  MemberRegistrationDraft,
+  RegistrationDraftAcceptResponse,
+  RegistrationDraftDeleteResponse,
+  type RegistrationDraftDesignationBody,
+  type RegistrationDraftDetailsBody,
+  type RegistrationDraftNomineesBody,
+  RegistrationDraftsPage,
+  type RegistrationDraftStartBody,
+  type RegistrationDraftWorkplaceBody,
+  RegistrationDraftWriteResponse,
   MemberFullSession,
   MemberHomeSectionsResponse,
   MemberIdentityCheckNoticeResponse,
@@ -300,6 +310,23 @@ const TERMS_BASE = '/api/v1/member/terms';
 const VYAWASTHA_SHULK_BASE = '/api/v1/member/vyawastha-shulk';
 const ASSISTED_CODE_PATH = '/api/v1/member/signup/assisted-code';
 const MEMBER_HOME_BASE = '/api/v1/member';
+/** The workplace picker's search, for a member (Story 6.36a) and for a field worker (Story 13.9). */
+export interface WorkplaceSearchParams {
+  readonly district: string;
+  readonly kind: WorkplaceKindWire;
+  readonly q?: string;
+  readonly limit?: number;
+  readonly cursor?: string;
+}
+function workplaceSearchQuery(params: WorkplaceSearchParams): string {
+  const search = new URLSearchParams({ district: params.district, kind: params.kind });
+  if (params.q !== undefined && params.q.trim() !== '') search.set('q', params.q.trim());
+  if (params.limit !== undefined) search.set('limit', String(params.limit));
+  if (params.cursor !== undefined) search.set('cursor', params.cursor);
+  return search.toString();
+}
+const REGISTRATION_DRAFT_PATH = '/api/v1/member/registration-draft';
+const WORKER_REGISTRATIONS_PATH = '/api/v1/field-worker/me/registrations';
 const CONTRIBUTION_BASE = '/api/v1/member/contribution';
 const LIFE_EVENTS_BASE = '/api/v1/member/life-events';
 const WITHDRAWAL_BASE = '/api/v1/member/withdrawal';
@@ -671,6 +698,24 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
      */
     memberJoiningNextStep(): Promise<MemberJoiningNextStepResult> {
       return call(`${MEMBER_HOME_BASE}/joining/next-step`, MemberJoiningNextStepResponse, undefined, true, 'GET');
+    },
+
+    // ── A registration a field worker started for this person (Story 13.9) ───────
+    /** The person's one draft: `none`, `undecided` (no contents), `stopped`, or `accepted` with what they have not sent themselves (auth). */
+    registrationDraft(signal?: AbortSignal): Promise<MemberRegistrationDraft> {
+      return call(REGISTRATION_DRAFT_PATH, MemberRegistrationDraft, undefined, true, 'GET', undefined, undefined, signal);
+    },
+    /** Continue. Safe to repeat. ⚠ A timeout is an UNKNOWN outcome: read the draft again before showing an error (auth). */
+    acceptRegistrationDraft(): Promise<RegistrationDraftAcceptResponse> {
+      return call(`${REGISTRATION_DRAFT_PATH}/accept`, RegistrationDraftAcceptResponse, {}, true);
+    },
+    /** "This wasn't me". `nothing_to_delete`: ⛔ say anyone was told (auth). */
+    refuseRegistrationDraft(): Promise<RegistrationDraftDeleteResponse> {
+      return call(`${REGISTRATION_DRAFT_PATH}/not-me`, RegistrationDraftDeleteResponse, {}, true);
+    },
+    /** "Join by myself", for one the worker stopped; tells nobody. 409 `registration_draft.not_stopped`: read it again (auth). */
+    dismissRegistrationDraft(): Promise<RegistrationDraftDeleteResponse> {
+      return call(`${REGISTRATION_DRAFT_PATH}/dismiss`, RegistrationDraftDeleteResponse, {}, true);
     },
 
     // ── Annual renewal (Story 3.8) ──────────────────────────────────────────────
@@ -1141,14 +1186,10 @@ export function createMemberAuthClient(opts: MemberAuthClientOptions) {
 
     /** Story 6.36a — the picker's server-side search: one district's listed schools or offices (auth). */
     workplaceSearch(
-      params: { district: string; kind: WorkplaceKindWire; q?: string; limit?: number; cursor?: string },
+      params: WorkplaceSearchParams,
       opts: { signal?: AbortSignal } = {},
     ): Promise<WorkplaceSearchResult> {
-      const search = new URLSearchParams({ district: params.district, kind: params.kind });
-      if (params.q !== undefined && params.q.trim() !== '') search.set('q', params.q.trim());
-      if (params.limit !== undefined) search.set('limit', String(params.limit));
-      if (params.cursor !== undefined) search.set('cursor', params.cursor);
-      return call(`${LIFE_EVENTS_BASE}/workplaces?${search.toString()}`, WorkplaceSearchResponse, undefined, true, 'GET', undefined, undefined, opts.signal);
+      return call(`${LIFE_EVENTS_BASE}/workplaces?${workplaceSearchQuery(params)}`, WorkplaceSearchResponse, undefined, true, 'GET', undefined, undefined, opts.signal);
     },
 
     /** Story 6.36a — the member's OWN posting history, newest first (auth). */
@@ -1331,6 +1372,14 @@ export type FieldWorkerHome = z.output<typeof FieldWorkerSelfHome>;
 export type FieldWorkerPeoplePage = z.output<typeof FieldWorkerSelfPeoplePage>;
 export type FieldWorkerPersonLine = FieldWorkerPeoplePage['items'][number];
 /** Story 13.3c — the worker's own visit plan. */
+/** Story 13.9 — each section of a draft and its body. */
+export interface RegistrationSectionBodies {
+  readonly details: RegistrationDraftDetailsBody;
+  readonly workplace: RegistrationDraftWorkplaceBody;
+  readonly designation: RegistrationDraftDesignationBody;
+  readonly nominees: RegistrationDraftNomineesBody;
+}
+
 export type FieldWorkerVisitsPageResult = z.output<typeof FieldWorkerVisitsPage>;
 export type FieldWorkerVisitItem = FieldWorkerVisitsPageResult['items'][number];
 export type FieldWorkerNextVisitItem = NonNullable<FieldWorkerHome['nextVisits']>[number];
@@ -1399,6 +1448,37 @@ export function createFieldWorkerClient(opts: MemberAuthClientOptions) {
       return call(`/api/v1/field-worker/me/visits/${encodeURIComponent(visitId)}/cancel`, FieldWorkerVisitResponse, {}, true, 'POST', undefined, {
         'idempotency-key': idempotencyKey,
       });
+    },
+
+    // ── Story 13.9 — the registrations this worker starts for people. A write answers ids, dates and which sections are filled, never the name or
+    // what a section holds. One `Idempotency-Key` per payload, resent with the SAME payload after an unknown outcome. Key on the error CODE.
+    registrations(cursor?: string): Promise<RegistrationDraftsPage> {
+      return call(`${WORKER_REGISTRATIONS_PATH}${cursor === undefined ? '' : `?${new URLSearchParams({ cursor }).toString()}`}`, RegistrationDraftsPage, undefined, true, 'GET');
+    },
+    startRegistration(body: RegistrationDraftStartBody, idempotencyKey: string): Promise<RegistrationDraftWriteResponse> {
+      return call(WORKER_REGISTRATIONS_PATH, RegistrationDraftWriteResponse, body, true, 'POST', undefined, { 'idempotency-key': idempotencyKey });
+    },
+    saveRegistrationSection<S extends keyof RegistrationSectionBodies>(
+      draftId: string,
+      section: S,
+      body: RegistrationSectionBodies[S],
+      idempotencyKey: string,
+    ): Promise<RegistrationDraftWriteResponse> {
+      return call(`${WORKER_REGISTRATIONS_PATH}/${encodeURIComponent(draftId)}/${section}`, RegistrationDraftWriteResponse, body, true, 'PUT', undefined, {
+        'idempotency-key': idempotencyKey,
+      });
+    },
+    stopRegistration(draftId: string, idempotencyKey: string): Promise<RegistrationDraftWriteResponse> {
+      return call(`${WORKER_REGISTRATIONS_PATH}/${encodeURIComponent(draftId)}/stop`, RegistrationDraftWriteResponse, {}, true, 'POST', undefined, {
+        'idempotency-key': idempotencyKey,
+      });
+    },
+    /** The workplace picker's two reads, with the WORKER's token (the member ones need a member's). */
+    registrationWorkplaceDistricts(): Promise<WorkplaceDistrictsResult> {
+      return call(`${WORKER_REGISTRATIONS_PATH}/workplaces/districts`, WorkplaceDistrictsResponse, undefined, true, 'GET');
+    },
+    registrationWorkplaces(params: WorkplaceSearchParams, opts: { signal?: AbortSignal } = {}): Promise<WorkplaceSearchResult> {
+      return call(`${WORKER_REGISTRATIONS_PATH}/workplaces?${workplaceSearchQuery(params)}`, WorkplaceSearchResponse, undefined, true, 'GET', undefined, undefined, opts.signal);
     },
   };
 }

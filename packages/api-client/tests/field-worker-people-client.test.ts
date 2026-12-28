@@ -39,7 +39,7 @@ describe('createFieldWorkerClient — people() and me()', () => {
     const { calls, impl } = fakeFetch([
       { status: 200, body: { items: [line], nextCursor: 'eyJhIjoiMyJ9' } },
       { status: 200, body: { items: [], nextCursor: null } },
-      { status: 200, body: { district: 'Patna', code: '123456', counts: { usedCode: 1, identityChecked: 0, feePaid: 0 }, nextVisits: [] } },
+      { status: 200, body: { district: 'Patna', code: '123456', counts: { usedCode: 1, identityChecked: 0, feePaid: 0 }, nextVisits: [], canStartRegistrations: false } },
     ]);
     const c = createFieldWorkerClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });
     expect(await c.people()).toEqual({ items: [line], nextCursor: 'eyJhIjoiMyJ9' });
@@ -70,8 +70,8 @@ describe('createFieldWorkerClient — people() and me()', () => {
     const { impl } = fakeFetch([
       { status: 200, body: { district: 'Patna', code: '123456', counts } },
       { status: 200, body: { district: 'Patna', code: '123456', counts: null } },
-      { status: 200, body: { district: 'Patna', code: '123456', counts, nextVisits: [] } },
-      { status: 200, body: { district: 'Patna', code: '123456', counts, nextVisits: null } },
+      { status: 200, body: { district: 'Patna', code: '123456', counts, nextVisits: [], canStartRegistrations: false } },
+      { status: 200, body: { district: 'Patna', code: '123456', counts, nextVisits: null, canStartRegistrations: false } },
     ]);
     const c = createFieldWorkerClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });
     await expect(c.me()).rejects.toThrow();
@@ -84,7 +84,7 @@ describe('createFieldWorkerClient — people() and me()', () => {
   it('13.3f — a 13.3b-shaped line (identityChecked / firstContribution) and a four-count /me both FAIL the client\'s parse', async () => {
     const { impl } = fakeFetch([
       { status: 200, body: { items: [{ attributionId: ID, name: null, joinedOn: null, identityChecked: false, fee: 'not_paid', firstContribution: false }], nextCursor: null } },
-      { status: 200, body: { district: 'Patna', code: '123456', counts: { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 }, nextVisits: [] } },
+      { status: 200, body: { district: 'Patna', code: '123456', counts: { usedCode: 1, identityChecked: 0, feePaid: 0, firstContribution: 0 }, nextVisits: [], canStartRegistrations: false } },
       { status: 200, body: { items: [{ ...LINE, identity: 'could_not_confirm', feeDaysLeft: 0 }], nextCursor: null } },
     ]);
     const c = createFieldWorkerClient({ baseUrl: 'https://api.test', getAccessToken: () => 'tok', fetchImpl: impl });

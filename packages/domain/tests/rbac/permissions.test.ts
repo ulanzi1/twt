@@ -306,9 +306,11 @@ describe('PERMISSION_CATALOG', () => {
     // 81 at Story 11b.18 -1 — the FIRST KEY EVER REMOVED: pariwar.manage_drive_target (typing in a drive's target). The system calculates the
     // target (`2026-09-07-204` cl.2), so the key gave a power that does not exist; cl.10 rules it REMOVED, `2026-12-28-702` DL1 says how.
     // 120 -> 119 keys. pariwar.manage_drive_target_visibility stays. 80 / 120 READ LIVE at f2c87d4a7.
-    expect(PERMISSION_CATALOG_VERSION).toBe(81);
+    // 82 at Story 13.9 +1 (field_worker.self_register — the `field_worker` role ONLY, `self` dimension; `2026-12-29-709` Q3 A; 119 -> 120 keys.
+    // Reuse-check: not self_plan (their own visits), not self_read_members (a read of members). 81 / 119 READ LIVE at 3dc7b5ffe).
+    expect(PERMISSION_CATALOG_VERSION).toBe(82);
     expect(PERMISSION_CATALOG.catalogVersion).toBe(PERMISSION_CATALOG_VERSION);
-    expect(PERMISSION_CATALOG.keys).toHaveLength(119);
+    expect(PERMISSION_CATALOG.keys).toHaveLength(120);
     expect([...PERMISSION_CATALOG.keys].sort()).toEqual(
       [...SEED_PERMISSION_KEYS].sort(),
     );

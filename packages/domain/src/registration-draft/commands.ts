@@ -466,10 +466,10 @@ export async function refuseRegistrationDraft(
 export async function dismissStoppedDraft(
   client: pg.PoolClient,
   s: DraftPersonScope,
-): Promise<{ readonly kind: 'deleted'; readonly draftId: RegistrationDraftId } | { readonly kind: 'nothing_to_delete' }> {
+): Promise<{ readonly kind: 'deleted'; readonly draftId: RegistrationDraftId; readonly fieldWorkerId: FieldWorkerId } | { readonly kind: 'nothing_to_delete' }> {
   const draft = await lockPersonsDraft(client, s);
   if (draft === null) return { kind: 'nothing_to_delete' };
   if (!draft.stopped) throw new RegistrationDraftNotStoppedError();
   await removeRegistrationDrafts(bindScopedDb(client), s.pariwarId, [draft.draft_id]);
-  return { kind: 'deleted', draftId: draft.draft_id };
+  return { kind: 'deleted', draftId: draft.draft_id, fieldWorkerId: draft.field_worker_id };
 }

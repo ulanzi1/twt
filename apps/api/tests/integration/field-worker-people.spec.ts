@@ -366,7 +366,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       try {
         const me = await call(ME, token);
         expect(me.status).toBe(200);
-        expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [] });
+        expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [], canStartRegistrations: false });
         const r = await call(PEOPLE, token);
         expect(r.status, `${list}`).toBe(404);
         expect(code(r)).toBe('field_worker.people_unavailable');
@@ -402,7 +402,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       try {
         const w = await seedWorker(pid, mobile);
         const token = await signIn(mobile);
-        expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [] });
+        expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [], canStartRegistrations: false });
         const r = await call(PEOPLE, token);
         expect(r.status).toBe(404);
         expect(code(r)).toBe('field_worker.people_unavailable');
@@ -441,7 +441,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
         // A person with a name ON the code (patch review): with no one seeded, "no decrypt" would hold even if the list were wrongly on.
         await seedPerson(pid, { code: w.code, name: 'Sita Devi' });
         const token = await signIn(mobile);
-        expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [] });
+        expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [], canStartRegistrations: false });
         const r = await call(PEOPLE, token);
         expect(r.status).toBe(404);
         expect(code(r)).toBe('field_worker.people_unavailable');
@@ -482,7 +482,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       const emitsBefore = t.auditSink.events.length;
       const me = await call(ME, token);
       expect(me.status, JSON.stringify(me.body)).toBe(200);
-      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [] });
+      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: null, nextVisits: [], canStartRegistrations: false });
       expect(t.auditSink.events.slice(emitsBefore).map((e) => e.type)).toEqual(['field_worker.self_home_read']);
       const errors = logged.filter((l) => l.includes('the people counts failed'));
       expect(errors).toHaveLength(1);
@@ -496,7 +496,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       expect(Object.keys(line).filter((k) => !bookkeeping.includes(k))).toEqual([]);
       expect(line['requestId']).toBe(me.headers['x-request-id']);
       fail = false;
-      expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 1, identityChecked: 0, feePaid: 0 }, nextVisits: [] });
+      expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 1, identityChecked: 0, feePaid: 0 }, nextVisits: [], canStartRegistrations: false });
     } finally {
       t = saved;
       await teardown(t2);
@@ -536,13 +536,13 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
       const emitsBefore = t.auditSink.events.length;
       const me = await call(ME, token);
       expect(me.status, JSON.stringify(me.body)).toBe(200);
-      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: countsFail ? null : COUNTS, nextVisits: null });
+      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: countsFail ? null : COUNTS, nextVisits: null, canStartRegistrations: false });
       expect(t.auditSink.events.slice(emitsBefore).map((e) => e.type)).toEqual(['field_worker.self_home_read']);
       expect(logged.filter((l) => l.includes('the people counts failed'))).toHaveLength(countsFail ? 1 : 0);
       expect(logged.filter((l) => l.includes('the next visits failed'))).toHaveLength(1);
       failCounts = false;
       failVisits = false;
-      expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: COUNTS, nextVisits: [] });
+      expect((await call(ME, token)).body).toEqual({ district: 'Patna', code: w.code, counts: COUNTS, nextVisits: [], canStartRegistrations: false });
     } finally {
       t = saved;
       await teardown(t2);
@@ -697,7 +697,7 @@ describe.skipIf(!hasDatabase)('Story 13.3b — the field worker’s people and c
     try {
       const me = await call(ME, token);
       expect(me.headers['cache-control']).toBe('no-store');
-      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 5, identityChecked: 1, feePaid: 1 }, nextVisits: [] });
+      expect(me.body).toEqual({ district: 'Patna', code: w.code, counts: { usedCode: 5, identityChecked: 1, feePaid: 1 }, nextVisits: [], canStartRegistrations: false });
       expect(dek2).not.toHaveBeenCalled();
     } finally {
       dek2.mockRestore();

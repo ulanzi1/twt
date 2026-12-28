@@ -49,6 +49,7 @@ import type { AppDeps } from '../../context.js';
 import { ApiError, BadRequestError, ConflictError, NotFoundError, UnauthorizedError } from '../../http-errors.js';
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
+import { readWorkplaceDistricts, searchListedWorkplaces, WORKPLACE_REFUSAL_MESSAGES } from './workplace-reads.js';
 import type { ScopeTx } from '../../types.js';
 import { encryptAddressLine } from './address-crypto.js';
 
@@ -72,15 +73,6 @@ function storedDesignationId(stored: unknown): ids.MemberDesignationId | null {
   const id = (stored as { designationId?: unknown } | null)?.designationId;
   return typeof id === 'string' ? ids.memberDesignationId(id) : null;
 }
-
-/** The 422 messages — non-sensitive, ⛔ ever the member's input (they reach logs). ONE code per family (AC4). */
-const WORKPLACE_REFUSAL_MESSAGES: Record<memberDomain.WorkplaceRefusalCode, string> = {
-  'workplace.not_found': 'That workplace is not on the list',
-  'workplace.district_not_found': 'That district is not on the list',
-  'workplace.start_date_invalid': 'That start date cannot be used',
-  'workplace.typed_name_invalid': 'That workplace name cannot be used',
-  'workplace.choice_unavailable': 'That choice is not available for this Pariwar',
-};
 
 /** A domain refusal → the handler's 422 (AC4). */
 function refuse(code: memberDomain.WorkplaceRefusalCode): never {
@@ -657,18 +649,12 @@ export function createLifeEventsHandlers(deps: AppDeps) {
      */
     async workplaceDistricts(request: FastifyRequest): Promise<WorkplaceDistrictsResponse> {
       const { pariwarIdStr } = memberCtx(request);
-      const q = request.query as WorkplaceDistrictsQuery;
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       let ok = false;
       try {
-        const pariwarId = ids.pariwarId(pariwarIdStr);
-        const hasList = await memberDomain.pariwarHasWorkplaceList(scopeTx.tx, pariwarId);
-        // ⚠ [Review][Patch] 2026-10-15: `hasMore` was hard-coded false while `limit` was honoured (`?limit=1` on a 38-district
-        // Pariwar declared the list complete). The domain reads ONE past the page; `nextCursor` stays null — the contract
-        // promises ⛔ a second page (the cap exceeds any state's district count), so the remedy is a larger `limit`.
-        const page = await memberDomain.pageWorkplaceDistricts(scopeTx.tx, pariwarId, { ...(q.limit !== undefined ? { limit: q.limit } : {}) });
+        const out = await readWorkplaceDistricts(scopeTx.tx, ids.pariwarId(pariwarIdStr), request.query as WorkplaceDistrictsQuery);
         ok = true;
-        return { items: page.items.map((district) => ({ district })), nextCursor: null, hasMore: page.hasMore, hasList };
+        return out;
       } finally {
         await closeScopeTx(scopeTx, ok);
       }
@@ -677,26 +663,12 @@ export function createLifeEventsHandlers(deps: AppDeps) {
     /** GET /api/v1/member/life-events/workplaces — the picker's server-side search (AC3, SW4). */
     async searchWorkplaces(request: FastifyRequest): Promise<WorkplaceSearchResponse> {
       const { pariwarIdStr } = memberCtx(request);
-      const q = request.query as WorkplaceSearchQuery;
       const scopeTx = await openScopeTx(deps, pariwarIdStr);
       let ok = false;
       try {
-        const page = await memberDomain.searchWorkplaces(scopeTx.tx, {
-          pariwarId: ids.pariwarId(pariwarIdStr),
-          district: q.district,
-          kind: q.kind,
-          q: q.q,
-          limit: q.limit,
-          cursor: q.cursor,
-        });
+        const out = await searchListedWorkplaces(scopeTx.tx, ids.pariwarId(pariwarIdStr), request.query as WorkplaceSearchQuery);
         ok = true;
-        return page;
-      } catch (err) {
-        if (err instanceof memberDomain.WorkplaceCursorInvalidError) {
-          ok = true;
-          throw new BadRequestError('The page cursor is not valid', 'workplace.cursor_invalid');
-        }
-        throw err;
+        return out;
       } finally {
         await closeScopeTx(scopeTx, ok);
       }

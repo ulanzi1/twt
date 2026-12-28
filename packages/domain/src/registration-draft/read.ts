@@ -224,6 +224,8 @@ export type RefusalForOfficer =
       /** Null: the worker had stopped the draft, and the name went then. */
       readonly personNameCiphertext: string | null;
       readonly mobileCiphertext: string;
+      /** The role by which they see it, for the audit line. */
+      readonly role: 'district_admin' | 'pariwar_admin';
     };
 
 /** One recorded press by the officer who was told. The role is the notice email's rule: the notice's district, or the Pariwar. */
@@ -232,19 +234,20 @@ export async function readRefusalForOfficer(
   i: { readonly pariwarId: PariwarId; readonly noticeId: FieldWorkerNoticeId; readonly officerUserId: string },
 ): Promise<RefusalForOfficer> {
   await assertScope(client, i.pariwarId);
-  const notice = await client.query<{ draft_id: RegistrationDraftId; holds_role: boolean }>(
+  const notice = await client.query<{ draft_id: RegistrationDraftId; role: 'district_admin' | 'pariwar_admin' | null }>(
     `SELECT n.draft_id,
-            EXISTS (SELECT 1 FROM role_grants g
+            (SELECT g.role FROM role_grants g
                      WHERE g.user_id = n.recipient_user_id AND g.pariwar_id = n.pariwar_id
                        AND ((g.role = 'district_admin' AND g.scope_dimension = 'district' AND g.scope_value = n.from_district)
-                         OR (g.role = 'pariwar_admin' AND g.scope_dimension = 'pariwar' AND g.scope_value = g.pariwar_id::text))) AS holds_role
+                         OR (g.role = 'pariwar_admin' AND g.scope_dimension = 'pariwar' AND g.scope_value = g.pariwar_id::text))
+               ORDER BY g.role LIMIT 1) AS role
        FROM field_worker_notices n
       WHERE n.pariwar_id = $1 AND n.notice_id = $2 AND n.recipient_user_id = $3 AND n.kind = 'registration_not_recognised'`,
     [i.pariwarId, i.noticeId, i.officerUserId],
   );
   const n = notice.rows[0];
   if (n === undefined) return { kind: 'not_found' };
-  if (!n.holds_role) return { kind: 'not_allowed' };
+  if (n.role === null) return { kind: 'not_allowed' };
   const kept = await client.query<{ person_name_ciphertext: string | null; mobile_ciphertext: string }>(
     `SELECT person_name_ciphertext, mobile_ciphertext FROM registration_draft_refusals
       WHERE pariwar_id = $1 AND draft_id = $2 AND delete_after > clock_timestamp()`,
@@ -253,5 +256,5 @@ export async function readRefusalForOfficer(
   const r = kept.rows[0];
   return r === undefined
     ? { kind: 'no_longer_kept' }
-    : { kind: 'kept', draftId: n.draft_id, personNameCiphertext: r.person_name_ciphertext, mobileCiphertext: r.mobile_ciphertext };
+    : { kind: 'kept', draftId: n.draft_id, personNameCiphertext: r.person_name_ciphertext, mobileCiphertext: r.mobile_ciphertext, role: n.role };
 }

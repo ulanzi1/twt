@@ -124,6 +124,17 @@ export interface ApiConfig {
    * this surface. ⛔ Turn it on in production only after they close.
    */
   readonly inMemoriamEnabled: boolean;
+  /**
+   * ⭐ Story 13.9 (`2026-12-26-661` QE12 A) — may a field worker START a registration for a person? OFF by default (`REGISTRATION_DRAFTS_ENABLED=1`
+   * turns it on, for the whole system). Off ⇒ every worker route of a draft answers 404 and the entry is hidden. ⚠ It stops NEW drafts only (TR9): a
+   * person can still read, continue or refuse one already started, and day 30 still deletes it. Its closure is roster Row 78's.
+   */
+  readonly registrationDraftsEnabled: boolean;
+  /**
+   * Story 13.9 (AC5) — the text that tells the person is ready to go out (`REGISTRATION_DRAFT_SMS_READY=1`, turned on WITH the jobs' two template ids).
+   * Off ⇒ a start is refused, 503: nobody's details may be typed in when they cannot be told. The jobs alarm when the two disagree.
+   */
+  readonly registrationDraftSmsReady: boolean;
   /** Member LOGIN-OTP TTL (Story 3.2, §2.2 line 1370 — 5 min, distinct from the 3-min step-up TTL). */
   readonly loginOtpTtlMs: number;
   /**
@@ -428,6 +439,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     stepUpElevatedMs: intEnv(env, 'STEP_UP_ELEVATED_MS', 5 * MINUTE),
     memorialAuthorshipEnabled: env['MEMORIAL_AUTHORSHIP_ENABLED'] === '1',
     inMemoriamEnabled: env['IN_MEMORIAM_ENABLED'] === '1',
+    registrationDraftsEnabled: env['REGISTRATION_DRAFTS_ENABLED'] === '1',
+    registrationDraftSmsReady: env['REGISTRATION_DRAFT_SMS_READY'] === '1',
     loginOtpTtlMs: intEnv(env, 'LOGIN_OTP_TTL_MS', 5 * MINUTE),
     dataExportDeliveryOtpTtlMs: intEnv(env, 'DATA_EXPORT_DELIVERY_OTP_TTL_MS', 60 * MINUTE),
     memberAccessTtlMs: intEnv(env, 'MEMBER_ACCESS_TTL_MS', 15 * MINUTE),

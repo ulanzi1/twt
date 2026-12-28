@@ -364,6 +364,8 @@ const FIELD_WORKER_REGISTER = permissionKey('field_worker.register');
 const FIELD_WORKER_SELF_READ = permissionKey('field_worker.self_read');
 const FIELD_WORKER_SELF_READ_MEMBERS = permissionKey('field_worker.self_read_members');
 const FIELD_WORKER_SELF_PLAN = permissionKey('field_worker.self_plan');
+// Story 13.9 (`2026-12-29-709` Q3 A) — the registrations the worker started; the `field_worker` role ONLY.
+const FIELD_WORKER_SELF_REGISTER = permissionKey('field_worker.self_register');
 // Story 13.1a (`2026-11-04-446` AD6) — approve a registered worker (district-dimension). Granted to pariwar_admin ONLY (the
 // Panel's `-443` Q4 A: the Pariwar Admin approves) (+ super_admin auto). ⛔ district_admin (it registers; a second officer approves).
 const FIELD_WORKER_APPROVE = permissionKey('field_worker.approve');
@@ -804,9 +806,10 @@ export const defaultRoleBundles: readonly RoleBundle[] = [
   },
   {
     role: 'field_worker',
-    // Story 13.3a (`2026-12-06-554` QE14; the Panel's `-555` Q3 A) — the worker's OWN data, exactly these three, `self` ceiling
-    // (`field_worker_self`, FR-53): their home (13.3a), the people who joined with their code (13-3b), their visit plan (13-3c).
-    permissions: [FIELD_WORKER_SELF_READ, FIELD_WORKER_SELF_READ_MEMBERS, FIELD_WORKER_SELF_PLAN],
+    // Story 13.3a (`2026-12-06-554` QE14; the Panel's `-555` Q3 A) — the worker's OWN data, `self` ceiling
+    // (`field_worker_self`, FR-53): their home (13.3a), the people who joined with their code (13-3b), their visit plan (13-3c), and
+    // (Story 13.9; `2026-12-29-709` Q3 A) the registrations they started. Exactly these four.
+    permissions: [FIELD_WORKER_SELF_READ, FIELD_WORKER_SELF_READ_MEMBERS, FIELD_WORKER_SELF_PLAN, FIELD_WORKER_SELF_REGISTER],
     scopeCeiling: 'self',
   },
   {

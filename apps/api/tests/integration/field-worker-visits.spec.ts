@@ -668,7 +668,7 @@ describe.skipIf(!hasDatabase)('Story 13.3c — the field worker’s visit plan (
     const emitsBefore = t.auditSink.events.length;
     const me = await req('GET', ME, { token: w.token });
     expect(me.status).toBe(200);
-    expect(Object.keys(me.body).sort()).toEqual(['code', 'counts', 'district', 'nextVisits']);
+    expect(Object.keys(me.body).sort()).toEqual(['canStartRegistrations', 'code', 'counts', 'district', 'nextVisits']);
     expect(me.body['nextVisits']).toEqual([made[2]!, made[1]!, made[3]!].map((v) => ({ visitId: v.visitId, plannedOn: v.plannedOn, kind: v.kind, expectedPeople: v.expectedPeople })));
     expect(t.auditSink.events.slice(emitsBefore).map((e) => e.type)).toEqual(['field_worker.self_home_read']);
   });
@@ -723,7 +723,7 @@ describe.skipIf(!hasDatabase)('Story 13.3c — the field worker’s visit plan (
       expect(me.status, JSON.stringify(me.body)).toBe(200);
       expect(me.body).toMatchObject({ district: 'Gaya', counts: null, nextVisits: null });
       expect(me.body['code']).toMatch(/^\d{6}$/);
-      expect(Object.keys(me.body).sort()).toEqual(['code', 'counts', 'district', 'nextVisits']);
+      expect(Object.keys(me.body).sort()).toEqual(['canStartRegistrations', 'code', 'counts', 'district', 'nextVisits']);
       expect(t.auditSink.events.slice(emitsBefore).map((e) => e.type)).toEqual(['field_worker.self_home_read']);
       const errors = logged.filter((l) => l.includes('the next visits failed'));
       expect(errors).toHaveLength(1);

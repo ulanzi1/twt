@@ -400,6 +400,7 @@ describe.skipIf(!hasDatabase)('registration drafts (per-test ROLLBACK)', { timeo
       expect(await drafts.readRefusalForOfficer(c(), { pariwarId: P, noticeId: toNoticeId(n.rows[0]!.id), officerUserId: da })).toMatchObject({
         kind: 'kept',
         personNameCiphertext: null,
+        role: 'district_admin',
       });
     });
 
@@ -443,7 +444,7 @@ describe.skipIf(!hasDatabase)('registration drafts (per-test ROLLBACK)', { timeo
       expect(await caught(() => drafts.dismissStoppedDraft(c(), person(me)))).toBeInstanceOf(drafts.RegistrationDraftNotStoppedError);
       await textIs(c(), draft.draftId, 'accepted');
       await stop(c(), own(draft.draftId));
-      expect(await drafts.dismissStoppedDraft(c(), person(me))).toEqual({ kind: 'deleted', draftId: draft.draftId });
+      expect(await drafts.dismissStoppedDraft(c(), person(me))).toEqual({ kind: 'deleted', draftId: draft.draftId, fieldWorkerId: worker });
       expect(await drafts.dismissStoppedDraft(c(), person(me))).toEqual({ kind: 'nothing_to_delete' });
       expect((await c().query('SELECT 1 FROM field_worker_notices WHERE draft_id = $1', [draft.draftId])).rowCount).toBe(0);
     });

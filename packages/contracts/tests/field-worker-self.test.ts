@@ -69,22 +69,25 @@ describe('Story 13.3a — field worker DTOs', () => {
   // key; an array of at most 3, or `null` since `-567` — "could not be read just now"), added to each home below; a 13.3b-shaped body
   // without it fails (13.3c I10).
   // Story 13.3f (DL6) — EDITED BY NAME: three counts; `firstContribution` is refused (strict).
-  it('the home is exactly { district, code, counts, nextVisits } with a six-digit code; counts null or three non-negative integers', () => {
+  it('the home is exactly { district, code, counts, nextVisits, canStartRegistrations } with a six-digit code; counts null or three non-negative integers', () => {
     const counts = { usedCode: 3, identityChecked: 2, feePaid: 1 };
-    expect(FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: null, nextVisits: [] })).toEqual({ district: 'Patna', code: '123456', counts: null, nextVisits: [] });
-    expect(FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts, nextVisits: [] })).toEqual({ district: 'Patna', code: '123456', counts, nextVisits: [] });
-    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', nextVisits: [] })).toThrow();
+    expect(FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: null, nextVisits: [], canStartRegistrations: false })).toEqual({ district: 'Patna', code: '123456', counts: null, nextVisits: [], canStartRegistrations: false });
+    expect(FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts, nextVisits: [], canStartRegistrations: false })).toEqual({ district: 'Patna', code: '123456', counts, nextVisits: [], canStartRegistrations: false });
+    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', nextVisits: [], canStartRegistrations: false })).toThrow();
     // Code review 2026-12-09 — I10's premise: a 13.3a / 13.3b-shaped body (NO `nextVisits`) must FAIL to parse. The line above lost this
-    // negative when `nextVisits: []` was added to it; `nextVisits: null` throws under `.optional()` too, so only THIS leg tells them apart.
+    // negative when `nextVisits: [], canStartRegistrations: false` was added to it; `nextVisits: null` throws under `.optional()` too, so only THIS leg tells them apart.
     expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: null })).toThrow();
     expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts })).toThrow();
-    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '12345', counts: null, nextVisits: [] })).toThrow();
-    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: null, nextVisits: [], earned: 0 })).toThrow();
-    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, earned: 0 }, nextVisits: [] })).toThrow();
-    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, usedCode: -1 }, nextVisits: [] })).toThrow();
-    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, feePaid: 1.5 }, nextVisits: [] })).toThrow();
-    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, firstContribution: 0 }, nextVisits: [] })).toThrow();
-    expect(Object.keys(FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts, nextVisits: [] }).counts!).sort()).toEqual(['feePaid', 'identityChecked', 'usedCode']);
+    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '12345', counts: null, nextVisits: [], canStartRegistrations: false })).toThrow();
+    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: null, nextVisits: [], canStartRegistrations: false, earned: 0 })).toThrow();
+    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, earned: 0 }, nextVisits: [], canStartRegistrations: false })).toThrow();
+    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, usedCode: -1 }, nextVisits: [], canStartRegistrations: false })).toThrow();
+    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, feePaid: 1.5 }, nextVisits: [], canStartRegistrations: false })).toThrow();
+    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts: { ...counts, firstContribution: 0 }, nextVisits: [], canStartRegistrations: false })).toThrow();
+    expect(Object.keys(FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts, nextVisits: [], canStartRegistrations: false }).counts!).sort()).toEqual(['feePaid', 'identityChecked', 'usedCode']);
+    // Story 13.9 — REQUIRED: a body without it fails, whatever else is right.
+    expect(() => FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts, nextVisits: [] })).toThrow();
+    expect(FieldWorkerSelfHome.parse({ district: 'Patna', code: '123456', counts, nextVisits: [], canStartRegistrations: true }).canStartRegistrations).toBe(true);
   });
 });
 
@@ -276,7 +279,7 @@ describe('Story 13.3c — the visit plan DTOs (QC2 (h); I1, AC7; C7)', () => {
       expect(() => FieldWorkerVisitsQuery.parse(bad), JSON.stringify(bad)).toThrow();
     }
     expect(() => FieldWorkerVisitsPage.parse({ items: Array.from({ length: 26 }, () => visit), nextCursor: null })).toThrow();
-    const home = { district: 'Patna', code: '123456', counts: null };
+    const home = { district: 'Patna', code: '123456', counts: null, canStartRegistrations: false };
     expect(FieldWorkerSelfHome.parse({ ...home, nextVisits: [next, next, next] }).nextVisits).toHaveLength(3);
     expect(() => FieldWorkerSelfHome.parse({ ...home, nextVisits: [next, next, next, next] })).toThrow();
     // Decision `2026-12-09-567` (code review D1, superseding `-565` QC2 (g)'s "never null" BY NAME): `null` is "could not be read just now" —

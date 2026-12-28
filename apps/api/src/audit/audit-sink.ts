@@ -88,6 +88,11 @@ export type AuthAuditEventType =
   | 'field_worker.self_home_read'
   // Story 13.3c — the worker read one page of their OWN visit plan (`GET /api/v1/field-worker/me/visits`); ONE emit, ⛔ a chained line.
   | 'field_worker.self_visits_read'
+  // Story 13.9 — what the PERSON did with a registration a field worker started for them; the locator names the draft and the worker, ⛔ a name or a
+  // number. The worker's own acts and every read that decrypts are CHAINED lines (`withCompensatingAudit`), ⛔ in this union.
+  | 'registration_draft.accepted'
+  | 'registration_draft.refused'
+  | 'registration_draft.dismissed'
   // ── Member first-signup creation surface (Story 3.6a, FR-1) ──────────────────
   // The signup-create endpoint that finally mints the member from the signup_continuation seam
   // (the FIRST production member.signup_initiated). Context carries masked-mobile (last-4) ONLY —

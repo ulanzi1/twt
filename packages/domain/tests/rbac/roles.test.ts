@@ -1189,11 +1189,12 @@ describe('Story 13.1 — `field_worker.register` (`2026-11-03-441` Q1 A; `-442` 
     }
   });
 
-  it('the `field_worker` bundle holds EXACTLY its three `self` keys (Story 13.3a — edited ON PURPOSE from 13.1’s “stays EMPTY (I14)”)', () => {
+  it('the `field_worker` bundle holds EXACTLY its four `self` keys (Story 13.3a’s three, and Story 13.9’s `self_register`)', () => {
     expect((bundleForRole('field_worker')!.permissions as readonly string[]).slice().sort()).toEqual([
       'field_worker.self_plan',
       'field_worker.self_read',
       'field_worker.self_read_members',
+      'field_worker.self_register',
     ]);
     expect(bundleForRole('field_worker')!.scopeCeiling).toBe('self');
   });
@@ -1559,7 +1560,7 @@ describe('Story 14.3 — `breach.manage` (`2026-11-20-467` DL3): the trust-wide 
   });
 });
 
-describe('Story 13.3a — the field worker’s three `self` keys (AC6; `-555` Q3 A)', () => {
+describe('Story 13.3a — the field worker’s `self` keys (AC6; `-555` Q3 A; Story 13.9’s fourth, `2026-12-29-709` Q3 A)', () => {
   const holders = (key: string) =>
     defaultRoleBundles
       .filter((b) => (b.permissions as readonly string[]).includes(key))
@@ -1567,7 +1568,7 @@ describe('Story 13.3a — the field worker’s three `self` keys (AC6; `-555` Q3
       .sort();
 
   it('each is held by the `field_worker` role ONLY (super_admin derives every key)', () => {
-    for (const key of ['field_worker.self_read', 'field_worker.self_read_members', 'field_worker.self_plan']) {
+    for (const key of ['field_worker.self_read', 'field_worker.self_read_members', 'field_worker.self_plan', 'field_worker.self_register']) {
       expect(holders(key).filter((r) => r !== 'super_admin'), key).toEqual(['field_worker']);
     }
   });

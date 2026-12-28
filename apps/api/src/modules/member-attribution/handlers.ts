@@ -7,10 +7,13 @@
 //       `attribution.already_recorded` (a recorded code is ⛔ changed — N3);
 //   (3) insert the capture (`payment.insertMemberAttribution`, the ONE writer — N6);
 //   (4) resolve it through Story 13.2's API door AS OF THAT CAPTURE (`asOf: { captureId }` — the instant is named and compared in
-//       SQL, ⛔ read into JS); ⛔ holder ⇒ throw 422 `attribution.code_not_found`, so the tx ROLLS BACK and ⛔ row is stored;
+//       SQL, ⛔ read into JS); ⛔ holder ⇒ 422 `attribution.code_not_found` and ⛔ row is stored;
 //   (5) commit, THEN the audit line (`member_attribution.captured`, ⛔ context — N2).
-// Two racing taps: the loser's INSERT raises 23505 on `member_attribution_member_uq`, which ABORTS its transaction — it is rolled
-// back and the whole attempt re-run in a FRESH transaction, where step (2) answers it ([[project_domain_limit_clamp_and_savepoint_retry]]).
+//
+// ⭐ Story 13.9 — (1) to (4) are `recordMemberCode`, on the CALLER's transaction, for its second caller: a person who continues a registration a
+// field worker started. It RETURNS what happened instead of throwing, because Continue succeeds whatever becomes of the code. So (3) and (4) are
+// under ONE SAVEPOINT: a code nobody holds is taken back before returning (the app role can never delete a recorded code, and a returned refusal
+// rolls nothing back by itself), and so is the 23505 of a racing tap on `member_attribution_member_uq`, whose winner is then read.
 //
 // ⭐ N2 / DL4 — the handler never branches on the worker. The door's answer is used ONLY as "held by someone / by nobody": an
 // active worker, one never approved, suspended, ended or dead all answer 201 `{ recorded: true }` (Decision 2026-11-22-493 A).
@@ -27,6 +30,7 @@ import { ApiError, ConflictError, UnauthorizedError } from '../../http-errors.js
 import { emitAuthAudit } from '../auth/shared/audit.js';
 import { resolveAttributionForRequest } from '../field-worker/attribution-code-access.js';
 import { closeScopeTx, openScopeTx } from '../multi-tenant/scope-tx.js';
+import type { ScopeTx } from '../../types.js';
 
 /** The lifecycle states in which a member is still signing up (N3) — the only ones that may record a code. */
 const SIGNING_UP_STATES: ReadonlySet<string> = new Set(['pending-kyc', 'pending-fee']);
@@ -43,43 +47,40 @@ function memberCtx(request: FastifyRequest): { memberIdStr: string; pariwarIdStr
   return { memberIdStr, pariwarIdStr };
 }
 
-export function createMemberAttributionHandlers(deps: AppDeps): MemberAttributionHandlers {
-  /** One attempt of DL2 (1)–(5) in its own scope tx. `created` ⇔ this attempt stored the row. */
-  async function attempt(request: FastifyRequest, code: string): Promise<'created' | 'existing'> {
-    const { memberIdStr, pariwarIdStr } = memberCtx(request);
-    const memberId = ids.memberId(memberIdStr);
-    const pariwarId = ids.pariwarId(pariwarIdStr);
-    const scopeTx = await openScopeTx(deps, pariwarIdStr);
-    let ok = false;
-    try {
-      // (1) signing up — a member with ⛔ row in this Pariwar is ⛔ signing up here either.
-      const exists = await memberDomain.memberExists(scopeTx.tx, pariwarId, memberId);
-      const state = exists ? await memberDomain.getCurrentMemberState(scopeTx.tx, memberId) : null;
-      if (state === null || !SIGNING_UP_STATES.has(state)) {
-        throw new ConflictError('A code can be recorded only while signing up', 'attribution.not_signing_up');
-      }
-      // (2) an existing capture.
-      const existing = await paymentDomain.readMemberAttributionForMember(scopeTx.tx, memberId);
-      if (existing !== null) {
-        if (existing.attributionSource !== code) {
-          throw new ConflictError('A different code is already recorded', 'attribution.already_recorded');
-        }
-        ok = true;
-        return 'existing';
-      }
-      // (3) the capture, then (4) resolve it as of itself — ⛔ holder rolls the capture back.
-      const row = await paymentDomain.insertMemberAttribution(scopeTx.tx, { memberId, pariwarId, attributionSource: code });
-      const holder = await resolveAttributionForRequest(request, scopeTx, { code, asOf: { captureId: row.attributionId } });
-      if (holder === null) {
-        throw new ApiError(422, 'attribution.code_not_found', 'Nobody in this Pariwar holds that code');
-      }
-      ok = true;
-      return 'created';
-    } finally {
-      await closeScopeTx(scopeTx, ok);
-    }
-  }
+export type RecordCodeOutcome = 'created' | 'existing' | 'different' | 'not_signing_up' | 'code_not_found';
 
+const against = (stored: string, code: string): 'existing' | 'different' => (stored === code ? 'existing' : 'different');
+
+/** DL2 (1) to (4) on the caller's open scope transaction. `created` ⇔ this call stored the row. */
+export async function recordMemberCode(
+  request: FastifyRequest,
+  scopeTx: ScopeTx,
+  { memberId, pariwarId, code }: { readonly memberId: ids.MemberId; readonly pariwarId: ids.PariwarId; readonly code: string },
+): Promise<RecordCodeOutcome> {
+  // (1) signing up — a member with ⛔ row in this Pariwar is ⛔ signing up here either.
+  const exists = await memberDomain.memberExists(scopeTx.tx, pariwarId, memberId);
+  const state = exists ? await memberDomain.getCurrentMemberState(scopeTx.tx, memberId) : null;
+  if (state === null || !SIGNING_UP_STATES.has(state)) return 'not_signing_up';
+  // (2) an existing capture.
+  const existing = await paymentDomain.readMemberAttributionForMember(scopeTx.tx, memberId);
+  if (existing !== null) return against(existing.attributionSource, code);
+  // (3) the capture, then (4) resolve it as of itself.
+  await scopeTx.client.query('SAVEPOINT record_member_code');
+  try {
+    const row = await paymentDomain.insertMemberAttribution(scopeTx.tx, { memberId, pariwarId, attributionSource: code });
+    const holder = await resolveAttributionForRequest(request, scopeTx, { code, asOf: { captureId: row.attributionId } });
+    await scopeTx.client.query(holder === null ? 'ROLLBACK TO SAVEPOINT record_member_code' : 'RELEASE SAVEPOINT record_member_code');
+    return holder === null ? 'code_not_found' : 'created';
+  } catch (err) {
+    if (!paymentDomain.isMemberAttributionDuplicate(err)) throw err;
+    await scopeTx.client.query('ROLLBACK TO SAVEPOINT record_member_code');
+    const won = await paymentDomain.readMemberAttributionForMember(scopeTx.tx, memberId);
+    if (won === null) throw err;
+    return against(won.attributionSource, code);
+  }
+}
+
+export function createMemberAttributionHandlers(deps: AppDeps): MemberAttributionHandlers {
   return {
     /** GET /api/v1/member/signup/assisted-code — a READ: is a code already recorded for the session's member? */
     async status(request) {
@@ -99,13 +100,17 @@ export function createMemberAttributionHandlers(deps: AppDeps): MemberAttributio
     async record(request, reply) {
       const { code } = request.body as MemberAssistedCodeRequest;
       const { memberIdStr, pariwarIdStr } = memberCtx(request);
-      let outcome: 'created' | 'existing';
+      const scopeTx = await openScopeTx(deps, pariwarIdStr);
+      let ok = false;
+      let outcome: RecordCodeOutcome;
       try {
-        outcome = await attempt(request, code);
-      } catch (err) {
-        // Two taps raced and the other committed first: this transaction is already rolled back — answer from a fresh one.
-        if (!paymentDomain.isMemberAttributionDuplicate(err)) throw err;
-        outcome = await attempt(request, code);
+        outcome = await recordMemberCode(request, scopeTx, { memberId: ids.memberId(memberIdStr), pariwarId: ids.pariwarId(pariwarIdStr), code });
+        if (outcome === 'not_signing_up') throw new ConflictError('A code can be recorded only while signing up', 'attribution.not_signing_up');
+        if (outcome === 'different') throw new ConflictError('A different code is already recorded', 'attribution.already_recorded');
+        if (outcome === 'code_not_found') throw new ApiError(422, 'attribution.code_not_found', 'Nobody in this Pariwar holds that code');
+        ok = true;
+      } finally {
+        await closeScopeTx(scopeTx, ok);
       }
       if (outcome === 'created') {
         emitAuthAudit(deps, request, 'member_attribution.captured', { actorId: memberIdStr, pariwarId: pariwarIdStr });

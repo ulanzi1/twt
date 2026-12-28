@@ -142,6 +142,8 @@ export type FieldWorkerNextVisit = z.output<typeof FieldWorkerNextVisit>;
  * ⭐ `null` (decision `2026-12-09-567`, code review D1, superseding `-565` QC2 (g)'s "never null" BY NAME) means exactly one thing: the list
  * could not be read just now (a database failure under the route's SAVEPOINT) — the phone then shows the visits entry only, ⛔ "No visits
  * planned". `nextVisits` stays a REQUIRED key: a 13.3b-shaped body without it fails — the installed-client premise is 13.3c I10.
+ * ⭐ Story 13.9: `canStartRegistrations` — drafts are on AND this worker's Pariwar is the one the app signs people up to. REQUIRED too; the phone
+ * shows the entry from a live answer only, ⛔ from its saved copy of this page.
  */
 export const FieldWorkerSelfHome = z
   .object({
@@ -149,6 +151,7 @@ export const FieldWorkerSelfHome = z
     code: z.string().regex(/^\d{6}$/),
     counts: FieldWorkerSelfCounts.nullable(),
     nextVisits: z.array(FieldWorkerNextVisit).max(FIELD_WORKER_NEXT_VISITS_MAX).nullable(),
+    canStartRegistrations: z.boolean(),
   })
   .strict();
 export type FieldWorkerSelfHome = z.output<typeof FieldWorkerSelfHome>;

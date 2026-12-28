@@ -29,7 +29,7 @@ export interface Guidance {
 }
 
 /** Where the admin was when the server refused — the 403 line says what THAT action needs (review CR11). */
-export type Surface = 'register' | 'approvals' | 'find' | 'code' | 'history' | 'requests' | 'appeals' | 'broughtIn' | 'broughtInWorker' | 'signals' | 'signalReview' | 'signalPanel';
+export type Surface = 'register' | 'approvals' | 'find' | 'code' | 'history' | 'requests' | 'appeals' | 'broughtIn' | 'broughtInWorker' | 'signals' | 'signalReview' | 'signalPanel' | 'notice';
 
 const NO_ACCESS_KEY: Record<Surface, string> = {
   register: 'fw.noAccessRegister',
@@ -47,6 +47,8 @@ const NO_ACCESS_KEY: Record<Surface, string> = {
   // Review follow-up — the review form and the worker's panel have NO district picker, so "choose a district" would be untrue there.
   signalReview: 'fw.signals.review.noAccess',
   signalPanel: 'fw.signals.panel.noAccess',
+  // Story 13.9 — the worker behind a notice: the officer could open them when it was sent, so they have moved since.
+  notice: 'fw.notices.worker.noAccess',
 };
 
 const BY_CODE: Record<string, () => Guidance> = {
@@ -170,6 +172,17 @@ export function noticeText(n: { kind: string; from_district: string; to_district
  */
 export function noticeViewRequestId(n: { kind: string; move_request_id: string | null }): string | null {
   return n.kind === 'moved_by_pariwar_admin' ? null : n.move_request_id;
+}
+
+/** Story 13.9 (AC13) — what the officer's press on a refused registration says when it is refused or fails. */
+export function refusedRegistrationGuidance(error: unknown): Guidance {
+  if (error instanceof ApiError) {
+    if (error.status === 403) return { text: t('fw.notices.person.noAccess'), noAccess: true };
+    if (error.code === 'registration_draft.refusal_not_found') return { text: t('fw.notices.person.gone'), gone: true };
+    if (error.code === 'registration_draft.decrypt_unavailable') return { text: t('fw.list.keyUnavailable'), retryable: true };
+    if (error.code === 'registration_draft.unreadable') return { text: t('fw.notices.person.unreadable') };
+  }
+  return fieldWorkerGuidance(error, 'notice');
 }
 
 /** Story 13.1c (AD8) — the four acts on an opened worker. */

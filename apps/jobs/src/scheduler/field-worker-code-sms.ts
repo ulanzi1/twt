@@ -102,11 +102,12 @@ type ReadResult =
   | { readonly kind: 'no_code' }
   | { readonly kind: 'ready'; readonly mobileCiphertext: string; readonly code: string; readonly locale: schema.FieldWorkerCodeSmsLocale };
 
+// Story 13.9 — the four helpers below that carry `export` are shared with the registration draft's sweep (`registration-draft-sms.ts`).
 /** The name of a thrown error. ⛔ Its message: it can carry a bound value. */
-const errorName = (err: unknown): string => (err instanceof Error ? err.name : 'unknown');
+export const errorName = (err: unknown): string => (err instanceof Error ? err.name : 'unknown');
 
 /** The CLASS of a thrown error: a SQLSTATE or Node code, else its name (the twin's `faultClass`). */
-function faultClass(err: unknown): string {
+export function faultClass(err: unknown): string {
   const code = (err as { code?: unknown } | null | undefined)?.code;
   if (typeof code === 'string' && /^[A-Z0-9_]{3,24}$/.test(code)) return `code:${code}`;
   return errorName(err);
@@ -149,7 +150,7 @@ const unknownOutcome = (cause: string): Settlement => ({
 /**
  * The Outcomes table's send rows. Only `rate_limited:*` goes back: the gateway answered, and it said no. Every other transient MAY have
  * reached it. The SEND's `config:sms_messaging_unavailable` is an unknown (`provider.send` began), unlike prepare's (AD12, G11).
- * @internal exported for its unit test.
+ * Exported for its unit test and the registration draft's sweep (Story 13.9: the same words, the same rule).
  */
 export function settleSend(core: ClaimCorrectionSmsResult): Settlement {
   if (core.kind === 'transient') {
@@ -176,7 +177,7 @@ export function settleSend(core: ClaimCorrectionSmsResult): Settlement {
 }
 
 /** A `prepareDltSms` refusal as a storable detail: nothing was sent, so the word stands, its `<code>` token sanitised. */
-function refusalDetail(detail: string): string {
+export function refusalDetail(detail: string): string {
   const { cls, code } = splitGatewayWord(detail);
   return `${cls}:${code}`;
 }

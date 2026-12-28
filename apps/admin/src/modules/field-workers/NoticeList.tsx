@@ -9,12 +9,14 @@
 // has a `moved_by_pariwar_admin` one, whose recipients need not be an end of the request it names (`noticeViewRequestId`; RP-7). A failed
 // seen mark is silent: the notices simply stay "New". "Load more notices" says how many came, in a status region mounted with the list (RP-10);
 // it waits while the notices refetch (an act's or the seen mark's refresh) and says a count only when a page was ADDED (code review R4-1).
+// Story 13.9 (AC13) — a `registration_not_recognised` notice has its own two buttons, `RegistrationNotice.tsx`.
 
 import type { ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { useFieldWorkerNotices, useMarkFieldWorkerNoticesSeen } from '../../api/hooks.js';
 import { MoveRequestDetail } from './MoveRequestDetail.js';
+import { RegistrationNotice } from './RegistrationNotice.js';
 import { fieldWorkerGuidance, formatIstDateTime, noticeText, noticeViewRequestId } from './derive.js';
 import { resolveEn as t } from './i18n-en.js';
 import { fieldWorkerRequestsPath } from '../../routes/login-next.js';
@@ -96,6 +98,7 @@ export function NoticeList({ pariwarId }: { pariwarId: string }): ReactElement {
                     </button>
                   )}
                 </p>
+                {n.kind === 'registration_not_recognised' && <RegistrationNotice pariwarId={pariwarId} notice={n} />}
                 {viewing === n.notice_id && requestId !== null && <MoveRequestDetail pariwarId={pariwarId} moveRequestId={requestId} domId={detailId} />}
               </li>
             );

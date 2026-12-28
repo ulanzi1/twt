@@ -34,7 +34,7 @@ describe('the copy (i18n-en.ts)', () => {
   it('every key resolves with its parameters and leaves no stray brace', () => {
     expect(FIELD_WORKER_EN_KEYS.length).toBeGreaterThan(40);
     // Story 13.1c's keys add `district`, `role`, `from` and `to`; Story 13.1d's `count` and `state`.
-    const params = { n: 3, name: 'Asha', id: 'x', date: '4 Nov 2026', code: 'c', spelled: '1 2 3', reason: 'because', seconds: 60, district: 'Gaya', role: 'District Admin', from: 'Patna', to: 'Gaya', count: 2, state: 'Active', via: 'By phone', act: 'Allow', observed: 25, checked: 2, percent: 25, outcome: 'Partly explained', by: 'Meera', context: 'A crowded area' }; // Story 13.1f adds `via`; round 2 chunk D (R2D-15) adds `act`; Story 13.6 the pattern numbers and the review line
+    const params = { n: 3, name: 'Asha', id: 'x', date: '4 Nov 2026', code: 'c', spelled: '1 2 3', reason: 'because', seconds: 60, district: 'Gaya', role: 'District Admin', from: 'Patna', to: 'Gaya', count: 2, state: 'Active', via: 'By phone', act: 'Allow', observed: 25, checked: 2, percent: 25, outcome: 'Partly explained', by: 'Meera', context: 'A crowded area', mobile: '+919812345678' }; // Story 13.9 adds `mobile`; Story 13.1f adds `via`; round 2 chunk D (R2D-15) adds `act`; Story 13.6 the pattern numbers and the review line
     for (const key of FIELD_WORKER_EN_KEYS) {
       const text = t(key, params);
       expect(text, key).not.toMatch(/[{}]/);
@@ -208,15 +208,16 @@ describe('the 403 line depends on the screen (review CR11)', () => {
     // Story 13.6 review — the review form and the worker's panel have no district picker: their own sentences.
     signalReview: 'fw.signals.review.noAccess',
     signalPanel: 'fw.signals.panel.noAccess',
+    notice: 'fw.notices.worker.noAccess', // Story 13.9 — the worker behind a notice has moved since
   };
 
   it.each(Object.entries(KEYS))('%s ⇒ %s, and it is a no-access guidance', (surface, key) => {
     expect(fieldWorkerGuidance(forbidden, surface as Surface)).toMatchObject({ noAccess: true, text: t(key) });
   });
 
-  it('the twelve lines are twelve different sentences (Story 13.1f adds the appeals, 13.4 the two "Members brought in" pages, 13.6 the patterns, the review form and the worker panel), and none of the non-approval ones sends the admin to "approving"', () => {
+  it('the thirteen lines are thirteen different sentences (Story 13.9 adds the worker behind a notice, Story 13.1f the appeals, 13.4 the two "Members brought in" pages, 13.6 the patterns, the review form and the worker panel), and none of the non-approval ones sends the admin to "approving"', () => {
     const texts = Object.values(KEYS).map((k) => t(k));
-    expect(new Set(texts).size).toBe(12);
+    expect(new Set(texts).size).toBe(13);
     for (const key of ['fw.noAccessRegister', 'fw.noAccessFind', 'fw.noAccessCode', 'fw.history.noAccess', 'fw.requests.detail.noAccess']) expect(t(key)).not.toMatch(/approv/i);
   });
 
@@ -387,7 +388,7 @@ describe('Story 13.1d — move requests', () => {
   });
 
   // RP-7 — the one notice kind whose recipients need not be an end of the request it names has no request to open.
-  it('`noticeViewRequestId`: no request ⇒ none; `moved_by_pariwar_admin` ⇒ none; every other kind opens its request', () => {
+  it('`noticeViewRequestId`: no request ⇒ none; `moved_by_pariwar_admin` ⇒ none; every other kind that has one opens its request', () => {
     expect(noticeViewRequestId({ kind: 'move_request_accepted', move_request_id: null })).toBeNull();
     for (const kind of FIELD_WORKER_NOTICE_KINDS) {
       expect(noticeViewRequestId({ kind, move_request_id: 'r1' }), kind).toBe(kind === 'moved_by_pariwar_admin' ? null : 'r1');

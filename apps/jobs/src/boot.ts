@@ -93,6 +93,8 @@ import {
   SMS_DELIVERY_CORRELATOR_TZ,
   registerSmsDeliveryCorrelatorCron,
 } from './sms-delivery-correlator.js';
+import { DEFAULT_REGISTRATION_DRAFT_PURGE_CRON, registerRegistrationDraftPurgeCron, REGISTRATION_DRAFT_TZ } from './scheduler/registration-draft-purge.js';
+import { DEFAULT_REGISTRATION_DRAFT_SMS_CRON, registerRegistrationDraftSmsCron } from './scheduler/registration-draft-sms.js';
 import { DEFAULT_STATEMENT_PASSWORD_SWEEP_CRON, STATEMENT_PASSWORD_SWEEP_TZ, registerStatementPasswordSweepCron } from './statement-password-sweep.js';
 import { DEFAULT_SMS_DELIVERY_PRUNE_CRON, SMS_DELIVERY_PRUNE_TZ, registerSmsDeliveryPruneCron } from './sms-delivery-prune.js';
 import {
@@ -228,6 +230,9 @@ const MODULE_ARCHIVE_CRON = process.env['MODULE_ARCHIVE_CRON'] ?? DEFAULT_MODULE
 // Story 12.5 (QE13) — the per-minute partner lead-handoff sweep.
 const MODULE_LEAD_HANDOFF_CRON = process.env['MODULE_LEAD_HANDOFF_CRON'] ?? DEFAULT_MODULE_LEAD_HANDOFF_CRON;
 const FIELD_WORKER_CODE_SMS_CRON = process.env['FIELD_WORKER_CODE_SMS_CRON'] ?? DEFAULT_FIELD_WORKER_CODE_SMS_CRON;
+// Story 13.9 — the text of a started registration (every minute), and the deletion of drafts past day 30 (hourly).
+const REGISTRATION_DRAFT_SMS_CRON = process.env['REGISTRATION_DRAFT_SMS_CRON'] ?? DEFAULT_REGISTRATION_DRAFT_SMS_CRON;
+const REGISTRATION_DRAFT_PURGE_CRON = process.env['REGISTRATION_DRAFT_PURGE_CRON'] ?? DEFAULT_REGISTRATION_DRAFT_PURGE_CRON;
 const FIELD_WORKER_MOVE_REQUEST_ESCALATION_CRON =
   process.env['FIELD_WORKER_MOVE_REQUEST_ESCALATION_CRON'] ?? DEFAULT_FIELD_WORKER_MOVE_REQUEST_ESCALATION_CRON;
 // Story 13.6 (QE2 A, QE14 A) — the pattern sweep's cron and five thresholds, parsed ONCE here (there is ⛔ separate jobs config module).
@@ -345,6 +350,12 @@ async function main(): Promise<void> {
       `[jobs] FIELD_WORKER_CODE_SMS_CRON must be a 5-field cron expression (got "${FIELD_WORKER_CODE_SMS_CRON}")`,
     );
   }
+  for (const [name, cron] of [
+    ['REGISTRATION_DRAFT_SMS_CRON', REGISTRATION_DRAFT_SMS_CRON],
+    ['REGISTRATION_DRAFT_PURGE_CRON', REGISTRATION_DRAFT_PURGE_CRON],
+  ] as const) {
+    if (!/^(\S+\s+){4}\S+$/.test(cron.trim())) throw new RangeError(`[jobs] ${name} must be a 5-field cron expression (got "${cron}")`);
+  }
   if (!/^(\S+\s+){4}\S+$/.test(FIELD_WORKER_MOVE_REQUEST_ESCALATION_CRON.trim())) {
     throw new RangeError(
       `[jobs] FIELD_WORKER_MOVE_REQUEST_ESCALATION_CRON must be a 5-field cron expression (got "${FIELD_WORKER_MOVE_REQUEST_ESCALATION_CRON}")`,
@@ -432,6 +443,8 @@ async function main(): Promise<void> {
   // Story 13.1b (AD2, AD5) — the field-worker code SMS sweep's OWN pool, the same reasoning: the claim, each scope transaction and
   // the audit lines all run here, sequentially, and ⛔ connection is held across the decrypt or the gateway call.
   const { pool: fieldWorkerCodeSmsPool } = createDb(connectionString, { max: 3, logger: false });
+  // Story 13.9 — the two registration-draft jobs' OWN pool, the same reasoning; the hourly deletion needs one connection of it.
+  const { pool: registrationDraftPool } = createDb(connectionString, { max: 3, logger: false });
   // Story 13.1d (AD8 (a)) — the move-request escalation sweep's OWN pool: each row's scope transaction holds one connection while its
   // system audit line (and a compensating twin) commits on another; max 2 is its sequential peak. ⛔ The shared max-2 pool above.
   const { pool: fieldWorkerMoveRequestEscalationPool } = createDb(connectionString, { max: 2, logger: false });
@@ -513,6 +526,7 @@ async function main(): Promise<void> {
     await moduleArchivePool.end().catch((err: unknown) => logError('module-archive-pool-end', err));
     await moduleLeadHandoffPool.end().catch((err: unknown) => logError('module-lead-handoff-pool-end', err));
     await fieldWorkerCodeSmsPool.end().catch((err: unknown) => logError('field-worker-code-sms-pool-end', err));
+    await registrationDraftPool.end().catch((err: unknown) => logError('registration-draft-pool-end', err));
     await fieldWorkerMoveRequestEscalationPool.end().catch((err: unknown) => logError('field-worker-move-request-escalation-pool-end', err));
     await fieldWorkerSignalSweepPool.end().catch((err: unknown) => logError('field-worker-signal-sweep-pool-end', err));
     await identityDocumentSweepPool.end().catch((err: unknown) => logError('identity-document-sweep-pool-end', err));
@@ -879,6 +893,20 @@ async function main(): Promise<void> {
       },
       { cron: FIELD_WORKER_CODE_SMS_CRON, tz: FIELD_WORKER_CODE_SMS_TZ },
     );
+    // ⭐ Story 13.9 (AC5, AC12) — the one text to a person a field worker started a registration for, and the deletion at day 30. Both refuse, with ONE
+    // `rls_bound_role` alarm, under a login that cannot read across Pariwars (roster Row 26).
+    await registerRegistrationDraftSmsCron(
+      boss,
+      {
+        pool: registrationDraftPool,
+        encryption: jobsEncryption,
+        smsAppClient: contributionProviders.smsAppClient,
+        resolveConfig: resolveSmsDltConfig,
+        ...(smsPreflight !== undefined ? { smsPreflight } : {}),
+      },
+      { cron: REGISTRATION_DRAFT_SMS_CRON, tz: REGISTRATION_DRAFT_TZ },
+    );
+    await registerRegistrationDraftPurgeCron(boss, { pool: registrationDraftPool }, { cron: REGISTRATION_DRAFT_PURGE_CRON, tz: REGISTRATION_DRAFT_TZ });
     // ⭐ Story 13.1d (AD8 (a)) — every hour, a move request `pending` for 7 × 24 h goes to the Pariwar Admin (actor `system`); ⛔ ever
     // accepted. Refuses, with ONE `rls_bound_role` alarm, under a login that cannot read across Pariwars (roster Row 26).
     await registerFieldWorkerMoveRequestEscalationCron(
@@ -1174,6 +1202,7 @@ async function main(): Promise<void> {
     await moduleArchivePool.end().catch(() => undefined);
     await moduleLeadHandoffPool.end().catch(() => undefined);
     await fieldWorkerCodeSmsPool.end().catch(() => undefined);
+    await registrationDraftPool.end().catch(() => undefined);
     await fieldWorkerMoveRequestEscalationPool.end().catch(() => undefined);
     await fieldWorkerSignalSweepPool.end().catch(() => undefined);
     await identityDocumentSweepPool.end().catch(() => undefined);

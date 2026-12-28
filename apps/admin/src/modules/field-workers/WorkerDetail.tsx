@@ -18,6 +18,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 
 import { fieldWorkerIdentityKey, fieldWorkerListIsStale, fieldWorkerListsKey, useFieldWorkerIdentity } from '../../api/hooks.js';
+import { fieldWorkerRequestsPath } from '../../routes/login-next.js';
 import { codeSmsLine, fieldWorkerGuidance, formatIstDate, needsSignIn, stateLabel, type Surface } from './derive.js';
 import { resolveEn as t } from './i18n-en.js';
 import { useSignInRedirect } from './sign-in.js';
@@ -47,7 +48,8 @@ export function WorkerDetail({ pariwarId, fieldWorkerId, onClose, surface = 'app
   const qc = useQueryClient();
   const identity = useFieldWorkerIdentity(pariwarId, fieldWorkerId);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  useSignInRedirect(identity.isError && needsSignIn(identity.error));
+  // The Move requests page, which holds the notices, is a sign-in return route (Story 13.9).
+  useSignInRedirect(identity.isError && needsSignIn(identity.error), surface === 'notice' ? fieldWorkerRequestsPath(pariwarId) : undefined);
 
   useEffect(() => {
     headingRef.current?.focus();

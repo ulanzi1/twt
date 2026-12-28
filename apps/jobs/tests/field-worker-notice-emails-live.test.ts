@@ -8,7 +8,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { encryption, fieldWorker, ids, rbac, withPariwarScope } from '@twt/domain';
+import { encryption, fieldWorker, ids, rbac, withPariwarScope, registrationDraft } from '@twt/domain';
 import type { JobEnvelope } from '@twt/queue';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -79,6 +79,8 @@ describe.skipIf(!hasDatabase)('Story 13.1g — the move-notice email (live DB, o
       // Replica mode — the FKs and 0205's delete triggers are off; the email rows go FIRST (TR4: else an orphan outlives its notice).
       await c.query("SET LOCAL session_replication_role = 'replica'");
       const requests = (await c.query<{ id: string }>('SELECT move_request_id AS id FROM field_worker_move_requests WHERE pariwar_id = ANY($1::uuid[])', [pariwars])).rows.map((r) => r.id);
+      for (const table of ['registration_draft_refusals', 'registration_drafts', 'member_identities', 'members']) await c.query(`DELETE FROM ${table} WHERE pariwar_id = ANY($1::uuid[])`, [pariwars]);
+      await c.query(`DELETE FROM events_log WHERE pariwar_id = ANY($1::uuid[]) AND event_type = 'member.signup_initiated'`, [pariwars]);
       const workers = (await c.query<{ id: string }>('SELECT field_worker_id AS id FROM field_workers WHERE pariwar_id = ANY($1::uuid[])', [pariwars])).rows.map((r) => r.id);
       await c.query('DELETE FROM field_worker_notice_emails WHERE pariwar_id = ANY($1::uuid[])', [pariwars]);
       await c.query('DELETE FROM field_worker_notices WHERE pariwar_id = ANY($1::uuid[])', [pariwars]);
@@ -319,6 +321,20 @@ describe.skipIf(!hasDatabase)('Story 13.1g — the move-notice email (live DB, o
         authorization: verified(w.pid, w.pa.id, 'field_worker.move', { role: 'pariwar_admin', dim: 'pariwar', value: w.pid }, 'Nalanda'),
       }),
     );
+    // registration_not_recognised (Patna) — Story 13.9: the person a worker started a registration for says they did not ask.
+    const [w5, draftId, memberId] = [await w.worker(), randomUUID(), randomUUID()];
+    await pool.query(
+      `INSERT INTO registration_drafts (draft_id, pariwar_id, field_worker_id, mobile_ciphertext, mobile_blind_index, person_name_ciphertext, started_at, expires_at)
+       VALUES ($1, $2, $3, 'enc:v1:x', $4, 'enc:v1:x', now(), now() + interval '720 hours')`,
+      [draftId, w.pid, w5, `idx-${draftId}`],
+    );
+    await pool.query(`INSERT INTO members (member_id, pariwar_id, state, state_event_version) VALUES ($1, $2, 'pending-kyc', 1)`, [memberId, w.pid]);
+    await pool.query(`INSERT INTO member_identities (member_id, pariwar_id, mobile_ciphertext, mobile_blind_index) VALUES ($1, $2, 'enc:v1:x', $3)`, [memberId, w.pid, `idx-${draftId}`]);
+    await pool.query(
+      `INSERT INTO events_log (stream_id, event_type, payload, event_version, pariwar_id) VALUES ($1, 'member.signup_initiated', '{"from_state":null,"to_state":"pending-kyc","trigger":"signup","actor":"member"}', 1, $2)`,
+      [memberId, w.pid],
+    );
+    await withPariwarScope(pool, w.pid, (_db, client) => registrationDraft.refuseRegistrationDraft(client, { pariwarId: P, memberId: ids.memberId(memberId) }, () => Promise.resolve(null)));
     const all = await notices(w.pid);
     expect(new Set(all.map((n) => n.kind))).toEqual(new Set(fieldWorker.FIELD_WORKER_NOTICE_KINDS));
 

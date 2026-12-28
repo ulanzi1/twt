@@ -325,6 +325,7 @@ const CALLERS = [
   'apps/jobs/src/scheduler/claim-peer-mesh-requests.ts',
   'apps/jobs/src/scheduler/claim-suspicion-notices.ts',
   'apps/jobs/src/scheduler/contribution-notify-triggers.ts',
+  'apps/jobs/src/scheduler/registration-draft-sms.ts', // Story 13.9 — a field worker's OWN name, by the same rule (TR12)
 ];
 
 const MODULE_SPECIFIER = /\/sms-member-name(?:\.js)?$/;
@@ -401,7 +402,7 @@ describe('N4 — ONE function for the texts that name the deceased, called by ex
   const tree = new Map<string, string>();
   walk('apps/jobs/src', tree);
 
-  it('the module and the boxes file are in the walk (a rename fails) and the callers are EXACTLY the three (5.8b replaced "the two senders")', () => {
+  it('the module and the boxes file are in the walk (a rename fails) and the callers are EXACTLY the four (13.9 added a worker’s own name; 5.8b replaced "the two senders")', () => {
     expect(tree.has(MODULE)).toBe(true);
     expect(tree.has(BOXES)).toBe(true);
     expect(callersOf(tree)).toEqual(CALLERS);

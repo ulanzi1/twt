@@ -612,6 +612,13 @@ export const QUEUE_NAMES = {
    */
   FIELD_WORKER_CODE_SMS: 'field_worker.code_sms',
   /**
+   * The per-minute text to a person a field worker started a registration for (Story 13.9): sends each `due` row of `registration_draft_sms_sends`
+   * at most once, after re-reading the draft under its lock. Job class C.
+   */
+  REGISTRATION_DRAFT_SMS: 'registration_draft.sms',
+  /** The hourly delete of registration drafts past day 30, and of what a refusal kept (Story 13.9, AC12). Job class C. */
+  REGISTRATION_DRAFT_PURGE: 'registration_draft.purge',
+  /**
    * The hourly field-worker MOVE REQUEST escalation sweep (Story 13.1d, `2026-11-08-458` AD8 (a)): a request `pending` for 7 × 24 h goes to
    * the Pariwar Admin (`escalated`, actor `system`) — ⛔ ever accepted. A cron tick with an empty payload. Job class C.
    */

@@ -26,6 +26,7 @@ import { describe, expect, it } from 'vitest';
 
 import { renderContributionSms, smsPoolLabel } from '../src/scheduler/contribution-sms-templates.js';
 import { renderFieldWorkerCodeSms } from '../src/scheduler/field-worker-code-sms-templates.js';
+import { renderRegistrationDraftSms } from '../src/scheduler/registration-draft-sms-templates.js';
 import { SHEET } from './_dlt-template-sheet.js';
 
 // ⚠ The namespace is the THIRD argument's `namespace` field — an OPTIONS OBJECT, not a positional
@@ -260,5 +261,19 @@ describe('Story 13.1b (AD15) — a field worker’s code text: the sheet’s fig
 
   it('the sheet states those figures', () => {
     expect(SHEET).toMatch(/26 \(en\) is 107 characters, GSM-7, \*\*1 segment\*\*; 25 \(hi\) is 118 characters, Unicode, \*\*2 segments\*\*/);
+  });
+});
+
+// Story 13.9 — templates 27 and 28, as told to the Panel: 3 parts with an ordinary name, 4 with a very long one. Both Unicode: a worker's name may be
+// in Devanagari, and the template's registration says so for both.
+describe('the text of a started registration (Story 13.9)', () => {
+  it.each([
+    ['hi', 152],
+    ['en', 144],
+  ] as const)('%s: %i fixed characters; 3 parts up to a 30-letter name, 4 at 60', (locale, fixed) => {
+    const parts = (name: string): number => Math.ceil([...renderRegistrationDraftSms(locale, [name.slice(0, 30), name.slice(30)])].length / 67);
+    expect([...renderRegistrationDraftSms(locale, ['', ''])].length).toBe(fixed);
+    expect(parts('अ'.repeat(30))).toBe(3);
+    expect(parts('अ'.repeat(60))).toBe(4);
   });
 });

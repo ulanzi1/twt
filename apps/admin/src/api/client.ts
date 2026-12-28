@@ -512,6 +512,7 @@ import {
   FieldWorkerMoveRequestPage,
   FieldWorkerMoveRequestResult,
   FieldWorkerNoticePage,
+  FieldWorkerNoticePersonResponse,
   RegisterFieldWorkerResponse,
   FieldWorkerSignalReviewResult,
   FieldWorkerSignalsCount,
@@ -4404,6 +4405,10 @@ export function getFieldWorkerMoveRequest(pariwarId: string, moveRequestId: stri
 export function listFieldWorkerNotices(pariwarId: string, opts: { cursor?: string } = {}) {
   const q = opts.cursor === undefined ? '' : `?${new URLSearchParams({ cursor: opts.cursor }).toString()}`;
   return apiFetch(`${fieldWorkersBase(pariwarId)}/notices${q}`, FieldWorkerNoticePage, { cache: 'no-store' });
+}
+/** Story 13.9 — one press: the name a worker typed and the number of the person who refused. An audit line each time; nothing is cached. */
+export function showRefusedRegistrationPerson(pariwarId: string, noticeId: string) {
+  return apiFetch(`${fieldWorkersBase(pariwarId)}/notices/${encodeURIComponent(noticeId)}/person`, FieldWorkerNoticePersonResponse, { method: 'POST', body: '{}', cache: 'no-store' });
 }
 /** Mark the officer's notices seen (204). */
 export function markFieldWorkerNoticesSeen(pariwarId: string, noticeIds: string[]): Promise<void> {

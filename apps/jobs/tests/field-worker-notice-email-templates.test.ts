@@ -1,4 +1,4 @@
-// Story 13.1g (Task 3.2; AC6, AC7's jobs leg; decision `2026-11-12-463` AD4; I1, I5) — the seven move-notice email templates, rendered
+// Story 13.1g (Task 3.2; AC6, AC7's jobs leg; decision `2026-11-12-463` AD4; I1, I5) — the move-notice email templates (seven, and Story 13.9's eighth: ADR-0053), rendered
 // through the REAL `t()` (⛔ a transcribed string — TR6: the English is compared to AD4's table, the Hindi structurally). Modelled on
 // `staff-email-client.test.ts`'s 6.25 template legs.
 
@@ -32,11 +32,12 @@ const ENGLISH: Record<fieldWorker.FieldWorkerNoticeKind, readonly [subject: stri
   move_request_escalated: ['A field worker move request went to the Pariwar Admin', 'A field worker move request went to the Pariwar Admin. Open Move requests: {link}'],
   move_request_superseded: ['A field worker move request is no longer needed', 'A move request is no longer needed. Open Move requests: {link}'],
   moved_by_pariwar_admin: ['A Pariwar Admin moved a field worker', 'A Pariwar Admin moved a field worker into or out of your district. Open Move requests: {link}'],
+  registration_not_recognised: ['A person did not ask for a registration', 'A person said they did not ask for a registration a field worker started. Open Move requests: {link}'],
 };
 const FOOTER_EN = 'This email names no one. The details are in the admin console.';
 const TELL = 'Tell the worker.';
 
-describe('AC6 — the seven texts (I1, I5)', () => {
+describe('AC6 — the eight texts (I1, I5)', () => {
   it('⭐ sync: the template keys are EXACTLY the notice kinds × {subject, body} + the footer — no more, no fewer — in en AND hi', () => {
     const expected = [...fieldWorker.FIELD_WORKER_NOTICE_KINDS.flatMap((k) => [`notice_email.${k}.subject`, `notice_email.${k}.body`]), FIELD_WORKER_NOTICE_EMAIL_FOOTER_KEY].sort();
     for (const catalog of [enCatalog, hiCatalog]) {

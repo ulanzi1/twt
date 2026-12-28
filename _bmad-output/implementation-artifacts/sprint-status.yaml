@@ -24899,7 +24899,7 @@ development_status:
   # This row also fixes the signup steps that do not scroll (`deferred-work.md` 3.15a V5).
   # 2026-12-29 (ledger `2026-12-29f`): VERSION 2 SENT (BigDev), as committed at b018ac2d6. Not ruled yet; an answer is read against version 2.
   # 2026-12-29 (ledger `2026-12-29g`): PQ1-PQ14 RULED (`2026-12-29-709`, Trustee-ratified): all A; Q7 widened (the officer is told the person's name); Q12 A (a disowned worker gets no credit and no view) is built in this row. The confirm (mobile number; day 30) is RULED too: `2026-12-29-710`, A and A. No Panel question is open on this row.
-  13-9-field-worker-assisted-registration-draft: ready-for-dev
+  13-9-field-worker-assisted-registration-draft: in-progress
   # 13-9a - PART 2 of 13-9 (`2026-12-26-661` QE1 A): the worker photographs the PAN, the masked Aadhaar and a selfie into the draft; the person sees and
   # adopts or retakes them. Scope: 13.9's AC10 and Tasks 10-13. After 13-9; its go-live also needs PQ6 (the photo-consent sentence) and Row 78 (h). Not created.
   # 2026-12-29 (`2026-12-29-709` Q6 A): the photo-consent sentence is RULED, English and Hindi.

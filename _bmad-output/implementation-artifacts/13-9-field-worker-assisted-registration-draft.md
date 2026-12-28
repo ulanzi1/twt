@@ -41,7 +41,7 @@ lander renumbers):
 
 # Story 13.9: A Field Worker Starts a Registration; the Person Reviews and Submits It `[SURFACE]`
 
-Status: ready-for-dev
+Status: in-progress
 
 > **Part 1 may be BUILT.** The build questions are answered (`2026-12-26-661`, all option A, and its three dated lines). Still open: BigDev's words for the
 > screens (Task 0.2; the text itself is approved). **PQ1-PQ14 are RULED (`2026-12-29-709`, all A, Q7 widened).** The confirm on the mobile number and the 30 days is ruled too

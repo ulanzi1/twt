@@ -7,18 +7,13 @@
 // Used by the drive-target reveal, the bank-masking schedule, the directory switch and the two contribution-amount writes
 // (`2026-12-28-704` item 2). ⛔ Other writes still treat every failed COMMIT as undone.
 
+import { settledStatus } from '@twt/domain';
 import type { FastifyRequest } from 'fastify';
 import type pg from 'pg';
 
 import { ServiceUnavailableError } from '../http-errors.js';
 import { closeScopeTx } from '../modules/multi-tenant/scope-tx.js';
 import type { ScopeTx } from '../types.js';
-
-/** How often, and how long apart, Postgres is asked. It says "in progress" until the broken session has ended. */
-const ATTEMPTS = 5;
-const WAIT_MS = 200;
-/** And the most it may take in all. In a bad outage ONE try can wait ten seconds for a connection. */
-const DEADLINE_MS = 4_000;
 
 /**
  * 503 — nobody knows whether the change was saved. ⛔ Not a rollback: no compensating audit line may be written for it, and its
@@ -28,37 +23,6 @@ export class CommitOutcomeUnknownError extends ServiceUnavailableError {
   public constructor(code: string) {
     super('The server could not confirm whether the change was saved — send the same request again', code);
   }
-}
-
-/** What became of transaction `xid`, or `unknown` when Postgres could not be asked or had not settled it in time. */
-async function settledStatus(pool: pg.Pool, xid: string): Promise<Settled> {
-  let late: NodeJS.Timeout | undefined;
-  const deadline = new Promise<'unknown'>((resolve) => {
-    late = setTimeout(() => resolve('unknown'), DEADLINE_MS);
-  });
-  const controller = { stop: false };
-  try {
-    return await Promise.race([askUntilSettled(pool, xid, controller), deadline]);
-  } finally {
-    controller.stop = true;
-    clearTimeout(late);
-  }
-}
-
-type Settled = 'committed' | 'aborted' | 'unknown';
-
-async function askUntilSettled(pool: pg.Pool, xid: string, controller: { stop: boolean }): Promise<Settled> {
-  for (let attempt = 1; attempt <= ATTEMPTS && !controller.stop; attempt += 1) {
-    if (attempt > 1) await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
-    try {
-      const { rows } = await pool.query<{ status: string | null }>('SELECT pg_xact_status($1::xid8) AS status', [xid]);
-      const status = rows[0]?.status;
-      if (status === 'committed' || status === 'aborted') return status;
-    } catch {
-      // The database cannot be reached just now: ask again.
-    }
-  }
-  return 'unknown';
 }
 
 /**

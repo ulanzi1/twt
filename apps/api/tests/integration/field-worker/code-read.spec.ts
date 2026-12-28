@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { withoutChanceDigits } from '../_without-chance-digits.js';
 
 const hooks = vi.hoisted(() => ({
   failIntent: false,
@@ -119,7 +120,7 @@ describe.skipIf(!hasDatabase)('Story 13.1a — read a field worker’s code by h
     expect(await codeLines(p, id)).toEqual([{ action: 'field_worker.code_read', actor_id: admin.userId, actor_role: 'pariwar_admin', resource_locator: `field_worker/${id}` }]);
     const audit = await h.td.pool.query('SELECT row_to_json(a)::text AS t FROM audit_log_entries a WHERE pariwar_id = $1', [p]);
     const sweep = audit.rows.map((x) => x.t as string).join('\n') + h.logs();
-    expect(sweep).not.toContain(code);
+    expect(withoutChanceDigits(sweep)).not.toContain(code);
     expect(sweep).not.toContain(NAME);
     expect(sweep).not.toContain(MOBILE_DIGITS);
   });

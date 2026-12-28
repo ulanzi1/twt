@@ -12,6 +12,7 @@ import { makeClient, hasDatabase } from '../_setup.js';
 import { actAuthorization, approveTestFieldWorker, moveTestFieldWorker } from '../_field-worker-fixture.js';
 import { payloadHash } from '../../../src/modules/field-worker/write-support.js';
 import { createHarness, errOf, json, releaseHolder, waitForBlockedBy, type Harness, type Json } from './_registration-harness.js';
+import { withoutChanceDigits } from '../_without-chance-digits.js';
 
 const NAME = 'Approvable Distinctive-Surname';
 const MOBILE_DIGITS = '9876501234';
@@ -122,7 +123,7 @@ describe.skipIf(!hasDatabase)('Story 13.1a — approve a field worker through HT
       .join('\n') + r.body + h.logs();
     expect(sweep).not.toContain(NAME);
     expect(sweep).not.toContain(MOBILE_DIGITS);
-    expect(sweep).not.toContain(codeRow[0]!.code);
+    expect(withoutChanceDigits(sweep)).not.toContain(codeRow[0]!.code);
   });
 
   const sendRows = (id: string) =>

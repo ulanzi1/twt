@@ -568,3 +568,5 @@ export * as trusteeLite from './trustee-lite/index.js';
 // ADR-0037 and ESCALATION 1 — architecture is amended by proposal, never by a story's convenience.
 export * as customFields from './custom-fields/index.js';
 export { DEFAULT_POOL_CONNECTION_TIMEOUT_MS, UUID_REGEX } from './db.js';
+// What became of a transaction whose COMMIT gave no answer (Story 11b.18; `2026-12-28-706`).
+export { settledStatus, type SettledStatus } from './settled-status.js';

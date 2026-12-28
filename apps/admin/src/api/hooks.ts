@@ -817,15 +817,22 @@ export function useSetDriveTargetVisibility(pariwarId: string) {
   const qc = useQueryClient();
   return useMutation({
     networkMode: 'always',
-    mutationFn: async (vars: { body: Parameters<typeof api.setDriveTargetVisibility>[1]; idempotencyKey: string; again: boolean }) => ({
+    mutationFn: async (vars: {
+      body: Parameters<typeof api.setDriveTargetVisibility>[1];
+      idempotencyKey: string;
+      again: boolean;
+      /** When the decision was recorded that the page held as this attempt was FIRST sent. */
+      heldAt: string | null;
+    }) => ({
       row: await api.setDriveTargetVisibility(pariwarId, vars.body, vars.idempotencyKey),
       readBefore: qc.getQueryState(driveTargetVisibilityKey(pariwarId))?.dataUpdatedAt ?? 0,
     }),
-    onSuccess: ({ row }, { again }) => {
-      // ⚠ An answer can arrive after a NEWER decision was read (a colleague was quicker than the answer): the newer one stays.
+    onSuccess: ({ row }, { again, heldAt }) => {
+      // ⚠ An answer can arrive after a NEWER decision was read (a colleague was quicker than the answer): the newer one stays. ⛔ Not one
+      // that was already there when the save was sent: it is older, whatever the clock of another server wrote on it (`2026-12-28-706`).
       if (!again) {
         qc.setQueryData<typeof row>(driveTargetVisibilityKey(pariwarId), (held) =>
-          held?.updatedAt && row.updatedAt && Date.parse(held.updatedAt) > Date.parse(row.updatedAt) ? held : row,
+          held?.updatedAt && held.updatedAt !== heldAt && row.updatedAt && Date.parse(held.updatedAt) > Date.parse(row.updatedAt) ? held : row,
         );
       }
       void qc.invalidateQueries({ queryKey: driveTargetVisibilityKey(pariwarId) }); // it also cancels an older read still under way

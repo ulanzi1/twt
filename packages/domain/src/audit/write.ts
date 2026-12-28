@@ -34,6 +34,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { getLogger } from '@twt/logger';
 import { desc } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
@@ -42,6 +43,7 @@ import { z } from 'zod';
 import type { Db } from '../db.js';
 import type { PariwarId } from '../ids/index.js';
 import * as schema from '../schema/index.js';
+import { settledStatus } from '../settled-status.js';
 import {
   auditLogEntries,
   type AuditLogEntryRow,
@@ -122,6 +124,7 @@ export async function writeAuditEntry(
   const validated = auditEntryInputSchema.parse(input);
 
   const client = await servicePool.connect();
+  let released = false;
   try {
     await client.query('BEGIN');
     // Serialize all writers on the single global chain (DD-2 / W8-CR1.6).
@@ -142,7 +145,8 @@ export async function writeAuditEntry(
     // known BEFORE the INSERT so it can participate in the hash. The ms-precision
     // JS Date round-trips byte-stably through timestamptz, so the verifier
     // recomputes the identical ISO string.
-    const nowRes = await client.query<{ now: Date }>('SELECT now() AS now');
+    // `xid`: this transaction's own number, for the case that its COMMIT gives no answer (below).
+    const nowRes = await client.query<{ now: Date; xid?: string }>('SELECT now() AS now, pg_current_xact_id()::text AS xid');
     const recordedAt = nowRes.rows[0]!.now;
 
     const auditId = randomUUID();
@@ -189,12 +193,29 @@ export async function writeAuditEntry(
         `writeAuditEntry: seq ${row.seq} exceeds Number.MAX_SAFE_INTEGER — migrate schema to mode:'bigint' before this ceiling is reached`,
       );
     }
-    await client.query('COMMIT');
+    try {
+      await client.query('COMMIT');
+    } catch (err) {
+      // ⚠ The line may be there all the same. Thrown as a failure, `withCompensatingAudit` never ran its change and wrote no
+      // `_rolled_back` line, and the log kept a change that was never tried (`2026-12-28-706` item 1). The broken client goes back FIRST:
+      // the question needs a connection of the same pool.
+      const xid = nowRes.rows[0]!.xid;
+      released = true;
+      client.release(err as Error);
+      const status = xid === undefined ? 'aborted' : await settledStatus(servicePool, xid);
+      if (status === 'unknown') {
+        getLogger().error(
+          { component: 'audit', auditId, action: validated.action },
+          'the outcome of an audit line is unknown: it may stand for a change that was not made',
+        );
+      }
+      if (status !== 'committed') throw err;
+    }
     return row;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    if (!released) await client.query('ROLLBACK').catch(() => undefined);
     throw err;
   } finally {
-    client.release();
+    if (!released) client.release();
   }
 }

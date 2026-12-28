@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import net from 'node:net';
 
-import { createDb, idempotency } from '@twt/domain';
+import { audit, createDb, idempotency } from '@twt/domain';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -103,6 +103,42 @@ describe.skipIf(!hasDatabase)('commitScopeTx on a connection that really breaks 
     const { result, landed } = await commitCut('before');
     expect(result).toBeInstanceOf(Error);
     expect(landed).toBe(false);
+  });
+
+  /** An audited change whose audit line loses the answer to its OWN commit. `ran`: the audit id the change was given, if it was tried. */
+  async function auditCut(when: 'before' | 'after') {
+    const action = 'test.lost_audit_commit';
+    const pariwarId = randomUUID();
+    let ran: string | null = null;
+    Object.assign(relay, { cut: when, marker: 'insert into "audit_log_entries"', all: false });
+    const result = await audit
+      .withCompensatingAudit(pool, {
+        auditIntent: { pariwarId, actorId: null, actorRole: null, action, resourceLocator: 'test', requestPayloadHash: '0'.repeat(64), traceId: null },
+        mutate: ({ auditId }) => {
+          ran = auditId;
+          return Promise.resolve('changed');
+        },
+      })
+      .catch((err: unknown) => err);
+    expect(relay.cut).toBeNull();
+    const { rows } = await pool.query<{ action: string; audit_id: string }>(
+      'SELECT action, audit_id FROM audit_log_entries WHERE pariwar_id = $1 ORDER BY seq',
+      [pariwarId],
+    );
+    return { result, ran, rows, action };
+  }
+
+  it('⭐⭐ an audit line that LANDED without an answer: its change is made — ⛔ never a line for a change that was not tried', async () => {
+    const { result, ran, rows, action } = await auditCut('after');
+    expect(result).toBe('changed');
+    expect(rows).toEqual([{ action, audit_id: ran }]);
+  });
+
+  it('⭐⭐ an audit line that was undone: the original error, no line, and the change is not tried', async () => {
+    const { result, ran, rows } = await auditCut('before');
+    expect(result).toBeInstanceOf(Error);
+    expect(ran).toBeNull();
+    expect(rows).toEqual([]);
   });
 
   it('⭐ Postgres still holds the key`s row for a session that is gone: the person gets the error in seconds, ⛔ not never', async () => {

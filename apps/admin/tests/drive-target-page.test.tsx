@@ -691,6 +691,27 @@ describe('DriveTargetPage — a save that was not settled, and what comes after 
     expect(isOn('reveal-members')).toBe(false);
   });
 
+  // Two API machines can write two different clock times (`2026-12-28-706` item 1). A record that was there before the save is older than it.
+  it.each([['the first press', false], ['a retry', true]])(
+    '⭐⭐ the record held BEFORE the save carries a LATER time (%s): the save is not called "replaced", and the form keeps it',
+    async (_label, isRetry) => {
+      const user = await open({ ...recorded(false), changedByDisplay: 'Dhiraj Rahul', updatedAt: '2026-12-28T00:05:00.000Z' });
+      const mine = { ...recorded(true), rationale: 'Members may see it.', updatedAt: '2026-12-28T00:04:00.000Z' };
+      if (isRetry) client.setDriveTargetVisibility.mockRejectedValueOnce(lost());
+      client.setDriveTargetVisibility.mockResolvedValue(mine);
+      await user.click(byId('reveal-members'));
+      await user.type(byId('reveal-rationale'), 'Members may see it.');
+      if (isRetry) {
+        await user.click(byId('reveal-submit'));
+        await screen.findByTestId('drive-target-reveal-error');
+      }
+      client.getDriveTargetVisibility.mockRejectedValue(new ApiError(503, 'http.503', 'x')); // the read that would put it right
+      await user.click(byId('reveal-submit'));
+      await waitFor(() => expect(byId('reveal-saved').textContent).toMatch(isRetry ? /^Your change was saved\.$/ : /decision of record/));
+      expect(isOn('reveal-members')).toBe(true);
+    },
+  );
+
   it('⭐ the fields are closed while a save is on its way: nothing chosen or typed meanwhile can be lost', async () => {
     const user = await open(recorded(false));
     let answer: (row: DriveTargetVisibilityResponse) => void = () => undefined;

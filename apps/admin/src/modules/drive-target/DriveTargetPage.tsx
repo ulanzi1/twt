@@ -142,7 +142,14 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
   const visibility = useDriveTargetVisibility(pariwarId);
   const changeVisibility = useSetDriveTargetVisibility(pariwarId);
   // The last save that was confirmed. ⚠ The answer may be the FIRST save's, replayed. `shown`: its line has not been edited away.
-  const [saved, setSaved] = useState<{ answer: DriveTargetVisibilityResponse; readBefore: number; shown: boolean } | null>(null);
+  const [saved, setSaved] = useState<{
+    answer: DriveTargetVisibilityResponse;
+    readBefore: number;
+    heldAt: string | null;
+    shown: boolean;
+  } | null>(null);
+  // When the decision was recorded that the page held as the current attempt was FIRST sent: whatever its clock says, it is older.
+  const heldAtRef = useRef<string | null>(null);
   // A save sent from here may have landed, and no later answer has confirmed one.
   const [unknownOpen, setUnknownOpen] = useState(false);
   // …and that was already so when the last save was sent. ⚠ Asked THEN: a failure must not count itself as "earlier".
@@ -199,7 +206,7 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
     saved !== null &&
     record !== undefined &&
     !isSameRecord(record, saved.answer) &&
-    (visibility.dataUpdatedAt !== saved.readBefore || isNewer(record, saved.answer));
+    (visibility.dataUpdatedAt !== saved.readBefore || (record.updatedAt !== saved.heldAt && isNewer(record, saved.answer)));
   const savedLine =
     saved === null || !saved.shown || changeVisibility.isPending || changeVisibility.error
       ? undefined
@@ -325,12 +332,15 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
             onSubmit={(body) => {
               const keyBefore = attemptRef.current?.key;
               const idempotencyKey = attemptKey(attemptRef, body);
+              const again = idempotencyKey === keyBefore;
+              if (!again) heldAtRef.current = record?.updatedAt ?? null;
+              const heldAt = heldAtRef.current;
               setEarlierOpen(unknownOpen);
               changeVisibility.mutate(
-                { body, idempotencyKey, again: idempotencyKey === keyBefore },
+                { body, idempotencyKey, again, heldAt },
                 {
                   onSuccess: ({ row, readBefore }) => {
-                    setSaved({ answer: row, readBefore, shown: true });
+                    setSaved({ answer: row, readBefore, heldAt, shown: true });
                     setUnknownOpen(false);
                     attemptRef.current = null;
                     setRevealResetToken((n) => n + 1);

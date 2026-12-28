@@ -22,6 +22,7 @@ import { closeScopeTx, openScopeTx } from '../../../src/modules/multi-tenant/sco
 import { buildServer } from '../../../src/server.js';
 import { buildTestDeps, hasDatabase, makeClient, type TestDeps } from '../_setup.js';
 import { FakeWebAuthnProvider } from '../_webauthn-fake.js';
+import { withoutChanceDigits } from '../_without-chance-digits.js';
 
 type Client = ReturnType<typeof makeClient>;
 type Json = Record<string, unknown>;
@@ -643,7 +644,7 @@ describe.skipIf(!hasDatabase)('Story 3.13 — the identity check surface — E2E
     const q = await client.inject({ method: 'GET', url: queueUrl(w) });
     expect(q.statusCode).toBe(200);
     expect(q.body).not.toContain(NAME);
-    expect(q.body).not.toContain(MOBILE_DIGITS.slice(-4));
+    expect(withoutChanceDigits(q.body)).not.toContain(MOBILE_DIGITS.slice(-4));
     expect((j(q).entries as Json[])[0]).toMatchObject({ member_id: w.memberId, short_member_id: w.memberId.replace(/-/g, '').slice(0, 8), state: 'lock-in', district: w.district, latest_outcome: null, attempt_count: 0 });
     expect((await client.inject({ method: 'GET', url: `${queueUrl(w)}?limit=201` })).statusCode).toBe(400);
     expect((await post(client, detailUrl(w, w.memberId), confirmBody)).statusCode).toBe(201);

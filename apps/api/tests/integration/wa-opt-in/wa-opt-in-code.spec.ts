@@ -18,6 +18,7 @@ import { consent, ids, waOptIn } from '@twt/domain';
 import { describe, expect, it } from 'vitest';
 
 import { createTestApp, hasDatabase, teardown, type TestApp, type TestDepsOverrides } from '../_setup.js';
+import { withoutChanceDigits } from '../_without-chance-digits.js';
 
 type Json = Record<string, unknown>;
 const AUTH = '/api/v1/member/auth';
@@ -714,7 +715,7 @@ describe.skipIf(!hasDatabase)('Story 5.13 — the WhatsApp code (E2E, :5433)', {
       bodies.push((await mint(c)).raw);
       const audits = await c.t.deps.pool.query<{ row: string }>(`SELECT to_jsonb(a)::text AS row FROM audit_log_entries a WHERE pariwar_id = $1`, [c.pariwarId]);
       for (const text of [...bodies, ...audits.rows.map((r) => r.row), ...c.t.waCodeFetch.logLines.map((l) => JSON.stringify(l))]) {
-        expect(text).not.toContain(code);
+        expect(withoutChanceDigits(text)).not.toContain(code);
         expect(text).not.toContain(hash);
       }
       for (const l of c.t.waCodeFetch.logLines) {

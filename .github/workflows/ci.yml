@@ -150,7 +150,7 @@ jobs:
           - shard: jobs + contracts
             filters: --filter=@twt/jobs --filter=@twt/contracts
           # Not the heaviest, but its tests measure real time (a thread that must start within 3 seconds, a check that may take 2).
-          # Beside three other packages it lost that race on 3 runs in a row, two different tests (2026-12-28, 11b.18-CR-W5).
+          # Beside three other packages it lost that race three times over two runs, two different tests (2026-12-28, 11b.18-CR-W5).
           - shard: bank-parsers
             filters: --filter=@twt/bank-parsers
           - shard: rest

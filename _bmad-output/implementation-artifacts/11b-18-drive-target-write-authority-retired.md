@@ -4,7 +4,7 @@ baseline_commit: 9cf423bae
 
 # Story 11b.18: Nobody sets a drive's target by hand any more `[GOVERNANCE]`
 
-Status: in-progress
+Status: review
 
 <!--
 v1.0 (2026-12-28) - CREATED by bmad-create-story 11b-18 at 9cf423bae (= origin/main, fetched), worktree
@@ -225,27 +225,27 @@ traced in source. Screen-reader behavior was reviewed in source.
 
 BigDev asked to record and commit all seven findings as open action items. The story returns to `in-progress`.
 
-- [ ] [Review][Patch] **High, AC 9 and 11 — A retry can reapply a disclosure decision.** The pending claim expires after five minutes even if the write is
+- [x] [Review][Patch] **High, AC 9 and 11 — A retry can reapply a disclosure decision.** The pending claim expires after five minutes even if the write is
   still running. A retry can then take over while the original request is still active. The disclosure and replay result also commit separately, so a failure
   between them can let the same key write again and replace an intervening decision to hide the target. Make the write and its replay result settle together
   within the retry window, and verify one write and one audit entry with two live connections. [Optional idempotency](../../apps/api/src/lib/optional-idempotency.ts#L83)
-- [ ] [Review][Patch] **High, AC 8 and 10 — A lost COMMIT acknowledgement can create a false rollback audit entry.** The handler compensates for every
+- [x] [Review][Patch] **High, AC 8 and 10 — A lost COMMIT acknowledgement can create a false rollback audit entry.** The handler compensates for every
   COMMIT exception. A connection failure can occur after PostgreSQL has committed, leaving the reveal row in place beside a false `_rolled_back` entry.
   Recognize a definite rollback separately from an unknown outcome, and reconcile the latter against durable evidence before compensating or freeing
   the key. Cover both outcomes in the commit test. [Reveal handler](../../apps/api/src/modules/drive-target/handlers.ts#L203)
-- [ ] [Review][Patch] **Medium, AC 11 — A session refresh can discard an active draft.** A transient 503 on a background session read redirects the route
+- [x] [Review][Patch] **Medium, AC 11 — A session refresh can discard an active draft.** A transient 503 on a background session read redirects the route
   to sign-in while a valid session is cached. That unmounts the form and discards the switches, reason and retry key. Use the existing `isSessionOver`
   guard and cover the route with a regression test. [Drive target route](../../apps/admin/src/routes/DriveTargetRoute.tsx#L33)
-- [ ] [Review][Patch] **Medium, AC 11 — A rejected retry can imply that the earlier save never happened.** After a lost answer, a 401 on the same-key retry
+- [x] [Review][Patch] **Medium, AC 11 — A rejected retry can imply that the earlier save never happened.** After a lost answer, a 401 on the same-key retry
   produces “nothing was saved” even though the first attempt may have committed. Keep the unknown outcome attached to the attempt until it is resolved.
   [Drive target page](../../apps/admin/src/modules/drive-target/DriveTargetPage.tsx#L43)
-- [ ] [Review][Patch] **Medium, AC 7 and 11 — A historical reply is shown as the current decision.** An unchanged retry correctly returns the first save's
+- [x] [Review][Patch] **Medium, AC 7 and 11 — A historical reply is shown as the current decision.** An unchanged retry correctly returns the first save's
   response. The page uses that response to show “This is now the reveal decision of record,” and the message stays even after the next read shows a newer
   decision. Tie the status to the authoritative current record. [Drive target page](../../apps/admin/src/modules/drive-target/DriveTargetPage.tsx#L242)
-- [ ] [Review][Patch] **Medium, AC 11 — The form can hide a colleague's change.** Matching the last submitted switches does not establish who saved them.
+- [x] [Review][Patch] **Medium, AC 11 — The form can hide a colleague's change.** Matching the last submitted switches does not establish who saved them.
   After a refused save and a further edit, a colleague's change to the previously submitted values suppresses the warning. Establish provenance before
   attributing the change. [Reveal form](../../apps/admin/src/modules/drive-target/RevealSwitchesForm.tsx#L92)
-- [ ] [Review][Patch] **Medium, AC 7 and 11 — The permission and concurrent-edit messages can go unannounced.** The asynchronous 403 result has no live
+- [x] [Review][Patch] **Medium, AC 7 and 11 — The permission and concurrent-edit messages can go unannounced.** The asynchronous 403 result has no live
   region, and the concurrent-edit live region is inserted with its message already present. Use persistent live regions and verify the transitions with
   a screen reader. [Drive target page](../../apps/admin/src/modules/drive-target/DriveTargetPage.tsx#L162) · [Reveal form](../../apps/admin/src/modules/drive-target/RevealSwitchesForm.tsx#L214)
 
@@ -426,6 +426,22 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, 2026-12-28.
   script sent the "back to the tab" event to the wrong object; run again correctly, it passes. The changed `drive-target` web-audit entry was run once and its
   evidence files restored. **Not looked at:** the app's two screens on a device (no file of the app changes), and a screen reader.
 
+**After the code review (2026-12-28, second dev-story run):**
+
+- **Proved red, by breaking the fix and seeing a leg fail:** no lock on the key's row; the answer not recorded in the write's transaction; every failed COMMIT
+  called a rollback; any failed session read signs out; the earlier unknown save forgotten; the replayed answer drawn as current; "of record" always said; the same
+  switches taken as one's own; a refused save kept as open; each live region added together with its words.
+- **Checks:** build, typecheck and lint, all 22 packages. 28 root gates, their own tests, the OpenAPI determinism, PII, crypto, theme and schema checks. Live database: `@twt/domain`
+  11,060 passed, `@twt/api` 4,936 passed in two shards, `@twt/jobs` 2,747 passed. Unit suites of every package.
+- **Reds on the way, none from this story; each passes run alone.** One live API leg (`identity-checks.spec.ts`, "the queue over HTTP") forbids `1234` anywhere in an answer, and a random
+  member id contained it. In the unit run, on a machine short of memory with another session testing, two time limits in `bank-parsers` and four test files that could not be loaded in
+  time (`events` one, `domain` three).
+- **Not run:** `ci:local` in one piece, and the live suites of the packages this story does not touch.
+- **Browser pass again,** headless, on a throwaway database, two Super Admins and a Pariwar Admin: 24 of 24 checks. A lost answer, a different decision by the other
+  Super Admin, and the retry were run for real: one audit line per save, and the newer decision stands. A 503 on the session read kept the form. axe: no violation.
+- **⚠ No screen reader was used.** The review asked for one on the live regions. What was checked instead: in Chromium's accessibility tree each region is there as a
+  polite `status` BEFORE its words arrive, and the same element then holds them. Whether a screen reader reads them out is not proved.
+
 ### Completion Notes List
 
 - **The setting half is gone:** the key and its grant, the setter, the two routes, the form, three error codes, and everything only they used. The table and its two
@@ -439,6 +455,23 @@ Claude Opus 5.6 (`claude-opus-5-6`), Claude Code, 2026-12-28.
   the lines Task 4.4 rewrites, and AC 11 needs that sentence to be true.
 - **One step past Task 4.4:** the form also remembers the switches it last sent. With the "only while they differ" rule alone, a person whose lost save had
   landed, and who then chose something else, was again told that somebody else had changed them.
+- **Code review, all seven findings fixed (2026-12-28):**
+  - ✅ Resolved review finding [High]: a retry can reapply a disclosure decision. The key's row is locked in the reveal's own transaction, and its answer is recorded there. Both
+    commit together or not at all. A retry after the five minutes waits, then gets the first answer (`withIdempotencyInTx`; `holdClaimInTx` and `recordResultInTx` in the domain).
+  - ✅ Resolved review finding [High]: a lost COMMIT answer writes a false rollback line. Postgres is asked what became of the transaction (`settled-commit.ts`). Saved: a normal
+    answer. Undone: the `_rolled_back` line and an error, as before. Cannot tell: a 503 `pariwar.drive_target_outcome_unknown`, no rollback line, and the key is not freed.
+  - ✅ Resolved review finding [Medium]: a session refresh discards the draft. The route uses `isSessionOver`, and a `key` per Pariwar like the bank-masking route.
+  - ✅ Resolved review finding [Medium]: a refused retry says nothing was saved. While an earlier save is open, the message starts by saying so, and no sentence claims otherwise.
+  - ✅ Resolved review finding [Medium]: a replayed answer shown as current. It is not drawn on the page, and "of record" is said only of the record that was read.
+  - ✅ Resolved review finding [Medium]: a colleague's change hidden. "Own" now means a save of this page with no answer yet, with the same switches AND the same reason.
+  - ✅ Resolved review finding [Medium]: messages go unannounced. Three live regions are always in the page and only their words change. Not heard with a screen reader: see the Debug Log.
+- **⚠ Five new sentences on the page, not confirmed by BigDev** (marked "(review)" in `i18n-en.ts`): *"Your change was saved."* · *"Your change was saved, but a newer decision has
+  been recorded since. The newer one is shown above."* · *"We still do not know whether your earlier save went through."* · and the expired-session and missing-name errors without
+  "not saved".
+- **What this changes in the text above, which is left as written:** in "DL4: what changes for the reveal", a second press after a failed recording can no longer save again. In Task
+  3.5, the 503 is back in the API description, with a new meaning.
+- **Left for later** (`deferred-work.md`): `11b.18-CR-W1`, three other settings still call every failed COMMIT undone; `11b.18-CR-W2`, nothing repairs an audit line whose outcome stayed
+  unknown.
 - **`permissions.ts` has a third comment** that calls the catalog append-only (above the version number); it got the same words as the two Task 1.3 names.
 - **Task 7.4 stays open** until this lands. `main` has moved by one records commit since the rebase (7.17 landed): rebase before the PR.
 
@@ -499,7 +532,15 @@ Against `f2c87d4a7`.
 - `packages/domain/tests/rbac/roles.test.ts`
 - `packages/i18n/src/currency.ts`
 
-**New:** this story file only.
+**New at first:** this story file only.
+
+**After the code review** (against `f787e8669`)
+- New: `apps/api/src/lib/settled-commit.ts`, `apps/admin/tests/drive-target-route.test.tsx`
+- Changed, not in the list above: `packages/domain/src/idempotency/keyed-store.ts`, `packages/domain/src/idempotency/index.ts`,
+  `packages/domain/tests/integration/idempotency/keyed-store.spec.ts`, `apps/api/tests/unit/optional-idempotency.test.ts`
+- Changed again: `apps/admin/src/api/hooks.ts`, `DriveTargetPage.tsx`, `RevealSwitchesForm.tsx`, `i18n-en.ts`, `DriveTargetRoute.tsx`, `drive-target-page.test.tsx`;
+  `apps/api/src/lib/optional-idempotency.ts`, `drive-target/handlers.ts`, `drive-target/admin.spec.ts`, `settings/failed-commit.spec.ts`;
+  `packages/contracts/scripts/emit-openapi.ts`, `openapi/v1.yaml` (generated); `deferred-work.md`, `sprint-status.yaml`
 
 ## Change Log
 
@@ -510,3 +551,4 @@ Against `f2c87d4a7`.
 | 2026-12-28 | 1.2 | Validated: 11 findings, all applied (`2026-12-28-703`). New AC 11 (a save that fails is described truthfully). Tests to split or move are named. |
 | 2026-12-28 | 1.3 | Built (dev-story): `ready-for-dev` → `in-progress` → `review`. All tasks but 7.4 (after landing). Rebased on `f2c87d4a7` first. |
 | 2026-12-28 | 1.4 | Code review recorded seven open findings, two high and five medium. Story and sprint row moved from `review` to `in-progress`. |
+| 2026-12-28 | 1.5 | Addressed code review findings: 7 items resolved. `in-progress` → `review`. Five new sentences wait for BigDev; no screen reader was used. |

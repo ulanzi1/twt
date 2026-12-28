@@ -4,6 +4,15 @@ Tracks findings deferred from code reviews and other quality gates. Each section
 
 ---
 
+## Deferred from: code review of 11b-18-drive-target-write-authority-retired.md (2026-12-28)
+
+- **11b.18-CR-W1 — three other settings still call every failed COMMIT undone.** The bank-masking schedule, the directory switch and the contribution amount write a `_rolled_back`
+  line, and free the key, for any error on COMMIT. If the connection broke after Postgres had committed, the change stands beside a line that denies it. The reveal asks Postgres
+  first (`apps/api/src/lib/settled-commit.ts`); the others can use the same function. Not done here: those pages are outside Story 11b.18. ⭐ Trigger: the next change to any of the three.
+- **11b.18-CR-W2 — when nobody can say whether a reveal was saved, its audit line stays as written.** The answer to the COMMIT is lost AND Postgres does not answer for about a second. The
+  API then says 503, writes no `_rolled_back` line, and logs the audit id. If the change was in fact undone, the log holds a line for a change that was never made; the settings row
+  does not carry its id, which is how to tell. No job repairs it. ⭐ Trigger: the first such log line.
+
 ## Deferred from: development of Story 7.19 (2026-12-27)
 
 - **7.19-D1 — nothing in the app opens the family's page.** `apps/mobile/app/(nominee)/index.tsx` (Story 9.1) holds the statement upload, and no button, card or message leads to it: 9.1's
@@ -15152,6 +15161,8 @@ violation.
   - *Dated 2026-12-28 (Story 11b.18):* **No longer reachable: that helper is gone.** With the shared one the change is committed before its answer is
     recorded, so a failed recording leaves a real change with a true audit line. The key is freed; a second press then saves the same values again, with a
     second audit line (the reveal has no version check, by ruling: `2026-09-06-203` cl.5).
+  - *Dated 2026-12-28 (Story 11b.18 code review):* **CLOSED for the reveal.** Its answer is now recorded in the same transaction as the switches (`withIdempotencyInTx`), so
+    "saved but not recorded" cannot happen. The masking and contribution-amount writes still record after the commit; their version check stands.
 
 ## Deferred from: code review of 11b-14-live-drives-listed-and-the-progress-meter (2026-09-07)
 
@@ -17916,6 +17927,8 @@ Added the same day by the three review rounds over the patches themselves. All l
   first write route whose handler can run for minutes, or the next change to the keyed store.
   - *Dated 2026-12-28 (Story 11b.18):* the reveal uses the same helper and has ⛔ no version check, by ruling (`2026-09-06-203` cl.5). There, a retry that takes over
     the key after 5 minutes DOES save again: the same values, with a second audit line. **Still open.**
+  - *Dated 2026-12-28 (Story 11b.18 code review):* **CLOSED for the reveal.** The key's row is locked while the save runs. A retry that takes over an expired claim waits, and
+    then gets the first answer. Proved with two live connections.
 - **A retry that gets the FIRST save back says nothing of its own when the setting has moved on since.** [`apps/admin/src/api/hooks.ts` `sameAttemptBody`;
   `MaskingSchedulePage.tsx` "Saved"; `FixedAmountPage.tsx` the success line] After a lost answer the same change entered again is sent as the same attempt.
   If the first save had landed and somebody then changed the setting again, the server answers with that first save and writes nothing. The amount page says
@@ -17924,6 +17937,8 @@ Added the same day by the three review rounds over the patches themselves. All l
   needs a sentence of its own (staff words, BigDev's to approve). ⭐ Trigger: the first report of it, or row `7-21`.
   - *Dated 2026-12-28 (Story 11b.18):* the same on the drive-target page. If the first save had landed and another Super Admin then decided differently, pressing Save again
     unchanged shows "Saved. This is now the reveal decision of record" until the page has read the switches again, which it does at once. **Still open.**
+  - *Dated 2026-12-28 (Story 11b.18 code review):* **CLOSED for the drive-target page.** That sentence is shown only while the record that was read is the saved one; otherwise the
+    page says a newer decision has been recorded since.
 - **The masking fields stay open while a save is in progress, and the reset on success wipes what was typed meanwhile.** [`MaskingScheduleForm.tsx`] Older than
   11b.24 (the reset is 11b.3a's). The review closed the same thing on the contribution-amount page only. Closing the fields takes keyboard focus off them, and
   11b.8's focus rule for this form then needs a second look. ⭐ Trigger: the next change to this form.

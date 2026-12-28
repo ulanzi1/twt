@@ -175,11 +175,99 @@ describe('the numbers', () => {
     expect(await doubts(first, [], pdf([at(12)]))).toEqual([]);
   });
 
-  it('HDFC’s padded number, on the payment’s line or in the list: twelve digits', async () => {
-    const padded = pdfFile(MANY.map((p, i) => (i === 0 ? { ...p, text: 'UPI/CR/NO NUMBER AT ALL IN HERE' } : p)), { ...BELOW, refColumn: true });
-    const own = cell(list, 0, { number: null });
-    expect((await check(padded, own)).outcome).toBe('agrees');
-    expect(await doubts(own, own.flatMap((l) => l.number ?? []), padded)).toEqual([]);
+  it('HDFC’s padded number, printed off its payment’s line: found as the twelve digits', async () => {
+    const payments: Payment[] = [{ date: day(3), text: 'UPI/CR/MEMBER', amount: 500 }, { date: day(4), text: 'UPI/CR/OTHER', amount: 600 }];
+    const padded = pdfFile(payments, { wrap: (t) => ({ lines: t.endsWith('MEMBER') ? [t, '0000512345678901'] : [t], on: 0 }) });
+    const lines: ListedDeposit[] = [{ date: day(3), paise: 50_000, number: '512345678901' }, { date: day(4), paise: 60_000, number: null }];
+    expect(await doubts(lines, ['512345678901'], padded)).toEqual([]);
+  });
+
+  it('⭐ the number right after the channel word is the payment’s: a bank’s own id or an account number on the line is a doubt (-693)', async () => {
+    // A bank that prints its own id in the reference column, on every line that came by UPI or IMPS.
+    const payments = PAYMENTS.map((p, i) => (/^(?:UPI|IMPS)/.test(p.text) ? { ...p, ref: `9${String(i).padStart(11, '0')}` } : p));
+    const bytes = csvFile(csvRows(payments));
+    await isUnread(bytes);
+    const right = listOf(payments);
+    expect(await doubts(right, [], bytes)).toEqual([]);
+    const ids = right.map((l, i) => ({ ...l, number: l.number === null ? null : payments.filter((p) => p.amount > 0)[i]!.ref! }));
+    expect(ids.filter((l) => l.number !== null)).toHaveLength(4);
+    expect(await doubts(ids, [], bytes)).toEqual(['number_differs@0', 'number_differs@1', 'number_differs@2', 'number_differs@4']);
+  });
+
+  it('⛔ a deposit whose own line prints a number takes no neighbour’s, with a channel word or without one', async () => {
+    for (const text of ['UPI/CR/512345678902', 'BY TRANSFER 512345678902']) {
+      const payments: Payment[] = [{ date: day(3), text, amount: 500 }, { date: day(3), text: 'UPI/DR/SHOP', amount: -10 }];
+      const pages = pdfPages(payments, { wrap: (t) => ({ lines: [t], on: 0 }) });
+      const y = pages[0]!.find((w) => w.text === text)!.y;
+      pages[0]!.push({ x: 130, y: y - 10, text: '512345678909', size: 6 });
+      const line = (number: string): ListedDeposit[] => [{ date: day(3), paise: 50_000, number }];
+      expect(await doubts(line('512345678902'), [], pdf(pages))).toEqual([]);
+      expect(await doubts(line('512345678909'), [], pdf(pages))).toEqual(['number_differs@0']);
+    }
+  });
+
+  it('⛔ the search for a pairing never moves a deposit off its own number onto the one beside it', async () => {
+    // The second deposit prints X, and Y stands below it. The first prints none, and X stands above the second.
+    const payments: Payment[] = [{ date: day(3), text: 'CASH COUNTER', amount: 500 }, { date: day(3), text: 'BY 512345678901', amount: 500 }];
+    const pages = pdfPages(payments, { wrap: (t) => ({ lines: [t], on: 0 }) });
+    const [first, second] = ['CASH COUNTER', 'BY 512345678901'].map((t) => pages[0]!.find((w) => w.text === t)!.y) as [number, number];
+    pages[0]!.push({ x: 130, y: (first + second) / 2, text: '512345678901', size: 6 }, { x: 130, y: second - 10, text: '512345678909', size: 6 });
+    const line = (number: string): ListedDeposit => ({ date: day(3), paise: 50_000, number });
+    expect(await doubts([line('512345678901'), line('512345678909')], [], pdf(pages))).toEqual(['number_differs@1']);
+  });
+
+  it('a narrow reference column: every number broken over two lines, between other payments’ fragments', async () => {
+    const payments: Payment[] = Array.from({ length: 5 }, (_, i) => ({ date: day(i + 2), text: 'BY TRANSFER', amount: 500 }));
+    const lines: ListedDeposit[] = payments.map((p, i) => ({ date: p.date, paise: 50_000, number: upi(i) }));
+    let at = 0;
+    const [page] = pdfPages(payments, { refColumn: true, wrap: () => ({ lines: ['BY TRANSFER', 'MEMBER'], on: 0 }) });
+    const broken = page!.flatMap((w) => {
+      if (w.x !== 450 || !/^\d/.test(w.text)) return [w];
+      const n = upi(at++);
+      return [{ ...w, text: n.slice(0, 8) }, { ...w, y: w.y - 10, text: n.slice(8) }];
+    });
+    expect(at).toBe(5);
+    expect(await doubts(lines, lines.map((l) => l.number!), pdf([broken]))).toEqual([]);
+  });
+
+  it('⭐ a CSV with the number on a row of its own under its payment; after a blank row nothing is beside', async () => {
+    const payments: Payment[] = [{ date: day(2), text: 'UPI/CR/MEMBER A', amount: 500 }, { date: day(3), text: 'UPI/CR/MEMBER B', amount: 500 }];
+    const [a, b] = csvRows(payments);
+    const under = (text: string): string[] => ['', text, '', '', '', ''];
+    const bytes = csvFile([a!, under('512345678901/SBIN'), b!, under('512345678902/PUNB'), under(''), under('Customer ID 512345600000')]);
+    await isUnread(bytes);
+    const line = (n: number, number: string | null): ListedDeposit => ({ date: day(n), paise: 50_000, number });
+    expect(await doubts([line(2, '512345678901'), line(3, '512345678902')], [], bytes)).toEqual([]);
+    expect(await doubts([line(2, null), line(3, null)], ['512345678901', '512345678902'], bytes)).toEqual(['number_left_out@0', 'number_left_out@1']);
+    expect(await doubts([line(2, '512345678901'), line(3, '512345600000')], [], bytes)).toEqual(['number_not_beside@1']);
+  });
+
+  it('a page’s foot is not beside a payment, though it holds a number: with headings and without', async () => {
+    const foot: Placed = { x: 130, y: 40, text: 'Customer ID 512345600000' };
+    const last = list.length - 1;
+    const onEvery = (pages: Placed[][]): Uint8Array => pdf(pages.map((page) => [...page, foot]));
+    for (const bytes of [onEvery(pdfPages(MANY, BELOW)), onEvery(pdfWithoutHeadings(MANY, { gap: 9 }))]) {
+      await isUnread(bytes);
+      expect(await doubts(list, [], bytes)).toEqual([]);
+      expect(await doubts(cell(list, last, { number: '512345600000' }), [], bytes)).toEqual([`number_not_beside@${last}`]);
+    }
+  });
+
+  it('⛔ the short tails of numbers broken over two lines, at one height on two pages, are no page foot', async () => {
+    const payments: Payment[] = Array.from({ length: 8 }, (_, i) => ({ date: day(i + 2), text: `UPI/CR/${upi(i)}`, amount: 500 }));
+    const bytes = pdfFile(payments, { perPage: 4, wrap: (t) => ({ lines: [t.slice(0, -3), t.slice(-3)], on: 0 }) });
+    const lines: ListedDeposit[] = payments.map((p, i) => ({ date: p.date, paise: 50_000, number: upi(i) }));
+    expect(await doubts(lines, lines.map((l) => l.number!), bytes)).toEqual([]);
+  });
+
+  it('a number on a withdrawal’s OWN line is never one left out', async () => {
+    const oneLine = pdfFile(MANY, { perPage: 9, refColumn: false, wrap: (t) => ({ lines: [t], on: 0 }) });
+    expect(await doubts(list, [upi(6), upi(13)], oneLine)).toEqual([]);
+  });
+
+  it('two numbers left out at one deposit are one doubt', async () => {
+    const at = list.findIndex((l) => l.number === upi(7));
+    expect(await doubts(cell(list, at, { number: null }), [upi(6), upi(7)])).toEqual([`number_left_out@${at}`]);
   });
 });
 

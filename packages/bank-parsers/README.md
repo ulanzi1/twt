@@ -71,8 +71,10 @@ For a file that `readStatementFile` could not prove, a program on an office comp
 `checkListAgainstFile` compares it with the bank's own file.
 
 - **The arithmetic is the same** (`proveTable`), so dates and amounts are the file's: a list that differs is refused (`disagrees`), with no way round.
-- **On a number the file only confirms:** it is printed on the payment's line, or between the payment before and the payment after. What is not sure is a
-  `doubt`, for a second person.
+- **On a number the file only confirms:** it is printed on the payment's line, or between the payment before and the payment after (in a CSV or Excel
+  file too: a row with no date and no money, up to a blank row). What is not sure is a `doubt`, for a second person.
+- **What a deposit may take:** the number right after `UPI`, `IMPS`, `NEFT` or `RTGS` on its line (`2026-12-28-693`); else the numbers on its own
+  line; only a deposit that prints none may take one next to it. A list number that is printed there but may not be taken is `number_differs`.
 - **Paired off, never "the first that fits":** every member pays the same amount, so one day may hold hundreds of equal deposits.
 - **⛔ "Next to it" never assigns.** `keepNear` keeps the text around a payment for this check only. `readStatementFile` must not use it to read more
   files (`2026-12-27-689`); `tests/unchanged.test.ts` pins its answers.

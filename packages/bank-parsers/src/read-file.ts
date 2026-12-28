@@ -6,12 +6,12 @@
 // file's answer, `not_proved`: thrown, the matcher would try it for ever, nobody could set it aside, and its drive would never settle.
 
 import { findHeading, type Columns } from './columns.js';
-import { parseDate, parseMoney, type Cell, type TableRow } from './cells.js';
+import { cellText, parseDate, parseMoney, type Cell, type TableRow } from './cells.js';
 import { decodeStatementText, saysLocked, statementFileKind } from './kind.js';
 import type { BankParseResult } from './words.js';
 import { OPEN_FILE_LIMITS, openFile, type OpenFileInput, type OpenedFile, type OpenedTable } from './open-file.js';
-import { hasReadableText, pdfRows } from './pdf-rows.js';
-import { readTable, type NotProvedReason, type ReadingContext, type TableReading } from './prove.js';
+import { hasReadableText, pdfRows, withNear, type RowWithText } from './pdf-rows.js';
+import { isBlank, readTable, type NotProvedReason, type ReadingContext, type TableReading } from './prove.js';
 
 /** Why a file is refused: never stored, no request to staff (`2026-12-27-678`). `no_text`: a scan, or text that comes out as nonsense (DL3). */
 export type RefusedReason = 'picture' | 'other' | 'no_text';
@@ -95,7 +95,31 @@ export function rowsOfFile(
     return rows.ok ? { ...rows, loose: true } : rows;
   }
   const table = kind === 'text' ? tableOfText(opened.tables) : tableOfWorkbook(opened.tables);
-  return typeof table === 'string' ? { ok: false, reason: table } : { ok: true, rows: table, loose: false };
+  return typeof table === 'string' ? { ok: false, reason: table } : { ok: true, rows: keepNear ? nearInTable(table) : table, loose: false };
+}
+
+/**
+ * {@link withNear} for a CSV, a text or an Excel file (Story 7.17): an export may put a payment's number on a row of its own, with no date and no
+ * money, under the payment. ⛔ A blank row ends what stands next to a payment: what follows it is the file's foot.
+ */
+function nearInTable(rows: readonly TableRow[]): readonly TableRow[] {
+  const heading = findHeading(rows);
+  if (heading === null || heading === 'ambiguous') return rows;
+  const { date, debit, credit, amount, balance, narration, reference } = heading.columns;
+  const money = [debit, credit, amount, balance].filter((i) => i !== undefined);
+  let joined = true; // no blank row since the last payment
+  return withNear(
+    rows.map((row, i): RowWithText => {
+      if (i <= heading.index) return { row, isPayment: false, text: null };
+      const text = [...narration, ...reference].map((c) => cellText(row.cells[c]));
+      if (parseDate(row.cells[date]) !== null) {
+        joined = true;
+        return { row, isPayment: true, text };
+      }
+      if (isBlank(row)) joined = false;
+      return { row, isPayment: false, text: joined && money.every((c) => parseMoney(row.cells[c]).kind === 'nil') ? text : null };
+    }),
+  );
 }
 
 export async function readStatementFile({ bytes, context, passwords }: ReadStatementFileInput): Promise<StatementFileReading> {

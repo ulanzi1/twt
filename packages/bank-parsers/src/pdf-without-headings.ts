@@ -9,7 +9,7 @@
 
 import { parseBalance, parseDate, parseMoney, type TableRow } from './cells.js';
 import { holdsPaymentNumber, saysChannel } from './payment-number.js';
-import { textOf, withNear, type PdfRows, type PlacedWord, type RowWithText, type TextLine } from './pdf-rows.js';
+import { furnitureKey, textOf, withNear, type PdfRows, type PlacedWord, type RowWithText, type TextLine } from './pdf-rows.js';
 
 /** The gaps between two payments' texts must be this much wider than the widest gap inside one. */
 const CLEARLY_WIDER = 1.2;
@@ -146,12 +146,20 @@ export function rowsWithoutHeadings(pages: readonly (readonly TextLine[])[], inT
   };
   const otherRow = (line: TextLine): TableRow => ({ cells: ['', ...place(line.words, textOf(line.words.filter((w) => w.x0 < right)))] });
   if (keepNear) {
+    // The same words at the same height on every page are a page's head or foot, not text next to a payment.
+    const on = new Map<string, Set<number>>();
+    below.forEach((lines, p) => {
+      for (const line of lines) on.set(furnitureKey(line), (on.get(furnitureKey(line)) ?? new Set()).add(p));
+    });
+    const pageCount = below.filter((lines) => lines.length > 0).length;
+    // ⛔ Only a line with a whole number: the key passes over runs of three digits, as a wrapped number's tail is.
+    const isPageFoot = (line: TextLine): boolean => pageCount >= 2 && on.get(furnitureKey(line))!.size === pageCount && holdsPaymentNumber(textOf(line.words));
     const placedRows = below.flatMap((lines) =>
       lines.map((line): RowWithText => {
         const payment = paymentAt.get(line);
         const own = textOf(payment?.text ?? line.words.filter((w) => w.x0 < right));
         const hasMoney = line.words.some((w) => w.x0 >= right && isAmount(w));
-        return payment ? { row: paymentRow(payment, own), isPayment: true, text: [own] } : { row: otherRow(line), isPayment: false, text: hasMoney ? null : [own] };
+        return payment ? { row: paymentRow(payment, own), isPayment: true, text: [own] } : { row: otherRow(line), isPayment: false, text: hasMoney || isPageFoot(line) ? null : [own] };
       }),
     );
     return { ok: true, rows: [...rows, ...withNear(placedRows)] };

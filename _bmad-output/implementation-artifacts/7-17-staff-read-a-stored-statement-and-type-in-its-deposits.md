@@ -150,6 +150,7 @@ It does not promise that the statement reaches back to the first day: that is sh
 - **`disagrees`** (the file proves it, so there is no way round it; correct the list): `deposit_missing`, `deposit_added`. Compared as date and amount, each as often as it stands there: the file's money in, inside the drive's days, not reversed. A wrong date or amount shows as one missing and one added; the page puts them side by side.
 - **`doubts`** (correct the list, or send it to a second person):
   - `number_not_beside`: a line's number is not printed on or next to a deposit with that date and amount. Several deposits may share both, so ask whether the lines and the deposits can be paired off, never "the first one that fits";
+  - `number_differs` (added by the code review, `2026-12-28-693`): the number is printed at a deposit with that date and amount, but that deposit's own line prints another. A deposit takes the number right after `UPI`, `IMPS`, `NEFT` or `RTGS` on its line; else one on its own line; only a deposit that prints none takes one next to it;
   - `number_missing`: a line has no number, and one is printed on its payment's own line;
   - `number_left_out`: a number in `entered` is printed in the file, on or next to a deposit in the drive's days, and no line has it. This is what catches a number taken from the neighbour (F20). ⛔ The person who added the list reads only "a payment number may be missing or on the wrong line near {date}": never that a member entered it, nor the number;
   - `number_twice`: one number on two lines.
@@ -240,6 +241,24 @@ A version that waits is written under the same lock, after the same questions: t
 - [x] **Task 6 - End to end** (AC12), with every mutation run and recorded.
 - [x] **Task 7 - Browser pass** on the real API: open a locked PDF, paste a list with a mistake, correct it, accept; once with a second person; keyboard only once; 375 px wide; 5,000 lines pasted.
 - [x] **Task 8 - Records** (AC13), then **full checks**: `pnpm turbo run lint test typecheck`, the root gates, `ci:local` on :5433, before a PR.
+
+### Review Findings
+
+Code review, chunk 1 of 4 (`packages/bank-parsers`), 2026-12-28, diff `1637c7a11..3310afce2`. Blind Hunter, Edge Case Hunter and Acceptance Auditor all reported. The false passes below marked "reproduced" were run again on made-up files by the reviewing session.
+
+- [x] [Review][Patch] (medium) A list's number that differs from the one right after UPI, IMPS or NEFT on the deposit's line goes to a second person [packages/bank-parsers/src/check-list.ts:95] — DECIDED by BigDev, 2026-12-28, in this review: *"require a second person when the number after UPI/IMPS/NEFT differs"*. Today a list that takes the bank's own Ref column (or an account number) for every deposit gives `agrees`, no doubts (reproduced), while `readStatementFile` refuses the same line (`-686`). Not decided, and left as it is: a line with two numbers where neither stands right after a channel word. Measure the new doubts on BigDev's samples (counts only).
+- [x] [Review][Patch] (medium) A neighbour's number stands in for the deposit's own, with no doubt, against the function's comment [packages/bank-parsers/src/check-list.ts:223] — the second pass pairs deposits that have an own number with nearby text, and its augmenting search can move a deposit off its own number. Reproduced. After the fix, re-run BigDev's samples (counts only) for new doubts.
+- [x] [Review][Patch] (medium) A number broken over two lines is glued to the neighbouring lines' fragments and lost from the "next to" text [packages/bank-parsers/src/pdf-rows.ts:276] — a right list gets `number_not_beside` on 3 to 4 lines of 5, and a broken number that a member entered is missed by `number_left_out`. Reproduced.
+- [x] [Review][Patch] (medium) CSV, text and Excel files get no "next to" text, so a number on an undated row under its payment is invisible [packages/bank-parsers/src/read-file.ts:97] — a list that leaves those numbers blank passes with no doubts although both members entered theirs; the right list gets `number_not_beside` on every line. Reproduced on a made-up file; none of BigDev's samples is known to have this shape.
+- [x] [Review][Patch] (low) Page heads and footers stay in the "next to" text, against AC4 [packages/bank-parsers/src/pdf-rows.ts:335] — a repeated footer that holds a number is kept, and the path without headings removes none; the footer's number is accepted for the last payment.
+- [x] [Review][Patch] (low) Two numbers left out at one deposit give two identical doubts [packages/bank-parsers/src/check-list.ts:163]
+- [x] [Review][Patch] (low) AC12's HDFC padded-number test cannot fail: no list line holds a `0000` number, and the assertions hold with all 16 digits kept [packages/bank-parsers/tests/check-list.test.ts:178]
+- [x] [Review][Defer] (low) A deposit above 2,147,483,647 paise inside the drive's days means no list can ever pass [packages/bank-parsers/src/check-list.ts:132] — deferred, pre-existing (F15: the review list reads amounts as 4-byte integers). The request can be closed "It cannot be read", which keeps the warning.
+
+**Patched 2026-12-28** (the 7 above). Each new test was run with its fix undone and failed. On BigDev's Axis, Canara and ICICI samples (counts only) the right lists raise the same doubts as before (0, 0, 9) and every changed or borrowed number that was tried is seen; those lists are made with the reader's own rules, so a program that picks numbers another way was not tried. HDFC's PDF is locked and was not tried. The reading of the fix diff found one fault in the page-foot fix (short tails of wrapped numbers were dropped on a two-page file); fixed, with a test that failed first. What is left: a page foot that does not repeat (a one-page file) is still read as next to the last payment.
+
+Dismissed (8): "a number printed on a withdrawal's or an out-of-drive payment's OWN line can raise `number_left_out`", first filed here as a patch and wrong: the text next to a deposit never holds another payment's own line (now pinned by a test); the Blind Hunter's case was a number printed OFF its line, which nobody can give to one payment (AC4); a member's number moved to another amount (the matcher raises `amount_mismatch` for a reviewer); `number_left_out` with no line when no line stands for the deposit; the extra rows `keepNear` gives the proof (they can only refuse a file, never pass one); the doubt code showing that a member entered a number (AC4's design); the `no_text` cast; the 5,000-deposit test against the time limit (0.5 to 0.7 s of 2 s); `number_missing` and a 22-character number that is not RTGS-shaped (deliberate, commented).
+
 
 ## Dev Notes
 
@@ -374,6 +393,7 @@ comments, documents and two new API tests changed (21 of 21 in their file).
   4. A last day covered that is later than the day the file was added is refused, as a line with such a date is.
   5. The waiting file on the drives list also carries the drive's days: the page needs them to leave out lines from other days.
   6. `statement_transcriptions` has no separate check on `state`: the shape check already lists the three states, and the other could never fire.
+  7. (code review, `2026-12-28-693`) A fifth doubt, `number_differs`, with one new sentence for staff: *"the bank's file prints a different payment number on this deposit's own line."* The text next to a payment is read in CSV and Excel files too.
 - **Shared test harness:** the journey of 7.19's end-to-end spec moved to `_journey.ts`. Its sweeps now see only their own Pariwar's cycles: spec files run side by side on one database, and another file's sweep closed or settled this one's drive in the middle of a test (seen once).
 - **The staff wording is approved** by BigDev (2026-12-28, in session, from its main sentences).
 - **Not done here, and whose it is:** Row 81 (f) gets its MET line at landing. The program that makes the list is row `7-26`. HDFC's locked sample waits for BigDev's password. The signed link was tested against a stand-in, not a real bucket.
@@ -501,3 +521,4 @@ comments, documents and two new API tests changed (21 of 21 in their file).
 | 2026-12-28 | 2.3 | The Panel note is sent; PQ1 and PQ2 not ruled. Nothing else changed |
 | 2026-12-28 | 2.4 | The Panel ruled PQ1 A and PQ2 A (`2026-12-28-692`). No acceptance criterion changed: both were written this way. Every task may be built |
 | 2026-12-28 | 3.0 | Built: all tasks, `ready-for-dev` -> `in-progress` -> `review`. Six differences from the text, listed in the Completion Notes. Migration 0262. Full checks: every package green, though not in one single run (Debug Log) |
+| 2026-12-28 | 3.1 | Code review, chunk 1 of 4 (`bank-parsers`): 1 decision (`-693`), 7 patched, 1 deferred, 8 dismissed; doubt `number_differs` added |

@@ -77,7 +77,7 @@ function changeOf(row: TableRow, columns: Columns): { readonly change: number; r
 const moneyColumns = (columns: Columns): number[] => [columns.debit, columns.credit, columns.amount].filter((i) => i !== undefined);
 
 /** The rows with nothing in them. */
-const isBlank = (row: TableRow): boolean => row.cells.every((c) => cellText(c).trim() === '');
+export const isBlank = (row: TableRow): boolean => row.cells.every((c) => cellText(c).trim() === '');
 /** An amount printed with decimals, or an Excel number. */
 const looksLikeMoney = (cell: Cell | undefined): boolean => parseMoney(cell).kind === 'amount' && (typeof cell === 'number' || /\.\d{2}/.test(cellText(cell)));
 

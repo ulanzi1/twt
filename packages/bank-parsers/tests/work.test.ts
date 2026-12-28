@@ -113,7 +113,8 @@ describe('the check of a list (Story 7.17): 5,000 deposits, all of one day and o
     ['the right list, in the opposite order', payments.map((_, i) => line(4_999 - i)), 0],
     // Every number moved to its neighbour, and one that nobody has: one long chain, and no pairing for the last.
     ['a chain through the whole list', payments.map((_, i) => line(i + 1)), 2],
-    ['one number five thousand times', payments.map(() => line(7)), 14_997],
+    // Each line "used twice", all but one paired with nothing, and the 4,999 left-out numbers of one day told once.
+    ['one number five thousand times', payments.map(() => line(7)), 10_000],
   ])('%s', async (_name, lines, doubts) => {
     const got = await check(lines);
     if (got.outcome !== 'agrees') throw new Error(JSON.stringify(got).slice(0, 200)); // `limits`: our own work took more than its 2 seconds

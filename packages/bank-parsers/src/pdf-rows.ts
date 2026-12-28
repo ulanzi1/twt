@@ -192,7 +192,7 @@ const OTHER_LINE = 1.5;
 export type PdfRows = { readonly ok: true; readonly rows: readonly TableRow[] } | { readonly ok: false; readonly reason: 'no_headings' | 'ambiguous' | 'balance' | 'dates' };
 
 /** The same words at the same height; a page number may differ. */
-const furnitureKey = (l: TextLine): string => `${Math.round(l.y)}|${textOf(l.words).replace(/\b\d{1,3}\b/g, '#')}`;
+export const furnitureKey = (l: TextLine): string => `${Math.round(l.y)}|${textOf(l.words).replace(/\b\d{1,3}\b/g, '#')}`;
 
 /**
  * Where the payments begin on a page that repeats no headings. HDFC prints them once, and the family's name, address and account above every
@@ -334,6 +334,10 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   const pageCount = new Set(parts.map((part) => part.page)).size;
   const isFurniture = (l: TextLine): boolean =>
     pageCount >= 3 && seen.get(furnitureKey(l))!.size === pageCount && !saysChannel(textOf(l.words)) && !holdsPaymentNumber(textOf(l.words));
+  // For the text NEXT TO a payment (`keepNear`) a number does not save such a line: no payment's number stands in the same words at the same
+  // height on every page, and two pages are enough, because nothing is dropped from the table. ⛔ Only a line with a WHOLE number: the key passes
+  // over runs of three digits, and the short tails of wrapped numbers stand at the same heights page after page.
+  const isPageFoot = (l: TextLine): boolean => pageCount >= 2 && seen.get(furnitureKey(l))!.size === pageCount && holdsPaymentNumber(textOf(l.words));
 
   // (3) A cell for every word. The borders come from the lines that hold payments, all pages with the same headings together.
   const borders = new Map<string, number[]>();
@@ -525,7 +529,7 @@ export function pdfRows(pages: readonly PdfPage[], inTime: () => void = () => un
   if (keepNear) {
     const texts = (of: readonly PlacedLine[]): string[] => [columns.narration, columns.reference].map((which) => joinedIn(which, of));
     const placedRows = items.map((item): RowWithText => {
-      if (!('line' in item)) return { row: { cells: item.cells }, isPayment: false, text: item.money ? null : texts([item]) };
+      if (!('line' in item)) return { row: { cells: item.cells }, isPayment: false, text: item.money || isPageFoot(item) ? null : texts([item]) };
       const own = [...item.beside, item.line].sort((a, b) => b.y - a.y);
       return { row: { cells: item.line.cells.map((cell, i) => (textColumns.includes(i) ? joinedIn([i], own) : cell)) }, isPayment: true, text: texts(own) };
     });

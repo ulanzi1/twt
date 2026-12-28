@@ -201,6 +201,7 @@ export const bankStatementsEn = {
       doubts: 'Dates and amounts agree. The system is not sure about these payment numbers. Nothing was saved.',
       doubt: {
         number_not_beside: 'this payment number is not printed at a deposit of this date and amount.',
+        number_differs: 'the bank’s file prints a different payment number on this deposit’s own line.',
         number_missing: 'the bank’s file prints a payment number for this deposit, and the list has none.',
         number_left_out: 'A payment number may be missing or on the wrong line near {date}.',
         number_twice: 'this payment number is on more than one line.',

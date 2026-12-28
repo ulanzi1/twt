@@ -1,16 +1,17 @@
 // Does a list that a person added agree with the bank's own file? — Story 7.17 (AC4; `2026-12-27-690`). Pure, but for the thread that opens the file.
 //
 // The list says date, amount and payment number. The file's ARITHMETIC proves every date and amount, so on those it has the last word. On a number
-// the file only confirms: it is printed on the payment's line or next to it, or it is not. ⚠ "Next to it" alone does not catch a number taken from
-// the neighbour (in three of BigDev's PDFs up to two deposits in three have another payment's number beside them); a number that a MEMBER entered, printed
-// in the file and missing from the list, does.
+// the file only confirms: it is printed on the payment's line or next to it, or it is not. A deposit whose own line prints a number takes no other,
+// and the number right after `UPI`, `IMPS`, `NEFT` or `RTGS` there comes before any other on the line (`2026-12-28-693`). ⚠ "Next to it" alone does
+// not catch a number taken from the neighbour (in three of BigDev's PDFs up to two deposits in three have another payment's number beside them); a
+// number that a MEMBER entered, printed in the file and missing from the list, does.
 //
 // ⛔ Nothing here may help `readStatementFile` to read more files: nobody but a person says whose number it is (`2026-12-27-689`).
 
 import { schema } from '@twt/domain';
 
 import { cellText } from './cells.js';
-import { findPaymentNumber, numbersIn, numbersPrinted, savedPaymentNumber } from './payment-number.js';
+import { findPaymentNumber, numbersAfterChannel, numbersAround, numbersIn, numbersPrinted, savedPaymentNumber } from './payment-number.js';
 import { isInWindow, proveTable, textIn, type Line, type NotProvedReason, type ReadingContext } from './prove.js';
 import { openStatement, rowsOfFile, withinTime } from './read-file.js';
 import type { Columns } from './columns.js';
@@ -69,6 +70,8 @@ interface Deposit {
   /** One of them stands on its own line. */
   readonly hasOwn: boolean;
   readonly own: ReadonlySet<string>;
+  /** The numbers it may take: the one after a channel word on its line; else those on its own line; only a deposit that prints none, one next to it. */
+  readonly reach: ReadonlySet<string>;
 }
 
 /** ⚠ Throws `StatementReaderBusyError` when no thread came free, as `readStatementFile` does: nothing is known then. */
@@ -97,14 +100,11 @@ function depositOf(line: Line, columns: Columns): Deposit {
   const found = findPaymentNumber(columns.reference.map((i) => cells[i]!), textIn(line.row, columns.narration));
   const own = new Set(cells.flatMap((cell) => [...numbersPrinted(cell)]));
   if (found.kind === 'found') own.add(found.number); // its place says so, a mobile's shape or not
-  return {
-    date: line.date.iso,
-    paise: line.change,
-    own,
-    printed: new Set([...own, ...numbersPrinted(line.row.near ?? '')]),
-    // ⛔ Not `own.size`: any 22 letters and digits would do there, and a deposit without a number would raise a doubt for nothing.
-    hasOwn: found.kind !== 'none' || cells.some((cell) => numbersIn(cell).length > 0),
-  };
+  const printed = new Set([...own, ...numbersAround(line.row.near ?? '')]);
+  // ⛔ Not `own.size`: any 22 letters and digits would do there, and a deposit without a number would raise a doubt for nothing.
+  const hasOwn = found.kind !== 'none' || cells.some((cell) => numbersIn(cell).length > 0);
+  const stated = new Set(cells.flatMap((cell) => [...numbersAfterChannel(cell)]));
+  return { date: line.date.iso, paise: line.change, own, printed, hasOwn, reach: stated.size > 0 ? stated : hasOwn ? own : printed };
 }
 
 function addTo(groups: Map<string, number[]>, key: string, i: number): void {
@@ -139,10 +139,17 @@ function compare(proved: readonly Line[], columns: Columns, context: ReadingCont
     const pairs = pairOff(ds, ls, deposits, lines, inTime);
     const taken = new Set(pairs.values());
     for (const [d, l] of pairs) lineOf.set(d, l);
-    for (const l of ls) if (lines[l]!.number !== null && !taken.has(l)) doubts.push({ code: 'number_not_beside', line: l, date: lines[l]!.date });
+    const unpaired = ds.filter((d) => !pairs.has(d));
+    for (const l of ls) {
+      const { number, date } = lines[l]!;
+      if (number === null || taken.has(l)) continue;
+      // Printed at a deposit of this date and amount, whose own line says another number.
+      const differs = ds.some((d) => deposits[d]!.printed.has(number) && !deposits[d]!.reach.has(number));
+      doubts.push({ code: differs ? 'number_differs' : 'number_not_beside', line: l, date });
+    }
     // The lines without a number stand for the deposits left over, first of all for those that print none on their own line.
     const blanks = ls.filter((l) => lines[l]!.number === null);
-    const left = ds.filter((d) => !pairs.has(d)).sort((a, b) => Number(deposits[a]!.hasOwn) - Number(deposits[b]!.hasOwn) || a - b);
+    const left = unpaired.sort((a, b) => Number(deposits[a]!.hasOwn) - Number(deposits[b]!.hasOwn) || a - b);
     left.slice(0, blanks.length).sort((a, b) => a - b).forEach((d, i) => {
       const l = blanks[i]!;
       lineOf.set(d, l);
@@ -160,7 +167,14 @@ function compare(proved: readonly Line[], columns: Columns, context: ReadingCont
         for (const n of deposit[which]) if (leftOut.has(n) && !at.has(n)) at.set(n, d);
       });
     }
-    for (const d of at.values()) doubts.push({ code: 'number_left_out', line: lineOf.get(d) ?? null, date: deposits[d]!.date });
+    // Two numbers left out at one deposit are one thing to look at.
+    const told = new Set<string>();
+    for (const d of at.values()) {
+      const doubt = { code: 'number_left_out', line: lineOf.get(d) ?? null, date: deposits[d]!.date } as const;
+      const key = `${String(doubt.line)}|${doubt.date}`;
+      if (!told.has(key)) doubts.push(doubt);
+      told.add(key);
+    }
   }
 
   // (4) One number on two lines.
@@ -176,9 +190,9 @@ function compare(proved: readonly Line[], columns: Columns, context: ReadingCont
 }
 
 /**
- * The largest pairing of deposits and numbered lines in which each line's number is printed at its deposit. ⛔ Never "the first that fits": it may take
- * the only deposit that another line has. Numbers on a deposit's OWN line are paired first; then those next to one, and there the deposits that print
- * none come first. ⛔ So a neighbour's number never quietly stands for a deposit whose own line prints another: it is left over, and that is a doubt.
+ * The largest pairing of deposits and numbered lines in which each line's number is one its deposit may take ({@link Deposit.reach}). ⛔ Never "the
+ * first that fits": it may take the only deposit that another line has. Deposits that print a number on their own line are paired first. ⛔ And the
+ * search never moves a deposit onto a number out of its reach: a neighbour's number never stands for a deposit whose own line prints another.
  */
 function pairOff(ds: readonly number[], ls: readonly number[], deposits: readonly Deposit[], lines: readonly ListedDeposit[], inTime: () => void): Map<number, number> {
   const withNumber = new Map<string, number[]>();
@@ -188,7 +202,7 @@ function pairOff(ds: readonly number[], ls: readonly number[], deposits: readonl
   }
   const lineOf = new Map<number, number>();
   const depositOfLine = new Map<number, number>();
-  const widen = (root: number, which: 'own' | 'printed'): void => {
+  const widen = (root: number): void => {
     inTime();
     // A search in widening circles for a line that is still free, over the lines already taken. Each number is asked once.
     const cameFrom = new Map<number, number>(); // line → the deposit that reached it
@@ -196,7 +210,7 @@ function pairOff(ds: readonly number[], ls: readonly number[], deposits: readonl
     const queue = [root];
     let free: number | null = null;
     for (let i = 0; i < queue.length && free === null; i += 1) {
-      for (const number of deposits[queue[i]!]![which]) {
+      for (const number of deposits[queue[i]!]!.reach) {
         if (asked.has(number)) continue;
         asked.add(number);
         for (const l of withNumber.get(number) ?? []) {
@@ -219,7 +233,6 @@ function pairOff(ds: readonly number[], ls: readonly number[], deposits: readonl
       l = d === root ? null : before;
     }
   };
-  for (const d of ds) if (deposits[d]!.hasOwn) widen(d, 'own');
-  for (const hasOwn of [false, true]) for (const d of ds) if (deposits[d]!.hasOwn === hasOwn && !lineOf.has(d)) widen(d, 'printed');
+  for (const hasOwn of [true, false]) for (const d of ds) if (deposits[d]!.hasOwn === hasOwn) widen(d);
   return lineOf;
 }

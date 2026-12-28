@@ -34,7 +34,7 @@ export const TranscriptionWait = z.enum(TRANSCRIPTION_WAITS);
 export type TranscriptionWait = z.output<typeof TranscriptionWait>;
 
 /** What the system is not sure of. For `number_left_out` the person reads only that a number may be missing near that day (⛔ which, or why it is known). */
-export const LIST_DOUBTS = ['number_not_beside', 'number_missing', 'number_left_out', 'number_twice'] as const;
+export const LIST_DOUBTS = ['number_not_beside', 'number_differs', 'number_missing', 'number_left_out', 'number_twice'] as const;
 export const ListDoubt = z.enum(LIST_DOUBTS);
 export type ListDoubt = z.output<typeof ListDoubt>;
 

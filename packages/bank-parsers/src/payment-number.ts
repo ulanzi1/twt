@@ -185,3 +185,22 @@ export function numbersPrinted(text: string): ReadonlySet<string> {
   const words = [text, joined].flatMap((t) => t.match(TOKEN) ?? []).filter((t) => !isMobile(t));
   return new Set([...words, ...besideChannel(text)].flatMap((t) => savedPaymentNumber(t) ?? []));
 }
+
+/**
+ * The numbers right after a channel word (`UPI/CR/…`), as they are saved: where the line itself says which number is the payment's. ⛔ No mobile:
+ * in some layouts a payer's own number stands there.
+ */
+export function numbersAfterChannel(text: string): ReadonlySet<string> {
+  return new Set(besideChannel(text).filter((t) => !isMobile(t)).flatMap((t) => savedPaymentNumber(t) ?? []));
+}
+
+/**
+ * {@link numbersPrinted} for the text NEXT TO a payment, which holds the lines of several payments one under the other: each two that follow one
+ * another are read together too. ⛔ Not only as one run: a number's tail, the next number and the following tail make one long word, and every one is lost.
+ */
+export function numbersAround(text: string): ReadonlySet<string> {
+  const lines = text.split(/\r?\n/);
+  const found = new Set(numbersPrinted(text));
+  for (let i = 1; i < lines.length; i += 1) for (const n of numbersPrinted(`${lines[i - 1]!}\n${lines[i]!}`)) found.add(n);
+  return found;
+}

@@ -10,13 +10,15 @@ Status: ready-for-dev
 v1.0 (2026-12-28) - CREATED by bmad-create-story 11b-18 at 9cf423bae (= origin/main, fetched), worktree
 .claude/worktrees/11b-18-drive-target-write-authority-retired, branch story/11b-18-drive-target-write-authority-retired-v2.
 The branch tracks origin/main: push the first time with an explicit refspec. No node_modules yet: run `pnpm install` in the worktree first.
-NOT validated. DL1-DL4 are OPEN: do not start Task 1 before BigDev answers.
+NOT validated.
+
+v1.1 (2026-12-28) - DL1-DL4 ANSWERED by BigDev ("yes to all"), all as recommended: Decision 2026-12-28-702, committed alone 63cc93185. Still not validated.
 
 It REPLACES the draft of 2026-09-07 (99e18142a, local branch story/11b-18-drive-target-write-authority-retired, never merged). That branch is left as
 it is. What changed since is in "What the September draft got wrong or missed".
 
 NUMBERS: migration: NONE | permission key: ONE REMOVED | feature flag: NONE | ADR: NONE | roster row: NONE.
-Decision id: the next free one at Task 0. On 2026-12-28 -701 was the highest on any local or fetched branch.
+Decision id: 2026-12-28-702 (re-check on any rebase).
 
 Everything here was found by reading at 9cf423bae. No test was run. Line numbers drift: re-read the FUNCTION they name.
 -->
@@ -61,7 +63,9 @@ this into 11b.14.
 
 **No Panel question.** The Panel has already ruled. What is left is how to remove it.
 
-## Decisions for BigDev - OPEN
+## Decisions for BigDev - ANSWERED 2026-12-28, all as recommended (`2026-12-28-702`)
+
+*BigDev: "yes to all".* The table is kept as it was put.
 
 | | Question | Recommended | Cost of the recommendation |
 |---|---|---|---|
@@ -109,10 +113,8 @@ receives are the same before and after. Not checked against the Niyamavali, beca
   - [ ] 0.1 `git fetch`. Read the live version (`PERMISSION_CATALOG_VERSION`) and the key count in `permissions.test.ts`. Note both in the Debug Log.
   - [ ] 0.2 Check who else moves the catalog or these files. On 2026-12-28 the worktrees for 13.6a and 13.9 carried versions 79 and 78, both older than
         `main`; 7.17 adds to `client.ts` and `hooks.ts`, elsewhere in each file. Whoever lands second re-reads the numbers.
-  - [ ] 0.3 Record BigDev's answers to DL1-DL4 in **one author-commit decision entry**, committed alone. It says: this is the first key ever removed;
-        deprecation was not possible because `DEPRECATED_KEY_SUCCESSOR` needs a successor and there is none; ADR-0008 item 6 (*"versioned +
-        append-only"*) is departed from for this one key, on `-204` cl.10; the setter and the form go too, which `-204` cl.10's table had listed as
-        kept (§19.3 and the DL1 answer are the ground).
+  - [x] 0.3 BigDev's answers to DL1-DL4: Decision `2026-12-28-702`, committed alone `63cc93185`. It also records the two departures (the setter and the
+        form go although `-204` cl.10's table lists them as kept; one removal from a catalog ADR-0008 calls append-only). Do not write a second entry.
   - [ ] 0.4 Row `ready-for-dev` → `in-progress`.
 - [ ] **Task 1 - The catalog and the role** (AC 1, 2) `packages/domain/src/rbac/`
   - [ ] 1.1 `permissions.ts`: remove the key and its own comment block from `SEED_PERMISSION_KEYS`. In the visibility key's block, reword the lines that
@@ -295,7 +297,7 @@ sibling page has one).
 
 ### References
 
-- `.decision-log.md`: `2026-09-07-204` cl.2, 3, 10 · `2026-09-06-203` cl.5 · `2026-09-05-201` cl.2-3 · `2026-09-04-190` cl.4, 7 · `2026-09-04-189` cl.3
+- `.decision-log.md`: `2026-12-28-702` (DL1-DL4) · `2026-09-07-204` cl.2, 3, 10 · `2026-09-06-203` cl.5 · `2026-09-05-201` cl.2-3 · `2026-09-04-190` cl.4, 7 · `2026-09-04-189` cl.3
 - `_bmad-output/planning-artifacts/trustee-panel-routing-note-2026-09-07-11b14-drive-target-reveal-and-the-unwritten-headline.md` §18.4, §19
 - `_bmad-output/implementation-artifacts/epic-11b-retro-2026-12-25.md`, AI-11b-10
 - `_bmad-output/implementation-artifacts/deferred-work.md`: `11b.24-V1`, `11b.24-V2`; item (a) of "implementation of 11b-17 … Task 1"; the three
@@ -319,3 +321,4 @@ sibling page has one).
 | Date | Version | Description |
 |---|---|---|
 | 2026-12-28 | 1.0 | Created on today's `main`. Replaces the unmerged draft of 2026-09-07. Four decisions open for BigDev. Not validated. |
+| 2026-12-28 | 1.1 | DL1-DL4 answered, all as recommended (`2026-12-28-702`). Not validated. |

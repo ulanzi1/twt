@@ -123,8 +123,10 @@ question. Find the Pariwar first: `SELECT pariwar_id, action, recorded_at FROM a
 | `code` | Where to look | What it means |
 |---|---|---|
 | `nominee_bank_masking.outcome_unknown` | **every** version of that Pariwar in `pariwar_nominee_bank_masking_schedule` | A version with `audit_id` X: it was saved. None: it was not. |
-| `pariwar.drive_target_outcome_unknown` | the one row of that Pariwar in `pariwar_drive_target_visibility` | The row has `audit_id` X: it was saved. It has another id, or there is no row: look for a **later** audit line with the same `action` for that Pariwar. None: it was not saved. There is one: **it cannot be known** whether X was saved and then replaced, or never saved. Write that down. |
+| `pariwar.drive_target_outcome_unknown` | the one row of that Pariwar in `pariwar_drive_target_visibility` | Look up the audit line of the `audit_id` that the row carries. **It is X:** saved. **It is older than X, or there is no row:** not saved. **It is newer than X: it cannot be known** whether X was saved and then replaced, or never saved. Write that down. |
 | `pariwar.directory_publication_outcome_unknown` | the one row of that Pariwar in `pariwar_directory_publication` | The same. |
+
+⚠ When the two audit lines are only seconds apart, two people saved at the same moment, and "older" proves nothing: treat it as "cannot be known".
 
 **`[pool-fixed-amount] the outcome of the COMMIT is unknown`** — the contribution amount. The line carries a `pariwarId`. Look at the newest version in `pool_fixed_amount_schedule`. If the change is
 there, it has no audit event and no notification went out.
@@ -135,10 +137,11 @@ whether `audit_log_entries` holds that id, and then:
 | `action` | The id is in the log | The id is not in the log |
 |---|---|---|
 | ends in `_rolled_back` | Nothing is wrong: the change was tried and undone, and the log says so. | ⚠ The change was tried and undone, but the **earlier** line with the same action (without `_rolled_back`) and the same `resource_locator` still says that it was made. |
-| an admin change that writes its line first (`withCompensatingAudit`) | The line stands for a change that was **not** tried. | Nothing is wrong: no line and no change. |
-| anything else (a sign-in, a key use, an export, a lead sent to a partner, a reassignment) | Nothing is wrong. | The thing **may well have happened**; only its record is missing. |
+| the code **gives up** when the line cannot be written: every `withCompensatingAudit`, and every `writeAuditEntry` whose error is passed on or answered with a refusal (a rule or terms version, an opt-in from a message, a search, an opened statement) | ⚠ The line stands for something that was **not** done or shown. | Nothing is wrong: no line, and nothing was done. |
+| the code **carries on** without the line, or the thing was already done (a sign-in, a key use, an export, a lead sent to a partner, a reassignment) | Nothing is wrong. | ⚠ The thing **may well have happened**; only its record is missing. |
 
-To tell the second row from the third, search the code for the action's name.
+To tell the second row from the third, find the action's name in the code and see what happens when writing the line fails. `audit.cross_tenant_access` is in both: its first line (`response_status`
+102) belongs to the second row, its closing line (200 or 500) to the third. The error line does not say which it was, so if the id is not in the log it cannot be known.
 
 Write down what was found, with the audit id. ⛔ Never add, change or delete an audit row by hand: the chain breaks. If a setting was not saved, tell the person
 who tried to change it.

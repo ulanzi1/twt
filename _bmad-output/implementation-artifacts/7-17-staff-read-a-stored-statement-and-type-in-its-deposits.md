@@ -4,7 +4,7 @@ baseline_commit: 1637c7a11
 
 # Story 7.17: Staff add a list made from a stored statement, and the system checks it against the bank's file `[SURFACE / CORRECTIVE]`
 
-Status: review
+Status: done
 
 **The row's key keeps its old name** ("staff read a stored statement and type in its deposits"). Since `2026-12-27-690` nobody types a statement in.
 
@@ -650,3 +650,4 @@ comments, documents and two new API tests changed (21 of 21 in their file).
 | 2026-12-28 | 3.5 | Full run and browser pass after the review; the check's own work back to its earlier time; one wording flaw fixed |
 | 2026-12-28 | 3.6 | Review of the review's own fixes: 9 patched, 7 dismissed |
 | 2026-12-28 | 3.7 | A list has one fixed format (`-700`): the column guessing is gone |
+| 2026-12-28 | 3.8 | LANDED on `main`: PR #432, `9cf423bae..f2c87d4a7`, fast-forward, 29 commits, `scripts/land.sh 432`; `ci.yml` on the PR tip run `52259061644`, 52/52; `main`'s own run for the landed tip `52262124910`, 52/52 on attempt 1. Row -> `done` |

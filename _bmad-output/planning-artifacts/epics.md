@@ -5223,6 +5223,8 @@ So that it does not stand in for the right family's statement, or confirm a paym
 
 > Added 2026-12-26 by Decision `2026-12-26-660` (row 7-17). Required before the first real drive (Row 81 (f)). It builds the staff half of Story 9.3's "Hum aapke liye padh lenge". The full acceptance criteria are in `_bmad-output/implementation-artifacts/7-17-staff-read-a-stored-statement-and-type-in-its-deposits.md` (created 2026-12-27, rewritten the same day around Decision `2026-12-27-690`; its build decisions are agreed, `-691`; who prepares, who checks and when a second person is needed are ruled by the Panel, `2026-12-28-692`).
 > ⭐ **Since `2026-12-27-690` nobody types a statement in.** The title keeps its old words.
+>
+> ⭐ **2026-12-28 — reviewed, and LANDED on `main`** (PR #432, `9cf423bae..f2c87d4a7`; row `done`; story v3.8; `2026-12-28-692` to `-695`, `-700`). A list has one fixed format (`-700`). The program that makes the list is row `7-26`, not built.
 
 As a member of the Trust's staff,
 I want to add a list of deposits that a program made from a statement the system could not read, and have the system check it against the bank's own file,

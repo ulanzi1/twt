@@ -822,7 +822,12 @@ export function useSetDriveTargetVisibility(pariwarId: string) {
       readBefore: qc.getQueryState(driveTargetVisibilityKey(pariwarId))?.dataUpdatedAt ?? 0,
     }),
     onSuccess: ({ row }, { again }) => {
-      if (!again) qc.setQueryData(driveTargetVisibilityKey(pariwarId), row);
+      // ⚠ An answer can arrive after a NEWER decision was read (a colleague was quicker than the answer): the newer one stays.
+      if (!again) {
+        qc.setQueryData<typeof row>(driveTargetVisibilityKey(pariwarId), (held) =>
+          held?.updatedAt && row.updatedAt && Date.parse(held.updatedAt) > Date.parse(row.updatedAt) ? held : row,
+        );
+      }
       void qc.invalidateQueries({ queryKey: driveTargetVisibilityKey(pariwarId) }); // it also cancels an older read still under way
     },
   });

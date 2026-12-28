@@ -289,7 +289,9 @@ export function DriveTargetPage({ pariwarId }: DriveTargetPageProps): ReactEleme
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide opacity-70">
             {t('driveTarget.reveal.heading')}
           </h2>
-          {!visibility.data.configured && (
+          {/* ⚠ By what the page KNOWS, ⛔ not by the last read: after a confirmed first save whose read failed this said "hidden from
+              everyone" of a target the person had just made public. */}
+          {!known.configured && (
             <p className="mb-3 text-sm" data-testid="drive-target-reveal-unconfigured">
               {t('driveTarget.reveal.unconfigured')}
             </p>

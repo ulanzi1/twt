@@ -75,26 +75,28 @@ export function RevealSwitchesForm({
   // reset BOTH toggles AND the rationale on every change of the recorded posture, so a background
   // refetch wiped a disclosure decision the operator was in the middle of making.
   const differs = revealToMembers !== current.revealToMembers || revealToPublic !== current.revealToPublic;
-  const open = (): void => {
-    setRevealToMembers(current.revealToMembers);
-    setRevealToPublic(current.revealToPublic);
-    setStartedFrom({ ...current, recordedAt });
-    reset({ rationale: '' });
-  };
-  useEffect(() => {
-    open();
-    setSubmitAttempted(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- an explicit parent bump after a save
-  }, [resetToken]);
 
-  // A form nobody is editing follows the record. ⚠ "Editing" is asked against what the form was opened on, ⛔ not against the new record: an
-  // untouched form always differs from that one.
-  useEffect(() => {
+  // ⚠ BOTH STEPS BELOW HAPPEN WHILE DRAWING, ⛔ not in an effect (React's way to adjust state when a prop changes: this drawing is thrown
+  // away). In an effect the form was first drawn with the NEW record beside the OLD switches, and a person who was not editing was told
+  // "the saved switches have changed since you started" for a moment, in a live region (code review 2026-12-28).
+  const recordKey = `${String(current.revealToMembers)}|${String(current.revealToPublic)}|${recordedAt ?? ''}`;
+  const [seen, setSeen] = useState({ recordKey, resetToken });
+  if (seen.recordKey !== recordKey || seen.resetToken !== resetToken) {
+    setSeen({ recordKey, resetToken });
+    // A form nobody is editing follows the record. ⚠ "Editing" is asked against what the form was opened on, ⛔ not against the new record.
     const editing =
       isDirty || revealToMembers !== startedFrom.revealToMembers || revealToPublic !== startedFrom.revealToPublic;
-    if (!editing) open();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the edit is read, not depended on
-  }, [current.revealToMembers, current.revealToPublic, recordedAt]);
+    if (!editing || seen.resetToken !== resetToken) {
+      setRevealToMembers(current.revealToMembers);
+      setRevealToPublic(current.revealToPublic);
+      setStartedFrom({ ...current, recordedAt });
+    }
+  }
+  // After a save the reason is cleared: a justification belongs to ONE decision.
+  useEffect(() => {
+    reset({ rationale: '' });
+    setSubmitAttempted(false);
+  }, [resetToken, reset]);
 
   // Nothing typed and the same switches as the record: the next edit starts from here.
   useEffect(() => {

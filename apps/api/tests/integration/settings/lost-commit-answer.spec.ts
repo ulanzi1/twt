@@ -138,7 +138,7 @@ describe.skipIf(!hasDatabase)('commitScopeTx on a connection that really breaks 
 // Every connection breaks together, as when the database restarts. The two amount writes hold a second transaction, the request's own; left
 // open, `onSend` committed it on a dead connection and a saved change was answered 500.
 describe.skipIf(!hasDatabase)('the contribution amount when EVERY connection breaks at its COMMIT (:live)', () => {
-  it('⭐⭐ schedule: the change landed, so the answer is a 201, with one version, one event and one notification', async () => {
+  it.each(['schedule', 'emergency'] as const)('⭐⭐ %s: the change landed, so the answer is a 201, with one version, one event and one notification', async (route) => {
     const webauthn = new FakeWebAuthnProvider();
     const td = buildTestDeps({ webauthn });
     const app = await buildServer(td.deps);
@@ -146,6 +146,7 @@ describe.skipIf(!hasDatabase)('the contribution amount when EVERY connection bre
     const email = `lc-${randomUUID()}@example.test`;
     const password = 'CorrectHorseBatteryStaple9';
     const userId = await service.createAdminAccount(td.deps, { email, password, displayName: 'Trustee One' });
+    const userIds = [userId];
     try {
       webauthn.nextRegistration = { verified: true, credential: { id: `cred-${userId}`, publicKey: 'pk', counter: 0 } };
       webauthn.nextAuthentication = { verified: true, newCounter: 1 };
@@ -161,20 +162,39 @@ describe.skipIf(!hasDatabase)('the contribution amount when EVERY connection bre
         `INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2::uuid, 'pariwar_admin', 'pariwar', $2::text)`,
         [userId, pariwarId],
       );
+      // The panel of an emergency change: two more people who hold the key.
+      const panel: string[] = [];
+      for (const name of ['Panel One', 'Panel Two']) {
+        const id = await service.createAdminAccount(td.deps, { email: `lc-${randomUUID()}@example.test`, password, displayName: name });
+        userIds.push(id);
+        panel.push(id);
+        await td.pool.query(
+          `INSERT INTO role_grants (user_id, pariwar_id, role, scope_dimension, scope_value) VALUES ($1, $2::uuid, 'pariwar_admin', 'pariwar', $2::text)`,
+          [id, pariwarId],
+        );
+      }
+      if (route === 'emergency') {
+        await post('step-up/request', { actionContext: 'pool_fixed_amount_emergency' });
+        expect((await post('step-up/verify', { otp: td.adminStepUpDelivery.last?.code })).statusCode).toBe(200);
+      }
+      const body = {
+        schedule: { fixed_amount: 600, effective_from: new Date(Date.now() + 120 * 86_400_000).toISOString() },
+        emergency: { fixed_amount: 750, effective_from: new Date().toISOString(), documented_reason: 'reserve adequacy', panel_actor_ids: panel },
+      }[route];
       const events = () => td.auditSink.events.filter((e) => e.pariwarId === pariwarId && e.type.startsWith('admin_pool_fixed_amount.')).map((e) => e.type);
       const send = (key: string) =>
         client.inject({
           method: 'POST',
-          url: `/api/v1/p/${pariwarId}/admin/pool-fixed-amount/schedule`,
+          url: `/api/v1/p/${pariwarId}/admin/pool-fixed-amount/${route}`,
           headers: { 'idempotency-key': key },
-          payload: { fixed_amount: 600, effective_from: new Date(Date.now() + 120 * 86_400_000).toISOString(), expected_version: null },
+          payload: { ...body, expected_version: null },
         });
       const key = randomUUID();
       Object.assign(relay, { cut: 'after', marker: 'insert into "pool_fixed_amount_schedule"', all: true });
       const res = await send(key);
       expect(relay.cut).toBeNull();
       expect(res.statusCode).toBe(201);
-      expect(events()).toEqual(['admin_pool_fixed_amount.schedule']);
+      expect(events()).toEqual([`admin_pool_fixed_amount.${route}`]);
       expect(td.poolFixedAmountHook.events.filter((e) => e.pariwarId === pariwarId)).toHaveLength(1);
 
       const again = await send(key);
@@ -183,10 +203,11 @@ describe.skipIf(!hasDatabase)('the contribution amount when EVERY connection bre
       expect(rows).toEqual([{ version: 1 }]);
     } finally {
       relay.cut = null;
+      await td.pool.query('DELETE FROM pool_fixed_amount_emergency_attestations WHERE pariwar_id = $1', [pariwarId]);
       await td.pool.query('DELETE FROM pool_fixed_amount_schedule WHERE pariwar_id = $1', [pariwarId]);
-      await td.pool.query(`DELETE FROM admin_sessions WHERE sess ->> 'userId' = $1`, [userId]);
-      await td.pool.query('DELETE FROM role_grants WHERE user_id = $1', [userId]);
-      await td.pool.query('DELETE FROM users WHERE id = $1', [userId]);
+      await td.pool.query(`DELETE FROM admin_sessions WHERE sess ->> 'userId' = ANY($1)`, [userIds]);
+      await td.pool.query('DELETE FROM role_grants WHERE user_id = ANY($1)', [userIds]);
+      await td.pool.query('DELETE FROM users WHERE id = ANY($1)', [userIds]);
       await app.close();
       await td.pool.end();
     }

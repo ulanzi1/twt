@@ -483,6 +483,22 @@ describe('DriveTargetPage — somebody else really changed the switches', () => 
     expect(byId('reveal-changed-under-edit')).toBeTruthy();
   });
 
+  it('⭐⭐ a form nobody is editing follows without the line EVER being put on the page, not for one drawing', async () => {
+    await open(recorded(false));
+    const said: string[] = [];
+    const watch = new MutationObserver((changes) => {
+      for (const c of changes) for (const n of c.addedNodes) said.push(n.textContent ?? '');
+    });
+    watch.observe(byId('edit-status'), { childList: true, subtree: true, characterData: true });
+    for (const [on, at] of [[true, '01'], [false, '02'], [true, '03']] as const) {
+      await comeBack({ ...recorded(on), changedByDisplay: `Colleague ${at}`, updatedAt: `2026-12-28T${at}:00:00.000Z` });
+      await waitFor(() => expect(isOn('reveal-members')).toBe(on));
+    }
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    watch.disconnect();
+    expect(said).toEqual([]);
+  });
+
   it('a form nobody is editing simply follows, ⛔ with no line', async () => {
     await open(recorded(false));
     await comeBack({ ...recorded(true), changedByDisplay: 'Dhiraj Rahul' });
@@ -640,6 +656,39 @@ describe('DriveTargetPage — a save that was not settled, and what comes after 
     await user.click(byId('reveal-members'));
     await comeBack({ ...recorded(false), changedByDisplay: 'Dhiraj Rahul', rationale: 'Reaffirmed.', updatedAt: '2026-12-28T02:00:00.000Z' });
     expect(maybe('reveal-changed-under-edit')).toBeNull();
+  });
+
+  it('⭐⭐ the first decision ever, confirmed by a retry whose read failed: ⛔ never "hidden from everyone" beside switches that are on', async () => {
+    const user = await open(recorded());
+    client.setDriveTargetVisibility
+      .mockRejectedValueOnce(lost())
+      .mockResolvedValue({ ...recorded(true, true), rationale: 'Members may see it.', updatedAt: '2026-12-28T01:00:00.000Z' });
+    await user.click(byId('reveal-public'));
+    await save(user);
+    client.getDriveTargetVisibility.mockRejectedValue(new ApiError(503, 'http.503', 'x'));
+    await again(user, 2);
+    await waitFor(() => expect(byId('reveal-saved').textContent).toBe('Your change was saved.'));
+    expect([isOn('reveal-members'), isOn('reveal-public')]).toEqual([true, true]);
+    expect(maybe('reveal-unconfigured')).toBeNull();
+  });
+
+  it('⭐⭐ the answer to a FIRST save arrives after a colleague`s newer decision was read: the newer one stays, and it is said', async () => {
+    const user = await open(recorded(false));
+    let answer: (row: DriveTargetVisibilityResponse) => void = () => undefined;
+    client.setDriveTargetVisibility.mockReturnValue(
+      new Promise<DriveTargetVisibilityResponse>((resolveSave) => {
+        answer = resolveSave;
+      }),
+    );
+    await user.click(byId('reveal-members'));
+    await user.type(byId('reveal-rationale'), 'Members may see it.');
+    await user.click(byId('reveal-submit'));
+    await comeBack({ ...recorded(false), changedByDisplay: 'Dhiraj Rahul', rationale: 'Hide it.', updatedAt: '2026-12-28T03:00:00.000Z' });
+    client.getDriveTargetVisibility.mockRejectedValue(new ApiError(503, 'http.503', 'x'));
+    await act(async () => answer({ ...recorded(true), rationale: 'Members may see it.', updatedAt: '2026-12-28T02:00:00.000Z' }));
+    await waitFor(() => expect(byId('reveal-saved').textContent).toMatch(/a newer decision has been recorded since/));
+    expect(byId('reveal-changed-by').textContent).toBe('Dhiraj Rahul');
+    expect(isOn('reveal-members')).toBe(false);
   });
 
   it('⭐ the fields are closed while a save is on its way: nothing chosen or typed meanwhile can be lost', async () => {

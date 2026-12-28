@@ -198,6 +198,7 @@ describe('Story 7.20 — the amount page with no amount in force', () => {
     await waitFor(() => expect(form()).toBeNull());
     expect(screen.getByRole('region', { name: 'Current effective amount' })).toHaveTextContent('₹900');
     expect(screen.getByRole('alert')).toHaveTextContent(REFUSED);
+    expect(document.body).not.toHaveFocus(); // the page body contains every element: without this the next line cannot fail
     expect(document.activeElement).toContainElement(screen.getByRole('alert'));
     expect(screen.queryByText(/The contribution amount is now/)).toBeNull();
   });
@@ -208,6 +209,7 @@ describe('Story 7.20 — the amount page with no amount in force', () => {
     await reload(inForce(1, 900));
     await waitFor(() => expect(form()).toBeNull());
     expect(screen.getByRole('alert')).toHaveTextContent(REFUSED);
+    expect(document.body).not.toHaveFocus(); // the page body contains every element: without this the next line cannot fail
     expect(document.activeElement).toContainElement(screen.getByRole('alert'));
     expect(mocks.setFirstFixedAmount).not.toHaveBeenCalled();
   });
